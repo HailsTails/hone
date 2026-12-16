@@ -20,6 +20,7 @@ import {
   type CheckChoiceRefusal,
   type ChosenCheck,
   createNamedCheckChoices,
+  type NamedCheckChoices,
   type RuleSetCatalogue,
   sameRuleSet,
 } from "../../../domain/settings/check-choices.ts";
@@ -135,6 +136,7 @@ export type NamedSettingsReading = {
   readonly conventions: Conventions;
   readonly notes: readonly SettingsNote[];
   readonly available: readonly Check[];
+  readonly content: NamedCheckChoices["content"];
   readonly selection: {
     readonly selected: readonly SelectedCheck[];
     readonly notRun: readonly ChosenCheck[];
@@ -151,42 +153,6 @@ export const listRuleSetCatalogues = (request: {
   { ruleSet: TOOL_RULE_SET, catalogue: request.catalogue },
   ...(request.settings.externalCatalogues ?? []),
 ];
-
-export const mapSettingsToCatalogue = (request: {
-  readonly catalogue: SymptomCatalogue;
-  readonly settings: NamedSettingsReading;
-}): SymptomCatalogue => {
-  const external = request.settings.externalCatalogues ?? [];
-  return external.length === 0
-    ? request.catalogue
-    : {
-        ...request.catalogue,
-        checks: [
-          ...request.catalogue.checks,
-          ...external.flatMap(({ catalogue }) => catalogue.checks),
-        ],
-        principles: [
-          ...request.catalogue.principles,
-          ...external.flatMap(({ catalogue }) => catalogue.principles),
-        ],
-        rules: [
-          ...request.catalogue.rules,
-          ...external.flatMap(({ catalogue }) => catalogue.rules),
-        ],
-        cases: [
-          ...request.catalogue.cases,
-          ...external.flatMap(({ catalogue }) => catalogue.cases),
-        ],
-        symptoms: [
-          ...request.catalogue.symptoms,
-          ...external.flatMap(({ catalogue }) => catalogue.symptoms),
-        ],
-        recipes: [
-          ...request.catalogue.recipes,
-          ...external.flatMap(({ catalogue }) => catalogue.recipes),
-        ],
-      };
-};
 
 type NamedSettingsRequest = {
   readonly sources: SettingsSources;
@@ -334,6 +300,7 @@ const bindNamedSettings = (
       conventions: file.conventions.conventions,
       notes: notes.value,
       available: choices.value.available,
+      content: choices.value.content,
       ...(externalCatalogues.length === 0 ? {} : { externalCatalogues }),
     },
   };

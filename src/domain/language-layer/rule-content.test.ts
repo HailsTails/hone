@@ -15,9 +15,29 @@ import {
   mapCheckToEngineBinding,
   mapSymptomToPoints,
 } from "./rule-content.ts";
-import type { Case, Check, Symptom } from "./symptom-catalogue.ts";
+import type {
+  Case,
+  CataloguedClause,
+  Check,
+  NamedBan,
+  Principle,
+  Recipe,
+  RecordKind,
+  Rule,
+  Symptom,
+} from "./symptom-catalogue.ts";
 
-const NO_CONTENT = { symptoms: [], checks: [], recipes: [], cases: [], namedBans: [] };
+const NO_CONTENT = {
+  principles: [],
+  rules: [],
+  symptoms: [],
+  checks: [],
+  recipes: [],
+  cases: [],
+  recordKinds: [],
+  clauses: [],
+  namedBans: [],
+};
 
 const HONE_LOOP_KEYWORD: Symptom = {
   ruleSet: TOOL_RULE_SET,
@@ -88,6 +108,10 @@ describe("symptom", () => {
             recipes: [],
             cases: [],
             namedBans: [],
+            principles: [],
+            rules: [],
+            recordKinds: [],
+            clauses: [],
           },
         },
       ],
@@ -187,6 +211,10 @@ describe("createRuleContent", () => {
             recipes: [],
             cases: [],
             namedBans: [],
+            principles: [],
+            rules: [],
+            recordKinds: [],
+            clauses: [],
           },
         },
       ],
@@ -244,6 +272,10 @@ describe("createRuleContent", () => {
             ],
             cases: [],
             namedBans: [],
+            principles: [],
+            rules: [],
+            recordKinds: [],
+            clauses: [],
           },
         },
       ],
@@ -277,42 +309,25 @@ describe("createRuleContent", () => {
     const acmeName = createRuleSetName("acme");
     assert(acmeName.outcome === "ok");
     const acme = { name: acmeName.value };
+    const keepsState: Pick<Case, "name" | "standing" | "owes"> = {
+      name: "keeps-state",
+      standing: "accepted",
+      owes: [],
+    };
     const content = createRuleContent({
       catalogues: [
         {
           ruleSet: TOOL_RULE_SET,
           catalogue: {
-            symptoms: [],
-            checks: [],
-            recipes: [],
-            cases: [
-              {
-                ruleSet: TOOL_RULE_SET,
-                name: "keeps-state",
-                title: "Hone keeps state",
-                standing: "accepted",
-                owes: [],
-              },
-            ],
-            namedBans: [],
+            ...NO_CONTENT,
+            cases: [{ ...keepsState, ruleSet: TOOL_RULE_SET, title: "Hone keeps state" }],
           },
         },
         {
           ruleSet: acme,
           catalogue: {
-            symptoms: [],
-            checks: [],
-            recipes: [],
-            cases: [
-              {
-                ruleSet: acme,
-                name: "keeps-state",
-                title: "Acme keeps state",
-                standing: "accepted",
-                owes: [],
-              },
-            ],
-            namedBans: [],
+            ...NO_CONTENT,
+            cases: [{ ...keepsState, ruleSet: acme, title: "Acme keeps state" }],
           },
         },
       ],
@@ -449,6 +464,10 @@ describe("createRuleContent", () => {
             recipes: [],
             cases: [],
             namedBans: [{ outsideDependency: "Lodash" }],
+            principles: [],
+            rules: [],
+            recordKinds: [],
+            clauses: [],
           },
         },
       ],
@@ -467,6 +486,152 @@ describe("createRuleContent", () => {
         },
       },
     ]);
+  });
+
+  it("gives the tool's symptoms and checks, then each team's, in the order the catalogues came", () => {
+    const acmeName = createRuleSetName("acme");
+    assert(acmeName.outcome === "ok");
+    const { acme, acmeLoopKeyword, acmeLoops } = createAcmeFixtures(acmeName.value);
+    const content = createRuleContent({
+      catalogues: [
+        {
+          ruleSet: TOOL_RULE_SET,
+          catalogue: { ...NO_CONTENT, symptoms: [HONE_LOOP_KEYWORD], checks: [HONE_LOOPS] },
+        },
+        {
+          ruleSet: acme,
+          catalogue: { ...NO_CONTENT, symptoms: [acmeLoopKeyword], checks: [acmeLoops] },
+        },
+      ],
+    });
+
+    const { catalogue } = content;
+
+    expect(catalogue).toEqual({
+      ...NO_CONTENT,
+      symptoms: [HONE_LOOP_KEYWORD, acmeLoopKeyword],
+      checks: [HONE_LOOPS, acmeLoops],
+    });
+  });
+
+  it("gives the tool's principles, rules, cases and recipes, then each team's, in the order the catalogues came", () => {
+    const acmeName = createRuleSetName("acme");
+    assert(acmeName.outcome === "ok");
+    const acme = { name: acmeName.value };
+    const toolPrinciple: Principle = { ruleSet: TOOL_RULE_SET, name: "hidden", title: "Hidden" };
+    const toolRule: Rule = { ...toolPrinciple, principle: toolPrinciple, standing: "accepted" };
+    const toolCase: Case = { ...toolPrinciple, standing: "accepted", owes: [] };
+    const toolRecipe: Recipe = { ...toolCase, reason: { text: "Because.", standing: "accepted" } };
+    const teamPrinciple: Principle = { ...toolPrinciple, ruleSet: acme };
+    const teamRule: Rule = { ...toolRule, ruleSet: acme, principle: teamPrinciple };
+    const teamCase: Case = { ...toolCase, ruleSet: acme };
+    const teamRecipe: Recipe = { ...toolRecipe, ruleSet: acme };
+    const content = createRuleContent({
+      catalogues: [
+        {
+          ruleSet: TOOL_RULE_SET,
+          catalogue: {
+            ...NO_CONTENT,
+            principles: [toolPrinciple],
+            rules: [toolRule],
+            cases: [toolCase],
+            recipes: [toolRecipe],
+          },
+        },
+        {
+          ruleSet: acme,
+          catalogue: {
+            ...NO_CONTENT,
+            principles: [teamPrinciple],
+            rules: [teamRule],
+            cases: [teamCase],
+            recipes: [teamRecipe],
+          },
+        },
+      ],
+    });
+
+    const { catalogue } = content;
+
+    expect(catalogue).toEqual({
+      ...NO_CONTENT,
+      principles: [toolPrinciple, teamPrinciple],
+      rules: [toolRule, teamRule],
+      cases: [toolCase, teamCase],
+      recipes: [toolRecipe, teamRecipe],
+    });
+  });
+
+  it("gives the tool's record kinds, clauses and named bans only, whatever a team catalogue holds", () => {
+    const acmeName = createRuleSetName("acme");
+    assert(acmeName.outcome === "ok");
+    const acme = { name: acmeName.value };
+    const loops = createClauseAddress("CD-15#loops");
+    assert(loops.outcome === "ok");
+    const toolRecordKind: RecordKind = {
+      name: "debt",
+      title: "Debt",
+      phrase: "owes",
+      todaysFormat: "none-yet",
+    };
+    const toolClause: CataloguedClause = {
+      clause: loops.value,
+      sight: { kind: "outside-the-cases" },
+    };
+    const teamClause: CataloguedClause = {
+      clause: loops.value,
+      sight: { kind: "one-symptom", symptom: HONE_LOOP_KEYWORD },
+    };
+    const toolBan: NamedBan = { outsideDependency: "Lodash" };
+    const teamRecordKind: RecordKind = { ...toolRecordKind, name: "deviation" };
+    const teamBan: NamedBan = { outsideDependency: "Moment" };
+    const content = createRuleContent({
+      catalogues: [
+        {
+          ruleSet: TOOL_RULE_SET,
+          catalogue: {
+            ...NO_CONTENT,
+            recordKinds: [toolRecordKind],
+            clauses: [toolClause],
+            namedBans: [toolBan],
+          },
+        },
+        {
+          ruleSet: acme,
+          catalogue: {
+            ...NO_CONTENT,
+            recordKinds: [teamRecordKind],
+            clauses: [teamClause],
+            namedBans: [teamBan],
+          },
+        },
+      ],
+    });
+
+    const { catalogue } = content;
+
+    expect(catalogue).toEqual({
+      ...NO_CONTENT,
+      recordKinds: [toolRecordKind],
+      clauses: [toolClause],
+      namedBans: [toolBan],
+    });
+  });
+
+  it("gives the tool's catalogue as it is when it is the only one", () => {
+    const toolCatalogue = {
+      ...NO_CONTENT,
+      symptoms: [HONE_LOOP_KEYWORD],
+      checks: [HONE_LOOPS],
+      namedBans: [{ outsideDependency: "Lodash" }],
+    };
+    const content = createRuleContent({
+      catalogues: [{ ruleSet: TOOL_RULE_SET, catalogue: toolCatalogue }],
+    });
+
+    const { catalogue } = content;
+
+    expect(catalogue).toEqual(toolCatalogue);
   });
 });
 

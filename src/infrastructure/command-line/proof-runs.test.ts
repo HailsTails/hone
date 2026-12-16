@@ -70,26 +70,26 @@ const POINTERS = {
   projectCommand: "hone project --repo .",
 };
 
-const BEFORE: CheckReport = {
-  excluded: [],
-  notAdopted: [],
-  notRun: [],
-  editions: [],
-  findings: [],
-  exempted: [],
-  uncovered: [],
-  stale: [],
-  forfeited: [],
-  unrecorded: [],
-  doublyHeld: [],
-  invalidRecords: [],
-  unmeasured: [],
-  projectionProblems: [],
-  assessment: [],
-};
-
 describe("proofRunsOf", () => {
   it("hands back the version 1 report", async () => {
+    const BEFORE: CheckReport = {
+      excluded: [],
+      notAdopted: [],
+      notRun: [],
+      editions: [],
+      findings: [],
+      exempted: [],
+      uncovered: [],
+      stale: [],
+      forfeited: [],
+      unrecorded: [],
+      doublyHeld: [],
+      invalidRecords: [],
+      unmeasured: [],
+      projectionProblems: [],
+      assessment: [],
+    };
+
     const runs = proofRunsOf({
       versionOne: vi
         .fn<ProofRunSources["versionOne"]>()
@@ -131,7 +131,7 @@ describe("proofRunsOf", () => {
     const written = { written: [file.value] };
     const versionTwo = vi.fn<ProofRunSources["versionTwo"]>().mockResolvedValue({
       outcome: "ok",
-      value: { report: AFTER, catalogue: CATALOGUE, content: CONTENT, engines: ENGINES },
+      value: { report: AFTER, content: CONTENT, engines: ENGINES },
     });
     const runs = proofRunsOf({
       versionOne: vi.fn<ProofRunSources["versionOne"]>(),
@@ -159,7 +159,7 @@ describe("proofRunsOf", () => {
     };
     const versionTwo = vi.fn<ProofRunSources["versionTwo"]>().mockResolvedValue({
       outcome: "ok",
-      value: { report: failingReport, catalogue: CATALOGUE, content: CONTENT, engines: ENGINES },
+      value: { report: failingReport, content: CONTENT, engines: ENGINES },
     });
     const runs = proofRunsOf({
       versionOne: vi.fn<ProofRunSources["versionOne"]>(),

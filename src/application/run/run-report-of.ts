@@ -8,7 +8,6 @@ import {
   type Check,
   mapCheckToAddress,
   type SymptomAddress,
-  type SymptomCatalogue,
 } from "../../domain/language-layer/symptom-catalogue.ts";
 import type { Answering, FindingAssessment } from "../../domain/records/answering/answering.ts";
 import type { DebtComparisonEvidence } from "../../domain/records/answering/debt-comparison.ts";
@@ -50,8 +49,7 @@ import {
 import type { NamedSettingsReading } from "./settings/read-settings.ts";
 
 type ReportInputs = {
-  readonly catalogue: SymptomCatalogue;
-  readonly content: Pick<RuleContent, "symptom">;
+  readonly content: Pick<RuleContent, "symptom" | "catalogue">;
   readonly engines: CheckEngines<HeldCheck>;
   readonly excluded: readonly RepoPath[];
   readonly fixtures: readonly string[];

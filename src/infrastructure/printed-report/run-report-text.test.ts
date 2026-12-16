@@ -595,39 +595,6 @@ const createEverySection = (request: {
   };
 };
 
-const NOTE = 'note: gives-a-value-its-type does not owe "written-out-answers"';
-
-const LINES = {
-  excluded: "dist",
-  notAdopted: "claimed-type#cast-expressions",
-  notRun: "branch-in-a-test#test-body adopted, engine not run: enforced by review",
-  editions: "date-used-directly#clock-sources walker edition 1 of 2",
-  forfeitures: "date-used-directly#clock-sources forfeiture no-new-findings",
-  findings: `date-used-directly#clock-sources walker src/orders/charge-order.ts:14:0 clock.now() symptom: date-used-directly (node_modules/@hailstails/hone/rules/typescript/symptoms/date-used-directly.md) may indicate: ports-declared-inside, written-out-answers, doer-or-orchestrator correct uses: authorised-location (correct use) on the clock adapter`,
-  answered: `claimed-type#cast-expressions eslint src/adapters/stripe-webhook.ts:4:9 body as Event answered by authorised-location ${NOTE}`,
-  held: `claimed-type#cast-expressions eslint inline-disable src/adapters/stripe-webhook.ts:8 // eslint-disable-next-line @typescript-eslint/consistent-type-assertions held by authorised-location ${NOTE}`,
-  available: "date-used-directly#clock-sources",
-  stale: `claimed-type#cast-expressions authorised-location src/adapters/stripe-webhook.ts ${NOTE}; nothing it holds is found: run ${PRUNE_COMMAND} to remove it`,
-  unjudged:
-    "claimed-type#cast-expressions file-not-measured: hone-records/authorised-locations/claimed-type.json records[0]",
-  forfeited: `claimed-type debt src/adapters/stripe-webhook.ts; this change touched its file, so it no longer answers: fix what it held, then run ${PRUNE_COMMAND} to remove it`,
-  unrecorded: "claimed-type#cast-expressions eslint ignore src/adapters/stripe-webhook.ts",
-  misnamed:
-    "src/adapters/stripe-webhook.ts:3 version-1-id hone/no-class-authoring write hone/authored-class-or-this#class-keyword // eslint-disable-next-line hone/no-class-authoring",
-  paid: `claimed-type debt src/adapters/stripe-webhook.ts answered by authorised-location ${NOTE}; run ${PRUNE_COMMAND} to remove the paid debt`,
-  refused:
-    "hone-records/authorised-locations/claimed-type.json records[1] carried-changed-since-base",
-  unmeasured:
-    'forfeiture-unmeasured no-base-revision: no base was given, so debt cannot be checked for forfeiture; pass --target with the branch this change lands on, such as origin/main, or set target in hone.config.json, or leave forfeiture to another run with "forfeiture": "elsewhere" in hone.config.json or --forfeiture elsewhere',
-  projectionProblems: `eslint out-of-date: hone.eslint.mjs differs from what hone project writes now; run ${PROJECT_COMMAND} and commit every file it writes`,
-  assessment: "forfeiture elsewhere: 2 debt records not checked for forfeiture in this run",
-  notes: "layers is declared; no check reads it yet",
-  recordNotes:
-    'hone-records/authorised-locations/claimed-type.json records[0] owes-not-owed: gives-a-value-its-type does not owe "written-out-answers"',
-  carried: "hone-records/authorised-locations/claimed-type.json records[2] established lacks case",
-  symptoms: `date-used-directly: Date used directly. May indicate: needs the current time, a random value, a new id or an outside ordering → Ports declared inside, Written-out answers; does one job → Doer or orchestrator. The breach usually sits in the unit that should be passed the time, often a doer doing two jobs. Recipe: World values through a port. Read node_modules/@hailstails/hone/rules/typescript/symptoms/date-used-directly.md`,
-};
-
 const createContent = (request: {
   readonly testBodyLogic: ClauseAddress;
   readonly clockSources: ClauseAddress;
@@ -676,11 +643,6 @@ const renderReport = (request: {
 }): string =>
   renderRunReportText({
     ...request,
-    catalogue: createReportCatalogue({
-      clockSources: request.clockSources,
-      testBodyLogic: request.testBodyLogic,
-      castExpressions: request.castExpressions,
-    }),
     ...createContent({
       testBodyLogic: request.testBodyLogic,
       clockSources: request.clockSources,
@@ -736,7 +698,6 @@ describe("mapRunReportToFailingLines", () => {
 
     const lines = mapRunReportToFailingLines({
       report,
-      catalogue: createReportCatalogue({ clockSources, testBodyLogic, castExpressions }),
       ...createContent({ testBodyLogic, clockSources, castExpressions }),
       showPage: ({ target }) => target,
       projectCommand: PROJECT_COMMAND,
@@ -745,21 +706,21 @@ describe("mapRunReportToFailingLines", () => {
 
     expect(lines).toEqual([
       "findings (1)",
-      LINES.findings,
+      "date-used-directly#clock-sources walker src/orders/charge-order.ts:14:0 clock.now() symptom: date-used-directly (node_modules/@hailstails/hone/rules/typescript/symptoms/date-used-directly.md) may indicate: ports-declared-inside, written-out-answers, doer-or-orchestrator correct uses: authorised-location (correct use) on the clock adapter",
       "stale (1)",
-      LINES.stale,
+      'claimed-type#cast-expressions authorised-location src/adapters/stripe-webhook.ts note: gives-a-value-its-type does not owe "written-out-answers"; nothing it holds is found: run node /work/shop/node_modules/@hailstails/hone/src/hone.js prune-debt --repo /work/shop to remove it',
       "forfeited (1)",
-      LINES.forfeited,
+      "claimed-type debt src/adapters/stripe-webhook.ts; this change touched its file, so it no longer answers: fix what it held, then run node /work/shop/node_modules/@hailstails/hone/src/hone.js prune-debt --repo /work/shop to remove it",
       "unrecorded (1)",
-      LINES.unrecorded,
+      "claimed-type#cast-expressions eslint ignore src/adapters/stripe-webhook.ts",
       "misnamed (1)",
-      LINES.misnamed,
+      "src/adapters/stripe-webhook.ts:3 version-1-id hone/no-class-authoring write hone/authored-class-or-this#class-keyword // eslint-disable-next-line hone/no-class-authoring",
       "refused (1)",
-      LINES.refused,
+      "hone-records/authorised-locations/claimed-type.json records[1] carried-changed-since-base",
       "unmeasured (1)",
-      LINES.unmeasured,
+      'forfeiture-unmeasured no-base-revision: no base was given, so debt cannot be checked for forfeiture; pass --target with the branch this change lands on, such as origin/main, or set target in hone.config.json, or leave forfeiture to another run with "forfeiture": "elsewhere" in hone.config.json or --forfeiture elsewhere',
       "projection-problems (1)",
-      LINES.projectionProblems,
+      "eslint out-of-date: hone.eslint.mjs differs from what hone project writes now; run node /work/shop/node_modules/@hailstails/hone/src/hone.js project --repo /work/shop and commit every file it writes",
     ]);
   });
 
@@ -767,7 +728,6 @@ describe("mapRunReportToFailingLines", () => {
     const addresses = everyOk({ entries: REPORT_ADDRESSES, resolve: createClauseAddress });
     assert(addresses.outcome === "ok");
     const [testBodyLogic, clockSources, castExpressions] = addresses.value;
-    const reportCatalogue = createReportCatalogue({ clockSources, testBodyLogic, castExpressions });
     const notedLocationRecord = createNotedLocationRecord({ castExpressions });
     const { content, engines } = createContent({ testBodyLogic, clockSources, castExpressions });
     const files = everyOk({
@@ -788,7 +748,6 @@ describe("mapRunReportToFailingLines", () => {
 
     const lines = mapRunReportToFailingLines({
       report,
-      catalogue: reportCatalogue,
       content,
       engines,
       showPage: ({ target }) => target,
@@ -823,11 +782,6 @@ describe("renderRunReportText", () => {
       const addresses = everyOk({ entries: REPORT_ADDRESSES, resolve: createClauseAddress });
       assert(addresses.outcome === "ok");
       const [testBodyLogic, clockSources, castExpressions] = addresses.value;
-      const reportCatalogue = createReportCatalogue({
-        clockSources,
-        testBodyLogic,
-        castExpressions,
-      });
       const { content, engines } = createContent({ testBodyLogic, clockSources, castExpressions });
 
       const baseCommit = createCommit("ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e");
@@ -835,7 +789,6 @@ describe("renderRunReportText", () => {
       const text = renderRunReportText({
         report: EMPTY_REPORT,
         output,
-        catalogue: reportCatalogue,
         content,
         engines,
         showPage: ({ target }) => target,
@@ -1208,7 +1161,6 @@ describe("renderRunSectionsText", () => {
     const addresses = everyOk({ entries: REPORT_ADDRESSES, resolve: createClauseAddress });
     assert(addresses.outcome === "ok");
     const [testBodyLogic, clockSources, castExpressions] = addresses.value;
-    const reportCatalogue = createReportCatalogue({ clockSources, testBodyLogic, castExpressions });
     const { content, engines } = createContent({ testBodyLogic, clockSources, castExpressions });
     const files = everyOk({
       entries: [ORDER_FILE, AUTHORISED_FILE] as const,
@@ -1229,7 +1181,6 @@ describe("renderRunSectionsText", () => {
         ],
       },
       output: "full",
-      catalogue: reportCatalogue,
       content,
       engines,
       showPage: ({ target }) => target,
@@ -1246,13 +1197,11 @@ describe("renderRunSectionsText", () => {
     const addresses = everyOk({ entries: REPORT_ADDRESSES, resolve: createClauseAddress });
     assert(addresses.outcome === "ok");
     const [testBodyLogic, clockSources, castExpressions] = addresses.value;
-    const reportCatalogue = createReportCatalogue({ clockSources, testBodyLogic, castExpressions });
     const { content, engines } = createContent({ testBodyLogic, clockSources, castExpressions });
 
     const text = renderRunSectionsText({
       report: EMPTY_REPORT,
       output: "full",
-      catalogue: reportCatalogue,
       content,
       engines,
       showPage: ({ target }) => target,
@@ -1267,7 +1216,6 @@ describe("renderRunSectionsText", () => {
     const addresses = everyOk({ entries: REPORT_ADDRESSES, resolve: createClauseAddress });
     assert(addresses.outcome === "ok");
     const [testBodyLogic, clockSources, castExpressions] = addresses.value;
-    const reportCatalogue = createReportCatalogue({ clockSources, testBodyLogic, castExpressions });
     const { content, engines } = createContent({ testBodyLogic, clockSources, castExpressions });
     const held = { ruleSet: TOOL_RULE_SET, name: "date-used-directly" };
     const unheld = { ruleSet: TOOL_RULE_SET, name: "unheld-symptom" };
@@ -1275,7 +1223,6 @@ describe("renderRunSectionsText", () => {
     const text = renderRunSectionsText({
       report: { ...EMPTY_REPORT, symptoms: [held, unheld] },
       output: "full",
-      catalogue: reportCatalogue,
       content,
       engines,
       showPage: ({ target }) => target,

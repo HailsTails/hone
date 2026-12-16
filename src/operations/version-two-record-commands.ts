@@ -140,11 +140,11 @@ export const runVersionTwoRecordDebt = async (
   if (run.outcome === "failed") {
     return run;
   }
-  const { catalogue, engines, report, runs, touched, moved, records } = run.value;
+  const { content, engines, report, runs, touched, moved, records } = run.value;
   const recorded = recordFailureOf({
     recorded: recordDebt({
       ports: {
-        source: request.recordsSourceFor({ catalogue }),
+        source: request.recordsSourceFor({ catalogue: content.catalogue }),
         store: request.recordsStoreOf({ repoRoot: request.repoRoot }),
         recordsFolder: request.recordsFolder,
         recordsEditor: request.recordsEditor,
@@ -201,7 +201,7 @@ export const runVersionTwoPruneDebt = async (
   const pruned = recordFailureOf({
     recorded: pruneDebt({
       ports: {
-        source: request.recordsSourceFor({ catalogue: run.value.catalogue }),
+        source: request.recordsSourceFor({ catalogue: run.value.content.catalogue }),
         store: request.recordsStoreOf({ repoRoot: request.repoRoot }),
         recordsEditor: request.recordsEditor,
       },
@@ -234,16 +234,16 @@ export const runVersionTwoAuthorise = (
     readonly authorising: AuthoriseRequest;
   },
 ): Result<AuthoriseOutcome, RunLoadFailure> => {
-  const settled = readSettledCatalogue(request);
-  if (settled.outcome === "failed") {
-    return settled;
+  const settings = readSettledCatalogue(request);
+  if (settings.outcome === "failed") {
+    return settings;
   }
-  const { catalogue } = settled.value;
+  const { content } = settings.value;
   return recordFailureOf({
     recorded: authorise({
       ports: {
-        catalogue,
-        source: request.recordsSourceFor({ catalogue }),
+        content,
+        source: request.recordsSourceFor({ catalogue: content.catalogue }),
         store: request.recordsStoreOf({ repoRoot: request.repoRoot }),
         recordsFolder: request.recordsFolder,
         recordsReader: request.recordsReader,

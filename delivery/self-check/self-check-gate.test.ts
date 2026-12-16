@@ -1,14 +1,7 @@
 import { assert, describe, expect, it, vi } from "vitest";
 
 import type { FileTextPort } from "../../src/application/ports/file-system/file-text-port.ts";
-import type { GitPort } from "../../src/application/ports/git-port.ts";
-import type { ModuleLoaderPort } from "../../src/application/ports/host/module-loader-port.ts";
-import type { PathPort } from "../../src/application/ports/host/path-port.ts";
 import type { ProcessPort } from "../../src/application/ports/host/process-port.ts";
-import type { ShownPathOfRepository } from "../../src/application/ports/installation/shown-path-of.ts";
-import type { ExceptionEntryParser } from "../../src/application/ports/records/exception-entries.ts";
-import type { ExceptionRepositoryOf } from "../../src/application/ports/records/exception-repository.ts";
-import type { SelectionRepositoryOf } from "../../src/application/ports/selection/selection-repository.ts";
 import type { VersionOneCommandRequest } from "../../src/application/ports/version-one-command-request.ts";
 import type { VersionTwoCheckRun } from "../../src/composition/check-command.ts";
 import { INSTALLED_PORTS } from "../../src/composition/run-tool-command.ts";
@@ -76,13 +69,6 @@ const NAMED_CLASS = {
   mechanism: "walker",
 } satisfies Omit<CheckFinding, "file">;
 
-const IGNORED = {
-  ruleSet: "hone",
-  kind: "ignore",
-  check: "class-declared#class-syntax",
-  mechanism: "eslint",
-} satisfies Omit<AttributedCheckException, "file">;
-
 const DEBT_KIND: UnboundRecordKind = {
   name: "debt",
   title: "Debt",
@@ -143,7 +129,6 @@ const createCheckRun = (request: {
   },
   run: {
     report: request.report,
-    catalogue: EMPTY_CATALOGUE,
     content: createRuleContent({
       catalogues: [{ ruleSet: TOOL_RULE_SET, catalogue: EMPTY_CATALOGUE }],
     }),
@@ -182,6 +167,12 @@ describe("versionTwoSelfCheckOutcomeOf", () => {
     const [repoRoot, installRoot] = roots.value;
     const file = createRepoPath("src/a.ts");
     assert(file.outcome === "ok");
+    const ignored = {
+      ruleSet: "hone",
+      kind: "ignore",
+      check: "class-declared#class-syntax",
+      mechanism: "eslint",
+    } satisfies Omit<AttributedCheckException, "file">;
 
     const outcome = versionTwoSelfCheckOutcomeOf({
       ports: SELF_CHECK_PORTS,
@@ -190,8 +181,8 @@ describe("versionTwoSelfCheckOutcomeOf", () => {
           ...EMPTY_RUN_REPORT,
           findings: [{ ...NAMED_CLASS, file: file.value }],
           unrecorded: [
-            { ...IGNORED, file: file.value },
-            { ...IGNORED, file: file.value },
+            { ...ignored, file: file.value },
+            { ...ignored, file: file.value },
           ],
         },
         output: "counts",
@@ -309,42 +300,6 @@ const processWith = (request: { readonly arguments: readonly string[] }): Proces
   exitWith: vi.fn<ProcessPort["exitWith"]>(),
 });
 
-const createVersionOneRequest = (request: {
-  readonly process: ProcessPort;
-}): VersionOneCommandRequest => ({
-  process: request.process,
-  path: {
-    join: vi.fn<PathPort["join"]>(),
-    relative: vi.fn<PathPort["relative"]>(),
-    joinRepository: vi.fn<PathPort["joinRepository"]>(),
-    directoryOf: vi.fn<PathPort["directoryOf"]>(),
-    repositoryDirectoryOf: vi.fn<PathPort["repositoryDirectoryOf"]>(),
-    resolve: vi.fn<PathPort["resolve"]>(),
-    fromFileUrl: vi.fn<PathPort["fromFileUrl"]>(),
-  },
-  fileText: {
-    read: vi.fn<FileTextPort["read"]>(),
-    exists: vi.fn<FileTextPort["exists"]>(),
-    write: vi.fn<FileTextPort["write"]>(),
-  },
-  modules: { load: vi.fn<ModuleLoaderPort["load"]>() },
-  git: {
-    trackedPaths: vi.fn<GitPort["trackedPaths"]>(),
-    changedSince: vi.fn<GitPort["changedSince"]>(),
-    textInBase: vi.fn<GitPort["textInBase"]>(),
-    renamedSince: vi.fn<GitPort["renamedSince"]>(),
-  },
-  exceptionRepositoryOf: vi.fn<ExceptionRepositoryOf>(),
-  exceptionEntryParser: {
-    parseExceptionEntries: vi.fn<ExceptionEntryParser["parseExceptionEntries"]>(),
-    importedEntriesIn: vi.fn<ExceptionEntryParser["importedEntriesIn"]>(),
-    importSourcesOf: vi.fn<ExceptionEntryParser["importSourcesOf"]>(),
-  },
-  selectionRepositoryOf: vi.fn<SelectionRepositoryOf>(),
-  shownPathOfRepository: vi.fn<ShownPathOfRepository>(),
-  moduleUrl: "file:///install/src/hone.ts",
-});
-
 describe("runSelfCheck", () => {
   it("prints the checkout upgrade remedy when check finds a version 1 repository", async () => {
     assert(INSTALLED_PORTS.outcome === "ok");
@@ -365,15 +320,43 @@ describe("runSelfCheck", () => {
 
   it("takes the hone subcommands, so a missing one exits 2 with the arguments-invalid line and reads nothing", async () => {
     const processPort = processWith({ arguments: ["--repo", "."] });
-    const request = createVersionOneRequest({ process: processPort });
+    const read = vi.fn<FileTextPort["read"]>();
+    const request: VersionOneCommandRequest = {
+      process: processPort,
+      path: {
+        join: vi.fn(),
+        relative: vi.fn(),
+        joinRepository: vi.fn(),
+        directoryOf: vi.fn(),
+        repositoryDirectoryOf: vi.fn(),
+        resolve: vi.fn(),
+        fromFileUrl: vi.fn(),
+      },
+      fileText: { read, exists: vi.fn(), write: vi.fn() },
+      modules: { load: vi.fn() },
+      git: {
+        trackedPaths: vi.fn(),
+        changedSince: vi.fn(),
+        textInBase: vi.fn(),
+        renamedSince: vi.fn(),
+      },
+      exceptionRepositoryOf: vi.fn(),
+      exceptionEntryParser: {
+        parseExceptionEntries: vi.fn(),
+        importedEntriesIn: vi.fn(),
+        importSourcesOf: vi.fn(),
+      },
+      selectionRepositoryOf: vi.fn(),
+      shownPathOfRepository: vi.fn(),
+      moduleUrl: "file:///install/src/hone.ts",
+    };
 
     await runSelfCheck(request);
 
-    expect({
-      writes: vi.mocked(processPort.writeOut).mock.calls,
-      exits: vi.mocked(processPort.exitWith).mock.calls,
-      reads: vi.mocked(request.fileText.read).mock.calls,
-    }).toEqual({
+    const writes = vi.mocked(processPort.writeOut).mock.calls;
+    const exits = vi.mocked(processPort.exitWith).mock.calls;
+
+    expect({ writes, exits, reads: read.mock.calls }).toEqual({
       writes: [
         [
           {

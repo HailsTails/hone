@@ -1,12 +1,18 @@
 import { assert, describe, expect, it, vi } from "vitest";
 
-import type { SymptomCatalogue } from "../../../domain/language-layer/symptom-catalogue.ts";
+import type {
+  Symptom,
+  SymptomCatalogue,
+} from "../../../domain/language-layer/symptom-catalogue.ts";
 import { createAbsoluteRoot } from "../../../domain/repository/absolute-path.ts";
 import { createRepoPath } from "../../../domain/repository/repo-path.ts";
+import { TOOL_RULE_SET } from "../../../domain/rule-set/clause-address.ts";
+import { createTeamRuleSet } from "../../../domain/rule-set/rule-set-facts.ts";
 import { everyOk } from "../../../domain/settings/every-ok.ts";
 import type { PathPort } from "../../ports/host/path-port.ts";
+import type { RecordsReader } from "../../ports/records/records-reader.ts";
+import type { SettingsSources } from "../../ports/settings-sources.ts";
 import type { VersionTwoSettingsFile } from "../../ports/settings/settings-file-format.ts";
-import type { BoundCatalogueOf } from "../../ports/symptom-catalogue-repository.ts";
 import type { VersionOneCommandRequest } from "../../ports/version-one-command-request.ts";
 import { createPlannedProjection, planProjectionEntries } from "./planned-projection.ts";
 
@@ -92,8 +98,6 @@ const NOTHING_CATALOGUED: SymptomCatalogue = {
   namedBans: [],
 };
 
-const NO_CATALOGUE: BoundCatalogueOf = () => ({ outcome: "ok", value: { held: "none" } });
-
 describe("planProjectionEntries", () => {
   it("preserves writes and removal alongside the replacement configuration", () => {
     const paths = everyOk({
@@ -132,7 +136,7 @@ describe("createPlannedProjection", () => {
       installRoot: installRoot,
       directory: { list: vi.fn(), create: vi.fn() },
       recordsReader: { recordsReadingOf: vi.fn() },
-      boundCatalogueOf: NO_CATALOGUE,
+      boundCatalogueOf: () => ({ outcome: "ok", value: { held: "none" } }),
       settingsFormat: UNUSED_SETTINGS_FORMAT,
       settingsSourcesOf: vi.fn(),
       checkPieceSourceOf: vi.fn(),
@@ -278,5 +282,65 @@ describe("createPlannedProjection", () => {
         },
       },
     });
+  });
+
+  it("reads the records against the planned settings' content, whose catalogue holds the team's symptoms after Hone's", async () => {
+    const root = createAbsoluteRoot("/install");
+    assert(root.outcome === "ok");
+    const acme = createTeamRuleSet({ name: "acme" });
+    assert(acme !== undefined);
+    const hone: Symptom = {
+      ruleSet: TOOL_RULE_SET,
+      name: "loop-keyword",
+      title: "Loop keyword",
+      seen: "`for` or `while`.",
+      mayIndicate: [],
+      breachUsuallySits: "in the unit",
+      recipes: [],
+      correctUses: [],
+    };
+    const team: Symptom = { ...hone, ruleSet: acme, name: "team-loop" };
+    const loops = { name: "loops", page: "p.md", engines: [], forms: [], findingSpecifics: [] };
+    const held = (symptom: Symptom) =>
+      ({
+        held: "catalogue",
+        catalogue: { ...NOTHING_CATALOGUED, symptoms: [symptom], checks: [{ ...loops, symptom }] },
+      }) as const;
+    const recordsReadingOf = vi
+      .fn<RecordsReader["recordsReadingOf"]>()
+      .mockReturnValue({ outcome: "failed", error: [] });
+    const catalogue = vi
+      .fn<SettingsSources["catalogue"]>()
+      .mockReturnValueOnce({ outcome: "ok", value: held(hone) })
+      .mockReturnValueOnce({ outcome: "ok", value: held(team) });
+    const plan = createPlannedProjection({
+      command: EMPTY_REPOSITORY_COMMAND,
+      repoRoot: root.value,
+      installRoot: root.value,
+      directory: { list: vi.fn(), create: vi.fn() },
+      recordsReader: { recordsReadingOf },
+      boundCatalogueOf: () => ({ outcome: "ok", value: held(hone) }),
+      settingsFormat: UNUSED_SETTINGS_FORMAT,
+      settingsSourcesOf: () => ({
+        settingsFile: vi.fn(),
+        ruleSetRoot: () => ({ outcome: "ok", value: root.value }),
+        catalogue,
+      }),
+      checkPieceSourceOf: vi.fn(),
+      namedEngine: { load: vi.fn() },
+    });
+    const state = { state: "not-adopted" } as const;
+    const settings: VersionTwoSettingsFile = {
+      ...SETTINGS,
+      checks: [
+        { address: { ruleSet: TOOL_RULE_SET, check: "loop-keyword#loops" }, state },
+        { address: { ruleSet: acme, check: "team-loop#loops" }, state },
+      ],
+    };
+
+    await plan({ settings, documents: [] });
+
+    const [[request]] = recordsReadingOf.mock.calls;
+    expect(request.content.catalogue.symptoms).toEqual([hone, team]);
   });
 });

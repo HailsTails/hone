@@ -3,11 +3,6 @@
   "records": [
     {
       "answers": "value-outside-its-test#test-body",
-      "file": "delivery/adopter-repositories/hone-records-reader.integration.test.ts",
-      "findings": 12
-    },
-    {
-      "answers": "value-outside-its-test#test-body",
       "file": "delivery/adopter-repositories/upgrade-command.integration.test.ts",
       "findings": 23
     },
@@ -113,11 +108,6 @@
     },
     {
       "answers": "value-outside-its-test#test-body",
-      "file": "delivery/self-check/self-check-gate.test.ts",
-      "findings": 2
-    },
-    {
-      "answers": "value-outside-its-test#test-body",
       "file": "delivery/shipped-content/hone-plugin.integration.test.ts",
       "findings": 2
     },
@@ -133,33 +123,8 @@
     },
     {
       "answers": "value-outside-its-test#test-body",
-      "file": "src/application/projection/version-two-projection.test.ts",
-      "findings": 2
-    },
-    {
-      "answers": "value-outside-its-test#test-body",
-      "file": "src/application/records/addition-judgement.test.ts",
-      "findings": 1
-    },
-    {
-      "answers": "value-outside-its-test#test-body",
-      "file": "src/application/records/record-commands.test.ts",
-      "findings": 6
-    },
-    {
-      "answers": "value-outside-its-test#test-body",
       "file": "src/application/run/checked-tree-of.test.ts",
       "findings": 4
-    },
-    {
-      "answers": "value-outside-its-test#test-body",
-      "file": "src/application/run/engines/engine-checks.test.ts",
-      "findings": 2
-    },
-    {
-      "answers": "value-outside-its-test#test-body",
-      "file": "src/application/run/engines/named-engines-run.contract.test.ts",
-      "findings": 3
     },
     {
       "answers": "value-outside-its-test#test-body",
@@ -168,27 +133,7 @@
     },
     {
       "answers": "value-outside-its-test#test-body",
-      "file": "src/application/run/run-report-of.test.ts",
-      "findings": 1
-    },
-    {
-      "answers": "value-outside-its-test#test-body",
-      "file": "src/application/run/settings/read-settings.test.ts",
-      "findings": 3
-    },
-    {
-      "answers": "value-outside-its-test#test-body",
       "file": "src/application/run/tool-catalogue.test.ts",
-      "findings": 1
-    },
-    {
-      "answers": "value-outside-its-test#test-body",
-      "file": "src/application/run/version-two-run.test.ts",
-      "findings": 4
-    },
-    {
-      "answers": "value-outside-its-test#test-body",
-      "file": "src/application/upgrade/command/planned-projection.test.ts",
       "findings": 1
     },
     {
@@ -283,21 +228,6 @@
     },
     {
       "answers": "value-outside-its-test#test-body",
-      "file": "src/composition/check-command.test.ts",
-      "findings": 7
-    },
-    {
-      "answers": "value-outside-its-test#test-body",
-      "file": "src/composition/commands.test.ts",
-      "findings": 9
-    },
-    {
-      "answers": "value-outside-its-test#test-body",
-      "file": "src/composition/commands.version-two-project.test.ts",
-      "findings": 1
-    },
-    {
-      "answers": "value-outside-its-test#test-body",
       "file": "src/composition/composed-command.test.ts",
       "findings": 1
     },
@@ -323,11 +253,6 @@
     },
     {
       "answers": "value-outside-its-test#test-body",
-      "file": "src/composition/upgrade-command.test.ts",
-      "findings": 4
-    },
-    {
-      "answers": "value-outside-its-test#test-body",
       "file": "src/composition/version-two-repository.test.ts",
       "findings": 1
     },
@@ -348,11 +273,6 @@
     },
     {
       "answers": "value-outside-its-test#test-body",
-      "file": "src/domain/language-layer/recipe-examples.test.ts",
-      "findings": 1
-    },
-    {
-      "answers": "value-outside-its-test#test-body",
       "file": "src/domain/language-layer/symptom-catalogue.test.ts",
       "findings": 1
     },
@@ -360,11 +280,6 @@
       "answers": "value-outside-its-test#test-body",
       "file": "src/domain/records/answering/answered-files.test.ts",
       "findings": 1
-    },
-    {
-      "answers": "value-outside-its-test#test-body",
-      "file": "src/domain/records/answering/answering.test.ts",
-      "findings": 10
     },
     {
       "answers": "value-outside-its-test#test-body",
@@ -380,11 +295,6 @@
       "answers": "value-outside-its-test#test-body",
       "file": "src/domain/records/answering/landing-escapes.test.ts",
       "findings": 1
-    },
-    {
-      "answers": "value-outside-its-test#test-body",
-      "file": "src/domain/records/answering/record-reach.test.ts",
-      "findings": 2
     },
     {
       "answers": "value-outside-its-test#test-body",
@@ -483,11 +393,6 @@
     },
     {
       "answers": "value-outside-its-test#test-body",
-      "file": "src/infrastructure/command-line/proof-runs.test.ts",
-      "findings": 1
-    },
-    {
-      "answers": "value-outside-its-test#test-body",
       "file": "src/infrastructure/command-line/run-path/command-run-path.test.ts",
       "findings": 1
     },
@@ -555,11 +460,6 @@
       "answers": "value-outside-its-test#test-body",
       "file": "src/infrastructure/content-files/symptom-catalogues/shipped-catalogues.test.ts",
       "findings": 12
-    },
-    {
-      "answers": "value-outside-its-test#test-body",
-      "file": "src/infrastructure/content-files/symptom-catalogues/symptom-catalogue-wire.test.ts",
-      "findings": 4
     },
     {
       "answers": "value-outside-its-test#test-body",
@@ -943,11 +843,6 @@
     },
     {
       "answers": "value-outside-its-test#test-body",
-      "file": "src/infrastructure/engines/walker/throw-between-our-units/throw-statement/throws-in-production.test.ts",
-      "findings": 2
-    },
-    {
-      "answers": "value-outside-its-test#test-body",
       "file": "src/infrastructure/engines/walker/tool-fetched-at-run-time/fetch-command/fetch-command.test.ts",
       "findings": 2
     },
@@ -975,16 +870,6 @@
       "answers": "value-outside-its-test#test-body",
       "file": "src/infrastructure/hone-config-file/settings-file.test.ts",
       "findings": 2
-    },
-    {
-      "answers": "value-outside-its-test#test-body",
-      "file": "src/infrastructure/hone-records-folder/reading/record-resolution.test.ts",
-      "findings": 1
-    },
-    {
-      "answers": "value-outside-its-test#test-body",
-      "file": "src/infrastructure/hone-records-folder/reading/records-reading.test.ts",
-      "findings": 3
     },
     {
       "answers": "value-outside-its-test#test-body",
@@ -1023,17 +908,7 @@
     },
     {
       "answers": "value-outside-its-test#test-body",
-      "file": "src/infrastructure/printed-report/findings/finding-lines.test.ts",
-      "findings": 7
-    },
-    {
-      "answers": "value-outside-its-test#test-body",
       "file": "src/infrastructure/printed-report/records/unjudged-lines.test.ts",
-      "findings": 1
-    },
-    {
-      "answers": "value-outside-its-test#test-body",
-      "file": "src/infrastructure/printed-report/run-report-text.test.ts",
       "findings": 1
     },
     {
@@ -1075,36 +950,6 @@
       "answers": "value-outside-its-test#test-body",
       "file": "src/infrastructure/upgrade/version-one-rule-sets/located-piece-file.test.ts",
       "findings": 2
-    },
-    {
-      "answers": "value-outside-its-test#test-body",
-      "file": "src/operations/check/version-two-check-command.test.ts",
-      "findings": 2
-    },
-    {
-      "answers": "value-outside-its-test#test-body",
-      "file": "src/operations/project/project-after-records.test.ts",
-      "findings": 1
-    },
-    {
-      "answers": "value-outside-its-test#test-body",
-      "file": "src/operations/project/version-two-project-command.test.ts",
-      "findings": 1
-    },
-    {
-      "answers": "value-outside-its-test#test-body",
-      "file": "src/operations/upgrade/record-commands.test.ts",
-      "findings": 8
-    },
-    {
-      "answers": "value-outside-its-test#test-body",
-      "file": "src/operations/upgrade/run-upgrade-command.test.ts",
-      "findings": 5
-    },
-    {
-      "answers": "value-outside-its-test#test-body",
-      "file": "src/operations/version-two-record-commands.test.ts",
-      "findings": 1
     },
     {
       "answers": "value-outside-its-test#test-body",

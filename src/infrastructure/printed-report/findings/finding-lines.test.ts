@@ -30,11 +30,12 @@ import type {
 } from "../../../domain/records/hone-records/hone-record.ts";
 import type { OverrideStanding } from "../../../domain/report/run-report.ts";
 import { createRepoPath } from "../../../domain/repository/repo-path.ts";
-import type { TeamRuleSet, ClauseAddress } from "../../../domain/rule-set/clause-address-types.ts";
+import type { ClauseAddress } from "../../../domain/rule-set/clause-address-types.ts";
 import { TOOL_RULE_SET } from "../../../domain/rule-set/clause-address.ts";
 import { createClauseAddress } from "../../../domain/rule-set/create-clause-address.ts";
 import { createEdition } from "../../../domain/rule-set/create-edition.ts";
 import { createRuleSetName } from "../../../domain/rule-set/create-rule-set-name.ts";
+import { createTeamRuleSet } from "../../../domain/rule-set/rule-set-facts.ts";
 import { everyOk } from "../../../domain/settings/every-ok.ts";
 import {
   mapAnsweredToLine,
@@ -354,8 +355,6 @@ const WEBHOOK_FILE = "src/adapters/stripe-webhook.ts";
 
 const DEBT_FILE = "hone-records/debt/claimed-type.json";
 
-const TEST_BODY_DEBT_FILE = "hone-records/debt/branch-in-a-test.json";
-
 const NOTED_LOCATION_FILE = "hone-records/authorised-locations/branch-in-a-test.json";
 
 const CLOCK_LOCATION_FILE = "hone-records/authorised-locations/date-used-directly.json";
@@ -380,16 +379,6 @@ const BRANCH_FINDING = {
   },
 } satisfies Omit<CheckFinding, "file">;
 
-const createSecondCastCheck = (request: { readonly castExpressions: ClauseAddress }): Check => ({
-  name: "cast-walker",
-  symptom: { ruleSet: TOOL_RULE_SET, name: "claimed-type" },
-  page: "claimed-type/cast-walker.md",
-  clause: request.castExpressions,
-  engines: [ESLINT_ENGINE],
-  forms: [],
-  findingSpecifics: [],
-});
-
 const TEAM_FINDING = {
   ruleSet: TOOL_RULE_SET,
   check: "outside-import-past-a-boundary#no-moment",
@@ -401,13 +390,6 @@ const TEAM_FINDING = {
 const DEBT_RECORD = {
   kind: "debt",
   symptom: { ruleSet: TOOL_RULE_SET, name: "claimed-type" },
-  reach: WHOLE_SYMPTOM,
-  holding: { held: "stated" },
-} satisfies Omit<Debt, "file">;
-
-const TEST_BODY_DEBT_RECORD = {
-  kind: "debt",
-  symptom: { ruleSet: TOOL_RULE_SET, name: "branch-in-a-test" },
   reach: WHOLE_SYMPTOM,
   holding: { held: "stated" },
 } satisfies Omit<Debt, "file">;
@@ -468,151 +450,17 @@ const createContent = (request: {
   }),
 });
 
-const createUnsitedContent = (request: {
-  readonly castExpressions: ClauseAddress;
-  readonly clockSources: ClauseAddress;
-  readonly testBodyLogic: ClauseAddress;
-}) => ({
-  content: createRuleContent({
-    catalogues: [
-      {
-        ruleSet: TOOL_RULE_SET,
-        catalogue: { symptoms: [], checks: [], recipes: [], cases: [], namedBans: [] },
-      },
-    ],
-  }),
-  engines: createCheckEngines({
-    catalogues: [
-      {
-        checks: createHeldReportChecks({
-          castExpressions: request.castExpressions,
-          clockSources: request.clockSources,
-          testBodyLogic: request.testBodyLogic,
-        }),
-      },
-    ],
-  }),
-});
-
-const HONE_REMEDY_CHECK: CheckAddress = {
-  name: "test-body",
-  symptom: { ruleSet: TOOL_RULE_SET, name: "branch-in-a-test" },
-};
-const HONE_NARROWING_RECIPE: Recipe = {
-  ...ASSERT_TO_NARROW,
-  sourceFile: "/installed/rules/typescript/recipes/assert-to-narrow.md",
-  examples: [
-    { anchor: "a-ternary", answers: [{ check: HONE_REMEDY_CHECK, form: "a-ternary" }] },
-    { anchor: "an-if", answers: [{ check: HONE_REMEDY_CHECK, form: "branching-with-if" }] },
-  ],
-};
-const HONE_TYPED_ROWS_RECIPE: Recipe = {
-  ...IT_EACH_OVER_TYPED_ROWS,
-  sourceFile: "/installed/rules/typescript/recipes/it-each-over-typed-rows.md",
-  examples: [
-    { anchor: "branching", answers: [{ check: HONE_REMEDY_CHECK, form: "branching-with-if" }] },
-  ],
-};
-const createHoneRemedyTestBody = (request: { readonly testBodyLogic: ClauseAddress }): Check => ({
-  ...createTestBodyCheck({ testBodyLogic: request.testBodyLogic }),
-  page: "/installed/rules/typescript/symptoms/branch-in-a-test/test-body.md",
-  forms: ["a-ternary", "branching-with-if"],
-});
-const createHoneRemedyCatalogue = (request: {
-  readonly clockSources: ClauseAddress;
-  readonly castExpressions: ClauseAddress;
-  readonly testBodyLogic: ClauseAddress;
-}): SymptomCatalogue => ({
-  ...createReportCatalogue({
-    clockSources: request.clockSources,
-    castExpressions: request.castExpressions,
-    testBodyLogic: request.testBodyLogic,
-  }),
-  checks: [createHoneRemedyTestBody({ testBodyLogic: request.testBodyLogic })],
-  recipes: [HONE_NARROWING_RECIPE, HONE_TYPED_ROWS_RECIPE],
-});
-
-const createAcmeRemedySymptom = (request: { readonly acme: TeamRuleSet }): Symptom => ({
-  ...BRANCH_IN_A_TEST,
-  ruleSet: request.acme,
-  sourceFile: "/repo/team-rules/rules/typescript/symptoms/branch-in-a-test.md",
-  mayIndicate: [
-    {
-      case: { ...CHECKS_A_VALUE, ruleSet: request.acme },
-      points: [
-        { kind: "rule", rule: { ...STRAIGHT_THROUGH_TESTS, ruleSet: request.acme } },
-        {
-          kind: "principle",
-          principle: { ...NO_HIDDEN_EFFECTS, ruleSet: request.acme },
-        },
-      ],
-    },
-  ],
+const NO_ITEMS = {
+  principles: [],
+  rules: [],
+  cases: [],
   recipes: [],
-});
-const createAcmeRemedyCheck = (request: { readonly acme: TeamRuleSet }): Check => ({
-  name: "test-body",
-  symptom: { ruleSet: request.acme, name: "branch-in-a-test" },
-  page: "/repo/team-rules/rules/typescript/checks/branch-in-a-test/test-body.md",
-  engines: [WALKER],
-  forms: ["branching-with-if"],
-  findingSpecifics: [],
-});
-const createAcmeRemedyRecipe = (request: { readonly acme: TeamRuleSet }): Recipe => ({
-  ...IT_EACH_OVER_TYPED_ROWS,
-  ruleSet: request.acme,
-  sourceFile: "/repo/team-rules/rules/typescript/recipes/it-each-over-typed-rows.md",
-  examples: [
-    {
-      anchor: "branching",
-      answers: [
-        {
-          check: {
-            name: "test-body",
-            symptom: { ruleSet: request.acme, name: "branch-in-a-test" },
-          },
-          form: "branching-with-if",
-        },
-      ],
-    },
-  ],
-});
-
-const createAcmeRemedyCatalogue = (request: {
-  readonly acme: TeamRuleSet;
-  readonly clockSources: ClauseAddress;
-  readonly castExpressions: ClauseAddress;
-  readonly testBodyLogic: ClauseAddress;
-}): SymptomCatalogue => ({
-  ...createReportCatalogue({
-    clockSources: request.clockSources,
-    castExpressions: request.castExpressions,
-    testBodyLogic: request.testBodyLogic,
-  }),
-  symptoms: [createAcmeRemedySymptom({ acme: request.acme })],
-  checks: [createAcmeRemedyCheck({ acme: request.acme })],
-  recipes: [createAcmeRemedyRecipe({ acme: request.acme })],
-});
-
-const createTeamTypedRowsRecipe = (request: { readonly acme: TeamRuleSet }): Recipe => ({
-  ...IT_EACH_OVER_TYPED_ROWS,
-  ruleSet: request.acme,
-  sourceFile: "team-rules/rules/typescript/recipes/it-each-over-typed-rows.md",
-  examples: [
-    {
-      anchor: "branching",
-      answers: [
-        {
-          check: {
-            name: "test-body",
-            symptom: { ruleSet: request.acme, name: "branch-in-a-test" },
-          },
-          form: "branching-with-if",
-        },
-      ],
-    },
-  ],
-});
+  recordKinds: [],
+  symptoms: [],
+  clauses: [],
+  checks: [],
+  namedBans: [],
+};
 
 const FINDING_ADDRESSES = [
   "CD-17#clock-sources",
@@ -724,28 +572,44 @@ describe("mapFindingToLine", () => {
     const addresses = everyOk({ entries: FINDING_ADDRESSES, resolve: createClauseAddress });
     assert(addresses.outcome === "ok");
     const [clockSources, castExpressions, testBodyLogic] = addresses.value;
-    const honeRemedyTestBody = createHoneRemedyTestBody({ testBodyLogic });
-    const honeRemedyCatalogue = createHoneRemedyCatalogue({
-      clockSources,
-      castExpressions,
-      testBodyLogic,
-    });
+    const remedyCheck: CheckAddress = {
+      name: "test-body",
+      symptom: { ruleSet: TOOL_RULE_SET, name: "branch-in-a-test" },
+    };
+    const honeRemedyTestBody: Check = {
+      ...createTestBodyCheck({ testBodyLogic }),
+      page: "/installed/rules/typescript/symptoms/branch-in-a-test/test-body.md",
+      forms: ["a-ternary", "branching-with-if"],
+    };
+    const honeRemedyCatalogue: SymptomCatalogue = {
+      ...createReportCatalogue({ clockSources, castExpressions, testBodyLogic }),
+      checks: [honeRemedyTestBody],
+      recipes: [
+        {
+          ...ASSERT_TO_NARROW,
+          sourceFile: "/installed/rules/typescript/recipes/assert-to-narrow.md",
+          examples: [
+            { anchor: "a-ternary", answers: [{ check: remedyCheck, form: "a-ternary" }] },
+            { anchor: "an-if", answers: [{ check: remedyCheck, form: "branching-with-if" }] },
+          ],
+        },
+        {
+          ...IT_EACH_OVER_TYPED_ROWS,
+          sourceFile: "/installed/rules/typescript/recipes/it-each-over-typed-rows.md",
+          examples: [
+            { anchor: "branching", answers: [{ check: remedyCheck, form: "branching-with-if" }] },
+          ],
+        },
+      ],
+    };
     const testFile = createRepoPath(TEST_FILE);
     assert(testFile.outcome === "ok");
     const showPage = vi
       .fn<ShownPathOf>()
-      .mockReturnValueOnce(
-        "node_modules/@hailstails/hone/rules/typescript/symptoms/branch-in-a-test.md",
-      )
-      .mockReturnValueOnce(
-        "node_modules/@hailstails/hone/rules/typescript/symptoms/branch-in-a-test/test-body.md",
-      )
-      .mockReturnValueOnce(
-        "node_modules/@hailstails/hone/rules/typescript/recipes/assert-to-narrow.md",
-      )
-      .mockReturnValueOnce(
-        "node_modules/@hailstails/hone/rules/typescript/recipes/it-each-over-typed-rows.md",
-      );
+      .mockReturnValueOnce("shown/symptoms/branch-in-a-test.md")
+      .mockReturnValueOnce("shown/symptoms/branch-in-a-test/test-body.md")
+      .mockReturnValueOnce("shown/recipes/assert-to-narrow.md")
+      .mockReturnValueOnce("shown/recipes/it-each-over-typed-rows.md");
 
     const line = mapFindingToLine({
       content: createRuleContent({
@@ -765,7 +629,7 @@ describe("mapFindingToLine", () => {
       [{ target: "/installed/rules/typescript/recipes/it-each-over-typed-rows.md" }],
     ]);
     expect(line).toBe(
-      "branch-in-a-test#test-body walker src/orders/charge-order.test.ts:22:2 if (result.ok) {\\n  return; symptom: branch-in-a-test (node_modules/@hailstails/hone/rules/typescript/symptoms/branch-in-a-test.md) may indicate: straight-through-tests, no-hidden-effects form: branching-with-if (node_modules/@hailstails/hone/rules/typescript/symptoms/branch-in-a-test/test-body.md#branching-with-if) fix: write one test per case, or one it.each table (node_modules/@hailstails/hone/rules/typescript/recipes/assert-to-narrow.md#an-if, node_modules/@hailstails/hone/rules/typescript/recipes/it-each-over-typed-rows.md#branching)",
+      "branch-in-a-test#test-body walker src/orders/charge-order.test.ts:22:2 if (result.ok) {\\n  return; symptom: branch-in-a-test (shown/symptoms/branch-in-a-test.md) may indicate: straight-through-tests, no-hidden-effects form: branching-with-if (shown/symptoms/branch-in-a-test/test-body.md#branching-with-if) fix: write one test per case, or one it.each table (shown/recipes/assert-to-narrow.md#an-if, shown/recipes/it-each-over-typed-rows.md#branching)",
     );
   });
 
@@ -797,7 +661,19 @@ describe("mapFindingToLine", () => {
       ...createReportCatalogue({ clockSources, castExpressions, testBodyLogic }),
       symptoms: [BRANCH_IN_A_TEST, teamSymptom],
       checks: [testBodyCheck, teamCheck],
-      recipes: [createTeamTypedRowsRecipe({ acme })],
+      recipes: [
+        {
+          ...IT_EACH_OVER_TYPED_ROWS,
+          ruleSet: acme,
+          sourceFile: "team-rules/rules/typescript/recipes/it-each-over-typed-rows.md",
+          examples: [
+            {
+              anchor: "branching",
+              answers: [{ check: teamCheck, form: "branching-with-if" }],
+            },
+          ],
+        },
+      ],
     };
 
     const line = mapFindingToLine({
@@ -822,19 +698,37 @@ describe("mapFindingToLine", () => {
   });
 
   it("names a team finding's symptom and what it may indicate by their owned names, and after its fix the team's example by its own file", () => {
-    const acme = createRuleSetName("acme");
-    assert(acme.outcome === "ok");
-    const addresses = everyOk({ entries: FINDING_ADDRESSES, resolve: createClauseAddress });
-    assert(addresses.outcome === "ok");
-    const [clockSources, castExpressions, testBodyLogic] = addresses.value;
-    const acmeRemedySymptom = createAcmeRemedySymptom({ acme: { name: acme.value } });
-    const acmeRemedyCheck = createAcmeRemedyCheck({ acme: { name: acme.value } });
-    const acmeRemedyCatalogue = createAcmeRemedyCatalogue({
-      acme: { name: acme.value },
-      clockSources,
-      castExpressions,
-      testBodyLogic,
-    });
+    const acmeSet = createTeamRuleSet({ name: "acme" });
+    assert(acmeSet !== undefined);
+    const testBodyLogic = createClauseAddress("CD-27#test-body-logic");
+    assert(testBodyLogic.outcome === "ok");
+    const symptom: Symptom = {
+      ...BRANCH_IN_A_TEST,
+      ruleSet: acmeSet,
+      sourceFile: "/repo/team-rules/rules/typescript/symptoms/branch-in-a-test.md",
+      mayIndicate: [
+        {
+          case: { ...CHECKS_A_VALUE, ruleSet: acmeSet },
+          points: [
+            { kind: "rule", rule: { ...STRAIGHT_THROUGH_TESTS, ruleSet: acmeSet } },
+            { kind: "principle", principle: { ...NO_HIDDEN_EFFECTS, ruleSet: acmeSet } },
+          ],
+        },
+      ],
+      recipes: [],
+    };
+    const check: Check = {
+      ...createTestBodyCheck({ testBodyLogic: testBodyLogic.value }),
+      symptom: { ruleSet: acmeSet, name: "branch-in-a-test" },
+      page: "/repo/team-rules/rules/typescript/checks/branch-in-a-test/test-body.md",
+    };
+    const recipe: Recipe = {
+      ...IT_EACH_OVER_TYPED_ROWS,
+      ruleSet: acmeSet,
+      sourceFile: "/repo/team-rules/rules/typescript/recipes/it-each-over-typed-rows.md",
+      examples: [{ anchor: "branching", answers: [{ check, form: "branching-with-if" }] }],
+    };
+    const catalogue = { ...NO_ITEMS, symptoms: [symptom], checks: [check], recipes: [recipe] };
     const testFile = createRepoPath(TEST_FILE);
     assert(testFile.outcome === "ok");
     const showPage = vi
@@ -844,13 +738,11 @@ describe("mapFindingToLine", () => {
       .mockReturnValueOnce("team-rules/rules/typescript/recipes/it-each-over-typed-rows.md");
 
     const line = mapFindingToLine({
-      content: createRuleContent({
-        catalogues: [{ ruleSet: { name: acme.value }, catalogue: acmeRemedyCatalogue }],
-      }),
+      content: createRuleContent({ catalogues: [{ ruleSet: acmeSet, catalogue }] }),
       engines: createCheckEngines({
-        catalogues: [{ checks: [{ ...acmeRemedyCheck, heldSymptom: acmeRemedySymptom }] }],
+        catalogues: [{ checks: [{ ...check, heldSymptom: symptom }] }],
       }),
-      finding: { ...BRANCH_FINDING, file: testFile.value, ruleSet: { name: acme.value } },
+      finding: { ...BRANCH_FINDING, file: testFile.value, ruleSet: acmeSet },
       showPage,
     });
 
@@ -878,7 +770,7 @@ describe("mapFindingToLine", () => {
         catalogues: [
           {
             ruleSet: TOOL_RULE_SET,
-            catalogue: { symptoms: [], checks: [], recipes: [], cases: [], namedBans: [] },
+            catalogue: NO_ITEMS,
           },
         ],
       }),
@@ -981,7 +873,14 @@ describe("mapFindingToLine", () => {
     const addresses = everyOk({ entries: FINDING_ADDRESSES, resolve: createClauseAddress });
     assert(addresses.outcome === "ok");
     const [clockSources, castExpressions, testBodyLogic] = addresses.value;
-    const unsited = createUnsitedContent({ castExpressions, clockSources, testBodyLogic });
+    const unsited = {
+      content: createRuleContent({ catalogues: [{ ruleSet: TOOL_RULE_SET, catalogue: NO_ITEMS }] }),
+      engines: createCheckEngines({
+        catalogues: [
+          { checks: createHeldReportChecks({ castExpressions, clockSources, testBodyLogic }) },
+        ],
+      }),
+    };
     const orderFile = createRepoPath(ORDER_FILE);
     assert(orderFile.outcome === "ok");
 
@@ -1049,7 +948,7 @@ describe("mapAnsweredToLine", () => {
     const [clockSources, castExpressions, testBodyLogic] = addresses.value;
     const { content, engines } = createContent({ castExpressions, clockSources, testBodyLogic });
     const paths = everyOk({
-      entries: [TEST_FILE, TEST_BODY_DEBT_FILE, NOTED_LOCATION_FILE] as const,
+      entries: [TEST_FILE, "hone-records/debt/branch-in-a-test.json", NOTED_LOCATION_FILE] as const,
       resolve: createRepoPath,
     });
     assert(paths.outcome === "ok");
@@ -1060,7 +959,13 @@ describe("mapAnsweredToLine", () => {
     };
     const testBodyDebt: PlacedRecord = {
       place: { file: debtFile, index: 0 },
-      record: { ...TEST_BODY_DEBT_RECORD, file: testFile },
+      record: {
+        kind: "debt",
+        symptom: { ruleSet: TOOL_RULE_SET, name: "branch-in-a-test" },
+        reach: WHOLE_SYMPTOM,
+        holding: { held: "stated" },
+        file: testFile,
+      },
     };
 
     const line = mapAnsweredToLine({
@@ -1507,7 +1412,15 @@ describe("mapExceptionToUnrecordedLine", () => {
     const castExpressions = createClauseAddress("CD-2#cast-expressions");
     assert(castExpressions.outcome === "ok");
     const castCheck = createCastCheck({ castExpressions: castExpressions.value });
-    const secondCastCheck = createSecondCastCheck({ castExpressions: castExpressions.value });
+    const secondCastCheck: Check = {
+      name: "cast-walker",
+      symptom: { ruleSet: TOOL_RULE_SET, name: "claimed-type" },
+      page: "claimed-type/cast-walker.md",
+      clause: castExpressions.value,
+      engines: [ESLINT_ENGINE],
+      forms: [],
+      findingSpecifics: [],
+    };
     const webhookFile = createRepoPath(WEBHOOK_FILE);
     assert(webhookFile.outcome === "ok");
 

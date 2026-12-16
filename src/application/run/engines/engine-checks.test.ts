@@ -5,17 +5,16 @@ import type { Check, Symptom } from "../../../domain/language-layer/symptom-cata
 import { TOOL_RULE_SET } from "../../../domain/rule-set/clause-address.ts";
 import { mapCataloguesToEngineChecks, mapHeldChecksToEngineChecks } from "./engine-checks.ts";
 
-const NO_CONTENT = { symptoms: [], checks: [], recipes: [], cases: [], namedBans: [] };
-
-const LOOP_KEYWORD: Symptom = {
-  ruleSet: TOOL_RULE_SET,
-  name: "loop-keyword",
-  title: "Loop keyword",
-  seen: "seen",
-  mayIndicate: [],
-  breachUsuallySits: "somewhere",
+const NO_CONTENT = {
+  principles: [],
+  rules: [],
+  cases: [],
   recipes: [],
-  correctUses: [],
+  recordKinds: [],
+  symptoms: [],
+  clauses: [],
+  checks: [],
+  namedBans: [],
 };
 
 const CLASS_KEYWORD: Symptom = {
@@ -33,15 +32,6 @@ const FOR_OF: Check = {
   name: "for-of",
   symptom: { ruleSet: TOOL_RULE_SET, name: "loop-keyword" },
   page: "loop-keyword/for-of.md",
-  forms: [],
-  findingSpecifics: [],
-  engines: [{ name: "walker" }],
-};
-
-const CLASS: Check = {
-  name: "class",
-  symptom: { ruleSet: TOOL_RULE_SET, name: "class-keyword" },
-  page: "class-keyword/class.md",
   forms: [],
   findingSpecifics: [],
   engines: [{ name: "walker" }],
@@ -75,8 +65,26 @@ describe("mapHeldChecksToEngineChecks", () => {
 
 describe("mapCataloguesToEngineChecks", () => {
   it("gives the checks of every catalogue with the title of the symptom each names across them", () => {
-    const first = { ...NO_CONTENT, symptoms: [LOOP_KEYWORD], checks: [FOR_OF] };
-    const second = { ...NO_CONTENT, symptoms: [CLASS_KEYWORD], checks: [CLASS] };
+    const loopKeyword: Symptom = {
+      ruleSet: TOOL_RULE_SET,
+      name: "loop-keyword",
+      title: "Loop keyword",
+      seen: "seen",
+      mayIndicate: [],
+      breachUsuallySits: "somewhere",
+      recipes: [],
+      correctUses: [],
+    };
+    const classCheck: Check = {
+      name: "class",
+      symptom: { ruleSet: TOOL_RULE_SET, name: "class-keyword" },
+      page: "class-keyword/class.md",
+      forms: [],
+      findingSpecifics: [],
+      engines: [{ name: "walker" }],
+    };
+    const first = { ...NO_CONTENT, symptoms: [loopKeyword], checks: [FOR_OF] };
+    const second = { ...NO_CONTENT, symptoms: [CLASS_KEYWORD], checks: [classCheck] };
 
     const engineChecks = mapCataloguesToEngineChecks({
       catalogues: [

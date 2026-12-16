@@ -28,16 +28,6 @@
     },
     {
       "answers": "value-built-twice#test-body",
-      "file": "src/composition/upgrade-command.test.ts",
-      "findings": 2
-    },
-    {
-      "answers": "value-built-twice#test-body",
-      "file": "src/composition/version-two-stages.test.ts",
-      "findings": 6
-    },
-    {
-      "answers": "value-built-twice#test-body",
       "file": "src/infrastructure/command-line/arguments/command-arguments.test.ts",
       "findings": 2
     },

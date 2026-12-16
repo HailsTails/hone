@@ -57,12 +57,29 @@ export type RuleContent<
   readonly checksOfSymptom: (symptom: SymptomAddress) => readonly CheckContent[];
   readonly checksOfClause: (clause: ClauseAddress) => readonly Each[];
   readonly examplesOfForm: (answered: AnsweredForm) => readonly ExampleAddress[];
+  readonly catalogue: RuleSetContent<Each>["catalogue"];
 };
 
 export type RuleSetContent<Each extends CheckContent = CheckContent> = {
   readonly ruleSet: RuleSetIdentity;
-  readonly catalogue: Pick<CatalogueContent, "symptoms" | "recipes" | "cases" | "namedBans"> & {
-    readonly checks: readonly Each[];
+  readonly catalogue: Omit<CatalogueContent, "checks"> & { readonly checks: readonly Each[] };
+};
+
+const createRunCatalogue = <Each extends CheckContent>(request: {
+  readonly catalogues: readonly RuleSetContent<Each>[];
+}): RuleSetContent<Each>["catalogue"] => {
+  const all = request.catalogues.map(({ catalogue }) => catalogue);
+  const [tool] = all;
+  return {
+    principles: all.flatMap(({ principles }) => principles),
+    rules: all.flatMap(({ rules }) => rules),
+    cases: all.flatMap(({ cases }) => cases),
+    recipes: all.flatMap(({ recipes }) => recipes),
+    symptoms: all.flatMap(({ symptoms }) => symptoms),
+    checks: all.flatMap(({ checks }) => checks),
+    recordKinds: tool?.recordKinds ?? [],
+    clauses: tool?.clauses ?? [],
+    namedBans: tool?.namedBans ?? [],
   };
 };
 
@@ -243,6 +260,7 @@ export const createRuleContent = <Each extends CheckContent>(request: {
   const { catalogues } = request;
   const examples = createExamplesIndex({ catalogues });
   return {
+    catalogue: createRunCatalogue({ catalogues }),
     ...createCheckLookups({ catalogues }),
     pointsOfSymptom: mapIndexToAccessor({
       index: createPointsIndex({ catalogues }),

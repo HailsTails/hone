@@ -29,10 +29,14 @@ import type { CarriedBase } from "./carried-standing.ts";
 import { createOwing, createRecord } from "./record-resolution.ts";
 
 const NO_ITEMS: RuleSetContent["catalogue"] = {
-  symptoms: [],
-  checks: [],
-  recipes: [],
+  principles: [],
+  rules: [],
   cases: [],
+  recipes: [],
+  recordKinds: [],
+  symptoms: [],
+  clauses: [],
+  checks: [],
   namedBans: [],
 };
 
@@ -160,22 +164,6 @@ const BRANCH_IN_A_TEST: Symptom = {
   ],
   breachUsuallySits: "in the test",
   recipes: [],
-  correctUses: [],
-};
-
-const DOUBLE_WITH_A_BODY: Symptom = {
-  ruleSet: TOOL_RULE_SET,
-  name: "double-with-a-body",
-  title: "Double with a body",
-  seen: "A fake.",
-  mayIndicate: [
-    {
-      case: STATES_WHAT_THE_UNIT_GIVES_BACK,
-      points: [{ kind: "rule", rule: WRITTEN_OUT_ANSWERS }],
-    },
-  ],
-  breachUsuallySits: "in the test",
-  recipes: [STUB_WITH_VIFN],
   correctUses: [],
 };
 
@@ -313,7 +301,16 @@ describe("createRecord, under the records folder it is handed", () => {
       entry: { answers: "text-past-its-reader", file: "src/orders/charge-order.test.ts" },
     });
 
-    expect(record).toMatchObject({ outcome: "ok", value: { kind: "debt" } });
+    expect(record).toEqual({
+      outcome: "ok",
+      value: {
+        kind: "debt",
+        symptom: { ruleSet: TOOL_RULE_SET, name: "text-past-its-reader" },
+        reach: WHOLE_SYMPTOM,
+        file: "src/orders/charge-order.test.ts",
+        holding: { held: "stated" },
+      },
+    });
   });
 });
 
@@ -341,7 +338,17 @@ describe("createRecord, a deviation under the records folder it is handed", () =
       entry: DEVIATION,
     });
 
-    expect(record).toMatchObject({ outcome: "ok", value: { kind: "deviation" } });
+    expect(record).toEqual({
+      outcome: "ok",
+      value: {
+        kind: "deviation",
+        recipe: { ruleSet: TOOL_RULE_SET, name: "stub-with-vi-fn" },
+        file: "src/sync/replay.test.ts",
+        reasonFails: "The replay is handed a stream whose answers depend on earlier calls.",
+        evidence: "src/sync/replay.test.ts:40 calls next() four times.",
+        ruleHolds: "Each answer is still written out in the fake's table.",
+      },
+    });
   });
 });
 
@@ -520,9 +527,24 @@ describe("createRecord, debt", () => {
       });
       assert(paths.outcome === "ok");
       const [file, recordsFolder] = paths.value;
+      const doubleWithABody: Symptom = {
+        ruleSet: TOOL_RULE_SET,
+        name: "double-with-a-body",
+        title: "Double with a body",
+        seen: "A fake.",
+        mayIndicate: [
+          {
+            case: STATES_WHAT_THE_UNIT_GIVES_BACK,
+            points: [{ kind: "rule", rule: WRITTEN_OUT_ANSWERS }],
+          },
+        ],
+        breachUsuallySits: "in the test",
+        recipes: [STUB_WITH_VIFN],
+        correctUses: [],
+      };
       const catalogue = {
         ...NO_ITEMS,
-        symptoms: [CLAIMED_TYPE, TEXT_PAST_ITS_READER, BRANCH_IN_A_TEST, DOUBLE_WITH_A_BODY],
+        symptoms: [CLAIMED_TYPE, TEXT_PAST_ITS_READER, BRANCH_IN_A_TEST, doubleWithABody],
       };
       const content = createRuleContent({ catalogues: [{ ruleSet: TOOL_RULE_SET, catalogue }] });
 
@@ -1231,9 +1253,23 @@ describe("createRecord, authorised locations", () => {
       error: [
         {
           kind: "form-refused",
-          issues: expect.arrayContaining([
-            expect.objectContaining({ path: ["whyChain", "readback"] }),
-          ]),
+          issues: [
+            {
+              path: ["whyChain", "readback"],
+              message:
+                '`whyChain.readback` must read from the root back to the symptom with "therefore"',
+            },
+            {
+              path: ["whyChain", "readback"],
+              message:
+                "`whyChain.readback` must name the root it starts from (json, canonical, serialisation, octets, wire, shared, form, signature, cover)",
+            },
+            {
+              path: ["whyChain", "readback"],
+              message:
+                "`whyChain.readback` must name the symptom why 1 asks about (stripe, webhook, cast, parsed, event)",
+            },
+          ],
         },
       ],
     });
@@ -2273,34 +2309,10 @@ describe("createRecord, an authorised location's outside party", () => {
     });
     assert(paths.outcome === "ok");
     const [recordsFolder, outsideImportPastABoundaryFile] = paths.value;
-    const outsideImportPastABoundary: Symptom = {
-      ruleSet: TOOL_RULE_SET,
-      name: "outside-import-past-a-boundary",
-      title: "Outside import past a boundary",
-      seen: "A package imported outside its adapter.",
-      mayIndicate: [],
-      breachUsuallySits: "in the importing file",
-      recipes: [],
-      correctUses: [
-        {
-          situation: "the adapter for that outside party",
-          kind: AUTHORISED_LOCATION_KIND,
-          binds: ["outside-party"],
-        },
-      ],
-    };
-    const importCheck: Check = {
-      name: "import-or-require",
-      symptom: { ruleSet: TOOL_RULE_SET, name: "outside-import-past-a-boundary" },
-      page: "outside-import-past-a-boundary/import-or-require.md",
-      engines: [],
-      forms: [],
-      findingSpecifics: ["outside-party"],
-    };
     const catalogue = {
       ...NO_ITEMS,
-      symptoms: [outsideImportPastABoundary],
-      checks: [importCheck],
+      symptoms: [OUTSIDE_IMPORT_SYMPTOM],
+      checks: [OUTSIDE_IMPORT_CHECK],
     };
     const content = createRuleContent({ catalogues: [{ ruleSet: TOOL_RULE_SET, catalogue }] });
 
@@ -2321,7 +2333,16 @@ describe("createRecord, an authorised location's outside party", () => {
     expect(record).toEqual({
       outcome: "failed",
       error: [
-        { kind: "form-refused", issues: [expect.objectContaining({ path: ["outsideParty"] })] },
+        {
+          kind: "form-refused",
+          issues: [
+            {
+              path: ["outsideParty"],
+              message:
+                "is not a package's name, a module such as node:fs, or a scheme such as node:",
+            },
+          ],
+        },
       ],
     });
   });
@@ -2443,7 +2464,18 @@ describe("createRecord, a record's own text never stops the reader", () => {
 
     expect(record).toEqual({
       outcome: "failed",
-      error: [{ kind: "form-refused", issues: [expect.objectContaining({ path: ["answers"] })] }],
+      error: [
+        {
+          kind: "form-refused",
+          issues: [
+            {
+              path: ["answers"],
+              message:
+                "is not a symptom's name, or a symptom's name and one of its checks written <symptom>#<check>",
+            },
+          ],
+        },
+      ],
     });
   });
 
@@ -2470,7 +2502,12 @@ describe("createRecord, a record's own text never stops the reader", () => {
 
     expect(record).toEqual({
       outcome: "failed",
-      error: [{ kind: "form-refused", issues: [expect.objectContaining({ path: ["recipe"] })] }],
+      error: [
+        {
+          kind: "form-refused",
+          issues: [{ path: ["recipe"], message: "is not a lower-case hyphenated name" }],
+        },
+      ],
     });
   });
 });
@@ -2535,11 +2572,15 @@ describe("createRecord, deviations", () => {
       entry: DEVIATION,
     });
 
-    expect(record).toMatchObject({
+    expect(record).toEqual({
       outcome: "ok",
       value: {
         kind: "deviation",
         recipe: { ruleSet: { name: acme.value }, name: "stub-with-vi-fn" },
+        file: "src/sync/replay.test.ts",
+        reasonFails: "The replay is handed a stream whose answers depend on earlier calls.",
+        evidence: "src/sync/replay.test.ts:40 calls next() four times.",
+        ruleHolds: "Each answer is still written out in the fake's table.",
       },
     });
   });
@@ -2873,7 +2914,12 @@ describe("createRecord, dependency records", () => {
       expect(record).toEqual({
         outcome: "failed",
         error: [
-          { kind: "form-refused", issues: [expect.objectContaining({ path: ["dependency"] })] },
+          {
+            kind: "form-refused",
+            issues: [
+              { path: ["dependency"], message: "is not the name of one direct outside dependency" },
+            ],
+          },
         ],
       });
     },
