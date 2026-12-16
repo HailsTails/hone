@@ -49,7 +49,6 @@ const createTeamChecks = (request: {
 ];
 
 const CLOCK_WALKER = "/repo/team-rules/engines/walker/date-used-directly/clock-sources/piece.json";
-const TIMERS_WALKER = "/repo/team-rules/engines/walker/date-used-directly/timers/piece.json";
 const CLOCK_ESLINT = "/repo/team-rules/engines/eslint/date-used-directly/clock-sources/piece.json";
 const PIECE = '{ "version": 2, "anchor": { "kind": "file" }, "settings": {} }';
 
@@ -96,7 +95,9 @@ describe("createEngineBindingsRepository", () => {
       ]),
     });
     expect(fileText.read).toHaveBeenNthCalledWith(1, { path: CLOCK_WALKER });
-    expect(fileText.read).toHaveBeenNthCalledWith(2, { path: TIMERS_WALKER });
+    expect(fileText.read).toHaveBeenNthCalledWith(2, {
+      path: "/repo/team-rules/engines/walker/date-used-directly/timers/piece.json",
+    });
     expect(fileText.read).toHaveBeenNthCalledWith(3, { path: CLOCK_ESLINT });
   });
 
@@ -203,9 +204,13 @@ describe("createEngineBindingsRepository", () => {
 
     const bindings = repository.read({ checks: teamChecks });
 
-    expect(bindings).toMatchObject({
+    expect(bindings).toEqual({
       outcome: "failed",
-      error: { kind: "file-malformed", path: CLOCK_WALKER },
+      error: {
+        kind: "file-malformed",
+        path: CLOCK_WALKER,
+        detail: "date-used-directly#clock-sources: ✖ Invalid input",
+      },
     });
   });
 

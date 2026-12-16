@@ -458,11 +458,6 @@
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/infrastructure/content-files/symptom-catalogues/read-symptom-catalogue.test.ts",
-      "findings": 1
-    },
-    {
-      "answers": "call-inside-an-assertion#test-body",
       "file": "src/infrastructure/discipline-exceptions-folder/base-standing-records-source.test.ts",
       "findings": 1
     },

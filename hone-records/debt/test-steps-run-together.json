@@ -93,11 +93,6 @@
     },
     {
       "answers": "test-steps-run-together#test-body",
-      "file": "src/infrastructure/engines/eslint/runner/projection/projected-checks.test.ts",
-      "findings": 1
-    },
-    {
-      "answers": "test-steps-run-together#test-body",
       "file": "src/infrastructure/engines/eslint/runner/toolchain/eslint-instance.integration.test.ts",
       "findings": 1
     },
