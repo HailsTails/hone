@@ -1,9 +1,6 @@
-import type { Finding } from "../finding/governance.ts";
 import type { ClauseAddress, RuleSetIdentity } from "../rule-set/clause-address-types.ts";
-import { sameClauseAddress } from "../rule-set/clause-address.ts";
 import type { EngineId } from "../rule-set/identifier-types.ts";
 import { type OwnedName, ownedNameText } from "../rule-set/rule-set-identity.ts";
-import type { Remedy } from "../runner/runner-result-types.ts";
 import type { RecordKindName, Specific, Standing } from "./authored-item-types.ts";
 
 export type TodaysRecordFormat = "authorised-location" | "file-carve-out" | "none-yet";
@@ -162,11 +159,6 @@ export type ContentHolding =
   | { readonly held: "catalogue"; readonly content: CatalogueContent }
   | { readonly held: "none" };
 
-export type SymptomReading =
-  | { readonly reading: "named"; readonly symptom: SymptomAddress }
-  | { readonly reading: "sees-no-symptom" }
-  | { readonly reading: "not-in-catalogue" };
-
 export const mapPointToOwnedName = (request: { readonly point: Pointed }): OwnedName =>
   request.point.kind === "rule" ? request.point.rule : request.point.principle;
 
@@ -201,45 +193,6 @@ export const mapContentToCatalogue = (request: {
   request.holding.held === "none"
     ? request.holding
     : { held: "catalogue", catalogue: { ...request.holding.content, checks: request.checks } };
-
-export const NOT_IN_CATALOGUE: SymptomReading = { reading: "not-in-catalogue" };
-
-const formReadingOf = (request: {
-  readonly forms: readonly FormSight[];
-  readonly remedy: Remedy | undefined;
-}): SymptomReading => {
-  const form = request.forms.find((candidate) => candidate.form === request.remedy?.form);
-  return form === undefined ? NOT_IN_CATALOGUE : { reading: "named", symptom: form.symptom };
-};
-
-const sightReadingOf = (request: {
-  readonly sight: ClauseSight;
-  readonly remedy: Remedy | undefined;
-}): SymptomReading => {
-  switch (request.sight.kind) {
-    case "one-symptom":
-      return { reading: "named", symptom: request.sight.symptom };
-    case "symptom-by-form":
-      return formReadingOf({ forms: request.sight.forms, remedy: request.remedy });
-    case "method":
-    case "outside-the-cases":
-      return { reading: "sees-no-symptom" };
-  }
-};
-
-export type ClauseAndRemedy = Pick<Finding, "clause" | "remedy">;
-
-export const symptomReadingOf = (request: {
-  readonly catalogue: SymptomCatalogue;
-  readonly finding: ClauseAndRemedy;
-}): SymptomReading => {
-  const catalogued = request.catalogue.clauses.find(
-    (entry) => sameClauseAddress({ left: entry.clause, right: request.finding.clause }) === "same",
-  );
-  return catalogued === undefined
-    ? NOT_IN_CATALOGUE
-    : sightReadingOf({ sight: catalogued.sight, remedy: request.finding.remedy });
-};
 
 export const mapSymptomToAuthorisation = (request: {
   readonly symptom: Pick<Symptom, "correctUses">;

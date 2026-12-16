@@ -8,11 +8,6 @@
     },
     {
       "answers": "test-steps-run-together#test-body",
-      "file": "delivery/eslint-runner/version-one-engine-pass.integration.test.ts",
-      "findings": 2
-    },
-    {
-      "answers": "test-steps-run-together#test-body",
       "file": "delivery/install-proof/run-install-proof.test.ts",
       "findings": 16
     },
