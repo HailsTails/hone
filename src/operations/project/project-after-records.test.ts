@@ -3,6 +3,8 @@ import { assert, describe, expect, it, vi } from "vitest";
 import type { BaseReads } from "../../application/ports/base-reads.ts";
 import type { FileRemovalPort } from "../../application/ports/file-system/file-removal-port.ts";
 import type { VersionTwoStages } from "../../application/run/version-two-run.ts";
+import { createRuleContent } from "../../domain/language-layer/rule-content.ts";
+import type { Check } from "../../domain/language-layer/symptom-catalogue.ts";
 import type { RunLoadFailure } from "../../domain/report/run-load-failure.ts";
 import { createAbsoluteRoot } from "../../domain/repository/absolute-path.ts";
 import type { RepoPath } from "../../domain/repository/repo-path-types.ts";
@@ -74,6 +76,7 @@ const createProjectingStages = (request: { readonly removed: RepoPath }): Versio
       eslintProjectionKind: "mjs",
       target: undefined,
       conventions: DEFAULT_CONVENTIONS,
+      content: createRuleContent<Check>({ catalogues: [] }),
       notes: [],
     },
   }),
@@ -116,7 +119,9 @@ describe("projectAfterRecords", () => {
       repoRoot: repoRoot.value,
     });
 
-    expect({ step, catalogueReads: vi.mocked(stages.catalogue).mock.calls.length }).toEqual({
+    const catalogueReads = vi.mocked(stages.catalogue).mock.calls.length;
+
+    expect({ step, catalogueReads }).toEqual({
       step: { step: "not-needed" },
       catalogueReads: 0,
     });

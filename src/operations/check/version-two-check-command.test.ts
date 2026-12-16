@@ -4,6 +4,7 @@ import type { BaseReads } from "../../application/ports/base-reads.ts";
 import type { NamedSettingsReading } from "../../application/run/settings/read-settings.ts";
 import type { TouchedScope } from "../../application/run/touched-set/touched-scope.ts";
 import type { VersionTwoStages } from "../../application/run/version-two-run.ts";
+import { createRuleContent } from "../../domain/language-layer/rule-content.ts";
 import type { Check } from "../../domain/language-layer/symptom-catalogue.ts";
 import type { RunLoadFailure } from "../../domain/report/run-load-failure.ts";
 import type { CheckForfeiture, OverrideStanding } from "../../domain/report/run-report.ts";
@@ -25,6 +26,8 @@ const EMPTY_TREE: CheckedTreeReading = {
   unmatchedExcludes: [],
   fixtureFiles: [],
 };
+
+const EMPTY_CONTENT = createRuleContent<Check>({ catalogues: [] });
 
 const SETTINGS_ABSENT: RunLoadFailure = {
   context: "shared",
@@ -115,6 +118,7 @@ const createEmptyLedgerStages = (request: {
       eslintProjectionKind: "mjs",
       target: undefined,
       conventions: DEFAULT_CONVENTIONS,
+      content: EMPTY_CONTENT,
       notes: [],
     },
   }),
@@ -255,6 +259,24 @@ it("runs no-new-findings from the config file against a full landing SHA", async
   });
 });
 
+const TARGETED_SETTINGS: NamedSettingsReading = {
+  available: [],
+  selection: {
+    selected: [],
+    notAdopted: [],
+    notRun: [],
+    excluded: [],
+    eslintConfigRoots: [],
+  },
+  runSettings: { reportOutput: "full", assessment: { forfeiture: "no-new-findings" } },
+  eslintConfigLookup: { lookup: "detected" },
+  eslintProjectionKind: "mjs",
+  target: "origin/main",
+  conventions: DEFAULT_CONVENTIONS,
+  content: EMPTY_CONTENT,
+  notes: [],
+};
+
 it("plans no-new-findings against the target key's branch point when no option names a base", async () => {
   const landingCommit = createCommit("1234567890123456789012345678901234567890");
   assert(landingCommit.outcome === "ok");
@@ -268,25 +290,9 @@ it("plans no-new-findings against the target key's branch point when no option n
   });
   const stages: VersionTwoStages = {
     ...ledger,
-    settings: vi.fn<VersionTwoStages["settings"]>().mockReturnValue({
-      outcome: "ok",
-      value: {
-        available: [],
-        selection: {
-          selected: [],
-          notAdopted: [],
-          notRun: [],
-          excluded: [],
-          eslintConfigRoots: [],
-        },
-        runSettings: { reportOutput: "full", assessment: { forfeiture: "no-new-findings" } },
-        eslintConfigLookup: { lookup: "detected" },
-        eslintProjectionKind: "mjs",
-        target: "origin/main",
-        conventions: DEFAULT_CONVENTIONS,
-        notes: [],
-      },
-    }),
+    settings: vi
+      .fn<VersionTwoStages["settings"]>()
+      .mockReturnValue({ outcome: "ok", value: TARGETED_SETTINGS }),
     base: vi.fn<VersionTwoStages["base"]>().mockReturnValue({
       outcome: "ok",
       value: {
@@ -306,9 +312,11 @@ it("plans no-new-findings against the target key's branch point when no option n
 
   assert(run.outcome === "ok");
   const [[measured]] = touched.mock.calls;
+  const baseCalls = vi.mocked(stages.base).mock.calls;
+
   expect({
     request: run.value.request,
-    base: vi.mocked(stages.base).mock.calls,
+    base: baseCalls,
     scope: measured.scope,
   }).toEqual({
     request: { kind: "target", target: "origin/main" },
@@ -366,6 +374,7 @@ const createOverriddenSettings = (request: {
   eslintProjectionKind: "mjs",
   target: undefined,
   conventions: DEFAULT_CONVENTIONS,
+  content: EMPTY_CONTENT,
   notes: [],
 });
 

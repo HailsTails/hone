@@ -9,6 +9,7 @@ import type { ExcludeEntriesEditor } from "../application/ports/settings/exclude
 import type { SettingsText } from "../application/ports/settings/settings-text.ts";
 import type { NamedSettingsReading } from "../application/run/settings/read-settings.ts";
 import type { VersionTwoStages } from "../application/run/version-two-run.ts";
+import { createRuleContent } from "../domain/language-layer/rule-content.ts";
 import type {
   Check,
   Symptom,
@@ -161,6 +162,10 @@ const CATALOGUE: SymptomCatalogue = {
   checks: [],
 };
 
+const CONTENT = createRuleContent({
+  catalogues: [{ ruleSet: TOOL_RULE_SET, catalogue: CATALOGUE }],
+});
+
 const createOutOfDateRun = (projectionFile: RepoPath): NamedEngineRun => ({
   mechanism: "eslint",
   hits: [],
@@ -191,7 +196,17 @@ const PROJECTION_SETTINGS: NamedSettingsReading = {
   eslintProjectionKind: "ts",
   target: undefined,
   conventions: DEFAULT_CONVENTIONS,
+  content: CONTENT,
   notes: [],
+};
+
+const BASE_READS: BaseReads = {
+  records: vi.fn<BaseReads["records"]>(),
+  renamed: vi.fn<BaseReads["renamed"]>(),
+  changes: vi.fn<BaseReads["changes"]>(),
+  comparability: vi.fn<BaseReads["comparability"]>(),
+  changedFiles: vi.fn<BaseReads["changedFiles"]>(),
+  landing: vi.fn<BaseReads["landing"]>().mockResolvedValue([]),
 };
 
 const NO_RECORDS_READING: RecordsReading = {
@@ -361,8 +376,19 @@ const CAST_WALKER_BINDING = {
   anchor: { kind: "file" },
 } satisfies Omit<CheckBinding, "edition">;
 
+const RENAME_CATALOGUE: SymptomCatalogue = {
+  ...CATALOGUE,
+  symptoms: [CLAIMED_TYPE],
+  checks: [CAST_CHECK],
+};
+
+const RENAME_CONTENT = createRuleContent({
+  catalogues: [{ ruleSet: TOOL_RULE_SET, catalogue: RENAME_CATALOGUE }],
+});
+
 const createRenameSettings = (edition: Edition): NamedSettingsReading => ({
   ...PROJECTION_SETTINGS,
+  content: RENAME_CONTENT,
   selection: {
     ...PROJECTION_SETTINGS.selection,
     selected: [
@@ -410,11 +436,7 @@ const createRenameAnsweringInput = (request: {
       ...input.stages,
       catalogue: vi.fn<VersionTwoStages["catalogue"]>().mockReturnValue({
         outcome: "ok",
-        value: {
-          ...CATALOGUE,
-          symptoms: [CLAIMED_TYPE],
-          checks: [CAST_CHECK],
-        },
+        value: RENAME_CATALOGUE,
       }),
       settings: vi.fn<VersionTwoStages["settings"]>().mockReturnValue({
         outcome: "ok",
@@ -484,11 +506,10 @@ describe("runVersionTwoRecordDebt, debt the run answers across a rename", () => 
       projectCommand: PROJECT_COMMAND,
     });
 
-    expect({
-      recorded,
-      repointed: vi.mocked(input.recordsEditor.documentsWithRepointed).mock.calls,
-      read: vi.mocked(input.recordsReader.recordsReadingOf).mock.calls,
-    }).toEqual({
+    const repointed = vi.mocked(input.recordsEditor.documentsWithRepointed).mock.calls;
+    const read = vi.mocked(input.recordsReader.recordsReadingOf).mock.calls;
+
+    expect({ recorded, repointed, read }).toEqual({
       recorded: {
         outcome: "ok",
         value: {
@@ -664,19 +685,11 @@ describe("runVersionTwoRecordDebt, against a given base", () => {
       repoRoot: repoRoot.value,
       paths: { basket, movedBasket, debtFile, projectionFile, recordsFolder },
     });
-    const reads: BaseReads = {
-      records: vi.fn<BaseReads["records"]>(),
-      renamed: vi.fn<BaseReads["renamed"]>(),
-      changes: vi.fn<BaseReads["changes"]>(),
-      comparability: vi.fn<BaseReads["comparability"]>(),
-      changedFiles: vi.fn<BaseReads["changedFiles"]>(),
-      landing: vi.fn<BaseReads["landing"]>().mockResolvedValue([]),
-    };
     const base: ResolvedBase = { measured: "yes", commit: commit.value, provenance: "in-history" };
     const stages: VersionTwoStages = {
       ...input.stages,
       base: vi.fn<VersionTwoStages["base"]>().mockReturnValue({ outcome: "ok", value: base }),
-      reads: vi.fn<VersionTwoStages["reads"]>().mockReturnValue(reads),
+      reads: vi.fn<VersionTwoStages["reads"]>().mockReturnValue(BASE_READS),
       touched: vi
         .fn<VersionTwoStages["touched"]>()
         .mockReturnValue({ measured: "yes", paths: new Set() }),
@@ -690,17 +703,20 @@ describe("runVersionTwoRecordDebt, against a given base", () => {
       projectCommand: PROJECT_COMMAND,
     });
     const [[measured]] = vi.mocked(stages.touched).mock.calls;
+    const baseCalls = vi.mocked(stages.base).mock.calls;
+    const readsCalls = vi.mocked(stages.reads).mock.calls;
+    const renamedCalls = vi.mocked(stages.renamed).mock.calls;
 
     expect({
-      base: vi.mocked(stages.base).mock.calls,
-      reads: vi.mocked(stages.reads).mock.calls,
-      renamed: vi.mocked(stages.renamed).mock.calls,
+      base: baseCalls,
+      reads: readsCalls,
+      renamed: renamedCalls,
       changes: measured.changes,
     }).toEqual({
       base: [[{ request: { kind: "commit", revision: "origin/main" } }]],
       reads: [[{ base }]],
-      renamed: [[{ renamedSinceBase: reads.renamed }]],
-      changes: reads.changes,
+      renamed: [[{ renamedSinceBase: BASE_READS.renamed }]],
+      changes: BASE_READS.changes,
     });
   });
 
@@ -740,6 +756,7 @@ describe("runVersionTwoRecordDebt, against a given base", () => {
 
     const askedBase = vi.mocked(input.stages.base).mock.calls;
     const engineRuns = vi.mocked(input.stages.engines).mock.calls.length;
+
     expect({ outcome: recorded.outcome, base: askedBase, engines: engineRuns }).toEqual({
       outcome: "ok",
       base: [[{ request: { kind: "none" } }]],
@@ -773,6 +790,7 @@ describe("runVersionTwoRecordDebt, against a given base", () => {
 
     const askedBase = vi.mocked(input.stages.base).mock.calls;
     const engineRuns = vi.mocked(input.stages.engines).mock.calls.length;
+
     expect({ outcome: recorded.outcome, base: askedBase, engines: engineRuns }).toEqual({
       outcome: "ok",
       base: [[{ request: { kind: "none" } }]],
@@ -805,17 +823,9 @@ describe("runVersionTwoPruneDebt, against a given base", () => {
       commit: measuredCommit.value,
       provenance: "in-history",
     };
-    const reads: BaseReads = {
-      records: vi.fn<BaseReads["records"]>(),
-      renamed: vi.fn<BaseReads["renamed"]>(),
-      changes: vi.fn<BaseReads["changes"]>(),
-      comparability: vi.fn<BaseReads["comparability"]>(),
-      changedFiles: vi.fn<BaseReads["changedFiles"]>(),
-      landing: vi.fn<BaseReads["landing"]>().mockResolvedValue([]),
-    };
     const stages: VersionTwoStages = {
       ...input.stages,
-      reads: vi.fn<VersionTwoStages["reads"]>().mockReturnValue(reads),
+      reads: vi.fn<VersionTwoStages["reads"]>().mockReturnValue(BASE_READS),
       records: () => ({ outcome: "ok", value: NO_RECORDS_READING }),
       base: vi.fn<VersionTwoStages["base"]>().mockReturnValue({ outcome: "ok", value: landing }),
     };
@@ -830,15 +840,17 @@ describe("runVersionTwoPruneDebt, against a given base", () => {
       excludeEntriesEditor: { remove: vi.fn<ExcludeEntriesEditor["remove"]>() },
     });
     const [[measured]] = vi.mocked(stages.touched).mock.calls;
+    const baseCalls = vi.mocked(stages.base).mock.calls;
+    const readsCalls = vi.mocked(stages.reads).mock.calls;
 
     expect({
-      base: vi.mocked(stages.base).mock.calls,
-      reads: vi.mocked(stages.reads).mock.calls,
+      base: baseCalls,
+      reads: readsCalls,
       changes: measured.changes,
     }).toEqual({
       base: [[{ request: { kind: "commit", revision: "origin/main" } }]],
       reads: [[{ base: landing }]],
-      changes: reads.changes,
+      changes: BASE_READS.changes,
     });
   });
 });
@@ -935,11 +947,10 @@ describe("runVersionTwoPruneDebt, an out-of-date projection", () => {
       excludeEntriesEditor: { remove: vi.fn<ExcludeEntriesEditor["remove"]>() },
     });
 
-    expect({
-      pruned,
-      storesOpened: vi.mocked(input.recordsStoreOf).mock.calls,
-      sourcesOpened: vi.mocked(input.recordsSourceFor).mock.calls,
-    }).toEqual({
+    const storesOpened = vi.mocked(input.recordsStoreOf).mock.calls;
+    const sourcesOpened = vi.mocked(input.recordsSourceFor).mock.calls;
+
+    expect({ pruned, storesOpened, sourcesOpened }).toEqual({
       pruned: {
         outcome: "failed",
         error: {
@@ -1009,6 +1020,8 @@ describe("runVersionTwoPruneDebt, an exclude entry matching no tracked file", ()
       },
     });
 
+    const settingsWrites = vi.mocked(settingsText.write).mock.calls;
+
     expect(pruned).toEqual({
       outcome: "ok",
       value: {
@@ -1018,7 +1031,7 @@ describe("runVersionTwoPruneDebt, an exclude entry matching no tracked file", ()
         base: { measured: "no", base: { state: "not-given" } },
       },
     });
-    expect(vi.mocked(settingsText.write).mock.calls).toEqual([[{ text: '{ "exclude": [] }' }]]);
+    expect(settingsWrites).toEqual([[{ text: '{ "exclude": [] }' }]]);
   });
 });
 

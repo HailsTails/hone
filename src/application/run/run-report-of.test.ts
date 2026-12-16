@@ -2845,6 +2845,7 @@ describe("mapSettingsToReportSettings", () => {
       eslintConfigRoots: [],
     };
     const settings: NamedSettingsReading = {
+      content: createRuleContent({ catalogues: [] }),
       runSettings: { reportOutput: "full", assessment: { forfeiture: "this-run" } },
       eslintConfigLookup: { lookup: "detected" },
       eslintProjectionKind: "mjs",

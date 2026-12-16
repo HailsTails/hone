@@ -4,7 +4,9 @@ import {
   readHoneRecords,
   readRecordsAtBase,
 } from "../../src/application/records/read-hone-records.ts";
+import { createRuleContent } from "../../src/domain/language-layer/rule-content.ts";
 import { createRepoPath } from "../../src/domain/repository/repo-path.ts";
+import { TOOL_RULE_SET } from "../../src/domain/rule-set/clause-address.ts";
 import { absolutePathSchema } from "../../src/infrastructure/content-files/absolute-path.ts";
 import { readBoundCatalogue } from "../../src/infrastructure/content-files/symptom-catalogues/bound-catalogue.ts";
 import {
@@ -201,11 +203,15 @@ describe("Hone's records over a real hone-records folder with a real git base", 
     });
     const head = createDefaultGitCommitPort().readCommit({ repoRoot: repo, revision: "HEAD" });
     assert(head.outcome === "ok", "git reads HEAD as a commit");
+    const content = createRuleContent({
+      catalogues: [{ ruleSet: TOOL_RULE_SET, catalogue: holding.value.catalogue }],
+    });
     const records = readHoneRecords({
       recordsReader: createRecordsReader({ recordsFolder: recordsFolder.value }),
       source,
       readAtBase: () => readRecordsAtBase({ source, recordsAt: head.value }),
       catalogue: holding.value.catalogue,
+      content,
     });
 
     expect(records).toMatchObject(BASE_JUDGED_READING);

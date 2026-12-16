@@ -1,5 +1,6 @@
 import { assert, describe, expect, it, vi } from "vitest";
 
+import { createRuleContent } from "../../domain/language-layer/rule-content.ts";
 import type {
   Case,
   Check,
@@ -363,13 +364,27 @@ const UNSELECTED_SETTINGS = {
   target: undefined,
   conventions: DEFAULT_CONVENTIONS,
   notes: [],
-} satisfies NamedSettingsReading;
+} satisfies Omit<NamedSettingsReading, "content">;
 
 const createSettings = (request: {
   readonly edition: Edition;
+  readonly clockSources: ClauseAddress;
+  readonly testBodyLogic: ClauseAddress;
   readonly castExpressions: ClauseAddress;
 }): NamedSettingsReading => ({
   ...UNSELECTED_SETTINGS,
+  content: createRuleContent({
+    catalogues: [
+      {
+        ruleSet: TOOL_RULE_SET,
+        catalogue: createReportFixtures({
+          clockSources: request.clockSources,
+          testBodyLogic: request.testBodyLogic,
+          castExpressions: request.castExpressions,
+        }).reportCatalogue,
+      },
+    ],
+  }),
   selection: {
     ...UNSELECTED_SETTINGS.selection,
     selected: [
@@ -519,6 +534,8 @@ const createStubStages = ({
     outcome: "ok",
     value: createSettings({
       edition,
+      clockSources,
+      testBodyLogic,
       castExpressions,
     }),
   }),
@@ -670,7 +687,12 @@ describe("runVersionTwo", () => {
     assert(paths.outcome === "ok");
     const [source, dist] = paths.value;
     const hit: BoundCheckHit = { ...HIT, file: source };
-    const settings = createSettings({ edition: firstEdition.value, castExpressions });
+    const settings = createSettings({
+      clockSources,
+      testBodyLogic,
+      edition: firstEdition.value,
+      castExpressions,
+    });
     const stages = createStubStages({
       clockSources,
       testBodyLogic,
@@ -931,7 +953,12 @@ describe("runVersionTwo", () => {
         holding: { held: "stated" },
       },
     } as const;
-    const settings = createSettings({ edition: firstEdition.value, castExpressions });
+    const settings = createSettings({
+      clockSources,
+      testBodyLogic,
+      edition: firstEdition.value,
+      castExpressions,
+    });
     const [selected] = settings.selection.selected;
     assert(selected !== undefined, "the cast check is selected");
     const reading: NamedSettingsReading = {
@@ -987,7 +1014,12 @@ describe("runVersionTwo", () => {
     assert(paths.outcome === "ok");
     const [orderFixture, fixtureFolder, debtFile] = paths.value;
     const debt = createClaimedTypeDebt({ debtFile, sourceFile: orderFixture });
-    const settings = createSettings({ edition: firstEdition.value, castExpressions });
+    const settings = createSettings({
+      clockSources,
+      testBodyLogic,
+      edition: firstEdition.value,
+      castExpressions,
+    });
     const reading: NamedSettingsReading = {
       ...settings,
       conventions: { ...DEFAULT_CONVENTIONS, fixtures: ["testdata"] },
@@ -1095,7 +1127,12 @@ describe("runVersionTwo", () => {
     assert(baseCommit.outcome === "ok");
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
-    const settings = createSettings({ edition: firstEdition.value, castExpressions });
+    const settings = createSettings({
+      clockSources,
+      testBodyLogic,
+      edition: firstEdition.value,
+      castExpressions,
+    });
     const paths = everyOk({
       entries: ["src/a.ts", "hone-records/debt/claimed-type.json", "src/basket.ts"] as const,
       resolve: createRepoPath,
@@ -1122,6 +1159,9 @@ describe("runVersionTwo", () => {
       testBodyLogic,
       castExpressions,
       edition: firstEdition.value,
+      settings: vi
+        .fn<VersionTwoStages["settings"]>()
+        .mockReturnValue({ outcome: "ok", value: settings }),
       records: () => ({ outcome: "ok", value: onDisk }),
       renamed: () => ({
         measured: "yes",
@@ -1214,7 +1254,12 @@ describe("runVersionTwo", () => {
     assert(firstEdition.outcome === "ok");
     const source = createRepoPath("src/a.ts");
     assert(source.outcome === "ok");
-    const settings = createSettings({ edition: firstEdition.value, castExpressions });
+    const settings = createSettings({
+      clockSources,
+      testBodyLogic,
+      edition: firstEdition.value,
+      castExpressions,
+    });
     const stages = createStubStages({
       clockSources,
       testBodyLogic,
@@ -1222,26 +1267,44 @@ describe("runVersionTwo", () => {
       baseCommit: baseCommit.value,
       edition: firstEdition.value,
       tracked: [source.value],
+      settings: vi
+        .fn<VersionTwoStages["settings"]>()
+        .mockReturnValue({ outcome: "ok", value: settings }),
     });
     const inputs = createVersionTwoInputs({ stages, requested: GIVEN_BASE });
     assert(inputs.outcome === "ok", "inputs are available");
 
     await runVersionTwo({ stages, inputs: inputs.value, plan: CONFIGURED_PLAN });
 
+    const settingsCalls = vi.mocked(stages.settings).mock.calls;
+    const baseCalls = vi.mocked(stages.base).mock.calls;
+    const readsCalls = vi.mocked(stages.reads).mock.calls;
+    const recordsCalls = vi.mocked(stages.records).mock.calls;
+    const renamedCalls = vi.mocked(stages.renamed).mock.calls;
+    const enginesCalls = vi.mocked(stages.engines).mock.calls;
+
     expect({
-      settings: vi.mocked(stages.settings).mock.calls,
-      base: vi.mocked(stages.base).mock.calls,
-      reads: vi.mocked(stages.reads).mock.calls,
-      records: vi.mocked(stages.records).mock.calls,
-      renamed: vi.mocked(stages.renamed).mock.calls,
-      engines: vi.mocked(stages.engines).mock.calls,
+      settings: settingsCalls,
+      base: baseCalls,
+      reads: readsCalls,
+      records: recordsCalls,
+      renamed: renamedCalls,
+      engines: enginesCalls,
     }).toEqual({
       settings: [[{ catalogue: reportCatalogue }]],
       base: [
         [{ request: { kind: "commit", revision: "ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e" } }],
       ],
       reads: [[{ base: { measured: "yes", commit: baseCommit.value, provenance: "in-history" } }]],
-      records: [[{ catalogue: reportCatalogue, recordsAtBase: BASE_READS.records }]],
+      records: [
+        [
+          {
+            catalogue: reportCatalogue,
+            content: settings.content,
+            recordsAtBase: BASE_READS.records,
+          },
+        ],
+      ],
       renamed: [[{ renamedSinceBase: BASE_READS.renamed }]],
       engines: [
         [
@@ -1265,32 +1328,41 @@ describe("runVersionTwo", () => {
     assert(baseCommit.outcome === "ok");
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
+    const unheld: SymptomCatalogue = {
+      principles: [],
+      rules: [],
+      cases: [],
+      recipes: [],
+      recordKinds: [],
+      symptoms: [],
+      clauses: [],
+      checks: [
+        {
+          name: "clock-sources",
+          symptom: { ruleSet: TOOL_RULE_SET, name: "date-used-directly" },
+          page: "date-used-directly/clock-sources.md",
+          engines: [WALKER],
+          forms: [],
+          findingSpecifics: [],
+        },
+      ],
+      namedBans: [],
+    };
     const stages = createStubStages({
       clockSources,
       testBodyLogic,
       castExpressions,
       edition: firstEdition.value,
-      catalogue: vi.fn<VersionTwoStages["catalogue"]>().mockReturnValue({
+      catalogue: vi
+        .fn<VersionTwoStages["catalogue"]>()
+        .mockReturnValue({ outcome: "ok", value: unheld }),
+      settings: vi.fn<VersionTwoStages["settings"]>().mockReturnValue({
         outcome: "ok",
         value: {
-          principles: [],
-          rules: [],
-          cases: [],
-          recipes: [],
-          recordKinds: [],
-          symptoms: [],
-          clauses: [],
-          checks: [
-            {
-              name: "clock-sources",
-              symptom: { ruleSet: TOOL_RULE_SET, name: "date-used-directly" },
-              page: "date-used-directly/clock-sources.md",
-              engines: [WALKER],
-              forms: [],
-              findingSpecifics: [],
-            },
-          ],
-          namedBans: [],
+          ...UNSELECTED_SETTINGS,
+          content: createRuleContent({
+            catalogues: [{ ruleSet: TOOL_RULE_SET, catalogue: unheld }],
+          }),
         },
       }),
       baseCommit: baseCommit.value,
@@ -1298,7 +1370,9 @@ describe("runVersionTwo", () => {
 
     const run = createVersionTwoInputs({ stages, requested: GIVEN_BASE });
 
-    expect({ run, engines: vi.mocked(stages.engines).mock.calls }).toEqual({
+    const enginesCalls = vi.mocked(stages.engines).mock.calls;
+
+    expect({ run, engines: enginesCalls }).toEqual({
       run: {
         outcome: "failed",
         error: {
@@ -1330,7 +1404,12 @@ describe("runVersionTwo", () => {
       catalogue: () => ({ outcome: "ok", value: reportCatalogue }),
       settings: () => ({
         outcome: "ok",
-        value: createSettings({ edition: firstEdition.value, castExpressions }),
+        value: createSettings({
+          clockSources,
+          testBodyLogic,
+          edition: firstEdition.value,
+          castExpressions,
+        }),
       }),
       base: () => ({
         outcome: "failed",
@@ -1380,7 +1459,12 @@ describe("runVersionTwo", () => {
       catalogue: () => ({ outcome: "ok", value: reportCatalogue }),
       settings: () => ({
         outcome: "ok",
-        value: createSettings({ edition: firstEdition.value, castExpressions }),
+        value: createSettings({
+          clockSources,
+          testBodyLogic,
+          edition: firstEdition.value,
+          castExpressions,
+        }),
       }),
       base: () => ({
         outcome: "ok",
@@ -1446,11 +1530,13 @@ describe("runVersionTwo", () => {
 
     const inputs = createVersionTwoInputs({ stages, requested: GIVEN_BASE });
 
+    const settingsCalls = vi.mocked(stages.settings).mock.calls;
+
     expect(inputs).toEqual({
       outcome: "failed",
       error: CATALOGUE_UNREAD,
     });
-    expect(vi.mocked(stages.settings).mock.calls).toEqual([]);
+    expect(settingsCalls).toEqual([]);
   });
 
   it("fails with the base's refusal and reads no records when the target cannot be resolved", () => {
@@ -1481,7 +1567,9 @@ describe("runVersionTwo", () => {
       },
     });
 
-    expect({ inputs, records: vi.mocked(stages.records).mock.calls }).toEqual({
+    const recordsCalls = vi.mocked(stages.records).mock.calls;
+
+    expect({ inputs, records: recordsCalls }).toEqual({
       inputs: {
         outcome: "failed",
         error: {
@@ -1509,7 +1597,12 @@ describe("runVersionTwo", () => {
       settings: vi.fn<VersionTwoStages["settings"]>().mockReturnValue({
         outcome: "ok",
         value: {
-          ...createSettings({ edition: firstEdition.value, castExpressions }),
+          ...createSettings({
+            clockSources,
+            testBodyLogic,
+            edition: firstEdition.value,
+            castExpressions,
+          }),
           target: "origin/main",
         },
       }),
@@ -1525,8 +1618,10 @@ describe("runVersionTwo", () => {
     });
     assert(inputs.outcome === "ok", "inputs are available");
 
+    const resolvedCalls = vi.mocked(stages.base).mock.calls;
+
     expect({
-      resolved: vi.mocked(stages.base).mock.calls,
+      resolved: resolvedCalls,
       request: inputs.value.request,
     }).toEqual({
       resolved: [[{ request: { kind: "target", target: "origin/main" } }]],
@@ -1564,8 +1659,10 @@ describe("runVersionTwo", () => {
       },
     });
 
+    const renamedCalls = vi.mocked(stages.renamed).mock.calls;
+
     expect({
-      renamed: vi.mocked(stages.renamed).mock.calls,
+      renamed: renamedCalls,
       touched: touched.mock.calls,
     }).toEqual({
       renamed: [[{ renamedSinceBase: BASE_READS.renamed }]],
@@ -1604,11 +1701,13 @@ describe("runVersionTwo", () => {
 
     const inputs = createVersionTwoInputs({ stages, requested: GIVEN_BASE });
 
+    const enginesCalls = vi.mocked(stages.engines).mock.calls;
+
     expect(inputs).toEqual({
       outcome: "failed",
       error: SETTINGS_ABSENT,
     });
-    expect(vi.mocked(stages.engines).mock.calls).toEqual([]);
+    expect(enginesCalls).toEqual([]);
   });
 
   it("fails with the records' failure when the records cannot be read", () => {
@@ -1676,11 +1775,13 @@ describe("runVersionTwo", () => {
 
     const run = await runVersionTwo({ stages, inputs: inputs.value, plan: CONFIGURED_PLAN });
 
+    const enginesCalls = vi.mocked(stages.engines).mock.calls;
+
     expect(run).toEqual({
       outcome: "failed",
       error: untracked,
     });
-    expect(vi.mocked(stages.engines).mock.calls).toEqual([]);
+    expect(enginesCalls).toEqual([]);
   });
 
   it("fails with the engines' failure", async () => {
@@ -1734,12 +1835,20 @@ describe("measureEngines", () => {
     assert(firstEdition.outcome === "ok");
     const source = createRepoPath("src/a.ts");
     assert(source.outcome === "ok");
-    const settings = createSettings({ edition: firstEdition.value, castExpressions });
+    const settings = createSettings({
+      clockSources,
+      testBodyLogic,
+      edition: firstEdition.value,
+      castExpressions,
+    });
     const stages = createStubStages({
       ...clauses,
       baseCommit: baseCommit.value,
       edition: firstEdition.value,
       tracked: [source.value],
+      settings: vi
+        .fn<VersionTwoStages["settings"]>()
+        .mockReturnValue({ outcome: "ok", value: settings }),
     });
     const inputs = createVersionTwoInputs({ stages, requested: GIVEN_BASE });
     assert(inputs.outcome === "ok", "inputs are available");
@@ -1793,7 +1902,9 @@ describe("measureEngines", () => {
 
     await measureEngines({ stages, inputs: inputs.value });
 
-    expect(vi.mocked(stages.touched).mock.calls).toEqual([]);
+    const touchedCalls = vi.mocked(stages.touched).mock.calls;
+
+    expect(touchedCalls).toEqual([]);
   });
 
   it("hands the engines the base's read of the changed files, unread", async () => {
@@ -1876,7 +1987,12 @@ describe("mapInputsToForfeiture", () => {
       assert(baseCommit.outcome === "ok");
       const firstEdition = createEdition("1");
       assert(firstEdition.outcome === "ok");
-      const settings = createSettings({ edition: firstEdition.value, castExpressions });
+      const settings = createSettings({
+        clockSources,
+        testBodyLogic,
+        edition: firstEdition.value,
+        castExpressions,
+      });
       const [selected] = settings.selection.selected;
       assert(selected !== undefined, "the cast check is selected");
       const stages = createStubStages({
@@ -1948,7 +2064,12 @@ describe("createVersionTwoInputs rule content", () => {
     assert(baseCommit.outcome === "ok");
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
-    const settings = createSettings({ edition: firstEdition.value, castExpressions });
+    const settings = createSettings({
+      clockSources,
+      testBodyLogic,
+      edition: firstEdition.value,
+      castExpressions,
+    });
     const acmeName = createRuleSetName("acme");
     assert(acmeName.outcome === "ok");
     const teamCase: Case = {
@@ -1959,6 +2080,7 @@ describe("createVersionTwoInputs rule content", () => {
       owes: [],
     };
     const teamCatalogue = { ...reportCatalogue, symptoms: [], checks: [], cases: [teamCase] };
+    const externalCatalogues = [{ ruleSet: { name: acmeName.value }, catalogue: teamCatalogue }];
     const stages = createStubStages({
       clockSources,
       testBodyLogic,
@@ -1968,7 +2090,13 @@ describe("createVersionTwoInputs rule content", () => {
         outcome: "ok",
         value: {
           ...settings,
-          externalCatalogues: [{ ruleSet: { name: acmeName.value }, catalogue: teamCatalogue }],
+          content: createRuleContent({
+            catalogues: [
+              { ruleSet: TOOL_RULE_SET, catalogue: reportCatalogue },
+              ...externalCatalogues,
+            ],
+          }),
+          externalCatalogues,
         },
       }),
       baseCommit: baseCommit.value,
@@ -1997,7 +2125,12 @@ describe("readSettledCatalogue", () => {
     assert(baseCommit.outcome === "ok");
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
-    const settings = createSettings({ edition: firstEdition.value, castExpressions });
+    const settings = createSettings({
+      clockSources,
+      testBodyLogic,
+      edition: firstEdition.value,
+      castExpressions,
+    });
     const acmeName = createRuleSetName("acme");
     assert(acmeName.outcome === "ok");
     const acme = { name: acmeName.value };
@@ -2007,31 +2140,37 @@ describe("readSettledCatalogue", () => {
       symptoms: [teamSymptom],
       checks: [],
     };
+    const externalCatalogues = [{ ruleSet: acme, catalogue: teamCatalogue }];
+    const settledSettings: NamedSettingsReading = {
+      ...settings,
+      content: createRuleContent({
+        catalogues: [{ ruleSet: TOOL_RULE_SET, catalogue: reportCatalogue }, ...externalCatalogues],
+      }),
+      externalCatalogues,
+    };
     const stages = createStubStages({
       clockSources,
       testBodyLogic,
       castExpressions,
       edition: firstEdition.value,
-      settings: vi.fn<VersionTwoStages["settings"]>().mockReturnValue({
-        outcome: "ok",
-        value: { ...settings, externalCatalogues: [{ ruleSet: acme, catalogue: teamCatalogue }] },
-      }),
+      settings: vi
+        .fn<VersionTwoStages["settings"]>()
+        .mockReturnValue({ outcome: "ok", value: settledSettings }),
       baseCommit: baseCommit.value,
     });
 
     const catalogue = readSettledCatalogue({ stages });
 
+    const recordsCalls = vi.mocked(stages.records).mock.calls;
+
     expect(catalogue).toMatchObject({
       outcome: "ok",
       value: {
         catalogue: { symptoms: [...reportCatalogue.symptoms, teamSymptom] },
-        catalogues: [
-          { ruleSet: TOOL_RULE_SET, catalogue: reportCatalogue },
-          { ruleSet: acme, catalogue: teamCatalogue },
-        ],
+        settings: settledSettings,
       },
     });
-    expect(vi.mocked(stages.records).mock.calls).toEqual([]);
+    expect(recordsCalls).toEqual([]);
   });
 });
 
@@ -2060,7 +2199,18 @@ it("compares a change to hone.config.json under the head settings, refusing only
     touched,
     settings: vi.fn<VersionTwoStages["settings"]>().mockReturnValue({
       outcome: "ok",
-      value: UNSELECTED_SETTINGS,
+      value: {
+        ...UNSELECTED_SETTINGS,
+        content: createRuleContent({
+          catalogues: [
+            {
+              ruleSet: TOOL_RULE_SET,
+              catalogue: createReportFixtures({ clockSources, testBodyLogic, castExpressions })
+                .reportCatalogue,
+            },
+          ],
+        }),
+      },
     }),
     engines: vi.fn<VersionTwoStages["engines"]>().mockResolvedValue({ outcome: "ok", value: [] }),
     baseCommit: baseCommit.value,
@@ -2092,7 +2242,11 @@ it("compares a selected check from a team rule set like one shipped with Hone", 
   const addresses = everyOk({ entries: REPORT_ADDRESSES, resolve: createClauseAddress });
   assert(addresses.outcome === "ok");
   const [clockSources, testBodyLogic, castExpressions] = addresses.value;
-  const { castCheck } = createReportFixtures({ clockSources, testBodyLogic, castExpressions });
+  const { castCheck, reportCatalogue } = createReportFixtures({
+    clockSources,
+    testBodyLogic,
+    castExpressions,
+  });
   const base = createCommit("ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e");
   assert(base.outcome === "ok");
   const landingRevisionCommit = createCommit("5e1f005e1f005e1f005e1f005e1f005e1f005e1f");
@@ -2106,7 +2260,13 @@ it("compares a selected check from a team rule set like one shipped with Hone", 
   const selection = createTeamSelection({ edition, castCheck, ruleSet });
   const settings = vi.fn<VersionTwoStages["settings"]>().mockReturnValue({
     outcome: "ok",
-    value: { ...UNSELECTED_SETTINGS, selection },
+    value: {
+      ...UNSELECTED_SETTINGS,
+      content: createRuleContent({
+        catalogues: [{ ruleSet: TOOL_RULE_SET, catalogue: reportCatalogue }],
+      }),
+      selection,
+    },
   });
   const source = createRepoPath("src/a.ts");
   assert(source.outcome === "ok");

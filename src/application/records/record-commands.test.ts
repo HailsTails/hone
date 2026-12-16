@@ -5,7 +5,7 @@ import type {
   CheckFinding,
   NamedGovernedRun,
 } from "../../domain/finding/governance.ts";
-import { createCheckEngines } from "../../domain/language-layer/rule-content.ts";
+import { createCheckEngines, createRuleContent } from "../../domain/language-layer/rule-content.ts";
 import type {
   Case,
   Check,
@@ -903,11 +903,12 @@ describe("hone record-debt over a run's unanswered findings", () => {
         },
       },
     });
+    const added = vi.mocked(recordsEditor.documentsWithAdded).mock.calls;
 
     expect({
       recorded,
       recounts: recordsEditor.mapRecountsToDocuments.mock.calls,
-      added: vi.mocked(recordsEditor.documentsWithAdded).mock.calls,
+      added,
       stored: apply.mock.calls,
     }).toEqual({
       recorded: {
@@ -1015,7 +1016,9 @@ describe("hone record-debt over a run's unanswered findings", () => {
       },
     });
 
-    expect({ recorded, added: vi.mocked(recordsEditor.documentsWithAdded).mock.calls }).toEqual({
+    const added = vi.mocked(recordsEditor.documentsWithAdded).mock.calls;
+
+    expect({ recorded, added }).toEqual({
       recorded: {
         outcome: "ok",
         value: {
@@ -2077,9 +2080,11 @@ describe("hone prune-debt over a run's paid, stale and forfeited debt", () => {
       baselined: [],
     });
 
+    const removedFrom = vi.mocked(recordsEditor.documentsWithRemoved).mock.calls;
+
     expect({
       pruned,
-      removedFrom: vi.mocked(recordsEditor.documentsWithRemoved).mock.calls,
+      removedFrom,
       applied: apply.mock.calls,
     }).toEqual({
       pruned: {
@@ -2406,9 +2411,11 @@ describe("hone prune-debt over a run's paid, stale and forfeited debt", () => {
       baselined: [],
     });
 
+    const removedFrom = vi.mocked(recordsEditor.documentsWithRemoved).mock.calls;
+
     expect({
       pruned,
-      removedFrom: vi.mocked(recordsEditor.documentsWithRemoved).mock.calls,
+      removedFrom,
       applied: apply.mock.calls,
     }).toEqual({
       pruned: {
@@ -2529,6 +2536,9 @@ describe("hone authorise over the person's arguments", () => {
       ports: {
         recordsFolder,
         catalogue: reportCatalogue,
+        content: createRuleContent({
+          catalogues: [{ ruleSet: TOOL_RULE_SET, catalogue: reportCatalogue }],
+        }),
         recordsReader: READER_HOLDING_NOTHING,
         recordsEditor: createAuthorisingEditor({ added: [authorisedDocument], additionPlace }),
         source: sourceOf({ documents: [] }),
@@ -2565,6 +2575,9 @@ describe("hone authorise over the person's arguments", () => {
       ports: {
         recordsFolder,
         catalogue: reportCatalogue,
+        content: createRuleContent({
+          catalogues: [{ ruleSet: TOOL_RULE_SET, catalogue: reportCatalogue }],
+        }),
         recordsReader: readerRefusing({
           refused: [
             {
@@ -2610,6 +2623,9 @@ describe("hone authorise over the person's arguments", () => {
       ports: {
         recordsFolder,
         catalogue: reportCatalogue,
+        content: createRuleContent({
+          catalogues: [{ ruleSet: TOOL_RULE_SET, catalogue: reportCatalogue }],
+        }),
         recordsReader: readerRefusing({
           refused: [
             {
@@ -2672,6 +2688,9 @@ describe("hone authorise over the person's arguments", () => {
       ports: {
         recordsFolder,
         catalogue: reportCatalogue,
+        content: createRuleContent({
+          catalogues: [{ ruleSet: TOOL_RULE_SET, catalogue: reportCatalogue }],
+        }),
         recordsReader,
         recordsEditor: createAuthorisingEditor({ added: [authorisedDocument], additionPlace }),
         source: sourceOf({ documents: [authorisedDocument] }),
@@ -2712,6 +2731,9 @@ describe("hone authorise over the person's arguments", () => {
       ports: {
         recordsFolder,
         catalogue: reportCatalogue,
+        content: createRuleContent({
+          catalogues: [{ ruleSet: TOOL_RULE_SET, catalogue: reportCatalogue }],
+        }),
         recordsReader: READER_HOLDING_NOTHING,
         recordsEditor: createAuthorisingEditor({ added: [authorisedDocument], additionPlace }),
         source: sourceOf({ documents: [] }),
@@ -2746,6 +2768,9 @@ describe("hone authorise over the person's arguments", () => {
       ports: {
         recordsFolder,
         catalogue: reportCatalogue,
+        content: createRuleContent({
+          catalogues: [{ ruleSet: TOOL_RULE_SET, catalogue: reportCatalogue }],
+        }),
         recordsReader,
         recordsEditor: createAuthorisingEditor({ added: [authorisedDocument], additionPlace }),
         source: {
@@ -2799,6 +2824,9 @@ describe("hone authorise over the person's arguments", () => {
         ports: {
           recordsFolder: recordsFolder.value,
           catalogue: reportCatalogue,
+          content: createRuleContent({
+            catalogues: [{ ruleSet: TOOL_RULE_SET, catalogue: reportCatalogue }],
+          }),
           recordsReader: READER_HOLDING_NOTHING,
           recordsEditor,
           source: sourceOf({ documents: [] }),

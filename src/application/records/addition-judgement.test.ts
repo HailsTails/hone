@@ -1,5 +1,6 @@
 import { assert, describe, expect, it, vi } from "vitest";
 
+import { createRuleContent } from "../../domain/language-layer/rule-content.ts";
 import type { SymptomCatalogue } from "../../domain/language-layer/symptom-catalogue.ts";
 import type { RecordsDocument } from "../../domain/records/hone-records/hone-record.ts";
 import type { RepoPath } from "../../domain/repository/repo-path-types.ts";
@@ -22,6 +23,10 @@ const CATALOGUE: SymptomCatalogue = {
   checks: [],
   namedBans: [],
 };
+
+const CONTENT = createRuleContent({
+  catalogues: [{ ruleSet: TOOL_RULE_SET, catalogue: CATALOGUE }],
+});
 
 const FILE = "hone-records/authorised-locations/claimed-type.json";
 
@@ -113,6 +118,7 @@ describe("judging a stated location against the records held", () => {
       request: createRequest(webhook),
       documents: [heldDocument, otherDocument],
       catalogue: CATALOGUE,
+      content: CONTENT,
     });
 
     expect(judgement).toEqual({
@@ -122,6 +128,7 @@ describe("judging a stated location against the records held", () => {
     expect(recordsReader.recordsReadingOf).toHaveBeenCalledWith({
       documents: [otherDocument, addedDocument],
       catalogue: CATALOGUE,
+      content: CONTENT,
       base: { measured: "no", base: { state: "not-given" } },
     });
   });
@@ -166,6 +173,7 @@ describe("judging a stated location against the records held", () => {
       request: createRequest(webhook),
       documents: [heldDocument],
       catalogue: CATALOGUE,
+      content: CONTENT,
     });
 
     expect(judgement).toEqual({
@@ -222,6 +230,7 @@ describe("judging a stated location against the records held", () => {
       request: createRequest(webhook),
       documents: [heldDocument],
       catalogue: CATALOGUE,
+      content: CONTENT,
     });
 
     expect(judgement).toEqual({
@@ -271,6 +280,7 @@ describe("judging a stated location against the records held", () => {
       request: createRequest(webhook),
       documents: [heldDocument],
       catalogue: CATALOGUE,
+      content: CONTENT,
     });
 
     expect(judgement.outcome).toBe("ok");
@@ -309,6 +319,7 @@ describe("judging a stated location against the records held", () => {
       request,
       documents: [],
       catalogue: CATALOGUE,
+      content: CONTENT,
     });
 
     expect(judgement).toEqual({
@@ -345,6 +356,7 @@ describe("reading the records with edited documents in place of the files they r
       recordsReader,
       documents: [heldDocument],
       catalogue: CATALOGUE,
+      content: CONTENT,
       edited: [addedDocument],
     });
 

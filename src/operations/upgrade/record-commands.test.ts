@@ -8,6 +8,7 @@ import type { ExcludeEntriesEditor } from "../../application/ports/settings/excl
 import type { SettingsText } from "../../application/ports/settings/settings-text.ts";
 import type { NamedSettingsReading } from "../../application/run/settings/read-settings.ts";
 import type { VersionTwoStages } from "../../application/run/version-two-run.ts";
+import { createRuleContent } from "../../domain/language-layer/rule-content.ts";
 import type {
   Check,
   RecordKind,
@@ -55,6 +56,10 @@ const CATALOGUE: SymptomCatalogue = {
   checks: [],
 };
 
+const CONTENT = createRuleContent({
+  catalogues: [{ ruleSet: TOOL_RULE_SET, catalogue: CATALOGUE }],
+});
+
 const SETTINGS: NamedSettingsReading = {
   available: [],
   selection: {
@@ -69,6 +74,7 @@ const SETTINGS: NamedSettingsReading = {
   eslintProjectionKind: "mjs",
   target: undefined,
   conventions: DEFAULT_CONVENTIONS,
+  content: CONTENT,
   notes: [],
 };
 
@@ -232,8 +238,13 @@ const LOOP_CATALOGUE: SymptomCatalogue = {
   checks: [LOOP_CHECK],
 };
 
+const LOOP_CONTENT = createRuleContent({
+  catalogues: [{ ruleSet: TOOL_RULE_SET, catalogue: LOOP_CATALOGUE }],
+});
+
 const createLoopSettings = (edition: Edition): NamedSettingsReading => ({
   ...SETTINGS,
+  content: LOOP_CONTENT,
   selection: {
     ...SETTINGS.selection,
     selected: [
@@ -321,7 +332,9 @@ describe("createRecordCommands", () => {
 
     const projected = await commands.project(written);
 
-    expect({ projected, reachedFor: reach.mock.calls }).toEqual({
+    const reachedFor = reach.mock.calls;
+
+    expect({ projected, reachedFor }).toEqual({
       projected: {
         outcome: "ok",
         value: {
@@ -379,7 +392,9 @@ describe("createRecordCommands", () => {
 
     const removed = await commands.removeCarried({ written: [recordsFile] });
 
-    expect({ removed, removedPlaces: documentsWithRemoved.mock.calls }).toEqual({
+    const removedPlaces = documentsWithRemoved.mock.calls;
+
+    expect({ removed, removedPlaces }).toEqual({
       removed: {
         outcome: "ok",
         value: {
@@ -423,10 +438,10 @@ describe("createRecordCommands", () => {
 
     await commands.removeCarried({ written: [] });
 
-    expect({
-      base: vi.mocked(stages.base).mock.calls,
-      reads: vi.mocked(stages.reads).mock.calls,
-    }).toEqual({
+    const baseCalls = vi.mocked(stages.base).mock.calls;
+    const readsCalls = vi.mocked(stages.reads).mock.calls;
+
+    expect({ base: baseCalls, reads: readsCalls }).toEqual({
       base: [[{ request: { kind: "none" } }]],
       reads: [[{ base: { measured: "no", base: { state: "not-given" } } }]],
     });
@@ -465,7 +480,9 @@ describe("createRecordCommands", () => {
 
     const removed = await commands.removeCarried({ written: [] });
 
-    expect({ removed, base: vi.mocked(stages.base).mock.calls }).toEqual({
+    const baseCalls = vi.mocked(stages.base).mock.calls;
+
+    expect({ removed, base: baseCalls }).toEqual({
       removed: { outcome: "ok", value: { changes: { write: [], remove: [] }, done: [] } },
       base: [[{ request: { kind: "none" } }]],
     });
@@ -511,7 +528,9 @@ describe("createRecordCommands", () => {
 
     const removed = await commands.removeCarried({ written: [] });
 
-    expect({ removed, engines: vi.mocked(stages.engines).mock.calls }).toEqual({
+    const engineCalls = vi.mocked(stages.engines).mock.calls;
+
+    expect({ removed, engines: engineCalls }).toEqual({
       removed: {
         outcome: "failed",
         error: {
@@ -573,7 +592,9 @@ describe("createRecordCommands", () => {
 
     const removed = await commands.removeCarried({ written: [] });
 
-    expect({ removed, engines: engines.mock.calls }).toEqual({
+    const engineCalls = engines.mock.calls;
+
+    expect({ removed, engines: engineCalls }).toEqual({
       removed: {
         outcome: "failed",
         error: {
@@ -623,7 +644,9 @@ describe("createRecordCommands", () => {
 
     const removed = await commands.removeCarried({ written: [] });
 
-    expect({ removed, read: read.mock.calls }).toEqual({
+    const readCalls = read.mock.calls;
+
+    expect({ removed, read: readCalls }).toEqual({
       removed: {
         outcome: "failed",
         error: {

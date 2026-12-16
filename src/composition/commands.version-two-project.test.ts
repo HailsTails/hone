@@ -14,6 +14,7 @@ import type { RecordsSourceOf } from "../application/ports/records/records-sourc
 import type { SettingsSourcesOf } from "../application/ports/settings-sources.ts";
 import type { NamedSettingsReading } from "../application/run/settings/read-settings.ts";
 import type { VersionTwoStages } from "../application/run/version-two-run.ts";
+import { createRuleContent } from "../domain/language-layer/rule-content.ts";
 import type {
   Case,
   Check,
@@ -334,7 +335,7 @@ const FILE: ProjectedFile = {
   text: "export default [];\n",
 };
 
-const SETTINGS: NamedSettingsReading = {
+const SETTINGS: Omit<NamedSettingsReading, "content"> = {
   available: [],
   selection: {
     selected: [],
@@ -365,9 +366,15 @@ const createProjectingStages = (request: {
   catalogue: vi
     .fn<VersionTwoStages["catalogue"]>()
     .mockReturnValue({ outcome: "ok", value: request.catalogue }),
-  settings: vi
-    .fn<VersionTwoStages["settings"]>()
-    .mockReturnValue({ outcome: "ok", value: SETTINGS }),
+  settings: vi.fn<VersionTwoStages["settings"]>().mockReturnValue({
+    outcome: "ok",
+    value: {
+      ...SETTINGS,
+      content: createRuleContent({
+        catalogues: [{ ruleSet: TOOL_RULE_SET, catalogue: request.catalogue }],
+      }),
+    },
+  }),
   base: vi
     .fn<VersionTwoStages["base"]>()
     .mockReturnValue({ outcome: "ok", value: { measured: "no", base: { state: "not-given" } } }),
@@ -503,7 +510,9 @@ describe("versionTwoProjectCommandOf", () => {
       }),
     });
 
-    expect({ ran, written: vi.mocked(fileText.write).mock.calls }).toEqual({
+    const written = vi.mocked(fileText.write).mock.calls;
+
+    expect({ ran, written }).toEqual({
       ran: { writes: [[{ text: "hone.eslint.mjs written\n" }]], exits: [[{ code: 0 }]] },
       written: [[{ path: "/repo/hone.eslint.mjs", text: "export default [];\n" }]],
     });
@@ -555,7 +564,9 @@ describe("versionTwoProjectCommandOf", () => {
       }),
     });
 
-    expect({ ran, written: vi.mocked(fileText.write).mock.calls }).toEqual({
+    const written = vi.mocked(fileText.write).mock.calls;
+
+    expect({ ran, written }).toEqual({
       ran: { writes: [[{ text: "hone.eslint.mjs unchanged\n" }]], exits: [[{ code: 0 }]] },
       written: [],
     });
@@ -662,9 +673,16 @@ describe("versionTwoProjectCommandOf", () => {
         settingsSourcesOf: vi.fn<SettingsSourcesOf>(),
         stagesOver: vi.fn<StagesOver>().mockReturnValue({
           ...stages,
-          settings: vi
-            .fn<VersionTwoStages["settings"]>()
-            .mockReturnValue({ outcome: "ok", value: { ...SETTINGS, target: "origin/main" } }),
+          settings: vi.fn<VersionTwoStages["settings"]>().mockReturnValue({
+            outcome: "ok",
+            value: {
+              ...SETTINGS,
+              content: createRuleContent({
+                catalogues: [{ ruleSet: TOOL_RULE_SET, catalogue }],
+              }),
+              target: "origin/main",
+            },
+          }),
         }),
       },
       command: createCommandRequest({
@@ -674,9 +692,11 @@ describe("versionTwoProjectCommandOf", () => {
       }),
     });
 
+    const exits = vi.mocked(processPort.exitWith).mock.calls;
+
     expect({
       readCommit: readCommit.mock.calls,
-      exits: vi.mocked(processPort.exitWith).mock.calls,
+      exits,
     }).toEqual({ readCommit: [], exits: [[{ code: 0 }]] });
   });
 

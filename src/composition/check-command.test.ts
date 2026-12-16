@@ -370,7 +370,7 @@ const createReportCatalogue = (addresses: {
 
 const FILE_A = repoPathOf("src/a.ts");
 
-const SETTINGS: NamedSettingsReading = {
+const SETTINGS: Omit<NamedSettingsReading, "content"> = {
   available: [],
   selection: {
     selected: [],
@@ -448,9 +448,15 @@ const createStubStages = ({
   catalogue: vi
     .fn<VersionTwoStages["catalogue"]>()
     .mockReturnValue({ outcome: "ok", value: reportCatalogue }),
-  settings: vi
-    .fn<VersionTwoStages["settings"]>()
-    .mockReturnValue({ outcome: "ok", value: SETTINGS }),
+  settings: vi.fn<VersionTwoStages["settings"]>().mockReturnValue({
+    outcome: "ok",
+    value: {
+      ...SETTINGS,
+      content: createRuleContent({
+        catalogues: [{ ruleSet: TOOL_RULE_SET, catalogue: reportCatalogue }],
+      }),
+    },
+  }),
   reads: vi.fn<VersionTwoStages["reads"]>().mockReturnValue({
     records: vi.fn<BaseReads["records"]>(),
     renamed: vi.fn<BaseReads["renamed"]>(),
@@ -597,6 +603,9 @@ const createFailingStages = (request: {
       outcome: "ok",
       value: {
         ...SETTINGS,
+        content: createRuleContent({
+          catalogues: [{ ruleSet: TOOL_RULE_SET, catalogue: request.reportCatalogue }],
+        }),
         selection: {
           ...SETTINGS.selection,
           selected: [
@@ -718,9 +727,12 @@ describe("versionTwoCheckCommandOf", () => {
 
     await invoked(command);
 
+    const writes = vi.mocked(process.writeOut).mock.calls;
+    const exits = vi.mocked(process.exitWith).mock.calls;
+
     expect({
-      writes: vi.mocked(process.writeOut).mock.calls,
-      exits: vi.mocked(process.exitWith).mock.calls,
+      writes,
+      exits,
       readCommit: readCommit.mock.calls,
       readMergeBase: readMergeBase.mock.calls,
     }).toEqual({
@@ -782,9 +794,12 @@ describe("versionTwoCheckCommandOf", () => {
 
     await invoked(command);
 
+    const writes = vi.mocked(process.writeOut).mock.calls;
+    const exits = vi.mocked(process.exitWith).mock.calls;
+
     expect({
-      writes: vi.mocked(process.writeOut).mock.calls,
-      exits: vi.mocked(process.exitWith).mock.calls,
+      writes,
+      exits,
     }).toEqual({
       writes: [
         [
@@ -851,7 +866,9 @@ verdict: fail
 
     await invoked(command);
 
-    expect(vi.mocked(process.writeOut).mock.calls).toEqual([
+    const writes = vi.mocked(process.writeOut).mock.calls;
+
+    expect(writes).toEqual([
       [
         {
           text: `forfeited (1)
@@ -896,9 +913,12 @@ verdict: fail
 
     await invoked(command);
 
+    const writes = vi.mocked(process.writeOut).mock.calls;
+    const exits = vi.mocked(process.exitWith).mock.calls;
+
     expect({
-      writes: vi.mocked(process.writeOut).mock.calls,
-      exits: vi.mocked(process.exitWith).mock.calls,
+      writes,
+      exits,
       readMergeBase: readMergeBase.mock.calls,
     }).toEqual({
       writes: [
@@ -951,9 +971,12 @@ verdict: fail
 
     await invoked(command);
 
+    const writes = vi.mocked(process.writeOut).mock.calls;
+    const exits = vi.mocked(process.exitWith).mock.calls;
+
     expect({
-      writes: vi.mocked(process.writeOut).mock.calls,
-      exits: vi.mocked(process.exitWith).mock.calls,
+      writes,
+      exits,
     }).toEqual({
       writes: [
         [

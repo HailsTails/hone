@@ -1524,6 +1524,10 @@ describe("createRecordsReader", () => {
     namedBans: [],
   };
 
+  const CLAIMED_TYPE_CONTENT = createRuleContent({
+    catalogues: [{ ruleSet: TOOL_RULE_SET, catalogue: CLAIMED_TYPE_CATALOGUE }],
+  });
+
   const CLAIMED_TYPE_DOCUMENT = {
     version: 2,
     records: [{ answers: "claimed-type", file: "src/a.ts" }],
@@ -1540,6 +1544,7 @@ describe("createRecordsReader", () => {
     const reading = createRecordsReader({ recordsFolder }).recordsReadingOf({
       documents: [{ file, document: CLAIMED_TYPE_DOCUMENT }],
       catalogue: CLAIMED_TYPE_CATALOGUE,
+      content: CLAIMED_TYPE_CONTENT,
       base: UNMEASURED,
     });
 
@@ -1577,6 +1582,7 @@ describe("createRecordsReader", () => {
     const reading = createRecordsReader({ recordsFolder }).recordsReadingOf({
       documents: [],
       catalogue: CLAIMED_TYPE_CATALOGUE,
+      content: CLAIMED_TYPE_CONTENT,
       base: { measured: "yes", documents, unmapped: [] },
     });
 
@@ -1602,6 +1608,7 @@ describe("createRecordsReader", () => {
     const reading = createRecordsReader({ recordsFolder }).recordsReadingOf({
       documents: [{ file, document: CLAIMED_TYPE_DOCUMENT }],
       catalogue: CLAIMED_TYPE_CATALOGUE,
+      content: CLAIMED_TYPE_CONTENT,
       base: UNMEASURED,
     });
 

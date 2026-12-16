@@ -3,6 +3,8 @@ import { assert, describe, expect, it, vi } from "vitest";
 import type { BaseReads } from "../../application/ports/base-reads.ts";
 import type { FileRemovalPort } from "../../application/ports/file-system/file-removal-port.ts";
 import type { VersionTwoStages } from "../../application/run/version-two-run.ts";
+import { createRuleContent } from "../../domain/language-layer/rule-content.ts";
+import type { Check } from "../../domain/language-layer/symptom-catalogue.ts";
 import type { RunLoadFailure } from "../../domain/report/run-load-failure.ts";
 import { createAbsoluteRoot } from "../../domain/repository/absolute-path.ts";
 import { createRepoPath } from "../../domain/repository/repo-path.ts";
@@ -75,6 +77,7 @@ const loadProjectionStages = (catalogue: VersionTwoStages["catalogue"]): Version
       eslintProjectionKind: "mjs",
       target: undefined,
       conventions: DEFAULT_CONVENTIONS,
+      content: createRuleContent<Check>({ catalogues: [] }),
       notes: [],
     },
   }),

@@ -15,6 +15,7 @@ import type { ProcessPort } from "../application/ports/host/process-port.ts";
 import type { VersionOneCommandRequest } from "../application/ports/version-one-command-request.ts";
 import type { NamedSettingsReading } from "../application/run/settings/read-settings.ts";
 import type { VersionTwoStages } from "../application/run/version-two-run.ts";
+import { createRuleContent } from "../domain/language-layer/rule-content.ts";
 import type {
   Case,
   Check,
@@ -516,6 +517,9 @@ const createSettingsReading = (request: {
   readonly edition: Edition;
   readonly reportParts: { readonly catalogue: SymptomCatalogue; readonly castCheck: Check };
 }): NamedSettingsReading => ({
+  content: createRuleContent({
+    catalogues: [{ ruleSet: TOOL_RULE_SET, catalogue: request.reportParts.catalogue }],
+  }),
   available: [],
   selection: {
     selected: [
@@ -2575,6 +2579,12 @@ describe("versionTwoAuthoriseCommandOf", () => {
     assert(acme.outcome === "ok");
     const teamRuleSet = { name: acme.value };
     const teamCast: Symptom = { ...CLAIMED_TYPE, ruleSet: teamRuleSet, name: "team-cast" };
+    const externalCatalogues = [
+      {
+        ruleSet: teamRuleSet,
+        catalogue: { ...reportParts.catalogue, symptoms: [teamCast], checks: [] },
+      },
+    ];
 
     const ran = await runCommandHandler({
       handler: versionTwoAuthoriseCommandOf,
@@ -2596,12 +2606,13 @@ describe("versionTwoAuthoriseCommandOf", () => {
               edition: firstEdition.value,
               forfeiture: "this-run",
             }),
-            externalCatalogues: [
-              {
-                ruleSet: teamRuleSet,
-                catalogue: { ...reportParts.catalogue, symptoms: [teamCast], checks: [] },
-              },
-            ],
+            content: createRuleContent({
+              catalogues: [
+                { ruleSet: TOOL_RULE_SET, catalogue: reportParts.catalogue },
+                ...externalCatalogues,
+              ],
+            }),
+            externalCatalogues,
           },
         }),
       }),

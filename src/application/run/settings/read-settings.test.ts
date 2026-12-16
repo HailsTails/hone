@@ -1,8 +1,10 @@
 import { assert, describe, expect, it, vi } from "vitest";
 
+import { createRuleContent } from "../../../domain/language-layer/rule-content.ts";
 import type {
   Case,
   Check,
+  CheckAddress,
   Engine,
   Principle,
   Rule,
@@ -218,6 +220,11 @@ const NEW_LOOP_CHECK: Check = {
   findingSpecifics: [],
 };
 
+const LOOPS_CHECK_ADDRESS: CheckAddress = {
+  name: "loops",
+  symptom: { ruleSet: TOOL_RULE_SET, name: "loop-keyword" },
+};
+
 const READ_RUN_SETTINGS = {
   runSettings: { reportOutput: "full", assessment: { forfeiture: "elsewhere" } },
   eslintConfigLookup: { lookup: "detected" },
@@ -316,49 +323,77 @@ describe("readNamedSettings and the settings document", () => {
       readPiece: () => ({ outcome: "ok", value: loopsPiece }),
     });
 
-    expect(settingsRead).toEqual<{ readonly outcome: "ok"; readonly value: NamedSettingsReading }>({
-      outcome: "ok",
-      value: {
-        available: [],
-        selection: {
-          selected: [
-            {
-              address: LOOPS_ADDRESS,
-              check: loopKeywordLoops,
-              exceptions: "allowed",
-              editions: loopsPiece.editions,
-              binding: {
-                address: "loop-keyword#loops",
-                ruleSet: TOOL_RULE_SET,
-                engine: "walker",
-                anchor: { kind: "file" },
-                pieceRoot: "/install/mechanisms/audit/CD-15",
-                settings: { keywords: ["for", "while"] },
-                forms: {},
-                checkSettings: {},
-                edition: second,
-              },
+    assert(settingsRead.outcome === "ok");
+    const withoutContent = { ...settingsRead.value, content: undefined };
+
+    expect(withoutContent).toEqual({
+      available: [],
+      selection: {
+        selected: [
+          {
+            address: LOOPS_ADDRESS,
+            check: loopKeywordLoops,
+            exceptions: "allowed",
+            editions: loopsPiece.editions,
+            binding: {
+              address: "loop-keyword#loops",
+              ruleSet: TOOL_RULE_SET,
+              engine: "walker",
+              anchor: { kind: "file" },
+              pieceRoot: "/install/mechanisms/audit/CD-15",
+              settings: { keywords: ["for", "while"] },
+              forms: {},
+              checkSettings: {},
+              edition: second,
             },
-          ],
-          notAdopted: [
-            {
-              address: { ruleSet: TOOL_RULE_SET, check: "loop-keyword#test-body" },
-              check: loopKeywordTestBody,
-              choice: { state: "not-adopted" },
-            },
-            {
-              address: { ruleSet: TOOL_RULE_SET, check: "rebinding#test-body" },
-              check: rebindingTestBody,
-              choice: { state: "not-adopted" },
-            },
-          ],
-          notRun: [],
-          excluded: [],
-          eslintConfigRoots: [],
-        },
-        ...READ_RUN_SETTINGS,
+          },
+        ],
+        notAdopted: [
+          {
+            address: { ruleSet: TOOL_RULE_SET, check: "loop-keyword#test-body" },
+            check: loopKeywordTestBody,
+            choice: { state: "not-adopted" },
+          },
+          {
+            address: { ruleSet: TOOL_RULE_SET, check: "rebinding#test-body" },
+            check: rebindingTestBody,
+            choice: { state: "not-adopted" },
+          },
+        ],
+        notRun: [],
+        excluded: [],
+        eslintConfigRoots: [],
       },
+      ...READ_RUN_SETTINGS,
     });
+  });
+
+  it("holds the catalogue it reads as the content the selected checks are looked up in", () => {
+    const addresses = everyOk({ entries: SETTINGS_ADDRESSES, resolve: createClauseAddress });
+    assert(addresses.outcome === "ok");
+    const [loops, testBody, layering] = addresses.value;
+    const { loopKeywordLoops, settingsCatalogue } = createSettingsFixtures({
+      loops,
+      testBody,
+      layering,
+    });
+    const installRoot = createAbsoluteRoot(INSTALL_ROOT);
+    assert(installRoot.outcome === "ok");
+    const editions = everyOk({ entries: ["1", "2"] as const, resolve: createEdition });
+    assert(editions.outcome === "ok");
+    const [first, second] = editions.value;
+    const loopsPiece = createLoopsPiece({ first, second });
+
+    const settingsRead = readNamedSettings({
+      settingsFormat: SETTINGS_FORMAT,
+      sources: createSettingsSources({ installRoot: installRoot.value, settingsCatalogue }),
+      readPiece: () => ({ outcome: "ok", value: loopsPiece }),
+    });
+
+    assert(settingsRead.outcome === "ok");
+    const heldLoops = settingsRead.value.content.check(LOOPS_CHECK_ADDRESS);
+
+    expect(heldLoops).toEqual({ outcome: "ok", value: loopKeywordLoops });
   });
 
   it("reads the settings file's document through the settings format", () => {
@@ -384,7 +419,9 @@ describe("readNamedSettings and the settings document", () => {
       }),
     });
 
-    expect(vi.mocked(settingsFormat.fileOf).mock.calls).toEqual([[{ document: DOCUMENT }]]);
+    const fileOfCalls = vi.mocked(settingsFormat.fileOf).mock.calls;
+
+    expect(fileOfCalls).toEqual([[{ document: DOCUMENT }]]);
   });
 
   it("asks for each selected named piece at its rule-set root", () => {
@@ -1277,20 +1314,27 @@ describe("mapSettingsToCatalogue", () => {
       standing: "accepted",
       owes: [{ kind: "rule", rule: teamRule }],
     };
-    const settings: NamedSettingsReading = {
-      externalCatalogues: [
-        {
-          ruleSet: acme,
-          catalogue: {
-            ...settingsCatalogue,
-            principles: [teamPrinciple],
-            rules: [teamRule],
-            cases: [teamCase],
-            symptoms: [],
-            checks: [],
-          },
+    const externalCatalogues = [
+      {
+        ruleSet: acme,
+        catalogue: {
+          ...settingsCatalogue,
+          principles: [teamPrinciple],
+          rules: [teamRule],
+          cases: [teamCase],
+          symptoms: [],
+          checks: [],
         },
-      ],
+      },
+    ];
+    const settings: NamedSettingsReading = {
+      externalCatalogues,
+      content: createRuleContent({
+        catalogues: [
+          { ruleSet: TOOL_RULE_SET, catalogue: settingsCatalogue },
+          ...externalCatalogues,
+        ],
+      }),
       available: [],
       selection: { selected: [], notAdopted: [], notRun: [], excluded: [], eslintConfigRoots: [] },
       runSettings: { reportOutput: "actionable", assessment: { forfeiture: "this-run" } },

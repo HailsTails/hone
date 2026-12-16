@@ -12,6 +12,7 @@ import type { ModuleLoaderPort } from "../application/ports/host/module-loader-p
 import type { PathPort } from "../application/ports/host/path-port.ts";
 import type { FoundTreeTextPort } from "../application/ports/upgrade/found-tree-text.ts";
 import type { EngineStageRequest } from "../application/run/version-two-run.ts";
+import { createRuleContent } from "../domain/language-layer/rule-content.ts";
 import type {
   AuthorisedLocationKind,
   Symptom,
@@ -23,6 +24,7 @@ import { createCommit } from "../domain/repository/commit.ts";
 import { repoPathOf } from "../domain/repository/repo-path-of.ts";
 import { createRepoPath } from "../domain/repository/repo-path.ts";
 import type { ClauseAddress } from "../domain/rule-set/clause-address-types.ts";
+import { TOOL_RULE_SET } from "../domain/rule-set/clause-address.ts";
 import { createClauseAddress } from "../domain/rule-set/create-clause-address.ts";
 import { DEFAULT_CONVENTIONS } from "../domain/settings/conventions.ts";
 import { everyOk } from "../domain/settings/every-ok.ts";
@@ -120,6 +122,10 @@ const createLoopsCatalogue = (loops: ClauseAddress): SymptomCatalogue => ({
   ],
 });
 
+const EMPTY_CONTENT = createRuleContent({
+  catalogues: [{ ruleSet: TOOL_RULE_SET, catalogue: EMPTY_CATALOGUE }],
+});
+
 const LANDED_FILE = "config/records/authorised-locations/loop-keyword.json";
 
 describe("createToolPorts", () => {
@@ -186,6 +192,7 @@ describe("createToolPorts", () => {
     const reading = ports.recordsReader.recordsReadingOf({
       documents: read.value,
       catalogue: EMPTY_CATALOGUE,
+      content: EMPTY_CONTENT,
       base: { measured: "no", base: { state: "not-given" } },
     });
 
@@ -253,7 +260,9 @@ describe("createToolPorts", () => {
 
     source.readAt({ commit: commit.value });
 
-    expect(vi.mocked(node.git.textInBase).mock.calls).toContainEqual([
+    const asked = vi.mocked(node.git.textInBase).mock.calls;
+
+    expect(asked).toContainEqual([
       { repoRoot: "/repo", commit: commit.value, file: "config/disciplines.json" },
     ]);
   });
@@ -282,9 +291,9 @@ describe("createToolPorts", () => {
 
     repository.read();
 
-    expect(vi.mocked(node.fileText.read).mock.calls).toEqual([
-      [{ path: "/repo/config/disciplines.json" }],
-    ]);
+    const asked = vi.mocked(node.fileText.read).mock.calls;
+
+    expect(asked).toEqual([[{ path: "/repo/config/disciplines.json" }]]);
   });
 
   it("reads the found tree's version 1 selection at the settings file it is handed", () => {
@@ -317,9 +326,9 @@ describe("createToolPorts", () => {
 
     source.readAt();
 
-    expect(vi.mocked(foundTree.readText).mock.calls).toContainEqual([
-      { repoRoot: "/repo", file: "config/disciplines.json" },
-    ]);
+    const asked = vi.mocked(foundTree.readText).mock.calls;
+
+    expect(asked).toContainEqual([{ repoRoot: "/repo", file: "config/disciplines.json" }]);
   });
 
   it("reads a repository's version 1 exceptions at a base commit through the node git and git tree it was given", () => {
@@ -352,12 +361,10 @@ describe("createToolPorts", () => {
     });
 
     const read = source.readAt({ commit: commit.value });
+    const nodeTree = vi.mocked(node.gitTree.pathsAt).mock.calls;
+    const nodeText = vi.mocked(node.git.textInBase).mock.calls;
 
-    expect({
-      read,
-      nodeTree: vi.mocked(node.gitTree.pathsAt).mock.calls,
-      nodeText: vi.mocked(node.git.textInBase).mock.calls,
-    }).toEqual({
+    expect({ read, nodeTree, nodeText }).toEqual({
       read: { outcome: "ok", value: { documents: [], unmapped: [] } },
       nodeTree: [[{ repoRoot: "/repo", commit: "ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e" }]],
       nodeText: [

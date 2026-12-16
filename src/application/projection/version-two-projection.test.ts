@@ -1,5 +1,6 @@
 import { assert, describe, expect, it, vi } from "vitest";
 
+import { createRuleContent } from "../../domain/language-layer/rule-content.ts";
 import type {
   SymptomCatalogue,
   AuthorisedLocationKind,
@@ -10,6 +11,7 @@ import type { RunLoadFailure } from "../../domain/report/run-load-failure.ts";
 import type { CheckedTree } from "../../domain/repository/checked-tree.ts";
 import type { RepoPath } from "../../domain/repository/repo-path-types.ts";
 import { createRepoPath } from "../../domain/repository/repo-path.ts";
+import { TOOL_RULE_SET } from "../../domain/rule-set/clause-address.ts";
 import type { ProjectedFile } from "../../domain/runner/checks-run-report.ts";
 import { DEFAULT_CONVENTIONS } from "../../domain/settings/conventions.ts";
 import { everyOk } from "../../domain/settings/every-ok.ts";
@@ -46,7 +48,12 @@ const REPORT_CATALOGUE: SymptomCatalogue = {
   namedBans: [],
 };
 
+const CONTENT = createRuleContent({
+  catalogues: [{ ruleSet: TOOL_RULE_SET, catalogue: REPORT_CATALOGUE }],
+});
+
 const SETTINGS: NamedSettingsReading = {
+  content: CONTENT,
   available: [],
   selection: {
     selected: [],
@@ -153,12 +160,13 @@ describe("createVersionTwoProjection", () => {
     const stages = createStubStages({ tracked, written, overrides: {} });
 
     const projection = await createVersionTwoProjection({ stages });
+    const projectionCalls = vi.mocked(stages.projections).mock.calls;
 
     expect(projection).toEqual({
       outcome: "ok",
       value: [{ kind: "write", file: WRITTEN_FILE, text: WRITTEN_TEXT }],
     });
-    expect(vi.mocked(stages.projections).mock.calls).toEqual([
+    expect(projectionCalls).toEqual([
       [
         {
           settings: SETTINGS,
@@ -177,15 +185,16 @@ describe("createVersionTwoProjection", () => {
     const stages = createStubStages({ tracked, written, overrides: {} });
 
     await createVersionTwoProjection({ stages });
+    const baseCalls = vi.mocked(stages.base).mock.calls;
+    const readsCalls = vi.mocked(stages.reads).mock.calls;
+    const recordsCalls = vi.mocked(stages.records).mock.calls;
 
-    expect({
-      base: vi.mocked(stages.base).mock.calls,
-      reads: vi.mocked(stages.reads).mock.calls,
-      records: vi.mocked(stages.records).mock.calls,
-    }).toEqual({
+    expect({ base: baseCalls, reads: readsCalls, records: recordsCalls }).toEqual({
       base: [[{ request: { kind: "none" } }]],
       reads: [[{ base: { measured: "no", base: { state: "not-given" } } }]],
-      records: [[{ catalogue: REPORT_CATALOGUE, recordsAtBase: BASE_READS.records }]],
+      records: [
+        [{ catalogue: REPORT_CATALOGUE, content: CONTENT, recordsAtBase: BASE_READS.records }],
+      ],
     });
   });
 
@@ -196,12 +205,15 @@ describe("createVersionTwoProjection", () => {
     const stages = createStubStages({ tracked, written, overrides: {} });
 
     await createVersionTwoProjection({ stages });
+    const enginesCalls = vi.mocked(stages.engines).mock.calls;
+    const renamedCalls = vi.mocked(stages.renamed).mock.calls;
+    const touchedCalls = vi.mocked(stages.touched).mock.calls;
 
-    expect({
-      engines: vi.mocked(stages.engines).mock.calls,
-      renamed: vi.mocked(stages.renamed).mock.calls,
-      touched: vi.mocked(stages.touched).mock.calls,
-    }).toEqual({ engines: [], renamed: [], touched: [] });
+    expect({ engines: enginesCalls, renamed: renamedCalls, touched: touchedCalls }).toEqual({
+      engines: [],
+      renamed: [],
+      touched: [],
+    });
   });
 
   it("fails with the catalogue's failure and reads nothing more when the catalogue cannot be read", async () => {
@@ -219,12 +231,13 @@ describe("createVersionTwoProjection", () => {
     });
 
     const projection = await createVersionTwoProjection({ stages });
+    const settingsCalls = vi.mocked(stages.settings).mock.calls;
 
     expect(projection).toEqual({
       outcome: "failed",
       error: CATALOGUE_UNREAD,
     });
-    expect(vi.mocked(stages.settings).mock.calls).toEqual([]);
+    expect(settingsCalls).toEqual([]);
   });
 
   it("fails with the settings' failure and projects nothing when the settings cannot be read", async () => {
@@ -242,12 +255,13 @@ describe("createVersionTwoProjection", () => {
     });
 
     const projection = await createVersionTwoProjection({ stages });
+    const projectionCalls = vi.mocked(stages.projections).mock.calls;
 
     expect(projection).toEqual({
       outcome: "failed",
       error: SETTINGS_ABSENT,
     });
-    expect(vi.mocked(stages.projections).mock.calls).toEqual([]);
+    expect(projectionCalls).toEqual([]);
   });
 
   it("fails with the records' failure and projects nothing when the records cannot be read", async () => {
@@ -274,12 +288,13 @@ describe("createVersionTwoProjection", () => {
     });
 
     const projection = await createVersionTwoProjection({ stages });
+    const projectionCalls = vi.mocked(stages.projections).mock.calls;
 
     expect(projection).toEqual({
       outcome: "failed",
       error: refused,
     });
-    expect(vi.mocked(stages.projections).mock.calls).toEqual([]);
+    expect(projectionCalls).toEqual([]);
   });
 
   it("fails with the tree's failure and projects nothing when a declared config root holds no tracked file", async () => {
@@ -303,12 +318,13 @@ describe("createVersionTwoProjection", () => {
     });
 
     const projection = await createVersionTwoProjection({ stages });
+    const projectionCalls = vi.mocked(stages.projections).mock.calls;
 
     expect(projection).toEqual({
       outcome: "failed",
       error: untracked,
     });
-    expect(vi.mocked(stages.projections).mock.calls).toEqual([]);
+    expect(projectionCalls).toEqual([]);
   });
 
   it("fails with the projection stage's failure", async () => {

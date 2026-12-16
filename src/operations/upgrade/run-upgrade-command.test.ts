@@ -28,6 +28,7 @@ import type {
 import type { VersionOneCommandPorts } from "../../application/ports/version-one-command-request.ts";
 import type { NamedSettingsReading } from "../../application/run/settings/read-settings.ts";
 import { createCatalogueName } from "../../domain/language-layer/catalogue-name.ts";
+import { createRuleContent } from "../../domain/language-layer/rule-content.ts";
 import type {
   Check,
   Symptom,
@@ -207,6 +208,10 @@ const FOUND_TREE_CATALOGUE: SymptomCatalogue = {
   checks: [],
 };
 
+const FOUND_TREE_CONTENT = createRuleContent({
+  catalogues: [{ ruleSet: TOOL_RULE_SET, catalogue: FOUND_TREE_CATALOGUE }],
+});
+
 const FOUND_TREE_SETTINGS: NamedSettingsReading = {
   available: [],
   selection: {
@@ -221,6 +226,7 @@ const FOUND_TREE_SETTINGS: NamedSettingsReading = {
   eslintProjectionKind: "mjs",
   target: undefined,
   conventions: DEFAULT_CONVENTIONS,
+  content: FOUND_TREE_CONTENT,
   notes: [],
 };
 
@@ -303,8 +309,19 @@ const NO_RECORDS = {
   base: { measured: "yes", placements: [] },
 } as const;
 
+const LOOP_FOUND_TREE_CATALOGUE: SymptomCatalogue = {
+  ...FOUND_TREE_CATALOGUE,
+  symptoms: [LOOP_KEYWORD],
+  checks: [LOOP_CHECK],
+};
+
+const LOOP_FOUND_TREE_CONTENT = createRuleContent({
+  catalogues: [{ ruleSet: TOOL_RULE_SET, catalogue: LOOP_FOUND_TREE_CATALOGUE }],
+});
+
 const createLoopSettings = (edition: Edition): NamedSettingsReading => ({
   ...FOUND_TREE_SETTINGS,
+  content: LOOP_FOUND_TREE_CONTENT,
   selection: {
     ...FOUND_TREE_SETTINGS.selection,
     selected: [
@@ -359,7 +376,7 @@ const createLoopReach = (request: {
     ...EMPTY_TREE_REACH.stages,
     catalogue: () => ({
       outcome: "ok",
-      value: { ...FOUND_TREE_CATALOGUE, symptoms: [LOOP_KEYWORD], checks: [LOOP_CHECK] },
+      value: LOOP_FOUND_TREE_CATALOGUE,
     }),
     settings: () => ({ outcome: "ok", value: createLoopSettings(request.edition) }),
     tree: () => ({

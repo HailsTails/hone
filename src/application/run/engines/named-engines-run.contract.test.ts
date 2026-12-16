@@ -1,5 +1,6 @@
 import { assert, describe, expect, it, vi } from "vitest";
 
+import { createRuleContent } from "../../../domain/language-layer/rule-content.ts";
 import type { Check, Engine } from "../../../domain/language-layer/symptom-catalogue.ts";
 import { answeredFilesOf } from "../../../domain/records/answering/answered-files.ts";
 import type {
@@ -83,6 +84,8 @@ const ESLINT_BINDING = {
   checkOptions: { kind: "none" },
 } satisfies Omit<LintCheckBinding, "edition">;
 
+const CONTENT = createRuleContent<Check>({ catalogues: [] });
+
 const createSelectedCheck = (
   binding: CheckBinding,
 ): NamedSettingsReading["selection"]["selected"][number] => ({
@@ -97,6 +100,7 @@ const createSettingsBinding = (request: {
   readonly selected: NamedSettingsReading["selection"]["selected"];
   readonly lookup: NamedSettingsReading["eslintConfigLookup"];
 }): NamedSettingsReading => ({
+  content: CONTENT,
   available: [],
   selection: {
     selected: request.selected,
