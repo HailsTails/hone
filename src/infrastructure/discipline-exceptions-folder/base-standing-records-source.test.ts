@@ -78,68 +78,44 @@ const LOOP_KEYWORD: Symptom = {
 
 const REBINDING: Symptom = { ...LOOP_KEYWORD, name: "rebinding", title: "Rebinding" };
 
-const createLoopKeywordLoops = (request: { readonly loops: ClauseAddress }): Check => ({
+const LOOP_KEYWORD_LOOPS: Check = {
   name: "loops",
   symptom: LOOP_KEYWORD,
   page: "loop-keyword/loops.md",
-  clause: request.loops,
   engines: [WALKER, ESLINT],
   forms: [],
   findingSpecifics: [],
-});
+};
 
-const createLoopKeywordTestBody = (request: { readonly testBodyLogic: ClauseAddress }): Check => ({
-  name: "test-body",
-  symptom: LOOP_KEYWORD,
-  page: "loop-keyword/test-body.md",
-  clause: request.testBodyLogic,
-  engines: [WALKER],
-  forms: ["a-for-loop"],
-  findingSpecifics: [],
-});
-
-const createRebindingTestBody = (request: { readonly testBodyLogic: ClauseAddress }): Check => ({
-  name: "test-body",
-  symptom: REBINDING,
-  page: "rebinding/test-body.md",
-  clause: request.testBodyLogic,
-  engines: [WALKER],
-  forms: ["a-let"],
-  findingSpecifics: [],
-});
-
-const createSettingsCatalogue = (request: {
-  readonly testBodyLogic: ClauseAddress;
-  readonly loops: ClauseAddress;
-  readonly layering: ClauseAddress;
-}): SymptomCatalogue => ({
+const SETTINGS_CATALOGUE: SymptomCatalogue = {
   principles: [NO_HIDDEN_EFFECTS],
   rules: [],
   cases: [],
   recipes: [],
   recordKinds: [AUTHORISED_LOCATION, DEBT],
   symptoms: [LOOP_KEYWORD, REBINDING],
-  clauses: [
-    { clause: request.loops, sight: { kind: "one-symptom", symptom: LOOP_KEYWORD } },
-    {
-      clause: request.testBodyLogic,
-      sight: {
-        kind: "symptom-by-form",
-        forms: [
-          { form: "a-for-loop", symptom: LOOP_KEYWORD },
-          { form: "a-let", symptom: REBINDING },
-        ],
-      },
-    },
-    { clause: request.layering, sight: { kind: "one-symptom", symptom: REBINDING } },
-  ],
+  reviewOnlyChecks: [],
   checks: [
-    createLoopKeywordLoops({ loops: request.loops }),
-    createLoopKeywordTestBody({ testBodyLogic: request.testBodyLogic }),
-    createRebindingTestBody({ testBodyLogic: request.testBodyLogic }),
+    LOOP_KEYWORD_LOOPS,
+    {
+      name: "test-body",
+      symptom: LOOP_KEYWORD,
+      page: "loop-keyword/test-body.md",
+      engines: [WALKER],
+      forms: ["a-for-loop"],
+      findingSpecifics: [],
+    },
+    {
+      name: "test-body",
+      symptom: REBINDING,
+      page: "rebinding/test-body.md",
+      engines: [WALKER],
+      forms: ["a-let"],
+      findingSpecifics: [],
+    },
   ],
   namedBans: [],
-});
+};
 
 const LOOP_KEYWORD_AUTHORISED = "hone-records/authorised-locations/loop-keyword.json";
 
@@ -220,9 +196,6 @@ const createToolFolder = (request: {
 const readAtBaseHolding = (request: {
   readonly installRoot: AbsolutePath;
   readonly repoRoot: AbsolutePath;
-  readonly testBodyLogic: ClauseAddress;
-  readonly loops: ClauseAddress;
-  readonly layering: ClauseAddress;
   readonly recordsFolder: RepoPath;
   readonly entries: ReturnType<VersionOneEntries["atBase"]>;
   readonly base: ReturnType<RecordsSource["readAt"]>;
@@ -234,45 +207,29 @@ const readAtBaseHolding = (request: {
     folder: createToolFolder({
       installRoot: request.installRoot,
       repoRoot: request.repoRoot,
-      catalogue: createSettingsCatalogue({
-        testBodyLogic: request.testBodyLogic,
-        loops: request.loops,
-        layering: request.layering,
-      }),
+      catalogue: SETTINGS_CATALOGUE,
     }),
   });
 
 const readAtEmptyBase = (request: {
   readonly installRoot: AbsolutePath;
   readonly repoRoot: AbsolutePath;
-  readonly testBodyLogic: ClauseAddress;
-  readonly loops: ClauseAddress;
-  readonly layering: ClauseAddress;
   readonly recordsFolder: RepoPath;
   readonly entries: ReturnType<VersionOneEntries["atBase"]>;
 }) =>
   readAtBaseHolding({
     installRoot: request.installRoot,
     repoRoot: request.repoRoot,
-    testBodyLogic: request.testBodyLogic,
-    loops: request.loops,
-    layering: request.layering,
     recordsFolder: request.recordsFolder,
     entries: request.entries,
     base: NO_DOCUMENTS,
   });
-
-const SETTINGS_ADDRESSES = ["CD-27#test-body-logic", "CD-15#loops", "CD-13#layering"] as const;
 
 describe("createBaseStandingDocuments writing the records the base's version 1 entries would have become", () => {
   it("writes the base's carried authorised locations and debt in the handed folder", () => {
     const roots = everyOk({ entries: ROOT_PATHS, resolve: createAbsoluteRoot });
     assert(roots.outcome === "ok");
     const [installRoot, repoRoot] = roots.value;
-    const addresses = everyOk({ entries: SETTINGS_ADDRESSES, resolve: createClauseAddress });
-    assert(addresses.outcome === "ok");
-    const [testBodyLogic, loops, layering] = addresses.value;
-    const settingsCatalogue = createSettingsCatalogue({ testBodyLogic, loops, layering });
     const recordsFolder = createRepoPath("config/records");
     assert(recordsFolder.outcome === "ok");
     const carveOut = { ...LOOPS_ENTRY, kind: "file-carve-out" } as const;
@@ -290,7 +247,7 @@ describe("createBaseStandingDocuments writing the records the base's version 1 e
       recordsFolder: recordsFolder.value,
       base: NO_DOCUMENTS,
       entries,
-      folder: createToolFolder({ installRoot, repoRoot, catalogue: settingsCatalogue }),
+      folder: createToolFolder({ installRoot, repoRoot, catalogue: SETTINGS_CATALOGUE }),
     });
 
     expect(read).toEqual({
@@ -321,18 +278,12 @@ describe("createBaseStandingDocuments writing the records the base's version 1 e
     const roots = everyOk({ entries: ROOT_PATHS, resolve: createAbsoluteRoot });
     assert(roots.outcome === "ok");
     const [installRoot, repoRoot] = roots.value;
-    const addresses = everyOk({ entries: SETTINGS_ADDRESSES, resolve: createClauseAddress });
-    assert(addresses.outcome === "ok");
-    const [testBodyLogic, loops, layering] = addresses.value;
     const honeRecords = createRepoPath(HONE_RECORDS);
     assert(honeRecords.outcome === "ok");
 
     const read = readAtEmptyBase({
       installRoot,
       repoRoot,
-      testBodyLogic,
-      loops,
-      layering,
       recordsFolder: honeRecords.value,
       entries: { outcome: "ok", value: [{ entry: LOOPS_ENTRY, carried: LOOPS_ENTRY }] },
     });
@@ -347,18 +298,12 @@ describe("createBaseStandingDocuments writing the records the base's version 1 e
     const roots = everyOk({ entries: ROOT_PATHS, resolve: createAbsoluteRoot });
     assert(roots.outcome === "ok");
     const [installRoot, repoRoot] = roots.value;
-    const addresses = everyOk({ entries: SETTINGS_ADDRESSES, resolve: createClauseAddress });
-    assert(addresses.outcome === "ok");
-    const [testBodyLogic, loops, layering] = addresses.value;
     const honeRecords = createRepoPath(HONE_RECORDS);
     assert(honeRecords.outcome === "ok");
 
     const read = readAtEmptyBase({
       installRoot,
       repoRoot,
-      testBodyLogic,
-      loops,
-      layering,
       recordsFolder: honeRecords.value,
       entries: { outcome: "ok", value: [{ entry: TEST_BODY_ENTRY, carried: TEST_BODY_ENTRY }] },
     });
@@ -395,18 +340,12 @@ describe("createBaseStandingDocuments writing the records the base's version 1 e
     const roots = everyOk({ entries: ROOT_PATHS, resolve: createAbsoluteRoot });
     assert(roots.outcome === "ok");
     const [installRoot, repoRoot] = roots.value;
-    const addresses = everyOk({ entries: SETTINGS_ADDRESSES, resolve: createClauseAddress });
-    assert(addresses.outcome === "ok");
-    const [testBodyLogic, loops, layering] = addresses.value;
     const honeRecords = createRepoPath(HONE_RECORDS);
     assert(honeRecords.outcome === "ok");
 
     const read = readAtEmptyBase({
       installRoot,
       repoRoot,
-      testBodyLogic,
-      loops,
-      layering,
       recordsFolder: honeRecords.value,
       entries: { outcome: "ok", value: [{ entry: LOOPS_ENTRY, carried: LOOPS_ENTRY }] },
     });
@@ -421,21 +360,14 @@ describe("createBaseStandingDocuments writing the records the base's version 1 e
     const roots = everyOk({ entries: ROOT_PATHS, resolve: createAbsoluteRoot });
     assert(roots.outcome === "ok");
     const [installRoot, repoRoot] = roots.value;
-    const testBodyLogic = createClauseAddress("CD-27#test-body-logic");
-    assert(testBodyLogic.outcome === "ok");
     const loops = createClauseAddress("CD-15#loops");
     assert(loops.outcome === "ok");
-    const layering = createClauseAddress("CD-13#layering");
-    assert(layering.outcome === "ok");
     const honeRecords = createRepoPath(HONE_RECORDS);
     assert(honeRecords.outcome === "ok");
 
     const records = readAtEmptyBase({
       installRoot,
       repoRoot,
-      testBodyLogic: testBodyLogic.value,
-      loops: loops.value,
-      layering: layering.value,
       recordsFolder: honeRecords.value,
       entries: {
         outcome: "ok",
@@ -475,21 +407,14 @@ describe("createBaseStandingDocuments writing the records the base's version 1 e
     const roots = everyOk({ entries: ROOT_PATHS, resolve: createAbsoluteRoot });
     assert(roots.outcome === "ok");
     const [installRoot, repoRoot] = roots.value;
-    const testBodyLogic = createClauseAddress("CD-27#test-body-logic");
-    assert(testBodyLogic.outcome === "ok");
     const loops = createClauseAddress("CD-15#loops");
     assert(loops.outcome === "ok");
-    const layering = createClauseAddress("CD-13#layering");
-    assert(layering.outcome === "ok");
     const honeRecords = createRepoPath(HONE_RECORDS);
     assert(honeRecords.outcome === "ok");
 
     const records = readAtEmptyBase({
       installRoot,
       repoRoot,
-      testBodyLogic: testBodyLogic.value,
-      loops: loops.value,
-      layering: layering.value,
       recordsFolder: honeRecords.value,
       entries: {
         outcome: "ok",
@@ -531,12 +456,8 @@ describe("createBaseStandingDocuments writing the records the base's version 1 e
     const roots = everyOk({ entries: ROOT_PATHS, resolve: createAbsoluteRoot });
     assert(roots.outcome === "ok");
     const [installRoot, repoRoot] = roots.value;
-    const testBodyLogic = createClauseAddress("CD-27#test-body-logic");
-    assert(testBodyLogic.outcome === "ok");
     const loops = createClauseAddress("CD-15#loops");
     assert(loops.outcome === "ok");
-    const layering = createClauseAddress("CD-13#layering");
-    assert(layering.outcome === "ok");
     const honeRecords = createRepoPath(HONE_RECORDS);
     assert(honeRecords.outcome === "ok");
 
@@ -551,9 +472,6 @@ describe("createBaseStandingDocuments writing the records the base's version 1 e
     const read = readAtEmptyBase({
       installRoot,
       repoRoot,
-      testBodyLogic: testBodyLogic.value,
-      loops: loops.value,
-      layering: layering.value,
       recordsFolder: honeRecords.value,
       entries: { outcome: "ok", value: [{ entry: carveOut, carried: carveOut }] },
     });
@@ -579,21 +497,14 @@ describe("createBaseStandingDocuments writing the records the base's version 1 e
     const roots = everyOk({ entries: ROOT_PATHS, resolve: createAbsoluteRoot });
     assert(roots.outcome === "ok");
     const [installRoot, repoRoot] = roots.value;
-    const testBodyLogic = createClauseAddress("CD-27#test-body-logic");
-    assert(testBodyLogic.outcome === "ok");
     const loops = createClauseAddress("CD-15#loops");
     assert(loops.outcome === "ok");
-    const layering = createClauseAddress("CD-13#layering");
-    assert(layering.outcome === "ok");
     const honeRecords = createRepoPath(HONE_RECORDS);
     assert(honeRecords.outcome === "ok");
 
     const records = readAtEmptyBase({
       installRoot,
       repoRoot,
-      testBodyLogic: testBodyLogic.value,
-      loops: loops.value,
-      layering: layering.value,
       recordsFolder: honeRecords.value,
       entries: {
         outcome: "ok",
@@ -623,18 +534,12 @@ describe("createBaseStandingDocuments writing the records the base's version 1 e
     const roots = everyOk({ entries: ROOT_PATHS, resolve: createAbsoluteRoot });
     assert(roots.outcome === "ok");
     const [installRoot, repoRoot] = roots.value;
-    const addresses = everyOk({ entries: SETTINGS_ADDRESSES, resolve: createClauseAddress });
-    assert(addresses.outcome === "ok");
-    const [testBodyLogic, loops, layering] = addresses.value;
     const honeRecords = createRepoPath(HONE_RECORDS);
     assert(honeRecords.outcome === "ok");
 
     const records = readAtEmptyBase({
       installRoot,
       repoRoot,
-      testBodyLogic,
-      loops,
-      layering,
       recordsFolder: honeRecords.value,
       entries: {
         outcome: "ok",
@@ -657,18 +562,13 @@ describe("createBaseStandingDocuments writing the records the base's version 1 e
     const roots = everyOk({ entries: ROOT_PATHS, resolve: createAbsoluteRoot });
     assert(roots.outcome === "ok");
     const [installRoot, repoRoot] = roots.value;
-    const addresses = everyOk({ entries: SETTINGS_ADDRESSES, resolve: createClauseAddress });
-    assert(addresses.outcome === "ok");
-    const [testBodyLogic, loops, layering] = addresses.value;
-    const loopKeywordLoops = createLoopKeywordLoops({ loops });
-    const settingsCatalogue = createSettingsCatalogue({ testBodyLogic, loops, layering });
     const honeRecords = createRepoPath(HONE_RECORDS);
     assert(honeRecords.outcome === "ok");
 
     const symptomUnheldCatalogue: SymptomCatalogue = {
-      ...settingsCatalogue,
+      ...SETTINGS_CATALOGUE,
       symptoms: [REBINDING],
-      checks: [loopKeywordLoops],
+      checks: [LOOP_KEYWORD_LOOPS],
     };
 
     const read = createBaseStandingDocuments({
@@ -687,18 +587,12 @@ describe("createBaseStandingDocuments writing the records the base's version 1 e
     const roots = everyOk({ entries: ROOT_PATHS, resolve: createAbsoluteRoot });
     assert(roots.outcome === "ok");
     const [installRoot, repoRoot] = roots.value;
-    const addresses = everyOk({ entries: SETTINGS_ADDRESSES, resolve: createClauseAddress });
-    assert(addresses.outcome === "ok");
-    const [testBodyLogic, loops, layering] = addresses.value;
     const honeRecords = createRepoPath(HONE_RECORDS);
     assert(honeRecords.outcome === "ok");
 
     const records = readAtEmptyBase({
       installRoot,
       repoRoot,
-      testBodyLogic,
-      loops,
-      layering,
       recordsFolder: honeRecords.value,
       entries: {
         outcome: "ok",
@@ -736,18 +630,12 @@ describe("createBaseStandingDocuments writing the records the base's version 1 e
     const roots = everyOk({ entries: ROOT_PATHS, resolve: createAbsoluteRoot });
     assert(roots.outcome === "ok");
     const [installRoot, repoRoot] = roots.value;
-    const addresses = everyOk({ entries: SETTINGS_ADDRESSES, resolve: createClauseAddress });
-    assert(addresses.outcome === "ok");
-    const [testBodyLogic, loops, layering] = addresses.value;
     const honeRecords = createRepoPath(HONE_RECORDS);
     assert(honeRecords.outcome === "ok");
 
     const records = readAtEmptyBase({
       installRoot,
       repoRoot,
-      testBodyLogic,
-      loops,
-      layering,
       recordsFolder: honeRecords.value,
       entries: {
         outcome: "ok",
@@ -776,9 +664,6 @@ describe("createBaseStandingDocuments beside the records the base already holds"
     const roots = everyOk({ entries: ROOT_PATHS, resolve: createAbsoluteRoot });
     assert(roots.outcome === "ok");
     const [installRoot, repoRoot] = roots.value;
-    const addresses = everyOk({ entries: SETTINGS_ADDRESSES, resolve: createClauseAddress });
-    assert(addresses.outcome === "ok");
-    const [testBodyLogic, loops, layering] = addresses.value;
     const paths = everyOk({
       entries: [HONE_RECORDS, LOOP_KEYWORD_AUTHORISED] as const,
       resolve: createRepoPath,
@@ -793,9 +678,6 @@ describe("createBaseStandingDocuments beside the records the base already holds"
     const records = readAtBaseHolding({
       installRoot,
       repoRoot,
-      testBodyLogic,
-      loops,
-      layering,
       recordsFolder: honeRecords,
       entries: { outcome: "ok", value: [{ entry: LOOPS_ENTRY, carried: LOOPS_ENTRY }] },
       base: { outcome: "ok", value: { documents: [held], unmapped: [] } },
@@ -808,9 +690,6 @@ describe("createBaseStandingDocuments beside the records the base already holds"
     const roots = everyOk({ entries: ROOT_PATHS, resolve: createAbsoluteRoot });
     assert(roots.outcome === "ok");
     const [installRoot, repoRoot] = roots.value;
-    const addresses = everyOk({ entries: SETTINGS_ADDRESSES, resolve: createClauseAddress });
-    assert(addresses.outcome === "ok");
-    const [testBodyLogic, loops, layering] = addresses.value;
     const paths = everyOk({
       entries: [HONE_RECORDS, REBINDING_AUTHORISED] as const,
       resolve: createRepoPath,
@@ -825,9 +704,6 @@ describe("createBaseStandingDocuments beside the records the base already holds"
     const records = readAtBaseHolding({
       installRoot,
       repoRoot,
-      testBodyLogic,
-      loops,
-      layering,
       recordsFolder: honeRecords,
       entries: {
         outcome: "ok",
@@ -855,18 +731,12 @@ describe("createBaseStandingDocuments beside the records the base already holds"
     const roots = everyOk({ entries: ROOT_PATHS, resolve: createAbsoluteRoot });
     assert(roots.outcome === "ok");
     const [installRoot, repoRoot] = roots.value;
-    const addresses = everyOk({ entries: SETTINGS_ADDRESSES, resolve: createClauseAddress });
-    assert(addresses.outcome === "ok");
-    const [testBodyLogic, loops, layering] = addresses.value;
     const honeRecords = createRepoPath(HONE_RECORDS);
     assert(honeRecords.outcome === "ok");
 
     const records = readAtBaseHolding({
       installRoot,
       repoRoot,
-      testBodyLogic,
-      loops,
-      layering,
       recordsFolder: honeRecords.value,
       entries: { outcome: "ok", value: [{ entry: LOOPS_ENTRY, carried: LOOPS_ENTRY }] },
       base: {
@@ -885,18 +755,12 @@ describe("createBaseStandingDocuments beside the records the base already holds"
     const roots = everyOk({ entries: ROOT_PATHS, resolve: createAbsoluteRoot });
     assert(roots.outcome === "ok");
     const [installRoot, repoRoot] = roots.value;
-    const addresses = everyOk({ entries: SETTINGS_ADDRESSES, resolve: createClauseAddress });
-    assert(addresses.outcome === "ok");
-    const [testBodyLogic, loops, layering] = addresses.value;
     const honeRecords = createRepoPath(HONE_RECORDS);
     assert(honeRecords.outcome === "ok");
 
     const records = readAtEmptyBase({
       installRoot,
       repoRoot,
-      testBodyLogic,
-      loops,
-      layering,
       recordsFolder: honeRecords.value,
       entries: {
         outcome: "failed",
@@ -1058,18 +922,12 @@ describe("createBaseStandingDocuments establishing the carried debt of the base'
     const roots = everyOk({ entries: ROOT_PATHS, resolve: createAbsoluteRoot });
     assert(roots.outcome === "ok");
     const [installRoot, repoRoot] = roots.value;
-    const addresses = everyOk({ entries: SETTINGS_ADDRESSES, resolve: createClauseAddress });
-    assert(addresses.outcome === "ok");
-    const [testBodyLogic, loops, layering] = addresses.value;
     const honeRecords = createRepoPath(HONE_RECORDS);
     assert(honeRecords.outcome === "ok");
 
     const read = readAtEmptyBase({
       installRoot,
       repoRoot,
-      testBodyLogic,
-      loops,
-      layering,
       recordsFolder: honeRecords.value,
       entries: {
         outcome: "ok",
@@ -1159,9 +1017,6 @@ describe("createBaseStandingDocuments establishing the carried debt of the base'
     const roots = everyOk({ entries: ROOT_PATHS, resolve: createAbsoluteRoot });
     assert(roots.outcome === "ok");
     const [installRoot, repoRoot] = roots.value;
-    const addresses = everyOk({ entries: SETTINGS_ADDRESSES, resolve: createClauseAddress });
-    assert(addresses.outcome === "ok");
-    const [testBodyLogic, loops, layering] = addresses.value;
     const paths = everyOk({ entries: [HONE_RECORDS, DEBT_FILE] as const, resolve: createRepoPath });
     assert(paths.outcome === "ok");
     const [honeRecords, debtFile] = paths.value;
@@ -1170,9 +1025,6 @@ describe("createBaseStandingDocuments establishing the carried debt of the base'
     const records = readAtBaseHolding({
       installRoot,
       repoRoot,
-      testBodyLogic,
-      loops,
-      layering,
       recordsFolder: honeRecords,
       entries: {
         outcome: "ok",
@@ -1190,9 +1042,6 @@ describe("createBaseStandingDocuments reading Hone's own version 1 names", () =>
     const roots = everyOk({ entries: ROOT_PATHS, resolve: createAbsoluteRoot });
     assert(roots.outcome === "ok");
     const [installRoot, repoRoot] = roots.value;
-    const addresses = everyOk({ entries: SETTINGS_ADDRESSES, resolve: createClauseAddress });
-    assert(addresses.outcome === "ok");
-    const [testBodyLogic, loops, layering] = addresses.value;
     const honeRecords = createRepoPath(HONE_RECORDS);
     assert(honeRecords.outcome === "ok");
 
@@ -1205,7 +1054,7 @@ describe("createBaseStandingDocuments reading Hone's own version 1 names", () =>
       folder: createFolderReading({
         installRoot,
         repoRoot,
-        catalogue: createSettingsCatalogue({ testBodyLogic, loops, layering }),
+        catalogue: SETTINGS_CATALOGUE,
         namesText: "{ not json",
       }),
     });
@@ -1219,9 +1068,6 @@ describe("createVersionOneAwareRecordsSource", () => {
     const roots = everyOk({ entries: ROOT_PATHS, resolve: createAbsoluteRoot });
     assert(roots.outcome === "ok");
     const [installRoot, repoRoot] = roots.value;
-    const addresses = everyOk({ entries: SETTINGS_ADDRESSES, resolve: createClauseAddress });
-    assert(addresses.outcome === "ok");
-    const [testBodyLogic, loops, layering] = addresses.value;
     const commit = createCommit("ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e");
     assert(commit.outcome === "ok");
     const paths = everyOk({ entries: CONFIG_PATHS, resolve: createRepoPath });
@@ -1250,7 +1096,7 @@ describe("createVersionOneAwareRecordsSource", () => {
       ...createToolFolder({
         installRoot,
         repoRoot,
-        catalogue: createSettingsCatalogue({ testBodyLogic, loops, layering }),
+        catalogue: SETTINGS_CATALOGUE,
       }),
       directory: { list: vi.fn() },
       git: { textInBase },
@@ -1278,9 +1124,6 @@ describe("createVersionOneAwareRecordsSource", () => {
     const roots = everyOk({ entries: ROOT_PATHS, resolve: createAbsoluteRoot });
     assert(roots.outcome === "ok");
     const [installRoot, repoRoot] = roots.value;
-    const addresses = everyOk({ entries: SETTINGS_ADDRESSES, resolve: createClauseAddress });
-    assert(addresses.outcome === "ok");
-    const [testBodyLogic, loops, layering] = addresses.value;
     const commit = createCommit("ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e");
     assert(commit.outcome === "ok");
     const paths = everyOk({ entries: CONFIG_PATHS, resolve: createRepoPath });
@@ -1309,7 +1152,7 @@ describe("createVersionOneAwareRecordsSource", () => {
       ...createToolFolder({
         installRoot,
         repoRoot,
-        catalogue: createSettingsCatalogue({ testBodyLogic, loops, layering }),
+        catalogue: SETTINGS_CATALOGUE,
       }),
       directory: { list: vi.fn() },
       git: { textInBase },
@@ -1339,10 +1182,8 @@ describe("createBaseStandingDocuments carrying the outside parties the base's ve
     const roots = everyOk({ entries: ROOT_PATHS, resolve: createAbsoluteRoot });
     assert(roots.outcome === "ok");
     const [installRoot, repoRoot] = roots.value;
-    const addresses = everyOk({ entries: SETTINGS_ADDRESSES, resolve: createClauseAddress });
-    assert(addresses.outcome === "ok");
-    const [testBodyLogic, loops, layering] = addresses.value;
-    const settingsCatalogue = createSettingsCatalogue({ testBodyLogic, loops, layering });
+    const loops = createClauseAddress("CD-15#loops");
+    assert(loops.outcome === "ok");
     const removed = createClauseAddress("CD-99#removed");
     assert(removed.outcome === "ok");
     const honeRecords = createRepoPath(HONE_RECORDS);
@@ -1364,7 +1205,7 @@ describe("createBaseStandingDocuments carrying the outside parties the base's ve
               version: 1,
               ruleSets: [],
               clauses: [
-                [loops, { state: "run", mechanism: "walker" }],
+                [loops.value, { state: "run", mechanism: "walker" }],
                 [removed.value, { state: "run", mechanism: "walker" }],
               ],
               exclude: [],
@@ -1378,7 +1219,7 @@ describe("createBaseStandingDocuments carrying the outside parties the base's ve
           },
         }),
       },
-      folder: createToolFolder({ installRoot, repoRoot, catalogue: settingsCatalogue }),
+      folder: createToolFolder({ installRoot, repoRoot, catalogue: SETTINGS_CATALOGUE }),
     });
 
     expect(read).toEqual({ outcome: "ok", value: { documents: [LOOPS_DOCUMENT], unmapped: [] } });
@@ -1438,12 +1279,6 @@ describe("createBaseStandingDocuments carrying the outside parties the base's ve
     const roots = everyOk({ entries: ROOT_PATHS, resolve: createAbsoluteRoot });
     assert(roots.outcome === "ok");
     const [installRoot, repoRoot] = roots.value;
-    const addresses = everyOk({
-      entries: [...SETTINGS_ADDRESSES, "CD-19#import-boundaries"] as const,
-      resolve: createClauseAddress,
-    });
-    assert(addresses.outcome === "ok");
-    const [testBodyLogic, loops, layering, boundaries] = addresses.value;
     const honeRecords = createRepoPath(HONE_RECORDS);
     assert(honeRecords.outcome === "ok");
 
@@ -1478,12 +1313,11 @@ describe("createBaseStandingDocuments carrying the outside parties the base's ve
         installRoot,
         repoRoot,
         catalogue: {
-          ...createSettingsCatalogue({ testBodyLogic, loops, layering }),
+          ...SETTINGS_CATALOGUE,
           symptoms: [outsideImport],
-          clauses: [{ clause: boundaries, sight: { kind: "one-symptom", symptom: outsideImport } }],
           checks: [
             {
-              ...createLoopKeywordLoops({ loops: boundaries }),
+              ...LOOP_KEYWORD_LOOPS,
               name: "import-or-require",
               symptom: outsideImport,
               page: "outside-import-past-a-boundary/import-or-require.md",
@@ -1499,20 +1333,9 @@ describe("createBaseStandingDocuments carrying the outside parties the base's ve
 });
 
 describe("createBaseStandingDocuments over a catalogue that holds a team's clauses beside Hone's", () => {
-  const TEAM_ADDRESSES = [
-    "CD-27#test-body-logic",
-    "CD-15#loops",
-    "CD-13#layering",
-    "acme/ACME-1#console-calls",
-    "acme/ACME-1#draft-calls",
-  ] as const;
+  const TEAM_ADDRESSES = ["acme/ACME-1#console-calls"] as const;
 
-  const createTeamFixtures = (request: {
-    readonly acme: TeamRuleSet;
-    readonly consoleClause: ClauseAddress;
-    readonly draftCallsClause: ClauseAddress;
-    readonly settingsCatalogue: SymptomCatalogue;
-  }) => {
+  const createTeamFixtures = (request: { readonly acme: TeamRuleSet }) => {
     const directConsole: Symptom = {
       ...LOOP_KEYWORD,
       ruleSet: request.acme,
@@ -1524,7 +1347,6 @@ describe("createBaseStandingDocuments over a catalogue that holds a team's claus
       name: "console-calls",
       symptom: directConsole,
       page: "direct-console/console-calls.md",
-      clause: request.consoleClause,
       engines: [WALKER],
       forms: [],
       findingSpecifics: [],
@@ -1534,13 +1356,12 @@ describe("createBaseStandingDocuments over a catalogue that holds a team's claus
       ...consoleCalls,
       name: "draft-calls",
       page: "direct-console/draft-calls.md",
-      clause: request.draftCallsClause,
     };
 
     const named: SymptomCatalogue = {
-      ...request.settingsCatalogue,
-      symptoms: [...request.settingsCatalogue.symptoms, directConsole],
-      checks: [...request.settingsCatalogue.checks, consoleCalls, draftCalls],
+      ...SETTINGS_CATALOGUE,
+      symptoms: [...SETTINGS_CATALOGUE.symptoms, directConsole],
+      checks: [...SETTINGS_CATALOGUE.checks, consoleCalls, draftCalls],
     };
 
     return { directConsole, named };
@@ -1625,13 +1446,9 @@ describe("createBaseStandingDocuments over a catalogue that holds a team's claus
     assert(acme.outcome === "ok");
     const addresses = everyOk({ entries: TEAM_ADDRESSES, resolve: createClauseAddress });
     assert(addresses.outcome === "ok");
-    const [testBodyLogic, loops, layering, consoleClause, draftCallsClause] = addresses.value;
-    const settingsCatalogue = createSettingsCatalogue({ testBodyLogic, loops, layering });
+    const [consoleClause] = addresses.value;
     const { named } = createTeamFixtures({
       acme: { name: acme.value },
-      consoleClause,
-      draftCallsClause,
-      settingsCatalogue,
     });
     const honeRecords = createRepoPath(HONE_RECORDS);
     assert(honeRecords.outcome === "ok");
@@ -1694,16 +1511,7 @@ describe("createBaseStandingDocuments over a catalogue that holds a team's claus
     const [installRoot, repoRoot] = roots.value;
     const acme = createRuleSetName("acme");
     assert(acme.outcome === "ok");
-    const addresses = everyOk({ entries: TEAM_ADDRESSES, resolve: createClauseAddress });
-    assert(addresses.outcome === "ok");
-    const [testBodyLogic, loops, layering, consoleClause, draftCallsClause] = addresses.value;
-    const settingsCatalogue = createSettingsCatalogue({ testBodyLogic, loops, layering });
-    const { directConsole } = createTeamFixtures({
-      acme: { name: acme.value },
-      consoleClause,
-      draftCallsClause,
-      settingsCatalogue,
-    });
+    const { directConsole } = createTeamFixtures({ acme: { name: acme.value } });
     const honeRecords = createRepoPath(HONE_RECORDS);
     assert(honeRecords.outcome === "ok");
 
@@ -1731,7 +1539,7 @@ describe("createBaseStandingDocuments over a catalogue that holds a team's claus
       folder: createToolFolder({
         installRoot,
         repoRoot,
-        catalogue: { ...settingsCatalogue, symptoms: [directConsole], checks: [unnamed] },
+        catalogue: { ...SETTINGS_CATALOGUE, symptoms: [directConsole], checks: [unnamed] },
       }),
     });
 
@@ -1749,13 +1557,9 @@ describe("createBaseStandingDocuments over a catalogue that holds a team's claus
     assert(acme.outcome === "ok");
     const addresses = everyOk({ entries: TEAM_ADDRESSES, resolve: createClauseAddress });
     assert(addresses.outcome === "ok");
-    const [testBodyLogic, loops, layering, consoleClause, draftCallsClause] = addresses.value;
-    const settingsCatalogue = createSettingsCatalogue({ testBodyLogic, loops, layering });
+    const [consoleClause] = addresses.value;
     const { named } = createTeamFixtures({
       acme: { name: acme.value },
-      consoleClause,
-      draftCallsClause,
-      settingsCatalogue,
     });
     const honeRecords = createRepoPath(HONE_RECORDS);
     assert(honeRecords.outcome === "ok");
@@ -1834,13 +1638,9 @@ describe("createBaseStandingDocuments over a catalogue that holds a team's claus
     assert(acme.outcome === "ok");
     const addresses = everyOk({ entries: TEAM_ADDRESSES, resolve: createClauseAddress });
     assert(addresses.outcome === "ok");
-    const [testBodyLogic, loops, layering, consoleClause, draftCallsClause] = addresses.value;
-    const settingsCatalogue = createSettingsCatalogue({ testBodyLogic, loops, layering });
+    const [consoleClause] = addresses.value;
     const { named } = createTeamFixtures({
       acme: { name: acme.value },
-      consoleClause,
-      draftCallsClause,
-      settingsCatalogue,
     });
     const paths = everyOk({
       entries: [HONE_RECORDS, fileText] as const,

@@ -12,7 +12,7 @@ const NO_CONTENT = {
   recipes: [],
   recordKinds: [],
   symptoms: [],
-  clauses: [],
+  reviewOnlyChecks: [],
   checks: [],
   namedBans: [],
 };

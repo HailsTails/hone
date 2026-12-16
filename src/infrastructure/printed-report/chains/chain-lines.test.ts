@@ -48,7 +48,7 @@ const CATALOGUE: SymptomCatalogue = {
   recordKinds: [],
   symptoms: [],
   checks: [],
-  clauses: [],
+  reviewOnlyChecks: [],
   namedBans: [],
 };
 

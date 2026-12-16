@@ -157,7 +157,7 @@ const CATALOGUE: SymptomCatalogue = {
   recipes: [],
   recordKinds: [DEBT_KIND, AUTHORISED_LOCATION_KIND],
   symptoms: [],
-  clauses: [],
+  reviewOnlyChecks: [],
   namedBans: [],
   checks: [],
 };

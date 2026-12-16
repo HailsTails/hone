@@ -27,7 +27,7 @@ const CATALOGUE: SymptomCatalogue = {
   recipes: [],
   recordKinds: [],
   symptoms: [],
-  clauses: [],
+  reviewOnlyChecks: [],
   checks: [],
   namedBans: [],
 };

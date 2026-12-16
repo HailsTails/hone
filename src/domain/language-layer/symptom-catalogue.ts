@@ -1,7 +1,8 @@
-import type { ClauseAddress, RuleSetIdentity } from "../rule-set/clause-address-types.ts";
+import type { RuleSetIdentity } from "../rule-set/clause-address-types.ts";
 import type { EngineId } from "../rule-set/identifier-types.ts";
 import { type OwnedName, ownedNameText } from "../rule-set/rule-set-identity.ts";
 import type { RecordKindName, Specific, Standing } from "./authored-item-types.ts";
+import type { CheckAddressText } from "./check-address-text.ts";
 
 export type TodaysRecordFormat = "authorised-location" | "file-carve-out" | "none-yet";
 
@@ -109,25 +110,10 @@ export type Symptom = {
   readonly correctUses: readonly CorrectUse[];
 };
 
-export type FormSight = { readonly form: string; readonly symptom: SymptomAddress };
-
-export type ClauseSight =
-  | { readonly kind: "one-symptom"; readonly symptom: SymptomAddress }
-  | { readonly kind: "symptom-by-form"; readonly forms: readonly FormSight[] }
-  | {
-      readonly kind: "method";
-      readonly recipe: Recipe;
-      readonly outcomeSeenBy: readonly SymptomAddress[];
-    }
-  | { readonly kind: "outside-the-cases" };
-
-export type CataloguedClause = { readonly clause: ClauseAddress; readonly sight: ClauseSight };
-
 export type Engine = { readonly name: EngineId };
 
 export type CheckContent = CheckAddress & {
   readonly page: string;
-  readonly clause?: ClauseAddress;
   readonly forms: readonly string[];
   readonly findingSpecifics: readonly Specific[];
 };
@@ -143,7 +129,7 @@ type CatalogueBody = {
   readonly recipes: readonly Recipe[];
   readonly recordKinds: readonly RecordKind[];
   readonly symptoms: readonly Symptom[];
-  readonly clauses: readonly CataloguedClause[];
+  readonly reviewOnlyChecks: readonly CheckAddressText[];
   readonly namedBans: readonly NamedBan[];
 };
 

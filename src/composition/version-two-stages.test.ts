@@ -32,9 +32,7 @@ import { CHANGED_FILES_WITHOUT_BASE } from "../domain/repository/changed-files.t
 import { createCommit } from "../domain/repository/commit.ts";
 import { repoPathOf } from "../domain/repository/repo-path-of.ts";
 import type { ResolvedBase } from "../domain/repository/resolved-base.ts";
-import type { ClauseAddress } from "../domain/rule-set/clause-address-types.ts";
 import { TOOL_RULE_SET } from "../domain/rule-set/clause-address.ts";
-import { createClauseAddress } from "../domain/rule-set/create-clause-address.ts";
 import { createEdition } from "../domain/rule-set/create-edition.ts";
 import type { CheckBinding } from "../domain/runner/check-binding.ts";
 import { DEFAULT_CONVENTIONS } from "../domain/settings/conventions.ts";
@@ -271,7 +269,7 @@ const CLOCK_CHECK = {
   engines: [WALKER],
   forms: [],
   findingSpecifics: [],
-} satisfies Omit<Check, "clause">;
+} satisfies Check;
 
 const TEST_BODY_CHECK = {
   name: "test-body",
@@ -280,7 +278,7 @@ const TEST_BODY_CHECK = {
   engines: [WALKER],
   forms: ["branching-with-if"],
   findingSpecifics: [],
-} satisfies Omit<Check, "clause">;
+} satisfies Check;
 
 const CAST_CHECK = {
   name: "cast-expressions",
@@ -289,13 +287,9 @@ const CAST_CHECK = {
   engines: [ESLINT_ENGINE],
   forms: [],
   findingSpecifics: [],
-} satisfies Omit<Check, "clause">;
+} satisfies Check;
 
-const createReportCatalogue = (addresses: {
-  readonly clockSources: ClauseAddress;
-  readonly testBodyLogic: ClauseAddress;
-  readonly castExpressions: ClauseAddress;
-}): SymptomCatalogue => ({
+const createReportCatalogue = (): SymptomCatalogue => ({
   principles: [TESTS_ARE_OURS, AT_A_BOUNDARY, ONE_PLACE_DECIDES, NO_HIDDEN_EFFECTS],
   rules: [
     PORTS_DECLARED_INSIDE,
@@ -308,36 +302,8 @@ const createReportCatalogue = (addresses: {
   recipes: [WORLD_VALUES_THROUGH_A_PORT, ASSERT_TO_NARROW, IT_EACH_OVER_TYPED_ROWS],
   recordKinds: [AUTHORISED_LOCATION_KIND, DEBT_KIND],
   symptoms: [DATE_USED_DIRECTLY, BRANCH_IN_A_TEST, CLAIMED_TYPE],
-  clauses: [
-    {
-      clause: addresses.clockSources,
-      sight: {
-        kind: "one-symptom",
-        symptom: { ruleSet: TOOL_RULE_SET, name: "date-used-directly" },
-      },
-    },
-    {
-      clause: addresses.testBodyLogic,
-      sight: {
-        kind: "symptom-by-form",
-        forms: [
-          {
-            form: "branching-with-if",
-            symptom: { ruleSet: TOOL_RULE_SET, name: "branch-in-a-test" },
-          },
-        ],
-      },
-    },
-    {
-      clause: addresses.castExpressions,
-      sight: { kind: "one-symptom", symptom: { ruleSet: TOOL_RULE_SET, name: "claimed-type" } },
-    },
-  ],
-  checks: [
-    { ...CLOCK_CHECK, clause: addresses.clockSources },
-    { ...TEST_BODY_CHECK, clause: addresses.testBodyLogic },
-    { ...CAST_CHECK, clause: addresses.castExpressions },
-  ],
+  reviewOnlyChecks: [],
+  checks: [CLOCK_CHECK, TEST_BODY_CHECK, CAST_CHECK],
   namedBans: [{ outsideDependency: "lodash" }],
 });
 
@@ -424,12 +390,6 @@ const SETTINGS: NamedSettingsReading = {
   notes: [],
 };
 
-const REPORT_CLAUSES = [
-  "CD-17#clock-sources",
-  "CD-27#test-body-logic",
-  "CD-2#cast-expressions",
-] as const;
-
 describe("mapEngineStageToEnginesRequest", () => {
   it("hands the engines the stage's checks, with their symptoms' titles, and the files its records answer, alongside the ports and locations", () => {
     const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
@@ -493,10 +453,7 @@ describe("mapEngineStageToEnginesRequest", () => {
 
 describe("createCatalogueStages", () => {
   it("reads the settings through the settings sources it is handed, with only the file, path, directory and settings ports", () => {
-    const addresses = everyOk({ entries: REPORT_CLAUSES, resolve: createClauseAddress });
-    assert(addresses.outcome === "ok");
-    const [clockSources, testBodyLogic, castExpressions] = addresses.value;
-    const catalogue = createReportCatalogue({ clockSources, testBodyLogic, castExpressions });
+    const catalogue = createReportCatalogue();
     const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
     assert(roots.outcome === "ok");
     const [repoRoot, installRoot] = roots.value;
@@ -619,10 +576,7 @@ describe("createVersionTwoStages", () => {
   });
 
   it("fails as config absent when the repository holds no hone.config.json", () => {
-    const addresses = everyOk({ entries: REPORT_CLAUSES, resolve: createClauseAddress });
-    assert(addresses.outcome === "ok");
-    const [clockSources, testBodyLogic, castExpressions] = addresses.value;
-    const catalogue = createReportCatalogue({ clockSources, testBodyLogic, castExpressions });
+    const catalogue = createReportCatalogue();
     const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
     assert(roots.outcome === "ok");
     const [repoRoot, installRoot] = roots.value;
@@ -638,10 +592,7 @@ describe("createVersionTwoStages", () => {
   });
 
   it("reads the settings through the settings sources it is handed, over the repository and install", () => {
-    const addresses = everyOk({ entries: REPORT_CLAUSES, resolve: createClauseAddress });
-    assert(addresses.outcome === "ok");
-    const [clockSources, testBodyLogic, castExpressions] = addresses.value;
-    const catalogue = createReportCatalogue({ clockSources, testBodyLogic, castExpressions });
+    const catalogue = createReportCatalogue();
     const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
     assert(roots.outcome === "ok");
     const [repoRoot, installRoot] = roots.value;
@@ -681,10 +632,7 @@ describe("createVersionTwoStages", () => {
   });
 
   it("judges the records through the records reader it is handed", () => {
-    const addresses = everyOk({ entries: REPORT_CLAUSES, resolve: createClauseAddress });
-    assert(addresses.outcome === "ok");
-    const [clockSources, testBodyLogic, castExpressions] = addresses.value;
-    const catalogue = createReportCatalogue({ clockSources, testBodyLogic, castExpressions });
+    const catalogue = createReportCatalogue();
     const content = createRuleContent({
       catalogues: [{ ruleSet: TOOL_RULE_SET, catalogue }],
     });
@@ -719,10 +667,7 @@ describe("createVersionTwoStages", () => {
   });
 
   it("reads no records, and says no base revision was given, when the repository holds no hone-records folder and none was passed", () => {
-    const addresses = everyOk({ entries: REPORT_CLAUSES, resolve: createClauseAddress });
-    assert(addresses.outcome === "ok");
-    const [clockSources, testBodyLogic, castExpressions] = addresses.value;
-    const catalogue = createReportCatalogue({ clockSources, testBodyLogic, castExpressions });
+    const catalogue = createReportCatalogue();
     const content = createRuleContent({
       catalogues: [{ ruleSet: TOOL_RULE_SET, catalogue }],
     });
@@ -746,10 +691,7 @@ describe("createVersionTwoStages", () => {
   });
 
   it("reads the records at the commit the base names for its records", () => {
-    const addresses = everyOk({ entries: REPORT_CLAUSES, resolve: createClauseAddress });
-    assert(addresses.outcome === "ok");
-    const [clockSources, testBodyLogic, castExpressions] = addresses.value;
-    const catalogue = createReportCatalogue({ clockSources, testBodyLogic, castExpressions });
+    const catalogue = createReportCatalogue();
     const content = createRuleContent({
       catalogues: [{ ruleSet: TOOL_RULE_SET, catalogue }],
     });

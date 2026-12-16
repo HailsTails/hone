@@ -214,7 +214,7 @@ const CATALOGUE: SymptomCatalogue = {
   recipes: [ADAPTER_PER_OUTSIDE_PARTY],
   recordKinds: [AUTHORISED_LOCATION_KIND, DEBT_KIND],
   symptoms: [OUTSIDE_IMPORT_SYMPTOM, CLAIMED_TYPE_SYMPTOM],
-  clauses: [],
+  reviewOnlyChecks: [],
   checks: [CLASS_SYNTAX, THIS_KEYWORD, FOR_OF, IMPORT_OR_REQUIRE, UNLISTED_CAST_SITE],
   namedBans: [{ outsideDependency: "lodash" }],
 };

@@ -154,7 +154,7 @@ const CATALOGUE: SymptomCatalogue = {
   recipes: [ADAPTER_PER_OUTSIDE_PARTY, STUB_WITH_VIFN],
   recordKinds: [AUTHORISED_LOCATION_KIND, DEBT_KIND],
   symptoms: [OUTSIDE_IMPORT_SYMPTOM, CLAIMED_TYPE_SYMPTOM],
-  clauses: [],
+  reviewOnlyChecks: [],
   checks: [],
   namedBans: [{ outsideDependency: "lodash" }],
 };

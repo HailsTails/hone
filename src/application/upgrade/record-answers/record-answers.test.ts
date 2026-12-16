@@ -78,7 +78,7 @@ const LOOP_KEYWORD_LOOPS = {
   engines: [WALKER, ESLINT_ENGINE],
   forms: [],
   findingSpecifics: [],
-} satisfies Omit<Check, "clause">;
+} satisfies Check;
 
 const LOOP_KEYWORD_TEST_BODY = {
   name: "test-body",
@@ -87,7 +87,7 @@ const LOOP_KEYWORD_TEST_BODY = {
   engines: [WALKER],
   forms: ["a-for-loop"],
   findingSpecifics: [],
-} satisfies Omit<Check, "clause">;
+} satisfies Check;
 
 const REBINDING_TEST_BODY = {
   name: "test-body",
@@ -96,7 +96,7 @@ const REBINDING_TEST_BODY = {
   engines: [WALKER],
   forms: ["a-let"],
   findingSpecifics: [],
-} satisfies Omit<Check, "clause">;
+} satisfies Check;
 
 const NOTHING_GOVERNED: GovernanceResult = {
   findings: [],
@@ -114,10 +114,6 @@ const createSettingsCatalogue = (request: {
   readonly testBody: ClauseAddress;
   readonly layering: ClauseAddress;
 }) => {
-  const loopKeywordLoops: Check = { ...LOOP_KEYWORD_LOOPS, clause: request.loops };
-  const loopKeywordTestBody: Check = { ...LOOP_KEYWORD_TEST_BODY, clause: request.testBody };
-  const rebindingTestBody: Check = { ...REBINDING_TEST_BODY, clause: request.testBody };
-
   const settingsCatalogue: SymptomCatalogue = {
     principles: [NO_HIDDEN_EFFECTS],
     rules: [],
@@ -125,21 +121,8 @@ const createSettingsCatalogue = (request: {
     recipes: [],
     recordKinds: [AUTHORISED_LOCATION_KIND, DEBT_KIND],
     symptoms: [LOOP_KEYWORD, REBINDING],
-    clauses: [
-      { clause: request.loops, sight: { kind: "one-symptom", symptom: LOOP_KEYWORD } },
-      {
-        clause: request.testBody,
-        sight: {
-          kind: "symptom-by-form",
-          forms: [
-            { form: "a-for-loop", symptom: LOOP_KEYWORD },
-            { form: "a-let", symptom: REBINDING },
-          ],
-        },
-      },
-      { clause: request.layering, sight: { kind: "one-symptom", symptom: REBINDING } },
-    ],
-    checks: [loopKeywordLoops, loopKeywordTestBody, rebindingTestBody],
+    reviewOnlyChecks: [],
+    checks: [LOOP_KEYWORD_LOOPS, LOOP_KEYWORD_TEST_BODY, REBINDING_TEST_BODY],
     namedBans: [],
   };
 
@@ -151,7 +134,7 @@ const createSettingsCatalogue = (request: {
         {
           clause: request.loops,
           sight: { kind: "one-symptom", symptom: { ruleSet: TOOL_RULE_SET, name: "loop-keyword" } },
-          checks: [loopKeywordLoops],
+          checks: [LOOP_KEYWORD_LOOPS],
         },
         {
           clause: request.testBody,
@@ -162,7 +145,7 @@ const createSettingsCatalogue = (request: {
               { form: "a-let", symptom: { ruleSet: TOOL_RULE_SET, name: "rebinding" } },
             ],
           },
-          checks: [loopKeywordTestBody, rebindingTestBody],
+          checks: [LOOP_KEYWORD_TEST_BODY, REBINDING_TEST_BODY],
         },
         {
           clause: request.layering,
@@ -173,7 +156,7 @@ const createSettingsCatalogue = (request: {
     },
   ];
 
-  return { loopKeywordLoops, loopKeywordTestBody, rebindingTestBody, catalogues };
+  return { catalogues };
 };
 
 const createFileFixtures = (request: {
@@ -246,7 +229,7 @@ describe("createRecordAnswers crediting a file carve-out with the findings it ex
         {
           kind: "file-carve-out",
           record: files.carveOut,
-          answer: { credit: "findings", checks: [fixtures.loopKeywordLoops] },
+          answer: { credit: "findings", checks: [LOOP_KEYWORD_LOOPS] },
         },
       ],
     });
@@ -294,7 +277,7 @@ describe("createRecordAnswers crediting a file carve-out with the findings it ex
           record: carveOut,
           answer: {
             credit: "findings",
-            checks: [fixtures.loopKeywordTestBody, fixtures.rebindingTestBody],
+            checks: [LOOP_KEYWORD_TEST_BODY, REBINDING_TEST_BODY],
           },
         },
       ],
@@ -331,7 +314,7 @@ describe("createRecordAnswers crediting a file carve-out with the findings it ex
         {
           kind: "file-carve-out",
           record: files.carveOut,
-          answer: { credit: "findings", checks: [fixtures.loopKeywordLoops] },
+          answer: { credit: "findings", checks: [LOOP_KEYWORD_LOOPS] },
         },
       ],
     });
@@ -404,7 +387,7 @@ describe("createRecordAnswers crediting a file carve-out with the findings it ex
         {
           kind: "file-carve-out",
           record: carveOut,
-          answer: { credit: "findings", checks: [fixtures.rebindingTestBody] },
+          answer: { credit: "findings", checks: [REBINDING_TEST_BODY] },
         },
       ],
     });
@@ -561,7 +544,7 @@ describe("createRecordAnswers answering a file carve-out that exempted no findin
         {
           kind: "file-carve-out",
           record: files.carveOut,
-          answer: { credit: "suppression-only", checks: [fixtures.loopKeywordLoops] },
+          answer: { credit: "suppression-only", checks: [LOOP_KEYWORD_LOOPS] },
         },
       ],
     });
@@ -680,7 +663,7 @@ describe("createRecordAnswers crediting an authorised location with the findings
         {
           kind: "authorised-location",
           record: files.authorisedOnLoops,
-          answer: { reach: "answered-checks", checks: [fixtures.loopKeywordLoops] },
+          answer: { reach: "answered-checks", checks: [LOOP_KEYWORD_LOOPS] },
         },
       ],
     });
@@ -727,7 +710,7 @@ describe("createRecordAnswers crediting an authorised location with the findings
           record: files.authorised,
           answer: {
             reach: "answered-checks",
-            checks: [fixtures.loopKeywordTestBody, fixtures.rebindingTestBody],
+            checks: [LOOP_KEYWORD_TEST_BODY, REBINDING_TEST_BODY],
           },
         },
       ],

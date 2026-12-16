@@ -86,7 +86,7 @@ const LOOP_KEYWORD_LOOPS = {
   engines: [WALKER, ESLINT_ENGINE],
   forms: [],
   findingSpecifics: [],
-} satisfies Omit<Check, "clause">;
+} satisfies Check;
 
 const LOOP_KEYWORD_TEST_BODY = {
   name: "test-body",
@@ -95,7 +95,7 @@ const LOOP_KEYWORD_TEST_BODY = {
   engines: [WALKER],
   forms: ["a-for-loop"],
   findingSpecifics: [],
-} satisfies Omit<Check, "clause">;
+} satisfies Check;
 
 const REBINDING_TEST_BODY = {
   name: "test-body",
@@ -104,7 +104,7 @@ const REBINDING_TEST_BODY = {
   engines: [WALKER],
   forms: ["a-let"],
   findingSpecifics: [],
-} satisfies Omit<Check, "clause">;
+} satisfies Check;
 
 const QUIET_RUN: GovernedRun = { mechanism: AUDIT, nativeExceptions: [], coverableKinds: [] };
 
@@ -115,10 +115,6 @@ const createSettingsCatalogue = (request: {
   readonly testBody: ClauseAddress;
   readonly layering: ClauseAddress;
 }) => {
-  const loopKeywordLoops: Check = { ...LOOP_KEYWORD_LOOPS, clause: request.loops };
-  const loopKeywordTestBody: Check = { ...LOOP_KEYWORD_TEST_BODY, clause: request.testBody };
-  const rebindingTestBody: Check = { ...REBINDING_TEST_BODY, clause: request.testBody };
-
   const settingsCatalogue: SymptomCatalogue = {
     principles: [NO_HIDDEN_EFFECTS],
     rules: [],
@@ -126,21 +122,8 @@ const createSettingsCatalogue = (request: {
     recipes: [],
     recordKinds: [AUTHORISED_LOCATION_KIND, DEBT_KIND],
     symptoms: [LOOP_KEYWORD, REBINDING],
-    clauses: [
-      { clause: request.loops, sight: { kind: "one-symptom", symptom: LOOP_KEYWORD } },
-      {
-        clause: request.testBody,
-        sight: {
-          kind: "symptom-by-form",
-          forms: [
-            { form: "a-for-loop", symptom: LOOP_KEYWORD },
-            { form: "a-let", symptom: REBINDING },
-          ],
-        },
-      },
-      { clause: request.layering, sight: { kind: "one-symptom", symptom: REBINDING } },
-    ],
-    checks: [loopKeywordLoops, loopKeywordTestBody, rebindingTestBody],
+    reviewOnlyChecks: [],
+    checks: [LOOP_KEYWORD_LOOPS, LOOP_KEYWORD_TEST_BODY, REBINDING_TEST_BODY],
     namedBans: [],
   };
 
@@ -152,7 +135,7 @@ const createSettingsCatalogue = (request: {
         {
           clause: request.loops,
           sight: { kind: "one-symptom", symptom: LOOP_KEYWORD_ADDRESS },
-          checks: [loopKeywordLoops],
+          checks: [LOOP_KEYWORD_LOOPS],
         },
         {
           clause: request.testBody,
@@ -163,7 +146,7 @@ const createSettingsCatalogue = (request: {
               { form: "a-let", symptom: REBINDING_ADDRESS },
             ],
           },
-          checks: [loopKeywordTestBody, rebindingTestBody],
+          checks: [LOOP_KEYWORD_TEST_BODY, REBINDING_TEST_BODY],
         },
         {
           clause: request.layering,
@@ -174,7 +157,7 @@ const createSettingsCatalogue = (request: {
     },
   ];
 
-  return { loopKeywordLoops, catalogues };
+  return { catalogues };
 };
 
 const createSettingsFixtures = (request: {
@@ -255,7 +238,7 @@ describe("createAnsweringOracle", () => {
         {
           kind: "file-carve-out",
           record: fixtures.carveOut,
-          answer: { credit: "findings", checks: [fixtures.loopKeywordLoops] },
+          answer: { credit: "findings", checks: [LOOP_KEYWORD_LOOPS] },
         },
       ],
     });
@@ -303,7 +286,7 @@ describe("createAnsweringOracle", () => {
         {
           kind: "file-carve-out",
           record: fixtures.carveOut,
-          answer: { credit: "suppression-only", checks: [fixtures.loopKeywordLoops] },
+          answer: { credit: "suppression-only", checks: [LOOP_KEYWORD_LOOPS] },
         },
       ],
     });

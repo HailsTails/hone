@@ -168,7 +168,7 @@ describe("upgradeRuleSetCataloguesOf", () => {
             recipes: [],
             recordKinds: sources.toolRecordKinds,
             symptoms: [],
-            clauses: [{ clause: consoleCalls.value, sight: { kind: "outside-the-cases" } }],
+            reviewOnlyChecks: [],
             checks: [],
             namedBans: [],
           },

@@ -23,9 +23,7 @@ import { CHANGED_FILES_WITHOUT_BASE } from "../domain/repository/changed-files.t
 import { createCommit } from "../domain/repository/commit.ts";
 import { repoPathOf } from "../domain/repository/repo-path-of.ts";
 import { createRepoPath } from "../domain/repository/repo-path.ts";
-import type { ClauseAddress } from "../domain/rule-set/clause-address-types.ts";
 import { TOOL_RULE_SET } from "../domain/rule-set/clause-address.ts";
-import { createClauseAddress } from "../domain/rule-set/create-clause-address.ts";
 import { DEFAULT_CONVENTIONS } from "../domain/settings/conventions.ts";
 import { everyOk } from "../domain/settings/every-ok.ts";
 import { createPathPort, type WorkingDirectory } from "../infrastructure/node/path-port.ts";
@@ -78,7 +76,7 @@ const EMPTY_CATALOGUE: SymptomCatalogue = {
   principles: [],
   rules: [],
   recordKinds: [],
-  clauses: [],
+  reviewOnlyChecks: [],
   symptoms: [],
   checks: [],
   recipes: [],
@@ -104,23 +102,21 @@ const LOOP_KEYWORD: Symptom = {
   correctUses: [],
 };
 
-const createLoopsCatalogue = (loops: ClauseAddress): SymptomCatalogue => ({
+const LOOPS_CATALOGUE: SymptomCatalogue = {
   ...EMPTY_CATALOGUE,
   recordKinds: [AUTHORISED_LOCATION],
   symptoms: [LOOP_KEYWORD],
-  clauses: [{ clause: loops, sight: { kind: "one-symptom", symptom: LOOP_KEYWORD } }],
   checks: [
     {
       name: "loops",
       symptom: LOOP_KEYWORD,
       page: "loop-keyword/loops.md",
-      clause: loops,
       engines: [],
       forms: [],
       findingSpecifics: [],
     },
   ],
-});
+};
 
 const LOOPS_NAMES_TEXT =
   '{ "version": 1, "clauses": [{ "clause": "CD-15#loops", "sight": { "kind": "one-symptom", "symptom": "loop-keyword" }, "checks": ["loop-keyword#loops"], "anchor": { "kind": "file" } }], "recordKinds": {} }';
@@ -477,9 +473,6 @@ describe("createToolPorts", () => {
   });
 
   it("lands a version 1 carve-out at a base commit under the records folder it is handed", () => {
-    const loops = createClauseAddress("CD-15#loops");
-    assert(loops.outcome === "ok");
-    const catalogue = createLoopsCatalogue(loops.value);
     const repoRoot = createAbsoluteRoot("/repo");
     assert(repoRoot.outcome === "ok");
     const commit = createCommit("ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e");
@@ -509,7 +502,7 @@ describe("createToolPorts", () => {
         path: createPathPort({ flavour: "posix", workingDirectory: vi.fn<WorkingDirectory>() }),
         repoRoot: repoRoot.value,
         installRoot: repoRoot.value,
-        catalogue,
+        catalogue: LOOPS_CATALOGUE,
       },
     );
 
@@ -550,9 +543,6 @@ describe("createToolPorts", () => {
       file: "src/a.ts",
       reason: "kept",
     } as const;
-    const loops = createClauseAddress("CD-15#loops");
-    assert(loops.outcome === "ok");
-    const catalogue = createLoopsCatalogue(loops.value);
     const repoRoot = createAbsoluteRoot("/repo");
     assert(repoRoot.outcome === "ok");
     const recordsFolder = createRepoPath("config/records");
@@ -577,7 +567,7 @@ describe("createToolPorts", () => {
       path: createPathPort({ flavour: "posix", workingDirectory: vi.fn<WorkingDirectory>() }),
       repoRoot: repoRoot.value,
       installRoot: repoRoot.value,
-      catalogue,
+      catalogue: LOOPS_CATALOGUE,
     });
 
     const atBase = source.readAt();

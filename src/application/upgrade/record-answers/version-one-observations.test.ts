@@ -155,10 +155,9 @@ const REBINDING_TEST_BODY = {
   engines: [{ name: "walker" }],
   forms: [],
   findingSpecifics: [],
-} satisfies Omit<Check, "clause">;
+} satisfies Check;
 
 const createNamingCatalogue = (request: { readonly testBody: ClauseAddress }): UpgradeCatalogue => {
-  const testBodyCheck: Check = { ...REBINDING_TEST_BODY, clause: request.testBody };
   return {
     ruleSet: "hone",
     catalogue: {
@@ -168,15 +167,15 @@ const createNamingCatalogue = (request: { readonly testBody: ClauseAddress }): U
       recipes: [],
       recordKinds: [],
       symptoms: [],
-      clauses: [],
-      checks: [testBodyCheck],
+      reviewOnlyChecks: [],
+      checks: [REBINDING_TEST_BODY],
       namedBans: [],
     },
     versionOneClauses: [
       {
         clause: request.testBody,
         sight: { kind: "sees-no-symptom" },
-        checks: [testBodyCheck],
+        checks: [REBINDING_TEST_BODY],
       },
     ],
   };
@@ -245,16 +244,11 @@ describe("createVersionOneNames", () => {
       const [testBody, loops, clockSources] = addresses.value;
       const clauseOf = { testBody, loops, clockSources };
       const namingCatalogue = createNamingCatalogue({ testBody });
-      const loopsCheck: Check = { ...REBINDING_TEST_BODY, clause: loops };
       const catalogue: UpgradeCatalogue = {
         ...namingCatalogue,
-        catalogue: {
-          ...namingCatalogue.catalogue,
-          checks: [...namingCatalogue.catalogue.checks, loopsCheck],
-        },
         versionOneClauses: [
           ...namingCatalogue.versionOneClauses,
-          { clause: loops, sight: { kind: "sees-no-symptom" }, checks: [loopsCheck] },
+          { clause: loops, sight: { kind: "sees-no-symptom" }, checks: [REBINDING_TEST_BODY] },
         ],
       };
       const clauses = [
@@ -284,16 +278,11 @@ describe("createVersionOneNames", () => {
       { address: loops, mechanism: WALKER, exceptions: "allowed" as const },
     ];
     const namingCatalogue = createNamingCatalogue({ testBody });
-    const loopsCheck: Check = { ...REBINDING_TEST_BODY, clause: loops };
     const catalogue: UpgradeCatalogue = {
       ...namingCatalogue,
-      catalogue: {
-        ...namingCatalogue.catalogue,
-        checks: [...namingCatalogue.catalogue.checks, loopsCheck],
-      },
       versionOneClauses: [
         ...namingCatalogue.versionOneClauses,
-        { clause: loops, sight: { kind: "sees-no-symptom" }, checks: [loopsCheck] },
+        { clause: loops, sight: { kind: "sees-no-symptom" }, checks: [REBINDING_TEST_BODY] },
       ],
     };
 

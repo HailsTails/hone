@@ -76,7 +76,7 @@ describe("mapContentToCatalogue", () => {
       recipes: [],
       recordKinds: [],
       symptoms: [],
-      clauses: [],
+      reviewOnlyChecks: [],
       checks: [
         {
           name: "clock-sources",
@@ -112,7 +112,7 @@ describe("mapContentToCatalogue", () => {
         recipes: [],
         recordKinds: [],
         symptoms: [],
-        clauses: [],
+        reviewOnlyChecks: [],
         checks: [
           {
             name: "clock-sources",

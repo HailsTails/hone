@@ -105,7 +105,7 @@ const LOOP_KEYWORD_LOOPS = {
   engines: [WALKER, ESLINT_ENGINE],
   forms: [],
   findingSpecifics: [],
-} satisfies Omit<Check, "clause">;
+} satisfies Check;
 
 const LOOP_KEYWORD_TEST_BODY = {
   name: "test-body",
@@ -114,7 +114,7 @@ const LOOP_KEYWORD_TEST_BODY = {
   engines: [WALKER],
   forms: ["a-for-loop"],
   findingSpecifics: [],
-} satisfies Omit<Check, "clause">;
+} satisfies Check;
 
 const REBINDING_TEST_BODY = {
   name: "test-body",
@@ -123,7 +123,7 @@ const REBINDING_TEST_BODY = {
   engines: [WALKER],
   forms: ["a-let"],
   findingSpecifics: [],
-} satisfies Omit<Check, "clause">;
+} satisfies Check;
 
 const LOOP_KEYWORD_ADDRESS: SymptomAddress = { ruleSet: "hone", name: "loop-keyword" };
 
@@ -134,10 +134,6 @@ const createCatalogues = (addresses: {
   readonly testBody: ClauseAddress;
   readonly layering: ClauseAddress;
 }): readonly UpgradeCatalogue[] => {
-  const loopKeywordLoops: Check = { ...LOOP_KEYWORD_LOOPS, clause: addresses.loops };
-  const loopKeywordTestBody: Check = { ...LOOP_KEYWORD_TEST_BODY, clause: addresses.testBody };
-  const rebindingTestBody: Check = { ...REBINDING_TEST_BODY, clause: addresses.testBody };
-
   const settingsCatalogue: SymptomCatalogue = {
     principles: [NO_HIDDEN_EFFECTS],
     rules: [],
@@ -145,33 +141,20 @@ const createCatalogues = (addresses: {
     recipes: [],
     recordKinds: [AUTHORISED_LOCATION_KIND, DEBT_KIND],
     symptoms: [LOOP_KEYWORD, REBINDING],
-    clauses: [
-      { clause: addresses.loops, sight: { kind: "one-symptom", symptom: LOOP_KEYWORD } },
-      {
-        clause: addresses.testBody,
-        sight: {
-          kind: "symptom-by-form",
-          forms: [
-            { form: "a-for-loop", symptom: LOOP_KEYWORD },
-            { form: "a-let", symptom: REBINDING },
-          ],
-        },
-      },
-      { clause: addresses.layering, sight: { kind: "one-symptom", symptom: REBINDING } },
-    ],
-    checks: [loopKeywordLoops, loopKeywordTestBody, rebindingTestBody],
+    reviewOnlyChecks: [],
+    checks: [LOOP_KEYWORD_LOOPS, LOOP_KEYWORD_TEST_BODY, REBINDING_TEST_BODY],
     namedBans: [],
   };
 
   return [
     {
       ruleSet: TOOL_RULE_SET,
-      catalogue: { ...settingsCatalogue, checks: [loopKeywordLoops] },
+      catalogue: { ...settingsCatalogue, checks: [LOOP_KEYWORD_LOOPS] },
       versionOneClauses: [
         {
           clause: addresses.loops,
           sight: { kind: "one-symptom", symptom: LOOP_KEYWORD_ADDRESS },
-          checks: [loopKeywordLoops],
+          checks: [LOOP_KEYWORD_LOOPS],
         },
         {
           clause: addresses.testBody,
@@ -182,7 +165,7 @@ const createCatalogues = (addresses: {
               { form: "a-let", symptom: REBINDING_ADDRESS },
             ],
           },
-          checks: [loopKeywordTestBody, rebindingTestBody],
+          checks: [LOOP_KEYWORD_TEST_BODY, REBINDING_TEST_BODY],
         },
         {
           clause: addresses.layering,
@@ -568,18 +551,15 @@ const AFTER_RUN = { outcome: "ok", value: { report: EMPTY_AFTER, failing: [] } }
 const NOTHING_CHANGED = { write: [], remove: [] };
 
 const createPrunedDebt = (request: {
-  readonly loops: ClauseAddress;
   readonly debtFile: RepoPath;
   readonly goneFile: RepoPath;
 }): PrunableDebt => {
-  const loopKeywordLoops: Check = { ...LOOP_KEYWORD_LOOPS, clause: request.loops };
-
   return {
     place: { file: request.debtFile, index: 0 },
     debt: {
       kind: "debt",
       symptom: LOOP_KEYWORD,
-      reach: { reaches: "one-check", check: loopKeywordLoops },
+      reach: { reaches: "one-check", check: LOOP_KEYWORD_LOOPS },
       file: request.goneFile,
       holding: { held: "stated" },
     },
@@ -1061,7 +1041,6 @@ const createPrunedDebtUpgrade = (request: {
   const carveOut = createCarveOut({ loops, file: carveOutFile });
   const files = { record, folder, settings, settingsFile, recordsFolder };
   const prunedDebt = createPrunedDebt({
-    loops,
     debtFile: request.debtFile,
     goneFile: request.goneFile,
   });

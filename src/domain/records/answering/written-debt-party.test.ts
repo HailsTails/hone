@@ -12,10 +12,7 @@ import type {
 } from "../../language-layer/symptom-catalogue.ts";
 import type { RepoPath } from "../../repository/repo-path-types.ts";
 import { createRepoPath } from "../../repository/repo-path.ts";
-import type { ClauseAddress } from "../../rule-set/clause-address-types.ts";
 import { TOOL_RULE_SET } from "../../rule-set/clause-address.ts";
-import { createClauseAddress } from "../../rule-set/create-clause-address.ts";
-import { everyOk } from "../../settings/every-ok.ts";
 import type { Debt } from "../hone-records/hone-record.ts";
 import { holdsAt, type ResolvedSite } from "./record-reach.ts";
 
@@ -65,78 +62,44 @@ const REBINDING: Symptom = {
   correctUses: [],
 };
 
-const createChecks = (addresses: {
-  readonly loops: ClauseAddress;
-  readonly testBody: ClauseAddress;
-}) => {
-  const loopsCheck: Check = {
-    name: "loops",
-    symptom: { ruleSet: TOOL_RULE_SET, name: "loop-keyword" },
-    page: "loop-keyword/loops.md",
-    clause: addresses.loops,
-    engines: [WALKER, ESLINT_ENGINE],
-    forms: [],
-    findingSpecifics: [],
-  };
-
-  const loopKeywordTestBody: Check = {
-    name: "test-body",
-    symptom: { ruleSet: TOOL_RULE_SET, name: "loop-keyword" },
-    page: "loop-keyword/test-body.md",
-    clause: addresses.testBody,
-    engines: [WALKER],
-    forms: ["a-for-loop"],
-    findingSpecifics: [],
-  };
-
-  const rebindingTestBody: Check = {
-    name: "test-body",
-    symptom: { ruleSet: TOOL_RULE_SET, name: "rebinding" },
-    page: "rebinding/test-body.md",
-    clause: addresses.testBody,
-    engines: [WALKER],
-    forms: ["a-let"],
-    findingSpecifics: [],
-  };
-
-  return { loopsCheck, loopKeywordTestBody, rebindingTestBody };
+const LOOPS_CHECK: Check = {
+  name: "loops",
+  symptom: { ruleSet: TOOL_RULE_SET, name: "loop-keyword" },
+  page: "loop-keyword/loops.md",
+  engines: [WALKER, ESLINT_ENGINE],
+  forms: [],
+  findingSpecifics: [],
 };
 
-const createCatalogue = (request: {
-  readonly loops: ClauseAddress;
-  readonly testBody: ClauseAddress;
-  readonly layering: ClauseAddress;
-  readonly checks: readonly Check[];
-}): SymptomCatalogue => ({
+const LOOP_KEYWORD_TEST_BODY: Check = {
+  name: "test-body",
+  symptom: { ruleSet: TOOL_RULE_SET, name: "loop-keyword" },
+  page: "loop-keyword/test-body.md",
+  engines: [WALKER],
+  forms: ["a-for-loop"],
+  findingSpecifics: [],
+};
+
+const REBINDING_TEST_BODY: Check = {
+  name: "test-body",
+  symptom: { ruleSet: TOOL_RULE_SET, name: "rebinding" },
+  page: "rebinding/test-body.md",
+  engines: [WALKER],
+  forms: ["a-let"],
+  findingSpecifics: [],
+};
+
+const CATALOGUE: SymptomCatalogue = {
   principles: [NO_HIDDEN_EFFECTS],
   rules: [],
   cases: [],
   recipes: [],
   recordKinds: [AUTHORISED_LOCATION_KIND, DEBT_KIND],
   symptoms: [LOOP_KEYWORD, REBINDING],
-  clauses: [
-    {
-      clause: request.loops,
-      sight: { kind: "one-symptom", symptom: { ruleSet: TOOL_RULE_SET, name: "loop-keyword" } },
-    },
-    {
-      clause: request.testBody,
-      sight: {
-        kind: "symptom-by-form",
-        forms: [
-          { form: "a-for-loop", symptom: { ruleSet: TOOL_RULE_SET, name: "loop-keyword" } },
-          { form: "a-let", symptom: { ruleSet: TOOL_RULE_SET, name: "rebinding" } },
-        ],
-      },
-    },
-    {
-      clause: request.layering,
-      sight: { kind: "one-symptom", symptom: { ruleSet: TOOL_RULE_SET, name: "rebinding" } },
-    },
-  ],
-  checks: request.checks,
+  reviewOnlyChecks: [],
+  checks: [LOOPS_CHECK, LOOP_KEYWORD_TEST_BODY, REBINDING_TEST_BODY],
   namedBans: [],
-});
+};
 
 const SRC_A = "src/a.ts";
 
@@ -166,25 +129,13 @@ describe("a debt the upgrade writes, which names no outside party", () => {
   it("still holds a site whose party the run reports as a specifier", () => {
     const srcA = createRepoPath(SRC_A);
     assert(srcA.outcome === "ok");
-    const addresses = everyOk({
-      entries: ["CD-15#loops", "CD-27#test-body-logic", "CD-13#layering"] as const,
-      resolve: createClauseAddress,
-    });
-    assert(addresses.outcome === "ok");
-    const [loops, testBody, layering] = addresses.value;
-    const checks = createChecks({ loops, testBody });
-    const catalogue = createCatalogue({
-      loops,
-      testBody,
-      layering,
-      checks: [checks.loopsCheck, checks.loopKeywordTestBody, checks.rebindingTestBody],
-    });
-    const content = createRuleContent({ catalogues: [{ ruleSet: TOOL_RULE_SET, catalogue }] });
+    const catalogues = [{ ruleSet: TOOL_RULE_SET, catalogue: CATALOGUE }];
+    const content = createRuleContent({ catalogues });
 
     const holding = holdsAt({
       record: { ...WRITTEN_DEBT, file: srcA.value },
       site: createSite({
-        check: checks.loopsCheck,
+        check: LOOPS_CHECK,
         file: srcA.value,
         specifics: { "outside-party": "lodash" },
       }),
@@ -197,24 +148,12 @@ describe("a debt the upgrade writes, which names no outside party", () => {
   it("holds a site whose party is not reported", () => {
     const srcA = createRepoPath(SRC_A);
     assert(srcA.outcome === "ok");
-    const addresses = everyOk({
-      entries: ["CD-15#loops", "CD-27#test-body-logic", "CD-13#layering"] as const,
-      resolve: createClauseAddress,
-    });
-    assert(addresses.outcome === "ok");
-    const [loops, testBody, layering] = addresses.value;
-    const checks = createChecks({ loops, testBody });
-    const catalogue = createCatalogue({
-      loops,
-      testBody,
-      layering,
-      checks: [checks.loopsCheck, checks.loopKeywordTestBody, checks.rebindingTestBody],
-    });
-    const content = createRuleContent({ catalogues: [{ ruleSet: TOOL_RULE_SET, catalogue }] });
+    const catalogues = [{ ruleSet: TOOL_RULE_SET, catalogue: CATALOGUE }];
+    const content = createRuleContent({ catalogues });
 
     const holding = holdsAt({
       record: { ...WRITTEN_DEBT, file: srcA.value },
-      site: createSite({ check: checks.loopsCheck, file: srcA.value, specifics: {} }),
+      site: createSite({ check: LOOPS_CHECK, file: srcA.value, specifics: {} }),
       content,
     });
 

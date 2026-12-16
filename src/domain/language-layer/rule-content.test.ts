@@ -1,7 +1,6 @@
 import { assert, describe, expect, it } from "vitest";
 
 import { TOOL_RULE_SET } from "../rule-set/clause-address.ts";
-import { createClauseAddress } from "../rule-set/create-clause-address.ts";
 import { createRuleSetName } from "../rule-set/create-rule-set-name.ts";
 import type { RuleSetName } from "../rule-set/identifier-types.ts";
 import {
@@ -18,7 +17,6 @@ import {
 } from "./rule-content.ts";
 import type {
   Case,
-  CataloguedClause,
   Check,
   NamedBan,
   Principle,
@@ -36,7 +34,7 @@ const NO_CONTENT = {
   recipes: [],
   cases: [],
   recordKinds: [],
-  clauses: [],
+  reviewOnlyChecks: [],
   namedBans: [],
 };
 
@@ -112,7 +110,7 @@ describe("symptom", () => {
             principles: [],
             rules: [],
             recordKinds: [],
-            clauses: [],
+            reviewOnlyChecks: [],
           },
         },
       ],
@@ -215,7 +213,7 @@ describe("createRuleContent", () => {
             principles: [],
             rules: [],
             recordKinds: [],
-            clauses: [],
+            reviewOnlyChecks: [],
           },
         },
       ],
@@ -276,7 +274,7 @@ describe("createRuleContent", () => {
             principles: [],
             rules: [],
             recordKinds: [],
-            clauses: [],
+            reviewOnlyChecks: [],
           },
         },
       ],
@@ -468,7 +466,7 @@ describe("createRuleContent", () => {
             principles: [],
             rules: [],
             recordKinds: [],
-            clauses: [],
+            reviewOnlyChecks: [],
           },
         },
       ],
@@ -565,26 +563,18 @@ describe("createRuleContent", () => {
     });
   });
 
-  it("gives the tool's record kinds, clauses and named bans only, whatever a team catalogue holds", () => {
+  it("gives the tool's record kinds, review-only checks and named bans only, whatever a team catalogue holds", () => {
     const acmeName = createRuleSetName("acme");
     assert(acmeName.outcome === "ok");
     const acme = { name: acmeName.value };
-    const loops = createClauseAddress("CD-15#loops");
-    assert(loops.outcome === "ok");
     const toolRecordKind: RecordKind = {
       name: "debt",
       title: "Debt",
       phrase: "owes",
       todaysFormat: "none-yet",
     };
-    const toolClause: CataloguedClause = {
-      clause: loops.value,
-      sight: { kind: "outside-the-cases" },
-    };
-    const teamClause: CataloguedClause = {
-      clause: loops.value,
-      sight: { kind: "one-symptom", symptom: HONE_LOOP_KEYWORD },
-    };
+    const toolReviewOnly = ["loop-keyword#loops"] as const;
+    const teamReviewOnly = ["loop-keyword#test-body"] as const;
     const toolBan: NamedBan = { outsideDependency: "Lodash" };
     const teamRecordKind: RecordKind = { ...toolRecordKind, name: "deviation" };
     const teamBan: NamedBan = { outsideDependency: "Moment" };
@@ -596,7 +586,7 @@ describe("createRuleContent", () => {
           catalogue: {
             ...NO_CONTENT,
             recordKinds: [toolRecordKind],
-            clauses: [toolClause],
+            reviewOnlyChecks: toolReviewOnly,
             namedBans: [toolBan],
           },
         },
@@ -605,7 +595,7 @@ describe("createRuleContent", () => {
           catalogue: {
             ...NO_CONTENT,
             recordKinds: [teamRecordKind],
-            clauses: [teamClause],
+            reviewOnlyChecks: teamReviewOnly,
             namedBans: [teamBan],
           },
         },
@@ -617,33 +607,25 @@ describe("createRuleContent", () => {
     expect(catalogue).toEqual({
       ...NO_CONTENT,
       recordKinds: [toolRecordKind],
-      clauses: [toolClause],
+      reviewOnlyChecks: toolReviewOnly,
       namedBans: [toolBan],
     });
   });
 
-  it("gives the tool's entries first and its record kinds, clauses and named bans only, when a team catalogue is listed first", () => {
+  it("gives the tool's entries first and its record kinds, review-only checks and named bans only, when a team catalogue is listed first", () => {
     const acmeName = createRuleSetName("acme");
     assert(acmeName.outcome === "ok");
     const { acme, acmeLoopKeyword, acmeLoops } = createAcmeFixtures(acmeName.value);
-    const loops = createClauseAddress("CD-15#loops");
-    assert(loops.outcome === "ok");
     const toolRecordKind: RecordKind = {
       name: "debt",
       title: "Debt",
       phrase: "owes",
       todaysFormat: "none-yet",
     };
-    const toolClause: CataloguedClause = {
-      clause: loops.value,
-      sight: { kind: "outside-the-cases" },
-    };
+    const toolReviewOnly = ["loop-keyword#loops"] as const;
     const toolBan: NamedBan = { outsideDependency: "Lodash" };
     const teamRecordKind: RecordKind = { ...toolRecordKind, name: "deviation" };
-    const teamClause: CataloguedClause = {
-      clause: loops.value,
-      sight: { kind: "one-symptom", symptom: acmeLoopKeyword },
-    };
+    const teamReviewOnly = ["loop-keyword#test-body"] as const;
     const teamBan: NamedBan = { outsideDependency: "Moment" };
 
     const content = createRuleContent({
@@ -655,7 +637,7 @@ describe("createRuleContent", () => {
             symptoms: [acmeLoopKeyword],
             checks: [acmeLoops],
             recordKinds: [teamRecordKind],
-            clauses: [teamClause],
+            reviewOnlyChecks: teamReviewOnly,
             namedBans: [teamBan],
           },
         },
@@ -666,7 +648,7 @@ describe("createRuleContent", () => {
             symptoms: [HONE_LOOP_KEYWORD],
             checks: [HONE_LOOPS],
             recordKinds: [toolRecordKind],
-            clauses: [toolClause],
+            reviewOnlyChecks: toolReviewOnly,
             namedBans: [toolBan],
           },
         },
@@ -680,7 +662,7 @@ describe("createRuleContent", () => {
       symptoms: [HONE_LOOP_KEYWORD, acmeLoopKeyword],
       checks: [HONE_LOOPS, acmeLoops],
       recordKinds: [toolRecordKind],
-      clauses: [toolClause],
+      reviewOnlyChecks: toolReviewOnly,
       namedBans: [toolBan],
     });
   });
@@ -813,26 +795,6 @@ describe("mapCheckToBoundEngines", () => {
     const engines = mapCheckToBoundEngines({ check, engine });
 
     expect(engines).toEqual(bound);
-  });
-});
-
-describe("checksOfClause", () => {
-  it("lists the checks that serve a clause, and none for a clause no check serves", () => {
-    const loops = createClauseAddress("CD-15#loops");
-    assert(loops.outcome === "ok");
-    const rebinding = createClauseAddress("CD-15#rebinding");
-    assert(rebinding.outcome === "ok");
-    const loopsCheck: Check = { ...HONE_LOOPS, clause: loops.value };
-    const content = createRuleContent({
-      catalogues: [
-        { ruleSet: TOOL_RULE_SET, catalogue: { ...NO_CONTENT, checks: [loopsCheck, HONE_LOOPS] } },
-      ],
-    });
-
-    const served = content.checksOfClause(loops.value);
-    const unserved = content.checksOfClause(rebinding.value);
-
-    expect([served, unserved]).toEqual([[loopsCheck], []]);
   });
 });
 

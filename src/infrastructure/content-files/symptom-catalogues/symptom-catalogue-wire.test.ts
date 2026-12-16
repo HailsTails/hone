@@ -282,27 +282,10 @@ const WORK_INSIDE_A_CONDITION: Symptom = {
   correctUses: [],
 };
 
-const LOOPS_CLAUSE = {
-  clause: { ruleSet: "hone", discipline: "CD-15", clause: "loops" },
-  sight: {
-    kind: "one-symptom",
-    symptom: { ruleSet: TOOL_RULE_SET, name: "loop-keyword" },
-  },
-};
-
-const TEST_BODY_CLAUSE = {
-  clause: { ruleSet: "hone", discipline: "CD-27", clause: "test-body-logic" },
-  sight: {
-    kind: "symptom-by-form",
-    forms: [{ form: "a-let", symptom: { ruleSet: TOOL_RULE_SET, name: "loop-keyword" } }],
-  },
-};
-
 const LOOPS_CHECK = {
   name: "loops",
   symptom: { ruleSet: TOOL_RULE_SET, name: "loop-keyword" },
   page: "loop-keyword/loops.md",
-  clause: { ruleSet: "hone", discipline: "CD-15", clause: "loops" },
   forms: [],
   findingSpecifics: [],
 };
@@ -311,7 +294,6 @@ const LOOP_TEST_BODY_CHECK = {
   name: "test-body",
   symptom: { ruleSet: TOOL_RULE_SET, name: "loop-keyword" },
   page: "loop-keyword/test-body.md",
-  clause: { ruleSet: "hone", discipline: "CD-27", clause: "test-body-logic" },
   forms: ["a-let"],
   findingSpecifics: [],
 };
@@ -323,7 +305,7 @@ const EMPTY_CATALOGUE_CONTENT = {
   recipes: [],
   recordKinds: [AUTHORISED_LOCATION, DEBT],
   symptoms: [],
-  clauses: [],
+  reviewOnlyChecks: [],
   checks: [],
   namedBans: [],
 };
@@ -499,21 +481,12 @@ describe("catalogueContentOf", () => {
             ],
           },
         ],
-        clauses: [
-          {
-            clause: { ruleSet: "hone", discipline: "CD-42", clause: "useless-else" },
-            sight: {
-              kind: "one-symptom",
-              symptom: { ruleSet: TOOL_RULE_SET, name: "work-inside-a-condition" },
-            },
-          },
-        ],
+        reviewOnlyChecks: [],
         checks: [
           {
             name: "useless-else",
             symptom: { ruleSet: TOOL_RULE_SET, name: "work-inside-a-condition" },
             page: "work-inside-a-condition/useless-else.md",
-            clause: { ruleSet: "hone", discipline: "CD-42", clause: "useless-else" },
             forms: [],
             findingSpecifics: ["outside-party"],
           },
@@ -537,7 +510,7 @@ describe("catalogueContentOf", () => {
         recipes: [FUNCTIONAL_ITERATION],
         recordKinds: [AUTHORISED_LOCATION, DEBT],
         symptoms: [],
-        clauses: [],
+        reviewOnlyChecks: [],
         checks: [],
         namedBans: [],
       },
@@ -558,14 +531,14 @@ describe("catalogueContentOf", () => {
         recipes: [FUNCTIONAL_ITERATION],
         recordKinds: [AUTHORISED_LOCATION, DEBT],
         symptoms: [LOOP_KEYWORD],
-        clauses: [],
+        reviewOnlyChecks: [],
         checks: [],
         namedBans: [],
       },
     });
   });
 
-  it("resolves each clause's sight to the symptoms and recipe it names", () => {
+  it("lists each symptom a clause no check names sees as a review-only check, by the clause's sight", () => {
     const document = { ...DOCUMENT, checks: [], namedBans: [] };
 
     const content = catalogueContentOf({ ruleSet: TOOL_RULE_SET, document });
@@ -579,21 +552,10 @@ describe("catalogueContentOf", () => {
         recipes: [FUNCTIONAL_ITERATION],
         recordKinds: [AUTHORISED_LOCATION, DEBT],
         symptoms: [LOOP_KEYWORD],
-        clauses: [
-          LOOPS_CLAUSE,
-          TEST_BODY_CLAUSE,
-          {
-            clause: { ruleSet: "hone", discipline: "CD-9", clause: "result-failures" },
-            sight: {
-              kind: "method",
-              recipe: FUNCTIONAL_ITERATION,
-              outcomeSeenBy: [{ ruleSet: TOOL_RULE_SET, name: "loop-keyword" }],
-            },
-          },
-          {
-            clause: { ruleSet: "hone", discipline: "CD-32", clause: "pii-redaction" },
-            sight: { kind: "outside-the-cases" },
-          },
+        reviewOnlyChecks: [
+          "loop-keyword#loops",
+          "loop-keyword#test-body-logic",
+          "loop-keyword#result-failures",
         ],
         checks: [],
         namedBans: [],
@@ -601,7 +563,7 @@ describe("catalogueContentOf", () => {
     });
   });
 
-  it("resolves each check to its symptom and clause, with the forms the document gives it", () => {
+  it("resolves each check to its symptom, with the forms the document gives it, and lists no review-only check for a clause a check names", () => {
     const [loops, testBody] = DOCUMENT.clauses;
     const document = { ...DOCUMENT, clauses: [loops, testBody], namedBans: [] };
 
@@ -616,7 +578,7 @@ describe("catalogueContentOf", () => {
         recipes: [FUNCTIONAL_ITERATION],
         recordKinds: [AUTHORISED_LOCATION, DEBT],
         symptoms: [LOOP_KEYWORD],
-        clauses: [LOOPS_CLAUSE, TEST_BODY_CLAUSE],
+        reviewOnlyChecks: [],
         checks: [LOOPS_CHECK, LOOP_TEST_BODY_CHECK],
         namedBans: [],
       },
@@ -677,32 +639,16 @@ describe("catalogueContentOf", () => {
         recipes: [FUNCTIONAL_ITERATION],
         recordKinds: [AUTHORISED_LOCATION, DEBT],
         symptoms: [LOOP_KEYWORD],
-        clauses: [
-          LOOPS_CLAUSE,
-          TEST_BODY_CLAUSE,
-          {
-            clause: { ruleSet: "hone", discipline: "CD-9", clause: "result-failures" },
-            sight: {
-              kind: "method",
-              recipe: FUNCTIONAL_ITERATION,
-              outcomeSeenBy: [{ ruleSet: TOOL_RULE_SET, name: "loop-keyword" }],
-            },
-          },
-          {
-            clause: { ruleSet: "hone", discipline: "CD-32", clause: "pii-redaction" },
-            sight: { kind: "outside-the-cases" },
-          },
-        ],
+        reviewOnlyChecks: ["loop-keyword#result-failures"],
         checks: [LOOPS_CHECK, LOOP_TEST_BODY_CHECK],
         namedBans: [{ outsideDependency: "lodash" }],
       },
     });
   });
 
-  it("gives each check on a clause the forms the document gives it", () => {
+  it("gives each check on a clause the forms the document gives it, and lists no review-only check for that clause", () => {
     const workInside = { ruleSet: TOOL_RULE_SET, name: "work-inside-a-condition" };
     const rebindingRef = { ruleSet: TOOL_RULE_SET, name: "rebinding" };
-    const testBodyLogic = { ruleSet: "hone", discipline: "CD-27", clause: "test-body-logic" };
     const clauseText = "CD-27#test-body-logic";
     const forms = [
       { form: "branching-with-if", symptom: "work-inside-a-condition" },
@@ -733,25 +679,12 @@ describe("catalogueContentOf", () => {
       value: {
         ...HELD_CONTENT,
         symptoms: [WORK_INSIDE_A_CONDITION, { ...WORK_INSIDE_A_CONDITION, name: "rebinding" }],
-        clauses: [
-          {
-            clause: testBodyLogic,
-            sight: {
-              kind: "symptom-by-form",
-              forms: [
-                { form: "branching-with-if", symptom: workInside },
-                { form: "a-let", symptom: rebindingRef },
-                { form: "a-ternary", symptom: workInside },
-              ],
-            },
-          },
-        ],
+        reviewOnlyChecks: [],
         checks: [
           {
             name: "test-body",
             symptom: workInside,
             page: "work-inside-a-condition/test-body.md",
-            clause: testBodyLogic,
             forms: ["branching-with-if", "a-ternary"],
             findingSpecifics: [],
           },
@@ -759,7 +692,6 @@ describe("catalogueContentOf", () => {
             name: "test-body",
             symptom: rebindingRef,
             page: "rebinding/test-body.md",
-            clause: testBodyLogic,
             forms: ["a-let"],
             findingSpecifics: [],
           },
@@ -868,15 +800,7 @@ describe("catalogueContentOf", () => {
             ],
           },
         ],
-        clauses: [
-          {
-            clause: { ruleSet: "hone", discipline: "CD-42", clause: "useless-else" },
-            sight: {
-              kind: "one-symptom",
-              symptom: { ruleSet: TOOL_RULE_SET, name: "work-inside-a-condition" },
-            },
-          },
-        ],
+        reviewOnlyChecks: ["work-inside-a-condition#useless-else"],
         checks: [],
         namedBans: [],
       },

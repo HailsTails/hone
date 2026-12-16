@@ -27,9 +27,7 @@ import type { RunReport } from "../../domain/report/run-report.ts";
 import { createCommit } from "../../domain/repository/commit.ts";
 import type { RepoPath } from "../../domain/repository/repo-path-types.ts";
 import { createRepoPath } from "../../domain/repository/repo-path.ts";
-import type { ClauseAddress } from "../../domain/rule-set/clause-address-types.ts";
 import { TOOL_RULE_SET } from "../../domain/rule-set/clause-address.ts";
-import { createClauseAddress } from "../../domain/rule-set/create-clause-address.ts";
 import { createEdition } from "../../domain/rule-set/create-edition.ts";
 import type { Edition } from "../../domain/rule-set/edition-types.ts";
 import { everyOk } from "../../domain/settings/every-ok.ts";
@@ -302,41 +300,34 @@ const CLAIMED_TYPE: Symptom = {
   ],
 };
 
-const createClockCheck = (request: { readonly clockSources: ClauseAddress }): Check => ({
+const CLOCK_CHECK: Check = {
   name: "clock-sources",
   symptom: { ruleSet: TOOL_RULE_SET, name: "date-used-directly" },
   page: "date-used-directly/clock-sources.md",
-  clause: request.clockSources,
   engines: [WALKER],
   forms: [],
   findingSpecifics: [],
-});
+};
 
-const createTestBodyCheck = (request: { readonly testBodyLogic: ClauseAddress }): Check => ({
+const TEST_BODY_CHECK: Check = {
   name: "test-body",
   symptom: { ruleSet: TOOL_RULE_SET, name: "branch-in-a-test" },
   page: "branch-in-a-test/test-body.md",
-  clause: request.testBodyLogic,
   engines: [WALKER],
   forms: ["branching-with-if"],
   findingSpecifics: [],
-});
+};
 
-const createCastCheck = (request: { readonly castExpressions: ClauseAddress }): Check => ({
+const CAST_CHECK: Check = {
   name: "cast-expressions",
   symptom: { ruleSet: TOOL_RULE_SET, name: "claimed-type" },
   page: "claimed-type/cast-expressions.md",
-  clause: request.castExpressions,
   engines: [ESLINT_ENGINE],
   forms: [],
   findingSpecifics: [],
-});
+};
 
-const createReportCatalogue = (request: {
-  readonly clockSources: ClauseAddress;
-  readonly testBodyLogic: ClauseAddress;
-  readonly castExpressions: ClauseAddress;
-}): SymptomCatalogue => ({
+const REPORT_CATALOGUE: SymptomCatalogue = {
   principles: [TESTS_ARE_OURS, AT_A_BOUNDARY, ONE_PLACE_DECIDES, NO_HIDDEN_EFFECTS],
   rules: [
     PORTS_DECLARED_INSIDE,
@@ -349,38 +340,10 @@ const createReportCatalogue = (request: {
   recipes: [WORLD_VALUES_THROUGH_A_PORT, ASSERT_TO_NARROW, IT_EACH_OVER_TYPED_ROWS],
   recordKinds: [AUTHORISED_LOCATION_KIND, DEBT_KIND],
   symptoms: [DATE_USED_DIRECTLY, BRANCH_IN_A_TEST, CLAIMED_TYPE],
-  clauses: [
-    {
-      clause: request.clockSources,
-      sight: {
-        kind: "one-symptom",
-        symptom: { ruleSet: TOOL_RULE_SET, name: "date-used-directly" },
-      },
-    },
-    {
-      clause: request.testBodyLogic,
-      sight: {
-        kind: "symptom-by-form",
-        forms: [
-          {
-            form: "branching-with-if",
-            symptom: { ruleSet: TOOL_RULE_SET, name: "branch-in-a-test" },
-          },
-        ],
-      },
-    },
-    {
-      clause: request.castExpressions,
-      sight: { kind: "one-symptom", symptom: { ruleSet: TOOL_RULE_SET, name: "claimed-type" } },
-    },
-  ],
-  checks: [
-    createClockCheck({ clockSources: request.clockSources }),
-    createTestBodyCheck({ testBodyLogic: request.testBodyLogic }),
-    createCastCheck({ castExpressions: request.castExpressions }),
-  ],
+  reviewOnlyChecks: [],
+  checks: [CLOCK_CHECK, TEST_BODY_CHECK, CAST_CHECK],
   namedBans: [{ outsideDependency: "lodash" }],
-});
+};
 
 const PROJECT_COMMAND =
   "node /work/shop/node_modules/@hailstails/hone/src/hone.js project --repo /work/shop";
@@ -421,24 +384,20 @@ const DEBT_RECORD = {
   holding: { held: "stated" },
 } satisfies Omit<Debt, "file">;
 
-const createNotedLocationRecord = (request: { readonly castExpressions: ClauseAddress }) =>
-  ({
-    kind: "authorised-location",
-    symptom: { ruleSet: TOOL_RULE_SET, name: "claimed-type" },
-    reach: {
-      reaches: "one-check",
-      check: createCastCheck({ castExpressions: request.castExpressions }),
+const NOTED_LOCATION_RECORD = {
+  kind: "authorised-location",
+  symptom: { ruleSet: TOOL_RULE_SET, name: "claimed-type" },
+  reach: { reaches: "one-check", check: CAST_CHECK },
+  holding: {
+    binding: {},
+    held: "stated",
+    owing: {
+      matches: "not-the-catalogue",
+      note: { kind: "owes-not-owed", case: GIVES_A_VALUE_ITS_TYPE, owes: "written-out-answers" },
     },
-    holding: {
-      binding: {},
-      held: "stated",
-      owing: {
-        matches: "not-the-catalogue",
-        note: { kind: "owes-not-owed", case: GIVES_A_VALUE_ITS_TYPE, owes: "written-out-answers" },
-      },
-      whyChain: CAUSAL_WHY_CHAIN,
-    },
-  }) satisfies Omit<AuthorisedLocation, "file">;
+    whyChain: CAUSAL_WHY_CHAIN,
+  },
+} satisfies Omit<AuthorisedLocation, "file">;
 
 const HELD_DISABLE = {
   ruleSet: "hone",
@@ -515,9 +474,6 @@ const TEXT_SECTIONS = {
 } satisfies Partial<RunReport>;
 
 const createEverySection = (request: {
-  readonly castExpressions: ClauseAddress;
-  readonly clockSources: ClauseAddress;
-  readonly testBodyLogic: ClauseAddress;
   readonly edition: Edition;
   readonly latest: Edition;
   readonly order: RepoPath;
@@ -530,7 +486,7 @@ const createEverySection = (request: {
 }): RunReport => {
   const notedLocation: PlacedRecord = {
     place: { file: request.authorised, index: 0 },
-    record: { ...createNotedLocationRecord(request), file: request.webhook },
+    record: { ...NOTED_LOCATION_RECORD, file: request.webhook },
   };
   const debt: PlacedRecord = {
     place: { file: request.debtFile, index: 0 },
@@ -543,7 +499,7 @@ const createEverySection = (request: {
     fixtures: [],
     editions: [
       {
-        check: createClockCheck({ clockSources: request.clockSources }),
+        check: CLOCK_CHECK,
         engine: WALKER,
         edition: request.edition,
         latest: request.latest,
@@ -551,7 +507,7 @@ const createEverySection = (request: {
     ],
     forfeitures: [
       {
-        check: createClockCheck({ clockSources: request.clockSources }),
+        check: CLOCK_CHECK,
         forfeiture: "no-new-findings",
         standing: "applied",
       },
@@ -582,7 +538,7 @@ const createEverySection = (request: {
     "record-notes": [
       {
         place: notedLocation.place,
-        note: createNotedLocationRecord(request).holding.owing.note,
+        note: NOTED_LOCATION_RECORD.holding.owing.note,
       },
     ],
     carried: [
@@ -595,70 +551,35 @@ const createEverySection = (request: {
   };
 };
 
-const createContent = (request: {
-  readonly testBodyLogic: ClauseAddress;
-  readonly clockSources: ClauseAddress;
-  readonly castExpressions: ClauseAddress;
-}) => ({
+const REPORT_CONTENT = {
   content: createRuleContent({
-    catalogues: [
-      {
-        ruleSet: TOOL_RULE_SET,
-        catalogue: createReportCatalogue({
-          clockSources: request.clockSources,
-          testBodyLogic: request.testBodyLogic,
-          castExpressions: request.castExpressions,
-        }),
-      },
-    ],
+    catalogues: [{ ruleSet: TOOL_RULE_SET, catalogue: REPORT_CATALOGUE }],
   }),
   engines: createCheckEngines({
     catalogues: [
       {
         checks: [
-          {
-            ...createClockCheck({ clockSources: request.clockSources }),
-            heldSymptom: DATE_USED_DIRECTLY,
-          },
-          {
-            ...createTestBodyCheck({ testBodyLogic: request.testBodyLogic }),
-            heldSymptom: BRANCH_IN_A_TEST,
-          },
-          {
-            ...createCastCheck({ castExpressions: request.castExpressions }),
-            heldSymptom: CLAIMED_TYPE,
-          },
+          { ...CLOCK_CHECK, heldSymptom: DATE_USED_DIRECTLY },
+          { ...TEST_BODY_CHECK, heldSymptom: BRANCH_IN_A_TEST },
+          { ...CAST_CHECK, heldSymptom: CLAIMED_TYPE },
         ],
       },
     ],
   }),
-});
+};
 
 const renderReport = (request: {
-  readonly testBodyLogic: ClauseAddress;
-  readonly clockSources: ClauseAddress;
-  readonly castExpressions: ClauseAddress;
   readonly report: RunReport;
   readonly output: VersionTwoReportOutput;
 }): string =>
   renderRunReportText({
     ...request,
-    ...createContent({
-      testBodyLogic: request.testBodyLogic,
-      clockSources: request.clockSources,
-      castExpressions: request.castExpressions,
-    }),
+    ...REPORT_CONTENT,
     showPage: ({ target }) => target,
     projectCommand: PROJECT_COMMAND,
     pruneCommand: PRUNE_COMMAND,
     base: { measured: "no", base: { state: "not-given" } },
   });
-
-const REPORT_ADDRESSES = [
-  "CD-27#test-body-logic",
-  "CD-17#clock-sources",
-  "CD-2#cast-expressions",
-] as const;
 
 const REPORT_PATHS = [
   ORDER_FILE,
@@ -672,9 +593,6 @@ const REPORT_PATHS = [
 
 describe("mapRunReportToFailingLines", () => {
   it("gives each failing section's heading and lines, in report order, and nothing of the rest", () => {
-    const addresses = everyOk({ entries: REPORT_ADDRESSES, resolve: createClauseAddress });
-    assert(addresses.outcome === "ok");
-    const [testBodyLogic, clockSources, castExpressions] = addresses.value;
     const editions = everyOk({ entries: ["1", "2"] as const, resolve: createEdition });
     assert(editions.outcome === "ok");
     const [first, second] = editions.value;
@@ -682,9 +600,6 @@ describe("mapRunReportToFailingLines", () => {
     assert(paths.outcome === "ok");
     const [order, webhook, authorised, debtFile, projection, nested, excluded] = paths.value;
     const report = createEverySection({
-      castExpressions,
-      clockSources,
-      testBodyLogic,
       edition: first,
       latest: second,
       order,
@@ -698,7 +613,7 @@ describe("mapRunReportToFailingLines", () => {
 
     const lines = mapRunReportToFailingLines({
       report,
-      ...createContent({ testBodyLogic, clockSources, castExpressions }),
+      ...REPORT_CONTENT,
       showPage: ({ target }) => target,
       projectCommand: PROJECT_COMMAND,
       pruneCommand: PRUNE_COMMAND,
@@ -725,11 +640,7 @@ describe("mapRunReportToFailingLines", () => {
   });
 
   it("gives no lines for a run that passes", () => {
-    const addresses = everyOk({ entries: REPORT_ADDRESSES, resolve: createClauseAddress });
-    assert(addresses.outcome === "ok");
-    const [testBodyLogic, clockSources, castExpressions] = addresses.value;
-    const notedLocationRecord = createNotedLocationRecord({ castExpressions });
-    const { content, engines } = createContent({ testBodyLogic, clockSources, castExpressions });
+    const { content, engines } = REPORT_CONTENT;
     const files = everyOk({
       entries: [WEBHOOK_FILE, AUTHORISED_FILE, DEBT_FILE] as const,
       resolve: createRepoPath,
@@ -742,7 +653,7 @@ describe("mapRunReportToFailingLines", () => {
     };
     const notedLocation: PlacedRecord = {
       place: { file: authorised, index: 0 },
-      record: { ...notedLocationRecord, file: webhook },
+      record: { ...NOTED_LOCATION_RECORD, file: webhook },
     };
     const report = { ...EMPTY_REPORT, paid: [{ debt, answeredBy: [notedLocation] }] };
 
@@ -761,14 +672,7 @@ describe("mapRunReportToFailingLines", () => {
 
 describe("renderRunReportText", () => {
   it("prints only the verdict for a run with nothing to report", () => {
-    const addresses = everyOk({ entries: REPORT_ADDRESSES, resolve: createClauseAddress });
-    assert(addresses.outcome === "ok");
-    const [testBodyLogic, clockSources, castExpressions] = addresses.value;
-
     const text = renderReport({
-      testBodyLogic,
-      clockSources,
-      castExpressions,
       report: EMPTY_REPORT,
       output: "full",
     });
@@ -779,10 +683,7 @@ describe("renderRunReportText", () => {
   it.each(["full", "actionable", "counts", "verdict-only"] as const)(
     "heads the %s output with the branch point the run measured from",
     (output) => {
-      const addresses = everyOk({ entries: REPORT_ADDRESSES, resolve: createClauseAddress });
-      assert(addresses.outcome === "ok");
-      const [testBodyLogic, clockSources, castExpressions] = addresses.value;
-      const { content, engines } = createContent({ testBodyLogic, clockSources, castExpressions });
+      const { content, engines } = REPORT_CONTENT;
 
       const baseCommit = createCommit("ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e");
       assert(baseCommit.outcome === "ok");
@@ -829,9 +730,6 @@ describe("renderRunReportText", () => {
         "findings for date-used-directly#clock-sources: 1\nverdict: fail (partial assessment)\n",
     },
   ] as const)("prints every section of the report as $output output", ({ output, expected }) => {
-    const addresses = everyOk({ entries: REPORT_ADDRESSES, resolve: createClauseAddress });
-    assert(addresses.outcome === "ok");
-    const [testBodyLogic, clockSources, castExpressions] = addresses.value;
     const editions = everyOk({ entries: ["1", "2"] as const, resolve: createEdition });
     assert(editions.outcome === "ok");
     const [first, second] = editions.value;
@@ -839,9 +737,6 @@ describe("renderRunReportText", () => {
     assert(paths.outcome === "ok");
     const [order, webhook, authorised, debtFile, projection, nested, excluded] = paths.value;
     const report = createEverySection({
-      castExpressions,
-      clockSources,
-      testBodyLogic,
       edition: first,
       latest: second,
       order,
@@ -853,16 +748,12 @@ describe("renderRunReportText", () => {
       excluded,
     });
 
-    const text = renderReport({ testBodyLogic, clockSources, castExpressions, report, output });
+    const text = renderReport({ report, output });
 
     expect(text).toBe(expected);
   });
 
   it("passes a run whose answered finding and held inline disable carry a catalogue note, with its notes, carried records and symptoms", () => {
-    const addresses = everyOk({ entries: REPORT_ADDRESSES, resolve: createClauseAddress });
-    assert(addresses.outcome === "ok");
-    const [testBodyLogic, clockSources, castExpressions] = addresses.value;
-    const notedLocationRecord = createNotedLocationRecord({ castExpressions });
     const files = everyOk({
       entries: [WEBHOOK_FILE, AUTHORISED_FILE] as const,
       resolve: createRepoPath,
@@ -871,7 +762,7 @@ describe("renderRunReportText", () => {
     const [webhook, authorised] = files.value;
     const notedLocation: PlacedRecord = {
       place: { file: authorised, index: 0 },
-      record: { ...notedLocationRecord, file: webhook },
+      record: { ...NOTED_LOCATION_RECORD, file: webhook },
     };
     const report = {
       ...EMPTY_REPORT,
@@ -889,9 +780,6 @@ describe("renderRunReportText", () => {
     } satisfies RunReport;
 
     const text = renderReport({
-      testBodyLogic,
-      clockSources,
-      castExpressions,
       report,
       output: "verdict-only",
     });
@@ -900,10 +788,6 @@ describe("renderRunReportText", () => {
   });
 
   it("prints a record's catalogue note under record-notes though the record answers no finding, and passes the run", () => {
-    const addresses = everyOk({ entries: REPORT_ADDRESSES, resolve: createClauseAddress });
-    assert(addresses.outcome === "ok");
-    const [testBodyLogic, clockSources, castExpressions] = addresses.value;
-    const notedLocationRecord = createNotedLocationRecord({ castExpressions });
     const authorised = createRepoPath(AUTHORISED_FILE);
     assert(authorised.outcome === "ok");
     const report = {
@@ -911,15 +795,12 @@ describe("renderRunReportText", () => {
       "record-notes": [
         {
           place: { file: authorised.value, index: 0 },
-          note: notedLocationRecord.holding.owing.note,
+          note: NOTED_LOCATION_RECORD.holding.owing.note,
         },
       ],
     } satisfies RunReport;
 
     const text = renderReport({
-      testBodyLogic,
-      clockSources,
-      castExpressions,
       report,
       output: "full",
     });
@@ -930,10 +811,6 @@ describe("renderRunReportText", () => {
   });
 
   it("passes a run whose only entry is paid debt, and prints it with its next step when it prints failures only", () => {
-    const addresses = everyOk({ entries: REPORT_ADDRESSES, resolve: createClauseAddress });
-    assert(addresses.outcome === "ok");
-    const [testBodyLogic, clockSources, castExpressions] = addresses.value;
-    const notedLocationRecord = createNotedLocationRecord({ castExpressions });
     const files = everyOk({
       entries: [WEBHOOK_FILE, AUTHORISED_FILE, DEBT_FILE] as const,
       resolve: createRepoPath,
@@ -946,14 +823,11 @@ describe("renderRunReportText", () => {
     };
     const notedLocation: PlacedRecord = {
       place: { file: authorised, index: 0 },
-      record: { ...notedLocationRecord, file: webhook },
+      record: { ...NOTED_LOCATION_RECORD, file: webhook },
     };
     const report = { ...EMPTY_REPORT, paid: [{ debt, answeredBy: [notedLocation] }] };
 
     const text = renderReport({
-      testBodyLogic,
-      clockSources,
-      castExpressions,
       report,
       output: "actionable",
     });
@@ -964,14 +838,7 @@ describe("renderRunReportText", () => {
   });
 
   it("passes a run with a partial assessment and says so", () => {
-    const addresses = everyOk({ entries: REPORT_ADDRESSES, resolve: createClauseAddress });
-    assert(addresses.outcome === "ok");
-    const [testBodyLogic, clockSources, castExpressions] = addresses.value;
-
     const text = renderReport({
-      testBodyLogic,
-      clockSources,
-      castExpressions,
       report: { ...EMPTY_REPORT, assessment: TEXT_SECTIONS.assessment },
       output: "verdict-only",
     });
@@ -992,9 +859,6 @@ describe("renderRunReportText", () => {
   ] as const)(
     "counts the files the fixture folders hold in a line of their own, after the excluded paths, with a line per folder as $output output",
     ({ output, expected }) => {
-      const addresses = everyOk({ entries: REPORT_ADDRESSES, resolve: createClauseAddress });
-      assert(addresses.outcome === "ok");
-      const [testBodyLogic, clockSources, castExpressions] = addresses.value;
       const paths = everyOk({
         entries: ["dist", "tests/fixtures", "src/basket/__fixtures__"] as const,
         resolve: createRepoPath,
@@ -1003,9 +867,6 @@ describe("renderRunReportText", () => {
       const [dist, testsFixtures, basketFixtures] = paths.value;
 
       const text = renderReport({
-        testBodyLogic,
-        clockSources,
-        castExpressions,
         report: {
           ...EMPTY_REPORT,
           excluded: [dist],
@@ -1022,16 +883,10 @@ describe("renderRunReportText", () => {
   );
 
   it("fails a run whose only entry is an exclude entry matching no tracked file, and says how to remove it", () => {
-    const addresses = everyOk({ entries: REPORT_ADDRESSES, resolve: createClauseAddress });
-    assert(addresses.outcome === "ok");
-    const [testBodyLogic, clockSources, castExpressions] = addresses.value;
     const dist = createRepoPath("dist");
     assert(dist.outcome === "ok");
 
     const text = renderReport({
-      testBodyLogic,
-      clockSources,
-      castExpressions,
       report: { ...EMPTY_REPORT, stale: [{ kind: "exclude", exclude: dist.value }] },
       output: "full",
     });
@@ -1042,10 +897,6 @@ describe("renderRunReportText", () => {
   });
 
   it("fails a run whose only entry is an authorised location lacking a specific its findings report, and says to authorise it, then remove it", () => {
-    const addresses = everyOk({ entries: REPORT_ADDRESSES, resolve: createClauseAddress });
-    assert(addresses.outcome === "ok");
-    const [testBodyLogic, clockSources, castExpressions] = addresses.value;
-    const notedLocationRecord = createNotedLocationRecord({ castExpressions });
     const files = everyOk({
       entries: [WEBHOOK_FILE, AUTHORISED_FILE] as const,
       resolve: createRepoPath,
@@ -1054,7 +905,7 @@ describe("renderRunReportText", () => {
     const [webhook, authorised] = files.value;
     const notedLocation: PlacedRecord = {
       place: { file: authorised, index: 0 },
-      record: { ...notedLocationRecord, file: webhook },
+      record: { ...NOTED_LOCATION_RECORD, file: webhook },
     };
     const report = {
       ...EMPTY_REPORT,
@@ -1067,9 +918,6 @@ describe("renderRunReportText", () => {
     };
 
     const text = renderReport({
-      testBodyLogic,
-      clockSources,
-      castExpressions,
       report,
       output: "full",
     });
@@ -1080,10 +928,6 @@ describe("renderRunReportText", () => {
   });
 
   it("fails a run whose only entry is an authorised location binding a target its check's edition does not report, and names the edition that does", () => {
-    const addresses = everyOk({ entries: REPORT_ADDRESSES, resolve: createClauseAddress });
-    assert(addresses.outcome === "ok");
-    const [testBodyLogic, clockSources, castExpressions] = addresses.value;
-    const notedLocationRecord = createNotedLocationRecord({ castExpressions });
     const files = everyOk({
       entries: [WEBHOOK_FILE, AUTHORISED_FILE] as const,
       resolve: createRepoPath,
@@ -1094,7 +938,7 @@ describe("renderRunReportText", () => {
     assert(secondEdition.outcome === "ok");
     const notedLocation: PlacedRecord = {
       place: { file: authorised, index: 0 },
-      record: { ...notedLocationRecord, file: webhook },
+      record: { ...NOTED_LOCATION_RECORD, file: webhook },
     };
     const report = {
       ...EMPTY_REPORT,
@@ -1116,9 +960,6 @@ describe("renderRunReportText", () => {
     };
 
     const text = renderReport({
-      testBodyLogic,
-      clockSources,
-      castExpressions,
       report,
       output: "full",
     });
@@ -1129,9 +970,6 @@ describe("renderRunReportText", () => {
   });
 
   it("fails a run with a refused record and nothing else", () => {
-    const addresses = everyOk({ entries: REPORT_ADDRESSES, resolve: createClauseAddress });
-    assert(addresses.outcome === "ok");
-    const [testBodyLogic, clockSources, castExpressions] = addresses.value;
     const authorised = createRepoPath(AUTHORISED_FILE);
     assert(authorised.outcome === "ok");
     const report = {
@@ -1145,9 +983,6 @@ describe("renderRunReportText", () => {
     } satisfies RunReport;
 
     const text = renderReport({
-      testBodyLogic,
-      clockSources,
-      castExpressions,
       report,
       output: "verdict-only",
     });
@@ -1158,10 +993,7 @@ describe("renderRunReportText", () => {
 
 describe("renderRunSectionsText", () => {
   it("prints every non-empty section in order without a verdict line", () => {
-    const addresses = everyOk({ entries: REPORT_ADDRESSES, resolve: createClauseAddress });
-    assert(addresses.outcome === "ok");
-    const [testBodyLogic, clockSources, castExpressions] = addresses.value;
-    const { content, engines } = createContent({ testBodyLogic, clockSources, castExpressions });
+    const { content, engines } = REPORT_CONTENT;
     const files = everyOk({
       entries: [ORDER_FILE, AUTHORISED_FILE] as const,
       resolve: createRepoPath,
@@ -1194,10 +1026,7 @@ describe("renderRunSectionsText", () => {
   });
 
   it("prints nothing for a run with nothing to report", () => {
-    const addresses = everyOk({ entries: REPORT_ADDRESSES, resolve: createClauseAddress });
-    assert(addresses.outcome === "ok");
-    const [testBodyLogic, clockSources, castExpressions] = addresses.value;
-    const { content, engines } = createContent({ testBodyLogic, clockSources, castExpressions });
+    const { content, engines } = REPORT_CONTENT;
 
     const text = renderRunSectionsText({
       report: EMPTY_REPORT,
@@ -1213,10 +1042,7 @@ describe("renderRunSectionsText", () => {
   });
 
   it("prints a symptom the content holds in full, and one it does not hold by its name", () => {
-    const addresses = everyOk({ entries: REPORT_ADDRESSES, resolve: createClauseAddress });
-    assert(addresses.outcome === "ok");
-    const [testBodyLogic, clockSources, castExpressions] = addresses.value;
-    const { content, engines } = createContent({ testBodyLogic, clockSources, castExpressions });
+    const { content, engines } = REPORT_CONTENT;
     const held = { ruleSet: TOOL_RULE_SET, name: "date-used-directly" };
     const unheld = { ruleSet: TOOL_RULE_SET, name: "unheld-symptom" };
 
@@ -1253,9 +1079,6 @@ describe("assessmentScopeOf", () => {
 });
 
 it("names the check, the changed files holding its findings, both totals and the amount to remove", () => {
-  const addresses = everyOk({ entries: REPORT_ADDRESSES, resolve: createClauseAddress });
-  assert(addresses.outcome === "ok");
-  const [testBodyLogic, clockSources, castExpressions] = addresses.value;
   const paths = everyOk({
     entries: ["src/cart.ts", "src/basket.ts"] as const,
     resolve: createRepoPath,
@@ -1282,9 +1105,6 @@ it("names the check, the changed files holding its findings, both totals and the
   };
 
   const text = renderReport({
-    testBodyLogic,
-    clockSources,
-    castExpressions,
     report,
     output: "actionable",
   });
@@ -1296,9 +1116,6 @@ it("names the check, the changed files holding its findings, both totals and the
 });
 
 it("names a changed debt count beside the findings the run answers with it", () => {
-  const addresses = everyOk({ entries: REPORT_ADDRESSES, resolve: createClauseAddress });
-  assert(addresses.outcome === "ok");
-  const [testBodyLogic, clockSources, castExpressions] = addresses.value;
   const cart = createRepoPath("src/cart.ts");
   assert(cart.outcome === "ok");
   const report: RunReport = {
@@ -1321,9 +1138,6 @@ it("names a changed debt count beside the findings the run answers with it", () 
   };
 
   const text = renderReport({
-    testBodyLogic,
-    clockSources,
-    castExpressions,
     report,
     output: "actionable",
   });
@@ -1351,9 +1165,6 @@ it.each([
 ] as const)(
   "names the remedy for an inline exception reaching the end of a touched file whose landing reads $landing",
   ({ landing, expected }) => {
-    const addresses = everyOk({ entries: REPORT_ADDRESSES, resolve: createClauseAddress });
-    assert(addresses.outcome === "ok");
-    const [testBodyLogic, clockSources, castExpressions] = addresses.value;
     const order = createRepoPath("src/order.ts");
     assert(order.outcome === "ok");
     const report: RunReport = {
@@ -1375,9 +1186,6 @@ it.each([
     };
 
     const text = renderReport({
-      testBodyLogic,
-      clockSources,
-      castExpressions,
       report,
       output: "actionable",
     });
@@ -1387,9 +1195,6 @@ it.each([
 );
 
 it("names record-debt as the remedy for a count below what the run answers once a file-wide inline exception is replaced", () => {
-  const addresses = everyOk({ entries: REPORT_ADDRESSES, resolve: createClauseAddress });
-  assert(addresses.outcome === "ok");
-  const [testBodyLogic, clockSources, castExpressions] = addresses.value;
   const order = createRepoPath("src/order.ts");
   assert(order.outcome === "ok");
   const report: RunReport = {
@@ -1412,9 +1217,6 @@ it("names record-debt as the remedy for a count below what the run answers once 
   };
 
   const text = renderReport({
-    testBodyLogic,
-    clockSources,
-    castExpressions,
     report,
     output: "actionable",
   });
@@ -1425,9 +1227,6 @@ it("names record-debt as the remedy for a count below what the run answers once 
 });
 
 it("includes the comparison count or just the verdict at the requested detail", () => {
-  const addresses = everyOk({ entries: REPORT_ADDRESSES, resolve: createClauseAddress });
-  assert(addresses.outcome === "ok");
-  const [testBodyLogic, clockSources, castExpressions] = addresses.value;
   const report: RunReport = {
     ...EMPTY_REPORT,
     judged: "counted-debt",
@@ -1437,16 +1236,10 @@ it("includes the comparison count or just the verdict at the requested detail", 
   };
 
   const counts = renderReport({
-    testBodyLogic,
-    clockSources,
-    castExpressions,
     report,
     output: "counts",
   });
   const verdict = renderReport({
-    testBodyLogic,
-    clockSources,
-    castExpressions,
     report,
     output: "verdict-only",
   });
@@ -1456,9 +1249,6 @@ it("includes the comparison count or just the verdict at the requested detail", 
 });
 
 it("explains how to restore the landing history when no-new-findings cannot use the base", () => {
-  const addresses = everyOk({ entries: REPORT_ADDRESSES, resolve: createClauseAddress });
-  assert(addresses.outcome === "ok");
-  const [testBodyLogic, clockSources, castExpressions] = addresses.value;
   const report: RunReport = {
     ...EMPTY_REPORT,
     judged: "counted-debt",
@@ -1468,9 +1258,6 @@ it("explains how to restore the landing history when no-new-findings cannot use 
   };
 
   const text = renderReport({
-    testBodyLogic,
-    clockSources,
-    castExpressions,
     report,
     output: "actionable",
   });
@@ -1481,9 +1268,6 @@ it("explains how to restore the landing history when no-new-findings cannot use 
 });
 
 it("names the prune-debt remedy once for whole-symptom debt on a file the change touched", () => {
-  const addresses = everyOk({ entries: REPORT_ADDRESSES, resolve: createClauseAddress });
-  assert(addresses.outcome === "ok");
-  const [testBodyLogic, clockSources, castExpressions] = addresses.value;
   const cart = createRepoPath("src/cart.ts");
   assert(cart.outcome === "ok");
   const report: RunReport = {
@@ -1505,9 +1289,6 @@ it("names the prune-debt remedy once for whole-symptom debt on a file the change
   };
 
   const text = renderReport({
-    testBodyLogic,
-    clockSources,
-    castExpressions,
     report,
     output: "actionable",
   });
@@ -1518,9 +1299,6 @@ it("names the prune-debt remedy once for whole-symptom debt on a file the change
 });
 
 it("names the prune-debt remedy for whole-symptom debt added or changed since landing", () => {
-  const addresses = everyOk({ entries: REPORT_ADDRESSES, resolve: createClauseAddress });
-  assert(addresses.outcome === "ok");
-  const [testBodyLogic, clockSources, castExpressions] = addresses.value;
   const cart = createRepoPath("src/cart.ts");
   assert(cart.outcome === "ok");
   const report: RunReport = {
@@ -1542,9 +1320,6 @@ it("names the prune-debt remedy for whole-symptom debt added or changed since la
   };
 
   const text = renderReport({
-    testBodyLogic,
-    clockSources,
-    castExpressions,
     report,
     output: "actionable",
   });

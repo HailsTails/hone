@@ -86,23 +86,23 @@ const AUTHORED_CLASS_ADDRESS: SymptomAddress = {
   name: "authored-class-or-this",
 };
 
-const CLASS_KEYWORD_CHECK = {
+const CLASS_KEYWORD_CHECK: Check = {
   name: "class-keyword",
   symptom: AUTHORED_CLASS,
   page: "authored-class-or-this/class-keyword.md",
   forms: [],
   findingSpecifics: [],
   engines: [{ name: "walker" }, { name: "eslint" }],
-} satisfies Omit<Check, "clause">;
+};
 
-const STATIC_MEMBERS_CHECK = {
+const STATIC_MEMBERS_CHECK: Check = {
   name: "static-members-only",
   symptom: AUTHORED_CLASS,
   page: "authored-class-or-this/static-members-only.md",
   forms: [],
   findingSpecifics: [],
   engines: [{ name: "walker" }, { name: "eslint" }],
-} satisfies Omit<Check, "clause">;
+};
 
 const REPO_PLATFORM: Omit<Parameters<typeof createSettingsSources>[0], "repoRoot"> = {
   fileText,
@@ -166,9 +166,6 @@ const createCatalogueFixtures = (request: {
   readonly classSyntax: ClauseAddress;
   readonly staticOnlyClass: ClauseAddress;
 }) => {
-  const classKeywordCheck: Check = { ...CLASS_KEYWORD_CHECK, clause: request.classSyntax };
-  const staticMembersCheck: Check = { ...STATIC_MEMBERS_CHECK, clause: request.staticOnlyClass };
-
   const catalogues: readonly UpgradeCatalogue[] = [
     {
       ruleSet: TOOL_RULE_SET,
@@ -179,26 +176,20 @@ const createCatalogueFixtures = (request: {
         recipes: [],
         recordKinds: [],
         symptoms: [AUTHORED_CLASS],
-        clauses: [
-          { clause: request.classSyntax, sight: { kind: "one-symptom", symptom: AUTHORED_CLASS } },
-          {
-            clause: request.staticOnlyClass,
-            sight: { kind: "one-symptom", symptom: AUTHORED_CLASS },
-          },
-        ],
+        reviewOnlyChecks: [],
         namedBans: [],
-        checks: [classKeywordCheck, staticMembersCheck],
+        checks: [CLASS_KEYWORD_CHECK, STATIC_MEMBERS_CHECK],
       },
       versionOneClauses: [
         {
           clause: request.classSyntax,
           sight: { kind: "one-symptom", symptom: AUTHORED_CLASS_ADDRESS },
-          checks: [classKeywordCheck],
+          checks: [CLASS_KEYWORD_CHECK],
         },
         {
           clause: request.staticOnlyClass,
           sight: { kind: "one-symptom", symptom: AUTHORED_CLASS_ADDRESS },
-          checks: [staticMembersCheck],
+          checks: [STATIC_MEMBERS_CHECK],
         },
       ],
     },
@@ -220,7 +211,7 @@ const createCatalogueFixtures = (request: {
     checkEditions: "pinned",
   };
 
-  return { classKeywordCheck, catalogues, selection };
+  return { catalogues, selection };
 };
 
 const createPassFixtures = (request: {
@@ -401,7 +392,7 @@ describe("the version 1 engine pass over a real ESLint run of a repository that 
           {
             kind: "file-carve-out",
             record: fixtures.carveOut,
-            answer: { credit: "findings", checks: [fixtures.classKeywordCheck] },
+            answer: { credit: "findings", checks: [CLASS_KEYWORD_CHECK] },
           },
         ],
       },

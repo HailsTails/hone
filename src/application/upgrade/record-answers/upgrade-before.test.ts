@@ -58,7 +58,7 @@ const LOOP = {
   engines: [{ name: "eslint" }],
   forms: [],
   findingSpecifics: [],
-} satisfies Omit<Check, "clause">;
+} satisfies Check;
 
 const DEBT: UnboundRecordKind = {
   name: "debt",
@@ -74,17 +74,17 @@ const AUTHORISED: AuthorisedLocationKind = {
   todaysFormat: "authorised-location",
 };
 
-const createCatalogue = (request: { readonly loops: ClauseAddress }): SymptomCatalogue => ({
+const CATALOGUE: SymptomCatalogue = {
   principles: [],
   rules: [],
   cases: [],
   recipes: [],
   recordKinds: [DEBT, AUTHORISED],
   symptoms: [LOOP_KEYWORD],
-  clauses: [{ clause: request.loops, sight: { kind: "one-symptom", symptom: LOOP.symptom } }],
-  checks: [{ ...LOOP, clause: request.loops }],
+  reviewOnlyChecks: [],
+  checks: [LOOP],
   namedBans: [],
-});
+};
 
 const createPiece = (edition: Edition) =>
   ({
@@ -220,8 +220,6 @@ const createEslintMeasuredBefore = (request: {
   readonly edition: Edition;
   readonly loops: ClauseAddress;
 }) => {
-  const catalogue = createCatalogue({ loops: request.loops });
-  const loopCheck: Check = { ...LOOP, clause: request.loops };
   const read = vi.fn<SelectionRepository["read"]>().mockReturnValue({
     outcome: "ok",
     value: createEslintSelection({ edition: request.edition, loops: request.loops }),
@@ -241,17 +239,17 @@ const createEslintMeasuredBefore = (request: {
     catalogues: [
       {
         ruleSet: TOOL_RULE_SET,
-        catalogue,
+        catalogue: CATALOGUE,
         versionOneClauses: [
           {
             clause: request.loops,
             sight: { kind: "one-symptom", symptom: LOOP.symptom },
-            checks: [loopCheck],
+            checks: [LOOP],
           },
         ],
       },
     ],
-    sources: createSources({ catalogue }),
+    sources: createSources({ catalogue: CATALOGUE }),
     readPiece: vi.fn().mockReturnValue({ outcome: "ok", value: createPiece(request.edition) }),
     projection: {
       inspect: async () => ({
@@ -653,7 +651,7 @@ describe("createUpgradeBefore", () => {
           importSourcesOf: vi.fn(),
         },
       },
-      sources: createSources({ catalogue: createCatalogue({ loops: loops.value }) }),
+      sources: createSources({ catalogue: CATALOGUE }),
       readPiece: vi.fn().mockReturnValue({ outcome: "ok", value: createPiece(firstEdition.value) }),
       projection: {
         inspect: vi

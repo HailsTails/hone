@@ -13,7 +13,6 @@ import type { CheckedTreeReading } from "../../domain/repository/checked-tree.ts
 import type { Commit } from "../../domain/repository/commit-types.ts";
 import { createCommit } from "../../domain/repository/commit.ts";
 import { TOOL_RULE_SET } from "../../domain/rule-set/clause-address.ts";
-import { createClauseAddress } from "../../domain/rule-set/create-clause-address.ts";
 import { createEdition } from "../../domain/rule-set/create-edition.ts";
 import type { Edition } from "../../domain/rule-set/edition-types.ts";
 import type { ForfeitureAssessment } from "../../domain/settings/assessment.ts";
@@ -96,9 +95,8 @@ const createEmptyLedgerStages = (request: {
       cases: [],
       recipes: [],
       recordKinds: [],
-      engines: [],
       symptoms: [],
-      clauses: [],
+      reviewOnlyChecks: [],
       checks: [],
       namedBans: [],
     },
@@ -376,12 +374,9 @@ describe("the run's forfeiture against the override each check carries", () => {
     assert(landingCommit.outcome === "ok");
     const edition = createEdition("1");
     assert(edition.outcome === "ok");
-    const castExpressions = createClauseAddress("CD-2#cast-expressions");
-    assert(castExpressions.outcome === "ok");
     const check: Check = {
       name: "cast-expressions",
       symptom: { ruleSet: TOOL_RULE_SET, name: "claimed-type" },
-      clause: castExpressions.value,
       page: "claimed-type/cast-expressions.md",
       engines: [{ name: "eslint" }],
       forms: [],

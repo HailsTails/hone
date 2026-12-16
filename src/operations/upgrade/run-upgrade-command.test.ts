@@ -203,7 +203,7 @@ const FOUND_TREE_CATALOGUE: SymptomCatalogue = {
   recipes: [],
   recordKinds: [],
   symptoms: [],
-  clauses: [],
+  reviewOnlyChecks: [],
   namedBans: [],
   checks: [],
 };
@@ -1487,7 +1487,7 @@ const DEBT_ONLY_CATALOGUE: UpgradeCatalogue["catalogue"] = {
   recipes: [],
   recordKinds: [{ name: "debt", title: "Debt", phrase: "debt", todaysFormat: "none-yet" }],
   symptoms: [],
-  clauses: [],
+  reviewOnlyChecks: [],
   namedBans: [],
   checks: [],
 };
