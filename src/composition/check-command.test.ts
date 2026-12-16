@@ -43,8 +43,6 @@ import { repoPathOf } from "../domain/repository/repo-path-of.ts";
 import type { ClauseAddress } from "../domain/rule-set/clause-address-types.ts";
 import { TOOL_RULE_SET } from "../domain/rule-set/clause-address.ts";
 import { createClauseAddress } from "../domain/rule-set/create-clause-address.ts";
-import { createEdition } from "../domain/rule-set/create-edition.ts";
-import type { Edition } from "../domain/rule-set/edition-types.ts";
 import type { BoundCheckMeasurement } from "../domain/runner/check-observations.ts";
 import { DEFAULT_CONVENTIONS } from "../domain/settings/conventions.ts";
 import { everyOk } from "../domain/settings/every-ok.ts";
@@ -370,7 +368,7 @@ const createReportCatalogue = (addresses: {
 
 const FILE_A = repoPathOf("src/a.ts");
 
-const SETTINGS: NamedSettingsReading = {
+const SETTINGS: Omit<NamedSettingsReading, "content"> = {
   available: [],
   selection: {
     selected: [],
@@ -409,36 +407,6 @@ const CLEAN_RUN: NamedEngineRun = {
   misnamedRuleIds: [],
 };
 
-const CAST_CHECK_ADDRESS = "claimed-type#cast-expressions";
-
-const CAST_MEASUREMENT: BoundCheckMeasurement = {
-  check: CAST_CHECK_ADDRESS,
-  file: FILE_A,
-  ruleSet: TOOL_RULE_SET,
-};
-
-const FAILING_RUN: NamedEngineRun = {
-  ...CLEAN_RUN,
-  hits: [
-    {
-      ...CAST_MEASUREMENT,
-      ruleSet: TOOL_RULE_SET,
-      anchor: { line: 4, column: 9 },
-      snippet: "body as Event",
-    },
-  ],
-  coverage: { kind: "scoped", candidateFiles: [FILE_A], inapplicable: [] },
-  measured: [CAST_MEASUREMENT],
-};
-
-const SLICES_RUN: NamedEngineRun = {
-  ...CLEAN_RUN,
-  slices: [
-    { file: repoPathOf("packages/a/hone.eslint.mjs"), state: "missing" },
-    { file: repoPathOf("packages/b/hone.eslint.mjs"), state: "out-of-date" },
-  ],
-};
-
 const createStubStages = ({
   reportCatalogue,
   ...request
@@ -448,9 +416,15 @@ const createStubStages = ({
   catalogue: vi
     .fn<VersionTwoStages["catalogue"]>()
     .mockReturnValue({ outcome: "ok", value: reportCatalogue }),
-  settings: vi
-    .fn<VersionTwoStages["settings"]>()
-    .mockReturnValue({ outcome: "ok", value: SETTINGS }),
+  settings: vi.fn<VersionTwoStages["settings"]>().mockReturnValue({
+    outcome: "ok",
+    value: {
+      ...SETTINGS,
+      content: createRuleContent({
+        catalogues: [{ ruleSet: TOOL_RULE_SET, catalogue: reportCatalogue }],
+      }),
+    },
+  }),
   reads: vi.fn<VersionTwoStages["reads"]>().mockReturnValue({
     records: vi.fn<BaseReads["records"]>(),
     renamed: vi.fn<BaseReads["renamed"]>(),
@@ -481,20 +455,6 @@ const createStubStages = ({
     .mockReturnValue({ measured: "yes", paths: new Set() }),
   ...request,
 });
-
-const FAILING_REPORT = `findings (1)
-claimed-type#cast-expressions eslint src/a.ts:4:9 body as Event symptom: claimed-type (../install/rules/typescript/symptoms/claimed-type.md) may indicate: declared-not-asserted correct uses: authorised-location (a schema proves the type)
-symptoms (1)
-claimed-type: Claimed type. May indicate: gives a value its type: or needs it narrower → Declared, not asserted. The breach usually sits at the producer. Read ../install/rules/typescript/symptoms/claimed-type.md
-findings for claimed-type#cast-expressions: 1
-verdict: fail
-`;
-
-const INSTALL_ROOT_LINE =
-  "load failure: install-root-unresolvable https://example.com/tool-command.js the text is not a file: URL\n";
-
-const ARGUMENTS_INVALID_LINE =
-  "load failure: arguments-invalid --repo needs a value, as in --repo <dir>\n";
 
 const processWith = (request: { readonly arguments: readonly string[] }): ProcessPort => ({
   arguments: request.arguments,
@@ -586,55 +546,6 @@ const DEBT_ON_FILE_A: RecordsReading = {
   base: { measured: "yes", placements: [] },
 };
 
-const createFailingStages = (request: {
-  readonly edition: Edition;
-  readonly reportCatalogue: SymptomCatalogue;
-  readonly castExpressions: ClauseAddress;
-}) =>
-  createStubStages({
-    reportCatalogue: request.reportCatalogue,
-    settings: vi.fn<VersionTwoStages["settings"]>().mockReturnValue({
-      outcome: "ok",
-      value: {
-        ...SETTINGS,
-        selection: {
-          ...SETTINGS.selection,
-          selected: [
-            {
-              address: { ruleSet: TOOL_RULE_SET, check: CAST_CHECK_ADDRESS },
-              check: { ...CAST_CHECK, clause: request.castExpressions },
-              exceptions: "allowed",
-              binding: {
-                address: CAST_CHECK_ADDRESS,
-                ruleSet: TOOL_RULE_SET,
-                engine: ESLINT,
-                checkOptions: { kind: "none" },
-                anchor: { kind: "file" },
-                pieceRoot: "/install/pieces",
-                settings: {},
-                checkSettings: {},
-                edition: request.edition,
-              },
-              editions: {
-                declared: [request.edition],
-                default: request.edition,
-                latest: request.edition,
-              },
-            },
-          ],
-        },
-      },
-    }),
-    engines: vi
-      .fn<VersionTwoStages["engines"]>()
-      .mockResolvedValue({ outcome: "ok", value: [FAILING_RUN] }),
-  });
-
-const SETTINGS_ABSENT: RunLoadFailure = {
-  context: "shared",
-  failure: { kind: "config-absent", repo: "/repo" },
-};
-
 describe("versionTwoCheckCommandOf", () => {
   it("prints a deletion-only pass without building the check stages", async () => {
     const process = processWith({ arguments: ["--repo", "/repo", "--pre-push", "upstream"] });
@@ -718,9 +629,12 @@ describe("versionTwoCheckCommandOf", () => {
 
     await invoked(command);
 
+    const writes = vi.mocked(process.writeOut).mock.calls;
+    const exits = vi.mocked(process.exitWith).mock.calls;
+
     expect({
-      writes: vi.mocked(process.writeOut).mock.calls,
-      exits: vi.mocked(process.exitWith).mock.calls,
+      writes,
+      exits,
       readCommit: readCommit.mock.calls,
       readMergeBase: readMergeBase.mock.calls,
     }).toEqual({
@@ -782,9 +696,12 @@ describe("versionTwoCheckCommandOf", () => {
 
     await invoked(command);
 
+    const writes = vi.mocked(process.writeOut).mock.calls;
+    const exits = vi.mocked(process.exitWith).mock.calls;
+
     expect({
-      writes: vi.mocked(process.writeOut).mock.calls,
-      exits: vi.mocked(process.exitWith).mock.calls,
+      writes,
+      exits,
     }).toEqual({
       writes: [
         [
@@ -851,7 +768,9 @@ verdict: fail
 
     await invoked(command);
 
-    expect(vi.mocked(process.writeOut).mock.calls).toEqual([
+    const writes = vi.mocked(process.writeOut).mock.calls;
+
+    expect(writes).toEqual([
       [
         {
           text: `forfeited (1)
@@ -896,9 +815,12 @@ verdict: fail
 
     await invoked(command);
 
+    const writes = vi.mocked(process.writeOut).mock.calls;
+    const exits = vi.mocked(process.exitWith).mock.calls;
+
     expect({
-      writes: vi.mocked(process.writeOut).mock.calls,
-      exits: vi.mocked(process.exitWith).mock.calls,
+      writes,
+      exits,
       readMergeBase: readMergeBase.mock.calls,
     }).toEqual({
       writes: [
@@ -951,9 +873,12 @@ verdict: fail
 
     await invoked(command);
 
+    const writes = vi.mocked(process.writeOut).mock.calls;
+    const exits = vi.mocked(process.exitWith).mock.calls;
+
     expect({
-      writes: vi.mocked(process.writeOut).mock.calls,
-      exits: vi.mocked(process.exitWith).mock.calls,
+      writes,
+      exits,
     }).toEqual({
       writes: [
         [
@@ -992,12 +917,26 @@ verdict: fail
     assert(addresses.outcome === "ok");
     const [clockSources, testBodyLogic, castExpressions] = addresses.value;
     const reportCatalogue = createReportCatalogue({ clockSources, testBodyLogic, castExpressions });
-    const firstEdition = createEdition("1");
-    assert(firstEdition.outcome === "ok");
-    const failingStages = createFailingStages({
-      edition: firstEdition.value,
+    const castMeasurement: BoundCheckMeasurement = {
+      check: "claimed-type#cast-expressions",
+      file: FILE_A,
+      ruleSet: TOOL_RULE_SET,
+    };
+    const failingStages = createStubStages({
       reportCatalogue,
-      castExpressions,
+      engines: vi.fn<VersionTwoStages["engines"]>().mockResolvedValue({
+        outcome: "ok",
+        value: [
+          {
+            ...CLEAN_RUN,
+            hits: [
+              { ...castMeasurement, anchor: { line: 4, column: 9 }, snippet: "body as Event" },
+            ],
+            coverage: { kind: "scoped", candidateFiles: [FILE_A], inapplicable: [] },
+            measured: [castMeasurement],
+          },
+        ],
+      }),
     });
 
     const ran = await runCheckCommand({
@@ -1008,7 +947,19 @@ verdict: fail
 
     expect(ran).toEqual({
       readCommit: [],
-      writes: [[{ text: FAILING_REPORT }]],
+      writes: [
+        [
+          {
+            text: `findings (1)
+claimed-type#cast-expressions eslint src/a.ts:4:9 body as Event symptom: claimed-type (../install/rules/typescript/symptoms/claimed-type.md) may indicate: declared-not-asserted correct uses: authorised-location (a schema proves the type)
+symptoms (1)
+claimed-type: Claimed type. May indicate: gives a value its type: or needs it narrower → Declared, not asserted. The breach usually sits at the producer. Read ../install/rules/typescript/symptoms/claimed-type.md
+findings for claimed-type#cast-expressions: 1
+verdict: fail
+`,
+          },
+        ],
+      ],
       exits: [[{ code: 1 }]],
     });
   });
@@ -1020,9 +971,18 @@ verdict: fail
     const reportCatalogue = createReportCatalogue({ clockSources, testBodyLogic, castExpressions });
     const stages = createStubStages({
       reportCatalogue,
-      engines: vi
-        .fn<VersionTwoStages["engines"]>()
-        .mockResolvedValue({ outcome: "ok", value: [SLICES_RUN] }),
+      engines: vi.fn<VersionTwoStages["engines"]>().mockResolvedValue({
+        outcome: "ok",
+        value: [
+          {
+            ...CLEAN_RUN,
+            slices: [
+              { file: repoPathOf("packages/a/hone.eslint.mjs"), state: "missing" },
+              { file: repoPathOf("packages/b/hone.eslint.mjs"), state: "out-of-date" },
+            ],
+          },
+        ],
+      }),
     });
 
     const ran = await runCheckCommand({
@@ -1063,11 +1023,13 @@ verdict: fail
       stagesOver,
     });
 
-    expect(stagesOver).toHaveBeenCalledWith(
-      expect.objectContaining({
-        locations: { repoRoot: "/repo", installRoot: "/install", moduleExtension: ".ts" },
-      }),
-    );
+    const [[handed]] = stagesOver.mock.calls;
+
+    expect(handed.locations).toEqual({
+      repoRoot: "/repo",
+      installRoot: "/install",
+      moduleExtension: ".ts",
+    });
     expect(ran.readCommit).toEqual([[{ repoRoot: "/repo", revision: "origin/main" }]]);
   });
 
@@ -1105,9 +1067,10 @@ verdict: fail
     const reportCatalogue = createReportCatalogue({ clockSources, testBodyLogic, castExpressions });
     const stages = createStubStages({
       reportCatalogue,
-      settings: vi
-        .fn<VersionTwoStages["settings"]>()
-        .mockReturnValue({ outcome: "failed", error: SETTINGS_ABSENT }),
+      settings: vi.fn<VersionTwoStages["settings"]>().mockReturnValue({
+        outcome: "failed",
+        error: { context: "shared", failure: { kind: "config-absent", repo: "/repo" } },
+      }),
     });
 
     const ran = await runCheckCommand({
@@ -1181,7 +1144,13 @@ verdict: fail
 
     expect(ran).toEqual({
       readCommit: [],
-      writes: [[{ text: INSTALL_ROOT_LINE }]],
+      writes: [
+        [
+          {
+            text: "load failure: install-root-unresolvable https://example.com/tool-command.js the text is not a file: URL\n",
+          },
+        ],
+      ],
       exits: [[{ code: 2 }]],
     });
     expect(stagesOver).not.toHaveBeenCalled();
@@ -1200,7 +1169,9 @@ verdict: fail
 
     expect(ran).toEqual({
       readCommit: [],
-      writes: [[{ text: ARGUMENTS_INVALID_LINE }]],
+      writes: [
+        [{ text: "load failure: arguments-invalid --repo needs a value, as in --repo <dir>\n" }],
+      ],
       exits: [[{ code: 2 }]],
     });
     expect(stagesOver).not.toHaveBeenCalled();
@@ -1268,7 +1239,7 @@ const EMPTY_RUN_REPORT: RunReport = {
 };
 
 describe("mapCheckRunToReportRequest", () => {
-  it("hands the printed report the run's report, catalogue, content, engines and output, the check's commands and a page formatter relative to the repository", () => {
+  it("hands the printed report the run's report, content, engines and output, and the check's commands", () => {
     const addresses = everyOk({ entries: REPORT_CLAUSES, resolve: createClauseAddress });
     assert(addresses.outcome === "ok");
     const [clockSources, testBodyLogic, castExpressions] = addresses.value;
@@ -1276,10 +1247,12 @@ describe("mapCheckRunToReportRequest", () => {
     const roots = everyOk({ entries: ["/repo", "/install"] as const, resolve: createAbsoluteRoot });
     assert(roots.outcome === "ok");
     const [repoRoot, installRoot] = roots.value;
-    const content = createRuleContent({ catalogues: [] });
+    const content = createRuleContent({
+      catalogues: [{ ruleSet: TOOL_RULE_SET, catalogue: reportCatalogue }],
+    });
     const engines = createCheckEngines<HeldCheck>({ catalogues: [] });
 
-    const { showPage, ...report } = mapCheckRunToReportRequest({
+    const handed = mapCheckRunToReportRequest({
       ports: {
         path: createPathPort({ flavour: "posix", workingDirectory: () => "/work" }),
         fileText: {
@@ -1299,7 +1272,6 @@ describe("mapCheckRunToReportRequest", () => {
         },
         run: {
           report: EMPTY_RUN_REPORT,
-          catalogue: reportCatalogue,
           content,
           engines,
           touched: { measured: "yes", paths: new Set() },
@@ -1313,18 +1285,60 @@ describe("mapCheckRunToReportRequest", () => {
         },
       },
     });
+
+    const { showPage, ...rest } = handed;
+
+    expect({ rest, showPage: typeof showPage }).toEqual({
+      rest: {
+        report: EMPTY_RUN_REPORT,
+        base: { measured: "no", base: { state: "not-given" } },
+        content,
+        engines,
+        output: "counts",
+        projectCommand: "npm exec --no -- hone project --repo .",
+        pruneCommand: "npm exec --no -- hone prune-debt --repo .",
+      },
+      showPage: "function",
+    });
+  });
+
+  it("hands the printed report a page formatter relative to the repository", () => {
+    const roots = everyOk({ entries: ["/repo", "/install"] as const, resolve: createAbsoluteRoot });
+    assert(roots.outcome === "ok");
+    const [repoRoot, installRoot] = roots.value;
+
+    const { showPage } = mapCheckRunToReportRequest({
+      ports: {
+        path: createPathPort({ flavour: "posix", workingDirectory: () => "/work" }),
+        fileText: {
+          exists: () => "absent",
+          read: () => ({
+            outcome: "failed",
+            error: { kind: "unreadable", path: "/repo/package.json", detail: "absent" },
+          }),
+          write: vi.fn<FileTextPort["write"]>(),
+        },
+      },
+      produced: {
+        located: { repoRoot, installRoot },
+        commands: { projectCommand: "project", pruneCommand: "prune" },
+        run: {
+          report: EMPTY_RUN_REPORT,
+          content: createRuleContent({ catalogues: [] }),
+          engines: createCheckEngines<HeldCheck>({ catalogues: [] }),
+          touched: { measured: "yes", paths: new Set() },
+          output: "counts",
+          runs: [],
+          moved: [],
+          records: [],
+          changed: new Set(),
+          request: { kind: "none" },
+          base: { measured: "no", base: { state: "not-given" } },
+        },
+      },
+    });
     const shownPage = showPage({ target: "/install/rules/typescript/symptoms/rebinding.md" });
 
-    expect({ ...report, shownPage }).toEqual({
-      report: EMPTY_RUN_REPORT,
-      base: { measured: "no", base: { state: "not-given" } },
-      catalogue: reportCatalogue,
-      content,
-      engines,
-      output: "counts",
-      shownPage: "../install/rules/typescript/symptoms/rebinding.md",
-      projectCommand: "npm exec --no -- hone project --repo .",
-      pruneCommand: "npm exec --no -- hone prune-debt --repo .",
-    });
+    expect(shownPage).toBe("../install/rules/typescript/symptoms/rebinding.md");
   });
 });

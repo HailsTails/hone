@@ -19,12 +19,6 @@ const TESTS_ARE_OURS: Principle = {
   title: "Tests are ours",
 };
 
-const NO_HIDDEN_EFFECTS: Principle = {
-  ruleSet: TOOL_RULE_SET,
-  name: "no-hidden-effects",
-  title: "No hidden effects",
-};
-
 const WRITTEN_OUT_ANSWERS: Rule = {
   ruleSet: TOOL_RULE_SET,
   name: "written-out-answers",
@@ -106,6 +100,10 @@ describe("findExampleFaults", () => {
               recipes: [],
               cases: [],
               namedBans: [],
+              principles: [],
+              rules: [],
+              recordKinds: [],
+              clauses: [],
             },
           },
         ],
@@ -121,7 +119,14 @@ describe("findExampleFaults", () => {
       examples: [RECORDED_LET],
       serves: [
         { kind: "rule", rule: STRAIGHT_THROUGH_TESTS },
-        { kind: "principle", principle: NO_HIDDEN_EFFECTS },
+        {
+          kind: "principle",
+          principle: {
+            ruleSet: TOOL_RULE_SET,
+            name: "no-hidden-effects",
+            title: "No hidden effects",
+          },
+        },
       ],
       content: createRuleContent({
         catalogues: [
@@ -140,6 +145,10 @@ describe("findExampleFaults", () => {
               recipes: [],
               cases: [],
               namedBans: [],
+              principles: [],
+              rules: [],
+              recordKinds: [],
+              clauses: [],
             },
           },
         ],
@@ -181,6 +190,10 @@ describe("findExampleFaults", () => {
               recipes: [],
               cases: [],
               namedBans: [],
+              principles: [],
+              rules: [],
+              recordKinds: [],
+              clauses: [],
             },
           },
         ],
@@ -212,6 +225,10 @@ describe("findExampleFaults", () => {
               recipes: [],
               cases: [],
               namedBans: [],
+              principles: [],
+              rules: [],
+              recordKinds: [],
+              clauses: [],
             },
           },
         ],

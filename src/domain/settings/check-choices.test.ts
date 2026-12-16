@@ -1,5 +1,6 @@
 import { assert, describe, expect, it } from "vitest";
 
+import { createRuleContent } from "../language-layer/rule-content.ts";
 import type {
   Check,
   Engine,
@@ -174,14 +175,16 @@ describe("createNamedCheckChoices", () => {
 
     const choices = createNamedCheckChoices({
       catalogues: fixtures.catalogues,
+      content: createRuleContent({ catalogues: fixtures.catalogues }),
       checks: LISTED_TEST_BODY,
       checkSettings: [first, second],
       forfeitureOverrides: [],
     });
 
-    expect(choices).toEqual({
-      outcome: "ok",
-      value: {
+    assert(choices.outcome === "ok");
+    const { content, ...chosen } = choices.value;
+    expect({ chosen, catalogue: content.catalogue }).toEqual({
+      chosen: {
         checks: [
           {
             address: first.address,
@@ -196,6 +199,7 @@ describe("createNamedCheckChoices", () => {
         ],
         available: [fixtures.loopKeywordLoops],
       },
+      catalogue: fixtures.settingsCatalogue,
     });
   });
 
@@ -207,6 +211,7 @@ describe("createNamedCheckChoices", () => {
 
     const choices = createNamedCheckChoices({
       catalogues: fixtures.catalogues,
+      content: createRuleContent({ catalogues: fixtures.catalogues }),
       checks: [
         {
           address: { ruleSet: "hone", check: "loop-keyword#test-body" },
@@ -221,14 +226,22 @@ describe("createNamedCheckChoices", () => {
       forfeitureOverrides: [],
     });
 
-    expect(choices).toMatchObject({
-      outcome: "ok",
-      value: {
-        checks: [
-          { check: fixtures.loopKeywordTestBody, choice: { state: "run" } },
-          { check: fixtures.rebindingTestBody, choice: { state: "not-adopted" } },
-        ],
-      },
+    assert(choices.outcome === "ok");
+    const { checks, available } = choices.value;
+    expect({ checks, available }).toEqual({
+      checks: [
+        {
+          address: { ruleSet: "hone", check: "loop-keyword#test-body" },
+          check: fixtures.loopKeywordTestBody,
+          choice: { state: "run", mechanism: "walker", settings: undefined },
+        },
+        {
+          address: { ruleSet: "hone", check: "rebinding#test-body" },
+          check: fixtures.rebindingTestBody,
+          choice: { state: "not-adopted" },
+        },
+      ],
+      available: [fixtures.loopKeywordLoops],
     });
   });
   it("runs one check while its sibling on the same piece is unlisted", () => {
@@ -240,14 +253,16 @@ describe("createNamedCheckChoices", () => {
 
     const choices = createNamedCheckChoices({
       catalogues: fixtures.catalogues,
+      content: createRuleContent({ catalogues: fixtures.catalogues }),
       checks: [listed],
       checkSettings: [],
       forfeitureOverrides: [],
     });
 
-    expect(choices).toEqual({
-      outcome: "ok",
-      value: {
+    assert(choices.outcome === "ok");
+    const { content, ...chosen } = choices.value;
+    expect({ chosen, catalogue: content.catalogue }).toEqual({
+      chosen: {
         checks: [
           {
             address: listed.address,
@@ -257,6 +272,7 @@ describe("createNamedCheckChoices", () => {
         ],
         available: [fixtures.loopKeywordLoops],
       },
+      catalogue: fixtures.settingsCatalogue,
     });
   });
 
@@ -272,19 +288,28 @@ describe("createNamedCheckChoices", () => {
 
     const choices = createNamedCheckChoices({
       catalogues: fixtures.catalogues,
+      content: createRuleContent({ catalogues: fixtures.catalogues }),
       checks: LISTED_TEST_BODY,
       checkSettings: [settings],
       forfeitureOverrides: [],
     });
 
-    expect(choices).toMatchObject({
-      outcome: "ok",
-      value: {
-        checks: [
-          { check: fixtures.loopKeywordTestBody, choice: { state: "run", settings: undefined } },
-          { check: fixtures.rebindingTestBody, choice: { state: "run", settings } },
-        ],
-      },
+    assert(choices.outcome === "ok");
+    const { checks, available } = choices.value;
+    expect({ checks, available }).toEqual({
+      checks: [
+        {
+          address: LISTED_TEST_BODY[0].address,
+          check: fixtures.loopKeywordTestBody,
+          choice: { state: "run", mechanism: "walker", settings: undefined },
+        },
+        {
+          address: LISTED_TEST_BODY[1].address,
+          check: fixtures.rebindingTestBody,
+          choice: { state: "run", mechanism: "walker", settings },
+        },
+      ],
+      available: [fixtures.loopKeywordLoops],
     });
   });
 
@@ -296,15 +321,14 @@ describe("createNamedCheckChoices", () => {
 
     const choices = createNamedCheckChoices({
       catalogues: fixtures.catalogues,
+      content: createRuleContent({ catalogues: fixtures.catalogues }),
       checks: LISTED_TEST_BODY,
       checkSettings: [],
       forfeitureOverrides: [],
     });
 
-    expect(choices).toMatchObject({
-      outcome: "ok",
-      value: { available: [fixtures.loopKeywordLoops] },
-    });
+    assert(choices.outcome === "ok");
+    expect(choices.value.available).toEqual([fixtures.loopKeywordLoops]);
   });
 
   it("offers no team check as available for a listed Hone symptom that shares its name", () => {
@@ -329,28 +353,29 @@ describe("createNamedCheckChoices", () => {
       clause: teamLoopsClause,
     };
 
-    const choices = createNamedCheckChoices({
-      catalogues: [
-        ...fixtures.catalogues,
-        {
-          ruleSet: team,
-          catalogue: {
-            ...fixtures.settingsCatalogue,
-            symptoms: [teamLoopKeyword],
-            clauses: [],
-            checks: [teamLoops],
-          },
+    const catalogues: readonly RuleSetCatalogue[] = [
+      ...fixtures.catalogues,
+      {
+        ruleSet: team,
+        catalogue: {
+          ...fixtures.settingsCatalogue,
+          symptoms: [teamLoopKeyword],
+          clauses: [],
+          checks: [teamLoops],
         },
-      ],
+      },
+    ];
+
+    const choices = createNamedCheckChoices({
+      catalogues,
+      content: createRuleContent({ catalogues }),
       checks: LISTED_TEST_BODY,
       checkSettings: [],
       forfeitureOverrides: [],
     });
 
-    expect(choices).toMatchObject({
-      outcome: "ok",
-      value: { available: [fixtures.loopKeywordLoops] },
-    });
+    assert(choices.outcome === "ok");
+    expect(choices.value.available).toEqual([fixtures.loopKeywordLoops]);
   });
 
   it("chooses only the listed checks when the catalogue gains a check under a listed symptom, and offers the new check as available", () => {
@@ -358,20 +383,25 @@ describe("createNamedCheckChoices", () => {
     assert(addresses.outcome === "ok");
     const [loops, testBodyLogic, layering] = addresses.value;
     const fixtures = createSettingsFixtures({ loops, testBodyLogic, layering });
-    const grownChecks = [...fixtures.settingsCatalogue.checks, fixtures.rebindingLayering];
+    const grown = {
+      ...fixtures.settingsCatalogue,
+      checks: [...fixtures.settingsCatalogue.checks, fixtures.rebindingLayering],
+    };
+
+    const grownCatalogues: readonly RuleSetCatalogue[] = [{ ruleSet: "hone", catalogue: grown }];
 
     const choices = createNamedCheckChoices({
-      catalogues: [
-        { ruleSet: "hone", catalogue: { ...fixtures.settingsCatalogue, checks: grownChecks } },
-      ],
+      catalogues: grownCatalogues,
+      content: createRuleContent({ catalogues: grownCatalogues }),
       checks: [...LISTED_TEST_BODY, LISTED_LOOPS],
       checkSettings: [],
       forfeitureOverrides: [],
     });
 
-    expect(choices).toEqual({
-      outcome: "ok",
-      value: {
+    assert(choices.outcome === "ok");
+    const { content, ...chosen } = choices.value;
+    expect({ chosen, catalogue: content.catalogue }).toEqual({
+      chosen: {
         checks: [
           {
             address: LISTED_TEST_BODY[0].address,
@@ -391,6 +421,7 @@ describe("createNamedCheckChoices", () => {
         ],
         available: [fixtures.rebindingLayering],
       },
+      catalogue: grown,
     });
   });
 
@@ -519,6 +550,7 @@ describe("createNamedCheckChoices", () => {
 
     const choices = createNamedCheckChoices({
       catalogues: fixtures.catalogues,
+      content: createRuleContent({ catalogues: fixtures.catalogues }),
       checks,
       checkSettings,
       forfeitureOverrides: [],
@@ -539,19 +571,33 @@ describe("createNamedCheckChoices", () => {
 
     const choices = createNamedCheckChoices({
       catalogues: fixtures.catalogues,
+      content: createRuleContent({ catalogues: fixtures.catalogues }),
       checks: LISTED_TEST_BODY,
       checkSettings: [],
       forfeitureOverrides: [{ address: second.address, forfeiture: "no-new-findings" }],
     });
 
-    expect(choices).toMatchObject({
-      outcome: "ok",
-      value: {
-        checks: [
-          { address: first.address, choice: { state: "run" } },
-          { address: second.address, choice: { state: "run", forfeiture: "no-new-findings" } },
-        ],
-      },
+    assert(choices.outcome === "ok");
+    const { checks, available } = choices.value;
+    expect({ checks, available }).toEqual({
+      checks: [
+        {
+          address: first.address,
+          check: fixtures.loopKeywordTestBody,
+          choice: { state: "run", mechanism: "walker", settings: undefined },
+        },
+        {
+          address: second.address,
+          check: fixtures.rebindingTestBody,
+          choice: {
+            state: "run",
+            mechanism: "walker",
+            settings: undefined,
+            forfeiture: "no-new-findings",
+          },
+        },
+      ],
+      available: [fixtures.loopKeywordLoops],
     });
   });
 
@@ -616,6 +662,7 @@ describe("createNamedCheckChoices", () => {
 
     const choices = createNamedCheckChoices({
       catalogues: fixtures.catalogues,
+      content: createRuleContent({ catalogues: fixtures.catalogues }),
       checks,
       checkSettings: [],
       forfeitureOverrides,
@@ -641,6 +688,7 @@ describe("createNamedCheckChoices", () => {
 
     const choices = createNamedCheckChoices({
       catalogues: fixtures.catalogues,
+      content: createRuleContent({ catalogues: fixtures.catalogues }),
       checks,
       checkSettings: [],
       forfeitureOverrides: [],

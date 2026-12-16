@@ -5,7 +5,7 @@ import type {
 } from "../../finding/governance.ts";
 import type { CheckEngines, HeldCheck, RuleContent } from "../../language-layer/rule-content.ts";
 import { SPECIFICS, type Specific } from "../../language-layer/specifics.ts";
-import type { Check, SymptomCatalogue } from "../../language-layer/symptom-catalogue.ts";
+import type { Check } from "../../language-layer/symptom-catalogue.ts";
 import { exclusionOf } from "../../repository/exclusion.ts";
 import type { RepoPath } from "../../repository/repo-path-types.ts";
 import type { TouchedSet } from "../../repository/touched-set.ts";
@@ -106,8 +106,7 @@ export type UnreportedBinding = {
 export type UnjudgedRecord = { readonly placed: PlacedRecord; readonly cause: UnjudgedCause };
 
 type Catalogued = {
-  readonly catalogue: SymptomCatalogue;
-  readonly content: Pick<RuleContent, "symptom">;
+  readonly content: Pick<RuleContent, "symptom" | "catalogue">;
   readonly engines: CheckEngines<HeldCheck<"recipes">>;
 };
 
@@ -166,29 +165,27 @@ type Holders = {
 };
 
 const mapSitesToHolders = (
-  request: Pick<Catalogued, "catalogue" | "content"> & {
+  request: Pick<Catalogued, "content"> & {
     readonly byPlace: RecordsByPlace;
     readonly sites: readonly Site<HeldCheck<"recipes">>[];
   },
 ): Holders => {
-  const { catalogue, content } = request;
+  const { content } = request;
   const sites = request.sites.map((site) => createResolvedSite({ site }));
   const reaching = recordsReachingSites({ byPlace: request.byPlace, sites });
   return {
     holders: reaching.filter((placed) =>
-      sites.some(
-        (site) => holdsAt({ catalogue, content, record: placed.record, site }) === "holds",
-      ),
+      sites.some((site) => holdsAt({ content, record: placed.record, site }) === "holds"),
     ),
     lacking: reaching.flatMap((placed) => {
       const lacking = sites.flatMap((site) =>
-        mapSiteToLackingSpecifics({ catalogue, content, record: placed.record, site }),
+        mapSiteToLackingSpecifics({ content, record: placed.record, site }),
       );
       return lacking.length === 0 ? [] : [{ placed, lacking }];
     }),
     unreported: reaching.flatMap((placed) => {
       const unreported = sites.flatMap((site) =>
-        mapSiteToUnreportedSpecifics({ catalogue, content, record: placed.record, site }),
+        mapSiteToUnreportedSpecifics({ content, record: placed.record, site }),
       );
       return unreported.length === 0 ? [] : [{ placed, unreported }];
     }),
@@ -336,7 +333,6 @@ const nativeHoldings = (
       holders: mapSitesToHolders({
         byPlace: request.byPlace,
         sites: nativeSitesOf({ exception, run, engines: request.engines }),
-        catalogue: request.catalogue,
         content: request.content,
       }).holders,
     })),
@@ -473,7 +469,6 @@ const findingHoldings = (
     ...mapSitesToHolders({
       byPlace: request.byPlace,
       sites: findingSitesOf({ finding, engines: request.engines }),
-      catalogue: request.catalogue,
       content: request.content,
     }),
   }));

@@ -1,15 +1,9 @@
 import { assert, describe, expect, it } from "vitest";
 
 import { createRuleContent } from "../../../../../domain/language-layer/rule-content.ts";
-import type {
-  Check,
-  RecordKind,
-  Symptom,
-  SymptomCatalogue,
-} from "../../../../../domain/language-layer/symptom-catalogue.ts";
+import type { Check } from "../../../../../domain/language-layer/symptom-catalogue.ts";
 import { holdsAt } from "../../../../../domain/records/answering/record-reach.ts";
 import { CHANGED_FILES_WITHOUT_BASE } from "../../../../../domain/repository/changed-files.ts";
-import { TOOL_RULE_SET } from "../../../../../domain/rule-set/clause-address.ts";
 import type { CheckBinding } from "../../../../../domain/runner/check-binding.ts";
 import { DEFAULT_TEST_FILES } from "../../../../../domain/settings/test-files.ts";
 import { FIRST_EDITION } from "../../../../content-files/edition.ts";
@@ -24,7 +18,6 @@ import { check } from "./throws-in-production.ts";
 
 const SOURCE_FILE = repoPathSchema.parse("src/read-order.ts");
 const ADAPTER_FILE = repoPathSchema.parse("src/adapters/legacy-api.ts");
-const TEST_FILE = repoPathSchema.parse("src/read-order.test.ts");
 const BINDING: CheckBinding = {
   address: "throw-between-our-units#throw-statement",
   ruleSet: "hone",
@@ -43,40 +36,6 @@ const parsed = await loadParsePort({
   }),
 });
 
-const DEBT: RecordKind = {
-  name: "debt",
-  title: "Debt",
-  phrase: "debt",
-  todaysFormat: "file-carve-out",
-};
-const LOCATION: RecordKind = {
-  name: "authorised-location",
-  title: "Authorised location",
-  phrase: "an authorised location",
-  todaysFormat: "authorised-location",
-};
-const SYMPTOM: Symptom = {
-  ruleSet: "hone",
-  name: "throw-between-our-units",
-  title: "Throw between our units",
-  seen: "A production unit throws at its caller.",
-  mayIndicate: [],
-  breachUsuallySits: "in the unit",
-  recipes: [],
-  correctUses: [],
-};
-const CATALOGUE: SymptomCatalogue = {
-  principles: [],
-  rules: [],
-  cases: [],
-  recipes: [],
-  recordKinds: [DEBT, LOCATION],
-  symptoms: [SYMPTOM],
-  clauses: [],
-  checks: [],
-  namedBans: [],
-};
-
 describe("throws in production", () => {
   it("reports a production throw at the keyword", () => {
     const source = "function readOrder() {\n  throw new Error('missing order');\n}";
@@ -93,6 +52,7 @@ describe("throws in production", () => {
       syntaxApi: parsed.value.syntaxApi,
     });
     assert(prepared.outcome === "ok");
+
     const observed = observeWalkerFile({
       file: { file: SOURCE_FILE, readText: () => ({ outcome: "ok", value: source }) },
       pieces: [
@@ -106,6 +66,7 @@ describe("throws in production", () => {
       parse: parsed.value,
       escapes: [],
     });
+
     assert(observed.outcome === "ok");
     expect(observed.value.hits).toEqual([
       {
@@ -132,6 +93,7 @@ describe("throws in production", () => {
       syntaxApi: parsed.value.syntaxApi,
     });
     assert(prepared.outcome === "ok");
+
     const observed = observeWalkerFile({
       file: { file: SOURCE_FILE, readText: () => ({ outcome: "ok", value: source }) },
       pieces: [
@@ -145,6 +107,7 @@ describe("throws in production", () => {
       parse: parsed.value,
       escapes: [],
     });
+
     assert(observed.outcome === "ok");
     expect(observed.value.hits).toEqual([]);
   });
@@ -165,6 +128,7 @@ describe("throws in production", () => {
       syntaxApi: parsed.value.syntaxApi,
     });
     assert(prepared.outcome === "ok");
+
     const observed = observeWalkerFile({
       file: { file: SOURCE_FILE, readText: () => ({ outcome: "ok", value: source }) },
       pieces: [
@@ -178,6 +142,7 @@ describe("throws in production", () => {
       parse: parsed.value,
       escapes: [],
     });
+
     assert(observed.outcome === "ok");
     expect(observed.value.hits).toEqual([
       {
@@ -191,12 +156,13 @@ describe("throws in production", () => {
   });
 
   it("reports a throw in a test file it is handed", () => {
+    const testFile = repoPathSchema.parse("src/read-order.test.ts");
     const source = "throw new Error('test setup');";
     assert(parsed.outcome === "ok");
     const prepared = check.createCheck({
       bindings: [BINDING],
       repository: {
-        files: [TEST_FILE],
+        files: [testFile],
         readPresence: () => "present",
         disk: textsDisk({ root: "/repo", texts: {} }),
         testFiles: DEFAULT_TEST_FILES,
@@ -205,8 +171,9 @@ describe("throws in production", () => {
       syntaxApi: parsed.value.syntaxApi,
     });
     assert(prepared.outcome === "ok");
+
     const observed = observeWalkerFile({
-      file: { file: TEST_FILE, readText: () => ({ outcome: "ok", value: source }) },
+      file: { file: testFile, readText: () => ({ outcome: "ok", value: source }) },
       pieces: [
         {
           modulePath:
@@ -218,10 +185,11 @@ describe("throws in production", () => {
       parse: parsed.value,
       escapes: [],
     });
+
     assert(observed.outcome === "ok");
     expect(observed.value.hits).toEqual([
       {
-        file: TEST_FILE,
+        file: testFile,
         check: BINDING.address,
         anchor: { line: 1, column: 0 },
         snippet: "throw new Error('test setup');",
@@ -244,6 +212,7 @@ describe("throws in production", () => {
       syntaxApi: parsed.value.syntaxApi,
     });
     assert(prepared.outcome === "ok");
+
     const observed = observeWalkerFile({
       file: { file: SOURCE_FILE, readText: () => ({ outcome: "ok", value: source }) },
       pieces: [
@@ -257,6 +226,7 @@ describe("throws in production", () => {
       parse: parsed.value,
       escapes: [],
     });
+
     assert(observed.outcome === "ok");
     expect(observed.value.hits).toEqual([]);
   });
@@ -276,6 +246,7 @@ describe("throws in production", () => {
       syntaxApi: parsed.value.syntaxApi,
     });
     assert(prepared.outcome === "ok");
+
     const observed = observeWalkerFile({
       file: { file: ADAPTER_FILE, readText: () => ({ outcome: "ok", value: source }) },
       pieces: [
@@ -289,6 +260,7 @@ describe("throws in production", () => {
       parse: parsed.value,
       escapes: [],
     });
+
     assert(observed.outcome === "ok");
     expect(observed.value.hits).toEqual([
       {
@@ -309,9 +281,7 @@ describe("throws in production", () => {
       forms: [],
       findingSpecifics: [],
     };
-    const content = createRuleContent({
-      catalogues: [{ ruleSet: TOOL_RULE_SET, catalogue: CATALOGUE }],
-    });
+    const content = createRuleContent({ catalogues: [] });
 
     const holding = holdsAt({
       record: {
@@ -333,7 +303,6 @@ describe("throws in production", () => {
         check: throwStatement,
         specifics: {},
       },
-      catalogue: CATALOGUE,
       content,
     });
 

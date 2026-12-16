@@ -28,6 +28,7 @@ import type {
 import type { VersionOneCommandPorts } from "../../application/ports/version-one-command-request.ts";
 import type { NamedSettingsReading } from "../../application/run/settings/read-settings.ts";
 import { createCatalogueName } from "../../domain/language-layer/catalogue-name.ts";
+import { createRuleContent } from "../../domain/language-layer/rule-content.ts";
 import type {
   Check,
   Symptom,
@@ -207,6 +208,10 @@ const FOUND_TREE_CATALOGUE: SymptomCatalogue = {
   checks: [],
 };
 
+const FOUND_TREE_CONTENT = createRuleContent({
+  catalogues: [{ ruleSet: TOOL_RULE_SET, catalogue: FOUND_TREE_CATALOGUE }],
+});
+
 const FOUND_TREE_SETTINGS: NamedSettingsReading = {
   available: [],
   selection: {
@@ -221,6 +226,7 @@ const FOUND_TREE_SETTINGS: NamedSettingsReading = {
   eslintProjectionKind: "mjs",
   target: undefined,
   conventions: DEFAULT_CONVENTIONS,
+  content: FOUND_TREE_CONTENT,
   notes: [],
 };
 
@@ -270,108 +276,6 @@ const createUnmatchedExcludeReach = (excluded: RepoPath): FoundTreeReach => ({
         fixtureFiles: [],
       },
     }),
-  },
-  recordsSourceFor: EMPTY_TREE_REACH.recordsSourceFor,
-});
-
-const LOOP_ADDRESS = "loop-keyword#for-statements";
-
-const LOOP_KEYWORD: Symptom = {
-  ruleSet: TOOL_RULE_SET,
-  name: "loop-keyword",
-  title: "Loop keyword",
-  seen: "`for` or `while`.",
-  mayIndicate: [],
-  breachUsuallySits: "in the unit",
-  recipes: [],
-  correctUses: [],
-};
-
-const LOOP_CHECK: Check = {
-  name: "for-statements",
-  symptom: LOOP_KEYWORD,
-  page: "loop-keyword/for-statements.md",
-  engines: [{ name: "walker" }],
-  forms: [],
-  findingSpecifics: [],
-};
-
-const NO_RECORDS = {
-  records: [],
-  refused: [],
-  notes: [],
-  base: { measured: "yes", placements: [] },
-} as const;
-
-const createLoopSettings = (edition: Edition): NamedSettingsReading => ({
-  ...FOUND_TREE_SETTINGS,
-  selection: {
-    ...FOUND_TREE_SETTINGS.selection,
-    selected: [
-      {
-        address: { ruleSet: TOOL_RULE_SET, check: LOOP_ADDRESS },
-        check: LOOP_CHECK,
-        exceptions: "allowed",
-        binding: {
-          address: LOOP_ADDRESS,
-          ruleSet: TOOL_RULE_SET,
-          engine: "walker",
-          pieceRoot: "/install/loop",
-          settings: {},
-          checkSettings: {},
-          anchor: { kind: "file" },
-          edition,
-        },
-        editions: { declared: [edition], default: edition, latest: edition },
-      },
-    ],
-  },
-});
-
-const createLoopRun = (loopFile: RepoPath): NamedEngineRun => ({
-  mechanism: "walker",
-  hits: [
-    {
-      check: LOOP_ADDRESS,
-      file: loopFile,
-      ruleSet: TOOL_RULE_SET,
-      anchor: { line: 1, column: 0 },
-      snippet: "for",
-    },
-  ],
-  nativeExceptions: [],
-  coverableKinds: [],
-  projection: "none",
-  coverage: { kind: "scoped", candidateFiles: [loopFile], inapplicable: [] },
-  comparedOutputs: [],
-  slices: [],
-  measured: [{ check: LOOP_ADDRESS, file: loopFile, ruleSet: TOOL_RULE_SET }],
-  nestedConfigurations: [],
-  unprojectedFolders: [],
-  misnamedRuleIds: [],
-});
-
-const createLoopReach = (request: {
-  readonly edition: Edition;
-  readonly loopFile: RepoPath;
-}): FoundTreeReach => ({
-  stages: {
-    ...EMPTY_TREE_REACH.stages,
-    catalogue: () => ({
-      outcome: "ok",
-      value: { ...FOUND_TREE_CATALOGUE, symptoms: [LOOP_KEYWORD], checks: [LOOP_CHECK] },
-    }),
-    settings: () => ({ outcome: "ok", value: createLoopSettings(request.edition) }),
-    tree: () => ({
-      outcome: "ok",
-      value: {
-        tree: { tracked: [request.loopFile], unchecked: [], declaredConfigRoots: [] },
-        unmatchedExcludes: [],
-        nestedRepositories: [],
-        fixtureFiles: [],
-      },
-    }),
-    engines: () => Promise.resolve({ outcome: "ok", value: [createLoopRun(request.loopFile)] }),
   },
   recordsSourceFor: EMPTY_TREE_REACH.recordsSourceFor,
 });
@@ -445,10 +349,11 @@ const createTeamLayout = (request: {
   versionOneFiles: [request.team.versionOneFile],
 });
 
-const createUnpiecedLayout = (request: {
+const createConsoleLayout = (request: {
   readonly acme: RuleSetName;
   readonly team: Parameters<typeof createTeamLayout>[0]["team"];
   readonly console: ClauseAddress;
+  readonly pieces: VersionOneTeamLayout["clauses"][number]["pieces"];
 }): VersionOneTeamLayout => ({
   ...createTeamLayout(request),
   clauses: [
@@ -459,43 +364,7 @@ const createUnpiecedLayout = (request: {
       anchor: { kind: "file" },
       exceptions: "allowed",
       cases: { flag: [], allow: [] },
-      pieces: [],
-    },
-  ],
-});
-
-const createPiecedLayout = (request: {
-  readonly acme: RuleSetName;
-  readonly team: Parameters<typeof createTeamLayout>[0]["team"];
-  readonly console: ClauseAddress;
-  readonly edition: Edition;
-  readonly pieceFolder: RepoPath;
-  readonly pieceModule: RepoPath;
-}): VersionOneTeamLayout => ({
-  ...createUnpiecedLayout(request),
-  clauses: [
-    {
-      clause: request.console,
-      naming: { naming: "unnamed" },
-      summary: "no direct console output",
-      anchor: { kind: "file" },
-      exceptions: "allowed",
-      cases: { flag: [], allow: [] },
-      pieces: [
-        {
-          mechanism: "walker",
-          settings: { module: "console.ts" },
-          checkSettings: {},
-          editions: {
-            declared: [request.edition],
-            default: request.edition,
-            latest: request.edition,
-          },
-          folder: request.pieceFolder,
-          module: request.pieceModule,
-          files: [{ file: request.pieceModule, text: "export const check = {};\n" }],
-        },
-      ],
+      pieces: request.pieces,
     },
   ],
 });
@@ -671,8 +540,8 @@ describe("runUpgrade", () => {
     assert(acme.outcome === "ok");
     const consoleClause = createClauseAddress("acme/ACME-1#console-calls");
     assert(consoleClause.outcome === "ok");
-    const firstEdition = createEdition("1");
-    assert(firstEdition.outcome === "ok");
+    const edition = createEdition("1");
+    assert(edition.outcome === "ok");
     const team = everyOk({ entries: TEAM_FILES, resolve: createRepoPath });
     assert(team.outcome === "ok");
     const [folder, names, versionOneFile] = team.value;
@@ -682,13 +551,21 @@ describe("runUpgrade", () => {
     });
     assert(piece.outcome === "ok");
     const [pieceFolder, pieceModule] = piece.value;
-    const piecedLayout = createPiecedLayout({
+    const piecedLayout = createConsoleLayout({
       acme: acme.value,
       team: { folder, names, versionOneFile },
       console: consoleClause.value,
-      edition: firstEdition.value,
-      pieceFolder,
-      pieceModule,
+      pieces: [
+        {
+          mechanism: "walker",
+          settings: {},
+          checkSettings: {},
+          editions: { declared: [edition.value], default: edition.value, latest: edition.value },
+          folder: pieceFolder,
+          module: pieceModule,
+          files: [],
+        },
+      ],
     });
     const proofOf = vi.fn<UpgradeInput["proofOf"]>();
 
@@ -735,10 +612,11 @@ describe("runUpgrade", () => {
         versionOneTeamLayoutsOf: () => ({
           outcome: "ok",
           value: [
-            createUnpiecedLayout({
+            createConsoleLayout({
               acme: acme.value,
               team: { folder, names, versionOneFile },
               console: consoleClause.value,
+              pieces: [],
             }),
           ],
         }),
@@ -1279,60 +1157,10 @@ describe("runUpgrade", () => {
       }),
     );
 
-    expect(proofOf).toHaveBeenCalledExactlyOnceWith(
-      expect.objectContaining({ recordsFolder: "config/records" }),
-    );
-  });
+    const [[handed]] = proofOf.mock.calls;
 
-  it("records debt through the record commands in the records folder it is given", async () => {
-    const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
-    assert(roots.outcome === "ok");
-    const [repoRoot, installRoot] = roots.value;
-    const files = everyOk({
-      entries: [
-        "config/records",
-        "hone.config.json",
-        "disciplines.eslint.mjs",
-        "vendor",
-        "disciplines.json",
-      ] as const,
-      resolve: createRepoPath,
-    });
-    assert(files.outcome === "ok");
-    const [recordsFolder, settingsFile, projectionFile, vendor, versionOneSettings] = files.value;
-    const loopFile = createRepoPath("src/loop.ts");
-    assert(loopFile.outcome === "ok");
-    const edition = createEdition("1");
-    assert(edition.outcome === "ok");
-    const documentsWithAdded = vi
-      .fn<UpgradePorts["recordsEditor"]["documentsWithAdded"]>()
-      .mockReturnValue({ outcome: "ok", value: [] });
-    const proofOf = vi.fn<UpgradeInput["proofOf"]>().mockResolvedValue(PROOF_CARRIED);
-    const input = createUpgradeInput({
-      located: { repoRoot, installRoot },
-      paths: { recordsFolder, settingsFile, projectionFile, vendor, versionOneSettings },
-      ports: {
-        ...PORTS,
-        recordsReader: { recordsReadingOf: () => ({ outcome: "ok", value: NO_RECORDS }) },
-        recordsEditor: {
-          ...PORTS.recordsEditor,
-          documentsWithAdded,
-          documentsWithRepointed: () => ({ outcome: "ok", value: [] }),
-          mapRecountsToDocuments: () => ({ outcome: "ok", value: [] }),
-        },
-      },
-      foundTreeReach: () => createLoopReach({ edition: edition.value, loopFile: loopFile.value }),
-      proofOf,
-    });
-
-    await runUpgrade(input);
-    const [[proof]] = proofOf.mock.calls;
-
-    await proof.recordCommands.recordDebt({ written: [] });
-
-    expect(documentsWithAdded.mock.calls).toMatchObject([
-      [{ additions: [{ file: "config/records/debt/loop-keyword.json" }] }],
-    ]);
+    expect(proofOf).toHaveBeenCalledTimes(1);
+    expect(handed.recordsFolder).toBe("config/records");
   });
 
   it("fails the record commands' projection with the found tree's own load failure", async () => {
@@ -1591,44 +1419,13 @@ describe("runUpgrade", () => {
   });
 });
 
-const HONE_CHECK_CATALOGUE: RuleSetCatalogue = {
-  ruleSet: "hone",
+const createCatalogue = (ruleSet: RuleSetCatalogue["ruleSet"]): RuleSetCatalogue => ({
+  ruleSet,
   catalogue: {
-    principles: [],
-    rules: [],
-    cases: [],
-    recipes: [],
-    recordKinds: [],
-    symptoms: [],
-    clauses: [],
-    namedBans: [],
+    ...FOUND_TREE_CATALOGUE,
     checks: [
       {
-        symptom: { ruleSet: "hone", name: "direct-console" },
-        name: "console-calls",
-        page: "direct-console/console-calls.md",
-        forms: [],
-        findingSpecifics: [],
-        engines: [],
-      },
-    ],
-  },
-};
-
-const createTeamCheckCatalogue = (acme: RuleSetName): RuleSetCatalogue => ({
-  ruleSet: { name: acme },
-  catalogue: {
-    principles: [],
-    rules: [],
-    cases: [],
-    recipes: [],
-    recordKinds: [],
-    symptoms: [],
-    clauses: [],
-    namedBans: [],
-    checks: [
-      {
-        symptom: { ruleSet: { name: acme }, name: "direct-console" },
+        symptom: { ruleSet, name: "direct-console" },
         name: "console-calls",
         page: "direct-console/console-calls.md",
         forms: [],
@@ -1815,7 +1612,7 @@ describe("what the upgrade takes from Hone's own catalogue", () => {
       createUpgradeInput({
         located: { repoRoot, installRoot },
         paths: { recordsFolder, settingsFile, projectionFile, vendor, versionOneSettings },
-        catalogues: () => ({ outcome: "ok", value: [HONE_CHECK_CATALOGUE] }),
+        catalogues: () => ({ outcome: "ok", value: [createCatalogue("hone")] }),
         versionOneTeamLayoutsOf: () => ({ outcome: "ok", value: [layout] }),
       }),
     );
@@ -1877,7 +1674,7 @@ describe("what the upgrade takes from Hone's own catalogue", () => {
       createUpgradeInput({
         located: { repoRoot, installRoot },
         paths: { recordsFolder, settingsFile, projectionFile, vendor, versionOneSettings },
-        catalogues: () => ({ outcome: "ok", value: [createTeamCheckCatalogue(acme.value)] }),
+        catalogues: () => ({ outcome: "ok", value: [createCatalogue({ name: acme.value })] }),
         versionOneTeamLayoutsOf: () => ({ outcome: "ok", value: [layout] }),
       }),
     );
@@ -1893,6 +1690,169 @@ describe("what the upgrade takes from Hone's own catalogue", () => {
           removedByVersionOne: [],
         },
       },
+    });
+  });
+});
+
+describe("the debt the record commands record", () => {
+  const LOOP_ADDRESS = "loop-keyword#for-statements";
+
+  const LOOP_KEYWORD: Symptom = {
+    ruleSet: TOOL_RULE_SET,
+    name: "loop-keyword",
+    title: "Loop keyword",
+    seen: "`for` or `while`.",
+    mayIndicate: [],
+    breachUsuallySits: "in the unit",
+    recipes: [],
+    correctUses: [],
+  };
+
+  const LOOP_CHECK: Check = {
+    name: "for-statements",
+    symptom: LOOP_KEYWORD,
+    page: "loop-keyword/for-statements.md",
+    engines: [{ name: "walker" }],
+    forms: [],
+    findingSpecifics: [],
+  };
+
+  const LOOP_FOUND_TREE_CATALOGUE: SymptomCatalogue = {
+    ...FOUND_TREE_CATALOGUE,
+    symptoms: [LOOP_KEYWORD],
+    checks: [LOOP_CHECK],
+  };
+
+  const LOOP_FOUND_TREE_CONTENT = createRuleContent({
+    catalogues: [{ ruleSet: TOOL_RULE_SET, catalogue: LOOP_FOUND_TREE_CATALOGUE }],
+  });
+
+  const createLoopSettings = (edition: Edition): NamedSettingsReading => ({
+    ...FOUND_TREE_SETTINGS,
+    content: LOOP_FOUND_TREE_CONTENT,
+    selection: {
+      ...FOUND_TREE_SETTINGS.selection,
+      selected: [
+        {
+          address: { ruleSet: TOOL_RULE_SET, check: LOOP_ADDRESS },
+          check: LOOP_CHECK,
+          exceptions: "allowed",
+          binding: {
+            address: LOOP_ADDRESS,
+            ruleSet: TOOL_RULE_SET,
+            engine: "walker",
+            pieceRoot: "/install/loop",
+            settings: {},
+            checkSettings: {},
+            anchor: { kind: "file" },
+            edition,
+          },
+          editions: { declared: [edition], default: edition, latest: edition },
+        },
+      ],
+    },
+  });
+
+  const createLoopRun = (loopFile: RepoPath): NamedEngineRun => ({
+    mechanism: "walker",
+    hits: [
+      {
+        check: LOOP_ADDRESS,
+        file: loopFile,
+        ruleSet: TOOL_RULE_SET,
+        anchor: { line: 1, column: 0 },
+        snippet: "for",
+      },
+    ],
+    nativeExceptions: [],
+    coverableKinds: [],
+    projection: "none",
+    coverage: { kind: "scoped", candidateFiles: [loopFile], inapplicable: [] },
+    comparedOutputs: [],
+    slices: [],
+    measured: [{ check: LOOP_ADDRESS, file: loopFile, ruleSet: TOOL_RULE_SET }],
+    nestedConfigurations: [],
+    unprojectedFolders: [],
+    misnamedRuleIds: [],
+  });
+
+  const createLoopReach = (request: {
+    readonly edition: Edition;
+    readonly loopFile: RepoPath;
+  }): FoundTreeReach => ({
+    stages: {
+      ...EMPTY_TREE_REACH.stages,
+      catalogue: () => ({
+        outcome: "ok",
+        value: LOOP_FOUND_TREE_CATALOGUE,
+      }),
+      settings: () => ({ outcome: "ok", value: createLoopSettings(request.edition) }),
+      tree: () => ({
+        outcome: "ok",
+        value: {
+          tree: { tracked: [request.loopFile], unchecked: [], declaredConfigRoots: [] },
+          unmatchedExcludes: [],
+          nestedRepositories: [],
+          fixtureFiles: [],
+        },
+      }),
+      engines: () => Promise.resolve({ outcome: "ok", value: [createLoopRun(request.loopFile)] }),
+    },
+    recordsSourceFor: EMPTY_TREE_REACH.recordsSourceFor,
+  });
+
+  it("records debt through the record commands in the records folder it is given", async () => {
+    const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
+    assert(roots.outcome === "ok");
+    const [repoRoot, installRoot] = roots.value;
+    const files = everyOk({
+      entries: [
+        "config/records",
+        "hone.config.json",
+        "disciplines.eslint.mjs",
+        "vendor",
+        "disciplines.json",
+      ] as const,
+      resolve: createRepoPath,
+    });
+    assert(files.outcome === "ok");
+    const [recordsFolder, settingsFile, projectionFile, vendor, versionOneSettings] = files.value;
+    const loopFile = createRepoPath("src/loop.ts");
+    assert(loopFile.outcome === "ok");
+    const edition = createEdition("1");
+    assert(edition.outcome === "ok");
+    const documentsWithAdded = vi
+      .fn<UpgradePorts["recordsEditor"]["documentsWithAdded"]>()
+      .mockReturnValue({ outcome: "ok", value: [] });
+    const proofOf = vi.fn<UpgradeInput["proofOf"]>().mockResolvedValue(PROOF_CARRIED);
+    const input = createUpgradeInput({
+      located: { repoRoot, installRoot },
+      paths: { recordsFolder, settingsFile, projectionFile, vendor, versionOneSettings },
+      ports: {
+        ...PORTS,
+        recordsEditor: {
+          ...PORTS.recordsEditor,
+          documentsWithAdded,
+          documentsWithRepointed: () => ({ outcome: "ok", value: [] }),
+          mapRecountsToDocuments: () => ({ outcome: "ok", value: [] }),
+        },
+      },
+      foundTreeReach: () => createLoopReach({ edition: edition.value, loopFile: loopFile.value }),
+      proofOf,
+    });
+
+    await runUpgrade(input);
+    const [[proof]] = proofOf.mock.calls;
+    await proof.recordCommands.recordDebt({ written: [] });
+
+    expect(documentsWithAdded).toHaveBeenCalledExactlyOnceWith({
+      documents: [],
+      additions: [
+        {
+          file: "config/records/debt/loop-keyword.json",
+          entry: { answers: "loop-keyword#for-statements", file: "src/loop.ts", findings: 1 },
+        },
+      ],
     });
   });
 });

@@ -12,11 +12,6 @@ import {
   checkNamesOf,
 } from "../../../domain/language-layer/check-address-text.ts";
 import {
-  type ClauseChecks,
-  createClauseChecks,
-  mapClauseToChecks,
-} from "../../../domain/language-layer/clause-checks.ts";
-import {
   createUnowedPointFault,
   findOwedPoint,
   type OwedPoint,
@@ -800,14 +795,11 @@ const checkOf = (request: Checking & { readonly wire: CheckWire }): Resolution<C
     : sightedCheckOf({ wire, symptom: symptom.value, clause: clause.value });
 };
 
-const uncheckedSightingsOf = (request: {
+const listUncheckedSightings = (request: {
   readonly clause: CataloguedClause;
-  readonly clauseChecks: ClauseChecks<CheckContent>;
+  readonly content: Pick<RuleContent, "checksOfClause">;
 }): readonly string[] => {
-  const checked = mapClauseToChecks({
-    clauseChecks: request.clauseChecks,
-    clause: request.clause.clause,
-  });
+  const checked = request.content.checksOfClause(request.clause.clause);
   return checked.length === 0
     ? []
     : sightedNamesOf(request)
@@ -818,19 +810,10 @@ const uncheckedSightingsOf = (request: {
         );
 };
 
-const resolvedChecksOf = (
+const resolveChecks = (
   request: Checking & { readonly wires: readonly CheckWire[] },
-): Resolution<readonly CheckContent[]> => {
-  const checks = allResolved(request.wires.map((wire) => checkOf({ ...request, wire })));
-  if (checks.outcome === "failed") {
-    return checks;
-  }
-  const clauseChecks = createClauseChecks({ catalogues: [{ checks: checks.value }] });
-  const unchecked = request.clauses.flatMap((clause) =>
-    uncheckedSightingsOf({ clause, clauseChecks }),
-  );
-  return unchecked.length > 0 ? { outcome: "failed", error: unchecked } : checks;
-};
+): Resolution<readonly CheckContent[]> =>
+  allResolved(request.wires.map((wire) => checkOf({ ...request, wire })));
 
 const mapExampleFaultToText = (request: { readonly fault: ExampleFault }): string => {
   const { fault } = request;
@@ -909,7 +892,7 @@ const listExampleFaults = (request: {
   });
 };
 
-const catalogueOf = (request: {
+const createCatalogue = (request: {
   readonly file: CatalogueFile;
   readonly ruleSet: RuleSetIdentity;
   readonly inheritedRecordKinds: readonly RecordKind[];
@@ -931,7 +914,7 @@ const catalogueOf = (request: {
   if (clauses.outcome === "failed") {
     return clauses;
   }
-  const checks = resolvedChecksOf({
+  const checks = resolveChecks({
     symptoms: symptoms.value,
     clauses: clauses.value,
     wires: request.file.checks,
@@ -939,40 +922,25 @@ const catalogueOf = (request: {
   if (checks.outcome === "failed") {
     return checks;
   }
-  const namedBans = request.file.namedBans.map(namedBanOf);
-  const chain = {
-    ...request,
-    pointable: definitions.value,
+  const catalogue: CatalogueContent = {
+    ...definitions.value,
     symptoms: symptoms.value,
-    content: createRuleContent({
-      catalogues: [
-        {
-          ruleSet: request.ruleSet,
-          catalogue: {
-            symptoms: symptoms.value,
-            checks: checks.value,
-            recipes: definitions.value.recipes,
-            cases: definitions.value.cases,
-            namedBans,
-          },
-        },
-      ],
-    }),
+    clauses: clauses.value,
+    checks: checks.value,
+    namedBans: request.file.namedBans.map(namedBanOf),
   };
+  const content = createRuleContent({ catalogues: [{ ruleSet: request.ruleSet, catalogue }] });
+  const unchecked = clauses.value.flatMap((clause) => listUncheckedSightings({ clause, content }));
+  if (unchecked.length > 0) {
+    return { outcome: "failed", error: unchecked };
+  }
+  const chain = { ...request, pointable: definitions.value, symptoms: symptoms.value, content };
   const chainFaults = [
     ...listBindingFaults(chain),
     ...listRecipeFaults(chain),
     ...listExampleFaults(chain),
   ];
-  return chainFaults.length > 0
-    ? { outcome: "failed", error: chainFaults }
-    : resolved({
-        ...definitions.value,
-        symptoms: symptoms.value,
-        clauses: clauses.value,
-        checks: checks.value,
-        namedBans,
-      });
+  return chainFaults.length > 0 ? { outcome: "failed", error: chainFaults } : resolved(catalogue);
 };
 
 const repeatsIn = (request: {
@@ -1075,7 +1043,7 @@ export const catalogueContentFromFile = (request: {
   if (repeats.length > 0) {
     return { outcome: "failed", error: refusalText({ faults: repeats }) };
   }
-  const catalogue = catalogueOf(request);
+  const catalogue = createCatalogue(request);
   return catalogue.outcome === "failed"
     ? { outcome: "failed", error: refusalText({ faults: catalogue.error }) }
     : catalogue;
@@ -1089,7 +1057,7 @@ export const catalogueContentOf = (request: {
   if (!parsed.success) {
     return { outcome: "failed", error: z.prettifyError(parsed.error) };
   }
-  const catalogue = catalogueOf({
+  const catalogue = createCatalogue({
     file: parsed.data,
     ruleSet: request.ruleSet,
     inheritedRecordKinds: [],

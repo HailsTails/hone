@@ -8,11 +8,6 @@
     },
     {
       "answers": "part-of-a-value-asserted#test-body",
-      "file": "delivery/adopter-repositories/hone-records-reader.integration.test.ts",
-      "findings": 2
-    },
-    {
-      "answers": "part-of-a-value-asserted#test-body",
       "file": "delivery/adopter-repositories/upgrade-command.integration.test.ts",
       "findings": 1
     },
@@ -98,33 +93,8 @@
     },
     {
       "answers": "part-of-a-value-asserted#test-body",
-      "file": "src/application/records/record-commands.test.ts",
-      "findings": 7
-    },
-    {
-      "answers": "part-of-a-value-asserted#test-body",
-      "file": "src/application/run/engines/named-engines-run.contract.test.ts",
-      "findings": 3
-    },
-    {
-      "answers": "part-of-a-value-asserted#test-body",
       "file": "src/application/run/engines/named-engines-run.test.ts",
       "findings": 4
-    },
-    {
-      "answers": "part-of-a-value-asserted#test-body",
-      "file": "src/application/run/run-report-of.test.ts",
-      "findings": 25
-    },
-    {
-      "answers": "part-of-a-value-asserted#test-body",
-      "file": "src/application/run/settings/read-settings.test.ts",
-      "findings": 11
-    },
-    {
-      "answers": "part-of-a-value-asserted#test-body",
-      "file": "src/application/run/version-two-run.test.ts",
-      "findings": 13
     },
     {
       "answers": "part-of-a-value-asserted#test-body",
@@ -153,48 +123,13 @@
     },
     {
       "answers": "part-of-a-value-asserted#test-body",
-      "file": "src/composition/check-command.test.ts",
-      "findings": 1
-    },
-    {
-      "answers": "part-of-a-value-asserted#test-body",
-      "file": "src/composition/commands.test.ts",
-      "findings": 4
-    },
-    {
-      "answers": "part-of-a-value-asserted#test-body",
-      "file": "src/composition/commands.version-two-project.test.ts",
-      "findings": 1
-    },
-    {
-      "answers": "part-of-a-value-asserted#test-body",
-      "file": "src/composition/installed-ports.test.ts",
-      "findings": 3
-    },
-    {
-      "answers": "part-of-a-value-asserted#test-body",
       "file": "src/composition/single-mechanism.integration.test.ts",
       "findings": 13
     },
     {
       "answers": "part-of-a-value-asserted#test-body",
-      "file": "src/composition/upgrade-command.test.ts",
-      "findings": 1
-    },
-    {
-      "answers": "part-of-a-value-asserted#test-body",
       "file": "src/composition/version-two-repository.test.ts",
       "findings": 2
-    },
-    {
-      "answers": "part-of-a-value-asserted#test-body",
-      "file": "src/composition/version-two-stages.test.ts",
-      "findings": 1
-    },
-    {
-      "answers": "part-of-a-value-asserted#test-body",
-      "file": "src/domain/records/answering/answering.test.ts",
-      "findings": 4
     },
     {
       "answers": "part-of-a-value-asserted#test-body",
@@ -210,11 +145,6 @@
       "answers": "part-of-a-value-asserted#test-body",
       "file": "src/domain/runner/checked-observations.test.ts",
       "findings": 1
-    },
-    {
-      "answers": "part-of-a-value-asserted#test-body",
-      "file": "src/domain/settings/check-choices.test.ts",
-      "findings": 5
     },
     {
       "answers": "part-of-a-value-asserted#test-body",
@@ -295,11 +225,6 @@
       "answers": "part-of-a-value-asserted#test-body",
       "file": "src/infrastructure/content-files/symptom-catalogues/shipped-catalogues.test.ts",
       "findings": 2
-    },
-    {
-      "answers": "part-of-a-value-asserted#test-body",
-      "file": "src/infrastructure/content-files/symptom-catalogues/symptom-catalogue-wire.test.ts",
-      "findings": 5
     },
     {
       "answers": "part-of-a-value-asserted#test-body",
@@ -748,16 +673,6 @@
     },
     {
       "answers": "part-of-a-value-asserted#test-body",
-      "file": "src/infrastructure/hone-records-folder/reading/record-resolution.test.ts",
-      "findings": 8
-    },
-    {
-      "answers": "part-of-a-value-asserted#test-body",
-      "file": "src/infrastructure/hone-records-folder/reading/records-reading.test.ts",
-      "findings": 8
-    },
-    {
-      "answers": "part-of-a-value-asserted#test-body",
       "file": "src/infrastructure/hone-records-folder/records-wire.test.ts",
       "findings": 21
     },
@@ -795,26 +710,6 @@
       "answers": "part-of-a-value-asserted#test-body",
       "file": "src/infrastructure/upgrade/version-one-rule-sets/held-discipline.test.ts",
       "findings": 1
-    },
-    {
-      "answers": "part-of-a-value-asserted#test-body",
-      "file": "src/operations/check/version-two-check-command.test.ts",
-      "findings": 6
-    },
-    {
-      "answers": "part-of-a-value-asserted#test-body",
-      "file": "src/operations/upgrade/record-commands.test.ts",
-      "findings": 1
-    },
-    {
-      "answers": "part-of-a-value-asserted#test-body",
-      "file": "src/operations/upgrade/run-upgrade-command.test.ts",
-      "findings": 2
-    },
-    {
-      "answers": "part-of-a-value-asserted#test-body",
-      "file": "src/operations/version-two-record-commands.test.ts",
-      "findings": 3
     },
     {
       "answers": "part-of-a-value-asserted#test-body",
