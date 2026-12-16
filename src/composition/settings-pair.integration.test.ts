@@ -163,46 +163,64 @@ const TRACKER_SETTINGS = { trackerPatterns: ["^\\(spec-\\d+\\)$"] };
 
 const CONFINED_SETTINGS = { confinedOutsideDependencies: ["uuid"] };
 
-const VERSION_ONE_BINDINGS = [
+const VERSION_ONE_BINDING_ROWS = [
   {
-    mechanism: "walker",
-    clause: { address: CLOCK_SOURCES, ...CLOCK_SOURCES_PIECE, clauseSettings: {} },
+    position: 0,
+    binding: {
+      mechanism: "walker",
+      clause: { address: CLOCK_SOURCES, ...CLOCK_SOURCES_PIECE, clauseSettings: {} },
+    },
   },
   {
-    mechanism: "walker",
-    clause: { address: CAST_EXPRESSIONS, ...CAST_EXPRESSIONS_PIECE, clauseSettings: {} },
+    position: 1,
+    binding: {
+      mechanism: "walker",
+      clause: { address: CAST_EXPRESSIONS, ...CAST_EXPRESSIONS_PIECE, clauseSettings: {} },
+    },
   },
   {
-    mechanism: "eslint",
-    clause: {
-      address: NON_NULL_ASSERTIONS,
-      ...NON_NULL_ASSERTIONS_PIECE,
-      settings: {
-        ...NON_NULL_ASSERTIONS_PIECE.settings,
-        authoredCheck: "claimed-type#non-null-assertions",
+    position: 2,
+    binding: {
+      mechanism: "eslint",
+      clause: {
+        address: NON_NULL_ASSERTIONS,
+        ...NON_NULL_ASSERTIONS_PIECE,
+        settings: {
+          ...NON_NULL_ASSERTIONS_PIECE.settings,
+          authoredCheck: "claimed-type#non-null-assertions",
+        },
+        clauseSettings: {},
       },
-      clauseSettings: {},
     },
   },
   {
-    mechanism: "walker",
-    clause: {
-      address: COMMENTS_DIRECTIVES,
-      ...COMMENTS_DIRECTIVES_PIECE,
-      clauseSettings: TRACKER_SETTINGS,
+    position: 3,
+    binding: {
+      mechanism: "walker",
+      clause: {
+        address: COMMENTS_DIRECTIVES,
+        ...COMMENTS_DIRECTIVES_PIECE,
+        clauseSettings: TRACKER_SETTINGS,
+      },
     },
   },
   {
-    mechanism: "walker",
-    clause: {
-      address: IMPORT_BOUNDARIES,
-      ...IMPORT_BOUNDARIES_PIECE,
-      clauseSettings: CONFINED_SETTINGS,
+    position: 4,
+    binding: {
+      mechanism: "walker",
+      clause: {
+        address: IMPORT_BOUNDARIES,
+        ...IMPORT_BOUNDARIES_PIECE,
+        clauseSettings: CONFINED_SETTINGS,
+      },
     },
   },
   {
-    mechanism: "walker",
-    clause: { address: TEST_BODY_LOGIC, ...TEST_BODY_LOGIC_PIECE, clauseSettings: {} },
+    position: 5,
+    binding: {
+      mechanism: "walker",
+      clause: { address: TEST_BODY_LOGIC, ...TEST_BODY_LOGIC_PIECE, clauseSettings: {} },
+    },
   },
 ];
 
@@ -234,6 +252,7 @@ const TEST_BODY_FORMS = {
   "a-step-after-the-first-assertion": "test-steps-run-together#test-body",
   "a-call-repeated-with-the-same-arguments": "value-built-twice#test-body",
   "a-partial-object-match": "part-of-a-value-asserted#test-body",
+  "a-module-constant-one-test-reads": "value-outside-its-test#test-body",
 };
 
 const ONE_EDITION = { declared: ["1"], default: "1", latest: "1" };
@@ -401,76 +420,63 @@ const VERSION_TWO_SELECTED = [
   },
 ];
 
-const VERSION_ONE_CLAUSE_ROOTS = [
+const VERSION_ONE_CLAUSE_ROOT_ROWS = [
   {
-    clause: CLOCK_SOURCES,
-    ruleSetRoot: INSTALL_ROOT,
-    checks: [{ name: "clock-sources", symptom: { name: "date-used-directly" } }],
+    position: 0,
+    clauseRoot: {
+      clause: CLOCK_SOURCES,
+      ruleSetRoot: INSTALL_ROOT,
+      checks: [{ name: "clock-sources", symptom: { name: "date-used-directly" } }],
+    },
   },
   {
-    clause: CAST_EXPRESSIONS,
-    ruleSetRoot: INSTALL_ROOT,
-    checks: [{ name: "unlisted-cast-site", symptom: { name: "claimed-type" } }],
+    position: 1,
+    clauseRoot: {
+      clause: CAST_EXPRESSIONS,
+      ruleSetRoot: INSTALL_ROOT,
+      checks: [{ name: "unlisted-cast-site", symptom: { name: "claimed-type" } }],
+    },
   },
   {
-    clause: NON_NULL_ASSERTIONS,
-    ruleSetRoot: INSTALL_ROOT,
-    checks: [{ name: "non-null-assertions", symptom: { name: "claimed-type" } }],
+    position: 2,
+    clauseRoot: {
+      clause: NON_NULL_ASSERTIONS,
+      ruleSetRoot: INSTALL_ROOT,
+      checks: [{ name: "non-null-assertions", symptom: { name: "claimed-type" } }],
+    },
   },
   {
-    clause: COMMENTS_DIRECTIVES,
-    ruleSetRoot: INSTALL_ROOT,
-    checks: [{ name: "directive-pointers", symptom: { name: "untracked-escape" } }],
+    position: 3,
+    clauseRoot: {
+      clause: COMMENTS_DIRECTIVES,
+      ruleSetRoot: INSTALL_ROOT,
+      checks: [{ name: "directive-pointers", symptom: { name: "untracked-escape" } }],
+    },
   },
   {
-    clause: IMPORT_BOUNDARIES,
-    ruleSetRoot: INSTALL_ROOT,
-    checks: [{ name: "import-or-require", symptom: { name: "outside-import-past-a-boundary" } }],
+    position: 4,
+    clauseRoot: {
+      clause: IMPORT_BOUNDARIES,
+      ruleSetRoot: INSTALL_ROOT,
+      checks: [{ name: "import-or-require", symptom: { name: "outside-import-past-a-boundary" } }],
+    },
   },
   {
-    clause: TEST_BODY_LOGIC,
-    ruleSetRoot: INSTALL_ROOT,
-    checks: [
-      { name: "test-body", symptom: { name: "branch-in-a-test" } },
-      { name: "test-body", symptom: { name: "computed-value-in-a-test" } },
-      { name: "logic-in-a-passed-function", symptom: { name: "double-with-a-body" } },
-      { name: "test-body", symptom: { name: "rebinding" } },
-      { name: "test-body", symptom: { name: "text-past-its-reader" } },
-      { name: "try-block", symptom: { name: "throw-or-catch-in-a-test" } },
-    ],
+    position: 5,
+    clauseRoot: {
+      clause: TEST_BODY_LOGIC,
+      ruleSetRoot: INSTALL_ROOT,
+      checks: [
+        { name: "test-body", symptom: { name: "branch-in-a-test" } },
+        { name: "test-body", symptom: { name: "computed-value-in-a-test" } },
+        { name: "logic-in-a-passed-function", symptom: { name: "double-with-a-body" } },
+        { name: "test-body", symptom: { name: "rebinding" } },
+        { name: "test-body", symptom: { name: "text-past-its-reader" } },
+        { name: "try-block", symptom: { name: "throw-or-catch-in-a-test" } },
+      ],
+    },
   },
 ];
-
-const VERSION_ONE_SELECTION = {
-  selected: [
-    { address: CLOCK_SOURCES, mechanism: "walker", exceptions: "allowed" },
-    { address: CAST_EXPRESSIONS, mechanism: "walker", exceptions: "allowed" },
-    { address: NON_NULL_ASSERTIONS, mechanism: "eslint", exceptions: "allowed" },
-    { address: COMMENTS_DIRECTIVES, mechanism: "walker", exceptions: "allowed" },
-    { address: IMPORT_BOUNDARIES, mechanism: "walker", exceptions: "allowed" },
-    { address: TEST_BODY_LOGIC, mechanism: "walker", exceptions: "allowed" },
-  ],
-  uncovered: [
-    {
-      ruleSet: TOOL_RULE_SET,
-      discipline: "CD-27",
-      clause: "focused-tests",
-    },
-    {
-      ruleSet: TOOL_RULE_SET,
-      discipline: "CD-27",
-      clause: "skipped-tests",
-    },
-  ],
-  notAdopted: [LOOPS],
-  notRun: [],
-  editions: [
-    { address: CLOCK_SOURCES, mechanism: "walker", edition: "1", latest: "2" },
-    { address: CAST_EXPRESSIONS, mechanism: "walker", edition: "1", latest: "2" },
-    { address: IMPORT_BOUNDARIES, mechanism: "walker", edition: "1", latest: "2" },
-    { address: TEST_BODY_LOGIC, mechanism: "walker", edition: "2", latest: "4" },
-  ],
-};
 
 const UNREAD_GIT_PORTS = {
   git: {
@@ -532,7 +538,38 @@ const AVAILABLE_CHECKS = [
 ];
 
 describe("the plan's version 1 and version 2 files through the settings pipeline", () => {
-  it("version 1 gives each clause's binding with its clause settings, edition, anchor and piece root", () => {
+  it.each(VERSION_ONE_BINDING_ROWS)(
+    "version 1 gives as binding $position a clause's binding with its clause settings, edition, anchor and piece root",
+    ({ position, binding }) => {
+      const installRoot = path.resolve({ path: INSTALL_ROOT });
+      assert(installRoot.outcome === "ok", "the install root resolves");
+      const beforeRoot = path.resolve({ path: BEFORE_ROOT });
+      assert(beforeRoot.outcome === "ok", "the version 1 root resolves");
+      const written = writeSettingsFile({
+        root: beforeRoot.value,
+        name: "disciplines.json",
+        text: VERSION_ONE_SELECTION_TEXT,
+      });
+      assert(written.outcome === "ok");
+      const selectionFile = createRepoPath("disciplines.json");
+      assert(selectionFile.outcome === "ok");
+
+      const reading = createDiskSelectionRepository({
+        repoRoot: beforeRoot.value,
+        installRoot: installRoot.value,
+        moduleExtension: ".ts",
+        fileText,
+        path,
+        selectionFile: selectionFile.value,
+      }).read();
+
+      assert(reading.outcome === "ok", "the plan's version 1 file loads");
+      expect(reading.value.bindings).toHaveLength(6);
+      expect(reading.value.bindings[position]).toEqual(binding);
+    },
+  );
+
+  it("version 1 gives its selected clauses, not-adopted clauses, not-run clauses and editions", () => {
     const installRoot = path.resolve({ path: INSTALL_ROOT });
     assert(installRoot.outcome === "ok", "the install root resolves");
     const beforeRoot = path.resolve({ path: BEFORE_ROOT });
@@ -556,37 +593,69 @@ describe("the plan's version 1 and version 2 files through the settings pipeline
     }).read();
 
     assert(reading.outcome === "ok", "the plan's version 1 file loads");
-    expect(reading.value.bindings).toEqual(VERSION_ONE_BINDINGS);
-  });
-
-  it("version 1 gives its selected clauses, clause roots, not-adopted clauses, not-run clauses, editions and excluded paths", () => {
-    const installRoot = path.resolve({ path: INSTALL_ROOT });
-    assert(installRoot.outcome === "ok", "the install root resolves");
-    const beforeRoot = path.resolve({ path: BEFORE_ROOT });
-    assert(beforeRoot.outcome === "ok", "the version 1 root resolves");
-    const written = writeSettingsFile({
-      root: beforeRoot.value,
-      name: "disciplines.json",
-      text: VERSION_ONE_SELECTION_TEXT,
+    expect(reading.value.selection).toEqual({
+      selected: [
+        { address: CLOCK_SOURCES, mechanism: "walker", exceptions: "allowed" },
+        { address: CAST_EXPRESSIONS, mechanism: "walker", exceptions: "allowed" },
+        { address: NON_NULL_ASSERTIONS, mechanism: "eslint", exceptions: "allowed" },
+        { address: COMMENTS_DIRECTIVES, mechanism: "walker", exceptions: "allowed" },
+        { address: IMPORT_BOUNDARIES, mechanism: "walker", exceptions: "allowed" },
+        { address: TEST_BODY_LOGIC, mechanism: "walker", exceptions: "allowed" },
+      ],
+      uncovered: [
+        {
+          ruleSet: TOOL_RULE_SET,
+          discipline: "CD-27",
+          clause: "focused-tests",
+        },
+        {
+          ruleSet: TOOL_RULE_SET,
+          discipline: "CD-27",
+          clause: "skipped-tests",
+        },
+      ],
+      notAdopted: [LOOPS],
+      notRun: [],
+      editions: [
+        { address: CLOCK_SOURCES, mechanism: "walker", edition: "1", latest: "2" },
+        { address: CAST_EXPRESSIONS, mechanism: "walker", edition: "1", latest: "2" },
+        { address: IMPORT_BOUNDARIES, mechanism: "walker", edition: "1", latest: "2" },
+        { address: TEST_BODY_LOGIC, mechanism: "walker", edition: "2", latest: "4" },
+      ],
     });
-    assert(written.outcome === "ok");
-    const selectionFile = createRepoPath("disciplines.json");
-    assert(selectionFile.outcome === "ok");
-
-    const reading = createDiskSelectionRepository({
-      repoRoot: beforeRoot.value,
-      installRoot: installRoot.value,
-      moduleExtension: ".ts",
-      fileText,
-      path,
-      selectionFile: selectionFile.value,
-    }).read();
-
-    assert(reading.outcome === "ok", "the plan's version 1 file loads");
-    expect(reading.value.selection).toEqual(VERSION_ONE_SELECTION);
-    expect(reading.value.clauseRoots).toEqual(VERSION_ONE_CLAUSE_ROOTS);
-    expect(reading.value.excluded).toEqual(["vendor"]);
   });
+
+  it.each(VERSION_ONE_CLAUSE_ROOT_ROWS)(
+    "version 1 gives as clause root $position a clause's checks and rule set root, with its excluded paths",
+    ({ position, clauseRoot }) => {
+      const installRoot = path.resolve({ path: INSTALL_ROOT });
+      assert(installRoot.outcome === "ok", "the install root resolves");
+      const beforeRoot = path.resolve({ path: BEFORE_ROOT });
+      assert(beforeRoot.outcome === "ok", "the version 1 root resolves");
+      const written = writeSettingsFile({
+        root: beforeRoot.value,
+        name: "disciplines.json",
+        text: VERSION_ONE_SELECTION_TEXT,
+      });
+      assert(written.outcome === "ok");
+      const selectionFile = createRepoPath("disciplines.json");
+      assert(selectionFile.outcome === "ok");
+
+      const reading = createDiskSelectionRepository({
+        repoRoot: beforeRoot.value,
+        installRoot: installRoot.value,
+        moduleExtension: ".ts",
+        fileText,
+        path,
+        selectionFile: selectionFile.value,
+      }).read();
+
+      assert(reading.outcome === "ok", "the plan's version 1 file loads");
+      expect(reading.value.clauseRoots).toHaveLength(6);
+      expect(reading.value.clauseRoots[position]).toEqual(clauseRoot);
+      expect(reading.value.excluded).toEqual(["vendor"]);
+    },
+  );
 
   it.each(VERSION_TWO_SELECTED)(
     "version 2 selects as check $position the same clause, with the binding and editions version 1 gives it",

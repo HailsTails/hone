@@ -1,0 +1,8 @@
+{
+  "version": 2,
+  "implementation": {
+    "symptom": "branch-in-a-test",
+    "check": "test-body"
+  },
+  "examples": "with-implementation"
+}

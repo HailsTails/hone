@@ -24,6 +24,7 @@ import { check } from "./test-body-logic.ts";
 
 const EMPTY_DISK = textsDisk({ root: "/repo", texts: {} });
 const FILE = "src/logic.test.ts";
+const INSTALL_ROOT = `${import.meta.dirname}/../../../../../..`;
 const PACKAGE_PATHS = [FILE, "package.json", "packages/paths/package.json"] as const;
 const ADDRESS: CheckAddressText = "test-body-forms#all";
 const CLAUSE = {
@@ -56,6 +57,7 @@ const CLAUSE = {
     "a-step-after-the-first-assertion": ADDRESS,
     "a-call-repeated-with-the-same-arguments": ADDRESS,
     "a-partial-object-match": ADDRESS,
+    "a-module-constant-one-test-reads": ADDRESS,
   },
   anchor: { kind: "file" },
   pieceRoot: "/install/mechanisms/audit/CD-27",
@@ -63,23 +65,11 @@ const CLAUSE = {
   settings: { module: "test-body-logic.ts" },
 } satisfies Omit<CheckBinding, "edition">;
 
-const TEAM_ADDRESS: CheckAddressText = "branch-in-a-test#test-body";
-
 const TEST_FILES: TestFiles = {
   suffixes: ["test", "spec"],
   folders: [],
   integrationSuffixes: ["integration"],
 };
-
-const PATHS_ALIAS_DISK = textsDisk({
-  root: "/repo",
-  texts: {
-    "tsconfig.json":
-      '{ "compilerOptions": { "paths": { "@/*": ["./src/*"], "vendor/*": ["./node_modules/vendor/*"] } } }',
-    "src/paths.ts": "",
-    "node_modules/vendor/paths.ts": "",
-  },
-});
 
 const REPOSITORY = {
   readPresence: vi.fn<WalkerRepository["readPresence"]>().mockReturnValue("present"),
@@ -106,10 +96,7 @@ const COMPUTING_METHOD_REMEDY: Remedy = {
 describe("the TypeScript line", () => {
   it("loads TypeScript 6 from the development install", async () => {
     const loaded = await loadParsePort({
-      peers: defaultTypeScriptPeers({
-        installRoot: `${import.meta.dirname}/../../../../../..`,
-        installForm: "source",
-      }),
+      peers: defaultTypeScriptPeers({ installRoot: INSTALL_ROOT, installForm: "source" }),
     });
 
     assert(loaded.outcome === "ok");
@@ -125,10 +112,7 @@ describe("CD-27 existing whole-test-file logic observations", () => {
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const loaded = await loadParsePort({
-      peers: defaultTypeScriptPeers({
-        installRoot: `${import.meta.dirname}/../../../../../..`,
-        installForm: "source",
-      }),
+      peers: defaultTypeScriptPeers({ installRoot: INSTALL_ROOT, installForm: "source" }),
     });
     assert(loaded.outcome === "ok");
     const { syntaxApi } = loaded.value;
@@ -172,10 +156,7 @@ describe("CD-27 existing whole-test-file logic observations", () => {
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const loaded = await loadParsePort({
-      peers: defaultTypeScriptPeers({
-        installRoot: `${import.meta.dirname}/../../../../../..`,
-        installForm: "source",
-      }),
+      peers: defaultTypeScriptPeers({ installRoot: INSTALL_ROOT, installForm: "source" }),
     });
     assert(loaded.outcome === "ok");
     const { syntaxApi } = loaded.value;
@@ -245,10 +226,7 @@ describe("CD-27 existing whole-test-file logic observations", () => {
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const loaded = await loadParsePort({
-      peers: defaultTypeScriptPeers({
-        installRoot: `${import.meta.dirname}/../../../../../..`,
-        installForm: "source",
-      }),
+      peers: defaultTypeScriptPeers({ installRoot: INSTALL_ROOT, installForm: "source" }),
     });
     assert(loaded.outcome === "ok");
     const { syntaxApi } = loaded.value;
@@ -294,10 +272,7 @@ describe("CD-27 existing whole-test-file logic observations", () => {
     assert(firstEdition.outcome === "ok");
     const source = "if(x)f();\ntry{}catch(e){}\n";
     const loaded = await loadParsePort({
-      peers: defaultTypeScriptPeers({
-        installRoot: `${import.meta.dirname}/../../../../../..`,
-        installForm: "source",
-      }),
+      peers: defaultTypeScriptPeers({ installRoot: INSTALL_ROOT, installForm: "source" }),
     });
     assert(loaded.outcome === "ok");
     const { syntaxApi } = loaded.value;
@@ -354,10 +329,7 @@ describe("CD-27 existing whole-test-file logic observations", () => {
     assert(firstEdition.outcome === "ok");
     const source = "let a,b;\n";
     const loaded = await loadParsePort({
-      peers: defaultTypeScriptPeers({
-        installRoot: `${import.meta.dirname}/../../../../../..`,
-        installForm: "source",
-      }),
+      peers: defaultTypeScriptPeers({ installRoot: INSTALL_ROOT, installForm: "source" }),
     });
     assert(loaded.outcome === "ok");
     const { syntaxApi } = loaded.value;
@@ -414,10 +386,7 @@ describe("CD-27 existing whole-test-file logic observations", () => {
     assert(firstEdition.outcome === "ok");
     const binding: CheckBinding = { ...CLAUSE, edition: firstEdition.value };
     const loaded = await loadParsePort({
-      peers: defaultTypeScriptPeers({
-        installRoot: `${import.meta.dirname}/../../../../../..`,
-        installForm: "source",
-      }),
+      peers: defaultTypeScriptPeers({ installRoot: INSTALL_ROOT, installForm: "source" }),
     });
     assert(loaded.outcome === "ok");
     const prepared = check.createCheck({
@@ -480,10 +449,7 @@ describe("CD-27 existing whole-test-file logic observations", () => {
     assert(firstEdition.outcome === "ok");
     const binding: CheckBinding = { ...CLAUSE, edition: firstEdition.value };
     const loaded = await loadParsePort({
-      peers: defaultTypeScriptPeers({
-        installRoot: `${import.meta.dirname}/../../../../../..`,
-        installForm: "source",
-      }),
+      peers: defaultTypeScriptPeers({ installRoot: INSTALL_ROOT, installForm: "source" }),
     });
     assert(loaded.outcome === "ok");
     const prepared = check.createCheck({
@@ -536,10 +502,7 @@ describe("CD-27 existing whole-test-file logic observations", () => {
     assert(firstEdition.outcome === "ok");
     const binding: CheckBinding = { ...CLAUSE, edition: firstEdition.value };
     const loaded = await loadParsePort({
-      peers: defaultTypeScriptPeers({
-        installRoot: `${import.meta.dirname}/../../../../../..`,
-        installForm: "source",
-      }),
+      peers: defaultTypeScriptPeers({ installRoot: INSTALL_ROOT, installForm: "source" }),
     });
     assert(loaded.outcome === "ok");
     const prepared = check.createCheck({
@@ -584,16 +547,65 @@ describe("CD-27 existing whole-test-file logic observations", () => {
     });
   });
 
+  it("emits the form for a module constant one test reads", async () => {
+    const filePath = createRepoPath(FILE);
+    assert(filePath.outcome === "ok");
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    const binding: CheckBinding = { ...CLAUSE, edition: firstEdition.value };
+    const loaded = await loadParsePort({
+      peers: defaultTypeScriptPeers({ installRoot: INSTALL_ROOT, installForm: "source" }),
+    });
+    assert(loaded.outcome === "ok");
+    const prepared = check.createCheck({
+      bindings: [binding],
+      repository: { ...REPOSITORY, files: [filePath.value] },
+      syntaxApi: loaded.value.syntaxApi,
+    });
+    assert(prepared.outcome === "ok");
+
+    const observed = observeWalkerFile({
+      file: {
+        file: filePath.value,
+        readText: vi.fn<WalkerFile["readText"]>().mockReturnValue({
+          outcome: "ok",
+          value: 'const LINES = [2, 3];\nit("totals", () => {\n  const sum = total(LINES);\n});\n',
+        }),
+      },
+      pieces: [{ modulePath: CLAUSE.pieceRoot, bindings: [binding], check: prepared.value }],
+      parse: loaded.value,
+      escapes: [],
+    });
+
+    expect(observed).toEqual({
+      outcome: "ok",
+      value: {
+        hits: [
+          {
+            file: FILE,
+            check: ADDRESS,
+            anchor: { line: 1, column: 6 },
+            snippet: 'LINES = [2, 3]; it("totals", () => {   const sum = total(LINES); }); ',
+            remedy: {
+              fix: "Only one test reads this module constant, so that test's input sits away from it. Write the value in the test that reads it, and keep module constants for values several tests share.",
+              form: "a-module-constant-one-test-reads",
+            },
+          },
+        ],
+        nativeExceptions: [],
+        applicable: [ADDRESS],
+        inapplicable: [],
+      },
+    });
+  });
+
   it("reports nothing at the end of the run", async () => {
     const file = createRepoPath(FILE);
     assert(file.outcome === "ok");
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const loaded = await loadParsePort({
-      peers: defaultTypeScriptPeers({
-        installRoot: `${import.meta.dirname}/../../../../../..`,
-        installForm: "source",
-      }),
+      peers: defaultTypeScriptPeers({ installRoot: INSTALL_ROOT, installForm: "source" }),
     });
     assert(loaded.outcome === "ok");
     const prepared = check.createCheck({
@@ -615,10 +627,7 @@ describe("CD-27 existing whole-test-file logic observations", () => {
     assert(firstEdition.outcome === "ok");
     const source = "it('',()=>s.filter(f));\r\n";
     const loaded = await loadParsePort({
-      peers: defaultTypeScriptPeers({
-        installRoot: `${import.meta.dirname}/../../../../../..`,
-        installForm: "source",
-      }),
+      peers: defaultTypeScriptPeers({ installRoot: INSTALL_ROOT, installForm: "source" }),
     });
     assert(loaded.outcome === "ok");
     const { syntaxApi } = loaded.value;
@@ -674,10 +683,7 @@ describe("CD-27 existing whole-test-file logic observations", () => {
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const loaded = await loadParsePort({
-      peers: defaultTypeScriptPeers({
-        installRoot: `${import.meta.dirname}/../../../../../..`,
-        installForm: "source",
-      }),
+      peers: defaultTypeScriptPeers({ installRoot: INSTALL_ROOT, installForm: "source" }),
     });
     assert(loaded.outcome === "ok");
     const { syntaxApi } = loaded.value;
@@ -726,10 +732,7 @@ describe("CD-27 existing whole-test-file logic observations", () => {
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const loaded = await loadParsePort({
-      peers: defaultTypeScriptPeers({
-        installRoot: `${import.meta.dirname}/../../../../../..`,
-        installForm: "source",
-      }),
+      peers: defaultTypeScriptPeers({ installRoot: INSTALL_ROOT, installForm: "source" }),
     });
     assert(loaded.outcome === "ok");
     const { syntaxApi } = loaded.value;
@@ -775,10 +778,7 @@ describe("CD-27 existing whole-test-file logic observations", () => {
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const loaded = await loadParsePort({
-      peers: defaultTypeScriptPeers({
-        installRoot: `${import.meta.dirname}/../../../../../..`,
-        installForm: "source",
-      }),
+      peers: defaultTypeScriptPeers({ installRoot: INSTALL_ROOT, installForm: "source" }),
     });
     assert(loaded.outcome === "ok");
     const { syntaxApi } = loaded.value;
@@ -825,10 +825,7 @@ describe("CD-27 existing whole-test-file logic observations", () => {
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const loaded = await loadParsePort({
-      peers: defaultTypeScriptPeers({
-        installRoot: `${import.meta.dirname}/../../../../../..`,
-        installForm: "source",
-      }),
+      peers: defaultTypeScriptPeers({ installRoot: INSTALL_ROOT, installForm: "source" }),
     });
     assert(loaded.outcome === "ok");
     const { syntaxApi } = loaded.value;
@@ -997,10 +994,7 @@ describe("CD-27 second-edition logic observations", () => {
       const secondEdition = createEdition("2");
       assert(secondEdition.outcome === "ok");
       const loaded = await loadParsePort({
-        peers: defaultTypeScriptPeers({
-          installRoot: `${import.meta.dirname}/../../../../../..`,
-          installForm: "source",
-        }),
+        peers: defaultTypeScriptPeers({ installRoot: INSTALL_ROOT, installForm: "source" }),
       });
       assert(loaded.outcome === "ok");
       const { syntaxApi } = loaded.value;
@@ -1049,10 +1043,7 @@ describe("CD-27 second-edition logic observations", () => {
       const firstEdition = createEdition("1");
       assert(firstEdition.outcome === "ok");
       const loaded = await loadParsePort({
-        peers: defaultTypeScriptPeers({
-          installRoot: `${import.meta.dirname}/../../../../../..`,
-          installForm: "source",
-        }),
+        peers: defaultTypeScriptPeers({ installRoot: INSTALL_ROOT, installForm: "source" }),
       });
       assert(loaded.outcome === "ok");
       const { syntaxApi } = loaded.value;
@@ -1091,10 +1082,7 @@ describe("CD-27 second-edition logic observations", () => {
     const secondEdition = createEdition("2");
     assert(secondEdition.outcome === "ok");
     const loaded = await loadParsePort({
-      peers: defaultTypeScriptPeers({
-        installRoot: `${import.meta.dirname}/../../../../../..`,
-        installForm: "source",
-      }),
+      peers: defaultTypeScriptPeers({ installRoot: INSTALL_ROOT, installForm: "source" }),
     });
     assert(loaded.outcome === "ok");
     const { syntaxApi } = loaded.value;
@@ -1142,10 +1130,7 @@ describe("CD-27 second-edition logic observations", () => {
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const loaded = await loadParsePort({
-      peers: defaultTypeScriptPeers({
-        installRoot: `${import.meta.dirname}/../../../../../..`,
-        installForm: "source",
-      }),
+      peers: defaultTypeScriptPeers({ installRoot: INSTALL_ROOT, installForm: "source" }),
     });
     assert(loaded.outcome === "ok");
     const { syntaxApi } = loaded.value;
@@ -1183,10 +1168,7 @@ describe("CD-27 second-edition logic observations", () => {
     const secondEdition = createEdition("2");
     assert(secondEdition.outcome === "ok");
     const loaded = await loadParsePort({
-      peers: defaultTypeScriptPeers({
-        installRoot: `${import.meta.dirname}/../../../../../..`,
-        installForm: "source",
-      }),
+      peers: defaultTypeScriptPeers({ installRoot: INSTALL_ROOT, installForm: "source" }),
     });
     assert(loaded.outcome === "ok");
     const { syntaxApi } = loaded.value;
@@ -1234,16 +1216,14 @@ describe("CD-27 second-edition logic observations", () => {
     const secondEdition = createEdition("2");
     assert(secondEdition.outcome === "ok");
     const secondEditionClause: CheckBinding = { ...CLAUSE, edition: secondEdition.value };
+    const teamAddress: CheckAddressText = "branch-in-a-test#test-body";
     const teamSecondEditionClause: CheckBinding = {
       ...secondEditionClause,
-      address: TEAM_ADDRESS,
-      forms: { "a-short-circuit": TEAM_ADDRESS },
+      address: teamAddress,
+      forms: { "a-short-circuit": teamAddress },
     };
     const loaded = await loadParsePort({
-      peers: defaultTypeScriptPeers({
-        installRoot: `${import.meta.dirname}/../../../../../..`,
-        installForm: "source",
-      }),
+      peers: defaultTypeScriptPeers({ installRoot: INSTALL_ROOT, installForm: "source" }),
     });
     assert(loaded.outcome === "ok");
     const { syntaxApi } = loaded.value;
@@ -1275,7 +1255,7 @@ describe("CD-27 second-edition logic observations", () => {
 
     expect(findings).toEqual([
       {
-        check: TEAM_ADDRESS,
+        check: teamAddress,
         anchor: { line: 1, column: 0 },
         snippet: "a ?? b;",
         remedy: {
@@ -1303,10 +1283,7 @@ describe("CD-27 second-edition logic observations", () => {
     const secondEdition = createEdition("2");
     assert(secondEdition.outcome === "ok");
     const loaded = await loadParsePort({
-      peers: defaultTypeScriptPeers({
-        installRoot: `${import.meta.dirname}/../../../../../..`,
-        installForm: "source",
-      }),
+      peers: defaultTypeScriptPeers({ installRoot: INSTALL_ROOT, installForm: "source" }),
     });
     assert(loaded.outcome === "ok");
     const { syntaxApi } = loaded.value;
@@ -1347,10 +1324,7 @@ describe("own API imported through a package of the repository", () => {
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const loaded = await loadParsePort({
-      peers: defaultTypeScriptPeers({
-        installRoot: `${import.meta.dirname}/../../../../../..`,
-        installForm: "source",
-      }),
+      peers: defaultTypeScriptPeers({ installRoot: INSTALL_ROOT, installForm: "source" }),
     });
     assert(loaded.outcome === "ok");
     const { syntaxApi } = loaded.value;
@@ -1408,10 +1382,7 @@ describe("own API imported through a package of the repository", () => {
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const loaded = await loadParsePort({
-      peers: defaultTypeScriptPeers({
-        installRoot: `${import.meta.dirname}/../../../../../..`,
-        installForm: "source",
-      }),
+      peers: defaultTypeScriptPeers({ installRoot: INSTALL_ROOT, installForm: "source" }),
     });
     assert(loaded.outcome === "ok");
     const { syntaxApi } = loaded.value;
@@ -1464,28 +1435,29 @@ describe("own API imported through a package of the repository", () => {
     assert(firstEdition.outcome === "ok");
     const clause: CheckBinding = { ...CLAUSE, edition: firstEdition.value };
     const loaded = await loadParsePort({
-      peers: defaultTypeScriptPeers({
-        installRoot: `${import.meta.dirname}/../../../../../..`,
-        installForm: "source",
-      }),
+      peers: defaultTypeScriptPeers({ installRoot: INSTALL_ROOT, installForm: "source" }),
     });
     assert(loaded.outcome === "ok");
-    const { syntaxApi } = loaded.value;
     const source = `import { paths } from "@/paths";
 import { kit } from "vendor/paths";
 it("own", () => { paths.join({ segments: ["own"] }); });
 it("vendor", () => { kit.join({ segments: ["vendor"] }); });`;
+    const disk = textsDisk({
+      root: "/repo",
+      texts: {
+        "tsconfig.json":
+          '{ "compilerOptions": { "paths": { "@/*": ["./src/*"], "vendor/*": ["./node_modules/vendor/*"] } } }',
+        "src/paths.ts": "",
+        "node_modules/vendor/paths.ts": "",
+      },
+    });
     const prepared = check.createCheck({
       bindings: [clause],
-      repository: {
-        ...REPOSITORY,
-        files: [tsconfigPath, srcPaths, filePath],
-        disk: PATHS_ALIAS_DISK,
-      },
+      repository: { ...REPOSITORY, files: [tsconfigPath, srcPaths, filePath], disk },
       syntaxApi: {
-        ...syntaxApi,
+        ...loaded.value.syntaxApi,
         sys: {
-          ...syntaxApi.sys,
+          ...loaded.value.syntaxApi.sys,
           readDirectory: vi.fn<SyntaxApi["sys"]["readDirectory"]>().mockReturnValue([]),
         },
       },
@@ -1529,10 +1501,7 @@ it("vendor", () => { kit.join({ segments: ["vendor"] }); });`;
     assert(firstEdition.outcome === "ok");
     const clause: CheckBinding = { ...CLAUSE, edition: firstEdition.value };
     const loaded = await loadParsePort({
-      peers: defaultTypeScriptPeers({
-        installRoot: `${import.meta.dirname}/../../../../../..`,
-        installForm: "source",
-      }),
+      peers: defaultTypeScriptPeers({ installRoot: INSTALL_ROOT, installForm: "source" }),
     });
     assert(loaded.outcome === "ok");
     const { syntaxApi } = loaded.value;
@@ -1597,11 +1566,6 @@ it("package receiver", () => {
 });
 
 const TEMPLATE_ADDRESS: CheckAddressText = "computed-value-in-a-test#test-body";
-
-const TEMPLATE_FORM_REMEDY = {
-  fix: "Building the expected text from a template can repeat the mistake in the implementation. Write the expected text out.",
-  form: "building-an-expected-value-from-a-template",
-};
 
 type FlaggedTemplateRow = {
   readonly edition: WrittenEdition;
@@ -1774,10 +1738,7 @@ describe("an expected value built from a template", () => {
     const pinned = createEdition(edition);
     assert(pinned.outcome === "ok");
     const loaded = await loadParsePort({
-      peers: defaultTypeScriptPeers({
-        installRoot: `${import.meta.dirname}/../../../../../..`,
-        installForm: "source",
-      }),
+      peers: defaultTypeScriptPeers({ installRoot: INSTALL_ROOT, installForm: "source" }),
     });
     assert(loaded.outcome === "ok");
     const binding: CheckBinding = {
@@ -1818,7 +1779,10 @@ describe("an expected value built from a template", () => {
             check: TEMPLATE_ADDRESS,
             anchor: { line, column },
             snippet,
-            remedy: TEMPLATE_FORM_REMEDY,
+            remedy: {
+              fix: "Building the expected text from a template can repeat the mistake in the implementation. Write the expected text out.",
+              form: "building-an-expected-value-from-a-template",
+            },
           },
         ],
         nativeExceptions: [],
@@ -1863,10 +1827,7 @@ describe("an expected value built from a template", () => {
     const thirdEdition = createEdition("3");
     assert(thirdEdition.outcome === "ok");
     const loaded = await loadParsePort({
-      peers: defaultTypeScriptPeers({
-        installRoot: `${import.meta.dirname}/../../../../../..`,
-        installForm: "source",
-      }),
+      peers: defaultTypeScriptPeers({ installRoot: INSTALL_ROOT, installForm: "source" }),
     });
     assert(loaded.outcome === "ok");
     const binding: CheckBinding = {
@@ -1910,10 +1871,7 @@ describe("an expected value built from a template", () => {
     const secondEdition = createEdition("2");
     assert(secondEdition.outcome === "ok");
     const loaded = await loadParsePort({
-      peers: defaultTypeScriptPeers({
-        installRoot: `${import.meta.dirname}/../../../../../..`,
-        installForm: "source",
-      }),
+      peers: defaultTypeScriptPeers({ installRoot: INSTALL_ROOT, installForm: "source" }),
     });
     assert(loaded.outcome === "ok");
     const binding: CheckBinding = {
@@ -1960,7 +1918,7 @@ describe("an expected value built from a template", () => {
     assert(thirdEdition.outcome === "ok");
     const loaded = await loadParsePort({
       peers: typeScriptPeersNamed({
-        installRoot: `${import.meta.dirname}/../../../../../..`,
+        installRoot: INSTALL_ROOT,
         installForm: "source",
         packageName: "typescript-floor",
       }),
@@ -2011,10 +1969,7 @@ describe("a receiver read through satisfies", () => {
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const loaded = await loadParsePort({
-      peers: defaultTypeScriptPeers({
-        installRoot: `${import.meta.dirname}/../../../../../..`,
-        installForm: "source",
-      }),
+      peers: defaultTypeScriptPeers({ installRoot: INSTALL_ROOT, installForm: "source" }),
     });
     assert(loaded.outcome === "ok");
     const binding: CheckBinding = { ...CLAUSE, edition: firstEdition.value };
@@ -2069,7 +2024,7 @@ describe("a receiver read through satisfies", () => {
       assert(firstEdition.outcome === "ok");
       const loaded = await loadParsePort({
         peers: typeScriptPeersNamed({
-          installRoot: `${import.meta.dirname}/../../../../../..`,
+          installRoot: INSTALL_ROOT,
           installForm: "source",
           packageName,
         }),

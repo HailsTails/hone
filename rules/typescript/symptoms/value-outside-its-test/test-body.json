@@ -1,0 +1,5 @@
+{
+  "flagsBeyondTheSymptom": "a constant one test reads that names a fact shared beyond the test file, such as a version another module also pins.",
+  "misses": "a destructured constant; a constant read only by a test whose body is an expression, such as `it(\"totals\", () => total(LINES))`; and a constant a test shadows with a local of the same name, whose local reads count as reads of the constant.",
+  "settingsTracedTo": "none."
+}

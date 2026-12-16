@@ -291,6 +291,13 @@
       "check": "value-built-twice#test-body"
     },
     {
+      "name": "a module constant one test reads",
+      "fileName": "constant.test.ts",
+      "source": "declare const total: (lines: readonly number[]) => number;\nconst LINES = [2, 3];\n\nit(\"totals the lines\", () => {\n  const sum = total(LINES);\n\n  expect(sum).toBe(5);\n});\n",
+      "expectedLines": [2],
+      "check": "value-outside-its-test#test-body"
+    },
+    {
       "name": "part of an order asserted",
       "fileName": "partial.test.ts",
       "source": "declare const createOrder: (lines: readonly number[]) => { readonly total: number; readonly lines: readonly number[] };\nit(\"totals the order\", () => {\n  const order = createOrder([2, 3]);\n\n  expect(order).toMatchObject({ total: 5 });\n});\n",
@@ -486,6 +493,13 @@
       "source": "declare const kindOf: { readonly mockReturnValueOnce: (kind: string) => void };\ndeclare const readKinds: () => readonly string[];\nit(\"reads the kind twice\", () => {\n  kindOf.mockReturnValueOnce(\"absent\");\n  kindOf.mockReturnValueOnce(\"absent\");\n\n  const kinds = readKinds();\n\n  expect(kinds).toEqual([\"absent\", \"absent\"]);\n});\n",
       "expectedLines": [],
       "check": "value-built-twice#test-body"
+    },
+    {
+      "name": "a module constant two tests read",
+      "fileName": "constant.test.ts",
+      "source": "declare const total: (lines: readonly number[]) => number;\nconst LINES = [2, 3];\n\nit(\"totals the lines\", () => {\n  const sum = total(LINES);\n\n  expect(sum).toBe(5);\n});\n\nit(\"totals the lines again\", () => {\n  const again = total(LINES);\n\n  expect(again).toBe(5);\n});\n",
+      "expectedLines": [],
+      "check": "value-outside-its-test#test-body"
     },
     {
       "name": "the whole order asserted",
