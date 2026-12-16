@@ -149,7 +149,7 @@ const listingOfClause = (request: {
     ? "review-only"
     : "other";
 
-const checkOf = (
+const mapListedAddressToCheck = (
   request: EnginesRequest & { readonly address: ListedAddress },
 ): Result<Check, CheckChoiceRefusal> => {
   const found = request.content.check(mapListedAddressToCheckAddress(request));
@@ -199,7 +199,7 @@ const choiceOf = (request: {
 const resolvedCheckOf = (
   request: EnginesRequest & { readonly listed: ListedCheck },
 ): Result<ResolvedCheck, CheckChoiceRefusal> => {
-  const found = checkOf({ ...request, address: request.listed.address });
+  const found = mapListedAddressToCheck({ ...request, address: request.listed.address });
   if (found.outcome === "failed") {
     return found;
   }
@@ -300,7 +300,7 @@ const findRunningGiven = <Given extends { readonly address: ListedAddress }>(
     readonly refusal: "check-settings-refused" | "forfeiture-override-refused";
   },
 ): Result<Given, CheckChoiceRefusal> => {
-  const found = checkOf({ ...request, address: request.given.address });
+  const found = mapListedAddressToCheck({ ...request, address: request.given.address });
   if (found.outcome === "failed") return found;
   const listing = findListing({ ...request, address: request.given.address });
   return listing === "run"
