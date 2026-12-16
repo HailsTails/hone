@@ -1,6 +1,7 @@
 import { z } from "zod";
 
 import {
+  FUNCTION_SITE_TYPES,
   isSyntaxNode,
   readNode,
   readNodes,
@@ -219,12 +220,7 @@ const unreadParameter: {
   create: (pluginContext) => {
     const context = createRuleContext(pluginContext);
     const observe = (site: FunctionSite) => observeParameters({ context, site });
-    return Object.fromEntries(
-      ["FunctionDeclaration", "FunctionExpression", "ArrowFunctionExpression"].map((event) => [
-        event,
-        observe,
-      ]),
-    );
+    return Object.fromEntries(FUNCTION_SITE_TYPES.map((event) => [event, observe]));
   },
 };
 

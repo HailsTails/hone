@@ -3,15 +3,12 @@ import { z } from "zod";
 import { TOOL_IDENTITY } from "../../../../../domain/rule-set/tool-identity.ts";
 import { siteRule } from "../../../protocol/plugin-rules/rule-sites.ts";
 import { parseInlineConfigComment } from "../native-exceptions/inline-config-parser.ts";
+import { inlineConfigNodeSchema } from "../pieces/eslint-plugin-schema.ts";
 
 const positionSchema = z.object({ line: z.number(), column: z.number() });
 
 const inlineConfigNodesSchema = z.array(
-  z.looseObject({
-    type: z.enum(["Line", "Block"]),
-    value: z.string(),
-    loc: z.object({ start: positionSchema, end: positionSchema }),
-  }),
+  inlineConfigNodeSchema.extend({ loc: z.object({ start: positionSchema, end: positionSchema }) }),
 );
 
 type InlineConfigNode = z.output<typeof inlineConfigNodesSchema>[number];

@@ -1,13 +1,19 @@
 import { assert, describe, expect, it } from "vitest";
 
 import { defaultTypeScriptPeers, loadParsePort } from "../toolchain/typescript-toolchain.ts";
-import { mapNodeToModuleMock } from "./module-mock-call.ts";
+import { MODULE_MOCK_RECEIVERS, mapNodeToModuleMock } from "./module-mock-call.ts";
 
 const loadedParse = await loadParsePort({
   peers: defaultTypeScriptPeers({
     installRoot: `${import.meta.dirname}/../../../../../..`,
     installForm: "source",
   }),
+});
+
+describe("MODULE_MOCK_RECEIVERS", () => {
+  it("lists the objects whose methods mock a module", () => {
+    expect(MODULE_MOCK_RECEIVERS).toEqual(["vi", "jest"]);
+  });
 });
 
 describe("mapNodeToModuleMock", () => {

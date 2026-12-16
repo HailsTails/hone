@@ -28,6 +28,7 @@ import type {
   ChecksSliceProblem,
 } from "../../../../../domain/runner/checks-run-report.ts";
 import type { RunnerFailure } from "../../../../../domain/runner/runner-failure.ts";
+import type { ProjectionState } from "../../../../../domain/runner/runner-result-types.ts";
 import type { EslintConfigLookup } from "../../../../../domain/settings/eslint-config-lookup.ts";
 import { everyOk } from "../../../../../domain/settings/every-ok.ts";
 import type { TestFiles } from "../../../../../domain/settings/test-files.ts";
@@ -130,12 +131,7 @@ import type { QueryInstance } from "../toolchain/eslint-instance.ts";
 import type { EslintMajorBoundary } from "../toolchain/eslint-major-boundary.ts";
 import type { ChecksRunnerPorts, EslintPlatformPorts } from "./checks-ports.ts";
 import { checksRepositoryOver } from "./checks-repository.ts";
-import type {
-  ChecksRunFailure,
-  ChecksProjectionState,
-  SelectedNamedCheck,
-  VersionOneRuleId,
-} from "./checks-run-types.ts";
+import type { ChecksRunFailure, SelectedNamedCheck, VersionOneRuleId } from "./checks-run-types.ts";
 import { createSelectedNamedChecks } from "./checks-selection.ts";
 import {
   createIncludeProjectionInstructions,
@@ -483,7 +479,7 @@ export type ProjectionStatus = {
 };
 
 const reportProjection = (request: {
-  readonly projection: ChecksProjectionState;
+  readonly projection: ProjectionState;
   readonly projectionFile: RepoPath;
   readonly judged: ProjectionMiss | undefined;
 }): ChecksRunProjection => {
@@ -897,7 +893,7 @@ const createLintedReport = async (
 
 const projectionWhenNotInEffect = (request: {
   readonly status: ProjectionStatus;
-}): ChecksProjectionState =>
+}): ProjectionState =>
   request.status.projection === "current" &&
   request.status.slices.every(
     (slice) => slice.state !== "out-of-date" && slice.state !== "left-over",

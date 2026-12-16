@@ -1,10 +1,11 @@
 import { z } from "zod";
 
-import type {
-  CaseVerdict,
-  Hit,
-  MeasuredPair,
-  ProjectionWrite,
+import {
+  type CaseVerdict,
+  type Hit,
+  type MeasuredPair,
+  PROJECTION_WRITE_EFFECTS,
+  type ProjectionWrite,
 } from "../../../../domain/runner/runner-result-types.ts";
 import { clauseAddressObjectSchema } from "../../../discipline-exceptions-folder/clause-address.ts";
 import { repoPathSchema } from "../../../hone-records-folder/repo-path.ts";
@@ -77,7 +78,7 @@ export const isCaseVerdictSchemaEqual: Equal<
 export const projectionWriteSchema = z
   .object({
     path: repoPathSchema,
-    effect: z.enum(["written", "unchanged", "removed", "left-in-place"]),
+    effect: z.enum(PROJECTION_WRITE_EFFECTS),
   })
   .readonly();
 

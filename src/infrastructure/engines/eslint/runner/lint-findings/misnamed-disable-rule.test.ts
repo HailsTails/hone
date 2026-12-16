@@ -23,14 +23,6 @@ const OWN_CHECK = {
   loc: LOC,
 };
 
-const OTHER_PLUGIN = { type: "Block", value: " eslint-disable no-console ", loc: LOC };
-
-const NO_CHECK_IN_A_LIST = {
-  type: "Block",
-  value: " eslint-disable no-console, hone/untyped-value#not-a-check ",
-  loc: LOC,
-};
-
 describe("MISNAMED_DISABLE_RULE_ID", () => {
   it("is a rule of the tool's own namespace", () => {
     expect(MISNAMED_DISABLE_RULE_ID).toBe("hone/misnamed-disable");
@@ -39,15 +31,26 @@ describe("MISNAMED_DISABLE_RULE_ID", () => {
 
 describe("misnamedCommentsIn", () => {
   it("gives a comment that names an id of the tool's namespace that names no check, with the comment's text", () => {
-    expect(misnamedCommentsIn({ nodes: [V1_ID], checkRuleIds: CHECK_RULE_IDS })).toEqual([
+    const misnamed = misnamedCommentsIn({ nodes: [V1_ID], checkRuleIds: CHECK_RULE_IDS });
+
+    expect(misnamed).toEqual([
       { comment: V1_ID, text: "// eslint-disable-next-line hone/no-class-authoring" },
     ]);
   });
 
   it("gives a block comment whose list holds one such id beside another plugin's rule", () => {
-    expect(
-      misnamedCommentsIn({ nodes: [NO_CHECK_IN_A_LIST], checkRuleIds: CHECK_RULE_IDS }),
-    ).toEqual([
+    const NO_CHECK_IN_A_LIST = {
+      type: "Block",
+      value: " eslint-disable no-console, hone/untyped-value#not-a-check ",
+      loc: LOC,
+    };
+
+    const misnamed = misnamedCommentsIn({
+      nodes: [NO_CHECK_IN_A_LIST],
+      checkRuleIds: CHECK_RULE_IDS,
+    });
+
+    expect(misnamed).toEqual([
       {
         comment: NO_CHECK_IN_A_LIST,
         text: "/* eslint-disable no-console, hone/untyped-value#not-a-check */",
@@ -56,19 +59,29 @@ describe("misnamedCommentsIn", () => {
   });
 
   it("gives nothing for a comment that names a check's id or another plugin's rule", () => {
-    expect(
-      misnamedCommentsIn({ nodes: [OWN_CHECK, OTHER_PLUGIN], checkRuleIds: CHECK_RULE_IDS }),
-    ).toEqual([]);
+    const OTHER_PLUGIN = { type: "Block", value: " eslint-disable no-console ", loc: LOC };
+
+    const misnamed = misnamedCommentsIn({
+      nodes: [OWN_CHECK, OTHER_PLUGIN],
+      checkRuleIds: CHECK_RULE_IDS,
+    });
+
+    expect(misnamed).toEqual([]);
   });
 
   it("gives nothing when the inline configuration nodes cannot be read", () => {
-    expect(
-      misnamedCommentsIn({ nodes: [{ type: "Other" }], checkRuleIds: CHECK_RULE_IDS }),
-    ).toEqual([]);
+    const misnamed = misnamedCommentsIn({
+      nodes: [{ type: "Other" }],
+      checkRuleIds: CHECK_RULE_IDS,
+    });
+
+    expect(misnamed).toEqual([]);
   });
 
   it("gives nothing when the file has no inline configuration nodes to ask for", () => {
-    expect(misnamedCommentsIn({ nodes: undefined, checkRuleIds: CHECK_RULE_IDS })).toEqual([]);
+    const misnamed = misnamedCommentsIn({ nodes: undefined, checkRuleIds: CHECK_RULE_IDS });
+
+    expect(misnamed).toEqual([]);
   });
 });
 
@@ -86,9 +99,8 @@ describe("misnamedDisableRule", () => {
       getInlineConfigNodes: () => [V1_ID, OWN_CHECK],
     };
     const context: RuleContext = { filename: "value.ts", options: [], sourceCode, report };
-    const listenProgram = misnamedDisableRule({ checkRuleIds: CHECK_RULE_IDS }).create(context)[
-      "Program"
-    ];
+    const listeners = misnamedDisableRule({ checkRuleIds: CHECK_RULE_IDS }).create(context);
+    const listenProgram = listeners["Program"];
     assert(listenProgram !== undefined);
 
     listenProgram({ type: "Program" });
