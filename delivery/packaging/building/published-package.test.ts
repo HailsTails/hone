@@ -253,6 +253,7 @@ const SHIPPED_FILES = [
   "rules/typescript/checks.md",
   "rules/typescript/recipes.md",
   "rules/typescript/symptoms.md",
+  "rules/typescript/vocabulary.md",
   "src/domain/result.d.ts",
   "src/eslint-plugin.d.ts",
   "src/eslint-plugin.js",
@@ -273,133 +274,6 @@ const SHIPPED_FILES = [
   "src/testing.js",
   "src/walker.d.ts",
   "src/walker.js",
-];
-
-const RENDER_FAILURE =
-  "FAIL: render the catalogue pages: load failure: file-malformed /package/piece.json not JSON\n";
-
-const PIECE_FAILURE =
-  "FAIL: plan src/infrastructure/engines/typescript-compiler/CD-15/piece.json: Expected property name or '}' in JSON at position 2 (line 1 column 3)";
-
-const BUILT_PIECE = `{
-  "version": 1,
-  "clauses": [
-    {
-      "clause": "loops",
-      "settings": {
-        "module": "loops.js"
-      }
-    }
-  ]
-}
-`;
-
-const PUBLISHED_ENTRIES = `  "exports": {
-    "./package.json": "./package.json",
-    "./eslint-plugin": {
-      "types": "./src/eslint-plugin.d.ts",
-      "default": "./src/eslint-plugin.js"
-    },
-    "./namespace-plugin": {
-      "types": "./src/namespace-plugin.d.ts",
-      "default": "./src/namespace-plugin.js"
-    },
-    "./reused-rules/eslint": {
-      "types": "./src/reused-eslint-rules.d.ts",
-      "default": "./src/reused-eslint-rules.js"
-    },
-    "./reused-rules/typescript-eslint": {
-      "types": "./src/reused-typescript-eslint-rules.d.ts",
-      "default": "./src/reused-typescript-eslint-rules.js"
-    },
-    "./rule-set": {
-      "types": "./src/rule-set.d.ts",
-      "default": "./src/rule-set.js"
-    },
-    "./testing": {
-      "types": "./src/testing.d.ts",
-      "default": "./src/testing.js"
-    },
-    "./walker": {
-      "types": "./src/walker.d.ts",
-      "default": "./src/walker.js"
-    }
-  },
-  "files": [
-    "LICENSE",
-    "README.md",
-    "chunks",
-    "docs",
-    "rules",
-    "src"
-  ],
-  "engines": {
-    "node": "^22.18.0 || >=24"
-  },
-  "dependencies": {
-    "zod": "^4.4.3"
-  },
-`;
-
-const WRITTEN_PACKAGE = [
-  [{ path: "/out/package.json", text: expect.stringContaining(PUBLISHED_ENTRIES) }],
-  [{ path: "/out/src/hone.js", text: "#!/usr/bin/env node\nawait run();\n" }],
-  [{ path: "/out/src/walker.js", text: "export const folderScope = 1;\n" }],
-  [{ path: "/out/src/eslint-plugin.js", text: "export default {};\n" }],
-  [{ path: "/out/src/namespace-plugin.js", text: "export const createNamespacePlugin = 1;\n" }],
-  [{ path: "/out/src/reused-eslint-rules.js", text: "export default {};\n" }],
-  [{ path: "/out/src/reused-typescript-eslint-rules.js", text: "export default {};\n" }],
-  [{ path: "/out/src/rule-set.js", text: "export {};\n" }],
-  [{ path: "/out/src/testing.js", text: "export const repoPathOf = 1;\n" }],
-  [
-    {
-      path: "/out/src/infrastructure/engines/typescript-compiler/runner/runner.js",
-      text: "export const runner = {};\n",
-    },
-  ],
-  [
-    {
-      path: "/out/src/infrastructure/engines/typescript-compiler/CD-15/loops.js",
-      text: "export const check = {};\n",
-    },
-  ],
-  [{ path: "/out/chunks/chunk-A.js", text: "export {};\n" }],
-  [{ path: "/out/README.md", text: README }],
-  [{ path: "/out/LICENSE", text: LICENSE }],
-  [
-    {
-      path: "/out/src/infrastructure/disciplines-file/version-one-names.json",
-      text: VERSION_ONE_NAMES,
-    },
-  ],
-  [{ path: "/out/rules/CD-15/README.md", text: RULES_README }],
-  [{ path: "/out/rules/CD-15/discipline.json", text: DISCIPLINE }],
-  [{ path: "/out/docs/why-chain-contract.md", text: WHY_CHAIN }],
-  [{ path: "/out/rules/principles.md", text: "# Principles\n" }],
-  [{ path: "/out/rules/rules.md", text: "# Rules\n" }],
-  [{ path: "/out/rules/cases.md", text: "# Cases\n" }],
-  [{ path: "/out/rules/typescript/recipes.md", text: "# Recipes for TypeScript\n" }],
-  [{ path: "/out/rules/typescript/symptoms.md", text: "# Symptoms in TypeScript\n" }],
-  [{ path: "/out/rules/typescript/checks.md", text: "# Checks in TypeScript\n" }],
-  [
-    {
-      path: "/out/src/infrastructure/engines/typescript-compiler/CD-15/piece.json",
-      text: BUILT_PIECE,
-    },
-  ],
-  [{ path: "/out/src/domain/result.d.ts", text: "export type Result = 1;\n" }],
-  [{ path: "/out/src/eslint-plugin.d.ts", text: "export type ChecksPlugin = 1;\n" }],
-  [{ path: "/out/src/namespace-plugin.d.ts", text: "export type NamespacePlugin = 1;\n" }],
-  [{ path: "/out/src/reused-eslint-rules.d.ts", text: "export type ReusedRules = 1;\n" }],
-  [
-    {
-      path: "/out/src/reused-typescript-eslint-rules.d.ts",
-      text: "export type ReusedRules = 1;\n",
-    },
-  ],
-  [{ path: "/out/src/rule-set.d.ts", text: "export type RuleSet = 1;\n" }],
-  [{ path: "/out/src/testing.d.ts", text: "export declare const repoPathOf: 1;\n" }],
-  [{ path: "/out/src/walker.d.ts", text: 'export type { Result } from "./domain/result.js";\n' }],
 ];
 
 const bundlerReturning = (bundle: Result<Bundle, BundleFailure>): BundlerPort => ({
@@ -507,6 +381,7 @@ describe("writePublishedPackage", () => {
     });
 
     const staged = vi.mocked(ports.stageTree).mock.calls;
+
     expect({ packaged, staged }).toEqual({
       packaged: { outcome: "ok", value: { outputRoot: "/out", files: SHIPPED_FILES } },
       staged: [
@@ -538,6 +413,7 @@ describe("writePublishedPackage", () => {
     });
 
     const written = vi.mocked(ports.writeStagedSource).mock.calls;
+
     expect({ packaged, written }).toEqual({
       packaged: { outcome: "ok", value: { outputRoot: "/out", files: SHIPPED_FILES } },
       written: [
@@ -558,6 +434,7 @@ describe("writePublishedPackage", () => {
     });
 
     const bundled = vi.mocked(ports.bundler.bundle).mock.calls;
+
     expect({ packaged, bundled }).toEqual({
       packaged: { outcome: "ok", value: { outputRoot: "/out", files: SHIPPED_FILES } },
       bundled: [
@@ -594,13 +471,292 @@ describe("writePublishedPackage", () => {
     });
 
     const removed = vi.mocked(ports.removeStage).mock.calls;
+
     expect({ packaged, removed }).toEqual({
       packaged: { outcome: "ok", value: { outputRoot: "/out", files: SHIPPED_FILES } },
       removed: [[{ path: STAGE }]],
     });
   });
 
-  it("clears the output root, then writes the published manifest, the bundle, the shipped documents and data, the catalogue pages, the built pieces naming their .js modules and the declarations beside their entries", async () => {
+  it.each([
+    {
+      index: 0,
+      expected: [
+        {
+          path: "/out/package.json",
+          text: `{
+  "name": "@hailstails/hone",
+  "version": "0.0.0",
+  "description": "Checks a repository against the disciplines it selects, applies its recorded exceptions and prints one verdict.",
+  "keywords": [
+    "disciplines"
+  ],
+  "license": "MIT-0",
+  "author": "Example Author",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/HailsTails/hone.git"
+  },
+  "homepage": "https://github.com/HailsTails/hone#readme",
+  "bugs": {
+    "url": "https://github.com/HailsTails/hone/issues"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "type": "module",
+  "bin": {
+    "hone": "src/hone.js"
+  },
+  "exports": {
+    "./package.json": "./package.json",
+    "./eslint-plugin": {
+      "types": "./src/eslint-plugin.d.ts",
+      "default": "./src/eslint-plugin.js"
+    },
+    "./namespace-plugin": {
+      "types": "./src/namespace-plugin.d.ts",
+      "default": "./src/namespace-plugin.js"
+    },
+    "./reused-rules/eslint": {
+      "types": "./src/reused-eslint-rules.d.ts",
+      "default": "./src/reused-eslint-rules.js"
+    },
+    "./reused-rules/typescript-eslint": {
+      "types": "./src/reused-typescript-eslint-rules.d.ts",
+      "default": "./src/reused-typescript-eslint-rules.js"
+    },
+    "./rule-set": {
+      "types": "./src/rule-set.d.ts",
+      "default": "./src/rule-set.js"
+    },
+    "./testing": {
+      "types": "./src/testing.d.ts",
+      "default": "./src/testing.js"
+    },
+    "./walker": {
+      "types": "./src/walker.d.ts",
+      "default": "./src/walker.js"
+    }
+  },
+  "files": [
+    "LICENSE",
+    "README.md",
+    "chunks",
+    "docs",
+    "rules",
+    "src"
+  ],
+  "engines": {
+    "node": "^22.18.0 || >=24"
+  },
+  "dependencies": {
+    "zod": "^4.4.3"
+  },
+  "peerDependencies": {
+    "eslint": "^9.28.0 || ^10.0.0",
+    "typescript": ">=4.8.4 <7.0.0"
+  },
+  "peerDependenciesMeta": {
+    "eslint": {
+      "optional": true
+    },
+    "typescript": {
+      "optional": true
+    }
+  }
+}
+`,
+        },
+      ],
+    },
+    {
+      index: 1,
+      expected: [{ path: "/out/src/hone.js", text: "#!/usr/bin/env node\nawait run();\n" }],
+    },
+    {
+      index: 2,
+      expected: [{ path: "/out/src/walker.js", text: "export const folderScope = 1;\n" }],
+    },
+    {
+      index: 3,
+      expected: [{ path: "/out/src/eslint-plugin.js", text: "export default {};\n" }],
+    },
+    {
+      index: 4,
+      expected: [
+        {
+          path: "/out/src/namespace-plugin.js",
+          text: "export const createNamespacePlugin = 1;\n",
+        },
+      ],
+    },
+    {
+      index: 5,
+      expected: [{ path: "/out/src/reused-eslint-rules.js", text: "export default {};\n" }],
+    },
+    {
+      index: 6,
+      expected: [
+        { path: "/out/src/reused-typescript-eslint-rules.js", text: "export default {};\n" },
+      ],
+    },
+    {
+      index: 7,
+      expected: [{ path: "/out/src/rule-set.js", text: "export {};\n" }],
+    },
+    {
+      index: 8,
+      expected: [{ path: "/out/src/testing.js", text: "export const repoPathOf = 1;\n" }],
+    },
+    {
+      index: 9,
+      expected: [
+        {
+          path: "/out/src/infrastructure/engines/typescript-compiler/runner/runner.js",
+          text: "export const runner = {};\n",
+        },
+      ],
+    },
+    {
+      index: 10,
+      expected: [
+        {
+          path: "/out/src/infrastructure/engines/typescript-compiler/CD-15/loops.js",
+          text: "export const check = {};\n",
+        },
+      ],
+    },
+    {
+      index: 11,
+      expected: [{ path: "/out/chunks/chunk-A.js", text: "export {};\n" }],
+    },
+    {
+      index: 12,
+      expected: [{ path: "/out/README.md", text: README }],
+    },
+    {
+      index: 13,
+      expected: [{ path: "/out/LICENSE", text: LICENSE }],
+    },
+    {
+      index: 14,
+      expected: [
+        {
+          path: "/out/src/infrastructure/disciplines-file/version-one-names.json",
+          text: VERSION_ONE_NAMES,
+        },
+      ],
+    },
+    {
+      index: 15,
+      expected: [{ path: "/out/rules/CD-15/README.md", text: RULES_README }],
+    },
+    {
+      index: 16,
+      expected: [{ path: "/out/rules/CD-15/discipline.json", text: DISCIPLINE }],
+    },
+    {
+      index: 17,
+      expected: [{ path: "/out/docs/why-chain-contract.md", text: WHY_CHAIN }],
+    },
+    {
+      index: 18,
+      expected: [{ path: "/out/rules/principles.md", text: "# Principles\n" }],
+    },
+    {
+      index: 19,
+      expected: [{ path: "/out/rules/rules.md", text: "# Rules\n" }],
+    },
+    {
+      index: 20,
+      expected: [{ path: "/out/rules/cases.md", text: "# Cases\n" }],
+    },
+    {
+      index: 21,
+      expected: [{ path: "/out/rules/typescript/recipes.md", text: "# Recipes for TypeScript\n" }],
+    },
+    {
+      index: 22,
+      expected: [{ path: "/out/rules/typescript/symptoms.md", text: "# Symptoms in TypeScript\n" }],
+    },
+    {
+      index: 23,
+      expected: [{ path: "/out/rules/typescript/checks.md", text: "# Checks in TypeScript\n" }],
+    },
+    {
+      index: 24,
+      expected: [
+        { path: "/out/rules/typescript/vocabulary.md", text: "# Vocabulary for TypeScript\n" },
+      ],
+    },
+    {
+      index: 25,
+      expected: [
+        {
+          path: "/out/src/infrastructure/engines/typescript-compiler/CD-15/piece.json",
+          text: `{
+  "version": 1,
+  "clauses": [
+    {
+      "clause": "loops",
+      "settings": {
+        "module": "loops.js"
+      }
+    }
+  ]
+}
+`,
+        },
+      ],
+    },
+    {
+      index: 26,
+      expected: [{ path: "/out/src/domain/result.d.ts", text: "export type Result = 1;\n" }],
+    },
+    {
+      index: 27,
+      expected: [{ path: "/out/src/eslint-plugin.d.ts", text: "export type ChecksPlugin = 1;\n" }],
+    },
+    {
+      index: 28,
+      expected: [
+        { path: "/out/src/namespace-plugin.d.ts", text: "export type NamespacePlugin = 1;\n" },
+      ],
+    },
+    {
+      index: 29,
+      expected: [
+        { path: "/out/src/reused-eslint-rules.d.ts", text: "export type ReusedRules = 1;\n" },
+      ],
+    },
+    {
+      index: 30,
+      expected: [
+        {
+          path: "/out/src/reused-typescript-eslint-rules.d.ts",
+          text: "export type ReusedRules = 1;\n",
+        },
+      ],
+    },
+    {
+      index: 31,
+      expected: [{ path: "/out/src/rule-set.d.ts", text: "export type RuleSet = 1;\n" }],
+    },
+    {
+      index: 32,
+      expected: [{ path: "/out/src/testing.d.ts", text: "export declare const repoPathOf: 1;\n" }],
+    },
+    {
+      index: 33,
+      expected: [
+        {
+          path: "/out/src/walker.d.ts",
+          text: 'export type { Result } from "./domain/result.js";\n',
+        },
+      ],
+    },
+  ])("writes call number $index in order", async ({ index, expected }) => {
     const ports = createPorts({});
 
     const packaged = await writePublishedPackage({
@@ -609,14 +765,14 @@ describe("writePublishedPackage", () => {
       outputRoot: "/out",
     });
 
-    expect({
-      packaged,
-      cleared: vi.mocked(ports.clearOutput).mock.calls,
-      written: vi.mocked(ports.writeOutput).mock.calls,
-    }).toEqual({
+    const writtenCalls = vi.mocked(ports.writeOutput).mock.calls;
+    const writtenCall = writtenCalls[index];
+    const writtenCount = writtenCalls.length;
+
+    expect({ packaged, writtenCall, writtenCount }).toEqual({
       packaged: { outcome: "ok", value: { outputRoot: "/out", files: SHIPPED_FILES } },
-      cleared: [[{ path: "/out" }]],
-      written: WRITTEN_PACKAGE,
+      writtenCall: expected,
+      writtenCount: 34,
     });
   });
 
@@ -629,10 +785,13 @@ describe("writePublishedPackage", () => {
       outputRoot: "/out",
     });
 
+    const cleared = vi.mocked(ports.clearOutput).mock.calls;
+
     expect(packaged).toEqual({
       outcome: "ok",
       value: { outputRoot: "/out", files: SHIPPED_FILES },
     });
+    expect(cleared).toEqual([[{ path: "/out" }]]);
     expect(ports.clearOutput).toHaveBeenCalledBefore(vi.mocked(ports.writeOutput));
   });
 
@@ -645,12 +804,11 @@ describe("writePublishedPackage", () => {
       outputRoot: "/out",
     });
 
-    expect({
-      packaged,
-      listed: vi.mocked(ports.listSourceFolder).mock.calls,
-      found: vi.mocked(ports.findRootFile).mock.calls,
-      pieces: vi.mocked(ports.readPiece).mock.calls,
-    }).toEqual({
+    const listed = vi.mocked(ports.listSourceFolder).mock.calls;
+    const found = vi.mocked(ports.findRootFile).mock.calls;
+    const pieces = vi.mocked(ports.readPiece).mock.calls;
+
+    expect({ packaged, listed, found, pieces }).toEqual({
       packaged: { outcome: "ok", value: { outputRoot: "/out", files: SHIPPED_FILES } },
       listed: [
         [{ path: "/package/src" }],
@@ -680,13 +838,12 @@ describe("writePublishedPackage", () => {
       outputRoot: "/out",
     });
 
-    expect({
-      packaged,
-      manifest: vi.mocked(ports.readManifest).mock.calls,
-      lock: vi.mocked(ports.readLock).mock.calls,
-      staged: vi.mocked(ports.readStagedSource).mock.calls,
-      shipped: vi.mocked(ports.readShippedFile).mock.calls,
-    }).toEqual({
+    const manifest = vi.mocked(ports.readManifest).mock.calls;
+    const lock = vi.mocked(ports.readLock).mock.calls;
+    const staged = vi.mocked(ports.readStagedSource).mock.calls;
+    const shipped = vi.mocked(ports.readShippedFile).mock.calls;
+
+    expect({ packaged, manifest, lock, staged, shipped }).toEqual({
       packaged: { outcome: "ok", value: { outputRoot: "/out", files: SHIPPED_FILES } },
       manifest: [[{ path: "/package/package.json" }]],
       lock: [[{ path: "/package/pnpm-lock.yaml" }]],
@@ -754,11 +911,10 @@ describe("writePublishedPackage", () => {
       outputRoot: "/out",
     });
 
-    expect({
-      packaged,
-      cleared: vi.mocked(ports.clearOutput).mock.calls,
-      written: vi.mocked(ports.writeOutput).mock.calls,
-    }).toEqual({
+    const cleared = vi.mocked(ports.clearOutput).mock.calls;
+    const written = vi.mocked(ports.writeOutput).mock.calls;
+
+    expect({ packaged, cleared, written }).toEqual({
       cleared: [],
       packaged: {
         outcome: "failed",
@@ -825,11 +981,14 @@ describe("writePublishedPackage", () => {
         outputRoot: "/out",
       });
 
-      expect({
-        packaged,
-        cleared: vi.mocked(ports.clearOutput).mock.calls,
-        written: vi.mocked(ports.writeOutput).mock.calls,
-      }).toEqual({ packaged: { outcome: "failed", error }, cleared: [], written: [] });
+      const cleared = vi.mocked(ports.clearOutput).mock.calls;
+      const written = vi.mocked(ports.writeOutput).mock.calls;
+
+      expect({ packaged, cleared, written }).toEqual({
+        packaged: { outcome: "failed", error },
+        cleared: [],
+        written: [],
+      });
     },
   );
 
@@ -862,12 +1021,16 @@ describe("writePublishedPackage", () => {
         outputRoot: "/out",
       });
 
-      expect({
-        packaged,
-        bundled: vi.mocked(ports.bundler.bundle).mock.calls,
-        cleared: vi.mocked(ports.clearOutput).mock.calls,
-        written: vi.mocked(ports.writeOutput).mock.calls,
-      }).toEqual({ packaged: { outcome: "failed", error }, bundled: [], cleared: [], written: [] });
+      const bundled = vi.mocked(ports.bundler.bundle).mock.calls;
+      const cleared = vi.mocked(ports.clearOutput).mock.calls;
+      const written = vi.mocked(ports.writeOutput).mock.calls;
+
+      expect({ packaged, bundled, cleared, written }).toEqual({
+        packaged: { outcome: "failed", error },
+        bundled: [],
+        cleared: [],
+        written: [],
+      });
     },
   );
 
@@ -893,11 +1056,10 @@ describe("writePublishedPackage", () => {
       outputRoot: "/out",
     });
 
-    expect({
-      packaged,
-      cleared: vi.mocked(ports.clearOutput).mock.calls,
-      written: vi.mocked(ports.writeOutput).mock.calls,
-    }).toEqual({
+    const cleared = vi.mocked(ports.clearOutput).mock.calls;
+    const written = vi.mocked(ports.writeOutput).mock.calls;
+
+    expect({ packaged, cleared, written }).toEqual({
       cleared: [],
       packaged: { outcome: "failed", error },
       written: [],
@@ -930,13 +1092,16 @@ describe("writePublishedPackage", () => {
       outputRoot: "/out",
     });
 
-    expect({
-      packaged,
-      cleared: vi.mocked(ports.clearOutput).mock.calls,
-      written: vi.mocked(ports.writeOutput).mock.calls,
-    }).toEqual({
+    const cleared = vi.mocked(ports.clearOutput).mock.calls;
+    const written = vi.mocked(ports.writeOutput).mock.calls;
+
+    expect({ packaged, cleared, written }).toEqual({
       cleared: [],
-      packaged: { outcome: "failed", error: RENDER_FAILURE },
+      packaged: {
+        outcome: "failed",
+        error:
+          "FAIL: render the catalogue pages: load failure: file-malformed /package/piece.json not JSON\n",
+      },
       written: [],
     });
   });
@@ -958,11 +1123,10 @@ describe("writePublishedPackage", () => {
       outputRoot: "/out",
     });
 
-    expect({
-      packaged,
-      cleared: vi.mocked(ports.clearOutput).mock.calls,
-      written: vi.mocked(ports.writeOutput).mock.calls,
-    }).toEqual({
+    const cleared = vi.mocked(ports.clearOutput).mock.calls;
+    const written = vi.mocked(ports.writeOutput).mock.calls;
+
+    expect({ packaged, cleared, written }).toEqual({
       cleared: [],
       packaged: { outcome: "failed", error: "FAIL: resolve the package root: /package" },
       written: [],
@@ -983,12 +1147,11 @@ describe("writePublishedPackage", () => {
       outputRoot: "/out",
     });
 
-    expect({
-      packaged,
-      cleared: vi.mocked(ports.clearOutput).mock.calls,
-      written: vi.mocked(ports.writeOutput).mock.calls,
-      removed: vi.mocked(ports.removeStage).mock.calls,
-    }).toEqual({
+    const cleared = vi.mocked(ports.clearOutput).mock.calls;
+    const written = vi.mocked(ports.writeOutput).mock.calls;
+    const removed = vi.mocked(ports.removeStage).mock.calls;
+
+    expect({ packaged, cleared, written, removed }).toEqual({
       packaged: { outcome: "failed", error: 'FAIL: bundle: Could not resolve "x"' },
       cleared: [],
       written: [],
@@ -1009,13 +1172,16 @@ describe("writePublishedPackage", () => {
       outputRoot: "/out",
     });
 
-    expect({
-      packaged,
-      cleared: vi.mocked(ports.clearOutput).mock.calls,
-      written: vi.mocked(ports.writeOutput).mock.calls,
-    }).toEqual({
+    const cleared = vi.mocked(ports.clearOutput).mock.calls;
+    const written = vi.mocked(ports.writeOutput).mock.calls;
+
+    expect({ packaged, cleared, written }).toEqual({
       cleared: [],
-      packaged: { outcome: "failed", error: PIECE_FAILURE },
+      packaged: {
+        outcome: "failed",
+        error:
+          "FAIL: plan src/infrastructure/engines/typescript-compiler/CD-15/piece.json: Expected property name or '}' in JSON at position 2 (line 1 column 3)",
+      },
       written: [],
     });
   });

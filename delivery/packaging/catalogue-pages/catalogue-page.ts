@@ -32,6 +32,7 @@ export const itemPaths = {
   symptom: (request: { readonly name: string }): string => `typescript/symptoms/${request.name}.md`,
   check: (request: { readonly symptom: string; readonly name: string }): string =>
     `typescript/symptoms/${request.symptom}/${request.name}.md`,
+  term: (request: { readonly name: string }): string => `typescript/vocabulary/${request.name}.md`,
 };
 
 const MARKDOWN_LINK = /\]\((?<target>[^)#:]+)(?<anchor>#[^)]*)?\)/g;

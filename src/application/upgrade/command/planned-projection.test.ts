@@ -323,6 +323,7 @@ describe("createPlannedProjection", () => {
         catalogue: vi
           .fn<SettingsSources["catalogue"]>()
           .mockReturnValue({ outcome: "ok", value: held(team) }),
+        terms: vi.fn<SettingsSources["terms"]>(),
       }),
       checkPieceSourceOf: vi.fn(),
       namedEngine: { load: vi.fn() },

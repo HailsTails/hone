@@ -88,6 +88,12 @@ describe("itemPaths", () => {
 
     expect(itemPath).toBe("typescript/symptoms/claimed-type/cast-to-any.md");
   });
+
+  it("places a term in typescript/vocabulary", () => {
+    const itemPath = itemPaths.term({ name: "over" });
+
+    expect(itemPath).toBe("typescript/vocabulary/over.md");
+  });
 });
 
 describe("rebasedProse", () => {

@@ -2,6 +2,7 @@ import type { AnchorKind } from "../finding/anchor.ts";
 import type { Specific } from "../language-layer/specifics.ts";
 import type { ConventionKey, DeclaredLayer } from "../settings/conventions.ts";
 import type { ReadonlyJsonValue } from "../settings/json-values/json-value.ts";
+import type { VocabularyPart } from "../vocabulary/vocabulary.ts";
 
 export type ClauseExceptions = "allowed" | "refused";
 
@@ -42,6 +43,7 @@ export type AuthoredPieceDeclaration =
       readonly settings: PieceSettings;
       readonly moduleScope?: PieceModuleScope;
       readonly conventions?: readonly ConventionKey[];
+      readonly vocabulary?: readonly VocabularyPart[];
       readonly scope?: CheckScope | undefined;
       readonly forms?: { readonly [form: string]: ImplementingCheck };
       readonly editions?: readonly string[] | undefined;

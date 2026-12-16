@@ -18,7 +18,7 @@ const SUBJECT = {
 };
 
 describe("readNamedPiece", () => {
-  it("binds an audit check directly from its named declaration, with the conventions it reads", () => {
+  it("binds an audit check directly from its named declaration, with the conventions and vocabulary it reads", () => {
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const secondEdition = createEdition("2");
@@ -35,7 +35,7 @@ describe("readNamedPiece", () => {
     const read = vi.fn<FileTextPort["read"]>().mockReturnValue({
       outcome: "ok",
       value:
-        '{"version":2,"anchor":{"kind":"file"},"conventions":["layers"],"settings":{"module":"ambient-randomness.ts"},"checkSettings":{"limit":{"default":3}},"editions":["1","2"]}',
+        '{"version":2,"anchor":{"kind":"file"},"conventions":["layers"],"vocabulary":["nameEndings"],"settings":{"module":"ambient-randomness.ts"},"checkSettings":{"limit":{"default":3}},"editions":["1","2"]}',
     });
 
     const piece = readNamedPiece({
@@ -65,12 +65,15 @@ describe("readNamedPiece", () => {
         exampleOwner: { symptom: "ambient-randomness", check: "direct-call" },
         forms: {},
         conventions: ["layers"],
+        vocabulary: ["nameEndings"],
       },
     });
     expect(read).toHaveBeenCalledExactlyOnceWith({ path: PIECE_PATH });
   });
 
   it("binds the installed rule set's examples to the engine's declaration", () => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
     const positionalParameters = createCatalogueName("positional-parameters");
     assert(positionalParameters.outcome === "ok");
     const parameterCount = createCatalogueName("parameter-count");
@@ -102,14 +105,62 @@ describe("readNamedPiece", () => {
       fileText: { exists, read },
     });
 
-    expect(piece).toMatchObject({
+    expect(piece).toEqual({
       outcome: "ok",
       value: {
-        examplesPath: sharedPath,
-        pieceRoot: "/install/oxlint",
+        anchor: { kind: "file" },
+        exceptions: "allowed",
         settings: { rule: "eslint/max-params" },
+        declarations: {},
+        editions: {
+          declared: [firstEdition.value],
+          default: firstEdition.value,
+          latest: firstEdition.value,
+        },
+        pieceRoot: "/install/oxlint",
+        declarationPath: piecePath,
+        examplesPath: sharedPath,
+        implementation: { symptom: "positional-parameters", check: "parameter-count" },
+        exampleOwner: { symptom: "positional-parameters", check: "parameter-count" },
+        forms: {},
+        conventions: [],
+        vocabulary: [],
       },
     });
+  });
+
+  it("looks up the shared examples file under the content files of the rule sets", () => {
+    const positionalParameters = createCatalogueName("positional-parameters");
+    assert(positionalParameters.outcome === "ok");
+    const parameterCount = createCatalogueName("parameter-count");
+    assert(parameterCount.outcome === "ok");
+    const piecePath = "/install/oxlint/piece.json";
+    const sharedPath = "/install/content-files/parameter-count.examples.json";
+    const join = vi
+      .fn<PathPort["join"]>()
+      .mockReturnValueOnce(piecePath)
+      .mockReturnValueOnce("/install/oxlint/parameter-count.examples.json")
+      .mockReturnValueOnce(sharedPath)
+      .mockReturnValueOnce("/install/oxlint");
+    const read = vi.fn<FileTextPort["read"]>().mockReturnValue({
+      outcome: "ok",
+      value: '{"version":2,"anchor":{"kind":"file"},"settings":{"rule":"eslint/max-params"}}',
+    });
+    const exists = vi
+      .fn<FileTextPort["exists"]>()
+      .mockReturnValueOnce("present")
+      .mockReturnValueOnce("absent")
+      .mockReturnValueOnce("present");
+
+    readNamedPiece({
+      ...SUBJECT,
+      symptom: positionalParameters.value,
+      check: parameterCount.value,
+      mechanism: "oxlint",
+      path: { join },
+      fileText: { exists, read },
+    });
+
     expect(join).toHaveBeenNthCalledWith(3, {
       segments: [
         "/install",
@@ -125,6 +176,8 @@ describe("readNamedPiece", () => {
   });
 
   it("keeps the check's declaration local while loading a shared plugin", () => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
     const nameOffItsCasing = createCatalogueName("name-off-its-casing");
     assert(nameOffItsCasing.outcome === "ok");
     const filenameCase = createCatalogueName("filename-case");
@@ -152,12 +205,26 @@ describe("readNamedPiece", () => {
       fileText,
     });
 
-    expect(piece).toMatchObject({
+    expect(piece).toEqual({
       outcome: "ok",
       value: {
-        declarationPath: "/install/eslint/filename-case/piece.json",
-        pieceRoot: "/install/src/infrastructure/engines/protocol/plugin-rules",
+        anchor: { kind: "file" },
+        exceptions: "allowed",
         settings: { pluginModule: "filename-case.ts" },
+        declarations: {},
+        editions: {
+          declared: [firstEdition.value],
+          default: firstEdition.value,
+          latest: firstEdition.value,
+        },
+        pieceRoot: "/install/src/infrastructure/engines/protocol/plugin-rules",
+        declarationPath: "/install/eslint/filename-case/piece.json",
+        examplesPath: "/install/eslint/filename-case/filename-case.examples.json",
+        implementation: { symptom: "name-off-its-casing", check: "filename-case" },
+        exampleOwner: { symptom: "name-off-its-casing", check: "filename-case" },
+        forms: {},
+        conventions: [],
+        vocabulary: [],
       },
     });
   });
@@ -237,6 +304,7 @@ describe("readNamedPiece", () => {
           value:
             '{"version":2,"anchor":{"kind":"keyword","keyword":"new"},"scope":"tests","settings":{"module":"random-call.ts"},"editions":["1","2"],"findingSpecificsFrom":{"target-type":"2"}}',
         });
+
       const piece = readNamedPiece({
         ...SUBJECT,
         symptom: ambientRandomness.value,
@@ -245,17 +313,24 @@ describe("readNamedPiece", () => {
         fileText: { exists: () => "present", read },
       });
 
-      expect(piece).toMatchObject({
+      expect(piece).toEqual({
         outcome: "ok",
         value: {
           pieceRoot: implementationRoot,
           anchor: { kind: "keyword", keyword: "new" },
+          exceptions: "allowed",
           scope: "tests",
           findingSpecificsFrom: { "target-type": "2" },
           settings: { module: "random-call.ts", operation: "ambient" },
           editions: { declared, default: "1", latest },
           declarations: { limit: { default: 3 } },
+          declarationPath: PIECE_PATH,
+          examplesPath: EXAMPLES_PATH,
           implementation: { symptom: "ambient-randomness", check: "random-call" },
+          exampleOwner: { symptom: "ambient-randomness", check: "direct-call" },
+          forms: {},
+          conventions: [],
+          vocabulary: [],
         },
       });
       expect(read).toHaveBeenNthCalledWith(2, { path: implementationPath });
@@ -282,6 +357,7 @@ describe("readNamedPiece", () => {
       value:
         '{"version":2,"implementation":{"symptom":"ambient-randomness","check":"random-call"}}',
     });
+
     const piece = readNamedPiece({
       ...SUBJECT,
       symptom: ambientRandomness.value,
@@ -308,6 +384,7 @@ describe("readNamedPiece", () => {
     assert(directCall.outcome === "ok");
     const join = vi.fn<PathPort["join"]>().mockReturnValue(PIECE_PATH);
     const read = vi.fn<FileTextPort["read"]>();
+
     const piece = readNamedPiece({
       ...SUBJECT,
       symptom: ambientRandomness.value,
@@ -347,14 +424,13 @@ describe("readNamedPiece", () => {
       fileText: { exists: () => "present", read },
     });
 
-    expect(piece).toMatchObject({
+    expect(piece).toEqual({
       outcome: "failed",
       error: {
         kind: "file-malformed",
         path: PIECE_PATH,
-        detail: expect.stringContaining(
-          "implementation settings belong to the referenced declaration",
-        ),
+        detail:
+          "ambient-randomness#direct-call: ✖ implementation settings belong to the referenced declaration\n  → at settings",
       },
     });
   });
@@ -362,24 +438,29 @@ describe("readNamedPiece", () => {
   it.each([
     {
       name: "a scope Hone does not declare",
+      detail: "ambient-randomness#direct-call: ✖ Invalid input",
       declaration: '{"version":2,"anchor":{"kind":"file"},"scope":"fixtures","settings":{}}',
     },
     {
       name: "a pointing declaration's own scope",
+      detail: 'ambient-randomness#direct-call: ✖ Unrecognized key: "scope"',
       declaration:
         '{"version":2,"implementation":{"symptom":"ambient-randomness","check":"random-call"},"scope":"tests"}',
     },
     {
       name: "an edition for a specific Hone does not declare",
+      detail:
+        'ambient-randomness#direct-call: ✖ Unrecognized key: "return-type"\n  → at findingSpecificsFrom',
       declaration:
         '{"version":2,"anchor":{"kind":"file"},"settings":{},"findingSpecificsFrom":{"return-type":"2"}}',
     },
     {
       name: "a specific's edition that is not a number",
+      detail: "ambient-randomness#direct-call: ✖ Invalid input",
       declaration:
         '{"version":2,"anchor":{"kind":"file"},"settings":{},"findingSpecificsFrom":{"target-type":"two"}}',
     },
-  ])("refuses $name", ({ declaration }) => {
+  ])("refuses $name", ({ declaration, detail }) => {
     const ambientRandomness = createCatalogueName("ambient-randomness");
     assert(ambientRandomness.outcome === "ok");
     const directCall = createCatalogueName("direct-call");
@@ -397,9 +478,9 @@ describe("readNamedPiece", () => {
       fileText: { exists: () => "present", read },
     });
 
-    expect(piece).toMatchObject({
+    expect(piece).toEqual({
       outcome: "failed",
-      error: { kind: "file-malformed", path: PIECE_PATH },
+      error: { kind: "file-malformed", path: PIECE_PATH, detail },
     });
   });
 
@@ -412,6 +493,7 @@ describe("readNamedPiece", () => {
     const read = vi
       .fn<FileTextPort["read"]>()
       .mockReturnValue({ outcome: "ok", value: '{"version":1}' });
+
     const piece = readNamedPiece({
       ...SUBJECT,
       symptom: ambientRandomness.value,
@@ -420,12 +502,12 @@ describe("readNamedPiece", () => {
       fileText: { exists: () => "present", read },
     });
 
-    expect(piece).toMatchObject({
+    expect(piece).toEqual({
       outcome: "failed",
       error: {
         kind: "file-malformed",
         path: PIECE_PATH,
-        detail: expect.stringContaining("ambient-randomness#direct-call"),
+        detail: "ambient-randomness#direct-call: ✖ Invalid input",
       },
     });
   });
@@ -456,6 +538,7 @@ describe("mapNamedPieceToCheckPiece", () => {
       editions,
       forms: {},
       conventions: ["layers"],
+      vocabulary: ["nameEndings"],
       scope: "production",
       findingSpecificsFrom: { "target-type": secondEdition.value },
       declarationPath: PIECE_PATH,
@@ -475,6 +558,7 @@ describe("mapNamedPieceToCheckPiece", () => {
       editions,
       forms: {},
       conventions: ["layers"],
+      vocabulary: ["nameEndings"],
       scope: "production",
       findingSpecificsFrom: { "target-type": "2" },
     });

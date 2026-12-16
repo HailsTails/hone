@@ -7,26 +7,25 @@ import {
   type DirectorySurface,
 } from "../../node/file-system/file-system-port.ts";
 import { createPathPort } from "../../node/path-port.ts";
-import { filesUnder } from "./item-listing.ts";
+import { listRootItemFiles, listItemFiles } from "./item-listing.ts";
 
 const ROOT = "/content";
 
 const PATH = createPathPort({ flavour: "posix", workingDirectory: () => ROOT });
 
-const ROOT_ENTRIES: readonly DirectoryEntry[] = [
-  { name: "principles", kind: "directory" },
-  { name: "a-b", kind: "directory" },
-  { name: "a", kind: "directory" },
-  { name: "notes.txt", kind: "file" },
-];
-
-describe("filesUnder", () => {
+describe("listRootItemFiles", () => {
   it("gives every file under the root, from nested folders too, as a relative path in code point order", () => {
     const root = createAbsoluteRoot(ROOT);
     assert(root.outcome === "ok");
+    const rootEntries: readonly DirectoryEntry[] = [
+      { name: "principles", kind: "directory" },
+      { name: "a-b", kind: "directory" },
+      { name: "a", kind: "directory" },
+      { name: "notes.txt", kind: "file" },
+    ];
     const list = vi
       .fn<DirectorySurface["list"]>()
-      .mockReturnValueOnce(ROOT_ENTRIES)
+      .mockReturnValueOnce(rootEntries)
       .mockReturnValueOnce([{ name: "b.md", kind: "file" }])
       .mockReturnValueOnce([{ name: "c.md", kind: "file" }])
       .mockReturnValueOnce([{ name: "tests-are-ours.md", kind: "file" }]);
@@ -34,7 +33,7 @@ describe("filesUnder", () => {
       directory: { list, create: vi.fn<DirectorySurface["create"]>() },
     });
 
-    const files = filesUnder({ directory, path: PATH, root: root.value });
+    const files = listRootItemFiles({ directory, path: PATH, root: root.value });
 
     expect(files).toEqual({
       outcome: "ok",
@@ -50,7 +49,7 @@ describe("filesUnder", () => {
       directory: { list, create: vi.fn<DirectorySurface["create"]>() },
     });
 
-    const files = filesUnder({ directory, path: PATH, root: root.value });
+    const files = listRootItemFiles({ directory, path: PATH, root: root.value });
 
     expect(files).toEqual({
       outcome: "ok",
@@ -69,7 +68,7 @@ describe("filesUnder", () => {
       directory: { list, create: vi.fn<DirectorySurface["create"]>() },
     });
 
-    const files = filesUnder({ directory, path: PATH, root: root.value });
+    const files = listRootItemFiles({ directory, path: PATH, root: root.value });
 
     expect(files).toEqual({
       outcome: "failed",
@@ -78,6 +77,35 @@ describe("filesUnder", () => {
         path: "/content/gone",
         detail: "ENOENT: /content/gone",
       },
+    });
+  });
+});
+
+describe("listItemFiles", () => {
+  it("lists only the folder within the root, giving each file's path from the root", () => {
+    const root = createAbsoluteRoot(ROOT);
+    assert(root.outcome === "ok");
+    const list = vi.fn<DirectorySurface["list"]>().mockReturnValueOnce([
+      { name: "over.md", kind: "file" },
+      { name: "of.md", kind: "file" },
+    ]);
+    const directory = createDirectoryPort({
+      directory: { list, create: vi.fn<DirectorySurface["create"]>() },
+    });
+
+    const files = listItemFiles({
+      directory,
+      path: PATH,
+      root: root.value,
+      within: ["typescript", "vocabulary"],
+    });
+
+    expect({ files, listed: list.mock.calls }).toEqual({
+      files: {
+        outcome: "ok",
+        value: ["typescript/vocabulary/of.md", "typescript/vocabulary/over.md"],
+      },
+      listed: [[{ path: "/content/typescript/vocabulary" }]],
     });
   });
 });
