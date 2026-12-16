@@ -64,6 +64,7 @@ const WALKER_CHECKS: readonly CheckAddressText[] = [
   "module-or-global-patched#module-mock-call",
   "no-lock-file#committed-lock-file",
   "outside-import-past-a-boundary#import-or-require",
+  "part-of-a-value-asserted#test-body",
   "process-global-used-in-place#debugger-statement",
   "process-global-used-in-place#direct-global-use",
   "prose-in-code#comment-prose",
@@ -94,7 +95,8 @@ describe("the typescript-floor line", () => {
   it("loads TypeScript 4.8.4 from the development install", async () => {
     const loaded = await loadParsePort({ peers: FLOOR_PEERS });
 
-    expect(loaded).toMatchObject({ outcome: "ok", value: { syntaxApi: { version: "4.8.4" } } });
+    assert(loaded.outcome === "ok");
+    expect(loaded.value.syntaxApi.version).toBe("4.8.4");
   });
 });
 

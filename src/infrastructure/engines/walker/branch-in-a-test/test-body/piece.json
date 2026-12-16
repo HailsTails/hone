@@ -112,6 +112,10 @@
     "a-call-repeated-with-the-same-arguments": {
       "symptom": "value-built-twice",
       "check": "test-body"
+    },
+    "a-partial-object-match": {
+      "symptom": "part-of-a-value-asserted",
+      "check": "test-body"
     }
   }
 }

@@ -7,6 +7,7 @@ import { createRepoPath } from "../../../../../domain/repository/repo-path.ts";
 import { createEdition } from "../../../../../domain/rule-set/create-edition.ts";
 import type { WrittenEdition } from "../../../../../domain/rule-set/edition-types.ts";
 import type { CheckBinding } from "../../../../../domain/runner/check-binding.ts";
+import type { Remedy } from "../../../../../domain/runner/runner-result-types.ts";
 import { everyOk } from "../../../../../domain/settings/every-ok.ts";
 import type { TestFiles } from "../../../../../domain/settings/test-files.ts";
 import { repoPathSchema } from "../../../../hone-records-folder/repo-path.ts";
@@ -54,6 +55,7 @@ const CLAUSE = {
     "arrange-and-act-in-one-paragraph": ADDRESS,
     "a-step-after-the-first-assertion": ADDRESS,
     "a-call-repeated-with-the-same-arguments": ADDRESS,
+    "a-partial-object-match": ADDRESS,
   },
   anchor: { kind: "file" },
   pieceRoot: "/install/mechanisms/audit/CD-27",
@@ -85,6 +87,21 @@ const REPOSITORY = {
   testFiles: TEST_FILES,
   readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
 } satisfies Omit<WalkerRepository, "files">;
+
+const BRANCHING_REMEDY: Remedy = {
+  fix: "The test branches because the unit can return more than one shape. Give each outcome its own test or make the return type express the one outcome callers can rely on.",
+  form: "branching-with-if",
+};
+
+const TRY_BLOCK_REMEDY: Remedy = {
+  fix: "Catching inside the test can let it pass when no error occurs. Assert the failure the unit returns. Where an adapter's caller relies on a throw, assert the throw.",
+  form: "a-try-block",
+};
+
+const COMPUTING_METHOD_REMEDY: Remedy = {
+  fix: "Computing the expectation can repeat the mistake in the implementation. Write the expected value out.",
+  form: "a-method-that-computes-a-value",
+};
 
 describe("the TypeScript line", () => {
   it("loads TypeScript 6 from the development install", async () => {
@@ -129,9 +146,9 @@ describe("CD-27 existing whole-test-file logic observations", () => {
 
     const selection = prepared.value.createFileCheck({ file, readText });
 
-    expect(selection).toMatchObject({
+    expect(selection).toEqual({
       outcome: "ok",
-      value: { kind: "syntax" },
+      value: { kind: "syntax", createObservers: expect.any(Function) },
     });
     expect(readText).not.toHaveBeenCalled();
   });
@@ -141,15 +158,15 @@ describe("CD-27 existing whole-test-file logic observations", () => {
       name: "an if statement",
       source: "if(x)f();\n",
       snippet: "if(x)f(); ",
-      form: "branching-with-if",
+      remedy: BRANCHING_REMEDY,
     },
     {
       name: "a try block",
       source: "try{}catch(e){}\n",
       snippet: "try{}catch(e){} ",
-      form: "a-try-block",
+      remedy: TRY_BLOCK_REMEDY,
     },
-  ])("emits $form for $name", async ({ source, snippet, form }) => {
+  ])("emits $remedy.form for $name", async ({ source, snippet, remedy }) => {
     const filePath = createRepoPath(FILE);
     assert(filePath.outcome === "ok");
     const firstEdition = createEdition("1");
@@ -191,27 +208,38 @@ describe("CD-27 existing whole-test-file logic observations", () => {
         check: ADDRESS,
         anchor: { line: 1, column: 0 },
         snippet,
-        remedy: expect.objectContaining({ form }),
+        remedy,
       },
     ]);
     expect(createAnchor.mock.calls).toEqual([[{ position: 0 }]]);
   });
 
   it.each([
-    { name: "a ternary", source: "x?y:z;\n", snippet: "x?y:z; ", form: "a-ternary" },
+    {
+      name: "a ternary",
+      source: "x?y:z;\n",
+      snippet: "x?y:z; ",
+      remedy: {
+        fix: "The test chooses between values at runtime. State the expected value for each case so the assertion cannot adapt to the result.",
+        form: "a-ternary",
+      },
+    },
     {
       name: "a module-level computing call",
       source: "r.map(f);\r\n",
       snippet: "r.map(f); ",
-      form: "a-method-that-computes-a-value",
+      remedy: COMPUTING_METHOD_REMEDY,
     },
     {
       name: "a module-level mutating call",
       source: "r.push(1);\r\n",
       snippet: "r.push(1); ",
-      form: "a-method-that-mutates",
+      remedy: {
+        fix: "Mutating the expected collection obscures its final state. State the finished collection so the reader can see what should be returned.",
+        form: "a-method-that-mutates",
+      },
     },
-  ])("emits $form for $name", async ({ source, snippet, form }) => {
+  ])("emits $remedy.form for $name", async ({ source, snippet, remedy }) => {
     const filePath = createRepoPath(FILE);
     assert(filePath.outcome === "ok");
     const firstEdition = createEdition("1");
@@ -253,7 +281,7 @@ describe("CD-27 existing whole-test-file logic observations", () => {
         check: ADDRESS,
         anchor: { line: 1, column: 0 },
         snippet,
-        remedy: expect.objectContaining({ form }),
+        remedy,
       },
     ]);
     expect(createAnchor.mock.calls).toEqual([[{ position: 0 }]]);
@@ -307,13 +335,13 @@ describe("CD-27 existing whole-test-file logic observations", () => {
         check: ADDRESS,
         anchor: { line: 1, column: 0 },
         snippet: "if(x)f(); try{}catch(e){} ",
-        remedy: expect.objectContaining({ form: "branching-with-if" }),
+        remedy: BRANCHING_REMEDY,
       },
       {
         check: ADDRESS,
         anchor: { line: 2, column: 0 },
         snippet: "try{}catch(e){} ",
-        remedy: expect.objectContaining({ form: "a-try-block" }),
+        remedy: TRY_BLOCK_REMEDY,
       },
     ]);
     expect(createAnchor.mock.calls).toEqual([[{ position: 0 }], [{ position: 10 }]]);
@@ -371,7 +399,10 @@ describe("CD-27 existing whole-test-file logic observations", () => {
         check: ADDRESS,
         anchor: { line: 1, column: 0 },
         snippet: "let a,b; ",
-        remedy: expect.objectContaining({ form: "a-let" }),
+        remedy: {
+          fix: "A reassigned local makes the test depend on hidden state. Keep the expected values fixed and assert the interaction you need to observe.",
+          form: "a-let",
+        },
       },
     ]);
   });
@@ -419,14 +450,20 @@ describe("CD-27 existing whole-test-file logic observations", () => {
             check: ADDRESS,
             anchor: { line: 2, column: 2 },
             snippet: "let lines = [2];   const sum = total(lines);    expect(sum).toBe(2); }); ",
-            remedy: expect.objectContaining({ form: "a-let" }),
+            remedy: {
+              fix: "A reassigned local makes the test depend on hidden state. Keep the expected values fixed and assert the interaction you need to observe.",
+              form: "a-let",
+            },
           },
           {
             file: FILE,
             check: ADDRESS,
             anchor: { line: 2, column: 2 },
             snippet: "let lines = [2];   const sum = total(lines);    expect(sum).toBe(2); }); ",
-            remedy: expect.objectContaining({ form: "arrange-and-act-in-one-paragraph" }),
+            remedy: {
+              fix: "Arrange and act read as one step. Put a blank line between the input the test writes out and the act that uses it.",
+              form: "arrange-and-act-in-one-paragraph",
+            },
           },
         ],
         nativeExceptions: [],
@@ -479,7 +516,65 @@ describe("CD-27 existing whole-test-file logic observations", () => {
             check: ADDRESS,
             anchor: { line: 2, column: 39 },
             snippet: 'createPath("a"));    expect(joined).toBe("aa"); }); ',
-            remedy: expect.objectContaining({ form: "a-call-repeated-with-the-same-arguments" }),
+            remedy: {
+              fix: "The test builds a value it already built, so a reader cannot tell whether the two are meant to be one value. Build it once, bind it to a name and pass that name.",
+              form: "a-call-repeated-with-the-same-arguments",
+            },
+          },
+        ],
+        nativeExceptions: [],
+        applicable: [ADDRESS],
+        inapplicable: [],
+      },
+    });
+  });
+
+  it("emits the form for a partial object match", async () => {
+    const filePath = createRepoPath(FILE);
+    assert(filePath.outcome === "ok");
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    const binding: CheckBinding = { ...CLAUSE, edition: firstEdition.value };
+    const loaded = await loadParsePort({
+      peers: defaultTypeScriptPeers({
+        installRoot: `${import.meta.dirname}/../../../../../..`,
+        installForm: "source",
+      }),
+    });
+    assert(loaded.outcome === "ok");
+    const prepared = check.createCheck({
+      bindings: [binding],
+      repository: { ...REPOSITORY, files: [filePath.value] },
+      syntaxApi: loaded.value.syntaxApi,
+    });
+    assert(prepared.outcome === "ok");
+
+    const observed = observeWalkerFile({
+      file: {
+        file: filePath.value,
+        readText: vi.fn<WalkerFile["readText"]>().mockReturnValue({
+          outcome: "ok",
+          value: "expect(order).toMatchObject({ total: 5 });\n",
+        }),
+      },
+      pieces: [{ modulePath: CLAUSE.pieceRoot, bindings: [binding], check: prepared.value }],
+      parse: loaded.value,
+      escapes: [],
+    });
+
+    expect(observed).toEqual({
+      outcome: "ok",
+      value: {
+        hits: [
+          {
+            file: FILE,
+            check: ADDRESS,
+            anchor: { line: 1, column: 0 },
+            snippet: "expect(order).toMatchObject({ total: 5 }); ",
+            remedy: {
+              fix: "A partial match passes when the unit gives back more than it should. Assert the whole value with toEqual, binding what only the run knows. For a negated match, assert the whole expected value when it is known, or the forbidden property directly.",
+              form: "a-partial-object-match",
+            },
           },
         ],
         nativeExceptions: [],
@@ -564,7 +659,10 @@ describe("CD-27 existing whole-test-file logic observations", () => {
         check: ADDRESS,
         anchor: { line: 1, column: 10 },
         snippet: "s.filter(f)); ",
-        remedy: expect.objectContaining({ form: "a-method-that-picks-or-tests-an-element" }),
+        remedy: {
+          fix: "Selecting an element can discard data the caller should see. Assert the whole returned collection.",
+          form: "a-method-that-picks-or-tests-an-element",
+        },
       },
     ]);
     expect(createAnchor.mock.calls).toEqual([[{ position: 10 }]]);
@@ -616,7 +714,7 @@ describe("CD-27 existing whole-test-file logic observations", () => {
         check: ADDRESS,
         anchor: { line: 1, column: 0 },
         snippet: "r.map(f); abcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijklmnopqr",
-        remedy: expect.objectContaining({ form: "a-method-that-computes-a-value" }),
+        remedy: COMPUTING_METHOD_REMEDY,
       },
     ]);
     expect(createAnchor).toHaveBeenCalledExactlyOnceWith({ position: 0 });
@@ -768,39 +866,132 @@ describe("CD-27 existing whole-test-file logic observations", () => {
 });
 
 const SECOND_EDITION_EXPRESSIONS = [
-  { name: "nullish coalescing", source: "a ?? b;", form: "a-short-circuit" },
-  { name: "logical or", source: "a || b;", form: "a-short-circuit" },
-  { name: "logical and", source: "a && b;", form: "a-short-circuit" },
-  { name: "nullish assignment", source: "a ??= b;", form: "a-short-circuit" },
-  { name: "logical or assignment", source: "a ||= b;", form: "a-short-circuit" },
-  { name: "logical and assignment", source: "a &&= b;", form: "a-short-circuit" },
-  { name: "optional property access", source: "a?.b;", form: "an-optional-chain-on-a-property" },
+  {
+    name: "nullish coalescing",
+    source: "a ?? b;",
+    remedy: {
+      fix: "Short-circuiting lets the test skip a case when the unit returns an optional or falsy value. Make required output explicit in the unit's type or test each outcome separately.",
+      form: "a-short-circuit",
+    },
+  },
+  {
+    name: "logical or",
+    source: "a || b;",
+    remedy: {
+      fix: "Short-circuiting lets the test skip a case when the unit returns an optional or falsy value. Make required output explicit in the unit's type or test each outcome separately.",
+      form: "a-short-circuit",
+    },
+  },
+  {
+    name: "logical and",
+    source: "a && b;",
+    remedy: {
+      fix: "Short-circuiting lets the test skip a case when the unit returns an optional or falsy value. Make required output explicit in the unit's type or test each outcome separately.",
+      form: "a-short-circuit",
+    },
+  },
+  {
+    name: "nullish assignment",
+    source: "a ??= b;",
+    remedy: {
+      fix: "Short-circuiting lets the test skip a case when the unit returns an optional or falsy value. Make required output explicit in the unit's type or test each outcome separately.",
+      form: "a-short-circuit",
+    },
+  },
+  {
+    name: "logical or assignment",
+    source: "a ||= b;",
+    remedy: {
+      fix: "Short-circuiting lets the test skip a case when the unit returns an optional or falsy value. Make required output explicit in the unit's type or test each outcome separately.",
+      form: "a-short-circuit",
+    },
+  },
+  {
+    name: "logical and assignment",
+    source: "a &&= b;",
+    remedy: {
+      fix: "Short-circuiting lets the test skip a case when the unit returns an optional or falsy value. Make required output explicit in the unit's type or test each outcome separately.",
+      form: "a-short-circuit",
+    },
+  },
+  {
+    name: "optional property access",
+    source: "a?.b;",
+    remedy: {
+      fix: "The returned object can omit a property the caller needs. Make that property required in the unit's return type or test its absence as a separate outcome.",
+      form: "an-optional-chain-on-a-property",
+    },
+  },
   {
     name: "optional element access",
     source: "a?.[0];",
-    form: "an-optional-chain-on-a-property",
+    remedy: {
+      fix: "The returned object can omit a property the caller needs. Make that property required in the unit's return type or test its absence as a separate outcome.",
+      form: "an-optional-chain-on-a-property",
+    },
   },
-  { name: "optional call", source: "f?.(1);", form: "an-optional-call" },
+  {
+    name: "optional call",
+    source: "f?.(1);",
+    remedy: {
+      fix: "The unit's output makes the function optional, so callers cannot count on being able to call it. Make the function required in the return type or test the absent case separately.",
+      form: "an-optional-call",
+    },
+  },
   {
     name: "JSON.stringify",
     source: "JSON.stringify(value);",
-    form: "serialising-or-parsing-json",
+    remedy: {
+      fix: "Serializing or parsing inside the test can obscure the returned structure. Assert the object the caller needs and leave its wire format to the boundary adapter.",
+      form: "serialising-or-parsing-json",
+    },
   },
-  { name: "JSON.parse", source: "JSON.parse(text);", form: "serialising-or-parsing-json" },
-  { name: "Object.assign", source: "Object.assign(target, source);", form: "merging-objects" },
+  {
+    name: "JSON.parse",
+    source: "JSON.parse(text);",
+    remedy: {
+      fix: "Serializing or parsing inside the test can obscure the returned structure. Assert the object the caller needs and leave its wire format to the boundary adapter.",
+      form: "serialising-or-parsing-json",
+    },
+  },
+  {
+    name: "Object.assign",
+    source: "Object.assign(target, source);",
+    remedy: {
+      fix: "Building the expected object by mutation obscures its final shape. Write the whole expected object out, every field the unit returns included.",
+      form: "merging-objects",
+    },
+  },
   {
     name: "Object.fromEntries",
     source: "Object.fromEntries(pairs);",
-    form: "building-an-object-from-entries",
+    remedy: {
+      fix: "Building the expected object from entries hides the shape the assertion promises. Write the whole object out.",
+      form: "building-an-object-from-entries",
+    },
   },
-  { name: "Array.from", source: "Array.from(items);", form: "building-an-array-from-a-length" },
-  { name: "a Math method", source: "Math.max(a, b);", form: "a-math-call" },
+  {
+    name: "Array.from",
+    source: "Array.from(items);",
+    remedy: {
+      fix: "Generating the expected array hides the sequence being asserted. Write the array out.",
+      form: "building-an-array-from-a-length",
+    },
+  },
+  {
+    name: "a Math method",
+    source: "Math.max(a, b);",
+    remedy: {
+      fix: "Calculating the expected number can reproduce the implementation's error. State the expected number directly.",
+      form: "a-math-call",
+    },
+  },
 ];
 
 describe("CD-27 second-edition logic observations", () => {
   it.each(SECOND_EDITION_EXPRESSIONS)(
-    "flags $name under the second edition with the $form fix",
-    async ({ source, form }) => {
+    "flags $name under the second edition with the $remedy.form fix",
+    async ({ source, remedy }) => {
       const filePath = createRepoPath(FILE);
       assert(filePath.outcome === "ok");
       const secondEdition = createEdition("2");
@@ -843,7 +1034,7 @@ describe("CD-27 second-edition logic observations", () => {
           check: ADDRESS,
           anchor: { line: 1, column: 0 },
           snippet: source,
-          remedy: expect.objectContaining({ form }),
+          remedy,
         },
       ]);
       expect(createAnchor).toHaveBeenCalledExactlyOnceWith({ position: 0 });
@@ -937,7 +1128,10 @@ describe("CD-27 second-edition logic observations", () => {
         check: ADDRESS,
         anchor: { line: 1, column: 0 },
         snippet: "switch (x) {}",
-        remedy: expect.objectContaining({ form: "a-switch" }),
+        remedy: {
+          fix: "The test branches on a value and can omit assertions for unexpected cases. State the expected outcome for each case separately.",
+          form: "a-switch",
+        },
       },
     ]);
   });
@@ -1027,7 +1221,7 @@ describe("CD-27 second-edition logic observations", () => {
         check: ADDRESS,
         anchor: { line: 1, column: 0 },
         snippet: "r.map(f);",
-        remedy: expect.objectContaining({ form: "a-method-that-computes-a-value" }),
+        remedy: COMPUTING_METHOD_REMEDY,
       },
     ]);
   });
@@ -1084,7 +1278,10 @@ describe("CD-27 second-edition logic observations", () => {
         check: TEAM_ADDRESS,
         anchor: { line: 1, column: 0 },
         snippet: "a ?? b;",
-        remedy: expect.objectContaining({ form: "a-short-circuit" }),
+        remedy: {
+          fix: "Short-circuiting lets the test skip a case when the unit returns an optional or falsy value. Make required output explicit in the unit's type or test each outcome separately.",
+          form: "a-short-circuit",
+        },
       },
     ]);
   });
@@ -1314,7 +1511,7 @@ it("vendor", () => { kit.join({ segments: ["vendor"] }); });`;
             check: ADDRESS,
             anchor: { line: 4, column: 21 },
             snippet: 'kit.join({ segments: ["vendor"] }); });',
-            remedy: expect.objectContaining({ form: "a-method-that-computes-a-value" }),
+            remedy: COMPUTING_METHOD_REMEDY,
           },
         ],
         nativeExceptions: [],
@@ -1388,7 +1585,7 @@ it("package receiver", () => {
             check: ADDRESS,
             anchor: { line: 10, column: 2 },
             snippet: 'paths.join({ segments: ["package"] }); });',
-            remedy: expect.objectContaining({ form: "a-method-that-computes-a-value" }),
+            remedy: COMPUTING_METHOD_REMEDY,
           },
         ],
         nativeExceptions: [],
@@ -1850,10 +2047,7 @@ describe("a receiver read through satisfies", () => {
             check: ADDRESS,
             anchor: { line: 1, column: 0 },
             snippet: '(["a"] satisfies string[]).join({ separator: "," });',
-            remedy: {
-              fix: "Computing the expectation can repeat the mistake in the implementation. Write the expected value out.",
-              form: "a-method-that-computes-a-value",
-            },
+            remedy: COMPUTING_METHOD_REMEDY,
           },
         ],
         nativeExceptions: [],
