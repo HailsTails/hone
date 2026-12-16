@@ -9,7 +9,7 @@ export type RecordsUnmeasured = {
   readonly base: BaseRevisionAvailability;
 };
 
-export const unmeasuredDebtForfeiture = (request: {
+export const createUnmeasuredForfeitures = (request: {
   readonly records: readonly PlacedRecord[];
   readonly touched: TouchedSet;
 }): readonly RecordsUnmeasured[] =>

@@ -14,4 +14,6 @@ export const mapPlacedRecordsToDebts = (records: readonly PlacedRecord[]): reado
   });
 
 export const mapPlacedRecordsToDebtHolding = (records: readonly PlacedRecord[]): DebtHolding =>
-  mapPlacedRecordsToDebts(records).length > 0 ? "holds-debt" : "holds-none";
+  records.some((placed) => mapPlacedRecordToDebt(placed) !== undefined)
+    ? "holds-debt"
+    : "holds-none";

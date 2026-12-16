@@ -8,7 +8,7 @@ import type { PlacedRecord, Debt, AuthorisedLocation } from "../hone-records/hon
 import {
   createCarriedJudgement,
   unmeasuredCarriedRecords,
-  unmeasuredDebtForfeiture,
+  createUnmeasuredForfeitures,
 } from "./records-unmeasured.ts";
 
 const CLAIMED_TYPE: Symptom = {
@@ -69,7 +69,7 @@ describe("unmeasured records", () => {
       touched: { measured: "no", base: { state: "not-given" } },
     };
 
-    const debtForfeiture = unmeasuredDebtForfeiture(request);
+    const debtForfeiture = createUnmeasuredForfeitures(request);
     const carriedRecords = unmeasuredCarriedRecords(request);
 
     expect({ debtForfeiture, carriedRecords }).toEqual({
@@ -88,7 +88,7 @@ describe("unmeasured records", () => {
       record: { ...CARRIED_LOCATION, file: fileA.value },
     };
 
-    const debtForfeiture = unmeasuredDebtForfeiture({
+    const debtForfeiture = createUnmeasuredForfeitures({
       records: [location],
       touched: { measured: "no", base: { state: "not-given" } },
     });
@@ -114,7 +114,7 @@ describe("unmeasured records", () => {
       touched: { measured: "yes", paths: new Set() },
     };
 
-    const debtForfeiture = unmeasuredDebtForfeiture(request);
+    const debtForfeiture = createUnmeasuredForfeitures(request);
     const carriedRecords = unmeasuredCarriedRecords(request);
 
     expect({ debtForfeiture, carriedRecords }).toEqual({
@@ -151,7 +151,7 @@ describe("unmeasured records", () => {
       touched: { measured: "no", base: { state: "not-given" } },
     };
 
-    const debtForfeiture = unmeasuredDebtForfeiture(request);
+    const debtForfeiture = createUnmeasuredForfeitures(request);
     const carriedRecords = unmeasuredCarriedRecords(request);
 
     expect({ debtForfeiture, carriedRecords }).toEqual({
@@ -178,7 +178,7 @@ describe("unmeasured records", () => {
       touched: { measured: "no", base: { state: "not-given" } },
     };
 
-    const debtForfeiture = unmeasuredDebtForfeiture(request);
+    const debtForfeiture = createUnmeasuredForfeitures(request);
     const carriedRecords = unmeasuredCarriedRecords(request);
 
     expect({ debtForfeiture, carriedRecords }).toEqual({
@@ -210,7 +210,7 @@ describe("unmeasured records", () => {
       touched: { measured: "elsewhere" },
     };
 
-    const debtForfeiture = unmeasuredDebtForfeiture(request);
+    const debtForfeiture = createUnmeasuredForfeitures(request);
     const carriedRecords = unmeasuredCarriedRecords(request);
 
     expect({ debtForfeiture, carriedRecords }).toEqual({
@@ -242,7 +242,7 @@ describe("unmeasured records", () => {
       touched: { measured: "elsewhere" },
     };
 
-    const debtForfeiture = unmeasuredDebtForfeiture(request);
+    const debtForfeiture = createUnmeasuredForfeitures(request);
     const carriedRecords = unmeasuredCarriedRecords(request);
 
     expect({ debtForfeiture, carriedRecords }).toEqual({
@@ -271,7 +271,7 @@ describe("unmeasured records", () => {
       touched: { measured: "elsewhere" },
     };
 
-    const debtForfeiture = unmeasuredDebtForfeiture(request);
+    const debtForfeiture = createUnmeasuredForfeitures(request);
     const carriedRecords = unmeasuredCarriedRecords(request);
 
     expect({ debtForfeiture, carriedRecords }).toEqual({

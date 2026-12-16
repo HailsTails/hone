@@ -8,7 +8,7 @@ export type PrunedReason = "paid" | "forfeited" | StaleReason;
 
 export type PrunableDebt = PlacedDebt & { readonly reason: PrunedReason };
 
-const reasoned = (request: {
+const createPrunableDebts = (request: {
   readonly placed: readonly PlacedRecord[];
   readonly reason: PrunedReason;
 }): readonly PrunableDebt[] =>
@@ -29,11 +29,14 @@ export const prunableDebtOf = (request: {
   readonly report: Pick<RunReport, "paid" | "stale" | "forfeited">;
 }): readonly PrunableDebt[] =>
   [
-    ...reasoned({ placed: request.report.paid.map((paid) => paid.debt), reason: "paid" }),
+    ...createPrunableDebts({
+      placed: request.report.paid.map((paid) => paid.debt),
+      reason: "paid",
+    }),
     ...request.report.stale.flatMap((stale) =>
       stale.kind === "record" && stale.record.reason !== "over-counted"
-        ? reasoned({ placed: [stale.record.placed], reason: stale.record.reason })
+        ? createPrunableDebts({ placed: [stale.record.placed], reason: stale.record.reason })
         : [],
     ),
-    ...reasoned({ placed: request.report.forfeited, reason: "forfeited" }),
+    ...createPrunableDebts({ placed: request.report.forfeited, reason: "forfeited" }),
   ].toSorted((left, right) => placeOrder({ left, right }));

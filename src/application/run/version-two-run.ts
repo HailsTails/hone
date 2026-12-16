@@ -8,7 +8,7 @@ import {
 import type { Check, SymptomCatalogue } from "../../domain/language-layer/symptom-catalogue.ts";
 import {
   answerCountedFindings,
-  answerFindingsCountedFor,
+  createCountedChecksAnswerer,
   answerFindings,
   type FindingAssessment,
 } from "../../domain/records/answering/answering.ts";
@@ -130,7 +130,7 @@ const selectForfeiture = (plan: VersionTwoPlan): SelectedForfeiture => {
         answer:
           assessment.counted === undefined
             ? answerCountedFindings
-            : answerFindingsCountedFor({ counted: assessment.counted }),
+            : createCountedChecksAnswerer({ counted: assessment.counted }),
       };
   }
 };
