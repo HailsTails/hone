@@ -125,24 +125,12 @@ const createLoopsCatalogue = (loops: ClauseAddress): SymptomCatalogue => ({
 const LOOPS_NAMES_TEXT =
   '{ "version": 1, "clauses": [{ "clause": "CD-15#loops", "sight": { "kind": "one-symptom", "symptom": "loop-keyword" }, "checks": ["loop-keyword#loops"], "anchor": { "kind": "file" } }], "recordKinds": {} }';
 
-const LANDED_DOCUMENT = {
-  file: "config/records/authorised-locations/loop-keyword.json",
-  document: {
-    version: 2,
-    records: [
-      {
-        answers: "loop-keyword#loops",
-        file: "src/a.ts",
-        carried: {
-          kind: "authorised-location",
-          clause: "CD-15#loops",
-          file: "src/a.ts",
-          reason: "kept",
-        },
-      },
-    ],
-  },
-};
+const createLoopsNamesFileText = (): Pick<FileTextPort, "exists" | "read"> => ({
+  exists: vi.fn<FileTextPort["exists"]>().mockReturnValue("present"),
+  read: vi.fn<FileTextPort["read"]>().mockReturnValue({ outcome: "ok", value: LOOPS_NAMES_TEXT }),
+});
+
+const LANDED_FILE = "config/records/authorised-locations/loop-keyword.json";
 
 describe("createToolPorts", () => {
   it("hands the node ports it is given on as the tool's own", () => {
@@ -512,12 +500,7 @@ describe("createToolPorts", () => {
     });
     const source = createToolPorts({ ...node, recordsFolder: recordsFolder.value }).recordsSourceOf(
       {
-        fileText: {
-          exists: vi.fn<FileTextPort["exists"]>().mockReturnValue("present"),
-          read: vi
-            .fn<FileTextPort["read"]>()
-            .mockReturnValue({ outcome: "ok", value: LOOPS_NAMES_TEXT }),
-        },
+        fileText: createLoopsNamesFileText(),
         directory: { list: vi.fn<DirectoryPort["list"]>() },
         git: {
           textInBase: () => ({ outcome: "ok", value: { presence: "absent-from-base" } }),
@@ -534,7 +517,29 @@ describe("createToolPorts", () => {
 
     expect(read).toEqual({
       outcome: "ok",
-      value: { documents: [LANDED_DOCUMENT], unmapped: [] },
+      value: {
+        documents: [
+          {
+            file: LANDED_FILE,
+            document: {
+              version: 2,
+              records: [
+                {
+                  answers: "loop-keyword#loops",
+                  file: "src/a.ts",
+                  carried: {
+                    kind: "authorised-location",
+                    clause: "CD-15#loops",
+                    file: "src/a.ts",
+                    reason: "kept",
+                  },
+                },
+              ],
+            },
+          },
+        ],
+        unmapped: [],
+      },
     });
   });
 
@@ -565,12 +570,7 @@ describe("createToolPorts", () => {
       foundTree: { readText: () => ({ outcome: "ok", value: { presence: "absent-from-tree" } }) },
     });
     const source = createSource({
-      fileText: {
-        exists: vi.fn<FileTextPort["exists"]>().mockReturnValue("present"),
-        read: vi
-          .fn<FileTextPort["read"]>()
-          .mockReturnValue({ outcome: "ok", value: LOOPS_NAMES_TEXT }),
-      },
+      fileText: createLoopsNamesFileText(),
       directory: { list: vi.fn<DirectoryPort["list"]>() },
       git: { textInBase: vi.fn<GitPort["textInBase"]>() },
       gitTree: { pathsAt: vi.fn<GitTreePort["pathsAt"]>() },
@@ -584,7 +584,18 @@ describe("createToolPorts", () => {
 
     expect(atBase).toEqual({
       outcome: "ok",
-      value: { documents: [LANDED_DOCUMENT], unmapped: [] },
+      value: {
+        documents: [
+          {
+            file: LANDED_FILE,
+            document: {
+              version: 2,
+              records: [{ answers: "loop-keyword#loops", file: "src/a.ts", carried: loopsEntry }],
+            },
+          },
+        ],
+        unmapped: [],
+      },
     });
   });
 
