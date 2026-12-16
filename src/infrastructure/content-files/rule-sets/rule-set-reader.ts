@@ -39,7 +39,7 @@ const SUPPORTED_VERSION = 1;
 export { parsedJson } from "../parsed-json.ts";
 
 export const readVersionOneJson = (request: {
-  readonly fileText: FileTextPort;
+  readonly fileText: Pick<FileTextPort, "exists" | "read">;
   readonly path: string;
 }): Result<unknown, VersionTwoLoadFailure> => {
   const text = request.fileText.read({ path: request.path });

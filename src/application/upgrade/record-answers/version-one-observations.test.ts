@@ -1,7 +1,8 @@
 import { assert, describe, expect, it } from "vitest";
 
 import type { CheckAddressText } from "../../../domain/language-layer/check-address-text.ts";
-import type { Check, SymptomCatalogue } from "../../../domain/language-layer/symptom-catalogue.ts";
+import type { Check } from "../../../domain/language-layer/symptom-catalogue.ts";
+import type { UpgradeCatalogue } from "../../../domain/records/upgrade/version-one-clauses.ts";
 import { createRepoPath } from "../../../domain/repository/repo-path.ts";
 import type { ClauseAddress } from "../../../domain/rule-set/clause-address-types.ts";
 import { createClauseAddress } from "../../../domain/rule-set/create-clause-address.ts";
@@ -156,19 +157,30 @@ const REBINDING_TEST_BODY = {
   findingSpecifics: [],
 } satisfies Omit<Check, "clause">;
 
-const createNamingCatalogue = (request: {
-  readonly testBody: ClauseAddress;
-}): SymptomCatalogue => ({
-  principles: [],
-  rules: [],
-  cases: [],
-  recipes: [],
-  recordKinds: [],
-  symptoms: [],
-  clauses: [],
-  checks: [{ ...REBINDING_TEST_BODY, clause: request.testBody }],
-  namedBans: [],
-});
+const createNamingCatalogue = (request: { readonly testBody: ClauseAddress }): UpgradeCatalogue => {
+  const testBodyCheck: Check = { ...REBINDING_TEST_BODY, clause: request.testBody };
+  return {
+    ruleSet: "hone",
+    catalogue: {
+      principles: [],
+      rules: [],
+      cases: [],
+      recipes: [],
+      recordKinds: [],
+      symptoms: [],
+      clauses: [],
+      checks: [testBodyCheck],
+      namedBans: [],
+    },
+    versionOneClauses: [
+      {
+        clause: request.testBody,
+        sight: { kind: "sees-no-symptom" },
+        checks: [testBodyCheck],
+      },
+    ],
+  };
+};
 
 describe("createVersionOneNames", () => {
   it("names each selected clause's checks on the engine that runs it", () => {
@@ -177,10 +189,10 @@ describe("createVersionOneNames", () => {
     const selected = [
       { address: testBody.value, mechanism: WALKER, exceptions: "allowed" as const },
     ];
-    const catalogue = createNamingCatalogue({ testBody: testBody.value });
+    const upgradeCatalogue = createNamingCatalogue({ testBody: testBody.value });
     const expected = createNames({ testBody: testBody.value });
 
-    const names = createVersionOneNames({ selected, catalogues: [{ ruleSet: "hone", catalogue }] });
+    const names = createVersionOneNames({ selected, catalogues: [upgradeCatalogue] });
 
     expect(names).toEqual({ outcome: "ok", value: expected });
   });
@@ -190,9 +202,9 @@ describe("createVersionOneNames", () => {
     assert(addresses.outcome === "ok");
     const [testBody, loops] = addresses.value;
     const selected = [{ address: loops, mechanism: WALKER, exceptions: "allowed" as const }];
-    const catalogue = createNamingCatalogue({ testBody });
+    const upgradeCatalogue = createNamingCatalogue({ testBody });
 
-    const names = createVersionOneNames({ selected, catalogues: [{ ruleSet: "hone", catalogue }] });
+    const names = createVersionOneNames({ selected, catalogues: [upgradeCatalogue] });
 
     expect(names).toEqual({
       outcome: "failed",
@@ -233,9 +245,17 @@ describe("createVersionOneNames", () => {
       const [testBody, loops, clockSources] = addresses.value;
       const clauseOf = { testBody, loops, clockSources };
       const namingCatalogue = createNamingCatalogue({ testBody });
-      const catalogue: SymptomCatalogue = {
+      const loopsCheck: Check = { ...REBINDING_TEST_BODY, clause: loops };
+      const catalogue: UpgradeCatalogue = {
         ...namingCatalogue,
-        checks: [...namingCatalogue.checks, { ...REBINDING_TEST_BODY, clause: loops }],
+        catalogue: {
+          ...namingCatalogue.catalogue,
+          checks: [...namingCatalogue.catalogue.checks, loopsCheck],
+        },
+        versionOneClauses: [
+          ...namingCatalogue.versionOneClauses,
+          { clause: loops, sight: { kind: "sees-no-symptom" }, checks: [loopsCheck] },
+        ],
       };
       const clauses = [
         { address: clauseOf[first], mechanism: WALKER, exceptions: "allowed" as const },
@@ -245,7 +265,7 @@ describe("createVersionOneNames", () => {
 
       const names = createVersionOneNames({
         selected: clauses,
-        catalogues: [{ ruleSet: "hone", catalogue }],
+        catalogues: [catalogue],
       });
 
       expect(names).toEqual({
@@ -264,12 +284,20 @@ describe("createVersionOneNames", () => {
       { address: loops, mechanism: WALKER, exceptions: "allowed" as const },
     ];
     const namingCatalogue = createNamingCatalogue({ testBody });
-    const catalogue: SymptomCatalogue = {
+    const loopsCheck: Check = { ...REBINDING_TEST_BODY, clause: loops };
+    const catalogue: UpgradeCatalogue = {
       ...namingCatalogue,
-      checks: [...namingCatalogue.checks, { ...REBINDING_TEST_BODY, clause: loops }],
+      catalogue: {
+        ...namingCatalogue.catalogue,
+        checks: [...namingCatalogue.catalogue.checks, loopsCheck],
+      },
+      versionOneClauses: [
+        ...namingCatalogue.versionOneClauses,
+        { clause: loops, sight: { kind: "sees-no-symptom" }, checks: [loopsCheck] },
+      ],
     };
 
-    const names = createVersionOneNames({ selected, catalogues: [{ ruleSet: "hone", catalogue }] });
+    const names = createVersionOneNames({ selected, catalogues: [catalogue] });
 
     expect(names).toEqual({
       outcome: "failed",

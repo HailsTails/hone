@@ -74,12 +74,12 @@ import {
 import { provenWithTeamLayout } from "../../application/upgrade/team-layout/team-layout-proof.ts";
 import { listCheckAddresses } from "../../domain/language-layer/rule-content.ts";
 import type { RecordKind } from "../../domain/language-layer/symptom-catalogue.ts";
+import type { UpgradeCatalogue } from "../../domain/records/upgrade/version-one-clauses.ts";
 import type { LoadFailure } from "../../domain/report/load-failure.ts";
 import type { RunLoadFailure } from "../../domain/report/run-load-failure.ts";
 import type { RepoPath } from "../../domain/repository/repo-path-types.ts";
 import type { Result } from "../../domain/result.ts";
 import { createRuleSetFacts } from "../../domain/rule-set/rule-set-facts.ts";
-import type { RuleSetCatalogue } from "../../domain/settings/check-choices.ts";
 import {
   createRecordCommands,
   type FoundTreeReach,
@@ -105,10 +105,10 @@ export type UpgradeInput = {
   readonly measureVersionOne: MeasureVersionOneProjection;
   readonly located: RepositoryLocated;
   readonly runSettingsOf: RunSettingsOf;
-  readonly catalogues: () => Result<readonly RuleSetCatalogue[], LoadFailure>;
+  readonly catalogues: () => Result<readonly UpgradeCatalogue[], LoadFailure>;
   readonly externalCataloguesOf: (
     request: TeamRuleSetsRequest,
-  ) => Result<readonly RuleSetCatalogue[], LoadFailure>;
+  ) => Result<readonly UpgradeCatalogue[], LoadFailure>;
   readonly versionOneTeamLayoutsOf: VersionOneTeamLayoutsOf;
   readonly createItemFileTexts: CreateItemFileTexts;
   readonly importsRewriterOf: ImportsRewriterOf;
@@ -130,7 +130,7 @@ export type UpgradeInput = {
 type Prepared = {
   readonly check: VersionOneCheckInput;
   readonly read: VersionOneRead;
-  readonly catalogues: readonly RuleSetCatalogue[];
+  readonly catalogues: readonly UpgradeCatalogue[];
   readonly trackedPaths: readonly RepoPath[];
 };
 

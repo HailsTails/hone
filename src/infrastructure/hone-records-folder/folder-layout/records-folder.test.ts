@@ -8,6 +8,7 @@ import { createAbsoluteRoot } from "../../../domain/repository/absolute-path.ts"
 import { createCommit } from "../../../domain/repository/commit.ts";
 import { createRepoPath } from "../../../domain/repository/repo-path.ts";
 import { everyOk } from "../../../domain/settings/every-ok.ts";
+import { createPathPort } from "../../node/path-port.ts";
 import { createRecordsFolder } from "./records-folder.ts";
 
 const REPO = "/repo";
@@ -17,7 +18,7 @@ const RECORDS_FOLDER = "hone-records";
 const DEBT_TEXT =
   '{ "version": 2, "records": [{ "answers": "claimed-type", "file": "src/a.ts" }] }';
 
-const portsWith = (request: {
+const createRecordsFolderPorts = (request: {
   readonly exists: FileTextPort["exists"];
   readonly read: FileTextPort["read"];
   readonly list: DirectoryPort["list"];
@@ -28,6 +29,7 @@ const portsWith = (request: {
   directory: { list: request.list },
   git: { textInBase: request.textInBase },
   gitTree: { pathsAt: request.pathsAt },
+  path: createPathPort({ flavour: "posix", workingDirectory: () => "/" }),
 });
 
 const UNUSED_BASE = {
@@ -42,7 +44,7 @@ describe("createRecordsFolder, read", () => {
     const recordsFolder = createRepoPath(RECORDS_FOLDER);
     assert(recordsFolder.outcome === "ok");
     const folder = createRecordsFolder({
-      ...portsWith({
+      ...createRecordsFolderPorts({
         exists: vi.fn<FileTextPort["exists"]>().mockReturnValue("absent"),
         read: vi.fn<FileTextPort["read"]>(),
         list: vi.fn<DirectoryPort["list"]>(),
@@ -69,7 +71,7 @@ describe("createRecordsFolder, read", () => {
       .mockReturnValueOnce({ outcome: "ok", value: [{ name: "claimed-type.json", kind: "file" }] });
     const exists = vi.fn<FileTextPort["exists"]>().mockReturnValue("present");
     const folder = createRecordsFolder({
-      ...portsWith({ exists, read, list, ...UNUSED_BASE }),
+      ...createRecordsFolderPorts({ exists, read, list, ...UNUSED_BASE }),
       repoRoot: repo.value,
       recordsFolder: recordsFolder.value,
     });
@@ -118,7 +120,7 @@ describe("createRecordsFolder, read", () => {
       })
       .mockReturnValueOnce({ outcome: "ok", value: [{ name: "claimed-type.json", kind: "file" }] });
     const folder = createRecordsFolder({
-      ...portsWith({
+      ...createRecordsFolderPorts({
         exists: vi.fn<FileTextPort["exists"]>().mockReturnValue("present"),
         read,
         list,
@@ -166,7 +168,7 @@ describe("createRecordsFolder, read", () => {
       .fn<FileTextPort["read"]>()
       .mockReturnValueOnce({ outcome: "ok", value: DEBT_TEXT });
     const folder = createRecordsFolder({
-      ...portsWith({
+      ...createRecordsFolderPorts({
         exists: vi.fn<FileTextPort["exists"]>().mockReturnValue("present"),
         read,
         list,
@@ -202,7 +204,7 @@ describe("createRecordsFolder, read", () => {
     const recordsFolder = createRepoPath(RECORDS_FOLDER);
     assert(recordsFolder.outcome === "ok");
     const folder = createRecordsFolder({
-      ...portsWith({
+      ...createRecordsFolderPorts({
         exists: vi.fn<FileTextPort["exists"]>().mockReturnValue("present"),
         read: vi.fn<FileTextPort["read"]>(),
         list: vi
@@ -232,7 +234,7 @@ describe("createRecordsFolder, read", () => {
     const recordsFolder = createRepoPath(RECORDS_FOLDER);
     assert(recordsFolder.outcome === "ok");
     const folder = createRecordsFolder({
-      ...portsWith({
+      ...createRecordsFolderPorts({
         exists: vi.fn<FileTextPort["exists"]>().mockReturnValue("present"),
         read: vi.fn<FileTextPort["read"]>(),
         list: vi
@@ -258,7 +260,7 @@ describe("createRecordsFolder, read", () => {
     const recordsFolder = createRepoPath(RECORDS_FOLDER);
     assert(recordsFolder.outcome === "ok");
     const folder = createRecordsFolder({
-      ...portsWith({
+      ...createRecordsFolderPorts({
         exists: vi.fn<FileTextPort["exists"]>().mockReturnValue("present"),
         read: vi.fn<FileTextPort["read"]>(),
         list: vi
@@ -285,7 +287,7 @@ describe("createRecordsFolder, read", () => {
     const recordsFolder = createRepoPath(RECORDS_FOLDER);
     assert(recordsFolder.outcome === "ok");
     const folder = createRecordsFolder({
-      ...portsWith({
+      ...createRecordsFolderPorts({
         exists: vi.fn<FileTextPort["exists"]>().mockReturnValue("present"),
         read: vi.fn<FileTextPort["read"]>(),
         list: vi
@@ -315,7 +317,7 @@ describe("createRecordsFolder, read", () => {
     const recordsFolder = createRepoPath(RECORDS_FOLDER);
     assert(recordsFolder.outcome === "ok");
     const folder = createRecordsFolder({
-      ...portsWith({
+      ...createRecordsFolderPorts({
         exists: vi.fn<FileTextPort["exists"]>().mockReturnValue("present"),
         read: vi.fn<FileTextPort["read"]>(),
         list: vi.fn<DirectoryPort["list"]>().mockReturnValueOnce({
@@ -346,7 +348,7 @@ describe("createRecordsFolder, read", () => {
     const recordsFolder = createRepoPath(RECORDS_FOLDER);
     assert(recordsFolder.outcome === "ok");
     const folder = createRecordsFolder({
-      ...portsWith({
+      ...createRecordsFolderPorts({
         exists: vi.fn<FileTextPort["exists"]>().mockReturnValue("present"),
         read: vi.fn<FileTextPort["read"]>().mockReturnValueOnce({
           outcome: "failed",
@@ -384,7 +386,7 @@ describe("createRecordsFolder, read", () => {
     const recordsFolder = createRepoPath(RECORDS_FOLDER);
     assert(recordsFolder.outcome === "ok");
     const folder = createRecordsFolder({
-      ...portsWith({
+      ...createRecordsFolderPorts({
         exists: vi.fn<FileTextPort["exists"]>().mockReturnValue("present"),
         read: vi
           .fn<FileTextPort["read"]>()
@@ -435,7 +437,7 @@ describe("createRecordsFolder, readAt", () => {
       .fn<GitPort["textInBase"]>()
       .mockReturnValue({ outcome: "ok", value: { presence: "present-in-base", text: DEBT_TEXT } });
     const folder = createRecordsFolder({
-      ...portsWith({
+      ...createRecordsFolderPorts({
         exists: vi.fn<FileTextPort["exists"]>(),
         read: vi.fn<FileTextPort["read"]>(),
         list: vi.fn<DirectoryPort["list"]>(),
@@ -484,7 +486,7 @@ describe("createRecordsFolder, readAt", () => {
       .fn<GitPort["textInBase"]>()
       .mockReturnValue({ outcome: "ok", value: { presence: "present-in-base", text: DEBT_TEXT } });
     const folder = createRecordsFolder({
-      ...portsWith({
+      ...createRecordsFolderPorts({
         exists: vi.fn<FileTextPort["exists"]>(),
         read: vi.fn<FileTextPort["read"]>(),
         list: vi.fn<DirectoryPort["list"]>(),
@@ -538,7 +540,7 @@ describe("createRecordsFolder, readAt", () => {
       .fn<GitPort["textInBase"]>()
       .mockReturnValue({ outcome: "ok", value: { presence: "present-in-base", text: DEBT_TEXT } });
     const folder = createRecordsFolder({
-      ...portsWith({
+      ...createRecordsFolderPorts({
         exists: vi.fn<FileTextPort["exists"]>(),
         read: vi.fn<FileTextPort["read"]>(),
         list: vi.fn<DirectoryPort["list"]>(),
@@ -584,7 +586,7 @@ describe("createRecordsFolder, readAt", () => {
     const recordsFolder = createRepoPath(RECORDS_FOLDER);
     assert(recordsFolder.outcome === "ok");
     const folder = createRecordsFolder({
-      ...portsWith({
+      ...createRecordsFolderPorts({
         exists: vi.fn<FileTextPort["exists"]>(),
         read: vi.fn<FileTextPort["read"]>(),
         list: vi.fn<DirectoryPort["list"]>(),
@@ -618,7 +620,7 @@ describe("createRecordsFolder, readAt", () => {
     assert(paths.outcome === "ok");
     const [recordsFolder, dependencyRecords] = paths.value;
     const folder = createRecordsFolder({
-      ...portsWith({
+      ...createRecordsFolderPorts({
         exists: vi.fn<FileTextPort["exists"]>(),
         read: vi.fn<FileTextPort["read"]>(),
         list: vi.fn<DirectoryPort["list"]>(),
