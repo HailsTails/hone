@@ -3,7 +3,7 @@ import { assert, describe, expect, it, vi } from "vitest";
 import type { DirectoryPort } from "../../../application/ports/file-system/directory-port.ts";
 import type { FileTextPort } from "../../../application/ports/file-system/file-text-port.ts";
 import { createAbsoluteRoot } from "../../../domain/repository/absolute-path.ts";
-import { TOOL_RULE_SET } from "../../../domain/rule-set/clause-address.ts";
+import { TOOL_RULE_SET, createMemberClauseIndex } from "../../../domain/rule-set/clause-address.ts";
 import { createClauseAddress } from "../../../domain/rule-set/create-clause-address.ts";
 import { everyOk } from "../../../domain/settings/every-ok.ts";
 import { createPathPort } from "../../node/path-port.ts";
@@ -93,9 +93,9 @@ describe("readShippedCatalogues", () => {
             checks: [],
             namedBans: [],
           },
-          versionOneClauses: [
-            { clause: loops.value, sight: { kind: "sees-no-symptom" }, checks: [] },
-          ],
+          versionOneClauses: createMemberClauseIndex({
+            members: [{ clause: loops.value, sight: { kind: "sees-no-symptom" }, checks: [] }],
+          }),
         },
       ],
     });

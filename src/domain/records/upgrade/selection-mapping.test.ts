@@ -2,6 +2,7 @@ import { assert, describe, expect, it } from "vitest";
 
 import type { Check } from "../../language-layer/symptom-catalogue.ts";
 import { createClauseIndex, TOOL_RULE_SET } from "../../rule-set/clause-address.ts";
+import { createMemberClauseIndex } from "../../rule-set/clause-address.ts";
 import { createClauseAddress } from "../../rule-set/create-clause-address.ts";
 import { everyOk } from "../../settings/every-ok.ts";
 import type { ConsumerSelectionFile } from "../../settings/selection/selection-file.ts";
@@ -77,8 +78,12 @@ describe("mapSelectionToVersionTwo", () => {
 
     const mapped = mapSelectionToVersionTwo({
       selection: createSelection({
-        clauses: [[importBoundaries.value, { state: "run", mechanism: "walker" }]],
-        clauseSettings: [],
+        clauses: createMemberClauseIndex({
+          members: [
+            { clause: importBoundaries.value, choice: { state: "run", mechanism: "walker" } },
+          ],
+        }),
+        clauseSettings: createMemberClauseIndex({ members: [] }),
       }),
       clauseChecks,
     });
@@ -98,8 +103,14 @@ describe("mapSelectionToVersionTwo", () => {
 
     const mapped = mapSelectionToVersionTwo({
       selection: createSelection({
-        clauses: [[importBoundaries.value, { state: "run", mechanism: "walker" }]],
-        clauseSettings: [[importBoundaries.value, { confinedPackages: ["uuid"] }]],
+        clauses: createMemberClauseIndex({
+          members: [
+            { clause: importBoundaries.value, choice: { state: "run", mechanism: "walker" } },
+          ],
+        }),
+        clauseSettings: createMemberClauseIndex({
+          members: [{ clause: importBoundaries.value, values: { confinedPackages: ["uuid"] } }],
+        }),
       }),
       clauseChecks,
     });
@@ -130,13 +141,17 @@ describe("mapSelectionToVersionTwo", () => {
       selection: {
         version: 1,
         ruleSets: [],
-        clauses: [[importBoundaries.value, { state: "run", mechanism: "walker" }]],
+        clauses: createMemberClauseIndex({
+          members: [
+            { clause: importBoundaries.value, choice: { state: "run", mechanism: "walker" } },
+          ],
+        }),
         exclude: [],
         eslintConfigRoots: [],
         fileExceptionWhyChains: "required",
         reportOutput: "full",
         assessment: { forfeiture: "this-run" },
-        clauseSettings: [],
+        clauseSettings: createMemberClauseIndex({ members: [] }),
         checkEditions: "pinned",
       },
       clauseChecks,
@@ -158,15 +173,24 @@ describe("mapSelectionToConfinedPackages", () => {
       selection: {
         version: 1,
         ruleSets: [],
-        clauses: [[importBoundaries.value, { state: "run", mechanism: "walker" }]],
+        clauses: createMemberClauseIndex({
+          members: [
+            { clause: importBoundaries.value, choice: { state: "run", mechanism: "walker" } },
+          ],
+        }),
         exclude: [],
         eslintConfigRoots: [],
         fileExceptionWhyChains: "required",
         reportOutput: "full",
         assessment: { forfeiture: "this-run" },
-        clauseSettings: [
-          [importBoundaries.value, { confinedPackages: ["uuid", "zod"], edition: "1" }],
-        ],
+        clauseSettings: createMemberClauseIndex({
+          members: [
+            {
+              clause: importBoundaries.value,
+              values: { confinedPackages: ["uuid", "zod"], edition: "1" },
+            },
+          ],
+        }),
         checkEditions: "pinned",
       },
     });
@@ -182,13 +206,17 @@ describe("mapSelectionToConfinedPackages", () => {
       selection: {
         version: 1,
         ruleSets: [],
-        clauses: [[loops.value, { state: "run", mechanism: "walker" }]],
+        clauses: createMemberClauseIndex({
+          members: [{ clause: loops.value, choice: { state: "run", mechanism: "walker" } }],
+        }),
         exclude: [],
         eslintConfigRoots: [],
         fileExceptionWhyChains: "required",
         reportOutput: "full",
         assessment: { forfeiture: "this-run" },
-        clauseSettings: [[loops.value, { edition: "1" }]],
+        clauseSettings: createMemberClauseIndex({
+          members: [{ clause: loops.value, values: { edition: "1" } }],
+        }),
         checkEditions: "pinned",
       },
     });
@@ -208,17 +236,21 @@ describe("mapSelectionToConfinedPackages", () => {
       selection: {
         version: 1,
         ruleSets: [],
-        clauses: [[importBoundaries, { state: "run", mechanism: "walker" }]],
+        clauses: createMemberClauseIndex({
+          members: [{ clause: importBoundaries, choice: { state: "run", mechanism: "walker" } }],
+        }),
         exclude: [],
         eslintConfigRoots: [],
         fileExceptionWhyChains: "required",
         reportOutput: "full",
         assessment: { forfeiture: "this-run" },
-        clauseSettings: [
-          [importBoundaries, { confinedPackages: ["uuid", 3] }],
-          [loops, { confinedPackages: "zod" }],
-          [names, { confinedPackages: ["eslint"] }],
-        ],
+        clauseSettings: createMemberClauseIndex({
+          members: [
+            { clause: importBoundaries, values: { confinedPackages: ["uuid", 3] } },
+            { clause: loops, values: { confinedPackages: "zod" } },
+            { clause: names, values: { confinedPackages: ["eslint"] } },
+          ],
+        }),
         checkEditions: "pinned",
       },
     });
@@ -240,13 +272,19 @@ describe("mapSelectionToConfinedPackages", () => {
         selection: {
           version: 1,
           ruleSets: [],
-          clauses: [[importBoundaries.value, { state: "run", mechanism: "walker" }]],
+          clauses: createMemberClauseIndex({
+            members: [
+              { clause: importBoundaries.value, choice: { state: "run", mechanism: "walker" } },
+            ],
+          }),
           exclude: [],
           eslintConfigRoots: [],
           fileExceptionWhyChains: "required",
           reportOutput: "full",
           assessment: { forfeiture: "this-run" },
-          clauseSettings: [[importBoundaries.value, { confinedPackages: [entry] }]],
+          clauseSettings: createMemberClauseIndex({
+            members: [{ clause: importBoundaries.value, values: { confinedPackages: [entry] } }],
+          }),
           checkEditions: "pinned",
         },
       });

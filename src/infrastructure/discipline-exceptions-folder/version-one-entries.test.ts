@@ -1,6 +1,8 @@
 import { assert, describe, expect, it, vi } from "vitest";
 
 import { createRepoPath } from "../../domain/repository/repo-path.ts";
+import { createMemberClauseIndex } from "../../domain/rule-set/clause-address.ts";
+import { createClauseAddress } from "../../domain/rule-set/create-clause-address.ts";
 import { type VersionOneReads, createVersionOneEntries } from "./version-one-entries.ts";
 
 const createEntriesReading = (request: {
@@ -126,6 +128,8 @@ describe("createVersionOneEntries reading the selection at the base", () => {
   it("reads the selection the base holds at the settings file it is handed", () => {
     const selectionFile = createRepoPath("config/disciplines.json");
     assert(selectionFile.outcome === "ok");
+    const importBoundaries = createClauseAddress("CD-19#import-boundaries");
+    assert(importBoundaries.outcome === "ok");
     const readText = vi.fn<VersionOneReads["readText"]>().mockReturnValue({
       outcome: "ok",
       value: {
@@ -149,23 +153,27 @@ describe("createVersionOneEntries reading the selection at the base", () => {
           selection: {
             version: 1,
             ruleSets: [],
-            clauses: [
-              [
-                { ruleSet: "hone", discipline: "CD-19", clause: "import-boundaries" },
-                { state: "run", mechanism: "walker" },
+            clauses: createMemberClauseIndex({
+              members: [
+                {
+                  clause: importBoundaries.value,
+                  choice: { state: "run", mechanism: "walker" },
+                },
               ],
-            ],
+            }),
             exclude: [],
             eslintConfigRoots: [],
             fileExceptionWhyChains: "required",
             reportOutput: "full",
             assessment: { forfeiture: "this-run" },
-            clauseSettings: [
-              [
-                { ruleSet: "hone", discipline: "CD-19", clause: "import-boundaries" },
-                { confinedPackages: ["uuid"] },
+            clauseSettings: createMemberClauseIndex({
+              members: [
+                {
+                  clause: importBoundaries.value,
+                  values: { confinedPackages: ["uuid"] },
+                },
               ],
-            ],
+            }),
             checkEditions: "pinned",
           },
         },

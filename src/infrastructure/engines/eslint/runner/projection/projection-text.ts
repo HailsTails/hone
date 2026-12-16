@@ -2,10 +2,12 @@ import type { ExceptionRecord } from "../../../../../domain/records/discipline-e
 import type { RepoPath } from "../../../../../domain/repository/repo-path-types.ts";
 import type { ClauseAddress } from "../../../../../domain/rule-set/clause-address-types.ts";
 import {
+  type ClauseIndex,
   clauseAddressText,
   createClauseIndex,
+  createGroupedClauseIndex,
   readClauseEntries,
-  compareClauseAddresses,
+  readClauseEntry,
 } from "../../../../../domain/rule-set/clause-address.ts";
 import { escapedGlobPath } from "../../../protocol/check-scope/escaped-glob-path.ts";
 import { SOURCE_FILES } from "../../../protocol/check-scope/scope-patterns.ts";
@@ -28,6 +30,10 @@ export type ProjectedPiece = {
 };
 
 type RuleLine = { readonly ruleId: string; readonly entry: string };
+
+type ClauseRuleId = { readonly clause: ClauseAddress; readonly ruleId: string };
+
+type ClauseRuleIds = ClauseIndex<readonly ClauseRuleId[]>;
 
 type FileRecord = Exclude<ExceptionRecord, { readonly kind: "clause-wide-carve-out" }>;
 
@@ -85,17 +91,21 @@ const pieceBlock = (request: { readonly piece: ProjectedPiece; readonly plugin: 
     ],
   });
 
-const ruleIdsOfClause = (request: {
+const createClauseRuleIds = (request: {
   readonly pieces: readonly ProjectedPiece[];
+}): ClauseRuleIds =>
+  createGroupedClauseIndex({
+    members: request.pieces.flatMap((piece) =>
+      piece.clauses.map(({ address, ruleId }) => ({ clause: address, ruleId })),
+    ),
+  });
+
+const mapClauseToRuleIds = (request: {
+  readonly ruleIds: ClauseRuleIds;
   readonly address: ClauseAddress;
 }): readonly string[] =>
-  request.pieces
-    .flatMap((piece) => piece.clauses)
-    .filter(
-      (clause) =>
-        compareClauseAddresses({ left: clause.address, right: request.address }) === "same",
-    )
-    .map((clause) => clause.ruleId)
+  (readClauseEntry({ index: request.ruleIds, clause: request.address }) ?? [])
+    .map(({ ruleId }) => ruleId)
     .sort((left, right) => codeUnitOrder({ left, right }));
 
 const filesLines = (request: { readonly files: readonly RepoPath[] }): readonly string[] => [
@@ -104,9 +114,9 @@ const filesLines = (request: { readonly files: readonly RepoPath[] }): readonly 
   "    ],",
 ];
 
-const fileRecordGroupBlock = (request: {
+const createFileRecordGroupBlock = (request: {
   readonly group: FileRecordGroup;
-  readonly pieces: readonly ProjectedPiece[];
+  readonly ruleIds: ClauseRuleIds;
 }): string =>
   blockText({
     lines: [
@@ -117,7 +127,7 @@ const fileRecordGroupBlock = (request: {
           ruleIds: [
             ...new Set(
               request.group.clauses.flatMap((address) =>
-                ruleIdsOfClause({ pieces: request.pieces, address }),
+                mapClauseToRuleIds({ ruleIds: request.ruleIds, address }),
               ),
             ),
           ],
@@ -126,9 +136,9 @@ const fileRecordGroupBlock = (request: {
     ],
   });
 
-const clauseWideBlock = (request: {
+const createClauseWideBlock = (request: {
   readonly record: ClauseWideRecord;
-  readonly pieces: readonly ProjectedPiece[];
+  readonly ruleIds: ClauseRuleIds;
 }): string =>
   blockText({
     lines: [
@@ -137,7 +147,7 @@ const clauseWideBlock = (request: {
       })},`,
       rulesLine({
         rules: offLines({
-          ruleIds: ruleIdsOfClause({ pieces: request.pieces, address: request.record.clause }),
+          ruleIds: mapClauseToRuleIds({ ruleIds: request.ruleIds, address: request.record.clause }),
         }),
       }),
     ],
@@ -232,19 +242,22 @@ const mapPiecesToTexts = (request: {
     }),
   }));
 
-const configBlocks = (request: {
+const createConfigBlocks = (request: {
   readonly pieces: readonly ProjectedPiece[];
   readonly texts: readonly PieceText[];
   readonly records: readonly ExceptionRecord[];
-}): readonly string[] => [
-  ...request.texts.map(({ piece, text }) => pieceBlock({ piece, plugin: text.plugin })),
-  ...fileRecordGroups({ records: request.records }).map((group) =>
-    fileRecordGroupBlock({ group, pieces: request.pieces }),
-  ),
-  ...sortedClauseWideRecords({ records: request.records }).map((record) =>
-    clauseWideBlock({ record, pieces: request.pieces }),
-  ),
-];
+}): readonly string[] => {
+  const ruleIds = createClauseRuleIds({ pieces: request.pieces });
+  return [
+    ...request.texts.map(({ piece, text }) => pieceBlock({ piece, plugin: text.plugin })),
+    ...fileRecordGroups({ records: request.records }).map((group) =>
+      createFileRecordGroupBlock({ group, ruleIds }),
+    ),
+    ...sortedClauseWideRecords({ records: request.records }).map((record) =>
+      createClauseWideBlock({ record, ruleIds }),
+    ),
+  ];
+};
 
 export const projectionText = (request: {
   readonly selectedPieces: readonly ProjectedPiece[];
@@ -257,6 +270,6 @@ export const projectionText = (request: {
     namespacePluginSpecifier: request.namespacePluginSpecifier,
   });
   const imports = texts.flatMap(({ text }) => text.imports);
-  const blocks = configBlocks({ pieces, texts, records: request.records });
+  const blocks = createConfigBlocks({ pieces, texts, records: request.records });
   return `${imports.join("\n")}\n\nexport default [\n${blocks.join("\n")}\n];\n`;
 };

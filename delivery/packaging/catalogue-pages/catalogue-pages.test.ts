@@ -1,6 +1,7 @@
 import { assert, describe, expect, it, vi } from "vitest";
 
 import type { EngineBindingsRepository } from "../../../src/application/ports/engine-bindings-repository.ts";
+import { createMemberClauseIndex } from "../../../src/domain/rule-set/clause-address.ts";
 import { createClauseAddress } from "../../../src/domain/rule-set/create-clause-address.ts";
 import { createPathPort } from "../../../src/infrastructure/node/path-port.ts";
 import type { CatalogueClausesPort } from "./catalogue-clauses-port.ts";
@@ -22,10 +23,6 @@ const PRINCIPLE_FACTS = {
   path: "rules/principles/one-place-decides.json",
   text: "{}",
 };
-
-const README = { path: "rules/README.md", text: "# Rules\n\nNo item.\n" };
-
-const OUTSIDE_RULES = { path: "docs/principles/elsewhere.md", text: "Not an item." };
 
 const NO_ENGINES: EngineBindingsRepository = { read: () => ({ outcome: "ok", value: new Map() }) };
 
@@ -75,13 +72,33 @@ const ITEM_FILES = [
   CHECK_FACTS,
 ];
 
+const ITEM_PAGES = [
+  {
+    path: "rules/principles.md",
+    text: "# Principles\n\n## One place decides\n\n- **Must hold:** One decision, one unit.\n\n- **Rules under it:** none. The principle decides.\n",
+  },
+  { path: "rules/rules.md", text: "# Rules\n" },
+  {
+    path: "rules/cases.md",
+    text: "# Cases\n\n## One place decides\n\n| Case | Owes | What to do |\n|---|---|---|\n| Does one job | One place decides |  |\n",
+  },
+  { path: "rules/typescript/recipes.md", text: "# Recipes for TypeScript\n" },
+  {
+    path: "rules/typescript/symptoms.md",
+    text: "# Symptoms in TypeScript\n\n## World\n\n### Ambient randomness\n\n- **Seen:** A call.\n- **May indicate:** Does one job → One place decides.\n- **Breach usually sits:** in the unit.\n- **Seen by:** syntax.\n- **Check today:** reuse.\n- **Checks:** [random-call](symptoms/ambient-randomness/random-call.md).\n",
+  },
+];
+
 describe("createCataloguePages", () => {
   it("renders the six pages from the item files under rules and the version 1 names", () => {
+    const readme = { path: "rules/README.md", text: "# Rules\n\nNo item.\n" };
+    const outsideRules = { path: "docs/principles/elsewhere.md", text: "Not an item." };
+
     const pages = createCataloguePages({
       path: PATH,
       engineBindings: NO_ENGINES,
       clauses: NO_CLAUSES,
-      files: [NAMES, README, PRINCIPLE_PAGE, PRINCIPLE_FACTS, OUTSIDE_RULES],
+      files: [NAMES, readme, PRINCIPLE_PAGE, PRINCIPLE_FACTS, outsideRules],
     });
 
     expect(pages).toEqual({
@@ -113,14 +130,10 @@ describe("createCataloguePages", () => {
       files: [NAMES, ...ITEM_FILES],
     });
 
-    expect(pages).toMatchObject({
+    expect(pages).toEqual({
       outcome: "ok",
       value: [
-        {},
-        {},
-        {},
-        {},
-        {},
+        ...ITEM_PAGES,
         {
           path: "rules/typescript/checks.md",
           text: "# Checks in TypeScript\n\n## Ambient randomness\n\n### random-call\n\n- **Engines:** `walker`\n",
@@ -146,11 +159,10 @@ describe("createCataloguePages", () => {
       files: [NAMES, ...ITEM_FILES],
     });
 
-    expect(pages).toMatchObject({
+    expect(pages).toEqual({
       outcome: "failed",
-      error: expect.stringContaining(
-        "/package/src/infrastructure/engines/walker/ambient-randomness/random-call/piece.json",
-      ),
+      error:
+        "load failure: file-malformed /package/src/infrastructure/engines/walker/ambient-randomness/random-call/piece.json ambient-randomness#random-call: no anchor\n",
     });
   });
 
@@ -187,20 +199,7 @@ describe("createCataloguePages", () => {
     expect(pages).toEqual({
       outcome: "ok",
       value: [
-        {
-          path: "rules/principles.md",
-          text: "# Principles\n\n## One place decides\n\n- **Must hold:** One decision, one unit.\n\n- **Rules under it:** none. The principle decides.\n",
-        },
-        { path: "rules/rules.md", text: "# Rules\n" },
-        {
-          path: "rules/cases.md",
-          text: "# Cases\n\n## One place decides\n\n| Case | Owes | What to do |\n|---|---|---|\n| Does one job | One place decides |  |\n",
-        },
-        { path: "rules/typescript/recipes.md", text: "# Recipes for TypeScript\n" },
-        {
-          path: "rules/typescript/symptoms.md",
-          text: "# Symptoms in TypeScript\n\n## World\n\n### Ambient randomness\n\n- **Seen:** A call.\n- **May indicate:** Does one job → One place decides.\n- **Breach usually sits:** in the unit.\n- **Seen by:** syntax.\n- **Check today:** reuse.\n- **Checks:** [random-call](symptoms/ambient-randomness/random-call.md).\n",
-        },
+        ...ITEM_PAGES,
         {
           path: "rules/typescript/checks.md",
           text: "# Checks in TypeScript\n\n## Ambient randomness\n\n### random-call\n\n- **Forms:** `a-math-call`\n",
@@ -211,14 +210,16 @@ describe("createCataloguePages", () => {
       names: {
         clauses: [],
         claimsPieceForms: [testBody.value],
-        namedClauses: [
-          {
-            kind: "mechanical",
-            clause: testBody.value,
-            checks: [{ name: "random-call", symptom: { name: "ambient-randomness" } }],
-            anchor: { kind: "file" },
-          },
-        ],
+        namedClauses: createMemberClauseIndex({
+          members: [
+            {
+              kind: "mechanical",
+              clause: testBody.value,
+              checks: [{ name: "random-call", symptom: { name: "ambient-randomness" } }],
+              anchor: { kind: "file" },
+            },
+          ],
+        }),
         clauseOfCheck: new Map([["ambient-randomness#random-call", testBody.value]]),
         formatsOfToday: {},
       },
@@ -243,12 +244,13 @@ describe("createCataloguePages", () => {
 
     expect(pages).toEqual({
       outcome: "ok",
-      value: expect.arrayContaining([
+      value: [
+        ...ITEM_PAGES,
         {
           path: "rules/typescript/checks.md",
           text: "# Checks in TypeScript\n\n## Ambient randomness\n\n### random-call\n\n- **Forms:** `a-math-call`\n",
         },
-      ]),
+      ],
     });
     expect(readCheckForms).toHaveBeenCalledExactlyOnceWith({
       symptom: "ambient-randomness",

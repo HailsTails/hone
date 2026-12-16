@@ -11,7 +11,7 @@ import type { ConsumerSelectionFile } from "../../../domain/settings/selection/s
 import { ruleSetRootOf } from "../../hone-config-file/rule-set-root.ts";
 import {
   type TeamRuleSet,
-  usedTeamRuleSetsOf,
+  findUsedTeamRuleSets,
 } from "../../upgrade/team-layout/version-one-team-layout.ts";
 import { readVersionOneClauses } from "../../upgrade/version-one-clauses/read-version-one-clauses.ts";
 import { readBoundCatalogue } from "./bound-catalogue.ts";
@@ -52,7 +52,7 @@ export const upgradeRuleSetCataloguesOf = (
   request: Sources,
 ): Result<readonly UpgradeCatalogue[], LoadFailure> => {
   const read = everyOk({
-    entries: usedTeamRuleSetsOf(request.selection),
+    entries: findUsedTeamRuleSets(request.selection),
     resolve: (ruleSet) => readTeamUpgradeCatalogue({ ...request, ruleSet }),
   });
   return read.outcome === "failed" ? read : { outcome: "ok", value: read.value.flat() };

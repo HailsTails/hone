@@ -23,6 +23,7 @@ import {
   symptomWireSchema,
 } from "../../content-files/symptom-catalogues/symptom-catalogue-wire.ts";
 import { clauseIdSchema, disciplineIdSchema } from "../../hone-config-file/identifiers.ts";
+import { CLAUSE_SEPARATOR } from "./clause-names-key.ts";
 
 export const VERSION_TWO_NAMES_FILE = "version-two-names.json";
 
@@ -34,8 +35,6 @@ export type VersionTwoNames = {
 };
 
 const NO_NAMES: VersionTwoNames = { clauses: new Map(), definitions: [] };
-
-const CLAUSE_SEPARATOR = "#";
 
 const mapTextToClauseKind = (text: string): "a-clause" | "not-a-clause" => {
   const [discipline, clause, trailing] = text.split(CLAUSE_SEPARATOR);

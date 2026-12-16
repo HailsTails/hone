@@ -1,7 +1,7 @@
 import type { Finding } from "../../finding/governance.ts";
 import type { CheckAddress, SymptomAddress } from "../../language-layer/symptom-catalogue.ts";
 import type { ClauseAddress } from "../../rule-set/clause-address-types.ts";
-import { compareClauseAddresses } from "../../rule-set/clause-address.ts";
+import { type ClauseIndex, readClauseEntry } from "../../rule-set/clause-address.ts";
 import type { Remedy } from "../../runner/runner-result-types.ts";
 import type { RuleSetCatalogue } from "../../settings/check-choices.ts";
 
@@ -19,7 +19,7 @@ export type VersionOneClause = {
 };
 
 export type UpgradeCatalogue = RuleSetCatalogue & {
-  readonly versionOneClauses: readonly VersionOneClause[];
+  readonly versionOneClauses: ClauseIndex<VersionOneClause>;
 };
 
 export type SymptomReading =
@@ -54,13 +54,10 @@ const mapSightToSymptomReading = (request: {
 };
 
 export const mapFindingToSymptomReading = (request: {
-  readonly clauses: readonly VersionOneClause[];
+  readonly clauses: ClauseIndex<VersionOneClause>;
   readonly finding: ClauseAndRemedy;
 }): SymptomReading => {
-  const listed = request.clauses.find(
-    (entry) =>
-      compareClauseAddresses({ left: entry.clause, right: request.finding.clause }) === "same",
-  );
+  const listed = readClauseEntry({ index: request.clauses, clause: request.finding.clause });
   return listed === undefined
     ? NOT_IN_CATALOGUE
     : mapSightToSymptomReading({ sight: listed.sight, remedy: request.finding.remedy });
