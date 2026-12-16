@@ -549,7 +549,7 @@
     {
       "answers": "name-off-the-vocabulary#name-ending",
       "file": "src/domain/records/answering/answering.ts",
-      "findings": 4
+      "findings": 2
     },
     {
       "answers": "name-off-the-vocabulary#name-ending",
