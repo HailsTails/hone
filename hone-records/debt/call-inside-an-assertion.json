@@ -29,7 +29,7 @@
     {
       "answers": "call-inside-an-assertion#test-body",
       "file": "src/domain/records/chain-stems.test.ts",
-      "findings": 8
+      "findings": 12
     },
     {
       "answers": "call-inside-an-assertion#test-body",
@@ -104,7 +104,7 @@
     {
       "answers": "call-inside-an-assertion#test-body",
       "file": "src/infrastructure/content-files/absolute-path.test.ts",
-      "findings": 1
+      "findings": 3
     },
     {
       "answers": "call-inside-an-assertion#test-body",
@@ -114,12 +114,12 @@
     {
       "answers": "call-inside-an-assertion#test-body",
       "file": "src/infrastructure/content-files/edition.test.ts",
-      "findings": 4
+      "findings": 6
     },
     {
       "answers": "call-inside-an-assertion#test-body",
       "file": "src/infrastructure/content-files/import-boundaries/piece-type-packages-schema.test.ts",
-      "findings": 1
+      "findings": 2
     },
     {
       "answers": "call-inside-an-assertion#test-body",
@@ -134,17 +134,17 @@
     {
       "answers": "call-inside-an-assertion#test-body",
       "file": "src/infrastructure/discipline-exceptions-folder/version-one-why-chain.test.ts",
-      "findings": 10
+      "findings": 25
     },
     {
       "answers": "call-inside-an-assertion#test-body",
       "file": "src/infrastructure/disciplines-file/selection-file.test.ts",
-      "findings": 31
+      "findings": 34
     },
     {
       "answers": "call-inside-an-assertion#test-body",
       "file": "src/infrastructure/engines/eslint/eslint-config-lookup.test.ts",
-      "findings": 1
+      "findings": 2
     },
     {
       "answers": "call-inside-an-assertion#test-body",
@@ -169,7 +169,7 @@
     {
       "answers": "call-inside-an-assertion#test-body",
       "file": "src/infrastructure/engines/eslint/runner/pieces/eslint-plugin-schema.test.ts",
-      "findings": 6
+      "findings": 9
     },
     {
       "answers": "call-inside-an-assertion#test-body",
@@ -194,7 +194,7 @@
     {
       "answers": "call-inside-an-assertion#test-body",
       "file": "src/infrastructure/engines/eslint/runner/toolchain/eslint-config-schema.test.ts",
-      "findings": 13
+      "findings": 19
     },
     {
       "answers": "call-inside-an-assertion#test-body",
@@ -204,7 +204,7 @@
     {
       "answers": "call-inside-an-assertion#test-body",
       "file": "src/infrastructure/engines/protocol/embedded/embedded-run-report-schema.test.ts",
-      "findings": 22
+      "findings": 24
     },
     {
       "answers": "call-inside-an-assertion#test-body",
@@ -214,32 +214,32 @@
     {
       "answers": "call-inside-an-assertion#test-body",
       "file": "src/infrastructure/engines/protocol/runner-module/anchor-schema.test.ts",
-      "findings": 1
-    },
-    {
-      "answers": "call-inside-an-assertion#test-body",
-      "file": "src/infrastructure/engines/protocol/runner-module/runner-failure-schema.test.ts",
-      "findings": 1
-    },
-    {
-      "answers": "call-inside-an-assertion#test-body",
-      "file": "src/infrastructure/engines/protocol/runner-module/runner-module-schema.test.ts",
-      "findings": 10
-    },
-    {
-      "answers": "call-inside-an-assertion#test-body",
-      "file": "src/infrastructure/engines/protocol/runner-module/runner-result-schema.test.ts",
-      "findings": 9
-    },
-    {
-      "answers": "call-inside-an-assertion#test-body",
-      "file": "src/infrastructure/engines/protocol/runner-module/snippet.test.ts",
       "findings": 4
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/infrastructure/engines/protocol/runner-module/standalone-run-report-schema.test.ts",
+      "file": "src/infrastructure/engines/protocol/runner-module/runner-failure-schema.test.ts",
       "findings": 6
+    },
+    {
+      "answers": "call-inside-an-assertion#test-body",
+      "file": "src/infrastructure/engines/protocol/runner-module/runner-module-schema.test.ts",
+      "findings": 11
+    },
+    {
+      "answers": "call-inside-an-assertion#test-body",
+      "file": "src/infrastructure/engines/protocol/runner-module/runner-result-schema.test.ts",
+      "findings": 20
+    },
+    {
+      "answers": "call-inside-an-assertion#test-body",
+      "file": "src/infrastructure/engines/protocol/runner-module/snippet.test.ts",
+      "findings": 5
+    },
+    {
+      "answers": "call-inside-an-assertion#test-body",
+      "file": "src/infrastructure/engines/protocol/runner-module/standalone-run-report-schema.test.ts",
+      "findings": 7
     },
     {
       "answers": "call-inside-an-assertion#test-body",
@@ -284,42 +284,42 @@
     {
       "answers": "call-inside-an-assertion#test-body",
       "file": "src/infrastructure/engines/walker/runner/pieces/walker-check-schema.test.ts",
-      "findings": 3
+      "findings": 4
     },
     {
       "answers": "call-inside-an-assertion#test-body",
       "file": "src/infrastructure/engines/walker/runner/toolchain/typescript-parse.test.ts",
-      "findings": 2
-    },
-    {
-      "answers": "call-inside-an-assertion#test-body",
-      "file": "src/infrastructure/engines/walker/runner/toolchain/typescript-toolchain.test.ts",
       "findings": 3
     },
     {
       "answers": "call-inside-an-assertion#test-body",
+      "file": "src/infrastructure/engines/walker/runner/toolchain/typescript-toolchain.test.ts",
+      "findings": 4
+    },
+    {
+      "answers": "call-inside-an-assertion#test-body",
       "file": "src/infrastructure/hone-config-file/check-editions.test.ts",
-      "findings": 1
-    },
-    {
-      "answers": "call-inside-an-assertion#test-body",
-      "file": "src/infrastructure/hone-config-file/file-exception-why-chains.test.ts",
-      "findings": 1
-    },
-    {
-      "answers": "call-inside-an-assertion#test-body",
-      "file": "src/infrastructure/hone-config-file/report-output.test.ts",
       "findings": 2
     },
     {
       "answers": "call-inside-an-assertion#test-body",
+      "file": "src/infrastructure/hone-config-file/file-exception-why-chains.test.ts",
+      "findings": 2
+    },
+    {
+      "answers": "call-inside-an-assertion#test-body",
+      "file": "src/infrastructure/hone-config-file/report-output.test.ts",
+      "findings": 4
+    },
+    {
+      "answers": "call-inside-an-assertion#test-body",
       "file": "src/infrastructure/hone-records-folder/why-chain-causal.test.ts",
-      "findings": 21
+      "findings": 22
     },
     {
       "answers": "call-inside-an-assertion#test-body",
       "file": "src/infrastructure/hone-records-folder/why-chain.test.ts",
-      "findings": 11
+      "findings": 15
     },
     {
       "answers": "call-inside-an-assertion#test-body",
