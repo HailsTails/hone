@@ -312,7 +312,9 @@ const parsedPieces = (request: {
     { outcome: "ok", value: [] },
   );
 
-const copiedPathsIn = (request: { readonly sourcePaths: readonly string[] }): readonly string[] =>
+export const copiedPathsIn = (request: {
+  readonly sourcePaths: readonly string[];
+}): readonly string[] =>
   shippedPaths(request).filter(
     (path) =>
       SHIPPED_DOCUMENTS.has(path) ||

@@ -12,6 +12,7 @@ import type {
 } from "../type-declarations/package-declarations.ts";
 import type { Bundle, BundledOutput, BundleFailure, BundlerPort } from "./esbuild-bundler-port.ts";
 import {
+  checkShippedPageVersions,
   mapEntryToStagedDisposition,
   type PublishedPackagePorts,
   writePublishedPackage,
@@ -734,40 +735,43 @@ describe("writePublishedPackage", () => {
     expect(ports.writeOutput).toHaveBeenCalledWith({ path: "/out/CHANGELOG.md", text: changelog });
   });
 
-  it("fails naming a guide page that names the version being built when the changelog ships beside it, writing nothing", async () => {
-    const ports = createPorts({
-      findRootFile: rootFilesFinding("present"),
-      readShippedFile: vi
-        .fn<PublishedPackagePorts["readShippedFile"]>()
-        .mockReturnValueOnce({ outcome: "ok", value: "# Hone\n\nVersion 0.0.0.\n" })
-        .mockReturnValueOnce({ outcome: "ok", value: "# Changelog\n\n## 0.0.0\n" })
-        .mockReturnValueOnce({ outcome: "ok", value: LICENSE })
-        .mockReturnValueOnce({ outcome: "ok", value: VERSION_ONE_NAMES })
-        .mockReturnValueOnce({ outcome: "ok", value: RULES_README })
-        .mockReturnValueOnce({ outcome: "ok", value: DISCIPLINE })
-        .mockReturnValueOnce({ outcome: "ok", value: WHY_CHAIN }),
-    });
+  it.each([
+    { entry: "packaging", run: writePublishedPackage },
+    { entry: "local check", run: checkShippedPageVersions },
+  ])(
+    "reports a version in a shipped guide through $entry, with the changelog beside it",
+    async ({ run }) => {
+      const ports = createPorts({
+        findRootFile: rootFilesFinding("present"),
+        readShippedFile: vi
+          .fn<PublishedPackagePorts["readShippedFile"]>()
+          .mockReturnValueOnce({ outcome: "ok", value: "# Hone\n\nVersion 0.0.0.\n" })
+          .mockReturnValueOnce({ outcome: "ok", value: "# Changelog\n\n## 0.0.0\n" })
+          .mockReturnValueOnce({ outcome: "ok", value: LICENSE })
+          .mockReturnValueOnce({ outcome: "ok", value: VERSION_ONE_NAMES })
+          .mockReturnValueOnce({ outcome: "ok", value: RULES_README })
+          .mockReturnValueOnce({ outcome: "ok", value: DISCIPLINE })
+          .mockReturnValueOnce({ outcome: "ok", value: WHY_CHAIN }),
+      });
 
-    const packaged = await writePublishedPackage({
-      ports,
-      packageRoot: "/package",
-      outputRoot: "/out",
-    });
+      const request = { ports, packageRoot: "/package", outputRoot: "/out" };
+      const packaged = await run(request);
 
-    expect({
-      packaged,
-      cleared: vi.mocked(ports.clearOutput).mock.calls,
-      written: vi.mocked(ports.writeOutput).mock.calls,
-    }).toEqual({
-      cleared: [],
-      packaged: {
-        outcome: "failed",
-        error:
-          "FAIL: a shipped page names a Hone version, which goes stale on the next release: README.md names 0.0.0",
-      },
-      written: [],
-    });
-  });
+      expect({
+        packaged,
+        cleared: vi.mocked(ports.clearOutput).mock.calls,
+        written: vi.mocked(ports.writeOutput).mock.calls,
+      }).toEqual({
+        cleared: [],
+        packaged: {
+          outcome: "failed",
+          error:
+            "FAIL: a shipped page names a Hone version, which goes stale on the next release: README.md names 0.0.0",
+        },
+        written: [],
+      });
+    },
+  );
 
   it.each([
     {
