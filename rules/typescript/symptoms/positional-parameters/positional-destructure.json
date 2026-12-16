@@ -1,0 +1,4 @@
+{
+  "misses": "an array assignment pattern such as `[a, b, c, d, e, f] = row`, and positional pairing spread over separate index reads.",
+  "settingsTracedTo": "the maximum of five names: the advisor's ruling on #1368 (16 Dec), set where review drew the line on routine item 5."
+}

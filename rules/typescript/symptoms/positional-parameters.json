@@ -1,6 +1,6 @@
 {
   "group": "Unit shape",
-  "seen": "A function of ours, whose shape no outside API fixes, that has two or more parameters.",
+  "seen": "A function of ours, whose shape no outside API fixes, that has two or more parameters, or a destructure that pairs more than five names with entries by position.",
   "mayIndicate": [
     {
       "case": "names-something",

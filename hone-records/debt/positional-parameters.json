@@ -1,0 +1,60 @@
+{
+  "version": 2,
+  "records": [
+    {
+      "answers": "positional-parameters#positional-destructure",
+      "file": "delivery/speed-baseline/count-oxlint-launches.test.ts",
+      "findings": 1
+    },
+    {
+      "answers": "positional-parameters#positional-destructure",
+      "file": "delivery/speed-baseline/run-speed-baseline.test.ts",
+      "findings": 1
+    },
+    {
+      "answers": "positional-parameters#positional-destructure",
+      "file": "delivery/speed-baseline/write-side-installs.test.ts",
+      "findings": 1
+    },
+    {
+      "answers": "positional-parameters#positional-destructure",
+      "file": "delivery/speed-baseline/write-side-trees.test.ts",
+      "findings": 2
+    },
+    {
+      "answers": "positional-parameters#positional-destructure",
+      "file": "delivery/speed-baseline/write-speed-sides.test.ts",
+      "findings": 4
+    },
+    {
+      "answers": "positional-parameters#positional-destructure",
+      "file": "src/application/run/run-report-of.test.ts",
+      "findings": 1
+    },
+    {
+      "answers": "positional-parameters#positional-destructure",
+      "file": "src/application/upgrade/proof-writes/proof-writes.test.ts",
+      "findings": 1
+    },
+    {
+      "answers": "positional-parameters#positional-destructure",
+      "file": "src/application/upgrade/proof-writes/version-one-removal.test.ts",
+      "findings": 11
+    },
+    {
+      "answers": "positional-parameters#positional-destructure",
+      "file": "src/domain/repository/fixture-files.test.ts",
+      "findings": 1
+    },
+    {
+      "answers": "positional-parameters#positional-destructure",
+      "file": "src/infrastructure/printed-report/run-report-text.test.ts",
+      "findings": 2
+    },
+    {
+      "answers": "positional-parameters#positional-destructure",
+      "file": "src/infrastructure/upgrade/team-layout/moved-imports.test.ts",
+      "findings": 1
+    }
+  ]
+}
