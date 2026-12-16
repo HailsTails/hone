@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vitest";
 
+import {
+  CHECK_SETTINGS_LISTINGS,
+  DUPLICATE_KEYS,
+} from "../../../../domain/settings/check-choices.ts";
 import { checkChoiceRefusalSchema } from "./check-choice-refusal-schema.ts";
 
 describe("checkChoiceRefusalSchema", () => {
@@ -38,6 +42,46 @@ describe("checkChoiceRefusalSchema", () => {
     expect(parsed).toEqual({ success: true, data: refusal });
   });
 
+  it.each(DUPLICATE_KEYS)("reads a duplicate check under the %s key back", (key) => {
+    const refusal = {
+      kind: "duplicate-check",
+      key,
+      address: "claimed-type#cast-expressions",
+      prefixedAddress: "hone/claimed-type#cast-expressions",
+    };
+
+    const parsed = checkChoiceRefusalSchema.safeParse(refusal);
+
+    expect(parsed).toEqual({ success: true, data: refusal });
+  });
+
+  it.each(CHECK_SETTINGS_LISTINGS)("reads a refused check settings listing %s back", (listing) => {
+    const refusal = {
+      kind: "check-settings-refused",
+      address: "claimed-type#cast-expressions",
+      listing,
+    };
+
+    const parsed = checkChoiceRefusalSchema.safeParse(refusal);
+
+    expect(parsed).toEqual({ success: true, data: refusal });
+  });
+
+  it.each(CHECK_SETTINGS_LISTINGS)(
+    "reads a refused forfeiture override listing %s back",
+    (listing) => {
+      const refusal = {
+        kind: "forfeiture-override-refused",
+        address: "long-function#function-length",
+        listing,
+      };
+
+      const parsed = checkChoiceRefusalSchema.safeParse(refusal);
+
+      expect(parsed).toEqual({ success: true, data: refusal });
+    },
+  );
+
   it("refuses a listing the settings do not have", () => {
     const refusal = {
       kind: "check-settings-refused",
@@ -47,6 +91,6 @@ describe("checkChoiceRefusalSchema", () => {
 
     const parsed = checkChoiceRefusalSchema.safeParse(refusal);
 
-    expect(parsed).toMatchObject({ success: false });
+    expect(parsed.success).toBe(false);
   });
 });
