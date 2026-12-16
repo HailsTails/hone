@@ -1,7 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import type { PackageLocationPort } from "../../../../node/modules/package-location-port.ts";
-import { loadInstalledTypescript } from "../../../protocol/toolchain/typescript-peer-requirement.ts";
 import { eslint9ToolchainModules } from "./eslint-9/eslint-9-engine.ts";
 import {
   defaultEslintToolchainModules,
@@ -155,63 +154,6 @@ describe("loadEslintToolchain when a peer is missing, unsupported or shadowed", 
     });
   });
 
-  it("names the installed typescript beside a parser that cannot load, so a TypeScript 7 root is named", async () => {
-    const typescriptParser = vi
-      .fn<EslintToolchainModules["typescriptParser"]>()
-      .mockRejectedValue(new Error("typescript-eslint does not support TS 7.0."));
-    const typescript = vi
-      .fn<EslintToolchainModules["typescript"]>()
-      .mockResolvedValue({ default: { version: "7.0.2" } });
-    const peers: EslintToolchainPeers = {
-      ...DEVELOPMENT_PEERS,
-      modules: { ...DEVELOPMENT_PEERS.modules, typescriptParser, typescript },
-    };
-
-    const eslintToolchain = await loadEslintToolchain({ peers });
-
-    expect(eslintToolchain).toEqual({
-      outcome: "failed",
-      error: {
-        kind: "toolchain-unavailable",
-        peers: [
-          {
-            ...PARSER_NOT_INSTALLED,
-            found: "unloadable: typescript-eslint does not support TS 7.0.",
-          },
-          {
-            packageName: "typescript",
-            peer: "required",
-            supported: ">=4.8.4 <7.0.0",
-            found: "7.0.2",
-          },
-        ],
-      },
-    });
-  });
-
-  it("names only the parser when it cannot load beside a supported typescript", async () => {
-    const typescriptParser = vi
-      .fn<EslintToolchainModules["typescriptParser"]>()
-      .mockRejectedValue(new Error("parser broke"));
-    const typescript = vi
-      .fn<EslintToolchainModules["typescript"]>()
-      .mockResolvedValue({ default: { version: "6.0.3" } });
-    const peers: EslintToolchainPeers = {
-      ...DEVELOPMENT_PEERS,
-      modules: { ...DEVELOPMENT_PEERS.modules, typescriptParser, typescript },
-    };
-
-    const eslintToolchain = await loadEslintToolchain({ peers });
-
-    expect(eslintToolchain).toEqual({
-      outcome: "failed",
-      error: {
-        kind: "toolchain-unavailable",
-        peers: [{ ...PARSER_NOT_INSTALLED, found: "unloadable: parser broke" }],
-      },
-    });
-  });
-
   it("names eslint as shadowed when it resolves from inside the core install, and never loads it", async () => {
     const eslint = vi.fn<EslintToolchainModules["eslint"]>();
 
@@ -317,10 +259,12 @@ describe("defaultEslintToolchainModules", () => {
     expect(rules).toBe(reusedEslintRules);
   });
 
-  it("loads the installed typescript through the shared typescript loader", () => {
-    const loader = defaultEslintToolchainModules.typescript;
+  it("gives the installed TypeScript ESLint parser with its version", async () => {
+    const loading = defaultEslintToolchainModules.typescriptParser;
 
-    expect(loader).toBe(loadInstalledTypescript);
+    const parser = await loading();
+
+    expect(parser.version).toMatch(/^8\./);
   });
 });
 

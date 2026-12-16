@@ -192,13 +192,12 @@ export const VENDOR_BOUNDARIES: readonly ImportBoundary[] = [
         specifier: /^`\.\/\$\{folder\}\/eslint-\$\{major\}-boundary\.ts`$/,
         forms: ["dynamic"],
       },
-      { kind: "specifier", specifier: /^\.\/reused-eslint-rules\.ts$/, forms: ["dynamic"] },
       {
         kind: "specifier",
         specifier: /^@typescript-eslint\/eslint-plugin$/,
         forms: ["type-only", "dynamic"],
       },
-      { kind: "specifier", specifier: /^@typescript-eslint\/parser$/, forms: ["dynamic"] },
+      { kind: "specifier", specifier: /^@typescript-eslint\/parser$/, forms: ["value"] },
     ],
   },
   {
