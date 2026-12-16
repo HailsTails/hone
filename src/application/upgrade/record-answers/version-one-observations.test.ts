@@ -10,7 +10,7 @@ import type { EngineId } from "../../../domain/rule-set/identifier-types.ts";
 import { everyOk } from "../../../domain/settings/every-ok.ts";
 import {
   versionOneAnsweredFilesOf,
-  versionOneNamesOf,
+  createVersionOneNames,
   versionOneObservationsOf,
 } from "./version-one-observations.ts";
 
@@ -170,7 +170,7 @@ const createNamingCatalogue = (request: {
   namedBans: [],
 });
 
-describe("versionOneNamesOf", () => {
+describe("createVersionOneNames", () => {
   it("names each selected clause's checks on the engine that runs it", () => {
     const testBody = createClauseAddress("CD-27#test-body-logic");
     assert(testBody.outcome === "ok");
@@ -180,7 +180,7 @@ describe("versionOneNamesOf", () => {
     const catalogue = createNamingCatalogue({ testBody: testBody.value });
     const expected = createNames({ testBody: testBody.value });
 
-    const names = versionOneNamesOf({ selected, catalogues: [{ ruleSet: "hone", catalogue }] });
+    const names = createVersionOneNames({ selected, catalogues: [{ ruleSet: "hone", catalogue }] });
 
     expect(names).toEqual({ outcome: "ok", value: expected });
   });
@@ -192,13 +192,68 @@ describe("versionOneNamesOf", () => {
     const selected = [{ address: loops, mechanism: WALKER, exceptions: "allowed" as const }];
     const catalogue = createNamingCatalogue({ testBody });
 
-    const names = versionOneNamesOf({ selected, catalogues: [{ ruleSet: "hone", catalogue }] });
+    const names = createVersionOneNames({ selected, catalogues: [{ ruleSet: "hone", catalogue }] });
 
     expect(names).toEqual({
       outcome: "failed",
       error: { kind: "version-one-run-failed", detail: "CD-15#loops maps to no check" },
     });
   });
+
+  it.each([
+    {
+      name: "a repeat selected before a clause with no check, by the repeat",
+      first: "testBody",
+      second: "loops",
+      third: "clockSources",
+      detail: "rebinding#test-body maps to more than one selected clause on walker",
+    },
+    {
+      name: "a clause with no check selected before a check name's first use, by that clause",
+      first: "clockSources",
+      second: "testBody",
+      third: "loops",
+      detail: "CD-17#clock-sources maps to no check",
+    },
+    {
+      name: "a clause with no check selected between a check name's first use and its repeat, by that clause",
+      first: "testBody",
+      second: "clockSources",
+      third: "loops",
+      detail: "CD-17#clock-sources maps to no check",
+    },
+  ] as const)(
+    "refuses the first refusal in selection order: $name",
+    ({ first, second, third, detail }) => {
+      const addresses = everyOk({
+        entries: [...NAMES_ADDRESSES, "CD-17#clock-sources"] as const,
+        resolve: createClauseAddress,
+      });
+      assert(addresses.outcome === "ok");
+      const [testBody, loops, clockSources] = addresses.value;
+      const clauseOf = { testBody, loops, clockSources };
+      const namingCatalogue = createNamingCatalogue({ testBody });
+      const catalogue: SymptomCatalogue = {
+        ...namingCatalogue,
+        checks: [...namingCatalogue.checks, { ...REBINDING_TEST_BODY, clause: loops }],
+      };
+      const clauses = [
+        { address: clauseOf[first], mechanism: WALKER, exceptions: "allowed" as const },
+        { address: clauseOf[second], mechanism: WALKER, exceptions: "allowed" as const },
+        { address: clauseOf[third], mechanism: WALKER, exceptions: "allowed" as const },
+      ];
+
+      const names = createVersionOneNames({
+        selected: clauses,
+        catalogues: [{ ruleSet: "hone", catalogue }],
+      });
+
+      expect(names).toEqual({
+        outcome: "failed",
+        error: { kind: "version-one-run-failed", detail },
+      });
+    },
+  );
 
   it("refuses a check name two selected clauses give on one engine", () => {
     const addresses = everyOk({ entries: NAMES_ADDRESSES, resolve: createClauseAddress });
@@ -214,7 +269,7 @@ describe("versionOneNamesOf", () => {
       checks: [...namingCatalogue.checks, { ...REBINDING_TEST_BODY, clause: loops }],
     };
 
-    const names = versionOneNamesOf({ selected, catalogues: [{ ruleSet: "hone", catalogue }] });
+    const names = createVersionOneNames({ selected, catalogues: [{ ruleSet: "hone", catalogue }] });
 
     expect(names).toEqual({
       outcome: "failed",
