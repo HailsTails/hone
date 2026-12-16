@@ -1,5 +1,5 @@
 {
-  "flagsBeyondTheSymptom": "two calls with the same written-out arguments whose results are meant to differ, such as an act repeated to prove it changes state.",
+  "flagsBeyondTheSymptom": "two calls with the same written-out arguments whose results are meant to differ, such as an act repeated, its results bound, to prove it changes state.",
   "misses": "a value built twice by different calls, such as a path given to `everyOk` and to `createRepoPath`; a repeated call with an argument that isn't written out; and a constant turned factory called twice with no arguments.",
   "settingsTracedTo": "none."
 }

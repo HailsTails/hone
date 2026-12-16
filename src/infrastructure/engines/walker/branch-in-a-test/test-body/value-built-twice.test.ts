@@ -19,110 +19,159 @@ const VALUE_BUILT_TWICE: TestBodyForm = {
 const BUILD_ROWS = [
   {
     name: "a string argument built again",
-    statementsText: 'createRepoPath("src/a.ts");\ncreateRepoPath("src/a.ts");',
+    statementsText:
+      'const first = createRepoPath("src/a.ts");\nconst second = createRepoPath("src/a.ts");',
     position: 1,
     form: VALUE_BUILT_TWICE,
   },
   {
     name: "a constant argument built again",
-    statementsText: "present(PACKAGE_A);\npresent(PACKAGE_A);",
+    statementsText: "const first = present(PACKAGE_A);\nconst second = present(PACKAGE_A);",
     position: 1,
     form: VALUE_BUILT_TWICE,
   },
   {
     name: "an object of literals built again",
     statementsText:
-      'createVersion({ major: 1, tags: ["a"], stable: true });\ncreateVersion({ major: 1, tags: ["a"], stable: true });',
+      'const first = createVersion({ major: 1, tags: ["a"], stable: true });\nconst second = createVersion({ major: 1, tags: ["a"], stable: true });',
     position: 1,
     form: VALUE_BUILT_TWICE,
   },
   {
     name: "a template without substitutions built again",
-    statementsText: "createRepoPath(`src/a.ts`);\ncreateRepoPath(`src/a.ts`);",
+    statementsText:
+      "const first = createRepoPath(`src/a.ts`);\nconst second = createRepoPath(`src/a.ts`);",
     position: 1,
     form: VALUE_BUILT_TWICE,
   },
   {
     name: "a build first made inside another call",
-    statementsText: 'pair(createRepoPath("src/a.ts"), other);\ncreateRepoPath("src/a.ts");',
+    statementsText:
+      'const first = pair(createRepoPath("src/a.ts"), other);\nconst second = createRepoPath("src/a.ts");',
     position: 1,
     form: VALUE_BUILT_TWICE,
   },
   {
     name: "the third build of one value",
-    statementsText: "createEdition(1);\nrun(1);\ncreateEdition(1);",
+    statementsText:
+      "const first = createEdition(1);\nconst second = run(1);\nconst third = createEdition(1);",
     position: 2,
     form: VALUE_BUILT_TWICE,
   },
   {
     name: "the first build of a value",
-    statementsText: 'createRepoPath("src/a.ts");\ncreateRepoPath("src/a.ts");',
+    statementsText:
+      'const first = createRepoPath("src/a.ts");\nconst second = createRepoPath("src/a.ts");',
     position: 0,
     form: undefined,
   },
   {
     name: "a build with another argument",
-    statementsText: 'createRepoPath("src/a.ts");\ncreateRepoPath("src/b.ts");',
+    statementsText:
+      'const first = createRepoPath("src/a.ts");\nconst second = createRepoPath("src/b.ts");',
     position: 1,
     form: undefined,
   },
   {
     name: "a build from a name that isn't a constant",
-    statementsText: "createRepoPath(text);\ncreateRepoPath(text);",
+    statementsText: "const first = createRepoPath(text);\nconst second = createRepoPath(text);",
     position: 1,
     form: undefined,
   },
   {
     name: "an object with a shorthand property",
-    statementsText: "createVersion({ major });\ncreateVersion({ major });",
+    statementsText:
+      "const first = createVersion({ major });\nconst second = createVersion({ major });",
     position: 1,
     form: undefined,
   },
   {
     name: "an array holding a name",
-    statementsText: "createRows([row]);\ncreateRows([row]);",
+    statementsText: "const first = createRows([row]);\nconst second = createRows([row]);",
     position: 1,
     form: undefined,
   },
   {
     name: "a double set up to answer twice",
-    statementsText: 'kindOf.mockReturnValueOnce("absent");\nkindOf.mockReturnValueOnce("absent");',
+    statementsText:
+      'const first = kindOf.mockReturnValueOnce("absent");\nconst second = kindOf.mockReturnValueOnce("absent");',
     position: 1,
     form: undefined,
   },
   {
     name: "a vi call repeated",
-    statementsText: "vi.advanceTimersByTime(100);\nvi.advanceTimersByTime(100);",
+    statementsText:
+      "const first = vi.advanceTimersByTime(100);\nconst second = vi.advanceTimersByTime(100);",
     position: 1,
     form: undefined,
   },
   {
     name: "an expect matcher repeated",
-    statementsText: 'expect.stringContaining("a");\nexpect.stringContaining("a");',
+    statementsText:
+      'const first = expect.stringContaining("a");\nconst second = expect.stringContaining("a");',
     position: 1,
     form: undefined,
   },
   {
     name: "an assert repeated",
-    statementsText: "assert.isOk(READY);\nassert.isOk(READY);",
+    statementsText: "const first = assert.isOk(READY);\nconst second = assert.isOk(READY);",
     position: 1,
     form: undefined,
   },
   {
     name: "a call with no arguments repeated",
-    statementsText: "heldRead();\nheldRead();",
+    statementsText: "const first = heldRead();\nconst second = heldRead();",
     position: 1,
     form: undefined,
   },
   {
     name: "a build first made inside a function the test passes on",
-    statementsText: 'run(() => createRepoPath("src/a.ts"));\ncreateRepoPath("src/a.ts");',
+    statementsText:
+      'const first = run(() => createRepoPath("src/a.ts"));\nconst second = createRepoPath("src/a.ts");',
     position: 1,
     form: undefined,
   },
   {
     name: "a written-out value that is not a call",
-    statementsText: '"src/a.ts";\n"src/a.ts";',
+    statementsText: 'const first = "src/a.ts";\nconst second = "src/a.ts";',
+    position: 1,
+    form: undefined,
+  },
+  {
+    name: "false built again",
+    statementsText: "const first = createFlag(false);\nconst second = createFlag(false);",
+    position: 1,
+    form: VALUE_BUILT_TWICE,
+  },
+  {
+    name: "an array mixing a literal and a name",
+    statementsText: 'const first = createRows(["a", row]);\nconst second = createRows(["a", row]);',
+    position: 1,
+    form: undefined,
+  },
+  {
+    name: "an object mixing a literal and a name",
+    statementsText:
+      "const first = createVersion({ major: 1, tag: name });\nconst second = createVersion({ major: 1, tag: name });",
+    position: 1,
+    form: undefined,
+  },
+  {
+    name: "arguments mixing a literal and a name",
+    statementsText:
+      'const first = createRepoPath("src/a.ts", root);\nconst second = createRepoPath("src/a.ts", root);',
+    position: 1,
+    form: undefined,
+  },
+  {
+    name: "a call discarded before the build",
+    statementsText: 'cache.invalidate("cart");\nconst again = cache.invalidate("cart");',
+    position: 1,
+    form: undefined,
+  },
+  {
+    name: "an awaited call discarded before the build",
+    statementsText: 'await cache.invalidate("cart");\nconst again = cache.invalidate("cart");',
     position: 1,
     form: undefined,
   },
@@ -154,17 +203,51 @@ describe("findValueBuiltTwiceForm", () => {
       assert(syntaxApi.isArrowFunction(callback));
       assert(syntaxApi.isBlock(callback.body));
       const statement = callback.body.statements[position];
-      assert(syntaxApi.isExpressionStatement(statement));
+      assert(syntaxApi.isVariableStatement(statement));
+      const [{ initializer }] = statement.declarationList.declarations;
+      assert.isDefined(initializer);
 
-      const found = findValueBuiltTwiceForm({ syntaxApi, node: statement.expression });
+      const found = findValueBuiltTwiceForm({ syntaxApi, node: initializer });
 
       expect(found).toEqual(form);
     },
   );
 
+  it("names no form for an awaited call the test repeats and discards", async () => {
+    const source =
+      'it("invalidates twice", async () => {\n  await cache.invalidate("cart");\n  await cache.invalidate("cart");\n});\n';
+    const loaded = await loadParsePort({
+      peers: defaultTypeScriptPeers({
+        installRoot: `${import.meta.dirname}/../../../../../..`,
+        installForm: "source",
+      }),
+    });
+    assert(loaded.outcome === "ok");
+    const { syntaxApi } = loaded.value;
+    const sourceFile = syntaxApi.createSourceFile(
+      "builds.test.ts",
+      source,
+      syntaxApi.ScriptTarget.Latest,
+      true,
+    );
+    const [registration] = sourceFile.statements;
+    assert(syntaxApi.isExpressionStatement(registration));
+    assert(syntaxApi.isCallExpression(registration.expression));
+    const [, callback] = registration.expression.arguments;
+    assert(syntaxApi.isArrowFunction(callback));
+    assert(syntaxApi.isBlock(callback.body));
+    const [, repeated] = callback.body.statements;
+    assert(syntaxApi.isExpressionStatement(repeated));
+    assert(syntaxApi.isAwaitExpression(repeated.expression));
+
+    const found = findValueBuiltTwiceForm({ syntaxApi, node: repeated.expression.expression });
+
+    expect(found).toBeUndefined();
+  });
+
   it("names no form for a build repeated inside a function the test passes on", async () => {
     const source =
-      'it("builds", () => {\n  run(() => {\n    createRepoPath("src/a.ts");\n    createRepoPath("src/a.ts");\n  });\n});\n';
+      'it("builds", () => {\n  run(() => {\n    const first = createRepoPath("src/a.ts");\n    const second = createRepoPath("src/a.ts");\n  });\n});\n';
     const loaded = await loadParsePort({
       peers: defaultTypeScriptPeers({
         installRoot: `${import.meta.dirname}/../../../../../..`,
@@ -192,15 +275,18 @@ describe("findValueBuiltTwiceForm", () => {
     assert(syntaxApi.isArrowFunction(passedOn));
     assert(syntaxApi.isBlock(passedOn.body));
     const [, repeated] = passedOn.body.statements;
-    assert(syntaxApi.isExpressionStatement(repeated));
+    assert(syntaxApi.isVariableStatement(repeated));
+    const [{ initializer }] = repeated.declarationList.declarations;
+    assert.isDefined(initializer);
 
-    const found = findValueBuiltTwiceForm({ syntaxApi, node: repeated.expression });
+    const found = findValueBuiltTwiceForm({ syntaxApi, node: initializer });
 
     expect(found).toBeUndefined();
   });
 
   it("names no form for a build repeated outside a test", async () => {
-    const source = 'createRepoPath("src/a.ts");\ncreateRepoPath("src/a.ts");\n';
+    const source =
+      'const first = createRepoPath("src/a.ts");\nconst second = createRepoPath("src/a.ts");\n';
     const loaded = await loadParsePort({
       peers: defaultTypeScriptPeers({
         installRoot: `${import.meta.dirname}/../../../../../..`,
@@ -216,9 +302,11 @@ describe("findValueBuiltTwiceForm", () => {
       true,
     );
     const [, repeated] = sourceFile.statements;
-    assert(syntaxApi.isExpressionStatement(repeated));
+    assert(syntaxApi.isVariableStatement(repeated));
+    const [{ initializer }] = repeated.declarationList.declarations;
+    assert.isDefined(initializer);
 
-    const found = findValueBuiltTwiceForm({ syntaxApi, node: repeated.expression });
+    const found = findValueBuiltTwiceForm({ syntaxApi, node: initializer });
 
     expect(found).toBeUndefined();
   });

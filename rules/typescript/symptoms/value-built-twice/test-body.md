@@ -9,4 +9,4 @@ A call written out again in the same test body with the same arguments, each a s
 
 ## Margin
 
-- Not flagged: a call that sets up a double (`mockReturnValueOnce("absent")` twice is how a double answers twice); a call on `expect`, `assert` or `vi`; a call with no arguments, which is often a repeated act; a call inside a function the test passes on.
+- Not flagged: a call that stands as its own statement, awaited or not, which keeps no value (`await cache.invalidate("cart")` twice proves the act can repeat); a call that sets up a double (`mockReturnValueOnce("absent")` twice is how a double answers twice); a call on `expect`, `assert` or `vi`; a call with no arguments, which is often a repeated act; a call inside a function the test passes on.

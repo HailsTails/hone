@@ -49,6 +49,12 @@ const mapArgumentToKind = (request: BuildRequest): Argument => {
     : "other";
 };
 
+const mapCallToUse = (request: BuildRequest): "discarded" | "kept" => {
+  const { syntaxApi, node } = request;
+  const holder = syntaxApi.isAwaitExpression(node.parent) ? node.parent.parent : node.parent;
+  return syntaxApi.isExpressionStatement(holder) ? "discarded" : "kept";
+};
+
 const mapCallToBuild = (request: BuildRequest): Build => {
   const { syntaxApi, node } = request;
   if (!syntaxApi.isCallExpression(node) || node.arguments.length === 0) return "other";
@@ -58,7 +64,7 @@ const mapCallToBuild = (request: BuildRequest): Build => {
     callee.name.text.startsWith(DOUBLE_SETUP_PREFIX);
   const root = mapExpressionToRoot({ syntaxApi, node: callee });
   const unbuilding = syntaxApi.isIdentifier(root) && UNBUILDING_ROOTS.has(root.text);
-  if (setsUpADouble || unbuilding) return "other";
+  if (setsUpADouble || unbuilding || mapCallToUse(request) === "discarded") return "other";
   return node.arguments.every(
     (argument) => mapArgumentToKind({ syntaxApi, node: argument }) === "written-out",
   )
