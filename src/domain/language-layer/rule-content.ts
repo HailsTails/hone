@@ -27,8 +27,6 @@ export type RecipeUnheld = { readonly kind: "recipe-unheld"; readonly recipe: Ow
 
 export type CaseUnheld = { readonly kind: "case-unheld"; readonly case: OwnedName };
 
-export type CaseNameUnheld = { readonly kind: "case-name-unheld"; readonly case: string };
-
 export type NamedBanAddress = {
   readonly ruleSet: RuleSetIdentity;
   readonly outsideDependency: string;
@@ -49,7 +47,6 @@ export type RuleContent<
   readonly check: (address: CheckAddress) => Result<Each, CheckUnheld>;
   readonly recipe: (address: OwnedName) => Result<Recipe, RecipeUnheld>;
   readonly case: (address: OwnedName) => Result<Case, CaseUnheld>;
-  readonly caseNamed: (name: string) => Result<Case, CaseNameUnheld>;
   readonly namedBan: (address: NamedBanAddress) => Result<NamedBan, NamedBanUnheld>;
   readonly pointsOfSymptom: (symptom: SymptomAddress) => Result<readonly Pointed[], SymptomUnheld>;
   readonly checksOfSymptom: (symptom: SymptomAddress) => readonly CheckContent[];
@@ -188,15 +185,6 @@ const createExamplesIndex = (request: {
     ),
   );
 
-const createFirstNamedIndex = <Content extends { readonly name: string }>(request: {
-  readonly contents: readonly Content[];
-}): ReadonlyMap<string, Content> =>
-  new Map(
-    request.contents
-      .toReversed()
-      .map((content): readonly [string, Content] => [content.name, content]),
-  );
-
 const createOwnedNameAccessor = <Content extends OwnedName, Miss>(request: {
   readonly contents: readonly Content[];
   readonly miss: (address: OwnedName) => Miss;
@@ -254,13 +242,6 @@ export const createRuleContent = <Each extends CheckContent>(request: {
       ),
       address: (owning: OwnedName) => ownedNameText(owning),
       miss: (owning): CaseUnheld => ({ kind: "case-unheld", case: owning }),
-    }),
-    caseNamed: mapIndexToAccessor({
-      index: createFirstNamedIndex({
-        contents: catalogues.flatMap(({ catalogue }) => catalogue.cases),
-      }),
-      address: (name: string) => name,
-      miss: (name): CaseNameUnheld => ({ kind: "case-name-unheld", case: name }),
     }),
     namedBan: mapIndexToAccessor({
       index: new Map(
