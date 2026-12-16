@@ -78,68 +78,42 @@ const REBINDING: Symptom = {
   correctUses: [],
 };
 
-const createLoopKeywordLoops = (request: { readonly loops: ClauseAddress }): Check => ({
-  name: "loops",
-  symptom: LOOP_KEYWORD,
-  page: "loop-keyword/loops.md",
-  clause: request.loops,
-  engines: [WALKER, ESLINT_ENGINE],
-  forms: [],
-  findingSpecifics: [],
-});
-
-const createLoopKeywordTestBody = (request: { readonly testBodyLogic: ClauseAddress }): Check => ({
-  name: "test-body",
-  symptom: LOOP_KEYWORD,
-  page: "loop-keyword/test-body.md",
-  clause: request.testBodyLogic,
-  engines: [WALKER],
-  forms: ["a-for-loop"],
-  findingSpecifics: [],
-});
-
-const createRebindingTestBody = (request: { readonly testBodyLogic: ClauseAddress }): Check => ({
-  name: "test-body",
-  symptom: REBINDING,
-  page: "rebinding/test-body.md",
-  clause: request.testBodyLogic,
-  engines: [WALKER],
-  forms: ["a-let"],
-  findingSpecifics: [],
-});
-
-const createSettingsCatalogue = (request: {
-  readonly testBodyLogic: ClauseAddress;
-  readonly layering: ClauseAddress;
-  readonly loops: ClauseAddress;
-}): SymptomCatalogue => ({
+const SETTINGS_CATALOGUE: SymptomCatalogue = {
   principles: [NO_HIDDEN_EFFECTS],
   rules: [],
   cases: [],
   recipes: [],
   recordKinds: [AUTHORISED_LOCATION_KIND, DEBT_KIND],
   symptoms: [LOOP_KEYWORD, REBINDING],
-  clauses: [
-    { clause: request.loops, sight: { kind: "one-symptom", symptom: LOOP_KEYWORD } },
-    {
-      clause: request.testBodyLogic,
-      sight: {
-        kind: "symptom-by-form",
-        forms: [
-          { form: "a-for-loop", symptom: LOOP_KEYWORD },
-          { form: "a-let", symptom: REBINDING },
-        ],
-      },
-    },
-    { clause: request.layering, sight: { kind: "one-symptom", symptom: REBINDING } },
-  ],
+  reviewOnlyChecks: [],
   checks: [
-    createLoopKeywordLoops({ loops: request.loops }),
-    createLoopKeywordTestBody({ testBodyLogic: request.testBodyLogic }),
-    createRebindingTestBody({ testBodyLogic: request.testBodyLogic }),
+    {
+      name: "loops",
+      symptom: LOOP_KEYWORD,
+      page: "loop-keyword/loops.md",
+      engines: [WALKER, ESLINT_ENGINE],
+      forms: [],
+      findingSpecifics: [],
+    },
+    {
+      name: "test-body",
+      symptom: LOOP_KEYWORD,
+      page: "loop-keyword/test-body.md",
+      engines: [WALKER],
+      forms: ["a-for-loop"],
+      findingSpecifics: [],
+    },
+    {
+      name: "test-body",
+      symptom: REBINDING,
+      page: "rebinding/test-body.md",
+      engines: [WALKER],
+      forms: ["a-let"],
+      findingSpecifics: [],
+    },
   ],
   namedBans: [],
-});
+};
 
 const ENTRY = {
   kind: "authorised-location",
@@ -201,8 +175,6 @@ const HONE_NAMES_TEXT = `{
   "recordKinds": {}
 }`;
 
-const SETTINGS_ADDRESSES = ["CD-27#test-body-logic", "CD-13#layering", "CD-15#loops"] as const;
-
 const RECORDS_PATHS = ["hone-records", "disciplines.json"] as const;
 
 const createToolFolder = (request: {
@@ -220,12 +192,7 @@ const createToolFolder = (request: {
 });
 
 const createTeamRecordsSource = (request: {
-  readonly clauses: {
-    readonly testBodyLogic: ClauseAddress;
-    readonly layering: ClauseAddress;
-    readonly loops: ClauseAddress;
-    readonly team: ClauseAddress;
-  };
+  readonly team: ClauseAddress;
   readonly recordsFolder: RepoPath;
   readonly selectionFile: RepoPath;
   readonly repoRoot: AbsolutePath;
@@ -235,11 +202,9 @@ const createTeamRecordsSource = (request: {
   readonly selectionText: string;
   readonly followingNamesText: string;
 }): FoundTreeRecordsSource => {
-  const { testBodyLogic, layering, loops, team: clause } = request.clauses;
-  const settings = createSettingsCatalogue({ testBodyLogic, layering, loops });
   const symptom: Symptom = {
     ...request.symptom,
-    ruleSet: clause.ruleSet,
+    ruleSet: request.team.ruleSet,
     title: "Team symptom",
     seen: "A team's own breach.",
     mayIndicate: [],
@@ -252,12 +217,10 @@ const createTeamRecordsSource = (request: {
     engines: [WALKER],
     forms: [],
     symptom,
-    clause,
   };
   const catalogue: SymptomCatalogue = {
-    ...settings,
+    ...SETTINGS_CATALOGUE,
     symptoms: [symptom],
-    clauses: [...settings.clauses, { clause, sight: { kind: "one-symptom", symptom } }],
     checks: [check],
   };
   const folder = createToolFolder({ catalogue, repoRoot: request.repoRoot });
@@ -287,10 +250,6 @@ const createTeamRecordsSource = (request: {
 
 describe("createFoundTreeRecordsSource", () => {
   it("reads the records the working tree holds as they are", () => {
-    const addresses = everyOk({ entries: SETTINGS_ADDRESSES, resolve: createClauseAddress });
-    assert(addresses.outcome === "ok");
-    const [testBodyLogic, layering, loops] = addresses.value;
-    const settingsCatalogue = createSettingsCatalogue({ testBodyLogic, layering, loops });
     const repoRoot = createAbsoluteRoot("/repo");
     assert(repoRoot.outcome === "ok");
     const paths = everyOk({
@@ -311,7 +270,7 @@ describe("createFoundTreeRecordsSource", () => {
           .mockReturnValue({ outcome: "ok", value: { presence: "absent-from-tree" } }),
       },
       repoRoot: repoRoot.value,
-      folder: createToolFolder({ catalogue: settingsCatalogue, repoRoot: repoRoot.value }),
+      folder: createToolFolder({ catalogue: SETTINGS_CATALOGUE, repoRoot: repoRoot.value }),
     });
 
     const read = source.read();
@@ -320,10 +279,6 @@ describe("createFoundTreeRecordsSource", () => {
   });
 
   it("holds at the base the records the version 1 entries at the found tree become, and asks the records folder for nothing at the base", () => {
-    const addresses = everyOk({ entries: SETTINGS_ADDRESSES, resolve: createClauseAddress });
-    assert(addresses.outcome === "ok");
-    const [testBodyLogic, layering, loops] = addresses.value;
-    const settingsCatalogue = createSettingsCatalogue({ testBodyLogic, layering, loops });
     const paths = everyOk({
       entries: ["hone-records", "config/disciplines.json"] as const,
       resolve: createRepoPath,
@@ -346,7 +301,7 @@ describe("createFoundTreeRecordsSource", () => {
       exceptions,
       foundTree,
       repoRoot: repoRoot.value,
-      folder: createToolFolder({ catalogue: settingsCatalogue, repoRoot: repoRoot.value }),
+      folder: createToolFolder({ catalogue: SETTINGS_CATALOGUE, repoRoot: repoRoot.value }),
     });
 
     const atBase = source.readAt();
@@ -363,10 +318,6 @@ describe("createFoundTreeRecordsSource", () => {
   });
 
   it("fails at the base with the found tree's read failure", () => {
-    const addresses = everyOk({ entries: SETTINGS_ADDRESSES, resolve: createClauseAddress });
-    assert(addresses.outcome === "ok");
-    const [testBodyLogic, layering, loops] = addresses.value;
-    const settingsCatalogue = createSettingsCatalogue({ testBodyLogic, layering, loops });
     const repoRoot = createAbsoluteRoot("/repo");
     assert(repoRoot.outcome === "ok");
     const paths = everyOk({ entries: RECORDS_PATHS, resolve: createRepoPath });
@@ -384,7 +335,7 @@ describe("createFoundTreeRecordsSource", () => {
         }),
       },
       repoRoot: repoRoot.value,
-      folder: createToolFolder({ catalogue: settingsCatalogue, repoRoot: repoRoot.value }),
+      folder: createToolFolder({ catalogue: SETTINGS_CATALOGUE, repoRoot: repoRoot.value }),
     });
 
     const atBase = source.readAt();
@@ -397,17 +348,17 @@ describe("createFoundTreeRecordsSource", () => {
 
   it("holds at the base a team's authorised location at the check its catalogue names for its clause", () => {
     const addresses = everyOk({
-      entries: [...SETTINGS_ADDRESSES, "acme/ACME-1#console-calls"] as const,
+      entries: ["acme/ACME-1#console-calls"] as const,
       resolve: createClauseAddress,
     });
     assert(addresses.outcome === "ok");
-    const [testBodyLogic, layering, loops, team] = addresses.value;
+    const [team] = addresses.value;
     const paths = everyOk({ entries: RECORDS_PATHS, resolve: createRepoPath });
     assert(paths.outcome === "ok");
     const repoRoot = createAbsoluteRoot("/repo");
     assert(repoRoot.outcome === "ok");
     const source = createTeamRecordsSource({
-      clauses: { testBodyLogic, layering, loops, team },
+      team,
       recordsFolder: paths.value[0],
       selectionFile: paths.value[1],
       repoRoot: repoRoot.value,
@@ -459,17 +410,17 @@ describe("createFoundTreeRecordsSource", () => {
 
   it("holds at the base a team's carve-out at the check its catalogue names for its clause", () => {
     const addresses = everyOk({
-      entries: [...SETTINGS_ADDRESSES, "acme/ACME-1#console-calls"] as const,
+      entries: ["acme/ACME-1#console-calls"] as const,
       resolve: createClauseAddress,
     });
     assert(addresses.outcome === "ok");
-    const [testBodyLogic, layering, loops, team] = addresses.value;
+    const [team] = addresses.value;
     const paths = everyOk({ entries: RECORDS_PATHS, resolve: createRepoPath });
     assert(paths.outcome === "ok");
     const repoRoot = createAbsoluteRoot("/repo");
     assert(repoRoot.outcome === "ok");
     const source = createTeamRecordsSource({
-      clauses: { testBodyLogic, layering, loops, team },
+      team,
       recordsFolder: paths.value[0],
       selectionFile: paths.value[1],
       repoRoot: repoRoot.value,
@@ -519,17 +470,17 @@ describe("createFoundTreeRecordsSource", () => {
       reason: "wraps uuid",
     };
     const addresses = everyOk({
-      entries: [...SETTINGS_ADDRESSES, "CD-19#import-boundaries"] as const,
+      entries: ["CD-19#import-boundaries"] as const,
       resolve: createClauseAddress,
     });
     assert(addresses.outcome === "ok");
-    const [testBodyLogic, layering, loops, team] = addresses.value;
+    const [team] = addresses.value;
     const paths = everyOk({ entries: RECORDS_PATHS, resolve: createRepoPath });
     assert(paths.outcome === "ok");
     const repoRoot = createAbsoluteRoot("/repo");
     assert(repoRoot.outcome === "ok");
     const source = createTeamRecordsSource({
-      clauses: { testBodyLogic, layering, loops, team },
+      team,
       recordsFolder: paths.value[0],
       selectionFile: paths.value[1],
       repoRoot: repoRoot.value,
@@ -581,10 +532,6 @@ describe("createFoundTreeRecordsSource", () => {
 
 describe("createFoundTreeRecordsSourceFactory", () => {
   it("holds at the base the records the found tree's entries become, under the records folder it is handed", () => {
-    const addresses = everyOk({ entries: SETTINGS_ADDRESSES, resolve: createClauseAddress });
-    assert(addresses.outcome === "ok");
-    const [testBodyLogic, layering, loops] = addresses.value;
-    const settingsCatalogue = createSettingsCatalogue({ testBodyLogic, layering, loops });
     const paths = everyOk({
       entries: ["config/records", "config/disciplines.json"] as const,
       resolve: createRepoPath,
@@ -608,7 +555,7 @@ describe("createFoundTreeRecordsSourceFactory", () => {
       foundTree,
     });
     const source = recordsSourceOf({
-      ...createToolFolder({ catalogue: settingsCatalogue, repoRoot: repoRoot.value }),
+      ...createToolFolder({ catalogue: SETTINGS_CATALOGUE, repoRoot: repoRoot.value }),
       directory: { list: vi.fn() },
       git: { textInBase: vi.fn() },
       gitTree: { pathsAt: vi.fn() },

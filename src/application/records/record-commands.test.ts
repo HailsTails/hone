@@ -35,9 +35,7 @@ import { createCommit } from "../../domain/repository/commit.ts";
 import type { RepoPath } from "../../domain/repository/repo-path-types.ts";
 import { createRepoPath } from "../../domain/repository/repo-path.ts";
 import type { TouchedSet } from "../../domain/repository/touched-set.ts";
-import type { ClauseAddress } from "../../domain/rule-set/clause-address-types.ts";
 import { TOOL_RULE_SET } from "../../domain/rule-set/clause-address.ts";
-import { createClauseAddress } from "../../domain/rule-set/create-clause-address.ts";
 import { createRuleSetName } from "../../domain/rule-set/create-rule-set-name.ts";
 import { everyOk } from "../../domain/settings/every-ok.ts";
 import type { AuthoriseRequest } from "../ports/authorising.ts";
@@ -246,7 +244,7 @@ const CLOCK_CHECK = {
   engines: [WALKER],
   forms: [],
   findingSpecifics: [],
-} satisfies Omit<Check, "clause">;
+} satisfies Check;
 
 const CAST_CHECK = {
   name: "cast-expressions",
@@ -255,7 +253,7 @@ const CAST_CHECK = {
   engines: [ESLINT_ENGINE],
   forms: [],
   findingSpecifics: [],
-} satisfies Omit<Check, "clause">;
+} satisfies Check;
 
 const ORDER_FILE = "src/orders/charge-order.ts";
 
@@ -309,15 +307,9 @@ const createDebtDocument = (request: {
   document: { version: 2, records: [request.entry] },
 });
 
-const REPORT_ADDRESSES = ["CD-17#clock-sources", "CD-2#cast-expressions"] as const;
-
-const createReportFixtures = (request: {
-  readonly clockSources: ClauseAddress;
-  readonly castExpressions: ClauseAddress;
-}) => {
-  const { clockSources, castExpressions } = request;
-  const clockCheck: Check = { ...CLOCK_CHECK, clause: clockSources };
-  const castCheck: Check = { ...CAST_CHECK, clause: castExpressions };
+const createReportFixtures = () => {
+  const clockCheck: Check = CLOCK_CHECK;
+  const castCheck: Check = CAST_CHECK;
 
   const reportCatalogue: SymptomCatalogue = {
     principles: [TESTS_ARE_OURS, AT_A_BOUNDARY, ONE_PLACE_DECIDES],
@@ -331,10 +323,7 @@ const createReportFixtures = (request: {
     recipes: [WORLD_VALUES_THROUGH_A_PORT],
     recordKinds: [AUTHORISED_LOCATION, DEBT],
     symptoms: [DATE_USED_DIRECTLY, CLAIMED_TYPE],
-    clauses: [
-      { clause: clockSources, sight: { kind: "one-symptom", symptom: DATE_USED_DIRECTLY } },
-      { clause: castExpressions, sight: { kind: "one-symptom", symptom: CLAIMED_TYPE } },
-    ],
+    reviewOnlyChecks: [],
     checks: [clockCheck, castCheck],
     namedBans: [],
   };
@@ -637,10 +626,7 @@ describe("hone record-debt over a run's unanswered findings", () => {
   };
 
   it("reports a missing engine run without asking the records editor to write debt", () => {
-    const addresses = everyOk({ entries: REPORT_ADDRESSES, resolve: createClauseAddress });
-    assert(addresses.outcome === "ok");
-    const [clockSources, castExpressions] = addresses.value;
-    const { reportCatalogue } = createReportFixtures({ clockSources, castExpressions });
+    const { reportCatalogue } = createReportFixtures();
     const paths = everyOk({ entries: ORDER_RECORDING_PATHS, resolve: createRepoPath });
     assert(paths.outcome === "ok");
     const [orderFile, recordsFolder] = paths.value;
@@ -680,10 +666,7 @@ describe("hone record-debt over a run's unanswered findings", () => {
   });
 
   it("writes one debt record under hone-records/debt for the symptom and check, as the editor adds it", () => {
-    const addresses = everyOk({ entries: REPORT_ADDRESSES, resolve: createClauseAddress });
-    assert(addresses.outcome === "ok");
-    const [clockSources, castExpressions] = addresses.value;
-    const { reportCatalogue } = createReportFixtures({ clockSources, castExpressions });
+    const { reportCatalogue } = createReportFixtures();
     const paths = everyOk({ entries: DEBT_PATHS, resolve: createRepoPath });
     assert(paths.outcome === "ok");
     const [orderFile, debtFile, recordsFolder] = paths.value;
@@ -729,10 +712,7 @@ describe("hone record-debt over a run's unanswered findings", () => {
   });
 
   it("writes the debt record under the records folder the ports carry", () => {
-    const addresses = everyOk({ entries: REPORT_ADDRESSES, resolve: createClauseAddress });
-    assert(addresses.outcome === "ok");
-    const [clockSources, castExpressions] = addresses.value;
-    const { reportCatalogue } = createReportFixtures({ clockSources, castExpressions });
+    const { reportCatalogue } = createReportFixtures();
     const paths = everyOk({ entries: [ORDER_FILE, DEBT_FILE] as const, resolve: createRepoPath });
     assert(paths.outcome === "ok");
     const [orderFile, debtFile] = paths.value;
@@ -770,10 +750,7 @@ describe("hone record-debt over a run's unanswered findings", () => {
   });
 
   it("repoints each record the run found held at a moved path, with no finding to record", () => {
-    const addresses = everyOk({ entries: REPORT_ADDRESSES, resolve: createClauseAddress });
-    assert(addresses.outcome === "ok");
-    const [clockSources, castExpressions] = addresses.value;
-    const { clockCheck, reportCatalogue } = createReportFixtures({ clockSources, castExpressions });
+    const { clockCheck, reportCatalogue } = createReportFixtures();
     const paths = everyOk({
       entries: [ORDER_FILE, DEBT_FILE, RECORDS_FOLDER, "src/charges/charge-order.ts"] as const,
       resolve: createRepoPath,
@@ -811,10 +788,7 @@ describe("hone record-debt over a run's unanswered findings", () => {
   });
 
   it("writes the repointed document the editor returns, recounting and adding nothing beside it", () => {
-    const addresses = everyOk({ entries: REPORT_ADDRESSES, resolve: createClauseAddress });
-    assert(addresses.outcome === "ok");
-    const [clockSources, castExpressions] = addresses.value;
-    const { clockCheck, reportCatalogue } = createReportFixtures({ clockSources, castExpressions });
+    const { clockCheck, reportCatalogue } = createReportFixtures();
     const paths = everyOk({
       entries: [ORDER_FILE, DEBT_FILE, RECORDS_FOLDER, "src/charges/charge-order.ts"] as const,
       resolve: createRepoPath,
@@ -843,10 +817,7 @@ describe("hone record-debt over a run's unanswered findings", () => {
   });
 
   it("lowers each count the run reports as over-counted, with no new finding to record, writing the recounted document", () => {
-    const addresses = everyOk({ entries: REPORT_ADDRESSES, resolve: createClauseAddress });
-    assert(addresses.outcome === "ok");
-    const [clockSources, castExpressions] = addresses.value;
-    const { reportCatalogue, clockCheck } = createReportFixtures({ clockSources, castExpressions });
+    const { reportCatalogue, clockCheck } = createReportFixtures();
     const paths = everyOk({ entries: DEBT_PATHS, resolve: createRepoPath });
     assert(paths.outcome === "ok");
     const [orderFile, debtFile, recordsFolder] = paths.value;
@@ -905,10 +876,7 @@ describe("hone record-debt over a run's unanswered findings", () => {
   });
 
   it("writes what the run answers for a pair the comparison baselined on a touched file", () => {
-    const addresses = everyOk({ entries: REPORT_ADDRESSES, resolve: createClauseAddress });
-    assert(addresses.outcome === "ok");
-    const [clockSources, castExpressions] = addresses.value;
-    const { clockCheck, reportCatalogue } = createReportFixtures({ clockSources, castExpressions });
+    const { clockCheck, reportCatalogue } = createReportFixtures();
     const paths = everyOk({ entries: DEBT_PATHS, resolve: createRepoPath });
     assert(paths.outcome === "ok");
     const [orderFile, debtFile, recordsFolder] = paths.value;
@@ -967,10 +935,7 @@ describe("hone record-debt over a run's unanswered findings", () => {
   });
 
   it("counts new debt by the run's count of findings debt answers on its check and file, which can exceed its unanswered findings", () => {
-    const addresses = everyOk({ entries: REPORT_ADDRESSES, resolve: createClauseAddress });
-    assert(addresses.outcome === "ok");
-    const [clockSources, castExpressions] = addresses.value;
-    const { reportCatalogue } = createReportFixtures({ clockSources, castExpressions });
+    const { reportCatalogue } = createReportFixtures();
     const paths = everyOk({ entries: DEBT_PATHS, resolve: createRepoPath });
     assert(paths.outcome === "ok");
     const [orderFile, debtFile, recordsFolder] = paths.value;
@@ -1031,10 +996,7 @@ describe("hone record-debt over a run's unanswered findings", () => {
   });
 
   it("records debt for a finding answered only beside debt, by a carried authorised location bound to an outside party, so the count matches what the comparison observes", () => {
-    const addresses = everyOk({ entries: REPORT_ADDRESSES, resolve: createClauseAddress });
-    assert(addresses.outcome === "ok");
-    const [clockSources, castExpressions] = addresses.value;
-    const { clockCheck, reportCatalogue } = createReportFixtures({ clockSources, castExpressions });
+    const { clockCheck, reportCatalogue } = createReportFixtures();
     const paths = everyOk({
       entries: [...DEBT_PATHS, LOCATION_FILE] as const,
       resolve: createRepoPath,
@@ -1094,10 +1056,7 @@ describe("hone record-debt over a run's unanswered findings", () => {
   });
 
   it("writes the run's count, which counts the inline disable the record will hold beside the finding", () => {
-    const addresses = everyOk({ entries: REPORT_ADDRESSES, resolve: createClauseAddress });
-    assert(addresses.outcome === "ok");
-    const [clockSources, castExpressions] = addresses.value;
-    const { reportCatalogue } = createReportFixtures({ clockSources, castExpressions });
+    const { reportCatalogue } = createReportFixtures();
     const paths = everyOk({ entries: DEBT_PATHS, resolve: createRepoPath });
     assert(paths.outcome === "ok");
     const [orderFile, debtFile, recordsFolder] = paths.value;
@@ -1128,10 +1087,7 @@ describe("hone record-debt over a run's unanswered findings", () => {
   });
 
   it("asks the editor to add the record with the run's count, which counts the inline disable", () => {
-    const addresses = everyOk({ entries: REPORT_ADDRESSES, resolve: createClauseAddress });
-    assert(addresses.outcome === "ok");
-    const [clockSources, castExpressions] = addresses.value;
-    const { reportCatalogue } = createReportFixtures({ clockSources, castExpressions });
+    const { reportCatalogue } = createReportFixtures();
     const paths = everyOk({ entries: DEBT_PATHS, resolve: createRepoPath });
     assert(paths.outcome === "ok");
     const [orderFile, debtFile, recordsFolder] = paths.value;
@@ -1157,10 +1113,7 @@ describe("hone record-debt over a run's unanswered findings", () => {
   });
 
   it("fails with the records-folder failure when the symptom's name cannot name a records file", () => {
-    const addresses = everyOk({ entries: REPORT_ADDRESSES, resolve: createClauseAddress });
-    assert(addresses.outcome === "ok");
-    const [clockSources, castExpressions] = addresses.value;
-    const { clockCheck, castCheck } = createReportFixtures({ clockSources, castExpressions });
+    const { clockCheck, castCheck } = createReportFixtures();
     const paths = everyOk({ entries: ORDER_RECORDING_PATHS, resolve: createRepoPath });
     assert(paths.outcome === "ok");
     const [orderFile, recordsFolder] = paths.value;
@@ -1201,10 +1154,7 @@ describe("hone record-debt over a run's unanswered findings", () => {
   });
 
   it("writes a team check's debt under its rule set's debt folder", () => {
-    const addresses = everyOk({ entries: REPORT_ADDRESSES, resolve: createClauseAddress });
-    assert(addresses.outcome === "ok");
-    const [clockSources, castExpressions] = addresses.value;
-    const { clockCheck, castCheck } = createReportFixtures({ clockSources, castExpressions });
+    const { clockCheck, castCheck } = createReportFixtures();
     const paths = everyOk({ entries: ORDER_RECORDING_PATHS, resolve: createRepoPath });
     assert(paths.outcome === "ok");
     const [orderFile, recordsFolder] = paths.value;
@@ -1263,10 +1213,7 @@ describe("hone record-debt over a run's unanswered findings", () => {
   });
 
   it("prints a nested configuration result without writing debt the projection cannot apply", () => {
-    const addresses = everyOk({ entries: REPORT_ADDRESSES, resolve: createClauseAddress });
-    assert(addresses.outcome === "ok");
-    const [clockSources, castExpressions] = addresses.value;
-    const { reportCatalogue } = createReportFixtures({ clockSources, castExpressions });
+    const { reportCatalogue } = createReportFixtures();
     const paths = everyOk({
       entries: [ORDER_FILE, RECORDS_FOLDER, "src/orders", "src"] as const,
       resolve: createRepoPath,
@@ -1322,10 +1269,7 @@ describe("hone record-debt over a run's unanswered findings", () => {
   });
 
   it("writes nothing beside carried debt the run refused as changed since its base, leaving the refusal for the person to settle", () => {
-    const addresses = everyOk({ entries: REPORT_ADDRESSES, resolve: createClauseAddress });
-    assert(addresses.outcome === "ok");
-    const [clockSources, castExpressions] = addresses.value;
-    const { reportCatalogue, clockCheck } = createReportFixtures({ clockSources, castExpressions });
+    const { reportCatalogue, clockCheck } = createReportFixtures();
     const paths = everyOk({ entries: DEBT_PATHS, resolve: createRepoPath });
     assert(paths.outcome === "ok");
     const [orderFile, debtFile, recordsFolder] = paths.value;
@@ -1382,10 +1326,7 @@ describe("hone record-debt over a run's unanswered findings", () => {
   });
 
   it("writes nothing the second time, when the first run's records are held", () => {
-    const addresses = everyOk({ entries: REPORT_ADDRESSES, resolve: createClauseAddress });
-    assert(addresses.outcome === "ok");
-    const [clockSources, castExpressions] = addresses.value;
-    const { reportCatalogue, clockCheck } = createReportFixtures({ clockSources, castExpressions });
+    const { reportCatalogue, clockCheck } = createReportFixtures();
     const paths = everyOk({ entries: DEBT_PATHS, resolve: createRepoPath });
     assert(paths.outcome === "ok");
     const [orderFile, debtFile, recordsFolder] = paths.value;
@@ -1431,10 +1372,7 @@ describe("hone record-debt over a run's unanswered findings", () => {
   });
 
   it("names each check whose total across the changed files grew past landing under no-new-findings, writing nothing, when debt answers every finding", () => {
-    const addresses = everyOk({ entries: REPORT_ADDRESSES, resolve: createClauseAddress });
-    assert(addresses.outcome === "ok");
-    const [clockSources, castExpressions] = addresses.value;
-    const { reportCatalogue } = createReportFixtures({ clockSources, castExpressions });
+    const { reportCatalogue } = createReportFixtures();
     const paths = everyOk({ entries: ORDER_RECORDING_PATHS, resolve: createRepoPath });
     assert(paths.outcome === "ok");
     const [orderFile, recordsFolder] = paths.value;
@@ -1505,10 +1443,7 @@ describe("hone record-debt over a run's unanswered findings", () => {
   ])(
     "writes debt on a file the change changed when $assessed, leaving forfeiture to the check",
     ({ touched }) => {
-      const addresses = everyOk({ entries: REPORT_ADDRESSES, resolve: createClauseAddress });
-      assert(addresses.outcome === "ok");
-      const [clockSources, castExpressions] = addresses.value;
-      const { reportCatalogue } = createReportFixtures({ clockSources, castExpressions });
+      const { reportCatalogue } = createReportFixtures();
       const paths = everyOk({
         entries: [
           NEW_FILE,
@@ -1568,10 +1503,7 @@ describe("hone record-debt over a run's unanswered findings", () => {
   );
 
   it("gives a line to a finding it cannot record debt for, and records the others", () => {
-    const addresses = everyOk({ entries: REPORT_ADDRESSES, resolve: createClauseAddress });
-    assert(addresses.outcome === "ok");
-    const [clockSources, castExpressions] = addresses.value;
-    const { reportCatalogue } = createReportFixtures({ clockSources, castExpressions });
+    const { reportCatalogue } = createReportFixtures();
     const paths = everyOk({ entries: DEBT_PATHS, resolve: createRepoPath });
     assert(paths.outcome === "ok");
     const [orderFile, debtFile, recordsFolder] = paths.value;
@@ -1632,10 +1564,7 @@ describe("hone record-debt over a run's unanswered findings", () => {
   });
 
   it("writes nothing when every finding is one it cannot record debt for", () => {
-    const addresses = everyOk({ entries: REPORT_ADDRESSES, resolve: createClauseAddress });
-    assert(addresses.outcome === "ok");
-    const [clockSources, castExpressions] = addresses.value;
-    const { reportCatalogue } = createReportFixtures({ clockSources, castExpressions });
+    const { reportCatalogue } = createReportFixtures();
     const paths = everyOk({ entries: ORDER_RECORDING_PATHS, resolve: createRepoPath });
     assert(paths.outcome === "ok");
     const [orderFile, recordsFolder] = paths.value;
@@ -1684,10 +1613,7 @@ describe("hone record-debt over a run's unanswered findings", () => {
   });
 
   it("writes nothing, reads nothing and prints nothing when the run left nothing unanswered", () => {
-    const addresses = everyOk({ entries: REPORT_ADDRESSES, resolve: createClauseAddress });
-    assert(addresses.outcome === "ok");
-    const [clockSources, castExpressions] = addresses.value;
-    const { reportCatalogue } = createReportFixtures({ clockSources, castExpressions });
+    const { reportCatalogue } = createReportFixtures();
     const paths = everyOk({ entries: ORDER_RECORDING_PATHS, resolve: createRepoPath });
     assert(paths.outcome === "ok");
     const [orderFile, recordsFolder] = paths.value;
@@ -1719,10 +1645,7 @@ describe("hone record-debt over a run's unanswered findings", () => {
   });
 
   it("lowers an over-counted record without a base when nothing else is to be recorded, since lowering needs no touched set", () => {
-    const addresses = everyOk({ entries: REPORT_ADDRESSES, resolve: createClauseAddress });
-    assert(addresses.outcome === "ok");
-    const [clockSources, castExpressions] = addresses.value;
-    const { clockCheck, reportCatalogue } = createReportFixtures({ clockSources, castExpressions });
+    const { clockCheck, reportCatalogue } = createReportFixtures();
     const paths = everyOk({ entries: DEBT_PATHS, resolve: createRepoPath });
     assert(paths.outcome === "ok");
     const [orderFile, debtFile, recordsFolder] = paths.value;
@@ -1775,10 +1698,7 @@ describe("hone record-debt over a run's unanswered findings", () => {
   });
 
   it("replaces whole-symptom debt on an untouched file with counted debt per check under no-new-findings, adding them and removing it", () => {
-    const addresses = everyOk({ entries: REPORT_ADDRESSES, resolve: createClauseAddress });
-    assert(addresses.outcome === "ok");
-    const [clockSources, castExpressions] = addresses.value;
-    const { reportCatalogue } = createReportFixtures({ clockSources, castExpressions });
+    const { reportCatalogue } = createReportFixtures();
     const paths = everyOk({ entries: DEBT_PATHS, resolve: createRepoPath });
     assert(paths.outcome === "ok");
     const [orderFile, debtFile, recordsFolder] = paths.value;
@@ -1829,10 +1749,7 @@ describe("hone record-debt over a run's unanswered findings", () => {
   });
 
   it("fails with git's own words when the run could not measure the change", () => {
-    const addresses = everyOk({ entries: REPORT_ADDRESSES, resolve: createClauseAddress });
-    assert(addresses.outcome === "ok");
-    const [clockSources, castExpressions] = addresses.value;
-    const { reportCatalogue } = createReportFixtures({ clockSources, castExpressions });
+    const { reportCatalogue } = createReportFixtures();
     const paths = everyOk({ entries: ORDER_RECORDING_PATHS, resolve: createRepoPath });
     assert(paths.outcome === "ok");
     const [orderFile, recordsFolder] = paths.value;
@@ -1862,10 +1779,7 @@ describe("hone record-debt over a run's unanswered findings", () => {
   });
 
   it("fails naming the revision that shares no history with HEAD", () => {
-    const addresses = everyOk({ entries: REPORT_ADDRESSES, resolve: createClauseAddress });
-    assert(addresses.outcome === "ok");
-    const [clockSources, castExpressions] = addresses.value;
-    const { reportCatalogue } = createReportFixtures({ clockSources, castExpressions });
+    const { reportCatalogue } = createReportFixtures();
     const paths = everyOk({ entries: ORDER_RECORDING_PATHS, resolve: createRepoPath });
     assert(paths.outcome === "ok");
     const [orderFile, recordsFolder] = paths.value;
@@ -1897,10 +1811,7 @@ describe("hone record-debt over a run's unanswered findings", () => {
   });
 
   it("passes on the failure of the store that could not write", () => {
-    const addresses = everyOk({ entries: REPORT_ADDRESSES, resolve: createClauseAddress });
-    assert(addresses.outcome === "ok");
-    const [clockSources, castExpressions] = addresses.value;
-    const { reportCatalogue } = createReportFixtures({ clockSources, castExpressions });
+    const { reportCatalogue } = createReportFixtures();
     const paths = everyOk({ entries: DEBT_PATHS, resolve: createRepoPath });
     assert(paths.outcome === "ok");
     const [orderFile, debtFile, recordsFolder] = paths.value;
@@ -2146,10 +2057,7 @@ describe("hone prune-debt over a run's paid, stale and forfeited debt", () => {
   });
 
   it("raises a count of 0 on an untouched file to what the run answers, and gives back the one it leaves on a touched file", () => {
-    const addresses = everyOk({ entries: REPORT_ADDRESSES, resolve: createClauseAddress });
-    assert(addresses.outcome === "ok");
-    const [clockSources, castExpressions] = addresses.value;
-    const { clockCheck } = createReportFixtures({ clockSources, castExpressions });
+    const { clockCheck } = createReportFixtures();
     const paths = everyOk({
       entries: [ORDER_FILE, NEW_FILE, TOUCHED_FILE, DEBT_FILE] as const,
       resolve: createRepoPath,
@@ -2211,10 +2119,7 @@ describe("hone prune-debt over a run's paid, stale and forfeited debt", () => {
   });
 
   it("raises the count of a pair the comparison baselined on a touched file to what the run answers", () => {
-    const addresses = everyOk({ entries: REPORT_ADDRESSES, resolve: createClauseAddress });
-    assert(addresses.outcome === "ok");
-    const [clockSources, castExpressions] = addresses.value;
-    const { clockCheck } = createReportFixtures({ clockSources, castExpressions });
+    const { clockCheck } = createReportFixtures();
     const paths = everyOk({ entries: [ORDER_FILE, DEBT_FILE] as const, resolve: createRepoPath });
     assert(paths.outcome === "ok");
     const [orderFile, debtFile] = paths.value;
@@ -2448,10 +2353,7 @@ const createAuthorisedDocument = (request: {
 
 describe("hone authorise over the person's arguments", () => {
   it("writes the one record when the reading accepts it", () => {
-    const addresses = everyOk({ entries: REPORT_ADDRESSES, resolve: createClauseAddress });
-    assert(addresses.outcome === "ok");
-    const [clockSources, castExpressions] = addresses.value;
-    const { reportCatalogue } = createReportFixtures({ clockSources, castExpressions });
+    const { reportCatalogue } = createReportFixtures();
     const paths = everyOk({ entries: AUTHORISING_PATHS, resolve: createRepoPath });
     assert(paths.outcome === "ok");
     const [touchedFile, authorisedFile, recordsFolder] = paths.value;
@@ -2486,10 +2388,7 @@ describe("hone authorise over the person's arguments", () => {
   });
 
   it("writes nothing when the reading refuses the chain", () => {
-    const addresses = everyOk({ entries: REPORT_ADDRESSES, resolve: createClauseAddress });
-    assert(addresses.outcome === "ok");
-    const [clockSources, castExpressions] = addresses.value;
-    const { reportCatalogue } = createReportFixtures({ clockSources, castExpressions });
+    const { reportCatalogue } = createReportFixtures();
     const paths = everyOk({ entries: AUTHORISING_PATHS, resolve: createRepoPath });
     assert(paths.outcome === "ok");
     const [touchedFile, authorisedFile, recordsFolder] = paths.value;
@@ -2544,10 +2443,7 @@ describe("hone authorise over the person's arguments", () => {
   });
 
   it("writes nothing for a record already held", () => {
-    const addresses = everyOk({ entries: REPORT_ADDRESSES, resolve: createClauseAddress });
-    assert(addresses.outcome === "ok");
-    const [clockSources, castExpressions] = addresses.value;
-    const { reportCatalogue } = createReportFixtures({ clockSources, castExpressions });
+    const { reportCatalogue } = createReportFixtures();
     const paths = everyOk({ entries: AUTHORISING_PATHS, resolve: createRepoPath });
     assert(paths.outcome === "ok");
     const [touchedFile, authorisedFile, recordsFolder] = paths.value;
@@ -2586,10 +2482,7 @@ describe("hone authorise over the person's arguments", () => {
   });
 
   it("with the intent to repoint, writes the held location with only its evidence replaced", () => {
-    const addresses = everyOk({ entries: REPORT_ADDRESSES, resolve: createClauseAddress });
-    assert(addresses.outcome === "ok");
-    const [clockSources, castExpressions] = addresses.value;
-    const { reportCatalogue } = createReportFixtures({ clockSources, castExpressions });
+    const { reportCatalogue } = createReportFixtures();
     const paths = everyOk({ entries: AUTHORISING_PATHS, resolve: createRepoPath });
     assert(paths.outcome === "ok");
     const [touchedFile, authorisedFile, recordsFolder] = paths.value;
@@ -2649,10 +2542,7 @@ describe("hone authorise over the person's arguments", () => {
   });
 
   it("with the intent to repoint, writes nothing when no location with that identity is held", () => {
-    const addresses = everyOk({ entries: REPORT_ADDRESSES, resolve: createClauseAddress });
-    assert(addresses.outcome === "ok");
-    const [clockSources, castExpressions] = addresses.value;
-    const { reportCatalogue } = createReportFixtures({ clockSources, castExpressions });
+    const { reportCatalogue } = createReportFixtures();
     const paths = everyOk({ entries: AUTHORISING_PATHS, resolve: createRepoPath });
     assert(paths.outcome === "ok");
     const [touchedFile, authorisedFile, recordsFolder] = paths.value;
@@ -2684,10 +2574,7 @@ describe("hone authorise over the person's arguments", () => {
   });
 
   it("fails, without reading, when the records folder cannot be read", () => {
-    const addresses = everyOk({ entries: REPORT_ADDRESSES, resolve: createClauseAddress });
-    assert(addresses.outcome === "ok");
-    const [clockSources, castExpressions] = addresses.value;
-    const { reportCatalogue } = createReportFixtures({ clockSources, castExpressions });
+    const { reportCatalogue } = createReportFixtures();
     const paths = everyOk({ entries: AUTHORISING_PATHS, resolve: createRepoPath });
     assert(paths.outcome === "ok");
     const [touchedFile, authorisedFile, recordsFolder] = paths.value;
@@ -2735,10 +2622,7 @@ describe("hone authorise over the person's arguments", () => {
   it.each(["add", "repoint"] as const)(
     "with the intent to %s, judges the location in the records folder the ports carry",
     (intent) => {
-      const addresses = everyOk({ entries: REPORT_ADDRESSES, resolve: createClauseAddress });
-      assert(addresses.outcome === "ok");
-      const [clockSources, castExpressions] = addresses.value;
-      const { reportCatalogue } = createReportFixtures({ clockSources, castExpressions });
+      const { reportCatalogue } = createReportFixtures();
       const paths = everyOk({
         entries: [TOUCHED_FILE, AUTHORISED_FILE] as const,
         resolve: createRepoPath,

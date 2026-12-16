@@ -1,9 +1,5 @@
 import { mapCheckToBoundEngines, type RuleContent } from "../language-layer/rule-content.ts";
-import type {
-  Check,
-  Symptom,
-  SymptomCatalogue,
-} from "../language-layer/symptom-catalogue.ts";
+import type { Check, Symptom, SymptomCatalogue } from "../language-layer/symptom-catalogue.ts";
 import type { Result } from "../result.ts";
 import type { ClauseAddress } from "../rule-set/clause-address-types.ts";
 import { TOOL_RULE_SET } from "../rule-set/clause-address.ts";

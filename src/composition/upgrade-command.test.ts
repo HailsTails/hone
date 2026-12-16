@@ -482,7 +482,7 @@ describe("createFoundTreeReach", () => {
       recipes: [],
       recordKinds: [],
       symptoms: [],
-      clauses: [],
+      reviewOnlyChecks: [],
       namedBans: [],
       checks: [],
     };

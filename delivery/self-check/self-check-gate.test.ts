@@ -90,7 +90,7 @@ const EMPTY_CATALOGUE: SymptomCatalogue = {
   recipes: [],
   recordKinds: [AUTHORISED_LOCATION_KIND, DEBT_KIND],
   symptoms: [],
-  clauses: [],
+  reviewOnlyChecks: [],
   checks: [],
   namedBans: [],
 };

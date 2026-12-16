@@ -19,9 +19,7 @@ import type {
 import { sameRecordIdentity } from "../../../domain/records/hone-records/record-identity.ts";
 import type { WhyChain } from "../../../domain/records/why-chain.ts";
 import { createRepoPath } from "../../../domain/repository/repo-path.ts";
-import type { ClauseAddress } from "../../../domain/rule-set/clause-address-types.ts";
 import { TOOL_RULE_SET } from "../../../domain/rule-set/clause-address.ts";
-import { createClauseAddress } from "../../../domain/rule-set/create-clause-address.ts";
 import { createRuleSetName } from "../../../domain/rule-set/create-rule-set-name.ts";
 import { everyOk } from "../../../domain/settings/every-ok.ts";
 import { createRecordsReader, readRecords } from "./records-reading.ts";
@@ -33,7 +31,7 @@ const NO_ITEMS: RuleSetContent["catalogue"] = {
   recipes: [],
   recordKinds: [],
   symptoms: [],
-  clauses: [],
+  reviewOnlyChecks: [],
   checks: [],
   namedBans: [],
 };
@@ -62,15 +60,14 @@ const CLAIMED_TYPE: Symptom = {
   ],
 };
 
-const createCastCheck = (request: { readonly castExpressions: ClauseAddress }): Check => ({
+const CAST_CHECK: Check = {
   name: "cast-expressions",
   symptom: { ruleSet: "hone", name: "claimed-type" },
   page: "claimed-type/cast-expressions.md",
-  clause: request.castExpressions,
   engines: [],
   forms: [],
   findingSpecifics: [],
-});
+};
 
 const WHOLE_SYMPTOM: SymptomReach = { reaches: "whole-symptom" };
 
@@ -419,9 +416,6 @@ describe("readRecords", () => {
   } satisfies Omit<AuthorisedLocation, "file">;
 
   it("keeps an authorised location whose case is not the catalogue's among the records, and notes it by its place for the report", () => {
-    const castExpressions = createClauseAddress("CD-2#cast-expressions");
-    assert(castExpressions.outcome === "ok");
-    const castCheck = createCastCheck({ castExpressions: castExpressions.value });
     const paths = everyOk({
       entries: [AUTHORISED_FILE, RECORDS_FOLDER, "src/held.ts"] as const,
       resolve: createRepoPath,
@@ -429,7 +423,7 @@ describe("readRecords", () => {
     assert(paths.outcome === "ok");
     const [authorisedFile, recordsFolder, held] = paths.value;
     const unknownCaseLocation = { ...UNKNOWN_CASE_LOCATION, file: held };
-    const catalogue = { ...NO_ITEMS, symptoms: [CLAIMED_TYPE], checks: [castCheck] };
+    const catalogue = { ...NO_ITEMS, symptoms: [CLAIMED_TYPE], checks: [CAST_CHECK] };
     const content = createRuleContent({ catalogues: [{ ruleSet: TOOL_RULE_SET, catalogue }] });
     const request: Parameters<typeof readRecords>[0] = {
       documents: [
@@ -625,24 +619,13 @@ describe("readRecords", () => {
   });
 
   it("reads two records of one kind on two checks of one symptom at one site as two records", () => {
-    const addresses = everyOk({
-      entries: ["CD-2#cast-expressions", "CD-2#non-null-assertions"] as const,
-      resolve: createClauseAddress,
-    });
-    assert(addresses.outcome === "ok");
-    const [castExpressions, nonNullAssertions] = addresses.value;
     const paths = everyOk({ entries: DEBT_PATHS, resolve: createRepoPath });
     assert(paths.outcome === "ok");
     const [debtFile, recordsFolder] = paths.value;
     const symptom = { ruleSet: "hone", name: "claimed-type" } as const;
     const site = { file: "src/a.ts", holding: { held: "stated" } } as const;
-    const castCheck = createCastCheck({ castExpressions });
-    const nonNullCheck: Check = {
-      ...castCheck,
-      name: "non-null-assertions",
-      clause: nonNullAssertions,
-    };
-    const catalogue = { ...NO_ITEMS, symptoms: [CLAIMED_TYPE], checks: [castCheck, nonNullCheck] };
+    const nonNullCheck: Check = { ...CAST_CHECK, name: "non-null-assertions" };
+    const catalogue = { ...NO_ITEMS, symptoms: [CLAIMED_TYPE], checks: [CAST_CHECK, nonNullCheck] };
 
     const records = readRecords({
       ...catalogue,
@@ -694,13 +677,10 @@ describe("readRecords", () => {
   });
 
   it("reads a record on a whole symptom and one on a check of it, at one site, as two records", () => {
-    const castExpressions = createClauseAddress("CD-2#cast-expressions");
-    assert(castExpressions.outcome === "ok");
-    const castCheck = createCastCheck({ castExpressions: castExpressions.value });
     const paths = everyOk({ entries: DEBT_PATHS, resolve: createRepoPath });
     assert(paths.outcome === "ok");
     const [debtFile, recordsFolder] = paths.value;
-    const catalogue = { ...NO_ITEMS, symptoms: [CLAIMED_TYPE], checks: [castCheck] };
+    const catalogue = { ...NO_ITEMS, symptoms: [CLAIMED_TYPE], checks: [CAST_CHECK] };
     const content = createRuleContent({ catalogues: [{ ruleSet: TOOL_RULE_SET, catalogue }] });
 
     const records = readRecords({
@@ -894,14 +874,11 @@ describe("readRecords", () => {
   });
 
   it("refuses a second record of one kind on one check and site, naming the first", () => {
-    const castExpressions = createClauseAddress("CD-2#cast-expressions");
-    assert(castExpressions.outcome === "ok");
-    const castCheck = createCastCheck({ castExpressions: castExpressions.value });
     const paths = everyOk({ entries: DEBT_PATHS, resolve: createRepoPath });
     assert(paths.outcome === "ok");
     const [debtFile, recordsFolder] = paths.value;
     const record = { answers: "claimed-type#cast-expressions", file: "src/a.ts" };
-    const catalogue = { ...NO_ITEMS, symptoms: [CLAIMED_TYPE], checks: [castCheck] };
+    const catalogue = { ...NO_ITEMS, symptoms: [CLAIMED_TYPE], checks: [CAST_CHECK] };
     const claimedType = { ruleSet: "hone", name: "claimed-type" };
     const content = createRuleContent({ catalogues: [{ ruleSet: TOOL_RULE_SET, catalogue }] });
 
@@ -945,9 +922,6 @@ describe("readRecords", () => {
   });
 
   it("holds two records the same only when each field of their identity is the same, never by joined text", () => {
-    const castExpressions = createClauseAddress("CD-2#cast-expressions");
-    assert(castExpressions.outcome === "ok");
-    const castCheck = createCastCheck({ castExpressions: castExpressions.value });
     const files = everyOk({ entries: ["src/a b", "src/a"] as const, resolve: createRepoPath });
     assert(files.outcome === "ok");
     const [spaced, plain] = files.value;
@@ -956,7 +930,7 @@ describe("readRecords", () => {
       left: {
         kind: "authorised-location",
         symptom: { ruleSet: "hone", name: "claimed-type" },
-        reach: { reaches: "one-check", check: castCheck },
+        reach: { reaches: "one-check", check: CAST_CHECK },
         file: spaced,
         holding: {
           binding: { "outside-party": { kind: "package", dependency: "c" } },
@@ -969,7 +943,7 @@ describe("readRecords", () => {
       right: {
         kind: "authorised-location",
         symptom: { ruleSet: "hone", name: "claimed-type" },
-        reach: { reaches: "one-check", check: castCheck },
+        reach: { reaches: "one-check", check: CAST_CHECK },
         file: plain,
         holding: {
           binding: { "outside-party": { kind: "package", dependency: "b c" } },
@@ -985,9 +959,6 @@ describe("readRecords", () => {
   });
 
   it("holds a package and a module different even where their text could meet", () => {
-    const castExpressions = createClauseAddress("CD-2#cast-expressions");
-    assert(castExpressions.outcome === "ok");
-    const castCheck = createCastCheck({ castExpressions: castExpressions.value });
     const adapter = createRepoPath(ADAPTER);
     assert(adapter.outcome === "ok");
 
@@ -995,7 +966,7 @@ describe("readRecords", () => {
       left: {
         kind: "authorised-location",
         symptom: { ruleSet: "hone", name: "claimed-type" },
-        reach: { reaches: "one-check", check: castCheck },
+        reach: { reaches: "one-check", check: CAST_CHECK },
         file: adapter.value,
         holding: {
           binding: { "outside-party": { kind: "package", dependency: "node:fs" } },
@@ -1008,7 +979,7 @@ describe("readRecords", () => {
       right: {
         kind: "authorised-location",
         symptom: { ruleSet: "hone", name: "claimed-type" },
-        reach: { reaches: "one-check", check: castCheck },
+        reach: { reaches: "one-check", check: CAST_CHECK },
         file: adapter.value,
         holding: {
           binding: { "outside-party": { kind: "scheme-module", specifier: "node:fs" } },
@@ -1334,9 +1305,6 @@ describe("readRecords", () => {
   ] as const)(
     "never refuses an authorised location for being on $symptom.name",
     ({ answers, filePath, records: expectedRecords, notes }) => {
-      const castExpressions = createClauseAddress("CD-2#cast-expressions");
-      assert(castExpressions.outcome === "ok");
-      const castCheck = createCastCheck({ castExpressions: castExpressions.value });
       const paths = everyOk({
         entries: [filePath, RECORDS_FOLDER] as const,
         resolve: createRepoPath,
@@ -1344,7 +1312,7 @@ describe("readRecords", () => {
       assert(paths.outcome === "ok");
       const [file, recordsFolder] = paths.value;
       const symptoms = [CLAIMED_TYPE, TEXT_PAST_ITS_READER];
-      const catalogue = { ...NO_ITEMS, symptoms, checks: [castCheck] };
+      const catalogue = { ...NO_ITEMS, symptoms, checks: [CAST_CHECK] };
 
       const reading = readRecords({
         documents: [
@@ -1633,7 +1601,7 @@ describe("createRecordsReader", () => {
     recipes: [],
     recordKinds: [AUTHORISED_LOCATION_KIND],
     symptoms: [CLAIMED_TYPE],
-    clauses: [],
+    reviewOnlyChecks: [],
     checks: [],
     namedBans: [],
   };
@@ -1742,16 +1710,13 @@ describe("createRecordsReader", () => {
 });
 
 it("keeps readable landing records and marks incomplete evidence when a landing row is refused", () => {
-  const castExpressions = createClauseAddress("CD-2#cast-expressions");
-  assert(castExpressions.outcome === "ok");
-  const castCheck = createCastCheck({ castExpressions: castExpressions.value });
   const paths = everyOk({ entries: DEBT_PATHS, resolve: createRepoPath });
   assert(paths.outcome === "ok");
   const [debtFile, recordsFolder] = paths.value;
   const good = { answers: "claimed-type#cast-expressions", file: "src/cart.ts", findings: 2 };
   const bad = { answers: "claimed-type#cast-expressions", file: "src/order.ts", findings: -1 };
   const documents = [{ file: debtFile, document: { version: 2, records: [good, bad] } }];
-  const catalogue = { ...NO_ITEMS, symptoms: [CLAIMED_TYPE], checks: [castCheck] };
+  const catalogue = { ...NO_ITEMS, symptoms: [CLAIMED_TYPE], checks: [CAST_CHECK] };
   const content = createRuleContent({ catalogues: [{ ruleSet: TOOL_RULE_SET, catalogue }] });
 
   const read = readRecords({

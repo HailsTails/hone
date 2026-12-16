@@ -52,7 +52,7 @@ const LOOP = {
   engines: [{ name: "walker" }],
   forms: [],
   findingSpecifics: [],
-} satisfies Omit<Check, "clause">;
+} satisfies Check;
 
 const DEBT: UnboundRecordKind = {
   name: "debt",
@@ -122,7 +122,7 @@ const ESLINT_REPORT: NamedEngineRun = {
 };
 
 const createCatalogueFixtures = (request: { readonly loops: ClauseAddress }) => {
-  const loop: Check = { ...LOOP, clause: request.loops };
+  const loop: Check = LOOP;
 
   const catalogue: SymptomCatalogue = {
     principles: [],
@@ -131,7 +131,7 @@ const createCatalogueFixtures = (request: { readonly loops: ClauseAddress }) => 
     recipes: [],
     recordKinds: [DEBT, AUTHORISED],
     symptoms: [LOOP_KEYWORD],
-    clauses: [{ clause: request.loops, sight: { kind: "one-symptom", symptom: loop.symptom } }],
+    reviewOnlyChecks: [],
     checks: [loop],
     namedBans: [],
   };
@@ -239,19 +239,14 @@ const createPassFixtures = (request: { readonly loops: ClauseAddress }) => {
     const teamClause = { ...request.loops, ruleSet: acme };
     const teamLoop: Check = {
       ...fixtures.loop,
-      clause: teamClause,
       symptom: { ruleSet: acme, name: "loop-keyword" },
-    };
-    const teamSight: SymptomCatalogue["clauses"][number] = {
-      clause: teamClause,
-      sight: { kind: "one-symptom", symptom: teamLoop.symptom },
     };
     return {
       ruleSet: acme,
       catalogue: {
         ...fixtures.catalogue,
         symptoms: [{ ...LOOP_KEYWORD, ruleSet: acme }],
-        clauses: [teamSight],
+        reviewOnlyChecks: [],
         checks: [teamLoop],
       },
       versionOneClauses: [

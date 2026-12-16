@@ -30,9 +30,7 @@ import type {
 } from "../../../domain/records/hone-records/hone-record.ts";
 import type { OverrideStanding } from "../../../domain/report/run-report.ts";
 import { createRepoPath } from "../../../domain/repository/repo-path.ts";
-import type { ClauseAddress } from "../../../domain/rule-set/clause-address-types.ts";
 import { TOOL_RULE_SET } from "../../../domain/rule-set/clause-address.ts";
-import { createClauseAddress } from "../../../domain/rule-set/create-clause-address.ts";
 import { createEdition } from "../../../domain/rule-set/create-edition.ts";
 import { createRuleSetName } from "../../../domain/rule-set/create-rule-set-name.ts";
 import { createTeamRuleSet } from "../../../domain/rule-set/rule-set-facts.ts";
@@ -267,41 +265,34 @@ const CLAIMED_TYPE: Symptom = {
   ],
 };
 
-const createClockCheck = (request: { readonly clockSources: ClauseAddress }): Check => ({
+const CLOCK_CHECK: Check = {
   name: "clock-sources",
   symptom: { ruleSet: TOOL_RULE_SET, name: "date-used-directly" },
   page: "date-used-directly/clock-sources.md",
-  clause: request.clockSources,
   engines: [WALKER],
   forms: [],
   findingSpecifics: [],
-});
+};
 
-const createTestBodyCheck = (request: { readonly testBodyLogic: ClauseAddress }): Check => ({
+const TEST_BODY_CHECK: Check = {
   name: "test-body",
   symptom: { ruleSet: TOOL_RULE_SET, name: "branch-in-a-test" },
   page: "branch-in-a-test/test-body.md",
-  clause: request.testBodyLogic,
   engines: [WALKER],
   forms: ["branching-with-if"],
   findingSpecifics: [],
-});
+};
 
-const createCastCheck = (request: { readonly castExpressions: ClauseAddress }): Check => ({
+const CAST_CHECK: Check = {
   name: "cast-expressions",
   symptom: { ruleSet: TOOL_RULE_SET, name: "claimed-type" },
   page: "claimed-type/cast-expressions.md",
-  clause: request.castExpressions,
   engines: [ESLINT_ENGINE],
   forms: [],
   findingSpecifics: [],
-});
+};
 
-const createReportCatalogue = (request: {
-  readonly clockSources: ClauseAddress;
-  readonly castExpressions: ClauseAddress;
-  readonly testBodyLogic: ClauseAddress;
-}): SymptomCatalogue => ({
+const REPORT_CATALOGUE: SymptomCatalogue = {
   principles: [TESTS_ARE_OURS, AT_A_BOUNDARY, ONE_PLACE_DECIDES, NO_HIDDEN_EFFECTS],
   rules: [
     PORTS_DECLARED_INSIDE,
@@ -314,38 +305,10 @@ const createReportCatalogue = (request: {
   recipes: [WORLD_VALUES_THROUGH_A_PORT, ASSERT_TO_NARROW, IT_EACH_OVER_TYPED_ROWS],
   recordKinds: [AUTHORISED_LOCATION_KIND, DEBT_KIND],
   symptoms: [DATE_USED_DIRECTLY, BRANCH_IN_A_TEST, CLAIMED_TYPE],
-  clauses: [
-    {
-      clause: request.clockSources,
-      sight: {
-        kind: "one-symptom",
-        symptom: { ruleSet: TOOL_RULE_SET, name: "date-used-directly" },
-      },
-    },
-    {
-      clause: request.testBodyLogic,
-      sight: {
-        kind: "symptom-by-form",
-        forms: [
-          {
-            form: "branching-with-if",
-            symptom: { ruleSet: TOOL_RULE_SET, name: "branch-in-a-test" },
-          },
-        ],
-      },
-    },
-    {
-      clause: request.castExpressions,
-      sight: { kind: "one-symptom", symptom: { ruleSet: TOOL_RULE_SET, name: "claimed-type" } },
-    },
-  ],
-  checks: [
-    createClockCheck({ clockSources: request.clockSources }),
-    createTestBodyCheck({ testBodyLogic: request.testBodyLogic }),
-    createCastCheck({ castExpressions: request.castExpressions }),
-  ],
+  reviewOnlyChecks: [],
+  checks: [CLOCK_CHECK, TEST_BODY_CHECK, CAST_CHECK],
   namedBans: [{ outsideDependency: "lodash" }],
-});
+};
 
 const ORDER_FILE = "src/orders/charge-order.ts";
 
@@ -407,48 +370,18 @@ const NOTED_TEST_BODY_LOCATION_RECORD = {
   },
 } satisfies Omit<AuthorisedLocation, "file">;
 
-const createHeldReportChecks = (request: {
-  readonly castExpressions: ClauseAddress;
-  readonly clockSources: ClauseAddress;
-  readonly testBodyLogic: ClauseAddress;
-}): readonly HeldCheck[] => [
-  { ...createClockCheck({ clockSources: request.clockSources }), heldSymptom: DATE_USED_DIRECTLY },
-  {
-    ...createTestBodyCheck({ testBodyLogic: request.testBodyLogic }),
-    heldSymptom: BRANCH_IN_A_TEST,
-  },
-  { ...createCastCheck({ castExpressions: request.castExpressions }), heldSymptom: CLAIMED_TYPE },
+const HELD_REPORT_CHECKS: readonly HeldCheck[] = [
+  { ...CLOCK_CHECK, heldSymptom: DATE_USED_DIRECTLY },
+  { ...TEST_BODY_CHECK, heldSymptom: BRANCH_IN_A_TEST },
+  { ...CAST_CHECK, heldSymptom: CLAIMED_TYPE },
 ];
 
-const createContent = (request: {
-  readonly castExpressions: ClauseAddress;
-  readonly clockSources: ClauseAddress;
-  readonly testBodyLogic: ClauseAddress;
-}) => ({
+const REPORT_CONTENT = {
   content: createRuleContent({
-    catalogues: [
-      {
-        ruleSet: TOOL_RULE_SET,
-        catalogue: createReportCatalogue({
-          clockSources: request.clockSources,
-          castExpressions: request.castExpressions,
-          testBodyLogic: request.testBodyLogic,
-        }),
-      },
-    ],
+    catalogues: [{ ruleSet: TOOL_RULE_SET, catalogue: REPORT_CATALOGUE }],
   }),
-  engines: createCheckEngines({
-    catalogues: [
-      {
-        checks: createHeldReportChecks({
-          castExpressions: request.castExpressions,
-          clockSources: request.clockSources,
-          testBodyLogic: request.testBodyLogic,
-        }),
-      },
-    ],
-  }),
-});
+  engines: createCheckEngines({ catalogues: [{ checks: HELD_REPORT_CHECKS }] }),
+};
 
 const NO_ITEMS = {
   principles: [],
@@ -457,23 +390,14 @@ const NO_ITEMS = {
   recipes: [],
   recordKinds: [],
   symptoms: [],
-  clauses: [],
+  reviewOnlyChecks: [],
   checks: [],
   namedBans: [],
 };
 
-const FINDING_ADDRESSES = [
-  "CD-17#clock-sources",
-  "CD-2#cast-expressions",
-  "CD-27#test-body-logic",
-] as const;
-
 describe("mapFindingToLine", () => {
   it("leads with the check address and engine, then the place, the snippet and what the symptom may indicate", () => {
-    const addresses = everyOk({ entries: FINDING_ADDRESSES, resolve: createClauseAddress });
-    assert(addresses.outcome === "ok");
-    const [clockSources, castExpressions, testBodyLogic] = addresses.value;
-    const { content, engines } = createContent({ castExpressions, clockSources, testBodyLogic });
+    const { content, engines } = REPORT_CONTENT;
     const orderFile = createRepoPath(ORDER_FILE);
     assert(orderFile.outcome === "ok");
 
@@ -490,21 +414,16 @@ describe("mapFindingToLine", () => {
   });
 
   it("names no page for a symptom read from no file", () => {
-    const addresses = everyOk({ entries: FINDING_ADDRESSES, resolve: createClauseAddress });
-    assert(addresses.outcome === "ok");
-    const [clockSources, castExpressions, testBodyLogic] = addresses.value;
-    const clockCheck = createClockCheck({ clockSources });
-    const reportCatalogue = createReportCatalogue({ clockSources, castExpressions, testBodyLogic });
     const orderFile = createRepoPath(ORDER_FILE);
     assert(orderFile.outcome === "ok");
     const content = createRuleContent({
-      catalogues: [{ ruleSet: TOOL_RULE_SET, catalogue: reportCatalogue }],
+      catalogues: [{ ruleSet: TOOL_RULE_SET, catalogue: REPORT_CATALOGUE }],
     });
     const engines = createCheckEngines({
       catalogues: [
         {
           checks: [
-            { ...clockCheck, heldSymptom: { ...DATE_USED_DIRECTLY, sourceFile: undefined } },
+            { ...CLOCK_CHECK, heldSymptom: { ...DATE_USED_DIRECTLY, sourceFile: undefined } },
           ],
         },
       ],
@@ -523,10 +442,7 @@ describe("mapFindingToLine", () => {
   });
 
   it("names each specific the finding reports after its snippet, so a record can state it as written", () => {
-    const addresses = everyOk({ entries: FINDING_ADDRESSES, resolve: createClauseAddress });
-    assert(addresses.outcome === "ok");
-    const [clockSources, castExpressions, testBodyLogic] = addresses.value;
-    const { content, engines } = createContent({ castExpressions, clockSources, testBodyLogic });
+    const { content, engines } = REPORT_CONTENT;
     const orderFile = createRepoPath(ORDER_FILE);
     assert(orderFile.outcome === "ok");
     const castFinding: CheckFinding = {
@@ -549,10 +465,7 @@ describe("mapFindingToLine", () => {
   });
 
   it("ends with the form and its check's page, then the fix, when no recipe example answers the form, and keeps a line break in the snippet on one line", () => {
-    const addresses = everyOk({ entries: FINDING_ADDRESSES, resolve: createClauseAddress });
-    assert(addresses.outcome === "ok");
-    const [clockSources, castExpressions, testBodyLogic] = addresses.value;
-    const { content, engines } = createContent({ castExpressions, clockSources, testBodyLogic });
+    const { content, engines } = REPORT_CONTENT;
     const testFile = createRepoPath(TEST_FILE);
     assert(testFile.outcome === "ok");
 
@@ -569,20 +482,17 @@ describe("mapFindingToLine", () => {
   });
 
   it("names after a Hone finding's fix each Hone example of its form, and no other form's", () => {
-    const addresses = everyOk({ entries: FINDING_ADDRESSES, resolve: createClauseAddress });
-    assert(addresses.outcome === "ok");
-    const [clockSources, castExpressions, testBodyLogic] = addresses.value;
     const remedyCheck: CheckAddress = {
       name: "test-body",
       symptom: { ruleSet: TOOL_RULE_SET, name: "branch-in-a-test" },
     };
     const honeRemedyTestBody: Check = {
-      ...createTestBodyCheck({ testBodyLogic }),
+      ...TEST_BODY_CHECK,
       page: "/installed/rules/typescript/symptoms/branch-in-a-test/test-body.md",
       forms: ["a-ternary", "branching-with-if"],
     };
     const honeRemedyCatalogue: SymptomCatalogue = {
-      ...createReportCatalogue({ clockSources, castExpressions, testBodyLogic }),
+      ...REPORT_CATALOGUE,
       checks: [honeRemedyTestBody],
       recipes: [
         {
@@ -634,10 +544,6 @@ describe("mapFindingToLine", () => {
   });
 
   it("names after a Hone finding's fix no team example answering the team's own check of the same name", () => {
-    const addresses = everyOk({ entries: FINDING_ADDRESSES, resolve: createClauseAddress });
-    assert(addresses.outcome === "ok");
-    const [clockSources, castExpressions, testBodyLogic] = addresses.value;
-    const testBodyCheck = createTestBodyCheck({ testBodyLogic });
     const acmeRuleSet = createRuleSetName("acme");
     assert(acmeRuleSet.outcome === "ok");
     const testFile = createRepoPath(TEST_FILE);
@@ -658,9 +564,9 @@ describe("mapFindingToLine", () => {
       findingSpecifics: [],
     };
     const catalogue: SymptomCatalogue = {
-      ...createReportCatalogue({ clockSources, castExpressions, testBodyLogic }),
+      ...REPORT_CATALOGUE,
       symptoms: [BRANCH_IN_A_TEST, teamSymptom],
-      checks: [testBodyCheck, teamCheck],
+      checks: [TEST_BODY_CHECK, teamCheck],
       recipes: [
         {
           ...IT_EACH_OVER_TYPED_ROWS,
@@ -682,7 +588,7 @@ describe("mapFindingToLine", () => {
         catalogues: [
           {
             checks: [
-              { ...testBodyCheck, heldSymptom: BRANCH_IN_A_TEST },
+              { ...TEST_BODY_CHECK, heldSymptom: BRANCH_IN_A_TEST },
               { ...teamCheck, heldSymptom: teamSymptom },
             ],
           },
@@ -700,8 +606,6 @@ describe("mapFindingToLine", () => {
   it("names a team finding's symptom and what it may indicate by their owned names, and after its fix the team's example by its own file", () => {
     const acmeSet = createTeamRuleSet({ name: "acme" });
     assert(acmeSet !== undefined);
-    const testBodyLogic = createClauseAddress("CD-27#test-body-logic");
-    assert(testBodyLogic.outcome === "ok");
     const symptom: Symptom = {
       ...BRANCH_IN_A_TEST,
       ruleSet: acmeSet,
@@ -718,7 +622,7 @@ describe("mapFindingToLine", () => {
       recipes: [],
     };
     const check: Check = {
-      ...createTestBodyCheck({ testBodyLogic: testBodyLogic.value }),
+      ...TEST_BODY_CHECK,
       symptom: { ruleSet: acmeSet, name: "branch-in-a-test" },
       page: "/repo/team-rules/rules/typescript/checks/branch-in-a-test/test-body.md",
     };
@@ -757,11 +661,6 @@ describe("mapFindingToLine", () => {
   });
 
   it("names no fix when the catalogue has no check for the finding", () => {
-    const addresses = everyOk({ entries: FINDING_ADDRESSES, resolve: createClauseAddress });
-    assert(addresses.outcome === "ok");
-    const [clockSources, castExpressions] = addresses.value;
-    const clockCheck = createClockCheck({ clockSources });
-    const castCheck = createCastCheck({ castExpressions });
     const testFile = createRepoPath(TEST_FILE);
     assert(testFile.outcome === "ok");
 
@@ -778,8 +677,8 @@ describe("mapFindingToLine", () => {
         catalogues: [
           {
             checks: [
-              { ...clockCheck, heldSymptom: DATE_USED_DIRECTLY },
-              { ...castCheck, heldSymptom: CLAIMED_TYPE },
+              { ...CLOCK_CHECK, heldSymptom: DATE_USED_DIRECTLY },
+              { ...CAST_CHECK, heldSymptom: CLAIMED_TYPE },
             ],
           },
         ],
@@ -821,14 +720,6 @@ describe("mapFindingToLine", () => {
     ({ correctUses, line }) => {
       const acme = createRuleSetName("acme");
       assert(acme.outcome === "ok");
-      const addresses = everyOk({ entries: FINDING_ADDRESSES, resolve: createClauseAddress });
-      assert(addresses.outcome === "ok");
-      const [clockSources, castExpressions, testBodyLogic] = addresses.value;
-      const reportCatalogue = createReportCatalogue({
-        clockSources,
-        castExpressions,
-        testBodyLogic,
-      });
       const orderFile = createRepoPath(ORDER_FILE);
       assert(orderFile.outcome === "ok");
       const symptom: Symptom = {
@@ -851,7 +742,7 @@ describe("mapFindingToLine", () => {
         findingSpecifics: [],
       };
       const catalogue: SymptomCatalogue = {
-        ...reportCatalogue,
+        ...REPORT_CATALOGUE,
         checks: [check],
         symptoms: [symptom],
       };
@@ -870,15 +761,10 @@ describe("mapFindingToLine", () => {
   );
 
   it("leads with the check address and mechanism when the catalogue has no check for the finding, and names no symptom", () => {
-    const addresses = everyOk({ entries: FINDING_ADDRESSES, resolve: createClauseAddress });
-    assert(addresses.outcome === "ok");
-    const [clockSources, castExpressions, testBodyLogic] = addresses.value;
     const unsited = {
       content: createRuleContent({ catalogues: [{ ruleSet: TOOL_RULE_SET, catalogue: NO_ITEMS }] }),
       engines: createCheckEngines({
-        catalogues: [
-          { checks: createHeldReportChecks({ castExpressions, clockSources, testBodyLogic }) },
-        ],
+        catalogues: [{ checks: HELD_REPORT_CHECKS }],
       }),
     };
     const orderFile = createRepoPath(ORDER_FILE);
@@ -898,11 +784,7 @@ describe("mapFindingToLine", () => {
 
 describe("mapAnsweredToLine", () => {
   it("names each record that answers the finding, by its kind, after the finding's place and snippet, and names no correct use", () => {
-    const addresses = everyOk({ entries: FINDING_ADDRESSES, resolve: createClauseAddress });
-    assert(addresses.outcome === "ok");
-    const [clockSources, castExpressions, testBodyLogic] = addresses.value;
-    const clockCheck = createClockCheck({ clockSources });
-    const { content, engines } = createContent({ castExpressions, clockSources, testBodyLogic });
+    const { content, engines } = REPORT_CONTENT;
     const paths = everyOk({
       entries: [ORDER_FILE, WEBHOOK_FILE, DEBT_FILE, CLOCK_LOCATION_FILE] as const,
       resolve: createRepoPath,
@@ -918,7 +800,7 @@ describe("mapAnsweredToLine", () => {
       record: {
         kind: "authorised-location",
         symptom: DATE_USED_DIRECTLY,
-        reach: { reaches: "one-check", check: clockCheck },
+        reach: { reaches: "one-check", check: CLOCK_CHECK },
         file: orderFile,
         holding: {
           binding: {},
@@ -943,10 +825,7 @@ describe("mapAnsweredToLine", () => {
   });
 
   it("names the form and the fix before the records when any answering record is a debt and the check names one, and names no indications", () => {
-    const addresses = everyOk({ entries: FINDING_ADDRESSES, resolve: createClauseAddress });
-    assert(addresses.outcome === "ok");
-    const [clockSources, castExpressions, testBodyLogic] = addresses.value;
-    const { content, engines } = createContent({ castExpressions, clockSources, testBodyLogic });
+    const { content, engines } = REPORT_CONTENT;
     const paths = everyOk({
       entries: [TEST_FILE, "hone-records/debt/branch-in-a-test.json", NOTED_LOCATION_FILE] as const,
       resolve: createRepoPath,
@@ -984,10 +863,7 @@ describe("mapAnsweredToLine", () => {
   });
 
   it("names no fix when no debt answers the finding", () => {
-    const addresses = everyOk({ entries: FINDING_ADDRESSES, resolve: createClauseAddress });
-    assert(addresses.outcome === "ok");
-    const [clockSources, castExpressions, testBodyLogic] = addresses.value;
-    const { content, engines } = createContent({ castExpressions, clockSources, testBodyLogic });
+    const { content, engines } = REPORT_CONTENT;
     const paths = everyOk({
       entries: [TEST_FILE, NOTED_LOCATION_FILE] as const,
       resolve: createRepoPath,
@@ -1014,11 +890,6 @@ describe("mapAnsweredToLine", () => {
 
 describe("mapHeldExceptionToLine", () => {
   it("prints a held inline disable that names its rule by its check, place and text without fix advice, then names each record that holds it, by its kind", () => {
-    const addresses = everyOk({ entries: FINDING_ADDRESSES, resolve: createClauseAddress });
-    assert(addresses.outcome === "ok");
-    const [clockSources, castExpressions, testBodyLogic] = addresses.value;
-    const clockCheck = createClockCheck({ clockSources });
-    const reportCatalogue = createReportCatalogue({ clockSources, castExpressions, testBodyLogic });
     const paths = everyOk({
       entries: [ORDER_FILE, WEBHOOK_FILE, DEBT_FILE, CLOCK_LOCATION_FILE] as const,
       resolve: createRepoPath,
@@ -1034,7 +905,7 @@ describe("mapHeldExceptionToLine", () => {
       record: {
         kind: "authorised-location",
         symptom: DATE_USED_DIRECTLY,
-        reach: { reaches: "one-check", check: clockCheck },
+        reach: { reaches: "one-check", check: CLOCK_CHECK },
         file: orderFile,
         holding: {
           binding: {},
@@ -1047,7 +918,7 @@ describe("mapHeldExceptionToLine", () => {
     };
 
     const line = mapHeldExceptionToLine({
-      engines: createCheckEngines({ catalogues: [reportCatalogue] }),
+      engines: createCheckEngines({ catalogues: [REPORT_CATALOGUE] }),
       held: {
         exception: {
           ruleSet: "hone",
@@ -1070,11 +941,6 @@ describe("mapHeldExceptionToLine", () => {
   });
 
   it("notes that a held inline disable naming no rule escapes every selected check", () => {
-    const addresses = everyOk({ entries: FINDING_ADDRESSES, resolve: createClauseAddress });
-    assert(addresses.outcome === "ok");
-    const [clockSources, castExpressions, testBodyLogic] = addresses.value;
-    const clockCheck = createClockCheck({ clockSources });
-    const reportCatalogue = createReportCatalogue({ clockSources, castExpressions, testBodyLogic });
     const paths = everyOk({
       entries: [ORDER_FILE, WEBHOOK_FILE, DEBT_FILE, CLOCK_LOCATION_FILE] as const,
       resolve: createRepoPath,
@@ -1090,7 +956,7 @@ describe("mapHeldExceptionToLine", () => {
       record: {
         kind: "authorised-location",
         symptom: DATE_USED_DIRECTLY,
-        reach: { reaches: "one-check", check: clockCheck },
+        reach: { reaches: "one-check", check: CLOCK_CHECK },
         file: orderFile,
         holding: {
           binding: {},
@@ -1103,7 +969,7 @@ describe("mapHeldExceptionToLine", () => {
     };
 
     const line = mapHeldExceptionToLine({
-      engines: createCheckEngines({ catalogues: [reportCatalogue] }),
+      engines: createCheckEngines({ catalogues: [REPORT_CATALOGUE] }),
       held: {
         exception: {
           ruleSet: "hone",
@@ -1128,9 +994,6 @@ describe("mapHeldExceptionToLine", () => {
 
 describe("the lines that name a check", () => {
   it("prints an edition by its check, engine, the edition that ran and the latest", () => {
-    const clockSources = createClauseAddress("CD-17#clock-sources");
-    assert(clockSources.outcome === "ok");
-    const clockCheck = createClockCheck({ clockSources: clockSources.value });
     const edition = createEdition("2");
     assert(edition.outcome === "ok");
     const latest = createEdition("3");
@@ -1138,7 +1001,7 @@ describe("the lines that name a check", () => {
 
     const line = editionLine({
       reading: {
-        check: clockCheck,
+        check: CLOCK_CHECK,
         engine: { name: "walker" },
         edition: edition.value,
         latest: latest.value,
@@ -1171,12 +1034,8 @@ describe("the lines that name a check", () => {
   ])(
     "prints a forfeiture override by its check, the forfeiture it sets and whether this run applied it when $standing.standing",
     ({ standing, expected }) => {
-      const clockSources = createClauseAddress("CD-17#clock-sources");
-      assert(clockSources.outcome === "ok");
-      const clockCheck = createClockCheck({ clockSources: clockSources.value });
-
       const line = mapForfeitureToLine({
-        reading: { check: clockCheck, forfeiture: "no-new-findings", ...standing },
+        reading: { check: CLOCK_CHECK, forfeiture: "no-new-findings", ...standing },
       });
 
       expect(line).toBe(expected);
@@ -1184,21 +1043,13 @@ describe("the lines that name a check", () => {
   );
 
   it("prints a check by its address", () => {
-    const testBodyLogic = createClauseAddress("CD-27#test-body-logic");
-    assert(testBodyLogic.outcome === "ok");
-    const testBodyCheck = createTestBodyCheck({ testBodyLogic: testBodyLogic.value });
-
-    const line = mapCheckToLine({ check: testBodyCheck });
+    const line = mapCheckToLine({ check: TEST_BODY_CHECK });
 
     expect(line).toBe("branch-in-a-test#test-body");
   });
 
   it("prints a check that is adopted and not run as enforced by review", () => {
-    const testBodyLogic = createClauseAddress("CD-27#test-body-logic");
-    assert(testBodyLogic.outcome === "ok");
-    const testBodyCheck = createTestBodyCheck({ testBodyLogic: testBodyLogic.value });
-
-    const line = mapCheckToNotRunLine({ check: testBodyCheck });
+    const line = mapCheckToNotRunLine({ check: TEST_BODY_CHECK });
 
     expect(line).toBe("branch-in-a-test#test-body adopted, engine not run: enforced by review");
   });
@@ -1267,15 +1118,11 @@ describe("mapExceptionToUnrecordedLine", () => {
       line: "claimed-type#cast-expressions eslint inline-rule-config src/adapters/stripe-webhook.ts:1 /* eslint no-restricted-syntax: off */",
     },
   ] as const)("prints $name led by the check it suppresses", ({ exception, line: expected }) => {
-    const addresses = everyOk({ entries: FINDING_ADDRESSES, resolve: createClauseAddress });
-    assert(addresses.outcome === "ok");
-    const [clockSources, castExpressions, testBodyLogic] = addresses.value;
-    const reportCatalogue = createReportCatalogue({ clockSources, castExpressions, testBodyLogic });
     const webhookFile = createRepoPath(WEBHOOK_FILE);
     assert(webhookFile.outcome === "ok");
 
     const line = mapExceptionToUnrecordedLine({
-      engines: createCheckEngines({ catalogues: [reportCatalogue] }),
+      engines: createCheckEngines({ catalogues: [REPORT_CATALOGUE] }),
       exception: { ...exception, file: webhookFile.value },
     });
 
@@ -1283,10 +1130,6 @@ describe("mapExceptionToUnrecordedLine", () => {
   });
 
   it("prints a suppression entry by its check, the file it suppresses and the suppressions file", () => {
-    const addresses = everyOk({ entries: FINDING_ADDRESSES, resolve: createClauseAddress });
-    assert(addresses.outcome === "ok");
-    const [clockSources, castExpressions, testBodyLogic] = addresses.value;
-    const reportCatalogue = createReportCatalogue({ clockSources, castExpressions, testBodyLogic });
     const paths = everyOk({
       entries: [WEBHOOK_FILE, "eslint-suppressions.json"] as const,
       resolve: createRepoPath,
@@ -1295,7 +1138,7 @@ describe("mapExceptionToUnrecordedLine", () => {
     const [webhookFile, suppressionsFile] = paths.value;
 
     const line = mapExceptionToUnrecordedLine({
-      engines: createCheckEngines({ catalogues: [reportCatalogue] }),
+      engines: createCheckEngines({ catalogues: [REPORT_CATALOGUE] }),
       exception: {
         ruleSet: "hone",
         kind: "suppression-entry",
@@ -1369,15 +1212,11 @@ describe("mapExceptionToUnrecordedLine", () => {
       line: "claimed-type#cast-expressions eslint command-line-option package.json lint eslint 'x: the script uses unreadable shell syntax, so Hone cannot read what the script passes to eslint or tell what that does to the files under check; rewrite the script without that form",
     },
   ] as const)("prints $name led by the check it suppresses", ({ exception, line: expected }) => {
-    const addresses = everyOk({ entries: FINDING_ADDRESSES, resolve: createClauseAddress });
-    assert(addresses.outcome === "ok");
-    const [clockSources, castExpressions, testBodyLogic] = addresses.value;
-    const reportCatalogue = createReportCatalogue({ clockSources, castExpressions, testBodyLogic });
     const packageFile = createRepoPath("package.json");
     assert(packageFile.outcome === "ok");
 
     const line = mapExceptionToUnrecordedLine({
-      engines: createCheckEngines({ catalogues: [reportCatalogue] }),
+      engines: createCheckEngines({ catalogues: [REPORT_CATALOGUE] }),
       exception: { ...exception, location: packageFile.value },
     });
 
@@ -1385,15 +1224,11 @@ describe("mapExceptionToUnrecordedLine", () => {
   });
 
   it("prints an unregistered suppression by its check address and engine", () => {
-    const addresses = everyOk({ entries: FINDING_ADDRESSES, resolve: createClauseAddress });
-    assert(addresses.outcome === "ok");
-    const [clockSources, castExpressions, testBodyLogic] = addresses.value;
-    const reportCatalogue = createReportCatalogue({ clockSources, castExpressions, testBodyLogic });
     const orderFile = createRepoPath(ORDER_FILE);
     assert(orderFile.outcome === "ok");
 
     const line = mapExceptionToUnrecordedLine({
-      engines: createCheckEngines({ catalogues: [reportCatalogue] }),
+      engines: createCheckEngines({ catalogues: [REPORT_CATALOGUE] }),
       exception: {
         ruleSet: "hone",
         kind: "ignore",
@@ -1409,14 +1244,10 @@ describe("mapExceptionToUnrecordedLine", () => {
   });
 
   it("gives a suppression the line for its check when another check shares the symptom", () => {
-    const castExpressions = createClauseAddress("CD-2#cast-expressions");
-    assert(castExpressions.outcome === "ok");
-    const castCheck = createCastCheck({ castExpressions: castExpressions.value });
     const secondCastCheck: Check = {
       name: "cast-walker",
       symptom: { ruleSet: TOOL_RULE_SET, name: "claimed-type" },
       page: "claimed-type/cast-walker.md",
-      clause: castExpressions.value,
       engines: [ESLINT_ENGINE],
       forms: [],
       findingSpecifics: [],
@@ -1425,7 +1256,7 @@ describe("mapExceptionToUnrecordedLine", () => {
     assert(webhookFile.outcome === "ok");
 
     const line = mapExceptionToUnrecordedLine({
-      engines: createCheckEngines({ catalogues: [{ checks: [castCheck, secondCastCheck] }] }),
+      engines: createCheckEngines({ catalogues: [{ checks: [CAST_CHECK, secondCastCheck] }] }),
       exception: {
         ruleSet: "hone",
         kind: "ignore",

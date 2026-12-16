@@ -1,6 +1,5 @@
 import { assert, describe, expect, it } from "vitest";
 
-import type { ClauseChecks } from "../../language-layer/clause-checks.ts";
 import type {
   Check,
   CheckAddress,
@@ -16,6 +15,7 @@ import { createClauseAddress } from "../../rule-set/create-clause-address.ts";
 import { createRuleSetName } from "../../rule-set/create-rule-set-name.ts";
 import { everyOk } from "../../settings/every-ok.ts";
 import type { InheritedDebtProvenance } from "../discipline-exceptions/exception-record.ts";
+import type { ClauseChecks } from "./clause-checks.ts";
 import {
   type AuthorisedClauseCheck,
   type CarriedEntry,
@@ -57,7 +57,7 @@ const LOOP_KEYWORD_LOOPS = {
   engines: [WALKER, ESLINT],
   forms: [],
   findingSpecifics: [],
-} satisfies Omit<Check, "clause">;
+} satisfies Check;
 
 const CATALOGUE_LOOP_KEYWORD_TEST_BODY = {
   name: "test-body",
@@ -66,7 +66,7 @@ const CATALOGUE_LOOP_KEYWORD_TEST_BODY = {
   engines: [WALKER],
   forms: ["a-for-loop"],
   findingSpecifics: [],
-} satisfies Omit<Check, "clause">;
+} satisfies Check;
 
 const CATALOGUE_REBINDING_TEST_BODY = {
   name: "test-body",
@@ -75,7 +75,7 @@ const CATALOGUE_REBINDING_TEST_BODY = {
   engines: [WALKER],
   forms: ["a-let"],
   findingSpecifics: [],
-} satisfies Omit<Check, "clause">;
+} satisfies Check;
 
 const AUDIT = "walker" as const;
 
@@ -87,12 +87,12 @@ const REBINDING_CHECK = {
   ...LOOP_KEYWORD_LOOPS,
   name: "test-body",
   symptom: { ...LOOP_KEYWORD_LOOPS.symptom, name: "rebinding" },
-} satisfies Omit<Check, "clause">;
+} satisfies Check;
 
 const LOOP_KEYWORD_TEST_BODY = {
   ...LOOP_KEYWORD_LOOPS,
   name: "test-body",
-} satisfies Omit<Check, "clause">;
+} satisfies Check;
 
 const WHY = {
   why: "a loop was written",
@@ -216,15 +216,9 @@ const createFixtures = (clauses: {
   readonly loops: ClauseAddress;
   readonly testBody: ClauseAddress;
 }) => {
-  const loopKeywordLoops = { ...LOOP_KEYWORD_LOOPS, clause: clauses.loops } satisfies Check;
-  const catalogueLoopKeywordTestBody = {
-    ...CATALOGUE_LOOP_KEYWORD_TEST_BODY,
-    clause: clauses.testBody,
-  } satisfies Check;
-  const catalogueRebindingTestBody = {
-    ...CATALOGUE_REBINDING_TEST_BODY,
-    clause: clauses.testBody,
-  } satisfies Check;
+  const loopKeywordLoops: Check = LOOP_KEYWORD_LOOPS;
+  const catalogueLoopKeywordTestBody: Check = CATALOGUE_LOOP_KEYWORD_TEST_BODY;
+  const catalogueRebindingTestBody: Check = CATALOGUE_REBINDING_TEST_BODY;
   const clauseChecks: ClauseChecks<AuthorisedClauseCheck> = new Map([
     ["CD-15#loops", [{ ...loopKeywordLoops, heldSymptom: LOOP_KEYWORD }]],
     [
@@ -235,11 +229,8 @@ const createFixtures = (clauses: {
       ],
     ],
   ]);
-  const rebindingCheck = { ...REBINDING_CHECK, clause: clauses.testBody } satisfies Check;
-  const loopKeywordTestBody = {
-    ...LOOP_KEYWORD_TEST_BODY,
-    clause: clauses.testBody,
-  } satisfies Check;
+  const rebindingCheck: Check = REBINDING_CHECK;
+  const loopKeywordTestBody: Check = LOOP_KEYWORD_TEST_BODY;
   const findingsOnLoops = { credit: "findings", checks: [loopKeywordLoops] } as const;
   const clauseWideOnLoops = {
     kind: "clause-wide-carve-out",
@@ -873,8 +864,8 @@ describe("createMappedRecords carrying what version 2 has no field for", () => {
   it("carries an authorised location at the checks its findings named in the order they named them, a repeated check once", () => {
     const testBodyLogic = createClauseAddress("CD-27#test-body-logic");
     assert(testBodyLogic.outcome === "ok");
-    const loopsCheck = { ...LOOP_KEYWORD_LOOPS, clause: testBodyLogic.value };
-    const testBodyCheck = { ...LOOP_KEYWORD_TEST_BODY, clause: testBodyLogic.value };
+    const loopsCheck: Check = LOOP_KEYWORD_LOOPS;
+    const testBodyCheck: Check = LOOP_KEYWORD_TEST_BODY;
     const clauseChecks: ClauseChecks<AuthorisedClauseCheck> = new Map([
       [
         "CD-27#test-body-logic",
@@ -1068,7 +1059,7 @@ describe("createMappedRecords carrying an authorised location on outside imports
     engines: [ESLINT],
     forms: [],
     findingSpecifics: ["outside-party"],
-  } satisfies Omit<Check, "clause">;
+  } satisfies Check;
   const IDS_ENTRY = {
     kind: "authorised-location",
     clause: "CD-19#import-or-require",
@@ -1082,7 +1073,7 @@ describe("createMappedRecords carrying an authorised location on outside imports
     carried: IDS_ENTRY,
   };
   const createImportFixtures = (importsClause: ClauseAddress) => {
-    const importCheck = { ...IMPORT_CHECK, clause: importsClause } satisfies Check;
+    const importCheck: Check = IMPORT_CHECK;
     const importClauseChecks: ClauseChecks<AuthorisedClauseCheck> = new Map([
       [
         "CD-19#import-or-require",
@@ -1291,7 +1282,6 @@ describe("createMappedRecords carrying an authorised location whose symptom now 
       symptom: claimedType,
       page: "claimed-type/unlisted-cast-site.md",
       findingSpecifics: ["target-type"],
-      clause: casts.value,
     } satisfies Check;
     const paths = everyOk({ entries: [RECORDS_FOLDER, SRC_A] as const, resolve: createRepoPath });
     assert(paths.outcome === "ok");

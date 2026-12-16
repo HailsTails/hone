@@ -40,7 +40,7 @@ describe("toolCatalogueOf", () => {
         },
       ],
       symptoms: [],
-      clauses: [],
+      reviewOnlyChecks: [],
       checks: [],
       namedBans: [],
     };

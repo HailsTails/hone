@@ -105,7 +105,7 @@ const LOOP_KEYWORD_LOOPS = {
   engines: [WALKER, ESLINT_ENGINE],
   forms: [],
   findingSpecifics: [],
-} satisfies Omit<Check, "clause">;
+} satisfies Check;
 
 const LOOP_KEYWORD_TEST_BODY = {
   name: "test-body",
@@ -114,7 +114,7 @@ const LOOP_KEYWORD_TEST_BODY = {
   engines: [WALKER],
   forms: ["a-for-loop"],
   findingSpecifics: [],
-} satisfies Omit<Check, "clause">;
+} satisfies Check;
 
 const REBINDING_TEST_BODY = {
   name: "test-body",
@@ -123,7 +123,7 @@ const REBINDING_TEST_BODY = {
   engines: [WALKER],
   forms: ["a-let"],
   findingSpecifics: [],
-} satisfies Omit<Check, "clause">;
+} satisfies Check;
 
 const LOOP_KEYWORD_ADDRESS: SymptomAddress = { ruleSet: "hone", name: "loop-keyword" };
 
@@ -134,9 +134,9 @@ const createCatalogues = (addresses: {
   readonly testBody: ClauseAddress;
   readonly layering: ClauseAddress;
 }): readonly UpgradeCatalogue[] => {
-  const loopKeywordLoops: Check = { ...LOOP_KEYWORD_LOOPS, clause: addresses.loops };
-  const loopKeywordTestBody: Check = { ...LOOP_KEYWORD_TEST_BODY, clause: addresses.testBody };
-  const rebindingTestBody: Check = { ...REBINDING_TEST_BODY, clause: addresses.testBody };
+  const loopKeywordLoops: Check = LOOP_KEYWORD_LOOPS;
+  const loopKeywordTestBody: Check = LOOP_KEYWORD_TEST_BODY;
+  const rebindingTestBody: Check = REBINDING_TEST_BODY;
 
   const settingsCatalogue: SymptomCatalogue = {
     principles: [NO_HIDDEN_EFFECTS],
@@ -145,20 +145,7 @@ const createCatalogues = (addresses: {
     recipes: [],
     recordKinds: [AUTHORISED_LOCATION_KIND, DEBT_KIND],
     symptoms: [LOOP_KEYWORD, REBINDING],
-    clauses: [
-      { clause: addresses.loops, sight: { kind: "one-symptom", symptom: LOOP_KEYWORD } },
-      {
-        clause: addresses.testBody,
-        sight: {
-          kind: "symptom-by-form",
-          forms: [
-            { form: "a-for-loop", symptom: LOOP_KEYWORD },
-            { form: "a-let", symptom: REBINDING },
-          ],
-        },
-      },
-      { clause: addresses.layering, sight: { kind: "one-symptom", symptom: REBINDING } },
-    ],
+    reviewOnlyChecks: [],
     checks: [loopKeywordLoops, loopKeywordTestBody, rebindingTestBody],
     namedBans: [],
   };
@@ -568,11 +555,10 @@ const AFTER_RUN = { outcome: "ok", value: { report: EMPTY_AFTER, failing: [] } }
 const NOTHING_CHANGED = { write: [], remove: [] };
 
 const createPrunedDebt = (request: {
-  readonly loops: ClauseAddress;
   readonly debtFile: RepoPath;
   readonly goneFile: RepoPath;
 }): PrunableDebt => {
-  const loopKeywordLoops: Check = { ...LOOP_KEYWORD_LOOPS, clause: request.loops };
+  const loopKeywordLoops: Check = LOOP_KEYWORD_LOOPS;
 
   return {
     place: { file: request.debtFile, index: 0 },
@@ -1061,7 +1047,6 @@ const createPrunedDebtUpgrade = (request: {
   const carveOut = createCarveOut({ loops, file: carveOutFile });
   const files = { record, folder, settings, settingsFile, recordsFolder };
   const prunedDebt = createPrunedDebt({
-    loops,
     debtFile: request.debtFile,
     goneFile: request.goneFile,
   });

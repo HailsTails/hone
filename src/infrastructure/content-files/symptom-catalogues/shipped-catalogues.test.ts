@@ -89,7 +89,7 @@ describe("readShippedCatalogues", () => {
               { name: "debt", title: "Debt", phrase: "debt", todaysFormat: "file-carve-out" },
             ],
             symptoms: [],
-            clauses: [{ clause: loops.value, sight: { kind: "outside-the-cases" } }],
+            reviewOnlyChecks: [],
             checks: [],
             namedBans: [],
           },

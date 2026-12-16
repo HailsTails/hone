@@ -93,7 +93,7 @@ const NOTHING_CATALOGUED: SymptomCatalogue = {
   recipes: [],
   recordKinds: [],
   symptoms: [],
-  clauses: [],
+  reviewOnlyChecks: [],
   checks: [],
   namedBans: [],
 };

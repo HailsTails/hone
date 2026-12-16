@@ -1,4 +1,4 @@
-import { assert, describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import type { BaseReads } from "../application/ports/base-reads.ts";
 import type { CommandRequest } from "../application/ports/command-request.ts";
@@ -31,12 +31,9 @@ import type {
 import type { RecordsReading } from "../domain/records/hone-records/hone-record.ts";
 import type { RunLoadFailure } from "../domain/report/run-load-failure.ts";
 import { repoPathOf } from "../domain/repository/repo-path-of.ts";
-import type { ClauseAddress } from "../domain/rule-set/clause-address-types.ts";
 import { TOOL_RULE_SET } from "../domain/rule-set/clause-address.ts";
-import { createClauseAddress } from "../domain/rule-set/create-clause-address.ts";
 import type { ProjectedFile } from "../domain/runner/checks-run-report.ts";
 import { DEFAULT_CONVENTIONS } from "../domain/settings/conventions.ts";
-import { everyOk } from "../domain/settings/every-ok.ts";
 import { createPathPort } from "../infrastructure/node/path-port.ts";
 import { VERSION_TWO_PROJECT } from "./commands.ts";
 import { commandOf } from "./composed-command.ts";
@@ -273,7 +270,7 @@ const CLOCK_CHECK = {
   engines: [WALKER],
   forms: [],
   findingSpecifics: [],
-} satisfies Omit<Check, "clause">;
+} satisfies Check;
 
 const TEST_BODY_CHECK = {
   name: "test-body",
@@ -282,7 +279,7 @@ const TEST_BODY_CHECK = {
   engines: [WALKER],
   forms: ["branching-with-if"],
   findingSpecifics: [],
-} satisfies Omit<Check, "clause">;
+} satisfies Check;
 
 const CAST_CHECK = {
   name: "cast-expressions",
@@ -291,13 +288,9 @@ const CAST_CHECK = {
   engines: [ESLINT_ENGINE],
   forms: [],
   findingSpecifics: [],
-} satisfies Omit<Check, "clause">;
+} satisfies Check;
 
-const createReportCatalogue = (addresses: {
-  readonly clockSources: ClauseAddress;
-  readonly testBodyLogic: ClauseAddress;
-  readonly castExpressions: ClauseAddress;
-}): SymptomCatalogue => ({
+const createReportCatalogue = (): SymptomCatalogue => ({
   principles: [TESTS_ARE_OURS, AT_A_BOUNDARY, ONE_PLACE_DECIDES, NO_HIDDEN_EFFECTS],
   rules: [
     PORTS_DECLARED_INSIDE,
@@ -310,22 +303,8 @@ const createReportCatalogue = (addresses: {
   recipes: [WORLD_VALUES_THROUGH_A_PORT, ASSERT_TO_NARROW, IT_EACH_OVER_TYPED_ROWS],
   recordKinds: [AUTHORISED_LOCATION_KIND, DEBT_KIND],
   symptoms: [DATE_USED_DIRECTLY, BRANCH_IN_A_TEST, CLAIMED_TYPE],
-  clauses: [
-    { clause: addresses.clockSources, sight: { kind: "one-symptom", symptom: DATE_USED_DIRECTLY } },
-    {
-      clause: addresses.testBodyLogic,
-      sight: {
-        kind: "symptom-by-form",
-        forms: [{ form: "branching-with-if", symptom: BRANCH_IN_A_TEST }],
-      },
-    },
-    { clause: addresses.castExpressions, sight: { kind: "one-symptom", symptom: CLAIMED_TYPE } },
-  ],
-  checks: [
-    { ...CLOCK_CHECK, clause: addresses.clockSources },
-    { ...TEST_BODY_CHECK, clause: addresses.testBodyLogic },
-    { ...CAST_CHECK, clause: addresses.castExpressions },
-  ],
+  reviewOnlyChecks: [],
+  checks: [CLOCK_CHECK, TEST_BODY_CHECK, CAST_CHECK],
   namedBans: [{ outsideDependency: "lodash" }],
 });
 
@@ -480,18 +459,9 @@ const createProjectingStagesOver = (request: {
   readonly projected: Awaited<ReturnType<VersionTwoStages["projections"]>>;
 }) => vi.fn<StagesOver>().mockReturnValue(createProjectingStages(request));
 
-const REPORT_CLAUSES = [
-  "CD-17#clock-sources",
-  "CD-27#test-body-logic",
-  "CD-2#cast-expressions",
-] as const;
-
 describe("versionTwoProjectCommandOf", () => {
   it("writes each file the engines project into the repository, prints it as written, and exits 0", async () => {
-    const addresses = everyOk({ entries: REPORT_CLAUSES, resolve: createClauseAddress });
-    assert(addresses.outcome === "ok");
-    const [clockSources, testBodyLogic, castExpressions] = addresses.value;
-    const catalogue = createReportCatalogue({ clockSources, testBodyLogic, castExpressions });
+    const catalogue = createReportCatalogue();
     const fileText = fileTextAbsent();
 
     const ran = await runCommand({
@@ -513,10 +483,7 @@ describe("versionTwoProjectCommandOf", () => {
   });
 
   it("removes a projection returned by the engine and reports the removal", async () => {
-    const addresses = everyOk({ entries: REPORT_CLAUSES, resolve: createClauseAddress });
-    assert(addresses.outcome === "ok");
-    const [clockSources, testBodyLogic, castExpressions] = addresses.value;
-    const catalogue = createReportCatalogue({ clockSources, testBodyLogic, castExpressions });
+    const catalogue = createReportCatalogue();
     const remove = vi
       .fn<FileRemovalPort["remove"]>()
       .mockReturnValue({ outcome: "ok", value: undefined });
@@ -542,10 +509,7 @@ describe("versionTwoProjectCommandOf", () => {
   });
 
   it("prints a file already holding the projected text as unchanged, and writes nothing", async () => {
-    const addresses = everyOk({ entries: REPORT_CLAUSES, resolve: createClauseAddress });
-    assert(addresses.outcome === "ok");
-    const [clockSources, testBodyLogic, castExpressions] = addresses.value;
-    const catalogue = createReportCatalogue({ clockSources, testBodyLogic, castExpressions });
+    const catalogue = createReportCatalogue();
     const fileText: FileTextPort = {
       exists: vi.fn<FileTextPort["exists"]>().mockReturnValue("present"),
       read: vi
@@ -573,10 +537,7 @@ describe("versionTwoProjectCommandOf", () => {
   });
 
   it("prints the file-unwritable line and exits 2 when a file cannot be written", async () => {
-    const addresses = everyOk({ entries: REPORT_CLAUSES, resolve: createClauseAddress });
-    assert(addresses.outcome === "ok");
-    const [clockSources, testBodyLogic, castExpressions] = addresses.value;
-    const catalogue = createReportCatalogue({ clockSources, testBodyLogic, castExpressions });
+    const catalogue = createReportCatalogue();
     const fileText: FileTextPort = {
       ...fileTextAbsent(),
       write: vi.fn<FileTextPort["write"]>().mockReturnValue({
@@ -602,10 +563,7 @@ describe("versionTwoProjectCommandOf", () => {
   });
 
   it("prints nothing and exits 0 when no engine has a file to project", async () => {
-    const addresses = everyOk({ entries: REPORT_CLAUSES, resolve: createClauseAddress });
-    assert(addresses.outcome === "ok");
-    const [clockSources, testBodyLogic, castExpressions] = addresses.value;
-    const catalogue = createReportCatalogue({ clockSources, testBodyLogic, castExpressions });
+    const catalogue = createReportCatalogue();
 
     const ran = await runCommand({
       moduleUrl: ENTRY_URL,
@@ -621,10 +579,7 @@ describe("versionTwoProjectCommandOf", () => {
   });
 
   it("builds the stages over the repository and the install the command runs from, with no base revision", async () => {
-    const addresses = everyOk({ entries: REPORT_CLAUSES, resolve: createClauseAddress });
-    assert(addresses.outcome === "ok");
-    const [clockSources, testBodyLogic, castExpressions] = addresses.value;
-    const catalogue = createReportCatalogue({ clockSources, testBodyLogic, castExpressions });
+    const catalogue = createReportCatalogue();
     const stagesOver = createProjectingStagesOver({
       catalogue,
       projected: { outcome: "ok", value: [] },
@@ -648,10 +603,7 @@ describe("versionTwoProjectCommandOf", () => {
   });
 
   it("asks git to resolve no commit when the settings name a target", async () => {
-    const addresses = everyOk({ entries: REPORT_CLAUSES, resolve: createClauseAddress });
-    assert(addresses.outcome === "ok");
-    const [clockSources, testBodyLogic, castExpressions] = addresses.value;
-    const catalogue = createReportCatalogue({ clockSources, testBodyLogic, castExpressions });
+    const catalogue = createReportCatalogue();
     const stages = createProjectingStages({ catalogue, projected: { outcome: "ok", value: [] } });
     const readCommit = vi.fn<GitCommitPort["readCommit"]>();
     const processPort = processWith({ arguments: ["--repo", "/repo"] });
@@ -699,10 +651,7 @@ describe("versionTwoProjectCommandOf", () => {
   });
 
   it("prints the failure of the engine's runner and exits 2", async () => {
-    const addresses = everyOk({ entries: REPORT_CLAUSES, resolve: createClauseAddress });
-    assert(addresses.outcome === "ok");
-    const [clockSources, testBodyLogic, castExpressions] = addresses.value;
-    const catalogue = createReportCatalogue({ clockSources, testBodyLogic, castExpressions });
+    const catalogue = createReportCatalogue();
     const failed: RunLoadFailure = {
       context: "engines",
       failure: {
@@ -729,10 +678,7 @@ describe("versionTwoProjectCommandOf", () => {
   });
 
   it("prints the install-root-unresolvable line as it is, and exits 2, building no stages, when the command was not started from a file", async () => {
-    const addresses = everyOk({ entries: REPORT_CLAUSES, resolve: createClauseAddress });
-    assert(addresses.outcome === "ok");
-    const [clockSources, testBodyLogic, castExpressions] = addresses.value;
-    const catalogue = createReportCatalogue({ clockSources, testBodyLogic, castExpressions });
+    const catalogue = createReportCatalogue();
     const stagesOver = createProjectingStagesOver({
       catalogue,
       projected: { outcome: "ok", value: [] },
@@ -759,10 +705,7 @@ describe("versionTwoProjectCommandOf", () => {
   });
 
   it("prints an arguments-invalid line, exits 2 and builds no stages when the arguments are not readable", async () => {
-    const addresses = everyOk({ entries: REPORT_CLAUSES, resolve: createClauseAddress });
-    assert(addresses.outcome === "ok");
-    const [clockSources, testBodyLogic, castExpressions] = addresses.value;
-    const catalogue = createReportCatalogue({ clockSources, testBodyLogic, castExpressions });
+    const catalogue = createReportCatalogue();
     const stagesOver = createProjectingStagesOver({
       catalogue,
       projected: { outcome: "ok", value: [] },

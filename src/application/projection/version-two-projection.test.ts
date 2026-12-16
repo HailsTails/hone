@@ -43,7 +43,7 @@ const REPORT_CATALOGUE: SymptomCatalogue = {
   recipes: [],
   recordKinds: [AUTHORISED_LOCATION, DEBT],
   symptoms: [],
-  clauses: [],
+  reviewOnlyChecks: [],
   checks: [],
   namedBans: [],
 };

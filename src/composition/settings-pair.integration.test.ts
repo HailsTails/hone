@@ -102,12 +102,6 @@ const TEST_BODY_LOGIC = {
   clause: "test-body-logic",
 };
 
-const LOOPS = {
-  ruleSet: TOOL_RULE_SET,
-  discipline: "CD-15",
-  clause: "loops",
-};
-
 const CLOCK_SOURCES_PIECE = {
   anchor: FILE_ANCHOR,
   pieceRoot: path.join({ segments: [WALKER_ROOT, "date-used-directly", "clock-sources"] }),
@@ -264,7 +258,6 @@ const TEST_BODY_EDITIONS = { declared: ["1", "2", "3", "4"], default: "1", lates
 const VERSION_TWO_SELECTED = [
   {
     position: 0,
-    clause: CLOCK_SOURCES,
     binding: {
       address: "date-used-directly#clock-sources",
       ruleSet: TOOL_RULE_SET,
@@ -277,7 +270,6 @@ const VERSION_TWO_SELECTED = [
   },
   {
     position: 1,
-    clause: CAST_EXPRESSIONS,
     binding: {
       address: "claimed-type#unlisted-cast-site",
       ruleSet: TOOL_RULE_SET,
@@ -292,7 +284,6 @@ const VERSION_TWO_SELECTED = [
   },
   {
     position: 2,
-    clause: NON_NULL_ASSERTIONS,
     binding: {
       address: "claimed-type#non-null-assertions",
       ruleSet: TOOL_RULE_SET,
@@ -310,7 +301,6 @@ const VERSION_TWO_SELECTED = [
   },
   {
     position: 3,
-    clause: COMMENTS_DIRECTIVES,
     binding: {
       address: "untracked-escape#directive-pointers",
       ruleSet: TOOL_RULE_SET,
@@ -323,7 +313,6 @@ const VERSION_TWO_SELECTED = [
   },
   {
     position: 4,
-    clause: IMPORT_BOUNDARIES,
     binding: {
       address: "outside-import-past-a-boundary#import-or-require",
       ruleSet: TOOL_RULE_SET,
@@ -336,7 +325,6 @@ const VERSION_TWO_SELECTED = [
   },
   {
     position: 5,
-    clause: TEST_BODY_LOGIC,
     binding: {
       address: "branch-in-a-test#test-body",
       ruleSet: TOOL_RULE_SET,
@@ -350,7 +338,6 @@ const VERSION_TWO_SELECTED = [
   },
   {
     position: 6,
-    clause: TEST_BODY_LOGIC,
     binding: {
       address: "computed-value-in-a-test#test-body",
       ruleSet: TOOL_RULE_SET,
@@ -364,7 +351,6 @@ const VERSION_TWO_SELECTED = [
   },
   {
     position: 7,
-    clause: TEST_BODY_LOGIC,
     binding: {
       address: "rebinding#test-body",
       ruleSet: TOOL_RULE_SET,
@@ -378,7 +364,6 @@ const VERSION_TWO_SELECTED = [
   },
   {
     position: 8,
-    clause: TEST_BODY_LOGIC,
     binding: {
       address: "text-past-its-reader#test-body",
       ruleSet: TOOL_RULE_SET,
@@ -392,7 +377,6 @@ const VERSION_TWO_SELECTED = [
   },
   {
     position: 9,
-    clause: TEST_BODY_LOGIC,
     binding: {
       address: "throw-or-catch-in-a-test#try-block",
       ruleSet: TOOL_RULE_SET,
@@ -406,7 +390,6 @@ const VERSION_TWO_SELECTED = [
   },
   {
     position: 10,
-    clause: TEST_BODY_LOGIC,
     binding: {
       address: "double-with-a-body#logic-in-a-passed-function",
       ruleSet: TOOL_RULE_SET,
@@ -498,41 +481,21 @@ const AVAILABLE_CHECKS = [
   {
     position: 0,
     name: "cast-to-any",
-    clause: {
-      ruleSet: TOOL_RULE_SET,
-      discipline: "CD-1",
-      clause: "any-cast",
-    },
     engines: [{ name: "walker" }],
   },
   {
     position: 1,
     name: "stub-implementation",
-    clause: {
-      ruleSet: TOOL_RULE_SET,
-      discipline: "CD-25",
-      clause: "dependency-isolation",
-    },
     engines: [{ name: "walker" }],
   },
   {
     position: 2,
     name: "parameter-reassignment",
-    clause: {
-      ruleSet: TOOL_RULE_SET,
-      discipline: "CD-44",
-      clause: "parameter-reassignment",
-    },
     engines: [{ name: "eslint" }, { name: "oxlint" }],
   },
   {
     position: 3,
     name: "throw-statement",
-    clause: {
-      ruleSet: TOOL_RULE_SET,
-      discipline: "CD-10",
-      clause: "throws-in-tests",
-    },
     engines: [{ name: "walker" }],
   },
 ];
@@ -614,7 +577,7 @@ describe("the plan's version 1 and version 2 files through the settings pipeline
           clause: "skipped-tests",
         },
       ],
-      notAdopted: [LOOPS],
+      notAdopted: [{ ruleSet: TOOL_RULE_SET, discipline: "CD-15", clause: "loops" }],
       notRun: [],
       editions: [
         { address: CLOCK_SOURCES, mechanism: "walker", edition: "1", latest: "2" },
@@ -658,8 +621,8 @@ describe("the plan's version 1 and version 2 files through the settings pipeline
   );
 
   it.each(VERSION_TWO_SELECTED)(
-    "version 2 selects as check $position the same clause, with the binding and editions version 1 gives it",
-    ({ position, clause, binding, editions }) => {
+    "version 2 selects as check $position the check, binding and editions version 1 gives it",
+    ({ position, binding, editions }) => {
       const installRoot = path.resolve({ path: INSTALL_ROOT });
       assert(installRoot.outcome === "ok", "the install root resolves");
       const afterRoot = path.resolve({ path: AFTER_ROOT });
@@ -705,7 +668,6 @@ describe("the plan's version 1 and version 2 files through the settings pipeline
       assert(settings.outcome === "ok", "the plan's version 2 file loads");
       const selected = settings.value.selection.selected[position];
       assert.isDefined(selected);
-      expect(selected.check.clause).toEqual(clause);
       expect(selected.binding).toEqual(binding);
       expect(selected.exceptions).toBe("allowed");
       expect(selected.editions).toEqual(editions);
@@ -812,7 +774,6 @@ describe("the plan's version 1 and version 2 files through the settings pipeline
     const [loops] = settings.value.selection.notAdopted;
     assert.isDefined(loops);
     expect(loops.address).toEqual({ ruleSet: TOOL_RULE_SET, check: "loop-keyword#loop-statement" });
-    expect(loops.check.clause).toEqual(LOOPS);
     expect(loops.choice).toEqual({ state: "not-adopted" });
   });
 
@@ -889,7 +850,7 @@ describe("the plan's version 1 and version 2 files through the settings pipeline
 
   it.each(AVAILABLE_CHECKS)(
     "offers as available check $name of a listed symptom that is listed nowhere",
-    ({ position, name, clause, engines }) => {
+    ({ position, name, engines }) => {
       const installRoot = path.resolve({ path: INSTALL_ROOT });
       assert(installRoot.outcome === "ok", "the install root resolves");
       const afterRoot = path.resolve({ path: AFTER_ROOT });
@@ -936,7 +897,6 @@ describe("the plan's version 1 and version 2 files through the settings pipeline
       const available = settings.value.available[position];
       assert.isDefined(available);
       expect(available.name).toBe(name);
-      expect(available.clause).toEqual(clause);
       expect(available.engines).toEqual(engines);
     },
   );

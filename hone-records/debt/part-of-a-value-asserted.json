@@ -168,11 +168,6 @@
     },
     {
       "answers": "part-of-a-value-asserted#test-body",
-      "file": "src/infrastructure/content-files/item-folders/read-item-folder-catalogue.test.ts",
-      "findings": 1
-    },
-    {
-      "answers": "part-of-a-value-asserted#test-body",
       "file": "src/infrastructure/content-files/jsonc-parse.test.ts",
       "findings": 2
     },
@@ -195,11 +190,6 @@
       "answers": "part-of-a-value-asserted#test-body",
       "file": "src/infrastructure/content-files/rule-sets/rule-set-reader.test.ts",
       "findings": 25
-    },
-    {
-      "answers": "part-of-a-value-asserted#test-body",
-      "file": "src/infrastructure/content-files/symptom-catalogues/read-symptom-catalogue.test.ts",
-      "findings": 1
     },
     {
       "answers": "part-of-a-value-asserted#test-body",
@@ -328,11 +318,6 @@
     },
     {
       "answers": "part-of-a-value-asserted#test-body",
-      "file": "src/infrastructure/engines/eslint/runner/projection/projected-checks.test.ts",
-      "findings": 3
-    },
-    {
-      "answers": "part-of-a-value-asserted#test-body",
       "file": "src/infrastructure/engines/eslint/runner/projection/projection-pair.integration.test.ts",
       "findings": 2
     },
@@ -409,11 +394,6 @@
     {
       "answers": "part-of-a-value-asserted#test-body",
       "file": "src/infrastructure/engines/oxlint/runner/toolchain/reused-typescript-eslint-rules.test.ts",
-      "findings": 1
-    },
-    {
-      "answers": "part-of-a-value-asserted#test-body",
-      "file": "src/infrastructure/engines/piece-engines.test.ts",
       "findings": 1
     },
     {

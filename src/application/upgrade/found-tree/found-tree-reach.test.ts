@@ -175,7 +175,7 @@ describe("createFoundTreeRunReach", () => {
       recipes: [],
       recordKinds: [],
       symptoms: [],
-      clauses: [],
+      reviewOnlyChecks: [],
       checks: [],
       namedBans: [],
     };

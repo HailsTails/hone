@@ -10,12 +10,9 @@ import type {
   AuthorisedLocationKind,
   UnboundRecordKind,
 } from "../language-layer/symptom-catalogue.ts";
-import type { ClauseAddress } from "../rule-set/clause-address-types.ts";
 import { TOOL_RULE_SET } from "../rule-set/clause-address.ts";
-import { createClauseAddress } from "../rule-set/create-clause-address.ts";
 import { createRuleSetName } from "../rule-set/create-rule-set-name.ts";
 import { createNamedCheckChoices, type RuleSetCatalogue } from "./check-choices.ts";
-import { everyOk } from "./every-ok.ts";
 import type { GivenCheckSettings, ListedCheck } from "./settings-file.ts";
 
 const NO_HIDDEN_EFFECTS: Principle = {
@@ -62,7 +59,7 @@ const LOOP_KEYWORD_LOOPS = {
   engines: [WALKER, ESLINT],
   forms: [],
   findingSpecifics: [],
-} satisfies Omit<Check, "clause">;
+} satisfies Check;
 
 const LOOP_KEYWORD_TEST_BODY = {
   name: "test-body",
@@ -71,7 +68,7 @@ const LOOP_KEYWORD_TEST_BODY = {
   engines: [WALKER],
   forms: ["a-for-loop"],
   findingSpecifics: [],
-} satisfies Omit<Check, "clause">;
+} satisfies Check;
 
 const REBINDING_TEST_BODY = {
   name: "test-body",
@@ -80,7 +77,7 @@ const REBINDING_TEST_BODY = {
   engines: [WALKER],
   forms: ["a-let"],
   findingSpecifics: [],
-} satisfies Omit<Check, "clause">;
+} satisfies Check;
 
 const REBINDING_LAYERING = {
   name: "layering",
@@ -89,18 +86,9 @@ const REBINDING_LAYERING = {
   engines: [WALKER],
   forms: [],
   findingSpecifics: [],
-} satisfies Omit<Check, "clause">;
+} satisfies Check;
 
-const createSettingsFixtures = (addresses: {
-  readonly loops: ClauseAddress;
-  readonly testBodyLogic: ClauseAddress;
-  readonly layering: ClauseAddress;
-}) => {
-  const loopKeywordLoops: Check = { ...LOOP_KEYWORD_LOOPS, clause: addresses.loops };
-  const loopKeywordTestBody: Check = { ...LOOP_KEYWORD_TEST_BODY, clause: addresses.testBodyLogic };
-  const rebindingTestBody: Check = { ...REBINDING_TEST_BODY, clause: addresses.testBodyLogic };
-  const rebindingLayering: Check = { ...REBINDING_LAYERING, clause: addresses.layering };
-
+const createSettingsFixtures = () => {
   const settingsCatalogue: SymptomCatalogue = {
     principles: [NO_HIDDEN_EFFECTS],
     rules: [],
@@ -108,21 +96,8 @@ const createSettingsFixtures = (addresses: {
     recipes: [],
     recordKinds: [AUTHORISED_LOCATION, DEBT],
     symptoms: [LOOP_KEYWORD, REBINDING],
-    clauses: [
-      { clause: addresses.loops, sight: { kind: "one-symptom", symptom: LOOP_KEYWORD } },
-      {
-        clause: addresses.testBodyLogic,
-        sight: {
-          kind: "symptom-by-form",
-          forms: [
-            { form: "a-for-loop", symptom: LOOP_KEYWORD },
-            { form: "a-let", symptom: REBINDING },
-          ],
-        },
-      },
-      { clause: addresses.layering, sight: { kind: "one-symptom", symptom: REBINDING } },
-    ],
-    checks: [loopKeywordLoops, loopKeywordTestBody, rebindingTestBody],
+    reviewOnlyChecks: ["rebinding#layering"],
+    checks: [LOOP_KEYWORD_LOOPS, LOOP_KEYWORD_TEST_BODY, REBINDING_TEST_BODY],
     namedBans: [],
   };
 
@@ -131,10 +106,10 @@ const createSettingsFixtures = (addresses: {
   ];
 
   return {
-    loopKeywordLoops,
-    loopKeywordTestBody,
-    rebindingTestBody,
-    rebindingLayering,
+    loopKeywordLoops: LOOP_KEYWORD_LOOPS,
+    loopKeywordTestBody: LOOP_KEYWORD_TEST_BODY,
+    rebindingTestBody: REBINDING_TEST_BODY,
+    rebindingLayering: REBINDING_LAYERING,
     settingsCatalogue,
     catalogues,
   };
@@ -156,14 +131,9 @@ const LISTED_LOOPS: ListedCheck = {
   state: { state: "not-adopted" },
 };
 
-const CATALOGUE_ADDRESSES = ["CD-15#loops", "CD-27#test-body-logic", "CD-13#layering"] as const;
-
 describe("createNamedCheckChoices", () => {
   it("keeps different editions for two checks that share an implementation", () => {
-    const addresses = everyOk({ entries: CATALOGUE_ADDRESSES, resolve: createClauseAddress });
-    assert(addresses.outcome === "ok");
-    const [loops, testBodyLogic, layering] = addresses.value;
-    const fixtures = createSettingsFixtures({ loops, testBodyLogic, layering });
+    const fixtures = createSettingsFixtures();
     const first: GivenCheckSettings = {
       address: { ruleSet: "hone", check: "loop-keyword#test-body" },
       values: { edition: "1" },
@@ -204,10 +174,7 @@ describe("createNamedCheckChoices", () => {
   });
 
   it("allows one check to run when another check of the same piece is off", () => {
-    const addresses = everyOk({ entries: CATALOGUE_ADDRESSES, resolve: createClauseAddress });
-    assert(addresses.outcome === "ok");
-    const [loops, testBodyLogic, layering] = addresses.value;
-    const fixtures = createSettingsFixtures({ loops, testBodyLogic, layering });
+    const fixtures = createSettingsFixtures();
 
     const choices = createNamedCheckChoices({
       catalogues: fixtures.catalogues,
@@ -245,10 +212,7 @@ describe("createNamedCheckChoices", () => {
     });
   });
   it("runs one check while its sibling on the same piece is unlisted", () => {
-    const addresses = everyOk({ entries: CATALOGUE_ADDRESSES, resolve: createClauseAddress });
-    assert(addresses.outcome === "ok");
-    const [loops, testBodyLogic, layering] = addresses.value;
-    const fixtures = createSettingsFixtures({ loops, testBodyLogic, layering });
+    const fixtures = createSettingsFixtures();
     const [listed] = LISTED_TEST_BODY;
 
     const choices = createNamedCheckChoices({
@@ -277,10 +241,7 @@ describe("createNamedCheckChoices", () => {
   });
 
   it("applies supplied settings only to the selected check that owns them", () => {
-    const addresses = everyOk({ entries: CATALOGUE_ADDRESSES, resolve: createClauseAddress });
-    assert(addresses.outcome === "ok");
-    const [loops, testBodyLogic, layering] = addresses.value;
-    const fixtures = createSettingsFixtures({ loops, testBodyLogic, layering });
+    const fixtures = createSettingsFixtures();
     const settings: GivenCheckSettings = {
       address: LISTED_TEST_BODY[1].address,
       values: { edition: "2" },
@@ -314,10 +275,7 @@ describe("createNamedCheckChoices", () => {
   });
 
   it("offers as available every check of a listed symptom that is listed nowhere", () => {
-    const addresses = everyOk({ entries: CATALOGUE_ADDRESSES, resolve: createClauseAddress });
-    assert(addresses.outcome === "ok");
-    const [loops, testBodyLogic, layering] = addresses.value;
-    const fixtures = createSettingsFixtures({ loops, testBodyLogic, layering });
+    const fixtures = createSettingsFixtures();
 
     const choices = createNamedCheckChoices({
       catalogues: fixtures.catalogues,
@@ -332,25 +290,15 @@ describe("createNamedCheckChoices", () => {
   });
 
   it("offers no team check as available for a listed Hone symptom that shares its name", () => {
-    const addresses = everyOk({
-      entries: [
-        "CD-15#loops",
-        "CD-27#test-body-logic",
-        "CD-13#layering",
-        "team/CD-15#loops",
-      ] as const,
-      resolve: createClauseAddress,
-    });
-    assert(addresses.outcome === "ok");
-    const [loops, testBodyLogic, layering, teamLoopsClause] = addresses.value;
-    const fixtures = createSettingsFixtures({ loops, testBodyLogic, layering });
-    const team = teamLoopsClause.ruleSet;
+    const teamName = createRuleSetName("team");
+    assert(teamName.outcome === "ok");
+    const fixtures = createSettingsFixtures();
+    const team = { name: teamName.value };
     const teamLoopKeyword: Symptom = { ...LOOP_KEYWORD, ruleSet: team };
     const teamLoops: Check = {
       ...fixtures.loopKeywordLoops,
       name: "team-loops",
       symptom: teamLoopKeyword,
-      clause: teamLoopsClause,
     };
 
     const catalogues: readonly RuleSetCatalogue[] = [
@@ -360,7 +308,7 @@ describe("createNamedCheckChoices", () => {
         catalogue: {
           ...fixtures.settingsCatalogue,
           symptoms: [teamLoopKeyword],
-          clauses: [],
+          reviewOnlyChecks: [],
           checks: [teamLoops],
         },
       },
@@ -379,13 +327,11 @@ describe("createNamedCheckChoices", () => {
   });
 
   it("chooses only the listed checks when the catalogue gains a check under a listed symptom, and offers the new check as available", () => {
-    const addresses = everyOk({ entries: CATALOGUE_ADDRESSES, resolve: createClauseAddress });
-    assert(addresses.outcome === "ok");
-    const [loops, testBodyLogic, layering] = addresses.value;
-    const fixtures = createSettingsFixtures({ loops, testBodyLogic, layering });
+    const fixtures = createSettingsFixtures();
     const grown = {
       ...fixtures.settingsCatalogue,
       checks: [...fixtures.settingsCatalogue.checks, fixtures.rebindingLayering],
+      reviewOnlyChecks: [],
     };
 
     const grownCatalogues: readonly RuleSetCatalogue[] = [{ ruleSet: "hone", catalogue: grown }];
@@ -439,7 +385,7 @@ describe("createNamedCheckChoices", () => {
       refusal: { kind: "unknown-check", address: "loop-keyword#nowhere" },
     },
     {
-      name: "a review-only clause listed as a check of a symptom it sees",
+      name: "a check that review alone enforces, listed as a check",
       checks: [
         { address: { ruleSet: "hone", check: "rebinding#layering" }, state: { state: "not-run" } },
       ],
@@ -543,10 +489,7 @@ describe("createNamedCheckChoices", () => {
       },
     },
   ] as const)("refuses $name", ({ checks, checkSettings, refusal }) => {
-    const addresses = everyOk({ entries: CATALOGUE_ADDRESSES, resolve: createClauseAddress });
-    assert(addresses.outcome === "ok");
-    const [loops, testBodyLogic, layering] = addresses.value;
-    const fixtures = createSettingsFixtures({ loops, testBodyLogic, layering });
+    const fixtures = createSettingsFixtures();
 
     const choices = createNamedCheckChoices({
       catalogues: fixtures.catalogues,
@@ -563,10 +506,7 @@ describe("createNamedCheckChoices", () => {
   });
 
   it("carries a forfeiture override onto the running check it names", () => {
-    const addresses = everyOk({ entries: CATALOGUE_ADDRESSES, resolve: createClauseAddress });
-    assert(addresses.outcome === "ok");
-    const [loops, testBodyLogic, layering] = addresses.value;
-    const fixtures = createSettingsFixtures({ loops, testBodyLogic, layering });
+    const fixtures = createSettingsFixtures();
     const [first, second] = LISTED_TEST_BODY;
 
     const choices = createNamedCheckChoices({
@@ -655,10 +595,7 @@ describe("createNamedCheckChoices", () => {
       },
     },
   ] as const)("refuses $name", ({ checks, forfeitureOverrides, refusal }) => {
-    const addresses = everyOk({ entries: CATALOGUE_ADDRESSES, resolve: createClauseAddress });
-    assert(addresses.outcome === "ok");
-    const [loops, testBodyLogic, layering] = addresses.value;
-    const fixtures = createSettingsFixtures({ loops, testBodyLogic, layering });
+    const fixtures = createSettingsFixtures();
 
     const choices = createNamedCheckChoices({
       catalogues: fixtures.catalogues,
@@ -672,10 +609,7 @@ describe("createNamedCheckChoices", () => {
   });
 
   it("refuses a check in a rule set with no catalogue yet", () => {
-    const addresses = everyOk({ entries: CATALOGUE_ADDRESSES, resolve: createClauseAddress });
-    assert(addresses.outcome === "ok");
-    const [loops, testBodyLogic, layering] = addresses.value;
-    const fixtures = createSettingsFixtures({ loops, testBodyLogic, layering });
+    const fixtures = createSettingsFixtures();
     const teamName = createRuleSetName("team");
     assert(teamName.outcome === "ok");
     const team = { name: teamName.value };

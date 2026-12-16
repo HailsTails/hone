@@ -17,7 +17,6 @@ import type { AbsolutePath } from "../../../domain/repository/absolute-path-type
 import { createAbsoluteRoot } from "../../../domain/repository/absolute-path.ts";
 import type { TeamRuleSet } from "../../../domain/rule-set/clause-address-types.ts";
 import { TOOL_RULE_SET } from "../../../domain/rule-set/clause-address.ts";
-import { createClauseAddress } from "../../../domain/rule-set/create-clause-address.ts";
 import { createRuleSetName } from "../../../domain/rule-set/create-rule-set-name.ts";
 import { everyOk } from "../../../domain/settings/every-ok.ts";
 import { createPathPort } from "../../node/path-port.ts";
@@ -342,7 +341,7 @@ const createTeamClausePorts = (): {
 };
 
 describe("createSymptomCatalogueRepository", () => {
-  it("reads the items under the rule set's rules folder, with the clauses and record formats supplied by the version 1 names", () => {
+  it("reads the items under the rule set's rules folder, with the record formats the version 1 names supply", () => {
     const installRoot = createAbsoluteRoot(INSTALL_ROOT);
     assert(installRoot.outcome === "ok");
     const { fileText, directory } = createItemFolderPorts();
@@ -368,18 +367,12 @@ describe("createSymptomCatalogueRepository", () => {
           recipes: [],
           recordKinds: [AUTHORISED_LOCATION, DEBT],
           symptoms: [INSTALLED_REBINDING],
-          clauses: [
-            {
-              clause: { ruleSet: "hone", discipline: "CD-44", clause: "parameter-reassignment" },
-              sight: { kind: "one-symptom", symptom: { ruleSet: "hone", name: "rebinding" } },
-            },
-          ],
+          reviewOnlyChecks: [],
           checks: [
             {
               name: "parameter-reassignment",
               symptom: { ruleSet: "hone", name: "rebinding" },
               page: "/install/rules/typescript/symptoms/rebinding/parameter-reassignment.md",
-              clause: { ruleSet: "hone", discipline: "CD-44", clause: "parameter-reassignment" },
               forms: [],
               findingSpecifics: [],
             },
@@ -416,8 +409,6 @@ describe("createSymptomCatalogueRepository", () => {
   });
 
   it("gives each check the forms its walker piece names it for", () => {
-    const testBodyLogic = createClauseAddress("CD-27#test-body-logic");
-    assert(testBodyLogic.outcome === "ok");
     const installRoot = createAbsoluteRoot(INSTALL_ROOT);
     assert(installRoot.outcome === "ok");
     const { fileText, directory } = createPieceFormsPorts();
@@ -443,21 +434,12 @@ describe("createSymptomCatalogueRepository", () => {
           recipes: [],
           recordKinds: [AUTHORISED_LOCATION, DEBT],
           symptoms: [INSTALLED_REBINDING],
-          clauses: [
-            {
-              clause: testBodyLogic.value,
-              sight: {
-                kind: "symptom-by-form",
-                forms: [{ form: "a-let", symptom: { ruleSet: "hone", name: "rebinding" } }],
-              },
-            },
-          ],
+          reviewOnlyChecks: [],
           checks: [
             {
               name: "test-body",
               symptom: { ruleSet: "hone", name: "rebinding" },
               page: "/install/rules/typescript/symptoms/rebinding/test-body.md",
-              clause: testBodyLogic.value,
               forms: ["a-let"],
               findingSpecifics: [],
             },
@@ -503,7 +485,7 @@ const createTeamMakesANewValue = (request: { readonly team: TeamRuleSet }): Case
 const createContentNamedByTheTeam = (request: {
   readonly team: TeamRuleSet;
   readonly language: "sql" | "typescript";
-  readonly clauses: CatalogueContent["clauses"];
+  readonly reviewOnlyChecks: CatalogueContent["reviewOnlyChecks"];
   readonly checks: CatalogueContent["checks"];
 }): CatalogueContent => ({
   principles: [
@@ -536,7 +518,7 @@ const createContentNamedByTheTeam = (request: {
       sourceFile: `/repo/team-rules/rules/${request.language}/symptoms/rebinding.md`,
     },
   ],
-  clauses: request.clauses,
+  reviewOnlyChecks: request.reviewOnlyChecks,
   checks: request.checks,
   namedBans: [],
 });
@@ -623,7 +605,7 @@ describe("createSymptomCatalogueRepository over a team's rule set", () => {
         content: createContentNamedByTheTeam({
           team: teamRuleSet,
           language: "sql",
-          clauses: [],
+          reviewOnlyChecks: [],
           checks: [
             {
               name: "parameter-reassignment",
@@ -659,12 +641,10 @@ describe("createSymptomCatalogueRepository over a team's rule set", () => {
     });
   });
 
-  it("gives a check the clause the team's own version 1 names give it", () => {
+  it("reads a check the team's own version 1 names answer a clause with, listing no check as review-only", () => {
     const team = createRuleSetName("team");
     assert(team.outcome === "ok");
     const teamRuleSet: TeamRuleSet = { name: team.value };
-    const teamReassigned = createClauseAddress("team/TM-1#reassigned");
-    assert(teamReassigned.outcome === "ok");
     const roots = everyOk({ entries: TEAM_ROOTS, resolve: createAbsoluteRoot });
     assert(roots.outcome === "ok");
     const [ruleSetRoot, installRoot] = roots.value;
@@ -685,18 +665,12 @@ describe("createSymptomCatalogueRepository over a team's rule set", () => {
         content: createContentNamedByTheTeam({
           team: teamRuleSet,
           language: "typescript",
-          clauses: [
-            {
-              clause: teamReassigned.value,
-              sight: { kind: "one-symptom", symptom: { ruleSet: teamRuleSet, name: "rebinding" } },
-            },
-          ],
+          reviewOnlyChecks: [],
           checks: [
             {
               name: "reassigned",
               symptom: { ruleSet: teamRuleSet, name: "rebinding" },
               page: "/repo/team-rules/rules/typescript/symptoms/rebinding/reassigned.md",
-              clause: teamReassigned.value,
               forms: [],
               findingSpecifics: [],
             },
