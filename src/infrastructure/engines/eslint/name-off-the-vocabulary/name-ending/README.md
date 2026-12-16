@@ -1,3 +1,3 @@
 # Name ending ESLint piece
 
-`piece.json` names the namespace and rule. The rule is typescript-eslint's own `naming-convention`, which the piece reuses from the loaded toolchain, given a pattern built from the vocabulary's name endings.
+`piece.json` names the namespace and rule. The rule is ESLint's own `no-restricted-syntax`, which the piece reuses from the loaded toolchain, given one selector for each of the vocabulary's name endings. Each selector picks the names of callables by syntax alone, so the check needs no type information.

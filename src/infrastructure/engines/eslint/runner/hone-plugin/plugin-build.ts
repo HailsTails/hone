@@ -15,7 +15,7 @@ import { createInstalledReusedRulePeers } from "../toolchain/installed-reused-ru
 import { createReusedRuleSourcesPort } from "../toolchain/reused-rule-sources.ts";
 import type { PluginCheck } from "./check-rule-id.ts";
 import type { ChecksPlugin } from "./checks-plugin.ts";
-import { createHonePlugin, honePluginFailureText } from "./hone-plugin.ts";
+import { honePluginAt, honePluginFailureText } from "./hone-plugin.ts";
 
 type PluginBuildRequest = {
   readonly checks: readonly PluginCheck[];
@@ -74,7 +74,7 @@ export const createPluginWith = async (
   if (reusedRules.outcome === "failed") {
     return { outcome: "failed", error: mapReusedRulesFailureToText(reusedRules.error) };
   }
-  const plugin = await createHonePlugin({
+  const plugin = await honePluginAt({
     ...request,
     boundary: boundary.value,
     reusedRules: reusedRules.value,
@@ -84,7 +84,7 @@ export const createPluginWith = async (
     : plugin;
 };
 
-export const createInstalledPlugin = (
+export const createPluginAt = (
   request: PluginBuildRequest,
 ): Promise<Result<ChecksPlugin, string>> =>
   createPluginWith({

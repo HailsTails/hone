@@ -8,7 +8,7 @@
   "vocabulary": ["nameEndings"],
   "settings": {
     "pluginNamespace": "hone-name-ending",
-    "reuses": "typescript-eslint",
-    "rule": "naming-convention"
+    "reuses": "eslint",
+    "rule": "no-restricted-syntax"
   }
 }

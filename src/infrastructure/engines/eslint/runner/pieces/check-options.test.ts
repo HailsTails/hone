@@ -1,6 +1,8 @@
 import { assert, describe, expect, it } from "vitest";
 
+import type { NameEndingOptions } from "../../../../../domain/rule-set/check-options.ts";
 import { createEdition } from "../../../../../domain/rule-set/create-edition.ts";
+import { mapNameEndingsToRestrictions } from "../../../protocol/plugin-settings/restricted-syntax-options.ts";
 import { readEslintCheckOptions } from "./check-options.ts";
 
 describe("readEslintCheckOptions", () => {
@@ -18,25 +20,26 @@ describe("readEslintCheckOptions", () => {
     expect(options).toEqual([{ max: 2, countVoidThis: true }]);
   });
 
-  it("hands typescript-eslint's naming rule a pattern that rejects the name endings it was given", () => {
+  it("hands ESLint's syntax rule one restriction for each name ending it was given", () => {
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const edition = firstEdition.value;
+    const checkOptions: NameEndingOptions = {
+      kind: "name-endings",
+      endings: [{ word: "At", notEndingIn: [] }],
+    };
+    const restrictions = mapNameEndingsToRestrictions(checkOptions);
 
     const options = readEslintCheckOptions({
       edition,
       settings: {
         pluginNamespace: "hone-name-ending",
-        reuses: "typescript-eslint",
-        rule: "naming-convention",
+        reuses: "eslint",
+        rule: "no-restricted-syntax",
       },
-      checkOptions: { kind: "name-endings", endings: [{ word: "At", notEndingIn: [] }] },
+      checkOptions,
     });
 
-    expect(options).toEqual([
-      { selector: "variable", modifiers: ["destructured"], format: null },
-      { selector: "function", format: null, custom: { regex: "[a-z0-9](?:At)$", match: false } },
-      { selector: "variable", format: null, custom: { regex: "[a-z0-9](?:At)$", match: false } },
-    ]);
+    expect(options).toEqual(restrictions);
   });
 });

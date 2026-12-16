@@ -225,6 +225,11 @@
       "answers": "test-steps-run-together#test-body",
       "file": "src/testing-named-checks.integration.test.ts",
       "findings": 1
+    },
+    {
+      "answers": "test-steps-run-together#test-body",
+      "file": "src/infrastructure/engines/oxlint/name-off-its-casing/naming-convention/naming-plugin.test.ts",
+      "findings": 1
     }
   ]
 }

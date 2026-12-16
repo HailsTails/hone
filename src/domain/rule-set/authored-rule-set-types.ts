@@ -55,7 +55,6 @@ export type AuthoredPieceDeclaration =
       readonly checkSettings?: ClauseSettingDeclarations;
       readonly anchor?: AnchorKind | undefined;
       readonly settings?: PieceSettings;
-      readonly vocabulary?: readonly VocabularyPart[] | undefined;
       readonly implementation: ImplementingCheck;
       readonly editions?: readonly string[] | undefined;
       readonly examples?: "with-implementation" | undefined;

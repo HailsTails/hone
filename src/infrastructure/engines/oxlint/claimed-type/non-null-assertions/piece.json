@@ -7,7 +7,7 @@
   "conventions": ["generated"],
   "settings": {
     "rule": "no-restricted-syntax",
-    "module": "non-null-assertions-plugin.ts",
+    "module": "restricted-syntax-plugin.ts",
     "pluginNamespace": "hone-claimed-type-non-null-assertions"
   },
   "moduleScope": "runner"

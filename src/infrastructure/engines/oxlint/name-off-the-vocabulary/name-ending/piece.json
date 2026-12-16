@@ -4,12 +4,12 @@
     "kind": "keyword",
     "keyword": "identifier"
   },
+  "conventions": ["generated"],
   "vocabulary": ["nameEndings"],
   "settings": {
-    "rule": "name-ending"
+    "rule": "no-restricted-syntax",
+    "module": "restricted-syntax-plugin.ts",
+    "pluginNamespace": "hone-name-off-the-vocabulary-name-ending"
   },
-  "implementation": {
-    "symptom": "name-off-its-casing",
-    "check": "naming-convention"
-  }
+  "moduleScope": "runner"
 }
