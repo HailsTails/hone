@@ -7,7 +7,7 @@ import type {
 } from "../../../application/ports/upgrade/version-one-team-layout.ts";
 import { findCaseNameFaults } from "../../../domain/language-layer/case-name.ts";
 import {
-  checkAddressOfNames,
+  mapCheckNamesToAddressText,
   checkNamesOf,
   type CheckNames,
 } from "../../../domain/language-layer/check-address-text.ts";
@@ -66,7 +66,7 @@ const clausesSchema = z
           message: `${clause} is not a clause of the form <ID>#<clause>`,
         });
       });
-    const checks = Object.values(clauses).map(({ check }) => checkAddressOfNames(check));
+    const checks = Object.values(clauses).map(({ check }) => mapCheckNamesToAddressText(check));
     [...new Set(checks.filter((check, index) => checks.indexOf(check) !== index))].forEach(
       (check) => {
         context.addIssue({ code: "custom", message: `${check} names more than one clause` });

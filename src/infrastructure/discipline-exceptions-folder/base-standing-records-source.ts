@@ -20,7 +20,7 @@ import type { VersionOneClause } from "../../domain/records/upgrade/version-one-
 import type { VersionTwoLoadFailure } from "../../domain/report/load-failure.ts";
 import type { RepoPath } from "../../domain/repository/repo-path-types.ts";
 import type { Result } from "../../domain/result.ts";
-import { TOOL_RULE_SET } from "../../domain/rule-set/clause-address.ts";
+import { TOOL_RULE_SET, createClauseIndex } from "../../domain/rule-set/clause-address.ts";
 import { ruleSetRootOf } from "../hone-config-file/rule-set-root.ts";
 import { repoPathSchema } from "../hone-records-folder/repo-path.ts";
 import {
@@ -69,7 +69,7 @@ type ToolFolder = Pick<
   "fileText" | "path" | "repoRoot" | "installRoot" | "catalogue"
 >;
 
-const NO_CLAUSE_CHECKS: ClauseChecks<AuthorisedClauseCheck> = new Map();
+const NO_CLAUSE_CHECKS: ClauseChecks<AuthorisedClauseCheck> = createClauseIndex({ entries: [] });
 
 const listSelectedRuleSets = (request: {
   readonly selection: BaseSelection;

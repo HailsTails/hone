@@ -1,5 +1,9 @@
-import { type CheckAddressText, checkNamesOf } from "../../language-layer/check-address-text.ts";
-import { checkAddressOf, qualifiedAddressOf } from "../../language-layer/check-address.ts";
+import {
+  type CheckAddressText,
+  checkNamesOf,
+  mapCheckToAddressText,
+} from "../../language-layer/check-address-text.ts";
+import { qualifiedAddressOf } from "../../language-layer/check-address.ts";
 import type { ForfeitureAssessment, OverrideForfeiture } from "../../settings/assessment.ts";
 import type { ListedAddress } from "../../settings/listed-address.ts";
 import type { Debt } from "../hone-records/hone-record.ts";
@@ -79,7 +83,7 @@ export const mapDebtToHolding = (request: {
         names: counted.checks,
         name: qualifiedAddressOf({
           ruleSet: debt.reach.check.symptom.ruleSet,
-          address: checkAddressOf({ check: debt.reach.check }),
+          address: mapCheckToAddressText({ check: debt.reach.check }),
         }),
       })
     : mapNameToHolding({ names: counted.symptoms, name: debt.symptom.name });

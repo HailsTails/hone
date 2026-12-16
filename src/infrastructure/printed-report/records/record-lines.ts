@@ -1,3 +1,4 @@
+import { mapCheckToAddressText } from "../../../domain/language-layer/check-address-text.ts";
 import { qualifiedCheckAddressOf } from "../../../domain/language-layer/check-address.ts";
 import { SPECIFICS, type Specific } from "../../../domain/language-layer/specifics.ts";
 import type { SymptomAddress } from "../../../domain/language-layer/symptom-catalogue.ts";
@@ -105,7 +106,9 @@ const reachedText = (request: {
     case "one-check":
       return qualifiedCheckAddressOf({ check: reach.check });
     case "unknown-check":
-      return `${ownedNameText(symptom)}#${reach.check}`;
+      return mapCheckToAddressText({
+        check: { name: reach.check, symptom: { name: ownedNameText(symptom) } },
+      });
   }
 };
 

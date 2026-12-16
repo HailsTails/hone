@@ -2,8 +2,8 @@ import type { FileTextPort } from "../../../src/application/ports/file-system/fi
 import type { PathPort } from "../../../src/application/ports/host/path-port.ts";
 import {
   type AddressedCheck,
-  checkAddressOfNames,
-  checkAddressTextOf,
+  mapCheckNamesToAddressText,
+  mapCheckToAddressText,
   checkNamesOf,
 } from "../../../src/domain/language-layer/check-address-text.ts";
 import type { Check } from "../../../src/domain/language-layer/symptom-catalogue.ts";
@@ -28,7 +28,7 @@ type EditionBindings = Result<readonly CheckBinding[], string>;
 const readEditionBindings = (
   request: BindingSource & { readonly check: RunCheck; readonly engine: EngineId },
 ): EditionBindings => {
-  const address = checkAddressTextOf(request);
+  const address = mapCheckToAddressText(request);
   const names = checkNamesOf({ text: address });
   if (names === undefined) {
     return { outcome: "failed", error: `${address} is not a check address` };
@@ -58,7 +58,7 @@ const readEditionBindings = (
         scope,
         checkSettings: defaultClauseSettings({ declarations }),
         forms: Object.fromEntries(
-          Object.entries(forms).map(([form, name]) => [form, checkAddressOfNames(name)]),
+          Object.entries(forms).map(([form, name]) => [form, mapCheckNamesToAddressText(name)]),
         ),
       }),
     ),

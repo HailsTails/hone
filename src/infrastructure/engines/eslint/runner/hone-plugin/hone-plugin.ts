@@ -2,7 +2,10 @@ import { z } from "zod";
 
 import type { FileTextPort } from "../../../../../application/ports/file-system/file-text-port.ts";
 import { gatheredOutcomes, listedOutcome } from "../../../../../domain/gathered-outcomes.ts";
-import { checkNamesOf } from "../../../../../domain/language-layer/check-address-text.ts";
+import {
+  checkNamesOf,
+  mapCheckToAddressText,
+} from "../../../../../domain/language-layer/check-address-text.ts";
 import type { AbsolutePath } from "../../../../../domain/repository/absolute-path-types.ts";
 import type { Result } from "../../../../../domain/result.ts";
 import { namedPiecePathOf, readNamedPiece } from "../../../named-piece.ts";
@@ -15,7 +18,6 @@ import {
 import type { EslintMajorBoundary } from "../toolchain/eslint-major-boundary.ts";
 import {
   checkRuleIdOf,
-  checkRuleNameOf,
   ESLINT_MECHANISM,
   type PluginCheck,
   mapCheckToEslintRun,
@@ -45,7 +47,7 @@ const pieceSourceOf = async (
   request: HonePluginSources & { readonly check: PluginCheck },
 ): Promise<Built<PieceSource>> => {
   const { check, installRoot } = request;
-  const names = checkNamesOf({ text: checkRuleNameOf({ check }) });
+  const names = checkNamesOf({ text: mapCheckToAddressText({ check }) });
   if (names === undefined) {
     return {
       outcome: "failed",

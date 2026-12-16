@@ -1,8 +1,9 @@
 import {
-  checkAddressOfNames,
+  mapCheckNamesToAddressText,
   type CheckAddressText,
   type CheckNames,
-  checkNamesOf,
+  mapCheckToAddressText,
+  createCheckNames,
 } from "../../../domain/language-layer/check-address-text.ts";
 import type { VersionTwoLoadFailure } from "../../../domain/report/load-failure.ts";
 import type { Result } from "../../../domain/result.ts";
@@ -63,8 +64,8 @@ export const readFormsOfCheckItems = (request: {
   const held = everyOk({
     entries: request.items.flatMap((placed) => {
       const check =
-        placed.item.kind === "check"
-          ? checkNamesOf({ text: `${placed.within}#${placed.name}` })
+        placed.item.kind === "check" && placed.within !== undefined
+          ? createCheckNames({ symptom: placed.within, check: placed.name })
           : undefined;
       return check === undefined ? [] : [check];
     }),
@@ -74,7 +75,7 @@ export const readFormsOfCheckItems = (request: {
       const forms = request.readCheckForms(check);
       return forms.outcome === "failed"
         ? forms
-        : { outcome: "ok", value: [checkAddressOfNames(check), forms.value] };
+        : { outcome: "ok", value: [mapCheckNamesToAddressText(check), forms.value] };
     },
   });
   return held.outcome === "failed"
@@ -114,7 +115,7 @@ const checkOf = (request: {
 }): CatalogueFile["checks"][number] => {
   const symptom = request.placed.within ?? "";
   const name = request.placed.name;
-  const address: CheckAddressText = `${symptom}#${name}`;
+  const address = mapCheckToAddressText({ check: { name, symptom: { name: symptom } } });
   const clause = request.beside.clauseOfCheck.get(address);
   const forms = request.beside.checkForms.get(address);
   return {
@@ -130,7 +131,11 @@ const unheldChecksOf = (request: {
   readonly checks: readonly CatalogueFile["checks"][number][];
   readonly clauseOfCheck: ReadonlyMap<string, ClauseAddress>;
 }): readonly string[] => {
-  const held = new Set(request.checks.map((check) => `${check.symptom}#${check.name}`));
+  const held = new Set<string>(
+    request.checks.map((check) =>
+      mapCheckToAddressText({ check: { name: check.name, symptom: { name: check.symptom } } }),
+    ),
+  );
   return [...request.clauseOfCheck.keys()].filter((address) => !held.has(address));
 };
 

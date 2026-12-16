@@ -2,8 +2,8 @@ import type { Finding, GovernedRun } from "../../../domain/finding/governance.ts
 import {
   checkNamesOf,
   type CheckAddressText,
+  mapCheckToAddressText,
 } from "../../../domain/language-layer/check-address-text.ts";
-import { checkAddressOf } from "../../../domain/language-layer/check-address.ts";
 import { createRuleContent } from "../../../domain/language-layer/rule-content.ts";
 import type { ExceptionRecord } from "../../../domain/records/discipline-exceptions/exception-record.ts";
 import {
@@ -88,7 +88,7 @@ export const createVersionOneNames = (request: {
     address,
     named: mapClauseToChecks({ clauseChecks, clause: address }).map((check) => ({
       mechanism,
-      name: checkAddressOf({ check }),
+      name: mapCheckToAddressText({ check }),
       address,
     })),
   }));

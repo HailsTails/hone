@@ -157,9 +157,10 @@ const createSources = (request: { readonly catalogue: SymptomCatalogue }) => ({
 const createInspection = (request: {
   readonly rootFile: RepoPath;
   readonly pkgFile: RepoPath;
+  readonly loops: ClauseAddress;
 }): VersionOneProjectionInspection => ({
   files: [request.rootFile, request.pkgFile],
-  ruleIds: new Map([["CD-15#loops", "hone/no-loops"]]),
+  clauseRuleIds: [{ clause: request.loops, ruleId: "hone/no-loops" }],
 });
 
 const VERSION_ONE_TEXT =
@@ -254,7 +255,11 @@ const createEslintMeasuredBefore = (request: {
     projection: {
       inspect: async () => ({
         outcome: "ok",
-        value: createInspection({ rootFile: request.rootFile, pkgFile: request.pkgFile }),
+        value: createInspection({
+          rootFile: request.rootFile,
+          pkgFile: request.pkgFile,
+          loops: request.loops,
+        }),
       }),
       prepare: vi.fn(),
       mapImportsToVersionTwo: vi.fn(),
@@ -629,11 +634,11 @@ describe("createUpgradeBefore", () => {
     });
     assert(projections.outcome === "ok");
     const [rootFile, pkgFile] = projections.value;
-    const inspection = createInspection({ rootFile, pkgFile });
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const loops = createClauseAddress("CD-15#loops");
     assert(loops.outcome === "ok");
+    const inspection = createInspection({ rootFile, pkgFile, loops: loops.value });
     const read = vi.fn<SelectionRepository["read"]>().mockReturnValue({
       outcome: "ok",
       value: createEslintSelection({ edition: firstEdition.value, loops: loops.value }),

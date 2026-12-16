@@ -1,4 +1,4 @@
-import { checkAddressOf } from "../../language-layer/check-address.ts";
+import { mapCheckToAddressText } from "../../language-layer/check-address-text.ts";
 import { mapCheckToBoundEngines } from "../../language-layer/rule-content.ts";
 import type { Check, CheckAddress } from "../../language-layer/symptom-catalogue.ts";
 import type { Result } from "../../result.ts";
@@ -54,7 +54,7 @@ const mapChoiceToState = (request: {
       outcome: "failed",
       error: {
         kind: "no-engine-on-mechanism",
-        check: checkAddressOf({ check }),
+        check: mapCheckToAddressText({ check }),
         mechanism: choice.mechanism,
       },
     };
@@ -65,7 +65,7 @@ const mapChoiceToState = (request: {
         outcome: "failed",
         error: {
           kind: "two-engines-on-mechanism",
-          check: checkAddressOf({ check }),
+          check: mapCheckToAddressText({ check }),
           mechanism: choice.mechanism,
           engines: engines.map(({ name }) => name),
         },
@@ -77,7 +77,7 @@ const createListedAddress = (request: {
   readonly check: CheckAddress;
 }): ListedAddress => ({
   ruleSet: request.clause.ruleSet,
-  check: checkAddressOf({ check: request.check }),
+  check: mapCheckToAddressText({ check: request.check }),
 });
 
 const listingOf = (request: {
