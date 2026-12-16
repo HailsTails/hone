@@ -1,10 +1,6 @@
 import { assert, describe, expect, it, vi } from "vitest";
 
-import type {
-  SymptomCatalogue,
-  AuthorisedLocationKind,
-  UnboundRecordKind,
-} from "../../domain/language-layer/symptom-catalogue.ts";
+import type { SymptomCatalogue } from "../../domain/language-layer/symptom-catalogue.ts";
 import { createAbsoluteRoot } from "../../domain/repository/absolute-path.ts";
 import type { FileTextPort } from "../ports/file-system/file-text-port.ts";
 import type { PathPort } from "../ports/host/path-port.ts";
@@ -25,39 +21,32 @@ const FILE_TEXT: FileTextPort = {
   write: vi.fn<FileTextPort["write"]>(),
 };
 
-const DEBT: UnboundRecordKind = {
-  name: "debt",
-  title: "Debt",
-  phrase: "debt",
-  todaysFormat: "file-carve-out",
-};
-
-const AUTHORISED_LOCATION: AuthorisedLocationKind = {
-  name: "authorised-location",
-  title: "Authorised location",
-  phrase: "an authorised location",
-  todaysFormat: "authorised-location",
-};
-
-const CATALOGUE: SymptomCatalogue = {
-  principles: [],
-  rules: [],
-  cases: [],
-  recipes: [],
-  recordKinds: [DEBT, AUTHORISED_LOCATION],
-  symptoms: [],
-  clauses: [],
-  checks: [],
-  namedBans: [],
-};
-
 describe("toolCatalogueOf", () => {
   it("gives the install's catalogue, bound under the install root as Hone's own rule set through the port it is given", () => {
     const install = createAbsoluteRoot(INSTALL);
     assert(install.outcome === "ok");
+    const installed: SymptomCatalogue = {
+      principles: [],
+      rules: [],
+      cases: [],
+      recipes: [],
+      recordKinds: [
+        { name: "debt", title: "Debt", phrase: "debt", todaysFormat: "file-carve-out" },
+        {
+          name: "authorised-location",
+          title: "Authorised location",
+          phrase: "an authorised location",
+          todaysFormat: "authorised-location",
+        },
+      ],
+      symptoms: [],
+      clauses: [],
+      checks: [],
+      namedBans: [],
+    };
     const boundCatalogueOf = vi
       .fn<BoundCatalogueOf>()
-      .mockReturnValueOnce({ outcome: "ok", value: { held: "catalogue", catalogue: CATALOGUE } });
+      .mockReturnValueOnce({ outcome: "ok", value: { held: "catalogue", catalogue: installed } });
 
     const catalogue = toolCatalogueOf({
       boundCatalogueOf,
@@ -66,7 +55,7 @@ describe("toolCatalogueOf", () => {
       installRoot: install.value,
     });
 
-    expect(catalogue).toEqual({ outcome: "ok", value: CATALOGUE });
+    expect(catalogue).toEqual({ outcome: "ok", value: installed });
     expect(boundCatalogueOf).toHaveBeenCalledExactlyOnceWith({
       fileText: FILE_TEXT,
       path: POSIX,
