@@ -8,6 +8,7 @@ import { createAbsoluteRoot } from "../../../domain/repository/absolute-path.ts"
 import { createCommit } from "../../../domain/repository/commit.ts";
 import { createRepoPath } from "../../../domain/repository/repo-path.ts";
 import { everyOk } from "../../../domain/settings/every-ok.ts";
+import { createPathPort } from "../../node/path-port.ts";
 import { createRecordsFolder } from "./records-folder.ts";
 
 const REPO = "/repo";
@@ -28,6 +29,7 @@ const portsWith = (request: {
   directory: { list: request.list },
   git: { textInBase: request.textInBase },
   gitTree: { pathsAt: request.pathsAt },
+  path: createPathPort({ flavour: "posix", workingDirectory: () => "/" }),
 });
 
 const UNUSED_BASE = {

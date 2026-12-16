@@ -1,12 +1,12 @@
 import { applyGovernance } from "../../../domain/records/discipline-exceptions/governance.ts";
-import type { RuleSetCatalogue } from "../../../domain/settings/check-choices.ts";
+import type { UpgradeCatalogue } from "../../../domain/records/upgrade/version-one-clauses.ts";
 import type { EnginePass } from "../../ports/upgrade/engine-pass.ts";
 import type { RecordAnswerOracle } from "../../ports/upgrade/record-answer-oracle.ts";
 import { recordAnswersOf } from "./record-answers.ts";
 
 export const createAnsweringOracle = (request: {
   readonly enginePass: EnginePass;
-  readonly catalogues: readonly RuleSetCatalogue[];
+  readonly catalogues: readonly UpgradeCatalogue[];
 }): RecordAnswerOracle => ({
   answer: async ({ records }) => {
     const pass = await request.enginePass.findingsFor({ records });

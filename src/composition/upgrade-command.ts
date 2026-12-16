@@ -103,7 +103,9 @@ export const createFoundTreeReach = (request: Placed & FoundTreeChanges): FoundT
       git: ports.git,
       gitTree: ports.gitTree,
       directory: ports.directory,
+      path: ports.path,
       repoRoot: located.repoRoot,
+      installRoot: located.installRoot,
       catalogue,
     });
   return {

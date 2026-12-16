@@ -3,11 +3,6 @@
   "records": [
     {
       "answers": "value-outside-its-test#test-body",
-      "file": "delivery/adopter-repositories/hone-records-reader.integration.test.ts",
-      "findings": 12
-    },
-    {
-      "answers": "value-outside-its-test#test-body",
       "file": "delivery/adopter-repositories/upgrade-command.integration.test.ts",
       "findings": 23
     },
@@ -40,11 +35,6 @@
       "answers": "value-outside-its-test#test-body",
       "file": "delivery/eslint-runner/projected-off-switch.integration.test.ts",
       "findings": 1
-    },
-    {
-      "answers": "value-outside-its-test#test-body",
-      "file": "delivery/eslint-runner/version-one-engine-pass.integration.test.ts",
-      "findings": 2
     },
     {
       "answers": "value-outside-its-test#test-body",
@@ -203,11 +193,6 @@
     },
     {
       "answers": "value-outside-its-test#test-body",
-      "file": "src/application/upgrade/found-tree/found-tree-reach.test.ts",
-      "findings": 2
-    },
-    {
-      "answers": "value-outside-its-test#test-body",
       "file": "src/application/upgrade/mapping/written-settings.test.ts",
       "findings": 1
     },
@@ -238,38 +223,13 @@
     },
     {
       "answers": "value-outside-its-test#test-body",
-      "file": "src/application/upgrade/proof/upgrade-plan.test.ts",
-      "findings": 1
-    },
-    {
-      "answers": "value-outside-its-test#test-body",
-      "file": "src/application/upgrade/proof/upgrade-proof.test.ts",
-      "findings": 4
-    },
-    {
-      "answers": "value-outside-its-test#test-body",
       "file": "src/application/upgrade/record-answers/measurement.test.ts",
-      "findings": 1
-    },
-    {
-      "answers": "value-outside-its-test#test-body",
-      "file": "src/application/upgrade/record-answers/named-version-one-engine-pass.test.ts",
-      "findings": 1
-    },
-    {
-      "answers": "value-outside-its-test#test-body",
-      "file": "src/application/upgrade/record-answers/record-answers.test.ts",
       "findings": 1
     },
     {
       "answers": "value-outside-its-test#test-body",
       "file": "src/application/upgrade/record-answers/record-inputs.test.ts",
       "findings": 1
-    },
-    {
-      "answers": "value-outside-its-test#test-body",
-      "file": "src/application/upgrade/record-answers/upgrade-before.test.ts",
-      "findings": 2
     },
     {
       "answers": "value-outside-its-test#test-body",
@@ -349,11 +309,6 @@
     {
       "answers": "value-outside-its-test#test-body",
       "file": "src/domain/language-layer/recipe-examples.test.ts",
-      "findings": 1
-    },
-    {
-      "answers": "value-outside-its-test#test-body",
-      "file": "src/domain/language-layer/symptom-catalogue.test.ts",
       "findings": 1
     },
     {
@@ -553,11 +508,6 @@
     },
     {
       "answers": "value-outside-its-test#test-body",
-      "file": "src/infrastructure/content-files/symptom-catalogues/shipped-catalogues.test.ts",
-      "findings": 12
-    },
-    {
-      "answers": "value-outside-its-test#test-body",
       "file": "src/infrastructure/content-files/symptom-catalogues/symptom-catalogue-wire.test.ts",
       "findings": 4
     },
@@ -565,16 +515,6 @@
       "answers": "value-outside-its-test#test-body",
       "file": "src/infrastructure/content-files/symptom-catalogues/symptom-catalogue.integration.test.ts",
       "findings": 1
-    },
-    {
-      "answers": "value-outside-its-test#test-body",
-      "file": "src/infrastructure/content-files/symptom-catalogues/upgrade-rule-set-catalogues.test.ts",
-      "findings": 2
-    },
-    {
-      "answers": "value-outside-its-test#test-body",
-      "file": "src/infrastructure/discipline-exceptions-folder/base-standing-records-source.test.ts",
-      "findings": 3
     },
     {
       "answers": "value-outside-its-test#test-body",
@@ -599,11 +539,6 @@
     {
       "answers": "value-outside-its-test#test-body",
       "file": "src/infrastructure/discipline-exceptions-folder/exceptions-text.test.ts",
-      "findings": 6
-    },
-    {
-      "answers": "value-outside-its-test#test-body",
-      "file": "src/infrastructure/discipline-exceptions-folder/found-tree-records-source.test.ts",
       "findings": 6
     },
     {
@@ -1095,11 +1030,6 @@
       "answers": "value-outside-its-test#test-body",
       "file": "src/operations/upgrade/record-commands.test.ts",
       "findings": 8
-    },
-    {
-      "answers": "value-outside-its-test#test-body",
-      "file": "src/operations/upgrade/run-upgrade-command.test.ts",
-      "findings": 5
     },
     {
       "answers": "value-outside-its-test#test-body",

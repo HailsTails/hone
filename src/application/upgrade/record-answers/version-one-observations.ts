@@ -4,11 +4,12 @@ import {
   type CheckAddressText,
 } from "../../../domain/language-layer/check-address-text.ts";
 import { checkAddressOf } from "../../../domain/language-layer/check-address.ts";
+import type { ExceptionRecord } from "../../../domain/records/discipline-exceptions/exception-record.ts";
 import {
   createClauseChecks,
   mapClauseToChecks,
-} from "../../../domain/language-layer/clause-checks.ts";
-import type { ExceptionRecord } from "../../../domain/records/discipline-exceptions/exception-record.ts";
+} from "../../../domain/records/upgrade/clause-checks.ts";
+import type { UpgradeCatalogue } from "../../../domain/records/upgrade/version-one-clauses.ts";
 import type { Result } from "../../../domain/result.ts";
 import type { ClauseAddress } from "../../../domain/rule-set/clause-address-types.ts";
 import { clauseAddressText, sameClauseAddress } from "../../../domain/rule-set/clause-address.ts";
@@ -16,7 +17,6 @@ import type { EngineId } from "../../../domain/rule-set/identifier-types.ts";
 import type { CheckHit, CheckNativeException } from "../../../domain/runner/check-observations.ts";
 import type { AnsweredFile } from "../../../domain/runner/checks-run-report.ts";
 import type { NativeException } from "../../../domain/runner/runner-result-types.ts";
-import type { RuleSetCatalogue } from "../../../domain/settings/check-choices.ts";
 import { everyOk } from "../../../domain/settings/every-ok.ts";
 import type { SelectedClause } from "../../../domain/settings/selection/selection.ts";
 import type { EngineFindings, EnginePassFailure } from "../../ports/upgrade/engine-pass.ts";
@@ -77,10 +77,11 @@ const mapNamesToEngines = (request: {
 
 export const createVersionOneNames = (request: {
   readonly selected: readonly SelectedClause[];
-  readonly catalogues: readonly RuleSetCatalogue[];
+  readonly catalogues: readonly UpgradeCatalogue[];
 }): Result<VersionOneNames, EnginePassFailure> => {
   const clauseChecks = createClauseChecks({
-    catalogues: request.catalogues.map(({ catalogue }) => catalogue),
+    clauses: request.catalogues.flatMap(({ versionOneClauses }) => versionOneClauses),
+    checks: request.catalogues.flatMap(({ catalogue }) => catalogue.checks),
   });
   const clauses = request.selected.map(({ address, mechanism }): NamedClause => ({
     address,

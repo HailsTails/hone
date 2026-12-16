@@ -6,18 +6,19 @@ import type {
   Engine,
   Principle,
   Symptom,
+  SymptomAddress,
   SymptomCatalogue,
   AuthorisedLocationKind,
   UnboundRecordKind,
 } from "../../../domain/language-layer/symptom-catalogue.ts";
 import type { ExceptionRecord } from "../../../domain/records/discipline-exceptions/exception-record.ts";
+import type { UpgradeCatalogue } from "../../../domain/records/upgrade/version-one-clauses.ts";
 import type { RepoPath } from "../../../domain/repository/repo-path-types.ts";
 import { createRepoPath } from "../../../domain/repository/repo-path.ts";
 import type { Result } from "../../../domain/result.ts";
 import type { ClauseAddress } from "../../../domain/rule-set/clause-address-types.ts";
 import { TOOL_RULE_SET } from "../../../domain/rule-set/clause-address.ts";
 import { createClauseAddress } from "../../../domain/rule-set/create-clause-address.ts";
-import type { RuleSetCatalogue } from "../../../domain/settings/check-choices.ts";
 import { everyOk } from "../../../domain/settings/every-ok.ts";
 import type {
   EngineFindings,
@@ -73,6 +74,10 @@ const REBINDING: Symptom = {
   recipes: [],
   correctUses: [],
 };
+
+const LOOP_KEYWORD_ADDRESS: SymptomAddress = { ruleSet: "hone", name: "loop-keyword" };
+
+const REBINDING_ADDRESS: SymptomAddress = { ruleSet: "hone", name: "rebinding" };
 
 const LOOP_KEYWORD_LOOPS = {
   name: "loops",
@@ -139,8 +144,34 @@ const createSettingsCatalogue = (request: {
     namedBans: [],
   };
 
-  const catalogues: readonly RuleSetCatalogue[] = [
-    { ruleSet: TOOL_RULE_SET, catalogue: settingsCatalogue },
+  const catalogues: readonly UpgradeCatalogue[] = [
+    {
+      ruleSet: TOOL_RULE_SET,
+      catalogue: settingsCatalogue,
+      versionOneClauses: [
+        {
+          clause: request.loops,
+          sight: { kind: "one-symptom", symptom: LOOP_KEYWORD_ADDRESS },
+          checks: [loopKeywordLoops],
+        },
+        {
+          clause: request.testBody,
+          sight: {
+            kind: "symptom-by-form",
+            forms: [
+              { form: "a-for-loop", symptom: LOOP_KEYWORD_ADDRESS },
+              { form: "a-let", symptom: REBINDING_ADDRESS },
+            ],
+          },
+          checks: [loopKeywordTestBody, rebindingTestBody],
+        },
+        {
+          clause: request.layering,
+          sight: { kind: "one-symptom", symptom: REBINDING_ADDRESS },
+          checks: [],
+        },
+      ],
+    },
   ];
 
   return { loopKeywordLoops, catalogues };
@@ -191,7 +222,7 @@ const createSettingsFixtures = (request: {
 
 const createOracleWithPass = (request: {
   readonly pass: Result<EngineFindings, EnginePassFailure>;
-  readonly catalogues: readonly RuleSetCatalogue[];
+  readonly catalogues: readonly UpgradeCatalogue[];
 }) => {
   const enginePass: EnginePass = {
     findingsFor: vi.fn<EnginePass["findingsFor"]>().mockResolvedValue(request.pass),

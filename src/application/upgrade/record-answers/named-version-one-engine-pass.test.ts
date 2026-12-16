@@ -7,6 +7,10 @@ import type {
   AuthorisedLocationKind,
   UnboundRecordKind,
 } from "../../../domain/language-layer/symptom-catalogue.ts";
+import type {
+  UpgradeCatalogue,
+  VersionOneClause,
+} from "../../../domain/records/upgrade/version-one-clauses.ts";
 import { createAbsoluteRoot } from "../../../domain/repository/absolute-path.ts";
 import { createRepoPath } from "../../../domain/repository/repo-path.ts";
 import type { ClauseAddress, TeamRuleSet } from "../../../domain/rule-set/clause-address-types.ts";
@@ -141,7 +145,32 @@ const createCatalogueFixtures = (request: { readonly loops: ClauseAddress }) => 
 
   const eslintCatalogue: SymptomCatalogue = { ...catalogue, checks: [eslintLoop] };
 
-  return { loop, catalogue, catalogueHeld, eslintCatalogue };
+  const loopClause: VersionOneClause = {
+    clause: request.loops,
+    sight: { kind: "one-symptom", symptom: { ruleSet: TOOL_RULE_SET, name: "loop-keyword" } },
+    checks: [loop],
+  };
+
+  const upgradeCatalogue: UpgradeCatalogue = {
+    ruleSet: TOOL_RULE_SET,
+    catalogue,
+    versionOneClauses: [loopClause],
+  };
+
+  const eslintUpgradeCatalogue: UpgradeCatalogue = {
+    ruleSet: TOOL_RULE_SET,
+    catalogue: eslintCatalogue,
+    versionOneClauses: [{ ...loopClause, checks: [eslintLoop] }],
+  };
+
+  return {
+    loop,
+    catalogue,
+    catalogueHeld,
+    eslintCatalogue,
+    upgradeCatalogue,
+    eslintUpgradeCatalogue,
+  };
 };
 
 const createInputFixtures = (request: { readonly loops: ClauseAddress }) => {
@@ -195,7 +224,7 @@ const createPassFixtures = (request: { readonly loops: ClauseAddress }) => {
       ...fixtures.input.selection,
       clauses: [[request.loops, { state: "run", mechanism: "eslint" }]],
     },
-    catalogues: [{ ruleSet: TOOL_RULE_SET, catalogue: fixtures.eslintCatalogue }],
+    catalogues: [fixtures.eslintUpgradeCatalogue],
     sources: {
       ...fixtures.input.sources,
       ruleSetRoot: vi.fn().mockReturnValue({ outcome: "ok", value: INSTALL }),
@@ -206,7 +235,36 @@ const createPassFixtures = (request: { readonly loops: ClauseAddress }) => {
     },
   } satisfies Omit<NamedVersionOnePassRequest, "repoRoot" | "installRoot">;
 
-  return { ...fixtures, eslintInput };
+  const createTeamCatalogue = (acme: TeamRuleSet): UpgradeCatalogue => {
+    const teamClause = { ...request.loops, ruleSet: acme };
+    const teamLoop: Check = {
+      ...fixtures.loop,
+      clause: teamClause,
+      symptom: { ruleSet: acme, name: "loop-keyword" },
+    };
+    const teamSight: SymptomCatalogue["clauses"][number] = {
+      clause: teamClause,
+      sight: { kind: "one-symptom", symptom: teamLoop.symptom },
+    };
+    return {
+      ruleSet: acme,
+      catalogue: {
+        ...fixtures.catalogue,
+        symptoms: [{ ...LOOP_KEYWORD, ruleSet: acme }],
+        clauses: [teamSight],
+        checks: [teamLoop],
+      },
+      versionOneClauses: [
+        {
+          clause: teamClause,
+          sight: { kind: "one-symptom", symptom: teamLoop.symptom },
+          checks: [teamLoop],
+        },
+      ],
+    };
+  };
+
+  return { ...fixtures, eslintInput, createTeamCatalogue };
 };
 
 const ESLINT_LOOP_BINDING = {
@@ -251,26 +309,6 @@ const ESLINT_JUDGED_RUN = {
     },
   ],
 } satisfies Omit<NamedEngineRunRequest, "bindings" | "repoRoot" | "installRoot">;
-
-const createTeamCatalogue = (request: {
-  readonly loop: Check;
-  readonly clause: ClauseAddress;
-  readonly catalogue: SymptomCatalogue;
-  readonly acme: TeamRuleSet;
-}): SymptomCatalogue => {
-  const teamClause = { ...request.clause, ruleSet: request.acme };
-  const teamLoop: Check = {
-    ...request.loop,
-    clause: teamClause,
-    symptom: { ruleSet: request.acme, name: "loop-keyword" },
-  };
-  return {
-    ...request.catalogue,
-    symptoms: [{ ...LOOP_KEYWORD, ruleSet: request.acme }],
-    clauses: [{ clause: teamClause, sight: { kind: "one-symptom", symptom: teamLoop.symptom } }],
-    checks: [teamLoop],
-  };
-};
 
 describe("createNamedVersionOneEnginePass", () => {
   it("refuses a legacy selection whose clause cannot be matched to a named check", async () => {
@@ -320,7 +358,7 @@ describe("createNamedVersionOneEnginePass", () => {
       ...fixtures.input,
       repoRoot,
       installRoot,
-      catalogues: [{ ruleSet: TOOL_RULE_SET, catalogue: fixtures.catalogue }],
+      catalogues: [fixtures.upgradeCatalogue],
       sources: {
         ...fixtures.input.sources,
         ruleSetRoot: vi.fn().mockReturnValue({ outcome: "ok", value: installRoot }),
@@ -358,7 +396,7 @@ describe("createNamedVersionOneEnginePass", () => {
   it("runs the engines with the changed files unavailable, since an upgrade compares against no base revision", async () => {
     const loops = createClauseAddress("CD-15#loops");
     assert(loops.outcome === "ok");
-    const { input, catalogue, catalogueHeld } = createPassFixtures({ loops: loops.value });
+    const { input, catalogueHeld, upgradeCatalogue } = createPassFixtures({ loops: loops.value });
     const roots = everyOk({ entries: [REPO, INSTALL] as const, resolve: createAbsoluteRoot });
     assert(roots.outcome === "ok");
     const [repoRoot, installRoot] = roots.value;
@@ -378,7 +416,7 @@ describe("createNamedVersionOneEnginePass", () => {
       ...input,
       repoRoot,
       installRoot,
-      catalogues: [{ ruleSet: TOOL_RULE_SET, catalogue }],
+      catalogues: [upgradeCatalogue],
       sources: {
         ...input.sources,
         ruleSetRoot: vi.fn().mockReturnValue({ outcome: "ok", value: installRoot }),
@@ -403,7 +441,7 @@ describe("createNamedVersionOneEnginePass", () => {
   it("leaves out of the run the files the loaded engines' projection would write", async () => {
     const loops = createClauseAddress("CD-15#loops");
     assert(loops.outcome === "ok");
-    const { input, catalogue, catalogueHeld } = createPassFixtures({ loops: loops.value });
+    const { input, catalogueHeld, upgradeCatalogue } = createPassFixtures({ loops: loops.value });
     const roots = everyOk({ entries: [REPO, INSTALL] as const, resolve: createAbsoluteRoot });
     assert(roots.outcome === "ok");
     const [repoRoot, installRoot] = roots.value;
@@ -429,7 +467,7 @@ describe("createNamedVersionOneEnginePass", () => {
       repoRoot,
       installRoot,
       tree: { unchecked: [], tracked: [source, declaration], declaredConfigRoots: [] },
-      catalogues: [{ ruleSet: TOOL_RULE_SET, catalogue }],
+      catalogues: [upgradeCatalogue],
       sources: {
         ...input.sources,
         ruleSetRoot: vi.fn().mockReturnValue({ outcome: "ok", value: installRoot }),
@@ -458,14 +496,16 @@ describe("createNamedVersionOneEnginePass", () => {
   it("runs a team rule set's checks with their own rule set", async () => {
     const loops = createClauseAddress("CD-15#loops");
     assert(loops.outcome === "ok");
-    const { input, loop, catalogue, catalogueHeld } = createPassFixtures({ loops: loops.value });
+    const { input, createTeamCatalogue, catalogueHeld, upgradeCatalogue } = createPassFixtures({
+      loops: loops.value,
+    });
     const roots = everyOk({ entries: [REPO, INSTALL] as const, resolve: createAbsoluteRoot });
     assert(roots.outcome === "ok");
     const [repoRoot, installRoot] = roots.value;
     const acmeName = createRuleSetName("acme");
     assert(acmeName.outcome === "ok");
     const acme = { name: acmeName.value };
-    const teamCatalogue = createTeamCatalogue({ loop, clause: loops.value, catalogue, acme });
+    const teamCatalogue = createTeamCatalogue(acme);
     const projectionFile = createRepoPath("disciplines.eslint.mjs");
     assert(projectionFile.outcome === "ok");
     const firstEdition = createEdition("1");
@@ -479,10 +519,7 @@ describe("createNamedVersionOneEnginePass", () => {
       ...input,
       repoRoot,
       installRoot,
-      catalogues: [
-        { ruleSet: TOOL_RULE_SET, catalogue },
-        { ruleSet: acme, catalogue: teamCatalogue },
-      ],
+      catalogues: [upgradeCatalogue, teamCatalogue],
       sources: {
         ...input.sources,
         ruleSetRoot: vi.fn().mockReturnValue({ outcome: "ok", value: installRoot }),
@@ -641,7 +678,12 @@ describe("createNamedVersionOneEnginePass", () => {
       repoRoot,
       installRoot,
       loadFailureDetail,
-      catalogues: [{ ruleSet: TOOL_RULE_SET, catalogue: { ...fixtures.catalogue, symptoms: [] } }],
+      catalogues: [
+        {
+          ...fixtures.upgradeCatalogue,
+          catalogue: { ...fixtures.catalogue, symptoms: [] },
+        },
+      ],
       sources: {
         ...fixtures.input.sources,
         ruleSetRoot: vi.fn().mockReturnValue({ outcome: "ok", value: installRoot }),

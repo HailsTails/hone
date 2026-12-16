@@ -33,6 +33,7 @@ import type {
   Symptom,
   SymptomCatalogue,
 } from "../../domain/language-layer/symptom-catalogue.ts";
+import type { UpgradeCatalogue } from "../../domain/records/upgrade/version-one-clauses.ts";
 import type { LoadFailure } from "../../domain/report/load-failure.ts";
 import type { AbsolutePath } from "../../domain/repository/absolute-path-types.ts";
 import { createAbsoluteRoot } from "../../domain/repository/absolute-path.ts";
@@ -45,7 +46,6 @@ import { createEdition } from "../../domain/rule-set/create-edition.ts";
 import { createRuleSetName } from "../../domain/rule-set/create-rule-set-name.ts";
 import type { Edition } from "../../domain/rule-set/edition-types.ts";
 import type { RuleSetName } from "../../domain/rule-set/identifier-types.ts";
-import type { RuleSetCatalogue } from "../../domain/settings/check-choices.ts";
 import { DEFAULT_CONVENTIONS } from "../../domain/settings/conventions.ts";
 import { everyOk } from "../../domain/settings/every-ok.ts";
 import type { FoundTreeReach } from "./record-commands.ts";
@@ -445,10 +445,11 @@ const createTeamLayout = (request: {
   versionOneFiles: [request.team.versionOneFile],
 });
 
-const createUnpiecedLayout = (request: {
+const createConsoleLayout = (request: {
   readonly acme: RuleSetName;
   readonly team: Parameters<typeof createTeamLayout>[0]["team"];
   readonly console: ClauseAddress;
+  readonly pieces: VersionOneTeamClause["pieces"];
 }): VersionOneTeamLayout => ({
   ...createTeamLayout(request),
   clauses: [
@@ -459,43 +460,7 @@ const createUnpiecedLayout = (request: {
       anchor: { kind: "file" },
       exceptions: "allowed",
       cases: { flag: [], allow: [] },
-      pieces: [],
-    },
-  ],
-});
-
-const createPiecedLayout = (request: {
-  readonly acme: RuleSetName;
-  readonly team: Parameters<typeof createTeamLayout>[0]["team"];
-  readonly console: ClauseAddress;
-  readonly edition: Edition;
-  readonly pieceFolder: RepoPath;
-  readonly pieceModule: RepoPath;
-}): VersionOneTeamLayout => ({
-  ...createUnpiecedLayout(request),
-  clauses: [
-    {
-      clause: request.console,
-      naming: { naming: "unnamed" },
-      summary: "no direct console output",
-      anchor: { kind: "file" },
-      exceptions: "allowed",
-      cases: { flag: [], allow: [] },
-      pieces: [
-        {
-          mechanism: "walker",
-          settings: { module: "console.ts" },
-          checkSettings: {},
-          editions: {
-            declared: [request.edition],
-            default: request.edition,
-            latest: request.edition,
-          },
-          folder: request.pieceFolder,
-          module: request.pieceModule,
-          files: [{ file: request.pieceModule, text: "export const check = {};\n" }],
-        },
-      ],
+      pieces: request.pieces,
     },
   ],
 });
@@ -660,56 +625,68 @@ describe("runUpgrade", () => {
     expect(proofOf).not.toHaveBeenCalled();
   });
 
-  it("stops on the load failure of the TypeScript that rewrites a team's moved imports, before the proof", async () => {
-    const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
-    assert(roots.outcome === "ok");
-    const [repoRoot, installRoot] = roots.value;
-    const files = everyOk({ entries: DEFAULT_FILES, resolve: createRepoPath });
-    assert(files.outcome === "ok");
-    const [recordsFolder, settingsFile, projectionFile, vendor, versionOneSettings] = files.value;
-    const acme = createRuleSetName("acme");
-    assert(acme.outcome === "ok");
-    const consoleClause = createClauseAddress("acme/ACME-1#console-calls");
-    assert(consoleClause.outcome === "ok");
-    const firstEdition = createEdition("1");
-    assert(firstEdition.outcome === "ok");
-    const team = everyOk({ entries: TEAM_FILES, resolve: createRepoPath });
-    assert(team.outcome === "ok");
-    const [folder, names, versionOneFile] = team.value;
-    const piece = everyOk({
-      entries: ["acme/mechanisms/audit/ACME-1", "console.ts"] as const,
-      resolve: createRepoPath,
-    });
-    assert(piece.outcome === "ok");
-    const [pieceFolder, pieceModule] = piece.value;
-    const piecedLayout = createPiecedLayout({
-      acme: acme.value,
-      team: { folder, names, versionOneFile },
-      console: consoleClause.value,
-      edition: firstEdition.value,
-      pieceFolder,
-      pieceModule,
-    });
-    const proofOf = vi.fn<UpgradeInput["proofOf"]>();
+  it.each<{
+    readonly piece: Pick<
+      VersionOneTeamClause["pieces"][number],
+      "mechanism" | "settings" | "checkSettings"
+    >;
+  }>([{ piece: { mechanism: "walker", settings: { module: "console.ts" }, checkSettings: {} } }])(
+    "stops on the load failure of the TypeScript that rewrites a team's moved imports, before the proof",
+    async ({ piece }) => {
+      const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
+      assert(roots.outcome === "ok");
+      const [repoRoot, installRoot] = roots.value;
+      const files = everyOk({ entries: DEFAULT_FILES, resolve: createRepoPath });
+      assert(files.outcome === "ok");
+      const [recordsFolder, settingsFile, projectionFile, vendor, versionOneSettings] = files.value;
+      const acme = createRuleSetName("acme");
+      assert(acme.outcome === "ok");
+      const consoleClause = createClauseAddress("acme/ACME-1#console-calls");
+      assert(consoleClause.outcome === "ok");
+      const firstEdition = createEdition("1");
+      assert(firstEdition.outcome === "ok");
+      const edition = firstEdition.value;
+      const team = everyOk({
+        entries: [...TEAM_FILES, "acme/mechanisms/audit/ACME-1", "console.ts"] as const,
+        resolve: createRepoPath,
+      });
+      assert(team.outcome === "ok");
+      const [folder, names, versionOneFile, pieceFolder, pieceModule] = team.value;
+      const piecedLayout = createConsoleLayout({
+        acme: acme.value,
+        team: { folder, names, versionOneFile },
+        console: consoleClause.value,
+        pieces: [
+          {
+            ...piece,
+            editions: { declared: [edition], default: edition, latest: edition },
+            folder: pieceFolder,
+            module: pieceModule,
+            files: [{ file: pieceModule, text: "export const check = {};\n" }],
+          },
+        ],
+      });
+      const proofOf = vi.fn<UpgradeInput["proofOf"]>();
 
-    const upgrade = await runUpgrade(
-      createUpgradeInput({
-        located: { repoRoot, installRoot },
-        paths: { recordsFolder, settingsFile, projectionFile, vendor, versionOneSettings },
-        versionOneTeamLayoutsOf: () => ({ outcome: "ok", value: [piecedLayout] }),
-        importsRewriterOf: vi
-          .fn<UpgradeInput["importsRewriterOf"]>()
-          .mockResolvedValue({ outcome: "failed", error: SELECTION_ABSENT }),
-        proofOf,
-      }),
-    );
+      const upgrade = await runUpgrade(
+        createUpgradeInput({
+          located: { repoRoot, installRoot },
+          paths: { recordsFolder, settingsFile, projectionFile, vendor, versionOneSettings },
+          versionOneTeamLayoutsOf: () => ({ outcome: "ok", value: [piecedLayout] }),
+          importsRewriterOf: vi
+            .fn<UpgradeInput["importsRewriterOf"]>()
+            .mockResolvedValue({ outcome: "failed", error: SELECTION_ABSENT }),
+          proofOf,
+        }),
+      );
 
-    expect(upgrade).toEqual({
-      outcome: "failed",
-      error: { stopped: "load-failed", failure: SELECTION_ABSENT },
-    });
-    expect(proofOf).not.toHaveBeenCalled();
-  });
+      expect(upgrade).toEqual({
+        outcome: "failed",
+        error: { stopped: "load-failed", failure: SELECTION_ABSENT },
+      });
+      expect(proofOf).not.toHaveBeenCalled();
+    },
+  );
 
   it("refuses a team rule set with an unnamed clause before the proof, naming the clause and its names file, loading no import rewriter for a set with no piece folder", async () => {
     const acme = createRuleSetName("acme");
@@ -735,10 +712,11 @@ describe("runUpgrade", () => {
         versionOneTeamLayoutsOf: () => ({
           outcome: "ok",
           value: [
-            createUnpiecedLayout({
+            createConsoleLayout({
               acme: acme.value,
               team: { folder, names, versionOneFile },
               console: consoleClause.value,
+              pieces: [],
             }),
           ],
         }),
@@ -1278,62 +1256,73 @@ describe("runUpgrade", () => {
         proofOf,
       }),
     );
+    const [[proofInput]] = proofOf.mock.calls;
 
-    expect(proofOf).toHaveBeenCalledExactlyOnceWith(
-      expect.objectContaining({ recordsFolder: "config/records" }),
-    );
+    expect(proofOf).toHaveBeenCalledOnce();
+    expect(proofInput.recordsFolder).toBe("config/records");
   });
 
-  it("records debt through the record commands in the records folder it is given", async () => {
-    const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
-    assert(roots.outcome === "ok");
-    const [repoRoot, installRoot] = roots.value;
-    const files = everyOk({
-      entries: [
-        "config/records",
-        "hone.config.json",
-        "disciplines.eslint.mjs",
-        "vendor",
-        "disciplines.json",
-      ] as const,
-      resolve: createRepoPath,
-    });
-    assert(files.outcome === "ok");
-    const [recordsFolder, settingsFile, projectionFile, vendor, versionOneSettings] = files.value;
-    const loopFile = createRepoPath("src/loop.ts");
-    assert(loopFile.outcome === "ok");
-    const edition = createEdition("1");
-    assert(edition.outcome === "ok");
-    const documentsWithAdded = vi
-      .fn<UpgradePorts["recordsEditor"]["documentsWithAdded"]>()
-      .mockReturnValue({ outcome: "ok", value: [] });
-    const proofOf = vi.fn<UpgradeInput["proofOf"]>().mockResolvedValue(PROOF_CARRIED);
-    const input = createUpgradeInput({
-      located: { repoRoot, installRoot },
-      paths: { recordsFolder, settingsFile, projectionFile, vendor, versionOneSettings },
-      ports: {
-        ...PORTS,
-        recordsReader: { recordsReadingOf: () => ({ outcome: "ok", value: NO_RECORDS }) },
-        recordsEditor: {
-          ...PORTS.recordsEditor,
-          documentsWithAdded,
-          documentsWithRepointed: () => ({ outcome: "ok", value: [] }),
-          mapRecountsToDocuments: () => ({ outcome: "ok", value: [] }),
+  it.each([
+    {
+      records: NO_RECORDS,
+      createReach: createLoopReach,
+      written: "hone-records/debt/loop-keyword.json",
+    },
+  ])(
+    "records debt through the record commands in the records folder it is given",
+    async ({ records, createReach, written }) => {
+      const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
+      assert(roots.outcome === "ok");
+      const [repoRoot, installRoot] = roots.value;
+      const files = everyOk({ entries: DEFAULT_FILES, resolve: createRepoPath });
+      assert(files.outcome === "ok");
+      const [recordsFolder, settingsFile, projectionFile, vendor, versionOneSettings] = files.value;
+      const loopFile = createRepoPath("src/loop.ts");
+      assert(loopFile.outcome === "ok");
+      const edition = createEdition("1");
+      assert(edition.outcome === "ok");
+      const documentsWithAdded = vi
+        .fn<UpgradePorts["recordsEditor"]["documentsWithAdded"]>()
+        .mockReturnValue({ outcome: "ok", value: [] });
+      const proofOf = vi.fn<UpgradeInput["proofOf"]>().mockResolvedValue(PROOF_CARRIED);
+      const input = createUpgradeInput({
+        located: { repoRoot, installRoot },
+        paths: { recordsFolder, settingsFile, projectionFile, vendor, versionOneSettings },
+        ports: {
+          ...PORTS,
+          recordsReader: { recordsReadingOf: () => ({ outcome: "ok", value: records }) },
+          recordsEditor: {
+            ...PORTS.recordsEditor,
+            documentsWithAdded,
+            documentsWithRepointed: () => ({ outcome: "ok", value: [] }),
+            mapRecountsToDocuments: () => ({ outcome: "ok", value: [] }),
+          },
         },
-      },
-      foundTreeReach: () => createLoopReach({ edition: edition.value, loopFile: loopFile.value }),
-      proofOf,
-    });
+        foundTreeReach: () => createReach({ edition: edition.value, loopFile: loopFile.value }),
+        proofOf,
+      });
 
-    await runUpgrade(input);
-    const [[proof]] = proofOf.mock.calls;
+      await runUpgrade(input);
+      const [[proof]] = proofOf.mock.calls;
 
-    await proof.recordCommands.recordDebt({ written: [] });
+      await proof.recordCommands.recordDebt({ written: [] });
+      const added = documentsWithAdded.mock.calls;
 
-    expect(documentsWithAdded.mock.calls).toMatchObject([
-      [{ additions: [{ file: "config/records/debt/loop-keyword.json" }] }],
-    ]);
-  });
+      expect(added).toEqual([
+        [
+          {
+            additions: [
+              {
+                entry: { answers: "loop-keyword#for-statements", file: "src/loop.ts", findings: 1 },
+                file: written,
+              },
+            ],
+            documents: [],
+          },
+        ],
+      ]);
+    },
+  );
 
   it("fails the record commands' projection with the found tree's own load failure", async () => {
     const acme = createRuleSetName("acme");
@@ -1591,8 +1580,9 @@ describe("runUpgrade", () => {
   });
 });
 
-const HONE_CHECK_CATALOGUE: RuleSetCatalogue = {
-  ruleSet: "hone",
+const createCheckCatalogue = (ruleSet: UpgradeCatalogue["ruleSet"]): UpgradeCatalogue => ({
+  ruleSet,
+  versionOneClauses: [],
   catalogue: {
     principles: [],
     rules: [],
@@ -1604,31 +1594,7 @@ const HONE_CHECK_CATALOGUE: RuleSetCatalogue = {
     namedBans: [],
     checks: [
       {
-        symptom: { ruleSet: "hone", name: "direct-console" },
-        name: "console-calls",
-        page: "direct-console/console-calls.md",
-        forms: [],
-        findingSpecifics: [],
-        engines: [],
-      },
-    ],
-  },
-};
-
-const createTeamCheckCatalogue = (acme: RuleSetName): RuleSetCatalogue => ({
-  ruleSet: { name: acme },
-  catalogue: {
-    principles: [],
-    rules: [],
-    cases: [],
-    recipes: [],
-    recordKinds: [],
-    symptoms: [],
-    clauses: [],
-    namedBans: [],
-    checks: [
-      {
-        symptom: { ruleSet: { name: acme }, name: "direct-console" },
+        symptom: { ruleSet, name: "direct-console" },
         name: "console-calls",
         page: "direct-console/console-calls.md",
         forms: [],
@@ -1685,7 +1651,7 @@ const HANDED_SELECTION = {
   checkEditions: "pinned",
 };
 
-const DEBT_ONLY_CATALOGUE: RuleSetCatalogue["catalogue"] = {
+const DEBT_ONLY_CATALOGUE: UpgradeCatalogue["catalogue"] = {
   principles: [],
   rules: [],
   cases: [],
@@ -1703,7 +1669,7 @@ const SELECTION_ABSENT_STOP = {
 };
 
 const runUpgradeOverCatalogue = async (request: {
-  readonly catalogue: RuleSetCatalogue;
+  readonly catalogue: UpgradeCatalogue;
   readonly located: Parameters<typeof createUpgradeInput>[0]["located"];
   readonly paths: Parameters<typeof createUpgradeInput>[0]["paths"];
 }) => {
@@ -1729,7 +1695,11 @@ describe("what the upgrade takes from Hone's own catalogue", () => {
     const files = everyOk({ entries: DEFAULT_FILES, resolve: createRepoPath });
     assert(files.outcome === "ok");
     const [recordsFolder, settingsFile, projectionFile, vendor, versionOneSettings] = files.value;
-    const catalogue: RuleSetCatalogue = { ruleSet: "hone", catalogue: DEBT_ONLY_CATALOGUE };
+    const catalogue: UpgradeCatalogue = {
+      ruleSet: "hone",
+      catalogue: DEBT_ONLY_CATALOGUE,
+      versionOneClauses: [],
+    };
 
     const ran = await runUpgradeOverCatalogue({
       catalogue,
@@ -1753,9 +1723,10 @@ describe("what the upgrade takes from Hone's own catalogue", () => {
     const [recordsFolder, settingsFile, projectionFile, vendor, versionOneSettings] = files.value;
     const acme = createRuleSetName("acme");
     assert(acme.outcome === "ok");
-    const catalogue: RuleSetCatalogue = {
+    const catalogue: UpgradeCatalogue = {
       ruleSet: { name: acme.value },
       catalogue: DEBT_ONLY_CATALOGUE,
+      versionOneClauses: [],
     };
 
     const ran = await runUpgradeOverCatalogue({
@@ -1815,7 +1786,7 @@ describe("what the upgrade takes from Hone's own catalogue", () => {
       createUpgradeInput({
         located: { repoRoot, installRoot },
         paths: { recordsFolder, settingsFile, projectionFile, vendor, versionOneSettings },
-        catalogues: () => ({ outcome: "ok", value: [HONE_CHECK_CATALOGUE] }),
+        catalogues: () => ({ outcome: "ok", value: [createCheckCatalogue("hone")] }),
         versionOneTeamLayoutsOf: () => ({ outcome: "ok", value: [layout] }),
       }),
     );
@@ -1877,7 +1848,7 @@ describe("what the upgrade takes from Hone's own catalogue", () => {
       createUpgradeInput({
         located: { repoRoot, installRoot },
         paths: { recordsFolder, settingsFile, projectionFile, vendor, versionOneSettings },
-        catalogues: () => ({ outcome: "ok", value: [createTeamCheckCatalogue(acme.value)] }),
+        catalogues: () => ({ outcome: "ok", value: [createCheckCatalogue({ name: acme.value })] }),
         versionOneTeamLayoutsOf: () => ({ outcome: "ok", value: [layout] }),
       }),
     );

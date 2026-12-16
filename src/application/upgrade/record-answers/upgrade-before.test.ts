@@ -39,7 +39,6 @@ const SELECTION: ConsumerSelectionFile = {
   clauseSettings: [],
   checkEditions: "pinned",
 };
-const ABSENT: LoadFailure = { kind: "selection-absent", repo: REPO };
 
 const LOOP_KEYWORD: Symptom = {
   ruleSet: TOOL_RULE_SET,
@@ -166,8 +165,6 @@ const createInspection = (request: {
 const VERSION_ONE_TEXT =
   'import piece0 from "@hailstails/hone/mechanisms/eslint/CD-2/cd2/cd2.eslint-plugin.js";\n';
 
-const VERSION_TWO_TEXT = 'import piece0 from "@hailstails/hone/reused-rules/eslint";\n';
-
 const createUpgradeInputs = (request: {
   readonly read: SelectionRepository["read"];
   readonly repoRoot: AbsolutePath;
@@ -224,6 +221,7 @@ const createEslintMeasuredBefore = (request: {
   readonly loops: ClauseAddress;
 }) => {
   const catalogue = createCatalogue({ loops: request.loops });
+  const loopCheck: Check = { ...LOOP, clause: request.loops };
   const read = vi.fn<SelectionRepository["read"]>().mockReturnValue({
     outcome: "ok",
     value: createEslintSelection({ edition: request.edition, loops: request.loops }),
@@ -240,7 +238,19 @@ const createEslintMeasuredBefore = (request: {
   const before = createUpgradeBefore({
     ...input,
     selection: { ...SELECTION, clauses: [[request.loops, { state: "run", mechanism: "eslint" }]] },
-    catalogues: [{ ruleSet: TOOL_RULE_SET, catalogue }],
+    catalogues: [
+      {
+        ruleSet: TOOL_RULE_SET,
+        catalogue,
+        versionOneClauses: [
+          {
+            clause: request.loops,
+            sight: { kind: "one-symptom", symptom: LOOP.symptom },
+            checks: [loopCheck],
+          },
+        ],
+      },
+    ],
     sources: createSources({ catalogue }),
     readPiece: vi.fn().mockReturnValue({ outcome: "ok", value: createPiece(request.edition) }),
     projection: {
@@ -267,6 +277,7 @@ const createEslintMeasuredBefore = (request: {
 
 describe("createUpgradeBefore", () => {
   it("reads the version one selection once, at first use, and shares the refusal across its calls", async () => {
+    const ABSENT: LoadFailure = { kind: "selection-absent", repo: REPO };
     const roots = everyOk({ entries: [REPO, INSTALL] as const, resolve: createAbsoluteRoot });
     assert(roots.outcome === "ok");
     const [repoRoot, installRoot] = roots.value;
@@ -343,43 +354,90 @@ describe("createUpgradeBefore", () => {
     });
   });
 
-  it("measures version 1 under the projection file it is handed, naming every other file the inspection names as a package file", async () => {
-    const roots = everyOk({ entries: [REPO, INSTALL] as const, resolve: createAbsoluteRoot });
-    assert(roots.outcome === "ok");
-    const [repoRoot, installRoot] = roots.value;
-    const projections = everyOk({
-      entries: ["disciplines.eslint.mjs", "packages/a/disciplines.eslint.mjs"] as const,
-      resolve: createRepoPath,
-    });
-    assert(projections.outcome === "ok");
-    const [rootFile, pkgFile] = projections.value;
-    const firstEdition = createEdition("1");
-    assert(firstEdition.outcome === "ok");
-    const loops = createClauseAddress("CD-15#loops");
-    assert(loops.outcome === "ok");
-    const { before, measureVersionOne } = createEslintMeasuredBefore({
-      repoRoot,
-      installRoot,
-      rootFile,
-      pkgFile,
-      edition: firstEdition.value,
-      loops: loops.value,
-    });
-
-    await before.enginePass.findingsFor({ records: [] });
-
-    expect(measureVersionOne).toHaveBeenCalledExactlyOnceWith({
-      run: expect.objectContaining({ bindings: [expect.objectContaining({ engine: "eslint" })] }),
-      projection: {
-        settingsFile: "disciplines.json",
-        projectionFile: "packages/a/disciplines.eslint.mjs",
-        packageFiles: ["disciplines.eslint.mjs"],
-        rules: new Map([["loop-keyword#loops", "hone/no-loops"]]),
+  it.each([
+    {
+      run: {
+        answered: [],
+        bindings: [
+          {
+            address: "loop-keyword#loops",
+            anchor: { kind: "file" },
+            checkOptions: { kind: "none" },
+            checkSettings: {},
+            edition: "1",
+            engine: "eslint",
+            forms: {},
+            pieceRoot: "/install/eslint/loop-keyword/loops",
+            ruleSet: TOOL_RULE_SET,
+            settings: {},
+          },
+        ],
+        checks: [
+          {
+            engines: [{ name: "eslint" }],
+            name: "loops",
+            symptom: { name: "loop-keyword", ruleSet: TOOL_RULE_SET, title: "Loop keyword" },
+          },
+        ],
+        declaredConfigRoots: [],
+        files: [],
+        fixtures: ["fixtures", "__fixtures__", "test-fixtures"],
+        generated: [],
+        installRoot: INSTALL,
+        layers: [],
+        repoRoot: REPO,
+        testFiles: {
+          folders: [],
+          integrationSuffixes: ["integration"],
+          suffixes: ["test", "spec"],
+        },
+        trackedPaths: [],
+        uncheckedPaths: [],
       },
-    });
-  });
+    },
+  ])(
+    "measures version 1 under the projection file it is handed, naming every other file the inspection names as a package file",
+    async ({ run }) => {
+      const roots = everyOk({ entries: [REPO, INSTALL] as const, resolve: createAbsoluteRoot });
+      assert(roots.outcome === "ok");
+      const [repoRoot, installRoot] = roots.value;
+      const projections = everyOk({
+        entries: ["disciplines.eslint.mjs", "packages/a/disciplines.eslint.mjs"] as const,
+        resolve: createRepoPath,
+      });
+      assert(projections.outcome === "ok");
+      const [rootFile, pkgFile] = projections.value;
+      const firstEdition = createEdition("1");
+      assert(firstEdition.outcome === "ok");
+      const loops = createClauseAddress("CD-15#loops");
+      assert(loops.outcome === "ok");
+      const { before, measureVersionOne } = createEslintMeasuredBefore({
+        repoRoot,
+        installRoot,
+        rootFile,
+        pkgFile,
+        edition: firstEdition.value,
+        loops: loops.value,
+      });
+
+      await before.enginePass.findingsFor({ records: [] });
+      const [[measured]] = measureVersionOne.mock.calls;
+
+      expect(measureVersionOne).toHaveBeenCalledOnce();
+      expect(measured).toEqual({
+        run: { ...run, readChangedFiles: measured.run.readChangedFiles },
+        projection: {
+          settingsFile: "disciplines.json",
+          projectionFile: "packages/a/disciplines.eslint.mjs",
+          packageFiles: ["disciplines.eslint.mjs"],
+          rules: new Map([["loop-keyword#loops", "hone/no-loops"]]),
+        },
+      });
+    },
+  );
 
   it("asks the engine to map a version 1 projection's imports for the version 1 ESLint selection", async () => {
+    const VERSION_TWO_TEXT = 'import piece0 from "@hailstails/hone/reused-rules/eslint";\n';
     const roots = everyOk({ entries: [REPO, INSTALL] as const, resolve: createAbsoluteRoot });
     assert(roots.outcome === "ok");
     const [repoRoot, installRoot] = roots.value;
@@ -531,15 +589,15 @@ describe("createUpgradeBefore", () => {
     await before.report();
 
     const [[parsed]] = parseExceptionEntries.mock.calls;
-
-    expect({
+    const changedSinceCalls = vi.mocked(input.check.git.changedSince).mock.calls;
+    const textInBaseCalls = vi.mocked(input.check.git.textInBase).mock.calls;
+    const renamedSinceCalls = vi.mocked(input.check.git.renamedSince).mock.calls;
+    const observed = {
       baseline: parsed.baseline,
-      askedGit: [
-        vi.mocked(input.check.git.changedSince).mock.calls,
-        vi.mocked(input.check.git.textInBase).mock.calls,
-        vi.mocked(input.check.git.renamedSince).mock.calls,
-      ],
-    }).toEqual({
+      askedGit: [changedSinceCalls, textInBaseCalls, renamedSinceCalls],
+    };
+
+    expect(observed).toEqual({
       baseline: { measured: "no", base: { state: "not-given" } },
       askedGit: [[], [], []],
     });

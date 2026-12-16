@@ -3,6 +3,7 @@ import type { AbsolutePath } from "../../../domain/repository/absolute-path-type
 import type { DirectoryPort } from "../file-system/directory-port.ts";
 import type { FileTextPort } from "../file-system/file-text-port.ts";
 import type { GitPort, GitTreePort } from "../git-port.ts";
+import type { PathPort } from "../host/path-port.ts";
 import type { FoundTreeTextPort } from "../upgrade/found-tree-text.ts";
 import type { FoundTreeExceptions } from "./exception-repository.ts";
 import type { FoundTreeRecordsSource, RecordsSource } from "./records-source.ts";
@@ -12,10 +13,12 @@ export type RecordsFolderPorts = {
   readonly directory: Pick<DirectoryPort, "list">;
   readonly git: Pick<GitPort, "textInBase">;
   readonly gitTree: GitTreePort;
+  readonly path: Pick<PathPort, "join" | "resolve">;
 };
 
-type RecordsFolderRequest = RecordsFolderPorts & {
+export type RecordsFolderRequest = RecordsFolderPorts & {
   readonly repoRoot: AbsolutePath;
+  readonly installRoot: AbsolutePath;
   readonly catalogue: SymptomCatalogue;
 };
 

@@ -20,13 +20,11 @@ import { createDefaultPathPort } from "../../src/infrastructure/node/path-port.t
 import { createDefaultCommandRunPort } from "../install-proof/command-run-port.ts";
 import { createDefaultScratchFilesPort } from "../install-proof/install-proof-ports.ts";
 
-const fileText = createDefaultFileTextPort({});
-
 const path = createDefaultPathPort({});
 
-const directory = createDefaultDirectoryPort({});
-
 const scratch = createDefaultScratchFilesPort();
+
+const fileText = createDefaultFileTextPort({});
 
 const commands = createDefaultCommandRunPort();
 
@@ -34,11 +32,11 @@ const INSTALL_ROOT = absolutePathSchema.parse(
   path.join({ segments: [import.meta.dirname, "..", ".."] }),
 );
 
+const BASE_JUDGED = absolutePathSchema.parse(
+  path.join({ segments: [INSTALL_ROOT, "artefacts", "hone-records-reader-base-judged"] }),
+);
+
 const AUTHORISED_IMPORTS = "hone-records/authorised-locations/outside-import-past-a-boundary.json";
-
-const GIT_INIT = ["init", "-q"];
-
-const GIT_ADD = ["add", "-A"];
 
 const GIT_COMMIT = [
   "-c",
@@ -53,13 +51,7 @@ const GIT_COMMIT = [
   "base",
 ];
 
-const DONE = { outcome: "ok", value: null };
-
-const WRITTEN = { outcome: "ok", value: undefined };
-
-const SUCCEEDED = expect.objectContaining({ outcome: "exited", exitCode: 0 });
-
-const BASE_AUTHORISED_IMPORTS_TEXT = `{
+const BASE_TEXT = `{
   "version": 2,
   "records": [
     {
@@ -96,7 +88,7 @@ const BASE_AUTHORISED_IMPORTS_TEXT = `{
 }
 `;
 
-const WORKING_AUTHORISED_IMPORTS_TEXT = `{
+const WORKING_TEXT = `{
   "version": 2,
   "records": [
     {
@@ -133,53 +125,100 @@ const WORKING_AUTHORISED_IMPORTS_TEXT = `{
 }
 `;
 
-const BASE_JUDGED_READING = {
-  outcome: "ok",
-  value: {
-    records: [
-      {
-        place: { file: AUTHORISED_IMPORTS, index: 0 },
-        record: {
-          kind: "authorised-location",
-          file: "src/adapters/ids.ts",
-          holding: { held: "carried", standing: { judgement: "established" } },
-        },
-      },
-    ],
-    refused: [
-      {
-        place: { file: AUTHORISED_IMPORTS, index: 1 },
-        refusals: [{ kind: "carried-changed-since-base" }],
-      },
-    ],
-    base: { measured: "yes" },
+const SYMPTOM = { ruleSet: "hone", name: "outside-import-past-a-boundary" };
+
+const REACH = {
+  reaches: "one-check",
+  check: { name: "import-or-require", symptom: SYMPTOM },
+};
+
+const LACKS = ["case", "owes", "whyChain"];
+
+const IDS_RECORD = {
+  kind: "authorised-location",
+  symptom: SYMPTOM,
+  reach: REACH,
+  file: "src/adapters/ids.ts",
+  holding: {
+    held: "carried",
+    binding: { "outside-party": { kind: "package", dependency: "uuid" } },
+    entry: {
+      kind: "authorised-location",
+      clause: "CD-19#import-boundaries",
+      file: "src/adapters/ids.ts",
+      reason: "uuid stays at the ids adapter.",
+      provenance: { kind: "existing-authorisation", source: "docs/decisions/0003-ids.md" },
+    },
+    lacks: LACKS,
+    standing: { judgement: "established" },
   },
 };
 
-const BASE_JUDGED = absolutePathSchema.parse(
-  path.join({ segments: [INSTALL_ROOT, "artefacts", "hone-records-reader-base-judged"] }),
-);
+const CLOCK_RECORD = {
+  kind: "authorised-location",
+  symptom: SYMPTOM,
+  reach: REACH,
+  file: "src/adapters/clock-source.ts",
+  holding: {
+    held: "carried",
+    binding: { "outside-party": { kind: "package", dependency: "date-fns" } },
+    entry: {
+      kind: "authorised-location",
+      clause: "CD-19#import-boundaries",
+      file: "src/adapters/clock-source.ts",
+      reason: "date-fns stays at the clock source.",
+      provenance: { kind: "existing-authorisation", source: "docs/decisions/0004-dates.md" },
+    },
+    lacks: LACKS,
+    standing: { judgement: "established" },
+  },
+};
+
+const IDS_PLACEMENT = { place: { file: AUTHORISED_IMPORTS, index: 0 }, record: IDS_RECORD };
+
+const CLOCK_PLACEMENT = { place: { file: AUTHORISED_IMPORTS, index: 1 }, record: CLOCK_RECORD };
+
+const REWORDED_CLOCK_RECORD = {
+  ...CLOCK_RECORD,
+  holding: {
+    ...CLOCK_RECORD.holding,
+    entry: { ...CLOCK_RECORD.holding.entry, reason: "Reworded since the base." },
+    standing: { judgement: "unjudged", cause: "base-not-measured" },
+  },
+};
 
 afterAll(() => {
   scratch.removeTree({ path: BASE_JUDGED });
 });
 
 describe("Hone's records over a real hone-records folder with a real git base", () => {
-  it("holds the carried record the base revision holds and refuses the one reworded since", () => {
+  it.each<{ part: "records" | "refused" | "notes" | "base"; expected: unknown }>([
+    { part: "records", expected: [IDS_PLACEMENT] },
+    {
+      part: "refused",
+      expected: [
+        {
+          place: CLOCK_PLACEMENT.place,
+          refusals: [{ kind: "carried-changed-since-base" }],
+          written: REWORDED_CLOCK_RECORD,
+        },
+      ],
+    },
+    { part: "notes", expected: [] },
+    { part: "base", expected: { measured: "yes", placements: [IDS_PLACEMENT, CLOCK_PLACEMENT] } },
+  ])("reads the $part of the judged records", ({ part, expected }) => {
+    const directory = createDefaultDirectoryPort({});
     const repo = BASE_JUDGED;
     const recordsFolder = createRepoPath("hone-records");
     assert(recordsFolder.outcome === "ok");
     const recordsFile = `${repo}/${AUTHORISED_IMPORTS}`;
-    const madeFiles = [
-      scratch.removeTree({ path: repo }),
-      scratch.makeDirectory({ path: `${repo}/hone-records/authorised-locations` }),
-      commands.run({ command: "git", arguments: GIT_INIT, directory: repo }),
-      fileText.write({ path: recordsFile, text: BASE_AUTHORISED_IMPORTS_TEXT }),
-      commands.run({ command: "git", arguments: GIT_ADD, directory: repo }),
-      commands.run({ command: "git", arguments: GIT_COMMIT, directory: repo }),
-      fileText.write({ path: recordsFile, text: WORKING_AUTHORISED_IMPORTS_TEXT }),
-    ];
-
+    scratch.removeTree({ path: repo });
+    scratch.makeDirectory({ path: `${repo}/hone-records/authorised-locations` });
+    commands.run({ command: "git", arguments: ["init", "-q"], directory: repo });
+    fileText.write({ path: recordsFile, text: BASE_TEXT });
+    commands.run({ command: "git", arguments: ["add", "-A"], directory: repo });
+    commands.run({ command: "git", arguments: GIT_COMMIT, directory: repo });
+    fileText.write({ path: recordsFile, text: WORKING_TEXT });
     const holding = readBoundCatalogue({
       ruleSet: "hone",
       inheritedRecordKinds: [],
@@ -196,19 +235,46 @@ describe("Hone's records over a real hone-records folder with a real git base", 
       directory,
       git: createDefaultGitPort(),
       gitTree: createDefaultGitTreePort(),
+      path,
       repoRoot: repo,
       recordsFolder: recordsFolder.value,
     });
     const head = createDefaultGitCommitPort().readCommit({ repoRoot: repo, revision: "HEAD" });
     assert(head.outcome === "ok", "git reads HEAD as a commit");
+
     const records = readHoneRecords({
       recordsReader: createRecordsReader({ recordsFolder: recordsFolder.value }),
       source,
       readAtBase: () => readRecordsAtBase({ source, recordsAt: head.value }),
       catalogue: holding.value.catalogue,
     });
+    assert(records.outcome === "ok", "the records read");
 
-    expect(records).toMatchObject(BASE_JUDGED_READING);
-    expect(madeFiles).toEqual([DONE, DONE, SUCCEEDED, WRITTEN, SUCCEEDED, SUCCEEDED, WRITTEN]);
+    expect(records.value[part]).toEqual(expected);
+  });
+
+  it("makes the base commit, then rewords the working copy since it", () => {
+    const repo = BASE_JUDGED;
+    const recordsFile = `${repo}/${AUTHORISED_IMPORTS}`;
+
+    const madeFiles = [
+      scratch.removeTree({ path: repo }),
+      scratch.makeDirectory({ path: `${repo}/hone-records/authorised-locations` }),
+      commands.run({ command: "git", arguments: ["init", "-q"], directory: repo }),
+      fileText.write({ path: recordsFile, text: BASE_TEXT }),
+      commands.run({ command: "git", arguments: ["add", "-A"], directory: repo }),
+      commands.run({ command: "git", arguments: GIT_COMMIT, directory: repo }),
+      fileText.write({ path: recordsFile, text: WORKING_TEXT }),
+    ];
+
+    expect(madeFiles).toEqual([
+      { outcome: "ok", value: null },
+      { outcome: "ok", value: null },
+      { outcome: "exited", exitCode: 0, output: "" },
+      { outcome: "ok" },
+      { outcome: "exited", exitCode: 0, output: "" },
+      { outcome: "exited", exitCode: 0, output: "" },
+      { outcome: "ok" },
+    ]);
   });
 });

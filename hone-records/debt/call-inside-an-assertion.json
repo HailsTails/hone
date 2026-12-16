@@ -438,23 +438,8 @@
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/application/upgrade/found-tree/found-tree-reach.test.ts",
-      "findings": 2
-    },
-    {
-      "answers": "call-inside-an-assertion#test-body",
-      "file": "src/application/upgrade/proof/upgrade-plan.test.ts",
-      "findings": 4
-    },
-    {
-      "answers": "call-inside-an-assertion#test-body",
       "file": "src/application/upgrade/record-answers/measurement.test.ts",
       "findings": 3
-    },
-    {
-      "answers": "call-inside-an-assertion#test-body",
-      "file": "src/application/upgrade/record-answers/upgrade-before.test.ts",
-      "findings": 1
     },
     {
       "answers": "call-inside-an-assertion#test-body",
@@ -475,11 +460,6 @@
       "answers": "call-inside-an-assertion#test-body",
       "file": "src/composition/engines-measurement.test.ts",
       "findings": 1
-    },
-    {
-      "answers": "call-inside-an-assertion#test-body",
-      "file": "src/composition/installed-ports.test.ts",
-      "findings": 4
     },
     {
       "answers": "call-inside-an-assertion#test-body",
@@ -515,16 +495,6 @@
       "answers": "call-inside-an-assertion#test-body",
       "file": "src/infrastructure/content-files/symptom-catalogues/read-symptom-catalogue.test.ts",
       "findings": 1
-    },
-    {
-      "answers": "call-inside-an-assertion#test-body",
-      "file": "src/infrastructure/discipline-exceptions-folder/base-standing-records-source.test.ts",
-      "findings": 1
-    },
-    {
-      "answers": "call-inside-an-assertion#test-body",
-      "file": "src/infrastructure/discipline-exceptions-folder/found-tree-records-source.test.ts",
-      "findings": 2
     },
     {
       "answers": "call-inside-an-assertion#test-body",

@@ -1,4 +1,3 @@
-import type { ClauseChecks } from "../../language-layer/clause-checks.ts";
 import type { RepoPath } from "../../repository/repo-path-types.ts";
 import type { Result } from "../../result.ts";
 import type { ReadonlyJsonValue } from "../../settings/json-values/json-value.ts";
@@ -6,6 +5,7 @@ import { codePointOrder } from "../code-point-order.ts";
 import type { RecordsAtRevision } from "../hone-records/hone-record.ts";
 import { RECORDS_VERSION } from "../hone-records/records-layout.ts";
 import { type CarriedCarveOut, createCarriedDebtAtBase } from "./carried-debt-at-base.ts";
+import type { ClauseChecks } from "./clause-checks.ts";
 import {
   type BaseSelection,
   type ConfinedAtBase,

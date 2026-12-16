@@ -1,12 +1,12 @@
 import {
-  type ClauseChecks,
-  createClauseChecks,
-} from "../../../domain/language-layer/clause-checks.ts";
-import {
   createHeldChecks,
   createRuleContent,
 } from "../../../domain/language-layer/rule-content.ts";
 import { recordsTextOf } from "../../../domain/records/hone-records/records-edit.ts";
+import {
+  type ClauseChecks,
+  createClauseChecks,
+} from "../../../domain/records/upgrade/clause-checks.ts";
 import {
   type AuthorisedClauseCheck,
   createMappedRecords,
@@ -20,11 +20,11 @@ import {
   mapSelectionToConfinedPackages,
 } from "../../../domain/records/upgrade/selection-mapping.ts";
 import type { UpgradeRefusal } from "../../../domain/records/upgrade/upgrade-refusal.ts";
+import type { UpgradeCatalogue } from "../../../domain/records/upgrade/version-one-clauses.ts";
 import type { RepoPath } from "../../../domain/repository/repo-path-types.ts";
 import type { Result } from "../../../domain/result.ts";
 import { clauseAddressText } from "../../../domain/rule-set/clause-address.ts";
 import type { ProjectionEntry } from "../../../domain/runner/checks-run-report.ts";
-import type { RuleSetCatalogue } from "../../../domain/settings/check-choices.ts";
 import type { ConsumerSelectionFile } from "../../../domain/settings/selection/selection-file.ts";
 import type {
   SettingsFileFormat,
@@ -59,7 +59,7 @@ export type UpgradePlan = {
 export type UpgradePlanRequest = {
   readonly reading: VersionOneReading;
   readonly answered: readonly RecordAnswered[];
-  readonly catalogues: readonly RuleSetCatalogue[];
+  readonly catalogues: readonly UpgradeCatalogue[];
   readonly projectionFilesOf: ProjectionFilesOf;
   readonly settingsFormat: Pick<SettingsFileFormat, "textOf">;
   readonly settingsFile: RepoPath;
@@ -132,7 +132,10 @@ export const createUpgradePlan = async (
   const mapped = mapInputsToVersionTwo({
     recordsFolder: request.recordsFolder,
     selection: request.reading.selection,
-    clauseChecks: createClauseChecks({ catalogues: [{ checks: held.value }] }),
+    clauseChecks: createClauseChecks({
+      clauses: request.catalogues.flatMap(({ versionOneClauses }) => versionOneClauses),
+      checks: held.value,
+    }),
     inputs: inputs.value,
   });
   if (mapped.outcome === "failed") {

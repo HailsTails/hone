@@ -1,10 +1,10 @@
 import { checkAddressOf } from "../../language-layer/check-address.ts";
-import { type ClauseChecks, mapClauseToChecks } from "../../language-layer/clause-checks.ts";
 import type { CheckAddress } from "../../language-layer/symptom-catalogue.ts";
 import type { RepoPath } from "../../repository/repo-path-types.ts";
 import type { ClauseAddress } from "../../rule-set/clause-address-types.ts";
 import type { RecordsAtRevision } from "../hone-records/hone-record.ts";
 import { RECORDS_VERSION, createNamedRecordsFile } from "../hone-records/records-layout.ts";
+import { type ClauseChecks, mapClauseToChecks } from "./clause-checks.ts";
 import type { CarriedEntry } from "./records-mapping.ts";
 
 export type CarriedCarveOut =

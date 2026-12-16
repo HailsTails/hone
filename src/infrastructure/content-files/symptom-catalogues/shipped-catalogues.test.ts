@@ -1,11 +1,10 @@
 import { assert, describe, expect, it, vi } from "vitest";
 
-import type {
-  DirectoryEntry,
-  DirectoryPort,
-} from "../../../application/ports/file-system/directory-port.ts";
+import type { DirectoryPort } from "../../../application/ports/file-system/directory-port.ts";
 import type { FileTextPort } from "../../../application/ports/file-system/file-text-port.ts";
 import { createAbsoluteRoot } from "../../../domain/repository/absolute-path.ts";
+import { TOOL_RULE_SET } from "../../../domain/rule-set/clause-address.ts";
+import { createClauseAddress } from "../../../domain/rule-set/create-clause-address.ts";
 import { everyOk } from "../../../domain/settings/every-ok.ts";
 import { createPathPort } from "../../node/path-port.ts";
 import { shippedCataloguesOf } from "./shipped-catalogues.ts";
@@ -19,91 +18,49 @@ const UNLISTED: DirectoryPort = {
   create: vi.fn<DirectoryPort["create"]>(),
 };
 
-const NAMES_TEXT =
-  '{ "version": 1, "clauses": [], "recordKinds": { "authorised-location": "authorised-location", "debt": "file-carve-out" } }';
+const LOOPS_NAMES_TEXT = `{ "version": 1, "recordKinds": { "authorised-location": "authorised-location", "debt": "file-carve-out" }, "clauses": [{ "clause": "CD-15#loops", "sight": { "kind": "outside-the-cases" }, "review": "a reviewer reads it", "checks": [] }] }`;
 
-const MAKES_A_NEW_VALUE_PAGE_TEXT = "# Makes a new value from what it has\n";
-
-const MAKES_A_NEW_VALUE_FACTS_TEXT =
-  '{ "standing": "accepted", "owes": [{ "principle": "no-hidden-effects" }] }';
-
-const NO_HIDDEN_EFFECTS_PAGE_TEXT = "# No hidden effects\n";
-
-const NO_HIDDEN_EFFECTS_FACTS_TEXT = "{}";
-
-const AUTHORISED_LOCATION_PAGE_TEXT = "# Authorised location\n";
-
-const AUTHORISED_LOCATION_FACTS_TEXT = '{ "phrase": "an authorised location" }';
-
-const DEBT_PAGE_TEXT = "# Debt\n";
-
-const DEBT_FACTS_TEXT = '{ "phrase": "debt" }';
-
-const REBINDING_PAGE_TEXT = "# Rebinding\n";
-
-const REBINDING_FACTS_TEXT =
-  '{ "group": "Effects and state", "seen": "A `let` assigned again.", "mayIndicate": [{ "case": "makes-a-new-value-from-what-it-has", "points": [{ "principle": "no-hidden-effects" }] }], "breachUsuallySits": "in the unit", "seenBy": ["syntax"], "recipes": [], "correctUses": [] }';
-
-const CATALOGUE_LISTINGS: readonly DirectoryEntry[][] = [
-  [
-    { name: "cases", kind: "directory" },
-    { name: "principles", kind: "directory" },
-    { name: "record-kinds", kind: "directory" },
-    { name: "typescript", kind: "directory" },
-  ],
-  [
-    { name: "makes-a-new-value-from-what-it-has.md", kind: "file" },
-    { name: "makes-a-new-value-from-what-it-has.json", kind: "file" },
-  ],
-  [
-    { name: "no-hidden-effects.md", kind: "file" },
-    { name: "no-hidden-effects.json", kind: "file" },
-  ],
-  [
-    { name: "authorised-location.md", kind: "file" },
-    { name: "authorised-location.json", kind: "file" },
-    { name: "debt.md", kind: "file" },
-    { name: "debt.json", kind: "file" },
-  ],
-  [{ name: "symptoms", kind: "directory" }],
-  [
-    { name: "rebinding.md", kind: "file" },
-    { name: "rebinding.json", kind: "file" },
-  ],
-];
+const createInstallPorts = (request: {
+  readonly clausesRead: ReturnType<FileTextPort["read"]>;
+}): { readonly fileText: FileTextPort; readonly directory: DirectoryPort } => ({
+  fileText: {
+    exists: vi.fn<FileTextPort["exists"]>().mockReturnValue("present"),
+    read: vi
+      .fn<FileTextPort["read"]>()
+      .mockReturnValueOnce({ outcome: "ok", value: LOOPS_NAMES_TEXT })
+      .mockReturnValueOnce({ outcome: "ok", value: "# Authorised location\n" })
+      .mockReturnValueOnce({ outcome: "ok", value: '{ "phrase": "an authorised location" }' })
+      .mockReturnValueOnce({ outcome: "ok", value: "# Debt\n" })
+      .mockReturnValueOnce({ outcome: "ok", value: '{ "phrase": "debt" }' })
+      .mockReturnValueOnce(request.clausesRead),
+    write: vi.fn<FileTextPort["write"]>(),
+  },
+  directory: {
+    list: vi
+      .fn<DirectoryPort["list"]>()
+      .mockReturnValueOnce({ outcome: "ok", value: [{ name: "record-kinds", kind: "directory" }] })
+      .mockReturnValueOnce({
+        outcome: "ok",
+        value: [
+          { name: "authorised-location.md", kind: "file" },
+          { name: "authorised-location.json", kind: "file" },
+          { name: "debt.md", kind: "file" },
+          { name: "debt.json", kind: "file" },
+        ],
+      }),
+    create: vi.fn<DirectoryPort["create"]>(),
+  },
+});
 
 describe("shippedCataloguesOf", () => {
-  it("reads the install's catalogue as Hone's own, its symptom owned by Hone", () => {
+  it("reads the install's catalogue and version 1 clauses as Hone's own", () => {
     const installRoot = createAbsoluteRoot(INSTALL_ROOT);
+    const loops = createClauseAddress("CD-15#loops");
     assert(installRoot.outcome === "ok");
-    const fileText: FileTextPort = {
-      exists: vi.fn<FileTextPort["exists"]>().mockReturnValue("present"),
-      read: vi
-        .fn<FileTextPort["read"]>()
-        .mockReturnValueOnce({ outcome: "ok", value: NAMES_TEXT })
-        .mockReturnValueOnce({ outcome: "ok", value: MAKES_A_NEW_VALUE_PAGE_TEXT })
-        .mockReturnValueOnce({ outcome: "ok", value: MAKES_A_NEW_VALUE_FACTS_TEXT })
-        .mockReturnValueOnce({ outcome: "ok", value: NO_HIDDEN_EFFECTS_PAGE_TEXT })
-        .mockReturnValueOnce({ outcome: "ok", value: NO_HIDDEN_EFFECTS_FACTS_TEXT })
-        .mockReturnValueOnce({ outcome: "ok", value: AUTHORISED_LOCATION_PAGE_TEXT })
-        .mockReturnValueOnce({ outcome: "ok", value: AUTHORISED_LOCATION_FACTS_TEXT })
-        .mockReturnValueOnce({ outcome: "ok", value: DEBT_PAGE_TEXT })
-        .mockReturnValueOnce({ outcome: "ok", value: DEBT_FACTS_TEXT })
-        .mockReturnValueOnce({ outcome: "ok", value: REBINDING_PAGE_TEXT })
-        .mockReturnValueOnce({ outcome: "ok", value: REBINDING_FACTS_TEXT }),
-      write: vi.fn<FileTextPort["write"]>(),
-    };
-    const directory: DirectoryPort = {
-      list: vi
-        .fn<DirectoryPort["list"]>()
-        .mockReturnValueOnce({ outcome: "ok", value: CATALOGUE_LISTINGS[0] })
-        .mockReturnValueOnce({ outcome: "ok", value: CATALOGUE_LISTINGS[1] })
-        .mockReturnValueOnce({ outcome: "ok", value: CATALOGUE_LISTINGS[2] })
-        .mockReturnValueOnce({ outcome: "ok", value: CATALOGUE_LISTINGS[3] })
-        .mockReturnValueOnce({ outcome: "ok", value: CATALOGUE_LISTINGS[4] })
-        .mockReturnValueOnce({ outcome: "ok", value: CATALOGUE_LISTINGS[5] }),
-      create: vi.fn<DirectoryPort["create"]>(),
-    };
+    assert(loops.outcome === "ok");
+    const { fileText, directory } = createInstallPorts({
+      clausesRead: { outcome: "ok", value: LOOPS_NAMES_TEXT },
+    });
 
     const shippedCatalogues = shippedCataloguesOf({
       fileText,
@@ -112,14 +69,66 @@ describe("shippedCataloguesOf", () => {
       installRoot: installRoot.value,
     });
 
-    expect(shippedCatalogues).toMatchObject({
+    expect(shippedCatalogues).toEqual({
       outcome: "ok",
       value: [
         {
-          ruleSet: "hone",
-          catalogue: { symptoms: [{ ruleSet: "hone", name: "rebinding" }], checks: [] },
+          ruleSet: TOOL_RULE_SET,
+          catalogue: {
+            principles: [],
+            rules: [],
+            cases: [],
+            recipes: [],
+            recordKinds: [
+              {
+                name: "authorised-location",
+                title: "Authorised location",
+                phrase: "an authorised location",
+                todaysFormat: "authorised-location",
+              },
+              { name: "debt", title: "Debt", phrase: "debt", todaysFormat: "file-carve-out" },
+            ],
+            symptoms: [],
+            clauses: [{ clause: loops.value, sight: { kind: "outside-the-cases" } }],
+            checks: [],
+            namedBans: [],
+          },
+          versionOneClauses: [
+            { clause: loops.value, sight: { kind: "sees-no-symptom" }, checks: [] },
+          ],
         },
       ],
+    });
+  });
+
+  it("fails with the load failure when the version 1 clauses cannot be read after the catalogue", () => {
+    const installRoot = createAbsoluteRoot(INSTALL_ROOT);
+    assert(installRoot.outcome === "ok");
+    const { fileText, directory } = createInstallPorts({
+      clausesRead: {
+        outcome: "failed",
+        error: {
+          kind: "unreadable",
+          path: "/install/src/infrastructure/disciplines-file/version-one-names.json",
+          detail: "EIO",
+        },
+      },
+    });
+
+    const shippedCatalogues = shippedCataloguesOf({
+      fileText,
+      directory,
+      path: PATH,
+      installRoot: installRoot.value,
+    });
+
+    expect(shippedCatalogues).toEqual({
+      outcome: "failed",
+      error: {
+        kind: "file-unreadable",
+        path: "/install/src/infrastructure/disciplines-file/version-one-names.json",
+        detail: "EIO",
+      },
     });
   });
 
@@ -215,9 +224,13 @@ describe("shippedCataloguesOf", () => {
       installRoot: installRoot.value,
     });
 
-    expect(shippedCatalogues).toMatchObject({
+    expect(shippedCatalogues).toEqual({
       outcome: "failed",
-      error: { kind: "file-unreadable" },
+      error: {
+        kind: "file-unreadable",
+        path: "/install/src/infrastructure/disciplines-file/version-one-names.json",
+        detail: "EACCES",
+      },
     });
   });
 });
