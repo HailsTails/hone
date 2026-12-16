@@ -77,8 +77,6 @@ const CARVE_OUT: CarriedEntry = {
   whyChain: ["a", "b", "c", "d", "e"],
 };
 
-const TEST_BODY_CARVE_OUT: CarriedEntry = { ...CARVE_OUT, clause: "CD-27#test-body-logic" };
-
 const LOOPS_READ = {
   carveOut: "read",
   entry: CARVE_OUT,
@@ -142,8 +140,9 @@ describe("createCarriedDebtAtBase writing the debt the base's file carve-outs wo
     });
     assert(paths.outcome === "ok");
     const [recordsFolder, fileA] = paths.value;
+    const testBodyCarveOut: CarriedEntry = { ...CARVE_OUT, clause: "CD-27#test-body-logic" };
     const carveOuts: readonly CarriedCarveOut[] = [
-      { ...LOOPS_READ, file: fileA, clause: testBody, entry: TEST_BODY_CARVE_OUT },
+      { ...LOOPS_READ, file: fileA, clause: testBody, entry: testBodyCarveOut },
     ];
 
     const atBase = createDebt({ recordsFolder, carveOuts, clauseChecks });
@@ -155,7 +154,7 @@ describe("createCarriedDebtAtBase writing the debt the base's file carve-outs wo
           document: {
             version: 2,
             records: [
-              { answers: "loop-keyword#test-body", file: "src/a.ts", carried: TEST_BODY_CARVE_OUT },
+              { answers: "loop-keyword#test-body", file: "src/a.ts", carried: testBodyCarveOut },
             ],
           },
         },
@@ -164,7 +163,7 @@ describe("createCarriedDebtAtBase writing the debt the base's file carve-outs wo
           document: {
             version: 2,
             records: [
-              { answers: "rebinding#test-body", file: "src/a.ts", carried: TEST_BODY_CARVE_OUT },
+              { answers: "rebinding#test-body", file: "src/a.ts", carried: testBodyCarveOut },
             ],
           },
         },
