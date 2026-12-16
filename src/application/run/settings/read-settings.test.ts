@@ -248,30 +248,24 @@ const createTeamSources = (request: {
   readonly check: Pick<Check, "name" | "page">;
 }): SettingsSources => ({
   ...createSettingsSources(request),
-  catalogue: vi
-    .fn<SettingsSources["catalogue"]>()
-    .mockReturnValueOnce({
-      outcome: "ok",
-      value: { held: "catalogue", catalogue: request.settingsCatalogue },
-    })
-    .mockReturnValueOnce({
-      outcome: "ok",
-      value: {
-        held: "catalogue",
-        catalogue: {
-          ...request.settingsCatalogue,
-          symptoms: [{ ...LOOP_KEYWORD, ruleSet: request.acme }],
-          clauses: [],
-          checks: [
-            {
-              ...TEAM_LOOPS_CHECK,
-              ...request.check,
-              symptom: { ruleSet: request.acme, name: "loop-keyword" },
-            },
-          ],
-        },
+  catalogue: vi.fn<SettingsSources["catalogue"]>().mockReturnValueOnce({
+    outcome: "ok",
+    value: {
+      held: "catalogue",
+      catalogue: {
+        ...request.settingsCatalogue,
+        symptoms: [{ ...LOOP_KEYWORD, ruleSet: request.acme }],
+        clauses: [],
+        checks: [
+          {
+            ...TEAM_LOOPS_CHECK,
+            ...request.check,
+            symptom: { ruleSet: request.acme, name: "loop-keyword" },
+          },
+        ],
       },
-    }),
+    },
+  }),
 });
 
 describe("readNamedSettings and the settings document", () => {
@@ -919,7 +913,7 @@ describe("readNamedSettings and the settings document", () => {
 });
 
 describe("readNamedSettings", () => {
-  it("asks for each catalogue with the rule set it is read for", () => {
+  it("reads no catalogue for Hone's own rule set, whose installed catalogue it is given", () => {
     const addresses = everyOk({ entries: SETTINGS_ADDRESSES, resolve: createClauseAddress });
     assert(addresses.outcome === "ok");
     const [loops, testBody, layering] = addresses.value;
@@ -943,10 +937,7 @@ describe("readNamedSettings", () => {
       }),
     });
 
-    expect(sources.catalogue).toHaveBeenCalledExactlyOnceWith({
-      ruleSetRoot: installRoot.value,
-      ruleSet: TOOL_RULE_SET,
-    });
+    expect(sources.catalogue).not.toHaveBeenCalled();
   });
 
   it("binds a team's selected check to the team's rule set", () => {

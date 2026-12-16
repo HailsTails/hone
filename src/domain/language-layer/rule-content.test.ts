@@ -644,6 +644,7 @@ describe("createRuleContent", () => {
       sight: { kind: "one-symptom", symptom: acmeLoopKeyword },
     };
     const teamBan: NamedBan = { outsideDependency: "Moment" };
+
     const content = createRuleContent({
       catalogues: [
         {

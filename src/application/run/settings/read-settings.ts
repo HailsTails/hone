@@ -66,11 +66,14 @@ const ruleSetsListed = (request: {
 };
 
 const cataloguesHeld = (
-  request: SourcesRequest,
+  request: SourcesRequest & { readonly catalogue: SymptomCatalogue },
 ): Result<readonly RuleSetCatalogue[], VersionTwoLoadFailure> => {
   const held = everyOk({
     entries: ruleSetsListed(request),
     resolve: (ruleSet): Result<readonly RuleSetCatalogue[], VersionTwoLoadFailure> => {
+      if (ruleSet === TOOL_RULE_SET) {
+        return { outcome: "ok", value: [{ ruleSet, catalogue: request.catalogue }] };
+      }
       const ruleSetRoot = request.sources.ruleSetRoot({ ruleSet, ruleSets: request.file.ruleSets });
       if (ruleSetRoot.outcome === "failed") {
         return ruleSetRoot;
@@ -261,18 +264,19 @@ const bindNamedSettings = (
   },
 ): Result<Omit<NamedSettingsReading, "eslintProjectionKind" | "target">, SettingsFailure> => {
   const { file, path } = request;
-  const held = cataloguesHeld({ sources: request.sources, file });
+  const held = cataloguesHeld({ sources: request.sources, file, catalogue: request.catalogue });
   if (held.outcome === "failed") return held;
   const externalCatalogues = held.value.filter(({ ruleSet }) => ruleSet !== TOOL_RULE_SET);
-  const tool = { ruleSet: TOOL_RULE_SET, catalogue: request.catalogue };
-  const catalogues = held.value.map((listed) => (listed.ruleSet === TOOL_RULE_SET ? tool : listed));
+  const catalogues = held.value;
   const shared = checkSharedAcrossRuleSetsOf({ catalogues });
   if (shared !== undefined) {
     return { outcome: "failed", error: shared };
   }
   const choices = createNamedCheckChoices({
     catalogues,
-    content: createRuleContent({ catalogues: [tool, ...externalCatalogues] }),
+    content: createRuleContent({
+      catalogues: [{ ruleSet: TOOL_RULE_SET, catalogue: request.catalogue }, ...externalCatalogues],
+    }),
     checks: file.checks,
     checkSettings: file.checkSettings,
     forfeitureOverrides: file.forfeitureOverrides,
