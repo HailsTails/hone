@@ -378,11 +378,6 @@
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "delivery/packaging/building/published-package.test.ts",
-      "findings": 11
-    },
-    {
-      "answers": "call-inside-an-assertion#test-body",
       "file": "delivery/packaging/packing/package-commands.test.ts",
       "findings": 12
     },
@@ -420,11 +415,6 @@
       "answers": "call-inside-an-assertion#test-body",
       "file": "src/application/upgrade/record-answers/measurement.test.ts",
       "findings": 3
-    },
-    {
-      "answers": "call-inside-an-assertion#test-body",
-      "file": "src/application/upgrade/record-answers/upgrade-before.test.ts",
-      "findings": 1
     },
     {
       "answers": "call-inside-an-assertion#test-body",

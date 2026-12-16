@@ -6,6 +6,7 @@ import { createRuleContent } from "../../../domain/language-layer/rule-content.t
 import type { Check, SymptomCatalogue } from "../../../domain/language-layer/symptom-catalogue.ts";
 import type { VersionTwoLoadFailure } from "../../../domain/report/load-failure.ts";
 import type { UpgradeNeeded } from "../../../domain/report/run-load-failure.ts";
+import type { AbsolutePath } from "../../../domain/repository/absolute-path-types.ts";
 import type { Result } from "../../../domain/result.ts";
 import type { ClauseAddress } from "../../../domain/rule-set/clause-address-types.ts";
 import { TOOL_RULE_SET } from "../../../domain/rule-set/clause-address.ts";
@@ -25,7 +26,10 @@ import {
   type RuleSetCatalogue,
   sameRuleSet,
 } from "../../../domain/settings/check-choices.ts";
-import { settledCheckSettings } from "../../../domain/settings/clause-settings/check-settings.ts";
+import {
+  type SettledCheckSettings,
+  settledCheckSettings,
+} from "../../../domain/settings/clause-settings/check-settings.ts";
 import { mapConventionReadersToSettingsOutcome } from "../../../domain/settings/convention-readers.ts";
 import type { Conventions } from "../../../domain/settings/conventions.ts";
 import { everyOk } from "../../../domain/settings/every-ok.ts";
@@ -37,7 +41,14 @@ import type {
   SettingsFile,
 } from "../../../domain/settings/settings-file.ts";
 import type { SettingsNote } from "../../../domain/settings/settings-note.ts";
+import {
+  createVocabulary,
+  mapRuleSetsToVocabularyChain,
+  type Term,
+  type Vocabulary,
+} from "../../../domain/vocabulary/vocabulary.ts";
 import type {
+  CheckPiece,
   CheckPieceSource,
   SettingsDocument,
   SettingsSources,
@@ -65,33 +76,60 @@ const ruleSetsListed = (request: {
   );
 };
 
-const cataloguesHeld = (
+const readAtRuleSetRoot = <Value>(
+  request: SourcesRequest & {
+    readonly ruleSet: ClauseAddress["ruleSet"];
+    readonly read: (ruleSetRoot: AbsolutePath) => Result<Value, VersionTwoLoadFailure>;
+  },
+): Result<Value, VersionTwoLoadFailure> => {
+  const { ruleSet, file } = request;
+  const ruleSetRoot = request.sources.ruleSetRoot({ ruleSet, ruleSets: file.ruleSets });
+  return ruleSetRoot.outcome === "failed" ? ruleSetRoot : request.read(ruleSetRoot.value);
+};
+
+const readHeldCatalogues = (
   request: SourcesRequest & { readonly catalogue: SymptomCatalogue },
 ): Result<readonly RuleSetCatalogue[], VersionTwoLoadFailure> => {
   const held = everyOk({
     entries: ruleSetsListed(request),
-    resolve: (ruleSet): Result<readonly RuleSetCatalogue[], VersionTwoLoadFailure> => {
-      if (ruleSet === TOOL_RULE_SET) {
-        return { outcome: "ok", value: [{ ruleSet, catalogue: request.catalogue }] };
-      }
-      const ruleSetRoot = request.sources.ruleSetRoot({ ruleSet, ruleSets: request.file.ruleSets });
-      if (ruleSetRoot.outcome === "failed") {
-        return ruleSetRoot;
-      }
-      const catalogue = request.sources.catalogue({ ruleSetRoot: ruleSetRoot.value, ruleSet });
-      if (catalogue.outcome === "failed") {
-        return catalogue;
-      }
-      return {
-        outcome: "ok",
-        value:
-          catalogue.value.held === "catalogue"
-            ? [{ ruleSet, catalogue: catalogue.value.catalogue }]
-            : [],
-      };
-    },
+    resolve: (ruleSet): Result<readonly RuleSetCatalogue[], VersionTwoLoadFailure> =>
+      ruleSet === TOOL_RULE_SET
+        ? { outcome: "ok", value: [{ ruleSet, catalogue: request.catalogue }] }
+        : readAtRuleSetRoot({
+            ...request,
+            ruleSet,
+            read: (ruleSetRoot): Result<readonly RuleSetCatalogue[], VersionTwoLoadFailure> => {
+              const catalogue = request.sources.catalogue({ ruleSetRoot, ruleSet });
+              if (catalogue.outcome === "failed") {
+                return catalogue;
+              }
+              return {
+                outcome: "ok",
+                value:
+                  catalogue.value.held === "catalogue"
+                    ? [{ ruleSet, catalogue: catalogue.value.catalogue }]
+                    : [],
+              };
+            },
+          }),
   });
   return held.outcome === "failed" ? held : { outcome: "ok", value: held.value.flat() };
+};
+
+const readVocabulary = (request: SourcesRequest): Result<Vocabulary, VersionTwoLoadFailure> => {
+  const chain = everyOk({
+    entries: mapRuleSetsToVocabularyChain({ ruleSets: ruleSetsListed(request) }),
+    resolve: (ruleSet) =>
+      readAtRuleSetRoot({
+        ...request,
+        ruleSet,
+        read: (ruleSetRoot): Result<readonly Term[], VersionTwoLoadFailure> =>
+          request.sources.terms({ ruleSetRoot }),
+      }),
+  });
+  return chain.outcome === "failed"
+    ? chain
+    : { outcome: "ok", value: createVocabulary({ chain: chain.value }) };
 };
 
 const parsedSettingsFile = (
@@ -165,18 +203,25 @@ type NamedSettingsRequest = {
   readonly settingsFormat: Pick<SettingsFileFormat, "fileOf">;
 };
 
-const createSelectedCheck = (
+type PieceRead = {
+  readonly chosen: ChosenCheck;
+  readonly choice: Extract<ChosenCheck["choice"], { readonly state: "run" }>;
+  readonly piece: CheckPiece;
+  readonly settled: SettledCheckSettings;
+};
+
+const readSelectedPiece = (
   request: SourcesRequest & {
     readonly chosen: ChosenCheck;
     readonly readPiece: CheckPieceSource;
     readonly settingsPath: string;
   },
-): Result<readonly SelectedCheck[], SettingsFailure> => {
+): Result<readonly PieceRead[], SettingsFailure> => {
   const { chosen } = request;
-  if (chosen.choice.state !== "run") {
+  const { choice } = chosen;
+  if (choice.state !== "run") {
     return { outcome: "ok", value: [] };
   }
-  const { mechanism, settings, forfeiture } = chosen.choice;
   const names = checkNamesOf({ text: chosen.address.check });
   if (names === undefined) {
     return {
@@ -193,45 +238,58 @@ const createSelectedCheck = (
     ruleSets: request.file.ruleSets,
   });
   if (ruleSetRoot.outcome === "failed") return ruleSetRoot;
-  const piece = request.readPiece({ names, ruleSetRoot: ruleSetRoot.value, mechanism });
+  const piece = request.readPiece({
+    names,
+    ruleSetRoot: ruleSetRoot.value,
+    mechanism: choice.mechanism,
+  });
   if (piece.outcome === "failed") return piece;
   const settled = settledCheckSettings({
-    given: settings,
+    given: choice.settings,
     declarations: piece.value.declarations,
     editions: piece.value.editions,
     checkEditions: request.file.checkEditions,
   });
-  if (settled.outcome === "failed") {
-    return {
-      outcome: "failed",
-      error: { kind: "file-malformed", path: request.settingsPath, detail: settled.error },
-    };
-  }
+  return settled.outcome === "failed"
+    ? {
+        outcome: "failed",
+        error: { kind: "file-malformed", path: request.settingsPath, detail: settled.error },
+      }
+    : { outcome: "ok", value: [{ chosen, choice, piece: piece.value, settled: settled.value }] };
+};
+
+const readVocabularyWhenRead = (
+  request: SourcesRequest & { readonly pieces: readonly PieceRead[] },
+): Result<Vocabulary, VersionTwoLoadFailure> =>
+  request.pieces.some(({ piece }) => piece.vocabulary.length > 0)
+    ? readVocabulary(request)
+    : { outcome: "ok", value: createVocabulary({ chain: [] }) };
+
+const createSelectedCheck = (
+  request: PieceRead & { readonly vocabulary: Vocabulary },
+): SelectedCheck => {
+  const { chosen, choice, piece, settled } = request;
   return {
-    outcome: "ok",
-    value: [
-      {
-        address: chosen.address,
-        check: chosen.check,
-        exceptions: piece.value.exceptions,
-        editions: piece.value.editions,
-        ...(forfeiture === undefined ? {} : { forfeiture }),
-        binding: bindCheck({
-          address: chosen.address.check,
-          ruleSet: chosen.address.ruleSet,
-          engine: mechanism,
-          anchor: piece.value.anchor,
-          pieceRoot: piece.value.pieceRoot,
-          settings: piece.value.settings,
-          forms: piece.value.forms,
-          conventions: piece.value.conventions,
-          scope: piece.value.scope,
-          findingSpecificsFrom: piece.value.findingSpecificsFrom,
-          checkSettings: settled.value.clauseSettings,
-          edition: settled.value.edition,
-        }),
-      },
-    ],
+    address: chosen.address,
+    check: chosen.check,
+    exceptions: piece.exceptions,
+    editions: piece.editions,
+    ...(choice.forfeiture === undefined ? {} : { forfeiture: choice.forfeiture }),
+    binding: bindCheck({
+      address: chosen.address.check,
+      ruleSet: chosen.address.ruleSet,
+      engine: choice.mechanism,
+      anchor: piece.anchor,
+      pieceRoot: piece.pieceRoot,
+      settings: piece.settings,
+      forms: piece.forms,
+      conventions: piece.conventions,
+      vocabularyRead: { vocabulary: request.vocabulary, parts: piece.vocabulary },
+      scope: piece.scope,
+      findingSpecificsFrom: piece.findingSpecificsFrom,
+      checkSettings: settled.clauseSettings,
+      edition: settled.edition,
+    }),
   };
 };
 
@@ -264,7 +322,7 @@ const bindNamedSettings = (
   },
 ): Result<Omit<NamedSettingsReading, "eslintProjectionKind" | "target">, SettingsFailure> => {
   const { file, path } = request;
-  const held = cataloguesHeld({ sources: request.sources, file, catalogue: request.catalogue });
+  const held = readHeldCatalogues({ sources: request.sources, file, catalogue: request.catalogue });
   if (held.outcome === "failed") return held;
   const externalCatalogues = held.value.filter(({ ruleSet }) => ruleSet !== TOOL_RULE_SET);
   const catalogues = held.value;
@@ -282,14 +340,23 @@ const bindNamedSettings = (
     forfeitureOverrides: file.forfeitureOverrides,
   });
   if (choices.outcome === "failed") return choices;
-  const selected = everyOk({
+  const pieces = everyOk({
     entries: choices.value.checks,
-    resolve: (chosen) => createSelectedCheck({ ...request, file, chosen, settingsPath: path }),
+    resolve: (chosen) => readSelectedPiece({ ...request, file, chosen, settingsPath: path }),
   });
-  if (selected.outcome === "failed") return selected;
+  if (pieces.outcome === "failed") return pieces;
+  const vocabulary = readVocabularyWhenRead({
+    sources: request.sources,
+    file,
+    pieces: pieces.value.flat(),
+  });
+  if (vocabulary.outcome === "failed") return vocabulary;
+  const selected = pieces.value
+    .flat()
+    .map((read) => createSelectedCheck({ ...read, vocabulary: vocabulary.value }));
   const notes = mapConventionReadersToSettingsOutcome({
     declared: file.conventions.declared,
-    readers: selected.value.flat().map(({ binding }) => ({
+    readers: selected.map(({ binding }) => ({
       address: binding.address,
       conventions: binding.conventions ?? [],
     })),
@@ -299,7 +366,7 @@ const bindNamedSettings = (
     outcome: "ok",
     value: {
       selection: {
-        selected: selected.value.flat(),
+        selected,
         notRun: choices.value.checks.filter(({ choice }) => choice.state === "not-run"),
         notAdopted: choices.value.checks.filter(({ choice }) => choice.state === "not-adopted"),
         excluded: file.exclude,

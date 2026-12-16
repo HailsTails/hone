@@ -58,16 +58,6 @@
     },
     {
       "answers": "value-outside-its-test#test-body",
-      "file": "delivery/packaging/building/published-package.test.ts",
-      "findings": 3
-    },
-    {
-      "answers": "value-outside-its-test#test-body",
-      "file": "delivery/packaging/catalogue-pages/catalogue-pages.test.ts",
-      "findings": 2
-    },
-    {
-      "answers": "value-outside-its-test#test-body",
       "file": "delivery/packaging/catalogue-pages/principles-page.test.ts",
       "findings": 2
     },
@@ -198,11 +188,6 @@
     },
     {
       "answers": "value-outside-its-test#test-body",
-      "file": "src/application/upgrade/record-answers/named-version-one-engine-pass.test.ts",
-      "findings": 1
-    },
-    {
-      "answers": "value-outside-its-test#test-body",
       "file": "src/application/upgrade/record-answers/record-answers.test.ts",
       "findings": 1
     },
@@ -210,11 +195,6 @@
       "answers": "value-outside-its-test#test-body",
       "file": "src/application/upgrade/record-answers/record-inputs.test.ts",
       "findings": 1
-    },
-    {
-      "answers": "value-outside-its-test#test-body",
-      "file": "src/application/upgrade/record-answers/upgrade-before.test.ts",
-      "findings": 2
     },
     {
       "answers": "value-outside-its-test#test-body",
@@ -389,11 +369,6 @@
     {
       "answers": "value-outside-its-test#test-body",
       "file": "src/infrastructure/content-files/item-folders/item-document.test.ts",
-      "findings": 1
-    },
-    {
-      "answers": "value-outside-its-test#test-body",
-      "file": "src/infrastructure/content-files/item-folders/item-listing.test.ts",
       "findings": 1
     },
     {

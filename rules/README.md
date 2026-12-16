@@ -22,13 +22,14 @@ So no principle or rule leaves a trade-off or a judgement call to the reader. It
 | [Recipe](typescript/recipes/) | A known method that makes a rule hold, with the reason it was chosen. "It's as binding as it's reasoning. The proof of burden is on the deviation to show that the reason it was chosen no longer holds." | Acceptable means of compliance; pattern |
 | [Symptom](typescript/symptoms/) | Something seen in code. Suspect by default. May point at several rules. | Code smell |
 | [Check](typescript/symptoms/) | How a symptom is found. Imperfect by design. | Enforcement; fitness function |
+| [Term](typescript/vocabulary/) | A word the naming checks read, such as a name ending. A team's rule set can add one or replace one of Hone's; replacing a name ending with a plain word drops it. | Ubiquitous language; glossary |
 | [Record](records.md) | A thought-through use, known debt, or a design decision. | Deviation record; ADR |
 
 "Reasons to change" is not on the list. It is the test used to place a boundary and to decide whether two things are one.
 
 ## The language boundary
 
-Principles, cases and rules are cross-language. Recipes, symptoms and checks are written for one language; TypeScript is the one today, under [typescript](typescript/symptoms/).
+Principles, cases and rules are cross-language. Recipes, symptoms, checks and terms are written for one language; TypeScript is the one today, under [typescript](typescript/symptoms/).
 
 Two tests for a rule:
 1. It names no language feature. If it only makes sense because of a quirk of the language, it is a symptom or a recipe for that language.

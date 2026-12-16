@@ -11,7 +11,7 @@ import {
   mapPathsToItemFiles,
   PAGE_EXTENSION,
 } from "../../content-files/item-folders/item-identity.ts";
-import { filesUnder } from "../../content-files/item-folders/item-listing.ts";
+import { listRootItemFiles } from "../../content-files/item-folders/item-listing.ts";
 import {
   mapFactsPageToItemFileTexts,
   mapTextToItemPage,
@@ -84,7 +84,7 @@ export const readItemFactsMoves = (request: ItemFactsSource): Moves => {
   if (request.fileText.exists({ path: itemRoot.data }) === "absent") {
     return { outcome: "ok", value: [] };
   }
-  const listed = filesUnder({ ...request, root: itemRoot.data });
+  const listed = listRootItemFiles({ ...request, root: itemRoot.data });
   if (listed.outcome === "failed") {
     return {
       outcome: "failed",

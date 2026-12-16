@@ -514,6 +514,7 @@ describe("createCatalogueStages", () => {
         }),
         ruleSetRoot: vi.fn<SettingsSources["ruleSetRoot"]>(),
         catalogue: vi.fn<SettingsSources["catalogue"]>(),
+        terms: vi.fn<SettingsSources["terms"]>(),
       }),
     };
     const stages = createCatalogueStages({
@@ -653,6 +654,7 @@ describe("createVersionTwoStages", () => {
       }),
       ruleSetRoot: vi.fn<SettingsSources["ruleSetRoot"]>(),
       catalogue: vi.fn<SettingsSources["catalogue"]>(),
+      terms: vi.fn<SettingsSources["terms"]>(),
     });
     const stages = createVersionTwoStages({
       ports: { ...ports, settingsSourcesOf },

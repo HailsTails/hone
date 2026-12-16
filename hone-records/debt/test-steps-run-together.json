@@ -23,11 +23,6 @@
     },
     {
       "answers": "test-steps-run-together#test-body",
-      "file": "delivery/packaging/building/published-package.test.ts",
-      "findings": 4
-    },
-    {
-      "answers": "test-steps-run-together#test-body",
       "file": "delivery/packaging/type-declarations/typescript-declaration-port.test.ts",
       "findings": 1
     },
@@ -104,11 +99,6 @@
     {
       "answers": "test-steps-run-together#test-body",
       "file": "src/infrastructure/engines/eslint/runner/toolchain/eslint-toolchain.test.ts",
-      "findings": 4
-    },
-    {
-      "answers": "test-steps-run-together#test-body",
-      "file": "src/infrastructure/engines/named-piece.test.ts",
       "findings": 4
     },
     {

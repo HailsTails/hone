@@ -18,6 +18,7 @@ import type {
 import type { PieceSettings } from "../../domain/rule-set/authored-rule-set-types.ts";
 import type { EngineId } from "../../domain/rule-set/identifier-types.ts";
 import { CONVENTION_KEYS, type ConventionKey } from "../../domain/settings/conventions.ts";
+import { VOCABULARY_PARTS, type VocabularyPart } from "../../domain/vocabulary/vocabulary.ts";
 import { editionSchema } from "../content-files/edition.ts";
 import { parsedJson } from "../content-files/parsed-json.ts";
 import { createNamedPieceFolderSegments } from "../content-files/rule-sets/piece-folder.ts";
@@ -46,6 +47,7 @@ export type NamedPiece = PieceClause & {
   readonly settings: PieceSettings;
   readonly forms: Readonly<Record<string, CheckNames>>;
   readonly conventions: readonly ConventionKey[];
+  readonly vocabulary: readonly VocabularyPart[];
   readonly scope?: CheckScope | undefined;
   readonly findingSpecificsFrom?: SpecificEditions | undefined;
   readonly declarationPath: string;
@@ -65,6 +67,7 @@ const implementationSchema = z.strictObject({
   anchor: anchorKindSchema,
   moduleScope: namedPieceModuleScopeSchema,
   conventions: z.array(z.enum(CONVENTION_KEYS)).default([]),
+  vocabulary: z.array(z.enum(VOCABULARY_PARTS)).default([]),
   scope: checkScopeSchema.optional(),
   settings: z.record(z.string(), z.json()),
   forms: z.record(z.string(), namedPieceImplementationSchema).default({}),
@@ -266,6 +269,7 @@ export const readNamedPiece = (
       editions: piece.editions ?? owner.editions,
       forms: owner.forms,
       conventions: owner.conventions,
+      vocabulary: owner.vocabulary,
       scope: owner.scope,
       findingSpecificsFrom: owner.findingSpecificsFrom,
       declarationPath,
@@ -285,6 +289,7 @@ export const mapNamedPieceToCheckPiece = (piece: NamedPiece): CheckPiece => ({
   declarations: piece.declarations,
   editions: piece.editions,
   conventions: piece.conventions,
+  vocabulary: piece.vocabulary,
   scope: piece.scope,
   findingSpecificsFrom: piece.findingSpecificsFrom,
   forms: Object.fromEntries(

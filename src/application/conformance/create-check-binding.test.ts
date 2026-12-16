@@ -24,6 +24,7 @@ describe("createCheckBinding", () => {
         settings: { threshold: 3 },
         forms: { flagged: "scratch-file#scratch-files" },
         conventions: ["layers"],
+        vocabulary: [],
         scope: "tests",
         findingSpecificsFrom: { "target-type": secondEdition.value },
         declarations: {

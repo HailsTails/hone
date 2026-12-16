@@ -2,6 +2,7 @@ import type { EngineBindingsRepository } from "../../../src/application/ports/en
 import type { EngineBindings } from "../../../src/domain/rule-set/engine-bindings.ts";
 import {
   catalogueFileOf,
+  type PlacedItem,
   readFormsOfCheckItems,
 } from "../../../src/infrastructure/content-files/item-folders/item-document.ts";
 import {
@@ -31,6 +32,7 @@ import { principlesPageOf } from "./principles-page.ts";
 import { recipesPageOf } from "./recipes-page.ts";
 import { rulesPageOf } from "./rules-page.ts";
 import { symptomsPageOf } from "./symptoms-page.ts";
+import { createVocabularyPage, type PagedTerm } from "./vocabulary-page.ts";
 
 type SourceFile = { readonly path: string; readonly text: string };
 
@@ -120,6 +122,11 @@ const namesIn = (request: { readonly files: readonly SourceFile[] }): Rendered<V
   return document.outcome === "failed" ? document : versionOneNamesOf({ document: document.value });
 };
 
+const mapPlacedItemToPagedTerms = (placed: PlacedItem): readonly PagedTerm[] =>
+  placed.item.kind === "term"
+    ? [{ name: placed.name, title: placed.title, facts: placed.item.facts }]
+    : [];
+
 const bindingsOf = (request: {
   readonly file: CatalogueFile;
   readonly engineBindings: EngineBindingsRepository;
@@ -195,6 +202,7 @@ export const createCataloguePages = (request: {
           recipesPageOf(source),
           symptoms.value,
           checksPageOf({ ...source, bindings: bindings.value }),
+          createVocabularyPage({ ...source, terms: placed.flatMap(mapPlacedItemToPagedTerms) }),
         ],
       };
 };

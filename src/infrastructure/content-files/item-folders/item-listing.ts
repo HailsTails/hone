@@ -64,9 +64,12 @@ const listedWithin = (request: Within): Listed => {
     : joinedLists(entries.value.map((entry) => listedEntry({ ...request, entry })));
 };
 
-export const filesUnder = (request: Listing): Listed => {
-  const listed = listedWithin({ ...request, within: [] });
+export const listItemFiles = (request: Within): Listed => {
+  const listed = listedWithin(request);
   return listed.outcome === "failed"
     ? listed
     : { outcome: "ok", value: [...listed.value].sort(byCodePoint) };
 };
+
+export const listRootItemFiles = (request: Listing): Listed =>
+  listItemFiles({ ...request, within: [] });
