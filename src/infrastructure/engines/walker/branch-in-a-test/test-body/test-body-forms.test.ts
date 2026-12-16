@@ -279,6 +279,42 @@ const EXPRESSION_FORMS = [
     edition: "4",
     form: "a-call-passed-to-expect",
   },
+  {
+    name: "a property read of a call passed to expect",
+    source: "expect(schema.safeParse(input).success);",
+    edition: "4",
+    form: "a-call-passed-to-expect",
+  },
+  {
+    name: "a mocked double's calls passed to expect",
+    source: "expect(vi.mocked(port.read).mock.calls);",
+    edition: "4",
+    form: "a-call-passed-to-expect",
+  },
+  {
+    name: "a mocked double's calls inside an object passed to expect",
+    source: "expect({ reads: vi.mocked(port.read).mock.calls });",
+    edition: "4",
+    form: "a-call-passed-to-expect",
+  },
+  {
+    name: "an element of a call's result passed to expect",
+    source: "expect(readRows(table)[0]);",
+    edition: "4",
+    form: "a-call-passed-to-expect",
+  },
+  {
+    name: "a call inside a template passed to expect",
+    source: "expect(`total ${read()}`);",
+    edition: "4",
+    form: "a-call-passed-to-expect",
+  },
+  {
+    name: "a call inside a sum passed to expect",
+    source: "expect(base + read());",
+    edition: "4",
+    form: "a-call-passed-to-expect",
+  },
 ];
 
 const PLAIN_EXPRESSIONS = [
@@ -296,6 +332,10 @@ const PLAIN_EXPRESSIONS = [
   { name: "an array of names passed to expect", source: "expect([first, second]);" },
   { name: "an object of names passed to expect", source: "expect({ id, calls: spy.mock.calls });" },
   { name: "a function inside an object passed to expect", source: "expect({ act: () => act() });" },
+  {
+    name: "a function under a property read passed to expect",
+    source: "expect({ act: () => act() }.act);",
+  },
 ];
 
 const CALL_PASSED_TO_EXPECT_REMEDY = {
