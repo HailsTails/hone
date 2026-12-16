@@ -23,6 +23,7 @@ import type {
   RecordPlace,
   RecordsDocument,
 } from "../../domain/records/hone-records/hone-record.ts";
+import { mapPlacedRecordsToDebtHolding } from "../../domain/records/hone-records/placed-debt.ts";
 import type {
   RecordAddition,
   RecordRecount,
@@ -309,7 +310,7 @@ const listDebtFindings = (request: {
 }): readonly CheckFinding[] => [
   ...request.report.findings,
   ...mapAnsweredToObservedDebt({ answered: request.report.answered }).flatMap(({ finding, by }) =>
-    by.some(({ record }) => record.kind === "debt") ? [] : [finding],
+    mapPlacedRecordsToDebtHolding(by) === "holds-debt" ? [] : [finding],
   ),
 ];
 

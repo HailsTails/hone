@@ -293,16 +293,6 @@
     },
     {
       "answers": "value-outside-its-test#test-body",
-      "file": "src/domain/records/answering/landing-escapes.test.ts",
-      "findings": 1
-    },
-    {
-      "answers": "value-outside-its-test#test-body",
-      "file": "src/domain/records/debt/debt-effects.test.ts",
-      "findings": 5
-    },
-    {
-      "answers": "value-outside-its-test#test-body",
       "file": "src/domain/records/debt/debt-sites.test.ts",
       "findings": 1
     },
@@ -339,11 +329,6 @@
     {
       "answers": "value-outside-its-test#test-body",
       "file": "src/domain/records/measurement/measured-at.test.ts",
-      "findings": 1
-    },
-    {
-      "answers": "value-outside-its-test#test-body",
-      "file": "src/domain/records/measurement/records-unmeasured.test.ts",
       "findings": 1
     },
     {

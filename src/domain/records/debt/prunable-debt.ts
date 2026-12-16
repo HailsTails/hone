@@ -1,23 +1,21 @@
 import type { RunReport } from "../../report/run-report.ts";
 import type { StaleReason } from "../answering/answering.ts";
 import { codePointOrder } from "../code-point-order.ts";
-import type { Debt, PlacedRecord, RecordPlace } from "../hone-records/hone-record.ts";
+import type { PlacedRecord } from "../hone-records/hone-record.ts";
+import { mapPlacedRecordsToDebts, type PlacedDebt } from "../hone-records/placed-debt.ts";
 
 export type PrunedReason = "paid" | "forfeited" | StaleReason;
 
-export type PrunableDebt = {
-  readonly place: RecordPlace;
-  readonly debt: Debt;
-  readonly reason: PrunedReason;
-};
+export type PrunableDebt = PlacedDebt & { readonly reason: PrunedReason };
 
 const reasoned = (request: {
   readonly placed: readonly PlacedRecord[];
   readonly reason: PrunedReason;
 }): readonly PrunableDebt[] =>
-  request.placed.flatMap(({ place, record }) =>
-    record.kind === "debt" ? [{ place, debt: record, reason: request.reason }] : [],
-  );
+  mapPlacedRecordsToDebts(request.placed).map((placedDebt) => ({
+    ...placedDebt,
+    reason: request.reason,
+  }));
 
 const placeOrder = (request: {
   readonly left: PrunableDebt;

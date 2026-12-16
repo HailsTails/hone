@@ -7,7 +7,7 @@ import { createRepoPath } from "../../repository/repo-path.ts";
 import { createRuleSetName } from "../../rule-set/create-rule-set-name.ts";
 import type { BoundCheckMeasurement } from "../../runner/check-observations.ts";
 import { everyOk } from "../../settings/every-ok.ts";
-import type { Debt } from "../hone-records/hone-record.ts";
+import type { Debt, Deviation } from "../hone-records/hone-record.ts";
 import { compareDebt } from "./debt-comparison.ts";
 import { createFindingCounts } from "./finding-counts.ts";
 
@@ -81,6 +81,38 @@ it("holds the same number of findings with no anchor identity", () => {
   });
   const linesShifted = { ...orderLoop, anchor: { line: 20, column: 0 } };
   const request = { ...measuredInput, findings: [orderLoop, linesShifted] };
+
+  const compared = compareWithoutAllowances(request);
+
+  expect(compared).toEqual({ revision: "5e1f00d5e1f00d5e1f00d5e1f00d5e1f00d5e1f0", issues: [] });
+});
+
+it("leaves a record that is not debt out of the comparison, at landing and at head", () => {
+  const landingRevisionCommit = createCommit("5e1f00d5e1f00d5e1f00d5e1f00d5e1f00d5e1f0");
+  assert(landingRevisionCommit.outcome === "ok");
+  const paths = everyOk({ entries: [ORDER, RECEIPT, LEDGER] as const, resolve: createRepoPath });
+  assert(paths.outcome === "ok");
+  const [order, receipt, ledger] = paths.value;
+  const measuredInput = createMeasuredInput({
+    landing: landingRevisionCommit.value,
+    order,
+    receipt,
+    ledger,
+  });
+  const deviation: Deviation = {
+    kind: "deviation",
+    recipe: { ruleSet: "hone", name: "loop-keyword" },
+    file: order,
+    reasonFails: "a",
+    evidence: "b",
+    ruleHolds: "c",
+  };
+  const placedDeviation = { place: { file: ledger, index: 1 }, record: deviation };
+  const request = {
+    ...measuredInput,
+    base: { measured: "yes", placements: [...measuredInput.records, placedDeviation] },
+    records: [...measuredInput.records, placedDeviation],
+  } satisfies Parameters<typeof compareWithoutAllowances>[0];
 
   const compared = compareWithoutAllowances(request);
 

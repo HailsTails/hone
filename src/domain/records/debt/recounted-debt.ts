@@ -6,21 +6,14 @@ import { mapDebtToCountedPlace } from "../answering/check-totals.ts";
 import type { DebtCount } from "../answering/debt-counts.ts";
 import { mapPairToKey } from "../answering/finding-counts.ts";
 import type { Debt, RecordPlace, WrittenCount } from "../hone-records/hone-record.ts";
+import type { PlacedDebt } from "../hone-records/placed-debt.ts";
 
 export type CheckFindings = WrittenCount & { readonly check: CheckAddressText };
 
 export type RecountedDebt =
-  | (WrittenCount & { readonly place: RecordPlace; readonly debt: Debt })
-  | (WrittenCount & {
-      readonly place: RecordPlace;
-      readonly debt: Debt;
-      readonly raisedFrom: number;
-    })
-  | {
-      readonly place: RecordPlace;
-      readonly debt: Debt;
-      readonly checks: readonly CheckFindings[];
-    };
+  | (PlacedDebt & WrittenCount)
+  | (PlacedDebt & WrittenCount & { readonly raisedFrom: number })
+  | (PlacedDebt & { readonly checks: readonly CheckFindings[] });
 
 const mapDebtToTouch = (request: {
   readonly touched: TouchedSet;
