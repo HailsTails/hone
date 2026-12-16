@@ -59,6 +59,30 @@
       "fileName": "src/order.ts",
       "source": "export function itemAt(index: number): number {\n  return index;\n}\n",
       "expectedLines": [1]
+    },
+    {
+      "name": "declared function",
+      "fileName": "src/order.ts",
+      "source": "export declare function totalOf(prices: readonly number[]): number;\n",
+      "expectedLines": [1]
+    },
+    {
+      "name": "class field holding an arrow function",
+      "fileName": "src/order.ts",
+      "source": "export class Order {\n  readonly totalOf = (): number => 1;\n}\n",
+      "expectedLines": [2]
+    },
+    {
+      "name": "abstract method",
+      "fileName": "src/order.ts",
+      "source": "export abstract class Order {\n  abstract totalOf(): number;\n}\n",
+      "expectedLines": [2]
+    },
+    {
+      "name": "jest double",
+      "fileName": "src/order.test.ts",
+      "source": "import { jest } from \"@jest/globals\";\n\nexport const priceFor = jest.fn(() => 1);\n",
+      "expectedLines": [3]
     }
   ],
   "allow": [
@@ -126,6 +150,18 @@
       "name": "a destructured binding named by its property",
       "fileName": "src/order.ts",
       "source": "export const readTotal = (order: { readonly totalOf: number }): number => {\n  const { totalOf } = order;\n  return totalOf;\n};\n",
+      "expectedLines": []
+    },
+    {
+      "name": "a call to a method named fn",
+      "fileName": "src/order.ts",
+      "source": "const table = { fn: (build: () => number): number => build() };\n\nexport const rowsFor = table.fn(() => 1);\n",
+      "expectedLines": []
+    },
+    {
+      "name": "a double handed to a call",
+      "fileName": "src/order.test.ts",
+      "source": "import { vi } from \"vitest\";\n\nconst helpers = { mockRow: (row: unknown): unknown => row };\n\nexport const totalFor = helpers.mockRow(vi.fn());\n",
       "expectedLines": []
     }
   ]

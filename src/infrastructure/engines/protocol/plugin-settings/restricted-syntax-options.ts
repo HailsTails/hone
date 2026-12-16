@@ -16,7 +16,7 @@ const CALLABLE_NAMES = [
   `PropertyDefinition[value.type=${FUNCTION_VALUE}] > Identifier.key`,
   `VariableDeclarator:not([id.typeAnnotation]) > ObjectExpression.init > Property[value.type=${FUNCTION_VALUE}] > Identifier.key`,
   `VariableDeclarator[init.type=${FUNCTION_VALUE}] > Identifier.id`,
-  `VariableDeclarator[init.type="CallExpression"][init.callee.property.name=/^(?:fn|mock[A-Za-z]*)$/]:has(${DOUBLE_FACTORY_CALL}) > Identifier.id`,
+  `VariableDeclarator[init.type="CallExpression"][init.callee.property.name=/^(?:fn|mock[A-Za-z]*)$/]:has(:matches(CallExpression.init, MemberExpression > CallExpression.object)${DOUBLE_FACTORY_CALL}) > Identifier.id`,
 ].join(", ");
 
 const mapSparedNameToLookbehind = (request: {
