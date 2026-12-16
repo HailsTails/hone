@@ -1,8 +1,10 @@
 import type {
+  NameEndingOptions,
   NamingOptions,
   StaticMembersOptions,
 } from "../../../../domain/rule-set/check-options.ts";
 import type { JsonValue } from "../../../../domain/settings/json-values/json-value.ts";
+import type { NameEnding } from "../../../../domain/vocabulary/vocabulary.ts";
 
 const namingExceptions: Readonly<Record<NamingOptions["exceptions"][number], JsonValue>> = {
   "quoted-members": {
@@ -88,3 +90,23 @@ export const typescriptEslintClassOptions = (
     allowWithDecorator: options.allowedClassKinds.includes("has-decorator"),
   },
 ];
+
+const mapNameEndingToPattern = (ending: NameEnding): string =>
+  ending.notEndingIn
+    .filter((name) => name.endsWith(ending.word))
+    .map((name) => `(?<!${name.slice(0, -ending.word.length)})`)
+    .join("")
+    .concat(ending.word);
+
+export const mapNameEndingsToRuleOptions = (options: NameEndingOptions): readonly JsonValue[] => {
+  const endings = options.endings.map(mapNameEndingToPattern).join("|");
+  const regex = endings === "" ? "(?!)" : `[a-z0-9](?:${endings})$`;
+  return [
+    { selector: "variable", modifiers: ["destructured"], format: null },
+    ...["function", "variable"].map((selector) => ({
+      selector,
+      format: null,
+      custom: { regex, match: false },
+    })),
+  ];
+};

@@ -69,7 +69,7 @@ import {
   eslintRuleIdsOf,
 } from "../hone-plugin/check-rule-id.ts";
 import type { ChecksPlugin } from "../hone-plugin/checks-plugin.ts";
-import { honePluginAt, honePluginFailureText } from "../hone-plugin/hone-plugin.ts";
+import { createHonePlugin, honePluginFailureText } from "../hone-plugin/hone-plugin.ts";
 import { createNamedLintedFindings } from "../lint-findings/checks-lint-findings.ts";
 import {
   MISNAMED_DISABLE_RULE,
@@ -148,7 +148,7 @@ type MeasuredRun = Outcome<ProjectedRunMeasurement>;
 
 export type EslintChecksRunner = NamedChecksRunner<NamedEslintRunRequest>;
 
-const measurementOf = (request: {
+const createMeasurement = (request: {
   readonly result: Outcome<NamedChecksRunReport>;
   readonly unappliedSlices?: readonly RepoPath[];
 }): MeasuredRun =>
@@ -194,7 +194,9 @@ const toolFailed = (request: {
   error: { kind: "tool-failed", detail: request.detail },
 });
 
-const projectionFailureOf = (request: { readonly failure: ProjectionFailure }): RunnerFailure => {
+const createProjectionFailure = (request: {
+  readonly failure: ProjectionFailure;
+}): RunnerFailure => {
   const { failure } = request;
   switch (failure.kind) {
     case "piece-invalid":
@@ -207,12 +209,12 @@ const projectionFailureOf = (request: { readonly failure: ProjectionFailure }): 
   }
 };
 
-const toolChecksOf = (request: {
+const listToolChecks = (request: {
   readonly run: Pick<NamedEngineRunRequest, "checks">;
 }): readonly EngineCheck[] =>
   (request.run.checks ?? []).filter(({ symptom }) => symptom.ruleSet === TOOL_RULE_SET);
 
-const versionOneRuleIdsOf = (
+const listVersionOneRuleIds = (
   request: Pick<NamedEngineRunRequest, "bindings">,
 ): readonly VersionOneRuleId[] => {
   const namesByOldRule = Map.groupBy(
@@ -238,7 +240,7 @@ const versionOneRuleIdsOf = (
   }));
 };
 
-const lookupRequestOf = (request: {
+const createLookupRequest = (request: {
   readonly run: NamedEngineRunRequest;
   readonly platform: EslintPlatformPorts;
 }) => ({
@@ -248,16 +250,16 @@ const lookupRequestOf = (request: {
   trackedPaths: request.run.trackedPaths,
 });
 
-const lookupOf = (request: {
+const createLookup = (request: {
   readonly run: NamedEngineRunRequest;
   readonly platform: EslintPlatformPorts;
 }): EslintConfigLookup =>
   configLookupDeclaring({
-    ...lookupRequestOf(request),
+    ...createLookupRequest(request),
     declared: request.run.declaredConfigLookup,
   });
 
-const slicesOver = (request: {
+const mapChecksToSlices = (request: {
   readonly run: NamedEngineRunRequest;
   readonly lookup: EslintConfigLookup;
   readonly configuration: RepoPath;
@@ -270,7 +272,7 @@ const slicesOver = (request: {
     configuration: request.configuration,
   });
 
-const queryInstanceOf = (request: {
+const createTeamQueryInstance = (request: {
   readonly run: NamedEngineRunRequest;
   readonly platform: EslintPlatformPorts;
   readonly ports: ChecksRunnerPorts;
@@ -278,7 +280,7 @@ const queryInstanceOf = (request: {
   readonly settingsFile: string;
 }): Result<QueryInstance, RunnerFailure> => {
   const lookup = teamConfigLookupFor({
-    ...lookupRequestOf(request),
+    ...createLookupRequest(request),
     lookup: request.lookup,
     settingsFile: request.settingsFile,
   });
@@ -322,8 +324,8 @@ const builtPlugin = async (request: {
   readonly platform: EslintPlatformPorts;
   readonly reusedRules: ReusedRulePort;
 }): Promise<Result<LoadedEslintPlugin, RunnerFailure>> => {
-  const plugin = await honePluginAt({
-    checks: toolChecksOf({ run: request.run }),
+  const plugin = await createHonePlugin({
+    checks: listToolChecks({ run: request.run }),
     installRoot: request.run.installRoot,
     fileText: request.platform.fileText,
     path: request.platform.path,
@@ -342,7 +344,7 @@ type ModuleSource = Extract<PluginSource, { readonly module: string }>;
 
 type ReusedSource = Extract<PluginSource, { readonly reuses: unknown }>;
 
-const pluginSourcesOf = (request: {
+const createPluginSources = (request: {
   readonly projected: readonly ProjectedCheck[];
   readonly ports: Pick<ChecksRunnerPorts, "path">;
 }): Result<readonly NamespaceSources<PluginSource>[], RunnerFailure> => {
@@ -361,23 +363,23 @@ const pluginSourcesOf = (request: {
     outcome: "ok",
     value: mapRulesToNamespaceSources({
       rules,
-      mapSourceToKey: (plugin) => pluginOriginOf({ ...request, plugin }),
+      mapSourceToKey: (plugin) => createPluginOrigin({ ...request, plugin }),
     }).toSorted((left, right) => left.namespace.localeCompare(right.namespace, "en")),
   };
 };
 
-const modulePathOf = (request: {
+const createModulePath = (request: {
   readonly ports: Pick<ChecksRunnerPorts, "path">;
   readonly plugin: ModuleSource;
 }): string =>
   request.ports.path.join({ segments: [request.plugin.pieceRoot, request.plugin.module] });
 
-const pluginOriginOf = (request: {
+const createPluginOrigin = (request: {
   readonly ports: Pick<ChecksRunnerPorts, "path">;
   readonly plugin: PluginSource;
 }): string => {
   const { plugin } = request;
-  return "reuses" in plugin ? plugin.reuses : modulePathOf({ ...request, plugin });
+  return "reuses" in plugin ? plugin.reuses : createModulePath({ ...request, plugin });
 };
 
 const createReusedPlugin = (request: {
@@ -413,7 +415,7 @@ const loadPluginSource = async (request: {
   if ("reuses" in plugin) {
     return createReusedPlugin({ plugin, rules: request.rules, reusedRules: request.reusedRules });
   }
-  const path = modulePathOf({ ...request, plugin });
+  const path = createModulePath({ ...request, plugin });
   const parsed = parsedPluginOf({ loaded: await request.platform.modules.load({ path }) });
   return parsed.outcome === "failed"
     ? toolFailed({
@@ -422,13 +424,13 @@ const loadPluginSource = async (request: {
     : { outcome: "ok", value: [parsed.value] };
 };
 
-const externalPluginsOf = async (request: {
+const readExternalPlugins = async (request: {
   readonly projected: readonly ProjectedCheck[];
   readonly platform: EslintPlatformPorts;
   readonly ports: ChecksRunnerPorts;
   readonly reusedRules: ReusedRulePort;
 }): Promise<Result<readonly (readonly [string, LoadedEslintPlugin])[], RunnerFailure>> => {
-  const sources = pluginSourcesOf(request);
+  const sources = createPluginSources(request);
   if (sources.outcome === "failed") return sources;
   return gatheredOutcomes({
     outcomes: await Promise.all(
@@ -537,7 +539,7 @@ const createSourceSpecifier = (
   const imported = createSourceImport(request);
   if (imported.placement === "importable") return { outcome: "ok", value: [imported.specifier] };
   return toolFailed({
-    detail: `the ${request.namespace} plugin source ${pluginOriginOf({ ports: request.ports, plugin: request.source })} cannot be imported from ${request.importingDirectory}`,
+    detail: `the ${request.namespace} plugin source ${createPluginOrigin({ ports: request.ports, plugin: request.source })} cannot be imported from ${request.importingDirectory}`,
   });
 };
 
@@ -555,7 +557,7 @@ const createProjectedPlugin = (
 const createProjectedPlugins = (
   request: SliceImporting & { readonly projected: readonly ProjectedCheck[] },
 ): Result<readonly ProjectedPlugin[], RunnerFailure> => {
-  const sources = pluginSourcesOf(request);
+  const sources = createPluginSources(request);
   if (sources.outcome === "failed") return sources;
   return gatheredOutcomes({
     outcomes: sources.value.map((plugin) => createProjectedPlugin({ ...request, plugin })),
@@ -689,7 +691,7 @@ const createExpectedFiles = (request: SliceRequest): Result<ExpectedFiles, Runne
       };
 };
 
-const sliceStateOf = (request: {
+const createSliceState = (request: {
   readonly states: ProjectionStates;
   readonly expected: ProjectedFile;
 }): Result<GeneratedState, RunnerFailure> => {
@@ -702,11 +704,11 @@ const sliceStateOf = (request: {
       };
 };
 
-const packageProblemOf = (request: {
+const createPackageProblem = (request: {
   readonly states: ProjectionStates;
   readonly expected: ProjectedFile;
 }): Result<readonly ChecksSliceProblem[], RunnerFailure> => {
-  const state = sliceStateOf(request);
+  const state = createSliceState(request);
   if (state.outcome === "failed") {
     return state;
   }
@@ -733,13 +735,13 @@ const readCurrentProjectionStatus = (
   if (states.outcome === "failed") {
     return states;
   }
-  const rootState = sliceStateOf({ states: states.value, expected: root });
+  const rootState = createSliceState({ states: states.value, expected: root });
   if (rootState.outcome === "failed") {
     return rootState;
   }
   const problems = gatheredOutcomes({
     outcomes: [checks, ...packages, ...declarations].map((file) =>
-      packageProblemOf({ states: states.value, expected: file }),
+      createPackageProblem({ states: states.value, expected: file }),
     ),
   });
   if (problems.outcome === "failed") return problems;
@@ -1026,7 +1028,7 @@ const createJudgedReport = async (
 
 const createQueriedRun = async (request: QueriedRunRequest): Promise<MeasuredRun> => {
   const { settingsFile } = request.names;
-  const query = queryInstanceOf({ ...request, settingsFile });
+  const query = createTeamQueryInstance({ ...request, settingsFile });
   if (query.outcome === "failed") {
     return query;
   }
@@ -1063,7 +1065,7 @@ const createQueriedRun = async (request: QueriedRunRequest): Promise<MeasuredRun
     settingsFile,
     lookup: request.lookup,
   });
-  return measurementOf({
+  return createMeasurement({
     result: {
       outcome: "ok",
       value: restrictReportToReach({
@@ -1131,7 +1133,7 @@ const loadPlugins = async (
   if (reusedRules.outcome === "failed") return reusedRules;
   const plugin = await builtPlugin({ ...request, reusedRules: reusedRules.value });
   if (plugin.outcome === "failed") return plugin;
-  const external = await externalPluginsOf({ ...request, reusedRules: reusedRules.value });
+  const external = await readExternalPlugins({ ...request, reusedRules: reusedRules.value });
   return external.outcome === "failed"
     ? external
     : {
@@ -1148,23 +1150,25 @@ const projectedRun = async (request: ProjectedRunRequest): Promise<MeasuredRun> 
   const checks = run.checks ?? [];
   const projected = createProjectedNamedChecks({ checks, bindings: run.bindings });
   if (projected.outcome === "failed") {
-    return { outcome: "failed", error: projectionFailureOf({ failure: projected.error }) };
+    return { outcome: "failed", error: createProjectionFailure({ failure: projected.error }) };
   }
   const selected = createSelectedNamedChecks({ checks, projected: projected.value });
   if (selected.outcome === "failed" || selected.value.length === 0) {
     return selected.outcome === "failed"
       ? selected
-      : measurementOf({ result: reportAs({ projection: { projection: "current" }, slices: [] }) });
+      : createMeasurement({
+          result: reportAs({ projection: { projection: "current" }, slices: [] }),
+        });
   }
-  const lookup = lookupOf(request);
-  const slices = slicesOver({ run, lookup, configuration: request.names.configuration });
+  const lookup = createLookup(request);
+  const slices = mapChecksToSlices({ run, lookup, configuration: request.names.configuration });
   const read = readProjectionStatus({ ...request, projected: projected.value, slices });
   if (read.outcome === "failed") {
     return read;
   }
   const status = read.value;
   if (status.projection === "missing" || status.slices.some((slice) => slice.state === "missing")) {
-    return measurementOf({
+    return createMeasurement({
       result: reportAs({
         ...status,
         projection: reportProjection({ ...status, judged: undefined }),
@@ -1172,7 +1176,7 @@ const projectedRun = async (request: ProjectedRunRequest): Promise<MeasuredRun> 
     });
   }
   const checkRuleIds = [
-    ...eslintRuleIdsOf({ checks: toolChecksOf({ run }) }),
+    ...eslintRuleIdsOf({ checks: listToolChecks({ run }) }),
     ...selected.value.map(({ ruleId }) => ruleId),
   ];
   const plugins = await loadPlugins({ ...request, projected: projected.value, checkRuleIds });
@@ -1183,7 +1187,7 @@ const projectedRun = async (request: ProjectedRunRequest): Promise<MeasuredRun> 
     selected: selected.value,
     checkRuleIds,
     plugins: plugins.value,
-    versionOneRuleIds: versionOneRuleIdsOf(run),
+    versionOneRuleIds: listVersionOneRuleIds(run),
     status,
     lookup,
   });
@@ -1200,7 +1204,7 @@ const createProjectedFiles = (request: {
     bindings: request.run.bindings,
   });
   if (projected.outcome === "failed") {
-    return { outcome: "failed", error: projectionFailureOf({ failure: projected.error }) };
+    return { outcome: "failed", error: createProjectionFailure({ failure: projected.error }) };
   }
   const selected = createSelectedNamedChecks({
     checks: request.run.checks ?? [],
@@ -1209,9 +1213,9 @@ const createProjectedFiles = (request: {
   if (selected.outcome === "failed" || selected.value.length === 0) {
     return selected.outcome === "failed" ? selected : { outcome: "ok", value: [] };
   }
-  const slices = slicesOver({
+  const slices = mapChecksToSlices({
     run: request.run,
-    lookup: lookupOf(request),
+    lookup: createLookup(request),
     configuration: mapKindToChecksProjectionOutputs({
       kind: request.run.projectionKind,
       files: request.projectionFiles,

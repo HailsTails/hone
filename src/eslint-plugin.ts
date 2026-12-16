@@ -1,6 +1,6 @@
 import { createEslintPlugin } from "./composition/eslint-plugin-build.ts";
 import { TOOL_IDENTITY } from "./domain/rule-set/tool-identity.ts";
-import { createPluginAt } from "./infrastructure/engines/eslint/runner/hone-plugin/plugin-build.ts";
+import { createInstalledPlugin } from "./infrastructure/engines/eslint/runner/hone-plugin/plugin-build.ts";
 import { createDefaultDirectoryPort } from "./infrastructure/node/file-system/file-system-port.ts";
 import { createDefaultFileTextPort } from "./infrastructure/node/file-system/file-text-port.ts";
 import { createDefaultModuleLoaderPort } from "./infrastructure/node/modules/module-loader-port.ts";
@@ -23,7 +23,7 @@ const built = await createEslintPlugin({
   fileText: createDefaultFileTextPort({}),
   directory: createDefaultDirectoryPort({}),
   modules: createDefaultModuleLoaderPort({}),
-  buildPlugin: createPluginAt,
+  buildPlugin: createInstalledPlugin,
 });
 
 if (built.outcome === "failed") {

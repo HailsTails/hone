@@ -16,11 +16,13 @@ describe("resolveCheckOptions", () => {
       ruleSet: TOOL_RULE_SET,
       address: "test-switched-off#skipped-tests",
       edition: first.value,
+      vocabulary: {},
     });
     const later = resolveCheckOptions({
       ruleSet: TOOL_RULE_SET,
       address: "test-switched-off#skipped-tests",
       edition: twelfth.value,
+      vocabulary: {},
     });
 
     expect(early).toEqual({
@@ -44,6 +46,7 @@ describe("resolveCheckOptions", () => {
       ruleSet,
       address: "positional-parameters#parameter-count",
       edition: edition.value,
+      vocabulary: {},
     });
 
     expect(options).toEqual({ ruleSet, checkOptions: { kind: "piece" } });
@@ -58,6 +61,7 @@ describe("resolveCheckOptions", () => {
       ruleSet: TOOL_RULE_SET,
       address,
       edition: edition.value,
+      vocabulary: {},
     });
 
     expect(options).toEqual({
@@ -75,8 +79,44 @@ describe("resolveCheckOptions", () => {
       ruleSet: TOOL_RULE_SET,
       address,
       edition: edition.value,
+      vocabulary: {},
     });
 
     expect(options).toEqual({ ruleSet: TOOL_RULE_SET, checkOptions: { kind: "none" } });
+  });
+
+  it("builds a name-ending check's options from the name endings it was handed", () => {
+    const first = createEdition("1");
+    assert(first.outcome === "ok");
+    const endings = [{ word: "Over", notEndingIn: ["CarriedOver"] }];
+
+    const resolved = resolveCheckOptions({
+      ruleSet: TOOL_RULE_SET,
+      address: "name-off-the-vocabulary#name-ending",
+      edition: first.value,
+      vocabulary: { nameEndings: endings },
+    });
+
+    expect(resolved).toEqual({
+      ruleSet: TOOL_RULE_SET,
+      checkOptions: { kind: "name-endings", endings },
+    });
+  });
+
+  it("gives a name-ending check no endings when it was handed none", () => {
+    const first = createEdition("1");
+    assert(first.outcome === "ok");
+
+    const resolved = resolveCheckOptions({
+      ruleSet: TOOL_RULE_SET,
+      address: "name-off-the-vocabulary#name-ending",
+      edition: first.value,
+      vocabulary: {},
+    });
+
+    expect(resolved).toEqual({
+      ruleSet: TOOL_RULE_SET,
+      checkOptions: { kind: "name-endings", endings: [] },
+    });
   });
 });

@@ -8,6 +8,7 @@ import { TOOL_RULE_SET } from "../domain/rule-set/clause-address.ts";
 import { absolutePathSchema } from "../infrastructure/content-files/absolute-path.ts";
 import { createNamedCheckExamplesRepository } from "../infrastructure/content-files/rule-sets/named-check-examples.ts";
 import { readBoundCatalogue } from "../infrastructure/content-files/symptom-catalogues/bound-catalogue.ts";
+import { readVocabularyTerms } from "../infrastructure/content-files/vocabulary/read-vocabulary-terms.ts";
 import { namedChecksRunnerModuleSchema } from "../infrastructure/engines/protocol/checks/checks-runner-module-schema.ts";
 import { namedCheckConformance } from "../infrastructure/engines/protocol/conformance.ts";
 import { toolchainBoundNamedChecksRunner } from "../infrastructure/engines/protocol/toolchain/toolchain-bound-runner.ts";
@@ -143,6 +144,13 @@ describe("the shipped walker runner conforms to its named examples", () => {
           fileText: createDefaultFileTextPort({}),
           path,
         }),
+        terms: (request) =>
+          readVocabularyTerms({
+            fileText: createDefaultFileTextPort({}),
+            directory: createDefaultDirectoryPort({}),
+            path,
+            ...request,
+          }),
         loadFailureDetail,
         enginePort: {
           load: vi
@@ -190,6 +198,13 @@ describe("the shipped walker runner conforms to its named examples on TypeScript
           fileText: createDefaultFileTextPort({}),
           path,
         }),
+        terms: (request) =>
+          readVocabularyTerms({
+            fileText: createDefaultFileTextPort({}),
+            directory: createDefaultDirectoryPort({}),
+            path,
+            ...request,
+          }),
         loadFailureDetail,
         enginePort: {
           load: vi

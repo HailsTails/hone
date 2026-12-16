@@ -1,0 +1,15 @@
+{
+  "version": 2,
+  "anchor": {
+    "kind": "keyword",
+    "keyword": "identifier"
+  },
+  "vocabulary": ["nameEndings"],
+  "settings": {
+    "rule": "name-ending"
+  },
+  "implementation": {
+    "symptom": "name-off-its-casing",
+    "check": "naming-convention"
+  }
+}

@@ -1,0 +1,72 @@
+{
+  "flag": [
+    {
+      "name": "function named for its input",
+      "fileName": "src/order.ts",
+      "source": "export function totalOf(prices: readonly number[]): number {\n  return prices.length;\n}\n",
+      "expectedLines": [1]
+    },
+    {
+      "name": "arrow function bound to a name ending in From",
+      "fileName": "src/order.ts",
+      "source": "export const orderFrom = (text: string): string => text;\n",
+      "expectedLines": [1]
+    },
+    {
+      "name": "variable ending in For",
+      "fileName": "src/order.ts",
+      "source": "export const discountFor = 2;\n",
+      "expectedLines": [1]
+    },
+    {
+      "name": "name ending in Over",
+      "fileName": "src/order.ts",
+      "source": "export function sumOver(prices: readonly number[]): number {\n  return prices.length;\n}\n",
+      "expectedLines": [1]
+    },
+    {
+      "name": "name ending in At",
+      "fileName": "src/order.ts",
+      "source": "export function itemAt(index: number): number {\n  return index;\n}\n",
+      "expectedLines": [1]
+    }
+  ],
+  "allow": [
+    {
+      "name": "verb name",
+      "fileName": "src/order.ts",
+      "source": "export function createTotal(prices: readonly number[]): number {\n  return prices.length;\n}\n",
+      "expectedLines": []
+    },
+    {
+      "name": "a real word the term spares",
+      "fileName": "src/order.ts",
+      "source": "export function createCarriedOver(count: number): number {\n  return count;\n}\n",
+      "expectedLines": []
+    },
+    {
+      "name": "a word that only ends in the same letters",
+      "fileName": "src/order.ts",
+      "source": "export function createFormat(text: string): string {\n  return text;\n}\n",
+      "expectedLines": []
+    },
+    {
+      "name": "the ending as the whole name",
+      "fileName": "src/order.ts",
+      "source": "export const At = 1;\n",
+      "expectedLines": []
+    },
+    {
+      "name": "a property ending in Of",
+      "fileName": "src/order.ts",
+      "source": "export const order = { totalOf: 1 };\n",
+      "expectedLines": []
+    },
+    {
+      "name": "a destructured binding named by its property",
+      "fileName": "src/order.ts",
+      "source": "export const readTotal = (order: { readonly totalOf: number }): number => {\n  const { totalOf } = order;\n  return totalOf;\n};\n",
+      "expectedLines": []
+    }
+  ]
+}

@@ -12,6 +12,7 @@ import type {
 } from "../../../protocol/plugin-settings/eslint-piece-settings-types.ts";
 import { ruleOptionsOf } from "../../../protocol/plugin-settings/rule-options.ts";
 import {
+  mapNameEndingsToRuleOptions,
   typescriptEslintClassOptions,
   typescriptEslintNamingOptions,
 } from "../../../protocol/plugin-settings/typescript-eslint-options.ts";
@@ -26,6 +27,8 @@ const eslintArguments = (options: HoneCheckOptions): RuleOptions => {
       return typescriptEslintClassOptions(options);
     case "naming-convention":
       return typescriptEslintNamingOptions(options);
+    case "name-endings":
+      return mapNameEndingsToRuleOptions(options);
     case "non-null-assertions":
       return options.rejects.map((assertion) => ({
         selector: assertion === "asserted-value" ? "TSNonNullExpression" : "[definite=true]",
@@ -57,6 +60,7 @@ export const readLegacyEslintCheckOptions = (request: {
     address: named,
     ruleSet: request.address.ruleSet,
     edition: request.edition,
+    vocabulary: {},
   });
   return readEslintCheckOptions({ ...request, checkOptions });
 };

@@ -91,6 +91,7 @@ const pointerSchema = z.strictObject({
       error: "implementation settings belong to the referenced declaration",
     })
     .default({}),
+  vocabulary: z.array(z.enum(VOCABULARY_PARTS)).optional(),
   implementation: namedPieceImplementationSchema,
   editions: z.union([z.undefined(), legacyPieceEntry.editions]),
   examples: z.literal("with-implementation").optional(),
@@ -153,12 +154,12 @@ const readPieceDeclaration = (request: {
       };
 };
 
-export const namedPiecePathOf = (request: Omit<NamedPieceRequest, "fileText">): string =>
+export const createNamedPiecePath = (request: Omit<NamedPieceRequest, "fileText">): string =>
   request.path.join({ segments: [...createNamedPieceFolderSegments(request), "piece.json"] });
 
 type PieceDeclaration = z.output<typeof namedPieceSchema>;
 
-const declarationAt = (
+const readDeclaredPiece = (
   request: NamedPieceRequest & { readonly declarationPath: string },
 ): Result<PieceDeclaration, VersionTwoLoadFailure> => {
   const address = `${request.symptom}#${request.check}`;
@@ -174,11 +175,11 @@ const declarationAt = (
 
 type PieceImplementation = z.output<typeof implementationSchema>;
 
-const sharedPieceAt = (
+const readSharedPiece = (
   request: NamedPieceRequest,
 ): Result<PieceImplementation, VersionTwoLoadFailure> => {
-  const declarationPath = namedPiecePathOf(request);
-  const shared = declarationAt({ ...request, declarationPath });
+  const declarationPath = createNamedPiecePath(request);
+  const shared = readDeclaredPiece({ ...request, declarationPath });
   if (shared.outcome === "failed") {
     return shared.error.kind === "piece-missing"
       ? {
@@ -229,15 +230,15 @@ const resolveExamplesPath = (
 export const readNamedPiece = (
   request: NamedPieceRequest,
 ): Result<NamedPiece, VersionTwoLoadFailure> => {
-  const declarationPath = namedPiecePathOf(request);
-  const declared = declarationAt({ ...request, declarationPath });
+  const declarationPath = createNamedPiecePath(request);
+  const declared = readDeclaredPiece({ ...request, declarationPath });
   if (declared.outcome === "failed") return declared;
   const piece = declared.value;
   const localCheck = { symptom: request.symptom, check: request.check };
   const implementation = "implementation" in piece ? piece.implementation : localCheck;
   const shared: Result<PieceImplementation, VersionTwoLoadFailure> =
     "implementation" in piece
-      ? sharedPieceAt({ ...request, ...implementation })
+      ? readSharedPiece({ ...request, ...implementation })
       : { outcome: "ok", value: piece };
   if (shared.outcome === "failed") return shared;
   const owner = shared.value;
@@ -269,7 +270,7 @@ export const readNamedPiece = (
       editions: piece.editions ?? owner.editions,
       forms: owner.forms,
       conventions: owner.conventions,
-      vocabulary: owner.vocabulary,
+      vocabulary: ("vocabulary" in piece ? piece.vocabulary : undefined) ?? owner.vocabulary,
       scope: owner.scope,
       findingSpecificsFrom: owner.findingSpecificsFrom,
       declarationPath,

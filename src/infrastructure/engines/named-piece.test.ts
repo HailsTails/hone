@@ -302,7 +302,7 @@ describe("readNamedPiece", () => {
         .mockReturnValueOnce({
           outcome: "ok",
           value:
-            '{"version":2,"anchor":{"kind":"keyword","keyword":"new"},"scope":"tests","settings":{"module":"random-call.ts"},"editions":["1","2"],"findingSpecificsFrom":{"target-type":"2"}}',
+            '{"version":2,"anchor":{"kind":"keyword","keyword":"new"},"scope":"tests","vocabulary":["nameEndings"],"settings":{"module":"random-call.ts"},"editions":["1","2"],"findingSpecificsFrom":{"target-type":"2"}}',
         });
 
       const piece = readNamedPiece({
@@ -330,12 +330,44 @@ describe("readNamedPiece", () => {
           exampleOwner: { symptom: "ambient-randomness", check: "direct-call" },
           forms: {},
           conventions: [],
-          vocabulary: [],
+          vocabulary: ["nameEndings"],
         },
       });
       expect(read).toHaveBeenNthCalledWith(2, { path: implementationPath });
     },
   );
+
+  it("lets a pointing declaration read parts of the vocabulary its implementation does not", () => {
+    const nameOffTheVocabulary = createCatalogueName("name-off-the-vocabulary");
+    assert(nameOffTheVocabulary.outcome === "ok");
+    const nameEnding = createCatalogueName("name-ending");
+    assert(nameEnding.outcome === "ok");
+    const read = vi
+      .fn<FileTextPort["read"]>()
+      .mockReturnValueOnce({
+        outcome: "ok",
+        value:
+          '{"version":2,"vocabulary":["nameEndings"],"settings":{"rule":"name-ending"},"implementation":{"symptom":"name-off-its-casing","check":"naming-convention"}}',
+      })
+      .mockReturnValueOnce({
+        outcome: "ok",
+        value:
+          '{"version":2,"anchor":{"kind":"keyword","keyword":"identifier"},"settings":{"rule":"naming-convention","module":"naming-plugin.ts"}}',
+      });
+
+    const piece = readNamedPiece({
+      ...SUBJECT,
+      mechanism: "oxlint",
+      symptom: nameOffTheVocabulary.value,
+      check: nameEnding.value,
+      path: { join: vi.fn<PathPort["join"]>().mockReturnValue("/install/piece.json") },
+      fileText: { exists: () => "present", read },
+    });
+
+    assert(piece.outcome === "ok");
+    expect(piece.value.vocabulary).toEqual(["nameEndings"]);
+    expect(piece.value.settings).toEqual({ rule: "name-ending", module: "naming-plugin.ts" });
+  });
 
   it("reports a missing implementation at the target declaration path", () => {
     const ambientRandomness = createCatalogueName("ambient-randomness");

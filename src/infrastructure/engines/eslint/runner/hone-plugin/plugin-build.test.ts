@@ -10,7 +10,7 @@ import { createDefaultPathPort, createPathPort } from "../../../../node/path-por
 import type { ReusedRuleSourcesPort } from "../pieces/reused-rule-sources-port.ts";
 import { RULE_WITHOUT_SOURCE } from "../pieces/rule-without-source.ts";
 import type { PluginCheck } from "./check-rule-id.ts";
-import { createPluginAt, createPluginWith } from "./plugin-build.ts";
+import { createInstalledPlugin, createPluginWith } from "./plugin-build.ts";
 
 const SKIPPED_TESTS_CHECK: PluginCheck = {
   name: "skipped-tests",
@@ -41,12 +41,12 @@ const UNLOADABLE_MODULES: ModuleLoaderPort = {
   }),
 };
 
-describe("createPluginAt", () => {
+describe("createInstalledPlugin", () => {
   it("fails with the failure text when no piece of the install holds a check rule", async () => {
     const installRoot = createAbsoluteRoot("/install");
     assert(installRoot.outcome === "ok");
 
-    const built = await createPluginAt({
+    const built = await createInstalledPlugin({
       checks: [SKIPPED_TESTS_CHECK],
       installRoot: installRoot.value,
       fileText: UNREADABLE_FILE_TEXT,
@@ -64,7 +64,7 @@ describe("createPluginAt", () => {
   it("builds a plugin holding the installed toolchain's rule for a piece that reuses it", async () => {
     const installRoot = absolutePathSchema.parse(`${import.meta.dirname}/../../../../../..`);
 
-    const built = await createPluginAt({
+    const built = await createInstalledPlugin({
       checks: [
         {
           name: "non-null-assertions",
@@ -78,11 +78,15 @@ describe("createPluginAt", () => {
       modules: createDefaultModuleLoaderPort({}),
     });
 
-    expect(built).toMatchObject({
+    expect(built).toEqual({
       outcome: "ok",
       value: {
+        meta: { name: "@hailstails/hone/eslint-plugin", version: "0.0.0-local" },
         rules: {
-          "claimed-type#non-null-assertions": { create: expect.any(Function) },
+          "claimed-type#non-null-assertions": {
+            meta: expect.any(Object),
+            create: expect.any(Function),
+          },
         },
       },
     });
@@ -121,7 +125,10 @@ describe("createPluginWith", () => {
         value: {
           meta: { name: "@hailstails/hone/eslint-plugin", version: "0.0.0-local" },
           rules: {
-            "untyped-value#explicit-any": expect.objectContaining({ create: expect.any(Function) }),
+            "untyped-value#explicit-any": {
+              meta: { messages: undefined, schema: false, type: "problem" },
+              create: expect.any(Function),
+            },
           },
         },
       },
@@ -173,9 +180,10 @@ describe("createPluginWith", () => {
         value: {
           meta: { name: "@hailstails/hone/eslint-plugin", version: "0.0.0-local" },
           rules: {
-            "untyped-value#explicit-any": expect.objectContaining({
+            "untyped-value#explicit-any": {
+              meta: { messages: undefined, schema: false, type: "problem" },
               create: expect.any(Function),
-            }),
+            },
           },
         },
       },

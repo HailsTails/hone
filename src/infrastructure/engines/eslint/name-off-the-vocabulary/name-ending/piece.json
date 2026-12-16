@@ -1,0 +1,14 @@
+{
+  "version": 2,
+  "anchor": {
+    "kind": "keyword",
+    "keyword": "identifier"
+  },
+  "conventions": ["generated"],
+  "vocabulary": ["nameEndings"],
+  "settings": {
+    "pluginNamespace": "hone-name-ending",
+    "reuses": "typescript-eslint",
+    "rule": "naming-convention"
+  }
+}

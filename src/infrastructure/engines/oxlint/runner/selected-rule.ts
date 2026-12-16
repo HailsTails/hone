@@ -18,6 +18,7 @@ import {
   ruleOptionsSchema,
 } from "../../protocol/plugin-settings/rule-options.ts";
 import {
+  mapNameEndingsToRuleOptions,
   typescriptEslintClassOptions,
   typescriptEslintNamingOptions,
 } from "../../protocol/plugin-settings/typescript-eslint-options.ts";
@@ -32,6 +33,8 @@ const createArguments = (options: HoneCheckOptions): readonly ReadonlyJsonValue[
       return typescriptEslintClassOptions(options);
     case "naming-convention":
       return typescriptEslintNamingOptions(options);
+    case "name-endings":
+      return mapNameEndingsToRuleOptions(options);
     case "non-null-assertions":
       return options.rejects.map((assertion) => ({
         selector: assertion === "asserted-value" ? "TSNonNullExpression" : "[definite=true]",

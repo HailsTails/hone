@@ -17,4 +17,26 @@ describe("readEslintCheckOptions", () => {
 
     expect(options).toEqual([{ max: 2, countVoidThis: true }]);
   });
+
+  it("hands typescript-eslint's naming rule a pattern that rejects the name endings it was given", () => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    const edition = firstEdition.value;
+
+    const options = readEslintCheckOptions({
+      edition,
+      settings: {
+        pluginNamespace: "hone-name-ending",
+        reuses: "typescript-eslint",
+        rule: "naming-convention",
+      },
+      checkOptions: { kind: "name-endings", endings: [{ word: "At", notEndingIn: [] }] },
+    });
+
+    expect(options).toEqual([
+      { selector: "variable", modifiers: ["destructured"], format: null },
+      { selector: "function", format: null, custom: { regex: "[a-z0-9](?:At)$", match: false } },
+      { selector: "variable", format: null, custom: { regex: "[a-z0-9](?:At)$", match: false } },
+    ]);
+  });
 });

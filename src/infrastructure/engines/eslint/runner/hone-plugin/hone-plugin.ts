@@ -5,7 +5,7 @@ import { gatheredOutcomes, listedOutcome } from "../../../../../domain/gathered-
 import { checkNamesOf } from "../../../../../domain/language-layer/check-address-text.ts";
 import type { AbsolutePath } from "../../../../../domain/repository/absolute-path-types.ts";
 import type { Result } from "../../../../../domain/result.ts";
-import { namedPiecePathOf, readNamedPiece } from "../../../named-piece.ts";
+import { createNamedPiecePath, readNamedPiece } from "../../../named-piece.ts";
 import { eslintPieceSettingsSchema } from "../../../protocol/plugin-settings/eslint-piece-settings-schema.ts";
 import {
   type PiecePluginFailure,
@@ -41,7 +41,7 @@ export type HonePluginFailure =
 
 type Built<Value> = Result<Value, HonePluginFailure>;
 
-const pieceSourceOf = async (
+const readPieceSource = async (
   request: HonePluginSources & { readonly check: PluginCheck },
 ): Promise<Built<PieceSource>> => {
   const { check, installRoot } = request;
@@ -53,7 +53,7 @@ const pieceSourceOf = async (
     };
   }
   const location = { ...request, ...names, mechanism: ESLINT_MECHANISM, ruleSetRoot: installRoot };
-  const pieceFile = namedPiecePathOf(location);
+  const pieceFile = createNamedPiecePath(location);
   const piece = readNamedPiece(location);
   if (piece.outcome === "failed") {
     const { error } = piece;
@@ -91,12 +91,14 @@ const pieceSourceOf = async (
       };
 };
 
-export const honePluginAt = async (request: HonePluginSources): Promise<Built<ChecksPlugin>> => {
+export const createHonePlugin = async (
+  request: HonePluginSources,
+): Promise<Built<ChecksPlugin>> => {
   const eslint = request.checks.filter((check) => mapCheckToEslintRun({ check }) === "eslint");
   const sources = gatheredOutcomes({
     outcomes: await Promise.all(
       eslint.map(async (check) =>
-        listedOutcome({ outcome: await pieceSourceOf({ ...request, check }) }),
+        listedOutcome({ outcome: await readPieceSource({ ...request, check }) }),
       ),
     ),
   });

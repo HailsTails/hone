@@ -53,10 +53,9 @@ export const bindCheck = (
   },
 ): CheckBinding => {
   const { engine, conventions, scope, findingSpecificsFrom, vocabularyRead, ...rest } = request;
-  const read =
-    vocabularyRead === undefined || vocabularyRead.parts.length === 0
-      ? rest
-      : { ...rest, vocabulary: mapVocabularyToParts(vocabularyRead) };
+  const vocabulary: HeldVocabulary =
+    vocabularyRead === undefined ? {} : mapVocabularyToParts(vocabularyRead);
+  const read = Object.keys(vocabulary).length === 0 ? rest : { ...rest, vocabulary };
   const scoped = scope === undefined ? read : { ...read, scope };
   const declared =
     findingSpecificsFrom === undefined || Object.keys(findingSpecificsFrom).length === 0
@@ -66,5 +65,5 @@ export const bindCheck = (
     conventions === undefined || conventions.length === 0 ? declared : { ...declared, conventions };
   return engine === "walker"
     ? { ...fields, engine }
-    : { ...fields, ...resolveCheckOptions(request), engine };
+    : { ...fields, ...resolveCheckOptions({ ...request, vocabulary }), engine };
 };
