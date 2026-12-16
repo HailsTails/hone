@@ -1,9 +1,6 @@
 import { gatheredOutcomes } from "../../../../../domain/gathered-outcomes.ts";
 import type { CheckAddressText } from "../../../../../domain/language-layer/check-address-text.ts";
-import {
-  qualifiedAddressOf,
-  qualifiedCheckAddressOf,
-} from "../../../../../domain/language-layer/check-address.ts";
+import { qualifiedAddressOf } from "../../../../../domain/language-layer/check-address.ts";
 import type { RepoPath } from "../../../../../domain/repository/repo-path-types.ts";
 import type { Result } from "../../../../../domain/result.ts";
 import type { RunnerFailure } from "../../../../../domain/runner/runner-failure.ts";
@@ -11,8 +8,8 @@ import type { TestFiles } from "../../../../../domain/settings/test-files.ts";
 import { mapFileToCheckReach } from "../../../protocol/check-scope/source-scope.ts";
 import {
   checkRuleIdOf,
+  createEslintRunChecks,
   type PluginCheck,
-  mapCheckToEslintRun,
 } from "../hone-plugin/check-rule-id.ts";
 import type { ProjectedCheck } from "../projection/checks-projection.ts";
 import type { SelectedNamedCheck } from "./checks-run-types.ts";
@@ -21,11 +18,7 @@ export const createSelectedNamedChecks = (request: {
   readonly checks: readonly PluginCheck[];
   readonly projected: readonly ProjectedCheck[];
 }): Result<readonly SelectedNamedCheck[], RunnerFailure> => {
-  const checks = new Map(
-    request.checks
-      .filter((check) => mapCheckToEslintRun({ check }) === "eslint")
-      .map((check) => [qualifiedCheckAddressOf({ check }), check]),
-  );
+  const checks = createEslintRunChecks({ checks: request.checks });
   return gatheredOutcomes({
     outcomes: request.projected.map(
       (projected): Result<readonly SelectedNamedCheck[], RunnerFailure> => {

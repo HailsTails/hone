@@ -2,7 +2,9 @@ import {
   type AddressedCheck,
   checkAddressTextOf,
 } from "../../../../../domain/language-layer/check-address-text.ts";
+import { qualifiedCheckAddressOf } from "../../../../../domain/language-layer/check-address.ts";
 import { mapCheckToEngineBinding } from "../../../../../domain/language-layer/rule-content.ts";
+import type { CheckAddress } from "../../../../../domain/language-layer/symptom-catalogue.ts";
 import type {
   ClauseAddress,
   RuleSetIdentity,
@@ -43,6 +45,17 @@ export const mapCheckToEslintRun = (request: {
   mapCheckToEngineBinding({ check: request.check, engine: ESLINT_MECHANISM }) === "bound"
     ? "eslint"
     : "elsewhere";
+
+export const createEslintRunChecks = <
+  Each extends CheckAddress & Pick<PluginCheck, "engines">,
+>(request: {
+  readonly checks: readonly Each[];
+}): ReadonlyMap<string, Each> =>
+  new Map(
+    request.checks
+      .filter((check) => mapCheckToEslintRun({ check }) === "eslint")
+      .map((check) => [qualifiedCheckAddressOf({ check }), check]),
+  );
 
 export const checkOfRuleId = <Checked extends PluginCheck>(request: {
   readonly checks: readonly Checked[];

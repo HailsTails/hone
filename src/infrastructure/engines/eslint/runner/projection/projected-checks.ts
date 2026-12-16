@@ -3,10 +3,7 @@ import { z } from "zod";
 import type { PathPort } from "../../../../../application/ports/host/path-port.ts";
 import { gatheredOutcomes } from "../../../../../domain/gathered-outcomes.ts";
 import type { AddressedCheck } from "../../../../../domain/language-layer/check-address-text.ts";
-import {
-  qualifiedAddressOf,
-  qualifiedCheckAddressOf,
-} from "../../../../../domain/language-layer/check-address.ts";
+import { qualifiedAddressOf } from "../../../../../domain/language-layer/check-address.ts";
 import type { CheckAddress } from "../../../../../domain/language-layer/symptom-catalogue.ts";
 import type { AbsolutePath } from "../../../../../domain/repository/absolute-path-types.ts";
 import type { Result } from "../../../../../domain/result.ts";
@@ -17,9 +14,9 @@ import { eslintPieceSettingsSchema } from "../../../protocol/plugin-settings/esl
 import {
   CHECKS_PLUGIN_NAMESPACE,
   checkRuleIdOf,
+  createEslintRunChecks,
   ESLINT_MECHANISM,
   type RuledCheck,
-  mapCheckToEslintRun,
 } from "../hone-plugin/check-rule-id.ts";
 import { readEslintCheckOptions } from "../pieces/check-options.ts";
 import type { ProjectedCheck } from "./checks-projection.ts";
@@ -123,11 +120,7 @@ export const projectedNamedChecksOf = (request: {
   readonly checks: readonly (CheckAddress & Pick<RuledCheck, "engines">)[];
   readonly bindings: readonly CheckBinding[];
 }): Result<readonly ProjectedCheck[], ProjectionFailure> => {
-  const registered = new Map(
-    request.checks
-      .filter((check) => mapCheckToEslintRun({ check }) === "eslint")
-      .map((check) => [qualifiedCheckAddressOf({ check }), check]),
-  );
+  const registered = createEslintRunChecks({ checks: request.checks });
   return gatheredOutcomes({
     outcomes: request.bindings
       .filter((binding): binding is LintCheckBinding => binding.engine === ESLINT_MECHANISM)

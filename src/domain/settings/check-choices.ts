@@ -1,9 +1,8 @@
 import {
-  type ClauseChecks,
-  createClauseChecks,
-  mapClauseToChecks,
-} from "../language-layer/clause-checks.ts";
-import { createRuleContent, type RuleContent } from "../language-layer/rule-content.ts";
+  createRuleContent,
+  mapCheckToBoundEngines,
+  type RuleContent,
+} from "../language-layer/rule-content.ts";
 import type {
   CataloguedClause,
   Check,
@@ -103,8 +102,7 @@ type ResolvedCheck = {
 type CatalogueRequest = { readonly catalogues: readonly RuleSetCatalogue[] };
 
 type EnginesRequest = CatalogueRequest & {
-  readonly content: Pick<RuleContent<keyof Symptom, Check>, "check">;
-  readonly clauseChecks: ClauseChecks;
+  readonly content: Pick<RuleContent<keyof Symptom, Check>, "check" | "checksOfClause">;
 };
 
 export const sameRuleSet = (request: {
@@ -137,12 +135,11 @@ const seenSymptomNames = (request: { readonly sight: ClauseSight }): readonly st
 };
 
 const listingOfClause = (request: {
-  readonly clauseChecks: ClauseChecks;
+  readonly content: Pick<RuleContent, "checksOfClause">;
   readonly entry: CataloguedClause;
   readonly check: string;
 }): "review-only" | "other" =>
-  mapClauseToChecks({ clauseChecks: request.clauseChecks, clause: request.entry.clause }).length ===
-    0 &&
+  request.content.checksOfClause(request.entry.clause).length === 0 &&
   seenSymptomNames({ sight: request.entry.sight }).some(
     (symptom) => `${symptom}#${request.entry.clause.clause}` === request.check,
   )
@@ -165,7 +162,7 @@ const mapListedAddressToCheck = (
     catalogue.clauses.some(
       (entry) =>
         listingOfClause({
-          clauseChecks: request.clauseChecks,
+          content: request.content,
           entry,
           check: request.address.check,
         }) === "review-only",
@@ -182,7 +179,7 @@ const choiceOf = (request: {
   if (state.state !== "run") {
     return { outcome: "ok", value: { state: state.state } };
   }
-  const engine = request.check.engines.find((candidate) => candidate.name === state.engine);
+  const [engine] = mapCheckToBoundEngines({ check: request.check, engine: state.engine });
   return engine === undefined
     ? {
         outcome: "failed",
@@ -381,12 +378,9 @@ const mapListingsToChoices = (
 };
 
 export const createNamedCheckChoices = (
-  request: Omit<ChoicesRequest, "content" | "clauseChecks">,
+  request: Omit<ChoicesRequest, "content">,
 ): Result<NamedCheckChoices, CheckChoiceRefusal> =>
   mapListingsToChoices({
     ...request,
     content: createRuleContent({ catalogues: request.catalogues }),
-    clauseChecks: createClauseChecks({
-      catalogues: request.catalogues.map(({ catalogue }) => catalogue),
-    }),
   });

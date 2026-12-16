@@ -5,6 +5,7 @@ import {
   createClauseChecks,
   mapClauseToChecks,
 } from "../../../domain/language-layer/clause-checks.ts";
+import { mapCheckToEngineBinding } from "../../../domain/language-layer/rule-content.ts";
 import { type Check, symptomReadingOf } from "../../../domain/language-layer/symptom-catalogue.ts";
 import type { ExceptionRecord } from "../../../domain/records/discipline-exceptions/exception-record.ts";
 import type { GovernanceResult } from "../../../domain/records/discipline-exceptions/governance.ts";
@@ -54,7 +55,9 @@ const measuredChecksOf = (request: {
       : named.named === "check"
         ? [named.check]
         : [];
-  return checks.filter(({ engines }) => engines.some(({ name }) => name === request.mechanism));
+  return checks.filter(
+    (check) => mapCheckToEngineBinding({ check, engine: request.mechanism }) === "bound",
+  );
 };
 
 const checksOfFinding = (request: {
