@@ -261,6 +261,27 @@
       "expectedLines": [3],
       "edition": "4",
       "check": "call-inside-an-assertion#test-body"
+    },
+    {
+      "name": "an act straight above its assertion",
+      "fileName": "steps.test.ts",
+      "source": "declare const total: (lines: readonly number[]) => number;\nit(\"totals the lines\", () => {\n  const lines = [2, 3];\n\n  const sum = total(lines);\n  expect(sum).toBe(5);\n});\n",
+      "expectedLines": [6],
+      "check": "test-steps-run-together#test-body"
+    },
+    {
+      "name": "arrange and act in one paragraph",
+      "fileName": "steps.test.ts",
+      "source": "declare const total: (lines: readonly number[]) => number;\nit(\"totals the lines\", () => {\n  const lines = [2, 3];\n  const sum = total(lines);\n\n  expect(sum).toBe(5);\n});\n",
+      "expectedLines": [3],
+      "check": "test-steps-run-together#test-body"
+    },
+    {
+      "name": "an act after the first assertion",
+      "fileName": "steps.test.ts",
+      "source": "declare const total: (lines: readonly number[]) => number;\nit(\"totals twice\", () => {\n  const sum = total([2, 3]);\n\n  expect(sum).toBe(5);\n  const again = total([1]);\n  expect(again).toBe(1);\n});\n",
+      "expectedLines": [6],
+      "check": "test-steps-run-together#test-body"
     }
   ],
   "allow": [
@@ -409,6 +430,34 @@
       "expectedLines": [],
       "edition": "3",
       "check": "call-inside-an-assertion#test-body"
+    },
+    {
+      "name": "arrange, act and assertion each their own paragraph",
+      "fileName": "steps.test.ts",
+      "source": "declare const total: (lines: readonly number[]) => number;\nit(\"totals the lines\", () => {\n  const lines = [2, 3];\n\n  const sum = total(lines);\n\n  expect(sum).toBe(5);\n});\n",
+      "expectedLines": [],
+      "check": "test-steps-run-together#test-body"
+    },
+    {
+      "name": "two acts that read nothing of each other",
+      "fileName": "steps.test.ts",
+      "source": "declare const total: (lines: readonly number[]) => number;\nit(\"totals each order\", () => {\n  const first = total([2, 3]);\n  const second = total([1]);\n\n  expect([first, second]).toEqual([5, 1]);\n});\n",
+      "expectedLines": [],
+      "check": "test-steps-run-together#test-body"
+    },
+    {
+      "name": "an assert that narrows straight above the expect",
+      "fileName": "steps.test.ts",
+      "source": "declare const total: (lines: readonly number[]) => number;\nit(\"totals the lines\", () => {\n  const sum = total([2]);\n\n  assert(sum > 0);\n  expect(sum).toBe(2);\n});\n",
+      "expectedLines": [],
+      "check": "test-steps-run-together#test-body"
+    },
+    {
+      "name": "expect.assertions counted as a step",
+      "fileName": "steps.test.ts",
+      "source": "declare const total: (lines: readonly number[]) => number;\nit(\"totals the lines\", () => {\n  expect.assertions(1);\n\n  const sum = total([2, 3]);\n\n  expect(sum).toBe(5);\n});\n",
+      "expectedLines": [],
+      "check": "test-steps-run-together#test-body"
     }
   ]
 }

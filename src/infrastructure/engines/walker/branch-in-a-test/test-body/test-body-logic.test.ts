@@ -50,6 +50,9 @@ const CLAUSE = {
     "building-an-array-from-a-length": ADDRESS,
     "a-math-call": ADDRESS,
     "logic-inside-a-function-the-test-passes-on": ADDRESS,
+    "an-assertion-straight-after-a-step": ADDRESS,
+    "arrange-and-act-in-one-paragraph": ADDRESS,
+    "a-step-after-the-first-assertion": ADDRESS,
   },
   anchor: { kind: "file" },
   pieceRoot: "/install/mechanisms/audit/CD-27",
@@ -90,6 +93,7 @@ describe("the TypeScript line", () => {
         installForm: "source",
       }),
     });
+
     assert(loaded.outcome === "ok");
     expect(loaded.value.syntaxApi.version).toMatch(/^6\./);
   });
@@ -369,6 +373,66 @@ describe("CD-27 existing whole-test-file logic observations", () => {
         remedy: expect.objectContaining({ form: "a-let" }),
       },
     ]);
+  });
+
+  it("emits a logic form and a step form for one statement", async () => {
+    const filePath = createRepoPath(FILE);
+    assert(filePath.outcome === "ok");
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    const binding: CheckBinding = { ...CLAUSE, edition: firstEdition.value };
+    const loaded = await loadParsePort({
+      peers: defaultTypeScriptPeers({
+        installRoot: `${import.meta.dirname}/../../../../../..`,
+        installForm: "source",
+      }),
+    });
+    assert(loaded.outcome === "ok");
+    const prepared = check.createCheck({
+      bindings: [binding],
+      repository: { ...REPOSITORY, files: [filePath.value] },
+      syntaxApi: loaded.value.syntaxApi,
+    });
+    assert(prepared.outcome === "ok");
+
+    const observed = observeWalkerFile({
+      file: {
+        file: filePath.value,
+        readText: vi.fn<WalkerFile["readText"]>().mockReturnValue({
+          outcome: "ok",
+          value:
+            'it("totals", () => {\n  let lines = [2];\n  const sum = total(lines);\n\n  expect(sum).toBe(2);\n});\n',
+        }),
+      },
+      pieces: [{ modulePath: CLAUSE.pieceRoot, bindings: [binding], check: prepared.value }],
+      parse: loaded.value,
+      escapes: [],
+    });
+
+    expect(observed).toEqual({
+      outcome: "ok",
+      value: {
+        hits: [
+          {
+            file: FILE,
+            check: ADDRESS,
+            anchor: { line: 2, column: 2 },
+            snippet: "let lines = [2];   const sum = total(lines);    expect(sum).toBe(2); }); ",
+            remedy: expect.objectContaining({ form: "a-let" }),
+          },
+          {
+            file: FILE,
+            check: ADDRESS,
+            anchor: { line: 2, column: 2 },
+            snippet: "let lines = [2];   const sum = total(lines);    expect(sum).toBe(2); }); ",
+            remedy: expect.objectContaining({ form: "arrange-and-act-in-one-paragraph" }),
+          },
+        ],
+        nativeExceptions: [],
+        applicable: [ADDRESS],
+        inapplicable: [],
+      },
+    });
   });
 
   it("reports nothing at the end of the run", async () => {

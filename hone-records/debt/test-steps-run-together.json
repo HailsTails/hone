@@ -1,0 +1,270 @@
+{
+  "version": 2,
+  "records": [
+    {
+      "answers": "test-steps-run-together#test-body",
+      "file": "delivery/adopter-repositories/version-two-adopter.integration.test.ts",
+      "findings": 2
+    },
+    {
+      "answers": "test-steps-run-together#test-body",
+      "file": "delivery/eslint-runner/version-one-engine-pass.integration.test.ts",
+      "findings": 2
+    },
+    {
+      "answers": "test-steps-run-together#test-body",
+      "file": "delivery/install-proof/run-install-proof.test.ts",
+      "findings": 16
+    },
+    {
+      "answers": "test-steps-run-together#test-body",
+      "file": "delivery/packaging/building/package-plan.test.ts",
+      "findings": 3
+    },
+    {
+      "answers": "test-steps-run-together#test-body",
+      "file": "delivery/packaging/building/published-package.test.ts",
+      "findings": 4
+    },
+    {
+      "answers": "test-steps-run-together#test-body",
+      "file": "delivery/packaging/type-declarations/typescript-declaration-port.test.ts",
+      "findings": 1
+    },
+    {
+      "answers": "test-steps-run-together#test-body",
+      "file": "delivery/speed-baseline/git-adapter.integration.test.ts",
+      "findings": 6
+    },
+    {
+      "answers": "test-steps-run-together#test-body",
+      "file": "src/application/settings/remove-exclude-entries.test.ts",
+      "findings": 1
+    },
+    {
+      "answers": "test-steps-run-together#test-body",
+      "file": "src/application/upgrade/proof/version-one-projections-reading.test.ts",
+      "findings": 3
+    },
+    {
+      "answers": "test-steps-run-together#test-body",
+      "file": "src/application/upgrade/record-commands/record-commands-upgrade.test.ts",
+      "findings": 4
+    },
+    {
+      "answers": "test-steps-run-together#test-body",
+      "file": "src/composition/projection-pair.integration.test.ts",
+      "findings": 4
+    },
+    {
+      "answers": "test-steps-run-together#test-body",
+      "file": "src/composition/upgrade-command.test.ts",
+      "findings": 2
+    },
+    {
+      "answers": "test-steps-run-together#test-body",
+      "file": "src/domain/settings/every-ok.test.ts",
+      "findings": 2
+    },
+    {
+      "answers": "test-steps-run-together#test-body",
+      "file": "src/infrastructure/content-files/import-boundaries/piece-import-rules.test.ts",
+      "findings": 1
+    },
+    {
+      "answers": "test-steps-run-together#test-body",
+      "file": "src/infrastructure/content-files/item-folders/item-document.test.ts",
+      "findings": 2
+    },
+    {
+      "answers": "test-steps-run-together#test-body",
+      "file": "src/infrastructure/content-files/symptom-catalogues/symptom-catalogue-wire.test.ts",
+      "findings": 3
+    },
+    {
+      "answers": "test-steps-run-together#test-body",
+      "file": "src/infrastructure/engines/eslint/authored-class-or-this/class-keyword/piece.test.ts",
+      "findings": 1
+    },
+    {
+      "answers": "test-steps-run-together#test-body",
+      "file": "src/infrastructure/engines/eslint/runner/checks-outcomes.test.ts",
+      "findings": 2
+    },
+    {
+      "answers": "test-steps-run-together#test-body",
+      "file": "src/infrastructure/engines/eslint/runner/config-roots/governing-config.test.ts",
+      "findings": 2
+    },
+    {
+      "answers": "test-steps-run-together#test-body",
+      "file": "src/infrastructure/engines/eslint/runner/native-exceptions/native-exceptions.integration.test.ts",
+      "findings": 1
+    },
+    {
+      "answers": "test-steps-run-together#test-body",
+      "file": "src/infrastructure/engines/eslint/runner/projection/projected-checks.test.ts",
+      "findings": 1
+    },
+    {
+      "answers": "test-steps-run-together#test-body",
+      "file": "src/infrastructure/engines/eslint/runner/toolchain/eslint-instance.integration.test.ts",
+      "findings": 1
+    },
+    {
+      "answers": "test-steps-run-together#test-body",
+      "file": "src/infrastructure/engines/eslint/runner/toolchain/eslint-toolchain.test.ts",
+      "findings": 4
+    },
+    {
+      "answers": "test-steps-run-together#test-body",
+      "file": "src/infrastructure/engines/named-piece.test.ts",
+      "findings": 4
+    },
+    {
+      "answers": "test-steps-run-together#test-body",
+      "file": "src/infrastructure/engines/oxlint/name-off-its-casing/naming-convention/naming-plugin.test.ts",
+      "findings": 1
+    },
+    {
+      "answers": "test-steps-run-together#test-body",
+      "file": "src/infrastructure/engines/oxlint/runner/selected-rule.test.ts",
+      "findings": 2
+    },
+    {
+      "answers": "test-steps-run-together#test-body",
+      "file": "src/infrastructure/engines/oxlint/runner/toolchain/oxlint-port.test.ts",
+      "findings": 1
+    },
+    {
+      "answers": "test-steps-run-together#test-body",
+      "file": "src/infrastructure/engines/protocol/checks/checks-runner-module-schema.test.ts",
+      "findings": 2
+    },
+    {
+      "answers": "test-steps-run-together#test-body",
+      "file": "src/infrastructure/engines/protocol/toolchain/toolchain-unavailable.integration.test.ts",
+      "findings": 1
+    },
+    {
+      "answers": "test-steps-run-together#test-body",
+      "file": "src/infrastructure/engines/walker/ambient-randomness/random-call/ambient-randomness.test.ts",
+      "findings": 22
+    },
+    {
+      "answers": "test-steps-run-together#test-body",
+      "file": "src/infrastructure/engines/walker/boolean-in-a-signature/boolean-annotation/boolean-signatures.test.ts",
+      "findings": 1
+    },
+    {
+      "answers": "test-steps-run-together#test-body",
+      "file": "src/infrastructure/engines/walker/built-unit-called-in-place/call-of-a-call/call-of-a-call.test.ts",
+      "findings": 5
+    },
+    {
+      "answers": "test-steps-run-together#test-body",
+      "file": "src/infrastructure/engines/walker/claimed-type/cast-to-any/any-cast.test.ts",
+      "findings": 1
+    },
+    {
+      "answers": "test-steps-run-together#test-body",
+      "file": "src/infrastructure/engines/walker/drawer-path/drawer-names/categorical-paths.test.ts",
+      "findings": 1
+    },
+    {
+      "answers": "test-steps-run-together#test-body",
+      "file": "src/infrastructure/engines/walker/failure-shaped-as-success/empty-catch/empty-catch.test.ts",
+      "findings": 4
+    },
+    {
+      "answers": "test-steps-run-together#test-body",
+      "file": "src/infrastructure/engines/walker/outside-import-past-a-boundary/import-or-require/import-boundaries.test.ts",
+      "findings": 1
+    },
+    {
+      "answers": "test-steps-run-together#test-body",
+      "file": "src/infrastructure/engines/walker/process-global-used-in-place/debugger-statement/debugger-statement.test.ts",
+      "findings": 5
+    },
+    {
+      "answers": "test-steps-run-together#test-body",
+      "file": "src/infrastructure/engines/walker/process-global-used-in-place/direct-global-use/process-global-used-in-place.test.ts",
+      "findings": 26
+    },
+    {
+      "answers": "test-steps-run-together#test-body",
+      "file": "src/infrastructure/engines/walker/runner/pieces/cast-shape.test.ts",
+      "findings": 1
+    },
+    {
+      "answers": "test-steps-run-together#test-body",
+      "file": "src/infrastructure/engines/walker/runner/pieces/dependency-files.test.ts",
+      "findings": 6
+    },
+    {
+      "answers": "test-steps-run-together#test-body",
+      "file": "src/infrastructure/engines/walker/runner/pieces/source-bindings.test.ts",
+      "findings": 12
+    },
+    {
+      "answers": "test-steps-run-together#test-body",
+      "file": "src/infrastructure/engines/walker/runner/pieces/syntax-callee-root.test.ts",
+      "findings": 3
+    },
+    {
+      "answers": "test-steps-run-together#test-body",
+      "file": "src/infrastructure/engines/walker/runner/pieces/syntax-parentheses.test.ts",
+      "findings": 2
+    },
+    {
+      "answers": "test-steps-run-together#test-body",
+      "file": "src/infrastructure/engines/walker/runner/pieces/vitest-import.test.ts",
+      "findings": 2
+    },
+    {
+      "answers": "test-steps-run-together#test-body",
+      "file": "src/infrastructure/engines/walker/runner/toolchain/typescript-toolchain.test.ts",
+      "findings": 2
+    },
+    {
+      "answers": "test-steps-run-together#test-body",
+      "file": "src/infrastructure/engines/walker/throw-between-our-units/throw-statement/throws-in-production.test.ts",
+      "findings": 12
+    },
+    {
+      "answers": "test-steps-run-together#test-body",
+      "file": "src/infrastructure/engines/walker/type-declared-in-a-test/test-type-declaration/test-type-declaration.test.ts",
+      "findings": 1
+    },
+    {
+      "answers": "test-steps-run-together#test-body",
+      "file": "src/infrastructure/engines/walker/write-into-a-parameter/parameter-mutation/parameter-mutation.test.ts",
+      "findings": 1
+    },
+    {
+      "answers": "test-steps-run-together#test-body",
+      "file": "src/infrastructure/hone-records-folder/why-chain-causal.test.ts",
+      "findings": 1
+    },
+    {
+      "answers": "test-steps-run-together#test-body",
+      "file": "src/infrastructure/node/file-system/temporary-directory-port.test.ts",
+      "findings": 1
+    },
+    {
+      "answers": "test-steps-run-together#test-body",
+      "file": "src/infrastructure/upgrade/team-layout/version-two-names.test.ts",
+      "findings": 1
+    },
+    {
+      "answers": "test-steps-run-together#test-body",
+      "file": "src/operations/version-two-record-commands.test.ts",
+      "findings": 2
+    },
+    {
+      "answers": "test-steps-run-together#test-body",
+      "file": "src/testing-named-checks.integration.test.ts",
+      "findings": 1
+    }
+  ]
+}
