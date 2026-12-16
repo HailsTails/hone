@@ -387,6 +387,15 @@ describe("locateCheckSite, a finding", () => {
       remedy: { fix: "write one test per case", form: "branching-with-if" },
     } satisfies Omit<CheckFinding, "file">;
 
+    const branchFinding = {
+      ruleSet: TOOL_RULE_SET,
+      check: "branch-in-a-test#test-body",
+      mechanism: AUDIT,
+      anchor: { line: 22, column: 2 },
+      snippet: "if (result.ok) {",
+      remedy: { fix: "write one test per case", form: "branching-with-if" },
+    } satisfies Omit<CheckFinding, "file">;
+
     const { site } = locateCheckSite({
       engines: createCheckEngines({ catalogues: [fixtures.reportCatalogue] }),
       observation: branchFinding,
@@ -410,6 +419,14 @@ describe("locateCheckSite, a finding", () => {
       snippet: "if (result.ok) {",
     } satisfies Omit<CheckFinding, "file">;
 
+    const unformedFinding = {
+      ruleSet: TOOL_RULE_SET,
+      check: "branch-in-a-test#missing",
+      mechanism: AUDIT,
+      anchor: { line: 22, column: 2 },
+      snippet: "if (result.ok) {",
+    } satisfies Omit<CheckFinding, "file">;
+
     const { site } = locateCheckSite({
       engines: createCheckEngines({ catalogues: [fixtures.reportCatalogue] }),
       observation: unformedFinding,
@@ -424,6 +441,14 @@ describe("locateCheckSite, a finding", () => {
 
   it("names the address and mechanism of a finding the catalogue has no check for", () => {
     const fixtures = createReportFixtures();
+
+    const teamFinding = {
+      ruleSet: TOOL_RULE_SET,
+      check: "outside-import-past-a-boundary#no-moment",
+      mechanism: ESLINT,
+      anchor: { line: 1, column: 0 },
+      snippet: "moment()",
+    } satisfies Omit<CheckFinding, "file">;
 
     const teamFinding = {
       ruleSet: TOOL_RULE_SET,
