@@ -13,6 +13,7 @@ import type {
 } from "../../runner/toolchain/typescript-parse.ts";
 import { createModuleOriginReader, type ReadModuleOrigin } from "./own-modules.ts";
 import type piece from "./piece.json";
+import { findTestStepForm, TEST_STEP_FORMS } from "./test-steps.ts";
 
 type TestBodyFormName = keyof typeof piece.forms;
 
@@ -183,6 +184,7 @@ const FORMS_IN_PAGE_ORDER: readonly TestBodyForm[] = [
 export const TEST_BODY_REMEDIES: readonly Remedy[] = [
   ...FORMS_IN_PAGE_ORDER.map((form) => form.remedy),
   PASSED_ON_FUNCTION,
+  ...TEST_STEP_FORMS.map((form) => form.remedy),
 ];
 
 export const TEST_BODY_FORMS: readonly TestBodyFormName[] = TEST_BODY_REMEDIES.map(
@@ -1006,24 +1008,24 @@ export const check: WalkerPiece = {
                 const declarationsOf = sourceValueLookupOf({ syntaxApi, sourceFile });
                 return {
                   readNode: ({ node }) => {
-                    const form = testBodyFormOf({
-                      syntaxApi,
-                      declarationsOf,
-                      readModuleOrigin,
-                      node,
+                    const forms = [
+                      testBodyFormOf({ syntaxApi, declarationsOf, readModuleOrigin, node }),
+                      findTestStepForm({ syntaxApi, node }),
+                    ];
+                    forms.forEach((form) => {
+                      if (form === undefined) return;
+                      const binding = bindings.find(
+                        ({ address, forms: boundForms, edition }) =>
+                          boundForms?.[form.remedy.form] === address &&
+                          mapEditionToReach({ edition, introducedIn: form.introducedIn }) ===
+                            "reached",
+                      );
+                      if (binding === undefined) return;
+                      const position = node.getStart(sourceFile);
+                      const anchor = createAnchor({ position });
+                      const snippet = sourceSnippetAt({ source: sourceFile.text, position });
+                      hits.push({ check: binding.address, anchor, snippet, remedy: form.remedy });
                     });
-                    if (form === undefined) return;
-                    const binding = bindings.find(
-                      ({ address, forms, edition }) =>
-                        forms?.[form.remedy.form] === address &&
-                        mapEditionToReach({ edition, introducedIn: form.introducedIn }) ===
-                          "reached",
-                    );
-                    if (binding === undefined) return;
-                    const position = node.getStart(sourceFile);
-                    const anchor = createAnchor({ position });
-                    const snippet = sourceSnippetAt({ source: sourceFile.text, position });
-                    hits.push({ check: binding.address, anchor, snippet, remedy: form.remedy });
                   },
                   readHits: () => hits,
                 };

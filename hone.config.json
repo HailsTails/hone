@@ -53,6 +53,7 @@
     "tangled-function#cognitive-complexity": "eslint",
     "test-switched-off#focused-tests": "eslint",
     "test-switched-off#skipped-tests": "eslint",
+    "test-steps-run-together#test-body": "walker",
     "text-past-its-reader#test-body": "walker",
     "throw-between-our-units#throw-statement": "walker",
     "throw-or-catch-in-a-test#throw-statement": "walker",

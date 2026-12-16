@@ -229,6 +229,9 @@ const TEST_BODY_FORMS = {
   "serialising-or-parsing-json": "text-past-its-reader#test-body",
   "a-try-block": "throw-or-catch-in-a-test#try-block",
   "logic-inside-a-function-the-test-passes-on": "double-with-a-body#logic-in-a-passed-function",
+  "an-assertion-straight-after-a-step": "test-steps-run-together#test-body",
+  "arrange-and-act-in-one-paragraph": "test-steps-run-together#test-body",
+  "a-step-after-the-first-assertion": "test-steps-run-together#test-body",
 };
 
 const ONE_EDITION = { declared: ["1"], default: "1", latest: "1" };
@@ -467,6 +470,20 @@ const VERSION_ONE_SELECTION = {
   ],
 };
 
+const UNREAD_GIT_PORTS = {
+  git: {
+    trackedPaths: vi.fn<GitPort["trackedPaths"]>(),
+    changedSince: vi.fn<GitPort["changedSince"]>(),
+    textInBase: vi.fn<GitPort["textInBase"]>(),
+    renamedSince: vi.fn<GitPort["renamedSince"]>(),
+  },
+  gitCommit: {
+    readCommit: vi.fn<GitCommitPort["readCommit"]>(),
+    readMergeBase: vi.fn<GitCommitPort["readMergeBase"]>(),
+  },
+  gitTree: { pathsAt: vi.fn<GitTreePort["pathsAt"]>() },
+};
+
 const RUN_SETTINGS = { reportOutput: "full", assessment: { forfeiture: "elsewhere" } };
 
 const AVAILABLE_CHECKS = [
@@ -526,6 +543,7 @@ describe("the plan's version 1 and version 2 files through the settings pipeline
     assert(written.outcome === "ok");
     const selectionFile = createRepoPath("disciplines.json");
     assert(selectionFile.outcome === "ok");
+
     const reading = createDiskSelectionRepository({
       repoRoot: beforeRoot.value,
       installRoot: installRoot.value,
@@ -534,6 +552,7 @@ describe("the plan's version 1 and version 2 files through the settings pipeline
       path,
       selectionFile: selectionFile.value,
     }).read();
+
     assert(reading.outcome === "ok", "the plan's version 1 file loads");
     expect(reading.value.bindings).toEqual(VERSION_ONE_BINDINGS);
   });
@@ -551,6 +570,7 @@ describe("the plan's version 1 and version 2 files through the settings pipeline
     assert(written.outcome === "ok");
     const selectionFile = createRepoPath("disciplines.json");
     assert(selectionFile.outcome === "ok");
+
     const reading = createDiskSelectionRepository({
       repoRoot: beforeRoot.value,
       installRoot: installRoot.value,
@@ -559,6 +579,7 @@ describe("the plan's version 1 and version 2 files through the settings pipeline
       path,
       selectionFile: selectionFile.value,
     }).read();
+
     assert(reading.outcome === "ok", "the plan's version 1 file loads");
     expect(reading.value.selection).toEqual(VERSION_ONE_SELECTION);
     expect(reading.value.clauseRoots).toEqual(VERSION_ONE_CLAUSE_ROOTS);
@@ -595,17 +616,7 @@ describe("the plan's version 1 and version 2 files through the settings pipeline
           path,
           modules: { load: vi.fn<ModuleLoaderPort["load"]>() },
           namedEngine: RUNNER_ENGINES.namedEngine,
-          git: {
-            trackedPaths: vi.fn<GitPort["trackedPaths"]>(),
-            changedSince: vi.fn<GitPort["changedSince"]>(),
-            textInBase: vi.fn<GitPort["textInBase"]>(),
-            renamedSince: vi.fn<GitPort["renamedSince"]>(),
-          },
-          gitCommit: {
-            readCommit: vi.fn<GitCommitPort["readCommit"]>(),
-            readMergeBase: vi.fn<GitCommitPort["readMergeBase"]>(),
-          },
-          gitTree: { pathsAt: vi.fn<GitTreePort["pathsAt"]>() },
+          ...UNREAD_GIT_PORTS,
           directory: createDefaultDirectoryPort({}),
           recordsSourceOf: vi.fn<RecordsSourceOf>(),
           recordsReader: { recordsReadingOf: vi.fn<RecordsReader["recordsReadingOf"]>() },
@@ -617,7 +628,9 @@ describe("the plan's version 1 and version 2 files through the settings pipeline
           moduleExtension: ".ts",
         },
       });
+
       const settings = stages.settings({ catalogue: catalogue.value.catalogue });
+
       assert(settings.outcome === "ok", "the plan's version 2 file loads");
       const selected = settings.value.selection.selected[position];
       assert.isDefined(selected);
@@ -656,17 +669,7 @@ describe("the plan's version 1 and version 2 files through the settings pipeline
         path,
         modules: { load: vi.fn<ModuleLoaderPort["load"]>() },
         namedEngine: RUNNER_ENGINES.namedEngine,
-        git: {
-          trackedPaths: vi.fn<GitPort["trackedPaths"]>(),
-          changedSince: vi.fn<GitPort["changedSince"]>(),
-          textInBase: vi.fn<GitPort["textInBase"]>(),
-          renamedSince: vi.fn<GitPort["renamedSince"]>(),
-        },
-        gitCommit: {
-          readCommit: vi.fn<GitCommitPort["readCommit"]>(),
-          readMergeBase: vi.fn<GitCommitPort["readMergeBase"]>(),
-        },
-        gitTree: { pathsAt: vi.fn<GitTreePort["pathsAt"]>() },
+        ...UNREAD_GIT_PORTS,
         directory: createDefaultDirectoryPort({}),
         recordsSourceOf: vi.fn<RecordsSourceOf>(),
         recordsReader: { recordsReadingOf: vi.fn<RecordsReader["recordsReadingOf"]>() },
@@ -678,7 +681,9 @@ describe("the plan's version 1 and version 2 files through the settings pipeline
         moduleExtension: ".ts",
       },
     });
+
     const settings = stages.settings({ catalogue: catalogue.value.catalogue });
+
     assert(settings.outcome === "ok", "the plan's version 2 file loads");
     expect(settings.value.selection.selected).toHaveLength(11);
     expect(settings.value.selection.notRun).toEqual([]);
@@ -716,17 +721,7 @@ describe("the plan's version 1 and version 2 files through the settings pipeline
         path,
         modules: { load: vi.fn<ModuleLoaderPort["load"]>() },
         namedEngine: RUNNER_ENGINES.namedEngine,
-        git: {
-          trackedPaths: vi.fn<GitPort["trackedPaths"]>(),
-          changedSince: vi.fn<GitPort["changedSince"]>(),
-          textInBase: vi.fn<GitPort["textInBase"]>(),
-          renamedSince: vi.fn<GitPort["renamedSince"]>(),
-        },
-        gitCommit: {
-          readCommit: vi.fn<GitCommitPort["readCommit"]>(),
-          readMergeBase: vi.fn<GitCommitPort["readMergeBase"]>(),
-        },
-        gitTree: { pathsAt: vi.fn<GitTreePort["pathsAt"]>() },
+        ...UNREAD_GIT_PORTS,
         directory: createDefaultDirectoryPort({}),
         recordsSourceOf: vi.fn<RecordsSourceOf>(),
         recordsReader: { recordsReadingOf: vi.fn<RecordsReader["recordsReadingOf"]>() },
@@ -738,7 +733,9 @@ describe("the plan's version 1 and version 2 files through the settings pipeline
         moduleExtension: ".ts",
       },
     });
+
     const settings = stages.settings({ catalogue: catalogue.value.catalogue });
+
     assert(settings.outcome === "ok", "the plan's version 2 file loads");
     expect(settings.value.selection.notAdopted).toHaveLength(1);
     const [loops] = settings.value.selection.notAdopted;
@@ -800,17 +797,7 @@ describe("the plan's version 1 and version 2 files through the settings pipeline
         path,
         modules: { load: vi.fn<ModuleLoaderPort["load"]>() },
         namedEngine: RUNNER_ENGINES.namedEngine,
-        git: {
-          trackedPaths: vi.fn<GitPort["trackedPaths"]>(),
-          changedSince: vi.fn<GitPort["changedSince"]>(),
-          textInBase: vi.fn<GitPort["textInBase"]>(),
-          renamedSince: vi.fn<GitPort["renamedSince"]>(),
-        },
-        gitCommit: {
-          readCommit: vi.fn<GitCommitPort["readCommit"]>(),
-          readMergeBase: vi.fn<GitCommitPort["readMergeBase"]>(),
-        },
-        gitTree: { pathsAt: vi.fn<GitTreePort["pathsAt"]>() },
+        ...UNREAD_GIT_PORTS,
         directory: createDefaultDirectoryPort({}),
         recordsSourceOf: vi.fn<RecordsSourceOf>(),
         recordsReader: { recordsReadingOf: vi.fn<RecordsReader["recordsReadingOf"]>() },
@@ -822,7 +809,9 @@ describe("the plan's version 1 and version 2 files through the settings pipeline
         moduleExtension: ".ts",
       },
     });
+
     const settings = stages.settings({ catalogue: catalogue.value.catalogue });
+
     assert(settings.outcome === "ok", "the plan's version 2 file loads");
     expect(settings.value.runSettings).toEqual(RUN_SETTINGS);
   });
@@ -857,17 +846,7 @@ describe("the plan's version 1 and version 2 files through the settings pipeline
           path,
           modules: { load: vi.fn<ModuleLoaderPort["load"]>() },
           namedEngine: RUNNER_ENGINES.namedEngine,
-          git: {
-            trackedPaths: vi.fn<GitPort["trackedPaths"]>(),
-            changedSince: vi.fn<GitPort["changedSince"]>(),
-            textInBase: vi.fn<GitPort["textInBase"]>(),
-            renamedSince: vi.fn<GitPort["renamedSince"]>(),
-          },
-          gitCommit: {
-            readCommit: vi.fn<GitCommitPort["readCommit"]>(),
-            readMergeBase: vi.fn<GitCommitPort["readMergeBase"]>(),
-          },
-          gitTree: { pathsAt: vi.fn<GitTreePort["pathsAt"]>() },
+          ...UNREAD_GIT_PORTS,
           directory: createDefaultDirectoryPort({}),
           recordsSourceOf: vi.fn<RecordsSourceOf>(),
           recordsReader: { recordsReadingOf: vi.fn<RecordsReader["recordsReadingOf"]>() },
@@ -879,7 +858,9 @@ describe("the plan's version 1 and version 2 files through the settings pipeline
           moduleExtension: ".ts",
         },
       });
+
       const settings = stages.settings({ catalogue: catalogue.value.catalogue });
+
       assert(settings.outcome === "ok", "the plan's version 2 file loads");
       const available = settings.value.available[position];
       assert.isDefined(available);
@@ -902,6 +883,7 @@ describe("the plan's version 1 and version 2 files through the settings pipeline
     assert(written.outcome === "ok");
     const selectionFile = createRepoPath("disciplines.json");
     assert(selectionFile.outcome === "ok");
+
     const reading = createDiskSelectionRepository({
       repoRoot: beforeRoot.value,
       installRoot: installRoot.value,
@@ -910,14 +892,15 @@ describe("the plan's version 1 and version 2 files through the settings pipeline
       path,
       selectionFile: selectionFile.value,
     }).read();
-    assert(reading.outcome === "ok", "the plan's version 1 file loads");
-    expect(reading.value.fileExceptionWhyChains).toBe("optional");
     const whyChainless = statedAuthorisedLocationWireSchema.safeParse({
       answers: "claimed-type#unlisted-cast-site",
       file: "src/authorised.ts",
       case: "gives-a-value-its-type",
       owes: "declared-not-asserted",
     });
+
+    assert(reading.outcome === "ok", "the plan's version 1 file loads");
+    expect(reading.value.fileExceptionWhyChains).toBe("optional");
     assert(whyChainless.success === false, "a record without a why-chain is refused");
     expect(whyChainless.error.issues).toEqual([
       {

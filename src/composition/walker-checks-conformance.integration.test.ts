@@ -76,6 +76,7 @@ const WALKER_CHECKS: readonly CheckAddressText[] = [
   "strictness-weakened#no-unchecked-indexed-access",
   "strictness-weakened#strict",
   "strictness-weakened#use-unknown-in-catch-variables",
+  "test-steps-run-together#test-body",
   "text-past-its-reader#test-body",
   "throw-between-our-units#throw-statement",
   "throw-or-catch-in-a-test#throw-statement",

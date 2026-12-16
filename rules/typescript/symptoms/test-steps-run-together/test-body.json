@@ -1,0 +1,5 @@
+{
+  "flagsBeyondTheSymptom": "two acts that read each other's names with no arrange before them, such as a promise started and then awaited.",
+  "misses": "a missing blank line between arrange and act when arrange holds a blank line of its own; a test body that never calls `expect`; and a hook body.",
+  "settingsTracedTo": "none."
+}

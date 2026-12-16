@@ -541,6 +541,9 @@ describe("TEST_BODY_FORMS", () => {
       "building-an-expected-value-from-a-template",
       "a-call-passed-to-expect",
       "logic-inside-a-function-the-test-passes-on",
+      "an-assertion-straight-after-a-step",
+      "arrange-and-act-in-one-paragraph",
+      "a-step-after-the-first-assertion",
     ]);
   });
 });
@@ -698,6 +701,27 @@ describe("TEST_BODY_REMEDIES", () => {
       remedy: {
         fix: "A callback with its own logic makes the test depend on a second implementation. Give the collaborator a fixed answer and assert how it was used.",
         form: "logic-inside-a-function-the-test-passes-on",
+      },
+    },
+    {
+      index: 22,
+      remedy: {
+        fix: "The assertion runs straight on from the act, so the reader cannot see where acting stops. Put a blank line before the first assertion.",
+        form: "an-assertion-straight-after-a-step",
+      },
+    },
+    {
+      index: 23,
+      remedy: {
+        fix: "Arrange and act read as one step. Put a blank line between the input the test writes out and the act that uses it.",
+        form: "arrange-and-act-in-one-paragraph",
+      },
+    },
+    {
+      index: 24,
+      remedy: {
+        fix: "A step after an assertion makes the test prove things in turn. Bind every result before the first assertion, or give the later act its own test.",
+        form: "a-step-after-the-first-assertion",
       },
     },
   ])("gives remedy $index its written-out fix, page and form", ({ index, remedy }) => {

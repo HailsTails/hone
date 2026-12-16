@@ -96,6 +96,18 @@
     "logic-inside-a-function-the-test-passes-on": {
       "symptom": "double-with-a-body",
       "check": "logic-in-a-passed-function"
+    },
+    "an-assertion-straight-after-a-step": {
+      "symptom": "test-steps-run-together",
+      "check": "test-body"
+    },
+    "arrange-and-act-in-one-paragraph": {
+      "symptom": "test-steps-run-together",
+      "check": "test-body"
+    },
+    "a-step-after-the-first-assertion": {
+      "symptom": "test-steps-run-together",
+      "check": "test-body"
     }
   }
 }
