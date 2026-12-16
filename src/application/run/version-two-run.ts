@@ -2,7 +2,6 @@ import type { NamedGovernedRun } from "../../domain/finding/governance.ts";
 import {
   createCheckEngines,
   mapChecksToHeldChecks,
-  createRuleContent,
   type CheckEngines,
   type HeldCheck,
   type RuleContent,
@@ -38,20 +37,16 @@ import type { TouchedSet } from "../../domain/repository/touched-set.ts";
 import type { Result } from "../../domain/result.ts";
 import type { ProjectionEntry } from "../../domain/runner/checks-run-report.ts";
 import { type AssessmentRequest, mapChecksToForfeiture } from "../../domain/settings/assessment.ts";
-import type { RuleSetCatalogue } from "../../domain/settings/check-choices.ts";
 import type { VersionTwoReportOutput } from "../../domain/settings/report-output.ts";
 import type { BaseReads } from "../ports/base-reads.ts";
 import type { EngineCheck, NamedEngineRun } from "../ports/engine/engine-run.ts";
+import type { RecordsContent } from "../ports/records/records-reader.ts";
 import { readingFollowingRenames } from "../records/read-hone-records.ts";
 import { mapHeldChecksToEngineChecks } from "./engines/engine-checks.ts";
 import type { NamedEnginesRequest } from "./engines/named-engines-run.ts";
 import type { PlannedAssessment } from "./planned-assessment.ts";
 import { createNamedRunReport, mapSettingsToReportSettings } from "./run-report-of.ts";
-import {
-  listRuleSetCatalogues,
-  mapSettingsToCatalogue,
-  type NamedSettingsReading,
-} from "./settings/read-settings.ts";
+import { mapSettingsToCatalogue, type NamedSettingsReading } from "./settings/read-settings.ts";
 import type { TouchedMeasuring, TouchedScope } from "./touched-set/touched-scope.ts";
 
 export type VersionTwoRun = {
@@ -90,6 +85,7 @@ export type VersionTwoStages = {
   readonly reads: (request: { readonly base: ResolvedBase }) => BaseReads;
   readonly records: (request: {
     readonly catalogue: SymptomCatalogue;
+    readonly content: RecordsContent;
     readonly recordsAtBase: BaseReads["records"];
   }) => Result<RecordsReading, RunLoadFailure>;
   readonly tree: (request: {
@@ -179,10 +175,7 @@ export const mapInputsToForfeiture = (request: {
 
 export const readSettledCatalogue = (request: {
   readonly stages: Pick<VersionTwoStages, "catalogue" | "settings">;
-}): Result<
-  Pick<Inputs, "catalogue" | "settings"> & { readonly catalogues: readonly RuleSetCatalogue[] },
-  RunLoadFailure
-> => {
+}): Result<Pick<Inputs, "catalogue" | "settings">, RunLoadFailure> => {
   const catalogue = request.stages.catalogue();
   if (catalogue.outcome === "failed") {
     return catalogue;
@@ -194,10 +187,6 @@ export const readSettledCatalogue = (request: {
         outcome: "ok",
         value: {
           catalogue: mapSettingsToCatalogue({
-            catalogue: catalogue.value,
-            settings: settings.value,
-          }),
-          catalogues: listRuleSetCatalogues({
             catalogue: catalogue.value,
             settings: settings.value,
           }),
@@ -225,13 +214,14 @@ export const createVersionTwoInputs = (request: {
   const reads = request.stages.reads({ base: base.value });
   const records = request.stages.records({
     catalogue: settled.value.catalogue,
+    content: settled.value.settings.content,
     recordsAtBase: reads.records,
   });
   if (records.outcome === "failed") {
     return records;
   }
-  const { catalogues, ...settledInputs } = settled.value;
-  const ruleContent = createRuleContent({ catalogues });
+  const settledInputs = settled.value;
+  const ruleContent = settledInputs.settings.content;
   const held = mapChecksToHeldChecks({
     content: ruleContent,
     checks: settledInputs.catalogue.checks,

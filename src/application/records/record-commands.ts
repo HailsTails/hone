@@ -41,6 +41,7 @@ import type { Result } from "../../domain/result.ts";
 import type { CheckMeasurement } from "../../domain/runner/check-observations.ts";
 import type { AuthoriseIntent, AuthoriseOutcome, AuthoriseRequest } from "../ports/authorising.ts";
 import type { RecordsEditFailure, RecordsEditor } from "../ports/records/records-editor.ts";
+import type { RecordsContent } from "../ports/records/records-reader.ts";
 import type { RecordsSource } from "../ports/records/records-source.ts";
 import type { RecordsStore, RecordsUnwritable } from "../ports/records/records-store.ts";
 import { type AuthorisingPorts, createAuthorising } from "./authorising.ts";
@@ -99,6 +100,7 @@ export type PruneDebtPorts = {
 export type AuthorisePorts = AuthorisingPorts &
   EvidenceRepointingPorts & {
     readonly catalogue: SymptomCatalogue;
+    readonly content: RecordsContent;
     readonly source: Pick<RecordsSource, "read">;
     readonly store: RecordsStore;
   };
@@ -446,6 +448,7 @@ const addLocation = (
     request: command.request,
     documents: command.documents,
     catalogue: ports.catalogue,
+    content: ports.content,
   });
   if (authorising.outcome === "failed") {
     return authorising;
@@ -469,6 +472,7 @@ const repointLocation = (
     request: command.request,
     documents: command.documents,
     catalogue: ports.catalogue,
+    content: ports.content,
   });
   if (repointing.outcome === "failed") {
     return repointing;

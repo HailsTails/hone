@@ -16,7 +16,7 @@ import type { CommandRequest } from "../../ports/command-request.ts";
 import type { NamedEnginePort } from "../../ports/engine/engine-port.ts";
 import type { DirectoryPort } from "../../ports/file-system/directory-port.ts";
 import { moduleExtensionOf } from "../../ports/host/module-extension.ts";
-import type { RecordsReader } from "../../ports/records/records-reader.ts";
+import type { RecordsContent, RecordsReader } from "../../ports/records/records-reader.ts";
 import type { CheckPieceSourceOf, SettingsSourcesOf } from "../../ports/settings-sources.ts";
 import type {
   SettingsFileFormat,
@@ -92,6 +92,7 @@ const recordsReadingFor = (request: {
   readonly recordsReader: Pick<RecordsReader, "recordsReadingOf">;
   readonly documents: readonly MappedRecordsDocument[];
   readonly catalogue: SymptomCatalogue;
+  readonly content: RecordsContent;
 }): Result<RecordsReading, ProjectionFailure> => {
   const read = request.recordsReader.recordsReadingOf({
     documents: request.documents.map(({ file, version, records }) => ({
@@ -99,6 +100,7 @@ const recordsReadingFor = (request: {
       document: { version, records },
     })),
     catalogue: request.catalogue,
+    content: request.content,
     base: BASE_NOT_GIVEN,
   });
   return read.outcome === "failed"
@@ -167,6 +169,7 @@ export const createPlannedProjection =
       recordsReader: context.recordsReader,
       documents,
       catalogue: effectiveCatalogue,
+      content: planned.value.content,
     });
     if (records.outcome === "failed") {
       return records;

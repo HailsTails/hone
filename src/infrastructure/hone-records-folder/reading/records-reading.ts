@@ -1,5 +1,4 @@
 import type { RecordsReader } from "../../../application/ports/records/records-reader.ts";
-import { createRuleContent } from "../../../domain/language-layer/rule-content.ts";
 import type {
   Symptom,
   SymptomCatalogue,
@@ -24,7 +23,6 @@ import {
 import { mapRecordsFileToStanding } from "../../../domain/records/hone-records/records-layout.ts";
 import type { RepoPath } from "../../../domain/repository/repo-path-types.ts";
 import type { Result } from "../../../domain/result.ts";
-import { TOOL_RULE_SET } from "../../../domain/rule-set/clause-address.ts";
 import type { RuleSetName } from "../../../domain/rule-set/identifier-types.ts";
 import { createRuleSetFacts } from "../../../domain/rule-set/rule-set-facts.ts";
 import type { ReadonlyJsonValue } from "../../../domain/settings/json-values/json-value.ts";
@@ -279,12 +277,12 @@ export const readRecords = (
 export const createRecordsReader = (request: {
   readonly recordsFolder: RepoPath;
 }): RecordsReader => ({
-  recordsReadingOf: ({ documents, catalogue, base }) =>
+  recordsReadingOf: ({ documents, catalogue, content, base }) =>
     readRecords({
       recordsFolder: request.recordsFolder,
       documents,
       base,
-      content: createRuleContent({ catalogues: [{ ruleSet: TOOL_RULE_SET, catalogue }] }),
+      content,
       symptoms: catalogue.symptoms,
       namedBans: catalogue.namedBans,
     }),

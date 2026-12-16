@@ -51,6 +51,7 @@ export type ChosenCheck = {
 export type NamedCheckChoices = {
   readonly checks: readonly ChosenCheck[];
   readonly available: readonly Check[];
+  readonly content: RuleContent<keyof Symptom, Check>;
 };
 
 export type CheckSettingsListing = "unlisted" | "not-run" | "not-adopted";
@@ -340,7 +341,7 @@ const namedChoiceOf = (request: {
 
 const mapListingsToChoices = (
   request: ChoicesRequest,
-): Result<NamedCheckChoices, CheckChoiceRefusal> => {
+): Result<Omit<NamedCheckChoices, "content">, CheckChoiceRefusal> => {
   const resolved = resolvedChecksOf(request);
   if (resolved.outcome === "failed") return resolved;
   const given = everyOk({
@@ -382,8 +383,10 @@ const mapListingsToChoices = (
 
 export const createNamedCheckChoices = (
   request: Omit<ChoicesRequest, "content">,
-): Result<NamedCheckChoices, CheckChoiceRefusal> =>
-  mapListingsToChoices({
-    ...request,
-    content: createRuleContent({ catalogues: request.catalogues }),
-  });
+): Result<NamedCheckChoices, CheckChoiceRefusal> => {
+  const content = createRuleContent({ catalogues: request.catalogues });
+  const choices = mapListingsToChoices({ ...request, content });
+  return choices.outcome === "failed"
+    ? choices
+    : { outcome: "ok", value: { ...choices.value, content } };
+};

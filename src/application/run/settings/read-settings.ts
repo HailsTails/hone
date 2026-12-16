@@ -20,6 +20,7 @@ import {
   type CheckChoiceRefusal,
   type ChosenCheck,
   createNamedCheckChoices,
+  type NamedCheckChoices,
   type RuleSetCatalogue,
   sameRuleSet,
 } from "../../../domain/settings/check-choices.ts";
@@ -135,6 +136,7 @@ export type NamedSettingsReading = {
   readonly conventions: Conventions;
   readonly notes: readonly SettingsNote[];
   readonly available: readonly Check[];
+  readonly content: NamedCheckChoices["content"];
   readonly selection: {
     readonly selected: readonly SelectedCheck[];
     readonly notRun: readonly ChosenCheck[];
@@ -334,6 +336,7 @@ const bindNamedSettings = (
       conventions: file.conventions.conventions,
       notes: notes.value,
       available: choices.value.available,
+      content: choices.value.content,
       ...(externalCatalogues.length === 0 ? {} : { externalCatalogues }),
     },
   };

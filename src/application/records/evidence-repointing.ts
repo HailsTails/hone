@@ -11,6 +11,7 @@ import { mapRefusedToRefusalsAt } from "../../domain/records/hone-records/refusa
 import type { Result } from "../../domain/result.ts";
 import type { AuthoriseRequest, EvidenceRepointing } from "../ports/authorising.ts";
 import type { RecordsEditFailure, RecordsEditor } from "../ports/records/records-editor.ts";
+import type { RecordsContent } from "../ports/records/records-reader.ts";
 import {
   type AdditionJudgingPorts,
   createAdditionJudgement,
@@ -24,6 +25,7 @@ export type EvidenceRepointingPorts = AdditionJudgingPorts & {
 type Repointing = EvidenceRepointingPorts & {
   readonly documents: readonly RecordsDocument[];
   readonly catalogue: SymptomCatalogue;
+  readonly content: RecordsContent;
 };
 
 type Repointed = Result<EvidenceRepointing, RecordsEditFailure>;
