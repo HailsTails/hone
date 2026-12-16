@@ -133,11 +133,6 @@
     },
     {
       "answers": "value-outside-its-test#test-body",
-      "file": "src/application/run/tool-catalogue.test.ts",
-      "findings": 1
-    },
-    {
-      "answers": "value-outside-its-test#test-body",
       "file": "src/application/upgrade/command/version-one-projections.test.ts",
       "findings": 1
     },
@@ -204,11 +199,6 @@
     {
       "answers": "value-outside-its-test#test-body",
       "file": "src/application/upgrade/record-answers/record-answers.test.ts",
-      "findings": 1
-    },
-    {
-      "answers": "value-outside-its-test#test-body",
-      "file": "src/application/upgrade/record-answers/record-inputs.test.ts",
       "findings": 1
     },
     {

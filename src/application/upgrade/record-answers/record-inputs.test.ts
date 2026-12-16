@@ -184,7 +184,26 @@ describe("recordInputsOf", () => {
     });
   });
 
-  it("passes a clause-wide carve-out through as it was read, and keeps every record in the order it came", () => {
+  it("passes a clause-wide carve-out through as it was read", () => {
+    const loops = createClauseAddress("CD-15#loops");
+    assert(loops.outcome === "ok");
+    const clauseWideHead: HeadRecord = {
+      kind: "clause-wide-carve-out",
+      record: {
+        kind: "clause-wide-carve-out",
+        clause: loops.value,
+        mechanism: AUDIT,
+        reason: "generated",
+        whyChain: VERSION_ONE_CAUSAL_WHY_CHAIN,
+      },
+    };
+
+    const recordInputs = recordInputsOf({ heads: [clauseWideHead], answered: [] });
+
+    expect(recordInputs).toEqual({ outcome: "ok", value: [clauseWideHead] });
+  });
+
+  it("keeps every record in the order it came", () => {
     const loops = createClauseAddress("CD-15#loops");
     assert(loops.outcome === "ok");
     const files = everyOk({ entries: ["src/a.ts", "src/b.ts"] as const, resolve: createRepoPath });
