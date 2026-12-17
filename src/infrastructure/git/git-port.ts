@@ -292,7 +292,15 @@ const comparePushedTree = (request: PushRequest & { readonly head: string }): Gi
   }
   const changed = runGitForOutput({
     ...request,
-    gitArguments: ["diff", "--name-only", "-z", "--end-of-options", request.head, "--"],
+    gitArguments: [
+      "diff",
+      "--name-only",
+      "--relative",
+      "-z",
+      "--end-of-options",
+      request.head,
+      "--",
+    ],
   });
   if (changed.outcome === "failed") return changed;
   if (changed.value.stdout.length > 0) {
