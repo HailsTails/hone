@@ -265,6 +265,68 @@ describe("projectionStepsOver", () => {
     });
   });
 
+  it("rejects a write that is not the step's result at the engine boundary", async () => {
+    const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
+    assert(roots.outcome === "ok");
+    const [installRoot, repoRoot] = roots.value;
+    const projectionPath = createRepoPath(PROJECTION);
+    assert(projectionPath.outcome === "ok");
+    const request = createRequest({ repoRoot, installRoot, projectionFile: projectionPath.value });
+    const write = vi.fn().mockResolvedValue({ outcome: "ok", value: 7 });
+    const runnerModuleOf = vi.fn<RunnerModuleOf>().mockResolvedValue({
+      outcome: "ok",
+      value: {
+        projectionSteps: vi.fn().mockReturnValue({
+          readPlannedFiles: vi.fn(),
+          write,
+          readNamespacePlugins: vi.fn(),
+        }),
+      },
+    });
+    const stepsOver = projectionStepsOver({ runnerModuleOf });
+    const steps = stepsOver(createOptions({ installRoot }));
+
+    const returned = await steps.write({ ...request, offBlocks: [] });
+
+    expect(returned).toEqual({
+      outcome: "failed",
+      error: { kind: "runner-invalid-output", detail: "✖ Invalid input" },
+    });
+  });
+
+  it("rejects a namespace plugin read that is not the step's result at the engine boundary", async () => {
+    const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
+    assert(roots.outcome === "ok");
+    const [installRoot, repoRoot] = roots.value;
+    const projectionPath = createRepoPath(PROJECTION);
+    assert(projectionPath.outcome === "ok");
+    const request = createRequest({ repoRoot, installRoot, projectionFile: projectionPath.value });
+    const readNamespacePlugins = vi.fn().mockResolvedValue({ outcome: "ok", value: 7 });
+    const runnerModuleOf = vi.fn<RunnerModuleOf>().mockResolvedValue({
+      outcome: "ok",
+      value: {
+        projectionSteps: vi.fn().mockReturnValue({
+          readPlannedFiles: vi.fn(),
+          write: vi.fn(),
+          readNamespacePlugins,
+        }),
+      },
+    });
+    const stepsOver = projectionStepsOver({ runnerModuleOf });
+    const steps = stepsOver(createOptions({ installRoot }));
+
+    const returned = await steps.readNamespacePlugins({
+      ...request,
+      file: projectionPath.value,
+      requested: [],
+    });
+
+    expect(returned).toEqual({
+      outcome: "failed",
+      error: { kind: "runner-invalid-output", detail: "✖ Invalid input" },
+    });
+  });
+
   it("gives a step that throws as a rejected call", async () => {
     const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
     assert(roots.outcome === "ok");

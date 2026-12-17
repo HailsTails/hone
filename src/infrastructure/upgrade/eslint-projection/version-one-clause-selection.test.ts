@@ -86,6 +86,35 @@ describe("selectClause", () => {
     });
   });
 
+  it("hands the clause's edition to the rule input and to the authored check's options", () => {
+    const address = createClauseAddress("CD-14#class-syntax");
+    assert(address.outcome === "ok");
+    const secondEdition = createEdition("2");
+    assert(secondEdition.outcome === "ok");
+    const settings = { ...CLASS_SETTINGS, authoredCheck: "test-switched-off#skipped-tests" };
+    const clause = createClassClause({
+      address: address.value,
+      settings,
+      edition: secondEdition.value,
+    });
+
+    const selected = selectClause({ clause });
+
+    expect(selected).toEqual({
+      outcome: "ok",
+      value: {
+        clause,
+        ruleId: "hone/no-class-authoring",
+        rule: {
+          pieceRoot: PIECE_ROOT,
+          settings,
+          edition: secondEdition.value,
+          checkOptions: { kind: "skipped-tests", coverage: "including-conditional-and-todo" },
+        },
+      },
+    });
+  });
+
   it("is piece-invalid, naming the piece root, for settings outside the schema", () => {
     const address = createClauseAddress("CD-14#class-syntax");
     assert(address.outcome === "ok");

@@ -1414,6 +1414,55 @@ describe("runUpgrade", () => {
 
     expect(beforeInput.projectionFile).toBe(projectionFile);
   });
+
+  it("hands version 1's projection port the projection file it was given", () => {
+    const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
+    assert(roots.outcome === "ok");
+    const [repoRoot, installRoot] = roots.value;
+    const files = everyOk({
+      entries: [
+        "hone-records",
+        "config/hone.config.json",
+        "packages/a/disciplines.eslint.mjs",
+        "vendor",
+        "disciplines.json",
+      ] as const,
+      resolve: createRepoPath,
+    });
+    assert(files.outcome === "ok");
+    const [recordsFolder, settingsFile, projectionFile, vendor, versionOneSettings] = files.value;
+    const command = commandOver({ git: createListingGit({ tracked: TRACKED }) });
+    const versionOneProjectionOf = vi
+      .fn<UpgradePorts["versionOneProjectionOf"]>()
+      .mockReturnValue({ inspect: vi.fn(), prepare: vi.fn(), mapImportsToVersionTwo: vi.fn() });
+    const input = createUpgradeInput({
+      located: { repoRoot, installRoot },
+      paths: { recordsFolder, settingsFile, projectionFile, vendor, versionOneSettings },
+      ports: { ...PORTS, versionOneProjectionOf },
+    });
+
+    createUpgradeBeforeInput({
+      ...input,
+      projectionFileText: command.fileText,
+      prepared: {
+        check: {
+          ...command,
+          repoRoot,
+          installRoot,
+          moduleExtension: ".ts",
+          assessment: { forfeiture: "this-run" },
+          selectionRepository: { read: vi.fn() },
+          exceptionRepository: { read: vi.fn() },
+        },
+        read: createVersionOneRead({ exclude: vendor, settings: versionOneSettings }),
+        catalogues: [],
+        trackedPaths: [],
+      },
+    });
+    const [[platform]] = versionOneProjectionOf.mock.calls;
+
+    expect(platform.projectionFile).toBe(projectionFile);
+  });
 });
 
 const createCheckCatalogue = (ruleSet: UpgradeCatalogue["ruleSet"]): UpgradeCatalogue => ({

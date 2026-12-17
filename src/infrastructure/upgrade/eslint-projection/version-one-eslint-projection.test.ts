@@ -9,12 +9,14 @@ import type { ProjectionRequest } from "../../../application/ports/engine/runner
 import type { ExceptionRecord } from "../../../domain/records/discipline-exceptions/exception-record.ts";
 import type { AbsolutePath } from "../../../domain/repository/absolute-path-types.ts";
 import { isAbsolutePath } from "../../../domain/repository/absolute-path.ts";
+import { repoPathOf } from "../../../domain/repository/repo-path-of.ts";
 import type { RepoPath } from "../../../domain/repository/repo-path-types.ts";
 import { createRepoPath } from "../../../domain/repository/repo-path.ts";
 import type { ClauseAddress } from "../../../domain/rule-set/clause-address-types.ts";
 import { createClauseAddress } from "../../../domain/rule-set/create-clause-address.ts";
 import { createEdition } from "../../../domain/rule-set/create-edition.ts";
 import type { Edition } from "../../../domain/rule-set/edition-types.ts";
+import type { RunnerClause } from "../../../domain/runner/runner-module-types.ts";
 import { isEveryValue } from "../../../domain/settings/every-value.ts";
 import { createPathPort } from "../../node/path-port.ts";
 import { createVersionOneProjectionPortOf } from "./version-one-eslint-projection.ts";
@@ -28,6 +30,10 @@ const CLASS_SETTINGS = {
   pluginModule: "cd14/cd14.eslint-plugin.ts",
   rule: "no-class-authoring",
 };
+
+const DECLARED_ROOT = repoPathOf("packages/a");
+
+const TRACKED_PATH = repoPathOf("src/a.ts");
 
 const createSteps = () => ({
   readPlannedFiles: vi.fn<ProjectionSteps["readPlannedFiles"]>(),
@@ -48,6 +54,35 @@ const createOptions = (request: {
   modules: { load: vi.fn() },
 });
 
+const createClause = (request: {
+  readonly address: ClauseAddress;
+  readonly edition: Edition;
+  readonly settings: unknown;
+}): RunnerClause => ({
+  address: request.address,
+  anchor: { kind: "keyword", keyword: "class" },
+  pieceRoot: PIECE_ROOT,
+  clauseSettings: {},
+  settings: request.settings,
+  edition: request.edition,
+});
+
+const createRootedProjectionRequest = (request: {
+  readonly repoRoot: AbsolutePath;
+  readonly installRoot: AbsolutePath;
+  readonly declaredConfigRoots: readonly RepoPath[];
+  readonly trackedPaths: readonly RepoPath[];
+  readonly clauses: readonly RunnerClause[];
+  readonly records: readonly ExceptionRecord[];
+}): ProjectionRequest => ({
+  repoRoot: request.repoRoot,
+  installRoot: request.installRoot,
+  declaredConfigRoots: request.declaredConfigRoots,
+  trackedPaths: request.trackedPaths,
+  clauses: request.clauses,
+  records: request.records,
+});
+
 const createProjectionRequest = (request: {
   readonly repoRoot: AbsolutePath;
   readonly installRoot: AbsolutePath;
@@ -55,23 +90,21 @@ const createProjectionRequest = (request: {
   readonly edition: Edition;
   readonly settings: unknown;
   readonly records: readonly ExceptionRecord[];
-}): ProjectionRequest => ({
-  repoRoot: request.repoRoot,
-  installRoot: request.installRoot,
-  declaredConfigRoots: [],
-  trackedPaths: [],
-  clauses: [
-    {
-      address: request.address,
-      anchor: { kind: "keyword", keyword: "class" },
-      pieceRoot: PIECE_ROOT,
-      clauseSettings: {},
-      settings: request.settings,
-      edition: request.edition,
-    },
-  ],
-  records: request.records,
-});
+}): ProjectionRequest =>
+  createRootedProjectionRequest({
+    repoRoot: request.repoRoot,
+    installRoot: request.installRoot,
+    declaredConfigRoots: [],
+    trackedPaths: [],
+    clauses: [
+      createClause({
+        address: request.address,
+        edition: request.edition,
+        settings: request.settings,
+      }),
+    ],
+    records: request.records,
+  });
 
 const createClauseWideCarveOut = (request: {
   readonly clause: ClauseAddress;
@@ -99,19 +132,21 @@ describe("createVersionOneProjectionPortOf", () => {
     const { repoRoot, installRoot } = ROOTS;
     const address = createClauseAddress("CD-14#class-syntax");
     assert(address.outcome === "ok");
-    const edition = createEdition("1");
+    const edition = createEdition("2");
     assert(edition.outcome === "ok");
     const projectionFile = createRepoPath("team.eslint.mjs");
     assert(projectionFile.outcome === "ok");
     const steps = createSteps();
     steps.readPlannedFiles.mockResolvedValue({ outcome: "ok", value: [] });
     const options = createOptions({ installRoot, projectionFile: projectionFile.value });
-    const request = createProjectionRequest({
+    const request = createRootedProjectionRequest({
       repoRoot,
       installRoot,
-      address: address.value,
-      edition: edition.value,
-      settings: CLASS_SETTINGS,
+      declaredConfigRoots: [DECLARED_ROOT],
+      trackedPaths: [TRACKED_PATH],
+      clauses: [
+        createClause({ address: address.value, edition: edition.value, settings: CLASS_SETTINGS }),
+      ],
       records: [],
     });
 
@@ -125,8 +160,8 @@ describe("createVersionOneProjectionPortOf", () => {
         {
           repoRoot,
           installRoot,
-          declaredConfigRoots: [],
-          trackedPaths: [],
+          declaredConfigRoots: [DECLARED_ROOT],
+          trackedPaths: [TRACKED_PATH],
           settingsFile: "disciplines.json",
           projectionFile: projectionFile.value,
           rules: [
@@ -145,8 +180,15 @@ describe("createVersionOneProjectionPortOf", () => {
   it("gives the planned files with the rule id of each clause by its address", async () => {
     assert(isEveryValue(ROOTS, isAbsolutePath));
     const { repoRoot, installRoot } = ROOTS;
-    const address = createClauseAddress("CD-14#class-syntax");
-    assert(address.outcome === "ok");
+    const classAddress = createClauseAddress("CD-14#class-syntax");
+    assert(classAddress.outcome === "ok");
+    const forOfAddress = createClauseAddress("CD-15#for-of");
+    assert(forOfAddress.outcome === "ok");
+    const forOfSettings = {
+      pluginNamespace: "loops",
+      pluginModule: "loops.eslint-plugin.ts",
+      rule: "no-for-of",
+    };
     const edition = createEdition("1");
     assert(edition.outcome === "ok");
     const projectionFile = createRepoPath("team.eslint.mjs");
@@ -156,12 +198,23 @@ describe("createVersionOneProjectionPortOf", () => {
     const steps = createSteps();
     steps.readPlannedFiles.mockResolvedValue({ outcome: "ok", value: [planned.value] });
     const options = createOptions({ installRoot, projectionFile: projectionFile.value });
-    const request = createProjectionRequest({
+    const request = createRootedProjectionRequest({
       repoRoot,
       installRoot,
-      address: address.value,
-      edition: edition.value,
-      settings: CLASS_SETTINGS,
+      declaredConfigRoots: [],
+      trackedPaths: [],
+      clauses: [
+        createClause({
+          address: classAddress.value,
+          edition: edition.value,
+          settings: CLASS_SETTINGS,
+        }),
+        createClause({
+          address: forOfAddress.value,
+          edition: edition.value,
+          settings: forOfSettings,
+        }),
+      ],
       records: [],
     });
 
@@ -173,7 +226,10 @@ describe("createVersionOneProjectionPortOf", () => {
       outcome: "ok",
       value: {
         files: [planned.value],
-        clauseRuleIds: [{ clause: address.value, ruleId: "hone/no-class-authoring" }],
+        clauseRuleIds: [
+          { clause: classAddress.value, ruleId: "hone/no-class-authoring" },
+          { clause: forOfAddress.value, ruleId: "loops/no-for-of" },
+        ],
       },
     });
   });
@@ -427,19 +483,21 @@ describe("createVersionOneProjectionPortOf", () => {
     const { repoRoot, installRoot } = ROOTS;
     const address = createClauseAddress("CD-14#class-syntax");
     assert(address.outcome === "ok");
-    const edition = createEdition("1");
+    const edition = createEdition("2");
     assert(edition.outcome === "ok");
     const projectionFile = createRepoPath("team.eslint.mjs");
     assert(projectionFile.outcome === "ok");
     const steps = createSteps();
     steps.write.mockResolvedValue({ outcome: "ok", value: [] });
     const options = createOptions({ installRoot, projectionFile: projectionFile.value });
-    const request = createProjectionRequest({
+    const request = createRootedProjectionRequest({
       repoRoot,
       installRoot,
-      address: address.value,
-      edition: edition.value,
-      settings: CLASS_SETTINGS,
+      declaredConfigRoots: [DECLARED_ROOT],
+      trackedPaths: [TRACKED_PATH],
+      clauses: [
+        createClause({ address: address.value, edition: edition.value, settings: CLASS_SETTINGS }),
+      ],
       records: [createClauseWideCarveOut({ clause: address.value })],
     });
 
@@ -453,8 +511,8 @@ describe("createVersionOneProjectionPortOf", () => {
         {
           repoRoot,
           installRoot,
-          declaredConfigRoots: [],
-          trackedPaths: [],
+          declaredConfigRoots: [DECLARED_ROOT],
+          trackedPaths: [TRACKED_PATH],
           settingsFile: "disciplines.json",
           projectionFile: projectionFile.value,
           rules: [
@@ -513,19 +571,23 @@ describe("createVersionOneProjectionPortOf", () => {
     const { repoRoot, installRoot } = ROOTS;
     const address = createClauseAddress("CD-14#class-syntax");
     assert(address.outcome === "ok");
-    const edition = createEdition("1");
+    const edition = createEdition("2");
     assert(edition.outcome === "ok");
     const projectionFile = createRepoPath("team.eslint.mjs");
     assert(projectionFile.outcome === "ok");
+    const importingFile = createRepoPath("packages/a/team.eslint.mjs");
+    assert(importingFile.outcome === "ok");
     const steps = createSteps();
     steps.readNamespacePlugins.mockResolvedValue({ outcome: "ok", value: [] });
     const options = createOptions({ installRoot, projectionFile: projectionFile.value });
-    const request = createProjectionRequest({
+    const request = createRootedProjectionRequest({
       repoRoot,
       installRoot,
-      address: address.value,
-      edition: edition.value,
-      settings: CLASS_SETTINGS,
+      declaredConfigRoots: [DECLARED_ROOT],
+      trackedPaths: [TRACKED_PATH],
+      clauses: [
+        createClause({ address: address.value, edition: edition.value, settings: CLASS_SETTINGS }),
+      ],
       records: [],
     });
     const text =
@@ -533,7 +595,7 @@ describe("createVersionOneProjectionPortOf", () => {
 
     await createVersionOneProjectionPortOf(vi.fn<ProjectionStepsOf>().mockReturnValue(steps))(
       options,
-    ).mapImportsToVersionTwo({ projection: request, file: projectionFile.value, text });
+    ).mapImportsToVersionTwo({ projection: request, file: importingFile.value, text });
 
     const readCalls = steps.readNamespacePlugins.mock.calls;
     expect(readCalls).toEqual([
@@ -541,8 +603,8 @@ describe("createVersionOneProjectionPortOf", () => {
         {
           repoRoot,
           installRoot,
-          declaredConfigRoots: [],
-          trackedPaths: [],
+          declaredConfigRoots: [DECLARED_ROOT],
+          trackedPaths: [TRACKED_PATH],
           settingsFile: "disciplines.json",
           projectionFile: projectionFile.value,
           rules: [
@@ -553,7 +615,7 @@ describe("createVersionOneProjectionPortOf", () => {
               checkOptions: { kind: "piece" },
             },
           ],
-          file: projectionFile.value,
+          file: importingFile.value,
           requested: [{ namespace: "hone", importName: "piece0" }],
         },
       ],

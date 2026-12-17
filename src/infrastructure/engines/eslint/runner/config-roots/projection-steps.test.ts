@@ -111,6 +111,19 @@ const ABSENT_SETTINGS_READ: ReturnType<FileTextPort["read"]> = {
   error: { kind: "unreadable", path: "/repo/disciplines.json", detail: "absent" },
 };
 
+const WINDOWS_ROOTS = {
+  repoRoot: "C:\\repo",
+  installRoot: "C:\\repo\\node_modules\\@hailstails\\hone",
+} as const;
+
+const createWindowsSteps = (request: { readonly fileText: FileTextPort }) =>
+  createProjectionSteps({
+    fileText: request.fileText,
+    fileRemoval: { remove: vi.fn() },
+    path: createPathPort({ flavour: "windows", workingDirectory: () => "C:\\repo" }),
+    moduleExtension: ".ts",
+  });
+
 const createFileText = () => ({
   exists: vi.fn<FileTextPort["exists"]>().mockReturnValue("absent"),
   read: vi.fn<FileTextPort["read"]>().mockReturnValue({
@@ -480,23 +493,14 @@ describe("createProjectionSteps writing the selected pieces", () => {
   });
 
   it("is piece-invalid for a piece on another drive from the repository, naming its piece root and writing nothing", async () => {
-    const roots = {
-      repoRoot: "C:\\repo",
-      installRoot: "C:\\repo\\node_modules\\@hailstails\\hone",
-    } as const;
-    assert(isEveryValue(roots, isAbsolutePath));
-    const { repoRoot, installRoot } = roots;
+    assert(isEveryValue(WINDOWS_ROOTS, isAbsolutePath));
+    const { repoRoot, installRoot } = WINDOWS_ROOTS;
     const built = createRepoPath("disciplines.eslint.mjs");
     assert(built.outcome === "ok");
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const fileText = createFileText();
-    const steps = createProjectionSteps({
-      fileText,
-      fileRemoval: { remove: vi.fn() },
-      path: createPathPort({ flavour: "windows", workingDirectory: () => "C:\\repo" }),
-      moduleExtension: ".ts",
-    });
+    const steps = createWindowsSteps({ fileText });
     const otherDrivePiece = createRule({
       pieceRoot: "D:\\dc\\mechanisms\\eslint\\CD-14",
       edition: firstEdition.value,
@@ -871,6 +875,148 @@ describe("createProjectionSteps reading the planned files", () => {
   });
 });
 
+describe("createProjectionSteps refusing the pieces before planning", () => {
+  it("is piece-invalid for a piece on another drive from the repository when planning the files", async () => {
+    assert(isEveryValue(WINDOWS_ROOTS, isAbsolutePath));
+    const { repoRoot, installRoot } = WINDOWS_ROOTS;
+    const built = createRepoPath("disciplines.eslint.mjs");
+    assert(built.outcome === "ok");
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    const steps = createWindowsSteps({ fileText: createFileText() });
+    const otherDrivePiece = createRule({
+      pieceRoot: "D:\\dc\\mechanisms\\eslint\\CD-14",
+      edition: firstEdition.value,
+      settings: CLASS_SETTINGS,
+    });
+    const request = createRequest({
+      repoRoot,
+      installRoot,
+      projectionFile: built.value,
+      trackedPaths: [],
+      declaredConfigRoots: [],
+      rules: [otherDrivePiece],
+    });
+
+    const planned = await steps.readPlannedFiles(request);
+
+    expect(planned).toEqual({
+      outcome: "failed",
+      error: {
+        kind: "piece-invalid",
+        pieceRoot: "D:\\dc\\mechanisms\\eslint\\CD-14",
+        detail: expect.stringContaining("different root"),
+      },
+    });
+  });
+
+  it("leaves a piece that reuses another plugin's rules out of the another-drive refusal", async () => {
+    assert(isEveryValue(WINDOWS_ROOTS, isAbsolutePath));
+    const { repoRoot, installRoot } = WINDOWS_ROOTS;
+    const built = createRepoPath("disciplines.eslint.mjs");
+    assert(built.outcome === "ok");
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    const steps = createWindowsSteps({ fileText: createFileText() });
+    const reusingPiece = createRule({
+      pieceRoot: "D:\\dc\\mechanisms\\eslint\\CD-14",
+      edition: firstEdition.value,
+      settings: { pluginNamespace: "acme", reuses: "typescript-eslint", rule: "max-params" },
+    });
+    const request = createRequest({
+      repoRoot,
+      installRoot,
+      projectionFile: built.value,
+      trackedPaths: [],
+      declaredConfigRoots: [],
+      rules: [reusingPiece],
+    });
+
+    const planned = await steps.readPlannedFiles(request);
+
+    expect(planned).toEqual({ outcome: "ok", value: ["disciplines.eslint.mjs"] });
+  });
+
+  it("plans the slices of the folders outside a nested repository named by the settings file it is handed", async () => {
+    assert(isEveryValue(ROOTS, isAbsolutePath));
+    const { repoRoot, installRoot } = ROOTS;
+    const built = {
+      projectionFile: "disciplines.eslint.mjs",
+      nestedSettings: "fixtures/consumer/team-settings.json",
+      nestedConfig: "fixtures/consumer/packages/a/eslint.config.mjs",
+      packageAConfig: "packages/a/eslint.config.mjs",
+    } as const;
+    assert(isEveryValue(built, isRepoPath));
+    const { projectionFile, nestedSettings, nestedConfig, packageAConfig } = built;
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    const steps = createStepsOver({ fileText: createFileText() });
+    const rule = createRule({
+      pieceRoot: PIECE_ROOT,
+      edition: firstEdition.value,
+      settings: CLASS_SETTINGS,
+    });
+    const request = createRequest({
+      repoRoot,
+      installRoot,
+      projectionFile,
+      trackedPaths: [nestedSettings, nestedConfig, packageAConfig],
+      declaredConfigRoots: [],
+      rules: [rule],
+    });
+
+    const planned = await steps.readPlannedFiles({
+      ...request,
+      settingsFile: "team-settings.json",
+    });
+
+    expect(planned).toEqual({
+      outcome: "ok",
+      value: ["disciplines.eslint.mjs", "packages/a/disciplines.eslint.mjs"],
+    });
+  });
+
+  it("leaves a slice inside a nested repository named by the settings file it is handed out of the orphan sweep", async () => {
+    assert(isEveryValue(ROOTS, isAbsolutePath));
+    const { repoRoot, installRoot } = ROOTS;
+    const built = {
+      projectionFile: "disciplines.eslint.mjs",
+      nestedSettings: "fixtures/consumer/team-settings.json",
+      nestedSlice: "fixtures/consumer/disciplines.eslint.mjs",
+    } as const;
+    assert(isEveryValue(built, isRepoPath));
+    const { projectionFile, nestedSettings, nestedSlice } = built;
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    const fileText = createFileText();
+    const steps = createStepsOver({ fileText });
+    const rule = createRule({
+      pieceRoot: PIECE_ROOT,
+      edition: firstEdition.value,
+      settings: CLASS_SETTINGS,
+    });
+    const request = createRequest({
+      repoRoot,
+      installRoot,
+      projectionFile,
+      trackedPaths: [nestedSettings, nestedSlice],
+      declaredConfigRoots: [],
+      rules: [rule],
+    });
+
+    const written = await steps.write({
+      ...request,
+      settingsFile: "team-settings.json",
+      offBlocks: [],
+    });
+
+    expect(written).toEqual({
+      outcome: "ok",
+      value: [{ path: "disciplines.eslint.mjs", effect: "written" }],
+    });
+  });
+});
+
 describe("createProjectionSteps reading namespace plugins", () => {
   it("gives a one-source namespace as an import statement relative to the file's folder, the plugin being the import name", async () => {
     assert(isEveryValue(ROOTS, isAbsolutePath));
@@ -1003,5 +1149,90 @@ describe("createProjectionSteps reading namespace plugins", () => {
     });
 
     expect(plugins).toEqual({ outcome: "ok", value: [] });
+  });
+
+  it("gives the import name it is requested under", async () => {
+    assert(isEveryValue(ROOTS, isAbsolutePath));
+    const { repoRoot, installRoot } = ROOTS;
+    const built = createRepoPath("disciplines.eslint.mjs");
+    assert(built.outcome === "ok");
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    const steps = createStepsOver({ fileText: createFileText() });
+    const rule = createRule({
+      pieceRoot: PIECE_ROOT,
+      edition: firstEdition.value,
+      settings: CLASS_SETTINGS,
+    });
+    const request = createRequest({
+      repoRoot,
+      installRoot,
+      projectionFile: built.value,
+      trackedPaths: [],
+      declaredConfigRoots: [],
+      rules: [rule],
+    });
+
+    const plugins = await steps.readNamespacePlugins({
+      ...request,
+      file: built.value,
+      requested: [{ namespace: "hone", importName: "teamPlugin" }],
+    });
+
+    expect(plugins).toEqual({
+      outcome: "ok",
+      value: [
+        {
+          namespace: "hone",
+          importName: "teamPlugin",
+          imports: [
+            'import teamPlugin from "./node_modules/@hailstails/hone/mechanisms/eslint/CD-14/cd14/cd14.eslint-plugin.ts";',
+          ],
+          plugin: "teamPlugin",
+        },
+      ],
+    });
+  });
+
+  it("fails when the folder of the file is not an absolute path", async () => {
+    assert(isEveryValue(ROOTS, isAbsolutePath));
+    const { repoRoot, installRoot } = ROOTS;
+    const built = createRepoPath("disciplines.eslint.mjs");
+    assert(built.outcome === "ok");
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    const steps = createProjectionSteps({
+      fileText: createFileText(),
+      fileRemoval: { remove: vi.fn() },
+      path: { ...POSIX_PATH, directoryOf: () => "relative" },
+      moduleExtension: ".ts",
+    });
+    const rule = createRule({
+      pieceRoot: PIECE_ROOT,
+      edition: firstEdition.value,
+      settings: CLASS_SETTINGS,
+    });
+    const request = createRequest({
+      repoRoot,
+      installRoot,
+      projectionFile: built.value,
+      trackedPaths: [],
+      declaredConfigRoots: [],
+      rules: [rule],
+    });
+
+    const plugins = await steps.readNamespacePlugins({
+      ...request,
+      file: built.value,
+      requested: [{ namespace: "hone", importName: "piece0" }],
+    });
+
+    expect(plugins).toEqual({
+      outcome: "failed",
+      error: {
+        kind: "tool-failed",
+        detail: "the folder of disciplines.eslint.mjs is not an absolute path",
+      },
+    });
   });
 });

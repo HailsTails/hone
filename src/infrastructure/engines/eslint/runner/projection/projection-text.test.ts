@@ -271,6 +271,40 @@ export default [
 `);
   });
 
+  it("orders the piece blocks by code unit, so a capitalised namespace precedes a lower-case one", () => {
+    const cd14piece = createCd14piece();
+    const capitalisedPiece: ProjectedPiece = {
+      ...createProbepiece(),
+      pluginNamespace: "Zeta-lint",
+      rules: [{ ruleId: "Zeta-lint/no-tmp-files", options: [] }],
+    };
+
+    const text = projectionText({
+      namespacePluginSpecifier: NAMESPACE_PLUGIN_IMPORT,
+      selectedPieces: [cd14piece, capitalisedPiece],
+      offBlocks: [],
+    });
+
+    expect(text).toBe(`import piece0 from "../team-rules/mechanisms/eslint/PD-1/plugin.ts";
+import piece1 from "./node_modules/@hailstails/hone/mechanisms/eslint/CD-14/cd14/cd14.eslint-plugin.ts";
+
+export default [
+  {
+    name: "hone-core/piece/Zeta-lint",
+    files: ["**/*.{ts,tsx,mts,cts}"],
+    plugins: { "Zeta-lint": piece0 },
+    rules: { "Zeta-lint/no-tmp-files": "error" },
+  },
+  {
+    name: "hone-core/piece/hone",
+    files: ["**/*.{ts,tsx,mts,cts}"],
+    plugins: { "hone": piece1 },
+    rules: { "hone/no-class-authoring": "error" },
+  },
+];
+`);
+  });
+
   it("turns off every rule id of a block, ordered by code unit, in one rules line", () => {
     const cd14piece = createCd14piece();
     const probepiece = createProbepiece();
@@ -280,7 +314,7 @@ export default [
       {
         category: "file-records",
         label: "CD-14#class-syntax, probe/PD-1#no-tmp-files",
-        ruleIds: ["hone/no-class-authoring", "custom-lint/no-tmp-files"],
+        ruleIds: ["hone/a-rule", "hone/B-rule"],
         scope: { kind: "files", files: [a.value] },
       },
     ];
@@ -312,7 +346,7 @@ export default [
     files: [
       "src/a.ts",
     ],
-    rules: { "custom-lint/no-tmp-files": "off", "hone/no-class-authoring": "off" },
+    rules: { "hone/B-rule": "off", "hone/a-rule": "off" },
   },
 ];
 `);

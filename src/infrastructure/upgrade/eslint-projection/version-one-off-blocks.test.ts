@@ -64,6 +64,36 @@ describe("mapRecordsToOffBlocks", () => {
     ]);
   });
 
+  it("orders files and rule ids by code unit, so an upper case name precedes a lower case one", () => {
+    const classSyntax = createClauseAddress("CD-14#class-syntax");
+    assert(classSyntax.outcome === "ok");
+    const upperFile = createRepoPath("src/B.ts");
+    assert(upperFile.outcome === "ok");
+    const lowerFile = createRepoPath("src/a.ts");
+    assert(lowerFile.outcome === "ok");
+    const records = [
+      createAuthorisedLocation({ file: lowerFile.value, clause: classSyntax.value }),
+      createAuthorisedLocation({ file: upperFile.value, clause: classSyntax.value }),
+    ];
+
+    const blocks = mapRecordsToOffBlocks({
+      records,
+      rules: [
+        { address: classSyntax.value, ruleId: "hone/a-rule" },
+        { address: classSyntax.value, ruleId: "hone/B-rule" },
+      ],
+    });
+
+    expect(blocks).toEqual([
+      {
+        category: "file-records",
+        label: "CD-14#class-syntax",
+        ruleIds: ["hone/B-rule", "hone/a-rule"],
+        scope: { kind: "files", files: ["src/B.ts", "src/a.ts"] },
+      },
+    ]);
+  });
+
   it("gives two clause sets two blocks ordered by label", () => {
     const classSyntax = createClauseAddress("CD-14#class-syntax");
     assert(classSyntax.outcome === "ok");

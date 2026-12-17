@@ -81,6 +81,21 @@ describe("configRootsOf", () => {
     expect(configRoots).toEqual([REPOSITORY, PACKAGE_A, PACKAGE_B]);
   });
 
+  it("leaves out a folder inside another repository that has the settings file it is handed", () => {
+    const configRoots = configRootsOf({
+      trackedPaths: tracked([
+        "fixtures/consumer/team-settings.json",
+        "fixtures/consumer/packages/a/eslint.config.mjs",
+        "packages/a/eslint.config.mjs",
+      ]),
+      settingsFile: "team-settings.json",
+      declared: [],
+      lookup: "nearest-to-file",
+    });
+
+    expect(configRoots).toEqual([REPOSITORY, PACKAGE_A]);
+  });
+
   it("leaves out a folder inside another repository that has its own disciplines.json", () => {
     const configRoots = configRootsOf({
       trackedPaths: tracked([
@@ -375,6 +390,30 @@ describe("orphanedSliceDirectoriesOf", () => {
         "fixtures/consumer/disciplines.eslint.mjs",
       ]),
       roots: [REPOSITORY, { placement: "package", directory: packagesA }],
+    });
+
+    expect(orphanedSliceDirectories).toEqual(["packages/old"]);
+  });
+});
+
+describe("orphanedSliceDirectoriesOf with a named settings file", () => {
+  it("leaves out a tracked slice inside a nested repository holding the settings file it is handed", () => {
+    const paths = everyOk({
+      entries: ["disciplines.eslint.mjs"] as const,
+      resolve: createRepoPath,
+    });
+    assert(paths.outcome === "ok");
+    const [projectionFile] = paths.value;
+
+    const orphanedSliceDirectories = orphanedSliceDirectoriesOf({
+      settingsFile: "team-settings.json",
+      projectionFile,
+      trackedPaths: tracked([
+        "packages/old/disciplines.eslint.mjs",
+        "fixtures/consumer/team-settings.json",
+        "fixtures/consumer/disciplines.eslint.mjs",
+      ]),
+      roots: [REPOSITORY],
     });
 
     expect(orphanedSliceDirectories).toEqual(["packages/old"]);

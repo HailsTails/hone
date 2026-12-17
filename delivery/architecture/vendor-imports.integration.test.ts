@@ -153,6 +153,7 @@ describe("what this repository's source files import", () => {
         ]),
       },
     ]);
+    expect(files).toHaveLength(21);
   });
 
   it("stays within every vendor boundary", async () => {
