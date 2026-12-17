@@ -240,11 +240,6 @@ describe.each([
     cause: { kind: "weakens-run" },
   });
 
-  const SCRIPTED_PACKAGE =
-    '{"name":"consumer","scripts":{"lint":"eslint --suppressions-location custom/supp.json .","lint2":"eslint --suppressions-location=custom/supp2.json ."}}';
-
-  const OPTIONS_PACKAGE = `{"name":"consumer","scripts":{"lint":"eslint --rule 'hone/authored-class-or-this#class-keyword: off' --ignore-pattern 'dormant/**' -c alt.config.mjs src","lint:suppress":"eslint --suppress-all --suppress-rule hone/authored-class-or-this#class-keyword src","lint:extended":"eslint --rule 'hone/authored-class-or-this#class-keyword-x: off' src","lint:resolved":"eslint -c eslint.config.mjs --ignore-pattern 'gen/**' src","lint:hidden":"eslint --ignore-pattern 'src/**' ."}}`;
-
   it("reports an entry in the default eslint-suppressions.json as a suppression-entry", async () => {
     const edition = createEdition("1");
     assert(edition.outcome === "ok");
@@ -299,20 +294,21 @@ describe.each([
     const projection = createEslintProjectionFiles();
     assert(projection.outcome === "ok");
     const repository = absolutePathSchema.parse(`${SCRATCH}/${row.line}-suppression-scripted`);
-    const hitFile = repoPathOf("supp/b.ts");
-    const cleanFile = repoPathOf("supp/clean.ts");
+    const [hitFile, cleanFile] = [repoPathOf("supp/b.ts"), repoPathOf("supp/clean.ts")];
     const setup = createLineRunner({ toolchain: toolchain.value, projection: projection.value });
     const written = {
       scratch: [
         scratch.removeTree({ path: repository }),
-        scratch.makeDirectory({ path: `${repository}/custom` }),
         scratch.makeDirectory({ path: `${repository}/supp` }),
       ],
       config: writeConfigFiles({ repository, declarationText: setup.declarationText }),
       files: [
-        fileText.write({ path: `${repository}/package.json`, text: SCRIPTED_PACKAGE }),
-        writeSuppressions({ repository, location: "custom/supp.json", file: hitFile }),
-        writeSuppressions({ repository, location: "custom/supp2.json", file: cleanFile }),
+        fileText.write({
+          path: `${repository}/package.json`,
+          text: '{"name":"consumer","scripts":{"lint":"eslint --suppressions-location supp/listed.json .","lint2":"eslint --suppressions-location=supp/dormant.json ."}}',
+        }),
+        writeSuppressions({ repository, location: "supp/listed.json", file: hitFile }),
+        writeSuppressions({ repository, location: "supp/dormant.json", file: cleanFile }),
         fileText.write({ path: `${repository}/${hitFile}`, text: ONE_CLASS }),
         fileText.write({ path: `${repository}/${cleanFile}`, text: PLAIN }),
       ],
@@ -324,8 +320,8 @@ describe.each([
       files: [hitFile, cleanFile],
       trackedPaths: [
         repoPathOf("package.json"),
-        repoPathOf("custom/supp.json"),
-        repoPathOf("custom/supp2.json"),
+        repoPathOf("supp/listed.json"),
+        repoPathOf("supp/dormant.json"),
         hitFile,
         cleanFile,
       ],
@@ -333,7 +329,7 @@ describe.each([
     });
 
     expect({ written, repositoryRun }).toEqual({
-      written: { scratch: [DONE, DONE, DONE], config: FIVE_WRITTEN, files: FIVE_WRITTEN },
+      written: { scratch: [DONE, DONE], config: FIVE_WRITTEN, files: FIVE_WRITTEN },
       repositoryRun: {
         outcome: "ok",
         value: {
@@ -341,8 +337,8 @@ describe.each([
           hits: [createClassHit({ file: hitFile })],
           measured: [createMeasured({ file: hitFile }), createMeasured({ file: cleanFile })],
           nativeExceptions: [
-            createSuppressionEntry({ file: hitFile, location: "custom/supp.json" }),
-            createSuppressionEntry({ file: cleanFile, location: "custom/supp2.json" }),
+            createSuppressionEntry({ file: hitFile, location: "supp/listed.json" }),
+            createSuppressionEntry({ file: cleanFile, location: "supp/dormant.json" }),
           ],
         },
       },
@@ -419,7 +415,10 @@ describe.each([
       ],
       config: writeConfigFiles({ repository, declarationText: setup.declarationText }),
       files: [
-        fileText.write({ path: `${repository}/package.json`, text: OPTIONS_PACKAGE }),
+        fileText.write({
+          path: `${repository}/package.json`,
+          text: `{"name":"consumer","scripts":{"lint":"eslint --rule 'hone/authored-class-or-this#class-keyword: off' --ignore-pattern 'dormant/**' -c alt.config.mjs src","lint:suppress":"eslint --suppress-all --suppress-rule hone/authored-class-or-this#class-keyword src","lint:extended":"eslint --rule 'hone/authored-class-or-this#class-keyword-x: off' src","lint:resolved":"eslint -c eslint.config.mjs --ignore-pattern 'gen/**' src","lint:hidden":"eslint --ignore-pattern 'src/**' ."}}`,
+        }),
         fileText.write({ path: `${repository}/${plainFile}`, text: PLAIN }),
       ],
     };
