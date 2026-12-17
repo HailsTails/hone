@@ -583,11 +583,6 @@
     },
     {
       "answers": "part-of-a-value-asserted#test-body",
-      "file": "src/infrastructure/git/git-port.test.ts",
-      "findings": 9
-    },
-    {
-      "answers": "part-of-a-value-asserted#test-body",
       "file": "src/infrastructure/hone-config-file/layers.test.ts",
       "findings": 2
     },
