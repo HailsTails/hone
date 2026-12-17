@@ -129,7 +129,7 @@ describe("runnerEnginesOver", () => {
 
     expect(inspected).toEqual({
       outcome: "ok",
-      value: { files: ["disciplines.eslint.mjs"], ruleIds: new Map() },
+      value: { files: ["disciplines.eslint.mjs"], clauseRuleIds: [] },
     });
     expect(readPlannedFiles).toHaveBeenCalledExactlyOnceWith({
       repoRoot,
