@@ -732,10 +732,11 @@ describe.each(ESLINT_LINES)(
       const made = writeDeclaredRepository({ repo });
 
       const upgraded = await runRepoSubcommand({ repo, subcommand: "upgrade", options: [], ports });
+      const added = commands.run({ command: "git", arguments: GIT_ADD, directory: repo });
       const settings = fileText.read({ path: `${repo}/hone.config.json` });
       const tracked = commands.run({ command: "git", arguments: GIT_LIST, directory: repo });
 
-      expect([made, upgraded, settings, tracked]).toEqual([
+      expect([made, upgraded, added, settings, tracked]).toEqual([
         [DONE, DONE, WROTE, WROTE, WROTE, WROTE, WROTE, WROTE, WROTE, WROTE, SUCCEEDED, SUCCEEDED],
         {
           writes: [
@@ -747,6 +748,7 @@ describe.each(ESLINT_LINES)(
           ],
           exits: [[{ code: 0 }]],
         },
+        SUCCEEDED,
         {
           outcome: "ok",
           value:
