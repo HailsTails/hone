@@ -12,7 +12,7 @@ export const createCheckNames = (request: {
   return isCatalogueName(symptom) && isCatalogueName(check) ? { symptom, check } : undefined;
 };
 
-export const checkNamesOf = (request: { readonly text: string }): CheckNames | undefined => {
+export const mapTextToCheckNames = (request: { readonly text: string }): CheckNames | undefined => {
   const [symptom, check, trailingSegment] = request.text.split(CHECK_ADDRESS_SEPARATOR);
   return trailingSegment === undefined && symptom !== undefined && check !== undefined
     ? createCheckNames({ symptom, check })
@@ -22,7 +22,7 @@ export const checkNamesOf = (request: { readonly text: string }): CheckNames | u
 export type CheckAddressText = `${string}#${string}`;
 
 export const isCheckAddressText = (text: string): text is CheckAddressText =>
-  checkNamesOf({ text }) !== undefined;
+  mapTextToCheckNames({ text }) !== undefined;
 
 export type AddressedCheck = { readonly name: string; readonly symptom: { readonly name: string } };
 

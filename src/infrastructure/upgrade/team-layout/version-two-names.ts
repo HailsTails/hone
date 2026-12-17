@@ -8,7 +8,7 @@ import type {
 import { findCaseNameFaults } from "../../../domain/language-layer/case-name.ts";
 import {
   mapCheckNamesToAddressText,
-  checkNamesOf,
+  mapTextToCheckNames,
   type CheckNames,
 } from "../../../domain/language-layer/check-address-text.ts";
 import { findUnowedPointFaults } from "../../../domain/language-layer/owed-points.ts";
@@ -47,7 +47,7 @@ const mapTextToClauseKind = (text: string): "a-clause" | "not-a-clause" => {
 };
 
 const checkNamesSchema = z.string().transform((text, context): CheckNames => {
-  const names = checkNamesOf({ text });
+  const names = mapTextToCheckNames({ text });
   if (names !== undefined) {
     return names;
   }

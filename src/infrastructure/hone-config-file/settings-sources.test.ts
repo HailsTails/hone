@@ -2,7 +2,7 @@ import { assert, describe, expect, it, vi } from "vitest";
 
 import type { DirectoryPort } from "../../application/ports/file-system/directory-port.ts";
 import type { FileTextPort } from "../../application/ports/file-system/file-text-port.ts";
-import { checkNamesOf } from "../../domain/language-layer/check-address-text.ts";
+import { mapTextToCheckNames } from "../../domain/language-layer/check-address-text.ts";
 import type { AbsolutePath } from "../../domain/repository/absolute-path-types.ts";
 import { createAbsoluteRoot } from "../../domain/repository/absolute-path.ts";
 import { createRepoPath } from "../../domain/repository/repo-path.ts";
@@ -73,7 +73,7 @@ describe("createCheckPieceSource", () => {
     });
     assert(roots.outcome === "ok");
     const [installRoot, ruleSetRoot] = roots.value;
-    const names = checkNamesOf({ text: "loop-keyword#loop-statement" });
+    const names = mapTextToCheckNames({ text: "loop-keyword#loop-statement" });
     assert(names !== undefined);
     const source = createCheckPieceSource({
       installRoot,
@@ -118,7 +118,7 @@ describe("createCheckPieceSource", () => {
     });
     assert(roots.outcome === "ok");
     const [installRoot, ruleSetRoot] = roots.value;
-    const names = checkNamesOf({ text: "loop-keyword#loop-statement" });
+    const names = mapTextToCheckNames({ text: "loop-keyword#loop-statement" });
     assert(names !== undefined);
     const read = vi.fn<FileTextPort["read"]>();
     const source = createCheckPieceSource({

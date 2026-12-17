@@ -1,6 +1,6 @@
 import type { Finding, GovernedRun } from "../../../domain/finding/governance.ts";
 import {
-  checkNamesOf,
+  mapTextToCheckNames,
   type CheckAddressText,
   mapCheckToAddressText,
 } from "../../../domain/language-layer/check-address-text.ts";
@@ -13,7 +13,10 @@ import {
 import type { UpgradeCatalogue } from "../../../domain/records/upgrade/version-one-clauses.ts";
 import type { Result } from "../../../domain/result.ts";
 import type { ClauseAddress } from "../../../domain/rule-set/clause-address-types.ts";
-import { clauseAddressText, sameClauseAddress } from "../../../domain/rule-set/clause-address.ts";
+import {
+  clauseAddressText,
+  compareClauseAddresses,
+} from "../../../domain/rule-set/clause-address.ts";
 import type { EngineId } from "../../../domain/rule-set/identifier-types.ts";
 import type { CheckHit, CheckNativeException } from "../../../domain/runner/check-observations.ts";
 import type { AnsweredFile } from "../../../domain/runner/checks-run-report.ts";
@@ -209,8 +212,8 @@ export const versionOneAnsweredFilesOf = (request: {
     const bindings = request.names.get(record.mechanism);
     if (bindings === undefined) return [];
     return [...bindings].flatMap(([address, clause]) => {
-      if (sameClauseAddress({ left: record.clause, right: clause }) !== "same") return [];
-      const names = checkNamesOf({ text: address });
+      if (compareClauseAddresses({ left: record.clause, right: clause }) !== "same") return [];
+      const names = mapTextToCheckNames({ text: address });
       return names === undefined
         ? []
         : [

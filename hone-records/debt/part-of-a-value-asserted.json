@@ -238,11 +238,6 @@
     },
     {
       "answers": "part-of-a-value-asserted#test-body",
-      "file": "src/infrastructure/engines/eslint/runner/eslint-runner-module.test.ts",
-      "findings": 1
-    },
-    {
-      "answers": "part-of-a-value-asserted#test-body",
       "file": "src/infrastructure/engines/eslint/runner/hone-plugin/checks-plugin.test.ts",
       "findings": 2
     },
@@ -285,11 +280,6 @@
       "answers": "part-of-a-value-asserted#test-body",
       "file": "src/infrastructure/engines/eslint/runner/projection/core-install.test.ts",
       "findings": 1
-    },
-    {
-      "answers": "part-of-a-value-asserted#test-body",
-      "file": "src/infrastructure/engines/eslint/runner/projection/projection-pair.integration.test.ts",
-      "findings": 2
     },
     {
       "answers": "part-of-a-value-asserted#test-body",

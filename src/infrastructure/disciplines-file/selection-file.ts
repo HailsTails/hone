@@ -5,7 +5,7 @@ import type { Result } from "../../domain/result.ts";
 import type { ClauseAddress } from "../../domain/rule-set/clause-address-types.ts";
 import {
   clauseAddressText,
-  sameClauseAddress,
+  compareClauseAddresses,
   TOOL_RULE_SET,
 } from "../../domain/rule-set/clause-address.ts";
 import { NOT_ADOPTED, NOT_RUN } from "../../domain/rule-set/identifiers.ts";
@@ -64,7 +64,7 @@ const clauseListingOf = (request: {
   readonly address: ClauseAddress;
 }): ClauseListing =>
   request.clauses.find(
-    ([listed]) => sameClauseAddress({ left: listed, right: request.address }) === "same",
+    ([listed]) => compareClauseAddresses({ left: listed, right: request.address }) === "same",
   )?.[1].state ?? "unlisted";
 
 const ruleSetLocationSchema = z.union([
@@ -137,7 +137,7 @@ const consumerSelectionFileSchema = z
       .filter((address, index) =>
         settingsAddresses
           .slice(0, index)
-          .some((earlier) => sameClauseAddress({ left: earlier, right: address }) === "same"),
+          .some((earlier) => compareClauseAddresses({ left: earlier, right: address }) === "same"),
       )
       .forEach((address) => {
         const text = clauseAddressText({ address });
@@ -184,7 +184,7 @@ const duplicateClauseRefusalOf = (request: {
   const repeated = addresses.find((address, index) =>
     addresses
       .slice(0, index)
-      .some((earlier) => sameClauseAddress({ left: earlier, right: address }) === "same"),
+      .some((earlier) => compareClauseAddresses({ left: earlier, right: address }) === "same"),
   );
   if (repeated === undefined) {
     return undefined;

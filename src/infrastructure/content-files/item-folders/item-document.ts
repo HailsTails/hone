@@ -109,7 +109,7 @@ const ruleOf = (placed: OfKind<"rule">): CatalogueFile["rules"][number] => ({
   standing: placed.item.facts.standing,
 });
 
-const checkOf = (request: {
+const createCatalogueCheck = (request: {
   readonly placed: OfKind<"check">;
   readonly beside: HeldBesideItems;
 }): CatalogueFile["checks"][number] => {
@@ -127,7 +127,7 @@ const checkOf = (request: {
   };
 };
 
-const unheldChecksOf = (request: {
+const mapChecksToUnheld = (request: {
   readonly checks: readonly CatalogueFile["checks"][number][];
   readonly clauseOfCheck: ReadonlyMap<string, ClauseAddress>;
 }): readonly string[] => {
@@ -152,8 +152,10 @@ export const catalogueFileOf = (request: {
   if (recordKinds.outcome === "failed") {
     return recordKinds;
   }
-  const checks = items.filter(ofKind("check")).map((placed) => checkOf({ placed, beside }));
-  const [unheld] = unheldChecksOf({ checks, clauseOfCheck: beside.clauseOfCheck });
+  const checks = items
+    .filter(ofKind("check"))
+    .map((placed) => createCatalogueCheck({ placed, beside }));
+  const [unheld] = mapChecksToUnheld({ checks, clauseOfCheck: beside.clauseOfCheck });
   if (unheld !== undefined) {
     return { outcome: "failed", error: `the version 1 names give ${unheld}, which no item holds` };
   }

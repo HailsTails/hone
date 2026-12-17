@@ -55,7 +55,9 @@ const readCoveringRecords = (request: {
       : request.reaches.includes("file") && record.file === request.file,
   );
 
-const nativeReaches = (request: { readonly exception: NativeException }): readonly Reach[] => {
+const mapExceptionToReaches = (request: {
+  readonly exception: NativeException;
+}): readonly Reach[] => {
   switch (request.exception.kind) {
     case "command-line-option":
       return [];
@@ -82,7 +84,7 @@ const readNativeCoveringRecords = (request: {
         records: request.records,
         clause: exception.clause,
         file: exception.file,
-        reaches: nativeReaches({ exception }),
+        reaches: mapExceptionToReaches({ exception }),
       });
 };
 
@@ -99,7 +101,7 @@ const mapTouchedSetToForfeitedRecords = (request: {
   );
 };
 
-const doublyHeldPairs = (request: {
+const mapRecordsToDoublyHeld = (request: {
   readonly inForce: readonly ExceptionRecord[];
 }): readonly DoublyHeld[] => {
   const carved = createDebtPairs({
@@ -113,7 +115,7 @@ const doublyHeldPairs = (request: {
   );
 };
 
-const unrecordedInRun = (request: {
+const mapRunToUnrecorded = (request: {
   readonly run: GovernedRun;
   readonly records: readonly ExceptionRecord[];
 }): readonly AttributedNativeException[] => {
@@ -127,13 +129,13 @@ const unrecordedInRun = (request: {
   );
 };
 
-const unrecordedExceptions = (request: {
+const mapRunsToUnrecorded = (request: {
   readonly runs: readonly GovernedRun[];
   readonly records: readonly ExceptionRecord[];
 }): readonly AttributedNativeException[] =>
-  request.runs.flatMap((run) => unrecordedInRun({ run, records: request.records }));
+  request.runs.flatMap((run) => mapRunToUnrecorded({ run, records: request.records }));
 
-const exemptingRecords = (request: {
+const mapRecordsToExempting = (request: {
   readonly inForce: readonly ExceptionRecord[];
   readonly doublyHeld: readonly DoublyHeld[];
 }): readonly ExceptionRecord[] => {
@@ -145,7 +147,7 @@ const exemptingRecords = (request: {
   );
 };
 
-const judgedFinding = (request: {
+const createExemptedFinding = (request: {
   readonly finding: Finding;
   readonly exempting: RecordsByClause;
 }): ExemptedFinding => ({
@@ -158,7 +160,7 @@ const judgedFinding = (request: {
   }),
 });
 
-const recordsHoldingNative = (request: {
+const mapRunsToHoldingRecords = (request: {
   readonly runs: readonly GovernedRun[];
   readonly exempting: readonly ExceptionRecord[];
 }): readonly ExceptionRecord[] =>
@@ -178,7 +180,7 @@ const governedFindings = (request: {
 }): Pick<GovernanceResult, "findings" | "exempted" | "stale"> => {
   const credited = new Set([
     ...request.judged.flatMap((entry) => entry.by),
-    ...recordsHoldingNative({ runs: request.runs, exempting: request.exempting }),
+    ...mapRunsToHoldingRecords({ runs: request.runs, exempting: request.exempting }),
   ]);
   return {
     findings: request.judged.flatMap((entry) => (entry.by.length === 0 ? [entry.finding] : [])),
@@ -193,16 +195,16 @@ export const applyGovernance = (request: GovernanceRequest): GovernanceResult =>
     touched: request.touched,
   });
   const inForce = request.records.filter((record) => !forfeited.includes(record));
-  const doublyHeld = doublyHeldPairs({ inForce });
-  const exempting = exemptingRecords({ inForce, doublyHeld });
+  const doublyHeld = mapRecordsToDoublyHeld({ inForce });
+  const exempting = mapRecordsToExempting({ inForce, doublyHeld });
   const exemptingByClause = createGroupedClauseIndex({ members: exempting });
   const judged = request.findings.map((finding) =>
-    judgedFinding({ finding, exempting: exemptingByClause }),
+    createExemptedFinding({ finding, exempting: exemptingByClause }),
   );
   return {
     ...governedFindings({ judged, exempting, runs: request.runs }),
     forfeited,
     doublyHeld,
-    unrecorded: unrecordedExceptions({ runs: request.runs, records: inForce }),
+    unrecorded: mapRunsToUnrecorded({ runs: request.runs, records: inForce }),
   };
 };

@@ -5,7 +5,7 @@ import {
   type AddressedCheck,
   type CheckAddressText,
   mapCheckToAddressText,
-  checkNamesOf,
+  mapTextToCheckNames,
 } from "../../domain/language-layer/check-address-text.ts";
 import type { Engine } from "../../domain/language-layer/symptom-catalogue.ts";
 import type { VersionTwoLoadFailure } from "../../domain/report/load-failure.ts";
@@ -53,7 +53,7 @@ const namedBindingOf = (request: {
   readonly check: AddressedCheck;
 }): Bound => {
   const address = mapCheckToAddressText(request);
-  const names = checkNamesOf({ text: address });
+  const names = mapTextToCheckNames({ text: address });
   if (names === undefined) {
     return { outcome: "ok", value: [] };
   }

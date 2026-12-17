@@ -1,7 +1,7 @@
 import type { Finding } from "../../finding/governance.ts";
 import type { CheckAddress, SymptomAddress } from "../../language-layer/symptom-catalogue.ts";
 import type { ClauseAddress } from "../../rule-set/clause-address-types.ts";
-import { sameClauseAddress } from "../../rule-set/clause-address.ts";
+import { compareClauseAddresses } from "../../rule-set/clause-address.ts";
 import type { Remedy } from "../../runner/runner-result-types.ts";
 import type { RuleSetCatalogue } from "../../settings/check-choices.ts";
 
@@ -58,7 +58,8 @@ export const mapFindingToSymptomReading = (request: {
   readonly finding: ClauseAndRemedy;
 }): SymptomReading => {
   const listed = request.clauses.find(
-    (entry) => sameClauseAddress({ left: entry.clause, right: request.finding.clause }) === "same",
+    (entry) =>
+      compareClauseAddresses({ left: entry.clause, right: request.finding.clause }) === "same",
   );
   return listed === undefined
     ? NOT_IN_CATALOGUE

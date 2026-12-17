@@ -156,7 +156,7 @@ export const namedPiecePathOf = (request: Omit<NamedPieceRequest, "fileText">): 
 
 type PieceDeclaration = z.output<typeof namedPieceSchema>;
 
-const declarationAt = (
+const readDeclaredPiece = (
   request: NamedPieceRequest & { readonly declarationPath: string },
 ): Result<PieceDeclaration, VersionTwoLoadFailure> => {
   const address = mapCheckToAddressText({
@@ -178,7 +178,7 @@ const sharedPieceAt = (
   request: NamedPieceRequest,
 ): Result<PieceImplementation, VersionTwoLoadFailure> => {
   const declarationPath = namedPiecePathOf(request);
-  const shared = declarationAt({ ...request, declarationPath });
+  const shared = readDeclaredPiece({ ...request, declarationPath });
   if (shared.outcome === "failed") {
     return shared.error.kind === "piece-missing"
       ? {
@@ -230,7 +230,7 @@ export const readNamedPiece = (
   request: NamedPieceRequest,
 ): Result<NamedPiece, VersionTwoLoadFailure> => {
   const declarationPath = namedPiecePathOf(request);
-  const declared = declarationAt({ ...request, declarationPath });
+  const declared = readDeclaredPiece({ ...request, declarationPath });
   if (declared.outcome === "failed") return declared;
   const piece = declared.value;
   const localCheck = { symptom: request.symptom, check: request.check };

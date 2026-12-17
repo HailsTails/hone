@@ -5,7 +5,7 @@ import {
   clauseAddressText,
   createClauseIndex,
   readClauseEntries,
-  sameClauseAddress,
+  compareClauseAddresses,
 } from "../../../../../domain/rule-set/clause-address.ts";
 import { escapedGlobPath } from "../../../protocol/check-scope/escaped-glob-path.ts";
 import { SOURCE_FILES } from "../../../protocol/check-scope/scope-patterns.ts";
@@ -92,7 +92,8 @@ const ruleIdsOfClause = (request: {
   request.pieces
     .flatMap((piece) => piece.clauses)
     .filter(
-      (clause) => sameClauseAddress({ left: clause.address, right: request.address }) === "same",
+      (clause) =>
+        compareClauseAddresses({ left: clause.address, right: request.address }) === "same",
     )
     .map((clause) => clause.ruleId)
     .sort((left, right) => codeUnitOrder({ left, right }));
@@ -156,7 +157,7 @@ const fileRecordsOf = (request: {
 }): readonly FileRecord[] =>
   request.records.flatMap((record) => (record.kind === "clause-wide-carve-out" ? [] : [record]));
 
-const distinctSortedClauses = (request: {
+const mapClausesToDistinctSorted = (request: {
   readonly clauses: readonly ClauseAddress[];
 }): readonly ClauseAddress[] =>
   readClauseEntries({
@@ -172,7 +173,7 @@ const clausesOfEachFile = (request: {
   readonly records: readonly FileRecord[];
 }): readonly FileClauses[] =>
   [...Map.groupBy(request.records, (record) => record.file)].map(([file, records]) => {
-    const clauses = distinctSortedClauses({ clauses: records.map((record) => record.clause) });
+    const clauses = mapClausesToDistinctSorted({ clauses: records.map((record) => record.clause) });
     return {
       file,
       clauses,
@@ -192,7 +193,7 @@ const fileRecordGroups = (request: {
     .sort(([left], [right]) => codeUnitOrder({ left, right }))
     .map(([clausesText, sharers]) => ({
       clausesText,
-      clauses: distinctSortedClauses({
+      clauses: mapClausesToDistinctSorted({
         clauses: sharers.flatMap((fileClauses) => fileClauses.clauses),
       }),
       files: sharers

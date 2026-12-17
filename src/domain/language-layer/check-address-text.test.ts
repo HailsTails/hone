@@ -5,7 +5,7 @@ import {
   CHECK_ADDRESS_SEPARATOR,
   mapCheckNamesToAddressText,
   mapCheckToAddressText,
-  checkNamesOf,
+  mapTextToCheckNames,
   createCheckNames,
 } from "./check-address-text.ts";
 
@@ -23,11 +23,11 @@ describe("mapCheckToAddressText", () => {
   });
 });
 
-describe("checkNamesOf", () => {
+describe("mapTextToCheckNames", () => {
   it("reads both names from a check address", () => {
     const text = "authored-class-or-this#class-keyword";
 
-    const names = checkNamesOf({ text });
+    const names = mapTextToCheckNames({ text });
 
     expect(names).toEqual({ symptom: "authored-class-or-this", check: "class-keyword" });
   });
@@ -46,7 +46,7 @@ describe("checkNamesOf", () => {
   it("refuses a trailing segment", () => {
     const text = "authored-class-or-this#class-keyword#extra";
 
-    const names = checkNamesOf({ text });
+    const names = mapTextToCheckNames({ text });
 
     expect(names).toBeUndefined();
   });
