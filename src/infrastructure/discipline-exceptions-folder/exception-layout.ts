@@ -522,7 +522,7 @@ const writeIndexes = (
     : written;
 };
 
-const heldFileCarveOuts = (request: {
+const mapPairsToHeldCarveOuts = (request: {
   readonly placed: readonly PlacedEntry[];
   readonly pairs: readonly DebtPair[];
 }): readonly PlacedEntry[] => {
@@ -577,7 +577,7 @@ const removePairs = (
   if (placed.outcome === "failed") {
     return placed;
   }
-  const held = heldFileCarveOuts({ placed: placed.value, pairs: request.pairs });
+  const held = mapPairsToHeldCarveOuts({ placed: placed.value, pairs: request.pairs });
   const byFile = [...Map.groupBy(held, ({ place }) => place.file)];
   const written = byFile.reduce<Result<void, LoadFailure>>(
     (sofar, [file, entries]) =>

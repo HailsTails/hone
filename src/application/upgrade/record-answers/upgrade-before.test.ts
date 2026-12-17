@@ -23,7 +23,7 @@ import type { SelectionReading } from "../../../domain/settings/selection/select
 import type { LoadedEngine, NamedEnginePort } from "../../ports/engine/engine-port.ts";
 import type { SelectionRepository } from "../../ports/selection/selection-repository.ts";
 import type { VersionOneProjectionInspection } from "../../ports/upgrade/version-one-projection-port.ts";
-import { createUpgradeBefore } from "./upgrade-before.ts";
+import { createUpgradeBefore, mapClauseRuleIdsToCheckRules } from "./upgrade-before.ts";
 
 const REPO = "/repo";
 const INSTALL = "/install";
@@ -681,6 +681,56 @@ describe("createUpgradeBefore", () => {
     expect(observed).toEqual({
       baseline: { measured: "no", base: { state: "not-given" } },
       askedGit: [[], [], []],
+    });
+  });
+});
+
+describe("mapClauseRuleIdsToCheckRules", () => {
+  it("reads each check's rule id by the check's own clause", () => {
+    const addresses = everyOk({
+      entries: ["CD-15#loops", "CD-14#class-syntax"] as const,
+      resolve: createClauseAddress,
+    });
+    assert(addresses.outcome === "ok");
+    const [loops, classSyntax] = addresses.value;
+    const checks = [
+      ["loop-keyword#loops", loops],
+      ["authored-class-or-this#class-keyword", classSyntax],
+    ] as const;
+    const clauseRuleIds = [
+      { clause: classSyntax, ruleId: "hone/no-class-authoring" },
+      { clause: loops, ruleId: "hone/no-loops" },
+    ];
+
+    const rules = mapClauseRuleIdsToCheckRules({ checks, clauseRuleIds });
+
+    expect(rules).toEqual({
+      outcome: "ok",
+      value: [
+        ["loop-keyword#loops", "hone/no-loops"],
+        ["authored-class-or-this#class-keyword", "hone/no-class-authoring"],
+      ],
+    });
+  });
+
+  it("refuses a check whose clause the projection names no rule for", () => {
+    const addresses = everyOk({
+      entries: ["CD-15#loops", "CD-14#class-syntax"] as const,
+      resolve: createClauseAddress,
+    });
+    assert(addresses.outcome === "ok");
+    const [loops, classSyntax] = addresses.value;
+    const checks = [["loop-keyword#loops", loops]] as const;
+    const clauseRuleIds = [{ clause: classSyntax, ruleId: "hone/no-class-authoring" }];
+
+    const rules = mapClauseRuleIdsToCheckRules({ checks, clauseRuleIds });
+
+    expect(rules).toEqual({
+      outcome: "failed",
+      error: {
+        kind: "version-one-run-failed",
+        detail: "the version one projection names no rule for loop-keyword#loops",
+      },
     });
   });
 });

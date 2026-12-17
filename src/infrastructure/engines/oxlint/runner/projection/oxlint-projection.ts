@@ -1,6 +1,7 @@
 import type { PathPort } from "../../../../../application/ports/host/path-port.ts";
-import { checkNamesOf } from "../../../../../domain/language-layer/check-address-text.ts";
+import { mapTextToCheckNames } from "../../../../../domain/language-layer/check-address-text.ts";
 import type { RepoPath } from "../../../../../domain/repository/repo-path-types.ts";
+import { compareRuleSets } from "../../../../../domain/rule-set/rule-set-facts.ts";
 import { TOOL_IDENTITY } from "../../../../../domain/rule-set/tool-identity.ts";
 import type { CheckBinding } from "../../../../../domain/runner/check-binding.ts";
 import type {
@@ -53,13 +54,9 @@ const answersCheck = (request: {
   readonly binding: CheckBinding;
 }) => {
   const { answer, binding } = request;
-  const names = checkNamesOf({ text: binding.address });
-  const sameRuleSet =
-    typeof answer.ruleSet === "string" || typeof binding.ruleSet === "string"
-      ? answer.ruleSet === binding.ruleSet
-      : answer.ruleSet.name === binding.ruleSet.name;
+  const names = mapTextToCheckNames({ text: binding.address });
   return (
-    sameRuleSet &&
+    compareRuleSets({ left: answer.ruleSet, right: binding.ruleSet }) === "same" &&
     names?.symptom === answer.symptom &&
     (answer.check === undefined || names.check === answer.check)
   );

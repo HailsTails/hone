@@ -4,7 +4,7 @@ import {
   type AddressedCheck,
   mapCheckNamesToAddressText,
   mapCheckToAddressText,
-  checkNamesOf,
+  mapTextToCheckNames,
 } from "../../../src/domain/language-layer/check-address-text.ts";
 import type { Check } from "../../../src/domain/language-layer/symptom-catalogue.ts";
 import type { Result } from "../../../src/domain/result.ts";
@@ -29,7 +29,7 @@ const readEditionBindings = (
   request: BindingSource & { readonly check: RunCheck; readonly engine: EngineId },
 ): EditionBindings => {
   const address = mapCheckToAddressText(request);
-  const names = checkNamesOf({ text: address });
+  const names = mapTextToCheckNames({ text: address });
   if (names === undefined) {
     return { outcome: "failed", error: `${address} is not a check address` };
   }

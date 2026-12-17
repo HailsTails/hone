@@ -24,7 +24,7 @@ import { basePathOf } from "../../domain/repository/renamed-path.ts";
 import type { RepoPath } from "../../domain/repository/repo-path-types.ts";
 import type { Result } from "../../domain/result.ts";
 import type { ClauseAddress } from "../../domain/rule-set/clause-address-types.ts";
-import { sameClauseAddress } from "../../domain/rule-set/clause-address.ts";
+import { compareClauseAddresses } from "../../domain/rule-set/clause-address.ts";
 import type { EngineId } from "../../domain/rule-set/identifier-types.ts";
 import { TOOL_IDENTITY } from "../../domain/rule-set/tool-identity.ts";
 import type { FileExceptionWhyChains } from "../../domain/settings/selection/file-exception-why-chains.ts";
@@ -487,7 +487,7 @@ const unselectedKindOf = (request: {
     ] as const
   ).find(([, addresses]) =>
     addresses.some(
-      (address) => sameClauseAddress({ left: address, right: request.clause }) === "same",
+      (address) => compareClauseAddresses({ left: address, right: request.clause }) === "same",
     ),
   )?.[0] ?? "clause-not-selected";
 
@@ -504,7 +504,7 @@ const selectedClauseOf = (request: {
   }
   const clause = address.data;
   const selected = request.selection.selected.find(
-    (candidate) => sameClauseAddress({ left: candidate.address, right: clause }) === "same",
+    (candidate) => compareClauseAddresses({ left: candidate.address, right: clause }) === "same",
   );
   if (selected === undefined) {
     return {
@@ -631,7 +631,7 @@ const identityComparison = (request: {
   const { left, right } = request;
   if (
     left.kind !== right.kind ||
-    sameClauseAddress({ left: left.clause, right: right.clause }) === "different"
+    compareClauseAddresses({ left: left.clause, right: right.clause }) === "different"
   ) {
     return "different-identity";
   }

@@ -8,13 +8,13 @@ import {
   type AddressedCheck,
   CHECK_ADDRESS_SEPARATOR,
   mapCheckToAddressText,
-  checkNamesOf,
+  mapTextToCheckNames,
   type CheckNames,
 } from "../../domain/language-layer/check-address-text.ts";
 import type { VersionTwoLoadFailure } from "../../domain/report/load-failure.ts";
 import type { Result } from "../../domain/result.ts";
 import type { ClauseAddress, RuleSetIdentity } from "../../domain/rule-set/clause-address-types.ts";
-import { clauseAddressText, sameClauseAddress } from "../../domain/rule-set/clause-address.ts";
+import { clauseAddressText, compareClauseAddresses } from "../../domain/rule-set/clause-address.ts";
 import { RULE_SET_NAMES_SEGMENTS } from "../../domain/rule-set/version-one-names-location.ts";
 import {
   anchorKindSchema,
@@ -149,12 +149,12 @@ export const checksNamedFor = (request: {
   request.names.namedClauses.flatMap((named) => {
     if (
       named.kind !== "mechanical" ||
-      sameClauseAddress({ left: named.clause, right: request.clause }) === "different"
+      compareClauseAddresses({ left: named.clause, right: request.clause }) === "different"
     ) {
       return [];
     }
     return named.checks.flatMap((check) => {
-      const names = checkNamesOf({ text: mapCheckToAddressText({ check }) });
+      const names = mapTextToCheckNames({ text: mapCheckToAddressText({ check }) });
       return names === undefined ? [] : [names];
     });
   });
@@ -176,7 +176,7 @@ const listOtherClauses = (request: {
     .map(({ clause }) => clause)
     .filter(
       (clause) =>
-        sameClauseAddress({ left: clause, right: { ...clause, ruleSet: request.ruleSet } }) ===
+        compareClauseAddresses({ left: clause, right: { ...clause, ruleSet: request.ruleSet } }) ===
         "different",
     );
 

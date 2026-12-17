@@ -1,6 +1,6 @@
 import {
   type CheckAddressText,
-  checkNamesOf,
+  mapTextToCheckNames,
   mapCheckToAddressText,
 } from "../../language-layer/check-address-text.ts";
 import { qualifiedAddressOf } from "../../language-layer/check-address.ts";
@@ -30,7 +30,7 @@ const NO_CHECK: CheckCounting = { counts: "none" };
 const EVERY_CHECK: CheckCounting = { counts: "every-check" };
 
 const mapAddressToSymptomName = (address: ListedAddress): string =>
-  checkNamesOf({ text: address.check })?.symptom ?? address.check;
+  mapTextToCheckNames({ text: address.check })?.symptom ?? address.check;
 
 export const createCheckCounting = (request: {
   readonly forfeiture: ForfeitureAssessment;

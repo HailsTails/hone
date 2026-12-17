@@ -3,7 +3,7 @@ import { z } from "zod";
 import type { FileTextPort } from "../../../../../application/ports/file-system/file-text-port.ts";
 import { gatheredOutcomes, listedOutcome } from "../../../../../domain/gathered-outcomes.ts";
 import {
-  checkNamesOf,
+  mapTextToCheckNames,
   mapCheckToAddressText,
 } from "../../../../../domain/language-layer/check-address-text.ts";
 import type { AbsolutePath } from "../../../../../domain/repository/absolute-path-types.ts";
@@ -47,7 +47,7 @@ const pieceSourceOf = async (
   request: HonePluginSources & { readonly check: PluginCheck },
 ): Promise<Built<PieceSource>> => {
   const { check, installRoot } = request;
-  const names = checkNamesOf({ text: mapCheckToAddressText({ check }) });
+  const names = mapTextToCheckNames({ text: mapCheckToAddressText({ check }) });
   if (names === undefined) {
     return {
       outcome: "failed",

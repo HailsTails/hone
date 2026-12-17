@@ -95,7 +95,7 @@ const mapRecordToHeldText = (request: { readonly record: HoneRecord }): string =
   }
 };
 
-const reachedText = (request: {
+const mapReachToText = (request: {
   readonly symptom: SymptomAddress;
   readonly reach: RecordReach;
 }): string => {
@@ -117,7 +117,7 @@ export const mapRecordToAddressText = (request: { readonly record: HoneRecord })
   switch (record.kind) {
     case "debt":
     case "authorised-location":
-      return reachedText(record);
+      return mapReachToText(record);
     case "deviation":
       return ownedNameText(record.recipe);
     case "dependency-record":

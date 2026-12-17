@@ -1,6 +1,6 @@
 import type { ClauseAddress } from "./clause-address-types.ts";
 import { isClauseId, isDisciplineId } from "./identifiers.ts";
-import { createRuleSetFacts, mapOwnerToRuleSet } from "./rule-set-facts.ts";
+import { compareRuleSets, createRuleSetFacts, mapOwnerToRuleSet } from "./rule-set-facts.ts";
 import { TOOL_IDENTITY } from "./tool-identity.ts";
 
 export const TOOL_RULE_SET = TOOL_IDENTITY.ownRuleSet;
@@ -66,20 +66,11 @@ export const clauseAddressOf = (request: {
 export const clauseAddressText = (request: { readonly address: ClauseAddress }): string =>
   `${createRuleSetFacts({ ruleSet: request.address.ruleSet }).namePrefix}${request.address.discipline}#${request.address.clause}`;
 
-const sameRuleSet = (request: {
-  readonly left: ClauseAddress["ruleSet"];
-  readonly right: ClauseAddress["ruleSet"];
-}): "same" | "different" =>
-  createRuleSetFacts({ ruleSet: request.left }).owner ===
-  createRuleSetFacts({ ruleSet: request.right }).owner
-    ? "same"
-    : "different";
-
-export const sameClauseAddress = (request: {
+export const compareClauseAddresses = (request: {
   readonly left: ClauseAddress;
   readonly right: ClauseAddress;
 }): "same" | "different" =>
-  sameRuleSet({ left: request.left.ruleSet, right: request.right.ruleSet }) === "same" &&
+  compareRuleSets({ left: request.left.ruleSet, right: request.right.ruleSet }) === "same" &&
   request.left.discipline === request.right.discipline &&
   request.left.clause === request.right.clause
     ? "same"

@@ -8,7 +8,7 @@ import type { VersionTwoLoadFailure } from "../../../domain/report/load-failure.
 import type { AbsolutePath } from "../../../domain/repository/absolute-path-types.ts";
 import type { Result } from "../../../domain/result.ts";
 import type { RuleSetIdentity } from "../../../domain/rule-set/clause-address-types.ts";
-import { sameClauseAddress } from "../../../domain/rule-set/clause-address.ts";
+import { compareClauseAddresses } from "../../../domain/rule-set/clause-address.ts";
 import { readPieceSights } from "../../content-files/rule-sets/installed-pieces.ts";
 import type { CatalogueFile } from "../../content-files/symptom-catalogues/symptom-catalogue-wire.ts";
 import {
@@ -47,7 +47,7 @@ const mapEntryToVersionOneClause = (request: {
 }): VersionOneClause => {
   const { entry, ruleSet } = request;
   const named = request.names.namedClauses.find(
-    ({ clause }) => sameClauseAddress({ left: clause, right: entry.clause }) === "same",
+    ({ clause }) => compareClauseAddresses({ left: clause, right: entry.clause }) === "same",
   );
   return {
     clause: entry.clause,

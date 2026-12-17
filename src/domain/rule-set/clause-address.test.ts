@@ -9,7 +9,7 @@ import {
   createGroupedClauseIndex,
   readClauseEntries,
   readClauseEntry,
-  sameClauseAddress,
+  compareClauseAddresses,
 } from "./clause-address.ts";
 import { createClauseId } from "./create-clause-id.ts";
 import { createDisciplineId } from "./create-discipline-id.ts";
@@ -78,7 +78,7 @@ describe("clauseAddressPartsOf", () => {
   });
 });
 
-describe("sameClauseAddress", () => {
+describe("compareClauseAddresses", () => {
   it.each<{
     readonly name: string;
     readonly left: string;
@@ -118,7 +118,7 @@ describe("sameClauseAddress", () => {
     const rightAddress = clauseAddressOf({ text: right });
     assert(rightAddress !== "not-a-clause-address");
 
-    const compared = sameClauseAddress({ left: leftAddress, right: rightAddress });
+    const compared = compareClauseAddresses({ left: leftAddress, right: rightAddress });
 
     expect(compared).toBe(same);
   });
@@ -150,14 +150,18 @@ describe("readClauseEntry", () => {
     expect(entry).toBe("later");
   });
 
-  it("reads nothing for the same names in another rule set", () => {
-    const hone = clauseAddressOf({ text: "CD-1#casts" });
-    assert(hone !== "not-a-clause-address");
-    const team = clauseAddressOf({ text: "acme/CD-1#casts" });
-    assert(team !== "not-a-clause-address");
-    const index = createClauseIndex({ entries: [[hone, "Hone's casts"]] });
+  it.each<{ readonly name: string; readonly asked: string }>([
+    { name: "reads nothing for the same names in another rule set", asked: "acme/CD-1#casts" },
+    { name: "reads nothing for the same clause in another discipline", asked: "CD-2#casts" },
+    { name: "reads nothing for another clause of the discipline", asked: "CD-1#loops" },
+  ])("$name", ({ asked }) => {
+    const held = clauseAddressOf({ text: "CD-1#casts" });
+    assert(held !== "not-a-clause-address");
+    const clause = clauseAddressOf({ text: asked });
+    assert(clause !== "not-a-clause-address");
+    const index = createClauseIndex({ entries: [[held, "Hone's casts"]] });
 
-    const entry = readClauseEntry({ index, clause: team });
+    const entry = readClauseEntry({ index, clause });
 
     expect(entry).toBeUndefined();
   });

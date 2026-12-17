@@ -23,7 +23,7 @@ const symptomsSeenBy = (request: { readonly sight: Sight }): readonly string[] =
   }
 };
 
-const reviewedBy = (request: {
+const mapSymptomToReview = (request: {
   readonly file: CatalogueFile;
   readonly symptom: SymptomWire;
 }): "a review clause" | "no review clause" => {
@@ -53,5 +53,5 @@ export const checkTodayOf = (request: {
   if (request.symptom.seenBy[0] === "person") {
     return "only review";
   }
-  return reviewedBy(request) === "a review clause" ? "review" : "new";
+  return mapSymptomToReview(request) === "a review clause" ? "review" : "new";
 };

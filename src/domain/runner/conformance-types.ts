@@ -1,5 +1,4 @@
 import type { CheckAddressText } from "../language-layer/check-address-text.ts";
-import type { ClauseAddress } from "../rule-set/clause-address-types.ts";
 
 export type CaseMismatch = {
   readonly caseName: string;

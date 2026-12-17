@@ -8,7 +8,7 @@ import type {
 } from "../../../application/ports/rule-set/named-check-examples.ts";
 import {
   mapCheckNamesToAddressText,
-  checkNamesOf,
+  mapTextToCheckNames,
 } from "../../../domain/language-layer/check-address-text.ts";
 import type { VersionTwoLoadFailure } from "../../../domain/report/load-failure.ts";
 import type { Result } from "../../../domain/result.ts";
@@ -29,7 +29,7 @@ type Lookup = Parameters<NamedCheckExamplesRepository["read"]>[0];
 const taggedExampleSchema = sourceCaseSchema.extend({
   check: z
     .string()
-    .refine((text) => checkNamesOf({ text }) !== undefined)
+    .refine((text) => mapTextToCheckNames({ text }) !== undefined)
     .optional(),
 });
 
@@ -154,7 +154,7 @@ const mapDocumentToCheckExamples = (request: {
 const readExamples = (
   request: FilePorts & Lookup,
 ): Result<NamedCheckExamples, VersionTwoLoadFailure> => {
-  const names = checkNamesOf({ text: request.check });
+  const names = mapTextToCheckNames({ text: request.check });
   if (names === undefined) {
     return { outcome: "failed", error: { kind: "unknown-clause", address: request.check } };
   }

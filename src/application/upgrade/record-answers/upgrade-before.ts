@@ -5,6 +5,7 @@ import type { LoadFailure } from "../../../domain/report/load-failure.ts";
 import type { CheckedTree } from "../../../domain/repository/checked-tree.ts";
 import type { RepoPath } from "../../../domain/repository/repo-path-types.ts";
 import type { Result } from "../../../domain/result.ts";
+import type { ClauseAddress } from "../../../domain/rule-set/clause-address-types.ts";
 import { createClauseIndex, readClauseEntry } from "../../../domain/rule-set/clause-address.ts";
 import type { RunnerFailure } from "../../../domain/runner/runner-failure.ts";
 import type { ProjectionWrite } from "../../../domain/runner/runner-result-types.ts";
@@ -17,7 +18,10 @@ import {
 import type { ProjectionRequest } from "../../ports/engine/runner-module.ts";
 import type { EnginePass, EnginePassFailure } from "../../ports/upgrade/engine-pass.ts";
 import type { CheckedVersionOneProjection } from "../../ports/upgrade/version-one-measurement.ts";
-import type { VersionOneProjectionPort } from "../../ports/upgrade/version-one-projection-port.ts";
+import type {
+  ClauseRuleId,
+  VersionOneProjectionPort,
+} from "../../ports/upgrade/version-one-projection-port.ts";
 import { readCheckedTree } from "../../run/checked-tree-of.ts";
 import { createFoundTreeCheckReach } from "../found-tree/found-tree-reach.ts";
 import {
@@ -90,6 +94,24 @@ const validationFailed = (detail: string): Result<never, EnginePassFailure> => (
   error: { kind: "version-one-run-failed", detail },
 });
 
+export const mapClauseRuleIdsToCheckRules = (request: {
+  readonly checks: readonly (readonly [CheckAddressText, ClauseAddress])[];
+  readonly clauseRuleIds: readonly ClauseRuleId[];
+}): Result<readonly (readonly [CheckAddressText, string])[], EnginePassFailure> => {
+  const clauseRuleIds = createClauseIndex({
+    entries: request.clauseRuleIds.map(({ clause, ruleId }) => [clause, ruleId]),
+  });
+  return everyOk({
+    entries: request.checks,
+    resolve: ([check, clause]): Result<readonly [CheckAddressText, string], EnginePassFailure> => {
+      const id = readClauseEntry({ index: clauseRuleIds, clause });
+      return id === undefined
+        ? validationFailed(`the version one projection names no rule for ${check}`)
+        : { outcome: "ok", value: [check, id] };
+    },
+  });
+};
+
 const createCheckedProjection = async (
   request: BeforeInput & { readonly ready: Ready; readonly records: readonly ExceptionRecord[] },
 ): Promise<Result<CheckedVersionOneProjection | undefined, EnginePassFailure>> => {
@@ -108,17 +130,9 @@ const createCheckedProjection = async (
     catalogues: request.catalogues,
   });
   if (names.outcome === "failed") return names;
-  const clauseRuleIds = createClauseIndex({
-    entries: inspected.value.clauseRuleIds.map(({ clause, ruleId }) => [clause, ruleId]),
-  });
-  const rules = everyOk({
-    entries: [...(names.value.get(ESLINT) ?? [])],
-    resolve: ([check, clause]): Result<readonly [CheckAddressText, string], EnginePassFailure> => {
-      const id = readClauseEntry({ index: clauseRuleIds, clause });
-      return id === undefined
-        ? validationFailed(`the version one projection names no rule for ${check}`)
-        : { outcome: "ok", value: [check, id] };
-    },
+  const rules = mapClauseRuleIdsToCheckRules({
+    checks: [...(names.value.get(ESLINT) ?? [])],
+    clauseRuleIds: inspected.value.clauseRuleIds,
   });
   if (rules.outcome === "failed") return rules;
   return {
