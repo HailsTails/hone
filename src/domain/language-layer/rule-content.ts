@@ -237,7 +237,7 @@ const createSymptomUnheld = (symptom: SymptomAddress): SymptomUnheld => ({
   symptom,
 });
 
-const createCheckAccessor = <Each extends CheckContent>(request: {
+export const createCheckAccessor = <Each extends CheckContent>(request: {
   readonly checks: readonly Each[];
 }): RuleContent<keyof Symptom, Each>["check"] =>
   mapIndexToAccessor({

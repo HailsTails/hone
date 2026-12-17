@@ -1,21 +1,15 @@
 import type { Finding, GovernedRun } from "../../../domain/finding/governance.ts";
-import {
-  createRuleContent,
-  mapCheckToEngineBinding,
-} from "../../../domain/language-layer/rule-content.ts";
+import { mapCheckToEngineBinding } from "../../../domain/language-layer/rule-content.ts";
 import type { Check } from "../../../domain/language-layer/symptom-catalogue.ts";
 import type { ExceptionRecord } from "../../../domain/records/discipline-exceptions/exception-record.ts";
 import type { GovernanceResult } from "../../../domain/records/discipline-exceptions/governance.ts";
 import {
   type ClauseChecks,
-  createClauseChecks,
   mapAddressToNamedCheck,
   mapClauseToChecks,
 } from "../../../domain/records/upgrade/clause-checks.ts";
-import {
-  mapFindingToSymptomReading,
-  type UpgradeCatalogue,
-} from "../../../domain/records/upgrade/version-one-clauses.ts";
+import type { UpgradeContent } from "../../../domain/records/upgrade/upgrade-content.ts";
+import { mapFindingToSymptomReading } from "../../../domain/records/upgrade/version-one-clauses.ts";
 import type { Result } from "../../../domain/result.ts";
 import type { ClauseAddress } from "../../../domain/rule-set/clause-address-types.ts";
 import {
@@ -37,13 +31,10 @@ export type RecordAnswersRequest = {
   readonly records: readonly ExceptionRecord[];
   readonly governed: GovernanceResult;
   readonly runs: readonly GovernedRun[];
-  readonly catalogues: readonly UpgradeCatalogue[];
+  readonly upgradeContent: Catalogued;
 };
 
-type Catalogued = {
-  readonly catalogues: readonly UpgradeCatalogue[];
-  readonly clauseChecks: ClauseChecks;
-};
+type Catalogued = Pick<UpgradeContent, "catalogues" | "clauseChecks">;
 
 const attributionFailureOf = (request: { readonly finding: Finding }): OracleFailure => ({
   kind: "finding-not-attributable",
@@ -72,7 +63,7 @@ const mapClauseToMeasuredChecks = (request: {
 
 const mapFindingToChecks = (request: {
   readonly finding: Finding;
-  readonly catalogues: readonly UpgradeCatalogue[];
+  readonly catalogues: UpgradeContent["catalogues"];
   readonly clauseChecks: ClauseChecks;
 }): readonly Check[] => {
   const { finding, catalogues } = request;
@@ -248,17 +239,13 @@ const answeredOf = (
 export const createRecordAnswers = (
   request: RecordAnswersRequest,
 ): Result<readonly RecordAnswered[], OracleFailure> => {
-  const clauseChecks = createClauseChecks({
-    versionOneClauses: request.catalogues.map(({ versionOneClauses }) => versionOneClauses),
-    content: createRuleContent({ catalogues: request.catalogues }),
-  });
   const answered = request.records.flatMap((record) =>
     answeredOf({
       record,
       governed: request.governed,
       runs: request.runs,
-      catalogues: request.catalogues,
-      clauseChecks,
+      catalogues: request.upgradeContent.catalogues,
+      clauseChecks: request.upgradeContent.clauseChecks,
     }),
   );
   const failed = answered.find((each) => each.outcome === "failed");

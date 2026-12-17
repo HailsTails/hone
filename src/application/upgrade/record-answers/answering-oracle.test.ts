@@ -12,6 +12,10 @@ import type {
   UnboundRecordKind,
 } from "../../../domain/language-layer/symptom-catalogue.ts";
 import type { ExceptionRecord } from "../../../domain/records/discipline-exceptions/exception-record.ts";
+import {
+  createUpgradeContent,
+  type UpgradeContent,
+} from "../../../domain/records/upgrade/upgrade-content.ts";
 import type { UpgradeCatalogue } from "../../../domain/records/upgrade/version-one-clauses.ts";
 import type { RepoPath } from "../../../domain/repository/repo-path-types.ts";
 import { createRepoPath } from "../../../domain/repository/repo-path.ts";
@@ -207,14 +211,14 @@ const createSettingsFixtures = (request: {
 
 const createOracleWithPass = (request: {
   readonly pass: Result<EngineFindings, EnginePassFailure>;
-  readonly catalogues: readonly UpgradeCatalogue[];
+  readonly upgradeContent: UpgradeContent;
 }) => {
   const enginePass: EnginePass = {
     findingsFor: vi.fn<EnginePass["findingsFor"]>().mockResolvedValue(request.pass),
   };
   return {
     enginePass,
-    oracle: createAnsweringOracle({ enginePass, catalogues: request.catalogues }),
+    oracle: createAnsweringOracle({ enginePass, upgradeContent: request.upgradeContent }),
   };
 };
 
@@ -228,7 +232,7 @@ describe("createAnsweringOracle", () => {
     const fixtures = createSettingsFixtures({ loops, testBody, layering, file: file.value });
 
     const { oracle } = createOracleWithPass({
-      catalogues: fixtures.catalogues,
+      upgradeContent: createUpgradeContent({ catalogues: fixtures.catalogues }),
       pass: { outcome: "ok", value: { findings: [fixtures.loopFinding], runs: [QUIET_RUN] } },
     });
 
@@ -255,7 +259,7 @@ describe("createAnsweringOracle", () => {
     const fixtures = createSettingsFixtures({ loops, testBody, layering, file: file.value });
 
     const { oracle } = createOracleWithPass({
-      catalogues: fixtures.catalogues,
+      upgradeContent: createUpgradeContent({ catalogues: fixtures.catalogues }),
       pass: { outcome: "ok", value: { findings: [], runs: [QUIET_RUN] } },
     });
 
@@ -276,7 +280,7 @@ describe("createAnsweringOracle", () => {
     const fixtures = createSettingsFixtures({ loops, testBody, layering, file: file.value });
 
     const { oracle } = createOracleWithPass({
-      catalogues: fixtures.catalogues,
+      upgradeContent: createUpgradeContent({ catalogues: fixtures.catalogues }),
       pass: { outcome: "ok", value: { findings: [], runs: [fixtures.suppressingRun] } },
     });
 
@@ -311,7 +315,7 @@ describe("createAnsweringOracle", () => {
       reason: "kept",
     };
     const { oracle, enginePass } = createOracleWithPass({
-      catalogues: fixtures.catalogues,
+      upgradeContent: createUpgradeContent({ catalogues: fixtures.catalogues }),
       pass: { outcome: "ok", value: { findings: [], runs: [QUIET_RUN] } },
     });
 
@@ -331,7 +335,7 @@ describe("createAnsweringOracle", () => {
     const fixtures = createSettingsFixtures({ loops, testBody, layering, file: file.value });
 
     const { oracle } = createOracleWithPass({
-      catalogues: fixtures.catalogues,
+      upgradeContent: createUpgradeContent({ catalogues: fixtures.catalogues }),
       pass: {
         outcome: "failed",
         error: { kind: "version-one-run-failed", detail: "the eslint runner threw" },

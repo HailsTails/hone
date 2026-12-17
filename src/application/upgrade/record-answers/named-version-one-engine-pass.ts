@@ -1,7 +1,5 @@
-import { createRuleContent } from "../../../domain/language-layer/rule-content.ts";
-import { createClauseChecks } from "../../../domain/records/upgrade/clause-checks.ts";
 import { mapSelectionToCheckSettings } from "../../../domain/records/upgrade/settings-mapping.ts";
-import type { UpgradeCatalogue } from "../../../domain/records/upgrade/version-one-clauses.ts";
+import type { UpgradeContent } from "../../../domain/records/upgrade/upgrade-content.ts";
 import { CHANGED_FILES_WITHOUT_BASE } from "../../../domain/repository/changed-files.ts";
 import type { Result } from "../../../domain/result.ts";
 import { TOOL_RULE_SET } from "../../../domain/rule-set/clause-address.ts";
@@ -16,7 +14,7 @@ import type {
   CheckedVersionOneProjection,
   MeasureVersionOneProjection,
 } from "../../ports/upgrade/version-one-measurement.ts";
-import { mapCataloguesToEngineChecks } from "../../run/engines/engine-checks.ts";
+import { mapHeldChecksToEngineChecks } from "../../run/engines/engine-checks.ts";
 import type { NamedEnginesRequest } from "../../run/engines/named-engines-run.ts";
 import { runLoadedEngine, runProjectedEngines } from "../../run/engines/named-engines-run.ts";
 import {
@@ -37,7 +35,7 @@ export type NamedVersionOnePassRequest = Omit<
   Pick<Parameters<typeof readNamedSettingsFile>[0], "sources" | "readPiece"> & {
     readonly selected: Parameters<typeof createVersionOneNames>[0]["selected"];
     readonly selection: Parameters<typeof mapSelectionToCheckSettings>[0]["selection"];
-    readonly catalogues: readonly UpgradeCatalogue[];
+    readonly upgradeContent: UpgradeContent;
     readonly settingsPath: string;
     readonly loadFailureDetail: LoadFailureDetail;
     readonly measureVersionOne: MeasureVersionOneProjection;
@@ -56,17 +54,14 @@ const createSettings = (
 ): Result<NamedSettingsReading, EnginePassFailure> => {
   const mapped = mapSelectionToCheckSettings({
     selection: request.selection,
-    clauseChecks: createClauseChecks({
-      versionOneClauses: request.catalogues.map(({ versionOneClauses }) => versionOneClauses),
-      content: createRuleContent({ catalogues: request.catalogues }),
-    }),
+    clauseChecks: request.upgradeContent.clauseChecks,
   });
   if (mapped.outcome === "failed") {
     return refused(
       `version one selection could not be bound to checks: ${mapped.error.map(({ kind }) => kind).join(", ")}`,
     );
   }
-  const tool = request.catalogues.find(({ ruleSet }) => ruleSet === TOOL_RULE_SET);
+  const tool = request.upgradeContent.catalogues.find(({ ruleSet }) => ruleSet === TOOL_RULE_SET);
   if (tool === undefined) {
     return refused("Hone's own catalogue is not among the upgrade's catalogues");
   }
@@ -124,14 +119,14 @@ const readVersionOneFindings = async (
   if (names.outcome === "failed") return names;
   const checkedProjection = await request.checkProjection({ records: request.records });
   if (checkedProjection.outcome === "failed") return checkedProjection;
-  const checks = mapCataloguesToEngineChecks({ catalogues: request.catalogues });
-  if (checks.outcome === "failed") {
-    return refused(request.loadFailureDetail({ failure: checks.error }));
+  const { held } = request.upgradeContent;
+  if (held.outcome === "failed") {
+    return refused(request.loadFailureDetail({ failure: held.error }));
   }
   const projection = checkedProjection.value;
   const ran = await runProjectedEngines({
     ...request,
-    checks: checks.value,
+    checks: mapHeldChecksToEngineChecks({ checks: held.value.checks }),
     settings: settings.value,
     answered: mapRecordsToVersionOneAnsweredFiles({ names: names.value, records: request.records }),
     readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,

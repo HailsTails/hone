@@ -13,6 +13,7 @@ import type {
 import type { ExceptionRecord } from "../../../domain/records/discipline-exceptions/exception-record.ts";
 import type { HeadRecord } from "../../../domain/records/upgrade/head-records.ts";
 import type { RecordInput } from "../../../domain/records/upgrade/records-mapping.ts";
+import { createUpgradeContent } from "../../../domain/records/upgrade/upgrade-content.ts";
 import type {
   UpgradeCatalogue,
   VersionOneClause,
@@ -181,7 +182,12 @@ const projecting = (planned: PlannedProjection) =>
 const createPlanRequest = (
   request: Pick<
     UpgradePlanRequest,
-    "reading" | "answered" | "catalogues" | "projectionFilesOf" | "settingsFile" | "recordsFolder"
+    | "reading"
+    | "answered"
+    | "upgradeContent"
+    | "projectionFilesOf"
+    | "settingsFile"
+    | "recordsFolder"
   > &
     Partial<Pick<UpgradePlanRequest, "settingsFormat">>,
 ): UpgradePlanRequest => ({
@@ -385,7 +391,7 @@ const createReadingFixtures = (request: {
   const planDefaults = {
     reading: reading,
     answered: [findingsOnLoops],
-    catalogues: settings.catalogues,
+    upgradeContent: createUpgradeContent({ catalogues: settings.catalogues }),
   };
 
   return { ...settings, selection, carveOutHead, reading, planDefaults };
@@ -624,13 +630,15 @@ describe("createUpgradePlan", () => {
         recordsFolder,
         projectionFilesOf,
         settingsFormat,
-        catalogues: [
-          {
-            ruleSet: TOOL_RULE_SET,
-            catalogue: fixtures.settingsCatalogue,
-            versionOneClauses: fixtures.versionOneClauses,
-          },
-        ],
+        upgradeContent: createUpgradeContent({
+          catalogues: [
+            {
+              ruleSet: TOOL_RULE_SET,
+              catalogue: fixtures.settingsCatalogue,
+              versionOneClauses: fixtures.versionOneClauses,
+            },
+          ],
+        }),
       }),
     );
     const written = vi.mocked(settingsFormat.textOf).mock.calls;
@@ -777,7 +785,7 @@ describe("createUpgradePlan", () => {
         settingsFile,
         recordsFolder,
         projectionFilesOf,
-        catalogues: fixtures.importCatalogues,
+        upgradeContent: createUpgradeContent({ catalogues: fixtures.importCatalogues }),
         reading: {
           selection: {
             ...fixtures.selection,
@@ -835,7 +843,7 @@ describe("createUpgradePlan", () => {
       settingsFile,
       recordsFolder,
       projectionFilesOf: projecting(NO_PROJECTION),
-      catalogues: fixtures.importCatalogues,
+      upgradeContent: createUpgradeContent({ catalogues: fixtures.importCatalogues }),
       reading: {
         selection: {
           ...fixtures.selection,
@@ -1055,7 +1063,7 @@ describe("createUpgradePlan", () => {
         settingsFile,
         recordsFolder,
         projectionFilesOf: projecting(NO_PROJECTION),
-        catalogues: symptomUnheldCatalogues,
+        upgradeContent: createUpgradeContent({ catalogues: symptomUnheldCatalogues }),
         reading: { ...fixtures.reading, heads: [head] },
         answered: [
           { kind: "authorised-location", record: location, answer: { reach: "whole-clause" } },
@@ -1089,13 +1097,15 @@ describe("createUpgradePlan", () => {
       settingsFile,
       recordsFolder,
       projectionFilesOf: projecting(NO_PROJECTION),
-      catalogues: [
-        {
-          ruleSet: TOOL_RULE_SET,
-          catalogue: { ...fixtures.settingsCatalogue, checks: [LOOP_KEYWORD_LOOPS] },
-          versionOneClauses: fixtures.versionOneClauses,
-        },
-      ],
+      upgradeContent: createUpgradeContent({
+        catalogues: [
+          {
+            ruleSet: TOOL_RULE_SET,
+            catalogue: { ...fixtures.settingsCatalogue, checks: [LOOP_KEYWORD_LOOPS] },
+            versionOneClauses: fixtures.versionOneClauses,
+          },
+        ],
+      }),
       reading: {
         selection: {
           ...fixtures.selection,
@@ -1181,7 +1191,7 @@ describe("createUpgradePlan", () => {
         answered: [
           { kind: "authorised-location", record: location, answer: { reach: "whole-clause" } },
         ],
-        catalogues: [],
+        upgradeContent: createUpgradeContent({ catalogues: [] }),
       }),
     );
 
