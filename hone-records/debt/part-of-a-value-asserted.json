@@ -313,6 +313,11 @@
     },
     {
       "answers": "part-of-a-value-asserted#test-body",
+      "file": "src/infrastructure/engines/oxlint/runner/projection/oxlint-projection.integration.test.ts",
+      "findings": 1
+    },
+    {
+      "answers": "part-of-a-value-asserted#test-body",
       "file": "src/infrastructure/engines/oxlint/runner/projection/project.test.ts",
       "findings": 2
     },
