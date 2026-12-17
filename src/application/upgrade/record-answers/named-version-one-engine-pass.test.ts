@@ -7,6 +7,7 @@ import type {
   AuthorisedLocationKind,
   UnboundRecordKind,
 } from "../../../domain/language-layer/symptom-catalogue.ts";
+import { createUpgradeContent } from "../../../domain/records/upgrade/upgrade-content.ts";
 import type {
   UpgradeCatalogue,
   VersionOneClause,
@@ -193,7 +194,7 @@ const createInputFixtures = (request: { readonly loops: ClauseAddress }) => {
       clauseSettings: createMemberClauseIndex({ members: [] }),
       checkEditions: "pinned",
     },
-    catalogues: [],
+    upgradeContent: createUpgradeContent({ catalogues: [] }),
     moduleExtension: ".ts",
     path: { join: vi.fn() },
     modules: { load: vi.fn() },
@@ -227,7 +228,7 @@ const createPassFixtures = (request: { readonly loops: ClauseAddress }) => {
         members: [{ clause: request.loops, choice: { state: "run", mechanism: "eslint" } }],
       }),
     },
-    catalogues: [fixtures.eslintUpgradeCatalogue],
+    upgradeContent: createUpgradeContent({ catalogues: [fixtures.eslintUpgradeCatalogue] }),
     sources: {
       ...fixtures.input.sources,
       ruleSetRoot: vi.fn().mockReturnValue({ outcome: "ok", value: INSTALL }),
@@ -358,7 +359,7 @@ describe("createNamedVersionOneEnginePass", () => {
       ...fixtures.input,
       repoRoot,
       installRoot,
-      catalogues: [fixtures.upgradeCatalogue],
+      upgradeContent: createUpgradeContent({ catalogues: [fixtures.upgradeCatalogue] }),
       sources: {
         ...fixtures.input.sources,
         ruleSetRoot: vi.fn().mockReturnValue({ outcome: "ok", value: installRoot }),
@@ -416,7 +417,7 @@ describe("createNamedVersionOneEnginePass", () => {
       ...input,
       repoRoot,
       installRoot,
-      catalogues: [upgradeCatalogue],
+      upgradeContent: createUpgradeContent({ catalogues: [upgradeCatalogue] }),
       sources: {
         ...input.sources,
         ruleSetRoot: vi.fn().mockReturnValue({ outcome: "ok", value: installRoot }),
@@ -467,7 +468,7 @@ describe("createNamedVersionOneEnginePass", () => {
       repoRoot,
       installRoot,
       tree: { unchecked: [], tracked: [source, declaration], declaredConfigRoots: [] },
-      catalogues: [upgradeCatalogue],
+      upgradeContent: createUpgradeContent({ catalogues: [upgradeCatalogue] }),
       sources: {
         ...input.sources,
         ruleSetRoot: vi.fn().mockReturnValue({ outcome: "ok", value: installRoot }),
@@ -519,7 +520,7 @@ describe("createNamedVersionOneEnginePass", () => {
       ...input,
       repoRoot,
       installRoot,
-      catalogues: [upgradeCatalogue, teamCatalogue],
+      upgradeContent: createUpgradeContent({ catalogues: [upgradeCatalogue, teamCatalogue] }),
       sources: {
         ...input.sources,
         ruleSetRoot: vi.fn().mockReturnValue({ outcome: "ok", value: installRoot }),
@@ -678,12 +679,14 @@ describe("createNamedVersionOneEnginePass", () => {
       repoRoot,
       installRoot,
       loadFailureDetail,
-      catalogues: [
-        {
-          ...fixtures.upgradeCatalogue,
-          catalogue: { ...fixtures.catalogue, symptoms: [] },
-        },
-      ],
+      upgradeContent: createUpgradeContent({
+        catalogues: [
+          {
+            ...fixtures.upgradeCatalogue,
+            catalogue: { ...fixtures.catalogue, symptoms: [] },
+          },
+        ],
+      }),
       sources: {
         ...fixtures.input.sources,
         ruleSetRoot: vi.fn().mockReturnValue({ outcome: "ok", value: installRoot }),

@@ -34,6 +34,7 @@ import type {
   Symptom,
   SymptomCatalogue,
 } from "../../domain/language-layer/symptom-catalogue.ts";
+import { createUpgradeContent } from "../../domain/records/upgrade/upgrade-content.ts";
 import type { UpgradeCatalogue } from "../../domain/records/upgrade/version-one-clauses.ts";
 import type { LoadFailure } from "../../domain/report/load-failure.ts";
 import type { AbsolutePath } from "../../domain/repository/absolute-path-types.ts";
@@ -1160,6 +1161,34 @@ describe("runUpgrade", () => {
     expect(proofInput.recordsFolder).toBe("config/records");
   });
 
+  it("hands the proof the upgrade content of Hone's catalogues and the team catalogues read after writing the team layout", async () => {
+    const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
+    assert(roots.outcome === "ok");
+    const [repoRoot, installRoot] = roots.value;
+    const files = everyOk({ entries: DEFAULT_FILES, resolve: createRepoPath });
+    assert(files.outcome === "ok");
+    const [recordsFolder, settingsFile, projectionFile, vendor, versionOneSettings] = files.value;
+    const acme = createRuleSetName("acme");
+    assert(acme.outcome === "ok");
+    const hone = createCheckCatalogue("hone");
+    const team = createCheckCatalogue({ name: acme.value });
+    const expected = createUpgradeContent({ catalogues: [hone, team] });
+    const proofOf = vi.fn<UpgradeInput["proofOf"]>().mockResolvedValue(PROOF_CARRIED);
+
+    await runUpgrade(
+      createUpgradeInput({
+        located: { repoRoot, installRoot },
+        paths: { recordsFolder, settingsFile, projectionFile, vendor, versionOneSettings },
+        catalogues: () => ({ outcome: "ok", value: [hone] }),
+        externalCataloguesOf: () => ({ outcome: "ok", value: [team] }),
+        proofOf,
+      }),
+    );
+    const [[proofInput]] = proofOf.mock.calls;
+
+    expect(proofInput.upgradeContent).toEqual(expected);
+  });
+
   it("fails the record commands' projection with the found tree's own load failure", async () => {
     const acme = createRuleSetName("acme");
     assert(acme.outcome === "ok");
@@ -1410,9 +1439,64 @@ describe("runUpgrade", () => {
         catalogues: [],
         trackedPaths: [],
       },
+      upgradeContent: createUpgradeContent({ catalogues: [] }),
     });
 
     expect(beforeInput.projectionFile).toBe(projectionFile);
+  });
+
+  it("hands the version 1 check the upgrade content, and its settings sources the record kinds Hone's catalogue in it gives", () => {
+    const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
+    assert(roots.outcome === "ok");
+    const [repoRoot, installRoot] = roots.value;
+    const files = everyOk({ entries: DEFAULT_FILES, resolve: createRepoPath });
+    assert(files.outcome === "ok");
+    const [recordsFolder, settingsFile, projectionFile, vendor, versionOneSettings] = files.value;
+    const command = commandOver({ git: createListingGit({ tracked: TRACKED }) });
+    const settingsSourcesOf = vi.fn<UpgradePorts["settingsSourcesOf"]>();
+    const input = createUpgradeInput({
+      located: { repoRoot, installRoot },
+      paths: { recordsFolder, settingsFile, projectionFile, vendor, versionOneSettings },
+      ports: { ...PORTS, settingsSourcesOf },
+    });
+    const catalogue: UpgradeCatalogue = {
+      ruleSet: "hone",
+      catalogue: DEBT_ONLY_CATALOGUE,
+      versionOneClauses: createMemberClauseIndex({ members: [] }),
+    };
+    const upgradeContent = createUpgradeContent({ catalogues: [catalogue] });
+
+    const beforeInput = createUpgradeBeforeInput({
+      ...input,
+      projectionFileText: command.fileText,
+      prepared: {
+        check: {
+          ...command,
+          repoRoot,
+          installRoot,
+          moduleExtension: ".ts",
+          assessment: { forfeiture: "this-run" },
+          selectionRepository: { read: vi.fn() },
+          exceptionRepository: { read: vi.fn() },
+        },
+        read: createVersionOneRead({ exclude: vendor, settings: versionOneSettings }),
+        catalogues: [],
+        trackedPaths: [],
+      },
+      upgradeContent,
+    });
+
+    expect(beforeInput.upgradeContent).toBe(upgradeContent);
+    expect(settingsSourcesOf).toHaveBeenCalledExactlyOnceWith({
+      fileText: input.command.fileText,
+      fileRemoval: PORTS.fileRemoval,
+      directory: PORTS.directory,
+      path: input.command.path,
+      repoRoot,
+      installRoot,
+      moduleExtension: ".ts",
+      toolRecordKinds: [{ name: "debt", title: "Debt", phrase: "debt", todaysFormat: "none-yet" }],
+    });
   });
 });
 

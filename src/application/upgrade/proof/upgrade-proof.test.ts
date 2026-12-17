@@ -14,6 +14,7 @@ import type {
 import { createFindingCounts } from "../../../domain/records/answering/finding-counts.ts";
 import type { PrunableDebt } from "../../../domain/records/debt/prunable-debt.ts";
 import type { HeadRecord } from "../../../domain/records/upgrade/head-records.ts";
+import { createUpgradeContent } from "../../../domain/records/upgrade/upgrade-content.ts";
 import type { UpgradeCatalogue } from "../../../domain/records/upgrade/version-one-clauses.ts";
 import type { RunReport } from "../../../domain/report/run-report.ts";
 import type { AbsolutePath } from "../../../domain/repository/absolute-path-types.ts";
@@ -587,7 +588,7 @@ const createVersionOneRepository = (request: {
   UpgradeProofRequest,
   | "reading"
   | "versionOneFiles"
-  | "catalogues"
+  | "upgradeContent"
   | "repoRoot"
   | "trackedPaths"
   | "settingsFormat"
@@ -604,7 +605,9 @@ const createVersionOneRepository = (request: {
     recordsRoot: { kind: "folder", folder: request.files.folder },
     settings: request.files.settings,
   },
-  catalogues: createCatalogues({ ...request, loops: request.carveOut.clause }),
+  upgradeContent: createUpgradeContent({
+    catalogues: createCatalogues({ ...request, loops: request.carveOut.clause }),
+  }),
   repoRoot: request.repoRoot,
   trackedPaths: [],
   mapVersionOneImports: vi.fn<VersionOneImportsMapping>(),

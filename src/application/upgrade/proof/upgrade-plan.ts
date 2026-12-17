@@ -1,9 +1,5 @@
-import { createHeldCheckContent } from "../../../domain/language-layer/rule-content.ts";
 import { recordsTextOf } from "../../../domain/records/hone-records/records-edit.ts";
-import {
-  type ClauseChecks,
-  createClauseChecks,
-} from "../../../domain/records/upgrade/clause-checks.ts";
+import type { ClauseChecks } from "../../../domain/records/upgrade/clause-checks.ts";
 import {
   type AuthorisedClauseCheck,
   createMappedRecords,
@@ -16,8 +12,8 @@ import {
   mapSelectionToVersionTwo,
   mapSelectionToConfinedPackages,
 } from "../../../domain/records/upgrade/selection-mapping.ts";
+import type { UpgradeContent } from "../../../domain/records/upgrade/upgrade-content.ts";
 import type { UpgradeRefusal } from "../../../domain/records/upgrade/upgrade-refusal.ts";
-import type { UpgradeCatalogue } from "../../../domain/records/upgrade/version-one-clauses.ts";
 import type { RepoPath } from "../../../domain/repository/repo-path-types.ts";
 import type { Result } from "../../../domain/result.ts";
 import { clauseAddressText } from "../../../domain/rule-set/clause-address.ts";
@@ -56,7 +52,7 @@ export type UpgradePlan = {
 export type UpgradePlanRequest = {
   readonly reading: VersionOneReading;
   readonly answered: readonly RecordAnswered[];
-  readonly catalogues: readonly UpgradeCatalogue[];
+  readonly upgradeContent: Pick<UpgradeContent, "held">;
   readonly projectionFilesOf: ProjectionFilesOf;
   readonly settingsFormat: Pick<SettingsFileFormat, "textOf">;
   readonly settingsFile: RepoPath;
@@ -121,14 +117,11 @@ export const createUpgradePlan = async (
   if (inputs.outcome === "failed") {
     return inputs;
   }
-  const held = createHeldCheckContent({ catalogues: request.catalogues });
+  const { held } = request.upgradeContent;
   if (held.outcome === "failed") {
     return { outcome: "failed", error: { kind: "mapping-refused", refusals: [held.error] } };
   }
-  const clauseChecks = createClauseChecks({
-    versionOneClauses: request.catalogues.map(({ versionOneClauses }) => versionOneClauses),
-    content: held.value,
-  });
+  const { clauseChecks } = held.value;
   const mapped = mapInputsToVersionTwo({
     recordsFolder: request.recordsFolder,
     selection: request.reading.selection,
