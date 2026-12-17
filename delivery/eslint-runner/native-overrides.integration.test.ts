@@ -61,6 +61,10 @@ describe.each<EslintLineRow>([
   { line: "eslint-10", toolchainModules: defaultEslintToolchainModules },
   { line: "eslint-9", toolchainModules: eslint9ToolchainModules },
 ])("native overrides of the version 2 ESLint runner on real $line", (row) => {
+  const DONE = { outcome: "ok", value: null };
+
+  const WRITTEN = { outcome: "ok", value: undefined };
+
   const peers = defaultEslintToolchainPeers({ installRoot: INSTALL_ROOT, installForm: "source" });
 
   const createRunSetup = (request: {
@@ -169,55 +173,6 @@ describe.each<EslintLineRow>([
     declaredConfigLookup: undefined,
   });
 
-  const runReEnabledAnsweredFile = async (request: {
-    readonly edition: Edition;
-    readonly toolchain: EslintToolchain;
-    readonly projectionFiles: EslintProjectionFiles;
-    readonly keptFile: RepoPath;
-  }) => {
-    const setup = createRunSetup({
-      toolchain: request.toolchain,
-      projectionFiles: request.projectionFiles,
-    });
-    const repo = absolutePathSchema.parse(`${SCRATCH}/${row.line}-re-enabled-answered`);
-    const written = writeRepo({ repo, declarationText: setup.declarationText });
-    const outcome = await setup.runner.run(
-      createRequest({ edition: request.edition, repo, keptFile: request.keptFile }),
-    );
-    return { written, outcome };
-  };
-
-  it("writes every file of the repository whose answered file a later team block sets back to error", async () => {
-    const edition = createEdition("1");
-    assert(edition.outcome === "ok");
-    const toolchain = await loadEslintToolchain({
-      peers: { location: peers.location, modules: row.toolchainModules },
-    });
-    assert(toolchain.outcome === "ok");
-    const projectionFiles = createEslintProjectionFiles();
-    assert(projectionFiles.outcome === "ok");
-    const keptFile = createRepoPath("kept.ts");
-    assert(keptFile.outcome === "ok");
-
-    const run = await runReEnabledAnsweredFile({
-      edition: edition.value,
-      toolchain: toolchain.value,
-      projectionFiles: projectionFiles.value,
-      keptFile: keptFile.value,
-    });
-
-    expect(run.written).toEqual([
-      { outcome: "ok", value: null },
-      { outcome: "ok", value: null },
-      { outcome: "ok", value: undefined },
-      { outcome: "ok", value: undefined },
-      { outcome: "ok", value: undefined },
-      { outcome: "ok", value: undefined },
-      { outcome: "ok", value: undefined },
-      { outcome: "ok", value: undefined },
-    ]);
-  });
-
   it("finds the projection not in effect, with no hit and no measurement, when a later team block sets an answered file back to error", async () => {
     const edition = createEdition("1");
     assert(edition.outcome === "ok");
@@ -229,32 +184,38 @@ describe.each<EslintLineRow>([
     assert(projectionFiles.outcome === "ok");
     const keptFile = createRepoPath("kept.ts");
     assert(keptFile.outcome === "ok");
-
-    const run = await runReEnabledAnsweredFile({
-      edition: edition.value,
+    const repo = absolutePathSchema.parse(`${SCRATCH}/${row.line}-re-enabled-answered`);
+    const setup = createRunSetup({
       toolchain: toolchain.value,
       projectionFiles: projectionFiles.value,
-      keptFile: keptFile.value,
     });
+    const written = writeRepo({ repo, declarationText: setup.declarationText });
 
-    expect(run.outcome).toEqual({
-      outcome: "ok",
-      value: {
-        hits: [],
-        nativeExceptions: [],
-        measured: [],
-        inapplicable: [],
-        nestedConfigurations: [],
-        unprojectedFolders: [],
-        misnamedRuleIds: [],
-        projection: "not-included",
-        projectionFile: "hone.eslint.mjs",
-        recovery: {
-          kind: "engine-instructions",
-          detail:
-            "the eslint configuration leaves the projection out of effect: kept.ts has a record that turns hone/authored-class-or-this#class-keyword off, but the configuration leaves hone/authored-class-or-this#class-keyword on there; spread the default export of hone.eslint.mjs, or of a package's own hone.eslint.mjs in that package, last in the configuration that file loads, after every other block (an import placed last without the spread applies nothing), or, where a tool such as sku generates the configuration, last in the configuration the tool takes; a configuration above this repository, such as a monorepo root's, needs basePath on each spread block, set to this repository's folder relative to that configuration",
+    const outcome = await setup.runner.run(
+      createRequest({ edition: edition.value, repo, keptFile: keptFile.value }),
+    );
+
+    expect({ written, outcome }).toEqual({
+      written: [DONE, DONE, WRITTEN, WRITTEN, WRITTEN, WRITTEN, WRITTEN, WRITTEN],
+      outcome: {
+        outcome: "ok",
+        value: {
+          hits: [],
+          nativeExceptions: [],
+          measured: [],
+          inapplicable: [],
+          nestedConfigurations: [],
+          unprojectedFolders: [],
+          misnamedRuleIds: [],
+          projection: "not-included",
+          projectionFile: "hone.eslint.mjs",
+          recovery: {
+            kind: "engine-instructions",
+            detail:
+              "the eslint configuration leaves the projection out of effect: kept.ts has a record that turns hone/authored-class-or-this#class-keyword off, but the configuration leaves hone/authored-class-or-this#class-keyword on there; spread the default export of hone.eslint.mjs, or of a package's own hone.eslint.mjs in that package, last in the configuration that file loads, after every other block (an import placed last without the spread applies nothing), or, where a tool such as sku generates the configuration, last in the configuration the tool takes; a configuration above this repository, such as a monorepo root's, needs basePath on each spread block, set to this repository's folder relative to that configuration",
+          },
+          slices: [],
         },
-        slices: [],
       },
     });
   });

@@ -108,6 +108,7 @@ describe("configuredClause", () => {
       source: { kind: "module", modulePath: CLASS_MODULE_PATH },
       clause: classClause,
     };
+
     const clause = configuredClause({ clause: classClause, path: POSIX_PATH });
 
     expect(clause).toEqual({
