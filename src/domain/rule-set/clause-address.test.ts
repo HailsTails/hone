@@ -5,6 +5,11 @@ import {
   clauseAddressOf,
   clauseAddressPartsOf,
   clauseAddressText,
+  createClauseIndex,
+  createGroupedClauseIndex,
+  readClauseEntries,
+  readClauseEntry,
+  compareClauseAddresses,
 } from "./clause-address.ts";
 import { createClauseId } from "./create-clause-id.ts";
 import { createDisciplineId } from "./create-discipline-id.ts";
@@ -70,5 +75,131 @@ describe("clauseAddressPartsOf", () => {
     const parts = clauseAddressPartsOf({ text });
 
     expect(parts).toEqual(expected);
+  });
+});
+
+describe("compareClauseAddresses", () => {
+  it.each<{
+    readonly name: string;
+    readonly left: string;
+    readonly right: string;
+    readonly same: "same" | "different";
+  }>([
+    { name: "is the same for equal parts", left: "CD-1#casts", right: "CD-1#casts", same: "same" },
+    {
+      name: "is the same with Hone's rule set named or not",
+      left: "CD-1#casts",
+      right: "hone/CD-1#casts",
+      same: "same",
+    },
+    {
+      name: "is the same in one team's rule set",
+      left: "acme/CD-1#casts",
+      right: "acme/CD-1#casts",
+      same: "same",
+    },
+    {
+      name: "differs by rule set",
+      left: "CD-1#casts",
+      right: "acme/CD-1#casts",
+      same: "different",
+    },
+    {
+      name: "differs between teams",
+      left: "acme/CD-1#casts",
+      right: "beta/CD-1#casts",
+      same: "different",
+    },
+    { name: "differs by discipline", left: "CD-1#casts", right: "CD-2#casts", same: "different" },
+    { name: "differs by clause", left: "CD-1#casts", right: "CD-1#loops", same: "different" },
+  ])("$name", ({ left, right, same }) => {
+    const leftAddress = clauseAddressOf({ text: left });
+    assert(leftAddress !== "not-a-clause-address");
+    const rightAddress = clauseAddressOf({ text: right });
+    assert(rightAddress !== "not-a-clause-address");
+
+    const compared = compareClauseAddresses({ left: leftAddress, right: rightAddress });
+
+    expect(compared).toBe(same);
+  });
+});
+
+describe("readClauseEntry", () => {
+  it("reads the entry held under a clause with the same parts", () => {
+    const held = clauseAddressOf({ text: "acme/CD-1#casts" });
+    assert(held !== "not-a-clause-address");
+    const index = createClauseIndex({ entries: [[held, "the casts entry"]] });
+
+    const entry = readClauseEntry({ index, clause: { ...held } });
+
+    expect(entry).toBe("the casts entry");
+  });
+
+  it("reads the later entry of a clause given twice", () => {
+    const casts = clauseAddressOf({ text: "CD-1#casts" });
+    assert(casts !== "not-a-clause-address");
+    const index = createClauseIndex({
+      entries: [
+        [casts, "earlier"],
+        [casts, "later"],
+      ],
+    });
+
+    const entry = readClauseEntry({ index, clause: casts });
+
+    expect(entry).toBe("later");
+  });
+
+  it.each<{ readonly name: string; readonly asked: string }>([
+    { name: "reads nothing for the same names in another rule set", asked: "acme/CD-1#casts" },
+    { name: "reads nothing for the same clause in another discipline", asked: "CD-2#casts" },
+    { name: "reads nothing for another clause of the discipline", asked: "CD-1#loops" },
+  ])("$name", ({ asked }) => {
+    const held = clauseAddressOf({ text: "CD-1#casts" });
+    assert(held !== "not-a-clause-address");
+    const clause = clauseAddressOf({ text: asked });
+    assert(clause !== "not-a-clause-address");
+    const index = createClauseIndex({ entries: [[held, "Hone's casts"]] });
+
+    const entry = readClauseEntry({ index, clause });
+
+    expect(entry).toBeUndefined();
+  });
+});
+
+describe("readClauseEntries", () => {
+  it("reads one entry per clause in the order each clause was first given", () => {
+    const casts = clauseAddressOf({ text: "CD-1#casts" });
+    assert(casts !== "not-a-clause-address");
+    const loops = clauseAddressOf({ text: "CD-15#loops" });
+    assert(loops !== "not-a-clause-address");
+    const index = createClauseIndex({
+      entries: [
+        [casts, "first casts"],
+        [loops, "loops"],
+        [casts, "second casts"],
+      ],
+    });
+
+    const entries = readClauseEntries({ index });
+
+    expect(entries).toEqual(["second casts", "loops"]);
+  });
+});
+
+describe("createGroupedClauseIndex", () => {
+  it("holds under each clause the items of that clause in their order", () => {
+    const casts = clauseAddressOf({ text: "CD-1#casts" });
+    assert(casts !== "not-a-clause-address");
+    const loops = clauseAddressOf({ text: "CD-15#loops" });
+    assert(loops !== "not-a-clause-address");
+    const firstCast = { clause: casts, file: "a.ts" };
+    const loop = { clause: loops, file: "b.ts" };
+    const secondCast = { clause: casts, file: "c.ts" };
+    const index = createGroupedClauseIndex({ members: [firstCast, loop, secondCast] });
+
+    const castItems = readClauseEntry({ index, clause: casts });
+
+    expect(castItems).toEqual([firstCast, secondCast]);
   });
 });

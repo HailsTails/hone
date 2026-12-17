@@ -173,7 +173,7 @@ describe("createVersionOneProjectionPortOf", () => {
       outcome: "ok",
       value: {
         files: [planned.value],
-        ruleIds: new Map([["CD-14#class-syntax", "hone/no-class-authoring"]]),
+        clauseRuleIds: [{ clause: address.value, ruleId: "hone/no-class-authoring" }],
       },
     });
   });

@@ -13,7 +13,6 @@ import type {
 import { gatheredOutcomes, listedOutcome } from "../../../domain/gathered-outcomes.ts";
 import type { RepoPath } from "../../../domain/repository/repo-path-types.ts";
 import type { Result } from "../../../domain/result.ts";
-import { clauseAddressText } from "../../../domain/rule-set/clause-address.ts";
 import type { RunnerFailure } from "../../../domain/runner/runner-failure.ts";
 import type { ProjectionWrite } from "../../../domain/runner/runner-result-types.ts";
 import { VERSION_ONE_SETTINGS_FILE_NAME } from "../../../domain/settings/settings-file.ts";
@@ -71,12 +70,10 @@ const inspectProjection = async (request: {
         outcome: "ok",
         value: {
           files: files.value,
-          ruleIds: new Map(
-            selected.value.selected.map(({ clause, ruleId }) => [
-              clauseAddressText({ address: clause.address }),
-              ruleId,
-            ]),
-          ),
+          clauseRuleIds: selected.value.selected.map(({ clause, ruleId }) => ({
+            clause: clause.address,
+            ruleId,
+          })),
         },
       };
 };

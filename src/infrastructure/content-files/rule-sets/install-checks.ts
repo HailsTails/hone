@@ -2,13 +2,13 @@ import type { FileTextPort } from "../../../application/ports/file-system/file-t
 import type { PathPort } from "../../../application/ports/host/path-port.ts";
 import {
   type AddressedCheck,
-  checkAddressTextOf,
+  mapCheckToAddressText,
 } from "../../../domain/language-layer/check-address-text.ts";
 import type { VersionTwoLoadFailure } from "../../../domain/report/load-failure.ts";
 import type { AbsolutePath } from "../../../domain/repository/absolute-path-types.ts";
 import type { Result } from "../../../domain/result.ts";
 import type { ClauseAddress } from "../../../domain/rule-set/clause-address-types.ts";
-import { sameClauseAddress, TOOL_RULE_SET } from "../../../domain/rule-set/clause-address.ts";
+import { compareClauseAddresses, TOOL_RULE_SET } from "../../../domain/rule-set/clause-address.ts";
 import {
   type NamedClause,
   readVersionOneNames,
@@ -16,14 +16,14 @@ import {
 } from "../../disciplines-file/version-one-names.ts";
 
 const byAddress = (left: AddressedCheck, right: AddressedCheck): number =>
-  checkAddressTextOf({ check: left }).localeCompare(checkAddressTextOf({ check: right }));
+  mapCheckToAddressText({ check: left }).localeCompare(mapCheckToAddressText({ check: right }));
 
 const checksNamedFor = (request: {
   readonly named: NamedClause;
   readonly clause: ClauseAddress;
 }): readonly AddressedCheck[] =>
   request.named.kind === "mechanical" &&
-  sameClauseAddress({ left: request.named.clause, right: request.clause }) === "same"
+  compareClauseAddresses({ left: request.named.clause, right: request.clause }) === "same"
     ? request.named.checks
     : [];
 

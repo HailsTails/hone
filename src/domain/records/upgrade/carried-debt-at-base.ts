@@ -1,4 +1,4 @@
-import { checkAddressOf } from "../../language-layer/check-address.ts";
+import { mapCheckToAddressText } from "../../language-layer/check-address-text.ts";
 import type { CheckAddress } from "../../language-layer/symptom-catalogue.ts";
 import type { RepoPath } from "../../repository/repo-path-types.ts";
 import type { ClauseAddress } from "../../rule-set/clause-address-types.ts";
@@ -42,7 +42,7 @@ const createPlacedDebt = (request: {
         {
           file: filed.value,
           record: {
-            answers: checkAddressOf({ check: request.check }),
+            answers: mapCheckToAddressText({ check: request.check }),
             file: request.file,
             carried: request.entry,
           },

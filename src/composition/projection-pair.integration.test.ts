@@ -38,7 +38,7 @@ import { createDefaultPathPort } from "../infrastructure/node/path-port.ts";
 import { createVersionOneProjectionPortOf } from "../infrastructure/upgrade/eslint-projection/version-one-eslint-projection.ts";
 import { runnerEnginesOver } from "./runner-engines.ts";
 import { createDiskSelectionRepository } from "./selection-repository.ts";
-import { type VersionTwoLocations, createVersionTwoStages } from "./version-two-stages.ts";
+import { createVersionTwoStages } from "./version-two-stages.ts";
 
 const path = createDefaultPathPort({});
 
