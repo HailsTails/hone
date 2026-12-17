@@ -12,7 +12,7 @@ import type { RuleOptions } from "../../../protocol/plugin-settings/eslint-piece
 import { mapRulesToNamespaceSources, type NamespaceSources } from "../pieces/namespace-sources.ts";
 import type { CoreInstall } from "../projection/core-install.ts";
 import { type ProjectionStates, projectionStateAt } from "../projection/projection-states.ts";
-import { type ProjectedPiece, projectionText } from "../projection/projection-text.ts";
+import { type ProjectedPiece, createProjectionText } from "../projection/projection-text.ts";
 import {
   createNamespacePluginImport,
   createReusedRulesImport,
@@ -22,8 +22,8 @@ import {
 } from "../projection/projection.ts";
 import {
   type ConfigRoot,
-  orphanedSliceDirectoriesOf,
-  sliceOffBlocksOf,
+  findOrphanedSliceDirectories,
+  createSliceOffBlocks,
   mapRootToSlicePath,
 } from "./projection-slices.ts";
 
@@ -221,11 +221,11 @@ export const sliceTextOf = (
   }
   return {
     outcome: "ok",
-    value: projectionText({
+    value: createProjectionText({
       selectedPieces: namespaces.value.map((namespace) =>
         mapNamespaceToProjectedPiece({ namespace, rules: request.rules }),
       ),
-      offBlocks: sliceOffBlocksOf(request),
+      offBlocks: createSliceOffBlocks(request),
       namespacePluginSpecifier: namespacePluginSpecifier.value,
     }),
   };
@@ -279,7 +279,7 @@ const createOrphanPlan = (
 };
 
 const createSlicePlan = (request: SlicedProjection): Outcome<SlicePlan> => {
-  const orphanDirectories = orphanedSliceDirectoriesOf(request);
+  const orphanDirectories = findOrphanedSliceDirectories(request);
   const states = request.projectionFiles.currentOf({
     files: [
       ...request.roots.map((root) => mapRootToSlicePath({ ...request, root })),

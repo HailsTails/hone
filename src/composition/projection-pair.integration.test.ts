@@ -1,17 +1,16 @@
 import { afterAll, assert, describe, expect, it, vi } from "vitest";
 
 import type { ProjectionStepsOf } from "../application/ports/engine/projection-steps.ts";
+import type { ProjectionRequest } from "../application/ports/engine/runner-module.ts";
 import type { GitCommitPort } from "../application/ports/git-commit-port.ts";
 import type { GitPort, GitTreePort } from "../application/ports/git-port.ts";
 import type { ModuleLoaderPort } from "../application/ports/host/module-loader-port.ts";
 import type { RecordsReader } from "../application/ports/records/records-reader.ts";
 import type { RecordsSourceOf } from "../application/ports/records/records-source-of.ts";
-import type { ExceptionRecord } from "../domain/records/discipline-exceptions/exception-record.ts";
 import type { AbsolutePath } from "../domain/repository/absolute-path-types.ts";
 import { repoPathOf } from "../domain/repository/repo-path-of.ts";
-import type { RepoPath } from "../domain/repository/repo-path-types.ts";
 import { TOOL_RULE_SET } from "../domain/rule-set/clause-address.ts";
-import type { AnsweredFile } from "../domain/runner/checks-run-report.ts";
+import type { CheckBinding } from "../domain/runner/check-binding.ts";
 import type { RunnerClause } from "../domain/runner/runner-module-types.ts";
 import { DEFAULT_TEST_FILES } from "../domain/settings/test-files.ts";
 import { absolutePathSchema } from "../infrastructure/content-files/absolute-path.ts";
@@ -35,8 +34,8 @@ import { createDefaultFileRemovalPort } from "../infrastructure/node/file-system
 import { createDefaultDirectoryPort } from "../infrastructure/node/file-system/file-system-port.ts";
 import { createDefaultFileTextPort } from "../infrastructure/node/file-system/file-text-port.ts";
 import { createDefaultPathPort } from "../infrastructure/node/path-port.ts";
-import { createVersionOneProjectionPortOf } from "../infrastructure/upgrade/eslint-projection/version-one-eslint-projection.ts";
-import { runnerEnginesOver } from "./runner-engines.ts";
+import { mapProjectionStepsToVersionOnePort } from "../infrastructure/upgrade/eslint-projection/version-one-eslint-projection.ts";
+import { createRunnerEngines } from "./runner-engines.ts";
 import { createDiskSelectionRepository } from "./selection-repository.ts";
 import { createVersionTwoStages } from "./version-two-stages.ts";
 
@@ -435,68 +434,93 @@ const PROBED_FILES = [
   },
 ];
 
-afterAll(() => {
-  directoryTree.remove({ path: ESLINT_LINES[0].versionOne });
-  directoryTree.remove({ path: ESLINT_LINES[0].versionTwo });
-  directoryTree.remove({ path: ESLINT_LINES[1].versionOne });
-  directoryTree.remove({ path: ESLINT_LINES[1].versionTwo });
+const VERSION_ONE_SETTINGS =
+  '{\n  "version": 1,\n  "ruleSets": {},\n  "clauses": {\n    "CD-2#non-null-assertions": "eslint",\n    "CD-6#naming-convention": "eslint",\n    "CD-14#class-syntax": "eslint",\n    "CD-14#static-only-class": "eslint",\n    "CD-27#focused-tests": "eslint",\n    "CD-27#skipped-tests": "eslint",\n    "CD-40#parameter-count": "eslint",\n    "CD-44#parameter-reassignment": "eslint"\n  }\n}';
+
+const VERSION_TWO_SETTINGS =
+  '{\n  "version": 2,\n  "ruleSets": {},\n  "checks": {\n    "claimed-type#non-null-assertions": "eslint",\n    "name-off-its-casing#naming-convention": "eslint",\n    "authored-class-or-this#class-keyword": "eslint",\n    "authored-class-or-this#static-members-only": "eslint",\n    "test-switched-off#focused-tests": "eslint",\n    "test-switched-off#skipped-tests": "eslint",\n    "positional-parameters#parameter-count": "eslint",\n    "rebinding#parameter-reassignment": "eslint"\n  }\n}\n';
+
+const readVersionOneSelection = (request: { readonly scratch: AbsolutePath }) =>
+  createDiskSelectionRepository({
+    repoRoot: request.scratch,
+    installRoot: INSTALL_ROOT,
+    moduleExtension: ".ts",
+    fileText,
+    path,
+    selectionFile: repoPathOf("disciplines.json"),
+  }).read();
+
+const createVersionOneProjection = () => {
+  const platform = {
+    fileText,
+    fileRemoval: createDefaultFileRemovalPort({}),
+    path,
+    moduleExtension: ".ts",
+  } as const;
+  return mapProjectionStepsToVersionOnePort(
+    vi.fn<ProjectionStepsOf>().mockReturnValue(createProjectionSteps(platform)),
+  )({
+    ...platform,
+    installRoot: INSTALL_ROOT,
+    modules: { load: vi.fn<ModuleLoaderPort["load"]>() },
+    projectionFile: repoPathOf("disciplines.eslint.mjs"),
+  });
+};
+
+const createVersionOneRequest = (request: {
+  readonly scratch: AbsolutePath;
+  readonly bindings: readonly { readonly clause: RunnerClause }[];
+}): ProjectionRequest => ({
+  repoRoot: request.scratch,
+  installRoot: INSTALL_ROOT,
+  declaredConfigRoots: [],
+  trackedPaths: [],
+  clauses: [
+    request.bindings[0].clause,
+    request.bindings[1].clause,
+    request.bindings[2].clause,
+    request.bindings[3].clause,
+    request.bindings[4].clause,
+    request.bindings[5].clause,
+    request.bindings[6].clause,
+    request.bindings[7].clause,
+  ],
+  records: [
+    {
+      kind: "file-carve-out",
+      clause: request.bindings[0].clause.address,
+      mechanism: "eslint",
+      file: repoPathOf("src/legacy.ts"),
+    },
+    {
+      kind: "authorised-location",
+      clause: request.bindings[7].clause.address,
+      mechanism: "eslint",
+      file: repoPathOf("src/legacy.ts"),
+      reason: "a reducer rebinds its accumulator",
+    },
+    {
+      kind: "file-carve-out",
+      clause: request.bindings[6].clause.address,
+      mechanism: "eslint",
+      file: repoPathOf("src/wide.ts"),
+    },
+    {
+      kind: "file-carve-out",
+      clause: request.bindings[5].clause.address,
+      mechanism: "eslint",
+      file: repoPathOf("src/skipping.test.ts"),
+    },
+  ],
 });
 
-describe.each(ESLINT_LINES)(
-  "on $line, the pair's projections",
-  ({ modules, versionOne, versionTwo }) => {
-    const versionOnePlatform = {
-      fileText,
-      fileRemoval: createDefaultFileRemovalPort({}),
-      path,
-      moduleExtension: ".ts",
-    } as const;
-
-    const createVersionOneProjection = (request: { readonly projectionFile: RepoPath }) =>
-      createVersionOneProjectionPortOf(
-        vi.fn<ProjectionStepsOf>().mockReturnValue(createProjectionSteps(versionOnePlatform)),
-      )({
-        ...versionOnePlatform,
-        installRoot: INSTALL_ROOT,
-        modules: { load: vi.fn<ModuleLoaderPort["load"]>() },
-        projectionFile: request.projectionFile,
-      });
-
-    const createVersionOneRecords = (request: {
-      readonly clauses: readonly RunnerClause[];
-    }): readonly ExceptionRecord[] => [
-      {
-        kind: "file-carve-out",
-        clause: request.clauses[0].address,
-        mechanism: "eslint",
-        file: repoPathOf("src/legacy.ts"),
-      },
-      {
-        kind: "authorised-location",
-        clause: request.clauses[7].address,
-        mechanism: "eslint",
-        file: repoPathOf("src/legacy.ts"),
-        reason: "a reducer rebinds its accumulator",
-      },
-      {
-        kind: "file-carve-out",
-        clause: request.clauses[6].address,
-        mechanism: "eslint",
-        file: repoPathOf("src/wide.ts"),
-      },
-      {
-        kind: "file-carve-out",
-        clause: request.clauses[5].address,
-        mechanism: "eslint",
-        file: repoPathOf("src/skipping.test.ts"),
-      },
-    ];
-
-    const versionTwoPorts = {
+const createScratchStages = (request: { readonly scratch: AbsolutePath }) =>
+  createVersionTwoStages({
+    ports: {
       fileText,
       path,
       directory,
-      namedEngine: runnerEnginesOver({ runnerModuleOf: runnerModuleAt }).namedEngine,
+      namedEngine: createRunnerEngines({ runnerModuleOf: runnerModuleAt }).namedEngine,
       settingsSourcesOf: createSettingsSources,
       recordsReader: { recordsReadingOf: vi.fn<RecordsReader["recordsReadingOf"]>() },
       modules: { load: vi.fn<ModuleLoaderPort["load"]>() },
@@ -512,48 +536,75 @@ describe.each(ESLINT_LINES)(
       },
       gitTree: { pathsAt: vi.fn<GitTreePort["pathsAt"]>() },
       recordsSourceOf: vi.fn<RecordsSourceOf>(),
-    };
+    },
+    locations: { installRoot: INSTALL_ROOT, moduleExtension: ".ts", repoRoot: request.scratch },
+  });
 
-    const versionTwoAnswered: readonly AnsweredFile[] = [
-      { ruleSet: TOOL_RULE_SET, symptom: "claimed-type", file: repoPathOf("src/legacy.ts") },
-      { ruleSet: TOOL_RULE_SET, symptom: "rebinding", file: repoPathOf("src/legacy.ts") },
-      { ruleSet: TOOL_RULE_SET, symptom: "positional-parameters", file: repoPathOf("src/wide.ts") },
-      {
-        ruleSet: TOOL_RULE_SET,
-        symptom: "test-switched-off",
-        check: "skipped-tests",
-        file: repoPathOf("src/skipping.test.ts"),
-      },
-    ];
+const createVersionTwoBindings = (request: {
+  readonly selected: readonly { readonly binding: CheckBinding }[];
+}): readonly CheckBinding[] => [
+  request.selected[0].binding,
+  request.selected[1].binding,
+  request.selected[2].binding,
+  request.selected[3].binding,
+  request.selected[4].binding,
+  request.selected[5].binding,
+  request.selected[6].binding,
+  request.selected[7].binding,
+];
 
-    const writeVersionTwoProjection = (request: {
-      readonly scratch: AbsolutePath;
-      readonly checks: readonly ProjectedCheck[];
-    }) => [
-      fileText.write({
-        path: `${request.scratch}/hone.eslint.checks.mjs`,
-        text: createChecksModuleText({
-          kind: "mjs",
-          typedFiles: ["hone.eslint.d.mts", "hone.eslint.checks.d.mts"],
-          pluginImport: import.meta.resolve("../eslint-plugin.ts"),
-          namespacePluginImport: import.meta.resolve("../namespace-plugin.ts"),
-          checks: request.checks,
-        }),
-      }),
-      fileText.write({
-        path: `${request.scratch}/hone.eslint.mjs`,
-        text: createChecksProjectionText({
-          kind: "mjs",
-          checksImport: "./hone.eslint.checks.mjs",
-          typedFiles: ["hone.eslint.d.mts", "hone.eslint.checks.d.mts"],
-          testFiles: DEFAULT_TEST_FILES,
-          sliceDirectory: undefined,
-          checks: request.checks,
-          answered: versionTwoAnswered,
-        }),
-      }),
-    ];
+const writeVersionTwoProjection = (request: {
+  readonly scratch: AbsolutePath;
+  readonly checks: readonly ProjectedCheck[];
+}) => [
+  fileText.write({
+    path: `${request.scratch}/hone.eslint.checks.mjs`,
+    text: createChecksModuleText({
+      kind: "mjs",
+      typedFiles: ["hone.eslint.d.mts", "hone.eslint.checks.d.mts"],
+      pluginImport: import.meta.resolve("../eslint-plugin.ts"),
+      namespacePluginImport: import.meta.resolve("../namespace-plugin.ts"),
+      checks: request.checks,
+    }),
+  }),
+  fileText.write({
+    path: `${request.scratch}/hone.eslint.mjs`,
+    text: createChecksProjectionText({
+      kind: "mjs",
+      checksImport: "./hone.eslint.checks.mjs",
+      typedFiles: ["hone.eslint.d.mts", "hone.eslint.checks.d.mts"],
+      testFiles: DEFAULT_TEST_FILES,
+      sliceDirectory: undefined,
+      checks: request.checks,
+      answered: [
+        { ruleSet: TOOL_RULE_SET, symptom: "claimed-type", file: repoPathOf("src/legacy.ts") },
+        { ruleSet: TOOL_RULE_SET, symptom: "rebinding", file: repoPathOf("src/legacy.ts") },
+        {
+          ruleSet: TOOL_RULE_SET,
+          symptom: "positional-parameters",
+          file: repoPathOf("src/wide.ts"),
+        },
+        {
+          ruleSet: TOOL_RULE_SET,
+          symptom: "test-switched-off",
+          check: "skipped-tests",
+          file: repoPathOf("src/skipping.test.ts"),
+        },
+      ],
+    }),
+  }),
+];
 
+afterAll(() => {
+  directoryTree.remove({ path: ESLINT_LINES[0].versionOne });
+  directoryTree.remove({ path: ESLINT_LINES[0].versionTwo });
+  directoryTree.remove({ path: ESLINT_LINES[1].versionOne });
+  directoryTree.remove({ path: ESLINT_LINES[1].versionTwo });
+});
+
+describe.each(ESLINT_LINES)(
+  "on $line, the pair's projections",
+  ({ modules, versionOne, versionTwo }) => {
     it.each(PROBED_FILES)(
       "version 1 enables the pair's rules and options on $file",
       async (expected) => {
@@ -561,40 +612,16 @@ describe.each(ESLINT_LINES)(
           root: versionOne,
           folder: expected.scratch,
           name: "disciplines.json",
-          text: '{\n  "version": 1,\n  "ruleSets": {},\n  "clauses": {\n    "CD-2#non-null-assertions": "eslint",\n    "CD-6#naming-convention": "eslint",\n    "CD-14#class-syntax": "eslint",\n    "CD-14#static-only-class": "eslint",\n    "CD-27#focused-tests": "eslint",\n    "CD-27#skipped-tests": "eslint",\n    "CD-40#parameter-count": "eslint",\n    "CD-44#parameter-reassignment": "eslint"\n  }\n}',
+          text: VERSION_ONE_SETTINGS,
         });
         assert(written.outcome === "ok");
-
-        const selection = createDiskSelectionRepository({
-          repoRoot: scratch,
-          installRoot: INSTALL_ROOT,
-          moduleExtension: ".ts",
-          fileText,
-          path,
-          selectionFile: repoPathOf("disciplines.json"),
-        }).read();
+        const selection = readVersionOneSelection({ scratch });
         assert(selection.outcome === "ok", "the pair's version 1 selection file loads");
-        const clauses = [
-          selection.value.bindings[0].clause,
-          selection.value.bindings[1].clause,
-          selection.value.bindings[2].clause,
-          selection.value.bindings[3].clause,
-          selection.value.bindings[4].clause,
-          selection.value.bindings[5].clause,
-          selection.value.bindings[6].clause,
-          selection.value.bindings[7].clause,
-        ];
-        const projection = await createVersionOneProjection({
-          projectionFile: repoPathOf("disciplines.eslint.mjs"),
-        }).prepare({
-          repoRoot: scratch,
-          installRoot: INSTALL_ROOT,
-          declaredConfigRoots: [],
-          trackedPaths: [],
-          clauses,
-          records: createVersionOneRecords({ clauses }),
-        });
+        const projection = await createVersionOneProjection().prepare(
+          createVersionOneRequest({ scratch, bindings: selection.value.bindings }),
+        );
         assert(projection.outcome === "ok", "the pair's version 1 projection is written");
+
         const config = await readResolvedConfig({
           modules,
           scratch,
@@ -607,6 +634,38 @@ describe.each(ESLINT_LINES)(
       },
     );
 
+    it("version 1 names the rule id it projects for each clause", async () => {
+      const { scratch, written } = writeScratch({
+        root: versionOne,
+        folder: "inspected",
+        name: "disciplines.json",
+        text: VERSION_ONE_SETTINGS,
+      });
+      assert(written.outcome === "ok");
+      const selection = readVersionOneSelection({ scratch });
+      assert(selection.outcome === "ok", "the pair's version 1 selection file loads");
+      const request = createVersionOneRequest({ scratch, bindings: selection.value.bindings });
+
+      const inspection = await createVersionOneProjection().inspect(request);
+
+      expect(inspection).toEqual({
+        outcome: "ok",
+        value: {
+          files: [repoPathOf("disciplines.eslint.mjs")],
+          clauseRuleIds: [
+            { clause: request.clauses[0].address, ruleId: "hone-cd2/no-restricted-syntax" },
+            { clause: request.clauses[1].address, ruleId: "hone-cd6/naming-convention" },
+            { clause: request.clauses[2].address, ruleId: "hone/no-class-authoring" },
+            { clause: request.clauses[3].address, ruleId: "hone/no-extraneous-class" },
+            { clause: request.clauses[4].address, ruleId: "hone-cd27/focused-tests" },
+            { clause: request.clauses[5].address, ruleId: "hone-cd27/skipped-tests" },
+            { clause: request.clauses[6].address, ruleId: "hone-cd40/max-params" },
+            { clause: request.clauses[7].address, ruleId: "hone-cd44/no-param-reassign" },
+          ],
+        },
+      });
+    });
+
     it.each(PROBED_FILES)(
       "version 2 enables the same rules and options on $file",
       async (expected) => {
@@ -614,31 +673,21 @@ describe.each(ESLINT_LINES)(
           root: versionTwo,
           folder: expected.scratch,
           name: "hone.config.json",
-          text: '{\n  "version": 2,\n  "ruleSets": {},\n  "checks": {\n    "claimed-type#non-null-assertions": "eslint",\n    "name-off-its-casing#naming-convention": "eslint",\n    "authored-class-or-this#class-keyword": "eslint",\n    "authored-class-or-this#static-members-only": "eslint",\n    "test-switched-off#focused-tests": "eslint",\n    "test-switched-off#skipped-tests": "eslint",\n    "positional-parameters#parameter-count": "eslint",\n    "rebinding#parameter-reassignment": "eslint"\n  }\n}\n',
+          text: VERSION_TWO_SETTINGS,
         });
         assert(written.outcome === "ok");
-
-        const stages = createVersionTwoStages({
-          ports: versionTwoPorts,
-          locations: { installRoot: INSTALL_ROOT, moduleExtension: ".ts", repoRoot: scratch },
-        });
+        const stages = createScratchStages({ scratch });
         const catalogue = stages.catalogue();
         assert(catalogue.outcome === "ok", "this repository's catalogue reads");
         const settings = stages.settings({ catalogue: catalogue.value });
         assert(settings.outcome === "ok", "the pair's version 2 settings file loads");
-        const bindings = [
-          settings.value.selection.selected[0].binding,
-          settings.value.selection.selected[1].binding,
-          settings.value.selection.selected[2].binding,
-          settings.value.selection.selected[3].binding,
-          settings.value.selection.selected[4].binding,
-          settings.value.selection.selected[5].binding,
-          settings.value.selection.selected[6].binding,
-          settings.value.selection.selected[7].binding,
-        ];
-        const checks = createProjectedNamedChecks({ checks: catalogue.value.checks, bindings });
+        const checks = createProjectedNamedChecks({
+          checks: catalogue.value.checks,
+          bindings: createVersionTwoBindings({ selected: settings.value.selection.selected }),
+        });
         assert(checks.outcome === "ok", "the pair's version 2 checks project");
-        const made = writeVersionTwoProjection({ scratch, checks: checks.value });
+        writeVersionTwoProjection({ scratch, checks: checks.value });
+
         const config = await readResolvedConfig({
           modules,
           scratch,
@@ -647,8 +696,32 @@ describe.each(ESLINT_LINES)(
         });
         assert.isDefined(config);
 
-        expect([made, config.rules]).toEqual([[written, written], expected.versionTwoRules]);
+        expect(config.rules).toEqual(expected.versionTwoRules);
       },
     );
+
+    it("version 2 writes the checks module beside its projection", () => {
+      const { scratch, written } = writeScratch({
+        root: versionTwo,
+        folder: "written",
+        name: "hone.config.json",
+        text: VERSION_TWO_SETTINGS,
+      });
+      assert(written.outcome === "ok");
+      const stages = createScratchStages({ scratch });
+      const catalogue = stages.catalogue();
+      assert(catalogue.outcome === "ok", "this repository's catalogue reads");
+      const settings = stages.settings({ catalogue: catalogue.value });
+      assert(settings.outcome === "ok", "the pair's version 2 settings file loads");
+      const checks = createProjectedNamedChecks({
+        checks: catalogue.value.checks,
+        bindings: createVersionTwoBindings({ selected: settings.value.selection.selected }),
+      });
+      assert(checks.outcome === "ok", "the pair's version 2 checks project");
+
+      const made = writeVersionTwoProjection({ scratch, checks: checks.value });
+
+      expect(made).toEqual([written, written]);
+    });
   },
 );

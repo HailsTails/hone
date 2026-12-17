@@ -39,7 +39,7 @@ const insideNestedRepository = (request: {
     ? "nested"
     : "own";
 
-const codeUnitOrder = (left: string, right: string): number => {
+const compareCodeUnits = (left: string, right: string): number => {
   if (left < right) {
     return -1;
   }
@@ -53,19 +53,19 @@ type RootsRequest = {
   readonly lookup: EslintConfigLookup;
 };
 
-const packageDirectories = (request: RootsRequest): readonly RepoPath[] => {
+const findPackageDirectories = (request: RootsRequest): readonly RepoPath[] => {
   const nested = nestedRepositoryFoldersOf(request);
   const configured = configuredDirectoriesOf(request);
   return [...new Set([...configured, ...request.declared])]
     .filter((directory) => directory !== "")
     .filter((directory) => insideNestedRepository({ directory, nested }) === "own")
-    .sort(codeUnitOrder)
+    .sort(compareCodeUnits)
     .map((directory) => repoPathSchema.parse(directory));
 };
 
-export const configRootsOf = (request: RootsRequest): readonly ConfigRoot[] => [
+export const createConfigRoots = (request: RootsRequest): readonly ConfigRoot[] => [
   REPOSITORY_ROOT,
-  ...packageDirectories(request).map((directory): ConfigRoot => ({
+  ...findPackageDirectories(request).map((directory): ConfigRoot => ({
     placement: "package",
     directory,
   })),
@@ -79,7 +79,7 @@ export const mapRootToSlicePath = (request: {
     ? request.projectionFile
     : repoPathSchema.parse(`${request.root.directory}/${request.projectionFile}`);
 
-const packageOffBlock = (request: {
+const createPackageOffBlock = (request: {
   readonly block: OffBlock;
   readonly directory: RepoPath;
 }): readonly OffBlock[] => {
@@ -93,14 +93,16 @@ const packageOffBlock = (request: {
   return files.length === 0 ? [] : [{ ...block, scope: { kind: "files", files } }];
 };
 
-export const sliceOffBlocksOf = (request: {
+export const createSliceOffBlocks = (request: {
   readonly root: ConfigRoot;
   readonly offBlocks: readonly OffBlock[];
 }): readonly OffBlock[] => {
   const root = request.root;
   return root.placement === "repository"
     ? request.offBlocks
-    : request.offBlocks.flatMap((block) => packageOffBlock({ block, directory: root.directory }));
+    : request.offBlocks.flatMap((block) =>
+        createPackageOffBlock({ block, directory: root.directory }),
+      );
 };
 
 const outermostOf = (request: { readonly nested: readonly string[] }): readonly string[] =>
@@ -126,7 +128,7 @@ export const nestedConfigurationFoldersOf = (request: {
 }): readonly RepoPath[] =>
   outermostOf({ nested: nestedRepositoryFoldersOf(request) })
     .filter((folder) => holdingOf({ paths: request.files, folder }) === "holds")
-    .sort(codeUnitOrder)
+    .sort(compareCodeUnits)
     .map((folder) => repoPathSchema.parse(folder));
 
 export const unprojectedFoldersOf = (request: {
@@ -142,7 +144,7 @@ export const unprojectedFoldersOf = (request: {
   );
   return outermostOf({ nested: ownConfigured })
     .filter((folder) => holdingOf({ paths: request.files, folder }) === "holds")
-    .sort(codeUnitOrder)
+    .sort(compareCodeUnits)
     .flatMap((folder) => {
       const selectionFolder = outermostNested.find(
         (candidate) => within({ path: folder, directory: candidate }) === "within",
@@ -158,7 +160,7 @@ export const unprojectedFoldersOf = (request: {
     });
 };
 
-export const orphanedSliceDirectoriesOf = (request: {
+export const findOrphanedSliceDirectories = (request: {
   readonly settingsFile: string;
   readonly projectionFile: RepoPath;
   readonly trackedPaths: readonly RepoPath[];
@@ -174,6 +176,6 @@ export const orphanedSliceDirectoriesOf = (request: {
     .map((path) => directoryOf({ path }))
     .filter((directory) => directory !== "" && !rooted.has(directory))
     .filter((directory) => insideNestedRepository({ directory, nested }) === "own")
-    .sort(codeUnitOrder)
+    .sort(compareCodeUnits)
     .map((directory) => repoPathSchema.parse(directory));
 };

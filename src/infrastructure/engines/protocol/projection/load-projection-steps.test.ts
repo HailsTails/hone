@@ -14,7 +14,7 @@ import type { RepoPath } from "../../../../domain/repository/repo-path-types.ts"
 import { createRepoPath } from "../../../../domain/repository/repo-path.ts";
 import { everyOk } from "../../../../domain/settings/every-ok.ts";
 import { createPathPort } from "../../../node/path-port.ts";
-import { projectionStepsOver } from "./load-projection-steps.ts";
+import { mapRunnerModuleToProjectionSteps } from "./load-projection-steps.ts";
 
 const INSTALL_ROOT = "/install";
 const REPOSITORY = "/repo";
@@ -51,12 +51,12 @@ const createRequest = (request: {
   rules: [],
 });
 
-describe("projectionStepsOver", () => {
+describe("mapRunnerModuleToProjectionSteps", () => {
   it("does not load the ESLint runner module before a step runs", () => {
     const installRoot = createAbsoluteRoot(INSTALL_ROOT);
     assert(installRoot.outcome === "ok");
     const runnerModuleOf = vi.fn<RunnerModuleOf>();
-    const stepsOf = projectionStepsOver({ runnerModuleOf });
+    const stepsOf = mapRunnerModuleToProjectionSteps({ runnerModuleOf });
 
     stepsOf(createOptions({ installRoot: installRoot.value }));
 
@@ -78,7 +78,7 @@ describe("projectionStepsOver", () => {
     const runnerModuleOf = vi
       .fn<RunnerModuleOf>()
       .mockResolvedValue({ outcome: "ok", value: { projectionSteps } });
-    const stepsOver = projectionStepsOver({ runnerModuleOf });
+    const stepsOver = mapRunnerModuleToProjectionSteps({ runnerModuleOf });
     const steps = stepsOver(options);
 
     await steps.readPlannedFiles(request);
@@ -136,7 +136,7 @@ describe("projectionStepsOver", () => {
         projectionSteps: vi.fn().mockReturnValue({ readPlannedFiles, write, readNamespacePlugins }),
       },
     });
-    const stepsOver = projectionStepsOver({ runnerModuleOf });
+    const stepsOver = mapRunnerModuleToProjectionSteps({ runnerModuleOf });
     const steps = stepsOver(createOptions({ installRoot }));
 
     const planned = await steps.readPlannedFiles(request);
@@ -174,7 +174,7 @@ describe("projectionStepsOver", () => {
         ],
       },
     });
-    const stepsOver = projectionStepsOver({ runnerModuleOf });
+    const stepsOver = mapRunnerModuleToProjectionSteps({ runnerModuleOf });
     const steps = stepsOver(createOptions({ installRoot }));
 
     const planned = steps.readPlannedFiles(request);
@@ -206,7 +206,7 @@ describe("projectionStepsOver", () => {
       outcome: "failed",
       error: { kind: "module-unloadable", path: "/install/runner.js", detail: "cannot be read" },
     });
-    const stepsOver = projectionStepsOver({ runnerModuleOf });
+    const stepsOver = mapRunnerModuleToProjectionSteps({ runnerModuleOf });
     const steps = stepsOver(createOptions({ installRoot }));
 
     const planned = await steps.readPlannedFiles(request);
@@ -227,7 +227,7 @@ describe("projectionStepsOver", () => {
     const runnerModuleOf = vi
       .fn<RunnerModuleOf>()
       .mockResolvedValue({ outcome: "ok", value: { namedChecksRunner: {} } });
-    const stepsOver = projectionStepsOver({ runnerModuleOf });
+    const stepsOver = mapRunnerModuleToProjectionSteps({ runnerModuleOf });
     const steps = stepsOver(createOptions({ installRoot }));
 
     const planned = await steps.readPlannedFiles(request);
@@ -254,7 +254,7 @@ describe("projectionStepsOver", () => {
           .mockReturnValue({ readPlannedFiles, write: vi.fn(), readNamespacePlugins: vi.fn() }),
       },
     });
-    const stepsOver = projectionStepsOver({ runnerModuleOf });
+    const stepsOver = mapRunnerModuleToProjectionSteps({ runnerModuleOf });
     const steps = stepsOver(createOptions({ installRoot }));
 
     const planned = await steps.readPlannedFiles(request);
@@ -283,7 +283,7 @@ describe("projectionStepsOver", () => {
         }),
       },
     });
-    const stepsOver = projectionStepsOver({ runnerModuleOf });
+    const stepsOver = mapRunnerModuleToProjectionSteps({ runnerModuleOf });
     const steps = stepsOver(createOptions({ installRoot }));
 
     const returned = await steps.write({ ...request, offBlocks: [] });
@@ -312,7 +312,7 @@ describe("projectionStepsOver", () => {
         }),
       },
     });
-    const stepsOver = projectionStepsOver({ runnerModuleOf });
+    const stepsOver = mapRunnerModuleToProjectionSteps({ runnerModuleOf });
     const steps = stepsOver(createOptions({ installRoot }));
 
     const returned = await steps.readNamespacePlugins({
@@ -343,7 +343,7 @@ describe("projectionStepsOver", () => {
           .mockReturnValue({ readPlannedFiles, write: vi.fn(), readNamespacePlugins: vi.fn() }),
       },
     });
-    const stepsOver = projectionStepsOver({ runnerModuleOf });
+    const stepsOver = mapRunnerModuleToProjectionSteps({ runnerModuleOf });
     const steps = stepsOver(createOptions({ installRoot }));
 
     const planned = await steps.readPlannedFiles(request);

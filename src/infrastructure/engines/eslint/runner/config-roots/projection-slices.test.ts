@@ -6,10 +6,10 @@ import { everyOk } from "../../../../../domain/settings/every-ok.ts";
 import { repoPathSchema } from "../../../../hone-records-folder/repo-path.ts";
 import {
   type ConfigRoot,
-  configRootsOf,
-  orphanedSliceDirectoriesOf,
+  createConfigRoots,
+  findOrphanedSliceDirectories,
   nestedConfigurationFoldersOf,
-  sliceOffBlocksOf,
+  createSliceOffBlocks,
   mapRootToSlicePath,
   unprojectedFoldersOf,
 } from "./projection-slices.ts";
@@ -37,9 +37,9 @@ const createEveryFileBlock = (request: { readonly label: string }): OffBlock => 
   scope: { kind: "every-file" },
 });
 
-describe("configRootsOf", () => {
+describe("createConfigRoots", () => {
   it("is only the repository root when no package carries its own eslint.config", () => {
-    const configRoots = configRootsOf({
+    const configRoots = createConfigRoots({
       trackedPaths: tracked(["eslint.config.mjs", "src/a.ts", "package.json"]),
       settingsFile: "disciplines.json",
       declared: [],
@@ -50,7 +50,7 @@ describe("configRootsOf", () => {
   });
 
   it("adds each folder holding a tracked eslint.config file of any name ESLint looks up, in code-unit order", () => {
-    const configRoots = configRootsOf({
+    const configRoots = createConfigRoots({
       trackedPaths: tracked([
         "packages/b/eslint.config.ts",
         "packages/a/eslint.config.mjs",
@@ -71,7 +71,7 @@ describe("configRootsOf", () => {
   });
 
   it("adds a declared folder whose eslint.config a wrapper generates and git does not track, once", () => {
-    const configRoots = configRootsOf({
+    const configRoots = createConfigRoots({
       trackedPaths: tracked(["packages/a/eslint.config.mjs", "packages/b/sku.config.ts"]),
       settingsFile: "disciplines.json",
       declared: tracked(["packages/b", "packages/a"]),
@@ -82,7 +82,7 @@ describe("configRootsOf", () => {
   });
 
   it("leaves out a folder inside another repository that has the settings file it is handed", () => {
-    const configRoots = configRootsOf({
+    const configRoots = createConfigRoots({
       trackedPaths: tracked([
         "fixtures/consumer/team-settings.json",
         "fixtures/consumer/packages/a/eslint.config.mjs",
@@ -97,7 +97,7 @@ describe("configRootsOf", () => {
   });
 
   it("leaves out a folder inside another repository that has its own disciplines.json", () => {
-    const configRoots = configRootsOf({
+    const configRoots = createConfigRoots({
       trackedPaths: tracked([
         "fixtures/consumer/disciplines.json",
         "fixtures/consumer/eslint.config.mjs",
@@ -113,7 +113,7 @@ describe("configRootsOf", () => {
   });
 
   it("counts only declared folders when ESLint resolves every file from the repository root's config", () => {
-    const configRoots = configRootsOf({
+    const configRoots = createConfigRoots({
       trackedPaths: tracked(["packages/a/eslint.config.mjs", "packages/b/sku.config.ts"]),
       settingsFile: "disciplines.json",
       declared: tracked(["packages/b"]),
@@ -154,7 +154,7 @@ describe("mapRootToSlicePath", () => {
   });
 });
 
-describe("sliceOffBlocksOf", () => {
+describe("createSliceOffBlocks", () => {
   it("gives the repository root every off block unchanged", () => {
     const filesBlock = createFilesBlock({
       label: "CD-14#class-syntax",
@@ -162,7 +162,7 @@ describe("sliceOffBlocksOf", () => {
     });
     const everyFileBlock = createEveryFileBlock({ label: "CD-14#class-syntax" });
 
-    const sliceOffBlocks = sliceOffBlocksOf({
+    const sliceOffBlocks = createSliceOffBlocks({
       root: REPOSITORY,
       offBlocks: [filesBlock, everyFileBlock],
     });
@@ -187,7 +187,7 @@ describe("sliceOffBlocksOf", () => {
       everyFileBlock,
     ];
 
-    const sliceOffBlocks = sliceOffBlocksOf({
+    const sliceOffBlocks = createSliceOffBlocks({
       root: { placement: "package", directory: packagesA.value },
       offBlocks,
     });
@@ -212,7 +212,7 @@ describe("sliceOffBlocksOf", () => {
       createFilesBlock({ label: "CD-14#class-syntax", files: ["tools/old.ts"] }),
     ];
 
-    const sliceOffBlocks = sliceOffBlocksOf({
+    const sliceOffBlocks = createSliceOffBlocks({
       root: { placement: "package", directory: packagesA.value },
       offBlocks,
     });
@@ -233,7 +233,7 @@ describe("sliceOffBlocksOf", () => {
 
     const expectedOffBlocks = [createFilesBlock({ label: "CD-15#loops", files: ["src/loop.ts"] })];
 
-    const sliceOffBlocks = sliceOffBlocksOf({
+    const sliceOffBlocks = createSliceOffBlocks({
       root: { placement: "package", directory: packagesA.value },
       offBlocks,
     });
@@ -370,7 +370,7 @@ describe("unprojectedFoldersOf", () => {
   });
 });
 
-describe("orphanedSliceDirectoriesOf", () => {
+describe("findOrphanedSliceDirectories", () => {
   it("names each tracked slice outside every config root and outside nested repositories", () => {
     const paths = everyOk({
       entries: ["packages/a", "disciplines.eslint.mjs"] as const,
@@ -379,7 +379,7 @@ describe("orphanedSliceDirectoriesOf", () => {
     assert(paths.outcome === "ok");
     const [packagesA, projectionFile] = paths.value;
 
-    const orphanedSliceDirectories = orphanedSliceDirectoriesOf({
+    const orphanedSliceDirectories = findOrphanedSliceDirectories({
       settingsFile: "disciplines.json",
       projectionFile,
       trackedPaths: tracked([
@@ -396,7 +396,7 @@ describe("orphanedSliceDirectoriesOf", () => {
   });
 });
 
-describe("orphanedSliceDirectoriesOf with a named settings file", () => {
+describe("findOrphanedSliceDirectories with a named settings file", () => {
   it("leaves out a tracked slice inside a nested repository holding the settings file it is handed", () => {
     const paths = everyOk({
       entries: ["disciplines.eslint.mjs"] as const,
@@ -405,7 +405,7 @@ describe("orphanedSliceDirectoriesOf with a named settings file", () => {
     assert(paths.outcome === "ok");
     const [projectionFile] = paths.value;
 
-    const orphanedSliceDirectories = orphanedSliceDirectoriesOf({
+    const orphanedSliceDirectories = findOrphanedSliceDirectories({
       settingsFile: "team-settings.json",
       projectionFile,
       trackedPaths: tracked([

@@ -3,7 +3,7 @@ import { assert, describe, expect, it } from "vitest";
 import type { OffBlock } from "../../../../../application/ports/engine/projection-steps.ts";
 import { createRepoPath } from "../../../../../domain/repository/repo-path.ts";
 import { everyOk } from "../../../../../domain/settings/every-ok.ts";
-import { type ProjectedPiece, projectionText } from "./projection-text.ts";
+import { type ProjectedPiece, createProjectionText } from "./projection-text.ts";
 
 const NAMESPACE_PLUGIN_IMPORT = "@hailstails/hone/namespace-plugin";
 
@@ -23,7 +23,7 @@ const createProbepiece = (): ProjectedPiece => ({
   rules: [{ ruleId: "custom-lint/no-tmp-files", options: [] }],
 });
 
-describe("projectionText", () => {
+describe("createProjectionText", () => {
   it("writes the piece blocks, then each off block in the order given", () => {
     const cd14piece = createCd14piece();
     const files = everyOk({ entries: ["src/b.ts", "src/a.ts"] as const, resolve: createRepoPath });
@@ -44,7 +44,7 @@ describe("projectionText", () => {
       },
     ];
 
-    const text = projectionText({
+    const text = createProjectionText({
       namespacePluginSpecifier: NAMESPACE_PLUGIN_IMPORT,
       selectedPieces: [cd14piece],
       offBlocks,
@@ -82,7 +82,7 @@ export default [
     const cd14piece = createCd14piece();
     const probepiece = createProbepiece();
 
-    const text = projectionText({
+    const text = createProjectionText({
       namespacePluginSpecifier: NAMESPACE_PLUGIN_IMPORT,
       selectedPieces: [cd14piece, probepiece],
       offBlocks: [],
@@ -111,7 +111,7 @@ export default [
   it("holds only the enabling block when there are no off blocks", () => {
     const cd14piece = createCd14piece();
 
-    const text = projectionText({
+    const text = createProjectionText({
       namespacePluginSpecifier: NAMESPACE_PLUGIN_IMPORT,
       selectedPieces: [cd14piece],
       offBlocks: [],
@@ -134,7 +134,7 @@ export default [
   it("enables a rule with options as an error entry followed by those options", () => {
     const cd14piece = createCd14piece();
 
-    const text = projectionText({
+    const text = createProjectionText({
       namespacePluginSpecifier: NAMESPACE_PLUGIN_IMPORT,
       selectedPieces: [
         {
@@ -170,7 +170,7 @@ export default [
       ],
     };
 
-    const projection = projectionText({
+    const projection = createProjectionText({
       namespacePluginSpecifier: NAMESPACE_PLUGIN_IMPORT,
       selectedPieces: [piece],
       offBlocks: [],
@@ -207,7 +207,7 @@ export default [
       },
     ];
 
-    const text = projectionText({
+    const text = createProjectionText({
       namespacePluginSpecifier: NAMESPACE_PLUGIN_IMPORT,
       selectedPieces: [cd14piece],
       offBlocks,
@@ -247,7 +247,7 @@ export default [
       },
     ];
 
-    const text = projectionText({
+    const text = createProjectionText({
       namespacePluginSpecifier: NAMESPACE_PLUGIN_IMPORT,
       selectedPieces: [cd14piece],
       offBlocks,
@@ -279,7 +279,7 @@ export default [
       rules: [{ ruleId: "Zeta-lint/no-tmp-files", options: [] }],
     };
 
-    const text = projectionText({
+    const text = createProjectionText({
       namespacePluginSpecifier: NAMESPACE_PLUGIN_IMPORT,
       selectedPieces: [cd14piece, capitalisedPiece],
       offBlocks: [],
@@ -319,7 +319,7 @@ export default [
       },
     ];
 
-    const text = projectionText({
+    const text = createProjectionText({
       namespacePluginSpecifier: NAMESPACE_PLUGIN_IMPORT,
       selectedPieces: [cd14piece, probepiece],
       offBlocks,
@@ -363,7 +363,7 @@ export default [
       },
     ];
 
-    const text = projectionText({
+    const text = createProjectionText({
       namespacePluginSpecifier: NAMESPACE_PLUGIN_IMPORT,
       selectedPieces: [cd14piece],
       offBlocks,

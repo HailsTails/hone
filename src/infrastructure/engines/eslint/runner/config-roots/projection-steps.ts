@@ -24,8 +24,8 @@ import { type CoreInstall, coreInstallOf } from "../projection/core-install.ts";
 import { createNamespacePluginText } from "../projection/namespace-plugin-text.ts";
 import { pluginImportOf } from "../projection/projection.ts";
 import { reservedNamespace } from "../toolchain/eslint-instance.ts";
-import { eslintRepositoryOver } from "./eslint-repository.ts";
-import { configRootsOf, mapRootToSlicePath } from "./projection-slices.ts";
+import { createEslintRepository } from "./eslint-repository.ts";
+import { createConfigRoots, mapRootToSlicePath } from "./projection-slices.ts";
 import {
   createNamespaceImports,
   createNamespacePluginSpecifier,
@@ -55,7 +55,7 @@ const parseRule = (request: { readonly input: ProjectionRuleInput }): Outcome<Se
   return { outcome: "ok", value: { input, settings: settings.data } };
 };
 
-const importableRule = (request: {
+const createImportableRule = (request: {
   readonly input: ProjectionRuleInput;
   readonly origin: SliceOrigin;
 }): Outcome<SelectedRule> => {
@@ -94,7 +94,7 @@ const selectRules = (request: {
 }): Outcome<readonly SelectedRule[]> => {
   const selected = gatheredOutcomes({
     outcomes: request.rules.map((input) =>
-      listedOutcome({ outcome: importableRule({ input, origin: request.origin }) }),
+      listedOutcome({ outcome: createImportableRule({ input, origin: request.origin }) }),
     ),
   });
   if (selected.outcome === "failed") {
@@ -167,7 +167,7 @@ const createProjectionPlan = (request: {
   if (selected.outcome === "failed") {
     return selected;
   }
-  const repository = eslintRepositoryOver({ ...request.ports.platform, ...steps });
+  const repository = createEslintRepository({ ...request.ports.platform, ...steps });
   return {
     outcome: "ok",
     value: {
@@ -177,7 +177,7 @@ const createProjectionPlan = (request: {
       rules: selected.value.map((entry) => mapSelectedToProjectionRule({ selected: entry })),
       offBlocks: [],
       origin: origin.value,
-      roots: configRootsOf({
+      roots: createConfigRoots({
         settingsFile: steps.settingsFile,
         trackedPaths: steps.trackedPaths,
         declared: steps.declaredConfigRoots,

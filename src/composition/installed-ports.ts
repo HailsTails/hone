@@ -17,7 +17,7 @@ import { createRecordsReader } from "../infrastructure/hone-records-folder/readi
 import { recordsEditor } from "../infrastructure/hone-records-folder/writing/records-edit.ts";
 import type { ExecutionPort } from "../infrastructure/node/process/execution-port.ts";
 import { loadFailureDetail } from "../infrastructure/printed-report/load-failures/load-failure-text.ts";
-import { runnerEnginesOver } from "./runner-engines.ts";
+import { createRunnerEngines } from "./runner-engines.ts";
 import { createDiskSelectionRepository } from "./selection-repository.ts";
 import type { ToolPaths, ToolPorts } from "./tool-ports.ts";
 import { createChildMeasuredStagesOver, createVersionTwoStages } from "./version-two-stages.ts";
@@ -50,7 +50,7 @@ export const createToolPorts = (node: NodePorts & ToolPaths): ToolPorts => {
   });
   return {
     ...host,
-    ...runnerEnginesOver({ runnerModuleOf: runnerModuleAt }),
+    ...createRunnerEngines({ runnerModuleOf: runnerModuleAt }),
     exceptionRepositoryOf: exceptionRepositories,
     exceptionEntryParser,
     selectionRepositoryOf: (request) =>

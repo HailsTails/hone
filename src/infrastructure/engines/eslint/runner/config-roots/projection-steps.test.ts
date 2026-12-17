@@ -98,7 +98,7 @@ const createFactoryOffBlock = (request: { readonly files: readonly RepoPath[] })
   scope: { kind: "files", files: request.files },
 });
 
-const createStepsOver = (request: { readonly fileText: FileTextPort }) =>
+const createStepsReading = (request: { readonly fileText: FileTextPort }) =>
   createProjectionSteps({
     fileText: request.fileText,
     fileRemoval: { remove: vi.fn() },
@@ -142,7 +142,7 @@ describe("createProjectionSteps writing the projection", () => {
     const secondEdition = createEdition("2");
     assert(secondEdition.outcome === "ok");
     const fileText = createFileText();
-    const steps = createStepsOver({ fileText });
+    const steps = createStepsReading({ fileText });
     const rule = createRule({
       pieceRoot: PIECE_ROOT,
       edition: secondEdition.value,
@@ -197,7 +197,7 @@ export default [
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const fileText = createFileText();
-    const steps = createStepsOver({ fileText });
+    const steps = createStepsReading({ fileText });
     const rule = createRule({
       pieceRoot: PIECE_ROOT,
       edition: firstEdition.value,
@@ -254,7 +254,7 @@ export default [
     assert(built.outcome === "ok");
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
-    const steps = createStepsOver({ fileText: createFileText() });
+    const steps = createStepsReading({ fileText: createFileText() });
     const rule = createRule({
       pieceRoot: PIECE_ROOT,
       edition: firstEdition.value,
@@ -386,7 +386,7 @@ describe("createProjectionSteps writing the selected pieces", () => {
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const fileText = createFileText();
-    const steps = createStepsOver({ fileText });
+    const steps = createStepsReading({ fileText });
     const rule = createRule({
       pieceRoot: PIECE_ROOT,
       edition: firstEdition.value,
@@ -425,7 +425,7 @@ describe("createProjectionSteps writing the selected pieces", () => {
     assert(built.outcome === "ok");
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
-    const steps = createStepsOver({ fileText: createFileText() });
+    const steps = createStepsReading({ fileText: createFileText() });
     const classRule = createRule({
       pieceRoot: PIECE_ROOT,
       edition: firstEdition.value,
@@ -460,7 +460,7 @@ describe("createProjectionSteps writing the selected pieces", () => {
     assert(built.outcome === "ok");
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
-    const steps = createStepsOver({ fileText: createFileText() });
+    const steps = createStepsReading({ fileText: createFileText() });
     const classRule = createRule({
       pieceRoot: PIECE_ROOT,
       edition: firstEdition.value,
@@ -539,7 +539,7 @@ describe("createProjectionSteps writing the selected pieces", () => {
     assert(built.outcome === "ok");
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
-    const steps = createStepsOver({ fileText: createFileText() });
+    const steps = createStepsReading({ fileText: createFileText() });
     const reservedRule = createRule({
       pieceRoot: PIECE_ROOT,
       edition: firstEdition.value,
@@ -581,7 +581,7 @@ describe("createProjectionSteps writing package projection slices", () => {
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const fileText = createFileText();
-    const steps = createStepsOver({ fileText });
+    const steps = createStepsReading({ fileText });
     const rule = createRule({
       pieceRoot: PIECE_ROOT,
       edition: firstEdition.value,
@@ -631,7 +631,7 @@ describe("createProjectionSteps writing package projection slices", () => {
     fileText.read
       .mockReturnValueOnce(ABSENT_SETTINGS_READ)
       .mockReturnValueOnce({ outcome: "ok", value: '{ "version": "9.39.5" }' });
-    const steps = createStepsOver({ fileText });
+    const steps = createStepsReading({ fileText });
     const rule = createRule({
       pieceRoot: PIECE_ROOT,
       edition: firstEdition.value,
@@ -688,7 +688,7 @@ export default [
     fileText.read
       .mockReturnValueOnce(ABSENT_SETTINGS_READ)
       .mockReturnValueOnce({ outcome: "ok", value: '{ "version": "9.39.5" }' });
-    const steps = createStepsOver({ fileText });
+    const steps = createStepsReading({ fileText });
     const rule = createRule({
       pieceRoot: PIECE_ROOT,
       edition: firstEdition.value,
@@ -742,7 +742,7 @@ export default [
       .mockReturnValueOnce({ outcome: "ok", value: "export default [];\n" })
       .mockReturnValueOnce({ outcome: "ok", value: ROOT_PROJECTION_WITH_PACKAGE_LOCATION })
       .mockReturnValueOnce({ outcome: "ok", value: "export default [];\n" });
-    const steps = createStepsOver({ fileText });
+    const steps = createStepsReading({ fileText });
     const rule = createRule({
       pieceRoot: PIECE_ROOT,
       edition: firstEdition.value,
@@ -849,7 +849,7 @@ describe("createProjectionSteps reading the planned files", () => {
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const fileText = createFileText();
-    const steps = createStepsOver({ fileText });
+    const steps = createStepsReading({ fileText });
     const rule = createRule({
       pieceRoot: PIECE_ROOT,
       edition: firstEdition.value,
@@ -950,7 +950,7 @@ describe("createProjectionSteps refusing the pieces before planning", () => {
     const { projectionFile, nestedSettings, nestedConfig, packageAConfig } = built;
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
-    const steps = createStepsOver({ fileText: createFileText() });
+    const steps = createStepsReading({ fileText: createFileText() });
     const rule = createRule({
       pieceRoot: PIECE_ROOT,
       edition: firstEdition.value,
@@ -989,7 +989,7 @@ describe("createProjectionSteps refusing the pieces before planning", () => {
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const fileText = createFileText();
-    const steps = createStepsOver({ fileText });
+    const steps = createStepsReading({ fileText });
     const rule = createRule({
       pieceRoot: PIECE_ROOT,
       edition: firstEdition.value,
@@ -1029,7 +1029,7 @@ describe("createProjectionSteps reading namespace plugins", () => {
     const { projectionFile, packageASliceFile } = built;
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
-    const steps = createStepsOver({ fileText: createFileText() });
+    const steps = createStepsReading({ fileText: createFileText() });
     const rule = createRule({
       pieceRoot: PIECE_ROOT,
       edition: firstEdition.value,
@@ -1076,7 +1076,7 @@ describe("createProjectionSteps reading namespace plugins", () => {
     const { projectionFile, packageASliceFile } = built;
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
-    const steps = createStepsOver({ fileText: createFileText() });
+    const steps = createStepsReading({ fileText: createFileText() });
     const classRule = createRule({
       pieceRoot: PIECE_ROOT,
       edition: firstEdition.value,
@@ -1127,7 +1127,7 @@ describe("createProjectionSteps reading namespace plugins", () => {
     assert(built.outcome === "ok");
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
-    const steps = createStepsOver({ fileText: createFileText() });
+    const steps = createStepsReading({ fileText: createFileText() });
     const rule = createRule({
       pieceRoot: PIECE_ROOT,
       edition: firstEdition.value,
@@ -1158,7 +1158,7 @@ describe("createProjectionSteps reading namespace plugins", () => {
     assert(built.outcome === "ok");
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
-    const steps = createStepsOver({ fileText: createFileText() });
+    const steps = createStepsReading({ fileText: createFileText() });
     const rule = createRule({
       pieceRoot: PIECE_ROOT,
       edition: firstEdition.value,

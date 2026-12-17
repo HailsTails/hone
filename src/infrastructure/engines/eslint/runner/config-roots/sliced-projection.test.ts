@@ -7,7 +7,7 @@ import { createRepoPath } from "../../../../../domain/repository/repo-path.ts";
 import { everyOk } from "../../../../../domain/settings/every-ok.ts";
 import { createPathPort } from "../../../../node/path-port.ts";
 import type { ProjectionStates } from "../projection/projection-states.ts";
-import { type ProjectedPiece, projectionText } from "../projection/projection-text.ts";
+import { type ProjectedPiece, createProjectionText } from "../projection/projection-text.ts";
 import type { CurrentProjection, ProjectionFiles } from "../projection/projection.ts";
 import type { ConfigRoot } from "./projection-slices.ts";
 import {
@@ -69,7 +69,7 @@ const createPackagePiece = (): ProjectedPiece => ({
 });
 
 const createEmptyPackageSlice = () =>
-  projectionText({
+  createProjectionText({
     namespacePluginSpecifier: "../../node_modules/@hailstails/hone/src/namespace-plugin.ts",
     selectedPieces: [createPackagePiece()],
     offBlocks: [],
@@ -97,7 +97,7 @@ const ADAPTER = "src/adapter.ts";
 const LEGACY_FROM_PACKAGE_A = "src/legacy.ts";
 
 const createPackageASlice = (request: { readonly legacyFromPackageA: RepoPath }) =>
-  projectionText({
+  createProjectionText({
     namespacePluginSpecifier: "../../node_modules/@hailstails/hone/src/namespace-plugin.ts",
     selectedPieces: [createPackagePiece()],
     offBlocks: [createClassSyntaxOffBlock({ files: [request.legacyFromPackageA] })],
@@ -218,7 +218,7 @@ export default [
 
     expect(sliceText).toEqual({
       outcome: "ok",
-      value: projectionText({
+      value: createProjectionText({
         namespacePluginSpecifier: "./node_modules/@hailstails/hone/src/namespace-plugin.ts",
         selectedPieces: [
           {

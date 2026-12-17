@@ -6,7 +6,7 @@ import type { FileCarveOutRecord } from "../../src/application/ports/upgrade/rec
 import { createAnsweringOracle } from "../../src/application/upgrade/record-answers/answering-oracle.ts";
 import { createUpgradeBefore } from "../../src/application/upgrade/record-answers/upgrade-before.ts";
 import type { VersionOneCheckInput } from "../../src/application/upgrade/record-answers/version-one-check-input.ts";
-import { runnerEnginesOver } from "../../src/composition/runner-engines.ts";
+import { createRunnerEngines } from "../../src/composition/runner-engines.ts";
 import { createDiskSelectionRepository } from "../../src/composition/selection-repository.ts";
 import type { Finding } from "../../src/domain/finding/governance.ts";
 import type {
@@ -52,7 +52,7 @@ const scratch = createDefaultScratchFilesPort();
 
 const modules = createDefaultModuleLoaderPort({});
 
-const RUNNER_ENGINES = runnerEnginesOver({ runnerModuleOf: runnerModuleAt });
+const RUNNER_ENGINES = createRunnerEngines({ runnerModuleOf: runnerModuleAt });
 
 const INSTALL_ROOT = absolutePathSchema.parse(
   path.join({ segments: [import.meta.dirname, "..", ".."] }),
@@ -267,7 +267,7 @@ const createPassFixtures = (request: {
   return { ...catalogueFixtures, upgradeInput, carveOut, classFinding };
 };
 
-const createBeforeOver = (request: {
+const createBeforeReading = (request: {
   readonly repoRoot: typeof INSTALL_ROOT;
   readonly upgradeInput: Omit<
     Parameters<typeof createUpgradeBefore>[0],
@@ -340,7 +340,7 @@ describe("the version 1 engine pass over a real ESLint run of a repository that 
       projectionFile,
     });
     const repoRoot = RAW_FINDING_REPO;
-    const before = createBeforeOver({
+    const before = createBeforeReading({
       repoRoot,
       upgradeInput: fixtures.upgradeInput,
       projectionFile,
@@ -383,7 +383,7 @@ describe("the version 1 engine pass over a real ESLint run of a repository that 
       file,
       projectionFile,
     });
-    const before = createBeforeOver({
+    const before = createBeforeReading({
       repoRoot: ORACLE_REPO,
       upgradeInput: fixtures.upgradeInput,
       projectionFile,
@@ -440,7 +440,7 @@ describe("the version 1 engine pass over a real ESLint run of a repository whose
       file,
       projectionFile: projectionFile.value,
     });
-    const before = createBeforeOver({
+    const before = createBeforeReading({
       repoRoot: UNPROJECTED_REPO,
       upgradeInput,
       projectionFile: projectionFile.value,

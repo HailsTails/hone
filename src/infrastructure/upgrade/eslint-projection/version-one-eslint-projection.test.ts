@@ -19,7 +19,7 @@ import type { Edition } from "../../../domain/rule-set/edition-types.ts";
 import type { RunnerClause } from "../../../domain/runner/runner-module-types.ts";
 import { isEveryValue } from "../../../domain/settings/every-value.ts";
 import { createPathPort } from "../../node/path-port.ts";
-import { createVersionOneProjectionPortOf } from "./version-one-eslint-projection.ts";
+import { mapProjectionStepsToVersionOnePort } from "./version-one-eslint-projection.ts";
 
 const ROOTS = { repoRoot: "/repo", installRoot: "/repo/node_modules/@hailstails/hone" } as const;
 
@@ -126,7 +126,7 @@ const createClauseWideCarveOut = (request: {
   },
 });
 
-describe("createVersionOneProjectionPortOf", () => {
+describe("mapProjectionStepsToVersionOnePort", () => {
   it("hands the steps the selected rule inputs, the settings file and the projection file", async () => {
     assert(isEveryValue(ROOTS, isAbsolutePath));
     const { repoRoot, installRoot } = ROOTS;
@@ -150,7 +150,7 @@ describe("createVersionOneProjectionPortOf", () => {
       records: [],
     });
 
-    await createVersionOneProjectionPortOf(vi.fn<ProjectionStepsOf>().mockReturnValue(steps))(
+    await mapProjectionStepsToVersionOnePort(vi.fn<ProjectionStepsOf>().mockReturnValue(steps))(
       options,
     ).inspect(request);
 
@@ -218,7 +218,7 @@ describe("createVersionOneProjectionPortOf", () => {
       records: [],
     });
 
-    const inspection = await createVersionOneProjectionPortOf(
+    const inspection = await mapProjectionStepsToVersionOnePort(
       vi.fn<ProjectionStepsOf>().mockReturnValue(steps),
     )(options).inspect(request);
 
@@ -254,7 +254,7 @@ describe("createVersionOneProjectionPortOf", () => {
       records: [],
     });
 
-    const inspection = await createVersionOneProjectionPortOf(
+    const inspection = await mapProjectionStepsToVersionOnePort(
       vi.fn<ProjectionStepsOf>().mockReturnValue(steps),
     )(options).inspect(request);
 
@@ -291,7 +291,7 @@ describe("createVersionOneProjectionPortOf", () => {
       records: [],
     });
 
-    const inspection = await createVersionOneProjectionPortOf(
+    const inspection = await mapProjectionStepsToVersionOnePort(
       vi.fn<ProjectionStepsOf>().mockReturnValue(steps),
     )(options).inspect(request);
 
@@ -328,7 +328,7 @@ describe("createVersionOneProjectionPortOf", () => {
       records: [createClauseWideCarveOut({ clause: address.value })],
     });
 
-    const prepared = await createVersionOneProjectionPortOf(
+    const prepared = await mapProjectionStepsToVersionOnePort(
       vi.fn<ProjectionStepsOf>().mockReturnValue(steps),
     )(options).prepare(request);
 
@@ -372,7 +372,7 @@ describe("createVersionOneProjectionPortOf", () => {
     const projectionStepsOf = vi.fn<ProjectionStepsOf>().mockReturnValue(steps);
 
     const inspection =
-      await createVersionOneProjectionPortOf(projectionStepsOf)(options).inspect(request);
+      await mapProjectionStepsToVersionOnePort(projectionStepsOf)(options).inspect(request);
 
     const stepsCalls = vi.mocked(projectionStepsOf).mock.calls;
 
@@ -410,7 +410,7 @@ describe("createVersionOneProjectionPortOf", () => {
       ],
     });
 
-    await createVersionOneProjectionPortOf(vi.fn<ProjectionStepsOf>().mockReturnValue(steps))(
+    await mapProjectionStepsToVersionOnePort(vi.fn<ProjectionStepsOf>().mockReturnValue(steps))(
       options,
     ).prepare(request);
 
@@ -468,7 +468,7 @@ describe("createVersionOneProjectionPortOf", () => {
       records: [],
     });
 
-    const prepared = await createVersionOneProjectionPortOf(
+    const prepared = await mapProjectionStepsToVersionOnePort(
       vi.fn<ProjectionStepsOf>().mockReturnValue(steps),
     )(options).prepare(request);
 
@@ -501,7 +501,7 @@ describe("createVersionOneProjectionPortOf", () => {
       records: [createClauseWideCarveOut({ clause: address.value })],
     });
 
-    await createVersionOneProjectionPortOf(vi.fn<ProjectionStepsOf>().mockReturnValue(steps))(
+    await mapProjectionStepsToVersionOnePort(vi.fn<ProjectionStepsOf>().mockReturnValue(steps))(
       options,
     ).prepare(request);
 
@@ -557,7 +557,7 @@ describe("createVersionOneProjectionPortOf", () => {
     });
     const text = 'import tseslint from "typescript-eslint";\nexport default [];\n';
 
-    const mapped = await createVersionOneProjectionPortOf(
+    const mapped = await mapProjectionStepsToVersionOnePort(
       vi.fn<ProjectionStepsOf>().mockReturnValue(steps),
     )(options).mapImportsToVersionTwo({ projection, file: projectionFile.value, text });
 
@@ -593,7 +593,7 @@ describe("createVersionOneProjectionPortOf", () => {
     const text =
       'import piece0 from "@hailstails/hone/mechanisms/eslint/CD-14/cd14/cd14.eslint-plugin.js";';
 
-    await createVersionOneProjectionPortOf(vi.fn<ProjectionStepsOf>().mockReturnValue(steps))(
+    await mapProjectionStepsToVersionOnePort(vi.fn<ProjectionStepsOf>().mockReturnValue(steps))(
       options,
     ).mapImportsToVersionTwo({ projection: request, file: importingFile.value, text });
 
@@ -658,7 +658,7 @@ describe("createVersionOneProjectionPortOf", () => {
 import tseslint from "typescript-eslint";
 `;
 
-    const mapped = await createVersionOneProjectionPortOf(
+    const mapped = await mapProjectionStepsToVersionOnePort(
       vi.fn<ProjectionStepsOf>().mockReturnValue(steps),
     )(options).mapImportsToVersionTwo({ projection: request, file: projectionFile.value, text });
 

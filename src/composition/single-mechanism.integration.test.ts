@@ -47,7 +47,7 @@ import { createDefaultPathPort } from "../infrastructure/node/path-port.ts";
 import type { ExecutionPort } from "../infrastructure/node/process/execution-port.ts";
 import { runVersionTwoCheck } from "../operations/check/version-two-check-command.ts";
 import { createToolPorts } from "./installed-ports.ts";
-import { runnerEnginesOver } from "./runner-engines.ts";
+import { createRunnerEngines } from "./runner-engines.ts";
 import { createVersionTwoStages } from "./version-two-stages.ts";
 
 const ABSENT_ENTRY_KIND: EntryKindPort = { kindOf: () => "absent" };
@@ -238,7 +238,7 @@ const runCheck = (request: { readonly eslint: ModuleLoad; readonly settings: str
   const stages = createVersionTwoStages({
     ports: {
       ...fixturePorts,
-      ...runnerEnginesOver({ runnerModuleOf: createFixtureRunnerLoader(request.eslint) }),
+      ...createRunnerEngines({ runnerModuleOf: createFixtureRunnerLoader(request.eslint) }),
       settingsSourcesOf: createFixtureSettings(request.settings),
     },
     locations: {

@@ -134,7 +134,7 @@ const createProjectionPort = (request: {
     }),
 });
 
-export const createVersionOneProjectionPortOf =
+export const mapProjectionStepsToVersionOnePort =
   (projectionStepsOf: ProjectionStepsOf): VersionOneProjectionPortOf =>
   (options) =>
     createProjectionPort({

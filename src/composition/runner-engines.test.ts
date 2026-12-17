@@ -9,14 +9,14 @@ import { repoPathOf } from "../domain/repository/repo-path-of.ts";
 import { createRepoPath } from "../domain/repository/repo-path.ts";
 import { everyOk } from "../domain/settings/every-ok.ts";
 import { createPathPort } from "../infrastructure/node/path-port.ts";
-import { runnerEnginesOver } from "./runner-engines.ts";
+import { createRunnerEngines } from "./runner-engines.ts";
 
 const UNLOADABLE = {
   outcome: "failed",
   error: { kind: "module-unloadable", path: "/install/runner.ts", detail: "missing" },
 } as const;
 
-describe("runnerEnginesOver", () => {
+describe("createRunnerEngines", () => {
   it("loads the named runner through the runner module it is given", async () => {
     const installRoot = createAbsoluteRoot("/install");
     assert(installRoot.outcome === "ok");
@@ -29,7 +29,7 @@ describe("runnerEnginesOver", () => {
       mechanism: "eslint",
     } as const;
 
-    const loaded = await runnerEnginesOver({ runnerModuleOf }).namedEngine.load({
+    const loaded = await createRunnerEngines({ runnerModuleOf }).namedEngine.load({
       ...location,
       projectionKind: "mjs",
     });
@@ -51,7 +51,7 @@ describe("runnerEnginesOver", () => {
     const modules = { load: vi.fn<ModuleLoaderPort["load"]>() };
     const path = createPathPort({ flavour: "posix", workingDirectory: () => "/work" });
 
-    const projection = runnerEnginesOver({ runnerModuleOf }).versionOneProjectionOf({
+    const projection = createRunnerEngines({ runnerModuleOf }).versionOneProjectionOf({
       installRoot,
       modules,
       path,
@@ -104,7 +104,7 @@ describe("runnerEnginesOver", () => {
           .mockReturnValue({ readPlannedFiles, write: vi.fn(), readNamespacePlugins: vi.fn() }),
       },
     });
-    const projection = runnerEnginesOver({ runnerModuleOf }).versionOneProjectionOf({
+    const projection = createRunnerEngines({ runnerModuleOf }).versionOneProjectionOf({
       installRoot,
       modules: { load: vi.fn<ModuleLoaderPort["load"]>() },
       path: createPathPort({ flavour: "posix", workingDirectory: () => "/work" }),

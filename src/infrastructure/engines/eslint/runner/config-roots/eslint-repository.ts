@@ -25,7 +25,7 @@ type SettingsLookupRequest = {
   readonly trackedPaths: readonly RepoPath[];
 };
 
-const declaredLookup = (request: SettingsLookupRequest): EslintConfigLookup | undefined => {
+const createDeclaredLookup = (request: SettingsLookupRequest): EslintConfigLookup | undefined => {
   const text = request.fileText.read({
     path: request.path.join({ segments: [request.repoRoot, request.settingsFile] }),
   });
@@ -34,15 +34,15 @@ const declaredLookup = (request: SettingsLookupRequest): EslintConfigLookup | un
   return parsed?.success ? parsed.data.eslintConfigLookup : undefined;
 };
 
-const settingsConfigLookup = (request: SettingsLookupRequest): EslintConfigLookup =>
-  configLookupDeclaring({ ...request, declared: declaredLookup(request) });
+const createSettingsConfigLookup = (request: SettingsLookupRequest): EslintConfigLookup =>
+  configLookupDeclaring({ ...request, declared: createDeclaredLookup(request) });
 
-const settingsTeamConfigLookup = (
+const createSettingsTeamConfigLookup = (
   request: SettingsLookupRequest,
 ): Result<ConfigLookup, RunnerFailure> =>
   teamConfigLookupFor({
     ...request,
-    lookup: settingsConfigLookup(request),
+    lookup: createSettingsConfigLookup(request),
   });
 
 export type TrackedPathsRequest = { readonly trackedPaths: readonly RepoPath[] };
@@ -53,7 +53,7 @@ export type EslintRepository = ChecksRepository & {
   readonly folderConfiguration: (request: { readonly folder: RepoPath }) => FolderConfiguration;
 };
 
-export const eslintRepositoryOver = (request: {
+export const createEslintRepository = (request: {
   readonly settingsFile: string;
   readonly fileText: FileTextPort;
   readonly fileRemoval: FileRemovalPort;
@@ -61,7 +61,8 @@ export const eslintRepositoryOver = (request: {
   readonly repoRoot: AbsolutePath;
 }): EslintRepository => ({
   ...checksRepositoryOver(request),
-  configLookup: ({ trackedPaths }) => settingsConfigLookup({ ...request, trackedPaths }),
-  teamConfigLookup: ({ trackedPaths }) => settingsTeamConfigLookup({ ...request, trackedPaths }),
+  configLookup: ({ trackedPaths }) => createSettingsConfigLookup({ ...request, trackedPaths }),
+  teamConfigLookup: ({ trackedPaths }) =>
+    createSettingsTeamConfigLookup({ ...request, trackedPaths }),
   folderConfiguration: ({ folder }) => folderConfigurationOf({ ...request, folder }),
 });

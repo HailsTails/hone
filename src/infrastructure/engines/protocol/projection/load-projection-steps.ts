@@ -97,7 +97,7 @@ const runStep = async <Value>(request: {
   }
 };
 
-export const projectionStepsOver =
+export const mapRunnerModuleToProjectionSteps =
   (ports: RunnerModulePorts): ProjectionStepsOf =>
   (options) => {
     let loaded: Promise<Result<Steps, RunnerFailure>> | undefined;

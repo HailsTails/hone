@@ -16,11 +16,11 @@ import { statedAuthorisedLocationWireSchema } from "../infrastructure/hone-recor
 import { createDefaultDirectoryPort } from "../infrastructure/node/file-system/file-system-port.ts";
 import { createDefaultFileTextPort } from "../infrastructure/node/file-system/file-text-port.ts";
 import { createDefaultPathPort } from "../infrastructure/node/path-port.ts";
-import { runnerEnginesOver } from "./runner-engines.ts";
+import { createRunnerEngines } from "./runner-engines.ts";
 import { createDiskSelectionRepository } from "./selection-repository.ts";
 import { createVersionTwoStages } from "./version-two-stages.ts";
 
-const RUNNER_ENGINES = runnerEnginesOver({ runnerModuleOf: runnerModuleAt });
+const RUNNER_ENGINES = createRunnerEngines({ runnerModuleOf: runnerModuleAt });
 
 const path = createDefaultPathPort({});
 

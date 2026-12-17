@@ -23,7 +23,7 @@ export type ProjectedPiece = {
 
 type RuleLine = { readonly ruleId: string; readonly entry: string };
 
-const codeUnitOrder = (request: { readonly left: string; readonly right: string }): number => {
+const compareCodeUnits = (request: { readonly left: string; readonly right: string }): number => {
   if (request.left < request.right) {
     return -1;
   }
@@ -34,7 +34,7 @@ const quoted = (request: { readonly text: string }): string => JSON.stringify(re
 
 const rulesLine = (request: { readonly rules: readonly RuleLine[] }): string =>
   `    rules: { ${[...request.rules]
-    .sort((left, right) => codeUnitOrder({ left: left.ruleId, right: right.ruleId }))
+    .sort((left, right) => compareCodeUnits({ left: left.ruleId, right: right.ruleId }))
     .map((rule) => `${quoted({ text: rule.ruleId })}: ${rule.entry}`)
     .join(", ")} },`;
 
@@ -49,7 +49,10 @@ const offLines = (request: { readonly ruleIds: readonly string[] }): readonly Ru
 const blockText = (request: { readonly lines: readonly string[] }): string =>
   ["  {", ...request.lines, "  },"].join("\n");
 
-const pieceBlock = (request: { readonly piece: ProjectedPiece; readonly plugin: string }): string =>
+const createPieceBlock = (request: {
+  readonly piece: ProjectedPiece;
+  readonly plugin: string;
+}): string =>
   blockText({
     lines: [
       `    name: ${quoted({ text: `${reservedNamespace}/piece/${request.piece.pluginNamespace}` })},`,
@@ -59,7 +62,7 @@ const pieceBlock = (request: { readonly piece: ProjectedPiece; readonly plugin: 
     ],
   });
 
-const scopeLines = (request: { readonly scope: OffBlockScope }): readonly string[] => {
+const createScopeLines = (request: { readonly scope: OffBlockScope }): readonly string[] => {
   const { scope } = request;
   switch (scope.kind) {
     case "every-file":
@@ -73,11 +76,11 @@ const scopeLines = (request: { readonly scope: OffBlockScope }): readonly string
   }
 };
 
-const offBlockText = (request: { readonly block: OffBlock }): string =>
+const createOffBlockText = (request: { readonly block: OffBlock }): string =>
   blockText({
     lines: [
       `    name: ${quoted({ text: `${reservedNamespace}/${request.block.category}/${request.block.label}` })},`,
-      ...scopeLines({ scope: request.block.scope }),
+      ...createScopeLines({ scope: request.block.scope }),
       rulesLine({ rules: offLines({ ruleIds: request.block.ruleIds }) }),
     ],
   });
@@ -86,7 +89,7 @@ const sortedPieces = (request: {
   readonly pieces: readonly ProjectedPiece[];
 }): readonly ProjectedPiece[] =>
   [...request.pieces].sort((left, right) =>
-    codeUnitOrder({ left: left.pluginNamespace, right: right.pluginNamespace }),
+    compareCodeUnits({ left: left.pluginNamespace, right: right.pluginNamespace }),
   );
 
 type PieceText = { readonly piece: ProjectedPiece; readonly text: NamespacePluginText };
@@ -106,15 +109,15 @@ const mapPiecesToTexts = (request: {
     }),
   }));
 
-const configBlocks = (request: {
+const createConfigBlocks = (request: {
   readonly texts: readonly PieceText[];
   readonly offBlocks: readonly OffBlock[];
 }): readonly string[] => [
-  ...request.texts.map(({ piece, text }) => pieceBlock({ piece, plugin: text.plugin })),
-  ...request.offBlocks.map((block) => offBlockText({ block })),
+  ...request.texts.map(({ piece, text }) => createPieceBlock({ piece, plugin: text.plugin })),
+  ...request.offBlocks.map((block) => createOffBlockText({ block })),
 ];
 
-export const projectionText = (request: {
+export const createProjectionText = (request: {
   readonly selectedPieces: readonly ProjectedPiece[];
   readonly offBlocks: readonly OffBlock[];
   readonly namespacePluginSpecifier: string;
@@ -125,6 +128,6 @@ export const projectionText = (request: {
     namespacePluginSpecifier: request.namespacePluginSpecifier,
   });
   const imports = texts.flatMap(({ text }) => text.imports);
-  const blocks = configBlocks({ texts, offBlocks: request.offBlocks });
+  const blocks = createConfigBlocks({ texts, offBlocks: request.offBlocks });
   return `${imports.join("\n")}\n\nexport default [\n${blocks.join("\n")}\n];\n`;
 };
