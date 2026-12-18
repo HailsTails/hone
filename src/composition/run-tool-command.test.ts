@@ -671,6 +671,8 @@ describe("TOOL_SUBCOMMANDS on a folder holding neither settings file", () => {
     async ({ subcommand, given }) => {
       assert(INSTALLED_PORTS.outcome === "ok");
       const processPort = processWith({ arguments: given });
+      const line =
+        "load failure: config-absent /repo holds no hone.config.json; give the folder that holds it, usually the repository root\n";
       const command = createCommandRequest({
         process: processPort,
         fileText: {
@@ -688,10 +690,7 @@ describe("TOOL_SUBCOMMANDS on a folder holding neither settings file", () => {
               outcome: "ok",
               value: '{ "version": 1, "clauses": [], "recordKinds": {} }',
             })
-            .mockReturnValueOnce({
-              outcome: "ok",
-              value: "# Authorised location\n",
-            })
+            .mockReturnValueOnce({ outcome: "ok", value: "# Authorised location\n" })
             .mockReturnValueOnce({
               outcome: "ok",
               value: '{ "phrase": "an authorised location" }\n',
@@ -728,13 +727,7 @@ describe("TOOL_SUBCOMMANDS on a folder holding neither settings file", () => {
       const output = outputOf({ process: processPort });
 
       expect(output).toEqual({
-        writes: [
-          [
-            {
-              text: "load failure: config-absent /repo holds no hone.config.json; give the folder that holds it, usually the repository root\n",
-            },
-          ],
-        ],
+        writes: [[{ text: line }]],
         exits: [[{ code: 2 }]],
       });
     },

@@ -54,6 +54,11 @@ const LAYOUT_PATHS = ["acme", ...LAYOUT_FILE_PATHS, "src/a.ts"] as const;
 
 const PIECE_PATHS = ["acme/mechanisms/eslint/ACME-1", "plugin.ts", "helpers/names.ts"] as const;
 
+const CONSOLE_PLUGIN = "acme/engines/eslint/direct-console/console-calls/plugin.ts";
+const CONSOLE_PLUGIN_TEST = "acme/engines/eslint/direct-console/console-calls/plugin.test.ts";
+const DRAFT_PLUGIN = "acme/engines/eslint/direct-console/draft-calls/draft.ts";
+const SHARED_NAMES = "acme/engines/eslint/direct-console/console-calls/helpers/names.ts";
+
 const SHARING_PIECE_PATHS = [...PIECE_PATHS, "plugin.test.ts", "draft.ts"] as const;
 
 const createConsolePieces = (request: {
@@ -63,7 +68,7 @@ const createConsolePieces = (request: {
     readonly plugin: RepoPath;
     readonly names: RepoPath;
   };
-}): VersionOneTeamClause["pieces"] => [
+}): readonly [VersionOneTeamClause["pieces"][number]] => [
   {
     mechanism: "eslint",
     settings: { pluginNamespace: "acme", pluginModule: "plugin.ts", rule: "no-console" },
@@ -153,25 +158,6 @@ const LAYOUT = {
   VersionOneTeamLayout,
   "clauses" | "ruleSet" | "location" | "namesFile" | "versionOneFiles"
 >;
-
-const MOVED = new Map([
-  [
-    "acme/mechanisms/eslint/ACME-1/plugin.ts",
-    "acme/engines/eslint/direct-console/console-calls/plugin.ts",
-  ],
-  [
-    "acme/mechanisms/eslint/ACME-1/plugin.test.ts",
-    "acme/engines/eslint/direct-console/console-calls/plugin.test.ts",
-  ],
-  [
-    "acme/mechanisms/eslint/ACME-1/draft.ts",
-    "acme/engines/eslint/direct-console/draft-calls/draft.ts",
-  ],
-  [
-    "acme/mechanisms/eslint/ACME-1/helpers/names.ts",
-    "acme/engines/eslint/direct-console/console-calls/helpers/names.ts",
-  ],
-]);
 
 const createLayoutFixtures = (request: {
   readonly edition: Edition;
@@ -265,7 +251,6 @@ const createSharingLayout = (request: {
     paths: { ...request.layoutPaths, ...request.piecePaths },
   });
   const [consolePiece] = fixtures.console.pieces;
-  assert.isDefined(consolePiece);
   const sharedFiles = [
     { file: request.piecePaths.plugin, text: 'import { names } from "./helpers/names.ts";\n' },
     { file: request.piecePaths.pluginTest, text: 'import plugin from "./plugin.ts";\n' },
@@ -348,52 +333,49 @@ describe("teamLayoutPlanOf", () => {
       importsRewrittenOf: importsRewritten,
     });
 
-    expect(plan).toMatchObject({
-      outcome: "ok",
-      value: {
-        files: [
-          { file: "acme/rules/principles/repository-ready.md", text: "Repository ready" },
-          { file: "acme/rules/principles/repository-ready.json", text: "{}\n" },
-          { file: "acme/rules/cases/changes-a-repository.md", text: "Changes a repository" },
-          { file: "acme/rules/cases/changes-a-repository.json", text: "{}\n" },
-          { file: "acme/rules/typescript/symptoms/direct-console.md", text: "Direct console" },
-          { file: "acme/rules/typescript/symptoms/direct-console.json", text: "{}\n" },
-          {
-            file: "acme/rules/typescript/symptoms/direct-console/console-calls.md",
-            text: "Console calls",
-          },
-          {
-            file: "acme/rules/typescript/symptoms/direct-console/console-calls.json",
-            text: "{}\n",
-          },
-          {
-            file: "acme/rules/typescript/symptoms/direct-console/draft-calls.md",
-            text: "Draft calls",
-          },
-          { file: "acme/rules/typescript/symptoms/direct-console/draft-calls.json", text: "{}\n" },
-          {
-            file: "acme/rules/version-one-names.json",
-            text: '{\n  "version": 1,\n  "clauses": [\n    {\n      "clause": "acme/ACME-1#console-calls",\n      "sight": {\n        "kind": "one-symptom",\n        "symptom": "direct-console"\n      },\n      "checks": [\n        "direct-console#console-calls"\n      ],\n      "anchor": {\n        "kind": "keyword",\n        "keyword": "console"\n      }\n    },\n    {\n      "clause": "acme/ACME-1#draft-calls",\n      "sight": {\n        "kind": "one-symptom",\n        "symptom": "direct-console"\n      },\n      "checks": [\n        "direct-console#draft-calls"\n      ],\n      "anchor": {\n        "kind": "file"\n      }\n    }\n  ],\n  "recordKinds": {}\n}\n',
-          },
-          {
-            file: "acme/engines/eslint/direct-console/console-calls/piece.json",
-            text: '{\n  "version": 2,\n  "exceptions": "allowed",\n  "checkSettings": {},\n  "anchor": {\n    "kind": "keyword",\n    "keyword": "console"\n  },\n  "settings": {\n    "pluginNamespace": "acme",\n    "pluginModule": "plugin.ts",\n    "rule": "no-console"\n  },\n  "editions": [\n    "1"\n  ]\n}\n',
-          },
-          {
-            file: "acme/engines/eslint/direct-console/console-calls/console-calls.examples.json",
-            text: '{\n  "flag": [\n    {\n      "name": "log",\n      "fileName": "src/a.ts",\n      "source": "console.log(1);\\n",\n      "expectedLines": [\n        1\n      ]\n    }\n  ],\n  "allow": []\n}\n',
-          },
-          {
-            file: "acme/engines/eslint/direct-console/console-calls/plugin.ts",
-            text: "rewritten\n",
-          },
-          {
-            file: "acme/engines/eslint/direct-console/console-calls/helpers/names.ts",
-            text: "rewritten\n",
-          },
-        ],
+    assert(plan.outcome === "ok");
+
+    expect(plan.value.files).toEqual([
+      { file: "acme/rules/principles/repository-ready.md", text: "Repository ready" },
+      { file: "acme/rules/principles/repository-ready.json", text: "{}\n" },
+      { file: "acme/rules/cases/changes-a-repository.md", text: "Changes a repository" },
+      { file: "acme/rules/cases/changes-a-repository.json", text: "{}\n" },
+      { file: "acme/rules/typescript/symptoms/direct-console.md", text: "Direct console" },
+      { file: "acme/rules/typescript/symptoms/direct-console.json", text: "{}\n" },
+      {
+        file: "acme/rules/typescript/symptoms/direct-console/console-calls.md",
+        text: "Console calls",
       },
-    });
+      {
+        file: "acme/rules/typescript/symptoms/direct-console/console-calls.json",
+        text: "{}\n",
+      },
+      {
+        file: "acme/rules/typescript/symptoms/direct-console/draft-calls.md",
+        text: "Draft calls",
+      },
+      { file: "acme/rules/typescript/symptoms/direct-console/draft-calls.json", text: "{}\n" },
+      {
+        file: "acme/rules/version-one-names.json",
+        text: '{\n  "version": 1,\n  "clauses": [\n    {\n      "clause": "acme/ACME-1#console-calls",\n      "sight": {\n        "kind": "one-symptom",\n        "symptom": "direct-console"\n      },\n      "checks": [\n        "direct-console#console-calls"\n      ],\n      "anchor": {\n        "kind": "keyword",\n        "keyword": "console"\n      }\n    },\n    {\n      "clause": "acme/ACME-1#draft-calls",\n      "sight": {\n        "kind": "one-symptom",\n        "symptom": "direct-console"\n      },\n      "checks": [\n        "direct-console#draft-calls"\n      ],\n      "anchor": {\n        "kind": "file"\n      }\n    }\n  ],\n  "recordKinds": {}\n}\n',
+      },
+      {
+        file: "acme/engines/eslint/direct-console/console-calls/piece.json",
+        text: '{\n  "version": 2,\n  "exceptions": "allowed",\n  "checkSettings": {},\n  "anchor": {\n    "kind": "keyword",\n    "keyword": "console"\n  },\n  "settings": {\n    "pluginNamespace": "acme",\n    "pluginModule": "plugin.ts",\n    "rule": "no-console"\n  },\n  "editions": [\n    "1"\n  ]\n}\n',
+      },
+      {
+        file: "acme/engines/eslint/direct-console/console-calls/console-calls.examples.json",
+        text: '{\n  "flag": [\n    {\n      "name": "log",\n      "fileName": "src/a.ts",\n      "source": "console.log(1);\\n",\n      "expectedLines": [\n        1\n      ]\n    }\n  ],\n  "allow": []\n}\n',
+      },
+      {
+        file: "acme/engines/eslint/direct-console/console-calls/plugin.ts",
+        text: "rewritten\n",
+      },
+      {
+        file: "acme/engines/eslint/direct-console/console-calls/helpers/names.ts",
+        text: "rewritten\n",
+      },
+    ]);
   });
 
   it("removes the version 1 files and the folders they leave, deepest first", () => {
@@ -430,26 +412,23 @@ describe("teamLayoutPlanOf", () => {
       importsRewrittenOf: importsRewritten,
     });
 
-    expect(plan).toMatchObject({
-      outcome: "ok",
-      value: {
-        removed: [
-          "acme/rules/ACME-1/discipline.json",
-          "acme/mechanisms/eslint/ACME-1/piece.json",
-          "acme/mechanisms/eslint/ACME-1/plugin.ts",
-          "acme/mechanisms/eslint/ACME-1/helpers/names.ts",
-          "acme/version-two-names.json",
-        ],
-        folders: [
-          "acme/mechanisms/eslint/ACME-1/helpers",
-          "acme/mechanisms/eslint/ACME-1",
-          "acme/rules/ACME-1",
-          "acme/mechanisms/eslint",
-          "acme/rules",
-          "acme/mechanisms",
-        ],
-      },
-    });
+    assert(plan.outcome === "ok");
+
+    expect(plan.value.removed).toEqual([
+      "acme/rules/ACME-1/discipline.json",
+      "acme/mechanisms/eslint/ACME-1/piece.json",
+      "acme/mechanisms/eslint/ACME-1/plugin.ts",
+      "acme/mechanisms/eslint/ACME-1/helpers/names.ts",
+      "acme/version-two-names.json",
+    ]);
+    expect(plan.value.folders).toEqual([
+      "acme/mechanisms/eslint/ACME-1/helpers",
+      "acme/mechanisms/eslint/ACME-1",
+      "acme/rules/ACME-1",
+      "acme/mechanisms/eslint",
+      "acme/rules",
+      "acme/mechanisms",
+    ]);
   });
 
   it("places the layout of a rule set kept at the repository root at the root", () => {
@@ -472,23 +451,20 @@ describe("teamLayoutPlanOf", () => {
       importsRewrittenOf: importsRewritten,
     });
 
-    expect(plan).toMatchObject({
-      outcome: "ok",
-      value: {
-        files: [
-          { file: "rules/principles/repository-ready.md", text: "Repository ready" },
-          { file: "rules/principles/repository-ready.json", text: "{}\n" },
-          { file: "rules/cases/changes-a-repository.md" },
-          { file: "rules/cases/changes-a-repository.json" },
-          { file: "rules/typescript/symptoms/direct-console.md" },
-          { file: "rules/typescript/symptoms/direct-console.json" },
-          {
-            file: "rules/version-one-names.json",
-            text: '{\n  "version": 1,\n  "clauses": [],\n  "recordKinds": {}\n}\n',
-          },
-        ],
+    assert(plan.outcome === "ok");
+
+    expect(plan.value.files).toEqual([
+      { file: "rules/principles/repository-ready.md", text: "Repository ready" },
+      { file: "rules/principles/repository-ready.json", text: "{}\n" },
+      { file: "rules/cases/changes-a-repository.md", text: "Changes a repository" },
+      { file: "rules/cases/changes-a-repository.json", text: "{}\n" },
+      { file: "rules/typescript/symptoms/direct-console.md", text: "Direct console" },
+      { file: "rules/typescript/symptoms/direct-console.json", text: "{}\n" },
+      {
+        file: "rules/version-one-names.json",
+        text: '{\n  "version": 1,\n  "clauses": [],\n  "recordKinds": {}\n}\n',
       },
-    });
+    ]);
   });
 
   it("refuses every unnamed clause and every definition the named clauses need but the names file lacks, of every rule set, together", () => {
@@ -639,29 +615,34 @@ describe("teamLayoutPlanOf", () => {
       ...UNREAD_PLAN_INPUTS,
     });
 
-    expect(plan).toMatchObject({
-      outcome: "ok",
-      value: {
-        files: expect.arrayContaining([
-          {
-            file: "acme/engines/eslint/direct-console/console-calls/plugin.ts",
-            text: "rewritten\n",
-          },
-          {
-            file: "acme/engines/eslint/direct-console/console-calls/plugin.test.ts",
-            text: "rewritten\n",
-          },
-          { file: "acme/engines/eslint/direct-console/draft-calls/draft.ts", text: "rewritten\n" },
-          {
-            file: "acme/engines/eslint/direct-console/console-calls/helpers/names.ts",
-            text: "rewritten\n",
-          },
-        ]),
-      },
-    });
+    assert(plan.outcome === "ok");
+
+    expect(plan.value.files).toEqual(
+      expect.arrayContaining([
+        {
+          file: CONSOLE_PLUGIN,
+          text: "rewritten\n",
+        },
+        {
+          file: CONSOLE_PLUGIN_TEST,
+          text: "rewritten\n",
+        },
+        { file: DRAFT_PLUGIN, text: "rewritten\n" },
+        {
+          file: SHARED_NAMES,
+          text: "rewritten\n",
+        },
+      ]),
+    );
   });
 
   it("rewrites the imports of the files a shared piece folder moves, naming each file by where it was and where it goes", () => {
+    const moved = new Map([
+      ["acme/mechanisms/eslint/ACME-1/plugin.ts", CONSOLE_PLUGIN],
+      ["acme/mechanisms/eslint/ACME-1/plugin.test.ts", CONSOLE_PLUGIN_TEST],
+      ["acme/mechanisms/eslint/ACME-1/draft.ts", DRAFT_PLUGIN],
+      ["acme/mechanisms/eslint/ACME-1/helpers/names.ts", SHARED_NAMES],
+    ]);
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const addresses = everyOk({ entries: LAYOUT_ADDRESSES, resolve: createClauseAddress });
@@ -693,17 +674,16 @@ describe("teamLayoutPlanOf", () => {
 
     teamLayoutPlanOf({
       layouts: [sharingLayout],
-      toolChecks: [],
-      createItemFileTexts: () => ITEM_FILE_TEXTS,
+      ...UNREAD_PLAN_INPUTS,
       importsRewrittenOf,
     });
 
     expect(importsRewrittenOf).toHaveBeenCalledWith({
       text: 'import { names } from "./helpers/names.ts";\n',
       file: "acme/mechanisms/eslint/ACME-1/draft.ts",
-      movedTo: "acme/engines/eslint/direct-console/draft-calls/draft.ts",
+      movedTo: DRAFT_PLUGIN,
       folder: "acme/mechanisms/eslint/ACME-1",
-      moved: MOVED,
+      moved,
     });
   });
 

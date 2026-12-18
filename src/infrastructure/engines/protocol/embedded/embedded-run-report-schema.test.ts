@@ -11,84 +11,6 @@ const HIT_IN_A = {
   snippet: "class A {}",
 };
 
-const EVERY_NATIVE_KIND = [
-  { kind: "ignore", clause: CLASS_SYNTAX, file: "src/generated.ts" },
-  { kind: "config-override", clause: CLASS_SYNTAX, file: "src/legacy.ts" },
-  {
-    kind: "suppression-entry",
-    clause: CLASS_SYNTAX,
-    file: "src/old.ts",
-    location: "eslint-suppressions.json",
-  },
-  {
-    kind: "inline-disable",
-    clause: CLASS_SYNTAX,
-    file: "src/a.ts",
-    line: 4,
-    text: "// eslint-disable-next-line hone/no-class-authoring",
-    reach: "one-clause",
-  },
-  {
-    kind: "inline-rule-config",
-    clause: CLASS_SYNTAX,
-    file: "src/a.ts",
-    line: 1,
-    text: '/* eslint hone/no-class-authoring: "off" */',
-  },
-  {
-    kind: "command-line-option",
-    clause: CLASS_SYNTAX,
-    location: "package.json",
-    script: "lint",
-    option: "--suppress-all",
-    cause: { kind: "weakens-run" },
-  },
-];
-
-const CHECK = "authored-class-or-this#class-keyword";
-
-const EVERY_NATIVE_KIND_NAMING_A_CHECK = [
-  { kind: "ignore", check: CHECK, clause: CLASS_SYNTAX, file: "src/generated.ts" },
-  { kind: "config-override", check: CHECK, clause: CLASS_SYNTAX, file: "src/legacy.ts" },
-  {
-    kind: "suppression-entry",
-    check: CHECK,
-    clause: CLASS_SYNTAX,
-    file: "src/old.ts",
-    location: "eslint-suppressions.json",
-  },
-  {
-    kind: "inline-disable",
-    check: CHECK,
-    clause: CLASS_SYNTAX,
-    file: "src/a.ts",
-    line: 4,
-    text: "// eslint-disable-next-line hone/authored-class-or-this#class-keyword",
-    reach: "one-clause",
-  },
-  {
-    kind: "inline-rule-config",
-    check: CHECK,
-    clause: CLASS_SYNTAX,
-    file: "src/a.ts",
-    line: 1,
-    text: '/* eslint hone/authored-class-or-this#class-keyword: "off" */',
-  },
-  {
-    kind: "command-line-option",
-    check: CHECK,
-    clause: CLASS_SYNTAX,
-    location: "package.json",
-    script: "lint",
-    option: "--suppress-all",
-    cause: { kind: "weakens-run" },
-  },
-];
-
-const EMPTY_CHECK_ON_A_NATIVE_EXCEPTION = [
-  { kind: "ignore", check: "", clause: CLASS_SYNTAX, file: "src/generated.ts" },
-];
-
 describe("embeddedRunReportSchema, a hit and a native exception naming their check", () => {
   it("rejects an explicitly undefined native exception check", () => {
     const report = {
@@ -108,14 +30,53 @@ describe("embeddedRunReportSchema, a hit and a native exception naming their che
   });
 
   it("keeps the check on a hit and on each of the six native exception kinds", () => {
+    const check = "authored-class-or-this#class-keyword";
+    const everyNativeKindNamingACheck = [
+      { kind: "ignore", check, clause: CLASS_SYNTAX, file: "src/generated.ts" },
+      { kind: "config-override", check, clause: CLASS_SYNTAX, file: "src/legacy.ts" },
+      {
+        kind: "suppression-entry",
+        check,
+        clause: CLASS_SYNTAX,
+        file: "src/old.ts",
+        location: "eslint-suppressions.json",
+      },
+      {
+        kind: "inline-disable",
+        check,
+        clause: CLASS_SYNTAX,
+        file: "src/a.ts",
+        line: 4,
+        text: "// eslint-disable-next-line hone/authored-class-or-this#class-keyword",
+        reach: "one-clause",
+      },
+      {
+        kind: "inline-rule-config",
+        check,
+        clause: CLASS_SYNTAX,
+        file: "src/a.ts",
+        line: 1,
+        text: '/* eslint hone/authored-class-or-this#class-keyword: "off" */',
+      },
+      {
+        kind: "command-line-option",
+        check,
+        clause: CLASS_SYNTAX,
+        location: "package.json",
+        script: "lint",
+        option: "--suppress-all",
+        cause: { kind: "weakens-run" },
+      },
+    ];
     const report = {
-      hits: [{ ...HIT_IN_A, check: CHECK }],
-      nativeExceptions: EVERY_NATIVE_KIND_NAMING_A_CHECK,
+      hits: [{ ...HIT_IN_A, check }],
+      nativeExceptions: everyNativeKindNamingACheck,
       projection: "current",
       slices: [],
       unprojectedFolders: [],
       measured: [],
     };
+
     const parsed = embeddedRunReportSchema.safeParse(report);
 
     expect(parsed).toEqual({ success: true, data: report });
@@ -130,20 +91,25 @@ describe("embeddedRunReportSchema, a hit and a native exception naming their che
       unprojectedFolders: [],
       measured: [],
     };
+
     const parsed = embeddedRunReportSchema.safeParse(report);
 
     expect(parsed.success).toBe(false);
   });
 
   it("rejects an empty check on a native exception", () => {
+    const emptyCheckOnANativeException = [
+      { kind: "ignore", check: "", clause: CLASS_SYNTAX, file: "src/generated.ts" },
+    ];
     const report = {
       hits: [],
-      nativeExceptions: EMPTY_CHECK_ON_A_NATIVE_EXCEPTION,
+      nativeExceptions: emptyCheckOnANativeException,
       projection: "current",
       slices: [],
       unprojectedFolders: [],
       measured: [],
     };
+
     const parsed = embeddedRunReportSchema.safeParse(report);
 
     expect(parsed.success).toBe(false);
@@ -152,14 +118,48 @@ describe("embeddedRunReportSchema, a hit and a native exception naming their che
 
 describe("embeddedRunReportSchema", () => {
   it("accepts a report holding a hit, one native exception of every kind and a not-included projection", () => {
+    const everyNativeKind = [
+      { kind: "ignore", clause: CLASS_SYNTAX, file: "src/generated.ts" },
+      { kind: "config-override", clause: CLASS_SYNTAX, file: "src/legacy.ts" },
+      {
+        kind: "suppression-entry",
+        clause: CLASS_SYNTAX,
+        file: "src/old.ts",
+        location: "eslint-suppressions.json",
+      },
+      {
+        kind: "inline-disable",
+        clause: CLASS_SYNTAX,
+        file: "src/a.ts",
+        line: 4,
+        text: "// eslint-disable-next-line hone/no-class-authoring",
+        reach: "one-clause",
+      },
+      {
+        kind: "inline-rule-config",
+        clause: CLASS_SYNTAX,
+        file: "src/a.ts",
+        line: 1,
+        text: '/* eslint hone/no-class-authoring: "off" */',
+      },
+      {
+        kind: "command-line-option",
+        clause: CLASS_SYNTAX,
+        location: "package.json",
+        script: "lint",
+        option: "--suppress-all",
+        cause: { kind: "weakens-run" },
+      },
+    ];
     const report = {
       hits: [HIT_IN_A],
-      nativeExceptions: EVERY_NATIVE_KIND,
+      nativeExceptions: everyNativeKind,
       projection: "not-included",
       slices: [],
       unprojectedFolders: [],
       measured: [],
     };
+
     const parsed = embeddedRunReportSchema.safeParse(report);
 
     expect(parsed).toEqual({ success: true, data: report });
@@ -174,6 +174,7 @@ describe("embeddedRunReportSchema", () => {
       unprojectedFolders: [],
       measured: [],
     };
+
     const parsed = embeddedRunReportSchema.safeParse(report);
 
     expect(parsed).toEqual({ success: true, data: report });
@@ -188,6 +189,7 @@ describe("embeddedRunReportSchema", () => {
       unprojectedFolders: [],
       measured: [],
     };
+
     const parsed = embeddedRunReportSchema.safeParse(report);
 
     expect(parsed).toEqual({ success: true, data: report });
@@ -202,6 +204,7 @@ describe("embeddedRunReportSchema", () => {
       unprojectedFolders: [],
       measured: [],
     };
+
     const parsed = embeddedRunReportSchema.safeParse(report);
 
     expect(parsed).toEqual({ success: true, data: report });
@@ -218,6 +221,7 @@ describe("embeddedRunReportSchema", () => {
         { slice: "packages/c/disciplines.eslint.mjs", state: "not-applied" },
       ],
     };
+
     const parsed = embeddedRunReportSchema.safeParse(report);
 
     expect(parsed).toEqual({
@@ -235,6 +239,7 @@ describe("embeddedRunReportSchema", () => {
       unprojectedFolders: [{ folder: "fixtures/deep/tool", selectionFolder: "fixtures/deep" }],
       measured: [],
     };
+
     const parsed = embeddedRunReportSchema.safeParse(report);
 
     expect(parsed).toEqual({ success: true, data: report });
@@ -249,6 +254,7 @@ describe("embeddedRunReportSchema", () => {
       unprojectedFolders: [],
       measured: [{ clause: CLASS_SYNTAX, file: "src/a.ts" }],
     };
+
     const parsed = embeddedRunReportSchema.safeParse(report);
 
     expect(parsed).toEqual({ success: true, data: report });
@@ -438,6 +444,7 @@ describe("embeddedRunReportSchema", () => {
       unprojectedFolders: [],
       measured: [],
     };
+
     const parsed = embeddedRunReportSchema.safeParse(report);
 
     expect(parsed).toEqual({ success: true, data: report });

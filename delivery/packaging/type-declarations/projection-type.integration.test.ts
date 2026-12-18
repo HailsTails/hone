@@ -101,38 +101,15 @@ import slice from "./hone.eslint.mjs";
 export default defineConfig([...root, ...slice, { files: ["**/*.ts"], rules: {} }]);
 `;
 
-const MISUSE = `import hone from "./hone.eslint.mjs";
-
-export const first: string = hone[0];
-
-export const count: string = hone.length;
-`;
-
-const ESLINT_PACKAGE = "eslint";
-
-const PLUGIN_USE = `import type { ESLint, Linter } from "${ESLINT_PACKAGE}";
-import hone from "${PLUGIN_SPECIFIER}";
-
-export const plugin: ESLint.Plugin = hone;
-
-export const configs: Linter.Config[] = [{ plugins: { hone } }];
-`;
-
-const PLUGIN_USED_AS_A_STRING = `import hone from "${PLUGIN_SPECIFIER}";
-
-export const name: string = hone;
-`;
-
 describe("the TypeScript a projection's declaration is compiled with", () => {
   it("is TypeScript 6", async () => {
     const parse = await loadParsePort({
       peers: defaultTypeScriptPeers({ installRoot: INSTALL_ROOT, installForm: "source" }),
     });
 
-    expect(parse).toMatchObject({
-      outcome: "ok",
-      value: { syntaxApi: { version: expect.stringMatching(/^6\./) } },
-    });
+    assert(parse.outcome === "ok");
+
+    expect(parse.value.syntaxApi.version).toMatch(/^6\./);
   });
 });
 
@@ -326,6 +303,12 @@ describe.each(ESLINT_LINES)(
       });
 
       it("types the default export as an array of the configs Hone writes, so using it as a string names both ways it is not one", async () => {
+        const misuse = `import hone from "./hone.eslint.mjs";
+
+export const first: string = hone[0];
+
+export const count: string = hone.length;
+`;
         const boundary = await eslintBoundaryFor({ version });
         assert(boundary.outcome === "ok", "the ESLint line has a boundary");
         const plugin = await EMITTED_PLUGIN;
@@ -341,7 +324,7 @@ describe.each(ESLINT_LINES)(
           form: "typescript",
           texts: [
             { path: "package.json", text: CONSUMER_PACKAGE },
-            { path: "misuse.ts", text: MISUSE },
+            { path: "misuse.ts", text: misuse },
             { path: "hone.eslint.mjs", text: createRootProjection({ file: paths.old }) },
             {
               path: "packages/a/hone.eslint.mjs",
@@ -467,6 +450,14 @@ describe.each(ESLINT_LINES)(
       });
 
       it("takes the shipped plugin declaration as ESLint's plugin type, alone and in a flat config", async () => {
+        const eslintPackage = "eslint";
+        const pluginUse = `import type { ESLint, Linter } from "${eslintPackage}";
+import hone from "${PLUGIN_SPECIFIER}";
+
+export const plugin: ESLint.Plugin = hone;
+
+export const configs: Linter.Config[] = [{ plugins: { hone } }];
+`;
         const plugin = await EMITTED_PLUGIN;
         assert(plugin.outcome === "ok", "the plugin's declarations are emitted");
 
@@ -478,7 +469,7 @@ describe.each(ESLINT_LINES)(
           form: "typescript",
           texts: [
             { path: "package.json", text: CONSUMER_PACKAGE },
-            { path: "plugin-use.ts", text: PLUGIN_USE },
+            { path: "plugin-use.ts", text: pluginUse },
           ],
           packages: [
             { kind: "installed", name: "eslint", nodeModules: NODE_MODULES, folder },
@@ -494,6 +485,10 @@ describe.each(ESLINT_LINES)(
       });
 
       it("types the shipped plugin's default export as the plugin, not as any", async () => {
+        const pluginUsedAsAString = `import hone from "${PLUGIN_SPECIFIER}";
+
+export const name: string = hone;
+`;
         const plugin = await EMITTED_PLUGIN;
         assert(plugin.outcome === "ok", "the plugin's declarations are emitted");
 
@@ -505,7 +500,7 @@ describe.each(ESLINT_LINES)(
           form: "typescript",
           texts: [
             { path: "package.json", text: CONSUMER_PACKAGE },
-            { path: "plugin-misuse.ts", text: PLUGIN_USED_AS_A_STRING },
+            { path: "plugin-misuse.ts", text: pluginUsedAsAString },
           ],
           packages: [
             { kind: "installed", name: "eslint", nodeModules: NODE_MODULES, folder },
@@ -532,12 +527,6 @@ describe.each(ESLINT_LINES)(
   },
 );
 
-const TS_ROOT_CONFIG = `import { defineConfig } from "${CONFIG_API}";
-import hone from "./hone.eslint.js";
-
-export default defineConfig([...hone, { files: ["**/*.ts"], rules: {} }]);
-`;
-
 const TS_CHECKS_FILE = createChecksModuleText({
   kind: "ts",
   typedFiles: ["hone.eslint.ts", "hone.eslint.checks.ts"],
@@ -562,6 +551,11 @@ describe.each(ESLINT_LINES)(
   ({ folder }) => {
     describe.each(RESOLUTIONS)("under %s resolution", (resolution) => {
       it("compiles eslint.config.ts", async () => {
+        const tsRootConfig = `import { defineConfig } from "${CONFIG_API}";
+import hone from "./hone.eslint.js";
+
+export default defineConfig([...hone, { files: ["**/*.ts"], rules: {} }]);
+`;
         const plugin = await EMITTED_PLUGIN;
         assert(plugin.outcome === "ok", "the plugin's declarations are emitted");
         const old = createRepoPath("src/old.ts");
@@ -578,7 +572,7 @@ describe.each(ESLINT_LINES)(
             { path: "hone.eslint.ts", text: createTsRootProjection({ file: old.value }) },
             { path: "hone.eslint.checks.ts", text: TS_CHECKS_FILE },
             { path: "hone.eslint.checks.ts", text: TS_CHECKS_FILE },
-            { path: "eslint.config.ts", text: TS_ROOT_CONFIG },
+            { path: "eslint.config.ts", text: tsRootConfig },
           ],
           packages: [
             { kind: "installed", name: "eslint", nodeModules: NODE_MODULES, folder },

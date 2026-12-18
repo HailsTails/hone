@@ -13,48 +13,6 @@ import { createClauseAddress } from "../../domain/rule-set/create-clause-address
 import type { Selection } from "../../domain/settings/selection/selection.ts";
 import { headRecordsOf } from "./head-records.ts";
 
-const VERSION_ONE_CAUSAL_WHY_CHAIN: VersionOneWhyChain = {
-  whys: [
-    {
-      why: "Why does the audit refuse tracker ids in carve-out names?",
-      because:
-        "The audit's name matcher accepts only lowercase slugs, and tracker ids carry uppercase letters.",
-      evidence: "tools/audit/name-matcher.ts:14",
-    },
-    {
-      why: "Why does the name matcher accept only lowercase slugs?",
-      because:
-        "It was copied from the branch-name validator, which lowercases because git refs fold case on Windows.",
-      evidence: "tools/git/branch-name.ts:8",
-    },
-    {
-      why: "Why was the matcher copied from the branch-name validator?",
-      because:
-        "No shared slug type existed when the audit landed, so each tool wrote its own pattern.",
-      evidence: "PR #212, merged 2026-07-02",
-    },
-    {
-      why: "Why did no shared slug type exist when the audit landed?",
-      because:
-        "The values package that now holds RepoPath was split out two months after the audit.",
-      evidence: "packages/values/package.json:3",
-    },
-    {
-      why: "Why was the values package split out after the audit?",
-      because:
-        "The split waited on the monorepo move, which left older tools on their own patterns.",
-      evidence: "docs/decisions/0007-monorepo.md:21",
-    },
-  ],
-  rootCause:
-    "Older tools still carry patterns written before the monorepo move gave them shared value types.",
-  rootCheck:
-    "`git grep -n slugPattern tools/` today still returns tools/audit/name-matcher.ts:14 and no import from packages/values.",
-  readback:
-    "Older tools still carry pre-monorepo patterns, therefore the audit never adopted the shared slug type, therefore its matcher copied the branch-name validator's lowercase rule, therefore the audit refuses tracker ids in carve-out names.",
-  owner: "capture 01a0b421",
-};
-
 const RECORDS_FILE = "discipline-exceptions.json";
 
 const AUDIT = "walker" as const;
@@ -275,6 +233,28 @@ describe("headRecordsOf", () => {
   });
 
   it("pairs a clause-wide carve-out with no entry, since version 2 holds none of it", () => {
+    const versionOneCausalWhyChain: VersionOneWhyChain = {
+      whys: [
+        { why: "Why allow loops?", because: "The code is generated.", evidence: "src/client.ts:1" },
+        { why: "Why generate it?", because: "It follows the API.", evidence: "schemas/api.json:1" },
+        {
+          why: "Why follow the API?",
+          because: "The generator supports the API.",
+          evidence: "tools/build.ts:5",
+        },
+        {
+          why: "Why does the tool support the API?",
+          because: "We use its defaults.",
+          evidence: "tools/build.ts:9",
+        },
+        { why: "Why defaults?", because: "No template was set.", evidence: "tools/build.ts:10" },
+      ],
+      rootCause: "No template was set.",
+      rootCheck: "The build uses the default client template at tools/build.ts:10.",
+      readback:
+        "No template was set, therefore the generator uses defaults, therefore the client follows the API, therefore we allow loops in generated files.",
+      owner: "client team",
+    };
     const loops = createClauseAddress("CD-15#loops");
     assert(loops.outcome === "ok");
     const recordsFile = createRepoPath(RECORDS_FILE);
@@ -290,7 +270,7 @@ describe("headRecordsOf", () => {
             kind: "clause-wide-carve-out",
             clause: "CD-15#loops",
             reason: "generated",
-            whyChain: VERSION_ONE_CAUSAL_WHY_CHAIN,
+            whyChain: versionOneCausalWhyChain,
           },
         },
       ],
@@ -306,7 +286,7 @@ describe("headRecordsOf", () => {
             clause: loops.value,
             mechanism: AUDIT,
             reason: "generated",
-            whyChain: VERSION_ONE_CAUSAL_WHY_CHAIN,
+            whyChain: versionOneCausalWhyChain,
           },
         },
       ],

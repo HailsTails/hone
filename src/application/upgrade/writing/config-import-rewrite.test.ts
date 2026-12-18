@@ -337,6 +337,11 @@ describe("projectionImportingOf", () => {
       importing: "imports",
     },
     {
+      name: "a projection import with mismatched quotes",
+      text: `import projection from "./disciplines.eslint.mjs';`,
+      importing: "does-not-import",
+    },
+    {
       name: "a dynamic import of the projection",
       text: 'const projection = await import("./disciplines.eslint.mjs");\n',
       importing: "does-not-import",

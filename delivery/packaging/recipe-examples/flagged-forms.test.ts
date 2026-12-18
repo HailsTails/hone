@@ -117,7 +117,11 @@ describe("createFlaggedFormsPort", () => {
       ],
     });
 
-    expect(run).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ bindings: [newest] }));
+    const [call] = run.mock.calls;
+    assert.isDefined(call);
+
+    expect(run).toHaveBeenCalledTimes(1);
+    expect(call[0].bindings).toEqual([newest]);
   });
 
   it("runs the walker over the block written beside the repository root", async () => {

@@ -75,6 +75,19 @@ const CATALOGUE_LISTINGS = [
   ],
 ] as const satisfies readonly DirectoryEntry[][];
 
+const createCatalogueRead = () =>
+  vi
+    .fn<FileTextPort["read"]>()
+    .mockReturnValueOnce({ outcome: "ok", value: NAMES_TEXT })
+    .mockReturnValueOnce({ outcome: "ok", value: MAKES_A_NEW_VALUE_PAGE_TEXT })
+    .mockReturnValueOnce({ outcome: "ok", value: MAKES_A_NEW_VALUE_FACTS_TEXT })
+    .mockReturnValueOnce({ outcome: "ok", value: NO_HIDDEN_EFFECTS_PAGE_TEXT })
+    .mockReturnValueOnce({ outcome: "ok", value: NO_HIDDEN_EFFECTS_FACTS_TEXT })
+    .mockReturnValueOnce({ outcome: "ok", value: REBINDING_PAGE_TEXT })
+    .mockReturnValueOnce({ outcome: "ok", value: REBINDING_FACTS_TEXT })
+    .mockReturnValueOnce({ outcome: "ok", value: PARAMETER_REASSIGNMENT_PAGE_TEXT })
+    .mockReturnValueOnce({ outcome: "ok", value: PARAMETER_REASSIGNMENT_FACTS_TEXT });
+
 describe("readBoundCatalogue", () => {
   it("fails as a malformed catalogue, naming its rules folder, when no piece runs the clause of a check", () => {
     const installRoot = createAbsoluteRoot(INSTALL_ROOT);
@@ -85,17 +98,7 @@ describe("readBoundCatalogue", () => {
         .mockReturnValueOnce("present")
         .mockReturnValueOnce("present")
         .mockReturnValue("absent"),
-      read: vi
-        .fn<FileTextPort["read"]>()
-        .mockReturnValueOnce({ outcome: "ok", value: NAMES_TEXT })
-        .mockReturnValueOnce({ outcome: "ok", value: MAKES_A_NEW_VALUE_PAGE_TEXT })
-        .mockReturnValueOnce({ outcome: "ok", value: MAKES_A_NEW_VALUE_FACTS_TEXT })
-        .mockReturnValueOnce({ outcome: "ok", value: NO_HIDDEN_EFFECTS_PAGE_TEXT })
-        .mockReturnValueOnce({ outcome: "ok", value: NO_HIDDEN_EFFECTS_FACTS_TEXT })
-        .mockReturnValueOnce({ outcome: "ok", value: REBINDING_PAGE_TEXT })
-        .mockReturnValueOnce({ outcome: "ok", value: REBINDING_FACTS_TEXT })
-        .mockReturnValueOnce({ outcome: "ok", value: PARAMETER_REASSIGNMENT_PAGE_TEXT })
-        .mockReturnValueOnce({ outcome: "ok", value: PARAMETER_REASSIGNMENT_FACTS_TEXT }),
+      read: createCatalogueRead(),
       write: vi.fn<FileTextPort["write"]>(),
     };
     const directory: DirectoryPort = {
@@ -127,6 +130,55 @@ describe("readBoundCatalogue", () => {
       detail: "no piece runs the clause of rebinding#parameter-reassignment",
     });
   });
+
+  it("reports an unreadable piece at its own file when the catalogue names its check", () => {
+    const installRoot = createAbsoluteRoot(INSTALL_ROOT);
+    assert(installRoot.outcome === "ok");
+    const piece =
+      "/install/src/infrastructure/engines/walker/rebinding/parameter-reassignment/piece.json";
+    const fileText: FileTextPort = {
+      exists: vi
+        .fn<FileTextPort["exists"]>()
+        .mockReturnValueOnce("present")
+        .mockReturnValueOnce("present")
+        .mockReturnValueOnce("present")
+        .mockReturnValue("absent"),
+      read: createCatalogueRead().mockReturnValueOnce({
+        outcome: "failed",
+        error: { kind: "unreadable", path: piece, detail: "EACCES" },
+      }),
+      write: vi.fn<FileTextPort["write"]>(),
+    };
+    const directory: DirectoryPort = {
+      list: vi
+        .fn<DirectoryPort["list"]>()
+        .mockReturnValueOnce({ outcome: "ok", value: CATALOGUE_LISTINGS[0] })
+        .mockReturnValueOnce({ outcome: "ok", value: CATALOGUE_LISTINGS[1] })
+        .mockReturnValueOnce({ outcome: "ok", value: CATALOGUE_LISTINGS[2] })
+        .mockReturnValueOnce({ outcome: "ok", value: CATALOGUE_LISTINGS[3] })
+        .mockReturnValueOnce({ outcome: "ok", value: CATALOGUE_LISTINGS[4] })
+        .mockReturnValueOnce({ outcome: "ok", value: CATALOGUE_LISTINGS[5] }),
+      create: vi.fn<DirectoryPort["create"]>(),
+    };
+
+    const boundCatalogue = readBoundCatalogue({
+      fileText,
+      directory,
+      path: PATH,
+      ruleSetRoot: installRoot.value,
+      ruleSet: "hone",
+      installRoot: installRoot.value,
+      inheritedRecordKinds: INHERITED_RECORD_KINDS,
+    });
+
+    assert(boundCatalogue.outcome === "failed");
+    expect(boundCatalogue.error).toEqual({
+      kind: "file-unreadable",
+      path: piece,
+      detail: "rebinding#parameter-reassignment: EACCES",
+    });
+  });
+
   it("reports an unreadable catalogue in the team's own rules folder", () => {
     const team = createRuleSetName("team");
     assert(team.outcome === "ok");
@@ -174,10 +226,11 @@ describe("readBoundCatalogue", () => {
         detail: "EACCES",
       },
     });
-    expect(vi.mocked(fileText.exists).mock.calls).toEqual([
-      [{ path: "/repo/team-rules/rules" }],
-      [{ path: "/repo/team-rules/rules/version-one-names.json" }],
-    ]);
+    expect(fileText.exists).toHaveBeenCalledTimes(2);
+    expect(fileText.exists).toHaveBeenNthCalledWith(1, { path: "/repo/team-rules/rules" });
+    expect(fileText.exists).toHaveBeenNthCalledWith(2, {
+      path: "/repo/team-rules/rules/version-one-names.json",
+    });
     expect(fileText.read).not.toHaveBeenCalled();
   });
 

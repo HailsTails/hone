@@ -6,12 +6,10 @@ import {
   checkNamesOf,
 } from "../../../../../domain/language-layer/check-address-text.ts";
 import type { AbsolutePath } from "../../../../../domain/repository/absolute-path-types.ts";
-import type { RepoPath } from "../../../../../domain/repository/repo-path-types.ts";
-import { createRepoPath } from "../../../../../domain/repository/repo-path.ts";
+import { repoPathOf } from "../../../../../domain/repository/repo-path-of.ts";
 import type { CheckScope } from "../../../../../domain/rule-set/authored-rule-set-types.ts";
 import { bindCheck, type CheckBinding } from "../../../../../domain/runner/check-binding.ts";
 import type { AnsweredFile } from "../../../../../domain/runner/checks-run-report.ts";
-import { everyOk } from "../../../../../domain/settings/every-ok.ts";
 import { DEFAULT_TEST_FILES, type TestFiles } from "../../../../../domain/settings/test-files.ts";
 import { absolutePathSchema } from "../../../../content-files/absolute-path.ts";
 import { readBoundCatalogue } from "../../../../content-files/symptom-catalogues/bound-catalogue.ts";
@@ -21,9 +19,11 @@ import { createDefaultDirectoryPort } from "../../../../node/file-system/file-sy
 import { createDefaultFileTextPort } from "../../../../node/file-system/file-text-port.ts";
 import { createFreshDirectory } from "../../../../node/file-system/temporary-directory-port.ts";
 import { createDefaultPathPort } from "../../../../node/path-port.ts";
+import { eslintBoundary as eslint9 } from "../toolchain/eslint-9/eslint-9-boundary.ts";
 import { eslint9ToolchainModules } from "../toolchain/eslint-9/eslint-9-engine.ts";
+import { eslintBoundary as eslint10 } from "../toolchain/eslint-10/eslint-10-boundary.ts";
 import { resolvedConfigSchema } from "../toolchain/eslint-config-schema.ts";
-import type { EslintClass } from "../toolchain/eslint-instance.ts";
+import { createEslintOn, type EslintClass } from "../toolchain/eslint-instance.ts";
 import {
   defaultEslintToolchainPeers,
   type EslintToolchainModules,
@@ -61,23 +61,6 @@ const INSTALL_ROOT = absolutePathSchema.parse(
 );
 
 const ESLINT = "eslint" as const;
-
-const LEGACY = "src/legacy.ts";
-
-const WIDE = "src/wide.ts";
-
-const SKIPPING = "src/skipping.test.ts";
-
-const createVersionTwoAnswered = ([legacy, wide, skipping]: readonly [
-  RepoPath,
-  RepoPath,
-  RepoPath,
-]): readonly AnsweredFile[] => [
-  { ruleSet: "hone", symptom: "claimed-type", file: legacy },
-  { ruleSet: "hone", symptom: "rebinding", file: legacy },
-  { ruleSet: "hone", symptom: "positional-parameters", file: wide },
-  { ruleSet: "hone", symptom: "test-switched-off", check: "skipped-tests", file: skipping },
-];
 
 const catalogue = () =>
   readBoundCatalogue({
@@ -164,7 +147,8 @@ const resolveRules = async (request: {
     cwd: request.scratch,
     overrideConfigFile: path.join({ segments: [request.scratch, "version-two.eslint.mjs"] }),
   }).calculateConfigForFile(path.join({ segments: [request.scratch, request.file] }));
-  return resolvedConfigSchema.parse(resolved);
+  const config = resolvedConfigSchema.nonoptional().parse(resolved);
+  return config.rules;
 };
 
 const lintSource = async (request: {
@@ -173,10 +157,16 @@ const lintSource = async (request: {
   readonly file: string;
 }) => {
   const Eslint = await eslintClassOn({ line: request.line });
-  return new Eslint({
-    cwd: request.scratch,
-    overrideConfigFile: path.join({ segments: [request.scratch, "adopter.eslint.mjs"] }),
-  }).lintText(LINTED_SOURCE, {
+  const boundaries = { "eslint-9": eslint9, "eslint-10": eslint10 };
+  const createEslint = createEslintOn({ eslintClass: Eslint, boundary: boundaries[request.line] });
+  const eslint = createEslint({
+    options: {
+      cwd: request.scratch,
+      overrideConfigFile: path.join({ segments: [request.scratch, "adopter.eslint.mjs"] }),
+    },
+  });
+  return eslint.lintText({
+    code: LINTED_SOURCE,
     filePath: path.join({ segments: [request.scratch, request.file] }),
   });
 };
@@ -188,22 +178,24 @@ describe.each(ESLINT_LINES)("the version 2 projection on %s", (line) => {
       file: "src/legacy.ts",
       act: resolveRules,
       expected: {
-        rules: {
-          "hone/claimed-type#non-null-assertions": [
-            0,
-            {
-              selector: "TSNonNullExpression",
-              message: expect.any(String),
-            },
-            {
-              selector: "[definite=true]",
-              message: expect.any(String),
-            },
-          ],
-          "hone/rebinding#parameter-reassignment": [0, { props: false }],
-          "hone/positional-parameters#parameter-count": [2, { max: 2, countVoidThis: true }],
-          "hone/test-switched-off#skipped-tests": [2],
-        },
+        "hone/claimed-type#non-null-assertions": [
+          0,
+          {
+            selector: "TSNonNullExpression",
+            message: expect.any(String),
+          },
+          {
+            selector: "[definite=true]",
+            message: expect.any(String),
+          },
+        ],
+        "hone/rebinding#parameter-reassignment": [0, { props: false }],
+        "hone/positional-parameters#parameter-count": [2, { max: 2, countVoidThis: true }],
+        "hone/test-switched-off#skipped-tests": [2],
+        "hone/test-switched-off#focused-tests": [2],
+        "hone/authored-class-or-this#class-keyword": [2],
+        "hone/authored-class-or-this#static-members-only": expect.any(Array),
+        "hone/name-off-its-casing#naming-convention": expect.any(Array),
       },
     },
     {
@@ -211,10 +203,14 @@ describe.each(ESLINT_LINES)("the version 2 projection on %s", (line) => {
       file: "src/skipping.test.ts",
       act: resolveRules,
       expected: {
-        rules: {
-          "hone/test-switched-off#skipped-tests": [0],
-          "hone/test-switched-off#focused-tests": [2],
-        },
+        "hone/test-switched-off#skipped-tests": [0],
+        "hone/test-switched-off#focused-tests": [2],
+        "hone/claimed-type#non-null-assertions": expect.any(Array),
+        "hone/rebinding#parameter-reassignment": [2, { props: false }],
+        "hone/positional-parameters#parameter-count": [2, { max: 2, countVoidThis: true }],
+        "hone/authored-class-or-this#class-keyword": [2],
+        "hone/authored-class-or-this#static-members-only": expect.any(Array),
+        "hone/name-off-its-casing#naming-convention": expect.any(Array),
       },
     },
     {
@@ -223,20 +219,27 @@ describe.each(ESLINT_LINES)("the version 2 projection on %s", (line) => {
       act: lintSource,
       expected: [
         {
+          filePath: expect.stringMatching(/src[/\\]kept\.ts$/u),
           messages: [
             {
               ruleId: "hone/test-switched-off#skipped-tests",
               line: 1,
+              column: 4,
+              messageId: "modifiedTest",
               message: "Test switched off: remove the skip so the test runs, or delete the test.",
             },
             {
               ruleId: "hone/claimed-type#non-null-assertions",
               line: 2,
+              column: 53,
+              messageId: "restrictedSyntax",
               message: expect.stringMatching(/^Claimed type: /u),
             },
             {
               ruleId: "hone/positional-parameters#parameter-count",
               line: 3,
+              column: 60,
+              messageId: "exceed",
               message:
                 "Positional parameters: Arrow function has too many parameters (3). Maximum allowed is 2.",
             },
@@ -266,11 +269,9 @@ describe.each(ESLINT_LINES)("the version 2 projection on %s", (line) => {
       assert(piece.outcome === "ok");
       return bindPiece({ address, piece: piece.value });
     };
-    const answeredPaths = everyOk({
-      entries: [LEGACY, WIDE, SKIPPING] as const,
-      resolve: createRepoPath,
-    });
-    assert(answeredPaths.outcome === "ok");
+    const legacy = repoPathOf("src/legacy.ts");
+    const wide = repoPathOf("src/wide.ts");
+    const skipping = repoPathOf("src/skipping.test.ts");
     const projected = createProjectedNamedChecks({
       checks: reading.value.catalogue.checks,
       bindings: [
@@ -288,7 +289,12 @@ describe.each(ESLINT_LINES)("the version 2 projection on %s", (line) => {
     const written = writeConfigurations({
       scratch,
       checks: projected.value,
-      answered: createVersionTwoAnswered(answeredPaths.value),
+      answered: [
+        { ruleSet: "hone", symptom: "claimed-type", file: legacy },
+        { ruleSet: "hone", symptom: "rebinding", file: legacy },
+        { ruleSet: "hone", symptom: "positional-parameters", file: wide },
+        { ruleSet: "hone", symptom: "test-switched-off", check: "skipped-tests", file: skipping },
+      ],
       testFiles: DEFAULT_TEST_FILES,
     });
 
@@ -300,15 +306,9 @@ describe.each(ESLINT_LINES)("the version 2 projection on %s", (line) => {
       { outcome: "ok", value: undefined },
       { outcome: "ok", value: undefined },
     ]);
-    expect(reported).toMatchObject(expected);
+    expect(reported).toEqual(expected);
   });
 });
-
-const SCOPED_TESTS = "hone/test-switched-off#skipped-tests";
-
-const SCOPED_UNIT_TESTS = "hone/test-switched-off#focused-tests";
-
-const SCOPED_PRODUCTION = "hone/authored-class-or-this#class-keyword";
 
 describe.each(ESLINT_LINES)("a scoped check's block on %s", (line) => {
   it.each([
@@ -378,12 +378,10 @@ describe.each(ESLINT_LINES)("a scoped check's block on %s", (line) => {
         { outcome: "ok", value: undefined },
         { outcome: "ok", value: undefined },
       ]);
-      expect(resolved).toMatchObject({
-        rules: {
-          [SCOPED_TESTS]: tests,
-          [SCOPED_UNIT_TESTS]: unitTests,
-          [SCOPED_PRODUCTION]: production,
-        },
+      expect(resolved).toEqual({
+        "hone/test-switched-off#skipped-tests": tests,
+        "hone/test-switched-off#focused-tests": unitTests,
+        "hone/authored-class-or-this#class-keyword": production,
       });
     },
   );

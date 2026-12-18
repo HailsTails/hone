@@ -322,21 +322,24 @@ describe("readVersionOneTeamLayout", () => {
       root,
     });
 
-    expect(layout).toMatchObject({
-      outcome: "ok",
-      value: {
-        clauses: [
-          {
-            clause: SCRATCH_CLAUSE,
-            pieces: [{ folder: "acme/mechanisms/audit/ACME-1", module: "scratch.ts" }],
-          },
-          {
-            clause: { ...SCRATCH_CLAUSE, clause: "draft-files" },
-            pieces: [{ folder: "acme/mechanisms/audit/ACME-1", module: "helpers/pattern.ts" }],
-          },
-        ],
-      },
-    });
+    assert(layout.outcome === "ok");
+    const [scratch, draft] = layout.value.clauses;
+    assert.isDefined(scratch);
+    assert.isDefined(draft);
+    const [scratchPiece] = scratch.pieces;
+    const [draftPiece] = draft.pieces;
+    assert.isDefined(scratchPiece);
+    assert.isDefined(draftPiece);
+
+    expect(layout.value.clauses).toHaveLength(2);
+    expect(scratch.clause).toEqual(SCRATCH_CLAUSE);
+    expect(scratch.pieces).toHaveLength(1);
+    expect(scratchPiece.folder).toBe("acme/mechanisms/audit/ACME-1");
+    expect(scratchPiece.module).toBe("scratch.ts");
+    expect(draft.clause).toEqual({ ...SCRATCH_CLAUSE, clause: "draft-files" });
+    expect(draft.pieces).toHaveLength(1);
+    expect(draftPiece.folder).toBe("acme/mechanisms/audit/ACME-1");
+    expect(draftPiece.module).toBe("helpers/pattern.ts");
   });
 
   it("refuses Oxlint as a version one piece mechanism", () => {
@@ -363,10 +366,9 @@ describe("readVersionOneTeamLayout", () => {
       root,
     });
 
-    expect(layout).toMatchObject({
-      outcome: "failed",
-      error: { path: "/repo/acme/mechanisms/audit/ACME-1/piece.json" },
-    });
+    assert(layout.outcome === "failed");
+
+    expect(layout.error).toHaveProperty("path", "/repo/acme/mechanisms/audit/ACME-1/piece.json");
   });
 
   it("refuses a piece whose settings name no module", () => {

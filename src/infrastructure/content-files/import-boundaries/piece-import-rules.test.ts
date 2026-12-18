@@ -5,13 +5,28 @@ import { createDisciplineId } from "../../../domain/rule-set/create-discipline-i
 import { createPathPort } from "../../node/path-port.ts";
 import {
   type PieceLocation,
+  importsIn,
   pieceFilesOf,
   pieceImportFindings,
   pieceImportRefusals,
 } from "./piece-import-rules.ts";
 
+it("keeps static, dynamic and type imports in source order", () => {
+  const text =
+    'import "a";\nconst loaded = import("b");\nexport type { Port } from "c";\nrequire(localModule);';
+
+  const imports = importsIn({ text });
+
+  expect(imports).toEqual([
+    { form: "value", specifier: "a" },
+    { form: "dynamic", specifier: "b" },
+    { form: "type-only", specifier: "c" },
+    { form: "dynamic", specifier: "localModule" },
+  ]);
+});
+
 const INSTALL_ROOT = "packages/hone";
-const PROBE_ROOT = "packages/hone/tests/probe-rule-set";
+
 const TEAM_ROOT = "tools/acme";
 const TEAM_PIECE_FOLDER = "tools/acme/engines/walker/scratch-file/scratch-files";
 
@@ -25,12 +40,6 @@ const path = createPathPort({ flavour: "posix", workingDirectory: () => "/repo" 
 const WALKER_PIECE = {
   file: "packages/hone/src/infrastructure/engines/walker/CD-14/class-syntax.ts",
   ruleSetRoot: INSTALL_ROOT,
-  mechanism: "walker" as const,
-};
-
-const TEAM_PIECE = {
-  file: `${TEAM_PIECE_FOLDER}/scratch-files.ts`,
-  ruleSetRoot: TEAM_ROOT,
   mechanism: "walker" as const,
 };
 
@@ -55,7 +64,7 @@ describe("pieceFilesOf", () => {
         "packages/hone/src/infrastructure/engines/walker/CD-14/class-syntax.test.ts",
         "packages/hone/src/infrastructure/engines/walker/CD-14/piece.json",
       ],
-      ruleSetRoots: [INSTALL_ROOT, PROBE_ROOT],
+      ruleSetRoots: [INSTALL_ROOT, "packages/hone/tests/probe-rule-set"],
       installRoot: INSTALL_ROOT,
     });
 
@@ -334,8 +343,15 @@ describe("pieceImportRefusals refuses", () => {
     assert(scratchFile.outcome === "ok");
     const scratchFiles = createCatalogueName("scratch-files");
     assert(scratchFiles.outcome === "ok");
+
     const refusals = refusalsOf({
-      piece: { ...TEAM_PIECE, symptom: scratchFile.value, check: scratchFiles.value },
+      piece: {
+        file: `${TEAM_PIECE_FOLDER}/scratch-files.ts`,
+        ruleSetRoot: TEAM_ROOT,
+        mechanism: "walker",
+        symptom: scratchFile.value,
+        check: scratchFiles.value,
+      },
       source:
         'import page from "../../../../rules/markdown/symptoms/scratch-file.md" with { type: "text" };\n',
     });

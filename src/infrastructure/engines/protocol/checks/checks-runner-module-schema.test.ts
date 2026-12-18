@@ -56,11 +56,13 @@ describe("the checks runner's ties to its module schema", () => {
   });
 
   it("holds the same slice problem, misnamed rule id and projected file as the types", () => {
-    expect([
+    const accepted = [
       isChecksSliceProblemSchemaEqual,
       isMisnamedRuleIdSchemaEqual,
       isProjectedFileSchemaEqual,
-    ]).toEqual([true, true, true]);
+    ];
+
+    expect(accepted).toEqual([true, true, true]);
   });
 });
 
@@ -73,24 +75,28 @@ const MISNAMED_SITE = {
 
 describe("misnamedRuleIdSchema", () => {
   it("accepts a version 1 id naming the version 2 ids to write, and an id naming no check", () => {
-    expect([
+    const accepted = [
       misnamedRuleIdSchema.safeParse({
         kind: "version-1-id",
         ...MISNAMED_SITE,
         replacedBy: ["hone/a#first", "hone/a#second"],
       }).success,
       misnamedRuleIdSchema.safeParse({ kind: "names-no-check", ...MISNAMED_SITE }).success,
-    ]).toEqual([true, true]);
+    ];
+
+    expect(accepted).toEqual([true, true]);
   });
 
   it("rejects a version 1 id that names no version 2 id to write", () => {
-    expect([
+    const accepted = [
       misnamedRuleIdSchema.safeParse({ kind: "version-1-id", ...MISNAMED_SITE, replacedBy: [] })
         .success,
       misnamedRuleIdSchema.safeParse({ kind: "version-1-id", ...MISNAMED_SITE }).success,
       misnamedRuleIdSchema.safeParse({ kind: "version-1-id", ...MISNAMED_SITE, replacedBy: [""] })
         .success,
-    ]).toEqual([false, false, false]);
+    ];
+
+    expect(accepted).toEqual([false, false, false]);
   });
 
   it("rejects an id naming no check that carries a version 2 id", () => {
@@ -113,6 +119,7 @@ describe("namedChecksRunnerModuleSchema", () => {
       conform: () => Promise.resolve(undefined),
       project: () => Promise.resolve(undefined),
     };
+
     const parsed = namedChecksRunnerModuleSchema.safeParse(module);
 
     expect(parsed.success).toBe(true);
@@ -233,6 +240,7 @@ describe("checksProjectResultSchema", () => {
         what: { thing: "eslint-config-roots", paths: ["packages/web"] },
       },
     };
+
     const parsed = checksProjectResultSchema.safeParse(notReady);
 
     expect(parsed.success).toBe(false);
@@ -288,6 +296,7 @@ describe("namedChecksRunResultSchema", () => {
         what: { thing: "eslint-config-roots", paths: ["packages/web"] },
       },
     };
+
     const parsed = namedChecksRunResultSchema.safeParse(failed);
 
     expect(parsed.success).toBe(false);
@@ -298,6 +307,7 @@ describe("namedChecksRunResultSchema", () => {
       ...REPORT,
       misnamedRuleIds: [{ ...REPORT.misnamedRuleIds[0], kind: "misspelt" }],
     };
+
     const parsed = namedChecksRunResultSchema.safeParse({ outcome: "ok", value: report });
 
     expect(parsed.success).toBe(false);
@@ -321,6 +331,7 @@ describe("namedChecksRunResultSchema", () => {
 
   it("rejects a report that leaves out the misnamed rule ids", () => {
     const { misnamedRuleIds: _left, ...withoutMisnamed } = REPORT;
+
     const parsed = namedChecksRunResultSchema.safeParse({ outcome: "ok", value: withoutMisnamed });
 
     expect(parsed.success).toBe(false);
@@ -328,6 +339,7 @@ describe("namedChecksRunResultSchema", () => {
 
   it("rejects a report that leaves out the slice problems", () => {
     const { slices: _left, ...withoutSlices } = REPORT;
+
     const parsed = namedChecksRunResultSchema.safeParse({ outcome: "ok", value: withoutSlices });
 
     expect(parsed.success).toBe(false);
@@ -338,6 +350,7 @@ describe("namedChecksRunResultSchema", () => {
       ...REPORT,
       slices: [{ file: "packages/web/hone.eslint.mjs", state: "stale" }],
     };
+
     const parsed = namedChecksRunResultSchema.safeParse({ outcome: "ok", value: report });
 
     expect(parsed.success).toBe(false);
@@ -363,6 +376,7 @@ describe("namedChecksRunResultSchema", () => {
       nestedConfigurations: ["pkg"],
       unprojectedFolders: [{ folder: "pkg/src", selectionFolder: "pkg" }],
     };
+
     const parsed = namedChecksRunResultSchema.safeParse({ outcome: "ok", value: report });
 
     const absolute = namedChecksRunResultSchema.safeParse({
@@ -397,10 +411,13 @@ describe("namedChecksRunResultSchema", () => {
       ...REPORT,
       slices: [{ file: "packages/web/hone.eslint.mjs", state: "nested-configuration" }],
     };
-    expect([
+
+    const accepted = [
       namedChecksRunResultSchema.safeParse({ outcome: "ok", value: notApplied }).success,
       namedChecksRunResultSchema.safeParse({ outcome: "ok", value: nested }).success,
-    ]).toEqual([false, false]);
+    ];
+
+    expect(accepted).toEqual([false, false]);
   });
 
   it("accepts a package file that is missing, out of date, or that nothing loads", () => {
@@ -425,6 +442,7 @@ describe("namedChecksRunResultSchema", () => {
         },
       ],
     };
+
     const parsed = namedChecksRunResultSchema.safeParse({ outcome: "ok", value: report });
 
     expect(parsed).toEqual({

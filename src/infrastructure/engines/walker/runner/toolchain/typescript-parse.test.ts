@@ -22,6 +22,7 @@ describe("the parse port loaded from the development install's typescript", () =
   it("parses the given source under the given file name", () => {
     assert(loadedParsePort.outcome === "ok");
     const port = loadedParsePort.value;
+
     const tree = port.parse({ fileName: "src/a.ts", source: TWO_STATEMENTS });
 
     expect({ fileName: tree.fileName, text: tree.text }).toEqual({

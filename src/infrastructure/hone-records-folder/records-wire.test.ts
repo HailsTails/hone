@@ -107,10 +107,13 @@ describe("the version 2 records forms", () => {
     });
 
     assert(!parsed.success);
-    const issue = parsed.error.issues.find(({ code }) => code === "unrecognized_keys");
+    const [missingAddress, issue] = parsed.error.issues;
+    assert.isDefined(missingAddress);
     assert.isDefined(issue);
     assert(issue.code === "unrecognized_keys");
 
+    expect(parsed.error.issues).toHaveLength(2);
+    expect(missingAddress.path).toEqual(["answers"]);
     expect(issue.keys).toEqual(["symptom"]);
     expect(issue.message).toBe("`symptom` is `answers` in version 2");
   });
@@ -125,10 +128,13 @@ describe("the version 2 records forms", () => {
     });
 
     assert(!parsed.success);
-    const issue = parsed.error.issues.find(({ code }) => code === "unrecognized_keys");
+    const [missingAddress, issue] = parsed.error.issues;
+    assert.isDefined(missingAddress);
     assert.isDefined(issue);
     assert(issue.code === "unrecognized_keys");
 
+    expect(parsed.error.issues).toHaveLength(2);
+    expect(missingAddress.path).toEqual(["answers"]);
     expect(issue.keys).toEqual(["symptom"]);
     expect(issue.message).toBe("`symptom` is `answers` in version 2");
   });
@@ -141,10 +147,13 @@ describe("the version 2 records forms", () => {
     });
 
     assert(!parsed.success);
-    const issue = parsed.error.issues.find(({ code }) => code === "unrecognized_keys");
+    const [missingAddress, issue] = parsed.error.issues;
+    assert.isDefined(missingAddress);
     assert.isDefined(issue);
     assert(issue.code === "unrecognized_keys");
 
+    expect(parsed.error.issues).toHaveLength(2);
+    expect(missingAddress.path).toEqual(["answers"]);
     expect(issue.keys).toEqual(["symptom"]);
     expect(issue.message).toBe("`symptom` is `answers` in version 2");
   });

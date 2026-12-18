@@ -369,6 +369,31 @@ const createConsoleLayout = (request: {
   ],
 });
 
+const createRefusedProof = (file: RepoPath) =>
+  vi.fn<UpgradeInput["proofOf"]>().mockResolvedValue({
+    outcome: "failed",
+    error: {
+      kind: "unplaceable-path",
+      file,
+      unrestored: [],
+      removedByVersionOne: [],
+    },
+  });
+
+const TEAM_PROJECTION_WRITES = [
+  [
+    {
+      written: [
+        "acme/rules/principles/repository-ready.md",
+        "acme/rules/principles/repository-ready.json",
+        "acme/rules/version-one-names.json",
+        "hone.eslint.d.mts",
+      ],
+      removed: ["acme/rules/ACME-1/discipline.json", "acme/version-two-names.json"],
+    },
+  ],
+];
+
 const EMPTY_PROOF: ProofCarriedOver = {
   written: [],
   replaced: [],
@@ -889,15 +914,7 @@ describe("runUpgrade", () => {
     const versionOneProjectionOf = vi
       .fn<UpgradePorts["versionOneProjectionOf"]>()
       .mockReturnValue({ inspect: vi.fn(), prepare: vi.fn(), mapImportsToVersionTwo: vi.fn() });
-    const proofOf = vi.fn<UpgradeInput["proofOf"]>().mockResolvedValue({
-      outcome: "failed",
-      error: {
-        kind: "unplaceable-path",
-        file: unplaced.value,
-        unrestored: [],
-        removedByVersionOne: [],
-      },
-    });
+    const proofOf = createRefusedProof(unplaced.value);
     await runUpgrade(
       createUpgradeInput({
         located: { repoRoot, installRoot },
@@ -945,15 +962,7 @@ describe("runUpgrade", () => {
     const unplaced = createRepoPath("a");
     assert(unplaced.outcome === "ok");
     const mapImportsToVersionTwo = vi.fn();
-    const proofOf = vi.fn<UpgradeInput["proofOf"]>().mockResolvedValue({
-      outcome: "failed",
-      error: {
-        kind: "unplaceable-path",
-        file: unplaced.value,
-        unrestored: [],
-        removedByVersionOne: [],
-      },
-    });
+    const proofOf = createRefusedProof(unplaced.value);
 
     await runUpgrade(
       createUpgradeInput({
@@ -1130,19 +1139,7 @@ describe("runUpgrade", () => {
     await sources.versionTwo({ written: [written.value] });
     const reached = vi.mocked(input.foundTreeReach).mock.calls;
 
-    expect(reached).toEqual([
-      [
-        {
-          written: [
-            "acme/rules/principles/repository-ready.md",
-            "acme/rules/principles/repository-ready.json",
-            "acme/rules/version-one-names.json",
-            "hone.eslint.d.mts",
-          ],
-          removed: ["acme/rules/ACME-1/discipline.json", "acme/version-two-names.json"],
-        },
-      ],
-    ]);
+    expect(reached).toEqual(TEAM_PROJECTION_WRITES);
   });
 
   it("hands the proof the records folder it is given", async () => {
@@ -1279,19 +1276,7 @@ describe("runUpgrade", () => {
     await proof.recordCommands.project({ written: [written.value] });
     const reached = vi.mocked(input.foundTreeReach).mock.calls;
 
-    expect(reached).toEqual([
-      [
-        {
-          written: [
-            "acme/rules/principles/repository-ready.md",
-            "acme/rules/principles/repository-ready.json",
-            "acme/rules/version-one-names.json",
-            "hone.eslint.d.mts",
-          ],
-          removed: ["acme/rules/ACME-1/discipline.json", "acme/version-two-names.json"],
-        },
-      ],
-    ]);
+    expect(reached).toEqual(TEAM_PROJECTION_WRITES);
   });
 
   it("hands the proof the settings file it was given, apart from the version 1 projection file", async () => {

@@ -33,18 +33,8 @@ const createFoundSearch = (path: string): ConfigFileSearch => ({ kind: "found", 
 
 const NO_CONFIG: ConfigFileSearch = { kind: "none" };
 
-const createQuery = (search: ConfigFileSearch): Pick<QueryInstance, "configFileOf"> => ({
+const createQuery = (search: ConfigFileSearch) => ({
   configFileOf: vi.fn<QueryInstance["configFileOf"]>().mockResolvedValue(search),
-});
-
-const createSequencedQuery = (request: {
-  readonly first: ConfigFileSearch;
-  readonly second: ConfigFileSearch;
-}): Pick<QueryInstance, "configFileOf"> => ({
-  configFileOf: vi
-    .fn<QueryInstance["configFileOf"]>()
-    .mockResolvedValueOnce(request.first)
-    .mockResolvedValueOnce(request.second),
 });
 
 const createJudge = (request: {
@@ -113,7 +103,7 @@ describe("scriptOptionJudge, what is not positively settled", () => {
 
       expect(judged).toEqual({ outcome: "ok", value: { kind: "weakens" } });
       expect({
-        configs: vi.mocked(query.configFileOf).mock.calls,
+        configs: query.configFileOf.mock.calls,
         ignores: ignoredByPatterns.mock.calls,
       }).toEqual({ configs: [], ignores: [] });
     },
@@ -153,7 +143,7 @@ describe("scriptOptionJudge, what is not positively settled", () => {
 
       expect(judged).toEqual({ outcome: "ok", value: { kind: "not-plain", reason } });
       expect({
-        configs: vi.mocked(query.configFileOf).mock.calls,
+        configs: query.configFileOf.mock.calls,
         ignores: ignoredByPatterns.mock.calls,
       }).toEqual({ configs: [], ignores: [] });
     },
@@ -226,7 +216,7 @@ describe("scriptOptionJudge, a config option", () => {
     });
 
     expect(judged).toEqual({ outcome: "ok", value: { kind: "weakens-nothing" } });
-    expect(vi.mocked(query.configFileOf).mock.calls).toEqual([[{ file: paths.nestedFile }]]);
+    expect(query.configFileOf.mock.calls).toEqual([[{ file: paths.nestedFile }]]);
   });
 
   it("weakens nothing when it names the root config by a path that climbs out of the script's folder", async () => {
@@ -257,10 +247,12 @@ describe("scriptOptionJudge, a config option", () => {
     assert(repoRoot.outcome === "ok");
     const paths = JUDGED_PATHS;
     assert(areRepoPaths(paths));
-    const query = createSequencedQuery({
-      first: createFoundSearch("/repo/eslint.config.mjs"),
-      second: createFoundSearch("/repo/packages/a/eslint.config.mjs"),
-    });
+    const query = {
+      configFileOf: vi
+        .fn<QueryInstance["configFileOf"]>()
+        .mockResolvedValueOnce(createFoundSearch("/repo/eslint.config.mjs"))
+        .mockResolvedValueOnce(createFoundSearch("/repo/packages/a/eslint.config.mjs")),
+    };
     const judge = createJudge({
       query,
       ignoredByPatterns: vi.fn<EslintPort["ignoredByPatterns"]>(),

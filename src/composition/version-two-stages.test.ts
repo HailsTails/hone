@@ -514,8 +514,6 @@ describe("createVersionTwoStages", () => {
     const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
     assert(roots.outcome === "ok");
     const [repoRoot, installRoot] = roots.value;
-    const settingsFile = createRepoPath("hone.config.json");
-    assert(settingsFile.outcome === "ok");
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const check = { name: "clock-sources", symptom: DATE_USED_DIRECTLY, engines: [WALKER] };
@@ -529,7 +527,7 @@ describe("createVersionTwoStages", () => {
       value: { run, project: async () => ({ outcome: "ok", value: [] }) },
     });
     const stages = createVersionTwoStages({
-      settingsFile: settingsFile.value,
+      settingsFile: repoPathOf("hone.config.json"),
       ports: { ...createVersionTwoPorts({ git: GIT_LISTING_NOTHING }), namedEngine: { load } },
       locations: { repoRoot, installRoot, moduleExtension: ".ts" },
     });
@@ -548,9 +546,9 @@ describe("createVersionTwoStages", () => {
     });
     const [first, ...otherRuns] = run.mock.calls;
     assert.isDefined(first);
-    const [handed] = first;
+    const [{ checks, files }] = first;
 
-    expect({ outcome, otherRuns, checks: handed.checks, files: handed.files }).toEqual({
+    expect({ outcome, otherRuns, checks, files }).toEqual({
       outcome: {
         outcome: "failed",
         error: {

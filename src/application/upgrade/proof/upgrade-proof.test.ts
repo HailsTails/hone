@@ -1922,17 +1922,9 @@ describe("upgradeProof", () => {
           versionOneProjectionsOf,
         });
 
-        const applied = apply.mock.calls;
-        const [projected] = versionOneProjectionsOf.mock.invocationCallOrder;
-        const [answerOrder] = answer.mock.invocationCallOrder;
-        assert.isDefined(projected);
-        assert.isDefined(answerOrder);
-        const projectedBeforeMeasuring = projected < answerOrder;
-
-        expect({ applied, projectedBeforeMeasuring }).toEqual({
-          applied: [[PATCHING_NOTHING]],
-          projectedBeforeMeasuring: true,
-        });
+        expect(apply.mock.calls).toEqual([[PATCHING_NOTHING]]);
+        expect(answer).toHaveBeenCalled();
+        expect(versionOneProjectionsOf).toHaveBeenCalledBefore(answer);
       });
     },
   );

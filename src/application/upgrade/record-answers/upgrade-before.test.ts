@@ -675,17 +675,10 @@ describe("createUpgradeBefore", () => {
     const parsedCall = parseExceptionEntries.mock.calls[0];
     assert.isDefined(parsedCall);
     const [parsed] = parsedCall;
-    const changedSinceCalls = vi.mocked(input.check.git.changedSince).mock.calls;
-    const textInBaseCalls = vi.mocked(input.check.git.textInBase).mock.calls;
-    const renamedSinceCalls = vi.mocked(input.check.git.renamedSince).mock.calls;
-    const observed = {
-      baseline: parsed.baseline,
-      askedGit: [changedSinceCalls, textInBaseCalls, renamedSinceCalls],
-    };
 
-    expect(observed).toEqual({
-      baseline: { measured: "no", base: { state: "not-given" } },
-      askedGit: [[], [], []],
-    });
+    expect(parsed.baseline).toEqual({ measured: "no", base: { state: "not-given" } });
+    expect(input.check.git.changedSince).not.toHaveBeenCalled();
+    expect(input.check.git.textInBase).not.toHaveBeenCalled();
+    expect(input.check.git.renamedSince).not.toHaveBeenCalled();
   });
 });

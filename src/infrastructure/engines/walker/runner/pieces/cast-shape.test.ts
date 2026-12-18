@@ -50,15 +50,20 @@ describe("assertions", () => {
 
     assert(assertion !== undefined);
 
-    expect(assertion).toMatchObject({ form });
-    expect(assertion.expression.getText(tree)).toBe("candidate");
-    expect(assertion.type.getText(tree)).toBe("Profile");
+    const expression = assertion.expression.getText(tree);
+    const type = assertion.type.getText(tree);
+
+    expect(assertion.form).toBe(form);
+    expect(expression).toBe("candidate");
+    expect(type).toBe("Profile");
   });
 
   it("reads nothing from a node that is not an assertion", () => {
     const { node } = located({ source: "parse(candidate);\n" });
 
-    expect(assertionOf({ node, syntaxApi: SYNTAX_API })).toBeUndefined();
+    const assertion = assertionOf({ node, syntaxApi: SYNTAX_API });
+
+    expect(assertion).toBeUndefined();
   });
 });
 
@@ -79,7 +84,9 @@ describe("any in an assertion's type", () => {
     const assertion = assertionOf({ node, syntaxApi: SYNTAX_API });
     assert(assertion !== undefined);
 
-    expect(anyBearingOf({ typeNode: assertion.type, syntaxApi: SYNTAX_API })).toBe(bearing);
+    const observed = anyBearingOf({ typeNode: assertion.type, syntaxApi: SYNTAX_API });
+
+    expect(observed).toBe(bearing);
   });
 });
 
@@ -228,7 +235,9 @@ describe("cast snippets", () => {
       true,
     );
 
-    expect(castSnippetAt({ sourceFile: tree, position: 0 })).toBe(
+    const snippet = castSnippetAt({ sourceFile: tree, position: 0 });
+
+    expect(snippet).toBe(
       "x as Row; yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy…",
     );
   });
@@ -260,7 +269,9 @@ describe("mapAssertionToUnknownOperand", () => {
 
     assert(operand !== undefined);
 
-    expect(operand.node.getText(tree)).toBe(half);
+    const text = operand.node.getText(tree);
+
+    expect(text).toBe(half);
   });
 
   it("gives nothing for a cast whose operand is not a widening to unknown", () => {

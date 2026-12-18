@@ -3,26 +3,26 @@ import { describe, expect, it } from "vitest";
 import { areRepoPaths, createRepoPaths } from "./repo-paths.ts";
 
 describe("areRepoPaths", () => {
-  it("holds when the check holds for every value", () => {
+  it("accepts settings and projection paths within the repository", () => {
     const texts = { settings: "hone.config.json", projection: "hone.eslint.mjs" } as const;
 
-    const held = areRepoPaths(texts);
+    const valid = areRepoPaths(texts);
 
-    expect(held).toBe(true);
+    expect(valid).toBe(true);
   });
 
-  it("fails when the check fails for one value", () => {
+  it("rejects an absolute projection path among repository paths", () => {
     const texts = { settings: "hone.config.json", outside: "/repo/hone.eslint.mjs" } as const;
 
-    const held = areRepoPaths(texts);
+    const valid = areRepoPaths(texts);
 
-    expect(held).toBe(false);
+    expect(valid).toBe(false);
   });
 
-  it("holds for no values", () => {
-    const held = areRepoPaths({});
+  it("accepts an empty group of paths", () => {
+    const valid = areRepoPaths({});
 
-    expect(held).toBe(true);
+    expect(valid).toBe(true);
   });
 });
 
@@ -34,7 +34,8 @@ describe("createRepoPaths", () => {
 
     expect(paths).toEqual({ outcome: "ok", value: files });
   });
-  it("lists the values the check fails for, in written order", () => {
+
+  it("lists absolute and escaping paths in written order", () => {
     const texts = { outside: "/a.ts", settings: "hone.config.json", parent: "../b.ts" } as const;
 
     const failing = createRepoPaths(texts);
