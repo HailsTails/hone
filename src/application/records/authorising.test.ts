@@ -93,7 +93,7 @@ const DEBT: UnboundRecordKind = {
   todaysFormat: "file-carve-out",
 };
 
-const CLAIMED_TYPE: Symptom = {
+const CLAIMED_TYPE = {
   ruleSet: TOOL_RULE_SET,
   name: "claimed-type",
   title: "Claimed type",
@@ -114,7 +114,7 @@ const CLAIMED_TYPE: Symptom = {
   breachUsuallySits: "at the producer",
   recipes: [],
   correctUses: [{ situation: "a schema proves the type", kind: AUTHORISED_LOCATION, binds: [] }],
-};
+} as const satisfies Symptom;
 
 const CAST_CHECK = {
   name: "cast-expressions",

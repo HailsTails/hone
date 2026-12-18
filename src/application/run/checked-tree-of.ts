@@ -71,12 +71,11 @@ export const readCheckedTree = (request: TreeRequest): Result<CheckedTreeReading
         exclusionOf({ path: trackedPath, excluded: nestedRepositories }) === "checked",
     )
     .filter((trackedPath) => presenceOf({ ...request, trackedPath }) === "present");
-  const [tracked, fixtureFiles] = (["checked", "fixture"] as const).map((place) =>
-    present.filter(
-      (trackedPath) =>
-        mapPathToFixturePlace({ path: trackedPath, fixtures: request.fixtures }) === place,
-    ),
+  const byPlace = Object.groupBy(present, (path) =>
+    mapPathToFixturePlace({ path, fixtures: request.fixtures }),
   );
+  const tracked = byPlace.checked ?? [];
+  const fixtureFiles = byPlace.fixture ?? [];
   const declaredConfigRoots = request.eslintConfigRoots.filter(
     (folder) => exclusionOf({ path: folder, excluded: nestedRepositories }) === "checked",
   );

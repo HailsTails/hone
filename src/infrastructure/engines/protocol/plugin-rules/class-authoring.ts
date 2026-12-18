@@ -96,7 +96,7 @@ const noClassAuthoring = siteRule({
         filename: context.filename,
         kind,
         declaration: declarationMode({ node }),
-        container: containerMode({ node: readNode(node.parent) }),
+        container: containerMode({ node: readNode(node["parent"]) }),
       });
       if (disposition === "allow") return;
       reportAtClassKeyword({ context, node });

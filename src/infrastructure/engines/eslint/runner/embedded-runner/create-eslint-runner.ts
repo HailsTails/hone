@@ -912,7 +912,7 @@ const addUnprojectedFolders = (request: {
   readonly report: Outcome<EslintRunReport>;
   readonly unprojectedFolders: EslintRunReport["unprojectedFolders"];
 }): Outcome<EslintRunReport> =>
-  request.report.outcome === "failed"
+  request.report.outcome === "failed" || request.unprojectedFolders === undefined
     ? request.report
     : {
         outcome: "ok",

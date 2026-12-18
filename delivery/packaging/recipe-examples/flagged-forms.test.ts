@@ -117,7 +117,11 @@ describe("createFlaggedFormsPort", () => {
       ],
     });
 
-    expect(run).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ bindings: [newest] }));
+    const [call] = run.mock.calls;
+    assert.isDefined(call);
+
+    expect(run).toHaveBeenCalledTimes(1);
+    expect(call[0].bindings).toEqual([newest]);
   });
 
   it("runs the walker over the block written beside the repository root", async () => {
@@ -193,7 +197,9 @@ describe("createFlaggedFormsPort", () => {
       check: "branch-in-a-test#test-body",
       bindings: [binding],
     });
-    const [[request]] = run.mock.calls;
+    const requestCall = run.mock.calls[0];
+    assert.isDefined(requestCall);
+    const [request] = requestCall;
     const changed = request.readChangedFiles();
 
     expect(changed).toEqual({ measured: "no", base: { state: "not-given" } });

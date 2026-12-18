@@ -702,7 +702,9 @@ describe("runVersionTwoRecordDebt, against a given base", () => {
       leave: [],
       projectCommand: PROJECT_COMMAND,
     });
-    const [[measured]] = vi.mocked(stages.touched).mock.calls;
+    const measuredCall = vi.mocked(stages.touched).mock.calls[0];
+    assert.isDefined(measuredCall);
+    const [measured] = measuredCall;
     const baseCalls = vi.mocked(stages.base).mock.calls;
     const readsCalls = vi.mocked(stages.reads).mock.calls;
     const renamedCalls = vi.mocked(stages.renamed).mock.calls;
@@ -839,7 +841,9 @@ describe("runVersionTwoPruneDebt, against a given base", () => {
       settingsText: { read: vi.fn<SettingsText["read"]>(), write: vi.fn<SettingsText["write"]>() },
       excludeEntriesEditor: { remove: vi.fn<ExcludeEntriesEditor["remove"]>() },
     });
-    const [[measured]] = vi.mocked(stages.touched).mock.calls;
+    const measuredCall = vi.mocked(stages.touched).mock.calls[0];
+    assert.isDefined(measuredCall);
+    const [measured] = measuredCall;
     const baseCalls = vi.mocked(stages.base).mock.calls;
     const readsCalls = vi.mocked(stages.reads).mock.calls;
 

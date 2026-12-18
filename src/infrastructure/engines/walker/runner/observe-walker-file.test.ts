@@ -1,6 +1,7 @@
 import { assert, describe, expect, it, vi } from "vitest";
 
 import type { Anchor } from "../../../../domain/finding/anchor.ts";
+import { repoPathOf } from "../../../../domain/repository/repo-path-of.ts";
 import { createRepoPath } from "../../../../domain/repository/repo-path.ts";
 import { createEdition } from "../../../../domain/rule-set/create-edition.ts";
 import { createRuleSetName } from "../../../../domain/rule-set/create-rule-set-name.ts";
@@ -19,6 +20,7 @@ import {
 import { defaultTypeScriptPeers, loadParsePort } from "./toolchain/typescript-toolchain.ts";
 
 const FILE = "src/example.tsx";
+const SOURCE_PATH = repoPathOf(FILE);
 const SOURCE = "{ { /* note */ } }\n";
 const { default: SYNTAX_API } = await defaultTypeScriptModules.typescript();
 const TREE = SYNTAX_API.createSourceFile(FILE, SOURCE, SYNTAX_API.ScriptTarget.Latest, true);
@@ -208,10 +210,9 @@ it("loads TypeScript 6 from the development install", async () => {
     }),
   });
 
-  expect(loaded).toMatchObject({
-    outcome: "ok",
-    value: { syntaxApi: { version: expect.stringMatching(/^6\./) } },
-  });
+  assert(loaded.outcome === "ok");
+
+  expect(loaded.value.syntaxApi.version).toMatch(/^6\./);
 });
 
 describe("observeWalkerFile", () => {
@@ -445,24 +446,27 @@ describe("observeWalkerFile", () => {
   });
 
   it("streams nested semantic observations once per piece, with comments deduplicated", () => {
-    const filePath = createRepoPath(FILE);
-    assert(filePath.outcome === "ok");
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
-    const readText = vi
-      .fn<WalkerFile["readText"]>()
-      .mockReturnValue({ outcome: "ok", value: SOURCE });
+    const readText: WalkerFile["readText"] = () => ({ outcome: "ok", value: SOURCE });
     const { observe, first, complete, third } = createSharedSourcePieces({
       edition: firstEdition.value,
     });
     const parse = parseFixture();
 
     observeWalkerFile({
-      file: { file: filePath.value, readText },
+      file: { file: SOURCE_PATH, readText },
       pieces: [first, complete, third],
       parse,
       escapes: [],
     });
+
+    const comment = {
+      pos: 4,
+      end: 14,
+      kind: SYNTAX_API.SyntaxKind.MultiLineCommentTrivia,
+      hasTrailingNewLine: false,
+    };
 
     expect(observe.mock.calls).toEqual([
       [{ piece: "first", phase: "readNode", node: TREE }],
@@ -471,20 +475,8 @@ describe("observeWalkerFile", () => {
       [{ piece: "third", phase: "readNode", node: OUTER_BLOCK }],
       [{ piece: "first", phase: "readNode", node: INNER_BLOCK }],
       [{ piece: "third", phase: "readNode", node: INNER_BLOCK }],
-      [
-        {
-          piece: "first",
-          phase: "readComment",
-          range: expect.objectContaining({ pos: 4, end: 14 }),
-        },
-      ],
-      [
-        {
-          piece: "third",
-          phase: "readComment",
-          range: expect.objectContaining({ pos: 4, end: 14 }),
-        },
-      ],
+      [{ piece: "first", phase: "readComment", range: comment }],
+      [{ piece: "third", phase: "readComment", range: comment }],
       [{ piece: "first", phase: "readNodeEnd", node: INNER_BLOCK }],
       [{ piece: "third", phase: "readNodeEnd", node: INNER_BLOCK }],
       [{ piece: "first", phase: "readNodeEnd", node: OUTER_BLOCK }],
@@ -656,7 +648,7 @@ describe("observeWalkerFile", () => {
       escapes: [],
     });
 
-    expect(entered).toHaveBeenCalledWith({ node: expect.objectContaining({ pos: 0 }) });
+    expect(entered).toHaveBeenCalledWith({ node: TREE });
     expect(observed.outcome).toBe("ok");
   });
 
@@ -1024,8 +1016,6 @@ describe("observeWalkerFile", () => {
   });
 
   it("gives every code-lines piece the same code lines of the parsed file and publishes their hits", () => {
-    const filePath = createRepoPath(FILE);
-    assert(filePath.outcome === "ok");
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const source = 'const a = "b";';
@@ -1051,12 +1041,10 @@ describe("observeWalkerFile", () => {
       bindings: [{ ...SECOND_CLAUSE, edition: firstEdition.value }],
       createFileCheck,
     });
-    const readText = vi
-      .fn<WalkerFile["readText"]>()
-      .mockReturnValue({ outcome: "ok", value: source });
+    const readText: WalkerFile["readText"] = () => ({ outcome: "ok", value: source });
 
     const observed = observeWalkerFile({
-      file: { file: filePath.value, readText },
+      file: { file: SOURCE_PATH, readText },
       pieces: [first, second],
       parse,
       escapes: [],
@@ -1078,8 +1066,10 @@ describe("observeWalkerFile", () => {
       [{ codeLines: [{ source, code: 'const a = " ";' }] }],
       [{ codeLines: [{ source, code: 'const a = " ";' }] }],
     ]);
-    const [[firstRequest], [secondRequest]] = mapCodeLinesToHits.mock.calls;
-    expect(secondRequest.codeLines).toBe(firstRequest.codeLines);
+    const [firstCall, secondCall] = mapCodeLinesToHits.mock.calls;
+    assert.isDefined(firstCall);
+    assert.isDefined(secondCall);
+    expect(secondCall[0].codeLines).toBe(firstCall[0].codeLines);
     expect(parse.children).not.toHaveBeenCalled();
   });
 
@@ -1280,13 +1270,10 @@ describe("observeWalkerFile", () => {
     });
   });
 
-  it("keeps JSDoc-only descendants outside semantic callbacks and supplies one-based anchors across CRLF", () => {
-    const filePath = createRepoPath(FILE);
-    assert(filePath.outcome === "ok");
+  it("supplies one-based anchors across CRLF", () => {
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const fixture = documentedSourceFixture();
-    const readNode = vi.fn<NonNullable<SourceObservers["readNode"]>>();
     const recordAnchor = vi.fn<(anchor: Anchor) => void>();
     const first = preparedPiece({
       modulePath: "first.ts",
@@ -1302,7 +1289,6 @@ describe("observeWalkerFile", () => {
           }) => {
             recordAnchor(createAnchor({ position: 40 }));
             return {
-              readNode,
               readHits: () => [],
             };
           },
@@ -1314,7 +1300,38 @@ describe("observeWalkerFile", () => {
       .mockReturnValue({ outcome: "ok", value: fixture.source });
 
     const observed = observeWalkerFile({
-      file: { file: filePath.value, readText },
+      file: { file: SOURCE_PATH, readText },
+      pieces: [first],
+      parse: fixture.parse,
+      escapes: [],
+    });
+
+    expect(observed.outcome).toBe("ok");
+    expect(recordAnchor.mock.calls).toEqual([[{ line: 2, column: 6 }]]);
+  });
+
+  it("keeps JSDoc-only descendants outside semantic callbacks", () => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    const fixture = documentedSourceFixture();
+    const readNode = vi.fn<NonNullable<SourceObservers["readNode"]>>();
+    const first = preparedPiece({
+      modulePath: "first.ts",
+      bindings: [{ ...FIRST_CLAUSE, edition: firstEdition.value }],
+      createFileCheck: () => ({
+        outcome: "ok",
+        value: {
+          kind: "syntax",
+          createObservers: () => ({ readNode, readHits: () => [] }),
+        },
+      }),
+    });
+    const readText = vi
+      .fn<WalkerFile["readText"]>()
+      .mockReturnValue({ outcome: "ok", value: fixture.source });
+
+    const observed = observeWalkerFile({
+      file: { file: SOURCE_PATH, readText },
       pieces: [first],
       parse: fixture.parse,
       escapes: [],
@@ -1329,7 +1346,6 @@ describe("observeWalkerFile", () => {
         inapplicable: [],
       },
     });
-    expect(recordAnchor.mock.calls).toEqual([[{ line: 2, column: 6 }]]);
     expect(readNode.mock.calls).toEqual([
       [{ node: fixture.tree }],
       [{ node: fixture.statement }],

@@ -766,7 +766,7 @@ describe("runVersionTwo", () => {
     readonly planned: string;
     readonly assessment: VersionTwoPlan["assessment"];
     readonly createExpected: (
-      records: RecordsReading["records"],
+      records: readonly [RecordsReading["records"][number]],
     ) => Partial<Extract<RunReport, { readonly judged: "counted-debt" }>>;
   }>([
     {
@@ -795,7 +795,9 @@ describe("runVersionTwo", () => {
       assert(paths.outcome === "ok");
       const [source, debtFile] = paths.value;
       const debt = createClaimedTypeDebt({ debtFile, sourceFile: source });
-      const expected = createExpected(debt.records);
+      const [placed] = debt.records;
+      assert.isDefined(placed);
+      const expected = createExpected([placed]);
       const stages = createStubStages({
         edition: firstEdition.value,
         records: vi

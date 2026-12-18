@@ -40,9 +40,9 @@ export const hitSchema = z
     file: repoPathSchema,
     anchor: anchorSchema,
     snippet: snippetSchema,
-    remedy: remedySchema.optional(),
-    specifics: reportedSpecificsSchema.optional(),
-    check: reportedCheckSchema.optional(),
+    remedy: remedySchema.exactOptional(),
+    specifics: reportedSpecificsSchema.exactOptional(),
+    check: reportedCheckSchema.exactOptional(),
   })
   .readonly();
 

@@ -8,7 +8,7 @@ const ruleVisitorSchema = z.record(
 export const pieceRuleSchema = z.looseObject({
   meta: z.looseObject({
     type: z.enum(["problem", "suggestion", "layout"]),
-    messages: z.record(z.string(), z.string()).optional(),
+    messages: z.record(z.string(), z.string()).exactOptional(),
   }),
   create: z.function({ input: [z.unknown()], output: ruleVisitorSchema }),
 });

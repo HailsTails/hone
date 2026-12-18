@@ -59,7 +59,7 @@ const exceptionsFileSchema = z.object({
         kind: z.literal("file-carve-out"),
         clause: z.string(),
         file: z.string(),
-        reason: z.string().optional(),
+        reason: z.string().exactOptional(),
         whyChain: z.unknown().optional(),
         provenance: z.unknown().optional(),
       }),
@@ -134,7 +134,7 @@ const recordedTextSchema = z
 const existingAuthorisationProvenanceSchema = z.strictObject({
   kind: z.literal("existing-authorisation"),
   source: recordedTextSchema,
-  decision: recordedTextSchema.optional(),
+  decision: recordedTextSchema.exactOptional(),
 });
 
 const inheritedDebtProvenanceSchema = z.strictObject({
@@ -160,19 +160,19 @@ const unjudgedWhyChainSchema = z.custom<UnjudgedWhyChain>((whyChain) => whyChain
 
 const reasonOnlyFields = {
   reason: recordedTextSchema,
-  whyChain: z.never().optional(),
-  provenance: z.never().optional(),
+  whyChain: z.never().exactOptional(),
+  provenance: z.never().exactOptional(),
 };
 
 const chainedAuthorisedLocationSchema = z.strictObject({
   ...authorisedLocationFields,
   whyChain: unjudgedWhyChainSchema,
-  provenance: existingAuthorisationProvenanceSchema.optional(),
+  provenance: existingAuthorisationProvenanceSchema.exactOptional(),
 });
 
 const importedAuthorisedLocationSchema = z.strictObject({
   ...authorisedLocationFields,
-  whyChain: z.never().optional(),
+  whyChain: z.never().exactOptional(),
   provenance: existingAuthorisationProvenanceSchema,
 });
 
@@ -185,25 +185,25 @@ const fileCarveOutFields = {
   kind: z.literal("file-carve-out"),
   clause: z.string(),
   file: z.string(),
-  reason: z.string().optional(),
+  reason: z.string().exactOptional(),
 };
 
 const chainedFileCarveOutSchema = z.strictObject({
   ...fileCarveOutFields,
   whyChain: unjudgedWhyChainSchema,
-  provenance: inheritedDebtProvenanceSchema.optional(),
+  provenance: inheritedDebtProvenanceSchema.exactOptional(),
 });
 
 const importedFileCarveOutSchema = z.strictObject({
   ...fileCarveOutFields,
-  whyChain: z.never().optional(),
+  whyChain: z.never().exactOptional(),
   provenance: inheritedDebtProvenanceSchema,
 });
 
 const plainFileCarveOutSchema = z.strictObject({
   ...fileCarveOutFields,
-  whyChain: z.never().optional(),
-  provenance: z.never().optional(),
+  whyChain: z.never().exactOptional(),
+  provenance: z.never().exactOptional(),
 });
 
 type FileEvidenceSchemas = {

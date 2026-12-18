@@ -335,7 +335,9 @@ describe("createPlannedProjection", () => {
 
     await plan({ settings, documents: [] });
 
-    const [[request]] = recordsReadingOf.mock.calls;
+    const requestCall = recordsReadingOf.mock.calls[0];
+    assert.isDefined(requestCall);
+    const [request] = requestCall;
     expect(request.content.catalogue.symptoms).toEqual([hone, team]);
   });
 });

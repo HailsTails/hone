@@ -38,11 +38,6 @@
     },
     {
       "answers": "value-outside-its-test#test-body",
-      "file": "delivery/install-proof/install-proof-plan.test.ts",
-      "findings": 2
-    },
-    {
-      "answers": "value-outside-its-test#test-body",
       "file": "delivery/install-proof/run-install-proof.test.ts",
       "findings": 6
     },
@@ -85,11 +80,6 @@
       "answers": "value-outside-its-test#test-body",
       "file": "delivery/packaging/type-declarations/eslint-plugin-type.test.ts",
       "findings": 1
-    },
-    {
-      "answers": "value-outside-its-test#test-body",
-      "file": "delivery/packaging/type-declarations/projection-type.integration.test.ts",
-      "findings": 4
     },
     {
       "answers": "value-outside-its-test#test-body",
@@ -175,11 +165,6 @@
       "answers": "value-outside-its-test#test-body",
       "file": "src/application/upgrade/record-commands/record-commands-upgrade.test.ts",
       "findings": 4
-    },
-    {
-      "answers": "value-outside-its-test#test-body",
-      "file": "src/application/upgrade/team-layout/team-layout-plan.test.ts",
-      "findings": 1
     },
     {
       "answers": "value-outside-its-test#test-body",
@@ -273,11 +258,6 @@
     },
     {
       "answers": "value-outside-its-test#test-body",
-      "file": "src/infrastructure/content-files/import-boundaries/piece-import-rules.test.ts",
-      "findings": 2
-    },
-    {
-      "answers": "value-outside-its-test#test-body",
       "file": "src/infrastructure/content-files/item-folders/item-document.test.ts",
       "findings": 1
     },
@@ -318,11 +298,6 @@
     },
     {
       "answers": "value-outside-its-test#test-body",
-      "file": "src/infrastructure/content-files/symptom-catalogues/bound-catalogue.test.ts",
-      "findings": 11
-    },
-    {
-      "answers": "value-outside-its-test#test-body",
       "file": "src/infrastructure/content-files/symptom-catalogues/symptom-catalogue.integration.test.ts",
       "findings": 1
     },
@@ -350,11 +325,6 @@
       "answers": "value-outside-its-test#test-body",
       "file": "src/infrastructure/discipline-exceptions-folder/exceptions-text.test.ts",
       "findings": 6
-    },
-    {
-      "answers": "value-outside-its-test#test-body",
-      "file": "src/infrastructure/discipline-exceptions-folder/head-records.test.ts",
-      "findings": 1
     },
     {
       "answers": "value-outside-its-test#test-body",
@@ -393,18 +363,8 @@
     },
     {
       "answers": "value-outside-its-test#test-body",
-      "file": "src/infrastructure/engines/eslint/runner/checks-runner/checks-runner.test.ts",
-      "findings": 7
-    },
-    {
-      "answers": "value-outside-its-test#test-body",
       "file": "src/infrastructure/engines/eslint/runner/config-roots/checks-nested-repositories.test.ts",
       "findings": 3
-    },
-    {
-      "answers": "value-outside-its-test#test-body",
-      "file": "src/infrastructure/engines/eslint/runner/config-roots/governing-config.test.ts",
-      "findings": 2
     },
     {
       "answers": "value-outside-its-test#test-body",
@@ -420,11 +380,6 @@
       "answers": "value-outside-its-test#test-body",
       "file": "src/infrastructure/engines/eslint/runner/conformance/eslint-conform.test.ts",
       "findings": 2
-    },
-    {
-      "answers": "value-outside-its-test#test-body",
-      "file": "src/infrastructure/engines/eslint/runner/embedded-runner/create-eslint-runner.test.ts",
-      "findings": 19
     },
     {
       "answers": "value-outside-its-test#test-body",
@@ -463,18 +418,8 @@
     },
     {
       "answers": "value-outside-its-test#test-body",
-      "file": "src/infrastructure/engines/eslint/runner/native-exceptions/script-option-effect.test.ts",
-      "findings": 1
-    },
-    {
-      "answers": "value-outside-its-test#test-body",
       "file": "src/infrastructure/engines/eslint/runner/native-exceptions/suppressions-scanner.test.ts",
       "findings": 4
-    },
-    {
-      "answers": "value-outside-its-test#test-body",
-      "file": "src/infrastructure/engines/eslint/runner/pieces/eslint-plugin-schema.test.ts",
-      "findings": 1
     },
     {
       "answers": "value-outside-its-test#test-body",
@@ -488,18 +433,8 @@
     },
     {
       "answers": "value-outside-its-test#test-body",
-      "file": "src/infrastructure/engines/eslint/runner/projection/projection-pair.integration.test.ts",
-      "findings": 7
-    },
-    {
-      "answers": "value-outside-its-test#test-body",
       "file": "src/infrastructure/engines/eslint/runner/projection/projection-text.test.ts",
       "findings": 4
-    },
-    {
-      "answers": "value-outside-its-test#test-body",
-      "file": "src/infrastructure/engines/eslint/runner/toolchain/eslint-config-schema.test.ts",
-      "findings": 2
     },
     {
       "answers": "value-outside-its-test#test-body",
@@ -510,11 +445,6 @@
       "answers": "value-outside-its-test#test-body",
       "file": "src/infrastructure/engines/eslint/runner/toolchain/eslint-instance.test.ts",
       "findings": 3
-    },
-    {
-      "answers": "value-outside-its-test#test-body",
-      "file": "src/infrastructure/engines/oxlint/runner/projection/observe.test.ts",
-      "findings": 4
     },
     {
       "answers": "value-outside-its-test#test-body",
@@ -553,11 +483,6 @@
     },
     {
       "answers": "value-outside-its-test#test-body",
-      "file": "src/infrastructure/engines/protocol/embedded/embedded-run-report-schema.test.ts",
-      "findings": 3
-    },
-    {
-      "answers": "value-outside-its-test#test-body",
       "file": "src/infrastructure/engines/protocol/engine-run/engine-run.test.ts",
       "findings": 1
     },
@@ -584,11 +509,6 @@
     {
       "answers": "value-outside-its-test#test-body",
       "file": "src/infrastructure/engines/protocol/plugin-rules/unread-parameter.test.ts",
-      "findings": 2
-    },
-    {
-      "answers": "value-outside-its-test#test-body",
-      "file": "src/infrastructure/engines/protocol/runner-module/runner-result-schema.test.ts",
       "findings": 2
     },
     {
@@ -630,16 +550,6 @@
       "answers": "value-outside-its-test#test-body",
       "file": "src/infrastructure/engines/walker/outside-import-past-a-boundary/import-or-require/import-boundaries.test.ts",
       "findings": 2
-    },
-    {
-      "answers": "value-outside-its-test#test-body",
-      "file": "src/infrastructure/engines/walker/runner/create-walker-runner.test.ts",
-      "findings": 4
-    },
-    {
-      "answers": "value-outside-its-test#test-body",
-      "file": "src/infrastructure/engines/walker/runner/observe-walker-file.test.ts",
-      "findings": 1
     },
     {
       "answers": "value-outside-its-test#test-body",
@@ -694,11 +604,6 @@
     {
       "answers": "value-outside-its-test#test-body",
       "file": "src/infrastructure/engines/walker/unit-without-a-running-test/companion-test-file/export-test-sibling.test.ts",
-      "findings": 1
-    },
-    {
-      "answers": "value-outside-its-test#test-body",
-      "file": "src/infrastructure/git/git-port.test.ts",
       "findings": 1
     },
     {

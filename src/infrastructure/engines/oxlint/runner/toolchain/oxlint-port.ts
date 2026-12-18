@@ -87,12 +87,13 @@ type OxlintRequest = Parameters<RunOxlint>[0];
 const runInWorkspace = (
   request: OxlintRequest & { readonly folder: AbsolutePath },
 ): Result<readonly OxlintSite[], RunnerFailure> => {
-  const files = request.sources.map(
-    ({ fileName }, index) => `sources/${index}/${fileName.split("/").at(-1)}`,
-  );
   const sources = new Map(
-    files.map((file, index) => [file, Buffer.from(request.sources[index].source)]),
+    request.sources.map(({ fileName, source }, index) => [
+      `sources/${index}/${fileName.split("/").at(-1)}`,
+      Buffer.from(source),
+    ]),
   );
+  const files = [...sources.keys()];
   const invocation = {
     cli: request.cli,
     folder: request.folder,

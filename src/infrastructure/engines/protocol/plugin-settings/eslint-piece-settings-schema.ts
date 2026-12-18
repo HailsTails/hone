@@ -25,9 +25,9 @@ const pluginNamespaceSchema = z.string().regex(/^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/
 const sharedSettings = {
   pluginNamespace: pluginNamespaceSchema,
   rule: z.string(),
-  authoredCheck: z.string().refine(isCheckAddressText).optional(),
-  options: ruleOptionsSchema.optional(),
-  optionsByEdition: optionsByEditionSchema.optional(),
+  authoredCheck: z.string().refine(isCheckAddressText).exactOptional(),
+  options: ruleOptionsSchema.exactOptional(),
+  optionsByEdition: optionsByEditionSchema.exactOptional(),
 };
 
 export const eslintModulePieceSettingsSchema = z.strictObject({

@@ -210,30 +210,17 @@ const createSkippingCheck = () =>
     },
   });
 
-const OLD_FILE_CHECK = { outcome: "ok", value: { kind: "code-lines", finish: () => [] } };
-
-const createPieceOnOldNames = (request: { readonly createFileCheck: unknown }) => ({
-  createCheck: () => ({
-    outcome: "ok",
-    value: {
-      createFileCheck: request.createFileCheck,
-      readHits: () => ({ outcome: "ok", value: [] }),
-    },
-  }),
-});
-
 it("loads TypeScript 6 from the development install", async () => {
   const loaded = await loadParsePort({
     peers: defaultTypeScriptPeers({
-      installRoot: `undefined/../../../../..`,
+      installRoot: `${import.meta.dirname}/../../../../..`,
       installForm: "source",
     }),
   });
 
-  expect(loaded).toMatchObject({
-    outcome: "ok",
-    value: { syntaxApi: { version: expect.stringMatching(/^6\./) } },
-  });
+  assert(loaded.outcome === "ok");
+
+  expect(loaded.value.syntaxApi.version).toMatch(/^6\./);
 });
 
 describe("createWalkerRunner run", () => {
@@ -454,12 +441,13 @@ describe("createWalkerRunner run", () => {
     expect(modules.load).toHaveBeenCalledExactlyOnceWith({
       path: "/install/mechanisms/audit/XX-1/shared.ts",
     });
-    expect(createCheck).toHaveBeenCalledExactlyOnceWith(
-      expect.objectContaining({
-        bindings: [firstClause, secondClause],
-        repository: expect.objectContaining({ files: [ALPHA, CONFIG] }),
-      }),
-    );
+    const [call] = createCheck.mock.calls;
+    assert.isDefined(call);
+    const [prepared] = call;
+
+    expect(createCheck).toHaveBeenCalledTimes(1);
+    expect(prepared.bindings).toEqual([firstClause, secondClause]);
+    expect(prepared.repository.files).toEqual([ALPHA, CONFIG]);
   });
 
   it("prepares each piece over the disk around the repository root", async () => {
@@ -499,11 +487,12 @@ describe("createWalkerRunner run", () => {
       bindings: [firstClause, secondClause],
     });
 
-    expect(createCheck).toHaveBeenCalledExactlyOnceWith(
-      expect.objectContaining({
-        repository: expect.objectContaining({ disk: expect.objectContaining({ root: "/repo" }) }),
-      }),
-    );
+    const [call] = createCheck.mock.calls;
+    assert.isDefined(call);
+    const [prepared] = call;
+
+    expect(createCheck).toHaveBeenCalledTimes(1);
+    expect(prepared.repository.disk.root).toEqual("/repo");
   });
 
   it("prepares each piece with the test files the run declares", async () => {
@@ -545,17 +534,16 @@ describe("createWalkerRunner run", () => {
       bindings: [firstClause],
     });
 
-    expect(createCheck).toHaveBeenCalledExactlyOnceWith(
-      expect.objectContaining({
-        repository: expect.objectContaining({
-          testFiles: {
-            suffixes: ["spec"],
-            folders: ["__tests__"],
-            integrationSuffixes: ["integration"],
-          },
-        }),
-      }),
-    );
+    const [call] = createCheck.mock.calls;
+    assert.isDefined(call);
+    const [prepared] = call;
+
+    expect(createCheck).toHaveBeenCalledTimes(1);
+    expect(prepared.repository.testFiles).toEqual({
+      suffixes: ["spec"],
+      folders: ["__tests__"],
+      integrationSuffixes: ["integration"],
+    });
   });
 
   it("hands each piece the run's read of the changed files, leaving it unread until a piece reads it", async () => {
@@ -587,9 +575,12 @@ describe("createWalkerRunner run", () => {
       bindings: [firstClause],
     });
 
-    expect(createCheck).toHaveBeenCalledExactlyOnceWith(
-      expect.objectContaining({ repository: expect.objectContaining({ readChangedFiles }) }),
-    );
+    const [call] = createCheck.mock.calls;
+    assert.isDefined(call);
+    const [prepared] = call;
+
+    expect(createCheck).toHaveBeenCalledTimes(1);
+    expect(prepared.repository.readChangedFiles).toBe(readChangedFiles);
     expect(readChangedFiles).not.toHaveBeenCalled();
   });
 
@@ -631,19 +622,17 @@ describe("createWalkerRunner run", () => {
       bindings: [reading, other],
     });
 
+    const [readingCall, otherCall] = createCheck.mock.calls;
+    assert.isDefined(readingCall);
+    assert.isDefined(otherCall);
+
     expect(report.outcome).toBe("ok");
-    expect(createCheck).toHaveBeenNthCalledWith(
-      1,
-      expect.objectContaining({ bindings: [reading], layers, uncheckedFiles: [proof], generated }),
-    );
-    expect(createCheck).toHaveBeenNthCalledWith(
-      2,
-      expect.not.objectContaining({ layers: expect.anything() }),
-    );
-    expect(createCheck).toHaveBeenNthCalledWith(
-      2,
-      expect.not.objectContaining({ generated: expect.anything() }),
-    );
+    expect(readingCall[0].bindings).toEqual([reading]);
+    expect(readingCall[0].layers).toEqual(layers);
+    expect(readingCall[0].uncheckedFiles).toEqual([proof]);
+    expect(readingCall[0].generated).toEqual(generated);
+    expect(otherCall[0]).not.toHaveProperty("layers");
+    expect(otherCall[0]).not.toHaveProperty("generated");
   });
 
   it("hands the run's declared fixture folders and unchecked files to a piece whose check reads fixtures, and none to one that does not", async () => {
@@ -679,19 +668,15 @@ describe("createWalkerRunner run", () => {
       bindings: [reading, other],
     });
 
+    const [readingCall, otherCall] = createCheck.mock.calls;
+    assert.isDefined(readingCall);
+    assert.isDefined(otherCall);
+
     expect(report.outcome).toBe("ok");
-    expect(createCheck).toHaveBeenNthCalledWith(
-      1,
-      expect.objectContaining({
-        bindings: [reading],
-        fixtures: ["testdata"],
-        uncheckedFiles: [orderFixture],
-      }),
-    );
-    expect(createCheck).toHaveBeenNthCalledWith(
-      2,
-      expect.not.objectContaining({ fixtures: expect.anything() }),
-    );
+    expect(readingCall[0].bindings).toEqual([reading]);
+    expect(readingCall[0].fixtures).toEqual(["testdata"]);
+    expect(readingCall[0].uncheckedFiles).toEqual([orderFixture]);
+    expect(otherCall[0]).not.toHaveProperty("fixtures");
   });
 
   it("is piece-invalid without loading anything when a clause's settings name a module outside its piece folder", async () => {
@@ -832,27 +817,23 @@ describe("createWalkerRunner run", () => {
     const [alpha, config] = paths.value;
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
+    const oldFileCheck = { outcome: "ok", value: { kind: "code-lines", finish: () => [] } };
+    const readHits = () => ({ outcome: "ok", value: [] });
+    const first = vi.fn().mockReturnValue(oldFileCheck);
+    const second = vi
+      .fn()
+      .mockReturnValueOnce({ outcome: "ok", value: { kind: "skipped" } })
+      .mockReturnValue(oldFileCheck);
+    const firstCheck = {
+      createCheck: () => ({ outcome: "ok", value: { createFileCheck: first, readHits } }),
+    };
+    const secondCheck = {
+      createCheck: () => ({ outcome: "ok", value: { createFileCheck: second, readHits } }),
+    };
     const load = vi
       .fn<ModuleLoaderPort["load"]>()
-      .mockResolvedValueOnce({
-        outcome: "ok",
-        value: {
-          check: createPieceOnOldNames({
-            createFileCheck: vi.fn().mockReturnValue(OLD_FILE_CHECK),
-          }),
-        },
-      })
-      .mockResolvedValueOnce({
-        outcome: "ok",
-        value: {
-          check: createPieceOnOldNames({
-            createFileCheck: vi
-              .fn()
-              .mockReturnValueOnce({ outcome: "ok", value: { kind: "skipped" } })
-              .mockReturnValue(OLD_FILE_CHECK),
-          }),
-        },
-      });
+      .mockResolvedValueOnce({ outcome: "ok", value: { check: firstCheck } })
+      .mockResolvedValueOnce({ outcome: "ok", value: { check: secondCheck } });
 
     const outcome = await runnerWith({
       fileText: fileTextOf({ read: vi.fn() }),
@@ -947,7 +928,7 @@ const NOTHING_HIT = {
 
 const runDirectiveRepository = (request: {
   readonly bindings: readonly CheckBinding[];
-  readonly paths: readonly RepoPath[];
+  readonly paths: readonly [RepoPath, RepoPath, RepoPath, RepoPath];
   readonly repoRoot: AbsolutePath;
   readonly installRoot: AbsolutePath;
 }) => {
@@ -980,11 +961,6 @@ const createDisable = (request: {
   ...request,
   reach: "one-check",
   extent: "lines",
-});
-
-const createFileWideDisable = (request: Parameters<typeof createDisable>[0]) => ({
-  ...createDisable(request),
-  extent: "to-end-of-file",
 });
 
 const BOTH_CLAUSES_ON_ALPHA_AND_BETA = [
@@ -1028,10 +1004,16 @@ describe("createWalkerRunner run, type directives a clause declares as its escap
       value: {
         ...NOTHING_HIT,
         nativeExceptions: [
-          createFileWideDisable({ check: FIRST, file: ALPHA, line: 1, text: `// ${NOCHECK}` }),
+          {
+            ...createDisable({ check: FIRST, file: ALPHA, line: 1, text: `// ${NOCHECK}` }),
+            extent: "to-end-of-file",
+          },
           createDisable({ check: FIRST, file: ALPHA, line: 2, text: `// ${EXPECTATION} legacy` }),
           createDisable({ check: FIRST, file: ALPHA, line: 4, text: `// ${IGNORE} reason (#42)` }),
-          createFileWideDisable({ check: FIRST, file: BETA, line: 1, text: `// ${NOCHECK}` }),
+          {
+            ...createDisable({ check: FIRST, file: BETA, line: 1, text: `// ${NOCHECK}` }),
+            extent: "to-end-of-file",
+          },
           createDisable({ check: FIRST, file: BETA, line: 2, text: `// ${EXPECTATION} legacy` }),
           createDisable({ check: FIRST, file: BETA, line: 4, text: `// ${IGNORE} reason (#42)` }),
         ],
@@ -1234,6 +1216,31 @@ describe("createWalkerRunner conform", () => {
     expect(read).not.toHaveBeenCalled();
   });
 
+  it("keeps repository hits for a different check out of a single case", async () => {
+    const config = createRepoPath(CONFIG);
+    assert(config.outcome === "ok");
+    const edition = createEdition("1");
+    assert(edition.outcome === "ok");
+    const binding = clauseFor({ address: FIRST, module: "shared.ts", edition: edition.value });
+    const runner = runnerWith({
+      fileText: fileTextOf({ read: vi.fn<FileTextPort["read"]>() }),
+      modules: modulesOf({ check: createFirstClauseLetKeywordPiece(config.value) }),
+    });
+    const example = {
+      name: "both lines",
+      fileName: config.value,
+      source: SOURCE,
+      expectedLines: [1, 2],
+    };
+
+    const conformance = await runner.conform({ binding, cases: [example] });
+
+    expect(conformance).toEqual({
+      outcome: "ok",
+      value: [{ caseName: "both lines", flaggedLines: [1, 2] }],
+    });
+  });
+
   it("prepares each case over a disk holding only that case's file under the case root", async () => {
     const configPath = createRepoPath(CONFIG);
     assert(configPath.outcome === "ok");
@@ -1254,11 +1261,12 @@ describe("createWalkerRunner conform", () => {
       cases: [{ name: "config", fileName: configPath.value, source: "{}", expectedLines: [] }],
     });
 
-    expect(createCheck).toHaveBeenCalledExactlyOnceWith(
-      expect.objectContaining({
-        repository: expect.objectContaining({ disk: expect.objectContaining({ root: CASE_ROOT }) }),
-      }),
-    );
+    const [call] = createCheck.mock.calls;
+    assert.isDefined(call);
+    const [prepared] = call;
+
+    expect(createCheck).toHaveBeenCalledTimes(1);
+    expect(prepared.repository.disk.root).toEqual(CASE_ROOT);
   });
 
   it("hands a case's declared layers to a piece that reads them", async () => {
@@ -1288,7 +1296,12 @@ describe("createWalkerRunner conform", () => {
       ],
     });
 
-    expect(createCheck).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ layers }));
+    const [call] = createCheck.mock.calls;
+    assert.isDefined(call);
+    const [prepared] = call;
+
+    expect(createCheck).toHaveBeenCalledTimes(1);
+    expect(prepared.layers).toEqual(layers);
   });
 
   it("hands a case the default fixture folder names when its piece reads fixtures", async () => {
@@ -1311,9 +1324,12 @@ describe("createWalkerRunner conform", () => {
       cases: [{ name: "config", fileName: configPath.value, source: "{}", expectedLines: [] }],
     });
 
-    expect(createCheck).toHaveBeenCalledExactlyOnceWith(
-      expect.objectContaining({ fixtures: ["fixtures", "__fixtures__", "test-fixtures"] }),
-    );
+    const [call] = createCheck.mock.calls;
+    assert.isDefined(call);
+    const [prepared] = call;
+
+    expect(createCheck).toHaveBeenCalledTimes(1);
+    expect(prepared.fixtures).toEqual(["fixtures", "__fixtures__", "test-fixtures"]);
   });
 
   it("prepares each case with the default test files, which count only .test files", async () => {
@@ -1336,17 +1352,16 @@ describe("createWalkerRunner conform", () => {
       cases: [{ name: "config", fileName: configPath.value, source: "{}", expectedLines: [] }],
     });
 
-    expect(createCheck).toHaveBeenCalledExactlyOnceWith(
-      expect.objectContaining({
-        repository: expect.objectContaining({
-          testFiles: {
-            suffixes: ["test", "spec"],
-            folders: [],
-            integrationSuffixes: ["integration"],
-          },
-        }),
-      }),
-    );
+    const [call] = createCheck.mock.calls;
+    assert.isDefined(call);
+    const [prepared] = call;
+
+    expect(createCheck).toHaveBeenCalledTimes(1);
+    expect(prepared.repository.testFiles).toEqual({
+      suffixes: ["test", "spec"],
+      folders: [],
+      integrationSuffixes: ["integration"],
+    });
   });
 
   it("prepares each case over a repository whose changed files are unavailable, since a case has no base revision", async () => {
@@ -1368,7 +1383,9 @@ describe("createWalkerRunner conform", () => {
       binding: firstClause,
       cases: [{ name: "config", fileName: configPath.value, source: "{}", expectedLines: [] }],
     });
-    const [[{ repository }]] = createCheck.mock.calls;
+    const [checkCall] = createCheck.mock.calls;
+    assert.isDefined(checkCall);
+    const [{ repository }] = checkCall;
     const changed = repository.readChangedFiles();
 
     expect(changed).toEqual({ measured: "no", base: { state: "not-given" } });
@@ -1404,11 +1421,12 @@ describe("createWalkerRunner conform", () => {
       cases: [{ name: "config", fileName: configPath.value, source: "{}", expectedLines: [] }],
     });
 
-    expect(createCheck).toHaveBeenCalledExactlyOnceWith(
-      expect.objectContaining({
-        bindings: [firstClause],
-        repository: expect.objectContaining({ files: [CONFIG] }),
-      }),
-    );
+    const [call] = createCheck.mock.calls;
+    assert.isDefined(call);
+    const [prepared] = call;
+
+    expect(createCheck).toHaveBeenCalledTimes(1);
+    expect(prepared.bindings).toEqual([firstClause]);
+    expect(prepared.repository.files).toEqual([CONFIG]);
   });
 });

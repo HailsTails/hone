@@ -292,6 +292,7 @@ describe("createRecordAnswers crediting a file carve-out with the findings it ex
     const srcA = createRepoPath("src/a.ts");
     assert(srcA.outcome === "ok");
     const files = createFileFixtures({ loops, testBody, file: srcA.value });
+    const { check, ...unidentified } = files.loopFinding;
 
     const recordAnswers = createRecordAnswers({
       records: [files.carveOut],
@@ -299,7 +300,7 @@ describe("createRecordAnswers crediting a file carve-out with the findings it ex
         ...NOTHING_GOVERNED,
         exempted: [
           {
-            finding: { ...files.loopFinding, mechanism: ESLINT, check: undefined },
+            finding: { ...unidentified, mechanism: ESLINT },
             by: [files.carveOut],
           },
         ],
@@ -328,6 +329,7 @@ describe("createRecordAnswers crediting a file carve-out with the findings it ex
     const srcA = createRepoPath("src/a.ts");
     assert(srcA.outcome === "ok");
     const files = createFileFixtures({ loops, testBody, file: srcA.value });
+    const { check, ...unidentified } = files.loopFinding;
 
     const carveOut: ExceptionRecord = { ...files.carveOut, clause: testBody };
 
@@ -337,7 +339,7 @@ describe("createRecordAnswers crediting a file carve-out with the findings it ex
         ...NOTHING_GOVERNED,
         exempted: [
           {
-            finding: { ...files.loopFinding, clause: testBody, check: undefined },
+            finding: { ...unidentified, clause: testBody },
             by: [carveOut],
           },
         ],
@@ -365,12 +367,12 @@ describe("createRecordAnswers crediting a file carve-out with the findings it ex
     const srcA = createRepoPath("src/a.ts");
     assert(srcA.outcome === "ok");
     const files = createFileFixtures({ loops, testBody, file: srcA.value });
+    const { check, ...unidentified } = files.loopFinding;
 
     const carveOut: ExceptionRecord = { ...files.carveOut, clause: testBody };
     const letFinding: Finding = {
-      ...files.loopFinding,
+      ...unidentified,
       clause: testBody,
-      check: undefined,
       remedy: { fix: "bind it once", form: "a-let" },
     };
 

@@ -73,7 +73,7 @@ const ruleIdsNamedBy = (request: {
   const named = request.value
     .split(RULE_VALUE_SEPARATORS)
     .map((part) => part.trim())
-    .map((part) => SURROUNDING_QUOTES.exec(part)?.groups?.inner ?? part);
+    .map((part) => SURROUNDING_QUOTES.exec(part)?.groups?.["inner"] ?? part);
   return request.selectedRuleIds.filter((ruleId) => named.includes(ruleId));
 };
 

@@ -17,14 +17,14 @@ import type { HeadRecord } from "../../../domain/records/upgrade/head-records.ts
 import type { UpgradeCatalogue } from "../../../domain/records/upgrade/version-one-clauses.ts";
 import type { RunReport } from "../../../domain/report/run-report.ts";
 import type { AbsolutePath } from "../../../domain/repository/absolute-path-types.ts";
-import { createAbsoluteRoot, isAbsolutePath } from "../../../domain/repository/absolute-path.ts";
+import { createAbsoluteRoot } from "../../../domain/repository/absolute-path.ts";
+import { areAbsolutePaths } from "../../../domain/repository/absolute-paths.ts";
 import type { RepoPath } from "../../../domain/repository/repo-path-types.ts";
 import { createRepoPath } from "../../../domain/repository/repo-path.ts";
 import type { ClauseAddress } from "../../../domain/rule-set/clause-address-types.ts";
 import { TOOL_RULE_SET } from "../../../domain/rule-set/clause-address.ts";
 import { createClauseAddress } from "../../../domain/rule-set/create-clause-address.ts";
 import { everyOk } from "../../../domain/settings/every-ok.ts";
-import { isEveryValue } from "../../../domain/settings/every-value.ts";
 import type { ConsumerSelectionFile } from "../../../domain/settings/selection/selection-file.ts";
 import type { EntryKindPort } from "../../ports/file-system/entry-kind-port.ts";
 import type { FileTextPort } from "../../ports/file-system/file-text-port.ts";
@@ -1181,7 +1181,7 @@ describe("upgradeProof", () => {
     const answered = createAnswered({ carveOut });
     const carriedOver = createCarriedOver({ loops });
     const paths = REMOVAL_PATHS;
-    assert(isEveryValue(paths, isAbsolutePath));
+    assert(areAbsolutePaths(paths));
     const apply = vi.fn<ProofEffects["apply"]>().mockReturnValueOnce(NOTHING_PATCHED);
     apply.mockReturnValueOnce(createAllWritten(paths));
     apply.mockReturnValueOnce(createVersionOneRemoved(paths));
@@ -1217,7 +1217,7 @@ describe("upgradeProof", () => {
     const carveOut = createCarveOut({ loops, file: carveOutFile });
     const answered = createAnswered({ carveOut });
     const paths = REMOVAL_PATHS;
-    assert(isEveryValue(paths, isAbsolutePath));
+    assert(areAbsolutePaths(paths));
     const handed = createRepoPath("config/hone.config.json");
     assert(handed.outcome === "ok");
     const join = joiningRecordsFolderFiles();
@@ -1275,7 +1275,7 @@ describe("upgradeProof", () => {
     const carveOut = createCarveOut({ loops, file: carveOutFile });
     const answered = createAnswered({ carveOut });
     const paths = REMOVAL_PATHS;
-    assert(isEveryValue(paths, isAbsolutePath));
+    assert(areAbsolutePaths(paths));
     const handed = createRepoPath("config/records");
     assert(handed.outcome === "ok");
     const join = joiningRecordsFolderFiles();
@@ -1390,7 +1390,7 @@ describe("upgradeProof", () => {
     assert(twoFiles.outcome === "ok");
     const [settingsFile, recordsFolder, versionTwoProjection, teamConfig] = twoFiles.value;
     const paths = REMOVAL_PATHS;
-    assert(isEveryValue(paths, isAbsolutePath));
+    assert(areAbsolutePaths(paths));
     const removed = createRepoPath("hone.eslint.ts");
     assert(removed.outcome === "ok");
     const eslintTs = createAbsoluteRoot("/repo/hone.eslint.ts");
@@ -1423,7 +1423,7 @@ describe("upgradeProof", () => {
     assert(twoFiles.outcome === "ok");
     const [settingsFile, recordsFolder, versionTwoProjection, teamConfig] = twoFiles.value;
     const paths = REMOVAL_PATHS;
-    assert(isEveryValue(paths, isAbsolutePath));
+    assert(areAbsolutePaths(paths));
     const removed = createRepoPath("hone.eslint.ts");
     assert(removed.outcome === "ok");
     const eslintTs = createAbsoluteRoot("/repo/hone.eslint.ts");
@@ -1456,7 +1456,7 @@ describe("upgradeProof", () => {
     const carveOut = createCarveOut({ loops, file: carveOutFile });
     const answered = createAnswered({ carveOut });
     const paths = REMOVAL_PATHS;
-    assert(isEveryValue(paths, isAbsolutePath));
+    assert(areAbsolutePaths(paths));
     const kindOf = kindsOfEveryPlannedFileNew();
     const read = vi.fn<FileTextPort["read"]>().mockReturnValue(CONFIG_READ);
 
@@ -1507,9 +1507,9 @@ describe("upgradeProof", () => {
     assert(twoFiles.outcome === "ok");
     const [settingsFile, recordsFolder, versionTwoProjection, teamConfig] = twoFiles.value;
     const paths = REMOVAL_PATHS;
-    assert(isEveryValue(paths, isAbsolutePath));
+    assert(areAbsolutePaths(paths));
     const team = TEAM_FILES;
-    assert(isEveryValue(team, isAbsolutePath));
+    assert(areAbsolutePaths(team));
     const { teamRuleFile, teamFolder } = team;
     const teamLayout = everyOk({ entries: TEAM_LAYOUT, resolve: createRepoPath });
     assert(teamLayout.outcome === "ok");
@@ -1544,9 +1544,9 @@ describe("upgradeProof", () => {
     assert(twoFiles.outcome === "ok");
     const [settingsFile, recordsFolder, versionTwoProjection, teamConfig] = twoFiles.value;
     const paths = REMOVAL_PATHS;
-    assert(isEveryValue(paths, isAbsolutePath));
+    assert(areAbsolutePaths(paths));
     const team = TEAM_FILES;
-    assert(isEveryValue(team, isAbsolutePath));
+    assert(areAbsolutePaths(team));
     const { teamRuleFile, teamFolder } = team;
     const teamLayout = everyOk({ entries: TEAM_LAYOUT, resolve: createRepoPath });
     assert(teamLayout.outcome === "ok");
@@ -1576,9 +1576,9 @@ describe("upgradeProof", () => {
     assert(twoFiles.outcome === "ok");
     const [settingsFile, recordsFolder, versionTwoProjection, teamConfig] = twoFiles.value;
     const paths = REMOVAL_PATHS;
-    assert(isEveryValue(paths, isAbsolutePath));
+    assert(areAbsolutePaths(paths));
     const team = TEAM_FILES;
-    assert(isEveryValue(team, isAbsolutePath));
+    assert(areAbsolutePaths(team));
     const { teamRuleFile, teamFolder } = team;
     const teamLayout = everyOk({ entries: TEAM_LAYOUT, resolve: createRepoPath });
     assert(teamLayout.outcome === "ok");
@@ -1618,7 +1618,7 @@ describe("upgradeProof", () => {
     const carveOut = createCarveOut({ loops, file: carveOutFile });
     const answered = createAnswered({ carveOut });
     const paths = REMOVAL_PATHS;
-    assert(isEveryValue(paths, isAbsolutePath));
+    assert(areAbsolutePaths(paths));
     const exists = vi.fn<FileTextPort["exists"]>().mockReturnValueOnce("present");
     const declarationRoot = createAbsoluteRoot("/repo/disciplines.eslint.d.mts");
     assert(declarationRoot.outcome === "ok");
@@ -1766,7 +1766,7 @@ describe("upgradeProof", () => {
         const carveOut = createCarveOut({ loops, file: carveOutFile });
         const { answered, before, error } = createScenario({ loops, carveOut });
         const paths = REFUSAL_PATHS;
-        assert(isEveryValue(paths, isAbsolutePath));
+        assert(areAbsolutePaths(paths));
         const apply = vi.fn<ProofEffects["apply"]>().mockReturnValueOnce(NOTHING_PATCHED);
         const versionOne = vi.fn<ProofRuns["versionOne"]>().mockResolvedValue(before);
         const versionTwo = vi.fn<ProofRuns["versionTwo"]>();
@@ -1825,7 +1825,7 @@ describe("upgradeProof", () => {
         const carveOut = createCarveOut({ loops, file: carveOutFile });
         const { answered, before } = createScenario({ loops, carveOut });
         const paths = REFUSAL_PATHS;
-        assert(isEveryValue(paths, isAbsolutePath));
+        assert(areAbsolutePaths(paths));
         const apply = vi.fn<ProofEffects["apply"]>().mockReturnValueOnce(NOTHING_PATCHED);
         const versionOne = vi.fn<ProofRuns["versionOne"]>().mockResolvedValue(before);
         const versionTwo = vi.fn<ProofRuns["versionTwo"]>();
@@ -1888,7 +1888,7 @@ describe("upgradeProof", () => {
         const carveOut = createCarveOut({ loops, file: carveOutFile });
         const { answered, before } = createScenario({ loops, carveOut });
         const paths = REFUSAL_PATHS;
-        assert(isEveryValue(paths, isAbsolutePath));
+        assert(areAbsolutePaths(paths));
         const apply = vi.fn<ProofEffects["apply"]>().mockReturnValueOnce(NOTHING_PATCHED);
         const versionOne = vi.fn<ProofRuns["versionOne"]>().mockResolvedValue(before);
         const versionTwo = vi.fn<ProofRuns["versionTwo"]>();
@@ -1922,14 +1922,9 @@ describe("upgradeProof", () => {
           versionOneProjectionsOf,
         });
 
-        const applied = apply.mock.calls;
-        const projectedBeforeMeasuring =
-          versionOneProjectionsOf.mock.invocationCallOrder[0] < answer.mock.invocationCallOrder[0];
-
-        expect({ applied, projectedBeforeMeasuring }).toEqual({
-          applied: [[PATCHING_NOTHING]],
-          projectedBeforeMeasuring: true,
-        });
+        expect(apply.mock.calls).toEqual([[PATCHING_NOTHING]]);
+        expect(answer).toHaveBeenCalled();
+        expect(versionOneProjectionsOf).toHaveBeenCalledBefore(answer);
       });
     },
   );
@@ -1971,7 +1966,7 @@ describe("upgradeProof", () => {
       const answered = createAnswered({ carveOut });
       const carriedOver = createCarriedOver({ loops });
       const paths = REMOVAL_PATHS;
-      assert(isEveryValue(paths, isAbsolutePath));
+      assert(areAbsolutePaths(paths));
       const versionTwo = vi.fn<ProofRuns["versionTwo"]>().mockResolvedValue(AFTER_RUN);
 
       const proven = await upgradeProof({
@@ -2031,7 +2026,7 @@ describe("upgradeProof", () => {
     const carveOut = createCarveOut({ loops, file: carveOutFile });
     const answered = createAnswered({ carveOut });
     const roots = { repo: REPO, settingsPath: SETTINGS_PATH } as const;
-    assert(isEveryValue(roots, isAbsolutePath));
+    assert(areAbsolutePaths(roots));
     const { repo, settingsPath } = roots;
     const kindOf = kindsOfExistingFirstFile();
     const apply = vi.fn<ProofEffects["apply"]>().mockReturnValueOnce(NOTHING_PATCHED);
@@ -2089,7 +2084,7 @@ describe("upgradeProof", () => {
     const carveOut = createCarveOut({ loops, file: carveOutFile });
     const answered = createAnswered({ carveOut });
     const paths = WRITTEN_PATHS;
-    assert(isEveryValue(paths, isAbsolutePath));
+    assert(areAbsolutePaths(paths));
     const apply = vi
       .fn<ProofEffects["apply"]>()
       .mockReturnValueOnce(NOTHING_PATCHED)
@@ -2143,7 +2138,7 @@ describe("upgradeProof", () => {
     assert(twoFiles.outcome === "ok");
     const [settingsFile, recordsFolder, versionTwoProjection, teamConfig] = twoFiles.value;
     const paths = REMOVAL_PATHS;
-    assert(isEveryValue(paths, isAbsolutePath));
+    assert(areAbsolutePaths(paths));
     const prunedFiles = everyOk({
       entries: ["hone-records/debt/loop-keyword.json", "src/gone.ts"] as const,
       resolve: createRepoPath,
@@ -2182,7 +2177,7 @@ describe("upgradeProof", () => {
     assert(twoFiles.outcome === "ok");
     const [settingsFile, recordsFolder, versionTwoProjection, teamConfig] = twoFiles.value;
     const paths = REMOVAL_PATHS;
-    assert(isEveryValue(paths, isAbsolutePath));
+    assert(areAbsolutePaths(paths));
     const prunedFiles = everyOk({
       entries: ["hone-records/debt/loop-keyword.json", "src/gone.ts"] as const,
       resolve: createRepoPath,
@@ -2217,7 +2212,7 @@ describe("upgradeProof", () => {
     const carveOut = createCarveOut({ loops, file: carveOutFile });
     const answered = createAnswered({ carveOut });
     const paths = WRITTEN_PATHS;
-    assert(isEveryValue(paths, isAbsolutePath));
+    assert(areAbsolutePaths(paths));
     const apply = vi
       .fn<ProofEffects["apply"]>()
       .mockReturnValueOnce(NOTHING_PATCHED)
@@ -2277,7 +2272,7 @@ describe("upgradeProof", () => {
     const carveOut = createCarveOut({ loops, file: carveOutFile });
     const answered = createAnswered({ carveOut });
     const paths = WRITTEN_PATHS;
-    assert(isEveryValue(paths, isAbsolutePath));
+    assert(areAbsolutePaths(paths));
     const request = { repoRoot: paths.repo, carveOut, testBody, layering, files };
     const repository = createVersionOneRepository(request);
     const undo = vi.fn<ProofEffects["undo"]>().mockReturnValue([]);
@@ -2334,7 +2329,7 @@ describe("upgradeProof", () => {
     const carveOut = createCarveOut({ loops, file: carveOutFile });
     const answered = createAnswered({ carveOut });
     const paths = WRITTEN_PATHS;
-    assert(isEveryValue(paths, isAbsolutePath));
+    assert(areAbsolutePaths(paths));
     const request = { repoRoot: paths.repo, carveOut, testBody, layering, files };
     const repository = createVersionOneRepository(request);
     const undo = vi.fn<ProofEffects["undo"]>().mockReturnValue([]);
@@ -2376,7 +2371,7 @@ describe("upgradeProof", () => {
     assert(twoFiles.outcome === "ok");
     const [settingsFile, recordsFolder, versionTwoProjection, teamConfig] = twoFiles.value;
     const paths = REMOVAL_PATHS;
-    assert(isEveryValue(paths, isAbsolutePath));
+    assert(areAbsolutePaths(paths));
     const { proofRequest } = createDirectiveUpgrade({
       clauses: { loops, testBody, layering },
       versionOne: { carveOutFile, record, folder, settings, projection },
@@ -2416,7 +2411,7 @@ describe("upgradeProof", () => {
     assert(twoFiles.outcome === "ok");
     const [settingsFile, recordsFolder, versionTwoProjection, teamConfig] = twoFiles.value;
     const paths = REMOVAL_PATHS;
-    assert(isEveryValue(paths, isAbsolutePath));
+    assert(areAbsolutePaths(paths));
     const { proofRequest, undo } = createDirectiveUpgrade({
       clauses: { loops, testBody, layering },
       versionOne: { carveOutFile, record, folder, settings, projection },
@@ -2498,7 +2493,7 @@ describe("upgradeProof", () => {
       const carveOut = createCarveOut({ loops, file: carveOutFile });
       const answered = createAnswered({ carveOut });
       const paths = REMOVAL_PATHS;
-      assert(isEveryValue(paths, isAbsolutePath));
+      assert(areAbsolutePaths(paths));
       const undo = vi.fn<ProofEffects["undo"]>();
 
       const proof = upgradeProof({
@@ -2553,7 +2548,7 @@ describe("upgradeProof", () => {
     assert(twoFiles.outcome === "ok");
     const [settingsFile, recordsFolder, versionTwoProjection, teamConfig] = twoFiles.value;
     const paths = REMOVAL_PATHS;
-    assert(isEveryValue(paths, isAbsolutePath));
+    assert(areAbsolutePaths(paths));
     const single = createAbsoluteRoot("/repo/discipline-exceptions.json");
     assert(single.outcome === "ok");
     const recordFile = createRepoPath("discipline-exceptions.json");
@@ -2593,7 +2588,7 @@ describe("upgradeProof", () => {
     assert(twoFiles.outcome === "ok");
     const [settingsFile, recordsFolder, versionTwoProjection, teamConfig] = twoFiles.value;
     const paths = REMOVAL_PATHS;
-    assert(isEveryValue(paths, isAbsolutePath));
+    assert(areAbsolutePaths(paths));
     const single = createAbsoluteRoot("/repo/discipline-exceptions.json");
     assert(single.outcome === "ok");
     const recordFile = createRepoPath("discipline-exceptions.json");
@@ -2742,7 +2737,7 @@ describe("upgradeProof", () => {
     const carveOut = createCarveOut({ loops, file: carveOutFile });
     const answered = createAnswered({ carveOut });
     const paths = WRITTEN_PATHS;
-    assert(isEveryValue(paths, isAbsolutePath));
+    assert(areAbsolutePaths(paths));
     const undo = vi
       .fn<ProofEffects["undo"]>()
       .mockReturnValueOnce([{ written: "file-created", path: paths.debtPath, detail: "EBUSY" }])
@@ -3077,7 +3072,7 @@ describe("upgradeProof", () => {
     const carveOut = createCarveOut({ loops, file: carveOutFile });
     const answered = createAnswered({ carveOut });
     const roots = { repo: REPO, settingsPath: SETTINGS_PATH } as const;
-    assert(isEveryValue(roots, isAbsolutePath));
+    assert(areAbsolutePaths(roots));
     const { repo, settingsPath } = roots;
 
     const proof = upgradeProof({
@@ -3133,7 +3128,7 @@ describe("upgradeProof", () => {
     const carveOut = createCarveOut({ loops, file: carveOutFile });
     const answered = createAnswered({ carveOut });
     const paths = WRITTEN_PATHS;
-    assert(isEveryValue(paths, isAbsolutePath));
+    assert(areAbsolutePaths(paths));
 
     const proof = upgradeProof({
       ...createVersionOneRepository({ repoRoot: paths.repo, carveOut, testBody, layering, files }),
@@ -3193,7 +3188,7 @@ describe("upgradeProof", () => {
     const answered = createAnswered({ carveOut });
     const carriedOver = createCarriedOver({ loops });
     const paths = REMOVAL_PATHS;
-    assert(isEveryValue(paths, isAbsolutePath));
+    assert(areAbsolutePaths(paths));
 
     const proof = upgradeProof({
       ...createVersionOneRepository({ repoRoot: paths.repo, carveOut, testBody, layering, files }),
@@ -3250,7 +3245,7 @@ describe("upgradeProof", () => {
     const carveOut = createCarveOut({ loops, file: carveOutFile });
     const answered = createAnswered({ carveOut });
     const paths = REMOVAL_PATHS;
-    assert(isEveryValue(paths, isAbsolutePath));
+    assert(areAbsolutePaths(paths));
     const exists = vi
       .fn<FileTextPort["exists"]>()
       .mockReturnValueOnce("absent")

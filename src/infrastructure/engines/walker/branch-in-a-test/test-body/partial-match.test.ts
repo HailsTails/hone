@@ -79,6 +79,7 @@ describe("findPartialMatchForm", () => {
       true,
     );
     const [statement] = sourceFile.statements;
+    assert.isDefined(statement);
     assert(syntaxApi.isExpressionStatement(statement));
 
     const found = findPartialMatchForm({ syntaxApi, node: statement.expression });

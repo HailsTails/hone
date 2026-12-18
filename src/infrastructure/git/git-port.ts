@@ -1,3 +1,5 @@
+import { z } from "zod";
+
 import type { GitCommitPort } from "../../application/ports/git-commit-port.ts";
 import type {
   BaseFileText,
@@ -303,27 +305,22 @@ const comparePushedTree = (request: PushRequest & { readonly head: string }): Gi
   return { outcome: "ok", value: { kind: "check" } };
 };
 
+const pushUpdatesSchema = z.array(
+  z
+    .tuple([z.string().min(1), commitSchema, z.string().min(1), commitSchema])
+    .transform(([localReference, localObject]) => ({ localReference, localObject })),
+);
+
 const resolvePushScope = (request: PushRequest): GitPrePushResult => {
   const rows = request.updates.split(/\r?\n/).filter((line) => line.length > 0);
   if (rows.length === 0) return { outcome: "ok", value: { kind: "no-updates" } };
-  const updates = rows.map((line) => line.split(" "));
-  if (
-    updates.some(
-      ([localReference, localObject, remoteReference, remoteObject, additionalField]) =>
-        !localReference ||
-        !remoteReference ||
-        localObject === undefined ||
-        remoteObject === undefined ||
-        additionalField !== undefined ||
-        !commitSchema.safeParse(localObject).success ||
-        !commitSchema.safeParse(remoteObject).success,
-    )
-  ) {
+  const updates = pushUpdatesSchema.safeParse(rows.map((line) => line.split(" ")));
+  if (!updates.success) {
     return refusedPush(
       "Cannot read Git's pre-push input. Run this check from the Git pre-push hook.",
     );
   }
-  const pushed = updates.filter(([, localObject]) => !ZERO_OBJECT.test(localObject));
+  const pushed = updates.data.filter(({ localObject }) => !ZERO_OBJECT.test(localObject));
   if (pushed.length === 0) return { outcome: "ok", value: { kind: "deletions-only" } };
   const resolved = runGitForOutput({
     ...request,
@@ -331,11 +328,11 @@ const resolvePushScope = (request: PushRequest): GitPrePushResult => {
   });
   if (resolved.outcome === "failed") return resolved;
   const head = resolved.value.stdout.trim();
-  const other = pushed.find(([, localObject]) => localObject !== head);
+  const other = pushed.find(({ localObject }) => localObject !== head);
   return other === undefined
     ? comparePushedTree({ ...request, head })
     : refusedPush(
-        `Cannot check the pushed ref ${other[0]} from the current HEAD. Check out the commit being pushed and run the push again.`,
+        `Cannot check the pushed ref ${other.localReference} from the current HEAD. Check out the commit being pushed and run the push again.`,
       );
 };
 
@@ -393,15 +390,15 @@ const listedRenamesOf = (request: {
   return {
     outcome: "ok",
     value: entries.flatMap(({ groups }): readonly ListedRename[] =>
-      groups?.pairedStatus !== undefined &&
-      RENAME_STATUS.test(groups.pairedStatus) &&
-      groups.from !== undefined &&
-      groups.to !== undefined
+      groups?.["pairedStatus"] !== undefined &&
+      RENAME_STATUS.test(groups["pairedStatus"]) &&
+      groups["from"] !== undefined &&
+      groups["to"] !== undefined
         ? [
             {
-              from: groups.from,
-              to: groups.to,
-              content: groups.pairedStatus === UNCHANGED_RENAME_STATUS ? "unchanged" : "edited",
+              from: groups["from"],
+              to: groups["to"],
+              content: groups["pairedStatus"] === UNCHANGED_RENAME_STATUS ? "unchanged" : "edited",
             },
           ]
         : [],
@@ -558,7 +555,7 @@ const PARENT_SEPARATOR = " ";
 const LINE_BREAK = "\n";
 
 const commitRecordOf = (request: { readonly entry: string }): CommitRecord => {
-  const [parents, ...messageLines] = request.entry.split(LINE_BREAK);
+  const [parents = "", ...messageLines] = request.entry.split(LINE_BREAK);
   return {
     parentCount: parents.split(PARENT_SEPARATOR).filter((parent) => parent.length > 0).length,
     message: messageLines.join(LINE_BREAK),

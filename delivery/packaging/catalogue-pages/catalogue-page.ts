@@ -48,18 +48,18 @@ type Rebasing = {
 
 const rebasedLink = (request: Rebasing & { readonly link: string }): string => {
   const parts = ONE_LINK.exec(request.link)?.groups;
-  if (parts?.target === undefined) {
+  if (parts?.["target"] === undefined) {
     return request.link;
   }
   const target = request.path.joinRepository({
-    segments: [request.path.repositoryDirectoryOf({ path: request.itemPath }), parts.target],
+    segments: [request.path.repositoryDirectoryOf({ path: request.itemPath }), parts["target"]],
   });
   const location = request.path.relative({
     from: request.path.repositoryDirectoryOf({ path: request.pagePath }),
     to: target,
   });
   return location.relation === "within-root"
-    ? `](${location.path}${parts.anchor ?? ""})`
+    ? `](${location.path}${parts["anchor"] ?? ""})`
     : request.link;
 };
 

@@ -33,8 +33,6 @@ const EXITED_WITH_LISTING = {
   stderr: "",
 } satisfies GitRun;
 
-const REPOSITORY_LOCATION = "GIT_DIR";
-
 const EXITED_EMPTY = { outcome: "exited", status: 0, stdout: "", stderr: "" } satisfies GitRun;
 
 const EXITED_NOT_A_REPOSITORY = {
@@ -115,6 +113,22 @@ describe("the pre-push Git boundary", () => {
     });
   });
 
+  it("refuses incomplete updates before looking up the pushed commit", () => {
+    const repoRoot = createAbsoluteRoot(REPO_ROOT);
+    assert(repoRoot.outcome === "ok");
+    const spawn = vi.fn<GitSpawn>();
+    const git = createGitPrePushPort({ spawn, ambientEnvironment: AMBIENT_ENVIRONMENT });
+    const updates = "refs/heads/topic";
+
+    const resolved = git.resolveScope({ repoRoot: repoRoot.value, remote: "origin", updates });
+
+    expect(resolved).toEqual({
+      outcome: "failed",
+      error: { detail: expect.stringContaining("pre-push input") },
+    });
+    expect(spawn).not.toHaveBeenCalled();
+  });
+
   it("passes ref deletions without looking up HEAD or the remote default branch", () => {
     const repoRoot = createAbsoluteRoot(REPO_ROOT);
     assert(repoRoot.outcome === "ok");
@@ -171,9 +185,12 @@ describe("the pre-push Git boundary", () => {
       outcome: "failed",
       error: { detail: expect.stringContaining('"src/hidden file.ts" assume-unchanged') },
     });
-    expect(spawn).toHaveBeenLastCalledWith(
-      expect.objectContaining({ arguments: ["-C", "/repo", "ls-files", "-v", "-z"] }),
-    );
+    expect(spawn).toHaveBeenLastCalledWith({
+      file: "git",
+      environment: { PATH: "/usr/bin", HOME: "/home/someone" },
+      maxBuffer: 268435456,
+      arguments: ["-C", "/repo", "ls-files", "-v", "-z"],
+    });
   });
 });
 
@@ -339,9 +356,12 @@ describe("createGitPort trackedPaths", () => {
 
     gitOver(spawn).trackedPaths({ repoRoot: repoRoot.value });
 
-    expect(spawn).toHaveBeenCalledWith(
-      expect.objectContaining({ file: "git", arguments: ["-C", "/repo", "ls-files", "-z"] }),
-    );
+    expect(spawn).toHaveBeenCalledWith({
+      file: "git",
+      environment: { PATH: "/usr/bin", HOME: "/home/someone" },
+      maxBuffer: 268435456,
+      arguments: ["-C", "/repo", "ls-files", "-z"],
+    });
   });
 
   it("hands git the ambient environment without any repository location variable", () => {
@@ -351,9 +371,12 @@ describe("createGitPort trackedPaths", () => {
 
     gitOver(spawn).trackedPaths({ repoRoot: repoRoot.value });
 
-    expect(spawn).toHaveBeenCalledWith(
-      expect.objectContaining({ environment: { PATH: "/usr/bin", HOME: "/home/someone" } }),
-    );
+    expect(spawn).toHaveBeenCalledWith({
+      file: "git",
+      environment: { PATH: "/usr/bin", HOME: "/home/someone" },
+      maxBuffer: 268435456,
+      arguments: ["-C", "/repo", "ls-files", "-z"],
+    });
   });
 
   it("splits NUL-separated output, with its trailing NUL, into unquoted paths", () => {
@@ -556,10 +579,9 @@ describe("createGitPort changedSince", () => {
       since: sinceCommit.value,
     });
 
-    expect(changedListing).toMatchObject({
-      outcome: "failed",
-      error: { kind: "git-failed", detail: "fatal: not a git repository" },
-    });
+    assert(changedListing.outcome === "failed");
+    expect(changedListing.error.kind).toBe("git-failed");
+    expect(changedListing.error.detail).toBe("fatal: not a git repository");
   });
 
   it("fails without returning a successful prefix when the untracked operation cannot complete", () => {
@@ -888,7 +910,10 @@ describe("createGitTreePort pathsAt", () => {
       listing: { outcome: "ok", value: ["c.ts", "src/a.ts"] },
       calls: [
         [
-          expect.objectContaining({
+          {
+            file: "git",
+            environment: { PATH: "/usr/bin", HOME: "/home/someone" },
+            maxBuffer: 268435456,
             arguments: [
               "-C",
               "/repo",
@@ -899,7 +924,7 @@ describe("createGitTreePort pathsAt", () => {
               "--end-of-options",
               "cccccccccccccccccccccccccccccccccccccccc",
             ],
-          }),
+          },
         ],
       ],
     });
@@ -918,11 +943,21 @@ describe("createGitTreePort pathsAt", () => {
       commit: commit.value,
     });
 
-    expect(treeSpawn).toHaveBeenCalledWith(
-      expect.objectContaining({
-        environment: expect.not.objectContaining({ [REPOSITORY_LOCATION]: expect.anything() }),
-      }),
-    );
+    expect(treeSpawn).toHaveBeenCalledWith({
+      file: "git",
+      environment: { PATH: "/usr/bin", HOME: "/home/someone" },
+      maxBuffer: 268435456,
+      arguments: [
+        "-C",
+        "/repo",
+        "ls-tree",
+        "-r",
+        "-z",
+        "--name-only",
+        "--end-of-options",
+        "cccccccccccccccccccccccccccccccccccccccc",
+      ],
+    });
   });
 
   it("returns git-failed carrying stderr when git cannot read the revision", () => {
@@ -967,12 +1002,12 @@ describe("createGitHistoryPort mergedTags", () => {
     }).mergedTags({ repoRoot: repoRoot.value, pattern: "v*" });
 
     expect(tags).toEqual({ outcome: "ok", value: ["v0.1.0-pre.1", "v0.1.0-pre.2"] });
-    expect(spawn).toHaveBeenCalledWith(
-      expect.objectContaining({
-        file: "git",
-        arguments: ["-C", "/repo", "tag", "--list", "--merged", "HEAD", "v*"],
-      }),
-    );
+    expect(spawn).toHaveBeenCalledWith({
+      file: "git",
+      environment: { PATH: "/usr/bin", HOME: "/home/someone" },
+      maxBuffer: 268435456,
+      arguments: ["-C", "/repo", "tag", "--list", "--merged", "HEAD", "v*"],
+    });
   });
 
   it("returns git-failed carrying stderr when git exits non-zero", () => {
@@ -1021,21 +1056,21 @@ describe("createGitHistoryPort commitsAfter", () => {
         { parentCount: 1, message: "feat: two (#2)\n\nBREAKING CHANGE: renamed" },
       ],
     });
-    expect(spawn).toHaveBeenCalledWith(
-      expect.objectContaining({
-        file: "git",
-        arguments: [
-          "-C",
-          "/repo",
-          "log",
-          "--reverse",
-          "-z",
-          "--format=%P%n%B",
-          "--end-of-options",
-          "v0.1.0-pre.3..HEAD",
-        ],
-      }),
-    );
+    expect(spawn).toHaveBeenCalledWith({
+      file: "git",
+      environment: { PATH: "/usr/bin", HOME: "/home/someone" },
+      maxBuffer: 268435456,
+      arguments: [
+        "-C",
+        "/repo",
+        "log",
+        "--reverse",
+        "-z",
+        "--format=%P%n%B",
+        "--end-of-options",
+        "v0.1.0-pre.3..HEAD",
+      ],
+    });
   });
 
   it("counts no parents for a root commit", () => {

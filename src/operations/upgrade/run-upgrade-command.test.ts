@@ -369,6 +369,31 @@ const createConsoleLayout = (request: {
   ],
 });
 
+const createRefusedProof = (file: RepoPath) =>
+  vi.fn<UpgradeInput["proofOf"]>().mockResolvedValue({
+    outcome: "failed",
+    error: {
+      kind: "unplaceable-path",
+      file,
+      unrestored: [],
+      removedByVersionOne: [],
+    },
+  });
+
+const TEAM_PROJECTION_WRITES = [
+  [
+    {
+      written: [
+        "acme/rules/principles/repository-ready.md",
+        "acme/rules/principles/repository-ready.json",
+        "acme/rules/version-one-names.json",
+        "hone.eslint.d.mts",
+      ],
+      removed: ["acme/rules/ACME-1/discipline.json", "acme/version-two-names.json"],
+    },
+  ],
+];
+
 const EMPTY_PROOF: ProofCarriedOver = {
   written: [],
   replaced: [],
@@ -798,7 +823,9 @@ describe("runUpgrade", () => {
           proofOf,
         }),
       );
-      const [[proofRequest]] = proofOf.mock.calls;
+      const proofRequestCall = proofOf.mock.calls[0];
+      assert.isDefined(proofRequestCall);
+      const [proofRequest] = proofRequestCall;
       proofRequest.effects.apply({
         effects: [
           { kind: "create-directory", path: folder },
@@ -848,7 +875,9 @@ describe("runUpgrade", () => {
           proofOf,
         }),
       );
-      const [[proofRequest]] = proofOf.mock.calls;
+      const proofRequestCall = proofOf.mock.calls[0];
+      assert.isDefined(proofRequestCall);
+      const [proofRequest] = proofRequestCall;
 
       const undo = proofRequest.effects.undo({
         writes: [
@@ -885,15 +914,7 @@ describe("runUpgrade", () => {
     const versionOneProjectionOf = vi
       .fn<UpgradePorts["versionOneProjectionOf"]>()
       .mockReturnValue({ inspect: vi.fn(), prepare: vi.fn(), mapImportsToVersionTwo: vi.fn() });
-    const proofOf = vi.fn<UpgradeInput["proofOf"]>().mockResolvedValue({
-      outcome: "failed",
-      error: {
-        kind: "unplaceable-path",
-        file: unplaced.value,
-        unrestored: [],
-        removedByVersionOne: [],
-      },
-    });
+    const proofOf = createRefusedProof(unplaced.value);
     await runUpgrade(
       createUpgradeInput({
         located: { repoRoot, installRoot },
@@ -909,8 +930,12 @@ describe("runUpgrade", () => {
         proofOf,
       }),
     );
-    const [[platform]] = versionOneProjectionOf.mock.calls;
-    const [[proofRequest]] = proofOf.mock.calls;
+    const platformCall = versionOneProjectionOf.mock.calls[0];
+    assert.isDefined(platformCall);
+    const [platform] = platformCall;
+    const proofRequestCall = proofOf.mock.calls[0];
+    assert.isDefined(proofRequestCall);
+    const [proofRequest] = proofRequestCall;
 
     platform.fileText.write({ path: projection.value, text: "projected" });
     const reading = await proofRequest.versionOneProjectionsOf();
@@ -937,15 +962,7 @@ describe("runUpgrade", () => {
     const unplaced = createRepoPath("a");
     assert(unplaced.outcome === "ok");
     const mapImportsToVersionTwo = vi.fn();
-    const proofOf = vi.fn<UpgradeInput["proofOf"]>().mockResolvedValue({
-      outcome: "failed",
-      error: {
-        kind: "unplaceable-path",
-        file: unplaced.value,
-        unrestored: [],
-        removedByVersionOne: [],
-      },
-    });
+    const proofOf = createRefusedProof(unplaced.value);
 
     await runUpgrade(
       createUpgradeInput({
@@ -967,7 +984,9 @@ describe("runUpgrade", () => {
         proofOf,
       }),
     );
-    const [[proofRequest]] = proofOf.mock.calls;
+    const proofRequestCall = proofOf.mock.calls[0];
+    assert.isDefined(proofRequestCall);
+    const [proofRequest] = proofRequestCall;
 
     const mapped = await proofRequest.mapVersionOneImports({
       file: projectionFile,
@@ -1018,7 +1037,9 @@ describe("runUpgrade", () => {
     });
 
     await runUpgrade(input);
-    const [[sources]] = proofRunsOf.mock.calls;
+    const sourcesCall = proofRunsOf.mock.calls[0];
+    assert.isDefined(sourcesCall);
+    const [sources] = sourcesCall;
 
     const run = await sources.versionTwo({ written: [written.value] });
 
@@ -1066,7 +1087,9 @@ describe("runUpgrade", () => {
 
     await runUpgrade(input);
 
-    const [[sources]] = proofRunsOf.mock.calls;
+    const sourcesCall = proofRunsOf.mock.calls[0];
+    assert.isDefined(sourcesCall);
+    const [sources] = sourcesCall;
 
     expect(sources.pointers).toEqual(input.pointers);
   });
@@ -1109,24 +1132,14 @@ describe("runUpgrade", () => {
     });
 
     await runUpgrade(input);
-    const [[sources]] = vi.mocked(input.proofRunsOf).mock.calls;
+    const sourcesCall = vi.mocked(input.proofRunsOf).mock.calls[0];
+    assert.isDefined(sourcesCall);
+    const [sources] = sourcesCall;
 
     await sources.versionTwo({ written: [written.value] });
     const reached = vi.mocked(input.foundTreeReach).mock.calls;
 
-    expect(reached).toEqual([
-      [
-        {
-          written: [
-            "acme/rules/principles/repository-ready.md",
-            "acme/rules/principles/repository-ready.json",
-            "acme/rules/version-one-names.json",
-            "hone.eslint.d.mts",
-          ],
-          removed: ["acme/rules/ACME-1/discipline.json", "acme/version-two-names.json"],
-        },
-      ],
-    ]);
+    expect(reached).toEqual(TEAM_PROJECTION_WRITES);
   });
 
   it("hands the proof the records folder it is given", async () => {
@@ -1154,7 +1167,9 @@ describe("runUpgrade", () => {
         proofOf,
       }),
     );
-    const [[proofInput]] = proofOf.mock.calls;
+    const proofInputCall = proofOf.mock.calls[0];
+    assert.isDefined(proofInputCall);
+    const [proofInput] = proofInputCall;
 
     expect(proofOf).toHaveBeenCalledOnce();
     expect(proofInput.recordsFolder).toBe("config/records");
@@ -1199,7 +1214,9 @@ describe("runUpgrade", () => {
     });
 
     await runUpgrade(input);
-    const [[proof]] = proofOf.mock.calls;
+    const proofCall = proofOf.mock.calls[0];
+    assert.isDefined(proofCall);
+    const [proof] = proofCall;
 
     const projected = await proof.recordCommands.project({
       written: [written.value],
@@ -1252,24 +1269,14 @@ describe("runUpgrade", () => {
     });
 
     await runUpgrade(input);
-    const [[proof]] = vi.mocked(input.proofOf).mock.calls;
+    const proofCall = vi.mocked(input.proofOf).mock.calls[0];
+    assert.isDefined(proofCall);
+    const [proof] = proofCall;
 
     await proof.recordCommands.project({ written: [written.value] });
     const reached = vi.mocked(input.foundTreeReach).mock.calls;
 
-    expect(reached).toEqual([
-      [
-        {
-          written: [
-            "acme/rules/principles/repository-ready.md",
-            "acme/rules/principles/repository-ready.json",
-            "acme/rules/version-one-names.json",
-            "hone.eslint.d.mts",
-          ],
-          removed: ["acme/rules/ACME-1/discipline.json", "acme/version-two-names.json"],
-        },
-      ],
-    ]);
+    expect(reached).toEqual(TEAM_PROJECTION_WRITES);
   });
 
   it("hands the proof the settings file it was given, apart from the version 1 projection file", async () => {
@@ -1296,7 +1303,9 @@ describe("runUpgrade", () => {
     });
 
     await runUpgrade(input);
-    const [[proof]] = proofOf.mock.calls;
+    const proofCall = proofOf.mock.calls[0];
+    assert.isDefined(proofCall);
+    const [proof] = proofCall;
 
     expect(proof.settingsFile).toBe(settingsFile);
   });
@@ -1330,7 +1339,9 @@ describe("runUpgrade", () => {
     });
 
     await runUpgrade(input);
-    const [[proof]] = proofOf.mock.calls;
+    const proofCall = proofOf.mock.calls[0];
+    assert.isDefined(proofCall);
+    const [proof] = proofCall;
 
     const pruned = await proof.recordCommands.pruneDebt({ written: [] });
 
@@ -1364,7 +1375,9 @@ describe("runUpgrade", () => {
     });
 
     await runUpgrade(input);
-    const [[proof]] = proofOf.mock.calls;
+    const proofCall = proofOf.mock.calls[0];
+    assert.isDefined(proofCall);
+    const [proof] = proofCall;
 
     await proof.recordCommands.pruneDebt({ written: [] });
 
@@ -1845,7 +1858,9 @@ describe("the debt the record commands record", () => {
     });
 
     await runUpgrade(input);
-    const [[proof]] = proofOf.mock.calls;
+    const proofCall = proofOf.mock.calls[0];
+    assert.isDefined(proofCall);
+    const [proof] = proofCall;
     await proof.recordCommands.recordDebt({ written: [] });
 
     expect(documentsWithAdded).toHaveBeenCalledExactlyOnceWith({

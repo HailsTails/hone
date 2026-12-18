@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+import { assert, describe, expect, it, vi } from "vitest";
 
 import type { BaseReads } from "../application/ports/base-reads.ts";
 import type { CommandRequest } from "../application/ports/command-request.ts";
@@ -592,7 +592,9 @@ describe("versionTwoProjectCommandOf", () => {
       stagesOver,
     });
 
-    const [[handed]] = stagesOver.mock.calls;
+    const handedCall = stagesOver.mock.calls[0];
+    assert.isDefined(handedCall);
+    const [handed] = handedCall;
 
     expect(handed.locations).toEqual({
       repoRoot: "/repo",

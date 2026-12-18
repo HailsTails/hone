@@ -14,13 +14,12 @@ describe("mapFindingToSymptomReading", () => {
       | "CD-9#result-failures"
       | "CD-17#clock-sources"
       | "team/CD-44#parameter-reassignment";
-    readonly remedy: Remedy | undefined;
+    readonly remedy?: Remedy;
     readonly reading: SymptomReading;
   }>([
     {
       name: "names the one symptom a clause sees",
       address: "CD-44#parameter-reassignment",
-      remedy: undefined,
       reading: { reading: "named", symptom: { ruleSet: TOOL_RULE_SET, name: "rebinding" } },
     },
     {
@@ -44,28 +43,24 @@ describe("mapFindingToSymptomReading", () => {
     {
       name: "is not in the catalogue for a by-form clause's finding with no form",
       address: "CD-27#test-body-logic",
-      remedy: undefined,
       reading: { reading: "not-in-catalogue" },
     },
     {
       name: "sees no symptom for a clause that sees none",
       address: "CD-9#result-failures",
-      remedy: undefined,
       reading: { reading: "sees-no-symptom" },
     },
     {
       name: "is not in the catalogue for a clause version 1 does not list",
       address: "CD-17#clock-sources",
-      remedy: undefined,
       reading: { reading: "not-in-catalogue" },
     },
     {
       name: "is not in the catalogue for the same clause in a team's rule set",
       address: "team/CD-44#parameter-reassignment",
-      remedy: undefined,
       reading: { reading: "not-in-catalogue" },
     },
-  ])("$name", ({ address, remedy, reading }) => {
+  ])("$name", ({ address, name, reading, ...remedyFields }) => {
     const parameterReassignment = createClauseAddress("CD-44#parameter-reassignment");
     const testBodyLogic = createClauseAddress("CD-27#test-body-logic");
     const resultFailures = createClauseAddress("CD-9#result-failures");
@@ -102,7 +97,7 @@ describe("mapFindingToSymptomReading", () => {
 
     const symptomReading = mapFindingToSymptomReading({
       clauses,
-      finding: { clause: found.value, remedy },
+      finding: { clause: found.value, ...remedyFields },
     });
 
     expect(symptomReading).toEqual(reading);

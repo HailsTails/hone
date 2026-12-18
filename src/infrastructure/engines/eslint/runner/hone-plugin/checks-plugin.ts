@@ -67,17 +67,15 @@ const contextInSymptomWords = (request: {
   });
 
 const messagesInSymptomWords = (request: {
-  readonly messages: Readonly<Record<string, string>> | undefined;
+  readonly messages: Readonly<Record<string, string>>;
   readonly title: string;
 }) =>
-  request.messages === undefined
-    ? undefined
-    : Object.fromEntries(
-        Object.entries(request.messages).map(([messageId, message]) => [
-          messageId,
-          inSymptomWords({ message, title: request.title }),
-        ]),
-      );
+  Object.fromEntries(
+    Object.entries(request.messages).map(([messageId, message]) => [
+      messageId,
+      inSymptomWords({ message, title: request.title }),
+    ]),
+  );
 
 const checkRuleOf = (request: {
   readonly rule: PieceRule;
@@ -86,10 +84,14 @@ const checkRuleOf = (request: {
 }): Rule.RuleModule => ({
   meta: {
     ...request.rule.meta,
-    messages: messagesInSymptomWords({
-      messages: request.rule.meta.messages,
-      title: request.title,
-    }),
+    ...(request.rule.meta.messages === undefined
+      ? {}
+      : {
+          messages: messagesInSymptomWords({
+            messages: request.rule.meta.messages,
+            title: request.title,
+          }),
+        }),
   },
   create: (context) =>
     request.rule.create(contextInSymptomWords({ context, boundary: request.boundary })),

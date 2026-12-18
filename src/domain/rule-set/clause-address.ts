@@ -23,11 +23,11 @@ const mapTextToClauseAddressMatch = (request: {
   readonly text: string;
 }): ClauseAddressMatch | undefined => {
   const parts = CLAUSE_ADDRESS_TEXT.exec(request.text)?.groups;
-  const discipline = parts?.discipline;
-  const clause = parts?.clause;
+  const discipline = parts?.["discipline"];
+  const clause = parts?.["clause"];
   return discipline === undefined || clause === undefined
     ? undefined
-    : { owner: parts?.ruleSet, discipline, clause };
+    : { owner: parts?.["ruleSet"], discipline, clause };
 };
 
 const mapOwnerToRuleSetPart = (request: {

@@ -127,7 +127,7 @@ export const isFunctionSite = (node: SyntaxNode): node is FunctionSite => {
     (node.type === "FunctionDeclaration" ||
       node.type === "FunctionExpression" ||
       node.type === "ArrowFunctionExpression") &&
-    isSyntaxNode(node.body)
+    isSyntaxNode(node["body"])
   );
 };
 

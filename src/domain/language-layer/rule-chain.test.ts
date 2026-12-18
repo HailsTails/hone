@@ -370,19 +370,21 @@ describe("mapNameToChains", () => {
     });
   });
 
-  it("names the closest held names, nearest first, for a name it does not hold", () => {
-    const acme = createRuleSetName("acme");
-    assert(acme.outcome === "ok");
-    const team = createTeamFixtures(acme.value);
-    const name = "guard-frst";
+  it.each(["guard-frst", "guard-firsts", "guard-firxt"])(
+    "suggests guard-first for the misspelling %s",
+    (name) => {
+      const acme = createRuleSetName("acme");
+      assert(acme.outcome === "ok");
+      const team = createTeamFixtures(acme.value);
 
-    const chains = mapNameToChains({ catalogue: team.catalogue, name });
+      const chains = mapNameToChains({ catalogue: team.catalogue, name });
 
-    expect(chains).toEqual({
-      outcome: "failed",
-      error: { kind: "chain-unheld", name: "guard-frst", closest: ["guard-first"] },
-    });
-  });
+      expect(chains).toEqual({
+        outcome: "failed",
+        error: { kind: "chain-unheld", name, closest: ["guard-first"] },
+      });
+    },
+  );
 
   it("names every held name that contains the given text first", () => {
     const acme = createRuleSetName("acme");

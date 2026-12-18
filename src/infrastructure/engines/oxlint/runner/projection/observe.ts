@@ -140,6 +140,21 @@ const createSourceObservations = (request: {
   return { measured, exceptions };
 };
 
+const mapReportedDisables = (
+  sources: readonly ScopeSource[],
+  observed: Extract<ConfiguredOxlintResult, { readonly state: "included" }>,
+) => {
+  const byFileName = new Map(sources.map((source) => [source.fileName, source.file]));
+  const disables: { file: RepoPath; line: number; text: string }[] = [];
+  const unrequested: string[] = [];
+  observed.disables.forEach(({ fileName, line, text }) => {
+    const file = byFileName.get(fileName);
+    if (file === undefined) unrequested.push(fileName);
+    else disables.push({ file, line, text });
+  });
+  return { disables, unrequested };
+};
+
 const mapScopeObservations = (
   request: ScopeRequest & {
     readonly sources: readonly ScopeSource[];
@@ -153,14 +168,7 @@ const mapScopeObservations = (
   const reachedRules = (file: RepoPath): readonly ProjectionRule[] =>
     mapFileToReachedRules({ rules, file, testFiles: request.testFiles });
   const byRule = Map.groupBy(rules, ({ rule }) => rule.id);
-  const byFileName = new Map(sources.map((source) => [source.fileName, source.file]));
-  const disables: { file: RepoPath; line: number; text: string }[] = [];
-  const unrequested: string[] = [];
-  observed.disables.forEach(({ fileName, line, text }) => {
-    const file = byFileName.get(fileName);
-    if (file === undefined) unrequested.push(fileName);
-    else disables.push({ file, line, text });
-  });
+  const { disables, unrequested } = mapReportedDisables(sources, observed);
   if (unrequested.length > 0) {
     return {
       outcome: "failed",
@@ -170,6 +178,15 @@ const mapScopeObservations = (
       },
     };
   }
+  const sites = observed.sites.flatMap((site) => {
+    const source = sources[site.index];
+    return source === undefined ? [] : [{ ...site, ...source }];
+  });
+  if (sites.length !== observed.sites.length)
+    return {
+      outcome: "failed",
+      error: { kind: "tool-failed", detail: "Oxlint reported a finding in an unrequested file" },
+    };
   const { measured, exceptions } = createSourceObservations({
     sources,
     linted,
@@ -182,8 +199,7 @@ const mapScopeObservations = (
     value: {
       state: "current",
       file: scope.file,
-      hits: observed.sites.flatMap(({ rule, index, line, column }) => {
-        const { file, source } = sources[index];
+      hits: sites.flatMap(({ rule, file, source, line, column }) => {
         const snippet = source.split(/\r\n|[\n\r\u2028\u2029]/u)[line - 1]?.trim() ?? "";
         const reached = new Set(reachedRules(file));
         return (byRule.get(rule) ?? [])

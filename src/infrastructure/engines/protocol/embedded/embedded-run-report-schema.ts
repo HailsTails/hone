@@ -19,7 +19,7 @@ import {
 } from "../runner-module/runner-result-schema.ts";
 import type { DeepReadonly, Equal } from "../runner-module/type-equality.ts";
 
-const namedCheck = { check: reportedCheckSchema.optional() };
+const namedCheck = { check: reportedCheckSchema.exactOptional() };
 
 const inlineLineSchema = z.number().int().min(1);
 

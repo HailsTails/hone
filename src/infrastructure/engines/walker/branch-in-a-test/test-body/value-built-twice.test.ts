@@ -197,14 +197,19 @@ describe("findValueBuiltTwiceForm", () => {
         true,
       );
       const [registration] = sourceFile.statements;
+      assert.isDefined(registration);
       assert(syntaxApi.isExpressionStatement(registration));
       assert(syntaxApi.isCallExpression(registration.expression));
       const [, callback] = registration.expression.arguments;
+      assert.isDefined(callback);
       assert(syntaxApi.isArrowFunction(callback));
       assert(syntaxApi.isBlock(callback.body));
       const statement = callback.body.statements[position];
+      assert.isDefined(statement);
       assert(syntaxApi.isVariableStatement(statement));
-      const [{ initializer }] = statement.declarationList.declarations;
+      const [declaration] = statement.declarationList.declarations;
+      assert.isDefined(declaration);
+      const { initializer } = declaration;
       assert.isDefined(initializer);
 
       const found = findValueBuiltTwiceForm({ syntaxApi, node: initializer });
@@ -231,12 +236,15 @@ describe("findValueBuiltTwiceForm", () => {
       true,
     );
     const [registration] = sourceFile.statements;
+    assert.isDefined(registration);
     assert(syntaxApi.isExpressionStatement(registration));
     assert(syntaxApi.isCallExpression(registration.expression));
     const [, callback] = registration.expression.arguments;
+    assert.isDefined(callback);
     assert(syntaxApi.isArrowFunction(callback));
     assert(syntaxApi.isBlock(callback.body));
     const [, repeated] = callback.body.statements;
+    assert.isDefined(repeated);
     assert(syntaxApi.isExpressionStatement(repeated));
     assert(syntaxApi.isAwaitExpression(repeated.expression));
 
@@ -263,20 +271,27 @@ describe("findValueBuiltTwiceForm", () => {
       true,
     );
     const [registration] = sourceFile.statements;
+    assert.isDefined(registration);
     assert(syntaxApi.isExpressionStatement(registration));
     assert(syntaxApi.isCallExpression(registration.expression));
     const [, callback] = registration.expression.arguments;
+    assert.isDefined(callback);
     assert(syntaxApi.isArrowFunction(callback));
     assert(syntaxApi.isBlock(callback.body));
     const [run] = callback.body.statements;
+    assert.isDefined(run);
     assert(syntaxApi.isExpressionStatement(run));
     assert(syntaxApi.isCallExpression(run.expression));
     const [passedOn] = run.expression.arguments;
+    assert.isDefined(passedOn);
     assert(syntaxApi.isArrowFunction(passedOn));
     assert(syntaxApi.isBlock(passedOn.body));
     const [, repeated] = passedOn.body.statements;
+    assert.isDefined(repeated);
     assert(syntaxApi.isVariableStatement(repeated));
-    const [{ initializer }] = repeated.declarationList.declarations;
+    const [declaration] = repeated.declarationList.declarations;
+    assert.isDefined(declaration);
+    const { initializer } = declaration;
     assert.isDefined(initializer);
 
     const found = findValueBuiltTwiceForm({ syntaxApi, node: initializer });
@@ -302,8 +317,11 @@ describe("findValueBuiltTwiceForm", () => {
       true,
     );
     const [, repeated] = sourceFile.statements;
+    assert.isDefined(repeated);
     assert(syntaxApi.isVariableStatement(repeated));
-    const [{ initializer }] = repeated.declarationList.declarations;
+    const [declaration] = repeated.declarationList.declarations;
+    assert.isDefined(declaration);
+    const { initializer } = declaration;
     assert.isDefined(initializer);
 
     const found = findValueBuiltTwiceForm({ syntaxApi, node: initializer });

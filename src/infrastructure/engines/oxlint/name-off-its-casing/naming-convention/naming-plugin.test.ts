@@ -11,6 +11,8 @@ describe("Oxlint naming convention adapter", () => {
     const reused = reusedTypescriptEslintRules.rules["naming-convention"];
 
     const rule = plugin.rules["naming-convention"];
+    assert.isDefined(rule);
+    assert.isDefined(reused);
 
     expect(rule.meta).toBe(reused.meta);
   });
@@ -18,6 +20,7 @@ describe("Oxlint naming convention adapter", () => {
   it("executes syntax-only naming selectors without TypeScript parser services", async () => {
     const toolchain = readOxlintToolchain({ folder: import.meta.dirname, peerFolders: [] });
     assert(toolchain.outcome === "ok");
+
     const sites = await runOxlint({
       cli: toolchain.value,
       resolveFrom: absolutePathSchema.parse(import.meta.dirname),

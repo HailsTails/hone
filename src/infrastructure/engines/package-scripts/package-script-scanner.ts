@@ -204,15 +204,15 @@ const doubleQuotedPart = (written: string): WordPart => {
 
 const readWordPart = (match: RegExpMatchArray): WordPart => {
   const groups = match.groups ?? {};
-  if (groups.double !== undefined) return doubleQuotedPart(groups.double);
-  if (groups.single !== undefined) {
-    return { text: groups.single.slice(1, -1), expansion: "literal", substitutions: [] };
+  if (groups["double"] !== undefined) return doubleQuotedPart(groups["double"]);
+  if (groups["single"] !== undefined) {
+    return { text: groups["single"].slice(1, -1), expansion: "literal", substitutions: [] };
   }
-  if (groups.escaped !== undefined) {
-    const text = groups.escaped.slice(1);
+  if (groups["escaped"] !== undefined) {
+    const text = groups["escaped"].slice(1);
     return { text: /\r?\n/.test(text) ? "" : text, expansion: "literal", substitutions: [] };
   }
-  const text = groups.bare ?? "";
+  const text = groups["bare"] ?? "";
   return {
     text,
     expansion: expansionOf({ text, expanding: SHELL_EXPANDED_UNQUOTED }),
@@ -234,13 +234,14 @@ const readWord = (written: string): ShellToken => {
 
 const readPiece = (match: RegExpMatchArray): ScriptPiece => {
   const groups = match.groups ?? {};
-  if (groups.comment !== undefined) return { kind: "comment", text: groups.comment.slice(1) };
-  if (groups.space !== undefined || groups.continuation !== undefined) return { kind: "ignored" };
-  if (groups.separator !== undefined) return { kind: "separator" };
-  if (groups.hereDocument !== undefined) return { kind: "unreadable", form: "here-document" };
-  if (groups.substitution !== undefined)
+  if (groups["comment"] !== undefined) return { kind: "comment", text: groups["comment"].slice(1) };
+  if (groups["space"] !== undefined || groups["continuation"] !== undefined)
+    return { kind: "ignored" };
+  if (groups["separator"] !== undefined) return { kind: "separator" };
+  if (groups["hereDocument"] !== undefined) return { kind: "unreadable", form: "here-document" };
+  if (groups["substitution"] !== undefined)
     return { kind: "unreadable", form: "command-substitution" };
-  if (groups.word !== undefined) return { kind: "word", token: readWord(groups.word) };
+  if (groups["word"] !== undefined) return { kind: "word", token: readWord(groups["word"]) };
   return { kind: "unreadable", form: "shell-syntax" };
 };
 

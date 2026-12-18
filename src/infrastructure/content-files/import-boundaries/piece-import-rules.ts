@@ -53,9 +53,9 @@ export type ImportForm = "type-only" | "value" | "dynamic";
 export type ModuleImport = { readonly specifier: string; readonly form: ImportForm };
 
 const IMPORT_STATEMENT =
-  /^\s*(?:import|export)\s+(type\s+)?(?:[^;"']*?\s+from\s+)?["']([^"']+)["']/gm;
+  /^\s*(?:import|export)\s+(?<typeOnly>type\s+)?(?:[^;"']*?\s+from\s+)?["'](?<specifier>[^"']+)["']/gm;
 
-const DYNAMIC_MODULE_LOAD = /\b(?:import|require)\s*\(\s*([^)]*?)\s*\)/g;
+const DYNAMIC_MODULE_LOAD = /\b(?:import|require)\s*\(\s*(?<argument>[^)]*?)\s*\)/g;
 
 const QUOTED = /^(["'])(.*)\1$/;
 
@@ -63,16 +63,19 @@ type PlacedImport = ModuleImport & { readonly position: number };
 
 export const importsIn = (request: { readonly text: string }): readonly ModuleImport[] =>
   [
-    ...[...request.text.matchAll(IMPORT_STATEMENT)].map((match): PlacedImport => ({
-      specifier: match[2],
-      form: match[1] === undefined ? "value" : "type-only",
-      position: match.index,
-    })),
-    ...[...request.text.matchAll(DYNAMIC_MODULE_LOAD)].map((match): PlacedImport => ({
-      specifier: match[1].replace(QUOTED, "$2"),
-      form: "dynamic",
-      position: match.index,
-    })),
+    ...[...request.text.matchAll(IMPORT_STATEMENT)].flatMap(({ groups, index }): PlacedImport[] => {
+      const specifier = groups?.["specifier"];
+      if (specifier === undefined) return [];
+      const form = groups?.["typeOnly"] === undefined ? "value" : "type-only";
+      return [{ specifier, form, position: index }];
+    }),
+    ...[...request.text.matchAll(DYNAMIC_MODULE_LOAD)].flatMap(
+      ({ groups, index }): PlacedImport[] => {
+        const argument = groups?.["argument"];
+        if (argument === undefined) return [];
+        return [{ specifier: argument.replace(QUOTED, "$2"), form: "dynamic", position: index }];
+      },
+    ),
   ]
     .toSorted((first, second) => first.position - second.position)
     .map((placed) => ({ specifier: placed.specifier, form: placed.form }));
@@ -132,7 +135,7 @@ const teamEngineFileRefusal = (request: {
   readonly file: string;
   readonly segments: readonly string[];
 }): PieceLocations => {
-  const [engineText, folder] = request.segments;
+  const [engineText = "", folder] = request.segments;
   if (!engineIdSchema.safeParse(engineText).success) {
     return {
       outcome: "failed",
@@ -428,7 +431,7 @@ const refusalsIn = (request: {
       pieceImportRefusals({
         ...request,
         piece,
-        typePackages: request.packages[piece.mechanism],
+        typePackages: request.packages[piece.mechanism] ?? [],
       }).map((refusal) => ({
         file: request.file,
         ...refusal,

@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { assert, describe, expect, it } from "vitest";
 
 import {
   consumerSettingsOf,
@@ -39,9 +39,6 @@ const packageFiles = import.meta.glob(["../../package.json", "../../pnpm-workspa
   eager: true,
 });
 
-const FAILING_REPORT =
-  "findings (1)\nkept-symptom#kept-check walker src/kept.ts:1:0 export const kept = 1;\nsymptoms (1)\nkept-symptom: Kept symptom. Recipe: Kept recipe. Read node_modules/@hailstails/hone/rules/typescript/symptoms/kept-symptom.md\nverdict: fail\n";
-
 const FAILING: StepExpectation = {
   exitCode: 1,
   output: [
@@ -64,10 +61,13 @@ const SILENT: StepExpectation = { exitCode: 0, output: [] };
 
 describe("judgedStep", () => {
   it("passes on the expected exit and exactly the expected output", () => {
+    const failingReport =
+      "findings (1)\nkept-symptom#kept-check walker src/kept.ts:1:0 export const kept = 1;\nsymptoms (1)\nkept-symptom: Kept symptom. Recipe: Kept recipe. Read node_modules/@hailstails/hone/rules/typescript/symptoms/kept-symptom.md\nverdict: fail\n";
+
     const judged = judgedStep({
       label: "audit check",
       expectation: FAILING,
-      run: { outcome: "exited", exitCode: 1, output: FAILING_REPORT },
+      run: { outcome: "exited", exitCode: 1, output: failingReport },
     });
 
     expect(judged).toEqual({
@@ -226,8 +226,11 @@ describe("mapOutputToPackagePages", () => {
 
 describe("toolchainPinsOf, over this package's own package.json read as a build-time raw module", () => {
   it("pins only typescript, at its floor, for a TypeScript floor consumer", () => {
+    const developmentManifest = packageFiles["../../package.json"];
+    assert.isDefined(developmentManifest);
+
     const toolchainPins = toolchainPinsOf({
-      developmentManifest: packageFiles["../../package.json"],
+      developmentManifest,
       toolchain: "typescript-floor",
     });
 
@@ -238,8 +241,11 @@ describe("toolchainPinsOf, over this package's own package.json read as a build-
   });
 
   it("pins every peer at the development version this package is built with for a current consumer", () => {
+    const developmentManifest = packageFiles["../../package.json"];
+    assert.isDefined(developmentManifest);
+
     const toolchainPins = toolchainPinsOf({
-      developmentManifest: packageFiles["../../package.json"],
+      developmentManifest,
       toolchain: "current",
     });
 
@@ -255,8 +261,11 @@ describe("toolchainPinsOf, over this package's own package.json read as a build-
   });
 
   it("pins TypeScript and typescript-eslint at their floors, ESLint at the latest 9, for an ESLint 9 consumer", () => {
+    const developmentManifest = packageFiles["../../package.json"];
+    assert.isDefined(developmentManifest);
+
     const toolchainPins = toolchainPinsOf({
-      developmentManifest: packageFiles["../../package.json"],
+      developmentManifest,
       toolchain: "eslint-9",
     });
 
@@ -272,8 +281,11 @@ describe("toolchainPinsOf, over this package's own package.json read as a build-
   });
 
   it("pins Oxlint and the typescript-eslint floor for an Oxlint floor consumer", () => {
+    const developmentManifest = packageFiles["../../package.json"];
+    assert.isDefined(developmentManifest);
+
     const toolchainPins = toolchainPinsOf({
-      developmentManifest: packageFiles["../../package.json"],
+      developmentManifest,
       toolchain: "oxlint-floor",
     });
 
@@ -290,8 +302,11 @@ describe("toolchainPinsOf, over this package's own package.json read as a build-
   });
 
   it("pins every peer and the jiti config loader at the development versions for a TypeScript config consumer", () => {
+    const developmentManifest = packageFiles["../../package.json"];
+    assert.isDefined(developmentManifest);
+
     const pins = toolchainPinsOf({
-      developmentManifest: packageFiles["../../package.json"],
+      developmentManifest,
       toolchain: "typescript-config",
     });
 
@@ -308,8 +323,11 @@ describe("toolchainPinsOf, over this package's own package.json read as a build-
   });
 
   it("pins every peer but the typescript-eslint plugin at the development versions for a consumer without that plugin", () => {
+    const developmentManifest = packageFiles["../../package.json"];
+    assert.isDefined(developmentManifest);
+
     const pins = toolchainPinsOf({
-      developmentManifest: packageFiles["../../package.json"],
+      developmentManifest,
       toolchain: "without-typescript-eslint-plugin",
     });
 
@@ -336,9 +354,9 @@ describe("toolchainPinsOf, over this package's own package.json read as a build-
   });
 
   it("fails on a manifest that is not JSON", () => {
-    expect(
-      toolchainPinsOf({ developmentManifest: "{", toolchain: "typescript-floor" }).outcome,
-    ).toBe("failed");
+    const pins = toolchainPinsOf({ developmentManifest: "{", toolchain: "typescript-floor" });
+
+    expect(pins.outcome).toBe("failed");
   });
 
   it("fails naming a peer whose floor has no development pin", () => {
@@ -1089,144 +1107,192 @@ const TEAM_ACTIONS: readonly ProofAction[] = [
   },
 ];
 
-const EXPECTED_PROOF_CASES: readonly ProofCase[] = [
-  {
-    consumer: "audit",
-    fixture: "audit",
-    toolchain: "typescript-floor",
-    typeStripping: "disabled",
-    setup: WALKER_SETUP,
-    actions: AUDIT_ACTIONS,
-  },
-  {
-    consumer: "eslint-10",
-    fixture: "eslint",
-    toolchain: "current",
-    typeStripping: "disabled",
-    setup: ESLINT_SETUP,
-    actions: ESLINT_ACTIONS,
-  },
-  {
-    consumer: "eslint-9",
-    fixture: "eslint",
-    toolchain: "eslint-9",
-    typeStripping: "disabled",
-    setup: ESLINT_SETUP,
-    actions: ESLINT_ACTIONS,
-  },
-  {
-    consumer: "eslint-typescript-config",
-    fixture: "eslint",
-    toolchain: "typescript-config",
-    typeStripping: "disabled",
-    setup: TYPESCRIPT_CONFIG_SETUP,
-    actions: TYPESCRIPT_CONFIG_ACTIONS,
-  },
-  {
-    consumer: "eslint-missing",
-    fixture: "eslint",
-    toolchain: "typescript-floor",
-    typeStripping: "disabled",
-    setup: ESLINT_SETUP,
-    actions: ESLINT_MISSING_ACTIONS,
-  },
-  {
-    consumer: "eslint-without-typescript-eslint-plugin",
-    fixture: "eslint",
-    toolchain: "without-typescript-eslint-plugin",
-    typeStripping: "disabled",
-    setup: CLASS_KEYWORD_SETUP,
-    actions: CLASS_KEYWORD_WITHOUT_PLUGIN_ACTIONS,
-  },
-  {
-    consumer: "eslint-reusing-without-typescript-eslint-plugin",
-    fixture: "eslint",
-    toolchain: "without-typescript-eslint-plugin",
-    typeStripping: "disabled",
-    setup: ESLINT_SETUP,
-    actions: REUSING_WITHOUT_PLUGIN_ACTIONS,
-  },
-  {
-    consumer: "team-floor",
-    fixture: "team",
-    toolchain: "typescript-floor",
-    typeStripping: "disabled",
-    actions: [WRONG_FIELDS_REJECTED],
-  },
-  {
-    consumer: "team",
-    fixture: "team",
-    toolchain: "current",
-    typeStripping: "enabled",
-    setup: TEAM_SETUP,
-    actions: TEAM_ACTIONS,
-  },
-  {
-    consumer: "workspace",
-    fixture: "workspace",
-    toolchain: "current",
-    typeStripping: "disabled",
-    setup: WORKSPACE_SETUP,
-    actions: WORKSPACE_ACTIONS,
-  },
-  {
-    consumer: "workspace-package-config",
-    fixture: "workspace",
-    toolchain: "current",
-    typeStripping: "disabled",
-    setup: WORKSPACE_PACKAGE_CONFIG_SETUP,
-    actions: WORKSPACE_ACTIONS,
-  },
-  {
-    consumer: "oxlint-floor",
-    fixture: "eslint",
-    toolchain: "oxlint-floor",
-    typeStripping: "disabled",
-    setup: {
-      replace: ["disciplines.json", "disciplines.eslint.mjs", "eslint.config.mjs", "src/kept.ts"],
-      files: [
-        {
-          name: "hone.config.json",
-          text: '{"version":2,"ruleSets":{},"forfeiture":"elsewhere","reportOutput":"counts","checks":{"authored-class-or-this#static-members-only":"oxlint","name-off-its-casing#naming-convention":"oxlint"}}\n',
-        },
-        { name: ".oxlintrc.json", text: '{"extends":["./hone.oxlint.json"]}\n' },
-        {
-          name: "src/kept.ts",
-          text: 'export class Paths { static root = "/"; }\nexport function load_profile(): void {}\n',
-        },
-      ],
-    },
-    actions: [
-      {
-        kind: "project",
-        expectation: {
-          exitCode: 0,
-          output: [{ kind: "exact", text: "hone.oxlint.json written" }],
-        },
-      },
-      { kind: "commit", message: "project" },
-      {
-        kind: "check",
-        expectation: {
-          exitCode: 1,
-          output: [
-            { kind: "exact", text: "findings (2)" },
-            { kind: "exact", text: "available (2) informational" },
-            { kind: "exact", text: "assessment (1) informational" },
-            { kind: "exact", text: "symptoms (2) guidance" },
-            { kind: "exact", text: "findings for authored-class-or-this#static-members-only: 1" },
-            { kind: "exact", text: "findings for name-off-its-casing#naming-convention: 1" },
-            { kind: "exact", text: "verdict: fail (partial assessment)" },
-          ],
-        },
-      },
-    ],
-  },
-];
-
 describe("the proof cases", () => {
   it("plans the supported packed consumers", () => {
-    expect(PROOF_CASES).toEqual(EXPECTED_PROOF_CASES);
+    expect(PROOF_CASES).toHaveLength(12);
+  });
+
+  it.each<[number, ProofCase]>([
+    [
+      0,
+      {
+        consumer: "audit",
+        fixture: "audit",
+        toolchain: "typescript-floor",
+        typeStripping: "disabled",
+        setup: WALKER_SETUP,
+        actions: AUDIT_ACTIONS,
+      },
+    ],
+    [
+      1,
+      {
+        consumer: "eslint-10",
+        fixture: "eslint",
+        toolchain: "current",
+        typeStripping: "disabled",
+        setup: ESLINT_SETUP,
+        actions: ESLINT_ACTIONS,
+      },
+    ],
+    [
+      2,
+      {
+        consumer: "eslint-9",
+        fixture: "eslint",
+        toolchain: "eslint-9",
+        typeStripping: "disabled",
+        setup: ESLINT_SETUP,
+        actions: ESLINT_ACTIONS,
+      },
+    ],
+    [
+      3,
+      {
+        consumer: "eslint-typescript-config",
+        fixture: "eslint",
+        toolchain: "typescript-config",
+        typeStripping: "disabled",
+        setup: TYPESCRIPT_CONFIG_SETUP,
+        actions: TYPESCRIPT_CONFIG_ACTIONS,
+      },
+    ],
+    [
+      4,
+      {
+        consumer: "eslint-missing",
+        fixture: "eslint",
+        toolchain: "typescript-floor",
+        typeStripping: "disabled",
+        setup: ESLINT_SETUP,
+        actions: ESLINT_MISSING_ACTIONS,
+      },
+    ],
+    [
+      5,
+      {
+        consumer: "eslint-without-typescript-eslint-plugin",
+        fixture: "eslint",
+        toolchain: "without-typescript-eslint-plugin",
+        typeStripping: "disabled",
+        setup: CLASS_KEYWORD_SETUP,
+        actions: CLASS_KEYWORD_WITHOUT_PLUGIN_ACTIONS,
+      },
+    ],
+    [
+      6,
+      {
+        consumer: "eslint-reusing-without-typescript-eslint-plugin",
+        fixture: "eslint",
+        toolchain: "without-typescript-eslint-plugin",
+        typeStripping: "disabled",
+        setup: ESLINT_SETUP,
+        actions: REUSING_WITHOUT_PLUGIN_ACTIONS,
+      },
+    ],
+    [
+      7,
+      {
+        consumer: "team-floor",
+        fixture: "team",
+        toolchain: "typescript-floor",
+        typeStripping: "disabled",
+        actions: [WRONG_FIELDS_REJECTED],
+      },
+    ],
+    [
+      8,
+      {
+        consumer: "team",
+        fixture: "team",
+        toolchain: "current",
+        typeStripping: "enabled",
+        setup: TEAM_SETUP,
+        actions: TEAM_ACTIONS,
+      },
+    ],
+    [
+      9,
+      {
+        consumer: "workspace",
+        fixture: "workspace",
+        toolchain: "current",
+        typeStripping: "disabled",
+        setup: WORKSPACE_SETUP,
+        actions: WORKSPACE_ACTIONS,
+      },
+    ],
+    [
+      10,
+      {
+        consumer: "workspace-package-config",
+        fixture: "workspace",
+        toolchain: "current",
+        typeStripping: "disabled",
+        setup: WORKSPACE_PACKAGE_CONFIG_SETUP,
+        actions: WORKSPACE_ACTIONS,
+      },
+    ],
+    [
+      11,
+      {
+        consumer: "oxlint-floor",
+        fixture: "eslint",
+        toolchain: "oxlint-floor",
+        typeStripping: "disabled",
+        setup: {
+          replace: [
+            "disciplines.json",
+            "disciplines.eslint.mjs",
+            "eslint.config.mjs",
+            "src/kept.ts",
+          ],
+          files: [
+            {
+              name: "hone.config.json",
+              text: '{"version":2,"ruleSets":{},"forfeiture":"elsewhere","reportOutput":"counts","checks":{"authored-class-or-this#static-members-only":"oxlint","name-off-its-casing#naming-convention":"oxlint"}}\n',
+            },
+            { name: ".oxlintrc.json", text: '{"extends":["./hone.oxlint.json"]}\n' },
+            {
+              name: "src/kept.ts",
+              text: 'export class Paths { static root = "/"; }\nexport function load_profile(): void {}\n',
+            },
+          ],
+        },
+        actions: [
+          {
+            kind: "project",
+            expectation: {
+              exitCode: 0,
+              output: [{ kind: "exact", text: "hone.oxlint.json written" }],
+            },
+          },
+          { kind: "commit", message: "project" },
+          {
+            kind: "check",
+            expectation: {
+              exitCode: 1,
+              output: [
+                { kind: "exact", text: "findings (2)" },
+                { kind: "exact", text: "available (2) informational" },
+                { kind: "exact", text: "assessment (1) informational" },
+                { kind: "exact", text: "symptoms (2) guidance" },
+                {
+                  kind: "exact",
+                  text: "findings for authored-class-or-this#static-members-only: 1",
+                },
+                { kind: "exact", text: "findings for name-off-its-casing#naming-convention: 1" },
+                { kind: "exact", text: "verdict: fail (partial assessment)" },
+              ],
+            },
+          },
+        ],
+      },
+    ],
+  ])("plans packed consumer %i", (index, expected) => {
+    const planned = PROOF_CASES[index];
+
+    expect(planned).toEqual(expected);
   });
 
   it("name a packaged consumer's scripts after the command and its subcommands", () => {
@@ -1273,8 +1339,11 @@ describe("the proof cases", () => {
 
 describe("the pnpm a consumer installs with", () => {
   it("is the exact pnpm release this package pins", () => {
+    const developmentManifest = packageFiles["../../package.json"];
+    assert.isDefined(developmentManifest);
+
     const packageManagerPin = packageManagerPinOf({
-      developmentManifest: packageFiles["../../package.json"],
+      developmentManifest,
     });
 
     expect(packageManagerPin).toEqual({
@@ -1297,8 +1366,11 @@ describe("the pnpm a consumer installs with", () => {
   });
 
   it("waits the release age this repository's own pnpm settings set", () => {
+    const workspaceSettings = packageFiles["../../pnpm-workspace.yaml"];
+    assert.isDefined(workspaceSettings);
+
     const minimumReleaseAge = minimumReleaseAgeOf({
-      workspaceSettings: packageFiles["../../pnpm-workspace.yaml"],
+      workspaceSettings,
     });
 
     expect(minimumReleaseAge).toEqual({ outcome: "ok", value: 4320 });

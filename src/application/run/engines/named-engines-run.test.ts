@@ -190,7 +190,8 @@ describe("mapEnginesRequestToRunRequest", () => {
       readChangedFiles: READ_CHANGED_FILES,
     });
 
-    expect(mapped).toMatchObject({ trackedPaths: [typescript], uncheckedPaths: [proof] });
+    expect(mapped.trackedPaths).toEqual([typescript]);
+    expect(mapped.uncheckedPaths).toEqual([proof]);
   });
 
   it("passes on the selected bindings, the declared test files and config roots, and the read of the changed files", () => {
@@ -350,8 +351,15 @@ describe("runNamedEngines", () => {
       tree: { unchecked: [], tracked: [typescript, manifest], declaredConfigRoots: [] },
     });
 
-    expect(load).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ mechanism }));
-    expect(run.mock.calls).toMatchObject([[{ files: [typescript] }]]);
+    const [loaded] = load.mock.calls;
+    const [ran] = run.mock.calls;
+    assert.isDefined(loaded);
+    assert.isDefined(ran);
+
+    expect(load).toHaveBeenCalledTimes(1);
+    expect(loaded[0].mechanism).toBe(mechanism);
+    expect(run).toHaveBeenCalledTimes(1);
+    expect(ran[0].files).toEqual([typescript]);
   });
 
   it("omits the paths every engine writes or removes from all runs", async () => {
@@ -404,10 +412,15 @@ describe("runNamedEngines", () => {
       tree: { unchecked: [], tracked: [typescript, added, gone], declaredConfigRoots: [] },
     });
 
-    expect(run.mock.calls).toMatchObject([
-      [{ files: [typescript], trackedPaths: [typescript] }],
-      [{ files: [typescript], trackedPaths: [typescript] }],
-    ]);
+    const [firstRun, secondRun] = run.mock.calls;
+    assert.isDefined(firstRun);
+    assert.isDefined(secondRun);
+
+    expect(run).toHaveBeenCalledTimes(2);
+    expect(firstRun[0].files).toEqual([typescript]);
+    expect(firstRun[0].trackedPaths).toEqual([typescript]);
+    expect(secondRun[0].files).toEqual([typescript]);
+    expect(secondRun[0].trackedPaths).toEqual([typescript]);
   });
 
   it("returns a failed projection without running any engine", async () => {
@@ -710,7 +723,9 @@ describe("projectNamedEngines", () => {
       engine: { load },
       tree: { unchecked: [], tracked: [typescript.value], declaredConfigRoots: [] },
     });
-    const [[request]] = project.mock.calls;
+    const requestCall = project.mock.calls[0];
+    assert.isDefined(requestCall);
+    const [request] = requestCall;
     const changed = request.readChangedFiles();
 
     expect(changed).toEqual({ measured: "no", base: { state: "not-given" } });

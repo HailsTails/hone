@@ -75,9 +75,7 @@ const mapFindingsToSymptoms = (request: {
     const check = request.engines.checkOnEngine(finding);
     return check.outcome === "ok" ? [check.value.symptom] : [];
   });
-  return [...Map.groupBy(held, (symptom) => ownedNameText(symptom)).values()].map(
-    ([first]) => first,
-  );
+  return [...Map.groupBy(held, ownedNameText).values()].flatMap((group) => group.slice(0, 1));
 };
 
 const createForfeitureAssessment = (request: ReportInputs): readonly RunAssessment[] => {

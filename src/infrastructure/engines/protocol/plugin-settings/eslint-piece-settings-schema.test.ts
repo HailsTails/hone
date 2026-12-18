@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { assert, describe, expect, it } from "vitest";
 
 import { eslintPieceSettingsSchema } from "./eslint-piece-settings-schema.ts";
 
@@ -9,6 +9,14 @@ const settings = {
 };
 
 describe("eslintPieceSettingsSchema", () => {
+  it("rejects explicitly undefined plugin options", () => {
+    const declaration = { ...settings, options: undefined };
+
+    const parsed = eslintPieceSettingsSchema.safeParse(declaration);
+
+    expect(parsed.success).toBe(false);
+  });
+
   it("accepts a namespace, a plugin module inside the piece folder ending in .ts, and a rule", () => {
     const parsed = eslintPieceSettingsSchema.safeParse(settings);
 
@@ -36,10 +44,12 @@ describe("eslintPieceSettingsSchema", () => {
   ])("refuses the plugin module %s at the pluginModule key", (pluginModule) => {
     const parsed = eslintPieceSettingsSchema.safeParse({ ...settings, pluginModule });
 
-    expect(parsed).toMatchObject({
-      success: false,
-      error: { issues: [{ path: ["pluginModule"] }] },
-    });
+    assert(!parsed.success);
+    const [issue] = parsed.error.issues;
+    assert.isDefined(issue);
+
+    expect(parsed.error.issues).toHaveLength(1);
+    expect(issue.path).toEqual(["pluginModule"]);
   });
 
   it("accepts a plugin module ending in .js, as a built install ships it", () => {
@@ -59,20 +69,25 @@ describe("eslintPieceSettingsSchema", () => {
     (pluginModule) => {
       const parsed = eslintPieceSettingsSchema.safeParse({ ...settings, pluginModule });
 
-      expect(parsed).toMatchObject({
-        success: false,
-        error: { issues: [{ path: ["pluginModule"] }] },
-      });
+      assert(!parsed.success);
+      const [issue] = parsed.error.issues;
+      assert.isDefined(issue);
+
+      expect(parsed.error.issues).toHaveLength(1);
+      expect(issue.path).toEqual(["pluginModule"]);
     },
   );
 
   it("refuses a audit piece's module key as an unknown key", () => {
     const parsed = eslintPieceSettingsSchema.safeParse({ ...settings, module: "class-syntax.ts" });
 
-    expect(parsed).toMatchObject({
-      success: false,
-      error: { issues: [{ code: "unrecognized_keys", keys: ["module"] }] },
-    });
+    assert(!parsed.success);
+    const [issue] = parsed.error.issues;
+    assert.isDefined(issue);
+    assert(issue.code === "unrecognized_keys");
+
+    expect(parsed.error.issues).toHaveLength(1);
+    expect(issue.keys).toEqual(["module"]);
   });
 
   it("refuses settings with no rule, at the rule key", () => {
@@ -81,15 +96,22 @@ describe("eslintPieceSettingsSchema", () => {
       pluginModule: "cd14/cd14.eslint-plugin.ts",
     });
 
-    expect(parsed).toMatchObject({ success: false, error: { issues: [{ path: ["rule"] }] } });
+    assert(!parsed.success);
+    const [issue] = parsed.error.issues;
+    assert.isDefined(issue);
+
+    expect(parsed.error.issues).toHaveLength(1);
+    expect(issue.path).toEqual(["rule"]);
   });
 
   it("refuses a plugin namespace that is not a string, at the pluginNamespace key", () => {
     const parsed = eslintPieceSettingsSchema.safeParse({ ...settings, pluginNamespace: 14 });
 
-    expect(parsed).toMatchObject({
-      success: false,
-      error: { issues: [{ path: ["pluginNamespace"] }] },
-    });
+    assert(!parsed.success);
+    const [issue] = parsed.error.issues;
+    assert.isDefined(issue);
+
+    expect(parsed.error.issues).toHaveLength(1);
+    expect(issue.path).toEqual(["pluginNamespace"]);
   });
 });
