@@ -3,6 +3,7 @@ import { isRepoPath } from "../domain/repository/repo-path.ts";
 import type { Result } from "../domain/result.ts";
 import { isEveryValue } from "../domain/settings/every-value.ts";
 import {
+  SETTINGS_FILE_NAME,
   VERSION_ONE_EXCEPTIONS_FILE_NAME,
   VERSION_ONE_EXCEPTIONS_FOLDER_NAME,
   VERSION_ONE_SETTINGS_FILE_NAME,
@@ -66,6 +67,7 @@ const NODE_PORTS: NodePorts = {
 };
 
 const TOOL_PATHS = {
+  settingsFile: SETTINGS_FILE_NAME,
   recordsFolder: RECORDS_FOLDER,
   versionOneSettingsFile: VERSION_ONE_SETTINGS_FILE_NAME,
   exceptionsFile: VERSION_ONE_EXCEPTIONS_FILE_NAME,

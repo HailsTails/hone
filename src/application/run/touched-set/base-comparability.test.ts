@@ -2,15 +2,18 @@ import { assert, describe, expect, it, vi } from "vitest";
 
 import { createAbsoluteRoot } from "../../../domain/repository/absolute-path.ts";
 import { createCommit } from "../../../domain/repository/commit.ts";
+import { createRepoPath } from "../../../domain/repository/repo-path.ts";
 import type { GitPort } from "../../ports/git-port.ts";
 import { readBaseComparability } from "./base-comparability.ts";
 
 describe("whether a base holds records a run can compare its debt with", () => {
-  it("is comparable when the base holds hone.config.json, asking git for that file at the base commit", () => {
+  it("is comparable when the base holds the settings file it is handed, asking git for that file at the base commit", () => {
     const shop = createAbsoluteRoot("/work/shop");
     assert(shop.outcome === "ok");
     const baseCommit = createCommit("ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e");
     assert(baseCommit.outcome === "ok");
+    const settingsFile = createRepoPath("config/hone.config.json");
+    assert(settingsFile.outcome === "ok");
     const textInBase = vi
       .fn<GitPort["textInBase"]>()
       .mockReturnValue({ outcome: "ok", value: { presence: "present-in-base", text: "{}" } });
@@ -18,6 +21,7 @@ describe("whether a base holds records a run can compare its debt with", () => {
     const comparability = readBaseComparability({
       repoRoot: shop.value,
       commit: baseCommit.value,
+      settingsFile: settingsFile.value,
       git: { textInBase },
     });
 
@@ -28,7 +32,7 @@ describe("whether a base holds records a run can compare its debt with", () => {
           {
             repoRoot: "/work/shop",
             commit: "ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e",
-            file: "hone.config.json",
+            file: "config/hone.config.json",
           },
         ],
       ],
@@ -40,10 +44,13 @@ describe("whether a base holds records a run can compare its debt with", () => {
     assert(shop.outcome === "ok");
     const baseCommit = createCommit("ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e");
     assert(baseCommit.outcome === "ok");
+    const settingsFile = createRepoPath("hone.config.json");
+    assert(settingsFile.outcome === "ok");
 
     const comparability = readBaseComparability({
       repoRoot: shop.value,
       commit: baseCommit.value,
+      settingsFile: settingsFile.value,
       git: {
         textInBase: vi
           .fn<GitPort["textInBase"]>()
@@ -62,10 +69,13 @@ describe("whether a base holds records a run can compare its debt with", () => {
     assert(shop.outcome === "ok");
     const baseCommit = createCommit("ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e");
     assert(baseCommit.outcome === "ok");
+    const settingsFile = createRepoPath("hone.config.json");
+    assert(settingsFile.outcome === "ok");
 
     const comparability = readBaseComparability({
       repoRoot: shop.value,
       commit: baseCommit.value,
+      settingsFile: settingsFile.value,
       git: {
         textInBase: vi.fn<GitPort["textInBase"]>().mockReturnValue({
           outcome: "failed",

@@ -423,11 +423,6 @@
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/composition/run-tool-command.test.ts",
-      "findings": 4
-    },
-    {
-      "answers": "call-inside-an-assertion#test-body",
       "file": "src/infrastructure/command-line/outcomes/print-outcome.test.ts",
       "findings": 1
     },
