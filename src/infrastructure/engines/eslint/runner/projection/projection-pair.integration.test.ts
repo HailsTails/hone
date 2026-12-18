@@ -19,9 +19,8 @@ import { createDefaultDirectoryPort } from "../../../../node/file-system/file-sy
 import { createDefaultFileTextPort } from "../../../../node/file-system/file-text-port.ts";
 import { createFreshDirectory } from "../../../../node/file-system/temporary-directory-port.ts";
 import { createDefaultPathPort } from "../../../../node/path-port.ts";
-import { eslintBoundary as eslint9 } from "../toolchain/eslint-9/eslint-9-boundary.ts";
 import { eslint9ToolchainModules } from "../toolchain/eslint-9/eslint-9-engine.ts";
-import { eslintBoundary as eslint10 } from "../toolchain/eslint-10/eslint-10-boundary.ts";
+import { eslintBoundaryFor } from "../toolchain/eslint-boundary-load.ts";
 import { resolvedConfigSchema } from "../toolchain/eslint-config-schema.ts";
 import { createEslintOn, type EslintClass } from "../toolchain/eslint-instance.ts";
 import {
@@ -157,8 +156,9 @@ const lintSource = async (request: {
   readonly file: string;
 }) => {
   const Eslint = await eslintClassOn({ line: request.line });
-  const boundaries = { "eslint-9": eslint9, "eslint-10": eslint10 };
-  const createEslint = createEslintOn({ eslintClass: Eslint, boundary: boundaries[request.line] });
+  const boundary = await eslintBoundaryFor({ version: Eslint.version });
+  assert(boundary.outcome === "ok");
+  const createEslint = createEslintOn({ eslintClass: Eslint, boundary: boundary.value });
   const eslint = createEslint({
     options: {
       cwd: request.scratch,
