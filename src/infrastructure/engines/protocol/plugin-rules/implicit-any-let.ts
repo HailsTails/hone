@@ -27,7 +27,7 @@ const governedFile = (request: { readonly filename: string }): "governed" | "not
     : "not-governed";
 
 const loopHeadDisposition = (request: { readonly node: SyntaxNode }): "loop-head" | "statement" => {
-  const parent = readNode(request.node.parent);
+  const parent = readNode(request.node["parent"]);
   return parent !== undefined && LOOP_HEADS.has(parent.type) ? "loop-head" : "statement";
 };
 

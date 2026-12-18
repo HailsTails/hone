@@ -461,7 +461,9 @@ describe("createFoundTreeReach", () => {
       removed: [trackedFile],
     });
 
-    const [[handed]] = childMeasuredStagesOver.mock.calls;
+    const handedCall = childMeasuredStagesOver.mock.calls[0];
+    assert.isDefined(handedCall);
+    const [handed] = handedCall;
     const trackedPaths = handed.ports.git.trackedPaths({ repoRoot });
 
     expect(trackedPaths).toEqual({
@@ -512,7 +514,9 @@ describe("createFoundTreeReach", () => {
       content: createRuleContent({ catalogues: [{ ruleSet: TOOL_RULE_SET, catalogue }] }),
       recordsAtBase: vi.fn<BaseReads["records"]>(),
     });
-    const [[handed]] = foundSource.mock.calls;
+    const handedCall = foundSource.mock.calls[0];
+    assert.isDefined(handedCall);
+    const [handed] = handedCall;
 
     expect({ repoRoot: handed.repoRoot, catalogue: handed.catalogue }).toEqual({
       repoRoot,

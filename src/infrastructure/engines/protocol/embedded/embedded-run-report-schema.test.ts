@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { assert, describe, expect, it } from "vitest";
 
 import { embeddedRunReportSchema } from "./embedded-run-report-schema.ts";
 
@@ -90,6 +90,23 @@ const EMPTY_CHECK_ON_A_NATIVE_EXCEPTION = [
 ];
 
 describe("embeddedRunReportSchema, a hit and a native exception naming their check", () => {
+  it("rejects an explicitly undefined native exception check", () => {
+    const report = {
+      hits: [HIT_IN_A],
+      nativeExceptions: [
+        { kind: "ignore", clause: CLASS_SYNTAX, file: "src/a.ts", check: undefined },
+      ],
+      projection: "current",
+      slices: [],
+      unprojectedFolders: [],
+      measured: [],
+    };
+
+    const parsed = embeddedRunReportSchema.safeParse(report);
+
+    expect(parsed.success).toBe(false);
+  });
+
   it("keeps the check on a hit and on each of the six native exception kinds", () => {
     const report = {
       hits: [{ ...HIT_IN_A, check: CHECK }],
@@ -99,7 +116,9 @@ describe("embeddedRunReportSchema, a hit and a native exception naming their che
       unprojectedFolders: [],
       measured: [],
     };
-    expect(embeddedRunReportSchema.safeParse(report)).toEqual({ success: true, data: report });
+    const parsed = embeddedRunReportSchema.safeParse(report);
+
+    expect(parsed).toEqual({ success: true, data: report });
   });
 
   it("rejects an empty check on a hit", () => {
@@ -111,7 +130,9 @@ describe("embeddedRunReportSchema, a hit and a native exception naming their che
       unprojectedFolders: [],
       measured: [],
     };
-    expect(embeddedRunReportSchema.safeParse(report).success).toBe(false);
+    const parsed = embeddedRunReportSchema.safeParse(report);
+
+    expect(parsed.success).toBe(false);
   });
 
   it("rejects an empty check on a native exception", () => {
@@ -123,7 +144,9 @@ describe("embeddedRunReportSchema, a hit and a native exception naming their che
       unprojectedFolders: [],
       measured: [],
     };
-    expect(embeddedRunReportSchema.safeParse(report).success).toBe(false);
+    const parsed = embeddedRunReportSchema.safeParse(report);
+
+    expect(parsed.success).toBe(false);
   });
 });
 
@@ -137,7 +160,9 @@ describe("embeddedRunReportSchema", () => {
       unprojectedFolders: [],
       measured: [],
     };
-    expect(embeddedRunReportSchema.safeParse(report)).toEqual({ success: true, data: report });
+    const parsed = embeddedRunReportSchema.safeParse(report);
+
+    expect(parsed).toEqual({ success: true, data: report });
   });
 
   it("accepts a current projection with no hits and no native exceptions", () => {
@@ -149,7 +174,9 @@ describe("embeddedRunReportSchema", () => {
       unprojectedFolders: [],
       measured: [],
     };
-    expect(embeddedRunReportSchema.safeParse(report)).toEqual({ success: true, data: report });
+    const parsed = embeddedRunReportSchema.safeParse(report);
+
+    expect(parsed).toEqual({ success: true, data: report });
   });
 
   it("accepts an out-of-date projection", () => {
@@ -161,7 +188,9 @@ describe("embeddedRunReportSchema", () => {
       unprojectedFolders: [],
       measured: [],
     };
-    expect(embeddedRunReportSchema.safeParse(report)).toEqual({ success: true, data: report });
+    const parsed = embeddedRunReportSchema.safeParse(report);
+
+    expect(parsed).toEqual({ success: true, data: report });
   });
 
   it("accepts a missing projection", () => {
@@ -173,7 +202,9 @@ describe("embeddedRunReportSchema", () => {
       unprojectedFolders: [],
       measured: [],
     };
-    expect(embeddedRunReportSchema.safeParse(report)).toEqual({ success: true, data: report });
+    const parsed = embeddedRunReportSchema.safeParse(report);
+
+    expect(parsed).toEqual({ success: true, data: report });
   });
 
   it("accepts a package slice that is out of date, missing or not applied beside a current root projection", () => {
@@ -187,7 +218,9 @@ describe("embeddedRunReportSchema", () => {
         { slice: "packages/c/disciplines.eslint.mjs", state: "not-applied" },
       ],
     };
-    expect(embeddedRunReportSchema.safeParse(report)).toEqual({
+    const parsed = embeddedRunReportSchema.safeParse(report);
+
+    expect(parsed).toEqual({
       success: true,
       data: { ...report, unprojectedFolders: [] },
     });
@@ -202,7 +235,9 @@ describe("embeddedRunReportSchema", () => {
       unprojectedFolders: [{ folder: "fixtures/deep/tool", selectionFolder: "fixtures/deep" }],
       measured: [],
     };
-    expect(embeddedRunReportSchema.safeParse(report)).toEqual({ success: true, data: report });
+    const parsed = embeddedRunReportSchema.safeParse(report);
+
+    expect(parsed).toEqual({ success: true, data: report });
   });
 
   it("reads the clause and file pairs a runner names as measured", () => {
@@ -214,38 +249,51 @@ describe("embeddedRunReportSchema", () => {
       unprojectedFolders: [],
       measured: [{ clause: CLASS_SYNTAX, file: "src/a.ts" }],
     };
-    expect(embeddedRunReportSchema.safeParse(report)).toEqual({ success: true, data: report });
+    const parsed = embeddedRunReportSchema.safeParse(report);
+
+    expect(parsed).toEqual({ success: true, data: report });
   });
 
   it("refuses a measured file that is not a repo path, within that pair", () => {
-    expect(
-      embeddedRunReportSchema.safeParse({
-        hits: [],
-        nativeExceptions: [],
-        projection: "current",
-        measured: [{ clause: CLASS_SYNTAX, file: "/repo/src/a.ts" }],
-      }),
-    ).toMatchObject({ success: false, error: { issues: [{ path: ["measured", 0, "file"] }] } });
+    const parsed = embeddedRunReportSchema.safeParse({
+      hits: [],
+      nativeExceptions: [],
+      projection: "current",
+      measured: [{ clause: CLASS_SYNTAX, file: "/repo/src/a.ts" }],
+    });
+
+    assert(!parsed.success);
+    const [issue] = parsed.error.issues;
+    assert.isDefined(issue);
+
+    expect(parsed.error.issues).toHaveLength(1);
+    expect(issue.path).toEqual(["measured", 0, "file"]);
   });
 
   it("refuses an unprojected folder that is not a repo path", () => {
-    expect(
-      embeddedRunReportSchema.safeParse({
-        hits: [],
-        nativeExceptions: [],
-        projection: "current",
-        unprojectedFolders: [{ folder: "/repo/fixtures", selectionFolder: "fixtures" }],
-      }),
-    ).toMatchObject({
-      success: false,
-      error: { issues: [{ path: ["unprojectedFolders", 0, "folder"] }] },
+    const parsed = embeddedRunReportSchema.safeParse({
+      hits: [],
+      nativeExceptions: [],
+      projection: "current",
+      unprojectedFolders: [{ folder: "/repo/fixtures", selectionFolder: "fixtures" }],
     });
+
+    assert(!parsed.success);
+    const [issue] = parsed.error.issues;
+    assert.isDefined(issue);
+
+    expect(parsed.error.issues).toHaveLength(1);
+    expect(issue.path).toEqual(["unprojectedFolders", 0, "folder"]);
   });
 
   it("reads a report from a runner that names no slices as having no slice problems", () => {
-    expect(
-      embeddedRunReportSchema.safeParse({ hits: [], nativeExceptions: [], projection: "current" }),
-    ).toEqual({
+    const parsed = embeddedRunReportSchema.safeParse({
+      hits: [],
+      nativeExceptions: [],
+      projection: "current",
+    });
+
+    expect(parsed).toEqual({
       success: true,
       data: {
         hits: [],
@@ -258,87 +306,118 @@ describe("embeddedRunReportSchema", () => {
   });
 
   it("refuses a slice whose path is not a repo path, within that slice", () => {
-    expect(
-      embeddedRunReportSchema.safeParse({
-        hits: [],
-        nativeExceptions: [],
-        projection: "current",
-        slices: [{ slice: "/repo/packages/a/disciplines.eslint.mjs", state: "missing" }],
-      }),
-    ).toMatchObject({
-      success: false,
-      error: { issues: [{ path: expect.arrayContaining(["slices", 0]) }] },
+    const parsed = embeddedRunReportSchema.safeParse({
+      hits: [],
+      nativeExceptions: [],
+      projection: "current",
+      slices: [{ slice: "/repo/packages/a/disciplines.eslint.mjs", state: "missing" }],
     });
+
+    assert(!parsed.success);
+    const [issue] = parsed.error.issues;
+    assert.isDefined(issue);
+
+    expect(parsed.error.issues).toHaveLength(1);
+    expect(issue.path).toEqual(expect.arrayContaining(["slices", 0]));
   });
 
   it("refuses a slice state outside the three, at that slice's state", () => {
-    expect(
-      embeddedRunReportSchema.safeParse({
-        hits: [],
-        nativeExceptions: [],
-        projection: "current",
-        slices: [{ slice: "packages/a/disciplines.eslint.mjs", state: "stale" }],
-      }),
-    ).toMatchObject({ success: false, error: { issues: [{ path: ["slices", 0, "state"] }] } });
+    const parsed = embeddedRunReportSchema.safeParse({
+      hits: [],
+      nativeExceptions: [],
+      projection: "current",
+      slices: [{ slice: "packages/a/disciplines.eslint.mjs", state: "stale" }],
+    });
+
+    assert(!parsed.success);
+    const [issue] = parsed.error.issues;
+    assert.isDefined(issue);
+
+    expect(parsed.error.issues).toHaveLength(1);
+    expect(issue.path).toEqual(["slices", 0, "state"]);
   });
 
   it("refuses a projection state outside the four, at the projection key", () => {
-    expect(
-      embeddedRunReportSchema.safeParse({ hits: [], nativeExceptions: [], projection: "stale" }),
-    ).toMatchObject({ success: false, error: { issues: [{ path: ["projection"] }] } });
+    const parsed = embeddedRunReportSchema.safeParse({
+      hits: [],
+      nativeExceptions: [],
+      projection: "stale",
+    });
+
+    assert(!parsed.success);
+    const [issue] = parsed.error.issues;
+    assert.isDefined(issue);
+
+    expect(parsed.error.issues).toHaveLength(1);
+    expect(issue.path).toEqual(["projection"]);
   });
 
   it("refuses the standalone none as a projection state, at the projection key", () => {
-    expect(
-      embeddedRunReportSchema.safeParse({ hits: [], nativeExceptions: [], projection: "none" }),
-    ).toMatchObject({ success: false, error: { issues: [{ path: ["projection"] }] } });
+    const parsed = embeddedRunReportSchema.safeParse({
+      hits: [],
+      nativeExceptions: [],
+      projection: "none",
+    });
+
+    assert(!parsed.success);
+    const [issue] = parsed.error.issues;
+    assert.isDefined(issue);
+
+    expect(parsed.error.issues).toHaveLength(1);
+    expect(issue.path).toEqual(["projection"]);
   });
 
   it("refuses a native exception of an unknown kind, within that exception", () => {
-    expect(
-      embeddedRunReportSchema.safeParse({
-        hits: [],
-        nativeExceptions: [{ kind: "baseline", clause: CLASS_SYNTAX, file: "src/a.ts" }],
-        projection: "current",
-      }),
-    ).toMatchObject({
-      success: false,
-      error: { issues: [{ path: expect.arrayContaining(["nativeExceptions", 0]) }] },
+    const parsed = embeddedRunReportSchema.safeParse({
+      hits: [],
+      nativeExceptions: [{ kind: "baseline", clause: CLASS_SYNTAX, file: "src/a.ts" }],
+      projection: "current",
     });
+
+    assert(!parsed.success);
+    const [issue] = parsed.error.issues;
+    assert.isDefined(issue);
+
+    expect(parsed.error.issues).toHaveLength(1);
+    expect(issue.path).toEqual(expect.arrayContaining(["nativeExceptions", 0]));
   });
 
   it("refuses a native exception whose file is not a repo path, within that exception", () => {
-    expect(
-      embeddedRunReportSchema.safeParse({
-        hits: [],
-        nativeExceptions: [{ kind: "ignore", clause: CLASS_SYNTAX, file: "/repo/src/a.ts" }],
-        projection: "current",
-      }),
-    ).toMatchObject({
-      success: false,
-      error: { issues: [{ path: expect.arrayContaining(["nativeExceptions", 0]) }] },
+    const parsed = embeddedRunReportSchema.safeParse({
+      hits: [],
+      nativeExceptions: [{ kind: "ignore", clause: CLASS_SYNTAX, file: "/repo/src/a.ts" }],
+      projection: "current",
     });
+
+    assert(!parsed.success);
+    const [issue] = parsed.error.issues;
+    assert.isDefined(issue);
+
+    expect(parsed.error.issues).toHaveLength(1);
+    expect(issue.path).toEqual(expect.arrayContaining(["nativeExceptions", 0]));
   });
 
   it("refuses an inline disable with no line, within that exception", () => {
-    expect(
-      embeddedRunReportSchema.safeParse({
-        hits: [],
-        nativeExceptions: [
-          {
-            kind: "inline-disable",
-            clause: CLASS_SYNTAX,
-            file: "src/a.ts",
-            text: "// eslint-disable",
-            reach: "every-selected-clause",
-          },
-        ],
-        projection: "current",
-      }),
-    ).toMatchObject({
-      success: false,
-      error: { issues: [{ path: expect.arrayContaining(["nativeExceptions", 0]) }] },
+    const parsed = embeddedRunReportSchema.safeParse({
+      hits: [],
+      nativeExceptions: [
+        {
+          kind: "inline-disable",
+          clause: CLASS_SYNTAX,
+          file: "src/a.ts",
+          text: "// eslint-disable",
+          reach: "every-selected-clause",
+        },
+      ],
+      projection: "current",
     });
+
+    assert(!parsed.success);
+    const [issue] = parsed.error.issues;
+    assert.isDefined(issue);
+
+    expect(parsed.error.issues).toHaveLength(1);
+    expect(issue.path).toEqual(expect.arrayContaining(["nativeExceptions", 0]));
   });
 
   it("accepts an inline disable that names no rule and so reaches every selected clause", () => {
@@ -359,47 +438,57 @@ describe("embeddedRunReportSchema", () => {
       unprojectedFolders: [],
       measured: [],
     };
-    expect(embeddedRunReportSchema.safeParse(report)).toEqual({ success: true, data: report });
+    const parsed = embeddedRunReportSchema.safeParse(report);
+
+    expect(parsed).toEqual({ success: true, data: report });
   });
 
   it("refuses an inline disable with no reach, within that exception", () => {
-    expect(
-      embeddedRunReportSchema.safeParse({
-        hits: [],
-        nativeExceptions: [
-          {
-            kind: "inline-disable",
-            clause: CLASS_SYNTAX,
-            file: "src/a.ts",
-            line: 1,
-            text: "// eslint-disable-line",
-          },
-        ],
-        projection: "current",
-      }),
-    ).toMatchObject({
-      success: false,
-      error: { issues: [{ path: expect.arrayContaining(["nativeExceptions", 0]) }] },
+    const parsed = embeddedRunReportSchema.safeParse({
+      hits: [],
+      nativeExceptions: [
+        {
+          kind: "inline-disable",
+          clause: CLASS_SYNTAX,
+          file: "src/a.ts",
+          line: 1,
+          text: "// eslint-disable-line",
+        },
+      ],
+      projection: "current",
     });
+
+    assert(!parsed.success);
+    const [issue] = parsed.error.issues;
+    assert.isDefined(issue);
+
+    expect(parsed.error.issues).toHaveLength(1);
+    expect(issue.path).toEqual(expect.arrayContaining(["nativeExceptions", 0]));
   });
 
   it("refuses a hit whose file is not a repo path, within that hit", () => {
-    expect(
-      embeddedRunReportSchema.safeParse({
-        hits: [{ ...HIT_IN_A, file: "/repo/src/a.ts" }],
-        nativeExceptions: [],
-        projection: "current",
-      }),
-    ).toMatchObject({
-      success: false,
-      error: { issues: [{ path: expect.arrayContaining(["hits", 0]) }] },
+    const parsed = embeddedRunReportSchema.safeParse({
+      hits: [{ ...HIT_IN_A, file: "/repo/src/a.ts" }],
+      nativeExceptions: [],
+      projection: "current",
     });
+
+    assert(!parsed.success);
+    const [issue] = parsed.error.issues;
+    assert.isDefined(issue);
+
+    expect(parsed.error.issues).toHaveLength(1);
+    expect(issue.path).toEqual(expect.arrayContaining(["hits", 0]));
   });
 
   it("refuses a report with no projection, at the projection key", () => {
-    expect(embeddedRunReportSchema.safeParse({ hits: [], nativeExceptions: [] })).toMatchObject({
-      success: false,
-      error: { issues: [{ path: ["projection"] }] },
-    });
+    const parsed = embeddedRunReportSchema.safeParse({ hits: [], nativeExceptions: [] });
+
+    assert(!parsed.success);
+    const [issue] = parsed.error.issues;
+    assert.isDefined(issue);
+
+    expect(parsed.error.issues).toHaveLength(1);
+    expect(issue.path).toEqual(["projection"]);
   });
 });

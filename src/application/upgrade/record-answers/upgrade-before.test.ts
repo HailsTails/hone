@@ -376,7 +376,9 @@ describe("createUpgradeBefore", () => {
     });
 
     await before.enginePass.findingsFor({ records: [] });
-    const [[measured]] = measureVersionOne.mock.calls;
+    const measuredCall = measureVersionOne.mock.calls[0];
+    assert.isDefined(measuredCall);
+    const [measured] = measuredCall;
 
     expect(measureVersionOne).toHaveBeenCalledOnce();
     expect(measured.projection).toEqual({
@@ -411,7 +413,9 @@ describe("createUpgradeBefore", () => {
     });
 
     await before.enginePass.findingsFor({ records: [] });
-    const [[measured]] = measureVersionOne.mock.calls;
+    const measuredCall = measureVersionOne.mock.calls[0];
+    assert.isDefined(measuredCall);
+    const [measured] = measuredCall;
 
     expect(measured.run.bindings).toEqual([
       {
@@ -453,7 +457,9 @@ describe("createUpgradeBefore", () => {
     });
 
     await before.enginePass.findingsFor({ records: [] });
-    const [[measured]] = measureVersionOne.mock.calls;
+    const measuredCall = measureVersionOne.mock.calls[0];
+    assert.isDefined(measuredCall);
+    const [measured] = measuredCall;
 
     const changedFiles = measured.run.readChangedFiles();
 
@@ -492,7 +498,9 @@ describe("createUpgradeBefore", () => {
     });
 
     await before.enginePass.findingsFor({ records: [] });
-    const [[measured]] = measureVersionOne.mock.calls;
+    const measuredCall = measureVersionOne.mock.calls[0];
+    assert.isDefined(measuredCall);
+    const [measured] = measuredCall;
 
     expect(measured.run).toEqual({
       answered: [],
@@ -664,7 +672,9 @@ describe("createUpgradeBefore", () => {
 
     await before.report();
 
-    const [[parsed]] = parseExceptionEntries.mock.calls;
+    const parsedCall = parseExceptionEntries.mock.calls[0];
+    assert.isDefined(parsedCall);
+    const [parsed] = parsedCall;
     const changedSinceCalls = vi.mocked(input.check.git.changedSince).mock.calls;
     const textInBaseCalls = vi.mocked(input.check.git.textInBase).mock.calls;
     const renamedSinceCalls = vi.mocked(input.check.git.renamedSince).mock.calls;

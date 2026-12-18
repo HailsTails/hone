@@ -135,8 +135,13 @@ const createListedSources = (request: {
 
 const createHeldSources = (
   files: Readonly<Record<string, FileReadResult>>,
-  extraPresent?: Readonly<Record<string, "present">>,
-) => createListedSources({ files, listings: {}, extraPresent });
+  extraPresent: Readonly<Record<string, "present">> = {},
+) =>
+  createListedSources({
+    files,
+    listings: {},
+    extraPresent,
+  });
 
 const SCRATCH_CLAUSE = {
   ruleSet: { name: "acme" },

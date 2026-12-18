@@ -546,7 +546,9 @@ describe("createVersionTwoStages", () => {
       readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
       checks: [check],
     });
-    const [[handed], ...otherRuns] = run.mock.calls;
+    const [first, ...otherRuns] = run.mock.calls;
+    assert.isDefined(first);
+    const [handed] = first;
 
     expect({ outcome, otherRuns, checks: handed.checks, files: handed.files }).toEqual({
       outcome: {

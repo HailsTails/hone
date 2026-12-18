@@ -193,7 +193,9 @@ describe("createFlaggedFormsPort", () => {
       check: "branch-in-a-test#test-body",
       bindings: [binding],
     });
-    const [[request]] = run.mock.calls;
+    const requestCall = run.mock.calls[0];
+    assert.isDefined(requestCall);
+    const [request] = requestCall;
     const changed = request.readChangedFiles();
 
     expect(changed).toEqual({ measured: "no", base: { state: "not-given" } });

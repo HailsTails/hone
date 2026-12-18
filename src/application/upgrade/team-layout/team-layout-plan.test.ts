@@ -264,6 +264,8 @@ const createSharingLayout = (request: {
     ...request,
     paths: { ...request.layoutPaths, ...request.piecePaths },
   });
+  const [consolePiece] = fixtures.console.pieces;
+  assert.isDefined(consolePiece);
   const sharedFiles = [
     { file: request.piecePaths.plugin, text: 'import { names } from "./helpers/names.ts";\n' },
     { file: request.piecePaths.pluginTest, text: 'import plugin from "./plugin.ts";\n' },
@@ -307,7 +309,7 @@ const createSharingLayout = (request: {
             check: request.checkNames.consoleCalls,
           },
         },
-        pieces: [{ ...fixtures.console.pieces[0], files: sharedFiles }],
+        pieces: [{ ...consolePiece, files: sharedFiles }],
       },
     ],
   };

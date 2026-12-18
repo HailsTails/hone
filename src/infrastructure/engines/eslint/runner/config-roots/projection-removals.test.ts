@@ -21,8 +21,8 @@ const TEAM_OTHER_FILE_NAMES = ["team.eslint.ts", "team.checks.ts", "team.version
 const path = createPathPort({ flavour: "posix", workingDirectory: () => "/repo" });
 
 const createTeamProjectionFiles = (request: {
-  readonly mjs: readonly RepoPath[];
-  readonly other: readonly RepoPath[];
+  readonly mjs: readonly [RepoPath, RepoPath, RepoPath, RepoPath];
+  readonly other: readonly [RepoPath, RepoPath, RepoPath];
 }): EslintProjectionFiles => {
   const [configuration, declaration, checks, checksDeclaration] = request.mjs;
   const [tsConfiguration, tsChecks, versionOne] = request.other;

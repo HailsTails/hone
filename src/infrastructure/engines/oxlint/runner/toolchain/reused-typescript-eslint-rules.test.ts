@@ -1,15 +1,19 @@
-import { describe, expect, it } from "vitest";
+import { assert, describe, expect, it } from "vitest";
 
 import { reusedTypescriptEslintRules } from "./reused-typescript-eslint-rules.ts";
 
 describe("reusedTypescriptEslintRules", () => {
-  it("holds typescript-eslint's rules by their ids, each with its create function", () => {
-    const { rules } = reusedTypescriptEslintRules;
+  it.each(["max-params", "naming-convention", "no-extraneous-class"])(
+    "provides the %s rule and its create function",
+    (name) => {
+      const { rules } = reusedTypescriptEslintRules;
 
-    const parameterCount = rules["max-params"];
+      const rule = rules[name];
 
-    expect(parameterCount).toEqual(
-      expect.objectContaining({ meta: expect.any(Object), create: expect.any(Function) }),
-    );
-  });
+      assert.isDefined(rule);
+
+      expect(rule.meta).toEqual(expect.any(Object));
+      expect(rule.create).toEqual(expect.any(Function));
+    },
+  );
 });

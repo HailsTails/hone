@@ -102,7 +102,7 @@ const consumerSelectionFileSchema = z
         }),
       )
       .default([]),
-    eslintConfigLookup: eslintConfigLookupSchema.optional(),
+    eslintConfigLookup: eslintConfigLookupSchema.exactOptional(),
     eslintConfigRoots: z
       .array(
         brandedRepoPathSchema({

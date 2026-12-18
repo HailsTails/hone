@@ -168,7 +168,7 @@ const disciplineFileSchema = z.object({
 const clauseSettingDeclarationSchema = z
   .strictObject({
     default: z.json(),
-    choices: z.array(z.json()).min(1).optional(),
+    choices: z.array(z.json()).min(1).exactOptional(),
   })
   .superRefine((declaration, context) => {
     if (declaration.choices === undefined) return;

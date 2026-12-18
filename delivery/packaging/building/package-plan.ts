@@ -286,7 +286,7 @@ const builtPieceOf = ({ document }: { readonly document: unknown }): unknown =>
           key,
           key === "clauses" && Array.isArray(field)
             ? field.map((clause: unknown) => builtClauseOf({ clause }))
-            : key === "settings" && document.version === 2
+            : key === "settings" && document["version"] === 2
               ? builtSettingsOf({ settings: field })
               : field,
         ]),

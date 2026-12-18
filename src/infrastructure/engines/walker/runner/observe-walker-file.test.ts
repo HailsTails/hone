@@ -1078,7 +1078,11 @@ describe("observeWalkerFile", () => {
       [{ codeLines: [{ source, code: 'const a = " ";' }] }],
       [{ codeLines: [{ source, code: 'const a = " ";' }] }],
     ]);
-    const [[firstRequest], [secondRequest]] = mapCodeLinesToHits.mock.calls;
+    const [firstCall, secondCall] = mapCodeLinesToHits.mock.calls;
+    assert.isDefined(firstCall);
+    assert.isDefined(secondCall);
+    const [firstRequest] = firstCall;
+    const [secondRequest] = secondCall;
     expect(secondRequest.codeLines).toBe(firstRequest.codeLines);
     expect(parse.children).not.toHaveBeenCalled();
   });

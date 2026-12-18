@@ -64,7 +64,9 @@ const CONFIG_UNLOADABLE: Result<IgnoredState, RunnerFailure> = {
 const teamQuery = (configs: Readonly<Record<string, ConfigFileSearch>>): QueryInstance => ({
   ignoredState: vi.fn<QueryInstance["ignoredState"]>(),
   ruleState: vi.fn<QueryInstance["ruleState"]>(),
-  configFileOf: ({ file }) => Promise.resolve(configs[file]),
+  configFileOf: ({ file }) => {
+    return Promise.resolve(configs[file] ?? { kind: "unknown" });
+  },
 });
 
 const portOver = (ignoredByConfig: EslintPort["ignoredByConfig"]): EslintPort => ({

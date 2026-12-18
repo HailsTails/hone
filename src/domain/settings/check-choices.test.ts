@@ -102,7 +102,7 @@ const createSettingsFixtures = () => {
   };
 };
 
-const LISTED_TEST_BODY: readonly ListedCheck[] = [
+const LISTED_TEST_BODY: readonly [ListedCheck, ListedCheck] = [
   {
     address: { ruleSet: "hone", check: "loop-keyword#test-body" },
     state: { state: "run", engine: "walker" },

@@ -192,7 +192,10 @@ const LOOP_CONTENT = createRuleContent({
   catalogues: [{ ruleSet: TOOL_RULE_SET, catalogue: LOOP_CATALOGUE }],
 });
 
-const createLoopSettings = (request: {
+const createLoopSettings = ({
+  edition,
+  ...overrides
+}: {
   readonly edition: Edition;
   readonly forfeiture?: OverrideForfeiture;
 }): NamedSettingsReading => ({
@@ -214,14 +217,14 @@ const createLoopSettings = (request: {
           settings: {},
           checkSettings: {},
           anchor: { kind: "file" },
-          edition: request.edition,
+          edition,
         },
         editions: {
-          declared: [request.edition],
-          default: request.edition,
-          latest: request.edition,
+          declared: [edition],
+          default: edition,
+          latest: edition,
         },
-        forfeiture: request.forfeiture,
+        ...overrides,
       },
     ],
   },

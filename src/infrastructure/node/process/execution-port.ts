@@ -288,8 +288,8 @@ export const createExecutionSpawn =
 
 type BoundPolicy<Stdout extends ExecutionStdout, ReplyPipe extends ExecutionReplyPipe> = Omit<
   ExecutionSpawnRequest<Stdout, ReplyPipe>,
-  "arguments" | "cwd" | "input" | "timeoutMilliseconds"
-> & { readonly timeoutMilliseconds?: number };
+  "arguments" | "cwd" | "input"
+>;
 
 const bindPolicy = <Stdout extends ExecutionStdout, ReplyPipe extends ExecutionReplyPipe>(options: {
   readonly policy: ExecutionPolicy<Stdout, ReplyPipe>;
@@ -316,7 +316,13 @@ const bindPolicy = <Stdout extends ExecutionStdout, ReplyPipe extends ExecutionR
     return parsedPolicy.success
       ? {
           outcome: "ok",
-          value: { ...parsedPolicy.data, launch: options.launch, stdout, replyPipe },
+          value: {
+            ...parsedPolicy.data,
+            timeoutMilliseconds,
+            launch: options.launch,
+            stdout,
+            replyPipe,
+          },
         }
       : failedExecution({
           ...EMPTY_DIAGNOSTICS,

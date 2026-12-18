@@ -53,8 +53,8 @@ type OxlintRule = (typeof OXLINT_RULES)[number];
 export const mapToShortRuleId = (id: string): string => id.replace(/^eslint\//u, "");
 
 const optionFields = {
-  options: ruleOptionsSchema.optional(),
-  optionsByEdition: optionsByEditionSchema.optional(),
+  options: ruleOptionsSchema.exactOptional(),
+  optionsByEdition: optionsByEditionSchema.exactOptional(),
 };
 
 const settingsSchema = z.union([
@@ -65,7 +65,7 @@ const settingsSchema = z.union([
     module: z
       .string()
       .refine((module) => isRepoPath(module) && moduleFileForm({ text: module }) === "module-file"),
-    peer: z.literal("typescript-eslint").optional(),
+    peer: z.literal("typescript-eslint").exactOptional(),
     ...optionFields,
   }),
 ]);

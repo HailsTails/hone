@@ -16,7 +16,7 @@ import type {
 } from "../../src/domain/language-layer/symptom-catalogue.ts";
 import type { UpgradeCatalogue } from "../../src/domain/records/upgrade/version-one-clauses.ts";
 import type { RepoPath } from "../../src/domain/repository/repo-path-types.ts";
-import { createRepoPath, type RepoPathRefused } from "../../src/domain/repository/repo-path.ts";
+import { createRepoPath } from "../../src/domain/repository/repo-path.ts";
 import type { ClauseAddress } from "../../src/domain/rule-set/clause-address-types.ts";
 import { TOOL_RULE_SET } from "../../src/domain/rule-set/clause-address.ts";
 import { createClauseAddress } from "../../src/domain/rule-set/create-clause-address.ts";
@@ -215,7 +215,7 @@ const createCatalogueFixtures = (request: {
 };
 
 const createPassFixtures = (request: {
-  readonly addresses: readonly ClauseAddress[];
+  readonly addresses: readonly [ClauseAddress, ClauseAddress];
   readonly file: RepoPath;
 }) => {
   const [classSyntax, staticOnlyClass] = request.addresses;
@@ -403,7 +403,7 @@ describe("the version 1 engine pass over a real ESLint run of a repository that 
 describe("the version 1 engine pass over a real ESLint run of a repository whose config does not include the projection", () => {
   it("fails the pass, since the run was not made", async () => {
     const addresses = everyOk({ entries: CLASS_ADDRESSES, resolve: createClauseAddress });
-    const paths = everyOk<(typeof CARVED_TRACKED_TEXT)[number], RepoPath, RepoPathRefused>({
+    const paths = everyOk({
       entries: [
         "disciplines.json",
         "src/kept.ts",

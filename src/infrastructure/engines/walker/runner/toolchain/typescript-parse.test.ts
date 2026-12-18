@@ -8,35 +8,55 @@ const loadedParsePort = await loadParsePort({
     installForm: "source",
   }),
 });
-assert(loadedParsePort.outcome === "ok", "the typescript line loads from the development install");
-assert(
-  /^6\./.test(loadedParsePort.value.syntaxApi.version),
-  `the typescript line runs TypeScript ${loadedParsePort.value.syntaxApi.version}`,
-);
-const port = loadedParsePort.value;
 const TWO_STATEMENTS = "const a = 1;\nconst b = 2;\n";
 
 describe("the parse port loaded from the development install's typescript", () => {
+  it("loads TypeScript 6", () => {
+    assert(loadedParsePort.outcome === "ok");
+
+    const version = loadedParsePort.value.syntaxApi.version;
+
+    expect(version).toMatch(/^6\./);
+  });
+
   it("parses the given source under the given file name", () => {
-    expect(port.parse({ fileName: "src/a.ts", source: TWO_STATEMENTS })).toMatchObject({
+    assert(loadedParsePort.outcome === "ok");
+    const port = loadedParsePort.value;
+    const tree = port.parse({ fileName: "src/a.ts", source: TWO_STATEMENTS });
+
+    expect({ fileName: tree.fileName, text: tree.text }).toEqual({
       fileName: "src/a.ts",
       text: TWO_STATEMENTS,
     });
   });
 
   it("lists a tree's direct children in source order", () => {
-    expect(
-      port.children({ node: port.parse({ fileName: "src/a.ts", source: TWO_STATEMENTS }) }),
-    ).toMatchObject([
-      { kind: port.syntaxApi.SyntaxKind.VariableStatement, pos: 0 },
-      { kind: port.syntaxApi.SyntaxKind.VariableStatement, pos: 12 },
-      { kind: port.syntaxApi.SyntaxKind.EndOfFileToken },
-    ]);
+    assert(loadedParsePort.outcome === "ok");
+    const port = loadedParsePort.value;
+    const tree = port.parse({ fileName: "src/a.ts", source: TWO_STATEMENTS });
+
+    const children = port.children({ node: tree });
+    const [first, second, end] = children;
+    assert.isDefined(first);
+    assert.isDefined(second);
+    assert.isDefined(end);
+
+    expect(children).toHaveLength(3);
+    expect(first.kind).toBe(port.syntaxApi.SyntaxKind.VariableStatement);
+    expect(first.pos).toBe(0);
+    expect(second.kind).toBe(port.syntaxApi.SyntaxKind.VariableStatement);
+    expect(second.pos).toBe(12);
+    expect(end.kind).toBe(port.syntaxApi.SyntaxKind.EndOfFileToken);
   });
 
   it("points a top-level node's parent at its tree", () => {
+    assert(loadedParsePort.outcome === "ok");
+    const port = loadedParsePort.value;
     const tree = port.parse({ fileName: "src/a.ts", source: TWO_STATEMENTS });
 
-    expect(port.children({ node: tree })[0].parent).toBe(tree);
+    const [child] = port.children({ node: tree });
+    assert.isDefined(child);
+
+    expect(child.parent).toBe(tree);
   });
 });

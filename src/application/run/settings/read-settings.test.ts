@@ -152,7 +152,7 @@ const DOCUMENT = { version: 2 };
 
 const LOOPS_ADDRESS: ListedAddress = { ruleSet: TOOL_RULE_SET, check: "loop-keyword#loops" };
 
-const SETTINGS_FILE: VersionTwoSettingsFile = {
+const SETTINGS_FILE = {
   exclude: [],
   ruleSets: [],
   checks: [
@@ -176,7 +176,7 @@ const SETTINGS_FILE: VersionTwoSettingsFile = {
   eslintProjectionKind: "ts",
   target: "origin/main",
   conventions: { conventions: DEFAULT_CONVENTIONS, declared: [] },
-};
+} as const satisfies VersionTwoSettingsFile;
 
 const TEAM_LOOPS_CHECK = {
   name: "loops",

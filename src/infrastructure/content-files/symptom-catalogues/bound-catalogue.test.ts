@@ -49,7 +49,7 @@ const PARAMETER_REASSIGNMENT_PAGE_TEXT = "# parameter-reassignment\n";
 
 const PARAMETER_REASSIGNMENT_FACTS_TEXT = "{}";
 
-const CATALOGUE_LISTINGS: readonly DirectoryEntry[][] = [
+const CATALOGUE_LISTINGS = [
   [
     { name: "cases", kind: "directory" },
     { name: "principles", kind: "directory" },
@@ -73,7 +73,7 @@ const CATALOGUE_LISTINGS: readonly DirectoryEntry[][] = [
     { name: "parameter-reassignment.md", kind: "file" },
     { name: "parameter-reassignment.json", kind: "file" },
   ],
-];
+] as const satisfies readonly DirectoryEntry[][];
 
 describe("readBoundCatalogue", () => {
   it("fails as a malformed catalogue, naming its rules folder, when no piece runs the clause of a check", () => {

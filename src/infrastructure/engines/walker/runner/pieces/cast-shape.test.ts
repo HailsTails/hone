@@ -22,10 +22,9 @@ const located = ({
   nodeAt = ({ node }) => node,
 }: {
   readonly source: string;
-  readonly nodeAt?: (request: {
-    readonly node: SyntaxNode;
-    readonly tree: SyntaxTree;
-  }) => SyntaxNode;
+  readonly nodeAt?:
+    | ((request: { readonly node: SyntaxNode; readonly tree: SyntaxTree }) => SyntaxNode)
+    | undefined;
 }) => {
   const tree: SyntaxTree = SYNTAX_API.createSourceFile(
     "src/casts.ts",
@@ -88,10 +87,9 @@ describe("cast shapes", () => {
   it.each<{
     readonly name: string;
     readonly source: string;
-    readonly nodeAt?: (request: {
-      readonly node: SyntaxNode;
-      readonly tree: SyntaxTree;
-    }) => SyntaxNode;
+    readonly nodeAt?:
+      | ((request: { readonly node: SyntaxNode; readonly tree: SyntaxTree }) => SyntaxNode)
+      | undefined;
     readonly text: string;
     readonly shape: CastShape;
   }>([

@@ -710,7 +710,9 @@ describe("projectNamedEngines", () => {
       engine: { load },
       tree: { unchecked: [], tracked: [typescript.value], declaredConfigRoots: [] },
     });
-    const [[request]] = project.mock.calls;
+    const requestCall = project.mock.calls[0];
+    assert.isDefined(requestCall);
+    const [request] = requestCall;
     const changed = request.readChangedFiles();
 
     expect(changed).toEqual({ measured: "no", base: { state: "not-given" } });

@@ -947,7 +947,7 @@ const NOTHING_HIT = {
 
 const runDirectiveRepository = (request: {
   readonly bindings: readonly CheckBinding[];
-  readonly paths: readonly RepoPath[];
+  readonly paths: readonly [RepoPath, RepoPath, RepoPath, RepoPath];
   readonly repoRoot: AbsolutePath;
   readonly installRoot: AbsolutePath;
 }) => {
@@ -1368,7 +1368,9 @@ describe("createWalkerRunner conform", () => {
       binding: firstClause,
       cases: [{ name: "config", fileName: configPath.value, source: "{}", expectedLines: [] }],
     });
-    const [[{ repository }]] = createCheck.mock.calls;
+    const [checkCall] = createCheck.mock.calls;
+    assert.isDefined(checkCall);
+    const [{ repository }] = checkCall;
     const changed = repository.readChangedFiles();
 
     expect(changed).toEqual({ measured: "no", base: { state: "not-given" } });

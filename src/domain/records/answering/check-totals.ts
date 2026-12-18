@@ -57,7 +57,7 @@ export const mapDebtToCountedPlace = (debt: Debt): readonly CountedPlace[] =>
           ruleSet: debt.reach.check.symptom.ruleSet,
           check: checkAddressOf({ check: debt.reach.check }),
           file: debt.file,
-          findings: debt.findings,
+          ...(debt.findings === undefined ? {} : { findings: debt.findings }),
         },
       ]
     : [];

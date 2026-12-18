@@ -419,12 +419,11 @@ describe("mapFindingToLine", () => {
     const content = createRuleContent({
       catalogues: [{ ruleSet: TOOL_RULE_SET, catalogue: REPORT_CATALOGUE }],
     });
+    const { sourceFile, ...heldSymptom } = DATE_USED_DIRECTLY;
     const engines = createCheckEngines({
       catalogues: [
         {
-          checks: [
-            { ...CLOCK_CHECK, heldSymptom: { ...DATE_USED_DIRECTLY, sourceFile: undefined } },
-          ],
+          checks: [{ ...CLOCK_CHECK, heldSymptom }],
         },
       ],
     });

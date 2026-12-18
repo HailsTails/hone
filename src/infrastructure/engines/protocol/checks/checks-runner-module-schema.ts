@@ -124,7 +124,7 @@ const reportWithProjection = <Shape extends z.ZodRawShape>(observations: Shape) 
     report
       .extend({
         projection: z.literal("current"),
-        projectionFile: repoPathSchema.optional(),
+        projectionFile: repoPathSchema.exactOptional(),
       })
       .readonly(),
     report

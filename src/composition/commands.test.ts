@@ -790,8 +790,12 @@ describe("versionTwoRecordDebtCommandOf", () => {
       held: nothingHeld(),
     });
 
-    const [[handed]] = ran.stagesOver.mock.calls;
-    const [[measured]] = vi.mocked(stages.touched).mock.calls;
+    const handedCall = ran.stagesOver.mock.calls[0];
+    assert.isDefined(handedCall);
+    const [handed] = handedCall;
+    const measuredCall = vi.mocked(stages.touched).mock.calls[0];
+    assert.isDefined(measuredCall);
+    const [measured] = measuredCall;
 
     expect(handed.locations).toEqual({
       repoRoot: "/repo",
@@ -2072,7 +2076,9 @@ describe("versionTwoPruneDebtCommandOf", () => {
       held: nothingHeld(),
     });
 
-    const [[measured]] = vi.mocked(stages.touched).mock.calls;
+    const measuredCall = vi.mocked(stages.touched).mock.calls[0];
+    assert.isDefined(measuredCall);
+    const [measured] = measuredCall;
 
     expect({ writes: ran.writes, exits: ran.exits, scope: measured.scope }).toEqual({
       writes: [[{ text: "" }]],
@@ -2190,7 +2196,9 @@ describe("versionTwoPruneDebtCommandOf", () => {
       held: nothingHeld(),
     });
 
-    const [[measured]] = vi.mocked(stages.touched).mock.calls;
+    const measuredCall = vi.mocked(stages.touched).mock.calls[0];
+    assert.isDefined(measuredCall);
+    const [measured] = measuredCall;
 
     expect({ writes: ran.writes, exits: ran.exits, scope: measured.scope }).toEqual({
       writes: [[{ text: "" }]],

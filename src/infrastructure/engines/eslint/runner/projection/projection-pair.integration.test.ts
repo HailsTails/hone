@@ -68,11 +68,11 @@ const WIDE = "src/wide.ts";
 
 const SKIPPING = "src/skipping.test.ts";
 
-const createVersionTwoAnswered = ([
-  legacy,
-  wide,
-  skipping,
-]: readonly RepoPath[]): readonly AnsweredFile[] => [
+const createVersionTwoAnswered = ([legacy, wide, skipping]: readonly [
+  RepoPath,
+  RepoPath,
+  RepoPath,
+]): readonly AnsweredFile[] => [
   { ruleSet: "hone", symptom: "claimed-type", file: legacy },
   { ruleSet: "hone", symptom: "rebinding", file: legacy },
   { ruleSet: "hone", symptom: "positional-parameters", file: wide },

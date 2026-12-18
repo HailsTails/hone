@@ -26,7 +26,7 @@ const commentContent = (text: string): string =>
     .trim();
 
 const vitestOptionsKind = (text: string): "options" | "other" => {
-  const json = VITEST_OPTIONS.exec(text)?.groups?.settings;
+  const json = VITEST_OPTIONS.exec(text)?.groups?.["settings"];
   if (json === undefined) return "other";
   try {
     JSON.parse(json);

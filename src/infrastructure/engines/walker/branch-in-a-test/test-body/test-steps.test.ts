@@ -355,13 +355,16 @@ describe("findTestStepForm", () => {
         true,
       );
       const [registration] = sourceFile.statements;
+      assert.isDefined(registration);
       assert(syntaxApi.isExpressionStatement(registration));
       assert(syntaxApi.isCallExpression(registration.expression));
       const callback = registration.expression.arguments[argument];
+      assert.isDefined(callback);
       assert(syntaxApi.isArrowFunction(callback));
       assert(syntaxApi.isBlock(callback.body));
       const statement = callback.body.statements[position];
 
+      assert.isDefined(statement);
       const found = findTestStepForm({ syntaxApi, node: statement });
 
       expect(found).toEqual(form);
@@ -384,12 +387,15 @@ describe("findTestStepForm", () => {
       true,
     );
     const [registration] = sourceFile.statements;
+    assert.isDefined(registration);
     assert(syntaxApi.isExpressionStatement(registration));
     assert(syntaxApi.isCallExpression(registration.expression));
     const [, callback] = registration.expression.arguments;
+    assert.isDefined(callback);
     assert(syntaxApi.isFunctionExpression(callback));
     const [, statement] = callback.body.statements;
 
+    assert.isDefined(statement);
     const found = findTestStepForm({ syntaxApi, node: statement });
 
     expect(found).toEqual(ASSERTION_STRAIGHT_AFTER_A_STEP);

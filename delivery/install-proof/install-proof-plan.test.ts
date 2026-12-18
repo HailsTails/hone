@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { assert, describe, expect, it } from "vitest";
 
 import {
   consumerSettingsOf,
@@ -226,8 +226,11 @@ describe("mapOutputToPackagePages", () => {
 
 describe("toolchainPinsOf, over this package's own package.json read as a build-time raw module", () => {
   it("pins only typescript, at its floor, for a TypeScript floor consumer", () => {
+    const developmentManifest = packageFiles["../../package.json"];
+    assert.isDefined(developmentManifest);
+
     const toolchainPins = toolchainPinsOf({
-      developmentManifest: packageFiles["../../package.json"],
+      developmentManifest,
       toolchain: "typescript-floor",
     });
 
@@ -238,8 +241,11 @@ describe("toolchainPinsOf, over this package's own package.json read as a build-
   });
 
   it("pins every peer at the development version this package is built with for a current consumer", () => {
+    const developmentManifest = packageFiles["../../package.json"];
+    assert.isDefined(developmentManifest);
+
     const toolchainPins = toolchainPinsOf({
-      developmentManifest: packageFiles["../../package.json"],
+      developmentManifest,
       toolchain: "current",
     });
 
@@ -255,8 +261,11 @@ describe("toolchainPinsOf, over this package's own package.json read as a build-
   });
 
   it("pins TypeScript and typescript-eslint at their floors, ESLint at the latest 9, for an ESLint 9 consumer", () => {
+    const developmentManifest = packageFiles["../../package.json"];
+    assert.isDefined(developmentManifest);
+
     const toolchainPins = toolchainPinsOf({
-      developmentManifest: packageFiles["../../package.json"],
+      developmentManifest,
       toolchain: "eslint-9",
     });
 
@@ -272,8 +281,11 @@ describe("toolchainPinsOf, over this package's own package.json read as a build-
   });
 
   it("pins Oxlint and the typescript-eslint floor for an Oxlint floor consumer", () => {
+    const developmentManifest = packageFiles["../../package.json"];
+    assert.isDefined(developmentManifest);
+
     const toolchainPins = toolchainPinsOf({
-      developmentManifest: packageFiles["../../package.json"],
+      developmentManifest,
       toolchain: "oxlint-floor",
     });
 
@@ -290,8 +302,11 @@ describe("toolchainPinsOf, over this package's own package.json read as a build-
   });
 
   it("pins every peer and the jiti config loader at the development versions for a TypeScript config consumer", () => {
+    const developmentManifest = packageFiles["../../package.json"];
+    assert.isDefined(developmentManifest);
+
     const pins = toolchainPinsOf({
-      developmentManifest: packageFiles["../../package.json"],
+      developmentManifest,
       toolchain: "typescript-config",
     });
 
@@ -308,8 +323,11 @@ describe("toolchainPinsOf, over this package's own package.json read as a build-
   });
 
   it("pins every peer but the typescript-eslint plugin at the development versions for a consumer without that plugin", () => {
+    const developmentManifest = packageFiles["../../package.json"];
+    assert.isDefined(developmentManifest);
+
     const pins = toolchainPinsOf({
-      developmentManifest: packageFiles["../../package.json"],
+      developmentManifest,
       toolchain: "without-typescript-eslint-plugin",
     });
 
@@ -1273,8 +1291,11 @@ describe("the proof cases", () => {
 
 describe("the pnpm a consumer installs with", () => {
   it("is the exact pnpm release this package pins", () => {
+    const developmentManifest = packageFiles["../../package.json"];
+    assert.isDefined(developmentManifest);
+
     const packageManagerPin = packageManagerPinOf({
-      developmentManifest: packageFiles["../../package.json"],
+      developmentManifest,
     });
 
     expect(packageManagerPin).toEqual({
@@ -1297,8 +1318,11 @@ describe("the pnpm a consumer installs with", () => {
   });
 
   it("waits the release age this repository's own pnpm settings set", () => {
+    const workspaceSettings = packageFiles["../../pnpm-workspace.yaml"];
+    assert.isDefined(workspaceSettings);
+
     const minimumReleaseAge = minimumReleaseAgeOf({
-      workspaceSettings: packageFiles["../../pnpm-workspace.yaml"],
+      workspaceSettings,
     });
 
     expect(minimumReleaseAge).toEqual({ outcome: "ok", value: 4320 });

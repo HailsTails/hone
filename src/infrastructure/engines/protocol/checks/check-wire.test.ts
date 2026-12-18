@@ -27,10 +27,7 @@ describe("named runner messages", () => {
 
     const parsed = checkBindingSchema.safeParse(binding);
 
-    expect(parsed).toMatchObject({
-      success: true,
-      data: { address: "rebinding#test-body", edition: "2", checkSettings: { limit: 3 } },
-    });
+    expect(parsed).toEqual({ success: true, data: binding });
   });
 
   it("holds the edition from which the binding's findings report each specific", () => {
@@ -42,10 +39,7 @@ describe("named runner messages", () => {
 
     const parsed = checkBindingSchema.safeParse(binding);
 
-    expect(parsed).toMatchObject({
-      success: true,
-      data: { findingSpecificsFrom: { "target-type": "2" } },
-    });
+    expect(parsed).toEqual({ success: true, data: binding });
   });
 
   it("refuses a specific edition for a specific Hone does not name", () => {
@@ -65,7 +59,7 @@ describe("named runner messages", () => {
 
     const parsed = checkBindingSchema.safeParse(binding);
 
-    expect(parsed).toMatchObject({ success: true, data: { ruleSet: { name: "acme" } } });
+    expect(parsed).toEqual({ success: true, data: binding });
   });
 
   it.each<unknown>([undefined, "acme"])("refuses a named binding owned by %j", (ruleSet) => {
@@ -81,7 +75,7 @@ describe("named runner messages", () => {
 
     const parsed = checkBindingSchema.safeParse(binding);
 
-    expect(parsed).toMatchObject({ success: true, data: { conventions: ["layers"] } });
+    expect(parsed).toEqual({ success: true, data: binding });
   });
 
   it("refuses a binding that reads a convention Hone does not declare", () => {
@@ -97,7 +91,7 @@ describe("named runner messages", () => {
 
     const parsed = checkBindingSchema.safeParse(binding);
 
-    expect(parsed).toMatchObject({ success: true, data: { scope: "unit-tests" } });
+    expect(parsed).toEqual({ success: true, data: binding });
   });
 
   it("refuses a binding whose scope Hone does not declare", () => {
@@ -119,6 +113,20 @@ describe("named runner messages", () => {
     const parsed = checkHitSchema.safeParse(finding);
 
     expect(parsed).toEqual({ success: true, data: finding });
+  });
+
+  it("refuses a finding with an explicitly undefined remedy", () => {
+    const finding = {
+      check: "rebinding#test-body",
+      file: "src/a.test.ts",
+      anchor: { line: 1, column: 0 },
+      snippet: "let value = 1",
+      remedy: undefined,
+    };
+
+    const parsed = checkHitSchema.safeParse(finding);
+
+    expect(parsed.success).toBe(false);
   });
 
   it("holds the specifics a finding reports", () => {
@@ -177,9 +185,6 @@ describe("named runner messages", () => {
 
     const parsed = checkNativeExceptionSchema.safeParse(exception);
 
-    expect(parsed).toMatchObject({
-      success: true,
-      data: { check: "rebinding#test-body", reach: "one-check", extent: "to-end-of-file" },
-    });
+    expect(parsed).toEqual({ success: true, data: exception });
   });
 });

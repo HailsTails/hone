@@ -56,7 +56,15 @@ const SOURCES: Readonly<Record<string, string>> = {
 };
 
 const fileText: FileTextPort = {
-  read: ({ path: file }) => ({ outcome: "ok", value: SOURCES[file] }),
+  read: ({ path: file }) => {
+    const source = SOURCES[file];
+    return source === undefined
+      ? {
+          outcome: "failed",
+          error: { kind: "unreadable", path: file, detail: "No source supplied" },
+        }
+      : { outcome: "ok", value: source };
+  },
   exists: () => "present",
   write: vi.fn<FileTextPort["write"]>(),
 };

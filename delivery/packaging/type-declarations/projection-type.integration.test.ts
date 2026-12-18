@@ -1,9 +1,9 @@
 import { assert, describe, expect, it } from "vitest";
 
 import type { RepoPath } from "../../../src/domain/repository/repo-path-types.ts";
-import { createRepoPath, isRepoPath } from "../../../src/domain/repository/repo-path.ts";
+import { createRepoPath } from "../../../src/domain/repository/repo-path.ts";
+import { areRepoPaths } from "../../../src/domain/repository/repo-paths.ts";
 import { TOOL_RULE_SET } from "../../../src/domain/rule-set/clause-address.ts";
-import { isEveryValue } from "../../../src/domain/settings/every-value.ts";
 import { DEFAULT_TEST_FILES } from "../../../src/domain/settings/test-files.ts";
 import {
   createChecksModuleText,
@@ -171,7 +171,7 @@ describe.each(ESLINT_LINES)(
         const plugin = await EMITTED_PLUGIN;
         assert(plugin.outcome === "ok", "the plugin's declarations are emitted");
         const paths = { old: "src/old.ts", sliceDirectory: "packages/a" } as const;
-        assert(isEveryValue(paths, isRepoPath));
+        assert(areRepoPaths(paths));
 
         const diagnostics = await createDefaultConsumerTypesPort({
           installRoot: INSTALL_ROOT,
@@ -211,7 +211,7 @@ describe.each(ESLINT_LINES)(
         const plugin = await EMITTED_PLUGIN;
         assert(plugin.outcome === "ok", "the plugin's declarations are emitted");
         const paths = { old: "src/old.ts", sliceDirectory: "packages/a" } as const;
-        assert(isEveryValue(paths, isRepoPath));
+        assert(areRepoPaths(paths));
 
         const diagnostics = await createDefaultConsumerTypesPort({
           installRoot: INSTALL_ROOT,
@@ -251,7 +251,7 @@ describe.each(ESLINT_LINES)(
         const plugin = await EMITTED_PLUGIN;
         assert(plugin.outcome === "ok", "the plugin's declarations are emitted");
         const paths = { old: "src/old.ts", sliceDirectory: "packages/a" } as const;
-        assert(isEveryValue(paths, isRepoPath));
+        assert(areRepoPaths(paths));
 
         const diagnostics = await createDefaultConsumerTypesPort({
           installRoot: INSTALL_ROOT,
@@ -291,7 +291,7 @@ describe.each(ESLINT_LINES)(
         const plugin = await EMITTED_PLUGIN;
         assert(plugin.outcome === "ok", "the plugin's declarations are emitted");
         const paths = { old: "src/old.ts", sliceDirectory: "packages/a" } as const;
-        assert(isEveryValue(paths, isRepoPath));
+        assert(areRepoPaths(paths));
 
         const diagnostics = await createDefaultConsumerTypesPort({
           installRoot: INSTALL_ROOT,
@@ -331,7 +331,7 @@ describe.each(ESLINT_LINES)(
         const plugin = await EMITTED_PLUGIN;
         assert(plugin.outcome === "ok", "the plugin's declarations are emitted");
         const paths = { old: "src/old.ts", sliceDirectory: "packages/a" } as const;
-        assert(isEveryValue(paths, isRepoPath));
+        assert(areRepoPaths(paths));
 
         const diagnostics = await createDefaultConsumerTypesPort({
           installRoot: INSTALL_ROOT,
@@ -384,7 +384,7 @@ describe.each(ESLINT_LINES)(
         const plugin = await EMITTED_PLUGIN;
         assert(plugin.outcome === "ok", "the plugin's declarations are emitted");
         const paths = { old: "src/old.ts", sliceDirectory: "packages/a" } as const;
-        assert(isEveryValue(paths, isRepoPath));
+        assert(areRepoPaths(paths));
 
         const diagnostics = await createDefaultConsumerTypesPort({
           installRoot: INSTALL_ROOT,
@@ -429,7 +429,7 @@ describe.each(ESLINT_LINES)(
         const plugin = await EMITTED_PLUGIN;
         assert(plugin.outcome === "ok", "the plugin's declarations are emitted");
         const paths = { old: "src/old.ts", sliceDirectory: "packages/a" } as const;
-        assert(isEveryValue(paths, isRepoPath));
+        assert(areRepoPaths(paths));
 
         const diagnostics = await createDefaultConsumerTypesPort({
           installRoot: INSTALL_ROOT,

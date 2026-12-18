@@ -45,8 +45,8 @@ const checkHitWith = <Shape extends z.ZodRawShape>(identity: Shape) =>
       ...identity,
       anchor: anchorSchema,
       snippet: snippetSchema,
-      remedy: remedySchema.optional(),
-      specifics: reportedSpecificsSchema.optional(),
+      remedy: remedySchema.exactOptional(),
+      specifics: reportedSpecificsSchema.exactOptional(),
     })
     .readonly();
 

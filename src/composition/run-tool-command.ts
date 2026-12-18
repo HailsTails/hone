@@ -1,7 +1,5 @@
 import { RECORDS_FOLDER } from "../domain/records/hone-records/records-layout.ts";
-import { isRepoPath } from "../domain/repository/repo-path.ts";
 import type { Result } from "../domain/result.ts";
-import { isEveryValue } from "../domain/settings/every-value.ts";
 import {
   SETTINGS_FILE_NAME,
   VERSION_ONE_EXCEPTIONS_FILE_NAME,
@@ -49,7 +47,7 @@ import {
   settingsRequiringCommandOf,
   createNamedSettingsCommand,
 } from "./version-chosen-command.ts";
-import { createWrittenRepoPathsRefused, type WrittenRepoPathRefused } from "./written-repo-path.ts";
+import { createWrittenRepoPaths, type WrittenRepoPathRefused } from "./written-repo-path.ts";
 
 const NODE_PORTS: NodePorts = {
   path: createDefaultPathPort({}),
@@ -75,10 +73,9 @@ const TOOL_PATHS = {
 } as const;
 
 const createInstalledPorts = (): Result<ToolPorts, WrittenRepoPathRefused> => {
-  if (!isEveryValue(TOOL_PATHS, isRepoPath)) {
-    return createWrittenRepoPathsRefused({ texts: TOOL_PATHS });
-  }
-  return { outcome: "ok", value: createToolPorts({ ...NODE_PORTS, ...TOOL_PATHS }) };
+  const paths = createWrittenRepoPaths(TOOL_PATHS);
+  if (paths.outcome === "failed") return paths;
+  return { outcome: "ok", value: createToolPorts({ ...NODE_PORTS, ...paths.value }) };
 };
 
 export const INSTALLED_PORTS: Result<ToolPorts, WrittenRepoPathRefused> = createInstalledPorts();

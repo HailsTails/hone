@@ -115,6 +115,22 @@ describe("the pre-push Git boundary", () => {
     });
   });
 
+  it("refuses incomplete updates before looking up the pushed commit", () => {
+    const repoRoot = createAbsoluteRoot(REPO_ROOT);
+    assert(repoRoot.outcome === "ok");
+    const spawn = vi.fn<GitSpawn>();
+    const git = createGitPrePushPort({ spawn, ambientEnvironment: AMBIENT_ENVIRONMENT });
+    const updates = "refs/heads/topic";
+
+    const resolved = git.resolveScope({ repoRoot: repoRoot.value, remote: "origin", updates });
+
+    expect(resolved).toEqual({
+      outcome: "failed",
+      error: { detail: expect.stringContaining("pre-push input") },
+    });
+    expect(spawn).not.toHaveBeenCalled();
+  });
+
   it("passes ref deletions without looking up HEAD or the remote default branch", () => {
     const repoRoot = createAbsoluteRoot(REPO_ROOT);
     assert(repoRoot.outcome === "ok");

@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { assert, describe, expect, it } from "vitest";
 
 import type { WhyChain } from "../../domain/records/why-chain.ts";
 import {
@@ -58,7 +58,7 @@ describe("the version 2 records forms", () => {
       records: [{ answers: "claimed-type" }],
     });
 
-    expect(parsed).toMatchObject({
+    expect(parsed).toEqual({
       success: true,
       data: { version: 2, records: [{ answers: "claimed-type" }] },
     });
@@ -67,12 +67,21 @@ describe("the version 2 records forms", () => {
   it("refuses a records document with a key beside version and records", () => {
     const parsed = recordsDocumentSchema.safeParse({ version: 2, records: [], exceptions: [] });
 
-    expect(parsed).toMatchObject({
-      success: false,
-      error: {
-        issues: [expect.objectContaining({ code: "unrecognized_keys", keys: ["exceptions"] })],
-      },
-    });
+    assert(!parsed.success);
+    const [issue] = parsed.error.issues;
+    assert.isDefined(issue);
+    assert(issue.code === "unrecognized_keys");
+
+    expect(parsed.error.issues).toHaveLength(1);
+    expect(issue.keys).toEqual(["exceptions"]);
+  });
+
+  it("refuses a debt record with an explicitly undefined note", () => {
+    const entry = { answers: "claimed-type", file: "src/a.ts", note: undefined };
+
+    const parsed = debtWireSchema.safeParse(entry);
+
+    expect(parsed.success).toBe(false);
   });
 
   it("refuses a record with a key its kind does not state, such as a kind key the folder already gives", () => {
@@ -82,10 +91,13 @@ describe("the version 2 records forms", () => {
       file: "src/a.ts",
     });
 
-    expect(parsed).toMatchObject({
-      success: false,
-      error: { issues: [expect.objectContaining({ code: "unrecognized_keys", keys: ["kind"] })] },
-    });
+    assert(!parsed.success);
+    const [issue] = parsed.error.issues;
+    assert.isDefined(issue);
+    assert(issue.code === "unrecognized_keys");
+
+    expect(parsed.error.issues).toHaveLength(1);
+    expect(issue.keys).toEqual(["kind"]);
   });
 
   it("refuses a debt record that names its address symptom, pointing at answers", () => {
@@ -94,18 +106,13 @@ describe("the version 2 records forms", () => {
       file: "src/a.ts",
     });
 
-    expect(parsed).toMatchObject({
-      success: false,
-      error: {
-        issues: expect.arrayContaining([
-          expect.objectContaining({
-            code: "unrecognized_keys",
-            keys: ["symptom"],
-            message: "`symptom` is `answers` in version 2",
-          }),
-        ]),
-      },
-    });
+    assert(!parsed.success);
+    const issue = parsed.error.issues.find(({ code }) => code === "unrecognized_keys");
+    assert.isDefined(issue);
+    assert(issue.code === "unrecognized_keys");
+
+    expect(issue.keys).toEqual(["symptom"]);
+    expect(issue.message).toBe("`symptom` is `answers` in version 2");
   });
 
   it("refuses a stated authorised location that names its address symptom, pointing at answers", () => {
@@ -117,18 +124,13 @@ describe("the version 2 records forms", () => {
       whyChain: CAUSAL_WHY_CHAIN,
     });
 
-    expect(parsed).toMatchObject({
-      success: false,
-      error: {
-        issues: expect.arrayContaining([
-          expect.objectContaining({
-            code: "unrecognized_keys",
-            keys: ["symptom"],
-            message: "`symptom` is `answers` in version 2",
-          }),
-        ]),
-      },
-    });
+    assert(!parsed.success);
+    const issue = parsed.error.issues.find(({ code }) => code === "unrecognized_keys");
+    assert.isDefined(issue);
+    assert(issue.code === "unrecognized_keys");
+
+    expect(issue.keys).toEqual(["symptom"]);
+    expect(issue.message).toBe("`symptom` is `answers` in version 2");
   });
 
   it("refuses a carried authorised location that names its address symptom, pointing at answers", () => {
@@ -138,35 +140,32 @@ describe("the version 2 records forms", () => {
       carried: { kind: "authorised-location" },
     });
 
-    expect(parsed).toMatchObject({
-      success: false,
-      error: {
-        issues: expect.arrayContaining([
-          expect.objectContaining({
-            code: "unrecognized_keys",
-            keys: ["symptom"],
-            message: "`symptom` is `answers` in version 2",
-          }),
-        ]),
-      },
-    });
+    assert(!parsed.success);
+    const issue = parsed.error.issues.find(({ code }) => code === "unrecognized_keys");
+    assert.isDefined(issue);
+    assert(issue.code === "unrecognized_keys");
+
+    expect(issue.keys).toEqual(["symptom"]);
+    expect(issue.message).toBe("`symptom` is `answers` in version 2");
   });
 
   it("refuses a site that is not a repository path", () => {
     const parsed = debtWireSchema.safeParse({ answers: "claimed-type", file: "../outside.ts" });
 
-    expect(parsed).toMatchObject({
-      success: false,
-      error: { issues: [expect.objectContaining({ path: ["file"] })] },
-    });
+    assert(!parsed.success);
+    const [issue] = parsed.error.issues;
+    assert.isDefined(issue);
+
+    expect(parsed.error.issues).toHaveLength(1);
+    expect(issue.path).toEqual(["file"]);
   });
 
   it("reads a symptom alone as a record reaching the whole symptom", () => {
     const parsed = debtWireSchema.safeParse({ answers: "claimed-type", file: "src/a.ts" });
 
-    expect(parsed).toMatchObject({
+    expect(parsed).toEqual({
       success: true,
-      data: { answers: { reaches: "whole-symptom", symptom: "claimed-type" } },
+      data: { file: "src/a.ts", answers: { reaches: "whole-symptom", symptom: "claimed-type" } },
     });
   });
 
@@ -179,9 +178,13 @@ describe("the version 2 records forms", () => {
       whyChain: CAUSAL_WHY_CHAIN,
     });
 
-    expect(parsed).toMatchObject({
+    expect(parsed).toEqual({
       success: true,
       data: {
+        file: "src/a.ts",
+        case: "gives-a-value-its-type",
+        owes: "declared-not-asserted",
+        whyChain: CAUSAL_WHY_CHAIN,
         answers: { reaches: "one-check", symptom: "claimed-type", check: "cast-expressions" },
       },
     });
@@ -202,22 +205,18 @@ describe("the version 2 records forms", () => {
       },
     });
 
-    expect(parsed).toMatchObject({
-      success: false,
-      error: {
-        issues: [
-          {
-            path: ["whyChain", "rootEvidence"],
-            message:
-              "`whyChain.rootEvidence` is required beside `readback` in a causal chain: name what was run or read today that shows the root still holds, with a path, record, measurement or link",
-          },
-          {
-            path: ["whyChain"],
-            message: "`whyChain.rootCheck` is `whyChain.rootEvidence` in version 2",
-          },
-        ],
-      },
-    });
+    assert(!parsed.success);
+    const [missing, obsolete] = parsed.error.issues;
+    assert.isDefined(missing);
+    assert.isDefined(obsolete);
+
+    expect(parsed.error.issues).toHaveLength(2);
+    expect(missing.path).toEqual(["whyChain", "rootEvidence"]);
+    expect(missing.message).toBe(
+      "`whyChain.rootEvidence` is required beside `readback` in a causal chain: name what was run or read today that shows the root still holds, with a path, record, measurement or link",
+    );
+    expect(obsolete.path).toEqual(["whyChain"]);
+    expect(obsolete.message).toBe("`whyChain.rootCheck` is `whyChain.rootEvidence` in version 2");
   });
 
   it.each([
@@ -232,10 +231,12 @@ describe("the version 2 records forms", () => {
       carried: { kind: "authorised-location" },
     });
 
-    expect(parsed).toMatchObject({
-      success: false,
-      error: { issues: [expect.objectContaining({ path: ["answers"] })] },
-    });
+    assert(!parsed.success);
+    const [issue] = parsed.error.issues;
+    assert.isDefined(issue);
+
+    expect(parsed.error.issues).toHaveLength(1);
+    expect(issue.path).toEqual(["answers"]);
   });
 
   it("reads the target type a stated authorised location names", () => {
@@ -284,10 +285,12 @@ describe("the version 2 records forms", () => {
         outsideParty,
       });
 
-      expect(parsed).toMatchObject({
-        success: false,
-        error: { issues: [expect.objectContaining({ path: ["outsideParty"] })] },
-      });
+      assert(!parsed.success);
+      const [issue] = parsed.error.issues;
+      assert.isDefined(issue);
+
+      expect(parsed.error.issues).toHaveLength(1);
+      expect(issue.path).toEqual(["outsideParty"]);
     },
   );
 
@@ -333,7 +336,9 @@ it.each([0, 2])("accepts a whole count of %s on a debt row", (findings) => {
 
   const parsed = debtWireSchema.safeParse(entry);
 
-  expect(parsed).toMatchObject({ success: true, data: { findings } });
+  assert(parsed.success);
+
+  expect(parsed.data.findings).toBe(findings);
 });
 
 it.each([-1, 1.5, "2"])("refuses an invalid debt finding count %s", (findings) => {

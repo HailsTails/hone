@@ -135,7 +135,11 @@ describe("observeProjection", () => {
       testFiles: DEFAULT_TEST_FILES,
       rules: [{ binding, rule: { kind: "native", id: "eslint/max-params", options: [] } }],
       fileText: {
-        read: ({ path }) => contents[path],
+        read: ({ path }) =>
+          contents[path] ?? {
+            outcome: "failed",
+            error: { kind: "unreadable", path, detail: "Missing source" },
+          },
         exists: vi.fn<FileTextPort["exists"]>().mockReturnValue("present"),
       },
       resolveCli: vi.fn().mockReturnValue({ outcome: "ok", value: "/oxlint" }),
@@ -200,7 +204,11 @@ describe("observeProjection", () => {
       testFiles: DEFAULT_TEST_FILES,
       rules: [{ binding, rule: { kind: "native", id: "eslint/max-params", options: [] } }],
       fileText: {
-        read: ({ path }) => contents[path],
+        read: ({ path }) =>
+          contents[path] ?? {
+            outcome: "failed",
+            error: { kind: "unreadable", path, detail: "Missing source" },
+          },
         exists: vi.fn<FileTextPort["exists"]>().mockReturnValue("present"),
       },
       resolveCli: vi.fn().mockReturnValue({ outcome: "ok", value: "/oxlint" }),
@@ -249,7 +257,11 @@ describe("observeProjection", () => {
       testFiles: DEFAULT_TEST_FILES,
       rules: [{ binding, rule: { kind: "native", id: "eslint/max-params", options: [] } }],
       fileText: {
-        read: ({ path }) => contents[path],
+        read: ({ path }) =>
+          contents[path] ?? {
+            outcome: "failed",
+            error: { kind: "unreadable", path, detail: "Missing source" },
+          },
         exists: vi.fn<FileTextPort["exists"]>().mockReturnValue("present"),
       },
       resolveCli: vi.fn().mockReturnValue({ outcome: "ok", value: "/oxlint" }),
@@ -272,7 +284,20 @@ describe("observeProjection", () => {
     });
   });
 
-  it("fails as the tool's failure when Oxlint reports a disable in a file it was not asked to lint", () => {
+  it.each([
+    {
+      kind: "disable",
+      sites: [],
+      disables: [{ fileName: "src/other.ts", line: 1, text: "eslint-disable" }],
+      detail: "Oxlint reported a disable in an unrequested file: src/other.ts",
+    },
+    {
+      kind: "finding",
+      sites: [{ rule: "typescript/no-explicit-any", index: 1, line: 1, column: 11 }],
+      disables: [],
+      detail: "Oxlint reported a finding in an unrequested file",
+    },
+  ])("fails when Oxlint reports a $kind in an unrequested file", ({ sites, disables, detail }) => {
     const repoRoot = createAbsoluteRoot("C:/repo");
     assert(repoRoot.outcome === "ok");
     const projection = createRepoPath("hone.oxlint.json");
@@ -286,8 +311,8 @@ describe("observeProjection", () => {
       value: {
         state: "included",
         linted: ["src/value.ts"],
-        sites: [],
-        disables: [{ fileName: "src/other.ts", line: 1, text: "eslint-disable" }],
+        sites,
+        disables,
       },
     });
 
@@ -317,7 +342,7 @@ describe("observeProjection", () => {
       outcome: "failed",
       error: {
         kind: "tool-failed",
-        detail: "Oxlint reported a disable in an unrequested file: src/other.ts",
+        detail,
       },
     });
   });

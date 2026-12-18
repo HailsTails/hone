@@ -402,7 +402,7 @@ describe("headRecordsOf", () => {
             kind: "file-carve-out",
             clause: "CD-15#loops",
             file: "src/b.ts",
-            reason: undefined,
+            provenance: undefined,
           },
         },
         { place: at0, entry: AUTHORISED_ENTRY },

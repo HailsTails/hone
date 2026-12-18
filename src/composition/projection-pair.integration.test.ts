@@ -78,7 +78,7 @@ const ESLINT_LINES = [
       path.join({ segments: [INSTALL_ROOT, "artefacts", "projection-pair-eslint-9-version-two"] }),
     ),
   },
-];
+] as const;
 
 const LEGACY = repoPathOf("src/legacy.ts");
 
@@ -419,7 +419,9 @@ const PROBED_FILES = [
   },
 ];
 
-function createVersionOneRecords(addresses: readonly ClauseAddress[]): readonly ExceptionRecord[] {
+const createVersionOneRecords = (
+  addresses: readonly [ClauseAddress, ClauseAddress, ClauseAddress, ClauseAddress],
+): readonly ExceptionRecord[] => {
   const [nonNull, reassign, count, skip] = addresses;
   return [
     { kind: "file-carve-out", clause: nonNull, mechanism: "eslint", file: LEGACY },
@@ -433,8 +435,8 @@ function createVersionOneRecords(addresses: readonly ClauseAddress[]): readonly 
     { kind: "file-carve-out", clause: count, mechanism: "eslint", file: WIDE },
     { kind: "file-carve-out", clause: skip, mechanism: "eslint", file: SKIPPING },
   ];
-}
-function createVersionOneProjection(projectionFile: RepoPath) {
+};
+const createVersionOneProjection = (projectionFile: RepoPath) => {
   return createVersionOneProjectionPort({
     fileText,
     fileRemoval: createDefaultFileRemovalPort({}),
@@ -442,9 +444,9 @@ function createVersionOneProjection(projectionFile: RepoPath) {
     moduleExtension: ".ts",
     projectionFile,
   });
-}
+};
 
-function readSelection(scratch: AbsolutePath, selectionFile: RepoPath) {
+const readSelection = (scratch: AbsolutePath, selectionFile: RepoPath) => {
   return createDiskSelectionRepository({
     repoRoot: scratch,
     installRoot: INSTALL_ROOT,
@@ -453,9 +455,9 @@ function readSelection(scratch: AbsolutePath, selectionFile: RepoPath) {
     path,
     selectionFile,
   }).read();
-}
+};
 
-function createAnsweredFiles(): readonly AnsweredFile[] {
+const createAnsweredFiles = (): readonly AnsweredFile[] => {
   return [
     { ruleSet: TOOL_RULE_SET, symptom: "claimed-type", file: LEGACY },
     { ruleSet: TOOL_RULE_SET, symptom: "rebinding", file: LEGACY },
@@ -467,13 +469,13 @@ function createAnsweredFiles(): readonly AnsweredFile[] {
       file: SKIPPING,
     },
   ];
-}
+};
 
-function writeChecksProjection(request: {
+const writeChecksProjection = (request: {
   readonly scratch: AbsolutePath;
   readonly checks: readonly ProjectedCheck[];
   readonly answered: readonly AnsweredFile[];
-}) {
+}) => {
   const { scratch, checks, answered } = request;
   const checksText = createChecksModuleText({
     kind: "mjs",
@@ -495,7 +497,7 @@ function writeChecksProjection(request: {
     fileText.write({ path: `${scratch}/hone.eslint.checks.mjs`, text: checksText }),
     fileText.write({ path: `${scratch}/hone.eslint.mjs`, text }),
   ];
-}
+};
 
 afterAll(() => {
   directoryTree.remove({ path: ESLINT_LINES[0].versionOne });
@@ -538,16 +540,7 @@ describe.each(ESLINT_LINES)(
           installRoot: INSTALL_ROOT,
           declaredConfigRoots: [],
           trackedPaths: [],
-          clauses: [
-            selection.value.bindings[0].clause,
-            selection.value.bindings[1].clause,
-            selection.value.bindings[2].clause,
-            selection.value.bindings[3].clause,
-            selection.value.bindings[4].clause,
-            selection.value.bindings[5].clause,
-            selection.value.bindings[6].clause,
-            selection.value.bindings[7].clause,
-          ],
+          clauses: selection.value.bindings.map(({ clause }) => clause),
           records,
         });
         assert(projection.outcome === "ok", "the pair's version 1 projection is written");
@@ -586,16 +579,7 @@ describe.each(ESLINT_LINES)(
         assert(settings.outcome === "ok", "the version 2 settings file loads");
         const selected = createProjectedNamedChecks({
           checks: catalogue.value.checks,
-          bindings: [
-            settings.value.selection.selected[0].binding,
-            settings.value.selection.selected[1].binding,
-            settings.value.selection.selected[2].binding,
-            settings.value.selection.selected[3].binding,
-            settings.value.selection.selected[4].binding,
-            settings.value.selection.selected[5].binding,
-            settings.value.selection.selected[6].binding,
-            settings.value.selection.selected[7].binding,
-          ],
+          bindings: settings.value.selection.selected.map(({ binding }) => binding),
         });
         assert(selected.outcome === "ok");
         const done = { outcome: "ok", value: undefined };

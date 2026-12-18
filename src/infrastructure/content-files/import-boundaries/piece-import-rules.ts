@@ -63,16 +63,28 @@ type PlacedImport = ModuleImport & { readonly position: number };
 
 export const importsIn = (request: { readonly text: string }): readonly ModuleImport[] =>
   [
-    ...[...request.text.matchAll(IMPORT_STATEMENT)].map((match): PlacedImport => ({
-      specifier: match[2],
-      form: match[1] === undefined ? "value" : "type-only",
-      position: match.index,
-    })),
-    ...[...request.text.matchAll(DYNAMIC_MODULE_LOAD)].map((match): PlacedImport => ({
-      specifier: match[1].replace(QUOTED, "$2"),
-      form: "dynamic",
-      position: match.index,
-    })),
+    ...[...request.text.matchAll(IMPORT_STATEMENT)].flatMap((match): PlacedImport[] =>
+      match[2] === undefined
+        ? []
+        : [
+            {
+              specifier: match[2],
+              form: match[1] === undefined ? "value" : "type-only",
+              position: match.index,
+            },
+          ],
+    ),
+    ...[...request.text.matchAll(DYNAMIC_MODULE_LOAD)].flatMap((match): PlacedImport[] =>
+      match[1] === undefined
+        ? []
+        : [
+            {
+              specifier: match[1].replace(QUOTED, "$2"),
+              form: "dynamic",
+              position: match.index,
+            },
+          ],
+    ),
   ]
     .toSorted((first, second) => first.position - second.position)
     .map((placed) => ({ specifier: placed.specifier, form: placed.form }));
@@ -132,7 +144,7 @@ const teamEngineFileRefusal = (request: {
   readonly file: string;
   readonly segments: readonly string[];
 }): PieceLocations => {
-  const [engineText, folder] = request.segments;
+  const [engineText = "", folder] = request.segments;
   if (!engineIdSchema.safeParse(engineText).success) {
     return {
       outcome: "failed",
@@ -428,7 +440,7 @@ const refusalsIn = (request: {
       pieceImportRefusals({
         ...request,
         piece,
-        typePackages: request.packages[piece.mechanism],
+        typePackages: request.packages[piece.mechanism] ?? [],
       }).map((refusal) => ({
         file: request.file,
         ...refusal,

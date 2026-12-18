@@ -246,7 +246,9 @@ describe("createFoundTreeRunReach", () => {
         exceptionRepositoryOf: () => createExceptions({ file: exceptionsFile }),
       },
     });
-    const [[handed]] = createFoundTreeRecordsSourceFactory.mock.calls;
+    const handedCall = createFoundTreeRecordsSourceFactory.mock.calls[0];
+    assert.isDefined(handedCall);
+    const [handed] = handedCall;
 
     const entriesAtBase = handed.exceptionsOf({ repoRoot: repoRoot.value }).readAt();
 
@@ -292,7 +294,9 @@ describe("createFoundTreeRunReach", () => {
         exceptionRepositoryOf: () => createExceptions({ file: exceptionsFile }),
       },
     });
-    const [[handed]] = createFoundTreeRecordsSourceFactory.mock.calls;
+    const handedCall = createFoundTreeRecordsSourceFactory.mock.calls[0];
+    assert.isDefined(handedCall);
+    const [handed] = handedCall;
 
     const text = handed.foundTree.readText({
       repoRoot: repoRoot.value,

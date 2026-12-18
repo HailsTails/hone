@@ -16,7 +16,7 @@ export const mapDisabledChecks = (request: {
   const selectors = request.text
     .slice(match[0].length)
     .replace(/\*\/$/u, "")
-    .split("--")[0]
+    .replace(/--[\s\S]*$/u, "")
     .trim()
     .split(/[,\s]+/u)
     .filter(Boolean);

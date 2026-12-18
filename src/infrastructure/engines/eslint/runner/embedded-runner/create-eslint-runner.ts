@@ -916,7 +916,10 @@ const addUnprojectedFolders = (request: {
     ? request.report
     : {
         outcome: "ok",
-        value: { ...request.report.value, unprojectedFolders: request.unprojectedFolders },
+        value:
+          request.unprojectedFolders === undefined
+            ? request.report.value
+            : { ...request.report.value, unprojectedFolders: request.unprojectedFolders },
       };
 
 const runSelectedClauses = (request: {

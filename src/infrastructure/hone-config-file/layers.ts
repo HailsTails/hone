@@ -15,7 +15,7 @@ const layerWireSchema = z.strictObject({
   name: z.string().regex(LAYER_NAME, { error: "a layer name is one name part, such as domain" }),
   role: z.enum(LAYER_ROLES),
   folders: z.array(layerFolderSchema).min(1),
-  reaches: z.array(z.string()).optional(),
+  reaches: z.array(z.string()).exactOptional(),
 });
 
 type LayerWire = z.infer<typeof layerWireSchema>;
