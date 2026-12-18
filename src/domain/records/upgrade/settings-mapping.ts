@@ -1,6 +1,6 @@
 import { checkAddressOf } from "../../language-layer/check-address.ts";
-import { type ClauseChecks, mapClauseToChecks } from "../../language-layer/clause-checks.ts";
-import type { Check } from "../../language-layer/symptom-catalogue.ts";
+import { mapCheckToBoundEngines } from "../../language-layer/rule-content.ts";
+import type { Check, CheckAddress } from "../../language-layer/symptom-catalogue.ts";
 import type { Result } from "../../result.ts";
 import type { ClauseAddress } from "../../rule-set/clause-address-types.ts";
 import { clauseAddressText, sameClauseAddress } from "../../rule-set/clause-address.ts";
@@ -14,12 +14,13 @@ import type {
 } from "../../settings/selection/selection-file.ts";
 import {
   type CheckState,
-  eslintConfigLookupOf,
+  createEslintConfigLookupChoice,
   type GivenCheckSettings,
   type ListedCheck,
   RENAMED_SETTINGS,
   type SettingsFile,
 } from "../../settings/settings-file.ts";
+import { type ClauseChecks, mapClauseToChecks } from "./clause-checks.ts";
 import type { UpgradeDrop, UpgradeRefusal } from "./upgrade-refusal.ts";
 
 export type SettingsMappingRequest = {
@@ -38,7 +39,7 @@ type ClauseListing = {
   readonly refusals: readonly UpgradeRefusal[];
 };
 
-const stateOf = (request: {
+const mapChoiceToState = (request: {
   readonly check: Check;
   readonly choice: ClauseChoice;
 }): Result<CheckState, UpgradeRefusal> => {
@@ -46,7 +47,7 @@ const stateOf = (request: {
   if (choice.state !== "run") {
     return { outcome: "ok", value: { state: choice.state } };
   }
-  const engines = check.engines.filter((engine) => engine.name === choice.mechanism);
+  const engines = mapCheckToBoundEngines({ check, engine: choice.mechanism });
   const [engine, ...others] = engines;
   if (engine === undefined) {
     return {
@@ -71,9 +72,9 @@ const stateOf = (request: {
       };
 };
 
-const listedAddressOf = (request: {
+const createListedAddress = (request: {
   readonly clause: ClauseAddress;
-  readonly check: Check;
+  readonly check: CheckAddress;
 }): ListedAddress => ({
   ruleSet: request.clause.ruleSet,
   check: checkAddressOf({ check: request.check }),
@@ -96,13 +97,13 @@ const listingOf = (request: {
   }
   const states = checks.map((check) => ({
     check,
-    state: stateOf({ check, choice: request.choice }),
+    state: mapChoiceToState({ check, choice: request.choice }),
   }));
   return {
     clause: request.clause,
     listed: states.flatMap(({ check, state }) =>
       state.outcome === "ok"
-        ? [{ address: listedAddressOf({ clause: request.clause, check }), state: state.value }]
+        ? [{ address: createListedAddress({ clause: request.clause, check }), state: state.value }]
         : [],
     ),
     refusals: states.flatMap(({ state }) => (state.outcome === "failed" ? [state.error] : [])),
@@ -163,9 +164,12 @@ export const mappedSettings = (
         checks: listings.flatMap((listing) => listing.listed),
         checkSettings: givenSettingsOf({ selection, listings }),
         forfeiture: selection.assessment.forfeiture,
+        forfeitureOverrides: [],
         reportOutput: reportOutputOfVersionOne({ output: selection.reportOutput }),
         checkEditions: selection.checkEditions,
-        eslintConfigLookup: eslintConfigLookupOf({ declared: selection.eslintConfigLookup }),
+        eslintConfigLookup: createEslintConfigLookupChoice({
+          declared: selection.eslintConfigLookup,
+        }),
         eslintConfigRoots: selection.eslintConfigRoots,
         conventions: { conventions: DEFAULT_CONVENTIONS, declared: [] },
       },

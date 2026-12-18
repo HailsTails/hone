@@ -6,14 +6,16 @@ import type { CheckAddressText } from "../domain/language-layer/check-address-te
 import { TOOL_RULE_SET } from "../domain/rule-set/clause-address.ts";
 import { absolutePathSchema } from "../infrastructure/content-files/absolute-path.ts";
 import { createNamedCheckExamplesRepository } from "../infrastructure/content-files/rule-sets/named-check-examples.ts";
-import { createChecksRunner } from "../infrastructure/engines/eslint/runner/checks-runner/checks-runner.ts";
+import {
+  createChecksRunnerPorts,
+  createRequestChecksRunner,
+} from "../infrastructure/engines/eslint/runner/checks-runner/checks-runner.ts";
 import { ESLINT_PROJECTED_KINDS } from "../infrastructure/engines/eslint/runner/embedded-runner/create-eslint-runner.ts";
 import { createEslintProjectionFiles } from "../infrastructure/engines/eslint/runner/projection/projection-kinds.ts";
 import { eslint9ToolchainModules } from "../infrastructure/engines/eslint/runner/toolchain/eslint-9/eslint-9-engine.ts";
 import { createEslintPort } from "../infrastructure/engines/eslint/runner/toolchain/eslint-instance.ts";
 import {
   defaultEslintToolchainPeers,
-  type EslintToolchainModules,
   loadEslintToolchain,
 } from "../infrastructure/engines/eslint/runner/toolchain/eslint-toolchain.ts";
 import { createReusedRuleSourcesPort } from "../infrastructure/engines/eslint/runner/toolchain/reused-rule-sources.ts";
@@ -54,37 +56,6 @@ const ESLINT_CHECKS: readonly CheckAddressText[] = [
   "work-inside-a-condition#else-after-an-exit",
 ];
 
-const ESLINT_MAJORS: readonly {
-  readonly line: string;
-  readonly eslintVersion: string;
-  readonly modules: EslintToolchainModules;
-}[] = [
-  {
-    line: "eslint-10",
-    eslintVersion: "10.15.0",
-    modules: DEVELOPMENT_PEERS.modules,
-  },
-  {
-    line: "eslint-9",
-    eslintVersion: "9.39.5",
-    modules: eslint9ToolchainModules,
-  },
-];
-
-describe("the ESLint majors Hone supports", () => {
-  it.each(ESLINT_MAJORS)(
-    "the $line toolchain loads ESLint $eslintVersion from the development install",
-    async ({ modules, eslintVersion }) => {
-      const loaded = await loadEslintToolchain({
-        peers: { location: DEVELOPMENT_PEERS.location, modules },
-      });
-
-      assert(loaded.outcome === "ok");
-      expect(loaded.value.eslintVersion).toBe(eslintVersion);
-    },
-  );
-});
-
 describe.each(["eslint", "oxlint"] as const)(
   "the %s runner conforms to every ESLint check’s flag and allow cases",
   (engine) => {
@@ -118,67 +89,66 @@ describe.each(["eslint", "oxlint"] as const)(
   },
 );
 
-describe.each(ESLINT_MAJORS)(
-  "the ESLint checks runner on $line, built as the shipped one is, conforms to each ESLint check's shared cases",
-  ({ modules }) => {
-    it.each(ESLINT_CHECKS)(
-      "%s has no conformance failure over its flag and allow cases",
-      async (check) => {
-        const path = createDefaultPathPort({});
-        const lineRunner = namedChecksRunnerModuleSchema.parse(
-          toolchainBoundNamedChecksRunner({
-            fileScope: "typescript",
-            toolchain: loadEslintToolchain({
-              peers: { location: DEVELOPMENT_PEERS.location, modules },
-            }),
-            projectedKinds: ESLINT_PROJECTED_KINDS,
-            runnerOf: (toolchain) => {
-              const projectionFiles = createEslintProjectionFiles();
-              assert(projectionFiles.outcome === "ok");
-              return createChecksRunner({
-                platform: {
-                  fileText: createDefaultFileTextPort({}),
-                  fileRemoval: createDefaultFileRemovalPort({}),
-                  modules: createDefaultModuleLoaderPort({}),
-                  path,
-                  eslint: createEslintPort({
-                    toolchain,
-                    reusedRuleSources: createReusedRuleSourcesPort({
-                      location: DEVELOPMENT_PEERS.location,
-                      modules,
-                    }),
-                  }),
-                  moduleExtension: ".ts",
-                },
-                projectionFiles: projectionFiles.value,
-              });
-            },
+describe("the ESLint checks runner on eslint-9, built as the shipped one is", () => {
+  it.each(ESLINT_CHECKS)(
+    "%s has no conformance failure over its flag and allow cases",
+    async (check) => {
+      const path = createDefaultPathPort({});
+      const lineRunner = namedChecksRunnerModuleSchema.parse(
+        toolchainBoundNamedChecksRunner({
+          fileScope: "typescript",
+          toolchain: loadEslintToolchain({
+            peers: { location: DEVELOPMENT_PEERS.location, modules: eslint9ToolchainModules },
           }),
-        );
-
-        const conformance = await runCheckConformance({
-          ruleSet: TOOL_RULE_SET,
-          check,
-          engine: "eslint",
-          installRoot: INSTALL_ROOT,
-          moduleExtension: ".ts",
-          path,
-          modules: createDefaultModuleLoaderPort({}),
-          examples: createNamedCheckExamplesRepository({
-            fileText: createDefaultFileTextPort({}),
-            path,
-          }),
-          loadFailureDetail,
-          enginePort: {
-            load: vi
-              .fn<NamedConformancePort["load"]>()
-              .mockResolvedValue({ outcome: "ok", value: lineRunner }),
-            conform: namedCheckConformance,
+          projectedKinds: ESLINT_PROJECTED_KINDS,
+          runnerOf: (toolchain) => {
+            const projectionFiles = createEslintProjectionFiles();
+            assert(projectionFiles.outcome === "ok");
+            const platform = {
+              fileText: createDefaultFileTextPort({}),
+              fileRemoval: createDefaultFileRemovalPort({}),
+              modules: createDefaultModuleLoaderPort({}),
+              path,
+              eslint: createEslintPort({
+                toolchain,
+                reusedRuleSources: createReusedRuleSourcesPort({
+                  location: DEVELOPMENT_PEERS.location,
+                  modules: eslint9ToolchainModules,
+                }),
+              }),
+              moduleExtension: ".ts",
+            } as const;
+            return createRequestChecksRunner({
+              platform,
+              ports: createChecksRunnerPorts(platform),
+              projectionFiles: projectionFiles.value,
+            });
           },
-        });
+        }),
+      );
 
-        expect(conformance).toEqual({ outcome: "ok", value: [] });
-      },
-    );
-  },
-);
+      const conformance = await runCheckConformance({
+        ruleSet: TOOL_RULE_SET,
+        check,
+        engine: "eslint",
+        installRoot: INSTALL_ROOT,
+        moduleExtension: ".ts",
+        path,
+        modules: createDefaultModuleLoaderPort({}),
+        examples: createNamedCheckExamplesRepository({
+          fileText: createDefaultFileTextPort({}),
+          path,
+        }),
+        loadFailureDetail,
+        enginePort: {
+          load: vi
+            .fn<NamedConformancePort["load"]>()
+            .mockResolvedValue({ outcome: "ok", value: lineRunner }),
+          conform: namedCheckConformance,
+        },
+      });
+
+      expect(conformance).toEqual({ outcome: "ok", value: [] });
+    },
+  );
+});

@@ -11,7 +11,7 @@ import type {
 import type { RepoPath } from "../../domain/repository/repo-path-types.ts";
 import { SETTINGS_FILE_NAME } from "../../domain/settings/settings-file.ts";
 import type { SettingsNote, UnreadConventionKey } from "../../domain/settings/settings-note.ts";
-import { BASE_REVISION_OPTION, TARGET_OPTION } from "../command-line/arguments/command-line.ts";
+import { TARGET_OPTION } from "../command-line/arguments/command-line.ts";
 import { NESTED_CONFIGURATION_ISSUE } from "../command-line/nested-configuration-issue.ts";
 import { counted, quoted } from "./printed-text.ts";
 
@@ -20,9 +20,6 @@ export type ProjectCommand = { readonly projectCommand: string };
 const PASS_A_BASE = `pass ${TARGET_OPTION.name} with the branch this change lands on, such as origin/main, or set target in ${SETTINGS_FILE_NAME}`;
 
 const LEAVE_FORFEITURE_ELSEWHERE = `leave forfeiture to another run with "forfeiture": "elsewhere" in ${SETTINGS_FILE_NAME} or --forfeiture elsewhere`;
-
-const GENERATED_CONFIGURATION =
-  "or, where a tool such as sku generates the configuration, last in the configuration the tool takes";
 
 type BaseNeeds = {
   readonly unchecked: string;
@@ -90,7 +87,7 @@ export const projectionMissingLine = (
   return `${request.unmeasured.kind} ${engine.name} missing: ${request.unmeasured.file} is not written; ${refreshStep(request)}`;
 };
 
-const engineNotRunLine = (
+const mapEngineNotRunToLine = (
   request: EngineRequest & { readonly unmeasured: EngineNotRun },
 ): string => {
   const { unmeasured } = request;
@@ -100,13 +97,8 @@ const engineNotRunLine = (
       return projectionMissingLine({ ...request, unmeasured });
     case "measured-nothing":
       return `${unmeasured.kind} ${engine.name} measured-nothing: the ${engine.name} engine measured no file in this run, so the records its checks answer were not judged, neither kept as answering nor removed as stale; ${measuredNothingNextStep({ ...request, engine })}`;
-    case "not-included": {
-      const detail =
-        unmeasured.recovery.kind === "engine-instructions"
-          ? unmeasured.recovery.detail
-          : `the ${engine.name} configuration leaves the projection out of effect for a file under check; spread the default export of ${unmeasured.file}, or of a package's own ${unmeasured.file} in that package, last in the configuration that file loads, after every other block (an import placed last without the spread applies nothing), ${GENERATED_CONFIGURATION}${sliceNote({ ...request, engine })}${nestedNote({ ...request, folders: unmeasured.nestedConfigurations })}`;
-      return `${unmeasured.kind} ${engine.name} not-included: ${detail}`;
-    }
+    case "not-included":
+      return `${unmeasured.kind} ${engine.name} not-included: ${unmeasured.recovery.detail}${sliceNote({ ...request, engine })}${nestedNote({ ...request, folders: unmeasured.nestedConfigurations })}`;
   }
 };
 
@@ -119,33 +111,26 @@ export const unmeasuredLine = (
     case "import-unmeasured":
       return createRecordsUnmeasuredLine({ unmeasured });
     case "engine-not-run":
-      return engineNotRunLine({ ...request, unmeasured });
+      return mapEngineNotRunToLine({ ...request, unmeasured });
   }
 };
 
 type SliceProblem = Extract<RunProjectionProblem, { readonly scope: "slice" }>;
 
-const folderOf = (request: { readonly slice: RepoPath }): string =>
-  request.slice.split("/").slice(0, -1).join("/");
-
-const sliceProblemReason = (
+const mapSliceProblemToReason = (
   request: ProjectCommand & { readonly problem: SliceProblem },
 ): string => {
-  const { engine, file } = request.problem;
-  const folder = folderOf({ slice: file });
   switch (request.problem.state) {
     case "out-of-date":
       return `that slice differs from what hone project writes now; ${refreshStep(request)}`;
     case "missing":
       return `that slice is not written; ${refreshStep(request)}`;
     case "not-included":
-      return request.problem.recovery.kind === "engine-instructions"
-        ? request.problem.recovery.detail
-        : `the ${engine.name} configuration in ${folder} leaves that slice out of effect`;
+      return request.problem.recovery.detail;
     case "unconfigured":
-      return request.problem.recovery.kind === "generate-configuration"
-        ? `${folder} has no ${engine.name} configuration file on disk, so nothing loads that slice; run the tool that generates it (for sku, sku configure) before the check`
-        : `${request.problem.recovery.detail}; regenerate the projection with ${request.projectCommand}`;
+      return request.problem.recovery.afterwards === "project"
+        ? `${request.problem.recovery.detail}; regenerate the projection with ${request.projectCommand}`
+        : request.problem.recovery.detail;
   }
 };
 
@@ -159,7 +144,7 @@ export const projectionProblemLine = (
     case "file":
       return `${problem.engine.name} left-over ${problem.file}: hone project no longer writes this file for the selected projection kind; run ${request.projectCommand} to remove it`;
     case "slice":
-      return `${problem.engine.name} ${problem.state} ${problem.file}: ${sliceProblemReason({ ...request, problem })}`;
+      return `${problem.engine.name} ${problem.state} ${problem.file}: ${mapSliceProblemToReason({ ...request, problem })}`;
   }
 };
 

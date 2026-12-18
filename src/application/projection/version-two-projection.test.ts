@@ -1,7 +1,7 @@
-import { describe, expect, it, vi } from "vitest";
+import { assert, describe, expect, it, vi } from "vitest";
 
+import { createRuleContent } from "../../domain/language-layer/rule-content.ts";
 import type {
-  RecordKind,
   SymptomCatalogue,
   AuthorisedLocationKind,
   UnboundRecordKind,
@@ -9,15 +9,18 @@ import type {
 import type { RecordsReading } from "../../domain/records/hone-records/hone-record.ts";
 import type { RunLoadFailure } from "../../domain/report/run-load-failure.ts";
 import type { CheckedTree } from "../../domain/repository/checked-tree.ts";
-import { repoPathOf } from "../../domain/repository/repo-path-of.ts";
+import type { RepoPath } from "../../domain/repository/repo-path-types.ts";
+import { createRepoPath } from "../../domain/repository/repo-path.ts";
+import { TOOL_RULE_SET } from "../../domain/rule-set/clause-address.ts";
 import type { ProjectedFile } from "../../domain/runner/checks-run-report.ts";
 import { DEFAULT_CONVENTIONS } from "../../domain/settings/conventions.ts";
+import { everyOk } from "../../domain/settings/every-ok.ts";
 import type { BaseReads } from "../ports/base-reads.ts";
 import type { NamedSettingsReading } from "../run/settings/read-settings.ts";
 import type { VersionTwoStages } from "../run/version-two-run.ts";
 import { createVersionTwoProjection } from "./version-two-projection.ts";
 
-const FILE_A = repoPathOf("src/a.ts");
+const FILE_A = "src/a.ts";
 
 const DEBT: UnboundRecordKind = {
   name: "debt",
@@ -40,12 +43,17 @@ const REPORT_CATALOGUE: SymptomCatalogue = {
   recipes: [],
   recordKinds: [AUTHORISED_LOCATION, DEBT],
   symptoms: [],
-  clauses: [],
+  reviewOnlyChecks: [],
   checks: [],
   namedBans: [],
 };
 
+const CONTENT = createRuleContent({
+  catalogues: [{ ruleSet: TOOL_RULE_SET, catalogue: REPORT_CATALOGUE }],
+});
+
 const SETTINGS: NamedSettingsReading = {
+  content: CONTENT,
   available: [],
   selection: {
     selected: [],
@@ -69,27 +77,9 @@ const RECORDS: RecordsReading = {
   base: { measured: "yes", placements: [] },
 };
 
-const TREE: CheckedTree = { tracked: [FILE_A], unchecked: [], declaredConfigRoots: [] };
+const WRITTEN_FILE = "hone.eslint.mjs";
 
-const WRITTEN: ProjectedFile = {
-  kind: "write",
-  file: repoPathOf("hone.eslint.mjs"),
-  text: "export default [];\n",
-};
-
-const CATALOGUE_UNREAD: RunLoadFailure = {
-  context: "shared",
-  failure: {
-    kind: "catalogue-not-read",
-    path: "/install/rules/typescript/symptoms.json",
-    reason: { reason: "absent" },
-  },
-};
-
-const SETTINGS_ABSENT: RunLoadFailure = {
-  context: "shared",
-  failure: { kind: "config-absent", repo: "/repo" },
-};
+const WRITTEN_TEXT = "export default [];\n";
 
 const BASE_READS: BaseReads = {
   records: vi.fn<BaseReads["records"]>(),
@@ -100,7 +90,23 @@ const BASE_READS: BaseReads = {
   landing: vi.fn<BaseReads["landing"]>().mockResolvedValue([]),
 };
 
-const createStubStages = (request: Partial<VersionTwoStages>): VersionTwoStages => ({
+const createTree = (tracked: RepoPath): CheckedTree => ({
+  tracked: [tracked],
+  unchecked: [],
+  declaredConfigRoots: [],
+});
+
+const createWritten = (file: RepoPath): ProjectedFile => ({
+  kind: "write",
+  file,
+  text: WRITTEN_TEXT,
+});
+
+const createStubStages = (request: {
+  readonly tracked: RepoPath;
+  readonly written: RepoPath;
+  readonly overrides: Partial<VersionTwoStages>;
+}): VersionTwoStages => ({
   catalogue: vi
     .fn<VersionTwoStages["catalogue"]>()
     .mockReturnValue({ outcome: "ok", value: REPORT_CATALOGUE }),
@@ -114,32 +120,44 @@ const createStubStages = (request: Partial<VersionTwoStages>): VersionTwoStages 
   records: vi.fn<VersionTwoStages["records"]>().mockReturnValue({ outcome: "ok", value: RECORDS }),
   tree: vi.fn<VersionTwoStages["tree"]>().mockReturnValue({
     outcome: "ok",
-    value: { tree: TREE, nestedRepositories: [], unmatchedExcludes: [] },
+    value: {
+      tree: createTree(request.tracked),
+      nestedRepositories: [],
+      unmatchedExcludes: [],
+      fixtureFiles: [],
+    },
   }),
   engines: vi.fn<VersionTwoStages["engines"]>(),
   projections: vi
     .fn<VersionTwoStages["projections"]>()
-    .mockResolvedValue({ outcome: "ok", value: [WRITTEN] }),
+    .mockResolvedValue({ outcome: "ok", value: [createWritten(request.written)] }),
   renamed: vi
     .fn<VersionTwoStages["renamed"]>()
     .mockReturnValue({ measured: "yes", renamed: new Map() }),
   touched: vi.fn<VersionTwoStages["touched"]>(),
-  ...request,
+  ...request.overrides,
 });
 
 describe("createVersionTwoProjection", () => {
   it("gives the files the projection stage wrote, over the checks, settings, records and tree that were read", async () => {
-    const stages = createStubStages({});
+    const paths = everyOk({ entries: [FILE_A, WRITTEN_FILE] as const, resolve: createRepoPath });
+    assert(paths.outcome === "ok");
+    const [tracked, written] = paths.value;
+    const stages = createStubStages({ tracked, written, overrides: {} });
 
     const projection = await createVersionTwoProjection({ stages });
+    const projectionCalls = vi.mocked(stages.projections).mock.calls;
 
-    expect(projection).toEqual({ outcome: "ok", value: [WRITTEN] });
-    expect(vi.mocked(stages.projections).mock.calls).toEqual([
+    expect(projection).toEqual({
+      outcome: "ok",
+      value: [{ kind: "write", file: WRITTEN_FILE, text: WRITTEN_TEXT }],
+    });
+    expect(projectionCalls).toEqual([
       [
         {
           settings: SETTINGS,
           records: RECORDS,
-          tree: TREE,
+          tree: { tracked: [FILE_A], unchecked: [], declaredConfigRoots: [] },
           checks: [],
         },
       ],
@@ -147,106 +165,162 @@ describe("createVersionTwoProjection", () => {
   });
 
   it("asks for no base and reads the records with the base left unmeasured", async () => {
-    const stages = createStubStages({});
+    const paths = everyOk({ entries: [FILE_A, WRITTEN_FILE] as const, resolve: createRepoPath });
+    assert(paths.outcome === "ok");
+    const [tracked, written] = paths.value;
+    const stages = createStubStages({ tracked, written, overrides: {} });
 
     await createVersionTwoProjection({ stages });
+    const baseCalls = vi.mocked(stages.base).mock.calls;
+    const readsCalls = vi.mocked(stages.reads).mock.calls;
+    const recordsCalls = vi.mocked(stages.records).mock.calls;
 
-    expect({
-      base: vi.mocked(stages.base).mock.calls,
-      reads: vi.mocked(stages.reads).mock.calls,
-      records: vi.mocked(stages.records).mock.calls,
-    }).toEqual({
+    expect({ base: baseCalls, reads: readsCalls, records: recordsCalls }).toEqual({
       base: [[{ request: { kind: "none" } }]],
       reads: [[{ base: { measured: "no", base: { state: "not-given" } } }]],
-      records: [[{ catalogue: REPORT_CATALOGUE, recordsAtBase: BASE_READS.records }]],
+      records: [[{ content: CONTENT, recordsAtBase: BASE_READS.records }]],
     });
   });
 
   it("runs no engine and measures nothing", async () => {
-    const stages = createStubStages({});
+    const paths = everyOk({ entries: [FILE_A, WRITTEN_FILE] as const, resolve: createRepoPath });
+    assert(paths.outcome === "ok");
+    const [tracked, written] = paths.value;
+    const stages = createStubStages({ tracked, written, overrides: {} });
 
     await createVersionTwoProjection({ stages });
+    const enginesCalls = vi.mocked(stages.engines).mock.calls;
+    const renamedCalls = vi.mocked(stages.renamed).mock.calls;
+    const touchedCalls = vi.mocked(stages.touched).mock.calls;
 
-    expect({
-      engines: vi.mocked(stages.engines).mock.calls,
-      renamed: vi.mocked(stages.renamed).mock.calls,
-      touched: vi.mocked(stages.touched).mock.calls,
-    }).toEqual({ engines: [], renamed: [], touched: [] });
+    expect({ engines: enginesCalls, renamed: renamedCalls, touched: touchedCalls }).toEqual({
+      engines: [],
+      renamed: [],
+      touched: [],
+    });
   });
 
   it("fails with the catalogue's failure and reads nothing more when the catalogue cannot be read", async () => {
+    const paths = everyOk({ entries: [FILE_A, WRITTEN_FILE] as const, resolve: createRepoPath });
+    assert(paths.outcome === "ok");
+    const [tracked, written] = paths.value;
+    const catalogueUnread: RunLoadFailure = {
+      context: "shared",
+      failure: {
+        kind: "catalogue-not-read",
+        path: "/install/rules/typescript/symptoms.json",
+        reason: { reason: "absent" },
+      },
+    };
     const stages = createStubStages({
-      catalogue: vi
-        .fn<VersionTwoStages["catalogue"]>()
-        .mockReturnValue({ outcome: "failed", error: CATALOGUE_UNREAD }),
+      tracked,
+      written,
+      overrides: {
+        catalogue: vi
+          .fn<VersionTwoStages["catalogue"]>()
+          .mockReturnValue({ outcome: "failed", error: catalogueUnread }),
+      },
     });
 
     const projection = await createVersionTwoProjection({ stages });
+    const settingsCalls = vi.mocked(stages.settings).mock.calls;
 
     expect(projection).toEqual({
       outcome: "failed",
-      error: CATALOGUE_UNREAD,
+      error: catalogueUnread,
     });
-    expect(vi.mocked(stages.settings).mock.calls).toEqual([]);
+    expect(settingsCalls).toEqual([]);
   });
 
   it("fails with the settings' failure and projects nothing when the settings cannot be read", async () => {
+    const paths = everyOk({ entries: [FILE_A, WRITTEN_FILE] as const, resolve: createRepoPath });
+    assert(paths.outcome === "ok");
+    const [tracked, written] = paths.value;
+    const settingsAbsent: RunLoadFailure = {
+      context: "shared",
+      failure: { kind: "config-absent", repo: "/repo" },
+    };
     const stages = createStubStages({
-      settings: vi
-        .fn<VersionTwoStages["settings"]>()
-        .mockReturnValue({ outcome: "failed", error: SETTINGS_ABSENT }),
+      tracked,
+      written,
+      overrides: {
+        settings: vi
+          .fn<VersionTwoStages["settings"]>()
+          .mockReturnValue({ outcome: "failed", error: settingsAbsent }),
+      },
     });
 
     const projection = await createVersionTwoProjection({ stages });
+    const projectionCalls = vi.mocked(stages.projections).mock.calls;
 
     expect(projection).toEqual({
       outcome: "failed",
-      error: SETTINGS_ABSENT,
+      error: settingsAbsent,
     });
-    expect(vi.mocked(stages.projections).mock.calls).toEqual([]);
+    expect(projectionCalls).toEqual([]);
   });
 
   it("fails with the records' failure and projects nothing when the records cannot be read", async () => {
+    const notes = createRepoPath("hone-records/notes.txt");
+    assert(notes.outcome === "ok");
     const refused: RunLoadFailure = {
       context: "records",
       failure: {
         kind: "records-documents",
-        refusals: [{ kind: "not-a-records-file", file: repoPathOf("hone-records/notes.txt") }],
+        refusals: [{ kind: "not-a-records-file", file: notes.value }],
       },
     };
+    const paths = everyOk({ entries: [FILE_A, WRITTEN_FILE] as const, resolve: createRepoPath });
+    assert(paths.outcome === "ok");
+    const [tracked, written] = paths.value;
     const stages = createStubStages({
-      records: vi
-        .fn<VersionTwoStages["records"]>()
-        .mockReturnValue({ outcome: "failed", error: refused }),
+      tracked,
+      written,
+      overrides: {
+        records: vi
+          .fn<VersionTwoStages["records"]>()
+          .mockReturnValue({ outcome: "failed", error: refused }),
+      },
     });
 
     const projection = await createVersionTwoProjection({ stages });
+    const projectionCalls = vi.mocked(stages.projections).mock.calls;
 
     expect(projection).toEqual({
       outcome: "failed",
       error: refused,
     });
-    expect(vi.mocked(stages.projections).mock.calls).toEqual([]);
+    expect(projectionCalls).toEqual([]);
   });
 
   it("fails with the tree's failure and projects nothing when a declared config root holds no tracked file", async () => {
+    const web = createRepoPath("packages/web");
+    assert(web.outcome === "ok");
     const untracked: RunLoadFailure = {
       context: "shared",
-      failure: { kind: "config-root-untracked", root: repoPathOf("packages/web") },
+      failure: { kind: "config-root-untracked", root: web.value },
     };
+    const paths = everyOk({ entries: [FILE_A, WRITTEN_FILE] as const, resolve: createRepoPath });
+    assert(paths.outcome === "ok");
+    const [tracked, written] = paths.value;
     const stages = createStubStages({
-      tree: vi
-        .fn<VersionTwoStages["tree"]>()
-        .mockReturnValue({ outcome: "failed", error: untracked }),
+      tracked,
+      written,
+      overrides: {
+        tree: vi
+          .fn<VersionTwoStages["tree"]>()
+          .mockReturnValue({ outcome: "failed", error: untracked }),
+      },
     });
 
     const projection = await createVersionTwoProjection({ stages });
+    const projectionCalls = vi.mocked(stages.projections).mock.calls;
 
     expect(projection).toEqual({
       outcome: "failed",
       error: untracked,
     });
-    expect(vi.mocked(stages.projections).mock.calls).toEqual([]);
+    expect(projectionCalls).toEqual([]);
   });
 
   it("fails with the projection stage's failure", async () => {
@@ -258,10 +332,17 @@ describe("createVersionTwoProjection", () => {
         failure: { kind: "tool-failed", detail: "ESLint could not produce a projection" },
       },
     };
+    const paths = everyOk({ entries: [FILE_A, WRITTEN_FILE] as const, resolve: createRepoPath });
+    assert(paths.outcome === "ok");
+    const [tracked, written] = paths.value;
     const stages = createStubStages({
-      projections: vi
-        .fn<VersionTwoStages["projections"]>()
-        .mockResolvedValue({ outcome: "failed", error: failure }),
+      tracked,
+      written,
+      overrides: {
+        projections: vi
+          .fn<VersionTwoStages["projections"]>()
+          .mockResolvedValue({ outcome: "failed", error: failure }),
+      },
     });
 
     const projection = await createVersionTwoProjection({ stages });

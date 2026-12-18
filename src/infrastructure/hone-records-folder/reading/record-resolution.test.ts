@@ -1,5 +1,9 @@
 import { assert, describe, expect, it } from "vitest";
 
+import {
+  createRuleContent,
+  type RuleSetContent,
+} from "../../../domain/language-layer/rule-content.ts";
 import type {
   Case,
   Check,
@@ -12,17 +16,27 @@ import type {
 import type {
   HeldAs,
   OutsideParty,
-  RecordsAtBase,
   SymptomReach,
 } from "../../../domain/records/hone-records/hone-record.ts";
 import { createRepoPath } from "../../../domain/repository/repo-path.ts";
 import { TOOL_RULE_SET } from "../../../domain/rule-set/clause-address.ts";
-import { clauseIdOf } from "../../../domain/rule-set/clause-id-of.ts";
-import { disciplineIdOf } from "../../../domain/rule-set/discipline-id-of.ts";
-import { ruleSetNameOf } from "../../../domain/rule-set/rule-set-name-of.ts";
+import { createRuleSetName } from "../../../domain/rule-set/create-rule-set-name.ts";
 import { everyOk } from "../../../domain/settings/every-ok.ts";
 import type { ReadonlyJsonValue } from "../../../domain/settings/json-values/json-value.ts";
-import { owedBy, createRecord } from "./record-resolution.ts";
+import type { CarriedBase } from "./carried-standing.ts";
+import { createOwing, createRecord } from "./record-resolution.ts";
+
+const NO_ITEMS: RuleSetContent["catalogue"] = {
+  principles: [],
+  rules: [],
+  cases: [],
+  recipes: [],
+  recordKinds: [],
+  symptoms: [],
+  reviewOnlyChecks: [],
+  checks: [],
+  namedBans: [],
+};
 
 const THE_TYPE_CHECKER_PROVES_IT: Principle = {
   ruleSet: TOOL_RULE_SET,
@@ -151,31 +165,10 @@ const BRANCH_IN_A_TEST: Symptom = {
   correctUses: [],
 };
 
-const DOUBLE_WITH_A_BODY: Symptom = {
-  ruleSet: TOOL_RULE_SET,
-  name: "double-with-a-body",
-  title: "Double with a body",
-  seen: "A fake.",
-  mayIndicate: [
-    {
-      case: STATES_WHAT_THE_UNIT_GIVES_BACK,
-      points: [{ kind: "rule", rule: WRITTEN_OUT_ANSWERS }],
-    },
-  ],
-  breachUsuallySits: "in the test",
-  recipes: [STUB_WITH_VIFN],
-  correctUses: [],
-};
-
 const CAST_CHECK: Check = {
   name: "cast-expressions",
   symptom: { ruleSet: TOOL_RULE_SET, name: "claimed-type" },
   page: "claimed-type/cast-expressions.md",
-  clause: {
-    ruleSet: TOOL_RULE_SET,
-    discipline: disciplineIdOf("CD-2"),
-    clause: clauseIdOf("cast-expressions"),
-  },
   engines: [],
   forms: [],
   findingSpecifics: [],
@@ -185,19 +178,12 @@ const TEST_BODY_CHECK: Check = {
   name: "test-body",
   symptom: { ruleSet: TOOL_RULE_SET, name: "branch-in-a-test" },
   page: "branch-in-a-test/test-body.md",
-  clause: {
-    ruleSet: TOOL_RULE_SET,
-    discipline: disciplineIdOf("CD-27"),
-    clause: clauseIdOf("test-body-logic"),
-  },
   engines: [],
   forms: ["branching-with-if"],
   findingSpecifics: [],
 };
 
 const WHOLE_SYMPTOM: SymptomReach = { reaches: "whole-symptom" };
-
-const ACME = { name: ruleSetNameOf("acme") };
 
 const WHY_CHAIN = {
   whys: [
@@ -240,7 +226,7 @@ const WHY_CHAIN = {
   owner: "owner decision on example/payments#12",
 };
 
-const UNMEASURED: RecordsAtBase = { measured: "no", base: { state: "not-given" } };
+const UNMEASURED: CarriedBase = { measured: "no" };
 
 const RECORDS_FOLDER = "hone-records";
 
@@ -295,13 +281,15 @@ describe("createRecord, under the records folder it is handed", () => {
     });
     assert(paths.outcome === "ok");
     const [recordsFolder, debtFile] = paths.value;
+    const content = createRuleContent({
+      catalogues: [
+        { ruleSet: TOOL_RULE_SET, catalogue: { ...NO_ITEMS, symptoms: [TEXT_PAST_ITS_READER] } },
+      ],
+    });
 
     const record = createRecord({
       recordsFolder,
-      symptoms: [TEXT_PAST_ITS_READER],
-      checks: [],
-      recipes: [],
-      cases: [],
+      content,
       namedBans: [],
       base: UNMEASURED,
       file: debtFile,
@@ -309,7 +297,16 @@ describe("createRecord, under the records folder it is handed", () => {
       entry: { answers: "text-past-its-reader", file: "src/orders/charge-order.test.ts" },
     });
 
-    expect(record).toMatchObject({ outcome: "ok", value: { kind: "debt" } });
+    expect(record).toEqual({
+      outcome: "ok",
+      value: {
+        kind: "debt",
+        symptom: { ruleSet: TOOL_RULE_SET, name: "text-past-its-reader" },
+        reach: WHOLE_SYMPTOM,
+        file: "src/orders/charge-order.test.ts",
+        holding: { held: "stated" },
+      },
+    });
   });
 });
 
@@ -321,13 +318,15 @@ describe("createRecord, a deviation under the records folder it is handed", () =
     });
     assert(paths.outcome === "ok");
     const [recordsFolder, deviationsFile] = paths.value;
+    const content = createRuleContent({
+      catalogues: [
+        { ruleSet: TOOL_RULE_SET, catalogue: { ...NO_ITEMS, recipes: [STUB_WITH_VIFN] } },
+      ],
+    });
 
     const record = createRecord({
       recordsFolder,
-      symptoms: [],
-      checks: [],
-      recipes: [STUB_WITH_VIFN],
-      cases: [],
+      content,
       namedBans: [],
       base: UNMEASURED,
       file: deviationsFile,
@@ -335,33 +334,46 @@ describe("createRecord, a deviation under the records folder it is handed", () =
       entry: DEVIATION,
     });
 
-    expect(record).toMatchObject({ outcome: "ok", value: { kind: "deviation" } });
+    expect(record).toEqual({
+      outcome: "ok",
+      value: {
+        kind: "deviation",
+        recipe: { ruleSet: TOOL_RULE_SET, name: "stub-with-vi-fn" },
+        file: "src/sync/replay.test.ts",
+        reasonFails: "The replay is handed a stream whose answers depend on earlier calls.",
+        evidence: "src/sync/replay.test.ts:40 calls next() four times.",
+        ruleHolds: "Each answer is still written out in the fake's table.",
+      },
+    });
   });
 });
 
 describe("createRecord, a team's records in its rule set's folder", () => {
-  const TEAM_TEXT_PAST_ITS_READER: Symptom = { ...TEXT_PAST_ITS_READER, ruleSet: ACME };
-
   const TEAM_DEBT_FILE = "hone-records/acme/debt/text-past-its-reader.json";
 
   it("reads a team's debt as owed on the team's symptom, not Hone's of the same name", () => {
+    const acme = createRuleSetName("acme");
+    assert(acme.outcome === "ok");
+    const teamTextPastItsReader: Symptom = {
+      ...TEXT_PAST_ITS_READER,
+      ruleSet: { name: acme.value },
+    };
     const paths = everyOk({
       entries: [RECORDS_FOLDER, TEAM_DEBT_FILE] as const,
       resolve: createRepoPath,
     });
     assert(paths.outcome === "ok");
     const [recordsFolder, teamDebtFile] = paths.value;
+    const catalogue = { ...NO_ITEMS, symptoms: [TEXT_PAST_ITS_READER, teamTextPastItsReader] };
+    const content = createRuleContent({ catalogues: [{ ruleSet: TOOL_RULE_SET, catalogue }] });
 
     const record = createRecord({
-      symptoms: [TEXT_PAST_ITS_READER, TEAM_TEXT_PAST_ITS_READER],
-      checks: [],
-      recipes: [],
-      cases: [],
+      content,
       recordsFolder,
       namedBans: [],
       base: UNMEASURED,
       file: teamDebtFile,
-      filedUnder: { kind: "debt", ruleSet: ACME },
+      filedUnder: { kind: "debt", ruleSet: { name: acme.value } },
       entry: { answers: "text-past-its-reader", file: "src/orders/charge-order.test.ts" },
     });
 
@@ -369,7 +381,7 @@ describe("createRecord, a team's records in its rule set's folder", () => {
       outcome: "ok",
       value: {
         kind: "debt",
-        symptom: { ruleSet: ACME, name: "text-past-its-reader" },
+        symptom: { ruleSet: { name: acme.value }, name: "text-past-its-reader" },
         reach: WHOLE_SYMPTOM,
         file: "src/orders/charge-order.test.ts",
         holding: { held: "stated" },
@@ -378,23 +390,27 @@ describe("createRecord, a team's records in its rule set's folder", () => {
   });
 
   it("refuses a team's debt on a symptom only Hone has, naming it unknown", () => {
+    const acme = createRuleSetName("acme");
+    assert(acme.outcome === "ok");
     const paths = everyOk({
       entries: [RECORDS_FOLDER, TEAM_DEBT_FILE] as const,
       resolve: createRepoPath,
     });
     assert(paths.outcome === "ok");
     const [recordsFolder, teamDebtFile] = paths.value;
+    const content = createRuleContent({
+      catalogues: [
+        { ruleSet: TOOL_RULE_SET, catalogue: { ...NO_ITEMS, symptoms: [TEXT_PAST_ITS_READER] } },
+      ],
+    });
 
     const record = createRecord({
-      symptoms: [TEXT_PAST_ITS_READER],
-      checks: [],
-      recipes: [],
-      cases: [],
+      content,
       recordsFolder,
       namedBans: [],
       base: UNMEASURED,
       file: teamDebtFile,
-      filedUnder: { kind: "debt", ruleSet: ACME },
+      filedUnder: { kind: "debt", ruleSet: { name: acme.value } },
       entry: { answers: "text-past-its-reader", file: "src/orders/charge-order.test.ts" },
     });
 
@@ -413,12 +429,14 @@ describe("createRecord, debt", () => {
     });
     assert(paths.outcome === "ok");
     const [recordsFolder, debtFile] = paths.value;
+    const content = createRuleContent({
+      catalogues: [
+        { ruleSet: TOOL_RULE_SET, catalogue: { ...NO_ITEMS, symptoms: [TEXT_PAST_ITS_READER] } },
+      ],
+    });
 
     const record = createRecord({
-      symptoms: [TEXT_PAST_ITS_READER],
-      checks: [],
-      recipes: [],
-      cases: [],
+      content,
       recordsFolder,
       namedBans: [],
       base: UNMEASURED,
@@ -446,12 +464,14 @@ describe("createRecord, debt", () => {
     });
     assert(paths.outcome === "ok");
     const [recordsFolder, debtFile] = paths.value;
+    const content = createRuleContent({
+      catalogues: [
+        { ruleSet: TOOL_RULE_SET, catalogue: { ...NO_ITEMS, symptoms: [TEXT_PAST_ITS_READER] } },
+      ],
+    });
 
     const record = createRecord({
-      symptoms: [TEXT_PAST_ITS_READER],
-      checks: [],
-      recipes: [],
-      cases: [],
+      content,
       recordsFolder,
       namedBans: [],
       base: UNMEASURED,
@@ -503,12 +523,29 @@ describe("createRecord, debt", () => {
       });
       assert(paths.outcome === "ok");
       const [file, recordsFolder] = paths.value;
+      const doubleWithABody: Symptom = {
+        ruleSet: TOOL_RULE_SET,
+        name: "double-with-a-body",
+        title: "Double with a body",
+        seen: "A fake.",
+        mayIndicate: [
+          {
+            case: STATES_WHAT_THE_UNIT_GIVES_BACK,
+            points: [{ kind: "rule", rule: WRITTEN_OUT_ANSWERS }],
+          },
+        ],
+        breachUsuallySits: "in the test",
+        recipes: [STUB_WITH_VIFN],
+        correctUses: [],
+      };
+      const catalogue = {
+        ...NO_ITEMS,
+        symptoms: [CLAIMED_TYPE, TEXT_PAST_ITS_READER, BRANCH_IN_A_TEST, doubleWithABody],
+      };
+      const content = createRuleContent({ catalogues: [{ ruleSet: TOOL_RULE_SET, catalogue }] });
 
       const record = createRecord({
-        symptoms: [CLAIMED_TYPE, TEXT_PAST_ITS_READER, BRANCH_IN_A_TEST, DOUBLE_WITH_A_BODY],
-        checks: [],
-        recipes: [],
-        cases: [],
+        content,
         recordsFolder,
         namedBans: [],
         base: UNMEASURED,
@@ -537,12 +574,14 @@ describe("createRecord, debt", () => {
     });
     assert(paths.outcome === "ok");
     const [file, recordsFolder] = paths.value;
+    const content = createRuleContent({
+      catalogues: [
+        { ruleSet: TOOL_RULE_SET, catalogue: { ...NO_ITEMS, symptoms: [CLAIMED_TYPE] } },
+      ],
+    });
 
     const record = createRecord({
-      symptoms: [CLAIMED_TYPE],
-      checks: [],
-      recipes: [],
-      cases: [],
+      content,
       recordsFolder,
       namedBans: [],
       base: UNMEASURED,
@@ -564,12 +603,14 @@ describe("createRecord, debt", () => {
     });
     assert(paths.outcome === "ok");
     const [recordsFolder, debtFile] = paths.value;
+    const content = createRuleContent({
+      catalogues: [
+        { ruleSet: TOOL_RULE_SET, catalogue: { ...NO_ITEMS, symptoms: [CLAIMED_TYPE] } },
+      ],
+    });
 
     const record = createRecord({
-      symptoms: [CLAIMED_TYPE],
-      checks: [],
-      recipes: [],
-      cases: [],
+      content,
       recordsFolder,
       namedBans: [],
       base: UNMEASURED,
@@ -591,12 +632,12 @@ describe("createRecord, debt", () => {
     });
     assert(paths.outcome === "ok");
     const [recordsFolder, debtFile] = paths.value;
+    const content = createRuleContent({
+      catalogues: [{ ruleSet: TOOL_RULE_SET, catalogue: { ...NO_ITEMS } }],
+    });
 
     const record = createRecord({
-      symptoms: [],
-      checks: [],
-      recipes: [],
-      cases: [],
+      content,
       recordsFolder,
       namedBans: [],
       base: UNMEASURED,
@@ -625,12 +666,16 @@ describe("createRecord, authorised locations", () => {
     });
     assert(paths.outcome === "ok");
     const [recordsFolder, authorisedFile] = paths.value;
-
-    const record = createRecord({
+    const catalogue = {
+      ...NO_ITEMS,
       symptoms: [CLAIMED_TYPE],
       checks: [CAST_CHECK],
-      recipes: [],
       cases: [GIVES_A_VALUE_ITS_TYPE],
+    };
+    const content = createRuleContent({ catalogues: [{ ruleSet: TOOL_RULE_SET, catalogue }] });
+
+    const record = createRecord({
+      content,
       recordsFolder,
       namedBans: [],
       base: UNMEASURED,
@@ -657,8 +702,8 @@ describe("createRecord, authorised locations", () => {
           held: "stated",
           owing: {
             matches: "the-catalogue",
-            case: GIVES_A_VALUE_ITS_TYPE,
-            owes: { kind: "rule", rule: DECLARED_NOT_ASSERTED },
+            case: { ruleSet: "hone", name: "gives-a-value-its-type" },
+            owes: { kind: "rule", ruleSet: "hone", name: "declared-not-asserted" },
           },
           whyChain: WHY_CHAIN,
         },
@@ -673,12 +718,11 @@ describe("createRecord, authorised locations", () => {
     });
     assert(paths.outcome === "ok");
     const [recordsFolder, branchInATestFile] = paths.value;
+    const catalogue = { ...NO_ITEMS, symptoms: [BRANCH_IN_A_TEST], checks: [TEST_BODY_CHECK] };
+    const content = createRuleContent({ catalogues: [{ ruleSet: TOOL_RULE_SET, catalogue }] });
 
     const record = createRecord({
-      symptoms: [BRANCH_IN_A_TEST],
-      checks: [TEST_BODY_CHECK],
-      recipes: [],
-      cases: [],
+      content,
       recordsFolder,
       namedBans: [],
       base: UNMEASURED,
@@ -705,12 +749,11 @@ describe("createRecord, authorised locations", () => {
     });
     assert(paths.outcome === "ok");
     const [recordsFolder, branchInATestFile] = paths.value;
+    const catalogue = { ...NO_ITEMS, symptoms: [BRANCH_IN_A_TEST], checks: [TEST_BODY_CHECK] };
+    const content = createRuleContent({ catalogues: [{ ruleSet: TOOL_RULE_SET, catalogue }] });
 
     const resolved = createRecord({
-      symptoms: [BRANCH_IN_A_TEST],
-      checks: [TEST_BODY_CHECK],
-      recipes: [],
-      cases: [],
+      content,
       recordsFolder,
       namedBans: [],
       base: UNMEASURED,
@@ -755,12 +798,14 @@ describe("createRecord, authorised locations", () => {
       });
       assert(paths.outcome === "ok");
       const [recordsFolder, authorisedFile] = paths.value;
+      const content = createRuleContent({
+        catalogues: [
+          { ruleSet: TOOL_RULE_SET, catalogue: { ...NO_ITEMS, symptoms: [CLAIMED_TYPE] } },
+        ],
+      });
 
       const resolved = createRecord({
-        symptoms: [CLAIMED_TYPE],
-        checks: [],
-        recipes: [],
-        cases: [],
+        content,
         recordsFolder,
         namedBans: [],
         base: UNMEASURED,
@@ -783,12 +828,14 @@ describe("createRecord, authorised locations", () => {
     });
     assert(paths.outcome === "ok");
     const [recordsFolder, authorisedFile] = paths.value;
+    const content = createRuleContent({
+      catalogues: [
+        { ruleSet: TOOL_RULE_SET, catalogue: { ...NO_ITEMS, symptoms: [CLAIMED_TYPE] } },
+      ],
+    });
 
     const resolved = createRecord({
-      symptoms: [CLAIMED_TYPE],
-      checks: [],
-      recipes: [],
-      cases: [],
+      content,
       recordsFolder,
       namedBans: [],
       base: UNMEASURED,
@@ -820,13 +867,16 @@ describe("createRecord, authorised locations", () => {
         },
       ],
     };
-    const castCheck: Check = { ...CAST_CHECK, findingSpecifics: ["target-type"] };
+    const castCheck: Check = {
+      ...CAST_CHECK,
+      findingSpecifics: ["target-type"],
+    };
+    const cases = [GIVES_A_VALUE_ITS_TYPE];
+    const catalogue = { ...NO_ITEMS, symptoms: [claimedType], checks: [castCheck], cases };
+    const content = createRuleContent({ catalogues: [{ ruleSet: TOOL_RULE_SET, catalogue }] });
 
     const resolved = createRecord({
-      symptoms: [claimedType],
-      checks: [castCheck],
-      recipes: [],
-      cases: [GIVES_A_VALUE_ITS_TYPE],
+      content,
       recordsFolder,
       namedBans: [],
       base: UNMEASURED,
@@ -853,8 +903,8 @@ describe("createRecord, authorised locations", () => {
           held: "stated",
           owing: {
             matches: "the-catalogue",
-            case: GIVES_A_VALUE_ITS_TYPE,
-            owes: { kind: "rule", rule: DECLARED_NOT_ASSERTED },
+            case: { ruleSet: "hone", name: "gives-a-value-its-type" },
+            owes: { kind: "rule", ruleSet: "hone", name: "declared-not-asserted" },
           },
           whyChain: WHY_CHAIN,
         },
@@ -879,12 +929,16 @@ describe("createRecord, authorised locations", () => {
         },
       ],
     };
-
-    const resolved = createRecord({
+    const catalogue = {
+      ...NO_ITEMS,
       symptoms: [claimedType],
       checks: [CAST_CHECK],
-      recipes: [],
       cases: [GIVES_A_VALUE_ITS_TYPE],
+    };
+    const content = createRuleContent({ catalogues: [{ ruleSet: TOOL_RULE_SET, catalogue }] });
+
+    const resolved = createRecord({
+      content,
       recordsFolder,
       namedBans: [],
       base: UNMEASURED,
@@ -908,12 +962,16 @@ describe("createRecord, authorised locations", () => {
     });
     assert(paths.outcome === "ok");
     const [recordsFolder, authorisedFile] = paths.value;
-
-    const record = createRecord({
+    const catalogue = {
+      ...NO_ITEMS,
       symptoms: [CLAIMED_TYPE],
       checks: [CAST_CHECK],
-      recipes: [],
       cases: [GIVES_A_VALUE_ITS_TYPE],
+    };
+    const content = createRuleContent({ catalogues: [{ ruleSet: TOOL_RULE_SET, catalogue }] });
+
+    const record = createRecord({
+      content,
       recordsFolder,
       namedBans: [],
       base: UNMEASURED,
@@ -955,12 +1013,16 @@ describe("createRecord, authorised locations", () => {
     });
     assert(paths.outcome === "ok");
     const [recordsFolder, authorisedFile] = paths.value;
-
-    const record = createRecord({
+    const catalogue = {
+      ...NO_ITEMS,
       symptoms: [CLAIMED_TYPE],
       checks: [CAST_CHECK],
-      recipes: [],
       cases: [GIVES_A_VALUE_ITS_TYPE],
+    };
+    const content = createRuleContent({ catalogues: [{ ruleSet: TOOL_RULE_SET, catalogue }] });
+
+    const record = createRecord({
+      content,
       recordsFolder,
       namedBans: [],
       base: UNMEASURED,
@@ -989,7 +1051,7 @@ describe("createRecord, authorised locations", () => {
             matches: "not-the-catalogue",
             note: {
               kind: "owes-not-owed",
-              case: GIVES_A_VALUE_ITS_TYPE,
+              case: { ruleSet: "hone", name: "gives-a-value-its-type" },
               owes: "written-out-answers",
             },
           },
@@ -1006,7 +1068,11 @@ describe("createRecord, authorised locations", () => {
     },
     {
       written: { owes: "Declared, not asserted" },
-      note: { kind: "owes-not-owed", case: GIVES_A_VALUE_ITS_TYPE, owes: "Declared, not asserted" },
+      note: {
+        kind: "owes-not-owed",
+        case: { ruleSet: "hone", name: "gives-a-value-its-type" },
+        owes: "Declared, not asserted",
+      },
     },
   ])(
     "accepts an authorised location whose case or owes is spelt $written, noting it however it is spelt",
@@ -1017,12 +1083,22 @@ describe("createRecord, authorised locations", () => {
       });
       assert(paths.outcome === "ok");
       const [recordsFolder, authorisedFile] = paths.value;
+      const content = createRuleContent({
+        catalogues: [
+          {
+            ruleSet: TOOL_RULE_SET,
+            catalogue: {
+              ...NO_ITEMS,
+              symptoms: [CLAIMED_TYPE],
+              checks: [CAST_CHECK],
+              cases: [GIVES_A_VALUE_ITS_TYPE],
+            },
+          },
+        ],
+      });
 
       const record = createRecord({
-        symptoms: [CLAIMED_TYPE],
-        checks: [CAST_CHECK],
-        recipes: [],
-        cases: [GIVES_A_VALUE_ITS_TYPE],
+        content,
         recordsFolder,
         namedBans: [],
         base: UNMEASURED,
@@ -1065,12 +1141,21 @@ describe("createRecord, authorised locations", () => {
     });
     assert(paths.outcome === "ok");
     const [recordsFolder, textPastItsReaderFile] = paths.value;
+    const content = createRuleContent({
+      catalogues: [
+        {
+          ruleSet: TOOL_RULE_SET,
+          catalogue: {
+            ...NO_ITEMS,
+            symptoms: [TEXT_PAST_ITS_READER],
+            cases: [STATES_WHAT_THE_UNIT_GIVES_BACK],
+          },
+        },
+      ],
+    });
 
     const record = createRecord({
-      symptoms: [TEXT_PAST_ITS_READER],
-      checks: [],
-      recipes: [],
-      cases: [STATES_WHAT_THE_UNIT_GIVES_BACK],
+      content,
       recordsFolder,
       namedBans: [],
       base: UNMEASURED,
@@ -1099,7 +1184,10 @@ describe("createRecord, authorised locations", () => {
             matches: "not-the-catalogue",
             note: {
               kind: "owes-not-owed",
-              case: STATES_WHAT_THE_UNIT_GIVES_BACK,
+              case: {
+                ruleSet: "hone",
+                name: "states-what-the-unit-gives-back-for-one-case-or-several",
+              },
               owes: "written-out-answers",
             },
           },
@@ -1116,12 +1204,12 @@ describe("createRecord, authorised locations", () => {
     });
     assert(paths.outcome === "ok");
     const [recordsFolder, authorisedFile] = paths.value;
+    const content = createRuleContent({
+      catalogues: [{ ruleSet: TOOL_RULE_SET, catalogue: { ...NO_ITEMS } }],
+    });
 
     const record = createRecord({
-      symptoms: [],
-      checks: [],
-      recipes: [],
-      cases: [],
+      content,
       recordsFolder,
       namedBans: [],
       base: UNMEASURED,
@@ -1138,9 +1226,23 @@ describe("createRecord, authorised locations", () => {
       error: [
         {
           kind: "form-refused",
-          issues: expect.arrayContaining([
-            expect.objectContaining({ path: ["whyChain", "readback"] }),
-          ]),
+          issues: [
+            {
+              path: ["whyChain", "readback"],
+              message:
+                '`whyChain.readback` must read from the root back to the symptom with "therefore"',
+            },
+            {
+              path: ["whyChain", "readback"],
+              message:
+                "`whyChain.readback` must name the root it starts from (json, canonical, serialisation, octets, wire, shared, form, signature, cover)",
+            },
+            {
+              path: ["whyChain", "readback"],
+              message:
+                "`whyChain.readback` must name the symptom why 1 asks about (stripe, webhook, cast, parsed, event)",
+            },
+          ],
         },
       ],
     });
@@ -1157,12 +1259,11 @@ describe("createRecord, a record naming one check of its symptom", () => {
     });
     assert(paths.outcome === "ok");
     const [recordsFolder, debtOnClaimedTypeFile] = paths.value;
+    const catalogue = { ...NO_ITEMS, symptoms: [CLAIMED_TYPE], checks: [CAST_CHECK] };
+    const content = createRuleContent({ catalogues: [{ ruleSet: TOOL_RULE_SET, catalogue }] });
 
     const record = createRecord({
-      symptoms: [CLAIMED_TYPE],
-      checks: [CAST_CHECK],
-      recipes: [],
-      cases: [],
+      content,
       recordsFolder,
       namedBans: [],
       base: UNMEASURED,
@@ -1201,12 +1302,11 @@ describe("createRecord, a record naming one check of its symptom", () => {
     });
     assert(paths.outcome === "ok");
     const [recordsFolder, debtOnClaimedTypeFile] = paths.value;
+    const catalogue = { ...NO_ITEMS, symptoms: [CLAIMED_TYPE], checks: [CAST_CHECK] };
+    const content = createRuleContent({ catalogues: [{ ruleSet: TOOL_RULE_SET, catalogue }] });
 
     const record = createRecord({
-      symptoms: [CLAIMED_TYPE],
-      checks: [CAST_CHECK],
-      recipes: [],
-      cases: [],
+      content,
       recordsFolder,
       namedBans: [],
       base: UNMEASURED,
@@ -1246,12 +1346,16 @@ describe("createRecord, a record naming one check of its symptom", () => {
     });
     assert(paths.outcome === "ok");
     const [recordsFolder, authorisedFile] = paths.value;
-
-    const record = createRecord({
+    const catalogue = {
+      ...NO_ITEMS,
       symptoms: [CLAIMED_TYPE],
       checks: [CAST_CHECK],
-      recipes: [],
       cases: [GIVES_A_VALUE_ITS_TYPE],
+    };
+    const content = createRuleContent({ catalogues: [{ ruleSet: TOOL_RULE_SET, catalogue }] });
+
+    const record = createRecord({
+      content,
       recordsFolder,
       namedBans: [],
       base: UNMEASURED,
@@ -1278,8 +1382,8 @@ describe("createRecord, a record naming one check of its symptom", () => {
           held: "stated",
           owing: {
             matches: "the-catalogue",
-            case: GIVES_A_VALUE_ITS_TYPE,
-            owes: { kind: "rule", rule: DECLARED_NOT_ASSERTED },
+            case: { ruleSet: "hone", name: "gives-a-value-its-type" },
+            owes: { kind: "rule", ruleSet: "hone", name: "declared-not-asserted" },
           },
           whyChain: WHY_CHAIN,
         },
@@ -1294,12 +1398,11 @@ describe("createRecord, a record naming one check of its symptom", () => {
     });
     assert(paths.outcome === "ok");
     const [recordsFolder, authorisedFile] = paths.value;
+    const catalogue = { ...NO_ITEMS, symptoms: [CLAIMED_TYPE], checks: [CAST_CHECK] };
+    const content = createRuleContent({ catalogues: [{ ruleSet: TOOL_RULE_SET, catalogue }] });
 
     const record = createRecord({
-      symptoms: [CLAIMED_TYPE],
-      checks: [CAST_CHECK],
-      recipes: [],
-      cases: [],
+      content,
       recordsFolder,
       namedBans: [],
       base: UNMEASURED,
@@ -1346,12 +1449,21 @@ describe("createRecord, a record naming one check of its symptom", () => {
     });
     assert(paths.outcome === "ok");
     const [recordsFolder, debtOnClaimedTypeFile] = paths.value;
+    const content = createRuleContent({
+      catalogues: [
+        {
+          ruleSet: TOOL_RULE_SET,
+          catalogue: {
+            ...NO_ITEMS,
+            symptoms: [CLAIMED_TYPE],
+            checks: [CAST_CHECK, TEST_BODY_CHECK],
+          },
+        },
+      ],
+    });
 
     const record = createRecord({
-      symptoms: [CLAIMED_TYPE],
-      checks: [CAST_CHECK, TEST_BODY_CHECK],
-      recipes: [],
-      cases: [],
+      content,
       recordsFolder,
       namedBans: [],
       base: UNMEASURED,
@@ -1373,12 +1485,16 @@ describe("createRecord, a record naming one check of its symptom", () => {
     });
     assert(paths.outcome === "ok");
     const [recordsFolder, authorisedFile] = paths.value;
-
-    const record = createRecord({
+    const catalogue = {
+      ...NO_ITEMS,
       symptoms: [CLAIMED_TYPE],
       checks: [CAST_CHECK],
-      recipes: [],
       cases: [GIVES_A_VALUE_ITS_TYPE],
+    };
+    const content = createRuleContent({ catalogues: [{ ruleSet: TOOL_RULE_SET, catalogue }] });
+
+    const record = createRecord({
+      content,
       recordsFolder,
       namedBans: [],
       base: UNMEASURED,
@@ -1399,8 +1515,8 @@ describe("createRecord, a record naming one check of its symptom", () => {
           held: "stated",
           owing: {
             matches: "the-catalogue",
-            case: GIVES_A_VALUE_ITS_TYPE,
-            owes: { kind: "rule", rule: DECLARED_NOT_ASSERTED },
+            case: { ruleSet: "hone", name: "gives-a-value-its-type" },
+            owes: { kind: "rule", ruleSet: "hone", name: "declared-not-asserted" },
           },
           whyChain: WHY_CHAIN,
         },
@@ -1415,12 +1531,11 @@ describe("createRecord, a record naming one check of its symptom", () => {
     });
     assert(paths.outcome === "ok");
     const [recordsFolder, authorisedFile] = paths.value;
+    const catalogue = { ...NO_ITEMS, symptoms: [CLAIMED_TYPE], checks: [TEST_BODY_CHECK] };
+    const content = createRuleContent({ catalogues: [{ ruleSet: TOOL_RULE_SET, catalogue }] });
 
     const record = createRecord({
-      symptoms: [CLAIMED_TYPE],
-      checks: [TEST_BODY_CHECK],
-      recipes: [],
-      cases: [],
+      content,
       recordsFolder,
       namedBans: [],
       base: UNMEASURED,
@@ -1454,12 +1569,14 @@ describe("createRecord, a record naming one check of its symptom", () => {
     });
     assert(paths.outcome === "ok");
     const [recordsFolder, debtFile] = paths.value;
+    const content = createRuleContent({
+      catalogues: [
+        { ruleSet: TOOL_RULE_SET, catalogue: { ...NO_ITEMS, symptoms: [CLAIMED_TYPE] } },
+      ],
+    });
 
     const record = createRecord({
-      symptoms: [CLAIMED_TYPE],
-      checks: [],
-      recipes: [],
-      cases: [],
+      content,
       recordsFolder,
       namedBans: [],
       base: UNMEASURED,
@@ -1481,12 +1598,11 @@ describe("createRecord, a record naming one check of its symptom", () => {
     });
     assert(paths.outcome === "ok");
     const [recordsFolder, unheardOfFile] = paths.value;
+    const catalogue = { ...NO_ITEMS, symptoms: [CLAIMED_TYPE], checks: [CAST_CHECK] };
+    const content = createRuleContent({ catalogues: [{ ruleSet: TOOL_RULE_SET, catalogue }] });
 
     const record = createRecord({
-      symptoms: [CLAIMED_TYPE],
-      checks: [CAST_CHECK],
-      recipes: [],
-      cases: [],
+      content,
       recordsFolder,
       namedBans: [],
       base: UNMEASURED,
@@ -1502,38 +1618,47 @@ describe("createRecord, a record naming one check of its symptom", () => {
   });
 });
 
-describe("owedBy", () => {
+describe("createOwing", () => {
   it("finds a rule the case owes", () => {
-    const owed = owedBy({
-      cases: [GIVES_A_VALUE_ITS_TYPE],
+    const catalogue = { ...NO_ITEMS, cases: [GIVES_A_VALUE_ITS_TYPE] };
+    const content = createRuleContent({ catalogues: [{ ruleSet: TOOL_RULE_SET, catalogue }] });
+
+    const owed = createOwing({
+      content,
       case: "gives-a-value-its-type",
       owes: "declared-not-asserted",
     });
 
     expect(owed).toEqual({
       matches: "the-catalogue",
-      case: GIVES_A_VALUE_ITS_TYPE,
-      owes: { kind: "rule", rule: DECLARED_NOT_ASSERTED },
+      case: { ruleSet: "hone", name: "gives-a-value-its-type" },
+      owes: { kind: "rule", ruleSet: "hone", name: "declared-not-asserted" },
     });
   });
 
   it("finds a principle the case owes", () => {
-    const owed = owedBy({
-      cases: [GIVES_A_VALUE_ITS_TYPE],
+    const catalogue = { ...NO_ITEMS, cases: [GIVES_A_VALUE_ITS_TYPE] };
+    const content = createRuleContent({ catalogues: [{ ruleSet: TOOL_RULE_SET, catalogue }] });
+
+    const owed = createOwing({
+      content,
       case: "gives-a-value-its-type",
       owes: "the-type-checker-proves-it",
     });
 
     expect(owed).toEqual({
       matches: "the-catalogue",
-      case: GIVES_A_VALUE_ITS_TYPE,
-      owes: { kind: "principle", principle: THE_TYPE_CHECKER_PROVES_IT },
+      case: { ruleSet: "hone", name: "gives-a-value-its-type" },
+      owes: { kind: "principle", ruleSet: "hone", name: "the-type-checker-proves-it" },
     });
   });
 
   it("notes a rule that a symptom's indication points at but the case does not owe", () => {
-    const owed = owedBy({
-      cases: [STATES_WHAT_THE_UNIT_GIVES_BACK],
+    const catalogue = { ...NO_ITEMS, cases: [STATES_WHAT_THE_UNIT_GIVES_BACK] };
+    const content = createRuleContent({ catalogues: [{ ruleSet: TOOL_RULE_SET, catalogue }] });
+
+    const owed = createOwing({
+      content,
       case: "states-what-the-unit-gives-back-for-one-case-or-several",
       owes: "written-out-answers",
     });
@@ -1542,22 +1667,79 @@ describe("owedBy", () => {
       matches: "not-the-catalogue",
       note: {
         kind: "owes-not-owed",
-        case: STATES_WHAT_THE_UNIT_GIVES_BACK,
+        case: { ruleSet: "hone", name: "states-what-the-unit-gives-back-for-one-case-or-several" },
         owes: "written-out-answers",
       },
     });
   });
 
   it("notes a case the catalogue does not hold", () => {
-    const owed = owedBy({
-      cases: [GIVES_A_VALUE_ITS_TYPE],
-      case: "needs-it-here",
-      owes: "declared-not-asserted",
-    });
+    const catalogue = { ...NO_ITEMS, cases: [GIVES_A_VALUE_ITS_TYPE] };
+    const content = createRuleContent({ catalogues: [{ ruleSet: TOOL_RULE_SET, catalogue }] });
+
+    const owed = createOwing({ content, case: "needs-it-here", owes: "declared-not-asserted" });
 
     expect(owed).toEqual({
       matches: "not-the-catalogue",
       note: { kind: "unknown-case", case: "needs-it-here", owes: "declared-not-asserted" },
+    });
+  });
+
+  it("names a team's case and the rule it owes by the team's own rule set", () => {
+    const acme = createRuleSetName("acme");
+    assert(acme.outcome === "ok");
+    const teamRule: Rule = { ...DECLARED_NOT_ASSERTED, ruleSet: { name: acme.value } };
+    const teamCase: Case = {
+      ...GIVES_A_VALUE_ITS_TYPE,
+      ruleSet: { name: acme.value },
+      owes: [{ kind: "rule", rule: teamRule }],
+    };
+    const catalogue = { ...NO_ITEMS, cases: [teamCase] };
+    const content = createRuleContent({
+      catalogues: [{ ruleSet: { name: acme.value }, catalogue }],
+    });
+
+    const owed = createOwing({
+      content,
+      case: "gives-a-value-its-type",
+      owes: "declared-not-asserted",
+    });
+
+    expect(owed).toEqual({
+      matches: "the-catalogue",
+      case: { ruleSet: { name: acme.value }, name: "gives-a-value-its-type" },
+      owes: { kind: "rule", ruleSet: { name: acme.value }, name: "declared-not-asserted" },
+    });
+  });
+
+  it("notes a team's case that does not owe the named point by the team's own rule set", () => {
+    const acme = createRuleSetName("acme");
+    assert(acme.outcome === "ok");
+    const teamCase: Case = {
+      ...STATES_WHAT_THE_UNIT_GIVES_BACK,
+      ruleSet: { name: acme.value },
+    };
+    const catalogue = { ...NO_ITEMS, cases: [teamCase] };
+    const content = createRuleContent({
+      catalogues: [{ ruleSet: { name: acme.value }, catalogue }],
+    });
+
+    const owed = createOwing({
+      content,
+      case: "states-what-the-unit-gives-back-for-one-case-or-several",
+      owes: "written-out-answers",
+    });
+
+    expect(owed).toEqual({
+      matches: "not-the-catalogue",
+      note: {
+        kind: "owes-not-owed",
+        case: {
+          ruleSet: { name: acme.value },
+          name: "states-what-the-unit-gives-back-for-one-case-or-several",
+        },
+        owes: "written-out-answers",
+      },
     });
   });
 });
@@ -1570,12 +1752,11 @@ describe("createRecord, carried records", () => {
     });
     assert(paths.outcome === "ok");
     const [recordsFolder, authorisedFile] = paths.value;
+    const catalogue = { ...NO_ITEMS, symptoms: [CLAIMED_TYPE], checks: [CAST_CHECK] };
+    const content = createRuleContent({ catalogues: [{ ruleSet: TOOL_RULE_SET, catalogue }] });
 
     const record = createRecord({
-      symptoms: [CLAIMED_TYPE],
-      checks: [CAST_CHECK],
-      recipes: [],
-      cases: [],
+      content,
       recordsFolder,
       namedBans: [],
       base: UNMEASURED,
@@ -1615,23 +1796,17 @@ describe("createRecord, carried records", () => {
     });
     assert(paths.outcome === "ok");
     const [recordsFolder, authorisedFile] = paths.value;
+    const catalogue = { ...NO_ITEMS, symptoms: [CLAIMED_TYPE], checks: [CAST_CHECK] };
+    const content = createRuleContent({ catalogues: [{ ruleSet: TOOL_RULE_SET, catalogue }] });
 
     const record = createRecord({
-      symptoms: [CLAIMED_TYPE],
-      checks: [CAST_CHECK],
-      recipes: [],
-      cases: [],
+      content,
       recordsFolder,
       namedBans: [],
       base: {
         measured: "yes",
+        entriesByFile: new Map([[authorisedFile, [CARRIED_AUTHORISED_LOCATION]]]),
         unmapped: [],
-        documents: [
-          {
-            file: authorisedFile,
-            document: { version: 2, records: [CARRIED_AUTHORISED_LOCATION] },
-          },
-        ],
       },
       file: authorisedFile,
       filedUnder: { kind: "authorised-locations", ruleSet: TOOL_RULE_SET },
@@ -1669,23 +1844,17 @@ describe("createRecord, carried records", () => {
     });
     assert(paths.outcome === "ok");
     const [recordsFolder, authorisedFile] = paths.value;
+    const catalogue = { ...NO_ITEMS, symptoms: [CLAIMED_TYPE], checks: [CAST_CHECK] };
+    const content = createRuleContent({ catalogues: [{ ruleSet: TOOL_RULE_SET, catalogue }] });
 
     const record = createRecord({
-      symptoms: [CLAIMED_TYPE],
-      checks: [CAST_CHECK],
-      recipes: [],
-      cases: [],
+      content,
       recordsFolder,
       namedBans: [],
       base: {
         measured: "yes",
+        entriesByFile: new Map([[authorisedFile, [CARRIED_AUTHORISED_LOCATION]]]),
         unmapped: [],
-        documents: [
-          {
-            file: authorisedFile,
-            document: { version: 2, records: [CARRIED_AUTHORISED_LOCATION] },
-          },
-        ],
       },
       file: authorisedFile,
       filedUnder: { kind: "authorised-locations", ruleSet: TOOL_RULE_SET },
@@ -1705,15 +1874,14 @@ describe("createRecord, carried records", () => {
     });
     assert(paths.outcome === "ok");
     const [recordsFolder, authorisedFile] = paths.value;
+    const catalogue = { ...NO_ITEMS, symptoms: [CLAIMED_TYPE], checks: [CAST_CHECK] };
+    const content = createRuleContent({ catalogues: [{ ruleSet: TOOL_RULE_SET, catalogue }] });
 
     const record = createRecord({
-      symptoms: [CLAIMED_TYPE],
-      checks: [CAST_CHECK],
-      recipes: [],
-      cases: [],
+      content,
       recordsFolder,
       namedBans: [],
-      base: { measured: "yes", documents: [], unmapped: [CARRIED_ENTRY] },
+      base: { measured: "yes", entriesByFile: new Map(), unmapped: [CARRIED_ENTRY] },
       file: authorisedFile,
       filedUnder: { kind: "authorised-locations", ruleSet: TOOL_RULE_SET },
       entry: CARRIED_AUTHORISED_LOCATION,
@@ -1756,15 +1924,17 @@ describe("createRecord, carried records", () => {
       file: "src/orders/charge-order.test.ts",
       provenance: { kind: "inherited-debt", source: "legacy.json", decision: "#3" },
     };
+    const content = createRuleContent({
+      catalogues: [
+        { ruleSet: TOOL_RULE_SET, catalogue: { ...NO_ITEMS, symptoms: [TEXT_PAST_ITS_READER] } },
+      ],
+    });
 
     const record = createRecord({
-      symptoms: [TEXT_PAST_ITS_READER],
-      checks: [],
-      recipes: [],
-      cases: [],
+      content,
       recordsFolder,
       namedBans: [],
-      base: { measured: "yes", documents: [], unmapped: [entry] },
+      base: { measured: "yes", entriesByFile: new Map(), unmapped: [entry] },
       file: debtFile,
       filedUnder: { kind: "debt", ruleSet: TOOL_RULE_SET },
       entry: {
@@ -1810,17 +1980,19 @@ describe("createRecord, carried records", () => {
       file: "src/orders/charge-order.test.ts",
       carried: entry,
     };
-    const base: RecordsAtBase = {
+    const base: CarriedBase = {
       measured: "yes",
-      documents: [{ file: debtFile, document: { version: 2, records: [carriedDebt] } }],
+      entriesByFile: new Map([[debtFile, [carriedDebt]]]),
       unmapped: [],
     };
+    const content = createRuleContent({
+      catalogues: [
+        { ruleSet: TOOL_RULE_SET, catalogue: { ...NO_ITEMS, symptoms: [TEXT_PAST_ITS_READER] } },
+      ],
+    });
 
     const record = createRecord({
-      symptoms: [TEXT_PAST_ITS_READER],
-      checks: [],
-      recipes: [],
-      cases: [],
+      content,
       recordsFolder,
       namedBans: [],
       base,
@@ -1888,11 +2060,21 @@ describe("createRecord, an authorised location's outside party", () => {
     });
     assert(paths.outcome === "ok");
     const [recordsFolder, outsideImportPastABoundaryFile] = paths.value;
+    const content = createRuleContent({
+      catalogues: [
+        {
+          ruleSet: TOOL_RULE_SET,
+          catalogue: {
+            ...NO_ITEMS,
+            symptoms: [OUTSIDE_IMPORT_SYMPTOM],
+            checks: [OUTSIDE_IMPORT_CHECK],
+            cases: [GIVES_A_VALUE_ITS_TYPE],
+          },
+        },
+      ],
+    });
     const request: Parameters<typeof createRecord>[0] = {
-      symptoms: [OUTSIDE_IMPORT_SYMPTOM],
-      checks: [OUTSIDE_IMPORT_CHECK],
-      recipes: [],
-      cases: [GIVES_A_VALUE_ITS_TYPE],
+      content,
       recordsFolder,
       namedBans: [],
       base: UNMEASURED,
@@ -1925,8 +2107,8 @@ describe("createRecord, an authorised location's outside party", () => {
           held: "stated",
           owing: {
             matches: "the-catalogue",
-            case: GIVES_A_VALUE_ITS_TYPE,
-            owes: { kind: "rule", rule: DECLARED_NOT_ASSERTED },
+            case: { ruleSet: "hone", name: "gives-a-value-its-type" },
+            owes: { kind: "rule", ruleSet: "hone", name: "declared-not-asserted" },
           },
           whyChain: WHY_CHAIN,
         },
@@ -1944,11 +2126,14 @@ describe("createRecord, an authorised location's outside party", () => {
     });
     assert(paths.outcome === "ok");
     const [recordsFolder, outsideImportPastABoundaryFile] = paths.value;
-    const request: Parameters<typeof createRecord>[0] = {
+    const catalogue = {
+      ...NO_ITEMS,
       symptoms: [OUTSIDE_IMPORT_SYMPTOM],
       checks: [OUTSIDE_IMPORT_CHECK],
-      recipes: [],
-      cases: [],
+    };
+    const content = createRuleContent({ catalogues: [{ ruleSet: TOOL_RULE_SET, catalogue }] });
+    const request: Parameters<typeof createRecord>[0] = {
+      content,
       recordsFolder,
       namedBans: [],
       base: UNMEASURED,
@@ -2021,12 +2206,15 @@ describe("createRecord, an authorised location's outside party", () => {
       forms: [],
       findingSpecifics: ["outside-party"],
     };
-
-    const record = createRecord({
+    const catalogue = {
+      ...NO_ITEMS,
       symptoms: [outsideImportPastABoundary],
       checks: [importCheck],
-      recipes: [],
-      cases: [],
+    };
+    const content = createRuleContent({ catalogues: [{ ruleSet: TOOL_RULE_SET, catalogue }] });
+
+    const record = createRecord({
+      content,
       recordsFolder,
       namedBans: [],
       base: UNMEASURED,
@@ -2055,36 +2243,15 @@ describe("createRecord, an authorised location's outside party", () => {
     });
     assert(paths.outcome === "ok");
     const [recordsFolder, outsideImportPastABoundaryFile] = paths.value;
-    const outsideImportPastABoundary: Symptom = {
-      ruleSet: TOOL_RULE_SET,
-      name: "outside-import-past-a-boundary",
-      title: "Outside import past a boundary",
-      seen: "A package imported outside its adapter.",
-      mayIndicate: [],
-      breachUsuallySits: "in the importing file",
-      recipes: [],
-      correctUses: [
-        {
-          situation: "the adapter for that outside party",
-          kind: AUTHORISED_LOCATION_KIND,
-          binds: ["outside-party"],
-        },
-      ],
+    const catalogue = {
+      ...NO_ITEMS,
+      symptoms: [OUTSIDE_IMPORT_SYMPTOM],
+      checks: [OUTSIDE_IMPORT_CHECK],
     };
-    const importCheck: Check = {
-      name: "import-or-require",
-      symptom: { ruleSet: TOOL_RULE_SET, name: "outside-import-past-a-boundary" },
-      page: "outside-import-past-a-boundary/import-or-require.md",
-      engines: [],
-      forms: [],
-      findingSpecifics: ["outside-party"],
-    };
+    const content = createRuleContent({ catalogues: [{ ruleSet: TOOL_RULE_SET, catalogue }] });
 
     const record = createRecord({
-      symptoms: [outsideImportPastABoundary],
-      checks: [importCheck],
-      recipes: [],
-      cases: [],
+      content,
       recordsFolder,
       namedBans: [],
       base: UNMEASURED,
@@ -2100,7 +2267,16 @@ describe("createRecord, an authorised location's outside party", () => {
     expect(record).toEqual({
       outcome: "failed",
       error: [
-        { kind: "form-refused", issues: [expect.objectContaining({ path: ["outsideParty"] })] },
+        {
+          kind: "form-refused",
+          issues: [
+            {
+              path: ["outsideParty"],
+              message:
+                "is not a package's name, a module such as node:fs, or a scheme such as node:",
+            },
+          ],
+        },
       ],
     });
   });
@@ -2140,11 +2316,15 @@ describe("createRecord, an authorised location's outside party", () => {
     });
     assert(paths.outcome === "ok");
     const [recordsFolder, nameOffItsCasingFile] = paths.value;
-    const request: Parameters<typeof createRecord>[0] = {
+    const catalogue = {
+      ...NO_ITEMS,
       symptoms: [NAMING_SYMPTOM],
       checks: [NAMING_CHECK],
-      recipes: [],
       cases: [GIVES_A_VALUE_ITS_TYPE],
+    };
+    const content = createRuleContent({ catalogues: [{ ruleSet: TOOL_RULE_SET, catalogue }] });
+    const request: Parameters<typeof createRecord>[0] = {
+      content,
       recordsFolder,
       namedBans: [],
       base: UNMEASURED,
@@ -2179,8 +2359,8 @@ describe("createRecord, an authorised location's outside party", () => {
           held: "stated",
           owing: {
             matches: "the-catalogue",
-            case: GIVES_A_VALUE_ITS_TYPE,
-            owes: { kind: "rule", rule: DECLARED_NOT_ASSERTED },
+            case: { ruleSet: "hone", name: "gives-a-value-its-type" },
+            owes: { kind: "rule", ruleSet: "hone", name: "declared-not-asserted" },
           },
           whyChain: WHY_CHAIN,
         },
@@ -2202,12 +2382,12 @@ describe("createRecord, a record's own text never stops the reader", () => {
     });
     assert(paths.outcome === "ok");
     const [recordsFolder, debtFile] = paths.value;
+    const content = createRuleContent({
+      catalogues: [{ ruleSet: TOOL_RULE_SET, catalogue: { ...NO_ITEMS } }],
+    });
 
     const record = createRecord({
-      symptoms: [],
-      checks: [],
-      recipes: [],
-      cases: [],
+      content,
       recordsFolder,
       namedBans: [],
       base: UNMEASURED,
@@ -2218,7 +2398,18 @@ describe("createRecord, a record's own text never stops the reader", () => {
 
     expect(record).toEqual({
       outcome: "failed",
-      error: [{ kind: "form-refused", issues: [expect.objectContaining({ path: ["answers"] })] }],
+      error: [
+        {
+          kind: "form-refused",
+          issues: [
+            {
+              path: ["answers"],
+              message:
+                "is not a symptom's name, or a symptom's name and one of its checks written <symptom>#<check>",
+            },
+          ],
+        },
+      ],
     });
   });
 
@@ -2229,12 +2420,12 @@ describe("createRecord, a record's own text never stops the reader", () => {
     });
     assert(paths.outcome === "ok");
     const [recordsFolder, deviationsFile] = paths.value;
+    const content = createRuleContent({
+      catalogues: [{ ruleSet: TOOL_RULE_SET, catalogue: { ...NO_ITEMS } }],
+    });
 
     const record = createRecord({
-      symptoms: [],
-      checks: [],
-      recipes: [],
-      cases: [],
+      content,
       recordsFolder,
       namedBans: [],
       base: UNMEASURED,
@@ -2245,7 +2436,12 @@ describe("createRecord, a record's own text never stops the reader", () => {
 
     expect(record).toEqual({
       outcome: "failed",
-      error: [{ kind: "form-refused", issues: [expect.objectContaining({ path: ["recipe"] })] }],
+      error: [
+        {
+          kind: "form-refused",
+          issues: [{ path: ["recipe"], message: "is not a lower-case hyphenated name" }],
+        },
+      ],
     });
   });
 });
@@ -2258,12 +2454,14 @@ describe("createRecord, deviations", () => {
     });
     assert(paths.outcome === "ok");
     const [recordsFolder, deviationsFile] = paths.value;
+    const content = createRuleContent({
+      catalogues: [
+        { ruleSet: TOOL_RULE_SET, catalogue: { ...NO_ITEMS, recipes: [STUB_WITH_VIFN] } },
+      ],
+    });
 
     const record = createRecord({
-      symptoms: [],
-      checks: [],
-      recipes: [STUB_WITH_VIFN],
-      cases: [],
+      content,
       recordsFolder,
       namedBans: [],
       base: UNMEASURED,
@@ -2276,7 +2474,7 @@ describe("createRecord, deviations", () => {
       outcome: "ok",
       value: {
         kind: "deviation",
-        recipe: STUB_WITH_VIFN,
+        recipe: { ruleSet: "hone", name: "stub-with-vi-fn" },
         file: "src/sync/replay.test.ts",
         reasonFails: "The replay is handed a stream whose answers depend on earlier calls.",
         evidence: "src/sync/replay.test.ts:40 calls next() four times.",
@@ -2286,51 +2484,63 @@ describe("createRecord, deviations", () => {
   });
 
   it("reads a team's deviation as from the team's recipe, not Hone's of the same name", () => {
+    const acme = createRuleSetName("acme");
+    assert(acme.outcome === "ok");
     const paths = everyOk({
       entries: [RECORDS_FOLDER, "hone-records/acme/deviations/stub-with-vi-fn.json"] as const,
       resolve: createRepoPath,
     });
     assert(paths.outcome === "ok");
     const [recordsFolder, stubWithViFnFile] = paths.value;
-    const teamRecipe: Recipe = { ...STUB_WITH_VIFN, ruleSet: ACME };
+    const teamRecipe: Recipe = { ...STUB_WITH_VIFN, ruleSet: { name: acme.value } };
+    const catalogue = { ...NO_ITEMS, recipes: [STUB_WITH_VIFN, teamRecipe] };
+    const content = createRuleContent({ catalogues: [{ ruleSet: TOOL_RULE_SET, catalogue }] });
 
     const record = createRecord({
-      symptoms: [],
-      checks: [],
-      recipes: [STUB_WITH_VIFN, teamRecipe],
-      cases: [],
+      content,
       recordsFolder,
       namedBans: [],
       base: UNMEASURED,
       file: stubWithViFnFile,
-      filedUnder: { kind: "deviations", ruleSet: ACME },
+      filedUnder: { kind: "deviations", ruleSet: { name: acme.value } },
       entry: DEVIATION,
     });
 
-    expect(record).toMatchObject({
+    expect(record).toEqual({
       outcome: "ok",
-      value: { kind: "deviation", recipe: teamRecipe },
+      value: {
+        kind: "deviation",
+        recipe: { ruleSet: { name: acme.value }, name: "stub-with-vi-fn" },
+        file: "src/sync/replay.test.ts",
+        reasonFails: "The replay is handed a stream whose answers depend on earlier calls.",
+        evidence: "src/sync/replay.test.ts:40 calls next() four times.",
+        ruleHolds: "Each answer is still written out in the fake's table.",
+      },
     });
   });
 
   it("refuses a team's deviation from a recipe only Hone has", () => {
+    const acme = createRuleSetName("acme");
+    assert(acme.outcome === "ok");
     const paths = everyOk({
       entries: [RECORDS_FOLDER, "hone-records/acme/deviations/stub-with-vi-fn.json"] as const,
       resolve: createRepoPath,
     });
     assert(paths.outcome === "ok");
     const [recordsFolder, stubWithViFnFile] = paths.value;
+    const content = createRuleContent({
+      catalogues: [
+        { ruleSet: TOOL_RULE_SET, catalogue: { ...NO_ITEMS, recipes: [STUB_WITH_VIFN] } },
+      ],
+    });
 
     const record = createRecord({
-      symptoms: [],
-      checks: [],
-      recipes: [STUB_WITH_VIFN],
-      cases: [],
+      content,
       recordsFolder,
       namedBans: [],
       base: UNMEASURED,
       file: stubWithViFnFile,
-      filedUnder: { kind: "deviations", ruleSet: ACME },
+      filedUnder: { kind: "deviations", ruleSet: { name: acme.value } },
       entry: DEVIATION,
     });
 
@@ -2347,12 +2557,14 @@ describe("createRecord, deviations", () => {
     });
     assert(paths.outcome === "ok");
     const [recordsFolder, deviationsFile] = paths.value;
+    const content = createRuleContent({
+      catalogues: [
+        { ruleSet: TOOL_RULE_SET, catalogue: { ...NO_ITEMS, recipes: [STUB_WITH_VIFN] } },
+      ],
+    });
 
     const record = createRecord({
-      symptoms: [],
-      checks: [],
-      recipes: [STUB_WITH_VIFN],
-      cases: [],
+      content,
       recordsFolder,
       namedBans: [],
       base: UNMEASURED,
@@ -2366,8 +2578,9 @@ describe("createRecord, deviations", () => {
       error: [
         {
           kind: "recipe-reason-not-the-catalogues",
-          recipe: STUB_WITH_VIFN,
+          recipe: { ruleSet: "hone", name: "stub-with-vi-fn" },
           recipeReason: "Stubs are simpler.",
+          catalogueReason: "A stub states its answer, so the test reads what the unit is handed.",
         },
       ],
     });
@@ -2380,12 +2593,14 @@ describe("createRecord, deviations", () => {
     });
     assert(paths.outcome === "ok");
     const [recordsFolder, handRolledFakesFile] = paths.value;
+    const content = createRuleContent({
+      catalogues: [
+        { ruleSet: TOOL_RULE_SET, catalogue: { ...NO_ITEMS, recipes: [STUB_WITH_VIFN] } },
+      ],
+    });
 
     const record = createRecord({
-      symptoms: [],
-      checks: [],
-      recipes: [STUB_WITH_VIFN],
-      cases: [],
+      content,
       recordsFolder,
       namedBans: [],
       base: UNMEASURED,
@@ -2410,12 +2625,14 @@ describe("createRecord, deviations", () => {
     });
     assert(paths.outcome === "ok");
     const [recordsFolder, wholeWrittenOutExpectationFile] = paths.value;
+    const content = createRuleContent({
+      catalogues: [
+        { ruleSet: TOOL_RULE_SET, catalogue: { ...NO_ITEMS, recipes: [STUB_WITH_VIFN] } },
+      ],
+    });
 
     const record = createRecord({
-      symptoms: [],
-      checks: [],
-      recipes: [STUB_WITH_VIFN],
-      cases: [],
+      content,
       recordsFolder,
       namedBans: [],
       base: UNMEASURED,
@@ -2439,12 +2656,12 @@ describe("createRecord, dependency records", () => {
     });
     assert(paths.outcome === "ok");
     const [recordsFolder, dependenciesFile] = paths.value;
+    const content = createRuleContent({
+      catalogues: [{ ruleSet: TOOL_RULE_SET, catalogue: { ...NO_ITEMS } }],
+    });
 
     const record = createRecord({
-      symptoms: [],
-      checks: [],
-      recipes: [],
-      cases: [],
+      content,
       recordsFolder,
       namedBans: [{ outsideDependency: "lodash" }],
       base: UNMEASURED,
@@ -2475,12 +2692,12 @@ describe("createRecord, dependency records", () => {
     });
     assert(paths.outcome === "ok");
     const [recordsFolder, dependenciesFile] = paths.value;
+    const content = createRuleContent({
+      catalogues: [{ ruleSet: TOOL_RULE_SET, catalogue: { ...NO_ITEMS } }],
+    });
 
     const record = createRecord({
-      symptoms: [],
-      checks: [],
-      recipes: [],
-      cases: [],
+      content,
       recordsFolder,
       namedBans: [{ outsideDependency: "lodash" }],
       base: UNMEASURED,
@@ -2513,12 +2730,12 @@ describe("createRecord, dependency records", () => {
     });
     assert(paths.outcome === "ok");
     const [recordsFolder, dependenciesFile] = paths.value;
+    const content = createRuleContent({
+      catalogues: [{ ruleSet: TOOL_RULE_SET, catalogue: { ...NO_ITEMS } }],
+    });
 
     const record = createRecord({
-      symptoms: [],
-      checks: [],
-      recipes: [],
-      cases: [],
+      content,
       recordsFolder,
       namedBans: [{ outsideDependency: "lodash" }],
       base: UNMEASURED,
@@ -2546,12 +2763,12 @@ describe("createRecord, dependency records", () => {
       });
       assert(paths.outcome === "ok");
       const [recordsFolder, dependenciesFile] = paths.value;
+      const content = createRuleContent({
+        catalogues: [{ ruleSet: TOOL_RULE_SET, catalogue: { ...NO_ITEMS } }],
+      });
 
       const record = createRecord({
-        symptoms: [],
-        checks: [],
-        recipes: [],
-        cases: [],
+        content,
         recordsFolder,
         namedBans: [{ outsideDependency: "lodash" }],
         base: UNMEASURED,
@@ -2571,12 +2788,12 @@ describe("createRecord, dependency records", () => {
     });
     assert(paths.outcome === "ok");
     const [recordsFolder, dependenciesFile] = paths.value;
+    const content = createRuleContent({
+      catalogues: [{ ruleSet: TOOL_RULE_SET, catalogue: { ...NO_ITEMS } }],
+    });
 
     const record = createRecord({
-      symptoms: [],
-      checks: [],
-      recipes: [],
-      cases: [],
+      content,
       recordsFolder,
       namedBans: [{ outsideDependency: "lodash" }],
       base: UNMEASURED,
@@ -2614,12 +2831,12 @@ describe("createRecord, dependency records", () => {
       });
       assert(paths.outcome === "ok");
       const [recordsFolder, dependenciesFile] = paths.value;
+      const content = createRuleContent({
+        catalogues: [{ ruleSet: TOOL_RULE_SET, catalogue: { ...NO_ITEMS } }],
+      });
 
       const record = createRecord({
-        symptoms: [],
-        checks: [],
-        recipes: [],
-        cases: [],
+        content,
         recordsFolder,
         namedBans: [{ outsideDependency: "lodash" }],
         base: UNMEASURED,
@@ -2631,7 +2848,12 @@ describe("createRecord, dependency records", () => {
       expect(record).toEqual({
         outcome: "failed",
         error: [
-          { kind: "form-refused", issues: [expect.objectContaining({ path: ["dependency"] })] },
+          {
+            kind: "form-refused",
+            issues: [
+              { path: ["dependency"], message: "is not the name of one direct outside dependency" },
+            ],
+          },
         ],
       });
     },
@@ -2644,12 +2866,12 @@ describe("createRecord, dependency records", () => {
     });
     assert(paths.outcome === "ok");
     const [recordsFolder, dependenciesFile] = paths.value;
+    const content = createRuleContent({
+      catalogues: [{ ruleSet: TOOL_RULE_SET, catalogue: { ...NO_ITEMS } }],
+    });
 
     const record = createRecord({
-      symptoms: [],
-      checks: [],
-      recipes: [],
-      cases: [],
+      content,
       recordsFolder,
       namedBans: [{ outsideDependency: "lodash" }],
       base: UNMEASURED,
@@ -2682,12 +2904,14 @@ describe("createRecord, a named ban refuses no debt and no authorised location",
     });
     assert(paths.outcome === "ok");
     const [recordsFolder, claimedTypeFile] = paths.value;
+    const content = createRuleContent({
+      catalogues: [
+        { ruleSet: TOOL_RULE_SET, catalogue: { ...NO_ITEMS, symptoms: [CLAIMED_TYPE] } },
+      ],
+    });
 
     const record = createRecord({
-      symptoms: [CLAIMED_TYPE],
-      checks: [],
-      recipes: [],
-      cases: [],
+      content,
       recordsFolder,
       namedBans: [{ outsideDependency: "lodash" }],
       base: UNMEASURED,
@@ -2715,12 +2939,16 @@ describe("createRecord, a named ban refuses no debt and no authorised location",
     });
     assert(paths.outcome === "ok");
     const [recordsFolder, authorisedFile] = paths.value;
-
-    const record = createRecord({
+    const catalogue = {
+      ...NO_ITEMS,
       symptoms: [CLAIMED_TYPE],
       checks: [CAST_CHECK],
-      recipes: [],
       cases: [GIVES_A_VALUE_ITS_TYPE],
+    };
+    const content = createRuleContent({ catalogues: [{ ruleSet: TOOL_RULE_SET, catalogue }] });
+
+    const record = createRecord({
+      content,
       recordsFolder,
       namedBans: [{ outsideDependency: "lodash" }],
       base: UNMEASURED,
@@ -2747,8 +2975,8 @@ describe("createRecord, a named ban refuses no debt and no authorised location",
           held: "stated",
           owing: {
             matches: "the-catalogue",
-            case: GIVES_A_VALUE_ITS_TYPE,
-            owes: { kind: "rule", rule: DECLARED_NOT_ASSERTED },
+            case: { ruleSet: "hone", name: "gives-a-value-its-type" },
+            owes: { kind: "rule", ruleSet: "hone", name: "declared-not-asserted" },
           },
           whyChain: WHY_CHAIN,
         },

@@ -10,7 +10,7 @@ import type { RecordsStoreOf } from "../application/ports/records/records-store.
 import type { ExcludeEntriesEditor } from "../application/ports/settings/exclude-entries-editor.ts";
 import type { SettingsText } from "../application/ports/settings/settings-text.ts";
 import {
-  authoriseOf,
+  authorise,
   pruneDebt,
   type RecordCommandFailure,
   recordDebt,
@@ -18,8 +18,9 @@ import {
 import { refreshableProjectionOf } from "../application/run/engines/engine-states.ts";
 import { createPlannedAssessment } from "../application/run/planned-assessment.ts";
 import {
-  settledCatalogueOf,
+  readSettledCatalogue,
   createVersionTwoInputs,
+  mapInputsToForfeiture,
   type VersionTwoPlan,
   type VersionTwoRun,
   type VersionTwoStages,
@@ -38,7 +39,11 @@ import type { RequestedBase } from "../domain/repository/base-request.ts";
 import type { RepoPath } from "../domain/repository/repo-path-types.ts";
 import type { ResolvedBase } from "../domain/repository/resolved-base.ts";
 import type { Result } from "../domain/result.ts";
-import { assessmentInEffect, type ForfeitureAssessment } from "../domain/settings/assessment.ts";
+import {
+  type Assessment,
+  assessmentInEffect,
+  type ForfeitureAssessment,
+} from "../domain/settings/assessment.ts";
 
 export type RecordsSourceFor = (request: {
   readonly catalogue: SymptomCatalogue;
@@ -55,13 +60,7 @@ export type RecordedDebt = {
 
 export type PrunedDebtRun = PruneOutcome & { readonly base: ResolvedBase };
 
-const BASE_REQUIRED: Result<never, RunLoadFailure> = {
-  outcome: "failed",
-  error: {
-    context: "change",
-    failure: { kind: "base-required" },
-  },
-};
+const UNASSESSED: Assessment = { forfeiture: "elsewhere" };
 
 export type VersionTwoRecordInput = {
   readonly stages: VersionTwoStages;
@@ -69,6 +68,7 @@ export type VersionTwoRecordInput = {
   readonly requested: RequestedBase;
   readonly recordsSourceFor: RecordsSourceFor;
   readonly recordsStoreOf: RecordsStoreOf;
+  readonly recordsFolder: RepoPath;
   readonly recordsReader: RecordsReader;
   readonly recordsEditor: RecordsEditor;
 };
@@ -124,13 +124,11 @@ export const runVersionTwoRecordDebt = async (
 ): Promise<Result<RecordedDebt, RunLoadFailure>> => {
   const inputs = createVersionTwoInputs(request);
   if (inputs.outcome === "failed") return inputs;
-  if (request.requested.kind === "configured" && inputs.value.request.kind === "none") {
-    return BASE_REQUIRED;
-  }
   const configured = inputs.value.settings.runSettings;
   const planned = createPlannedAssessment({
-    assessment: configured.assessment,
+    assessment: inputs.value.request.kind === "none" ? UNASSESSED : configured.assessment,
     baseRequest: inputs.value.request,
+    checks: inputs.value.settings.selection.selected,
   });
   if (planned.outcome === "failed") return planned;
   const run = await runOverCurrentProjection({
@@ -142,25 +140,24 @@ export const runVersionTwoRecordDebt = async (
   if (run.outcome === "failed") {
     return run;
   }
-  const { catalogue, content, report, runs, touched, changed, moved } = run.value;
+  const { content, engines, report, runs, touched, moved, records } = run.value;
   const recorded = recordFailureOf({
     recorded: recordDebt({
       ports: {
-        catalogue,
-        engines: content,
-        source: request.recordsSourceFor({ catalogue }),
+        source: request.recordsSourceFor({ catalogue: content.catalogue }),
         store: request.recordsStoreOf({ repoRoot: request.repoRoot }),
-        recordsReader: request.recordsReader,
+        recordsFolder: request.recordsFolder,
         recordsEditor: request.recordsEditor,
       },
       run: {
         report,
         runs,
+        engines,
         touched,
-        changed,
         totals: report.judged === "counted-debt" ? report.checkTotals : [],
         baselined: report.judged === "counted-debt" ? report.baselined : [],
         moved,
+        records,
         leave: request.leave,
       },
     }),
@@ -178,18 +175,20 @@ export const runVersionTwoPruneDebt = async (
       readonly excludeEntriesEditor: ExcludeEntriesEditor;
     },
 ): Promise<Result<PrunedDebtRun, RunLoadFailure>> => {
-  const inputs = createVersionTwoInputs(request);
-  if (inputs.outcome === "failed") return inputs;
-  const configured = inputs.value.settings.runSettings;
+  const created = createVersionTwoInputs(request);
+  if (created.outcome === "failed") return created;
+  const inputs = mapInputsToForfeiture({ inputs: created.value, requested: request });
+  const configured = inputs.settings.runSettings;
   const planned = createPlannedAssessment({
     assessment: assessmentInEffect({ requested: request, configured: configured.assessment }),
-    baseRequest: inputs.value.request,
+    baseRequest: inputs.request,
+    checks: inputs.settings.selection.selected,
   });
   if (planned.outcome === "failed") return planned;
   const run = await runOverCurrentProjection({
     stages: request.stages,
     projectCommand: request.projectCommand,
-    inputs: inputs.value,
+    inputs,
     plan: {
       assessment: planned.value,
       reportOutput: configured.reportOutput,
@@ -202,7 +201,7 @@ export const runVersionTwoPruneDebt = async (
   const pruned = recordFailureOf({
     recorded: pruneDebt({
       ports: {
-        source: request.recordsSourceFor({ catalogue: run.value.catalogue }),
+        source: request.recordsSourceFor({ catalogue: run.value.content.catalogue }),
         store: request.recordsStoreOf({ repoRoot: request.repoRoot }),
         recordsEditor: request.recordsEditor,
       },
@@ -229,23 +228,24 @@ export const runVersionTwoPruneDebt = async (
       };
 };
 
-export const versionTwoAuthoriseOf = (
+export const runVersionTwoAuthorise = (
   request: VersionTwoRecordInput & {
     readonly intent: AuthoriseIntent;
     readonly authorising: AuthoriseRequest;
   },
 ): Result<AuthoriseOutcome, RunLoadFailure> => {
-  const settled = settledCatalogueOf(request);
-  if (settled.outcome === "failed") {
-    return settled;
+  const settings = readSettledCatalogue(request);
+  if (settings.outcome === "failed") {
+    return settings;
   }
-  const { catalogue } = settled.value;
+  const { content } = settings.value;
   return recordFailureOf({
-    recorded: authoriseOf({
+    recorded: authorise({
       ports: {
-        catalogue,
-        source: request.recordsSourceFor({ catalogue }),
+        content,
+        source: request.recordsSourceFor({ catalogue: content.catalogue }),
         store: request.recordsStoreOf({ repoRoot: request.repoRoot }),
+        recordsFolder: request.recordsFolder,
         recordsReader: request.recordsReader,
         recordsEditor: request.recordsEditor,
       },

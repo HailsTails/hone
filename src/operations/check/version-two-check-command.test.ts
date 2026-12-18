@@ -1,12 +1,20 @@
 import { assert, describe, expect, it, vi } from "vitest";
 
 import type { BaseReads } from "../../application/ports/base-reads.ts";
+import type { NamedSettingsReading } from "../../application/run/settings/read-settings.ts";
+import type { TouchedScope } from "../../application/run/touched-set/touched-scope.ts";
 import type { VersionTwoStages } from "../../application/run/version-two-run.ts";
+import { createRuleContent } from "../../domain/language-layer/rule-content.ts";
+import type { Check } from "../../domain/language-layer/symptom-catalogue.ts";
 import type { RunLoadFailure } from "../../domain/report/run-load-failure.ts";
+import type { OverrideStanding } from "../../domain/report/run-report.ts";
 import type { RequestedBase } from "../../domain/repository/base-request.ts";
 import type { CheckedTreeReading } from "../../domain/repository/checked-tree.ts";
 import type { Commit } from "../../domain/repository/commit-types.ts";
 import { createCommit } from "../../domain/repository/commit.ts";
+import { TOOL_RULE_SET } from "../../domain/rule-set/clause-address.ts";
+import { createEdition } from "../../domain/rule-set/create-edition.ts";
+import type { Edition } from "../../domain/rule-set/edition-types.ts";
 import type { ForfeitureAssessment } from "../../domain/settings/assessment.ts";
 import { DEFAULT_CONVENTIONS } from "../../domain/settings/conventions.ts";
 import { runVersionTwoCheck } from "./version-two-check-command.ts";
@@ -15,7 +23,10 @@ const EMPTY_TREE: CheckedTreeReading = {
   tree: { tracked: [], unchecked: [], declaredConfigRoots: [] },
   nestedRepositories: [],
   unmatchedExcludes: [],
+  fixtureFiles: [],
 };
+
+const EMPTY_CONTENT = createRuleContent<Check>({ catalogues: [] });
 
 const SETTINGS_ABSENT: RunLoadFailure = {
   context: "shared",
@@ -65,6 +76,7 @@ const createEmptyLedgerStages = (request: {
   readonly touched: VersionTwoStages["touched"];
   readonly configured: ForfeitureAssessment;
   readonly landingCommit: Commit;
+  readonly target?: string;
 }): VersionTwoStages => ({
   ...createCatalogueFailingStages(),
   base: () => ({
@@ -83,9 +95,8 @@ const createEmptyLedgerStages = (request: {
       cases: [],
       recipes: [],
       recordKinds: [],
-      engines: [],
       symptoms: [],
-      clauses: [],
+      reviewOnlyChecks: [],
       checks: [],
       namedBans: [],
     },
@@ -104,8 +115,9 @@ const createEmptyLedgerStages = (request: {
       runSettings: { reportOutput: "full", assessment: { forfeiture: request.configured } },
       eslintConfigLookup: { lookup: "detected" },
       eslintProjectionKind: "mjs",
-      target: undefined,
+      target: request.target,
       conventions: DEFAULT_CONVENTIONS,
+      content: EMPTY_CONTENT,
       notes: [],
     },
   }),
@@ -144,13 +156,12 @@ it("measures change for an explicitly requested comparison even when no debt is 
     arguments: { forfeiture: "no-new-findings", reportOutput: "counts" },
   });
 
-  expect(run).toMatchObject({ outcome: "ok", value: { output: "counts" } });
+  assert(run.outcome === "ok");
+  const [[measured]] = touched.mock.calls;
+
+  expect(run.value.output).toBe("counts");
   expect(stages.settings).toHaveBeenCalledTimes(1);
-  expect(touched).toHaveBeenCalledWith(
-    expect.objectContaining({
-      scope: { forfeiture: "no-new-findings" },
-    }),
-  );
+  expect(measured.scope).toEqual({ forfeiture: "no-new-findings" });
   expect(stages.reads).toHaveBeenCalledExactlyOnceWith({
     base: {
       measured: "yes",
@@ -204,7 +215,7 @@ it.each<{
 
     expect(run).toEqual({
       outcome: "failed",
-      error: { context: "shared", failure: { kind: "landing-revision-required" } },
+      error: { context: "settings", failure: { kind: "landing-revision-required" } },
     });
     expect(touched).not.toHaveBeenCalled();
   },
@@ -231,12 +242,10 @@ it("runs no-new-findings from the config file against a full landing SHA", async
     arguments: { forfeiture: undefined, reportOutput: undefined },
   });
 
-  expect(run).toMatchObject({ outcome: "ok" });
-  expect(touched).toHaveBeenCalledWith(
-    expect.objectContaining({
-      scope: { forfeiture: "no-new-findings" },
-    }),
-  );
+  assert(run.outcome === "ok");
+  const [[measured]] = touched.mock.calls;
+
+  expect(measured.scope).toEqual({ forfeiture: "no-new-findings" });
   expect(stages.reads).toHaveBeenCalledExactlyOnceWith({
     base: {
       measured: "yes",
@@ -252,31 +261,12 @@ it("plans no-new-findings against the target key's branch point when no option n
   const touched = vi
     .fn<VersionTwoStages["touched"]>()
     .mockReturnValue({ measured: "yes", paths: new Set() });
-  const ledger = createEmptyLedgerStages({
-    touched,
-    configured: "no-new-findings",
-    landingCommit: landingCommit.value,
-  });
   const stages: VersionTwoStages = {
-    ...ledger,
-    settings: vi.fn<VersionTwoStages["settings"]>().mockReturnValue({
-      outcome: "ok",
-      value: {
-        available: [],
-        selection: {
-          selected: [],
-          notAdopted: [],
-          notRun: [],
-          excluded: [],
-          eslintConfigRoots: [],
-        },
-        runSettings: { reportOutput: "full", assessment: { forfeiture: "no-new-findings" } },
-        eslintConfigLookup: { lookup: "detected" },
-        eslintProjectionKind: "mjs",
-        target: "origin/main",
-        conventions: DEFAULT_CONVENTIONS,
-        notes: [],
-      },
+    ...createEmptyLedgerStages({
+      touched,
+      configured: "no-new-findings",
+      landingCommit: landingCommit.value,
+      target: "origin/main",
     }),
     base: vi.fn<VersionTwoStages["base"]>().mockReturnValue({
       outcome: "ok",
@@ -297,13 +287,140 @@ it("plans no-new-findings against the target key's branch point when no option n
 
   assert(run.outcome === "ok");
   const [[measured]] = touched.mock.calls;
+  const baseCalls = vi.mocked(stages.base).mock.calls;
+
   expect({
     request: run.value.request,
-    base: vi.mocked(stages.base).mock.calls,
+    base: baseCalls,
     scope: measured.scope,
   }).toEqual({
     request: { kind: "target", target: "origin/main" },
     base: [[{ request: { kind: "target", target: "origin/main" } }]],
     scope: { forfeiture: "no-new-findings" },
+  });
+});
+
+describe("the run's forfeiture against the override each check carries", () => {
+  const createOverriddenSettings = (request: {
+    readonly edition: Edition;
+    readonly check: Check;
+  }): NamedSettingsReading => ({
+    available: [request.check],
+    selection: {
+      selected: [
+        {
+          address: { ruleSet: TOOL_RULE_SET, check: "claimed-type#cast-expressions" },
+          check: request.check,
+          exceptions: "allowed",
+          binding: {
+            address: "claimed-type#cast-expressions",
+            ruleSet: TOOL_RULE_SET,
+            engine: "eslint",
+            edition: request.edition,
+            checkOptions: { kind: "none" },
+            anchor: { kind: "file" },
+            pieceRoot: "/install/pieces",
+            settings: {},
+            checkSettings: {},
+          },
+          editions: {
+            declared: [request.edition],
+            default: request.edition,
+            latest: request.edition,
+          },
+          forfeiture: "this-run",
+        },
+      ],
+      notAdopted: [],
+      notRun: [],
+      excluded: [],
+      eslintConfigRoots: [],
+    },
+    runSettings: { reportOutput: "full", assessment: { forfeiture: "no-new-findings" } },
+    eslintConfigLookup: { lookup: "detected" },
+    eslintProjectionKind: "mjs",
+    target: undefined,
+    conventions: DEFAULT_CONVENTIONS,
+    content: EMPTY_CONTENT,
+    notes: [],
+  });
+
+  it.each<{
+    readonly name: string;
+    readonly forfeiture: ForfeitureAssessment | undefined;
+    readonly scope: TouchedScope;
+    readonly standing: OverrideStanding;
+  }>([
+    {
+      name: "replaces every check's override by the forfeiture the run names, listing each override as replaced",
+      forfeiture: "elsewhere",
+      scope: { forfeiture: "elsewhere" },
+      standing: { standing: "replaced", by: "elsewhere" },
+    },
+    {
+      name: "lists each override as replaced when the run names the forfeiture the override sets",
+      forfeiture: "this-run",
+      scope: { forfeiture: "this-run", measuring: "when-debt-held" },
+      standing: { standing: "replaced", by: "this-run" },
+    },
+    {
+      name: "keeps and applies each check's override when the run names no forfeiture",
+      forfeiture: undefined,
+      scope: { forfeiture: "this-run", measuring: "when-debt-held" },
+      standing: { standing: "applied" },
+    },
+  ])("$name", async ({ forfeiture, scope, standing }) => {
+    const landingCommit = createCommit("1234567890123456789012345678901234567890");
+    assert(landingCommit.outcome === "ok");
+    const edition = createEdition("1");
+    assert(edition.outcome === "ok");
+    const check: Check = {
+      name: "cast-expressions",
+      symptom: { ruleSet: TOOL_RULE_SET, name: "claimed-type" },
+      page: "claimed-type/cast-expressions.md",
+      engines: [{ name: "eslint" }],
+      forms: [],
+      findingSpecifics: [],
+    };
+    const touched = vi
+      .fn<VersionTwoStages["touched"]>()
+      .mockReturnValue({ measured: "yes", paths: new Set() });
+    const stages: VersionTwoStages = {
+      ...createEmptyLedgerStages({
+        touched,
+        configured: "no-new-findings",
+        landingCommit: landingCommit.value,
+      }),
+      settings: vi.fn<VersionTwoStages["settings"]>().mockReturnValue({
+        outcome: "ok",
+        value: createOverriddenSettings({ edition: edition.value, check }),
+      }),
+    };
+
+    const run = await runVersionTwoCheck({
+      stages,
+      requested: {
+        kind: "given",
+        base: { kind: "commit", revision: "1234567890123456789012345678901234567890" },
+      },
+      arguments: { forfeiture, reportOutput: undefined },
+    });
+
+    assert(run.outcome === "ok");
+    const [[measured]] = touched.mock.calls;
+
+    expect({ forfeitures: run.value.report.forfeitures, scope: measured.scope }).toEqual({
+      forfeitures: [
+        {
+          check: {
+            name: "cast-expressions",
+            symptom: { ruleSet: TOOL_RULE_SET, name: "claimed-type" },
+          },
+          forfeiture: "this-run",
+          ...standing,
+        },
+      ],
+      scope,
+    });
   });
 });

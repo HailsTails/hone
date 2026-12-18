@@ -7,13 +7,13 @@ import type { CheckConformanceFailure } from "../../../domain/runner/conformance
 import type { RunnerFailure } from "../../../domain/runner/runner-failure.ts";
 import type { ProjectionKind } from "../settings/settings-file-format.ts";
 import type { NamedEngineRun, NamedEngineRunRequest } from "./engine-run.ts";
-import type { RunnerInvalid, RunnerLocation } from "./runner-location.ts";
+import type { RunnerLocation } from "./runner-location.ts";
 import type { RunnerCall } from "./runner-module.ts";
 
 export type NamedConformancePort = {
   readonly load: (
     request: RunnerLocation,
-  ) => Promise<Result<{ readonly conform: RunnerCall }, RunnerInvalid>>;
+  ) => Promise<Result<{ readonly conform: RunnerCall }, NamedEngineFailure>>;
   readonly conform: (request: {
     readonly binding: CheckBinding;
     readonly cases: readonly SourceCase[];
@@ -42,5 +42,7 @@ export type NamedEngineLocation = Omit<RunnerLocation, "mechanism"> &
   );
 
 export type NamedEnginePort = {
-  readonly load: (request: NamedEngineLocation) => Promise<Result<LoadedEngine, RunnerInvalid>>;
+  readonly load: (
+    request: NamedEngineLocation,
+  ) => Promise<Result<LoadedEngine, NamedEngineFailure>>;
 };

@@ -26,7 +26,7 @@ A call named `copyWithin`, `fill`, `pop`, `push`, `reverse`, `shift`, `splice` o
 Any `Math` method. Edition 2 adds it.
 
 ### An expected value built from a template
-A template literal with at least one substitution, tagged or not, in an assertion's expected value: an argument of a matcher on `expect(...)`, `expect.soft(...)` or `expect.poll(...)`, an argument of an `expect.*` matcher there, or the second argument of an `assert` that compares, such as `assert.equal`. It is flagged directly, nested in an object or array literal, or held in a `const` declared in the test file and passed there. Edition 3 adds it.
+A template literal with at least one substitution, tagged or not, in an assertion's expected value: an argument of a matcher on `expect(...)`, `expect.soft(...)` or `expect.poll(...)`, an argument of an `expect.*` matcher there, or the second argument of an `assert` that compares, such as `assert.equal`. It is flagged directly, nested in an object or array literal, or held in a `const` declared in the test file and passed there. Edition 3 adds it. Edition 4 adds the third argument of `assert.propertyVal` and its relatives, such as `assert.nestedPropertyVal`, which hold the expected value there.
 
 ## Margin
 
@@ -39,14 +39,13 @@ A method call is flagged wherever it could be the string or array method of that
   - an object at a position where a string or array method takes one, such as `rows.includes({ id: "a" })`, `rows.push({ id: "a" })`, `rows.reduce(sum, { total: 0 })`, `rows.find(isA, {})` or `text.split({ [Symbol.split]: splitter })`.
 - What this check cannot know: it reads names and syntax, not types, so it cannot tell what a receiver is.
   - It flags the unit's own method given a variable, such as `repository.find(query)`.
-  - It misses a string or array method taken off its receiver before the call.
   - It does not trace a receiver that is a function parameter, an `it.each` row, a value from another module (even a relative module that re-exports a package), a name destructured from an object literal, or a property nested deeper in one, such as `deps.nested.path`; it reads these as the unit's own.
   - It releases a method of another built-in or library type that shares a name, such as a stream's `values` or `reduce`, when that call passes an object or more arguments than the string or array method takes.
   Only a check that reads types knows a receiver's identity, and Hone does not have one yet.
 - Not seen: a call spelt another way than the direct call it flags.
   - A method called through a computed key, such as `rows["map"](f)`.
-  - A method called with `.call`, such as `Array.prototype.map.call(rows, f)`.
-  - A namespace reached through `globalThis`, such as `globalThis.JSON.parse(text)`.
+  - A method taken off its receiver before the call, such as `Array.prototype.map.call(rows, f)`.
+  - A namespace reached through `globalThis`, such as `globalThis.Math.max(a, b)`.
 
 A template used as input is not flagged. Integration tests build paths and other machine values with templates, and syntax cannot tell those from a built input.
 

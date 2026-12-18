@@ -1,7 +1,11 @@
 import { assert, describe, expect, it } from "vitest";
 
 import type { CheckFinding, NamedGovernedRun } from "../../finding/governance.ts";
-import { createCheckEngines, type HeldCheck } from "../../language-layer/rule-content.ts";
+import {
+  createCheckEngines,
+  createRuleContent,
+  type HeldCheck,
+} from "../../language-layer/rule-content.ts";
 import type {
   Check,
   Engine,
@@ -28,12 +32,13 @@ import type {
   StatedDebt,
   SymptomReach,
 } from "../hone-records/hone-record.ts";
-import type { RunMeasurement } from "../measurement/measured-at.ts";
+import type { RunMeasurement, RunMeasurements } from "../measurement/measured-at.ts";
 import type { WhyChain } from "../why-chain.ts";
 import {
   type Answering,
   answerCountedFindings,
   answerFindings,
+  createCountedChecksAnswerer,
   filterFindingsForDebtComparison,
   type StaleReason,
   type StaleRecord,
@@ -43,24 +48,12 @@ import { createFindingCounts } from "./finding-counts.ts";
 
 const CLASS_SYNTAX_ADDRESS = "authored-class-or-this#class-syntax";
 
-const CLASS_SYNTAX_NONE: CheckCount = {
-  check: CLASS_SYNTAX_ADDRESS,
-  answered: 0,
-};
-
 const CLASS_SYNTAX_TWO: CheckCount = {
   check: CLASS_SYNTAX_ADDRESS,
   answered: 2,
 };
 
 const TWO_ANSWERED = { answered: 2, checks: [CLASS_SYNTAX_TWO] };
-
-const ONE_HELD_ANSWERED = {
-  answered: 1,
-  checks: [{ check: CLASS_SYNTAX_ADDRESS, answered: 1 }],
-};
-
-const NONE_ANSWERED = { answered: 0, checks: [CLASS_SYNTAX_NONE] };
 
 const CAUSAL_WHY_CHAIN: WhyChain = {
   whys: [
@@ -171,6 +164,17 @@ const IMPORT_OR_REQUIRE: Check = {
   findingSpecifics: ["outside-party"],
 };
 
+const CLAIMED_TYPE: SymptomAddress = { ruleSet: TOOL_RULE_SET, name: "claimed-type" };
+
+const UNLISTED_CAST_SITE: Check = {
+  ...createCheck({
+    name: "unlisted-cast-site",
+    symptom: CLAIMED_TYPE,
+    page: "claimed-type/unlisted-cast-site.md",
+  }),
+  findingSpecifics: ["target-type"],
+};
+
 const FOR_OF = createCheck({
   name: "for-of",
   symptom: LOOP_KEYWORD,
@@ -191,15 +195,27 @@ const OUTSIDE_IMPORT_SYMPTOM: Symptom = {
   ],
 };
 
+const CLAIMED_TYPE_SYMPTOM: Symptom = {
+  ...CLAIMED_TYPE,
+  title: "Claimed type",
+  seen: "A value cast to a type the checker never proved.",
+  mayIndicate: [],
+  breachUsuallySits: "at the boundary that reads the value",
+  recipes: [],
+  correctUses: [
+    { situation: "the boundary parser", kind: AUTHORISED_LOCATION_KIND, binds: ["target-type"] },
+  ],
+};
+
 const CATALOGUE: SymptomCatalogue = {
   principles: [],
   rules: [],
   cases: [],
   recipes: [ADAPTER_PER_OUTSIDE_PARTY],
   recordKinds: [AUTHORISED_LOCATION_KIND, DEBT_KIND],
-  symptoms: [OUTSIDE_IMPORT_SYMPTOM],
-  clauses: [],
-  checks: [CLASS_SYNTAX, THIS_KEYWORD, FOR_OF, IMPORT_OR_REQUIRE],
+  symptoms: [OUTSIDE_IMPORT_SYMPTOM, CLAIMED_TYPE_SYMPTOM],
+  reviewOnlyChecks: [],
+  checks: [CLASS_SYNTAX, THIS_KEYWORD, FOR_OF, IMPORT_OR_REQUIRE, UNLISTED_CAST_SITE],
   namedBans: [{ outsideDependency: "lodash" }],
 };
 
@@ -208,7 +224,12 @@ const HELD_CHECKS: readonly HeldCheck<"recipes">[] = [
   { ...THIS_KEYWORD, heldSymptom: { recipes: [] } },
   { ...FOR_OF, heldSymptom: { recipes: [] } },
   { ...IMPORT_OR_REQUIRE, heldSymptom: { recipes: [ADAPTER_PER_OUTSIDE_PARTY] } },
+  { ...UNLISTED_CAST_SITE, heldSymptom: { recipes: [] } },
 ];
+
+const CATALOGUE_CONTENT = createRuleContent({
+  catalogues: [{ ruleSet: TOOL_RULE_SET, catalogue: CATALOGUE }],
+});
 
 const CATALOGUE_ENGINES = createCheckEngines({ catalogues: [{ checks: HELD_CHECKS }] });
 
@@ -233,8 +254,6 @@ const IMPORT_LOCATIONS_FILE =
 
 const DEVIATIONS_FILE = "hone-records/deviations/adapter-per-outside-party.json";
 
-const DEPENDENCIES_FILE = "hone-records/dependency-records.json";
-
 const A_BOUNDARY_JSON = "hone-records/debt/outside-import-past-a-boundary.json";
 
 const createNoClassInA = (paths: { readonly fileA: RepoPath }): CheckFinding => ({
@@ -243,15 +262,6 @@ const createNoClassInA = (paths: { readonly fileA: RepoPath }): CheckFinding => 
   file: paths.fileA,
   anchor: { line: 3, column: 5 },
   snippet: "class A {}",
-  mechanism: AUDIT,
-});
-
-const createNoClassInB = (paths: { readonly fileB: RepoPath }): CheckFinding => ({
-  ruleSet: TOOL_RULE_SET,
-  check: "authored-class-or-this#class-syntax",
-  file: paths.fileB,
-  anchor: { line: 8, column: 1 },
-  snippet: "class B {}",
   mechanism: AUDIT,
 });
 
@@ -264,26 +274,12 @@ const createNoThisInA = (paths: { readonly fileA: RepoPath }): CheckFinding => (
   mechanism: AUDIT,
 });
 
-const createNoClassInAByEslint = (paths: { readonly fileA: RepoPath }): CheckFinding => ({
-  ...createNoClassInA(paths),
-  mechanism: ESLINT,
-});
-
 const createForOfInA = (paths: { readonly fileA: RepoPath }): CheckFinding => ({
   ruleSet: TOOL_RULE_SET,
   check: "loop-keyword#for-of",
   file: paths.fileA,
   anchor: { line: 9, column: 2 },
   snippet: "a loop over the orders",
-  mechanism: AUDIT,
-});
-
-const createUncataloguedInA = (paths: { readonly fileA: RepoPath }): CheckFinding => ({
-  ruleSet: TOOL_RULE_SET,
-  check: "unknown-symptom#nowhere",
-  file: paths.fileA,
-  anchor: { line: 1, column: 0 },
-  snippet: "nowhere",
   mechanism: AUDIT,
 });
 
@@ -418,17 +414,6 @@ const createLocatedThisKeywordInA = (paths: {
   },
 });
 
-const createLocatedUnknownCheckInA = (paths: {
-  readonly fileA: RepoPath;
-  readonly authorisedFile: RepoPath;
-}): PlacedRecord => ({
-  place: { file: paths.authorisedFile, index: 5 },
-  record: {
-    ...createClassLocationInA(paths),
-    reach: { reaches: "unknown-check", check: "class-keyword" },
-  },
-});
-
 const createDebtOnImportsInIds = (paths: {
   readonly idsAdapter: RepoPath;
   readonly aBoundaryJson: RepoPath;
@@ -440,6 +425,27 @@ const createDebtOnImportsInIds = (paths: {
     reach: WHOLE_SYMPTOM,
     file: paths.idsAdapter,
     holding: { held: "stated" },
+  },
+});
+
+const createRowLocation = (request: {
+  readonly readRow: RepoPath;
+  readonly castLocationsFile: RepoPath;
+  readonly check: Check;
+}): PlacedRecord => ({
+  place: { file: request.castLocationsFile, index: 0 },
+  record: {
+    kind: "authorised-location",
+    symptom: CLAIMED_TYPE,
+    reach: { reaches: "one-check", check: request.check },
+    file: request.readRow,
+    holding: {
+      binding: { "target-type": "RowShape" },
+      held: "carried",
+      entry: { reason: "Rows are parsed here." },
+      lacks: ["case", "owes", "whyChain"],
+      standing: { judgement: "established" },
+    },
   },
 });
 
@@ -536,17 +542,16 @@ const createAdapterDeviationInA = (paths: {
   },
 });
 
-const createZodDependency = (paths: { readonly dependenciesFile: RepoPath }): PlacedRecord => ({
-  place: { file: paths.dependenciesFile, index: 0 },
-  record: {
-    kind: "dependency-record",
-    dependency: "zod",
-    nativeWay: "hand-written parsing",
-    whyNotEnough: "Each adapter would repeat its checks.",
-  },
-});
-
 const NOTHING_TOUCHED: TouchedSet = { measured: "yes", paths: new Set() };
+
+const NOTHING_MEASURED: RunMeasurements = {
+  runs: [],
+  tracked: [],
+  nestedRepositories: [],
+  generated: [],
+  excluded: [],
+  fixtures: [],
+};
 
 const createFileATouched = (paths: { readonly fileA: RepoPath }): TouchedSet => ({
   measured: "yes",
@@ -607,6 +612,7 @@ const NOTHING_ANSWERED = {
   held: [],
   stale: [],
   lacking: [],
+  unreported: [],
   unjudged: [],
   forfeited: [],
   paid: [],
@@ -624,13 +630,13 @@ describe("answerFindings with no records", () => {
     const noClassInA = createNoClassInA({ fileA: fileA.value });
 
     const answering = answerFindings({
-      catalogue: CATALOGUE,
-      content: CATALOGUE_ENGINES,
+      content: CATALOGUE_CONTENT,
+      engines: CATALOGUE_ENGINES,
       records: [],
       findings: [noClassInA],
       touched: NOTHING_TOUCHED,
       runs: [],
-      measurements: { runs: [], tracked: [], nestedRepositories: [], generated: [], excluded: [] },
+      measurements: NOTHING_MEASURED,
     });
 
     expect(answering).toEqual({
@@ -696,19 +702,13 @@ describe("answerFindings, answer", () => {
       });
 
       const answering = answerFindings({
-        catalogue: CATALOGUE,
-        content: CATALOGUE_ENGINES,
+        content: CATALOGUE_CONTENT,
+        engines: CATALOGUE_ENGINES,
         records: [placed],
         findings: [noClassInA],
         touched: NOTHING_TOUCHED,
         runs: [],
-        measurements: {
-          runs: [],
-          tracked: [],
-          nestedRepositories: [],
-          generated: [],
-          excluded: [],
-        },
+        measurements: NOTHING_MEASURED,
       });
 
       expect(answering).toEqual({
@@ -735,13 +735,13 @@ describe("answerFindings, answer", () => {
     const adapterDeviationInA = createAdapterDeviationInA({ fileA, deviationsFile });
 
     const answering = answerFindings({
-      catalogue: CATALOGUE,
-      content: CATALOGUE_ENGINES,
+      content: CATALOGUE_CONTENT,
+      engines: CATALOGUE_ENGINES,
       records: [adapterDeviationInA],
       findings: [uuidInA],
       touched: NOTHING_TOUCHED,
       runs: [],
-      measurements: { runs: [], tracked: [], nestedRepositories: [], generated: [], excluded: [] },
+      measurements: NOTHING_MEASURED,
     });
 
     expect(answering).toEqual({
@@ -761,13 +761,13 @@ describe("answerFindings, answer", () => {
     const adapterDeviationInA = createAdapterDeviationInA({ fileA, deviationsFile });
 
     const answering = answerFindings({
-      catalogue: CATALOGUE,
-      content: CATALOGUE_ENGINES,
+      content: CATALOGUE_CONTENT,
+      engines: CATALOGUE_ENGINES,
       records: [adapterDeviationInA],
       findings: [lodashSubpath],
       touched: NOTHING_TOUCHED,
       runs: [],
-      measurements: { runs: [], tracked: [], nestedRepositories: [], generated: [], excluded: [] },
+      measurements: NOTHING_MEASURED,
     });
 
     expect(answering).toEqual({
@@ -788,13 +788,13 @@ describe("answerFindings, answer", () => {
     const lodashImportInA = createLodashImportInA({ fileA });
 
     const answering = answerFindings({
-      catalogue: CATALOGUE,
-      content: CATALOGUE_ENGINES,
+      content: CATALOGUE_CONTENT,
+      engines: CATALOGUE_ENGINES,
       records: [adapterDeviationInA],
       findings: [lodashImportInA],
       touched: NOTHING_TOUCHED,
       runs: [],
-      measurements: { runs: [], tracked: [], nestedRepositories: [], generated: [], excluded: [] },
+      measurements: NOTHING_MEASURED,
     });
 
     expect(answering).toEqual({
@@ -838,13 +838,13 @@ describe("answerFindings, answer", () => {
     };
 
     const answering = answerFindings({
-      catalogue: CATALOGUE,
-      content: CATALOGUE_ENGINES,
+      content: CATALOGUE_CONTENT,
+      engines: CATALOGUE_ENGINES,
       records: [uuidLocationInIds],
       findings: [uuidSubpath],
       touched: NOTHING_TOUCHED,
       runs: [],
-      measurements: { runs: [], tracked: [], nestedRepositories: [], generated: [], excluded: [] },
+      measurements: NOTHING_MEASURED,
     });
 
     expect(answering).toEqual({
@@ -885,13 +885,13 @@ describe("answerFindings, answer", () => {
     };
 
     const answering = answerFindings({
-      catalogue: CATALOGUE,
-      content: CATALOGUE_ENGINES,
+      content: CATALOGUE_CONTENT,
+      engines: CATALOGUE_ENGINES,
       records: [uuidLocationInIds],
       findings: [lodashInIds],
       touched: NOTHING_TOUCHED,
       runs: [],
-      measurements: { runs: [], tracked: [], nestedRepositories: [], generated: [], excluded: [] },
+      measurements: NOTHING_MEASURED,
     });
 
     expect(answering).toEqual({
@@ -901,6 +901,178 @@ describe("answerFindings, answer", () => {
       }),
       findings: [lodashInIds],
       stale: [creditedNothing(uuidLocationInIds)],
+    });
+  });
+
+  it("answers by an authorised location bound to RowShape the cast to RowShape only, keeping the cast to OtherShape in its file", () => {
+    const built = everyOk({
+      entries: [
+        "src/rows/read-row.ts",
+        "hone-records/authorised-locations/claimed-type.json",
+      ] as const,
+      resolve: createRepoPath,
+    });
+    assert(built.outcome === "ok");
+    const [readRow, castLocationsFile] = built.value;
+    const castToRow: CheckFinding = {
+      ruleSet: TOOL_RULE_SET,
+      check: "claimed-type#unlisted-cast-site",
+      file: readRow,
+      anchor: { line: 3, column: 10 },
+      snippet: "JSON.parse(text) as RowShape",
+      mechanism: AUDIT,
+      specifics: { "target-type": "RowShape" },
+    };
+    const castToOther: CheckFinding = {
+      ...castToRow,
+      anchor: { line: 7, column: 10 },
+      snippet: "JSON.parse(text) as OtherShape",
+      specifics: { "target-type": "OtherShape" },
+    };
+    const rowLocation = createRowLocation({
+      readRow,
+      castLocationsFile,
+      check: UNLISTED_CAST_SITE,
+    });
+
+    const answering = answerFindings({
+      content: CATALOGUE_CONTENT,
+      engines: CATALOGUE_ENGINES,
+      records: [rowLocation],
+      findings: [castToRow, castToOther],
+      touched: NOTHING_TOUCHED,
+      runs: [],
+      measurements: NOTHING_MEASURED,
+    });
+
+    expect(answering).toEqual({
+      ...NOTHING_ANSWERED,
+      answered: [{ finding: castToRow, by: [rowLocation] }],
+      findings: [castToOther],
+      debtFindingCounts: createFindingCounts({
+        findings: [{ check: "claimed-type#unlisted-cast-site", file: readRow }],
+      }),
+    });
+  });
+
+  it("lists a location bound to RowShape once as unreported, not stale, where none of its file's casts reports a target", () => {
+    const built = everyOk({
+      entries: [
+        "src/rows/read-row.ts",
+        "hone-records/authorised-locations/claimed-type.json",
+      ] as const,
+      resolve: createRepoPath,
+    });
+    assert(built.outcome === "ok");
+    const [readRow, castLocationsFile] = built.value;
+    const castWithNoTarget: CheckFinding = {
+      ruleSet: TOOL_RULE_SET,
+      check: "claimed-type#unlisted-cast-site",
+      file: readRow,
+      anchor: { line: 3, column: 10 },
+      snippet: "JSON.parse(text) as RowShape",
+      mechanism: AUDIT,
+    };
+    const secondCastWithNoTarget: CheckFinding = {
+      ...castWithNoTarget,
+      anchor: { line: 7, column: 10 },
+    };
+    const rowLocation = createRowLocation({
+      readRow,
+      castLocationsFile,
+      check: UNLISTED_CAST_SITE,
+    });
+
+    const answering = answerFindings({
+      content: CATALOGUE_CONTENT,
+      engines: CATALOGUE_ENGINES,
+      records: [rowLocation],
+      findings: [castWithNoTarget, secondCastWithNoTarget],
+      touched: NOTHING_TOUCHED,
+      runs: [],
+      measurements: NOTHING_MEASURED,
+    });
+
+    expect(answering).toEqual({
+      ...NOTHING_ANSWERED,
+      findings: [castWithNoTarget, secondCastWithNoTarget],
+      unreported: [
+        {
+          placed: rowLocation,
+          unreported: [{ specific: "target-type", check: "claimed-type#unlisted-cast-site" }],
+        },
+      ],
+      debtFindingCounts: createFindingCounts({
+        findings: [
+          { check: "claimed-type#unlisted-cast-site", file: readRow },
+          { check: "claimed-type#unlisted-cast-site", file: readRow },
+        ],
+      }),
+    });
+  });
+
+  it("lists a location as lacking, not unreported, where its site reports a party it doesn't bind and no target it binds", () => {
+    const built = everyOk({
+      entries: [
+        "src/rows/read-row.ts",
+        "hone-records/authorised-locations/claimed-type.json",
+      ] as const,
+      resolve: createRepoPath,
+    });
+    assert(built.outcome === "ok");
+    const [readRow, castLocationsFile] = built.value;
+    const castWithPartyOnly: CheckFinding = {
+      ruleSet: TOOL_RULE_SET,
+      check: "claimed-type#unlisted-cast-site",
+      file: readRow,
+      anchor: { line: 3, column: 10 },
+      snippet: "JSON.parse(text) as RowShape",
+      mechanism: AUDIT,
+      specifics: { "outside-party": "zod" },
+    };
+    const castSite: Check = {
+      ...UNLISTED_CAST_SITE,
+      findingSpecifics: ["outside-party", "target-type"],
+    };
+    const rowLocation = createRowLocation({ readRow, castLocationsFile, check: castSite });
+
+    const answering = answerFindings({
+      content: createRuleContent({
+        catalogues: [
+          {
+            ruleSet: TOOL_RULE_SET,
+            catalogue: {
+              ...CATALOGUE,
+              symptoms: [
+                {
+                  ...CLAIMED_TYPE_SYMPTOM,
+                  correctUses: [
+                    {
+                      situation: "the boundary parser",
+                      kind: AUTHORISED_LOCATION_KIND,
+                      binds: ["outside-party", "target-type"],
+                    },
+                  ],
+                },
+              ],
+              checks: [castSite],
+            },
+          },
+        ],
+      }),
+      engines: CATALOGUE_ENGINES,
+      records: [rowLocation],
+      findings: [castWithPartyOnly],
+      touched: NOTHING_TOUCHED,
+      runs: [],
+      measurements: NOTHING_MEASURED,
+    });
+
+    expect(answering).toEqual({
+      ...NOTHING_ANSWERED,
+      findings: [castWithPartyOnly],
+      lacking: [{ placed: rowLocation, lacking: ["outside-party"] }],
+      debtFindingCounts: createFindingCounts({ findings: [castWithPartyOnly] }),
     });
   });
 
@@ -936,13 +1108,13 @@ describe("answerFindings, answer", () => {
     const locatedUuidInIds = createLocatedUuidInIds({ idsAdapter, importLocationsFile });
 
     const answering = answerFindings({
-      catalogue: CATALOGUE,
-      content: CATALOGUE_ENGINES,
+      content: CATALOGUE_CONTENT,
+      engines: CATALOGUE_ENGINES,
       records: [locatedUuidInIds, uuidLocationInIds],
       findings: [uuidImport],
       touched: NOTHING_TOUCHED,
       runs: [],
-      measurements: { runs: [], tracked: [], nestedRepositories: [], generated: [], excluded: [] },
+      measurements: NOTHING_MEASURED,
     });
 
     expect(answering).toEqual({
@@ -985,13 +1157,13 @@ describe("answerFindings, answer", () => {
     };
 
     const answering = answerFindings({
-      catalogue: CATALOGUE,
-      content: CATALOGUE_ENGINES,
+      content: CATALOGUE_CONTENT,
+      engines: CATALOGUE_ENGINES,
       records: [fileWideLocation],
       findings: [uuidImport],
       touched: NOTHING_TOUCHED,
       runs: [],
-      measurements: { runs: [], tracked: [], nestedRepositories: [], generated: [], excluded: [] },
+      measurements: NOTHING_MEASURED,
     });
 
     expect(answering).toEqual({
@@ -1028,13 +1200,13 @@ describe("answerFindings, answer", () => {
     const zodImport = createPartyImportInIds({ idsAdapter, party: "zod", line: 2 });
 
     const answering = answerFindings({
-      catalogue: CATALOGUE,
-      content: CATALOGUE_ENGINES,
+      content: CATALOGUE_CONTENT,
+      engines: CATALOGUE_ENGINES,
       records: [carriedLocation, uuidLocation, zodLocation],
       findings: [uuidImport, zodImport],
       touched: NOTHING_TOUCHED,
       runs: [],
-      measurements: { runs: [], tracked: [], nestedRepositories: [], generated: [], excluded: [] },
+      measurements: NOTHING_MEASURED,
     });
 
     expect(answering).toEqual({
@@ -1065,13 +1237,13 @@ describe("answerFindings, answer", () => {
     const zodImport = createPartyImportInIds({ idsAdapter, party: "zod", line: 2 });
 
     const answering = answerFindings({
-      catalogue: CATALOGUE,
-      content: CATALOGUE_ENGINES,
+      content: CATALOGUE_CONTENT,
+      engines: CATALOGUE_ENGINES,
       records: [carriedLocation, uuidLocation],
       findings: [uuidImport, zodImport],
       touched: NOTHING_TOUCHED,
       runs: [],
-      measurements: { runs: [], tracked: [], nestedRepositories: [], generated: [], excluded: [] },
+      measurements: NOTHING_MEASURED,
     });
 
     expect(answering).toEqual({
@@ -1093,16 +1265,23 @@ describe("answerFindings, answer", () => {
     assert(built.outcome === "ok");
     const [fileA, fileB, debtFile] = built.value;
     const debtOnClassInA = createDebtOnClassInA({ fileA, debtFile });
-    const noClassInB = createNoClassInB({ fileB });
+    const noClassInB: CheckFinding = {
+      ruleSet: TOOL_RULE_SET,
+      check: "authored-class-or-this#class-syntax",
+      file: fileB,
+      anchor: { line: 8, column: 1 },
+      snippet: "class B {}",
+      mechanism: AUDIT,
+    };
 
     const answering = answerFindings({
-      catalogue: CATALOGUE,
-      content: CATALOGUE_ENGINES,
+      content: CATALOGUE_CONTENT,
+      engines: CATALOGUE_ENGINES,
       records: [debtOnClassInA],
       findings: [noClassInB],
       touched: NOTHING_TOUCHED,
       runs: [],
-      measurements: { runs: [], tracked: [], nestedRepositories: [], generated: [], excluded: [] },
+      measurements: NOTHING_MEASURED,
     });
 
     expect(answering).toEqual({
@@ -1123,13 +1302,13 @@ describe("answerFindings, answer", () => {
     const forOfInA = createForOfInA({ fileA });
 
     const answering = answerFindings({
-      catalogue: CATALOGUE,
-      content: CATALOGUE_ENGINES,
+      content: CATALOGUE_CONTENT,
+      engines: CATALOGUE_ENGINES,
       records: [debtOnClassInA],
       findings: [forOfInA],
       touched: NOTHING_TOUCHED,
       runs: [],
-      measurements: { runs: [], tracked: [], nestedRepositories: [], generated: [], excluded: [] },
+      measurements: NOTHING_MEASURED,
     });
 
     expect(answering).toEqual({
@@ -1147,16 +1326,23 @@ describe("answerFindings, answer", () => {
     assert(built.outcome === "ok");
     const [fileA, debtFile] = built.value;
     const debtOnClassInA = createDebtOnClassInA({ fileA, debtFile });
-    const uncataloguedInA = createUncataloguedInA({ fileA });
+    const uncataloguedInA: CheckFinding = {
+      ruleSet: TOOL_RULE_SET,
+      check: "unknown-symptom#nowhere",
+      file: fileA,
+      anchor: { line: 1, column: 0 },
+      snippet: "nowhere",
+      mechanism: AUDIT,
+    };
 
     const answering = answerFindings({
-      catalogue: CATALOGUE,
-      content: CATALOGUE_ENGINES,
+      content: CATALOGUE_CONTENT,
+      engines: CATALOGUE_ENGINES,
       records: [debtOnClassInA],
       findings: [uncataloguedInA],
       touched: NOTHING_TOUCHED,
       runs: [],
-      measurements: { runs: [], tracked: [], nestedRepositories: [], generated: [], excluded: [] },
+      measurements: NOTHING_MEASURED,
     });
 
     expect(answering).toEqual({
@@ -1179,13 +1365,13 @@ describe("answerFindings, forfeit", () => {
     const noClassInA = createNoClassInA({ fileA });
 
     const answering = answerFindings({
-      catalogue: CATALOGUE,
-      content: CATALOGUE_ENGINES,
+      content: CATALOGUE_CONTENT,
+      engines: CATALOGUE_ENGINES,
       records: [debtOnClassInA],
       findings: [noClassInA],
       touched: createFileATouched({ fileA }),
       runs: [],
-      measurements: { runs: [], tracked: [], nestedRepositories: [], generated: [], excluded: [] },
+      measurements: NOTHING_MEASURED,
     });
 
     expect(answering).toEqual({
@@ -1206,13 +1392,13 @@ describe("answerFindings, forfeit", () => {
     const noClassInA = createNoClassInA({ fileA });
 
     const answering = answerFindings({
-      catalogue: CATALOGUE,
-      content: CATALOGUE_ENGINES,
+      content: CATALOGUE_CONTENT,
+      engines: CATALOGUE_ENGINES,
       records: [debtOnClassInA],
       findings: [noClassInA],
       touched: ELSEWHERE,
       runs: [],
-      measurements: { runs: [], tracked: [], nestedRepositories: [], generated: [], excluded: [] },
+      measurements: NOTHING_MEASURED,
     });
 
     expect(answering).toEqual({
@@ -1232,13 +1418,13 @@ describe("answerFindings, forfeit", () => {
     const noClassInA = createNoClassInA({ fileA });
 
     const answering = answerFindings({
-      catalogue: CATALOGUE,
-      content: CATALOGUE_ENGINES,
+      content: CATALOGUE_CONTENT,
+      engines: CATALOGUE_ENGINES,
       records: [locatedClassInA],
       findings: [noClassInA],
       touched: createFileATouched({ fileA }),
       runs: [],
-      measurements: { runs: [], tracked: [], nestedRepositories: [], generated: [], excluded: [] },
+      measurements: NOTHING_MEASURED,
     });
 
     expect(answering).toEqual({
@@ -1268,19 +1454,13 @@ describe("answerFindings, forfeit", () => {
       const noClassInA = createNoClassInA({ fileA });
 
       const answering = answerFindings({
-        catalogue: CATALOGUE,
-        content: CATALOGUE_ENGINES,
+        content: CATALOGUE_CONTENT,
+        engines: CATALOGUE_ENGINES,
         records: [debtOnClassInA],
         findings: [noClassInA],
         touched,
         runs: [],
-        measurements: {
-          runs: [],
-          tracked: [],
-          nestedRepositories: [],
-          generated: [],
-          excluded: [],
-        },
+        measurements: NOTHING_MEASURED,
       });
 
       expect(answering).toEqual({
@@ -1307,13 +1487,13 @@ describe("answerFindings, a record naming one check", () => {
     const noThisInA = createNoThisInA({ fileA });
 
     const answering = answerFindings({
-      catalogue: CATALOGUE,
-      content: CATALOGUE_ENGINES,
+      content: CATALOGUE_CONTENT,
+      engines: CATALOGUE_ENGINES,
       records: [debtOnClassInA, locatedClassSyntaxInA],
       findings: [noClassInA, noThisInA],
       touched: NOTHING_TOUCHED,
       runs: [],
-      measurements: { runs: [], tracked: [], nestedRepositories: [], generated: [], excluded: [] },
+      measurements: NOTHING_MEASURED,
     });
 
     expect(answering).toEqual({
@@ -1340,16 +1520,19 @@ describe("answerFindings, a record naming one check", () => {
     const [fileA, debtFile, authorisedFile] = built.value;
     const locatedClassSyntaxInA = createLocatedClassSyntaxInA({ fileA, authorisedFile });
     const debtOnClassInA = createDebtOnClassInA({ fileA, debtFile });
-    const noClassInAByEslint = createNoClassInAByEslint({ fileA });
+    const noClassInAByEslint: CheckFinding = {
+      ...createNoClassInA({ fileA }),
+      mechanism: ESLINT,
+    };
 
     const answering = answerFindings({
-      catalogue: CATALOGUE,
-      content: CATALOGUE_ENGINES,
+      content: CATALOGUE_CONTENT,
+      engines: CATALOGUE_ENGINES,
       records: [locatedClassSyntaxInA, debtOnClassInA],
       findings: [noClassInAByEslint],
       touched: NOTHING_TOUCHED,
       runs: [],
-      measurements: { runs: [], tracked: [], nestedRepositories: [], generated: [], excluded: [] },
+      measurements: NOTHING_MEASURED,
     });
 
     expect(answering).toEqual({
@@ -1370,13 +1553,13 @@ describe("answerFindings, a record naming one check", () => {
     const disableInA = createDisableInA({ fileA });
 
     const answering = answerFindings({
-      catalogue: CATALOGUE,
-      content: CATALOGUE_ENGINES,
+      content: CATALOGUE_CONTENT,
+      engines: CATALOGUE_ENGINES,
       records: [locatedThisKeywordInA],
       findings: [],
       touched: NOTHING_TOUCHED,
       runs: [inlineRun({ nativeExceptions: [disableInA] })],
-      measurements: { runs: [], tracked: [], nestedRepositories: [], generated: [], excluded: [] },
+      measurements: NOTHING_MEASURED,
     });
 
     expect(answering).toEqual({
@@ -1403,13 +1586,13 @@ describe("answerFindings, paid debt", () => {
     const noClassInA = createNoClassInA({ fileA });
 
     const answering = answerFindings({
-      catalogue: CATALOGUE,
-      content: CATALOGUE_ENGINES,
+      content: CATALOGUE_CONTENT,
+      engines: CATALOGUE_ENGINES,
       records: [locatedClassInA, debtOnClassInA],
       findings: [noClassInA],
       touched: NOTHING_TOUCHED,
       runs: [],
-      measurements: { runs: [], tracked: [], nestedRepositories: [], generated: [], excluded: [] },
+      measurements: NOTHING_MEASURED,
     });
 
     expect(answering).toEqual({
@@ -1440,13 +1623,13 @@ describe("answerFindings, paid debt", () => {
     const locatedClassInA = createLocatedClassInA({ fileA, authorisedFile });
 
     const answering = answerFindings({
-      catalogue: CATALOGUE,
-      content: CATALOGUE_ENGINES,
+      content: CATALOGUE_CONTENT,
+      engines: CATALOGUE_ENGINES,
       records: [debtOnClassInA, locatedClassInA],
       findings: [],
       touched: NOTHING_TOUCHED,
       runs: [],
-      measurements: { runs: [], tracked: [], nestedRepositories: [], generated: [], excluded: [] },
+      measurements: NOTHING_MEASURED,
     });
 
     expect(answering).toEqual({
@@ -1467,13 +1650,13 @@ describe("answerFindings, paid debt", () => {
     const forOfInA = createForOfInA({ fileA });
 
     const answering = answerFindings({
-      catalogue: CATALOGUE,
-      content: CATALOGUE_ENGINES,
+      content: CATALOGUE_CONTENT,
+      engines: CATALOGUE_ENGINES,
       records: [debtOnClassInA, locatedClassInA],
       findings: [forOfInA],
       touched: NOTHING_TOUCHED,
       runs: [],
-      measurements: { runs: [], tracked: [], nestedRepositories: [], generated: [], excluded: [] },
+      measurements: NOTHING_MEASURED,
     });
 
     expect(answering).toEqual({
@@ -1494,17 +1677,23 @@ describe("answerFindings, paid debt", () => {
     assert(built.outcome === "ok");
     const [fileA, debtFile, authorisedFile] = built.value;
     const debtOnClassInA = createDebtOnClassInA({ fileA, debtFile });
-    const locatedUnknownCheckInA = createLocatedUnknownCheckInA({ fileA, authorisedFile });
+    const locatedUnknownCheckInA: PlacedRecord = {
+      place: { file: authorisedFile, index: 5 },
+      record: {
+        ...createClassLocationInA({ fileA }),
+        reach: { reaches: "unknown-check", check: "class-keyword" },
+      },
+    };
     const noClassInA = createNoClassInA({ fileA });
 
     const answering = answerFindings({
-      catalogue: CATALOGUE,
-      content: CATALOGUE_ENGINES,
+      content: CATALOGUE_CONTENT,
+      engines: CATALOGUE_ENGINES,
       records: [debtOnClassInA, locatedUnknownCheckInA],
       findings: [noClassInA],
       touched: NOTHING_TOUCHED,
       runs: [],
-      measurements: { runs: [], tracked: [], nestedRepositories: [], generated: [], excluded: [] },
+      measurements: NOTHING_MEASURED,
     });
 
     expect(answering).toEqual({
@@ -1530,13 +1719,13 @@ describe("answerFindings, paid debt", () => {
     const noClassInA = createNoClassInA({ fileA });
 
     const answering = answerFindings({
-      catalogue: CATALOGUE,
-      content: CATALOGUE_ENGINES,
+      content: CATALOGUE_CONTENT,
+      engines: CATALOGUE_ENGINES,
       records: [debtOnClassInA, locatedClassInA, establishedClassInA],
       findings: [noClassInA],
       touched: NOTHING_TOUCHED,
       runs: [],
-      measurements: { runs: [], tracked: [], nestedRepositories: [], generated: [], excluded: [] },
+      measurements: NOTHING_MEASURED,
     });
 
     expect(answering).toEqual({
@@ -1568,13 +1757,13 @@ describe("answerFindings, paid debt", () => {
     const noClassInA = createNoClassInA({ fileA });
 
     const answering = answerFindings({
-      catalogue: CATALOGUE,
-      content: CATALOGUE_ENGINES,
+      content: CATALOGUE_CONTENT,
+      engines: CATALOGUE_ENGINES,
       records: [carriedClassInA, debtOnClassInA],
       findings: [noClassInA],
       touched: NOTHING_TOUCHED,
       runs: [],
-      measurements: { runs: [], tracked: [], nestedRepositories: [], generated: [], excluded: [] },
+      measurements: NOTHING_MEASURED,
     });
 
     expect(answering).toEqual({
@@ -1604,13 +1793,13 @@ describe("answerFindings, paid debt", () => {
     const noClassInA = createNoClassInA({ fileA });
 
     const answering = answerFindings({
-      catalogue: CATALOGUE,
-      content: CATALOGUE_ENGINES,
+      content: CATALOGUE_CONTENT,
+      engines: CATALOGUE_ENGINES,
       records: [establishedClassInA, debtOnClassInA],
       findings: [noClassInA],
       touched: NOTHING_TOUCHED,
       runs: [],
-      measurements: { runs: [], tracked: [], nestedRepositories: [], generated: [], excluded: [] },
+      measurements: NOTHING_MEASURED,
     });
 
     expect(answering).toEqual({
@@ -1642,13 +1831,13 @@ describe("answerFindings, paid debt", () => {
     const noClassInA = createNoClassInA({ fileA });
 
     const answering = answerFindings({
-      catalogue: CATALOGUE,
-      content: CATALOGUE_ENGINES,
+      content: CATALOGUE_CONTENT,
+      engines: CATALOGUE_ENGINES,
       records: [debtOnClassSyntaxInA, locatedClassInA],
       findings: [noClassInA],
       touched: NOTHING_TOUCHED,
       runs: [],
-      measurements: { runs: [], tracked: [], nestedRepositories: [], generated: [], excluded: [] },
+      measurements: NOTHING_MEASURED,
     });
 
     expect(answering).toEqual({
@@ -1680,13 +1869,13 @@ describe("answerFindings, paid debt", () => {
     const noClassInA = createNoClassInA({ fileA });
 
     const answering = answerFindings({
-      catalogue: CATALOGUE,
-      content: CATALOGUE_ENGINES,
+      content: CATALOGUE_CONTENT,
+      engines: CATALOGUE_ENGINES,
       records: [debtOnClassInA, locatedClassSyntaxInA],
       findings: [noClassInA],
       touched: NOTHING_TOUCHED,
       runs: [],
-      measurements: { runs: [], tracked: [], nestedRepositories: [], generated: [], excluded: [] },
+      measurements: NOTHING_MEASURED,
     });
 
     expect(answering).toEqual({
@@ -1738,13 +1927,13 @@ describe("answerFindings, paid debt", () => {
     const debtOnImportsInIds = createDebtOnImportsInIds({ idsAdapter, aBoundaryJson });
 
     const answering = answerFindings({
-      catalogue: CATALOGUE,
-      content: CATALOGUE_ENGINES,
+      content: CATALOGUE_CONTENT,
+      engines: CATALOGUE_ENGINES,
       records: [debtOnImportsInIds, uuidLocationInIds],
       findings: [uuidImport],
       touched: NOTHING_TOUCHED,
       runs: [],
-      measurements: { runs: [], tracked: [], nestedRepositories: [], generated: [], excluded: [] },
+      measurements: NOTHING_MEASURED,
     });
 
     expect(answering).toEqual({
@@ -1773,13 +1962,13 @@ describe("answerFindings, paid debt", () => {
     const noThisInA = createNoThisInA({ fileA });
 
     const answering = answerFindings({
-      catalogue: CATALOGUE,
-      content: CATALOGUE_ENGINES,
+      content: CATALOGUE_CONTENT,
+      engines: CATALOGUE_ENGINES,
       records: [debtOnClassInA, locatedThisKeywordInA, locatedClassSyntaxInA],
       findings: [noClassInA, noThisInA],
       touched: NOTHING_TOUCHED,
       runs: [],
-      measurements: { runs: [], tracked: [], nestedRepositories: [], generated: [], excluded: [] },
+      measurements: NOTHING_MEASURED,
     });
 
     expect(answering).toEqual({
@@ -1816,13 +2005,13 @@ describe("answerFindings, paid debt", () => {
     const noThisInA = createNoThisInA({ fileA });
 
     const answering = answerFindings({
-      catalogue: CATALOGUE,
-      content: CATALOGUE_ENGINES,
+      content: CATALOGUE_CONTENT,
+      engines: CATALOGUE_ENGINES,
       records: [debtOnClassInA, locatedClassSyntaxInA, locatedThisKeywordInA],
       findings: [noThisInA],
       touched: NOTHING_TOUCHED,
       runs: [],
-      measurements: { runs: [], tracked: [], nestedRepositories: [], generated: [], excluded: [] },
+      measurements: NOTHING_MEASURED,
     });
 
     expect(answering).toEqual({
@@ -1882,13 +2071,13 @@ describe("answerFindings, paid debt", () => {
     const debtOnImportsInIds = createDebtOnImportsInIds({ idsAdapter, aBoundaryJson });
 
     const answering = answerFindings({
-      catalogue: CATALOGUE,
-      content: CATALOGUE_ENGINES,
+      content: CATALOGUE_CONTENT,
+      engines: CATALOGUE_ENGINES,
       records: [debtOnImportsInIds, uuidLocationInIds],
       findings: [uuidImport, lodashImport, lodashInIds],
       touched: NOTHING_TOUCHED,
       runs: [],
-      measurements: { runs: [], tracked: [], nestedRepositories: [], generated: [], excluded: [] },
+      measurements: NOTHING_MEASURED,
     });
 
     expect(answering).toEqual({
@@ -1919,13 +2108,13 @@ describe("answerFindings, paid debt", () => {
     const noClassInA = createNoClassInA({ fileA });
 
     const answering = answerFindings({
-      catalogue: CATALOGUE,
-      content: CATALOGUE_ENGINES,
+      content: CATALOGUE_CONTENT,
+      engines: CATALOGUE_ENGINES,
       records: [debtOnClassInA, locatedClassInA],
       findings: [noClassInA],
       touched: createFileATouched({ fileA }),
       runs: [],
-      measurements: { runs: [], tracked: [], nestedRepositories: [], generated: [], excluded: [] },
+      measurements: NOTHING_MEASURED,
     });
 
     expect(answering).toEqual({
@@ -1949,13 +2138,13 @@ describe("answerFindings, stale", () => {
     const locatedClassInA = createLocatedClassInA({ fileA, authorisedFile });
 
     const answering = answerFindings({
-      catalogue: CATALOGUE,
-      content: CATALOGUE_ENGINES,
+      content: CATALOGUE_CONTENT,
+      engines: CATALOGUE_ENGINES,
       records: [locatedClassInA],
       findings: [],
       touched: NOTHING_TOUCHED,
       runs: [],
-      measurements: { runs: [], tracked: [], nestedRepositories: [], generated: [], excluded: [] },
+      measurements: NOTHING_MEASURED,
     });
 
     expect(answering).toEqual({
@@ -1971,13 +2160,13 @@ describe("answerFindings, stale", () => {
     const debtOnClassInA = createDebtOnClassInA({ fileA, debtFile });
 
     const answering = answerFindings({
-      catalogue: CATALOGUE,
-      content: CATALOGUE_ENGINES,
+      content: CATALOGUE_CONTENT,
+      engines: CATALOGUE_ENGINES,
       records: [debtOnClassInA],
       findings: [],
       touched: createFileATouched({ fileA }),
       runs: [],
-      measurements: { runs: [], tracked: [], nestedRepositories: [], generated: [], excluded: [] },
+      measurements: NOTHING_MEASURED,
     });
 
     expect(answering).toEqual({
@@ -1987,17 +2176,27 @@ describe("answerFindings, stale", () => {
   });
 
   it("does not list a dependency record as stale, since no check asks for one yet", () => {
-    const dependenciesFile = createRepoPath(DEPENDENCIES_FILE);
+    const dependenciesFile = createRepoPath("hone-records/dependency-records.json");
     assert(dependenciesFile.outcome === "ok");
 
     const answering = answerFindings({
-      catalogue: CATALOGUE,
-      content: CATALOGUE_ENGINES,
-      records: [createZodDependency({ dependenciesFile: dependenciesFile.value })],
+      content: CATALOGUE_CONTENT,
+      engines: CATALOGUE_ENGINES,
+      records: [
+        {
+          place: { file: dependenciesFile.value, index: 0 },
+          record: {
+            kind: "dependency-record",
+            dependency: "zod",
+            nativeWay: "hand-written parsing",
+            whyNotEnough: "Each adapter would repeat its checks.",
+          },
+        },
+      ],
       findings: [],
       touched: NOTHING_TOUCHED,
       runs: [],
-      measurements: { runs: [], tracked: [], nestedRepositories: [], generated: [], excluded: [] },
+      measurements: NOTHING_MEASURED,
     });
 
     expect(answering).toEqual(NOTHING_ANSWERED);
@@ -2014,13 +2213,13 @@ describe("answerFindings, stale", () => {
     const locatedUuidInIds = createLocatedUuidInIds({ idsAdapter, importLocationsFile });
 
     const answering = answerFindings({
-      catalogue: CATALOGUE,
-      content: CATALOGUE_ENGINES,
+      content: CATALOGUE_CONTENT,
+      engines: CATALOGUE_ENGINES,
       records: [debtOnClassInB, locatedUuidInIds],
       findings: [],
       touched: NOTHING_TOUCHED,
       runs: [],
-      measurements: { runs: [], tracked: [], nestedRepositories: [], generated: [], excluded: [] },
+      measurements: NOTHING_MEASURED,
     });
 
     expect(answering).toEqual({
@@ -2039,13 +2238,13 @@ describe("answerFindings, natives held", () => {
     const disableInA = createDisableInA({ fileA });
 
     const answering = answerFindings({
-      catalogue: CATALOGUE,
-      content: CATALOGUE_ENGINES,
+      content: CATALOGUE_CONTENT,
+      engines: CATALOGUE_ENGINES,
       records: [debtOnClassInA],
       findings: [],
       touched: NOTHING_TOUCHED,
       runs: [inlineRun({ nativeExceptions: [disableInA] })],
-      measurements: { runs: [], tracked: [], nestedRepositories: [], generated: [], excluded: [] },
+      measurements: NOTHING_MEASURED,
     });
 
     expect(answering).toEqual({
@@ -2074,12 +2273,12 @@ describe("answerFindings, natives held", () => {
     const disableInA = createDisableInA({ fileA });
 
     const answering = answerFindings({
-      catalogue: CATALOGUE,
-      content: CATALOGUE_ENGINES,
+      content: CATALOGUE_CONTENT,
+      engines: CATALOGUE_ENGINES,
       records: [debtOnClassInA, locatedClassInA],
       findings: [],
       touched: NOTHING_TOUCHED,
-      measurements: { runs: [], tracked: [], nestedRepositories: [], generated: [], excluded: [] },
+      measurements: NOTHING_MEASURED,
       runs: [inlineRun({ nativeExceptions: [disableInA] })],
     });
 
@@ -2106,12 +2305,12 @@ describe("answerFindings, natives held", () => {
     const [fileA, debtFile] = built.value;
 
     const answering = answerFindings({
-      catalogue: CATALOGUE,
-      content: CATALOGUE_ENGINES,
+      content: CATALOGUE_CONTENT,
+      engines: CATALOGUE_ENGINES,
       records: [createDebtOnClassInA({ fileA, debtFile })],
       findings: [],
       touched: NOTHING_TOUCHED,
-      measurements: { runs: [], tracked: [], nestedRepositories: [], generated: [], excluded: [] },
+      measurements: NOTHING_MEASURED,
       runs: [
         {
           mechanism: AUDIT,
@@ -2139,13 +2338,13 @@ describe("answerFindings, natives held", () => {
     const disableInA = createDisableInA({ fileA: fileA.value });
 
     const answering = answerFindings({
-      catalogue: CATALOGUE,
-      content: CATALOGUE_ENGINES,
+      content: CATALOGUE_CONTENT,
+      engines: CATALOGUE_ENGINES,
       records: [],
       findings: [],
       touched: NOTHING_TOUCHED,
       runs: [inlineRun({ nativeExceptions: [disableInA] })],
-      measurements: { runs: [], tracked: [], nestedRepositories: [], generated: [], excluded: [] },
+      measurements: NOTHING_MEASURED,
     });
 
     expect(answering).toEqual({
@@ -2168,13 +2367,13 @@ describe("answerFindings, natives held", () => {
     const disableInA = createDisableInA({ fileA });
 
     const answering = answerFindings({
-      catalogue: CATALOGUE,
-      content: CATALOGUE_ENGINES,
+      content: CATALOGUE_CONTENT,
+      engines: CATALOGUE_ENGINES,
       records: [debtOnClassInB],
       findings: [],
       touched: NOTHING_TOUCHED,
       runs: [inlineRun({ nativeExceptions: [disableInA] })],
-      measurements: { runs: [], tracked: [], nestedRepositories: [], generated: [], excluded: [] },
+      measurements: NOTHING_MEASURED,
     });
 
     expect(answering).toEqual({
@@ -2195,12 +2394,12 @@ describe("answerFindings, natives held", () => {
     const disableInA = createDisableInA({ fileA });
 
     const answering = answerFindings({
-      catalogue: CATALOGUE,
-      content: CATALOGUE_ENGINES,
+      content: CATALOGUE_CONTENT,
+      engines: CATALOGUE_ENGINES,
       records: [debtOnClassInA],
       findings: [],
       touched: NOTHING_TOUCHED,
-      measurements: { runs: [], tracked: [], nestedRepositories: [], generated: [], excluded: [] },
+      measurements: NOTHING_MEASURED,
       runs: [
         {
           mechanism: AUDIT,
@@ -2230,13 +2429,13 @@ describe("answerFindings, natives held", () => {
     const disableInA = createDisableInA({ fileA });
 
     const answering = answerFindings({
-      catalogue: CATALOGUE,
-      content: CATALOGUE_ENGINES,
+      content: CATALOGUE_CONTENT,
+      engines: CATALOGUE_ENGINES,
       records: [debtOnClassInA],
       findings: [],
       touched: createFileATouched({ fileA }),
       runs: [inlineRun({ nativeExceptions: [disableInA] })],
-      measurements: { runs: [], tracked: [], nestedRepositories: [], generated: [], excluded: [] },
+      measurements: NOTHING_MEASURED,
     });
 
     expect(answering).toEqual({
@@ -2286,13 +2485,13 @@ describe("answerFindings, natives held", () => {
     };
 
     const answering = answerFindings({
-      catalogue: CATALOGUE,
-      content: CATALOGUE_ENGINES,
+      content: CATALOGUE_CONTENT,
+      engines: CATALOGUE_ENGINES,
       records: [uuidLocationInIds],
       findings: [],
       touched: NOTHING_TOUCHED,
       runs: [inlineRun({ nativeExceptions: [disableInIds] })],
-      measurements: { runs: [], tracked: [], nestedRepositories: [], generated: [], excluded: [] },
+      measurements: NOTHING_MEASURED,
     });
 
     expect(answering).toEqual({
@@ -2322,13 +2521,13 @@ describe("answerFindings, natives held", () => {
     const adapterDeviationInA = createAdapterDeviationInA({ fileA, deviationsFile });
 
     const answering = answerFindings({
-      catalogue: CATALOGUE,
-      content: CATALOGUE_ENGINES,
+      content: CATALOGUE_CONTENT,
+      engines: CATALOGUE_ENGINES,
       records: [adapterDeviationInA],
       findings: [],
       touched: NOTHING_TOUCHED,
       runs: [inlineRun({ nativeExceptions: [disableInA] })],
-      measurements: { runs: [], tracked: [], nestedRepositories: [], generated: [], excluded: [] },
+      measurements: NOTHING_MEASURED,
     });
 
     expect(answering).toEqual({
@@ -2347,13 +2546,13 @@ describe("answerFindings, natives held", () => {
     const scriptRuleOff = createScriptRuleOff({ packageJson: packageJson.value });
 
     const answering = answerFindings({
-      catalogue: CATALOGUE,
-      content: CATALOGUE_ENGINES,
+      content: CATALOGUE_CONTENT,
+      engines: CATALOGUE_ENGINES,
       records: [],
       findings: [],
       touched: NOTHING_TOUCHED,
       runs: [inlineRun({ nativeExceptions: [scriptRuleOff] })],
-      measurements: { runs: [], tracked: [], nestedRepositories: [], generated: [], excluded: [] },
+      measurements: NOTHING_MEASURED,
     });
 
     expect(answering).toEqual({
@@ -2370,12 +2569,12 @@ describe("answerFindings, natives held", () => {
     const disableInA = createDisableInA({ fileA });
 
     const answering = answerFindings({
-      catalogue: CATALOGUE,
-      content: CATALOGUE_ENGINES,
+      content: CATALOGUE_CONTENT,
+      engines: CATALOGUE_ENGINES,
       records: [debtOnClassInA],
       findings: [],
       touched: NOTHING_TOUCHED,
-      measurements: { runs: [], tracked: [], nestedRepositories: [], generated: [], excluded: [] },
+      measurements: NOTHING_MEASURED,
       runs: [
         {
           mechanism: ESLINT,
@@ -2409,12 +2608,12 @@ describe("answerFindings, natives held", () => {
     const scriptRuleOff = createScriptRuleOff({ packageJson });
 
     const answering = answerFindings({
-      catalogue: CATALOGUE,
-      content: CATALOGUE_ENGINES,
+      content: CATALOGUE_CONTENT,
+      engines: CATALOGUE_ENGINES,
       records: [],
       findings: [],
       touched: NOTHING_TOUCHED,
-      measurements: { runs: [], tracked: [], nestedRepositories: [], generated: [], excluded: [] },
+      measurements: NOTHING_MEASURED,
       runs: [
         {
           mechanism: ESLINT,
@@ -2457,6 +2656,10 @@ const TWO_CHECKS_ON_NO_CLASS: SymptomCatalogue = {
   checks: [...CATALOGUE.checks, CLASS_HERITAGE],
 };
 
+const TWO_CHECKS_ON_NO_CLASS_CONTENT = createRuleContent({
+  catalogues: [{ ruleSet: TOOL_RULE_SET, catalogue: TWO_CHECKS_ON_NO_CLASS }],
+});
+
 const TWO_CHECKS_ON_NO_CLASS_ENGINES = createCheckEngines({
   catalogues: [{ checks: [...HELD_CHECKS, { ...CLASS_HERITAGE, heldSymptom: { recipes: [] } }] }],
 });
@@ -2477,11 +2680,6 @@ const createHeritageFindingInA = (paths: { readonly fileA: RepoPath }): CheckFin
   check: "authored-class-or-this#class-heritage",
 });
 
-const createMisnamedFindingInA = (paths: { readonly fileA: RepoPath }): CheckFinding => ({
-  ...createNoClassInA(paths),
-  check: "authored-class-or-this#class-keyword",
-});
-
 const createHeritageDisableInA = (paths: { readonly fileA: RepoPath }): BoundCheckException => ({
   ...createDisableInA(paths),
   check: "authored-class-or-this#class-heritage",
@@ -2497,13 +2695,13 @@ describe("answerFindings, a finding or exception that names its check", () => {
     const heritageFindingInA = createHeritageFindingInA({ fileA });
 
     const answering = answerFindings({
-      catalogue: TWO_CHECKS_ON_NO_CLASS,
-      content: TWO_CHECKS_ON_NO_CLASS_ENGINES,
+      content: TWO_CHECKS_ON_NO_CLASS_CONTENT,
+      engines: TWO_CHECKS_ON_NO_CLASS_ENGINES,
       records: [locatedClassSyntaxInA, locatedClassHeritageInA],
       findings: [heritageFindingInA],
       touched: NOTHING_TOUCHED,
       runs: [],
-      measurements: { runs: [], tracked: [], nestedRepositories: [], generated: [], excluded: [] },
+      measurements: NOTHING_MEASURED,
     });
 
     expect(answering).toEqual({
@@ -2523,16 +2721,19 @@ describe("answerFindings, a finding or exception that names its check", () => {
     assert(built.outcome === "ok");
     const [fileA, authorisedFile] = built.value;
     const locatedClassInA = createLocatedClassInA({ fileA, authorisedFile });
-    const misnamedFindingInA = createMisnamedFindingInA({ fileA });
+    const misnamedFindingInA: CheckFinding = {
+      ...createNoClassInA({ fileA }),
+      check: "authored-class-or-this#class-keyword",
+    };
 
     const answering = answerFindings({
-      catalogue: TWO_CHECKS_ON_NO_CLASS,
-      content: TWO_CHECKS_ON_NO_CLASS_ENGINES,
+      content: TWO_CHECKS_ON_NO_CLASS_CONTENT,
+      engines: TWO_CHECKS_ON_NO_CLASS_ENGINES,
       records: [locatedClassInA],
       findings: [misnamedFindingInA],
       touched: NOTHING_TOUCHED,
       runs: [],
-      measurements: { runs: [], tracked: [], nestedRepositories: [], generated: [], excluded: [] },
+      measurements: NOTHING_MEASURED,
     });
 
     expect(answering).toEqual({
@@ -2553,13 +2754,13 @@ describe("answerFindings, a finding or exception that names its check", () => {
     const locatedClassHeritageInA = createLocatedClassHeritageInA({ fileA, authorisedFile });
 
     const answering = answerFindings({
-      catalogue: TWO_CHECKS_ON_NO_CLASS,
-      content: TWO_CHECKS_ON_NO_CLASS_ENGINES,
+      content: TWO_CHECKS_ON_NO_CLASS_CONTENT,
+      engines: TWO_CHECKS_ON_NO_CLASS_ENGINES,
       records: [locatedClassHeritageInA],
       findings: [heritageByEslint],
       touched: NOTHING_TOUCHED,
       runs: [],
-      measurements: { runs: [], tracked: [], nestedRepositories: [], generated: [], excluded: [] },
+      measurements: NOTHING_MEASURED,
     });
 
     expect(answering).toEqual({
@@ -2580,12 +2781,12 @@ describe("answerFindings, a finding or exception that names its check", () => {
     const heritageDisableInA = createHeritageDisableInA({ fileA });
 
     const answering = answerFindings({
-      catalogue: TWO_CHECKS_ON_NO_CLASS,
-      content: TWO_CHECKS_ON_NO_CLASS_ENGINES,
+      content: TWO_CHECKS_ON_NO_CLASS_CONTENT,
+      engines: TWO_CHECKS_ON_NO_CLASS_ENGINES,
       records: [locatedClassHeritageInA],
       findings: [],
       touched: NOTHING_TOUCHED,
-      measurements: { runs: [], tracked: [], nestedRepositories: [], generated: [], excluded: [] },
+      measurements: NOTHING_MEASURED,
       runs: [inlineRun({ nativeExceptions: [heritageDisableInA] })],
     });
 
@@ -2608,12 +2809,12 @@ describe("answerFindings, a finding or exception that names its check", () => {
     const heritageDisableInA = createHeritageDisableInA({ fileA });
 
     const answering = answerFindings({
-      catalogue: TWO_CHECKS_ON_NO_CLASS,
-      content: TWO_CHECKS_ON_NO_CLASS_ENGINES,
+      content: TWO_CHECKS_ON_NO_CLASS_CONTENT,
+      engines: TWO_CHECKS_ON_NO_CLASS_ENGINES,
       records: [locatedClassSyntaxInA],
       findings: [],
       touched: NOTHING_TOUCHED,
-      measurements: { runs: [], tracked: [], nestedRepositories: [], generated: [], excluded: [] },
+      measurements: NOTHING_MEASURED,
       runs: [inlineRun({ nativeExceptions: [heritageDisableInA] })],
     });
 
@@ -2635,12 +2836,12 @@ describe("answerFindings, a finding or exception that names its check", () => {
     const disableInA = createDisableInA({ fileA });
 
     const answering = answerFindings({
-      catalogue: TWO_CHECKS_ON_NO_CLASS,
-      content: TWO_CHECKS_ON_NO_CLASS_ENGINES,
+      content: TWO_CHECKS_ON_NO_CLASS_CONTENT,
+      engines: TWO_CHECKS_ON_NO_CLASS_ENGINES,
       records: [locatedClassSyntaxInA],
       findings: [],
       touched: NOTHING_TOUCHED,
-      measurements: { runs: [], tracked: [], nestedRepositories: [], generated: [], excluded: [] },
+      measurements: NOTHING_MEASURED,
       runs: [inlineRun({ nativeExceptions: [disableInA] })],
     });
 
@@ -2681,6 +2882,10 @@ const MIXED_ENGINES: SymptomCatalogue = {
   checks: [...CATALOGUE.checks, CLASS_IN_TYPES_CHECK, IMPORT_IN_TYPES_CHECK],
 };
 
+const MIXED_CHECK_CONTENT = createRuleContent({
+  catalogues: [{ ruleSet: TOOL_RULE_SET, catalogue: MIXED_ENGINES }],
+});
+
 const MIXED_CHECK_ENGINES = createCheckEngines({
   catalogues: [
     {
@@ -2704,11 +2909,12 @@ const answerRecord = (request: {
   readonly measurements: readonly RunMeasurement[];
   readonly tracked: readonly RepoPath[];
   readonly excluded: readonly RepoPath[];
+  readonly fixtures: readonly string[];
   readonly nestedRepositories: readonly RepoPath[];
 }): Answering =>
   answerFindings({
-    catalogue: MIXED_ENGINES,
-    content: MIXED_CHECK_ENGINES,
+    content: MIXED_CHECK_CONTENT,
+    engines: MIXED_CHECK_ENGINES,
     records: [request.record],
     findings: [],
     touched: NOTHING_TOUCHED,
@@ -2719,6 +2925,7 @@ const answerRecord = (request: {
       nestedRepositories: request.nestedRepositories,
       generated: [],
       excluded: request.excluded,
+      fixtures: request.fixtures,
     },
   });
 
@@ -2767,6 +2974,7 @@ describe("answerFindings, what the runs measured", () => {
       nestedRepositories: [],
       tracked: createTracked({ fileA, fileB, idsAdapter }),
       excluded: [],
+      fixtures: [],
       record: debtOnClassInA,
       measurements: [createWalkerRun({ file: fileA }), eslintMeasured],
     });
@@ -2808,6 +3016,7 @@ describe("answerFindings, what the runs measured", () => {
       nestedRepositories: [],
       tracked: createTracked({ fileA, fileB, idsAdapter }),
       excluded: [],
+      fixtures: [],
       record: unmappedAtBase,
       measurements: [createWalkerRun({ file: fileA }), eslintMeasured],
     });
@@ -2832,6 +3041,7 @@ describe("answerFindings, what the runs measured", () => {
       nestedRepositories: [],
       tracked: createTracked({ fileA, fileB, idsAdapter }),
       excluded: [],
+      fixtures: [],
       record: debtOnClassInA,
       measurements: [createWalkerRun({ file: fileA }), ESLINT_SELECTED_MEASURING_NOTHING],
     });
@@ -2855,6 +3065,7 @@ describe("answerFindings, what the runs measured", () => {
       nestedRepositories: [],
       tracked: createTracked({ fileA, fileB, idsAdapter }),
       excluded: [],
+      fixtures: [],
       record: debtOnClassSyntaxInA,
       measurements: [createWalkerRun({ file: fileA }), ESLINT_SELECTED_MEASURING_NOTHING],
     });
@@ -2878,6 +3089,7 @@ describe("answerFindings, what the runs measured", () => {
       nestedRepositories: [],
       tracked: createTracked({ fileA, fileB, idsAdapter }),
       excluded: [],
+      fixtures: [],
       record: debtOnClassSyntaxInA,
       measurements: [createWalkerRun({ file: fileB })],
     });
@@ -2901,6 +3113,7 @@ describe("answerFindings, what the runs measured", () => {
       nestedRepositories: [],
       tracked: createTracked({ fileA, fileB, idsAdapter }),
       excluded: [],
+      fixtures: [],
       record: debtOnClassInA,
       measurements: [],
     });
@@ -2924,6 +3137,7 @@ describe("answerFindings, what the runs measured", () => {
       nestedRepositories: [],
       tracked: [fileB],
       excluded: [],
+      fixtures: [],
       record: debtOnClassInA,
       measurements: [createWalkerRun({ file: fileB }), ESLINT_SELECTED_MEASURING_NOTHING],
     });
@@ -2947,6 +3161,7 @@ describe("answerFindings, what the runs measured", () => {
       nestedRepositories: [],
       tracked: [fileB],
       excluded: [fileA],
+      fixtures: [],
       record: debtOnClassInA,
       measurements: [createWalkerRun({ file: fileB }), ESLINT_SELECTED_MEASURING_NOTHING],
     });
@@ -2970,6 +3185,7 @@ describe("answerFindings, what the runs measured", () => {
       nestedRepositories: [],
       tracked: [fileB],
       excluded: [src],
+      fixtures: [],
       record: debtOnClassInA,
       measurements: [createWalkerRun({ file: fileB }), ESLINT_SELECTED_MEASURING_NOTHING],
     });
@@ -2977,6 +3193,30 @@ describe("answerFindings, what the runs measured", () => {
     expect(answering).toEqual({
       ...NOTHING_ANSWERED,
       stale: [staleFor({ placed: debtOnClassInA, reason: "file-excluded" })],
+    });
+  });
+
+  it("lists a record as stale when a fixture folder holds its file, as no check judges the test data there", () => {
+    const built = everyOk({
+      entries: ["src/fixtures/class-in-a.ts", FILE_B, DEBT_FILE] as const,
+      resolve: createRepoPath,
+    });
+    assert(built.outcome === "ok");
+    const [fixtureFile, fileB, debtFile] = built.value;
+    const debtOnClassInFixture = createDebtOnClassInA({ fileA: fixtureFile, debtFile });
+
+    const answering = answerRecord({
+      nestedRepositories: [],
+      tracked: [fileB],
+      excluded: [],
+      fixtures: ["fixtures"],
+      record: debtOnClassInFixture,
+      measurements: [createWalkerRun({ file: fileB }), ESLINT_SELECTED_MEASURING_NOTHING],
+    });
+
+    expect(answering).toEqual({
+      ...NOTHING_ANSWERED,
+      stale: [staleFor({ placed: debtOnClassInFixture, reason: "file-fixture" })],
     });
   });
 
@@ -2991,8 +3231,8 @@ describe("answerFindings, what the runs measured", () => {
     const walker = createWalkerRun({ file: fileB });
 
     const answering = answerFindings({
-      catalogue: MIXED_ENGINES,
-      content: MIXED_CHECK_ENGINES,
+      content: MIXED_CHECK_CONTENT,
+      engines: MIXED_CHECK_ENGINES,
       records: [placed],
       findings: [],
       touched: NOTHING_TOUCHED,
@@ -3009,6 +3249,7 @@ describe("answerFindings, what the runs measured", () => {
         nestedRepositories: [],
         generated: [{ files: [FILE_A], outsideParty: "openapi" }],
         excluded: [],
+        fixtures: [],
       },
     });
 
@@ -3029,8 +3270,8 @@ describe("answerFindings, what the runs measured", () => {
     const walker = createWalkerRun({ file: fileB });
 
     const answering = answerFindings({
-      catalogue: MIXED_ENGINES,
-      content: MIXED_CHECK_ENGINES,
+      content: MIXED_CHECK_CONTENT,
+      engines: MIXED_CHECK_ENGINES,
       records: [placed],
       findings: [],
       touched: NOTHING_TOUCHED,
@@ -3041,6 +3282,7 @@ describe("answerFindings, what the runs measured", () => {
         nestedRepositories: [],
         generated: [{ files: [FILE_A], outsideParty: "openapi" }],
         excluded: [],
+        fixtures: [],
       },
     });
 
@@ -3062,6 +3304,7 @@ describe("answerFindings, what the runs measured", () => {
       nestedRepositories: [packagesWeb],
       tracked: [fileB],
       excluded: [],
+      fixtures: [],
       record: createDebtOnClassInA({ fileA: webFile, debtFile }),
       measurements: [createWalkerRun({ file: fileB }), ESLINT_SELECTED_MEASURING_NOTHING],
     });
@@ -3086,8 +3329,8 @@ describe("answerFindings, what the runs measured", () => {
     const [webFile, fileB, debtFile, packagesWeb] = built.value;
 
     const answering = answerFindings({
-      catalogue: MIXED_ENGINES,
-      content: MIXED_CHECK_ENGINES,
+      content: MIXED_CHECK_CONTENT,
+      engines: MIXED_CHECK_ENGINES,
       records: [createDebtOnClassInA({ fileA: webFile, debtFile })],
       findings: [],
       touched: createFileATouched({ fileA: webFile }),
@@ -3098,6 +3341,7 @@ describe("answerFindings, what the runs measured", () => {
         nestedRepositories: [packagesWeb],
         generated: [],
         excluded: [],
+        fixtures: [],
       },
     });
 
@@ -3122,6 +3366,7 @@ describe("answerFindings, what the runs measured", () => {
       nestedRepositories: [],
       tracked: [fileA],
       excluded: [],
+      fixtures: [],
       record: debtOnClassInA,
       measurements: [createWalkerRun({ file: fileA }), ESLINT_SELECTED_MEASURING_NOTHING],
     });
@@ -3145,6 +3390,7 @@ describe("answerFindings, what the runs measured", () => {
       nestedRepositories: [],
       tracked: createTracked({ fileA, fileB, idsAdapter }),
       excluded: [],
+      fixtures: [],
       record: adapterDeviationInA,
       measurements: [createWalkerRun({ file: fileA }), ESLINT_SELECTED_MEASURING_NOTHING],
     });
@@ -3168,13 +3414,13 @@ it("retains touched debt and totals each check across the changed files when a f
   const debtOnClassInA = createDebtOnClassInA({ fileA, debtFile });
   const noClassInA = createNoClassInA({ fileA });
   const request = {
-    catalogue: CATALOGUE,
-    content: CATALOGUE_ENGINES,
+    content: CATALOGUE_CONTENT,
+    engines: CATALOGUE_ENGINES,
     records: [debtOnClassInA],
     findings: [noClassInA],
     touched: createFileATouched({ fileA }),
     runs: [],
-    measurements: { runs: [], tracked: [], nestedRepositories: [], generated: [], excluded: [] },
+    measurements: NOTHING_MEASURED,
     readComparison: () => ({
       base: {
         measured: "yes",
@@ -3193,21 +3439,22 @@ it("retains touched debt and totals each check across the changed files when a f
 
   const answered = answerCountedFindings(request);
 
-  expect(answered).toMatchObject({
+  expect(answered).toEqual({
+    ...NOTHING_ANSWERED,
     judged: "counted-debt",
-    unmeasured: [],
-    forfeited: [],
-    answered: [{ finding: noClassInA }],
+    answered: [{ finding: noClassInA, by: [debtOnClassInA] }],
     checkTotals: [{ check: noClassInA.check, landing: 0, observed: 1, files: [fileA] }],
     baselined: [],
-    debtComparison: { issues: [{ kind: "base-unavailable" }] },
+    debtFindingCounts: createFindingCounts({
+      findings: [{ check: noClassInA.check, file: fileA }],
+    }),
+    debtComparison: { revision: undefined, issues: [{ kind: "base-unavailable" }] },
   });
 });
 
 it("holds a head debt count to what it answers when an outside-party location held only at head answers one of its three findings, with the check's total held at landing", () => {
   const landingCommit = createCommit("5e1f00d5e1f00d5e1f00d5e1f00d5e1f00d5e1f0");
   assert(landingCommit.outcome === "ok");
-
   const built = everyOk({
     entries: [FILE_A, FILE_B, IDS_ADAPTER, DEBT_FILE, IMPORT_LOCATIONS_FILE] as const,
     resolve: createRepoPath,
@@ -3223,34 +3470,26 @@ it("holds a head debt count to what it answers when an outside-party location he
     findings: 2,
   };
   const head: PlacedRecord = { place: { file: debtFile, index: 0 }, record: debt };
-  const landed: PlacedRecord = { ...head, record: { ...debt, findings: 3 } };
-  const uuidImportInIds = createUuidImportInIds({ idsAdapter });
-  const pair = { check: uuidImportInIds.check, file: idsAdapter, ruleSet: TOOL_RULE_SET };
+  const located = createLocatedUuidInIds({ idsAdapter, importLocationsFile });
+  const uuid = { ...createUuidImportInIds({ idsAdapter }), specifics: { "outside-party": "uuid" } };
+  const fs = { ...uuid, specifics: { "outside-party": "node:fs" } };
+  const path = { ...uuid, specifics: { "outside-party": "node:path" } };
+  const pair = { check: uuid.check, file: idsAdapter, ruleSet: TOOL_RULE_SET };
 
   const answering = answerCountedFindings({
-    catalogue: CATALOGUE,
-    content: CATALOGUE_ENGINES,
-    records: [head, createLocatedUuidInIds({ idsAdapter, importLocationsFile })],
-    findings: [
-      { ...uuidImportInIds, specifics: { "outside-party": "uuid" } },
-      { ...uuidImportInIds, specifics: { "outside-party": "node:fs" } },
-      { ...uuidImportInIds, specifics: { "outside-party": "node:path" } },
-    ],
+    content: CATALOGUE_CONTENT,
+    engines: CATALOGUE_ENGINES,
+    records: [head, located],
+    findings: [uuid, fs, path],
     touched: {
       measured: "pinned-ancestor",
       paths: new Set([idsAdapter]),
       landingRevision: landingCommit.value,
     },
     runs: [],
-    measurements: {
-      runs: [],
-      tracked: createTracked({ fileA, fileB, idsAdapter }),
-      nestedRepositories: [],
-      generated: [],
-      excluded: [],
-    },
+    measurements: { ...NOTHING_MEASURED, tracked: createTracked({ fileA, fileB, idsAdapter }) },
     readComparison: () => ({
-      base: { measured: "yes", placements: [landed] },
+      base: { measured: "yes", placements: [{ ...head, record: { ...debt, findings: 3 } }] },
       checks: [pair.check],
       coverage: { kind: "scoped", pairs: [pair], inapplicable: [] },
       measured: [pair],
@@ -3260,8 +3499,17 @@ it("holds a head debt count to what it answers when an outside-party location he
     }),
   });
 
-  expect(answering).toMatchObject({
+  expect(answering).toEqual({
+    ...NOTHING_ANSWERED,
+    judged: "counted-debt",
+    answered: [
+      { finding: uuid, by: [located] },
+      { finding: fs, by: [head] },
+      { finding: path, by: [head] },
+    ],
     checkTotals: [{ check: pair.check, landing: 3, observed: 3, files: [idsAdapter] }],
+    baselined: [],
+    debtFindingCounts: createFindingCounts({ findings: [pair, pair] }),
     debtComparison: { revision: landingCommit.value, issues: [] },
   });
 });
@@ -3309,12 +3557,13 @@ it("keeps findings reached only by a proposed broader outside-party location in 
       },
     },
   };
-  const content = CATALOGUE_ENGINES;
+  const content = CATALOGUE_CONTENT;
+  const engines = CATALOGUE_ENGINES;
   const findings = [fs, path];
 
   const compared = filterFindingsForDebtComparison({
-    catalogue: CATALOGUE,
     content,
+    engines,
     findings,
     answered: [
       { finding: fs, by: [fromLanding] },
@@ -3363,11 +3612,12 @@ it.each([
   const noClassInA = createNoClassInA({ fileA });
   const { landing, answered } = over({ fileA, authorisedFile, noClassInA });
   const findings = [noClassInA];
-  const content = CATALOGUE_ENGINES;
+  const content = CATALOGUE_CONTENT;
+  const engines = CATALOGUE_ENGINES;
 
   const compared = filterFindingsForDebtComparison({
-    catalogue: CATALOGUE,
     content,
+    engines,
     findings,
     landing,
     answered,
@@ -3377,7 +3627,8 @@ it.each([
 });
 
 describe("answerFindings, debt counts", () => {
-  const content = MIXED_CHECK_ENGINES;
+  const content = MIXED_CHECK_CONTENT;
+  const engines = MIXED_CHECK_ENGINES;
 
   it("lists under stale a debt record whose count is above the findings it answers, with both counts, once every check it reaches was measured at its file", () => {
     const built = everyOk({
@@ -3398,18 +3649,16 @@ describe("answerFindings, debt counts", () => {
     const noClassInA = createNoClassInA({ fileA });
 
     const answering = answerFindings({
-      catalogue: MIXED_ENGINES,
       content,
+      engines,
       records: [counted],
       findings: [noClassInA],
       touched: NOTHING_TOUCHED,
       runs: [],
       measurements: {
+        ...NOTHING_MEASURED,
         runs: [createWalkerRun({ file: fileA })],
         tracked: createTracked({ fileA, fileB, idsAdapter }),
-        nestedRepositories: [],
-        generated: [],
-        excluded: [],
       },
     });
 
@@ -3444,18 +3693,16 @@ describe("answerFindings, debt counts", () => {
     const placed = { place: counted.place, debt };
 
     const answering = answerCountedFindings({
-      catalogue: MIXED_ENGINES,
       content,
+      engines,
       records: [counted],
       findings: [],
       touched: NOTHING_TOUCHED,
       runs: [inlineRun({ nativeExceptions: [disableInA] })],
       measurements: {
+        ...NOTHING_MEASURED,
         runs: [createWalkerRun({ file: fileA })],
         tracked: createTracked({ fileA, fileB, idsAdapter }),
-        nestedRepositories: [],
-        generated: [],
-        excluded: [],
       },
       readComparison: () => ({
         base: { measured: "no", base: { state: "not-given" } },
@@ -3477,7 +3724,9 @@ describe("answerFindings, debt counts", () => {
       baselined: [],
       held: [{ exception: { ...disableInA, mechanism: AUDIT }, by: [counted] }],
       stale: [{ ...OVER_COUNTED, ...placed, recorded: 2, answered: 1 }],
-      debtCounts: [{ ...placed, ...ONE_HELD_ANSWERED }],
+      debtCounts: [
+        { ...placed, answered: 1, checks: [{ check: CLASS_SYNTAX_ADDRESS, answered: 1 }] },
+      ],
       debtFindingCounts: createFindingCounts({ findings: [disableInA] }),
       debtComparison: { revision: undefined, issues: [{ kind: "base-unavailable" }] },
     });
@@ -3507,18 +3756,16 @@ describe("answerFindings, debt counts", () => {
     const carriedClassInA = createCarriedClassInA({ fileA, authorisedFile });
 
     const answering = answerFindings({
-      catalogue: MIXED_ENGINES,
       content,
+      engines,
       records: [carriedClassInA, counted],
       findings: [noClassInA, secondClass],
       touched: NOTHING_TOUCHED,
       runs: [],
       measurements: {
+        ...NOTHING_MEASURED,
         runs: [createWalkerRun({ file: fileA })],
         tracked: createTracked({ fileA, fileB, idsAdapter }),
-        nestedRepositories: [],
-        generated: [],
-        excluded: [],
       },
     });
 
@@ -3559,8 +3806,8 @@ describe("answerFindings, debt counts", () => {
     const uncounted: PlacedRecord = { place: { file: debtFile, index: 0 }, record: debt };
 
     const answering = answerFindings({
-      catalogue: MIXED_ENGINES,
       content,
+      engines,
       records: [uncounted],
       findings: [],
       touched: NOTHING_TOUCHED,
@@ -3582,17 +3829,22 @@ describe("answerFindings, debt counts", () => {
         },
       ],
       measurements: {
+        ...NOTHING_MEASURED,
         runs: [createWalkerRun({ file: fileA })],
         tracked: createTracked({ fileA, fileB, idsAdapter }),
-        nestedRepositories: [],
-        generated: [],
-        excluded: [],
       },
     });
 
     expect(answering).toEqual({
       ...NOTHING_ANSWERED,
-      debtCounts: [{ place: uncounted.place, debt, ...NONE_ANSWERED }],
+      debtCounts: [
+        {
+          place: uncounted.place,
+          debt,
+          answered: 0,
+          checks: [{ check: CLASS_SYNTAX_ADDRESS, answered: 0 }],
+        },
+      ],
     });
   });
 
@@ -3612,18 +3864,16 @@ describe("answerFindings, debt counts", () => {
     const noClassInA = createNoClassInA({ fileA });
 
     const answering = answerFindings({
-      catalogue: MIXED_ENGINES,
       content,
+      engines,
       records: [counted],
       findings: [noClassInA],
       touched: NOTHING_TOUCHED,
       runs: [],
       measurements: {
+        ...NOTHING_MEASURED,
         runs: [createWalkerRun({ file: fileA }), ESLINT_SELECTED_MEASURING_NOTHING],
         tracked: createTracked({ fileA, fileB, idsAdapter }),
-        nestedRepositories: [],
-        generated: [],
-        excluded: [],
       },
     });
 
@@ -3654,18 +3904,16 @@ describe("answerFindings, debt counts", () => {
     const counted: PlacedRecord = { place: { file: debtFile, index: 0 }, record: debt };
 
     const answering = answerFindings({
-      catalogue: MIXED_ENGINES,
       content,
+      engines,
       records: [counted],
       findings: [],
       touched: createFileATouched({ fileA }),
       runs: [],
       measurements: {
+        ...NOTHING_MEASURED,
         runs: [createWalkerRun({ file: fileA })],
         tracked: createTracked({ fileA, fileB, idsAdapter }),
-        nestedRepositories: [],
-        generated: [],
-        excluded: [],
       },
     });
 
@@ -3691,18 +3939,16 @@ describe("answerFindings, debt counts", () => {
     const noClassInA = createNoClassInA({ fileA });
 
     const answering = answerFindings({
-      catalogue: MIXED_ENGINES,
       content,
+      engines,
       records: [counted],
       findings: [noClassInA],
       touched: NOTHING_TOUCHED,
       runs: [],
       measurements: {
+        ...NOTHING_MEASURED,
         runs: [createWalkerRun({ file: fileA })],
         tracked: createTracked({ fileA, fileB, idsAdapter }),
-        nestedRepositories: [],
-        generated: [],
-        excluded: [],
       },
     });
 
@@ -3750,8 +3996,8 @@ describe("answerCountedFindings, a count just written", () => {
     const pair = { check: noClassInA.check, file: fileA, ruleSet: TOOL_RULE_SET };
 
     const answering = answerCountedFindings({
-      catalogue: MIXED_ENGINES,
-      content: MIXED_CHECK_ENGINES,
+      content: MIXED_CHECK_CONTENT,
+      engines: MIXED_CHECK_ENGINES,
       records: [carried, counted],
       findings: [noClassInA, secondClass],
       touched: {
@@ -3761,11 +4007,9 @@ describe("answerCountedFindings, a count just written", () => {
       },
       runs: [],
       measurements: {
+        ...NOTHING_MEASURED,
         runs: [createWalkerRun({ file: fileA })],
         tracked: createTracked({ fileA, fileB, idsAdapter }),
-        nestedRepositories: [],
-        generated: [],
-        excluded: [],
       },
       readComparison: () => ({
         base: { measured: "yes", placements: [carried, counted] },
@@ -3810,8 +4054,8 @@ describe("answerCountedFindings, a count just written", () => {
     const pair = { check: noClassInA.check, file: fileA, ruleSet: TOOL_RULE_SET };
 
     const answering = answerCountedFindings({
-      catalogue: MIXED_ENGINES,
-      content: MIXED_CHECK_ENGINES,
+      content: MIXED_CHECK_CONTENT,
+      engines: MIXED_CHECK_ENGINES,
       records: [counted],
       findings: [noClassInA, secondClass],
       touched: {
@@ -3821,11 +4065,9 @@ describe("answerCountedFindings, a count just written", () => {
       },
       runs: [],
       measurements: {
+        ...NOTHING_MEASURED,
         runs: [createWalkerRun({ file: fileA })],
         tracked: createTracked({ fileA, fileB, idsAdapter }),
-        nestedRepositories: [],
-        generated: [],
-        excluded: [],
       },
       readComparison: () => ({
         base: { measured: "yes", placements: [counted] },
@@ -3869,8 +4111,8 @@ describe("answerCountedFindings, a count just written", () => {
     const pair = { check: noClassInA.check, file: fileA, ruleSet: TOOL_RULE_SET };
 
     const answering = answerCountedFindings({
-      catalogue: MIXED_ENGINES,
-      content: MIXED_CHECK_ENGINES,
+      content: MIXED_CHECK_CONTENT,
+      engines: MIXED_CHECK_ENGINES,
       records: [counted],
       findings: [noClassInA, { ...noClassInA, anchor: { line: 12, column: 1 } }],
       touched: {
@@ -3880,11 +4122,9 @@ describe("answerCountedFindings, a count just written", () => {
       },
       runs: [],
       measurements: {
+        ...NOTHING_MEASURED,
         runs: [createWalkerRun({ file: fileA })],
         tracked: [fileA],
-        nestedRepositories: [],
-        generated: [],
-        excluded: [],
       },
       readComparison: () => ({
         base: { measured: "yes", placements: [landed] },
@@ -3931,8 +4171,8 @@ describe("answerCountedFindings, a count just written", () => {
     const pair = { check: noClassInA.check, file: fileA, ruleSet };
 
     const { checkTotals, baselined, debtComparison } = answerCountedFindings({
-      catalogue: MIXED_ENGINES,
-      content: MIXED_CHECK_ENGINES,
+      content: MIXED_CHECK_CONTENT,
+      engines: MIXED_CHECK_ENGINES,
       records: [],
       findings: [noClassInA, { ...noClassInA, anchor: { line: 12, column: 1 } }],
       touched: {
@@ -3942,11 +4182,9 @@ describe("answerCountedFindings, a count just written", () => {
       },
       runs: [],
       measurements: {
+        ...NOTHING_MEASURED,
         runs: [createWalkerRun({ file: fileA })],
         tracked: [fileA],
-        nestedRepositories: [],
-        generated: [],
-        excluded: [],
       },
       readComparison: () => ({
         base: { measured: "yes", placements: [landed] },
@@ -3981,13 +4219,12 @@ describe("answerCountedFindings, a count just written", () => {
     const counted: PlacedRecord = { place: { file: debtFile, index: 0 }, record: debt };
     const landed: PlacedRecord = { ...counted, record: { ...debt, findings: 2 } };
     const secondClass: CheckFinding = { ...noClassInA, anchor: { line: 12, column: 1 } };
-    const located = createLocatedClassInA({ fileA, authorisedFile });
     const pair = { check: noClassInA.check, file: fileA, ruleSet: TOOL_RULE_SET };
     const locatedClassInA = createLocatedClassInA({ fileA, authorisedFile });
 
     const answering = answerCountedFindings({
-      catalogue: MIXED_ENGINES,
-      content: MIXED_CHECK_ENGINES,
+      content: MIXED_CHECK_CONTENT,
+      engines: MIXED_CHECK_ENGINES,
       records: [counted, locatedClassInA],
       findings: [noClassInA, secondClass],
       touched: {
@@ -3997,11 +4234,9 @@ describe("answerCountedFindings, a count just written", () => {
       },
       runs: [],
       measurements: {
+        ...NOTHING_MEASURED,
         runs: [createWalkerRun({ file: fileA })],
         tracked: createTracked({ fileA, fileB, idsAdapter }),
-        nestedRepositories: [],
-        generated: [],
-        excluded: [],
       },
       readComparison: () => ({
         base: { measured: "yes", placements: [landed] },
@@ -4045,6 +4280,7 @@ const createHeldFileAnswering = (request: {
   readonly landing: Commit;
   readonly exceptions: readonly BoundCheckException[];
   readonly findings: readonly CheckFinding[];
+  readonly answer: typeof answerCountedFindings;
 }) => {
   const debt: StatedDebt = { ...CLASS_SYNTAX_DEBT, file: request.fileA, findings: 1 };
   const counted: PlacedRecord = { place: { file: request.debtFile, index: 0 }, record: debt };
@@ -4053,9 +4289,9 @@ const createHeldFileAnswering = (request: {
     file: request.fileA,
     ruleSet: TOOL_RULE_SET,
   } as const;
-  return answerCountedFindings({
-    catalogue: MIXED_ENGINES,
-    content: MIXED_CHECK_ENGINES,
+  return request.answer({
+    content: MIXED_CHECK_CONTENT,
+    engines: MIXED_CHECK_ENGINES,
     records: [counted],
     findings: request.findings,
     touched: {
@@ -4074,6 +4310,7 @@ const createHeldFileAnswering = (request: {
       nestedRepositories: [],
       generated: [],
       excluded: [],
+      fixtures: [],
     },
     readComparison: () => ({
       base: { measured: "yes", placements: [counted] },
@@ -4109,6 +4346,7 @@ describe("answerCountedFindings, debt holding an inline exception on a touched f
       landing: landingCommit.value,
       exceptions,
       findings: [],
+      answer: answerCountedFindings,
     });
 
     expect(answering.debtComparison.issues).toEqual([]);
@@ -4134,6 +4372,7 @@ describe("answerCountedFindings, debt holding an inline exception on a touched f
       landing: landingCommit.value,
       exceptions,
       findings: [],
+      answer: answerCountedFindings,
     });
 
     expect(answering.debtComparison.issues).toEqual([INCREASED_TO_TWO]);
@@ -4159,8 +4398,113 @@ describe("answerCountedFindings, debt holding an inline exception on a touched f
       landing: landingCommit.value,
       exceptions,
       findings,
+      answer: answerCountedFindings,
     });
 
     expect(answering.debtComparison.issues).toEqual([INCREASED_TO_TWO]);
+  });
+});
+
+describe("createCountedChecksAnswerer, a run that counts some checks", () => {
+  it("holds the debt of a counted check to its count", () => {
+    const landingCommit = createCommit("5e1f00d5e1f00d5e1f00d5e1f00d5e1f00d5e1f0");
+    assert(landingCommit.outcome === "ok");
+    const built = everyOk({
+      entries: [FILE_A, FILE_B, IDS_ADAPTER, DEBT_FILE] as const,
+      resolve: createRepoPath,
+    });
+    assert(built.outcome === "ok");
+    const [fileA, fileB, idsAdapter, debtFile] = built.value;
+    const held = createDisableInA({ fileA });
+    const second = { ...held, line: 9 };
+    const debt: StatedDebt = { ...CLASS_SYNTAX_DEBT, file: fileA, findings: 1 };
+    const counted: PlacedRecord = { place: { file: debtFile, index: 0 }, record: debt };
+    const answer = createCountedChecksAnswerer({
+      counted: { checks: new Set([CLASS_SYNTAX_ADDRESS]), symptoms: new Set() },
+    });
+
+    const answering = createHeldFileAnswering({
+      fileA,
+      fileB,
+      idsAdapter,
+      debtFile,
+      landing: landingCommit.value,
+      exceptions: [held, second],
+      findings: [],
+      answer,
+    });
+
+    expect(answering).toEqual({
+      ...NOTHING_ANSWERED,
+      judged: "counted-debt",
+      held: [
+        { exception: { ...held, mechanism: AUDIT }, by: [counted] },
+        { exception: { ...second, mechanism: AUDIT }, by: [counted] },
+      ],
+      checkTotals: [{ check: CLASS_SYNTAX_ADDRESS, landing: 1, observed: 2, files: [fileA] }],
+      baselined: [],
+      debtCounts: [
+        {
+          place: counted.place,
+          debt,
+          answered: 2,
+          checks: [{ check: CLASS_SYNTAX_ADDRESS, answered: 2 }],
+        },
+      ],
+      debtFindingCounts: createFindingCounts({
+        findings: [
+          { check: CLASS_SYNTAX_ADDRESS, file: fileA },
+          { check: CLASS_SYNTAX_ADDRESS, file: fileA },
+        ],
+      }),
+      debtComparison: { revision: landingCommit.value, issues: [INCREASED_TO_TWO] },
+    });
+  });
+
+  it("forfeits the debt of a check that pays on touch, and drops its totals and comparison issues", () => {
+    const landingCommit = createCommit("5e1f00d5e1f00d5e1f00d5e1f00d5e1f00d5e1f0");
+    assert(landingCommit.outcome === "ok");
+    const built = everyOk({
+      entries: [FILE_A, FILE_B, IDS_ADAPTER, DEBT_FILE] as const,
+      resolve: createRepoPath,
+    });
+    assert(built.outcome === "ok");
+    const [fileA, fileB, idsAdapter, debtFile] = built.value;
+    const held = createDisableInA({ fileA });
+    const second = { ...held, line: 9 };
+    const debt: StatedDebt = { ...CLASS_SYNTAX_DEBT, file: fileA, findings: 1 };
+    const answer = createCountedChecksAnswerer({
+      counted: { checks: new Set(["loop-keyword#for-of"]), symptoms: new Set(["loop-keyword"]) },
+    });
+
+    const answering = createHeldFileAnswering({
+      fileA,
+      fileB,
+      idsAdapter,
+      debtFile,
+      landing: landingCommit.value,
+      exceptions: [held, second],
+      findings: [],
+      answer,
+    });
+
+    expect(answering).toEqual({
+      ...NOTHING_ANSWERED,
+      judged: "counted-debt",
+      forfeited: [{ place: { file: debtFile, index: 0 }, record: debt }],
+      unrecorded: [
+        { ...held, mechanism: AUDIT },
+        { ...second, mechanism: AUDIT },
+      ],
+      checkTotals: [],
+      baselined: [],
+      debtFindingCounts: createFindingCounts({
+        findings: [
+          { check: CLASS_SYNTAX_ADDRESS, file: fileA },
+          { check: CLASS_SYNTAX_ADDRESS, file: fileA },
+        ],
+      }),
+      debtComparison: { revision: landingCommit.value, issues: [] },
+    });
   });
 });

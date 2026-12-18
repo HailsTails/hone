@@ -67,12 +67,12 @@ export const mapCheckRunToReportRequest = (request: {
   readonly ports: Pick<ToolPorts, "path" | "fileText">;
   readonly produced: VersionTwoCheckRun;
 }): RunReportTextRequest => {
-  const { report, catalogue, content, output, base } = request.produced.run;
+  const { report, content, engines, output, base } = request.produced.run;
   return {
     report,
     base,
-    catalogue,
     content,
+    engines,
     output,
     ...createReportPages({ ports: request.ports, located: request.produced.located }),
     ...request.produced.commands,

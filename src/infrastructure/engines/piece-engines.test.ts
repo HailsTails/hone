@@ -3,9 +3,6 @@ import { assert, describe, expect, it, vi } from "vitest";
 import type { FileTextPort } from "../../application/ports/file-system/file-text-port.ts";
 import type { CheckContent, Symptom } from "../../domain/language-layer/symptom-catalogue.ts";
 import { createAbsoluteRoot } from "../../domain/repository/absolute-path.ts";
-import { clauseIdOf } from "../../domain/rule-set/clause-id-of.ts";
-import { disciplineIdOf } from "../../domain/rule-set/discipline-id-of.ts";
-import { ruleSetNameOf } from "../../domain/rule-set/rule-set-name-of.ts";
 import { everyOk } from "../../domain/settings/every-ok.ts";
 import { createPathPort } from "../node/path-port.ts";
 import { createEngineBindingsRepository } from "./piece-engines.ts";
@@ -34,11 +31,6 @@ const TEAM_CHECKS: readonly CheckContent[] = [
     page: "date-used-directly/clock-sources.md",
     forms: [],
     findingSpecifics: [],
-    clause: {
-      ruleSet: { name: ruleSetNameOf("team") },
-      discipline: disciplineIdOf("CD-17"),
-      clause: clauseIdOf("clock-sources"),
-    },
   },
   {
     name: "timers",
@@ -46,16 +38,10 @@ const TEAM_CHECKS: readonly CheckContent[] = [
     page: "date-used-directly/timers.md",
     forms: [],
     findingSpecifics: [],
-    clause: {
-      ruleSet: { name: ruleSetNameOf("team") },
-      discipline: disciplineIdOf("CD-17"),
-      clause: clauseIdOf("timers"),
-    },
   },
 ];
 
 const CLOCK_WALKER = "/repo/team-rules/engines/walker/date-used-directly/clock-sources/piece.json";
-const TIMERS_WALKER = "/repo/team-rules/engines/walker/date-used-directly/timers/piece.json";
 const CLOCK_ESLINT = "/repo/team-rules/engines/eslint/date-used-directly/clock-sources/piece.json";
 const PIECE = '{ "version": 2, "anchor": { "kind": "file" }, "settings": {} }';
 
@@ -94,7 +80,9 @@ describe("createEngineBindingsRepository", () => {
       ]),
     });
     expect(fileText.read).toHaveBeenNthCalledWith(1, { path: CLOCK_WALKER });
-    expect(fileText.read).toHaveBeenNthCalledWith(2, { path: TIMERS_WALKER });
+    expect(fileText.read).toHaveBeenNthCalledWith(2, {
+      path: "/repo/team-rules/engines/walker/date-used-directly/timers/piece.json",
+    });
     expect(fileText.read).toHaveBeenNthCalledWith(3, { path: CLOCK_ESLINT });
   });
 
@@ -177,9 +165,13 @@ describe("createEngineBindingsRepository", () => {
 
     const bindings = repository.read({ checks: TEAM_CHECKS });
 
-    expect(bindings).toMatchObject({
+    expect(bindings).toEqual({
       outcome: "failed",
-      error: { kind: "file-malformed", path: CLOCK_WALKER },
+      error: {
+        kind: "file-malformed",
+        path: CLOCK_WALKER,
+        detail: expect.any(String),
+      },
     });
   });
 

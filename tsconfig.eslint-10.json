@@ -1,6 +1,7 @@
 {
   "extends": "./tsconfig.json",
   "compilerOptions": {
+    "noUnusedLocals": true,
     "paths": {
       "eslint": ["./node_modules/eslint/lib/types/index.d.ts"],
       "eslint/use-at-your-own-risk": ["./node_modules/eslint/lib/types/use-at-your-own-risk.d.ts"],

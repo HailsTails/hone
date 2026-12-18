@@ -778,8 +778,9 @@ describe("TOOL_SUBCOMMANDS on a repository holding hone.config.json", () => {
         },
       }),
     });
+    const output = outputOf({ process: processPort });
 
-    expect([outputOf({ process: processPort }), write.mock.calls]).toEqual([
+    expect([output, write.mock.calls]).toEqual([
       {
         writes: [
           [

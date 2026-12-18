@@ -1,13 +1,14 @@
 import { assert, afterAll, describe, expect, it } from "vitest";
 
 import type { ExceptionRecord } from "../../src/domain/records/discipline-exceptions/exception-record.ts";
-import { repoPathOf } from "../../src/domain/repository/repo-path-of.ts";
 import type { RepoPath } from "../../src/domain/repository/repo-path-types.ts";
+import { createRepoPath } from "../../src/domain/repository/repo-path.ts";
+import type { ClauseAddress } from "../../src/domain/rule-set/clause-address-types.ts";
 import { TOOL_RULE_SET } from "../../src/domain/rule-set/clause-address.ts";
-import { clauseIdOf } from "../../src/domain/rule-set/clause-id-of.ts";
+import { createClauseAddress } from "../../src/domain/rule-set/create-clause-address.ts";
 import { createEdition } from "../../src/domain/rule-set/create-edition.ts";
-import { disciplineIdOf } from "../../src/domain/rule-set/discipline-id-of.ts";
 import type { RunnerClause } from "../../src/domain/runner/runner-module-types.ts";
+import { everyOk } from "../../src/domain/settings/every-ok.ts";
 import { absolutePathSchema } from "../../src/infrastructure/content-files/absolute-path.ts";
 import {
   createEslintRunner,
@@ -102,16 +103,9 @@ afterAll(() => {
 
 const DONE = { outcome: "ok", value: undefined };
 
-const CLAUSE = {
-  ruleSet: TOOL_RULE_SET,
-  discipline: disciplineIdOf("CD-14"),
-  clause: clauseIdOf("class-syntax"),
-};
-
 const CLASS_SYNTAX = { ruleSet: TOOL_RULE_SET, discipline: "CD-14", clause: "class-syntax" };
 
 const ESLINT_CLAUSE = {
-  address: CLAUSE,
   anchor: { kind: "keyword", keyword: "class" },
   pieceRoot: `${INSTALL_ROOT}/src/infrastructure/engines/protocol/plugin-rules`,
   clauseSettings: {},
@@ -120,7 +114,7 @@ const ESLINT_CLAUSE = {
     pluginModule: "class-authoring.ts",
     rule: "no-class-authoring",
   },
-} satisfies Omit<RunnerClause, "edition">;
+} satisfies Omit<RunnerClause, "edition" | "address">;
 
 const SETTINGS = `{
   "version": 1,
@@ -160,13 +154,33 @@ export default [
 
 const KEPT_CLASS = "export class Kept {}\n";
 
-const ROUTE_LOCATION: ExceptionRecord = {
+const KEPT_CLASS_HITS = [
+  {
+    anchor: { column: 7, line: 1 },
+    clause: CLASS_SYNTAX,
+    file: "route/[id].ts",
+    snippet: "export class Kept {}",
+  },
+  {
+    anchor: { column: 7, line: 1 },
+    clause: CLASS_SYNTAX,
+    file: "route/i.ts",
+    snippet: "export class Kept {}",
+  },
+];
+
+const ROUTE_PATHS = ["route/[id].ts", "route/i.ts"] as const;
+
+const createRouteLocation = (request: {
+  readonly classSyntax: ClauseAddress;
+  readonly file: RepoPath;
+}): ExceptionRecord => ({
   kind: "authorised-location",
-  clause: CLAUSE,
+  clause: request.classSyntax,
   mechanism: "eslint",
-  file: repoPathOf("route/[id].ts"),
+  file: request.file,
   reason: "wrapping factory for a library construction",
-};
+});
 
 describe.each(LINES)(
   "real $line config resolution of the projection's own off-switch, over a consumer repository",
@@ -174,9 +188,18 @@ describe.each(LINES)(
     it("reports no config-override on the file a record projects off", async () => {
       const firstEdition = createEdition("1");
       assert(firstEdition.outcome === "ok");
-      const eslintClause: RunnerClause = { ...ESLINT_CLAUSE, edition: firstEdition.value };
+      const classSyntax = createClauseAddress("CD-14#class-syntax");
+      assert(classSyntax.outcome === "ok");
+      const paths = everyOk({ entries: ROUTE_PATHS, resolve: createRepoPath });
+      assert(paths.outcome === "ok");
+      const [routeFile] = paths.value;
+      const eslintClause: RunnerClause = {
+        ...ESLINT_CLAUSE,
+        address: classSyntax.value,
+        edition: firstEdition.value,
+      };
       const repo = absolutePathSchema.parse(`${SCRATCH}/${line.line}-recorded`);
-      expect([
+      const madeFiles = [
         directoryTree.remove({ path: repo }),
         directory.create({ path: absolutePathSchema.parse(`${repo}/route`) }),
         fileText.write({ path: `${repo}/eslint.config.mjs`, text: PROJECTED_CONFIG }),
@@ -184,8 +207,7 @@ describe.each(LINES)(
         fileText.write({ path: `${repo}/disciplines.json`, text: SETTINGS }),
         fileText.write({ path: `${repo}/route/[id].ts`, text: KEPT_CLASS }),
         fileText.write({ path: `${repo}/route/i.ts`, text: KEPT_CLASS }),
-      ]).toEqual([DONE, DONE, DONE, DONE, DONE, DONE, DONE]);
-
+      ];
       const projectionFiles = createEslintProjectionFiles();
       assert(projectionFiles.outcome === "ok");
       const embeddedRunner = createEmbeddedRunner({
@@ -197,47 +219,45 @@ describe.each(LINES)(
         repoRoot: repo,
         installRoot: INSTALL_ROOT,
         declaredConfigRoots: [],
-        files: [repoPathOf("route/[id].ts"), repoPathOf("route/i.ts")],
-        trackedPaths: [repoPathOf("route/[id].ts"), repoPathOf("route/i.ts")],
+        files: paths.value,
+        trackedPaths: paths.value,
         clauses: [eslintClause],
-        records: [ROUTE_LOCATION],
+        records: [createRouteLocation({ classSyntax: classSyntax.value, file: routeFile })],
       });
 
-      expect(run).toEqual({
-        outcome: "ok",
-        value: {
-          hits: [
-            {
-              anchor: { column: 7, line: 1 },
-              clause: CLASS_SYNTAX,
-              file: "route/[id].ts",
-              snippet: "export class Kept {}",
-            },
-            {
-              anchor: { column: 7, line: 1 },
-              clause: CLASS_SYNTAX,
-              file: "route/i.ts",
-              snippet: "export class Kept {}",
-            },
-          ],
-          measured: [
-            { clause: CLASS_SYNTAX, file: "route/[id].ts" },
-            { clause: CLASS_SYNTAX, file: "route/i.ts" },
-          ],
-          nativeExceptions: [],
-          projection: "current",
-          slices: [],
-          unprojectedFolders: [],
+      expect([madeFiles, run]).toEqual([
+        [DONE, DONE, DONE, DONE, DONE, DONE, DONE],
+        {
+          outcome: "ok",
+          value: {
+            hits: KEPT_CLASS_HITS,
+            measured: [
+              { clause: CLASS_SYNTAX, file: "route/[id].ts" },
+              { clause: CLASS_SYNTAX, file: "route/i.ts" },
+            ],
+            nativeExceptions: [],
+            projection: "current",
+            slices: [],
+            unprojectedFolders: [],
+          },
         },
-      });
+      ]);
     });
 
     it("reports the same off-switch as a config-override once no record holds the file", async () => {
       const firstEdition = createEdition("1");
       assert(firstEdition.outcome === "ok");
-      const eslintClause: RunnerClause = { ...ESLINT_CLAUSE, edition: firstEdition.value };
+      const classSyntax = createClauseAddress("CD-14#class-syntax");
+      assert(classSyntax.outcome === "ok");
+      const paths = everyOk({ entries: ROUTE_PATHS, resolve: createRepoPath });
+      assert(paths.outcome === "ok");
+      const eslintClause: RunnerClause = {
+        ...ESLINT_CLAUSE,
+        address: classSyntax.value,
+        edition: firstEdition.value,
+      };
       const repo = absolutePathSchema.parse(`${SCRATCH}/${line.line}-unrecorded`);
-      expect([
+      const madeFiles = [
         directoryTree.remove({ path: repo }),
         directory.create({ path: absolutePathSchema.parse(`${repo}/route`) }),
         fileText.write({ path: `${repo}/eslint.config.mjs`, text: PROJECTED_CONFIG }),
@@ -245,8 +265,7 @@ describe.each(LINES)(
         fileText.write({ path: `${repo}/disciplines.json`, text: SETTINGS }),
         fileText.write({ path: `${repo}/route/[id].ts`, text: KEPT_CLASS }),
         fileText.write({ path: `${repo}/route/i.ts`, text: KEPT_CLASS }),
-      ]).toEqual([DONE, DONE, DONE, DONE, DONE, DONE, DONE]);
-
+      ];
       const projectionFiles = createEslintProjectionFiles();
       assert(projectionFiles.outcome === "ok");
       const embeddedRunner = createEmbeddedRunner({
@@ -258,41 +277,31 @@ describe.each(LINES)(
         repoRoot: repo,
         installRoot: INSTALL_ROOT,
         declaredConfigRoots: [],
-        files: [repoPathOf("route/[id].ts"), repoPathOf("route/i.ts")],
-        trackedPaths: [repoPathOf("route/[id].ts"), repoPathOf("route/i.ts")],
+        files: paths.value,
+        trackedPaths: paths.value,
         clauses: [eslintClause],
         records: [],
       });
 
-      expect(run).toEqual({
-        outcome: "ok",
-        value: {
-          hits: [
-            {
-              anchor: { column: 7, line: 1 },
-              clause: CLASS_SYNTAX,
-              file: "route/[id].ts",
-              snippet: "export class Kept {}",
-            },
-            {
-              anchor: { column: 7, line: 1 },
-              clause: CLASS_SYNTAX,
-              file: "route/i.ts",
-              snippet: "export class Kept {}",
-            },
-          ],
-          measured: [
-            { clause: CLASS_SYNTAX, file: "route/[id].ts" },
-            { clause: CLASS_SYNTAX, file: "route/i.ts" },
-          ],
-          nativeExceptions: [
-            { kind: "config-override", clause: CLASS_SYNTAX, file: "route/[id].ts" },
-          ],
-          projection: "out-of-date",
-          slices: [],
-          unprojectedFolders: [],
+      expect([madeFiles, run]).toEqual([
+        [DONE, DONE, DONE, DONE, DONE, DONE, DONE],
+        {
+          outcome: "ok",
+          value: {
+            hits: KEPT_CLASS_HITS,
+            measured: [
+              { clause: CLASS_SYNTAX, file: "route/[id].ts" },
+              { clause: CLASS_SYNTAX, file: "route/i.ts" },
+            ],
+            nativeExceptions: [
+              { kind: "config-override", clause: CLASS_SYNTAX, file: "route/[id].ts" },
+            ],
+            projection: "out-of-date",
+            slices: [],
+            unprojectedFolders: [],
+          },
         },
-      });
+      ]);
     });
   },
 );

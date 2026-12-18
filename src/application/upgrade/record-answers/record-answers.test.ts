@@ -1,11 +1,10 @@
-import { describe, expect, it } from "vitest";
+import { assert, describe, expect, it } from "vitest";
 
 import type { Finding } from "../../../domain/finding/governance.ts";
 import type {
   Check,
   Engine,
   Principle,
-  RecordKind,
   Symptom,
   SymptomCatalogue,
   AuthorisedLocationKind,
@@ -13,19 +12,18 @@ import type {
 } from "../../../domain/language-layer/symptom-catalogue.ts";
 import type { ExceptionRecord } from "../../../domain/records/discipline-exceptions/exception-record.ts";
 import type { GovernanceResult } from "../../../domain/records/discipline-exceptions/governance.ts";
-import type { VersionOneWhyChain } from "../../../domain/records/discipline-exceptions/version-one-why-chain.ts";
-import { repoPathOf } from "../../../domain/repository/repo-path-of.ts";
+import type { UpgradeCatalogue } from "../../../domain/records/upgrade/version-one-clauses.ts";
+import type { RepoPath } from "../../../domain/repository/repo-path-types.ts";
+import { createRepoPath } from "../../../domain/repository/repo-path.ts";
+import type { ClauseAddress } from "../../../domain/rule-set/clause-address-types.ts";
 import { TOOL_RULE_SET } from "../../../domain/rule-set/clause-address.ts";
-import { clauseIdOf } from "../../../domain/rule-set/clause-id-of.ts";
-import { disciplineIdOf } from "../../../domain/rule-set/discipline-id-of.ts";
-import type { RuleSetCatalogue } from "../../../domain/settings/check-choices.ts";
-import { recordAnswersOf } from "./record-answers.ts";
+import { createClauseAddress } from "../../../domain/rule-set/create-clause-address.ts";
+import { everyOk } from "../../../domain/settings/every-ok.ts";
+import { createRecordAnswers } from "./record-answers.ts";
 
 const AUDIT = "walker" as const;
 
 const ESLINT = "eslint" as const;
-
-const SRC_A = repoPathOf("src/a.ts");
 
 const NO_HIDDEN_EFFECTS: Principle = {
   ruleSet: TOOL_RULE_SET,
@@ -73,145 +71,32 @@ const REBINDING: Symptom = {
   correctUses: [],
 };
 
-const LOOPS_CLAUSE = {
-  ruleSet: TOOL_RULE_SET,
-  discipline: disciplineIdOf("CD-15"),
-  clause: clauseIdOf("loops"),
-};
-
-const TEST_BODY_CLAUSE = {
-  ruleSet: TOOL_RULE_SET,
-  discipline: disciplineIdOf("CD-27"),
-  clause: clauseIdOf("test-body-logic"),
-};
-
-const LAYERING_CLAUSE = {
-  ruleSet: TOOL_RULE_SET,
-  discipline: disciplineIdOf("CD-13"),
-  clause: clauseIdOf("layering"),
-};
-
-const LOOP_KEYWORD_LOOPS: Check = {
+const LOOP_KEYWORD_LOOPS = {
   name: "loops",
   symptom: LOOP_KEYWORD,
   page: "loop-keyword/loops.md",
-  clause: LOOPS_CLAUSE,
   engines: [WALKER, ESLINT_ENGINE],
   forms: [],
   findingSpecifics: [],
-};
+} satisfies Check;
 
-const LOOP_KEYWORD_TEST_BODY: Check = {
+const LOOP_KEYWORD_TEST_BODY = {
   name: "test-body",
   symptom: LOOP_KEYWORD,
   page: "loop-keyword/test-body.md",
-  clause: TEST_BODY_CLAUSE,
   engines: [WALKER],
   forms: ["a-for-loop"],
   findingSpecifics: [],
-};
+} satisfies Check;
 
-const REBINDING_TEST_BODY: Check = {
+const REBINDING_TEST_BODY = {
   name: "test-body",
   symptom: REBINDING,
   page: "rebinding/test-body.md",
-  clause: TEST_BODY_CLAUSE,
   engines: [WALKER],
   forms: ["a-let"],
   findingSpecifics: [],
-};
-
-const SETTINGS_CATALOGUE: SymptomCatalogue = {
-  principles: [NO_HIDDEN_EFFECTS],
-  rules: [],
-  cases: [],
-  recipes: [],
-  recordKinds: [AUTHORISED_LOCATION_KIND, DEBT_KIND],
-  symptoms: [LOOP_KEYWORD, REBINDING],
-  clauses: [
-    { clause: LOOPS_CLAUSE, sight: { kind: "one-symptom", symptom: LOOP_KEYWORD } },
-    {
-      clause: TEST_BODY_CLAUSE,
-      sight: {
-        kind: "symptom-by-form",
-        forms: [
-          { form: "a-for-loop", symptom: LOOP_KEYWORD },
-          { form: "a-let", symptom: REBINDING },
-        ],
-      },
-    },
-    { clause: LAYERING_CLAUSE, sight: { kind: "one-symptom", symptom: REBINDING } },
-  ],
-  checks: [LOOP_KEYWORD_LOOPS, LOOP_KEYWORD_TEST_BODY, REBINDING_TEST_BODY],
-  namedBans: [],
-};
-
-const VERSION_ONE_CAUSAL_WHY_CHAIN: VersionOneWhyChain = {
-  whys: [
-    {
-      why: "Why does the audit refuse tracker ids in carve-out names?",
-      because:
-        "The audit's name matcher accepts only lowercase slugs, and tracker ids carry uppercase letters.",
-      evidence: "tools/audit/name-matcher.ts:14",
-    },
-    {
-      why: "Why does the name matcher accept only lowercase slugs?",
-      because:
-        "It was copied from the branch-name validator, which lowercases because git refs fold case on Windows.",
-      evidence: "tools/git/branch-name.ts:8",
-    },
-    {
-      why: "Why was the matcher copied from the branch-name validator?",
-      because:
-        "No shared slug type existed when the audit landed, so each tool wrote its own pattern.",
-      evidence: "PR #212, merged 2026-07-02",
-    },
-    {
-      why: "Why did no shared slug type exist when the audit landed?",
-      because:
-        "The values package that now holds RepoPath was split out two months after the audit.",
-      evidence: "packages/values/package.json:3",
-    },
-    {
-      why: "Why was the values package split out after the audit?",
-      because:
-        "The split waited on the monorepo move, which left older tools on their own patterns.",
-      evidence: "docs/decisions/0007-monorepo.md:21",
-    },
-  ],
-  rootCause:
-    "Older tools still carry patterns written before the monorepo move gave them shared value types.",
-  rootCheck:
-    "`git grep -n slugPattern tools/` today still returns tools/audit/name-matcher.ts:14 and no import from packages/values.",
-  readback:
-    "Older tools still carry pre-monorepo patterns, therefore the audit never adopted the shared slug type, therefore its matcher copied the branch-name validator's lowercase rule, therefore the audit refuses tracker ids in carve-out names.",
-  owner: "capture 01a0b421",
-};
-
-const CARVE_OUT: ExceptionRecord = {
-  kind: "file-carve-out",
-  clause: LOOPS_CLAUSE,
-  mechanism: AUDIT,
-  file: SRC_A,
-  reason: "legacy loop",
-};
-
-const AUTHORISED: ExceptionRecord = {
-  kind: "authorised-location",
-  clause: TEST_BODY_CLAUSE,
-  mechanism: AUDIT,
-  file: SRC_A,
-  reason: "kept",
-};
-
-const LOOP_FINDING: Finding = {
-  clause: LOOPS_CLAUSE,
-  file: SRC_A,
-  anchor: { line: 3, column: 1 },
-  snippet: "the loop line",
-  mechanism: AUDIT,
-  check: "loop-keyword#loops",
-};
+} satisfies Check;
 
 const NOTHING_GOVERNED: GovernanceResult = {
   findings: [],
@@ -222,26 +107,120 @@ const NOTHING_GOVERNED: GovernanceResult = {
   unrecorded: [],
 };
 
-const SUPPRESSION_IN_A = {
-  kind: "inline-disable",
-  clause: LOOPS_CLAUSE,
-  file: SRC_A,
-  line: 3,
-  text: "// @ts-expect-error legacy interop",
-  reach: "one-clause",
-} as const;
+const SETTINGS_ADDRESSES = ["CD-15#loops", "CD-27#test-body-logic", "CD-13#layering"] as const;
 
-const catalogues: readonly RuleSetCatalogue[] = [
-  { ruleSet: TOOL_RULE_SET, catalogue: SETTINGS_CATALOGUE },
-];
+const createSettingsCatalogue = (request: {
+  readonly loops: ClauseAddress;
+  readonly testBody: ClauseAddress;
+  readonly layering: ClauseAddress;
+}) => {
+  const settingsCatalogue: SymptomCatalogue = {
+    principles: [NO_HIDDEN_EFFECTS],
+    rules: [],
+    cases: [],
+    recipes: [],
+    recordKinds: [AUTHORISED_LOCATION_KIND, DEBT_KIND],
+    symptoms: [LOOP_KEYWORD, REBINDING],
+    reviewOnlyChecks: [],
+    checks: [LOOP_KEYWORD_LOOPS, LOOP_KEYWORD_TEST_BODY, REBINDING_TEST_BODY],
+    namedBans: [],
+  };
 
-describe("recordAnswersOf crediting a file carve-out with the findings it exempted", () => {
+  const catalogues: readonly UpgradeCatalogue[] = [
+    {
+      ruleSet: TOOL_RULE_SET,
+      catalogue: settingsCatalogue,
+      versionOneClauses: [
+        {
+          clause: request.loops,
+          sight: { kind: "one-symptom", symptom: { ruleSet: TOOL_RULE_SET, name: "loop-keyword" } },
+          checks: [LOOP_KEYWORD_LOOPS],
+        },
+        {
+          clause: request.testBody,
+          sight: {
+            kind: "symptom-by-form",
+            forms: [
+              { form: "a-for-loop", symptom: { ruleSet: TOOL_RULE_SET, name: "loop-keyword" } },
+              { form: "a-let", symptom: { ruleSet: TOOL_RULE_SET, name: "rebinding" } },
+            ],
+          },
+          checks: [LOOP_KEYWORD_TEST_BODY, REBINDING_TEST_BODY],
+        },
+        {
+          clause: request.layering,
+          sight: { kind: "one-symptom", symptom: { ruleSet: TOOL_RULE_SET, name: "rebinding" } },
+          checks: [],
+        },
+      ],
+    },
+  ];
+
+  return { catalogues };
+};
+
+const createFileFixtures = (request: {
+  readonly loops: ClauseAddress;
+  readonly testBody: ClauseAddress;
+  readonly file: RepoPath;
+}) => {
+  const carveOut: ExceptionRecord = {
+    kind: "file-carve-out",
+    clause: request.loops,
+    mechanism: AUDIT,
+    file: request.file,
+    reason: "legacy loop",
+  };
+
+  const authorised: ExceptionRecord = {
+    kind: "authorised-location",
+    clause: request.testBody,
+    mechanism: AUDIT,
+    file: request.file,
+    reason: "kept",
+  };
+
+  const loopFinding: Finding = {
+    clause: request.loops,
+    file: request.file,
+    anchor: { line: 3, column: 1 },
+    snippet: "the loop line",
+    mechanism: AUDIT,
+    check: "loop-keyword#loops",
+  };
+
+  const suppressionInA = {
+    kind: "inline-disable",
+    clause: request.loops,
+    file: request.file,
+    line: 3,
+    text: "// @ts-expect-error legacy interop",
+    reach: "one-clause",
+  } as const;
+
+  const authorisedOnLoops: ExceptionRecord = { ...authorised, clause: request.loops };
+
+  return { carveOut, authorised, loopFinding, suppressionInA, authorisedOnLoops };
+};
+
+describe("createRecordAnswers crediting a file carve-out with the findings it exempted", () => {
   it("credits the check a finding names", () => {
-    const recordAnswers = recordAnswersOf({
-      records: [CARVE_OUT],
-      governed: { ...NOTHING_GOVERNED, exempted: [{ finding: LOOP_FINDING, by: [CARVE_OUT] }] },
+    const addresses = everyOk({ entries: SETTINGS_ADDRESSES, resolve: createClauseAddress });
+    assert(addresses.outcome === "ok");
+    const [loops, testBody, layering] = addresses.value;
+    const fixtures = createSettingsCatalogue({ loops, testBody, layering });
+    const srcA = createRepoPath("src/a.ts");
+    assert(srcA.outcome === "ok");
+    const files = createFileFixtures({ loops, testBody, file: srcA.value });
+
+    const recordAnswers = createRecordAnswers({
+      records: [files.carveOut],
+      governed: {
+        ...NOTHING_GOVERNED,
+        exempted: [{ finding: files.loopFinding, by: [files.carveOut] }],
+      },
       runs: [],
-      catalogues,
+      catalogues: fixtures.catalogues,
     });
 
     expect(recordAnswers).toEqual({
@@ -249,7 +228,7 @@ describe("recordAnswersOf crediting a file carve-out with the findings it exempt
       value: [
         {
           kind: "file-carve-out",
-          record: CARVE_OUT,
+          record: files.carveOut,
           answer: { credit: "findings", checks: [LOOP_KEYWORD_LOOPS] },
         },
       ],
@@ -257,19 +236,27 @@ describe("recordAnswersOf crediting a file carve-out with the findings it exempt
   });
 
   it("credits each check of the findings a carve-out exempted, in the order the findings came", () => {
-    const carveOut: ExceptionRecord = { ...CARVE_OUT, clause: TEST_BODY_CLAUSE };
+    const addresses = everyOk({ entries: SETTINGS_ADDRESSES, resolve: createClauseAddress });
+    assert(addresses.outcome === "ok");
+    const [loops, testBody, layering] = addresses.value;
+    const fixtures = createSettingsCatalogue({ loops, testBody, layering });
+    const srcA = createRepoPath("src/a.ts");
+    assert(srcA.outcome === "ok");
+    const files = createFileFixtures({ loops, testBody, file: srcA.value });
+
+    const carveOut: ExceptionRecord = { ...files.carveOut, clause: testBody };
     const forLoop: Finding = {
-      ...LOOP_FINDING,
-      clause: TEST_BODY_CLAUSE,
+      ...files.loopFinding,
+      clause: testBody,
       check: "loop-keyword#test-body",
     };
     const rebinding: Finding = {
-      ...LOOP_FINDING,
-      clause: TEST_BODY_CLAUSE,
+      ...files.loopFinding,
+      clause: testBody,
       check: "rebinding#test-body",
     };
 
-    const recordAnswers = recordAnswersOf({
+    const recordAnswers = createRecordAnswers({
       records: [carveOut],
       governed: {
         ...NOTHING_GOVERNED,
@@ -279,7 +266,7 @@ describe("recordAnswersOf crediting a file carve-out with the findings it exempt
         ],
       },
       runs: [],
-      catalogues,
+      catalogues: fixtures.catalogues,
     });
 
     expect(recordAnswers).toEqual({
@@ -288,23 +275,37 @@ describe("recordAnswersOf crediting a file carve-out with the findings it exempt
         {
           kind: "file-carve-out",
           record: carveOut,
-          answer: { credit: "findings", checks: [LOOP_KEYWORD_TEST_BODY, REBINDING_TEST_BODY] },
+          answer: {
+            credit: "findings",
+            checks: [LOOP_KEYWORD_TEST_BODY, REBINDING_TEST_BODY],
+          },
         },
       ],
     });
   });
 
   it("credits the one check of the clause run by the finding's mechanism when the finding names none", () => {
-    const recordAnswers = recordAnswersOf({
-      records: [CARVE_OUT],
+    const addresses = everyOk({ entries: SETTINGS_ADDRESSES, resolve: createClauseAddress });
+    assert(addresses.outcome === "ok");
+    const [loops, testBody, layering] = addresses.value;
+    const fixtures = createSettingsCatalogue({ loops, testBody, layering });
+    const srcA = createRepoPath("src/a.ts");
+    assert(srcA.outcome === "ok");
+    const files = createFileFixtures({ loops, testBody, file: srcA.value });
+
+    const recordAnswers = createRecordAnswers({
+      records: [files.carveOut],
       governed: {
         ...NOTHING_GOVERNED,
         exempted: [
-          { finding: { ...LOOP_FINDING, mechanism: ESLINT, check: undefined }, by: [CARVE_OUT] },
+          {
+            finding: { ...files.loopFinding, mechanism: ESLINT, check: undefined },
+            by: [files.carveOut],
+          },
         ],
       },
       runs: [],
-      catalogues,
+      catalogues: fixtures.catalogues,
     });
 
     expect(recordAnswers).toEqual({
@@ -312,7 +313,7 @@ describe("recordAnswersOf crediting a file carve-out with the findings it exempt
       value: [
         {
           kind: "file-carve-out",
-          record: CARVE_OUT,
+          record: files.carveOut,
           answer: { credit: "findings", checks: [LOOP_KEYWORD_LOOPS] },
         },
       ],
@@ -320,21 +321,29 @@ describe("recordAnswersOf crediting a file carve-out with the findings it exempt
   });
 
   it("fails when a finding names no check and its mechanism runs two checks of the clause", () => {
-    const carveOut: ExceptionRecord = { ...CARVE_OUT, clause: TEST_BODY_CLAUSE };
+    const addresses = everyOk({ entries: SETTINGS_ADDRESSES, resolve: createClauseAddress });
+    assert(addresses.outcome === "ok");
+    const [loops, testBody, layering] = addresses.value;
+    const fixtures = createSettingsCatalogue({ loops, testBody, layering });
+    const srcA = createRepoPath("src/a.ts");
+    assert(srcA.outcome === "ok");
+    const files = createFileFixtures({ loops, testBody, file: srcA.value });
 
-    const recordAnswers = recordAnswersOf({
+    const carveOut: ExceptionRecord = { ...files.carveOut, clause: testBody };
+
+    const recordAnswers = createRecordAnswers({
       records: [carveOut],
       governed: {
         ...NOTHING_GOVERNED,
         exempted: [
           {
-            finding: { ...LOOP_FINDING, clause: TEST_BODY_CLAUSE, check: undefined },
+            finding: { ...files.loopFinding, clause: testBody, check: undefined },
             by: [carveOut],
           },
         ],
       },
       runs: [],
-      catalogues,
+      catalogues: fixtures.catalogues,
     });
 
     expect(recordAnswers).toEqual({
@@ -349,19 +358,27 @@ describe("recordAnswersOf crediting a file carve-out with the findings it exempt
   });
 
   it("credits the check the finding's symptom reading picks when its mechanism runs two checks of the clause", () => {
-    const carveOut: ExceptionRecord = { ...CARVE_OUT, clause: TEST_BODY_CLAUSE };
+    const addresses = everyOk({ entries: SETTINGS_ADDRESSES, resolve: createClauseAddress });
+    assert(addresses.outcome === "ok");
+    const [loops, testBody, layering] = addresses.value;
+    const fixtures = createSettingsCatalogue({ loops, testBody, layering });
+    const srcA = createRepoPath("src/a.ts");
+    assert(srcA.outcome === "ok");
+    const files = createFileFixtures({ loops, testBody, file: srcA.value });
+
+    const carveOut: ExceptionRecord = { ...files.carveOut, clause: testBody };
     const letFinding: Finding = {
-      ...LOOP_FINDING,
-      clause: TEST_BODY_CLAUSE,
+      ...files.loopFinding,
+      clause: testBody,
       check: undefined,
       remedy: { fix: "bind it once", form: "a-let" },
     };
 
-    const recordAnswers = recordAnswersOf({
+    const recordAnswers = createRecordAnswers({
       records: [carveOut],
       governed: { ...NOTHING_GOVERNED, exempted: [{ finding: letFinding, by: [carveOut] }] },
       runs: [],
-      catalogues,
+      catalogues: fixtures.catalogues,
     });
 
     expect(recordAnswers).toEqual({
@@ -377,19 +394,27 @@ describe("recordAnswersOf crediting a file carve-out with the findings it exempt
   });
 
   it("fails when a finding names a check its mechanism does not run, which version 2 would never site", () => {
-    const carveOut: ExceptionRecord = { ...CARVE_OUT, clause: TEST_BODY_CLAUSE };
+    const addresses = everyOk({ entries: SETTINGS_ADDRESSES, resolve: createClauseAddress });
+    assert(addresses.outcome === "ok");
+    const [loops, testBody, layering] = addresses.value;
+    const fixtures = createSettingsCatalogue({ loops, testBody, layering });
+    const srcA = createRepoPath("src/a.ts");
+    assert(srcA.outcome === "ok");
+    const files = createFileFixtures({ loops, testBody, file: srcA.value });
+
+    const carveOut: ExceptionRecord = { ...files.carveOut, clause: testBody };
     const eslintFinding: Finding = {
-      ...LOOP_FINDING,
-      clause: TEST_BODY_CLAUSE,
+      ...files.loopFinding,
+      clause: testBody,
       mechanism: ESLINT,
       check: "rebinding#test-body",
     };
 
-    const recordAnswers = recordAnswersOf({
+    const recordAnswers = createRecordAnswers({
       records: [carveOut],
       governed: { ...NOTHING_GOVERNED, exempted: [{ finding: eslintFinding, by: [carveOut] }] },
       runs: [],
-      catalogues,
+      catalogues: fixtures.catalogues,
     });
 
     expect(recordAnswers).toEqual({
@@ -404,9 +429,19 @@ describe("recordAnswersOf crediting a file carve-out with the findings it exempt
   });
 
   it("fails when a finding's clause belongs to a rule set with no catalogue", () => {
-    const recordAnswers = recordAnswersOf({
-      records: [CARVE_OUT],
-      governed: { ...NOTHING_GOVERNED, exempted: [{ finding: LOOP_FINDING, by: [CARVE_OUT] }] },
+    const addresses = everyOk({ entries: SETTINGS_ADDRESSES, resolve: createClauseAddress });
+    assert(addresses.outcome === "ok");
+    const [loops, testBody] = addresses.value;
+    const srcA = createRepoPath("src/a.ts");
+    assert(srcA.outcome === "ok");
+    const files = createFileFixtures({ loops, testBody, file: srcA.value });
+
+    const recordAnswers = createRecordAnswers({
+      records: [files.carveOut],
+      governed: {
+        ...NOTHING_GOVERNED,
+        exempted: [{ finding: files.loopFinding, by: [files.carveOut] }],
+      },
       runs: [],
       catalogues: [],
     });
@@ -423,14 +458,27 @@ describe("recordAnswersOf crediting a file carve-out with the findings it exempt
   });
 
   it("fails when a finding names a check the clause does not hold", () => {
-    const recordAnswers = recordAnswersOf({
-      records: [CARVE_OUT],
+    const addresses = everyOk({ entries: SETTINGS_ADDRESSES, resolve: createClauseAddress });
+    assert(addresses.outcome === "ok");
+    const [loops, testBody, layering] = addresses.value;
+    const fixtures = createSettingsCatalogue({ loops, testBody, layering });
+    const srcA = createRepoPath("src/a.ts");
+    assert(srcA.outcome === "ok");
+    const files = createFileFixtures({ loops, testBody, file: srcA.value });
+
+    const recordAnswers = createRecordAnswers({
+      records: [files.carveOut],
       governed: {
         ...NOTHING_GOVERNED,
-        exempted: [{ finding: { ...LOOP_FINDING, check: "rebinding#test-body" }, by: [CARVE_OUT] }],
+        exempted: [
+          {
+            finding: { ...files.loopFinding, check: "rebinding#test-body" },
+            by: [files.carveOut],
+          },
+        ],
       },
       runs: [],
-      catalogues,
+      catalogues: fixtures.catalogues,
     });
 
     expect(recordAnswers).toEqual({
@@ -445,33 +493,49 @@ describe("recordAnswersOf crediting a file carve-out with the findings it exempt
   });
 });
 
-describe("recordAnswersOf answering a file carve-out that exempted no finding", () => {
+describe("createRecordAnswers answering a file carve-out that exempted no finding", () => {
   it("answers nothing for a carve-out the governance found stale", () => {
-    const recordAnswers = recordAnswersOf({
-      records: [CARVE_OUT],
-      governed: { ...NOTHING_GOVERNED, stale: [CARVE_OUT] },
+    const addresses = everyOk({ entries: SETTINGS_ADDRESSES, resolve: createClauseAddress });
+    assert(addresses.outcome === "ok");
+    const [loops, testBody, layering] = addresses.value;
+    const fixtures = createSettingsCatalogue({ loops, testBody, layering });
+    const srcA = createRepoPath("src/a.ts");
+    assert(srcA.outcome === "ok");
+    const files = createFileFixtures({ loops, testBody, file: srcA.value });
+
+    const recordAnswers = createRecordAnswers({
+      records: [files.carveOut],
+      governed: { ...NOTHING_GOVERNED, stale: [files.carveOut] },
       runs: [],
-      catalogues,
+      catalogues: fixtures.catalogues,
     });
 
     expect(recordAnswers).toEqual({
       outcome: "ok",
-      value: [{ kind: "file-carve-out", record: CARVE_OUT, answer: { credit: "nothing" } }],
+      value: [{ kind: "file-carve-out", record: files.carveOut, answer: { credit: "nothing" } }],
     });
   });
 
   it("answers suppression-only with the check of the native suppression a carve-out held up", () => {
-    const recordAnswers = recordAnswersOf({
-      records: [CARVE_OUT],
+    const addresses = everyOk({ entries: SETTINGS_ADDRESSES, resolve: createClauseAddress });
+    assert(addresses.outcome === "ok");
+    const [loops, testBody, layering] = addresses.value;
+    const fixtures = createSettingsCatalogue({ loops, testBody, layering });
+    const srcA = createRepoPath("src/a.ts");
+    assert(srcA.outcome === "ok");
+    const files = createFileFixtures({ loops, testBody, file: srcA.value });
+
+    const recordAnswers = createRecordAnswers({
+      records: [files.carveOut],
       governed: NOTHING_GOVERNED,
       runs: [
         {
           mechanism: AUDIT,
-          nativeExceptions: [SUPPRESSION_IN_A],
+          nativeExceptions: [files.suppressionInA],
           coverableKinds: ["inline-disable"],
         },
       ],
-      catalogues,
+      catalogues: fixtures.catalogues,
     });
 
     expect(recordAnswers).toEqual({
@@ -479,7 +543,7 @@ describe("recordAnswersOf answering a file carve-out that exempted no finding", 
       value: [
         {
           kind: "file-carve-out",
-          record: CARVE_OUT,
+          record: files.carveOut,
           answer: { credit: "suppression-only", checks: [LOOP_KEYWORD_LOOPS] },
         },
       ],
@@ -487,11 +551,19 @@ describe("recordAnswersOf answering a file carve-out that exempted no finding", 
   });
 
   it("answers suppression-only with no check when no recordable suppression sits at the carve-out's file", () => {
-    const recordAnswers = recordAnswersOf({
-      records: [CARVE_OUT],
+    const addresses = everyOk({ entries: SETTINGS_ADDRESSES, resolve: createClauseAddress });
+    assert(addresses.outcome === "ok");
+    const [loops, testBody, layering] = addresses.value;
+    const fixtures = createSettingsCatalogue({ loops, testBody, layering });
+    const srcA = createRepoPath("src/a.ts");
+    assert(srcA.outcome === "ok");
+    const files = createFileFixtures({ loops, testBody, file: srcA.value });
+
+    const recordAnswers = createRecordAnswers({
+      records: [files.carveOut],
       governed: NOTHING_GOVERNED,
       runs: [],
-      catalogues,
+      catalogues: fixtures.catalogues,
     });
 
     expect(recordAnswers).toEqual({
@@ -499,7 +571,7 @@ describe("recordAnswersOf answering a file carve-out that exempted no finding", 
       value: [
         {
           kind: "file-carve-out",
-          record: CARVE_OUT,
+          record: files.carveOut,
           answer: { credit: "suppression-only", checks: [] },
         },
       ],
@@ -507,15 +579,24 @@ describe("recordAnswersOf answering a file carve-out that exempted no finding", 
   });
 
   it("leaves a suppression in another file out of the checks a carve-out held up", () => {
-    const elsewhere = { ...SUPPRESSION_IN_A, file: repoPathOf("src/b.ts") };
+    const addresses = everyOk({ entries: SETTINGS_ADDRESSES, resolve: createClauseAddress });
+    assert(addresses.outcome === "ok");
+    const [loops, testBody, layering] = addresses.value;
+    const fixtures = createSettingsCatalogue({ loops, testBody, layering });
+    const paths = everyOk({ entries: ["src/a.ts", "src/b.ts"] as const, resolve: createRepoPath });
+    assert(paths.outcome === "ok");
+    const [srcA, srcB] = paths.value;
+    const files = createFileFixtures({ loops, testBody, file: srcA });
 
-    const recordAnswers = recordAnswersOf({
-      records: [CARVE_OUT],
+    const elsewhere = { ...files.suppressionInA, file: srcB };
+
+    const recordAnswers = createRecordAnswers({
+      records: [files.carveOut],
       governed: NOTHING_GOVERNED,
       runs: [
         { mechanism: AUDIT, nativeExceptions: [elsewhere], coverableKinds: ["inline-disable"] },
       ],
-      catalogues,
+      catalogues: fixtures.catalogues,
     });
 
     expect(recordAnswers).toEqual({
@@ -523,7 +604,7 @@ describe("recordAnswersOf answering a file carve-out that exempted no finding", 
       value: [
         {
           kind: "file-carve-out",
-          record: CARVE_OUT,
+          record: files.carveOut,
           answer: { credit: "suppression-only", checks: [] },
         },
       ],
@@ -531,14 +612,22 @@ describe("recordAnswersOf answering a file carve-out that exempted no finding", 
   });
 
   it("fails for a carve-out on a clause and file an authorised location also holds", () => {
-    const recordAnswers = recordAnswersOf({
-      records: [CARVE_OUT],
+    const addresses = everyOk({ entries: SETTINGS_ADDRESSES, resolve: createClauseAddress });
+    assert(addresses.outcome === "ok");
+    const [loops, testBody, layering] = addresses.value;
+    const fixtures = createSettingsCatalogue({ loops, testBody, layering });
+    const srcA = createRepoPath("src/a.ts");
+    assert(srcA.outcome === "ok");
+    const files = createFileFixtures({ loops, testBody, file: srcA.value });
+
+    const recordAnswers = createRecordAnswers({
+      records: [files.carveOut],
       governed: {
         ...NOTHING_GOVERNED,
-        doublyHeld: [{ clause: LOOPS_CLAUSE, file: SRC_A, mechanism: AUDIT }],
+        doublyHeld: [{ clause: loops, file: srcA.value, mechanism: AUDIT }],
       },
       runs: [],
-      catalogues,
+      catalogues: fixtures.catalogues,
     });
 
     expect(recordAnswers).toEqual({
@@ -548,18 +637,24 @@ describe("recordAnswersOf answering a file carve-out that exempted no finding", 
   });
 });
 
-describe("recordAnswersOf crediting an authorised location with the findings it exempted", () => {
-  const authorisedOnLoops: ExceptionRecord = { ...AUTHORISED, clause: LOOPS_CLAUSE };
-
+describe("createRecordAnswers crediting an authorised location with the findings it exempted", () => {
   it("credits the check a finding names, and no other check of the clause", () => {
-    const recordAnswers = recordAnswersOf({
-      records: [authorisedOnLoops],
+    const addresses = everyOk({ entries: SETTINGS_ADDRESSES, resolve: createClauseAddress });
+    assert(addresses.outcome === "ok");
+    const [loops, testBody, layering] = addresses.value;
+    const fixtures = createSettingsCatalogue({ loops, testBody, layering });
+    const srcA = createRepoPath("src/a.ts");
+    assert(srcA.outcome === "ok");
+    const files = createFileFixtures({ loops, testBody, file: srcA.value });
+
+    const recordAnswers = createRecordAnswers({
+      records: [files.authorisedOnLoops],
       governed: {
         ...NOTHING_GOVERNED,
-        exempted: [{ finding: LOOP_FINDING, by: [authorisedOnLoops] }],
+        exempted: [{ finding: files.loopFinding, by: [files.authorisedOnLoops] }],
       },
       runs: [],
-      catalogues,
+      catalogues: fixtures.catalogues,
     });
 
     expect(recordAnswers).toEqual({
@@ -567,7 +662,7 @@ describe("recordAnswersOf crediting an authorised location with the findings it 
       value: [
         {
           kind: "authorised-location",
-          record: authorisedOnLoops,
+          record: files.authorisedOnLoops,
           answer: { reach: "answered-checks", checks: [LOOP_KEYWORD_LOOPS] },
         },
       ],
@@ -575,28 +670,36 @@ describe("recordAnswersOf crediting an authorised location with the findings it 
   });
 
   it("credits each check of the findings it exempted, in the order the findings came", () => {
+    const addresses = everyOk({ entries: SETTINGS_ADDRESSES, resolve: createClauseAddress });
+    assert(addresses.outcome === "ok");
+    const [loops, testBody, layering] = addresses.value;
+    const fixtures = createSettingsCatalogue({ loops, testBody, layering });
+    const srcA = createRepoPath("src/a.ts");
+    assert(srcA.outcome === "ok");
+    const files = createFileFixtures({ loops, testBody, file: srcA.value });
+
     const forLoop: Finding = {
-      ...LOOP_FINDING,
-      clause: TEST_BODY_CLAUSE,
+      ...files.loopFinding,
+      clause: testBody,
       check: "loop-keyword#test-body",
     };
     const rebinding: Finding = {
-      ...LOOP_FINDING,
-      clause: TEST_BODY_CLAUSE,
+      ...files.loopFinding,
+      clause: testBody,
       check: "rebinding#test-body",
     };
 
-    const recordAnswers = recordAnswersOf({
-      records: [AUTHORISED],
+    const recordAnswers = createRecordAnswers({
+      records: [files.authorised],
       governed: {
         ...NOTHING_GOVERNED,
         exempted: [
-          { finding: forLoop, by: [AUTHORISED] },
-          { finding: rebinding, by: [AUTHORISED] },
+          { finding: forLoop, by: [files.authorised] },
+          { finding: rebinding, by: [files.authorised] },
         ],
       },
       runs: [],
-      catalogues,
+      catalogues: fixtures.catalogues,
     });
 
     expect(recordAnswers).toEqual({
@@ -604,7 +707,7 @@ describe("recordAnswersOf crediting an authorised location with the findings it 
       value: [
         {
           kind: "authorised-location",
-          record: AUTHORISED,
+          record: files.authorised,
           answer: {
             reach: "answered-checks",
             checks: [LOOP_KEYWORD_TEST_BODY, REBINDING_TEST_BODY],
@@ -615,44 +718,71 @@ describe("recordAnswersOf crediting an authorised location with the findings it 
   });
 
   it("keeps the whole clause for a location that exempted no finding, stale or held up by a native suppression", () => {
-    const staleAnswers = recordAnswersOf({
-      records: [AUTHORISED],
-      governed: { ...NOTHING_GOVERNED, stale: [AUTHORISED] },
+    const addresses = everyOk({ entries: SETTINGS_ADDRESSES, resolve: createClauseAddress });
+    assert(addresses.outcome === "ok");
+    const [loops, testBody, layering] = addresses.value;
+    const fixtures = createSettingsCatalogue({ loops, testBody, layering });
+    const srcA = createRepoPath("src/a.ts");
+    assert(srcA.outcome === "ok");
+    const files = createFileFixtures({ loops, testBody, file: srcA.value });
+
+    const staleAnswers = createRecordAnswers({
+      records: [files.authorised],
+      governed: { ...NOTHING_GOVERNED, stale: [files.authorised] },
       runs: [],
-      catalogues,
+      catalogues: fixtures.catalogues,
     });
-    const unusedAnswers = recordAnswersOf({
-      records: [AUTHORISED],
+    const unusedAnswers = createRecordAnswers({
+      records: [files.authorised],
       governed: NOTHING_GOVERNED,
       runs: [],
-      catalogues,
+      catalogues: fixtures.catalogues,
     });
 
     expect(staleAnswers).toEqual({
       outcome: "ok",
       value: [
-        { kind: "authorised-location", record: AUTHORISED, answer: { reach: "whole-clause" } },
+        {
+          kind: "authorised-location",
+          record: files.authorised,
+          answer: { reach: "whole-clause" },
+        },
       ],
     });
     expect(unusedAnswers).toEqual({
       outcome: "ok",
       value: [
-        { kind: "authorised-location", record: AUTHORISED, answer: { reach: "whole-clause" } },
+        {
+          kind: "authorised-location",
+          record: files.authorised,
+          answer: { reach: "whole-clause" },
+        },
       ],
     });
   });
 
   it("fails when a finding it exempted cannot be sited at a check", () => {
-    const recordAnswers = recordAnswersOf({
-      records: [authorisedOnLoops],
+    const addresses = everyOk({ entries: SETTINGS_ADDRESSES, resolve: createClauseAddress });
+    assert(addresses.outcome === "ok");
+    const [loops, testBody, layering] = addresses.value;
+    const fixtures = createSettingsCatalogue({ loops, testBody, layering });
+    const srcA = createRepoPath("src/a.ts");
+    assert(srcA.outcome === "ok");
+    const files = createFileFixtures({ loops, testBody, file: srcA.value });
+
+    const recordAnswers = createRecordAnswers({
+      records: [files.authorisedOnLoops],
       governed: {
         ...NOTHING_GOVERNED,
         exempted: [
-          { finding: { ...LOOP_FINDING, check: "rebinding#test-body" }, by: [authorisedOnLoops] },
+          {
+            finding: { ...files.loopFinding, check: "rebinding#test-body" },
+            by: [files.authorisedOnLoops],
+          },
         ],
       },
       runs: [],
-      catalogues,
+      catalogues: fixtures.catalogues,
     });
 
     expect(recordAnswers).toEqual({
@@ -667,30 +797,85 @@ describe("recordAnswersOf crediting an authorised location with the findings it 
   });
 });
 
-describe("recordAnswersOf over every record of the file", () => {
-  it("answers each file carve-out and authorised location, in the order the records were given, and leaves a clause-wide carve-out out", () => {
-    const second: ExceptionRecord = { ...CARVE_OUT, file: repoPathOf("src/b.ts") };
-    const clauseWide: ExceptionRecord = {
-      kind: "clause-wide-carve-out",
-      clause: LOOPS_CLAUSE,
-      mechanism: AUDIT,
-      reason: "generated",
-      whyChain: VERSION_ONE_CAUSAL_WHY_CHAIN,
-    };
+describe("createRecordAnswers over every record of the file", () => {
+  it("answers each file carve-out and authorised location, in the order the records were given", () => {
+    const addresses = everyOk({ entries: SETTINGS_ADDRESSES, resolve: createClauseAddress });
+    assert(addresses.outcome === "ok");
+    const [loops, testBody, layering] = addresses.value;
+    const fixtures = createSettingsCatalogue({ loops, testBody, layering });
+    const paths = everyOk({
+      entries: ["src/a.ts", "src/b.ts"] as const,
+      resolve: createRepoPath,
+    });
+    assert(paths.outcome === "ok");
+    const [srcA, srcB] = paths.value;
+    const files = createFileFixtures({ loops, testBody, file: srcA });
+    const second: ExceptionRecord = { ...files.carveOut, file: srcB };
 
-    const recordAnswers = recordAnswersOf({
-      records: [AUTHORISED, CARVE_OUT, clauseWide, second],
-      governed: { ...NOTHING_GOVERNED, stale: [CARVE_OUT, second] },
+    const recordAnswers = createRecordAnswers({
+      records: [files.authorised, files.carveOut, second],
+      governed: { ...NOTHING_GOVERNED, stale: [files.carveOut, second] },
       runs: [],
-      catalogues,
+      catalogues: fixtures.catalogues,
     });
 
     expect(recordAnswers).toEqual({
       outcome: "ok",
       value: [
-        { kind: "authorised-location", record: AUTHORISED, answer: { reach: "whole-clause" } },
-        { kind: "file-carve-out", record: CARVE_OUT, answer: { credit: "nothing" } },
+        {
+          kind: "authorised-location",
+          record: files.authorised,
+          answer: { reach: "whole-clause" },
+        },
+        { kind: "file-carve-out", record: files.carveOut, answer: { credit: "nothing" } },
         { kind: "file-carve-out", record: second, answer: { credit: "nothing" } },
+      ],
+    });
+  });
+
+  it("leaves a clause-wide carve-out out of the answers", () => {
+    const addresses = everyOk({ entries: SETTINGS_ADDRESSES, resolve: createClauseAddress });
+    assert(addresses.outcome === "ok");
+    const [loops, testBody, layering] = addresses.value;
+    const fixtures = createSettingsCatalogue({ loops, testBody, layering });
+    const srcA = createRepoPath("src/a.ts");
+    assert(srcA.outcome === "ok");
+    const files = createFileFixtures({ loops, testBody, file: srcA.value });
+    const clauseWide: ExceptionRecord = {
+      kind: "clause-wide-carve-out",
+      clause: loops,
+      mechanism: AUDIT,
+      reason: "generated",
+      whyChain: {
+        whys: [
+          { why: "Why one?", because: "Because one.", evidence: "a.ts:1" },
+          { why: "Why two?", because: "Because two.", evidence: "a.ts:2" },
+          { why: "Why three?", because: "Because three.", evidence: "a.ts:3" },
+          { why: "Why four?", because: "Because four.", evidence: "a.ts:4" },
+          { why: "Why five?", because: "Because five.", evidence: "a.ts:5" },
+        ],
+        rootCause: "Root cause.",
+        rootCheck: "`git grep root` still returns a.ts:1.",
+        readback: "Five, therefore four, therefore three, therefore two, therefore one.",
+        owner: "capture 01a0b421",
+      },
+    };
+
+    const recordAnswers = createRecordAnswers({
+      records: [clauseWide, files.authorised],
+      governed: NOTHING_GOVERNED,
+      runs: [],
+      catalogues: fixtures.catalogues,
+    });
+
+    expect(recordAnswers).toEqual({
+      outcome: "ok",
+      value: [
+        {
+          kind: "authorised-location",
+          record: files.authorised,
+          answer: { reach: "whole-clause" },
+        },
       ],
     });
   });

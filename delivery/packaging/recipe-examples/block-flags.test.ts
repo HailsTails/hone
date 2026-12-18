@@ -1,5 +1,6 @@
 import { assert, describe, expect, it, vi } from "vitest";
 
+import { createRepoPath } from "../../../src/domain/repository/repo-path.ts";
 import { createEdition } from "../../../src/domain/rule-set/create-edition.ts";
 import type { Edition } from "../../../src/domain/rule-set/edition-types.ts";
 import type { CheckBinding, LintCheckBinding } from "../../../src/domain/runner/check-binding.ts";
@@ -34,6 +35,8 @@ describe("createBlockFlagsPort", () => {
   it("holds each block to each binding on its own engine, inside a test for assertion sites, and lists the flagged lines", async () => {
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
+    const blockFile = createRepoPath("examples/block.test.ts");
+    assert(blockFile.outcome === "ok");
     const assertionSite = createAssertionSite(firstEdition.value);
     const any: CheckBinding = { ...ANY, edition: firstEdition.value };
     const walker = {
@@ -51,6 +54,7 @@ describe("createBlockFlagsPort", () => {
 
     const flags = await createBlockFlagsPort({
       runners: { walker, eslint, oxlint: { conform: vi.fn<ConformingRunner["conform"]>() } },
+      blockFile: blockFile.value,
     }).read({
       blocks: [BLOCK],
       bindings: [assertionSite, any],
@@ -65,7 +69,7 @@ describe("createBlockFlagsPort", () => {
       cases: [
         {
           name: "assert-to-narrow#an-any 1",
-          fileName: "recipe-example.test.ts",
+          fileName: "examples/block.test.ts",
           source:
             'import { assert, expect, it, vi } from "vitest";\nit("example", () => {\nexpect(row).toBe(1);\n\n});',
           expectedLines: [],
@@ -77,7 +81,7 @@ describe("createBlockFlagsPort", () => {
       cases: [
         {
           name: "assert-to-narrow#an-any 1",
-          fileName: "recipe-example.test.ts",
+          fileName: "examples/block.test.ts",
           source: 'import { assert, expect, it, vi } from "vitest";\nexpect(row).toBe(1);\n',
           expectedLines: [],
         },
@@ -88,6 +92,8 @@ describe("createBlockFlagsPort", () => {
   it("fails naming the check and engine whose runner fails", async () => {
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
+    const blockFile = createRepoPath("examples/block.test.ts");
+    assert(blockFile.outcome === "ok");
     const any: CheckBinding = { ...ANY, edition: firstEdition.value };
     const eslint = {
       conform: vi.fn<ConformingRunner["conform"]>().mockRejectedValue(new Error("broken")),
@@ -99,6 +105,7 @@ describe("createBlockFlagsPort", () => {
         eslint,
         oxlint: { conform: vi.fn<ConformingRunner["conform"]>() },
       },
+      blockFile: blockFile.value,
     }).read({ blocks: [BLOCK], bindings: [any] });
 
     expect(flags).toEqual({

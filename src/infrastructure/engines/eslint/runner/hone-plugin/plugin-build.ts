@@ -10,10 +10,8 @@ import type { ReusedRuleSource } from "../../../protocol/plugin-settings/eslint-
 import { NOT_INSTALLED } from "../../../protocol/toolchain/toolchain-requirement.ts";
 import type { ReusedRulePort } from "../pieces/reused-rule-port.ts";
 import type { ReusedRuleSourcesPort } from "../pieces/reused-rule-sources-port.ts";
-import {
-  defaultEslintToolchainPeers,
-  installedEslintBoundary,
-} from "../toolchain/eslint-toolchain.ts";
+import { loadInstalledEslintBoundary } from "../toolchain/eslint-boundary-load.ts";
+import { createInstalledReusedRulePeers } from "../toolchain/installed-reused-rules.ts";
 import { createReusedRuleSourcesPort } from "../toolchain/reused-rule-sources.ts";
 import type { PluginCheck } from "./check-rule-id.ts";
 import type { ChecksPlugin } from "./checks-plugin.ts";
@@ -68,7 +66,7 @@ const mapReusedRulesFailureToText = (failure: RunnerFailure): string => {
 export const createPluginWith = async (
   request: PluginBuildRequest & { readonly reusedRuleSources: ReusedRuleSourcesPort },
 ): Promise<Result<ChecksPlugin, string>> => {
-  const boundary = await installedEslintBoundary();
+  const boundary = await loadInstalledEslintBoundary();
   if (boundary.outcome === "failed") {
     return boundary;
   }
@@ -92,7 +90,7 @@ export const createPluginAt = (
   createPluginWith({
     ...request,
     reusedRuleSources: createReusedRuleSourcesPort(
-      defaultEslintToolchainPeers({
+      createInstalledReusedRulePeers({
         installRoot: request.installRoot,
         installForm: installFormOf({
           moduleExtension: moduleExtensionOf({ moduleUrl: import.meta.url }),

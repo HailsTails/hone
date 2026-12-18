@@ -1,13 +1,12 @@
 import { assert, describe, expect, it } from "vitest";
 
+import type { RecordCommandsDone } from "../../../application/ports/upgrade/proof-outcome.ts";
 import type { Check } from "../../../domain/language-layer/symptom-catalogue.ts";
 import type { StatedDebt } from "../../../domain/records/hone-records/hone-record.ts";
 import { createAbsoluteRoot } from "../../../domain/repository/absolute-path.ts";
 import { createRepoPath } from "../../../domain/repository/repo-path.ts";
-import type { ClauseAddress } from "../../../domain/rule-set/clause-address-types.ts";
 import { TOOL_RULE_SET } from "../../../domain/rule-set/clause-address.ts";
-import { clauseIdOf } from "../../../domain/rule-set/clause-id-of.ts";
-import { disciplineIdOf } from "../../../domain/rule-set/discipline-id-of.ts";
+import { createClauseAddress } from "../../../domain/rule-set/create-clause-address.ts";
 import { everyOk } from "../../../domain/settings/every-ok.ts";
 import { createPathPort } from "../../node/path-port.ts";
 import {
@@ -17,28 +16,23 @@ import {
 
 const REPO = "/repo";
 
-const LOOPS_CLAUSE: ClauseAddress = {
-  ruleSet: TOOL_RULE_SET,
-  discipline: disciplineIdOf("CD-15"),
-  clause: clauseIdOf("loops"),
-};
-
 const LOOP_KEYWORD_LOOPS: Check = {
   name: "loops",
   symptom: { ruleSet: "hone", name: "loop-keyword" },
   page: "loop-keyword/loops.md",
-  clause: LOOPS_CLAUSE,
   engines: [{ name: "walker" }],
   forms: [],
   findingSpecifics: [],
 };
 
-const LOOPS_DEBT = {
-  kind: "debt",
-  symptom: LOOP_KEYWORD_LOOPS.symptom,
-  reach: { reaches: "one-check", check: LOOP_KEYWORD_LOOPS },
-  holding: { held: "stated" },
-} satisfies Omit<StatedDebt, "file">;
+const NO_COMMANDS_DONE: RecordCommandsDone = {
+  removedCarried: [],
+  recordedDebt: [],
+  prunedDebt: [],
+  prunedRecords: [],
+  recountedDebt: [],
+  projected: [],
+};
 
 const PATH = createPathPort({ flavour: "posix", workingDirectory: () => "/repo" });
 
@@ -98,6 +92,8 @@ describe("mapCarriedToUpgradeOutcome", () => {
   });
 
   it("lists each record line after the removed files, counting the records written", () => {
+    const loops = createClauseAddress("CD-15#loops");
+    assert(loops.outcome === "ok");
     const repo = createAbsoluteRoot(REPO);
     assert(repo.outcome === "ok");
     const sourcePaths = everyOk({
@@ -117,7 +113,7 @@ describe("mapCarriedToUpgradeOutcome", () => {
         records: [
           {
             recordKind: "file-carve-out",
-            clause: LOOPS_CLAUSE,
+            clause: loops.value,
             file: srcA,
             newKind: "debt",
             check: LOOP_KEYWORD_LOOPS,
@@ -125,7 +121,7 @@ describe("mapCarriedToUpgradeOutcome", () => {
           },
           {
             recordKind: "authorised-location",
-            clause: LOOPS_CLAUSE,
+            clause: loops.value,
             file: srcB,
             newKind: "authorised-location",
             check: LOOP_KEYWORD_LOOPS,
@@ -152,6 +148,8 @@ describe("mapCarriedToUpgradeOutcome", () => {
   });
 
   it("lists each mention of a version 1 file, then each file it could not read for mentions, after the record lines", () => {
+    const loops = createClauseAddress("CD-15#loops");
+    assert(loops.outcome === "ok");
     const repo = createAbsoluteRoot(REPO);
     assert(repo.outcome === "ok");
     const paths = everyOk({
@@ -177,7 +175,7 @@ describe("mapCarriedToUpgradeOutcome", () => {
         records: [
           {
             recordKind: "file-carve-out",
-            clause: LOOPS_CLAUSE,
+            clause: loops.value,
             file: srcA,
             newKind: "debt",
             check: LOOP_KEYWORD_LOOPS,
@@ -229,6 +227,7 @@ describe("mapCarriedToUpgradeOutcome", () => {
         removed: { files: [], folders: [] },
         records: [],
         commandsDone: {
+          ...NO_COMMANDS_DONE,
           removedCarried: [
             {
               place: {
@@ -250,11 +249,6 @@ describe("mapCarriedToUpgradeOutcome", () => {
               },
             },
           ],
-          recordedDebt: [],
-          prunedDebt: [],
-          prunedRecords: [],
-          recountedDebt: [],
-          projected: [],
         },
         mentions: [{ file: packageJson, line: 4 }],
         unread: [],
@@ -325,6 +319,12 @@ describe("mapCarriedToUpgradeOutcome", () => {
   });
 
   it("lists the debt the record commands pruned and the counts they lowered, after the mentions, and counts each, then each file it projected", () => {
+    const loopsDebt = {
+      kind: "debt",
+      symptom: LOOP_KEYWORD_LOOPS.symptom,
+      reach: { reaches: "one-check", check: LOOP_KEYWORD_LOOPS },
+      holding: { held: "stated" },
+    } satisfies Omit<StatedDebt, "file">;
     const repo = createAbsoluteRoot(REPO);
     assert(repo.outcome === "ok");
     const paths = everyOk({
@@ -349,20 +349,18 @@ describe("mapCarriedToUpgradeOutcome", () => {
         removed: { files: [], folders: [] },
         records: [],
         commandsDone: {
-          removedCarried: [],
-          recordedDebt: [],
+          ...NO_COMMANDS_DONE,
           prunedDebt: [
             {
               place: { file: debtRecords, index: 1 },
-              debt: { ...LOOPS_DEBT, file: srcGone },
+              debt: { ...loopsDebt, file: srcGone },
               reason: "file-gone",
             },
           ],
-          prunedRecords: [],
           recountedDebt: [
             {
               place: { file: debtRecords, index: 0 },
-              debt: { ...LOOPS_DEBT, file: srcA, findings: 3 },
+              debt: { ...loopsDebt, file: srcA, findings: 3 },
               findings: 2,
             },
           ],
@@ -402,9 +400,7 @@ describe("mapCarriedToUpgradeOutcome", () => {
         removed: { files: [], folders: [] },
         records: [],
         commandsDone: {
-          removedCarried: [],
-          recordedDebt: [],
-          prunedDebt: [],
+          ...NO_COMMANDS_DONE,
           prunedRecords: [
             {
               placed: {
@@ -426,8 +422,6 @@ describe("mapCarriedToUpgradeOutcome", () => {
               reason: "file-gone",
             },
           ],
-          recountedDebt: [],
-          projected: [],
         },
         mentions: [{ file: packageJson, line: 4 }],
         unread: [],
@@ -441,6 +435,8 @@ describe("mapCarriedToUpgradeOutcome", () => {
   });
 
   it("names the outside party a carried authorised location binds", () => {
+    const loops = createClauseAddress("CD-15#loops");
+    assert(loops.outcome === "ok");
     const roots = everyOk({
       entries: [REPO, "/repo/disciplines.json"] as const,
       resolve: createAbsoluteRoot,
@@ -464,7 +460,7 @@ describe("mapCarriedToUpgradeOutcome", () => {
         records: [
           {
             recordKind: "authorised-location",
-            clause: LOOPS_CLAUSE,
+            clause: loops.value,
             file: idsAdapter,
             newKind: "authorised-location",
             check: LOOP_KEYWORD_LOOPS,
@@ -566,6 +562,8 @@ describe("mapCarriedToUpgradeOutcome", () => {
   });
 
   it("says once that a clause-wide carve-out's findings are now debt by file, with its owner and its reason on the one line", () => {
+    const loops = createClauseAddress("CD-15#loops");
+    assert(loops.outcome === "ok");
     const roots = everyOk({
       entries: [REPO, "/repo/disciplines.json"] as const,
       resolve: createAbsoluteRoot,
@@ -585,7 +583,7 @@ describe("mapCarriedToUpgradeOutcome", () => {
         records: [
           {
             recordKind: "clause-wide-carve-out",
-            clause: LOOPS_CLAUSE,
+            clause: loops.value,
             newKind: "debt-by-file",
             reason: "the tests are\ngenerated  by a tool",
             owner: "the\ntest team",
@@ -611,6 +609,8 @@ describe("mapCarriedToUpgradeOutcome", () => {
   });
 
   it("names a file carve-out that answers nothing as not carried, counting no record written for it", () => {
+    const loops = createClauseAddress("CD-15#loops");
+    assert(loops.outcome === "ok");
     const roots = everyOk({
       entries: [REPO, "/repo/disciplines.json"] as const,
       resolve: createAbsoluteRoot,
@@ -634,7 +634,7 @@ describe("mapCarriedToUpgradeOutcome", () => {
         records: [
           {
             recordKind: "file-carve-out",
-            clause: LOOPS_CLAUSE,
+            clause: loops.value,
             file: srcA,
             newKind: "not-carried",
           },

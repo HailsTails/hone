@@ -3,12 +3,15 @@ import { assert, describe, expect, it } from "vitest";
 import type { VersionTwoSettingsFile } from "../../application/ports/settings/settings-file-format.ts";
 import type { RepoPath } from "../../domain/repository/repo-path-types.ts";
 import { createRepoPath } from "../../domain/repository/repo-path.ts";
-import { ruleSetNameOf } from "../../domain/rule-set/rule-set-name-of.ts";
+import { createRuleSetName } from "../../domain/rule-set/create-rule-set-name.ts";
+import type { RuleSetName } from "../../domain/rule-set/identifier-types.ts";
 import { DEFAULT_CONVENTIONS } from "../../domain/settings/conventions.ts";
 import { everyOk } from "../../domain/settings/every-ok.ts";
 import type { ReadonlyJsonValue } from "../../domain/settings/json-values/json-value.ts";
 import type { SettingsFileFault } from "../../domain/settings/settings-file.ts";
-import { settingsFileOf, settingsTextOf, settingsWireOf } from "./settings-file.ts";
+import { mapDocumentToSettingsFile, settingsTextOf, settingsWireOf } from "./settings-file.ts";
+
+const RULE_SET_NAMES = ["team", "local"] as const;
 
 const SMALLEST_DOCUMENT = { version: 2, ruleSets: {}, checks: {} };
 
@@ -18,6 +21,7 @@ const SMALLEST_FILE: VersionTwoSettingsFile = {
   checks: [],
   checkSettings: [],
   forfeiture: "this-run",
+  forfeitureOverrides: [],
   reportOutput: "full",
   checkEditions: "pinned",
   eslintConfigLookup: { lookup: "detected" },
@@ -27,9 +31,9 @@ const SMALLEST_FILE: VersionTwoSettingsFile = {
   conventions: { conventions: DEFAULT_CONVENTIONS, declared: [] },
 };
 
-describe("settingsFileOf", () => {
+describe("mapDocumentToSettingsFile", () => {
   it("reads the smallest file with every default today's version 1 file gives", () => {
-    const read = settingsFileOf({ document: SMALLEST_DOCUMENT });
+    const read = mapDocumentToSettingsFile({ document: SMALLEST_DOCUMENT });
 
     expect(read).toEqual({
       outcome: "ok",
@@ -51,6 +55,7 @@ describe("settingsFileOf", () => {
         checks: [],
         checkSettings: [],
         forfeiture: "elsewhere",
+        forfeitureOverrides: [],
         reportOutput: "full",
         checkEditions: "pinned",
         eslintConfigLookup: { lookup: "detected" },
@@ -69,6 +74,7 @@ describe("settingsFileOf", () => {
         checks: [],
         checkSettings: [],
         forfeiture: "no-new-findings",
+        forfeitureOverrides: [],
         reportOutput: "full",
         checkEditions: "pinned",
         eslintConfigLookup: { lookup: "detected" },
@@ -87,6 +93,7 @@ describe("settingsFileOf", () => {
         checks: [],
         checkSettings: [],
         forfeiture: "this-run",
+        forfeitureOverrides: [],
         reportOutput: "counts",
         checkEditions: "pinned",
         eslintConfigLookup: { lookup: "detected" },
@@ -105,6 +112,7 @@ describe("settingsFileOf", () => {
         checks: [],
         checkSettings: [],
         forfeiture: "this-run",
+        forfeitureOverrides: [],
         reportOutput: "full",
         checkEditions: "latest",
         eslintConfigLookup: { lookup: "detected" },
@@ -123,6 +131,7 @@ describe("settingsFileOf", () => {
         checks: [],
         checkSettings: [],
         forfeiture: "this-run",
+        forfeitureOverrides: [],
         reportOutput: "full",
         checkEditions: "pinned",
         eslintConfigLookup: { lookup: "declared", value: "nearest-to-file" },
@@ -148,7 +157,7 @@ describe("settingsFileOf", () => {
       file: { ...SMALLEST_FILE, eslintProjectionKind: "ts" },
     },
   ])("reads $name", ({ document, file }) => {
-    const read = settingsFileOf({ document });
+    const read = mapDocumentToSettingsFile({ document });
 
     expect(read).toEqual({ outcome: "ok", value: file });
   });
@@ -158,12 +167,13 @@ describe("settingsFileOf", () => {
       name: "an excluded path",
       document: { version: 2, ruleSets: {}, checks: {}, exclude: ["vendor"] },
       path: "vendor",
-      fileAt: (path: RepoPath): VersionTwoSettingsFile => ({
-        exclude: [path],
+      fileAt: (request: { readonly path: RepoPath }): VersionTwoSettingsFile => ({
+        exclude: [request.path],
         ruleSets: [],
         checks: [],
         checkSettings: [],
         forfeiture: "this-run",
+        forfeitureOverrides: [],
         reportOutput: "full",
         checkEditions: "pinned",
         eslintConfigLookup: { lookup: "detected" },
@@ -177,18 +187,23 @@ describe("settingsFileOf", () => {
       name: "a rule set in a folder and one at the repository root",
       document: { version: 2, ruleSets: { team: "tools/hone-rules", local: "." }, checks: {} },
       path: "tools/hone-rules",
-      fileAt: (path: RepoPath): VersionTwoSettingsFile => ({
+      fileAt: (request: {
+        readonly path: RepoPath;
+        readonly team: RuleSetName;
+        readonly local: RuleSetName;
+      }): VersionTwoSettingsFile => ({
         exclude: [],
         ruleSets: [
           {
-            name: ruleSetNameOf("team"),
-            location: { location: "folder", path },
+            name: request.team,
+            location: { location: "folder", path: request.path },
           },
-          { name: ruleSetNameOf("local"), location: { location: "repo-root" } },
+          { name: request.local, location: { location: "repo-root" } },
         ],
         checks: [],
         checkSettings: [],
         forfeiture: "this-run",
+        forfeitureOverrides: [],
         reportOutput: "full",
         checkEditions: "pinned",
         eslintConfigLookup: { lookup: "detected" },
@@ -210,12 +225,15 @@ describe("settingsFileOf", () => {
         },
       },
       path: "tools/hone-rules",
-      fileAt: (path: RepoPath): VersionTwoSettingsFile => ({
+      fileAt: (request: {
+        readonly path: RepoPath;
+        readonly team: RuleSetName;
+      }): VersionTwoSettingsFile => ({
         exclude: [],
         ruleSets: [
           {
-            name: ruleSetNameOf("team"),
-            location: { location: "folder", path },
+            name: request.team,
+            location: { location: "folder", path: request.path },
           },
         ],
         checks: [
@@ -224,7 +242,7 @@ describe("settingsFileOf", () => {
             state: { state: "run", engine: "walker" },
           },
           {
-            address: { ruleSet: { name: ruleSetNameOf("team") }, check: "no-tmp-file#tmp-paths" },
+            address: { ruleSet: { name: request.team }, check: "no-tmp-file#tmp-paths" },
             state: { state: "not-run" },
           },
           {
@@ -234,6 +252,7 @@ describe("settingsFileOf", () => {
         ],
         checkSettings: [],
         forfeiture: "this-run",
+        forfeitureOverrides: [],
         reportOutput: "full",
         checkEditions: "pinned",
         eslintConfigLookup: { lookup: "detected" },
@@ -247,16 +266,17 @@ describe("settingsFileOf", () => {
       name: "an ESLint config root",
       document: { version: 2, ruleSets: {}, checks: {}, eslintConfigRoots: ["web"] },
       path: "web",
-      fileAt: (path: RepoPath): VersionTwoSettingsFile => ({
+      fileAt: (request: { readonly path: RepoPath }): VersionTwoSettingsFile => ({
         exclude: [],
         ruleSets: [],
         checks: [],
         checkSettings: [],
         forfeiture: "this-run",
+        forfeitureOverrides: [],
         reportOutput: "full",
         checkEditions: "pinned",
         eslintConfigLookup: { lookup: "detected" },
-        eslintConfigRoots: [path],
+        eslintConfigRoots: [request.path],
         eslintProjectionKind: "mjs",
         target: undefined,
         conventions: { conventions: DEFAULT_CONVENTIONS, declared: [] },
@@ -265,9 +285,12 @@ describe("settingsFileOf", () => {
   ] as const)("reads $name", ({ document, path, fileAt }) => {
     const built = createRepoPath(path);
     assert(built.outcome === "ok");
-    const expected = fileAt(built.value);
+    const ruleSetNames = everyOk({ entries: RULE_SET_NAMES, resolve: createRuleSetName });
+    assert(ruleSetNames.outcome === "ok");
+    const [team, local] = ruleSetNames.value;
+    const expected = fileAt({ path: built.value, team, local });
 
-    const read = settingsFileOf({ document });
+    const read = mapDocumentToSettingsFile({ document });
 
     expect(read).toEqual({ outcome: "ok", value: expected });
   });
@@ -275,7 +298,7 @@ describe("settingsFileOf", () => {
   it("refuses an empty target as malformed", () => {
     const document = { version: 2, ruleSets: {}, checks: {}, target: "" };
 
-    const read = settingsFileOf({ document });
+    const read = mapDocumentToSettingsFile({ document });
 
     expect(read).toEqual({
       outcome: "failed",
@@ -286,7 +309,7 @@ describe("settingsFileOf", () => {
   it("refuses a projection kind it does not know as malformed", () => {
     const document = { version: 2, ruleSets: {}, checks: {}, eslintProjectionKind: "d.mts" };
 
-    const read = settingsFileOf({ document });
+    const read = mapDocumentToSettingsFile({ document });
 
     expect(read).toEqual({
       outcome: "failed",
@@ -295,7 +318,7 @@ describe("settingsFileOf", () => {
   });
 
   it("reads a top-level generated key into the conventions it declares", () => {
-    const read = settingsFileOf({
+    const read = mapDocumentToSettingsFile({
       document: {
         ...SMALLEST_DOCUMENT,
         generated: [{ files: ["generated/*.ts"], outsideParty: "codegen" }],
@@ -314,7 +337,7 @@ describe("settingsFileOf", () => {
   });
 
   it("hands the conventions and layers it declares to their own reading", () => {
-    const read = settingsFileOf({
+    const read = mapDocumentToSettingsFile({
       document: {
         ...SMALLEST_DOCUMENT,
         layers: [{ name: "domain", role: "domain", folders: ["src/domain"] }],
@@ -337,13 +360,13 @@ describe("settingsFileOf", () => {
   it("refuses layers in their earlier object form as needing the upgrade", () => {
     const document = { ...SMALLEST_DOCUMENT, layers: { domain: ["src/domain"] } };
 
-    const file = settingsFileOf({ document });
+    const file = mapDocumentToSettingsFile({ document });
 
     expect(file).toEqual({ outcome: "failed", error: { kind: "layers-object-form" } });
   });
 
   it("reads a top-level testFiles key into the conventions it declares", () => {
-    const read = settingsFileOf({
+    const read = mapDocumentToSettingsFile({
       document: {
         ...SMALLEST_DOCUMENT,
         testFiles: {
@@ -372,7 +395,7 @@ describe("settingsFileOf", () => {
   });
 
   it("keeps tracker patterns on their check, as version 1 does", () => {
-    const read = settingsFileOf({
+    const read = mapDocumentToSettingsFile({
       document: {
         ...SMALLEST_DOCUMENT,
         checkSettings: {
@@ -495,6 +518,17 @@ describe("settingsFileOf", () => {
       },
     },
     {
+      name: "a forfeiture override under elsewhere, which only the whole repository can choose",
+      document: {
+        ...SMALLEST_DOCUMENT,
+        forfeitureOverrides: { elsewhere: ["loop-keyword#loop-statement"] },
+      },
+      fault: {
+        kind: "malformed",
+        detail: '✖ Unrecognized key: "elsewhere"\n  → at forfeitureOverrides',
+      },
+    },
+    {
       name: "the version 1 report output failures-only, which version 2 calls actionable",
       document: { ...SMALLEST_DOCUMENT, reportOutput: "failures-only" },
       fault: {
@@ -543,7 +577,7 @@ describe("settingsFileOf", () => {
       fault: { kind: "rule-set-name-collision", name: "team", other: "team-web" },
     },
   ])("refuses $name", ({ document, fault }) => {
-    const read = settingsFileOf({ document });
+    const read = mapDocumentToSettingsFile({ document });
 
     expect(read).toEqual({ outcome: "failed", error: fault });
   });
@@ -557,19 +591,21 @@ const FULL_FILE_PATHS = [
   "src/adapters",
 ] as const;
 
-const createFullSettings = (paths: {
+const createFullSettings = (request: {
+  readonly team: RuleSetName;
+  readonly local: RuleSetName;
   readonly vendor: RepoPath;
   readonly teamRules: RepoPath;
   readonly web: RepoPath;
   readonly domain: RepoPath;
   readonly adapters: RepoPath;
 }): VersionTwoSettingsFile => ({
-  exclude: [paths.vendor],
+  exclude: [request.vendor],
   ruleSets: [
-    { name: ruleSetNameOf("local"), location: { location: "repo-root" } },
+    { name: request.local, location: { location: "repo-root" } },
     {
-      name: ruleSetNameOf("team"),
-      location: { location: "folder", path: paths.teamRules },
+      name: request.team,
+      location: { location: "folder", path: request.teamRules },
     },
   ],
   checks: [
@@ -586,7 +622,7 @@ const createFullSettings = (paths: {
       state: { state: "not-adopted" },
     },
     {
-      address: { ruleSet: { name: ruleSetNameOf("team") }, check: "no-tmp-file#tmp-paths" },
+      address: { ruleSet: { name: request.team }, check: "no-tmp-file#tmp-paths" },
       state: { state: "not-run" },
     },
   ],
@@ -598,21 +634,31 @@ const createFullSettings = (paths: {
     },
   ],
   forfeiture: "elsewhere",
+  forfeitureOverrides: [
+    {
+      address: { ruleSet: "hone", check: "date-used-directly#clock-sources" },
+      forfeiture: "this-run",
+    },
+    {
+      address: { ruleSet: "hone", check: "claimed-type#non-null-assertions" },
+      forfeiture: "no-new-findings",
+    },
+  ],
   reportOutput: "counts",
   checkEditions: "latest",
   eslintConfigLookup: { lookup: "declared", value: "nearest-to-file" },
-  eslintConfigRoots: [paths.web],
+  eslintConfigRoots: [request.web],
   eslintProjectionKind: "ts",
   target: "origin/main",
   conventions: {
     conventions: {
       generated: [{ files: ["generated/*.ts"], outsideParty: "codegen" }],
       layers: [
-        { name: "domain", role: "domain", folders: [paths.domain], reaches: [] },
+        { name: "domain", role: "domain", folders: [request.domain], reaches: [] },
         {
           name: "adapters",
           role: "adapters",
-          folders: [paths.adapters],
+          folders: [request.adapters],
           reaches: [],
         },
       ],
@@ -621,16 +667,21 @@ const createFullSettings = (paths: {
         folders: ["__tests__"],
         integrationSuffixes: ["integration"],
       },
+      fixtures: ["testdata"],
     },
-    declared: ["generated", "layers", "testFiles"],
+    declared: ["generated", "layers", "testFiles", "fixtures"],
   },
 });
 
-const createUnsortedFile = (teamRules: RepoPath): VersionTwoSettingsFile => ({
+const createUnsortedFile = (request: {
+  readonly team: RuleSetName;
+  readonly local: RuleSetName;
+  readonly teamRules: RepoPath;
+}): VersionTwoSettingsFile => ({
   ...SMALLEST_FILE,
   ruleSets: [
-    { name: ruleSetNameOf("team"), location: { location: "folder", path: teamRules } },
-    { name: ruleSetNameOf("local"), location: { location: "repo-root" } },
+    { name: request.team, location: { location: "folder", path: request.teamRules } },
+    { name: request.local, location: { location: "repo-root" } },
   ],
   checks: [
     {
@@ -672,7 +723,10 @@ describe("settingsWireOf", () => {
     const built = everyOk({ entries: FULL_FILE_PATHS, resolve: createRepoPath });
     assert(built.outcome === "ok");
     const [vendor, teamRules, web, domain, adapters] = built.value;
-    const fullFile = createFullSettings({ vendor, teamRules, web, domain, adapters });
+    const ruleSetNames = everyOk({ entries: RULE_SET_NAMES, resolve: createRuleSetName });
+    assert(ruleSetNames.outcome === "ok");
+    const [team, local] = ruleSetNames.value;
+    const fullFile = createFullSettings({ team, local, vendor, teamRules, web, domain, adapters });
 
     const wire = settingsWireOf({ settings: fullFile });
 
@@ -694,6 +748,10 @@ describe("settingsWireOf", () => {
       exclude: ["vendor"],
       eslintConfigRoots: ["web"],
       forfeiture: "elsewhere",
+      forfeitureOverrides: {
+        "this-run": ["date-used-directly#clock-sources"],
+        "no-new-findings": ["claimed-type#non-null-assertions"],
+      },
       reportOutput: "counts",
       checkEditions: "latest",
       eslintConfigLookup: "nearest-to-file",
@@ -709,16 +767,20 @@ describe("settingsWireOf", () => {
         folders: ["__tests__"],
         integrationSuffixes: ["integration"],
       },
+      fixtures: ["testdata"],
     });
   });
 
-  it("is read back by settingsFileOf as the same full settings file", () => {
+  it("is read back by mapDocumentToSettingsFile as the same full settings file", () => {
     const built = everyOk({ entries: FULL_FILE_PATHS, resolve: createRepoPath });
     assert(built.outcome === "ok");
     const [vendor, teamRules, web, domain, adapters] = built.value;
-    const fullFile = createFullSettings({ vendor, teamRules, web, domain, adapters });
+    const ruleSetNames = everyOk({ entries: RULE_SET_NAMES, resolve: createRuleSetName });
+    assert(ruleSetNames.outcome === "ok");
+    const [team, local] = ruleSetNames.value;
+    const fullFile = createFullSettings({ team, local, vendor, teamRules, web, domain, adapters });
 
-    const read = settingsFileOf({ document: settingsWireOf({ settings: fullFile }) });
+    const read = mapDocumentToSettingsFile({ document: settingsWireOf({ settings: fullFile }) });
 
     expect(read).toEqual({
       outcome: "ok",
@@ -726,8 +788,10 @@ describe("settingsWireOf", () => {
     });
   });
 
-  it("is read back by settingsFileOf as the same smallest settings file", () => {
-    const read = settingsFileOf({ document: settingsWireOf({ settings: SMALLEST_FILE }) });
+  it("is read back by mapDocumentToSettingsFile as the same smallest settings file", () => {
+    const read = mapDocumentToSettingsFile({
+      document: settingsWireOf({ settings: SMALLEST_FILE }),
+    });
 
     expect(read).toEqual({
       outcome: "ok",
@@ -740,8 +804,13 @@ describe("settingsTextOf", () => {
   it("writes rule sets and checks in key order, indented by two spaces, with a closing newline", () => {
     const teamRules = createRepoPath("tools/hone-rules");
     assert(teamRules.outcome === "ok");
+    const ruleSetNames = everyOk({ entries: RULE_SET_NAMES, resolve: createRuleSetName });
+    assert(ruleSetNames.outcome === "ok");
+    const [team, local] = ruleSetNames.value;
 
-    const text = settingsTextOf({ settings: createUnsortedFile(teamRules.value) });
+    const text = settingsTextOf({
+      settings: createUnsortedFile({ team, local, teamRules: teamRules.value }),
+    });
 
     expect(text).toBe(UNSORTED_TEXT);
   });

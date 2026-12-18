@@ -3,7 +3,7 @@ import { assert, describe, expect, it } from "vitest";
 import { createRepoPath } from "../../../domain/repository/repo-path.ts";
 import { everyOk } from "../../../domain/settings/every-ok.ts";
 import { createPathPort } from "../../node/path-port.ts";
-import { createImportsRewrittenOf } from "./moved-imports.ts";
+import { createMovedImportsRewrite } from "./moved-imports.ts";
 
 const PATH = createPathPort({ flavour: "posix", workingDirectory: () => "/" });
 
@@ -13,7 +13,7 @@ const DRAFT = "acme/mechanisms/eslint/ACME-1/draft.ts";
 
 const DRAFT_MOVED_TO = "acme/engines/eslint/direct-console/draft-calls/draft.ts";
 
-describe("createImportsRewrittenOf", () => {
+describe("createMovedImportsRewrite", () => {
   it.each([
     {
       name: "a .tsx file named without its extension",
@@ -232,7 +232,10 @@ describe("createImportsRewrittenOf", () => {
         [from, to],
         [lastFrom, lastTo],
       ]);
-      const importsRewrittenOf = createImportsRewrittenOf({ path: PATH, readSites: () => sites });
+      const importsRewrittenOf = createMovedImportsRewrite({
+        path: PATH,
+        readSites: () => ({ outcome: "ok", value: sites }),
+      });
 
       const outcome = importsRewrittenOf({
         text,
@@ -246,6 +249,38 @@ describe("createImportsRewrittenOf", () => {
     },
   );
 
+  it("refuses a file whose import specifiers cannot be read, carrying the failure", () => {
+    const built = everyOk({
+      entries: [FOLDER, DRAFT, DRAFT_MOVED_TO] as const,
+      resolve: createRepoPath,
+    });
+    assert(built.outcome === "ok");
+    const [folder, draft, draftMovedTo] = built.value;
+    const importsRewrittenOf = createMovedImportsRewrite({
+      path: PATH,
+      readSites: () => ({
+        outcome: "failed",
+        error: { kind: "runner-invalid", mechanism: "walker", detail: "no readSites" },
+      }),
+    });
+
+    const outcome = importsRewrittenOf({
+      text: 'import "./names.ts";\n',
+      file: draft,
+      movedTo: draftMovedTo,
+      folder,
+      moved: new Map([[draft, draftMovedTo]]),
+    });
+
+    expect(outcome).toStrictEqual({
+      outcome: "failed",
+      error: {
+        reason: "sites-unread",
+        failure: { kind: "runner-invalid", mechanism: "walker", detail: "no readSites" },
+      },
+    });
+  });
+
   it("refuses a specifier that is not literal, naming its line", () => {
     const built = everyOk({
       entries: [FOLDER, DRAFT, DRAFT_MOVED_TO] as const,
@@ -253,9 +288,9 @@ describe("createImportsRewrittenOf", () => {
     });
     assert(built.outcome === "ok");
     const [folder, draft, draftMovedTo] = built.value;
-    const importsRewrittenOf = createImportsRewrittenOf({
+    const importsRewrittenOf = createMovedImportsRewrite({
       path: PATH,
-      readSites: () => [{ site: "computed", line: 2 }],
+      readSites: () => ({ outcome: "ok", value: [{ site: "computed", line: 2 }] }),
     });
 
     const outcome = importsRewrittenOf({
@@ -279,12 +314,15 @@ describe("createImportsRewrittenOf", () => {
     });
     assert(built.outcome === "ok");
     const [folder, draft, draftMovedTo] = built.value;
-    const importsRewrittenOf = createImportsRewrittenOf({
+    const importsRewrittenOf = createMovedImportsRewrite({
       path: PATH,
-      readSites: () => [
-        { site: "literal", text: "./zod.ts", start: 8, end: 16, line: 1 },
-        { site: "literal", text: "./gone.ts", start: 27, end: 36, line: 2 },
-      ],
+      readSites: () => ({
+        outcome: "ok",
+        value: [
+          { site: "literal", text: "./zod.ts", start: 8, end: 16, line: 1 },
+          { site: "literal", text: "./gone.ts", start: 27, end: 36, line: 2 },
+        ],
+      }),
     });
 
     const outcome = importsRewrittenOf({
@@ -312,7 +350,10 @@ describe("createImportsRewrittenOf", () => {
     });
     assert(built.outcome === "ok");
     const [folder, dataFile, dataFileMovedTo] = built.value;
-    const importsRewrittenOf = createImportsRewrittenOf({ path: PATH, readSites: () => [] });
+    const importsRewrittenOf = createMovedImportsRewrite({
+      path: PATH,
+      readSites: () => ({ outcome: "ok", value: [] }),
+    });
 
     const outcome = importsRewrittenOf({
       text: '{ "import": "./gone.ts" }\n',

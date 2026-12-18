@@ -6,6 +6,10 @@ import type {
 } from "../../../domain/records/answering/answering.ts";
 import type { IncreasedTotal } from "../../../domain/records/answering/check-totals.ts";
 import type { OverCountedDebt } from "../../../domain/records/answering/debt-counts.ts";
+import type {
+  EditionedSpecific,
+  EditionedUnreportedBinding,
+} from "../../../domain/records/answering/unreported-editions.ts";
 import type { PlacedRecord } from "../../../domain/records/hone-records/hone-record.ts";
 import { counted } from "../printed-text.ts";
 import { recordSubjectText, referencesText } from "./record-lines.ts";
@@ -19,6 +23,7 @@ const STALE_REASON_TEXT: Readonly<Record<StaleReason, string>> = {
   "credited-nothing": "nothing it holds is found",
   "file-gone": "its file is no longer in the repository",
   "file-excluded": "its file is excluded by the settings, so nothing there was checked",
+  "file-fixture": "its file is in a fixture folder, which holds test data no check judges",
   "file-generated":
     "its file is declared generated, so the checks it reaches leave it to its outside party",
   "file-in-nested-repository":
@@ -42,6 +47,20 @@ export const mapLackingBindingToLine = (
   request: PruneCommand & { readonly lacking: LackingBinding },
 ): string =>
   `${recordSubjectText(request.lacking.placed)}; its findings report ${request.lacking.lacking.join(" and ")}, which it does not bind: authorise each one it should answer, then run ${request.pruneCommand} to remove it`;
+
+const mapEditionedToText = (request: { readonly editioned: EditionedSpecific }): string => {
+  const { specific, check, from } = request.editioned;
+  return from === undefined
+    ? `it binds ${specific}, which ${check} does not report at the edition it runs`
+    : `it binds ${specific}, which ${check} reports from edition ${from}: set its edition to ${from} or later in checkSettings`;
+};
+
+export const mapUnreportedBindingToLine = (request: {
+  readonly unreported: EditionedUnreportedBinding;
+}): string =>
+  `${recordSubjectText(request.unreported.placed)}; ${request.unreported.unreported
+    .map((editioned) => mapEditionedToText({ editioned }))
+    .join("; ")}`;
 
 export const mapForfeitedToLine = (
   request: PruneCommand & { readonly placed: PlacedRecord },

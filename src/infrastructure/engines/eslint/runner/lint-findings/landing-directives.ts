@@ -5,8 +5,8 @@ import type {
   LandingComment,
   LintLandingRequest,
 } from "../../../protocol/landing/landing-reading-types.ts";
-import { selectedNamedChecksOf } from "../checks-runner/checks-selection.ts";
-import { projectedNamedChecksOf } from "../projection/projected-checks.ts";
+import { createSelectedNamedChecks } from "../checks-runner/checks-selection.ts";
+import { createProjectedNamedChecks } from "../projection/projected-checks.ts";
 import {
   INLINE_CONFIG_RULE_ID,
   mapCommentToMessageId,
@@ -40,9 +40,12 @@ const mapCommentToMessages = (request: {
 export const mapLandingToEslintDirectives = (
   request: LintLandingRequest,
 ): Result<readonly CheckNativeException[], "unattributed"> => {
-  const projected = projectedNamedChecksOf(request);
+  const projected = createProjectedNamedChecks(request);
   if (projected.outcome === "failed") return { outcome: "failed", error: "unattributed" };
-  const selected = selectedNamedChecksOf({ checks: request.checks, projected: projected.value });
+  const selected = createSelectedNamedChecks({
+    checks: request.checks,
+    projected: projected.value,
+  });
   if (selected.outcome === "failed") return { outcome: "failed", error: "unattributed" };
   const ruleIds = selected.value.map(({ ruleId }) => ruleId);
   const messages = request.comments.flatMap((comment) =>

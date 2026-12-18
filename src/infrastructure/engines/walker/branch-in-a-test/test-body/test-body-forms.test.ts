@@ -4,7 +4,6 @@ import type { CheckAddressText } from "../../../../../domain/language-layer/chec
 import { CHANGED_FILES_WITHOUT_BASE } from "../../../../../domain/repository/changed-files.ts";
 import { createRepoPath } from "../../../../../domain/repository/repo-path.ts";
 import { createEdition } from "../../../../../domain/rule-set/create-edition.ts";
-import type { Edition } from "../../../../../domain/rule-set/edition-types.ts";
 import type { CheckBinding } from "../../../../../domain/runner/check-binding.ts";
 import type { Remedy } from "../../../../../domain/runner/runner-result-types.ts";
 import { everyOk } from "../../../../../domain/settings/every-ok.ts";
@@ -262,6 +261,72 @@ const EXPRESSION_FORMS = [
     edition: "1",
     form: "a-call-passed-to-expect",
   },
+  {
+    name: "calls inside an array passed to expect",
+    source: "expect([fileText.write(first), fileText.write(second)]);",
+    edition: "4",
+    form: "a-call-passed-to-expect",
+  },
+  {
+    name: "an awaited call inside an object passed to expect",
+    source: "expect({ saved: await save(order) });",
+    edition: "4",
+    form: "a-call-passed-to-expect",
+  },
+  {
+    name: "a call spread into a nested array passed to expect",
+    source: "expect([[...read()]]);",
+    edition: "4",
+    form: "a-call-passed-to-expect",
+  },
+  {
+    name: "a property read of a call passed to expect",
+    source: "expect(schema.safeParse(input).success);",
+    edition: "4",
+    form: "a-call-passed-to-expect",
+  },
+  {
+    name: "a mocked double's calls passed to expect",
+    source: "expect(vi.mocked(port.read).mock.calls);",
+    edition: "4",
+    form: "a-call-passed-to-expect",
+  },
+  {
+    name: "a mocked double's calls inside an object passed to expect",
+    source: "expect({ reads: vi.mocked(port.read).mock.calls });",
+    edition: "4",
+    form: "a-call-passed-to-expect",
+  },
+  {
+    name: "an element of a call's result passed to expect",
+    source: "expect(readRows(table)[0]);",
+    edition: "4",
+    form: "a-call-passed-to-expect",
+  },
+  {
+    name: "a call inside a template passed to expect",
+    source: "expect(`total ${read()}`);",
+    edition: "4",
+    form: "a-call-passed-to-expect",
+  },
+  {
+    name: "a call inside a sum passed to expect",
+    source: "expect(base + read());",
+    edition: "4",
+    form: "a-call-passed-to-expect",
+  },
+  {
+    name: "a call under an angle-bracket type assertion passed to expect",
+    source: "expect(<Total>unit());",
+    edition: "4",
+    form: "a-call-passed-to-expect",
+  },
+  {
+    name: "a call naming a method of an object passed to expect",
+    source: "expect({ [createKey()]() {} });",
+    edition: "4",
+    form: "a-call-passed-to-expect",
+  },
 ];
 
 const PLAIN_EXPRESSIONS = [
@@ -276,6 +341,13 @@ const PLAIN_EXPRESSIONS = [
   { name: "a function passed to expect", source: "expect(() => act());" },
   { name: "a mock's calls passed to expect", source: "expect(spy.mock.calls);" },
   { name: "an awaited name passed to expect", source: "expect(await pending);" },
+  { name: "an array of names passed to expect", source: "expect([first, second]);" },
+  { name: "an object of names passed to expect", source: "expect({ id, calls: spy.mock.calls });" },
+  { name: "a function inside an object passed to expect", source: "expect({ act: () => act() });" },
+  {
+    name: "a function under a property read passed to expect",
+    source: "expect({ act: () => act() }.act);",
+  },
 ];
 
 const CALL_PASSED_TO_EXPECT_REMEDY = {
@@ -311,10 +383,8 @@ describe("testBodyFormOf", () => {
         declarationsOf,
       });
 
-      expect(named).toMatchObject({
-        introducedIn: edition,
-        remedy: { form },
-      });
+      assert.isDefined(named);
+      expect([named.introducedIn, named.remedy.form]).toEqual([edition, form]);
     },
   );
 
@@ -345,10 +415,8 @@ describe("testBodyFormOf", () => {
         declarationsOf,
       });
 
-      expect(named).toMatchObject({
-        introducedIn: edition,
-        remedy: { form },
-      });
+      assert.isDefined(named);
+      expect([named.introducedIn, named.remedy.form]).toEqual([edition, form]);
     },
   );
 
@@ -469,6 +537,12 @@ describe("TEST_BODY_FORMS", () => {
       "building-an-expected-value-from-a-template",
       "a-call-passed-to-expect",
       "logic-inside-a-function-the-test-passes-on",
+      "an-assertion-straight-after-a-step",
+      "arrange-and-act-in-one-paragraph",
+      "a-step-after-the-first-assertion",
+      "a-call-repeated-with-the-same-arguments",
+      "a-partial-object-match",
+      "a-module-constant-one-test-reads",
     ]);
   });
 });
@@ -585,7 +659,7 @@ describe("TEST_BODY_REMEDIES", () => {
     {
       index: 15,
       remedy: {
-        fix: "Building the expected object by mutation obscures its final shape. State the fields the caller should see and make any copied fields explicit.",
+        fix: "Building the expected object by mutation obscures its final shape. Write the whole expected object out, every field the unit returns included.",
         form: "merging-objects",
       },
     },
@@ -626,6 +700,48 @@ describe("TEST_BODY_REMEDIES", () => {
       remedy: {
         fix: "A callback with its own logic makes the test depend on a second implementation. Give the collaborator a fixed answer and assert how it was used.",
         form: "logic-inside-a-function-the-test-passes-on",
+      },
+    },
+    {
+      index: 22,
+      remedy: {
+        fix: "The assertion runs straight on from the act, so the reader cannot see where acting stops. Put a blank line before the first assertion.",
+        form: "an-assertion-straight-after-a-step",
+      },
+    },
+    {
+      index: 23,
+      remedy: {
+        fix: "Arrange and act read as one step. Put a blank line between the input the test writes out and the act that uses it.",
+        form: "arrange-and-act-in-one-paragraph",
+      },
+    },
+    {
+      index: 24,
+      remedy: {
+        fix: "A step after an assertion makes the test prove things in turn. Bind every result before the first assertion, or give the later act its own test.",
+        form: "a-step-after-the-first-assertion",
+      },
+    },
+    {
+      index: 25,
+      remedy: {
+        fix: "The test builds a value it already built, so a reader cannot tell whether the two are meant to be one value. Build it once, bind it to a name and pass that name.",
+        form: "a-call-repeated-with-the-same-arguments",
+      },
+    },
+    {
+      index: 26,
+      remedy: {
+        fix: "A partial match passes when the unit gives back more than it should. Assert the whole value with toEqual, binding what only the run knows. For a negated match, assert the whole expected value when it is known, or the forbidden property directly.",
+        form: "a-partial-object-match",
+      },
+    },
+    {
+      index: 27,
+      remedy: {
+        fix: "Only one test reads this module constant, so that test's input sits away from it. Write the value in the test that reads it, and keep module constants for values several tests share.",
+        form: "a-module-constant-one-test-reads",
       },
     },
   ])("gives remedy $index its written-out fix, page and form", ({ index, remedy }) => {
@@ -1657,6 +1773,69 @@ describe("the walker on a call passed to expect", () => {
       introducedIn: "1",
       describes: "an-assertion-shape",
       remedy: CALL_PASSED_TO_EXPECT_REMEDY,
+    });
+  });
+});
+
+describe("the walker on a call inside a literal passed to expect", () => {
+  it.each([
+    {
+      edition: "4",
+      hits: [
+        {
+          file: FILE,
+          check: ASSERTION_ADDRESS,
+          anchor: { line: 1, column: 0 },
+          snippet: "expect([write(first), write(second)]).toEqual([]);",
+          remedy: CALL_PASSED_TO_EXPECT_REMEDY,
+        },
+      ],
+    },
+    { edition: "3", hits: [] },
+  ] as const)("reports it from edition 4, here edition $edition", async ({ edition, hits }) => {
+    const paths = everyOk({ entries: PACKAGE_PATHS, resolve: (text) => createRepoPath(text) });
+    assert(paths.outcome === "ok");
+    const [filePath] = paths.value;
+    const bindingEdition = createEdition(edition);
+    assert(bindingEdition.outcome === "ok");
+    const loaded = await loadParsePort({
+      peers: defaultTypeScriptPeers({
+        installRoot: `${import.meta.dirname}/../../../../../..`,
+        installForm: "source",
+      }),
+    });
+    assert(loaded.outcome === "ok");
+    const bindings: readonly CheckBinding[] = [
+      {
+        ...CLAUSE,
+        address: ASSERTION_ADDRESS,
+        forms: ASSERTION_FORMS,
+        edition: bindingEdition.value,
+      },
+    ];
+    const prepared = check.createCheck({
+      bindings,
+      repository: { ...REPOSITORY, files: paths.value },
+      syntaxApi: loaded.value.syntaxApi,
+    });
+    assert(prepared.outcome === "ok");
+
+    const observed = observeWalkerFile({
+      file: {
+        file: filePath,
+        readText: vi.fn<WalkerFile["readText"]>().mockReturnValue({
+          outcome: "ok",
+          value: "expect([write(first), write(second)]).toEqual([]);",
+        }),
+      },
+      pieces: [{ modulePath: PIECE_ROOT, bindings, check: prepared.value }],
+      parse: loaded.value,
+      escapes: [],
+    });
+
+    expect(observed).toEqual({
+      outcome: "ok",
+      value: { hits, nativeExceptions: [], applicable: [ASSERTION_ADDRESS], inapplicable: [] },
     });
   });
 });

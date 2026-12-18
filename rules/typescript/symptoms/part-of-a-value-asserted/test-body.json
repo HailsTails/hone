@@ -1,0 +1,4 @@
+{
+  "misses": "a dropped type argument on `toEqual<T>`, which only a diff shows; `expect.arrayContaining`; and a partial match through an alias of `expect`.",
+  "settingsTracedTo": "none."
+}

@@ -1,8 +1,10 @@
-import { describe, expect, it, vi } from "vitest";
+import { assert, describe, expect, it, vi } from "vitest";
 
+import { createRuleContent } from "../../../domain/language-layer/rule-content.ts";
 import type { SymptomCatalogue } from "../../../domain/language-layer/symptom-catalogue.ts";
 import type { RecordsReading } from "../../../domain/records/hone-records/hone-record.ts";
-import { repoPathOf } from "../../../domain/repository/repo-path-of.ts";
+import { createRepoPath } from "../../../domain/repository/repo-path.ts";
+import { TOOL_RULE_SET } from "../../../domain/rule-set/clause-address.ts";
 import type { BaseReads } from "../../ports/base-reads.ts";
 import type { RecordsReader } from "../../ports/records/records-reader.ts";
 import type { FoundTreeRecordsSource } from "../../ports/records/records-source.ts";
@@ -15,10 +17,14 @@ const CATALOGUE: SymptomCatalogue = {
   recipes: [],
   recordKinds: [],
   symptoms: [],
-  clauses: [],
+  reviewOnlyChecks: [],
   checks: [],
   namedBans: [],
 };
+
+const CONTENT = createRuleContent({
+  catalogues: [{ ruleSet: TOOL_RULE_SET, catalogue: CATALOGUE }],
+});
 
 const READING: RecordsReading = {
   records: [],
@@ -44,7 +50,7 @@ describe("createFoundTreeStages", () => {
     const stages = createFoundTreeStages({ sourceFor, recordsReader: { recordsReadingOf } });
 
     const records = stages.records({
-      catalogue: CATALOGUE,
+      content: CONTENT,
       recordsAtBase: vi.fn<BaseReads["records"]>(),
     });
 
@@ -59,7 +65,7 @@ describe("createFoundTreeStages", () => {
         [
           {
             documents: [],
-            catalogue: CATALOGUE,
+            content: CONTENT,
             base: { measured: "yes", documents: [], unmapped: [] },
           },
         ],
@@ -87,7 +93,7 @@ describe("createFoundTreeStages", () => {
     });
 
     const records = stages.records({
-      catalogue: CATALOGUE,
+      content: CONTENT,
       recordsAtBase: vi.fn<BaseReads["records"]>(),
     });
 
@@ -97,7 +103,7 @@ describe("createFoundTreeStages", () => {
         [
           {
             documents: [],
-            catalogue: CATALOGUE,
+            content: CONTENT,
             base: {
               measured: "no",
               base: {
@@ -113,11 +119,13 @@ describe("createFoundTreeStages", () => {
   });
 
   it("fails as a run fails when a working records file cannot be read", () => {
+    const file = createRepoPath("hone-records/notes.md");
+    assert(file.outcome === "ok");
     const stages = createFoundTreeStages({
       sourceFor: () => ({
         read: vi.fn<FoundTreeRecordsSource["read"]>().mockReturnValue({
           outcome: "failed",
-          error: { kind: "not-a-records-file", file: repoPathOf("hone-records/notes.md") },
+          error: { kind: "not-a-records-file", file: file.value },
         }),
         readAt: vi.fn<FoundTreeRecordsSource["readAt"]>(),
       }),
@@ -125,7 +133,7 @@ describe("createFoundTreeStages", () => {
     });
 
     const records = stages.records({
-      catalogue: CATALOGUE,
+      content: CONTENT,
       recordsAtBase: vi.fn<BaseReads["records"]>(),
     });
 

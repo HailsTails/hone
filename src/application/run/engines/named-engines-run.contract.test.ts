@@ -1,18 +1,14 @@
-import { assert, describe, expect, it, type Mock, vi } from "vitest";
+import { assert, describe, expect, it, vi } from "vitest";
 
+import { createRuleContent } from "../../../domain/language-layer/rule-content.ts";
 import type { Check, Engine } from "../../../domain/language-layer/symptom-catalogue.ts";
 import { answeredFilesOf } from "../../../domain/records/answering/answered-files.ts";
-import type {
-  RecordsReading,
-  SymptomReach,
-} from "../../../domain/records/hone-records/hone-record.ts";
 import type { AbsolutePath } from "../../../domain/repository/absolute-path-types.ts";
 import { createAbsoluteRoot } from "../../../domain/repository/absolute-path.ts";
 import { CHANGED_FILES_WITHOUT_BASE } from "../../../domain/repository/changed-files.ts";
-import { repoPathOf } from "../../../domain/repository/repo-path-of.ts";
+import { createRepoPath } from "../../../domain/repository/repo-path.ts";
 import type { Result } from "../../../domain/result.ts";
 import { createEdition } from "../../../domain/rule-set/create-edition.ts";
-import type { EngineId } from "../../../domain/rule-set/identifier-types.ts";
 import type { CheckBinding, LintCheckBinding } from "../../../domain/runner/check-binding.ts";
 import type { ProjectedFile } from "../../../domain/runner/checks-run-report.ts";
 import { DEFAULT_CONVENTIONS } from "../../../domain/settings/conventions.ts";
@@ -37,9 +33,9 @@ const REPO = "/repo";
 
 const INSTALL = "/install";
 
-const A = repoPathOf("src/a.ts");
+const SOURCE = "src/a.ts";
 
-const WHOLE_SYMPTOM: SymptomReach = { reaches: "whole-symptom" };
+const README = "README.md";
 
 const AUDIT = "walker" as const;
 
@@ -62,8 +58,6 @@ const CAST_ENGINE_CHECK: EngineCheck = {
   engines: [ESLINT_ENGINE],
 };
 
-const README = repoPathOf("README.md");
-
 const WALKER_BINDING = {
   engine: AUDIT,
   address: "claimed-type#cast-expressions",
@@ -81,6 +75,8 @@ const ESLINT_BINDING = {
   checkOptions: { kind: "none" },
 } satisfies Omit<LintCheckBinding, "edition">;
 
+const CONTENT = createRuleContent<Check>({ catalogues: [] });
+
 const createSelectedCheck = (
   binding: CheckBinding,
 ): NamedSettingsReading["selection"]["selected"][number] => ({
@@ -95,6 +91,7 @@ const createSettingsBinding = (request: {
   readonly selected: NamedSettingsReading["selection"]["selected"];
   readonly lookup: NamedSettingsReading["eslintConfigLookup"];
 }): NamedSettingsReading => ({
+  content: CONTENT,
   available: [],
   selection: {
     selected: request.selected,
@@ -110,24 +107,6 @@ const createSettingsBinding = (request: {
   conventions: DEFAULT_CONVENTIONS,
   notes: [],
 });
-
-const DEBT_ON_A: RecordsReading = {
-  records: [
-    {
-      place: { file: repoPathOf("hone-records/debt/claimed-type.json"), index: 0 },
-      record: {
-        kind: "debt",
-        symptom: { ruleSet: "hone", name: "claimed-type" },
-        reach: WHOLE_SYMPTOM,
-        file: A,
-        holding: { held: "stated" },
-      },
-    },
-  ],
-  refused: [],
-  notes: [],
-  base: { measured: "yes", placements: [] },
-};
 
 const UNUSED_PATH: Pick<PathPort, "join"> = { join: vi.fn<PathPort["join"]>() };
 
@@ -178,8 +157,8 @@ const createEnginesRequest = (request: {
 }): NamedEnginesRequest => ({
   checks: [CAST_ENGINE_CHECK],
   settings: createSettingsBinding(request),
-  answered: answeredFilesOf({ records: DEBT_ON_A.records }),
-  tree: { unchecked: [], tracked: [A, README], declaredConfigRoots: [] },
+  answered: [],
+  tree: { unchecked: [], tracked: [], declaredConfigRoots: [] },
   repoRoot: request.repoRoot,
   installRoot: request.installRoot,
   moduleExtension: ".ts",
@@ -190,18 +169,19 @@ const createEnginesRequest = (request: {
 });
 
 const ESLINT_RUN_REQUEST = {
-  files: [A],
-  trackedPaths: [A, README],
   uncheckedPaths: [],
   checks: [CAST_ENGINE_CHECK],
-  answered: [{ ruleSet: "hone", symptom: "claimed-type", file: A }],
   declaredConfigRoots: [],
   declaredConfigLookup: undefined,
   testFiles: { suffixes: ["test", "spec"], folders: [], integrationSuffixes: ["integration"] },
   layers: [],
   generated: [],
+  fixtures: DEFAULT_CONVENTIONS.fixtures,
   readChangedFiles: READ_CHANGED_FILES,
-} satisfies Omit<NamedEngineRunRequest, "bindings" | "repoRoot" | "installRoot">;
+} satisfies Omit<
+  NamedEngineRunRequest,
+  "bindings" | "repoRoot" | "installRoot" | "files" | "trackedPaths" | "answered"
+>;
 
 const RUNNER_INVALID: Result<LoadedEngine, RunnerInvalid> = {
   outcome: "failed",
@@ -234,6 +214,13 @@ describe("runNamedEngines", () => {
         value: { run: eslintRun, project: async () => ({ outcome: "ok", value: [] }) },
       });
 
+    const location = {
+      installRoot: install,
+      moduleExtension: ".ts",
+      modules: MODULES,
+      path: UNUSED_PATH,
+    };
+
     const run = await runNamedEngines(
       createEnginesRequest({
         installRoot: install,
@@ -253,8 +240,8 @@ describe("runNamedEngines", () => {
     expect({ run, loaded: load.mock.calls }).toEqual({
       run: { outcome: "ok", value: [AUDIT_RUN, ESLINT_RUN] },
       loaded: [
-        [expect.objectContaining({ mechanism: AUDIT })],
-        [expect.objectContaining({ mechanism: ESLINT })],
+        [{ ...location, mechanism: AUDIT }],
+        [{ ...location, mechanism: ESLINT, projectionKind: "mjs" }],
       ],
     });
   });
@@ -284,16 +271,14 @@ describe("runNamedEngines", () => {
       }),
     );
 
-    expect(load).toHaveBeenCalledExactlyOnceWith(
-      expect.objectContaining({
-        mechanism: ESLINT,
-        projectionKind: "mjs",
-        installRoot: install,
-        moduleExtension: ".ts",
-        modules: MODULES,
-        path: UNUSED_PATH,
-      }),
-    );
+    expect(load).toHaveBeenCalledExactlyOnceWith({
+      mechanism: ESLINT,
+      projectionKind: "mjs",
+      installRoot: install,
+      moduleExtension: ".ts",
+      modules: MODULES,
+      path: UNUSED_PATH,
+    });
   });
 
   it("loads a walker mechanism's engine from the install, with no projection kind", async () => {
@@ -337,25 +322,50 @@ describe("runNamedEngines", () => {
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const eslintBinding: CheckBinding = { ...ESLINT_BINDING, edition: firstEdition.value };
+    const paths = everyOk({
+      entries: [SOURCE, README, "hone-records/debt/claimed-type.json"] as const,
+      resolve: createRepoPath,
+    });
+    assert(paths.outcome === "ok");
+    const [source, readme, place] = paths.value;
     const eslintRunRequest: NamedEngineRunRequest = {
       ...ESLINT_RUN_REQUEST,
       repoRoot: repo,
       installRoot: install,
       bindings: [eslintBinding],
+      files: [source],
+      trackedPaths: [source, readme],
+      answered: [{ ruleSet: "hone", symptom: "claimed-type", file: source }],
     };
     const engine = createEngineStub();
     engine.load.mockResolvedValueOnce({ outcome: "ok", value: engine.loaded });
     engine.runChecks.mockResolvedValueOnce({ outcome: "ok", value: ESLINT_RUN });
+    const request = createEnginesRequest({
+      installRoot: install,
+      repoRoot: repo,
+      selected: [createSelectedCheck(eslintBinding)],
+      lookup: DETECTED,
+      engine: engine.port,
+    });
 
-    await runNamedEngines(
-      createEnginesRequest({
-        installRoot: install,
-        repoRoot: repo,
-        selected: [createSelectedCheck(eslintBinding)],
-        lookup: DETECTED,
-        engine: engine.port,
+    await runNamedEngines({
+      ...request,
+      answered: answeredFilesOf({
+        records: [
+          {
+            place: { file: place, index: 0 },
+            record: {
+              kind: "debt",
+              symptom: { ruleSet: "hone", name: "claimed-type" },
+              reach: { reaches: "whole-symptom" },
+              file: source,
+              holding: { held: "stated" },
+            },
+          },
+        ],
       }),
-    );
+      tree: { unchecked: [], tracked: [source, readme], declaredConfigRoots: [] },
+    });
 
     expect(engine.runChecks.mock.calls).toEqual([[eslintRunRequest]]);
   });
@@ -367,13 +377,21 @@ describe("runNamedEngines", () => {
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const eslintBinding: CheckBinding = { ...ESLINT_BINDING, edition: firstEdition.value };
+    const paths = everyOk({
+      entries: [SOURCE, README, "hone.eslint.d.mts"] as const,
+      resolve: createRepoPath,
+    });
+    assert(paths.outcome === "ok");
+    const [source, readme, file] = paths.value;
     const eslintRunRequest: NamedEngineRunRequest = {
       ...ESLINT_RUN_REQUEST,
       repoRoot: repo,
       installRoot: install,
       bindings: [eslintBinding],
+      files: [source],
+      trackedPaths: [source, readme],
+      answered: [],
     };
-    const file = repoPathOf("hone.eslint.d.mts");
     const engine = createEngineStub();
     engine.load.mockResolvedValueOnce({ outcome: "ok", value: engine.loaded });
     engine.projectChecks.mockResolvedValueOnce({
@@ -391,17 +409,14 @@ describe("runNamedEngines", () => {
 
     const run = await runNamedEngines({
       ...request,
-      tree: { unchecked: [], tracked: [A, README, file], declaredConfigRoots: [] },
+      tree: { unchecked: [], tracked: [source, readme, file], declaredConfigRoots: [] },
     });
 
-    expect(run).toEqual({
-      outcome: "ok",
-      value: [{ ...ESLINT_RUN, comparedOutputs: [repoPathOf("hone.eslint.d.mts")] }],
-    });
+    expect(run).toEqual({ outcome: "ok", value: [{ ...ESLINT_RUN, comparedOutputs: [file] }] });
     expect(engine.projectChecks).toHaveBeenCalledExactlyOnceWith({
       ...eslintRunRequest,
-      files: [A, file],
-      trackedPaths: [A, README, file],
+      files: [source, file],
+      trackedPaths: [source, readme, file],
       uncheckedPaths: [],
     });
     expect(engine.runChecks).toHaveBeenCalledExactlyOnceWith(eslintRunRequest);
@@ -419,6 +434,9 @@ describe("runNamedEngines", () => {
       repoRoot: repo,
       installRoot: install,
       bindings: [eslintBinding],
+      files: [],
+      trackedPaths: [],
+      answered: [],
     };
     const engine = createEngineStub();
     engine.load.mockResolvedValueOnce({ outcome: "ok", value: engine.loaded });
@@ -528,14 +546,15 @@ describe("runNamedEngines", () => {
   });
 });
 
-const WRITTEN_PROJECTION: ProjectedFile = {
-  kind: "write",
-  file: repoPathOf("hone.eslint.mjs"),
-  text: "export default [];\n",
-};
-
 describe("projectNamedEngines", () => {
   it("gives the files the checks runner wrote", async () => {
+    const file = createRepoPath("hone.eslint.mjs");
+    assert(file.outcome === "ok");
+    const written: ProjectedFile = {
+      kind: "write",
+      file: file.value,
+      text: "export default [];\n",
+    };
     const roots = everyOk({ entries: [INSTALL, REPO] as const, resolve: createAbsoluteRoot });
     assert(roots.outcome === "ok");
     const [install, repo] = roots.value;
@@ -544,7 +563,7 @@ describe("projectNamedEngines", () => {
     const eslintBinding: CheckBinding = { ...ESLINT_BINDING, edition: firstEdition.value };
     const engine = createEngineStub();
     engine.load.mockResolvedValueOnce({ outcome: "ok", value: engine.loaded });
-    engine.projectChecks.mockResolvedValueOnce({ outcome: "ok", value: [WRITTEN_PROJECTION] });
+    engine.projectChecks.mockResolvedValueOnce({ outcome: "ok", value: [written] });
 
     const projection = await projectNamedEngines(
       createEnginesRequest({
@@ -558,7 +577,7 @@ describe("projectNamedEngines", () => {
 
     expect(projection).toEqual({
       outcome: "ok",
-      value: [WRITTEN_PROJECTION],
+      value: [written],
     });
   });
 

@@ -15,7 +15,10 @@ import type { VersionTwoStages } from "../application/run/version-two-run.ts";
 import { repoPathOf } from "../domain/repository/repo-path-of.ts";
 import type { EngineId } from "../domain/rule-set/identifier-types.ts";
 import { absolutePathSchema } from "../infrastructure/content-files/absolute-path.ts";
-import { createChecksRunner } from "../infrastructure/engines/eslint/runner/checks-runner/checks-runner.ts";
+import {
+  createChecksRunnerPorts,
+  createRequestChecksRunner,
+} from "../infrastructure/engines/eslint/runner/checks-runner/checks-runner.ts";
 import { ESLINT_PROJECTED_KINDS } from "../infrastructure/engines/eslint/runner/embedded-runner/create-eslint-runner.ts";
 import {
   createEslintProjectionFiles,
@@ -157,21 +160,24 @@ const createEslintRunnerWithoutPeers = (request: {
     fileScope: "tracked",
     toolchain: loadEslintToolchain({ peers: ESLINT_PEERS_NOT_INSTALLED }),
     projectedKinds: ESLINT_PROJECTED_KINDS,
-    runnerOf: (toolchain) =>
-      createChecksRunner({
-        platform: {
-          fileText: SOURCE_FILES,
-          fileRemoval: createDefaultFileRemovalPort({}),
-          modules: createDefaultModuleLoaderPort({}),
-          path,
-          eslint: createEslintPort({
-            toolchain,
-            reusedRuleSources: createReusedRuleSourcesPort(ESLINT_PEERS_NOT_INSTALLED),
-          }),
-          moduleExtension: ".ts",
-        },
+    runnerOf: (toolchain) => {
+      const platform = {
+        fileText: SOURCE_FILES,
+        fileRemoval: createDefaultFileRemovalPort({}),
+        modules: createDefaultModuleLoaderPort({}),
+        path,
+        eslint: createEslintPort({
+          toolchain,
+          reusedRuleSources: createReusedRuleSourcesPort(ESLINT_PEERS_NOT_INSTALLED),
+        }),
+        moduleExtension: ".ts",
+      } as const;
+      return createRequestChecksRunner({
+        platform,
+        ports: createChecksRunnerPorts(platform),
         projectionFiles: request.projectionFiles,
-      }),
+      });
+    },
   });
 
 const createFixtureWalker = () =>
@@ -273,6 +279,7 @@ const runCheck = (request: { readonly eslint: ModuleLoad; readonly settings: str
           tree: { tracked: TRACKED, unchecked: [], declaredConfigRoots: [] },
           nestedRepositories: [],
           unmatchedExcludes: [],
+          fixtureFiles: [],
         },
       }),
     },

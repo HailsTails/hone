@@ -1,11 +1,11 @@
 import { assert, describe, expect, it } from "vitest";
 
-import type { ClauseChecks } from "../../language-layer/clause-checks.ts";
 import type { Check } from "../../language-layer/symptom-catalogue.ts";
 import { TOOL_RULE_SET } from "../../rule-set/clause-address.ts";
 import { createClauseAddress } from "../../rule-set/create-clause-address.ts";
 import { everyOk } from "../../settings/every-ok.ts";
 import type { ConsumerSelectionFile } from "../../settings/selection/selection-file.ts";
+import type { ClauseChecks } from "./clause-checks.ts";
 import { mapSelectionToVersionTwo, mapSelectionToConfinedPackages } from "./selection-mapping.ts";
 
 const createSelection = (
@@ -52,6 +52,7 @@ const EXPECTED_VERSION_TWO = {
     },
   ],
   forfeiture: "this-run",
+  forfeitureOverrides: [],
   reportOutput: "full",
   checkEditions: "pinned",
   eslintConfigLookup: { lookup: "detected" },
@@ -65,6 +66,7 @@ const EXPECTED_VERSION_TWO = {
         folders: [],
         integrationSuffixes: ["integration"],
       },
+      fixtures: ["fixtures", "__fixtures__", "test-fixtures"],
     },
     declared: [],
   },

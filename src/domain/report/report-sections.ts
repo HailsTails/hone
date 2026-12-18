@@ -10,10 +10,12 @@ export type RunVerdict = "pass" | "fail";
 
 const RUN_SECTION_ROLES: Readonly<Record<RunSectionName, RunSectionRole>> = {
   excluded: "informational",
+  fixtures: "informational",
   "nested-repositories": "informational",
   "not-adopted": "informational",
   "not-run": "informational",
   editions: "informational",
+  forfeitures: "informational",
   findings: "failing",
   answered: "informational",
   held: "informational",
@@ -36,10 +38,12 @@ const RUN_SECTION_ROLES: Readonly<Record<RunSectionName, RunSectionRole>> = {
 
 export const RUN_SECTION_NAMES: readonly RunSectionName[] = [
   "excluded",
+  "fixtures",
   "nested-repositories",
   "not-adopted",
   "not-run",
   "editions",
+  "forfeitures",
   "findings",
   "answered",
   "held",

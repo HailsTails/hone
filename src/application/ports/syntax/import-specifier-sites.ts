@@ -15,6 +15,6 @@ export type ImportSpecifierSite =
 export type ReadImportSpecifierSites = (request: {
   readonly file: RepoPath;
   readonly text: string;
-}) => readonly ImportSpecifierSite[];
+}) => Result<readonly ImportSpecifierSite[], LoadFailure>;
 
 export type LoadImportSpecifierSites = () => Promise<Result<ReadImportSpecifierSites, LoadFailure>>;

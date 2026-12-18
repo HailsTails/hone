@@ -77,7 +77,7 @@ const destinationOf = (request: {
     : { outcome: "ok", value: { from: from.value, to: to.value, text: request.file.text } };
 };
 
-const rewrittenOf = (request: {
+const mapDestinationToPlannedFile = (request: {
   readonly folder: RepoPath;
   readonly destination: Destination;
   readonly moved: ReadonlyMap<RepoPath, RepoPath>;
@@ -91,20 +91,23 @@ const rewrittenOf = (request: {
     folder: request.folder,
     moved: request.moved,
   });
-  return rewritten.outcome === "failed"
+  if (rewritten.outcome === "ok") {
+    return { outcome: "ok", value: { file: destination.to, text: rewritten.value } };
+  }
+  const { error } = rewritten;
+  return error.reason === "sites-unread"
     ? {
+        outcome: "failed",
+        error: { kind: "imports-unread", folder: request.folder, failure: error.failure },
+      }
+    : {
         outcome: "failed",
         error: {
           kind: "piece-folder-unsplittable",
           folder: request.folder,
-          split: {
-            fault: rewritten.error.reason,
-            file: destination.from,
-            line: rewritten.error.line,
-          },
+          split: { fault: error.reason, file: destination.from, line: error.line },
         },
-      }
-    : { outcome: "ok", value: { file: destination.to, text: rewritten.value } };
+      };
 };
 
 const firstFailureOf = <Value>(
@@ -158,7 +161,9 @@ const folderFilesOf = (request: {
   if (destinations.outcome === "failed") return destinations;
   const moved = new Map(destinations.value.map(({ from, to }) => [from, to]));
   return firstFailureOf(
-    destinations.value.map((destination) => rewrittenOf({ ...request, destination, moved })),
+    destinations.value.map((destination) =>
+      mapDestinationToPlannedFile({ ...request, destination, moved }),
+    ),
   );
 };
 

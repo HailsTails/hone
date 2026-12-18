@@ -7,11 +7,9 @@ import {
   defaultEslintToolchainPeers,
   type EslintToolchainModules,
   type EslintToolchainPeers,
-  eslintBoundaryFor,
   loadEslintToolchain,
   readInstalledReusedRules,
 } from "./eslint-toolchain.ts";
-import { reusedEslintRules } from "./reused-eslint-rules.ts";
 import type { ReusedRuleModules } from "./reused-rule-sources.ts";
 
 const DEVELOPMENT_PEERS: EslintToolchainPeers = defaultEslintToolchainPeers({
@@ -76,7 +74,9 @@ describe("loadEslintToolchain over the development install", () => {
 
   it("asks where eslint and the parser resolve, and never typescript, which the parser bounds, nor the plugin, which only reusing checks need", async () => {
     const locate = vi.fn<PackageLocationPort["locate"]>().mockReturnValue(REPOSITORY_LOCATION);
+
     await loadEslintToolchain({ peers: locatedBy(locate) });
+
     expect(locate.mock.calls).toEqual([
       [{ packageName: "eslint" }],
       [{ packageName: "@typescript-eslint/parser" }],
@@ -154,6 +154,7 @@ describe("loadEslintToolchain when a peer is missing, unsupported or shadowed", 
 
   it("names eslint as shadowed when it resolves from inside the core install, and never loads it", async () => {
     const eslint = vi.fn<EslintToolchainModules["eslint"]>();
+
     const eslintToolchain = loadEslintToolchain({
       peers: {
         location: {
@@ -177,6 +178,7 @@ describe("loadEslintToolchain when a peer is missing, unsupported or shadowed", 
         installRoot: INSTALL_ROOT,
       },
     });
+
     expect(eslint).not.toHaveBeenCalled();
   });
 });
@@ -186,7 +188,8 @@ describe("loadEslintToolchain when more than one peer is unavailable", () => {
     const locate = vi
       .fn<PackageLocationPort["locate"]>()
       .mockThrowOnce(ESLINT_UNRESOLVED)
-      .mockThrowOnce(PARSER_UNRESOLVED);
+      .mockThrowOnce(PARSER_UNRESOLVED)
+      .mockReturnValue(REPOSITORY_LOCATION);
     const eslintToolchain = loadEslintToolchain({ peers: locatedBy(locate) });
 
     await expect(eslintToolchain).resolves.toEqual({
@@ -202,7 +205,8 @@ describe("loadEslintToolchain when more than one peer is unavailable", () => {
       .mockReturnValueOnce({
         outcome: "ok",
         value: "/repo/tools/hone/node_modules/@typescript-eslint/parser/dist/index.js",
-      });
+      })
+      .mockReturnValue(REPOSITORY_LOCATION);
     const eslintToolchain = loadEslintToolchain({ peers: locatedBy(locate) });
 
     await expect(eslintToolchain).resolves.toEqual({
@@ -217,40 +221,13 @@ describe("loadEslintToolchain when more than one peer is unavailable", () => {
   });
 });
 
-describe("eslintBoundaryFor", () => {
-  it("chooses the ESLint 9 boundary for an ESLint 9 release", async () => {
-    const eslintBoundary = eslintBoundaryFor({ version: "9.39.5" });
-
-    await expect(eslintBoundary).resolves.toMatchObject({
-      outcome: "ok",
-      value: { nearestLookup: { flags: ["v10_config_lookup_from_file"] } },
-    });
-  });
-
-  it("chooses the ESLint 10 boundary for an ESLint 10 release", async () => {
-    const eslintBoundary = eslintBoundaryFor({ version: "10.15.0" });
-
-    await expect(eslintBoundary).resolves.toMatchObject({
-      outcome: "ok",
-      value: { nearestLookup: { flags: [] } },
-    });
-  });
-
-  it("fails naming the release of an ESLint major that has no boundary", async () => {
-    const eslintBoundary = eslintBoundaryFor({ version: "8.57.0" });
-
-    await expect(eslintBoundary).resolves.toEqual({
-      outcome: "failed",
-      error: "no ESLint boundary exists for ESLint 8.57.0",
-    });
-  });
-});
-
 describe("defaultEslintToolchainModules", () => {
-  it("reads ESLint's core rules from the module a projection imports them from", async () => {
-    const rules = await defaultEslintToolchainModules.eslintRules();
+  it("gives the installed TypeScript ESLint parser with its version", async () => {
+    const loading = defaultEslintToolchainModules.typescriptParser;
 
-    expect(rules).toBe(reusedEslintRules);
+    const parser = await loading();
+
+    expect(parser.version).toMatch(/^8\./);
   });
 });
 

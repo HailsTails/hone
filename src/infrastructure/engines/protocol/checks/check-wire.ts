@@ -1,11 +1,13 @@
 import { z } from "zod";
 
 import { isCheckAddressText } from "../../../../domain/language-layer/check-address-text.ts";
+import { SPECIFICS } from "../../../../domain/language-layer/specifics.ts";
 import { CONVENTION_KEYS } from "../../../../domain/settings/conventions.ts";
 import { editionSchema } from "../../../content-files/edition.ts";
 import { anchorKindSchema } from "../../../content-files/rule-sets/rule-set-reader.ts";
 import { engineIdSchema, ruleSetIdentitySchema } from "../../../hone-config-file/identifiers.ts";
 import { repoPathSchema } from "../../../hone-records-folder/repo-path.ts";
+import { checkScopeSchema } from "../../named-piece.ts";
 import { anchorSchema } from "../runner-module/anchor-schema.ts";
 import { reportedSpecificsSchema } from "../runner-module/reported-specifics-schema.ts";
 import { remedySchema } from "../runner-module/runner-result-schema.ts";
@@ -25,8 +27,10 @@ export const checkBindingSchema = z
     settings: z.json(),
     forms: z.record(z.string(), checkAddressSchema).optional(),
     conventions: z.array(z.enum(CONVENTION_KEYS)).optional(),
+    scope: checkScopeSchema.optional(),
     checkSettings: z.record(z.string(), z.json()),
     edition: editionSchema,
+    findingSpecificsFrom: z.partialRecord(z.enum(SPECIFICS), editionSchema).optional(),
   })
   .readonly();
 

@@ -11,6 +11,7 @@ import type { RecordsReader } from "../application/ports/records/records-reader.
 import type { SettingsSources, SettingsSourcesOf } from "../application/ports/settings-sources.ts";
 import type { NamedSettingsReading } from "../application/run/settings/read-settings.ts";
 import type { EngineStageRequest, VersionTwoStages } from "../application/run/version-two-run.ts";
+import { createRuleContent } from "../domain/language-layer/rule-content.ts";
 import type {
   Case,
   Check,
@@ -18,7 +19,6 @@ import type {
   Pointed,
   Principle,
   Recipe,
-  RecordKind,
   Rule,
   Symptom,
   SymptomCatalogue,
@@ -32,9 +32,7 @@ import { CHANGED_FILES_WITHOUT_BASE } from "../domain/repository/changed-files.t
 import { createCommit } from "../domain/repository/commit.ts";
 import { repoPathOf } from "../domain/repository/repo-path-of.ts";
 import type { ResolvedBase } from "../domain/repository/resolved-base.ts";
-import type { ClauseAddress } from "../domain/rule-set/clause-address-types.ts";
 import { TOOL_RULE_SET } from "../domain/rule-set/clause-address.ts";
-import { createClauseAddress } from "../domain/rule-set/create-clause-address.ts";
 import { createEdition } from "../domain/rule-set/create-edition.ts";
 import type { CheckBinding } from "../domain/runner/check-binding.ts";
 import { DEFAULT_CONVENTIONS } from "../domain/settings/conventions.ts";
@@ -271,7 +269,7 @@ const CLOCK_CHECK = {
   engines: [WALKER],
   forms: [],
   findingSpecifics: [],
-} satisfies Omit<Check, "clause">;
+} satisfies Check;
 
 const TEST_BODY_CHECK = {
   name: "test-body",
@@ -280,7 +278,7 @@ const TEST_BODY_CHECK = {
   engines: [WALKER],
   forms: ["branching-with-if"],
   findingSpecifics: [],
-} satisfies Omit<Check, "clause">;
+} satisfies Check;
 
 const CAST_CHECK = {
   name: "cast-expressions",
@@ -289,13 +287,9 @@ const CAST_CHECK = {
   engines: [ESLINT_ENGINE],
   forms: [],
   findingSpecifics: [],
-} satisfies Omit<Check, "clause">;
+} satisfies Check;
 
-const createReportCatalogue = (addresses: {
-  readonly clockSources: ClauseAddress;
-  readonly testBodyLogic: ClauseAddress;
-  readonly castExpressions: ClauseAddress;
-}): SymptomCatalogue => ({
+const createReportCatalogue = (): SymptomCatalogue => ({
   principles: [TESTS_ARE_OURS, AT_A_BOUNDARY, ONE_PLACE_DECIDES, NO_HIDDEN_EFFECTS],
   rules: [
     PORTS_DECLARED_INSIDE,
@@ -308,36 +302,8 @@ const createReportCatalogue = (addresses: {
   recipes: [WORLD_VALUES_THROUGH_A_PORT, ASSERT_TO_NARROW, IT_EACH_OVER_TYPED_ROWS],
   recordKinds: [AUTHORISED_LOCATION_KIND, DEBT_KIND],
   symptoms: [DATE_USED_DIRECTLY, BRANCH_IN_A_TEST, CLAIMED_TYPE],
-  clauses: [
-    {
-      clause: addresses.clockSources,
-      sight: {
-        kind: "one-symptom",
-        symptom: { ruleSet: TOOL_RULE_SET, name: "date-used-directly" },
-      },
-    },
-    {
-      clause: addresses.testBodyLogic,
-      sight: {
-        kind: "symptom-by-form",
-        forms: [
-          {
-            form: "branching-with-if",
-            symptom: { ruleSet: TOOL_RULE_SET, name: "branch-in-a-test" },
-          },
-        ],
-      },
-    },
-    {
-      clause: addresses.castExpressions,
-      sight: { kind: "one-symptom", symptom: { ruleSet: TOOL_RULE_SET, name: "claimed-type" } },
-    },
-  ],
-  checks: [
-    { ...CLOCK_CHECK, clause: addresses.clockSources },
-    { ...TEST_BODY_CHECK, clause: addresses.testBodyLogic },
-    { ...CAST_CHECK, clause: addresses.castExpressions },
-  ],
+  reviewOnlyChecks: [],
+  checks: [CLOCK_CHECK, TEST_BODY_CHECK, CAST_CHECK],
   namedBans: [{ outsideDependency: "lodash" }],
 });
 
@@ -420,20 +386,16 @@ const SETTINGS: NamedSettingsReading = {
   eslintProjectionKind: "mjs",
   target: undefined,
   conventions: DEFAULT_CONVENTIONS,
+  content: createRuleContent<Check>({ catalogues: [] }),
   notes: [],
 };
-
-const REPORT_CLAUSES = [
-  "CD-17#clock-sources",
-  "CD-27#test-body-logic",
-  "CD-2#cast-expressions",
-] as const;
 
 describe("mapEngineStageToEnginesRequest", () => {
   it("hands the engines the stage's checks, with their symptoms' titles, and the files its records answer, alongside the ports and locations", () => {
     const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
     assert(roots.outcome === "ok");
     const [repoRoot, installRoot] = roots.value;
+    const clockFile = repoPathOf("src/clock.ts");
     const stage = {
       settings: SETTINGS,
       records: {
@@ -444,7 +406,7 @@ describe("mapEngineStageToEnginesRequest", () => {
               kind: "debt",
               symptom: CLAIMED_TYPE,
               reach: WHOLE_SYMPTOM,
-              file: repoPathOf("src/clock.ts"),
+              file: clockFile,
               holding: { held: "stated" },
             },
           },
@@ -484,19 +446,14 @@ describe("mapEngineStageToEnginesRequest", () => {
       path: ports.path,
       modules: ports.modules,
       engine: ports.namedEngine,
-      answered: [
-        { ruleSet: TOOL_RULE_SET, symptom: "claimed-type", file: repoPathOf("src/clock.ts") },
-      ],
+      answered: [{ ruleSet: TOOL_RULE_SET, symptom: "claimed-type", file: clockFile }],
     });
   });
 });
 
 describe("createCatalogueStages", () => {
   it("reads the settings through the settings sources it is handed, with only the file, path, directory and settings ports", () => {
-    const addresses = everyOk({ entries: REPORT_CLAUSES, resolve: createClauseAddress });
-    assert(addresses.outcome === "ok");
-    const [clockSources, testBodyLogic, castExpressions] = addresses.value;
-    const catalogue = createReportCatalogue({ clockSources, testBodyLogic, castExpressions });
+    const catalogue = createReportCatalogue();
     const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
     assert(roots.outcome === "ok");
     const [repoRoot, installRoot] = roots.value;
@@ -555,13 +512,11 @@ describe("createVersionTwoStages", () => {
     const [repoRoot, installRoot] = roots.value;
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
+    const check = { name: "clock-sources", symptom: DATE_USED_DIRECTLY, engines: [WALKER] };
+    const toolFailed = { kind: "tool-failed", detail: "stopped" } as const;
     const run = vi.fn<LoadedEngine["run"]>().mockResolvedValue({
       outcome: "failed",
-      error: {
-        kind: "runner-failed",
-        mechanism: "walker",
-        failure: { kind: "tool-failed", detail: "stopped" },
-      },
+      error: { kind: "runner-failed", mechanism: "walker", failure: toolFailed },
     });
     const load = vi.fn<NamedEnginePort["load"]>().mockResolvedValue({
       outcome: "ok",
@@ -582,23 +537,22 @@ describe("createVersionTwoStages", () => {
       records: { records: [] },
       tree: { tracked: [repoPathOf("src/clock.ts")], unchecked: [], declaredConfigRoots: [] },
       readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
-      checks: [{ name: "clock-sources", symptom: DATE_USED_DIRECTLY, engines: [WALKER] }],
+      checks: [check],
     });
+    const [[handed], ...otherRuns] = run.mock.calls;
 
-    expect(outcome).toEqual({
-      outcome: "failed",
-      error: {
-        context: "engines",
-        failure: {
-          kind: "engine-failed",
-          engine: "walker",
-          failure: { kind: "tool-failed", detail: "stopped" },
+    expect({ outcome, otherRuns, checks: handed.checks, files: handed.files }).toEqual({
+      outcome: {
+        outcome: "failed",
+        error: {
+          context: "engines",
+          failure: { kind: "engine-failed", engine: "walker", failure: toolFailed },
         },
       },
+      otherRuns: [],
+      checks: [check],
+      files: ["src/clock.ts"],
     });
-    expect(run.mock.calls).toMatchObject([
-      [{ checks: [{ name: "clock-sources" }], files: ["src/clock.ts"] }],
-    ]);
   });
 
   it("fails as a catalogue not read, absent, when the install holds nothing", () => {
@@ -622,10 +576,7 @@ describe("createVersionTwoStages", () => {
   });
 
   it("fails as config absent when the repository holds no hone.config.json", () => {
-    const addresses = everyOk({ entries: REPORT_CLAUSES, resolve: createClauseAddress });
-    assert(addresses.outcome === "ok");
-    const [clockSources, testBodyLogic, castExpressions] = addresses.value;
-    const catalogue = createReportCatalogue({ clockSources, testBodyLogic, castExpressions });
+    const catalogue = createReportCatalogue();
     const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
     assert(roots.outcome === "ok");
     const [repoRoot, installRoot] = roots.value;
@@ -641,10 +592,7 @@ describe("createVersionTwoStages", () => {
   });
 
   it("reads the settings through the settings sources it is handed, over the repository and install", () => {
-    const addresses = everyOk({ entries: REPORT_CLAUSES, resolve: createClauseAddress });
-    assert(addresses.outcome === "ok");
-    const [clockSources, testBodyLogic, castExpressions] = addresses.value;
-    const catalogue = createReportCatalogue({ clockSources, testBodyLogic, castExpressions });
+    const catalogue = createReportCatalogue();
     const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
     assert(roots.outcome === "ok");
     const [repoRoot, installRoot] = roots.value;
@@ -684,10 +632,10 @@ describe("createVersionTwoStages", () => {
   });
 
   it("judges the records through the records reader it is handed", () => {
-    const addresses = everyOk({ entries: REPORT_CLAUSES, resolve: createClauseAddress });
-    assert(addresses.outcome === "ok");
-    const [clockSources, testBodyLogic, castExpressions] = addresses.value;
-    const catalogue = createReportCatalogue({ clockSources, testBodyLogic, castExpressions });
+    const catalogue = createReportCatalogue();
+    const content = createRuleContent({
+      catalogues: [{ ruleSet: TOOL_RULE_SET, catalogue }],
+    });
     const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
     assert(roots.outcome === "ok");
     const [repoRoot, installRoot] = roots.value;
@@ -709,27 +657,27 @@ describe("createVersionTwoStages", () => {
     });
     const reads = stages.reads({ base: { measured: "no", base: { state: "not-given" } } });
 
-    stages.records({ catalogue, recordsAtBase: reads.records });
+    stages.records({ content, recordsAtBase: reads.records });
 
     expect(recordsReadingOf).toHaveBeenCalledExactlyOnceWith({
       documents: [],
-      catalogue,
+      content,
       base: { measured: "no", base: { state: "not-given" } },
     });
   });
 
   it("reads no records, and says no base revision was given, when the repository holds no hone-records folder and none was passed", () => {
-    const addresses = everyOk({ entries: REPORT_CLAUSES, resolve: createClauseAddress });
-    assert(addresses.outcome === "ok");
-    const [clockSources, testBodyLogic, castExpressions] = addresses.value;
-    const catalogue = createReportCatalogue({ clockSources, testBodyLogic, castExpressions });
+    const catalogue = createReportCatalogue();
+    const content = createRuleContent({
+      catalogues: [{ ruleSet: TOOL_RULE_SET, catalogue }],
+    });
     const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
     assert(roots.outcome === "ok");
     const [repoRoot, installRoot] = roots.value;
     const stages = createStages({ git: GIT_LISTING_NOTHING, repoRoot, installRoot });
     const reads = stages.reads({ base: { measured: "no", base: { state: "not-given" } } });
 
-    const records = stages.records({ catalogue, recordsAtBase: reads.records });
+    const records = stages.records({ content, recordsAtBase: reads.records });
 
     expect(records).toEqual({
       outcome: "ok",
@@ -743,10 +691,10 @@ describe("createVersionTwoStages", () => {
   });
 
   it("reads the records at the commit the base names for its records", () => {
-    const addresses = everyOk({ entries: REPORT_CLAUSES, resolve: createClauseAddress });
-    assert(addresses.outcome === "ok");
-    const [clockSources, testBodyLogic, castExpressions] = addresses.value;
-    const catalogue = createReportCatalogue({ clockSources, testBodyLogic, castExpressions });
+    const catalogue = createReportCatalogue();
+    const content = createRuleContent({
+      catalogues: [{ ruleSet: TOOL_RULE_SET, catalogue }],
+    });
     const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
     assert(roots.outcome === "ok");
     const [repoRoot, installRoot] = roots.value;
@@ -767,7 +715,7 @@ describe("createVersionTwoStages", () => {
 
     const reads = stages.reads({ base });
 
-    const records = stages.records({ catalogue, recordsAtBase: reads.records });
+    const records = stages.records({ content, recordsAtBase: reads.records });
 
     expect({ records, pathsAt: pathsAt.mock.calls }).toEqual({
       records: {
@@ -805,6 +753,35 @@ describe("createVersionTwoStages", () => {
     });
   });
 
+  it("holds a file in a declared fixture folder unchecked, out of the files the engines are given", () => {
+    const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
+    assert(roots.outcome === "ok");
+    const [repoRoot, installRoot] = roots.value;
+    const orderFixture = repoPathOf("src/testdata/order.ts");
+    const listing = createGitListing({
+      tracked: vi.fn<GitPort["trackedPaths"]>().mockReturnValue({
+        outcome: "ok",
+        value: [orderFixture],
+      }),
+    });
+    const settings: NamedSettingsReading = {
+      ...SETTINGS,
+      conventions: { ...DEFAULT_CONVENTIONS, fixtures: ["testdata"] },
+    };
+
+    const tree = createStages({ git: listing, repoRoot, installRoot }).tree({ settings });
+
+    expect(tree).toEqual({
+      outcome: "ok",
+      value: {
+        tree: { tracked: [], unchecked: [orderFixture], declaredConfigRoots: [] },
+        unmatchedExcludes: [],
+        nestedRepositories: [],
+        fixtureFiles: [],
+      },
+    });
+  });
+
   it("reads the landing of a debt pair through git at the commit the base measures changes from", async () => {
     const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
     assert(roots.outcome === "ok");
@@ -832,7 +809,9 @@ describe("createVersionTwoStages", () => {
 
     const landing = await reads.landing({ pairs: [pair], bindings: [], checks: [] });
 
-    expect({ landing, asked: vi.mocked(git.textInBase).mock.calls }).toEqual({
+    const asked = vi.mocked(git.textInBase).mock.calls;
+
+    expect({ landing, asked }).toEqual({
       landing: [],
       asked: [
         [{ repoRoot, commit: "ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e", file: "src/basket.ts" }],
@@ -853,14 +832,11 @@ describe("createVersionTwoStages", () => {
       target: "refs/remotes/origin/HEAD",
     };
     const git = createGitListing({ tracked: vi.fn<GitPort["trackedPaths"]>() });
+    const cart = repoPathOf("src/cart.ts");
+    const basket = repoPathOf("src/basket.ts");
     vi.mocked(git.renamedSince).mockReturnValue({
       outcome: "ok",
-      value: new Map([
-        [
-          repoPathOf("src/cart.ts"),
-          { basePath: repoPathOf("src/basket.ts"), content: "unchanged" },
-        ],
-      ]),
+      value: new Map([[cart, { basePath: basket, content: "unchanged" }]]),
     });
     const stages = createStages({ git, repoRoot, installRoot });
     const reads = stages.reads({ base });
@@ -869,12 +845,7 @@ describe("createVersionTwoStages", () => {
 
     expect(renamed).toEqual({
       measured: "yes",
-      renamed: new Map([
-        [
-          repoPathOf("src/cart.ts"),
-          { basePath: repoPathOf("src/basket.ts"), content: "unchanged" },
-        ],
-      ]),
+      renamed: new Map([[cart, { basePath: basket, content: "unchanged" }]]),
     });
     expect(git.renamedSince).toHaveBeenCalledExactlyOnceWith({
       repoRoot,
@@ -912,8 +883,10 @@ describe("createVersionTwoStages", () => {
       comparability: reads.comparability,
     });
 
+    const changedSinceCalls = vi.mocked(git.changedSince).mock.calls;
+
     expect(touched).toEqual({ measured: "yes", paths: new Set() });
-    expect(vi.mocked(git.changedSince).mock.calls).toEqual([]);
+    expect(changedSinceCalls).toEqual([]);
   });
 
   it("measures the files changed since the base revision when a record is debt", () => {
@@ -929,7 +902,8 @@ describe("createVersionTwoStages", () => {
       target: "refs/remotes/origin/HEAD",
     };
     const git = createGitListing({ tracked: vi.fn<GitPort["trackedPaths"]>() });
-    vi.mocked(git.changedSince).mockReturnValue({ outcome: "ok", value: [repoPathOf("src/a.ts")] });
+    const changedFile = repoPathOf("src/a.ts");
+    vi.mocked(git.changedSince).mockReturnValue({ outcome: "ok", value: [changedFile] });
     vi.mocked(git.textInBase).mockReturnValue({
       outcome: "ok",
       value: { presence: "present-in-base", text: "{}" },
@@ -942,7 +916,7 @@ describe("createVersionTwoStages", () => {
             kind: "debt",
             symptom: { ruleSet: TOOL_RULE_SET, name: "claimed-type" },
             reach: WHOLE_SYMPTOM,
-            file: repoPathOf("src/a.ts"),
+            file: changedFile,
             holding: { held: "stated" },
           },
         },
@@ -964,7 +938,7 @@ describe("createVersionTwoStages", () => {
 
     expect(touched).toEqual({
       measured: "yes",
-      paths: new Set([repoPathOf("src/a.ts")]),
+      paths: new Set([changedFile]),
     });
   });
 
@@ -981,7 +955,8 @@ describe("createVersionTwoStages", () => {
       target: "refs/remotes/origin/HEAD",
     };
     const git = createGitListing({ tracked: vi.fn<GitPort["trackedPaths"]>() });
-    vi.mocked(git.changedSince).mockReturnValue({ outcome: "ok", value: [repoPathOf("src/a.ts")] });
+    const changedFile = repoPathOf("src/a.ts");
+    vi.mocked(git.changedSince).mockReturnValue({ outcome: "ok", value: [changedFile] });
     vi.mocked(git.textInBase).mockReturnValue({
       outcome: "ok",
       value: { presence: "absent-from-base" },
@@ -994,7 +969,7 @@ describe("createVersionTwoStages", () => {
             kind: "debt",
             symptom: { ruleSet: TOOL_RULE_SET, name: "claimed-type" },
             reach: WHOLE_SYMPTOM,
-            file: repoPathOf("src/a.ts"),
+            file: changedFile,
             holding: { held: "stated" },
           },
         },

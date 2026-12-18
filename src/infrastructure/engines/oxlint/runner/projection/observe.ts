@@ -11,9 +11,11 @@ import type {
 } from "../../../../../domain/runner/check-observations.ts";
 import type { RunnerFailure } from "../../../../../domain/runner/runner-failure.ts";
 import { createDefaultPathPort } from "../../../../node/path-port.ts";
+import { mapFileToCheckReach } from "../../../protocol/check-scope/source-scope.ts";
 import { mapToShortRuleId } from "../selected-rule.ts";
 import type {
   ConfiguredOxlintResult,
+  OxlintOverride,
   runConfiguredOxlint,
 } from "../toolchain/configured-oxlint.ts";
 import {
@@ -30,15 +32,25 @@ const path = createDefaultPathPort({});
 
 type ScopeState = "current" | "missing" | "out-of-date" | "not-included" | "unconfigured";
 
-export type ScopeObservation = {
-  readonly state: ScopeState;
+export type ScopeOverriding = { readonly config: RepoPath; readonly override: OxlintOverride };
+
+type ObservedScope = {
   readonly file: RepoPath;
   readonly hits: readonly CheckHit[];
   readonly measured: readonly CheckMeasurement[];
   readonly nativeExceptions: readonly CheckNativeException[];
 };
 
-type ScopeRequest = Pick<NamedEngineRunRequest, "repoRoot"> & {
+type EmptyState = Exclude<ScopeState, "not-included">;
+
+export type ScopeObservation =
+  | (ObservedScope & { readonly state: EmptyState })
+  | (ObservedScope & {
+      readonly state: "not-included";
+      readonly overriding: ScopeOverriding | undefined;
+    });
+
+type ScopeRequest = Pick<NamedEngineRunRequest, "repoRoot" | "testFiles"> & {
   readonly scope: PlannedProjection;
   readonly rules: readonly ProjectionRule[];
   readonly fileText: Pick<FileTextPort, "read" | "exists">;
@@ -47,9 +59,9 @@ type ScopeRequest = Pick<NamedEngineRunRequest, "repoRoot"> & {
   readonly configured: typeof runConfiguredOxlint;
 };
 
-const emptyObservation = (
+const createEmptyObservation = (
   request: ScopeRequest,
-  state: ScopeState,
+  state: EmptyState,
 ): Result<ScopeObservation, RunnerFailure> => ({
   outcome: "ok",
   value: { state, file: request.scope.file, hits: [], measured: [], nativeExceptions: [] },
@@ -77,12 +89,55 @@ const readSource = (
         value: {
           file: request.file,
           fileName:
-            request.scope.folder === ""
+            request.scope.directory === undefined
               ? request.file
-              : request.file.slice(request.scope.folder.length + 1),
+              : request.file.slice(request.scope.directory.length + 1),
           source: read.value,
         },
       };
+};
+
+const mapFileToReachedRules = (request: {
+  readonly rules: readonly ProjectionRule[];
+  readonly file: RepoPath;
+  readonly testFiles: ScopeRequest["testFiles"];
+}): readonly ProjectionRule[] =>
+  request.rules.filter(
+    ({ binding }) =>
+      mapFileToCheckReach({
+        file: request.file,
+        testFiles: request.testFiles,
+        scope: binding.scope,
+      }) === "reached",
+  );
+
+type SourceObservations = {
+  readonly measured: readonly CheckMeasurement[];
+  readonly exceptions: readonly CheckNativeException[];
+};
+
+const createSourceObservations = (request: {
+  readonly sources: readonly ScopeSource[];
+  readonly linted: ReadonlySet<string>;
+  readonly suppressions: SuppressionCounts;
+  readonly location: RepoPath;
+  readonly reachedRules: (file: RepoPath) => readonly ProjectionRule[];
+}): SourceObservations => {
+  const measured: CheckMeasurement[] = [];
+  const exceptions: CheckNativeException[] = [];
+  request.sources.forEach(({ file, fileName }) => {
+    const included = request.linted.has(fileName);
+    const counts = request.suppressions[fileName];
+    request.reachedRules(file).forEach(({ binding, rule }) => {
+      const check = binding.address;
+      const suppressionKey = mapToShortRuleId(rule.id);
+      if (!included) exceptions.push({ kind: "ignore", file, check });
+      else if ((counts?.[suppressionKey]?.count ?? 0) > 0) {
+        exceptions.push({ kind: "suppression-entry", file, check, location: request.location });
+      } else measured.push({ file, check });
+    });
+  });
+  return { measured, exceptions };
 };
 
 const mapScopeObservations = (
@@ -95,10 +150,8 @@ const mapScopeObservations = (
 ): Result<ScopeObservation, RunnerFailure> => {
   const { scope, rules, sources, observed } = request;
   const linted = new Set(observed.linted);
-  const checks = rules.map(({ binding, rule }) => ({
-    check: binding.address,
-    suppressionKey: mapToShortRuleId(rule.id),
-  }));
+  const reachedRules = (file: RepoPath): readonly ProjectionRule[] =>
+    mapFileToReachedRules({ rules, file, testFiles: request.testFiles });
   const byRule = Map.groupBy(rules, ({ rule }) => rule.id);
   const byFileName = new Map(sources.map((source) => [source.fileName, source.file]));
   const disables: { file: RepoPath; line: number; text: string }[] = [];
@@ -117,17 +170,12 @@ const mapScopeObservations = (
       },
     };
   }
-  const measured: CheckMeasurement[] = [];
-  const exceptions: CheckNativeException[] = [];
-  sources.forEach(({ file, fileName }) => {
-    const included = linted.has(fileName);
-    const counts = request.suppressions[fileName];
-    checks.forEach(({ check, suppressionKey }) => {
-      if (!included) exceptions.push({ kind: "ignore", file, check });
-      else if ((counts?.[suppressionKey]?.count ?? 0) > 0) {
-        exceptions.push({ kind: "suppression-entry", file, check, location: request.location });
-      } else measured.push({ file, check });
-    });
+  const { measured, exceptions } = createSourceObservations({
+    sources,
+    linted,
+    suppressions: request.suppressions,
+    location: request.location,
+    reachedRules,
   });
   return {
     outcome: "ok",
@@ -137,17 +185,20 @@ const mapScopeObservations = (
       hits: observed.sites.flatMap(({ rule, index, line, column }) => {
         const { file, source } = sources[index];
         const snippet = source.split(/\r\n|[\n\r\u2028\u2029]/u)[line - 1]?.trim() ?? "";
-        return (byRule.get(rule) ?? []).map(({ binding }) => ({
-          check: binding.address,
-          file,
-          anchor: { line, column },
-          snippet,
-        }));
+        const reached = new Set(reachedRules(file));
+        return (byRule.get(rule) ?? [])
+          .filter((entry) => reached.has(entry))
+          .map(({ binding }) => ({
+            check: binding.address,
+            file,
+            anchor: { line, column },
+            snippet,
+          }));
       }),
       measured,
       nativeExceptions: [
         ...disables.flatMap(({ file, line, text }) =>
-          mapDisabledChecks({ file, line, text, rules }),
+          mapDisabledChecks({ file, line, text, rules: reachedRules(file) }),
         ),
         ...exceptions,
       ],
@@ -167,7 +218,7 @@ const observeIncluded = (
   if (read.outcome === "failed") return read;
   const toolchain = request.resolveCli();
   if (toolchain.outcome === "failed") return toolchain;
-  const folder = path.join({ segments: [request.repoRoot, scope.folder] });
+  const folder = path.join({ segments: [request.repoRoot, scope.directory ?? ""] });
   if (!isAbsolutePath(folder)) {
     return {
       outcome: "failed",
@@ -185,8 +236,24 @@ const observeIncluded = (
     sources: read.value,
   });
   if (observed.outcome === "failed") return observed;
-  if (observed.value.state === "not-included") return emptyObservation(request, "not-included");
-  const location = createScopeFilePath(scope.folder, OXLINT_SUPPRESSIONS);
+  if (observed.value.state === "not-included") {
+    const { overriding } = observed.value;
+    return {
+      outcome: "ok",
+      value: {
+        state: "not-included",
+        file: scope.file,
+        hits: [],
+        measured: [],
+        nativeExceptions: [],
+        overriding:
+          overriding === undefined ? undefined : { config: request.config, override: overriding },
+      },
+    };
+  }
+  const suppressionsFile = createScopeFilePath(scope.directory, OXLINT_SUPPRESSIONS);
+  if (suppressionsFile.outcome === "failed") return suppressionsFile;
+  const location = suppressionsFile.value;
   const suppressions = readSuppressions({ ...request, location, linted: observed.value.linted });
   if (suppressions.outcome === "failed") return suppressions;
   return mapScopeObservations({
@@ -202,12 +269,13 @@ export const observeProjection = (
   request: ScopeRequest,
 ): Result<ScopeObservation, RunnerFailure> => {
   const { scope } = request;
-  if (scope.config === undefined) return emptyObservation(request, "unconfigured");
+  if (scope.config === undefined) return createEmptyObservation(request, "unconfigured");
   const projection = request.fileText.read({
     path: path.join({ segments: [request.repoRoot, scope.file] }),
   });
-  if (projection.outcome === "failed") return emptyObservation(request, "missing");
-  if (projection.value !== scope.generated.text) return emptyObservation(request, "out-of-date");
-  if (scope.files.length === 0) return emptyObservation(request, "current");
+  if (projection.outcome === "failed") return createEmptyObservation(request, "missing");
+  if (projection.value !== scope.generated.text)
+    return createEmptyObservation(request, "out-of-date");
+  if (scope.files.length === 0) return createEmptyObservation(request, "current");
   return observeIncluded({ ...request, config: scope.config });
 };

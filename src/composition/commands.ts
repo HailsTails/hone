@@ -13,6 +13,7 @@ import type {
 } from "../application/ports/command/command-arguments.ts";
 import type { RepositoryLocated } from "../application/ports/command/repository-located.ts";
 import type { RecordsSplit } from "../application/ports/records/exception-repository.ts";
+import { mapAuthoriseOutcomeToRecordsChange } from "../application/records/authorise-records-change.ts";
 import type { IncreasedTotal } from "../domain/records/answering/check-totals.ts";
 import type { DebtOutcome } from "../domain/records/debt/debt-effects.ts";
 import {
@@ -45,12 +46,8 @@ import {
   createUpgradeRemedy,
 } from "../infrastructure/command-line/arguments/tool-invocations.ts";
 import { mapEntryToInstallRoot } from "../infrastructure/command-line/installation/install-root.ts";
+import { projectCommandOutcome } from "../infrastructure/command-line/outcomes/command-outcome.ts";
 import {
-  type CommandOutcome,
-  projectCommandOutcome,
-} from "../infrastructure/command-line/outcomes/command-outcome.ts";
-import {
-  mapLinesToOutcome,
   mapRecordCommandToOutcome,
   splitRecordsCommandOutcome,
 } from "../infrastructure/command-line/outcomes/record-command-outcomes.ts";
@@ -75,7 +72,7 @@ import { versionTwoProjectedOf } from "../operations/project/version-two-project
 import {
   type PrunedDebtRun,
   type VersionTwoRecordInput,
-  versionTwoAuthoriseOf,
+  runVersionTwoAuthorise,
   runVersionTwoPruneDebt,
   runVersionTwoRecordDebt,
 } from "../operations/version-two-record-commands.ts";
@@ -97,7 +94,7 @@ import {
 import { createWrittenRepoPath } from "./written-repo-path.ts";
 
 export type VersionTwoRecordPorts = VersionTwoRepositoryPorts &
-  Pick<ToolPorts, "fileRemoval" | "recordsReader" | "recordsEditor">;
+  Pick<ToolPorts, "fileRemoval" | "recordsFolder" | "recordsReader" | "recordsEditor">;
 
 type AuthoriseParsed = {
   readonly repo: string;
@@ -117,6 +114,12 @@ type RecordedDebt = {
 };
 
 type PrunedAndProjected = PrunedDebtRun & {
+  readonly projectCommand: string;
+  readonly projection: ProjectionStep;
+};
+
+type AuthorisedAndProjected = {
+  readonly authorised: AuthoriseOutcome;
   readonly projectCommand: string;
   readonly projection: ProjectionStep;
 };
@@ -149,7 +152,9 @@ const createRecordInput = (request: {
         git,
         gitTree: ports.gitTree,
         directory: ports.directory,
+        path,
         repoRoot: located.repoRoot,
+        installRoot: located.installRoot,
         catalogue,
       }),
     recordsStoreOf: ({ repoRoot }) =>
@@ -160,6 +165,7 @@ const createRecordInput = (request: {
         directory: ports.directory,
         repoRoot,
       }),
+    recordsFolder: ports.recordsFolder,
     recordsReader: ports.recordsReader,
     recordsEditor: ports.recordsEditor,
   };
@@ -435,9 +441,13 @@ export const VERSION_TWO_PRUNE_DEBT: ToolCommand<
     }),
 };
 
-export const AUTHORISE: ToolCommand<AuthoriseParsed, AuthoriseOutcome, VersionTwoRecordPorts> = {
+export const AUTHORISE: ToolCommand<
+  AuthoriseParsed,
+  AuthorisedAndProjected,
+  VersionTwoRecordPorts
+> = {
   parse: parseAuthorise,
-  run: ({ command, ports, parsed }) => {
+  run: async ({ command, ports, parsed }) => {
     const located = createRepositoryLocated({
       path: ports.path,
       moduleUrl: command.moduleUrl,
@@ -445,30 +455,55 @@ export const AUTHORISE: ToolCommand<AuthoriseParsed, AuthoriseOutcome, VersionTw
       entry: "command",
     });
     if (located.outcome === "failed") {
-      return Promise.resolve(loadFailed({ failure: located.error }));
+      return loadFailed({ failure: located.error });
     }
-    const authorised = versionTwoAuthoriseOf({
-      ...createRecordInput({
-        ports,
-        command,
-        located: located.value,
-        options: { baseRevision: undefined, target: undefined },
-      }),
+    const input = createRecordInput({
+      ports,
+      command,
+      located: located.value,
+      options: { baseRevision: undefined, target: undefined },
+    });
+    const authorised = runVersionTwoAuthorise({
+      ...input,
       intent: parsed.intent,
       authorising: parsed.authorising,
     });
-    return Promise.resolve(
-      authorised.outcome === "failed"
-        ? createCommandRunFailure({ failure: authorised.error })
-        : authorised,
-    );
+    if (authorised.outcome === "failed") {
+      return createCommandRunFailure({ failure: authorised.error });
+    }
+    const projection = await projectAfterRecords({
+      stages: input.stages,
+      fileText: ports.fileText,
+      fileRemoval: ports.fileRemoval,
+      path: ports.path,
+      repoRoot: input.repoRoot,
+      change: mapAuthoriseOutcomeToRecordsChange(authorised.value),
+    });
+    return {
+      outcome: "ok",
+      value: {
+        authorised: authorised.value,
+        projectCommand: createRepositoryCommand({
+          ...createRemedyLocation({
+            path: ports.path,
+            repo: parsed.repo,
+            invocation: command.remedyInvocation,
+          }),
+          subcommand: "project",
+        }),
+        projection,
+      },
+    };
   },
-  print: ({ parsed, produced }) =>
-    mapLinesToOutcome({
+  print: ({ command, ports, parsed, produced }) =>
+    mapRecordCommandToOutcome({
       lines: mapAuthoriseOutcomeToLines({
         address: ownedNameText(parsed.authorising.answers),
         file: parsed.authorising.file,
-        outcome: produced,
+        outcome: produced.authorised,
       }),
+      projection: produced.projection,
+      projectCommand: produced.projectCommand,
+      upgradeCommand: mapCommandToUpgradeRemedy({ command, ports }),
     }),
 };

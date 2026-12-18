@@ -1,10 +1,10 @@
 import { failureDetailOf } from "../../../domain/failure-detail.ts";
+import type { UpgradeCatalogue } from "../../../domain/records/upgrade/version-one-clauses.ts";
 import { runVerdictOf } from "../../../domain/report/report-sections.ts";
 import type { AbsolutePath } from "../../../domain/repository/absolute-path-types.ts";
 import { isAbsolutePath } from "../../../domain/repository/absolute-path.ts";
 import type { RepoPath } from "../../../domain/repository/repo-path-types.ts";
 import type { Result } from "../../../domain/result.ts";
-import type { RuleSetCatalogue } from "../../../domain/settings/check-choices.ts";
 import type { SettingsFileFormat } from "../../ports/settings/settings-file-format.ts";
 import type { ProofEffects } from "../../ports/upgrade/proof-effect.ts";
 import type {
@@ -63,7 +63,7 @@ export type UpgradeProofRequest = {
   readonly recordCommands: RecordCommands;
   readonly reading: VersionOneReading;
   readonly versionOneFiles: VersionOneFiles;
-  readonly catalogues: readonly RuleSetCatalogue[];
+  readonly catalogues: readonly UpgradeCatalogue[];
   readonly repoRoot: AbsolutePath;
   readonly trackedPaths: readonly RepoPath[];
   readonly projectionFilesOf: ProjectionFilesOf;
@@ -287,45 +287,58 @@ const runVersionTwoCheck = async (
   }
 };
 
-const mapCheckToRefusal = (request: {
+type CheckVerdict =
+  | { readonly verdict: "passes" }
+  | { readonly verdict: "refused"; readonly refusal: ProofRefusal };
+
+const mapCheckToVerdict = (request: {
   readonly checked: Result<ProofCheck, ProofRunFailure>;
-}): ProofRefusal | undefined => {
+}): CheckVerdict => {
   const { checked } = request;
   if (checked.outcome === "failed") {
     return {
-      kind: "version-two-run-failed",
-      failure: checked.error,
-      unrestored: [],
-      removedByVersionOne: [],
+      verdict: "refused",
+      refusal: {
+        kind: "version-two-run-failed",
+        failure: checked.error,
+        unrestored: [],
+        removedByVersionOne: [],
+      },
     };
   }
   const { report, failing } = checked.value;
   if (report.misnamed.length > 0) {
     return {
-      kind: "directives-name-no-check",
-      directives: report.misnamed,
-      unrestored: [],
-      removedByVersionOne: [],
+      verdict: "refused",
+      refusal: {
+        kind: "directives-name-no-check",
+        directives: report.misnamed,
+        unrestored: [],
+        removedByVersionOne: [],
+      },
     };
   }
   return runVerdictOf({ report }) === "fail"
-    ? { kind: "check-failed", failing, unrestored: [], removedByVersionOne: [] }
-    : undefined;
+    ? {
+        verdict: "refused",
+        refusal: { kind: "check-failed", failing, unrestored: [], removedByVersionOne: [] },
+      }
+    : { verdict: "passes" };
 };
 
 const runCheckAfterCommands = async (
   request: UpgradeProofRequest & { readonly state: RecordCommandsState },
 ): Promise<Result<CheckPasses, ProofRefusal>> => {
   const { effects, state } = request;
-  const refusal = mapCheckToRefusal({ checked: await runVersionTwoCheck(request) });
-  return refusal === undefined
+  const checked = mapCheckToVerdict({ checked: await runVersionTwoCheck(request) });
+  return checked.verdict === "passes"
     ? {
         outcome: "ok",
         value: { check: "passes", written: state.written, commandsDone: state.commandsDone },
       }
     : {
         outcome: "failed",
-        error: restoredAfterRefusal({ effects, writes: state.writes, refusal }),
+        error: restoredAfterRefusal({ effects, writes: state.writes, refusal: checked.refusal }),
       };
 };
 

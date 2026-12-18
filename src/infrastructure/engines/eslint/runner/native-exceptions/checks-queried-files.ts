@@ -9,8 +9,11 @@ import type { RepoPath } from "../../../../../domain/repository/repo-path-types.
 import type { Result } from "../../../../../domain/result.ts";
 import type { CheckNativeException } from "../../../../../domain/runner/check-observations.ts";
 import type { RunnerFailure } from "../../../../../domain/runner/runner-failure.ts";
+import type { TestFiles } from "../../../../../domain/settings/test-files.ts";
+import { mapFileToCheckReach } from "../../../protocol/check-scope/source-scope.ts";
 import { mappedOutcome } from "../checks-outcomes.ts";
 import type { SelectedNamedCheck } from "../checks-runner/checks-run-types.ts";
+import { mapFileToReachedChecks } from "../checks-runner/checks-selection.ts";
 import { brokenConfigVerdict, type GoverningIgnores } from "../config-roots/governing-config.ts";
 import type {
   ConfigFileSearch,
@@ -18,13 +21,14 @@ import type {
   QueryInstance,
 } from "../toolchain/eslint-instance.ts";
 import {
-  allOffIn,
   type CheckedFile,
   enabledEverywhere,
   enforcedIn,
   type Holding,
+  mapCheckedFileToSetting,
   type ProjectionEffect,
 } from "./checks-rule-effects.ts";
+import type { ProjectionMiss } from "./projection-miss.ts";
 
 type Outcome<Value> = Result<Value, RunnerFailure>;
 
@@ -262,60 +266,97 @@ const answeredHolds = (request: {
 }): Holding =>
   answeredAt({ byPlace: request.answeredByPlace, ...request.entry, file: request.file });
 
-type ProjectedRule = Pick<SelectedNamedCheck, "ruleSet" | "address" | "symptom" | "ruleId">;
+type ProjectedRule = Pick<
+  SelectedNamedCheck,
+  "ruleSet" | "address" | "symptom" | "ruleId" | "scope"
+>;
 
-const answeredOff = (request: {
+export type ProjectionRequest = {
   readonly selected: readonly ProjectedRule[];
   readonly answeredByPlace: AnsweredByPlace;
   readonly queried: QueriedFiles;
-}): ProjectionEffect => {
-  return request.queried.checked.every(
-    (checked) =>
-      allOffIn({
-        checked,
-        ruleIds: request.selected
-          .filter(
-            (entry) =>
-              answeredHolds({
-                answeredByPlace: request.answeredByPlace,
-                entry,
-                file: checked.file,
-              }) === "holds",
-          )
-          .map((entry) => entry.ruleId),
-      }) === "in-effect",
-  )
-    ? "in-effect"
-    : "not-in-effect";
+  readonly testFiles: TestFiles;
 };
 
-export const projectionEffectOf = (request: {
-  readonly selected: readonly ProjectedRule[];
-  readonly answeredByPlace: AnsweredByPlace;
-  readonly queried: QueriedFiles;
-}): ProjectionEffect =>
-  enabledEverywhere({
-    ruleIds: request.selected.map((entry) => entry.ruleId),
-    checked: request.queried.checked,
-  }) === "in-effect" && answeredOff(request) === "in-effect"
-    ? "in-effect"
-    : "not-in-effect";
+const listUnconfiguredRules = (request: ProjectionRequest): readonly ProjectionMiss[] =>
+  request.selected
+    .filter(
+      (entry) =>
+        enabledEverywhere({
+          ruleIds: [entry.ruleId],
+          checked: request.queried.checked.filter(
+            ({ file }) =>
+              mapFileToCheckReach({ file, testFiles: request.testFiles, scope: entry.scope }) ===
+              "reached",
+          ),
+        }) === "not-in-effect",
+    )
+    .map(({ ruleId }): ProjectionMiss => ({ reason: "rule-unconfigured", ruleId }));
 
-export const namedQueryExceptionsOf = (request: {
+const listUnappliedRecord = (request: {
+  readonly checked: CheckedFile;
+  readonly ruleId: string;
+}): readonly ProjectionMiss[] => {
+  const setting = mapCheckedFileToSetting(request);
+  return setting === "off"
+    ? []
+    : [{ reason: "record-unapplied", file: request.checked.file, ruleId: request.ruleId, setting }];
+};
+
+const listUnappliedRecords = (request: ProjectionRequest): readonly ProjectionMiss[] =>
+  request.queried.checked.flatMap((checked) =>
+    mapFileToReachedChecks({
+      selected: request.selected,
+      file: checked.file,
+      testFiles: request.testFiles,
+    })
+      .filter(
+        (entry) =>
+          answeredHolds({ answeredByPlace: request.answeredByPlace, entry, file: checked.file }) ===
+          "holds",
+      )
+      .flatMap(({ ruleId }) => listUnappliedRecord({ checked, ruleId })),
+  );
+
+export const listProjectionMisses = (request: ProjectionRequest): readonly ProjectionMiss[] => [
+  ...listUnconfiguredRules(request),
+  ...listUnappliedRecords(request),
+];
+
+export const mapProjectionToJudgedMiss = (
+  request: ProjectionRequest,
+): ProjectionMiss | undefined => {
+  const [judged] = listProjectionMisses(request);
+  return judged;
+};
+
+export const createProjectionEffect = (request: ProjectionRequest): ProjectionEffect =>
+  listProjectionMisses(request).length === 0 ? "in-effect" : "not-in-effect";
+
+export const createNamedQueryExceptions = (request: {
   readonly selected: readonly SelectedNamedCheck[];
   readonly answeredByPlace: AnsweredByPlace;
   readonly queried: QueriedFiles;
+  readonly testFiles: TestFiles;
 }): readonly CheckNativeException[] => {
   return [
     ...request.queried.ignored.flatMap((file) =>
-      request.selected.map(({ address }): CheckNativeException => ({
+      mapFileToReachedChecks({
+        selected: request.selected,
+        file,
+        testFiles: request.testFiles,
+      }).map(({ address }): CheckNativeException => ({
         kind: "ignore",
         check: address,
         file,
       })),
     ),
     ...request.queried.checked.flatMap((checked) =>
-      request.selected
+      mapFileToReachedChecks({
+        selected: request.selected,
+        file: checked.file,
+        testFiles: request.testFiles,
+      })
         .filter((entry) => enforcedIn({ checked, ruleId: entry.ruleId }) === "does-not-hold")
         .filter(
           (entry) =>

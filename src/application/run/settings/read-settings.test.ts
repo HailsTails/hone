@@ -1,12 +1,9 @@
 import { assert, describe, expect, it, vi } from "vitest";
 
 import type {
-  Case,
   Check,
   Engine,
   Principle,
-  Rule,
-  RecordKind,
   Symptom,
   SymptomCatalogue,
   AuthorisedLocationKind,
@@ -17,14 +14,13 @@ import { createAbsoluteRoot } from "../../../domain/repository/absolute-path.ts"
 import { repoPathOf } from "../../../domain/repository/repo-path-of.ts";
 import { createRepoPath } from "../../../domain/repository/repo-path.ts";
 import type { Result } from "../../../domain/result.ts";
-import type { ClauseAddress } from "../../../domain/rule-set/clause-address-types.ts";
+import type { TeamRuleSet } from "../../../domain/rule-set/clause-address-types.ts";
 import { TOOL_RULE_SET } from "../../../domain/rule-set/clause-address.ts";
-import { clauseIdOf } from "../../../domain/rule-set/clause-id-of.ts";
 import { createEdition } from "../../../domain/rule-set/create-edition.ts";
-import { disciplineIdOf } from "../../../domain/rule-set/discipline-id-of.ts";
+import { createRuleSetName } from "../../../domain/rule-set/create-rule-set-name.ts";
 import type { Edition } from "../../../domain/rule-set/edition-types.ts";
-import { ruleSetNameOf } from "../../../domain/rule-set/rule-set-name-of.ts";
-import { DEFAULT_CONVENTIONS } from "../../../domain/settings/conventions.ts";
+import { createTeamRuleSet } from "../../../domain/rule-set/rule-set-facts.ts";
+import { DEFAULT_CONVENTIONS, type Conventions } from "../../../domain/settings/conventions.ts";
 import { everyOk } from "../../../domain/settings/every-ok.ts";
 import type { ListedAddress } from "../../../domain/settings/listed-address.ts";
 import type { SettingsFileFault } from "../../../domain/settings/settings-file.ts";
@@ -37,17 +33,11 @@ import type {
   SettingsFileFormat,
   VersionTwoSettingsFile,
 } from "../../ports/settings/settings-file-format.ts";
-import {
-  mapSettingsToCatalogue,
-  type NamedSettingsReading,
-  readNamedSettings,
-} from "./read-settings.ts";
+import { listRuleSetCatalogues, readNamedSettings } from "./read-settings.ts";
 
 const INSTALL_ROOT = "/install";
 
 const SETTINGS_PATH = "/repo/hone.config.json";
-
-const AUDIT = "walker" as const;
 
 const NO_HIDDEN_EFFECTS: Principle = {
   ruleSet: TOOL_RULE_SET,
@@ -86,83 +76,47 @@ const LOOP_KEYWORD: Symptom = {
 
 const REBINDING: Symptom = { ...LOOP_KEYWORD, name: "rebinding", title: "Rebinding" };
 
-const LOOPS_CLAUSE: ClauseAddress = {
-  ruleSet: TOOL_RULE_SET,
-  discipline: disciplineIdOf("CD-15"),
-  clause: clauseIdOf("loops"),
-};
-
-const TEST_BODY_CLAUSE: ClauseAddress = {
-  ruleSet: TOOL_RULE_SET,
-  discipline: disciplineIdOf("CD-27"),
-  clause: clauseIdOf("test-body-logic"),
-};
-
-const LAYERING_CLAUSE: ClauseAddress = {
-  ruleSet: TOOL_RULE_SET,
-  discipline: disciplineIdOf("CD-13"),
-  clause: clauseIdOf("layering"),
-};
-
-const LOOP_KEYWORD_LOOPS: Check = {
+const LOOP_KEYWORD_LOOPS = {
   name: "loops",
   symptom: { ruleSet: TOOL_RULE_SET, name: "loop-keyword" },
   page: "loop-keyword/loops.md",
-  clause: LOOPS_CLAUSE,
   engines: [WALKER, ESLINT_ENGINE],
   forms: [],
   findingSpecifics: [],
-};
+} satisfies Check;
 
-const LOOP_KEYWORD_TEST_BODY: Check = {
+const LOOP_KEYWORD_TEST_BODY = {
   name: "test-body",
   symptom: { ruleSet: TOOL_RULE_SET, name: "loop-keyword" },
   page: "loop-keyword/test-body.md",
-  clause: TEST_BODY_CLAUSE,
   engines: [WALKER],
   forms: ["a-for-loop"],
   findingSpecifics: [],
-};
+} satisfies Check;
 
-const REBINDING_TEST_BODY: Check = {
+const REBINDING_TEST_BODY = {
   name: "test-body",
   symptom: { ruleSet: TOOL_RULE_SET, name: "rebinding" },
   page: "rebinding/test-body.md",
-  clause: TEST_BODY_CLAUSE,
   engines: [WALKER],
   forms: ["a-let"],
   findingSpecifics: [],
-};
+} satisfies Check;
 
-const SETTINGS_CATALOGUE: SymptomCatalogue = {
-  principles: [NO_HIDDEN_EFFECTS],
-  rules: [],
-  cases: [],
-  recipes: [],
-  recordKinds: [AUTHORISED_LOCATION, DEBT],
-  symptoms: [LOOP_KEYWORD, REBINDING],
-  clauses: [
-    {
-      clause: LOOPS_CLAUSE,
-      sight: { kind: "one-symptom", symptom: { ruleSet: TOOL_RULE_SET, name: "loop-keyword" } },
-    },
-    {
-      clause: TEST_BODY_CLAUSE,
-      sight: {
-        kind: "symptom-by-form",
-        forms: [
-          { form: "a-for-loop", symptom: { ruleSet: TOOL_RULE_SET, name: "loop-keyword" } },
-          { form: "a-let", symptom: { ruleSet: TOOL_RULE_SET, name: "rebinding" } },
-        ],
-      },
-    },
-    {
-      clause: LAYERING_CLAUSE,
-      sight: { kind: "one-symptom", symptom: { ruleSet: TOOL_RULE_SET, name: "rebinding" } },
-    },
-  ],
-  checks: [LOOP_KEYWORD_LOOPS, LOOP_KEYWORD_TEST_BODY, REBINDING_TEST_BODY],
-  namedBans: [],
+const createSettingsFixtures = () => {
+  const settingsCatalogue: SymptomCatalogue = {
+    principles: [NO_HIDDEN_EFFECTS],
+    rules: [],
+    cases: [],
+    recipes: [],
+    recordKinds: [AUTHORISED_LOCATION, DEBT],
+    symptoms: [LOOP_KEYWORD, REBINDING],
+    reviewOnlyChecks: [],
+    checks: [LOOP_KEYWORD_LOOPS, LOOP_KEYWORD_TEST_BODY, REBINDING_TEST_BODY],
+    namedBans: [],
+  };
+
+  return { settingsCatalogue };
 };
 
 const createLoopsPiece = ({
@@ -182,11 +136,20 @@ const createLoopsPiece = ({
   conventions: [],
 });
 
+const LOOPS_BINDING = {
+  address: "loop-keyword#loops",
+  ruleSet: TOOL_RULE_SET,
+  engine: "walker",
+  anchor: { kind: "file" },
+  pieceRoot: "/install/mechanisms/audit/CD-15",
+  settings: { keywords: ["for", "while"] },
+  forms: {},
+  checkSettings: {},
+};
+
+const WALKER_RUN = { state: "run", engine: "walker" } as const;
+
 const DOCUMENT = { version: 2 };
-
-const ACME = { name: ruleSetNameOf("acme") };
-
-const TEAM_LOOP_KEYWORD: Symptom = { ...LOOP_KEYWORD, ruleSet: ACME };
 
 const LOOPS_ADDRESS: ListedAddress = { ruleSet: TOOL_RULE_SET, check: "loop-keyword#loops" };
 
@@ -206,6 +169,7 @@ const SETTINGS_FILE: VersionTwoSettingsFile = {
   ],
   checkSettings: [{ address: LOOPS_ADDRESS, values: { edition: "2" } }],
   forfeiture: "elsewhere",
+  forfeitureOverrides: [],
   reportOutput: "full",
   checkEditions: "pinned",
   eslintConfigLookup: { lookup: "detected" },
@@ -214,6 +178,14 @@ const SETTINGS_FILE: VersionTwoSettingsFile = {
   target: "origin/main",
   conventions: { conventions: DEFAULT_CONVENTIONS, declared: [] },
 };
+
+const TEAM_LOOPS_CHECK = {
+  name: "loops",
+  page: "team-loop/loops.md",
+  engines: [WALKER],
+  forms: [],
+  findingSpecifics: [],
+} satisfies Omit<Check, "symptom">;
 
 const formatGiving = (
   file: Result<VersionTwoSettingsFile, SettingsFileFault>,
@@ -225,22 +197,50 @@ const SETTINGS_FORMAT = formatGiving({ outcome: "ok", value: SETTINGS_FILE });
 
 const createSettingsSources = (request: {
   readonly installRoot: AbsolutePath;
-  readonly document: unknown;
+  readonly settingsCatalogue: SymptomCatalogue;
 }): SettingsSources => ({
   settingsFile: vi
     .fn<SettingsSources["settingsFile"]>()
-    .mockReturnValue({ outcome: "ok", value: { path: SETTINGS_PATH, document: request.document } }),
+    .mockReturnValue({ outcome: "ok", value: { path: SETTINGS_PATH, document: DOCUMENT } }),
   ruleSetRoot: vi
     .fn<SettingsSources["ruleSetRoot"]>()
     .mockReturnValue({ outcome: "ok", value: request.installRoot }),
   catalogue: vi.fn<SettingsSources["catalogue"]>().mockReturnValue({
     outcome: "ok",
-    value: { held: "catalogue", catalogue: SETTINGS_CATALOGUE },
+    value: { held: "catalogue", catalogue: request.settingsCatalogue },
+  }),
+});
+
+const createTeamSources = (request: {
+  readonly installRoot: AbsolutePath;
+  readonly settingsCatalogue: SymptomCatalogue;
+  readonly acme: TeamRuleSet;
+  readonly check: Pick<Check, "name" | "page">;
+}): SettingsSources => ({
+  ...createSettingsSources(request),
+  catalogue: vi.fn<SettingsSources["catalogue"]>().mockReturnValueOnce({
+    outcome: "ok",
+    value: {
+      held: "catalogue",
+      catalogue: {
+        ...request.settingsCatalogue,
+        symptoms: [{ ...LOOP_KEYWORD, ruleSet: request.acme }],
+        reviewOnlyChecks: [],
+        checks: [
+          {
+            ...TEAM_LOOPS_CHECK,
+            ...request.check,
+            symptom: { ruleSet: request.acme, name: "loop-keyword" },
+          },
+        ],
+      },
+    },
   }),
 });
 
 describe("readNamedSettings and the settings document", () => {
-  it("gives the check choices, binding, edition, reporting settings, ESLint projection kind and target from the document", () => {
+  it("gives the selected checks with their binding and edition from the document", () => {
+    const { settingsCatalogue } = createSettingsFixtures();
     const installRoot = createAbsoluteRoot(INSTALL_ROOT);
     assert(installRoot.outcome === "ok");
     const editions = everyOk({ entries: ["1", "2"] as const, resolve: createEdition });
@@ -249,62 +249,145 @@ describe("readNamedSettings and the settings document", () => {
     const loopsPiece = createLoopsPiece({ first, second });
 
     const settingsRead = readNamedSettings({
+      catalogue: settingsCatalogue,
       settingsFormat: SETTINGS_FORMAT,
-      sources: createSettingsSources({ installRoot: installRoot.value, document: DOCUMENT }),
+      sources: createSettingsSources({ installRoot: installRoot.value, settingsCatalogue }),
       readPiece: () => ({ outcome: "ok", value: loopsPiece }),
     });
 
-    expect(settingsRead).toEqual<{ readonly outcome: "ok"; readonly value: NamedSettingsReading }>({
-      outcome: "ok",
-      value: {
-        available: [],
-        selection: {
-          selected: [
-            {
-              address: LOOPS_ADDRESS,
-              check: LOOP_KEYWORD_LOOPS,
-              exceptions: "allowed",
-              editions: loopsPiece.editions,
-              binding: {
-                address: "loop-keyword#loops",
-                ruleSet: TOOL_RULE_SET,
-                engine: "walker",
-                anchor: { kind: "file" },
-                pieceRoot: "/install/mechanisms/audit/CD-15",
-                settings: { keywords: ["for", "while"] },
-                forms: {},
-                checkSettings: {},
-                edition: second,
-              },
-            },
-          ],
-          notAdopted: [
-            {
-              address: { ruleSet: TOOL_RULE_SET, check: "loop-keyword#test-body" },
-              check: LOOP_KEYWORD_TEST_BODY,
-              choice: { state: "not-adopted" },
-            },
-            {
-              address: { ruleSet: TOOL_RULE_SET, check: "rebinding#test-body" },
-              check: REBINDING_TEST_BODY,
-              choice: { state: "not-adopted" },
-            },
-          ],
-          notRun: [],
-          excluded: [],
-          eslintConfigRoots: [],
+    assert(settingsRead.outcome === "ok");
+
+    expect(settingsRead.value.selection.selected).toEqual([
+      {
+        address: LOOPS_ADDRESS,
+        check: LOOP_KEYWORD_LOOPS,
+        exceptions: "allowed",
+        editions: loopsPiece.editions,
+        binding: {
+          address: "loop-keyword#loops",
+          ruleSet: TOOL_RULE_SET,
+          engine: "walker",
+          anchor: { kind: "file" },
+          pieceRoot: "/install/mechanisms/audit/CD-15",
+          settings: { keywords: ["for", "while"] },
+          forms: {},
+          checkSettings: {},
+          edition: second,
         },
-        runSettings: { reportOutput: "full", assessment: { forfeiture: "elsewhere" } },
-        eslintConfigLookup: { lookup: "detected" },
-        eslintProjectionKind: "ts",
-        target: "origin/main",
-        conventions: DEFAULT_CONVENTIONS,
-        notes: [],
       },
+    ]);
+  });
+
+  it("gives the checks the document leaves not adopted, not run or excluded, and the available ones", () => {
+    const { settingsCatalogue } = createSettingsFixtures();
+    const installRoot = createAbsoluteRoot(INSTALL_ROOT);
+    assert(installRoot.outcome === "ok");
+    const editions = everyOk({ entries: ["1", "2"] as const, resolve: createEdition });
+    assert(editions.outcome === "ok");
+    const [first, second] = editions.value;
+    const loopsPiece = createLoopsPiece({ first, second });
+
+    const settingsRead = readNamedSettings({
+      catalogue: settingsCatalogue,
+      settingsFormat: SETTINGS_FORMAT,
+      sources: createSettingsSources({ installRoot: installRoot.value, settingsCatalogue }),
+      readPiece: () => ({ outcome: "ok", value: loopsPiece }),
+    });
+
+    assert(settingsRead.outcome === "ok");
+
+    const { available, selection } = settingsRead.value;
+    const { notAdopted, notRun, excluded, eslintConfigRoots } = selection;
+
+    expect({ available, notAdopted, notRun, excluded, eslintConfigRoots }).toEqual({
+      available: [],
+      notAdopted: [
+        {
+          address: { ruleSet: TOOL_RULE_SET, check: "loop-keyword#test-body" },
+          check: LOOP_KEYWORD_TEST_BODY,
+          choice: { state: "not-adopted" },
+        },
+        {
+          address: { ruleSet: TOOL_RULE_SET, check: "rebinding#test-body" },
+          check: REBINDING_TEST_BODY,
+          choice: { state: "not-adopted" },
+        },
+      ],
+      notRun: [],
+      excluded: [],
+      eslintConfigRoots: [],
+    });
+  });
+
+  it("gives the reporting settings, ESLint projection kind and target from the document", () => {
+    const { settingsCatalogue } = createSettingsFixtures();
+    const installRoot = createAbsoluteRoot(INSTALL_ROOT);
+    assert(installRoot.outcome === "ok");
+    const editions = everyOk({ entries: ["1", "2"] as const, resolve: createEdition });
+    assert(editions.outcome === "ok");
+    const [first, second] = editions.value;
+    const loopsPiece = createLoopsPiece({ first, second });
+
+    const settingsRead = readNamedSettings({
+      catalogue: settingsCatalogue,
+      settingsFormat: SETTINGS_FORMAT,
+      sources: createSettingsSources({ installRoot: installRoot.value, settingsCatalogue }),
+      readPiece: () => ({ outcome: "ok", value: loopsPiece }),
+    });
+
+    assert(settingsRead.outcome === "ok");
+
+    const { runSettings, eslintConfigLookup, eslintProjectionKind, target, conventions, notes } =
+      settingsRead.value;
+
+    expect({
+      runSettings,
+      eslintConfigLookup,
+      eslintProjectionKind,
+      target,
+      conventions,
+      notes,
+    }).toEqual({
+      runSettings: { reportOutput: "full", assessment: { forfeiture: "elsewhere" } },
+      eslintConfigLookup: { lookup: "detected" },
+      eslintProjectionKind: "ts",
+      target: "origin/main",
+      conventions: DEFAULT_CONVENTIONS,
+      notes: [],
+    });
+  });
+
+  it("holds the catalogue it reads as the content the selected checks are looked up in", () => {
+    const { settingsCatalogue } = createSettingsFixtures();
+    const installRoot = createAbsoluteRoot(INSTALL_ROOT);
+    assert(installRoot.outcome === "ok");
+    const editions = everyOk({ entries: ["1", "2"] as const, resolve: createEdition });
+    assert(editions.outcome === "ok");
+    const [first, second] = editions.value;
+    const loopsPiece = createLoopsPiece({ first, second });
+
+    const settingsRead = readNamedSettings({
+      catalogue: settingsCatalogue,
+      settingsFormat: SETTINGS_FORMAT,
+      sources: createSettingsSources({ installRoot: installRoot.value, settingsCatalogue }),
+      readPiece: () => ({ outcome: "ok", value: loopsPiece }),
+    });
+
+    assert(settingsRead.outcome === "ok");
+    const { content } = settingsRead.value;
+    const heldLoops = content.check({
+      name: "loops",
+      symptom: { ruleSet: TOOL_RULE_SET, name: "loop-keyword" },
+    });
+
+    expect({ heldLoops, catalogue: content.catalogue }).toEqual({
+      heldLoops: { outcome: "ok", value: LOOP_KEYWORD_LOOPS },
+      catalogue: settingsCatalogue,
     });
   });
 
   it("reads the settings file's document through the settings format", () => {
+    const { settingsCatalogue } = createSettingsFixtures();
     const installRoot = createAbsoluteRoot(INSTALL_ROOT);
     assert(installRoot.outcome === "ok");
     const firstEdition = createEdition("1");
@@ -315,18 +398,22 @@ describe("readNamedSettings and the settings document", () => {
     const settingsFormat = formatGiving({ outcome: "ok", value: SETTINGS_FILE });
 
     readNamedSettings({
+      catalogue: settingsCatalogue,
       settingsFormat,
-      sources: createSettingsSources({ installRoot: installRoot.value, document: DOCUMENT }),
+      sources: createSettingsSources({ installRoot: installRoot.value, settingsCatalogue }),
       readPiece: vi.fn<CheckPieceSource>().mockReturnValue({
         outcome: "ok",
         value: loopsPiece,
       }),
     });
 
-    expect(vi.mocked(settingsFormat.fileOf).mock.calls).toEqual([[{ document: DOCUMENT }]]);
+    const fileOfCalls = vi.mocked(settingsFormat.fileOf).mock.calls;
+
+    expect(fileOfCalls).toEqual([[{ document: DOCUMENT }]]);
   });
 
   it("asks for each selected named piece at its rule-set root", () => {
+    const { settingsCatalogue } = createSettingsFixtures();
     const installRoot = createAbsoluteRoot(INSTALL_ROOT);
     assert(installRoot.outcome === "ok");
     const firstEdition = createEdition("1");
@@ -334,13 +421,18 @@ describe("readNamedSettings and the settings document", () => {
     const secondEdition = createEdition("2");
     assert(secondEdition.outcome === "ok");
     const loopsPiece = createLoopsPiece({ first: firstEdition.value, second: secondEdition.value });
-    const sources = createSettingsSources({ installRoot: installRoot.value, document: DOCUMENT });
+    const sources = createSettingsSources({ installRoot: installRoot.value, settingsCatalogue });
     const readPiece = vi.fn<CheckPieceSource>().mockReturnValue({
       outcome: "ok",
       value: loopsPiece,
     });
 
-    readNamedSettings({ settingsFormat: SETTINGS_FORMAT, sources, readPiece });
+    readNamedSettings({
+      catalogue: settingsCatalogue,
+      settingsFormat: SETTINGS_FORMAT,
+      sources,
+      readPiece,
+    });
 
     expect(readPiece).toHaveBeenCalledExactlyOnceWith({
       ruleSetRoot: installRoot.value,
@@ -350,77 +442,60 @@ describe("readNamedSettings and the settings document", () => {
   });
 
   it("notes each declared convention no check reads yet, and not the test files the walker reads", () => {
+    const { settingsCatalogue } = createSettingsFixtures();
+    const domainFolder = repoPathOf("src/domain");
     const installRoot = createAbsoluteRoot(INSTALL_ROOT);
     assert(installRoot.outcome === "ok");
-    const firstEdition = createEdition("1");
-    assert(firstEdition.outcome === "ok");
-    const secondEdition = createEdition("2");
-    assert(secondEdition.outcome === "ok");
-    const loopsPiece = createLoopsPiece({ first: firstEdition.value, second: secondEdition.value });
+    const editions = everyOk({ entries: ["1", "2"] as const, resolve: createEdition });
+    assert(editions.outcome === "ok");
+    const piece = createLoopsPiece({ first: editions.value[0], second: editions.value[1] });
+    const conventions: Conventions = {
+      generated: [{ files: ["src/generated/**"], outsideParty: "@graphql-codegen/cli" }],
+      layers: [{ name: "domain", role: "domain", folders: [domainFolder], reaches: [] }],
+      testFiles: {
+        suffixes: ["spec"],
+        folders: ["__tests__"],
+        integrationSuffixes: ["integration"],
+      },
+      fixtures: ["fixtures", "__fixtures__", "test-fixtures"],
+    };
 
     const settingsRead = readNamedSettings({
+      catalogue: settingsCatalogue,
       settingsFormat: formatGiving({
         outcome: "ok",
         value: {
           ...SETTINGS_FILE,
-          conventions: {
-            conventions: {
-              generated: [{ files: ["src/generated/**"], outsideParty: "@graphql-codegen/cli" }],
-              layers: [
-                {
-                  name: "domain",
-                  role: "domain",
-                  folders: [repoPathOf("src/domain")],
-                  reaches: [],
-                },
-              ],
-              testFiles: {
-                suffixes: ["spec"],
-                folders: ["__tests__"],
-                integrationSuffixes: ["integration"],
-              },
-            },
-            declared: ["generated", "layers", "testFiles"],
-          },
+          conventions: { conventions, declared: ["generated", "layers", "testFiles"] },
         },
       }),
-      sources: createSettingsSources({ installRoot: installRoot.value, document: DOCUMENT }),
-      readPiece: vi.fn<CheckPieceSource>().mockReturnValue({
-        outcome: "ok",
-        value: loopsPiece,
-      }),
+      sources: createSettingsSources({ installRoot: installRoot.value, settingsCatalogue }),
+      readPiece: () => ({ outcome: "ok", value: piece }),
     });
 
-    expect(settingsRead).toMatchObject({
-      outcome: "ok",
-      value: {
-        conventions: {
-          testFiles: {
-            suffixes: ["spec"],
-            folders: ["__tests__"],
-            integrationSuffixes: ["integration"],
-          },
-        },
-        notes: [
-          { kind: "declared-not-read", key: "generated" },
-          { kind: "declared-not-read", key: "layers" },
-        ],
-      },
+    assert(settingsRead.outcome === "ok");
+    const { conventions: read, notes } = settingsRead.value;
+
+    expect({ conventions: read, notes }).toEqual({
+      conventions,
+      notes: [
+        { kind: "declared-not-read", key: "generated" },
+        { kind: "declared-not-read", key: "layers" },
+      ],
     });
   });
 
   it("stops noting layers once a selected check reads them", () => {
+    const fixtures = createSettingsFixtures();
     const installRoot = createAbsoluteRoot(INSTALL_ROOT);
     assert(installRoot.outcome === "ok");
-    const firstEdition = createEdition("1");
-    assert(firstEdition.outcome === "ok");
-    const secondEdition = createEdition("2");
-    assert(secondEdition.outcome === "ok");
-    const domainFolder = createRepoPath("src/domain");
-    assert(domainFolder.outcome === "ok");
-    const loopsPiece = createLoopsPiece({ first: firstEdition.value, second: secondEdition.value });
+    const editions = everyOk({ entries: ["1", "2"] as const, resolve: createEdition });
+    assert(editions.outcome === "ok");
+    const domainFolder = repoPathOf("src/domain");
+    const loopsPiece = createLoopsPiece({ first: editions.value[0], second: editions.value[1] });
 
     const settingsRead = readNamedSettings({
+      catalogue: fixtures.settingsCatalogue,
       settingsFormat: formatGiving({
         outcome: "ok",
         value: {
@@ -429,31 +504,47 @@ describe("readNamedSettings and the settings document", () => {
             conventions: {
               ...DEFAULT_CONVENTIONS,
               generated: [{ files: ["src/generated/**"], outsideParty: "@graphql-codegen/cli" }],
-              layers: [
-                { name: "domain", role: "domain", folders: [domainFolder.value], reaches: [] },
-              ],
+              layers: [{ name: "domain", role: "domain", folders: [domainFolder], reaches: [] }],
             },
             declared: ["generated", "layers"],
           },
         },
       }),
-      sources: createSettingsSources({ installRoot: installRoot.value, document: DOCUMENT }),
-      readPiece: vi.fn<CheckPieceSource>().mockReturnValue({
-        outcome: "ok",
-        value: { ...loopsPiece, conventions: ["layers"] },
+      sources: createSettingsSources({
+        installRoot: installRoot.value,
+        settingsCatalogue: fixtures.settingsCatalogue,
       }),
+      readPiece: () => ({ outcome: "ok", value: { ...loopsPiece, conventions: ["layers"] } }),
     });
 
-    expect(settingsRead).toMatchObject({
-      outcome: "ok",
-      value: {
-        selection: { selected: [{ binding: { conventions: ["layers"] } }] },
-        notes: [{ kind: "declared-not-read", key: "generated" }],
+    assert(settingsRead.outcome === "ok");
+    const { selection, notes } = settingsRead.value;
+
+    expect(selection.selected).toEqual([
+      {
+        address: LOOPS_ADDRESS,
+        check: LOOP_KEYWORD_LOOPS,
+        exceptions: "allowed",
+        editions: loopsPiece.editions,
+        binding: {
+          address: "loop-keyword#loops",
+          ruleSet: TOOL_RULE_SET,
+          engine: "walker",
+          anchor: { kind: "file" },
+          pieceRoot: "/install/mechanisms/audit/CD-15",
+          settings: { keywords: ["for", "while"] },
+          forms: {},
+          checkSettings: {},
+          edition: editions.value[1],
+          conventions: ["layers"],
+        },
       },
-    });
+    ]);
+    expect(notes).toEqual([{ kind: "declared-not-read", key: "generated" }]);
   });
 
-  it("refuses a selected check that reads layers when none are declared, naming the check and the key", () => {
+  it("binds a selected check with the scope its piece declares", () => {
+    const { settingsCatalogue } = createSettingsFixtures();
     const installRoot = createAbsoluteRoot(INSTALL_ROOT);
     assert(installRoot.outcome === "ok");
     const firstEdition = createEdition("1");
@@ -463,8 +554,98 @@ describe("readNamedSettings and the settings document", () => {
     const loopsPiece = createLoopsPiece({ first: firstEdition.value, second: secondEdition.value });
 
     const settingsRead = readNamedSettings({
+      catalogue: settingsCatalogue,
       settingsFormat: SETTINGS_FORMAT,
-      sources: createSettingsSources({ installRoot: installRoot.value, document: DOCUMENT }),
+      sources: createSettingsSources({ installRoot: installRoot.value, settingsCatalogue }),
+      readPiece: vi.fn<CheckPieceSource>().mockReturnValue({
+        outcome: "ok",
+        value: { ...loopsPiece, scope: "production" },
+      }),
+    });
+
+    assert(settingsRead.outcome === "ok");
+    const { selected } = settingsRead.value.selection;
+
+    expect(selected).toEqual([
+      {
+        address: LOOPS_ADDRESS,
+        check: LOOP_KEYWORD_LOOPS,
+        exceptions: "allowed",
+        editions: loopsPiece.editions,
+        binding: {
+          address: "loop-keyword#loops",
+          ruleSet: TOOL_RULE_SET,
+          engine: "walker",
+          anchor: { kind: "file" },
+          pieceRoot: "/install/mechanisms/audit/CD-15",
+          settings: { keywords: ["for", "while"] },
+          forms: {},
+          checkSettings: {},
+          edition: secondEdition.value,
+          scope: "production",
+        },
+      },
+    ]);
+  });
+
+  it("binds a selected check with the specific editions its piece declares", () => {
+    const { settingsCatalogue } = createSettingsFixtures();
+    const installRoot = createAbsoluteRoot(INSTALL_ROOT);
+    assert(installRoot.outcome === "ok");
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    const secondEdition = createEdition("2");
+    assert(secondEdition.outcome === "ok");
+    const loopsPiece = createLoopsPiece({ first: firstEdition.value, second: secondEdition.value });
+
+    const settingsRead = readNamedSettings({
+      catalogue: settingsCatalogue,
+      settingsFormat: SETTINGS_FORMAT,
+      sources: createSettingsSources({ installRoot: installRoot.value, settingsCatalogue }),
+      readPiece: vi.fn<CheckPieceSource>().mockReturnValue({
+        outcome: "ok",
+        value: { ...loopsPiece, findingSpecificsFrom: { "target-type": secondEdition.value } },
+      }),
+    });
+
+    assert(settingsRead.outcome === "ok");
+    const { selected } = settingsRead.value.selection;
+
+    expect(selected).toEqual([
+      {
+        address: LOOPS_ADDRESS,
+        check: LOOP_KEYWORD_LOOPS,
+        exceptions: "allowed",
+        editions: loopsPiece.editions,
+        binding: {
+          address: "loop-keyword#loops",
+          ruleSet: TOOL_RULE_SET,
+          engine: "walker",
+          anchor: { kind: "file" },
+          pieceRoot: "/install/mechanisms/audit/CD-15",
+          settings: { keywords: ["for", "while"] },
+          forms: {},
+          checkSettings: {},
+          edition: secondEdition.value,
+          findingSpecificsFrom: { "target-type": secondEdition.value },
+        },
+      },
+    ]);
+  });
+  it("refuses a selected check that reads layers when none are declared, naming the check and the key", () => {
+    const { settingsCatalogue } = createSettingsFixtures();
+    const installRoot = createAbsoluteRoot(INSTALL_ROOT);
+    assert(installRoot.outcome === "ok");
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    const secondEdition = createEdition("2");
+    assert(secondEdition.outcome === "ok");
+    const loopsPiece = createLoopsPiece({ first: firstEdition.value, second: secondEdition.value });
+
+    const settingsRead = readNamedSettings({
+      catalogue: settingsCatalogue,
+      settingsFormat: SETTINGS_FORMAT,
+      sources: createSettingsSources({ installRoot: installRoot.value, settingsCatalogue }),
       readPiece: vi.fn<CheckPieceSource>().mockReturnValue({
         outcome: "ok",
         value: { ...loopsPiece, conventions: ["layers"] },
@@ -478,6 +659,7 @@ describe("readNamedSettings and the settings document", () => {
   });
 
   it("refuses a file its wire refuses, naming the file", () => {
+    const { settingsCatalogue } = createSettingsFixtures();
     const installRoot = createAbsoluteRoot(INSTALL_ROOT);
     assert(installRoot.outcome === "ok");
     const firstEdition = createEdition("1");
@@ -487,6 +669,7 @@ describe("readNamedSettings and the settings document", () => {
     const loopsPiece = createLoopsPiece({ first: firstEdition.value, second: secondEdition.value });
 
     const settingsRead = readNamedSettings({
+      catalogue: settingsCatalogue,
       settingsFormat: formatGiving({
         outcome: "failed",
         error: {
@@ -495,7 +678,7 @@ describe("readNamedSettings and the settings document", () => {
             '✖ removed: "fileExceptionWhyChains"; every record shows its why-chain in version 2\n  → at fileExceptionWhyChains',
         },
       }),
-      sources: createSettingsSources({ installRoot: installRoot.value, document: DOCUMENT }),
+      sources: createSettingsSources({ installRoot: installRoot.value, settingsCatalogue }),
       readPiece: vi.fn<CheckPieceSource>().mockReturnValue({
         outcome: "ok",
         value: loopsPiece,
@@ -514,6 +697,7 @@ describe("readNamedSettings and the settings document", () => {
   });
 
   it("asks for the upgrade when the file holds layers in their earlier object form", () => {
+    const { settingsCatalogue } = createSettingsFixtures();
     const installRoot = createAbsoluteRoot(INSTALL_ROOT);
     assert(installRoot.outcome === "ok");
     const settingsFormat = formatGiving({
@@ -522,8 +706,9 @@ describe("readNamedSettings and the settings document", () => {
     });
 
     const read = readNamedSettings({
+      catalogue: settingsCatalogue,
       settingsFormat,
-      sources: createSettingsSources({ installRoot: installRoot.value, document: DOCUMENT }),
+      sources: createSettingsSources({ installRoot: installRoot.value, settingsCatalogue }),
       readPiece: vi.fn<CheckPieceSource>(),
     });
 
@@ -534,6 +719,7 @@ describe("readNamedSettings and the settings document", () => {
   });
 
   it("refuses a check the catalogue does not hold, in the new words", () => {
+    const { settingsCatalogue } = createSettingsFixtures();
     const installRoot = createAbsoluteRoot(INSTALL_ROOT);
     assert(installRoot.outcome === "ok");
     const firstEdition = createEdition("1");
@@ -543,6 +729,7 @@ describe("readNamedSettings and the settings document", () => {
     const loopsPiece = createLoopsPiece({ first: firstEdition.value, second: secondEdition.value });
 
     const settingsRead = readNamedSettings({
+      catalogue: settingsCatalogue,
       settingsFormat: formatGiving({
         outcome: "ok",
         value: {
@@ -556,7 +743,7 @@ describe("readNamedSettings and the settings document", () => {
           checkSettings: [],
         },
       }),
-      sources: createSettingsSources({ installRoot: installRoot.value, document: DOCUMENT }),
+      sources: createSettingsSources({ installRoot: installRoot.value, settingsCatalogue }),
       readPiece: vi.fn<CheckPieceSource>().mockReturnValue({
         outcome: "ok",
         value: loopsPiece,
@@ -570,6 +757,7 @@ describe("readNamedSettings and the settings document", () => {
   });
 
   it("refuses an edition the piece does not declare, naming the check it was given on", () => {
+    const { settingsCatalogue } = createSettingsFixtures();
     const installRoot = createAbsoluteRoot(INSTALL_ROOT);
     assert(installRoot.outcome === "ok");
     const firstEdition = createEdition("1");
@@ -579,6 +767,7 @@ describe("readNamedSettings and the settings document", () => {
     const loopsPiece = createLoopsPiece({ first: firstEdition.value, second: secondEdition.value });
 
     const settingsRead = readNamedSettings({
+      catalogue: settingsCatalogue,
       settingsFormat: formatGiving({
         outcome: "ok",
         value: {
@@ -586,7 +775,7 @@ describe("readNamedSettings and the settings document", () => {
           checkSettings: [{ address: LOOPS_ADDRESS, values: { edition: "3" } }],
         },
       }),
-      sources: createSettingsSources({ installRoot: installRoot.value, document: DOCUMENT }),
+      sources: createSettingsSources({ installRoot: installRoot.value, settingsCatalogue }),
       readPiece: vi.fn<CheckPieceSource>().mockReturnValue({
         outcome: "ok",
         value: loopsPiece,
@@ -604,12 +793,14 @@ describe("readNamedSettings and the settings document", () => {
   });
 
   it("passes on the failure of a piece it cannot read", () => {
+    const { settingsCatalogue } = createSettingsFixtures();
     const installRoot = createAbsoluteRoot(INSTALL_ROOT);
     assert(installRoot.outcome === "ok");
 
     const settingsRead = readNamedSettings({
+      catalogue: settingsCatalogue,
       settingsFormat: SETTINGS_FORMAT,
-      sources: createSettingsSources({ installRoot: installRoot.value, document: DOCUMENT }),
+      sources: createSettingsSources({ installRoot: installRoot.value, settingsCatalogue }),
       readPiece: vi.fn<CheckPieceSource>().mockReturnValue({
         outcome: "failed",
         error: { kind: "piece-missing", address: "loop-keyword#loops", mechanism: "walker" },
@@ -624,7 +815,8 @@ describe("readNamedSettings and the settings document", () => {
 });
 
 describe("readNamedSettings", () => {
-  it("asks for each catalogue with the rule set it is read for", () => {
+  it("reads no catalogue for Hone's own rule set, whose installed catalogue it is given", () => {
+    const { settingsCatalogue } = createSettingsFixtures();
     const installRoot = createAbsoluteRoot(INSTALL_ROOT);
     assert(installRoot.outcome === "ok");
     const firstEdition = createEdition("1");
@@ -632,9 +824,10 @@ describe("readNamedSettings", () => {
     const secondEdition = createEdition("2");
     assert(secondEdition.outcome === "ok");
     const loopsPiece = createLoopsPiece({ first: firstEdition.value, second: secondEdition.value });
-    const sources = createSettingsSources({ installRoot: installRoot.value, document: DOCUMENT });
+    const sources = createSettingsSources({ installRoot: installRoot.value, settingsCatalogue });
 
     readNamedSettings({
+      catalogue: settingsCatalogue,
       settingsFormat: SETTINGS_FORMAT,
       sources,
       readPiece: vi.fn<CheckPieceSource>().mockReturnValue({
@@ -643,47 +836,28 @@ describe("readNamedSettings", () => {
       }),
     });
 
-    expect(sources.catalogue).toHaveBeenCalledExactlyOnceWith({
-      ruleSetRoot: installRoot.value,
-      ruleSet: TOOL_RULE_SET,
-    });
+    expect(sources.catalogue).not.toHaveBeenCalled();
   });
 
   it("binds a team's selected check to the team's rule set", () => {
+    const { settingsCatalogue } = createSettingsFixtures();
+    const acme = createTeamRuleSet({ name: "acme" });
+    assert(acme !== undefined);
     const installRoot = createAbsoluteRoot(INSTALL_ROOT);
     assert(installRoot.outcome === "ok");
-    const firstEdition = createEdition("1");
-    assert(firstEdition.outcome === "ok");
-    const secondEdition = createEdition("2");
-    assert(secondEdition.outcome === "ok");
-    const loopsPiece = createLoopsPiece({ first: firstEdition.value, second: secondEdition.value });
-    const acme = { name: ruleSetNameOf("acme") };
+    const editions = everyOk({ entries: ["1", "2"] as const, resolve: createEdition });
+    assert(editions.outcome === "ok");
+    const loopsPiece = createLoopsPiece({ first: editions.value[0], second: editions.value[1] });
     const teamLoop: Symptom = { ...LOOP_KEYWORD, ruleSet: acme, name: "team-loop" };
     const address: ListedAddress = { ruleSet: acme, check: "team-loop#loops" };
-    const sources = {
-      ...createSettingsSources({ installRoot: installRoot.value, document: DOCUMENT }),
-      catalogue: vi.fn<SettingsSources["catalogue"]>().mockReturnValue({
-        outcome: "ok",
-        value: {
-          held: "catalogue",
-          catalogue: {
-            ...SETTINGS_CATALOGUE,
-            symptoms: [teamLoop],
-            clauses: [],
-            checks: [
-              {
-                name: "loops",
-                symptom: { ruleSet: acme, name: "team-loop" },
-                page: "team-loop/loops.md",
-                engines: [WALKER],
-                forms: [],
-                findingSpecifics: [],
-              },
-            ],
-          },
-        },
-      }),
-    };
+    const sources = createSettingsSources({
+      installRoot: installRoot.value,
+      settingsCatalogue: {
+        ...settingsCatalogue,
+        symptoms: [teamLoop],
+        checks: [{ ...TEAM_LOOPS_CHECK, symptom: teamLoop }],
+      },
+    });
     const settingsFormat = formatGiving({
       outcome: "ok",
       value: {
@@ -695,105 +869,158 @@ describe("readNamedSettings", () => {
     });
 
     const settingsRead = readNamedSettings({
+      catalogue: settingsCatalogue,
       sources,
       settingsFormat,
-      readPiece: vi.fn<CheckPieceSource>().mockReturnValue({
-        outcome: "ok",
-        value: loopsPiece,
-      }),
+      readPiece: vi.fn<CheckPieceSource>().mockReturnValue({ outcome: "ok", value: loopsPiece }),
     });
 
-    expect(settingsRead).toMatchObject({
-      outcome: "ok",
-      value: {
-        selection: {
-          selected: [{ address, binding: { address: "team-loop#loops", ruleSet: acme } }],
+    assert(settingsRead.outcome === "ok");
+
+    expect(settingsRead.value.selection.selected).toEqual([
+      {
+        address,
+        check: { ...TEAM_LOOPS_CHECK, symptom: teamLoop },
+        exceptions: "allowed",
+        editions: loopsPiece.editions,
+        binding: {
+          ...LOOPS_BINDING,
+          address: "team-loop#loops",
+          ruleSet: acme,
+          edition: editions.value[0],
         },
       },
+    ]);
+  });
+
+  it("holds the installed catalogue's record kinds, review-only checks and named bans, and its symptoms first, when the file lists only a team's check", () => {
+    const { settingsCatalogue } = createSettingsFixtures();
+    const installed: SymptomCatalogue = {
+      ...settingsCatalogue,
+      reviewOnlyChecks: ["loop-keyword#reading-order"],
+      namedBans: [{ outsideDependency: "Lodash" }],
+    };
+    const acme = createTeamRuleSet({ name: "acme" });
+    assert(acme !== undefined);
+    const installRoot = createAbsoluteRoot(INSTALL_ROOT);
+    assert(installRoot.outcome === "ok");
+    const editions = everyOk({ entries: ["1", "2"] as const, resolve: createEdition });
+    assert(editions.outcome === "ok");
+    const loopsPiece = createLoopsPiece({ first: editions.value[0], second: editions.value[1] });
+    const teamLoop: Symptom = { ...LOOP_KEYWORD, ruleSet: acme, name: "team-loop" };
+    const teamCheck: Check = { ...TEAM_LOOPS_CHECK, symptom: teamLoop };
+    const teamCatalogue: SymptomCatalogue = {
+      principles: [],
+      rules: [],
+      cases: [],
+      recipes: [],
+      recordKinds: [],
+      symptoms: [teamLoop],
+      reviewOnlyChecks: [],
+      checks: [teamCheck],
+      namedBans: [{ outsideDependency: "Moment" }],
+    };
+    const settingsFormat = formatGiving({
+      outcome: "ok",
+      value: {
+        ...SETTINGS_FILE,
+        ruleSets: [{ name: acme.name, location: { location: "repo-root" } }],
+        checks: [{ address: { ruleSet: acme, check: "team-loop#loops" }, state: WALKER_RUN }],
+        checkSettings: [],
+      },
+    });
+
+    const settingsRead = readNamedSettings({
+      catalogue: installed,
+      sources: createSettingsSources({
+        installRoot: installRoot.value,
+        settingsCatalogue: teamCatalogue,
+      }),
+      settingsFormat,
+      readPiece: () => ({ outcome: "ok", value: loopsPiece }),
+    });
+
+    assert(settingsRead.outcome === "ok");
+
+    expect(settingsRead.value.content.catalogue).toEqual({
+      ...installed,
+      symptoms: [...installed.symptoms, teamLoop],
+      checks: [...installed.checks, teamCheck],
     });
   });
 
-  describe("a catalogue loaded from the team's folder", () => {
-    const acme = { name: ruleSetNameOf("acme") };
+  it.each([
+    {
+      entry: "recipe",
+      extend: (acme: TeamRuleSet): Partial<SymptomCatalogue> => ({
+        recipes: [
+          {
+            ruleSet: acme,
+            name: "team-iteration",
+            sourceFile: "/repo/team-rules/rules/typescript/recipes/team-iteration.md",
+            title: "Team iteration",
+            standing: "accepted",
+            reason: { text: "It reads flat.", standing: "accepted" },
+          },
+        ],
+      }),
+    },
+    {
+      entry: "symptom",
+      extend: (acme: TeamRuleSet): Partial<SymptomCatalogue> => ({
+        symptoms: [
+          {
+            ...LOOP_KEYWORD,
+            ruleSet: acme,
+            name: "team-loop",
+            sourceFile: "/repo/team-rules/rules/typescript/symptoms/team-loop.md",
+          },
+        ],
+      }),
+    },
+    {
+      entry: "check",
+      extend: (acme: TeamRuleSet, loopsCheck: Check): Partial<SymptomCatalogue> => ({
+        checks: [
+          {
+            ...loopsCheck,
+            symptom: { ruleSet: acme, name: "team-loop" },
+            page: "/repo/team-rules/rules/typescript/symptoms/team-loop/loops.md",
+          },
+        ],
+      }),
+    },
+  ])("keeps the $entry location supplied by the catalogue", ({ extend }) => {
+    const fixtures = createSettingsFixtures();
+    const acmeName = createRuleSetName("acme");
+    assert(acmeName.outcome === "ok");
+    const acme = { name: acmeName.value };
+    const teamRules = createRepoPath("team-rules");
+    assert(teamRules.outcome === "ok");
+    const installRoot = createAbsoluteRoot(INSTALL_ROOT);
+    assert(installRoot.outcome === "ok");
+    const editions = everyOk({ entries: ["1", "2"] as const, resolve: createEdition });
+    assert(editions.outcome === "ok");
+    const teamSymptom: Symptom = { ...LOOP_KEYWORD, ruleSet: acme, name: "team-loop" };
     const teamCatalogue: SymptomCatalogue = {
-      ...SETTINGS_CATALOGUE,
-      symptoms: [
-        {
-          ...LOOP_KEYWORD,
-          ruleSet: acme,
-          name: "team-loop",
-          sourceFile: "/repo/team-rules/rules/typescript/symptoms/team-loop.md",
-        },
-      ],
-      recipes: [
-        {
-          ruleSet: acme,
-          name: "team-iteration",
-          sourceFile: "/repo/team-rules/rules/typescript/recipes/team-iteration.md",
-          title: "Team iteration",
-          standing: "accepted",
-          reason: { text: "It reads flat.", standing: "accepted" },
-        },
-      ],
-      clauses: [],
-      checks: [
-        {
-          ...LOOP_KEYWORD_LOOPS,
-          symptom: { ruleSet: acme, name: "team-loop" },
-          page: "/repo/team-rules/rules/typescript/symptoms/team-loop/loops.md",
-        },
-      ],
+      ...fixtures.settingsCatalogue,
+      symptoms: [teamSymptom],
+      reviewOnlyChecks: [],
+      checks: [{ ...LOOP_KEYWORD_LOOPS, symptom: teamSymptom }],
+      ...extend(acme, LOOP_KEYWORD_LOOPS),
     };
 
-    it.each([
-      {
-        entry: "recipe",
-        catalogue: {
-          recipes: [{ sourceFile: "/repo/team-rules/rules/typescript/recipes/team-iteration.md" }],
-        },
-      },
-      {
-        entry: "symptom",
-        catalogue: {
-          symptoms: [{ sourceFile: "/repo/team-rules/rules/typescript/symptoms/team-loop.md" }],
-        },
-      },
-      {
-        entry: "check",
-        catalogue: {
-          checks: [
-            {
-              symptom: { ruleSet: acme, name: "team-loop" },
-              page: "/repo/team-rules/rules/typescript/symptoms/team-loop/loops.md",
-            },
-          ],
-        },
-      },
-    ])("keeps the $entry location supplied by the catalogue", ({ catalogue }) => {
-      const installRoot = createAbsoluteRoot(INSTALL_ROOT);
-      assert(installRoot.outcome === "ok");
-      const firstEdition = createEdition("1");
-      assert(firstEdition.outcome === "ok");
-      const secondEdition = createEdition("2");
-      assert(secondEdition.outcome === "ok");
-      const loopsPiece = createLoopsPiece({
-        first: firstEdition.value,
-        second: secondEdition.value,
-      });
-      const sources = {
-        ...createSettingsSources({ installRoot: installRoot.value, document: DOCUMENT }),
-        catalogue: vi.fn<SettingsSources["catalogue"]>().mockReturnValue({
-          outcome: "ok",
-          value: { held: "catalogue", catalogue: teamCatalogue },
-        }),
-      };
-      const settingsFormat = formatGiving({
+    const read = readNamedSettings({
+      catalogue: fixtures.settingsCatalogue,
+      sources: createSettingsSources({
+        installRoot: installRoot.value,
+        settingsCatalogue: teamCatalogue,
+      }),
+      settingsFormat: formatGiving({
         outcome: "ok",
         value: {
           ...SETTINGS_FILE,
-          ruleSets: [
-            { name: acme.name, location: { location: "folder", path: repoPathOf("team-rules") } },
-          ],
+          ruleSets: [{ name: acme.name, location: { location: "folder", path: teamRules.value } }],
           checks: [
             {
               address: { ruleSet: acme, check: "team-loop#loops" },
@@ -802,131 +1029,91 @@ describe("readNamedSettings", () => {
           ],
           checkSettings: [],
         },
-      });
-
-      const read = readNamedSettings({
-        sources,
-        settingsFormat,
-        readPiece: vi.fn<CheckPieceSource>().mockReturnValue({ outcome: "ok", value: loopsPiece }),
-      });
-
-      assert(read.outcome === "ok");
-
-      expect(read.value.externalCatalogues).toMatchObject([{ ruleSet: acme, catalogue }]);
+      }),
+      readPiece: () => ({
+        outcome: "ok",
+        value: createLoopsPiece({ first: editions.value[0], second: editions.value[1] }),
+      }),
     });
+
+    assert(read.outcome === "ok");
+
+    expect(read.value.externalCatalogues).toEqual([{ ruleSet: acme, catalogue: teamCatalogue }]);
   });
 
   it("binds a team's check under a symptom that shares its name with one of Hone's, beside Hone's own", () => {
-    const installRoot = createAbsoluteRoot(INSTALL_ROOT);
-    assert(installRoot.outcome === "ok");
-    const teamLoopsCheck = {
-      name: "team-loops",
-      symptom: { ruleSet: ACME, name: "loop-keyword" },
-      page: "loop-keyword/team-loops.md",
-      engines: [WALKER],
-      forms: [],
-      findingSpecifics: [],
-    };
+    const fixtures = createSettingsFixtures();
+    const { settingsCatalogue } = fixtures;
+    const root = createAbsoluteRoot(INSTALL_ROOT);
+    assert(root.outcome === "ok");
     const editions = everyOk({ entries: ["1", "2"] as const, resolve: createEdition });
     assert(editions.outcome === "ok");
-    const [first, second] = editions.value;
-    const loopsPiece = createLoopsPiece({ first, second });
-    const acmeLoops: ListedAddress = { ruleSet: ACME, check: "loop-keyword#team-loops" };
-    const sources = {
-      ...createSettingsSources({ installRoot: installRoot.value, document: DOCUMENT }),
-      catalogue: vi
-        .fn<SettingsSources["catalogue"]>()
-        .mockReturnValueOnce({
-          outcome: "ok",
-          value: { held: "catalogue", catalogue: SETTINGS_CATALOGUE },
-        })
-        .mockReturnValueOnce({
-          outcome: "ok",
-          value: {
-            held: "catalogue",
-            catalogue: {
-              ...SETTINGS_CATALOGUE,
-              symptoms: [TEAM_LOOP_KEYWORD],
-              clauses: [],
-              checks: [teamLoopsCheck],
-            },
-          },
-        }),
-    };
+    const piece = createLoopsPiece({ first: editions.value[0], second: editions.value[1] });
+    const acme = createTeamRuleSet({ name: "acme" });
+    assert(acme !== undefined);
+    const acmeLoops: ListedAddress = { ruleSet: acme, check: "loop-keyword#team-loops" };
+    const check = { name: "team-loops", page: "loop-keyword/team-loops.md" };
+    const sources = createTeamSources({ installRoot: root.value, settingsCatalogue, acme, check });
     const settingsFormat = formatGiving({
       outcome: "ok",
       value: {
         ...SETTINGS_FILE,
-        ruleSets: [{ name: ACME.name, location: { location: "repo-root" } }],
-        checks: [
-          { address: LOOPS_ADDRESS, state: { state: "run", engine: "walker" } },
-          { address: acmeLoops, state: { state: "run", engine: "walker" } },
-        ],
+        ruleSets: [{ name: acme.name, location: { location: "repo-root" } }],
+        checks: [SETTINGS_FILE.checks[0], { address: acmeLoops, state: WALKER_RUN }],
         checkSettings: [],
       },
     });
 
     const settingsRead = readNamedSettings({
+      catalogue: fixtures.settingsCatalogue,
       sources,
       settingsFormat,
-      readPiece: () => ({ outcome: "ok", value: loopsPiece }),
+      readPiece: () => ({ outcome: "ok", value: piece }),
     });
+    assert(settingsRead.outcome === "ok");
 
-    expect(settingsRead).toMatchObject({
-      outcome: "ok",
-      value: {
-        selection: {
-          selected: [
-            { address: LOOPS_ADDRESS, binding: { address: "loop-keyword#loops", ruleSet: "hone" } },
-            { address: acmeLoops, binding: { address: "loop-keyword#team-loops", ruleSet: ACME } },
-          ],
-        },
+    const honeBinding = { ...LOOPS_BINDING, edition: editions.value[0] };
+
+    expect(settingsRead.value.selection.selected).toEqual([
+      {
+        address: LOOPS_ADDRESS,
+        check: LOOP_KEYWORD_LOOPS,
+        exceptions: "allowed",
+        editions: piece.editions,
+        binding: honeBinding,
       },
-    });
+      {
+        address: acmeLoops,
+        check: { ...TEAM_LOOPS_CHECK, ...check, symptom: { ruleSet: acme, name: "loop-keyword" } },
+        exceptions: "allowed",
+        editions: piece.editions,
+        binding: { ...honeBinding, address: "loop-keyword#team-loops", ruleSet: acme },
+      },
+    ]);
   });
-
   it("refuses a team check whose address is also one of Hone's checks, naming both rule sets", () => {
+    const { settingsCatalogue } = createSettingsFixtures();
+    const acmeName = createRuleSetName("acme");
+    assert(acmeName.outcome === "ok");
+    const acme = { name: acmeName.value };
     const installRoot = createAbsoluteRoot(INSTALL_ROOT);
     assert(installRoot.outcome === "ok");
-    const acmeLoops: ListedAddress = { ruleSet: ACME, check: "loop-keyword#loops" };
-    const acmeLoopsCheck = {
-      name: "loops",
-      symptom: { ruleSet: ACME, name: "loop-keyword" },
-      page: "loop-keyword/loops.md",
-      engines: [WALKER],
-      forms: [],
-      findingSpecifics: [],
-    };
+    const acmeLoops: ListedAddress = { ruleSet: acme, check: "loop-keyword#loops" };
     const editions = everyOk({ entries: ["1", "2"] as const, resolve: createEdition });
     assert(editions.outcome === "ok");
     const [first, second] = editions.value;
     const loopsPiece = createLoopsPiece({ first, second });
-    const sources = {
-      ...createSettingsSources({ installRoot: installRoot.value, document: DOCUMENT }),
-      catalogue: vi
-        .fn<SettingsSources["catalogue"]>()
-        .mockReturnValueOnce({
-          outcome: "ok",
-          value: { held: "catalogue", catalogue: SETTINGS_CATALOGUE },
-        })
-        .mockReturnValueOnce({
-          outcome: "ok",
-          value: {
-            held: "catalogue",
-            catalogue: {
-              ...SETTINGS_CATALOGUE,
-              symptoms: [TEAM_LOOP_KEYWORD],
-              clauses: [],
-              checks: [acmeLoopsCheck],
-            },
-          },
-        }),
-    };
+    const sources = createTeamSources({
+      installRoot: installRoot.value,
+      settingsCatalogue,
+      acme,
+      check: { name: "loops", page: "loop-keyword/loops.md" },
+    });
     const settingsFormat = formatGiving({
       outcome: "ok",
       value: {
         ...SETTINGS_FILE,
-        ruleSets: [{ name: ACME.name, location: { location: "repo-root" } }],
+        ruleSets: [{ name: acme.name, location: { location: "repo-root" } }],
         checks: [
           { address: LOOPS_ADDRESS, state: { state: "run", engine: "walker" } },
           { address: acmeLoops, state: { state: "run", engine: "walker" } },
@@ -936,6 +1123,7 @@ describe("readNamedSettings", () => {
     });
 
     const settingsRead = readNamedSettings({
+      catalogue: settingsCatalogue,
       sources,
       settingsFormat,
       readPiece: () => ({ outcome: "ok", value: loopsPiece }),
@@ -951,37 +1139,26 @@ describe("readNamedSettings", () => {
     });
   });
 
-  it("resolves an opt-in check which has no version one clause", () => {
+  it("resolves an opt-in check the catalogue gained", () => {
+    const fixtures = createSettingsFixtures();
     const installRoot = createAbsoluteRoot(INSTALL_ROOT);
     assert(installRoot.outcome === "ok");
-    const firstEdition = createEdition("1");
-    assert(firstEdition.outcome === "ok");
-    const secondEdition = createEdition("2");
-    assert(secondEdition.outcome === "ok");
-    const loopsPiece = createLoopsPiece({ first: firstEdition.value, second: secondEdition.value });
+    const editions = everyOk({ entries: ["1", "2"] as const, resolve: createEdition });
+    assert(editions.outcome === "ok");
+    const piece = createLoopsPiece({ first: editions.value[0], second: editions.value[1] });
     const address: ListedAddress = { ruleSet: TOOL_RULE_SET, check: "loop-keyword#new-loop-check" };
-    const catalogue: SymptomCatalogue = {
-      ...SETTINGS_CATALOGUE,
-      checks: [
-        {
-          name: "new-loop-check",
-          symptom: { ruleSet: TOOL_RULE_SET, name: "loop-keyword" },
-          page: "loop-keyword/new-loop-check.md",
-          engines: [{ name: "walker" }],
-          forms: [],
-          findingSpecifics: [],
-        },
-      ],
+    const newLoopCheck: Check = {
+      ...TEAM_LOOPS_CHECK,
+      name: "new-loop-check",
+      symptom: { ruleSet: TOOL_RULE_SET, name: "loop-keyword" },
+      page: "loop-keyword/new-loop-check.md",
     };
-    const sources = {
-      ...createSettingsSources({ installRoot: installRoot.value, document: DOCUMENT }),
-      catalogue: vi
-        .fn<SettingsSources["catalogue"]>()
-        .mockReturnValue({ outcome: "ok", value: { held: "catalogue", catalogue } }),
-    };
-    const readPiece = vi
-      .fn<CheckPieceSource>()
-      .mockReturnValue({ outcome: "ok", value: loopsPiece });
+    const grown: SymptomCatalogue = { ...fixtures.settingsCatalogue, checks: [newLoopCheck] };
+    const sources = createSettingsSources({
+      installRoot: installRoot.value,
+      settingsCatalogue: grown,
+    });
+    const readPiece = vi.fn<CheckPieceSource>().mockReturnValue({ outcome: "ok", value: piece });
     const settingsFormat = formatGiving({
       outcome: "ok",
       value: {
@@ -991,25 +1168,28 @@ describe("readNamedSettings", () => {
       },
     });
 
-    const settingsRead = readNamedSettings({ sources, readPiece, settingsFormat });
+    const settingsRead = readNamedSettings({
+      catalogue: grown,
+      sources,
+      readPiece,
+      settingsFormat,
+    });
 
-    expect(settingsRead).toMatchObject({
-      outcome: "ok",
-      value: {
-        selection: {
-          selected: [
-            {
-              address,
-              binding: {
-                address: "loop-keyword#new-loop-check",
-                engine: "walker",
-                edition: firstEdition.value,
-              },
-            },
-          ],
+    assert(settingsRead.outcome === "ok");
+
+    expect(settingsRead.value.selection.selected).toEqual([
+      {
+        address,
+        check: newLoopCheck,
+        exceptions: "allowed",
+        editions: piece.editions,
+        binding: {
+          ...LOOPS_BINDING,
+          address: "loop-keyword#new-loop-check",
+          edition: editions.value[0],
         },
       },
-    });
+    ]);
     expect(readPiece).toHaveBeenCalledExactlyOnceWith({
       names: { symptom: "loop-keyword", check: "new-loop-check" },
       ruleSetRoot: installRoot.value,
@@ -1017,19 +1197,17 @@ describe("readNamedSettings", () => {
     });
   });
 
-  it("loads the selected check's piece and keeps a sibling off even when both share a legacy clause", () => {
+  it("loads the selected check's piece when it shares that piece with a sibling", () => {
+    const fixtures = createSettingsFixtures();
     const installRoot = createAbsoluteRoot(INSTALL_ROOT);
     assert(installRoot.outcome === "ok");
-    const firstEdition = createEdition("1");
-    assert(firstEdition.outcome === "ok");
-    const secondEdition = createEdition("2");
-    assert(secondEdition.outcome === "ok");
-    const loopsPiece = createLoopsPiece({ first: firstEdition.value, second: secondEdition.value });
-    const source = createSettingsSources({ installRoot: installRoot.value, document: DOCUMENT });
+    const editions = everyOk({ entries: ["1", "2"] as const, resolve: createEdition });
+    assert(editions.outcome === "ok");
+    const piece = createLoopsPiece({ first: editions.value[0], second: editions.value[1] });
     const readPiece = vi.fn<CheckPieceSource>().mockReturnValue({
       outcome: "ok",
       value: {
-        ...loopsPiece,
+        ...piece,
         pieceRoot: "/install/pieces/test-body",
         forms: { "a-let": "rebinding#test-body" },
       },
@@ -1041,90 +1219,170 @@ describe("readNamedSettings", () => {
       value: {
         ...SETTINGS_FILE,
         checks: [
-          { address: rebinding, state: { state: "run", engine: "walker" } },
+          { address: rebinding, state: WALKER_RUN },
           { address: loop, state: { state: "not-run" } },
         ],
         checkSettings: [{ address: rebinding, values: { edition: "2" } }],
       },
     });
 
-    const reading = readNamedSettings({ sources: source, readPiece, settingsFormat });
+    const reading = readNamedSettings({
+      catalogue: fixtures.settingsCatalogue,
+      sources: createSettingsSources({
+        installRoot: installRoot.value,
+        settingsCatalogue: fixtures.settingsCatalogue,
+      }),
+      readPiece,
+      settingsFormat,
+    });
+    assert(reading.outcome === "ok");
 
-    expect(reading).toMatchObject({
-      outcome: "ok",
-      value: {
-        selection: {
-          selected: [
-            {
-              address: rebinding,
-              binding: {
-                address: "rebinding#test-body",
-                forms: { "a-let": "rebinding#test-body" },
-                edition: secondEdition.value,
-              },
-            },
-          ],
-          notRun: [{ address: loop }],
-          notAdopted: [],
+    expect(reading.value.selection.selected).toEqual([
+      {
+        address: rebinding,
+        check: REBINDING_TEST_BODY,
+        exceptions: "allowed",
+        editions: piece.editions,
+        binding: {
+          ...LOOPS_BINDING,
+          address: "rebinding#test-body",
+          pieceRoot: "/install/pieces/test-body",
+          forms: { "a-let": "rebinding#test-body" },
+          edition: editions.value[1],
         },
       },
-    });
+    ]);
     expect(readPiece).toHaveBeenCalledExactlyOnceWith({
       names: { symptom: "rebinding", check: "test-body" },
       ruleSetRoot: installRoot.value,
       mechanism: "walker",
     });
   });
+
+  it("keeps a sibling off when it shares the selected check's piece", () => {
+    const fixtures = createSettingsFixtures();
+    const installRoot = createAbsoluteRoot(INSTALL_ROOT);
+    assert(installRoot.outcome === "ok");
+    const editions = everyOk({ entries: ["1", "2"] as const, resolve: createEdition });
+    assert(editions.outcome === "ok");
+    const piece = createLoopsPiece({ first: editions.value[0], second: editions.value[1] });
+    const rebinding: ListedAddress = { ruleSet: TOOL_RULE_SET, check: "rebinding#test-body" };
+    const loop: ListedAddress = { ruleSet: TOOL_RULE_SET, check: "loop-keyword#test-body" };
+    const settingsFormat = formatGiving({
+      outcome: "ok",
+      value: {
+        ...SETTINGS_FILE,
+        checks: [
+          { address: rebinding, state: WALKER_RUN },
+          { address: loop, state: { state: "not-run" } },
+        ],
+        checkSettings: [{ address: rebinding, values: { edition: "2" } }],
+      },
+    });
+
+    const reading = readNamedSettings({
+      catalogue: fixtures.settingsCatalogue,
+      sources: createSettingsSources({
+        installRoot: installRoot.value,
+        settingsCatalogue: fixtures.settingsCatalogue,
+      }),
+      readPiece: () => ({ outcome: "ok", value: piece }),
+      settingsFormat,
+    });
+    assert(reading.outcome === "ok");
+
+    const { notRun, notAdopted } = reading.value.selection;
+
+    expect(notRun).toEqual([
+      { address: loop, check: LOOP_KEYWORD_TEST_BODY, choice: { state: "not-run" } },
+    ]);
+    expect(notAdopted).toEqual([]);
+  });
+  it("gives a selected check the forfeiture its override names, and a check with no override none", () => {
+    const fixtures = createSettingsFixtures();
+    const installRoot = createAbsoluteRoot(INSTALL_ROOT);
+    assert(installRoot.outcome === "ok");
+    const editions = everyOk({ entries: ["1", "2"] as const, resolve: createEdition });
+    assert(editions.outcome === "ok");
+    const piece = createLoopsPiece({ first: editions.value[0], second: editions.value[1] });
+    const testBody: ListedAddress = { ruleSet: TOOL_RULE_SET, check: "loop-keyword#test-body" };
+    const settingsFormat = formatGiving({
+      outcome: "ok",
+      value: {
+        ...SETTINGS_FILE,
+        checks: [
+          { address: LOOPS_ADDRESS, state: WALKER_RUN },
+          { address: testBody, state: WALKER_RUN },
+        ],
+        forfeitureOverrides: [{ address: LOOPS_ADDRESS, forfeiture: "no-new-findings" }],
+      },
+    });
+
+    const reading = readNamedSettings({
+      catalogue: fixtures.settingsCatalogue,
+      sources: createSettingsSources({
+        installRoot: installRoot.value,
+        settingsCatalogue: fixtures.settingsCatalogue,
+      }),
+      settingsFormat,
+      readPiece: () => ({ outcome: "ok", value: piece }),
+    });
+
+    assert(reading.outcome === "ok");
+    expect(reading.value.selection.selected).toStrictEqual([
+      {
+        address: LOOPS_ADDRESS,
+        check: LOOP_KEYWORD_LOOPS,
+        exceptions: "allowed",
+        editions: piece.editions,
+        forfeiture: "no-new-findings",
+        binding: { ...LOOPS_BINDING, edition: editions.value[1] },
+      },
+      {
+        address: testBody,
+        check: LOOP_KEYWORD_TEST_BODY,
+        exceptions: "allowed",
+        editions: piece.editions,
+        binding: {
+          ...LOOPS_BINDING,
+          address: "loop-keyword#test-body",
+          edition: editions.value[0],
+        },
+      },
+    ]);
+  });
 });
 
-describe("mapSettingsToCatalogue", () => {
-  it("adds each team rule set's own principles, rules and cases after Hone's", () => {
-    const teamPrinciple: Principle = { ...NO_HIDDEN_EFFECTS, ruleSet: ACME };
-    const teamRule: Rule = {
-      ruleSet: ACME,
-      name: "doer-or-orchestrator",
-      title: "Doer or orchestrator",
-      principle: teamPrinciple,
-      standing: "accepted",
-    };
-    const teamCase: Case = {
-      ruleSet: ACME,
-      name: "keeps-state",
-      title: "Keeps state",
-      standing: "accepted",
-      owes: [{ kind: "rule", rule: teamRule }],
-    };
-    const settings: NamedSettingsReading = {
+describe("listRuleSetCatalogues", () => {
+  it("holds Hone's catalogue alone under Hone's rule set when no team rule set is in effect", () => {
+    const { settingsCatalogue } = createSettingsFixtures();
+
+    const catalogues = listRuleSetCatalogues({ catalogue: settingsCatalogue, settings: {} });
+
+    expect(catalogues).toStrictEqual([{ ruleSet: TOOL_RULE_SET, catalogue: settingsCatalogue }]);
+  });
+
+  it("holds each team rule set's catalogue under its own rule set, after Hone's, in the order they came", () => {
+    const { settingsCatalogue } = createSettingsFixtures();
+    const acmeName = createRuleSetName("acme");
+    assert(acmeName.outcome === "ok");
+    const betaName = createRuleSetName("beta");
+    assert(betaName.outcome === "ok");
+    const acmeCatalogue = { ...settingsCatalogue, symptoms: [], checks: [] };
+    const betaCatalogue = { ...settingsCatalogue, symptoms: [], checks: [], cases: [] };
+    const settings = {
       externalCatalogues: [
-        {
-          ruleSet: ACME,
-          catalogue: {
-            ...SETTINGS_CATALOGUE,
-            principles: [teamPrinciple],
-            rules: [teamRule],
-            cases: [teamCase],
-            symptoms: [],
-            checks: [],
-          },
-        },
+        { ruleSet: { name: acmeName.value }, catalogue: acmeCatalogue },
+        { ruleSet: { name: betaName.value }, catalogue: betaCatalogue },
       ],
-      available: [],
-      selection: { selected: [], notAdopted: [], notRun: [], excluded: [], eslintConfigRoots: [] },
-      runSettings: { reportOutput: "actionable", assessment: { forfeiture: "this-run" } },
-      eslintConfigLookup: { lookup: "detected" },
-      eslintProjectionKind: "mjs",
-      target: undefined,
-      conventions: DEFAULT_CONVENTIONS,
-      notes: [],
     };
 
-    const catalogue = mapSettingsToCatalogue({ catalogue: SETTINGS_CATALOGUE, settings });
+    const catalogues = listRuleSetCatalogues({ catalogue: settingsCatalogue, settings });
 
-    expect(catalogue).toEqual({
-      ...SETTINGS_CATALOGUE,
-      principles: [NO_HIDDEN_EFFECTS, teamPrinciple],
-      rules: [teamRule],
-      cases: [teamCase],
-    });
+    expect(catalogues).toStrictEqual([
+      { ruleSet: TOOL_RULE_SET, catalogue: settingsCatalogue },
+      { ruleSet: { name: acmeName.value }, catalogue: acmeCatalogue },
+      { ruleSet: { name: betaName.value }, catalogue: betaCatalogue },
+    ]);
   });
 });

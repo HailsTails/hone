@@ -5,14 +5,11 @@ import type {
   Pointed,
   Recipe,
   Symptom,
-  SymptomCatalogue,
 } from "../../../domain/language-layer/symptom-catalogue.ts";
 import { ownedNameText } from "../../../domain/rule-set/rule-set-identity.ts";
 
 export const symptomUnheldText = (request: { readonly failure: SymptomUnheld }): string =>
   `${ownedNameText(request.failure.symptom)}: the catalogue and the records disagree, since a check, sighting or record names this symptom and no catalogue holds it`;
-
-type CatalogueRequest = { readonly catalogue: SymptomCatalogue };
 
 const lowerFirst = (request: { readonly text: string }): string =>
   `${request.text.charAt(0).toLowerCase()}${request.text.slice(1)}`;
@@ -46,8 +43,13 @@ export const mapSymptomToPage = (request: {
     ? undefined
     : request.showPage({ target: request.symptom.sourceFile });
 
+type PrintedSymptom = Pick<
+  Symptom,
+  "name" | "title" | "mayIndicate" | "breachUsuallySits" | "recipes" | "sourceFile"
+>;
+
 export const mapSymptomToLine = (request: {
-  readonly symptom: Symptom;
+  readonly symptom: PrintedSymptom;
   readonly showPage: ShownPathOf;
 }): string => {
   const { symptom } = request;

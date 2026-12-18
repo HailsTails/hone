@@ -1,6 +1,5 @@
 import type { Anchor } from "../../../../../domain/finding/anchor.ts";
 import { mapEditionToReach } from "../../../../../domain/rule-set/edition-reach.ts";
-import type { WrittenEdition } from "../../../../../domain/rule-set/edition-types.ts";
 import type { CheckBinding } from "../../../../../domain/runner/check-binding.ts";
 import {
   anyBearingOf,
@@ -16,8 +15,6 @@ import type { SyntaxApi, SyntaxNode, SyntaxTree } from "../../runner/toolchain/t
 import { mapTypeNodeToTargetText } from "./cast-target.ts";
 
 const THROUGH_UNKNOWN_MESSAGE = "cast through unknown — check the value's shape at runtime instead";
-
-const TARGET_EDITION: WrittenEdition = "2";
 
 const sourceEligibility = (request: { readonly file: string }): "eligible" | "excluded" => {
   if (!request.file.endsWith(".ts") && !request.file.endsWith(".tsx")) return "excluded";
@@ -72,7 +69,11 @@ const mapCastToHits = (request: {
 }): readonly PieceHit[] => {
   const { binding, hit } = request;
   const { anchor, snippet } = hit;
-  if (mapEditionToReach({ edition: binding.edition, introducedIn: TARGET_EDITION }) !== "reached") {
+  const targetFrom = binding.findingSpecificsFrom?.["target-type"];
+  if (
+    targetFrom === undefined ||
+    mapEditionToReach({ edition: binding.edition, introducedIn: targetFrom }) !== "reached"
+  ) {
     return [{ check: binding.address, anchor, snippet }];
   }
   return request.absorbing === "absorbed"

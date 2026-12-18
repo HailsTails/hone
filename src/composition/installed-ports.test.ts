@@ -12,6 +12,7 @@ import type { ModuleLoaderPort } from "../application/ports/host/module-loader-p
 import type { PathPort } from "../application/ports/host/path-port.ts";
 import type { FoundTreeTextPort } from "../application/ports/upgrade/found-tree-text.ts";
 import type { EngineStageRequest } from "../application/run/version-two-run.ts";
+import { createRuleContent } from "../domain/language-layer/rule-content.ts";
 import type {
   AuthorisedLocationKind,
   Symptom,
@@ -22,8 +23,7 @@ import { CHANGED_FILES_WITHOUT_BASE } from "../domain/repository/changed-files.t
 import { createCommit } from "../domain/repository/commit.ts";
 import { repoPathOf } from "../domain/repository/repo-path-of.ts";
 import { createRepoPath } from "../domain/repository/repo-path.ts";
-import type { ClauseAddress } from "../domain/rule-set/clause-address-types.ts";
-import { createClauseAddress } from "../domain/rule-set/create-clause-address.ts";
+import { TOOL_RULE_SET } from "../domain/rule-set/clause-address.ts";
 import { DEFAULT_CONVENTIONS } from "../domain/settings/conventions.ts";
 import { everyOk } from "../domain/settings/every-ok.ts";
 import { createPathPort, type WorkingDirectory } from "../infrastructure/node/path-port.ts";
@@ -76,7 +76,7 @@ const EMPTY_CATALOGUE: SymptomCatalogue = {
   principles: [],
   rules: [],
   recordKinds: [],
-  clauses: [],
+  reviewOnlyChecks: [],
   symptoms: [],
   checks: [],
   recipes: [],
@@ -102,22 +102,28 @@ const LOOP_KEYWORD: Symptom = {
   correctUses: [],
 };
 
-const createLoopsCatalogue = (loops: ClauseAddress): SymptomCatalogue => ({
+const LOOPS_CATALOGUE: SymptomCatalogue = {
   ...EMPTY_CATALOGUE,
   recordKinds: [AUTHORISED_LOCATION],
   symptoms: [LOOP_KEYWORD],
-  clauses: [{ clause: loops, sight: { kind: "one-symptom", symptom: LOOP_KEYWORD } }],
   checks: [
     {
       name: "loops",
       symptom: LOOP_KEYWORD,
       page: "loop-keyword/loops.md",
-      clause: loops,
       engines: [],
       forms: [],
       findingSpecifics: [],
     },
   ],
+};
+
+const LOOPS_NAMES_TEXT =
+  '{ "version": 1, "clauses": [{ "clause": "CD-15#loops", "sight": { "kind": "one-symptom", "symptom": "loop-keyword" }, "checks": ["loop-keyword#loops"], "anchor": { "kind": "file" } }], "recordKinds": {} }';
+
+const createLoopsNamesFileText = (): Pick<FileTextPort, "exists" | "read"> => ({
+  exists: vi.fn<FileTextPort["exists"]>().mockReturnValue("present"),
+  read: vi.fn<FileTextPort["read"]>().mockReturnValue({ outcome: "ok", value: LOOPS_NAMES_TEXT }),
 });
 
 const LANDED_FILE = "config/records/authorised-locations/loop-keyword.json";
@@ -178,6 +184,7 @@ describe("createToolPorts", () => {
     const source = ports.recordsSourceOf({
       ...node,
       repoRoot: repoRoot.value,
+      installRoot: repoRoot.value,
       catalogue: EMPTY_CATALOGUE,
     });
     const read = source.read();
@@ -185,11 +192,13 @@ describe("createToolPorts", () => {
 
     const reading = ports.recordsReader.recordsReadingOf({
       documents: read.value,
-      catalogue: EMPTY_CATALOGUE,
+      content: createRuleContent({
+        catalogues: [{ ruleSet: TOOL_RULE_SET, catalogue: EMPTY_CATALOGUE }],
+      }),
       base: { measured: "no", base: { state: "not-given" } },
     });
 
-    expect(reading).toMatchObject({
+    expect(reading).toEqual({
       outcome: "ok",
       value: {
         records: [
@@ -199,6 +208,8 @@ describe("createToolPorts", () => {
           },
         ],
         refused: [],
+        notes: [],
+        base: { measured: "no", base: { state: "not-given" } },
       },
     });
   });
@@ -248,12 +259,14 @@ describe("createToolPorts", () => {
     const source = ports.recordsSourceOf({
       ...node,
       repoRoot: repoRoot.value,
+      installRoot: repoRoot.value,
       catalogue: EMPTY_CATALOGUE,
     });
 
     source.readAt({ commit: commit.value });
+    const asked = vi.mocked(node.git.textInBase).mock.calls;
 
-    expect(vi.mocked(node.git.textInBase).mock.calls).toContainEqual([
+    expect(asked).toContainEqual([
       { repoRoot: "/repo", commit: commit.value, file: "config/disciplines.json" },
     ]);
   });
@@ -281,10 +294,9 @@ describe("createToolPorts", () => {
     });
 
     repository.read();
+    const asked = vi.mocked(node.fileText.read).mock.calls;
 
-    expect(vi.mocked(node.fileText.read).mock.calls).toEqual([
-      [{ path: "/repo/config/disciplines.json" }],
-    ]);
+    expect(asked).toEqual([[{ path: "/repo/config/disciplines.json" }]]);
   });
 
   it("reads the found tree's version 1 selection at the settings file it is handed", () => {
@@ -313,13 +325,17 @@ describe("createToolPorts", () => {
       exceptionsOf: () => ({ readAt: () => ({ outcome: "ok", value: [entry] }) }),
       foundTree,
     });
-    const source = createSource({ ...node, repoRoot: repoRoot.value, catalogue: EMPTY_CATALOGUE });
+    const source = createSource({
+      ...node,
+      repoRoot: repoRoot.value,
+      installRoot: repoRoot.value,
+      catalogue: EMPTY_CATALOGUE,
+    });
 
     source.readAt();
+    const asked = vi.mocked(foundTree.readText).mock.calls;
 
-    expect(vi.mocked(foundTree.readText).mock.calls).toContainEqual([
-      { repoRoot: "/repo", file: "config/disciplines.json" },
-    ]);
+    expect(asked).toContainEqual([{ repoRoot: "/repo", file: "config/disciplines.json" }]);
   });
 
   it("reads a repository's version 1 exceptions at a base commit through the node git and git tree it was given", () => {
@@ -347,16 +363,20 @@ describe("createToolPorts", () => {
       directory: { list: vi.fn<DirectoryPort["list"]>() },
       git: { textInBase: folderTextInBase },
       gitTree: { pathsAt: folderPathsAt },
+      path: node.path,
       repoRoot: repoRoot.value,
+      installRoot: repoRoot.value,
       catalogue: EMPTY_CATALOGUE,
     });
 
     const read = source.readAt({ commit: commit.value });
+    const nodeTree = vi.mocked(node.gitTree.pathsAt).mock.calls;
+    const nodeText = vi.mocked(node.git.textInBase).mock.calls;
 
     expect({
       read,
-      nodeTree: vi.mocked(node.gitTree.pathsAt).mock.calls,
-      nodeText: vi.mocked(node.git.textInBase).mock.calls,
+      nodeTree,
+      nodeText,
     }).toEqual({
       read: { outcome: "ok", value: { documents: [], unmapped: [] } },
       nodeTree: [[{ repoRoot: "/repo", commit: "ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e" }]],
@@ -403,7 +423,9 @@ describe("createToolPorts", () => {
       directory: { list: vi.fn<DirectoryPort["list"]>() },
       git: { textInBase: () => ({ outcome: "ok", value: { presence: "absent-from-base" } }) },
       gitTree: { pathsAt: () => ({ outcome: "ok", value: [] }) },
+      path: node.path,
       repoRoot: repoRoot.value,
+      installRoot: repoRoot.value,
       catalogue: EMPTY_CATALOGUE,
     });
 
@@ -451,9 +473,6 @@ describe("createToolPorts", () => {
   });
 
   it("lands a version 1 carve-out at a base commit under the records folder it is handed", () => {
-    const loops = createClauseAddress("CD-15#loops");
-    assert(loops.outcome === "ok");
-    const catalogue = createLoopsCatalogue(loops.value);
     const repoRoot = createAbsoluteRoot("/repo");
     assert(repoRoot.outcome === "ok");
     const commit = createCommit("ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e");
@@ -474,22 +493,46 @@ describe("createToolPorts", () => {
     });
     const source = createToolPorts({ ...node, recordsFolder: recordsFolder.value }).recordsSourceOf(
       {
-        fileText: { exists: vi.fn<FileTextPort["exists"]>(), read: vi.fn<FileTextPort["read"]>() },
+        fileText: createLoopsNamesFileText(),
         directory: { list: vi.fn<DirectoryPort["list"]>() },
         git: {
           textInBase: () => ({ outcome: "ok", value: { presence: "absent-from-base" } }),
         },
         gitTree: { pathsAt: () => ({ outcome: "ok", value: [] }) },
+        path: createPathPort({ flavour: "posix", workingDirectory: vi.fn<WorkingDirectory>() }),
         repoRoot: repoRoot.value,
-        catalogue,
+        installRoot: repoRoot.value,
+        catalogue: LOOPS_CATALOGUE,
       },
     );
 
     const read = source.readAt({ commit: commit.value });
 
-    expect(read).toMatchObject({
+    expect(read).toEqual({
       outcome: "ok",
-      value: { documents: [{ file: LANDED_FILE }], unmapped: [] },
+      value: {
+        documents: [
+          {
+            file: LANDED_FILE,
+            document: {
+              version: 2,
+              records: [
+                {
+                  answers: "loop-keyword#loops",
+                  file: "src/a.ts",
+                  carried: {
+                    kind: "authorised-location",
+                    clause: "CD-15#loops",
+                    file: "src/a.ts",
+                    reason: "kept",
+                  },
+                },
+              ],
+            },
+          },
+        ],
+        unmapped: [],
+      },
     });
   });
 
@@ -500,9 +543,6 @@ describe("createToolPorts", () => {
       file: "src/a.ts",
       reason: "kept",
     } as const;
-    const loops = createClauseAddress("CD-15#loops");
-    assert(loops.outcome === "ok");
-    const catalogue = createLoopsCatalogue(loops.value);
     const repoRoot = createAbsoluteRoot("/repo");
     assert(repoRoot.outcome === "ok");
     const recordsFolder = createRepoPath("config/records");
@@ -520,19 +560,32 @@ describe("createToolPorts", () => {
       foundTree: { readText: () => ({ outcome: "ok", value: { presence: "absent-from-tree" } }) },
     });
     const source = createSource({
-      fileText: { exists: vi.fn<FileTextPort["exists"]>(), read: vi.fn<FileTextPort["read"]>() },
+      fileText: createLoopsNamesFileText(),
       directory: { list: vi.fn<DirectoryPort["list"]>() },
       git: { textInBase: vi.fn<GitPort["textInBase"]>() },
       gitTree: { pathsAt: vi.fn<GitTreePort["pathsAt"]>() },
+      path: createPathPort({ flavour: "posix", workingDirectory: vi.fn<WorkingDirectory>() }),
       repoRoot: repoRoot.value,
-      catalogue,
+      installRoot: repoRoot.value,
+      catalogue: LOOPS_CATALOGUE,
     });
 
     const atBase = source.readAt();
 
-    expect(atBase).toMatchObject({
+    expect(atBase).toEqual({
       outcome: "ok",
-      value: { documents: [{ file: LANDED_FILE }], unmapped: [] },
+      value: {
+        documents: [
+          {
+            file: LANDED_FILE,
+            document: {
+              version: 2,
+              records: [{ answers: "loop-keyword#loops", file: "src/a.ts", carried: loopsEntry }],
+            },
+          },
+        ],
+        unmapped: [],
+      },
     });
   });
 

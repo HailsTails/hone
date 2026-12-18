@@ -43,7 +43,7 @@ import type { VersionOneCommandPorts } from "../../application/ports/version-one
 import type { VersionTwoRun } from "../../application/run/version-two-run.ts";
 import {
   type PlannedProjectionPorts,
-  plannedProjectionOf,
+  createPlannedProjection,
 } from "../../application/upgrade/command/planned-projection.ts";
 import { versionOneProjectionsOfRepository } from "../../application/upgrade/command/version-one-projections.ts";
 import type { FoundTreeChanges } from "../../application/upgrade/found-tree/found-tree-git.ts";
@@ -72,14 +72,14 @@ import {
   teamLayoutPlanOf,
 } from "../../application/upgrade/team-layout/team-layout-plan.ts";
 import { provenWithTeamLayout } from "../../application/upgrade/team-layout/team-layout-proof.ts";
-import { checkAddressOf } from "../../domain/language-layer/check-address.ts";
+import { listCheckAddresses } from "../../domain/language-layer/rule-content.ts";
 import type { RecordKind } from "../../domain/language-layer/symptom-catalogue.ts";
+import type { UpgradeCatalogue } from "../../domain/records/upgrade/version-one-clauses.ts";
 import type { LoadFailure } from "../../domain/report/load-failure.ts";
 import type { RunLoadFailure } from "../../domain/report/run-load-failure.ts";
 import type { RepoPath } from "../../domain/repository/repo-path-types.ts";
 import type { Result } from "../../domain/result.ts";
 import { createRuleSetFacts } from "../../domain/rule-set/rule-set-facts.ts";
-import type { RuleSetCatalogue } from "../../domain/settings/check-choices.ts";
 import {
   createRecordCommands,
   type FoundTreeReach,
@@ -105,10 +105,10 @@ export type UpgradeInput = {
   readonly measureVersionOne: MeasureVersionOneProjection;
   readonly located: RepositoryLocated;
   readonly runSettingsOf: RunSettingsOf;
-  readonly catalogues: () => Result<readonly RuleSetCatalogue[], LoadFailure>;
+  readonly catalogues: () => Result<readonly UpgradeCatalogue[], LoadFailure>;
   readonly externalCataloguesOf: (
     request: TeamRuleSetsRequest,
-  ) => Result<readonly RuleSetCatalogue[], LoadFailure>;
+  ) => Result<readonly UpgradeCatalogue[], LoadFailure>;
   readonly versionOneTeamLayoutsOf: VersionOneTeamLayoutsOf;
   readonly createItemFileTexts: CreateItemFileTexts;
   readonly importsRewriterOf: ImportsRewriterOf;
@@ -130,7 +130,7 @@ export type UpgradeInput = {
 type Prepared = {
   readonly check: VersionOneCheckInput;
   readonly read: VersionOneRead;
-  readonly catalogues: readonly RuleSetCatalogue[];
+  readonly catalogues: readonly UpgradeCatalogue[];
   readonly trackedPaths: readonly RepoPath[];
 };
 
@@ -233,7 +233,7 @@ const proofEffectsOf = (request: UpgradeInput): ProofEffects =>
   });
 
 const projectionFilesFor = (request: UpgradeInput): ProjectionFilesOf =>
-  plannedProjectionOf({
+  createPlannedProjection({
     command: request.command,
     repoRoot: request.located.repoRoot,
     installRoot: request.located.installRoot,
@@ -269,13 +269,20 @@ const createReachOverLayout =
 const createUpgradeRecordCommands = (
   request: Pick<
     UpgradeInput,
-    "located" | "ports" | "pointers" | "settingsText" | "excludeEntriesEditor" | "settingsFile"
+    | "located"
+    | "ports"
+    | "pointers"
+    | "settingsText"
+    | "excludeEntriesEditor"
+    | "settingsFile"
+    | "recordsFolder"
   > &
     Pick<RecordCommandsRequest, "reach">,
 ): RecordCommands =>
   createRecordCommands({
     reach: request.reach,
     repoRoot: request.located.repoRoot,
+    recordsFolder: request.recordsFolder,
     recordsReader: request.ports.recordsReader,
     recordsEditor: request.ports.recordsEditor,
     settingsText: request.settingsText,
@@ -425,7 +432,7 @@ const withMentions = (request: {
 
 const IMPORTS_KEPT: ImportsRewrittenOf = ({ text }) => ({ outcome: "ok", value: text });
 
-const teamLayoutPlanFor = async (
+const createTeamLayoutPlan = async (
   request: UpgradeInput & { readonly prepared: Prepared },
 ): Promise<Result<TeamLayoutPlan, UpgradeStop>> => {
   const layouts = request.versionOneTeamLayoutsOf({
@@ -445,9 +452,11 @@ const teamLayoutPlanFor = async (
   }
   const plan = teamLayoutPlanOf({
     layouts: layouts.value,
-    toolChecks: request.prepared.catalogues
-      .filter(({ ruleSet }) => createRuleSetFacts({ ruleSet }).checks === "built-in")
-      .flatMap(({ catalogue }) => catalogue.checks.map((check) => checkAddressOf({ check }))),
+    toolChecks: listCheckAddresses({
+      catalogues: request.prepared.catalogues.filter(
+        ({ ruleSet }) => createRuleSetFacts({ ruleSet }).checks === "built-in",
+      ),
+    }),
     createItemFileTexts: request.createItemFileTexts,
     importsRewrittenOf: importsRewrittenOf.value,
   });
@@ -474,7 +483,7 @@ export const runUpgrade = async (
   if (prepared.outcome === "failed") {
     return prepared;
   }
-  const plan = await teamLayoutPlanFor({ ...request, prepared: prepared.value });
+  const plan = await createTeamLayoutPlan({ ...request, prepared: prepared.value });
   if (plan.outcome === "failed") {
     return plan;
   }

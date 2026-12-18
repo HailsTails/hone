@@ -3,6 +3,7 @@ import { assert, describe, expect, it, vi } from "vitest";
 import type { PathPort } from "../application/ports/host/path-port.ts";
 import type { NamedSettingsReading } from "../application/run/settings/read-settings.ts";
 import type { VersionTwoStages } from "../application/run/version-two-run.ts";
+import { createRuleContent } from "../domain/language-layer/rule-content.ts";
 import type {
   Case,
   Principle,
@@ -57,7 +58,7 @@ const TOOL_CATALOGUE: SymptomCatalogue = {
   recipes: [],
   recordKinds: [],
   symptoms: [HIDDEN_WRITE],
-  clauses: [],
+  reviewOnlyChecks: [],
   checks: [],
   namedBans: [],
 };
@@ -83,18 +84,22 @@ const createTeam = (name: RuleSetName) => {
     title: "Team write",
     mayIndicate: [{ case: effectCase, points: [{ kind: "principle", principle }] }],
   };
-  const settings: NamedSettingsReading = {
-    externalCatalogues: [
-      {
-        ruleSet,
-        catalogue: {
-          ...TOOL_CATALOGUE,
-          principles: [principle],
-          cases: [effectCase],
-          symptoms: [symptom],
-        },
+  const externalCatalogues = [
+    {
+      ruleSet,
+      catalogue: {
+        ...TOOL_CATALOGUE,
+        principles: [principle],
+        cases: [effectCase],
+        symptoms: [symptom],
       },
-    ],
+    },
+  ];
+  const settings: NamedSettingsReading = {
+    externalCatalogues,
+    content: createRuleContent({
+      catalogues: [{ ruleSet: TOOL_RULE_SET, catalogue: TOOL_CATALOGUE }, ...externalCatalogues],
+    }),
     available: [],
     selection: { selected: [], notAdopted: [], notRun: [], excluded: [], eslintConfigRoots: [] },
     runSettings: { reportOutput: "actionable", assessment: { forfeiture: "this-run" } },

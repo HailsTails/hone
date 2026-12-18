@@ -5,11 +5,12 @@ import {
   clauseAddressText,
   sameClauseAddress,
 } from "../../../../../domain/rule-set/clause-address.ts";
+import { escapedGlobPath } from "../../../protocol/check-scope/escaped-glob-path.ts";
+import { SOURCE_FILES } from "../../../protocol/check-scope/scope-patterns.ts";
 import type { RuleOptions } from "../../../protocol/plugin-settings/eslint-piece-settings-types.ts";
 import type { NamespaceRule } from "../pieces/namespace-sources.ts";
 import { enabledRuleEntry, reservedNamespace } from "../toolchain/eslint-instance.ts";
 import { createNamespacePluginText, type NamespacePluginText } from "./namespace-plugin-text.ts";
-import { escapedGlobPath } from "./projection.ts";
 
 export type ProjectedClause = {
   readonly address: ClauseAddress;
@@ -41,8 +42,6 @@ type FileRecordGroup = {
   readonly clauses: readonly ClauseAddress[];
   readonly files: readonly RepoPath[];
 };
-
-const SOURCE_FILES = "**/*.{ts,tsx,mts,cts}";
 
 const FILE_RECORDS_CATEGORY = "file-records";
 

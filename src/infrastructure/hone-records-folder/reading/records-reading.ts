@@ -1,9 +1,11 @@
 import type { RecordsReader } from "../../../application/ports/records/records-reader.ts";
-import type { Symptom } from "../../../domain/language-layer/symptom-catalogue.ts";
+import type {
+  Symptom,
+  SymptomCatalogue,
+} from "../../../domain/language-layer/symptom-catalogue.ts";
 import { mapAuthorisedLocationToCatalogueNotes } from "../../../domain/records/hone-records/catalogue-notes.ts";
 import type {
   BaseMeasurement,
-  HoneRecord,
   PlacedRecord,
   RecordPlace,
   RecordNote,
@@ -25,6 +27,7 @@ import type { RuleSetName } from "../../../domain/rule-set/identifier-types.ts";
 import { createRuleSetFacts } from "../../../domain/rule-set/rule-set-facts.ts";
 import type { ReadonlyJsonValue } from "../../../domain/settings/json-values/json-value.ts";
 import { recordsDocumentSchema } from "../records-wire.ts";
+import { type CarriedBase, createCarriedBase } from "./carried-standing.ts";
 import { mapZodIssuesToRecordIssues } from "./record-issues.ts";
 import { type FiledUnder, type RecordLookups, createRecord } from "./record-resolution.ts";
 
@@ -37,6 +40,8 @@ type PlacedEntry = {
 type Judged =
   | { readonly placed: "record"; readonly record: PlacedRecord }
   | { readonly placed: "refused"; readonly refused: RefusedRecord };
+
+type ReadingLookups = RecordLookups & Pick<SymptomCatalogue, "symptoms">;
 
 const ruleSetsReadOf = (request: {
   readonly symptoms: readonly Symptom[];
@@ -88,21 +93,45 @@ const mapDocumentToEntries = (request: {
   };
 };
 
-const judgedEntry = (request: {
+const UNJUDGED_BASE: CarriedBase = { measured: "no" };
+
+const createWrittenRecord = (request: {
   readonly placed: PlacedEntry;
-  readonly lookups: RecordLookups;
-  readonly base: RecordsAtBase;
+  readonly lookups: ReadingLookups;
+}): Pick<RefusedRecord, "written"> => {
+  const { place, filedUnder, entry } = request.placed;
+  const written = createRecord({
+    ...request.lookups,
+    base: UNJUDGED_BASE,
+    file: place.file,
+    entry,
+    filedUnder,
+  });
+  return written.outcome === "ok" ? { written: written.value } : {};
+};
+
+const createJudgedEntry = (request: {
+  readonly placed: PlacedEntry;
+  readonly lookups: ReadingLookups;
+  readonly carriedBase: CarriedBase;
 }): Judged => {
   const { place, filedUnder, entry } = request.placed;
   const record = createRecord({
     ...request.lookups,
-    base: request.base,
+    base: request.carriedBase,
     file: place.file,
     entry,
     filedUnder,
   });
   return record.outcome === "failed"
-    ? { placed: "refused", refused: { place, refusals: record.error } }
+    ? {
+        placed: "refused",
+        refused: {
+          place,
+          refusals: record.error,
+          ...createWrittenRecord(request),
+        },
+      }
     : { placed: "record", record: { place, record: record.value } };
 };
 
@@ -167,9 +196,10 @@ const withoutDuplicates = (request: { readonly judged: readonly Judged[] }): rea
 
 const createBaseMeasurement = (request: {
   readonly base: RecordsAtBase;
-  readonly lookups: RecordLookups;
+  readonly carriedBase: CarriedBase;
+  readonly lookups: ReadingLookups;
 }): BaseMeasurement => {
-  const { base, lookups } = request;
+  const { base, carriedBase, lookups } = request;
   if (base.measured === "no") return { measured: "no", base: base.base };
   const ruleSetsRead = ruleSetsReadOf(lookups);
   const listed = base.documents.map((document) =>
@@ -177,7 +207,7 @@ const createBaseMeasurement = (request: {
   );
   const judged = listed.flatMap((entries) =>
     entries.outcome === "ok"
-      ? entries.value.map((placed) => judgedEntry({ placed, lookups, base }))
+      ? entries.value.map((placed) => createJudgedEntry({ placed, lookups, carriedBase }))
       : [],
   );
   const incomplete =
@@ -199,7 +229,8 @@ const mapPlacedRecordToNotes = (request: {
 const createRecordsReading = (request: {
   readonly judged: readonly Judged[];
   readonly base: RecordsAtBase;
-  readonly lookups: RecordLookups;
+  readonly carriedBase: CarriedBase;
+  readonly lookups: ReadingLookups;
 }): RecordsReading => {
   const records = request.judged.flatMap((judged) =>
     judged.placed === "record" ? [judged.record] : [],
@@ -215,7 +246,7 @@ const createRecordsReading = (request: {
 };
 
 export const readRecords = (
-  request: RecordLookups & {
+  request: ReadingLookups & {
     readonly documents: readonly RecordsDocument[];
     readonly base: RecordsAtBase;
   },
@@ -230,12 +261,14 @@ export const readRecords = (
     return { outcome: "failed", error: refusals };
   }
   const placed = entries.flatMap((listed) => (listed.outcome === "ok" ? listed.value : []));
-  const judged = placed.map((entry) => judgedEntry({ placed: entry, lookups, base }));
+  const carriedBase = createCarriedBase({ base });
+  const judged = placed.map((entry) => createJudgedEntry({ placed: entry, lookups, carriedBase }));
   return {
     outcome: "ok",
     value: createRecordsReading({
       judged: withoutDuplicates({ judged }),
       base,
+      carriedBase,
       lookups,
     }),
   };
@@ -244,15 +277,13 @@ export const readRecords = (
 export const createRecordsReader = (request: {
   readonly recordsFolder: RepoPath;
 }): RecordsReader => ({
-  recordsReadingOf: ({ documents, catalogue, base }) =>
+  recordsReadingOf: ({ documents, content, base }) =>
     readRecords({
       recordsFolder: request.recordsFolder,
       documents,
       base,
-      symptoms: catalogue.symptoms,
-      checks: catalogue.checks,
-      recipes: catalogue.recipes,
-      cases: catalogue.cases,
-      namedBans: catalogue.namedBans,
+      content,
+      symptoms: content.catalogue.symptoms,
+      namedBans: content.catalogue.namedBans,
     }),
 });

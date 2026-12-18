@@ -3,10 +3,7 @@ import { z } from "zod";
 import type { PathPort } from "../../../../../application/ports/host/path-port.ts";
 import { gatheredOutcomes } from "../../../../../domain/gathered-outcomes.ts";
 import type { AddressedCheck } from "../../../../../domain/language-layer/check-address-text.ts";
-import {
-  qualifiedAddressOf,
-  qualifiedCheckAddressOf,
-} from "../../../../../domain/language-layer/check-address.ts";
+import { qualifiedAddressOf } from "../../../../../domain/language-layer/check-address.ts";
 import type { CheckAddress } from "../../../../../domain/language-layer/symptom-catalogue.ts";
 import type { AbsolutePath } from "../../../../../domain/repository/absolute-path-types.ts";
 import type { Result } from "../../../../../domain/result.ts";
@@ -17,9 +14,9 @@ import { eslintPieceSettingsSchema } from "../../../protocol/plugin-settings/esl
 import {
   CHECKS_PLUGIN_NAMESPACE,
   checkRuleIdOf,
+  createEslintRunChecks,
   ESLINT_MECHANISM,
   type RuledCheck,
-  runsOnEslint,
 } from "../hone-plugin/check-rule-id.ts";
 import { readEslintCheckOptions } from "../pieces/check-options.ts";
 import type { ProjectedCheck } from "./checks-projection.ts";
@@ -34,19 +31,23 @@ const PLUGIN_EXPORT = "eslint-plugin";
 
 const PLUGIN_SOURCE = "src/eslint-plugin.ts";
 
-const projectedRuleOf = (request: {
+const createProjectedRule = (request: {
   readonly check: AddressedCheck;
   readonly ruleSet: CheckBinding["ruleSet"];
   readonly settings: z.output<typeof eslintPieceSettingsSchema>;
   readonly edition: CheckBinding["edition"];
   readonly checkOptions: LintCheckBinding["checkOptions"];
-}): ProjectedCheck => ({
-  ruleSet: request.ruleSet,
-  symptom: request.check.symptom.name,
-  check: request.check.name,
-  ruleId: checkRuleIdOf({ check: request.check }),
-  options: readEslintCheckOptions(request),
-});
+  readonly scope: CheckBinding["scope"];
+}): ProjectedCheck => {
+  const projected = {
+    ruleSet: request.ruleSet,
+    symptom: request.check.symptom.name,
+    check: request.check.name,
+    ruleId: checkRuleIdOf({ check: request.check }),
+    options: readEslintCheckOptions(request),
+  };
+  return request.scope === undefined ? projected : { ...projected, scope: request.scope };
+};
 
 const createPieceInvalid = (request: {
   readonly binding: LintCheckBinding;
@@ -87,12 +88,13 @@ const createProjectedCheck = (request: {
   if (check === undefined) {
     return { outcome: "failed", error: { kind: "check-unknown", address: binding.address } };
   }
-  const projected = projectedRuleOf({
+  const projected = createProjectedRule({
     check,
     ruleSet: binding.ruleSet,
     settings: settings.data,
     edition: binding.edition,
     checkOptions: binding.checkOptions,
+    scope: binding.scope,
   });
   if (binding.ruleSet === TOOL_RULE_SET) return { outcome: "ok", value: [projected] };
   const { pluginNamespace, rule } = settings.data;
@@ -114,15 +116,11 @@ const createProjectedCheck = (request: {
   };
 };
 
-export const projectedNamedChecksOf = (request: {
+export const createProjectedNamedChecks = (request: {
   readonly checks: readonly (CheckAddress & Pick<RuledCheck, "engines">)[];
   readonly bindings: readonly CheckBinding[];
 }): Result<readonly ProjectedCheck[], ProjectionFailure> => {
-  const registered = new Map(
-    request.checks
-      .filter((check) => runsOnEslint({ check }) === "eslint")
-      .map((check) => [qualifiedCheckAddressOf({ check }), check]),
-  );
+  const registered = createEslintRunChecks({ checks: request.checks });
   return gatheredOutcomes({
     outcomes: request.bindings
       .filter((binding): binding is LintCheckBinding => binding.engine === ESLINT_MECHANISM)

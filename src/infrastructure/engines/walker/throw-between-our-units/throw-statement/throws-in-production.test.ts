@@ -1,11 +1,7 @@
 import { assert, describe, expect, it } from "vitest";
 
-import type {
-  Check,
-  RecordKind,
-  Symptom,
-  SymptomCatalogue,
-} from "../../../../../domain/language-layer/symptom-catalogue.ts";
+import { createRuleContent } from "../../../../../domain/language-layer/rule-content.ts";
+import type { Check } from "../../../../../domain/language-layer/symptom-catalogue.ts";
 import { holdsAt } from "../../../../../domain/records/answering/record-reach.ts";
 import { CHANGED_FILES_WITHOUT_BASE } from "../../../../../domain/repository/changed-files.ts";
 import type { CheckBinding } from "../../../../../domain/runner/check-binding.ts";
@@ -40,40 +36,6 @@ const parsed = await loadParsePort({
   }),
 });
 
-const DEBT: RecordKind = {
-  name: "debt",
-  title: "Debt",
-  phrase: "debt",
-  todaysFormat: "file-carve-out",
-};
-const LOCATION: RecordKind = {
-  name: "authorised-location",
-  title: "Authorised location",
-  phrase: "an authorised location",
-  todaysFormat: "authorised-location",
-};
-const SYMPTOM: Symptom = {
-  ruleSet: "hone",
-  name: "throw-between-our-units",
-  title: "Throw between our units",
-  seen: "A production unit throws at its caller.",
-  mayIndicate: [],
-  breachUsuallySits: "in the unit",
-  recipes: [],
-  correctUses: [],
-};
-const CATALOGUE: SymptomCatalogue = {
-  principles: [],
-  rules: [],
-  cases: [],
-  recipes: [],
-  recordKinds: [DEBT, LOCATION],
-  symptoms: [SYMPTOM],
-  clauses: [],
-  checks: [],
-  namedBans: [],
-};
-
 describe("throws in production", () => {
   it("reports a production throw at the keyword", () => {
     const source = "function readOrder() {\n  throw new Error('missing order');\n}";
@@ -90,6 +52,7 @@ describe("throws in production", () => {
       syntaxApi: parsed.value.syntaxApi,
     });
     assert(prepared.outcome === "ok");
+
     const observed = observeWalkerFile({
       file: { file: SOURCE_FILE, readText: () => ({ outcome: "ok", value: source }) },
       pieces: [
@@ -103,6 +66,7 @@ describe("throws in production", () => {
       parse: parsed.value,
       escapes: [],
     });
+
     assert(observed.outcome === "ok");
     expect(observed.value.hits).toEqual([
       {
@@ -129,6 +93,7 @@ describe("throws in production", () => {
       syntaxApi: parsed.value.syntaxApi,
     });
     assert(prepared.outcome === "ok");
+
     const observed = observeWalkerFile({
       file: { file: SOURCE_FILE, readText: () => ({ outcome: "ok", value: source }) },
       pieces: [
@@ -142,6 +107,7 @@ describe("throws in production", () => {
       parse: parsed.value,
       escapes: [],
     });
+
     assert(observed.outcome === "ok");
     expect(observed.value.hits).toEqual([]);
   });
@@ -162,6 +128,7 @@ describe("throws in production", () => {
       syntaxApi: parsed.value.syntaxApi,
     });
     assert(prepared.outcome === "ok");
+
     const observed = observeWalkerFile({
       file: { file: SOURCE_FILE, readText: () => ({ outcome: "ok", value: source }) },
       pieces: [
@@ -175,6 +142,7 @@ describe("throws in production", () => {
       parse: parsed.value,
       escapes: [],
     });
+
     assert(observed.outcome === "ok");
     expect(observed.value.hits).toEqual([
       {
@@ -187,57 +155,14 @@ describe("throws in production", () => {
     ]);
   });
 
-  it.each(["src/read-order.test.ts", "src/read-order.test.tsx"])(
-    "leaves throws in %s to the test detector",
-    (fileName) => {
-      const file = repoPathSchema.parse(fileName);
-      const source = "throw new Error('test setup');";
-      assert(parsed.outcome === "ok");
-      const prepared = check.createCheck({
-        bindings: [BINDING],
-        repository: {
-          files: [file],
-          readPresence: () => "present",
-          disk: textsDisk({ root: "/repo", texts: {} }),
-          testFiles: DEFAULT_TEST_FILES,
-          readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
-        },
-        syntaxApi: parsed.value.syntaxApi,
-      });
-      assert(prepared.outcome === "ok");
-      const observed = observeWalkerFile({
-        file: { file, readText: () => ({ outcome: "ok", value: source }) },
-        pieces: [
-          {
-            modulePath:
-              "/install/walker/throw-between-our-units/throw-statement/throws-in-production.ts",
-            bindings: [BINDING],
-            check: prepared.value,
-          },
-        ],
-        parse: parsed.value,
-        escapes: [],
-      });
-      assert(observed.outcome === "ok");
-      expect(observed.value.hits).toEqual([]);
-    },
-  );
-
-  it.each([
-    "src/read-order.spec.ts",
-    "src/read-order.spec.tsx",
-    "src/read-order.spec.mts",
-    "src/read-order.spec.cts",
-    "src/read-order.test.mts",
-    "src/read-order.test.cts",
-  ])("preserves the production detector's existing exclusion for %s", (name) => {
-    const file = repoPathSchema.parse(name);
-    const source = "throw failure;";
+  it("reports a throw in a test file it is handed", () => {
+    const testFile = repoPathSchema.parse("src/read-order.test.ts");
+    const source = "throw new Error('test setup');";
     assert(parsed.outcome === "ok");
     const prepared = check.createCheck({
       bindings: [BINDING],
       repository: {
-        files: [file],
+        files: [testFile],
         readPresence: () => "present",
         disk: textsDisk({ root: "/repo", texts: {} }),
         testFiles: DEFAULT_TEST_FILES,
@@ -246,8 +171,9 @@ describe("throws in production", () => {
       syntaxApi: parsed.value.syntaxApi,
     });
     assert(prepared.outcome === "ok");
+
     const observed = observeWalkerFile({
-      file: { file, readText: () => ({ outcome: "ok", value: source }) },
+      file: { file: testFile, readText: () => ({ outcome: "ok", value: source }) },
       pieces: [
         {
           modulePath:
@@ -259,8 +185,16 @@ describe("throws in production", () => {
       parse: parsed.value,
       escapes: [],
     });
+
     assert(observed.outcome === "ok");
-    expect(observed.value.hits).toEqual([]);
+    expect(observed.value.hits).toEqual([
+      {
+        file: testFile,
+        check: BINDING.address,
+        anchor: { line: 1, column: 0 },
+        snippet: "throw new Error('test setup');",
+      },
+    ]);
   });
 
   it("does not follow calls into another unit that might throw", () => {
@@ -278,6 +212,7 @@ describe("throws in production", () => {
       syntaxApi: parsed.value.syntaxApi,
     });
     assert(prepared.outcome === "ok");
+
     const observed = observeWalkerFile({
       file: { file: SOURCE_FILE, readText: () => ({ outcome: "ok", value: source }) },
       pieces: [
@@ -291,6 +226,7 @@ describe("throws in production", () => {
       parse: parsed.value,
       escapes: [],
     });
+
     assert(observed.outcome === "ok");
     expect(observed.value.hits).toEqual([]);
   });
@@ -310,6 +246,7 @@ describe("throws in production", () => {
       syntaxApi: parsed.value.syntaxApi,
     });
     assert(prepared.outcome === "ok");
+
     const observed = observeWalkerFile({
       file: { file: ADAPTER_FILE, readText: () => ({ outcome: "ok", value: source }) },
       pieces: [
@@ -323,6 +260,7 @@ describe("throws in production", () => {
       parse: parsed.value,
       escapes: [],
     });
+
     assert(observed.outcome === "ok");
     expect(observed.value.hits).toEqual([
       {
@@ -343,6 +281,7 @@ describe("throws in production", () => {
       forms: [],
       findingSpecifics: [],
     };
+    const content = createRuleContent({ catalogues: [] });
 
     const holding = holdsAt({
       record: {
@@ -360,12 +299,11 @@ describe("throws in production", () => {
       },
       site: {
         file: ADAPTER_FILE,
-        symptom: { ruleSet: "hone", name: "throw-between-our-units" },
         recipes: [],
         check: throwStatement,
         specifics: {},
       },
-      catalogue: CATALOGUE,
+      content,
     });
 
     expect(holding).toBe("holds");

@@ -1,10 +1,10 @@
-import type { ClauseChecks } from "../../language-layer/clause-checks.ts";
 import type { Result } from "../../result.ts";
 import type { ClauseAddress } from "../../rule-set/clause-address-types.ts";
 import type { ReadonlyJsonValue } from "../../settings/json-values/json-value.ts";
 import type { ConsumerSelectionFile } from "../../settings/selection/selection-file.ts";
 import type { SettingsFile } from "../../settings/settings-file.ts";
 import { isPackageName } from "../hone-records/package-name.ts";
+import type { ClauseChecks } from "./clause-checks.ts";
 import { mappedSettings } from "./settings-mapping.ts";
 import type { UpgradeRefusal } from "./upgrade-refusal.ts";
 

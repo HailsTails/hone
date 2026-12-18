@@ -5,6 +5,7 @@ import type { GitPort, GitTreePort } from "../application/ports/git-port.ts";
 import type { ModuleLoaderPort } from "../application/ports/host/module-loader-port.ts";
 import type { RecordsReader } from "../application/ports/records/records-reader.ts";
 import type { RecordsSourceOf } from "../application/ports/records/records-source-of.ts";
+import type { AbsolutePath } from "../domain/repository/absolute-path-types.ts";
 import { createRepoPath } from "../domain/repository/repo-path.ts";
 import { TOOL_RULE_SET } from "../domain/rule-set/clause-address.ts";
 import { readBoundCatalogue } from "../infrastructure/content-files/symptom-catalogues/bound-catalogue.ts";
@@ -27,9 +28,33 @@ const fileText = createDefaultFileTextPort({});
 
 const INSTALL_ROOT = path.join({ segments: [import.meta.dirname, "..", ".."] });
 
-const BEFORE_ROOT = path.join({ segments: [import.meta.dirname, "settings-pair", "before"] });
+const directory = createDefaultDirectoryPort({});
 
-const AFTER_ROOT = path.join({ segments: [import.meta.dirname, "settings-pair", "after"] });
+const BEFORE_ROOT = path.join({
+  segments: [INSTALL_ROOT, "artefacts", "settings-pair-version-one"],
+});
+
+const VERSION_ONE_SELECTION_TEXT =
+  '{\n  "version": 1,\n  "ruleSets": { "team": "tools/disciplines" },\n  "clauses": {\n    "CD-17#clock-sources": "audit",\n    "CD-2#cast-expressions": "audit",\n    "CD-2#non-null-assertions": "eslint",\n    "CD-5#comments-directives": "audit",\n    "CD-19#import-boundaries": "audit",\n    "CD-27#test-body-logic": "audit",\n    "CD-15#loops": "not-adopted"\n  },\n  "clauseSettings": {\n    "CD-5#comments-directives": { "trackerPatterns": ["^\\\\(spec-\\\\d+\\\\)$"] },\n    "CD-19#import-boundaries": { "confinedPackages": ["uuid"] },\n    "CD-27#test-body-logic": { "edition": "2" }\n  },\n  "assessment": { "forfeiture": "elsewhere" },\n  "fileExceptionWhyChains": "optional",\n  "exclude": ["vendor"]\n}\n';
+
+const AFTER_ROOT = path.join({
+  segments: [INSTALL_ROOT, "artefacts", "settings-pair-version-two"],
+});
+
+const VERSION_TWO_SETTINGS_TEXT =
+  '{\n  "version": 2,\n  "exclude": ["vendor"],\n  "ruleSets": { "team": "tools/hone-rules" },\n  "checks": {\n    "date-used-directly#clock-sources": "walker",\n    "claimed-type#unlisted-cast-site": "walker",\n    "claimed-type#non-null-assertions": "eslint",\n    "untracked-escape#directive-pointers": "walker",\n    "outside-import-past-a-boundary#import-or-require": "walker",\n    "branch-in-a-test#test-body": "walker",\n    "computed-value-in-a-test#test-body": "walker",\n    "rebinding#test-body": "walker",\n    "text-past-its-reader#test-body": "walker",\n    "throw-or-catch-in-a-test#try-block": "walker",\n    "double-with-a-body#logic-in-a-passed-function": "walker",\n    "loop-keyword#loop-statement": "not-adopted"\n  },\n  "checkSettings": {\n    "untracked-escape#directive-pointers": { "trackerPatterns": ["^\\\\(spec-\\\\d+\\\\)$"] },\n    "outside-import-past-a-boundary#import-or-require": { "confinedOutsideDependencies": ["uuid"] },\n    "branch-in-a-test#test-body": { "edition": "2" },\n    "computed-value-in-a-test#test-body": { "edition": "2" },\n    "rebinding#test-body": { "edition": "2" },\n    "text-past-its-reader#test-body": { "edition": "2" },\n    "throw-or-catch-in-a-test#try-block": { "edition": "2" },\n    "double-with-a-body#logic-in-a-passed-function": { "edition": "2" }\n  },\n  "forfeiture": "elsewhere"\n}\n';
+
+const writeSettingsFile = (request: {
+  readonly root: AbsolutePath;
+  readonly name: string;
+  readonly text: string;
+}) => {
+  directory.create({ path: request.root });
+  return fileText.write({
+    path: path.join({ segments: [request.root, request.name] }),
+    text: request.text,
+  });
+};
 
 const WALKER_ROOT = path.join({
   segments: [import.meta.dirname, "..", "infrastructure", "engines", "walker"],
@@ -75,12 +100,6 @@ const TEST_BODY_LOGIC = {
   ruleSet: TOOL_RULE_SET,
   discipline: "CD-27",
   clause: "test-body-logic",
-};
-
-const LOOPS = {
-  ruleSet: TOOL_RULE_SET,
-  discipline: "CD-15",
-  clause: "loops",
 };
 
 const CLOCK_SOURCES_PIECE = {
@@ -138,46 +157,64 @@ const TRACKER_SETTINGS = { trackerPatterns: ["^\\(spec-\\d+\\)$"] };
 
 const CONFINED_SETTINGS = { confinedOutsideDependencies: ["uuid"] };
 
-const VERSION_ONE_BINDINGS = [
+const VERSION_ONE_BINDING_ROWS = [
   {
-    mechanism: "walker",
-    clause: { address: CLOCK_SOURCES, ...CLOCK_SOURCES_PIECE, clauseSettings: {} },
+    position: 0,
+    binding: {
+      mechanism: "walker",
+      clause: { address: CLOCK_SOURCES, ...CLOCK_SOURCES_PIECE, clauseSettings: {} },
+    },
   },
   {
-    mechanism: "walker",
-    clause: { address: CAST_EXPRESSIONS, ...CAST_EXPRESSIONS_PIECE, clauseSettings: {} },
+    position: 1,
+    binding: {
+      mechanism: "walker",
+      clause: { address: CAST_EXPRESSIONS, ...CAST_EXPRESSIONS_PIECE, clauseSettings: {} },
+    },
   },
   {
-    mechanism: "eslint",
-    clause: {
-      address: NON_NULL_ASSERTIONS,
-      ...NON_NULL_ASSERTIONS_PIECE,
-      settings: {
-        ...NON_NULL_ASSERTIONS_PIECE.settings,
-        authoredCheck: "claimed-type#non-null-assertions",
+    position: 2,
+    binding: {
+      mechanism: "eslint",
+      clause: {
+        address: NON_NULL_ASSERTIONS,
+        ...NON_NULL_ASSERTIONS_PIECE,
+        settings: {
+          ...NON_NULL_ASSERTIONS_PIECE.settings,
+          authoredCheck: "claimed-type#non-null-assertions",
+        },
+        clauseSettings: {},
       },
-      clauseSettings: {},
     },
   },
   {
-    mechanism: "walker",
-    clause: {
-      address: COMMENTS_DIRECTIVES,
-      ...COMMENTS_DIRECTIVES_PIECE,
-      clauseSettings: TRACKER_SETTINGS,
+    position: 3,
+    binding: {
+      mechanism: "walker",
+      clause: {
+        address: COMMENTS_DIRECTIVES,
+        ...COMMENTS_DIRECTIVES_PIECE,
+        clauseSettings: TRACKER_SETTINGS,
+      },
     },
   },
   {
-    mechanism: "walker",
-    clause: {
-      address: IMPORT_BOUNDARIES,
-      ...IMPORT_BOUNDARIES_PIECE,
-      clauseSettings: CONFINED_SETTINGS,
+    position: 4,
+    binding: {
+      mechanism: "walker",
+      clause: {
+        address: IMPORT_BOUNDARIES,
+        ...IMPORT_BOUNDARIES_PIECE,
+        clauseSettings: CONFINED_SETTINGS,
+      },
     },
   },
   {
-    mechanism: "walker",
-    clause: { address: TEST_BODY_LOGIC, ...TEST_BODY_LOGIC_PIECE, clauseSettings: {} },
+    position: 5,
+    binding: {
+      mechanism: "walker",
+      clause: { address: TEST_BODY_LOGIC, ...TEST_BODY_LOGIC_PIECE, clauseSettings: {} },
+    },
   },
 ];
 
@@ -204,18 +241,23 @@ const TEST_BODY_FORMS = {
   "serialising-or-parsing-json": "text-past-its-reader#test-body",
   "a-try-block": "throw-or-catch-in-a-test#try-block",
   "logic-inside-a-function-the-test-passes-on": "double-with-a-body#logic-in-a-passed-function",
+  "an-assertion-straight-after-a-step": "test-steps-run-together#test-body",
+  "arrange-and-act-in-one-paragraph": "test-steps-run-together#test-body",
+  "a-step-after-the-first-assertion": "test-steps-run-together#test-body",
+  "a-call-repeated-with-the-same-arguments": "value-built-twice#test-body",
+  "a-partial-object-match": "part-of-a-value-asserted#test-body",
+  "a-module-constant-one-test-reads": "value-outside-its-test#test-body",
 };
 
 const ONE_EDITION = { declared: ["1"], default: "1", latest: "1" };
 
 const TWO_EDITIONS = { declared: ["1", "2"], default: "1", latest: "2" };
 
-const TEST_BODY_EDITIONS = { declared: ["1", "2", "3"], default: "1", latest: "3" };
+const TEST_BODY_EDITIONS = { declared: ["1", "2", "3", "4"], default: "1", latest: "4" };
 
 const VERSION_TWO_SELECTED = [
   {
     position: 0,
-    clause: CLOCK_SOURCES,
     binding: {
       address: "date-used-directly#clock-sources",
       ruleSet: TOOL_RULE_SET,
@@ -228,7 +270,6 @@ const VERSION_TWO_SELECTED = [
   },
   {
     position: 1,
-    clause: CAST_EXPRESSIONS,
     binding: {
       address: "claimed-type#unlisted-cast-site",
       ruleSet: TOOL_RULE_SET,
@@ -237,12 +278,12 @@ const VERSION_TWO_SELECTED = [
       forms: {},
       conventions: ["generated"],
       checkSettings: {},
+      findingSpecificsFrom: { "target-type": "2" },
     },
     editions: TWO_EDITIONS,
   },
   {
     position: 2,
-    clause: NON_NULL_ASSERTIONS,
     binding: {
       address: "claimed-type#non-null-assertions",
       ruleSet: TOOL_RULE_SET,
@@ -260,7 +301,6 @@ const VERSION_TWO_SELECTED = [
   },
   {
     position: 3,
-    clause: COMMENTS_DIRECTIVES,
     binding: {
       address: "untracked-escape#directive-pointers",
       ruleSet: TOOL_RULE_SET,
@@ -273,7 +313,6 @@ const VERSION_TWO_SELECTED = [
   },
   {
     position: 4,
-    clause: IMPORT_BOUNDARIES,
     binding: {
       address: "outside-import-past-a-boundary#import-or-require",
       ruleSet: TOOL_RULE_SET,
@@ -282,16 +321,16 @@ const VERSION_TWO_SELECTED = [
       forms: {},
       checkSettings: CONFINED_SETTINGS,
     },
-    editions: ONE_EDITION,
+    editions: TWO_EDITIONS,
   },
   {
     position: 5,
-    clause: TEST_BODY_LOGIC,
     binding: {
       address: "branch-in-a-test#test-body",
       ruleSet: TOOL_RULE_SET,
       engine: "walker",
       ...TEST_BODY_LOGIC_PIECE,
+      scope: "tests",
       forms: TEST_BODY_FORMS,
       checkSettings: {},
     },
@@ -299,12 +338,12 @@ const VERSION_TWO_SELECTED = [
   },
   {
     position: 6,
-    clause: TEST_BODY_LOGIC,
     binding: {
       address: "computed-value-in-a-test#test-body",
       ruleSet: TOOL_RULE_SET,
       engine: "walker",
       ...TEST_BODY_LOGIC_PIECE,
+      scope: "tests",
       forms: TEST_BODY_FORMS,
       checkSettings: {},
     },
@@ -312,12 +351,12 @@ const VERSION_TWO_SELECTED = [
   },
   {
     position: 7,
-    clause: TEST_BODY_LOGIC,
     binding: {
       address: "rebinding#test-body",
       ruleSet: TOOL_RULE_SET,
       engine: "walker",
       ...TEST_BODY_LOGIC_PIECE,
+      scope: "tests",
       forms: TEST_BODY_FORMS,
       checkSettings: {},
     },
@@ -325,12 +364,12 @@ const VERSION_TWO_SELECTED = [
   },
   {
     position: 8,
-    clause: TEST_BODY_LOGIC,
     binding: {
       address: "text-past-its-reader#test-body",
       ruleSet: TOOL_RULE_SET,
       engine: "walker",
       ...TEST_BODY_LOGIC_PIECE,
+      scope: "tests",
       forms: TEST_BODY_FORMS,
       checkSettings: {},
     },
@@ -338,12 +377,12 @@ const VERSION_TWO_SELECTED = [
   },
   {
     position: 9,
-    clause: TEST_BODY_LOGIC,
     binding: {
       address: "throw-or-catch-in-a-test#try-block",
       ruleSet: TOOL_RULE_SET,
       engine: "walker",
       ...TEST_BODY_LOGIC_PIECE,
+      scope: "tests",
       forms: TEST_BODY_FORMS,
       checkSettings: {},
     },
@@ -351,12 +390,12 @@ const VERSION_TWO_SELECTED = [
   },
   {
     position: 10,
-    clause: TEST_BODY_LOGIC,
     binding: {
       address: "double-with-a-body#logic-in-a-passed-function",
       ruleSet: TOOL_RULE_SET,
       engine: "walker",
       ...TEST_BODY_LOGIC_PIECE,
+      scope: "tests",
       forms: TEST_BODY_FORMS,
       checkSettings: {},
     },
@@ -364,74 +403,76 @@ const VERSION_TWO_SELECTED = [
   },
 ];
 
-const VERSION_ONE_CLAUSE_ROOTS = [
+const VERSION_ONE_CLAUSE_ROOT_ROWS = [
   {
-    clause: CLOCK_SOURCES,
-    ruleSetRoot: INSTALL_ROOT,
-    checks: [{ name: "clock-sources", symptom: { name: "date-used-directly" } }],
+    position: 0,
+    clauseRoot: {
+      clause: CLOCK_SOURCES,
+      ruleSetRoot: INSTALL_ROOT,
+      checks: [{ name: "clock-sources", symptom: { name: "date-used-directly" } }],
+    },
   },
   {
-    clause: CAST_EXPRESSIONS,
-    ruleSetRoot: INSTALL_ROOT,
-    checks: [{ name: "unlisted-cast-site", symptom: { name: "claimed-type" } }],
+    position: 1,
+    clauseRoot: {
+      clause: CAST_EXPRESSIONS,
+      ruleSetRoot: INSTALL_ROOT,
+      checks: [{ name: "unlisted-cast-site", symptom: { name: "claimed-type" } }],
+    },
   },
   {
-    clause: NON_NULL_ASSERTIONS,
-    ruleSetRoot: INSTALL_ROOT,
-    checks: [{ name: "non-null-assertions", symptom: { name: "claimed-type" } }],
+    position: 2,
+    clauseRoot: {
+      clause: NON_NULL_ASSERTIONS,
+      ruleSetRoot: INSTALL_ROOT,
+      checks: [{ name: "non-null-assertions", symptom: { name: "claimed-type" } }],
+    },
   },
   {
-    clause: COMMENTS_DIRECTIVES,
-    ruleSetRoot: INSTALL_ROOT,
-    checks: [{ name: "directive-pointers", symptom: { name: "untracked-escape" } }],
+    position: 3,
+    clauseRoot: {
+      clause: COMMENTS_DIRECTIVES,
+      ruleSetRoot: INSTALL_ROOT,
+      checks: [{ name: "directive-pointers", symptom: { name: "untracked-escape" } }],
+    },
   },
   {
-    clause: IMPORT_BOUNDARIES,
-    ruleSetRoot: INSTALL_ROOT,
-    checks: [{ name: "import-or-require", symptom: { name: "outside-import-past-a-boundary" } }],
+    position: 4,
+    clauseRoot: {
+      clause: IMPORT_BOUNDARIES,
+      ruleSetRoot: INSTALL_ROOT,
+      checks: [{ name: "import-or-require", symptom: { name: "outside-import-past-a-boundary" } }],
+    },
   },
   {
-    clause: TEST_BODY_LOGIC,
-    ruleSetRoot: INSTALL_ROOT,
-    checks: [
-      { name: "test-body", symptom: { name: "branch-in-a-test" } },
-      { name: "test-body", symptom: { name: "computed-value-in-a-test" } },
-      { name: "logic-in-a-passed-function", symptom: { name: "double-with-a-body" } },
-      { name: "test-body", symptom: { name: "rebinding" } },
-      { name: "test-body", symptom: { name: "text-past-its-reader" } },
-      { name: "try-block", symptom: { name: "throw-or-catch-in-a-test" } },
-    ],
+    position: 5,
+    clauseRoot: {
+      clause: TEST_BODY_LOGIC,
+      ruleSetRoot: INSTALL_ROOT,
+      checks: [
+        { name: "test-body", symptom: { name: "branch-in-a-test" } },
+        { name: "test-body", symptom: { name: "computed-value-in-a-test" } },
+        { name: "logic-in-a-passed-function", symptom: { name: "double-with-a-body" } },
+        { name: "test-body", symptom: { name: "rebinding" } },
+        { name: "test-body", symptom: { name: "text-past-its-reader" } },
+        { name: "try-block", symptom: { name: "throw-or-catch-in-a-test" } },
+      ],
+    },
   },
 ];
 
-const VERSION_ONE_SELECTION = {
-  selected: [
-    { address: CLOCK_SOURCES, mechanism: "walker", exceptions: "allowed" },
-    { address: CAST_EXPRESSIONS, mechanism: "walker", exceptions: "allowed" },
-    { address: NON_NULL_ASSERTIONS, mechanism: "eslint", exceptions: "allowed" },
-    { address: COMMENTS_DIRECTIVES, mechanism: "walker", exceptions: "allowed" },
-    { address: IMPORT_BOUNDARIES, mechanism: "walker", exceptions: "allowed" },
-    { address: TEST_BODY_LOGIC, mechanism: "walker", exceptions: "allowed" },
-  ],
-  uncovered: [
-    {
-      ruleSet: TOOL_RULE_SET,
-      discipline: "CD-27",
-      clause: "focused-tests",
-    },
-    {
-      ruleSet: TOOL_RULE_SET,
-      discipline: "CD-27",
-      clause: "skipped-tests",
-    },
-  ],
-  notAdopted: [LOOPS],
-  notRun: [],
-  editions: [
-    { address: CLOCK_SOURCES, mechanism: "walker", edition: "1", latest: "2" },
-    { address: CAST_EXPRESSIONS, mechanism: "walker", edition: "1", latest: "2" },
-    { address: TEST_BODY_LOGIC, mechanism: "walker", edition: "2", latest: "3" },
-  ],
+const UNREAD_GIT_PORTS = {
+  git: {
+    trackedPaths: vi.fn<GitPort["trackedPaths"]>(),
+    changedSince: vi.fn<GitPort["changedSince"]>(),
+    textInBase: vi.fn<GitPort["textInBase"]>(),
+    renamedSince: vi.fn<GitPort["renamedSince"]>(),
+  },
+  gitCommit: {
+    readCommit: vi.fn<GitCommitPort["readCommit"]>(),
+    readMergeBase: vi.fn<GitCommitPort["readMergeBase"]>(),
+  },
+  gitTree: { pathsAt: vi.fn<GitTreePort["pathsAt"]>() },
 };
 
 const RUN_SETTINGS = { reportOutput: "full", assessment: { forfeiture: "elsewhere" } };
@@ -440,53 +481,71 @@ const AVAILABLE_CHECKS = [
   {
     position: 0,
     name: "cast-to-any",
-    clause: {
-      ruleSet: TOOL_RULE_SET,
-      discipline: "CD-1",
-      clause: "any-cast",
-    },
     engines: [{ name: "walker" }],
   },
   {
     position: 1,
     name: "stub-implementation",
-    clause: {
-      ruleSet: TOOL_RULE_SET,
-      discipline: "CD-25",
-      clause: "dependency-isolation",
-    },
     engines: [{ name: "walker" }],
   },
   {
     position: 2,
     name: "parameter-reassignment",
-    clause: {
-      ruleSet: TOOL_RULE_SET,
-      discipline: "CD-44",
-      clause: "parameter-reassignment",
-    },
     engines: [{ name: "eslint" }, { name: "oxlint" }],
   },
   {
     position: 3,
     name: "throw-statement",
-    clause: {
-      ruleSet: TOOL_RULE_SET,
-      discipline: "CD-10",
-      clause: "throws-in-tests",
-    },
     engines: [{ name: "walker" }],
   },
 ];
 
 describe("the plan's version 1 and version 2 files through the settings pipeline", () => {
-  it("version 1 gives each clause's binding with its clause settings, edition, anchor and piece root", () => {
+  it.each(VERSION_ONE_BINDING_ROWS)(
+    "version 1 gives as binding $position a clause's binding with its clause settings, edition, anchor and piece root",
+    ({ position, binding }) => {
+      const installRoot = path.resolve({ path: INSTALL_ROOT });
+      assert(installRoot.outcome === "ok", "the install root resolves");
+      const beforeRoot = path.resolve({ path: BEFORE_ROOT });
+      assert(beforeRoot.outcome === "ok", "the version 1 root resolves");
+      const written = writeSettingsFile({
+        root: beforeRoot.value,
+        name: "disciplines.json",
+        text: VERSION_ONE_SELECTION_TEXT,
+      });
+      assert(written.outcome === "ok");
+      const selectionFile = createRepoPath("disciplines.json");
+      assert(selectionFile.outcome === "ok");
+
+      const reading = createDiskSelectionRepository({
+        repoRoot: beforeRoot.value,
+        installRoot: installRoot.value,
+        moduleExtension: ".ts",
+        fileText,
+        path,
+        selectionFile: selectionFile.value,
+      }).read();
+
+      assert(reading.outcome === "ok", "the plan's version 1 file loads");
+      expect(reading.value.bindings).toHaveLength(6);
+      expect(reading.value.bindings[position]).toEqual(binding);
+    },
+  );
+
+  it("version 1 gives its selected clauses, not-adopted clauses, not-run clauses and editions", () => {
     const installRoot = path.resolve({ path: INSTALL_ROOT });
     assert(installRoot.outcome === "ok", "the install root resolves");
     const beforeRoot = path.resolve({ path: BEFORE_ROOT });
     assert(beforeRoot.outcome === "ok", "the version 1 root resolves");
+    const written = writeSettingsFile({
+      root: beforeRoot.value,
+      name: "disciplines.json",
+      text: VERSION_ONE_SELECTION_TEXT,
+    });
+    assert(written.outcome === "ok");
     const selectionFile = createRepoPath("disciplines.json");
     assert(selectionFile.outcome === "ok");
+
     const reading = createDiskSelectionRepository({
       repoRoot: beforeRoot.value,
       installRoot: installRoot.value,
@@ -495,42 +554,89 @@ describe("the plan's version 1 and version 2 files through the settings pipeline
       path,
       selectionFile: selectionFile.value,
     }).read();
+
     assert(reading.outcome === "ok", "the plan's version 1 file loads");
-    expect(reading.value.bindings).toEqual(VERSION_ONE_BINDINGS);
+    expect(reading.value.selection).toEqual({
+      selected: [
+        { address: CLOCK_SOURCES, mechanism: "walker", exceptions: "allowed" },
+        { address: CAST_EXPRESSIONS, mechanism: "walker", exceptions: "allowed" },
+        { address: NON_NULL_ASSERTIONS, mechanism: "eslint", exceptions: "allowed" },
+        { address: COMMENTS_DIRECTIVES, mechanism: "walker", exceptions: "allowed" },
+        { address: IMPORT_BOUNDARIES, mechanism: "walker", exceptions: "allowed" },
+        { address: TEST_BODY_LOGIC, mechanism: "walker", exceptions: "allowed" },
+      ],
+      uncovered: [
+        {
+          ruleSet: TOOL_RULE_SET,
+          discipline: "CD-27",
+          clause: "focused-tests",
+        },
+        {
+          ruleSet: TOOL_RULE_SET,
+          discipline: "CD-27",
+          clause: "skipped-tests",
+        },
+      ],
+      notAdopted: [{ ruleSet: TOOL_RULE_SET, discipline: "CD-15", clause: "loops" }],
+      notRun: [],
+      editions: [
+        { address: CLOCK_SOURCES, mechanism: "walker", edition: "1", latest: "2" },
+        { address: CAST_EXPRESSIONS, mechanism: "walker", edition: "1", latest: "2" },
+        { address: IMPORT_BOUNDARIES, mechanism: "walker", edition: "1", latest: "2" },
+        { address: TEST_BODY_LOGIC, mechanism: "walker", edition: "2", latest: "4" },
+      ],
+    });
   });
 
-  it("version 1 gives its selected clauses, clause roots, not-adopted clauses, not-run clauses, editions and excluded paths", () => {
-    const installRoot = path.resolve({ path: INSTALL_ROOT });
-    assert(installRoot.outcome === "ok", "the install root resolves");
-    const beforeRoot = path.resolve({ path: BEFORE_ROOT });
-    assert(beforeRoot.outcome === "ok", "the version 1 root resolves");
-    const selectionFile = createRepoPath("disciplines.json");
-    assert(selectionFile.outcome === "ok");
-    const reading = createDiskSelectionRepository({
-      repoRoot: beforeRoot.value,
-      installRoot: installRoot.value,
-      moduleExtension: ".ts",
-      fileText,
-      path,
-      selectionFile: selectionFile.value,
-    }).read();
-    assert(reading.outcome === "ok", "the plan's version 1 file loads");
-    expect(reading.value.selection).toEqual(VERSION_ONE_SELECTION);
-    expect(reading.value.clauseRoots).toEqual(VERSION_ONE_CLAUSE_ROOTS);
-    expect(reading.value.excluded).toEqual(["vendor"]);
-  });
+  it.each(VERSION_ONE_CLAUSE_ROOT_ROWS)(
+    "version 1 gives as clause root $position a clause's checks and rule set root, with its excluded paths",
+    ({ position, clauseRoot }) => {
+      const installRoot = path.resolve({ path: INSTALL_ROOT });
+      assert(installRoot.outcome === "ok", "the install root resolves");
+      const beforeRoot = path.resolve({ path: BEFORE_ROOT });
+      assert(beforeRoot.outcome === "ok", "the version 1 root resolves");
+      const written = writeSettingsFile({
+        root: beforeRoot.value,
+        name: "disciplines.json",
+        text: VERSION_ONE_SELECTION_TEXT,
+      });
+      assert(written.outcome === "ok");
+      const selectionFile = createRepoPath("disciplines.json");
+      assert(selectionFile.outcome === "ok");
+
+      const reading = createDiskSelectionRepository({
+        repoRoot: beforeRoot.value,
+        installRoot: installRoot.value,
+        moduleExtension: ".ts",
+        fileText,
+        path,
+        selectionFile: selectionFile.value,
+      }).read();
+
+      assert(reading.outcome === "ok", "the plan's version 1 file loads");
+      expect(reading.value.clauseRoots).toHaveLength(6);
+      expect(reading.value.clauseRoots[position]).toEqual(clauseRoot);
+      expect(reading.value.excluded).toEqual(["vendor"]);
+    },
+  );
 
   it.each(VERSION_TWO_SELECTED)(
-    "version 2 selects as check $position the same clause, with the binding and editions version 1 gives it",
-    ({ position, clause, binding, editions }) => {
+    "version 2 selects as check $position the check, binding and editions version 1 gives it",
+    ({ position, binding, editions }) => {
       const installRoot = path.resolve({ path: INSTALL_ROOT });
       assert(installRoot.outcome === "ok", "the install root resolves");
       const afterRoot = path.resolve({ path: AFTER_ROOT });
       assert(afterRoot.outcome === "ok", "the version 2 root resolves");
+      const writtenAfter = writeSettingsFile({
+        root: afterRoot.value,
+        name: "hone.config.json",
+        text: VERSION_TWO_SETTINGS_TEXT,
+      });
+      assert(writtenAfter.outcome === "ok");
       const catalogue = readBoundCatalogue({
         ruleSet: TOOL_RULE_SET,
         inheritedRecordKinds: [],
-        directory: createDefaultDirectoryPort({}),
+        directory,
         fileText,
         path,
         ruleSetRoot: installRoot.value,
@@ -544,18 +650,8 @@ describe("the plan's version 1 and version 2 files through the settings pipeline
           path,
           modules: { load: vi.fn<ModuleLoaderPort["load"]>() },
           namedEngine: RUNNER_ENGINES.namedEngine,
-          git: {
-            trackedPaths: vi.fn<GitPort["trackedPaths"]>(),
-            changedSince: vi.fn<GitPort["changedSince"]>(),
-            textInBase: vi.fn<GitPort["textInBase"]>(),
-            renamedSince: vi.fn<GitPort["renamedSince"]>(),
-          },
-          gitCommit: {
-            readCommit: vi.fn<GitCommitPort["readCommit"]>(),
-            readMergeBase: vi.fn<GitCommitPort["readMergeBase"]>(),
-          },
-          gitTree: { pathsAt: vi.fn<GitTreePort["pathsAt"]>() },
-          directory: createDefaultDirectoryPort({}),
+          ...UNREAD_GIT_PORTS,
+          directory,
           recordsSourceOf: vi.fn<RecordsSourceOf>(),
           recordsReader: { recordsReadingOf: vi.fn<RecordsReader["recordsReadingOf"]>() },
           settingsSourcesOf: createSettingsSources,
@@ -566,11 +662,12 @@ describe("the plan's version 1 and version 2 files through the settings pipeline
           moduleExtension: ".ts",
         },
       });
+
       const settings = stages.settings({ catalogue: catalogue.value.catalogue });
+
       assert(settings.outcome === "ok", "the plan's version 2 file loads");
       const selected = settings.value.selection.selected[position];
       assert.isDefined(selected);
-      expect(selected.check.clause).toEqual(clause);
       expect(selected.binding).toEqual(binding);
       expect(selected.exceptions).toBe("allowed");
       expect(selected.editions).toEqual(editions);
@@ -582,10 +679,16 @@ describe("the plan's version 1 and version 2 files through the settings pipeline
     assert(installRoot.outcome === "ok", "the install root resolves");
     const afterRoot = path.resolve({ path: AFTER_ROOT });
     assert(afterRoot.outcome === "ok", "the version 2 root resolves");
+    const writtenAfter = writeSettingsFile({
+      root: afterRoot.value,
+      name: "hone.config.json",
+      text: VERSION_TWO_SETTINGS_TEXT,
+    });
+    assert(writtenAfter.outcome === "ok");
     const catalogue = readBoundCatalogue({
       ruleSet: TOOL_RULE_SET,
       inheritedRecordKinds: [],
-      directory: createDefaultDirectoryPort({}),
+      directory,
       fileText,
       path,
       ruleSetRoot: installRoot.value,
@@ -599,18 +702,8 @@ describe("the plan's version 1 and version 2 files through the settings pipeline
         path,
         modules: { load: vi.fn<ModuleLoaderPort["load"]>() },
         namedEngine: RUNNER_ENGINES.namedEngine,
-        git: {
-          trackedPaths: vi.fn<GitPort["trackedPaths"]>(),
-          changedSince: vi.fn<GitPort["changedSince"]>(),
-          textInBase: vi.fn<GitPort["textInBase"]>(),
-          renamedSince: vi.fn<GitPort["renamedSince"]>(),
-        },
-        gitCommit: {
-          readCommit: vi.fn<GitCommitPort["readCommit"]>(),
-          readMergeBase: vi.fn<GitCommitPort["readMergeBase"]>(),
-        },
-        gitTree: { pathsAt: vi.fn<GitTreePort["pathsAt"]>() },
-        directory: createDefaultDirectoryPort({}),
+        ...UNREAD_GIT_PORTS,
+        directory,
         recordsSourceOf: vi.fn<RecordsSourceOf>(),
         recordsReader: { recordsReadingOf: vi.fn<RecordsReader["recordsReadingOf"]>() },
         settingsSourcesOf: createSettingsSources,
@@ -621,7 +714,9 @@ describe("the plan's version 1 and version 2 files through the settings pipeline
         moduleExtension: ".ts",
       },
     });
+
     const settings = stages.settings({ catalogue: catalogue.value.catalogue });
+
     assert(settings.outcome === "ok", "the plan's version 2 file loads");
     expect(settings.value.selection.selected).toHaveLength(11);
     expect(settings.value.selection.notRun).toEqual([]);
@@ -636,10 +731,16 @@ describe("the plan's version 1 and version 2 files through the settings pipeline
     assert(installRoot.outcome === "ok", "the install root resolves");
     const afterRoot = path.resolve({ path: AFTER_ROOT });
     assert(afterRoot.outcome === "ok", "the version 2 root resolves");
+    const writtenAfter = writeSettingsFile({
+      root: afterRoot.value,
+      name: "hone.config.json",
+      text: VERSION_TWO_SETTINGS_TEXT,
+    });
+    assert(writtenAfter.outcome === "ok");
     const catalogue = readBoundCatalogue({
       ruleSet: TOOL_RULE_SET,
       inheritedRecordKinds: [],
-      directory: createDefaultDirectoryPort({}),
+      directory,
       fileText,
       path,
       ruleSetRoot: installRoot.value,
@@ -653,18 +754,8 @@ describe("the plan's version 1 and version 2 files through the settings pipeline
         path,
         modules: { load: vi.fn<ModuleLoaderPort["load"]>() },
         namedEngine: RUNNER_ENGINES.namedEngine,
-        git: {
-          trackedPaths: vi.fn<GitPort["trackedPaths"]>(),
-          changedSince: vi.fn<GitPort["changedSince"]>(),
-          textInBase: vi.fn<GitPort["textInBase"]>(),
-          renamedSince: vi.fn<GitPort["renamedSince"]>(),
-        },
-        gitCommit: {
-          readCommit: vi.fn<GitCommitPort["readCommit"]>(),
-          readMergeBase: vi.fn<GitCommitPort["readMergeBase"]>(),
-        },
-        gitTree: { pathsAt: vi.fn<GitTreePort["pathsAt"]>() },
-        directory: createDefaultDirectoryPort({}),
+        ...UNREAD_GIT_PORTS,
+        directory,
         recordsSourceOf: vi.fn<RecordsSourceOf>(),
         recordsReader: { recordsReadingOf: vi.fn<RecordsReader["recordsReadingOf"]>() },
         settingsSourcesOf: createSettingsSources,
@@ -675,19 +766,26 @@ describe("the plan's version 1 and version 2 files through the settings pipeline
         moduleExtension: ".ts",
       },
     });
+
     const settings = stages.settings({ catalogue: catalogue.value.catalogue });
+
     assert(settings.outcome === "ok", "the plan's version 2 file loads");
     expect(settings.value.selection.notAdopted).toHaveLength(1);
     const [loops] = settings.value.selection.notAdopted;
     assert.isDefined(loops);
     expect(loops.address).toEqual({ ruleSet: TOOL_RULE_SET, check: "loop-keyword#loop-statement" });
-    expect(loops.check.clause).toEqual(LOOPS);
     expect(loops.choice).toEqual({ state: "not-adopted" });
   });
 
   it("version 1 gives its run settings", () => {
     const beforeRoot = path.resolve({ path: BEFORE_ROOT });
     assert(beforeRoot.outcome === "ok", "the version 1 root resolves");
+    const written = writeSettingsFile({
+      root: beforeRoot.value,
+      name: "disciplines.json",
+      text: VERSION_ONE_SELECTION_TEXT,
+    });
+    assert(written.outcome === "ok");
     const selectionFile = createRepoPath("disciplines.json");
     assert(selectionFile.outcome === "ok");
 
@@ -708,10 +806,16 @@ describe("the plan's version 1 and version 2 files through the settings pipeline
     assert(installRoot.outcome === "ok", "the install root resolves");
     const afterRoot = path.resolve({ path: AFTER_ROOT });
     assert(afterRoot.outcome === "ok", "the version 2 root resolves");
+    const writtenAfter = writeSettingsFile({
+      root: afterRoot.value,
+      name: "hone.config.json",
+      text: VERSION_TWO_SETTINGS_TEXT,
+    });
+    assert(writtenAfter.outcome === "ok");
     const catalogue = readBoundCatalogue({
       ruleSet: TOOL_RULE_SET,
       inheritedRecordKinds: [],
-      directory: createDefaultDirectoryPort({}),
+      directory,
       fileText,
       path,
       ruleSetRoot: installRoot.value,
@@ -725,18 +829,8 @@ describe("the plan's version 1 and version 2 files through the settings pipeline
         path,
         modules: { load: vi.fn<ModuleLoaderPort["load"]>() },
         namedEngine: RUNNER_ENGINES.namedEngine,
-        git: {
-          trackedPaths: vi.fn<GitPort["trackedPaths"]>(),
-          changedSince: vi.fn<GitPort["changedSince"]>(),
-          textInBase: vi.fn<GitPort["textInBase"]>(),
-          renamedSince: vi.fn<GitPort["renamedSince"]>(),
-        },
-        gitCommit: {
-          readCommit: vi.fn<GitCommitPort["readCommit"]>(),
-          readMergeBase: vi.fn<GitCommitPort["readMergeBase"]>(),
-        },
-        gitTree: { pathsAt: vi.fn<GitTreePort["pathsAt"]>() },
-        directory: createDefaultDirectoryPort({}),
+        ...UNREAD_GIT_PORTS,
+        directory,
         recordsSourceOf: vi.fn<RecordsSourceOf>(),
         recordsReader: { recordsReadingOf: vi.fn<RecordsReader["recordsReadingOf"]>() },
         settingsSourcesOf: createSettingsSources,
@@ -747,22 +841,30 @@ describe("the plan's version 1 and version 2 files through the settings pipeline
         moduleExtension: ".ts",
       },
     });
+
     const settings = stages.settings({ catalogue: catalogue.value.catalogue });
+
     assert(settings.outcome === "ok", "the plan's version 2 file loads");
     expect(settings.value.runSettings).toEqual(RUN_SETTINGS);
   });
 
   it.each(AVAILABLE_CHECKS)(
     "offers as available check $name of a listed symptom that is listed nowhere",
-    ({ position, name, clause, engines }) => {
+    ({ position, name, engines }) => {
       const installRoot = path.resolve({ path: INSTALL_ROOT });
       assert(installRoot.outcome === "ok", "the install root resolves");
       const afterRoot = path.resolve({ path: AFTER_ROOT });
       assert(afterRoot.outcome === "ok", "the version 2 root resolves");
+      const writtenAfter = writeSettingsFile({
+        root: afterRoot.value,
+        name: "hone.config.json",
+        text: VERSION_TWO_SETTINGS_TEXT,
+      });
+      assert(writtenAfter.outcome === "ok");
       const catalogue = readBoundCatalogue({
         ruleSet: TOOL_RULE_SET,
         inheritedRecordKinds: [],
-        directory: createDefaultDirectoryPort({}),
+        directory,
         fileText,
         path,
         ruleSetRoot: installRoot.value,
@@ -776,18 +878,8 @@ describe("the plan's version 1 and version 2 files through the settings pipeline
           path,
           modules: { load: vi.fn<ModuleLoaderPort["load"]>() },
           namedEngine: RUNNER_ENGINES.namedEngine,
-          git: {
-            trackedPaths: vi.fn<GitPort["trackedPaths"]>(),
-            changedSince: vi.fn<GitPort["changedSince"]>(),
-            textInBase: vi.fn<GitPort["textInBase"]>(),
-            renamedSince: vi.fn<GitPort["renamedSince"]>(),
-          },
-          gitCommit: {
-            readCommit: vi.fn<GitCommitPort["readCommit"]>(),
-            readMergeBase: vi.fn<GitCommitPort["readMergeBase"]>(),
-          },
-          gitTree: { pathsAt: vi.fn<GitTreePort["pathsAt"]>() },
-          directory: createDefaultDirectoryPort({}),
+          ...UNREAD_GIT_PORTS,
+          directory,
           recordsSourceOf: vi.fn<RecordsSourceOf>(),
           recordsReader: { recordsReadingOf: vi.fn<RecordsReader["recordsReadingOf"]>() },
           settingsSourcesOf: createSettingsSources,
@@ -798,12 +890,13 @@ describe("the plan's version 1 and version 2 files through the settings pipeline
           moduleExtension: ".ts",
         },
       });
+
       const settings = stages.settings({ catalogue: catalogue.value.catalogue });
+
       assert(settings.outcome === "ok", "the plan's version 2 file loads");
       const available = settings.value.available[position];
       assert.isDefined(available);
       expect(available.name).toBe(name);
-      expect(available.clause).toEqual(clause);
       expect(available.engines).toEqual(engines);
     },
   );
@@ -813,8 +906,15 @@ describe("the plan's version 1 and version 2 files through the settings pipeline
     assert(installRoot.outcome === "ok", "the install root resolves");
     const beforeRoot = path.resolve({ path: BEFORE_ROOT });
     assert(beforeRoot.outcome === "ok", "the version 1 root resolves");
+    const written = writeSettingsFile({
+      root: beforeRoot.value,
+      name: "disciplines.json",
+      text: VERSION_ONE_SELECTION_TEXT,
+    });
+    assert(written.outcome === "ok");
     const selectionFile = createRepoPath("disciplines.json");
     assert(selectionFile.outcome === "ok");
+
     const reading = createDiskSelectionRepository({
       repoRoot: beforeRoot.value,
       installRoot: installRoot.value,
@@ -823,14 +923,15 @@ describe("the plan's version 1 and version 2 files through the settings pipeline
       path,
       selectionFile: selectionFile.value,
     }).read();
-    assert(reading.outcome === "ok", "the plan's version 1 file loads");
-    expect(reading.value.fileExceptionWhyChains).toBe("optional");
     const whyChainless = statedAuthorisedLocationWireSchema.safeParse({
       answers: "claimed-type#unlisted-cast-site",
       file: "src/authorised.ts",
       case: "gives-a-value-its-type",
       owes: "declared-not-asserted",
     });
+
+    assert(reading.outcome === "ok", "the plan's version 1 file loads");
+    expect(reading.value.fileExceptionWhyChains).toBe("optional");
     assert(whyChainless.success === false, "a record without a why-chain is refused");
     expect(whyChainless.error.issues).toEqual([
       {

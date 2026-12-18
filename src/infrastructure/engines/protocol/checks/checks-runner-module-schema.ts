@@ -69,10 +69,13 @@ const engineInstructionsSchema = z
   })
   .readonly();
 
-const projectionInclusionSchema = z.union([
-  z.strictObject({ kind: z.literal("include-projection") }).readonly(),
-  engineInstructionsSchema,
-]);
+const configurationInstructionsSchema = z
+  .strictObject({
+    kind: z.literal("engine-instructions"),
+    detail: z.string().min(1),
+    afterwards: z.enum(["project", "check"]),
+  })
+  .readonly();
 
 export const createChecksSliceProblemSchema = <Shape extends z.ZodRawShape>(scope: Shape) =>
   z.discriminatedUnion("state", [
@@ -84,7 +87,7 @@ export const createChecksSliceProblemSchema = <Shape extends z.ZodRawShape>(scop
         ...scope,
         file: repoPathSchema,
         state: z.literal("not-included"),
-        recovery: projectionInclusionSchema,
+        recovery: engineInstructionsSchema,
       })
       .readonly(),
     z
@@ -92,10 +95,7 @@ export const createChecksSliceProblemSchema = <Shape extends z.ZodRawShape>(scop
         ...scope,
         file: repoPathSchema,
         state: z.literal("unconfigured"),
-        recovery: z.union([
-          z.strictObject({ kind: z.literal("generate-configuration") }).readonly(),
-          engineInstructionsSchema,
-        ]),
+        recovery: configurationInstructionsSchema,
       })
       .readonly(),
   ]);
@@ -137,7 +137,7 @@ const reportWithProjection = <Shape extends z.ZodRawShape>(observations: Shape) 
       .extend({
         projection: z.literal("not-included"),
         projectionFile: repoPathSchema,
-        recovery: projectionInclusionSchema,
+        recovery: engineInstructionsSchema,
       })
       .readonly(),
   ]);

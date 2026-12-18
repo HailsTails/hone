@@ -19,6 +19,7 @@ export type CustomTransformers = typescript.CustomTransformers;
 export type ProjectReference = typescript.ProjectReference;
 export type ParseConfigHost = typescript.ParseConfigHost;
 export type ModuleResolutionHost = typescript.ModuleResolutionHost;
+export type TsConfigSourceFile = typescript.TsConfigSourceFile;
 
 export type TypeScriptParsePort = {
   readonly syntaxApi: SyntaxApi;

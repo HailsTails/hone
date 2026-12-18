@@ -1,16 +1,15 @@
 import type { z } from "zod";
 
+import type { RuleContent } from "../../../domain/language-layer/rule-content.ts";
 import { SPECIFICS, type Specific } from "../../../domain/language-layer/specifics.ts";
 import {
-  mapCheckToAddress,
-  mapSymptomToAddress,
-  type Case,
-  type Check,
+  type Authorisation,
+  type CheckContent,
   mapSymptomToAuthorisation,
   type NamedBan,
-  mapPointToName,
+  mapOwesToPointAddress,
+  type Pointed,
   type Recipe,
-  type Symptom,
   type SymptomAddress,
   type SymptomCatalogue,
 } from "../../../domain/language-layer/symptom-catalogue.ts";
@@ -28,7 +27,6 @@ import type {
   Owing,
   StatedOutsideParty,
   RecordRefusal,
-  RecordsAtBase,
   SymptomReach,
   RecordReach,
 } from "../../../domain/records/hone-records/hone-record.ts";
@@ -41,7 +39,7 @@ import {
 import type { RepoPath } from "../../../domain/repository/repo-path-types.ts";
 import type { Result } from "../../../domain/result.ts";
 import type { RuleSetIdentity } from "../../../domain/rule-set/clause-address-types.ts";
-import { ownedNameText, sameOwnedName } from "../../../domain/rule-set/rule-set-identity.ts";
+import { type OwnedName, ownedNameText } from "../../../domain/rule-set/rule-set-identity.ts";
 import type { ReadonlyJsonValue } from "../../../domain/settings/json-values/json-value.ts";
 import {
   carriedAuthorisedLocationWireSchema,
@@ -51,24 +49,33 @@ import {
   deviationWireSchema,
   statedAuthorisedLocationWireSchema,
 } from "../records-wire.ts";
-import { createCarriedDebtStanding, createCarriedStanding } from "./carried-standing.ts";
+import {
+  type CarriedBase,
+  createCarriedDebtStanding,
+  createCarriedStanding,
+} from "./carried-standing.ts";
 import { mapZodIssuesToRecordIssues } from "./record-issues.ts";
 
 type Resolution<Value> = Result<Value, readonly RecordRefusal[]>;
 
-type RecordedSymptom = { readonly symptom: Symptom; readonly reach: RecordReach };
+type FiledSymptom = {
+  readonly symptom: SymptomAddress;
+  readonly authorisation: Authorisation;
+};
 
-type AuthorisedSymptom = { readonly symptom: Symptom; readonly reach: AuthorisedReach };
+type RecordedSymptom = FiledSymptom & { readonly reach: RecordReach };
+
+type AuthorisedSymptom = FiledSymptom & { readonly reach: AuthorisedReach };
 
 type DebtSymptom = { readonly symptom: SymptomAddress; readonly reach: SymptomReach };
 
-export type RecordLookups = Pick<
-  SymptomCatalogue,
-  "symptoms" | "checks" | "recipes" | "cases" | "namedBans"
-> & { readonly recordsFolder: RepoPath };
+export type RecordLookups = Pick<SymptomCatalogue, "namedBans"> & {
+  readonly content: Pick<RuleContent, "symptom" | "check" | "recipe" | "caseNamed">;
+  readonly recordsFolder: RepoPath;
+};
 
 export type Resolving = RecordLookups & {
-  readonly base: RecordsAtBase;
+  readonly base: CarriedBase;
   readonly file: RepoPath;
   readonly entry: ReadonlyJsonValue;
 };
@@ -105,56 +112,60 @@ const formOf = <Output>(request: {
 const carriedForm = (request: { readonly entry: ReadonlyJsonValue }): HeldAs =>
   carriedFormSchema.safeParse(request.entry).success ? "carried" : "stated";
 
-const symptomNamed = (request: {
-  readonly symptoms: readonly Symptom[];
-  readonly ruleSet: RuleSetIdentity;
-  readonly name: string;
-}): Resolution<Symptom> => {
-  const symptom = request.symptoms.find(
-    (candidate) => sameOwnedName({ left: candidate, right: request }) === "same",
-  );
-  return symptom === undefined
+const createFiled = (
+  request: Pick<RecordLookups, "content"> & {
+    readonly ruleSet: RuleSetIdentity;
+    readonly name: string;
+  },
+): Resolution<FiledSymptom> => {
+  const symptom = { ruleSet: request.ruleSet, name: request.name };
+  const held = request.content.symptom(symptom);
+  return held.outcome === "failed"
     ? refusedWith({ kind: "unknown-symptom", symptom: request.name })
-    : resolved(symptom);
+    : resolved({ symptom, authorisation: mapSymptomToAuthorisation({ symptom: held.value }) });
 };
 
-const recipeNamed = (request: {
-  readonly recipes: readonly Recipe[];
-  readonly ruleSet: RuleSetIdentity;
-  readonly name: string;
-}): Resolution<Recipe> => {
-  const recipe = request.recipes.find(
-    (candidate) => sameOwnedName({ left: candidate, right: request }) === "same",
-  );
-  return recipe === undefined
+const readRecipe = (
+  request: Pick<RecordLookups, "content"> & {
+    readonly ruleSet: RuleSetIdentity;
+    readonly name: string;
+  },
+): Resolution<Recipe> => {
+  const recipe = request.content.recipe({ ruleSet: request.ruleSet, name: request.name });
+  return recipe.outcome === "failed"
     ? refusedWith({ kind: "unknown-recipe", recipe: ownedNameText(request) })
-    : resolved(recipe);
+    : resolved(recipe.value);
 };
 
-const owedWithin = (request: { readonly case: Case; readonly owes: string }): Owing => {
-  const point = request.case.owes.find(
-    (candidate) => mapPointToName({ point: candidate }) === request.owes,
-  );
-  return point === undefined
-    ? {
-        matches: "not-the-catalogue",
-        note: { kind: "owes-not-owed", case: request.case, owes: request.owes },
-      }
-    : { matches: "the-catalogue", case: request.case, owes: point };
-};
-
-export const owedBy = (request: {
-  readonly cases: readonly Case[];
-  readonly case: string;
+const mapCaseToOwing = (request: {
+  readonly owing: OwnedName;
+  readonly points: readonly Pointed[];
   readonly owes: string;
 }): Owing => {
-  const found = request.cases.find((candidate) => candidate.name === request.case);
-  return found === undefined
+  const { owing, owes } = request;
+  const point = mapOwesToPointAddress(request);
+  return point === undefined
+    ? { matches: "not-the-catalogue", note: { kind: "owes-not-owed", case: owing, owes } }
+    : { matches: "the-catalogue", case: owing, owes: point };
+};
+
+export const createOwing = (
+  request: Pick<RecordLookups, "content"> & {
+    readonly case: string;
+    readonly owes: string;
+  },
+): Owing => {
+  const found = request.content.caseNamed(request.case);
+  return found.outcome === "failed"
     ? {
         matches: "not-the-catalogue",
         note: { kind: "unknown-case", case: request.case, owes: request.owes },
       }
-    : owedWithin({ case: found, owes: request.owes });
+    : mapCaseToOwing({
+        owing: { ruleSet: found.value.ruleSet, name: found.value.name },
+        points: found.value.owes,
+        owes: request.owes,
+      });
 };
 
 const createPlacedFile = (request: {
@@ -190,40 +201,38 @@ const mapTextToOutsideParty = (request: { readonly text: string }): OutsideParty
     : { kind: "package", dependency: request.text };
 };
 
-const checkReachOf = (request: {
-  readonly checks: readonly Check[];
-  readonly symptom: SymptomAddress;
-  readonly check: string;
-}): RecordReach => {
-  const check = request.checks.find(
-    (candidate) =>
-      sameOwnedName({ left: candidate.symptom, right: request.symptom }) === "same" &&
-      candidate.name === request.check,
-  );
-  return check === undefined
+const mapCheckNameToReach = (
+  request: Pick<RecordLookups, "content"> & {
+    readonly symptom: SymptomAddress;
+    readonly check: string;
+  },
+): RecordReach => {
+  const check = { name: request.check, symptom: request.symptom };
+  return request.content.check(check).outcome === "failed"
     ? { reaches: "unknown-check", check: request.check }
-    : { reaches: "one-check", check: mapCheckToAddress({ check }) };
+    : { reaches: "one-check", check };
 };
 
-const reachOf = (request: {
-  readonly checks: readonly Check[];
-  readonly symptom: SymptomAddress;
-  readonly recorded: RecordedReach;
-}): RecordReach => {
+const mapRecordedToReach = (
+  request: Pick<RecordLookups, "content"> & {
+    readonly symptom: SymptomAddress;
+    readonly recorded: RecordedReach;
+  },
+): RecordReach => {
   const { recorded } = request;
   switch (recorded.reaches) {
     case "whole-symptom":
       return { reaches: "whole-symptom" };
     case "one-check":
-      return checkReachOf({
-        checks: request.checks,
+      return mapCheckNameToReach({
+        content: request.content,
         symptom: request.symptom,
         check: recorded.check,
       });
   }
 };
 
-const debtReachOf = (request: {
+const mapReachToDebtReach = (request: {
   readonly symptom: SymptomAddress;
   readonly reach: RecordReach;
 }): Resolution<SymptomReach> => {
@@ -248,8 +257,8 @@ const createFiledSymptom = (
     readonly recorded: RecordedReach;
   },
 ): Resolution<RecordedSymptom> => {
-  const symptom = symptomNamed({
-    symptoms: request.symptoms,
+  const filed = createFiled({
+    content: request.content,
     ruleSet: request.ruleSet,
     name: request.recorded.symptom,
   });
@@ -260,14 +269,14 @@ const createFiledSymptom = (
     kind: request.kind,
     name: request.recorded.symptom,
   });
-  if (symptom.outcome === "failed" || placed.outcome === "failed") {
-    return { outcome: "failed", error: [...refusalsOf(symptom), ...refusalsOf(placed)] };
+  if (filed.outcome === "failed" || placed.outcome === "failed") {
+    return { outcome: "failed", error: [...refusalsOf(filed), ...refusalsOf(placed)] };
   }
   return resolved({
-    symptom: symptom.value,
-    reach: reachOf({
-      checks: request.checks,
-      symptom: symptom.value,
+    ...filed.value,
+    reach: mapRecordedToReach({
+      content: request.content,
+      symptom: filed.value.symptom,
       recorded: request.recorded,
     }),
   });
@@ -280,13 +289,10 @@ const createDebtSymptom = (
   if (filed.outcome === "failed") {
     return filed;
   }
-  const reach = debtReachOf(filed.value);
+  const reach = mapReachToDebtReach(filed.value);
   return reach.outcome === "failed"
     ? reach
-    : resolved({
-        symptom: mapSymptomToAddress({ symptom: filed.value.symptom }),
-        reach: reach.value,
-      });
+    : resolved({ symptom: filed.value.symptom, reach: reach.value });
 };
 
 const debtHoldingOf = (
@@ -325,7 +331,7 @@ const resolveDebt = (
 };
 
 const resolveAuthorisedReach = (request: {
-  readonly symptom: Symptom;
+  readonly symptom: SymptomAddress;
   readonly reach: RecordReach;
 }): Resolution<AuthorisedReach> => {
   const { reach } = request;
@@ -346,16 +352,13 @@ const resolveAuthorisedSymptom = (
     return filed;
   }
   const reach = resolveAuthorisedReach(filed.value);
-  return reach.outcome === "failed"
-    ? reach
-    : resolved({ symptom: filed.value.symptom, reach: reach.value });
+  return reach.outcome === "failed" ? reach : resolved({ ...filed.value, reach: reach.value });
 };
 
-const resolveAuthorisation = (request: {
-  readonly symptom: Symptom;
-  readonly held: HeldAs;
-}): Resolution<readonly Specific[]> => {
-  const authorisation = mapSymptomToAuthorisation(request);
+const resolveAuthorisation = (
+  request: FiledSymptom & { readonly held: HeldAs },
+): Resolution<readonly Specific[]> => {
+  const { authorisation } = request;
   if (authorisation.authorised === "binds") {
     return resolved(authorisation.specifics);
   }
@@ -376,28 +379,24 @@ const resolveCarriedParty = (request: { readonly text: string }): Resolution<Out
 
 type StatedSpecifics = { readonly [Stated in Specific]?: string | undefined };
 
-const mapReachToCheck = (
-  request: Pick<RecordLookups, "checks"> & { readonly reach: AuthorisedReach },
-): Check | undefined => {
+const readReachedCheck = (
+  request: Pick<RecordLookups, "content"> & { readonly reach: AuthorisedReach },
+): CheckContent | undefined => {
   const { reach } = request;
-  return reach.reaches === "unknown-check"
-    ? undefined
-    : request.checks.find(
-        (candidate) =>
-          candidate.name === reach.check.name &&
-          sameOwnedName({ left: candidate.symptom, right: reach.check.symptom }) === "same",
-      );
+  if (reach.reaches === "unknown-check") return undefined;
+  const check = request.content.check(reach.check);
+  return check.outcome === "ok" ? check.value : undefined;
 };
 
 const mapStatedToRefusals = (
-  request: Pick<RecordLookups, "checks"> & {
-    readonly symptom: Symptom;
+  request: Pick<RecordLookups, "content"> & {
+    readonly symptom: SymptomAddress;
     readonly reach: AuthorisedReach;
     readonly binds: readonly Specific[];
     readonly stated: StatedSpecifics;
   },
 ): readonly RecordRefusal[] => {
-  const check = mapReachToCheck(request);
+  const check = readReachedCheck(request);
   return SPECIFICS.filter((specific) => request.stated[specific] !== undefined).flatMap(
     (specific): readonly RecordRefusal[] => {
       if (!request.binds.includes(specific)) {
@@ -411,13 +410,12 @@ const mapStatedToRefusals = (
 };
 
 const resolveBinding = <Party extends OutsideParty>(
-  request: Pick<RecordLookups, "checks"> & {
-    readonly symptom: Symptom;
-    readonly reach: AuthorisedReach;
-    readonly stated: StatedSpecifics;
-    readonly held: HeldAs;
-    readonly resolveParty: (party: { readonly text: string }) => Resolution<Party>;
-  },
+  request: Pick<RecordLookups, "content"> &
+    AuthorisedSymptom & {
+      readonly stated: StatedSpecifics;
+      readonly held: HeldAs;
+      readonly resolveParty: (party: { readonly text: string }) => Resolution<Party>;
+    },
 ): Resolution<AuthorisedBinding<Party>> => {
   const binds = resolveAuthorisation(request);
   if (binds.outcome === "failed") {
@@ -452,9 +450,8 @@ const resolveStatedAuthorisedLocation = (
     return filed;
   }
   const binding = resolveBinding({
-    checks: request.checks,
-    symptom: filed.value.symptom,
-    reach: filed.value.reach,
+    content: request.content,
+    ...filed.value,
     stated: { "outside-party": form.value.outsideParty, "target-type": form.value.targetType },
     held: "stated",
     resolveParty: resolveStatedParty,
@@ -464,13 +461,17 @@ const resolveStatedAuthorisedLocation = (
   }
   return resolved({
     kind: "authorised-location",
-    symptom: mapSymptomToAddress({ symptom: filed.value.symptom }),
+    symptom: filed.value.symptom,
     reach: filed.value.reach,
     file: form.value.file,
     holding: {
       held: "stated",
       binding: binding.value,
-      owing: owedBy({ cases: request.cases, case: form.value.case, owes: form.value.owes }),
+      owing: createOwing({
+        content: request.content,
+        case: form.value.case,
+        owes: form.value.owes,
+      }),
       whyChain: form.value.whyChain,
     },
   });
@@ -488,9 +489,8 @@ const resolveCarriedAuthorisedLocation = (
     filed.outcome === "failed"
       ? filed
       : resolveBinding({
-          checks: request.checks,
-          symptom: filed.value.symptom,
-          reach: filed.value.reach,
+          content: request.content,
+          ...filed.value,
           stated: { "outside-party": form.value.outsideParty },
           held: "carried",
           resolveParty: resolveCarriedParty,
@@ -504,7 +504,7 @@ const resolveCarriedAuthorisedLocation = (
   }
   return resolved({
     kind: "authorised-location",
-    symptom: mapSymptomToAddress({ symptom: filed.value.symptom }),
+    symptom: filed.value.symptom,
     reach: filed.value.reach,
     file: form.value.file,
     holding: {
@@ -524,11 +524,12 @@ const authorisedLocationOf = (
     ? resolveCarriedAuthorisedLocation(request)
     : resolveStatedAuthorisedLocation(request);
 
-const recipeReasonHeld = (request: {
-  readonly recipe: Recipe;
+const resolveRecipeReason = (request: {
+  readonly recipe: OwnedName;
   readonly recipeReason: string;
-}): Resolution<Recipe> =>
-  request.recipe.reason.text === request.recipeReason
+  readonly catalogueReason: string;
+}): Resolution<OwnedName> =>
+  request.catalogueReason === request.recipeReason
     ? resolved(request.recipe)
     : refusedWith({ kind: "recipe-reason-not-the-catalogues", ...request });
 
@@ -540,9 +541,15 @@ const createDeviation = (
     return form;
   }
   const { recipe: name, file, recipeReason, reasonFails, evidence, ruleHolds } = form.value;
-  const found = recipeNamed({ recipes: request.recipes, ruleSet: request.ruleSet, name });
+  const found = readRecipe({ content: request.content, ruleSet: request.ruleSet, name });
   const recipe =
-    found.outcome === "failed" ? found : recipeReasonHeld({ recipe: found.value, recipeReason });
+    found.outcome === "failed"
+      ? found
+      : resolveRecipeReason({
+          recipe: { ruleSet: found.value.ruleSet, name: found.value.name },
+          recipeReason,
+          catalogueReason: found.value.reason.text,
+        });
   const placed = createPlacedFile({
     recordsFolder: request.recordsFolder,
     file: request.file,

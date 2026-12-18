@@ -408,7 +408,13 @@ describe("unlisted-cast-site edition 2", () => {
     const source = "rows as ReadonlyArray< RowShape >;\n";
     const prepared = prepareCheck({
       file: filePath.value,
-      bindings: [{ ...CLAUSE, edition: secondEdition.value }],
+      bindings: [
+        {
+          ...CLAUSE,
+          edition: secondEdition.value,
+          findingSpecificsFrom: { "target-type": secondEdition.value },
+        },
+      ],
     });
     assert(prepared.outcome === "ok");
     const file = prepareSourceFile({ file: filePath.value, prepared: prepared.value, source });
@@ -433,6 +439,34 @@ describe("unlisted-cast-site edition 2", () => {
     ]);
   });
 
+  it("reports no target type under edition 2 when its binding names no edition its target type comes from", () => {
+    const filePath = createRepoPath(FILE);
+    assert(filePath.outcome === "ok");
+    const secondEdition = createEdition("2");
+    assert(secondEdition.outcome === "ok");
+    const source = "rows as RowShape;\n";
+    const prepared = prepareCheck({
+      file: filePath.value,
+      bindings: [{ ...CLAUSE, edition: secondEdition.value }],
+    });
+    assert(prepared.outcome === "ok");
+    const file = prepareSourceFile({ file: filePath.value, prepared: prepared.value, source });
+    assert(file.outcome === "ok");
+    assert(file.value.kind === "syntax");
+    const tree = parseSource(source);
+    const createAnchor = createAnchorAt();
+    const { readNode, readHits } = file.value.createObservers({ sourceFile: tree, createAnchor });
+    assert.isDefined(readNode);
+
+    readNode({ node: statementCast({ tree, index: 0 }) });
+
+    const observations = readHits();
+
+    expect(observations).toEqual([
+      { check: ADDRESS, anchor: { line: 3, column: 2 }, snippet: "rows as RowShape; " },
+    ]);
+  });
+
   it("reports a cast through unknown as one finding whose target is the outer type", () => {
     const filePath = createRepoPath(FILE);
     assert(filePath.outcome === "ok");
@@ -441,7 +475,13 @@ describe("unlisted-cast-site edition 2", () => {
     const source = "rows as unknown as ReadonlyArray<RowShape>;\n";
     const prepared = prepareCheck({
       file: filePath.value,
-      bindings: [{ ...CLAUSE, edition: secondEdition.value }],
+      bindings: [
+        {
+          ...CLAUSE,
+          edition: secondEdition.value,
+          findingSpecificsFrom: { "target-type": secondEdition.value },
+        },
+      ],
     });
     assert(prepared.outcome === "ok");
     const file = prepareSourceFile({ file: filePath.value, prepared: prepared.value, source });
@@ -477,7 +517,13 @@ describe("unlisted-cast-site edition 2", () => {
     const source = "rows as unknown as any;\n";
     const prepared = prepareCheck({
       file: filePath.value,
-      bindings: [{ ...CLAUSE, edition: secondEdition.value }],
+      bindings: [
+        {
+          ...CLAUSE,
+          edition: secondEdition.value,
+          findingSpecificsFrom: { "target-type": secondEdition.value },
+        },
+      ],
     });
     assert(prepared.outcome === "ok");
     const file = prepareSourceFile({ file: filePath.value, prepared: prepared.value, source });
@@ -504,7 +550,13 @@ describe("unlisted-cast-site edition 2", () => {
     const source = "candidate as unknown;\n";
     const prepared = prepareCheck({
       file: filePath.value,
-      bindings: [{ ...CLAUSE, edition: secondEdition.value }],
+      bindings: [
+        {
+          ...CLAUSE,
+          edition: secondEdition.value,
+          findingSpecificsFrom: { "target-type": secondEdition.value },
+        },
+      ],
     });
     assert(prepared.outcome === "ok");
     const file = prepareSourceFile({ file: filePath.value, prepared: prepared.value, source });
@@ -540,8 +592,16 @@ describe("unlisted-cast-site edition 2", () => {
     const prepared = prepareCheck({
       file: filePath.value,
       bindings: [
-        { ...CLAUSE, edition: firstEdition.value },
-        { ...CLAUSE, edition: secondEdition.value },
+        {
+          ...CLAUSE,
+          edition: firstEdition.value,
+          findingSpecificsFrom: { "target-type": secondEdition.value },
+        },
+        {
+          ...CLAUSE,
+          edition: secondEdition.value,
+          findingSpecificsFrom: { "target-type": secondEdition.value },
+        },
       ],
     });
     assert(prepared.outcome === "ok");

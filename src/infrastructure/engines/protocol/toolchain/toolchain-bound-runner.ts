@@ -8,7 +8,7 @@ import type { EmbeddedRunner } from "../embedded/embedded-runner-module-schema.t
 import type { StandaloneRunner } from "../runner-module/runner-module-schema.ts";
 import type { ToolchainLoad } from "./toolchain-load.ts";
 
-const builtOnce = <Toolchain, Runner>(request: {
+export const buildOnceOnToolchain = <Toolchain, Runner>(request: {
   readonly toolchain: ToolchainLoad<Toolchain>;
   readonly runnerOf: (toolchain: Toolchain) => Runner;
 }): ToolchainLoad<Runner> =>
@@ -16,7 +16,7 @@ const builtOnce = <Toolchain, Runner>(request: {
     loaded.outcome === "failed" ? loaded : { outcome: "ok", value: request.runnerOf(loaded.value) },
   );
 
-const withRunner = <Runner, Value>(request: {
+export const runOnBuilt = <Runner, Value>(request: {
   readonly runner: ToolchainLoad<Runner>;
   readonly act: (runner: Runner) => Promise<Result<Value, RunnerFailure>>;
 }): Promise<Result<Value, RunnerFailure>> =>
@@ -26,11 +26,11 @@ export const toolchainBoundStandaloneRunner = <Toolchain>(request: {
   readonly toolchain: ToolchainLoad<Toolchain>;
   readonly runnerOf: (toolchain: Toolchain) => StandaloneRunner;
 }): StandaloneRunner => {
-  const runner = builtOnce(request);
+  const runner = buildOnceOnToolchain(request);
   return {
     exceptionPath: "standalone",
-    run: (run) => withRunner({ runner, act: (built) => built.run(run) }),
-    conform: (conform) => withRunner({ runner, act: (built) => built.conform(conform) }),
+    run: (run) => runOnBuilt({ runner, act: (built) => built.run(run) }),
+    conform: (conform) => runOnBuilt({ runner, act: (built) => built.conform(conform) }),
   };
 };
 
@@ -39,13 +39,13 @@ export const toolchainBoundEmbeddedRunner = <Toolchain>(request: {
   readonly projectedKinds: readonly NativeException["kind"][];
   readonly runnerOf: (toolchain: Toolchain) => EmbeddedRunner;
 }): EmbeddedRunner => {
-  const runner = builtOnce(request);
+  const runner = buildOnceOnToolchain(request);
   return {
     exceptionPath: "embedded",
     projectedKinds: request.projectedKinds,
-    run: (run) => withRunner({ runner, act: (built) => built.run(run) }),
-    conform: (conform) => withRunner({ runner, act: (built) => built.conform(conform) }),
-    project: (project) => withRunner({ runner, act: (built) => built.project(project) }),
+    run: (run) => runOnBuilt({ runner, act: (built) => built.run(run) }),
+    conform: (conform) => runOnBuilt({ runner, act: (built) => built.conform(conform) }),
+    project: (project) => runOnBuilt({ runner, act: (built) => built.project(project) }),
   };
 };
 
@@ -61,13 +61,13 @@ export const toolchainBoundNamedChecksRunner = <
   readonly fileScope: RunnerFileScope;
   readonly projectedKinds: readonly NativeException["kind"][];
 } => {
-  const runner = builtOnce(request);
+  const runner = buildOnceOnToolchain(request);
   return {
     fileScope: request.fileScope,
     projectedKinds: request.projectedKinds,
     run: (run) =>
       runner.then((built) => (built.outcome === "failed" ? built : built.value.run(run))),
-    conform: (conform) => withRunner({ runner, act: (built) => built.conform(conform) }),
+    conform: (conform) => runOnBuilt({ runner, act: (built) => built.conform(conform) }),
     project: (project) =>
       runner.then((built) => (built.outcome === "failed" ? built : built.value.project(project))),
   };

@@ -1,15 +1,14 @@
-import { describe, expect, it } from "vitest";
+import { assert, describe, expect, it } from "vitest";
 
-import { TOOL_RULE_SET } from "../../../src/domain/rule-set/clause-address.ts";
-import { clauseIdOf } from "../../../src/domain/rule-set/clause-id-of.ts";
-import { disciplineIdOf } from "../../../src/domain/rule-set/discipline-id-of.ts";
+import type { ClauseAddress } from "../../../src/domain/rule-set/clause-address-types.ts";
+import { createClauseAddress } from "../../../src/domain/rule-set/create-clause-address.ts";
 import type { CatalogueFile } from "../../../src/infrastructure/content-files/symptom-catalogues/symptom-catalogue-wire.ts";
 import { createPathPort } from "../../../src/infrastructure/node/path-port.ts";
 import { symptomsPageOf } from "./symptoms-page.ts";
 
 const PATH = createPathPort({ flavour: "posix", workingDirectory: () => "/install/rules" });
 
-const FILE: CatalogueFile = {
+const FILE = {
   version: 1,
   principles: [{ name: "one-place-decides", title: "One place decides" }],
   rules: [
@@ -86,13 +85,14 @@ const FILE: CatalogueFile = {
       correctUses: [],
     },
   ],
+  namedBans: [],
+} satisfies Omit<CatalogueFile, "clauses" | "checks">;
+
+const createFile = (request: { readonly anyCast: ClauseAddress }): CatalogueFile => ({
+  ...FILE,
   clauses: [
     {
-      clause: {
-        ruleSet: TOOL_RULE_SET,
-        discipline: disciplineIdOf("CD-1"),
-        clause: clauseIdOf("any-cast"),
-      },
+      clause: request.anyCast,
       sight: { kind: "one-symptom", symptom: "claimed-type" },
     },
   ],
@@ -100,20 +100,19 @@ const FILE: CatalogueFile = {
     {
       symptom: "claimed-type",
       name: "cast-to-any",
-      clause: {
-        ruleSet: TOOL_RULE_SET,
-        discipline: disciplineIdOf("CD-1"),
-        clause: clauseIdOf("any-cast"),
-      },
+      clause: request.anyCast,
     },
   ],
-  namedBans: [],
-};
+});
 
 describe("symptomsPageOf", () => {
   it("renders each symptom under its group with its facts, what it needs today, its checks, recipes and prose, leaving out facts it lacks", () => {
+    const anyCast = createClauseAddress("CD-1#any-cast");
+    assert(anyCast.outcome === "ok");
+    const file = createFile({ anyCast: anyCast.value });
+
     const symptomsPage = symptomsPageOf({
-      file: FILE,
+      file,
       path: PATH,
       prose: new Map([
         [
@@ -133,8 +132,10 @@ describe("symptomsPageOf", () => {
   });
 
   it("fails naming a case a symptom may indicate that the cases do not hold", () => {
+    const anyCast = createClauseAddress("CD-1#any-cast");
+    assert(anyCast.outcome === "ok");
     const file: CatalogueFile = {
-      ...FILE,
+      ...createFile({ anyCast: anyCast.value }),
       symptoms: [
         {
           name: "absence-as-state",
@@ -159,8 +160,10 @@ describe("symptomsPageOf", () => {
   });
 
   it("fails naming a record kind a correct use names that the record kinds do not hold", () => {
+    const anyCast = createClauseAddress("CD-1#any-cast");
+    assert(anyCast.outcome === "ok");
     const file: CatalogueFile = {
-      ...FILE,
+      ...createFile({ anyCast: anyCast.value }),
       symptoms: [
         {
           name: "absence-as-state",
@@ -185,8 +188,10 @@ describe("symptomsPageOf", () => {
   });
 
   it("lists how the symptom is seen and what a check would need to name its breach, after its reports", () => {
+    const anyCast = createClauseAddress("CD-1#any-cast");
+    assert(anyCast.outcome === "ok");
     const file: CatalogueFile = {
-      ...FILE,
+      ...createFile({ anyCast: anyCast.value }),
       symptoms: [
         {
           name: "absence-as-state",

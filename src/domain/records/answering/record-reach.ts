@@ -1,12 +1,16 @@
-import type { HeldCheck } from "../../language-layer/rule-content.ts";
+import {
+  type CheckAddressText,
+  checkAddressTextOf,
+} from "../../language-layer/check-address-text.ts";
+import type { CheckEngines, HeldCheck, RuleContent } from "../../language-layer/rule-content.ts";
 import type { ReportedSpecifics, Specific } from "../../language-layer/specifics.ts";
 import {
   type Check,
-  mapSymptomToAddress,
+  type CheckAddress,
+  mapCheckToAddress,
   mapSymptomToAuthorisation,
   type Recipe,
   type SymptomAddress,
-  type SymptomCatalogue,
 } from "../../language-layer/symptom-catalogue.ts";
 import type { RepoPath } from "../../repository/repo-path-types.ts";
 import { sameOwnedName } from "../../rule-set/rule-set-identity.ts";
@@ -22,7 +26,6 @@ import type {
 import { banStandingOf, dependencyOf } from "./outside-dependency.ts";
 
 export type Site<Held extends Check = Check> = {
-  readonly symptom: SymptomAddress;
   readonly check: Held;
   readonly file: RepoPath;
   readonly specifics: ReportedSpecifics;
@@ -30,7 +33,7 @@ export type Site<Held extends Check = Check> = {
 
 export type ResolvedSite = Site & { readonly recipes: readonly Recipe[] };
 
-type RecipeChecks = { readonly checks: readonly HeldCheck<"recipes">[] };
+export type RecipeChecks = Pick<CheckEngines<HeldCheck<"recipes">>, "checks">;
 
 export const createResolvedSite = (request: {
   readonly site: Site<HeldCheck<"recipes">>;
@@ -49,7 +52,10 @@ const sameSymptom = (request: {
   readonly right: SymptomAddress;
 }): Holding => (sameOwnedName(request) === "same" ? "holds" : "does-not-hold");
 
-const reachesCheck = (request: { readonly reach: RecordReach; readonly check: Check }): Holding => {
+const reachesCheck = (request: {
+  readonly reach: RecordReach;
+  readonly check: CheckAddress;
+}): Holding => {
   const { reach, check } = request;
   switch (reach.reaches) {
     case "whole-symptom":
@@ -64,12 +70,12 @@ const reachesCheck = (request: { readonly reach: RecordReach; readonly check: Ch
 const reachesSymptom = (request: {
   readonly symptom: SymptomAddress;
   readonly reach: RecordReach;
-  readonly site: Pick<Site, "symptom" | "check">;
+  readonly check: CheckAddress;
 }): Holding =>
   everyHolds({
     holdings: [
-      sameSymptom({ left: request.symptom, right: request.site.symptom }),
-      reachesCheck({ reach: request.reach, check: request.site.check }),
+      sameSymptom({ left: request.symptom, right: request.check.symptom }),
+      reachesCheck({ reach: request.reach, check: request.check }),
     ],
   });
 
@@ -89,13 +95,16 @@ const checksOfRecipe = (request: RecipeChecks & { readonly record: Deviation }):
       recipeAmong({ record: request.record, recipes: check.heldSymptom.recipes }) === "holds",
   );
 
-const mapCheckToPartyListing = (request: { readonly check: Check }): Holding =>
+const mapCheckToPartyListing = (request: {
+  readonly check: Pick<Check, "findingSpecifics">;
+}): Holding =>
   request.check.findingSpecifics.includes("outside-party") ? "holds" : "does-not-hold";
 
-const deviationClearOfBans = (request: {
-  readonly site: Site;
-  readonly catalogue: SymptomCatalogue;
-}): Holding => {
+type Answerable = {
+  readonly content: Pick<RuleContent, "symptom" | "catalogue">;
+};
+
+const mapSiteToBanHolding = (request: Answerable & { readonly site: Site }): Holding => {
   const specifier = request.site.specifics["outside-party"];
   if (specifier === undefined) {
     return mapCheckToPartyListing({ check: request.site.check }) === "holds"
@@ -103,7 +112,7 @@ const deviationClearOfBans = (request: {
       : "holds";
   }
   return banStandingOf({
-    namedBans: request.catalogue.namedBans,
+    namedBans: request.content.catalogue.namedBans,
     dependency: dependencyOf({ specifier }),
   }) === "banned"
     ? "does-not-hold"
@@ -151,33 +160,28 @@ const mapSpecificToHolding = <Bound extends Specific>(request: {
   return SPECIFIC_MATCHES[request.specific]({ bound, reported });
 };
 
-const mapSiteToBoundSpecifics = (request: {
-  readonly site: Pick<Site, "symptom">;
-  readonly catalogue: SymptomCatalogue;
-}): readonly Specific[] => {
-  const symptom = request.catalogue.symptoms.find(
-    (candidate) =>
-      sameOwnedName({
-        left: mapSymptomToAddress({ symptom: candidate }),
-        right: request.site.symptom,
-      }) === "same",
-  );
-  const authorisation = symptom === undefined ? undefined : mapSymptomToAuthorisation({ symptom });
-  return authorisation?.authorised === "binds" ? authorisation.specifics : [];
+const mapSiteToBoundSpecifics = (
+  request: Pick<Answerable, "content"> & { readonly site: Pick<Site, "check"> },
+): readonly Specific[] => {
+  const symptom = request.content.symptom(request.site.check.symptom);
+  if (symptom.outcome === "failed") return [];
+  const authorisation = mapSymptomToAuthorisation({ symptom: symptom.value });
+  return authorisation.authorised === "binds" ? authorisation.specifics : [];
 };
 
-const bindingHolds = (request: {
-  readonly binding: AuthorisedBinding;
-  readonly site: Site;
-  readonly catalogue: SymptomCatalogue;
-}): Holding =>
+const bindingHolds = (
+  request: Pick<Answerable, "content"> & {
+    readonly binding: AuthorisedBinding;
+    readonly site: Site;
+  },
+): Holding =>
   everyHolds({
     holdings: mapSiteToBoundSpecifics(request).map((specific) =>
       mapSpecificToHolding({ ...request, specific }),
     ),
   });
 
-export type ReachedPlace = { readonly check: Check; readonly file: RepoPath };
+export type ReachedPlace = { readonly check: CheckAddress; readonly file: RepoPath };
 
 const checksReachedBy = (
   request: RecipeChecks & { readonly record: HoneRecord },
@@ -188,11 +192,7 @@ const checksReachedBy = (
     case "authorised-location":
       return checks.filter(
         (check) =>
-          reachesSymptom({
-            symptom: record.symptom,
-            reach: record.reach,
-            site: { symptom: check.symptom, check },
-          }) === "holds",
+          reachesSymptom({ symptom: record.symptom, reach: record.reach, check }) === "holds",
       );
     case "deviation":
       return checksOfRecipe({ record, checks });
@@ -213,11 +213,13 @@ const mapRecordToFile = (request: { readonly record: HoneRecord }): RepoPath | u
   }
 };
 
-export const placesReachedBy = (
+export const listReachedPlaces = (
   request: RecipeChecks & { readonly record: HoneRecord },
 ): readonly ReachedPlace[] => {
   const file = mapRecordToFile(request);
-  return file === undefined ? [] : checksReachedBy(request).map((check) => ({ check, file }));
+  return file === undefined
+    ? []
+    : checksReachedBy(request).map((check) => ({ check: mapCheckToAddress({ check }), file }));
 };
 
 const mapReachToAnsweredFiles = (request: {
@@ -263,7 +265,7 @@ const sitedAt = (request: {
     case "authorised-location":
       return everyHolds({
         holdings: [
-          reachesSymptom({ symptom: record.symptom, reach: record.reach, site }),
+          reachesSymptom({ symptom: record.symptom, reach: record.reach, check: site.check }),
           sameName({ left: record.file, right: site.file }),
         ],
       });
@@ -279,11 +281,9 @@ const sitedAt = (request: {
   }
 };
 
-const partyHolds = (request: {
-  readonly record: HoneRecord;
-  readonly site: Site;
-  readonly catalogue: SymptomCatalogue;
-}): Holding => {
+const partyHolds = (
+  request: Answerable & { readonly record: HoneRecord; readonly site: Site },
+): Holding => {
   const { record } = request;
   switch (record.kind) {
     case "debt":
@@ -293,18 +293,16 @@ const partyHolds = (request: {
       return bindingHolds({
         binding: record.holding.binding,
         site: request.site,
-        catalogue: request.catalogue,
+        content: request.content,
       });
     case "deviation":
-      return deviationClearOfBans(request);
+      return mapSiteToBanHolding(request);
   }
 };
 
-export const mapSiteToLackingSpecifics = (request: {
-  readonly record: HoneRecord;
-  readonly site: ResolvedSite;
-  readonly catalogue: SymptomCatalogue;
-}): readonly Specific[] => {
+export const mapSiteToLackingSpecifics = (
+  request: Answerable & { readonly record: HoneRecord; readonly site: ResolvedSite },
+): readonly Specific[] => {
   const { record, site } = request;
   if (record.kind !== "authorised-location" || sitedAt(request) === "does-not-hold") return [];
   return mapSiteToBoundSpecifics(request).filter(
@@ -313,8 +311,26 @@ export const mapSiteToLackingSpecifics = (request: {
   );
 };
 
-export const holdsAt = (request: {
-  readonly record: HoneRecord;
-  readonly site: ResolvedSite;
-  readonly catalogue: SymptomCatalogue;
-}): Holding => everyHolds({ holdings: [sitedAt(request), partyHolds(request)] });
+export type UnreportedSpecific = {
+  readonly specific: Specific;
+  readonly check: CheckAddressText;
+};
+
+export const mapSiteToUnreportedSpecifics = (
+  request: Answerable & { readonly record: HoneRecord; readonly site: ResolvedSite },
+): readonly UnreportedSpecific[] => {
+  const { record, site } = request;
+  if (record.kind !== "authorised-location" || sitedAt(request) === "does-not-hold") return [];
+  return mapSiteToBoundSpecifics(request)
+    .filter(
+      (specific) =>
+        site.check.findingSpecifics.includes(specific) &&
+        site.specifics[specific] === undefined &&
+        record.holding.binding[specific] !== undefined,
+    )
+    .map((specific) => ({ specific, check: checkAddressTextOf({ check: site.check }) }));
+};
+
+export const holdsAt = (
+  request: Answerable & { readonly record: HoneRecord; readonly site: ResolvedSite },
+): Holding => everyHolds({ holdings: [sitedAt(request), partyHolds(request)] });

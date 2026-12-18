@@ -3,7 +3,6 @@ import { assert, describe, expect, it } from "vitest";
 import type {
   Case,
   CheckAddress,
-  Engine,
   Pointed,
   Principle,
   Recipe,
@@ -11,16 +10,12 @@ import type {
   Symptom,
   AuthorisedLocationKind,
 } from "../../language-layer/symptom-catalogue.ts";
-import { createCommit } from "../../repository/commit.ts";
 import { createRepoPath } from "../../repository/repo-path.ts";
 import { TOOL_RULE_SET } from "../../rule-set/clause-address.ts";
 import { createRuleSetName } from "../../rule-set/create-rule-set-name.ts";
-import type { PlacedRecord, SymptomReach, Debt } from "../hone-records/hone-record.ts";
+import type { PlacedRecord, RefusedRecord, Debt } from "../hone-records/hone-record.ts";
 import { type DebtEffectsRequest, debtOutcomesOf } from "./debt-effects.ts";
-
-const WALKER: Engine = { name: "walker" };
-
-const WHOLE_SYMPTOM: SymptomReach = { reaches: "whole-symptom" };
+import type { UnprojectedDebtSite } from "./debt-sites.ts";
 
 const TESTS_ARE_OURS: Principle = {
   ruleSet: TOOL_RULE_SET,
@@ -165,15 +160,7 @@ const CLAIMED_TYPE: Symptom = {
 
 const CLOCK_CHECK: CheckAddress = { name: "clock-sources", symptom: DATE_USED_DIRECTLY };
 
-const CAST_CHECK: CheckAddress = { name: "cast-expressions", symptom: CLAIMED_TYPE };
-
 const ORDER_FILE = "src/orders/charge-order.ts";
-
-const NEW_FILE = "src/orders/refund-order.ts";
-
-const TOUCHED_FILE = "src/orders/edited-order.ts";
-
-const LEFT_FOLDER = "src/legacy";
 
 const LEFT_FILE = "src/legacy/old-order.ts";
 
@@ -188,26 +175,12 @@ const HELD_CLOCK_DEBT = {
   holding: { held: "stated" },
 } satisfies Omit<Debt, "file">;
 
-const HELD_WHOLE_SYMPTOM_DEBT = {
-  kind: "debt",
-  symptom: CLAIMED_TYPE,
-  reach: WHOLE_SYMPTOM,
-  holding: { held: "stated" },
-} satisfies Omit<Debt, "file">;
-
-const HELD_CAST_DEBT = {
-  kind: "debt",
-  symptom: CLAIMED_TYPE,
-  reach: { reaches: "one-check", check: CAST_CHECK },
-  holding: { held: "stated" },
-} satisfies Omit<Debt, "file">;
-
 const REQUEST = {
   unrecordable: [],
   records: [],
+  refused: [],
   leave: [],
-  totals: [],
-} satisfies Omit<DebtEffectsRequest, "sites" | "touched" | "changed">;
+} satisfies Omit<DebtEffectsRequest, "sites">;
 
 const CLOCK_SITE = {
   ruleSet: TOOL_RULE_SET,
@@ -216,22 +189,14 @@ const CLOCK_SITE = {
   findings: 2,
 } satisfies Omit<DebtEffectsRequest["sites"][number], "file">;
 
-const LANDING_REVISION = "1234567890abcdef1234567890abcdef12345678";
-
 describe("what record-debt does with each symptom and file the check finds", () => {
   it("records debt on a file this change left alone", () => {
-    const touchedFile = createRepoPath(TOUCHED_FILE);
-    assert(touchedFile.outcome === "ok");
-    const newFile = createRepoPath(NEW_FILE);
-    assert(newFile.outcome === "ok");
     const orderFile = createRepoPath(ORDER_FILE);
     assert(orderFile.outcome === "ok");
 
     const debtOutcomes = debtOutcomesOf({
       ...REQUEST,
       sites: [{ ...CLOCK_SITE, file: orderFile.value }],
-      touched: { measured: "yes", paths: new Set([touchedFile.value, newFile.value]) },
-      changed: new Set([touchedFile.value, newFile.value]),
     });
 
     expect(debtOutcomes).toEqual([
@@ -246,10 +211,6 @@ describe("what record-debt does with each symptom and file the check finds", () 
   });
 
   it("reports a nested configuration when a file eligible for debt lies beyond the projection", () => {
-    const touchedFile = createRepoPath(TOUCHED_FILE);
-    assert(touchedFile.outcome === "ok");
-    const newFile = createRepoPath(NEW_FILE);
-    assert(newFile.outcome === "ok");
     const ordersFolder = createRepoPath("src/orders");
     assert(ordersFolder.outcome === "ok");
     const srcFolder = createRepoPath("src");
@@ -258,12 +219,14 @@ describe("what record-debt does with each symptom and file the check finds", () 
     assert(orderFile.outcome === "ok");
 
     const folder = ordersFolder.value;
-    const unprojected = { folder, selectionFolder: srcFolder.value, mechanism: WALKER.name };
+    const unprojected = {
+      folder,
+      selectionFolder: srcFolder.value,
+      mechanism: "walker",
+    } satisfies UnprojectedDebtSite;
 
     const debtOutcomes = debtOutcomesOf({
       ...REQUEST,
-      touched: { measured: "yes", paths: new Set([touchedFile.value, newFile.value]) },
-      changed: new Set([touchedFile.value, newFile.value]),
       sites: [
         {
           ruleSet: TOOL_RULE_SET,
@@ -288,10 +251,6 @@ describe("what record-debt does with each symptom and file the check finds", () 
   });
 
   it("writes nothing for debt already held on the same symptom, check and file, and says where it sits", () => {
-    const touchedFile = createRepoPath(TOUCHED_FILE);
-    assert(touchedFile.outcome === "ok");
-    const newFile = createRepoPath(NEW_FILE);
-    assert(newFile.outcome === "ok");
     const orderFile = createRepoPath(ORDER_FILE);
     assert(orderFile.outcome === "ok");
     const debtFile = createRepoPath(DEBT_FILE);
@@ -304,8 +263,6 @@ describe("what record-debt does with each symptom and file the check finds", () 
     const debtOutcomes = debtOutcomesOf({
       ...REQUEST,
       sites: [{ ...CLOCK_SITE, file: orderFile.value }],
-      touched: { measured: "yes", paths: new Set([touchedFile.value, newFile.value]) },
-      changed: new Set([touchedFile.value, newFile.value]),
       records: [heldClockDebt],
     });
 
@@ -320,11 +277,96 @@ describe("what record-debt does with each symptom and file the check finds", () 
     ]);
   });
 
+  it("writes nothing for debt the reading refused only for its carried standing, as its record still holds the check and file", () => {
+    const orderFile = createRepoPath(ORDER_FILE);
+    assert(orderFile.outcome === "ok");
+    const debtFile = createRepoPath(DEBT_FILE);
+    assert(debtFile.outcome === "ok");
+    const refused: RefusedRecord = {
+      place: { file: debtFile.value, index: 0 },
+      refusals: [{ kind: "carried-changed-since-base" }],
+      written: { ...HELD_CLOCK_DEBT, file: orderFile.value },
+    };
+
+    const debtOutcomes = debtOutcomesOf({
+      ...REQUEST,
+      sites: [{ ...CLOCK_SITE, file: orderFile.value }],
+      refused: [refused],
+    });
+
+    expect(debtOutcomes).toEqual([
+      {
+        ruleSet: TOOL_RULE_SET,
+        address: CLOCK_ADDRESS,
+        file: orderFile.value,
+        effect: "already-recorded",
+        heldIn: debtFile.value,
+      },
+    ]);
+  });
+
+  it("records debt beside a held record that is not debt", () => {
+    const orderFile = createRepoPath(ORDER_FILE);
+    assert(orderFile.outcome === "ok");
+    const debtFile = createRepoPath(DEBT_FILE);
+    assert(debtFile.outcome === "ok");
+    const deviation: PlacedRecord = {
+      place: { file: debtFile.value, index: 0 },
+      record: {
+        kind: "deviation",
+        recipe: { ruleSet: TOOL_RULE_SET, name: "does-one-job" },
+        file: orderFile.value,
+        reasonFails: "a",
+        evidence: "b",
+        ruleHolds: "c",
+      },
+    };
+
+    const debtOutcomes = debtOutcomesOf({
+      ...REQUEST,
+      sites: [{ ...CLOCK_SITE, file: orderFile.value }],
+      records: [deviation],
+    });
+
+    expect(debtOutcomes).toEqual([
+      {
+        ruleSet: TOOL_RULE_SET,
+        address: CLOCK_ADDRESS,
+        file: orderFile.value,
+        effect: "recorded",
+        findings: 2,
+      },
+    ]);
+  });
+
+  it("records debt beside a refused record that names no record as written", () => {
+    const orderFile = createRepoPath(ORDER_FILE);
+    assert(orderFile.outcome === "ok");
+    const debtFile = createRepoPath(DEBT_FILE);
+    assert(debtFile.outcome === "ok");
+    const refused: RefusedRecord = {
+      place: { file: debtFile.value, index: 0 },
+      refusals: [{ kind: "carried-changed-since-base" }],
+    };
+
+    const debtOutcomes = debtOutcomesOf({
+      ...REQUEST,
+      sites: [{ ...CLOCK_SITE, file: orderFile.value }],
+      refused: [refused],
+    });
+
+    expect(debtOutcomes).toEqual([
+      {
+        ruleSet: TOOL_RULE_SET,
+        address: CLOCK_ADDRESS,
+        file: orderFile.value,
+        effect: "recorded",
+        findings: 2,
+      },
+    ]);
+  });
+
   it("does not take Hone's debt on a symptom of the same name for a team's site", () => {
-    const touchedFile = createRepoPath(TOUCHED_FILE);
-    assert(touchedFile.outcome === "ok");
-    const newFile = createRepoPath(NEW_FILE);
-    assert(newFile.outcome === "ok");
     const orderFile = createRepoPath(ORDER_FILE);
     assert(orderFile.outcome === "ok");
     const debtFile = createRepoPath(DEBT_FILE);
@@ -340,8 +382,6 @@ describe("what record-debt does with each symptom and file the check finds", () 
 
     const debtOutcomes = debtOutcomesOf({
       ...REQUEST,
-      touched: { measured: "yes", paths: new Set([touchedFile.value, newFile.value]) },
-      changed: new Set([touchedFile.value, newFile.value]),
       sites: [
         {
           ruleSet: acme,
@@ -365,49 +405,7 @@ describe("what record-debt does with each symptom and file the check finds", () 
     ]);
   });
 
-  it("reports nested configuration when a touched file is beyond the projection", () => {
-    const newFile = createRepoPath(NEW_FILE);
-    assert(newFile.outcome === "ok");
-    const srcFolder = createRepoPath("src");
-    assert(srcFolder.outcome === "ok");
-    const touchedFile = createRepoPath(TOUCHED_FILE);
-    assert(touchedFile.outcome === "ok");
-
-    const folder = srcFolder.value;
-    const unprojected = { folder, selectionFolder: folder, mechanism: WALKER.name };
-
-    const debtOutcomes = debtOutcomesOf({
-      ...REQUEST,
-      touched: { measured: "yes", paths: new Set([touchedFile.value, newFile.value]) },
-      changed: new Set([touchedFile.value, newFile.value]),
-      sites: [
-        {
-          ruleSet: TOOL_RULE_SET,
-          address: CLOCK_ADDRESS,
-          file: touchedFile.value,
-          origin: "finding",
-          findings: 2,
-          unprojected,
-        },
-      ],
-    });
-
-    expect(debtOutcomes).toEqual([
-      {
-        ruleSet: TOOL_RULE_SET,
-        address: CLOCK_ADDRESS,
-        file: touchedFile.value,
-        effect: "nested-configuration",
-        ...unprojected,
-      },
-    ]);
-  });
-
   it("says the debt sits in the first records file that holds it when two files hold it", () => {
-    const touchedFile = createRepoPath(TOUCHED_FILE);
-    assert(touchedFile.outcome === "ok");
-    const newFile = createRepoPath(NEW_FILE);
-    assert(newFile.outcome === "ok");
     const claimedTypeFile = createRepoPath("hone-records/debt/claimed-type.json");
     assert(claimedTypeFile.outcome === "ok");
     const orderFile = createRepoPath(ORDER_FILE);
@@ -427,8 +425,6 @@ describe("what record-debt does with each symptom and file the check finds", () 
     const debtOutcomes = debtOutcomesOf({
       ...REQUEST,
       sites: [{ ...CLOCK_SITE, file: orderFile.value }],
-      touched: { measured: "yes", paths: new Set([touchedFile.value, newFile.value]) },
-      changed: new Set([touchedFile.value, newFile.value]),
       records: [heldClockDebt, heldAgain],
     });
 
@@ -444,23 +440,23 @@ describe("what record-debt does with each symptom and file the check finds", () 
   });
 
   it("holds a whole-symptom debt to its symptom and a one-check debt to its check", () => {
-    const touchedFile = createRepoPath(TOUCHED_FILE);
-    assert(touchedFile.outcome === "ok");
-    const newFile = createRepoPath(NEW_FILE);
-    assert(newFile.outcome === "ok");
     const orderFile = createRepoPath(ORDER_FILE);
     assert(orderFile.outcome === "ok");
     const debtFile = createRepoPath(DEBT_FILE);
     assert(debtFile.outcome === "ok");
     const heldWholeSymptomDebt: PlacedRecord = {
       place: { file: debtFile.value, index: 1 },
-      record: { ...HELD_WHOLE_SYMPTOM_DEBT, file: orderFile.value },
+      record: {
+        kind: "debt",
+        symptom: CLAIMED_TYPE,
+        reach: { reaches: "whole-symptom" },
+        file: orderFile.value,
+        holding: { held: "stated" },
+      },
     };
 
     const debtOutcomes = debtOutcomesOf({
       ...REQUEST,
-      touched: { measured: "yes", paths: new Set([touchedFile.value, newFile.value]) },
-      changed: new Set([touchedFile.value, newFile.value]),
       sites: [
         {
           ruleSet: TOOL_RULE_SET,
@@ -499,10 +495,6 @@ describe("what record-debt does with each symptom and file the check finds", () 
   });
 
   it("does not take another file's debt, or another check's, for this one", () => {
-    const touchedFile = createRepoPath(TOUCHED_FILE);
-    assert(touchedFile.outcome === "ok");
-    const newFile = createRepoPath(NEW_FILE);
-    assert(newFile.outcome === "ok");
     const leftFile = createRepoPath(LEFT_FILE);
     assert(leftFile.outcome === "ok");
     const debtFile = createRepoPath(DEBT_FILE);
@@ -511,13 +503,17 @@ describe("what record-debt does with each symptom and file the check finds", () 
     assert(orderFile.outcome === "ok");
     const heldCastDebt: PlacedRecord = {
       place: { file: debtFile.value, index: 2 },
-      record: { ...HELD_CAST_DEBT, file: orderFile.value },
+      record: {
+        kind: "debt",
+        symptom: CLAIMED_TYPE,
+        reach: { reaches: "one-check", check: { name: "cast-expressions", symptom: CLAIMED_TYPE } },
+        file: orderFile.value,
+        holding: { held: "stated" },
+      },
     };
 
     const debtOutcomes = debtOutcomesOf({
       ...REQUEST,
-      touched: { measured: "yes", paths: new Set([touchedFile.value, newFile.value]) },
-      changed: new Set([touchedFile.value, newFile.value]),
       sites: [
         {
           ruleSet: TOOL_RULE_SET,
@@ -542,19 +538,13 @@ describe("what record-debt does with each symptom and file the check finds", () 
   });
 
   it("leaves a file under a --leave path, naming the path", () => {
-    const touchedFile = createRepoPath(TOUCHED_FILE);
-    assert(touchedFile.outcome === "ok");
-    const newFile = createRepoPath(NEW_FILE);
-    assert(newFile.outcome === "ok");
     const leftFile = createRepoPath(LEFT_FILE);
     assert(leftFile.outcome === "ok");
-    const leftFolder = createRepoPath(LEFT_FOLDER);
+    const leftFolder = createRepoPath("src/legacy");
     assert(leftFolder.outcome === "ok");
 
     const debtOutcomes = debtOutcomesOf({
       ...REQUEST,
-      touched: { measured: "yes", paths: new Set([touchedFile.value, newFile.value]) },
-      changed: new Set([touchedFile.value, newFile.value]),
       sites: [
         {
           ruleSet: TOOL_RULE_SET,
@@ -579,17 +569,11 @@ describe("what record-debt does with each symptom and file the check finds", () 
   });
 
   it("leaves a file that is exactly a --leave path", () => {
-    const touchedFile = createRepoPath(TOUCHED_FILE);
-    assert(touchedFile.outcome === "ok");
-    const newFile = createRepoPath(NEW_FILE);
-    assert(newFile.outcome === "ok");
     const orderFile = createRepoPath(ORDER_FILE);
     assert(orderFile.outcome === "ok");
 
     const debtOutcomes = debtOutcomesOf({
       ...REQUEST,
-      touched: { measured: "yes", paths: new Set([touchedFile.value, newFile.value]) },
-      changed: new Set([touchedFile.value, newFile.value]),
       sites: [
         {
           ruleSet: TOOL_RULE_SET,
@@ -613,16 +597,12 @@ describe("what record-debt does with each symptom and file the check finds", () 
     ]);
   });
 
-  it("does not record debt on a file this change changed, since the run would forfeit it", () => {
-    const newFile = createRepoPath(NEW_FILE);
-    assert(newFile.outcome === "ok");
-    const touchedFile = createRepoPath(TOUCHED_FILE);
+  it("records debt on a file this change changed, for the check's forfeiture to judge", () => {
+    const touchedFile = createRepoPath("src/orders/edited-order.ts");
     assert(touchedFile.outcome === "ok");
 
     const debtOutcomes = debtOutcomesOf({
       ...REQUEST,
-      touched: { measured: "yes", paths: new Set([touchedFile.value, newFile.value]) },
-      changed: new Set([touchedFile.value, newFile.value]),
       sites: [
         {
           ruleSet: TOOL_RULE_SET,
@@ -632,320 +612,6 @@ describe("what record-debt does with each symptom and file the check finds", () 
           findings: 2,
         },
       ],
-    });
-
-    expect(debtOutcomes).toEqual([
-      {
-        ruleSet: TOOL_RULE_SET,
-        address: CLOCK_ADDRESS,
-        file: touchedFile.value,
-        effect: "touched",
-        of: "finding",
-      },
-    ]);
-  });
-
-  it("refuses every new site of a check under no-new-findings when its total across the changed files would rise above landing", () => {
-    const landingRevisionCommit = createCommit(LANDING_REVISION);
-    assert(landingRevisionCommit.outcome === "ok");
-    const touchedFile = createRepoPath(TOUCHED_FILE);
-    assert(touchedFile.outcome === "ok");
-    const newFile = createRepoPath(NEW_FILE);
-    assert(newFile.outcome === "ok");
-
-    const request: DebtEffectsRequest = {
-      ...REQUEST,
-      changed: new Set([touchedFile.value, newFile.value]),
-      sites: [
-        {
-          ruleSet: TOOL_RULE_SET,
-          address: CLOCK_ADDRESS,
-          file: touchedFile.value,
-          origin: "finding",
-          findings: 2,
-        },
-        {
-          ruleSet: TOOL_RULE_SET,
-          address: CLOCK_ADDRESS,
-          file: newFile.value,
-          origin: "finding",
-          findings: 1,
-        },
-      ],
-      touched: {
-        measured: "pinned-ancestor",
-        paths: new Set([touchedFile.value, newFile.value]),
-        landingRevision: landingRevisionCommit.value,
-      },
-      totals: [
-        {
-          check: CLOCK_ADDRESS,
-          landing: 2,
-          observed: 3,
-          files: [touchedFile.value, newFile.value],
-        },
-      ],
-    };
-
-    const outcomes = debtOutcomesOf(request);
-
-    expect(outcomes).toEqual([
-      {
-        ruleSet: TOOL_RULE_SET,
-        address: CLOCK_ADDRESS,
-        file: touchedFile.value,
-        effect: "touched",
-        of: "finding",
-      },
-      {
-        ruleSet: TOOL_RULE_SET,
-        address: CLOCK_ADDRESS,
-        file: newFile.value,
-        effect: "touched",
-        of: "finding",
-      },
-    ]);
-  });
-
-  it("writes the sites of a split under no-new-findings when the check's total across the changed files stays at landing", () => {
-    const landingRevisionCommit = createCommit(LANDING_REVISION);
-    assert(landingRevisionCommit.outcome === "ok");
-    const touchedFile = createRepoPath(TOUCHED_FILE);
-    assert(touchedFile.outcome === "ok");
-    const newFile = createRepoPath(NEW_FILE);
-    assert(newFile.outcome === "ok");
-
-    const name = createRuleSetName("acme");
-    assert(name.outcome === "ok");
-    const team = { name: name.value };
-    const request: DebtEffectsRequest = {
-      ...REQUEST,
-      changed: new Set([touchedFile.value, newFile.value]),
-      sites: [
-        {
-          ruleSet: team,
-          address: CLOCK_ADDRESS,
-          file: touchedFile.value,
-          origin: "finding",
-          findings: 2,
-        },
-        {
-          ruleSet: team,
-          address: CLOCK_ADDRESS,
-          file: newFile.value,
-          origin: "finding",
-          findings: 1,
-        },
-      ],
-      touched: {
-        measured: "pinned-ancestor",
-        paths: new Set([touchedFile.value, newFile.value]),
-        landingRevision: landingRevisionCommit.value,
-      },
-      totals: [
-        {
-          check: "acme/date-used-directly#clock-sources",
-          landing: 3,
-          observed: 3,
-          files: [touchedFile.value, newFile.value],
-        },
-      ],
-    };
-
-    const outcomes = debtOutcomesOf(request);
-
-    expect(outcomes).toEqual([
-      {
-        ruleSet: team,
-        address: CLOCK_ADDRESS,
-        file: touchedFile.value,
-        effect: "recorded",
-        findings: 2,
-      },
-      {
-        ruleSet: team,
-        address: CLOCK_ADDRESS,
-        file: newFile.value,
-        effect: "recorded",
-        findings: 1,
-      },
-    ]);
-  });
-
-  it("refuses a changed file's site under no-new-findings when the check's landing total is unknown or the site holds a whole symptom", () => {
-    const landingRevisionCommit = createCommit(LANDING_REVISION);
-    assert(landingRevisionCommit.outcome === "ok");
-    const newFile = createRepoPath(NEW_FILE);
-    assert(newFile.outcome === "ok");
-    const touchedFile = createRepoPath(TOUCHED_FILE);
-    assert(touchedFile.outcome === "ok");
-
-    const request: DebtEffectsRequest = {
-      ...REQUEST,
-      changed: new Set([touchedFile.value, newFile.value]),
-      sites: [
-        {
-          ruleSet: TOOL_RULE_SET,
-          address: CLOCK_ADDRESS,
-          file: touchedFile.value,
-          origin: "finding",
-          findings: 1,
-        },
-        {
-          ruleSet: TOOL_RULE_SET,
-          address: "date-used-directly",
-          file: touchedFile.value,
-          origin: "finding",
-          findings: 1,
-        },
-      ],
-      touched: {
-        measured: "pinned-ancestor",
-        paths: new Set([touchedFile.value, newFile.value]),
-        landingRevision: landingRevisionCommit.value,
-      },
-      totals: [
-        { check: CLOCK_ADDRESS, landing: undefined, observed: 1, files: [touchedFile.value] },
-      ],
-    };
-
-    const outcomes = debtOutcomesOf(request);
-
-    expect(outcomes).toEqual([
-      {
-        ruleSet: TOOL_RULE_SET,
-        address: "date-used-directly",
-        file: touchedFile.value,
-        effect: "touched",
-        of: "finding",
-      },
-      {
-        ruleSet: TOOL_RULE_SET,
-        address: CLOCK_ADDRESS,
-        file: touchedFile.value,
-        effect: "touched",
-        of: "finding",
-      },
-    ]);
-  });
-
-  it("records a new check's site on a file the change left alone under no-new-findings", () => {
-    const landingRevisionCommit = createCommit(LANDING_REVISION);
-    assert(landingRevisionCommit.outcome === "ok");
-    const touchedFile = createRepoPath(TOUCHED_FILE);
-    assert(touchedFile.outcome === "ok");
-    const newFile = createRepoPath(NEW_FILE);
-    assert(newFile.outcome === "ok");
-    const orderFile = createRepoPath(ORDER_FILE);
-    assert(orderFile.outcome === "ok");
-
-    const request: DebtEffectsRequest = {
-      ...REQUEST,
-      sites: [{ ...CLOCK_SITE, file: orderFile.value }],
-      changed: new Set([touchedFile.value, newFile.value]),
-      touched: {
-        measured: "pinned-ancestor",
-        paths: new Set([touchedFile.value, newFile.value]),
-        landingRevision: landingRevisionCommit.value,
-      },
-    };
-
-    const outcomes = debtOutcomesOf(request);
-
-    expect(outcomes).toEqual([
-      {
-        ruleSet: TOOL_RULE_SET,
-        address: CLOCK_ADDRESS,
-        file: orderFile.value,
-        effect: "recorded",
-        findings: 2,
-      },
-    ]);
-  });
-
-  it("does not record debt on a file this change created, since the run would forfeit it", () => {
-    const touchedFile = createRepoPath(TOUCHED_FILE);
-    assert(touchedFile.outcome === "ok");
-    const newFile = createRepoPath(NEW_FILE);
-    assert(newFile.outcome === "ok");
-
-    const debtOutcomes = debtOutcomesOf({
-      ...REQUEST,
-      touched: { measured: "yes", paths: new Set([touchedFile.value, newFile.value]) },
-      changed: new Set([touchedFile.value, newFile.value]),
-      sites: [
-        {
-          ruleSet: TOOL_RULE_SET,
-          address: CLOCK_ADDRESS,
-          file: newFile.value,
-          origin: "finding",
-          findings: 2,
-        },
-      ],
-    });
-
-    expect(debtOutcomes).toEqual([
-      {
-        ruleSet: TOOL_RULE_SET,
-        address: CLOCK_ADDRESS,
-        file: newFile.value,
-        effect: "touched",
-        of: "finding",
-      },
-    ]);
-  });
-
-  it("says a touched file's debt came from a native exception when no finding stands there", () => {
-    const newFile = createRepoPath(NEW_FILE);
-    assert(newFile.outcome === "ok");
-    const touchedFile = createRepoPath(TOUCHED_FILE);
-    assert(touchedFile.outcome === "ok");
-
-    const debtOutcomes = debtOutcomesOf({
-      ...REQUEST,
-      touched: { measured: "yes", paths: new Set([touchedFile.value, newFile.value]) },
-      changed: new Set([touchedFile.value, newFile.value]),
-      sites: [
-        {
-          ruleSet: TOOL_RULE_SET,
-          address: CLOCK_ADDRESS,
-          file: touchedFile.value,
-          origin: "native-exception",
-          findings: 0,
-        },
-      ],
-    });
-
-    expect(debtOutcomes).toEqual([
-      {
-        ruleSet: TOOL_RULE_SET,
-        address: CLOCK_ADDRESS,
-        file: touchedFile.value,
-        effect: "touched",
-        of: "native-exception",
-      },
-    ]);
-  });
-
-  it("records debt on a file this change changed when another run assesses forfeiture", () => {
-    const newFile = createRepoPath(NEW_FILE);
-    assert(newFile.outcome === "ok");
-    const touchedFile = createRepoPath(TOUCHED_FILE);
-    assert(touchedFile.outcome === "ok");
-
-    const debtOutcomes = debtOutcomesOf({
-      ...REQUEST,
-      changed: new Set([touchedFile.value, newFile.value]),
-      sites: [
-        {
-          ruleSet: TOOL_RULE_SET,
-          address: CLOCK_ADDRESS,
-          file: touchedFile.value,
-          origin: "finding",
-          findings: 2,
-        },
-      ],
-      touched: { measured: "elsewhere" },
     });
 
     expect(debtOutcomes).toEqual([
@@ -960,10 +626,6 @@ describe("what record-debt does with each symptom and file the check finds", () 
   });
 
   it("gives a finding no debt can be written for its own line, ordered by file with the rest", () => {
-    const touchedFile = createRepoPath(TOUCHED_FILE);
-    assert(touchedFile.outcome === "ok");
-    const newFile = createRepoPath(NEW_FILE);
-    assert(newFile.outcome === "ok");
     const leftFile = createRepoPath(LEFT_FILE);
     assert(leftFile.outcome === "ok");
     const orderFile = createRepoPath(ORDER_FILE);
@@ -972,8 +634,6 @@ describe("what record-debt does with each symptom and file the check finds", () 
     const debtOutcomes = debtOutcomesOf({
       ...REQUEST,
       sites: [{ ...CLOCK_SITE, file: orderFile.value }],
-      touched: { measured: "yes", paths: new Set([touchedFile.value, newFile.value]) },
-      changed: new Set([touchedFile.value, newFile.value]),
       unrecordable: [
         { address: "CD-99#nowhere", file: leftFile.value, because: { kind: "no-check" } },
         { address: "CD-98#nowhere", file: orderFile.value, because: { kind: "no-check" } },

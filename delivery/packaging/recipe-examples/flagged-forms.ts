@@ -3,6 +3,7 @@ import type { PathPort } from "../../../src/application/ports/host/path-port.ts"
 import type { CheckAddressText } from "../../../src/domain/language-layer/check-address-text.ts";
 import type { AbsolutePath } from "../../../src/domain/repository/absolute-path-types.ts";
 import { CHANGED_FILES_WITHOUT_BASE } from "../../../src/domain/repository/changed-files.ts";
+import type { RepoPath } from "../../../src/domain/repository/repo-path-types.ts";
 import type { Result } from "../../../src/domain/result.ts";
 import { mapEditionToReach } from "../../../src/domain/rule-set/edition-reach.ts";
 import type { CheckBinding } from "../../../src/domain/runner/check-binding.ts";
@@ -11,7 +12,7 @@ import { createWalkerRunner } from "../../../src/infrastructure/engines/walker/r
 import type { TypeScriptParsePort } from "../../../src/infrastructure/engines/walker/runner/toolchain/typescript-parse.ts";
 import { createDefaultEntryKindPort } from "../../../src/infrastructure/node/file-system/file-system-port.ts";
 import { createDefaultModuleLoaderPort } from "../../../src/infrastructure/node/modules/module-loader-port.ts";
-import { BLOCK_FILE, createBlockText } from "./block-text.ts";
+import { createBlockText } from "./block-text.ts";
 import type { FlaggedFormsPort } from "./block-verdicts-port.ts";
 
 export type CreateBlockRunner = (request: {
@@ -21,6 +22,7 @@ export type CreateBlockRunner = (request: {
 
 type FlaggedFormsSource = {
   readonly createRunner: CreateBlockRunner;
+  readonly blockFile: RepoPath;
   readonly path: Pick<PathPort, "join">;
   readonly repoRoot: AbsolutePath;
 };
@@ -60,16 +62,16 @@ const readFlaggedForms = async (
     readonly bindings: readonly CheckBinding[];
   },
 ): Promise<Result<readonly string[], string>> => {
-  const { createRunner, path, repoRoot, source } = request;
+  const { createRunner, path, repoRoot, source, blockFile } = request;
   const runner = createRunner({
-    blockPath: path.join({ segments: [repoRoot, BLOCK_FILE] }),
+    blockPath: path.join({ segments: [repoRoot, blockFile] }),
     text: createBlockText({ source }),
   });
   const report = await runner.run({
     repoRoot,
     installRoot: repoRoot,
-    files: [BLOCK_FILE],
-    trackedPaths: [BLOCK_FILE],
+    files: [blockFile],
+    trackedPaths: [blockFile],
     uncheckedPaths: [],
     bindings: listNewestBindings(request),
     answered: [],
@@ -78,6 +80,7 @@ const readFlaggedForms = async (
     testFiles: { suffixes: ["test", "spec"], folders: [], integrationSuffixes: ["integration"] },
     layers: [],
     generated: [],
+    fixtures: [],
     readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
   });
   return report.outcome === "failed"
@@ -96,11 +99,12 @@ export const createFlaggedFormsPort = (options: FlaggedFormsSource): FlaggedForm
 
 export const createDefaultFlaggedFormsPort = (options: {
   readonly parse: TypeScriptParsePort;
+  readonly blockFile: RepoPath;
   readonly repoRoot: AbsolutePath;
   readonly fileText: FileTextPort;
   readonly path: PathPort;
 }): FlaggedFormsPort => {
-  const { parse, repoRoot, fileText, path } = options;
+  const { parse, repoRoot, fileText, path, blockFile } = options;
   return createFlaggedFormsPort({
     createRunner: (block) =>
       createWalkerRunner({
@@ -112,5 +116,6 @@ export const createDefaultFlaggedFormsPort = (options: {
       }),
     path,
     repoRoot,
+    blockFile,
   });
 };

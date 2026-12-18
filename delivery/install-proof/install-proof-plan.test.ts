@@ -271,6 +271,24 @@ describe("toolchainPinsOf, over this package's own package.json read as a build-
     });
   });
 
+  it("pins Oxlint and the typescript-eslint floor for an Oxlint floor consumer", () => {
+    const toolchainPins = toolchainPinsOf({
+      developmentManifest: packageFiles["../../package.json"],
+      toolchain: "oxlint-floor",
+    });
+
+    expect(toolchainPins).toEqual({
+      outcome: "ok",
+      value: {
+        typescript: "4.8.4",
+        eslint: "9.39.5",
+        oxlint: "1.95.0",
+        "@typescript-eslint/parser": "8.58.0",
+        "@typescript-eslint/eslint-plugin": "8.58.0",
+      },
+    });
+  });
+
   it("pins every peer and the jiti config loader at the development versions for a TypeScript config consumer", () => {
     const pins = toolchainPinsOf({
       developmentManifest: packageFiles["../../package.json"],
@@ -596,7 +614,7 @@ const AUDIT_ACTIONS: readonly ProofAction[] = [
       exitCode: 1,
       output: [
         { kind: "exact", text: "editions (1)" },
-        { kind: "exact", text: "branch-in-a-test#test-body walker edition 1 of 3" },
+        { kind: "exact", text: "branch-in-a-test#test-body walker edition 1 of 4" },
         { kind: "exact", text: "findings (1)" },
         {
           kind: "exact",
@@ -1159,6 +1177,51 @@ const EXPECTED_PROOF_CASES: readonly ProofCase[] = [
     setup: WORKSPACE_PACKAGE_CONFIG_SETUP,
     actions: WORKSPACE_ACTIONS,
   },
+  {
+    consumer: "oxlint-floor",
+    fixture: "eslint",
+    toolchain: "oxlint-floor",
+    typeStripping: "disabled",
+    setup: {
+      replace: ["disciplines.json", "disciplines.eslint.mjs", "eslint.config.mjs", "src/kept.ts"],
+      files: [
+        {
+          name: "hone.config.json",
+          text: '{"version":2,"ruleSets":{},"forfeiture":"elsewhere","reportOutput":"counts","checks":{"authored-class-or-this#static-members-only":"oxlint","name-off-its-casing#naming-convention":"oxlint"}}\n',
+        },
+        { name: ".oxlintrc.json", text: '{"extends":["./hone.oxlint.json"]}\n' },
+        {
+          name: "src/kept.ts",
+          text: 'export class Paths { static root = "/"; }\nexport function load_profile(): void {}\n',
+        },
+      ],
+    },
+    actions: [
+      {
+        kind: "project",
+        expectation: {
+          exitCode: 0,
+          output: [{ kind: "exact", text: "hone.oxlint.json written" }],
+        },
+      },
+      { kind: "commit", message: "project" },
+      {
+        kind: "check",
+        expectation: {
+          exitCode: 1,
+          output: [
+            { kind: "exact", text: "findings (2)" },
+            { kind: "exact", text: "available (2) informational" },
+            { kind: "exact", text: "assessment (1) informational" },
+            { kind: "exact", text: "symptoms (2) guidance" },
+            { kind: "exact", text: "findings for authored-class-or-this#static-members-only: 1" },
+            { kind: "exact", text: "findings for name-off-its-casing#naming-convention: 1" },
+            { kind: "exact", text: "verdict: fail (partial assessment)" },
+          ],
+        },
+      },
+    ],
+  },
 ];
 
 describe("the proof cases", () => {
@@ -1256,10 +1319,12 @@ describe("the pnpm a consumer installs with", () => {
   });
 
   it("gives a consumer the release age, and Node options turning type stripping off when its case runs without it", () => {
-    expect([
+    const consumerSettings = [
       consumerSettingsOf({ minimumReleaseAge: 4320, typeStripping: "disabled" }),
       consumerSettingsOf({ minimumReleaseAge: 4320, typeStripping: "enabled" }),
-    ]).toEqual([
+    ];
+
+    expect(consumerSettings).toEqual([
       "minimum-release-age=4320\nnode-options=--no-experimental-strip-types\n",
       "minimum-release-age=4320\n",
     ]);
@@ -1279,10 +1344,12 @@ describe("installedVersionOf", () => {
   });
 
   it("fails naming a manifest that names no version", () => {
-    expect([
+    const refusedVersions = [
       installedVersionOf({ manifestText: '{ "name": "zod" }' }),
       installedVersionOf({ manifestText: "{" }),
-    ]).toEqual([
+    ];
+
+    expect(refusedVersions).toEqual([
       {
         outcome: "failed",
         error: { kind: "manifest-invalid", detail: "its package.json names no version" },

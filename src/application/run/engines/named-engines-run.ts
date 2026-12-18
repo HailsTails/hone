@@ -16,6 +16,7 @@ import type {
 } from "../../ports/engine/engine-port.ts";
 import type {
   EngineCheck,
+  NamedEngineMeasurement,
   NamedEngineRun,
   NamedEngineRunRequest,
 } from "../../ports/engine/engine-run.ts";
@@ -27,7 +28,7 @@ import { mapRequestToJudgedRequest } from "./judged-request.ts";
 export type EngineSettings = {
   readonly selection: { readonly selected: readonly { readonly binding: CheckBinding }[] };
   readonly eslintConfigLookup: EslintConfigLookupChoice;
-  readonly conventions: Pick<Conventions, "testFiles" | "layers" | "generated">;
+  readonly conventions: Pick<Conventions, "testFiles" | "layers" | "generated" | "fixtures">;
 };
 
 type EnginesRequest = Omit<RunnerLocation, "mechanism"> & {
@@ -66,6 +67,7 @@ export const mapEnginesRequestToRunRequest = (
   testFiles: request.settings.conventions.testFiles,
   layers: request.settings.conventions.layers,
   generated: request.settings.conventions.generated,
+  fixtures: request.settings.conventions.fixtures,
   readChangedFiles: request.readChangedFiles,
 });
 
@@ -105,14 +107,9 @@ type LoadedEngines = {
   readonly engineRequest: NamedEngineRunRequest;
 };
 
-export type EngineMeasurement = {
-  readonly report: NamedEngineRun;
-  readonly unappliedSlices: readonly RepoPath[];
-};
-
 export type RunLoadedEngine = (
   request: MechanismEngine & { readonly run: NamedEngineRunRequest },
-) => Promise<Result<EngineMeasurement, NamedEngineFailure>>;
+) => Promise<Result<NamedEngineMeasurement, NamedEngineFailure>>;
 
 const loadNamedEngines = async (
   request: NamedEnginesRequest,
@@ -150,9 +147,9 @@ const projectLoadedEngines = async ({
   });
 
 const mapMeasurementToCompared = (request: {
-  readonly measurement: EngineMeasurement;
+  readonly measurement: NamedEngineMeasurement;
   readonly outputs: readonly RepoPath[];
-}): EngineMeasurement => {
+}): NamedEngineMeasurement => {
   const { measurement, outputs } = request;
   return measurement.report.projection === "none" || outputs.length === 0
     ? measurement
@@ -161,7 +158,7 @@ const mapMeasurementToCompared = (request: {
 
 export const runProjectedEngines = async (
   request: NamedEnginesRequest & { readonly runEngine: RunLoadedEngine },
-): Promise<Result<readonly EngineMeasurement[], NamedEngineFailure>> => {
+): Promise<Result<readonly NamedEngineMeasurement[], NamedEngineFailure>> => {
   const loaded = await loadNamedEngines(request);
   if (loaded.outcome === "failed") return loaded;
   const projected = await projectLoadedEngines(loaded.value);

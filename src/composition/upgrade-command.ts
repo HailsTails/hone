@@ -13,10 +13,10 @@ import {
   runLayersListUpgrade,
 } from "../application/upgrade/settings-format/layers-list-upgrade.ts";
 import type { SymptomCatalogue } from "../domain/language-layer/symptom-catalogue.ts";
-import type { LoadFailure } from "../domain/report/load-failure.ts";
 import type { AbsolutePath } from "../domain/repository/absolute-path-types.ts";
+import { isRepoPath } from "../domain/repository/repo-path.ts";
 import type { Result } from "../domain/result.ts";
-import { everyOk } from "../domain/settings/every-ok.ts";
+import { isEveryValue } from "../domain/settings/every-value.ts";
 import {
   SETTINGS_FILE_NAME,
   type SettingsFileFault,
@@ -26,7 +26,7 @@ import { parseUpgradeArguments } from "../infrastructure/command-line/arguments/
 import { createRemedyLocation } from "../infrastructure/command-line/arguments/tool-invocations.ts";
 import { proofRunsOf } from "../infrastructure/command-line/proof-runs.ts";
 import { createItemFileTexts } from "../infrastructure/content-files/item-folders/item-text.ts";
-import { shippedCataloguesOf } from "../infrastructure/content-files/symptom-catalogues/shipped-catalogues.ts";
+import { readShippedCatalogues } from "../infrastructure/content-files/symptom-catalogues/shipped-catalogues.ts";
 import { upgradeRuleSetCataloguesOf } from "../infrastructure/content-files/symptom-catalogues/upgrade-rule-set-catalogues.ts";
 import { readRecordsOnDisk } from "../infrastructure/discipline-exceptions-folder/version-one-records-on-disk.ts";
 import { readRunSettings } from "../infrastructure/disciplines-file/run-settings-reader.ts";
@@ -67,7 +67,7 @@ import {
   createRepositoryStages,
   type VersionTwoRepositoryPorts,
 } from "./version-two-repository.ts";
-import { createWrittenRepoPath, type WrittenRepoPathRefused } from "./written-repo-path.ts";
+import { createWrittenRepoPathsRefused, type WrittenRepoPathRefused } from "./written-repo-path.ts";
 
 export type UpgradeCommandPorts = VersionOneToolPorts &
   VersionTwoRepositoryPorts &
@@ -103,7 +103,9 @@ export const createFoundTreeReach = (request: Placed & FoundTreeChanges): FoundT
       git: ports.git,
       gitTree: ports.gitTree,
       directory: ports.directory,
+      path: ports.path,
       repoRoot: located.repoRoot,
+      installRoot: located.installRoot,
       catalogue,
     });
   return {
@@ -147,6 +149,7 @@ const createUpgradeMeasurement = (request: Placed): MeasureVersionOneProjection 
     loadNamedConfigurationRun: createNamedConfigurationRunLoader({
       runnerModuleOf: runnerModuleAt,
       location: {
+        mechanism: "eslint",
         installRoot: located.installRoot,
         moduleExtension: moduleExtensionOf({ moduleUrl: command.moduleUrl }),
         modules: ports.modules,
@@ -185,6 +188,21 @@ export const createVersionOneReads = (
     }),
 });
 
+const createUpgradeImportsRewriter = (request: Placed) =>
+  createImportsRewriterOf({
+    loadSites: createImportSpecifierSitesLoader({
+      runnerModuleOf: runnerModuleAt,
+      location: {
+        mechanism: "walker",
+        modules: request.ports.modules,
+        path: request.ports.path,
+        installRoot: request.located.installRoot,
+        moduleExtension: moduleExtensionOf({ moduleUrl: request.command.moduleUrl }),
+      },
+    }),
+    path: createPathPort({ flavour: "posix", workingDirectory: () => "/" }),
+  });
+
 export const createUpgradeInput = (
   request: Placed &
     UpgradeFiles & {
@@ -193,7 +211,6 @@ export const createUpgradeInput = (
 ): UpgradeInput => {
   const { ports, command, located, settingsFile } = request;
   const { fileText, path } = ports;
-  const moduleExtension = moduleExtensionOf({ moduleUrl: command.moduleUrl });
   return {
     command: { ...ports, moduleUrl: command.moduleUrl },
     ports,
@@ -202,7 +219,7 @@ export const createUpgradeInput = (
     runSettingsOf: ({ repoRoot }) =>
       readRunSettings({ fileText, repoRoot, selectionFile: ports.versionOneSettingsFile }),
     catalogues: () =>
-      shippedCataloguesOf({
+      readShippedCatalogues({
         fileText,
         directory: ports.directory,
         path,
@@ -225,15 +242,7 @@ export const createUpgradeInput = (
         path,
       }),
     createItemFileTexts,
-    importsRewriterOf: createImportsRewriterOf({
-      loadSites: createImportSpecifierSitesLoader({
-        modules: ports.modules,
-        path,
-        installRoot: located.installRoot,
-        moduleExtension,
-      }),
-      path: createPathPort({ flavour: "posix", workingDirectory: () => "/" }),
-    }),
+    importsRewriterOf: createUpgradeImportsRewriter(request),
     ...createVersionOneReads(ports),
     proofRunsOf,
     proofOf: upgradeProof,
@@ -247,16 +256,16 @@ export const createUpgradeInput = (
   };
 };
 
+const UPGRADE_FILES = {
+  settingsFile: SETTINGS_FILE_NAME,
+  versionOneProjectionFile: VERSION_ONE_PROJECTION_FILE_NAME,
+} as const;
+
 export const createUpgradeFiles = (): Result<UpgradeFiles, WrittenRepoPathRefused> => {
-  const files = everyOk({
-    entries: [SETTINGS_FILE_NAME, VERSION_ONE_PROJECTION_FILE_NAME] as const,
-    resolve: createWrittenRepoPath,
-  });
-  if (files.outcome === "failed") {
-    return files;
+  if (!isEveryValue(UPGRADE_FILES, isRepoPath)) {
+    return createWrittenRepoPathsRefused({ texts: UPGRADE_FILES });
   }
-  const [settingsFile, versionOneProjectionFile] = files.value;
-  return { outcome: "ok", value: { settingsFile, versionOneProjectionFile } };
+  return { outcome: "ok", value: UPGRADE_FILES };
 };
 
 export const UPGRADE: ToolCommand<UpgradeArguments, Upgraded, UpgradeCommandPorts> = {

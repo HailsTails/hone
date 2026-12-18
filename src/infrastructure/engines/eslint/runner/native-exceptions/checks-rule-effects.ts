@@ -2,6 +2,7 @@ import type { RepoPath } from "../../../../../domain/repository/repo-path-types.
 import type { ClauseAddress } from "../../../../../domain/rule-set/clause-address-types.ts";
 import type { NativeException } from "../../../../../domain/runner/runner-result-types.ts";
 import type { RuleState } from "../toolchain/eslint-config-schema.ts";
+import type { UnappliedSetting } from "./projection-miss.ts";
 
 export type CheckedFile = {
   readonly file: RepoPath;
@@ -9,6 +10,8 @@ export type CheckedFile = {
 };
 
 export type ProjectionEffect = "in-effect" | "not-in-effect";
+
+export type RuleSetting = "off" | UnappliedSetting;
 
 export type Holding = "holds" | "does-not-hold";
 
@@ -24,13 +27,24 @@ const ruleStateIn = (request: {
 }): RuleState | undefined =>
   request.checked.states.find((entry) => entry.ruleId === request.ruleId)?.state;
 
-const offIn = (request: {
+const mapRuleStateToSetting = (request: { readonly state: RuleState | undefined }): RuleSetting => {
+  const { state } = request;
+  if (state?.state !== "configured") {
+    return "unconfigured";
+  }
+  return state.severity === 0 ? "off" : "on";
+};
+
+export const mapCheckedFileToSetting = (request: {
   readonly checked: CheckedFile;
   readonly ruleId: string;
-}): ProjectionEffect => {
-  const state = ruleStateIn(request);
-  return state?.state === "configured" && state.severity === 0 ? "in-effect" : "not-in-effect";
-};
+}): RuleSetting => mapRuleStateToSetting({ state: ruleStateIn(request) });
+
+const mapRuleToOffEffect = (request: {
+  readonly checked: CheckedFile;
+  readonly ruleId: string;
+}): ProjectionEffect =>
+  mapCheckedFileToSetting(request) === "off" ? "in-effect" : "not-in-effect";
 
 export const enforcedIn = (request: {
   readonly checked: CheckedFile;
@@ -58,7 +72,9 @@ export const allOffIn = (request: {
   readonly checked: CheckedFile;
   readonly ruleIds: readonly string[];
 }): ProjectionEffect =>
-  request.ruleIds.every((ruleId) => offIn({ checked: request.checked, ruleId }) === "in-effect")
+  request.ruleIds.every(
+    (ruleId) => mapRuleToOffEffect({ checked: request.checked, ruleId }) === "in-effect",
+  )
     ? "in-effect"
     : "not-in-effect";
 

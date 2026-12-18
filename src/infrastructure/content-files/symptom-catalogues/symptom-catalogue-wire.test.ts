@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { assert, describe, expect, it } from "vitest";
 
 import type {
   Case,
@@ -9,41 +9,14 @@ import type {
   AuthorisedLocationKind,
   UnboundRecordKind,
 } from "../../../domain/language-layer/symptom-catalogue.ts";
-import type { ClauseAddress } from "../../../domain/rule-set/clause-address-types.ts";
 import { TOOL_RULE_SET } from "../../../domain/rule-set/clause-address.ts";
-import { clauseIdOf } from "../../../domain/rule-set/clause-id-of.ts";
-import { disciplineIdOf } from "../../../domain/rule-set/discipline-id-of.ts";
-import { ruleSetNameOf } from "../../../domain/rule-set/rule-set-name-of.ts";
+import { createRuleSetName } from "../../../domain/rule-set/create-rule-set-name.ts";
 import type { ReadonlyJsonValue } from "../../../domain/settings/json-values/json-value.ts";
 import {
   catalogueFileSchema,
   catalogueContentFromFile,
   catalogueContentOf,
 } from "./symptom-catalogue-wire.ts";
-
-const LOOPS_CLAUSE: ClauseAddress = {
-  ruleSet: TOOL_RULE_SET,
-  discipline: disciplineIdOf("CD-15"),
-  clause: clauseIdOf("loops"),
-};
-
-const TEST_BODY_LOGIC_CLAUSE: ClauseAddress = {
-  ruleSet: TOOL_RULE_SET,
-  discipline: disciplineIdOf("CD-27"),
-  clause: clauseIdOf("test-body-logic"),
-};
-
-const RESULT_FAILURES_CLAUSE: ClauseAddress = {
-  ruleSet: TOOL_RULE_SET,
-  discipline: disciplineIdOf("CD-9"),
-  clause: clauseIdOf("result-failures"),
-};
-
-const PII_REDACTION_CLAUSE: ClauseAddress = {
-  ruleSet: TOOL_RULE_SET,
-  discipline: disciplineIdOf("CD-32"),
-  clause: clauseIdOf("pii-redaction"),
-};
 
 const RECORD_KINDS_DOCUMENT = [
   {
@@ -280,56 +253,6 @@ type RefusalRow = {
   readonly refusal: string;
 };
 
-const RECIPE_EXAMPLES_DOCUMENT = {
-  ...SYMPTOM_HOLDING_DOCUMENT,
-  clauses: [],
-  recipes: [
-    {
-      name: "guard-clauses",
-      title: "Guard clauses",
-      serves: [{ principle: "no-hidden-effects" }, { principle: "one-place-decides" }],
-      standing: "accepted",
-      reason: { text: '"it reads flat"', standing: "accepted" },
-      examples: [
-        {
-          anchor: "an-else",
-          answers: [{ check: "work-inside-a-condition#useless-else", form: "an-else" }],
-        },
-      ],
-    },
-  ],
-  checks: [{ symptom: "work-inside-a-condition", name: "useless-else" }],
-};
-
-const FINDING_SPECIFICS_DOCUMENT = {
-  ...EMPTY_DOCUMENT,
-  principles: [{ name: "one-place-decides", title: "One place decides" }],
-  cases: [CASE_DOCUMENT],
-  symptoms: [
-    {
-      ...SYMPTOM_DOCUMENT,
-      correctUses: [
-        { situation: "the adapter", kind: "authorised-location", binds: ["outside-party"] },
-      ],
-    },
-  ],
-  clauses: [
-    {
-      clause: "CD-42#useless-else",
-      sight: { kind: "one-symptom", symptom: "work-inside-a-condition" },
-    },
-  ],
-  checks: [
-    {
-      symptom: "work-inside-a-condition",
-      name: "useless-else",
-      clause: "CD-42#useless-else",
-      findingSpecifics: ["outside-party"],
-    },
-  ],
-};
-
-const ACME_EXAMPLES_OWNER = { name: ruleSetNameOf("acme") };
 const ONE_PLACE_DECIDES: Principle = {
   ruleSet: TOOL_RULE_SET,
   name: "one-place-decides",
@@ -343,33 +266,6 @@ const CHECKS_CONDITIONS_BEFORE_ITS_WORK: Case = {
   owes: [{ kind: "principle", principle: ONE_PLACE_DECIDES }],
 };
 
-const ACME_EXAMPLE_RECIPE: Recipe = {
-  ruleSet: ACME_EXAMPLES_OWNER,
-  name: "guard-clauses",
-  title: "Guard clauses",
-  standing: "accepted",
-  reason: { text: '"it reads flat"', standing: "accepted" },
-  examples: [
-    {
-      anchor: "an-else",
-      answers: [
-        {
-          check: {
-            name: "useless-else",
-            symptom: { ruleSet: ACME_EXAMPLES_OWNER, name: "work-inside-a-condition" },
-          },
-          form: "an-else",
-        },
-      ],
-    },
-  ],
-};
-
-const USELESS_ELSE_CLAUSE: ClauseAddress = {
-  ruleSet: TOOL_RULE_SET,
-  discipline: disciplineIdOf("CD-42"),
-  clause: clauseIdOf("useless-else"),
-};
 const WORK_INSIDE_A_CONDITION: Symptom = {
   ruleSet: TOOL_RULE_SET,
   name: "work-inside-a-condition",
@@ -386,9 +282,45 @@ const WORK_INSIDE_A_CONDITION: Symptom = {
   correctUses: [],
 };
 
+const LOOPS_CHECK = {
+  name: "loops",
+  symptom: { ruleSet: TOOL_RULE_SET, name: "loop-keyword" },
+  page: "loop-keyword/loops.md",
+  forms: [],
+  findingSpecifics: [],
+};
+
+const LOOP_TEST_BODY_CHECK = {
+  name: "test-body",
+  symptom: { ruleSet: TOOL_RULE_SET, name: "loop-keyword" },
+  page: "loop-keyword/test-body.md",
+  forms: ["a-let"],
+  findingSpecifics: [],
+};
+
+const EMPTY_CATALOGUE_CONTENT = {
+  principles: [],
+  rules: [],
+  cases: [],
+  recipes: [],
+  recordKinds: [AUTHORISED_LOCATION, DEBT],
+  symptoms: [],
+  reviewOnlyChecks: [],
+  checks: [],
+  namedBans: [],
+};
+
+const HELD_CONTENT = {
+  ...EMPTY_CATALOGUE_CONTENT,
+  principles: [NO_HIDDEN_EFFECTS, ONE_PLACE_DECIDES],
+  cases: [CHECKS_CONDITIONS_BEFORE_ITS_WORK],
+};
+
 describe("catalogueContentOf", () => {
   it("gives each principle, rule, case, symptom and recipe the rule set it was read for", () => {
-    const acme = { name: ruleSetNameOf("acme") };
+    const acmeRuleSet = createRuleSetName("acme");
+    assert(acmeRuleSet.outcome === "ok");
+    const acme = { name: acmeRuleSet.value };
     const recipe = { ...FUNCTIONAL_ITERATION, ruleSet: acme };
     const principle = { ...NO_HIDDEN_EFFECTS, ruleSet: acme };
     const rule = { ...DOER_OR_ORCHESTRATOR, ruleSet: acme, principle };
@@ -411,9 +343,10 @@ describe("catalogueContentOf", () => {
       document: { ...DOCUMENT, clauses: [], checks: [] },
     });
 
-    expect(content).toMatchObject({
+    expect(content).toEqual({
       outcome: "ok",
       value: {
+        ...EMPTY_CATALOGUE_CONTENT,
         principles: [principle],
         rules: [rule],
         cases: [makesANewValue, coordinatesOtherUnits],
@@ -429,69 +362,108 @@ describe("catalogueContentOf", () => {
             recipes: [recipe],
           },
         ],
+        namedBans: [{ outsideDependency: "lodash" }],
       },
     });
   });
 
   it("keeps a recipe's examples, each naming the checks it answers by address", () => {
-    const noHiddenEffects = { ...NO_HIDDEN_EFFECTS, ruleSet: ACME_EXAMPLES_OWNER };
-    const onePlaceDecides = { ...ONE_PLACE_DECIDES, ruleSet: ACME_EXAMPLES_OWNER };
+    const acme = createRuleSetName("acme");
+    assert(acme.outcome === "ok");
+    const ruleSet = { name: acme.value };
+    const check = { name: "useless-else", symptom: { ruleSet, name: "work-inside-a-condition" } };
+    const principle = { ...ONE_PLACE_DECIDES, ruleSet };
+    const reason = { text: '"it reads flat"', standing: "accepted" };
+    const guardClauses = { name: "guard-clauses", title: "Guard clauses", reason };
+    const document = {
+      ...SYMPTOM_HOLDING_DOCUMENT,
+      clauses: [],
+      recipes: [
+        {
+          ...guardClauses,
+          standing: "accepted",
+          serves: [{ principle: "no-hidden-effects" }, { principle: "one-place-decides" }],
+          examples: [
+            {
+              anchor: "an-else",
+              answers: [{ check: "work-inside-a-condition#useless-else", form: "an-else" }],
+            },
+          ],
+        },
+      ],
+      checks: [{ symptom: "work-inside-a-condition", name: "useless-else" }],
+    };
     const checksConditions: Case = {
       ...CHECKS_CONDITIONS_BEFORE_ITS_WORK,
-      ruleSet: ACME_EXAMPLES_OWNER,
-      owes: [{ kind: "principle", principle: onePlaceDecides }],
+      ruleSet,
+      owes: [{ kind: "principle", principle }],
     };
 
-    const content = catalogueContentOf({
-      ruleSet: ACME_EXAMPLES_OWNER,
-      document: RECIPE_EXAMPLES_DOCUMENT,
-    });
+    const content = catalogueContentOf({ ruleSet, document });
 
     expect(content).toEqual({
       outcome: "ok",
       value: {
-        principles: [noHiddenEffects, onePlaceDecides],
-        rules: [],
+        ...EMPTY_CATALOGUE_CONTENT,
+        principles: [{ ...NO_HIDDEN_EFFECTS, ruleSet }, principle],
         cases: [checksConditions],
-        recordKinds: [AUTHORISED_LOCATION, DEBT],
         symptoms: [
           {
-            ruleSet: ACME_EXAMPLES_OWNER,
-            name: "work-inside-a-condition",
-            title: "Work inside a condition",
-            seen: "An `if` inside another `if`.",
-            mayIndicate: [
-              {
-                case: checksConditions,
-                points: [{ kind: "principle", principle: onePlaceDecides }],
-              },
-            ],
-            breachUsuallySits: "in the unit's questions",
-            recipes: [],
-            correctUses: [],
+            ...WORK_INSIDE_A_CONDITION,
+            ruleSet,
+            mayIndicate: [{ case: checksConditions, points: [{ kind: "principle", principle }] }],
           },
         ],
-        clauses: [],
         checks: [
           {
-            name: "useless-else",
-            symptom: { ruleSet: ACME_EXAMPLES_OWNER, name: "work-inside-a-condition" },
+            ...check,
             page: "work-inside-a-condition/useless-else.md",
             forms: [],
             findingSpecifics: [],
           },
         ],
-        namedBans: [],
-        recipes: [ACME_EXAMPLE_RECIPE],
+        recipes: [
+          {
+            ...guardClauses,
+            standing: "accepted",
+            ruleSet,
+            examples: [{ anchor: "an-else", answers: [{ check, form: "an-else" }] }],
+          },
+        ],
       },
     });
   });
 
   it("keeps what an authorised-location correct use binds and the specifics a check's findings report", () => {
-    const content = catalogueContentOf({
-      ruleSet: TOOL_RULE_SET,
-      document: FINDING_SPECIFICS_DOCUMENT,
-    });
+    const document = {
+      ...EMPTY_DOCUMENT,
+      principles: [{ name: "one-place-decides", title: "One place decides" }],
+      cases: [CASE_DOCUMENT],
+      symptoms: [
+        {
+          ...SYMPTOM_DOCUMENT,
+          correctUses: [
+            { situation: "the adapter", kind: "authorised-location", binds: ["outside-party"] },
+          ],
+        },
+      ],
+      clauses: [
+        {
+          clause: "CD-42#useless-else",
+          sight: { kind: "one-symptom", symptom: "work-inside-a-condition" },
+        },
+      ],
+      checks: [
+        {
+          symptom: "work-inside-a-condition",
+          name: "useless-else",
+          clause: "CD-42#useless-else",
+          findingSpecifics: ["outside-party"],
+        },
+      ],
+    };
+
+    const content = catalogueContentOf({ ruleSet: TOOL_RULE_SET, document });
 
     expect(content).toEqual({
       outcome: "ok",
@@ -509,21 +481,12 @@ describe("catalogueContentOf", () => {
             ],
           },
         ],
-        clauses: [
-          {
-            clause: USELESS_ELSE_CLAUSE,
-            sight: {
-              kind: "one-symptom",
-              symptom: { ruleSet: TOOL_RULE_SET, name: "work-inside-a-condition" },
-            },
-          },
-        ],
+        reviewOnlyChecks: [],
         checks: [
           {
             name: "useless-else",
             symptom: { ruleSet: TOOL_RULE_SET, name: "work-inside-a-condition" },
             page: "work-inside-a-condition/useless-else.md",
-            clause: USELESS_ELSE_CLAUSE,
             forms: [],
             findingSpecifics: ["outside-party"],
           },
@@ -547,7 +510,7 @@ describe("catalogueContentOf", () => {
         recipes: [FUNCTIONAL_ITERATION],
         recordKinds: [AUTHORISED_LOCATION, DEBT],
         symptoms: [],
-        clauses: [],
+        reviewOnlyChecks: [],
         checks: [],
         namedBans: [],
       },
@@ -568,14 +531,14 @@ describe("catalogueContentOf", () => {
         recipes: [FUNCTIONAL_ITERATION],
         recordKinds: [AUTHORISED_LOCATION, DEBT],
         symptoms: [LOOP_KEYWORD],
-        clauses: [],
+        reviewOnlyChecks: [],
         checks: [],
         namedBans: [],
       },
     });
   });
 
-  it("resolves each clause's sight to the symptoms and recipe it names", () => {
+  it("lists each symptom a clause no check names sees as a review-only check, by the clause's sight", () => {
     const document = { ...DOCUMENT, checks: [], namedBans: [] };
 
     const content = catalogueContentOf({ ruleSet: TOOL_RULE_SET, document });
@@ -589,30 +552,10 @@ describe("catalogueContentOf", () => {
         recipes: [FUNCTIONAL_ITERATION],
         recordKinds: [AUTHORISED_LOCATION, DEBT],
         symptoms: [LOOP_KEYWORD],
-        clauses: [
-          {
-            clause: LOOPS_CLAUSE,
-            sight: {
-              kind: "one-symptom",
-              symptom: { ruleSet: TOOL_RULE_SET, name: "loop-keyword" },
-            },
-          },
-          {
-            clause: TEST_BODY_LOGIC_CLAUSE,
-            sight: {
-              kind: "symptom-by-form",
-              forms: [{ form: "a-let", symptom: { ruleSet: TOOL_RULE_SET, name: "loop-keyword" } }],
-            },
-          },
-          {
-            clause: RESULT_FAILURES_CLAUSE,
-            sight: {
-              kind: "method",
-              recipe: FUNCTIONAL_ITERATION,
-              outcomeSeenBy: [{ ruleSet: TOOL_RULE_SET, name: "loop-keyword" }],
-            },
-          },
-          { clause: PII_REDACTION_CLAUSE, sight: { kind: "outside-the-cases" } },
+        reviewOnlyChecks: [
+          "loop-keyword#loops",
+          "loop-keyword#test-body-logic",
+          "loop-keyword#result-failures",
         ],
         checks: [],
         namedBans: [],
@@ -620,7 +563,7 @@ describe("catalogueContentOf", () => {
     });
   });
 
-  it("resolves each check to its symptom and clause, with the forms the document gives it", () => {
+  it("resolves each check to its symptom, with the forms the document gives it, and lists no review-only check for a clause a check names", () => {
     const [loops, testBody] = DOCUMENT.clauses;
     const document = { ...DOCUMENT, clauses: [loops, testBody], namedBans: [] };
 
@@ -635,40 +578,8 @@ describe("catalogueContentOf", () => {
         recipes: [FUNCTIONAL_ITERATION],
         recordKinds: [AUTHORISED_LOCATION, DEBT],
         symptoms: [LOOP_KEYWORD],
-        clauses: [
-          {
-            clause: LOOPS_CLAUSE,
-            sight: {
-              kind: "one-symptom",
-              symptom: { ruleSet: TOOL_RULE_SET, name: "loop-keyword" },
-            },
-          },
-          {
-            clause: TEST_BODY_LOGIC_CLAUSE,
-            sight: {
-              kind: "symptom-by-form",
-              forms: [{ form: "a-let", symptom: { ruleSet: TOOL_RULE_SET, name: "loop-keyword" } }],
-            },
-          },
-        ],
-        checks: [
-          {
-            name: "loops",
-            symptom: { ruleSet: TOOL_RULE_SET, name: "loop-keyword" },
-            page: "loop-keyword/loops.md",
-            clause: LOOPS_CLAUSE,
-            forms: [],
-            findingSpecifics: [],
-          },
-          {
-            name: "test-body",
-            symptom: { ruleSet: TOOL_RULE_SET, name: "loop-keyword" },
-            page: "loop-keyword/test-body.md",
-            clause: TEST_BODY_LOGIC_CLAUSE,
-            forms: ["a-let"],
-            findingSpecifics: [],
-          },
-        ],
+        reviewOnlyChecks: [],
+        checks: [LOOPS_CHECK, LOOP_TEST_BODY_CHECK],
         namedBans: [],
       },
     });
@@ -681,22 +592,13 @@ describe("catalogueContentOf", () => {
 
     expect(content).toEqual({
       outcome: "ok",
-      value: {
-        principles: [],
-        rules: [],
-        cases: [],
-        recipes: [],
-        recordKinds: [AUTHORISED_LOCATION, DEBT],
-        symptoms: [],
-        clauses: [],
-        checks: [],
-        namedBans: [{ outsideDependency: "lodash" }],
-      },
+      value: { ...EMPTY_CATALOGUE_CONTENT, namedBans: [{ outsideDependency: "lodash" }] },
     });
   });
 
   it("reads a symptom's breach facts and a check's margin facts as page facts, keeping them off the catalogue", () => {
     const [symptom] = DOCUMENT.symptoms;
+
     const content = catalogueContentOf({
       ruleSet: TOOL_RULE_SET,
       document: {
@@ -730,79 +632,107 @@ describe("catalogueContentOf", () => {
 
     expect(content).toEqual({
       outcome: "ok",
-      value: expect.objectContaining({
+      value: {
+        principles: [NO_HIDDEN_EFFECTS],
+        rules: [DOER_OR_ORCHESTRATOR],
+        cases: [MAKES_A_NEW_VALUE, COORDINATES_OTHER_UNITS],
+        recipes: [FUNCTIONAL_ITERATION],
+        recordKinds: [AUTHORISED_LOCATION, DEBT],
         symptoms: [LOOP_KEYWORD],
-        checks: [
-          {
-            name: "loops",
-            symptom: { ruleSet: TOOL_RULE_SET, name: "loop-keyword" },
-            page: "loop-keyword/loops.md",
-            clause: LOOPS_CLAUSE,
-            forms: [],
-            findingSpecifics: [],
-          },
-          {
-            name: "test-body",
-            symptom: { ruleSet: TOOL_RULE_SET, name: "loop-keyword" },
-            page: "loop-keyword/test-body.md",
-            clause: TEST_BODY_LOGIC_CLAUSE,
-            forms: ["a-let"],
-            findingSpecifics: [],
-          },
-        ],
-      }),
+        reviewOnlyChecks: ["loop-keyword#result-failures"],
+        checks: [LOOPS_CHECK, LOOP_TEST_BODY_CHECK],
+        namedBans: [{ outsideDependency: "lodash" }],
+      },
     });
   });
 
-  it("gives each check the forms the document gives it, whether or not it sits on a clause", () => {
+  it("gives each check on a clause the forms the document gives it, and lists no review-only check for that clause", () => {
+    const workInside = { ruleSet: TOOL_RULE_SET, name: "work-inside-a-condition" };
+    const rebindingRef = { ruleSet: TOOL_RULE_SET, name: "rebinding" };
+    const clauseText = "CD-27#test-body-logic";
+    const forms = [
+      { form: "branching-with-if", symptom: "work-inside-a-condition" },
+      { form: "a-let", symptom: "rebinding" },
+      { form: "a-ternary", symptom: "work-inside-a-condition" },
+    ];
+
     const content = catalogueContentOf({
       ruleSet: TOOL_RULE_SET,
       document: {
         ...SYMPTOM_HOLDING_DOCUMENT,
-        symptoms: [
-          SYMPTOM_DOCUMENT,
-          { ...SYMPTOM_DOCUMENT, name: "rebinding", title: "Rebinding" },
-        ],
-        clauses: [
-          {
-            clause: "CD-27#test-body-logic",
-            sight: {
-              kind: "symptom-by-form",
-              forms: [
-                { form: "branching-with-if", symptom: "work-inside-a-condition" },
-                { form: "a-let", symptom: "rebinding" },
-                { form: "a-ternary", symptom: "work-inside-a-condition" },
-              ],
-            },
-          },
-        ],
+        symptoms: [SYMPTOM_DOCUMENT, { ...SYMPTOM_DOCUMENT, name: "rebinding" }],
+        clauses: [{ clause: clauseText, sight: { kind: "symptom-by-form", forms } }],
         checks: [
           {
             symptom: "work-inside-a-condition",
             name: "test-body",
-            clause: "CD-27#test-body-logic",
+            clause: clauseText,
             forms: ["branching-with-if", "a-ternary"],
           },
-          {
-            symptom: "rebinding",
-            name: "test-body",
-            clause: "CD-27#test-body-logic",
-            forms: ["a-let"],
-          },
-          { symptom: "rebinding", name: "passed-on", forms: ["a-let-passed-on"] },
-          { symptom: "rebinding", name: "try-block" },
+          { symptom: "rebinding", name: "test-body", clause: clauseText, forms: ["a-let"] },
         ],
       },
     });
 
-    expect(content).toMatchObject({
+    expect(content).toEqual({
       outcome: "ok",
       value: {
+        ...HELD_CONTENT,
+        symptoms: [WORK_INSIDE_A_CONDITION, { ...WORK_INSIDE_A_CONDITION, name: "rebinding" }],
+        reviewOnlyChecks: [],
         checks: [
-          { name: "test-body", forms: ["branching-with-if", "a-ternary"], findingSpecifics: [] },
-          { name: "test-body", forms: ["a-let"], findingSpecifics: [] },
-          { name: "passed-on", forms: ["a-let-passed-on"], findingSpecifics: [] },
-          { name: "try-block", forms: [], findingSpecifics: [] },
+          {
+            name: "test-body",
+            symptom: workInside,
+            page: "work-inside-a-condition/test-body.md",
+            forms: ["branching-with-if", "a-ternary"],
+            findingSpecifics: [],
+          },
+          {
+            name: "test-body",
+            symptom: rebindingRef,
+            page: "rebinding/test-body.md",
+            forms: ["a-let"],
+            findingSpecifics: [],
+          },
+        ],
+      },
+    });
+  });
+
+  it("gives each check that sits on no clause the forms the document gives it", () => {
+    const content = catalogueContentOf({
+      ruleSet: TOOL_RULE_SET,
+      document: {
+        ...SYMPTOM_HOLDING_DOCUMENT,
+        clauses: [],
+        checks: [
+          { symptom: "work-inside-a-condition", name: "passed-on", forms: ["a-let-passed-on"] },
+          { symptom: "work-inside-a-condition", name: "try-block" },
+        ],
+      },
+    });
+
+    expect(content).toEqual({
+      outcome: "ok",
+      value: {
+        ...HELD_CONTENT,
+        symptoms: [WORK_INSIDE_A_CONDITION],
+        checks: [
+          {
+            name: "passed-on",
+            symptom: { ruleSet: TOOL_RULE_SET, name: "work-inside-a-condition" },
+            page: "work-inside-a-condition/passed-on.md",
+            forms: ["a-let-passed-on"],
+            findingSpecifics: [],
+          },
+          {
+            name: "try-block",
+            symptom: { ruleSet: TOOL_RULE_SET, name: "work-inside-a-condition" },
+            page: "work-inside-a-condition/try-block.md",
+            forms: [],
+            findingSpecifics: [],
+          },
         ],
       },
     });
@@ -838,24 +768,41 @@ describe("catalogueContentOf", () => {
       },
     });
 
-    expect(content).toMatchObject({
+    const checksConditions: Case = {
+      ...CHECKS_CONDITIONS_BEFORE_ITS_WORK,
+      owes: [
+        { kind: "principle", principle: ONE_PLACE_DECIDES },
+        { kind: "principle", principle: NO_HIDDEN_EFFECTS },
+      ],
+    };
+
+    expect(content).toEqual({
       outcome: "ok",
       value: {
+        principles: [NO_HIDDEN_EFFECTS, ONE_PLACE_DECIDES],
+        rules: [],
+        cases: [checksConditions],
+        recipes: [],
+        recordKinds: [AUTHORISED_LOCATION, DEBT],
         symptoms: [
           {
+            ...WORK_INSIDE_A_CONDITION,
             mayIndicate: [
               {
-                case: { name: "checks-conditions-before-its-work" },
-                points: [{ principle: { name: "one-place-decides" } }],
+                case: checksConditions,
+                points: [{ kind: "principle", principle: ONE_PLACE_DECIDES }],
               },
               {
-                case: { name: "checks-conditions-before-its-work" },
+                case: checksConditions,
                 situation: "in a test, a cast to build an input",
-                points: [{ principle: { name: "no-hidden-effects" } }],
+                points: [{ kind: "principle", principle: NO_HIDDEN_EFFECTS }],
               },
             ],
           },
         ],
+        reviewOnlyChecks: ["work-inside-a-condition#useless-else"],
+        checks: [],
+        namedBans: [],
       },
     });
   });
@@ -865,17 +812,7 @@ describe("catalogueContentOf", () => {
 
     expect(content).toEqual({
       outcome: "ok",
-      value: {
-        principles: [],
-        rules: [],
-        cases: [],
-        recipes: [],
-        recordKinds: [AUTHORISED_LOCATION, DEBT],
-        symptoms: [],
-        clauses: [],
-        checks: [],
-        namedBans: [],
-      },
+      value: EMPTY_CATALOGUE_CONTENT,
     });
   });
 
@@ -1495,6 +1432,51 @@ describe("catalogueContentOf", () => {
       refusal: "✖ CD-27#test-body-logic sees rebinding, which no check names",
     },
     {
+      name: "an unchecked sighting beside an example answering a check the catalogue does not hold, naming only the sighting",
+      document: {
+        ...SYMPTOM_HOLDING_DOCUMENT,
+        symptoms: [
+          SYMPTOM_DOCUMENT,
+          { ...SYMPTOM_DOCUMENT, name: "rebinding", title: "Rebinding" },
+        ],
+        clauses: [
+          {
+            clause: "CD-27#test-body-logic",
+            sight: {
+              kind: "symptom-by-form",
+              forms: [
+                { form: "branching-with-if", symptom: "work-inside-a-condition" },
+                { form: "a-let", symptom: "rebinding" },
+              ],
+            },
+          },
+        ],
+        checks: [
+          {
+            symptom: "work-inside-a-condition",
+            name: "test-body",
+            clause: "CD-27#test-body-logic",
+          },
+        ],
+        recipes: [
+          {
+            name: "guard-clauses",
+            title: "Guard clauses",
+            serves: [{ principle: "one-place-decides" }],
+            standing: "accepted",
+            reason: { text: '"it reads flat"', standing: "accepted" },
+            examples: [
+              {
+                anchor: "an-else",
+                answers: [{ check: "work-inside-a-condition#useless-else", form: "an-else" }],
+              },
+            ],
+          },
+        ],
+      },
+      refusal: "✖ CD-27#test-body-logic sees rebinding, which no check names",
+    },
+    {
       name: "a correct use that binds a specific but is no authorised location",
       document: {
         ...SYMPTOM_HOLDING_DOCUMENT,
@@ -1584,23 +1566,27 @@ describe("catalogueContentFromFile", () => {
   });
 
   it("gives a team's catalogue the record kinds it inherits from Hone's, so it needs none of its own", () => {
+    const acmeRuleSet = createRuleSetName("acme");
+    assert(acmeRuleSet.outcome === "ok");
+
     const content = catalogueContentFromFile({
-      ruleSet: { name: ruleSetNameOf("acme") },
+      ruleSet: { name: acmeRuleSet.value },
       file: catalogueFileSchema.parse({ ...EMPTY_DOCUMENT, recordKinds: [] }),
       inheritedRecordKinds: [AUTHORISED_LOCATION, DEBT],
     });
 
-    expect(content).toMatchObject({
+    expect(content).toEqual({
       outcome: "ok",
-      value: {
-        recordKinds: [AUTHORISED_LOCATION, DEBT],
-      },
+      value: EMPTY_CATALOGUE_CONTENT,
     });
   });
 
   it("refuses a team's catalogue that inherits no debt record kind", () => {
+    const acmeRuleSet = createRuleSetName("acme");
+    assert(acmeRuleSet.outcome === "ok");
+
     const content = catalogueContentFromFile({
-      ruleSet: { name: ruleSetNameOf("acme") },
+      ruleSet: { name: acmeRuleSet.value },
       file: catalogueFileSchema.parse({ ...EMPTY_DOCUMENT, recordKinds: [] }),
       inheritedRecordKinds: [AUTHORISED_LOCATION],
     });
@@ -1616,6 +1602,7 @@ describe("catalogueContentFromFile", () => {
       ...EMPTY_DOCUMENT,
       principles: [PRINCIPLES_DOCUMENT[0], PRINCIPLES_DOCUMENT[0]],
     });
+
     const content = catalogueContentFromFile({
       ruleSet: TOOL_RULE_SET,
       file,
@@ -1635,6 +1622,7 @@ describe("catalogueContentFromFile", () => {
         { name: "guard-first", title: "Guard first", principle: "gone", standing: "accepted" },
       ],
     });
+
     const content = catalogueContentFromFile({
       ruleSet: TOOL_RULE_SET,
       file,

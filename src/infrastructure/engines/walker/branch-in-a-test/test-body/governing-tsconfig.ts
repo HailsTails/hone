@@ -1,12 +1,13 @@
 import type { RepoPath } from "../../../../../domain/repository/repo-path-types.ts";
 import { createConfigReach } from "../../runner/pieces/config-reach.ts";
-import {
-  type ConfigReference,
-  mapProjectReferencesToConfigReferences,
-} from "../../runner/pieces/config-references.ts";
 import { mapFileToFolderScope } from "../../runner/pieces/source-scope.ts";
-import { mapWalkerDiskToTypeScriptHost } from "../../runner/pieces/walker-disk-typescript-host.ts";
 import type { WalkerDisk } from "../../runner/pieces/walker-piece.ts";
+import type { ConfigReference } from "../../runner/toolchain/config-references.ts";
+import {
+  createTsconfigReader,
+  type TsconfigListing,
+  type TsconfigReader,
+} from "../../runner/toolchain/typescript-config.ts";
 import type { CompilerOptions, SyntaxApi } from "../../runner/toolchain/typescript-parse.ts";
 
 export type ParsedTsconfig = {
@@ -21,41 +22,48 @@ export type ReadGoverningTsconfig = (request: { readonly file: RepoPath }) => Re
 
 const TSCONFIG = /(?:^|\/)tsconfig\.json$/;
 
-export const createParsedTsconfigReader = (request: {
-  readonly syntaxApi: SyntaxApi;
-  readonly disk: WalkerDisk;
+export type TsconfigSettings = Pick<ParsedTsconfig, "options" | "references">;
+
+export type ReadTsconfigSettings = (request: { readonly config: RepoPath }) => TsconfigSettings;
+
+const createCachedTsconfigReader = (request: {
+  readonly reader: TsconfigReader;
+  readonly listing: TsconfigListing;
 }): ReadParsedTsconfig => {
-  const { syntaxApi, disk } = request;
-  const host = {
-    ...mapWalkerDiskToTypeScriptHost({ syntaxApi, disk }),
-    readDirectory: syntaxApi.sys.readDirectory,
-  };
+  const { reader, listing } = request;
   const parsedConfigs = new Map<RepoPath, ParsedTsconfig>();
   return ({ config }) => {
     const known = parsedConfigs.get(config);
     if (known !== undefined) return known;
-    const path = `${disk.root}/${config}`;
-    const source = syntaxApi.readJsonConfigFile(path, host.readFile);
-    const parsed = syntaxApi.parseJsonSourceFileConfigFileContent(
-      source,
-      host,
-      path.slice(0, path.lastIndexOf("/")),
-      undefined,
-      path,
-    );
-    const read: ParsedTsconfig = {
-      options: parsed.options,
-      fileNames: new Set(parsed.fileNames),
-      references: mapProjectReferencesToConfigReferences({
-        syntaxApi,
-        disk,
-        references: parsed.projectReferences ?? [],
-      }),
-    };
+    const { options, fileNames, references } = reader.readTsconfig({ config, listing });
+    const read: ParsedTsconfig = { options, fileNames: new Set(fileNames), references };
     parsedConfigs.set(config, read);
     return read;
   };
 };
+
+export type TsconfigReaders = {
+  readonly readParsedTsconfig: ReadParsedTsconfig;
+  readonly readTsconfigSettings: ReadTsconfigSettings;
+};
+
+export const createTsconfigReaders = (request: {
+  readonly syntaxApi: SyntaxApi;
+  readonly disk: WalkerDisk;
+}): TsconfigReaders => {
+  const reader = createTsconfigReader(request);
+  return {
+    readParsedTsconfig: createCachedTsconfigReader({ reader, listing: "disk" }),
+    readTsconfigSettings: createCachedTsconfigReader({ reader, listing: "none" }),
+  };
+};
+
+export const mapFilesToTsconfigs = (request: {
+  readonly files: readonly RepoPath[];
+}): readonly RepoPath[] =>
+  request.files.filter(
+    (file) => TSCONFIG.test(file) && mapFileToFolderScope({ file }) === "authored",
+  );
 
 const mapFileToNearestTsconfig = (request: {
   readonly file: RepoPath;
@@ -76,9 +84,7 @@ export const createGoverningTsconfigReader = (request: {
 }): ReadGoverningTsconfig => {
   const { files, root, readParsedTsconfig } = request;
   const configs = new Map(
-    files
-      .filter((file) => TSCONFIG.test(file) && mapFileToFolderScope({ file }) === "authored")
-      .map((file): [string, RepoPath] => [file, file]),
+    mapFilesToTsconfigs({ files }).map((file): [string, RepoPath] => [file, file]),
   );
   const mapConfigToHolding = (held: {
     readonly config: RepoPath;

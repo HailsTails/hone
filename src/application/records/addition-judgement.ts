@@ -1,4 +1,3 @@
-import type { SymptomCatalogue } from "../../domain/language-layer/symptom-catalogue.ts";
 import type {
   RecordPlace,
   RecordRefusal,
@@ -8,13 +7,15 @@ import type {
 } from "../../domain/records/hone-records/hone-record.ts";
 import type { RecordAddition } from "../../domain/records/hone-records/records-edit.ts";
 import { mapRefusedToRefusalsAt } from "../../domain/records/hone-records/refusals-at-place.ts";
+import type { RepoPath } from "../../domain/repository/repo-path-types.ts";
 import type { Result } from "../../domain/result.ts";
 import type { AuthoriseRequest } from "../ports/authorising.ts";
 import type { RecordsEditFailure, RecordsEditor } from "../ports/records/records-editor.ts";
-import type { RecordsReader } from "../ports/records/records-reader.ts";
+import type { RecordsContent, RecordsReader } from "../ports/records/records-reader.ts";
 import { createAuthorisedAddition } from "./authorised-addition.ts";
 
 export type AdditionJudgingPorts = {
+  readonly recordsFolder: RepoPath;
   readonly recordsReader: Pick<RecordsReader, "recordsReadingOf">;
   readonly recordsEditor: Pick<RecordsEditor, "documentsWithAdded" | "placeOfAddition">;
 };
@@ -22,7 +23,7 @@ export type AdditionJudgingPorts = {
 type HeldRecords = {
   readonly recordsReader: Pick<RecordsReader, "recordsReadingOf">;
   readonly documents: readonly RecordsDocument[];
-  readonly catalogue: SymptomCatalogue;
+  readonly content: RecordsContent;
 };
 
 export type AdditionJudgement =
@@ -46,7 +47,7 @@ export const readEditedRecords = (
       ...request.documents.filter((document) => !editedFiles.has(document.file)),
       ...request.edited,
     ],
-    catalogue: request.catalogue,
+    content: request.content,
     base: UNMEASURED_BASE,
   });
   return reading.outcome === "failed"
@@ -72,7 +73,10 @@ const mapRefusalsToJudgement = (request: {
 export const createAdditionJudgement = (
   request: AdditionJudgingPorts & HeldRecords & { readonly request: AuthoriseRequest },
 ): Result<AdditionJudgement, RecordsEditFailure> => {
-  const addition = createAuthorisedAddition({ request: request.request });
+  const addition = createAuthorisedAddition({
+    request: request.request,
+    recordsFolder: request.recordsFolder,
+  });
   if (addition.outcome === "failed") {
     return { outcome: "ok", value: { judged: "refused", refusals: [addition.error] } };
   }

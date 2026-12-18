@@ -1,3 +1,4 @@
+import { createHeldRead } from "../../../domain/held-read.ts";
 import type { AbsolutePath } from "../../../domain/repository/absolute-path-types.ts";
 import type { ResolvedBase } from "../../../domain/repository/resolved-base.ts";
 import type { BaseReads, UnmeasuredSinceBase } from "../../ports/base-reads.ts";
@@ -7,7 +8,6 @@ import { readRecordsAtBase } from "../../records/read-hone-records.ts";
 import { readBaseComparability } from "../touched-set/base-comparability.ts";
 import { readDiffSinceCommit } from "../touched-set/read-diff-since-commit.ts";
 import { readRenamedSinceBase } from "../touched-set/renamed-since-base.ts";
-import { createHeldRead } from "./held-read.ts";
 
 export const createBaseReads = (request: {
   readonly base: ResolvedBase;
