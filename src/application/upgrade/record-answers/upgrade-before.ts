@@ -31,7 +31,7 @@ import {
   type NamedVersionOnePassRequest,
 } from "./named-version-one-engine-pass.ts";
 import type { VersionOneCheckInput } from "./version-one-check-input.ts";
-import { versionOneNamesOf } from "./version-one-observations.ts";
+import { createVersionOneNames } from "./version-one-observations.ts";
 import { versionOneProofReportOf } from "./version-one-proof-report.ts";
 
 type BeforeInput = Pick<
@@ -53,12 +53,13 @@ type Ready = { readonly selected: SelectionReading; readonly tree: CheckedTree }
 
 const ESLINT = "eslint";
 
-const readyOf = (check: VersionOneCheckInput): Result<Ready, LoadFailure> => {
+const readSelectionAndTree = (check: VersionOneCheckInput): Result<Ready, LoadFailure> => {
   const read = check.selectionRepository.read();
   if (read.outcome === "failed") return read;
   const tree = readCheckedTree({
     ...check,
     excluded: read.value.excluded,
+    fixtures: [],
     eslintConfigRoots: read.value.eslintConfigRoots,
   });
   return tree.outcome === "failed"
@@ -102,7 +103,7 @@ const createCheckedProjection = async (
       }),
     );
   }
-  const names = versionOneNamesOf({
+  const names = createVersionOneNames({
     selected: request.ready.selected.selection.selected,
     catalogues: request.catalogues,
   });
@@ -257,7 +258,7 @@ export const createUpgradeBefore = (request: BeforeInput): UpgradeBefore => {
   let readiness: Result<Ready, LoadFailure> | undefined;
   const before: ReadBefore = {
     request,
-    readReady: () => (readiness ??= readyOf(request.check)),
+    readReady: () => (readiness ??= readSelectionAndTree(request.check)),
   };
   return {
     enginePass: createBeforeEnginePass(before),

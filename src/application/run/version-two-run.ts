@@ -1,16 +1,14 @@
 import type { NamedGovernedRun } from "../../domain/finding/governance.ts";
 import {
   createCheckEngines,
-  createHeldChecks,
-  createRuleContent,
+  mapChecksToHeldChecks,
   type CheckEngines,
   type HeldCheck,
-  type RuleContent,
 } from "../../domain/language-layer/rule-content.ts";
-import type { SymptomCatalogue } from "../../domain/language-layer/symptom-catalogue.ts";
+import type { Check, SymptomCatalogue } from "../../domain/language-layer/symptom-catalogue.ts";
 import {
   answerCountedFindings,
-  answerFindingsCountedFor,
+  createCountedChecksAnswerer,
   answerFindings,
   type FindingAssessment,
 } from "../../domain/records/answering/answering.ts";
@@ -36,26 +34,24 @@ import type { RepoPath } from "../../domain/repository/repo-path-types.ts";
 import type { ResolvedBase } from "../../domain/repository/resolved-base.ts";
 import type { TouchedSet } from "../../domain/repository/touched-set.ts";
 import type { Result } from "../../domain/result.ts";
-import { TOOL_RULE_SET } from "../../domain/rule-set/clause-address.ts";
 import type { ProjectionEntry } from "../../domain/runner/checks-run-report.ts";
 import { type AssessmentRequest, mapChecksToForfeiture } from "../../domain/settings/assessment.ts";
 import type { VersionTwoReportOutput } from "../../domain/settings/report-output.ts";
 import type { BaseReads } from "../ports/base-reads.ts";
 import type { EngineCheck, NamedEngineRun } from "../ports/engine/engine-run.ts";
+import type { RecordsContent } from "../ports/records/records-reader.ts";
 import { readingFollowingRenames } from "../records/read-hone-records.ts";
 import { mapHeldChecksToEngineChecks } from "./engines/engine-checks.ts";
 import type { NamedEnginesRequest } from "./engines/named-engines-run.ts";
 import type { PlannedAssessment } from "./planned-assessment.ts";
-import { createNamedRunReport } from "./run-report-of.ts";
-import { mapSettingsToCatalogue, type NamedSettingsReading } from "./settings/read-settings.ts";
+import { createNamedRunReport, mapSettingsToReportSettings } from "./run-report-of.ts";
+import type { NamedSettingsReading } from "./settings/read-settings.ts";
 import type { TouchedMeasuring, TouchedScope } from "./touched-set/touched-scope.ts";
-
-export type RunContent = RuleContent & CheckEngines<HeldCheck>;
 
 export type VersionTwoRun = {
   readonly report: RunReport;
-  readonly catalogue: SymptomCatalogue;
-  readonly content: RunContent;
+  readonly content: NamedSettingsReading["content"];
+  readonly engines: CheckEngines<HeldCheck>;
   readonly touched: TouchedSet;
   readonly changed: ReadonlySet<RepoPath>;
   readonly output: VersionTwoReportOutput;
@@ -86,7 +82,7 @@ export type VersionTwoStages = {
   }) => Result<ResolvedBase, ResolutionRefusal>;
   readonly reads: (request: { readonly base: ResolvedBase }) => BaseReads;
   readonly records: (request: {
-    readonly catalogue: SymptomCatalogue;
+    readonly content: RecordsContent<Check>;
     readonly recordsAtBase: BaseReads["records"];
   }) => Result<RecordsReading, RunLoadFailure>;
   readonly tree: (request: {
@@ -134,13 +130,12 @@ const selectForfeiture = (plan: VersionTwoPlan): SelectedForfeiture => {
         answer:
           assessment.counted === undefined
             ? answerCountedFindings
-            : answerFindingsCountedFor({ counted: assessment.counted }),
+            : createCountedChecksAnswerer({ counted: assessment.counted }),
       };
   }
 };
 
 type ReadStageInputs = {
-  readonly catalogue: SymptomCatalogue;
   readonly settings: NamedSettingsReading;
   readonly request: BaseRequest;
   readonly base: ResolvedBase;
@@ -149,7 +144,9 @@ type ReadStageInputs = {
 };
 
 type Inputs = Omit<EngineStageRequest, "tree" | "readChangedFiles" | keyof ReadStageInputs> &
-  ReadStageInputs & { readonly content: RunContent };
+  ReadStageInputs & {
+    readonly engines: CheckEngines<HeldCheck>;
+  };
 
 export const mapInputsToForfeiture = (request: {
   readonly inputs: Inputs;
@@ -171,70 +168,50 @@ export const mapInputsToForfeiture = (request: {
   };
 };
 
-export const settledCatalogueOf = (request: {
+export const readSettledCatalogue = (request: {
   readonly stages: Pick<VersionTwoStages, "catalogue" | "settings">;
-}): Result<Pick<Inputs, "catalogue" | "settings">, RunLoadFailure> => {
+}): Result<NamedSettingsReading, RunLoadFailure> => {
   const catalogue = request.stages.catalogue();
-  if (catalogue.outcome === "failed") {
-    return catalogue;
-  }
-  const settings = request.stages.settings({ catalogue: catalogue.value });
-  return settings.outcome === "failed"
-    ? settings
-    : {
-        outcome: "ok",
-        value: {
-          catalogue: mapSettingsToCatalogue({
-            catalogue: catalogue.value,
-            settings: settings.value,
-          }),
-          settings: settings.value,
-        },
-      };
+  return catalogue.outcome === "failed"
+    ? catalogue
+    : request.stages.settings({ catalogue: catalogue.value });
 };
 
 export const createVersionTwoInputs = (request: {
   readonly stages: Pick<VersionTwoStages, "catalogue" | "settings" | "base" | "reads" | "records">;
   readonly requested: RequestedBase;
 }): Result<Inputs, RunLoadFailure> => {
-  const settled = settledCatalogueOf(request);
-  if (settled.outcome === "failed") {
-    return settled;
+  const settings = readSettledCatalogue(request);
+  if (settings.outcome === "failed") {
+    return settings;
   }
+  const { content } = settings.value;
   const effective = createEffectiveBaseRequest({
     requested: request.requested,
-    configuredTarget: settled.value.settings.target,
+    configuredTarget: settings.value.target,
   });
   const base = request.stages.base({ request: effective });
   if (base.outcome === "failed") {
     return { outcome: "failed", error: { context: "change", failure: base.error } };
   }
   const reads = request.stages.reads({ base: base.value });
-  const records = request.stages.records({
-    catalogue: settled.value.catalogue,
-    recordsAtBase: reads.records,
-  });
+  const records = request.stages.records({ content, recordsAtBase: reads.records });
   if (records.outcome === "failed") {
     return records;
   }
-  const catalogues = [{ ruleSet: TOOL_RULE_SET, catalogue: settled.value.catalogue }];
-  const held = createHeldChecks({ catalogues });
+  const held = mapChecksToHeldChecks({ content, checks: content.catalogue.checks });
   if (held.outcome === "failed") {
     return { outcome: "failed", error: { context: "shared", failure: held.error } };
   }
-  const content: RunContent = {
-    ...createRuleContent({ catalogues }),
-    ...createCheckEngines({ catalogues: [{ checks: held.value }] }),
-  };
   return {
     outcome: "ok",
     value: {
-      ...settled.value,
+      settings: settings.value,
       request: effective,
       base: base.value,
       reads,
       records: records.value,
-      content,
+      engines: createCheckEngines({ catalogues: [{ checks: held.value }] }),
       checks: mapHeldChecksToEngineChecks({ checks: held.value }),
     },
   };
@@ -244,6 +221,7 @@ type MeasuredEngines = Inputs & {
   readonly tree: CheckedTree;
   readonly unmatchedExcludes: readonly RepoPath[];
   readonly nestedRepositories: readonly RepoPath[];
+  readonly fixtureFiles: readonly RepoPath[];
   readonly runs: readonly NamedEngineRun[];
 };
 
@@ -251,7 +229,7 @@ export const measureEngines = async (request: {
   readonly stages: Pick<VersionTwoStages, "tree" | "engines">;
   readonly inputs: Inputs;
 }): Promise<Result<MeasuredEngines, RunLoadFailure>> => {
-  const { catalogue, content, request: baseRequest, base, reads, ...stageInputs } = request.inputs;
+  const { engines, request: baseRequest, base, reads, ...stageInputs } = request.inputs;
   const tree = request.stages.tree({ settings: stageInputs.settings });
   if (tree.outcome === "failed") {
     return tree;
@@ -271,8 +249,8 @@ export const measureEngines = async (request: {
           tree: tree.value.tree,
           unmatchedExcludes: tree.value.unmatchedExcludes,
           nestedRepositories: tree.value.nestedRepositories,
-          catalogue,
-          content,
+          fixtureFiles: tree.value.fixtureFiles,
+          engines,
           request: baseRequest,
           base,
           reads,
@@ -350,16 +328,16 @@ export const runVersionTwo = async (request: {
   if (measured.outcome === "failed") {
     return measured;
   }
+  const { engines } = measured.value;
   const {
-    catalogue,
     settings,
     base,
     reads,
     records,
-    content,
     tree,
     unmatchedExcludes,
     nestedRepositories,
+    fixtureFiles,
     runs,
   } = measured.value;
   const { scope, answer } = selectForfeiture(request.plan);
@@ -367,12 +345,10 @@ export const runVersionTwo = async (request: {
   const { moved, followed, touched, changed, renamed } = after;
   const landing = await readLandingEscapes({ plan: request.plan, measured: measured.value, after });
   const report = createNamedRunReport({
-    catalogue,
-    content,
-    selection: settings.selection,
-    excluded: settings.selection.excluded,
-    generated: settings.conventions.generated,
-    notes: settings.notes,
+    ...mapSettingsToReportSettings({ settings }),
+    content: settings.content,
+    engines,
+    fixtureFiles,
     records: followed,
     touched,
     changed,
@@ -381,7 +357,6 @@ export const runVersionTwo = async (request: {
     tracked: tree.tracked,
     unmatchedExcludes,
     nestedRepositories,
-    available: settings.available,
     answer,
     landing,
   });
@@ -389,8 +364,8 @@ export const runVersionTwo = async (request: {
     outcome: "ok",
     value: {
       report,
-      catalogue,
-      content,
+      content: settings.content,
+      engines,
       touched,
       changed,
       runs,

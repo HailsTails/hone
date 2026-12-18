@@ -2,6 +2,7 @@ import type { DirectoryPort } from "../../../application/ports/file-system/direc
 import type { FileTextPort } from "../../../application/ports/file-system/file-text-port.ts";
 import type { PathPort } from "../../../application/ports/host/path-port.ts";
 import type { SymptomCatalogueRepository } from "../../../application/ports/symptom-catalogue-repository.ts";
+import type { CheckNames } from "../../../domain/language-layer/check-address-text.ts";
 import { SYMPTOM_CATALOGUE_SEGMENTS } from "../../../domain/language-layer/symptom-catalogue-location.ts";
 import type {
   ContentHolding,
@@ -11,15 +12,10 @@ import type { VersionTwoLoadFailure } from "../../../domain/report/load-failure.
 import type { AbsolutePath } from "../../../domain/repository/absolute-path-types.ts";
 import type { Result } from "../../../domain/result.ts";
 import type { RuleSetIdentity } from "../../../domain/rule-set/clause-address-types.ts";
-import {
-  locateVersionOneNames,
-  NO_VERSION_ONE_NAMES,
-  readVersionOneNames,
-  type VersionOneNames,
-} from "../../disciplines-file/version-one-names.ts";
+import { readRuleSetVersionOneNames } from "../../disciplines-file/version-one-names.ts";
 import { absolutePathSchema } from "../absolute-path.ts";
 import { createItemFolderCatalogueRepository } from "../item-folders/read-item-folder-catalogue.ts";
-import { readPieceSights } from "../rule-sets/installed-pieces.ts";
+import { readCheckForms, readPieceSights } from "../rule-sets/installed-pieces.ts";
 
 type CatalogueSource = {
   readonly fileText: FileTextPort;
@@ -29,15 +25,6 @@ type CatalogueSource = {
   readonly ruleSet: RuleSetIdentity;
   readonly installRoot: AbsolutePath;
   readonly inheritedRecordKinds: readonly RecordKind[];
-};
-
-const readNames = (request: CatalogueSource): Result<VersionOneNames, VersionTwoLoadFailure> => {
-  const path = request.path.join({
-    segments: [request.ruleSetRoot, ...locateVersionOneNames(request)],
-  });
-  return request.fileText.exists({ path }) === "present"
-    ? readVersionOneNames({ fileText: request.fileText, path, ruleSet: request.ruleSet })
-    : { outcome: "ok", value: NO_VERSION_ONE_NAMES };
 };
 
 const VERSION_ONE_RULE_FILE = "discipline.json";
@@ -102,7 +89,7 @@ const readSymptomCatalogue = (
   if (request.fileText.exists({ path: root.data }) === "absent") {
     return { outcome: "ok", value: { held: "none" } };
   }
-  const names = readNames(request);
+  const names = readRuleSetVersionOneNames(request);
   if (names.outcome === "failed") {
     return names;
   }
@@ -115,8 +102,9 @@ const readSymptomCatalogue = (
     return sights;
   }
   const beside = {
-    clauses: sights.value.clauses,
-    checkForms: sights.value.checkForms,
+    clauses: sights.value,
+    readCheckForms: (check: CheckNames) =>
+      readCheckForms({ ...request, installRoot: request.ruleSetRoot, check }),
     clauseOfCheck: names.value.clauseOfCheck,
     formatsOfToday: names.value.formatsOfToday,
   };

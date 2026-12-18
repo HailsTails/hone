@@ -22,7 +22,10 @@ describe("createImportsRewriterOf", () => {
     const importsRewriterOf = createImportsRewriterOf({
       loadSites: async () => ({
         outcome: "ok",
-        value: () => [{ site: "literal", text: "./names.ts", start: 23, end: 33, line: 1 }],
+        value: () => ({
+          outcome: "ok",
+          value: [{ site: "literal", text: "./names.ts", start: 23, end: 33, line: 1 }],
+        }),
       }),
       path: createPathPort({ flavour: "posix", workingDirectory: () => "/" }),
     });

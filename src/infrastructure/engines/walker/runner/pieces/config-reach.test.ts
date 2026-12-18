@@ -2,8 +2,8 @@ import { assert, describe, expect, it, vi } from "vitest";
 
 import { createRepoPath } from "../../../../../domain/repository/repo-path.ts";
 import { everyOk } from "../../../../../domain/settings/every-ok.ts";
+import type { ReadConfigReferences } from "../toolchain/config-references.ts";
 import { createConfigReach } from "./config-reach.ts";
-import type { ReadConfigReferences } from "./config-references.ts";
 
 describe("createConfigReach", () => {
   it("follows a nested solution, naming the root that reached each config", () => {
@@ -167,5 +167,90 @@ describe("createConfigReach", () => {
 
     expect(reach).toEqual({ rootsReaching: new Map(), unresolvedReferences: new Map() });
     expect(readReferences.mock.calls).toEqual([[{ file: "tsconfig.json" }]]);
+  });
+
+  it("follows a reference spelt with another case under the checked file's own spelling", () => {
+    const paths = everyOk({
+      entries: ["TSConfig.App.json", "tsconfig.app.json", "tsconfig.json"] as const,
+      resolve: (text) => createRepoPath(text),
+    });
+    assert(paths.outcome === "ok");
+    const [spelt, tsconfigApp, tsconfigPath] = paths.value;
+    const readReferences = vi
+      .fn<ReadConfigReferences>()
+      .mockReturnValueOnce([{ kind: "repository", file: spelt }])
+      .mockReturnValueOnce([]);
+
+    const reach = createConfigReach({
+      roots: [tsconfigPath],
+      checked: [tsconfigPath, tsconfigApp],
+      readReferences,
+    });
+
+    expect(reach).toEqual({
+      rootsReaching: new Map([["tsconfig.app.json", "tsconfig.json"]]),
+      unresolvedReferences: new Map(),
+    });
+    expect(readReferences.mock.calls).toEqual([
+      [{ file: "tsconfig.json" }],
+      [{ file: "tsconfig.app.json" }],
+    ]);
+  });
+
+  it("reports a reference whose case matches more than one checked file", () => {
+    const paths = everyOk({
+      entries: [
+        "TSConfig.App.json",
+        "tsconfig.app.json",
+        "TSCONFIG.APP.JSON",
+        "tsconfig.json",
+      ] as const,
+      resolve: (text) => createRepoPath(text),
+    });
+    assert(paths.outcome === "ok");
+    const [spelt, lower, upper, tsconfigPath] = paths.value;
+    const readReferences = vi
+      .fn<ReadConfigReferences>()
+      .mockReturnValueOnce([{ kind: "repository", file: spelt }]);
+
+    const reach = createConfigReach({
+      roots: [tsconfigPath],
+      checked: [tsconfigPath, lower, upper],
+      readReferences,
+    });
+
+    expect(reach).toEqual({
+      rootsReaching: new Map(),
+      unresolvedReferences: new Map([
+        [
+          "tsconfig.json",
+          ["reference TSConfig.App.json matches tsconfig.app.json, TSCONFIG.APP.JSON by case"],
+        ],
+      ]),
+    });
+  });
+
+  it("follows a reference spelt exactly as one of two checked files that differ only by case", () => {
+    const paths = everyOk({
+      entries: ["TSConfig.App.json", "tsconfig.app.json", "tsconfig.json"] as const,
+      resolve: (text) => createRepoPath(text),
+    });
+    assert(paths.outcome === "ok");
+    const [upper, lower, tsconfigPath] = paths.value;
+    const readReferences = vi
+      .fn<ReadConfigReferences>()
+      .mockReturnValueOnce([{ kind: "repository", file: upper }])
+      .mockReturnValueOnce([]);
+
+    const reach = createConfigReach({
+      roots: [tsconfigPath],
+      checked: [tsconfigPath, upper, lower],
+      readReferences,
+    });
+
+    expect(reach).toEqual({
+      rootsReaching: new Map([["TSConfig.App.json", "tsconfig.json"]]),
+      unresolvedReferences: new Map(),
+    });
   });
 });

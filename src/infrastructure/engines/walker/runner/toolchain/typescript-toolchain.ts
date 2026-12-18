@@ -12,8 +12,8 @@ import {
 import {
   loadedPeer,
   type PeerToolchain,
-  type ToolchainRequirement,
 } from "../../../protocol/toolchain/toolchain-requirement.ts";
+import { TYPESCRIPT_REQUIREMENT } from "../../../protocol/toolchain/typescript-peer-requirement.ts";
 import {
   defaultTypeScriptModules,
   type SyntaxApi,
@@ -23,12 +23,6 @@ import {
 } from "./typescript-parse.ts";
 
 export type TypeScriptPeers = PeerToolchain<TypeScriptModules>;
-
-export const TYPESCRIPT_REQUIREMENT: ToolchainRequirement = {
-  packageName: "typescript",
-  peer: "required",
-  lines: [{ floor: "4.8.4", below: "7.0.0" }],
-};
 
 export const defaultTypeScriptPeers = (options: {
   readonly installRoot: string;

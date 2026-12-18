@@ -132,6 +132,7 @@ const REQUEST = {
   testFiles: { suffixes: ["test", "spec"], folders: [], integrationSuffixes: ["integration"] },
   layers: [],
   generated: [],
+  fixtures: [],
   readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
   uncheckedPaths: [],
 } satisfies Omit<
@@ -729,9 +730,13 @@ describe("createNamedEnginePort", () => {
 
     const reported = await engine.value.project(request);
 
-    expect(reported).toMatchObject({
+    expect(reported).toStrictEqual({
       outcome: "failed",
-      error: { kind: "runner-failed", failure: { kind: "runner-invalid-output" } },
+      error: {
+        kind: "runner-failed",
+        mechanism: "walker",
+        failure: { kind: "runner-invalid-output", detail: "✖ Invalid input" },
+      },
     });
   });
 });

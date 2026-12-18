@@ -1,8 +1,7 @@
 import { assert, describe, expect, it, vi } from "vitest";
 
+import { createRuleContent } from "../../domain/language-layer/rule-content.ts";
 import type {
-  Case,
-  Pointed,
   SymptomAddress,
   SymptomCatalogue,
 } from "../../domain/language-layer/symptom-catalogue.ts";
@@ -28,10 +27,14 @@ const CATALOGUE: SymptomCatalogue = {
   recipes: [],
   recordKinds: [],
   symptoms: [],
-  clauses: [],
+  reviewOnlyChecks: [],
   checks: [],
   namedBans: [],
 };
+
+const CONTENT = createRuleContent({
+  catalogues: [{ ruleSet: TOOL_RULE_SET, catalogue: CATALOGUE }],
+});
 
 const FILE = "hone-records/authorised-locations/claimed-type.json";
 
@@ -46,25 +49,6 @@ const createDocument = (request: {
 });
 
 const CLAIMED_TYPE: SymptomAddress = { ruleSet: TOOL_RULE_SET, name: "claimed-type" };
-
-const OWES: Pointed = {
-  kind: "rule",
-  rule: {
-    ruleSet: TOOL_RULE_SET,
-    name: "declared-not-asserted",
-    title: "Declared, not asserted",
-    principle: { ruleSet: TOOL_RULE_SET, name: "one-place-decides", title: "One place decides" },
-    standing: "accepted",
-  },
-};
-
-const GIVES_A_VALUE_ITS_TYPE: Case = {
-  ruleSet: TOOL_RULE_SET,
-  name: "gives-a-value-its-type",
-  title: "Gives a value its type",
-  standing: "accepted",
-  owes: [OWES],
-};
 
 const WHY_CHAIN: WhyChain = {
   whys: [
@@ -88,7 +72,11 @@ const createHeld = (file: RepoPath): AuthorisedLocation => ({
   holding: {
     binding: {},
     held: "stated",
-    owing: { matches: "the-catalogue", case: GIVES_A_VALUE_ITS_TYPE, owes: OWES },
+    owing: {
+      matches: "the-catalogue",
+      case: { ruleSet: "hone", name: "gives-a-value-its-type" },
+      owes: { kind: "rule", ruleSet: "hone", name: "declared-not-asserted" },
+    },
     whyChain: WHY_CHAIN,
   },
 });
@@ -98,7 +86,11 @@ const createRepointed = (held: AuthorisedLocation): AuthorisedLocation => ({
   holding: {
     binding: {},
     held: "stated",
-    owing: { matches: "the-catalogue", case: GIVES_A_VALUE_ITS_TYPE, owes: OWES },
+    owing: {
+      matches: "the-catalogue",
+      case: { ruleSet: "hone", name: "gives-a-value-its-type" },
+      owes: { kind: "rule", ruleSet: "hone", name: "declared-not-asserted" },
+    },
     whyChain: { ...WHY_CHAIN, rootEvidence: "`git grep root` shows src/root.ts:12" },
   },
 });
@@ -175,7 +167,7 @@ describe("hone authorise --repoint over a held location", () => {
       recordsEditor,
       request,
       documents: [heldDocument],
-      catalogue: CATALOGUE,
+      content: CONTENT,
     });
 
     expect(repointing).toEqual({
@@ -221,7 +213,7 @@ describe("hone authorise --repoint over a held location", () => {
       recordsEditor,
       request,
       documents: [heldDocument],
-      catalogue: CATALOGUE,
+      content: CONTENT,
     });
 
     expect(recordsEditor.replaceRecord).toHaveBeenCalledWith({
@@ -269,7 +261,11 @@ describe("hone authorise --repoint over a held location", () => {
                   holding: {
                     binding: {},
                     held: "stated",
-                    owing: { matches: "the-catalogue", case: GIVES_A_VALUE_ITS_TYPE, owes: OWES },
+                    owing: {
+                      matches: "the-catalogue",
+                      case: { ruleSet: "hone", name: "gives-a-value-its-type" },
+                      owes: { kind: "rule", ruleSet: "hone", name: "declared-not-asserted" },
+                    },
                     whyChain: { ...WHY_CHAIN, owner: "capture 02b0c532" },
                   },
                 },
@@ -288,7 +284,7 @@ describe("hone authorise --repoint over a held location", () => {
       recordsEditor,
       request: { ...request, rootEvidence: WHY_CHAIN.rootEvidence, owner: "capture 02b0c532" },
       documents: [heldDocument],
-      catalogue: CATALOGUE,
+      content: CONTENT,
     });
 
     expect(repointing).toEqual({
@@ -320,7 +316,7 @@ describe("hone authorise --repoint over a held location", () => {
       recordsEditor,
       request: { ...request, rootEvidence: WHY_CHAIN.rootEvidence },
       documents: [heldDocument],
-      catalogue: CATALOGUE,
+      content: CONTENT,
     });
 
     expect(repointing).toEqual({
@@ -351,7 +347,7 @@ describe("hone authorise --repoint over a held location", () => {
       recordsEditor,
       request,
       documents: [heldDocument],
-      catalogue: CATALOGUE,
+      content: CONTENT,
     });
 
     expect(repointing).toEqual({ outcome: "ok", value: { judged: "not-held" } });
@@ -389,7 +385,7 @@ describe("hone authorise --repoint over a held location", () => {
       recordsEditor,
       request,
       documents: [heldDocument],
-      catalogue: CATALOGUE,
+      content: CONTENT,
     });
 
     expect(repointing).toEqual({
@@ -439,7 +435,7 @@ describe("hone authorise --repoint over a held location", () => {
       recordsEditor,
       request,
       documents: [heldDocument],
-      catalogue: CATALOGUE,
+      content: CONTENT,
     });
 
     expect(repointing).toEqual({
@@ -479,7 +475,7 @@ describe("hone authorise --repoint over a held location", () => {
       recordsEditor,
       request,
       documents: [heldDocument],
-      catalogue: CATALOGUE,
+      content: CONTENT,
     });
 
     expect(repointing).toEqual({ outcome: "ok", value: { judged: "not-held" } });

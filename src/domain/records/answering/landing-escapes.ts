@@ -5,6 +5,7 @@ import type {
   BoundCheckException,
 } from "../../runner/check-observations.ts";
 import type { PlacedRecord } from "../hone-records/hone-record.ts";
+import { mapPlacedRecordsToDebts } from "../hone-records/placed-debt.ts";
 import { mapDebtToCountedPlace, mapOwnedPairToKey } from "./check-totals.ts";
 import { filterFileWideExceptions } from "./file-wide-exceptions.ts";
 
@@ -18,8 +19,8 @@ export const createLandingPairs = (request: {
   readonly renamed: RenamedPaths;
 }): readonly LandingPair[] => [
   ...new Map(
-    request.records
-      .flatMap(({ record }) => (record.kind === "debt" ? mapDebtToCountedPlace(record) : []))
+    mapPlacedRecordsToDebts(request.records)
+      .flatMap(({ debt }) => mapDebtToCountedPlace(debt))
       .filter(({ file }) => request.changed.has(file))
       .map(({ check, file, ruleSet }): [string, LandingPair] => [
         mapOwnedPairToKey({ check, file, ruleSet }),

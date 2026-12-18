@@ -7,7 +7,7 @@ import type { GitPort, GitTreePort } from "../application/ports/git-port.ts";
 import type { ModuleExtension } from "../application/ports/host/module-extension.ts";
 import type { ModuleLoaderPort } from "../application/ports/host/module-loader-port.ts";
 import type { PathPort } from "../application/ports/host/path-port.ts";
-import type { RecordsReader } from "../application/ports/records/records-reader.ts";
+import type { RecordsContent, RecordsReader } from "../application/ports/records/records-reader.ts";
 import type { RecordsSourceOf } from "../application/ports/records/records-source-of.ts";
 import type { SettingsSourcesOf } from "../application/ports/settings-sources.ts";
 import { readHoneRecords } from "../application/records/read-hone-records.ts";
@@ -28,7 +28,7 @@ import type {
   ProjectionStageRequest,
   VersionTwoStages,
 } from "../application/run/version-two-run.ts";
-import type { SymptomCatalogue } from "../domain/language-layer/symptom-catalogue.ts";
+import type { Check, SymptomCatalogue } from "../domain/language-layer/symptom-catalogue.ts";
 import { answeredFilesOf } from "../domain/records/answering/answered-files.ts";
 import type { RecordsReading } from "../domain/records/hone-records/hone-record.ts";
 import type { RunFailureSource } from "../domain/report/run-failure.ts";
@@ -85,6 +85,7 @@ const readSettingsStage = (
   const { fileText, path } = request.ports;
   const { repoRoot, installRoot, moduleExtension } = request.locations;
   const read = readNamedSettings({
+    catalogue: request.catalogue,
     sources: request.ports.settingsSourcesOf({
       fileText,
       directory: request.ports.directory,
@@ -107,24 +108,26 @@ const readSettingsStage = (
 
 const createRecordsStage = (
   request: StagesRequest & {
-    readonly catalogue: SymptomCatalogue;
+    readonly content: RecordsContent<Check>;
     readonly recordsAtBase: BaseReads["records"];
   },
 ): Result<RecordsReading, RunLoadFailure> => {
-  const { fileText, directory, git, gitTree, recordsSourceOf, recordsReader } = request.ports;
+  const { fileText, directory, git, gitTree, path, recordsSourceOf, recordsReader } = request.ports;
   const source = recordsSourceOf({
     fileText,
     directory,
     git,
     gitTree,
+    path,
     repoRoot: request.locations.repoRoot,
-    catalogue: request.catalogue,
+    installRoot: request.locations.installRoot,
+    catalogue: request.content.catalogue,
   });
   const read = readHoneRecords({
     source,
     readAtBase: () => request.recordsAtBase({ source }),
     recordsReader,
-    catalogue: request.catalogue,
+    content: request.content,
   });
   return read.outcome === "failed"
     ? {
@@ -134,7 +137,7 @@ const createRecordsStage = (
     : read;
 };
 
-const treeStage = (
+const readTreeStage = (
   request: StagesRequest & { readonly settings: NamedSettingsReading },
 ): Result<CheckedTreeReading, RunLoadFailure> => {
   const { git, fileText, path } = request.ports;
@@ -144,6 +147,7 @@ const treeStage = (
     path,
     repoRoot: request.locations.repoRoot,
     excluded: request.settings.selection.excluded,
+    fixtures: request.settings.conventions.fixtures,
     eslintConfigRoots: request.settings.selection.eslintConfigRoots,
   });
   return tree.outcome === "failed"
@@ -206,7 +210,7 @@ export const createVersionTwoStages = (request: StagesRequest): RepositoryStages
     repoRoot: request.locations.repoRoot,
   }),
   records: (stage) => createRecordsStage({ ...request, ...stage }),
-  tree: (stage) => treeStage({ ...request, ...stage }),
+  tree: (stage) => readTreeStage({ ...request, ...stage }),
   engines: async (stage) =>
     runtimeOutcome({
       outcome: await runNamedEngines(mapEngineStageToEnginesRequest({ ...request, stage })),

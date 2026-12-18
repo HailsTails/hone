@@ -2,9 +2,7 @@ import type { ShownPathOf } from "../../../application/ports/installation/shown-
 import {
   type CheckSite,
   checkSiteText,
-  locateRenderedFinding,
-  locateNativeException,
-  nativeSitesOf,
+  locateCheckSite,
 } from "../../../domain/finding/check-site.ts";
 import type { AttributedCheckException, CheckFinding } from "../../../domain/finding/governance.ts";
 import { qualifiedCheckAddressOf } from "../../../domain/language-layer/check-address.ts";
@@ -12,12 +10,14 @@ import {
   type CheckEngines,
   type ExampleAddress,
   type HeldCheck,
+  mapSymptomToPoints,
   type ObservedCheckMiss,
   type RuleContent,
 } from "../../../domain/language-layer/rule-content.ts";
 import { mapSpecificsToReported } from "../../../domain/language-layer/specifics.ts";
 import {
   type Check,
+  type CheckAddress,
   type CorrectUse,
   mapPointsToNames,
 } from "../../../domain/language-layer/symptom-catalogue.ts";
@@ -25,6 +25,7 @@ import type {
   AnsweredFinding,
   HeldException,
 } from "../../../domain/records/answering/answering.ts";
+import { mapPlacedRecordsToDebtHolding } from "../../../domain/records/hone-records/placed-debt.ts";
 import type {
   CheckEdition,
   CheckForfeiture,
@@ -49,8 +50,11 @@ const locatedText = (request: {
 }): string =>
   `${checkSiteText(request)} ${request.finding.file}:${request.finding.anchor.line}:${request.finding.anchor.column} ${onOneLine({ text: request.finding.snippet })}${mapFindingToSpecificsText(request)}`;
 
-export type NotedContent = Pick<RuleContent, "examplesOfForm" | "recipe"> &
-  CheckEngines<HeldCheck<"ruleSet" | "name" | "sourceFile" | "mayIndicate" | "correctUses">>;
+type NotedCheck = HeldCheck<"ruleSet" | "name" | "sourceFile" | "mayIndicate" | "correctUses">;
+
+export type NotedContent = Pick<RuleContent, "examplesOfForm" | "recipe" | "symptom">;
+
+export type NotedEngines = Pick<CheckEngines<NotedCheck>, "checkOnEngine">;
 
 const mapCorrectUseToText = (request: { readonly use: CorrectUse }): string => {
   const { kind, situation, at } = request.use;
@@ -62,21 +66,15 @@ const mapCorrectUsesToText = (request: { readonly correctUses: readonly CorrectU
     ? ""
     : ` correct uses: ${request.correctUses.map((use) => mapCorrectUseToText({ use })).join("; ")}`;
 
-const mapSiteToSymptomNote = (request: {
-  readonly site: CheckSite<
-    HeldCheck<"ruleSet" | "name" | "sourceFile" | "mayIndicate" | "correctUses">
-  >;
+const mapCheckToSymptomNote = (request: {
+  readonly check: Result<NotedCheck, ObservedCheckMiss>;
   readonly showPage: ShownPathOf;
-  readonly content: NotedContent;
 }): string => {
-  if (request.site.sited !== "check") return "";
-  const { check } = request.site;
-  const symptom = check.heldSymptom;
+  if (request.check.outcome === "failed") return "";
+  const symptom = request.check.value.heldSymptom;
   const page = mapSymptomToPage({ symptom, showPage: request.showPage });
   const source = page === undefined ? "" : ` (${page})`;
-  const indicated = mapPointsToNames({
-    points: symptom.mayIndicate.flatMap(({ points }) => points),
-  }).join(", ");
+  const indicated = mapPointsToNames({ points: mapSymptomToPoints({ symptom }) }).join(", ");
   return ` symptom: ${ownedNameText(symptom)}${source} may indicate: ${indicated}${mapCorrectUsesToText({ correctUses: symptom.correctUses })}`;
 };
 
@@ -126,24 +124,27 @@ export const mapFindingToLine = (request: {
   readonly finding: CheckFinding;
   readonly showPage: ShownPathOf;
   readonly content: NotedContent;
+  readonly engines: NotedEngines;
 }): string => {
-  const { check, site } = locateRenderedFinding({
-    finding: request.finding,
-    engines: request.content,
+  const { check, site } = locateCheckSite({
+    observation: request.finding,
+    engines: request.engines,
   });
-  return `${locatedText({ site, finding: request.finding })}${mapSiteToSymptomNote({ ...request, site })}${fixNote({ ...request, check })}`;
+  return `${locatedText({ site, finding: request.finding })}${mapCheckToSymptomNote({ ...request, check })}${fixNote({ ...request, check })}`;
 };
 
-export const answeredLine = (request: {
+export const mapAnsweredToLine = (request: {
   readonly answered: AnsweredFinding;
   readonly content: NotedContent;
+  readonly engines: NotedEngines;
   readonly showPage: ShownPathOf;
 }): string => {
   const { finding, by } = request.answered;
-  const { check, site } = locateRenderedFinding({ finding, engines: request.content });
-  const owedFix = by.some((placed) => placed.record.kind === "debt")
-    ? fixNote({ ...request, check, finding })
-    : "";
+  const { check, site } = locateCheckSite({ observation: finding, engines: request.engines });
+  const owedFix =
+    mapPlacedRecordsToDebtHolding(by) === "holds-debt"
+      ? fixNote({ ...request, check, finding })
+      : "";
   return `${locatedText({ site, finding })}${owedFix}${referencesText({ lead: "answered by", records: by })}`;
 };
 
@@ -166,10 +167,10 @@ const mapStandingToNote = (request: { readonly standing: OverrideStanding }): st
 export const mapForfeitureToLine = (request: { readonly reading: CheckForfeiture }): string =>
   `${qualifiedCheckAddressOf(request.reading)} forfeiture ${request.reading.forfeiture}${mapStandingToNote({ standing: request.reading })}`;
 
-export const checkLine = (request: { readonly check: Check }): string =>
+export const mapCheckToLine = (request: { readonly check: CheckAddress }): string =>
   qualifiedCheckAddressOf(request);
 
-export const notRunLine = (request: { readonly check: Check }): string =>
+export const mapCheckToNotRunLine = (request: { readonly check: CheckAddress }): string =>
   `${qualifiedCheckAddressOf(request)} adopted, engine not run: enforced by review`;
 
 const INLINE_REACH_NOTE: Readonly<Record<"one-check" | "every-selected-check", string>> = {
@@ -208,18 +209,19 @@ const unrecordedDetail = (request: { readonly exception: AttributedCheckExceptio
   }
 };
 
-export const unrecordedLines = (request: {
-  readonly engines: CheckEngines;
+export const mapExceptionToUnrecordedLine = (request: {
+  readonly engines: Pick<CheckEngines, "checkOnEngine">;
   readonly exception: AttributedCheckException;
-}): readonly string[] =>
-  nativeSitesOf(request).map(
-    (site) => `${checkSiteText({ site })} ${request.exception.kind} ${unrecordedDetail(request)}`,
-  );
+}): string => {
+  const { site } = locateCheckSite({ engines: request.engines, observation: request.exception });
+  return `${checkSiteText({ site })} ${request.exception.kind} ${unrecordedDetail(request)}`;
+};
 
-export const heldLine = (request: {
-  readonly engines: CheckEngines;
+export const mapHeldExceptionToLine = (request: {
+  readonly engines: Pick<CheckEngines, "checkOnEngine">;
   readonly held: HeldException;
 }): string => {
   const { exception, by } = request.held;
-  return `${checkSiteText({ site: locateNativeException({ engines: request.engines, exception }) })} ${exception.kind} ${inlineDisableDetail({ exception })}${referencesText({ lead: "held by", records: by })}`;
+  const { site } = locateCheckSite({ engines: request.engines, observation: exception });
+  return `${checkSiteText({ site })} ${exception.kind} ${inlineDisableDetail({ exception })}${referencesText({ lead: "held by", records: by })}`;
 };

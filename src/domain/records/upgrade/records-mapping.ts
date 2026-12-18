@@ -1,7 +1,10 @@
 import { checkAddressOf } from "../../language-layer/check-address.ts";
-import { type ClauseChecks, mapClauseToChecks } from "../../language-layer/clause-checks.ts";
-import type { RuleContent, SymptomUnheld } from "../../language-layer/rule-content.ts";
-import { type Check, mapSymptomToAuthorisation } from "../../language-layer/symptom-catalogue.ts";
+import type { HeldCheck } from "../../language-layer/rule-content.ts";
+import {
+  type CheckAddress,
+  mapCheckToAddress,
+  mapSymptomToAuthorisation,
+} from "../../language-layer/symptom-catalogue.ts";
 import type { RepoPath } from "../../repository/repo-path-types.ts";
 import type { Result } from "../../result.ts";
 import type { ClauseAddress } from "../../rule-set/clause-address-types.ts";
@@ -11,16 +14,17 @@ import { codePointOrder } from "../code-point-order.ts";
 import type { ExceptionRecord } from "../discipline-exceptions/exception-record.ts";
 import type { NamedFolderKind } from "../hone-records/named-folder-kind.ts";
 import { RECORDS_VERSION, createNamedRecordsFile } from "../hone-records/records-layout.ts";
+import { type ClauseChecks, mapClauseToChecks } from "./clause-checks.ts";
 import type { UpgradeRefusal } from "./upgrade-refusal.ts";
 
 export type CarriedEntry = { readonly [key: string]: ReadonlyJsonValue };
 
 export type CarveOutAnswer =
-  | { readonly credit: "findings" | "suppression-only"; readonly checks: readonly Check[] }
+  | { readonly credit: "findings" | "suppression-only"; readonly checks: readonly CheckAddress[] }
   | { readonly credit: "nothing" };
 
 export type LocationAnswer =
-  | { readonly reach: "answered-checks"; readonly checks: readonly Check[] }
+  | { readonly reach: "answered-checks"; readonly checks: readonly CheckAddress[] }
   | { readonly reach: "whole-clause" };
 
 type RecordOf<Kind extends ExceptionRecord["kind"]> = Extract<
@@ -43,13 +47,12 @@ export type RecordInput =
     }
   | { readonly kind: "clause-wide-carve-out"; readonly record: RecordOf<"clause-wide-carve-out"> };
 
-export type AuthorisationContent = Pick<RuleContent<"correctUses">, "symptom">;
+export type AuthorisedClauseCheck = HeldCheck<"correctUses">;
 
 export type RecordsMappingRequest = {
   readonly recordsFolder: RepoPath;
   readonly inputs: readonly RecordInput[];
-  readonly clauseChecks: ClauseChecks;
-  readonly content: AuthorisationContent;
+  readonly clauseChecks: ClauseChecks<AuthorisedClauseCheck>;
   readonly confinedOutsideDependencies: readonly string[];
 };
 
@@ -78,7 +81,7 @@ export type PlacedRecordLine = {
   readonly clause: ClauseAddress;
   readonly file: RepoPath;
   readonly newKind: "debt" | "authorised-location";
-  readonly check: Check;
+  readonly check: CheckAddress;
   readonly outsideParty?: string;
   readonly holding: "carried" | "stated";
 };
@@ -132,7 +135,9 @@ const refusedWith = (request: { readonly refusal: UpgradeRefusal }): InputOutcom
   refusals: [request.refusal],
 });
 
-const withoutRepeats = (request: { readonly checks: readonly Check[] }): readonly Check[] =>
+const listUniqueChecks = <Each extends CheckAddress>(request: {
+  readonly checks: readonly Each[];
+}): readonly Each[] =>
   request.checks.filter(
     (check, index) =>
       request.checks.findIndex(
@@ -147,15 +152,15 @@ const mapRecordToParty = (request: {
     ? { outsideParty: request.record.outsideParty }
     : {};
 
-const lineOf = (request: {
+const createPlacedRecordLine = (request: {
   readonly origin: RecordOrigin;
   readonly kind: MappedFolderKind;
-  readonly check: Check;
+  readonly check: CheckAddress;
   readonly record: WrittenRecord;
 }): PlacedRecordLine => ({
   ...request.origin,
   newKind: NEW_KIND_OF_FOLDER[request.kind],
-  check: request.check,
+  check: mapCheckToAddress({ check: request.check }),
   ...mapRecordToParty({ record: request.record }),
   holding: request.record.carried === undefined ? "stated" : "carried",
 });
@@ -164,7 +169,7 @@ const createPlacedRecord = (request: {
   readonly recordsFolder: RepoPath;
   readonly origin: RecordOrigin;
   readonly kind: MappedFolderKind;
-  readonly check: Check;
+  readonly check: CheckAddress;
   readonly record: WrittenRecord;
 }): Result<PlacedRecord, UpgradeRefusal> => {
   const file = createNamedRecordsFile({
@@ -176,7 +181,7 @@ const createPlacedRecord = (request: {
   return file.outcome === "ok"
     ? {
         outcome: "ok",
-        value: { file: file.value, record: request.record, line: lineOf(request) },
+        value: { file: file.value, record: request.record, line: createPlacedRecordLine(request) },
       }
     : {
         outcome: "failed",
@@ -215,9 +220,9 @@ const holdingOf = (request: {
     ? "carried"
     : "stated";
 
-const debtRecordOf = (request: {
+const createDebtRecord = (request: {
   readonly record: RecordOf<"file-carve-out">;
-  readonly check: Check;
+  readonly check: CheckAddress;
   readonly entry: CarriedEntry;
 }): WrittenRecord => {
   const answers = checkAddressOf({ check: request.check });
@@ -226,7 +231,7 @@ const debtRecordOf = (request: {
     : { answers, file: request.record.file, ...noteOf({ reason: request.record.reason }) };
 };
 
-const checksCarriedBy = (request: { readonly answer: CarveOutAnswer }): readonly Check[] =>
+const listCarriedChecks = (request: { readonly answer: CarveOutAnswer }): readonly CheckAddress[] =>
   request.answer.credit === "nothing" ? [] : request.answer.checks;
 
 const mapCarveOutToOutcome = (request: {
@@ -234,7 +239,7 @@ const mapCarveOutToOutcome = (request: {
   readonly input: Extract<RecordInput, { readonly kind: "file-carve-out" }>;
 }): InputOutcome => {
   const { record, answer, entry } = request.input;
-  const carried = checksCarriedBy({ answer });
+  const carried = listCarriedChecks({ answer });
   if (carried.length === 0) {
     return {
       placed: [],
@@ -250,58 +255,57 @@ const mapCarveOutToOutcome = (request: {
     };
   }
   return outcomeOfPlacements({
-    placements: withoutRepeats({ checks: carried }).map((check) =>
+    placements: listUniqueChecks({ checks: carried }).map((check) =>
       createPlacedRecord({
         recordsFolder: request.recordsFolder,
         origin: originOf({ recordKind: "file-carve-out", record }),
         kind: "debt",
         check,
-        record: debtRecordOf({ record, check, entry }),
+        record: createDebtRecord({ record, check, entry }),
       }),
     ),
   });
 };
 
-const checksAnsweredBy = (request: {
+const listAnsweredChecks = (request: {
   readonly answer: LocationAnswer;
-  readonly clauseChecks: readonly Check[];
-}): readonly Check[] =>
-  request.answer.reach === "answered-checks"
-    ? withoutRepeats({ checks: request.answer.checks })
-    : request.clauseChecks;
+  readonly clauseChecks: readonly AuthorisedClauseCheck[];
+}): readonly AuthorisedClauseCheck[] => {
+  const { answer, clauseChecks } = request;
+  return answer.reach === "answered-checks"
+    ? listUniqueChecks({ checks: answer.checks }).flatMap((answered) =>
+        clauseChecks.filter(
+          (check) => checkAddressOf({ check }) === checkAddressOf({ check: answered }),
+        ),
+      )
+    : clauseChecks;
+};
 
 const NODE_SCHEME = "node:";
 
 const createLocationRecords = (request: {
-  readonly check: Check;
+  readonly check: AuthorisedClauseCheck;
   readonly file: RepoPath;
   readonly entry: CarriedEntry;
-  readonly content: AuthorisationContent;
   readonly confinedOutsideDependencies: readonly string[];
-}): Result<readonly WrittenRecord[], SymptomUnheld> => {
+}): readonly WrittenRecord[] => {
   const { check, file, entry } = request;
-  const symptom = request.content.symptom(check.symptom);
-  if (symptom.outcome === "failed") {
-    return symptom;
-  }
   const answers = checkAddressOf({ check });
-  const authorisation = mapSymptomToAuthorisation({ symptom: symptom.value });
-  return {
-    outcome: "ok",
-    value:
-      authorisation.authorised === "binds" && authorisation.specifics.includes("outside-party")
-        ? [...new Set([...request.confinedOutsideDependencies, NODE_SCHEME])].map(
-            (outsideParty) => ({ answers, file, outsideParty, carried: entry }),
-          )
-        : [{ answers, file, carried: entry }],
-  };
+  const authorisation = mapSymptomToAuthorisation({ symptom: check.heldSymptom });
+  return authorisation.authorised === "binds" && authorisation.specifics.includes("outside-party")
+    ? [...new Set([...request.confinedOutsideDependencies, NODE_SCHEME])].map((outsideParty) => ({
+        answers,
+        file,
+        outsideParty,
+        carried: entry,
+      }))
+    : [{ answers, file, carried: entry }];
 };
 
 const mapAuthorisedLocationToOutcome = (request: {
   readonly recordsFolder: RepoPath;
   readonly input: Extract<RecordInput, { readonly kind: "authorised-location" }>;
-  readonly clauseChecks: ClauseChecks;
-  readonly content: AuthorisationContent;
+  readonly clauseChecks: ClauseChecks<AuthorisedClauseCheck>;
   readonly confinedOutsideDependencies: readonly string[];
 }): InputOutcome => {
   const { record, entry, answer } = request.input;
@@ -318,26 +322,22 @@ const mapAuthorisedLocationToOutcome = (request: {
     });
   }
   return outcomeOfPlacements({
-    placements: checksAnsweredBy({ answer, clauseChecks }).flatMap((check) => {
-      const written = createLocationRecords({
+    placements: listAnsweredChecks({ answer, clauseChecks }).flatMap((check) =>
+      createLocationRecords({
         check,
         file: record.file,
         entry,
-        content: request.content,
         confinedOutsideDependencies: request.confinedOutsideDependencies,
-      });
-      return written.outcome === "failed"
-        ? [written]
-        : written.value.map((each) =>
-            createPlacedRecord({
-              recordsFolder: request.recordsFolder,
-              origin: originOf({ recordKind: "authorised-location", record }),
-              kind: "authorised-locations",
-              check,
-              record: each,
-            }),
-          );
-    }),
+      }).map((each) =>
+        createPlacedRecord({
+          recordsFolder: request.recordsFolder,
+          origin: originOf({ recordKind: "authorised-location", record }),
+          kind: "authorised-locations",
+          check,
+          record: each,
+        }),
+      ),
+    ),
   });
 };
 
@@ -363,8 +363,7 @@ const mapClauseWideCarveOutToOutcome = (request: {
 const mapInputToOutcome = (request: {
   readonly recordsFolder: RepoPath;
   readonly input: RecordInput;
-  readonly clauseChecks: ClauseChecks;
-  readonly content: AuthorisationContent;
+  readonly clauseChecks: ClauseChecks<AuthorisedClauseCheck>;
   readonly confinedOutsideDependencies: readonly string[];
 }): InputOutcome => {
   const { input } = request;
@@ -376,7 +375,6 @@ const mapInputToOutcome = (request: {
         recordsFolder: request.recordsFolder,
         input,
         clauseChecks: request.clauseChecks,
-        content: request.content,
         confinedOutsideDependencies: request.confinedOutsideDependencies,
       });
     case "clause-wide-carve-out":
@@ -403,7 +401,6 @@ export const createMappedRecords = (
       recordsFolder: request.recordsFolder,
       input,
       clauseChecks: request.clauseChecks,
-      content: request.content,
       confinedOutsideDependencies: request.confinedOutsideDependencies,
     }),
   );

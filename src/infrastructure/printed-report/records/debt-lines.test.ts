@@ -13,11 +13,13 @@ import type {
 import type { WhyChain } from "../../../domain/records/why-chain.ts";
 import { createRepoPath } from "../../../domain/repository/repo-path.ts";
 import { TOOL_RULE_SET } from "../../../domain/rule-set/clause-address.ts";
+import { createEdition } from "../../../domain/rule-set/create-edition.ts";
 import { everyOk } from "../../../domain/settings/every-ok.ts";
 import {
   mapIncreasedToLine,
   mapForfeitedToLine,
   mapLackingBindingToLine,
+  mapUnreportedBindingToLine,
   mapPaidToLine,
   mapStaleToLine,
 } from "./debt-lines.ts";
@@ -268,6 +270,10 @@ describe("mapStaleToLine", () => {
       line: `claimed-type debt src/adapters/stripe-webhook.ts; its file is excluded by the settings, so nothing there was checked: run ${PRUNE_COMMAND} to remove it`,
     },
     {
+      reason: "file-fixture",
+      line: `claimed-type debt src/adapters/stripe-webhook.ts; its file is in a fixture folder, which holds test data no check judges: run ${PRUNE_COMMAND} to remove it`,
+    },
+    {
       reason: "file-generated",
       line: `claimed-type debt src/adapters/stripe-webhook.ts; its file is declared generated, so the checks it reaches leave it to its outside party: run ${PRUNE_COMMAND} to remove it`,
     },
@@ -396,6 +402,64 @@ describe("mapLackingBindingToLine", () => {
 
     expect(line).toBe(
       'claimed-type#cast-expressions authorised-location src/adapters/stripe-webhook.ts note: the catalogue has no case "parses a webhook", owing "declared-not-asserted"; its findings report target-type, which it does not bind: authorise each one it should answer, then run node /work/shop/node_modules/@hailstails/hone/src/hone.js prune-debt --repo /work/shop to remove it',
+    );
+  });
+});
+
+describe("mapUnreportedBindingToLine", () => {
+  it("says which edition reports the target type a location binds, and to set it", () => {
+    const paths = everyOk({
+      entries: [WEBHOOK_FILE, LOCATION_FILE] as const,
+      resolve: createRepoPath,
+    });
+    assert(paths.outcome === "ok");
+    const [webhookFile, locationFile] = paths.value;
+    const secondEdition = createEdition("2");
+    assert(secondEdition.outcome === "ok");
+    const location: PlacedRecord = {
+      place: { file: locationFile, index: 0 },
+      record: { ...LOCATION_RECORD, file: webhookFile },
+    };
+
+    const line = mapUnreportedBindingToLine({
+      unreported: {
+        placed: location,
+        unreported: [
+          {
+            specific: "target-type",
+            check: "claimed-type#unlisted-cast-site",
+            from: secondEdition.value,
+          },
+        ],
+      },
+    });
+
+    expect(line).toBe(
+      'claimed-type#cast-expressions authorised-location src/adapters/stripe-webhook.ts note: the catalogue has no case "parses a webhook", owing "declared-not-asserted"; it binds target-type, which claimed-type#unlisted-cast-site reports from edition 2: set its edition to 2 or later in checkSettings',
+    );
+  });
+
+  it("says the location's check does not report its bound target type at its edition when its binding names no edition", () => {
+    const paths = everyOk({
+      entries: [WEBHOOK_FILE, LOCATION_FILE] as const,
+      resolve: createRepoPath,
+    });
+    assert(paths.outcome === "ok");
+    const [webhookFile, locationFile] = paths.value;
+    const location: PlacedRecord = {
+      place: { file: locationFile, index: 0 },
+      record: { ...LOCATION_RECORD, file: webhookFile },
+    };
+
+    const line = mapUnreportedBindingToLine({
+      unreported: {
+        placed: location,
+        unreported: [{ specific: "target-type", check: "acme-cast#team-casts" }],
+      },
+    });
+
+    expect(line).toBe(
+      'claimed-type#cast-expressions authorised-location src/adapters/stripe-webhook.ts note: the catalogue has no case "parses a webhook", owing "declared-not-asserted"; it binds target-type, which acme-cast#team-casts does not report at the edition it runs',
     );
   });
 });

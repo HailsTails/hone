@@ -3,9 +3,10 @@ import { assert, describe, expect, it, vi } from "vitest";
 import type { BaseReads } from "../../application/ports/base-reads.ts";
 import type { FileRemovalPort } from "../../application/ports/file-system/file-removal-port.ts";
 import type { VersionTwoStages } from "../../application/run/version-two-run.ts";
+import { createRuleContent } from "../../domain/language-layer/rule-content.ts";
+import type { Check } from "../../domain/language-layer/symptom-catalogue.ts";
 import type { RunLoadFailure } from "../../domain/report/run-load-failure.ts";
 import { createAbsoluteRoot } from "../../domain/repository/absolute-path.ts";
-import type { RepoPath } from "../../domain/repository/repo-path-types.ts";
 import { createRepoPath } from "../../domain/repository/repo-path.ts";
 import { DEFAULT_CONVENTIONS } from "../../domain/settings/conventions.ts";
 import { projectAfterRecords } from "./project-after-records.ts";
@@ -15,49 +16,11 @@ const SETTINGS_ABSENT: RunLoadFailure = {
   failure: { kind: "config-absent", repo: "/repo" },
 };
 
-const createCatalogueFailingStages = (): VersionTwoStages => ({
-  catalogue: vi
-    .fn<VersionTwoStages["catalogue"]>()
-    .mockReturnValue({ outcome: "failed", error: SETTINGS_ABSENT }),
-  settings: vi.fn<VersionTwoStages["settings"]>(),
-  base: vi
-    .fn<VersionTwoStages["base"]>()
-    .mockReturnValue({ outcome: "ok", value: { measured: "no", base: { state: "not-given" } } }),
-  reads: vi.fn<VersionTwoStages["reads"]>().mockReturnValue({
-    records: vi.fn<BaseReads["records"]>(),
-    renamed: vi.fn<BaseReads["renamed"]>(),
-    changedFiles: vi.fn<BaseReads["changedFiles"]>(),
-    changes: vi.fn<BaseReads["changes"]>(),
-    comparability: vi.fn<BaseReads["comparability"]>(),
-    landing: vi.fn<BaseReads["landing"]>().mockResolvedValue([]),
-  }),
-  records: vi.fn<VersionTwoStages["records"]>(),
-  tree: vi.fn<VersionTwoStages["tree"]>(),
-  engines: vi.fn<VersionTwoStages["engines"]>(),
-  projections: vi.fn<VersionTwoStages["projections"]>(),
-  renamed: vi
-    .fn<VersionTwoStages["renamed"]>()
-    .mockReturnValue({ measured: "yes", renamed: new Map() }),
-  touched: vi.fn<VersionTwoStages["touched"]>(),
-});
-
-const createProjectingStages = (request: { readonly removed: RepoPath }): VersionTwoStages => ({
-  ...createCatalogueFailingStages(),
-  catalogue: () => ({
-    outcome: "ok",
-    value: {
-      principles: [],
-      rules: [],
-      cases: [],
-      recipes: [],
-      recordKinds: [],
-      engines: [],
-      symptoms: [],
-      clauses: [],
-      checks: [],
-      namedBans: [],
-    },
-  }),
+const createStages = (request: {
+  readonly catalogue: VersionTwoStages["catalogue"];
+  readonly projections: VersionTwoStages["projections"];
+}): VersionTwoStages => ({
+  catalogue: request.catalogue,
   settings: () => ({
     outcome: "ok",
     value: {
@@ -74,17 +37,24 @@ const createProjectingStages = (request: { readonly removed: RepoPath }): Versio
       eslintProjectionKind: "mjs",
       target: undefined,
       conventions: DEFAULT_CONVENTIONS,
+      content: createRuleContent<Check>({ catalogues: [] }),
       notes: [],
     },
   }),
+  base: vi
+    .fn<VersionTwoStages["base"]>()
+    .mockReturnValue({ outcome: "ok", value: { measured: "no", base: { state: "not-given" } } }),
+  reads: vi.fn<VersionTwoStages["reads"]>().mockReturnValue({
+    records: vi.fn<BaseReads["records"]>(),
+    renamed: vi.fn<BaseReads["renamed"]>(),
+    changedFiles: vi.fn<BaseReads["changedFiles"]>(),
+    changes: vi.fn<BaseReads["changes"]>(),
+    comparability: vi.fn<BaseReads["comparability"]>(),
+    landing: vi.fn<BaseReads["landing"]>().mockResolvedValue([]),
+  }),
   records: () => ({
     outcome: "ok",
-    value: {
-      records: [],
-      refused: [],
-      notes: [],
-      base: { measured: "yes", placements: [] },
-    },
+    value: { records: [], refused: [], notes: [], base: { measured: "yes", placements: [] } },
   }),
   tree: () => ({
     outcome: "ok",
@@ -92,13 +62,24 @@ const createProjectingStages = (request: { readonly removed: RepoPath }): Versio
       tree: { tracked: [], unchecked: [], declaredConfigRoots: [] },
       nestedRepositories: [],
       unmatchedExcludes: [],
+      fixtureFiles: [],
     },
   }),
-  projections: vi.fn<VersionTwoStages["projections"]>().mockResolvedValue({
-    outcome: "ok",
-    value: [{ kind: "remove", file: request.removed }],
-  }),
+  engines: vi.fn<VersionTwoStages["engines"]>(),
+  projections: request.projections,
+  renamed: vi
+    .fn<VersionTwoStages["renamed"]>()
+    .mockReturnValue({ measured: "yes", renamed: new Map() }),
+  touched: vi.fn<VersionTwoStages["touched"]>(),
 });
+
+const createCatalogueFailingStages = (): VersionTwoStages =>
+  createStages({
+    catalogue: vi
+      .fn<VersionTwoStages["catalogue"]>()
+      .mockReturnValue({ outcome: "failed", error: SETTINGS_ABSENT }),
+    projections: vi.fn<VersionTwoStages["projections"]>(),
+  });
 
 describe("projectAfterRecords", () => {
   it("writes no projection when the command changed no record, reading nothing", async () => {
@@ -115,7 +96,9 @@ describe("projectAfterRecords", () => {
       repoRoot: repoRoot.value,
     });
 
-    expect({ step, catalogueReads: vi.mocked(stages.catalogue).mock.calls.length }).toEqual({
+    const catalogueReads = vi.mocked(stages.catalogue).mock.calls.length;
+
+    expect({ step, catalogueReads }).toEqual({
       step: { step: "not-needed" },
       catalogueReads: 0,
     });
@@ -145,7 +128,26 @@ describe("projectAfterRecords", () => {
       .mockReturnValue({ outcome: "ok", value: undefined });
     const removed = createRepoPath("hone.eslint.ts");
     assert(removed.outcome === "ok");
-    const stages = createProjectingStages({ removed: removed.value });
+    const stages = createStages({
+      catalogue: () => ({
+        outcome: "ok",
+        value: {
+          principles: [],
+          rules: [],
+          cases: [],
+          recipes: [],
+          recordKinds: [],
+          symptoms: [],
+          reviewOnlyChecks: [],
+          checks: [],
+          namedBans: [],
+        },
+      }),
+      projections: async () => ({
+        outcome: "ok",
+        value: [{ kind: "remove", file: removed.value }],
+      }),
+    });
 
     const step = await projectAfterRecords({
       change: "changed",

@@ -829,6 +829,7 @@ describe("createConventionsByReaders", () => {
       layers,
       uncheckedFiles: [proof],
       generated: [{ files: ["src/generated/**"], outsideParty: "openapi" }],
+      fixtures: ["fixtures"],
     });
 
     const pieceConventions = mapBindingsToConventions({
@@ -846,6 +847,7 @@ describe("createConventionsByReaders", () => {
       layers: [],
       uncheckedFiles: [],
       generated,
+      fixtures: ["fixtures"],
     });
 
     const pieceConventions = mapBindingsToConventions({
@@ -865,6 +867,7 @@ describe("createConventionsByReaders", () => {
       layers: [],
       uncheckedFiles: [],
       generated: [{ files: ["src/generated/**"], outsideParty: "openapi" }],
+      fixtures: ["fixtures"],
     });
 
     const pieceConventions = mapBindingsToConventions({
@@ -872,6 +875,28 @@ describe("createConventionsByReaders", () => {
     });
 
     expect(pieceConventions).toEqual({});
+  });
+
+  it("gives the declared fixture folders and the files no engine checks for bindings that read fixtures", () => {
+    const orderFixture = createRepoPath("src/basket/fixtures/order.ts");
+    assert(orderFixture.outcome === "ok");
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    const mapBindingsToConventions = createConventionsByReaders({
+      layers: [],
+      uncheckedFiles: [orderFixture.value],
+      generated: [{ files: ["src/generated/**"], outsideParty: "openapi" }],
+      fixtures: ["testdata"],
+    });
+
+    const pieceConventions = mapBindingsToConventions({
+      bindings: [{ ...FIRST_CLAUSE, conventions: ["fixtures"], edition: firstEdition.value }],
+    });
+
+    expect(pieceConventions).toEqual({
+      fixtures: ["testdata"],
+      uncheckedFiles: [orderFixture.value],
+    });
   });
 });
 

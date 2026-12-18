@@ -23,6 +23,7 @@
     "drawer-path#drawer-names": "walker",
     "export-from-a-test#test-file-export": "walker",
     "failure-shaped-as-success#empty-catch": "walker",
+    "fixture-outside-a-test#fixture-imports": "walker",
     "floating-version#version-selector": "walker",
     "inherited-environment-in-a-subprocess#git-spawn-environment": "walker",
     "inner-layer-imports-outer#layer-directions": "walker",
@@ -35,6 +36,7 @@
     "name-off-its-casing#naming-convention": "eslint",
     "no-lock-file#committed-lock-file": "walker",
     "outside-import-past-a-boundary#import-or-require": "walker",
+    "part-of-a-value-asserted#test-body": "walker",
     "positional-parameters#parameter-count": "eslint",
     "process-global-used-in-place#debugger-statement": "walker",
     "process-global-used-in-place#direct-global-use": "walker",
@@ -52,6 +54,7 @@
     "tangled-function#cognitive-complexity": "eslint",
     "test-switched-off#focused-tests": "eslint",
     "test-switched-off#skipped-tests": "eslint",
+    "test-steps-run-together#test-body": "walker",
     "text-past-its-reader#test-body": "walker",
     "throw-between-our-units#throw-statement": "walker",
     "throw-or-catch-in-a-test#throw-statement": "walker",
@@ -64,6 +67,8 @@
     "untracked-escape#directive-pointers": "walker",
     "untyped-value#explicit-any": "eslint",
     "untyped-value#implicit-any-let": "eslint",
+    "value-built-twice#test-body": "walker",
+    "value-outside-its-test#test-body": "walker",
     "wide-input#unread-parameter": "eslint",
     "work-inside-a-condition#else-after-an-exit": "eslint",
     "write-into-a-parameter#parameter-mutation": "walker"
@@ -71,6 +76,9 @@
   "checkSettings": {
     "branch-in-a-test#test-body": {
       "edition": "2"
+    },
+    "call-inside-an-assertion#test-body": {
+      "edition": "4"
     },
     "claimed-type#unlisted-cast-site": {
       "edition": "2"
@@ -88,7 +96,8 @@
       "edition": "2"
     },
     "outside-import-past-a-boundary#import-or-require": {
-      "confinedOutsideDependencies": ["eslint", "lodash"]
+      "confinedOutsideDependencies": ["eslint", "lodash"],
+      "edition": "2"
     },
     "process-global-used-in-place#direct-global-use": {
       "edition": "2"
@@ -127,13 +136,13 @@
       "edition": "2"
     }
   },
-  "exclude": [
-    "delivery/install-proof/consumer-proof",
-    "src/composition/settings-pair/before",
-    "src/infrastructure/content-files/rule-sets/team-rule-set/repo",
-    "src/infrastructure/engines/eslint/runner/native-exceptions/route-brackets",
-    "src/infrastructure/engines/eslint/runner/projection/projection-pair/before",
-    "src/operations/prune-debt/prune-debt-answered"
+  "fixtures": [
+    "fixtures",
+    "__fixtures__",
+    "test-fixtures",
+    "consumer-proof",
+    "route-brackets",
+    "cd3-extends"
   ],
   "reportOutput": "actionable",
   "layers": [

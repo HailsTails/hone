@@ -1,22 +1,28 @@
-import { assert, describe, expect, it } from "vitest";
+import { assert, describe, expect, it, vi } from "vitest";
 
-import { createDefaultFileTextPort } from "../node/file-system/file-text-port.ts";
+import type { FileTextPort } from "../../application/ports/file-system/file-text-port.ts";
 import { createDefaultPathPort } from "../node/path-port.ts";
 import { readSelectionFile } from "./selection-reader.ts";
 
-const FILE_TEXT = createDefaultFileTextPort({});
-
 const PATH = createDefaultPathPort({});
 
-const TEAM_RULE_SET = [import.meta.dirname, "..", "content-files", "rule-sets", "team-rule-set"];
+const DISCIPLINES_TEXT =
+  '{\n  "version": 1,\n  "ruleSets": { "team": "team-rules" },\n  "clauses": { "team/TM-1#no-tmp-files": "audit" },\n  "exclude": ["vendor"]\n}\n';
 
 describe("readSelectionFile", () => {
-  it("reads and parses the disciplines.json on disk into the selection file", () => {
-    const root = PATH.resolve({ path: PATH.join({ segments: [...TEAM_RULE_SET, "repo"] }) });
+  it("reads and parses the disciplines.json text into the selection file", () => {
+    const root = PATH.resolve({ path: "/repository" });
     assert(root.outcome === "ok");
     const path = PATH.join({ segments: [root.value, "disciplines.json"] });
+    const fileText: FileTextPort = {
+      read: vi
+        .fn<FileTextPort["read"]>()
+        .mockReturnValue({ outcome: "ok", value: DISCIPLINES_TEXT }),
+      exists: vi.fn<FileTextPort["exists"]>().mockReturnValue("present"),
+      write: vi.fn<FileTextPort["write"]>(),
+    };
 
-    const reading = readSelectionFile({ fileText: FILE_TEXT, path });
+    const reading = readSelectionFile({ fileText, path });
 
     expect(reading).toMatchObject({
       outcome: "ok",
@@ -33,12 +39,20 @@ describe("readSelectionFile", () => {
     });
   });
 
-  it("is file-unreadable, naming the file, when no disciplines.json is on disk", () => {
-    const root = PATH.resolve({ path: PATH.join({ segments: [...TEAM_RULE_SET, "install"] }) });
+  it("is file-unreadable, naming the file, when no disciplines.json can be read", () => {
+    const root = PATH.resolve({ path: "/repository" });
     assert(root.outcome === "ok");
     const path = PATH.join({ segments: [root.value, "disciplines.json"] });
+    const fileText: FileTextPort = {
+      read: vi.fn<FileTextPort["read"]>().mockReturnValue({
+        outcome: "failed",
+        error: { kind: "unreadable", path, detail: "ENOENT: no such file or directory" },
+      }),
+      exists: vi.fn<FileTextPort["exists"]>().mockReturnValue("absent"),
+      write: vi.fn<FileTextPort["write"]>(),
+    };
 
-    const reading = readSelectionFile({ fileText: FILE_TEXT, path });
+    const reading = readSelectionFile({ fileText, path });
 
     expect(reading).toMatchObject({ outcome: "failed", error: { kind: "file-unreadable", path } });
   });

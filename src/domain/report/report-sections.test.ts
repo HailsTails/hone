@@ -6,7 +6,6 @@ import { createFindingCounts } from "../records/answering/finding-counts.ts";
 import type { PlacedRecord } from "../records/hone-records/hone-record.ts";
 import { createRepoPath } from "../repository/repo-path.ts";
 import { TOOL_RULE_SET } from "../rule-set/clause-address.ts";
-import { createClauseAddress } from "../rule-set/create-clause-address.ts";
 import { createRuleSetName } from "../rule-set/create-rule-set-name.ts";
 import {
   countFindingsByCheck,
@@ -87,6 +86,7 @@ const EMPTY_REPORT: RunReport = {
   judged: "touched-debt",
   "nested-repositories": [],
   excluded: [],
+  fixtures: [],
   "not-adopted": [],
   "not-run": [],
   editions: [],
@@ -117,6 +117,7 @@ describe("RUN_SECTION_NAMES", () => {
   it("names every section in the order the report prints them", () => {
     expect(RUN_SECTION_NAMES).toEqual([
       "excluded",
+      "fixtures",
       "nested-repositories",
       "not-adopted",
       "not-run",
@@ -148,6 +149,7 @@ describe("runSectionRoleOf", () => {
   it.each<{ readonly section: RunSectionName; readonly role: RunSectionRole }>([
     { section: "findings", role: "failing" },
     { section: "nested-repositories", role: "informational" },
+    { section: "fixtures", role: "informational" },
     { section: "answered", role: "informational" },
     { section: "forfeitures", role: "informational" },
     { section: "held", role: "informational" },
@@ -263,13 +265,10 @@ describe("runVerdictOf", () => {
   });
 
   it("passes a run whose only entries are checks available to list, since an offer never fails a run", () => {
-    const clause = createClauseAddress("CD-2#cast-expressions");
-    assert(clause.outcome === "ok");
     const castExpressions: Check = {
       name: "cast-expressions",
       symptom: CLAIMED_TYPE,
       page: "claimed-type/cast-expressions.md",
-      clause: clause.value,
       engines: [{ name: "eslint" }],
       forms: [],
       findingSpecifics: [],

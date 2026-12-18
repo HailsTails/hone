@@ -92,7 +92,6 @@ const sharedLoadFailureSchema = z.discriminatedUnion("kind", [
     kind: z.literal("not-ready-yet"),
     what: z.strictObject({ thing: z.literal("command"), command: z.string() }),
   }),
-  z.strictObject({ kind: z.literal("landing-revision-required") }),
   z.strictObject({
     kind: z.literal("projection-stale"),
     problem: projectionProblemSchema,
@@ -117,9 +116,14 @@ const sharedLoadFailureSchema = z.discriminatedUnion("kind", [
   }),
 ]);
 
+const settingsRefusalSchema = z.discriminatedUnion("kind", [
+  ...checkChoiceRefusalSchema.options,
+  z.strictObject({ kind: z.literal("landing-revision-required") }),
+]);
+
 export const runLoadFailureSchema = z.discriminatedUnion("context", [
   z.strictObject({ context: z.literal("records"), failure: recordsFailureSchema }),
-  z.strictObject({ context: z.literal("settings"), failure: checkChoiceRefusalSchema }),
+  z.strictObject({ context: z.literal("settings"), failure: settingsRefusalSchema }),
   z.strictObject({ context: z.literal("engines"), failure: engineFailureSchema }),
   z.strictObject({ context: z.literal("change"), failure: baseRefusalSchema }),
   z.strictObject({ context: z.literal("shared"), failure: sharedLoadFailureSchema }),

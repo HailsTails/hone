@@ -1,9 +1,11 @@
-import { createClauseChecks } from "../../../domain/language-layer/clause-checks.ts";
+import { createRuleContent } from "../../../domain/language-layer/rule-content.ts";
+import { createClauseChecks } from "../../../domain/records/upgrade/clause-checks.ts";
 import { mappedSettings } from "../../../domain/records/upgrade/settings-mapping.ts";
+import type { UpgradeCatalogue } from "../../../domain/records/upgrade/version-one-clauses.ts";
 import { CHANGED_FILES_WITHOUT_BASE } from "../../../domain/repository/changed-files.ts";
 import type { Result } from "../../../domain/result.ts";
-import type { RuleSetCatalogue } from "../../../domain/settings/check-choices.ts";
-import type { NamedEngineRun } from "../../ports/engine/engine-run.ts";
+import { TOOL_RULE_SET } from "../../../domain/rule-set/clause-address.ts";
+import type { NamedEngineMeasurement, NamedEngineRun } from "../../ports/engine/engine-run.ts";
 import type { LoadFailureDetail } from "../../ports/report/load-failure-detail.ts";
 import type {
   EngineFindings,
@@ -13,7 +15,6 @@ import type {
 import type {
   CheckedVersionOneProjection,
   MeasureVersionOneProjection,
-  ProjectionMeasurement,
 } from "../../ports/upgrade/version-one-measurement.ts";
 import { mapCataloguesToEngineChecks } from "../../run/engines/engine-checks.ts";
 import type { NamedEnginesRequest } from "../../run/engines/named-engines-run.ts";
@@ -22,10 +23,10 @@ import {
   type NamedSettingsReading,
   readNamedSettingsFile,
 } from "../../run/settings/read-settings.ts";
-import { WRITTEN_PROJECTION_KIND } from "../proof/upgrade-plan.ts";
+import { createWrittenSettingsFile } from "../mapping/written-settings.ts";
 import {
   versionOneAnsweredFilesOf,
-  versionOneNamesOf,
+  createVersionOneNames,
   versionOneObservationsOf,
 } from "./version-one-observations.ts";
 
@@ -34,9 +35,9 @@ export type NamedVersionOnePassRequest = Omit<
   "settings" | "checks" | "answered" | "readChangedFiles"
 > &
   Pick<Parameters<typeof readNamedSettingsFile>[0], "sources" | "readPiece"> & {
-    readonly selected: Parameters<typeof versionOneNamesOf>[0]["selected"];
+    readonly selected: Parameters<typeof createVersionOneNames>[0]["selected"];
     readonly selection: Parameters<typeof mappedSettings>[0]["selection"];
-    readonly catalogues: readonly RuleSetCatalogue[];
+    readonly catalogues: readonly UpgradeCatalogue[];
     readonly settingsPath: string;
     readonly loadFailureDetail: LoadFailureDetail;
     readonly measureVersionOne: MeasureVersionOneProjection;
@@ -56,7 +57,8 @@ const createSettings = (
   const mapped = mappedSettings({
     selection: request.selection,
     clauseChecks: createClauseChecks({
-      catalogues: request.catalogues.map(({ catalogue }) => catalogue),
+      clauses: request.catalogues.flatMap(({ versionOneClauses }) => versionOneClauses),
+      content: createRuleContent({ catalogues: request.catalogues }),
     }),
   });
   if (mapped.outcome === "failed") {
@@ -64,22 +66,23 @@ const createSettings = (
       `version one selection could not be bound to checks: ${mapped.error.map(({ kind }) => kind).join(", ")}`,
     );
   }
+  const tool = request.catalogues.find(({ ruleSet }) => ruleSet === TOOL_RULE_SET);
+  if (tool === undefined) {
+    return refused("Hone's own catalogue is not among the upgrade's catalogues");
+  }
   const settings = readNamedSettingsFile({
     ...request,
+    catalogue: tool.catalogue,
     path: request.settingsPath,
-    file: {
-      ...mapped.value.settings,
-      eslintProjectionKind: WRITTEN_PROJECTION_KIND,
-      target: undefined,
-    },
+    file: createWrittenSettingsFile(mapped.value.settings),
   });
   return settings.outcome === "failed"
     ? refused(`could not read the version one check bindings: ${settings.error.kind}`)
     : settings;
 };
 
-const projectionProblemOf = (request: {
-  readonly measurements: readonly ProjectionMeasurement<NamedEngineRun>[];
+const mapMeasurementsToProjectionProblem = (request: {
+  readonly measurements: readonly NamedEngineMeasurement[];
 }): EnginePassFailure | undefined => {
   const unapplied = request.measurements.flatMap(({ unappliedSlices }) => unappliedSlices)[0];
   if (unapplied !== undefined) {
@@ -117,7 +120,7 @@ const readVersionOneFindings = async (
 ): Promise<Result<EngineFindings, EnginePassFailure>> => {
   const settings = createSettings(request);
   if (settings.outcome === "failed") return settings;
-  const names = versionOneNamesOf(request);
+  const names = createVersionOneNames(request);
   if (names.outcome === "failed") return names;
   const checkedProjection = await request.checkProjection({ records: request.records });
   if (checkedProjection.outcome === "failed") return checkedProjection;
@@ -140,7 +143,7 @@ const readVersionOneFindings = async (
   if (ran.outcome === "failed") {
     return refused(request.loadFailureDetail({ failure: ran.error }));
   }
-  const problem = projectionProblemOf({
+  const problem = mapMeasurementsToProjectionProblem({
     measurements: ran.value,
   });
   return problem === undefined

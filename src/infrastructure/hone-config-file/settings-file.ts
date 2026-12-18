@@ -23,7 +23,7 @@ import type { VersionTwoReportOutput } from "../../domain/settings/report-output
 import {
   type CheckState,
   type DeclaredRuleSet,
-  eslintConfigLookupOf,
+  createEslintConfigLookupChoice,
   RENAMED_SETTINGS,
   type RuleSetLocation,
   type SettingsFileFault,
@@ -36,7 +36,11 @@ import {
 } from "../hone-records-folder/repo-path.ts";
 import { forfeitureAssessmentSchema } from "./assessment.ts";
 import { checkEditionsSchema } from "./check-editions.ts";
-import { type ConventionsWire, conventionsOf, conventionsWireOf } from "./conventions.ts";
+import {
+  type ConventionsWire,
+  mapDocumentToConventions,
+  mapConventionsReadingToWire,
+} from "./conventions.ts";
 import { ruleSetNameSchema } from "./identifiers.ts";
 import { listedAddressSchema } from "./listed-address.ts";
 import { versionTwoReportOutputSchema } from "./report-output.ts";
@@ -145,6 +149,7 @@ const settingsFileWireSchema = z.strictObject({
   generated: z.unknown().optional(),
   layers: z.unknown().optional(),
   testFiles: z.unknown().optional(),
+  fixtures: z.unknown().optional(),
   clauses: retiredKeySchema({
     refusal: 'renamed: "clauses" is "checks" in version 2, addressed <symptom>#<check>',
   }),
@@ -203,7 +208,7 @@ const mapWireToSettingsFile = (request: {
   ),
   reportOutput: request.wire.reportOutput,
   checkEditions: request.wire.checkEditions,
-  eslintConfigLookup: eslintConfigLookupOf({ declared: request.wire.eslintConfigLookup }),
+  eslintConfigLookup: createEslintConfigLookupChoice({ declared: request.wire.eslintConfigLookup }),
   eslintConfigRoots: request.wire.eslintConfigRoots,
   eslintProjectionKind: request.wire.eslintProjectionKind,
   target: request.wire.target,
@@ -318,7 +323,7 @@ const mapDefaultsToSettingsWire = (request: {
       : {}),
     ...(eslintProjectionKind === undefined ? {} : { eslintProjectionKind }),
     ...(settings.target === undefined ? {} : { target: settings.target }),
-    ...conventionsWireOf({ reading: settings.conventions }),
+    ...mapConventionsReadingToWire({ reading: settings.conventions }),
   };
 };
 
@@ -344,7 +349,7 @@ export const settingsWireOf = (request: {
 export const settingsTextOf = (request: { readonly settings: VersionTwoSettingsFile }): string =>
   `${JSON.stringify(settingsWireOf({ settings: request.settings }), null, JSON_INDENT)}\n`;
 
-export const settingsFileOf = (request: {
+export const mapDocumentToSettingsFile = (request: {
   readonly document: unknown;
 }): Result<VersionTwoSettingsFile, SettingsFileFault> => {
   const parsed = settingsFileWireSchema.safeParse(request.document);
@@ -354,11 +359,12 @@ export const settingsFileOf = (request: {
       error: { kind: "malformed", detail: z.prettifyError(parsed.error) },
     };
   }
-  const conventions = conventionsOf({
+  const conventions = mapDocumentToConventions({
     document: {
       generated: parsed.data.generated,
       layers: parsed.data.layers,
       testFiles: parsed.data.testFiles,
+      fixtures: parsed.data.fixtures,
     },
   });
   if (conventions.outcome === "failed") return conventions;
@@ -368,7 +374,7 @@ export const settingsFileOf = (request: {
 };
 
 export const SETTINGS_FILE_FORMAT: SettingsFileFormat = {
-  fileOf: settingsFileOf,
+  fileOf: mapDocumentToSettingsFile,
   documentOf: settingsWireOf,
   textOf: settingsTextOf,
 };

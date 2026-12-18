@@ -28,9 +28,9 @@ import type {
   ChecksSliceProblem,
 } from "../../../../../domain/runner/checks-run-report.ts";
 import type { RunnerFailure } from "../../../../../domain/runner/runner-failure.ts";
-import type { NativeException } from "../../../../../domain/runner/runner-result-types.ts";
 import type { EslintConfigLookup } from "../../../../../domain/settings/eslint-config-lookup.ts";
 import { everyOk } from "../../../../../domain/settings/every-ok.ts";
+import type { TestFiles } from "../../../../../domain/settings/test-files.ts";
 import type {
   NamedChecksRunner,
   ChecksRunProjection,
@@ -39,7 +39,6 @@ import type {
   ProjectedRunNames,
 } from "../../../protocol/checks/checks-runner-types.ts";
 import { eslintPieceSettingsSchema } from "../../../protocol/plugin-settings/eslint-piece-settings-schema.ts";
-import { toolchainBoundNamedChecksRunner } from "../../../protocol/toolchain/toolchain-bound-runner.ts";
 import {
   nestedVersionTwoFoldersOf,
   SETTINGS_FILE_NAME,
@@ -71,7 +70,7 @@ import {
 } from "../hone-plugin/check-rule-id.ts";
 import type { ChecksPlugin } from "../hone-plugin/checks-plugin.ts";
 import { honePluginAt, honePluginFailureText } from "../hone-plugin/hone-plugin.ts";
-import { namedLintedFindingsOf } from "../lint-findings/checks-lint-findings.ts";
+import { createNamedLintedFindings } from "../lint-findings/checks-lint-findings.ts";
 import {
   MISNAMED_DISABLE_RULE,
   MISNAMED_DISABLE_RULE_ID,
@@ -79,11 +78,14 @@ import {
 } from "../lint-findings/misnamed-disable-rule.ts";
 import {
   queriedFiles,
-  projectionEffectOf,
-  namedQueryExceptionsOf,
+  createNamedQueryExceptions,
+  createProjectionEffect,
+  mapProjectionToJudgedMiss,
+  type ProjectionRequest,
   type QueriedFiles,
 } from "../native-exceptions/checks-queried-files.ts";
 import { trackedNamedExceptionsOf } from "../native-exceptions/checks-tracked-exceptions.ts";
+import type { ProjectionMiss } from "../native-exceptions/projection-miss.ts";
 import { scriptOptionJudge } from "../native-exceptions/script-option-effect.ts";
 import {
   eslintPluginModuleSchema,
@@ -108,7 +110,7 @@ import { type CoreInstall, coreInstallOf } from "../projection/core-install.ts";
 import {
   checksPluginImportOf,
   type ProjectionFailure,
-  projectedNamedChecksOf,
+  createProjectedNamedChecks,
 } from "../projection/projected-checks.ts";
 import {
   type ChecksProjectionOutputs,
@@ -134,7 +136,11 @@ import type {
   SelectedNamedCheck,
   VersionOneRuleId,
 } from "./checks-run-types.ts";
-import { selectedNamedChecksOf } from "./checks-selection.ts";
+import { createSelectedNamedChecks } from "./checks-selection.ts";
+import {
+  createIncludeProjectionInstructions,
+  createUnconfiguredSliceInstructions,
+} from "./projection-instructions.ts";
 
 type Outcome<Value> = Result<Value, ChecksRunFailure>;
 
@@ -479,13 +485,24 @@ export type ProjectionStatus = {
 const reportProjection = (request: {
   readonly projection: ChecksProjectionState;
   readonly projectionFile: RepoPath;
+  readonly judged: ProjectionMiss | undefined;
 }): ChecksRunProjection => {
   const { projection, projectionFile } = request;
   switch (projection) {
     case "current":
       return { projection };
     case "not-included":
-      return { projection, projectionFile, recovery: { kind: "include-projection" } };
+      return {
+        projection,
+        projectionFile,
+        recovery: {
+          kind: "engine-instructions",
+          detail: createIncludeProjectionInstructions({
+            file: projectionFile,
+            judged: request.judged,
+          }),
+        },
+      };
     case "missing":
     case "out-of-date":
       return { projection, projectionFile };
@@ -545,8 +562,22 @@ const createProjectedPlugins = (
   });
 };
 
+const createChecksTypedFiles = (request: {
+  readonly outputs: ChecksProjectionOutputs;
+  readonly slices: ChecksSlices;
+}): readonly RepoPath[] => {
+  const typedFiles = mapChecksProjectionOutputsToTypedFiles({ outputs: request.outputs });
+  return [
+    typedFiles.configuration,
+    typedFiles.checks,
+    ...request.slices.packages.map((slice) =>
+      declarationPathOf({ slice, declaration: typedFiles.configuration }),
+    ),
+  ];
+};
+
 const createExpectedChecks = (
-  request: Omit<SliceRequest, "slices"> & { readonly outputs: ChecksProjectionOutputs },
+  request: SliceRequest & { readonly outputs: ChecksProjectionOutputs },
 ): Result<ProjectedFile, RunnerFailure> => {
   const { installRoot, repoRoot } = request.run;
   const install = request.ports.coreInstall({ installRoot });
@@ -578,7 +609,7 @@ const createExpectedChecks = (
       file: request.outputs.checks,
       text: createChecksModuleText({
         kind: request.run.projectionKind,
-        typedFiles: mapChecksProjectionOutputsToTypedFiles({ outputs: request.outputs }),
+        typedFiles: createChecksTypedFiles(request),
         pluginImport: pluginImport.specifier,
         namespacePluginImport: namespacePluginImport.specifier,
         plugins: plugins.value,
@@ -592,6 +623,7 @@ const createExpectedSlice = (request: {
   readonly run: NamedEslintRunRequest;
   readonly projected: readonly ProjectedCheck[];
   readonly outputs: ChecksProjectionOutputs;
+  readonly slices: ChecksSlices;
   readonly slice: ChecksSlice;
 }): ProjectedFile => ({
   kind: "write",
@@ -602,6 +634,9 @@ const createExpectedSlice = (request: {
       slice: request.slice,
       name: request.outputs.checksImport,
     }),
+    typedFiles: createChecksTypedFiles(request),
+    testFiles: request.run.testFiles,
+    sliceDirectory: request.slice.directory,
     checks: request.projected,
     answered: answeredWithin({ answered: request.run.answered, slice: request.slice }),
   }),
@@ -741,7 +776,17 @@ const listUnconfiguredSlices = (request: {
       repoRoot: request.run.repoRoot,
       folder: slice.directory,
     }) === "unconfigured"
-      ? [{ file: slice.file, state: "unconfigured", recovery: { kind: "generate-configuration" } }]
+      ? [
+          {
+            file: slice.file,
+            state: "unconfigured",
+            recovery: {
+              kind: "engine-instructions",
+              detail: createUnconfiguredSliceInstructions({ slice: slice.file }),
+              afterwards: "check",
+            },
+          },
+        ]
       : [],
   );
 
@@ -781,12 +826,13 @@ const lintSelected = async (request: LintRequest): Promise<Outcome<readonly Lint
     : gatheredOutcomes({
         outcomes: linted.value.map((file) =>
           listedOutcome({
-            outcome: namedLintedFindingsOf({
+            outcome: createNamedLintedFindings({
               linted: file,
               path: ports.path,
               repoRoot: run.repoRoot,
               sourceLines: repository.sourceLines,
               selected: request.selected,
+              testFiles: run.testFiles,
               checkRuleIds: request.checkRuleIds,
               versionOneRuleIds: request.versionOneRuleIds,
             }),
@@ -815,7 +861,7 @@ const readTrackedExceptions = (
   });
 };
 
-const lintedReport = async (
+const createLintedReport = async (
   request: LintRequest & { readonly status: ProjectionStatus },
 ): Promise<Outcome<NamedChecksRunReport>> => {
   const findings = await lintSelected(request);
@@ -830,10 +876,11 @@ const lintedReport = async (
         value: {
           hits: findings.value.flatMap((found) => found.hits),
           nativeExceptions: [
-            ...namedQueryExceptionsOf({
+            ...createNamedQueryExceptions({
               selected: request.projectionSelected,
               answeredByPlace: request.answeredByPlace,
               queried: request.queried,
+              testFiles: request.run.testFiles,
             }),
             ...findings.value.flatMap((found) => found.nativeExceptions),
             ...tracked.value,
@@ -841,7 +888,7 @@ const lintedReport = async (
           measured: findings.value.flatMap((found) => found.measured),
           inapplicable: [],
           ...NO_PROJECTION_REACH,
-          ...reportProjection(request.status),
+          ...reportProjection({ ...request.status, judged: undefined }),
           slices: request.status.slices,
           misnamedRuleIds: findings.value.flatMap((found) => found.misnamedRuleIds),
         },
@@ -858,11 +905,12 @@ const projectionWhenNotInEffect = (request: {
     ? "not-included"
     : request.status.projection;
 
-const unappliedPackageSlicesOf = (request: {
+const createUnappliedPackageSlices = (request: {
   readonly answeredByPlace: AnsweredByPlace;
   readonly packageFiles: readonly RepoPath[];
   readonly selected: readonly SelectedNamedCheck[];
   readonly queried: QueriedFiles;
+  readonly testFiles: TestFiles;
 }): readonly RepoPath[] => {
   const directories = request.packageFiles.map((file) => ({
     file,
@@ -877,17 +925,18 @@ const unappliedPackageSlicesOf = (request: {
   );
   return directories.flatMap(({ file }) => {
     const checked = checkedByDirectory.get(file) ?? [];
-    return projectionEffectOf({
+    return createProjectionEffect({
       selected: request.selected,
       answeredByPlace: request.answeredByPlace,
       queried: { checked, ignored: [] },
+      testFiles: request.testFiles,
     }) === "not-in-effect"
       ? [file]
       : [];
   });
 };
 
-const projectionReachOf = (request: {
+const createProjectionReach = (request: {
   readonly trackedPaths: readonly RepoPath[];
   readonly files: readonly RepoPath[];
   readonly settingsFile: string;
@@ -895,6 +944,7 @@ const projectionReachOf = (request: {
   readonly selected: readonly SelectedNamedCheck[];
   readonly answeredByPlace: AnsweredByPlace;
   readonly queried: QueriedFiles;
+  readonly testFiles: TestFiles;
 }): Pick<NamedChecksRunReport, "nestedConfigurations" | "unprojectedFolders"> => {
   if (request.lookup === "repository-root") return NO_PROJECTION_REACH;
   const nestedConfigurations = nestedConfigurationFoldersOf(request).filter((folder) => {
@@ -903,7 +953,7 @@ const projectionReachOf = (request: {
     );
     return (
       checked.length > 0 &&
-      projectionEffectOf({ ...request, queried: { checked, ignored: [] } }) === "not-in-effect"
+      createProjectionEffect({ ...request, queried: { checked, ignored: [] } }) === "not-in-effect"
     );
   });
   const unprojectedFolders = unprojectedFoldersOf(request);
@@ -955,7 +1005,26 @@ const restrictReportToReach = (request: {
   };
 };
 
-const queriedRun = async (request: QueriedRunRequest): Promise<MeasuredRun> => {
+const createJudgedReport = async (
+  request: QueriedRunRequest & {
+    readonly inspected: ProjectionRequest;
+    readonly lint: LintRequest & { readonly status: ProjectionStatus };
+  },
+): Promise<Outcome<NamedChecksRunReport>> => {
+  const judged = mapProjectionToJudgedMiss(request.inspected);
+  return judged === undefined
+    ? createLintedReport(request.lint)
+    : reportAs({
+        projection: reportProjection({
+          ...request.status,
+          projection: projectionWhenNotInEffect(request),
+          judged,
+        }),
+        slices: request.status.slices,
+      });
+};
+
+const createQueriedRun = async (request: QueriedRunRequest): Promise<MeasuredRun> => {
   const { settingsFile } = request.names;
   const query = queryInstanceOf({ ...request, settingsFile });
   if (query.outcome === "failed") {
@@ -973,25 +1042,21 @@ const queriedRun = async (request: QueriedRunRequest): Promise<MeasuredRun> => {
     selected: projectionSelected,
     answeredByPlace: answeredByPlaceOf({ answered: request.run.answered }),
     queried: queried.value,
+    testFiles: request.run.testFiles,
   };
-  const report =
-    projectionEffectOf(inspected) === "not-in-effect"
-      ? reportAs({
-          projection: reportProjection({
-            ...request.status,
-            projection: projectionWhenNotInEffect(request),
-          }),
-          slices: request.status.slices,
-        })
-      : await lintedReport({
-          ...request,
-          projectionSelected,
-          answeredByPlace: inspected.answeredByPlace,
-          query: query.value,
-          queried: queried.value,
-        });
+  const report = await createJudgedReport({
+    ...request,
+    inspected,
+    lint: {
+      ...request,
+      projectionSelected,
+      answeredByPlace: inspected.answeredByPlace,
+      query: query.value,
+      queried: queried.value,
+    },
+  });
   if (report.outcome === "failed") return report;
-  const reach = projectionReachOf({
+  const reach = createProjectionReach({
     ...inspected,
     trackedPaths: request.run.trackedPaths,
     files: request.run.files,
@@ -1006,12 +1071,19 @@ const queriedRun = async (request: QueriedRunRequest): Promise<MeasuredRun> => {
           report.value.projection === "current" &&
           report.value.measured.length === 0 &&
           reach.nestedConfigurations.length > 0
-            ? { ...report.value, projectionFile: request.status.projectionFile }
+            ? {
+                ...report.value,
+                ...reportProjection({
+                  projection: "not-included",
+                  projectionFile: request.status.projectionFile,
+                  judged: undefined,
+                }),
+              }
             : report.value,
         reach,
       }),
     },
-    unappliedSlices: unappliedPackageSlicesOf({
+    unappliedSlices: createUnappliedPackageSlices({
       ...inspected,
       packageFiles: request.names.packageFiles,
     }),
@@ -1074,11 +1146,11 @@ const loadPlugins = async (
 const projectedRun = async (request: ProjectedRunRequest): Promise<MeasuredRun> => {
   const { run } = request;
   const checks = run.checks ?? [];
-  const projected = projectedNamedChecksOf({ checks, bindings: run.bindings });
+  const projected = createProjectedNamedChecks({ checks, bindings: run.bindings });
   if (projected.outcome === "failed") {
     return { outcome: "failed", error: projectionFailureOf({ failure: projected.error }) };
   }
-  const selected = selectedNamedChecksOf({ checks, projected: projected.value });
+  const selected = createSelectedNamedChecks({ checks, projected: projected.value });
   if (selected.outcome === "failed" || selected.value.length === 0) {
     return selected.outcome === "failed"
       ? selected
@@ -1092,7 +1164,12 @@ const projectedRun = async (request: ProjectedRunRequest): Promise<MeasuredRun> 
   }
   const status = read.value;
   if (status.projection === "missing" || status.slices.some((slice) => slice.state === "missing")) {
-    return measurementOf({ result: reportAs({ ...status, projection: reportProjection(status) }) });
+    return measurementOf({
+      result: reportAs({
+        ...status,
+        projection: reportProjection({ ...status, judged: undefined }),
+      }),
+    });
   }
   const checkRuleIds = [
     ...eslintRuleIdsOf({ checks: toolChecksOf({ run }) }),
@@ -1100,7 +1177,7 @@ const projectedRun = async (request: ProjectedRunRequest): Promise<MeasuredRun> 
   ];
   const plugins = await loadPlugins({ ...request, projected: projected.value, checkRuleIds });
   if (plugins.outcome === "failed") return plugins;
-  return queriedRun({
+  return createQueriedRun({
     ...request,
     run,
     selected: selected.value,
@@ -1118,14 +1195,14 @@ const createProjectedFiles = (request: {
   readonly platform: EslintPlatformPorts;
   readonly projectionFiles: EslintProjectionFiles;
 }): Outcome<readonly ProjectionEntry[]> => {
-  const projected = projectedNamedChecksOf({
+  const projected = createProjectedNamedChecks({
     checks: request.run.checks ?? [],
     bindings: request.run.bindings,
   });
   if (projected.outcome === "failed") {
     return { outcome: "failed", error: projectionFailureOf({ failure: projected.error }) };
   }
-  const selected = selectedNamedChecksOf({
+  const selected = createSelectedNamedChecks({
     checks: request.run.checks ?? [],
     projected: projected.value,
   });
@@ -1208,22 +1285,4 @@ export const createChecksRunnerPorts = (platform: EslintPlatformPorts): ChecksRu
   modules: platform.modules,
   path: platform.path,
   eslint: platform.eslint,
-});
-
-export const createChecksRunner = (request: {
-  readonly platform: EslintPlatformPorts;
-  readonly projectionFiles: EslintProjectionFiles;
-}): EslintChecksRunner =>
-  createRequestChecksRunner({ ...request, ports: createChecksRunnerPorts(request.platform) });
-
-export const bindEslintChecksModule = (request: {
-  readonly runner: Promise<Result<EslintChecksRunner, RunnerFailure>>;
-  readonly projectedKinds: readonly NativeException["kind"][];
-}) => ({
-  namedChecksRunner: toolchainBoundNamedChecksRunner({
-    fileScope: "typescript",
-    toolchain: request.runner,
-    projectedKinds: request.projectedKinds,
-    runnerOf: (loaded) => loaded,
-  }),
 });

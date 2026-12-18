@@ -48,22 +48,21 @@ const CATALOGUE: SymptomCatalogue = {
   recordKinds: [],
   symptoms: [],
   checks: [],
-  clauses: [],
+  reviewOnlyChecks: [],
   namedBans: [],
-};
-
-const RULE_CHAIN: Chain = {
-  kind: "rule",
-  rule: DOER_OR_ORCHESTRATOR,
-  cases: [DOES_ONE_JOB],
-  symptoms: [],
 };
 
 const CASE_CHAIN: Chain = { kind: "case", case: DOES_ONE_JOB, symptoms: [] };
 
 describe("mapChainsToLines", () => {
   it("prints one line for each link, its kind, name, page and title, with a blank line between chains", () => {
-    const chains = [RULE_CHAIN, CASE_CHAIN];
+    const ruleChain: Chain = {
+      kind: "rule",
+      rule: DOER_OR_ORCHESTRATOR,
+      cases: [DOES_ONE_JOB],
+      symptoms: [],
+    };
+    const chains = [ruleChain, CASE_CHAIN];
 
     const lines = mapChainsToLines({
       chains,

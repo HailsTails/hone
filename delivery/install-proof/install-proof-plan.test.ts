@@ -1319,10 +1319,12 @@ describe("the pnpm a consumer installs with", () => {
   });
 
   it("gives a consumer the release age, and Node options turning type stripping off when its case runs without it", () => {
-    expect([
+    const consumerSettings = [
       consumerSettingsOf({ minimumReleaseAge: 4320, typeStripping: "disabled" }),
       consumerSettingsOf({ minimumReleaseAge: 4320, typeStripping: "enabled" }),
-    ]).toEqual([
+    ];
+
+    expect(consumerSettings).toEqual([
       "minimum-release-age=4320\nnode-options=--no-experimental-strip-types\n",
       "minimum-release-age=4320\n",
     ]);
@@ -1342,10 +1344,12 @@ describe("installedVersionOf", () => {
   });
 
   it("fails naming a manifest that names no version", () => {
-    expect([
+    const refusedVersions = [
       installedVersionOf({ manifestText: '{ "name": "zod" }' }),
       installedVersionOf({ manifestText: "{" }),
-    ]).toEqual([
+    ];
+
+    expect(refusedVersions).toEqual([
       {
         outcome: "failed",
         error: { kind: "manifest-invalid", detail: "its package.json names no version" },

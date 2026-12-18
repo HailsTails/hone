@@ -11,10 +11,14 @@ import type {
   NamedChecksRunner,
   NamedConfigurationRun,
 } from "../../protocol/checks/checks-runner-types.ts";
+import {
+  buildOnceOnToolchain,
+  runOnBuilt,
+  toolchainBoundNamedChecksRunner,
+} from "../../protocol/toolchain/toolchain-bound-runner.ts";
 import { gatheredPeerFailure } from "../../protocol/toolchain/toolchain-requirement.ts";
 import type { EslintPlatformPorts } from "./checks-runner/checks-ports.ts";
 import {
-  bindEslintChecksModule,
   createRequestChecksRunner,
   createChecksRunnerPorts,
   runNamedConfiguration,
@@ -104,14 +108,6 @@ const mapToolchainFailureToRunFailure = async (request: {
   };
 };
 
-const createNamedConfigurationRun =
-  (runner: Promise<Result<ChecksRunnerRequest, RunnerFailure>>): NamedConfigurationRun =>
-  async ({ run, names }) => {
-    const loaded = await runner;
-    if (loaded.outcome === "failed") return loaded;
-    return runNamedConfiguration({ ...loaded.value, run, names });
-  };
-
 const runOnToolchain = <Value>(request: {
   readonly loaded: Promise<Result<LoadedRunner, RunnerFailure>>;
   readonly reusedRuleSources: ReusedRuleSourcesPort;
@@ -150,18 +146,15 @@ export const createEslintRunnerModule = (
   request: EslintRunnerModuleRequest,
 ): EslintRunnerModule => {
   const loaded = loadRunner(request);
-  const runner = loaded.then((ready): Result<ChecksRunnerRequest, RunnerFailure> =>
-    ready.outcome === "failed"
-      ? ready
-      : { outcome: "ok", value: mapLoadedToRequest({ ...request, loaded: ready.value }) },
-  );
-  const { namedChecksRunner } = bindEslintChecksModule({
-    runner: runner.then((loaded) =>
-      loaded.outcome === "failed"
-        ? loaded
-        : { outcome: "ok", value: createRequestChecksRunner(loaded.value) },
-    ),
+  const checksRequest = buildOnceOnToolchain({
+    toolchain: loaded,
+    runnerOf: (ready) => mapLoadedToRequest({ ...request, loaded: ready }),
+  });
+  const namedChecksRunner = toolchainBoundNamedChecksRunner({
+    fileScope: "typescript",
+    toolchain: checksRequest,
     projectedKinds: ESLINT_PROJECTED_KINDS,
+    runnerOf: createRequestChecksRunner,
   });
   return {
     namedChecksRunner: {
@@ -169,7 +162,11 @@ export const createEslintRunnerModule = (
       run: (run) => runOnToolchain({ ...request, loaded, run, act: namedChecksRunner.run }),
       project: (run) => runOnToolchain({ ...request, loaded, run, act: namedChecksRunner.project }),
     },
-    namedConfigurationRun: createNamedConfigurationRun(runner),
+    namedConfigurationRun: ({ run, names }) =>
+      runOnBuilt({
+        runner: checksRequest,
+        act: (ready) => runNamedConfiguration({ ...ready, run, names }),
+      }),
     versionOneProjectionOver: bindVersionOneProjection(request.projectionFiles),
   };
 };

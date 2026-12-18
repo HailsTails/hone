@@ -1,5 +1,6 @@
 import { assert, describe, expect, it, type Mock, vi } from "vitest";
 
+import { createRuleContent } from "../../domain/language-layer/rule-content.ts";
 import type {
   Symptom,
   SymptomCatalogue,
@@ -17,8 +18,8 @@ import { createCommit } from "../../domain/repository/commit.ts";
 import type { RepoPath } from "../../domain/repository/repo-path-types.ts";
 import { createRepoPath } from "../../domain/repository/repo-path.ts";
 import type { Result } from "../../domain/result.ts";
+import { TOOL_RULE_SET } from "../../domain/rule-set/clause-address.ts";
 import { everyOk } from "../../domain/settings/every-ok.ts";
-import type { GitPort } from "../ports/git-port.ts";
 import type { RecordsReader } from "../ports/records/records-reader.ts";
 import type { RecordsSource } from "../ports/records/records-source.ts";
 import {
@@ -60,10 +61,14 @@ const CATALOGUE: SymptomCatalogue = {
   recipes: [],
   recordKinds: [AUTHORISED_LOCATION_KIND, DEBT_KIND],
   symptoms: [CLAIMED_TYPE],
-  clauses: [],
+  reviewOnlyChecks: [],
   checks: [],
   namedBans: [],
 };
+
+const CONTENT = createRuleContent({
+  catalogues: [{ ruleSet: TOOL_RULE_SET, catalogue: CATALOGUE }],
+});
 
 const FILE = "hone-records/authorised-locations/claimed-type.json";
 
@@ -112,7 +117,7 @@ describe("readHoneRecords", () => {
         outcome: "ok",
         value: { measured: "yes", documents, unmapped },
       }),
-      catalogue: CATALOGUE,
+      content: CONTENT,
     });
 
     expect({ reading, judged: recordsReader.recordsReadingOf.mock.calls }).toEqual({
@@ -121,7 +126,7 @@ describe("readHoneRecords", () => {
         [
           {
             documents,
-            catalogue: CATALOGUE,
+            content: CONTENT,
             base: { measured: "yes", documents, unmapped },
           },
         ],
@@ -143,7 +148,7 @@ describe("readHoneRecords", () => {
         }),
       },
       readAtBase,
-      catalogue: CATALOGUE,
+      content: CONTENT,
     });
 
     expect({ reading, readAtBase: readAtBase.mock.calls }).toEqual({
@@ -175,7 +180,7 @@ describe("readHoneRecords", () => {
           failure: { kind: "records-file-not-json", file: file.value, detail: "Unexpected end" },
         },
       }),
-      catalogue: CATALOGUE,
+      content: CONTENT,
     });
 
     expect(reading).toEqual({
@@ -205,7 +210,7 @@ describe("readHoneRecords", () => {
         outcome: "ok",
         value: { measured: "no", base: { state: "not-given" } },
       }),
-      catalogue: CATALOGUE,
+      content: CONTENT,
     });
 
     expect(reading).toEqual({

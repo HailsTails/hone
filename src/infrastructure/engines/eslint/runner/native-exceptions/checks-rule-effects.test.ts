@@ -1,29 +1,32 @@
 import { assert, describe, expect, it } from "vitest";
 
 import { createRepoPath } from "../../../../../domain/repository/repo-path.ts";
-import { TOOL_RULE_SET } from "../../../../../domain/rule-set/clause-address.ts";
-import { clauseIdOf } from "../../../../../domain/rule-set/clause-id-of.ts";
-import { disciplineIdOf } from "../../../../../domain/rule-set/discipline-id-of.ts";
+import type { ClauseAddress } from "../../../../../domain/rule-set/clause-address-types.ts";
+import { createClauseAddress } from "../../../../../domain/rule-set/create-clause-address.ts";
 import {
   allOffIn,
   type CheckedFile,
   enabledEverywhere,
   ignoreExceptionsOf,
+  mapCheckedFileToSetting,
   overrideExceptionsOf,
+  type RuleSetting,
   type RuleTarget,
 } from "./checks-rule-effects.ts";
 
-const CLAUSE = {
-  ruleSet: TOOL_RULE_SET,
-  discipline: disciplineIdOf("CD-1"),
-  clause: clauseIdOf("explicit-any"),
-};
-
 const FILE = "src/a.ts";
 
-const NAMED: RuleTarget = { ruleId: "hone/a", clause: CLAUSE, check: "untyped-value#explicit-any" };
+const createNamed = (request: { readonly explicitAny: ClauseAddress }): RuleTarget => ({
+  ruleId: "hone/a",
+  clause: request.explicitAny,
+  check: "untyped-value#explicit-any",
+});
 
-const UNNAMED: RuleTarget = { ruleId: "hone/a", clause: CLAUSE, check: undefined };
+const createUnnamed = (request: { readonly explicitAny: ClauseAddress }): RuleTarget => ({
+  ruleId: "hone/a",
+  clause: request.explicitAny,
+  check: undefined,
+});
 
 const enforcedIn = {
   states: [{ ruleId: "hone/a", state: { state: "configured", severity: 2, options: [] } }],
@@ -111,30 +114,66 @@ describe("allOffIn", () => {
   });
 });
 
+describe("mapCheckedFileToSetting", () => {
+  it.each<{
+    readonly named: string;
+    readonly states: CheckedFile["states"];
+    readonly setting: RuleSetting;
+  }>([
+    { named: "turned off", states: offIn.states, setting: "off" },
+    { named: "enforced", states: enforcedIn.states, setting: "on" },
+    { named: "only a warning", states: warnedIn.states, setting: "on" },
+    { named: "absent from the configuration", states: absentIn.states, setting: "unconfigured" },
+    { named: "not asked about", states: [], setting: "unconfigured" },
+  ])("names a rule $named as $setting", ({ states, setting }) => {
+    const file = createRepoPath(FILE);
+    assert(file.outcome === "ok");
+
+    const mapped = mapCheckedFileToSetting({
+      checked: { states, file: file.value },
+      ruleId: "hone/a",
+    });
+
+    expect(mapped).toBe(setting);
+  });
+});
+
 describe("ignoreExceptionsOf", () => {
   it("gives an ignore exception for each target, naming its check when it has one", () => {
+    const explicitAny = createClauseAddress("CD-1#explicit-any");
+    assert(explicitAny.outcome === "ok");
+    const named = createNamed({ explicitAny: explicitAny.value });
+    const unnamed = createUnnamed({ explicitAny: explicitAny.value });
     const filePath = createRepoPath(FILE);
     assert(filePath.outcome === "ok");
 
     const ignoreExceptions = ignoreExceptionsOf({
-      targets: [NAMED, UNNAMED],
+      targets: [named, unnamed],
       file: filePath.value,
     });
 
     expect(ignoreExceptions).toEqual([
-      { kind: "ignore", clause: CLAUSE, file: "src/a.ts", check: "untyped-value#explicit-any" },
-      { kind: "ignore", clause: CLAUSE, file: "src/a.ts" },
+      {
+        kind: "ignore",
+        clause: explicitAny.value,
+        file: "src/a.ts",
+        check: "untyped-value#explicit-any",
+      },
+      { kind: "ignore", clause: explicitAny.value, file: "src/a.ts" },
     ]);
   });
 });
 
 describe("overrideExceptionsOf", () => {
   it("gives a config override for a target the file weakens and nothing holds", () => {
+    const explicitAny = createClauseAddress("CD-1#explicit-any");
+    assert(explicitAny.outcome === "ok");
+    const named = createNamed({ explicitAny: explicitAny.value });
     const file = createRepoPath(FILE);
     assert(file.outcome === "ok");
 
     const overrideExceptions = overrideExceptionsOf({
-      targets: [NAMED],
+      targets: [named],
       checked: { ...offIn, file: file.value },
       holding: () => "does-not-hold",
     });
@@ -142,7 +181,7 @@ describe("overrideExceptionsOf", () => {
     expect(overrideExceptions).toEqual([
       {
         kind: "config-override",
-        clause: CLAUSE,
+        clause: explicitAny.value,
         file: "src/a.ts",
         check: "untyped-value#explicit-any",
       },
@@ -150,26 +189,32 @@ describe("overrideExceptionsOf", () => {
   });
 
   it("gives a config override for a rule that is only a warning", () => {
+    const explicitAny = createClauseAddress("CD-1#explicit-any");
+    assert(explicitAny.outcome === "ok");
+    const unnamed = createUnnamed({ explicitAny: explicitAny.value });
     const file = createRepoPath(FILE);
     assert(file.outcome === "ok");
 
     const overrideExceptions = overrideExceptionsOf({
-      targets: [UNNAMED],
+      targets: [unnamed],
       checked: { ...warnedIn, file: file.value },
       holding: () => "does-not-hold",
     });
 
     expect(overrideExceptions).toEqual([
-      { kind: "config-override", clause: CLAUSE, file: "src/a.ts" },
+      { kind: "config-override", clause: explicitAny.value, file: "src/a.ts" },
     ]);
   });
 
   it("gives none for a target the file enforces", () => {
+    const explicitAny = createClauseAddress("CD-1#explicit-any");
+    assert(explicitAny.outcome === "ok");
+    const named = createNamed({ explicitAny: explicitAny.value });
     const file = createRepoPath(FILE);
     assert(file.outcome === "ok");
 
     const overrideExceptions = overrideExceptionsOf({
-      targets: [NAMED],
+      targets: [named],
       checked: { ...enforcedIn, file: file.value },
       holding: () => "does-not-hold",
     });
@@ -178,11 +223,14 @@ describe("overrideExceptionsOf", () => {
   });
 
   it("gives none for a weakened target something holds", () => {
+    const explicitAny = createClauseAddress("CD-1#explicit-any");
+    assert(explicitAny.outcome === "ok");
+    const named = createNamed({ explicitAny: explicitAny.value });
     const file = createRepoPath(FILE);
     assert(file.outcome === "ok");
 
     const overrideExceptions = overrideExceptionsOf({
-      targets: [NAMED],
+      targets: [named],
       checked: { ...offIn, file: file.value },
       holding: () => "holds",
     });

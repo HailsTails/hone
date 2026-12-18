@@ -262,13 +262,7 @@ describe("answeredFilesOf", () => {
           index: 0,
           record: {
             kind: "deviation",
-            recipe: {
-              ruleSet: TOOL_RULE_SET,
-              name: "assert-to-narrow",
-              title: "Assert to narrow",
-              standing: "accepted",
-              reason: { text: "it narrows the type", standing: "accepted" },
-            },
+            recipe: { ruleSet: "hone", name: "assert-to-narrow" },
             file: fileA,
             reasonFails: "The parser proves the shape.",
             evidence: "Line 12.",

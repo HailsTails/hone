@@ -2,6 +2,9 @@ import {
   type AddressedCheck,
   checkAddressTextOf,
 } from "../../../../../domain/language-layer/check-address-text.ts";
+import { qualifiedCheckAddressOf } from "../../../../../domain/language-layer/check-address.ts";
+import { mapCheckToEngineBinding } from "../../../../../domain/language-layer/rule-content.ts";
+import type { CheckAddress } from "../../../../../domain/language-layer/symptom-catalogue.ts";
 import type {
   ClauseAddress,
   RuleSetIdentity,
@@ -36,10 +39,23 @@ export const checkRuleNameOf = (request: { readonly check: AddressedCheck }): st
 export const checkRuleIdOf = (request: { readonly check: AddressedCheck }): string =>
   `${RULE_ID_PREFIX}${checkRuleNameOf(request)}`;
 
-export const runsOnEslint = (request: {
+export const mapCheckToEslintRun = (request: {
   readonly check: Pick<PluginCheck, "engines">;
 }): "eslint" | "elsewhere" =>
-  request.check.engines.some((engine) => engine.name === ESLINT_MECHANISM) ? "eslint" : "elsewhere";
+  mapCheckToEngineBinding({ check: request.check, engine: ESLINT_MECHANISM }) === "bound"
+    ? "eslint"
+    : "elsewhere";
+
+export const createEslintRunChecks = <
+  Each extends CheckAddress & Pick<PluginCheck, "engines">,
+>(request: {
+  readonly checks: readonly Each[];
+}): ReadonlyMap<string, Each> =>
+  new Map(
+    request.checks
+      .filter((check) => mapCheckToEslintRun({ check }) === "eslint")
+      .map((check) => [qualifiedCheckAddressOf({ check }), check]),
+  );
 
 export const checkOfRuleId = <Checked extends PluginCheck>(request: {
   readonly checks: readonly Checked[];
@@ -47,7 +63,7 @@ export const checkOfRuleId = <Checked extends PluginCheck>(request: {
 }): CheckOfRuleId<Checked> => {
   const check = request.checks.find(
     (candidate) =>
-      runsOnEslint({ check: candidate }) === "eslint" &&
+      mapCheckToEslintRun({ check: candidate }) === "eslint" &&
       checkRuleIdOf({ check: candidate }) === request.ruleId,
   );
   return check === undefined ? { found: "none" } : { found: "check", check };
@@ -57,5 +73,5 @@ export const eslintRuleIdsOf = (request: {
   readonly checks: readonly PluginCheck[];
 }): readonly string[] =>
   request.checks
-    .filter((check) => runsOnEslint({ check }) === "eslint")
+    .filter((check) => mapCheckToEslintRun({ check }) === "eslint")
     .map((check) => checkRuleIdOf({ check }));

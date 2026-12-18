@@ -1,15 +1,16 @@
-import { describe, expect, it } from "vitest";
+import { assert, describe, expect, it } from "vitest";
 
-import { checkAddressOf } from "../../../../../domain/language-layer/check-address.ts";
 import type { Engine } from "../../../../../domain/language-layer/symptom-catalogue.ts";
+import { createRuleSetName } from "../../../../../domain/rule-set/create-rule-set-name.ts";
 import {
   CHECKS_PLUGIN_NAMESPACE,
   checkOfRuleId,
   checkRuleIdOf,
   checkRuleNameOf,
+  createEslintRunChecks,
   eslintRuleIdsOf,
   type PluginCheck,
-  runsOnEslint,
+  mapCheckToEslintRun,
 } from "./check-rule-id.ts";
 
 const WALKER: Engine = { name: "walker" };
@@ -61,29 +62,55 @@ const PLUGIN_CHECKS: readonly PluginCheck[] = [
 
 describe("checkRuleIdOf", () => {
   it("names a check's rule hone/<symptom>#<check>", () => {
-    expect(checkRuleIdOf({ check: LOOP_KEYWORD_LOOPS })).toBe("hone/loop-keyword#loops");
-  });
+    const ruleId = checkRuleIdOf({ check: LOOP_KEYWORD_LOOPS });
 
-  it("is the plugin namespace and the check's address, character for character", () => {
-    expect(checkRuleIdOf({ check: LOOP_KEYWORD_LOOPS })).toBe(
-      `${CHECKS_PLUGIN_NAMESPACE}/${checkAddressOf({ check: LOOP_KEYWORD_LOOPS })}`,
-    );
+    expect(ruleId).toBe("hone/loop-keyword#loops");
   });
 });
 
 describe("checkRuleNameOf", () => {
   it("names a check's rule inside the plugin by the check's address", () => {
-    expect(checkRuleNameOf({ check: LOOP_KEYWORD_LOOPS })).toBe("loop-keyword#loops");
+    const ruleName = checkRuleNameOf({ check: LOOP_KEYWORD_LOOPS });
+
+    expect(ruleName).toBe("loop-keyword#loops");
   });
 });
 
-describe("runsOnEslint", () => {
+describe("mapCheckToEslintRun", () => {
   it("says a check one of whose engines is ESLint runs on ESLint", () => {
-    expect(runsOnEslint({ check: LOOP_KEYWORD_LOOPS })).toBe("eslint");
+    const run = mapCheckToEslintRun({ check: LOOP_KEYWORD_LOOPS });
+
+    expect(run).toBe("eslint");
   });
 
   it("says a check only the walker runs runs elsewhere", () => {
-    expect(runsOnEslint({ check: { engines: [{ name: "walker" }] } })).toBe("elsewhere");
+    const run = mapCheckToEslintRun({ check: { engines: [{ name: "walker" }] } });
+
+    expect(run).toBe("elsewhere");
+  });
+});
+
+describe("createEslintRunChecks", () => {
+  it("holds each check ESLint runs under its qualified address, and no check only the walker runs", () => {
+    const acme = createRuleSetName("acme");
+    assert(acme.outcome === "ok");
+    const acmeLoops: PluginCheck = {
+      name: "loops",
+      symptom: { ruleSet: { name: acme.value }, name: "loop-keyword", title: "Loop keyword" },
+      engines: [ESLINT],
+    };
+
+    const checks = createEslintRunChecks({ checks: [...SETTINGS_CHECKS, acmeLoops] });
+    const hone = checks.get("loop-keyword#loops");
+    const team = checks.get("acme/loop-keyword#loops");
+    const walkerOnly = checks.get("loop-keyword#test-body");
+
+    expect({ hone, team, walkerOnly, size: checks.size }).toEqual({
+      hone: LOOP_KEYWORD_LOOPS,
+      team: acmeLoops,
+      walkerOnly: undefined,
+      size: 2,
+    });
   });
 });
 
@@ -95,10 +122,9 @@ describe("CHECKS_PLUGIN_NAMESPACE", () => {
 
 describe("checkOfRuleId", () => {
   it("resolves a rule id to the ESLint check at its address", () => {
-    expect(checkOfRuleId({ checks: SETTINGS_CHECKS, ruleId: "hone/loop-keyword#loops" })).toEqual({
-      found: "check",
-      check: LOOP_KEYWORD_LOOPS,
-    });
+    const found = checkOfRuleId({ checks: SETTINGS_CHECKS, ruleId: "hone/loop-keyword#loops" });
+
+    expect(found).toEqual({ found: "check", check: LOOP_KEYWORD_LOOPS });
   });
 
   it.each<{ readonly name: string; readonly ruleId: string }>([
@@ -108,13 +134,17 @@ describe("checkOfRuleId", () => {
     { name: "a rule id that splits the address with a slash", ruleId: "hone/loop-keyword/loops" },
     { name: "a rule id with no check", ruleId: "hone/loop-keyword" },
   ])("resolves $name to none", ({ ruleId }) => {
-    expect(checkOfRuleId({ checks: SETTINGS_CHECKS, ruleId })).toEqual({ found: "none" });
+    const found = checkOfRuleId({ checks: SETTINGS_CHECKS, ruleId });
+
+    expect(found).toEqual({ found: "none" });
   });
 });
 
 describe("eslintRuleIdsOf", () => {
   it("names the rule of every check on ESLint, in catalogue order", () => {
-    expect(eslintRuleIdsOf({ checks: PLUGIN_CHECKS })).toEqual([
+    const ruleIds = eslintRuleIdsOf({ checks: PLUGIN_CHECKS });
+
+    expect(ruleIds).toEqual([
       "hone/test-switched-off#skipped-tests",
       "hone/claimed-type#non-null-assertions",
       "hone/positional-parameters#parameter-count",

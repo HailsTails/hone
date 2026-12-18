@@ -3,11 +3,6 @@
   "records": [
     {
       "answers": "branch-in-a-test#test-body",
-      "file": "src/infrastructure/engines/protocol/toolchain/toolchain-requirement.test.ts",
-      "findings": 2
-    },
-    {
-      "answers": "branch-in-a-test#test-body",
       "file": "src/infrastructure/engines/eslint/runner/toolchain/eslint-config-schema.test.ts",
       "findings": 5
     },

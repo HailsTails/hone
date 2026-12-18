@@ -18,6 +18,7 @@ const REPO_ROOT = "/repo";
 const ROOTS = [REPO_ROOT, INSTALL_ROOT] as const;
 
 const LOCATION = {
+  mechanism: "eslint",
   moduleExtension: ".ts",
   modules: { load: vi.fn<ModuleLoaderPort["load"]>() },
   path: createPathPort({ flavour: "posix", workingDirectory: () => "/" }),
@@ -30,6 +31,7 @@ const RUN = {
   testFiles: { suffixes: ["test"], folders: [], integrationSuffixes: ["integration"] },
   layers: [],
   generated: [],
+  fixtures: [],
   readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
   uncheckedPaths: [],
   bindings: [],
@@ -90,7 +92,7 @@ describe("createNamedConfigurationRunLoader", () => {
       loadedAt: runnerModuleOf.mock.calls,
       ranWith: namedConfigurationRun.mock.calls,
     }).toStrictEqual({
-      loadedAt: [[{ ...LOCATION, installRoot, mechanism: "eslint" }]],
+      loadedAt: [[{ ...LOCATION, installRoot }]],
       ranWith: [[{ run, names }]],
     });
   });
@@ -152,7 +154,7 @@ describe("createNamedConfigurationRunLoader", () => {
     });
   });
 
-  it("gives the runner's failure as ESLint's runner failure", async () => {
+  it("gives the runner's failure as the failure of the located mechanism", async () => {
     const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
     assert(roots.outcome === "ok");
     const [repoRoot, installRoot] = roots.value;
@@ -174,7 +176,7 @@ describe("createNamedConfigurationRunLoader", () => {
     });
     const load = createNamedConfigurationRunLoader({
       runnerModuleOf,
-      location: { ...LOCATION, installRoot },
+      location: { ...LOCATION, installRoot, mechanism: "oxlint" },
     });
 
     const loaded = await load();
@@ -186,7 +188,7 @@ describe("createNamedConfigurationRunLoader", () => {
       outcome: "failed",
       error: {
         kind: "runner-failed",
-        mechanism: "eslint",
+        mechanism: "oxlint",
         failure: { kind: "team-config-unloadable", detail: "broken" },
       },
     });
@@ -298,7 +300,7 @@ describe("createNamedConfigurationRunLoader", () => {
     });
   });
 
-  it("gives a runner module that cannot be loaded as an invalid ESLint runner", async () => {
+  it("gives a runner module that cannot be loaded as an invalid runner of the located mechanism", async () => {
     const installRoot = createAbsoluteRoot(INSTALL_ROOT);
     assert(installRoot.outcome === "ok");
     const runnerModuleOf = vi.fn<RunnerModuleOf>().mockResolvedValue({
@@ -311,14 +313,14 @@ describe("createNamedConfigurationRunLoader", () => {
     });
     const load = createNamedConfigurationRunLoader({
       runnerModuleOf,
-      location: { ...LOCATION, installRoot: installRoot.value },
+      location: { ...LOCATION, installRoot: installRoot.value, mechanism: "oxlint" },
     });
 
     const loaded = await load();
 
     expect(loaded).toStrictEqual({
       outcome: "failed",
-      error: { kind: "runner-invalid", mechanism: "eslint", detail: "no such file" },
+      error: { kind: "runner-invalid", mechanism: "oxlint", detail: "no such file" },
     });
   });
 });

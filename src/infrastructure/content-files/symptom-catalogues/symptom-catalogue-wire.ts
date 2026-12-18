@@ -8,14 +8,10 @@ import {
 import { findCaseNameFaults } from "../../../domain/language-layer/case-name.ts";
 import { CATALOGUE_NAME } from "../../../domain/language-layer/catalogue-name.ts";
 import {
+  type CheckAddressText,
   type CheckNames,
   checkNamesOf,
 } from "../../../domain/language-layer/check-address-text.ts";
-import {
-  type ClauseChecks,
-  createClauseChecks,
-  mapClauseToChecks,
-} from "../../../domain/language-layer/clause-checks.ts";
 import {
   createUnowedPointFault,
   findOwedPoint,
@@ -38,12 +34,9 @@ import { SPECIFICS } from "../../../domain/language-layer/specifics.ts";
 import {
   type Case,
   type CatalogueContent,
-  type CataloguedClause,
   type CheckContent,
-  type ClauseSight,
   mapSymptomToAddress,
   type CorrectUse,
-  type FormSight,
   type Indication,
   type NamedBan,
   type Pointed,
@@ -247,6 +240,20 @@ type CorrectUseWire = z.infer<typeof correctUseWireSchema>;
 type SightWire = z.infer<typeof sightWireSchema>;
 
 type CheckWire = z.infer<typeof checkWireSchema>;
+
+type FormSight = { readonly form: string; readonly symptom: SymptomAddress };
+
+type ClauseSight =
+  | { readonly kind: "one-symptom"; readonly symptom: SymptomAddress }
+  | { readonly kind: "symptom-by-form"; readonly forms: readonly FormSight[] }
+  | {
+      readonly kind: "method";
+      readonly recipe: Recipe;
+      readonly outcomeSeenBy: readonly SymptomAddress[];
+    }
+  | { readonly kind: "outside-the-cases" };
+
+type CataloguedClause = { readonly clause: ClauseAddress; readonly sight: ClauseSight };
 
 type NamedBanWire = CatalogueFile["namedBans"][number];
 
@@ -762,7 +769,6 @@ const sightedCheckOf = (request: {
         name: request.wire.name,
         symptom: request.symptom,
         page: createCheckPage({ symptom: request.symptom, name: request.wire.name }),
-        clause: request.clause.clause,
         forms: request.wire.forms ?? [],
         findingSpecifics: request.wire.findingSpecifics ?? [],
       })
@@ -800,37 +806,60 @@ const checkOf = (request: Checking & { readonly wire: CheckWire }): Resolution<C
     : sightedCheckOf({ wire, symptom: symptom.value, clause: clause.value });
 };
 
-const uncheckedSightingsOf = (request: {
+const listClauseWires = (request: {
   readonly clause: CataloguedClause;
-  readonly clauseChecks: ClauseChecks<CheckContent>;
+  readonly wires: readonly CheckWire[];
+}): readonly CheckWire[] =>
+  request.wires.filter(
+    (wire) =>
+      wire.clause !== undefined &&
+      sameClauseAddress({ left: wire.clause, right: request.clause.clause }) === "same",
+  );
+
+const listUncheckedSightings = (request: {
+  readonly clause: CataloguedClause;
+  readonly wires: readonly CheckWire[];
 }): readonly string[] => {
-  const checked = mapClauseToChecks({
-    clauseChecks: request.clauseChecks,
-    clause: request.clause.clause,
-  });
+  const checked = listClauseWires(request);
   return checked.length === 0
     ? []
     : sightedNamesOf(request)
-        .filter((name) => !checked.some((check) => check.symptom.name === name))
+        .filter((name) => !checked.some((wire) => wire.symptom === name))
         .map(
           (name) =>
             `${clauseAddressText({ address: request.clause.clause })} sees ${name}, which no check names`,
         );
 };
 
-const resolvedChecksOf = (
-  request: Checking & { readonly wires: readonly CheckWire[] },
-): Resolution<readonly CheckContent[]> => {
-  const checks = allResolved(request.wires.map((wire) => checkOf({ ...request, wire })));
-  if (checks.outcome === "failed") {
-    return checks;
+const mapSightToSeenNames = (request: { readonly sight: ClauseSight }): readonly string[] => {
+  switch (request.sight.kind) {
+    case "one-symptom":
+      return [request.sight.symptom.name];
+    case "symptom-by-form":
+      return request.sight.forms.map((form) => form.symptom.name);
+    case "method":
+      return request.sight.outcomeSeenBy.map((symptom) => symptom.name);
+    case "outside-the-cases":
+      return [];
   }
-  const clauseChecks = createClauseChecks({ catalogues: [{ checks: checks.value }] });
-  const unchecked = request.clauses.flatMap((clause) =>
-    uncheckedSightingsOf({ clause, clauseChecks }),
-  );
-  return unchecked.length > 0 ? { outcome: "failed", error: unchecked } : checks;
 };
+
+const listReviewOnlyChecks = (request: {
+  readonly clauses: readonly CataloguedClause[];
+  readonly wires: readonly CheckWire[];
+}): readonly CheckAddressText[] =>
+  request.clauses.flatMap((clause) =>
+    listClauseWires({ clause, wires: request.wires }).length === 0
+      ? mapSightToSeenNames({ sight: clause.sight }).map(
+          (symptom): CheckAddressText => `${symptom}#${clause.clause.clause}`,
+        )
+      : [],
+  );
+
+const resolveChecks = (
+  request: Checking & { readonly wires: readonly CheckWire[] },
+): Resolution<readonly CheckContent[]> =>
+  allResolved(request.wires.map((wire) => checkOf({ ...request, wire })));
 
 const mapExampleFaultToText = (request: { readonly fault: ExampleFault }): string => {
   const { fault } = request;
@@ -909,7 +938,7 @@ const listExampleFaults = (request: {
   });
 };
 
-const catalogueOf = (request: {
+const createCatalogue = (request: {
   readonly file: CatalogueFile;
   readonly ruleSet: RuleSetIdentity;
   readonly inheritedRecordKinds: readonly RecordKind[];
@@ -931,7 +960,7 @@ const catalogueOf = (request: {
   if (clauses.outcome === "failed") {
     return clauses;
   }
-  const checks = resolvedChecksOf({
+  const checks = resolveChecks({
     symptoms: symptoms.value,
     clauses: clauses.value,
     wires: request.file.checks,
@@ -939,40 +968,27 @@ const catalogueOf = (request: {
   if (checks.outcome === "failed") {
     return checks;
   }
-  const namedBans = request.file.namedBans.map(namedBanOf);
-  const chain = {
-    ...request,
-    pointable: definitions.value,
+  const catalogue: CatalogueContent = {
+    ...definitions.value,
     symptoms: symptoms.value,
-    content: createRuleContent({
-      catalogues: [
-        {
-          ruleSet: request.ruleSet,
-          catalogue: {
-            symptoms: symptoms.value,
-            checks: checks.value,
-            recipes: definitions.value.recipes,
-            cases: definitions.value.cases,
-            namedBans,
-          },
-        },
-      ],
-    }),
+    checks: checks.value,
+    reviewOnlyChecks: listReviewOnlyChecks({ clauses: clauses.value, wires: request.file.checks }),
+    namedBans: request.file.namedBans.map(namedBanOf),
   };
+  const content = createRuleContent({ catalogues: [{ ruleSet: request.ruleSet, catalogue }] });
+  const unchecked = clauses.value.flatMap((clause) =>
+    listUncheckedSightings({ clause, wires: request.file.checks }),
+  );
+  if (unchecked.length > 0) {
+    return { outcome: "failed", error: unchecked };
+  }
+  const chain = { ...request, pointable: definitions.value, symptoms: symptoms.value, content };
   const chainFaults = [
     ...listBindingFaults(chain),
     ...listRecipeFaults(chain),
     ...listExampleFaults(chain),
   ];
-  return chainFaults.length > 0
-    ? { outcome: "failed", error: chainFaults }
-    : resolved({
-        ...definitions.value,
-        symptoms: symptoms.value,
-        clauses: clauses.value,
-        checks: checks.value,
-        namedBans,
-      });
+  return chainFaults.length > 0 ? { outcome: "failed", error: chainFaults } : resolved(catalogue);
 };
 
 const repeatsIn = (request: {
@@ -1075,7 +1091,7 @@ export const catalogueContentFromFile = (request: {
   if (repeats.length > 0) {
     return { outcome: "failed", error: refusalText({ faults: repeats }) };
   }
-  const catalogue = catalogueOf(request);
+  const catalogue = createCatalogue(request);
   return catalogue.outcome === "failed"
     ? { outcome: "failed", error: refusalText({ faults: catalogue.error }) }
     : catalogue;
@@ -1089,7 +1105,7 @@ export const catalogueContentOf = (request: {
   if (!parsed.success) {
     return { outcome: "failed", error: z.prettifyError(parsed.error) };
   }
-  const catalogue = catalogueOf({
+  const catalogue = createCatalogue({
     file: parsed.data,
     ruleSet: request.ruleSet,
     inheritedRecordKinds: [],

@@ -1,0 +1,19 @@
+{
+  "group": "Tests",
+  "seen": "A test that asserts part of an object: `toMatchObject` or `expect.objectContaining`.",
+  "mayIndicate": [
+    {
+      "case": "states-what-the-unit-gives-back-for-one-case-or-several",
+      "points": [
+        {
+          "rule": "straight-through-tests"
+        }
+      ]
+    }
+  ],
+  "breachUsuallySits": "in the test, or in an output too wide to write out",
+  "seenBy": ["syntax"],
+  "reports": "seen",
+  "recipes": ["whole-written-out-expectation"],
+  "correctUses": []
+}

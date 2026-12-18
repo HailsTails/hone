@@ -13,11 +13,7 @@ import type {
 import { createIncludeProjectionInstructions } from "./include-projection-instructions.ts";
 import { observeProjection, type ScopeObservation } from "./projection/observe.ts";
 import { createProjectionPlan } from "./projection/project.ts";
-import {
-  createScopeFilePath,
-  findUntrackedConfig,
-  OXLINT_PROJECTION,
-} from "./projection/scopes.ts";
+import { findUntrackedConfig, OXLINT_PROJECTION } from "./projection/scopes.ts";
 import { readOxlintScriptExceptions } from "./script-exceptions.ts";
 import { listPeerFolders, readRule } from "./selected-rule.ts";
 import { runConfiguredOxlint } from "./toolchain/configured-oxlint.ts";
@@ -52,8 +48,7 @@ const createReport = (request: {
   readonly observations: readonly ScopeObservation[];
   readonly scriptExceptions: readonly CheckNativeException[];
 }): NamedChecksRunReport => {
-  const rootFile = createScopeFilePath("", OXLINT_PROJECTION);
-  const root = request.observations.find(({ file }) => file === rootFile);
+  const root = request.observations.find(({ file }) => file === OXLINT_PROJECTION);
   return {
     ...createRootProjection(root),
     slices: request.observations.flatMap((observation): NamedChecksRunReport["slices"] => {
@@ -66,11 +61,12 @@ const createReport = (request: {
             recovery: {
               kind: "engine-instructions",
               detail: instructionsForMissingConfiguration(file),
+              afterwards: "project",
             },
           },
         ];
       }
-      if (observation.state === "current" || file === rootFile) return [];
+      if (observation.state === "current" || file === OXLINT_PROJECTION) return [];
       if (observation.state === "not-included") {
         return [
           {
@@ -134,6 +130,7 @@ const createRun =
             resolveCli,
             disableConfiguration,
             repoRoot: request.repoRoot,
+            testFiles: request.testFiles,
           }),
         }),
       ),

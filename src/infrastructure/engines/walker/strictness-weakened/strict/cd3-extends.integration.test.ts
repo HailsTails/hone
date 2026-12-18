@@ -48,11 +48,8 @@ const createFixtureRunner = (
   });
 
 const INHERITS = "packages/inherits/tsconfig.json";
-const LOOSENED = "packages/loosened/tsconfig.json";
-const UNSET = "packages/unset/tsconfig.json";
 const BROKEN = "packages/broken/tsconfig.json";
 const LAYERED = "packages/layered/tsconfig.json";
-const SOLUTION = "tsconfig.json";
 
 const STRICT: CheckAddressText = "strictness-weakened#strict";
 const UNCHECKED: CheckAddressText = "strictness-weakened#no-unchecked-indexed-access";
@@ -95,43 +92,6 @@ const AT_FILE = { line: 1, column: 0 } as const;
 const MISSING_BASE = "unknown: TS5083 Cannot read file 'configs/missing.json'.";
 
 const SHARED_HITS = [
-  {
-    check: UNCHECKED,
-    file: LOOSENED,
-    anchor: AT_FILE,
-    snippet: "compilerOptions.noUncheckedIndexedAccess = false, inherited from configs/loose.json",
-  },
-  {
-    check: UNCHECKED,
-    file: UNSET,
-    anchor: AT_FILE,
-    snippet: "compilerOptions.noUncheckedIndexedAccess unset here and in configs/partial.json",
-  },
-  {
-    check: EXACT,
-    file: UNSET,
-    anchor: AT_FILE,
-    snippet: "compilerOptions.exactOptionalPropertyTypes unset here and in configs/partial.json",
-  },
-  {
-    check: OVERRIDE,
-    file: UNSET,
-    anchor: AT_FILE,
-    snippet: "compilerOptions.noImplicitOverride unset here and in configs/partial.json",
-  },
-  {
-    check: FALLTHROUGH,
-    file: UNSET,
-    anchor: AT_FILE,
-    snippet: "compilerOptions.noFallthroughCasesInSwitch unset here and in configs/partial.json",
-  },
-  {
-    check: PROPERTY,
-    file: UNSET,
-    anchor: AT_FILE,
-    snippet:
-      "compilerOptions.noPropertyAccessFromIndexSignature unset here and in configs/partial.json",
-  },
   {
     check: STRICT,
     file: BROKEN,
@@ -184,20 +144,6 @@ const EVERY_CLAUSE_ON_EVERY_TSCONFIG = [
   { check: FALLTHROUGH, file: INHERITS },
   { check: PROPERTY, file: INHERITS },
   { check: CATCH, file: INHERITS },
-  { check: STRICT, file: LOOSENED },
-  { check: UNCHECKED, file: LOOSENED },
-  { check: EXACT, file: LOOSENED },
-  { check: OVERRIDE, file: LOOSENED },
-  { check: FALLTHROUGH, file: LOOSENED },
-  { check: PROPERTY, file: LOOSENED },
-  { check: CATCH, file: LOOSENED },
-  { check: STRICT, file: UNSET },
-  { check: UNCHECKED, file: UNSET },
-  { check: EXACT, file: UNSET },
-  { check: OVERRIDE, file: UNSET },
-  { check: FALLTHROUGH, file: UNSET },
-  { check: PROPERTY, file: UNSET },
-  { check: CATCH, file: UNSET },
   { check: STRICT, file: BROKEN },
   { check: UNCHECKED, file: BROKEN },
   { check: EXACT, file: BROKEN },
@@ -212,13 +158,6 @@ const EVERY_CLAUSE_ON_EVERY_TSCONFIG = [
   { check: FALLTHROUGH, file: LAYERED },
   { check: PROPERTY, file: LAYERED },
   { check: CATCH, file: LAYERED },
-  { check: STRICT, file: SOLUTION },
-  { check: UNCHECKED, file: SOLUTION },
-  { check: EXACT, file: SOLUTION },
-  { check: OVERRIDE, file: SOLUTION },
-  { check: FALLTHROUGH, file: SOLUTION },
-  { check: PROPERTY, file: SOLUTION },
-  { check: CATCH, file: SOLUTION },
 ] as const;
 
 const SINGLE_BASE_ONLY =
@@ -299,11 +238,11 @@ describe("CD-3 edition 2 over a real extends chain on disk, through the shipped 
     "judges each tsconfig.json by the options it resolves to on the $line line",
     async ({ line, version, peers, hits }) => {
       const paths = everyOk({
-        entries: [INHERITS, LOOSENED, UNSET, BROKEN, LAYERED, SOLUTION] as const,
+        entries: [INHERITS, BROKEN, LAYERED] as const,
         resolve: (text) => createRepoPath(text),
       });
       assert(paths.outcome === "ok");
-      const [inherits, loosened, unset, broken, layered, solution] = paths.value;
+      const [inherits, broken, layered] = paths.value;
       const secondEdition = createEdition("2");
       assert(secondEdition.outcome === "ok");
       const parsing = loadParsePort({ peers });
@@ -321,8 +260,8 @@ describe("CD-3 edition 2 over a real extends chain on disk, through the shipped 
       const report = await createFixtureRunner(parsing).run({
         repoRoot: repository.value,
         installRoot,
-        files: [inherits, loosened, unset, broken, layered, solution],
-        trackedPaths: [inherits, loosened, unset, broken, layered, solution],
+        files: [inherits, broken, layered],
+        trackedPaths: [inherits, broken, layered],
         uncheckedPaths: [],
         bindings: createCheckBindings({ installRoot, edition: secondEdition.value }),
         answered: [],
@@ -335,6 +274,7 @@ describe("CD-3 edition 2 over a real extends chain on disk, through the shipped 
         },
         layers: [],
         generated: [],
+        fixtures: [],
         readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
       });
 

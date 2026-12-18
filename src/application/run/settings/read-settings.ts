@@ -2,8 +2,7 @@ import {
   checkAddressTextOf,
   checkNamesOf,
 } from "../../../domain/language-layer/check-address-text.ts";
-import { createClauseChecks } from "../../../domain/language-layer/clause-checks.ts";
-import { createCheckEngines } from "../../../domain/language-layer/rule-content.ts";
+import { createRuleContent } from "../../../domain/language-layer/rule-content.ts";
 import type { Check, SymptomCatalogue } from "../../../domain/language-layer/symptom-catalogue.ts";
 import type { VersionTwoLoadFailure } from "../../../domain/report/load-failure.ts";
 import type { UpgradeNeeded } from "../../../domain/report/run-load-failure.ts";
@@ -21,7 +20,8 @@ import type {
 import {
   type CheckChoiceRefusal,
   type ChosenCheck,
-  namedCheckChoicesOf,
+  createNamedCheckChoices,
+  type NamedCheckChoices,
   type RuleSetCatalogue,
   sameRuleSet,
 } from "../../../domain/settings/check-choices.ts";
@@ -66,11 +66,14 @@ const ruleSetsListed = (request: {
 };
 
 const cataloguesHeld = (
-  request: SourcesRequest,
+  request: SourcesRequest & { readonly catalogue: SymptomCatalogue },
 ): Result<readonly RuleSetCatalogue[], VersionTwoLoadFailure> => {
   const held = everyOk({
     entries: ruleSetsListed(request),
     resolve: (ruleSet): Result<readonly RuleSetCatalogue[], VersionTwoLoadFailure> => {
+      if (ruleSet === TOOL_RULE_SET) {
+        return { outcome: "ok", value: [{ ruleSet, catalogue: request.catalogue }] };
+      }
       const ruleSetRoot = request.sources.ruleSetRoot({ ruleSet, ruleSets: request.file.ruleSets });
       if (ruleSetRoot.outcome === "failed") {
         return ruleSetRoot;
@@ -137,6 +140,7 @@ export type NamedSettingsReading = {
   readonly conventions: Conventions;
   readonly notes: readonly SettingsNote[];
   readonly available: readonly Check[];
+  readonly content: NamedCheckChoices["content"];
   readonly selection: {
     readonly selected: readonly SelectedCheck[];
     readonly notRun: readonly ChosenCheck[];
@@ -146,43 +150,16 @@ export type NamedSettingsReading = {
   };
 };
 
-export const mapSettingsToCatalogue = (request: {
+export const listRuleSetCatalogues = (request: {
   readonly catalogue: SymptomCatalogue;
-  readonly settings: NamedSettingsReading;
-}): SymptomCatalogue => {
-  const external = request.settings.externalCatalogues ?? [];
-  return external.length === 0
-    ? request.catalogue
-    : {
-        ...request.catalogue,
-        checks: [
-          ...request.catalogue.checks,
-          ...external.flatMap(({ catalogue }) => catalogue.checks),
-        ],
-        principles: [
-          ...request.catalogue.principles,
-          ...external.flatMap(({ catalogue }) => catalogue.principles),
-        ],
-        rules: [
-          ...request.catalogue.rules,
-          ...external.flatMap(({ catalogue }) => catalogue.rules),
-        ],
-        cases: [
-          ...request.catalogue.cases,
-          ...external.flatMap(({ catalogue }) => catalogue.cases),
-        ],
-        symptoms: [
-          ...request.catalogue.symptoms,
-          ...external.flatMap(({ catalogue }) => catalogue.symptoms),
-        ],
-        recipes: [
-          ...request.catalogue.recipes,
-          ...external.flatMap(({ catalogue }) => catalogue.recipes),
-        ],
-      };
-};
+  readonly settings: Pick<NamedSettingsReading, "externalCatalogues">;
+}): readonly RuleSetCatalogue[] => [
+  { ruleSet: TOOL_RULE_SET, catalogue: request.catalogue },
+  ...(request.settings.externalCatalogues ?? []),
+];
 
 type NamedSettingsRequest = {
+  readonly catalogue: SymptomCatalogue;
   readonly sources: SettingsSources;
   readonly readPiece: CheckPieceSource;
   readonly settingsFormat: Pick<SettingsFileFormat, "fileOf">;
@@ -249,6 +226,7 @@ const createSelectedCheck = (
           forms: piece.value.forms,
           conventions: piece.value.conventions,
           scope: piece.value.scope,
+          findingSpecificsFrom: piece.value.findingSpecificsFrom,
           checkSettings: settled.value.clauseSettings,
           edition: settled.value.edition,
         }),
@@ -280,22 +258,25 @@ const checkSharedAcrossRuleSetsOf = (request: {
 
 const bindNamedSettings = (
   request: SourcesRequest & {
+    readonly catalogue: SymptomCatalogue;
     readonly readPiece: CheckPieceSource;
     readonly path: string;
   },
 ): Result<Omit<NamedSettingsReading, "eslintProjectionKind" | "target">, SettingsFailure> => {
   const { file, path } = request;
-  const catalogues = cataloguesHeld({ sources: request.sources, file });
-  if (catalogues.outcome === "failed") return catalogues;
-  const shared = checkSharedAcrossRuleSetsOf({ catalogues: catalogues.value });
+  const held = cataloguesHeld({ sources: request.sources, file, catalogue: request.catalogue });
+  if (held.outcome === "failed") return held;
+  const externalCatalogues = held.value.filter(({ ruleSet }) => ruleSet !== TOOL_RULE_SET);
+  const catalogues = held.value;
+  const shared = checkSharedAcrossRuleSetsOf({ catalogues });
   if (shared !== undefined) {
     return { outcome: "failed", error: shared };
   }
-  const contents = catalogues.value.map(({ catalogue }) => catalogue);
-  const choices = namedCheckChoicesOf({
-    catalogues: catalogues.value,
-    engines: createCheckEngines({ catalogues: contents }),
-    clauseChecks: createClauseChecks({ catalogues: contents }),
+  const choices = createNamedCheckChoices({
+    catalogues,
+    content: createRuleContent({
+      catalogues: [{ ruleSet: TOOL_RULE_SET, catalogue: request.catalogue }, ...externalCatalogues],
+    }),
     checks: file.checks,
     checkSettings: file.checkSettings,
     forfeitureOverrides: file.forfeitureOverrides,
@@ -314,7 +295,6 @@ const bindNamedSettings = (
     })),
   });
   if (notes.outcome === "failed") return notes;
-  const externalCatalogues = catalogues.value.filter(({ ruleSet }) => ruleSet !== TOOL_RULE_SET);
   return {
     outcome: "ok",
     value: {
@@ -330,12 +310,14 @@ const bindNamedSettings = (
       conventions: file.conventions.conventions,
       notes: notes.value,
       available: choices.value.available,
+      content: choices.value.content,
       ...(externalCatalogues.length === 0 ? {} : { externalCatalogues }),
     },
   };
 };
 
 export const readNamedSettingsFile = (request: {
+  readonly catalogue: SymptomCatalogue;
   readonly sources: SettingsSources;
   readonly file: VersionTwoSettingsFile;
   readonly readPiece: CheckPieceSource;

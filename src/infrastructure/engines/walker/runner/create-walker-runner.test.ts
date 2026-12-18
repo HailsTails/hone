@@ -65,6 +65,7 @@ const RUN = {
   testFiles: { suffixes: ["test", "spec"], folders: [], integrationSuffixes: ["integration"] },
   layers: [],
   generated: [],
+  fixtures: [],
   uncheckedPaths: [],
   readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
 } satisfies Omit<
@@ -539,6 +540,7 @@ describe("createWalkerRunner run", () => {
       },
       layers: [],
       generated: [],
+      fixtures: [],
       readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
       bindings: [firstClause],
     });
@@ -641,6 +643,54 @@ describe("createWalkerRunner run", () => {
     expect(createCheck).toHaveBeenNthCalledWith(
       2,
       expect.not.objectContaining({ generated: expect.anything() }),
+    );
+  });
+
+  it("hands the run's declared fixture folders and unchecked files to a piece whose check reads fixtures, and none to one that does not", async () => {
+    const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
+    assert(roots.outcome === "ok");
+    const [repoRoot, installRoot] = roots.value;
+    const paths = everyOk({
+      entries: [ALPHA, "src/basket/testdata/order.ts"] as const,
+      resolve: createRepoPath,
+    });
+    assert(paths.outcome === "ok");
+    const [alpha, orderFixture] = paths.value;
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    const reading = {
+      ...clauseFor({ address: FIRST, module: "reading.ts", edition: firstEdition.value }),
+      conventions: ["fixtures"],
+    } satisfies CheckBinding;
+    const other = clauseFor({ address: SECOND, module: "other.ts", edition: firstEdition.value });
+    const createCheck = createSkippingCheck();
+
+    const report = await runnerWith({
+      fileText: fileTextOf({ read: vi.fn() }),
+      modules: modulesOf({ check: { createCheck } }),
+    }).run({
+      ...RUN,
+      repoRoot,
+      installRoot,
+      files: [alpha],
+      trackedPaths: [alpha],
+      uncheckedPaths: [orderFixture],
+      fixtures: ["testdata"],
+      bindings: [reading, other],
+    });
+
+    expect(report.outcome).toBe("ok");
+    expect(createCheck).toHaveBeenNthCalledWith(
+      1,
+      expect.objectContaining({
+        bindings: [reading],
+        fixtures: ["testdata"],
+        uncheckedFiles: [orderFixture],
+      }),
+    );
+    expect(createCheck).toHaveBeenNthCalledWith(
+      2,
+      expect.not.objectContaining({ fixtures: expect.anything() }),
     );
   });
 
@@ -1239,6 +1289,31 @@ describe("createWalkerRunner conform", () => {
     });
 
     expect(createCheck).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ layers }));
+  });
+
+  it("hands a case the default fixture folder names when its piece reads fixtures", async () => {
+    const configPath = createRepoPath(CONFIG);
+    assert(configPath.outcome === "ok");
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    const firstClause = clauseFor({
+      address: FIRST,
+      module: "shared.ts",
+      edition: firstEdition.value,
+    });
+    const createCheck = createSkippingCheck();
+
+    await runnerWith({
+      fileText: fileTextOf({ read: vi.fn() }),
+      modules: modulesOf({ check: { createCheck } }),
+    }).conform({
+      binding: { ...firstClause, conventions: ["fixtures"] },
+      cases: [{ name: "config", fileName: configPath.value, source: "{}", expectedLines: [] }],
+    });
+
+    expect(createCheck).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ fixtures: ["fixtures", "__fixtures__", "test-fixtures"] }),
+    );
   });
 
   it("prepares each case with the default test files, which count only .test files", async () => {

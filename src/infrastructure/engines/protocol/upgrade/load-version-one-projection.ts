@@ -54,7 +54,7 @@ type Methods = z.output<typeof projectionMethodsSchema>;
 
 type RunnerModulePorts = { readonly runnerModuleOf: RunnerModuleOf };
 
-const methodsOf = async (request: {
+const loadProjectionMethods = async (request: {
   readonly ports: RunnerModulePorts;
   readonly options: Parameters<VersionOneProjectionPortOf>[0];
 }): Promise<Result<Methods, RunnerFailure>> => {
@@ -66,7 +66,11 @@ const methodsOf = async (request: {
     path,
     mechanism: "eslint",
   });
-  if (loaded.outcome === "failed") return runnerInvalidOutput({ detail: loaded.error.detail });
+  if (loaded.outcome === "failed") {
+    return loaded.error.kind === "module-unloadable"
+      ? runnerInvalidOutput({ detail: loaded.error.detail })
+      : { outcome: "failed", error: loaded.error };
+  }
   const parsed = projectionModuleSchema.safeParse(loaded.value);
   if (!parsed.success) return runnerInvalidOutput({ detail: z.prettifyError(parsed.error) });
   const platform: VersionOneProjectionPlatform = { path, fileText, fileRemoval, moduleExtension };
@@ -96,7 +100,7 @@ export const versionOneProjectionPortOver =
   (ports: RunnerModulePorts): VersionOneProjectionPortOf =>
   (options) => {
     let loaded: Promise<Result<Methods, RunnerFailure>> | undefined;
-    const methods = () => (loaded ??= methodsOf({ ports, options }));
+    const methods = () => (loaded ??= loadProjectionMethods({ ports, options }));
     return {
       inspect: (input) =>
         projectionCall({ methods, method: "inspect", input, output: inspectionResult }),

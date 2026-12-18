@@ -197,6 +197,14 @@
       "check": "computed-value-in-a-test#test-body"
     },
     {
+      "name": "expected property value built from a template",
+      "fileName": "template.test.ts",
+      "source": "declare const row: { readonly label: string };\nconst count = 1;\nassert.propertyVal(row, \"label\", `row ${count}`);\n",
+      "expectedLines": [3],
+      "edition": "4",
+      "check": "computed-value-in-a-test#test-body"
+    },
+    {
       "name": "unit called inside expect",
       "fileName": "one-line.test.ts",
       "source": "declare const unit: (input: { readonly id: string }) => { readonly id: string };\nexpect(unit({ id: \"a\" })).toEqual({ id: \"a\" });\n",
@@ -245,6 +253,56 @@
       "expectedLines": [2],
       "edition": "4",
       "check": "call-inside-an-assertion#test-body"
+    },
+    {
+      "name": "a mocked double's calls passed to expect",
+      "fileName": "read-calls.test.ts",
+      "source": "declare const read: (path: string) => string;\nread(\"a\");\nexpect(vi.mocked(read).mock.calls).toEqual([[\"a\"]]);\n",
+      "expectedLines": [3],
+      "edition": "4",
+      "check": "call-inside-an-assertion#test-body"
+    },
+    {
+      "name": "an act straight above its assertion",
+      "fileName": "steps.test.ts",
+      "source": "declare const total: (lines: readonly number[]) => number;\nit(\"totals the lines\", () => {\n  const lines = [2, 3];\n\n  const sum = total(lines);\n  expect(sum).toBe(5);\n});\n",
+      "expectedLines": [6],
+      "check": "test-steps-run-together#test-body"
+    },
+    {
+      "name": "arrange and act in one paragraph",
+      "fileName": "steps.test.ts",
+      "source": "declare const total: (lines: readonly number[]) => number;\nit(\"totals the lines\", () => {\n  const lines = [2, 3];\n  const sum = total(lines);\n\n  expect(sum).toBe(5);\n});\n",
+      "expectedLines": [3],
+      "check": "test-steps-run-together#test-body"
+    },
+    {
+      "name": "an act after the first assertion",
+      "fileName": "steps.test.ts",
+      "source": "declare const total: (lines: readonly number[]) => number;\nit(\"totals twice\", () => {\n  const sum = total([2, 3]);\n\n  expect(sum).toBe(5);\n  const again = total([1]);\n  expect(again).toBe(1);\n});\n",
+      "expectedLines": [6],
+      "check": "test-steps-run-together#test-body"
+    },
+    {
+      "name": "a path built twice",
+      "fileName": "built.test.ts",
+      "source": "declare const createPath: (text: string) => string;\ndeclare const join: (first: string, second: string) => string;\nit(\"joins a path to itself\", () => {\n  const joined = join(createPath(\"src/a.ts\"), createPath(\"src/a.ts\"));\n\n  expect(joined).toBe(\"src/a.tssrc/a.ts\");\n});\n",
+      "expectedLines": [4],
+      "check": "value-built-twice#test-body"
+    },
+    {
+      "name": "a module constant one test reads",
+      "fileName": "constant.test.ts",
+      "source": "declare const total: (lines: readonly number[]) => number;\nconst LINES = [2, 3];\n\nit(\"totals the lines\", () => {\n  const sum = total(LINES);\n\n  expect(sum).toBe(5);\n});\n",
+      "expectedLines": [2],
+      "check": "value-outside-its-test#test-body"
+    },
+    {
+      "name": "part of an order asserted",
+      "fileName": "partial.test.ts",
+      "source": "declare const createOrder: (lines: readonly number[]) => { readonly total: number; readonly lines: readonly number[] };\nit(\"totals the order\", () => {\n  const order = createOrder([2, 3]);\n\n  expect(order).toMatchObject({ total: 5 });\n});\n",
+      "expectedLines": [5],
+      "check": "part-of-a-value-asserted#test-body"
     }
   ],
   "allow": [
@@ -343,6 +401,14 @@
       "check": "computed-value-in-a-test#test-body"
     },
     {
+      "name": "expected property value from a template before the fourth edition",
+      "fileName": "template.test.ts",
+      "source": "declare const row: { readonly label: string };\nconst count = 1;\nassert.propertyVal(row, \"label\", `row ${count}`);\nassert.propertyVal(row, `la${\"bel\"}`, \"row 1\");\n",
+      "expectedLines": [],
+      "edition": "3",
+      "check": "computed-value-in-a-test#test-body"
+    },
+    {
       "name": "call passed to expect inside a waitFor callback",
       "fileName": "wait-for-shape.test.ts",
       "source": "declare const screen: { readonly getByText: (text: string) => HTMLElement };\ndeclare const waitFor: (check: () => void) => Promise<void>;\nawait waitFor(() => expect(screen.getByText(\"x\")).toBeVisible());\n",
@@ -385,6 +451,62 @@
       "expectedLines": [],
       "edition": "3",
       "check": "call-inside-an-assertion#test-body"
+    },
+    {
+      "name": "arrange, act and assertion each their own paragraph",
+      "fileName": "steps.test.ts",
+      "source": "declare const total: (lines: readonly number[]) => number;\nit(\"totals the lines\", () => {\n  const lines = [2, 3];\n\n  const sum = total(lines);\n\n  expect(sum).toBe(5);\n});\n",
+      "expectedLines": [],
+      "check": "test-steps-run-together#test-body"
+    },
+    {
+      "name": "two acts that read nothing of each other",
+      "fileName": "steps.test.ts",
+      "source": "declare const total: (lines: readonly number[]) => number;\nit(\"totals each order\", () => {\n  const first = total([2, 3]);\n  const second = total([1]);\n\n  expect([first, second]).toEqual([5, 1]);\n});\n",
+      "expectedLines": [],
+      "check": "test-steps-run-together#test-body"
+    },
+    {
+      "name": "an assert that narrows straight above the expect",
+      "fileName": "steps.test.ts",
+      "source": "declare const total: (lines: readonly number[]) => number;\nit(\"totals the lines\", () => {\n  const sum = total([2]);\n\n  assert(sum > 0);\n  expect(sum).toBe(2);\n});\n",
+      "expectedLines": [],
+      "check": "test-steps-run-together#test-body"
+    },
+    {
+      "name": "expect.assertions counted as a step",
+      "fileName": "steps.test.ts",
+      "source": "declare const total: (lines: readonly number[]) => number;\nit(\"totals the lines\", () => {\n  expect.assertions(1);\n\n  const sum = total([2, 3]);\n\n  expect(sum).toBe(5);\n});\n",
+      "expectedLines": [],
+      "check": "test-steps-run-together#test-body"
+    },
+    {
+      "name": "a path built once and passed twice",
+      "fileName": "built.test.ts",
+      "source": "declare const createPath: (text: string) => string;\ndeclare const join: (first: string, second: string) => string;\nit(\"joins a path to itself\", () => {\n  const path = createPath(\"src/a.ts\");\n\n  const joined = join(path, path);\n\n  expect(joined).toBe(\"src/a.tssrc/a.ts\");\n});\n",
+      "expectedLines": [],
+      "check": "value-built-twice#test-body"
+    },
+    {
+      "name": "a double set up to answer twice",
+      "fileName": "built.test.ts",
+      "source": "declare const kindOf: { readonly mockReturnValueOnce: (kind: string) => void };\ndeclare const readKinds: () => readonly string[];\nit(\"reads the kind twice\", () => {\n  kindOf.mockReturnValueOnce(\"absent\");\n  kindOf.mockReturnValueOnce(\"absent\");\n\n  const kinds = readKinds();\n\n  expect(kinds).toEqual([\"absent\", \"absent\"]);\n});\n",
+      "expectedLines": [],
+      "check": "value-built-twice#test-body"
+    },
+    {
+      "name": "a module constant two tests read",
+      "fileName": "constant.test.ts",
+      "source": "declare const total: (lines: readonly number[]) => number;\nconst LINES = [2, 3];\n\nit(\"totals the lines\", () => {\n  const sum = total(LINES);\n\n  expect(sum).toBe(5);\n});\n\nit(\"totals the lines again\", () => {\n  const again = total(LINES);\n\n  expect(again).toBe(5);\n});\n",
+      "expectedLines": [],
+      "check": "value-outside-its-test#test-body"
+    },
+    {
+      "name": "the whole order asserted",
+      "fileName": "partial.test.ts",
+      "source": "declare const createOrder: (lines: readonly number[]) => { readonly total: number; readonly lines: readonly number[] };\nit(\"totals the order\", () => {\n  const order = createOrder([2, 3]);\n\n  expect(order).toEqual({ total: 5, lines: [2, 3] });\n});\n",
+      "expectedLines": [],
+      "check": "part-of-a-value-asserted#test-body"
     }
   ]
 }

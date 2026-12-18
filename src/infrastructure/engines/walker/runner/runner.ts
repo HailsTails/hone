@@ -1,5 +1,4 @@
 import { moduleExtensionOf } from "../../../../application/ports/host/module-extension.ts";
-import type { ReadImportSpecifierSites } from "../../../../application/ports/syntax/import-specifier-sites.ts";
 import type { Result } from "../../../../domain/result.ts";
 import type { RunnerFailure } from "../../../../domain/runner/runner-failure.ts";
 import { mapEntryToInstallRoot } from "../../../command-line/installation/install-root.ts";
@@ -15,7 +14,10 @@ import type {
 import { toolchainBoundNamedChecksRunner } from "../../protocol/toolchain/toolchain-bound-runner.ts";
 import { mapRootResolutionToToolchainLoad } from "../../protocol/toolchain/toolchain-load.ts";
 import { createWalkerRunner } from "./create-walker-runner.ts";
-import { createImportSpecifierSites } from "./import-specifier-sites.ts";
+import {
+  createImportSpecifierSites,
+  type ParseImportSpecifierSites,
+} from "./import-specifier-sites.ts";
 import { createLandingDirectivesReader } from "./pieces/landing-type-directives.ts";
 import { defaultTypeScriptPeers, loadParsePort } from "./toolchain/typescript-toolchain.ts";
 
@@ -51,7 +53,7 @@ export const namedChecksRunner = toolchainBoundNamedChecksRunner({
 });
 
 export const loadImportSpecifierSites = (): Promise<
-  Result<ReadImportSpecifierSites, RunnerFailure>
+  Result<ParseImportSpecifierSites, RunnerFailure>
 > =>
   parsePort.then((parse) =>
     parse.outcome === "failed"

@@ -2,18 +2,18 @@ import { assert, describe, expect, it } from "vitest";
 
 import type { AttributedCheckException, CheckFinding } from "../../domain/finding/governance.ts";
 import { createCheckEngines, createRuleContent } from "../../domain/language-layer/rule-content.ts";
-import type {
-  Case,
-  Check,
-  Engine,
-  Pointed,
-  Principle,
-  Recipe,
-  Rule,
-  Symptom,
-  SymptomCatalogue,
-  AuthorisedLocationKind,
-  UnboundRecordKind,
+import {
+  type AuthorisedLocationKind,
+  type Case,
+  type Check,
+  type Engine,
+  type Pointed,
+  type Principle,
+  type Recipe,
+  type Rule,
+  type Symptom,
+  type SymptomCatalogue,
+  type UnboundRecordKind,
 } from "../../domain/language-layer/symptom-catalogue.ts";
 import { createFindingCounts } from "../../domain/records/answering/finding-counts.ts";
 import type {
@@ -28,9 +28,7 @@ import { createCommit } from "../../domain/repository/commit.ts";
 import type { RepoPath } from "../../domain/repository/repo-path-types.ts";
 import { createRepoPath } from "../../domain/repository/repo-path.ts";
 import { TOOL_RULE_SET } from "../../domain/rule-set/clause-address.ts";
-import { clauseIdOf } from "../../domain/rule-set/clause-id-of.ts";
 import { createEdition } from "../../domain/rule-set/create-edition.ts";
-import { disciplineIdOf } from "../../domain/rule-set/discipline-id-of.ts";
 import type { Edition } from "../../domain/rule-set/edition-types.ts";
 import { everyOk } from "../../domain/settings/every-ok.ts";
 import type { VersionTwoReportOutput } from "../../domain/settings/report-output.ts";
@@ -302,29 +300,10 @@ const CLAIMED_TYPE: Symptom = {
   ],
 };
 
-const CLOCK_SOURCES = {
-  ruleSet: TOOL_RULE_SET,
-  discipline: disciplineIdOf("CD-17"),
-  clause: clauseIdOf("clock-sources"),
-};
-
-const TEST_BODY_LOGIC = {
-  ruleSet: TOOL_RULE_SET,
-  discipline: disciplineIdOf("CD-27"),
-  clause: clauseIdOf("test-body-logic"),
-};
-
-const CAST_EXPRESSIONS = {
-  ruleSet: TOOL_RULE_SET,
-  discipline: disciplineIdOf("CD-2"),
-  clause: clauseIdOf("cast-expressions"),
-};
-
 const CLOCK_CHECK: Check = {
   name: "clock-sources",
   symptom: { ruleSet: TOOL_RULE_SET, name: "date-used-directly" },
   page: "date-used-directly/clock-sources.md",
-  clause: CLOCK_SOURCES,
   engines: [WALKER],
   forms: [],
   findingSpecifics: [],
@@ -334,7 +313,6 @@ const TEST_BODY_CHECK: Check = {
   name: "test-body",
   symptom: { ruleSet: TOOL_RULE_SET, name: "branch-in-a-test" },
   page: "branch-in-a-test/test-body.md",
-  clause: TEST_BODY_LOGIC,
   engines: [WALKER],
   forms: ["branching-with-if"],
   findingSpecifics: [],
@@ -344,7 +322,6 @@ const CAST_CHECK: Check = {
   name: "cast-expressions",
   symptom: { ruleSet: TOOL_RULE_SET, name: "claimed-type" },
   page: "claimed-type/cast-expressions.md",
-  clause: CAST_EXPRESSIONS,
   engines: [ESLINT_ENGINE],
   forms: [],
   findingSpecifics: [],
@@ -363,31 +340,7 @@ const REPORT_CATALOGUE: SymptomCatalogue = {
   recipes: [WORLD_VALUES_THROUGH_A_PORT, ASSERT_TO_NARROW, IT_EACH_OVER_TYPED_ROWS],
   recordKinds: [AUTHORISED_LOCATION_KIND, DEBT_KIND],
   symptoms: [DATE_USED_DIRECTLY, BRANCH_IN_A_TEST, CLAIMED_TYPE],
-  clauses: [
-    {
-      clause: CLOCK_SOURCES,
-      sight: {
-        kind: "one-symptom",
-        symptom: { ruleSet: TOOL_RULE_SET, name: "date-used-directly" },
-      },
-    },
-    {
-      clause: TEST_BODY_LOGIC,
-      sight: {
-        kind: "symptom-by-form",
-        forms: [
-          {
-            form: "branching-with-if",
-            symptom: { ruleSet: TOOL_RULE_SET, name: "branch-in-a-test" },
-          },
-        ],
-      },
-    },
-    {
-      clause: CAST_EXPRESSIONS,
-      sight: { kind: "one-symptom", symptom: { ruleSet: TOOL_RULE_SET, name: "claimed-type" } },
-    },
-  ],
+  reviewOnlyChecks: [],
   checks: [CLOCK_CHECK, TEST_BODY_CHECK, CAST_CHECK],
   namedBans: [{ outsideDependency: "lodash" }],
 };
@@ -476,6 +429,7 @@ const EMPTY_REPORT: RunReport = {
   judged: "touched-debt",
   "nested-repositories": [],
   excluded: [],
+  fixtures: [],
   "not-adopted": [],
   "not-run": [],
   editions: [],
@@ -504,15 +458,19 @@ const EMPTY_REPORT: RunReport = {
 
 const TEXT_SECTIONS = {
   judged: "touched-debt",
-  "not-adopted": [CAST_CHECK],
-  "not-run": [TEST_BODY_CHECK],
-  available: [CLOCK_CHECK],
+  "not-adopted": [
+    { name: "cast-expressions", symptom: { ruleSet: TOOL_RULE_SET, name: "claimed-type" } },
+  ],
+  "not-run": [{ name: "test-body", symptom: { ruleSet: TOOL_RULE_SET, name: "branch-in-a-test" } }],
+  available: [
+    { name: "clock-sources", symptom: { ruleSet: TOOL_RULE_SET, name: "date-used-directly" } },
+  ],
   debtCounts: [],
   debtFindingCounts: createFindingCounts({ findings: [] }),
   unmeasured: [{ kind: "forfeiture-unmeasured", base: { state: "not-given" } }],
   assessment: [{ concern: "forfeiture", assessedBy: "elsewhere", debts: 2 }],
   "settings-notes": [{ kind: "declared-not-read", key: "layers" }],
-  symptoms: [DATE_USED_DIRECTLY],
+  symptoms: [{ ruleSet: TOOL_RULE_SET, name: "date-used-directly" }],
 } satisfies Partial<RunReport>;
 
 const createEverySection = (request: {
@@ -538,10 +496,22 @@ const createEverySection = (request: {
     ...TEXT_SECTIONS,
     "nested-repositories": [request.nested],
     excluded: [request.excluded],
+    fixtures: [],
     editions: [
-      { check: CLOCK_CHECK, engine: WALKER, edition: request.edition, latest: request.latest },
+      {
+        check: CLOCK_CHECK,
+        engine: WALKER,
+        edition: request.edition,
+        latest: request.latest,
+      },
     ],
-    forfeitures: [{ check: CLOCK_CHECK, forfeiture: "no-new-findings", standing: "applied" }],
+    forfeitures: [
+      {
+        check: CLOCK_CHECK,
+        forfeiture: "no-new-findings",
+        standing: "applied",
+      },
+    ],
     findings: [{ ...CLOCK_FINDING, file: request.order }],
     answered: [{ finding: { ...CAST_FINDING, file: request.webhook }, by: [notedLocation] }],
     held: [{ exception: { ...HELD_DISABLE, file: request.webhook }, by: [notedLocation] }],
@@ -566,7 +536,10 @@ const createEverySection = (request: {
       },
     ],
     "record-notes": [
-      { place: notedLocation.place, note: NOTED_LOCATION_RECORD.holding.owing.note },
+      {
+        place: notedLocation.place,
+        note: NOTED_LOCATION_RECORD.holding.owing.note,
+      },
     ],
     carried: [
       {
@@ -578,42 +551,11 @@ const createEverySection = (request: {
   };
 };
 
-const NOTE = 'note: gives-a-value-its-type does not owe "written-out-answers"';
-
-const LINES = {
-  excluded: "dist",
-  notAdopted: "claimed-type#cast-expressions",
-  notRun: "branch-in-a-test#test-body adopted, engine not run: enforced by review",
-  editions: "date-used-directly#clock-sources walker edition 1 of 2",
-  forfeitures: "date-used-directly#clock-sources forfeiture no-new-findings",
-  findings: `date-used-directly#clock-sources walker src/orders/charge-order.ts:14:0 clock.now() symptom: date-used-directly (node_modules/@hailstails/hone/rules/typescript/symptoms/date-used-directly.md) may indicate: ports-declared-inside, written-out-answers, doer-or-orchestrator correct uses: authorised-location (correct use) on the clock adapter`,
-  answered: `claimed-type#cast-expressions eslint src/adapters/stripe-webhook.ts:4:9 body as Event answered by authorised-location ${NOTE}`,
-  held: `claimed-type#cast-expressions eslint inline-disable src/adapters/stripe-webhook.ts:8 // eslint-disable-next-line @typescript-eslint/consistent-type-assertions held by authorised-location ${NOTE}`,
-  available: "date-used-directly#clock-sources",
-  stale: `claimed-type#cast-expressions authorised-location src/adapters/stripe-webhook.ts ${NOTE}; nothing it holds is found: run ${PRUNE_COMMAND} to remove it`,
-  unjudged:
-    "claimed-type#cast-expressions file-not-measured: hone-records/authorised-locations/claimed-type.json records[0]",
-  forfeited: `claimed-type debt src/adapters/stripe-webhook.ts; this change touched its file, so it no longer answers: fix what it held, then run ${PRUNE_COMMAND} to remove it`,
-  unrecorded: "claimed-type#cast-expressions eslint ignore src/adapters/stripe-webhook.ts",
-  misnamed:
-    "src/adapters/stripe-webhook.ts:3 version-1-id hone/no-class-authoring write hone/authored-class-or-this#class-keyword // eslint-disable-next-line hone/no-class-authoring",
-  paid: `claimed-type debt src/adapters/stripe-webhook.ts answered by authorised-location ${NOTE}; run ${PRUNE_COMMAND} to remove the paid debt`,
-  refused:
-    "hone-records/authorised-locations/claimed-type.json records[1] carried-changed-since-base",
-  unmeasured:
-    'forfeiture-unmeasured no-base-revision: no base was given, so debt cannot be checked for forfeiture; pass --target with the branch this change lands on, such as origin/main, or set target in hone.config.json, or leave forfeiture to another run with "forfeiture": "elsewhere" in hone.config.json or --forfeiture elsewhere',
-  projectionProblems: `eslint out-of-date: hone.eslint.mjs differs from what hone project writes now; run ${PROJECT_COMMAND} and commit every file it writes`,
-  assessment: "forfeiture elsewhere: 2 debt records not checked for forfeiture in this run",
-  notes: "layers is declared; no check reads it yet",
-  recordNotes:
-    'hone-records/authorised-locations/claimed-type.json records[0] owes-not-owed: gives-a-value-its-type does not owe "written-out-answers"',
-  carried: "hone-records/authorised-locations/claimed-type.json records[2] established lacks case",
-  symptoms: `date-used-directly: Date used directly. May indicate: needs the current time, a random value, a new id or an outside ordering → Ports declared inside, Written-out answers; does one job → Doer or orchestrator. The breach usually sits in the unit that should be passed the time, often a doer doing two jobs. Recipe: World values through a port. Read node_modules/@hailstails/hone/rules/typescript/symptoms/date-used-directly.md`,
-};
-
-const CONTENT = {
-  ...createRuleContent({ catalogues: [{ ruleSet: TOOL_RULE_SET, catalogue: REPORT_CATALOGUE }] }),
-  ...createCheckEngines({
+const REPORT_CONTENT = {
+  content: createRuleContent({
+    catalogues: [{ ruleSet: TOOL_RULE_SET, catalogue: REPORT_CATALOGUE }],
+  }),
+  engines: createCheckEngines({
     catalogues: [
       {
         checks: [
@@ -632,31 +574,31 @@ const renderReport = (request: {
 }): string =>
   renderRunReportText({
     ...request,
-    catalogue: REPORT_CATALOGUE,
-    content: CONTENT,
+    ...REPORT_CONTENT,
     showPage: ({ target }) => target,
     projectCommand: PROJECT_COMMAND,
     pruneCommand: PRUNE_COMMAND,
     base: { measured: "no", base: { state: "not-given" } },
   });
 
+const REPORT_PATHS = [
+  ORDER_FILE,
+  WEBHOOK_FILE,
+  AUTHORISED_FILE,
+  DEBT_FILE,
+  PROJECTION_FILE,
+  "packages/web",
+  "dist",
+] as const;
+
 describe("mapRunReportToFailingLines", () => {
   it("gives each failing section's heading and lines, in report order, and nothing of the rest", () => {
     const editions = everyOk({ entries: ["1", "2"] as const, resolve: createEdition });
     assert(editions.outcome === "ok");
     const [first, second] = editions.value;
-    const files = everyOk({
-      entries: [ORDER_FILE, WEBHOOK_FILE, AUTHORISED_FILE, DEBT_FILE, PROJECTION_FILE] as const,
-      resolve: createRepoPath,
-    });
-    assert(files.outcome === "ok");
-    const [order, webhook, authorised, debtFile, projection] = files.value;
-    const folders = everyOk({
-      entries: ["packages/web", "dist"] as const,
-      resolve: createRepoPath,
-    });
-    assert(folders.outcome === "ok");
-    const [nested, excluded] = folders.value;
+    const paths = everyOk({ entries: REPORT_PATHS, resolve: createRepoPath });
+    assert(paths.outcome === "ok");
+    const [order, webhook, authorised, debtFile, projection, nested, excluded] = paths.value;
     const report = createEverySection({
       edition: first,
       latest: second,
@@ -671,8 +613,7 @@ describe("mapRunReportToFailingLines", () => {
 
     const lines = mapRunReportToFailingLines({
       report,
-      catalogue: REPORT_CATALOGUE,
-      content: CONTENT,
+      ...REPORT_CONTENT,
       showPage: ({ target }) => target,
       projectCommand: PROJECT_COMMAND,
       pruneCommand: PRUNE_COMMAND,
@@ -680,25 +621,26 @@ describe("mapRunReportToFailingLines", () => {
 
     expect(lines).toEqual([
       "findings (1)",
-      LINES.findings,
+      "date-used-directly#clock-sources walker src/orders/charge-order.ts:14:0 clock.now() symptom: date-used-directly (node_modules/@hailstails/hone/rules/typescript/symptoms/date-used-directly.md) may indicate: ports-declared-inside, written-out-answers, doer-or-orchestrator correct uses: authorised-location (correct use) on the clock adapter",
       "stale (1)",
-      LINES.stale,
+      'claimed-type#cast-expressions authorised-location src/adapters/stripe-webhook.ts note: gives-a-value-its-type does not owe "written-out-answers"; nothing it holds is found: run node /work/shop/node_modules/@hailstails/hone/src/hone.js prune-debt --repo /work/shop to remove it',
       "forfeited (1)",
-      LINES.forfeited,
+      "claimed-type debt src/adapters/stripe-webhook.ts; this change touched its file, so it no longer answers: fix what it held, then run node /work/shop/node_modules/@hailstails/hone/src/hone.js prune-debt --repo /work/shop to remove it",
       "unrecorded (1)",
-      LINES.unrecorded,
+      "claimed-type#cast-expressions eslint ignore src/adapters/stripe-webhook.ts",
       "misnamed (1)",
-      LINES.misnamed,
+      "src/adapters/stripe-webhook.ts:3 version-1-id hone/no-class-authoring write hone/authored-class-or-this#class-keyword // eslint-disable-next-line hone/no-class-authoring",
       "refused (1)",
-      LINES.refused,
+      "hone-records/authorised-locations/claimed-type.json records[1] carried-changed-since-base",
       "unmeasured (1)",
-      LINES.unmeasured,
+      'forfeiture-unmeasured no-base-revision: no base was given, so debt cannot be checked for forfeiture; pass --target with the branch this change lands on, such as origin/main, or set target in hone.config.json, or leave forfeiture to another run with "forfeiture": "elsewhere" in hone.config.json or --forfeiture elsewhere',
       "projection-problems (1)",
-      LINES.projectionProblems,
+      "eslint out-of-date: hone.eslint.mjs differs from what hone project writes now; run node /work/shop/node_modules/@hailstails/hone/src/hone.js project --repo /work/shop and commit every file it writes",
     ]);
   });
 
   it("gives no lines for a run that passes", () => {
+    const { content, engines } = REPORT_CONTENT;
     const files = everyOk({
       entries: [WEBHOOK_FILE, AUTHORISED_FILE, DEBT_FILE] as const,
       resolve: createRepoPath,
@@ -717,8 +659,8 @@ describe("mapRunReportToFailingLines", () => {
 
     const lines = mapRunReportToFailingLines({
       report,
-      catalogue: REPORT_CATALOGUE,
-      content: CONTENT,
+      content,
+      engines,
       showPage: ({ target }) => target,
       projectCommand: PROJECT_COMMAND,
       pruneCommand: PRUNE_COMMAND,
@@ -730,7 +672,10 @@ describe("mapRunReportToFailingLines", () => {
 
 describe("renderRunReportText", () => {
   it("prints only the verdict for a run with nothing to report", () => {
-    const text = renderReport({ report: EMPTY_REPORT, output: "full" });
+    const text = renderReport({
+      report: EMPTY_REPORT,
+      output: "full",
+    });
 
     expect(text).toBe("verdict: pass\n");
   });
@@ -738,13 +683,15 @@ describe("renderRunReportText", () => {
   it.each(["full", "actionable", "counts", "verdict-only"] as const)(
     "heads the %s output with the branch point the run measured from",
     (output) => {
+      const { content, engines } = REPORT_CONTENT;
+
       const baseCommit = createCommit("ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e");
       assert(baseCommit.outcome === "ok");
       const text = renderRunReportText({
         report: EMPTY_REPORT,
         output,
-        catalogue: REPORT_CATALOGUE,
-        content: CONTENT,
+        content,
+        engines,
         showPage: ({ target }) => target,
         projectCommand: PROJECT_COMMAND,
         pruneCommand: PRUNE_COMMAND,
@@ -786,18 +733,9 @@ describe("renderRunReportText", () => {
     const editions = everyOk({ entries: ["1", "2"] as const, resolve: createEdition });
     assert(editions.outcome === "ok");
     const [first, second] = editions.value;
-    const files = everyOk({
-      entries: [ORDER_FILE, WEBHOOK_FILE, AUTHORISED_FILE, DEBT_FILE, PROJECTION_FILE] as const,
-      resolve: createRepoPath,
-    });
-    assert(files.outcome === "ok");
-    const [order, webhook, authorised, debtFile, projection] = files.value;
-    const folders = everyOk({
-      entries: ["packages/web", "dist"] as const,
-      resolve: createRepoPath,
-    });
-    assert(folders.outcome === "ok");
-    const [nested, excluded] = folders.value;
+    const paths = everyOk({ entries: REPORT_PATHS, resolve: createRepoPath });
+    assert(paths.outcome === "ok");
+    const [order, webhook, authorised, debtFile, projection, nested, excluded] = paths.value;
     const report = createEverySection({
       edition: first,
       latest: second,
@@ -841,7 +779,10 @@ describe("renderRunReportText", () => {
       symptoms: TEXT_SECTIONS.symptoms,
     } satisfies RunReport;
 
-    const text = renderReport({ report, output: "verdict-only" });
+    const text = renderReport({
+      report,
+      output: "verdict-only",
+    });
 
     expect(text).toBe("verdict: pass\n");
   });
@@ -859,7 +800,10 @@ describe("renderRunReportText", () => {
       ],
     } satisfies RunReport;
 
-    const text = renderReport({ report, output: "full" });
+    const text = renderReport({
+      report,
+      output: "full",
+    });
 
     expect(text).toBe(
       'record-notes (1)\nhone-records/authorised-locations/claimed-type.json records[0] owes-not-owed: gives-a-value-its-type does not owe "written-out-answers"\nverdict: pass\n',
@@ -883,7 +827,10 @@ describe("renderRunReportText", () => {
     };
     const report = { ...EMPTY_REPORT, paid: [{ debt, answeredBy: [notedLocation] }] };
 
-    const text = renderReport({ report, output: "actionable" });
+    const text = renderReport({
+      report,
+      output: "actionable",
+    });
 
     expect(text).toBe(
       'paid (1)\nclaimed-type debt src/adapters/stripe-webhook.ts answered by authorised-location note: gives-a-value-its-type does not owe "written-out-answers"; run node /work/shop/node_modules/@hailstails/hone/src/hone.js prune-debt --repo /work/shop to remove the paid debt\nverdict: pass\n',
@@ -898,6 +845,42 @@ describe("renderRunReportText", () => {
 
     expect(text).toBe("verdict: pass (partial assessment)\n");
   });
+
+  it.each([
+    {
+      output: "full",
+      expected:
+        "excluded (1)\ndist\nfixtures (215)\ntests/fixtures 212\nsrc/basket/__fixtures__ 3\nverdict: pass\n",
+    },
+    {
+      output: "counts",
+      expected: "excluded (1) informational\nfixtures (215) informational\nverdict: pass\n",
+    },
+  ] as const)(
+    "counts the files the fixture folders hold in a line of their own, after the excluded paths, with a line per folder as $output output",
+    ({ output, expected }) => {
+      const paths = everyOk({
+        entries: ["dist", "tests/fixtures", "src/basket/__fixtures__"] as const,
+        resolve: createRepoPath,
+      });
+      assert(paths.outcome === "ok");
+      const [dist, testsFixtures, basketFixtures] = paths.value;
+
+      const text = renderReport({
+        report: {
+          ...EMPTY_REPORT,
+          excluded: [dist],
+          fixtures: [
+            { folder: testsFixtures, files: 212 },
+            { folder: basketFixtures, files: 3 },
+          ],
+        },
+        output,
+      });
+
+      expect(text).toBe(expected);
+    },
+  );
 
   it("fails a run whose only entry is an exclude entry matching no tracked file, and says how to remove it", () => {
     const dist = createRepoPath("dist");
@@ -934,10 +917,55 @@ describe("renderRunReportText", () => {
       ],
     };
 
-    const text = renderReport({ report, output: "full" });
+    const text = renderReport({
+      report,
+      output: "full",
+    });
 
     expect(text).toBe(
       'stale (1)\nclaimed-type#cast-expressions authorised-location src/adapters/stripe-webhook.ts note: gives-a-value-its-type does not owe "written-out-answers"; its findings report target-type, which it does not bind: authorise each one it should answer, then run node /work/shop/node_modules/@hailstails/hone/src/hone.js prune-debt --repo /work/shop to remove it\nverdict: fail\n',
+    );
+  });
+
+  it("fails a run whose only entry is an authorised location binding a target its check's edition does not report, and names the edition that does", () => {
+    const files = everyOk({
+      entries: [WEBHOOK_FILE, AUTHORISED_FILE] as const,
+      resolve: createRepoPath,
+    });
+    assert(files.outcome === "ok");
+    const [webhook, authorised] = files.value;
+    const secondEdition = createEdition("2");
+    assert(secondEdition.outcome === "ok");
+    const notedLocation: PlacedRecord = {
+      place: { file: authorised, index: 0 },
+      record: { ...NOTED_LOCATION_RECORD, file: webhook },
+    };
+    const report = {
+      ...EMPTY_REPORT,
+      stale: [
+        {
+          kind: "unreported-binding" as const,
+          unreported: {
+            placed: notedLocation,
+            unreported: [
+              {
+                specific: "target-type" as const,
+                check: "claimed-type#unlisted-cast-site" as const,
+                from: secondEdition.value,
+              },
+            ],
+          },
+        },
+      ],
+    };
+
+    const text = renderReport({
+      report,
+      output: "full",
+    });
+
+    expect(text).toBe(
+      'stale (1)\nclaimed-type#cast-expressions authorised-location src/adapters/stripe-webhook.ts note: gives-a-value-its-type does not owe "written-out-answers"; it binds target-type, which claimed-type#unlisted-cast-site reports from edition 2: set its edition to 2 or later in checkSettings\nverdict: fail\n',
     );
   });
 
@@ -954,7 +982,10 @@ describe("renderRunReportText", () => {
       ],
     } satisfies RunReport;
 
-    const text = renderReport({ report, output: "verdict-only" });
+    const text = renderReport({
+      report,
+      output: "verdict-only",
+    });
 
     expect(text).toBe("verdict: fail\n");
   });
@@ -962,6 +993,7 @@ describe("renderRunReportText", () => {
 
 describe("renderRunSectionsText", () => {
   it("prints every non-empty section in order without a verdict line", () => {
+    const { content, engines } = REPORT_CONTENT;
     const files = everyOk({
       entries: [ORDER_FILE, AUTHORISED_FILE] as const,
       resolve: createRepoPath,
@@ -981,8 +1013,8 @@ describe("renderRunSectionsText", () => {
         ],
       },
       output: "full",
-      catalogue: REPORT_CATALOGUE,
-      content: CONTENT,
+      content,
+      engines,
       showPage: ({ target }) => target,
       projectCommand: PROJECT_COMMAND,
       pruneCommand: PRUNE_COMMAND,
@@ -994,17 +1026,39 @@ describe("renderRunSectionsText", () => {
   });
 
   it("prints nothing for a run with nothing to report", () => {
+    const { content, engines } = REPORT_CONTENT;
+
     const text = renderRunSectionsText({
       report: EMPTY_REPORT,
       output: "full",
-      catalogue: REPORT_CATALOGUE,
-      content: CONTENT,
+      content,
+      engines,
       showPage: ({ target }) => target,
       projectCommand: PROJECT_COMMAND,
       pruneCommand: PRUNE_COMMAND,
     });
 
     expect(text).toBe("");
+  });
+
+  it("prints a symptom the content holds in full, and one it does not hold by its name", () => {
+    const { content, engines } = REPORT_CONTENT;
+    const held = { ruleSet: TOOL_RULE_SET, name: "date-used-directly" };
+    const unheld = { ruleSet: TOOL_RULE_SET, name: "unheld-symptom" };
+
+    const text = renderRunSectionsText({
+      report: { ...EMPTY_REPORT, symptoms: [held, unheld] },
+      output: "full",
+      content,
+      engines,
+      showPage: ({ target }) => target,
+      projectCommand: PROJECT_COMMAND,
+      pruneCommand: PRUNE_COMMAND,
+    });
+
+    expect(text).toBe(
+      "symptoms (2)\ndate-used-directly: Date used directly. May indicate: needs the current time, a random value, a new id or an outside ordering → Ports declared inside, Written-out answers; does one job → Doer or orchestrator. The breach usually sits in the unit that should be passed the time, often a doer doing two jobs. Recipe: World values through a port. Read node_modules/@hailstails/hone/rules/typescript/symptoms/date-used-directly.md\nunheld-symptom\n",
+    );
   });
 });
 
@@ -1050,7 +1104,10 @@ it("names the check, the changed files holding its findings, both totals and the
     },
   };
 
-  const text = renderReport({ report, output: "actionable" });
+  const text = renderReport({
+    report,
+    output: "actionable",
+  });
 
   expect(text).toContain("claimed-type#cast-expressions");
   expect(text).toContain("src/cart.ts, src/basket.ts");
@@ -1080,7 +1137,10 @@ it("names a changed debt count beside the findings the run answers with it", () 
     },
   };
 
-  const text = renderReport({ report, output: "actionable" });
+  const text = renderReport({
+    report,
+    output: "actionable",
+  });
 
   expect(text).toContain("src/cart.ts claimed-type#cast-expressions: debt count 3");
   expect(text).toContain("the 2 findings this run answers");
@@ -1125,7 +1185,10 @@ it.each([
       },
     };
 
-    const text = renderReport({ report, output: "actionable" });
+    const text = renderReport({
+      report,
+      output: "actionable",
+    });
 
     expect(text).toContain(expected);
   },
@@ -1153,7 +1216,10 @@ it("names record-debt as the remedy for a count below what the run answers once 
     },
   };
 
-  const text = renderReport({ report, output: "actionable" });
+  const text = renderReport({
+    report,
+    output: "actionable",
+  });
 
   expect(text).toContain(
     "debt comparison (1) against pinned\nsrc/order.ts claimed-type#unlisted-cast-site: debt count 5 is below the 6 findings this run answers with it, as the file no longer holds the inline exception that reached its end; run hone record-debt to write 6\n",
@@ -1169,8 +1235,14 @@ it("includes the comparison count or just the verdict at the requested detail", 
     debtComparison: { revision: "pinned", issues: [{ kind: "base-refused" }] },
   };
 
-  const counts = renderReport({ report, output: "counts" });
-  const verdict = renderReport({ report, output: "verdict-only" });
+  const counts = renderReport({
+    report,
+    output: "counts",
+  });
+  const verdict = renderReport({
+    report,
+    output: "verdict-only",
+  });
 
   expect(counts).toBe("debt comparison (1) against pinned\nverdict: fail\n");
   expect(verdict).toBe("verdict: fail\n");
@@ -1185,7 +1257,10 @@ it("explains how to restore the landing history when no-new-findings cannot use 
     debtComparison: { revision: undefined, issues: [{ kind: "base-unavailable" }] },
   };
 
-  const text = renderReport({ report, output: "actionable" });
+  const text = renderReport({
+    report,
+    output: "actionable",
+  });
 
   expect(text).toContain("debt comparison (1)\n");
   expect(text).toMatch(/update your branch.*include the pinned landing commit/);
@@ -1213,7 +1288,10 @@ it("names the prune-debt remedy once for whole-symptom debt on a file the change
     },
   };
 
-  const text = renderReport({ report, output: "actionable" });
+  const text = renderReport({
+    report,
+    output: "actionable",
+  });
 
   expect(text).toContain(
     "debt comparison (1)\nsrc/cart.ts loop-keyword: its debt answers the whole symptom and holds no count per check, so a change cannot touch the file; in a change that does not touch it, run node /work/shop/node_modules/@hailstails/hone/src/hone.js prune-debt --repo /work/shop to replace it with counted <symptom>#<check> debt\n",
@@ -1241,7 +1319,10 @@ it("names the prune-debt remedy for whole-symptom debt added or changed since la
     },
   };
 
-  const text = renderReport({ report, output: "actionable" });
+  const text = renderReport({
+    report,
+    output: "actionable",
+  });
 
   expect(text).toContain(
     "debt comparison (1)\nsrc/cart.ts loop-keyword: debt answering the whole symptom was added or changed and holds no count per check; run node /work/shop/node_modules/@hailstails/hone/src/hone.js prune-debt --repo /work/shop to replace it with counted <symptom>#<check> debt\n",

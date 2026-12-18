@@ -6,7 +6,7 @@ import type { RepoPath } from "../../../domain/repository/repo-path-types.ts";
 import { createRepoPath } from "../../../domain/repository/repo-path.ts";
 import type { CheckBinding } from "../../../domain/runner/check-binding.ts";
 import { everyOk } from "../../../domain/settings/every-ok.ts";
-import type { NamedEngineProjection, NamedEngineRun } from "../../ports/engine/engine-run.ts";
+import type { NamedEngineRun } from "../../ports/engine/engine-run.ts";
 import {
   engineMeasurementOf,
   engineProblemsOf,
@@ -114,12 +114,42 @@ describe("engineUnmeasuredOf", () => {
     ]);
   });
 
-  it.each([
-    { projection: "not-included", recovery: { kind: "include-projection" } },
-    { projection: "current-with-file" },
-    { projection: "out-of-date" },
-  ] as const)(
-    "names a nested folder beyond all measured coverage when projection is $projection",
+  it("names a nested folder beyond all measured coverage when projection is not-included", () => {
+    const paths = everyOk({
+      entries: [TRACKED, PROJECTION_FILE, "pkg"] as const,
+      resolve: createRepoPath,
+    });
+    assert(paths.outcome === "ok");
+    const [source, projectionFile, folder] = paths.value;
+
+    const engineUnmeasured = engineUnmeasuredOf({
+      runs: [
+        {
+          ...ESLINT_RUN,
+          projection: "not-included",
+          recovery: { kind: "engine-instructions", detail: "the projected rules must come last" },
+          projectionFile,
+          nestedConfigurations: [folder],
+        },
+      ],
+      tracked: [source],
+      selected: [],
+    });
+
+    expect(engineUnmeasured).toEqual([
+      {
+        kind: "engine-not-run",
+        engine: ESLINT_ENGINE,
+        projection: "not-included",
+        file: projectionFile,
+        nestedConfigurations: [folder],
+        recovery: { kind: "engine-instructions", detail: "the projected rules must come last" },
+      },
+    ]);
+  });
+
+  it.each([{ projection: "current-with-file" }, { projection: "out-of-date" }] as const)(
+    "reports measured-nothing for a run that measured no file under nested configurations when projection is $projection",
     (row) => {
       const paths = everyOk({
         entries: [TRACKED, PROJECTION_FILE, "pkg"] as const,
@@ -129,20 +159,21 @@ describe("engineUnmeasuredOf", () => {
       const [source, projectionFile, folder] = paths.value;
 
       const engineUnmeasured = engineUnmeasuredOf({
-        runs: [{ ...ESLINT_RUN, ...row, projectionFile, nestedConfigurations: [folder] }],
+        runs: [
+          {
+            ...ESLINT_RUN,
+            ...row,
+            coverage: { kind: "scoped", candidateFiles: [source], inapplicable: [] },
+            projectionFile,
+            nestedConfigurations: [folder],
+          },
+        ],
         tracked: [source],
-        selected: [],
+        selected: [{ address: CAST, engine: ESLINT }],
       });
 
       expect(engineUnmeasured).toEqual([
-        {
-          kind: "engine-not-run",
-          engine: ESLINT_ENGINE,
-          projection: "not-included",
-          file: projectionFile,
-          nestedConfigurations: [folder],
-          recovery: { kind: "include-projection" },
-        },
+        { kind: "engine-not-run", engine: ESLINT_ENGINE, projection: "measured-nothing" },
       ]);
     },
   );
@@ -458,7 +489,11 @@ describe("engineProblemsOf", () => {
         {
           file: sliceC,
           state: "unconfigured",
-          recovery: { kind: "generate-configuration" },
+          recovery: {
+            kind: "engine-instructions",
+            detail: "packages/a has no eslint configuration file on disk",
+            afterwards: "check",
+          },
         },
       ],
     };
@@ -482,7 +517,11 @@ describe("engineProblemsOf", () => {
         scope: "slice",
         engine: ESLINT_ENGINE,
         state: "unconfigured",
-        recovery: { kind: "generate-configuration" },
+        recovery: {
+          kind: "engine-instructions",
+          detail: "packages/a has no eslint configuration file on disk",
+          afterwards: "check",
+        },
         file: "packages/c/hone.eslint.mjs",
       },
     ]);
@@ -568,7 +607,11 @@ describe("refreshableProjectionOf", () => {
           scope: "slice",
           engine: ESLINT_ENGINE,
           state: "unconfigured",
-          recovery: { kind: "generate-configuration" },
+          recovery: {
+            kind: "engine-instructions",
+            detail: "packages/a has no eslint configuration file on disk",
+            afterwards: "check",
+          },
           file: slice.value,
         },
       ],
@@ -592,7 +635,7 @@ describe("refreshableProjectionOf", () => {
           projection: "not-included",
           file: projectionFile.value,
           nestedConfigurations: [],
-          recovery: { kind: "include-projection" },
+          recovery: { kind: "engine-instructions", detail: "the projected rules must come last" },
         },
       ],
     });
@@ -644,7 +687,11 @@ describe("refreshableProjectionOf", () => {
           scope: "slice",
           engine: ESLINT_ENGINE,
           state: "unconfigured",
-          recovery: { kind: "generate-configuration" },
+          recovery: {
+            kind: "engine-instructions",
+            detail: "packages/a has no eslint configuration file on disk",
+            afterwards: "check",
+          },
           file: slice.value,
         },
         problem,
@@ -657,7 +704,7 @@ describe("refreshableProjectionOf", () => {
 });
 
 describe("createRunMeasurements", () => {
-  it("carries the folders with their own hone.config.json beside the tracked, excluded and generated paths", () => {
+  it("carries the folders with their own hone.config.json and the fixture folders beside the tracked, excluded and generated paths", () => {
     const paths = everyOk({
       entries: ["src/a.ts", "dist", "packages/web"] as const,
       resolve: createRepoPath,
@@ -668,17 +715,26 @@ describe("createRunMeasurements", () => {
     const excluded = [distFolder];
     const generated = [{ files: ["src/generated"], outsideParty: "openapi" }];
     const nestedRepositories = [webFolder];
+    const fixtures = ["__fixtures__"];
 
     const measurements = createRunMeasurements({
       runs: [],
       selected: [],
       tracked,
       excluded,
+      fixtures,
       generated,
       nestedRepositories,
     });
 
-    expect(measurements).toEqual({ runs: [], tracked, excluded, generated, nestedRepositories });
+    expect(measurements).toEqual({
+      runs: [],
+      tracked,
+      excluded,
+      fixtures,
+      generated,
+      nestedRepositories,
+    });
   });
 
   it("names the run's selected checks that read generated", () => {
@@ -693,6 +749,7 @@ describe("createRunMeasurements", () => {
       ],
       tracked: [],
       excluded: [],
+      fixtures: [],
       generated: [],
       nestedRepositories: [],
     });

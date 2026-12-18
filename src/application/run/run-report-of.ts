@@ -1,16 +1,21 @@
-import { findingSiteOf } from "../../domain/finding/check-site.ts";
 import type { CheckFinding } from "../../domain/finding/governance.ts";
-import type { CheckEngines, HeldCheck } from "../../domain/language-layer/rule-content.ts";
 import type {
-  Check,
-  Symptom,
-  SymptomCatalogue,
+  CheckEngines,
+  HeldCheck,
+  RuleContent,
+} from "../../domain/language-layer/rule-content.ts";
+import {
+  type Check,
+  mapCheckToAddress,
+  type SymptomAddress,
 } from "../../domain/language-layer/symptom-catalogue.ts";
 import type { Answering, FindingAssessment } from "../../domain/records/answering/answering.ts";
 import type { DebtComparisonEvidence } from "../../domain/records/answering/debt-comparison.ts";
 import type { LandingEscape } from "../../domain/records/answering/landing-escapes.ts";
+import { mapUnreportedToEditioned } from "../../domain/records/answering/unreported-editions.ts";
 import { mapPlacedRecordsToCarriedListings } from "../../domain/records/hone-records/carried-listings.ts";
 import type { RecordsReading } from "../../domain/records/hone-records/hone-record.ts";
+import { mapPlacedRecordsToDebts } from "../../domain/records/hone-records/placed-debt.ts";
 import {
   createCarriedJudgement,
   unmeasuredCarriedRecords,
@@ -23,6 +28,7 @@ import type {
   RunReport,
   StaleEntry,
 } from "../../domain/report/run-report.ts";
+import { mapFixtureFilesToFolders } from "../../domain/repository/fixture-files.ts";
 import { excludeProjectionOutputs } from "../../domain/repository/projection-outputs.ts";
 import type { RenamedPaths } from "../../domain/repository/renamed-path.ts";
 import type { RepoPath } from "../../domain/repository/repo-path-types.ts";
@@ -44,9 +50,11 @@ import {
 import type { NamedSettingsReading } from "./settings/read-settings.ts";
 
 type ReportInputs = {
-  readonly catalogue: SymptomCatalogue;
-  readonly content: CheckEngines<HeldCheck>;
+  readonly content: Pick<RuleContent, "symptom" | "catalogue">;
+  readonly engines: CheckEngines<HeldCheck>;
   readonly excluded: readonly RepoPath[];
+  readonly fixtures: readonly string[];
+  readonly fixtureFiles: readonly RepoPath[];
   readonly generated: readonly GeneratedFiles[];
   readonly notes: readonly SettingsNote[];
   readonly records: RecordsReading;
@@ -60,12 +68,12 @@ type ReportInputs = {
 };
 
 const mapFindingsToSymptoms = (request: {
-  readonly content: CheckEngines<HeldCheck>;
+  readonly engines: CheckEngines<HeldCheck>;
   readonly findings: readonly CheckFinding[];
-}): readonly Symptom[] => {
-  const held = request.findings.flatMap((finding): readonly Symptom[] => {
-    const site = findingSiteOf({ engines: request.content, finding });
-    return site.sited === "check" ? [site.check.heldSymptom] : [];
+}): readonly SymptomAddress[] => {
+  const held = request.findings.flatMap((finding): readonly SymptomAddress[] => {
+    const check = request.engines.checkOnEngine(finding);
+    return check.outcome === "ok" ? [check.value.symptom] : [];
   });
   return [...Map.groupBy(held, (symptom) => ownedNameText(symptom)).values()].map(
     ([first]) => first,
@@ -73,7 +81,7 @@ const mapFindingsToSymptoms = (request: {
 };
 
 const createForfeitureAssessment = (request: ReportInputs): readonly RunAssessment[] => {
-  const debts = request.records.records.filter((placed) => placed.record.kind === "debt").length;
+  const debts = mapPlacedRecordsToDebts(request.records.records).length;
   switch (mapTouchedSetToBaseJudgement({ touched: request.touched })) {
     case "in-this-run":
       return [];
@@ -135,21 +143,27 @@ const createRunReport = (
     readonly status: ReportStatus;
     readonly runs: readonly NamedEngineRun[];
     readonly unmeasured: RunReport["unmeasured"];
+    readonly bindings: readonly CheckBinding[];
   },
 ): RunReport => {
-  const { answering, content, records, runs } = request;
+  const { answering, engines, records, runs } = request;
   return {
     ...request.status,
     excluded: request.excluded,
+    fixtures: mapFixtureFilesToFolders({ files: request.fixtureFiles, fixtures: request.fixtures }),
     "nested-repositories": request.nestedRepositories,
     findings: answering.findings,
     answered: answering.answered,
     held: answering.held,
-    available: request.available,
+    available: request.available.map((check) => mapCheckToAddress({ check })),
     stale: [
       ...answering.stale.map((record): StaleEntry => ({ kind: "record", record })),
       ...request.unmatchedExcludes.map((exclude): StaleEntry => ({ kind: "exclude", exclude })),
       ...answering.lacking.map((lacking): StaleEntry => ({ kind: "lacking-binding", lacking })),
+      ...answering.unreported.map((unreported): StaleEntry => ({
+        kind: "unreported-binding",
+        unreported: mapUnreportedToEditioned({ unreported, bindings: request.bindings }),
+      })),
     ],
     unjudged: answering.unjudged,
     forfeited: answering.forfeited,
@@ -172,7 +186,7 @@ const createRunReport = (
     "settings-notes": request.notes,
     "record-notes": records.notes,
     carried: mapPlacedRecordsToCarriedListings({ records: records.records }),
-    symptoms: mapFindingsToSymptoms({ content, findings: answering.findings }),
+    symptoms: mapFindingsToSymptoms({ engines, findings: answering.findings }),
   };
 };
 
@@ -188,7 +202,9 @@ const createCheckForfeitures = (request: {
   readonly touched: TouchedSet;
 }): readonly CheckForfeiture[] => {
   const standing = mapTouchedSetToOverrideStanding(request);
-  return request.selected.flatMap(({ check, forfeiture, replaced }): readonly CheckForfeiture[] => {
+  return request.selected.flatMap((selected): readonly CheckForfeiture[] => {
+    const { forfeiture, replaced } = selected;
+    const check = mapCheckToAddress(selected);
     if (replaced !== undefined) {
       return [{ check, forfeiture: replaced.forfeiture, standing: "replaced", by: replaced.by }];
     }
@@ -202,6 +218,22 @@ export type RunReportRequest = ReportInputs & {
   readonly runs: readonly NamedEngineRun[];
   readonly landing: readonly LandingEscape[];
 };
+
+export type ReportSettings = Pick<
+  RunReportRequest,
+  "selection" | "excluded" | "fixtures" | "generated" | "notes" | "available"
+>;
+
+export const mapSettingsToReportSettings = (request: {
+  readonly settings: NamedSettingsReading;
+}): ReportSettings => ({
+  selection: request.settings.selection,
+  excluded: request.settings.selection.excluded,
+  fixtures: request.settings.conventions.fixtures,
+  generated: request.settings.conventions.generated,
+  notes: request.settings.notes,
+  available: request.settings.available,
+});
 
 type ComparedCheck = SelectedEngineCheck & Pick<CheckBinding, "ruleSet">;
 
@@ -260,12 +292,12 @@ export const createNamedRunReport = (request: RunReportRequest): RunReport => {
   const { records, runs, selection } = request;
   const selected = selection.selected.map(({ binding }) => binding);
   const status = {
-    "not-adopted": selection.notAdopted.map(({ check }) => check),
-    "not-run": selection.notRun.map(({ check }) => check),
+    "not-adopted": selection.notAdopted.map(({ check }) => mapCheckToAddress({ check })),
+    "not-run": selection.notRun.map(({ check }) => mapCheckToAddress({ check })),
     editions: selection.selected
       .filter(({ editions }) => editions.declared.length > 1)
       .map(({ check, binding, editions }) => ({
-        check,
+        check: mapCheckToAddress({ check }),
         engine: { name: binding.engine },
         edition: binding.edition,
         latest: editions.latest,
@@ -303,5 +335,6 @@ export const createNamedRunReport = (request: RunReportRequest): RunReport => {
     answering,
     status,
     unmeasured,
+    bindings: selected,
   });
 };

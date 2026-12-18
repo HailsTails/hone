@@ -67,6 +67,7 @@ const createRun = (request: {
   testFiles: { suffixes: ["test"], folders: [], integrationSuffixes: ["integration"] },
   layers: [],
   generated: [],
+  fixtures: [],
   readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
   bindings: [
     { ...ESLINT_BINDING, edition: request.edition },
@@ -187,6 +188,50 @@ describe("createVersionOneEslintMeasurement", () => {
     expect(measured).toStrictEqual({
       outcome: "failed",
       error: { kind: "runner-invalid", mechanism: "eslint", detail: "no runner module" },
+    });
+  });
+
+  it("loads the ESLint runner once for every measurement it makes", async () => {
+    const roots = everyOk({
+      entries: [REPO_ROOT, INSTALL_ROOT] as const,
+      resolve: createAbsoluteRoot,
+    });
+    assert(roots.outcome === "ok");
+    const [repoRoot, installRoot] = roots.value;
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    const built = everyOk({ entries: MEASURED_PATHS, resolve: createRepoPath });
+    assert(built.outcome === "ok");
+    const [source, projectionFile, packageProjection, unappliedSlice] = built.value;
+    const paths = { source, projectionFile, packageProjection, unappliedSlice };
+    const run = createRun({
+      edition: firstEdition.value,
+      source: paths.source,
+      repoRoot,
+      installRoot,
+    });
+    const projection = createProjection(paths);
+    const eslintRun = createEslintRun(paths);
+    const runNamedConfiguration = vi.fn<RunNamedConfiguration>().mockResolvedValue({
+      outcome: "ok",
+      value: { report: eslintRun, unappliedSlices: [] },
+    });
+    const loadNamedConfigurationRun = vi
+      .fn<() => Promise<{ readonly outcome: "ok"; readonly value: RunNamedConfiguration }>>()
+      .mockResolvedValue({ outcome: "ok", value: runNamedConfiguration });
+    const measure = createVersionOneEslintMeasurement({ loadNamedConfigurationRun });
+    await measure({ run, projection });
+
+    const measured = await measure({ run, projection });
+
+    expect({
+      measured,
+      loads: loadNamedConfigurationRun.mock.calls.length,
+      runs: runNamedConfiguration.mock.calls.length,
+    }).toStrictEqual({
+      measured: { outcome: "ok", value: { report: eslintRun, unappliedSlices: [] } },
+      loads: 1,
+      runs: 2,
     });
   });
 });

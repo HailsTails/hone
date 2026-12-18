@@ -1,5 +1,6 @@
 import { assert, describe, expect, it, vi } from "vitest";
 
+import { createRuleContent } from "../../domain/language-layer/rule-content.ts";
 import type {
   Case,
   Check,
@@ -13,17 +14,17 @@ import type {
   UnboundRecordKind,
 } from "../../domain/language-layer/symptom-catalogue.ts";
 import type { CountedChecks } from "../../domain/records/answering/counted-checks.ts";
+import { createFindingCounts } from "../../domain/records/answering/finding-counts.ts";
 import type { RecordsReading } from "../../domain/records/hone-records/hone-record.ts";
 import type { RunLoadFailure } from "../../domain/report/run-load-failure.ts";
+import type { RunReport } from "../../domain/report/run-report.ts";
 import type { RequestedBase } from "../../domain/repository/base-request.ts";
 import type { Commit } from "../../domain/repository/commit-types.ts";
 import { createCommit } from "../../domain/repository/commit.ts";
-import { repoPathOf } from "../../domain/repository/repo-path-of.ts";
+import type { RepoPath } from "../../domain/repository/repo-path-types.ts";
 import { createRepoPath } from "../../domain/repository/repo-path.ts";
 import type { TouchedSet } from "../../domain/repository/touched-set.ts";
-import type { ClauseAddress, TeamRuleSet } from "../../domain/rule-set/clause-address-types.ts";
 import { TOOL_RULE_SET } from "../../domain/rule-set/clause-address.ts";
-import { createClauseAddress } from "../../domain/rule-set/create-clause-address.ts";
 import { createEdition } from "../../domain/rule-set/create-edition.ts";
 import { createRuleSetName } from "../../domain/rule-set/create-rule-set-name.ts";
 import type { Edition } from "../../domain/rule-set/edition-types.ts";
@@ -37,15 +38,13 @@ import type { EngineCheck, NamedEngineRun } from "../ports/engine/engine-run.ts"
 import type { NamedSettingsReading } from "./settings/read-settings.ts";
 import {
   measureEngines,
-  settledCatalogueOf,
+  readSettledCatalogue,
   createVersionTwoInputs,
   mapInputsToForfeiture,
   type VersionTwoPlan,
   type VersionTwoStages,
   runVersionTwo,
 } from "./version-two-run.ts";
-
-const FILE_A = repoPathOf("src/a.ts");
 
 const ESLINT = "eslint" as const;
 
@@ -258,7 +257,7 @@ const CLOCK_CHECK = {
   engines: [WALKER],
   forms: [],
   findingSpecifics: [],
-} satisfies Omit<Check, "clause">;
+} satisfies Check;
 
 const TEST_BODY_CHECK = {
   name: "test-body",
@@ -267,7 +266,7 @@ const TEST_BODY_CHECK = {
   engines: [WALKER],
   forms: ["branching-with-if"],
   findingSpecifics: [],
-} satisfies Omit<Check, "clause">;
+} satisfies Check;
 
 const CAST_CHECK = {
   name: "cast-expressions",
@@ -276,24 +275,9 @@ const CAST_CHECK = {
   engines: [ESLINT_ENGINE],
   forms: [],
   findingSpecifics: [],
-} satisfies Omit<Check, "clause">;
+} satisfies Check;
 
-const REPORT_ADDRESSES = [
-  "CD-17#clock-sources",
-  "CD-27#test-body-logic",
-  "CD-2#cast-expressions",
-] as const;
-
-const createReportFixtures = (request: {
-  readonly clockSources: ClauseAddress;
-  readonly testBodyLogic: ClauseAddress;
-  readonly castExpressions: ClauseAddress;
-}) => {
-  const { clockSources, testBodyLogic, castExpressions } = request;
-  const clockCheck: Check = { ...CLOCK_CHECK, clause: clockSources };
-  const testBodyCheck: Check = { ...TEST_BODY_CHECK, clause: testBodyLogic };
-  const castCheck: Check = { ...CAST_CHECK, clause: castExpressions };
-
+const createReportFixtures = () => {
   const reportCatalogue: SymptomCatalogue = {
     principles: [TESTS_ARE_OURS, AT_A_BOUNDARY, ONE_PLACE_DECIDES, NO_HIDDEN_EFFECTS],
     rules: [
@@ -307,36 +291,12 @@ const createReportFixtures = (request: {
     recipes: [WORLD_VALUES_THROUGH_A_PORT, ASSERT_TO_NARROW, IT_EACH_OVER_TYPED_ROWS],
     recordKinds: [AUTHORISED_LOCATION, DEBT],
     symptoms: [DATE_USED_DIRECTLY, BRANCH_IN_A_TEST, CLAIMED_TYPE],
-    clauses: [
-      {
-        clause: clockSources,
-        sight: {
-          kind: "one-symptom",
-          symptom: { ruleSet: TOOL_RULE_SET, name: "date-used-directly" },
-        },
-      },
-      {
-        clause: testBodyLogic,
-        sight: {
-          kind: "symptom-by-form",
-          forms: [
-            {
-              form: "branching-with-if",
-              symptom: { ruleSet: TOOL_RULE_SET, name: "branch-in-a-test" },
-            },
-          ],
-        },
-      },
-      {
-        clause: castExpressions,
-        sight: { kind: "one-symptom", symptom: { ruleSet: TOOL_RULE_SET, name: "claimed-type" } },
-      },
-    ],
-    checks: [clockCheck, testBodyCheck, castCheck],
+    reviewOnlyChecks: [],
+    checks: [CLOCK_CHECK, TEST_BODY_CHECK, CAST_CHECK],
     namedBans: [{ outsideDependency: "lodash" }],
   };
 
-  return { clockCheck, testBodyCheck, castCheck, reportCatalogue };
+  return { reportCatalogue };
 };
 
 const CAST_BINDING = {
@@ -356,7 +316,7 @@ const UNSELECTED_SETTINGS = {
     selected: [],
     notAdopted: [],
     notRun: [],
-    excluded: [repoPathOf("dist")],
+    excluded: [],
     eslintConfigRoots: [],
   },
   runSettings: { reportOutput: "actionable", assessment: { forfeiture: "this-run" } },
@@ -365,19 +325,24 @@ const UNSELECTED_SETTINGS = {
   target: undefined,
   conventions: DEFAULT_CONVENTIONS,
   notes: [],
-} satisfies NamedSettingsReading;
+} satisfies Omit<NamedSettingsReading, "content">;
 
-const createSettings = (request: {
-  readonly edition: Edition;
-  readonly castExpressions: ClauseAddress;
-}): NamedSettingsReading => ({
+const createSettings = (request: { readonly edition: Edition }): NamedSettingsReading => ({
   ...UNSELECTED_SETTINGS,
+  content: createRuleContent({
+    catalogues: [
+      {
+        ruleSet: TOOL_RULE_SET,
+        catalogue: createReportFixtures().reportCatalogue,
+      },
+    ],
+  }),
   selection: {
     ...UNSELECTED_SETTINGS.selection,
     selected: [
       {
         address: { ruleSet: TOOL_RULE_SET, check: "claimed-type#cast-expressions" },
-        check: { ...CAST_CHECK, clause: request.castExpressions },
+        check: CAST_CHECK,
         exceptions: "allowed",
         binding: { ...CAST_BINDING, edition: request.edition },
         editions: {
@@ -402,29 +367,62 @@ const RECORDS: RecordsReading = {
   base: { measured: "yes", placements: [] },
 };
 
-const CLAIMED_TYPE_DEBT: RecordsReading = {
+const EMPTY_REPORT: RunReport = {
+  judged: "touched-debt",
+  "nested-repositories": [],
+  excluded: [],
+  fixtures: [],
+  "not-adopted": [],
+  "not-run": [],
+  editions: [],
+  forfeitures: [],
+  findings: [],
+  answered: [],
+  held: [],
+  available: [],
+  stale: [],
+  unjudged: [],
+  forfeited: [],
+  unrecorded: [],
+  debtCounts: [],
+  debtFindingCounts: createFindingCounts({ findings: [] }),
+  misnamed: [],
+  paid: [],
+  refused: [],
+  unmeasured: [],
+  "projection-problems": [],
+  assessment: [],
+  "settings-notes": [],
+  "record-notes": [],
+  carried: [],
+  symptoms: [],
+};
+
+const createClaimedTypeDebt = (request: {
+  readonly debtFile: RepoPath;
+  readonly sourceFile: RepoPath;
+}): RecordsReading => ({
   ...RECORDS,
   records: [
     {
-      place: { file: repoPathOf("hone-records/debt/claimed-type.json"), index: 0 },
+      place: { file: request.debtFile, index: 0 },
       record: {
         kind: "debt",
         symptom: { ruleSet: TOOL_RULE_SET, name: "claimed-type" },
         reach: { reaches: "whole-symptom" },
-        file: FILE_A,
+        file: request.sourceFile,
         holding: { held: "stated" },
       },
     },
   ],
-};
+});
 
-const HIT: BoundCheckHit = {
+const HIT = {
   ruleSet: "hone",
   check: "claimed-type#cast-expressions",
-  file: FILE_A,
   anchor: { line: 4, column: 9 },
   snippet: "body as Event",
-};
+} satisfies Omit<BoundCheckHit, "file">;
 
 const STAGE_CHECKS: readonly EngineCheck[] = [
   {
@@ -454,31 +452,17 @@ const STAGE_CHECKS: readonly EngineCheck[] = [
 
 const RUN: NamedEngineRun = {
   mechanism: ESLINT,
-  hits: [HIT],
+  hits: [],
   nativeExceptions: [],
   coverableKinds: [],
   projection: "current",
   coverage: { kind: "scoped", candidateFiles: [], inapplicable: [] },
   comparedOutputs: [],
   slices: [],
-  measured: [HIT],
+  measured: [],
   nestedConfigurations: [],
   unprojectedFolders: [],
   misnamedRuleIds: [],
-};
-
-const CATALOGUE_UNREAD: RunLoadFailure = {
-  context: "shared",
-  failure: {
-    kind: "catalogue-not-read",
-    path: "/install/rules/typescript/symptoms.json",
-    reason: { reason: "absent" },
-  },
-};
-
-const SETTINGS_ABSENT: RunLoadFailure = {
-  context: "shared",
-  failure: { kind: "config-absent", repo: "/repo" },
 };
 
 const GIVEN_BASE: RequestedBase = {
@@ -498,26 +482,21 @@ const BASE_READS: BaseReads = {
 const createStubStages = ({
   baseCommit,
   edition,
-  clockSources,
-  testBodyLogic,
-  castExpressions,
+  tracked = [],
   ...request
 }: Partial<VersionTwoStages> & {
   readonly baseCommit: Commit;
   readonly edition: Edition;
-  readonly clockSources: ClauseAddress;
-  readonly testBodyLogic: ClauseAddress;
-  readonly castExpressions: ClauseAddress;
+  readonly tracked?: readonly RepoPath[];
 }): VersionTwoStages => ({
   catalogue: vi.fn<VersionTwoStages["catalogue"]>().mockReturnValue({
     outcome: "ok",
-    value: createReportFixtures({ clockSources, testBodyLogic, castExpressions }).reportCatalogue,
+    value: createReportFixtures().reportCatalogue,
   }),
   settings: vi.fn<VersionTwoStages["settings"]>().mockReturnValue({
     outcome: "ok",
     value: createSettings({
       edition,
-      castExpressions,
     }),
   }),
   base: vi.fn<VersionTwoStages["base"]>().mockReturnValue({
@@ -533,9 +512,10 @@ const createStubStages = ({
   tree: vi.fn<VersionTwoStages["tree"]>().mockReturnValue({
     outcome: "ok",
     value: {
-      tree: { tracked: [FILE_A], unchecked: [], declaredConfigRoots: [] },
+      tree: { tracked, unchecked: [], declaredConfigRoots: [] },
       nestedRepositories: [],
       unmatchedExcludes: [],
+      fixtureFiles: [],
     },
   }),
   engines: vi.fn<VersionTwoStages["engines"]>().mockResolvedValue({ outcome: "ok", value: [RUN] }),
@@ -561,73 +541,48 @@ const PLAN_COMPARING_COUNTS: VersionTwoPlan = {
   measuring: "when-debt-held",
 };
 
-const CAST_DEBT_PLACED = {
-  place: { file: repoPathOf("hone-records/debt/claimed-type.json"), index: 0 },
-  record: {
-    kind: "debt",
-    symptom: { ruleSet: TOOL_RULE_SET, name: "claimed-type" },
-    reach: {
-      reaches: "one-check",
-      check: {
-        name: "cast-expressions",
-        symptom: { ruleSet: TOOL_RULE_SET, name: "claimed-type" },
+const createCastDebtBaselined = (request: {
+  readonly debtFile: RepoPath;
+  readonly sourceFile: RepoPath;
+}): RecordsReading => {
+  const placed = {
+    place: { file: request.debtFile, index: 0 },
+    record: {
+      kind: "debt",
+      symptom: { ruleSet: TOOL_RULE_SET, name: "claimed-type" },
+      reach: {
+        reaches: "one-check",
+        check: {
+          name: "cast-expressions",
+          symptom: { ruleSet: TOOL_RULE_SET, name: "claimed-type" },
+        },
       },
+      file: request.sourceFile,
+      findings: 1,
+      holding: { held: "stated" },
     },
-    file: FILE_A,
-    findings: 1,
-    holding: { held: "stated" },
-  },
-} as const;
-
-const createTeamSelection = (request: {
-  readonly edition: Edition;
-  readonly castCheck: Check;
-  readonly ruleSet: TeamRuleSet;
-}): NamedSettingsReading["selection"] => ({
-  ...UNSELECTED_SETTINGS.selection,
-  selected: [
-    {
-      address: { ruleSet: request.ruleSet, check: HIT.check },
-      check: request.castCheck,
-      exceptions: "allowed",
-      binding: {
-        address: HIT.check,
-        ruleSet: request.ruleSet,
-        engine: "eslint",
-        anchor: { kind: "file" },
-        pieceRoot: "/install/pieces",
-        settings: {},
-        checkSettings: {},
-        checkOptions: { kind: "piece" },
-        edition: request.edition,
-      },
-      editions: { declared: [request.edition], default: request.edition, latest: request.edition },
-    },
-  ],
-});
+  } as const;
+  return { ...RECORDS, records: [placed], base: { measured: "yes", placements: [placed] } };
+};
 
 describe("runVersionTwo", () => {
   it("names in the report each folder the tree found with its own hone.config.json", async () => {
-    const addresses = everyOk({ entries: REPORT_ADDRESSES, resolve: createClauseAddress });
-    assert(addresses.outcome === "ok");
-    const [clockSources, testBodyLogic, castExpressions] = addresses.value;
     const baseCommit = createCommit("ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e");
     assert(baseCommit.outcome === "ok");
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
-    const nested = repoPathOf("packages/web");
+    const nested = createRepoPath("packages/web");
+    assert(nested.outcome === "ok");
     const stages = createStubStages({
-      clockSources,
-      testBodyLogic,
-      castExpressions,
       baseCommit: baseCommit.value,
       edition: firstEdition.value,
       tree: vi.fn<VersionTwoStages["tree"]>().mockReturnValue({
         outcome: "ok",
         value: {
-          tree: { tracked: [FILE_A], unchecked: [], declaredConfigRoots: [] },
-          nestedRepositories: [nested],
+          tree: { tracked: [], unchecked: [], declaredConfigRoots: [] },
+          nestedRepositories: [nested.value],
           unmatchedExcludes: [],
+          fixtureFiles: [],
         },
       }),
     });
@@ -636,64 +591,58 @@ describe("runVersionTwo", () => {
 
     const run = await runVersionTwo({ stages, inputs: inputs.value, plan: CONFIGURED_PLAN });
 
-    expect(run).toMatchObject({
-      outcome: "ok",
-      value: { report: { "nested-repositories": [nested] } },
-    });
+    assert(run.outcome === "ok");
+    expect(run.value.report).toEqual({ ...EMPTY_REPORT, "nested-repositories": [nested.value] });
   });
 
   it("reports the findings the engines raised, with the catalogue and the planned output", async () => {
-    const addresses = everyOk({ entries: REPORT_ADDRESSES, resolve: createClauseAddress });
-    assert(addresses.outcome === "ok");
-    const [clockSources, testBodyLogic, castExpressions] = addresses.value;
-    const { reportCatalogue } = createReportFixtures({
-      clockSources,
-      testBodyLogic,
-      castExpressions,
-    });
+    const { reportCatalogue } = createReportFixtures();
     const baseCommit = createCommit("ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e");
     assert(baseCommit.outcome === "ok");
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
+    const paths = everyOk({ entries: ["src/a.ts", "dist"] as const, resolve: createRepoPath });
+    assert(paths.outcome === "ok");
+    const [source, dist] = paths.value;
+    const hit: BoundCheckHit = { ...HIT, file: source };
+    const finding = { ...hit, mechanism: ESLINT, ruleSet: TOOL_RULE_SET };
+    const settings = createSettings({ edition: firstEdition.value });
     const stages = createStubStages({
-      clockSources,
-      testBodyLogic,
-      castExpressions,
       baseCommit: baseCommit.value,
       edition: firstEdition.value,
+      settings: vi.fn<VersionTwoStages["settings"]>().mockReturnValue({
+        outcome: "ok",
+        value: { ...settings, selection: { ...settings.selection, excluded: [dist] } },
+      }),
+      engines: vi.fn<VersionTwoStages["engines"]>().mockResolvedValue({
+        outcome: "ok",
+        value: [{ ...RUN, hits: [hit], measured: [hit] }],
+      }),
     });
     const inputs = createVersionTwoInputs({ stages, requested: GIVEN_BASE });
     assert(inputs.outcome === "ok", "inputs are available");
 
     const run = await runVersionTwo({ stages, inputs: inputs.value, plan: CONFIGURED_PLAN });
 
-    expect(run).toMatchObject({
-      outcome: "ok",
-      value: {
-        catalogue: reportCatalogue,
-        output: "actionable",
-        report: {
-          excluded: ["dist"],
-          findings: [{ ...HIT, mechanism: ESLINT, ruleSet: TOOL_RULE_SET }],
-          symptoms: [CLAIMED_TYPE],
-        },
-      },
+    assert(run.outcome === "ok");
+    expect(run.value.content.catalogue).toEqual(reportCatalogue);
+    expect(run.value.output).toEqual("actionable");
+    expect(run.value.report).toEqual({
+      ...EMPTY_REPORT,
+      excluded: [dist],
+      findings: [finding],
+      debtFindingCounts: createFindingCounts({ findings: [finding] }),
+      symptoms: [{ ruleSet: TOOL_RULE_SET, name: "claimed-type" }],
     });
   });
 
   it("passes the planned forfeiture to the touched stage and returns the planned output", async () => {
-    const addresses = everyOk({ entries: REPORT_ADDRESSES, resolve: createClauseAddress });
-    assert(addresses.outcome === "ok");
-    const [clockSources, testBodyLogic, castExpressions] = addresses.value;
     const baseCommit = createCommit("ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e");
     assert(baseCommit.outcome === "ok");
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const touched = vi.fn<VersionTwoStages["touched"]>().mockReturnValue({ measured: "elsewhere" });
     const stages = createStubStages({
-      clockSources,
-      testBodyLogic,
-      castExpressions,
       baseCommit: baseCommit.value,
       edition: firstEdition.value,
       touched,
@@ -711,7 +660,8 @@ describe("runVersionTwo", () => {
       },
     });
 
-    expect(run).toMatchObject({ outcome: "ok", value: { output: "counts" } });
+    assert(run.outcome === "ok");
+    expect(run.value.output).toEqual("counts");
     expect(touched.mock.calls).toEqual([
       [
         {
@@ -726,19 +676,15 @@ describe("runVersionTwo", () => {
   });
 
   it("hands back the touched set it measured once, and the measuring it was asked for reaches the stage", async () => {
-    const addresses = everyOk({ entries: REPORT_ADDRESSES, resolve: createClauseAddress });
-    assert(addresses.outcome === "ok");
-    const [clockSources, testBodyLogic, castExpressions] = addresses.value;
     const baseCommit = createCommit("ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e");
     assert(baseCommit.outcome === "ok");
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
-    const measured = { measured: "yes", paths: new Set([FILE_A]) } as const;
+    const source = createRepoPath("src/a.ts");
+    assert(source.outcome === "ok");
+    const measured = { measured: "yes", paths: new Set([source.value]) } as const;
     const touched = vi.fn<VersionTwoStages["touched"]>().mockReturnValue(measured);
     const stages = createStubStages({
-      clockSources,
-      testBodyLogic,
-      castExpressions,
       baseCommit: baseCommit.value,
       edition: firstEdition.value,
       touched,
@@ -756,7 +702,8 @@ describe("runVersionTwo", () => {
       },
     });
 
-    expect(run).toMatchObject({ outcome: "ok", value: { touched: measured } });
+    assert(run.outcome === "ok");
+    expect(run.value.touched).toEqual(measured);
     expect(touched.mock.calls).toEqual([
       [
         {
@@ -771,97 +718,92 @@ describe("runVersionTwo", () => {
   });
 
   it("forfeits a touched file's debt in the report while the engines, and so the projection, still read it as answering the file", async () => {
-    const addresses = everyOk({ entries: REPORT_ADDRESSES, resolve: createClauseAddress });
-    assert(addresses.outcome === "ok");
-    const [clockSources, testBodyLogic, castExpressions] = addresses.value;
     const baseCommit = createCommit("ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e");
     assert(baseCommit.outcome === "ok");
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
-    const debt: RecordsReading = {
-      ...RECORDS,
-      records: [
-        {
-          place: { file: repoPathOf("hone-records/debt/claimed-type.json"), index: 0 },
-          record: {
-            kind: "debt",
-            symptom: { ruleSet: TOOL_RULE_SET, name: "claimed-type" },
-            reach: { reaches: "whole-symptom" },
-            file: FILE_A,
-            holding: { held: "stated" },
-          },
-        },
-      ],
-    };
+    const paths = everyOk({
+      entries: ["src/a.ts", "hone-records/debt/claimed-type.json"] as const,
+      resolve: createRepoPath,
+    });
+    assert(paths.outcome === "ok");
+    const [source, debtFile] = paths.value;
+    const hit: BoundCheckHit = { ...HIT, file: source };
+    const finding = { ...hit, mechanism: ESLINT, ruleSet: TOOL_RULE_SET };
+    const debt = createClaimedTypeDebt({ debtFile, sourceFile: source });
     const engines = vi
       .fn<VersionTwoStages["engines"]>()
-      .mockResolvedValue({ outcome: "ok", value: [RUN] });
+      .mockResolvedValue({ outcome: "ok", value: [{ ...RUN, hits: [hit], measured: [hit] }] });
     const stages = createStubStages({
-      clockSources,
-      testBodyLogic,
-      castExpressions,
       edition: firstEdition.value,
       records: vi.fn<VersionTwoStages["records"]>().mockReturnValue({ outcome: "ok", value: debt }),
       engines,
       touched: vi
         .fn<VersionTwoStages["touched"]>()
-        .mockReturnValue({ measured: "yes", paths: new Set([FILE_A]) }),
+        .mockReturnValue({ measured: "yes", paths: new Set([source]) }),
       baseCommit: baseCommit.value,
     });
     const inputs = createVersionTwoInputs({ stages, requested: GIVEN_BASE });
     assert(inputs.outcome === "ok", "inputs are available");
 
     const run = await runVersionTwo({ stages, inputs: inputs.value, plan: CONFIGURED_PLAN });
+    const [engineCall] = engines.mock.calls;
 
-    expect(engines.mock.calls).toMatchObject([[{ records: debt }]]);
-    expect(run).toMatchObject({
-      outcome: "ok",
-      value: {
-        report: {
-          findings: [{ ...HIT, mechanism: ESLINT, ruleSet: TOOL_RULE_SET }],
-          answered: [],
-          forfeited: debt.records,
-        },
-      },
+    assert(run.outcome === "ok");
+    assert(engineCall !== undefined, "the engines were run");
+    expect(engines).toHaveBeenCalledTimes(1);
+    expect(engineCall[0].records).toEqual(debt);
+    expect(run.value.report).toEqual({
+      ...EMPTY_REPORT,
+      findings: [finding],
+      forfeited: debt.records,
+      debtFindingCounts: createFindingCounts({ findings: [finding] }),
+      symptoms: [{ ruleSet: TOOL_RULE_SET, name: "claimed-type" }],
     });
   });
 
   it.each<{
     readonly planned: string;
     readonly assessment: VersionTwoPlan["assessment"];
-    readonly forfeited: RecordsReading["records"];
+    readonly createExpected: (
+      records: RecordsReading["records"],
+    ) => Partial<Extract<RunReport, { readonly judged: "counted-debt" }>>;
   }>([
     {
       planned: "counts some checks and not the debt's, forfeits",
       assessment: { forfeiture: "no-new-findings", counted: LOOP_COUNTED },
-      forfeited: CLAIMED_TYPE_DEBT.records,
+      createExpected: (records) => ({ forfeited: records }),
     },
     {
       planned: "counts every check, holds to its count",
       assessment: { forfeiture: "no-new-findings" },
-      forfeited: [],
+      createExpected: ([placed]) => ({
+        stale: [{ kind: "record", record: { placed, reason: "file-gone" } }],
+      }),
     },
   ])(
     "when the run under no-new-findings $planned a touched file's debt",
-    async ({ assessment, forfeited }) => {
-      const addresses = everyOk({ entries: REPORT_ADDRESSES, resolve: createClauseAddress });
-      assert(addresses.outcome === "ok");
-      const [clockSources, testBodyLogic, castExpressions] = addresses.value;
+    async ({ assessment, createExpected }) => {
       const baseCommit = createCommit("ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e");
       assert(baseCommit.outcome === "ok");
       const firstEdition = createEdition("1");
       assert(firstEdition.outcome === "ok");
+      const paths = everyOk({
+        entries: ["src/a.ts", "hone-records/debt/claimed-type.json"] as const,
+        resolve: createRepoPath,
+      });
+      assert(paths.outcome === "ok");
+      const [source, debtFile] = paths.value;
+      const debt = createClaimedTypeDebt({ debtFile, sourceFile: source });
+      const expected = createExpected(debt.records);
       const stages = createStubStages({
-        clockSources,
-        testBodyLogic,
-        castExpressions,
         edition: firstEdition.value,
         records: vi
           .fn<VersionTwoStages["records"]>()
-          .mockReturnValue({ outcome: "ok", value: CLAIMED_TYPE_DEBT }),
+          .mockReturnValue({ outcome: "ok", value: debt }),
         touched: vi
           .fn<VersionTwoStages["touched"]>()
-          .mockReturnValue({ measured: "yes", paths: new Set([FILE_A]) }),
+          .mockReturnValue({ measured: "yes", paths: new Set([source]) }),
         baseCommit: baseCommit.value,
       });
       const inputs = createVersionTwoInputs({ stages, requested: GIVEN_BASE });
@@ -873,29 +815,40 @@ describe("runVersionTwo", () => {
         plan: { assessment, reportOutput: "actionable", measuring: "when-debt-held" },
       });
 
-      expect(run).toMatchObject({ outcome: "ok", value: { report: { forfeited } } });
+      assert(run.outcome === "ok");
+      expect(run.value.report).toEqual({
+        ...EMPTY_REPORT,
+        judged: "counted-debt",
+        baselined: [],
+        checkTotals: [],
+        debtComparison: { revision: undefined, issues: [{ kind: "base-unavailable" }] },
+        ...expected,
+      });
     },
   );
 
   it("lists debt on a declared generated file stale as file-generated for a check that reads generated", async () => {
-    const addresses = everyOk({ entries: REPORT_ADDRESSES, resolve: createClauseAddress });
-    assert(addresses.outcome === "ok");
-    const [clockSources, testBodyLogic, castExpressions] = addresses.value;
     const baseCommit = createCommit("ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e");
-    assert(baseCommit.outcome === "ok");
     const firstEdition = createEdition("1");
+    const paths = everyOk({
+      entries: ["src/a.ts", "hone-records/debt/claimed-type.json"] as const,
+      resolve: createRepoPath,
+    });
+    assert(baseCommit.outcome === "ok");
     assert(firstEdition.outcome === "ok");
+    assert(paths.outcome === "ok");
+    const [source, debtFile] = paths.value;
     const placed = {
-      place: { file: repoPathOf("hone-records/debt/claimed-type.json"), index: 0 },
+      place: { file: debtFile, index: 0 },
       record: {
         kind: "debt",
         symptom: { ruleSet: TOOL_RULE_SET, name: "claimed-type" },
         reach: { reaches: "whole-symptom" },
-        file: FILE_A,
+        file: source,
         holding: { held: "stated" },
       },
     } as const;
-    const settings = createSettings({ edition: firstEdition.value, castExpressions });
+    const settings = createSettings({ edition: firstEdition.value });
     const [selected] = settings.selection.selected;
     assert(selected !== undefined, "the cast check is selected");
     const reading: NamedSettingsReading = {
@@ -910,72 +863,112 @@ describe("runVersionTwo", () => {
       },
     };
     const stages = createStubStages({
-      clockSources,
-      testBodyLogic,
-      castExpressions,
       edition: firstEdition.value,
       baseCommit: baseCommit.value,
-      settings: vi
-        .fn<VersionTwoStages["settings"]>()
-        .mockReturnValue({ outcome: "ok", value: reading }),
-      records: vi
-        .fn<VersionTwoStages["records"]>()
-        .mockReturnValue({ outcome: "ok", value: { ...RECORDS, records: [placed] } }),
-      engines: vi
-        .fn<VersionTwoStages["engines"]>()
-        .mockResolvedValue({ outcome: "ok", value: [{ ...RUN, hits: [], measured: [] }] }),
+      tracked: [source],
+      settings: () => ({ outcome: "ok", value: reading }),
+      records: () => ({ outcome: "ok", value: { ...RECORDS, records: [placed] } }),
     });
     const inputs = createVersionTwoInputs({ stages, requested: GIVEN_BASE });
     assert(inputs.outcome === "ok", "inputs are available");
 
     const run = await runVersionTwo({ stages, inputs: inputs.value, plan: CONFIGURED_PLAN });
 
-    expect(run).toMatchObject({
-      outcome: "ok",
-      value: {
-        report: { stale: [{ kind: "record", record: { placed, reason: "file-generated" } }] },
-      },
+    assert(run.outcome === "ok");
+    expect(run.value.report).toEqual({
+      ...EMPTY_REPORT,
+      stale: [{ kind: "record", record: { placed, reason: "file-generated" } }],
+      unmeasured: [
+        { kind: "engine-not-run", engine: ESLINT_ENGINE, projection: "measured-nothing" },
+      ],
     });
   });
 
-  it("judges the records at the paths git moved them to, refusing each where it is held, and counts both paths as changed", async () => {
-    const addresses = everyOk({ entries: REPORT_ADDRESSES, resolve: createClauseAddress });
-    assert(addresses.outcome === "ok");
-    const [clockSources, testBodyLogic, castExpressions] = addresses.value;
+  it("lists the declared fixture folders the tree found files in, and debt on one stale as file-fixture", async () => {
     const baseCommit = createCommit("ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e");
     assert(baseCommit.outcome === "ok");
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
-    const debtAtBase = {
-      place: { file: repoPathOf("hone-records/debt/claimed-type.json"), index: 0 },
+    const paths = everyOk({
+      entries: [
+        "src/testdata/order.ts",
+        "src/testdata",
+        "hone-records/debt/claimed-type.json",
+      ] as const,
+      resolve: createRepoPath,
+    });
+    assert(paths.outcome === "ok");
+    const [orderFixture, fixtureFolder, debtFile] = paths.value;
+    const debt = createClaimedTypeDebt({ debtFile, sourceFile: orderFixture });
+    const settings = createSettings({
+      edition: firstEdition.value,
+    });
+    const reading: NamedSettingsReading = {
+      ...settings,
+      conventions: { ...DEFAULT_CONVENTIONS, fixtures: ["testdata"] },
+    };
+    const stages = createStubStages({
+      edition: firstEdition.value,
+      baseCommit: baseCommit.value,
+      settings: () => ({ outcome: "ok", value: reading }),
+      records: () => ({ outcome: "ok", value: debt }),
+      tree: () => ({
+        outcome: "ok",
+        value: {
+          tree: { tracked: [], unchecked: [orderFixture], declaredConfigRoots: [] },
+          nestedRepositories: [],
+          unmatchedExcludes: [],
+          fixtureFiles: [orderFixture],
+        },
+      }),
+    });
+    const inputs = createVersionTwoInputs({ stages, requested: GIVEN_BASE });
+    assert(inputs.outcome === "ok", "inputs are available");
+
+    const run = await runVersionTwo({ stages, inputs: inputs.value, plan: CONFIGURED_PLAN });
+
+    assert(run.outcome === "ok");
+    expect(run.value.report).toEqual({
+      ...EMPTY_REPORT,
+      fixtures: [{ folder: fixtureFolder, files: 1 }],
+      stale: [{ kind: "record", record: { placed: debt.records[0], reason: "file-fixture" } }],
+    });
+  });
+
+  it("judges the records at the paths git moved them to, refusing each where it is held, and counts both paths as changed", async () => {
+    const baseCommit = createCommit("ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e");
+    assert(baseCommit.outcome === "ok");
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    const paths = everyOk({
+      entries: ["src/a.ts", "hone-records/debt/claimed-type.json", "src/basket.ts"] as const,
+      resolve: createRepoPath,
+    });
+    assert(paths.outcome === "ok");
+    const [source, debtFile, basket] = paths.value;
+    const held = {
+      place: { file: debtFile, index: 0 },
       record: {
         kind: "debt",
         symptom: { ruleSet: TOOL_RULE_SET, name: "claimed-type" },
         reach: { reaches: "whole-symptom" },
-        file: repoPathOf("src/basket.ts"),
+        file: basket,
         holding: { held: "stated" },
       },
     } as const;
     const onDisk: RecordsReading = {
       ...RECORDS,
-      records: [debtAtBase],
-      base: { measured: "yes", placements: [debtAtBase] },
+      records: [held],
+      base: { measured: "yes", placements: [held] },
     };
     const stages = createStubStages({
-      clockSources,
-      testBodyLogic,
-      castExpressions,
       edition: firstEdition.value,
-      records: vi
-        .fn<VersionTwoStages["records"]>()
-        .mockReturnValue({ outcome: "ok", value: onDisk }),
-      renamed: vi.fn<VersionTwoStages["renamed"]>().mockReturnValue({
+      records: () => ({ outcome: "ok", value: onDisk }),
+      renamed: () => ({
         measured: "yes",
-        renamed: new Map([[FILE_A, { basePath: repoPathOf("src/basket.ts"), content: "edited" }]]),
+        renamed: new Map([[source, { basePath: basket, content: "edited" }]]),
       }),
-      touched: vi
-        .fn<VersionTwoStages["touched"]>()
-        .mockReturnValue({ measured: "yes", paths: new Set([FILE_A]) }),
+      touched: () => ({ measured: "yes", paths: new Set([source]) }),
       baseCommit: baseCommit.value,
     });
     const inputs = createVersionTwoInputs({ stages, requested: GIVEN_BASE });
@@ -990,31 +983,32 @@ describe("runVersionTwo", () => {
       forfeited: run.value.report.forfeited,
       refused: run.value.report.refused,
     }).toEqual({
-      moved: [{ place: debtAtBase.place, file: FILE_A }],
-      changed: new Set([FILE_A, repoPathOf("src/basket.ts")]),
-      forfeited: [{ place: debtAtBase.place, record: { ...debtAtBase.record, file: FILE_A } }],
-      refused: [
-        { place: debtAtBase.place, refusals: [{ kind: "held-at-moved-path", movedTo: FILE_A }] },
-      ],
+      moved: [{ place: held.place, file: source }],
+      changed: new Set([source, basket]),
+      forfeited: [{ place: held.place, record: { ...held.record, file: source } }],
+      refused: [{ place: held.place, refusals: [{ kind: "held-at-moved-path", movedTo: source }] }],
     });
   });
 
   it("measures the records moved by git with the files as they are", async () => {
-    const addresses = everyOk({ entries: REPORT_ADDRESSES, resolve: createClauseAddress });
-    assert(addresses.outcome === "ok");
-    const [clockSources, testBodyLogic, castExpressions] = addresses.value;
     const baseCommit = createCommit("ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e");
-    assert(baseCommit.outcome === "ok");
     const firstEdition = createEdition("1");
+    const paths = everyOk({
+      entries: ["src/a.ts", "hone-records/debt/claimed-type.json", "src/basket.ts"] as const,
+      resolve: createRepoPath,
+    });
+    assert(baseCommit.outcome === "ok");
     assert(firstEdition.outcome === "ok");
-    const settings = createSettings({ edition: firstEdition.value, castExpressions });
+    assert(paths.outcome === "ok");
+    const settings = createSettings({ edition: firstEdition.value });
+    const [source, debtFile, basket] = paths.value;
     const debtAtBase = {
-      place: { file: repoPathOf("hone-records/debt/claimed-type.json"), index: 0 },
+      place: { file: debtFile, index: 0 },
       record: {
         kind: "debt",
         symptom: { ruleSet: TOOL_RULE_SET, name: "claimed-type" },
         reach: { reaches: "whole-symptom" },
-        file: repoPathOf("src/basket.ts"),
+        file: basket,
         holding: { held: "stated" },
       },
     } as const;
@@ -1024,20 +1018,17 @@ describe("runVersionTwo", () => {
       base: { measured: "yes", placements: [debtAtBase] },
     };
     const stages = createStubStages({
-      clockSources,
-      testBodyLogic,
-      castExpressions,
       edition: firstEdition.value,
-      records: vi
-        .fn<VersionTwoStages["records"]>()
-        .mockReturnValue({ outcome: "ok", value: onDisk }),
-      renamed: vi.fn<VersionTwoStages["renamed"]>().mockReturnValue({
+      settings: vi
+        .fn<VersionTwoStages["settings"]>()
+        .mockReturnValue({ outcome: "ok", value: settings }),
+      records: () => ({ outcome: "ok", value: onDisk }),
+      renamed: () => ({
         measured: "yes",
-        renamed: new Map([[FILE_A, { basePath: repoPathOf("src/basket.ts"), content: "edited" }]]),
+        renamed: new Map([[source, { basePath: basket, content: "edited" }]]),
       }),
-      touched: vi
-        .fn<VersionTwoStages["touched"]>()
-        .mockReturnValue({ measured: "yes", paths: new Set([FILE_A]) }),
+      touched: () => ({ measured: "yes", paths: new Set([source]) }),
+      tracked: [source],
       baseCommit: baseCommit.value,
     });
     const inputs = createVersionTwoInputs({ stages, requested: GIVEN_BASE });
@@ -1048,26 +1039,23 @@ describe("runVersionTwo", () => {
     expect(stages.engines).toHaveBeenCalledExactlyOnceWith({
       settings,
       records: onDisk,
-      tree: { tracked: [FILE_A], unchecked: [], declaredConfigRoots: [] },
+      tree: { tracked: [source], unchecked: [], declaredConfigRoots: [] },
       checks: STAGE_CHECKS,
       readChangedFiles: BASE_READS.changedFiles,
     });
   });
 
   it("hands on the records it read at the paths git moved them to, so a command after it reads them no more", async () => {
-    const addresses = everyOk({ entries: REPORT_ADDRESSES, resolve: createClauseAddress });
-    assert(addresses.outcome === "ok");
-    const [clockSources, testBodyLogic, castExpressions] = addresses.value;
     const baseCommit = createCommit("ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e");
     assert(baseCommit.outcome === "ok");
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const paths = everyOk({
-      entries: ["hone-records/debt/claimed-type.json", "src/basket.ts"] as const,
+      entries: ["hone-records/debt/claimed-type.json", "src/basket.ts", "src/a.ts"] as const,
       resolve: createRepoPath,
     });
     assert(paths.outcome === "ok");
-    const [debtFile, basketFile] = paths.value;
+    const [debtFile, basketFile, source] = paths.value;
     const debtAtBase = {
       place: { file: debtFile, index: 0 },
       record: {
@@ -1079,9 +1067,6 @@ describe("runVersionTwo", () => {
       },
     } as const;
     const stages = createStubStages({
-      clockSources,
-      testBodyLogic,
-      castExpressions,
       edition: firstEdition.value,
       records: vi.fn<VersionTwoStages["records"]>().mockReturnValue({
         outcome: "ok",
@@ -1093,7 +1078,7 @@ describe("runVersionTwo", () => {
       }),
       renamed: vi.fn<VersionTwoStages["renamed"]>().mockReturnValue({
         measured: "yes",
-        renamed: new Map([[FILE_A, { basePath: basketFile, content: "edited" }]]),
+        renamed: new Map([[source, { basePath: basketFile, content: "edited" }]]),
       }),
       baseCommit: baseCommit.value,
     });
@@ -1104,57 +1089,57 @@ describe("runVersionTwo", () => {
 
     assert(run.outcome === "ok", "the run completes");
     expect(run.value.records).toEqual([
-      { place: debtAtBase.place, record: { ...debtAtBase.record, file: FILE_A } },
+      { place: debtAtBase.place, record: { ...debtAtBase.record, file: source } },
     ]);
   });
 
   it("asks the settings and the records with the catalogue, and the engines with everything read", async () => {
-    const addresses = everyOk({ entries: REPORT_ADDRESSES, resolve: createClauseAddress });
-    assert(addresses.outcome === "ok");
-    const [clockSources, testBodyLogic, castExpressions] = addresses.value;
-    const { reportCatalogue } = createReportFixtures({
-      clockSources,
-      testBodyLogic,
-      castExpressions,
-    });
     const baseCommit = createCommit("ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e");
-    assert(baseCommit.outcome === "ok");
     const firstEdition = createEdition("1");
+    const source = createRepoPath("src/a.ts");
+    assert(baseCommit.outcome === "ok");
     assert(firstEdition.outcome === "ok");
-    const settings = createSettings({ edition: firstEdition.value, castExpressions });
+    assert(source.outcome === "ok");
+    const arranged = { edition: firstEdition.value };
+    const settings = createSettings(arranged);
     const stages = createStubStages({
-      clockSources,
-      testBodyLogic,
-      castExpressions,
+      ...arranged,
       baseCommit: baseCommit.value,
-      edition: firstEdition.value,
+      tracked: [source.value],
+      settings: vi
+        .fn<VersionTwoStages["settings"]>()
+        .mockReturnValue({ outcome: "ok", value: settings }),
     });
     const inputs = createVersionTwoInputs({ stages, requested: GIVEN_BASE });
     assert(inputs.outcome === "ok", "inputs are available");
 
     await runVersionTwo({ stages, inputs: inputs.value, plan: CONFIGURED_PLAN });
+    const settingsCalls = vi.mocked(stages.settings).mock.calls;
+    const baseCalls = vi.mocked(stages.base).mock.calls;
+    const readsCalls = vi.mocked(stages.reads).mock.calls;
+    const recordsCalls = vi.mocked(stages.records).mock.calls;
+    const renamedCalls = vi.mocked(stages.renamed).mock.calls;
+    const enginesCalls = vi.mocked(stages.engines).mock.calls;
 
     expect({
-      settings: vi.mocked(stages.settings).mock.calls,
-      base: vi.mocked(stages.base).mock.calls,
-      reads: vi.mocked(stages.reads).mock.calls,
-      records: vi.mocked(stages.records).mock.calls,
-      renamed: vi.mocked(stages.renamed).mock.calls,
-      engines: vi.mocked(stages.engines).mock.calls,
+      settings: settingsCalls,
+      base: baseCalls,
+      reads: readsCalls,
+      records: recordsCalls,
+      renamed: renamedCalls,
+      engines: enginesCalls,
     }).toEqual({
-      settings: [[{ catalogue: reportCatalogue }]],
-      base: [
-        [{ request: { kind: "commit", revision: "ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e" } }],
-      ],
+      settings: [[{ catalogue: settings.content.catalogue }]],
+      base: [[{ request: GIVEN_BASE.base }]],
       reads: [[{ base: { measured: "yes", commit: baseCommit.value, provenance: "in-history" } }]],
-      records: [[{ catalogue: reportCatalogue, recordsAtBase: BASE_READS.records }]],
+      records: [[{ content: settings.content, recordsAtBase: BASE_READS.records }]],
       renamed: [[{ renamedSinceBase: BASE_READS.renamed }]],
       engines: [
         [
           {
             settings,
             records: RECORDS,
-            tree: { tracked: [FILE_A], unchecked: [], declaredConfigRoots: [] },
+            tree: { tracked: [source.value], unchecked: [], declaredConfigRoots: [] },
             checks: STAGE_CHECKS,
             readChangedFiles: BASE_READS.changedFiles,
           },
@@ -1164,39 +1149,31 @@ describe("runVersionTwo", () => {
   });
 
   it("fails naming the symptom a check names and no catalogue holds, and runs no engine", () => {
-    const addresses = everyOk({ entries: REPORT_ADDRESSES, resolve: createClauseAddress });
-    assert(addresses.outcome === "ok");
-    const [clockSources, testBodyLogic, castExpressions] = addresses.value;
     const baseCommit = createCommit("ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e");
-    assert(baseCommit.outcome === "ok");
     const firstEdition = createEdition("1");
+    assert(baseCommit.outcome === "ok");
     assert(firstEdition.outcome === "ok");
+    const unheld: SymptomCatalogue = {
+      principles: [],
+      rules: [],
+      cases: [],
+      recipes: [],
+      recordKinds: [],
+      symptoms: [],
+      reviewOnlyChecks: [],
+      checks: [CLOCK_CHECK],
+      namedBans: [],
+    };
     const stages = createStubStages({
-      clockSources,
-      testBodyLogic,
-      castExpressions,
       edition: firstEdition.value,
-      catalogue: vi.fn<VersionTwoStages["catalogue"]>().mockReturnValue({
+      catalogue: () => ({ outcome: "ok", value: unheld }),
+      settings: () => ({
         outcome: "ok",
         value: {
-          principles: [],
-          rules: [],
-          cases: [],
-          recipes: [],
-          recordKinds: [],
-          symptoms: [],
-          clauses: [],
-          checks: [
-            {
-              name: "clock-sources",
-              symptom: { ruleSet: TOOL_RULE_SET, name: "date-used-directly" },
-              page: "date-used-directly/clock-sources.md",
-              engines: [WALKER],
-              forms: [],
-              findingSpecifics: [],
-            },
-          ],
-          namedBans: [],
+          ...UNSELECTED_SETTINGS,
+          content: createRuleContent({
+            catalogues: [{ ruleSet: TOOL_RULE_SET, catalogue: unheld }],
+          }),
         },
       }),
       baseCommit: baseCommit.value,
@@ -1204,7 +1181,9 @@ describe("runVersionTwo", () => {
 
     const run = createVersionTwoInputs({ stages, requested: GIVEN_BASE });
 
-    expect({ run, engines: vi.mocked(stages.engines).mock.calls }).toEqual({
+    const enginesCalls = vi.mocked(stages.engines).mock.calls;
+
+    expect({ run, engines: enginesCalls }).toEqual({
       run: {
         outcome: "failed",
         error: {
@@ -1220,14 +1199,7 @@ describe("runVersionTwo", () => {
   });
 
   it("fails with the base the base stage refused, and reads nothing at a base", () => {
-    const addresses = everyOk({ entries: REPORT_ADDRESSES, resolve: createClauseAddress });
-    assert(addresses.outcome === "ok");
-    const [clockSources, testBodyLogic, castExpressions] = addresses.value;
-    const { reportCatalogue } = createReportFixtures({
-      clockSources,
-      testBodyLogic,
-      castExpressions,
-    });
+    const { reportCatalogue } = createReportFixtures();
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const reads = vi.fn<VersionTwoStages["reads"]>();
@@ -1236,7 +1208,9 @@ describe("runVersionTwo", () => {
       catalogue: () => ({ outcome: "ok", value: reportCatalogue }),
       settings: () => ({
         outcome: "ok",
-        value: createSettings({ edition: firstEdition.value, castExpressions }),
+        value: createSettings({
+          edition: firstEdition.value,
+        }),
       }),
       base: () => ({
         outcome: "failed",
@@ -1270,24 +1244,13 @@ describe("runVersionTwo", () => {
   });
 
   it("hands back the base it resolved with the run", async () => {
-    const addresses = everyOk({ entries: REPORT_ADDRESSES, resolve: createClauseAddress });
-    assert(addresses.outcome === "ok");
-    const [clockSources, testBodyLogic, castExpressions] = addresses.value;
-    const { reportCatalogue } = createReportFixtures({
-      clockSources,
-      testBodyLogic,
-      castExpressions,
-    });
     const firstEdition = createEdition("1");
-    assert(firstEdition.outcome === "ok");
     const baseCommit = createCommit("ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e");
+    assert(firstEdition.outcome === "ok");
     assert(baseCommit.outcome === "ok");
-    const stages: VersionTwoStages = {
-      catalogue: () => ({ outcome: "ok", value: reportCatalogue }),
-      settings: () => ({
-        outcome: "ok",
-        value: createSettings({ edition: firstEdition.value, castExpressions }),
-      }),
+    const stages = createStubStages({
+      edition: firstEdition.value,
+      baseCommit: baseCommit.value,
       base: () => ({
         outcome: "ok",
         value: {
@@ -1297,21 +1260,7 @@ describe("runVersionTwo", () => {
           target: "refs/remotes/origin/HEAD",
         },
       }),
-      reads: () => BASE_READS,
-      records: () => ({ outcome: "ok", value: RECORDS }),
-      tree: () => ({
-        outcome: "ok",
-        value: {
-          tree: { tracked: [FILE_A], unchecked: [], declaredConfigRoots: [] },
-          nestedRepositories: [],
-          unmatchedExcludes: [],
-        },
-      }),
-      engines: () => Promise.resolve({ outcome: "ok", value: [RUN] }),
-      projections: vi.fn<VersionTwoStages["projections"]>(),
-      renamed: () => ({ measured: "yes", renamed: new Map() }),
-      touched: () => ({ measured: "yes", paths: new Set() }),
-    };
+    });
     const inputs = createVersionTwoInputs({
       stages,
       requested: { kind: "given", base: { kind: "target", target: "refs/remotes/origin/HEAD" } },
@@ -1331,45 +1280,43 @@ describe("runVersionTwo", () => {
   });
 
   it("fails with the catalogue's failure and reads nothing more when the catalogue cannot be read", () => {
-    const addresses = everyOk({ entries: REPORT_ADDRESSES, resolve: createClauseAddress });
-    assert(addresses.outcome === "ok");
-    const [clockSources, testBodyLogic, castExpressions] = addresses.value;
     const baseCommit = createCommit("ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e");
     assert(baseCommit.outcome === "ok");
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
+    const catalogueUnread: RunLoadFailure = {
+      context: "shared",
+      failure: {
+        kind: "catalogue-not-read",
+        path: "/install/rules/typescript/symptoms.json",
+        reason: { reason: "absent" },
+      },
+    };
     const stages = createStubStages({
-      clockSources,
-      testBodyLogic,
-      castExpressions,
       edition: firstEdition.value,
       catalogue: vi
         .fn<VersionTwoStages["catalogue"]>()
-        .mockReturnValue({ outcome: "failed", error: CATALOGUE_UNREAD }),
+        .mockReturnValue({ outcome: "failed", error: catalogueUnread }),
       baseCommit: baseCommit.value,
     });
 
     const inputs = createVersionTwoInputs({ stages, requested: GIVEN_BASE });
 
+    const settingsCalls = vi.mocked(stages.settings).mock.calls;
+
     expect(inputs).toEqual({
       outcome: "failed",
-      error: CATALOGUE_UNREAD,
+      error: catalogueUnread,
     });
-    expect(vi.mocked(stages.settings).mock.calls).toEqual([]);
+    expect(settingsCalls).toEqual([]);
   });
 
   it("fails with the base's refusal and reads no records when the target cannot be resolved", () => {
-    const addresses = everyOk({ entries: REPORT_ADDRESSES, resolve: createClauseAddress });
-    assert(addresses.outcome === "ok");
-    const [clockSources, testBodyLogic, castExpressions] = addresses.value;
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const baseCommit = createCommit("ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e");
     assert(baseCommit.outcome === "ok");
     const stages = createStubStages({
-      clockSources,
-      testBodyLogic,
-      castExpressions,
       edition: firstEdition.value,
       base: vi.fn<VersionTwoStages["base"]>().mockReturnValue({
         outcome: "failed",
@@ -1386,7 +1333,9 @@ describe("runVersionTwo", () => {
       },
     });
 
-    expect({ inputs, records: vi.mocked(stages.records).mock.calls }).toEqual({
+    const recordsCalls = vi.mocked(stages.records).mock.calls;
+
+    expect({ inputs, records: recordsCalls }).toEqual({
       inputs: {
         outcome: "failed",
         error: {
@@ -1399,22 +1348,18 @@ describe("runVersionTwo", () => {
   });
 
   it("resolves the base the target key names when no option names one, carrying that request on", () => {
-    const addresses = everyOk({ entries: REPORT_ADDRESSES, resolve: createClauseAddress });
-    assert(addresses.outcome === "ok");
-    const [clockSources, testBodyLogic, castExpressions] = addresses.value;
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const baseCommit = createCommit("ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e");
     assert(baseCommit.outcome === "ok");
     const stages = createStubStages({
-      clockSources,
-      testBodyLogic,
-      castExpressions,
       edition: firstEdition.value,
       settings: vi.fn<VersionTwoStages["settings"]>().mockReturnValue({
         outcome: "ok",
         value: {
-          ...createSettings({ edition: firstEdition.value, castExpressions }),
+          ...createSettings({
+            edition: firstEdition.value,
+          }),
           target: "origin/main",
         },
       }),
@@ -1430,8 +1375,10 @@ describe("runVersionTwo", () => {
     });
     assert(inputs.outcome === "ok", "inputs are available");
 
+    const resolvedCalls = vi.mocked(stages.base).mock.calls;
+
     expect({
-      resolved: vi.mocked(stages.base).mock.calls,
+      resolved: resolvedCalls,
       request: inputs.value.request,
     }).toEqual({
       resolved: [[{ request: { kind: "target", target: "origin/main" } }]],
@@ -1440,18 +1387,12 @@ describe("runVersionTwo", () => {
   });
 
   it("follows renames from the resolved base and measures the touched set from it under no-new-findings", async () => {
-    const addresses = everyOk({ entries: REPORT_ADDRESSES, resolve: createClauseAddress });
-    assert(addresses.outcome === "ok");
-    const [clockSources, testBodyLogic, castExpressions] = addresses.value;
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const baseCommit = createCommit("ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e");
     assert(baseCommit.outcome === "ok");
     const touched = vi.fn<VersionTwoStages["touched"]>().mockReturnValue({ measured: "elsewhere" });
     const stages = createStubStages({
-      clockSources,
-      testBodyLogic,
-      castExpressions,
       edition: firstEdition.value,
       touched,
       baseCommit: baseCommit.value,
@@ -1469,8 +1410,10 @@ describe("runVersionTwo", () => {
       },
     });
 
+    const renamedCalls = vi.mocked(stages.renamed).mock.calls;
+
     expect({
-      renamed: vi.mocked(stages.renamed).mock.calls,
+      renamed: renamedCalls,
       touched: touched.mock.calls,
     }).toEqual({
       renamed: [[{ renamedSinceBase: BASE_READS.renamed }]],
@@ -1489,52 +1432,48 @@ describe("runVersionTwo", () => {
   });
 
   it("fails with the settings' failure and runs no engine when the settings cannot be read", () => {
-    const addresses = everyOk({ entries: REPORT_ADDRESSES, resolve: createClauseAddress });
-    assert(addresses.outcome === "ok");
-    const [clockSources, testBodyLogic, castExpressions] = addresses.value;
     const baseCommit = createCommit("ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e");
     assert(baseCommit.outcome === "ok");
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
+    const settingsAbsent: RunLoadFailure = {
+      context: "shared",
+      failure: { kind: "config-absent", repo: "/repo" },
+    };
     const stages = createStubStages({
-      clockSources,
-      testBodyLogic,
-      castExpressions,
       edition: firstEdition.value,
       settings: vi
         .fn<VersionTwoStages["settings"]>()
-        .mockReturnValue({ outcome: "failed", error: SETTINGS_ABSENT }),
+        .mockReturnValue({ outcome: "failed", error: settingsAbsent }),
       baseCommit: baseCommit.value,
     });
 
     const inputs = createVersionTwoInputs({ stages, requested: GIVEN_BASE });
 
+    const enginesCalls = vi.mocked(stages.engines).mock.calls;
+
     expect(inputs).toEqual({
       outcome: "failed",
-      error: SETTINGS_ABSENT,
+      error: settingsAbsent,
     });
-    expect(vi.mocked(stages.engines).mock.calls).toEqual([]);
+    expect(enginesCalls).toEqual([]);
   });
 
   it("fails with the records' failure when the records cannot be read", () => {
-    const addresses = everyOk({ entries: REPORT_ADDRESSES, resolve: createClauseAddress });
-    assert(addresses.outcome === "ok");
-    const [clockSources, testBodyLogic, castExpressions] = addresses.value;
     const baseCommit = createCommit("ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e");
     assert(baseCommit.outcome === "ok");
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
+    const notes = createRepoPath("hone-records/notes.txt");
+    assert(notes.outcome === "ok");
     const refused: RunLoadFailure = {
       context: "records",
       failure: {
         kind: "records-documents",
-        refusals: [{ kind: "not-a-records-file", file: repoPathOf("hone-records/notes.txt") }],
+        refusals: [{ kind: "not-a-records-file", file: notes.value }],
       },
     };
     const stages = createStubStages({
-      clockSources,
-      testBodyLogic,
-      castExpressions,
       edition: firstEdition.value,
       records: vi
         .fn<VersionTwoStages["records"]>()
@@ -1551,21 +1490,17 @@ describe("runVersionTwo", () => {
   });
 
   it("fails with the tree's failure and runs no engine when a declared config root holds no tracked file", async () => {
-    const addresses = everyOk({ entries: REPORT_ADDRESSES, resolve: createClauseAddress });
-    assert(addresses.outcome === "ok");
-    const [clockSources, testBodyLogic, castExpressions] = addresses.value;
     const baseCommit = createCommit("ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e");
     assert(baseCommit.outcome === "ok");
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
+    const webRoot = createRepoPath("packages/web");
+    assert(webRoot.outcome === "ok");
     const untracked: RunLoadFailure = {
       context: "shared",
-      failure: { kind: "config-root-untracked", root: repoPathOf("packages/web") },
+      failure: { kind: "config-root-untracked", root: webRoot.value },
     };
     const stages = createStubStages({
-      clockSources,
-      testBodyLogic,
-      castExpressions,
       edition: firstEdition.value,
       tree: vi
         .fn<VersionTwoStages["tree"]>()
@@ -1577,17 +1512,16 @@ describe("runVersionTwo", () => {
 
     const run = await runVersionTwo({ stages, inputs: inputs.value, plan: CONFIGURED_PLAN });
 
+    const enginesCalls = vi.mocked(stages.engines).mock.calls;
+
     expect(run).toEqual({
       outcome: "failed",
       error: untracked,
     });
-    expect(vi.mocked(stages.engines).mock.calls).toEqual([]);
+    expect(enginesCalls).toEqual([]);
   });
 
   it("fails with the engines' failure", async () => {
-    const addresses = everyOk({ entries: REPORT_ADDRESSES, resolve: createClauseAddress });
-    assert(addresses.outcome === "ok");
-    const [clockSources, testBodyLogic, castExpressions] = addresses.value;
     const baseCommit = createCommit("ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e");
     assert(baseCommit.outcome === "ok");
     const firstEdition = createEdition("1");
@@ -1601,9 +1535,6 @@ describe("runVersionTwo", () => {
       },
     };
     const stages = createStubStages({
-      clockSources,
-      testBodyLogic,
-      castExpressions,
       edition: firstEdition.value,
       engines: vi
         .fn<VersionTwoStages["engines"]>()
@@ -1623,75 +1554,60 @@ describe("runVersionTwo", () => {
 });
 
 describe("measureEngines", () => {
-  it("hands back the engines' runs with everything it read to run them, and asks no touched set", async () => {
-    const addresses = everyOk({ entries: REPORT_ADDRESSES, resolve: createClauseAddress });
-    assert(addresses.outcome === "ok");
-    const [clockSources, testBodyLogic, castExpressions] = addresses.value;
-    const clauses = { clockSources, testBodyLogic, castExpressions };
-    const { reportCatalogue, clockCheck, testBodyCheck, castCheck } = createReportFixtures(clauses);
+  it("hands back the engines' runs with everything it read to run them", async () => {
     const baseCommit = createCommit("ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e");
     assert(baseCommit.outcome === "ok");
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
-    const settings = createSettings({ edition: firstEdition.value, castExpressions });
+    const source = createRepoPath("src/a.ts");
+    assert(source.outcome === "ok");
+    const settings = createSettings({
+      edition: firstEdition.value,
+    });
     const stages = createStubStages({
-      ...clauses,
       baseCommit: baseCommit.value,
       edition: firstEdition.value,
+      tracked: [source.value],
+      settings: vi
+        .fn<VersionTwoStages["settings"]>()
+        .mockReturnValue({ outcome: "ok", value: settings }),
     });
     const inputs = createVersionTwoInputs({ stages, requested: GIVEN_BASE });
     assert(inputs.outcome === "ok", "inputs are available");
+    const noPaths = { unmatchedExcludes: [], nestedRepositories: [], fixtureFiles: [] };
 
     const measured = await measureEngines({ stages, inputs: inputs.value });
 
     expect(measured).toEqual({
       outcome: "ok",
       value: {
-        catalogue: reportCatalogue,
         settings,
         request: { kind: "commit", revision: "ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e" },
         base: { measured: "yes", commit: baseCommit.value, provenance: "in-history" },
         reads: BASE_READS,
         records: RECORDS,
-        tree: { tracked: [FILE_A], unchecked: [], declaredConfigRoots: [] },
-        unmatchedExcludes: [],
-        nestedRepositories: [],
+        tree: { tracked: [source.value], unchecked: [], declaredConfigRoots: [] },
+        ...noPaths,
         checks: STAGE_CHECKS,
-        content: {
-          symptom: expect.any(Function),
-          check: expect.any(Function),
-          recipe: expect.any(Function),
-          case: expect.any(Function),
-          namedBan: expect.any(Function),
-          pointsOfSymptom: expect.any(Function),
-          checksOfSymptom: expect.any(Function),
-          examplesOfForm: expect.any(Function),
+        engines: {
           checks: [
-            { ...clockCheck, heldSymptom: DATE_USED_DIRECTLY },
-            { ...testBodyCheck, heldSymptom: BRANCH_IN_A_TEST },
-            { ...castCheck, heldSymptom: CLAIMED_TYPE },
+            { ...CLOCK_CHECK, heldSymptom: DATE_USED_DIRECTLY },
+            { ...TEST_BODY_CHECK, heldSymptom: BRANCH_IN_A_TEST },
+            { ...CAST_CHECK, heldSymptom: CLAIMED_TYPE },
           ],
-          checkWithEngines: expect.any(Function),
           checkOnEngine: expect.any(Function),
         },
         runs: [RUN],
       },
     });
-    expect(vi.mocked(stages.touched).mock.calls).toEqual([]);
   });
 
-  it("hands the engines the base's read of the changed files, unread", async () => {
-    const addresses = everyOk({ entries: REPORT_ADDRESSES, resolve: createClauseAddress });
-    assert(addresses.outcome === "ok");
-    const [clockSources, testBodyLogic, castExpressions] = addresses.value;
+  it("asks no touched set while it measures the engines", async () => {
     const baseCommit = createCommit("ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e");
     assert(baseCommit.outcome === "ok");
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const stages = createStubStages({
-      clockSources,
-      testBodyLogic,
-      castExpressions,
       baseCommit: baseCommit.value,
       edition: firstEdition.value,
     });
@@ -1700,16 +1616,33 @@ describe("measureEngines", () => {
 
     await measureEngines({ stages, inputs: inputs.value });
 
-    expect(stages.engines).toHaveBeenCalledExactlyOnceWith(
-      expect.objectContaining({ readChangedFiles: BASE_READS.changedFiles }),
-    );
+    const touchedCalls = vi.mocked(stages.touched).mock.calls;
+
+    expect(touchedCalls).toEqual([]);
+  });
+
+  it("hands the engines the base's read of the changed files, unread", async () => {
+    const baseCommit = createCommit("ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e");
+    assert(baseCommit.outcome === "ok");
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    const stages = createStubStages({
+      baseCommit: baseCommit.value,
+      edition: firstEdition.value,
+    });
+    const inputs = createVersionTwoInputs({ stages, requested: GIVEN_BASE });
+    assert(inputs.outcome === "ok", "inputs are available");
+
+    await measureEngines({ stages, inputs: inputs.value });
+    const [engineCall] = vi.mocked(stages.engines).mock.calls;
+
+    assert(engineCall !== undefined, "the engines were run");
+    expect(stages.engines).toHaveBeenCalledTimes(1);
+    expect(engineCall[0].readChangedFiles).toBe(BASE_READS.changedFiles);
     expect(BASE_READS.changedFiles).not.toHaveBeenCalled();
   });
 
   it("fails with the engines' failure", async () => {
-    const addresses = everyOk({ entries: REPORT_ADDRESSES, resolve: createClauseAddress });
-    assert(addresses.outcome === "ok");
-    const [clockSources, testBodyLogic, castExpressions] = addresses.value;
     const baseCommit = createCommit("ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e");
     assert(baseCommit.outcome === "ok");
     const firstEdition = createEdition("1");
@@ -1723,9 +1656,6 @@ describe("measureEngines", () => {
       },
     };
     const stages = createStubStages({
-      clockSources,
-      testBodyLogic,
-      castExpressions,
       edition: firstEdition.value,
       engines: vi
         .fn<VersionTwoStages["engines"]>()
@@ -1753,20 +1683,16 @@ describe("mapInputsToForfeiture", () => {
   ])(
     "$kept each check's forfeiture override when the run names the forfeiture $requested",
     ({ requested, forfeiture }) => {
-      const addresses = everyOk({ entries: REPORT_ADDRESSES, resolve: createClauseAddress });
-      assert(addresses.outcome === "ok");
-      const [clockSources, testBodyLogic, castExpressions] = addresses.value;
       const baseCommit = createCommit("ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e");
       assert(baseCommit.outcome === "ok");
       const firstEdition = createEdition("1");
       assert(firstEdition.outcome === "ok");
-      const settings = createSettings({ edition: firstEdition.value, castExpressions });
+      const settings = createSettings({
+        edition: firstEdition.value,
+      });
       const [selected] = settings.selection.selected;
       assert(selected !== undefined, "the cast check is selected");
       const stages = createStubStages({
-        clockSources,
-        testBodyLogic,
-        castExpressions,
         baseCommit: baseCommit.value,
         edition: firstEdition.value,
         settings: vi.fn<VersionTwoStages["settings"]>().mockReturnValue({
@@ -1795,21 +1721,88 @@ describe("mapInputsToForfeiture", () => {
   );
 });
 
-describe("settledCatalogueOf", () => {
-  it("holds a team's symptoms and checks beside Hone's, and reads no records", () => {
-    const addresses = everyOk({ entries: REPORT_ADDRESSES, resolve: createClauseAddress });
-    assert(addresses.outcome === "ok");
-    const [clockSources, testBodyLogic, castExpressions] = addresses.value;
-    const { reportCatalogue } = createReportFixtures({
-      clockSources,
-      testBodyLogic,
-      castExpressions,
-    });
+describe("createVersionTwoInputs rule content", () => {
+  it.each([
+    {
+      name: "holds a team's case under the team's own rule set",
+      lookIn: "team",
+      found: {
+        outcome: "ok",
+        value: {
+          ruleSet: { name: "acme" },
+          name: "keeps-state",
+          title: "Keeps state",
+          standing: "accepted",
+          owes: [],
+        },
+      },
+    },
+    {
+      name: "answers no team case as Hone's",
+      lookIn: "hone",
+      found: {
+        outcome: "failed",
+        error: { kind: "case-unheld", case: { ruleSet: TOOL_RULE_SET, name: "keeps-state" } },
+      },
+    },
+  ] as const)("$name", ({ lookIn, found: expected }) => {
+    const { reportCatalogue } = createReportFixtures();
     const baseCommit = createCommit("ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e");
     assert(baseCommit.outcome === "ok");
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
-    const settings = createSettings({ edition: firstEdition.value, castExpressions });
+    const settings = createSettings({
+      edition: firstEdition.value,
+    });
+    const acmeName = createRuleSetName("acme");
+    assert(acmeName.outcome === "ok");
+    const teamCase: Case = {
+      ruleSet: { name: acmeName.value },
+      name: "keeps-state",
+      title: "Keeps state",
+      standing: "accepted",
+      owes: [],
+    };
+    const teamCatalogue = { ...reportCatalogue, symptoms: [], checks: [], cases: [teamCase] };
+    const externalCatalogues = [{ ruleSet: { name: acmeName.value }, catalogue: teamCatalogue }];
+    const stages = createStubStages({
+      edition: firstEdition.value,
+      settings: vi.fn<VersionTwoStages["settings"]>().mockReturnValue({
+        outcome: "ok",
+        value: {
+          ...settings,
+          content: createRuleContent({
+            catalogues: [
+              { ruleSet: TOOL_RULE_SET, catalogue: reportCatalogue },
+              ...externalCatalogues,
+            ],
+          }),
+          externalCatalogues,
+        },
+      }),
+      baseCommit: baseCommit.value,
+    });
+    const inputs = createVersionTwoInputs({ stages, requested: GIVEN_BASE });
+    assert(inputs.outcome === "ok", "inputs are available");
+    const ruleSets = { team: { name: acmeName.value }, hone: TOOL_RULE_SET };
+
+    const found = inputs.value.settings.content.case({
+      ruleSet: ruleSets[lookIn],
+      name: "keeps-state",
+    });
+
+    expect(found).toStrictEqual(expected);
+  });
+});
+
+describe("readSettledCatalogue", () => {
+  it("gives the settings the settings stage read, and reads no records", () => {
+    const { reportCatalogue } = createReportFixtures();
+    const baseCommit = createCommit("ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e");
+    assert(baseCommit.outcome === "ok");
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    const settings = createSettings({ edition: firstEdition.value });
     const acmeName = createRuleSetName("acme");
     assert(acmeName.outcome === "ok");
     const acme = { name: acmeName.value };
@@ -1819,52 +1812,69 @@ describe("settledCatalogueOf", () => {
       symptoms: [teamSymptom],
       checks: [],
     };
-    const stages = createStubStages({
-      clockSources,
-      testBodyLogic,
-      castExpressions,
-      edition: firstEdition.value,
-      settings: vi.fn<VersionTwoStages["settings"]>().mockReturnValue({
-        outcome: "ok",
-        value: { ...settings, externalCatalogues: [{ ruleSet: acme, catalogue: teamCatalogue }] },
+    const externalCatalogues = [{ ruleSet: acme, catalogue: teamCatalogue }];
+    const settledSettings: NamedSettingsReading = {
+      ...settings,
+      content: createRuleContent({
+        catalogues: [{ ruleSet: TOOL_RULE_SET, catalogue: reportCatalogue }, ...externalCatalogues],
       }),
+      externalCatalogues,
+    };
+    const stages = createStubStages({
+      edition: firstEdition.value,
+      settings: vi
+        .fn<VersionTwoStages["settings"]>()
+        .mockReturnValue({ outcome: "ok", value: settledSettings }),
       baseCommit: baseCommit.value,
     });
 
-    const catalogue = settledCatalogueOf({ stages });
+    const catalogue = readSettledCatalogue({ stages });
 
-    expect(catalogue).toMatchObject({
-      outcome: "ok",
-      value: { catalogue: { symptoms: [...reportCatalogue.symptoms, teamSymptom] } },
+    const recordsCalls = vi.mocked(stages.records).mock.calls;
+
+    assert(catalogue.outcome === "ok");
+    expect({
+      catalogue,
+      symptoms: catalogue.value.content.catalogue.symptoms,
+      recordsCalls,
+    }).toEqual({
+      catalogue: { outcome: "ok", value: settledSettings },
+      symptoms: [...reportCatalogue.symptoms, teamSymptom],
+      recordsCalls: [],
     });
-    expect(vi.mocked(stages.records).mock.calls).toEqual([]);
   });
 });
 
 it("compares a change to hone.config.json under the head settings, refusing only a selection of no checks", async () => {
-  const addresses = everyOk({ entries: REPORT_ADDRESSES, resolve: createClauseAddress });
-  assert(addresses.outcome === "ok");
-  const [clockSources, testBodyLogic, castExpressions] = addresses.value;
   const baseCommit = createCommit("ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e");
   assert(baseCommit.outcome === "ok");
   const landingRevisionCommit = createCommit("5e1f005e1f005e1f005e1f005e1f005e1f005e1f");
   assert(landingRevisionCommit.outcome === "ok");
   const firstEdition = createEdition("1");
   assert(firstEdition.outcome === "ok");
+  const config = createRepoPath("hone.config.json");
+  assert(config.outcome === "ok");
   const touched = vi.fn<VersionTwoStages["touched"]>().mockReturnValue({
     measured: "pinned-ancestor",
-    paths: new Set([repoPathOf("hone.config.json")]),
+    paths: new Set([config.value]),
     landingRevision: landingRevisionCommit.value,
   });
   const stages = createStubStages({
-    clockSources,
-    testBodyLogic,
-    castExpressions,
     edition: firstEdition.value,
     touched,
     settings: vi.fn<VersionTwoStages["settings"]>().mockReturnValue({
       outcome: "ok",
-      value: UNSELECTED_SETTINGS,
+      value: {
+        ...UNSELECTED_SETTINGS,
+        content: createRuleContent({
+          catalogues: [
+            {
+              ruleSet: TOOL_RULE_SET,
+              catalogue: createReportFixtures().reportCatalogue,
+            },
+          ],
+        }),
+      },
     }),
     engines: vi.fn<VersionTwoStages["engines"]>().mockResolvedValue({ outcome: "ok", value: [] }),
     baseCommit: baseCommit.value,
@@ -1873,112 +1883,100 @@ it("compares a change to hone.config.json under the head settings, refusing only
   const inputs = createVersionTwoInputs({ stages, requested: GIVEN_BASE });
   assert(inputs.outcome === "ok", "inputs are available");
 
-  const run = await runVersionTwo({
-    stages,
-    inputs: inputs.value,
-    plan: PLAN_COMPARING_COUNTS,
-  });
+  const run = await runVersionTwo({ stages, inputs: inputs.value, plan: PLAN_COMPARING_COUNTS });
 
-  expect(run).toMatchObject({
-    outcome: "ok",
-    value: {
-      report: {
-        debtComparison: {
-          revision: "5e1f005e1f005e1f005e1f005e1f005e1f005e1f",
-          issues: [{ kind: "no-checks" }],
-        },
-      },
+  assert(run.outcome === "ok");
+  expect(run.value.report).toEqual({
+    ...EMPTY_REPORT,
+    judged: "counted-debt",
+    baselined: [],
+    checkTotals: [],
+    debtComparison: {
+      revision: landingRevisionCommit.value,
+      issues: [{ kind: "no-checks" }],
     },
   });
 });
 
 it("compares a selected check from a team rule set like one shipped with Hone", async () => {
-  const addresses = everyOk({ entries: REPORT_ADDRESSES, resolve: createClauseAddress });
-  assert(addresses.outcome === "ok");
-  const [clockSources, testBodyLogic, castExpressions] = addresses.value;
-  const { castCheck } = createReportFixtures({ clockSources, testBodyLogic, castExpressions });
   const base = createCommit("ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e");
-  assert(base.outcome === "ok");
   const landingRevisionCommit = createCommit("5e1f005e1f005e1f005e1f005e1f005e1f005e1f");
-  assert(landingRevisionCommit.outcome === "ok");
   const firstEdition = createEdition("1");
-  assert(firstEdition.outcome === "ok");
-  const edition = firstEdition.value;
   const acmeName = createRuleSetName("acme");
+  const source = createRepoPath("src/a.ts");
+  assert(base.outcome === "ok");
+  assert(source.outcome === "ok");
+  assert(landingRevisionCommit.outcome === "ok");
+  assert(firstEdition.outcome === "ok");
   assert(acmeName.outcome === "ok");
+  const reading = createSettings({ edition: firstEdition.value });
+  const [cast] = reading.selection.selected;
+  assert(cast !== undefined, "the cast check is selected");
   const ruleSet = { name: acmeName.value };
-  const selection = createTeamSelection({ edition, castCheck, ruleSet });
-  const settings = vi.fn<VersionTwoStages["settings"]>().mockReturnValue({
-    outcome: "ok",
-    value: { ...UNSELECTED_SETTINGS, selection },
-  });
-  const engines = vi.fn<VersionTwoStages["engines"]>().mockResolvedValue({
-    outcome: "ok",
-    value: [{ ...RUN, measured: [HIT] }],
-  });
-  const touched = vi.fn<VersionTwoStages["touched"]>().mockReturnValue({
-    measured: "pinned-ancestor",
-    paths: new Set(),
-    landingRevision: landingRevisionCommit.value,
-  });
+  const team = {
+    ...cast,
+    address: { ruleSet, check: HIT.check },
+    binding: { ...cast.binding, ruleSet, checkOptions: { kind: "piece" } },
+  } as const;
+  const hit: BoundCheckHit = { ...HIT, file: source.value };
   const stages = createStubStages({
-    clockSources,
-    testBodyLogic,
-    castExpressions,
     baseCommit: base.value,
-    edition,
-    settings,
-    engines,
-    touched,
+    edition: firstEdition.value,
+    settings: () => ({
+      outcome: "ok",
+      value: { ...reading, selection: { ...reading.selection, selected: [team] } },
+    }),
+    engines: () => Promise.resolve({ outcome: "ok", value: [{ ...RUN, measured: [hit] }] }),
+    touched: () => ({
+      measured: "pinned-ancestor",
+      paths: new Set(),
+      landingRevision: landingRevisionCommit.value,
+    }),
   });
   const inputs = createVersionTwoInputs({ stages, requested: GIVEN_BASE });
   assert(inputs.outcome === "ok", "inputs are available");
 
-  const run = await runVersionTwo({
-    stages,
-    inputs: inputs.value,
-    plan: PLAN_COMPARING_COUNTS,
-  });
+  const run = await runVersionTwo({ stages, inputs: inputs.value, plan: PLAN_COMPARING_COUNTS });
 
-  expect(run).toMatchObject({
-    outcome: "ok",
-    value: { report: { debtComparison: { issues: [] } } },
+  assert(run.outcome === "ok");
+  expect(run.value.report).toEqual({
+    ...EMPTY_REPORT,
+    judged: "counted-debt",
+    baselined: [],
+    checkTotals: [],
+    debtComparison: { revision: landingRevisionCommit.value, issues: [] },
   });
 });
 
 it("reads the landing directives of each debt pair on a touched file under no-new-findings, and baselines the pair they make file-wide", async () => {
-  const addresses = everyOk({ entries: REPORT_ADDRESSES, resolve: createClauseAddress });
-  assert(addresses.outcome === "ok");
-  const [clockSources, testBodyLogic, castExpressions] = addresses.value;
   const base = createCommit("ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e");
   assert(base.outcome === "ok");
   const landingRevisionCommit = createCommit("5e1f005e1f005e1f005e1f005e1f005e1f005e1f");
   assert(landingRevisionCommit.outcome === "ok");
   const firstEdition = createEdition("1");
   assert(firstEdition.outcome === "ok");
+  const paths = everyOk({
+    entries: ["src/a.ts", "hone-records/debt/claimed-type.json"] as const,
+    resolve: createRepoPath,
+  });
+  assert(paths.outcome === "ok");
+  const [source, debtFile] = paths.value;
   const landing = vi
     .fn<BaseReads["landing"]>()
     .mockResolvedValue([
-      { check: HIT.check, file: FILE_A, ruleSet: HIT.ruleSet, landing: "file-wide" },
+      { check: HIT.check, file: source, ruleSet: HIT.ruleSet, landing: "file-wide" },
     ]);
   const stages = createStubStages({
-    clockSources,
-    testBodyLogic,
-    castExpressions,
     baseCommit: base.value,
     edition: firstEdition.value,
     reads: vi.fn<VersionTwoStages["reads"]>().mockReturnValue({ ...BASE_READS, landing }),
     records: vi.fn<VersionTwoStages["records"]>().mockReturnValue({
       outcome: "ok",
-      value: {
-        ...RECORDS,
-        records: [CAST_DEBT_PLACED],
-        base: { measured: "yes", placements: [CAST_DEBT_PLACED] },
-      },
+      value: createCastDebtBaselined({ debtFile, sourceFile: source }),
     }),
     touched: vi.fn<VersionTwoStages["touched"]>().mockReturnValue({
       measured: "pinned-ancestor",
-      paths: new Set([FILE_A]),
+      paths: new Set([source]),
       landingRevision: landingRevisionCommit.value,
     }),
   });
@@ -1993,13 +1991,13 @@ it("reads the landing directives of each debt pair on a touched file under no-ne
     asked: [
       [
         {
-          pairs: [{ check: HIT.check, file: FILE_A, landingFile: FILE_A, ruleSet: HIT.ruleSet }],
+          pairs: [{ check: HIT.check, file: source, landingFile: source, ruleSet: HIT.ruleSet }],
           bindings: [{ ...CAST_BINDING, edition: firstEdition.value }],
           checks: STAGE_CHECKS,
         },
       ],
     ],
-    baselined: [{ check: HIT.check, file: FILE_A }],
+    baselined: [{ check: HIT.check, file: source }],
   });
 });
 
@@ -2007,38 +2005,46 @@ it.each([
   {
     case: "under this-run forfeiture",
     plan: CONFIGURED_PLAN,
-    touched: (landingRevision: Commit): TouchedSet => ({
+    touched: (request: {
+      readonly source: RepoPath;
+      readonly landingRevision: Commit;
+    }): TouchedSet => ({
       measured: "pinned-ancestor",
-      paths: new Set([FILE_A]),
-      landingRevision,
+      paths: new Set([request.source]),
+      landingRevision: request.landingRevision,
     }),
   },
   {
     case: "under no-new-findings without a pinned landing",
     plan: PLAN_COMPARING_COUNTS,
-    touched: (): TouchedSet => ({ measured: "yes", paths: new Set([FILE_A]) }),
+    touched: (request: { readonly source: RepoPath }): TouchedSet => ({
+      measured: "yes",
+      paths: new Set([request.source]),
+    }),
   },
 ] as const)("reads no landing directives $case", async ({ plan, touched }) => {
-  const addresses = everyOk({ entries: REPORT_ADDRESSES, resolve: createClauseAddress });
-  assert(addresses.outcome === "ok");
-  const [clockSources, testBodyLogic, castExpressions] = addresses.value;
   const base = createCommit("ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e");
   assert(base.outcome === "ok");
   const landingRevisionCommit = createCommit("5e1f005e1f005e1f005e1f005e1f005e1f005e1f");
   assert(landingRevisionCommit.outcome === "ok");
   const firstEdition = createEdition("1");
   assert(firstEdition.outcome === "ok");
+  const paths = everyOk({
+    entries: ["src/a.ts", "hone-records/debt/claimed-type.json"] as const,
+    resolve: createRepoPath,
+  });
+  assert(paths.outcome === "ok");
+  const [source, debtFile] = paths.value;
   const landing = vi.fn<BaseReads["landing"]>().mockResolvedValue([]);
   const stages = createStubStages({
-    clockSources,
-    testBodyLogic,
-    castExpressions,
     baseCommit: base.value,
     edition: firstEdition.value,
     reads: vi.fn<VersionTwoStages["reads"]>().mockReturnValue({ ...BASE_READS, landing }),
-    touched: vi
-      .fn<VersionTwoStages["touched"]>()
-      .mockReturnValue(touched(landingRevisionCommit.value)),
+    records: () => ({
+      outcome: "ok",
+      value: createCastDebtBaselined({ debtFile, sourceFile: source }),
+    }),
+    touched: () => touched({ source, landingRevision: landingRevisionCommit.value }),
   });
   const inputs = createVersionTwoInputs({ stages, requested: GIVEN_BASE });
   assert(inputs.outcome === "ok", "inputs are available");

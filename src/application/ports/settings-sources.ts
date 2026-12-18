@@ -3,6 +3,7 @@ import type {
   CheckAddressText,
   CheckNames,
 } from "../../domain/language-layer/check-address-text.ts";
+import type { SpecificEditions } from "../../domain/language-layer/specifics.ts";
 import type { CatalogueHolding } from "../../domain/language-layer/symptom-catalogue.ts";
 import type { RecordKind } from "../../domain/language-layer/symptom-catalogue.ts";
 import type { VersionTwoLoadFailure } from "../../domain/report/load-failure.ts";
@@ -38,6 +39,7 @@ export type CheckPiece = PieceClause & {
   readonly forms: Readonly<Record<string, CheckAddressText>>;
   readonly conventions: readonly ConventionKey[];
   readonly scope?: CheckScope | undefined;
+  readonly findingSpecificsFrom?: SpecificEditions | undefined;
 };
 
 export type CheckPieceSource = (request: {

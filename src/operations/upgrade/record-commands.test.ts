@@ -8,24 +8,21 @@ import type { ExcludeEntriesEditor } from "../../application/ports/settings/excl
 import type { SettingsText } from "../../application/ports/settings/settings-text.ts";
 import type { NamedSettingsReading } from "../../application/run/settings/read-settings.ts";
 import type { VersionTwoStages } from "../../application/run/version-two-run.ts";
+import { createRuleContent } from "../../domain/language-layer/rule-content.ts";
 import type {
   Check,
   RecordKind,
   Symptom,
   SymptomCatalogue,
 } from "../../domain/language-layer/symptom-catalogue.ts";
-import type {
-  PlacedRecord,
-  RecordsReading,
-} from "../../domain/records/hone-records/hone-record.ts";
+import type { PlacedRecord } from "../../domain/records/hone-records/hone-record.ts";
 import { createAbsoluteRoot } from "../../domain/repository/absolute-path.ts";
-import type { RepoPath } from "../../domain/repository/repo-path-types.ts";
 import { createRepoPath } from "../../domain/repository/repo-path.ts";
 import { TOOL_RULE_SET } from "../../domain/rule-set/clause-address.ts";
-import { clauseIdOf } from "../../domain/rule-set/clause-id-of.ts";
 import { createEdition } from "../../domain/rule-set/create-edition.ts";
-import { disciplineIdOf } from "../../domain/rule-set/discipline-id-of.ts";
 import type { Edition } from "../../domain/rule-set/edition-types.ts";
+import type { BoundCheckMeasurement } from "../../domain/runner/check-observations.ts";
+import type { OverrideForfeiture } from "../../domain/settings/assessment.ts";
 import { DEFAULT_CONVENTIONS } from "../../domain/settings/conventions.ts";
 import { everyOk } from "../../domain/settings/every-ok.ts";
 import { createRecordCommands, type FoundTreeReach } from "./record-commands.ts";
@@ -51,10 +48,14 @@ const CATALOGUE: SymptomCatalogue = {
   recipes: [],
   recordKinds: [DEBT_KIND, AUTHORISED_LOCATION_KIND],
   symptoms: [],
-  clauses: [],
+  reviewOnlyChecks: [],
   namedBans: [],
   checks: [],
 };
+
+const CONTENT = createRuleContent({
+  catalogues: [{ ruleSet: TOOL_RULE_SET, catalogue: CATALOGUE }],
+});
 
 const SETTINGS: NamedSettingsReading = {
   available: [],
@@ -70,6 +71,7 @@ const SETTINGS: NamedSettingsReading = {
   eslintProjectionKind: "mjs",
   target: undefined,
   conventions: DEFAULT_CONVENTIONS,
+  content: CONTENT,
   notes: [],
 };
 
@@ -113,52 +115,7 @@ const UNUSED_RECORDS_EDITOR: RecordsEditor = {
   documentsWithRemoved: vi.fn<RecordsEditor["documentsWithRemoved"]>(),
 };
 
-const AUTHORISED_LOCATIONS_FILE = "hone-records/authorised-locations/loop-keyword.json";
-
-const DEBT_FILE = "hone-records/debt/loop-keyword.json";
-
 const PROJECT_COMMAND = "hone project --repo /repo";
-
-const LOOPS_CHECK: Check = {
-  name: "loops",
-  symptom: { ruleSet: TOOL_RULE_SET, name: "loop-keyword" },
-  page: "loop-keyword/loops.md",
-  clause: {
-    ruleSet: TOOL_RULE_SET,
-    discipline: disciplineIdOf("CD-15"),
-    clause: clauseIdOf("loops"),
-  },
-  engines: [{ name: "walker" }],
-  forms: [],
-  findingSpecifics: [],
-};
-
-const createOverriddenSettings = (edition: Edition): NamedSettingsReading => ({
-  ...SETTINGS,
-  available: [LOOPS_CHECK],
-  selection: {
-    ...SETTINGS.selection,
-    selected: [
-      {
-        address: { ruleSet: TOOL_RULE_SET, check: "loop-keyword#loops" },
-        check: LOOPS_CHECK,
-        exceptions: "allowed",
-        binding: {
-          address: "loop-keyword#loops",
-          ruleSet: TOOL_RULE_SET,
-          engine: "walker",
-          edition,
-          anchor: { kind: "file" },
-          pieceRoot: "/install/pieces",
-          settings: {},
-          checkSettings: {},
-        },
-        editions: { declared: [edition], default: edition, latest: edition },
-        forfeiture: "no-new-findings",
-      },
-    ],
-  },
-});
 
 const createHoldingStages = (request: {
   readonly records: readonly PlacedRecord[];
@@ -196,6 +153,7 @@ const createHoldingStages = (request: {
       tree: { tracked: [], unchecked: [], declaredConfigRoots: [] },
       nestedRepositories: [],
       unmatchedExcludes: [],
+      fixtureFiles: [],
     },
   }),
   engines: vi
@@ -219,7 +177,7 @@ const LOOP_CHECK: Check = {
   name: "for-statements",
   symptom: LOOP_KEYWORD,
   page: "loop-keyword/for-statements.md",
-  engines: [{ name: "walker" }],
+  engines: [{ name: "eslint" }],
   forms: [],
   findingSpecifics: [],
 };
@@ -230,8 +188,16 @@ const LOOP_CATALOGUE: SymptomCatalogue = {
   checks: [LOOP_CHECK],
 };
 
-const createLoopSettings = (edition: Edition): NamedSettingsReading => ({
+const LOOP_CONTENT = createRuleContent({
+  catalogues: [{ ruleSet: TOOL_RULE_SET, catalogue: LOOP_CATALOGUE }],
+});
+
+const createLoopSettings = (request: {
+  readonly edition: Edition;
+  readonly forfeiture?: OverrideForfeiture;
+}): NamedSettingsReading => ({
   ...SETTINGS,
+  content: LOOP_CONTENT,
   selection: {
     ...SETTINGS.selection,
     selected: [
@@ -242,42 +208,24 @@ const createLoopSettings = (edition: Edition): NamedSettingsReading => ({
         binding: {
           address: LOOP_ADDRESS,
           ruleSet: TOOL_RULE_SET,
-          engine: "walker",
+          engine: "eslint",
+          checkOptions: { kind: "none" },
           pieceRoot: "/install/loop",
           settings: {},
           checkSettings: {},
           anchor: { kind: "file" },
-          edition,
+          edition: request.edition,
         },
-        editions: { declared: [edition], default: edition, latest: edition },
+        editions: {
+          declared: [request.edition],
+          default: request.edition,
+          latest: request.edition,
+        },
+        forfeiture: request.forfeiture,
       },
     ],
   },
 });
-
-const createLoopRun = (loopFile: RepoPath): NamedEngineRun => ({
-  ...CURRENT_ESLINT_RUN,
-  mechanism: "walker",
-  projection: "none",
-  hits: [
-    {
-      check: LOOP_ADDRESS,
-      file: loopFile,
-      ruleSet: TOOL_RULE_SET,
-      anchor: { line: 1, column: 0 },
-      snippet: "for",
-    },
-  ],
-  coverage: { kind: "scoped", candidateFiles: [loopFile], inapplicable: [] },
-  measured: [{ check: LOOP_ADDRESS, file: loopFile, ruleSet: TOOL_RULE_SET }],
-});
-
-const NO_RECORDS: RecordsReading = {
-  records: [],
-  refused: [],
-  notes: [],
-  base: { measured: "yes", placements: [] },
-};
 
 describe("createRecordCommands", () => {
   it("projects over the found tree of the files written, giving the projected files to write and remove", async () => {
@@ -319,7 +267,9 @@ describe("createRecordCommands", () => {
 
     const projected = await commands.project(written);
 
-    expect({ projected, reachedFor: reach.mock.calls }).toEqual({
+    const reachedFor = reach.mock.calls;
+
+    expect({ projected, reachedFor }).toEqual({
       projected: {
         outcome: "ok",
         value: {
@@ -335,7 +285,7 @@ describe("createRecordCommands", () => {
     const repoRoot = createAbsoluteRoot("/repo");
     assert(repoRoot.outcome === "ok");
     const paths = everyOk({
-      entries: ["hone-records", "hone.config.json", AUTHORISED_LOCATIONS_FILE, "src/a.ts"] as const,
+      entries: ["hone-records", "hone.config.json", "hone-records/held.json", "src/a.ts"] as const,
       resolve: createRepoPath,
     });
     assert(paths.outcome === "ok");
@@ -377,7 +327,9 @@ describe("createRecordCommands", () => {
 
     const removed = await commands.removeCarried({ written: [recordsFile] });
 
-    expect({ removed, removedPlaces: documentsWithRemoved.mock.calls }).toEqual({
+    const removedPlaces = documentsWithRemoved.mock.calls;
+
+    expect({ removed, removedPlaces }).toEqual({
       removed: {
         outcome: "ok",
         value: {
@@ -421,10 +373,10 @@ describe("createRecordCommands", () => {
 
     await commands.removeCarried({ written: [] });
 
-    expect({
-      base: vi.mocked(stages.base).mock.calls,
-      reads: vi.mocked(stages.reads).mock.calls,
-    }).toEqual({
+    const baseCalls = vi.mocked(stages.base).mock.calls;
+    const readsCalls = vi.mocked(stages.reads).mock.calls;
+
+    expect({ base: baseCalls, reads: readsCalls }).toEqual({
       base: [[{ request: { kind: "none" } }]],
       reads: [[{ base: { measured: "no", base: { state: "not-given" } } }]],
     });
@@ -463,7 +415,9 @@ describe("createRecordCommands", () => {
 
     const removed = await commands.removeCarried({ written: [] });
 
-    expect({ removed, base: vi.mocked(stages.base).mock.calls }).toEqual({
+    const baseCalls = vi.mocked(stages.base).mock.calls;
+
+    expect({ removed, base: baseCalls }).toEqual({
       removed: { outcome: "ok", value: { changes: { write: [], remove: [] }, done: [] } },
       base: [[{ request: { kind: "none" } }]],
     });
@@ -509,12 +463,14 @@ describe("createRecordCommands", () => {
 
     const removed = await commands.removeCarried({ written: [] });
 
-    expect({ removed, engines: vi.mocked(stages.engines).mock.calls }).toEqual({
+    const engineCalls = vi.mocked(stages.engines).mock.calls;
+
+    expect({ removed, engines: engineCalls }).toEqual({
       removed: {
         outcome: "failed",
         error: {
           kind: "run-failed",
-          failure: { context: "shared", failure: { kind: "landing-revision-required" } },
+          failure: { context: "settings", failure: { kind: "landing-revision-required" } },
         },
       },
       engines: [],
@@ -530,15 +486,16 @@ describe("createRecordCommands", () => {
     });
     assert(paths.outcome === "ok");
     const [recordsFolder, settingsFile] = paths.value;
+    const engines = vi.fn<VersionTwoStages["engines"]>();
     const edition = createEdition("1");
     assert(edition.outcome === "ok");
-    const engines = vi.fn<VersionTwoStages["engines"]>();
     const stages: VersionTwoStages = {
       ...createHoldingStages({ records: [], run: CURRENT_ESLINT_RUN }),
       engines,
-      settings: vi
-        .fn<VersionTwoStages["settings"]>()
-        .mockReturnValue({ outcome: "ok", value: createOverriddenSettings(edition.value) }),
+      settings: vi.fn<VersionTwoStages["settings"]>().mockReturnValue({
+        outcome: "ok",
+        value: createLoopSettings({ edition: edition.value, forfeiture: "no-new-findings" }),
+      }),
     };
     const commands = createRecordCommands({
       reach: () => ({
@@ -565,12 +522,14 @@ describe("createRecordCommands", () => {
 
     const removed = await commands.removeCarried({ written: [] });
 
-    expect({ removed, engines: engines.mock.calls }).toEqual({
+    const engineCalls = engines.mock.calls;
+
+    expect({ removed, engines: engineCalls }).toEqual({
       removed: {
         outcome: "failed",
         error: {
           kind: "run-failed",
-          failure: { context: "shared", failure: { kind: "landing-revision-required" } },
+          failure: { context: "settings", failure: { kind: "landing-revision-required" } },
         },
       },
       engines: [],
@@ -615,7 +574,9 @@ describe("createRecordCommands", () => {
 
     const removed = await commands.removeCarried({ written: [] });
 
-    expect({ removed, read: read.mock.calls }).toEqual({
+    const readCalls = read.mock.calls;
+
+    expect({ removed, read: readCalls }).toEqual({
       removed: {
         outcome: "failed",
         error: {
@@ -638,7 +599,7 @@ describe("createRecordCommands", () => {
     const repoRoot = createAbsoluteRoot("/repo");
     assert(repoRoot.outcome === "ok");
     const paths = everyOk({
-      entries: ["hone-records", "hone.config.json", DEBT_FILE, "src/a.ts"] as const,
+      entries: ["hone-records", "hone.config.json", "hone-records/debt.json", "src/a.ts"] as const,
       resolve: createRepoPath,
     });
     assert(paths.outcome === "ok");
@@ -711,6 +672,7 @@ describe("createRecordCommands", () => {
         tree: { tracked: [], unchecked: [], declaredConfigRoots: [] },
         nestedRepositories: [],
         unmatchedExcludes: [excluded],
+        fixtureFiles: [],
       },
     });
     const settingsText: SettingsText = {
@@ -827,18 +789,21 @@ describe("createRecordCommands", () => {
     const [recordsFolder, settingsFile, loopFile] = paths.value;
     const edition = createEdition("1");
     assert(edition.outcome === "ok");
-    const holding = createHoldingStages({ records: [], run: createLoopRun(loopFile) });
+    const measured: BoundCheckMeasurement = {
+      check: LOOP_ADDRESS,
+      file: loopFile,
+      ruleSet: TOOL_RULE_SET,
+    };
+    const run: NamedEngineRun = {
+      ...CURRENT_ESLINT_RUN,
+      hits: [{ ...measured, anchor: { line: 1, column: 0 }, snippet: "for" }],
+      measured: [measured],
+    };
     const stages: VersionTwoStages = {
-      ...holding,
-      catalogue: () => ({ outcome: "ok", value: LOOP_CATALOGUE }),
-      settings: () => ({ outcome: "ok", value: createLoopSettings(edition.value) }),
-      tree: () => ({
+      ...createHoldingStages({ records: [], run }),
+      settings: vi.fn<VersionTwoStages["settings"]>().mockReturnValue({
         outcome: "ok",
-        value: {
-          tree: { tracked: [loopFile], unchecked: [], declaredConfigRoots: [] },
-          nestedRepositories: [],
-          unmatchedExcludes: [],
-        },
+        value: createLoopSettings({ edition: edition.value }),
       }),
     };
     const recordsEditor: RecordsEditor = {
@@ -852,14 +817,11 @@ describe("createRecordCommands", () => {
     const commands = createRecordCommands({
       reach: () => ({
         stages,
-        recordsSourceFor: () => ({
-          read: () => ({ outcome: "ok", value: [] }),
-          readAt: vi.fn<RecordsSource["readAt"]>(),
-        }),
+        recordsSourceFor: () => ({ read: () => ({ outcome: "ok", value: [] }) }),
       }),
       repoRoot: repoRoot.value,
       recordsFolder,
-      recordsReader: { recordsReadingOf: () => ({ outcome: "ok", value: NO_RECORDS }) },
+      recordsReader: { recordsReadingOf: vi.fn() },
       recordsEditor,
       ...UNEDITED_SETTINGS,
       settingsFile,
@@ -867,10 +829,15 @@ describe("createRecordCommands", () => {
     });
 
     await commands.recordDebt({ written: [] });
-    const added = vi.mocked(recordsEditor.documentsWithAdded).mock.calls;
 
-    expect(added).toMatchObject([
-      [{ additions: [{ file: "config/records/debt/loop-keyword.json" }] }],
-    ]);
+    expect(recordsEditor.documentsWithAdded).toHaveBeenCalledExactlyOnceWith({
+      documents: [],
+      additions: [
+        {
+          file: "config/records/debt/loop-keyword.json",
+          entry: { answers: "loop-keyword#for-statements", file: "src/loop.ts", findings: 1 },
+        },
+      ],
+    });
   });
 });

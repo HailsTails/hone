@@ -178,7 +178,7 @@ const CLAUSE_WIDE_DEBT =
   '{\n  "version": 2,\n  "records": [\n    {\n      "answers": "outside-import-past-a-boundary#import-or-require",\n      "file": "src/held.ts",\n      "note": "the old import",\n      "findings": 1\n    },\n    {\n      "answers": "outside-import-past-a-boundary#import-or-require",\n      "file": "src/wide.ts",\n      "findings": 1\n    }\n  ]\n}\n';
 
 const CHECKED_CLAUSE_WIDE =
-  "answered (3)\noutside-import-past-a-boundary#import-or-require walker src/held.ts:1:0 banned third-party import: uuid — use its recorded wrapping boundary outside-party: uuid answered by debt\noutside-import-past-a-boundary#import-or-require walker src/ids.ts:1:0 banned third-party import: uuid — use its recorded wrapping boundary outside-party: uuid answered by authorised-location for uuid carried\noutside-import-past-a-boundary#import-or-require walker src/wide.ts:1:0 banned third-party import: uuid — use its recorded wrapping boundary outside-party: uuid answered by debt\nassessment (1)\nforfeiture later-change: 2 debt records not checked for forfeiture in this run, because the base revision holds no hone.config.json; a later change whose base holds it checks them\ncarried (1)\nhone-records/authorised-locations/outside-import-past-a-boundary.json records[0] established lacks case, owes, whyChain\nverdict: pass (partial assessment)\n";
+  "editions (1)\noutside-import-past-a-boundary#import-or-require walker edition 1 of 2\nanswered (3)\noutside-import-past-a-boundary#import-or-require walker src/held.ts:1:0 banned third-party import: uuid — use its recorded wrapping boundary outside-party: uuid answered by debt\noutside-import-past-a-boundary#import-or-require walker src/ids.ts:1:0 banned third-party import: uuid — use its recorded wrapping boundary outside-party: uuid answered by authorised-location for uuid carried\noutside-import-past-a-boundary#import-or-require walker src/wide.ts:1:0 banned third-party import: uuid — use its recorded wrapping boundary outside-party: uuid answered by debt\nassessment (1)\nforfeiture later-change: 2 debt records not checked for forfeiture in this run, because the base revision holds no hone.config.json; a later change whose base holds it checks them\ncarried (1)\nhone-records/authorised-locations/outside-import-past-a-boundary.json records[0] established lacks case, owes, whyChain\nverdict: pass (partial assessment)\n";
 
 const NOTHING_TO_UPGRADE =
   "nothing to upgrade: the settings and rule sets already hold this version's format\n";
@@ -343,7 +343,7 @@ describe("hone upgrade over a real repository, through the real ports", () => {
     const repo = UPGRADED;
     assert(INSTALLED_PORTS.outcome === "ok");
     const ports = INSTALLED_PORTS.value;
-    expect([
+    const made = [
       scratch.removeTree({ path: repo }),
       scratch.makeDirectory({ path: `${repo}/src` }),
       fileText.write({ path: `${repo}/disciplines.json`, text: SELECTION }),
@@ -353,18 +353,25 @@ describe("hone upgrade over a real repository, through the real ports", () => {
       fileText.write({ path: `${repo}/src/kept.ts`, text: KEPT_CLASS }),
       commands.run({ command: "git", arguments: GIT_INIT, directory: repo }),
       commands.run({ command: "git", arguments: GIT_ADD, directory: repo }),
-    ]).toEqual([DONE, DONE, WRITTEN, WRITTEN, WRITTEN, WRITTEN, WRITTEN, SUCCEEDED, SUCCEEDED]);
-    expect([
-      await runRepoSubcommand({ repo, subcommand: "upgrade", options: [], ports }),
-      commands.run({ command: "git", arguments: GIT_ADD, directory: repo }),
-      await runRepoSubcommand({
-        repo,
-        subcommand: "check",
-        options: ["--forfeiture", "elsewhere"],
-        ports,
-      }),
-      await runRepoSubcommand({ repo, subcommand: "upgrade", options: [], ports }),
-    ]).toEqual([
+    ];
+
+    const upgraded = await runRepoSubcommand({ repo, subcommand: "upgrade", options: [], ports });
+    const added = commands.run({ command: "git", arguments: GIT_ADD, directory: repo });
+    const checked = await runRepoSubcommand({
+      repo,
+      subcommand: "check",
+      options: ["--forfeiture", "elsewhere"],
+      ports,
+    });
+    const upgradedAgain = await runRepoSubcommand({
+      repo,
+      subcommand: "upgrade",
+      options: [],
+      ports,
+    });
+
+    expect([made, upgraded, added, checked, upgradedAgain]).toEqual([
+      [DONE, DONE, WRITTEN, WRITTEN, WRITTEN, WRITTEN, WRITTEN, SUCCEEDED, SUCCEEDED],
       { writes: [[{ text: UPGRADED_ROOT }]], exits: [[{ code: 0 }]] },
       SUCCEEDED,
       { writes: [[{ text: CHECKED_ROOT }]], exits: [[{ code: 0 }]] },
@@ -604,7 +611,7 @@ describe("hone upgrade over a real repository, through the real ports", () => {
   it("refuses when the team config switches off a check the upgrade projects, as checking the committed upgrade would, and changes nothing", async () => {
     assert(INSTALLED_PORTS.outcome === "ok");
     const repo = SWITCHED_OFF;
-    expect([
+    const made = [
       scratch.removeTree({ path: repo }),
       scratch.makeDirectory({ path: `${repo}/src` }),
       fileText.write({ path: `${repo}/disciplines.json`, text: SELECTION }),
@@ -618,27 +625,21 @@ describe("hone upgrade over a real repository, through the real ports", () => {
       commands.run({ command: "git", arguments: GIT_INIT, directory: repo }),
       commands.run({ command: "git", arguments: GIT_ADD, directory: repo }),
       commands.run({ command: "git", arguments: GIT_COMMIT, directory: repo }),
-    ]).toEqual([
-      DONE,
-      DONE,
-      WRITTEN,
-      WRITTEN,
-      WRITTEN,
-      WRITTEN,
-      WRITTEN,
-      SUCCEEDED,
-      SUCCEEDED,
-      SUCCEEDED,
+    ];
+
+    const refused = await runRepoSubcommand({
+      repo,
+      subcommand: "upgrade",
+      options: [],
+      ports: INSTALLED_PORTS.value,
+    });
+    const status = commands.run({ command: "git", arguments: GIT_STATUS, directory: repo });
+
+    expect([made, refused, status]).toEqual([
+      [DONE, DONE, WRITTEN, WRITTEN, WRITTEN, WRITTEN, WRITTEN, SUCCEEDED, SUCCEEDED, SUCCEEDED],
+      { writes: [[{ text: REFUSED_SWITCHED_OFF }]], exits: [[{ code: 1 }]] },
+      UNCHANGED,
     ]);
-    expect([
-      await runRepoSubcommand({
-        repo,
-        subcommand: "upgrade",
-        options: [],
-        ports: INSTALLED_PORTS.value,
-      }),
-      commands.run({ command: "git", arguments: GIT_STATUS, directory: repo }),
-    ]).toEqual([{ writes: [[{ text: REFUSED_SWITCHED_OFF }]], exits: [[{ code: 1 }]] }, UNCHANGED]);
   });
 
   it("puts back the drifted projection it regenerated when it refuses", async () => {
@@ -730,7 +731,7 @@ describe.each(ESLINT_LINES)(
             .mockResolvedValue({ outcome: "ok", value: runnerModule }),
         }),
       };
-      expect([
+      const made = [
         scratch.removeTree({ path: repo }),
         scratch.makeDirectory({ path: `${repo}/packages/a` }),
         fileText.write({ path: `${repo}/disciplines.json`, text: SELECTION }),
@@ -748,19 +749,26 @@ describe.each(ESLINT_LINES)(
         fileText.write({ path: `${repo}/packages/a/kept.ts`, text: KEPT_CLASS }),
         commands.run({ command: "git", arguments: GIT_INIT, directory: repo }),
         commands.run({ command: "git", arguments: GIT_ADD, directory: repo }),
-      ]).toEqual(SLICED_MADE);
-      expect([
-        await runRepoSubcommand({ repo, subcommand: "upgrade", options: [], ports }),
-        commands.run({ command: "git", arguments: GIT_ADD, directory: repo }),
-        await runRepoSubcommand({
-          repo,
-          subcommand: "check",
-          options: ["--forfeiture", "elsewhere"],
-          ports,
-        }),
-        await runRepoSubcommand({ repo, subcommand: "upgrade", options: [], ports }),
-        commands.run({ command: "git", arguments: GIT_LIST, directory: repo }),
-      ]).toEqual([
+      ];
+
+      const upgraded = await runRepoSubcommand({ repo, subcommand: "upgrade", options: [], ports });
+      const added = commands.run({ command: "git", arguments: GIT_ADD, directory: repo });
+      const checked = await runRepoSubcommand({
+        repo,
+        subcommand: "check",
+        options: ["--forfeiture", "elsewhere"],
+        ports,
+      });
+      const upgradedAgain = await runRepoSubcommand({
+        repo,
+        subcommand: "upgrade",
+        options: [],
+        ports,
+      });
+      const tracked = commands.run({ command: "git", arguments: GIT_LIST, directory: repo });
+
+      expect([made, upgraded, added, checked, upgradedAgain, tracked]).toEqual([
+        SLICED_MADE,
         { writes: [[{ text: UPGRADED_PACKAGE }]], exits: [[{ code: 0 }]] },
         SUCCEEDED,
         { writes: [[{ text: CHECKED_PACKAGE }]], exits: [[{ code: 0 }]] },
@@ -780,7 +788,7 @@ describe.each(ESLINT_LINES)(
             .mockResolvedValue({ outcome: "ok", value: runnerModule }),
         }),
       };
-      expect([
+      const made = [
         scratch.removeTree({ path: repo }),
         scratch.makeDirectory({ path: `${repo}/packages/a` }),
         fileText.write({ path: `${repo}/disciplines.json`, text: DECLARED_SELECTION }),
@@ -805,19 +813,21 @@ describe.each(ESLINT_LINES)(
         fileText.write({ path: `${repo}/packages/a/kept.ts`, text: KEPT_CONSTANT }),
         commands.run({ command: "git", arguments: GIT_INIT, directory: repo }),
         commands.run({ command: "git", arguments: GIT_ADD, directory: repo }),
-      ]).toEqual(DECLARED_MADE);
-      expect([
-        await runRepoSubcommand({ repo, subcommand: "upgrade", options: [], ports }),
-        commands.run({ command: "git", arguments: GIT_ADD, directory: repo }),
-        await runRepoSubcommand({
-          repo,
-          subcommand: "check",
-          options: ["--forfeiture", "elsewhere"],
-          ports,
-        }),
-        fileText.read({ path: `${repo}/hone.config.json` }),
-        commands.run({ command: "git", arguments: GIT_LIST, directory: repo }),
-      ]).toEqual([
+      ];
+
+      const upgraded = await runRepoSubcommand({ repo, subcommand: "upgrade", options: [], ports });
+      const added = commands.run({ command: "git", arguments: GIT_ADD, directory: repo });
+      const checked = await runRepoSubcommand({
+        repo,
+        subcommand: "check",
+        options: ["--forfeiture", "elsewhere"],
+        ports,
+      });
+      const settings = fileText.read({ path: `${repo}/hone.config.json` });
+      const tracked = commands.run({ command: "git", arguments: GIT_LIST, directory: repo });
+
+      expect([made, upgraded, added, checked, settings, tracked]).toEqual([
+        DECLARED_MADE,
         { writes: [[{ text: UPGRADED_DECLARED }]], exits: [[{ code: 0 }]] },
         SUCCEEDED,
         { writes: [[{ text: CHECKED_DECLARED }]], exits: [[{ code: 0 }]] },

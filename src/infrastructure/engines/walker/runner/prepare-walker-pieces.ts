@@ -11,8 +11,8 @@ import type { CheckBinding } from "../../../../domain/runner/check-binding.ts";
 import type { RunnerFailure } from "../../../../domain/runner/runner-failure.ts";
 import type { GeneratedFiles, Layer } from "../../../../domain/settings/conventions.ts";
 import type { TestFiles } from "../../../../domain/settings/test-files.ts";
+import { mapFileToCheckScopes } from "../../protocol/check-scope/source-scope.ts";
 import { runnerResultSchema } from "../../protocol/runner-module/runner-result-schema.ts";
-import { mapFileToCheckScopes } from "./pieces/source-scope.ts";
 import type { WalkerFile, WalkerRepository } from "./pieces/walker-piece.ts";
 import type { SyntaxApi } from "./toolchain/typescript-parse.ts";
 import {
@@ -41,6 +41,7 @@ export type PieceConventions = {
   readonly layers?: readonly Layer[];
   readonly uncheckedFiles?: readonly RepoPath[];
   readonly generated?: readonly GeneratedFiles[];
+  readonly fixtures?: readonly string[];
 };
 
 export type MapBindingsToConventions = (request: {
@@ -109,6 +110,7 @@ export const createConventionsByReaders =
     readonly layers: readonly Layer[];
     readonly uncheckedFiles: readonly RepoPath[];
     readonly generated: readonly GeneratedFiles[];
+    readonly fixtures: readonly string[];
   }): MapBindingsToConventions =>
   ({ bindings }) => {
     const read = new Set(bindings.flatMap((binding) => binding.conventions ?? []));
@@ -117,6 +119,9 @@ export const createConventionsByReaders =
         ? { layers: options.layers, uncheckedFiles: options.uncheckedFiles }
         : {}),
       ...(read.has("generated") ? { generated: options.generated } : {}),
+      ...(read.has("fixtures")
+        ? { fixtures: options.fixtures, uncheckedFiles: options.uncheckedFiles }
+        : {}),
     };
   };
 

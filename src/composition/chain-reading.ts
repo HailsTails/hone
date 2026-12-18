@@ -1,5 +1,5 @@
 import type { PathPort } from "../application/ports/host/path-port.ts";
-import { settledCatalogueOf, type VersionTwoStages } from "../application/run/version-two-run.ts";
+import { readSettledCatalogue, type VersionTwoStages } from "../application/run/version-two-run.ts";
 import {
   type Chain,
   type ChainReadingFailure,
@@ -29,11 +29,11 @@ export const readCatalogueChains = (request: {
   readonly stages: CatalogueStages;
   readonly name: string;
 }): Result<CatalogueChains, RunLoadFailure> => {
-  const settled = settledCatalogueOf(request);
+  const settled = readSettledCatalogue(request);
   if (settled.outcome === "failed") {
     return settled;
   }
-  const { catalogue } = settled.value;
+  const { catalogue } = settled.value.content;
   return {
     outcome: "ok",
     value: { catalogue, chains: mapNameToChains({ catalogue, name: request.name }) },

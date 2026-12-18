@@ -5,6 +5,7 @@ import type {
   Engine,
   Principle,
   Symptom,
+  SymptomAddress,
   SymptomCatalogue,
   AuthorisedLocationKind,
   UnboundRecordKind,
@@ -12,12 +13,15 @@ import type {
 import type { ExceptionRecord } from "../../../domain/records/discipline-exceptions/exception-record.ts";
 import type { HeadRecord } from "../../../domain/records/upgrade/head-records.ts";
 import type { RecordInput } from "../../../domain/records/upgrade/records-mapping.ts";
-import { repoPathOf } from "../../../domain/repository/repo-path-of.ts";
+import type {
+  UpgradeCatalogue,
+  VersionOneClause,
+} from "../../../domain/records/upgrade/version-one-clauses.ts";
+import type { RepoPath } from "../../../domain/repository/repo-path-types.ts";
 import { createRepoPath } from "../../../domain/repository/repo-path.ts";
 import type { ClauseAddress } from "../../../domain/rule-set/clause-address-types.ts";
 import { TOOL_RULE_SET } from "../../../domain/rule-set/clause-address.ts";
 import { createClauseAddress } from "../../../domain/rule-set/create-clause-address.ts";
-import type { RuleSetCatalogue } from "../../../domain/settings/check-choices.ts";
 import { everyOk } from "../../../domain/settings/every-ok.ts";
 import type { ConsumerSelectionFile } from "../../../domain/settings/selection/selection-file.ts";
 import type { SettingsFileFormat } from "../../ports/settings/settings-file-format.ts";
@@ -85,7 +89,7 @@ const LOOP_KEYWORD_LOOPS = {
   engines: [WALKER, ESLINT_ENGINE],
   forms: [],
   findingSpecifics: [],
-} satisfies Omit<Check, "clause">;
+} satisfies Check;
 
 const LOOP_KEYWORD_TEST_BODY = {
   name: "test-body",
@@ -94,7 +98,7 @@ const LOOP_KEYWORD_TEST_BODY = {
   engines: [WALKER],
   forms: ["a-for-loop"],
   findingSpecifics: [],
-} satisfies Omit<Check, "clause">;
+} satisfies Check;
 
 const REBINDING_TEST_BODY = {
   name: "test-body",
@@ -103,9 +107,17 @@ const REBINDING_TEST_BODY = {
   engines: [WALKER],
   forms: ["a-let"],
   findingSpecifics: [],
-} satisfies Omit<Check, "clause">;
+} satisfies Check;
 
-const SRC_A = repoPathOf("src/a.ts");
+const SRC_A = "src/a.ts";
+
+const IDS_FILE = "src/adapters/ids.ts";
+
+const SETTINGS_FILE = "hone.config.json";
+
+const RECORDS_FOLDER = "hone-records";
+
+const PROJECTION_FILE = "hone.eslint.mjs";
 
 const SETTINGS_TEXT = "the settings format's text";
 
@@ -142,29 +154,34 @@ const LOOPS_SETTINGS = {
       generated: [],
       layers: [],
       testFiles: { suffixes: ["test", "spec"], folders: [], integrationSuffixes: ["integration"] },
+      fixtures: ["fixtures", "__fixtures__", "test-fixtures"],
     },
     declared: [],
   },
 };
 
-const PLANNED_PROJECTION = { file: repoPathOf("hone.eslint.mjs"), text: "projection text" };
+const PROJECTION_TEXT = "projection text";
 
-const PROJECTION_PLAN: PlannedProjection = {
-  entries: [{ ...PLANNED_PROJECTION, kind: "write" }],
-  projections: [PLANNED_PROJECTION],
+const PLANNED_PROJECTION = { file: PROJECTION_FILE, text: PROJECTION_TEXT };
+
+const NO_PROJECTION: PlannedProjection = { entries: [], projections: [] };
+
+const createProjectionPlan = (request: { readonly file: RepoPath }): PlannedProjection => {
+  const planned = { file: request.file, text: PROJECTION_TEXT };
+  return { entries: [{ ...planned, kind: "write" }], projections: [planned] };
 };
 
 const projecting = (planned: PlannedProjection) =>
   vi.fn<ProjectionFilesOf>().mockResolvedValue({ outcome: "ok", value: planned });
 
 const createPlanRequest = (
-  request: Pick<UpgradePlanRequest, "reading" | "answered" | "catalogues"> &
-    Partial<UpgradePlanRequest>,
+  request: Pick<
+    UpgradePlanRequest,
+    "reading" | "answered" | "catalogues" | "projectionFilesOf" | "settingsFile" | "recordsFolder"
+  > &
+    Partial<Pick<UpgradePlanRequest, "settingsFormat">>,
 ): UpgradePlanRequest => ({
-  projectionFilesOf: projecting(PROJECTION_PLAN),
   settingsFormat: settingsFormatWriting(),
-  settingsFile: repoPathOf("hone.config.json"),
-  recordsFolder: repoPathOf("hone-records"),
   ...request,
 });
 
@@ -173,6 +190,15 @@ const CLAUSE_WIDE_WHY = {
   because: "it was quicker",
   evidence: "the commit",
 } as const;
+
+const LOOP_KEYWORD_ADDRESS: SymptomAddress = { ruleSet: "hone", name: "loop-keyword" };
+
+const REBINDING_ADDRESS: SymptomAddress = { ruleSet: "hone", name: "rebinding" };
+
+const OUTSIDE_IMPORT_ADDRESS: SymptomAddress = {
+  ruleSet: "hone",
+  name: "outside-import-past-a-boundary",
+};
 
 const OUTSIDE_IMPORT: Symptom = {
   ...LOOP_KEYWORD,
@@ -200,10 +226,6 @@ const createSettingsCatalogue = (request: {
   readonly layering: ClauseAddress;
   readonly imports: ClauseAddress;
 }) => {
-  const loopKeywordLoops: Check = { ...LOOP_KEYWORD_LOOPS, clause: request.loops };
-  const loopKeywordTestBody: Check = { ...LOOP_KEYWORD_TEST_BODY, clause: request.testBody };
-  const rebindingTestBody: Check = { ...REBINDING_TEST_BODY, clause: request.testBody };
-
   const settingsCatalogue: SymptomCatalogue = {
     principles: [NO_HIDDEN_EFFECTS],
     rules: [],
@@ -211,29 +233,44 @@ const createSettingsCatalogue = (request: {
     recipes: [],
     recordKinds: [AUTHORISED_LOCATION_KIND, DEBT_KIND],
     symptoms: [LOOP_KEYWORD, REBINDING],
-    clauses: [
-      { clause: request.loops, sight: { kind: "one-symptom", symptom: LOOP_KEYWORD } },
-      {
-        clause: request.testBody,
-        sight: {
-          kind: "symptom-by-form",
-          forms: [
-            { form: "a-for-loop", symptom: LOOP_KEYWORD },
-            { form: "a-let", symptom: REBINDING },
-          ],
-        },
-      },
-      { clause: request.layering, sight: { kind: "one-symptom", symptom: REBINDING } },
-    ],
-    checks: [loopKeywordLoops, loopKeywordTestBody, rebindingTestBody],
+    reviewOnlyChecks: [],
+    checks: [LOOP_KEYWORD_LOOPS, LOOP_KEYWORD_TEST_BODY, REBINDING_TEST_BODY],
     namedBans: [],
   };
 
-  const catalogues: readonly RuleSetCatalogue[] = [
-    { ruleSet: TOOL_RULE_SET, catalogue: { ...settingsCatalogue, checks: [loopKeywordLoops] } },
+  const versionOneClauses: readonly VersionOneClause[] = [
+    {
+      clause: request.loops,
+      sight: { kind: "one-symptom", symptom: LOOP_KEYWORD_ADDRESS },
+      checks: [LOOP_KEYWORD_LOOPS],
+    },
+    {
+      clause: request.testBody,
+      sight: {
+        kind: "symptom-by-form",
+        forms: [
+          { form: "a-for-loop", symptom: LOOP_KEYWORD_ADDRESS },
+          { form: "a-let", symptom: REBINDING_ADDRESS },
+        ],
+      },
+      checks: [LOOP_KEYWORD_TEST_BODY, REBINDING_TEST_BODY],
+    },
+    {
+      clause: request.layering,
+      sight: { kind: "one-symptom", symptom: REBINDING_ADDRESS },
+      checks: [],
+    },
   ];
 
-  return { loopKeywordLoops, settingsCatalogue, catalogues };
+  const catalogues: readonly UpgradeCatalogue[] = [
+    {
+      ruleSet: TOOL_RULE_SET,
+      catalogue: { ...settingsCatalogue, checks: [LOOP_KEYWORD_LOOPS] },
+      versionOneClauses,
+    },
+  ];
+
+  return { settingsCatalogue, versionOneClauses, catalogues };
 };
 
 const createImportFixtures = (request: {
@@ -244,46 +281,54 @@ const createImportFixtures = (request: {
 }) => {
   const settings = createSettingsCatalogue(request);
 
-  const importCatalogues: readonly RuleSetCatalogue[] = [
+  const importOrRequire: Check = {
+    name: "import-or-require",
+    symptom: OUTSIDE_IMPORT,
+    page: "outside-import-past-a-boundary/import-or-require.md",
+    engines: [ESLINT_ENGINE],
+    forms: [],
+    findingSpecifics: ["outside-party"],
+  };
+
+  const importCatalogues: readonly UpgradeCatalogue[] = [
     {
       ruleSet: TOOL_RULE_SET,
       catalogue: {
         ...settings.settingsCatalogue,
         symptoms: [OUTSIDE_IMPORT],
-        clauses: [
-          { clause: request.imports, sight: { kind: "one-symptom", symptom: OUTSIDE_IMPORT } },
-        ],
-        checks: [
-          {
-            name: "import-or-require",
-            symptom: OUTSIDE_IMPORT,
-            page: "outside-import-past-a-boundary/import-or-require.md",
-            clause: request.imports,
-            engines: [ESLINT_ENGINE],
-            forms: [],
-            findingSpecifics: ["outside-party"],
-          },
-        ],
+        reviewOnlyChecks: [],
+        checks: [importOrRequire],
       },
+      versionOneClauses: [
+        {
+          clause: request.imports,
+          sight: { kind: "one-symptom", symptom: OUTSIDE_IMPORT_ADDRESS },
+          checks: [importOrRequire],
+        },
+      ],
     },
   ];
 
-  const idsLocation: Extract<ExceptionRecord, { readonly kind: "authorised-location" }> = {
-    kind: "authorised-location",
-    clause: request.imports,
-    mechanism: "eslint",
-    file: repoPathOf("src/adapters/ids.ts"),
-    reason: "the ids adapter",
-  };
-
-  return { ...settings, importCatalogues, idsLocation };
+  return { ...settings, importCatalogues };
 };
+
+const createIdsLocation = (request: {
+  readonly imports: ClauseAddress;
+  readonly idsFile: RepoPath;
+}): Extract<ExceptionRecord, { readonly kind: "authorised-location" }> => ({
+  kind: "authorised-location",
+  clause: request.imports,
+  mechanism: "eslint",
+  file: request.idsFile,
+  reason: "the ids adapter",
+});
 
 const createReadingFixtures = (request: {
   readonly loops: ClauseAddress;
   readonly testBody: ClauseAddress;
   readonly layering: ClauseAddress;
   readonly imports: ClauseAddress;
+  readonly file: RepoPath;
 }) => {
   const settings = createImportFixtures(request);
 
@@ -304,7 +349,7 @@ const createReadingFixtures = (request: {
     kind: "file-carve-out",
     clause: request.loops,
     mechanism: AUDIT,
-    file: SRC_A,
+    file: request.file,
     reason: "legacy loop",
   };
 
@@ -324,7 +369,7 @@ const createReadingFixtures = (request: {
   const findingsOnLoops = {
     kind: "file-carve-out",
     record: carveOut,
-    answer: { credit: "findings", checks: [settings.loopKeywordLoops] },
+    answer: { credit: "findings", checks: [LOOP_KEYWORD_LOOPS] },
   } as const;
 
   const planDefaults = {
@@ -341,20 +386,21 @@ const createSettingsFixtures = (request: {
   readonly testBody: ClauseAddress;
   readonly layering: ClauseAddress;
   readonly imports: ClauseAddress;
+  readonly file: RepoPath;
 }) => {
   const settings = createReadingFixtures(request);
 
   const carveOutInput: RecordInput = {
     ...settings.carveOutHead,
-    answer: { credit: "findings", checks: [settings.loopKeywordLoops] },
+    answer: { credit: "findings", checks: [LOOP_KEYWORD_LOOPS] },
   };
 
   const debtLine = {
     recordKind: "file-carve-out",
     clause: request.loops,
-    file: repoPathOf("src/a.ts"),
+    file: request.file,
     newKind: "debt",
-    check: settings.loopKeywordLoops,
+    check: { name: "loops", symptom: { ruleSet: "hone", name: "loop-keyword" } },
     holding: "stated",
   } as const;
 
@@ -376,6 +422,17 @@ const createSettingsFixtures = (request: {
   return { ...settings, carveOutInput, debtLine, clauseWideHead };
 };
 
+const createKeptLocation = (request: {
+  readonly loops: ClauseAddress;
+  readonly file: RepoPath;
+}): Extract<ExceptionRecord, { readonly kind: "authorised-location" }> => ({
+  kind: "authorised-location",
+  clause: request.loops,
+  mechanism: AUDIT,
+  file: request.file,
+  reason: "kept",
+});
+
 const IDS_ENTRY = {
   kind: "authorised-location",
   clause: "CD-19#import-boundaries",
@@ -384,17 +441,26 @@ const IDS_ENTRY = {
 } as const;
 
 describe("createUpgradePlan", () => {
-  it("plans a clause-wide carve-out with its check running and its settings kept, and the file carve-out on its clause as debt", async () => {
+  it("plans a clause-wide carve-out with its check running, and the file carve-out on its clause as debt", async () => {
     const addresses = everyOk({ entries: SETTINGS_ADDRESSES, resolve: createClauseAddress });
     assert(addresses.outcome === "ok");
     const [loops, testBody, layering, imports] = addresses.value;
-    const fixtures = createSettingsFixtures({ loops, testBody, layering, imports });
-
+    const paths = everyOk({
+      entries: [SETTINGS_FILE, RECORDS_FOLDER, PROJECTION_FILE, SRC_A] as const,
+      resolve: createRepoPath,
+    });
+    assert(paths.outcome === "ok");
+    const [settingsFile, recordsFolder, projectionFile, srcA] = paths.value;
+    const fixtures = createSettingsFixtures({ loops, testBody, layering, imports, file: srcA });
+    const projectionFilesOf = projecting(createProjectionPlan({ file: projectionFile }));
     const settingsFormat = settingsFormatWriting();
 
     const planned = await createUpgradePlan(
       createPlanRequest({
         ...fixtures.planDefaults,
+        settingsFile,
+        recordsFolder,
+        projectionFilesOf,
         settingsFormat,
         reading: {
           selection: { ...fixtures.selection, clauseSettings: [[loops, { edition: "1" }]] },
@@ -403,64 +469,101 @@ describe("createUpgradePlan", () => {
       }),
     );
 
-    expect({ planned, written: vi.mocked(settingsFormat.textOf).mock.calls }).toEqual({
-      planned: {
-        outcome: "ok",
-        value: {
-          inputs: [fixtures.clauseWideHead, fixtures.carveOutInput],
-          lines: [
-            {
-              recordKind: "clause-wide-carve-out",
-              clause: loops,
-              newKind: "debt-by-file",
-              reason: "generated code",
-              owner: "the team",
-            },
-            fixtures.debtLine,
-          ],
-          files: [PLANNED_SETTINGS, PLANNED_DEBT],
-          projected: [PLANNED_PROJECTION],
-          projectionEntries: [{ ...PLANNED_PROJECTION, kind: "write" }],
-        },
-      },
-      written: [
-        [
+    expect(planned).toEqual({
+      outcome: "ok",
+      value: {
+        inputs: [fixtures.clauseWideHead, fixtures.carveOutInput],
+        lines: [
           {
-            settings: {
-              ...LOOPS_SETTINGS,
-              checkSettings: [
-                {
-                  address: { ruleSet: "hone", check: "loop-keyword#loops" },
-                  values: { edition: "1" },
-                },
-              ],
-            },
+            recordKind: "clause-wide-carve-out",
+            clause: loops,
+            newKind: "debt-by-file",
+            reason: "generated code",
+            owner: "the team",
           },
+          fixtures.debtLine,
         ],
-      ],
+        files: [PLANNED_SETTINGS, PLANNED_DEBT],
+        projected: [PLANNED_PROJECTION],
+        projectionEntries: [{ ...PLANNED_PROJECTION, kind: "write" }],
+      },
     });
+  });
+
+  it("hands the settings format the settings it kept for the clause-wide carve-out's check", async () => {
+    const addresses = everyOk({ entries: SETTINGS_ADDRESSES, resolve: createClauseAddress });
+    assert(addresses.outcome === "ok");
+    const [loops, testBody, layering, imports] = addresses.value;
+    const paths = everyOk({
+      entries: [SETTINGS_FILE, RECORDS_FOLDER, PROJECTION_FILE, SRC_A] as const,
+      resolve: createRepoPath,
+    });
+    assert(paths.outcome === "ok");
+    const [settingsFile, recordsFolder, projectionFile, srcA] = paths.value;
+    const fixtures = createSettingsFixtures({ loops, testBody, layering, imports, file: srcA });
+    const projectionFilesOf = projecting(createProjectionPlan({ file: projectionFile }));
+    const settingsFormat = settingsFormatWriting();
+
+    await createUpgradePlan(
+      createPlanRequest({
+        ...fixtures.planDefaults,
+        settingsFile,
+        recordsFolder,
+        projectionFilesOf,
+        settingsFormat,
+        reading: {
+          selection: { ...fixtures.selection, clauseSettings: [[loops, { edition: "1" }]] },
+          heads: [fixtures.clauseWideHead, fixtures.carveOutHead],
+        },
+      }),
+    );
+    const written = vi.mocked(settingsFormat.textOf).mock.calls;
+
+    expect(written).toEqual([
+      [
+        {
+          settings: {
+            ...LOOPS_SETTINGS,
+            checkSettings: [
+              {
+                address: { ruleSet: "hone", check: "loop-keyword#loops" },
+                values: { edition: "1" },
+              },
+            ],
+          },
+        },
+      ],
+    ]);
   });
 
   it("plans the settings at the settings file it is handed, the debt records in the records folder it is handed and the projection for a repository that carries over, naming the projection it planned", async () => {
     const addresses = everyOk({ entries: SETTINGS_ADDRESSES, resolve: createClauseAddress });
     assert(addresses.outcome === "ok");
     const [loops, testBody, layering, imports] = addresses.value;
-    const fixtures = createSettingsFixtures({ loops, testBody, layering, imports });
-
-    const handedPaths = ["config/hone.config.json", "config/records"] as const;
-    const paths = everyOk({ entries: handedPaths, resolve: createRepoPath });
+    const paths = everyOk({
+      entries: ["config/hone.config.json", "config/records", PROJECTION_FILE, SRC_A] as const,
+      resolve: createRepoPath,
+    });
     assert(paths.outcome === "ok");
-    const [settingsFile, recordsFolder] = paths.value;
+    const [settingsFile, recordsFolder, projectionFile, srcA] = paths.value;
+    const fixtures = createSettingsFixtures({ loops, testBody, layering, imports, file: srcA });
+
+    const projectionFilesOf = projecting(createProjectionPlan({ file: projectionFile }));
+
     const settingsFormat = settingsFormatWriting();
 
     const planned = await createUpgradePlan(
-      createPlanRequest({ ...fixtures.planDefaults, settingsFormat, settingsFile, recordsFolder }),
+      createPlanRequest({
+        ...fixtures.planDefaults,
+        settingsFormat,
+        settingsFile,
+        recordsFolder,
+        projectionFilesOf,
+      }),
     );
+    const written = vi.mocked(settingsFormat.textOf).mock.calls;
 
-    expect({
-      planned,
-      written: vi.mocked(settingsFormat.textOf).mock.calls,
-    }).toEqual({
+    expect({ planned, written }).toEqual({
       planned: {
         outcome: "ok",
         value: {
@@ -482,19 +585,37 @@ describe("createUpgradePlan", () => {
     const addresses = everyOk({ entries: SETTINGS_ADDRESSES, resolve: createClauseAddress });
     assert(addresses.outcome === "ok");
     const [loops, testBody, layering, imports] = addresses.value;
-    const fixtures = createSettingsFixtures({ loops, testBody, layering, imports });
+    const paths = everyOk({
+      entries: [SETTINGS_FILE, RECORDS_FOLDER, PROJECTION_FILE, SRC_A] as const,
+      resolve: createRepoPath,
+    });
+    assert(paths.outcome === "ok");
+    const [settingsFile, recordsFolder, projectionFile, srcA] = paths.value;
+    const fixtures = createSettingsFixtures({ loops, testBody, layering, imports, file: srcA });
+
+    const projectionFilesOf = projecting(createProjectionPlan({ file: projectionFile }));
 
     const settingsFormat = settingsFormatWriting();
 
     const planned = await createUpgradePlan(
       createPlanRequest({
         ...fixtures.planDefaults,
+        settingsFile,
+        recordsFolder,
+        projectionFilesOf,
         settingsFormat,
-        catalogues: [{ ruleSet: TOOL_RULE_SET, catalogue: fixtures.settingsCatalogue }],
+        catalogues: [
+          {
+            ruleSet: TOOL_RULE_SET,
+            catalogue: fixtures.settingsCatalogue,
+            versionOneClauses: fixtures.versionOneClauses,
+          },
+        ],
       }),
     );
+    const written = vi.mocked(settingsFormat.textOf).mock.calls;
 
-    expect({ planned, written: vi.mocked(settingsFormat.textOf).mock.calls }).toEqual({
+    expect({ planned, written }).toEqual({
       planned: {
         outcome: "ok",
         value: {
@@ -527,24 +648,33 @@ describe("createUpgradePlan", () => {
     const addresses = everyOk({ entries: SETTINGS_ADDRESSES, resolve: createClauseAddress });
     assert(addresses.outcome === "ok");
     const [loops, testBody, layering, imports] = addresses.value;
-    const fixtures = createSettingsFixtures({ loops, testBody, layering, imports });
+    const paths = everyOk({
+      entries: [SETTINGS_FILE, RECORDS_FOLDER, PROJECTION_FILE, SRC_A, "packages/a"] as const,
+      resolve: createRepoPath,
+    });
+    assert(paths.outcome === "ok");
+    const [settingsFile, recordsFolder, projectionFile, srcA, packagesRoot] = paths.value;
+    const fixtures = createSettingsFixtures({ loops, testBody, layering, imports, file: srcA });
 
-    const projectionFilesOf = projecting(PROJECTION_PLAN);
+    const projectionFilesOf = projecting(createProjectionPlan({ file: projectionFile }));
     const settingsFormat = settingsFormatWriting();
 
     const planned = await createUpgradePlan(
       createPlanRequest({
         ...fixtures.planDefaults,
+        settingsFile,
+        recordsFolder,
         projectionFilesOf,
         settingsFormat,
         reading: {
           ...fixtures.reading,
-          selection: { ...fixtures.selection, eslintConfigRoots: [repoPathOf("packages/a")] },
+          selection: { ...fixtures.selection, eslintConfigRoots: [packagesRoot] },
         },
       }),
     );
+    const written = vi.mocked(settingsFormat.textOf).mock.calls;
 
-    expect({ planned, written: vi.mocked(settingsFormat.textOf).mock.calls }).toEqual({
+    expect({ planned, written }).toEqual({
       planned: {
         outcome: "ok",
         value: {
@@ -557,22 +687,40 @@ describe("createUpgradePlan", () => {
       },
       written: [[{ settings: { ...LOOPS_SETTINGS, eslintConfigRoots: ["packages/a"] } }]],
     });
-    expect(projectionFilesOf).toHaveBeenCalledExactlyOnceWith(
-      expect.objectContaining({
-        settings: expect.objectContaining({ eslintConfigRoots: ["packages/a"] }),
-      }),
-    );
+    expect(projectionFilesOf).toHaveBeenCalledExactlyOnceWith({
+      settings: { ...LOOPS_SETTINGS, eslintConfigRoots: ["packages/a"] },
+      documents: [
+        {
+          file: "hone-records/debt/loop-keyword.json",
+          version: 2,
+          records: [{ answers: "loop-keyword#loops", file: "src/a.ts", note: "legacy loop" }],
+        },
+      ],
+    });
   });
 
   it("asks for the projection files over the settings and the record documents it planned", async () => {
     const addresses = everyOk({ entries: SETTINGS_ADDRESSES, resolve: createClauseAddress });
     assert(addresses.outcome === "ok");
     const [loops, testBody, layering, imports] = addresses.value;
-    const fixtures = createSettingsFixtures({ loops, testBody, layering, imports });
+    const paths = everyOk({
+      entries: [SETTINGS_FILE, RECORDS_FOLDER, PROJECTION_FILE, SRC_A] as const,
+      resolve: createRepoPath,
+    });
+    assert(paths.outcome === "ok");
+    const [settingsFile, recordsFolder, projectionFile, srcA] = paths.value;
+    const fixtures = createSettingsFixtures({ loops, testBody, layering, imports, file: srcA });
 
-    const projectionFilesOf = projecting(PROJECTION_PLAN);
+    const projectionFilesOf = projecting(createProjectionPlan({ file: projectionFile }));
 
-    await createUpgradePlan(createPlanRequest({ ...fixtures.planDefaults, projectionFilesOf }));
+    await createUpgradePlan(
+      createPlanRequest({
+        ...fixtures.planDefaults,
+        settingsFile,
+        recordsFolder,
+        projectionFilesOf,
+      }),
+    );
 
     expect(projectionFilesOf).toHaveBeenCalledExactlyOnceWith({
       settings: LOOPS_SETTINGS,
@@ -590,18 +738,28 @@ describe("createUpgradePlan", () => {
     const addresses = everyOk({ entries: SETTINGS_ADDRESSES, resolve: createClauseAddress });
     assert(addresses.outcome === "ok");
     const [loops, testBody, layering, imports] = addresses.value;
-    const fixtures = createSettingsFixtures({ loops, testBody, layering, imports });
+    const paths = everyOk({
+      entries: [SETTINGS_FILE, RECORDS_FOLDER, SRC_A, IDS_FILE] as const,
+      resolve: createRepoPath,
+    });
+    assert(paths.outcome === "ok");
+    const [settingsFile, recordsFolder, srcA, idsFile] = paths.value;
+    const fixtures = createSettingsFixtures({ loops, testBody, layering, imports, file: srcA });
 
+    const idsLocation = createIdsLocation({ imports, idsFile });
+    const address = { ruleSet: "hone", check: "outside-import-past-a-boundary#import-or-require" };
     const idsRecord = {
       answers: "outside-import-past-a-boundary#import-or-require",
       file: "src/adapters/ids.ts",
       carried: IDS_ENTRY,
     };
-    const projectionFilesOf = projecting({ entries: [], projections: [] });
+    const projectionFilesOf = projecting(NO_PROJECTION);
 
     await createUpgradePlan(
       createPlanRequest({
         ...fixtures.planDefaults,
+        settingsFile,
+        recordsFolder,
         projectionFilesOf,
         catalogues: fixtures.importCatalogues,
         reading: {
@@ -610,44 +768,57 @@ describe("createUpgradePlan", () => {
             clauses: [[imports, { state: "run", mechanism: "eslint" }]],
             clauseSettings: [[imports, { confinedPackages: ["uuid", "zod"] }]],
           },
-          heads: [{ kind: "authorised-location", record: fixtures.idsLocation, entry: IDS_ENTRY }],
+          heads: [{ kind: "authorised-location", record: idsLocation, entry: IDS_ENTRY }],
         },
         answered: [
           {
             kind: "authorised-location",
-            record: fixtures.idsLocation,
+            record: idsLocation,
             answer: { reach: "whole-clause" },
           },
         ],
       }),
     );
 
-    expect(projectionFilesOf).toHaveBeenCalledExactlyOnceWith(
-      expect.objectContaining({
-        documents: [
-          {
-            file: "hone-records/authorised-locations/outside-import-past-a-boundary.json",
-            version: 2,
-            records: [
-              { ...idsRecord, outsideParty: "uuid" },
-              { ...idsRecord, outsideParty: "zod" },
-              { ...idsRecord, outsideParty: "node:" },
-            ],
-          },
-        ],
-      }),
-    );
+    expect(projectionFilesOf).toHaveBeenCalledExactlyOnceWith({
+      settings: {
+        ...LOOPS_SETTINGS,
+        checks: [{ address, state: { state: "run", engine: "eslint" } }],
+        checkSettings: [{ address, values: { confinedOutsideDependencies: ["uuid", "zod"] } }],
+      },
+      documents: [
+        {
+          file: "hone-records/authorised-locations/outside-import-past-a-boundary.json",
+          version: 2,
+          records: [
+            { ...idsRecord, outsideParty: "uuid" },
+            { ...idsRecord, outsideParty: "zod" },
+            { ...idsRecord, outsideParty: "node:" },
+          ],
+        },
+      ],
+    });
   });
 
   it("refuses to plan when the packages CD-19 confines are not package names", async () => {
     const addresses = everyOk({ entries: SETTINGS_ADDRESSES, resolve: createClauseAddress });
     assert(addresses.outcome === "ok");
     const [loops, testBody, layering, imports] = addresses.value;
-    const fixtures = createSettingsFixtures({ loops, testBody, layering, imports });
+    const paths = everyOk({
+      entries: [SETTINGS_FILE, RECORDS_FOLDER, SRC_A, IDS_FILE] as const,
+      resolve: createRepoPath,
+    });
+    assert(paths.outcome === "ok");
+    const [settingsFile, recordsFolder, srcA, idsFile] = paths.value;
+    const fixtures = createSettingsFixtures({ loops, testBody, layering, imports, file: srcA });
+
+    const idsLocation = createIdsLocation({ imports, idsFile });
 
     const request = createPlanRequest({
       ...fixtures.planDefaults,
-      projectionFilesOf: projecting({ entries: [], projections: [] }),
+      settingsFile,
+      recordsFolder,
+      projectionFilesOf: projecting(NO_PROJECTION),
       catalogues: fixtures.importCatalogues,
       reading: {
         selection: {
@@ -655,12 +826,12 @@ describe("createUpgradePlan", () => {
           clauses: [[imports, { state: "run", mechanism: "eslint" }]],
           clauseSettings: [[imports, { confinedPackages: [""] }]],
         },
-        heads: [{ kind: "authorised-location", record: fixtures.idsLocation, entry: IDS_ENTRY }],
+        heads: [{ kind: "authorised-location", record: idsLocation, entry: IDS_ENTRY }],
       },
       answered: [
         {
           kind: "authorised-location",
-          record: fixtures.idsLocation,
+          record: idsLocation,
           answer: { reach: "whole-clause" },
         },
       ],
@@ -681,12 +852,20 @@ describe("createUpgradePlan", () => {
     const addresses = everyOk({ entries: SETTINGS_ADDRESSES, resolve: createClauseAddress });
     assert(addresses.outcome === "ok");
     const [loops, testBody, layering, imports] = addresses.value;
-    const fixtures = createSettingsFixtures({ loops, testBody, layering, imports });
+    const paths = everyOk({
+      entries: [SETTINGS_FILE, RECORDS_FOLDER, SRC_A] as const,
+      resolve: createRepoPath,
+    });
+    assert(paths.outcome === "ok");
+    const [settingsFile, recordsFolder, srcA] = paths.value;
+    const fixtures = createSettingsFixtures({ loops, testBody, layering, imports, file: srcA });
 
     const plan = createUpgradePlan(
       createPlanRequest({
         ...fixtures.planDefaults,
-        projectionFilesOf: projecting({ entries: [], projections: [] }),
+        settingsFile,
+        recordsFolder,
+        projectionFilesOf: projecting(NO_PROJECTION),
       }),
     );
 
@@ -706,7 +885,13 @@ describe("createUpgradePlan", () => {
     const addresses = everyOk({ entries: SETTINGS_ADDRESSES, resolve: createClauseAddress });
     assert(addresses.outcome === "ok");
     const [loops, testBody, layering, imports] = addresses.value;
-    const fixtures = createSettingsFixtures({ loops, testBody, layering, imports });
+    const paths = everyOk({
+      entries: [SETTINGS_FILE, RECORDS_FOLDER, SRC_A] as const,
+      resolve: createRepoPath,
+    });
+    assert(paths.outcome === "ok");
+    const [settingsFile, recordsFolder, srcA] = paths.value;
+    const fixtures = createSettingsFixtures({ loops, testBody, layering, imports, file: srcA });
 
     const failed = vi.fn<ProjectionFilesOf>().mockResolvedValue({
       outcome: "failed",
@@ -720,7 +905,12 @@ describe("createUpgradePlan", () => {
     });
 
     const plan = createUpgradePlan(
-      createPlanRequest({ ...fixtures.planDefaults, projectionFilesOf: failed }),
+      createPlanRequest({
+        ...fixtures.planDefaults,
+        settingsFile,
+        recordsFolder,
+        projectionFilesOf: failed,
+      }),
     );
 
     await expect(plan).resolves.toEqual({
@@ -739,9 +929,23 @@ describe("createUpgradePlan", () => {
     const addresses = everyOk({ entries: SETTINGS_ADDRESSES, resolve: createClauseAddress });
     assert(addresses.outcome === "ok");
     const [loops, testBody, layering, imports] = addresses.value;
-    const fixtures = createSettingsFixtures({ loops, testBody, layering, imports });
+    const paths = everyOk({
+      entries: [SETTINGS_FILE, RECORDS_FOLDER, SRC_A] as const,
+      resolve: createRepoPath,
+    });
+    assert(paths.outcome === "ok");
+    const [settingsFile, recordsFolder, srcA] = paths.value;
+    const fixtures = createSettingsFixtures({ loops, testBody, layering, imports, file: srcA });
 
-    const plan = createUpgradePlan(createPlanRequest({ ...fixtures.planDefaults, answered: [] }));
+    const plan = createUpgradePlan(
+      createPlanRequest({
+        ...fixtures.planDefaults,
+        settingsFile,
+        recordsFolder,
+        projectionFilesOf: projecting(NO_PROJECTION),
+        answered: [],
+      }),
+    );
 
     await expect(plan).resolves.toEqual({
       outcome: "failed",
@@ -753,15 +957,15 @@ describe("createUpgradePlan", () => {
     const addresses = everyOk({ entries: SETTINGS_ADDRESSES, resolve: createClauseAddress });
     assert(addresses.outcome === "ok");
     const [loops, testBody, layering, imports] = addresses.value;
-    const fixtures = createSettingsFixtures({ loops, testBody, layering, imports });
+    const paths = everyOk({
+      entries: [SETTINGS_FILE, RECORDS_FOLDER, SRC_A] as const,
+      resolve: createRepoPath,
+    });
+    assert(paths.outcome === "ok");
+    const [settingsFile, recordsFolder, srcA] = paths.value;
+    const fixtures = createSettingsFixtures({ loops, testBody, layering, imports, file: srcA });
 
-    const location: Extract<ExceptionRecord, { readonly kind: "authorised-location" }> = {
-      kind: "authorised-location",
-      clause: loops,
-      mechanism: AUDIT,
-      file: SRC_A,
-      reason: "kept",
-    };
+    const location = createKeptLocation({ loops, file: srcA });
     const head: HeadRecord = {
       kind: "authorised-location",
       record: location,
@@ -776,6 +980,9 @@ describe("createUpgradePlan", () => {
     const plan = createUpgradePlan(
       createPlanRequest({
         ...fixtures.planDefaults,
+        settingsFile,
+        recordsFolder,
+        projectionFilesOf: projecting(NO_PROJECTION),
         reading: { ...fixtures.reading, heads: [head] },
         answered: [],
       }),
@@ -791,15 +998,15 @@ describe("createUpgradePlan", () => {
     const addresses = everyOk({ entries: SETTINGS_ADDRESSES, resolve: createClauseAddress });
     assert(addresses.outcome === "ok");
     const [loops, testBody, layering, imports] = addresses.value;
-    const fixtures = createSettingsFixtures({ loops, testBody, layering, imports });
+    const paths = everyOk({
+      entries: [SETTINGS_FILE, RECORDS_FOLDER, SRC_A] as const,
+      resolve: createRepoPath,
+    });
+    assert(paths.outcome === "ok");
+    const [settingsFile, recordsFolder, srcA] = paths.value;
+    const fixtures = createSettingsFixtures({ loops, testBody, layering, imports, file: srcA });
 
-    const location: Extract<ExceptionRecord, { readonly kind: "authorised-location" }> = {
-      kind: "authorised-location",
-      clause: loops,
-      mechanism: AUDIT,
-      file: SRC_A,
-      reason: "kept",
-    };
+    const location = createKeptLocation({ loops, file: srcA });
     const head: HeadRecord = {
       kind: "authorised-location",
       record: location,
@@ -810,20 +1017,24 @@ describe("createUpgradePlan", () => {
         reason: "kept",
       },
     };
-    const symptomUnheldCatalogues: readonly RuleSetCatalogue[] = [
+    const symptomUnheldCatalogues: readonly UpgradeCatalogue[] = [
       {
         ruleSet: TOOL_RULE_SET,
         catalogue: {
           ...fixtures.settingsCatalogue,
           symptoms: [REBINDING],
-          checks: [fixtures.loopKeywordLoops],
+          checks: [LOOP_KEYWORD_LOOPS],
         },
+        versionOneClauses: fixtures.versionOneClauses,
       },
     ];
 
     const planned = await createUpgradePlan(
       createPlanRequest({
         ...fixtures.planDefaults,
+        settingsFile,
+        recordsFolder,
+        projectionFilesOf: projecting(NO_PROJECTION),
         catalogues: symptomUnheldCatalogues,
         reading: { ...fixtures.reading, heads: [head] },
         answered: [
@@ -836,7 +1047,7 @@ describe("createUpgradePlan", () => {
       outcome: "failed",
       error: {
         kind: "mapping-refused",
-        refusals: [{ kind: "symptom-unheld", symptom: fixtures.loopKeywordLoops.symptom }],
+        refusals: [{ kind: "symptom-unheld", symptom: LOOP_KEYWORD_LOOPS.symptom }],
       },
     });
   });
@@ -845,25 +1056,24 @@ describe("createUpgradePlan", () => {
     const addresses = everyOk({ entries: SETTINGS_ADDRESSES, resolve: createClauseAddress });
     assert(addresses.outcome === "ok");
     const [loops, testBody, layering, imports] = addresses.value;
-    const fixtures = createSettingsFixtures({ loops, testBody, layering, imports });
-
-    const location: Extract<ExceptionRecord, { readonly kind: "authorised-location" }> = {
-      kind: "authorised-location",
-      clause: loops,
-      mechanism: AUDIT,
-      file: SRC_A,
-      reason: "kept",
-    };
+    const paths = everyOk({
+      entries: [SETTINGS_FILE, RECORDS_FOLDER, SRC_A] as const,
+      resolve: createRepoPath,
+    });
+    assert(paths.outcome === "ok");
+    const [settingsFile, recordsFolder, srcA] = paths.value;
+    const fixtures = createSettingsFixtures({ loops, testBody, layering, imports, file: srcA });
+    const location = createKeptLocation({ loops: layering, file: srcA });
     const request = createPlanRequest({
       ...fixtures.planDefaults,
+      settingsFile,
+      recordsFolder,
+      projectionFilesOf: projecting(NO_PROJECTION),
       catalogues: [
         {
           ruleSet: TOOL_RULE_SET,
-          catalogue: {
-            ...fixtures.settingsCatalogue,
-            symptoms: [REBINDING],
-            checks: [fixtures.loopKeywordLoops],
-          },
+          catalogue: { ...fixtures.settingsCatalogue, checks: [LOOP_KEYWORD_LOOPS] },
+          versionOneClauses: fixtures.versionOneClauses,
         },
       ],
       reading: {
@@ -881,7 +1091,7 @@ describe("createUpgradePlan", () => {
             record: location,
             entry: {
               kind: "authorised-location",
-              clause: "CD-15#loops",
+              clause: "CD-13#layering",
               file: "src/a.ts",
               reason: "kept",
             },
@@ -902,7 +1112,7 @@ describe("createUpgradePlan", () => {
         refusals: [
           { kind: "clause-without-check", clause: "CD-13#layering" },
           { kind: "confined-packages-unreadable", clause: "CD-13#layering" },
-          { kind: "symptom-unheld", symptom: fixtures.loopKeywordLoops.symptom },
+          { kind: "clause-without-check", clause: "CD-13#layering" },
         ],
       },
     });
@@ -912,13 +1122,19 @@ describe("createUpgradePlan", () => {
     const addresses = everyOk({ entries: SETTINGS_ADDRESSES, resolve: createClauseAddress });
     assert(addresses.outcome === "ok");
     const [loops, testBody, layering, imports] = addresses.value;
-    const fixtures = createSettingsFixtures({ loops, testBody, layering, imports });
+    const paths = everyOk({
+      entries: [SETTINGS_FILE, RECORDS_FOLDER, SRC_A] as const,
+      resolve: createRepoPath,
+    });
+    assert(paths.outcome === "ok");
+    const [settingsFile, recordsFolder, srcA] = paths.value;
+    const fixtures = createSettingsFixtures({ loops, testBody, layering, imports, file: srcA });
 
     const location = {
       kind: "authorised-location",
       clause: loops,
       mechanism: AUDIT,
-      file: repoPathOf("src/a.ts"),
+      file: srcA,
       reason: "the one place",
     } as const;
     const entry = {
@@ -931,6 +1147,9 @@ describe("createUpgradePlan", () => {
     const plan = await createUpgradePlan(
       createPlanRequest({
         ...fixtures.planDefaults,
+        settingsFile,
+        recordsFolder,
+        projectionFilesOf: projecting(NO_PROJECTION),
         reading: {
           ...fixtures.reading,
           heads: [{ kind: "authorised-location", record: location, entry }],
