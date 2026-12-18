@@ -517,7 +517,7 @@ describe("createToolPorts", () => {
       outcome: "ok",
       value: {
         presence: "present-in-base",
-        text: JSON.stringify({ version: 1, exceptions: [carried] }),
+        text: '{ "version": 1, "exceptions": [{ "kind": "authorised-location", "clause": "CD-15#loops", "file": "src/a.ts", "reason": "kept" }] }',
       },
     });
     const source = createToolPorts({ ...node, settingsFile, recordsFolder }).recordsSourceOf({
