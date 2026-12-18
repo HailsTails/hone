@@ -644,7 +644,10 @@ describe("the plan's version 1 and version 2 files through the settings pipeline
       });
       assert(catalogue.outcome === "ok", "this repository's catalogue reads");
       assert(catalogue.value.held === "catalogue", "this repository holds a catalogue");
+      const settingsFile = createRepoPath("hone.config.json");
+      assert(settingsFile.outcome === "ok");
       const stages = createVersionTwoStages({
+        settingsFile: settingsFile.value,
         ports: {
           fileText,
           path,
@@ -696,7 +699,10 @@ describe("the plan's version 1 and version 2 files through the settings pipeline
     });
     assert(catalogue.outcome === "ok", "this repository's catalogue reads");
     assert(catalogue.value.held === "catalogue", "this repository holds a catalogue");
+    const settingsFile = createRepoPath("hone.config.json");
+    assert(settingsFile.outcome === "ok");
     const stages = createVersionTwoStages({
+      settingsFile: settingsFile.value,
       ports: {
         fileText,
         path,
@@ -748,7 +754,10 @@ describe("the plan's version 1 and version 2 files through the settings pipeline
     });
     assert(catalogue.outcome === "ok", "this repository's catalogue reads");
     assert(catalogue.value.held === "catalogue", "this repository holds a catalogue");
+    const settingsFile = createRepoPath("hone.config.json");
+    assert(settingsFile.outcome === "ok");
     const stages = createVersionTwoStages({
+      settingsFile: settingsFile.value,
       ports: {
         fileText,
         path,
@@ -823,7 +832,10 @@ describe("the plan's version 1 and version 2 files through the settings pipeline
     });
     assert(catalogue.outcome === "ok", "this repository's catalogue reads");
     assert(catalogue.value.held === "catalogue", "this repository holds a catalogue");
+    const settingsFile = createRepoPath("hone.config.json");
+    assert(settingsFile.outcome === "ok");
     const stages = createVersionTwoStages({
+      settingsFile: settingsFile.value,
       ports: {
         fileText,
         path,
@@ -872,7 +884,10 @@ describe("the plan's version 1 and version 2 files through the settings pipeline
       });
       assert(catalogue.outcome === "ok", "this repository's catalogue reads");
       assert(catalogue.value.held === "catalogue", "this repository holds a catalogue");
+      const settingsFile = createRepoPath("hone.config.json");
+      assert(settingsFile.outcome === "ok");
       const stages = createVersionTwoStages({
+        settingsFile: settingsFile.value,
         ports: {
           fileText,
           path,

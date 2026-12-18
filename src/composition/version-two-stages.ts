@@ -36,6 +36,7 @@ import { createRunFailure } from "../domain/report/run-failure.ts";
 import type { RunLoadFailure } from "../domain/report/run-load-failure.ts";
 import type { AbsolutePath } from "../domain/repository/absolute-path-types.ts";
 import type { CheckedTreeReading } from "../domain/repository/checked-tree.ts";
+import type { RepoPath } from "../domain/repository/repo-path-types.ts";
 import type { Result } from "../domain/result.ts";
 import { createBoundCatalogueOf } from "../infrastructure/content-files/symptom-catalogues/bound-catalogue.ts";
 import { createLandingDirectivesPort } from "../infrastructure/engines/landing-directives.ts";
@@ -194,7 +195,9 @@ export const createCatalogueStages = (
   settings: (stage) => readSettingsStage({ ...request, ...stage }),
 });
 
-export const createVersionTwoStages = (request: StagesRequest): RepositoryStages => ({
+export const createVersionTwoStages = (
+  request: StagesRequest & { readonly settingsFile: RepoPath },
+): RepositoryStages => ({
   ...createCatalogueStages(request),
   reads: createReadsStage({
     git: request.ports.git,
@@ -208,6 +211,7 @@ export const createVersionTwoStages = (request: StagesRequest): RepositoryStages
       }),
     }),
     repoRoot: request.locations.repoRoot,
+    settingsFile: request.settingsFile,
   }),
   records: (stage) => createRecordsStage({ ...request, ...stage }),
   tree: (stage) => readTreeStage({ ...request, ...stage }),
@@ -232,12 +236,13 @@ export const createVersionTwoStages = (request: StagesRequest): RepositoryStages
 
 export const createChildMeasuredStagesOver =
   (options: {
+    readonly settingsFile: RepoPath;
     readonly createEngines: (
       locations: VersionTwoLocations & { readonly path: PathPort },
     ) => VersionTwoStages["engines"];
   }): StagesOver =>
   (request) => ({
-    ...createVersionTwoStages(request),
+    ...createVersionTwoStages({ ...request, settingsFile: options.settingsFile }),
     engines: options.createEngines({
       path: request.ports.path,
       installRoot: request.locations.installRoot,

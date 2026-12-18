@@ -193,21 +193,6 @@
     },
     {
       "answers": "value-outside-its-test#test-body",
-      "file": "src/composition/projection-pair.integration.test.ts",
-      "findings": 10
-    },
-    {
-      "answers": "value-outside-its-test#test-body",
-      "file": "src/composition/run-tool-command.test.ts",
-      "findings": 8
-    },
-    {
-      "answers": "value-outside-its-test#test-body",
-      "file": "src/composition/single-mechanism.integration.test.ts",
-      "findings": 3
-    },
-    {
-      "answers": "value-outside-its-test#test-body",
       "file": "src/composition/version-two-repository.test.ts",
       "findings": 1
     },
