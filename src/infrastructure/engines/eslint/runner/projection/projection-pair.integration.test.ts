@@ -23,6 +23,7 @@ import { eslint9ToolchainModules } from "../toolchain/eslint-9/eslint-9-engine.t
 import { eslintBoundaryFor } from "../toolchain/eslint-boundary-load.ts";
 import { resolvedConfigSchema } from "../toolchain/eslint-config-schema.ts";
 import { createEslintOn, type EslintClass } from "../toolchain/eslint-instance.ts";
+import type { EslintMajorBoundary } from "../toolchain/eslint-major-boundary.ts";
 import {
   defaultEslintToolchainPeers,
   type EslintToolchainModules,
@@ -137,12 +138,11 @@ const LINTED_SOURCE =
   'it.skip("a", () => {});\nexport const a = (b: string | undefined): string => b!;\nexport const c = (d: string, e: string, f: string): string => d + e + f;\n';
 
 const resolveRules = async (request: {
-  readonly line: (typeof ESLINT_LINES)[number];
+  readonly eslintClass: EslintClass;
   readonly scratch: AbsolutePath;
   readonly file: string;
 }) => {
-  const Eslint = await eslintClassOn({ line: request.line });
-  const resolved = await new Eslint({
+  const resolved = await new request.eslintClass({
     cwd: request.scratch,
     overrideConfigFile: path.join({ segments: [request.scratch, "version-two.eslint.mjs"] }),
   }).calculateConfigForFile(path.join({ segments: [request.scratch, request.file] }));
@@ -151,14 +151,12 @@ const resolveRules = async (request: {
 };
 
 const lintSource = async (request: {
-  readonly line: (typeof ESLINT_LINES)[number];
+  readonly eslintClass: EslintClass;
+  readonly boundary: EslintMajorBoundary;
   readonly scratch: AbsolutePath;
   readonly file: string;
 }) => {
-  const Eslint = await eslintClassOn({ line: request.line });
-  const boundary = await eslintBoundaryFor({ version: Eslint.version });
-  assert(boundary.outcome === "ok");
-  const createEslint = createEslintOn({ eslintClass: Eslint, boundary: boundary.value });
+  const createEslint = createEslintOn(request);
   const eslint = createEslint({
     options: {
       cwd: request.scratch,
@@ -297,8 +295,11 @@ describe.each(ESLINT_LINES)("the version 2 projection on %s", (line) => {
       ],
       testFiles: DEFAULT_TEST_FILES,
     });
+    const eslintClass = await eslintClassOn({ line });
+    const boundary = await eslintBoundaryFor({ version: eslintClass.version });
+    assert(boundary.outcome === "ok");
 
-    const reported = await act({ line, scratch, file });
+    const reported = await act({ eslintClass, boundary: boundary.value, scratch, file });
 
     expect(written).toEqual([
       { outcome: "ok", value: undefined },
@@ -369,8 +370,9 @@ describe.each(ESLINT_LINES)("a scoped check's block on %s", (line) => {
           integrationSuffixes: ["integration"],
         },
       });
+      const eslintClass = await eslintClassOn({ line });
 
-      const resolved = await resolveRules({ line, scratch, file });
+      const resolved = await resolveRules({ eslintClass, scratch, file });
 
       expect(written).toEqual([
         { outcome: "ok", value: undefined },
