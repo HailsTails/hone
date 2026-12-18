@@ -13,14 +13,20 @@ export const everyOk = <Entry, Resolved, Failure, const Entries extends readonly
   readonly entries: Entries & readonly Entry[];
   readonly resolve: (entry: Entry) => Result<Resolved, Failure>;
 }): Result<ResolvedEntries<Entries, Resolved>, Failure> => {
-  const values: Resolved[] = [];
-  for (const entry of request.entries) {
-    const resolved = request.resolve(entry);
-    if (resolved.outcome === "failed") return resolved;
-    values.push(resolved.value);
-  }
-  if (!hasResolvedEntries(request.entries, values)) {
+  const entries = Array.from<Entry>(request.entries);
+  const resolution = entries.reduce<Result<readonly Resolved[], Failure>>(
+    (previous, entry) => {
+      if (previous.outcome === "failed") return previous;
+      const resolved = request.resolve(entry);
+      return resolved.outcome === "failed"
+        ? resolved
+        : { outcome: "ok", value: [...previous.value, resolved.value] };
+    },
+    { outcome: "ok", value: [] },
+  );
+  if (resolution.outcome === "failed") return resolution;
+  if (!hasResolvedEntries(request.entries, resolution.value)) {
     throw new RangeError("The entries changed while resolving their values");
   }
-  return { outcome: "ok", value: values };
+  return { outcome: "ok", value: resolution.value };
 };
