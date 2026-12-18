@@ -27,36 +27,89 @@ describe("subcommandOf", () => {
 
 describe("COMMANDS", () => {
   it("names the value choices of each check option from the values the option accepts", () => {
-    expect(COMMANDS.check.options).toMatchObject([
-      { name: "--repo", value: "<dir>", need: "optional" },
-      { name: "--base-revision", value: "<revision>", need: "optional" },
-      { name: "--target", value: "<ref>", need: "optional" },
-      { name: "--pre-push", value: "<remote>", need: "optional", occurrence: "once" },
+    const options = COMMANDS.check.options;
+
+    expect(options).toEqual([
+      {
+        name: "--repo",
+        takes: "value",
+        summary: expect.stringMatching(/\S/),
+        need: "optional",
+        occurrence: "once",
+        value: "<dir>",
+      },
+      {
+        name: "--base-revision",
+        takes: "value",
+        summary: expect.stringMatching(/\S/),
+        need: "optional",
+        occurrence: "once",
+        value: "<revision>",
+      },
+      {
+        name: "--target",
+        takes: "value",
+        summary: expect.stringMatching(/\S/),
+        need: "optional",
+        occurrence: "once",
+        value: "<ref>",
+      },
+      {
+        name: "--pre-push",
+        takes: "value",
+        summary: expect.stringMatching(/\S/),
+        need: "optional",
+        occurrence: "once",
+        value: "<remote>",
+      },
       {
         name: "--report-output",
-        value: "<full|failures-only|counts|verdict-only>",
+        takes: "value",
+        summary: expect.stringMatching(/\S/),
         need: "optional",
+        occurrence: "once",
+        value: "<full|failures-only|counts|verdict-only>",
       },
-      { name: "--forfeiture", value: "<this-run|elsewhere|no-new-findings>", need: "optional" },
+      {
+        name: "--forfeiture",
+        takes: "value",
+        summary: expect.stringMatching(/\S/),
+        need: "optional",
+        occurrence: "once",
+        value: "<this-run|elsewhere|no-new-findings>",
+      },
     ]);
   });
 
   it("gives authorise --answers once and always, and --outside-party and --target-type once when given", () => {
-    expect(AUTHORISE_COMMAND_OPTIONS).toEqual(
+    const options = AUTHORISE_COMMAND_OPTIONS;
+
+    expect(options).toEqual(
       expect.arrayContaining([
-        expect.objectContaining({ name: "--answers", need: "required", occurrence: "once" }),
-        expect.objectContaining({
+        {
+          name: "--answers",
+          takes: "value",
+          summary: expect.stringMatching(/\S/),
+          need: "required",
+          occurrence: "once",
+          value: "<address>",
+        },
+        {
           name: "--outside-party",
+          takes: "value",
+          summary: expect.stringMatching(/\S/),
+          need: "optional",
+          occurrence: "once",
           value: "<party>",
-          need: "optional",
-          occurrence: "once",
-        }),
-        expect.objectContaining({
+        },
+        {
           name: "--target-type",
-          value: "<type>",
+          takes: "value",
+          summary: expect.stringMatching(/\S/),
           need: "optional",
           occurrence: "once",
-        }),
+          value: "<type>",
+        },
       ]),
     );
   });
@@ -64,23 +117,50 @@ describe("COMMANDS", () => {
   it("gives authorise --repoint, taking no value", () => {
     const options = COMMANDS.authorise.options;
 
-    expect(options).toContainEqual(
-      expect.objectContaining({ takes: "nothing", name: "--repoint" }),
-    );
+    expect(options).toContainEqual({
+      name: "--repoint",
+      takes: "nothing",
+      summary: expect.stringMatching(/\S/),
+    });
   });
 
   it("gives explain --repo once, --name once and always, and --json taking no value", () => {
     const options = COMMANDS.explain.options;
 
-    expect(options).toMatchObject([
-      { name: "--repo", takes: "value", need: "optional", occurrence: "once" },
-      { name: "--name", takes: "value", need: "required", occurrence: "once" },
-      { name: "--json", takes: "nothing" },
+    expect(options).toEqual([
+      {
+        name: "--repo",
+        takes: "value",
+        summary: expect.stringMatching(/\S/),
+        need: "optional",
+        occurrence: "once",
+        value: "<dir>",
+      },
+      {
+        name: "--name",
+        takes: "value",
+        summary: expect.stringMatching(/\S/),
+        need: "required",
+        occurrence: "once",
+        value: "<name>",
+      },
+      { name: "--json", takes: "nothing", summary: expect.stringMatching(/\S/) },
     ]);
   });
 
   it("gives project only --repo", () => {
-    expect(COMMANDS.project.options).toMatchObject([{ name: "--repo", need: "optional" }]);
+    const options = COMMANDS.project.options;
+
+    expect(options).toEqual([
+      {
+        name: "--repo",
+        takes: "value",
+        summary: expect.stringMatching(/\S/),
+        need: "optional",
+        occurrence: "once",
+        value: "<dir>",
+      },
+    ]);
   });
 
   it("describes the base options by what each measures from and what each overrides", () => {

@@ -666,7 +666,7 @@ it("lets the pre-push check resolve its own revision and refuses an explicit bas
       forfeiture: "no-new-findings",
     },
   });
-  expect(both).toMatchObject(
+  expect(both).toEqual(
     invalid({
       detail: "Give --pre-push or --base-revision. The pre-push hook resolves its own base.",
     }),
@@ -682,20 +682,12 @@ it("refuses --target beside --base-revision for every command that takes a base"
     recordDebt: parseRecordDebtArguments({ arguments: given }),
   };
 
-  expect(parsed).toEqual({
-    check: invalid({
-      detail:
-        "Give --target or --base-revision, not both. --target measures from the branch point with HEAD; --base-revision from the revision itself.",
-    }),
-    pruneDebt: invalid({
-      detail:
-        "Give --target or --base-revision, not both. --target measures from the branch point with HEAD; --base-revision from the revision itself.",
-    }),
-    recordDebt: invalid({
-      detail:
-        "Give --target or --base-revision, not both. --target measures from the branch point with HEAD; --base-revision from the revision itself.",
-    }),
+  const conflict = invalid({
+    detail:
+      "Give --target or --base-revision, not both. --target measures from the branch point with HEAD; --base-revision from the revision itself.",
   });
+
+  expect(parsed).toEqual({ check: conflict, pruneDebt: conflict, recordDebt: conflict });
 });
 
 it("lets the pre-push check take the target it measures from", () => {

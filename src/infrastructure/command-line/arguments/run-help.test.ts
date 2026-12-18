@@ -2,6 +2,23 @@ import { describe, expect, it } from "vitest";
 
 import { RUN_SYNOPSIS, RUN_SUBCOMMANDS, runHelpText } from "./run-help.ts";
 
+const UPGRADE_HELP = `usage: hone upgrade [--repo <dir>]
+
+move a version 1 repository to this version: write hone.config.json, the hone-records folder and the projection, check that this version reports what version 1 reported, then remove the version 1 files
+
+options:
+  --repo <dir>
+      the folder that holds disciplines.json, usually the repository root; defaults to the current folder
+  --help, -h
+      print this help
+
+exit codes:
+  0  the repository was upgraded, or held nothing to upgrade
+  1  the upgrade was refused; it changed nothing, or named each file it could not put back
+  2  a load failure: an input could not be loaded, or Hone failed unexpectedly
+  3  this version is in place, but some version 1 files could not be removed; delete the files printed, then commit
+`;
+
 describe("the version 2 commands", () => {
   it("are check, project, record-debt, prune-debt, authorise, explain and upgrade, with split-records gone", () => {
     expect(RUN_SUBCOMMANDS).toEqual([
@@ -89,22 +106,7 @@ exit codes:
   it("prints upgrade's help, the one new command", () => {
     const help = runHelpText({ topic: "upgrade" });
 
-    expect(help).toBe(`usage: hone upgrade [--repo <dir>]
-
-move a version 1 repository to this version: write hone.config.json, the hone-records folder and the projection, check that this version reports what version 1 reported, then remove the version 1 files
-
-options:
-  --repo <dir>
-      the folder that holds disciplines.json, usually the repository root; defaults to the current folder
-  --help, -h
-      print this help
-
-exit codes:
-  0  the repository was upgraded, or held nothing to upgrade
-  1  the upgrade was refused; it changed nothing, or named each file it could not put back
-  2  a load failure: an input could not be loaded, or Hone failed unexpectedly
-  3  this version is in place, but some version 1 files could not be removed; delete the files printed, then commit
-`);
+    expect(help).toBe(UPGRADE_HELP);
   });
 
   it("prints explain's help with --name, the --json switch and its three exit codes", () => {
@@ -192,7 +194,15 @@ exit codes:
   });
 });
 
-const SPLIT_RECORDS_HELP = `usage: hone split-records [--repo <dir>]
+describe("runHelpText for migration commands", () => {
+  it("gives the upgrade command its usage, its one option and its four exit codes", () => {
+    const help = runHelpText({ topic: "upgrade" });
+
+    expect(help).toBe(UPGRADE_HELP);
+  });
+
+  it("gives the split-records command its usage, what it does, its one option and its exit codes", () => {
+    const expected = `usage: hone split-records [--repo <dir>]
 
 move the exception records from discipline-exceptions.json into the discipline-exceptions folder, one file for each record kind and discipline, printing each file as written or removed
 
@@ -207,33 +217,8 @@ exit codes:
   2  a load failure: the records could not be read, placed or written, or Hone failed unexpectedly
 `;
 
-const UPGRADE_HELP = `usage: hone upgrade [--repo <dir>]
-
-move a version 1 repository to this version: write hone.config.json, the hone-records folder and the projection, check that this version reports what version 1 reported, then remove the version 1 files
-
-options:
-  --repo <dir>
-      the folder that holds disciplines.json, usually the repository root; defaults to the current folder
-  --help, -h
-      print this help
-
-exit codes:
-  0  the repository was upgraded, or held nothing to upgrade
-  1  the upgrade was refused; it changed nothing, or named each file it could not put back
-  2  a load failure: an input could not be loaded, or Hone failed unexpectedly
-  3  this version is in place, but some version 1 files could not be removed; delete the files printed, then commit
-`;
-
-describe("runHelpText for migration commands", () => {
-  it("gives the upgrade command its usage, its one option and its four exit codes", () => {
-    const help = runHelpText({ topic: "upgrade" });
-
-    expect(help).toBe(UPGRADE_HELP);
-  });
-
-  it("gives the split-records command its usage, what it does, its one option and its exit codes", () => {
     const help = runHelpText({ topic: "split-records" });
 
-    expect(help).toBe(SPLIT_RECORDS_HELP);
+    expect(help).toBe(expected);
   });
 });

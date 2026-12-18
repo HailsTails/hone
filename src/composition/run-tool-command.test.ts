@@ -43,16 +43,6 @@ const runSubcommand = (request: {
     remedyInvocation: "installed-hone",
   });
 
-const runSubcommandInDirectory = (request: {
-  readonly installed: ToolPorts;
-  readonly subcommand: Subcommand;
-  readonly command: VersionOneCommandRequest;
-  readonly directory: DirectoryPort;
-}): Promise<void> =>
-  createToolSubcommands({ ...request.installed, ...request.command, directory: request.directory })[
-    request.subcommand
-  ]({ ...request.command, remedyInvocation: "installed-hone" });
-
 const ENTRY_URL = "file:///install/src/hone.ts";
 
 const createCommandRequest = (request: {
@@ -204,8 +194,9 @@ describe("createToolCommand", () => {
     });
 
     await dispatchedOver({ subcommands, command: request });
+    const calls = vi.mocked(subcommands.check).mock.calls;
 
-    expect(vi.mocked(subcommands.check).mock.calls).toEqual([
+    expect(calls).toEqual([
       [
         {
           ...request,
@@ -253,9 +244,10 @@ describe("createToolCommand", () => {
     });
 
     await dispatchedOver({ subcommands, command: request });
+    const calls = vi.mocked(subcommands.project).mock.calls;
 
     expect(subcommands.check).not.toHaveBeenCalled();
-    expect(vi.mocked(subcommands.project).mock.calls).toEqual([
+    expect(calls).toEqual([
       [
         {
           ...request,
@@ -277,10 +269,11 @@ describe("createToolCommand", () => {
     });
 
     await dispatchedOver({ subcommands, command: request });
+    const calls = vi.mocked(subcommands["record-debt"]).mock.calls;
 
     expect(subcommands.check).not.toHaveBeenCalled();
     expect(subcommands.project).not.toHaveBeenCalled();
-    expect(vi.mocked(subcommands["record-debt"]).mock.calls).toEqual([
+    expect(calls).toEqual([
       [
         {
           ...request,
@@ -304,11 +297,12 @@ describe("createToolCommand", () => {
     });
 
     await dispatchedOver({ subcommands, command: request });
+    const calls = vi.mocked(subcommands["prune-debt"]).mock.calls;
 
     expect(subcommands.check).not.toHaveBeenCalled();
     expect(subcommands.project).not.toHaveBeenCalled();
     expect(subcommands["record-debt"]).not.toHaveBeenCalled();
-    expect(vi.mocked(subcommands["prune-debt"]).mock.calls).toEqual([
+    expect(calls).toEqual([
       [
         {
           ...request,
@@ -478,8 +472,6 @@ describe("createToolCommand printing help", () => {
   });
 });
 
-const PACKAGE_PATH = "/install/package.json";
-
 const versionRequest = (request: {
   readonly process: ProcessPort;
   readonly read: ReturnType<FileTextPort["read"]>;
@@ -526,7 +518,7 @@ describe("createToolCommand printing the version", () => {
         process: processPort,
         read: {
           outcome: "failed",
-          error: { kind: "unreadable", path: PACKAGE_PATH, detail: "EACCES" },
+          error: { kind: "unreadable", path: "/install/package.json", detail: "EACCES" },
         },
       }),
     });
@@ -661,27 +653,26 @@ describe("TOOL_SUBCOMMANDS authorise, which has no version 1 form", () => {
   );
 });
 
-const CONFIG_ABSENT_LINE =
-  "load failure: config-absent /repo holds no hone.config.json; give the folder that holds it, usually the repository root\n";
-
-const VERSION_ONE_NAMES_READ = {
-  outcome: "ok",
-  value: '{ "version": 1, "clauses": [], "recordKinds": {} }',
-} as const;
-
-const AUTHORISED_LOCATION_KIND_PAGE_READ = {
-  outcome: "ok",
-  value: "# Authorised location\n",
-} as const;
-
-const AUTHORISED_LOCATION_KIND_FACTS_READ = {
-  outcome: "ok",
-  value: '{ "phrase": "an authorised location" }\n',
-} as const;
-
-const DEBT_KIND_PAGE_READ = { outcome: "ok", value: "# Debt\n" } as const;
-
-const DEBT_KIND_FACTS_READ = { outcome: "ok", value: '{ "phrase": "debt" }\n' } as const;
+function createRecordKindsDirectory(): DirectoryPort {
+  return {
+    list: vi
+      .fn<DirectoryPort["list"]>()
+      .mockReturnValueOnce({
+        outcome: "ok",
+        value: [{ name: "record-kinds", kind: "directory" }],
+      })
+      .mockReturnValueOnce({
+        outcome: "ok",
+        value: [
+          { name: "authorised-location.json", kind: "file" },
+          { name: "authorised-location.md", kind: "file" },
+          { name: "debt.json", kind: "file" },
+          { name: "debt.md", kind: "file" },
+        ],
+      }),
+    create: vi.fn<DirectoryPort["create"]>(),
+  };
+}
 
 describe("TOOL_SUBCOMMANDS on a folder holding neither settings file", () => {
   it.each([
@@ -711,43 +702,40 @@ describe("TOOL_SUBCOMMANDS on a folder holding neither settings file", () => {
             .mockReturnValue("absent"),
           read: vi
             .fn<FileTextPort["read"]>()
-            .mockReturnValueOnce(VERSION_ONE_NAMES_READ)
-            .mockReturnValueOnce(AUTHORISED_LOCATION_KIND_PAGE_READ)
-            .mockReturnValueOnce(AUTHORISED_LOCATION_KIND_FACTS_READ)
-            .mockReturnValueOnce(DEBT_KIND_PAGE_READ)
-            .mockReturnValueOnce(DEBT_KIND_FACTS_READ),
+            .mockReturnValueOnce({
+              outcome: "ok",
+              value: '{ "version": 1, "clauses": [], "recordKinds": {} }',
+            })
+            .mockReturnValueOnce({
+              outcome: "ok",
+              value: "# Authorised location\n",
+            })
+            .mockReturnValueOnce({
+              outcome: "ok",
+              value: '{ "phrase": "an authorised location" }\n',
+            })
+            .mockReturnValueOnce({ outcome: "ok", value: "# Debt\n" })
+            .mockReturnValueOnce({ outcome: "ok", value: '{ "phrase": "debt" }\n' }),
         },
       });
-      const directory: DirectoryPort = {
-        list: vi
-          .fn<DirectoryPort["list"]>()
-          .mockReturnValueOnce({
-            outcome: "ok",
-            value: [{ name: "record-kinds", kind: "directory" }],
-          })
-          .mockReturnValueOnce({
-            outcome: "ok",
-            value: [
-              { name: "authorised-location.json", kind: "file" },
-              { name: "authorised-location.md", kind: "file" },
-              { name: "debt.json", kind: "file" },
-              { name: "debt.md", kind: "file" },
-            ],
-          }),
-        create: vi.fn<DirectoryPort["create"]>(),
-      };
+      const directory = createRecordKindsDirectory();
 
-      await runSubcommandInDirectory({
-        installed: INSTALLED_PORTS.value,
+      await runSubcommand({
+        installed: { ...INSTALLED_PORTS.value, directory },
         subcommand,
         command,
-        directory,
       });
 
       const output = outputOf({ process: processPort });
 
       expect(output).toEqual({
-        writes: [[{ text: CONFIG_ABSENT_LINE }]],
+        writes: [
+          [
+            {
+              text: "load failure: config-absent /repo holds no hone.config.json; give the folder that holds it, usually the repository root\n",
+            },
+          ],
+        ],
         exits: [[{ code: 2 }]],
       });
     },

@@ -403,18 +403,8 @@
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/composition/composed-command.test.ts",
-      "findings": 5
-    },
-    {
-      "answers": "call-inside-an-assertion#test-body",
       "file": "src/composition/engines-measurement.test.ts",
       "findings": 1
-    },
-    {
-      "answers": "call-inside-an-assertion#test-body",
-      "file": "src/composition/run-tool-command.test.ts",
-      "findings": 4
     },
     {
       "answers": "call-inside-an-assertion#test-body",

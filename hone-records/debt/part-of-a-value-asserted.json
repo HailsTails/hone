@@ -128,16 +128,6 @@
     },
     {
       "answers": "part-of-a-value-asserted#test-body",
-      "file": "src/infrastructure/command-line/arguments/command-arguments.test.ts",
-      "findings": 1
-    },
-    {
-      "answers": "part-of-a-value-asserted#test-body",
-      "file": "src/infrastructure/command-line/arguments/command-line.test.ts",
-      "findings": 7
-    },
-    {
-      "answers": "part-of-a-value-asserted#test-body",
       "file": "src/infrastructure/command-line/installation/installed-version.test.ts",
       "findings": 1
     },
