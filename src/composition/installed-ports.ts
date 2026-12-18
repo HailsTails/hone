@@ -1,3 +1,4 @@
+import type { RepoPath } from "../domain/repository/repo-path-types.ts";
 import { shownPathOfRepository } from "../infrastructure/command-line/installation/shown-path.ts";
 import { createBoundCatalogueOf } from "../infrastructure/content-files/symptom-catalogues/bound-catalogue.ts";
 import { createVersionOneAwareRecordsSource } from "../infrastructure/discipline-exceptions-folder/base-standing-records-source.ts";
@@ -37,8 +38,10 @@ export type NodePorts = Pick<
   | "entryKind"
 > & { readonly measurementExecution: ExecutionPort<"passed-through", "opened"> };
 
-export const createToolPorts = (node: NodePorts & ToolPaths): ToolPorts => {
-  const { measurementExecution, ...host } = node;
+export const createToolPorts = (
+  node: NodePorts & ToolPaths & { readonly settingsFile: RepoPath },
+): ToolPorts => {
+  const { measurementExecution, settingsFile, ...host } = node;
   const { recordsFolder, versionOneSettingsFile } = node;
   const exceptionRepositories = createExceptionRepositories({
     fileText: node.fileText,
@@ -56,8 +59,9 @@ export const createToolPorts = (node: NodePorts & ToolPaths): ToolPorts => {
     selectionRepositoryOf: (request) =>
       createDiskSelectionRepository({ ...request, selectionFile: versionOneSettingsFile }),
     shownPathOfRepository,
-    stagesOver: createVersionTwoStages,
+    stagesOver: (request) => createVersionTwoStages({ ...request, settingsFile }),
     childMeasuredStagesOver: createChildMeasuredStagesOver({
+      settingsFile,
       createEngines: (locations) =>
         createChildEnginesStage({ ...locations, execution: measurementExecution }),
     }),

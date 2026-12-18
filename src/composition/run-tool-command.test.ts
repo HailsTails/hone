@@ -11,6 +11,9 @@ import type { ExceptionEntryParser } from "../application/ports/records/exceptio
 import type { ExceptionRepositoryOf } from "../application/ports/records/exception-repository.ts";
 import type { SelectionRepositoryOf } from "../application/ports/selection/selection-repository.ts";
 import type { VersionOneCommandRequest } from "../application/ports/version-one-command-request.ts";
+import { createAbsoluteRoot } from "../domain/repository/absolute-path.ts";
+import { createCommit } from "../domain/repository/commit.ts";
+import { everyOk } from "../domain/settings/every-ok.ts";
 import type {
   HelpTopic,
   Subcommand,
@@ -831,6 +834,41 @@ describe("INSTALLED_PORTS", () => {
       versionOneSettingsFile: "disciplines.json",
       exceptionsFile: "discipline-exceptions.json",
       exceptionsFolder: "discipline-exceptions",
+    });
+  });
+
+  it("reads whether the base holds hone.config.json through the stages it binds", () => {
+    assert(INSTALLED_PORTS.outcome === "ok");
+    const roots = everyOk({ entries: ["/repo", "/install"] as const, resolve: createAbsoluteRoot });
+    assert(roots.outcome === "ok");
+    const [repoRoot, installRoot] = roots.value;
+    const commit = createCommit("ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e");
+    assert(commit.outcome === "ok");
+    const textInBase = vi
+      .fn<GitPort["textInBase"]>()
+      .mockReturnValue({ outcome: "ok", value: { presence: "absent-from-base" } });
+    const git = { ...INSTALLED_PORTS.value.git, textInBase };
+    const stages = INSTALLED_PORTS.value.stagesOver({
+      ports: { ...INSTALLED_PORTS.value, git },
+      locations: { repoRoot, installRoot, moduleExtension: ".ts" },
+    });
+    const reads = stages.reads({
+      base: { measured: "yes", commit: commit.value, provenance: "in-history" },
+    });
+
+    const comparability = reads.comparability();
+
+    expect({ comparability, asked: textInBase.mock.calls }).toEqual({
+      comparability: { comparable: "no", touched: { measured: "later-change" } },
+      asked: [
+        [
+          {
+            repoRoot: "/repo",
+            commit: "ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e",
+            file: "hone.config.json",
+          },
+        ],
+      ],
     });
   });
 });
