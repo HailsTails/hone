@@ -89,7 +89,7 @@ import {
   type ProjectionRequest,
   type QueriedFiles,
 } from "../native-exceptions/checks-queried-files.ts";
-import { trackedNamedExceptionsOf } from "../native-exceptions/checks-tracked-exceptions.ts";
+import { readTrackedNamedExceptions } from "../native-exceptions/checks-tracked-exceptions.ts";
 import type { ProjectionMiss } from "../native-exceptions/projection-miss.ts";
 import { scriptOptionJudge } from "../native-exceptions/script-option-effect.ts";
 import {
@@ -838,7 +838,7 @@ const readTrackedExceptions = (
 ): Promise<Outcome<LintFindings["nativeExceptions"]>> => {
   const { run, ports } = request;
   const repository = ports.repositoryAt({ repoRoot: run.repoRoot });
-  return trackedNamedExceptionsOf({
+  return readTrackedNamedExceptions({
     packageScriptsAt: repository.packageScriptsAt,
     suppressionsAt: repository.suppressionsAt,
     trackedPaths: run.trackedPaths,
