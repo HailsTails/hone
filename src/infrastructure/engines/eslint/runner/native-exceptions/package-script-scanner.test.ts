@@ -49,14 +49,23 @@ describe("the ordinary script forms", () => {
   });
 
   it.each([
-    { script: "eslint_d --no-config-lookup .", command: "eslint_d" },
-    { script: "eslint.cmd --no-config-lookup .", command: "eslint.cmd" },
+    { script: "eslint_d --no-config-lookup .", command: "eslint_d", option: "--no-config-lookup" },
+    {
+      script: "eslint.cmd --no-config-lookup .",
+      command: "eslint.cmd",
+      option: "--no-config-lookup",
+    },
     {
       script: "node_modules\\.bin\\eslint --no-config-lookup .",
       command: "node_modules\\.bin\\eslint",
+      option: "--no-config-lookup",
     },
-    { script: 'sh -c "eslint --rule hone/no-class-authoring:off"', command: "eslint" },
-  ])("reports the option in $script", ({ script, command }) => {
+    {
+      script: 'sh -c "eslint --rule hone/no-class-authoring:off"',
+      command: "eslint",
+      option: "--rule hone/no-class-authoring:off",
+    },
+  ])("reports the option in $script", ({ script, command, option }) => {
     const classSyntax = createClauseAddress("CD-14#class-syntax");
     assert(classSyntax.outcome === "ok");
     const classrule = createClassrule({ classSyntax: classSyntax.value });
@@ -69,9 +78,29 @@ describe("the ordinary script forms", () => {
       selectedRules: [classrule],
     });
 
-    expect(scanned).toMatchObject({
+    expect(scanned).toEqual({
       outcome: "ok",
-      value: { scriptOptions: [{ command }], unreadableScripts: [] },
+      value: {
+        scriptOptions: [
+          {
+            command,
+            effect: WEAKENS,
+            exceptions: [
+              {
+                clause: classSyntax.value,
+                kind: "command-line-option",
+                location: rootPackageJson.value,
+                option,
+                script: "lint",
+              },
+            ],
+            location: rootPackageJson.value,
+            settlement: { kind: "settled" },
+          },
+        ],
+        suppressionsLocations: [],
+        unreadableScripts: [],
+      },
     });
   });
 
@@ -91,13 +120,32 @@ describe("the ordinary script forms", () => {
       selectedRules: [classrule],
     });
 
-    expect(scanned).toMatchObject({
+    expect(scanned).toEqual({
       outcome: "ok",
-      value: { scriptOptions: [], unreadableScripts: [{ command: "eslint", form }] },
+      value: {
+        scriptOptions: [],
+        suppressionsLocations: [],
+        unreadableScripts: [
+          {
+            command: "eslint",
+            exceptions: [
+              {
+                clause: classSyntax.value,
+                kind: "command-line-option",
+                location: rootPackageJson.value,
+                option: script,
+                script: "lint",
+              },
+            ],
+            form,
+          },
+        ],
+      },
     });
   });
 
   it("reports a nested ESLint command when an outer sibling makes the script unreadable", () => {
+    const script = `sh -c 'eslint --ignore-pattern harmless.ts .'; echo "$(printf ok)"`;
     const classSyntax = createClauseAddress("CD-14#class-syntax");
     assert(classSyntax.outcome === "ok");
     const classrule = createClassrule({ classSyntax: classSyntax.value });
@@ -106,20 +154,36 @@ describe("the ordinary script forms", () => {
 
     const scanned = scannedPackageScripts({
       path: rootPackageJson.value,
-      scripts: { lint: `sh -c 'eslint --ignore-pattern harmless.ts .'; echo "$(printf ok)"` },
+      scripts: { lint: script },
       selectedRules: [classrule],
     });
 
-    expect(scanned).toMatchObject({
+    expect(scanned).toEqual({
       outcome: "ok",
       value: {
         scriptOptions: [],
-        unreadableScripts: [{ command: "eslint", form: "command-substitution" }],
+        suppressionsLocations: [],
+        unreadableScripts: [
+          {
+            command: "eslint",
+            exceptions: [
+              {
+                clause: classSyntax.value,
+                kind: "command-line-option",
+                location: rootPackageJson.value,
+                option: script,
+                script: "lint",
+              },
+            ],
+            form: "command-substitution",
+          },
+        ],
       },
     });
   });
 
   it("keeps a readable ESLint command beside an unsupported nested script", () => {
+    const script = "sh -c 'echo $(printf eslint)'; eslint --ignore-pattern harmless.ts .";
     const classSyntax = createClauseAddress("CD-14#class-syntax");
     assert(classSyntax.outcome === "ok");
     const classrule = createClassrule({ classSyntax: classSyntax.value });
@@ -128,17 +192,52 @@ describe("the ordinary script forms", () => {
 
     const scanned = scannedPackageScripts({
       path: rootPackageJson.value,
-      scripts: { lint: "sh -c 'echo $(printf eslint)'; eslint --ignore-pattern harmless.ts ." },
+      scripts: { lint: script },
       selectedRules: [classrule],
     });
 
-    expect(scanned).toMatchObject({
+    expect(scanned).toEqual({
       outcome: "ok",
       value: {
         scriptOptions: [
-          { command: "eslint", exceptions: [{ option: "--ignore-pattern harmless.ts" }] },
+          {
+            command: "eslint",
+            effect: { kind: "ignores-pattern", pattern: "harmless.ts" },
+            exceptions: [
+              {
+                clause: classSyntax.value,
+                kind: "command-line-option",
+                location: rootPackageJson.value,
+                option: "--ignore-pattern harmless.ts",
+                script: "lint",
+              },
+            ],
+            location: rootPackageJson.value,
+            settlement: {
+              kind: "not-plain",
+              reason: {
+                kind: "after-another-command",
+                invocation: "eslint --ignore-pattern harmless.ts .",
+              },
+            },
+          },
         ],
-        unreadableScripts: [{ command: "eslint", form: "command-substitution" }],
+        suppressionsLocations: [],
+        unreadableScripts: [
+          {
+            command: "eslint",
+            exceptions: [
+              {
+                clause: classSyntax.value,
+                kind: "command-line-option",
+                location: rootPackageJson.value,
+                option: script,
+                script: "lint",
+              },
+            ],
+            form: "command-substitution",
+          },
+        ],
       },
     });
   });
@@ -396,96 +495,245 @@ const wrappedBy = (wrapper: string): Settlement => ({
 });
 
 describe("scanPackageJson, whether the script's own folder settles an option's effect", () => {
-  it.each<{ readonly script: string; readonly settlement: Settlement }>([
-    { script: "eslint --ignore-pattern 'legacy/**' .", settlement: SETTLED },
-    { script: "eslint -c eslint.config.mjs src", settlement: SETTLED },
-    { script: "pnpm exec eslint --ignore-pattern 'legacy/**' src", settlement: SETTLED },
-    { script: "pnpm exec eslint -c eslint.config.mjs .", settlement: SETTLED },
-    { script: "npx eslint --ignore-pattern dist --cache .", settlement: SETTLED },
-    { script: "yarn eslint -c eslint.config.mjs .", settlement: SETTLED },
-    { script: "npm exec -- eslint -c eslint.config.mjs .", settlement: SETTLED },
-    { script: "TIMING=1 eslint -c eslint.config.mjs .", settlement: SETTLED },
+  it.each<{
+    readonly script: string;
+    readonly settlement: Settlement;
+    readonly effect: OptionEffect;
+    readonly option: string;
+  }>([
+    {
+      script: "eslint --ignore-pattern 'legacy/**' .",
+      settlement: SETTLED,
+      effect: { kind: "ignores-pattern", pattern: "legacy/**" },
+      option: "--ignore-pattern legacy/**",
+    },
+    {
+      script: "eslint -c eslint.config.mjs src",
+      settlement: SETTLED,
+      effect: { kind: "names-config", config: "eslint.config.mjs" },
+      option: "-c eslint.config.mjs",
+    },
+    {
+      script: "pnpm exec eslint --ignore-pattern 'legacy/**' src",
+      settlement: SETTLED,
+      effect: { kind: "ignores-pattern", pattern: "legacy/**" },
+      option: "--ignore-pattern legacy/**",
+    },
+    {
+      script: "pnpm exec eslint -c eslint.config.mjs .",
+      settlement: SETTLED,
+      effect: { kind: "names-config", config: "eslint.config.mjs" },
+      option: "-c eslint.config.mjs",
+    },
+    {
+      script: "npx eslint --ignore-pattern dist --cache .",
+      settlement: SETTLED,
+      effect: { kind: "ignores-pattern", pattern: "dist" },
+      option: "--ignore-pattern dist",
+    },
+    {
+      script: "yarn eslint -c eslint.config.mjs .",
+      settlement: SETTLED,
+      effect: { kind: "names-config", config: "eslint.config.mjs" },
+      option: "-c eslint.config.mjs",
+    },
+    {
+      script: "npm exec -- eslint -c eslint.config.mjs .",
+      settlement: SETTLED,
+      effect: { kind: "names-config", config: "eslint.config.mjs" },
+      option: "-c eslint.config.mjs",
+    },
+    {
+      script: "TIMING=1 eslint -c eslint.config.mjs .",
+      settlement: SETTLED,
+      effect: { kind: "names-config", config: "eslint.config.mjs" },
+      option: "-c eslint.config.mjs",
+    },
     {
       script: "cross-env NODE_OPTIONS=--max-old-space-size=4096 eslint --ignore-pattern dist .",
       settlement: SETTLED,
+      effect: { kind: "ignores-pattern", pattern: "dist" },
+      option: "--ignore-pattern dist",
     },
     {
       script: "pnpm exec cross-env TIMING=1 NODE_ENV=ci eslint -c eslint.config.mjs .",
       settlement: SETTLED,
+      effect: { kind: "names-config", config: "eslint.config.mjs" },
+      option: "-c eslint.config.mjs",
     },
     {
       script: "tsc && eslint -c eslint.config.mjs .",
       settlement: afterAnotherCommand("eslint -c eslint.config.mjs ."),
+      effect: { kind: "names-config", config: "eslint.config.mjs" },
+      option: "-c eslint.config.mjs",
     },
     {
       script: "tsc && TIMING=1 eslint -c eslint.config.mjs .",
       settlement: afterAnotherCommand("TIMING=1 eslint -c eslint.config.mjs ."),
+      effect: { kind: "names-config", config: "eslint.config.mjs" },
+      option: "-c eslint.config.mjs",
     },
     {
       script: "cd src && eslint --ignore-pattern 'legacy/**' .",
       settlement: afterAnotherCommand("eslint --ignore-pattern 'legacy/**' ."),
+      effect: { kind: "ignores-pattern", pattern: "legacy/**" },
+      option: "--ignore-pattern legacy/**",
     },
     {
       script: "(cd src && eslint --ignore-pattern 'legacy/**' .)",
-      settlement: afterAnotherCommand("eslint --ignore-pattern 'legacy/**' '.)'"),
+      settlement: afterAnotherCommand("eslint --ignore-pattern 'legacy/**' ."),
+      effect: { kind: "ignores-pattern", pattern: "legacy/**" },
+      option: "--ignore-pattern legacy/**",
     },
     {
       script: "pushd src; eslint --ignore-pattern 'legacy/**' .",
       settlement: afterAnotherCommand("eslint --ignore-pattern 'legacy/**' ."),
+      effect: { kind: "ignores-pattern", pattern: "legacy/**" },
+      option: "--ignore-pattern legacy/**",
     },
-    { script: "npx -y eslint --ignore-pattern dist .", settlement: wrappedBy("-y") },
+    {
+      script: "npx -y eslint --ignore-pattern dist .",
+      settlement: wrappedBy("-y"),
+      effect: { kind: "ignores-pattern", pattern: "dist" },
+      option: "--ignore-pattern dist",
+    },
     {
       script: "env --chdir=src eslint --ignore-pattern 'legacy/**' .",
       settlement: wrappedBy("env"),
+      effect: { kind: "ignores-pattern", pattern: "legacy/**" },
+      option: "--ignore-pattern legacy/**",
     },
-    { script: "ROOT=$PWD eslint -c eslint.config.mjs .", settlement: wrappedBy("ROOT=$PWD") },
+    {
+      script: "ROOT=$PWD eslint -c eslint.config.mjs .",
+      settlement: wrappedBy("ROOT=$PWD"),
+      effect: { kind: "names-config", config: "eslint.config.mjs" },
+      option: "-c eslint.config.mjs",
+    },
     {
       script: "pnpm -C src exec eslint --ignore-pattern 'legacy/**' .",
       settlement: wrappedBy("-C"),
+      effect: { kind: "ignores-pattern", pattern: "legacy/**" },
+      option: "--ignore-pattern legacy/**",
     },
     {
       script: "npm --prefix=src exec eslint --ignore-pattern 'legacy/**' .",
       settlement: wrappedBy("--prefix=src"),
+      effect: { kind: "ignores-pattern", pattern: "legacy/**" },
+      option: "--ignore-pattern legacy/**",
     },
     {
       script: "pnpm --filter web exec eslint --ignore-pattern 'legacy/**' .",
       settlement: wrappedBy("--filter"),
+      effect: { kind: "ignores-pattern", pattern: "legacy/**" },
+      option: "--ignore-pattern legacy/**",
     },
     {
       script: "cross-env NODE_ENV=$MODE eslint -c eslint.config.mjs .",
       settlement: wrappedBy("NODE_ENV=$MODE"),
+      effect: { kind: "names-config", config: "eslint.config.mjs" },
+      option: "-c eslint.config.mjs",
     },
     {
       script: "cross-env pnpm exec eslint -c eslint.config.mjs .",
       settlement: wrappedBy("cross-env"),
+      effect: { kind: "names-config", config: "eslint.config.mjs" },
+      option: "-c eslint.config.mjs",
     },
-    { script: "tsc && env eslint -c eslint.config.mjs .", settlement: wrappedBy("env") },
-    { script: 'eslint --ignore-pattern "$LEGACY" .', settlement: UNRESOLVED },
-    { script: "eslint --ignore-pattern `cat legacy.txt` .", settlement: UNRESOLVED },
-    { script: "eslint --ignore-pattern '$LEGACY' .", settlement: UNRESOLVED },
-    { script: "eslint --ignore-pattern legacy/** .", settlement: UNRESOLVED },
-    { script: "eslint --ignore-pattern 'legacy/**' ..", settlement: UNRESOLVED },
-    { script: "eslint --ignore-pattern '../legacy/**' .", settlement: UNRESOLVED },
-    { script: "eslint --ignore-pattern 'legacy/**' /repo/src", settlement: UNRESOLVED },
-    { script: "eslint --ignore-pattern 'legacy/**' ~/src", settlement: UNRESOLVED },
-  ])("marks the option in $script as $settlement.kind", ({ script, settlement }) => {
-    const classSyntax = createClauseAddress("CD-14#class-syntax");
-    assert(classSyntax.outcome === "ok");
-    const classrule = createClassrule({ classSyntax: classSyntax.value });
-    const rootPackageJson = createRepoPath(ROOT_PACKAGE_JSON);
-    assert(rootPackageJson.outcome === "ok");
+    {
+      script: "tsc && env eslint -c eslint.config.mjs .",
+      settlement: wrappedBy("env"),
+      effect: { kind: "names-config", config: "eslint.config.mjs" },
+      option: "-c eslint.config.mjs",
+    },
+    {
+      script: 'eslint --ignore-pattern "$LEGACY" .',
+      settlement: UNRESOLVED,
+      effect: { kind: "ignores-pattern", pattern: "$LEGACY" },
+      option: "--ignore-pattern $LEGACY",
+    },
+    {
+      script: "eslint --ignore-pattern `cat legacy.txt` .",
+      settlement: UNRESOLVED,
+      effect: { kind: "ignores-pattern", pattern: "`cat" },
+      option: "--ignore-pattern `cat",
+    },
+    {
+      script: "eslint --ignore-pattern '$LEGACY' .",
+      settlement: UNRESOLVED,
+      effect: { kind: "ignores-pattern", pattern: "$LEGACY" },
+      option: "--ignore-pattern $LEGACY",
+    },
+    {
+      script: "eslint --ignore-pattern legacy/** .",
+      settlement: UNRESOLVED,
+      effect: { kind: "ignores-pattern", pattern: "legacy/**" },
+      option: "--ignore-pattern legacy/**",
+    },
+    {
+      script: "eslint --ignore-pattern 'legacy/**' ..",
+      settlement: UNRESOLVED,
+      effect: { kind: "ignores-pattern", pattern: "legacy/**" },
+      option: "--ignore-pattern legacy/**",
+    },
+    {
+      script: "eslint --ignore-pattern '../legacy/**' .",
+      settlement: UNRESOLVED,
+      effect: { kind: "ignores-pattern", pattern: "../legacy/**" },
+      option: "--ignore-pattern ../legacy/**",
+    },
+    {
+      script: "eslint --ignore-pattern 'legacy/**' /repo/src",
+      settlement: UNRESOLVED,
+      effect: { kind: "ignores-pattern", pattern: "legacy/**" },
+      option: "--ignore-pattern legacy/**",
+    },
+    {
+      script: "eslint --ignore-pattern 'legacy/**' ~/src",
+      settlement: UNRESOLVED,
+      effect: { kind: "ignores-pattern", pattern: "legacy/**" },
+      option: "--ignore-pattern legacy/**",
+    },
+  ])(
+    "marks the option in $script as $settlement.kind",
+    ({ script, settlement, effect, option }) => {
+      const classSyntax = createClauseAddress("CD-14#class-syntax");
+      assert(classSyntax.outcome === "ok");
+      const classrule = createClassrule({ classSyntax: classSyntax.value });
+      const rootPackageJson = createRepoPath(ROOT_PACKAGE_JSON);
+      assert(rootPackageJson.outcome === "ok");
 
-    const scanned = scannedPackageScripts({
-      path: rootPackageJson.value,
-      scripts: { lint: script },
-      selectedRules: [classrule],
-    });
+      const scanned = scannedPackageScripts({
+        path: rootPackageJson.value,
+        scripts: { lint: script },
+        selectedRules: [classrule],
+      });
 
-    expect(scanned).toMatchObject({
-      outcome: "ok",
-      value: { scriptOptions: [{ settlement }] },
-    });
-  });
+      expect(scanned).toEqual({
+        outcome: "ok",
+        value: {
+          scriptOptions: [
+            {
+              command: "eslint",
+              effect,
+              exceptions: [
+                {
+                  clause: classSyntax.value,
+                  kind: "command-line-option",
+                  location: rootPackageJson.value,
+                  option: option,
+                  script: "lint",
+                },
+              ],
+              location: rootPackageJson.value,
+              settlement,
+            },
+          ],
+          suppressionsLocations: [],
+          unreadableScripts: [],
+        },
+      });
+    },
+  );
 });
 
 describe("scanPackageJson", () => {
@@ -502,9 +750,9 @@ describe("scanPackageJson", () => {
       selectedRules: [classrule],
     });
 
-    expect(scanned).toMatchObject({
+    expect(scanned).toEqual({
       outcome: "failed",
-      error: { kind: "tool-failed" },
+      error: { kind: "tool-failed", detail: expect.any(String) },
     });
   });
 
@@ -617,10 +865,26 @@ describe("scanPackageJson", () => {
       selectedRules: [classrule],
     });
 
-    expect(scanned).toMatchObject({
+    expect(scanned).toEqual({
       outcome: "ok",
       value: {
-        scriptOptions: [{ effect: WEAKENS, command: "eslint" }],
+        scriptOptions: [
+          {
+            command: "eslint",
+            effect: WEAKENS,
+            exceptions: [
+              {
+                clause: classSyntax.value,
+                kind: "command-line-option",
+                location: rootPackageJson.value,
+                option: "--suppress-all",
+                script: "lint",
+              },
+            ],
+            location: rootPackageJson.value,
+            settlement: { kind: "settled" },
+          },
+        ],
         suppressionsLocations: [],
         unreadableScripts: [],
       },
@@ -819,12 +1083,15 @@ describe("scannedScriptsFor", () => {
       ],
     });
 
-    expect(scannedScriptsForOutcome).toMatchObject({
+    expect(scannedScriptsForOutcome).toEqual({
       outcome: "ok",
       value: {
         scriptOptions: [
           {
+            command: "eslint",
+            effect: WEAKENS,
             location: "package.json",
+            settlement: { kind: "settled" },
             exceptions: [
               {
                 kind: "command-line-option",
