@@ -1,5 +1,4 @@
 import type { ShownPathOf } from "../../application/ports/installation/shown-path-of.ts";
-import type { SymptomCatalogue } from "../../domain/language-layer/symptom-catalogue.ts";
 import type { DebtComparisonIssue } from "../../domain/records/answering/debt-comparison.ts";
 import {
   countFindingsByCheck,
@@ -50,7 +49,6 @@ import { mapSymptomToLine } from "./symptoms/symptom-lines.ts";
 
 export type RunReportRequest = PruneCommand & {
   readonly report: RunReport;
-  readonly catalogue: SymptomCatalogue;
   readonly content: NotedContent;
   readonly engines: NotedEngines;
   readonly showPage: ShownPathOf;

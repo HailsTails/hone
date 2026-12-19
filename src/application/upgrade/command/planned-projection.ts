@@ -16,7 +16,7 @@ import type { CommandRequest } from "../../ports/command-request.ts";
 import type { NamedEnginePort } from "../../ports/engine/engine-port.ts";
 import type { DirectoryPort } from "../../ports/file-system/directory-port.ts";
 import { moduleExtensionOf } from "../../ports/host/module-extension.ts";
-import type { RecordsReader } from "../../ports/records/records-reader.ts";
+import type { RecordsContent, RecordsReader } from "../../ports/records/records-reader.ts";
 import type { CheckPieceSourceOf, SettingsSourcesOf } from "../../ports/settings-sources.ts";
 import type {
   SettingsFileFormat,
@@ -29,7 +29,6 @@ import { mapCataloguesToEngineChecks } from "../../run/engines/engine-checks.ts"
 import { projectNamedEngines } from "../../run/engines/named-engines-run.ts";
 import {
   listRuleSetCatalogues,
-  mapSettingsToCatalogue,
   type NamedSettingsReading,
   readNamedSettingsFile,
 } from "../../run/settings/read-settings.ts";
@@ -78,6 +77,7 @@ const settingsReadingOf = (
     toolRecordKinds: catalogue.recordKinds,
   };
   const read = readNamedSettingsFile({
+    catalogue,
     sources: request.settingsSourcesOf(at),
     readPiece: request.checkPieceSourceOf(at),
     file: settings,
@@ -91,14 +91,14 @@ const settingsReadingOf = (
 const recordsReadingFor = (request: {
   readonly recordsReader: Pick<RecordsReader, "recordsReadingOf">;
   readonly documents: readonly MappedRecordsDocument[];
-  readonly catalogue: SymptomCatalogue;
+  readonly content: RecordsContent;
 }): Result<RecordsReading, ProjectionFailure> => {
   const read = request.recordsReader.recordsReadingOf({
     documents: request.documents.map(({ file, version, records }) => ({
       file,
       document: { version, records },
     })),
-    catalogue: request.catalogue,
+    content: request.content,
     base: BASE_NOT_GIVEN,
   });
   return read.outcome === "failed"
@@ -153,10 +153,6 @@ export const createPlannedProjection =
     if (planned.outcome === "failed") {
       return planned;
     }
-    const effectiveCatalogue = mapSettingsToCatalogue({
-      catalogue: catalogue.value,
-      settings: planned.value,
-    });
     const checks = mapCataloguesToEngineChecks({
       catalogues: listRuleSetCatalogues({ catalogue: catalogue.value, settings: planned.value }),
     });
@@ -166,7 +162,7 @@ export const createPlannedProjection =
     const records = recordsReadingFor({
       recordsReader: context.recordsReader,
       documents,
-      catalogue: effectiveCatalogue,
+      content: planned.value.content,
     });
     if (records.outcome === "failed") {
       return records;

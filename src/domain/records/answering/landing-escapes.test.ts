@@ -4,7 +4,7 @@ import type { CheckAddressText } from "../../language-layer/check-address-text.t
 import { createRepoPath } from "../../repository/repo-path.ts";
 import { createRuleSetName } from "../../rule-set/create-rule-set-name.ts";
 import { everyOk } from "../../settings/every-ok.ts";
-import type { Debt } from "../hone-records/hone-record.ts";
+import type { Debt, Deviation } from "../hone-records/hone-record.ts";
 import { createBaselinedPairs, createLandingPairs } from "./landing-escapes.ts";
 
 const CAST: CheckAddressText = "claimed-type#unlisted-cast-site";
@@ -42,6 +42,33 @@ it("asks for the landing of each one-check debt pair on a changed file, at its p
 
   expect(pairs).toEqual([
     { check: CAST, file: "src/order.ts", landingFile: "src/old-order.ts", ruleSet: "hone" },
+  ]);
+});
+
+it("asks for no landing of a record that is not debt, beside a debt on the same changed file", () => {
+  const paths = everyOk({
+    entries: ["hone-records/debt/claimed-type.json", "src/order.ts"] as const,
+    resolve: createRepoPath,
+  });
+  assert(paths.outcome === "ok");
+  const [ledger, order] = paths.value;
+  const deviation: Deviation = {
+    kind: "deviation",
+    recipe: { ruleSet: "hone", name: "claimed-type" },
+    file: order,
+    reasonFails: "a",
+    evidence: "b",
+    ruleHolds: "c",
+  };
+  const records = [
+    { place: { file: ledger, index: 0 }, record: deviation },
+    { place: { file: ledger, index: 1 }, record: { ...CAST_DEBT, file: order } },
+  ];
+
+  const pairs = createLandingPairs({ records, changed: new Set([order]), renamed: new Map() });
+
+  expect(pairs).toEqual([
+    { check: CAST, file: "src/order.ts", landingFile: "src/order.ts", ruleSet: "hone" },
   ]);
 });
 

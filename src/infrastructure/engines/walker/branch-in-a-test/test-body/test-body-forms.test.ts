@@ -279,6 +279,54 @@ const EXPRESSION_FORMS = [
     edition: "4",
     form: "a-call-passed-to-expect",
   },
+  {
+    name: "a property read of a call passed to expect",
+    source: "expect(schema.safeParse(input).success);",
+    edition: "4",
+    form: "a-call-passed-to-expect",
+  },
+  {
+    name: "a mocked double's calls passed to expect",
+    source: "expect(vi.mocked(port.read).mock.calls);",
+    edition: "4",
+    form: "a-call-passed-to-expect",
+  },
+  {
+    name: "a mocked double's calls inside an object passed to expect",
+    source: "expect({ reads: vi.mocked(port.read).mock.calls });",
+    edition: "4",
+    form: "a-call-passed-to-expect",
+  },
+  {
+    name: "an element of a call's result passed to expect",
+    source: "expect(readRows(table)[0]);",
+    edition: "4",
+    form: "a-call-passed-to-expect",
+  },
+  {
+    name: "a call inside a template passed to expect",
+    source: "expect(`total ${read()}`);",
+    edition: "4",
+    form: "a-call-passed-to-expect",
+  },
+  {
+    name: "a call inside a sum passed to expect",
+    source: "expect(base + read());",
+    edition: "4",
+    form: "a-call-passed-to-expect",
+  },
+  {
+    name: "a call under an angle-bracket type assertion passed to expect",
+    source: "expect(<Total>unit());",
+    edition: "4",
+    form: "a-call-passed-to-expect",
+  },
+  {
+    name: "a call naming a method of an object passed to expect",
+    source: "expect({ [createKey()]() {} });",
+    edition: "4",
+    form: "a-call-passed-to-expect",
+  },
 ];
 
 const PLAIN_EXPRESSIONS = [
@@ -296,6 +344,10 @@ const PLAIN_EXPRESSIONS = [
   { name: "an array of names passed to expect", source: "expect([first, second]);" },
   { name: "an object of names passed to expect", source: "expect({ id, calls: spy.mock.calls });" },
   { name: "a function inside an object passed to expect", source: "expect({ act: () => act() });" },
+  {
+    name: "a function under a property read passed to expect",
+    source: "expect({ act: () => act() }.act);",
+  },
 ];
 
 const CALL_PASSED_TO_EXPECT_REMEDY = {
@@ -331,10 +383,8 @@ describe("testBodyFormOf", () => {
         declarationsOf,
       });
 
-      expect(named).toMatchObject({
-        introducedIn: edition,
-        remedy: { form },
-      });
+      assert.isDefined(named);
+      expect([named.introducedIn, named.remedy.form]).toEqual([edition, form]);
     },
   );
 
@@ -365,10 +415,8 @@ describe("testBodyFormOf", () => {
         declarationsOf,
       });
 
-      expect(named).toMatchObject({
-        introducedIn: edition,
-        remedy: { form },
-      });
+      assert.isDefined(named);
+      expect([named.introducedIn, named.remedy.form]).toEqual([edition, form]);
     },
   );
 
@@ -489,6 +537,12 @@ describe("TEST_BODY_FORMS", () => {
       "building-an-expected-value-from-a-template",
       "a-call-passed-to-expect",
       "logic-inside-a-function-the-test-passes-on",
+      "an-assertion-straight-after-a-step",
+      "arrange-and-act-in-one-paragraph",
+      "a-step-after-the-first-assertion",
+      "a-call-repeated-with-the-same-arguments",
+      "a-partial-object-match",
+      "a-module-constant-one-test-reads",
     ]);
   });
 });
@@ -646,6 +700,48 @@ describe("TEST_BODY_REMEDIES", () => {
       remedy: {
         fix: "A callback with its own logic makes the test depend on a second implementation. Give the collaborator a fixed answer and assert how it was used.",
         form: "logic-inside-a-function-the-test-passes-on",
+      },
+    },
+    {
+      index: 22,
+      remedy: {
+        fix: "The assertion runs straight on from the act, so the reader cannot see where acting stops. Put a blank line before the first assertion.",
+        form: "an-assertion-straight-after-a-step",
+      },
+    },
+    {
+      index: 23,
+      remedy: {
+        fix: "Arrange and act read as one step. Put a blank line between the input the test writes out and the act that uses it.",
+        form: "arrange-and-act-in-one-paragraph",
+      },
+    },
+    {
+      index: 24,
+      remedy: {
+        fix: "A step after an assertion makes the test prove things in turn. Bind every result before the first assertion, or give the later act its own test.",
+        form: "a-step-after-the-first-assertion",
+      },
+    },
+    {
+      index: 25,
+      remedy: {
+        fix: "The test builds a value it already built, so a reader cannot tell whether the two are meant to be one value. Build it once, bind it to a name and pass that name.",
+        form: "a-call-repeated-with-the-same-arguments",
+      },
+    },
+    {
+      index: 26,
+      remedy: {
+        fix: "A partial match passes when the unit gives back more than it should. Assert the whole value with toEqual, binding what only the run knows. For a negated match, assert the whole expected value when it is known, or the forbidden property directly.",
+        form: "a-partial-object-match",
+      },
+    },
+    {
+      index: 27,
+      remedy: {
+        fix: "Only one test reads this module constant, so that test's input sits away from it. Write the value in the test that reads it, and keep module constants for values several tests share.",
+        form: "a-module-constant-one-test-reads",
       },
     },
   ])("gives remedy $index its written-out fix, page and form", ({ index, remedy }) => {

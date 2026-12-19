@@ -25,6 +25,7 @@ import type {
   AnsweredFinding,
   HeldException,
 } from "../../../domain/records/answering/answering.ts";
+import { mapPlacedRecordsToDebtHolding } from "../../../domain/records/hone-records/placed-debt.ts";
 import type {
   CheckEdition,
   CheckForfeiture,
@@ -140,9 +141,10 @@ export const mapAnsweredToLine = (request: {
 }): string => {
   const { finding, by } = request.answered;
   const { check, site } = locateCheckSite({ observation: finding, engines: request.engines });
-  const owedFix = by.some((placed) => placed.record.kind === "debt")
-    ? fixNote({ ...request, check, finding })
-    : "";
+  const owedFix =
+    mapPlacedRecordsToDebtHolding(by) === "holds-debt"
+      ? fixNote({ ...request, check, finding })
+      : "";
   return `${locatedText({ site, finding })}${owedFix}${referencesText({ lead: "answered by", records: by })}`;
 };
 

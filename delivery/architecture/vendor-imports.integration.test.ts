@@ -1,7 +1,7 @@
 import { assert, describe, expect, it } from "vitest";
 
 import { absolutePathSchema } from "../../src/infrastructure/content-files/absolute-path.ts";
-import { installedEslintBoundary } from "../../src/infrastructure/engines/eslint/runner/toolchain/eslint-toolchain.ts";
+import { loadInstalledEslintBoundary } from "../../src/infrastructure/engines/eslint/runner/toolchain/eslint-boundary-load.ts";
 import {
   defaultTypeScriptPeers,
   loadParsePort,
@@ -63,6 +63,18 @@ const KNOWN_FILES = [
   {
     boundary: "ESLint toolchain",
     files: ["src/infrastructure/engines/eslint/runner/toolchain/eslint-toolchain.ts"],
+  },
+  {
+    boundary: "ESLint boundary load",
+    files: ["src/infrastructure/engines/eslint/runner/toolchain/eslint-boundary-load.ts"],
+  },
+  {
+    boundary: "installed reused rules",
+    files: ["src/infrastructure/engines/eslint/runner/toolchain/installed-reused-rules.ts"],
+  },
+  {
+    boundary: "installed ESLint",
+    files: ["src/infrastructure/engines/eslint/runner/toolchain/installed-eslint.ts"],
   },
   {
     boundary: "ESLint instance",
@@ -143,7 +155,7 @@ describe("the declaration hone project writes", () => {
       peers: defaultTypeScriptPeers({ installRoot: repoRoot, installForm: "source" }),
     });
     assert(parse.outcome === "ok", "the typescript line loads from the development install");
-    const installed = await installedEslintBoundary();
+    const installed = await loadInstalledEslintBoundary();
     assert(installed.outcome === "ok", "the installed ESLint has a boundary");
     const readModuleImports = createModuleImportsReader({ parse: parse.value });
 

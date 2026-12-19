@@ -117,6 +117,15 @@
           "form": "building-an-expected-value-from-a-template"
         }
       ]
+    },
+    {
+      "anchor": "a-partial-object-match",
+      "answers": [
+        {
+          "check": "part-of-a-value-asserted#test-body",
+          "form": "a-partial-object-match"
+        }
+      ]
     }
   ]
 }

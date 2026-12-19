@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
 
-import { loadInstalledTypescript } from "../../../../protocol/toolchain/typescript-peer-requirement.ts";
 import { defaultEslintToolchainModules } from "../eslint-toolchain.ts";
 import { eslint9ToolchainModules } from "./eslint-9-engine.ts";
 
@@ -26,11 +25,5 @@ describe("eslint9ToolchainModules", () => {
     const plugin = await eslint9ToolchainModules.typescriptEslintPlugin();
 
     expect(plugin.default.meta.version).toBe("8.58.0");
-  });
-
-  it("loads the installed typescript through the shared typescript loader", () => {
-    const loader = eslint9ToolchainModules.typescript;
-
-    expect(loader).toBe(loadInstalledTypescript);
   });
 });

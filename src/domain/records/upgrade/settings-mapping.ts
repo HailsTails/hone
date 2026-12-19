@@ -1,5 +1,5 @@
 import { checkAddressOf } from "../../language-layer/check-address.ts";
-import { type ClauseChecks, mapClauseToChecks } from "../../language-layer/clause-checks.ts";
+import { mapCheckToBoundEngines } from "../../language-layer/rule-content.ts";
 import type { Check, CheckAddress } from "../../language-layer/symptom-catalogue.ts";
 import type { Result } from "../../result.ts";
 import type { ClauseAddress } from "../../rule-set/clause-address-types.ts";
@@ -20,6 +20,7 @@ import {
   RENAMED_SETTINGS,
   type SettingsFile,
 } from "../../settings/settings-file.ts";
+import { type ClauseChecks, mapClauseToChecks } from "./clause-checks.ts";
 import type { UpgradeDrop, UpgradeRefusal } from "./upgrade-refusal.ts";
 
 export type SettingsMappingRequest = {
@@ -39,15 +40,14 @@ type ClauseListing = {
 };
 
 const mapChoiceToState = (request: {
-  readonly check: CheckAddress;
-  readonly bound: Check["engines"];
+  readonly check: Check;
   readonly choice: ClauseChoice;
 }): Result<CheckState, UpgradeRefusal> => {
   const { choice, check } = request;
   if (choice.state !== "run") {
     return { outcome: "ok", value: { state: choice.state } };
   }
-  const engines = request.bound.filter((engine) => engine.name === choice.mechanism);
+  const engines = mapCheckToBoundEngines({ check, engine: choice.mechanism });
   const [engine, ...others] = engines;
   if (engine === undefined) {
     return {
@@ -97,7 +97,7 @@ const listingOf = (request: {
   }
   const states = checks.map((check) => ({
     check,
-    state: mapChoiceToState({ check, bound: check.engines, choice: request.choice }),
+    state: mapChoiceToState({ check, choice: request.choice }),
   }));
   return {
     clause: request.clause,

@@ -110,7 +110,7 @@ import { type CoreInstall, coreInstallOf } from "../projection/core-install.ts";
 import {
   checksPluginImportOf,
   type ProjectionFailure,
-  projectedNamedChecksOf,
+  createProjectedNamedChecks,
 } from "../projection/projected-checks.ts";
 import {
   type ChecksProjectionOutputs,
@@ -1146,7 +1146,7 @@ const loadPlugins = async (
 const projectedRun = async (request: ProjectedRunRequest): Promise<MeasuredRun> => {
   const { run } = request;
   const checks = run.checks ?? [];
-  const projected = projectedNamedChecksOf({ checks, bindings: run.bindings });
+  const projected = createProjectedNamedChecks({ checks, bindings: run.bindings });
   if (projected.outcome === "failed") {
     return { outcome: "failed", error: projectionFailureOf({ failure: projected.error }) };
   }
@@ -1195,7 +1195,7 @@ const createProjectedFiles = (request: {
   readonly platform: EslintPlatformPorts;
   readonly projectionFiles: EslintProjectionFiles;
 }): Outcome<readonly ProjectionEntry[]> => {
-  const projected = projectedNamedChecksOf({
+  const projected = createProjectedNamedChecks({
     checks: request.run.checks ?? [],
     bindings: request.run.bindings,
   });

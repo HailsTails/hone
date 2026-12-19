@@ -146,7 +146,7 @@ const createTeamFixtures = (request: { readonly acme: TeamRuleSet }) => {
     recordKinds: [AUTHORISED_LOCATION_KIND],
     symptoms: [DATE_USED_DIRECTLY, teamSymptom],
     checks: [CLOCK_SOURCES],
-    clauses: [],
+    reviewOnlyChecks: [],
     namedBans: [],
   };
 

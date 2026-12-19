@@ -1,11 +1,13 @@
-import { describe, expect, it } from "vitest";
+import { assert, describe, expect, it } from "vitest";
 
 import type { Engine } from "../../../../../domain/language-layer/symptom-catalogue.ts";
+import { createRuleSetName } from "../../../../../domain/rule-set/create-rule-set-name.ts";
 import {
   CHECKS_PLUGIN_NAMESPACE,
   checkOfRuleId,
   checkRuleIdOf,
   checkRuleNameOf,
+  createEslintRunChecks,
   eslintRuleIdsOf,
   type PluginCheck,
   mapCheckToEslintRun,
@@ -85,6 +87,30 @@ describe("mapCheckToEslintRun", () => {
     const run = mapCheckToEslintRun({ check: { engines: [{ name: "walker" }] } });
 
     expect(run).toBe("elsewhere");
+  });
+});
+
+describe("createEslintRunChecks", () => {
+  it("holds each check ESLint runs under its qualified address, and no check only the walker runs", () => {
+    const acme = createRuleSetName("acme");
+    assert(acme.outcome === "ok");
+    const acmeLoops: PluginCheck = {
+      name: "loops",
+      symptom: { ruleSet: { name: acme.value }, name: "loop-keyword", title: "Loop keyword" },
+      engines: [ESLINT],
+    };
+
+    const checks = createEslintRunChecks({ checks: [...SETTINGS_CHECKS, acmeLoops] });
+    const hone = checks.get("loop-keyword#loops");
+    const team = checks.get("acme/loop-keyword#loops");
+    const walkerOnly = checks.get("loop-keyword#test-body");
+
+    expect({ hone, team, walkerOnly, size: checks.size }).toEqual({
+      hone: LOOP_KEYWORD_LOOPS,
+      team: acmeLoops,
+      walkerOnly: undefined,
+      size: 2,
+    });
   });
 });
 

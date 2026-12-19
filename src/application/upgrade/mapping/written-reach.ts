@@ -1,18 +1,22 @@
-import type { RuleContent } from "../../../domain/language-layer/rule-content.ts";
+import { qualifiedCheckAddressOf } from "../../../domain/language-layer/check-address.ts";
+import type { CheckAddress } from "../../../domain/language-layer/symptom-catalogue.ts";
 import { recordedReachOf } from "../../../domain/records/hone-records/recorded-reach.ts";
+import {
+  type ClauseChecks,
+  mapClauseToChecks,
+} from "../../../domain/records/upgrade/clause-checks.ts";
 import type {
   RecordInput,
   WrittenRecord,
 } from "../../../domain/records/upgrade/records-mapping.ts";
-import { sameClauseAddress } from "../../../domain/rule-set/clause-address.ts";
 import type { ReachBeyondEntries } from "../../ports/upgrade/plan-refusal.ts";
 
 type Reach = "within-an-entry" | "beyond-the-entries";
 
-const reachOf = (request: {
+const mapWrittenToReach = (request: {
   readonly written: WrittenRecord;
   readonly inputs: readonly RecordInput[];
-  readonly content: Pick<RuleContent, "check">;
+  readonly clauseChecks: ClauseChecks<CheckAddress>;
 }): Reach => {
   const reach = recordedReachOf({ text: request.written.answers });
   if (reach === "not-a-recorded-reach" || reach.reaches !== "one-check") {
@@ -23,28 +27,28 @@ const reachOf = (request: {
       return false;
     }
     const { clause } = input.record;
-    const check = request.content.check({
-      name: reach.check,
-      symptom: { ruleSet: clause.ruleSet, name: reach.symptom },
+    const recorded = qualifiedCheckAddressOf({
+      check: { name: reach.check, symptom: { ruleSet: clause.ruleSet, name: reach.symptom } },
     });
-    return (
-      check.outcome === "ok" &&
-      check.value.clause !== undefined &&
-      sameClauseAddress({ left: check.value.clause, right: clause }) === "same"
+    return mapClauseToChecks({ clauseChecks: request.clauseChecks, clause }).some(
+      (check) => qualifiedCheckAddressOf({ check }) === recorded,
     );
   });
   return held ? "within-an-entry" : "beyond-the-entries";
 };
 
-export const reachBeyondEntriesOf = (request: {
+export const mapWrittenToReachBeyondEntries = (request: {
   readonly written: readonly WrittenRecord[];
   readonly inputs: readonly RecordInput[];
-  readonly content: Pick<RuleContent, "check">;
+  readonly clauseChecks: ClauseChecks<CheckAddress>;
 }): readonly ReachBeyondEntries[] =>
   request.written
     .filter(
       (written) =>
-        reachOf({ written, inputs: request.inputs, content: request.content }) ===
-        "beyond-the-entries",
+        mapWrittenToReach({
+          written,
+          inputs: request.inputs,
+          clauseChecks: request.clauseChecks,
+        }) === "beyond-the-entries",
     )
     .map(({ answers, file }) => ({ symptom: answers, file }));

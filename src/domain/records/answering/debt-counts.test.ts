@@ -5,7 +5,7 @@ import type { Check } from "../../language-layer/symptom-catalogue.ts";
 import { createRepoPath } from "../../repository/repo-path.ts";
 import { TOOL_RULE_SET } from "../../rule-set/clause-address.ts";
 import { everyOk } from "../../settings/every-ok.ts";
-import type { Debt, PlacedRecord, StatedDebt } from "../hone-records/hone-record.ts";
+import type { Debt, Deviation, PlacedRecord, StatedDebt } from "../hone-records/hone-record.ts";
 import { createMeasurementIndex } from "../measurement/measured-at.ts";
 import { createDebtCounts, type DebtCount, mapDebtCountsToOverCounted } from "./debt-counts.ts";
 import { createFindingCounts } from "./finding-counts.ts";
@@ -95,6 +95,64 @@ describe("createDebtCounts", () => {
           { check: "loop-keyword#for-of", answered: 1 },
           { check: "loop-keyword#while", answered: 1 },
         ],
+      },
+    ]);
+  });
+
+  it("counts only the debt among credited records, leaving a deviation beside it out", () => {
+    const roots = everyOk({ entries: [ORDER, LEDGER] as const, resolve: createRepoPath });
+    assert(roots.outcome === "ok");
+    const [order, ledger] = roots.value;
+    const deviation: Deviation = {
+      kind: "deviation",
+      recipe: LOOP_KEYWORD,
+      file: order,
+      reasonFails: "a",
+      evidence: "b",
+      ruleHolds: "c",
+    };
+    const debt: StatedDebt = {
+      kind: "debt",
+      symptom: LOOP_KEYWORD,
+      reach: { reaches: "one-check", check: FOR_OF },
+      file: order,
+      holding: { held: "stated" },
+    };
+    const measurements = createMeasurementIndex({
+      engines: ENGINES,
+      measurements: {
+        runs: [
+          {
+            mechanism: "walker",
+            selected: ["loop-keyword#for-of"],
+            generatedReaders: [],
+            measured: [{ check: "loop-keyword#for-of", file: order }],
+          },
+        ],
+        tracked: [order],
+        nestedRepositories: [],
+        generated: [],
+        excluded: [],
+        fixtures: [],
+      },
+    });
+
+    const debtCounts = createDebtCounts({
+      credited: [
+        { place: { file: ledger, index: 0 }, record: deviation },
+        { place: { file: ledger, index: 1 }, record: debt },
+      ],
+      checks: CHECKS,
+      measurements,
+      counts: createFindingCounts({ findings: [{ check: "loop-keyword#for-of", file: order }] }),
+    });
+
+    expect(debtCounts).toEqual([
+      {
+        place: { file: ledger, index: 1 },
+        debt,
+        answered: 1,
+        checks: [{ check: "loop-keyword#for-of", answered: 1 }],
       },
     ]);
   });
