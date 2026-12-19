@@ -1,9 +1,9 @@
-import { checkAddressOf } from "../../language-layer/check-address.ts";
+import { mapCheckToAddressText } from "../../language-layer/check-address-text.ts";
 import { mapCheckToBoundEngines } from "../../language-layer/rule-content.ts";
 import type { Check, CheckAddress } from "../../language-layer/symptom-catalogue.ts";
 import type { Result } from "../../result.ts";
 import type { ClauseAddress } from "../../rule-set/clause-address-types.ts";
-import { clauseAddressText, sameClauseAddress } from "../../rule-set/clause-address.ts";
+import { clauseAddressText, compareClauseAddresses } from "../../rule-set/clause-address.ts";
 import type { ClauseSettingValues } from "../../runner/runner-module-types.ts";
 import { DEFAULT_CONVENTIONS } from "../../settings/conventions.ts";
 import type { ListedAddress } from "../../settings/listed-address.ts";
@@ -54,7 +54,7 @@ const mapChoiceToState = (request: {
       outcome: "failed",
       error: {
         kind: "no-engine-on-mechanism",
-        check: checkAddressOf({ check }),
+        check: mapCheckToAddressText({ check }),
         mechanism: choice.mechanism,
       },
     };
@@ -65,7 +65,7 @@ const mapChoiceToState = (request: {
         outcome: "failed",
         error: {
           kind: "two-engines-on-mechanism",
-          check: checkAddressOf({ check }),
+          check: mapCheckToAddressText({ check }),
           mechanism: choice.mechanism,
           engines: engines.map(({ name }) => name),
         },
@@ -77,7 +77,7 @@ const createListedAddress = (request: {
   readonly check: CheckAddress;
 }): ListedAddress => ({
   ruleSet: request.clause.ruleSet,
-  check: checkAddressOf({ check: request.check }),
+  check: mapCheckToAddressText({ check: request.check }),
 });
 
 const listingOf = (request: {
@@ -128,7 +128,7 @@ const givenSettingsOf = (request: {
   request.selection.clauseSettings.flatMap(([clause, values]) =>
     (
       request.listings.find(
-        (listing) => sameClauseAddress({ left: listing.clause, right: clause }) === "same",
+        (listing) => compareClauseAddresses({ left: listing.clause, right: clause }) === "same",
       )?.listed ?? []
     ).map(({ address }) => ({ address, values: renamedValuesOf({ values }) })),
   );

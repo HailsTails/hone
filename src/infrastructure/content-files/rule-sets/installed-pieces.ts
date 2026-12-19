@@ -1,7 +1,7 @@
 import type { FileTextPort } from "../../../application/ports/file-system/file-text-port.ts";
 import type { PathPort } from "../../../application/ports/host/path-port.ts";
 import {
-  checkAddressOfNames,
+  mapCheckNamesToAddressText,
   type CheckAddressText,
   type CheckNames,
 } from "../../../domain/language-layer/check-address-text.ts";
@@ -59,7 +59,7 @@ const installedPieceOf = (
   return {
     outcome: "ok",
     value: {
-      check: checkAddressOfNames(request),
+      check: mapCheckNamesToAddressText(request),
       mechanism: request.mechanism,
       examplesPath: piece.value.examplesPath,
       piece: piece.value,
@@ -121,8 +121,8 @@ const refuseUnpointedForm = (
   }
   const pointsHere =
     pointer.value !== undefined &&
-    checkAddressOfNames(pointer.value.piece.implementation) ===
-      checkAddressOfNames(request.implementation);
+    mapCheckNamesToAddressText(pointer.value.piece.implementation) ===
+      mapCheckNamesToAddressText(request.implementation);
   return pointsHere
     ? { outcome: "ok", value: undefined }
     : {
@@ -130,7 +130,7 @@ const refuseUnpointedForm = (
         error: {
           kind: "file-malformed",
           path: request.declarationPath,
-          detail: `form ${request.form} names unregistered check ${checkAddressOfNames(request.check)}`,
+          detail: `form ${request.form} names unregistered check ${mapCheckNamesToAddressText(request.check)}`,
         },
       };
 };
@@ -142,11 +142,11 @@ export const readCheckForms = (
   if (installed.outcome === "failed") {
     return installed;
   }
-  const address = checkAddressOfNames(request.check);
+  const address = mapCheckNamesToAddressText(request.check);
   return {
     outcome: "ok",
     value: Object.entries(installed.value?.piece.forms ?? {})
-      .filter(([, check]) => checkAddressOfNames(check) === address)
+      .filter(([, check]) => mapCheckNamesToAddressText(check) === address)
       .map(([form]) => form),
   };
 };
@@ -175,12 +175,12 @@ export const readPieceSights = (
         };
       }
       const names = new Set(
-        checksNamedFor({ names: request.names, clause }).map(checkAddressOfNames),
+        checksNamedFor({ names: request.names, clause }).map(mapCheckNamesToAddressText),
       );
-      const clauseForms = forms.filter(([, check]) => names.has(checkAddressOfNames(check)));
+      const clauseForms = forms.filter(([, check]) => names.has(mapCheckNamesToAddressText(check)));
       const { implementation, declarationPath } = first.value.piece;
       const pointed = everyOk({
-        entries: forms.filter(([, check]) => !names.has(checkAddressOfNames(check))),
+        entries: forms.filter(([, check]) => !names.has(mapCheckNamesToAddressText(check))),
         resolve: ([form, check]) =>
           refuseUnpointedForm({
             ...request,

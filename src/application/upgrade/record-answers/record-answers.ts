@@ -18,9 +18,12 @@ import {
 } from "../../../domain/records/upgrade/version-one-clauses.ts";
 import type { Result } from "../../../domain/result.ts";
 import type { ClauseAddress } from "../../../domain/rule-set/clause-address-types.ts";
-import { clauseAddressText, sameClauseAddress } from "../../../domain/rule-set/clause-address.ts";
+import {
+  clauseAddressText,
+  compareClauseAddresses,
+} from "../../../domain/rule-set/clause-address.ts";
 import type { EngineId } from "../../../domain/rule-set/identifier-types.ts";
-import { sameRuleSet } from "../../../domain/settings/check-choices.ts";
+import { compareRuleSets } from "../../../domain/rule-set/rule-set-facts.ts";
 import type {
   AuthorisedLocationRecord,
   CarveOutAnswered,
@@ -74,7 +77,7 @@ const mapFindingToChecks = (request: {
 }): readonly Check[] => {
   const { finding, catalogues } = request;
   const held = catalogues.find(
-    ({ ruleSet }) => sameRuleSet({ left: ruleSet, right: finding.clause.ruleSet }) === "same",
+    ({ ruleSet }) => compareRuleSets({ left: ruleSet, right: finding.clause.ruleSet }) === "same",
   );
   if (held === undefined) return [];
   const measured = mapClauseToMeasuredChecks({
@@ -110,7 +113,7 @@ const doublyHeldFailureOf = (request: {
   request.governed.doublyHeld.some(
     (pair) =>
       pair.file === request.record.file &&
-      sameClauseAddress({ left: pair.clause, right: request.record.clause }) === "same",
+      compareClauseAddresses({ left: pair.clause, right: request.record.clause }) === "same",
   )
     ? {
         kind: "record-doubly-held",
@@ -143,7 +146,7 @@ const checksOfHeldSuppressions = (request: {
             exception.kind !== "command-line-option" &&
             run.coverableKinds.includes(exception.kind) &&
             exception.file === record.file &&
-            sameClauseAddress({ left: exception.clause, right: record.clause }) === "same",
+            compareClauseAddresses({ left: exception.clause, right: record.clause }) === "same",
         )
         .flatMap((exception) =>
           mapClauseToMeasuredChecks({

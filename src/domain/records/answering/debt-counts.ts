@@ -1,6 +1,6 @@
 import {
   type CheckAddressText,
-  checkAddressTextOf,
+  mapCheckToAddressText,
 } from "../../language-layer/check-address-text.ts";
 import type { Debt, PlacedRecord, RecordPlace } from "../hone-records/hone-record.ts";
 import { mapPlacedRecordsToDebts, type PlacedDebt } from "../hone-records/placed-debt.ts";
@@ -39,7 +39,10 @@ const createDebtCount = (
     (place) => mapPlaceToMeasurement({ measurements, reached: place }) === "measured",
   );
   if (reached.length === 0 || !measured) return [];
-  const places = reached.map(({ check, file }) => ({ check: checkAddressTextOf({ check }), file }));
+  const places = reached.map(({ check, file }) => ({
+    check: mapCheckToAddressText({ check }),
+    file,
+  }));
   const answered = mapPlacesToFindingCount({ counts: request.counts, places });
   const checks = [...Map.groupBy(places, ({ check }) => check)].map(
     ([check, reachedByCheck]): CheckCount => ({
