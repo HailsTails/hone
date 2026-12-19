@@ -166,11 +166,16 @@ describe("createChecksModuleText", () => {
       typedFiles: ["team.eslint.d.mts", "team.checks.d.mts"],
       pluginImport: "./api/eslint-plugin.ts",
       namespacePluginImport: NAMESPACE_PLUGIN_IMPORT,
-      checks: [SKIPPED_TESTS, PARAMETER_COUNT, FOCUSED_TESTS],
+      checks: [
+        SKIPPED_TESTS,
+        PARAMETER_COUNT,
+        FOCUSED_TESTS,
+        { ...SKIPPED_TESTS, ruleId: "hone/Zeta#skipped-tests" },
+      ],
     });
 
     expect(text).toBe(
-      'import hone from "./api/eslint-plugin.ts";\nexport default [{ name: "hone/checks", files: ["**/*.{ts,tsx,mts,cts}"], ignores: ["team.eslint.d.mts", "team.checks.d.mts"], plugins: { hone }, rules: { "hone/positional-parameters#parameter-count": ["error",{"max":2,"countVoidThis":true}], "hone/test-switched-off#focused-tests": "error", "hone/test-switched-off#skipped-tests": "error" } }];\n',
+      'import hone from "./api/eslint-plugin.ts";\nexport default [{ name: "hone/checks", files: ["**/*.{ts,tsx,mts,cts}"], ignores: ["team.eslint.d.mts", "team.checks.d.mts"], plugins: { hone }, rules: { "hone/Zeta#skipped-tests": "error", "hone/positional-parameters#parameter-count": ["error",{"max":2,"countVoidThis":true}], "hone/test-switched-off#focused-tests": "error", "hone/test-switched-off#skipped-tests": "error" } }];\n',
     );
   });
 
@@ -356,30 +361,38 @@ describe("createChecksProjectionText", () => {
 
   it("switches off, on each answered file, every rule of the symptoms its records answer, one block per set of symptoms", () => {
     const paths = everyOk({
-      entries: ["src/b.test.ts", "src/c.ts", "src/a.test.ts"] as const,
+      entries: ["src/b.test.ts", "src/c.ts", "src/a.test.ts", "src/d.ts"] as const,
       resolve: createRepoPath,
     });
     assert(paths.outcome === "ok");
-    const [bTest, srcC, aTest] = paths.value;
+    const [bTest, srcC, aTest, srcD] = paths.value;
 
     const text = createChecksProjectionText({
       kind: "mjs",
       checksImport: CHECKS_IMPORT,
       ...ROOT_SLICE,
-      checks: [SKIPPED_TESTS, FOCUSED_TESTS, NON_NULL_ASSERTIONS],
+      checks: [
+        SKIPPED_TESTS,
+        FOCUSED_TESTS,
+        NON_NULL_ASSERTIONS,
+        { ...SKIPPED_TESTS, ruleId: "hone/test-switched-off#Zeta" },
+        { ...SKIPPED_TESTS, symptom: "Zeta", ruleId: "hone/Zeta#skipped-tests" },
+      ],
       answered: [
         { ruleSet: "hone", symptom: "test-switched-off", file: bTest },
         { ruleSet: "hone", symptom: "claimed-type", file: srcC },
         { ruleSet: "hone", symptom: "test-switched-off", file: srcC },
         { ruleSet: "hone", symptom: "test-switched-off", file: aTest },
+        { ruleSet: "hone", symptom: "Zeta", file: srcD },
       ],
     });
 
     expect(text).toBe(
       `import checks from "../hone.eslint.checks.mjs";
 export default [...checks,
-{ name: "hone/answered/claimed-type, test-switched-off", files: ["src/c.ts"], rules: { "hone/claimed-type#non-null-assertions": "off", "hone/test-switched-off#focused-tests": "off", "hone/test-switched-off#skipped-tests": "off" } },
-{ name: "hone/answered/test-switched-off", files: ["src/a.test.ts", "src/b.test.ts"], rules: { "hone/test-switched-off#focused-tests": "off", "hone/test-switched-off#skipped-tests": "off" } }];
+{ name: "hone/answered/Zeta", files: ["src/d.ts"], rules: { "hone/Zeta#skipped-tests": "off" } },
+{ name: "hone/answered/claimed-type, test-switched-off", files: ["src/c.ts"], rules: { "hone/claimed-type#non-null-assertions": "off", "hone/test-switched-off#Zeta": "off", "hone/test-switched-off#focused-tests": "off", "hone/test-switched-off#skipped-tests": "off" } },
+{ name: "hone/answered/test-switched-off", files: ["src/a.test.ts", "src/b.test.ts"], rules: { "hone/test-switched-off#Zeta": "off", "hone/test-switched-off#focused-tests": "off", "hone/test-switched-off#skipped-tests": "off" } }];
 `,
     );
   });

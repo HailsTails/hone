@@ -101,7 +101,7 @@ describe("configRootsOf", () => {
   it("adds each folder holding a tracked eslint.config file of any name ESLint looks up, in code-unit order", () => {
     const configRoots = configRootsOf({
       trackedPaths: tracked([
-        "packages/b/eslint.config.ts",
+        "packages/B/eslint.config.ts",
         "packages/a/eslint.config.mjs",
         "packages/a/tools/eslint.config.cjs",
         "packages/c/eslint.config.json",
@@ -112,9 +112,9 @@ describe("configRootsOf", () => {
 
     expect(configRoots).toEqual([
       REPOSITORY,
+      { placement: "package", directory: "packages/B" },
       PACKAGE_A,
       { placement: "package", directory: "packages/a/tools" },
-      PACKAGE_B,
     ]);
   });
 
@@ -287,25 +287,35 @@ describe("nestedConfigurationFoldersOf", () => {
     "fixtures/consumer/inner/disciplines.json",
     "fixtures/plain/disciplines.json",
     "fixtures/idle/disciplines.json",
+    "fixtures/Zeta/disciplines.json",
   ]);
 
   it("names each outermost folder holding its own disciplines.json and a file under check", () => {
     const nestedConfigurationFolders = nestedConfigurationFoldersOf({
       settingsFile: "disciplines.json",
       trackedPaths: NESTED_TREE,
-      files: tracked(["fixtures/consumer/inner/old.ts", "fixtures/plain/x.ts", "src/a.ts"]),
+      files: tracked([
+        "fixtures/consumer/inner/old.ts",
+        "fixtures/plain/x.ts",
+        "fixtures/Zeta/z.ts",
+        "src/a.ts",
+      ]),
     });
 
-    expect(nestedConfigurationFolders).toEqual(["fixtures/consumer", "fixtures/plain"]);
+    expect(nestedConfigurationFolders).toEqual([
+      "fixtures/Zeta",
+      "fixtures/consumer",
+      "fixtures/plain",
+    ]);
   });
 });
 
 describe("unprojectedFoldersOf", () => {
   const OWN_CONFIG_TREE = tracked([
     "eslint.config.mjs",
-    "fixtures/linted/disciplines.json",
-    "fixtures/linted/eslint.config.mjs",
-    "fixtures/linted/inner/eslint.config.mjs",
+    "fixtures/Linted/disciplines.json",
+    "fixtures/Linted/eslint.config.mjs",
+    "fixtures/Linted/inner/eslint.config.mjs",
     "fixtures/rooted/disciplines.json",
     "fixtures/deep/disciplines.json",
     "fixtures/deep/tool/eslint.config.mjs",
@@ -315,7 +325,7 @@ describe("unprojectedFoldersOf", () => {
   ]);
 
   const FILES = tracked([
-    "fixtures/linted/inner/a.ts",
+    "fixtures/Linted/inner/a.ts",
     "fixtures/rooted/src/parse.ts",
     "fixtures/deep/tool/b.ts",
     "fixtures/deep/c.ts",
@@ -332,8 +342,8 @@ describe("unprojectedFoldersOf", () => {
     });
 
     expect(unprojectedFolders).toEqual([
+      { folder: "fixtures/Linted", selectionFolder: "fixtures/Linted" },
       { folder: "fixtures/deep/tool", selectionFolder: "fixtures/deep" },
-      { folder: "fixtures/linted", selectionFolder: "fixtures/linted" },
     ]);
   });
 
@@ -386,12 +396,13 @@ describe("orphanedSliceDirectoriesOf", () => {
         "disciplines.eslint.mjs",
         "packages/a/disciplines.eslint.mjs",
         "packages/old/disciplines.eslint.mjs",
+        "packages/Zeta/disciplines.eslint.mjs",
         "fixtures/consumer/disciplines.json",
         "fixtures/consumer/disciplines.eslint.mjs",
       ]),
       roots: [REPOSITORY, { placement: "package", directory: packagesA.value }],
     });
 
-    expect(orphanedSliceDirectories).toEqual(["packages/old"]);
+    expect(orphanedSliceDirectories).toEqual(["packages/Zeta", "packages/old"]);
   });
 });

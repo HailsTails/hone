@@ -1,7 +1,7 @@
+import { compareCodeUnits } from "../../code-unit-order.ts";
 import type { RepoPath } from "../../repository/repo-path-types.ts";
 import type { Result } from "../../result.ts";
 import type { ReadonlyJsonValue } from "../../settings/json-values/json-value.ts";
-import { codePointOrder } from "../code-point-order.ts";
 import type { RecordsAtRevision } from "../hone-records/hone-record.ts";
 import { RECORDS_VERSION } from "../hone-records/records-layout.ts";
 import { type CarriedCarveOut, createCarriedDebtAtBase } from "./carried-debt-at-base.ts";
@@ -94,7 +94,7 @@ export const mapStandingsToHeldDocuments = (request: {
   );
   const files: readonly RepoPath[] = [...new Set(held.map(({ file }) => file))];
   return files
-    .toSorted((left, right) => codePointOrder({ left, right }))
+    .toSorted((left, right) => compareCodeUnits({ left, right }))
     .map((file) => ({
       file,
       version: RECORDS_VERSION,

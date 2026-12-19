@@ -1,3 +1,4 @@
+import { compareCodeUnits } from "../../../../../domain/code-unit-order.ts";
 import type { ExceptionRecord } from "../../../../../domain/records/discipline-exceptions/exception-record.ts";
 import type { RepoPath } from "../../../../../domain/repository/repo-path-types.ts";
 import type { ClauseAddress } from "../../../../../domain/rule-set/clause-address-types.ts";
@@ -55,18 +56,11 @@ const FILE_RECORDS_CATEGORY = "file-records";
 
 const CLAUSE_SEPARATOR = ", ";
 
-const codeUnitOrder = (request: { readonly left: string; readonly right: string }): number => {
-  if (request.left < request.right) {
-    return -1;
-  }
-  return request.left > request.right ? 1 : 0;
-};
-
 const quoted = (request: { readonly text: string }): string => JSON.stringify(request.text);
 
 const rulesLine = (request: { readonly rules: readonly RuleLine[] }): string =>
   `    rules: { ${[...request.rules]
-    .sort((left, right) => codeUnitOrder({ left: left.ruleId, right: right.ruleId }))
+    .sort((left, right) => compareCodeUnits({ left: left.ruleId, right: right.ruleId }))
     .map((rule) => `${quoted({ text: rule.ruleId })}: ${rule.entry}`)
     .join(", ")} },`;
 
@@ -106,7 +100,7 @@ const mapClauseToRuleIds = (request: {
 }): readonly string[] =>
   (readClauseEntry({ index: request.ruleIds, clause: request.address }) ?? [])
     .map(({ ruleId }) => ruleId)
-    .sort((left, right) => codeUnitOrder({ left, right }));
+    .sort((left, right) => compareCodeUnits({ left, right }));
 
 const filesLines = (request: { readonly files: readonly RepoPath[] }): readonly string[] => [
   "    files: [",
@@ -157,7 +151,7 @@ const clauseWideOrder = (request: {
   readonly left: ClauseWideRecord;
   readonly right: ClauseWideRecord;
 }): number =>
-  codeUnitOrder({
+  compareCodeUnits({
     left: clauseAddressText({ address: request.left.clause }),
     right: clauseAddressText({ address: request.right.clause }),
   });
@@ -173,7 +167,7 @@ const mapClausesToDistinctSorted = (request: {
   readClauseEntries({
     index: createClauseIndex({ entries: request.clauses.map((address) => [address, address]) }),
   }).toSorted((left, right) =>
-    codeUnitOrder({
+    compareCodeUnits({
       left: clauseAddressText({ address: left }),
       right: clauseAddressText({ address: right }),
     }),
@@ -200,7 +194,7 @@ const fileRecordGroups = (request: {
       (fileClauses) => fileClauses.clausesText,
     ),
   ]
-    .sort(([left], [right]) => codeUnitOrder({ left, right }))
+    .sort(([left], [right]) => compareCodeUnits({ left, right }))
     .map(([clausesText, sharers]) => ({
       clausesText,
       clauses: mapClausesToDistinctSorted({
@@ -208,7 +202,7 @@ const fileRecordGroups = (request: {
       }),
       files: sharers
         .map((fileClauses) => fileClauses.file)
-        .sort((left, right) => codeUnitOrder({ left, right })),
+        .sort((left, right) => compareCodeUnits({ left, right })),
     }));
 
 const sortedClauseWideRecords = (request: {
@@ -222,7 +216,7 @@ const sortedPieces = (request: {
   readonly pieces: readonly ProjectedPiece[];
 }): readonly ProjectedPiece[] =>
   [...request.pieces].sort((left, right) =>
-    codeUnitOrder({ left: left.pluginNamespace, right: right.pluginNamespace }),
+    compareCodeUnits({ left: left.pluginNamespace, right: right.pluginNamespace }),
   );
 
 type PieceText = { readonly piece: ProjectedPiece; readonly text: NamespacePluginText };

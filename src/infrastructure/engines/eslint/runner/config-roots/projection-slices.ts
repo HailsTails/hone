@@ -1,3 +1,4 @@
+import { compareCodeUnits } from "../../../../../domain/code-unit-order.ts";
 import type { ExceptionRecord } from "../../../../../domain/records/discipline-exceptions/exception-record.ts";
 import type { RepoPath } from "../../../../../domain/repository/repo-path-types.ts";
 import type { UnprojectedFolderReport } from "../../../../../domain/runner/mechanism-run.ts";
@@ -43,13 +44,6 @@ const insideNestedRepository = (request: {
     ? "nested"
     : "own";
 
-const codeUnitOrder = (left: string, right: string): number => {
-  if (left < right) {
-    return -1;
-  }
-  return left > right ? 1 : 0;
-};
-
 type RootsRequest = {
   readonly trackedPaths: readonly RepoPath[];
   readonly declared: readonly RepoPath[];
@@ -65,7 +59,7 @@ const packageDirectories = (request: RootsRequest): readonly RepoPath[] => {
   return [...new Set([...configured, ...request.declared])]
     .filter((directory) => directory !== "")
     .filter((directory) => insideNestedRepository({ directory, nested }) === "own")
-    .sort(codeUnitOrder)
+    .sort((left, right) => compareCodeUnits({ left, right }))
     .map((directory) => repoPathSchema.parse(directory));
 };
 
@@ -131,7 +125,7 @@ export const nestedConfigurationFoldersOf = (request: {
 }): readonly RepoPath[] =>
   outermostOf({ nested: nestedRepositoryFoldersOf(request) })
     .filter((folder) => holdingOf({ paths: request.files, folder }) === "holds")
-    .sort(codeUnitOrder)
+    .sort((left, right) => compareCodeUnits({ left, right }))
     .map((folder) => repoPathSchema.parse(folder));
 
 export const unprojectedFoldersOf = (request: {
@@ -147,7 +141,7 @@ export const unprojectedFoldersOf = (request: {
   );
   return outermostOf({ nested: ownConfigured })
     .filter((folder) => holdingOf({ paths: request.files, folder }) === "holds")
-    .sort(codeUnitOrder)
+    .sort((left, right) => compareCodeUnits({ left, right }))
     .flatMap((folder) => {
       const selectionFolder = outermostNested.find(
         (candidate) => within({ path: folder, directory: candidate }) === "within",
@@ -179,6 +173,6 @@ export const orphanedSliceDirectoriesOf = (request: {
     .map((path) => directoryOf({ path }))
     .filter((directory) => directory !== "" && !rooted.has(directory))
     .filter((directory) => insideNestedRepository({ directory, nested }) === "own")
-    .sort(codeUnitOrder)
+    .sort((left, right) => compareCodeUnits({ left, right }))
     .map((directory) => repoPathSchema.parse(directory));
 };

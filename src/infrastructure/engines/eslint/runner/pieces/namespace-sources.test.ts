@@ -31,9 +31,9 @@ describe("mapRulesToNamespaceSources", () => {
   it("gives each namespace its distinct sources by key and each selected rule the source it comes from, both in code-unit order", () => {
     const rules = [
       { namespace: "loops", rule: "no-for-of", source: "loops.ts" },
-      { namespace: "hone", rule: "no-this", source: "static.ts" },
+      { namespace: "hone", rule: "no-This", source: "Static.ts" },
       { namespace: "hone", rule: "no-class-authoring", source: "class.ts" },
-      { namespace: "hone", rule: "no-extraneous-class", source: "static.ts" },
+      { namespace: "hone", rule: "no-extraneous-class", source: "Static.ts" },
     ];
 
     const namespaces = mapRulesToNamespaceSources({
@@ -49,11 +49,11 @@ describe("mapRulesToNamespaceSources", () => {
       },
       {
         namespace: "hone",
-        sources: ["class.ts", "static.ts"],
+        sources: ["Static.ts", "class.ts"],
         rules: [
-          { rule: "no-class-authoring", source: 0 },
-          { rule: "no-extraneous-class", source: 1 },
-          { rule: "no-this", source: 1 },
+          { rule: "no-This", source: 0 },
+          { rule: "no-class-authoring", source: 1 },
+          { rule: "no-extraneous-class", source: 0 },
         ],
       },
     ]);

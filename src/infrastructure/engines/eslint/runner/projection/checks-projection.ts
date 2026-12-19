@@ -1,4 +1,5 @@
 import type { ProjectionKind } from "../../../../../application/ports/settings/settings-file-format.ts";
+import { compareCodeUnits } from "../../../../../domain/code-unit-order.ts";
 import { CHECK_ADDRESS_SEPARATOR } from "../../../../../domain/language-layer/check-address-text.ts";
 import type { RepoPath } from "../../../../../domain/repository/repo-path-types.ts";
 import type { CheckScope } from "../../../../../domain/rule-set/authored-rule-set-types.ts";
@@ -93,7 +94,7 @@ const createSortedRules = (request: {
   readonly rules: readonly RuleEntry[];
 }): readonly RuleEntry[] =>
   request.rules.toSorted((left, right) =>
-    codeUnitOrder({ left: left.ruleId, right: right.ruleId }),
+    compareCodeUnits({ left: left.ruleId, right: right.ruleId }),
   );
 
 const createModuleRules = (request: {
@@ -106,13 +107,6 @@ const createModuleRules = (request: {
         : { ruleId: check.ruleId, entry: quoted({ text: "off" }) },
     ),
   });
-
-const codeUnitOrder = (request: { readonly left: string; readonly right: string }): number => {
-  if (request.left < request.right) {
-    return -1;
-  }
-  return request.left > request.right ? 1 : 0;
-};
 
 const createChecksBlock = (request: {
   readonly typedFiles: readonly string[];
@@ -161,7 +155,7 @@ const answeredGroupsOf = (request: {
       files: entries.map((entry) => entry.file).toSorted(),
     }))
     .toSorted((left, right) =>
-      codeUnitOrder({
+      compareCodeUnits({
         left: left.reaches.join(LIST_SEPARATOR),
         right: right.reaches.join(LIST_SEPARATOR),
       }),
@@ -177,7 +171,7 @@ const answeredBlock = (request: {
       reachesOfCheck({ check }).some((reach) => request.group.reaches.includes(reach)),
     )
     .map((check) => ({ ruleId: check.ruleId, entry: quoted({ text: "off" }) }))
-    .toSorted((left, right) => codeUnitOrder({ left: left.ruleId, right: right.ruleId }));
+    .toSorted((left, right) => compareCodeUnits({ left: left.ruleId, right: right.ruleId }));
   const files = request.group.files
     .map((file) => quoted({ text: escapedGlobPath({ path: file }) }))
     .join(LIST_SEPARATOR);
@@ -253,7 +247,7 @@ const createScopedBlocks = (request: {
         },
       ];
     })
-    .toSorted((left, right) => codeUnitOrder({ left: left.scope, right: right.scope }))
+    .toSorted((left, right) => compareCodeUnits({ left: left.scope, right: right.scope }))
     .map((block) => block.text);
 
 export const createChecksProjectionText = (request: {

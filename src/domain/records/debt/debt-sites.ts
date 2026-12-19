@@ -1,3 +1,4 @@
+import { compareCodeUnits } from "../../code-unit-order.ts";
 import type { CheckFinding, NamedGovernedRun } from "../../finding/governance.ts";
 import { mapCheckToAddressText } from "../../language-layer/check-address-text.ts";
 import type { CheckEngines } from "../../language-layer/rule-content.ts";
@@ -10,7 +11,6 @@ import type { UnprojectedFolderReport } from "../../runner/mechanism-run.ts";
 import { findingSitesOf } from "../answering/answering.ts";
 import { type FindingCounts, mapPlacesToFindingCount } from "../answering/finding-counts.ts";
 import type { Site } from "../answering/record-reach.ts";
-import { codePointOrder } from "../code-point-order.ts";
 import type { WrittenCount } from "../hone-records/hone-record.ts";
 import type { UnrecordableSite } from "./unrecordable-site.ts";
 
@@ -61,7 +61,7 @@ export const inSiteOrder = <Placed extends SitePlace>(request: {
 }): readonly Placed[] => {
   const distinct = [...new Map(request.sites.map((site) => [siteKey({ site }), site])).values()];
   return distinct.toSorted((left, right) =>
-    codePointOrder({
+    compareCodeUnits({
       left: siteKey({ site: left }),
       right: siteKey({ site: right }),
     }),

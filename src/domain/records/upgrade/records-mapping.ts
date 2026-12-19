@@ -1,3 +1,4 @@
+import { compareCodeUnits } from "../../code-unit-order.ts";
 import { mapCheckToAddressText } from "../../language-layer/check-address-text.ts";
 import type { HeldCheck } from "../../language-layer/rule-content.ts";
 import {
@@ -10,7 +11,6 @@ import type { Result } from "../../result.ts";
 import type { ClauseAddress } from "../../rule-set/clause-address-types.ts";
 import { clauseAddressText } from "../../rule-set/clause-address.ts";
 import type { ReadonlyJsonValue } from "../../settings/json-values/json-value.ts";
-import { codePointOrder } from "../code-point-order.ts";
 import type { ExceptionRecord } from "../discipline-exceptions/exception-record.ts";
 import type { NamedFolderKind } from "../hone-records/named-folder-kind.ts";
 import { RECORDS_VERSION, createNamedRecordsFile } from "../hone-records/records-layout.ts";
@@ -388,7 +388,7 @@ const documentsOf = (request: {
   readonly placed: readonly PlacedRecord[];
 }): readonly MappedRecordsDocument[] =>
   [...new Set(request.placed.map(({ file }) => file))]
-    .toSorted((left, right) => codePointOrder({ left, right }))
+    .toSorted((left, right) => compareCodeUnits({ left, right }))
     .map((file) => ({
       file,
       version: RECORDS_VERSION,

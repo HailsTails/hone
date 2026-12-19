@@ -1,3 +1,4 @@
+import { compareCodeUnits } from "../../src/domain/code-unit-order.ts";
 import type { Result } from "../../src/domain/result.ts";
 import type { ChangeEntry } from "../commit-subject/conventional-subject.ts";
 
@@ -61,13 +62,6 @@ export const versionText = (request: { readonly version: Version }): string => {
 export const channelOf = (request: { readonly version: Version }): ReleaseChannel =>
   request.version.preRelease === undefined ? "stable" : "pre-release";
 
-const asciiOrder = (request: { readonly left: string; readonly right: string }): number => {
-  if (request.left === request.right) {
-    return 0;
-  }
-  return request.left < request.right ? -1 : 1;
-};
-
 const preReleasePrecedence = (request: {
   readonly left: PreRelease | undefined;
   readonly right: PreRelease | undefined;
@@ -77,7 +71,7 @@ const preReleasePrecedence = (request: {
   }
   return request.left.identifier === request.right.identifier
     ? request.left.number - request.right.number
-    : asciiOrder({ left: request.left.identifier, right: request.right.identifier });
+    : compareCodeUnits({ left: request.left.identifier, right: request.right.identifier });
 };
 
 const precedence = (request: { readonly left: Version; readonly right: Version }): number =>
