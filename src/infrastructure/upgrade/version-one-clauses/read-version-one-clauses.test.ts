@@ -65,6 +65,9 @@ describe("readVersionOneClauses", () => {
       exists: vi.fn<FileTextPort["exists"]>().mockReturnValue("present"),
       read: vi.fn<FileTextPort["read"]>().mockReturnValue({ outcome: "ok", value: namesText }),
     };
+    const versionOneClauses = createMemberClauseIndex({
+      members: [{ clause: clause.value, sight, checks }],
+    });
 
     const clauses = readVersionOneClauses({
       fileText,
@@ -76,7 +79,7 @@ describe("readVersionOneClauses", () => {
 
     expect(clauses).toEqual({
       outcome: "ok",
-      value: createMemberClauseIndex({ members: [{ clause: clause.value, sight, checks }] }),
+      value: versionOneClauses,
     });
   });
 
@@ -93,6 +96,20 @@ describe("readVersionOneClauses", () => {
       outcome: "ok",
       value: `{ "version": 1, "recordKinds": {}, "clauses": [{ "clause": "team/TM-1#no-tmp-files", "sight": { "kind": "one-symptom", "symptom": "tmp-file" }, "checks": ["tmp-file#writes"], "anchor": { "kind": "file" } }] }`,
     });
+    const versionOneClauses = createMemberClauseIndex({
+      members: [
+        {
+          clause: noTmpFiles.value,
+          sight: {
+            kind: "one-symptom",
+            symptom: { ruleSet: { name: team.value }, name: "tmp-file" },
+          },
+          checks: [
+            { name: "writes", symptom: { ruleSet: { name: team.value }, name: "tmp-file" } },
+          ],
+        },
+      ],
+    });
 
     const clauses = readVersionOneClauses({
       fileText: { exists: vi.fn<FileTextPort["exists"]>().mockReturnValue("present"), read },
@@ -105,20 +122,7 @@ describe("readVersionOneClauses", () => {
     expect({ clauses, read: read.mock.calls }).toEqual({
       clauses: {
         outcome: "ok",
-        value: createMemberClauseIndex({
-          members: [
-            {
-              clause: noTmpFiles.value,
-              sight: {
-                kind: "one-symptom",
-                symptom: { ruleSet: { name: team.value }, name: "tmp-file" },
-              },
-              checks: [
-                { name: "writes", symptom: { ruleSet: { name: team.value }, name: "tmp-file" } },
-              ],
-            },
-          ],
-        }),
+        value: versionOneClauses,
       },
       read: [[{ path: "/repo/team/rules/version-one-names.json" }]],
     });
@@ -127,6 +131,7 @@ describe("readVersionOneClauses", () => {
   it("reads no clause where the rule set holds no version 1 names", () => {
     const installRoot = createAbsoluteRoot("/install");
     assert(installRoot.outcome === "ok");
+    const noClauses = createMemberClauseIndex({ members: [] });
 
     const clauses = readVersionOneClauses({
       fileText: {
@@ -139,7 +144,7 @@ describe("readVersionOneClauses", () => {
       ruleSet: TOOL_RULE_SET,
     });
 
-    expect(clauses).toEqual({ outcome: "ok", value: createMemberClauseIndex({ members: [] }) });
+    expect(clauses).toEqual({ outcome: "ok", value: noClauses });
   });
 
   it("fails as malformed on a names file that does not parse", () => {

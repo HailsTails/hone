@@ -188,6 +188,16 @@ describe("createCataloguePages", () => {
       path: NAMES.path,
       text: '{ "version": 1, "clauses": [{ "clause": "CD-27#test-body-logic", "sight": "piece-forms", "checks": ["ambient-randomness#random-call"], "anchor": { "kind": "file" } }], "recordKinds": {} }',
     };
+    const namedClauses = createMemberClauseIndex({
+      members: [
+        {
+          kind: "mechanical",
+          clause: testBody.value,
+          checks: [{ name: "random-call", symptom: { name: "ambient-randomness" } }],
+          anchor: { kind: "file" },
+        },
+      ],
+    });
 
     const pages = createCataloguePages({
       path: PATH,
@@ -210,16 +220,7 @@ describe("createCataloguePages", () => {
       names: {
         clauses: [],
         claimsPieceForms: [testBody.value],
-        namedClauses: createMemberClauseIndex({
-          members: [
-            {
-              kind: "mechanical",
-              clause: testBody.value,
-              checks: [{ name: "random-call", symptom: { name: "ambient-randomness" } }],
-              anchor: { kind: "file" },
-            },
-          ],
-        }),
+        namedClauses,
         clauseOfCheck: new Map([["ambient-randomness#random-call", testBody.value]]),
         formatsOfToday: {},
       },

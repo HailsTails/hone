@@ -142,6 +142,22 @@ describe("createVersionOneEntries reading the selection at the base", () => {
       readEntries: vi.fn<VersionOneReads["readEntries"]>(),
       readText,
     });
+    const clauses = createMemberClauseIndex({
+      members: [
+        {
+          clause: importBoundaries.value,
+          choice: { state: "run", mechanism: "walker" },
+        },
+      ],
+    });
+    const clauseSettings = createMemberClauseIndex({
+      members: [
+        {
+          clause: importBoundaries.value,
+          values: { confinedPackages: ["uuid"] },
+        },
+      ],
+    });
 
     const selection = entries.selectionAtBase();
 
@@ -153,27 +169,13 @@ describe("createVersionOneEntries reading the selection at the base", () => {
           selection: {
             version: 1,
             ruleSets: [],
-            clauses: createMemberClauseIndex({
-              members: [
-                {
-                  clause: importBoundaries.value,
-                  choice: { state: "run", mechanism: "walker" },
-                },
-              ],
-            }),
+            clauses,
             exclude: [],
             eslintConfigRoots: [],
             fileExceptionWhyChains: "required",
             reportOutput: "full",
             assessment: { forfeiture: "this-run" },
-            clauseSettings: createMemberClauseIndex({
-              members: [
-                {
-                  clause: importBoundaries.value,
-                  values: { confinedPackages: ["uuid"] },
-                },
-              ],
-            }),
+            clauseSettings,
             checkEditions: "pinned",
           },
         },

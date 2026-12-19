@@ -15,6 +15,13 @@ describe("createSelectionFile reading the selection", () => {
       ruleSets: { team: "team-rules" },
       clauses: { "CD-14#class-syntax": "walker", "team/TM-1#no-tmp-files": "walker" },
     };
+    const clauses = createMemberClauseIndex({
+      members: [
+        { clause: classSyntax.value, choice: { state: "run", mechanism: "walker" } },
+        { clause: noTmpFiles.value, choice: { state: "run", mechanism: "walker" } },
+      ],
+    });
+    const clauseSettings = createMemberClauseIndex({ members: [] });
 
     const file = createSelectionFile({ document, path: "/repo/disciplines.json" });
 
@@ -23,18 +30,13 @@ describe("createSelectionFile reading the selection", () => {
       value: {
         version: 1,
         ruleSets: [["team", { location: "folder", path: "team-rules" }]],
-        clauses: createMemberClauseIndex({
-          members: [
-            { clause: classSyntax.value, choice: { state: "run", mechanism: "walker" } },
-            { clause: noTmpFiles.value, choice: { state: "run", mechanism: "walker" } },
-          ],
-        }),
+        clauses,
         exclude: [],
         eslintConfigRoots: [],
         fileExceptionWhyChains: "required",
         reportOutput: "full",
         assessment: { forfeiture: "this-run" },
-        clauseSettings: createMemberClauseIndex({ members: [] }),
+        clauseSettings,
         checkEditions: "pinned",
       },
     });
@@ -63,6 +65,16 @@ describe("createSelectionFile reading the selection", () => {
       clauseSettings: { "hone/CD-14#class-syntax": { style: "strict" } },
       checkEditions: "latest",
     };
+    const clauses = createMemberClauseIndex({
+      members: [
+        { clause: classSyntax.value, choice: { state: "run", mechanism: "walker" } },
+        { clause: abstractSyntax.value, choice: { state: "not-run" } },
+        { clause: decoratorSyntax.value, choice: { state: "not-adopted" } },
+      ],
+    });
+    const clauseSettings = createMemberClauseIndex({
+      members: [{ clause: classSyntax.value, values: { style: "strict" } }],
+    });
 
     const file = createSelectionFile({ document, path: "/repo/disciplines.json" });
 
@@ -71,21 +83,13 @@ describe("createSelectionFile reading the selection", () => {
       value: {
         version: 1,
         ruleSets: [["team", { location: "repo-root" }]],
-        clauses: createMemberClauseIndex({
-          members: [
-            { clause: classSyntax.value, choice: { state: "run", mechanism: "walker" } },
-            { clause: abstractSyntax.value, choice: { state: "not-run" } },
-            { clause: decoratorSyntax.value, choice: { state: "not-adopted" } },
-          ],
-        }),
+        clauses,
         exclude: ["vendor", "src/generated.ts"],
         eslintConfigRoots: ["packages/a", "apps/web"],
         fileExceptionWhyChains: "optional",
         reportOutput: "counts",
         assessment: { forfeiture: "elsewhere" },
-        clauseSettings: createMemberClauseIndex({
-          members: [{ clause: classSyntax.value, values: { style: "strict" } }],
-        }),
+        clauseSettings,
         checkEditions: "latest",
       },
     });

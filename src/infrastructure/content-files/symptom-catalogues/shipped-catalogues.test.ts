@@ -61,6 +61,9 @@ describe("readShippedCatalogues", () => {
     const { fileText, directory } = createInstallPorts({
       clausesRead: { outcome: "ok", value: LOOPS_NAMES_TEXT },
     });
+    const versionOneClauses = createMemberClauseIndex({
+      members: [{ clause: loops.value, sight: { kind: "sees-no-symptom" }, checks: [] }],
+    });
 
     const shippedCatalogues = readShippedCatalogues({
       fileText,
@@ -93,9 +96,7 @@ describe("readShippedCatalogues", () => {
             checks: [],
             namedBans: [],
           },
-          versionOneClauses: createMemberClauseIndex({
-            members: [{ clause: loops.value, sight: { kind: "sees-no-symptom" }, checks: [] }],
-          }),
+          versionOneClauses,
         },
       ],
     });

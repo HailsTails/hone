@@ -32,6 +32,10 @@ describe("readSelectionFile", () => {
       exists: vi.fn<FileTextPort["exists"]>().mockReturnValue("present"),
       write: vi.fn<FileTextPort["write"]>(),
     };
+    const clauses = createMemberClauseIndex({
+      members: [{ clause: noTmpFiles.value, choice: { state: "run", mechanism: "walker" } }],
+    });
+    const clauseSettings = createMemberClauseIndex({ members: [] });
 
     const reading = readSelectionFile({ fileText, path });
 
@@ -40,15 +44,13 @@ describe("readSelectionFile", () => {
       value: {
         version: 1,
         ruleSets: [[team.value, { location: "folder", path: teamRules.value }]],
-        clauses: createMemberClauseIndex({
-          members: [{ clause: noTmpFiles.value, choice: { state: "run", mechanism: "walker" } }],
-        }),
+        clauses,
         exclude: [vendor.value],
         eslintConfigRoots: [],
         fileExceptionWhyChains: "required",
         reportOutput: "full",
         assessment: { forfeiture: "this-run" },
-        clauseSettings: createMemberClauseIndex({ members: [] }),
+        clauseSettings,
         checkEditions: "pinned",
       },
     });

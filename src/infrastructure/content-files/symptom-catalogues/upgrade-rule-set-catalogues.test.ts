@@ -149,6 +149,9 @@ describe("upgradeRuleSetCataloguesOf", () => {
       repoRoot: repoRoot.value,
       installRoot: installRoot.value,
     });
+    const versionOneClauses = createMemberClauseIndex({
+      members: [{ clause: consoleCalls.value, sight: { kind: "sees-no-symptom" }, checks: [] }],
+    });
 
     const catalogues = upgradeRuleSetCataloguesOf(sources);
 
@@ -175,11 +178,7 @@ describe("upgradeRuleSetCataloguesOf", () => {
             checks: [],
             namedBans: [],
           },
-          versionOneClauses: createMemberClauseIndex({
-            members: [
-              { clause: consoleCalls.value, sight: { kind: "sees-no-symptom" }, checks: [] },
-            ],
-          }),
+          versionOneClauses,
         },
       ],
     });

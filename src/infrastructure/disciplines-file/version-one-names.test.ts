@@ -46,6 +46,16 @@ describe("versionOneNamesOf", () => {
   it("gives each clause its sight, a mechanical clause the checks it names, each check named under a clause that clause, and each record kind its format of today", () => {
     const clockSources = createClauseAddress("CD-17#clock-sources");
     assert(clockSources.outcome === "ok");
+    const namedClauses = createMemberClauseIndex({
+      members: [
+        {
+          clause: clockSources.value,
+          kind: "mechanical",
+          anchor: { kind: "file" },
+          checks: [{ name: "clock-sources", symptom: { name: "date-used-directly" } }],
+        },
+      ],
+    });
 
     const names = versionOneNamesOf({
       document: {
@@ -72,16 +82,7 @@ describe("versionOneNamesOf", () => {
           },
         ],
         claimsPieceForms: [],
-        namedClauses: createMemberClauseIndex({
-          members: [
-            {
-              clause: clockSources.value,
-              kind: "mechanical",
-              anchor: { kind: "file" },
-              checks: [{ name: "clock-sources", symptom: { name: "date-used-directly" } }],
-            },
-          ],
-        }),
+        namedClauses,
         clauseOfCheck: new Map([["date-used-directly#clock-sources", clockSources.value]]),
         formatsOfToday: { debt: "file-carve-out" },
       },
@@ -155,6 +156,9 @@ describe("versionOneNamesOf", () => {
   it("names a clause with no checks and no anchor a judgement clause", () => {
     const outside = createClauseAddress("CD-32#outside");
     assert(outside.outcome === "ok");
+    const namedClauses = createMemberClauseIndex({
+      members: [{ clause: outside.value, kind: "judgement" }],
+    });
 
     const names = versionOneNamesOf({
       document: {
@@ -169,9 +173,7 @@ describe("versionOneNamesOf", () => {
       value: {
         clauses: [{ clause: outside.value, sight: { kind: "outside-the-cases" } }],
         claimsPieceForms: [],
-        namedClauses: createMemberClauseIndex({
-          members: [{ clause: outside.value, kind: "judgement" }],
-        }),
+        namedClauses,
         clauseOfCheck: new Map(),
         formatsOfToday: {},
       },
@@ -181,6 +183,9 @@ describe("versionOneNamesOf", () => {
   it("reads a clause outside the cases that carries its review line", () => {
     const citeById = createClauseAddress("CD-39#cite-by-id");
     assert(citeById.outcome === "ok");
+    const namedClauses = createMemberClauseIndex({
+      members: [{ clause: citeById.value, kind: "judgement" }],
+    });
 
     const names = versionOneNamesOf({
       document: {
@@ -202,9 +207,7 @@ describe("versionOneNamesOf", () => {
       value: {
         clauses: [{ clause: citeById.value, sight: { kind: "outside-the-cases" } }],
         claimsPieceForms: [],
-        namedClauses: createMemberClauseIndex({
-          members: [{ clause: citeById.value, kind: "judgement" }],
-        }),
+        namedClauses,
         clauseOfCheck: new Map(),
         formatsOfToday: {},
       },
@@ -364,6 +367,16 @@ describe("readVersionOneNames", () => {
     assert(clockSources.outcome === "ok");
     const text =
       '{ "version": 1, "clauses": [{ "clause": "CD-17#clock-sources", "sight": { "kind": "one-symptom", "symptom": "date-used-directly" }, "checks": ["date-used-directly#clock-sources"], "anchor": { "kind": "file" } }], "recordKinds": {} }';
+    const namedClauses = createMemberClauseIndex({
+      members: [
+        {
+          clause: clockSources.value,
+          kind: "mechanical",
+          anchor: { kind: "file" },
+          checks: [{ name: "clock-sources", symptom: { name: "date-used-directly" } }],
+        },
+      ],
+    });
 
     const names = readVersionOneNames({
       fileText: createHoldingFileText({ text }),
@@ -381,16 +394,7 @@ describe("readVersionOneNames", () => {
           },
         ],
         claimsPieceForms: [],
-        namedClauses: createMemberClauseIndex({
-          members: [
-            {
-              clause: clockSources.value,
-              kind: "mechanical",
-              anchor: { kind: "file" },
-              checks: [{ name: "clock-sources", symptom: { name: "date-used-directly" } }],
-            },
-          ],
-        }),
+        namedClauses,
         clauseOfCheck: new Map([["date-used-directly#clock-sources", clockSources.value]]),
         formatsOfToday: {},
       },
