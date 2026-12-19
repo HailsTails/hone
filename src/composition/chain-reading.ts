@@ -33,7 +33,7 @@ export const readCatalogueChains = (request: {
   if (settled.outcome === "failed") {
     return settled;
   }
-  const { catalogue } = settled.value;
+  const { catalogue } = settled.value.content;
   return {
     outcome: "ok",
     value: { catalogue, chains: mapNameToChains({ catalogue, name: request.name }) },

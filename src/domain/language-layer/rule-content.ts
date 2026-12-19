@@ -1,11 +1,11 @@
 import { gatheredOutcomes } from "../gathered-outcomes.ts";
 import type { Result } from "../result.ts";
-import type { ClauseAddress, RuleSetIdentity } from "../rule-set/clause-address-types.ts";
+import type { RuleSetIdentity } from "../rule-set/clause-address-types.ts";
+import { TOOL_RULE_SET } from "../rule-set/clause-address.ts";
 import type { EngineId } from "../rule-set/identifier-types.ts";
 import { type OwnedName, ownedNameText } from "../rule-set/rule-set-identity.ts";
 import type { CheckAddressText } from "./check-address-text.ts";
 import { checkAddressOf, qualifiedAddressOf, qualifiedCheckAddressOf } from "./check-address.ts";
-import { createClauseChecks, mapClauseToChecks } from "./clause-checks.ts";
 import type {
   AnsweredForm,
   Case,
@@ -55,14 +55,35 @@ export type RuleContent<
   readonly namedBan: (address: NamedBanAddress) => Result<NamedBan, NamedBanUnheld>;
   readonly pointsOfSymptom: (symptom: SymptomAddress) => Result<readonly Pointed[], SymptomUnheld>;
   readonly checksOfSymptom: (symptom: SymptomAddress) => readonly CheckContent[];
-  readonly checksOfClause: (clause: ClauseAddress) => readonly Each[];
   readonly examplesOfForm: (answered: AnsweredForm) => readonly ExampleAddress[];
+  readonly catalogue: RuleSetContent<Each>["catalogue"];
 };
 
 export type RuleSetContent<Each extends CheckContent = CheckContent> = {
   readonly ruleSet: RuleSetIdentity;
-  readonly catalogue: Pick<CatalogueContent, "symptoms" | "recipes" | "cases" | "namedBans"> & {
-    readonly checks: readonly Each[];
+  readonly catalogue: Omit<CatalogueContent, "checks"> & { readonly checks: readonly Each[] };
+};
+
+const createRunCatalogue = <Each extends CheckContent>(request: {
+  readonly catalogues: readonly RuleSetContent<Each>[];
+}): RuleSetContent<Each>["catalogue"] => {
+  const tool = request.catalogues.find(({ ruleSet }) => ruleSet === TOOL_RULE_SET)?.catalogue;
+  const all = [
+    ...(tool === undefined ? [] : [tool]),
+    ...request.catalogues
+      .filter(({ ruleSet }) => ruleSet !== TOOL_RULE_SET)
+      .map(({ catalogue }) => catalogue),
+  ];
+  return {
+    principles: all.flatMap(({ principles }) => principles),
+    rules: all.flatMap(({ rules }) => rules),
+    cases: all.flatMap(({ cases }) => cases),
+    recipes: all.flatMap(({ recipes }) => recipes),
+    symptoms: all.flatMap(({ symptoms }) => symptoms),
+    checks: all.flatMap(({ checks }) => checks),
+    recordKinds: tool?.recordKinds ?? [],
+    reviewOnlyChecks: tool?.reviewOnlyChecks ?? [],
+    namedBans: tool?.namedBans ?? [],
   };
 };
 
@@ -215,25 +236,26 @@ const createSymptomUnheld = (symptom: SymptomAddress): SymptomUnheld => ({
   symptom,
 });
 
+const createCheckAccessor = <Each extends CheckContent>(request: {
+  readonly checks: readonly Each[];
+}): RuleContent<keyof Symptom, Each>["check"] =>
+  mapIndexToAccessor({
+    index: createIndex({
+      contents: request.checks,
+      address: (check) => qualifiedCheckAddressOf({ check }),
+    }),
+    address: (check: CheckAddress) => qualifiedCheckAddressOf({ check }),
+    miss: (check): CheckUnheld => ({ kind: "check-unheld", check }),
+  });
+
 const createCheckLookups = <Each extends CheckContent>(request: {
   readonly catalogues: readonly RuleSetContent<Each>[];
-}): Pick<RuleContent<keyof Symptom, Each>, "check" | "checksOfSymptom" | "checksOfClause"> => {
+}): Pick<RuleContent<keyof Symptom, Each>, "check" | "checksOfSymptom"> => {
   const { catalogues } = request;
   const checksOfSymptom = createChecksIndex({ catalogues });
-  const clauseChecks = createClauseChecks({
-    catalogues: catalogues.map(({ catalogue }) => catalogue),
-  });
   return {
-    check: mapIndexToAccessor({
-      index: createIndex({
-        contents: catalogues.flatMap(({ catalogue }) => catalogue.checks),
-        address: (check) => qualifiedCheckAddressOf({ check }),
-      }),
-      address: (check: CheckAddress) => qualifiedCheckAddressOf({ check }),
-      miss: (check): CheckUnheld => ({ kind: "check-unheld", check }),
-    }),
+    check: createCheckAccessor({ checks: catalogues.flatMap(({ catalogue }) => catalogue.checks) }),
     checksOfSymptom: (symptom) => checksOfSymptom.get(ownedNameText(symptom)) ?? [],
-    checksOfClause: (clause) => mapClauseToChecks({ clauseChecks, clause }),
   };
 };
 
@@ -243,6 +265,7 @@ export const createRuleContent = <Each extends CheckContent>(request: {
   const { catalogues } = request;
   const examples = createExamplesIndex({ catalogues });
   return {
+    catalogue: createRunCatalogue({ catalogues }),
     ...createCheckLookups({ catalogues }),
     pointsOfSymptom: mapIndexToAccessor({
       index: createPointsIndex({ catalogues }),
@@ -342,15 +365,28 @@ export const mapChecksToHeldChecks = (request: {
     }),
   });
 
-export const createHeldChecks = (request: {
+type HeldChecksRequest = {
   readonly catalogues: readonly (RuleSetContent & {
     readonly catalogue: { readonly checks: readonly Check[] };
   })[];
-}): Result<readonly HeldCheck[], SymptomUnheld> =>
+};
+
+export const createHeldChecks = (
+  request: HeldChecksRequest,
+): Result<readonly HeldCheck[], SymptomUnheld> =>
   mapChecksToHeldChecks({
     content: createRuleContent(request),
     checks: request.catalogues.flatMap(({ catalogue }) => catalogue.checks),
   });
+
+export const createHeldCheckContent = (
+  request: HeldChecksRequest,
+): Result<Pick<RuleContent<keyof Symptom, HeldCheck>, "check">, SymptomUnheld> => {
+  const held = createHeldChecks(request);
+  return held.outcome === "failed"
+    ? held
+    : { outcome: "ok", value: { check: createCheckAccessor({ checks: held.value }) } };
+};
 
 export const listCheckAddresses = (request: {
   readonly catalogues: readonly Pick<RuleSetContent, "catalogue">[];

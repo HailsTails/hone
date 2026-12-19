@@ -26,11 +26,6 @@ const PATH: PathPort = {
 
 const NO_REPO: LoadFailure = { kind: "arguments-invalid", detail: "--repo is required" };
 
-const NOT_READY: RunLoadFailure = {
-  context: "shared",
-  failure: { kind: "not-ready-yet", what: { thing: "command", command: "split-records" } },
-};
-
 const MODULE_URL = "file:///install/src/hone.ts";
 
 describe("createStartUpFailedCommand", () => {
@@ -46,12 +41,13 @@ describe("createStartUpFailedCommand", () => {
     });
 
     await handler({ process, moduleUrl: MODULE_URL });
-
-    expect({
+    const output = {
       writes: vi.mocked(process.writeOut).mock.calls,
       errors: vi.mocked(process.writeError).mock.calls,
       exits: vi.mocked(process.exitWith).mock.calls,
-    }).toEqual({
+    };
+
+    expect(output).toEqual({
       writes: [
         [{ text: "load failure: unexpected-error hone-records: not a repo-relative path\n" }],
       ],
@@ -84,11 +80,12 @@ describe("commandOf", () => {
     const handler = commandOf({ tool, ports: { path: PATH } });
 
     await handler({ process, remedyInvocation: "installed-hone", moduleUrl: MODULE_URL });
-
-    expect({
+    const output = {
       writes: vi.mocked(process.writeOut).mock.calls,
       exits: vi.mocked(process.exitWith).mock.calls,
-    }).toEqual({ writes: [[{ text: "ran shop\n" }]], exits: [[{ code: 0 }]] });
+    };
+
+    expect(output).toEqual({ writes: [[{ text: "ran shop\n" }]], exits: [[{ code: 0 }]] });
   });
 
   it("prints the parse failure and runs nothing", async () => {
@@ -109,12 +106,13 @@ describe("commandOf", () => {
     const handler = commandOf({ tool, ports: { path: PATH } });
 
     await handler({ process, remedyInvocation: "installed-hone", moduleUrl: MODULE_URL });
-
-    expect({
+    const output = {
       writes: vi.mocked(process.writeOut).mock.calls,
       exits: vi.mocked(process.exitWith).mock.calls,
       runs: vi.mocked(tool.run).mock.calls,
-    }).toEqual({
+    };
+
+    expect(output).toEqual({
       writes: [[{ text: loadFailureOutcome({ failure: NO_REPO }).text }]],
       exits: [[{ code: 2 }]],
       runs: [],
@@ -141,19 +139,26 @@ describe("commandOf", () => {
     const handler = commandOf({ tool, ports: { path: PATH } });
 
     await handler({ process, remedyInvocation: "installed-hone", moduleUrl: MODULE_URL });
-
-    expect({
+    const output = {
       writes: vi.mocked(process.writeOut).mock.calls,
       exits: vi.mocked(process.exitWith).mock.calls,
-    }).toEqual({
+    };
+
+    expect(output).toEqual({
       writes: [[{ text: loadFailureOutcome({ failure: NO_REPO }).text }]],
       exits: [[{ code: 2 }]],
     });
   });
 
   it("prints a run failure the run gives, with no upgrade command when no repository was located", async () => {
+    const failure: RunLoadFailure = {
+      context: "shared",
+      failure: { kind: "not-ready-yet", what: { thing: "command", command: "split-records" } },
+    };
+    const expected = mapRunLoadFailureToOutcome({ failure, upgradeCommand: undefined });
+
     const process: ProcessPort = {
-      arguments: ["shop"],
+      arguments: ["--repo"],
       writeOut: vi.fn<ProcessPort["writeOut"]>(),
       writeError: vi.fn<ProcessPort["writeError"]>(),
       exitWith: vi.fn<ProcessPort["exitWith"]>(),
@@ -164,23 +169,23 @@ describe("commandOf", () => {
         .mockReturnValue({ outcome: "ok", value: "shop" }),
       run: vi
         .fn<ToolCommand<string, string, { readonly path: PathPort }>["run"]>()
-        .mockResolvedValue(createCommandRunFailure({ failure: NOT_READY })),
+        .mockResolvedValue(createCommandRunFailure({ failure })),
       print: vi.fn<ToolCommand<string, string, { readonly path: PathPort }>["print"]>(),
     };
 
     const handler = commandOf({ tool, ports: { path: PATH } });
 
     await handler({ process, remedyInvocation: "installed-hone", moduleUrl: MODULE_URL });
-
-    expect({
+    const output = {
       writes: vi.mocked(process.writeOut).mock.calls,
       exits: vi.mocked(process.exitWith).mock.calls,
-    }).toEqual({
+    };
+
+    expect(output).toEqual({
       writes: [
         [
           {
-            text: mapRunLoadFailureToOutcome({ failure: NOT_READY, upgradeCommand: undefined })
-              .text,
+            text: expected.text,
           },
         ],
       ],

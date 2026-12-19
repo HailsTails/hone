@@ -152,7 +152,9 @@ const createRecordInput = (request: {
         git,
         gitTree: ports.gitTree,
         directory: ports.directory,
+        path,
         repoRoot: located.repoRoot,
+        installRoot: located.installRoot,
         catalogue,
       }),
     recordsStoreOf: ({ repoRoot }) =>

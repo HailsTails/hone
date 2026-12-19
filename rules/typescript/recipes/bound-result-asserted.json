@@ -63,6 +63,15 @@
           "form": "a-step-after-the-first-assertion"
         }
       ]
+    },
+    {
+      "anchor": "a-call-repeated-with-the-same-arguments",
+      "answers": [
+        {
+          "check": "value-built-twice#test-body",
+          "form": "a-call-repeated-with-the-same-arguments"
+        }
+      ]
     }
   ]
 }

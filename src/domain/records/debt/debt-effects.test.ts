@@ -3,7 +3,6 @@ import { assert, describe, expect, it } from "vitest";
 import type {
   Case,
   CheckAddress,
-  Engine,
   Pointed,
   Principle,
   Recipe,
@@ -14,17 +13,9 @@ import type {
 import { createRepoPath } from "../../repository/repo-path.ts";
 import { TOOL_RULE_SET } from "../../rule-set/clause-address.ts";
 import { createRuleSetName } from "../../rule-set/create-rule-set-name.ts";
-import type {
-  PlacedRecord,
-  RefusedRecord,
-  SymptomReach,
-  Debt,
-} from "../hone-records/hone-record.ts";
+import type { PlacedRecord, RefusedRecord, Debt } from "../hone-records/hone-record.ts";
 import { type DebtEffectsRequest, debtOutcomesOf } from "./debt-effects.ts";
-
-const WALKER: Engine = { name: "walker" };
-
-const WHOLE_SYMPTOM: SymptomReach = { reaches: "whole-symptom" };
+import type { UnprojectedDebtSite } from "./debt-sites.ts";
 
 const TESTS_ARE_OURS: Principle = {
   ruleSet: TOOL_RULE_SET,
@@ -169,13 +160,7 @@ const CLAIMED_TYPE: Symptom = {
 
 const CLOCK_CHECK: CheckAddress = { name: "clock-sources", symptom: DATE_USED_DIRECTLY };
 
-const CAST_CHECK: CheckAddress = { name: "cast-expressions", symptom: CLAIMED_TYPE };
-
 const ORDER_FILE = "src/orders/charge-order.ts";
-
-const TOUCHED_FILE = "src/orders/edited-order.ts";
-
-const LEFT_FOLDER = "src/legacy";
 
 const LEFT_FILE = "src/legacy/old-order.ts";
 
@@ -187,20 +172,6 @@ const HELD_CLOCK_DEBT = {
   kind: "debt",
   symptom: DATE_USED_DIRECTLY,
   reach: { reaches: "one-check", check: CLOCK_CHECK },
-  holding: { held: "stated" },
-} satisfies Omit<Debt, "file">;
-
-const HELD_WHOLE_SYMPTOM_DEBT = {
-  kind: "debt",
-  symptom: CLAIMED_TYPE,
-  reach: WHOLE_SYMPTOM,
-  holding: { held: "stated" },
-} satisfies Omit<Debt, "file">;
-
-const HELD_CAST_DEBT = {
-  kind: "debt",
-  symptom: CLAIMED_TYPE,
-  reach: { reaches: "one-check", check: CAST_CHECK },
   holding: { held: "stated" },
 } satisfies Omit<Debt, "file">;
 
@@ -248,7 +219,11 @@ describe("what record-debt does with each symptom and file the check finds", () 
     assert(orderFile.outcome === "ok");
 
     const folder = ordersFolder.value;
-    const unprojected = { folder, selectionFolder: srcFolder.value, mechanism: WALKER.name };
+    const unprojected = {
+      folder,
+      selectionFolder: srcFolder.value,
+      mechanism: "walker",
+    } satisfies UnprojectedDebtSite;
 
     const debtOutcomes = debtOutcomesOf({
       ...REQUEST,
@@ -326,6 +301,40 @@ describe("what record-debt does with each symptom and file the check finds", () 
         file: orderFile.value,
         effect: "already-recorded",
         heldIn: debtFile.value,
+      },
+    ]);
+  });
+
+  it("records debt beside a held record that is not debt", () => {
+    const orderFile = createRepoPath(ORDER_FILE);
+    assert(orderFile.outcome === "ok");
+    const debtFile = createRepoPath(DEBT_FILE);
+    assert(debtFile.outcome === "ok");
+    const deviation: PlacedRecord = {
+      place: { file: debtFile.value, index: 0 },
+      record: {
+        kind: "deviation",
+        recipe: { ruleSet: TOOL_RULE_SET, name: "does-one-job" },
+        file: orderFile.value,
+        reasonFails: "a",
+        evidence: "b",
+        ruleHolds: "c",
+      },
+    };
+
+    const debtOutcomes = debtOutcomesOf({
+      ...REQUEST,
+      sites: [{ ...CLOCK_SITE, file: orderFile.value }],
+      records: [deviation],
+    });
+
+    expect(debtOutcomes).toEqual([
+      {
+        ruleSet: TOOL_RULE_SET,
+        address: CLOCK_ADDRESS,
+        file: orderFile.value,
+        effect: "recorded",
+        findings: 2,
       },
     ]);
   });
@@ -437,7 +446,13 @@ describe("what record-debt does with each symptom and file the check finds", () 
     assert(debtFile.outcome === "ok");
     const heldWholeSymptomDebt: PlacedRecord = {
       place: { file: debtFile.value, index: 1 },
-      record: { ...HELD_WHOLE_SYMPTOM_DEBT, file: orderFile.value },
+      record: {
+        kind: "debt",
+        symptom: CLAIMED_TYPE,
+        reach: { reaches: "whole-symptom" },
+        file: orderFile.value,
+        holding: { held: "stated" },
+      },
     };
 
     const debtOutcomes = debtOutcomesOf({
@@ -488,7 +503,13 @@ describe("what record-debt does with each symptom and file the check finds", () 
     assert(orderFile.outcome === "ok");
     const heldCastDebt: PlacedRecord = {
       place: { file: debtFile.value, index: 2 },
-      record: { ...HELD_CAST_DEBT, file: orderFile.value },
+      record: {
+        kind: "debt",
+        symptom: CLAIMED_TYPE,
+        reach: { reaches: "one-check", check: { name: "cast-expressions", symptom: CLAIMED_TYPE } },
+        file: orderFile.value,
+        holding: { held: "stated" },
+      },
     };
 
     const debtOutcomes = debtOutcomesOf({
@@ -519,7 +540,7 @@ describe("what record-debt does with each symptom and file the check finds", () 
   it("leaves a file under a --leave path, naming the path", () => {
     const leftFile = createRepoPath(LEFT_FILE);
     assert(leftFile.outcome === "ok");
-    const leftFolder = createRepoPath(LEFT_FOLDER);
+    const leftFolder = createRepoPath("src/legacy");
     assert(leftFolder.outcome === "ok");
 
     const debtOutcomes = debtOutcomesOf({
@@ -577,7 +598,7 @@ describe("what record-debt does with each symptom and file the check finds", () 
   });
 
   it("records debt on a file this change changed, for the check's forfeiture to judge", () => {
-    const touchedFile = createRepoPath(TOUCHED_FILE);
+    const touchedFile = createRepoPath("src/orders/edited-order.ts");
     assert(touchedFile.outcome === "ok");
 
     const debtOutcomes = debtOutcomesOf({

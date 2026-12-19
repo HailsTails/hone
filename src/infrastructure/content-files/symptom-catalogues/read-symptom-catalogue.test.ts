@@ -15,9 +15,8 @@ import type {
 } from "../../../domain/language-layer/symptom-catalogue.ts";
 import type { AbsolutePath } from "../../../domain/repository/absolute-path-types.ts";
 import { createAbsoluteRoot } from "../../../domain/repository/absolute-path.ts";
-import type { TeamRuleSet, ClauseAddress } from "../../../domain/rule-set/clause-address-types.ts";
+import type { TeamRuleSet } from "../../../domain/rule-set/clause-address-types.ts";
 import { TOOL_RULE_SET } from "../../../domain/rule-set/clause-address.ts";
-import { createClauseAddress } from "../../../domain/rule-set/create-clause-address.ts";
 import { createRuleSetName } from "../../../domain/rule-set/create-rule-set-name.ts";
 import { everyOk } from "../../../domain/settings/every-ok.ts";
 import { createPathPort } from "../../node/path-port.ts";
@@ -28,8 +27,6 @@ const INSTALL_ROOT = "/install";
 const TEAM_ROOT = "/repo/team-rules";
 
 const PATH = createPathPort({ flavour: "posix", workingDirectory: () => "/install" });
-
-const NAMES_PATH = "/install/src/infrastructure/disciplines-file/version-one-names.json";
 
 const NAMES_TEXT =
   '{ "version": 1, "clauses": [{ "clause": "CD-44#parameter-reassignment", "sight": { "kind": "one-symptom", "symptom": "rebinding" }, "checks": ["rebinding#parameter-reassignment"], "anchor": { "kind": "file" } }], "recordKinds": { "authorised-location": "authorised-location", "debt": "file-carve-out" } }';
@@ -125,103 +122,86 @@ const PARAMETER_REASSIGNMENT_ENTRIES: readonly DirectoryEntry[] = [
   { name: "parameter-reassignment.json", kind: "file" },
 ];
 
-const REASSIGNED_ENTRIES: readonly DirectoryEntry[] = [
-  { name: "reassigned.md", kind: "file" },
-  { name: "reassigned.json", kind: "file" },
-];
-
-const SQL_TEAM_RULES_FOLDER_ENTRIES: readonly DirectoryEntry[] = [
-  { name: "cases", kind: "directory" },
-  { name: "principles", kind: "directory" },
-  { name: "sql", kind: "directory" },
-];
-
-const TYPESCRIPT_TEAM_RULES_FOLDER_ENTRIES: readonly DirectoryEntry[] = [
-  { name: "cases", kind: "directory" },
-  { name: "principles", kind: "directory" },
-  { name: "typescript", kind: "directory" },
-];
-
-const UNLISTED: DirectoryPort = {
-  list: vi.fn<DirectoryPort["list"]>(),
-  create: vi.fn<DirectoryPort["create"]>(),
-};
-
 const PIECE_WITHOUT_FORMS_TEXT = '{"version":2,"anchor":{"kind":"file"},"settings":{}}';
 
-const ITEM_FOLDER_FILE_TEXT: FileTextPort = {
-  exists: vi.fn<FileTextPort["exists"]>().mockReturnValue("present"),
-  read: vi
-    .fn<FileTextPort["read"]>()
-    .mockReturnValueOnce({ outcome: "ok", value: NAMES_TEXT })
-    .mockReturnValueOnce({ outcome: "ok", value: MAKES_A_NEW_VALUE_PAGE_TEXT })
-    .mockReturnValueOnce({ outcome: "ok", value: MAKES_A_NEW_VALUE_FACTS_TEXT })
-    .mockReturnValueOnce({ outcome: "ok", value: NO_HIDDEN_EFFECTS_PAGE_TEXT })
-    .mockReturnValueOnce({ outcome: "ok", value: NO_HIDDEN_EFFECTS_FACTS_TEXT })
-    .mockReturnValueOnce({ outcome: "ok", value: AUTHORISED_LOCATION_PAGE_TEXT })
-    .mockReturnValueOnce({ outcome: "ok", value: AUTHORISED_LOCATION_FACTS_TEXT })
-    .mockReturnValueOnce({ outcome: "ok", value: DEBT_PAGE_TEXT })
-    .mockReturnValueOnce({ outcome: "ok", value: DEBT_FACTS_TEXT })
-    .mockReturnValueOnce({ outcome: "ok", value: REBINDING_PAGE_TEXT })
-    .mockReturnValueOnce({ outcome: "ok", value: REBINDING_FACTS_TEXT })
-    .mockReturnValueOnce({ outcome: "ok", value: PARAMETER_REASSIGNMENT_PAGE_TEXT })
-    .mockReturnValueOnce({ outcome: "ok", value: PARAMETER_REASSIGNMENT_FACTS_TEXT })
-    .mockReturnValueOnce({ outcome: "ok", value: PIECE_WITHOUT_FORMS_TEXT }),
-  write: vi.fn<FileTextPort["write"]>(),
-};
-const ITEM_FOLDER_DIRECTORY: DirectoryPort = {
-  list: vi
-    .fn<DirectoryPort["list"]>()
-    .mockReturnValueOnce({
-      outcome: "ok",
-      value: [
-        { name: "cases", kind: "directory" },
-        { name: "principles", kind: "directory" },
-        { name: "record-kinds", kind: "directory" },
-        { name: "typescript", kind: "directory" },
-      ],
-    })
-    .mockReturnValueOnce({
-      outcome: "ok",
-      value: [
-        { name: "makes-a-new-value-from-what-it-has.md", kind: "file" },
-        { name: "makes-a-new-value-from-what-it-has.json", kind: "file" },
-      ],
-    })
-    .mockReturnValueOnce({
-      outcome: "ok",
-      value: [
-        { name: "no-hidden-effects.md", kind: "file" },
-        { name: "no-hidden-effects.json", kind: "file" },
-      ],
-    })
-    .mockReturnValueOnce({
-      outcome: "ok",
-      value: [
-        { name: "authorised-location.md", kind: "file" },
-        { name: "authorised-location.json", kind: "file" },
-        { name: "debt.md", kind: "file" },
-        { name: "debt.json", kind: "file" },
-      ],
-    })
-    .mockReturnValueOnce({ outcome: "ok", value: SYMPTOMS_FOLDER_LISTING })
-    .mockReturnValueOnce({
-      outcome: "ok",
-      value: [
-        { name: "rebinding", kind: "directory" },
-        { name: "rebinding.md", kind: "file" },
-        { name: "rebinding.json", kind: "file" },
-      ],
-    })
-    .mockReturnValueOnce({ outcome: "ok", value: PARAMETER_REASSIGNMENT_ENTRIES }),
-  create: vi.fn<DirectoryPort["create"]>(),
+const createItemFolderPorts = (): {
+  readonly fileText: FileTextPort;
+  readonly directory: DirectoryPort;
+} => {
+  const fileText: FileTextPort = {
+    exists: vi.fn<FileTextPort["exists"]>().mockReturnValue("present"),
+    read: vi
+      .fn<FileTextPort["read"]>()
+      .mockReturnValueOnce({ outcome: "ok", value: NAMES_TEXT })
+      .mockReturnValueOnce({ outcome: "ok", value: MAKES_A_NEW_VALUE_PAGE_TEXT })
+      .mockReturnValueOnce({ outcome: "ok", value: MAKES_A_NEW_VALUE_FACTS_TEXT })
+      .mockReturnValueOnce({ outcome: "ok", value: NO_HIDDEN_EFFECTS_PAGE_TEXT })
+      .mockReturnValueOnce({ outcome: "ok", value: NO_HIDDEN_EFFECTS_FACTS_TEXT })
+      .mockReturnValueOnce({ outcome: "ok", value: AUTHORISED_LOCATION_PAGE_TEXT })
+      .mockReturnValueOnce({ outcome: "ok", value: AUTHORISED_LOCATION_FACTS_TEXT })
+      .mockReturnValueOnce({ outcome: "ok", value: DEBT_PAGE_TEXT })
+      .mockReturnValueOnce({ outcome: "ok", value: DEBT_FACTS_TEXT })
+      .mockReturnValueOnce({ outcome: "ok", value: REBINDING_PAGE_TEXT })
+      .mockReturnValueOnce({ outcome: "ok", value: REBINDING_FACTS_TEXT })
+      .mockReturnValueOnce({ outcome: "ok", value: PARAMETER_REASSIGNMENT_PAGE_TEXT })
+      .mockReturnValueOnce({ outcome: "ok", value: PARAMETER_REASSIGNMENT_FACTS_TEXT })
+      .mockReturnValueOnce({ outcome: "ok", value: PIECE_WITHOUT_FORMS_TEXT }),
+    write: vi.fn<FileTextPort["write"]>(),
+  };
+
+  const directory: DirectoryPort = {
+    list: vi
+      .fn<DirectoryPort["list"]>()
+      .mockReturnValueOnce({
+        outcome: "ok",
+        value: [
+          { name: "cases", kind: "directory" },
+          { name: "principles", kind: "directory" },
+          { name: "record-kinds", kind: "directory" },
+          { name: "typescript", kind: "directory" },
+        ],
+      })
+      .mockReturnValueOnce({
+        outcome: "ok",
+        value: [
+          { name: "makes-a-new-value-from-what-it-has.md", kind: "file" },
+          { name: "makes-a-new-value-from-what-it-has.json", kind: "file" },
+        ],
+      })
+      .mockReturnValueOnce({
+        outcome: "ok",
+        value: [
+          { name: "no-hidden-effects.md", kind: "file" },
+          { name: "no-hidden-effects.json", kind: "file" },
+        ],
+      })
+      .mockReturnValueOnce({
+        outcome: "ok",
+        value: [
+          { name: "authorised-location.md", kind: "file" },
+          { name: "authorised-location.json", kind: "file" },
+          { name: "debt.md", kind: "file" },
+          { name: "debt.json", kind: "file" },
+        ],
+      })
+      .mockReturnValueOnce({ outcome: "ok", value: SYMPTOMS_FOLDER_LISTING })
+      .mockReturnValueOnce({
+        outcome: "ok",
+        value: [
+          { name: "rebinding", kind: "directory" },
+          { name: "rebinding.md", kind: "file" },
+          { name: "rebinding.json", kind: "file" },
+        ],
+      })
+      .mockReturnValueOnce({ outcome: "ok", value: PARAMETER_REASSIGNMENT_ENTRIES }),
+    create: vi.fn<DirectoryPort["create"]>(),
+  };
+
+  return { fileText, directory };
 };
 
 const PIECE_FORMS_NAMES_TEXT =
   '{ "version": 1, "clauses": [{ "clause": "CD-27#test-body-logic", "sight": "piece-forms", "checks": ["rebinding#test-body"], "anchor": { "kind": "file" } }], "recordKinds": { "authorised-location": "authorised-location", "debt": "file-carve-out" } }';
-
-const TEST_BODY_PIECE_PATH =
-  "/install/src/infrastructure/engines/walker/rebinding/test-body/piece.json";
 
 const TEST_BODY_PIECE_TEXT =
   '{"version":2,"anchor":{"kind":"file"},"settings":{},"forms":{"a-let":{"symptom":"rebinding","check":"test-body"}}}';
@@ -265,49 +245,110 @@ const SYMPTOMS_FOLDER_ENTRIES: readonly DirectoryEntry[] = [
   { name: "rebinding.json", kind: "file" },
 ];
 
-const createContentWithPieceForms = (request: {
-  readonly testBodyLogic: ClauseAddress;
-}): CatalogueContent => ({
-  principles: [INSTALLED_NO_HIDDEN_EFFECTS],
-  rules: [],
-  cases: [INSTALLED_MAKES_A_NEW_VALUE],
-  recipes: [],
-  recordKinds: [AUTHORISED_LOCATION, DEBT],
-  symptoms: [INSTALLED_REBINDING],
-  clauses: [
-    {
-      clause: request.testBodyLogic,
-      sight: {
-        kind: "symptom-by-form",
-        forms: [{ form: "a-let", symptom: { ruleSet: "hone", name: "rebinding" } }],
-      },
-    },
-  ],
-  checks: [
-    {
-      name: "test-body",
-      symptom: { ruleSet: "hone", name: "rebinding" },
-      page: "/install/rules/typescript/symptoms/rebinding/test-body.md",
-      clause: request.testBodyLogic,
-      forms: ["a-let"],
-      findingSpecifics: [],
-    },
-  ],
-  namedBans: [],
-});
-
 const TEAM_ROOTS = [TEAM_ROOT, INSTALL_ROOT] as const;
 
-const TEAM_REBINDING = { ruleSet: { name: "team" }, name: "rebinding" } as const;
+const createPieceFormsPorts = (): {
+  readonly fileText: FileTextPort;
+  readonly directory: DirectoryPort;
+} => {
+  const fileText: FileTextPort = {
+    exists: vi.fn<FileTextPort["exists"]>().mockReturnValue("present"),
+    read: vi
+      .fn<FileTextPort["read"]>()
+      .mockReturnValueOnce({ outcome: "ok", value: PIECE_FORMS_NAMES_TEXT })
+      .mockReturnValueOnce({ outcome: "ok", value: TEST_BODY_PIECE_TEXT })
+      .mockReturnValueOnce({ outcome: "ok", value: MAKES_A_NEW_VALUE_PAGE_TEXT })
+      .mockReturnValueOnce({ outcome: "ok", value: MAKES_A_NEW_VALUE_FACTS_TEXT })
+      .mockReturnValueOnce({ outcome: "ok", value: NO_HIDDEN_EFFECTS_PAGE_TEXT })
+      .mockReturnValueOnce({ outcome: "ok", value: NO_HIDDEN_EFFECTS_FACTS_TEXT })
+      .mockReturnValueOnce({ outcome: "ok", value: AUTHORISED_LOCATION_PAGE_TEXT })
+      .mockReturnValueOnce({ outcome: "ok", value: AUTHORISED_LOCATION_FACTS_TEXT })
+      .mockReturnValueOnce({ outcome: "ok", value: DEBT_PAGE_TEXT })
+      .mockReturnValueOnce({ outcome: "ok", value: DEBT_FACTS_TEXT })
+      .mockReturnValueOnce({ outcome: "ok", value: REBINDING_PAGE_TEXT })
+      .mockReturnValueOnce({ outcome: "ok", value: REBINDING_FACTS_TEXT })
+      .mockReturnValueOnce({ outcome: "ok", value: TEST_BODY_PAGE_TEXT })
+      .mockReturnValueOnce({ outcome: "ok", value: TEST_BODY_FACTS_TEXT })
+      .mockReturnValueOnce({ outcome: "ok", value: TEST_BODY_PIECE_TEXT }),
+    write: vi.fn<FileTextPort["write"]>(),
+  };
+  const directory: DirectoryPort = {
+    list: vi
+      .fn<DirectoryPort["list"]>()
+      .mockReturnValueOnce({ outcome: "ok", value: RULES_FOLDER_ENTRIES })
+      .mockReturnValueOnce({ outcome: "ok", value: CASES_FOLDER_ENTRIES })
+      .mockReturnValueOnce({ outcome: "ok", value: PRINCIPLES_FOLDER_ENTRIES })
+      .mockReturnValueOnce({ outcome: "ok", value: RECORD_KINDS_FOLDER_ENTRIES })
+      .mockReturnValueOnce({ outcome: "ok", value: SYMPTOMS_FOLDER_LISTING })
+      .mockReturnValueOnce({ outcome: "ok", value: SYMPTOMS_FOLDER_ENTRIES })
+      .mockReturnValueOnce({ outcome: "ok", value: TEST_BODY_FOLDER_ENTRIES }),
+    create: vi.fn<DirectoryPort["create"]>(),
+  };
+
+  return { fileText, directory };
+};
+
+const createTeamClausePorts = (): {
+  readonly fileText: FileTextPort;
+  readonly directory: DirectoryPort;
+} => {
+  const fileText: FileTextPort = {
+    exists: vi.fn<FileTextPort["exists"]>().mockReturnValue("present"),
+    read: vi
+      .fn<FileTextPort["read"]>()
+      .mockReturnValueOnce({
+        outcome: "ok",
+        value:
+          '{ "version": 1, "clauses": [{ "clause": "team/TM-1#reassigned", "sight": { "kind": "one-symptom", "symptom": "rebinding" }, "checks": ["rebinding#reassigned"], "anchor": { "kind": "file" } }], "recordKinds": {} }',
+      })
+      .mockReturnValueOnce({ outcome: "ok", value: MAKES_A_NEW_VALUE_PAGE_TEXT })
+      .mockReturnValueOnce({ outcome: "ok", value: MAKES_A_NEW_VALUE_FACTS_TEXT })
+      .mockReturnValueOnce({ outcome: "ok", value: NO_HIDDEN_EFFECTS_PAGE_TEXT })
+      .mockReturnValueOnce({ outcome: "ok", value: NO_HIDDEN_EFFECTS_FACTS_TEXT })
+      .mockReturnValueOnce({ outcome: "ok", value: REBINDING_PAGE_TEXT })
+      .mockReturnValueOnce({ outcome: "ok", value: REBINDING_FACTS_TEXT })
+      .mockReturnValueOnce({ outcome: "ok", value: PARAMETER_REASSIGNMENT_PAGE_TEXT })
+      .mockReturnValueOnce({ outcome: "ok", value: PARAMETER_REASSIGNMENT_FACTS_TEXT })
+      .mockReturnValueOnce({ outcome: "ok", value: PIECE_WITHOUT_FORMS_TEXT }),
+    write: vi.fn<FileTextPort["write"]>(),
+  };
+  const directory: DirectoryPort = {
+    list: vi
+      .fn<DirectoryPort["list"]>()
+      .mockReturnValueOnce({
+        outcome: "ok",
+        value: [
+          { name: "cases", kind: "directory" },
+          { name: "principles", kind: "directory" },
+          { name: "typescript", kind: "directory" },
+        ],
+      })
+      .mockReturnValueOnce({ outcome: "ok", value: CASES_FOLDER_ENTRIES })
+      .mockReturnValueOnce({ outcome: "ok", value: PRINCIPLES_FOLDER_ENTRIES })
+      .mockReturnValueOnce({ outcome: "ok", value: SYMPTOMS_FOLDER_LISTING })
+      .mockReturnValueOnce({ outcome: "ok", value: SYMPTOMS_FOLDER_ENTRIES })
+      .mockReturnValueOnce({
+        outcome: "ok",
+        value: [
+          { name: "reassigned.md", kind: "file" },
+          { name: "reassigned.json", kind: "file" },
+        ],
+      }),
+    create: vi.fn<DirectoryPort["create"]>(),
+  };
+
+  return { fileText, directory };
+};
 
 describe("createSymptomCatalogueRepository", () => {
-  it("reads the items under the rule set's rules folder, with the clauses and record formats supplied by the version 1 names", () => {
+  it("reads the items under the rule set's rules folder, with the record formats the version 1 names supply", () => {
     const installRoot = createAbsoluteRoot(INSTALL_ROOT);
     assert(installRoot.outcome === "ok");
+    const { fileText, directory } = createItemFolderPorts();
 
     const held = createSymptomCatalogueRepository({
-      fileText: ITEM_FOLDER_FILE_TEXT,
-      directory: ITEM_FOLDER_DIRECTORY,
+      fileText,
+      directory,
       path: PATH,
       ruleSetRoot: installRoot.value,
       ruleSet: "hone",
@@ -326,18 +367,12 @@ describe("createSymptomCatalogueRepository", () => {
           recipes: [],
           recordKinds: [AUTHORISED_LOCATION, DEBT],
           symptoms: [INSTALLED_REBINDING],
-          clauses: [
-            {
-              clause: { ruleSet: "hone", discipline: "CD-44", clause: "parameter-reassignment" },
-              sight: { kind: "one-symptom", symptom: { ruleSet: "hone", name: "rebinding" } },
-            },
-          ],
+          reviewOnlyChecks: [],
           checks: [
             {
               name: "parameter-reassignment",
               symptom: { ruleSet: "hone", name: "rebinding" },
               page: "/install/rules/typescript/symptoms/rebinding/parameter-reassignment.md",
-              clause: { ruleSet: "hone", discipline: "CD-44", clause: "parameter-reassignment" },
               forms: [],
               findingSpecifics: [],
             },
@@ -346,53 +381,37 @@ describe("createSymptomCatalogueRepository", () => {
         },
       },
     });
-    expect(ITEM_FOLDER_FILE_TEXT.read).toHaveBeenNthCalledWith(1, { path: NAMES_PATH });
-    expect(ITEM_FOLDER_DIRECTORY.list).toHaveBeenNthCalledWith(1, { path: "/install/rules" });
-    expect(ITEM_FOLDER_FILE_TEXT.read).toHaveBeenLastCalledWith({
+  });
+
+  it("reads the version 1 names first, lists the rules folder first, reads the last walker piece last and writes nothing", () => {
+    const installRoot = createAbsoluteRoot(INSTALL_ROOT);
+    assert(installRoot.outcome === "ok");
+    const { fileText, directory } = createItemFolderPorts();
+
+    createSymptomCatalogueRepository({
+      fileText,
+      directory,
+      path: PATH,
+      ruleSetRoot: installRoot.value,
+      ruleSet: "hone",
+      installRoot: installRoot.value,
+      inheritedRecordKinds: [],
+    }).read({});
+
+    expect(fileText.read).toHaveBeenNthCalledWith(1, {
+      path: "/install/src/infrastructure/disciplines-file/version-one-names.json",
+    });
+    expect(directory.list).toHaveBeenNthCalledWith(1, { path: "/install/rules" });
+    expect(fileText.read).toHaveBeenLastCalledWith({
       path: "/install/src/infrastructure/engines/walker/rebinding/parameter-reassignment/piece.json",
     });
-    expect(ITEM_FOLDER_FILE_TEXT.write).not.toHaveBeenCalled();
+    expect(fileText.write).not.toHaveBeenCalled();
   });
 
   it("gives each check the forms its walker piece names it for", () => {
-    const testBodyLogic = createClauseAddress("CD-27#test-body-logic");
-    assert(testBodyLogic.outcome === "ok");
-    const content = createContentWithPieceForms({ testBodyLogic: testBodyLogic.value });
     const installRoot = createAbsoluteRoot(INSTALL_ROOT);
     assert(installRoot.outcome === "ok");
-    const fileText: FileTextPort = {
-      exists: vi.fn<FileTextPort["exists"]>().mockReturnValue("present"),
-      read: vi
-        .fn<FileTextPort["read"]>()
-        .mockReturnValueOnce({ outcome: "ok", value: PIECE_FORMS_NAMES_TEXT })
-        .mockReturnValueOnce({ outcome: "ok", value: TEST_BODY_PIECE_TEXT })
-        .mockReturnValueOnce({ outcome: "ok", value: MAKES_A_NEW_VALUE_PAGE_TEXT })
-        .mockReturnValueOnce({ outcome: "ok", value: MAKES_A_NEW_VALUE_FACTS_TEXT })
-        .mockReturnValueOnce({ outcome: "ok", value: NO_HIDDEN_EFFECTS_PAGE_TEXT })
-        .mockReturnValueOnce({ outcome: "ok", value: NO_HIDDEN_EFFECTS_FACTS_TEXT })
-        .mockReturnValueOnce({ outcome: "ok", value: AUTHORISED_LOCATION_PAGE_TEXT })
-        .mockReturnValueOnce({ outcome: "ok", value: AUTHORISED_LOCATION_FACTS_TEXT })
-        .mockReturnValueOnce({ outcome: "ok", value: DEBT_PAGE_TEXT })
-        .mockReturnValueOnce({ outcome: "ok", value: DEBT_FACTS_TEXT })
-        .mockReturnValueOnce({ outcome: "ok", value: REBINDING_PAGE_TEXT })
-        .mockReturnValueOnce({ outcome: "ok", value: REBINDING_FACTS_TEXT })
-        .mockReturnValueOnce({ outcome: "ok", value: TEST_BODY_PAGE_TEXT })
-        .mockReturnValueOnce({ outcome: "ok", value: TEST_BODY_FACTS_TEXT })
-        .mockReturnValueOnce({ outcome: "ok", value: TEST_BODY_PIECE_TEXT }),
-      write: vi.fn<FileTextPort["write"]>(),
-    };
-    const directory: DirectoryPort = {
-      list: vi
-        .fn<DirectoryPort["list"]>()
-        .mockReturnValueOnce({ outcome: "ok", value: RULES_FOLDER_ENTRIES })
-        .mockReturnValueOnce({ outcome: "ok", value: CASES_FOLDER_ENTRIES })
-        .mockReturnValueOnce({ outcome: "ok", value: PRINCIPLES_FOLDER_ENTRIES })
-        .mockReturnValueOnce({ outcome: "ok", value: RECORD_KINDS_FOLDER_ENTRIES })
-        .mockReturnValueOnce({ outcome: "ok", value: SYMPTOMS_FOLDER_LISTING })
-        .mockReturnValueOnce({ outcome: "ok", value: SYMPTOMS_FOLDER_ENTRIES })
-        .mockReturnValueOnce({ outcome: "ok", value: TEST_BODY_FOLDER_ENTRIES }),
-      create: vi.fn<DirectoryPort["create"]>(),
-    };
+    const { fileText, directory } = createPieceFormsPorts();
 
     const held = createSymptomCatalogueRepository({
       fileText,
@@ -404,8 +423,51 @@ describe("createSymptomCatalogueRepository", () => {
       inheritedRecordKinds: [],
     }).read({});
 
-    expect(held).toEqual({ outcome: "ok", value: { held: "catalogue", content } });
-    expect(fileText.read).toHaveBeenLastCalledWith({ path: TEST_BODY_PIECE_PATH });
+    expect(held).toEqual({
+      outcome: "ok",
+      value: {
+        held: "catalogue",
+        content: {
+          principles: [INSTALLED_NO_HIDDEN_EFFECTS],
+          rules: [],
+          cases: [INSTALLED_MAKES_A_NEW_VALUE],
+          recipes: [],
+          recordKinds: [AUTHORISED_LOCATION, DEBT],
+          symptoms: [INSTALLED_REBINDING],
+          reviewOnlyChecks: [],
+          checks: [
+            {
+              name: "test-body",
+              symptom: { ruleSet: "hone", name: "rebinding" },
+              page: "/install/rules/typescript/symptoms/rebinding/test-body.md",
+              forms: ["a-let"],
+              findingSpecifics: [],
+            },
+          ],
+          namedBans: [],
+        },
+      },
+    });
+  });
+
+  it("reads the walker piece of the check last", () => {
+    const installRoot = createAbsoluteRoot(INSTALL_ROOT);
+    assert(installRoot.outcome === "ok");
+    const { fileText, directory } = createPieceFormsPorts();
+
+    createSymptomCatalogueRepository({
+      fileText,
+      directory,
+      path: PATH,
+      ruleSetRoot: installRoot.value,
+      ruleSet: "hone",
+      installRoot: installRoot.value,
+      inheritedRecordKinds: [],
+    }).read({});
+
+    expect(fileText.read).toHaveBeenLastCalledWith({
+      path: "/install/src/infrastructure/engines/walker/rebinding/test-body/piece.json",
+    });
   });
 });
 
@@ -422,7 +484,9 @@ const createTeamMakesANewValue = (request: { readonly team: TeamRuleSet }): Case
 
 const createContentNamedByTheTeam = (request: {
   readonly team: TeamRuleSet;
-  readonly teamReassigned: ClauseAddress;
+  readonly language: "sql" | "typescript";
+  readonly reviewOnlyChecks: CatalogueContent["reviewOnlyChecks"];
+  readonly checks: CatalogueContent["checks"];
 }): CatalogueContent => ({
   principles: [
     {
@@ -451,27 +515,56 @@ const createContentNamedByTheTeam = (request: {
           ],
         },
       ],
-      sourceFile: "/repo/team-rules/rules/typescript/symptoms/rebinding.md",
+      sourceFile: `/repo/team-rules/rules/${request.language}/symptoms/rebinding.md`,
     },
   ],
-  clauses: [
-    {
-      clause: request.teamReassigned,
-      sight: { kind: "one-symptom", symptom: { ruleSet: request.team, name: "rebinding" } },
-    },
-  ],
-  checks: [
-    {
-      name: "reassigned",
-      symptom: { ruleSet: request.team, name: "rebinding" },
-      page: "/repo/team-rules/rules/typescript/symptoms/rebinding/reassigned.md",
-      clause: request.teamReassigned,
-      forms: [],
-      findingSpecifics: [],
-    },
-  ],
+  reviewOnlyChecks: request.reviewOnlyChecks,
+  checks: request.checks,
   namedBans: [],
 });
+
+const createTeamSqlPorts = (): {
+  readonly fileText: FileTextPort;
+  readonly directory: DirectoryPort;
+} => {
+  const fileText: FileTextPort = {
+    exists: vi
+      .fn<FileTextPort["exists"]>()
+      .mockReturnValueOnce("present")
+      .mockReturnValue("absent"),
+    read: vi
+      .fn<FileTextPort["read"]>()
+      .mockReturnValueOnce({ outcome: "ok", value: MAKES_A_NEW_VALUE_PAGE_TEXT })
+      .mockReturnValueOnce({ outcome: "ok", value: MAKES_A_NEW_VALUE_FACTS_TEXT })
+      .mockReturnValueOnce({ outcome: "ok", value: NO_HIDDEN_EFFECTS_PAGE_TEXT })
+      .mockReturnValueOnce({ outcome: "ok", value: NO_HIDDEN_EFFECTS_FACTS_TEXT })
+      .mockReturnValueOnce({ outcome: "ok", value: REBINDING_PAGE_TEXT })
+      .mockReturnValueOnce({ outcome: "ok", value: REBINDING_FACTS_TEXT })
+      .mockReturnValueOnce({ outcome: "ok", value: PARAMETER_REASSIGNMENT_PAGE_TEXT })
+      .mockReturnValueOnce({ outcome: "ok", value: PARAMETER_REASSIGNMENT_FACTS_TEXT }),
+    write: vi.fn<FileTextPort["write"]>(),
+  };
+  const directory: DirectoryPort = {
+    list: vi
+      .fn<DirectoryPort["list"]>()
+      .mockReturnValueOnce({
+        outcome: "ok",
+        value: [
+          { name: "cases", kind: "directory" },
+          { name: "principles", kind: "directory" },
+          { name: "sql", kind: "directory" },
+        ],
+      })
+      .mockReturnValueOnce({ outcome: "ok", value: CASES_FOLDER_ENTRIES })
+      .mockReturnValueOnce({ outcome: "ok", value: PRINCIPLES_FOLDER_ENTRIES })
+      .mockReturnValueOnce({ outcome: "ok", value: SYMPTOMS_FOLDER_LISTING })
+      .mockReturnValueOnce({ outcome: "ok", value: SYMPTOMS_FOLDER_ENTRIES })
+      .mockReturnValueOnce({ outcome: "ok", value: PARAMETER_REASSIGNMENT_ENTRIES }),
+    create: vi.fn<DirectoryPort["create"]>(),
+  };
+
+  return { fileText, directory };
+};
 
 const readTeamCatalogue = (request: {
   readonly team: TeamRuleSet;
@@ -491,39 +584,51 @@ describe("createSymptomCatalogueRepository over a team's rule set", () => {
   it("reads a symptom kept under a language folder other than typescript as the team's, naming its page by where it sits, with the record kinds it inherits as its own", () => {
     const team = createRuleSetName("team");
     assert(team.outcome === "ok");
+    const teamRuleSet: TeamRuleSet = { name: team.value };
     const roots = everyOk({ entries: TEAM_ROOTS, resolve: createAbsoluteRoot });
     assert(roots.outcome === "ok");
     const [ruleSetRoot, installRoot] = roots.value;
-    const fileText: FileTextPort = {
-      exists: vi
-        .fn<FileTextPort["exists"]>()
-        .mockReturnValueOnce("present")
-        .mockReturnValue("absent"),
-      read: vi
-        .fn<FileTextPort["read"]>()
-        .mockReturnValueOnce({ outcome: "ok", value: MAKES_A_NEW_VALUE_PAGE_TEXT })
-        .mockReturnValueOnce({ outcome: "ok", value: MAKES_A_NEW_VALUE_FACTS_TEXT })
-        .mockReturnValueOnce({ outcome: "ok", value: NO_HIDDEN_EFFECTS_PAGE_TEXT })
-        .mockReturnValueOnce({ outcome: "ok", value: NO_HIDDEN_EFFECTS_FACTS_TEXT })
-        .mockReturnValueOnce({ outcome: "ok", value: REBINDING_PAGE_TEXT })
-        .mockReturnValueOnce({ outcome: "ok", value: REBINDING_FACTS_TEXT })
-        .mockReturnValueOnce({ outcome: "ok", value: PARAMETER_REASSIGNMENT_PAGE_TEXT })
-        .mockReturnValueOnce({ outcome: "ok", value: PARAMETER_REASSIGNMENT_FACTS_TEXT }),
-      write: vi.fn<FileTextPort["write"]>(),
-    };
-    const directory: DirectoryPort = {
-      list: vi
-        .fn<DirectoryPort["list"]>()
-        .mockReturnValueOnce({ outcome: "ok", value: SQL_TEAM_RULES_FOLDER_ENTRIES })
-        .mockReturnValueOnce({ outcome: "ok", value: CASES_FOLDER_ENTRIES })
-        .mockReturnValueOnce({ outcome: "ok", value: PRINCIPLES_FOLDER_ENTRIES })
-        .mockReturnValueOnce({ outcome: "ok", value: SYMPTOMS_FOLDER_LISTING })
-        .mockReturnValueOnce({ outcome: "ok", value: SYMPTOMS_FOLDER_ENTRIES })
-        .mockReturnValueOnce({ outcome: "ok", value: PARAMETER_REASSIGNMENT_ENTRIES }),
-      create: vi.fn<DirectoryPort["create"]>(),
-    };
+    const { fileText, directory } = createTeamSqlPorts();
 
     const held = readTeamCatalogue({
+      team: teamRuleSet,
+      fileText,
+      directory,
+      ruleSetRoot,
+      installRoot,
+    });
+
+    expect(held).toEqual({
+      outcome: "ok",
+      value: {
+        held: "catalogue",
+        content: createContentNamedByTheTeam({
+          team: teamRuleSet,
+          language: "sql",
+          reviewOnlyChecks: [],
+          checks: [
+            {
+              name: "parameter-reassignment",
+              symptom: { ruleSet: teamRuleSet, name: "rebinding" },
+              page: "/repo/team-rules/rules/sql/symptoms/rebinding/parameter-reassignment.md",
+              forms: [],
+              findingSpecifics: [],
+            },
+          ],
+        }),
+      },
+    });
+  });
+
+  it("reads the symptom page from the team's language folder", () => {
+    const team = createRuleSetName("team");
+    assert(team.outcome === "ok");
+    const roots = everyOk({ entries: TEAM_ROOTS, resolve: createAbsoluteRoot });
+    assert(roots.outcome === "ok");
+    const [ruleSetRoot, installRoot] = roots.value;
+    const { fileText, directory } = createTeamSqlPorts();
+
+    readTeamCatalogue({
       team: { name: team.value },
       fileText,
       directory,
@@ -531,69 +636,59 @@ describe("createSymptomCatalogueRepository over a team's rule set", () => {
       installRoot,
     });
 
-    expect(held).toMatchObject({
-      outcome: "ok",
-      value: {
-        held: "catalogue",
-        content: {
-          recordKinds: [AUTHORISED_LOCATION, DEBT],
-          symptoms: [
-            { name: "rebinding", sourceFile: "/repo/team-rules/rules/sql/symptoms/rebinding.md" },
-          ],
-          checks: [{ name: "parameter-reassignment", symptom: TEAM_REBINDING }],
-        },
-      },
-    });
     expect(fileText.read).toHaveBeenNthCalledWith(5, {
       path: "/repo/team-rules/rules/sql/symptoms/rebinding.md",
     });
   });
 
-  it("gives a check the clause the team's own version 1 names give it", () => {
+  it("reads a check the team's own version 1 names answer a clause with, listing no check as review-only", () => {
     const team = createRuleSetName("team");
     assert(team.outcome === "ok");
-    const teamReassigned = createClauseAddress("team/TM-1#reassigned");
-    assert(teamReassigned.outcome === "ok");
-    const contentNamedByTheTeam = createContentNamedByTheTeam({
-      team: { name: team.value },
-      teamReassigned: teamReassigned.value,
-    });
+    const teamRuleSet: TeamRuleSet = { name: team.value };
     const roots = everyOk({ entries: TEAM_ROOTS, resolve: createAbsoluteRoot });
     assert(roots.outcome === "ok");
     const [ruleSetRoot, installRoot] = roots.value;
-    const fileText: FileTextPort = {
-      exists: vi.fn<FileTextPort["exists"]>().mockReturnValue("present"),
-      read: vi
-        .fn<FileTextPort["read"]>()
-        .mockReturnValueOnce({
-          outcome: "ok",
-          value:
-            '{ "version": 1, "clauses": [{ "clause": "team/TM-1#reassigned", "sight": { "kind": "one-symptom", "symptom": "rebinding" }, "checks": ["rebinding#reassigned"], "anchor": { "kind": "file" } }], "recordKinds": {} }',
-        })
-        .mockReturnValueOnce({ outcome: "ok", value: MAKES_A_NEW_VALUE_PAGE_TEXT })
-        .mockReturnValueOnce({ outcome: "ok", value: MAKES_A_NEW_VALUE_FACTS_TEXT })
-        .mockReturnValueOnce({ outcome: "ok", value: NO_HIDDEN_EFFECTS_PAGE_TEXT })
-        .mockReturnValueOnce({ outcome: "ok", value: NO_HIDDEN_EFFECTS_FACTS_TEXT })
-        .mockReturnValueOnce({ outcome: "ok", value: REBINDING_PAGE_TEXT })
-        .mockReturnValueOnce({ outcome: "ok", value: REBINDING_FACTS_TEXT })
-        .mockReturnValueOnce({ outcome: "ok", value: PARAMETER_REASSIGNMENT_PAGE_TEXT })
-        .mockReturnValueOnce({ outcome: "ok", value: PARAMETER_REASSIGNMENT_FACTS_TEXT })
-        .mockReturnValueOnce({ outcome: "ok", value: PIECE_WITHOUT_FORMS_TEXT }),
-      write: vi.fn<FileTextPort["write"]>(),
-    };
-    const directory: DirectoryPort = {
-      list: vi
-        .fn<DirectoryPort["list"]>()
-        .mockReturnValueOnce({ outcome: "ok", value: TYPESCRIPT_TEAM_RULES_FOLDER_ENTRIES })
-        .mockReturnValueOnce({ outcome: "ok", value: CASES_FOLDER_ENTRIES })
-        .mockReturnValueOnce({ outcome: "ok", value: PRINCIPLES_FOLDER_ENTRIES })
-        .mockReturnValueOnce({ outcome: "ok", value: SYMPTOMS_FOLDER_LISTING })
-        .mockReturnValueOnce({ outcome: "ok", value: SYMPTOMS_FOLDER_ENTRIES })
-        .mockReturnValueOnce({ outcome: "ok", value: REASSIGNED_ENTRIES }),
-      create: vi.fn<DirectoryPort["create"]>(),
-    };
+    const { fileText, directory } = createTeamClausePorts();
 
     const read = readTeamCatalogue({
+      team: teamRuleSet,
+      fileText,
+      directory,
+      ruleSetRoot,
+      installRoot,
+    });
+
+    expect(read).toEqual({
+      outcome: "ok",
+      value: {
+        held: "catalogue",
+        content: createContentNamedByTheTeam({
+          team: teamRuleSet,
+          language: "typescript",
+          reviewOnlyChecks: [],
+          checks: [
+            {
+              name: "reassigned",
+              symptom: { ruleSet: teamRuleSet, name: "rebinding" },
+              page: "/repo/team-rules/rules/typescript/symptoms/rebinding/reassigned.md",
+              forms: [],
+              findingSpecifics: [],
+            },
+          ],
+        }),
+      },
+    });
+  });
+
+  it("reads the team's own version 1 names first", () => {
+    const team = createRuleSetName("team");
+    assert(team.outcome === "ok");
+    const roots = everyOk({ entries: TEAM_ROOTS, resolve: createAbsoluteRoot });
+    assert(roots.outcome === "ok");
+    const [ruleSetRoot, installRoot] = roots.value;
+    const { fileText, directory } = createTeamClausePorts();
+
+    readTeamCatalogue({
       team: { name: team.value },
       fileText,
       directory,
@@ -601,10 +696,9 @@ describe("createSymptomCatalogueRepository over a team's rule set", () => {
       installRoot,
     });
 
-    expect([read, vi.mocked(fileText.read).mock.calls[0]]).toEqual([
-      { outcome: "ok", value: { held: "catalogue", content: contentNamedByTheTeam } },
-      [{ path: "/repo/team-rules/rules/version-one-names.json" }],
-    ]);
+    expect(fileText.read).toHaveBeenNthCalledWith(1, {
+      path: "/repo/team-rules/rules/version-one-names.json",
+    });
   });
 
   it("fails file-malformed at the team's version 1 names when they are malformed", () => {
@@ -620,11 +714,15 @@ describe("createSymptomCatalogueRepository over a team's rule set", () => {
         .mockReturnValueOnce({ outcome: "ok", value: '{ "version": 1, "clauses": [] }' }),
       write: vi.fn<FileTextPort["write"]>(),
     };
+    const directory: DirectoryPort = {
+      list: vi.fn<DirectoryPort["list"]>(),
+      create: vi.fn<DirectoryPort["create"]>(),
+    };
 
     const read = readTeamCatalogue({
       team: { name: team.value },
       fileText,
-      directory: UNLISTED,
+      directory,
       ruleSetRoot,
       installRoot,
     });

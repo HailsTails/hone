@@ -8,7 +8,6 @@ import {
   type Check,
   mapCheckToAddress,
   type SymptomAddress,
-  type SymptomCatalogue,
 } from "../../domain/language-layer/symptom-catalogue.ts";
 import type { Answering, FindingAssessment } from "../../domain/records/answering/answering.ts";
 import type { DebtComparisonEvidence } from "../../domain/records/answering/debt-comparison.ts";
@@ -16,6 +15,7 @@ import type { LandingEscape } from "../../domain/records/answering/landing-escap
 import { mapUnreportedToEditioned } from "../../domain/records/answering/unreported-editions.ts";
 import { mapPlacedRecordsToCarriedListings } from "../../domain/records/hone-records/carried-listings.ts";
 import type { RecordsReading } from "../../domain/records/hone-records/hone-record.ts";
+import { mapPlacedRecordsToDebts } from "../../domain/records/hone-records/placed-debt.ts";
 import {
   createCarriedJudgement,
   unmeasuredCarriedRecords,
@@ -50,8 +50,7 @@ import {
 import type { NamedSettingsReading } from "./settings/read-settings.ts";
 
 type ReportInputs = {
-  readonly catalogue: SymptomCatalogue;
-  readonly content: Pick<RuleContent, "symptom">;
+  readonly content: Pick<RuleContent, "symptom" | "catalogue">;
   readonly engines: CheckEngines<HeldCheck>;
   readonly excluded: readonly RepoPath[];
   readonly fixtures: readonly string[];
@@ -82,7 +81,7 @@ const mapFindingsToSymptoms = (request: {
 };
 
 const createForfeitureAssessment = (request: ReportInputs): readonly RunAssessment[] => {
-  const debts = request.records.records.filter((placed) => placed.record.kind === "debt").length;
+  const debts = mapPlacedRecordsToDebts(request.records.records).length;
   switch (mapTouchedSetToBaseJudgement({ touched: request.touched })) {
     case "in-this-run":
       return [];

@@ -9,14 +9,15 @@ import type { ProcessPort } from "../application/ports/host/process-port.ts";
 import type { ExceptionRepository } from "../application/ports/records/exception-repository.ts";
 import type { RecordsReader } from "../application/ports/records/records-reader.ts";
 import type { CreateFoundTreeRecordsSource } from "../application/ports/records/records-source-of.ts";
-import type { FoundTreeRecordsSource } from "../application/ports/records/records-source.ts";
 import type { SelectionRepository } from "../application/ports/selection/selection-repository.ts";
 import type { VersionOneCommandRequest } from "../application/ports/version-one-command-request.ts";
-import type { SymptomCatalogue } from "../domain/language-layer/symptom-catalogue.ts";
+import { createRuleContent } from "../domain/language-layer/rule-content.ts";
+import type { Check, SymptomCatalogue } from "../domain/language-layer/symptom-catalogue.ts";
 import type { RecordsReading } from "../domain/records/hone-records/hone-record.ts";
 import { createAbsoluteRoot } from "../domain/repository/absolute-path.ts";
 import { repoPathOf } from "../domain/repository/repo-path-of.ts";
 import { createRepoPath } from "../domain/repository/repo-path.ts";
+import { TOOL_RULE_SET } from "../domain/rule-set/clause-address.ts";
 import { everyOk } from "../domain/settings/every-ok.ts";
 import type { SelectionReading } from "../domain/settings/selection/selection.ts";
 import { SETTINGS_FILE_FORMAT } from "../infrastructure/hone-config-file/settings-file.ts";
@@ -76,25 +77,6 @@ const MOVED_VERSION_ONE_PATHS = [
   "config/exceptions",
 ] as const;
 
-const CATALOGUE: SymptomCatalogue = {
-  principles: [],
-  rules: [],
-  cases: [],
-  recipes: [],
-  recordKinds: [],
-  symptoms: [],
-  clauses: [],
-  namedBans: [],
-  checks: [],
-};
-
-const NOTHING_READ: RecordsReading = {
-  records: [],
-  refused: [],
-  notes: [],
-  base: { measured: "yes", placements: [] },
-};
-
 const GIT_FAILED = {
   outcome: "failed",
   error: { kind: "git-failed", command: "git ls-files", detail: "not a git repository" },
@@ -138,18 +120,22 @@ const createGitListing = (listed: ReturnType<GitPort["trackedPaths"]>): GitPort 
 });
 
 describe("the upgrade command", () => {
-  it("exits 2 with an arguments-invalid line, reading nothing, when --repo is not given", async () => {
-    const command = createCommandRequest({ arguments: [], git: createGitListing(GIT_FAILED) });
+  it("exits 2 with an arguments-invalid line, reading nothing, when --repo has no value", async () => {
+    const command = createCommandRequest({
+      arguments: ["--repo"],
+      git: createGitListing(GIT_FAILED),
+    });
     const upgrade = commandOf({ tool: UPGRADE, ports: { ...command, ...PORTS } });
+
     await upgrade(command);
-    expect(vi.mocked(command.process.writeOut).mock.calls).toEqual([
-      [
-        {
-          text: "load failure: arguments-invalid hone upgrade needs --repo <dir>: the folder that holds disciplines.json, usually the repository root\n",
-        },
-      ],
+
+    const writes = vi.mocked(command.process.writeOut).mock.calls;
+    const exits = vi.mocked(command.process.exitWith).mock.calls;
+
+    expect(writes).toEqual([
+      [{ text: "load failure: arguments-invalid --repo needs a value, as in --repo <dir>\n" }],
     ]);
-    expect(vi.mocked(command.process.exitWith).mock.calls).toEqual([[{ code: 2 }]]);
+    expect(exits).toEqual([[{ code: 2 }]]);
   });
 
   it("exits 2 with a git-failed line when the tracked files cannot be listed", async () => {
@@ -161,10 +147,13 @@ describe("the upgrade command", () => {
 
     await upgrade(command);
 
-    expect(vi.mocked(command.process.writeOut).mock.calls).toEqual([
+    const writes = vi.mocked(command.process.writeOut).mock.calls;
+    const exits = vi.mocked(command.process.exitWith).mock.calls;
+
+    expect(writes).toEqual([
       [{ text: "load failure: git-failed git ls-files: not a git repository\n" }],
     ]);
-    expect(vi.mocked(command.process.exitWith).mock.calls).toEqual([[{ code: 2 }]]);
+    expect(exits).toEqual([[{ code: 2 }]]);
   });
 });
 
@@ -192,11 +181,11 @@ describe("the upgrade command on a version 2 repository", () => {
 
     await upgrade(command);
 
-    expect({
-      writes: vi.mocked(command.process.writeOut).mock.calls,
-      exits: vi.mocked(command.process.exitWith).mock.calls,
-      written: write.mock.calls,
-    }).toEqual({
+    const writes = vi.mocked(command.process.writeOut).mock.calls;
+    const exits = vi.mocked(command.process.exitWith).mock.calls;
+    const written = write.mock.calls;
+
+    expect({ writes, exits, written }).toEqual({
       writes: [
         [
           {
@@ -242,11 +231,11 @@ describe("the upgrade command on a version 2 repository", () => {
 
     await upgrade(command);
 
-    expect({
-      writes: vi.mocked(command.process.writeOut).mock.calls,
-      exits: vi.mocked(command.process.exitWith).mock.calls,
-      written: write.mock.calls,
-    }).toEqual({
+    const writes = vi.mocked(command.process.writeOut).mock.calls;
+    const exits = vi.mocked(command.process.exitWith).mock.calls;
+    const written = write.mock.calls;
+
+    expect({ writes, exits, written }).toEqual({
       writes: [
         [
           {
@@ -289,10 +278,10 @@ describe("the upgrade command on a version 2 repository", () => {
 
     await upgrade(command);
 
-    expect({
-      writes: vi.mocked(command.process.writeOut).mock.calls,
-      exits: vi.mocked(command.process.exitWith).mock.calls,
-    }).toEqual({
+    const writes = vi.mocked(command.process.writeOut).mock.calls;
+    const exits = vi.mocked(command.process.exitWith).mock.calls;
+
+    expect({ writes, exits }).toEqual({
       writes: [
         [
           {
@@ -305,12 +294,10 @@ describe("the upgrade command on a version 2 repository", () => {
   });
 });
 
-const ACME_SETTINGS = '{ "version": 2, "ruleSets": { "acme": "tools/acme" }, "checks": {} }';
-
-const FACTS_IN_PAGE = '# A\n\n```json\n{ "kind": "walker" }\n```\n\nSome prose.\n';
-
 describe("the upgrade command on a version 2 repository holding items with facts in their pages", () => {
   it("rewrites the page without its json block and writes the facts beside it, printing each file written", async () => {
+    const acmeSettings = '{ "version": 2, "ruleSets": { "acme": "tools/acme" }, "checks": {} }';
+    const factsInPage = '# A\n\n```json\n{ "kind": "walker" }\n```\n\nSome prose.\n';
     const write = vi
       .fn<FileTextPort["write"]>()
       .mockReturnValue({ outcome: "ok", value: undefined });
@@ -322,9 +309,9 @@ describe("the upgrade command on a version 2 repository holding items with facts
       fileText: {
         read: vi
           .fn<FileTextPort["read"]>()
-          .mockReturnValueOnce({ outcome: "ok", value: ACME_SETTINGS })
-          .mockReturnValueOnce({ outcome: "ok", value: ACME_SETTINGS })
-          .mockReturnValueOnce({ outcome: "ok", value: FACTS_IN_PAGE }),
+          .mockReturnValueOnce({ outcome: "ok", value: acmeSettings })
+          .mockReturnValueOnce({ outcome: "ok", value: acmeSettings })
+          .mockReturnValueOnce({ outcome: "ok", value: factsInPage }),
         exists: vi.fn<FileTextPort["exists"]>().mockReturnValue("present"),
         write,
       },
@@ -406,13 +393,15 @@ describe("createUpgradeInput", () => {
     const settingsText = input.settingsText.read({});
     const runSettings = input.runSettingsOf({ repoRoot });
 
+    const settingsRead = vi.mocked(command.fileText.read).mock.calls;
+
     expect({
       settingsFile: input.settingsFile,
       versionOneProjectionFile: input.versionOneProjectionFile,
       recordsFolder: input.recordsFolder,
       settingsText,
       runSettings,
-      settingsRead: vi.mocked(command.fileText.read).mock.calls,
+      settingsRead,
     }).toEqual({
       settingsFile: "config/hone.config.json",
       versionOneProjectionFile: "packages/a/disciplines.eslint.mjs",
@@ -456,9 +445,11 @@ describe("createFoundTreeReach", () => {
     const roots = everyOk({ entries: ["/repo", "/install"] as const, resolve: createAbsoluteRoot });
     assert(roots.outcome === "ok");
     const [repoRoot, installRoot] = roots.value;
+    const trackedFile = repoPathOf("src/a.ts");
+    const writtenFile = repoPathOf("hone.eslint.d.mts");
     const command = createCommandRequest({
       arguments: [],
-      git: createGitListing({ outcome: "ok", value: [repoPathOf("src/a.ts")] }),
+      git: createGitListing({ outcome: "ok", value: [trackedFile] }),
     });
     const childMeasuredStagesOver = vi.fn<UpgradeCommandPorts["childMeasuredStagesOver"]>();
 
@@ -466,8 +457,8 @@ describe("createFoundTreeReach", () => {
       ports: { ...command, ...PORTS, childMeasuredStagesOver },
       command,
       located: { repoRoot, installRoot },
-      written: [repoPathOf("hone.eslint.d.mts")],
-      removed: [repoPathOf("src/a.ts")],
+      written: [writtenFile],
+      removed: [trackedFile],
     });
 
     const [[handed]] = childMeasuredStagesOver.mock.calls;
@@ -475,34 +466,86 @@ describe("createFoundTreeReach", () => {
 
     expect(trackedPaths).toEqual({
       outcome: "ok",
-      value: [repoPathOf("hone.eslint.d.mts")],
+      value: [writtenFile],
     });
   });
 
-  it("reads records through the found tree's records source, with the found tree's entries as the base", () => {
+  it("hands the found tree's records source the repository root and the catalogue its content holds", () => {
     const roots = everyOk({ entries: ["/repo", "/install"] as const, resolve: createAbsoluteRoot });
     assert(roots.outcome === "ok");
     const [repoRoot, installRoot] = roots.value;
-    const foundTreeNothing: FoundTreeRecordsSource = {
-      read: () => ({ outcome: "ok", value: [] }),
-      readAt: () => ({ outcome: "ok", value: { documents: [], unmapped: [] } }),
+    const catalogue: SymptomCatalogue = {
+      principles: [],
+      rules: [],
+      cases: [],
+      recipes: [],
+      recordKinds: [],
+      symptoms: [],
+      reviewOnlyChecks: [],
+      namedBans: [],
+      checks: [],
     };
     const command = createCommandRequest({
       arguments: [],
       git: createGitListing({ outcome: "ok", value: [repoPathOf("src/a.ts")] }),
     });
-    const foundSource = vi.fn<CreateFoundTreeRecordsSource>().mockReturnValue(foundTreeNothing);
-    const createFoundTreeRecordsSourceFactory = vi
-      .fn<UpgradeCommandPorts["createFoundTreeRecordsSourceFactory"]>()
-      .mockReturnValue(foundSource);
-    const recordsReadingOf = vi
-      .fn<RecordsReader["recordsReadingOf"]>()
-      .mockReturnValue({ outcome: "ok", value: NOTHING_READ });
+    const foundSource = vi.fn<CreateFoundTreeRecordsSource>().mockReturnValue({
+      read: () => ({ outcome: "ok", value: [] }),
+      readAt: () => ({ outcome: "ok", value: { documents: [], unmapped: [] } }),
+    });
     const reach = createFoundTreeReach({
       ports: {
         ...command,
         ...PORTS,
-        createFoundTreeRecordsSourceFactory,
+        createFoundTreeRecordsSourceFactory: () => foundSource,
+        recordsReader: {
+          recordsReadingOf: () => ({ outcome: "failed", error: [] }),
+        },
+      },
+      command,
+      located: { repoRoot, installRoot },
+      written: [repoPathOf("hone-records/debt/loop-keyword.json")],
+      removed: [],
+    });
+
+    reach.stages.records({
+      content: createRuleContent({ catalogues: [{ ruleSet: TOOL_RULE_SET, catalogue }] }),
+      recordsAtBase: vi.fn<BaseReads["records"]>(),
+    });
+    const [[handed]] = foundSource.mock.calls;
+
+    expect({ repoRoot: handed.repoRoot, catalogue: handed.catalogue }).toEqual({
+      repoRoot,
+      catalogue,
+    });
+  });
+
+  it("judges the found tree's entries as the base against the content it is handed", () => {
+    const roots = everyOk({ entries: ["/repo", "/install"] as const, resolve: createAbsoluteRoot });
+    assert(roots.outcome === "ok");
+    const [repoRoot, installRoot] = roots.value;
+    const nothingRead: RecordsReading = {
+      records: [],
+      refused: [],
+      notes: [],
+      base: { measured: "yes", placements: [] },
+    };
+    const content = createRuleContent<Check>({ catalogues: [] });
+    const command = createCommandRequest({
+      arguments: [],
+      git: createGitListing({ outcome: "ok", value: [repoPathOf("src/a.ts")] }),
+    });
+    const recordsReadingOf = vi
+      .fn<RecordsReader["recordsReadingOf"]>()
+      .mockReturnValue({ outcome: "ok", value: nothingRead });
+    const reach = createFoundTreeReach({
+      ports: {
+        ...command,
+        ...PORTS,
+        createFoundTreeRecordsSourceFactory: () => () => ({
+          read: () => ({ outcome: "ok", value: [] }),
+          readAt: () => ({ outcome: "ok", value: { documents: [], unmapped: [] } }),
+        }),
         recordsReader: { recordsReadingOf },
       },
       command,
@@ -512,28 +555,14 @@ describe("createFoundTreeReach", () => {
     });
 
     const records = reach.stages.records({
-      catalogue: CATALOGUE,
+      content,
       recordsAtBase: vi.fn<BaseReads["records"]>(),
     });
-    const [[handed]] = foundSource.mock.calls;
 
-    expect({
-      records,
-      repoRoot: handed.repoRoot,
-      catalogue: handed.catalogue,
-      judgedAgainst: recordsReadingOf.mock.calls,
-    }).toEqual({
-      records: { outcome: "ok", value: NOTHING_READ },
-      repoRoot,
-      catalogue: CATALOGUE,
+    expect({ records, judgedAgainst: recordsReadingOf.mock.calls }).toEqual({
+      records: { outcome: "ok", value: nothingRead },
       judgedAgainst: [
-        [
-          {
-            documents: [],
-            catalogue: CATALOGUE,
-            base: { measured: "yes", documents: [], unmapped: [] },
-          },
-        ],
+        [{ documents: [], content, base: { measured: "yes", documents: [], unmapped: [] } }],
       ],
     });
   });
@@ -556,10 +585,9 @@ describe("createFoundTreeReach", () => {
 
     const renamed = reach.stages.renamed({ renamedSinceBase: vi.fn<BaseReads["renamed"]>() });
 
-    expect({
-      renamed,
-      askedGitForRenames: vi.mocked(command.git.renamedSince).mock.calls,
-    }).toEqual({
+    const askedGitForRenames = vi.mocked(command.git.renamedSince).mock.calls;
+
+    expect({ renamed, askedGitForRenames }).toEqual({
       renamed: { measured: "yes", renamed: new Map() },
       askedGitForRenames: [],
     });
@@ -642,10 +670,14 @@ describe("createVersionOneReads", () => {
       },
     });
 
+    assert(read.outcome === "ok");
+
     expect(fileText.read).toHaveBeenCalledWith({ path: "/repo/config/disciplines.json" });
-    expect(read).toMatchObject({
-      outcome: "ok",
-      value: { versionOneFiles: { settings: "config/disciplines.json" } },
+    expect(read.value.versionOneFiles).toEqual({
+      settings: "config/disciplines.json",
+      recordsFiles: [],
+      recordsFolders: [],
+      recordsRoot: { kind: "repository" },
     });
   });
 });

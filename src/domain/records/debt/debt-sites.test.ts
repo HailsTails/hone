@@ -16,9 +16,7 @@ import type {
   UnboundRecordKind,
 } from "../../language-layer/symptom-catalogue.ts";
 import { createRepoPath } from "../../repository/repo-path.ts";
-import type { ClauseAddress } from "../../rule-set/clause-address-types.ts";
 import { TOOL_RULE_SET } from "../../rule-set/clause-address.ts";
-import { createClauseAddress } from "../../rule-set/create-clause-address.ts";
 import { createRuleSetName } from "../../rule-set/create-rule-set-name.ts";
 import { everyOk } from "../../settings/every-ok.ts";
 import { createFindingCounts } from "../answering/finding-counts.ts";
@@ -238,41 +236,34 @@ const CLAIMED_TYPE: Symptom = {
   ],
 };
 
-const createClockCheck = (clause: ClauseAddress): Check => ({
+const CLOCK_CHECK: Check = {
   name: "clock-sources",
   symptom: DATE_USED_DIRECTLY,
   page: "date-used-directly/clock-sources.md",
-  clause,
   engines: [WALKER],
   forms: [],
   findingSpecifics: [],
-});
+};
 
-const createTestBodyCheck = (clause: ClauseAddress): Check => ({
+const TEST_BODY_CHECK: Check = {
   name: "test-body",
   symptom: BRANCH_IN_A_TEST,
   page: "branch-in-a-test/test-body.md",
-  clause,
   engines: [WALKER],
   forms: ["branching-with-if"],
   findingSpecifics: [],
-});
+};
 
-const createCastCheck = (clause: ClauseAddress): Check => ({
+const CAST_CHECK: Check = {
   name: "cast-expressions",
   symptom: CLAIMED_TYPE,
   page: "claimed-type/cast-expressions.md",
-  clause,
   engines: [ESLINT_ENGINE],
   forms: [],
   findingSpecifics: [],
-});
+};
 
-const createReportCatalogue = (addresses: {
-  readonly clockSources: ClauseAddress;
-  readonly testBodyLogic: ClauseAddress;
-  readonly castExpressions: ClauseAddress;
-}): SymptomCatalogue => ({
+const REPORT_CATALOGUE: SymptomCatalogue = {
   principles: [TESTS_ARE_OURS, AT_A_BOUNDARY, ONE_PLACE_DECIDES, NO_HIDDEN_EFFECTS],
   rules: [
     PORTS_DECLARED_INSIDE,
@@ -285,36 +276,14 @@ const createReportCatalogue = (addresses: {
   recipes: [WORLD_VALUES_THROUGH_A_PORT, ASSERT_TO_NARROW, IT_EACH_OVER_TYPED_ROWS],
   recordKinds: [AUTHORISED_LOCATION_KIND, DEBT_KIND],
   symptoms: [DATE_USED_DIRECTLY, BRANCH_IN_A_TEST, CLAIMED_TYPE],
-  clauses: [
-    { clause: addresses.clockSources, sight: { kind: "one-symptom", symptom: DATE_USED_DIRECTLY } },
-    {
-      clause: addresses.testBodyLogic,
-      sight: {
-        kind: "symptom-by-form",
-        forms: [{ form: "branching-with-if", symptom: BRANCH_IN_A_TEST }],
-      },
-    },
-    { clause: addresses.castExpressions, sight: { kind: "one-symptom", symptom: CLAIMED_TYPE } },
-  ],
-  checks: [
-    createClockCheck(addresses.clockSources),
-    createTestBodyCheck(addresses.testBodyLogic),
-    createCastCheck(addresses.castExpressions),
-  ],
+  reviewOnlyChecks: [],
+  checks: [CLOCK_CHECK, TEST_BODY_CHECK, CAST_CHECK],
   namedBans: [{ outsideDependency: "lodash" }],
-});
+};
 
 const ORDER_FILE = "src/orders/charge-order.ts";
 
 const WEBHOOK_FILE = "src/adapters/stripe-webhook.ts";
-
-const REPORT_CLAUSES = [
-  "CD-17#clock-sources",
-  "CD-27#test-body-logic",
-  "CD-2#cast-expressions",
-] as const;
-
-const UNPROJECTED_PATHS = ["src/adapters", "src", WEBHOOK_FILE, ORDER_FILE] as const;
 
 const CLOCK_FINDING = {
   ruleSet: TOOL_RULE_SET,
@@ -352,15 +321,11 @@ const ESLINT_RUN = { ...WALKER_RUN, mechanism: ESLINT };
 
 describe("the findings no debt can be written for", () => {
   it("names an unregistered finding by its check address", () => {
-    const addresses = everyOk({ entries: REPORT_CLAUSES, resolve: createClauseAddress });
-    assert(addresses.outcome === "ok");
-    const [clockSources, testBodyLogic, castExpressions] = addresses.value;
-    const catalogue = createReportCatalogue({ clockSources, testBodyLogic, castExpressions });
     const orderFile = createRepoPath(ORDER_FILE);
     assert(orderFile.outcome === "ok");
 
     const sites = createDebtSites({
-      engines: createCheckEngines({ catalogues: [catalogue] }),
+      engines: createCheckEngines({ catalogues: [REPORT_CATALOGUE] }),
       findings: [
         { ...UNCATALOGUED_FINDING, file: orderFile.value },
         { ...CLOCK_FINDING, file: orderFile.value },
@@ -380,15 +345,11 @@ describe("the findings no debt can be written for", () => {
   });
 
   it("names an unregistered check of a known symptom", () => {
-    const addresses = everyOk({ entries: REPORT_CLAUSES, resolve: createClauseAddress });
-    assert(addresses.outcome === "ok");
-    const [clockSources, testBodyLogic, castExpressions] = addresses.value;
-    const catalogue = createReportCatalogue({ clockSources, testBodyLogic, castExpressions });
     const webhookFile = createRepoPath(WEBHOOK_FILE);
     assert(webhookFile.outcome === "ok");
 
     const sites = createDebtSites({
-      engines: createCheckEngines({ catalogues: [catalogue] }),
+      engines: createCheckEngines({ catalogues: [REPORT_CATALOGUE] }),
       findings: [{ ...CAST_FINDING, file: webhookFile.value, check: "claimed-type#no-such-check" }],
       runs: [WALKER_RUN, ESLINT_RUN],
       counts: createFindingCounts({
@@ -408,15 +369,11 @@ describe("the findings no debt can be written for", () => {
   });
 
   it("names a finding whose named check is not run by the engine that raised it", () => {
-    const addresses = everyOk({ entries: REPORT_CLAUSES, resolve: createClauseAddress });
-    assert(addresses.outcome === "ok");
-    const [clockSources, testBodyLogic, castExpressions] = addresses.value;
-    const catalogue = createReportCatalogue({ clockSources, testBodyLogic, castExpressions });
     const orderFile = createRepoPath(ORDER_FILE);
     assert(orderFile.outcome === "ok");
 
     const sites = createDebtSites({
-      engines: createCheckEngines({ catalogues: [catalogue] }),
+      engines: createCheckEngines({ catalogues: [REPORT_CATALOGUE] }),
       findings: [
         {
           ...CLOCK_FINDING,
@@ -439,15 +396,11 @@ describe("the findings no debt can be written for", () => {
   });
 
   it("names each unrecordable check and file once", () => {
-    const addresses = everyOk({ entries: REPORT_CLAUSES, resolve: createClauseAddress });
-    assert(addresses.outcome === "ok");
-    const [clockSources, testBodyLogic, castExpressions] = addresses.value;
-    const catalogue = createReportCatalogue({ clockSources, testBodyLogic, castExpressions });
     const orderFile = createRepoPath(ORDER_FILE);
     assert(orderFile.outcome === "ok");
 
     const sites = createDebtSites({
-      engines: createCheckEngines({ catalogues: [catalogue] }),
+      engines: createCheckEngines({ catalogues: [REPORT_CATALOGUE] }),
       findings: [
         { ...UNCATALOGUED_FINDING, file: orderFile.value },
         { ...UNCATALOGUED_FINDING, file: orderFile.value, anchor: { line: 9, column: 1 } },
@@ -469,15 +422,11 @@ describe("the findings no debt can be written for", () => {
 
 describe("the debt a run's unanswered findings call for", () => {
   it("cannot record a finding when only another engine has a run result", () => {
-    const addresses = everyOk({ entries: REPORT_CLAUSES, resolve: createClauseAddress });
-    assert(addresses.outcome === "ok");
-    const [clockSources, testBodyLogic, castExpressions] = addresses.value;
-    const catalogue = createReportCatalogue({ clockSources, testBodyLogic, castExpressions });
     const orderFile = createRepoPath(ORDER_FILE);
     assert(orderFile.outcome === "ok");
 
     const debtSites = createDebtSites({
-      engines: createCheckEngines({ catalogues: [catalogue] }),
+      engines: createCheckEngines({ catalogues: [REPORT_CATALOGUE] }),
       findings: [{ ...CLOCK_FINDING, file: orderFile.value }],
       runs: [ESLINT_RUN],
       counts: createFindingCounts({ findings: [{ ...CLOCK_FINDING, file: orderFile.value }] }),
@@ -496,15 +445,11 @@ describe("the debt a run's unanswered findings call for", () => {
   });
 
   it("names a finding by its symptom and the check that found it", () => {
-    const addresses = everyOk({ entries: REPORT_CLAUSES, resolve: createClauseAddress });
-    assert(addresses.outcome === "ok");
-    const [clockSources, testBodyLogic, castExpressions] = addresses.value;
-    const catalogue = createReportCatalogue({ clockSources, testBodyLogic, castExpressions });
     const orderFile = createRepoPath(ORDER_FILE);
     assert(orderFile.outcome === "ok");
 
     const sites = createDebtSites({
-      engines: createCheckEngines({ catalogues: [catalogue] }),
+      engines: createCheckEngines({ catalogues: [REPORT_CATALOGUE] }),
       findings: [{ ...CLOCK_FINDING, file: orderFile.value }],
       runs: [WALKER_RUN],
       counts: createFindingCounts({ findings: [{ ...CLOCK_FINDING, file: orderFile.value }] }),
@@ -527,16 +472,13 @@ describe("the debt a run's unanswered findings call for", () => {
 
     const name = createRuleSetName("acme");
     assert(name.outcome === "ok");
-    const clockSources = createClauseAddress("CD-17#clock-sources");
-    assert(clockSources.outcome === "ok");
-    const clockCheck = createClockCheck(clockSources.value);
     const acme = { name: name.value };
 
     const teamSymptom: Symptom = { ...DATE_USED_DIRECTLY, ruleSet: acme };
 
     const sites = createDebtSites({
       engines: createCheckEngines({
-        catalogues: [{ checks: [{ ...clockCheck, symptom: teamSymptom }] }],
+        catalogues: [{ checks: [{ ...CLOCK_CHECK, symptom: teamSymptom }] }],
       }),
       findings: [{ ...CLOCK_FINDING, file: orderFile.value, ruleSet: acme }],
       runs: [WALKER_RUN],
@@ -555,11 +497,10 @@ describe("the debt a run's unanswered findings call for", () => {
   });
 
   it("marks a finding outside the projection only when its engine names the folder", () => {
-    const addresses = everyOk({ entries: REPORT_CLAUSES, resolve: createClauseAddress });
-    assert(addresses.outcome === "ok");
-    const [clockSources, testBodyLogic, castExpressions] = addresses.value;
-    const catalogue = createReportCatalogue({ clockSources, testBodyLogic, castExpressions });
-    const paths = everyOk({ entries: UNPROJECTED_PATHS, resolve: createRepoPath });
+    const paths = everyOk({
+      entries: ["src/adapters", "src", WEBHOOK_FILE, ORDER_FILE] as const,
+      resolve: createRepoPath,
+    });
     assert(paths.outcome === "ok");
     const [adaptersFolder, srcFolder, webhookFile, orderFile] = paths.value;
     const unprojected = { folder: adaptersFolder, selectionFolder: srcFolder };
@@ -569,7 +510,7 @@ describe("the debt a run's unanswered findings call for", () => {
     ];
 
     const sites = createDebtSites({
-      engines: createCheckEngines({ catalogues: [catalogue] }),
+      engines: createCheckEngines({ catalogues: [REPORT_CATALOGUE] }),
       findings,
       runs: [
         WALKER_RUN,
@@ -622,10 +563,6 @@ describe("the debt a run's unanswered findings call for", () => {
   });
 
   it("names the reported check even when another check could explain the symptom", () => {
-    const addresses = everyOk({ entries: REPORT_CLAUSES, resolve: createClauseAddress });
-    assert(addresses.outcome === "ok");
-    const [clockSources, testBodyLogic, castExpressions] = addresses.value;
-    const catalogue = createReportCatalogue({ clockSources, testBodyLogic, castExpressions });
     const orderFile = createRepoPath(ORDER_FILE);
     assert(orderFile.outcome === "ok");
     const finding: CheckFinding = {
@@ -635,7 +572,7 @@ describe("the debt a run's unanswered findings call for", () => {
     };
 
     const sites = createDebtSites({
-      engines: createCheckEngines({ catalogues: [catalogue] }),
+      engines: createCheckEngines({ catalogues: [REPORT_CATALOGUE] }),
       findings: [finding],
       runs: [WALKER_RUN, ESLINT_RUN],
       counts: createFindingCounts({ findings: [finding] }),
@@ -667,10 +604,6 @@ describe("the debt a run's unanswered findings call for", () => {
   });
 
   it("lists each symptom, check and file once with the number of its findings, ordered by file then address", () => {
-    const addresses = everyOk({ entries: REPORT_CLAUSES, resolve: createClauseAddress });
-    assert(addresses.outcome === "ok");
-    const [clockSources, testBodyLogic, castExpressions] = addresses.value;
-    const catalogue = createReportCatalogue({ clockSources, testBodyLogic, castExpressions });
     const webhookFile = createRepoPath(WEBHOOK_FILE);
     assert(webhookFile.outcome === "ok");
 
@@ -678,7 +611,7 @@ describe("the debt a run's unanswered findings call for", () => {
     assert(orderFile.outcome === "ok");
 
     const sites = createDebtSites({
-      engines: createCheckEngines({ catalogues: [catalogue] }),
+      engines: createCheckEngines({ catalogues: [REPORT_CATALOGUE] }),
       runs: [WALKER_RUN, ESLINT_RUN],
       findings: [
         { ...CLOCK_FINDING, file: orderFile.value },
@@ -713,10 +646,6 @@ describe("the debt a run's unanswered findings call for", () => {
   });
 
   it("counts a site by the findings debt there would answer, among them findings another record answers beside debt", () => {
-    const addresses = everyOk({ entries: REPORT_CLAUSES, resolve: createClauseAddress });
-    assert(addresses.outcome === "ok");
-    const [clockSources, testBodyLogic, castExpressions] = addresses.value;
-    const catalogue = createReportCatalogue({ clockSources, testBodyLogic, castExpressions });
     const orderFile = createRepoPath(ORDER_FILE);
     assert(orderFile.outcome === "ok");
 
@@ -731,7 +660,7 @@ describe("the debt a run's unanswered findings call for", () => {
     });
 
     const sites = createDebtSites({
-      engines: createCheckEngines({ catalogues: [catalogue] }),
+      engines: createCheckEngines({ catalogues: [REPORT_CATALOGUE] }),
       findings,
       runs: [WALKER_RUN],
       counts,
@@ -752,15 +681,11 @@ describe("the debt a run's unanswered findings call for", () => {
   });
 
   it("skips findings whose checks are unregistered", () => {
-    const addresses = everyOk({ entries: REPORT_CLAUSES, resolve: createClauseAddress });
-    assert(addresses.outcome === "ok");
-    const [clockSources, testBodyLogic, castExpressions] = addresses.value;
-    const catalogue = createReportCatalogue({ clockSources, testBodyLogic, castExpressions });
     const orderFile = createRepoPath(ORDER_FILE);
     assert(orderFile.outcome === "ok");
 
     const sites = createDebtSites({
-      engines: createCheckEngines({ catalogues: [catalogue] }),
+      engines: createCheckEngines({ catalogues: [REPORT_CATALOGUE] }),
       runs: [WALKER_RUN, ESLINT_RUN],
       findings: [
         { ...UNCATALOGUED_FINDING, file: orderFile.value },

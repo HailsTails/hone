@@ -7,7 +7,7 @@ import type { GitPort, GitTreePort } from "../application/ports/git-port.ts";
 import type { ModuleExtension } from "../application/ports/host/module-extension.ts";
 import type { ModuleLoaderPort } from "../application/ports/host/module-loader-port.ts";
 import type { PathPort } from "../application/ports/host/path-port.ts";
-import type { RecordsReader } from "../application/ports/records/records-reader.ts";
+import type { RecordsContent, RecordsReader } from "../application/ports/records/records-reader.ts";
 import type { RecordsSourceOf } from "../application/ports/records/records-source-of.ts";
 import type { SettingsSourcesOf } from "../application/ports/settings-sources.ts";
 import { readHoneRecords } from "../application/records/read-hone-records.ts";
@@ -28,7 +28,7 @@ import type {
   ProjectionStageRequest,
   VersionTwoStages,
 } from "../application/run/version-two-run.ts";
-import type { SymptomCatalogue } from "../domain/language-layer/symptom-catalogue.ts";
+import type { Check, SymptomCatalogue } from "../domain/language-layer/symptom-catalogue.ts";
 import { answeredFilesOf } from "../domain/records/answering/answered-files.ts";
 import type { RecordsReading } from "../domain/records/hone-records/hone-record.ts";
 import type { RunFailureSource } from "../domain/report/run-failure.ts";
@@ -36,6 +36,7 @@ import { createRunFailure } from "../domain/report/run-failure.ts";
 import type { RunLoadFailure } from "../domain/report/run-load-failure.ts";
 import type { AbsolutePath } from "../domain/repository/absolute-path-types.ts";
 import type { CheckedTreeReading } from "../domain/repository/checked-tree.ts";
+import type { RepoPath } from "../domain/repository/repo-path-types.ts";
 import type { Result } from "../domain/result.ts";
 import { createBoundCatalogueOf } from "../infrastructure/content-files/symptom-catalogues/bound-catalogue.ts";
 import { createLandingDirectivesPort } from "../infrastructure/engines/landing-directives.ts";
@@ -85,6 +86,7 @@ const readSettingsStage = (
   const { fileText, path } = request.ports;
   const { repoRoot, installRoot, moduleExtension } = request.locations;
   const read = readNamedSettings({
+    catalogue: request.catalogue,
     sources: request.ports.settingsSourcesOf({
       fileText,
       directory: request.ports.directory,
@@ -107,24 +109,26 @@ const readSettingsStage = (
 
 const createRecordsStage = (
   request: StagesRequest & {
-    readonly catalogue: SymptomCatalogue;
+    readonly content: RecordsContent<Check>;
     readonly recordsAtBase: BaseReads["records"];
   },
 ): Result<RecordsReading, RunLoadFailure> => {
-  const { fileText, directory, git, gitTree, recordsSourceOf, recordsReader } = request.ports;
+  const { fileText, directory, git, gitTree, path, recordsSourceOf, recordsReader } = request.ports;
   const source = recordsSourceOf({
     fileText,
     directory,
     git,
     gitTree,
+    path,
     repoRoot: request.locations.repoRoot,
-    catalogue: request.catalogue,
+    installRoot: request.locations.installRoot,
+    catalogue: request.content.catalogue,
   });
   const read = readHoneRecords({
     source,
     readAtBase: () => request.recordsAtBase({ source }),
     recordsReader,
-    catalogue: request.catalogue,
+    content: request.content,
   });
   return read.outcome === "failed"
     ? {
@@ -191,7 +195,9 @@ export const createCatalogueStages = (
   settings: (stage) => readSettingsStage({ ...request, ...stage }),
 });
 
-export const createVersionTwoStages = (request: StagesRequest): RepositoryStages => ({
+export const createVersionTwoStages = (
+  request: StagesRequest & { readonly settingsFile: RepoPath },
+): RepositoryStages => ({
   ...createCatalogueStages(request),
   reads: createReadsStage({
     git: request.ports.git,
@@ -205,6 +211,7 @@ export const createVersionTwoStages = (request: StagesRequest): RepositoryStages
       }),
     }),
     repoRoot: request.locations.repoRoot,
+    settingsFile: request.settingsFile,
   }),
   records: (stage) => createRecordsStage({ ...request, ...stage }),
   tree: (stage) => readTreeStage({ ...request, ...stage }),
@@ -229,12 +236,13 @@ export const createVersionTwoStages = (request: StagesRequest): RepositoryStages
 
 export const createChildMeasuredStagesOver =
   (options: {
+    readonly settingsFile: RepoPath;
     readonly createEngines: (
       locations: VersionTwoLocations & { readonly path: PathPort },
     ) => VersionTwoStages["engines"];
   }): StagesOver =>
   (request) => ({
-    ...createVersionTwoStages(request),
+    ...createVersionTwoStages({ ...request, settingsFile: options.settingsFile }),
     engines: options.createEngines({
       path: request.ports.path,
       installRoot: request.locations.installRoot,

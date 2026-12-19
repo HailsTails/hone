@@ -1,5 +1,6 @@
 import { assert, describe, expect, it, vi } from "vitest";
 
+import type { FileTextPort } from "../../application/ports/file-system/file-text-port.ts";
 import type { GitPort } from "../../application/ports/git-port.ts";
 import type {
   CreateExceptionBaseReader,
@@ -16,6 +17,7 @@ import type {
   UnboundRecordKind,
 } from "../../domain/language-layer/symptom-catalogue.ts";
 import type { RecordsDocument } from "../../domain/records/hone-records/hone-record.ts";
+import type { AbsolutePath } from "../../domain/repository/absolute-path-types.ts";
 import { createAbsoluteRoot } from "../../domain/repository/absolute-path.ts";
 import { createCommit } from "../../domain/repository/commit.ts";
 import type { RepoPath } from "../../domain/repository/repo-path-types.ts";
@@ -24,12 +26,15 @@ import type { TeamRuleSet, ClauseAddress } from "../../domain/rule-set/clause-ad
 import { TOOL_RULE_SET } from "../../domain/rule-set/clause-address.ts";
 import { createClauseAddress } from "../../domain/rule-set/create-clause-address.ts";
 import { createRuleSetName } from "../../domain/rule-set/create-rule-set-name.ts";
+import type { RuleSetName } from "../../domain/rule-set/identifier-types.ts";
 import { everyOk } from "../../domain/settings/every-ok.ts";
 import type { ReadonlyJsonValue } from "../../domain/settings/json-values/json-value.ts";
+import type { ConsumerSelectionFile } from "../../domain/settings/selection/selection-file.ts";
 import {
   createCarriedBase,
   createCarriedStanding,
 } from "../hone-records-folder/reading/carried-standing.ts";
+import { createPathPort } from "../node/path-port.ts";
 import {
   createBaseStandingDocuments,
   createVersionOneAwareRecordsSource,
@@ -73,68 +78,44 @@ const LOOP_KEYWORD: Symptom = {
 
 const REBINDING: Symptom = { ...LOOP_KEYWORD, name: "rebinding", title: "Rebinding" };
 
-const createLoopKeywordLoops = (request: { readonly loops: ClauseAddress }): Check => ({
+const LOOP_KEYWORD_LOOPS: Check = {
   name: "loops",
   symptom: LOOP_KEYWORD,
   page: "loop-keyword/loops.md",
-  clause: request.loops,
   engines: [WALKER, ESLINT],
   forms: [],
   findingSpecifics: [],
-});
+};
 
-const createLoopKeywordTestBody = (request: { readonly testBodyLogic: ClauseAddress }): Check => ({
-  name: "test-body",
-  symptom: LOOP_KEYWORD,
-  page: "loop-keyword/test-body.md",
-  clause: request.testBodyLogic,
-  engines: [WALKER],
-  forms: ["a-for-loop"],
-  findingSpecifics: [],
-});
-
-const createRebindingTestBody = (request: { readonly testBodyLogic: ClauseAddress }): Check => ({
-  name: "test-body",
-  symptom: REBINDING,
-  page: "rebinding/test-body.md",
-  clause: request.testBodyLogic,
-  engines: [WALKER],
-  forms: ["a-let"],
-  findingSpecifics: [],
-});
-
-const createSettingsCatalogue = (request: {
-  readonly testBodyLogic: ClauseAddress;
-  readonly loops: ClauseAddress;
-  readonly layering: ClauseAddress;
-}): SymptomCatalogue => ({
+const SETTINGS_CATALOGUE: SymptomCatalogue = {
   principles: [NO_HIDDEN_EFFECTS],
   rules: [],
   cases: [],
   recipes: [],
   recordKinds: [AUTHORISED_LOCATION, DEBT],
   symptoms: [LOOP_KEYWORD, REBINDING],
-  clauses: [
-    { clause: request.loops, sight: { kind: "one-symptom", symptom: LOOP_KEYWORD } },
-    {
-      clause: request.testBodyLogic,
-      sight: {
-        kind: "symptom-by-form",
-        forms: [
-          { form: "a-for-loop", symptom: LOOP_KEYWORD },
-          { form: "a-let", symptom: REBINDING },
-        ],
-      },
-    },
-    { clause: request.layering, sight: { kind: "one-symptom", symptom: REBINDING } },
-  ],
+  reviewOnlyChecks: [],
   checks: [
-    createLoopKeywordLoops({ loops: request.loops }),
-    createLoopKeywordTestBody({ testBodyLogic: request.testBodyLogic }),
-    createRebindingTestBody({ testBodyLogic: request.testBodyLogic }),
+    LOOP_KEYWORD_LOOPS,
+    {
+      name: "test-body",
+      symptom: LOOP_KEYWORD,
+      page: "loop-keyword/test-body.md",
+      engines: [WALKER],
+      forms: ["a-for-loop"],
+      findingSpecifics: [],
+    },
+    {
+      name: "test-body",
+      symptom: REBINDING,
+      page: "rebinding/test-body.md",
+      engines: [WALKER],
+      forms: ["a-let"],
+      findingSpecifics: [],
+    },
   ],
   namedBans: [],
-});
+};
 
 const LOOP_KEYWORD_AUTHORISED = "hone-records/authorised-locations/loop-keyword.json";
 
@@ -164,13 +145,6 @@ const LOOPS_DOCUMENT = {
 
 const NO_DOCUMENTS = { outcome: "ok", value: { documents: [], unmapped: [] } } as const;
 
-const sourceReadingBase = (request: {
-  readonly base: ReturnType<RecordsSource["readAt"]>;
-}): RecordsSource => ({
-  read: vi.fn<RecordsSource["read"]>().mockReturnValue({ outcome: "ok", value: [] }),
-  readAt: vi.fn<RecordsSource["readAt"]>().mockReturnValue(request.base),
-});
-
 const entriesAtBase = (request: {
   readonly read: ReturnType<VersionOneEntries["atBase"]>;
 }): VersionOneEntries => ({
@@ -182,10 +156,46 @@ const entriesAtBase = (request: {
 
 const HONE_RECORDS = "hone-records";
 
+const ROOT_PATHS = ["/install", "/repo"] as const;
+
+const CONFIG_PATHS = ["config/records", "config/disciplines.json"] as const;
+
+const HONE_NAMES_TEXT =
+  '{"version":1,"clauses":[{"clause":"CD-27#test-body-logic","sight":{"kind":"symptom-by-form","forms":[{"form":"a-for-loop","symptom":"loop-keyword"},{"form":"a-let","symptom":"rebinding"}]},"checks":["loop-keyword#test-body","rebinding#test-body"],"anchor":{"kind":"file"}},{"clause":"CD-15#loops","sight":{"kind":"one-symptom","symptom":"loop-keyword"},"checks":["loop-keyword#loops"],"anchor":{"kind":"file"}},{"clause":"CD-13#layering","sight":{"kind":"one-symptom","symptom":"rebinding"},"checks":[]}],"recordKinds":{}}';
+
+const createFolderReading = (request: {
+  readonly installRoot: AbsolutePath;
+  readonly repoRoot: AbsolutePath;
+  readonly catalogue: SymptomCatalogue;
+  readonly namesText: string;
+}) => ({
+  fileText: {
+    exists: vi.fn<FileTextPort["exists"]>().mockReturnValue("present"),
+    read: vi
+      .fn<FileTextPort["read"]>()
+      .mockReturnValue({ outcome: "ok", value: request.namesText }),
+  },
+  path: createPathPort({ flavour: "posix", workingDirectory: () => "/" }),
+  installRoot: request.installRoot,
+  repoRoot: request.repoRoot,
+  catalogue: request.catalogue,
+});
+
+const createToolFolder = (request: {
+  readonly installRoot: AbsolutePath;
+  readonly repoRoot: AbsolutePath;
+  readonly catalogue: SymptomCatalogue;
+}) =>
+  createFolderReading({
+    installRoot: request.installRoot,
+    repoRoot: request.repoRoot,
+    catalogue: request.catalogue,
+    namesText: HONE_NAMES_TEXT,
+  });
+
 const readAtBaseHolding = (request: {
-  readonly testBodyLogic: ClauseAddress;
-  readonly loops: ClauseAddress;
-  readonly layering: ClauseAddress;
+  readonly installRoot: AbsolutePath;
+  readonly repoRoot: AbsolutePath;
   readonly recordsFolder: RepoPath;
   readonly entries: ReturnType<VersionOneEntries["atBase"]>;
   readonly base: ReturnType<RecordsSource["readAt"]>;
@@ -194,41 +204,32 @@ const readAtBaseHolding = (request: {
     recordsFolder: request.recordsFolder,
     base: request.base,
     entries: entriesAtBase({ read: request.entries }),
-    catalogue: createSettingsCatalogue({
-      testBodyLogic: request.testBodyLogic,
-      loops: request.loops,
-      layering: request.layering,
+    folder: createToolFolder({
+      installRoot: request.installRoot,
+      repoRoot: request.repoRoot,
+      catalogue: SETTINGS_CATALOGUE,
     }),
   });
 
-const readAtBaseWith = (request: {
-  readonly testBodyLogic: ClauseAddress;
-  readonly loops: ClauseAddress;
-  readonly layering: ClauseAddress;
+const readAtEmptyBase = (request: {
+  readonly installRoot: AbsolutePath;
+  readonly repoRoot: AbsolutePath;
   readonly recordsFolder: RepoPath;
   readonly entries: ReturnType<VersionOneEntries["atBase"]>;
 }) =>
   readAtBaseHolding({
-    testBodyLogic: request.testBodyLogic,
-    loops: request.loops,
-    layering: request.layering,
+    installRoot: request.installRoot,
+    repoRoot: request.repoRoot,
     recordsFolder: request.recordsFolder,
     entries: request.entries,
     base: NO_DOCUMENTS,
   });
 
-const SETTINGS_ADDRESSES = ["CD-27#test-body-logic", "CD-15#loops", "CD-13#layering"] as const;
-
-const CONFIG_PATHS = ["config/records", "config/disciplines.json"] as const;
-
-const ABSENT_FROM_BASE = { outcome: "ok", value: { presence: "absent-from-base" } } as const;
-
 describe("createBaseStandingDocuments writing the records the base's version 1 entries would have become", () => {
   it("writes the base's carried authorised locations and debt in the handed folder", () => {
-    const addresses = everyOk({ entries: SETTINGS_ADDRESSES, resolve: createClauseAddress });
-    assert(addresses.outcome === "ok");
-    const [testBodyLogic, loops, layering] = addresses.value;
-    const settingsCatalogue = createSettingsCatalogue({ testBodyLogic, loops, layering });
+    const roots = everyOk({ entries: ROOT_PATHS, resolve: createAbsoluteRoot });
+    assert(roots.outcome === "ok");
+    const [installRoot, repoRoot] = roots.value;
     const recordsFolder = createRepoPath("config/records");
     assert(recordsFolder.outcome === "ok");
     const carveOut = { ...LOOPS_ENTRY, kind: "file-carve-out" } as const;
@@ -246,15 +247,27 @@ describe("createBaseStandingDocuments writing the records the base's version 1 e
       recordsFolder: recordsFolder.value,
       base: NO_DOCUMENTS,
       entries,
-      catalogue: settingsCatalogue,
+      folder: createToolFolder({ installRoot, repoRoot, catalogue: SETTINGS_CATALOGUE }),
     });
 
-    expect(read).toMatchObject({
+    expect(read).toEqual({
       outcome: "ok",
       value: {
         documents: [
-          { file: "config/records/authorised-locations/loop-keyword.json" },
-          { file: "config/records/debt/loop-keyword.json" },
+          {
+            file: "config/records/authorised-locations/loop-keyword.json",
+            document: {
+              version: 2,
+              records: [{ answers: "loop-keyword#loops", file: "src/a.ts", carried: LOOPS_ENTRY }],
+            },
+          },
+          {
+            file: "config/records/debt/loop-keyword.json",
+            document: {
+              version: 2,
+              records: [{ answers: "loop-keyword#loops", file: "src/a.ts", carried: carveOut }],
+            },
+          },
         ],
         unmapped: [],
       },
@@ -262,16 +275,15 @@ describe("createBaseStandingDocuments writing the records the base's version 1 e
   });
 
   it("writes an authorised location as a record at the one check of its clause, carrying the entry word for word", () => {
-    const addresses = everyOk({ entries: SETTINGS_ADDRESSES, resolve: createClauseAddress });
-    assert(addresses.outcome === "ok");
-    const [testBodyLogic, loops, layering] = addresses.value;
+    const roots = everyOk({ entries: ROOT_PATHS, resolve: createAbsoluteRoot });
+    assert(roots.outcome === "ok");
+    const [installRoot, repoRoot] = roots.value;
     const honeRecords = createRepoPath(HONE_RECORDS);
     assert(honeRecords.outcome === "ok");
 
-    const read = readAtBaseWith({
-      testBodyLogic,
-      loops,
-      layering,
+    const read = readAtEmptyBase({
+      installRoot,
+      repoRoot,
       recordsFolder: honeRecords.value,
       entries: { outcome: "ok", value: [{ entry: LOOPS_ENTRY, carried: LOOPS_ENTRY }] },
     });
@@ -283,16 +295,15 @@ describe("createBaseStandingDocuments writing the records the base's version 1 e
   });
 
   it("writes an authorised location of a two-check clause as a record at each of its checks, in the file of each check's symptom", () => {
-    const addresses = everyOk({ entries: SETTINGS_ADDRESSES, resolve: createClauseAddress });
-    assert(addresses.outcome === "ok");
-    const [testBodyLogic, loops, layering] = addresses.value;
+    const roots = everyOk({ entries: ROOT_PATHS, resolve: createAbsoluteRoot });
+    assert(roots.outcome === "ok");
+    const [installRoot, repoRoot] = roots.value;
     const honeRecords = createRepoPath(HONE_RECORDS);
     assert(honeRecords.outcome === "ok");
 
-    const read = readAtBaseWith({
-      testBodyLogic,
-      loops,
-      layering,
+    const read = readAtEmptyBase({
+      installRoot,
+      repoRoot,
       recordsFolder: honeRecords.value,
       entries: { outcome: "ok", value: [{ entry: TEST_BODY_ENTRY, carried: TEST_BODY_ENTRY }] },
     });
@@ -326,45 +337,37 @@ describe("createBaseStandingDocuments writing the records the base's version 1 e
   });
 
   it("writes nothing at the checks of another clause, so a record there finds nothing at the base to match", () => {
-    const addresses = everyOk({ entries: SETTINGS_ADDRESSES, resolve: createClauseAddress });
-    assert(addresses.outcome === "ok");
-    const [testBodyLogic, loops, layering] = addresses.value;
+    const roots = everyOk({ entries: ROOT_PATHS, resolve: createAbsoluteRoot });
+    assert(roots.outcome === "ok");
+    const [installRoot, repoRoot] = roots.value;
     const honeRecords = createRepoPath(HONE_RECORDS);
     assert(honeRecords.outcome === "ok");
 
-    const read = readAtBaseWith({
-      testBodyLogic,
-      loops,
-      layering,
+    const read = readAtEmptyBase({
+      installRoot,
+      repoRoot,
       recordsFolder: honeRecords.value,
       entries: { outcome: "ok", value: [{ entry: LOOPS_ENTRY, carried: LOOPS_ENTRY }] },
     });
 
-    expect(read).not.toEqual({
+    expect(read).toEqual({
       outcome: "ok",
-      value: {
-        documents: expect.arrayContaining([
-          expect.objectContaining({ file: REBINDING_AUTHORISED }),
-        ]),
-        unmapped: [],
-      },
+      value: { documents: [LOOPS_DOCUMENT], unmapped: [] },
     });
   });
 
   it("writes the record at the entry's own file, so a record at another file finds nothing at the base to match", () => {
-    const testBodyLogic = createClauseAddress("CD-27#test-body-logic");
-    assert(testBodyLogic.outcome === "ok");
+    const roots = everyOk({ entries: ROOT_PATHS, resolve: createAbsoluteRoot });
+    assert(roots.outcome === "ok");
+    const [installRoot, repoRoot] = roots.value;
     const loops = createClauseAddress("CD-15#loops");
     assert(loops.outcome === "ok");
-    const layering = createClauseAddress("CD-13#layering");
-    assert(layering.outcome === "ok");
     const honeRecords = createRepoPath(HONE_RECORDS);
     assert(honeRecords.outcome === "ok");
 
-    const records = readAtBaseWith({
-      testBodyLogic: testBodyLogic.value,
-      loops: loops.value,
-      layering: layering.value,
+    const records = readAtEmptyBase({
+      installRoot,
+      repoRoot,
       recordsFolder: honeRecords.value,
       entries: {
         outcome: "ok",
@@ -401,19 +404,17 @@ describe("createBaseStandingDocuments writing the records the base's version 1 e
   });
 
   it("writes one record for each entry the base held, in the order they were read", () => {
-    const testBodyLogic = createClauseAddress("CD-27#test-body-logic");
-    assert(testBodyLogic.outcome === "ok");
+    const roots = everyOk({ entries: ROOT_PATHS, resolve: createAbsoluteRoot });
+    assert(roots.outcome === "ok");
+    const [installRoot, repoRoot] = roots.value;
     const loops = createClauseAddress("CD-15#loops");
     assert(loops.outcome === "ok");
-    const layering = createClauseAddress("CD-13#layering");
-    assert(layering.outcome === "ok");
     const honeRecords = createRepoPath(HONE_RECORDS);
     assert(honeRecords.outcome === "ok");
 
-    const records = readAtBaseWith({
-      testBodyLogic: testBodyLogic.value,
-      loops: loops.value,
-      layering: layering.value,
+    const records = readAtEmptyBase({
+      installRoot,
+      repoRoot,
       recordsFolder: honeRecords.value,
       entries: {
         outcome: "ok",
@@ -452,12 +453,11 @@ describe("createBaseStandingDocuments writing the records the base's version 1 e
   });
 
   it("writes a file carve-out as a debt record at each check of its clause, in the debt file of the check's symptom", () => {
-    const testBodyLogic = createClauseAddress("CD-27#test-body-logic");
-    assert(testBodyLogic.outcome === "ok");
+    const roots = everyOk({ entries: ROOT_PATHS, resolve: createAbsoluteRoot });
+    assert(roots.outcome === "ok");
+    const [installRoot, repoRoot] = roots.value;
     const loops = createClauseAddress("CD-15#loops");
     assert(loops.outcome === "ok");
-    const layering = createClauseAddress("CD-13#layering");
-    assert(layering.outcome === "ok");
     const honeRecords = createRepoPath(HONE_RECORDS);
     assert(honeRecords.outcome === "ok");
 
@@ -469,10 +469,9 @@ describe("createBaseStandingDocuments writing the records the base's version 1 e
       provenance: { kind: "inherited-debt", source: "old", decision: "keep" },
     } as const;
 
-    const read = readAtBaseWith({
-      testBodyLogic: testBodyLogic.value,
-      loops: loops.value,
-      layering: layering.value,
+    const read = readAtEmptyBase({
+      installRoot,
+      repoRoot,
       recordsFolder: honeRecords.value,
       entries: { outcome: "ok", value: [{ entry: carveOut, carried: carveOut }] },
     });
@@ -495,19 +494,17 @@ describe("createBaseStandingDocuments writing the records the base's version 1 e
   });
 
   it("writes nothing for a clause-wide carve-out", () => {
-    const testBodyLogic = createClauseAddress("CD-27#test-body-logic");
-    assert(testBodyLogic.outcome === "ok");
+    const roots = everyOk({ entries: ROOT_PATHS, resolve: createAbsoluteRoot });
+    assert(roots.outcome === "ok");
+    const [installRoot, repoRoot] = roots.value;
     const loops = createClauseAddress("CD-15#loops");
     assert(loops.outcome === "ok");
-    const layering = createClauseAddress("CD-13#layering");
-    assert(layering.outcome === "ok");
     const honeRecords = createRepoPath(HONE_RECORDS);
     assert(honeRecords.outcome === "ok");
 
-    const records = readAtBaseWith({
-      testBodyLogic: testBodyLogic.value,
-      loops: loops.value,
-      layering: layering.value,
+    const records = readAtEmptyBase({
+      installRoot,
+      repoRoot,
       recordsFolder: honeRecords.value,
       entries: {
         outcome: "ok",
@@ -534,16 +531,15 @@ describe("createBaseStandingDocuments writing the records the base's version 1 e
   });
 
   it("keeps an authorised location whose clause has no check in the catalogue as unmapped, writing no record for it", () => {
-    const addresses = everyOk({ entries: SETTINGS_ADDRESSES, resolve: createClauseAddress });
-    assert(addresses.outcome === "ok");
-    const [testBodyLogic, loops, layering] = addresses.value;
+    const roots = everyOk({ entries: ROOT_PATHS, resolve: createAbsoluteRoot });
+    assert(roots.outcome === "ok");
+    const [installRoot, repoRoot] = roots.value;
     const honeRecords = createRepoPath(HONE_RECORDS);
     assert(honeRecords.outcome === "ok");
 
-    const records = readAtBaseWith({
-      testBodyLogic,
-      loops,
-      layering,
+    const records = readAtEmptyBase({
+      installRoot,
+      repoRoot,
       recordsFolder: honeRecords.value,
       entries: {
         outcome: "ok",
@@ -563,18 +559,16 @@ describe("createBaseStandingDocuments writing the records the base's version 1 e
   });
 
   it("keeps an authorised location at a check whose symptom no catalogue holds as unmapped", () => {
-    const addresses = everyOk({ entries: SETTINGS_ADDRESSES, resolve: createClauseAddress });
-    assert(addresses.outcome === "ok");
-    const [testBodyLogic, loops, layering] = addresses.value;
-    const loopKeywordLoops = createLoopKeywordLoops({ loops });
-    const settingsCatalogue = createSettingsCatalogue({ testBodyLogic, loops, layering });
+    const roots = everyOk({ entries: ROOT_PATHS, resolve: createAbsoluteRoot });
+    assert(roots.outcome === "ok");
+    const [installRoot, repoRoot] = roots.value;
     const honeRecords = createRepoPath(HONE_RECORDS);
     assert(honeRecords.outcome === "ok");
 
     const symptomUnheldCatalogue: SymptomCatalogue = {
-      ...settingsCatalogue,
+      ...SETTINGS_CATALOGUE,
       symptoms: [REBINDING],
-      checks: [loopKeywordLoops],
+      checks: [LOOP_KEYWORD_LOOPS],
     };
 
     const read = createBaseStandingDocuments({
@@ -583,23 +577,22 @@ describe("createBaseStandingDocuments writing the records the base's version 1 e
       entries: entriesAtBase({
         read: { outcome: "ok", value: [{ entry: LOOPS_ENTRY, carried: LOOPS_ENTRY }] },
       }),
-      catalogue: symptomUnheldCatalogue,
+      folder: createToolFolder({ installRoot, repoRoot, catalogue: symptomUnheldCatalogue }),
     });
 
     expect(read).toEqual({ outcome: "ok", value: { documents: [], unmapped: [LOOPS_ENTRY] } });
   });
 
   it("keeps an authorised location or file carve-out whose clause or file does not parse as unmapped", () => {
-    const addresses = everyOk({ entries: SETTINGS_ADDRESSES, resolve: createClauseAddress });
-    assert(addresses.outcome === "ok");
-    const [testBodyLogic, loops, layering] = addresses.value;
+    const roots = everyOk({ entries: ROOT_PATHS, resolve: createAbsoluteRoot });
+    assert(roots.outcome === "ok");
+    const [installRoot, repoRoot] = roots.value;
     const honeRecords = createRepoPath(HONE_RECORDS);
     assert(honeRecords.outcome === "ok");
 
-    const records = readAtBaseWith({
-      testBodyLogic,
-      loops,
-      layering,
+    const records = readAtEmptyBase({
+      installRoot,
+      repoRoot,
       recordsFolder: honeRecords.value,
       entries: {
         outcome: "ok",
@@ -634,16 +627,15 @@ describe("createBaseStandingDocuments writing the records the base's version 1 e
   });
 
   it("still writes the entries that map when another entry of the base does not", () => {
-    const addresses = everyOk({ entries: SETTINGS_ADDRESSES, resolve: createClauseAddress });
-    assert(addresses.outcome === "ok");
-    const [testBodyLogic, loops, layering] = addresses.value;
+    const roots = everyOk({ entries: ROOT_PATHS, resolve: createAbsoluteRoot });
+    assert(roots.outcome === "ok");
+    const [installRoot, repoRoot] = roots.value;
     const honeRecords = createRepoPath(HONE_RECORDS);
     assert(honeRecords.outcome === "ok");
 
-    const records = readAtBaseWith({
-      testBodyLogic,
-      loops,
-      layering,
+    const records = readAtEmptyBase({
+      installRoot,
+      repoRoot,
       recordsFolder: honeRecords.value,
       entries: {
         outcome: "ok",
@@ -669,9 +661,9 @@ describe("createBaseStandingDocuments writing the records the base's version 1 e
 
 describe("createBaseStandingDocuments beside the records the base already holds", () => {
   it("leaves a file the base already holds as a version 2 document as the base holds it", () => {
-    const addresses = everyOk({ entries: SETTINGS_ADDRESSES, resolve: createClauseAddress });
-    assert(addresses.outcome === "ok");
-    const [testBodyLogic, loops, layering] = addresses.value;
+    const roots = everyOk({ entries: ROOT_PATHS, resolve: createAbsoluteRoot });
+    assert(roots.outcome === "ok");
+    const [installRoot, repoRoot] = roots.value;
     const paths = everyOk({
       entries: [HONE_RECORDS, LOOP_KEYWORD_AUTHORISED] as const,
       resolve: createRepoPath,
@@ -684,9 +676,8 @@ describe("createBaseStandingDocuments beside the records the base already holds"
     };
 
     const records = readAtBaseHolding({
-      testBodyLogic,
-      loops,
-      layering,
+      installRoot,
+      repoRoot,
       recordsFolder: honeRecords,
       entries: { outcome: "ok", value: [{ entry: LOOPS_ENTRY, carried: LOOPS_ENTRY }] },
       base: { outcome: "ok", value: { documents: [held], unmapped: [] } },
@@ -696,9 +687,9 @@ describe("createBaseStandingDocuments beside the records the base already holds"
   });
 
   it("keeps the documents and unmapped entries the base already holds beside the written ones", () => {
-    const addresses = everyOk({ entries: SETTINGS_ADDRESSES, resolve: createClauseAddress });
-    assert(addresses.outcome === "ok");
-    const [testBodyLogic, loops, layering] = addresses.value;
+    const roots = everyOk({ entries: ROOT_PATHS, resolve: createAbsoluteRoot });
+    assert(roots.outcome === "ok");
+    const [installRoot, repoRoot] = roots.value;
     const paths = everyOk({
       entries: [HONE_RECORDS, REBINDING_AUTHORISED] as const,
       resolve: createRepoPath,
@@ -711,9 +702,8 @@ describe("createBaseStandingDocuments beside the records the base already holds"
     };
 
     const records = readAtBaseHolding({
-      testBodyLogic,
-      loops,
-      layering,
+      installRoot,
+      repoRoot,
       recordsFolder: honeRecords,
       entries: {
         outcome: "ok",
@@ -738,16 +728,15 @@ describe("createBaseStandingDocuments beside the records the base already holds"
   });
 
   it("fails as the source did when it cannot read the base, and reads no entries", () => {
-    const addresses = everyOk({ entries: SETTINGS_ADDRESSES, resolve: createClauseAddress });
-    assert(addresses.outcome === "ok");
-    const [testBodyLogic, loops, layering] = addresses.value;
+    const roots = everyOk({ entries: ROOT_PATHS, resolve: createAbsoluteRoot });
+    assert(roots.outcome === "ok");
+    const [installRoot, repoRoot] = roots.value;
     const honeRecords = createRepoPath(HONE_RECORDS);
     assert(honeRecords.outcome === "ok");
 
     const records = readAtBaseHolding({
-      testBodyLogic,
-      loops,
-      layering,
+      installRoot,
+      repoRoot,
       recordsFolder: honeRecords.value,
       entries: { outcome: "ok", value: [{ entry: LOOPS_ENTRY, carried: LOOPS_ENTRY }] },
       base: {
@@ -763,16 +752,15 @@ describe("createBaseStandingDocuments beside the records the base already holds"
   });
 
   it("fails with the git failure that stopped the version 1 entries being read at the base, never treating them as absent", () => {
-    const addresses = everyOk({ entries: SETTINGS_ADDRESSES, resolve: createClauseAddress });
-    assert(addresses.outcome === "ok");
-    const [testBodyLogic, loops, layering] = addresses.value;
+    const roots = everyOk({ entries: ROOT_PATHS, resolve: createAbsoluteRoot });
+    assert(roots.outcome === "ok");
+    const [installRoot, repoRoot] = roots.value;
     const honeRecords = createRepoPath(HONE_RECORDS);
     assert(honeRecords.outcome === "ok");
 
-    const records = readAtBaseWith({
-      testBodyLogic,
-      loops,
-      layering,
+    const records = readAtEmptyBase({
+      installRoot,
+      repoRoot,
       recordsFolder: honeRecords.value,
       entries: {
         outcome: "failed",
@@ -931,16 +919,15 @@ describe("createBaseStandingDocuments establishing the carried debt of the base'
   const CHANGED = { outcome: "failed", error: [{ kind: "carried-changed-since-base" }] };
 
   it("writes the base the debt record its own carve-out entry would have been carried as, in the debt file of the symptom", () => {
-    const addresses = everyOk({ entries: SETTINGS_ADDRESSES, resolve: createClauseAddress });
-    assert(addresses.outcome === "ok");
-    const [testBodyLogic, loops, layering] = addresses.value;
+    const roots = everyOk({ entries: ROOT_PATHS, resolve: createAbsoluteRoot });
+    assert(roots.outcome === "ok");
+    const [installRoot, repoRoot] = roots.value;
     const honeRecords = createRepoPath(HONE_RECORDS);
     assert(honeRecords.outcome === "ok");
 
-    const read = readAtBaseWith({
-      testBodyLogic,
-      loops,
-      layering,
+    const read = readAtEmptyBase({
+      installRoot,
+      repoRoot,
       recordsFolder: honeRecords.value,
       entries: {
         outcome: "ok",
@@ -1027,18 +1014,17 @@ describe("createBaseStandingDocuments establishing the carried debt of the base'
   });
 
   it("leaves a debt file the base already holds as a version 2 document as the base holds it", () => {
-    const addresses = everyOk({ entries: SETTINGS_ADDRESSES, resolve: createClauseAddress });
-    assert(addresses.outcome === "ok");
-    const [testBodyLogic, loops, layering] = addresses.value;
+    const roots = everyOk({ entries: ROOT_PATHS, resolve: createAbsoluteRoot });
+    assert(roots.outcome === "ok");
+    const [installRoot, repoRoot] = roots.value;
     const paths = everyOk({ entries: [HONE_RECORDS, DEBT_FILE] as const, resolve: createRepoPath });
     assert(paths.outcome === "ok");
     const [honeRecords, debtFile] = paths.value;
     const held: RecordsDocument = { file: debtFile, document: { version: 2, records: [] } };
 
     const records = readAtBaseHolding({
-      testBodyLogic,
-      loops,
-      layering,
+      installRoot,
+      repoRoot,
       recordsFolder: honeRecords,
       entries: {
         outcome: "ok",
@@ -1051,14 +1037,37 @@ describe("createBaseStandingDocuments establishing the carried debt of the base'
   });
 });
 
+describe("createBaseStandingDocuments reading Hone's own version 1 names", () => {
+  it("keeps the entries as unmapped-unreadable when the names file does not parse, writing no record", () => {
+    const roots = everyOk({ entries: ROOT_PATHS, resolve: createAbsoluteRoot });
+    assert(roots.outcome === "ok");
+    const [installRoot, repoRoot] = roots.value;
+    const honeRecords = createRepoPath(HONE_RECORDS);
+    assert(honeRecords.outcome === "ok");
+
+    const read = createBaseStandingDocuments({
+      recordsFolder: honeRecords.value,
+      base: NO_DOCUMENTS,
+      entries: entriesAtBase({
+        read: { outcome: "ok", value: [{ entry: LOOPS_ENTRY, carried: LOOPS_ENTRY }] },
+      }),
+      folder: createFolderReading({
+        installRoot,
+        repoRoot,
+        catalogue: SETTINGS_CATALOGUE,
+        namesText: "{ not json",
+      }),
+    });
+
+    expect(read).toEqual({ outcome: "ok", value: { documents: [], unmapped: [LOOPS_ENTRY] } });
+  });
+});
+
 describe("createVersionOneAwareRecordsSource", () => {
-  it("reads the base at the commit asked for, from the source it wraps, the version 1 repository of the same root and git, under the records folder it is handed, keeping the source's own read", () => {
-    const addresses = everyOk({ entries: SETTINGS_ADDRESSES, resolve: createClauseAddress });
-    assert(addresses.outcome === "ok");
-    const [testBodyLogic, loops, layering] = addresses.value;
-    const file = "config/records/authorised-locations/loop-keyword.json";
-    const repoRoot = createAbsoluteRoot("/repo");
-    assert(repoRoot.outcome === "ok");
+  it("writes the version 1 entries of the base at the commit asked for, keeping the wrapped source's own read", () => {
+    const roots = everyOk({ entries: ROOT_PATHS, resolve: createAbsoluteRoot });
+    assert(roots.outcome === "ok");
+    const [installRoot, repoRoot] = roots.value;
     const commit = createCommit("ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e");
     assert(commit.outcome === "ok");
     const paths = everyOk({ entries: CONFIG_PATHS, resolve: createRepoPath });
@@ -1070,8 +1079,13 @@ describe("createVersionOneAwareRecordsSource", () => {
         .mockReturnValue({ outcome: "ok", value: [LOOPS_ENTRY] }),
     };
     const createReader = vi.fn<CreateExceptionBaseReader>().mockReturnValue(baseReader);
-    const wrapped = sourceReadingBase({ base: NO_DOCUMENTS });
-    const textInBase = vi.fn<GitPort["textInBase"]>().mockReturnValue(ABSENT_FROM_BASE);
+    const wrapped: RecordsSource = {
+      read: vi.fn<RecordsSource["read"]>(),
+      readAt: vi.fn<RecordsSource["readAt"]>().mockReturnValue(NO_DOCUMENTS),
+    };
+    const textInBase = vi
+      .fn<GitPort["textInBase"]>()
+      .mockReturnValue({ outcome: "ok", value: { presence: "absent-from-base" } });
     const createSource = createVersionOneAwareRecordsSource({
       recordsFolder,
       selectionFile,
@@ -1079,46 +1093,97 @@ describe("createVersionOneAwareRecordsSource", () => {
       createExceptionBaseReader: createReader,
     });
     const source = createSource({
-      fileText: { exists: vi.fn(), read: vi.fn() },
+      ...createToolFolder({
+        installRoot,
+        repoRoot,
+        catalogue: SETTINGS_CATALOGUE,
+      }),
       directory: { list: vi.fn() },
       git: { textInBase },
       gitTree: { pathsAt: vi.fn() },
-      repoRoot: repoRoot.value,
-      catalogue: createSettingsCatalogue({ testBodyLogic, loops, layering }),
+      repoRoot,
     });
 
     const read = source.readAt({ commit: commit.value });
 
-    expect({
-      read,
-      head: source.read,
-      asked: {
-        baseReaderFor: createReader.mock.calls,
-        source: vi.mocked(wrapped.readAt).mock.calls,
-        baseReader: vi.mocked(baseReader.readAt).mock.calls,
-        git: textInBase.mock.calls,
+    expect({ read, head: source.read }).toEqual({
+      read: {
+        outcome: "ok",
+        value: {
+          documents: [
+            { ...LOOPS_DOCUMENT, file: "config/records/authorised-locations/loop-keyword.json" },
+          ],
+          unmapped: [],
+        },
       },
-    }).toEqual({
-      read: { outcome: "ok", value: { documents: [{ ...LOOPS_DOCUMENT, file }], unmapped: [] } },
       head: wrapped.read,
-      asked: {
-        baseReaderFor: [[{ repoRoot: repoRoot.value }]],
-        source: [[{ commit: commit.value }]],
-        baseReader: [[{ commit: commit.value }]],
-        git: [
-          [{ repoRoot: repoRoot.value, commit: commit.value, file: "config/disciplines.json" }],
-        ],
-      },
+    });
+  });
+
+  it("reads the base at the commit asked for, from the source it wraps and the version 1 repository of the same root and git, under the records folder it is handed", () => {
+    const roots = everyOk({ entries: ROOT_PATHS, resolve: createAbsoluteRoot });
+    assert(roots.outcome === "ok");
+    const [installRoot, repoRoot] = roots.value;
+    const commit = createCommit("ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e");
+    assert(commit.outcome === "ok");
+    const paths = everyOk({ entries: CONFIG_PATHS, resolve: createRepoPath });
+    assert(paths.outcome === "ok");
+    const [recordsFolder, selectionFile] = paths.value;
+    const baseReader: ExceptionBaseReader = {
+      readAt: vi
+        .fn<ExceptionBaseReader["readAt"]>()
+        .mockReturnValue({ outcome: "ok", value: [LOOPS_ENTRY] }),
+    };
+    const createReader = vi.fn<CreateExceptionBaseReader>().mockReturnValue(baseReader);
+    const wrapped: RecordsSource = {
+      read: vi.fn<RecordsSource["read"]>(),
+      readAt: vi.fn<RecordsSource["readAt"]>().mockReturnValue(NO_DOCUMENTS),
+    };
+    const textInBase = vi
+      .fn<GitPort["textInBase"]>()
+      .mockReturnValue({ outcome: "ok", value: { presence: "absent-from-base" } });
+    const createSource = createVersionOneAwareRecordsSource({
+      recordsFolder,
+      selectionFile,
+      recordsSourceOf: () => wrapped,
+      createExceptionBaseReader: createReader,
+    });
+    const source = createSource({
+      ...createToolFolder({
+        installRoot,
+        repoRoot,
+        catalogue: SETTINGS_CATALOGUE,
+      }),
+      directory: { list: vi.fn() },
+      git: { textInBase },
+      gitTree: { pathsAt: vi.fn() },
+      repoRoot,
+    });
+
+    source.readAt({ commit: commit.value });
+    const asked = {
+      baseReaderFor: createReader.mock.calls,
+      source: vi.mocked(wrapped.readAt).mock.calls,
+      baseReader: vi.mocked(baseReader.readAt).mock.calls,
+      git: textInBase.mock.calls,
+    };
+
+    expect(asked).toEqual({
+      baseReaderFor: [[{ repoRoot }]],
+      source: [[{ commit: commit.value }]],
+      baseReader: [[{ commit: commit.value }]],
+      git: [[{ repoRoot, commit: commit.value, file: "config/disciplines.json" }]],
     });
   });
 });
 
 describe("createBaseStandingDocuments carrying the outside parties the base's version 1 settings confined", () => {
   it("still writes the base's entries when its selection holds a clause the head removed", () => {
-    const addresses = everyOk({ entries: SETTINGS_ADDRESSES, resolve: createClauseAddress });
-    assert(addresses.outcome === "ok");
-    const [testBodyLogic, loops, layering] = addresses.value;
-    const settingsCatalogue = createSettingsCatalogue({ testBodyLogic, loops, layering });
+    const roots = everyOk({ entries: ROOT_PATHS, resolve: createAbsoluteRoot });
+    assert(roots.outcome === "ok");
+    const [installRoot, repoRoot] = roots.value;
+    const loops = createClauseAddress("CD-15#loops");
+    assert(loops.outcome === "ok");
     const removed = createClauseAddress("CD-99#removed");
     assert(removed.outcome === "ok");
     const honeRecords = createRepoPath(HONE_RECORDS);
@@ -1140,7 +1205,7 @@ describe("createBaseStandingDocuments carrying the outside parties the base's ve
               version: 1,
               ruleSets: [],
               clauses: [
-                [loops, { state: "run", mechanism: "walker" }],
+                [loops.value, { state: "run", mechanism: "walker" }],
                 [removed.value, { state: "run", mechanism: "walker" }],
               ],
               exclude: [],
@@ -1154,7 +1219,7 @@ describe("createBaseStandingDocuments carrying the outside parties the base's ve
           },
         }),
       },
-      catalogue: settingsCatalogue,
+      folder: createToolFolder({ installRoot, repoRoot, catalogue: SETTINGS_CATALOGUE }),
     });
 
     expect(read).toEqual({ outcome: "ok", value: { documents: [LOOPS_DOCUMENT], unmapped: [] } });
@@ -1211,19 +1276,15 @@ describe("createBaseStandingDocuments carrying the outside parties the base's ve
   });
 
   it("keeps an entry whose records all need a party as unmapped at a base whose disciplines.json is unreadable, never failing", () => {
-    const addresses = everyOk({ entries: SETTINGS_ADDRESSES, resolve: createClauseAddress });
-    assert(addresses.outcome === "ok");
-    const [testBodyLogic, loops, layering] = addresses.value;
-    const settingsCatalogue = createSettingsCatalogue({ testBodyLogic, loops, layering });
-    const boundaries = createClauseAddress("CD-19#import-boundaries");
-    assert(boundaries.outcome === "ok");
+    const roots = everyOk({ entries: ROOT_PATHS, resolve: createAbsoluteRoot });
+    assert(roots.outcome === "ok");
+    const [installRoot, repoRoot] = roots.value;
     const honeRecords = createRepoPath(HONE_RECORDS);
     assert(honeRecords.outcome === "ok");
 
     const outsideImport: Symptom = {
       ...LOOP_KEYWORD,
       name: "outside-import-past-a-boundary",
-      title: "Outside import past a boundary",
       correctUses: [
         {
           situation: "the adapter for that outside party",
@@ -1243,31 +1304,28 @@ describe("createBaseStandingDocuments carrying the outside parties the base's ve
       recordsFolder: honeRecords.value,
       base: NO_DOCUMENTS,
       entries: {
-        atBase: vi
-          .fn<VersionOneEntries["atBase"]>()
-          .mockReturnValue({ outcome: "ok", value: [{ entry, carried: entry }] }),
+        ...entriesAtBase({ read: { outcome: "ok", value: [{ entry, carried: entry }] } }),
         selectionAtBase: vi
           .fn<VersionOneEntries["selectionAtBase"]>()
           .mockReturnValue({ outcome: "ok", value: { presence: "unreadable-in-base" } }),
       },
-      catalogue: {
-        ...settingsCatalogue,
-        symptoms: [outsideImport],
-        clauses: [
-          { clause: boundaries.value, sight: { kind: "one-symptom", symptom: outsideImport } },
-        ],
-        checks: [
-          {
-            name: "import-or-require",
-            symptom: outsideImport,
-            page: "outside-import-past-a-boundary/import-or-require.md",
-            clause: boundaries.value,
-            engines: [WALKER],
-            forms: [],
-            findingSpecifics: ["outside-party"],
-          },
-        ],
-      },
+      folder: createToolFolder({
+        installRoot,
+        repoRoot,
+        catalogue: {
+          ...SETTINGS_CATALOGUE,
+          symptoms: [outsideImport],
+          checks: [
+            {
+              ...LOOP_KEYWORD_LOOPS,
+              name: "import-or-require",
+              symptom: outsideImport,
+              page: "outside-import-past-a-boundary/import-or-require.md",
+              findingSpecifics: ["outside-party"],
+            },
+          ],
+        },
+      }),
     });
 
     expect(read).toEqual({ outcome: "ok", value: { documents: [], unmapped: [entry] } });
@@ -1275,20 +1333,9 @@ describe("createBaseStandingDocuments carrying the outside parties the base's ve
 });
 
 describe("createBaseStandingDocuments over a catalogue that holds a team's clauses beside Hone's", () => {
-  const TEAM_ADDRESSES = [
-    "CD-27#test-body-logic",
-    "CD-15#loops",
-    "CD-13#layering",
-    "acme/ACME-1#console-calls",
-    "acme/ACME-1#draft-calls",
-  ] as const;
+  const TEAM_ADDRESSES = ["acme/ACME-1#console-calls"] as const;
 
-  const createTeamFixtures = (request: {
-    readonly acme: TeamRuleSet;
-    readonly consoleClause: ClauseAddress;
-    readonly draftCallsClause: ClauseAddress;
-    readonly settingsCatalogue: SymptomCatalogue;
-  }) => {
+  const createTeamFixtures = (request: { readonly acme: TeamRuleSet }) => {
     const directConsole: Symptom = {
       ...LOOP_KEYWORD,
       ruleSet: request.acme,
@@ -1300,7 +1347,6 @@ describe("createBaseStandingDocuments over a catalogue that holds a team's claus
       name: "console-calls",
       symptom: directConsole,
       page: "direct-console/console-calls.md",
-      clause: request.consoleClause,
       engines: [WALKER],
       forms: [],
       findingSpecifics: [],
@@ -1310,13 +1356,12 @@ describe("createBaseStandingDocuments over a catalogue that holds a team's claus
       ...consoleCalls,
       name: "draft-calls",
       page: "direct-console/draft-calls.md",
-      clause: request.draftCallsClause,
     };
 
     const named: SymptomCatalogue = {
-      ...request.settingsCatalogue,
-      symptoms: [...request.settingsCatalogue.symptoms, directConsole],
-      checks: [...request.settingsCatalogue.checks, consoleCalls, draftCalls],
+      ...SETTINGS_CATALOGUE,
+      symptoms: [...SETTINGS_CATALOGUE.symptoms, directConsole],
+      checks: [...SETTINGS_CATALOGUE.checks, consoleCalls, draftCalls],
     };
 
     return { directConsole, named };
@@ -1336,20 +1381,74 @@ describe("createBaseStandingDocuments over a catalogue that holds a team's claus
     reason: "legacy",
   } as const;
 
+  const ACME_NAMES_TEXT =
+    '{"version":1,"clauses":[{"clause":"acme/ACME-1#console-calls","sight":{"kind":"one-symptom","symptom":"direct-console"},"checks":["direct-console#console-calls"],"anchor":{"kind":"file"}},{"clause":"acme/ACME-1#draft-calls","sight":{"kind":"one-symptom","symptom":"direct-console"},"checks":["direct-console#draft-calls"],"anchor":{"kind":"file"}}],"recordKinds":{}}';
+
+  const createAcmeSelection = (request: {
+    readonly acme: RuleSetName;
+    readonly consoleClause: ClauseAddress;
+  }): ConsumerSelectionFile => ({
+    version: 1,
+    ruleSets: [[request.acme, { location: "repo-root" }]],
+    clauses: [[request.consoleClause, { state: "run", mechanism: "walker" }]],
+    exclude: [],
+    eslintConfigRoots: [],
+    fileExceptionWhyChains: "required",
+    reportOutput: "full",
+    assessment: { forfeiture: "this-run" },
+    clauseSettings: [],
+    checkEditions: "pinned",
+  });
+
+  const entriesUsingAcme = (request: {
+    readonly read: ReturnType<VersionOneEntries["atBase"]>;
+    readonly selection: ConsumerSelectionFile;
+  }): VersionOneEntries => ({
+    atBase: vi.fn<VersionOneEntries["atBase"]>().mockReturnValue(request.read),
+    selectionAtBase: vi.fn<VersionOneEntries["selectionAtBase"]>().mockReturnValue({
+      outcome: "ok",
+      value: { presence: "present-in-base", selection: request.selection },
+    }),
+  });
+
+  const createFolderReadingNames = (request: {
+    readonly installRoot: AbsolutePath;
+    readonly repoRoot: AbsolutePath;
+    readonly catalogue: SymptomCatalogue;
+    readonly honeNamesText: string;
+    readonly acmeNamesText: string;
+  }) => {
+    const reading = createFolderReading({
+      installRoot: request.installRoot,
+      repoRoot: request.repoRoot,
+      catalogue: request.catalogue,
+      namesText: request.honeNamesText,
+    });
+    return {
+      ...reading,
+      fileText: {
+        ...reading.fileText,
+        read: vi
+          .fn<FileTextPort["read"]>()
+          .mockReturnValueOnce({ outcome: "ok", value: request.honeNamesText })
+          .mockReturnValueOnce({ outcome: "ok", value: request.acmeNamesText }),
+      },
+    };
+  };
+
   const locationFile = "hone-records/acme/authorised-locations/direct-console.json";
 
   it("holds a team's location and carve-out at the team's check, in the team's records folder, and Hone's location where it was", () => {
+    const roots = everyOk({ entries: ROOT_PATHS, resolve: createAbsoluteRoot });
+    assert(roots.outcome === "ok");
+    const [installRoot, repoRoot] = roots.value;
     const acme = createRuleSetName("acme");
     assert(acme.outcome === "ok");
     const addresses = everyOk({ entries: TEAM_ADDRESSES, resolve: createClauseAddress });
     assert(addresses.outcome === "ok");
-    const [testBodyLogic, loops, layering, consoleClause, draftCallsClause] = addresses.value;
-    const settingsCatalogue = createSettingsCatalogue({ testBodyLogic, loops, layering });
+    const [consoleClause] = addresses.value;
     const { named } = createTeamFixtures({
       acme: { name: acme.value },
-      consoleClause,
-      draftCallsClause,
-      settingsCatalogue,
     });
     const honeRecords = createRepoPath(HONE_RECORDS);
     assert(honeRecords.outcome === "ok");
@@ -1357,7 +1456,7 @@ describe("createBaseStandingDocuments over a catalogue that holds a team's claus
     const read = createBaseStandingDocuments({
       recordsFolder: honeRecords.value,
       base: NO_DOCUMENTS,
-      entries: entriesAtBase({
+      entries: entriesUsingAcme({
         read: {
           outcome: "ok",
           value: [
@@ -1366,8 +1465,15 @@ describe("createBaseStandingDocuments over a catalogue that holds a team's claus
             { entry: LOOPS_ENTRY, carried: LOOPS_ENTRY },
           ],
         },
+        selection: createAcmeSelection({ acme: acme.value, consoleClause }),
       }),
-      catalogue: named,
+      folder: createFolderReadingNames({
+        installRoot,
+        repoRoot,
+        catalogue: named,
+        honeNamesText: HONE_NAMES_TEXT,
+        acmeNamesText: ACME_NAMES_TEXT,
+      }),
     });
 
     expect(read).toEqual({
@@ -1400,18 +1506,12 @@ describe("createBaseStandingDocuments over a catalogue that holds a team's claus
   });
 
   it("keeps a team's entries as unmapped when its checks name no clause, as when its names file is missing", () => {
+    const roots = everyOk({ entries: ROOT_PATHS, resolve: createAbsoluteRoot });
+    assert(roots.outcome === "ok");
+    const [installRoot, repoRoot] = roots.value;
     const acme = createRuleSetName("acme");
     assert(acme.outcome === "ok");
-    const addresses = everyOk({ entries: TEAM_ADDRESSES, resolve: createClauseAddress });
-    assert(addresses.outcome === "ok");
-    const [testBodyLogic, loops, layering, consoleClause, draftCallsClause] = addresses.value;
-    const settingsCatalogue = createSettingsCatalogue({ testBodyLogic, loops, layering });
-    const { directConsole } = createTeamFixtures({
-      acme: { name: acme.value },
-      consoleClause,
-      draftCallsClause,
-      settingsCatalogue,
-    });
+    const { directConsole } = createTeamFixtures({ acme: { name: acme.value } });
     const honeRecords = createRepoPath(HONE_RECORDS);
     assert(honeRecords.outcome === "ok");
 
@@ -1436,12 +1536,60 @@ describe("createBaseStandingDocuments over a catalogue that holds a team's claus
           ],
         },
       }),
-      catalogue: { ...settingsCatalogue, symptoms: [directConsole], checks: [unnamed] },
+      folder: createToolFolder({
+        installRoot,
+        repoRoot,
+        catalogue: { ...SETTINGS_CATALOGUE, symptoms: [directConsole], checks: [unnamed] },
+      }),
     });
 
     expect(read).toEqual({
       outcome: "ok",
       value: { documents: [], unmapped: [location, carveOut] },
+    });
+  });
+
+  it("keeps only the team's entries as unmapped when the names file of a team rule set the base uses does not parse, still writing Hone's", () => {
+    const roots = everyOk({ entries: ROOT_PATHS, resolve: createAbsoluteRoot });
+    assert(roots.outcome === "ok");
+    const [installRoot, repoRoot] = roots.value;
+    const acme = createRuleSetName("acme");
+    assert(acme.outcome === "ok");
+    const addresses = everyOk({ entries: TEAM_ADDRESSES, resolve: createClauseAddress });
+    assert(addresses.outcome === "ok");
+    const [consoleClause] = addresses.value;
+    const { named } = createTeamFixtures({
+      acme: { name: acme.value },
+    });
+    const honeRecords = createRepoPath(HONE_RECORDS);
+    assert(honeRecords.outcome === "ok");
+
+    const read = createBaseStandingDocuments({
+      recordsFolder: honeRecords.value,
+      base: NO_DOCUMENTS,
+      entries: entriesUsingAcme({
+        read: {
+          outcome: "ok",
+          value: [
+            { entry: location, carried: location },
+            { entry: carveOut, carried: carveOut },
+            { entry: LOOPS_ENTRY, carried: LOOPS_ENTRY },
+          ],
+        },
+        selection: createAcmeSelection({ acme: acme.value, consoleClause }),
+      }),
+      folder: createFolderReadingNames({
+        installRoot,
+        repoRoot,
+        catalogue: named,
+        honeNamesText: HONE_NAMES_TEXT,
+        acmeNamesText: "{ not json",
+      }),
+    });
+
+    expect(read).toEqual({
+      outcome: "ok",
+      value: { documents: [LOOPS_DOCUMENT], unmapped: [location, carveOut] },
     });
   });
 
@@ -1483,17 +1631,16 @@ describe("createBaseStandingDocuments over a catalogue that holds a team's claus
       entry: { answers: "direct-console#console-calls", file: "src/a.ts", carried: location },
     },
   ])("refuses a team's carried record $name", ({ file: fileText, entry }) => {
+    const roots = everyOk({ entries: ROOT_PATHS, resolve: createAbsoluteRoot });
+    assert(roots.outcome === "ok");
+    const [installRoot, repoRoot] = roots.value;
     const acme = createRuleSetName("acme");
     assert(acme.outcome === "ok");
     const addresses = everyOk({ entries: TEAM_ADDRESSES, resolve: createClauseAddress });
     assert(addresses.outcome === "ok");
-    const [testBodyLogic, loops, layering, consoleClause, draftCallsClause] = addresses.value;
-    const settingsCatalogue = createSettingsCatalogue({ testBodyLogic, loops, layering });
+    const [consoleClause] = addresses.value;
     const { named } = createTeamFixtures({
       acme: { name: acme.value },
-      consoleClause,
-      draftCallsClause,
-      settingsCatalogue,
     });
     const paths = everyOk({
       entries: [HONE_RECORDS, fileText] as const,
@@ -1504,7 +1651,7 @@ describe("createBaseStandingDocuments over a catalogue that holds a team's claus
     const base = createBaseStandingDocuments({
       recordsFolder: honeRecords,
       base: NO_DOCUMENTS,
-      entries: entriesAtBase({
+      entries: entriesUsingAcme({
         read: {
           outcome: "ok",
           value: [
@@ -1512,8 +1659,15 @@ describe("createBaseStandingDocuments over a catalogue that holds a team's claus
             { entry: carveOut, carried: carveOut },
           ],
         },
+        selection: createAcmeSelection({ acme: acme.value, consoleClause }),
       }),
-      catalogue: named,
+      folder: createFolderReadingNames({
+        installRoot,
+        repoRoot,
+        catalogue: named,
+        honeNamesText: HONE_NAMES_TEXT,
+        acmeNamesText: ACME_NAMES_TEXT,
+      }),
     });
     assert(base.outcome === "ok");
 

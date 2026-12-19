@@ -1,14 +1,11 @@
-import { assert, describe, expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 
 import { TOOL_RULE_SET } from "./clause-address.ts";
-import { createClauseAddress } from "./create-clause-address.ts";
 import { createChecks } from "./engine-bindings.ts";
 
 describe("createChecks", () => {
   it("gives each check the engines of the pieces that run it", () => {
     const symptom = { ruleSet: TOOL_RULE_SET, name: "date-used-directly" };
-    const address = createClauseAddress("CD-17#clock-sources");
-    assert(address.outcome === "ok");
 
     const checks = createChecks({
       checks: [
@@ -16,7 +13,6 @@ describe("createChecks", () => {
           name: "clock-sources",
           symptom,
           page: "date-used-directly/clock-sources.md",
-          clause: address.value,
           forms: [],
           findingSpecifics: [],
         },
@@ -41,7 +37,6 @@ describe("createChecks", () => {
           name: "clock-sources",
           symptom,
           page: "date-used-directly/clock-sources.md",
-          clause: address.value,
           forms: [],
           findingSpecifics: [],
           engines: [{ name: "walker" }],
@@ -58,10 +53,8 @@ describe("createChecks", () => {
     });
   });
 
-  it("binds two checks that share a legacy clause independently", () => {
+  it("binds two checks of one symptom independently", () => {
     const symptom = { ruleSet: TOOL_RULE_SET, name: "date-used-directly" };
-    const address = createClauseAddress("CD-17#clock-sources");
-    assert(address.outcome === "ok");
 
     const checks = createChecks({
       checks: [
@@ -69,7 +62,6 @@ describe("createChecks", () => {
           name: "clock-sources",
           symptom,
           page: "date-used-directly/clock-sources.md",
-          clause: address.value,
           forms: [],
           findingSpecifics: [],
         },
@@ -77,7 +69,6 @@ describe("createChecks", () => {
           name: "loops",
           symptom,
           page: "date-used-directly/loops.md",
-          clause: address.value,
           forms: [],
           findingSpecifics: [],
         },
@@ -95,7 +86,6 @@ describe("createChecks", () => {
           name: "clock-sources",
           symptom,
           page: "date-used-directly/clock-sources.md",
-          clause: address.value,
           forms: [],
           findingSpecifics: [],
           engines: [{ name: "walker" }],
@@ -104,7 +94,6 @@ describe("createChecks", () => {
           name: "loops",
           symptom,
           page: "date-used-directly/loops.md",
-          clause: address.value,
           forms: [],
           findingSpecifics: [],
           engines: [{ name: "eslint" }],

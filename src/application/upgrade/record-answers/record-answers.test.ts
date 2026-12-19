@@ -12,15 +12,14 @@ import type {
 } from "../../../domain/language-layer/symptom-catalogue.ts";
 import type { ExceptionRecord } from "../../../domain/records/discipline-exceptions/exception-record.ts";
 import type { GovernanceResult } from "../../../domain/records/discipline-exceptions/governance.ts";
-import type { VersionOneWhyChain } from "../../../domain/records/discipline-exceptions/version-one-why-chain.ts";
+import type { UpgradeCatalogue } from "../../../domain/records/upgrade/version-one-clauses.ts";
 import type { RepoPath } from "../../../domain/repository/repo-path-types.ts";
 import { createRepoPath } from "../../../domain/repository/repo-path.ts";
 import type { ClauseAddress } from "../../../domain/rule-set/clause-address-types.ts";
 import { TOOL_RULE_SET } from "../../../domain/rule-set/clause-address.ts";
 import { createClauseAddress } from "../../../domain/rule-set/create-clause-address.ts";
-import type { RuleSetCatalogue } from "../../../domain/settings/check-choices.ts";
 import { everyOk } from "../../../domain/settings/every-ok.ts";
-import { recordAnswersOf } from "./record-answers.ts";
+import { createRecordAnswers } from "./record-answers.ts";
 
 const AUDIT = "walker" as const;
 
@@ -79,7 +78,7 @@ const LOOP_KEYWORD_LOOPS = {
   engines: [WALKER, ESLINT_ENGINE],
   forms: [],
   findingSpecifics: [],
-} satisfies Omit<Check, "clause">;
+} satisfies Check;
 
 const LOOP_KEYWORD_TEST_BODY = {
   name: "test-body",
@@ -88,7 +87,7 @@ const LOOP_KEYWORD_TEST_BODY = {
   engines: [WALKER],
   forms: ["a-for-loop"],
   findingSpecifics: [],
-} satisfies Omit<Check, "clause">;
+} satisfies Check;
 
 const REBINDING_TEST_BODY = {
   name: "test-body",
@@ -97,49 +96,7 @@ const REBINDING_TEST_BODY = {
   engines: [WALKER],
   forms: ["a-let"],
   findingSpecifics: [],
-} satisfies Omit<Check, "clause">;
-
-const VERSION_ONE_CAUSAL_WHY_CHAIN: VersionOneWhyChain = {
-  whys: [
-    {
-      why: "Why does the audit refuse tracker ids in carve-out names?",
-      because:
-        "The audit's name matcher accepts only lowercase slugs, and tracker ids carry uppercase letters.",
-      evidence: "tools/audit/name-matcher.ts:14",
-    },
-    {
-      why: "Why does the name matcher accept only lowercase slugs?",
-      because:
-        "It was copied from the branch-name validator, which lowercases because git refs fold case on Windows.",
-      evidence: "tools/git/branch-name.ts:8",
-    },
-    {
-      why: "Why was the matcher copied from the branch-name validator?",
-      because:
-        "No shared slug type existed when the audit landed, so each tool wrote its own pattern.",
-      evidence: "PR #212, merged 2026-07-02",
-    },
-    {
-      why: "Why did no shared slug type exist when the audit landed?",
-      because:
-        "The values package that now holds RepoPath was split out two months after the audit.",
-      evidence: "packages/values/package.json:3",
-    },
-    {
-      why: "Why was the values package split out after the audit?",
-      because:
-        "The split waited on the monorepo move, which left older tools on their own patterns.",
-      evidence: "docs/decisions/0007-monorepo.md:21",
-    },
-  ],
-  rootCause:
-    "Older tools still carry patterns written before the monorepo move gave them shared value types.",
-  rootCheck:
-    "`git grep -n slugPattern tools/` today still returns tools/audit/name-matcher.ts:14 and no import from packages/values.",
-  readback:
-    "Older tools still carry pre-monorepo patterns, therefore the audit never adopted the shared slug type, therefore its matcher copied the branch-name validator's lowercase rule, therefore the audit refuses tracker ids in carve-out names.",
-  owner: "capture 01a0b421",
-};
+} satisfies Check;
 
 const NOTHING_GOVERNED: GovernanceResult = {
   findings: [],
@@ -157,10 +114,6 @@ const createSettingsCatalogue = (request: {
   readonly testBody: ClauseAddress;
   readonly layering: ClauseAddress;
 }) => {
-  const loopKeywordLoops: Check = { ...LOOP_KEYWORD_LOOPS, clause: request.loops };
-  const loopKeywordTestBody: Check = { ...LOOP_KEYWORD_TEST_BODY, clause: request.testBody };
-  const rebindingTestBody: Check = { ...REBINDING_TEST_BODY, clause: request.testBody };
-
   const settingsCatalogue: SymptomCatalogue = {
     principles: [NO_HIDDEN_EFFECTS],
     rules: [],
@@ -168,29 +121,42 @@ const createSettingsCatalogue = (request: {
     recipes: [],
     recordKinds: [AUTHORISED_LOCATION_KIND, DEBT_KIND],
     symptoms: [LOOP_KEYWORD, REBINDING],
-    clauses: [
-      { clause: request.loops, sight: { kind: "one-symptom", symptom: LOOP_KEYWORD } },
-      {
-        clause: request.testBody,
-        sight: {
-          kind: "symptom-by-form",
-          forms: [
-            { form: "a-for-loop", symptom: LOOP_KEYWORD },
-            { form: "a-let", symptom: REBINDING },
-          ],
-        },
-      },
-      { clause: request.layering, sight: { kind: "one-symptom", symptom: REBINDING } },
-    ],
-    checks: [loopKeywordLoops, loopKeywordTestBody, rebindingTestBody],
+    reviewOnlyChecks: [],
+    checks: [LOOP_KEYWORD_LOOPS, LOOP_KEYWORD_TEST_BODY, REBINDING_TEST_BODY],
     namedBans: [],
   };
 
-  const catalogues: readonly RuleSetCatalogue[] = [
-    { ruleSet: TOOL_RULE_SET, catalogue: settingsCatalogue },
+  const catalogues: readonly UpgradeCatalogue[] = [
+    {
+      ruleSet: TOOL_RULE_SET,
+      catalogue: settingsCatalogue,
+      versionOneClauses: [
+        {
+          clause: request.loops,
+          sight: { kind: "one-symptom", symptom: { ruleSet: TOOL_RULE_SET, name: "loop-keyword" } },
+          checks: [LOOP_KEYWORD_LOOPS],
+        },
+        {
+          clause: request.testBody,
+          sight: {
+            kind: "symptom-by-form",
+            forms: [
+              { form: "a-for-loop", symptom: { ruleSet: TOOL_RULE_SET, name: "loop-keyword" } },
+              { form: "a-let", symptom: { ruleSet: TOOL_RULE_SET, name: "rebinding" } },
+            ],
+          },
+          checks: [LOOP_KEYWORD_TEST_BODY, REBINDING_TEST_BODY],
+        },
+        {
+          clause: request.layering,
+          sight: { kind: "one-symptom", symptom: { ruleSet: TOOL_RULE_SET, name: "rebinding" } },
+          checks: [],
+        },
+      ],
+    },
   ];
 
-  return { loopKeywordLoops, loopKeywordTestBody, rebindingTestBody, catalogues };
+  return { catalogues };
 };
 
 const createFileFixtures = (request: {
@@ -237,7 +203,7 @@ const createFileFixtures = (request: {
   return { carveOut, authorised, loopFinding, suppressionInA, authorisedOnLoops };
 };
 
-describe("recordAnswersOf crediting a file carve-out with the findings it exempted", () => {
+describe("createRecordAnswers crediting a file carve-out with the findings it exempted", () => {
   it("credits the check a finding names", () => {
     const addresses = everyOk({ entries: SETTINGS_ADDRESSES, resolve: createClauseAddress });
     assert(addresses.outcome === "ok");
@@ -247,7 +213,7 @@ describe("recordAnswersOf crediting a file carve-out with the findings it exempt
     assert(srcA.outcome === "ok");
     const files = createFileFixtures({ loops, testBody, file: srcA.value });
 
-    const recordAnswers = recordAnswersOf({
+    const recordAnswers = createRecordAnswers({
       records: [files.carveOut],
       governed: {
         ...NOTHING_GOVERNED,
@@ -263,7 +229,7 @@ describe("recordAnswersOf crediting a file carve-out with the findings it exempt
         {
           kind: "file-carve-out",
           record: files.carveOut,
-          answer: { credit: "findings", checks: [fixtures.loopKeywordLoops] },
+          answer: { credit: "findings", checks: [LOOP_KEYWORD_LOOPS] },
         },
       ],
     });
@@ -290,7 +256,7 @@ describe("recordAnswersOf crediting a file carve-out with the findings it exempt
       check: "rebinding#test-body",
     };
 
-    const recordAnswers = recordAnswersOf({
+    const recordAnswers = createRecordAnswers({
       records: [carveOut],
       governed: {
         ...NOTHING_GOVERNED,
@@ -311,7 +277,7 @@ describe("recordAnswersOf crediting a file carve-out with the findings it exempt
           record: carveOut,
           answer: {
             credit: "findings",
-            checks: [fixtures.loopKeywordTestBody, fixtures.rebindingTestBody],
+            checks: [LOOP_KEYWORD_TEST_BODY, REBINDING_TEST_BODY],
           },
         },
       ],
@@ -327,7 +293,7 @@ describe("recordAnswersOf crediting a file carve-out with the findings it exempt
     assert(srcA.outcome === "ok");
     const files = createFileFixtures({ loops, testBody, file: srcA.value });
 
-    const recordAnswers = recordAnswersOf({
+    const recordAnswers = createRecordAnswers({
       records: [files.carveOut],
       governed: {
         ...NOTHING_GOVERNED,
@@ -348,7 +314,7 @@ describe("recordAnswersOf crediting a file carve-out with the findings it exempt
         {
           kind: "file-carve-out",
           record: files.carveOut,
-          answer: { credit: "findings", checks: [fixtures.loopKeywordLoops] },
+          answer: { credit: "findings", checks: [LOOP_KEYWORD_LOOPS] },
         },
       ],
     });
@@ -365,7 +331,7 @@ describe("recordAnswersOf crediting a file carve-out with the findings it exempt
 
     const carveOut: ExceptionRecord = { ...files.carveOut, clause: testBody };
 
-    const recordAnswers = recordAnswersOf({
+    const recordAnswers = createRecordAnswers({
       records: [carveOut],
       governed: {
         ...NOTHING_GOVERNED,
@@ -408,7 +374,7 @@ describe("recordAnswersOf crediting a file carve-out with the findings it exempt
       remedy: { fix: "bind it once", form: "a-let" },
     };
 
-    const recordAnswers = recordAnswersOf({
+    const recordAnswers = createRecordAnswers({
       records: [carveOut],
       governed: { ...NOTHING_GOVERNED, exempted: [{ finding: letFinding, by: [carveOut] }] },
       runs: [],
@@ -421,7 +387,7 @@ describe("recordAnswersOf crediting a file carve-out with the findings it exempt
         {
           kind: "file-carve-out",
           record: carveOut,
-          answer: { credit: "findings", checks: [fixtures.rebindingTestBody] },
+          answer: { credit: "findings", checks: [REBINDING_TEST_BODY] },
         },
       ],
     });
@@ -444,7 +410,7 @@ describe("recordAnswersOf crediting a file carve-out with the findings it exempt
       check: "rebinding#test-body",
     };
 
-    const recordAnswers = recordAnswersOf({
+    const recordAnswers = createRecordAnswers({
       records: [carveOut],
       governed: { ...NOTHING_GOVERNED, exempted: [{ finding: eslintFinding, by: [carveOut] }] },
       runs: [],
@@ -470,7 +436,7 @@ describe("recordAnswersOf crediting a file carve-out with the findings it exempt
     assert(srcA.outcome === "ok");
     const files = createFileFixtures({ loops, testBody, file: srcA.value });
 
-    const recordAnswers = recordAnswersOf({
+    const recordAnswers = createRecordAnswers({
       records: [files.carveOut],
       governed: {
         ...NOTHING_GOVERNED,
@@ -500,7 +466,7 @@ describe("recordAnswersOf crediting a file carve-out with the findings it exempt
     assert(srcA.outcome === "ok");
     const files = createFileFixtures({ loops, testBody, file: srcA.value });
 
-    const recordAnswers = recordAnswersOf({
+    const recordAnswers = createRecordAnswers({
       records: [files.carveOut],
       governed: {
         ...NOTHING_GOVERNED,
@@ -527,7 +493,7 @@ describe("recordAnswersOf crediting a file carve-out with the findings it exempt
   });
 });
 
-describe("recordAnswersOf answering a file carve-out that exempted no finding", () => {
+describe("createRecordAnswers answering a file carve-out that exempted no finding", () => {
   it("answers nothing for a carve-out the governance found stale", () => {
     const addresses = everyOk({ entries: SETTINGS_ADDRESSES, resolve: createClauseAddress });
     assert(addresses.outcome === "ok");
@@ -537,7 +503,7 @@ describe("recordAnswersOf answering a file carve-out that exempted no finding", 
     assert(srcA.outcome === "ok");
     const files = createFileFixtures({ loops, testBody, file: srcA.value });
 
-    const recordAnswers = recordAnswersOf({
+    const recordAnswers = createRecordAnswers({
       records: [files.carveOut],
       governed: { ...NOTHING_GOVERNED, stale: [files.carveOut] },
       runs: [],
@@ -559,7 +525,7 @@ describe("recordAnswersOf answering a file carve-out that exempted no finding", 
     assert(srcA.outcome === "ok");
     const files = createFileFixtures({ loops, testBody, file: srcA.value });
 
-    const recordAnswers = recordAnswersOf({
+    const recordAnswers = createRecordAnswers({
       records: [files.carveOut],
       governed: NOTHING_GOVERNED,
       runs: [
@@ -578,7 +544,7 @@ describe("recordAnswersOf answering a file carve-out that exempted no finding", 
         {
           kind: "file-carve-out",
           record: files.carveOut,
-          answer: { credit: "suppression-only", checks: [fixtures.loopKeywordLoops] },
+          answer: { credit: "suppression-only", checks: [LOOP_KEYWORD_LOOPS] },
         },
       ],
     });
@@ -593,7 +559,7 @@ describe("recordAnswersOf answering a file carve-out that exempted no finding", 
     assert(srcA.outcome === "ok");
     const files = createFileFixtures({ loops, testBody, file: srcA.value });
 
-    const recordAnswers = recordAnswersOf({
+    const recordAnswers = createRecordAnswers({
       records: [files.carveOut],
       governed: NOTHING_GOVERNED,
       runs: [],
@@ -624,7 +590,7 @@ describe("recordAnswersOf answering a file carve-out that exempted no finding", 
 
     const elsewhere = { ...files.suppressionInA, file: srcB };
 
-    const recordAnswers = recordAnswersOf({
+    const recordAnswers = createRecordAnswers({
       records: [files.carveOut],
       governed: NOTHING_GOVERNED,
       runs: [
@@ -654,7 +620,7 @@ describe("recordAnswersOf answering a file carve-out that exempted no finding", 
     assert(srcA.outcome === "ok");
     const files = createFileFixtures({ loops, testBody, file: srcA.value });
 
-    const recordAnswers = recordAnswersOf({
+    const recordAnswers = createRecordAnswers({
       records: [files.carveOut],
       governed: {
         ...NOTHING_GOVERNED,
@@ -671,7 +637,7 @@ describe("recordAnswersOf answering a file carve-out that exempted no finding", 
   });
 });
 
-describe("recordAnswersOf crediting an authorised location with the findings it exempted", () => {
+describe("createRecordAnswers crediting an authorised location with the findings it exempted", () => {
   it("credits the check a finding names, and no other check of the clause", () => {
     const addresses = everyOk({ entries: SETTINGS_ADDRESSES, resolve: createClauseAddress });
     assert(addresses.outcome === "ok");
@@ -681,7 +647,7 @@ describe("recordAnswersOf crediting an authorised location with the findings it 
     assert(srcA.outcome === "ok");
     const files = createFileFixtures({ loops, testBody, file: srcA.value });
 
-    const recordAnswers = recordAnswersOf({
+    const recordAnswers = createRecordAnswers({
       records: [files.authorisedOnLoops],
       governed: {
         ...NOTHING_GOVERNED,
@@ -697,7 +663,7 @@ describe("recordAnswersOf crediting an authorised location with the findings it 
         {
           kind: "authorised-location",
           record: files.authorisedOnLoops,
-          answer: { reach: "answered-checks", checks: [fixtures.loopKeywordLoops] },
+          answer: { reach: "answered-checks", checks: [LOOP_KEYWORD_LOOPS] },
         },
       ],
     });
@@ -723,7 +689,7 @@ describe("recordAnswersOf crediting an authorised location with the findings it 
       check: "rebinding#test-body",
     };
 
-    const recordAnswers = recordAnswersOf({
+    const recordAnswers = createRecordAnswers({
       records: [files.authorised],
       governed: {
         ...NOTHING_GOVERNED,
@@ -744,7 +710,7 @@ describe("recordAnswersOf crediting an authorised location with the findings it 
           record: files.authorised,
           answer: {
             reach: "answered-checks",
-            checks: [fixtures.loopKeywordTestBody, fixtures.rebindingTestBody],
+            checks: [LOOP_KEYWORD_TEST_BODY, REBINDING_TEST_BODY],
           },
         },
       ],
@@ -760,13 +726,13 @@ describe("recordAnswersOf crediting an authorised location with the findings it 
     assert(srcA.outcome === "ok");
     const files = createFileFixtures({ loops, testBody, file: srcA.value });
 
-    const staleAnswers = recordAnswersOf({
+    const staleAnswers = createRecordAnswers({
       records: [files.authorised],
       governed: { ...NOTHING_GOVERNED, stale: [files.authorised] },
       runs: [],
       catalogues: fixtures.catalogues,
     });
-    const unusedAnswers = recordAnswersOf({
+    const unusedAnswers = createRecordAnswers({
       records: [files.authorised],
       governed: NOTHING_GOVERNED,
       runs: [],
@@ -804,7 +770,7 @@ describe("recordAnswersOf crediting an authorised location with the findings it 
     assert(srcA.outcome === "ok");
     const files = createFileFixtures({ loops, testBody, file: srcA.value });
 
-    const recordAnswers = recordAnswersOf({
+    const recordAnswers = createRecordAnswers({
       records: [files.authorisedOnLoops],
       governed: {
         ...NOTHING_GOVERNED,
@@ -831,28 +797,23 @@ describe("recordAnswersOf crediting an authorised location with the findings it 
   });
 });
 
-describe("recordAnswersOf over every record of the file", () => {
-  it("answers each file carve-out and authorised location, in the order the records were given, and leaves a clause-wide carve-out out", () => {
+describe("createRecordAnswers over every record of the file", () => {
+  it("answers each file carve-out and authorised location, in the order the records were given", () => {
     const addresses = everyOk({ entries: SETTINGS_ADDRESSES, resolve: createClauseAddress });
     assert(addresses.outcome === "ok");
     const [loops, testBody, layering] = addresses.value;
     const fixtures = createSettingsCatalogue({ loops, testBody, layering });
-    const paths = everyOk({ entries: ["src/a.ts", "src/b.ts"] as const, resolve: createRepoPath });
+    const paths = everyOk({
+      entries: ["src/a.ts", "src/b.ts"] as const,
+      resolve: createRepoPath,
+    });
     assert(paths.outcome === "ok");
     const [srcA, srcB] = paths.value;
     const files = createFileFixtures({ loops, testBody, file: srcA });
-
     const second: ExceptionRecord = { ...files.carveOut, file: srcB };
-    const clauseWide: ExceptionRecord = {
-      kind: "clause-wide-carve-out",
-      clause: loops,
-      mechanism: AUDIT,
-      reason: "generated",
-      whyChain: VERSION_ONE_CAUSAL_WHY_CHAIN,
-    };
 
-    const recordAnswers = recordAnswersOf({
-      records: [files.authorised, files.carveOut, clauseWide, second],
+    const recordAnswers = createRecordAnswers({
+      records: [files.authorised, files.carveOut, second],
       governed: { ...NOTHING_GOVERNED, stale: [files.carveOut, second] },
       runs: [],
       catalogues: fixtures.catalogues,
@@ -868,6 +829,53 @@ describe("recordAnswersOf over every record of the file", () => {
         },
         { kind: "file-carve-out", record: files.carveOut, answer: { credit: "nothing" } },
         { kind: "file-carve-out", record: second, answer: { credit: "nothing" } },
+      ],
+    });
+  });
+
+  it("leaves a clause-wide carve-out out of the answers", () => {
+    const addresses = everyOk({ entries: SETTINGS_ADDRESSES, resolve: createClauseAddress });
+    assert(addresses.outcome === "ok");
+    const [loops, testBody, layering] = addresses.value;
+    const fixtures = createSettingsCatalogue({ loops, testBody, layering });
+    const srcA = createRepoPath("src/a.ts");
+    assert(srcA.outcome === "ok");
+    const files = createFileFixtures({ loops, testBody, file: srcA.value });
+    const clauseWide: ExceptionRecord = {
+      kind: "clause-wide-carve-out",
+      clause: loops,
+      mechanism: AUDIT,
+      reason: "generated",
+      whyChain: {
+        whys: [
+          { why: "Why one?", because: "Because one.", evidence: "a.ts:1" },
+          { why: "Why two?", because: "Because two.", evidence: "a.ts:2" },
+          { why: "Why three?", because: "Because three.", evidence: "a.ts:3" },
+          { why: "Why four?", because: "Because four.", evidence: "a.ts:4" },
+          { why: "Why five?", because: "Because five.", evidence: "a.ts:5" },
+        ],
+        rootCause: "Root cause.",
+        rootCheck: "`git grep root` still returns a.ts:1.",
+        readback: "Five, therefore four, therefore three, therefore two, therefore one.",
+        owner: "capture 01a0b421",
+      },
+    };
+
+    const recordAnswers = createRecordAnswers({
+      records: [clauseWide, files.authorised],
+      governed: NOTHING_GOVERNED,
+      runs: [],
+      catalogues: fixtures.catalogues,
+    });
+
+    expect(recordAnswers).toEqual({
+      outcome: "ok",
+      value: [
+        {
+          kind: "authorised-location",
+          record: files.authorised,
+          answer: { reach: "whole-clause" },
+        },
       ],
     });
   });

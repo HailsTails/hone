@@ -383,10 +383,8 @@ describe("testBodyFormOf", () => {
         declarationsOf,
       });
 
-      expect(named).toMatchObject({
-        introducedIn: edition,
-        remedy: { form },
-      });
+      assert.isDefined(named);
+      expect([named.introducedIn, named.remedy.form]).toEqual([edition, form]);
     },
   );
 
@@ -417,10 +415,8 @@ describe("testBodyFormOf", () => {
         declarationsOf,
       });
 
-      expect(named).toMatchObject({
-        introducedIn: edition,
-        remedy: { form },
-      });
+      assert.isDefined(named);
+      expect([named.introducedIn, named.remedy.form]).toEqual([edition, form]);
     },
   );
 
@@ -544,6 +540,9 @@ describe("TEST_BODY_FORMS", () => {
       "an-assertion-straight-after-a-step",
       "arrange-and-act-in-one-paragraph",
       "a-step-after-the-first-assertion",
+      "a-call-repeated-with-the-same-arguments",
+      "a-partial-object-match",
+      "a-module-constant-one-test-reads",
     ]);
   });
 });
@@ -722,6 +721,27 @@ describe("TEST_BODY_REMEDIES", () => {
       remedy: {
         fix: "A step after an assertion makes the test prove things in turn. Bind every result before the first assertion, or give the later act its own test.",
         form: "a-step-after-the-first-assertion",
+      },
+    },
+    {
+      index: 25,
+      remedy: {
+        fix: "The test builds a value it already built, so a reader cannot tell whether the two are meant to be one value. Build it once, bind it to a name and pass that name.",
+        form: "a-call-repeated-with-the-same-arguments",
+      },
+    },
+    {
+      index: 26,
+      remedy: {
+        fix: "A partial match passes when the unit gives back more than it should. Assert the whole value with toEqual, binding what only the run knows. For a negated match, assert the whole expected value when it is known, or the forbidden property directly.",
+        form: "a-partial-object-match",
+      },
+    },
+    {
+      index: 27,
+      remedy: {
+        fix: "Only one test reads this module constant, so that test's input sits away from it. Write the value in the test that reads it, and keep module constants for values several tests share.",
+        form: "a-module-constant-one-test-reads",
       },
     },
   ])("gives remedy $index its written-out fix, page and form", ({ index, remedy }) => {

@@ -21,7 +21,7 @@ const LOOP_KEYWORD_LOOPS = {
   engines: [{ name: "walker" }, { name: "eslint" }],
   forms: [],
   findingSpecifics: [],
-} satisfies Omit<Check, "clause">;
+} satisfies Check;
 
 const VERSION_ONE_CAUSAL_WHY_CHAIN: VersionOneWhyChain = {
   whys: [
@@ -64,11 +64,6 @@ const VERSION_ONE_CAUSAL_WHY_CHAIN: VersionOneWhyChain = {
     "Older tools still carry pre-monorepo patterns, therefore the audit never adopted the shared slug type, therefore its matcher copied the branch-name validator's lowercase rule, therefore the audit refuses tracker ids in carve-out names.",
   owner: "capture 01a0b421",
 };
-
-const createLoopKeywordLoops = (request: { readonly loops: ClauseAddress }): Check => ({
-  ...LOOP_KEYWORD_LOOPS,
-  clause: request.loops,
-});
 
 const createCarveOutFixtures = (request: {
   readonly loops: ClauseAddress;
@@ -123,7 +118,6 @@ describe("recordInputsOf", () => {
     assert(loops.outcome === "ok");
     const file = createRepoPath("src/a.ts");
     assert(file.outcome === "ok");
-    const loopKeywordLoops = createLoopKeywordLoops({ loops: loops.value });
     const { carveOut, carveOutHead } = createCarveOutFixtures({
       loops: loops.value,
       file: file.value,
@@ -135,7 +129,7 @@ describe("recordInputsOf", () => {
         {
           kind: "file-carve-out",
           record: carveOut,
-          answer: { credit: "findings", checks: [loopKeywordLoops] },
+          answer: { credit: "findings", checks: [LOOP_KEYWORD_LOOPS] },
         },
       ],
     });
@@ -145,7 +139,7 @@ describe("recordInputsOf", () => {
       value: [
         {
           ...carveOutHead,
-          answer: { credit: "findings", checks: [loopKeywordLoops] },
+          answer: { credit: "findings", checks: [LOOP_KEYWORD_LOOPS] },
         },
       ],
     });
@@ -156,7 +150,6 @@ describe("recordInputsOf", () => {
     assert(loops.outcome === "ok");
     const file = createRepoPath("src/b.ts");
     assert(file.outcome === "ok");
-    const loopKeywordLoops = createLoopKeywordLoops({ loops: loops.value });
     const { authorised, authorisedHead } = createAuthorisedFixtures({
       loops: loops.value,
       file: file.value,
@@ -168,7 +161,7 @@ describe("recordInputsOf", () => {
         {
           kind: "authorised-location",
           record: authorised,
-          answer: { reach: "answered-checks", checks: [loopKeywordLoops] },
+          answer: { reach: "answered-checks", checks: [LOOP_KEYWORD_LOOPS] },
         },
       ],
     });
@@ -178,13 +171,32 @@ describe("recordInputsOf", () => {
       value: [
         {
           ...authorisedHead,
-          answer: { reach: "answered-checks", checks: [loopKeywordLoops] },
+          answer: { reach: "answered-checks", checks: [LOOP_KEYWORD_LOOPS] },
         },
       ],
     });
   });
 
-  it("passes a clause-wide carve-out through as it was read, and keeps every record in the order it came", () => {
+  it("passes a clause-wide carve-out through as it was read", () => {
+    const loops = createClauseAddress("CD-15#loops");
+    assert(loops.outcome === "ok");
+    const clauseWideHead: HeadRecord = {
+      kind: "clause-wide-carve-out",
+      record: {
+        kind: "clause-wide-carve-out",
+        clause: loops.value,
+        mechanism: AUDIT,
+        reason: "generated",
+        whyChain: VERSION_ONE_CAUSAL_WHY_CHAIN,
+      },
+    };
+
+    const recordInputs = recordInputsOf({ heads: [clauseWideHead], answered: [] });
+
+    expect(recordInputs).toEqual({ outcome: "ok", value: [clauseWideHead] });
+  });
+
+  it("keeps every record in the order it came", () => {
     const loops = createClauseAddress("CD-15#loops");
     assert(loops.outcome === "ok");
     const files = everyOk({ entries: ["src/a.ts", "src/b.ts"] as const, resolve: createRepoPath });

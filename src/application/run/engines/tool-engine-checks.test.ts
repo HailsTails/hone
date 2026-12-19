@@ -37,7 +37,7 @@ const CATALOGUE: SymptomCatalogue = {
       correctUses: [],
     },
   ],
-  clauses: [],
+  reviewOnlyChecks: [],
   checks: [
     {
       name: "for-of",

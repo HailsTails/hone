@@ -4,16 +4,11 @@ import type { Check, Symptom } from "../../language-layer/symptom-catalogue.ts";
 import { createRepoPath } from "../../repository/repo-path.ts";
 import type { TouchedSet } from "../../repository/touched-set.ts";
 import { everyOk } from "../../settings/every-ok.ts";
-import type {
-  PlacedRecord,
-  Debt,
-  AuthorisedLocation,
-  DependencyRecord,
-} from "../hone-records/hone-record.ts";
+import type { PlacedRecord, Debt, AuthorisedLocation } from "../hone-records/hone-record.ts";
 import {
   createCarriedJudgement,
   unmeasuredCarriedRecords,
-  unmeasuredDebtForfeiture,
+  createUnmeasuredForfeitures,
 } from "./records-unmeasured.ts";
 
 const CLAIMED_TYPE: Symptom = {
@@ -58,13 +53,6 @@ const CARRIED_LOCATION = {
   },
 } satisfies Omit<AuthorisedLocation, "file">;
 
-const ZOD_DEPENDENCY = {
-  kind: "dependency-record",
-  dependency: "zod",
-  nativeWay: "hand-written parsing",
-  whyNotEnough: "Each adapter would repeat its checks.",
-} satisfies DependencyRecord;
-
 describe("unmeasured records", () => {
   it("lists forfeiture unmeasured when the touched set is unmeasured and debt exists", () => {
     const claimedTypeFile = createRepoPath("hone-records/debt/claimed-type.json");
@@ -81,13 +69,31 @@ describe("unmeasured records", () => {
       touched: { measured: "no", base: { state: "not-given" } },
     };
 
-    const debtForfeiture = unmeasuredDebtForfeiture(request);
+    const debtForfeiture = createUnmeasuredForfeitures(request);
     const carriedRecords = unmeasuredCarriedRecords(request);
 
     expect({ debtForfeiture, carriedRecords }).toEqual({
       debtForfeiture: [{ kind: "forfeiture-unmeasured", base: { state: "not-given" } }],
       carriedRecords: [],
     });
+  });
+
+  it("lists no forfeiture unmeasured when the touched set is unmeasured and no record is debt", () => {
+    const locationsFile = createRepoPath("hone-records/authorised-locations/claimed-type.json");
+    assert(locationsFile.outcome === "ok");
+    const fileA = createRepoPath(FILE_A);
+    assert(fileA.outcome === "ok");
+    const location: PlacedRecord = {
+      place: { file: locationsFile.value, index: 0 },
+      record: { ...CARRIED_LOCATION, file: fileA.value },
+    };
+
+    const debtForfeiture = createUnmeasuredForfeitures({
+      records: [location],
+      touched: { measured: "no", base: { state: "not-given" } },
+    });
+
+    expect(debtForfeiture).toEqual([]);
   });
 
   it("lists import unmeasured when the base was not measured and a carried record exists, which still answers", () => {
@@ -108,7 +114,7 @@ describe("unmeasured records", () => {
       touched: { measured: "yes", paths: new Set() },
     };
 
-    const debtForfeiture = unmeasuredDebtForfeiture(request);
+    const debtForfeiture = createUnmeasuredForfeitures(request);
     const carriedRecords = unmeasuredCarriedRecords(request);
 
     expect({ debtForfeiture, carriedRecords }).toEqual({
@@ -145,7 +151,7 @@ describe("unmeasured records", () => {
       touched: { measured: "no", base: { state: "not-given" } },
     };
 
-    const debtForfeiture = unmeasuredDebtForfeiture(request);
+    const debtForfeiture = createUnmeasuredForfeitures(request);
     const carriedRecords = unmeasuredCarriedRecords(request);
 
     expect({ debtForfeiture, carriedRecords }).toEqual({
@@ -159,7 +165,12 @@ describe("unmeasured records", () => {
     assert(dependencyRecordsFile.outcome === "ok");
     const zodDependency: PlacedRecord = {
       place: { file: dependencyRecordsFile.value, index: 0 },
-      record: ZOD_DEPENDENCY,
+      record: {
+        kind: "dependency-record",
+        dependency: "zod",
+        nativeWay: "hand-written parsing",
+        whyNotEnough: "Each adapter would repeat its checks.",
+      },
     };
     const request: Parameters<typeof unmeasuredCarriedRecords>[0] = {
       records: [zodDependency],
@@ -167,7 +178,7 @@ describe("unmeasured records", () => {
       touched: { measured: "no", base: { state: "not-given" } },
     };
 
-    const debtForfeiture = unmeasuredDebtForfeiture(request);
+    const debtForfeiture = createUnmeasuredForfeitures(request);
     const carriedRecords = unmeasuredCarriedRecords(request);
 
     expect({ debtForfeiture, carriedRecords }).toEqual({
@@ -199,7 +210,7 @@ describe("unmeasured records", () => {
       touched: { measured: "elsewhere" },
     };
 
-    const debtForfeiture = unmeasuredDebtForfeiture(request);
+    const debtForfeiture = createUnmeasuredForfeitures(request);
     const carriedRecords = unmeasuredCarriedRecords(request);
 
     expect({ debtForfeiture, carriedRecords }).toEqual({
@@ -231,7 +242,7 @@ describe("unmeasured records", () => {
       touched: { measured: "elsewhere" },
     };
 
-    const debtForfeiture = unmeasuredDebtForfeiture(request);
+    const debtForfeiture = createUnmeasuredForfeitures(request);
     const carriedRecords = unmeasuredCarriedRecords(request);
 
     expect({ debtForfeiture, carriedRecords }).toEqual({
@@ -260,7 +271,7 @@ describe("unmeasured records", () => {
       touched: { measured: "elsewhere" },
     };
 
-    const debtForfeiture = unmeasuredDebtForfeiture(request);
+    const debtForfeiture = createUnmeasuredForfeitures(request);
     const carriedRecords = unmeasuredCarriedRecords(request);
 
     expect({ debtForfeiture, carriedRecords }).toEqual({

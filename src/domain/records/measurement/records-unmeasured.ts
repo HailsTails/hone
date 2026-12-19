@@ -2,18 +2,19 @@ import type { BaseRevisionAvailability } from "../../repository/base-revision-av
 import { mapTouchedSetToBaseJudgement, type TouchedSet } from "../../repository/touched-set.ts";
 import { mapPlacedRecordsToCarriedListings } from "../hone-records/carried-listings.ts";
 import type { BaseMeasurement, PlacedRecord } from "../hone-records/hone-record.ts";
+import { mapPlacedRecordsToDebtHolding } from "../hone-records/placed-debt.ts";
 
 export type RecordsUnmeasured = {
   readonly kind: "forfeiture-unmeasured" | "import-unmeasured";
   readonly base: BaseRevisionAvailability;
 };
 
-export const unmeasuredDebtForfeiture = (request: {
+export const createUnmeasuredForfeitures = (request: {
   readonly records: readonly PlacedRecord[];
   readonly touched: TouchedSet;
 }): readonly RecordsUnmeasured[] =>
   request.touched.measured === "no" &&
-  request.records.some((placed) => placed.record.kind === "debt")
+  mapPlacedRecordsToDebtHolding(request.records) === "holds-debt"
     ? [{ kind: "forfeiture-unmeasured", base: request.touched.base }]
     : [];
 

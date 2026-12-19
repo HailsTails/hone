@@ -1,6 +1,5 @@
 import { assert, describe, expect, it } from "vitest";
 
-import type { ClauseChecks } from "../../language-layer/clause-checks.ts";
 import type { Check, Engine, Symptom } from "../../language-layer/symptom-catalogue.ts";
 import { createRepoPath } from "../../repository/repo-path.ts";
 import type { ClauseAddress } from "../../rule-set/clause-address-types.ts";
@@ -14,8 +13,6 @@ import { mappedSettings, type SettingsMappingRequest } from "./settings-mapping.
 const AUDIT = "walker" as const;
 
 const LOOPS_CHECK = { ruleSet: "hone", check: "loop-count#loops" } as const;
-
-const SHARED_SYMPTOM_LOOPS_CHECK = { ruleSet: "hone", check: "loop-keyword#loops" } as const;
 
 const LOOP_KEYWORD_TEST_BODY = { ruleSet: "hone", check: "loop-keyword#test-body" } as const;
 
@@ -56,8 +53,6 @@ const BASE_SETTINGS: SettingsFile = {
   },
 };
 
-const ESLINT = "eslint" as const;
-
 const WALKER: Engine = { name: "walker" };
 
 const ESLINT_ENGINE: Engine = { name: "eslint" };
@@ -91,7 +86,7 @@ const LOOP_KEYWORD_LOOPS = {
   engines: [WALKER, ESLINT_ENGINE],
   forms: [],
   findingSpecifics: [],
-} satisfies Omit<Check, "clause">;
+} satisfies Check;
 
 const TEST_BODY_LOOP_KEYWORD_CHECK = {
   name: "test-body",
@@ -100,7 +95,7 @@ const TEST_BODY_LOOP_KEYWORD_CHECK = {
   engines: [WALKER],
   forms: ["a-for-loop"],
   findingSpecifics: [],
-} satisfies Omit<Check, "clause">;
+} satisfies Check;
 
 const TEST_BODY_REBINDING_CHECK = {
   name: "test-body",
@@ -109,52 +104,20 @@ const TEST_BODY_REBINDING_CHECK = {
   engines: [WALKER],
   forms: ["a-let"],
   findingSpecifics: [],
-} satisfies Omit<Check, "clause">;
+} satisfies Check;
 
 const OWN_SYMPTOM_LOOPS_CHECK = {
   ...LOOP_KEYWORD_LOOPS,
   symptom: { ...LOOP_KEYWORD_LOOPS.symptom, name: "loop-count" },
-} satisfies Omit<Check, "clause">;
+} satisfies Check;
 
-const TWO_ENGINE_CHECK = {
-  ...LOOP_KEYWORD_LOOPS,
-  engines: [WALKER, WALKER],
-} satisfies Omit<Check, "clause">;
-
-const createCrossDisciplineClauseChecks = (clauses: {
-  readonly loops: ClauseAddress;
-  readonly testBody: ClauseAddress;
-}): ClauseChecks =>
-  new Map([
-    ["CD-15#loops", [{ ...LOOP_KEYWORD_LOOPS, clause: clauses.loops }]],
-    [
-      "CD-27#test-body-logic",
-      [
-        { ...TEST_BODY_LOOP_KEYWORD_CHECK, clause: clauses.testBody },
-        { ...TEST_BODY_REBINDING_CHECK, clause: clauses.testBody },
-      ],
-    ],
-  ]);
-
-const createBaseRequest = (clauses: {
-  readonly loops: ClauseAddress;
-  readonly testBody: ClauseAddress;
-}): SettingsMappingRequest => ({
+const BASE_REQUEST: SettingsMappingRequest = {
   selection: BASE_SELECTION,
   clauseChecks: new Map([
-    ["CD-15#loops", [{ ...OWN_SYMPTOM_LOOPS_CHECK, clause: clauses.loops }]],
-    [
-      "CD-27#test-body-logic",
-      [
-        { ...TEST_BODY_LOOP_KEYWORD_CHECK, clause: clauses.testBody },
-        { ...TEST_BODY_REBINDING_CHECK, clause: clauses.testBody },
-      ],
-    ],
+    ["CD-15#loops", [OWN_SYMPTOM_LOOPS_CHECK]],
+    ["CD-27#test-body-logic", [TEST_BODY_LOOP_KEYWORD_CHECK, TEST_BODY_REBINDING_CHECK]],
   ]),
-});
-
-const createTwoEngineClauseChecks = (loops: ClauseAddress): ClauseChecks =>
-  new Map([["CD-15#loops", [{ ...TWO_ENGINE_CHECK, clause: loops }]]]);
+};
 
 const createLoopsRun = (loops: ClauseAddress) =>
   ({
@@ -169,13 +132,6 @@ const okWith = (request: { readonly settings: Partial<SettingsFile> }) => ({
 
 describe("mappedSettings carrying the settings that keep their name", () => {
   it("keeps a declared rule set and its location", () => {
-    const addresses = everyOk({
-      entries: ["CD-15#loops", "CD-27#test-body-logic"] as const,
-      resolve: createClauseAddress,
-    });
-    assert(addresses.outcome === "ok");
-    const [loops, testBody] = addresses.value;
-    const baseRequest = createBaseRequest({ loops, testBody });
     const teamRulesFolder = createRepoPath("team-rules");
     assert(teamRulesFolder.outcome === "ok");
 
@@ -184,7 +140,7 @@ describe("mappedSettings carrying the settings that keep their name", () => {
     const location = { location: "folder", path: teamRulesFolder.value } as const;
 
     const mapped = mappedSettings({
-      ...baseRequest,
+      ...BASE_REQUEST,
       selection: { ...BASE_SELECTION, ruleSets: [[team.value, location]] },
     });
 
@@ -192,20 +148,13 @@ describe("mappedSettings carrying the settings that keep their name", () => {
   });
 
   it("keeps the excluded paths", () => {
-    const addresses = everyOk({
-      entries: ["CD-15#loops", "CD-27#test-body-logic"] as const,
-      resolve: createClauseAddress,
-    });
-    assert(addresses.outcome === "ok");
-    const [loops, testBody] = addresses.value;
-    const baseRequest = createBaseRequest({ loops, testBody });
     const vendorFolder = createRepoPath("vendor");
     assert(vendorFolder.outcome === "ok");
 
     const vendor = vendorFolder.value;
 
     const mapped = mappedSettings({
-      ...baseRequest,
+      ...BASE_REQUEST,
       selection: { ...BASE_SELECTION, exclude: [vendor] },
     });
 
@@ -213,16 +162,8 @@ describe("mappedSettings carrying the settings that keep their name", () => {
   });
 
   it("keeps a declared ESLint config lookup", () => {
-    const addresses = everyOk({
-      entries: ["CD-15#loops", "CD-27#test-body-logic"] as const,
-      resolve: createClauseAddress,
-    });
-    assert(addresses.outcome === "ok");
-    const [loops, testBody] = addresses.value;
-    const baseRequest = createBaseRequest({ loops, testBody });
-
     const mapped = mappedSettings({
-      ...baseRequest,
+      ...BASE_REQUEST,
       selection: { ...BASE_SELECTION, eslintConfigLookup: "repository-root" },
     });
 
@@ -234,30 +175,14 @@ describe("mappedSettings carrying the settings that keep their name", () => {
   });
 
   it("detects the ESLint config when version 1 declared no lookup", () => {
-    const addresses = everyOk({
-      entries: ["CD-15#loops", "CD-27#test-body-logic"] as const,
-      resolve: createClauseAddress,
-    });
-    assert(addresses.outcome === "ok");
-    const [loops, testBody] = addresses.value;
-    const baseRequest = createBaseRequest({ loops, testBody });
-
-    const mapped = mappedSettings(baseRequest);
+    const mapped = mappedSettings(BASE_REQUEST);
 
     expect(mapped).toEqual(okWith({ settings: { eslintConfigLookup: { lookup: "detected" } } }));
   });
 
   it("keeps the report output", () => {
-    const addresses = everyOk({
-      entries: ["CD-15#loops", "CD-27#test-body-logic"] as const,
-      resolve: createClauseAddress,
-    });
-    assert(addresses.outcome === "ok");
-    const [loops, testBody] = addresses.value;
-    const baseRequest = createBaseRequest({ loops, testBody });
-
     const mapped = mappedSettings({
-      ...baseRequest,
+      ...BASE_REQUEST,
       selection: { ...BASE_SELECTION, reportOutput: "counts" },
     });
 
@@ -265,16 +190,8 @@ describe("mappedSettings carrying the settings that keep their name", () => {
   });
 
   it("writes version 1's failures-only report output as actionable", () => {
-    const addresses = everyOk({
-      entries: ["CD-15#loops", "CD-27#test-body-logic"] as const,
-      resolve: createClauseAddress,
-    });
-    assert(addresses.outcome === "ok");
-    const [loops, testBody] = addresses.value;
-    const baseRequest = createBaseRequest({ loops, testBody });
-
     const mapped = mappedSettings({
-      ...baseRequest,
+      ...BASE_REQUEST,
       selection: { ...BASE_SELECTION, reportOutput: "failures-only" },
     });
 
@@ -282,16 +199,8 @@ describe("mappedSettings carrying the settings that keep their name", () => {
   });
 
   it("moves the assessment's forfeiture to the top level, the adopter's own value", () => {
-    const addresses = everyOk({
-      entries: ["CD-15#loops", "CD-27#test-body-logic"] as const,
-      resolve: createClauseAddress,
-    });
-    assert(addresses.outcome === "ok");
-    const [loops, testBody] = addresses.value;
-    const baseRequest = createBaseRequest({ loops, testBody });
-
     const mapped = mappedSettings({
-      ...baseRequest,
+      ...BASE_REQUEST,
       selection: { ...BASE_SELECTION, assessment: { forfeiture: "elsewhere" } },
     });
 
@@ -299,16 +208,8 @@ describe("mappedSettings carrying the settings that keep their name", () => {
   });
 
   it("keeps the check editions rule", () => {
-    const addresses = everyOk({
-      entries: ["CD-15#loops", "CD-27#test-body-logic"] as const,
-      resolve: createClauseAddress,
-    });
-    assert(addresses.outcome === "ok");
-    const [loops, testBody] = addresses.value;
-    const baseRequest = createBaseRequest({ loops, testBody });
-
     const mapped = mappedSettings({
-      ...baseRequest,
+      ...BASE_REQUEST,
       selection: { ...BASE_SELECTION, checkEditions: "latest" },
     });
 
@@ -316,15 +217,7 @@ describe("mappedSettings carrying the settings that keep their name", () => {
   });
 
   it("writes no ESLint projection setting, since version 1 has none", () => {
-    const addresses = everyOk({
-      entries: ["CD-15#loops", "CD-27#test-body-logic"] as const,
-      resolve: createClauseAddress,
-    });
-    assert(addresses.outcome === "ok");
-    const [loops, testBody] = addresses.value;
-    const baseRequest = createBaseRequest({ loops, testBody });
-
-    const mapped = mappedSettings(baseRequest);
+    const mapped = mappedSettings(BASE_REQUEST);
 
     expect(mapped).toEqual(okWith({ settings: {} }));
   });
@@ -342,22 +235,27 @@ describe("mappedSettings writing only the checks version 1 chose", () => {
     "leaves out the checks of an unselected discipline that share a symptom with a clause $name",
     ({ choice, state }) => {
       const addresses = everyOk({
-        entries: ["CD-15#loops", "CD-27#test-body-logic"] as const,
+        entries: ["CD-15#loops"] as const,
         resolve: createClauseAddress,
       });
       assert(addresses.outcome === "ok");
-      const [loops, testBody] = addresses.value;
-      const crossDisciplineClauseChecks = createCrossDisciplineClauseChecks({ loops, testBody });
+      const [loops] = addresses.value;
 
       const mapped = mappedSettings({
-        clauseChecks: crossDisciplineClauseChecks,
+        clauseChecks: new Map([
+          ["CD-15#loops", [LOOP_KEYWORD_LOOPS]],
+          ["CD-27#test-body-logic", [TEST_BODY_LOOP_KEYWORD_CHECK, TEST_BODY_REBINDING_CHECK]],
+        ]),
         selection: { ...BASE_SELECTION, clauses: [[loops, choice]] },
       });
 
       expect(mapped).toEqual({
         outcome: "ok",
         value: {
-          settings: { ...BASE_SETTINGS, checks: [{ address: SHARED_SYMPTOM_LOOPS_CHECK, state }] },
+          settings: {
+            ...BASE_SETTINGS,
+            checks: [{ address: { ruleSet: "hone", check: "loop-keyword#loops" }, state }],
+          },
           drops: [],
         },
       });
@@ -368,15 +266,14 @@ describe("mappedSettings writing only the checks version 1 chose", () => {
 describe("mappedSettings turning clauses into checks", () => {
   it("lists a clause run on a mechanism as its check, run by that check's engine on the mechanism", () => {
     const addresses = everyOk({
-      entries: ["CD-15#loops", "CD-27#test-body-logic"] as const,
+      entries: ["CD-15#loops"] as const,
       resolve: createClauseAddress,
     });
     assert(addresses.outcome === "ok");
-    const [loops, testBody] = addresses.value;
-    const baseRequest = createBaseRequest({ loops, testBody });
+    const [loops] = addresses.value;
 
     const mapped = mappedSettings({
-      ...baseRequest,
+      ...BASE_REQUEST,
       selection: {
         ...BASE_SELECTION,
         clauses: [[loops, { state: "run", mechanism: AUDIT }]],
@@ -392,15 +289,14 @@ describe("mappedSettings turning clauses into checks", () => {
 
   it("lists one entry for each check of a clause that has two", () => {
     const addresses = everyOk({
-      entries: ["CD-15#loops", "CD-27#test-body-logic"] as const,
+      entries: ["CD-27#test-body-logic"] as const,
       resolve: createClauseAddress,
     });
     assert(addresses.outcome === "ok");
-    const [loops, testBody] = addresses.value;
-    const baseRequest = createBaseRequest({ loops, testBody });
+    const [testBody] = addresses.value;
 
     const mapped = mappedSettings({
-      ...baseRequest,
+      ...BASE_REQUEST,
       selection: {
         ...BASE_SELECTION,
         clauses: [[testBody, { state: "run", mechanism: AUDIT }]],
@@ -421,15 +317,14 @@ describe("mappedSettings turning clauses into checks", () => {
 
   it("copies not-run to every check of the clause", () => {
     const addresses = everyOk({
-      entries: ["CD-15#loops", "CD-27#test-body-logic"] as const,
+      entries: ["CD-27#test-body-logic"] as const,
       resolve: createClauseAddress,
     });
     assert(addresses.outcome === "ok");
-    const [loops, testBody] = addresses.value;
-    const baseRequest = createBaseRequest({ loops, testBody });
+    const [testBody] = addresses.value;
 
     const mapped = mappedSettings({
-      ...baseRequest,
+      ...BASE_REQUEST,
       selection: { ...BASE_SELECTION, clauses: [[testBody, { state: "not-run" }]] },
     });
 
@@ -447,15 +342,14 @@ describe("mappedSettings turning clauses into checks", () => {
 
   it("copies not-adopted to the check of the clause", () => {
     const addresses = everyOk({
-      entries: ["CD-15#loops", "CD-27#test-body-logic"] as const,
+      entries: ["CD-15#loops"] as const,
       resolve: createClauseAddress,
     });
     assert(addresses.outcome === "ok");
-    const [loops, testBody] = addresses.value;
-    const baseRequest = createBaseRequest({ loops, testBody });
+    const [loops] = addresses.value;
 
     const mapped = mappedSettings({
-      ...baseRequest,
+      ...BASE_REQUEST,
       selection: { ...BASE_SELECTION, clauses: [[loops, { state: "not-adopted" }]] },
     });
 
@@ -466,15 +360,14 @@ describe("mappedSettings turning clauses into checks", () => {
 
   it("refuses a clause with no check", () => {
     const addresses = everyOk({
-      entries: ["CD-15#loops", "CD-27#test-body-logic", "CD-13#layering"] as const,
+      entries: ["CD-13#layering"] as const,
       resolve: createClauseAddress,
     });
     assert(addresses.outcome === "ok");
-    const [loops, testBody, layering] = addresses.value;
-    const baseRequest = createBaseRequest({ loops, testBody });
+    const [layering] = addresses.value;
 
     const mapped = mappedSettings({
-      ...baseRequest,
+      ...BASE_REQUEST,
       selection: { ...BASE_SELECTION, clauses: [[layering, { state: "not-run" }]] },
     });
 
@@ -486,43 +379,42 @@ describe("mappedSettings turning clauses into checks", () => {
 
   it("refuses a check with no engine on the mechanism the clause was run on", () => {
     const addresses = everyOk({
-      entries: ["CD-15#loops", "CD-27#test-body-logic"] as const,
+      entries: ["CD-27#test-body-logic"] as const,
       resolve: createClauseAddress,
     });
     assert(addresses.outcome === "ok");
-    const [loops, testBody] = addresses.value;
-    const baseRequest = createBaseRequest({ loops, testBody });
+    const [testBody] = addresses.value;
 
     const mapped = mappedSettings({
-      ...baseRequest,
+      ...BASE_REQUEST,
       selection: {
         ...BASE_SELECTION,
-        clauses: [[testBody, { state: "run", mechanism: ESLINT }]],
+        clauses: [[testBody, { state: "run", mechanism: "eslint" }]],
       },
     });
 
     expect(mapped).toEqual({
       outcome: "failed",
       error: [
-        { kind: "no-engine-on-mechanism", check: "loop-keyword#test-body", mechanism: ESLINT },
-        { kind: "no-engine-on-mechanism", check: "rebinding#test-body", mechanism: ESLINT },
+        { kind: "no-engine-on-mechanism", check: "loop-keyword#test-body", mechanism: "eslint" },
+        { kind: "no-engine-on-mechanism", check: "rebinding#test-body", mechanism: "eslint" },
       ],
     });
   });
 
   it("refuses a check with two engines on the mechanism, naming both", () => {
     const addresses = everyOk({
-      entries: ["CD-15#loops", "CD-27#test-body-logic"] as const,
+      entries: ["CD-15#loops"] as const,
       resolve: createClauseAddress,
     });
     assert(addresses.outcome === "ok");
-    const [loops, testBody] = addresses.value;
-    const baseRequest = createBaseRequest({ loops, testBody });
-    const twoEngineClauseChecks = createTwoEngineClauseChecks(loops);
+    const [loops] = addresses.value;
 
     const mapped = mappedSettings({
-      ...baseRequest,
-      clauseChecks: twoEngineClauseChecks,
+      ...BASE_REQUEST,
+      clauseChecks: new Map([
+        ["CD-15#loops", [{ ...LOOP_KEYWORD_LOOPS, engines: [WALKER, WALKER] }]],
+      ]),
       selection: {
         ...BASE_SELECTION,
         clauses: [[loops, { state: "run", mechanism: AUDIT }]],
@@ -545,18 +437,11 @@ describe("mappedSettings turning clauses into checks", () => {
 
 describe("mappedSettings carrying ESLint config roots", () => {
   it("carries a non-empty list over as it is", () => {
-    const addresses = everyOk({
-      entries: ["CD-15#loops", "CD-27#test-body-logic"] as const,
-      resolve: createClauseAddress,
-    });
-    assert(addresses.outcome === "ok");
-    const [loops, testBody] = addresses.value;
-    const baseRequest = createBaseRequest({ loops, testBody });
     const aFolder = createRepoPath("packages/a");
     assert(aFolder.outcome === "ok");
 
     const mapped = mappedSettings({
-      ...baseRequest,
+      ...BASE_REQUEST,
       selection: { ...BASE_SELECTION, eslintConfigRoots: [aFolder.value] },
     });
 
@@ -564,15 +449,7 @@ describe("mappedSettings carrying ESLint config roots", () => {
   });
 
   it("writes an empty list when version 1 listed none", () => {
-    const addresses = everyOk({
-      entries: ["CD-15#loops", "CD-27#test-body-logic"] as const,
-      resolve: createClauseAddress,
-    });
-    assert(addresses.outcome === "ok");
-    const [loops, testBody] = addresses.value;
-    const baseRequest = createBaseRequest({ loops, testBody });
-
-    const mapped = mappedSettings(baseRequest);
+    const mapped = mappedSettings(BASE_REQUEST);
 
     expect(mapped).toEqual(okWith({ settings: { eslintConfigRoots: [] } }));
   });
@@ -581,16 +458,15 @@ describe("mappedSettings carrying ESLint config roots", () => {
 describe("mappedSettings turning clauseSettings into checkSettings", () => {
   it("gives a setting to the check of the clause under the version 2 name", () => {
     const addresses = everyOk({
-      entries: ["CD-15#loops", "CD-27#test-body-logic"] as const,
+      entries: ["CD-15#loops"] as const,
       resolve: createClauseAddress,
     });
     assert(addresses.outcome === "ok");
-    const [loops, testBody] = addresses.value;
-    const baseRequest = createBaseRequest({ loops, testBody });
+    const [loops] = addresses.value;
     const loopsRun = createLoopsRun(loops);
 
     const mapped = mappedSettings({
-      ...baseRequest,
+      ...BASE_REQUEST,
       selection: {
         ...loopsRun,
         clauseSettings: [[loops, { confinedPackages: ["eslint"], limit: 5 }]],
@@ -611,15 +487,14 @@ describe("mappedSettings turning clauseSettings into checkSettings", () => {
 
   it("gives the settings of a clause to every one of its checks", () => {
     const addresses = everyOk({
-      entries: ["CD-15#loops", "CD-27#test-body-logic"] as const,
+      entries: ["CD-27#test-body-logic"] as const,
       resolve: createClauseAddress,
     });
     assert(addresses.outcome === "ok");
-    const [loops, testBody] = addresses.value;
-    const baseRequest = createBaseRequest({ loops, testBody });
+    const [testBody] = addresses.value;
 
     const mapped = mappedSettings({
-      ...baseRequest,
+      ...BASE_REQUEST,
       selection: {
         ...BASE_SELECTION,
         clauses: [[testBody, { state: "run", mechanism: AUDIT }]],
@@ -645,16 +520,15 @@ describe("mappedSettings turning clauseSettings into checkSettings", () => {
 
   it("copies the edition to the check's settings", () => {
     const addresses = everyOk({
-      entries: ["CD-15#loops", "CD-27#test-body-logic"] as const,
+      entries: ["CD-15#loops"] as const,
       resolve: createClauseAddress,
     });
     assert(addresses.outcome === "ok");
-    const [loops, testBody] = addresses.value;
-    const baseRequest = createBaseRequest({ loops, testBody });
+    const [loops] = addresses.value;
     const loopsRun = createLoopsRun(loops);
 
     const mapped = mappedSettings({
-      ...baseRequest,
+      ...BASE_REQUEST,
       selection: { ...loopsRun, clauseSettings: [[loops, { edition: "2" }]] },
     });
 
@@ -670,16 +544,15 @@ describe("mappedSettings turning clauseSettings into checkSettings", () => {
 
   it("gives a setting the check may not declare as it is, leaving version 2's reader to refuse it", () => {
     const addresses = everyOk({
-      entries: ["CD-15#loops", "CD-27#test-body-logic"] as const,
+      entries: ["CD-15#loops"] as const,
       resolve: createClauseAddress,
     });
     assert(addresses.outcome === "ok");
-    const [loops, testBody] = addresses.value;
-    const baseRequest = createBaseRequest({ loops, testBody });
+    const [loops] = addresses.value;
     const loopsRun = createLoopsRun(loops);
 
     const mapped = mappedSettings({
-      ...baseRequest,
+      ...BASE_REQUEST,
       selection: { ...loopsRun, clauseSettings: [[loops, { colour: "red" }]] },
     });
 
@@ -696,16 +569,8 @@ describe("mappedSettings turning clauseSettings into checkSettings", () => {
 
 describe("mappedSettings dropping what version 2 has no setting for", () => {
   it("names the optional file exception why-chains as dropped", () => {
-    const addresses = everyOk({
-      entries: ["CD-15#loops", "CD-27#test-body-logic"] as const,
-      resolve: createClauseAddress,
-    });
-    assert(addresses.outcome === "ok");
-    const [loops, testBody] = addresses.value;
-    const baseRequest = createBaseRequest({ loops, testBody });
-
     const mapped = mappedSettings({
-      ...baseRequest,
+      ...BASE_REQUEST,
       selection: { ...BASE_SELECTION, fileExceptionWhyChains: "optional" },
     });
 
@@ -719,15 +584,7 @@ describe("mappedSettings dropping what version 2 has no setting for", () => {
   });
 
   it("drops nothing for the required why-chains, which lose nothing", () => {
-    const addresses = everyOk({
-      entries: ["CD-15#loops", "CD-27#test-body-logic"] as const,
-      resolve: createClauseAddress,
-    });
-    assert(addresses.outcome === "ok");
-    const [loops, testBody] = addresses.value;
-    const baseRequest = createBaseRequest({ loops, testBody });
-
-    const mapped = mappedSettings(baseRequest);
+    const mapped = mappedSettings(BASE_REQUEST);
 
     expect(mapped).toEqual(okWith({ settings: {} }));
   });

@@ -1,0 +1,19 @@
+{
+  "group": "Tests",
+  "seen": "A module constant in a test file that exactly one test reads and nothing else in the file reads.",
+  "mayIndicate": [
+    {
+      "case": "states-what-the-unit-gives-back-for-one-case-or-several",
+      "points": [
+        {
+          "rule": "straight-through-tests"
+        }
+      ]
+    }
+  ],
+  "breachUsuallySits": "in the test, often moved out to keep its body short",
+  "seenBy": ["syntax"],
+  "reports": "seen",
+  "recipes": ["value-written-in-its-test"],
+  "correctUses": []
+}

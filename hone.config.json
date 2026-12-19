@@ -36,6 +36,7 @@
     "name-off-its-casing#naming-convention": "eslint",
     "no-lock-file#committed-lock-file": "walker",
     "outside-import-past-a-boundary#import-or-require": "walker",
+    "part-of-a-value-asserted#test-body": "walker",
     "positional-parameters#parameter-count": "eslint",
     "positional-parameters#positional-destructure": "walker",
     "process-global-used-in-place#debugger-statement": "walker",
@@ -67,6 +68,8 @@
     "untracked-escape#directive-pointers": "walker",
     "untyped-value#explicit-any": "eslint",
     "untyped-value#implicit-any-let": "eslint",
+    "value-built-twice#test-body": "walker",
+    "value-outside-its-test#test-body": "walker",
     "wide-input#unread-parameter": "eslint",
     "work-inside-a-condition#else-after-an-exit": "eslint",
     "write-into-a-parameter#parameter-mutation": "walker"

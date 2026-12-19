@@ -1,7 +1,7 @@
+import type { UpgradeCatalogue } from "../../../domain/records/upgrade/version-one-clauses.ts";
 import type { LoadFailure } from "../../../domain/report/load-failure.ts";
 import type { AbsolutePath } from "../../../domain/repository/absolute-path-types.ts";
 import type { Result } from "../../../domain/result.ts";
-import type { RuleSetCatalogue } from "../../../domain/settings/check-choices.ts";
 import type { ProofEffects } from "../../ports/upgrade/proof-effect.ts";
 import type { ProofCarriedOver, ProofRefusal } from "../../ports/upgrade/proof-outcome.ts";
 import type { UpgradeStop } from "../../ports/upgrade/upgrade-stop.ts";
@@ -20,9 +20,9 @@ export type TeamLayoutProofRequest = {
   readonly effects: ProofEffects;
   readonly repoRoot: AbsolutePath;
   readonly plan: TeamLayoutPlan;
-  readonly cataloguesAfterWriting: () => Result<readonly RuleSetCatalogue[], LoadFailure>;
+  readonly cataloguesAfterWriting: () => Result<readonly UpgradeCatalogue[], LoadFailure>;
   readonly proofOf: (
-    catalogues: readonly RuleSetCatalogue[],
+    catalogues: readonly UpgradeCatalogue[],
   ) => Promise<Result<ProofCarriedOver, ProofRefusal>>;
 };
 

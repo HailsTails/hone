@@ -1,6 +1,9 @@
 import type { BaseFileText } from "../../application/ports/git-port.ts";
 import type { FoundTreeExceptions } from "../../application/ports/records/exception-repository.ts";
-import type { FoundTreeRecordsSourceOf } from "../../application/ports/records/records-source-of.ts";
+import type {
+  FoundTreeRecordsSourceOf,
+  RecordsFolderRequest,
+} from "../../application/ports/records/records-source-of.ts";
 import type {
   FoundTreeRecordsSource,
   RecordsSource,
@@ -9,7 +12,6 @@ import type {
   FoundTreeFileText,
   FoundTreeTextPort,
 } from "../../application/ports/upgrade/found-tree-text.ts";
-import type { SymptomCatalogue } from "../../domain/language-layer/symptom-catalogue.ts";
 import type { AbsolutePath } from "../../domain/repository/absolute-path-types.ts";
 import type { GitFailure } from "../../domain/repository/git-failure.ts";
 import type { RepoPath } from "../../domain/repository/repo-path-types.ts";
@@ -33,7 +35,10 @@ export const createFoundTreeRecordsSource = (request: {
   readonly exceptions: FoundTreeExceptions;
   readonly foundTree: FoundTreeTextPort;
   readonly repoRoot: AbsolutePath;
-  readonly catalogue: SymptomCatalogue;
+  readonly folder: Pick<
+    RecordsFolderRequest,
+    "fileText" | "path" | "repoRoot" | "installRoot" | "catalogue"
+  >;
 }): FoundTreeRecordsSource => ({
   read: request.source.read,
   readAt: () =>
@@ -48,7 +53,7 @@ export const createFoundTreeRecordsSource = (request: {
             request.foundTree.readText({ repoRoot: request.repoRoot, file }),
           ),
       }),
-      catalogue: request.catalogue,
+      folder: request.folder,
     }),
 });
 
@@ -66,5 +71,5 @@ export const createFoundTreeRecordsSourceFactory =
       exceptions: request.exceptionsOf({ repoRoot: folder.repoRoot }),
       foundTree: request.foundTree,
       repoRoot: folder.repoRoot,
-      catalogue: folder.catalogue,
+      folder,
     });

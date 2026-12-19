@@ -1,10 +1,10 @@
 import { assert, describe, expect, it, vi } from "vitest";
 
+import type { UpgradeCatalogue } from "../../../domain/records/upgrade/version-one-clauses.ts";
 import type { AbsolutePath } from "../../../domain/repository/absolute-path-types.ts";
 import { createAbsoluteRoot } from "../../../domain/repository/absolute-path.ts";
 import type { RepoPath } from "../../../domain/repository/repo-path-types.ts";
 import { createRepoPath } from "../../../domain/repository/repo-path.ts";
-import type { RuleSetCatalogue } from "../../../domain/settings/check-choices.ts";
 import { everyOk } from "../../../domain/settings/every-ok.ts";
 import type { EntryKindPort } from "../../ports/file-system/entry-kind-port.ts";
 import type { FileTextPort } from "../../ports/file-system/file-text-port.ts";
@@ -51,7 +51,7 @@ const CARRIED = {
   },
 } satisfies Omit<ProofCarriedOver, "written">;
 
-const CATALOGUES: readonly RuleSetCatalogue[] = [];
+const CATALOGUES: readonly UpgradeCatalogue[] = [];
 
 const createLayoutCreated = (written: AbsolutePath) =>
   ({

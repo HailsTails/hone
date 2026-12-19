@@ -172,7 +172,7 @@ const runRemoveCarried = async (
   const reach = request.reach(request.proofWritten);
   const run = await runOverFoundTree({ stages: reach.stages, measuring: "always" });
   if (run.outcome === "failed") return runFailed({ failure: run.error });
-  const { report, catalogue } = run.value;
+  const { report, content } = run.value;
   if (report.unmeasured.length > 0) {
     return { outcome: "failed", error: { kind: "run-unmeasured", unmeasured: report.unmeasured } };
   }
@@ -183,7 +183,7 @@ const runRemoveCarried = async (
   if (carried.length === 0) {
     return { outcome: "ok", value: { changes: NO_CHANGES, done: [] } };
   }
-  const documents = reach.recordsSourceFor({ catalogue }).read();
+  const documents = reach.recordsSourceFor({ catalogue: content.catalogue }).read();
   if (documents.outcome === "failed") {
     return runFailed({
       failure: createRunLoadFailure({
