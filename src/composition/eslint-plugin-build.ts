@@ -7,8 +7,8 @@ import { mapToolCatalogueToEngineChecks } from "../application/run/engines/tool-
 import type { LoadFailure } from "../domain/report/load-failure.ts";
 import type { AbsolutePath } from "../domain/repository/absolute-path-types.ts";
 import type { Result } from "../domain/result.ts";
-import { mapEntryToInstallRoot } from "../infrastructure/command-line/installation/install-root.ts";
 import { createBoundCatalogueOf } from "../infrastructure/content-files/symptom-catalogues/bound-catalogue.ts";
+import { mapEntryToInstallRoot } from "../infrastructure/node/modules/install-root.ts";
 import { runLoadFailureLine } from "../infrastructure/printed-report/load-failures/load-failure-lines.ts";
 import { loadFailureText } from "../infrastructure/printed-report/load-failures/load-failure-text.ts";
 

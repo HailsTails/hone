@@ -1,7 +1,7 @@
 import type { AbsolutePath } from "../../../../domain/repository/absolute-path-types.ts";
 import type { Result } from "../../../../domain/result.ts";
 import type { RunnerFailure } from "../../../../domain/runner/runner-failure.ts";
-import type { InstallRootUnresolvable } from "../../../command-line/installation/install-root.ts";
+import type { InstallRootUnresolvable } from "../../../node/modules/install-root.ts";
 
 export type ToolchainLoad<Loaded> = Promise<Result<Loaded, RunnerFailure>>;
 

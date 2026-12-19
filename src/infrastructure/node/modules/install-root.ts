@@ -2,10 +2,7 @@ import type { PathPort } from "../../../application/ports/host/path-port.ts";
 import type { LoadFailure } from "../../../domain/report/load-failure.ts";
 import type { AbsolutePath } from "../../../domain/repository/absolute-path-types.ts";
 import type { Result } from "../../../domain/result.ts";
-import {
-  FOLDERS_BETWEEN_INSTALL_ROOT_AND_ENTRY,
-  type InstallEntry,
-} from "../../node/modules/install-layout.ts";
+import { FOLDERS_BETWEEN_INSTALL_ROOT_AND_ENTRY, type InstallEntry } from "./install-layout.ts";
 
 export type InstallRootUnresolvable = Extract<
   LoadFailure,
@@ -32,17 +29,17 @@ export const mapEntryToInstallRoot = (request: {
       detail: entryFile.error.detail,
     });
   }
-  const directoriesAbove = FOLDERS_BETWEEN_INSTALL_ROOT_AND_ENTRY[request.entry] + 1;
+  const foldersAbove = FOLDERS_BETWEEN_INSTALL_ROOT_AND_ENTRY[request.entry];
   const resolved = request.path.resolve({
-    path: Array.from({ length: directoriesAbove }).reduce<string>(
+    path: Array.from({ length: foldersAbove }).reduce<string>(
       (path) => request.path.directoryOf({ path }),
-      entryFile.value,
+      request.path.directoryOf({ path: entryFile.value }),
     ),
   });
   if (resolved.outcome === "failed") {
     return createInstallRootUnresolvable({
       url: request.moduleUrl,
-      detail: `the install root ${directoriesAbove} directories above the entry file is not an absolute path`,
+      detail: `the install root, ${foldersAbove} folders above the entry file's own folder, is not an absolute path`,
     });
   }
   return resolved;
