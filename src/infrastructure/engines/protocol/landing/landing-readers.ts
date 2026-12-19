@@ -28,7 +28,7 @@ export type ReadLintLanding = (
 
 export type LandingReaders = {
   readonly loadWalker: () => Promise<Result<ReadTypeLanding, RunnerInvalid | RunnerFailed>>;
-  readonly loadEslint: () => Promise<Result<ReadLintLanding, RunnerInvalid>>;
+  readonly loadEslint: () => Promise<Result<ReadLintLanding, RunnerInvalid | RunnerFailed>>;
 };
 
 const UNREAD: Result<never, "unread"> = { outcome: "failed", error: "unread" };
@@ -84,7 +84,7 @@ const loadWalkerReader = async (
 
 const loadEslintReader = async (
   location: RunnerLocation,
-): Promise<Result<ReadLintLanding, RunnerInvalid>> => {
+): Promise<Result<ReadLintLanding, RunnerInvalid | RunnerFailed>> => {
   const loaded = await loadRunnerModule({
     runnerModuleOf: runnerModuleAt,
     location,
