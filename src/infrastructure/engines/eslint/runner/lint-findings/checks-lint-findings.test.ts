@@ -154,6 +154,46 @@ describe("createNamedLintedFindings", () => {
     });
   });
 
+  it("gives a hit ESLint reports under a Windows path at its POSIX repository path", () => {
+    const repoRoot = createAbsoluteRoot("C:\\repo");
+    assert(repoRoot.outcome === "ok");
+    const sourceLines = vi
+      .fn<LinesReader>()
+      .mockReturnValue({ outcome: "ok", value: ["", "", "  const a: any = 1;"] });
+
+    const findings = createNamedLintedFindings({
+      linted: {
+        filePath: "C:\\repo\\src\\a.ts",
+        messages: [{ ruleId: EXPLICIT_ANY.ruleId, line: 3, column: 10, message: "any" }],
+      },
+      path: createPathPort({ flavour: "windows", workingDirectory: () => "C:\\repo" }),
+      repoRoot: repoRoot.value,
+      sourceLines,
+      selected: [EXPLICIT_ANY],
+      testFiles: DEFAULT_TEST_FILES,
+      checkRuleIds: [EXPLICIT_ANY.ruleId],
+      versionOneRuleIds: [],
+    });
+
+    expect(findings).toEqual({
+      outcome: "ok",
+      value: {
+        hits: [
+          {
+            file: "src/a.ts",
+            anchor: { line: 3, column: 9 },
+            snippet: "const a: any = 1;",
+            check: "untyped-value#explicit-any",
+          },
+        ],
+        nativeExceptions: [],
+        measured: [{ check: "untyped-value#explicit-any", file: "src/a.ts" }],
+        misnamedRuleIds: NO_MISNAMED,
+      },
+    });
+    expect(sourceLines).toHaveBeenCalledExactlyOnceWith({ file: "src/a.ts" });
+  });
+
   it("fails as an unparseable file when a message is fatal", () => {
     const repoRoot = createAbsoluteRoot(REPO_ROOT);
     assert(repoRoot.outcome === "ok");

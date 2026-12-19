@@ -56,6 +56,32 @@ describe("namedMessageReadingOf", () => {
       },
     });
   });
+
+  it("fails as tool-failed, naming the file, on an inline-config message it does not know", () => {
+    const filePath = createRepoPath(FILE);
+    assert(filePath.outcome === "ok");
+
+    const namedMessageReading = namedMessageReadingOf({
+      file: filePath.value,
+      messages: [
+        {
+          ruleId: "hone-core/inline-config",
+          messageId: "inline-config-unreadable",
+          line: 4,
+          column: 1,
+          message: "the inline config could not be read",
+        },
+      ],
+      selected: [
+        { ruleId: "hone/no-class-authoring", check: "authored-class-or-this#class-keyword" },
+      ],
+    });
+
+    expect(namedMessageReading).toEqual({
+      outcome: "failed",
+      error: { kind: "tool-failed", detail: "src/a.ts: the inline config could not be read" },
+    });
+  });
 });
 
 const INLINE_CONFIG = "hone-core/inline-config";
