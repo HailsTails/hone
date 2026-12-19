@@ -183,28 +183,8 @@
     },
     {
       "answers": "value-outside-its-test#test-body",
-      "file": "src/composition/composed-command.test.ts",
-      "findings": 1
-    },
-    {
-      "answers": "value-outside-its-test#test-body",
       "file": "src/composition/eslint-checks-conformance.integration.test.ts",
       "findings": 1
-    },
-    {
-      "answers": "value-outside-its-test#test-body",
-      "file": "src/composition/projection-pair.integration.test.ts",
-      "findings": 10
-    },
-    {
-      "answers": "value-outside-its-test#test-body",
-      "file": "src/composition/run-tool-command.test.ts",
-      "findings": 8
-    },
-    {
-      "answers": "value-outside-its-test#test-body",
-      "file": "src/composition/single-mechanism.integration.test.ts",
-      "findings": 3
     },
     {
       "answers": "value-outside-its-test#test-body",
@@ -283,22 +263,12 @@
     },
     {
       "answers": "value-outside-its-test#test-body",
-      "file": "src/infrastructure/command-line/arguments/run-help.test.ts",
-      "findings": 2
-    },
-    {
-      "answers": "value-outside-its-test#test-body",
       "file": "src/infrastructure/command-line/installation/package-link.test.ts",
       "findings": 1
     },
     {
       "answers": "value-outside-its-test#test-body",
       "file": "src/infrastructure/command-line/outcomes/print-outcome.test.ts",
-      "findings": 1
-    },
-    {
-      "answers": "value-outside-its-test#test-body",
-      "file": "src/infrastructure/command-line/run-path/command-run-path.test.ts",
       "findings": 1
     },
     {
