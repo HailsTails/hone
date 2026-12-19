@@ -25,13 +25,6 @@ const BINDING: CheckBinding = {
   settings: { module: "positional-destructure.ts" },
 };
 
-const loadedParse = await loadParsePort({
-  peers: defaultTypeScriptPeers({
-    installRoot: `${import.meta.dirname}/../../../../../..`,
-    installForm: "source",
-  }),
-});
-
 const DESTRUCTURE_ROWS = [
   {
     name: "six entries in a binding",
@@ -96,7 +89,13 @@ const DESTRUCTURE_ROWS = [
 ];
 
 describe("the positional destructure check", () => {
-  it.each(DESTRUCTURE_ROWS)("reports $name", ({ source, hits }) => {
+  it.each(DESTRUCTURE_ROWS)("reports $name", async ({ source, hits }) => {
+    const loadedParse = await loadParsePort({
+      peers: defaultTypeScriptPeers({
+        installRoot: `${import.meta.dirname}/../../../../../..`,
+        installForm: "source",
+      }),
+    });
     assert(loadedParse.outcome === "ok");
     const prepared = check.createCheck({
       bindings: [BINDING],
