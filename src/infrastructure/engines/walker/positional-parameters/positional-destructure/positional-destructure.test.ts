@@ -123,33 +123,4 @@ describe("the positional destructure check", () => {
       value: { hits, nativeExceptions: [], applicable: [BINDING.address], inapplicable: [] },
     });
   });
-
-  it("refuses a binding whose check has no fixed maximum", () => {
-    const unboundBinding: CheckBinding = {
-      ...BINDING,
-      address: "process-global-used-in-place#debugger-statement",
-    };
-    assert(loadedParse.outcome === "ok");
-
-    const prepared = check.createCheck({
-      bindings: [unboundBinding],
-      repository: {
-        files: [SOURCE_FILE],
-        readPresence: () => "present",
-        disk: textsDisk({ root: "/repo", texts: {} }),
-        testFiles: DEFAULT_TEST_FILES,
-        readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
-      },
-      syntaxApi: loadedParse.value.syntaxApi,
-    });
-
-    expect(prepared).toEqual({
-      outcome: "failed",
-      error: {
-        kind: "piece-invalid",
-        pieceRoot: "/install/walker/positional-parameters/positional-destructure",
-        detail: "process-global-used-in-place#debugger-statement has no fixed maximum of entries",
-      },
-    });
-  });
 });

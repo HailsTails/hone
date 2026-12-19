@@ -1,6 +1,6 @@
 import { assert, describe, expect, it } from "vitest";
 
-import { resolveCheckOptions, resolveWalkerCheckOptions } from "./check-options.ts";
+import { positionalDestructureOptions, resolveCheckOptions } from "./check-options.ts";
 import { TOOL_RULE_SET } from "./clause-address.ts";
 import { createEdition } from "./create-edition.ts";
 import { createRuleSetName } from "./create-rule-set-name.ts";
@@ -81,20 +81,8 @@ describe("resolveCheckOptions", () => {
   });
 });
 
-describe("resolveWalkerCheckOptions", () => {
-  it("gives the positional destructure check its fixed maximum", () => {
-    const options = resolveWalkerCheckOptions({
-      address: "positional-parameters#positional-destructure",
-    });
-
-    expect(options).toEqual({ kind: "positional-destructure", maximumEntries: 5 });
-  });
-
-  it("gives no options to a walker check without them", () => {
-    const options = resolveWalkerCheckOptions({
-      address: "process-global-used-in-place#debugger-statement",
-    });
-
-    expect(options).toEqual({ kind: "none" });
+describe("positionalDestructureOptions", () => {
+  it("fixes the most entries a destructure pairs by position at five", () => {
+    expect(positionalDestructureOptions).toEqual({ maximumEntries: 5 });
   });
 });
