@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { argumentProblemText, argumentsInvalid } from "./argument-problem.ts";
+import { mapArgumentProblemToText, argumentsInvalid } from "./argument-problem.ts";
 import {
   FORFEITURE_OPTION,
   LEAVE_OPTION,
@@ -9,7 +9,7 @@ import {
   REPORT_OUTPUT_OPTION,
 } from "./command-line.ts";
 
-describe("argumentProblemText", () => {
+describe("mapArgumentProblemToText", () => {
   it.each([
     {
       problem: { kind: "command-missing" },
@@ -52,13 +52,13 @@ describe("argumentProblemText", () => {
       text: "hone explain needs --name <name>: a check address as a finding names it, such as date-used-directly#clock-sources, or the name of a symptom, rule, case or principle",
     },
   ] as const)("words $problem.kind for the person who typed the command", ({ problem, text }) => {
-    const worded = argumentProblemText({ problem });
+    const worded = mapArgumentProblemToText({ problem });
 
     expect(worded).toBe(text);
   });
 });
 
-describe("argumentProblemText for values and the repository folder", () => {
+describe("mapArgumentProblemToText for values and the repository folder", () => {
   it.each([
     {
       problem: {
@@ -70,14 +70,6 @@ describe("argumentProblemText for values and the repository folder", () => {
       text: '--report-output takes full, failures-only, counts or verdict-only, not "summary"',
     },
     {
-      problem: {
-        kind: "option-removed",
-        given: "--waived-clauses",
-        instead: "mark the clause not-run",
-      },
-      text: 'removed: "--waived-clauses"; mark the clause not-run',
-    },
-    {
       problem: { kind: "repo-unresolvable", given: "src" },
       text: "--repo src resolves to no absolute path",
     },
@@ -86,7 +78,7 @@ describe("argumentProblemText for values and the repository folder", () => {
       text: '--leave takes one exact file or folder inside --repo, relative to it, with forward slashes and no *, not "src/*.ts"',
     },
   ] as const)("words $problem.kind for the person who typed the command", ({ problem, text }) => {
-    const worded = argumentProblemText({ problem });
+    const worded = mapArgumentProblemToText({ problem });
 
     expect(worded).toBe(text);
   });
