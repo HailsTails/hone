@@ -75,7 +75,7 @@ import { createNamedLintedFindings } from "../lint-findings/checks-lint-findings
 import {
   MISNAMED_DISABLE_RULE,
   MISNAMED_DISABLE_RULE_ID,
-  misnamedDisableRule,
+  createMisnamedDisableRule,
 } from "../lint-findings/misnamed-disable-rule.ts";
 import {
   queriedFiles,
@@ -300,7 +300,7 @@ const loadedPlugin = (request: {
       ...request.plugin,
       rules: {
         ...request.plugin.rules,
-        [MISNAMED_DISABLE_RULE]: misnamedDisableRule({ checkRuleIds: request.checkRuleIds }),
+        [MISNAMED_DISABLE_RULE]: createMisnamedDisableRule({ checkRuleIds: request.checkRuleIds }),
       },
     },
   });
