@@ -11,6 +11,7 @@ import type { DeclarationPort } from "../type-declarations/package-declarations.
 import type { BundlerPort } from "./esbuild-bundler-port.ts";
 import {
   type BuiltPackage,
+  type PackageContentPorts,
   type PublishedPackagePorts,
   writePublishedPackage,
 } from "./published-package.ts";
@@ -25,28 +26,18 @@ export type PackageBuildPorts = {
   readonly declarations: DeclarationPort;
 };
 
-export const createPublishedPackagePorts = (request: {
-  readonly ports: PackageBuildPorts;
-}): PublishedPackagePorts => {
-  const { path, fileText, scratch, bundler, declarations } = request.ports;
+export const createPackageContentPorts = (request: {
+  readonly path: PathPort;
+  readonly fileText: FileTextPort;
+  readonly scratch: Pick<ScratchFilesPort, "listTree">;
+}): PackageContentPorts => {
+  const { path, fileText, scratch } = request;
   return {
     path,
     listSourceFolder: scratch.listTree,
     findRootFile: fileText.exists,
-    readPiece: fileText.read,
     readManifest: fileText.read,
-    readLock: fileText.read,
-    readStagedSource: fileText.read,
     readShippedFile: fileText.read,
-    createStage: scratch.createTemporaryDirectory,
-    stageTree: scratch.copyTree,
-    writeStagedSource: fileText.write,
-    removeStage: scratch.removeTree,
-    clearOutput: scratch.removeTree,
-    makeOutputFolder: scratch.makeDirectory,
-    writeOutput: fileText.write,
-    bundler,
-    declarations,
     createCatalogueSources: ({ root }) => ({
       engineBindings: createEngineBindingsRepository({
         fileText,
@@ -59,6 +50,27 @@ export const createPublishedPackagePorts = (request: {
         readCheckForms: (check) => readCheckForms({ fileText, path, installRoot: root, check }),
       },
     }),
+  };
+};
+
+export const createPublishedPackagePorts = (request: {
+  readonly ports: PackageBuildPorts;
+}): PublishedPackagePorts => {
+  const { fileText, scratch, bundler, declarations } = request.ports;
+  return {
+    ...createPackageContentPorts(request.ports),
+    readPiece: fileText.read,
+    readLock: fileText.read,
+    readStagedSource: fileText.read,
+    createStage: scratch.createTemporaryDirectory,
+    stageTree: scratch.copyTree,
+    writeStagedSource: fileText.write,
+    removeStage: scratch.removeTree,
+    clearOutput: scratch.removeTree,
+    makeOutputFolder: scratch.makeDirectory,
+    writeOutput: fileText.write,
+    bundler,
+    declarations,
   };
 };
 

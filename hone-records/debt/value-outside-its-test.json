@@ -53,11 +53,6 @@
     },
     {
       "answers": "value-outside-its-test#test-body",
-      "file": "delivery/packaging/building/published-package.test.ts",
-      "findings": 3
-    },
-    {
-      "answers": "value-outside-its-test#test-body",
       "file": "delivery/packaging/catalogue-pages/catalogue-pages.test.ts",
       "findings": 2
     },

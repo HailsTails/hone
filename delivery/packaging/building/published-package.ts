@@ -34,6 +34,7 @@ import {
   versionMentionsOf,
 } from "./package-guards.ts";
 import {
+  copiedPathsIn,
   documentAuthorOf,
   externalPackagesOf,
   type PackagePlan,
@@ -50,15 +51,19 @@ type CatalogueSources = {
   readonly clauses: CatalogueClausesPort;
 };
 
-export type PublishedPackagePorts = {
+export type PackageContentPorts = {
   readonly path: PathPort;
   readonly listSourceFolder: ScratchFilesPort["listTree"];
   readonly findRootFile: FileTextPort["exists"];
-  readonly readPiece: FileTextPort["read"];
   readonly readManifest: FileTextPort["read"];
+  readonly readShippedFile: FileTextPort["read"];
+  readonly createCatalogueSources: (request: { readonly root: AbsolutePath }) => CatalogueSources;
+};
+
+export type PublishedPackagePorts = PackageContentPorts & {
+  readonly readPiece: FileTextPort["read"];
   readonly readLock: FileTextPort["read"];
   readonly readStagedSource: FileTextPort["read"];
-  readonly readShippedFile: FileTextPort["read"];
   readonly createStage: ScratchFilesPort["createTemporaryDirectory"];
   readonly stageTree: ScratchFilesPort["copyTree"];
   readonly writeStagedSource: FileTextPort["write"];
@@ -68,10 +73,11 @@ export type PublishedPackagePorts = {
   readonly writeOutput: FileTextPort["write"];
   readonly bundler: BundlerPort;
   readonly declarations: DeclarationPort;
-  readonly createCatalogueSources: (request: { readonly root: AbsolutePath }) => CatalogueSources;
 };
 
 export type BuiltPackage = { readonly outputRoot: string; readonly files: readonly string[] };
+
+type ContentContext = PackageContentPorts & { readonly packageRoot: string };
 
 type BuildContext = PublishedPackagePorts & {
   readonly packageRoot: string;
@@ -136,7 +142,7 @@ const readText = (request: {
 };
 
 const sourceFilesUnder = (request: {
-  readonly context: BuildContext;
+  readonly context: ContentContext;
   readonly folder: string;
 }): Built<readonly string[]> => {
   const listed = request.context.listSourceFolder({
@@ -153,7 +159,7 @@ const sourceFilesUnder = (request: {
   };
 };
 
-const presentRootFiles = (request: { readonly context: BuildContext }): readonly string[] =>
+const presentRootFiles = (request: { readonly context: ContentContext }): readonly string[] =>
   ROOT_FILES.filter(
     (name) =>
       request.context.findRootFile({
@@ -176,7 +182,7 @@ const allOk = <Value>(request: {
     { outcome: "ok", value: [] },
   );
 
-const sourcePathsOf = (request: { readonly context: BuildContext }): Built<readonly string[]> => {
+const sourcePathsOf = (request: { readonly context: ContentContext }): Built<readonly string[]> => {
   const listed = allOk({
     results: SOURCE_FOLDERS.map((folder) => sourceFilesUnder({ context: request.context, folder })),
   });
@@ -185,7 +191,7 @@ const sourcePathsOf = (request: { readonly context: BuildContext }): Built<reado
     : { outcome: "ok", value: [...presentRootFiles(request), ...listed.value.flat()] };
 };
 
-const sourceFile = (request: { readonly context: BuildContext; readonly path: string }): string =>
+const sourceFile = (request: { readonly context: ContentContext; readonly path: string }): string =>
   request.context.path.join({
     segments: [request.context.packageRoot, ...request.path.split("/")],
   });
@@ -403,11 +409,11 @@ const stagedBundleOf = async (request: {
 };
 
 const copiedFilesOf = (request: {
-  readonly context: BuildContext;
-  readonly plan: PackagePlan;
+  readonly context: ContentContext;
+  readonly copied: readonly string[];
 }): Built<readonly OutputFile[]> =>
   allOk({
-    results: request.plan.copied.map((path) => {
+    results: request.copied.map((path) => {
       const text = readText({
         read: request.context.readShippedFile,
         path: sourceFile({ context: request.context, path }),
@@ -422,9 +428,8 @@ const topLevelNames = (request: { readonly files: readonly OutputFile[] }): read
   [...new Set(request.files.map((file) => file.path.split("/")[0]))].sort();
 
 const contentFilesOf = (request: {
-  readonly context: BuildContext;
-  readonly plan: PackagePlan;
-  readonly bundle: Bundle;
+  readonly context: ContentContext;
+  readonly copied: readonly string[];
 }): Built<readonly OutputFile[]> => {
   const copied = copiedFilesOf(request);
   if (copied.outcome === "failed") {
@@ -446,12 +451,7 @@ const contentFilesOf = (request: {
   }
   return {
     outcome: "ok",
-    value: [
-      ...request.bundle.outputs.map(({ path, text }) => ({ path, text })),
-      ...copied.value,
-      ...pages.value,
-      ...request.plan.pieces,
-    ],
+    value: [...copied.value, ...pages.value],
   };
 };
 
@@ -488,7 +488,15 @@ const createLinkedFiles = (request: {
   if (linked.outcome === "failed") {
     return linked;
   }
-  const versioned = failedOnProblems({
+  const versioned = checkPageVersions({ files: request.files, version: request.version });
+  return versioned.outcome === "failed" ? versioned : { outcome: "ok", value: request.files };
+};
+
+const checkPageVersions = (request: {
+  readonly files: readonly OutputFile[];
+  readonly version: string;
+}): Built<null> =>
+  failedOnProblems({
     label: "a shipped page names a Hone version, which goes stale on the next release",
     problems: versionMentionsOf({
       files: request.files.filter((file) => documentAuthorOf(file) === "maintainer"),
@@ -496,8 +504,6 @@ const createLinkedFiles = (request: {
       version: request.version,
     }),
   });
-  return versioned.outcome === "failed" ? versioned : { outcome: "ok", value: request.files };
-};
 
 const writtenFile = (request: {
   readonly context: BuildContext;
@@ -598,8 +604,7 @@ const packageFilesOf = async (request: {
   }
   const files = contentFilesOf({
     context: request.context,
-    plan: plan.value,
-    bundle: bundle.value,
+    copied: plan.value.copied,
   });
   if (files.outcome === "failed") {
     return files;
@@ -614,11 +619,42 @@ const packageFilesOf = async (request: {
   const manifested = withManifest({
     plan: plan.value,
     developmentManifest: developmentManifest.value,
-    files: [...files.value, ...declarations.value],
+    files: [
+      ...bundle.value.outputs.map(({ path, text }) => ({ path, text })),
+      ...files.value,
+      ...plan.value.pieces,
+      ...declarations.value,
+    ],
   });
   return manifested.outcome === "failed"
     ? manifested
     : createLinkedFiles({ files: manifested.value, version: version.value });
+};
+
+export const checkShippedPageVersions = (request: {
+  readonly ports: PackageContentPorts;
+  readonly packageRoot: string;
+}): Built<null> => {
+  const root = request.ports.path.resolve({ path: request.packageRoot });
+  if (root.outcome === "failed") {
+    return failedWith({ label: "resolve the package root", detail: root.error.path });
+  }
+  const context = { ...request.ports, packageRoot: root.value };
+  const developmentManifest = readText({
+    read: context.readManifest,
+    path: sourceFile({ context, path: MANIFEST }),
+  });
+  if (developmentManifest.outcome === "failed") return developmentManifest;
+  const version = packageVersionOf({ developmentManifest: developmentManifest.value });
+  if (version.outcome === "failed") {
+    return failedWith({ label: MANIFEST, detail: version.error.detail });
+  }
+  const paths = sourcePathsOf({ context });
+  if (paths.outcome === "failed") return paths;
+  const files = contentFilesOf({ context, copied: copiedPathsIn({ sourcePaths: paths.value }) });
+  return files.outcome === "failed"
+    ? files
+    : checkPageVersions({ files: files.value, version: version.value });
 };
 
 export const writePublishedPackage = async (request: {
