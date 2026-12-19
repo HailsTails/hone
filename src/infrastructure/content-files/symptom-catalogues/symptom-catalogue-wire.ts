@@ -28,6 +28,7 @@ import {
 } from "../../../domain/language-layer/recipe-reach.ts";
 import {
   createRuleContent,
+  mapSymptomToPoints,
   type RuleContent,
 } from "../../../domain/language-layer/rule-content.ts";
 import { SPECIFICS } from "../../../domain/language-layer/specifics.ts";
@@ -889,20 +890,16 @@ const listRecipeFaults = (request: {
   readonly file: CatalogueFile;
   readonly pointable: Pointable;
   readonly symptoms: readonly Symptom[];
-  readonly content: Pick<RuleContent, "pointsOfSymptom">;
 }): readonly string[] => {
   const serving = listServingRecipes(request);
   return request.symptoms.flatMap((symptom) => {
-    const address = mapSymptomToAddress({ symptom });
-    const points = request.content.pointsOfSymptom(address);
-    if (points.outcome === "failed") {
-      return [notHeldRefusal({ listing: "symptoms", name: symptom.name })];
-    }
     const listed = symptom.recipes.map(({ name }) => name);
     const recipes = serving.filter(({ name }) => listed.includes(name));
-    return findRecipeFaults({ symptom: address, points: points.value, recipes }).map((fault) =>
-      mapRecipeFaultToText({ fault }),
-    );
+    return findRecipeFaults({
+      symptom: mapSymptomToAddress({ symptom }),
+      points: mapSymptomToPoints({ symptom }),
+      recipes,
+    }).map((fault) => mapRecipeFaultToText({ fault }));
   });
 };
 

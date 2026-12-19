@@ -8,7 +8,7 @@ import type { AttributedCheckException, CheckFinding } from "../../../domain/fin
 import { qualifiedCheckAddressOf } from "../../../domain/language-layer/check-address.ts";
 import {
   type CheckEngines,
-  type ExampleAddress,
+  type RecipeExample,
   type HeldCheck,
   mapSymptomToPoints,
   type ObservedCheckMiss,
@@ -52,7 +52,7 @@ const locatedText = (request: {
 
 type NotedCheck = HeldCheck<"ruleSet" | "name" | "sourceFile" | "mayIndicate" | "correctUses">;
 
-export type NotedContent = Pick<RuleContent, "examplesOfForm" | "recipe" | "symptom">;
+export type NotedContent = Pick<RuleContent, "examplesOfForm" | "symptom">;
 
 export type NotedEngines = Pick<CheckEngines<NotedCheck>, "checkOnEngine">;
 
@@ -80,33 +80,25 @@ const mapCheckToSymptomNote = (request: {
 
 const RECIPE_PAGE_EXTENSION = ".md";
 
-type ExampleContent = { readonly content: Pick<RuleContent, "recipe"> };
-
-const mapExampleToText = (
-  request: ExampleContent & {
-    readonly example: ExampleAddress;
-    readonly showPage: ShownPathOf;
-  },
-): string => {
+const mapExampleToText = (request: {
+  readonly example: RecipeExample;
+  readonly showPage: ShownPathOf;
+}): string => {
   const { recipe, anchor } = request.example;
-  const held = request.content.recipe(recipe);
-  const sourceFile = held.outcome === "ok" ? held.value.sourceFile : undefined;
-  return `${request.showPage({ target: sourceFile ?? `${recipe.name}${RECIPE_PAGE_EXTENSION}` })}#${anchor}`;
+  return `${request.showPage({ target: recipe.sourceFile ?? `${recipe.name}${RECIPE_PAGE_EXTENSION}` })}#${anchor}`;
 };
 
-const mapExamplesToText = (
-  request: ExampleContent & {
-    readonly examples: readonly ExampleAddress[];
-    readonly showPage: ShownPathOf;
-  },
-): string =>
+const mapExamplesToText = (request: {
+  readonly examples: readonly RecipeExample[];
+  readonly showPage: ShownPathOf;
+}): string =>
   request.examples.length === 0
     ? ""
     : ` (${request.examples.map((example) => mapExampleToText({ ...request, example })).join(", ")})`;
 
-const fixNote = (request: {
+const mapCheckToFixNote = (request: {
   readonly check: Result<Check, ObservedCheckMiss>;
-  readonly content: Pick<NotedContent, "examplesOfForm" | "recipe">;
+  readonly content: Pick<NotedContent, "examplesOfForm">;
   readonly showPage: ShownPathOf;
   readonly finding: CheckFinding;
 }): string => {
@@ -117,7 +109,7 @@ const fixNote = (request: {
   } = request;
   if (check.outcome === "failed" || remedy === undefined) return "";
   const examples = content.examplesOfForm({ check: check.value, form: remedy.form });
-  return ` form: ${remedy.form} (${request.showPage({ target: check.value.page })}#${remedy.form}) fix: ${onOneLine({ text: remedy.fix })}${mapExamplesToText({ content, examples, showPage: request.showPage })}`;
+  return ` form: ${remedy.form} (${request.showPage({ target: check.value.page })}#${remedy.form}) fix: ${onOneLine({ text: remedy.fix })}${mapExamplesToText({ examples, showPage: request.showPage })}`;
 };
 
 export const mapFindingToLine = (request: {
@@ -130,7 +122,7 @@ export const mapFindingToLine = (request: {
     observation: request.finding,
     engines: request.engines,
   });
-  return `${locatedText({ site, finding: request.finding })}${mapCheckToSymptomNote({ ...request, check })}${fixNote({ ...request, check })}`;
+  return `${locatedText({ site, finding: request.finding })}${mapCheckToSymptomNote({ ...request, check })}${mapCheckToFixNote({ ...request, check })}`;
 };
 
 export const mapAnsweredToLine = (request: {
@@ -143,7 +135,7 @@ export const mapAnsweredToLine = (request: {
   const { check, site } = locateCheckSite({ observation: finding, engines: request.engines });
   const owedFix =
     mapPlacedRecordsToDebtHolding(by) === "holds-debt"
-      ? fixNote({ ...request, check, finding })
+      ? mapCheckToFixNote({ ...request, check, finding })
       : "";
   return `${locatedText({ site, finding })}${owedFix}${referencesText({ lead: "answered by", records: by })}`;
 };

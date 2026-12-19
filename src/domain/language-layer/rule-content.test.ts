@@ -833,40 +833,37 @@ describe("checksOfSymptom", () => {
 describe("examplesOfForm", () => {
   it("lists once each example answering the check and the form, in recipe then example order", () => {
     const check = { name: "loops", symptom: { ruleSet: TOOL_RULE_SET, name: "loop-keyword" } };
+    const mapOverRows: Recipe = {
+      ruleSet: TOOL_RULE_SET,
+      name: "map-over-rows",
+      sourceFile: "recipes/map-over-rows.md",
+      title: "Map over rows",
+      standing: "accepted",
+      reason: { text: "It names the result.", standing: "accepted" },
+      examples: [
+        {
+          anchor: "a-for-of",
+          answers: [
+            { check, form: "a-for-of" },
+            { check, form: "a-for-of" },
+          ],
+        },
+        { anchor: "a-while", answers: [{ check, form: "a-while" }] },
+      ],
+    };
+    const reduceToATotal: Recipe = {
+      ruleSet: TOOL_RULE_SET,
+      name: "reduce-to-a-total",
+      title: "Reduce to a total",
+      standing: "accepted",
+      reason: { text: "It names the total.", standing: "accepted" },
+      examples: [{ anchor: "a-sum", answers: [{ check, form: "a-for-of" }] }],
+    };
     const content = createRuleContent({
       catalogues: [
         {
           ruleSet: TOOL_RULE_SET,
-          catalogue: {
-            ...NO_CONTENT,
-            recipes: [
-              {
-                ruleSet: TOOL_RULE_SET,
-                name: "map-over-rows",
-                title: "Map over rows",
-                standing: "accepted",
-                reason: { text: "It names the result.", standing: "accepted" },
-                examples: [
-                  {
-                    anchor: "a-for-of",
-                    answers: [
-                      { check, form: "a-for-of" },
-                      { check, form: "a-for-of" },
-                    ],
-                  },
-                  { anchor: "a-while", answers: [{ check, form: "a-while" }] },
-                ],
-              },
-              {
-                ruleSet: TOOL_RULE_SET,
-                name: "reduce-to-a-total",
-                title: "Reduce to a total",
-                standing: "accepted",
-                reason: { text: "It names the total.", standing: "accepted" },
-                examples: [{ anchor: "a-sum", answers: [{ check, form: "a-for-of" }] }],
-              },
-            ],
-          },
+          catalogue: { ...NO_CONTENT, recipes: [mapOverRows, reduceToATotal] },
         },
       ],
     });
@@ -874,8 +871,8 @@ describe("examplesOfForm", () => {
     const examples = content.examplesOfForm({ check, form: "a-for-of" });
 
     expect(examples).toEqual([
-      { recipe: { ruleSet: TOOL_RULE_SET, name: "map-over-rows" }, anchor: "a-for-of" },
-      { recipe: { ruleSet: TOOL_RULE_SET, name: "reduce-to-a-total" }, anchor: "a-sum" },
+      { recipe: mapOverRows, anchor: "a-for-of" },
+      { recipe: reduceToATotal, anchor: "a-sum" },
     ]);
   });
 
