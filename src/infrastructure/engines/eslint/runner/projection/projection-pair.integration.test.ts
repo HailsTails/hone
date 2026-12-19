@@ -204,7 +204,7 @@ describe.each(ESLINT_LINES)("the version 2 projection on %s", (line) => {
       file: "src/kept.ts",
       act: lintSource,
       expected: {
-        filePath: expect.stringMatching(/\/src\/kept\.ts$/u),
+        filePath: expect.stringMatching(/[/\\]src[/\\]kept\.ts$/u),
         messages: [
           {
             ruleId: "hone/test-switched-off#skipped-tests",
