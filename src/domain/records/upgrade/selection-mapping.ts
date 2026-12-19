@@ -5,9 +5,9 @@ import type { ReadonlyJsonValue } from "../../settings/json-values/json-value.ts
 import type { ConsumerSelectionFile } from "../../settings/selection/selection-file.ts";
 import type { SettingsFile } from "../../settings/settings-file.ts";
 import { isPackageName } from "../hone-records/package-name.ts";
-import type { ClauseChecks } from "./clause-checks.ts";
 import { mapSelectionToCheckSettings } from "./settings-mapping.ts";
 import type { UpgradeRefusal } from "./upgrade-refusal.ts";
+import type { VersionOneContent } from "./version-one-clauses.ts";
 
 export type ConfinedPackages =
   | { readonly confined: "listed"; readonly packages: readonly string[] }
@@ -24,7 +24,7 @@ const isPackageList = (given: ReadonlyJsonValue | undefined): given is readonly 
 
 export const mapSelectionToVersionTwo = (request: {
   readonly selection: ConsumerSelectionFile;
-  readonly clauseChecks: ClauseChecks;
+  readonly versionOne: Pick<VersionOneContent, "clauseChecks">;
 }): Result<SettingsFile, readonly UpgradeRefusal[]> => {
   const mapped = mapSelectionToCheckSettings(request);
   return mapped.outcome === "failed" ? mapped : { outcome: "ok", value: mapped.value.settings };

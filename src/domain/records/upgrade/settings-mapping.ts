@@ -26,12 +26,13 @@ import {
   RENAMED_SETTINGS,
   type SettingsFile,
 } from "../../settings/settings-file.ts";
-import { type ClauseChecks, mapClauseToChecks } from "./clause-checks.ts";
+import { mapClauseToChecks } from "./clause-checks.ts";
 import type { UpgradeDrop, UpgradeRefusal } from "./upgrade-refusal.ts";
+import type { VersionOneContent } from "./version-one-clauses.ts";
 
 export type SettingsMappingRequest = {
   readonly selection: ConsumerSelectionFile;
-  readonly clauseChecks: ClauseChecks;
+  readonly versionOne: Pick<VersionOneContent, "clauseChecks">;
 };
 
 export type MappedSettings = {
@@ -86,12 +87,15 @@ const createListedAddress = (request: {
   check: mapCheckToAddressText({ check: request.check }),
 });
 
-const listingOf = (request: {
-  readonly clauseChecks: ClauseChecks;
+const mapClauseToListing = (request: {
+  readonly versionOne: Pick<VersionOneContent, "clauseChecks">;
   readonly clause: ClauseAddress;
   readonly choice: ClauseChoice;
 }): ClauseListing => {
-  const checks = mapClauseToChecks(request);
+  const checks = mapClauseToChecks({
+    clauseChecks: request.versionOne.clauseChecks,
+    clause: request.clause,
+  });
   if (checks.length === 0) {
     return {
       clause: request.clause,
@@ -150,8 +154,8 @@ export const mapSelectionToCheckSettings = (
 ): Result<MappedSettings, readonly UpgradeRefusal[]> => {
   const { selection } = request;
   const listings = readClauseEntries({ index: selection.clauses }).map(({ clause, choice }) =>
-    listingOf({
-      clauseChecks: request.clauseChecks,
+    mapClauseToListing({
+      versionOne: request.versionOne,
       clause,
       choice,
     }),

@@ -1,11 +1,18 @@
 import { assert, describe, expect, it } from "vitest";
 
-import { createMemberClauseIndex, TOOL_RULE_SET } from "../../rule-set/clause-address.ts";
+import type { Check, Symptom, SymptomCatalogue } from "../../language-layer/symptom-catalogue.ts";
+import {
+  createClauseIndex,
+  createMemberClauseIndex,
+  TOOL_RULE_SET,
+} from "../../rule-set/clause-address.ts";
 import { createClauseAddress } from "../../rule-set/create-clause-address.ts";
 import type { Remedy } from "../../runner/runner-result-types.ts";
 import {
+  createVersionOneContent,
   mapFindingToSymptomReading,
   type SymptomReading,
+  type UpgradeCatalogue,
   type VersionOneClause,
 } from "./version-one-clauses.ts";
 
@@ -110,5 +117,192 @@ describe("mapFindingToSymptomReading", () => {
     });
 
     expect(symptomReading).toEqual(reading);
+  });
+});
+
+const LOOP_KEYWORD: Symptom = {
+  ruleSet: TOOL_RULE_SET,
+  name: "loop-keyword",
+  title: "Loop keyword",
+  seen: "`for` or `while`.",
+  mayIndicate: [],
+  breachUsuallySits: "in the unit",
+  recipes: [],
+  correctUses: [],
+};
+
+const LOOPS: Check = {
+  name: "loops",
+  symptom: { ruleSet: TOOL_RULE_SET, name: "loop-keyword" },
+  page: "loop-keyword/loops.md",
+  engines: [{ name: "walker" }],
+  forms: [],
+  findingSpecifics: [],
+};
+
+const CATALOGUE: SymptomCatalogue = {
+  principles: [],
+  rules: [],
+  cases: [],
+  recipes: [],
+  recordKinds: [],
+  symptoms: [LOOP_KEYWORD],
+  reviewOnlyChecks: [],
+  checks: [LOOPS],
+  namedBans: [],
+};
+
+describe("createVersionOneContent", () => {
+  it("holds the catalogues, each clause's checks, and the checks paired with the symptoms they name", () => {
+    const loops = createClauseAddress("CD-15#loops");
+    assert(loops.outcome === "ok");
+    const catalogues: readonly UpgradeCatalogue[] = [
+      {
+        ruleSet: TOOL_RULE_SET,
+        catalogue: CATALOGUE,
+        versionOneClauses: createMemberClauseIndex({
+          members: [
+            {
+              clause: loops.value,
+              sight: { kind: "one-symptom", symptom: LOOPS.symptom },
+              checks: [LOOPS],
+            },
+          ],
+        }),
+      },
+    ];
+    const heldLoops = { ...LOOPS, heldSymptom: LOOP_KEYWORD };
+    const clauseChecks = createClauseIndex({ entries: [[loops.value, [LOOPS]]] });
+    const heldClauseChecks = createClauseIndex({ entries: [[loops.value, [heldLoops]]] });
+
+    const versionOne = createVersionOneContent({ catalogues });
+
+    expect(versionOne).toEqual({
+      catalogues,
+      clauseChecks,
+      held: { outcome: "ok", value: { checks: [heldLoops], clauseChecks: heldClauseChecks } },
+    });
+  });
+
+  it("holds each clause's checks and fails the held checks naming a symptom no catalogue holds", () => {
+    const loops = createClauseAddress("CD-15#loops");
+    assert(loops.outcome === "ok");
+    const catalogues: readonly UpgradeCatalogue[] = [
+      {
+        ruleSet: TOOL_RULE_SET,
+        catalogue: { ...CATALOGUE, symptoms: [] },
+        versionOneClauses: createMemberClauseIndex({
+          members: [
+            {
+              clause: loops.value,
+              sight: { kind: "one-symptom", symptom: LOOPS.symptom },
+              checks: [LOOPS],
+            },
+          ],
+        }),
+      },
+    ];
+    const clauseChecks = createClauseIndex({ entries: [[loops.value, [LOOPS]]] });
+
+    const versionOne = createVersionOneContent({ catalogues });
+
+    expect(versionOne).toEqual({
+      catalogues,
+      clauseChecks,
+      held: {
+        outcome: "failed",
+        error: {
+          kind: "symptom-unheld",
+          symptom: { ruleSet: TOOL_RULE_SET, name: "loop-keyword" },
+        },
+      },
+    });
+  });
+
+  it("holds no check under a clause that names a check no catalogue holds", () => {
+    const loops = createClauseAddress("CD-15#loops");
+    assert(loops.outcome === "ok");
+    const catalogues: readonly UpgradeCatalogue[] = [
+      {
+        ruleSet: TOOL_RULE_SET,
+        catalogue: { ...CATALOGUE, checks: [] },
+        versionOneClauses: createMemberClauseIndex({
+          members: [
+            {
+              clause: loops.value,
+              sight: { kind: "one-symptom", symptom: LOOPS.symptom },
+              checks: [LOOPS],
+            },
+          ],
+        }),
+      },
+    ];
+    const clauseChecks = createClauseIndex({ entries: [[loops.value, []]] });
+
+    const versionOne = createVersionOneContent({ catalogues });
+
+    expect(versionOne).toEqual({
+      catalogues,
+      clauseChecks,
+      held: { outcome: "ok", value: { checks: [], clauseChecks } },
+    });
+  });
+  it("holds under each clause of every catalogue the checks that catalogue holds", () => {
+    const loops = createClauseAddress("CD-15#loops");
+    const teamLoops = createClauseAddress("team/CD-15#loops");
+    assert(loops.outcome === "ok");
+    assert(teamLoops.outcome === "ok");
+    const teamLoopKeyword: Symptom = { ...LOOP_KEYWORD, ruleSet: teamLoops.value.ruleSet };
+    const teamLoopsCheck: Check = {
+      ...LOOPS,
+      symptom: { ruleSet: teamLoops.value.ruleSet, name: "loop-keyword" },
+    };
+    const catalogues: readonly UpgradeCatalogue[] = [
+      {
+        ruleSet: TOOL_RULE_SET,
+        catalogue: CATALOGUE,
+        versionOneClauses: createMemberClauseIndex({
+          members: [{ clause: loops.value, sight: { kind: "sees-no-symptom" }, checks: [LOOPS] }],
+        }),
+      },
+      {
+        ruleSet: teamLoops.value.ruleSet,
+        catalogue: { ...CATALOGUE, symptoms: [teamLoopKeyword], checks: [teamLoopsCheck] },
+        versionOneClauses: createMemberClauseIndex({
+          members: [
+            {
+              clause: teamLoops.value,
+              sight: { kind: "sees-no-symptom" },
+              checks: [teamLoopsCheck],
+            },
+          ],
+        }),
+      },
+    ];
+    const heldLoops = { ...LOOPS, heldSymptom: LOOP_KEYWORD };
+    const heldTeamLoops = { ...teamLoopsCheck, heldSymptom: teamLoopKeyword };
+    const clauseChecks = createClauseIndex({
+      entries: [
+        [loops.value, [LOOPS]],
+        [teamLoops.value, [teamLoopsCheck]],
+      ],
+    });
+    const heldClauseChecks = createClauseIndex({
+      entries: [
+        [loops.value, [heldLoops]],
+        [teamLoops.value, [heldTeamLoops]],
+      ],
+    });
+
+    const versionOne = createVersionOneContent({ catalogues });
+
+    expect(versionOne).toEqual({
+      catalogues,
+      clauseChecks,
+      held: {
+        outcome: "ok",
+        value: { checks: [heldLoops, heldTeamLoops], clauseChecks: heldClauseChecks },
+      },
+    });
   });
 });

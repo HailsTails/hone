@@ -7,7 +7,7 @@ import type {
   SymptomCatalogue,
   UnboundRecordKind,
 } from "../../../domain/language-layer/symptom-catalogue.ts";
-import { createUpgradeContent } from "../../../domain/records/upgrade/upgrade-content.ts";
+import { createVersionOneContent } from "../../../domain/records/upgrade/version-one-clauses.ts";
 import type { LoadFailure } from "../../../domain/report/load-failure.ts";
 import type { AbsolutePath } from "../../../domain/repository/absolute-path-types.ts";
 import { createAbsoluteRoot } from "../../../domain/repository/absolute-path.ts";
@@ -174,7 +174,7 @@ const createUpgradeInputs = (request: {
   readonly projectionFile: RepoPath;
 }): Parameters<typeof createUpgradeBefore>[0] => ({
   selection: SELECTION,
-  upgradeContent: createUpgradeContent({ catalogues: [] }),
+  versionOne: createVersionOneContent({ catalogues: [] }),
   check: {
     repoRoot: request.repoRoot,
     installRoot: request.installRoot,
@@ -243,7 +243,7 @@ const createEslintMeasuredBefore = (request: {
         members: [{ clause: request.loops, choice: { state: "run", mechanism: "eslint" } }],
       }),
     },
-    upgradeContent: createUpgradeContent({
+    versionOne: createVersionOneContent({
       catalogues: [
         {
           ruleSet: TOOL_RULE_SET,

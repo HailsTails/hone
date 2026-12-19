@@ -1161,7 +1161,6 @@ describe("runVersionTwoAuthorise", () => {
           outcome: "ok",
           value: {
             ...settings.value,
-            externalCatalogues: [team],
             content: createRuleContent({
               catalogues: [{ ruleSet: TOOL_RULE_SET, catalogue: CATALOGUE }, team],
             }),

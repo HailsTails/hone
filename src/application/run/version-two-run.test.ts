@@ -1777,7 +1777,6 @@ describe("createVersionTwoInputs rule content", () => {
               ...externalCatalogues,
             ],
           }),
-          externalCatalogues,
         },
       }),
       baseCommit: baseCommit.value,
@@ -1818,7 +1817,6 @@ describe("readSettledCatalogue", () => {
       content: createRuleContent({
         catalogues: [{ ruleSet: TOOL_RULE_SET, catalogue: reportCatalogue }, ...externalCatalogues],
       }),
-      externalCatalogues,
     };
     const stages = createStubStages({
       edition: firstEdition.value,

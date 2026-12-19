@@ -14,8 +14,10 @@ import type {
   Symptom,
   SymptomAddress,
 } from "../../src/domain/language-layer/symptom-catalogue.ts";
-import { createUpgradeContent } from "../../src/domain/records/upgrade/upgrade-content.ts";
-import type { UpgradeCatalogue } from "../../src/domain/records/upgrade/version-one-clauses.ts";
+import {
+  createVersionOneContent,
+  type UpgradeCatalogue,
+} from "../../src/domain/records/upgrade/version-one-clauses.ts";
 import type { RepoPath } from "../../src/domain/repository/repo-path-types.ts";
 import { createRepoPath, type RepoPathRefused } from "../../src/domain/repository/repo-path.ts";
 import type { ClauseAddress } from "../../src/domain/rule-set/clause-address-types.ts";
@@ -233,7 +235,7 @@ const createPassFixtures = (request: {
     engine: RUNNER_ENGINES.namedEngine,
     readPiece: createCheckPieceSource(REPO_PLATFORM),
     selection: catalogueFixtures.selection,
-    upgradeContent: createUpgradeContent({ catalogues: catalogueFixtures.catalogues }),
+    versionOne: createVersionOneContent({ catalogues: catalogueFixtures.catalogues }),
     loadFailureDetail,
     measureVersionOne: createVersionOneEslintMeasurement({
       loadNamedConfigurationRun: createNamedConfigurationRunLoader({
@@ -388,7 +390,7 @@ describe("the version 1 engine pass over a real ESLint run of a repository that 
 
     const oracle = createAnsweringOracle({
       enginePass: before.enginePass,
-      upgradeContent: fixtures.upgradeInput.upgradeContent,
+      versionOne: fixtures.upgradeInput.versionOne,
     });
     const answer = await oracle.answer({ records: [fixtures.carveOut] });
 

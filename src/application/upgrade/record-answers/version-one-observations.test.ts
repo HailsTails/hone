@@ -2,8 +2,10 @@ import { assert, describe, expect, it } from "vitest";
 
 import type { CheckAddressText } from "../../../domain/language-layer/check-address-text.ts";
 import type { Check } from "../../../domain/language-layer/symptom-catalogue.ts";
-import { createUpgradeContent } from "../../../domain/records/upgrade/upgrade-content.ts";
-import type { UpgradeCatalogue } from "../../../domain/records/upgrade/version-one-clauses.ts";
+import {
+  createVersionOneContent,
+  type UpgradeCatalogue,
+} from "../../../domain/records/upgrade/version-one-clauses.ts";
 import { createRepoPath } from "../../../domain/repository/repo-path.ts";
 import type { ClauseAddress } from "../../../domain/rule-set/clause-address-types.ts";
 import {
@@ -200,7 +202,7 @@ describe("createVersionOneNames", () => {
 
     const names = createVersionOneNames({
       selected,
-      upgradeContent: createUpgradeContent({ catalogues: [upgradeCatalogue] }),
+      versionOne: createVersionOneContent({ catalogues: [upgradeCatalogue] }),
     });
 
     expect(names).toEqual({ outcome: "ok", value: expected });
@@ -215,7 +217,7 @@ describe("createVersionOneNames", () => {
 
     const names = createVersionOneNames({
       selected,
-      upgradeContent: createUpgradeContent({ catalogues: [upgradeCatalogue] }),
+      versionOne: createVersionOneContent({ catalogues: [upgradeCatalogue] }),
     });
 
     expect(names).toEqual({
@@ -274,7 +276,7 @@ describe("createVersionOneNames", () => {
 
       const names = createVersionOneNames({
         selected: clauses,
-        upgradeContent: createUpgradeContent({ catalogues: [catalogue] }),
+        versionOne: createVersionOneContent({ catalogues: [catalogue] }),
       });
 
       expect(names).toEqual({
@@ -305,7 +307,7 @@ describe("createVersionOneNames", () => {
 
     const names = createVersionOneNames({
       selected,
-      upgradeContent: createUpgradeContent({ catalogues: [catalogue] }),
+      versionOne: createVersionOneContent({ catalogues: [catalogue] }),
     });
 
     expect(names).toEqual({

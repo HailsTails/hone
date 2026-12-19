@@ -13,10 +13,10 @@ import type {
 import type { ExceptionRecord } from "../../../domain/records/discipline-exceptions/exception-record.ts";
 import type { HeadRecord } from "../../../domain/records/upgrade/head-records.ts";
 import type { RecordInput } from "../../../domain/records/upgrade/records-mapping.ts";
-import { createUpgradeContent } from "../../../domain/records/upgrade/upgrade-content.ts";
-import type {
-  UpgradeCatalogue,
-  VersionOneClause,
+import {
+  createVersionOneContent,
+  type UpgradeCatalogue,
+  type VersionOneClause,
 } from "../../../domain/records/upgrade/version-one-clauses.ts";
 import type { RepoPath } from "../../../domain/repository/repo-path-types.ts";
 import { createRepoPath } from "../../../domain/repository/repo-path.ts";
@@ -182,12 +182,7 @@ const projecting = (planned: PlannedProjection) =>
 const createPlanRequest = (
   request: Pick<
     UpgradePlanRequest,
-    | "reading"
-    | "answered"
-    | "upgradeContent"
-    | "projectionFilesOf"
-    | "settingsFile"
-    | "recordsFolder"
+    "reading" | "answered" | "versionOne" | "projectionFilesOf" | "settingsFile" | "recordsFolder"
   > &
     Partial<Pick<UpgradePlanRequest, "settingsFormat">>,
 ): UpgradePlanRequest => ({
@@ -391,7 +386,7 @@ const createReadingFixtures = (request: {
   const planDefaults = {
     reading: reading,
     answered: [findingsOnLoops],
-    upgradeContent: createUpgradeContent({ catalogues: settings.catalogues }),
+    versionOne: createVersionOneContent({ catalogues: settings.catalogues }),
   };
 
   return { ...settings, selection, carveOutHead, reading, planDefaults };
@@ -630,7 +625,7 @@ describe("createUpgradePlan", () => {
         recordsFolder,
         projectionFilesOf,
         settingsFormat,
-        upgradeContent: createUpgradeContent({
+        versionOne: createVersionOneContent({
           catalogues: [
             {
               ruleSet: TOOL_RULE_SET,
@@ -785,7 +780,7 @@ describe("createUpgradePlan", () => {
         settingsFile,
         recordsFolder,
         projectionFilesOf,
-        upgradeContent: createUpgradeContent({ catalogues: fixtures.importCatalogues }),
+        versionOne: createVersionOneContent({ catalogues: fixtures.importCatalogues }),
         reading: {
           selection: {
             ...fixtures.selection,
@@ -843,7 +838,7 @@ describe("createUpgradePlan", () => {
       settingsFile,
       recordsFolder,
       projectionFilesOf: projecting(NO_PROJECTION),
-      upgradeContent: createUpgradeContent({ catalogues: fixtures.importCatalogues }),
+      versionOne: createVersionOneContent({ catalogues: fixtures.importCatalogues }),
       reading: {
         selection: {
           ...fixtures.selection,
@@ -1063,7 +1058,7 @@ describe("createUpgradePlan", () => {
         settingsFile,
         recordsFolder,
         projectionFilesOf: projecting(NO_PROJECTION),
-        upgradeContent: createUpgradeContent({ catalogues: symptomUnheldCatalogues }),
+        versionOne: createVersionOneContent({ catalogues: symptomUnheldCatalogues }),
         reading: { ...fixtures.reading, heads: [head] },
         answered: [
           { kind: "authorised-location", record: location, answer: { reach: "whole-clause" } },
@@ -1097,7 +1092,7 @@ describe("createUpgradePlan", () => {
       settingsFile,
       recordsFolder,
       projectionFilesOf: projecting(NO_PROJECTION),
-      upgradeContent: createUpgradeContent({
+      versionOne: createVersionOneContent({
         catalogues: [
           {
             ruleSet: TOOL_RULE_SET,
@@ -1191,7 +1186,7 @@ describe("createUpgradePlan", () => {
         answered: [
           { kind: "authorised-location", record: location, answer: { reach: "whole-clause" } },
         ],
-        upgradeContent: createUpgradeContent({ catalogues: [] }),
+        versionOne: createVersionOneContent({ catalogues: [] }),
       }),
     );
 

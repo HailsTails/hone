@@ -269,7 +269,7 @@ describe("createMappedRecords carrying a file carve-out as stated debt", () => {
     const mapped = createMappedRecords({
       recordsFolder,
       confinedOutsideDependencies: [],
-      clauseChecks,
+      versionOne: { clauseChecks },
       inputs: [loopsInput],
     });
 
@@ -316,7 +316,7 @@ describe("createMappedRecords carrying a file carve-out as stated debt", () => {
     const mapped = createMappedRecords({
       recordsFolder,
       confinedOutsideDependencies: [],
-      clauseChecks,
+      versionOne: { clauseChecks },
       inputs: [loopsInput],
     });
 
@@ -363,7 +363,7 @@ describe("createMappedRecords carrying a file carve-out as stated debt", () => {
     const mapped = createMappedRecords({
       recordsFolder,
       confinedOutsideDependencies: [],
-      clauseChecks,
+      versionOne: { clauseChecks },
       inputs: [
         {
           kind: "file-carve-out",
@@ -418,7 +418,7 @@ describe("createMappedRecords carrying a file carve-out as stated debt", () => {
     const mapped = createMappedRecords({
       recordsFolder,
       confinedOutsideDependencies: [],
-      clauseChecks,
+      versionOne: { clauseChecks },
       inputs: [
         {
           kind: "file-carve-out",
@@ -471,7 +471,7 @@ describe("createMappedRecords carrying a file carve-out as stated debt", () => {
     const mapped = createMappedRecords({
       recordsFolder,
       confinedOutsideDependencies: [],
-      clauseChecks,
+      versionOne: { clauseChecks },
       inputs: [loopsInput],
     });
 
@@ -511,7 +511,7 @@ describe("createMappedRecords carrying a file carve-out as stated debt", () => {
     const mapped = createMappedRecords({
       recordsFolder,
       confinedOutsideDependencies: [],
-      clauseChecks,
+      versionOne: { clauseChecks },
       inputs: [
         {
           kind: "file-carve-out",
@@ -579,7 +579,7 @@ describe("createMappedRecords carrying what version 2 has no field for", () => {
     const mapped = createMappedRecords({
       recordsFolder,
       confinedOutsideDependencies: [],
-      clauseChecks,
+      versionOne: { clauseChecks },
       inputs: [
         {
           kind: "file-carve-out",
@@ -640,7 +640,7 @@ describe("createMappedRecords carrying what version 2 has no field for", () => {
     const mapped = createMappedRecords({
       recordsFolder,
       confinedOutsideDependencies: [],
-      clauseChecks,
+      versionOne: { clauseChecks },
       inputs: [
         {
           kind: "file-carve-out",
@@ -703,7 +703,7 @@ describe("createMappedRecords carrying what version 2 has no field for", () => {
     const mapped = createMappedRecords({
       recordsFolder,
       confinedOutsideDependencies: [],
-      clauseChecks,
+      versionOne: { clauseChecks },
       inputs: [locationInput],
     });
 
@@ -757,7 +757,7 @@ describe("createMappedRecords carrying what version 2 has no field for", () => {
     const mapped = createMappedRecords({
       recordsFolder,
       confinedOutsideDependencies: [],
-      clauseChecks,
+      versionOne: { clauseChecks },
       inputs: [locationInput],
     });
 
@@ -799,7 +799,7 @@ describe("createMappedRecords carrying what version 2 has no field for", () => {
     const mapped = createMappedRecords({
       recordsFolder,
       confinedOutsideDependencies: [],
-      clauseChecks,
+      versionOne: { clauseChecks },
       inputs: [locationInput],
     });
 
@@ -832,7 +832,7 @@ describe("createMappedRecords carrying what version 2 has no field for", () => {
     const mapped = createMappedRecords({
       recordsFolder,
       confinedOutsideDependencies: [],
-      clauseChecks,
+      versionOne: { clauseChecks },
       inputs: [locationInput],
     });
 
@@ -894,7 +894,7 @@ describe("createMappedRecords carrying what version 2 has no field for", () => {
     const mapped = createMappedRecords({
       recordsFolder: recordsFolder.value,
       confinedOutsideDependencies: [],
-      clauseChecks,
+      versionOne: { clauseChecks },
       inputs: [locationInput],
     });
 
@@ -947,7 +947,7 @@ describe("createMappedRecords carrying what version 2 has no field for", () => {
     const mapped = createMappedRecords({
       recordsFolder,
       confinedOutsideDependencies: [],
-      clauseChecks,
+      versionOne: { clauseChecks },
       inputs: [locationInput],
     });
 
@@ -1004,7 +1004,7 @@ describe("createMappedRecords carrying what version 2 has no field for", () => {
     const mapped = createMappedRecords({
       recordsFolder,
       confinedOutsideDependencies: [],
-      clauseChecks,
+      versionOne: { clauseChecks },
       inputs: [
         {
           kind: "authorised-location",
@@ -1104,7 +1104,7 @@ describe("createMappedRecords carrying an authorised location on outside imports
     const mapped = createMappedRecords({
       recordsFolder: recordsFolder.value,
       confinedOutsideDependencies: ["uuid", "zod"],
-      clauseChecks: importClauseChecks,
+      versionOne: { clauseChecks: importClauseChecks },
       inputs: [{ ...idsInput, record: { ...idsInput.record, file: idsFile.value } }],
     });
 
@@ -1144,7 +1144,7 @@ describe("createMappedRecords carrying an authorised location on outside imports
     const mapped = createMappedRecords({
       recordsFolder: recordsFolder.value,
       confinedOutsideDependencies: [],
-      clauseChecks: importClauseChecks,
+      versionOne: { clauseChecks: importClauseChecks },
       inputs: [{ ...idsInput, record: { ...idsInput.record, file: idsFile.value } }],
     });
 
@@ -1195,7 +1195,7 @@ describe("createMappedRecords carrying an authorised location on outside imports
     const mapped = createMappedRecords({
       recordsFolder,
       confinedOutsideDependencies: ["uuid"],
-      clauseChecks,
+      versionOne: { clauseChecks },
       inputs: [locationInput],
     });
 
@@ -1231,7 +1231,7 @@ describe("createMappedRecords carrying an authorised location on outside imports
     const mapped = createMappedRecords({
       recordsFolder,
       confinedOutsideDependencies: ["uuid"],
-      clauseChecks: importClauseChecks,
+      versionOne: { clauseChecks: importClauseChecks },
       inputs: [
         {
           kind: "authorised-location",
@@ -1300,7 +1300,7 @@ describe("createMappedRecords carrying an authorised location whose symptom now 
     const mapped = createMappedRecords({
       recordsFolder,
       confinedOutsideDependencies: ["uuid"],
-      clauseChecks: checks,
+      versionOne: { clauseChecks: checks },
       inputs: [locationInput],
     });
 
@@ -1337,7 +1337,7 @@ describe("createMappedRecords leaving a clause-wide carve-out to the debt record
     const mapped = createMappedRecords({
       recordsFolder: recordsFolder.value,
       confinedOutsideDependencies: [],
-      clauseChecks,
+      versionOne: { clauseChecks },
       inputs: [clauseWideOnLoops],
     });
 
@@ -1379,7 +1379,7 @@ describe("createMappedRecords leaving a clause-wide carve-out to the debt record
     const mapped = createMappedRecords({
       recordsFolder,
       confinedOutsideDependencies: [],
-      clauseChecks,
+      versionOne: { clauseChecks },
       inputs: [clauseWideOnLoops, bareLoopsInput],
     });
 
@@ -1429,7 +1429,7 @@ describe("createMappedRecords carrying nothing for a carve-out that answers noth
     const mapped = createMappedRecords({
       recordsFolder,
       confinedOutsideDependencies: [],
-      clauseChecks,
+      versionOne: { clauseChecks },
       inputs: [loopsInput],
     });
 
@@ -1469,7 +1469,7 @@ describe("createMappedRecords carrying nothing for a carve-out that answers noth
     const mapped = createMappedRecords({
       recordsFolder,
       confinedOutsideDependencies: [],
-      clauseChecks,
+      versionOne: { clauseChecks },
       inputs: [loopsInput],
     });
 
@@ -1502,7 +1502,7 @@ describe("createMappedRecords refusing what carries over to nothing", () => {
     const mapped = createMappedRecords({
       recordsFolder,
       confinedOutsideDependencies: [],
-      clauseChecks,
+      versionOne: { clauseChecks },
       inputs: [
         {
           kind: "authorised-location",
@@ -1548,7 +1548,7 @@ describe("createMappedRecords refusing a symptom name that cannot name a records
     const mapped = createMappedRecords({
       recordsFolder,
       confinedOutsideDependencies: [],
-      clauseChecks: badNameClauseChecks,
+      versionOne: { clauseChecks: badNameClauseChecks },
       inputs: [
         {
           kind: "authorised-location",
@@ -1599,7 +1599,7 @@ describe("createMappedRecords ordering", () => {
     const mapped = createMappedRecords({
       recordsFolder,
       confinedOutsideDependencies: [],
-      clauseChecks,
+      versionOne: { clauseChecks },
       inputs: [
         {
           kind: "file-carve-out",
@@ -1658,7 +1658,7 @@ describe("createMappedRecords lines", () => {
     const mapped = createMappedRecords({
       recordsFolder,
       confinedOutsideDependencies: [],
-      clauseChecks,
+      versionOne: { clauseChecks },
       inputs: [loopsInput],
     });
 
@@ -1708,7 +1708,7 @@ describe("createMappedRecords lines", () => {
     const mapped = createMappedRecords({
       recordsFolder,
       confinedOutsideDependencies: [],
-      clauseChecks,
+      versionOne: { clauseChecks },
       inputs: [locationInput],
     });
 
@@ -1756,7 +1756,7 @@ describe("createMappedRecords under the records folder it is handed", () => {
     const mapped = createMappedRecords({
       recordsFolder,
       confinedOutsideDependencies: [],
-      clauseChecks,
+      versionOne: { clauseChecks },
       inputs: [
         {
           kind: "file-carve-out",
@@ -1813,7 +1813,7 @@ describe("createMappedRecords under the records folder it is handed", () => {
     const mapped = createMappedRecords({
       recordsFolder,
       confinedOutsideDependencies: [],
-      clauseChecks,
+      versionOne: { clauseChecks },
       inputs: [
         {
           kind: "authorised-location",

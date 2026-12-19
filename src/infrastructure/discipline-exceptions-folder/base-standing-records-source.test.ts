@@ -1510,6 +1510,70 @@ describe("createBaseStandingDocuments over a catalogue that holds a team's claus
     });
   });
 
+  it("still holds a team's location and carve-out at the team's check when Hone's own names file does not parse", () => {
+    const roots = everyOk({ entries: ROOT_PATHS, resolve: createAbsoluteRoot });
+    assert(roots.outcome === "ok");
+    const [installRoot, repoRoot] = roots.value;
+    const acme = createRuleSetName("acme");
+    assert(acme.outcome === "ok");
+    const addresses = everyOk({ entries: TEAM_ADDRESSES, resolve: createClauseAddress });
+    assert(addresses.outcome === "ok");
+    const [consoleClause] = addresses.value;
+    const { named } = createTeamFixtures({ acme: { name: acme.value } });
+    const honeRecords = createRepoPath(HONE_RECORDS);
+    assert(honeRecords.outcome === "ok");
+
+    const read = createBaseStandingDocuments({
+      recordsFolder: honeRecords.value,
+      base: NO_DOCUMENTS,
+      entries: entriesUsingAcme({
+        read: {
+          outcome: "ok",
+          value: [
+            { entry: location, carried: location },
+            { entry: carveOut, carried: carveOut },
+            { entry: LOOPS_ENTRY, carried: LOOPS_ENTRY },
+          ],
+        },
+        selection: createAcmeSelection({ acme: acme.value, consoleClause }),
+      }),
+      folder: createFolderReadingNames({
+        installRoot,
+        repoRoot,
+        catalogue: named,
+        honeNamesText: "{ not json",
+        acmeNamesText: ACME_NAMES_TEXT,
+      }),
+    });
+
+    expect(read).toEqual({
+      outcome: "ok",
+      value: {
+        documents: [
+          {
+            file: locationFile,
+            document: {
+              version: 2,
+              records: [
+                { answers: "direct-console#console-calls", file: "src/a.ts", carried: location },
+              ],
+            },
+          },
+          {
+            file: "hone-records/acme/debt/direct-console.json",
+            document: {
+              version: 2,
+              records: [
+                { answers: "direct-console#console-calls", file: "src/b.ts", carried: carveOut },
+              ],
+            },
+          },
+        ],
+        unmapped: [LOOPS_ENTRY],
+      },
+    });
+  });
+
   it("keeps a team's entries as unmapped when its checks name no clause, as when its names file is missing", () => {
     const roots = everyOk({ entries: ROOT_PATHS, resolve: createAbsoluteRoot });
     assert(roots.outcome === "ok");

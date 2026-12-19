@@ -43,7 +43,7 @@ type BeforeInput = Pick<
   | "sources"
   | "readPiece"
   | "selection"
-  | "upgradeContent"
+  | "versionOne"
   | "loadFailureDetail"
   | "measureVersionOne"
   | "engine"
@@ -127,7 +127,7 @@ const createCheckedProjection = async (
   }
   const names = createVersionOneNames({
     selected: request.ready.selected.selection.selected,
-    upgradeContent: request.upgradeContent,
+    versionOne: request.versionOne,
   });
   if (names.outcome === "failed") return names;
   const rules = mapClauseRuleIdsToCheckRules({
@@ -153,7 +153,7 @@ const createNamedPass = (request: BeforeInput & { readonly ready: Ready }): Engi
     engine: request.engine,
     selected: request.ready.selected.selection.selected,
     selection: request.selection,
-    upgradeContent: request.upgradeContent,
+    versionOne: request.versionOne,
     tree: request.ready.tree,
     sources: request.sources,
     readPiece: request.readPiece,

@@ -6,7 +6,7 @@ import {
 } from "../../../domain/language-layer/check-address-text.ts";
 import type { ExceptionRecord } from "../../../domain/records/discipline-exceptions/exception-record.ts";
 import { mapClauseToChecks } from "../../../domain/records/upgrade/clause-checks.ts";
-import type { UpgradeContent } from "../../../domain/records/upgrade/upgrade-content.ts";
+import type { VersionOneContent } from "../../../domain/records/upgrade/version-one-clauses.ts";
 import type { Result } from "../../../domain/result.ts";
 import type { ClauseAddress } from "../../../domain/rule-set/clause-address-types.ts";
 import {
@@ -79,9 +79,9 @@ const mapNamesToEngines = (request: {
 
 export const createVersionOneNames = (request: {
   readonly selected: readonly SelectedClause[];
-  readonly upgradeContent: Pick<UpgradeContent, "clauseChecks">;
+  readonly versionOne: Pick<VersionOneContent, "clauseChecks">;
 }): Result<VersionOneNames, EnginePassFailure> => {
-  const { clauseChecks } = request.upgradeContent;
+  const { clauseChecks } = request.versionOne;
   const clauses = request.selected.map(({ address, mechanism }): NamedClause => ({
     address,
     named: mapClauseToChecks({ clauseChecks, clause: address }).map((check) => ({

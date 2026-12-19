@@ -3,20 +3,18 @@ import type {
   RecordsFolderRequest,
   RecordsSourceOf,
 } from "../../application/ports/records/records-source-of.ts";
-import { createHeldCheckContent } from "../../domain/language-layer/rule-content.ts";
+import type { SymptomCatalogue } from "../../domain/language-layer/symptom-catalogue.ts";
 import type { RecordsAtRevision } from "../../domain/records/hone-records/hone-record.ts";
 import type { RecordsFolderFailure } from "../../domain/records/records-folder-failure.ts";
 import { createBaseStandingRecords } from "../../domain/records/upgrade/base-standing-documents.ts";
-import {
-  type ClauseChecks,
-  createClauseChecks,
-} from "../../domain/records/upgrade/clause-checks.ts";
 import type { BaseSelection } from "../../domain/records/upgrade/confined-at-base.ts";
-import type {
-  AuthorisedClauseCheck,
-  RecordInput,
-} from "../../domain/records/upgrade/records-mapping.ts";
-import type { VersionOneClause } from "../../domain/records/upgrade/version-one-clauses.ts";
+import type { RecordInput } from "../../domain/records/upgrade/records-mapping.ts";
+import {
+  createVersionOneContent,
+  type HeldVersionOneContent,
+  type UpgradeCatalogue,
+  type VersionOneClause,
+} from "../../domain/records/upgrade/version-one-clauses.ts";
 import type { VersionTwoLoadFailure } from "../../domain/report/load-failure.ts";
 import type { RepoPath } from "../../domain/repository/repo-path-types.ts";
 import type { Result } from "../../domain/result.ts";
@@ -24,6 +22,7 @@ import {
   type ClauseIndex,
   TOOL_RULE_SET,
   createClauseIndex,
+  createMemberClauseIndex,
 } from "../../domain/rule-set/clause-address.ts";
 import { ruleSetRootOf } from "../hone-config-file/rule-set-root.ts";
 import { repoPathSchema } from "../hone-records-folder/repo-path.ts";
@@ -73,7 +72,23 @@ type ToolFolder = Pick<
   "fileText" | "path" | "repoRoot" | "installRoot" | "catalogue"
 >;
 
-const NO_CLAUSE_CHECKS: ClauseChecks<AuthorisedClauseCheck> = createClauseIndex({ entries: [] });
+type BaseVersionOne = Pick<HeldVersionOneContent<"correctUses">, "clauseChecks">;
+
+const NO_VERSION_ONE: BaseVersionOne = { clauseChecks: createClauseIndex({ entries: [] }) };
+
+const NO_CLAUSES: ClauseIndex<VersionOneClause> = createMemberClauseIndex({ members: [] });
+
+const HELD_BY_THE_FOLDER_CATALOGUE: SymptomCatalogue = {
+  principles: [],
+  rules: [],
+  cases: [],
+  recipes: [],
+  recordKinds: [],
+  symptoms: [],
+  reviewOnlyChecks: [],
+  checks: [],
+  namedBans: [],
+};
 
 const listSelectedRuleSets = (request: {
   readonly selection: BaseSelection;
@@ -94,32 +109,44 @@ const readRuleSetClauses = (request: {
     : readVersionOneClauses({ ...folder, ruleSetRoot: root.value, ruleSet });
 };
 
-const readClauses = (request: {
+const readTeamCatalogues = (request: {
   readonly folder: ToolFolder;
   readonly selection: BaseSelection;
-}): readonly Result<ClauseIndex<VersionOneClause>, VersionTwoLoadFailure>[] => {
-  const { folder } = request;
-  return [
-    readVersionOneClauses({ ...folder, ruleSetRoot: folder.installRoot, ruleSet: TOOL_RULE_SET }),
-    ...listSelectedRuleSets(request).map((ruleSet) => readRuleSetClauses({ folder, ruleSet })),
-  ];
-};
-
-const readClauseChecks = (request: {
-  readonly folder: ToolFolder;
-  readonly selection: BaseSelection;
-}): ClauseChecks<AuthorisedClauseCheck> => {
-  const content = createHeldCheckContent({
-    catalogues: [{ ruleSet: TOOL_RULE_SET, catalogue: request.folder.catalogue }],
+}): readonly UpgradeCatalogue[] =>
+  listSelectedRuleSets(request).flatMap((ruleSet) => {
+    const clauses = readRuleSetClauses({ folder: request.folder, ruleSet });
+    return clauses.outcome === "ok"
+      ? [
+          {
+            ruleSet: { name: ruleSet.name },
+            catalogue: HELD_BY_THE_FOLDER_CATALOGUE,
+            versionOneClauses: clauses.value,
+          },
+        ]
+      : [];
   });
-  return content.outcome === "ok"
-    ? createClauseChecks({
-        versionOneClauses: readClauses(request).flatMap((clauses) =>
-          clauses.outcome === "ok" ? [clauses.value] : [],
-        ),
-        content: content.value,
-      })
-    : NO_CLAUSE_CHECKS;
+
+const readVersionOne = (request: {
+  readonly folder: ToolFolder;
+  readonly selection: BaseSelection;
+}): BaseVersionOne => {
+  const { folder } = request;
+  const toolClauses = readVersionOneClauses({
+    ...folder,
+    ruleSetRoot: folder.installRoot,
+    ruleSet: TOOL_RULE_SET,
+  });
+  const { held } = createVersionOneContent({
+    catalogues: [
+      {
+        ruleSet: TOOL_RULE_SET,
+        catalogue: folder.catalogue,
+        versionOneClauses: toolClauses.outcome === "ok" ? toolClauses.value : NO_CLAUSES,
+      },
+      ...readTeamCatalogues(request),
+    ],
+  });
+  return held.outcome === "ok" ? held.value : NO_VERSION_ONE;
 };
 
 export const createBaseStandingDocuments = (request: {
@@ -143,10 +170,10 @@ export const createBaseStandingDocuments = (request: {
   const locations = entries.value.map((each) => createLocationEntry({ base: each }));
   const inputs = locations.flatMap((each) => (each.location === "input" ? [each.input] : []));
   const carveOuts = mapEntriesToCarveOuts({ entries: entries.value.map(({ carried }) => carried) });
-  const clauseChecks =
+  const versionOne =
     inputs.length === 0 && carveOuts.length === 0
-      ? NO_CLAUSE_CHECKS
-      : readClauseChecks({ folder: request.folder, selection: selection.value });
+      ? NO_VERSION_ONE
+      : readVersionOne({ folder: request.folder, selection: selection.value });
   return {
     outcome: "ok",
     value: createBaseStandingRecords({
@@ -156,7 +183,7 @@ export const createBaseStandingDocuments = (request: {
       inputs,
       unreadable: locations.flatMap((each) => (each.location === "unreadable" ? [each.entry] : [])),
       carveOuts,
-      clauseChecks,
+      versionOne,
     }),
   };
 };

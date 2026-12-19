@@ -1,5 +1,5 @@
 import { mapSelectionToCheckSettings } from "../../../domain/records/upgrade/settings-mapping.ts";
-import type { UpgradeContent } from "../../../domain/records/upgrade/upgrade-content.ts";
+import type { VersionOneContent } from "../../../domain/records/upgrade/version-one-clauses.ts";
 import { CHANGED_FILES_WITHOUT_BASE } from "../../../domain/repository/changed-files.ts";
 import type { Result } from "../../../domain/result.ts";
 import { TOOL_RULE_SET } from "../../../domain/rule-set/clause-address.ts";
@@ -35,7 +35,7 @@ export type NamedVersionOnePassRequest = Omit<
   Pick<Parameters<typeof readNamedSettingsFile>[0], "sources" | "readPiece"> & {
     readonly selected: Parameters<typeof createVersionOneNames>[0]["selected"];
     readonly selection: Parameters<typeof mapSelectionToCheckSettings>[0]["selection"];
-    readonly upgradeContent: UpgradeContent;
+    readonly versionOne: VersionOneContent;
     readonly settingsPath: string;
     readonly loadFailureDetail: LoadFailureDetail;
     readonly measureVersionOne: MeasureVersionOneProjection;
@@ -54,14 +54,14 @@ const createSettings = (
 ): Result<NamedSettingsReading, EnginePassFailure> => {
   const mapped = mapSelectionToCheckSettings({
     selection: request.selection,
-    clauseChecks: request.upgradeContent.clauseChecks,
+    versionOne: request.versionOne,
   });
   if (mapped.outcome === "failed") {
     return refused(
       `version one selection could not be bound to checks: ${mapped.error.map(({ kind }) => kind).join(", ")}`,
     );
   }
-  const tool = request.upgradeContent.catalogues.find(({ ruleSet }) => ruleSet === TOOL_RULE_SET);
+  const tool = request.versionOne.catalogues.find(({ ruleSet }) => ruleSet === TOOL_RULE_SET);
   if (tool === undefined) {
     return refused("Hone's own catalogue is not among the upgrade's catalogues");
   }
@@ -119,7 +119,7 @@ const readVersionOneFindings = async (
   if (names.outcome === "failed") return names;
   const checkedProjection = await request.checkProjection({ records: request.records });
   if (checkedProjection.outcome === "failed") return checkedProjection;
-  const { held } = request.upgradeContent;
+  const { held } = request.versionOne;
   if (held.outcome === "failed") {
     return refused(request.loadFailureDetail({ failure: held.error }));
   }

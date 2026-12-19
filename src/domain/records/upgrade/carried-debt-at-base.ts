@@ -4,8 +4,9 @@ import type { RepoPath } from "../../repository/repo-path-types.ts";
 import type { ClauseAddress } from "../../rule-set/clause-address-types.ts";
 import type { RecordsAtRevision } from "../hone-records/hone-record.ts";
 import { RECORDS_VERSION, createNamedRecordsFile } from "../hone-records/records-layout.ts";
-import { type ClauseChecks, mapClauseToChecks } from "./clause-checks.ts";
+import { mapClauseToChecks } from "./clause-checks.ts";
 import type { CarriedEntry } from "./records-mapping.ts";
+import type { VersionOneContent } from "./version-one-clauses.ts";
 
 export type CarriedCarveOut =
   | {
@@ -58,14 +59,14 @@ type CarveOutDebt =
 const createCarveOutDebt = (request: {
   readonly recordsFolder: RepoPath;
   readonly carveOut: CarriedCarveOut;
-  readonly clauseChecks: ClauseChecks;
+  readonly versionOne: Pick<VersionOneContent, "clauseChecks">;
 }): CarveOutDebt => {
   const { carveOut } = request;
   if (carveOut.carveOut === "unreadable") {
     return { mapping: "unmapped" };
   }
   const placed = mapClauseToChecks({
-    clauseChecks: request.clauseChecks,
+    clauseChecks: request.versionOne.clauseChecks,
     clause: carveOut.clause,
   }).flatMap((check) =>
     createPlacedDebt({
@@ -81,14 +82,14 @@ const createCarveOutDebt = (request: {
 export const createCarriedDebtAtBase = (request: {
   readonly recordsFolder: RepoPath;
   readonly carveOuts: readonly CarriedCarveOut[];
-  readonly clauseChecks: ClauseChecks;
+  readonly versionOne: Pick<VersionOneContent, "clauseChecks">;
 }): RecordsAtRevision => {
   const debts = request.carveOuts.map((carveOut) => ({
     entry: carveOut.entry,
     debt: createCarveOutDebt({
       recordsFolder: request.recordsFolder,
       carveOut,
-      clauseChecks: request.clauseChecks,
+      versionOne: request.versionOne,
     }),
   }));
   const placed = debts.flatMap(({ debt }) => (debt.mapping === "mapped" ? debt.placed : []));

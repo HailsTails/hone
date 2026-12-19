@@ -2636,7 +2636,6 @@ describe("versionTwoAuthoriseCommandOf", () => {
               forfeiture: "this-run",
             }),
             content: createRuleContent({ catalogues: [toolCatalogue, ...externalCatalogues] }),
-            externalCatalogues,
           },
         }),
       }),

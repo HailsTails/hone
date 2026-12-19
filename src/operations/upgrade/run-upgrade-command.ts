@@ -75,10 +75,10 @@ import { provenWithTeamLayout } from "../../application/upgrade/team-layout/team
 import { listCheckAddresses } from "../../domain/language-layer/rule-content.ts";
 import type { RecordKind } from "../../domain/language-layer/symptom-catalogue.ts";
 import {
-  createUpgradeContent,
-  type UpgradeContent,
-} from "../../domain/records/upgrade/upgrade-content.ts";
-import type { UpgradeCatalogue } from "../../domain/records/upgrade/version-one-clauses.ts";
+  createVersionOneContent,
+  type UpgradeCatalogue,
+  type VersionOneContent,
+} from "../../domain/records/upgrade/version-one-clauses.ts";
 import type { LoadFailure } from "../../domain/report/load-failure.ts";
 import type { RunLoadFailure } from "../../domain/report/run-load-failure.ts";
 import type { RepoPath } from "../../domain/repository/repo-path-types.ts";
@@ -297,7 +297,7 @@ const createUpgradeRecordCommands = (
 
 type PreparedInput = Pick<UpgradeInput, "command" | "ports" | "located"> & {
   readonly prepared: Prepared;
-  readonly upgradeContent: UpgradeContent;
+  readonly versionOne: VersionOneContent;
 };
 
 type VersionOneBeforeRequest = PreparedInput &
@@ -308,7 +308,7 @@ type VersionOneBeforeRequest = PreparedInput &
 export const createUpgradeBeforeInput = (
   request: VersionOneBeforeRequest,
 ): Parameters<typeof createUpgradeBefore>[0] => {
-  const { ports, command, located, prepared, upgradeContent } = request;
+  const { ports, command, located, prepared, versionOne } = request;
   const at = {
     fileText: command.fileText,
     fileRemoval: ports.fileRemoval,
@@ -317,14 +317,14 @@ export const createUpgradeBeforeInput = (
     repoRoot: located.repoRoot,
     installRoot: located.installRoot,
     moduleExtension: prepared.check.moduleExtension,
-    toolRecordKinds: listToolRecordKinds(upgradeContent),
+    toolRecordKinds: listToolRecordKinds(versionOne),
   };
   return {
     measureVersionOne: request.measureVersionOne,
     engine: ports.namedEngine,
     check: prepared.check,
     selection: prepared.read.reading.selection,
-    upgradeContent,
+    versionOne,
     sources: ports.settingsSourcesOf(at),
     readPiece: ports.checkPieceSourceOf(at),
     projection: ports.versionOneProjectionOf({
@@ -377,12 +377,12 @@ const createVersionOneImportsMapping = (
 const createProofRequest = (
   request: UpgradeInput & {
     readonly prepared: Prepared;
-    readonly upgradeContent: UpgradeContent;
+    readonly versionOne: VersionOneContent;
     readonly ruleSetLayout: RuleSetLayoutRemoval;
     readonly layoutFiles: TeamLayoutPlan["files"];
   },
 ): UpgradeProofRequest => {
-  const { ports, command, located, prepared, upgradeContent, ruleSetLayout, layoutFiles } = request;
+  const { ports, command, located, prepared, versionOne, ruleSetLayout, layoutFiles } = request;
   const reach = createReachOverLayout({
     foundTreeReach: request.foundTreeReach,
     layout: { files: layoutFiles, removed: ruleSetLayout.removed },
@@ -394,7 +394,7 @@ const createProofRequest = (
     effects: proofEffectsOf(request),
     oracle: createAnsweringOracle({
       enginePass: before.enginePass,
-      upgradeContent,
+      versionOne,
     }),
     runs: request.proofRunsOf({
       versionOne: before.report,
@@ -405,7 +405,7 @@ const createProofRequest = (
     reading: prepared.read.reading,
     versionOneFiles: prepared.read.versionOneFiles,
     ruleSetLayout,
-    upgradeContent,
+    versionOne,
     repoRoot: located.repoRoot,
     trackedPaths: prepared.trackedPaths,
     projectionFilesOf: projectionFilesFor(request),
@@ -513,7 +513,7 @@ export const runUpgrade = async (
         createProofRequest({
           ...request,
           prepared: prepared.value,
-          upgradeContent: createUpgradeContent({ catalogues }),
+          versionOne: createVersionOneContent({ catalogues }),
           ruleSetLayout: { removed: plan.value.removed, folders: plan.value.folders },
           layoutFiles: plan.value.files,
         }),

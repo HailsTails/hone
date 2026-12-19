@@ -34,8 +34,10 @@ import type {
   Symptom,
   SymptomCatalogue,
 } from "../../domain/language-layer/symptom-catalogue.ts";
-import { createUpgradeContent } from "../../domain/records/upgrade/upgrade-content.ts";
-import type { UpgradeCatalogue } from "../../domain/records/upgrade/version-one-clauses.ts";
+import {
+  createVersionOneContent,
+  type UpgradeCatalogue,
+} from "../../domain/records/upgrade/version-one-clauses.ts";
 import type { LoadFailure } from "../../domain/report/load-failure.ts";
 import type { AbsolutePath } from "../../domain/repository/absolute-path-types.ts";
 import { createAbsoluteRoot } from "../../domain/repository/absolute-path.ts";
@@ -1172,7 +1174,7 @@ describe("runUpgrade", () => {
     assert(acme.outcome === "ok");
     const hone = createCheckCatalogue("hone");
     const team = createCheckCatalogue({ name: acme.value });
-    const expected = createUpgradeContent({ catalogues: [hone, team] });
+    const expected = createVersionOneContent({ catalogues: [hone, team] });
     const proofOf = vi.fn<UpgradeInput["proofOf"]>().mockResolvedValue(PROOF_CARRIED);
 
     await runUpgrade(
@@ -1186,7 +1188,7 @@ describe("runUpgrade", () => {
     );
     const [[proofInput]] = proofOf.mock.calls;
 
-    expect(proofInput.upgradeContent).toEqual(expected);
+    expect(proofInput.versionOne).toEqual(expected);
   });
 
   it("fails the record commands' projection with the found tree's own load failure", async () => {
@@ -1439,7 +1441,7 @@ describe("runUpgrade", () => {
         catalogues: [],
         trackedPaths: [],
       },
-      upgradeContent: createUpgradeContent({ catalogues: [] }),
+      versionOne: createVersionOneContent({ catalogues: [] }),
     });
 
     expect(beforeInput.projectionFile).toBe(projectionFile);
@@ -1464,7 +1466,7 @@ describe("runUpgrade", () => {
       catalogue: DEBT_ONLY_CATALOGUE,
       versionOneClauses: createMemberClauseIndex({ members: [] }),
     };
-    const upgradeContent = createUpgradeContent({ catalogues: [catalogue] });
+    const versionOne = createVersionOneContent({ catalogues: [catalogue] });
 
     const beforeInput = createUpgradeBeforeInput({
       ...input,
@@ -1483,10 +1485,10 @@ describe("runUpgrade", () => {
         catalogues: [],
         trackedPaths: [],
       },
-      upgradeContent,
+      versionOne,
     });
 
-    expect(beforeInput.upgradeContent).toBe(upgradeContent);
+    expect(beforeInput.versionOne).toBe(versionOne);
     expect(settingsSourcesOf).toHaveBeenCalledExactlyOnceWith({
       fileText: input.command.fileText,
       fileRemoval: PORTS.fileRemoval,

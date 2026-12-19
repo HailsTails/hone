@@ -96,7 +96,6 @@ const createTeam = (name: RuleSetName) => {
     },
   ];
   const settings: NamedSettingsReading = {
-    externalCatalogues,
     content: createRuleContent({
       catalogues: [{ ruleSet: TOOL_RULE_SET, catalogue: TOOL_CATALOGUE }, ...externalCatalogues],
     }),
