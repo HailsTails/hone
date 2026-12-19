@@ -33,11 +33,6 @@
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/domain/records/code-point-order.test.ts",
-      "findings": 4
-    },
-    {
-      "answers": "call-inside-an-assertion#test-body",
       "file": "src/domain/records/record-address.test.ts",
       "findings": 2
     },

@@ -1,18 +1,12 @@
+import { compareCodeUnits } from "../../domain/code-unit-order.ts";
 import type { RepoPath } from "../../domain/repository/repo-path-types.ts";
 
 export const RECORDS_FILE_EXTENSION = ".json";
 
-const mapTextsToOrder = (request: { readonly left: string; readonly right: string }): number => {
-  if (request.left === request.right) {
-    return 0;
-  }
-  return request.left < request.right ? -1 : 1;
-};
-
 export const sortInTextOrder = (request: {
   readonly paths: readonly RepoPath[];
 }): readonly RepoPath[] =>
-  request.paths.toSorted((left, right) => mapTextsToOrder({ left, right }));
+  request.paths.toSorted((left, right) => compareCodeUnits({ left, right }));
 
 export const mapPathToRecordsFileStanding = (request: {
   readonly path: RepoPath;

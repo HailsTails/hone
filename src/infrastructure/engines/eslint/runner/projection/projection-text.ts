@@ -2,6 +2,7 @@ import type {
   OffBlock,
   OffBlockScope,
 } from "../../../../../application/ports/engine/projection-steps.ts";
+import { compareCodeUnits } from "../../../../../domain/code-unit-order.ts";
 import { escapedGlobPath } from "../../../protocol/check-scope/escaped-glob-path.ts";
 import { SOURCE_FILES } from "../../../protocol/check-scope/scope-patterns.ts";
 import type { RuleOptions } from "../../../protocol/plugin-settings/eslint-piece-settings-types.ts";
@@ -22,13 +23,6 @@ export type ProjectedPiece = {
 };
 
 type RuleLine = { readonly ruleId: string; readonly entry: string };
-
-const compareCodeUnits = (request: { readonly left: string; readonly right: string }): number => {
-  if (request.left < request.right) {
-    return -1;
-  }
-  return request.left > request.right ? 1 : 0;
-};
 
 const quoted = (request: { readonly text: string }): string => JSON.stringify(request.text);
 
