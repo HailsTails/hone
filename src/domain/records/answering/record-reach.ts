@@ -2,7 +2,7 @@ import {
   type CheckAddressText,
   checkAddressTextOf,
 } from "../../language-layer/check-address-text.ts";
-import type { HeldCheck, RuleContent } from "../../language-layer/rule-content.ts";
+import type { CheckEngines, HeldCheck, RuleContent } from "../../language-layer/rule-content.ts";
 import type { ReportedSpecifics, Specific } from "../../language-layer/specifics.ts";
 import {
   type Check,
@@ -11,7 +11,6 @@ import {
   mapSymptomToAuthorisation,
   type Recipe,
   type SymptomAddress,
-  type SymptomCatalogue,
 } from "../../language-layer/symptom-catalogue.ts";
 import type { RepoPath } from "../../repository/repo-path-types.ts";
 import { sameOwnedName } from "../../rule-set/rule-set-identity.ts";
@@ -34,7 +33,7 @@ export type Site<Held extends Check = Check> = {
 
 export type ResolvedSite = Site & { readonly recipes: readonly Recipe[] };
 
-type RecipeChecks = { readonly checks: readonly HeldCheck<"recipes">[] };
+export type RecipeChecks = Pick<CheckEngines<HeldCheck<"recipes">>, "checks">;
 
 export const createResolvedSite = (request: {
   readonly site: Site<HeldCheck<"recipes">>;
@@ -102,13 +101,10 @@ const mapCheckToPartyListing = (request: {
   request.check.findingSpecifics.includes("outside-party") ? "holds" : "does-not-hold";
 
 type Answerable = {
-  readonly catalogue: Pick<SymptomCatalogue, "namedBans">;
-  readonly content: Pick<RuleContent, "symptom">;
+  readonly content: Pick<RuleContent, "symptom" | "catalogue">;
 };
 
-const mapSiteToBanHolding = (
-  request: Pick<Answerable, "catalogue"> & { readonly site: Site },
-): Holding => {
+const mapSiteToBanHolding = (request: Answerable & { readonly site: Site }): Holding => {
   const specifier = request.site.specifics["outside-party"];
   if (specifier === undefined) {
     return mapCheckToPartyListing({ check: request.site.check }) === "holds"
@@ -116,7 +112,7 @@ const mapSiteToBanHolding = (
       : "holds";
   }
   return banStandingOf({
-    namedBans: request.catalogue.namedBans,
+    namedBans: request.content.catalogue.namedBans,
     dependency: dependencyOf({ specifier }),
   }) === "banned"
     ? "does-not-hold"

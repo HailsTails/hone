@@ -1,21 +1,10 @@
 import { assert, describe, expect, it, vi } from "vitest";
 
-import type {
-  Check,
-  Engine,
-  Principle,
-  Symptom,
-  SymptomCatalogue,
-  AuthorisedLocationKind,
-  UnboundRecordKind,
-} from "../../../domain/language-layer/symptom-catalogue.ts";
+import type { SymptomCatalogue } from "../../../domain/language-layer/symptom-catalogue.ts";
 import type { RecordsDocument } from "../../../domain/records/hone-records/hone-record.ts";
 import { createAbsoluteRoot } from "../../../domain/repository/absolute-path.ts";
 import type { RepoPath } from "../../../domain/repository/repo-path-types.ts";
 import { createRepoPath } from "../../../domain/repository/repo-path.ts";
-import type { ClauseAddress } from "../../../domain/rule-set/clause-address-types.ts";
-import { TOOL_RULE_SET } from "../../../domain/rule-set/clause-address.ts";
-import { createClauseAddress } from "../../../domain/rule-set/create-clause-address.ts";
 import { everyOk } from "../../../domain/settings/every-ok.ts";
 import type { DirectoryPort } from "../../ports/file-system/directory-port.ts";
 import type { GitPort, GitTreePort } from "../../ports/git-port.ts";
@@ -29,118 +18,6 @@ import type { FoundTreeRecordsSource, RecordsSource } from "../../ports/records/
 import type { LoadFailureDetail } from "../../ports/report/load-failure-detail.ts";
 import type { VersionOneCheckInput } from "../record-answers/version-one-check-input.ts";
 import { createFoundTreeCheckReach, createFoundTreeRunReach } from "./found-tree-reach.ts";
-
-const NO_HIDDEN_EFFECTS: Principle = {
-  ruleSet: TOOL_RULE_SET,
-  name: "no-hidden-effects",
-  title: "No hidden effects",
-};
-
-const DEBT_KIND: UnboundRecordKind = {
-  name: "debt",
-  title: "Debt",
-  phrase: "debt",
-  todaysFormat: "file-carve-out",
-};
-
-const AUTHORISED_LOCATION_KIND: AuthorisedLocationKind = {
-  name: "authorised-location",
-  title: "Authorised location",
-  phrase: "an authorised location",
-  todaysFormat: "authorised-location",
-};
-
-const WALKER: Engine = { name: "walker" };
-
-const ESLINT_ENGINE: Engine = { name: "eslint" };
-
-const LOOP_KEYWORD: Symptom = {
-  ruleSet: "hone",
-  name: "loop-keyword",
-  title: "Loop keyword",
-  seen: "`for` or `while`.",
-  mayIndicate: [],
-  breachUsuallySits: "in the unit",
-  recipes: [],
-  correctUses: [],
-};
-
-const REBINDING: Symptom = {
-  ruleSet: "hone",
-  name: "rebinding",
-  title: "Rebinding",
-  seen: "`for` or `while`.",
-  mayIndicate: [],
-  breachUsuallySits: "in the unit",
-  recipes: [],
-  correctUses: [],
-};
-
-const LOOP_KEYWORD_LOOPS = {
-  name: "loops",
-  symptom: LOOP_KEYWORD,
-  page: "loop-keyword/loops.md",
-  engines: [WALKER, ESLINT_ENGINE],
-  forms: [],
-  findingSpecifics: [],
-} satisfies Omit<Check, "clause">;
-
-const LOOP_KEYWORD_TEST_BODY = {
-  name: "test-body",
-  symptom: LOOP_KEYWORD,
-  page: "loop-keyword/test-body.md",
-  engines: [WALKER],
-  forms: ["a-for-loop"],
-  findingSpecifics: [],
-} satisfies Omit<Check, "clause">;
-
-const REBINDING_TEST_BODY = {
-  name: "test-body",
-  symptom: REBINDING,
-  page: "rebinding/test-body.md",
-  engines: [WALKER],
-  forms: ["a-let"],
-  findingSpecifics: [],
-} satisfies Omit<Check, "clause">;
-
-const SETTINGS_ADDRESSES = ["CD-15#loops", "CD-27#test-body-logic", "CD-13#layering"] as const;
-
-const createSettingsFixtures = (request: {
-  readonly loops: ClauseAddress;
-  readonly testBody: ClauseAddress;
-  readonly layering: ClauseAddress;
-}) => {
-  const loopKeywordLoops: Check = { ...LOOP_KEYWORD_LOOPS, clause: request.loops };
-  const loopKeywordTestBody: Check = { ...LOOP_KEYWORD_TEST_BODY, clause: request.testBody };
-  const rebindingTestBody: Check = { ...REBINDING_TEST_BODY, clause: request.testBody };
-
-  const settingsCatalogue: SymptomCatalogue = {
-    principles: [NO_HIDDEN_EFFECTS],
-    rules: [],
-    cases: [],
-    recipes: [],
-    recordKinds: [AUTHORISED_LOCATION_KIND, DEBT_KIND],
-    symptoms: [LOOP_KEYWORD, REBINDING],
-    clauses: [
-      { clause: request.loops, sight: { kind: "one-symptom", symptom: LOOP_KEYWORD } },
-      {
-        clause: request.testBody,
-        sight: {
-          kind: "symptom-by-form",
-          forms: [
-            { form: "a-for-loop", symptom: LOOP_KEYWORD },
-            { form: "a-let", symptom: REBINDING },
-          ],
-        },
-      },
-      { clause: request.layering, sight: { kind: "one-symptom", symptom: REBINDING } },
-    ],
-    checks: [loopKeywordLoops, loopKeywordTestBody, rebindingTestBody],
-    namedBans: [],
-  };
-
-  return { settingsCatalogue };
-};
 
 const REPO_ROOT = "/repo";
 
@@ -284,30 +161,35 @@ describe("createFoundTreeRunReach", () => {
     expect(tracked).toEqual({ outcome: "ok", value: [written] });
   });
 
-  it("gives a version 2 run records at the base made from the working tree's entries, asking neither the records folder nor the entries at the base", () => {
-    const addresses = everyOk({ entries: SETTINGS_ADDRESSES, resolve: createClauseAddress });
-    assert(addresses.outcome === "ok");
-    const [loops, testBody, layering] = addresses.value;
-    const fixtures = createSettingsFixtures({ loops, testBody, layering });
+  it("gives a version 2 run records at the base made from the working tree's entries, asking not the records folder", () => {
     const repoRoot = createAbsoluteRoot(REPO_ROOT);
     assert(repoRoot.outcome === "ok");
     const paths = everyOk({ entries: [EXCEPTIONS, AUTHORISED] as const, resolve: createRepoPath });
     assert(paths.outcome === "ok");
     const [exceptionsFile, authorisedFile] = paths.value;
     const authorisedDocument = createAuthorisedDocument({ file: authorisedFile });
+    const catalogue: SymptomCatalogue = {
+      principles: [],
+      rules: [],
+      cases: [],
+      recipes: [],
+      recordKinds: [],
+      symptoms: [],
+      reviewOnlyChecks: [],
+      checks: [],
+      namedBans: [],
+    };
     const underlyingSource: RecordsSource = {
       read: vi.fn<RecordsSource["read"]>(),
       readAt: vi.fn<RecordsSource["readAt"]>(),
     };
-    const recordsSourceOf = vi.fn<RecordsSourceOf>().mockReturnValue(underlyingSource);
-    const createFoundTreeRecordsSourceFactory = vi
-      .fn<FoundTreeRecordsSourceOf>()
-      .mockReturnValue(() => createFoundRecordsSource({ documents: [authorisedDocument] }));
     const reach = createFoundTreeRunReach({
       written: [],
       removed: [],
-      recordsSourceOf,
-      createFoundTreeRecordsSourceFactory,
+      recordsSourceOf: vi.fn<RecordsSourceOf>().mockReturnValue(underlyingSource),
+      createFoundTreeRecordsSourceFactory: vi
+        .fn<FoundTreeRecordsSourceOf>()
+        .mockReturnValue(() => createFoundRecordsSource({ documents: [authorisedDocument] })),
       loadFailureDetail,
       command: {
         git: createGitPort({ tracked: [] }),
@@ -323,23 +205,54 @@ describe("createFoundTreeRunReach", () => {
         directory: { list: vi.fn<DirectoryPort["list"]>() },
         git: { textInBase: vi.fn<GitPort["textInBase"]>() },
         gitTree: { pathsAt: vi.fn<GitTreePort["pathsAt"]>() },
+        path: PATH,
         repoRoot: repoRoot.value,
-        catalogue: fixtures.settingsCatalogue,
+        installRoot: repoRoot.value,
+        catalogue,
       })
       .readAt();
+    const askedRecords = vi.mocked(underlyingSource.readAt).mock.calls;
 
+    expect({ recordsAtBase, askedRecords }).toEqual({
+      recordsAtBase: { outcome: "ok", value: { documents: [authorisedDocument], unmapped: [] } },
+      askedRecords: [],
+    });
+  });
+
+  it("hands the records source factory the run's records source and the working tree's entries", () => {
+    const repoRoot = createAbsoluteRoot(REPO_ROOT);
+    assert(repoRoot.outcome === "ok");
+    const paths = everyOk({ entries: [EXCEPTIONS, AUTHORISED] as const, resolve: createRepoPath });
+    assert(paths.outcome === "ok");
+    const [exceptionsFile, authorisedFile] = paths.value;
+    const recordsSourceOf = vi.fn<RecordsSourceOf>();
+    const createFoundTreeRecordsSourceFactory = vi
+      .fn<FoundTreeRecordsSourceOf>()
+      .mockReturnValue(() =>
+        createFoundRecordsSource({
+          documents: [createAuthorisedDocument({ file: authorisedFile })],
+        }),
+      );
+    createFoundTreeRunReach({
+      written: [],
+      removed: [],
+      recordsSourceOf,
+      createFoundTreeRecordsSourceFactory,
+      loadFailureDetail,
+      command: {
+        git: createGitPort({ tracked: [] }),
+        fileText: fileText(),
+        path: PATH,
+        exceptionRepositoryOf: () => createExceptions({ file: exceptionsFile }),
+      },
+    });
     const [[handed]] = createFoundTreeRecordsSourceFactory.mock.calls;
 
     const entriesAtBase = handed.exceptionsOf({ repoRoot: repoRoot.value }).readAt();
 
-    expect({
-      recordsAtBase,
-      handedOver: { recordsSourceOf: handed.recordsSourceOf, entriesAtBase },
-      askedRecords: vi.mocked(underlyingSource.readAt).mock.calls,
-    }).toEqual({
-      recordsAtBase: { outcome: "ok", value: { documents: [authorisedDocument], unmapped: [] } },
-      handedOver: { recordsSourceOf, entriesAtBase: { outcome: "ok", value: [ENTRY] } },
-      askedRecords: [],
+    expect({ recordsSourceOf: handed.recordsSourceOf, entriesAtBase }).toEqual({
+      recordsSourceOf,
+      entriesAtBase: { outcome: "ok", value: [ENTRY] },
     });
   });
 
@@ -386,7 +299,9 @@ describe("createFoundTreeRunReach", () => {
       file: foundFile,
     });
 
-    expect({ text, askedTree: vi.mocked(treeText.exists).mock.calls }).toEqual({
+    const askedTree = vi.mocked(treeText.exists).mock.calls;
+
+    expect({ text, askedTree }).toEqual({
       text: { outcome: "ok", value: { presence: "absent-from-tree" } },
       askedTree: [[{ path: "/repo/disciplines.json" }]],
     });

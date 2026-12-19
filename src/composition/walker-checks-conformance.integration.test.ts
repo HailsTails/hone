@@ -64,6 +64,7 @@ const WALKER_CHECKS: readonly CheckAddressText[] = [
   "module-or-global-patched#module-mock-call",
   "no-lock-file#committed-lock-file",
   "outside-import-past-a-boundary#import-or-require",
+  "part-of-a-value-asserted#test-body",
   "process-global-used-in-place#debugger-statement",
   "process-global-used-in-place#direct-global-use",
   "prose-in-code#comment-prose",
@@ -76,6 +77,7 @@ const WALKER_CHECKS: readonly CheckAddressText[] = [
   "strictness-weakened#no-unchecked-indexed-access",
   "strictness-weakened#strict",
   "strictness-weakened#use-unknown-in-catch-variables",
+  "test-steps-run-together#test-body",
   "text-past-its-reader#test-body",
   "throw-between-our-units#throw-statement",
   "throw-or-catch-in-a-test#throw-statement",
@@ -85,6 +87,8 @@ const WALKER_CHECKS: readonly CheckAddressText[] = [
   "type-derived-from-code#factory-return-types",
   "unit-without-a-running-test#companion-test-file",
   "untracked-escape#directive-pointers",
+  "value-built-twice#test-body",
+  "value-outside-its-test#test-body",
   "write-into-a-parameter#parameter-mutation",
 ];
 
@@ -92,7 +96,8 @@ describe("the typescript-floor line", () => {
   it("loads TypeScript 4.8.4 from the development install", async () => {
     const loaded = await loadParsePort({ peers: FLOOR_PEERS });
 
-    expect(loaded).toMatchObject({ outcome: "ok", value: { syntaxApi: { version: "4.8.4" } } });
+    assert(loaded.outcome === "ok");
+    expect(loaded.value.syntaxApi.version).toBe("4.8.4");
   });
 });
 

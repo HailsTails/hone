@@ -2,7 +2,7 @@ import type { CommandRequest } from "../../../application/ports/command-request.
 import type { RunLoadFailure } from "../../../domain/report/run-load-failure.ts";
 import type { AbsolutePath } from "../../../domain/repository/absolute-path-types.ts";
 import type { Result } from "../../../domain/result.ts";
-import { repoArgumentOf } from "../arguments/repo-argument.ts";
+import { readRepoArgument } from "../arguments/repo-argument.ts";
 import { type RunPath, runPathOf } from "./run-path.ts";
 
 export type CommandRunPath =
@@ -17,7 +17,7 @@ export const commandRunPathOf = (request: {
   readonly command: Pick<CommandRequest, "process" | "path" | "fileText">;
 }): CommandRunPath => {
   const { command } = request;
-  const repo = repoArgumentOf({ arguments: command.process.arguments });
+  const repo = readRepoArgument({ arguments: command.process.arguments });
   const resolved = repo === undefined ? undefined : command.path.resolve({ path: repo });
   if (resolved === undefined || resolved.outcome === "failed") {
     return { kind: "no-repository" };

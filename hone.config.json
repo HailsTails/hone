@@ -36,6 +36,7 @@
     "name-off-its-casing#naming-convention": "eslint",
     "no-lock-file#committed-lock-file": "walker",
     "outside-import-past-a-boundary#import-or-require": "walker",
+    "part-of-a-value-asserted#test-body": "walker",
     "positional-parameters#parameter-count": "eslint",
     "process-global-used-in-place#debugger-statement": "walker",
     "process-global-used-in-place#direct-global-use": "walker",
@@ -53,6 +54,7 @@
     "tangled-function#cognitive-complexity": "eslint",
     "test-switched-off#focused-tests": "eslint",
     "test-switched-off#skipped-tests": "eslint",
+    "test-steps-run-together#test-body": "walker",
     "text-past-its-reader#test-body": "walker",
     "throw-between-our-units#throw-statement": "walker",
     "throw-or-catch-in-a-test#throw-statement": "walker",
@@ -65,6 +67,8 @@
     "untracked-escape#directive-pointers": "walker",
     "untyped-value#explicit-any": "eslint",
     "untyped-value#implicit-any-let": "eslint",
+    "value-built-twice#test-body": "walker",
+    "value-outside-its-test#test-body": "walker",
     "wide-input#unread-parameter": "eslint",
     "work-inside-a-condition#else-after-an-exit": "eslint",
     "write-into-a-parameter#parameter-mutation": "walker"
@@ -92,7 +96,8 @@
       "edition": "2"
     },
     "outside-import-past-a-boundary#import-or-require": {
-      "confinedOutsideDependencies": ["eslint", "lodash"]
+      "confinedOutsideDependencies": ["eslint", "lodash"],
+      "edition": "2"
     },
     "process-global-used-in-place#direct-global-use": {
       "edition": "2"

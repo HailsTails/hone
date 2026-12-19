@@ -96,6 +96,7 @@ it.each<Row>([
   { name: "Grace", expected: "Hello, Grace" },
 ])("greets $name", ({ name, expected }) => {
   const greeting = greetingFor(name);
+
   expect(greeting).toBe(expected);
 });
 ```

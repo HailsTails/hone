@@ -1,4 +1,3 @@
-import { resolveObservedCheck } from "../../domain/finding/finding-check.ts";
 import type { CheckFinding } from "../../domain/finding/governance.ts";
 import type {
   CheckEngines,
@@ -9,7 +8,6 @@ import {
   type Check,
   mapCheckToAddress,
   type SymptomAddress,
-  type SymptomCatalogue,
 } from "../../domain/language-layer/symptom-catalogue.ts";
 import type { Answering, FindingAssessment } from "../../domain/records/answering/answering.ts";
 import type { DebtComparisonEvidence } from "../../domain/records/answering/debt-comparison.ts";
@@ -17,6 +15,7 @@ import type { LandingEscape } from "../../domain/records/answering/landing-escap
 import { mapUnreportedToEditioned } from "../../domain/records/answering/unreported-editions.ts";
 import { mapPlacedRecordsToCarriedListings } from "../../domain/records/hone-records/carried-listings.ts";
 import type { RecordsReading } from "../../domain/records/hone-records/hone-record.ts";
+import { mapPlacedRecordsToDebts } from "../../domain/records/hone-records/placed-debt.ts";
 import {
   createCarriedJudgement,
   unmeasuredCarriedRecords,
@@ -51,8 +50,8 @@ import {
 import type { NamedSettingsReading } from "./settings/read-settings.ts";
 
 type ReportInputs = {
-  readonly catalogue: SymptomCatalogue;
-  readonly content: CheckEngines<HeldCheck> & Pick<RuleContent, "symptom">;
+  readonly content: Pick<RuleContent, "symptom" | "catalogue">;
+  readonly engines: CheckEngines<HeldCheck>;
   readonly excluded: readonly RepoPath[];
   readonly fixtures: readonly string[];
   readonly fixtureFiles: readonly RepoPath[];
@@ -69,11 +68,11 @@ type ReportInputs = {
 };
 
 const mapFindingsToSymptoms = (request: {
-  readonly content: CheckEngines<HeldCheck>;
+  readonly engines: CheckEngines<HeldCheck>;
   readonly findings: readonly CheckFinding[];
 }): readonly SymptomAddress[] => {
   const held = request.findings.flatMap((finding): readonly SymptomAddress[] => {
-    const check = resolveObservedCheck({ engines: request.content, observation: finding });
+    const check = request.engines.checkOnEngine(finding);
     return check.outcome === "ok" ? [check.value.symptom] : [];
   });
   return [...Map.groupBy(held, (symptom) => ownedNameText(symptom)).values()].map(
@@ -82,7 +81,7 @@ const mapFindingsToSymptoms = (request: {
 };
 
 const createForfeitureAssessment = (request: ReportInputs): readonly RunAssessment[] => {
-  const debts = request.records.records.filter((placed) => placed.record.kind === "debt").length;
+  const debts = mapPlacedRecordsToDebts(request.records.records).length;
   switch (mapTouchedSetToBaseJudgement({ touched: request.touched })) {
     case "in-this-run":
       return [];
@@ -147,7 +146,7 @@ const createRunReport = (
     readonly bindings: readonly CheckBinding[];
   },
 ): RunReport => {
-  const { answering, content, records, runs } = request;
+  const { answering, engines, records, runs } = request;
   return {
     ...request.status,
     excluded: request.excluded,
@@ -187,7 +186,7 @@ const createRunReport = (
     "settings-notes": request.notes,
     "record-notes": records.notes,
     carried: mapPlacedRecordsToCarriedListings({ records: records.records }),
-    symptoms: mapFindingsToSymptoms({ content, findings: answering.findings }),
+    symptoms: mapFindingsToSymptoms({ engines, findings: answering.findings }),
   };
 };
 

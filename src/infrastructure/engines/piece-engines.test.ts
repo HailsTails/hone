@@ -3,8 +3,6 @@ import { assert, describe, expect, it, vi } from "vitest";
 import type { FileTextPort } from "../../application/ports/file-system/file-text-port.ts";
 import type { CheckContent, Symptom } from "../../domain/language-layer/symptom-catalogue.ts";
 import { createAbsoluteRoot } from "../../domain/repository/absolute-path.ts";
-import type { ClauseAddress } from "../../domain/rule-set/clause-address-types.ts";
-import { createClauseAddress } from "../../domain/rule-set/create-clause-address.ts";
 import { everyOk } from "../../domain/settings/every-ok.ts";
 import { createPathPort } from "../node/path-port.ts";
 import { createEngineBindingsRepository } from "./piece-engines.ts";
@@ -26,17 +24,13 @@ const DATE_USED_DIRECTLY: Symptom = {
   correctUses: [],
 };
 
-const createTeamChecks = (request: {
-  readonly teamClockSources: ClauseAddress;
-  readonly teamTimers: ClauseAddress;
-}): readonly CheckContent[] => [
+const TEAM_CHECKS: readonly CheckContent[] = [
   {
     name: "clock-sources",
     symptom: DATE_USED_DIRECTLY,
     page: "date-used-directly/clock-sources.md",
     forms: [],
     findingSpecifics: [],
-    clause: request.teamClockSources,
   },
   {
     name: "timers",
@@ -44,12 +38,10 @@ const createTeamChecks = (request: {
     page: "date-used-directly/timers.md",
     forms: [],
     findingSpecifics: [],
-    clause: request.teamTimers,
   },
 ];
 
 const CLOCK_WALKER = "/repo/team-rules/engines/walker/date-used-directly/clock-sources/piece.json";
-const TIMERS_WALKER = "/repo/team-rules/engines/walker/date-used-directly/timers/piece.json";
 const CLOCK_ESLINT = "/repo/team-rules/engines/eslint/date-used-directly/clock-sources/piece.json";
 const PIECE = '{ "version": 2, "anchor": { "kind": "file" }, "settings": {} }';
 
@@ -57,14 +49,6 @@ const PIECE_READ: ReturnType<FileTextPort["read"]> = { outcome: "ok", value: PIE
 
 describe("createEngineBindingsRepository", () => {
   it("gives each named check the engines with pieces in registry order, passing over missing pieces", () => {
-    const teamClockSources = createClauseAddress("team/CD-17#clock-sources");
-    assert(teamClockSources.outcome === "ok");
-    const teamTimers = createClauseAddress("team/CD-17#timers");
-    assert(teamTimers.outcome === "ok");
-    const teamChecks = createTeamChecks({
-      teamClockSources: teamClockSources.value,
-      teamTimers: teamTimers.value,
-    });
     const roots = everyOk({ entries: [INSTALL, TEAM] as const, resolve: createAbsoluteRoot });
     assert(roots.outcome === "ok");
     const [install, team] = roots.value;
@@ -86,7 +70,7 @@ describe("createEngineBindingsRepository", () => {
       installRoot: install,
     });
 
-    const bindings = repository.read({ checks: teamChecks });
+    const bindings = repository.read({ checks: TEAM_CHECKS });
 
     expect(bindings).toEqual({
       outcome: "ok",
@@ -96,19 +80,13 @@ describe("createEngineBindingsRepository", () => {
       ]),
     });
     expect(fileText.read).toHaveBeenNthCalledWith(1, { path: CLOCK_WALKER });
-    expect(fileText.read).toHaveBeenNthCalledWith(2, { path: TIMERS_WALKER });
+    expect(fileText.read).toHaveBeenNthCalledWith(2, {
+      path: "/repo/team-rules/engines/walker/date-used-directly/timers/piece.json",
+    });
     expect(fileText.read).toHaveBeenNthCalledWith(3, { path: CLOCK_ESLINT });
   });
 
   it("locates a team's pieces under the team's own rule-set root", () => {
-    const teamClockSources = createClauseAddress("team/CD-17#clock-sources");
-    assert(teamClockSources.outcome === "ok");
-    const teamTimers = createClauseAddress("team/CD-17#timers");
-    assert(teamTimers.outcome === "ok");
-    const teamChecks = createTeamChecks({
-      teamClockSources: teamClockSources.value,
-      teamTimers: teamTimers.value,
-    });
     const roots = everyOk({ entries: [INSTALL, TEAM] as const, resolve: createAbsoluteRoot });
     assert(roots.outcome === "ok");
     const [install, team] = roots.value;
@@ -130,7 +108,7 @@ describe("createEngineBindingsRepository", () => {
       installRoot: install,
     });
 
-    const bindings = repository.read({ checks: teamChecks });
+    const bindings = repository.read({ checks: TEAM_CHECKS });
 
     expect(bindings).toEqual({
       outcome: "ok",
@@ -141,14 +119,6 @@ describe("createEngineBindingsRepository", () => {
   });
 
   it("gives no bindings and reads no pieces when no named declarations exist", () => {
-    const teamClockSources = createClauseAddress("team/CD-17#clock-sources");
-    assert(teamClockSources.outcome === "ok");
-    const teamTimers = createClauseAddress("team/CD-17#timers");
-    assert(teamTimers.outcome === "ok");
-    const teamChecks = createTeamChecks({
-      teamClockSources: teamClockSources.value,
-      teamTimers: teamTimers.value,
-    });
     const roots = everyOk({ entries: [INSTALL, TEAM] as const, resolve: createAbsoluteRoot });
     assert(roots.outcome === "ok");
     const [install, team] = roots.value;
@@ -165,21 +135,13 @@ describe("createEngineBindingsRepository", () => {
       installRoot: install,
     });
 
-    const bindings = repository.read({ checks: teamChecks });
+    const bindings = repository.read({ checks: TEAM_CHECKS });
 
     expect(bindings).toEqual({ outcome: "ok", value: new Map() });
     expect(fileText.read).not.toHaveBeenCalled();
   });
 
   it("fails file-malformed naming a piece whose file is not a named declaration", () => {
-    const teamClockSources = createClauseAddress("team/CD-17#clock-sources");
-    assert(teamClockSources.outcome === "ok");
-    const teamTimers = createClauseAddress("team/CD-17#timers");
-    assert(teamTimers.outcome === "ok");
-    const teamChecks = createTeamChecks({
-      teamClockSources: teamClockSources.value,
-      teamTimers: teamTimers.value,
-    });
     const roots = everyOk({ entries: [INSTALL, TEAM] as const, resolve: createAbsoluteRoot });
     assert(roots.outcome === "ok");
     const [install, team] = roots.value;
@@ -201,23 +163,19 @@ describe("createEngineBindingsRepository", () => {
       installRoot: install,
     });
 
-    const bindings = repository.read({ checks: teamChecks });
+    const bindings = repository.read({ checks: TEAM_CHECKS });
 
-    expect(bindings).toMatchObject({
+    expect(bindings).toEqual({
       outcome: "failed",
-      error: { kind: "file-malformed", path: CLOCK_WALKER },
+      error: {
+        kind: "file-malformed",
+        path: CLOCK_WALKER,
+        detail: expect.any(String),
+      },
     });
   });
 
   it("fails file-unreadable with the named declaration path and the read failure", () => {
-    const teamClockSources = createClauseAddress("team/CD-17#clock-sources");
-    assert(teamClockSources.outcome === "ok");
-    const teamTimers = createClauseAddress("team/CD-17#timers");
-    assert(teamTimers.outcome === "ok");
-    const teamChecks = createTeamChecks({
-      teamClockSources: teamClockSources.value,
-      teamTimers: teamTimers.value,
-    });
     const roots = everyOk({ entries: [INSTALL, TEAM] as const, resolve: createAbsoluteRoot });
     assert(roots.outcome === "ok");
     const [install, team] = roots.value;
@@ -240,7 +198,7 @@ describe("createEngineBindingsRepository", () => {
       installRoot: install,
     });
 
-    const bindings = repository.read({ checks: teamChecks });
+    const bindings = repository.read({ checks: TEAM_CHECKS });
 
     expect(bindings).toEqual({
       outcome: "failed",

@@ -11,8 +11,12 @@ import type {
   SyntaxApi,
   SyntaxNode,
 } from "../../runner/toolchain/typescript-parse.ts";
+import { findOneTestConstantForm, ONE_TEST_CONSTANT } from "./one-test-constant.ts";
 import { createModuleOriginReader, type ReadModuleOrigin } from "./own-modules.ts";
+import { findPartialMatchForm, PARTIAL_OBJECT_MATCH } from "./partial-match.ts";
 import type piece from "./piece.json";
+import { findTestStepForm, TEST_STEP_FORMS } from "./test-steps.ts";
+import { findValueBuiltTwiceForm, VALUE_BUILT_TWICE } from "./value-built-twice.ts";
 
 type TestBodyFormName = keyof typeof piece.forms;
 
@@ -147,7 +151,7 @@ const CALL_PASSED_TO_EXPECT = createFirstEditionForm(
   },
   "an-assertion-shape",
 );
-const CALL_INSIDE_A_LITERAL_PASSED_TO_EXPECT: TestBodyForm = {
+const CALL_INSIDE_THE_VALUE_PASSED_TO_EXPECT: TestBodyForm = {
   ...CALL_PASSED_TO_EXPECT,
   introducedIn: "4",
 };
@@ -183,6 +187,10 @@ const FORMS_IN_PAGE_ORDER: readonly TestBodyForm[] = [
 export const TEST_BODY_REMEDIES: readonly Remedy[] = [
   ...FORMS_IN_PAGE_ORDER.map((form) => form.remedy),
   PASSED_ON_FUNCTION,
+  ...TEST_STEP_FORMS.map((form) => form.remedy),
+  VALUE_BUILT_TWICE.remedy,
+  PARTIAL_OBJECT_MATCH.remedy,
+  ONE_TEST_CONSTANT.remedy,
 ];
 
 export const TEST_BODY_FORMS: readonly TestBodyFormName[] = TEST_BODY_REMEDIES.map(
@@ -856,36 +864,36 @@ const findExpectedValueForm = (request: BodyRequest): TestBodyForm | undefined =
   return position === "property-value" ? TEMPLATE_IN_A_PROPERTY_VALUE : TEMPLATE_IN_EXPECTED_VALUE;
 };
 
-const mapLiteralToMembers = (request: FormRequest): readonly SyntaxNode[] | undefined => {
+type NestedCall = "a-call" | "none";
+
+const findNestedCall = (request: FormRequest): NestedCall => {
   const { syntaxApi, node } = request;
-  if (syntaxApi.isArrayLiteralExpression(node)) return node.elements;
-  if (!syntaxApi.isObjectLiteralExpression(node)) return undefined;
-  return node.properties.map((property) =>
-    syntaxApi.isPropertyAssignment(property) ? property.initializer : property,
+  if (syntaxApi.isFunctionLike(node))
+    return node.name !== undefined && syntaxApi.isComputedPropertyName(node.name)
+      ? findNestedCall({ syntaxApi, node: node.name })
+      : "none";
+  if (syntaxApi.isCallExpression(node)) return "a-call";
+  const call = syntaxApi.forEachChild(node, (child) =>
+    findNestedCall({ syntaxApi, node: child }) === "a-call" ? child : undefined,
   );
+  return call === undefined ? "none" : "a-call";
 };
 
-type ActedValue = "a-call" | "a-call-inside-a-literal" | "a-value";
+type ActedValue = "a-call" | "a-call-inside-the-value" | "a-value";
 
 const mapActualToActedValue = (request: FormRequest): ActedValue => {
   const { syntaxApi, node } = request;
   if (syntaxApi.isCallExpression(node)) return "a-call";
-  const members = mapLiteralToMembers(request);
-  if (members !== undefined)
-    return members.some(
-      (member) => mapActualToActedValue({ syntaxApi, node: member }) !== "a-value",
-    )
-      ? "a-call-inside-a-literal"
-      : "a-value";
   const inner = syntaxApi.isAwaitExpression(node)
     ? node.expression
     : mapWrapperToExpression({ syntaxApi, node });
-  return inner === undefined ? "a-value" : mapActualToActedValue({ syntaxApi, node: inner });
+  if (inner !== undefined) return mapActualToActedValue({ syntaxApi, node: inner });
+  return findNestedCall(request) === "a-call" ? "a-call-inside-the-value" : "a-value";
 };
 
 const ASSERTED_CALL_FORMS: Readonly<Record<ActedValue, TestBodyForm | undefined>> = {
   "a-call": CALL_PASSED_TO_EXPECT,
-  "a-call-inside-a-literal": CALL_INSIDE_A_LITERAL_PASSED_TO_EXPECT,
+  "a-call-inside-the-value": CALL_INSIDE_THE_VALUE_PASSED_TO_EXPECT,
   "a-value": undefined,
 };
 
@@ -1006,24 +1014,27 @@ export const check: WalkerPiece = {
                 const declarationsOf = sourceValueLookupOf({ syntaxApi, sourceFile });
                 return {
                   readNode: ({ node }) => {
-                    const form = testBodyFormOf({
-                      syntaxApi,
-                      declarationsOf,
-                      readModuleOrigin,
-                      node,
+                    const forms = [
+                      testBodyFormOf({ syntaxApi, declarationsOf, readModuleOrigin, node }),
+                      findTestStepForm({ syntaxApi, node }),
+                      findValueBuiltTwiceForm({ syntaxApi, node }),
+                      findPartialMatchForm({ syntaxApi, node }),
+                      findOneTestConstantForm({ syntaxApi, node }),
+                    ];
+                    forms.forEach((form) => {
+                      if (form === undefined) return;
+                      const binding = bindings.find(
+                        ({ address, forms: boundForms, edition }) =>
+                          boundForms?.[form.remedy.form] === address &&
+                          mapEditionToReach({ edition, introducedIn: form.introducedIn }) ===
+                            "reached",
+                      );
+                      if (binding === undefined) return;
+                      const position = node.getStart(sourceFile);
+                      const anchor = createAnchor({ position });
+                      const snippet = sourceSnippetAt({ source: sourceFile.text, position });
+                      hits.push({ check: binding.address, anchor, snippet, remedy: form.remedy });
                     });
-                    if (form === undefined) return;
-                    const binding = bindings.find(
-                      ({ address, forms, edition }) =>
-                        forms?.[form.remedy.form] === address &&
-                        mapEditionToReach({ edition, introducedIn: form.introducedIn }) ===
-                          "reached",
-                    );
-                    if (binding === undefined) return;
-                    const position = node.getStart(sourceFile);
-                    const anchor = createAnchor({ position });
-                    const snippet = sourceSnippetAt({ source: sourceFile.text, position });
-                    hits.push({ check: binding.address, anchor, snippet, remedy: form.remedy });
                   },
                   readHits: () => hits,
                 };

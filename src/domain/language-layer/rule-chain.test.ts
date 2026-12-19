@@ -155,7 +155,7 @@ const createTeamFixtures = (name: RuleSetName) => {
     recipes: [],
     recordKinds: [],
     symptoms: [TANGLED_FUNCTION, hiddenWrite],
-    clauses: [],
+    reviewOnlyChecks: [],
     checks: [BRANCH_COUNT, fileWrites],
     namedBans: [],
   };

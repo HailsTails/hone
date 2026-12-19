@@ -1,5 +1,4 @@
 import type { ShownPathOf } from "../../application/ports/installation/shown-path-of.ts";
-import type { SymptomCatalogue } from "../../domain/language-layer/symptom-catalogue.ts";
 import type { DebtComparisonIssue } from "../../domain/records/answering/debt-comparison.ts";
 import {
   countFindingsByCheck,
@@ -15,15 +14,16 @@ import { TOOL_IDENTITY } from "../../domain/rule-set/tool-identity.ts";
 import type { VersionTwoReportOutput } from "../../domain/settings/report-output.ts";
 import { mapResolvedBaseToLines } from "./base-lines.ts";
 import {
-  answeredLine,
+  mapAnsweredToLine,
   mapCheckToLine,
   editionLine,
   mapForfeitureToLine,
   mapFindingToLine,
-  heldLine,
+  mapHeldExceptionToLine,
   type NotedContent,
+  type NotedEngines,
   mapCheckToNotRunLine,
-  unrecordedLines,
+  mapExceptionToUnrecordedLine,
 } from "./findings/finding-lines.ts";
 import { misnamedLine } from "./misnamed-lines.ts";
 import { mapNestedRepositoryToLine } from "./nested-repository-lines.ts";
@@ -49,8 +49,8 @@ import { mapSymptomToLine } from "./symptoms/symptom-lines.ts";
 
 export type RunReportRequest = PruneCommand & {
   readonly report: RunReport;
-  readonly catalogue: SymptomCatalogue;
   readonly content: NotedContent;
+  readonly engines: NotedEngines;
   readonly showPage: ShownPathOf;
   readonly projectCommand: string;
   readonly output: VersionTwoReportOutput;
@@ -78,20 +78,22 @@ const SECTION_LINES: Readonly<Record<RunSectionName, SectionLines>> = {
     request.report.findings.map((finding) =>
       mapFindingToLine({
         content: request.content,
+        engines: request.engines,
         finding,
         showPage: request.showPage,
       }),
     ),
   answered: (request) =>
     request.report.answered.map((answered) =>
-      answeredLine({
+      mapAnsweredToLine({
         content: request.content,
+        engines: request.engines,
         answered,
         showPage: request.showPage,
       }),
     ),
   held: (request) =>
-    request.report.held.map((held) => heldLine({ engines: request.content, held })),
+    request.report.held.map((held) => mapHeldExceptionToLine({ engines: request.engines, held })),
   available: (request) => request.report.available.map((check) => mapCheckToLine({ check })),
   stale: (request) =>
     request.report.stale.map((stale) => {
@@ -118,8 +120,8 @@ const SECTION_LINES: Readonly<Record<RunSectionName, SectionLines>> = {
       mapForfeitedToLine({ placed, pruneCommand: request.pruneCommand }),
     ),
   unrecorded: (request) =>
-    request.report.unrecorded.flatMap((exception) =>
-      unrecordedLines({ engines: request.content, exception }),
+    request.report.unrecorded.map((exception) =>
+      mapExceptionToUnrecordedLine({ engines: request.engines, exception }),
     ),
   misnamed: (request) => request.report.misnamed.map((misnamed) => misnamedLine({ misnamed })),
   paid: (request) =>

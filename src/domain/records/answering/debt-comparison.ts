@@ -14,6 +14,7 @@ import type {
   CheckMeasurement,
 } from "../../runner/check-observations.ts";
 import type { Debt, RecordsReading } from "../hone-records/hone-record.ts";
+import { mapPlacedRecordsToDebts } from "../hone-records/placed-debt.ts";
 import {
   type CheckTotal,
   type CountedPlace,
@@ -343,12 +344,8 @@ const listChangedPairs = (
 ];
 
 const compareMeasuredDebt = (request: MeasuredComparing): readonly DebtComparisonIssue[] => {
-  const baseDebts = request.base.placements.flatMap(({ record }) =>
-    record.kind === "debt" ? [record] : [],
-  );
-  const currentDebts = request.records.flatMap(({ record }) =>
-    record.kind === "debt" ? [record] : [],
-  );
+  const baseDebts = mapPlacedRecordsToDebts(request.base.placements).map(({ debt }) => debt);
+  const currentDebts = mapPlacedRecordsToDebts(request.records).map(({ debt }) => debt);
   const basePlaces = baseDebts.flatMap(mapDebtToCountedPlace);
   const counted = new Map(basePlaces.map((pair) => [mapOwnedPairToKey(pair), pair]));
   if (counted.size !== basePlaces.length) return [{ kind: "base-refused" }];

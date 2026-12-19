@@ -1,6 +1,5 @@
 import { assert, describe, expect, it } from "vitest";
 
-import { createRuleContent } from "../../language-layer/rule-content.ts";
 import type { Check, Symptom } from "../../language-layer/symptom-catalogue.ts";
 import { createRepoPath } from "../../repository/repo-path.ts";
 import { TOOL_RULE_SET } from "../../rule-set/clause-address.ts";
@@ -13,8 +12,6 @@ import {
   mapStandingsToHeldDocuments,
   mapStandingsToUnmappedEntries,
 } from "./base-standing-documents.ts";
-
-const NO_CONTENT = { symptoms: [], checks: [], recipes: [], cases: [], namedBans: [] };
 
 const LOOP_KEYWORD: Symptom = {
   ruleSet: TOOL_RULE_SET,
@@ -42,7 +39,6 @@ describe("createBaseEntryStanding", () => {
       name: "loops",
       symptom: { ruleSet: TOOL_RULE_SET, name: "loop-keyword" },
       page: "loop-keyword/loops.md",
-      clause: loops.value,
       engines: [{ name: "walker" }],
       forms: [],
       findingSpecifics: [],
@@ -58,12 +54,9 @@ describe("createBaseEntryStanding", () => {
         entry,
         answer: { reach: "whole-clause" },
       },
-      clauseChecks: new Map([["CD-15#loops", [loopKeywordLoops]]]),
-      content: createRuleContent({
-        catalogues: [
-          { ruleSet: TOOL_RULE_SET, catalogue: { ...NO_CONTENT, symptoms: [LOOP_KEYWORD] } },
-        ],
-      }),
+      clauseChecks: new Map([
+        ["CD-15#loops", [{ ...loopKeywordLoops, heldSymptom: LOOP_KEYWORD }]],
+      ]),
     });
 
     expect(standing).toEqual({
@@ -100,7 +93,6 @@ describe("createBaseEntryStanding", () => {
       name: "script-tags",
       symptom: { ruleSet: ui, name: "inline-script" },
       page: "inline-script/script-tags.md",
-      clause: clientScripts.value,
       engines: [{ name: "walker" }],
       forms: [],
       findingSpecifics: [],
@@ -120,10 +112,9 @@ describe("createBaseEntryStanding", () => {
         entry,
         answer: { reach: "whole-clause" },
       },
-      clauseChecks: new Map([["ui/UI-15#client-scripts", [scriptTags]]]),
-      content: createRuleContent({
-        catalogues: [{ ruleSet: ui, catalogue: { ...NO_CONTENT, symptoms: [inlineScript] } }],
-      }),
+      clauseChecks: new Map([
+        ["ui/UI-15#client-scripts", [{ ...scriptTags, heldSymptom: inlineScript }]],
+      ]),
     });
 
     expect(standing).toEqual({
@@ -164,7 +155,6 @@ describe("createBaseEntryStanding", () => {
         answer: { reach: "whole-clause" },
       },
       clauseChecks: new Map(),
-      content: createRuleContent({ catalogues: [] }),
     });
 
     expect(standing).toEqual({ standing: "not-held-at-base", entry });
@@ -193,7 +183,6 @@ describe("createBaseEntryStanding", () => {
         answer: { reach: "whole-clause" },
       },
       clauseChecks: new Map(),
-      content: createRuleContent({ catalogues: [] }),
     });
 
     expect(standing).toEqual({
@@ -456,7 +445,6 @@ describe("createBaseStandingRecords", () => {
       name: "loops",
       symptom: { ruleSet: TOOL_RULE_SET, name: "loop-keyword" },
       page: "loop-keyword/loops.md",
-      clause: loops.value,
       engines: [{ name: "walker" }],
       forms: [],
       findingSpecifics: [],
@@ -478,12 +466,9 @@ describe("createBaseStandingRecords", () => {
       ],
       unreadable: [],
       carveOuts: [],
-      clauseChecks: new Map([["CD-15#loops", [loopKeywordLoops]]]),
-      content: createRuleContent({
-        catalogues: [
-          { ruleSet: TOOL_RULE_SET, catalogue: { ...NO_CONTENT, symptoms: [LOOP_KEYWORD] } },
-        ],
-      }),
+      clauseChecks: new Map([
+        ["CD-15#loops", [{ ...loopKeywordLoops, heldSymptom: LOOP_KEYWORD }]],
+      ]),
     });
 
     expect(records.documents).toEqual([
@@ -511,7 +496,6 @@ describe("createBaseStandingRecords", () => {
       name: "loops",
       symptom: { ruleSet: TOOL_RULE_SET, name: "loop-keyword" },
       page: "loop-keyword/loops.md",
-      clause: loops.value,
       engines: [{ name: "walker" }],
       forms: [],
       findingSpecifics: [],
@@ -532,8 +516,9 @@ describe("createBaseStandingRecords", () => {
           entry: { kind: "file-carve-out" },
         },
       ],
-      clauseChecks: new Map([["CD-15#loops", [loopKeywordLoops]]]),
-      content: createRuleContent({ catalogues: [] }),
+      clauseChecks: new Map([
+        ["CD-15#loops", [{ ...loopKeywordLoops, heldSymptom: LOOP_KEYWORD }]],
+      ]),
     });
 
     expect(records.documents).toEqual([held]);
@@ -568,7 +553,6 @@ describe("createBaseStandingRecords", () => {
       unreadable: ["unreadable"],
       carveOuts: [{ carveOut: "unreadable", entry: { kind: "file-carve-out" } }],
       clauseChecks: new Map(),
-      content: createRuleContent({ catalogues: [] }),
     });
 
     expect(records).toEqual({

@@ -2,9 +2,7 @@ import type { ShownPathOf } from "../../../application/ports/installation/shown-
 import {
   type CheckSite,
   checkSiteText,
-  locateRenderedFinding,
-  locateNativeException,
-  locateNativeSites,
+  locateCheckSite,
 } from "../../../domain/finding/check-site.ts";
 import type { AttributedCheckException, CheckFinding } from "../../../domain/finding/governance.ts";
 import { qualifiedCheckAddressOf } from "../../../domain/language-layer/check-address.ts";
@@ -27,6 +25,7 @@ import type {
   AnsweredFinding,
   HeldException,
 } from "../../../domain/records/answering/answering.ts";
+import { mapPlacedRecordsToDebtHolding } from "../../../domain/records/hone-records/placed-debt.ts";
 import type {
   CheckEdition,
   CheckForfeiture,
@@ -53,8 +52,9 @@ const locatedText = (request: {
 
 type NotedCheck = HeldCheck<"ruleSet" | "name" | "sourceFile" | "mayIndicate" | "correctUses">;
 
-export type NotedContent = Pick<RuleContent, "examplesOfForm" | "recipe" | "symptom"> &
-  CheckEngines<NotedCheck>;
+export type NotedContent = Pick<RuleContent, "examplesOfForm" | "recipe" | "symptom">;
+
+export type NotedEngines = Pick<CheckEngines<NotedCheck>, "checkOnEngine">;
 
 const mapCorrectUseToText = (request: { readonly use: CorrectUse }): string => {
   const { kind, situation, at } = request.use;
@@ -124,24 +124,27 @@ export const mapFindingToLine = (request: {
   readonly finding: CheckFinding;
   readonly showPage: ShownPathOf;
   readonly content: NotedContent;
+  readonly engines: NotedEngines;
 }): string => {
-  const { check, site } = locateRenderedFinding({
-    finding: request.finding,
-    engines: request.content,
+  const { check, site } = locateCheckSite({
+    observation: request.finding,
+    engines: request.engines,
   });
   return `${locatedText({ site, finding: request.finding })}${mapCheckToSymptomNote({ ...request, check })}${fixNote({ ...request, check })}`;
 };
 
-export const answeredLine = (request: {
+export const mapAnsweredToLine = (request: {
   readonly answered: AnsweredFinding;
   readonly content: NotedContent;
+  readonly engines: NotedEngines;
   readonly showPage: ShownPathOf;
 }): string => {
   const { finding, by } = request.answered;
-  const { check, site } = locateRenderedFinding({ finding, engines: request.content });
-  const owedFix = by.some((placed) => placed.record.kind === "debt")
-    ? fixNote({ ...request, check, finding })
-    : "";
+  const { check, site } = locateCheckSite({ observation: finding, engines: request.engines });
+  const owedFix =
+    mapPlacedRecordsToDebtHolding(by) === "holds-debt"
+      ? fixNote({ ...request, check, finding })
+      : "";
   return `${locatedText({ site, finding })}${owedFix}${referencesText({ lead: "answered by", records: by })}`;
 };
 
@@ -206,18 +209,19 @@ const unrecordedDetail = (request: { readonly exception: AttributedCheckExceptio
   }
 };
 
-export const unrecordedLines = (request: {
-  readonly engines: CheckEngines;
+export const mapExceptionToUnrecordedLine = (request: {
+  readonly engines: Pick<CheckEngines, "checkOnEngine">;
   readonly exception: AttributedCheckException;
-}): readonly string[] =>
-  locateNativeSites(request).map(
-    (site) => `${checkSiteText({ site })} ${request.exception.kind} ${unrecordedDetail(request)}`,
-  );
+}): string => {
+  const { site } = locateCheckSite({ engines: request.engines, observation: request.exception });
+  return `${checkSiteText({ site })} ${request.exception.kind} ${unrecordedDetail(request)}`;
+};
 
-export const heldLine = (request: {
-  readonly engines: CheckEngines;
+export const mapHeldExceptionToLine = (request: {
+  readonly engines: Pick<CheckEngines, "checkOnEngine">;
   readonly held: HeldException;
 }): string => {
   const { exception, by } = request.held;
-  return `${checkSiteText({ site: locateNativeException({ engines: request.engines, exception }) })} ${exception.kind} ${inlineDisableDetail({ exception })}${referencesText({ lead: "held by", records: by })}`;
+  const { site } = locateCheckSite({ engines: request.engines, observation: exception });
+  return `${checkSiteText({ site })} ${exception.kind} ${inlineDisableDetail({ exception })}${referencesText({ lead: "held by", records: by })}`;
 };

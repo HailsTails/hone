@@ -31,7 +31,7 @@ import {
   type NamedVersionOnePassRequest,
 } from "./named-version-one-engine-pass.ts";
 import type { VersionOneCheckInput } from "./version-one-check-input.ts";
-import { versionOneNamesOf } from "./version-one-observations.ts";
+import { createVersionOneNames } from "./version-one-observations.ts";
 import { versionOneProofReportOf } from "./version-one-proof-report.ts";
 
 type BeforeInput = Pick<
@@ -103,7 +103,7 @@ const createCheckedProjection = async (
       }),
     );
   }
-  const names = versionOneNamesOf({
+  const names = createVersionOneNames({
     selected: request.ready.selected.selection.selected,
     catalogues: request.catalogues,
   });

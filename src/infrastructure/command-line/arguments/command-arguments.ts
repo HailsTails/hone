@@ -42,6 +42,7 @@ import {
   type ValueOptionName,
   VERSION_FLAG,
 } from "./command-line.ts";
+import { CURRENT_FOLDER } from "./repo-argument.ts";
 
 export type Invocation =
   | { readonly kind: "run"; readonly subcommand: Subcommand; readonly arguments: readonly string[] }
@@ -208,6 +209,11 @@ const singleValue = (request: {
   readonly values: OptionValues;
 }): string | undefined => request.values.get(request.option.name)?.[0];
 
+const readRepoValue = (request: {
+  readonly option: ValueOption;
+  readonly values: OptionValues;
+}): string => singleValue(request) ?? CURRENT_FOLDER;
+
 const requiredValue = (request: {
   readonly subcommand: Subcommand;
   readonly option: ValueOption;
@@ -267,10 +273,7 @@ const mapWordsToCheckArguments = <Output extends string>(request: {
   readonly values: OptionValues;
   readonly reportOutputs: readonly Output[];
 }): Result<ParsedCheckArguments<Output>, LoadFailure> => {
-  const repo = requiredValue({ subcommand: "check", values: request.values, option: REPO_OPTION });
-  if (repo.outcome === "failed") {
-    return repo;
-  }
+  const repo = readRepoValue({ values: request.values, option: REPO_OPTION });
   const reportOutput = chosenValue({
     option: REPORT_OUTPUT_OPTION,
     choices: request.reportOutputs,
@@ -297,7 +300,7 @@ const mapWordsToCheckArguments = <Output extends string>(request: {
       ? {
           outcome: "ok",
           value: {
-            repo: repo.value,
+            repo,
             baseRevision: undefined,
             target: base.value.target,
             prePushRemote,
@@ -316,7 +319,7 @@ const mapWordsToCheckArguments = <Output extends string>(request: {
   return {
     outcome: "ok",
     value: {
-      repo: repo.value,
+      repo,
       ...base.value,
       reportOutput: reportOutput.value,
       forfeiture: forfeiture.value,
@@ -337,14 +340,7 @@ export const parseCheckArguments = <Output extends string>(request: {
 const mapWordsToPruneDebtArguments = (request: {
   readonly values: OptionValues;
 }): Result<PruneDebtArguments, LoadFailure> => {
-  const repo = requiredValue({
-    subcommand: "prune-debt",
-    values: request.values,
-    option: REPO_OPTION,
-  });
-  if (repo.outcome === "failed") {
-    return repo;
-  }
+  const repo = readRepoValue({ values: request.values, option: REPO_OPTION });
   const forfeiture = chosenValue({
     option: FORFEITURE_OPTION,
     choices: FORFEITURE_ASSESSMENTS,
@@ -356,7 +352,7 @@ const mapWordsToPruneDebtArguments = (request: {
   const base = mapOptionValuesToBaseOptions(request);
   return base.outcome === "failed"
     ? base
-    : { outcome: "ok", value: { repo: repo.value, ...base.value, forfeiture: forfeiture.value } };
+    : { outcome: "ok", value: { repo, ...base.value, forfeiture: forfeiture.value } };
 };
 
 export const parsePruneDebtArguments = (request: {
@@ -375,8 +371,8 @@ export const parseProjectArguments = (request: {
   if (values.outcome === "failed") {
     return values;
   }
-  const repo = requiredValue({ subcommand: "project", values: values.value, option: REPO_OPTION });
-  return repo.outcome === "failed" ? repo : { outcome: "ok", value: { repo: repo.value } };
+  const repo = readRepoValue({ values: values.value, option: REPO_OPTION });
+  return { outcome: "ok", value: { repo } };
 };
 
 export const parseSplitRecordsArguments = (request: {
@@ -386,12 +382,8 @@ export const parseSplitRecordsArguments = (request: {
   if (values.outcome === "failed") {
     return values;
   }
-  const repo = requiredValue({
-    subcommand: "split-records",
-    values: values.value,
-    option: VERSION_ONE_REPO_OPTION,
-  });
-  return repo.outcome === "failed" ? repo : { outcome: "ok", value: { repo: repo.value } };
+  const repo = readRepoValue({ values: values.value, option: VERSION_ONE_REPO_OPTION });
+  return { outcome: "ok", value: { repo } };
 };
 
 export const parseUpgradeArguments = (request: {
@@ -401,12 +393,8 @@ export const parseUpgradeArguments = (request: {
   if (values.outcome === "failed") {
     return values;
   }
-  const repo = requiredValue({
-    subcommand: "upgrade",
-    values: values.value,
-    option: VERSION_ONE_REPO_OPTION,
-  });
-  return repo.outcome === "failed" ? repo : { outcome: "ok", value: { repo: repo.value } };
+  const repo = readRepoValue({ values: values.value, option: VERSION_ONE_REPO_OPTION });
+  return { outcome: "ok", value: { repo } };
 };
 
 export const parseAuthoriseArguments = (request: {
@@ -416,21 +404,15 @@ export const parseAuthoriseArguments = (request: {
   if (given.outcome === "failed") {
     return given;
   }
-  const repo = requiredValue({
-    subcommand: "authorise",
-    values: given.value.values,
-    option: REPO_OPTION,
-  });
-  return repo.outcome === "failed"
-    ? repo
-    : {
-        outcome: "ok",
-        value: {
-          repo: repo.value,
-          values: given.value.values,
-          intent: given.value.switches.has(REPOINT_OPTION.name) ? "repoint" : "add",
-        },
-      };
+  const repo = readRepoValue({ values: given.value.values, option: REPO_OPTION });
+  return {
+    outcome: "ok",
+    value: {
+      repo,
+      values: given.value.values,
+      intent: given.value.switches.has(REPOINT_OPTION.name) ? "repoint" : "add",
+    },
+  };
 };
 
 export const parseExplainArguments = (request: {
@@ -441,17 +423,14 @@ export const parseExplainArguments = (request: {
     return given;
   }
   const { values, switches } = given.value;
-  const repo = requiredValue({ subcommand: "explain", values, option: REPO_OPTION });
-  if (repo.outcome === "failed") {
-    return repo;
-  }
+  const repo = readRepoValue({ values, option: REPO_OPTION });
   const name = requiredValue({ subcommand: "explain", values, option: NAME_OPTION });
   return name.outcome === "failed"
     ? name
     : {
         outcome: "ok",
         value: {
-          repo: repo.value,
+          repo,
           name: name.value,
           printed: switches.has(JSON_OPTION.name) ? "json" : "lines",
         },
@@ -480,14 +459,7 @@ const leavePaths = (request: {
 const mapWordsToRecordDebtArguments = (request: {
   readonly values: OptionValues;
 }): Result<RecordDebtArguments, LoadFailure> => {
-  const repo = requiredValue({
-    subcommand: "record-debt",
-    values: request.values,
-    option: REPO_OPTION,
-  });
-  if (repo.outcome === "failed") {
-    return repo;
-  }
+  const repo = readRepoValue({ values: request.values, option: REPO_OPTION });
   const base = mapOptionValuesToBaseOptions(request);
   if (base.outcome === "failed") {
     return base;
@@ -495,7 +467,7 @@ const mapWordsToRecordDebtArguments = (request: {
   const leave = leavePaths(request);
   return leave.outcome === "failed"
     ? leave
-    : { outcome: "ok", value: { repo: repo.value, ...base.value, leave: leave.value } };
+    : { outcome: "ok", value: { repo, ...base.value, leave: leave.value } };
 };
 
 export const parseRecordDebtArguments = (request: {

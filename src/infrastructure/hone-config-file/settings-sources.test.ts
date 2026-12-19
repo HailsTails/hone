@@ -323,7 +323,7 @@ describe("createSettingsSources", () => {
         catalogue: {
           cases: [],
           checks: [],
-          clauses: [],
+          reviewOnlyChecks: [],
           namedBans: [],
           principles: [],
           recipes: [],
@@ -363,7 +363,7 @@ describe("createSettingsSources", () => {
         catalogue: {
           cases: [],
           checks: [],
-          clauses: [],
+          reviewOnlyChecks: [],
           namedBans: [],
           principles: [],
           recipes: [],

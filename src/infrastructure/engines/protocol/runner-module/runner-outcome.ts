@@ -36,11 +36,13 @@ export const loadRunnerModule = async <Module>(request: {
   readonly runnerModuleOf: RunnerModuleOf;
   readonly location: RunnerLocation;
   readonly schema: z.ZodType<Module>;
-}): Promise<Result<Module, RunnerInvalid>> => {
+}): Promise<Result<Module, RunnerInvalid | RunnerFailed>> => {
   const { mechanism } = request.location;
   const loaded = await request.runnerModuleOf(request.location);
   if (loaded.outcome === "failed") {
-    return createRunnerInvalid({ mechanism, detail: loaded.error.detail });
+    return loaded.error.kind === "module-unloadable"
+      ? createRunnerInvalid({ mechanism, detail: loaded.error.detail })
+      : createRunnerFailed({ mechanism, failure: loaded.error });
   }
   const parsed = request.schema.safeParse(loaded.value);
   return parsed.success

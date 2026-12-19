@@ -4,9 +4,9 @@ import { mapToolCatalogueToEngineChecks } from "../../src/application/run/engine
 import { absolutePathSchema } from "../../src/infrastructure/content-files/absolute-path.ts";
 import { createBoundCatalogueOf } from "../../src/infrastructure/content-files/symptom-catalogues/bound-catalogue.ts";
 import { honePluginAt } from "../../src/infrastructure/engines/eslint/runner/hone-plugin/hone-plugin.ts";
+import { loadInstalledEslintBoundary } from "../../src/infrastructure/engines/eslint/runner/toolchain/eslint-boundary-load.ts";
 import {
   defaultEslintToolchainModules,
-  installedEslintBoundary,
   readInstalledReusedRules,
 } from "../../src/infrastructure/engines/eslint/runner/toolchain/eslint-toolchain.ts";
 import { createDefaultDirectoryPort } from "../../src/infrastructure/node/file-system/file-system-port.ts";
@@ -31,7 +31,7 @@ describe("honePluginAt, over this repository's catalogue and pieces", () => {
       installRoot: REPOSITORY_ROOT,
     });
     assert(checks.outcome === "ok", "this repository's catalogue reads into checks");
-    const boundary = await installedEslintBoundary();
+    const boundary = await loadInstalledEslintBoundary();
     assert(boundary.outcome === "ok", "the installed ESLint has a boundary");
 
     const plugin = await honePluginAt({

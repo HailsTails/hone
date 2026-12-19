@@ -1,6 +1,7 @@
 import { z } from "zod";
 
 import type { FileTextPort } from "../../application/ports/file-system/file-text-port.ts";
+import type { PathPort } from "../../application/ports/host/path-port.ts";
 import type { AnchorKind } from "../../domain/finding/anchor.ts";
 import { CATALOGUE_NAME } from "../../domain/language-layer/catalogue-name.ts";
 import {
@@ -180,7 +181,7 @@ const listOtherClauses = (request: {
     );
 
 const readNamesText = (request: {
-  readonly fileText: FileTextPort;
+  readonly fileText: Pick<FileTextPort, "exists" | "read">;
   readonly path: string;
 }): Result<VersionOneNames, VersionTwoLoadFailure> => {
   const document = readVersionOneJson(request);
@@ -197,7 +198,7 @@ const readNamesText = (request: {
 };
 
 export const readVersionOneNames = (request: {
-  readonly fileText: FileTextPort;
+  readonly fileText: Pick<FileTextPort, "exists" | "read">;
   readonly path: string;
   readonly ruleSet: RuleSetIdentity;
 }): Result<VersionOneNames, VersionTwoLoadFailure> => {
@@ -221,4 +222,19 @@ export const readVersionOneNames = (request: {
         },
       }
     : names;
+};
+
+export const readRuleSetVersionOneNames = (request: {
+  readonly fileText: Pick<FileTextPort, "exists" | "read">;
+  readonly path: Pick<PathPort, "join">;
+  readonly ruleSetRoot: string;
+  readonly installRoot: string;
+  readonly ruleSet: RuleSetIdentity;
+}): Result<VersionOneNames, VersionTwoLoadFailure> => {
+  const path = request.path.join({
+    segments: [request.ruleSetRoot, ...locateVersionOneNames(request)],
+  });
+  return request.fileText.exists({ path }) === "present"
+    ? readVersionOneNames({ fileText: request.fileText, path, ruleSet: request.ruleSet })
+    : { outcome: "ok", value: NO_VERSION_ONE_NAMES };
 };

@@ -1,0 +1,12 @@
+# test-body
+
+A partial object matcher in a test file. See the other [test-body checks](../../../README.md#checks-the-test-body-checks).
+
+## Flags
+
+### A partial object match
+A call to `toMatchObject` or `expect.objectContaining` on an `expect` chain, including one passed to another matcher such as `toHaveBeenCalledWith(expect.objectContaining(…))`, and a negated one: `not.toMatchObject` or `expect.not.objectContaining`. For a negated match, assert the whole expected value when it is known, or the forbidden property directly. Edition 1.
+
+## Margin
+
+- Not flagged: `toEqual`, `toStrictEqual` and the other whole-value matchers; `expect.arrayContaining` and `expect.stringContaining`, which this check leaves alone.

@@ -55,3 +55,101 @@ notify(send);
 
 expect(sent).toHaveBeenCalledWith("ready");
 ```
+
+### An act straight above its assertion
+```ts
+declare const createTotal: (order: { readonly lines: readonly number[] }) => number;
+it("totals the order", () => {
+  const order = { lines: [2, 3] };
+
+  const total = createTotal(order);
+  expect(total).toBe(5);
+});
+```
+
+Put a blank line before the first assertion:
+
+```ts
+declare const createTotal: (order: { readonly lines: readonly number[] }) => number;
+it("totals the order", () => {
+  const order = { lines: [2, 3] };
+
+  const total = createTotal(order);
+
+  expect(total).toBe(5);
+});
+```
+
+### Arrange and act in one paragraph
+```ts
+declare const createTotal: (order: { readonly lines: readonly number[] }) => number;
+it("totals the order", () => {
+  const order = { lines: [2, 3] };
+  const total = createTotal(order);
+
+  expect(total).toBe(5);
+});
+```
+
+Put a blank line between the input and the act:
+
+```ts
+declare const createTotal: (order: { readonly lines: readonly number[] }) => number;
+it("totals the order", () => {
+  const order = { lines: [2, 3] };
+
+  const total = createTotal(order);
+
+  expect(total).toBe(5);
+});
+```
+
+### A step after the first assertion
+```ts
+declare const createTotal: (order: { readonly lines: readonly number[] }) => number;
+it("totals each order", () => {
+  const first = createTotal({ lines: [2, 3] });
+
+  expect(first).toBe(5);
+  const second = createTotal({ lines: [1] });
+  expect(second).toBe(1);
+});
+```
+
+Bind every result before the first assertion:
+
+```ts
+declare const createTotal: (order: { readonly lines: readonly number[] }) => number;
+it("totals each order", () => {
+  const first = createTotal({ lines: [2, 3] });
+  const second = createTotal({ lines: [1] });
+
+  expect(first).toBe(5);
+  expect(second).toBe(1);
+});
+```
+
+### A call repeated with the same arguments
+```ts
+declare const createPath: (text: string) => string;
+declare const join: (first: string, second: string) => string;
+it("joins a path to itself", () => {
+  const joined = join(createPath("src/a.ts"), createPath("src/a.ts"));
+
+  expect(joined).toBe("src/a.tssrc/a.ts");
+});
+```
+
+Build the input once, bind it to a name and pass that name:
+
+```ts
+declare const createPath: (text: string) => string;
+declare const join: (first: string, second: string) => string;
+it("joins a path to itself", () => {
+  const path = createPath("src/a.ts");
+
+  const joined = join(path, path);
+
+  expect(joined).toBe("src/a.tssrc/a.ts");
+});
+```

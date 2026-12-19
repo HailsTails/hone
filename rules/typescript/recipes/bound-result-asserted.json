@@ -36,6 +36,42 @@
           "form": "a-call-passed-to-expect"
         }
       ]
+    },
+    {
+      "anchor": "an-act-straight-above-its-assertion",
+      "answers": [
+        {
+          "check": "test-steps-run-together#test-body",
+          "form": "an-assertion-straight-after-a-step"
+        }
+      ]
+    },
+    {
+      "anchor": "arrange-and-act-in-one-paragraph",
+      "answers": [
+        {
+          "check": "test-steps-run-together#test-body",
+          "form": "arrange-and-act-in-one-paragraph"
+        }
+      ]
+    },
+    {
+      "anchor": "a-step-after-the-first-assertion",
+      "answers": [
+        {
+          "check": "test-steps-run-together#test-body",
+          "form": "a-step-after-the-first-assertion"
+        }
+      ]
+    },
+    {
+      "anchor": "a-call-repeated-with-the-same-arguments",
+      "answers": [
+        {
+          "check": "value-built-twice#test-body",
+          "form": "a-call-repeated-with-the-same-arguments"
+        }
+      ]
     }
   ]
 }

@@ -6,7 +6,6 @@ import { createFindingCounts } from "../records/answering/finding-counts.ts";
 import type { PlacedRecord } from "../records/hone-records/hone-record.ts";
 import { createRepoPath } from "../repository/repo-path.ts";
 import { TOOL_RULE_SET } from "../rule-set/clause-address.ts";
-import { createClauseAddress } from "../rule-set/create-clause-address.ts";
 import { createRuleSetName } from "../rule-set/create-rule-set-name.ts";
 import {
   countFindingsByCheck,
@@ -266,13 +265,10 @@ describe("runVerdictOf", () => {
   });
 
   it("passes a run whose only entries are checks available to list, since an offer never fails a run", () => {
-    const clause = createClauseAddress("CD-2#cast-expressions");
-    assert(clause.outcome === "ok");
     const castExpressions: Check = {
       name: "cast-expressions",
       symptom: CLAIMED_TYPE,
       page: "claimed-type/cast-expressions.md",
-      clause: clause.value,
       engines: [{ name: "eslint" }],
       forms: [],
       findingSpecifics: [],

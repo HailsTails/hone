@@ -1,5 +1,6 @@
 import { assert, describe, expect, it, vi } from "vitest";
 
+import { createRuleContent } from "../../domain/language-layer/rule-content.ts";
 import type {
   SymptomAddress,
   SymptomCatalogue,
@@ -26,10 +27,14 @@ const CATALOGUE: SymptomCatalogue = {
   recipes: [],
   recordKinds: [],
   symptoms: [],
-  clauses: [],
+  reviewOnlyChecks: [],
   checks: [],
   namedBans: [],
 };
+
+const CONTENT = createRuleContent({
+  catalogues: [{ ruleSet: TOOL_RULE_SET, catalogue: CATALOGUE }],
+});
 
 const FILE = "hone-records/authorised-locations/claimed-type.json";
 
@@ -162,7 +167,7 @@ describe("hone authorise --repoint over a held location", () => {
       recordsEditor,
       request,
       documents: [heldDocument],
-      catalogue: CATALOGUE,
+      content: CONTENT,
     });
 
     expect(repointing).toEqual({
@@ -208,7 +213,7 @@ describe("hone authorise --repoint over a held location", () => {
       recordsEditor,
       request,
       documents: [heldDocument],
-      catalogue: CATALOGUE,
+      content: CONTENT,
     });
 
     expect(recordsEditor.replaceRecord).toHaveBeenCalledWith({
@@ -279,7 +284,7 @@ describe("hone authorise --repoint over a held location", () => {
       recordsEditor,
       request: { ...request, rootEvidence: WHY_CHAIN.rootEvidence, owner: "capture 02b0c532" },
       documents: [heldDocument],
-      catalogue: CATALOGUE,
+      content: CONTENT,
     });
 
     expect(repointing).toEqual({
@@ -311,7 +316,7 @@ describe("hone authorise --repoint over a held location", () => {
       recordsEditor,
       request: { ...request, rootEvidence: WHY_CHAIN.rootEvidence },
       documents: [heldDocument],
-      catalogue: CATALOGUE,
+      content: CONTENT,
     });
 
     expect(repointing).toEqual({
@@ -342,7 +347,7 @@ describe("hone authorise --repoint over a held location", () => {
       recordsEditor,
       request,
       documents: [heldDocument],
-      catalogue: CATALOGUE,
+      content: CONTENT,
     });
 
     expect(repointing).toEqual({ outcome: "ok", value: { judged: "not-held" } });
@@ -380,7 +385,7 @@ describe("hone authorise --repoint over a held location", () => {
       recordsEditor,
       request,
       documents: [heldDocument],
-      catalogue: CATALOGUE,
+      content: CONTENT,
     });
 
     expect(repointing).toEqual({
@@ -430,7 +435,7 @@ describe("hone authorise --repoint over a held location", () => {
       recordsEditor,
       request,
       documents: [heldDocument],
-      catalogue: CATALOGUE,
+      content: CONTENT,
     });
 
     expect(repointing).toEqual({
@@ -470,7 +475,7 @@ describe("hone authorise --repoint over a held location", () => {
       recordsEditor,
       request,
       documents: [heldDocument],
-      catalogue: CATALOGUE,
+      content: CONTENT,
     });
 
     expect(repointing).toEqual({ outcome: "ok", value: { judged: "not-held" } });

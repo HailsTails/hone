@@ -1,0 +1,19 @@
+{
+  "group": "Tests",
+  "seen": "A test whose arrange, act and assertion run on with no blank line between them, or with a step after its first assertion.",
+  "mayIndicate": [
+    {
+      "case": "states-what-the-unit-gives-back-for-one-case-or-several",
+      "points": [
+        {
+          "rule": "arrange-act-assert-apart"
+        }
+      ]
+    }
+  ],
+  "breachUsuallySits": "in the test",
+  "seenBy": ["syntax"],
+  "reports": "seen",
+  "recipes": ["bound-result-asserted"],
+  "correctUses": []
+}
