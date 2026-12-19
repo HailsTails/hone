@@ -1,5 +1,6 @@
 import { mapEditionToReach } from "../../../../../domain/rule-set/edition-reach.ts";
 import type { WrittenEdition } from "../../../../../domain/rule-set/edition-types.ts";
+import { createModuleOriginReader, type ReadModuleOrigin } from "../../runner/own-modules.ts";
 import { sourceValueLookupOf } from "../../runner/pieces/source-bindings.ts";
 import { sourceSnippetAt } from "../../runner/pieces/source-snippet.ts";
 import { findSatisfiesOperand } from "../../runner/pieces/syntax-satisfies.ts";
@@ -12,7 +13,6 @@ import type {
   SyntaxNode,
 } from "../../runner/toolchain/typescript-parse.ts";
 import { findOneTestConstantForm, ONE_TEST_CONSTANT } from "./one-test-constant.ts";
-import { createModuleOriginReader, type ReadModuleOrigin } from "./own-modules.ts";
 import { findPartialMatchForm, PARTIAL_OBJECT_MATCH } from "./partial-match.ts";
 import type piece from "./piece.json";
 import { findTestStepForm, TEST_STEP_FORMS } from "./test-steps.ts";
