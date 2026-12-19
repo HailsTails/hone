@@ -3,16 +3,14 @@ import type {
   RecordsFolderRequest,
   RecordsSourceOf,
 } from "../../application/ports/records/records-source-of.ts";
-import type { SymptomCatalogue } from "../../domain/language-layer/symptom-catalogue.ts";
 import type { RecordsAtRevision } from "../../domain/records/hone-records/hone-record.ts";
 import type { RecordsFolderFailure } from "../../domain/records/records-folder-failure.ts";
 import { createBaseStandingRecords } from "../../domain/records/upgrade/base-standing-documents.ts";
 import type { BaseSelection } from "../../domain/records/upgrade/confined-at-base.ts";
 import type { RecordInput } from "../../domain/records/upgrade/records-mapping.ts";
 import {
-  createVersionOneContent,
+  createHeldVersionOneContent,
   type HeldVersionOneContent,
-  type UpgradeCatalogue,
   type VersionOneClause,
 } from "../../domain/records/upgrade/version-one-clauses.ts";
 import type { VersionTwoLoadFailure } from "../../domain/report/load-failure.ts";
@@ -69,7 +67,7 @@ const createLocationEntry = (request: { readonly base: BaseEntry }): LocationEnt
 
 type ToolFolder = Pick<
   RecordsFolderRequest,
-  "fileText" | "path" | "repoRoot" | "installRoot" | "catalogue"
+  "fileText" | "path" | "repoRoot" | "installRoot" | "content"
 >;
 
 type BaseVersionOne = Pick<HeldVersionOneContent<"correctUses">, "clauseChecks">;
@@ -77,18 +75,6 @@ type BaseVersionOne = Pick<HeldVersionOneContent<"correctUses">, "clauseChecks">
 const NO_VERSION_ONE: BaseVersionOne = { clauseChecks: createClauseIndex({ entries: [] }) };
 
 const NO_CLAUSES: ClauseIndex<VersionOneClause> = createMemberClauseIndex({ members: [] });
-
-const HELD_BY_THE_FOLDER_CATALOGUE: SymptomCatalogue = {
-  principles: [],
-  rules: [],
-  cases: [],
-  recipes: [],
-  recordKinds: [],
-  symptoms: [],
-  reviewOnlyChecks: [],
-  checks: [],
-  namedBans: [],
-};
 
 const listSelectedRuleSets = (request: {
   readonly selection: BaseSelection;
@@ -109,21 +95,13 @@ const readRuleSetClauses = (request: {
     : readVersionOneClauses({ ...folder, ruleSetRoot: root.value, ruleSet });
 };
 
-const readTeamCatalogues = (request: {
+const readTeamClauses = (request: {
   readonly folder: ToolFolder;
   readonly selection: BaseSelection;
-}): readonly UpgradeCatalogue[] =>
+}): readonly ClauseIndex<VersionOneClause>[] =>
   listSelectedRuleSets(request).flatMap((ruleSet) => {
     const clauses = readRuleSetClauses({ folder: request.folder, ruleSet });
-    return clauses.outcome === "ok"
-      ? [
-          {
-            ruleSet: { name: ruleSet.name },
-            catalogue: HELD_BY_THE_FOLDER_CATALOGUE,
-            versionOneClauses: clauses.value,
-          },
-        ]
-      : [];
+    return clauses.outcome === "ok" ? [clauses.value] : [];
   });
 
 const readVersionOne = (request: {
@@ -136,14 +114,11 @@ const readVersionOne = (request: {
     ruleSetRoot: folder.installRoot,
     ruleSet: TOOL_RULE_SET,
   });
-  const { held } = createVersionOneContent({
-    catalogues: [
-      {
-        ruleSet: TOOL_RULE_SET,
-        catalogue: folder.catalogue,
-        versionOneClauses: toolClauses.outcome === "ok" ? toolClauses.value : NO_CLAUSES,
-      },
-      ...readTeamCatalogues(request),
+  const held = createHeldVersionOneContent({
+    content: folder.content,
+    versionOneClauses: [
+      toolClauses.outcome === "ok" ? toolClauses.value : NO_CLAUSES,
+      ...readTeamClauses(request),
     ],
   });
   return held.outcome === "ok" ? held.value : NO_VERSION_ONE;

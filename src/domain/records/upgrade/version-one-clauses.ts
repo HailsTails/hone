@@ -1,6 +1,6 @@
 import type { Finding } from "../../finding/governance.ts";
 import {
-  createCheckAccessor,
+  createHeldCheckContent,
   createRuleContent,
   type HeldCheck,
   mapChecksToHeldChecks,
@@ -8,6 +8,7 @@ import {
   type SymptomUnheld,
 } from "../../language-layer/rule-content.ts";
 import type {
+  Check,
   CheckAddress,
   CheckContent,
   Symptom,
@@ -69,32 +70,36 @@ const createClauseChecks = <Each extends CheckContent>(request: {
       ]),
   });
 
+export const createHeldVersionOneContent = (request: {
+  readonly content: Pick<RuleContent<keyof Symptom, Check>, "symptom" | "catalogue">;
+  readonly versionOneClauses: readonly ClauseIndex<VersionOneClause>[];
+}): Result<HeldVersionOneContent, SymptomUnheld> => {
+  const { content, versionOneClauses } = request;
+  const held = mapChecksToHeldChecks({ content, checks: content.catalogue.checks });
+  return held.outcome === "failed"
+    ? held
+    : {
+        outcome: "ok",
+        value: {
+          checks: held.value,
+          clauseChecks: createClauseChecks({
+            versionOneClauses,
+            content: createHeldCheckContent({ checks: held.value }),
+          }),
+        },
+      };
+};
+
 export const createVersionOneContent = (request: {
   readonly catalogues: readonly UpgradeCatalogue[];
 }): VersionOneContent => {
   const { catalogues } = request;
   const content = createRuleContent({ catalogues });
   const versionOneClauses = catalogues.map((catalogue) => catalogue.versionOneClauses);
-  const held = mapChecksToHeldChecks({
-    content,
-    checks: catalogues.flatMap(({ catalogue }) => catalogue.checks),
-  });
   return {
     catalogues,
     clauseChecks: createClauseChecks({ versionOneClauses, content }),
-    held:
-      held.outcome === "failed"
-        ? held
-        : {
-            outcome: "ok",
-            value: {
-              checks: held.value,
-              clauseChecks: createClauseChecks({
-                versionOneClauses,
-                content: { check: createCheckAccessor({ checks: held.value }) },
-              }),
-            },
-          },
+    held: createHeldVersionOneContent({ content, versionOneClauses }),
   };
 };
 

@@ -1,4 +1,5 @@
-import type { SymptomCatalogue } from "../../../domain/language-layer/symptom-catalogue.ts";
+import type { RuleContent } from "../../../domain/language-layer/rule-content.ts";
+import type { Check, Symptom } from "../../../domain/language-layer/symptom-catalogue.ts";
 import type { AbsolutePath } from "../../../domain/repository/absolute-path-types.ts";
 import type { DirectoryPort } from "../file-system/directory-port.ts";
 import type { FileTextPort } from "../file-system/file-text-port.ts";
@@ -16,10 +17,12 @@ export type RecordsFolderPorts = {
   readonly path: Pick<PathPort, "join" | "resolve">;
 };
 
+export type RecordsFolderContent = Pick<RuleContent<keyof Symptom, Check>, "symptom" | "catalogue">;
+
 export type RecordsFolderRequest = RecordsFolderPorts & {
   readonly repoRoot: AbsolutePath;
   readonly installRoot: AbsolutePath;
-  readonly catalogue: SymptomCatalogue;
+  readonly content: RecordsFolderContent;
 };
 
 export type RecordsSourceOf = (request: RecordsFolderRequest) => RecordsSource;

@@ -7,6 +7,10 @@ import type {
   ExceptionBaseReader,
 } from "../../application/ports/records/exception-repository.ts";
 import type { RecordsSource } from "../../application/ports/records/records-source.ts";
+import {
+  createRuleContent,
+  type RuleSetContent,
+} from "../../domain/language-layer/rule-content.ts";
 import type {
   Check,
   Engine,
@@ -167,7 +171,7 @@ const HONE_NAMES_TEXT =
 const createFolderReading = (request: {
   readonly installRoot: AbsolutePath;
   readonly repoRoot: AbsolutePath;
-  readonly catalogue: SymptomCatalogue;
+  readonly catalogues: readonly RuleSetContent<Check>[];
   readonly namesText: string;
 }) => ({
   fileText: {
@@ -179,7 +183,7 @@ const createFolderReading = (request: {
   path: createPathPort({ flavour: "posix", workingDirectory: () => "/" }),
   installRoot: request.installRoot,
   repoRoot: request.repoRoot,
-  catalogue: request.catalogue,
+  content: createRuleContent({ catalogues: request.catalogues }),
 });
 
 const createToolFolder = (request: {
@@ -190,7 +194,7 @@ const createToolFolder = (request: {
   createFolderReading({
     installRoot: request.installRoot,
     repoRoot: request.repoRoot,
-    catalogue: request.catalogue,
+    catalogues: [{ ruleSet: TOOL_RULE_SET, catalogue: request.catalogue }],
     namesText: HONE_NAMES_TEXT,
   });
 
@@ -1055,7 +1059,7 @@ describe("createBaseStandingDocuments reading Hone's own version 1 names", () =>
       folder: createFolderReading({
         installRoot,
         repoRoot,
-        catalogue: SETTINGS_CATALOGUE,
+        catalogues: [{ ruleSet: TOOL_RULE_SET, catalogue: SETTINGS_CATALOGUE }],
         namesText: "{ not json",
       }),
     });
@@ -1361,13 +1365,25 @@ describe("createBaseStandingDocuments over a catalogue that holds a team's claus
       page: "direct-console/draft-calls.md",
     };
 
-    const named: SymptomCatalogue = {
-      ...SETTINGS_CATALOGUE,
-      symptoms: [...SETTINGS_CATALOGUE.symptoms, directConsole],
-      checks: [...SETTINGS_CATALOGUE.checks, consoleCalls, draftCalls],
-    };
+    const catalogues: readonly RuleSetContent<Check>[] = [
+      { ruleSet: TOOL_RULE_SET, catalogue: SETTINGS_CATALOGUE },
+      {
+        ruleSet: request.acme,
+        catalogue: {
+          principles: [],
+          rules: [],
+          cases: [],
+          recipes: [],
+          recordKinds: [],
+          symptoms: [directConsole],
+          reviewOnlyChecks: [],
+          checks: [consoleCalls, draftCalls],
+          namedBans: [],
+        },
+      },
+    ];
 
-    return { directConsole, named };
+    return { directConsole, catalogues };
   };
 
   const location = {
@@ -1419,14 +1435,14 @@ describe("createBaseStandingDocuments over a catalogue that holds a team's claus
   const createFolderReadingNames = (request: {
     readonly installRoot: AbsolutePath;
     readonly repoRoot: AbsolutePath;
-    readonly catalogue: SymptomCatalogue;
+    readonly catalogues: readonly RuleSetContent<Check>[];
     readonly honeNamesText: string;
     readonly acmeNamesText: string;
   }) => {
     const reading = createFolderReading({
       installRoot: request.installRoot,
       repoRoot: request.repoRoot,
-      catalogue: request.catalogue,
+      catalogues: request.catalogues,
       namesText: request.honeNamesText,
     });
     return {
@@ -1452,7 +1468,7 @@ describe("createBaseStandingDocuments over a catalogue that holds a team's claus
     const addresses = everyOk({ entries: TEAM_ADDRESSES, resolve: createClauseAddress });
     assert(addresses.outcome === "ok");
     const [consoleClause] = addresses.value;
-    const { named } = createTeamFixtures({
+    const { catalogues } = createTeamFixtures({
       acme: { name: acme.value },
     });
     const honeRecords = createRepoPath(HONE_RECORDS);
@@ -1475,7 +1491,7 @@ describe("createBaseStandingDocuments over a catalogue that holds a team's claus
       folder: createFolderReadingNames({
         installRoot,
         repoRoot,
-        catalogue: named,
+        catalogues,
         honeNamesText: HONE_NAMES_TEXT,
         acmeNamesText: ACME_NAMES_TEXT,
       }),
@@ -1519,7 +1535,7 @@ describe("createBaseStandingDocuments over a catalogue that holds a team's claus
     const addresses = everyOk({ entries: TEAM_ADDRESSES, resolve: createClauseAddress });
     assert(addresses.outcome === "ok");
     const [consoleClause] = addresses.value;
-    const { named } = createTeamFixtures({ acme: { name: acme.value } });
+    const { catalogues } = createTeamFixtures({ acme: { name: acme.value } });
     const honeRecords = createRepoPath(HONE_RECORDS);
     assert(honeRecords.outcome === "ok");
 
@@ -1540,7 +1556,7 @@ describe("createBaseStandingDocuments over a catalogue that holds a team's claus
       folder: createFolderReadingNames({
         installRoot,
         repoRoot,
-        catalogue: named,
+        catalogues,
         honeNamesText: "{ not json",
         acmeNamesText: ACME_NAMES_TEXT,
       }),
@@ -1627,7 +1643,7 @@ describe("createBaseStandingDocuments over a catalogue that holds a team's claus
     const addresses = everyOk({ entries: TEAM_ADDRESSES, resolve: createClauseAddress });
     assert(addresses.outcome === "ok");
     const [consoleClause] = addresses.value;
-    const { named } = createTeamFixtures({
+    const { catalogues } = createTeamFixtures({
       acme: { name: acme.value },
     });
     const honeRecords = createRepoPath(HONE_RECORDS);
@@ -1650,7 +1666,7 @@ describe("createBaseStandingDocuments over a catalogue that holds a team's claus
       folder: createFolderReadingNames({
         installRoot,
         repoRoot,
-        catalogue: named,
+        catalogues,
         honeNamesText: HONE_NAMES_TEXT,
         acmeNamesText: "{ not json",
       }),
@@ -1708,7 +1724,7 @@ describe("createBaseStandingDocuments over a catalogue that holds a team's claus
     const addresses = everyOk({ entries: TEAM_ADDRESSES, resolve: createClauseAddress });
     assert(addresses.outcome === "ok");
     const [consoleClause] = addresses.value;
-    const { named } = createTeamFixtures({
+    const { catalogues } = createTeamFixtures({
       acme: { name: acme.value },
     });
     const paths = everyOk({
@@ -1733,7 +1749,7 @@ describe("createBaseStandingDocuments over a catalogue that holds a team's claus
       folder: createFolderReadingNames({
         installRoot,
         repoRoot,
-        catalogue: named,
+        catalogues,
         honeNamesText: HONE_NAMES_TEXT,
         acmeNamesText: ACME_NAMES_TEXT,
       }),

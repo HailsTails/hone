@@ -1125,7 +1125,7 @@ describe("runVersionTwoAuthorise", () => {
     expect(input.recordsSourceFor).not.toHaveBeenCalled();
   });
 
-  it("reads the records against the catalogue with the team's symptoms, without reading the run's records", () => {
+  it("reads the records against the run's content with the team's symptoms, without reading the run's records", () => {
     const repoRoot = createAbsoluteRoot(REPO_ROOT);
     assert(repoRoot.outcome === "ok");
     const acmeName = createRuleSetName("acme");
@@ -1146,6 +1146,9 @@ describe("runVersionTwoAuthorise", () => {
     const settings = base.stages.settings({ catalogue: CATALOGUE });
     assert(settings.outcome === "ok");
     const team = { ruleSet: acme, catalogue: { ...CATALOGUE, symptoms: [teamSymptom] } };
+    const content = createRuleContent({
+      catalogues: [{ ruleSet: TOOL_RULE_SET, catalogue: CATALOGUE }, team],
+    });
     const recordsSourceFor = vi.fn<RecordsSourceFor>().mockReturnValue({
       read: vi.fn().mockReturnValue({
         outcome: "failed",
@@ -1161,9 +1164,7 @@ describe("runVersionTwoAuthorise", () => {
           outcome: "ok",
           value: {
             ...settings.value,
-            content: createRuleContent({
-              catalogues: [{ ruleSet: TOOL_RULE_SET, catalogue: CATALOGUE }, team],
-            }),
+            content,
           },
         }),
       },
@@ -1176,9 +1177,7 @@ describe("runVersionTwoAuthorise", () => {
       },
     });
 
-    expect(recordsSourceFor).toHaveBeenCalledExactlyOnceWith({
-      catalogue: { ...CATALOGUE, symptoms: [...CATALOGUE.symptoms, teamSymptom] },
-    });
+    expect(recordsSourceFor).toHaveBeenCalledExactlyOnceWith({ content });
     expect(base.stages.records).not.toHaveBeenCalled();
   });
 });

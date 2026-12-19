@@ -497,7 +497,7 @@ describe("createFoundTreeReach", () => {
     });
   });
 
-  it("hands the found tree's records source the repository root and the catalogue its content holds", () => {
+  it("hands the found tree's records source the repository root and the content it is handed", () => {
     const defaults = everyOk({ entries: PORT_PATHS, resolve: createRepoPath });
     assert(defaults.outcome === "ok");
     const portsWithPaths = createPortsAt(defaults.value);
@@ -519,6 +519,7 @@ describe("createFoundTreeReach", () => {
       namedBans: [],
       checks: [],
     };
+    const content = createRuleContent({ catalogues: [{ ruleSet: TOOL_RULE_SET, catalogue }] });
     const command = createCommandRequest({
       arguments: [],
       git: createGitListing({ outcome: "ok", value: [trackedFile.value] }),
@@ -543,14 +544,14 @@ describe("createFoundTreeReach", () => {
     });
 
     reach.stages.records({
-      content: createRuleContent({ catalogues: [{ ruleSet: TOOL_RULE_SET, catalogue }] }),
+      content,
       recordsAtBase: vi.fn<BaseReads["records"]>(),
     });
     const [[handed]] = foundSource.mock.calls;
 
-    expect({ repoRoot: handed.repoRoot, catalogue: handed.catalogue }).toEqual({
+    expect({ repoRoot: handed.repoRoot, content: handed.content }).toEqual({
       repoRoot,
-      catalogue,
+      content,
     });
   });
 
