@@ -1,11 +1,10 @@
+import {
+  hasTypeScriptTestExtension,
+  isTypeScriptDeclarationFile,
+  isTypeScriptFile,
+} from "../../../../domain/repository/typescript-file-extensions.ts";
 import type { CheckScope } from "../../../../domain/rule-set/authored-rule-set-types.ts";
 import type { TestFiles } from "../../../../domain/settings/test-files.ts";
-
-export const TYPESCRIPT_EXTENSIONS: readonly string[] = ["ts", "tsx", "mts", "cts"];
-
-export const TEST_EXTENSIONS: readonly string[] = ["ts", "tsx"];
-
-export const DECLARATION_EXTENSIONS: readonly string[] = ["ts", "mts", "cts"];
 
 export const GENERATED_FOLDER_NAMES: readonly string[] = [
   "node_modules",
@@ -71,26 +70,11 @@ export const mapTestFileToKind = (request: TestFilesRequest): TestKind => {
 export const testFileEligibility = (request: TestFilesRequest): "eligible" | "skipped" =>
   typeScriptSourceKindOf(request) === "test" ? "eligible" : "skipped";
 
-const mapExtensionsToAlternatives = (extensions: readonly string[]): string =>
-  `(?:${extensions.join("|")})`;
-
-const TYPESCRIPT_FILE = new RegExp(
-  `\\.${mapExtensionsToAlternatives(TYPESCRIPT_EXTENSIONS)}$`,
-  "u",
-);
-
-const DECLARATION_FILE = new RegExp(
-  `\\.d\\.${mapExtensionsToAlternatives(DECLARATION_EXTENSIONS)}$`,
-  "u",
-);
-
-const TEST_EXTENSION = new RegExp(`\\.${mapExtensionsToAlternatives(TEST_EXTENSIONS)}$`, "u");
-
 export const typeScriptSourceEligibility = (request: {
   readonly file: string;
 }): "eligible" | "skipped" =>
-  !TYPESCRIPT_FILE.test(request.file) ||
-  DECLARATION_FILE.test(request.file) ||
+  !isTypeScriptFile(request.file) ||
+  isTypeScriptDeclarationFile(request.file) ||
   mapFileToFolderScope(request) === "generated"
     ? "skipped"
     : "eligible";
@@ -100,7 +84,7 @@ export const typeScriptSourceKindOf = (
 ): "production" | "test" | "skipped" => {
   if (typeScriptSourceEligibility(request) === "skipped") return "skipped";
   if (fileRoleOf(request) === "source") return "production";
-  return TEST_EXTENSION.test(request.file) ? "test" : "skipped";
+  return hasTypeScriptTestExtension(request.file) ? "test" : "skipped";
 };
 
 export const mapFileToCheckScopes = (request: TestFilesRequest): readonly CheckScope[] => {

@@ -1,3 +1,7 @@
+import {
+  isTypeScriptDeclarationFile,
+  isTypeScriptFile,
+} from "../../../../domain/repository/typescript-file-extensions.ts";
 import { readNode, siteRule, type SyntaxNode } from "./rule-sites.ts";
 
 type DeclaredBinding = {
@@ -6,10 +10,6 @@ type DeclaredBinding = {
 };
 
 type ImplicitAnyDisposition = "implicit-any" | "typed-or-initialised";
-
-const DECLARATION_FILE = /\.d\.[cm]?ts$/u;
-
-const TYPESCRIPT_FILE = /\.[cm]?tsx?$/u;
 
 const LOOP_HEADS: ReadonlySet<string> = new Set(["ForInStatement", "ForOfStatement"]);
 
@@ -22,7 +22,7 @@ const bindingDisposition = (request: {
     : "typed-or-initialised";
 
 const governedFile = (request: { readonly filename: string }): "governed" | "not-governed" =>
-  TYPESCRIPT_FILE.test(request.filename) && !DECLARATION_FILE.test(request.filename)
+  isTypeScriptFile(request.filename) && !isTypeScriptDeclarationFile(request.filename)
     ? "governed"
     : "not-governed";
 

@@ -9,9 +9,9 @@ import type {
   RunProjectionProblem,
   RunUnmeasured,
 } from "../../../domain/report/run-report.ts";
-import { typescriptFilesOf } from "../../../domain/repository/checked-tree.ts";
 import { excludeProjectionOutputs } from "../../../domain/repository/projection-outputs.ts";
 import type { RepoPath } from "../../../domain/repository/repo-path-types.ts";
+import { typescriptFilesOf } from "../../../domain/repository/typescript-file-extensions.ts";
 import type { CheckBinding } from "../../../domain/runner/check-binding.ts";
 import type { GeneratedFiles } from "../../../domain/settings/conventions.ts";
 import { createGeneratedReaders } from "../../../domain/settings/generated.ts";
