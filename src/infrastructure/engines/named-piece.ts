@@ -5,8 +5,9 @@ import type { PathPort } from "../../application/ports/host/path-port.ts";
 import type { CheckPiece, PieceClause } from "../../application/ports/settings-sources.ts";
 import { isCatalogueName, type CatalogueName } from "../../domain/language-layer/catalogue-name.ts";
 import {
-  checkAddressOfNames,
+  mapCheckNamesToAddressText,
   type CheckNames,
+  mapCheckToAddressText,
 } from "../../domain/language-layer/check-address-text.ts";
 import { SPECIFICS, type SpecificEditions } from "../../domain/language-layer/specifics.ts";
 import type { VersionTwoLoadFailure } from "../../domain/report/load-failure.ts";
@@ -155,10 +156,12 @@ export const namedPiecePathOf = (request: Omit<NamedPieceRequest, "fileText">): 
 
 type PieceDeclaration = z.output<typeof namedPieceSchema>;
 
-const declarationAt = (
+const readDeclaredPiece = (
   request: NamedPieceRequest & { readonly declarationPath: string },
 ): Result<PieceDeclaration, VersionTwoLoadFailure> => {
-  const address = `${request.symptom}#${request.check}`;
+  const address = mapCheckToAddressText({
+    check: { name: request.check, symptom: { name: request.symptom } },
+  });
   const path = request.declarationPath;
   if (request.fileText.exists({ path }) === "absent") {
     return {
@@ -175,7 +178,7 @@ const sharedPieceAt = (
   request: NamedPieceRequest,
 ): Result<PieceImplementation, VersionTwoLoadFailure> => {
   const declarationPath = namedPiecePathOf(request);
-  const shared = declarationAt({ ...request, declarationPath });
+  const shared = readDeclaredPiece({ ...request, declarationPath });
   if (shared.outcome === "failed") {
     return shared.error.kind === "piece-missing"
       ? {
@@ -227,7 +230,7 @@ export const readNamedPiece = (
   request: NamedPieceRequest,
 ): Result<NamedPiece, VersionTwoLoadFailure> => {
   const declarationPath = namedPiecePathOf(request);
-  const declared = declarationAt({ ...request, declarationPath });
+  const declared = readDeclaredPiece({ ...request, declarationPath });
   if (declared.outcome === "failed") return declared;
   const piece = declared.value;
   const localCheck = { symptom: request.symptom, check: request.check };
@@ -288,6 +291,6 @@ export const mapNamedPieceToCheckPiece = (piece: NamedPiece): CheckPiece => ({
   scope: piece.scope,
   findingSpecificsFrom: piece.findingSpecificsFrom,
   forms: Object.fromEntries(
-    Object.entries(piece.forms).map(([form, name]) => [form, checkAddressOfNames(name)]),
+    Object.entries(piece.forms).map(([form, name]) => [form, mapCheckNamesToAddressText(name)]),
   ),
 });

@@ -21,7 +21,7 @@ import type {
 } from "../../../application/ports/upgrade/record-commands.ts";
 import type { UpgradeFailure } from "../../../application/ports/upgrade/upgrade-stop.ts";
 import type { TeamDefinitionKind } from "../../../application/ports/upgrade/version-one-team-layout.ts";
-import { checkAddressOfNames } from "../../../domain/language-layer/check-address-text.ts";
+import { mapCheckNamesToAddressText } from "../../../domain/language-layer/check-address-text.ts";
 import type { InvalidRecord } from "../../../domain/records/discipline-exceptions/exception-record.ts";
 import type { RunLoadFailure } from "../../../domain/report/run-load-failure.ts";
 import type { AbsolutePath } from "../../../domain/repository/absolute-path-types.ts";
@@ -158,7 +158,7 @@ const mapTeamNameMissingToLine = (request: { readonly missing: TeamNameMissing }
     case "clause":
       return `${clauseAddressText({ address: missing.clause })} has no name in this version: add ${missing.clause.discipline}#${missing.clause.clause} with its check and title under "clauses" in ${missing.namesFile}`;
     case "own-check-name":
-      return `${clauseAddressText({ address: missing.clause })} is named ${checkAddressOfNames(missing.check)}, which is already one of Hone's checks: give it a check name of its own under "clauses" in ${missing.namesFile}`;
+      return `${clauseAddressText({ address: missing.clause })} is named ${mapCheckNamesToAddressText(missing.check)}, which is already one of Hone's checks: give it a check name of its own under "clauses" in ${missing.namesFile}`;
     case "definition":
       return `the ${missing.definition.kind} ${missing.definition.name} has no definition: add it under "${DEFINITION_LISTINGS[missing.definition.kind]}" in ${missing.namesFile}`;
   }

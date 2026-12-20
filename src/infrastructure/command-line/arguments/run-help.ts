@@ -63,9 +63,9 @@ const REPO_OPTION: ValueOption = {
   takes: "value",
   name: "--repo",
   value: "<dir>",
-  need: "required",
+  need: "optional",
   occurrence: "once",
-  summary: `the folder that holds ${SETTINGS_FILE_NAME}, usually the repository root`,
+  summary: `the folder that holds ${SETTINGS_FILE_NAME}, usually the repository root; defaults to the current folder`,
 };
 
 const BASE_REVISION_OPTION: ValueOption = {

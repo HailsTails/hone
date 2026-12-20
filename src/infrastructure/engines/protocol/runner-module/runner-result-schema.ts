@@ -2,20 +2,12 @@ import { z } from "zod";
 
 import {
   type CaseVerdict,
-  type Hit,
-  type MeasuredPair,
   PROJECTION_WRITE_EFFECTS,
   type ProjectionWrite,
 } from "../../../../domain/runner/runner-result-types.ts";
-import { clauseAddressObjectSchema } from "../../../discipline-exceptions-folder/clause-address.ts";
 import { repoPathSchema } from "../../../hone-records-folder/repo-path.ts";
-import { anchorSchema } from "./anchor-schema.ts";
-import { reportedSpecificsSchema } from "./reported-specifics-schema.ts";
 import { runnerFailureSchema } from "./runner-failure-schema.ts";
-import { snippetSchema } from "./snippet.ts";
 import type { DeepReadonly, Equal } from "./type-equality.ts";
-
-export const reportedCheckSchema = z.string().min(1);
 
 export const nativeExceptionKindSchema = z.enum([
   "ignore",
@@ -34,34 +26,6 @@ export const remedySchema = z
     form: z.string().regex(FORM_NAME),
   })
   .readonly();
-
-export const hitSchema = z
-  .object({
-    clause: clauseAddressObjectSchema,
-    file: repoPathSchema,
-    anchor: anchorSchema,
-    snippet: snippetSchema,
-    remedy: remedySchema.optional(),
-    specifics: reportedSpecificsSchema.optional(),
-    check: reportedCheckSchema.optional(),
-  })
-  .readonly();
-
-export const isHitSchemaEqual: Equal<DeepReadonly<z.output<typeof hitSchema>>, Hit> = true;
-
-export const measuredPairSchema = z
-  .object({
-    clause: clauseAddressObjectSchema,
-    file: repoPathSchema,
-  })
-  .readonly();
-
-export const isMeasuredPairSchemaEqual: Equal<
-  DeepReadonly<z.output<typeof measuredPairSchema>>,
-  MeasuredPair
-> = true;
-
-export const measuredSchema = z.array(measuredPairSchema).readonly().optional();
 
 export const caseVerdictSchema = z
   .object({

@@ -1,5 +1,5 @@
 import { gatheredOutcomes } from "../../../../../domain/gathered-outcomes.ts";
-import type { CheckAddressText } from "../../../../../domain/language-layer/check-address-text.ts";
+import { mapCheckToAddressText } from "../../../../../domain/language-layer/check-address-text.ts";
 import { qualifiedAddressOf } from "../../../../../domain/language-layer/check-address.ts";
 import type { RepoPath } from "../../../../../domain/repository/repo-path-types.ts";
 import type { Result } from "../../../../../domain/result.ts";
@@ -22,7 +22,9 @@ export const createSelectedNamedChecks = (request: {
   return gatheredOutcomes({
     outcomes: request.projected.map(
       (projected): Result<readonly SelectedNamedCheck[], RunnerFailure> => {
-        const address: CheckAddressText = `${projected.symptom}#${projected.check}`;
+        const address = mapCheckToAddressText({
+          check: { name: projected.check, symptom: { name: projected.symptom } },
+        });
         const check = checks.get(qualifiedAddressOf({ ruleSet: projected.ruleSet, address }));
         return check !== undefined &&
           (projected.plugin !== undefined || checkRuleIdOf({ check }) === projected.ruleId)

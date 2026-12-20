@@ -83,18 +83,8 @@
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/infrastructure/command-line/arguments/repo-argument.test.ts",
-      "findings": 3
-    },
-    {
-      "answers": "call-inside-an-assertion#test-body",
       "file": "src/infrastructure/command-line/installation/installed-version.test.ts",
       "findings": 5
-    },
-    {
-      "answers": "call-inside-an-assertion#test-body",
-      "file": "src/infrastructure/command-line/run-path/command-run-path.test.ts",
-      "findings": 4
     },
     {
       "answers": "call-inside-an-assertion#test-body",
@@ -133,11 +123,6 @@
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/infrastructure/disciplines-file/selection-file.test.ts",
-      "findings": 34
-    },
-    {
-      "answers": "call-inside-an-assertion#test-body",
       "file": "src/infrastructure/engines/eslint/eslint-config-lookup.test.ts",
       "findings": 2
     },
@@ -150,6 +135,11 @@
       "answers": "call-inside-an-assertion#test-body",
       "file": "src/infrastructure/engines/eslint/runner/lint-findings/checks-comment-value.test.ts",
       "findings": 4
+    },
+    {
+      "answers": "call-inside-an-assertion#test-body",
+      "file": "src/infrastructure/engines/eslint/runner/lint-findings/misnamed-disable-rule.test.ts",
+      "findings": 5
     },
     {
       "answers": "call-inside-an-assertion#test-body",
@@ -193,11 +183,6 @@
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/infrastructure/engines/protocol/embedded/embedded-run-report-schema.test.ts",
-      "findings": 24
-    },
-    {
-      "answers": "call-inside-an-assertion#test-body",
       "file": "src/infrastructure/engines/protocol/plugin-rules/class-authoring.test.ts",
       "findings": 8
     },
@@ -208,18 +193,13 @@
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/infrastructure/engines/protocol/runner-module/runner-module-schema.test.ts",
-      "findings": 11
+      "file": "src/infrastructure/engines/protocol/runner-module/runner-failure-schema.test.ts",
+      "findings": 6
     },
     {
       "answers": "call-inside-an-assertion#test-body",
       "file": "src/infrastructure/engines/protocol/runner-module/snippet.test.ts",
       "findings": 5
-    },
-    {
-      "answers": "call-inside-an-assertion#test-body",
-      "file": "src/infrastructure/engines/protocol/runner-module/standalone-run-report-schema.test.ts",
-      "findings": 7
     },
     {
       "answers": "call-inside-an-assertion#test-body",
@@ -230,6 +210,11 @@
       "answers": "call-inside-an-assertion#test-body",
       "file": "src/infrastructure/engines/walker/runner/pieces/cast-shape.test.ts",
       "findings": 6
+    },
+    {
+      "answers": "call-inside-an-assertion#test-body",
+      "file": "src/infrastructure/engines/walker/runner/pieces/dependency-files.test.ts",
+      "findings": 7
     },
     {
       "answers": "call-inside-an-assertion#test-body",
@@ -353,11 +338,6 @@
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "delivery/packaging/building/package-build.test.ts",
-      "findings": 1
-    },
-    {
-      "answers": "call-inside-an-assertion#test-body",
       "file": "delivery/packaging/building/published-package.test.ts",
       "findings": 11
     },
@@ -393,27 +373,12 @@
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/composition/composed-command.test.ts",
-      "findings": 5
-    },
-    {
-      "answers": "call-inside-an-assertion#test-body",
       "file": "src/composition/engines-measurement.test.ts",
       "findings": 1
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/composition/run-tool-command.test.ts",
-      "findings": 4
-    },
-    {
-      "answers": "call-inside-an-assertion#test-body",
       "file": "src/infrastructure/command-line/outcomes/print-outcome.test.ts",
-      "findings": 1
-    },
-    {
-      "answers": "call-inside-an-assertion#test-body",
-      "file": "src/infrastructure/content-files/rule-sets/installed-pieces.test.ts",
       "findings": 1
     },
     {
@@ -425,11 +390,6 @@
       "answers": "call-inside-an-assertion#test-body",
       "file": "src/infrastructure/engines/eslint/runner/checks-runner/checks-runner.test.ts",
       "findings": 17
-    },
-    {
-      "answers": "call-inside-an-assertion#test-body",
-      "file": "src/infrastructure/engines/eslint/runner/embedded-runner/create-eslint-runner.test.ts",
-      "findings": 9
     },
     {
       "answers": "call-inside-an-assertion#test-body",
@@ -448,6 +408,11 @@
     },
     {
       "answers": "call-inside-an-assertion#test-body",
+      "file": "src/infrastructure/engines/protocol/checks/checks-runner-module-schema.test.ts",
+      "findings": 18
+    },
+    {
+      "answers": "call-inside-an-assertion#test-body",
       "file": "src/infrastructure/engines/protocol/child-measurement/measurement-wire.test.ts",
       "findings": 5
     },
@@ -455,16 +420,6 @@
       "answers": "call-inside-an-assertion#test-body",
       "file": "src/infrastructure/engines/protocol/conformance.test.ts",
       "findings": 1
-    },
-    {
-      "answers": "call-inside-an-assertion#test-body",
-      "file": "src/infrastructure/engines/protocol/toolchain/toolchain-bound-runner.test.ts",
-      "findings": 4
-    },
-    {
-      "answers": "call-inside-an-assertion#test-body",
-      "file": "src/infrastructure/engines/protocol/toolchain/toolchain-unavailable.integration.test.ts",
-      "findings": 3
     },
     {
       "answers": "call-inside-an-assertion#test-body",

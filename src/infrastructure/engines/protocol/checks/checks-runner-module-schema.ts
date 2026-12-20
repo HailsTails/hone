@@ -17,7 +17,6 @@ import {
 } from "../../../../domain/runner/checks-run-report.ts";
 import { STALE_PROJECTION_STATES } from "../../../../domain/runner/runner-result-types.ts";
 import { repoPathSchema } from "../../../hone-records-folder/repo-path.ts";
-import { unprojectedFolderSchema } from "../embedded/embedded-run-report-schema.ts";
 import { runnerFailureSchema } from "../runner-module/runner-failure-schema.ts";
 import { runnerCallSchema } from "../runner-module/runner-module-schema.ts";
 import { nativeExceptionKindSchema } from "../runner-module/runner-result-schema.ts";
@@ -35,6 +34,13 @@ import {
   checkNativeExceptionSchema,
 } from "./check-wire.ts";
 import type { ChecksRunProjection } from "./checks-runner-types.ts";
+
+const unprojectedFolderSchema = z
+  .object({
+    folder: repoPathSchema,
+    selectionFolder: repoPathSchema,
+  })
+  .readonly();
 
 export const namedChecksRunnerModuleSchema = z.object({
   projectedKinds: z.array(nativeExceptionKindSchema),

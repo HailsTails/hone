@@ -1,6 +1,6 @@
 import {
   type CheckAddressText,
-  checkAddressTextOf,
+  mapCheckToAddressText,
 } from "../../language-layer/check-address-text.ts";
 import type { CheckEngines } from "../../language-layer/rule-content.ts";
 import { exclusionOf } from "../../repository/exclusion.ts";
@@ -88,7 +88,7 @@ export const mapPlaceToMeasurement = (request: {
 }): Measurement => {
   const { measurements, reached } = request;
   const { check, file } = reached;
-  const named = checkAddressTextOf({ check });
+  const named = mapCheckToAddressText({ check });
   const running = measurements.runs.filter(
     (run) =>
       run.selected.has(named) &&

@@ -48,11 +48,6 @@
     },
     {
       "answers": "test-steps-run-together#test-body",
-      "file": "src/composition/projection-pair.integration.test.ts",
-      "findings": 4
-    },
-    {
-      "answers": "test-steps-run-together#test-body",
       "file": "src/domain/settings/every-ok.test.ts",
       "findings": 2
     },
@@ -80,11 +75,6 @@
       "answers": "test-steps-run-together#test-body",
       "file": "src/infrastructure/engines/eslint/runner/config-roots/governing-config.test.ts",
       "findings": 2
-    },
-    {
-      "answers": "test-steps-run-together#test-body",
-      "file": "src/infrastructure/engines/eslint/runner/native-exceptions/native-exceptions.integration.test.ts",
-      "findings": 1
     },
     {
       "answers": "test-steps-run-together#test-body",
@@ -118,8 +108,8 @@
     },
     {
       "answers": "test-steps-run-together#test-body",
-      "file": "src/infrastructure/engines/protocol/toolchain/toolchain-unavailable.integration.test.ts",
-      "findings": 1
+      "file": "src/infrastructure/engines/protocol/checks/checks-runner-module-schema.test.ts",
+      "findings": 2
     },
     {
       "answers": "test-steps-run-together#test-body",
@@ -170,6 +160,11 @@
       "answers": "test-steps-run-together#test-body",
       "file": "src/infrastructure/engines/walker/runner/pieces/cast-shape.test.ts",
       "findings": 1
+    },
+    {
+      "answers": "test-steps-run-together#test-body",
+      "file": "src/infrastructure/engines/walker/runner/pieces/dependency-files.test.ts",
+      "findings": 6
     },
     {
       "answers": "test-steps-run-together#test-body",
