@@ -8,7 +8,11 @@ import type { VersionTwoLoadFailure } from "../../../domain/report/load-failure.
 import type { AbsolutePath } from "../../../domain/repository/absolute-path-types.ts";
 import type { Result } from "../../../domain/result.ts";
 import type { RuleSetIdentity } from "../../../domain/rule-set/clause-address-types.ts";
-import { sameClauseAddress } from "../../../domain/rule-set/clause-address.ts";
+import {
+  type ClauseIndex,
+  createMemberClauseIndex,
+  readClauseEntry,
+} from "../../../domain/rule-set/clause-address.ts";
 import { readPieceSights } from "../../content-files/rule-sets/installed-pieces.ts";
 import type { CatalogueFile } from "../../content-files/symptom-catalogues/symptom-catalogue-wire.ts";
 import {
@@ -46,9 +50,7 @@ const mapEntryToVersionOneClause = (request: {
   readonly ruleSet: RuleSetIdentity;
 }): VersionOneClause => {
   const { entry, ruleSet } = request;
-  const named = request.names.namedClauses.find(
-    ({ clause }) => sameClauseAddress({ left: clause, right: entry.clause }) === "same",
-  );
+  const named = readClauseEntry({ index: request.names.namedClauses, clause: entry.clause });
   return {
     clause: entry.clause,
     sight: mapSightToVersionOne({ sight: entry.sight, ruleSet }),
@@ -68,7 +70,7 @@ export const readVersionOneClauses = (request: {
   readonly ruleSetRoot: AbsolutePath;
   readonly installRoot: AbsolutePath;
   readonly ruleSet: RuleSetIdentity;
-}): Result<readonly VersionOneClause[], VersionTwoLoadFailure> => {
+}): Result<ClauseIndex<VersionOneClause>, VersionTwoLoadFailure> => {
   const names = readRuleSetVersionOneNames(request);
   if (names.outcome === "failed") {
     return names;
@@ -82,8 +84,10 @@ export const readVersionOneClauses = (request: {
     ? sights
     : {
         outcome: "ok",
-        value: sights.value.map((entry) =>
-          mapEntryToVersionOneClause({ entry, names: names.value, ruleSet: request.ruleSet }),
-        ),
+        value: createMemberClauseIndex({
+          members: sights.value.map((entry) =>
+            mapEntryToVersionOneClause({ entry, names: names.value, ruleSet: request.ruleSet }),
+          ),
+        }),
       };
 };

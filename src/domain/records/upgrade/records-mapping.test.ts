@@ -10,7 +10,7 @@ import type {
 import type { RepoPath } from "../../repository/repo-path-types.ts";
 import { createRepoPath } from "../../repository/repo-path.ts";
 import type { ClauseAddress } from "../../rule-set/clause-address-types.ts";
-import { clauseAddressText } from "../../rule-set/clause-address.ts";
+import { clauseAddressText, createClauseIndex } from "../../rule-set/clause-address.ts";
 import { createClauseAddress } from "../../rule-set/create-clause-address.ts";
 import { createRuleSetName } from "../../rule-set/create-rule-set-name.ts";
 import { everyOk } from "../../settings/every-ok.ts";
@@ -212,17 +212,22 @@ const createLocationInput = (request: {
 
 const WHOLE_CLAUSE = { reach: "whole-clause" } as const;
 
-const createFixtures = (clauses: { readonly loops: ClauseAddress }) => {
-  const clauseChecks: ClauseChecks<AuthorisedClauseCheck> = new Map([
-    ["CD-15#loops", [{ ...LOOP_KEYWORD_LOOPS, heldSymptom: LOOP_KEYWORD }]],
-    [
-      "CD-27#test-body-logic",
+const createFixtures = (clauses: {
+  readonly loops: ClauseAddress;
+  readonly testBody: ClauseAddress;
+}) => {
+  const clauseChecks: ClauseChecks<AuthorisedClauseCheck> = createClauseIndex({
+    entries: [
+      [clauses.loops, [{ ...LOOP_KEYWORD_LOOPS, heldSymptom: LOOP_KEYWORD }]],
       [
-        { ...CATALOGUE_LOOP_KEYWORD_TEST_BODY, heldSymptom: LOOP_KEYWORD },
-        { ...CATALOGUE_REBINDING_TEST_BODY, heldSymptom: REBINDING },
+        clauses.testBody,
+        [
+          { ...CATALOGUE_LOOP_KEYWORD_TEST_BODY, heldSymptom: LOOP_KEYWORD },
+          { ...CATALOGUE_REBINDING_TEST_BODY, heldSymptom: REBINDING },
+        ],
       ],
     ],
-  ]);
+  });
   const findingsOnLoops = { credit: "findings", checks: [LOOP_KEYWORD_LOOPS] } as const;
   const clauseWideOnLoops = {
     kind: "clause-wide-carve-out",
@@ -245,12 +250,12 @@ const createFixtures = (clauses: { readonly loops: ClauseAddress }) => {
 describe("createMappedRecords carrying a file carve-out as stated debt", () => {
   it("writes a debt at the check the carve-out answered in the file, its reason as the note", () => {
     const addresses = everyOk({
-      entries: ["CD-15#loops"] as const,
+      entries: ["CD-15#loops", "CD-27#test-body-logic"] as const,
       resolve: createClauseAddress,
     });
     assert(addresses.outcome === "ok");
-    const [loops] = addresses.value;
-    const { clauseChecks, findingsOnLoops } = createFixtures({ loops });
+    const [loops, testBody] = addresses.value;
+    const { clauseChecks, findingsOnLoops } = createFixtures({ loops, testBody });
     const paths = everyOk({ entries: [RECORDS_FOLDER, SRC_A] as const, resolve: createRepoPath });
     assert(paths.outcome === "ok");
     const [recordsFolder, srcA] = paths.value;
@@ -285,12 +290,12 @@ describe("createMappedRecords carrying a file carve-out as stated debt", () => {
 
   it("writes a team check's debt in its rule set's records folder", () => {
     const addresses = everyOk({
-      entries: ["CD-15#loops"] as const,
+      entries: ["CD-15#loops", "CD-27#test-body-logic"] as const,
       resolve: createClauseAddress,
     });
     assert(addresses.outcome === "ok");
-    const [loops] = addresses.value;
-    const { clauseChecks } = createFixtures({ loops });
+    const [loops, testBody] = addresses.value;
+    const { clauseChecks } = createFixtures({ loops, testBody });
     const paths = everyOk({ entries: [RECORDS_FOLDER, SRC_A] as const, resolve: createRepoPath });
     assert(paths.outcome === "ok");
     const [recordsFolder, srcA] = paths.value;
@@ -344,12 +349,12 @@ describe("createMappedRecords carrying a file carve-out as stated debt", () => {
 
   it("writes no note for a carve-out that gave no reason", () => {
     const addresses = everyOk({
-      entries: ["CD-15#loops"] as const,
+      entries: ["CD-15#loops", "CD-27#test-body-logic"] as const,
       resolve: createClauseAddress,
     });
     assert(addresses.outcome === "ok");
-    const [loops] = addresses.value;
-    const { clauseChecks, findingsOnLoops } = createFixtures({ loops });
+    const [loops, testBody] = addresses.value;
+    const { clauseChecks, findingsOnLoops } = createFixtures({ loops, testBody });
     const paths = everyOk({ entries: [RECORDS_FOLDER, SRC_A] as const, resolve: createRepoPath });
     assert(paths.outcome === "ok");
     const [recordsFolder, srcA] = paths.value;
@@ -391,12 +396,12 @@ describe("createMappedRecords carrying a file carve-out as stated debt", () => {
 
   it("writes the debt record for the check of a suppression a file carve-out held up, and lists it as a debt", () => {
     const addresses = everyOk({
-      entries: ["CD-15#loops"] as const,
+      entries: ["CD-15#loops", "CD-27#test-body-logic"] as const,
       resolve: createClauseAddress,
     });
     assert(addresses.outcome === "ok");
-    const [loops] = addresses.value;
-    const { clauseChecks } = createFixtures({ loops });
+    const [loops, testBody] = addresses.value;
+    const { clauseChecks } = createFixtures({ loops, testBody });
     const paths = everyOk({ entries: [RECORDS_FOLDER, SRC_A] as const, resolve: createRepoPath });
     assert(paths.outcome === "ok");
     const [recordsFolder, srcA] = paths.value;
@@ -447,12 +452,12 @@ describe("createMappedRecords carrying a file carve-out as stated debt", () => {
 
   it("writes one debt for a check that answered the carve-out twice", () => {
     const addresses = everyOk({
-      entries: ["CD-15#loops"] as const,
+      entries: ["CD-15#loops", "CD-27#test-body-logic"] as const,
       resolve: createClauseAddress,
     });
     assert(addresses.outcome === "ok");
-    const [loops] = addresses.value;
-    const { clauseChecks } = createFixtures({ loops });
+    const [loops, testBody] = addresses.value;
+    const { clauseChecks } = createFixtures({ loops, testBody });
     const paths = everyOk({ entries: [RECORDS_FOLDER, SRC_A] as const, resolve: createRepoPath });
     assert(paths.outcome === "ok");
     const [recordsFolder, srcA] = paths.value;
@@ -492,7 +497,7 @@ describe("createMappedRecords carrying a file carve-out as stated debt", () => {
     });
     assert(addresses.outcome === "ok");
     const [loops, testBody] = addresses.value;
-    const { clauseChecks } = createFixtures({ loops });
+    const { clauseChecks } = createFixtures({ loops, testBody });
     const paths = everyOk({ entries: [RECORDS_FOLDER, SRC_A] as const, resolve: createRepoPath });
     assert(paths.outcome === "ok");
     const [recordsFolder, srcA] = paths.value;
@@ -552,12 +557,12 @@ describe("createMappedRecords carrying a file carve-out as stated debt", () => {
 describe("createMappedRecords carrying what version 2 has no field for", () => {
   it("carries a file carve-out with a why chain word for word", () => {
     const addresses = everyOk({
-      entries: ["CD-15#loops"] as const,
+      entries: ["CD-15#loops", "CD-27#test-body-logic"] as const,
       resolve: createClauseAddress,
     });
     assert(addresses.outcome === "ok");
-    const [loops] = addresses.value;
-    const { clauseChecks, findingsOnLoops } = createFixtures({ loops });
+    const [loops, testBody] = addresses.value;
+    const { clauseChecks, findingsOnLoops } = createFixtures({ loops, testBody });
     const paths = everyOk({ entries: [RECORDS_FOLDER, SRC_A] as const, resolve: createRepoPath });
     assert(paths.outcome === "ok");
     const [recordsFolder, srcA] = paths.value;
@@ -609,12 +614,12 @@ describe("createMappedRecords carrying what version 2 has no field for", () => {
 
   it("carries an inherited-debt carve-out, its provenance kept in the entry", () => {
     const addresses = everyOk({
-      entries: ["CD-15#loops"] as const,
+      entries: ["CD-15#loops", "CD-27#test-body-logic"] as const,
       resolve: createClauseAddress,
     });
     assert(addresses.outcome === "ok");
-    const [loops] = addresses.value;
-    const { clauseChecks, findingsOnLoops } = createFixtures({ loops });
+    const [loops, testBody] = addresses.value;
+    const { clauseChecks, findingsOnLoops } = createFixtures({ loops, testBody });
     const paths = everyOk({ entries: [RECORDS_FOLDER, SRC_A] as const, resolve: createRepoPath });
     assert(paths.outcome === "ok");
     const [recordsFolder, srcA] = paths.value;
@@ -674,7 +679,7 @@ describe("createMappedRecords carrying what version 2 has no field for", () => {
     });
     assert(addresses.outcome === "ok");
     const [loops, testBody] = addresses.value;
-    const { clauseChecks } = createFixtures({ loops });
+    const { clauseChecks } = createFixtures({ loops, testBody });
     const paths = everyOk({ entries: [RECORDS_FOLDER, SRC_A] as const, resolve: createRepoPath });
     assert(paths.outcome === "ok");
     const [recordsFolder, srcA] = paths.value;
@@ -733,7 +738,7 @@ describe("createMappedRecords carrying what version 2 has no field for", () => {
     });
     assert(addresses.outcome === "ok");
     const [loops, testBody] = addresses.value;
-    const { clauseChecks } = createFixtures({ loops });
+    const { clauseChecks } = createFixtures({ loops, testBody });
     const paths = everyOk({ entries: [RECORDS_FOLDER, SRC_A] as const, resolve: createRepoPath });
     assert(paths.outcome === "ok");
     const [recordsFolder, srcA] = paths.value;
@@ -780,7 +785,7 @@ describe("createMappedRecords carrying what version 2 has no field for", () => {
     });
     assert(addresses.outcome === "ok");
     const [loops, testBody] = addresses.value;
-    const { clauseChecks } = createFixtures({ loops });
+    const { clauseChecks } = createFixtures({ loops, testBody });
     const paths = everyOk({ entries: [RECORDS_FOLDER, SRC_A] as const, resolve: createRepoPath });
     assert(paths.outcome === "ok");
     const [recordsFolder, srcA] = paths.value;
@@ -808,7 +813,7 @@ describe("createMappedRecords carrying what version 2 has no field for", () => {
     });
     assert(addresses.outcome === "ok");
     const [loops, testBody] = addresses.value;
-    const { clauseChecks } = createFixtures({ loops });
+    const { clauseChecks } = createFixtures({ loops, testBody });
     const paths = everyOk({ entries: [RECORDS_FOLDER, SRC_A] as const, resolve: createRepoPath });
     assert(paths.outcome === "ok");
     const [recordsFolder, srcA] = paths.value;
@@ -851,15 +856,17 @@ describe("createMappedRecords carrying what version 2 has no field for", () => {
   it("carries an authorised location at the checks its findings named in the order they named them, a repeated check once", () => {
     const testBodyLogic = createClauseAddress("CD-27#test-body-logic");
     assert(testBodyLogic.outcome === "ok");
-    const clauseChecks: ClauseChecks<AuthorisedClauseCheck> = new Map([
-      [
-        "CD-27#test-body-logic",
+    const clauseChecks: ClauseChecks<AuthorisedClauseCheck> = createClauseIndex({
+      entries: [
         [
-          { ...LOOP_KEYWORD_LOOPS, heldSymptom: LOOP_KEYWORD },
-          { ...LOOP_KEYWORD_TEST_BODY, heldSymptom: LOOP_KEYWORD },
+          testBodyLogic.value,
+          [
+            { ...LOOP_KEYWORD_LOOPS, heldSymptom: LOOP_KEYWORD },
+            { ...LOOP_KEYWORD_TEST_BODY, heldSymptom: LOOP_KEYWORD },
+          ],
         ],
       ],
-    ]);
+    });
     const recordsFolder = createRepoPath(RECORDS_FOLDER);
     assert(recordsFolder.outcome === "ok");
     const srcA = createRepoPath(SRC_A);
@@ -916,7 +923,7 @@ describe("createMappedRecords carrying what version 2 has no field for", () => {
     });
     assert(addresses.outcome === "ok");
     const [loops, testBody] = addresses.value;
-    const { clauseChecks } = createFixtures({ loops });
+    const { clauseChecks } = createFixtures({ loops, testBody });
     const paths = everyOk({ entries: [RECORDS_FOLDER, SRC_A] as const, resolve: createRepoPath });
     assert(paths.outcome === "ok");
     const [recordsFolder, srcA] = paths.value;
@@ -970,12 +977,12 @@ describe("createMappedRecords carrying what version 2 has no field for", () => {
 
   it("carries an authorised location that has an existing-authorisation provenance, whole", () => {
     const addresses = everyOk({
-      entries: ["CD-15#loops"] as const,
+      entries: ["CD-15#loops", "CD-27#test-body-logic"] as const,
       resolve: createClauseAddress,
     });
     assert(addresses.outcome === "ok");
-    const [loops] = addresses.value;
-    const { clauseChecks } = createFixtures({ loops });
+    const [loops, testBody] = addresses.value;
+    const { clauseChecks } = createFixtures({ loops, testBody });
     const paths = everyOk({ entries: [RECORDS_FOLDER, SRC_A] as const, resolve: createRepoPath });
     assert(paths.outcome === "ok");
     const [recordsFolder, srcA] = paths.value;
@@ -1058,12 +1065,11 @@ describe("createMappedRecords carrying an authorised location on outside imports
     carried: IDS_ENTRY,
   };
   const createImportFixtures = (importsClause: ClauseAddress) => {
-    const importClauseChecks: ClauseChecks<AuthorisedClauseCheck> = new Map([
-      [
-        "CD-19#import-or-require",
-        [{ ...IMPORT_CHECK, heldSymptom: OUTSIDE_IMPORT_PAST_A_BOUNDARY }],
+    const importClauseChecks: ClauseChecks<AuthorisedClauseCheck> = createClauseIndex({
+      entries: [
+        [importsClause, [{ ...IMPORT_CHECK, heldSymptom: OUTSIDE_IMPORT_PAST_A_BOUNDARY }]],
       ],
-    ]);
+    });
     const idsInput = {
       kind: "authorised-location",
       record: { clause: importsClause },
@@ -1159,12 +1165,12 @@ describe("createMappedRecords carrying an authorised location on outside imports
 
   it("names no outside party on an authorised location whose symptom binds none, whatever is confined", () => {
     const addresses = everyOk({
-      entries: ["CD-15#loops"] as const,
+      entries: ["CD-15#loops", "CD-27#test-body-logic"] as const,
       resolve: createClauseAddress,
     });
     assert(addresses.outcome === "ok");
-    const [loops] = addresses.value;
-    const { clauseChecks } = createFixtures({ loops });
+    const [loops, testBody] = addresses.value;
+    const { clauseChecks } = createFixtures({ loops, testBody });
     const paths = everyOk({ entries: [RECORDS_FOLDER, SRC_A] as const, resolve: createRepoPath });
     assert(paths.outcome === "ok");
     const [recordsFolder, srcA] = paths.value;
@@ -1287,7 +1293,9 @@ describe("createMappedRecords carrying an authorised location whose symptom now 
       file: srcA,
       check: { name: "unlisted-cast-site", symptom: { ruleSet: "hone", name: "claimed-type" } },
     });
-    const checks = new Map([["CD-1#casts", [{ ...castCheck, heldSymptom: claimedType }]]]);
+    const checks = createClauseIndex({
+      entries: [[casts.value, [{ ...castCheck, heldSymptom: claimedType }]]],
+    });
 
     const mapped = createMappedRecords({
       recordsFolder,
@@ -1317,12 +1325,12 @@ describe("createMappedRecords carrying an authorised location whose symptom now 
 describe("createMappedRecords leaving a clause-wide carve-out to the debt recorded by file", () => {
   it("writes no record for a clause-wide carve-out, and names its owner and its reason", () => {
     const addresses = everyOk({
-      entries: ["CD-15#loops"] as const,
+      entries: ["CD-15#loops", "CD-27#test-body-logic"] as const,
       resolve: createClauseAddress,
     });
     assert(addresses.outcome === "ok");
-    const [loops] = addresses.value;
-    const { clauseChecks, clauseWideOnLoops } = createFixtures({ loops });
+    const [loops, testBody] = addresses.value;
+    const { clauseChecks, clauseWideOnLoops } = createFixtures({ loops, testBody });
     const recordsFolder = createRepoPath(RECORDS_FOLDER);
     assert(recordsFolder.outcome === "ok");
 
@@ -1352,12 +1360,12 @@ describe("createMappedRecords leaving a clause-wide carve-out to the debt record
 
   it("writes the file carve-out on the same clause beside it", () => {
     const addresses = everyOk({
-      entries: ["CD-15#loops"] as const,
+      entries: ["CD-15#loops", "CD-27#test-body-logic"] as const,
       resolve: createClauseAddress,
     });
     assert(addresses.outcome === "ok");
-    const [loops] = addresses.value;
-    const { clauseChecks, clauseWideOnLoops } = createFixtures({ loops });
+    const [loops, testBody] = addresses.value;
+    const { clauseChecks, clauseWideOnLoops } = createFixtures({ loops, testBody });
     const paths = everyOk({ entries: [RECORDS_FOLDER, SRC_A] as const, resolve: createRepoPath });
     assert(paths.outcome === "ok");
     const [recordsFolder, srcA] = paths.value;
@@ -1403,12 +1411,12 @@ describe("createMappedRecords leaving a clause-wide carve-out to the debt record
 describe("createMappedRecords carrying nothing for a carve-out that answers nothing", () => {
   it("writes no record for a stale file carve-out and names it as not carried", () => {
     const addresses = everyOk({
-      entries: ["CD-15#loops"] as const,
+      entries: ["CD-15#loops", "CD-27#test-body-logic"] as const,
       resolve: createClauseAddress,
     });
     assert(addresses.outcome === "ok");
-    const [loops] = addresses.value;
-    const { clauseChecks } = createFixtures({ loops });
+    const [loops, testBody] = addresses.value;
+    const { clauseChecks } = createFixtures({ loops, testBody });
     const paths = everyOk({ entries: [RECORDS_FOLDER, SRC_A] as const, resolve: createRepoPath });
     assert(paths.outcome === "ok");
     const [recordsFolder, srcA] = paths.value;
@@ -1443,12 +1451,12 @@ describe("createMappedRecords carrying nothing for a carve-out that answers noth
 
   it("writes no record for a file carve-out credited only by a suppression no record can hold, and names it as not carried", () => {
     const addresses = everyOk({
-      entries: ["CD-15#loops"] as const,
+      entries: ["CD-15#loops", "CD-27#test-body-logic"] as const,
       resolve: createClauseAddress,
     });
     assert(addresses.outcome === "ok");
-    const [loops] = addresses.value;
-    const { clauseChecks } = createFixtures({ loops });
+    const [loops, testBody] = addresses.value;
+    const { clauseChecks } = createFixtures({ loops, testBody });
     const paths = everyOk({ entries: [RECORDS_FOLDER, SRC_A] as const, resolve: createRepoPath });
     assert(paths.outcome === "ok");
     const [recordsFolder, srcA] = paths.value;
@@ -1489,7 +1497,7 @@ describe("createMappedRecords refusing what carries over to nothing", () => {
     const paths = everyOk({ entries: [RECORDS_FOLDER, SRC_A] as const, resolve: createRepoPath });
     assert(paths.outcome === "ok");
     const [recordsFolder, srcA] = paths.value;
-    const clauseChecks: ClauseChecks<AuthorisedClauseCheck> = new Map();
+    const clauseChecks: ClauseChecks<AuthorisedClauseCheck> = createClauseIndex({ entries: [] });
 
     const mapped = createMappedRecords({
       recordsFolder,
@@ -1533,9 +1541,9 @@ describe("createMappedRecords refusing a symptom name that cannot name a records
       ...LOOP_KEYWORD_LOOPS,
       symptom: { ...LOOP_KEYWORD_LOOPS.symptom, name: "Bad Name" },
     };
-    const badNameClauseChecks: ClauseChecks<AuthorisedClauseCheck> = new Map([
-      ["CD-15#loops", [{ ...check, heldSymptom: { ...LOOP_KEYWORD, name: "Bad Name" } }]],
-    ]);
+    const badNameClauseChecks: ClauseChecks<AuthorisedClauseCheck> = createClauseIndex({
+      entries: [[loops, [{ ...check, heldSymptom: { ...LOOP_KEYWORD, name: "Bad Name" } }]]],
+    });
 
     const mapped = createMappedRecords({
       recordsFolder,
@@ -1571,7 +1579,7 @@ describe("createMappedRecords ordering", () => {
     });
     assert(addresses.outcome === "ok");
     const [loops, testBody] = addresses.value;
-    const { clauseChecks, findingsOnLoops } = createFixtures({ loops });
+    const { clauseChecks, findingsOnLoops } = createFixtures({ loops, testBody });
     const paths = everyOk({
       entries: [RECORDS_FOLDER, "src/b.ts", SRC_A] as const,
       resolve: createRepoPath,
@@ -1631,12 +1639,12 @@ describe("createMappedRecords ordering", () => {
 describe("createMappedRecords lines", () => {
   it("names a stated debt by the kind and clause it came from, the file it covers and the symptom it now answers", () => {
     const addresses = everyOk({
-      entries: ["CD-15#loops"] as const,
+      entries: ["CD-15#loops", "CD-27#test-body-logic"] as const,
       resolve: createClauseAddress,
     });
     assert(addresses.outcome === "ok");
-    const [loops] = addresses.value;
-    const { clauseChecks, findingsOnLoops } = createFixtures({ loops });
+    const [loops, testBody] = addresses.value;
+    const { clauseChecks, findingsOnLoops } = createFixtures({ loops, testBody });
     const paths = everyOk({ entries: [RECORDS_FOLDER, SRC_A] as const, resolve: createRepoPath });
     assert(paths.outcome === "ok");
     const [recordsFolder, srcA] = paths.value;
@@ -1676,7 +1684,7 @@ describe("createMappedRecords lines", () => {
     });
     assert(addresses.outcome === "ok");
     const [loops, testBody] = addresses.value;
-    const { clauseChecks } = createFixtures({ loops });
+    const { clauseChecks } = createFixtures({ loops, testBody });
     const paths = everyOk({ entries: [RECORDS_FOLDER, SRC_A] as const, resolve: createRepoPath });
     assert(paths.outcome === "ok");
     const [recordsFolder, srcA] = paths.value;
@@ -1734,12 +1742,12 @@ describe("createMappedRecords under the records folder it is handed", () => {
 
   it("writes a carve-out's debt in the handed folder", () => {
     const addresses = everyOk({
-      entries: ["CD-15#loops"] as const,
+      entries: ["CD-15#loops", "CD-27#test-body-logic"] as const,
       resolve: createClauseAddress,
     });
     assert(addresses.outcome === "ok");
-    const [loops] = addresses.value;
-    const { clauseChecks, findingsOnLoops } = createFixtures({ loops });
+    const [loops, testBody] = addresses.value;
+    const { clauseChecks, findingsOnLoops } = createFixtures({ loops, testBody });
     const paths = everyOk({ entries: [HANDED_FOLDER, SRC_A] as const, resolve: createRepoPath });
     assert(paths.outcome === "ok");
     const [recordsFolder, srcA] = paths.value;
@@ -1787,7 +1795,7 @@ describe("createMappedRecords under the records folder it is handed", () => {
     });
     assert(addresses.outcome === "ok");
     const [loops, testBody] = addresses.value;
-    const { clauseChecks } = createFixtures({ loops });
+    const { clauseChecks } = createFixtures({ loops, testBody });
     const paths = everyOk({ entries: [HANDED_FOLDER, SRC_A] as const, resolve: createRepoPath });
     assert(paths.outcome === "ok");
     const [recordsFolder, srcA] = paths.value;

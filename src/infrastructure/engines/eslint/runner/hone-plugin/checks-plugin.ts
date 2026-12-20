@@ -1,10 +1,11 @@
+import { mapCheckToAddressText } from "../../../../../domain/language-layer/check-address-text.ts";
 import type { Result } from "../../../../../domain/result.ts";
 import { TOOL_IDENTITY } from "../../../../../domain/rule-set/tool-identity.ts";
 import { everyOk } from "../../../../../domain/settings/every-ok.ts";
 import type { LoadedEslintPlugin } from "../pieces/eslint-plugin-schema.ts";
 import type { Rule } from "../toolchain/eslint-instance.ts";
 import type { EslintMajorBoundary } from "../toolchain/eslint-major-boundary.ts";
-import { checkRuleNameOf, type PluginCheck } from "./check-rule-id.ts";
+import { type PluginCheck } from "./check-rule-id.ts";
 
 export type PieceSource = {
   readonly check: PluginCheck;
@@ -107,7 +108,7 @@ const namedRuleOf = (request: {
     : {
         outcome: "ok",
         value: [
-          checkRuleNameOf({ check }),
+          mapCheckToAddressText({ check }),
           checkRuleOf({ rule, title: check.symptom.title, boundary: request.boundary }),
         ],
       };

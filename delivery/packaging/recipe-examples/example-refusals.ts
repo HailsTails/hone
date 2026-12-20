@@ -1,6 +1,6 @@
 import {
   type CheckAddressText,
-  checkAddressTextOf,
+  mapCheckToAddressText,
 } from "../../../src/domain/language-layer/check-address-text.ts";
 import type {
   AnsweredForm,
@@ -70,7 +70,7 @@ export type ExamplesProof = {
 };
 
 const mapAnswerToAddressed = (request: { readonly answer: AnsweredForm }): Addressed => ({
-  check: checkAddressTextOf({ check: request.answer.check }),
+  check: mapCheckToAddressText({ check: request.answer.check }),
   form: request.answer.form,
 });
 
@@ -78,7 +78,7 @@ const listDeclaredForms = (request: {
   readonly checks: readonly FormedCheck[];
 }): readonly Addressed[] =>
   request.checks.flatMap((check) =>
-    check.forms.map((form) => ({ check: checkAddressTextOf({ check }), form })),
+    check.forms.map((form) => ({ check: mapCheckToAddressText({ check }), form })),
   );
 
 const findAddressed = (request: {

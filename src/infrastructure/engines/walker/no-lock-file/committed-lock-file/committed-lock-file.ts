@@ -1,7 +1,9 @@
-import { locatedPackageManifestOf } from "../../runner/pieces/dependency-files.ts";
+import {
+  DEPENDENCY_SECTIONS,
+  locatedPackageManifestOf,
+} from "../../runner/pieces/dependency-files.ts";
 import type { WalkerPiece } from "../../runner/pieces/walker-piece.ts";
 
-const DEPENDENCY_SECTIONS = ["dependencies", "devDependencies", "optionalDependencies"];
 const LOCK_FILE =
   /(?:^|\/)(?:package-lock\.json|npm-shrinkwrap\.json|pnpm-lock\.yaml|yarn\.lock|bun\.lockb?)$/;
 
