@@ -126,7 +126,7 @@ export const createUpgradePlan = async (
     return { outcome: "failed", error: { kind: "mapping-refused", refusals: [held.error] } };
   }
   const clauseChecks = createClauseChecks({
-    clauses: request.catalogues.flatMap(({ versionOneClauses }) => versionOneClauses),
+    versionOneClauses: request.catalogues.map(({ versionOneClauses }) => versionOneClauses),
     content: held.value,
   });
   const mapped = mapInputsToVersionTwo({

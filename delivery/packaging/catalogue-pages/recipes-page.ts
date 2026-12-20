@@ -1,4 +1,4 @@
-import { checkAddressOfNames } from "../../../src/domain/language-layer/check-address-text.ts";
+import { mapCheckNamesToAddressText } from "../../../src/domain/language-layer/check-address-text.ts";
 import type { CatalogueFile } from "../../../src/infrastructure/content-files/symptom-catalogues/symptom-catalogue-wire.ts";
 import {
   blocksOf,
@@ -28,7 +28,7 @@ type AnsweredForm = Example["answers"][number];
 
 const mapAnswerToText = (request: { readonly answer: AnsweredForm }): string => {
   const { check, form } = request.answer;
-  return `[${checkAddressOfNames(check)} ${form}](symptoms/${check.symptom}/${check.check}.md#${form})`;
+  return `[${mapCheckNamesToAddressText(check)} ${form}](symptoms/${check.symptom}/${check.check}.md#${form})`;
 };
 
 const mapExampleToText = (request: {

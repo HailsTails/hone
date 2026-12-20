@@ -1,5 +1,6 @@
+import { mapCheckToAddressText } from "../../language-layer/check-address-text.ts";
 import type { CheckAddressText } from "../../language-layer/check-address-text.ts";
-import { checkAddressOf, qualifiedAddressOf } from "../../language-layer/check-address.ts";
+import { qualifiedAddressOf } from "../../language-layer/check-address.ts";
 import type { RepoPath } from "../../repository/repo-path-types.ts";
 import type { BoundCheckMeasurement, CheckMeasurement } from "../../runner/check-observations.ts";
 import { codePointOrder } from "../code-point-order.ts";
@@ -55,7 +56,7 @@ export const mapDebtToCountedPlace = (debt: Debt): readonly CountedPlace[] =>
     ? [
         {
           ruleSet: debt.reach.check.symptom.ruleSet,
-          check: checkAddressOf({ check: debt.reach.check }),
+          check: mapCheckToAddressText({ check: debt.reach.check }),
           file: debt.file,
           findings: debt.findings,
         },

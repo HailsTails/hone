@@ -7,7 +7,7 @@ import type {
   WrittenRecord,
 } from "../../../domain/records/upgrade/records-mapping.ts";
 import { createRepoPath } from "../../../domain/repository/repo-path.ts";
-import { TOOL_RULE_SET } from "../../../domain/rule-set/clause-address.ts";
+import { createClauseIndex, TOOL_RULE_SET } from "../../../domain/rule-set/clause-address.ts";
 import { createClauseAddress } from "../../../domain/rule-set/create-clause-address.ts";
 import { createRuleSetName } from "../../../domain/rule-set/create-rule-set-name.ts";
 import { everyOk } from "../../../domain/settings/every-ok.ts";
@@ -38,10 +38,12 @@ describe("mapWrittenToReachBeyondEntries", () => {
     const [loops, testBody] = addresses.value;
     const file = createRepoPath("src/a.ts");
     assert(file.outcome === "ok");
-    const clauseChecks: ClauseChecks<CheckAddress> = new Map([
-      ["CD-15#loops", [LOOPS_CHECK]],
-      ["CD-27#test-body-logic", [TEST_BODY_CHECK]],
-    ]);
+    const clauseChecks: ClauseChecks<CheckAddress> = createClauseIndex({
+      entries: [
+        [loops, [LOOPS_CHECK]],
+        [testBody, [TEST_BODY_CHECK]],
+      ],
+    });
     const inputs: readonly RecordInput[] = [
       {
         kind: "file-carve-out",
@@ -85,7 +87,9 @@ describe("mapWrittenToReachBeyondEntries", () => {
     const [loops] = addresses.value;
     const file = createRepoPath("src/a.ts");
     assert(file.outcome === "ok");
-    const clauseChecks: ClauseChecks<CheckAddress> = new Map([["CD-15#loops", [LOOPS_CHECK]]]);
+    const clauseChecks: ClauseChecks<CheckAddress> = createClauseIndex({
+      entries: [[loops, [LOOPS_CHECK]]],
+    });
     const inputs: readonly RecordInput[] = [
       {
         kind: "authorised-location",
@@ -110,7 +114,9 @@ describe("mapWrittenToReachBeyondEntries", () => {
     const [loops] = addresses.value;
     const file = createRepoPath("src/a.ts");
     assert(file.outcome === "ok");
-    const clauseChecks: ClauseChecks<CheckAddress> = new Map([["CD-15#loops", [LOOPS_CHECK]]]);
+    const clauseChecks: ClauseChecks<CheckAddress> = createClauseIndex({
+      entries: [[loops, [LOOPS_CHECK]]],
+    });
     const inputs: readonly RecordInput[] = [
       {
         kind: "authorised-location",
@@ -132,13 +138,15 @@ describe("mapWrittenToReachBeyondEntries", () => {
   it("names a record at a check of a clause no entry holds at that file", () => {
     const addresses = everyOk({ entries: SETTINGS_ADDRESSES, resolve: createClauseAddress });
     assert(addresses.outcome === "ok");
-    const [loops] = addresses.value;
+    const [loops, testBody] = addresses.value;
     const file = createRepoPath("src/a.ts");
     assert(file.outcome === "ok");
-    const clauseChecks: ClauseChecks<CheckAddress> = new Map([
-      ["CD-15#loops", [LOOPS_CHECK]],
-      ["CD-27#test-body-logic", [TEST_BODY_CHECK]],
-    ]);
+    const clauseChecks: ClauseChecks<CheckAddress> = createClauseIndex({
+      entries: [
+        [loops, [LOOPS_CHECK]],
+        [testBody, [TEST_BODY_CHECK]],
+      ],
+    });
     const inputs: readonly RecordInput[] = [
       {
         kind: "authorised-location",
@@ -163,7 +171,9 @@ describe("mapWrittenToReachBeyondEntries", () => {
     const [loops] = addresses.value;
     const file = createRepoPath("src/a.ts");
     assert(file.outcome === "ok");
-    const clauseChecks: ClauseChecks<CheckAddress> = new Map([["CD-15#loops", [LOOPS_CHECK]]]);
+    const clauseChecks: ClauseChecks<CheckAddress> = createClauseIndex({
+      entries: [[loops, [LOOPS_CHECK]]],
+    });
     const inputs: readonly RecordInput[] = [
       {
         kind: "authorised-location",
@@ -196,10 +206,12 @@ describe("mapWrittenToReachBeyondEntries", () => {
       name: "loops",
       symptom: { ruleSet: acme, name: "loop-keyword" },
     };
-    const clauseChecks: ClauseChecks<CheckAddress> = new Map([
-      ["CD-15#loops", [LOOPS_CHECK]],
-      ["acme/CD-15#loops", [acmeLoopsCheck]],
-    ]);
+    const clauseChecks: ClauseChecks<CheckAddress> = createClauseIndex({
+      entries: [
+        [loops, [LOOPS_CHECK]],
+        [acmeLoopsClause, [acmeLoopsCheck]],
+      ],
+    });
     const inputs: readonly RecordInput[] = [
       {
         kind: "file-carve-out",
@@ -221,7 +233,7 @@ describe("mapWrittenToReachBeyondEntries", () => {
   });
 
   it("names every record when no entry was held", () => {
-    const clauseChecks: ClauseChecks<CheckAddress> = new Map();
+    const clauseChecks: ClauseChecks<CheckAddress> = createClauseIndex({ entries: [] });
 
     const reachBeyondEntries = mapWrittenToReachBeyondEntries({
       clauseChecks,

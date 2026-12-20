@@ -1,9 +1,13 @@
 import { assert, describe, expect, it } from "vitest";
 
-import { TOOL_RULE_SET } from "../../rule-set/clause-address.ts";
+import { createMemberClauseIndex, TOOL_RULE_SET } from "../../rule-set/clause-address.ts";
 import { createClauseAddress } from "../../rule-set/create-clause-address.ts";
 import type { Remedy } from "../../runner/runner-result-types.ts";
-import { mapFindingToSymptomReading, type SymptomReading } from "./version-one-clauses.ts";
+import {
+  mapFindingToSymptomReading,
+  type SymptomReading,
+  type VersionOneClause,
+} from "./version-one-clauses.ts";
 
 describe("mapFindingToSymptomReading", () => {
   it.each<{
@@ -74,7 +78,7 @@ describe("mapFindingToSymptomReading", () => {
     assert(testBodyLogic.outcome === "ok");
     assert(resultFailures.outcome === "ok");
     assert(found.outcome === "ok");
-    const clauses = [
+    const versionOneClauses: readonly VersionOneClause[] = [
       {
         clause: parameterReassignment.value,
         sight: {
@@ -98,10 +102,10 @@ describe("mapFindingToSymptomReading", () => {
         checks: [],
       },
       { clause: resultFailures.value, sight: { kind: "sees-no-symptom" }, checks: [] },
-    ] satisfies Parameters<typeof mapFindingToSymptomReading>[0]["clauses"];
+    ];
 
     const symptomReading = mapFindingToSymptomReading({
-      clauses,
+      clauses: createMemberClauseIndex({ members: versionOneClauses }),
       finding: { clause: found.value, remedy },
     });
 

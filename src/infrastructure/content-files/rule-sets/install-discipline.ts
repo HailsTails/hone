@@ -6,6 +6,7 @@ import type { Held } from "../../../application/ports/rule-set/rule-set-files.ts
 import type { VersionTwoLoadFailure } from "../../../domain/report/load-failure.ts";
 import type { AbsolutePath } from "../../../domain/repository/absolute-path-types.ts";
 import type { Result } from "../../../domain/result.ts";
+import { readClauseEntries } from "../../../domain/rule-set/clause-address.ts";
 import {
   type DisciplineId,
   VERSION_ONE_ENGINE_IDS,
@@ -117,7 +118,7 @@ export const readInstallDiscipline = (
   if (names.outcome === "failed") {
     return names;
   }
-  const named = names.value.namedClauses.filter(
+  const named = readClauseEntries({ index: names.value.namedClauses }).filter(
     (entry) => entry.clause.discipline === request.discipline,
   );
   if (named.length === 0) {

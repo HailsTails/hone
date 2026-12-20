@@ -3,10 +3,7 @@ import type { RepoPath } from "../../../../../domain/repository/repo-path-types.
 import type { Result } from "../../../../../domain/result.ts";
 import type { CheckNativeException } from "../../../../../domain/runner/check-observations.ts";
 import type { RunnerFailure } from "../../../../../domain/runner/runner-failure.ts";
-import type {
-  NativeException,
-  ScriptOptionCause,
-} from "../../../../../domain/runner/runner-result-types.ts";
+import type { ScriptOptionCause } from "../../../../../domain/runner/runner-result-types.ts";
 import type { SelectedNamedCheck } from "../checks-runner/checks-run-types.ts";
 import { filesNamed, repositoryDirectoryOf } from "../config-roots/checks-paths.ts";
 import {
@@ -18,7 +15,6 @@ import {
   type ScriptOption,
   type ScriptOptionException,
   scannedScriptsFor,
-  type SelectedRule,
   trackedPackagePaths,
   unreadableScriptExceptions,
 } from "./package-script-scanner.ts";
@@ -168,17 +164,6 @@ const trackedFor = <Subject extends RuleSubject>(
       packageJsonExceptions({ ...request, packagePath }),
     ),
   ]).then((outcomes) => gatheredOutcomes({ outcomes }));
-
-export const trackedExceptionsOfRules = (
-  request: TrackedRequest & { readonly selectedRules: readonly SelectedRule[] },
-): Promise<Outcome<readonly NativeException[]>> =>
-  trackedFor({
-    ...request,
-    selectedRules: request.selectedRules.map(({ ruleId, clause }) => ({
-      ruleId,
-      subject: { clause },
-    })),
-  });
 
 export const trackedNamedExceptionsOf = (
   request: TrackedRequest & { readonly selected: readonly SelectedNamedCheck[] },

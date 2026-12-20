@@ -1,5 +1,5 @@
 import type { CheckFinding, NamedGovernedRun } from "../../finding/governance.ts";
-import { checkAddressOf } from "../../language-layer/check-address.ts";
+import { mapCheckToAddressText } from "../../language-layer/check-address-text.ts";
 import type { CheckEngines } from "../../language-layer/rule-content.ts";
 import { exclusionOf } from "../../repository/exclusion.ts";
 import type { RepoPath } from "../../repository/repo-path-types.ts";
@@ -45,7 +45,7 @@ export const siteAddressText = (request: { readonly site: SitePlace | OwnedSiteP
     : request.site.address;
 
 const addressOf = (request: { readonly site: Site }): string =>
-  checkAddressOf({ check: request.site.check });
+  mapCheckToAddressText({ check: request.site.check });
 
 const siteKey = (request: { readonly site: SitePlace | UnrecordableSite }): string => {
   const { site } = request;
@@ -75,7 +75,7 @@ const mapSiteToFindingCount = (request: {
   const { site } = request;
   return mapPlacesToFindingCount({
     counts: request.counts,
-    places: [{ check: checkAddressOf({ check: site.check }), file: site.file }],
+    places: [{ check: mapCheckToAddressText({ check: site.check }), file: site.file }],
   });
 };
 

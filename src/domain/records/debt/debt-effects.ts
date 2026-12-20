@@ -1,4 +1,4 @@
-import { checkAddressOf } from "../../language-layer/check-address.ts";
+import { mapCheckToAddressText } from "../../language-layer/check-address-text.ts";
 import type { RepoPath } from "../../repository/repo-path-types.ts";
 import { ownedNameText } from "../../rule-set/rule-set-identity.ts";
 import type {
@@ -46,7 +46,7 @@ export const debtAddressOf = (request: { readonly debt: Debt }): string =>
     ruleSet: request.debt.symptom.ruleSet,
     name:
       request.debt.reach.reaches === "one-check"
-        ? checkAddressOf({ check: request.debt.reach.check })
+        ? mapCheckToAddressText({ check: request.debt.reach.check })
         : request.debt.symptom.name,
   });
 

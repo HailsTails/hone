@@ -1,20 +1,17 @@
 import { z } from "zod";
 
-import type { LoadedRunner } from "../../../application/ports/engine/runner-module.ts";
 import type { Result } from "../../../domain/result.ts";
 import type { SourceCase } from "../../../domain/rule-set/rule-set-types.ts";
 import type { CheckBinding } from "../../../domain/runner/check-binding.ts";
 import type {
   CaseMismatch,
   CheckConformanceFailure,
-  ConformanceFailure,
 } from "../../../domain/runner/conformance-types.ts";
 import {
   type RunnerFailure,
   rejectedCall,
   runnerInvalidOutput,
 } from "../../../domain/runner/runner-failure.ts";
-import type { RunnerClause } from "../../../domain/runner/runner-module-types.ts";
 import type { CaseVerdict } from "../../../domain/runner/runner-result-types.ts";
 import { caseVerdictSchema, runnerResultSchema } from "./runner-module/runner-result-schema.ts";
 
@@ -97,23 +94,6 @@ const compareCases = async (request: {
       (returned) => conformanceOf({ returned, cases: request.cases }),
       (thrown: unknown) => rejectedCall({ thrown }),
     );
-
-export const checkConformance = async (request: {
-  readonly clause: RunnerClause;
-  readonly cases: readonly SourceCase[];
-  readonly runner: Pick<LoadedRunner, "conform">;
-}): Promise<Result<readonly ConformanceFailure[], RunnerFailure>> => {
-  const compared = await compareCases({
-    ...request,
-    act: () => request.runner.conform({ clause: request.clause, cases: request.cases }),
-  });
-  return compared.outcome === "failed"
-    ? compared
-    : {
-        outcome: "ok",
-        value: compared.value.map((failure) => ({ ...failure, clause: request.clause.address })),
-      };
-};
 
 export const namedCheckConformance = async (request: {
   readonly binding: CheckBinding;

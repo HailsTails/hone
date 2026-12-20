@@ -2,7 +2,7 @@ import type { DirectoryPort } from "../../../application/ports/file-system/direc
 import type { FileTextPort } from "../../../application/ports/file-system/file-text-port.ts";
 import type { PathPort } from "../../../application/ports/host/path-port.ts";
 import type { SymptomCatalogueRepository } from "../../../application/ports/symptom-catalogue-repository.ts";
-import { checkAddressTextOf } from "../../../domain/language-layer/check-address-text.ts";
+import { mapCheckToAddressText } from "../../../domain/language-layer/check-address-text.ts";
 import type {
   CatalogueContent,
   ContentHolding,
@@ -138,7 +138,7 @@ const readPlacedItems = (
 const createSourceKey = (placed: PlacedItem): string =>
   placed.within === undefined
     ? placed.name
-    : checkAddressTextOf({ check: { name: placed.name, symptom: { name: placed.within } } });
+    : mapCheckToAddressText({ check: { name: placed.name, symptom: { name: placed.within } } });
 
 const mapItemsToSourceFiles = (request: {
   readonly items: readonly PlacedItem[];
@@ -186,7 +186,7 @@ const addSourceFiles = (request: {
     recipes: content.recipes.map((recipe) => addSourceFile({ item: recipe, files: recipeFiles })),
     checks: content.checks.map((check) => ({
       ...check,
-      page: checkFiles.get(checkAddressTextOf({ check })) ?? check.page,
+      page: checkFiles.get(mapCheckToAddressText({ check })) ?? check.page,
     })),
   };
 };
