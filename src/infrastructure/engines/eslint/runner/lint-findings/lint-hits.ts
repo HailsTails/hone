@@ -9,7 +9,6 @@ import type {
   DirectiveExtent,
 } from "../../../../../domain/runner/check-observations.ts";
 import type { RunnerFailure } from "../../../../../domain/runner/runner-failure.ts";
-import type { Hit, NativeException } from "../../../../../domain/runner/runner-result-types.ts";
 import { CUT_MARK, SNIPPET_LIMIT } from "../../../protocol/runner-module/snippet.ts";
 import {
   type DisableClosing,
@@ -18,20 +17,10 @@ import {
 import { INLINE_CONFIG_RULE_ID, type LintedMessage } from "../toolchain/eslint-instance.ts";
 import { commentValueOf } from "./checks-comment-value.ts";
 
-export type LintedClause = {
-  readonly ruleId: string;
-  readonly clause: { readonly address: ClauseAddress };
-};
-
 export type RuleHit = {
   readonly clause: ClauseAddress;
   readonly line: number;
   readonly column: number;
-};
-
-export type MessageReading = {
-  readonly ruleHits: readonly RuleHit[];
-  readonly nativeExceptions: readonly NativeException[];
 };
 
 type Outcome<Value> = Result<Value, RunnerFailure>;
@@ -255,41 +244,6 @@ const createRuleReading = <Identity>(request: {
       };
 };
 
-export const mapMessagesToReading = (request: {
-  readonly file: RepoPath;
-  readonly messages: readonly LintedMessage[];
-  readonly selected: readonly LintedClause[];
-}): Outcome<MessageReading> => {
-  const read = createRuleReading({
-    ...request,
-    selected: request.selected.map(({ ruleId, clause }) => ({ ruleId, identity: clause.address })),
-  });
-  if (read.outcome === "failed") return read;
-  const nativeExceptions = read.value.nativeExceptions.map(
-    ({ identity, ...native }): NativeException =>
-      native.kind === INLINE_DISABLE
-        ? {
-            kind: native.kind,
-            file: native.file,
-            line: native.line,
-            text: native.text,
-            clause: identity,
-            reach: native.reach === "all-rules" ? "every-selected-clause" : "one-clause",
-          }
-        : { ...native, clause: identity },
-  );
-  return {
-    outcome: "ok",
-    value: {
-      ruleHits: read.value.ruleHits.map(({ identity, ...location }) => ({
-        ...location,
-        clause: identity,
-      })),
-      nativeExceptions,
-    },
-  };
-};
-
 type NamedMessageReading = {
   readonly ruleHits: readonly (RuleLocation & { readonly check: CheckAddressText })[];
   readonly nativeExceptions: readonly CheckNativeException[];
@@ -349,16 +303,6 @@ const anchoredHit = (request: {
     column: request.location.column,
   }),
 });
-
-export const hitsCutFrom = (request: {
-  readonly file: RepoPath;
-  readonly ruleHits: readonly RuleHit[];
-  readonly lines: readonly string[];
-}): readonly Hit[] =>
-  request.ruleHits.map(({ clause, ...location }) => ({
-    ...anchoredHit({ ...request, location }),
-    clause,
-  }));
 
 export const namedHitsCutFrom = (request: {
   readonly file: RepoPath;

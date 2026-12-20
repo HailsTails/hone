@@ -80,7 +80,7 @@ Give each piece source file a co-located `.test.ts`. A piece's test runs the cla
 - an audit piece calls `conform` on an audit runner (the `class-syntax.test.ts` of the audit piece behind `authored-class-or-this#class-keyword` builds one with `createWalkerRunner` and the real TypeScript parse port);
 - an ESLint piece calls the ESLint port's `lintSourceCases` with its plugin (`cd14/cd14.eslint-plugin.test.ts` in the same discipline's ESLint piece).
 
-A path-only audit piece reads no source, so its test can call `check.createCheck` and then `createFileCheck` directly on each path, as the probe's does. The runner's own suite runs core's `checkConformance` over every shared piece it serves (see "Adding a mechanism", step 4). FR-8's import checks (below) cover the new files with no change.
+A path-only audit piece reads no source, so its test can call `check.createCheck` and then `createFileCheck` directly on each path, as the probe's does. The engine's own suite runs the conformance kit over every check its pieces serve (see "Adding a mechanism", step 4). FR-8's import checks (below) cover the new files with no change.
 
 ### Worked example: the probe discipline
 
@@ -108,38 +108,35 @@ A repository selects it by naming the rule set and the clause. The test's select
 
 ### 1. The runner
 
-Create `mechanisms/<MechanismId>/runner/runner.ts`. The id is lower-case words joined by hyphens, and never `not-run` or `not-adopted`, which `disciplines.json` reserves for a clause adopted with its mechanism not run and a clause a repository does not adopt. The module has one named export, `runner`, built by a factory in its own file so the runner's tests can call the factory with test doubles. The ESLint runner's `runner.ts`:
+Create the engine's `runner/runner.ts`. Its one required export is `namedChecksRunner`, built by a factory in its own file so the runner's tests can call the factory with test doubles. The walker's `runner.ts`:
 
 ```ts
-export const runner = toolchainBoundEmbeddedRunner({
-  toolchain: loadEslintToolchain({ peers: defaultEslintToolchainPeers }),
-  projectedKinds: ESLINT_PROJECTED_KINDS,
-  runnerOf: (toolchain) =>
-    createEslintRunner({
+export const namedChecksRunner = toolchainBoundNamedChecksRunner({
+  fileScope: "tracked",
+  toolchain: parsePort,
+  projectedKinds: ["inline-disable"],
+  runnerOf: (parse) =>
+    createWalkerRunner({
       fileText: createDefaultFileTextPort({}),
       modules: createDefaultModuleLoaderPort({}),
       path: createDefaultPathPort({}),
-      eslint: createEslintPort({ toolchain }),
+      parse,
+      entryKind: createDefaultEntryKindPort({}),
     }),
 });
 ```
 
-A runner whose tool comes from the adopting repository declares that tool as a peer dependency with a `ToolchainRequirement` that says whether the peer is `required`, as `typescript` is for the audit mechanism, or `optional`, as the ESLint toolchain is, matching the package's `peerDependenciesMeta`, and whose floor is the oldest release its API use is tested on, and is given a `PeerToolchain`: the package location port (`core/platform-ports/package-location-port.ts`) and a dynamic import per package. It loads each package through `loadedPeer` (`core/mechanism-port/toolchain-requirement.ts`) and binds itself to the result with `toolchainBoundStandaloneRunner` or `toolchainBoundEmbeddedRunner` (`core/mechanism-port/toolchain-bound-runner.ts`), which build the runner once. A missing, unloadable or out-of-range tool is the failure `toolchain-unavailable`, and one that resolves from inside the installed core package is `toolchain-shadowed`, both before any piece loads.
+A runner whose tool comes from the adopting repository declares that tool as a peer dependency, `required` or `optional` to match the package's `peerDependenciesMeta`, with a floor at the oldest release its API use is tested on. It binds itself to the loaded tool with `toolchainBoundNamedChecksRunner` (`src/infrastructure/engines/protocol/toolchain/toolchain-bound-runner.ts`), which builds the runner once. A missing, unloadable or out-of-range tool is the failure `toolchain-unavailable`, and one that resolves from inside the installed Hone package is `toolchain-shadowed`, both before any piece loads.
 
-Core loads `runner.ts` once per check and parses the export with its own schema (`core/mechanism-port/runner-module-schema.ts`). An unknown exception path, a missing member or a member that is not a function is the load failure `runner-invalid`. Core also parses everything a runner returns; a value outside its schema, a hit for a clause or file it was not asked about, or a call that throws or rejects is `runner-invalid-output`, and the check exits `2`. A runner reports its own failures as a `RunnerFailure` (`core/mechanism-port/runner-failure.ts`): `piece-invalid`, `tool-failed`, `file-unreadable`, `file-unparseable`, `plugin-conflict`, `team-config-unloadable`, `runner-invalid-output`, `toolchain-unavailable` or `toolchain-shadowed`.
+Hone loads `runner.ts` at run time and parses `namedChecksRunner` with `namedChecksRunnerModuleSchema` (`src/infrastructure/engines/protocol/checks/checks-runner-module-schema.ts`): `fileScope` (`tracked` or `typescript`), `projectedKinds`, and the calls `run`, `conform` and `project`. A missing member, or a member of the wrong kind, is the load failure `runner-invalid`. Hone also parses everything a call returns; a value outside its schema, or a call that throws or rejects, is `runner-invalid-output`, and the check exits `2`.
 
-Either kind of runner may also return `measured`: a list of `{ clause, file }` pairs, one for each clause it measured on each file. Only the mechanism knows this, so core infers none of it. A file the runner was handed and skipped has no pair, and neither does a run that did not happen. A pair for a clause or file the request did not hold is `runner-invalid-output`. `hone prune-debt` removes a stale or forfeited `file-carve-out` on a file that still exists only when its clause and file are among the pairs and no finding or native exception still holds them. A runner that returns no `measured` has measured nothing, so its debt on files that still exist stays for a person.
+Use Hone's platform ports for files, module loading and paths, and wrap the tool itself in one factory file that is the only place the tool's package is imported. The walker's is `typescript-parse.ts`; the ESLint runner's is `eslint-toolchain.ts`, with `inline-config-parser.ts` the only importer of `@eslint/plugin-kit`.
 
-Use core's ports (`core/platform-ports/`) for files, module loading and paths, and wrap the tool itself in one factory file that is the only place the tool's package is imported. The audit mechanism's is `typescript-parse.ts`; the ESLint runner's is `eslint-toolchain.ts` (`eslint`, `@typescript-eslint/parser`, `@typescript-eslint/eslint-plugin` and `typescript`), with `inline-config-parser.ts` the only importer of `@eslint/plugin-kit`.
+### 2. The run, conform and project calls
 
-### 2. Choose an exception path
-
-A runner declares `exceptionPath`, which tells core how the tool's own exception formats are handled.
-
-- **Standalone** (`"standalone"`): the tool has no exception format of its own, or none the repository can write to. The runner implements `run`, which returns raw hits for the selected clauses with no exception applied, and the `inline-disable` native exceptions it found, and `conform`, which runs a clause over its shared cases without reading any repository file. Core applies `discipline-exceptions.json` itself. The audit mechanism is standalone. The author's contract is `StandaloneRunner` in `core/mechanism-port/runner-module-schema.ts`.
-- **Embedded** (`"embedded"`): the tool has its own ignore, override, suppression or inline formats, which the team's own run of the tool honours. The runner reports every native channel that touches a selected clause, and writes a projection so the team's run honours the recorded exceptions. ESLint is embedded. The author's contract is `EmbeddedRunner` in `core/mechanism-port/embedded-runner-module-schema.ts`; see "Embedded mechanisms" below.
-
-Core knows only these two paths. A mechanism that fits neither would need a change to core.
+- `run` returns the hits for the bound checks, the native exceptions it found, `measured` (one `{ check, file }` pair for each check it measured on each file), and, for an engine that runs inside the team's own tool, the state of its projection. Hone applies the exception records itself.
+- `conform` runs one check's binding over its flag and allow cases without reading any repository file.
+- `project` writes the projection files the team's own run of the tool loads, and returns each path with `written`, `unchanged`, `removed` or `left-in-place`. `hone project` calls it. An engine with nothing to project, such as the walker, writes nothing.
 
 ### 3. The runner's other files
 
@@ -149,9 +146,7 @@ Core knows only these two paths. A mechanism that fits neither would need a chan
 
 ### 4. Conformance
 
-Each runner's suite runs core's `checkConformance` (`core/conformance/conformance.ts`) over the real runner as core loads it, for every shared clause its pieces serve. It calls the runner's `conform` and compares the flagged lines with each case's expected lines; the runner conforms for a clause when the result is ok and lists no failures. The audit mechanism's is `mechanisms/audit/runner/walker-conformance.test.ts`; the ESLint runner's is in `src/infrastructure/engines/eslint/runner/native-exceptions/native-exceptions.integration.test.ts` and `delivery/shipped-content/eslint-conformance.test.ts`. Conformance runs the real tool in memory, because the tool's verdict is what is being checked.
-
-A runner that answers a version 2 run through a checks runner, as ESLint does with its `checksRunner` export (`ChecksRunner` in `core/mechanism-port/checks-runner-types.ts`), implements `conform` there as well as `run`. `conform` is required: a module whose `checksRunner` has none is the load failure `runner-invalid`. `toolchainBoundChecksRunner` passes `conform` through the toolchain binding, as it does `run`. The report of a checks runner's `run` holds `projection`, the state of the root projection file, and `slices`, each other projection file it found `missing`, `out-of-date` or `unconfigured` (written for a declared config root whose folder holds no lint configuration on disk, so nothing loads it), named by its repository path. A checks runner reports no other slice state. Core lists each entry under `projectionProblems` as a line naming the file, which fails the check, whatever the root projection's state. The conformance kit (`runCheckConformance` in `@hailstails/hone/testing`, given a `ruleSet`) asks a standalone runner's `runner.conform`, and for an engine that runs through a native tool asks `checksRunner.conform`; such an engine with no `checksRunner` is the setup failure `runner-unloadable`, "the runner module exports no checksRunner, which version 2 conformance needs of an engine that runs through a native tool". Importing the module still builds its `runner` export; version 2 conformance does not call it.
+Each engine's suite runs the conformance kit (`runCheckConformance` in `@hailstails/hone/testing`) over the real runner as Hone loads it, for every check its pieces serve. The kit calls `namedChecksRunner.conform` and compares the flagged lines with each case's expected lines; the runner conforms for a check when the result is ok and lists no failures. The ESLint runner's are `src/composition/eslint-checks-conformance.integration.test.ts` and `delivery/shipped-content/eslint-conformance.test.ts`. Conformance runs the real tool in memory, because the tool's verdict is what is being checked.
 
 ### 5. Selecting it
 
@@ -168,17 +163,13 @@ These hold for every discipline and mechanism. Tests under `core/check/` check t
 
 ## Embedded mechanisms
 
-An embedded runner has the same `run` and `conform` as a standalone one, plus:
-
-- `projectedKinds`: the native exception kinds its own projection writes. Only these kinds can be matched by a record.
-- `run` also receives the repository's exception records for that mechanism, so it can regenerate the projection and compare it. It returns hits, the native exceptions it found, and the projection's state: `current`, `out-of-date`, `missing` or `not-included`. A projection that is missing or not included means the mechanism did not run: core lists `mechanism-not-run` and the check fails. An out-of-date one is a projection problem and also fails. It may also return `slices`, each a projection file other than the root one with its state, `missing`, `out-of-date`, `not-applied`, `unconfigured` or `nested-configuration`; a runner reports `nested-configuration` only beside a `not-included` projection, for a folder holding its own `disciplines.json` whose own config left the projection out of effect, and core names that folder on the `mechanism-not-run` entry; core lists each other state as a projection problem naming the file. A runner that returns none has none. It may also return `unprojectedFolders`: each `folder` whose files load a configuration the projection never reaches, such as one inside a folder holding its own `disciplines.json`, with the outermost such `selectionFolder` that holds it. The check prints nothing for them; `hone record-debt` writes no record for a file under one and prints a `nested-configuration` line instead, since that record could not take effect. A runner that returns none has none, and its type, `ReturnedEmbeddedRunReport`, leaves the field optional.
-- `project`: writes the projection files and returns each path with `written`, `unchanged`, `removed` or `left-in-place`. `hone project` calls it.
+An engine that runs inside the team's own tool, as ESLint does, reports every native channel that touches a bound check, and projects the recorded exceptions so the team's run honours them. Its `projectedKinds` are the native exception kinds its projection writes; only these kinds can be matched by a record. Its `run` report holds the projection's state: `current`, `out-of-date`, `missing` or `not-included`. A projection that is missing or not included means the engine did not run, and the check fails. An out-of-date one is a projection problem and also fails, as does each other projection file it lists under `slices`.
 
 Core passes every record for the mechanism to both calls, forfeited or not, and never passes the touched set. A forfeited file carve-out therefore stays in the projection; core's check reports it as `forfeited`, no longer counts it as holding any native exception, so each one it held is listed under `unrecorded`, and fails the run. Keep it that way: a runner must not compute forfeiture or read the touched set itself, so that whether a forfeited carve-out stays pushed down remains core's decision. No test checks this; it is a rule for review.
 
 ### Native channels
 
-Writing an embedded mechanism means listing every native channel the tool has and mapping each one to an exception kind core understands (`nativeExceptionSchema` in `core/mechanism-port/embedded-run-report-schema.ts`). A native exception is accepted only when its kind is in the runner's `projectedKinds` and a record in `discipline-exceptions.json` covers it; every other native exception is reported as unrecorded and fails the run, whether or not it currently hides a finding. A standalone run can always have its `inline-disable` exceptions covered. An `inline-disable` is debt on its clause in its file, so only an `authorised-location` or `file-carve-out` on that clause and file covers it, never a `clause-wide-carve-out`; editing a carved file forfeits the carve-out as for any other file carve-out. A `command-line-option` is never covered: it changes the whole run of its script, so no record can hold it.
+Writing an embedded mechanism means listing every native channel the tool has and mapping each one to an exception kind core understands (`checkNativeExceptionSchema` in `src/infrastructure/engines/protocol/checks/check-wire.ts`). A native exception is accepted only when its kind is in the runner's `projectedKinds` and a record in `discipline-exceptions.json` covers it; every other native exception is reported as unrecorded and fails the run, whether or not it currently hides a finding. A standalone run can always have its `inline-disable` exceptions covered. An `inline-disable` is debt on its clause in its file, so only an `authorised-location` or `file-carve-out` on that clause and file covers it, never a `clause-wide-carve-out`; editing a carved file forfeits the carve-out as for any other file carve-out. A `command-line-option` is never covered: it changes the whole run of its script, so no record can hold it.
 
 The ESLint runner's map. "Checked file" means a tracked `.ts`, `.tsx`, `.mts` or `.cts` file; "selected rule" means the rule id of a selected clause's ESLint piece.
 
