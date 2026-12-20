@@ -8,6 +8,7 @@ import type { RepoPath } from "../../domain/repository/repo-path-types.ts";
 import { createRepoPath } from "../../domain/repository/repo-path.ts";
 import type { Result } from "../../domain/result.ts";
 import type { ClauseAddress } from "../../domain/rule-set/clause-address-types.ts";
+import { createMemberClauseIndex } from "../../domain/rule-set/clause-address.ts";
 import { createClauseAddress } from "../../domain/rule-set/create-clause-address.ts";
 import { createRuleSetName } from "../../domain/rule-set/create-rule-set-name.ts";
 import type { EngineId } from "../../domain/rule-set/identifier-types.ts";
@@ -19,6 +20,7 @@ import type {
 import { everyOk } from "../../domain/settings/every-ok.ts";
 import type {
   ConsumerSelectionFile,
+  GivenClauseSettings,
   RuleSetLocation,
 } from "../../domain/settings/selection/selection-file.ts";
 import { clauseEditionsSchema } from "../content-files/edition.ts";
@@ -33,11 +35,22 @@ const INSTALL_ROOT = "/install";
 const ROOTS = [REPO_ROOT, INSTALL_ROOT] as const;
 const SELECTION_PATH = "/repo/disciplines.json";
 
+const SELECTION_DEFAULTS: ConsumerSelectionFile = {
+  version: 1,
+  ruleSets: [],
+  clauses: createMemberClauseIndex({ members: [] }),
+  exclude: [],
+  eslintConfigRoots: [],
+  fileExceptionWhyChains: "required",
+  reportOutput: "full",
+  assessment: { forfeiture: "this-run" },
+  clauseSettings: createMemberClauseIndex({ members: [] }),
+  checkEditions: "pinned",
+};
+
 const POSIX_PATH = createPathPort({ flavour: "posix", workingDirectory: () => "/repo" });
 
 const AUDIT = "walker";
-const ESLINT = "eslint";
-
 const ONE_EDITION = clauseEditionsSchema.parse(undefined);
 const EDITIONS_ONE_AND_TWO = clauseEditionsSchema.parse(["1", "2"]);
 const NO_DECLARATIONS: ClauseSettingDeclarations = {};
@@ -147,18 +160,6 @@ const CD_14_PIECE = pieceFile({
   ],
 });
 
-const CD_14_WITHOUT_CLASS_SYNTAX_PIECE = pieceFile({
-  discipline: "CD-14",
-  mechanism: AUDIT,
-  clauses: [
-    moduleClause({
-      pieceRoot: "/install/src/infrastructure/engines/walker/CD-14",
-      clause: "abstract-syntax",
-      module: "abstract-syntax.ts",
-    }),
-  ],
-});
-
 const TM_1 = disciplineFile({ id: "TM-1", clauses: [auditClause("no-tmp-files")] });
 
 const TM_1_PIECE = pieceFile({
@@ -210,41 +211,6 @@ const CD_14_EDITIONED_PIECE = pieceFile({
       pieceRoot: "/install/src/infrastructure/engines/walker/CD-14",
       clause: "abstract-syntax",
       module: "abstract-syntax.ts",
-    }),
-  ],
-});
-
-const CD_6 = disciplineFile({
-  id: "CD-6",
-  clauses: [mechanical({ id: "naming-convention", mechanisms: [ESLINT], keyword: "class" })],
-});
-
-const CD_6_PIECE = pieceFile({
-  discipline: "CD-6",
-  mechanism: ESLINT,
-  clauses: [
-    pieceClause({
-      pieceRoot: "/install/src/infrastructure/engines/eslint/CD-6",
-      clause: "naming-convention",
-      settings: {},
-      clauseSettings: NO_DECLARATIONS,
-      editions: ONE_EDITION,
-    }),
-  ],
-});
-
-const TD_1 = disciplineFile({ id: "TD-1", clauses: [auditClause("x")] });
-
-const TD_1_PIECE = pieceFile({
-  discipline: "TD-1",
-  mechanism: AUDIT,
-  clauses: [
-    pieceClause({
-      pieceRoot: "/install/src/infrastructure/engines/walker/TD-1",
-      clause: "x",
-      settings: { module: "x.ts" },
-      clauseSettings: { limit: { default: 3 } },
-      editions: ONE_EDITION,
     }),
   ],
 });
@@ -340,16 +306,11 @@ describe("selectionFrom selecting clauses", () => {
     const teamRules = createRepoPath("team-rules");
     assert(teamRules.outcome === "ok");
     const file: ConsumerSelectionFile = {
-      version: 1,
+      ...SELECTION_DEFAULTS,
       ruleSets: [[teamRuleSet.value, { location: "folder", path: teamRules.value }]],
-      clauses: [[teamNoTmpFiles.value, { state: "run", mechanism: "walker" }]],
-      exclude: [],
-      eslintConfigRoots: [],
-      fileExceptionWhyChains: "required",
-      reportOutput: "full",
-      assessment: { forfeiture: "this-run" },
-      clauseSettings: [],
-      checkEditions: "pinned",
+      clauses: createMemberClauseIndex({
+        members: [{ clause: teamNoTmpFiles.value, choice: { state: "run", mechanism: "walker" } }],
+      }),
     };
 
     const reading = selectionFrom({
@@ -404,16 +365,11 @@ describe("selectionFrom selecting clauses", () => {
       runner: "present",
     });
     const file: ConsumerSelectionFile = {
-      version: 1,
+      ...SELECTION_DEFAULTS,
       ruleSets: [[teamRuleSet.value, { location: "folder", path: teamRules.value }]],
-      clauses: [[teamNoTmpFiles.value, { state: "run", mechanism: "walker" }]],
-      exclude: [],
-      eslintConfigRoots: [],
-      fileExceptionWhyChains: "required",
-      reportOutput: "full",
-      assessment: { forfeiture: "this-run" },
-      clauseSettings: [],
-      checkEditions: "pinned",
+      clauses: createMemberClauseIndex({
+        members: [{ clause: teamNoTmpFiles.value, choice: { state: "run", mechanism: "walker" } }],
+      }),
     };
 
     const reading = selectionFrom({
@@ -458,16 +414,11 @@ describe("selectionFrom selecting clauses", () => {
       runner: "present",
     });
     const file: ConsumerSelectionFile = {
-      version: 1,
+      ...SELECTION_DEFAULTS,
       ruleSets: [[teamRuleSet.value, { location: "folder", path: teamRules.value }]],
-      clauses: [[teamNoTmpFiles.value, { state: "run", mechanism: "walker" }]],
-      exclude: [],
-      eslintConfigRoots: [],
-      fileExceptionWhyChains: "required",
-      reportOutput: "full",
-      assessment: { forfeiture: "this-run" },
-      clauseSettings: [],
-      checkEditions: "pinned",
+      clauses: createMemberClauseIndex({
+        members: [{ clause: teamNoTmpFiles.value, choice: { state: "run", mechanism: "walker" } }],
+      }),
     };
 
     selectionFrom({
@@ -480,10 +431,7 @@ describe("selectionFrom selecting clauses", () => {
       filePath: SELECTION_PATH,
     });
 
-    expect({
-      disciplines: rules.discipline.mock.calls,
-      pieces: rules.piece.mock.calls,
-    }).toEqual({
+    expect({ disciplines: rules.discipline.mock.calls, pieces: rules.piece.mock.calls }).toEqual({
       disciplines: [
         [{ ruleSetRoot: "/repo/team-rules", installRoot: "/install", discipline: "TM-1" }],
       ],
@@ -514,16 +462,14 @@ describe("selectionFrom selecting clauses", () => {
     const [vendor, generated, a] = paths.value;
     const rules = installRules();
     const file: ConsumerSelectionFile = {
-      version: 1,
+      ...SELECTION_DEFAULTS,
       ruleSets: [],
-      clauses: [[classSyntax.value, { state: "run", mechanism: "walker" }]],
+      clauses: createMemberClauseIndex({
+        members: [{ clause: classSyntax.value, choice: { state: "run", mechanism: "walker" } }],
+      }),
       exclude: [vendor, generated],
       eslintConfigRoots: [a],
       fileExceptionWhyChains: "optional",
-      reportOutput: "full",
-      assessment: { forfeiture: "this-run" },
-      clauseSettings: [],
-      checkEditions: "pinned",
     };
 
     const reading = selectionFrom({
@@ -536,13 +482,15 @@ describe("selectionFrom selecting clauses", () => {
       filePath: SELECTION_PATH,
     });
 
-    expect(reading).toMatchObject({
-      outcome: "ok",
-      value: {
-        excluded: ["vendor", "src/generated.ts"],
-        eslintConfigRoots: ["packages/a"],
-        fileExceptionWhyChains: "optional",
-      },
+    assert(reading.outcome === "ok");
+    expect({
+      excluded: reading.value.excluded,
+      eslintConfigRoots: reading.value.eslintConfigRoots,
+      fileExceptionWhyChains: reading.value.fileExceptionWhyChains,
+    }).toEqual({
+      excluded: ["vendor", "src/generated.ts"],
+      eslintConfigRoots: ["packages/a"],
+      fileExceptionWhyChains: "optional",
     });
   });
 
@@ -571,16 +519,11 @@ describe("selectionFrom selecting clauses", () => {
       runner: "present",
     });
     const file: ConsumerSelectionFile = {
-      version: 1,
+      ...SELECTION_DEFAULTS,
       ruleSets: [[teamRuleSet.value, { location: "repo-root" }]],
-      clauses: [[teamNoTmpFiles.value, { state: "run", mechanism: "walker" }]],
-      exclude: [],
-      eslintConfigRoots: [],
-      fileExceptionWhyChains: "required",
-      reportOutput: "full",
-      assessment: { forfeiture: "this-run" },
-      clauseSettings: [],
-      checkEditions: "pinned",
+      clauses: createMemberClauseIndex({
+        members: [{ clause: teamNoTmpFiles.value, choice: { state: "run", mechanism: "walker" } }],
+      }),
     };
 
     const reading = selectionFrom({
@@ -593,10 +536,20 @@ describe("selectionFrom selecting clauses", () => {
       filePath: SELECTION_PATH,
     });
 
-    expect(reading).toMatchObject({
-      outcome: "ok",
-      value: { bindings: [{ clause: { pieceRoot: "/repo/mechanisms/audit/TM-1" } }] },
-    });
+    assert(reading.outcome === "ok");
+    expect(reading.value.bindings).toEqual([
+      {
+        mechanism: "walker",
+        clause: {
+          address: { ruleSet: { name: "team" }, discipline: "TM-1", clause: "no-tmp-files" },
+          anchor: { kind: "keyword", keyword: "class" },
+          pieceRoot: "/repo/mechanisms/audit/TM-1",
+          settings: { module: "no-tmp-files.ts" },
+          clauseSettings: {},
+          edition: "1",
+        },
+      },
+    ]);
     expect(rules.discipline.mock.calls).toEqual([
       [{ ruleSetRoot: "/repo", installRoot: "/install", discipline: "TM-1" }],
     ]);
@@ -616,16 +569,11 @@ describe("selectionFrom selecting clauses", () => {
       }),
     };
     const file: ConsumerSelectionFile = {
-      version: 1,
+      ...SELECTION_DEFAULTS,
       ruleSets: [],
-      clauses: [[classSyntax.value, { state: "run", mechanism: "walker" }]],
-      exclude: [],
-      eslintConfigRoots: [],
-      fileExceptionWhyChains: "required",
-      reportOutput: "full",
-      assessment: { forfeiture: "this-run" },
-      clauseSettings: [],
-      checkEditions: "pinned",
+      clauses: createMemberClauseIndex({
+        members: [{ clause: classSyntax.value, choice: { state: "run", mechanism: "walker" } }],
+      }),
     };
 
     const reading = selectionFrom({
@@ -638,18 +586,14 @@ describe("selectionFrom selecting clauses", () => {
       filePath: SELECTION_PATH,
     });
 
-    expect(reading).toMatchObject({
-      outcome: "ok",
-      value: {
-        clauseRoots: [
-          {
-            clause: classSyntax.value,
-            ruleSetRoot: "/install",
-            checks: [{ name: "class-keyword", symptom: { name: "authored-class-or-this" } }],
-          },
-        ],
+    assert(reading.outcome === "ok");
+    expect(reading.value.clauseRoots).toEqual([
+      {
+        clause: classSyntax.value,
+        ruleSetRoot: "/install",
+        checks: [{ name: "class-keyword", symptom: { name: "authored-class-or-this" } }],
       },
-    });
+    ]);
     expect(rules.checks).toHaveBeenCalledExactlyOnceWith({
       installRoot: "/install",
       clause: classSyntax.value,
@@ -670,16 +614,11 @@ describe("selectionFrom selecting clauses", () => {
       }),
     };
     const file: ConsumerSelectionFile = {
-      version: 1,
+      ...SELECTION_DEFAULTS,
       ruleSets: [],
-      clauses: [[classSyntax.value, { state: "run", mechanism: "walker" }]],
-      exclude: [],
-      eslintConfigRoots: [],
-      fileExceptionWhyChains: "required",
-      reportOutput: "full",
-      assessment: { forfeiture: "this-run" },
-      clauseSettings: [],
-      checkEditions: "pinned",
+      clauses: createMemberClauseIndex({
+        members: [{ clause: classSyntax.value, choice: { state: "run", mechanism: "walker" } }],
+      }),
     };
 
     const reading = selectionFrom({
@@ -707,16 +646,11 @@ describe("selectionFrom selecting clauses", () => {
     const [repoRoot, installRoot] = roots.value;
     const rules = installRules();
     const file: ConsumerSelectionFile = {
-      version: 1,
+      ...SELECTION_DEFAULTS,
       ruleSets: [],
-      clauses: [[classSyntax.value, { state: "run", mechanism: "walker" }]],
-      exclude: [],
-      eslintConfigRoots: [],
-      fileExceptionWhyChains: "required",
-      reportOutput: "full",
-      assessment: { forfeiture: "this-run" },
-      clauseSettings: [],
-      checkEditions: "pinned",
+      clauses: createMemberClauseIndex({
+        members: [{ clause: classSyntax.value, choice: { state: "run", mechanism: "walker" } }],
+      }),
     };
 
     const reading = selectionFrom({
@@ -761,19 +695,14 @@ describe("selectionFrom selecting clauses", () => {
       runner: "present",
     });
     const file: ConsumerSelectionFile = {
-      version: 1,
+      ...SELECTION_DEFAULTS,
       ruleSets: [],
-      clauses: [
-        [classSyntax, { state: "run", mechanism: "walker" }],
-        [abstractSyntax, { state: "run", mechanism: "walker" }],
-      ],
-      exclude: [],
-      eslintConfigRoots: [],
-      fileExceptionWhyChains: "required",
-      reportOutput: "full",
-      assessment: { forfeiture: "this-run" },
-      clauseSettings: [],
-      checkEditions: "pinned",
+      clauses: createMemberClauseIndex({
+        members: [
+          { clause: classSyntax, choice: { state: "run", mechanism: "walker" } },
+          { clause: abstractSyntax, choice: { state: "run", mechanism: "walker" } },
+        ],
+      }),
     };
 
     const reading = selectionFrom({
@@ -786,13 +715,16 @@ describe("selectionFrom selecting clauses", () => {
       filePath: SELECTION_PATH,
     });
 
-    expect(reading).toMatchObject({
-      outcome: "ok",
-      value: {
-        selection: {
-          uncovered: [{ ruleSet: "hone", discipline: "CD-14", clause: "decorator-syntax" }],
-        },
-      },
+    assert(reading.outcome === "ok");
+    expect(reading.value.selection).toEqual({
+      selected: [
+        { address: classSyntax, mechanism: "walker", exceptions: "allowed" },
+        { address: abstractSyntax, mechanism: "walker", exceptions: "allowed" },
+      ],
+      uncovered: [{ ruleSet: "hone", discipline: "CD-14", clause: "decorator-syntax" }],
+      notAdopted: [],
+      notRun: [],
+      editions: [],
     });
   });
 
@@ -812,16 +744,11 @@ describe("selectionFrom selecting clauses", () => {
       runner: "present",
     });
     const file: ConsumerSelectionFile = {
-      version: 1,
+      ...SELECTION_DEFAULTS,
       ruleSets: [[teamRuleSet.value, { location: "folder", path: teamRules.value }]],
-      clauses: [[teamNoTmpFiles.value, { state: "run", mechanism: "walker" }]],
-      exclude: [],
-      eslintConfigRoots: [],
-      fileExceptionWhyChains: "required",
-      reportOutput: "full",
-      assessment: { forfeiture: "this-run" },
-      clauseSettings: [],
-      checkEditions: "pinned",
+      clauses: createMemberClauseIndex({
+        members: [{ clause: teamNoTmpFiles.value, choice: { state: "run", mechanism: "walker" } }],
+      }),
     };
 
     const reading = selectionFrom({
@@ -834,7 +761,20 @@ describe("selectionFrom selecting clauses", () => {
       filePath: SELECTION_PATH,
     });
 
-    expect(reading).toMatchObject({ outcome: "ok", value: { selection: { uncovered: [] } } });
+    assert(reading.outcome === "ok");
+    expect(reading.value.selection).toEqual({
+      selected: [
+        {
+          address: { ruleSet: { name: "team" }, discipline: "TM-1", clause: "no-tmp-files" },
+          mechanism: "walker",
+          exceptions: "allowed",
+        },
+      ],
+      uncovered: [],
+      notAdopted: [],
+      notRun: [],
+      editions: [],
+    });
   });
 });
 
@@ -847,16 +787,11 @@ describe("selectionFrom refusing a selection the rule sets cannot meet", () => {
     const [repoRoot, installRoot] = roots.value;
     const rules = listingRules(ABSENT);
     const file: ConsumerSelectionFile = {
-      version: 1,
+      ...SELECTION_DEFAULTS,
       ruleSets: [],
-      clauses: [[teamNoTmpFiles.value, { state: "run", mechanism: "walker" }]],
-      exclude: [],
-      eslintConfigRoots: [],
-      fileExceptionWhyChains: "required",
-      reportOutput: "full",
-      assessment: { forfeiture: "this-run" },
-      clauseSettings: [],
-      checkEditions: "pinned",
+      clauses: createMemberClauseIndex({
+        members: [{ clause: teamNoTmpFiles.value, choice: { state: "run", mechanism: "walker" } }],
+      }),
     };
 
     const reading = selectionFrom({
@@ -883,16 +818,11 @@ describe("selectionFrom refusing a selection the rule sets cannot meet", () => {
     const [repoRoot, installRoot] = roots.value;
     const rules = listingRules(ABSENT);
     const file: ConsumerSelectionFile = {
-      version: 1,
+      ...SELECTION_DEFAULTS,
       ruleSets: [],
-      clauses: [[cd99ClassSyntax.value, { state: "run", mechanism: "walker" }]],
-      exclude: [],
-      eslintConfigRoots: [],
-      fileExceptionWhyChains: "required",
-      reportOutput: "full",
-      assessment: { forfeiture: "this-run" },
-      clauseSettings: [],
-      checkEditions: "pinned",
+      clauses: createMemberClauseIndex({
+        members: [{ clause: cd99ClassSyntax.value, choice: { state: "run", mechanism: "walker" } }],
+      }),
     };
 
     const reading = selectionFrom({
@@ -919,16 +849,11 @@ describe("selectionFrom refusing a selection the rule sets cannot meet", () => {
     const [repoRoot, installRoot] = roots.value;
     const rules = listingRules(present(CD_14));
     const file: ConsumerSelectionFile = {
-      version: 1,
+      ...SELECTION_DEFAULTS,
       ruleSets: [],
-      clauses: [[noSuchClause.value, { state: "run", mechanism: "walker" }]],
-      exclude: [],
-      eslintConfigRoots: [],
-      fileExceptionWhyChains: "required",
-      reportOutput: "full",
-      assessment: { forfeiture: "this-run" },
-      clauseSettings: [],
-      checkEditions: "pinned",
+      clauses: createMemberClauseIndex({
+        members: [{ clause: noSuchClause.value, choice: { state: "run", mechanism: "walker" } }],
+      }),
     };
 
     const reading = selectionFrom({
@@ -955,16 +880,13 @@ describe("selectionFrom refusing a selection the rule sets cannot meet", () => {
     const [repoRoot, installRoot] = roots.value;
     const rules = listingRules(present(CD_14));
     const file: ConsumerSelectionFile = {
-      version: 1,
+      ...SELECTION_DEFAULTS,
       ruleSets: [],
-      clauses: [[libraryConstruction.value, { state: "run", mechanism: "walker" }]],
-      exclude: [],
-      eslintConfigRoots: [],
-      fileExceptionWhyChains: "required",
-      reportOutput: "full",
-      assessment: { forfeiture: "this-run" },
-      clauseSettings: [],
-      checkEditions: "pinned",
+      clauses: createMemberClauseIndex({
+        members: [
+          { clause: libraryConstruction.value, choice: { state: "run", mechanism: "walker" } },
+        ],
+      }),
     };
 
     const reading = selectionFrom({
@@ -991,16 +913,11 @@ describe("selectionFrom refusing a selection the rule sets cannot meet", () => {
     const [repoRoot, installRoot] = roots.value;
     const rules = listingRules(present(CD_14));
     const file: ConsumerSelectionFile = {
-      version: 1,
+      ...SELECTION_DEFAULTS,
       ruleSets: [],
-      clauses: [[classSyntax.value, { state: "run", mechanism: "eslint" }]],
-      exclude: [],
-      eslintConfigRoots: [],
-      fileExceptionWhyChains: "required",
-      reportOutput: "full",
-      assessment: { forfeiture: "this-run" },
-      clauseSettings: [],
-      checkEditions: "pinned",
+      clauses: createMemberClauseIndex({
+        members: [{ clause: classSyntax.value, choice: { state: "run", mechanism: "eslint" } }],
+      }),
     };
 
     const reading = selectionFrom({
@@ -1027,16 +944,11 @@ describe("selectionFrom refusing a selection the rule sets cannot meet", () => {
     const [repoRoot, installRoot] = roots.value;
     const rules = listingRules(present(CD_14));
     const file: ConsumerSelectionFile = {
-      version: 1,
+      ...SELECTION_DEFAULTS,
       ruleSets: [],
-      clauses: [[classSyntax.value, { state: "run", mechanism: "walker" }]],
-      exclude: [],
-      eslintConfigRoots: [],
-      fileExceptionWhyChains: "required",
-      reportOutput: "full",
-      assessment: { forfeiture: "this-run" },
-      clauseSettings: [],
-      checkEditions: "pinned",
+      clauses: createMemberClauseIndex({
+        members: [{ clause: classSyntax.value, choice: { state: "run", mechanism: "walker" } }],
+      }),
     };
 
     const reading = selectionFrom({
@@ -1067,16 +979,11 @@ describe("selectionFrom refusing a selection the rule sets cannot meet", () => {
       runner: "present",
     });
     const file: ConsumerSelectionFile = {
-      version: 1,
+      ...SELECTION_DEFAULTS,
       ruleSets: [],
-      clauses: [[classSyntax.value, { state: "run", mechanism: "walker" }]],
-      exclude: [],
-      eslintConfigRoots: [],
-      fileExceptionWhyChains: "required",
-      reportOutput: "full",
-      assessment: { forfeiture: "this-run" },
-      clauseSettings: [],
-      checkEditions: "pinned",
+      clauses: createMemberClauseIndex({
+        members: [{ clause: classSyntax.value, choice: { state: "run", mechanism: "walker" } }],
+      }),
     };
 
     const reading = selectionFrom({
@@ -1096,6 +1003,17 @@ describe("selectionFrom refusing a selection the rule sets cannot meet", () => {
   });
 
   it("is piece-missing when the piece has no entry for the clause", () => {
+    const withoutClassSyntaxPiece = pieceFile({
+      discipline: "CD-14",
+      mechanism: AUDIT,
+      clauses: [
+        moduleClause({
+          pieceRoot: "/install/src/infrastructure/engines/walker/CD-14",
+          clause: "abstract-syntax",
+          module: "abstract-syntax.ts",
+        }),
+      ],
+    });
     const classSyntax = createClauseAddress("CD-14#class-syntax");
     assert(classSyntax.outcome === "ok");
     const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
@@ -1103,20 +1021,15 @@ describe("selectionFrom refusing a selection the rule sets cannot meet", () => {
     const [repoRoot, installRoot] = roots.value;
     const rules = rulesReturning({
       disciplines: [present(CD_14)],
-      pieces: [present(CD_14_WITHOUT_CLASS_SYNTAX_PIECE)],
+      pieces: [present(withoutClassSyntaxPiece)],
       runner: "present",
     });
     const file: ConsumerSelectionFile = {
-      version: 1,
+      ...SELECTION_DEFAULTS,
       ruleSets: [],
-      clauses: [[classSyntax.value, { state: "run", mechanism: "walker" }]],
-      exclude: [],
-      eslintConfigRoots: [],
-      fileExceptionWhyChains: "required",
-      reportOutput: "full",
-      assessment: { forfeiture: "this-run" },
-      clauseSettings: [],
-      checkEditions: "pinned",
+      clauses: createMemberClauseIndex({
+        members: [{ clause: classSyntax.value, choice: { state: "run", mechanism: "walker" } }],
+      }),
     };
 
     const reading = selectionFrom({
@@ -1150,16 +1063,11 @@ describe("selectionFrom refusing a selection the rule sets cannot meet", () => {
       },
     });
     const file: ConsumerSelectionFile = {
-      version: 1,
+      ...SELECTION_DEFAULTS,
       ruleSets: [],
-      clauses: [[classSyntax.value, { state: "run", mechanism: "walker" }]],
-      exclude: [],
-      eslintConfigRoots: [],
-      fileExceptionWhyChains: "required",
-      reportOutput: "full",
-      assessment: { forfeiture: "this-run" },
-      clauseSettings: [],
-      checkEditions: "pinned",
+      clauses: createMemberClauseIndex({
+        members: [{ clause: classSyntax.value, choice: { state: "run", mechanism: "walker" } }],
+      }),
     };
 
     const reading = selectionFrom({
@@ -1184,16 +1092,6 @@ describe("selectionFrom refusing a selection the rule sets cannot meet", () => {
 });
 
 describe("selectionFrom with clauseSettings", () => {
-  const boundWith = (clauseSettings: unknown) => ({
-    outcome: "ok",
-    value: {
-      bindings: [
-        { clause: { settings: { module: "class-syntax.ts" }, clauseSettings } },
-        { clause: { settings: { module: "abstract-syntax.ts" }, clauseSettings: {} } },
-      ],
-    },
-  });
-
   it("delivers the piece's declared defaults beside its untouched mechanism settings when disciplines.json sets none", () => {
     const addresses = everyOk({ entries: SYNTAX_ADDRESSES, resolve: createClauseAddress });
     assert(addresses.outcome === "ok");
@@ -1203,19 +1101,14 @@ describe("selectionFrom with clauseSettings", () => {
     const [repoRoot, installRoot] = roots.value;
     const rules = settableRules();
     const file: ConsumerSelectionFile = {
-      version: 1,
+      ...SELECTION_DEFAULTS,
       ruleSets: [],
-      clauses: [
-        [classSyntax, { state: "run", mechanism: "walker" }],
-        [abstractSyntax, { state: "run", mechanism: "walker" }],
-      ],
-      exclude: [],
-      eslintConfigRoots: [],
-      fileExceptionWhyChains: "required",
-      reportOutput: "full",
-      assessment: { forfeiture: "this-run" },
-      clauseSettings: [],
-      checkEditions: "pinned",
+      clauses: createMemberClauseIndex({
+        members: [
+          { clause: classSyntax, choice: { state: "run", mechanism: "walker" } },
+          { clause: abstractSyntax, choice: { state: "run", mechanism: "walker" } },
+        ],
+      }),
     };
 
     const reading = selectionFrom({
@@ -1228,7 +1121,31 @@ describe("selectionFrom with clauseSettings", () => {
       filePath: SELECTION_PATH,
     });
 
-    expect(reading).toMatchObject(boundWith({ allowedNames: [], style: "plain" }));
+    assert(reading.outcome === "ok");
+    expect(reading.value.bindings).toEqual([
+      {
+        mechanism: "walker",
+        clause: {
+          address: classSyntax,
+          anchor: { kind: "keyword", keyword: "class" },
+          pieceRoot: "/install/src/infrastructure/engines/walker/CD-14",
+          settings: { module: "class-syntax.ts" },
+          clauseSettings: { allowedNames: [], style: "plain" },
+          edition: "1",
+        },
+      },
+      {
+        mechanism: "walker",
+        clause: {
+          address: abstractSyntax,
+          anchor: { kind: "keyword", keyword: "class" },
+          pieceRoot: "/install/src/infrastructure/engines/walker/CD-14",
+          settings: { module: "abstract-syntax.ts" },
+          clauseSettings: {},
+          edition: "1",
+        },
+      },
+    ]);
   });
 
   it("replaces only the declared keys disciplines.json gives", () => {
@@ -1240,19 +1157,17 @@ describe("selectionFrom with clauseSettings", () => {
     const [repoRoot, installRoot] = roots.value;
     const rules = settableRules();
     const file: ConsumerSelectionFile = {
-      version: 1,
+      ...SELECTION_DEFAULTS,
       ruleSets: [],
-      clauses: [
-        [classSyntax, { state: "run", mechanism: "walker" }],
-        [abstractSyntax, { state: "run", mechanism: "walker" }],
-      ],
-      exclude: [],
-      eslintConfigRoots: [],
-      fileExceptionWhyChains: "required",
-      reportOutput: "full",
-      assessment: { forfeiture: "this-run" },
-      clauseSettings: [[classSyntax, { allowedNames: ["Widget"], style: "strict" }]],
-      checkEditions: "pinned",
+      clauses: createMemberClauseIndex({
+        members: [
+          { clause: classSyntax, choice: { state: "run", mechanism: "walker" } },
+          { clause: abstractSyntax, choice: { state: "run", mechanism: "walker" } },
+        ],
+      }),
+      clauseSettings: createMemberClauseIndex({
+        members: [{ clause: classSyntax, values: { allowedNames: ["Widget"], style: "strict" } }],
+      }),
     };
 
     const reading = selectionFrom({
@@ -1265,10 +1180,47 @@ describe("selectionFrom with clauseSettings", () => {
       filePath: SELECTION_PATH,
     });
 
-    expect(reading).toMatchObject(boundWith({ allowedNames: ["Widget"], style: "strict" }));
+    assert(reading.outcome === "ok");
+    expect(reading.value.bindings).toEqual([
+      {
+        mechanism: "walker",
+        clause: {
+          address: classSyntax,
+          anchor: { kind: "keyword", keyword: "class" },
+          pieceRoot: "/install/src/infrastructure/engines/walker/CD-14",
+          settings: { module: "class-syntax.ts" },
+          clauseSettings: { allowedNames: ["Widget"], style: "strict" },
+          edition: "1",
+        },
+      },
+      {
+        mechanism: "walker",
+        clause: {
+          address: abstractSyntax,
+          anchor: { kind: "keyword", keyword: "class" },
+          pieceRoot: "/install/src/infrastructure/engines/walker/CD-14",
+          settings: { module: "abstract-syntax.ts" },
+          clauseSettings: {},
+          edition: "1",
+        },
+      },
+    ]);
   });
 
   it("settles a team rule set's clause from its own piece's declarations", () => {
+    const td1Piece = pieceFile({
+      discipline: "TD-1",
+      mechanism: AUDIT,
+      clauses: [
+        pieceClause({
+          pieceRoot: "/install/src/infrastructure/engines/walker/TD-1",
+          clause: "x",
+          settings: { module: "x.ts" },
+          clauseSettings: { limit: { default: 3 } },
+          editions: ONE_EDITION,
+        }),
+      ],
+    });
     const teamX = createClauseAddress("team/TD-1#x");
     assert(teamX.outcome === "ok");
     const teamRuleSet = createRuleSetName("team");
@@ -1276,28 +1228,23 @@ describe("selectionFrom with clauseSettings", () => {
     const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
     assert(roots.outcome === "ok");
     const [repoRoot, installRoot] = roots.value;
-    const teamRules = createRepoPath("team-rules");
-    assert(teamRules.outcome === "ok");
-    const rules = rulesReturning({
-      disciplines: [present(TD_1)],
-      pieces: [present(TD_1_PIECE)],
-      runner: "present",
-    });
     const file: ConsumerSelectionFile = {
-      version: 1,
-      ruleSets: [[teamRuleSet.value, { location: "folder", path: teamRules.value }]],
-      clauses: [[teamX.value, { state: "run", mechanism: "walker" }]],
-      exclude: [],
-      eslintConfigRoots: [],
-      fileExceptionWhyChains: "required",
-      reportOutput: "full",
-      assessment: { forfeiture: "this-run" },
-      clauseSettings: [[teamX.value, { limit: 5 }]],
-      checkEditions: "pinned",
+      ...SELECTION_DEFAULTS,
+      ruleSets: [[teamRuleSet.value, { location: "repo-root" }]],
+      clauses: createMemberClauseIndex({
+        members: [{ clause: teamX.value, choice: { state: "run", mechanism: "walker" } }],
+      }),
+      clauseSettings: createMemberClauseIndex({
+        members: [{ clause: teamX.value, values: { limit: 5 } }],
+      }),
     };
 
     const reading = selectionFrom({
-      ruleSetFiles: rules,
+      ruleSetFiles: rulesReturning({
+        disciplines: [present(disciplineFile({ id: "TD-1", clauses: [auditClause("x")] }))],
+        pieces: [present(td1Piece)],
+        runner: "present",
+      }),
       path: POSIX_PATH,
       repoRoot,
       installRoot,
@@ -1306,18 +1253,26 @@ describe("selectionFrom with clauseSettings", () => {
       filePath: SELECTION_PATH,
     });
 
-    expect(reading).toMatchObject({
-      outcome: "ok",
-      value: {
-        bindings: [{ clause: { settings: { module: "x.ts" }, clauseSettings: { limit: 5 } } }],
+    assert(reading.outcome === "ok");
+    expect(reading.value.bindings).toEqual([
+      {
+        mechanism: "walker",
+        clause: {
+          address: { ruleSet: { name: "team" }, discipline: "TD-1", clause: "x" },
+          anchor: { kind: "keyword", keyword: "class" },
+          pieceRoot: "/install/src/infrastructure/engines/walker/TD-1",
+          settings: { module: "x.ts" },
+          clauseSettings: { limit: 5 },
+          edition: "1",
+        },
       },
-    });
+    ]);
   });
 
   it.each<{
     readonly name: string;
     readonly address: "CD-14#class-syntax" | "CD-14#abstract-syntax";
-    readonly settings: ConsumerSelectionFile["clauseSettings"][number][1];
+    readonly settings: GivenClauseSettings["values"];
     readonly detail: string;
   }>([
     {
@@ -1359,19 +1314,17 @@ describe("selectionFrom with clauseSettings", () => {
       const [repoRoot, installRoot] = roots.value;
       const rules = settableRules();
       const file: ConsumerSelectionFile = {
-        version: 1,
+        ...SELECTION_DEFAULTS,
         ruleSets: [],
-        clauses: [
-          [classSyntax, { state: "run", mechanism: "walker" }],
-          [abstractSyntax, { state: "run", mechanism: "walker" }],
-        ],
-        exclude: [],
-        eslintConfigRoots: [],
-        fileExceptionWhyChains: "required",
-        reportOutput: "full",
-        assessment: { forfeiture: "this-run" },
-        clauseSettings: [[listed.value, settings]],
-        checkEditions: "pinned",
+        clauses: createMemberClauseIndex({
+          members: [
+            { clause: classSyntax, choice: { state: "run", mechanism: "walker" } },
+            { clause: abstractSyntax, choice: { state: "run", mechanism: "walker" } },
+          ],
+        }),
+        clauseSettings: createMemberClauseIndex({
+          members: [{ clause: listed.value, values: settings }],
+        }),
       };
 
       const reading = selectionFrom({
@@ -1392,27 +1345,44 @@ describe("selectionFrom with clauseSettings", () => {
   );
 
   it("refuses settings for Hone's ESLint naming clause, whose piece declares no keys, as file-malformed", () => {
+    const cd6Piece = pieceFile({
+      discipline: "CD-6",
+      mechanism: "eslint",
+      clauses: [
+        pieceClause({
+          pieceRoot: "/install/src/infrastructure/engines/eslint/CD-6",
+          clause: "naming-convention",
+          settings: {},
+          clauseSettings: NO_DECLARATIONS,
+          editions: ONE_EDITION,
+        }),
+      ],
+    });
+    const cd6 = disciplineFile({
+      id: "CD-6",
+      clauses: [mechanical({ id: "naming-convention", mechanisms: ["eslint"], keyword: "class" })],
+    });
     const namingConvention = createClauseAddress("CD-6#naming-convention");
     assert(namingConvention.outcome === "ok");
     const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
     assert(roots.outcome === "ok");
     const [repoRoot, installRoot] = roots.value;
     const rules = rulesReturning({
-      disciplines: [present(CD_6)],
-      pieces: [present(CD_6_PIECE)],
+      disciplines: [present(cd6)],
+      pieces: [present(cd6Piece)],
       runner: "present",
     });
     const file: ConsumerSelectionFile = {
-      version: 1,
+      ...SELECTION_DEFAULTS,
       ruleSets: [],
-      clauses: [[namingConvention.value, { state: "run", mechanism: "eslint" }]],
-      exclude: [],
-      eslintConfigRoots: [],
-      fileExceptionWhyChains: "required",
-      reportOutput: "full",
-      assessment: { forfeiture: "this-run" },
-      clauseSettings: [[namingConvention.value, { convention: "snake_case" }]],
-      checkEditions: "pinned",
+      clauses: createMemberClauseIndex({
+        members: [
+          { clause: namingConvention.value, choice: { state: "run", mechanism: "eslint" } },
+        ],
+      }),
+      clauseSettings: createMemberClauseIndex({
+        members: [{ clause: namingConvention.value, values: { convention: "snake_case" } }],
+      }),
     };
 
     const reading = selectionFrom({
@@ -1437,26 +1407,6 @@ describe("selectionFrom with clauseSettings", () => {
 });
 
 describe("selectionFrom settling each clause's edition", () => {
-  const ranEditions = (request: { readonly classSyntax: string; readonly style: string }) => ({
-    outcome: "ok",
-    value: {
-      selection: {
-        editions: [
-          {
-            address: { ruleSet: "hone", discipline: "CD-14", clause: "class-syntax" },
-            mechanism: "walker",
-            edition: request.classSyntax,
-            latest: "2",
-          },
-        ],
-      },
-      bindings: [
-        { clause: { clauseSettings: { style: request.style }, edition: request.classSyntax } },
-        { clause: { clauseSettings: {}, edition: "1" } },
-      ],
-    },
-  });
-
   it("runs each clause's default edition and reads only clauses with more than one edition", () => {
     const addresses = everyOk({ entries: SYNTAX_ADDRESSES, resolve: createClauseAddress });
     assert(addresses.outcome === "ok");
@@ -1466,19 +1416,14 @@ describe("selectionFrom settling each clause's edition", () => {
     const [repoRoot, installRoot] = roots.value;
     const rules = editionedRules();
     const file: ConsumerSelectionFile = {
-      version: 1,
+      ...SELECTION_DEFAULTS,
       ruleSets: [],
-      clauses: [
-        [classSyntax, { state: "run", mechanism: "walker" }],
-        [abstractSyntax, { state: "run", mechanism: "walker" }],
-      ],
-      exclude: [],
-      eslintConfigRoots: [],
-      fileExceptionWhyChains: "required",
-      reportOutput: "full",
-      assessment: { forfeiture: "this-run" },
-      clauseSettings: [],
-      checkEditions: "pinned",
+      clauses: createMemberClauseIndex({
+        members: [
+          { clause: classSyntax, choice: { state: "run", mechanism: "walker" } },
+          { clause: abstractSyntax, choice: { state: "run", mechanism: "walker" } },
+        ],
+      }),
     };
 
     const reading = selectionFrom({
@@ -1491,7 +1436,37 @@ describe("selectionFrom settling each clause's edition", () => {
       filePath: SELECTION_PATH,
     });
 
-    expect(reading).toMatchObject(ranEditions({ classSyntax: "1", style: "plain" }));
+    assert(reading.outcome === "ok");
+    expect({
+      editions: reading.value.selection.editions,
+      bindings: reading.value.bindings,
+    }).toEqual({
+      editions: [{ address: classSyntax, mechanism: "walker", edition: "1", latest: "2" }],
+      bindings: [
+        {
+          mechanism: "walker",
+          clause: {
+            address: classSyntax,
+            anchor: { kind: "keyword", keyword: "class" },
+            pieceRoot: "/install/src/infrastructure/engines/walker/CD-14",
+            settings: { module: "class-syntax.ts" },
+            clauseSettings: { style: "plain" },
+            edition: "1",
+          },
+        },
+        {
+          mechanism: "walker",
+          clause: {
+            address: abstractSyntax,
+            anchor: { kind: "keyword", keyword: "class" },
+            pieceRoot: "/install/src/infrastructure/engines/walker/CD-14",
+            settings: { module: "abstract-syntax.ts" },
+            clauseSettings: {},
+            edition: "1",
+          },
+        },
+      ],
+    });
   });
 
   it("runs the latest edition of every clause when checkEditions is latest", () => {
@@ -1503,18 +1478,14 @@ describe("selectionFrom settling each clause's edition", () => {
     const [repoRoot, installRoot] = roots.value;
     const rules = editionedRules();
     const file: ConsumerSelectionFile = {
-      version: 1,
+      ...SELECTION_DEFAULTS,
       ruleSets: [],
-      clauses: [
-        [classSyntax, { state: "run", mechanism: "walker" }],
-        [abstractSyntax, { state: "run", mechanism: "walker" }],
-      ],
-      exclude: [],
-      eslintConfigRoots: [],
-      fileExceptionWhyChains: "required",
-      reportOutput: "full",
-      assessment: { forfeiture: "this-run" },
-      clauseSettings: [],
+      clauses: createMemberClauseIndex({
+        members: [
+          { clause: classSyntax, choice: { state: "run", mechanism: "walker" } },
+          { clause: abstractSyntax, choice: { state: "run", mechanism: "walker" } },
+        ],
+      }),
       checkEditions: "latest",
     };
 
@@ -1528,7 +1499,37 @@ describe("selectionFrom settling each clause's edition", () => {
       filePath: SELECTION_PATH,
     });
 
-    expect(reading).toMatchObject(ranEditions({ classSyntax: "2", style: "plain" }));
+    assert(reading.outcome === "ok");
+    expect({
+      editions: reading.value.selection.editions,
+      bindings: reading.value.bindings,
+    }).toEqual({
+      editions: [{ address: classSyntax, mechanism: "walker", edition: "2", latest: "2" }],
+      bindings: [
+        {
+          mechanism: "walker",
+          clause: {
+            address: classSyntax,
+            anchor: { kind: "keyword", keyword: "class" },
+            pieceRoot: "/install/src/infrastructure/engines/walker/CD-14",
+            settings: { module: "class-syntax.ts" },
+            clauseSettings: { style: "plain" },
+            edition: "2",
+          },
+        },
+        {
+          mechanism: "walker",
+          clause: {
+            address: abstractSyntax,
+            anchor: { kind: "keyword", keyword: "class" },
+            pieceRoot: "/install/src/infrastructure/engines/walker/CD-14",
+            settings: { module: "abstract-syntax.ts" },
+            clauseSettings: {},
+            edition: "1",
+          },
+        },
+      ],
+    });
   });
 
   it("runs the edition a clause's settings give, keeping the piece's own settings apart", () => {
@@ -1540,19 +1541,17 @@ describe("selectionFrom settling each clause's edition", () => {
     const [repoRoot, installRoot] = roots.value;
     const rules = editionedRules();
     const file: ConsumerSelectionFile = {
-      version: 1,
+      ...SELECTION_DEFAULTS,
       ruleSets: [],
-      clauses: [
-        [classSyntax, { state: "run", mechanism: "walker" }],
-        [abstractSyntax, { state: "run", mechanism: "walker" }],
-      ],
-      exclude: [],
-      eslintConfigRoots: [],
-      fileExceptionWhyChains: "required",
-      reportOutput: "full",
-      assessment: { forfeiture: "this-run" },
-      clauseSettings: [[classSyntax, { edition: "2", style: "strict" }]],
-      checkEditions: "pinned",
+      clauses: createMemberClauseIndex({
+        members: [
+          { clause: classSyntax, choice: { state: "run", mechanism: "walker" } },
+          { clause: abstractSyntax, choice: { state: "run", mechanism: "walker" } },
+        ],
+      }),
+      clauseSettings: createMemberClauseIndex({
+        members: [{ clause: classSyntax, values: { edition: "2", style: "strict" } }],
+      }),
     };
 
     const reading = selectionFrom({
@@ -1565,7 +1564,37 @@ describe("selectionFrom settling each clause's edition", () => {
       filePath: SELECTION_PATH,
     });
 
-    expect(reading).toMatchObject(ranEditions({ classSyntax: "2", style: "strict" }));
+    assert(reading.outcome === "ok");
+    expect({
+      editions: reading.value.selection.editions,
+      bindings: reading.value.bindings,
+    }).toEqual({
+      editions: [{ address: classSyntax, mechanism: "walker", edition: "2", latest: "2" }],
+      bindings: [
+        {
+          mechanism: "walker",
+          clause: {
+            address: classSyntax,
+            anchor: { kind: "keyword", keyword: "class" },
+            pieceRoot: "/install/src/infrastructure/engines/walker/CD-14",
+            settings: { module: "class-syntax.ts" },
+            clauseSettings: { style: "strict" },
+            edition: "2",
+          },
+        },
+        {
+          mechanism: "walker",
+          clause: {
+            address: abstractSyntax,
+            anchor: { kind: "keyword", keyword: "class" },
+            pieceRoot: "/install/src/infrastructure/engines/walker/CD-14",
+            settings: { module: "abstract-syntax.ts" },
+            clauseSettings: {},
+            edition: "1",
+          },
+        },
+      ],
+    });
   });
 
   it("holds a clause to the edition its settings give when checkEditions is latest", () => {
@@ -1577,18 +1606,17 @@ describe("selectionFrom settling each clause's edition", () => {
     const [repoRoot, installRoot] = roots.value;
     const rules = editionedRules();
     const file: ConsumerSelectionFile = {
-      version: 1,
+      ...SELECTION_DEFAULTS,
       ruleSets: [],
-      clauses: [
-        [classSyntax, { state: "run", mechanism: "walker" }],
-        [abstractSyntax, { state: "run", mechanism: "walker" }],
-      ],
-      exclude: [],
-      eslintConfigRoots: [],
-      fileExceptionWhyChains: "required",
-      reportOutput: "full",
-      assessment: { forfeiture: "this-run" },
-      clauseSettings: [[classSyntax, { edition: "1" }]],
+      clauses: createMemberClauseIndex({
+        members: [
+          { clause: classSyntax, choice: { state: "run", mechanism: "walker" } },
+          { clause: abstractSyntax, choice: { state: "run", mechanism: "walker" } },
+        ],
+      }),
+      clauseSettings: createMemberClauseIndex({
+        members: [{ clause: classSyntax, values: { edition: "1" } }],
+      }),
       checkEditions: "latest",
     };
 
@@ -1602,7 +1630,37 @@ describe("selectionFrom settling each clause's edition", () => {
       filePath: SELECTION_PATH,
     });
 
-    expect(reading).toMatchObject(ranEditions({ classSyntax: "1", style: "plain" }));
+    assert(reading.outcome === "ok");
+    expect({
+      editions: reading.value.selection.editions,
+      bindings: reading.value.bindings,
+    }).toEqual({
+      editions: [{ address: classSyntax, mechanism: "walker", edition: "1", latest: "2" }],
+      bindings: [
+        {
+          mechanism: "walker",
+          clause: {
+            address: classSyntax,
+            anchor: { kind: "keyword", keyword: "class" },
+            pieceRoot: "/install/src/infrastructure/engines/walker/CD-14",
+            settings: { module: "class-syntax.ts" },
+            clauseSettings: { style: "plain" },
+            edition: "1",
+          },
+        },
+        {
+          mechanism: "walker",
+          clause: {
+            address: abstractSyntax,
+            anchor: { kind: "keyword", keyword: "class" },
+            pieceRoot: "/install/src/infrastructure/engines/walker/CD-14",
+            settings: { module: "abstract-syntax.ts" },
+            clauseSettings: {},
+            edition: "1",
+          },
+        },
+      ],
+    });
   });
 
   it("accepts an edition for a clause whose piece declares no other settings", () => {
@@ -1614,19 +1672,17 @@ describe("selectionFrom settling each clause's edition", () => {
     const [repoRoot, installRoot] = roots.value;
     const rules = editionedRules();
     const file: ConsumerSelectionFile = {
-      version: 1,
+      ...SELECTION_DEFAULTS,
       ruleSets: [],
-      clauses: [
-        [classSyntax, { state: "run", mechanism: "walker" }],
-        [abstractSyntax, { state: "run", mechanism: "walker" }],
-      ],
-      exclude: [],
-      eslintConfigRoots: [],
-      fileExceptionWhyChains: "required",
-      reportOutput: "full",
-      assessment: { forfeiture: "this-run" },
-      clauseSettings: [[abstractSyntax, { edition: "1" }]],
-      checkEditions: "pinned",
+      clauses: createMemberClauseIndex({
+        members: [
+          { clause: classSyntax, choice: { state: "run", mechanism: "walker" } },
+          { clause: abstractSyntax, choice: { state: "run", mechanism: "walker" } },
+        ],
+      }),
+      clauseSettings: createMemberClauseIndex({
+        members: [{ clause: abstractSyntax, values: { edition: "1" } }],
+      }),
     };
 
     const reading = selectionFrom({
@@ -1639,7 +1695,37 @@ describe("selectionFrom settling each clause's edition", () => {
       filePath: SELECTION_PATH,
     });
 
-    expect(reading).toMatchObject(ranEditions({ classSyntax: "1", style: "plain" }));
+    assert(reading.outcome === "ok");
+    expect({
+      editions: reading.value.selection.editions,
+      bindings: reading.value.bindings,
+    }).toEqual({
+      editions: [{ address: classSyntax, mechanism: "walker", edition: "1", latest: "2" }],
+      bindings: [
+        {
+          mechanism: "walker",
+          clause: {
+            address: classSyntax,
+            anchor: { kind: "keyword", keyword: "class" },
+            pieceRoot: "/install/src/infrastructure/engines/walker/CD-14",
+            settings: { module: "class-syntax.ts" },
+            clauseSettings: { style: "plain" },
+            edition: "1",
+          },
+        },
+        {
+          mechanism: "walker",
+          clause: {
+            address: abstractSyntax,
+            anchor: { kind: "keyword", keyword: "class" },
+            pieceRoot: "/install/src/infrastructure/engines/walker/CD-14",
+            settings: { module: "abstract-syntax.ts" },
+            clauseSettings: {},
+            edition: "1",
+          },
+        },
+      ],
+    });
   });
 
   it("is file-malformed for an edition the piece does not declare, naming those it does", () => {
@@ -1651,19 +1737,17 @@ describe("selectionFrom settling each clause's edition", () => {
     const [repoRoot, installRoot] = roots.value;
     const rules = editionedRules();
     const file: ConsumerSelectionFile = {
-      version: 1,
+      ...SELECTION_DEFAULTS,
       ruleSets: [],
-      clauses: [
-        [classSyntax, { state: "run", mechanism: "walker" }],
-        [abstractSyntax, { state: "run", mechanism: "walker" }],
-      ],
-      exclude: [],
-      eslintConfigRoots: [],
-      fileExceptionWhyChains: "required",
-      reportOutput: "full",
-      assessment: { forfeiture: "this-run" },
-      clauseSettings: [[classSyntax, { edition: "3" }]],
-      checkEditions: "pinned",
+      clauses: createMemberClauseIndex({
+        members: [
+          { clause: classSyntax, choice: { state: "run", mechanism: "walker" } },
+          { clause: abstractSyntax, choice: { state: "run", mechanism: "walker" } },
+        ],
+      }),
+      clauseSettings: createMemberClauseIndex({
+        members: [{ clause: classSyntax, values: { edition: "3" } }],
+      }),
     };
 
     const reading = selectionFrom({
@@ -1698,19 +1782,14 @@ describe("selectionFrom with clauses not adopted", () => {
     const [repoRoot, installRoot] = roots.value;
     const rules = installRules();
     const file: ConsumerSelectionFile = {
-      version: 1,
+      ...SELECTION_DEFAULTS,
       ruleSets: [],
-      clauses: [
-        [classSyntax, { state: "run", mechanism: "walker" }],
-        [abstractSyntax, { state: "not-adopted" }],
-      ],
-      exclude: [],
-      eslintConfigRoots: [],
-      fileExceptionWhyChains: "required",
-      reportOutput: "full",
-      assessment: { forfeiture: "this-run" },
-      clauseSettings: [],
-      checkEditions: "pinned",
+      clauses: createMemberClauseIndex({
+        members: [
+          { clause: classSyntax, choice: { state: "run", mechanism: "walker" } },
+          { clause: abstractSyntax, choice: { state: "not-adopted" } },
+        ],
+      }),
     };
 
     const reading = selectionFrom({
@@ -1723,16 +1802,16 @@ describe("selectionFrom with clauses not adopted", () => {
       filePath: SELECTION_PATH,
     });
 
-    expect(reading).toMatchObject({
-      outcome: "ok",
-      value: {
-        selection: {
-          selected: [{ address: classSyntax, mechanism: "walker", exceptions: "allowed" }],
-          uncovered: [],
-          notAdopted: [abstractSyntax],
-        },
-        bindings: [classSyntaxBinding],
+    assert(reading.outcome === "ok");
+    expect({ selection: reading.value.selection, bindings: reading.value.bindings }).toEqual({
+      selection: {
+        selected: [{ address: classSyntax, mechanism: "walker", exceptions: "allowed" }],
+        uncovered: [],
+        notAdopted: [abstractSyntax],
+        notRun: [],
+        editions: [],
       },
+      bindings: [classSyntaxBinding],
     });
   });
 
@@ -1745,19 +1824,14 @@ describe("selectionFrom with clauses not adopted", () => {
     const [repoRoot, installRoot] = roots.value;
     const rules = listingRules(present(CD_14));
     const file: ConsumerSelectionFile = {
-      version: 1,
+      ...SELECTION_DEFAULTS,
       ruleSets: [],
-      clauses: [
-        [classSyntax, { state: "not-adopted" }],
-        [abstractSyntax, { state: "not-adopted" }],
-      ],
-      exclude: [],
-      eslintConfigRoots: [],
-      fileExceptionWhyChains: "required",
-      reportOutput: "full",
-      assessment: { forfeiture: "this-run" },
-      clauseSettings: [],
-      checkEditions: "pinned",
+      clauses: createMemberClauseIndex({
+        members: [
+          { clause: classSyntax, choice: { state: "not-adopted" } },
+          { clause: abstractSyntax, choice: { state: "not-adopted" } },
+        ],
+      }),
     };
 
     const reading = selectionFrom({
@@ -1801,16 +1875,11 @@ describe("selectionFrom with clauses not adopted", () => {
     const [repoRoot, installRoot] = roots.value;
     const rules = listingRules(present(CD_14_WITH_THREE_MECHANICAL));
     const file: ConsumerSelectionFile = {
-      version: 1,
+      ...SELECTION_DEFAULTS,
       ruleSets: [],
-      clauses: [[classSyntax.value, { state: "not-adopted" }]],
-      exclude: [],
-      eslintConfigRoots: [],
-      fileExceptionWhyChains: "required",
-      reportOutput: "full",
-      assessment: { forfeiture: "this-run" },
-      clauseSettings: [],
-      checkEditions: "pinned",
+      clauses: createMemberClauseIndex({
+        members: [{ clause: classSyntax.value, choice: { state: "not-adopted" } }],
+      }),
     };
 
     const reading = selectionFrom({
@@ -1823,17 +1892,16 @@ describe("selectionFrom with clauses not adopted", () => {
       filePath: SELECTION_PATH,
     });
 
-    expect(reading).toMatchObject({
-      outcome: "ok",
-      value: {
-        selection: {
-          uncovered: [
-            { ruleSet: "hone", discipline: "CD-14", clause: "abstract-syntax" },
-            { ruleSet: "hone", discipline: "CD-14", clause: "decorator-syntax" },
-          ],
-          notAdopted: [classSyntax.value],
-        },
-      },
+    assert(reading.outcome === "ok");
+    expect(reading.value.selection).toEqual({
+      selected: [],
+      uncovered: [
+        { ruleSet: "hone", discipline: "CD-14", clause: "abstract-syntax" },
+        { ruleSet: "hone", discipline: "CD-14", clause: "decorator-syntax" },
+      ],
+      notAdopted: [classSyntax.value],
+      notRun: [],
+      editions: [],
     });
   });
 
@@ -1849,16 +1917,11 @@ describe("selectionFrom with clauses not adopted", () => {
     assert(teamRules.outcome === "ok");
     const rules = listingRules(present(TM_1));
     const file: ConsumerSelectionFile = {
-      version: 1,
+      ...SELECTION_DEFAULTS,
       ruleSets: [[teamRuleSet.value, { location: "folder", path: teamRules.value }]],
-      clauses: [[teamNoTmpFiles.value, { state: "not-adopted" }]],
-      exclude: [],
-      eslintConfigRoots: [],
-      fileExceptionWhyChains: "required",
-      reportOutput: "full",
-      assessment: { forfeiture: "this-run" },
-      clauseSettings: [],
-      checkEditions: "pinned",
+      clauses: createMemberClauseIndex({
+        members: [{ clause: teamNoTmpFiles.value, choice: { state: "not-adopted" } }],
+      }),
     };
 
     const reading = selectionFrom({
@@ -1871,9 +1934,16 @@ describe("selectionFrom with clauses not adopted", () => {
       filePath: SELECTION_PATH,
     });
 
-    expect(reading).toMatchObject({
-      outcome: "ok",
-      value: { selection: { notAdopted: [teamNoTmpFiles.value] }, bindings: [] },
+    assert(reading.outcome === "ok");
+    expect({ selection: reading.value.selection, bindings: reading.value.bindings }).toEqual({
+      selection: {
+        selected: [],
+        uncovered: [],
+        notAdopted: [{ ruleSet: { name: "team" }, discipline: "TM-1", clause: "no-tmp-files" }],
+        notRun: [],
+        editions: [],
+      },
+      bindings: [],
     });
     expect(rules.piece).not.toHaveBeenCalled();
   });
@@ -1911,16 +1981,11 @@ describe("selectionFrom with clauses not adopted", () => {
     const [repoRoot, installRoot] = roots.value;
     const rules = listingRules(read);
     const file: ConsumerSelectionFile = {
-      version: 1,
+      ...SELECTION_DEFAULTS,
       ruleSets: [],
-      clauses: [[listed.value, { state: "not-adopted" }]],
-      exclude: [],
-      eslintConfigRoots: [],
-      fileExceptionWhyChains: "required",
-      reportOutput: "full",
-      assessment: { forfeiture: "this-run" },
-      clauseSettings: [],
-      checkEditions: "pinned",
+      clauses: createMemberClauseIndex({
+        members: [{ clause: listed.value, choice: { state: "not-adopted" } }],
+      }),
     };
 
     const reading = selectionFrom({
@@ -1948,19 +2013,14 @@ describe("selectionFrom with clauses adopted but not run", () => {
     const [repoRoot, installRoot] = roots.value;
     const rules = installRules();
     const file: ConsumerSelectionFile = {
-      version: 1,
+      ...SELECTION_DEFAULTS,
       ruleSets: [],
-      clauses: [
-        [classSyntax, { state: "run", mechanism: "walker" }],
-        [abstractSyntax, { state: "not-run" }],
-      ],
-      exclude: [],
-      eslintConfigRoots: [],
-      fileExceptionWhyChains: "required",
-      reportOutput: "full",
-      assessment: { forfeiture: "this-run" },
-      clauseSettings: [],
-      checkEditions: "pinned",
+      clauses: createMemberClauseIndex({
+        members: [
+          { clause: classSyntax, choice: { state: "run", mechanism: "walker" } },
+          { clause: abstractSyntax, choice: { state: "not-run" } },
+        ],
+      }),
     };
 
     const reading = selectionFrom({
@@ -1973,18 +2033,16 @@ describe("selectionFrom with clauses adopted but not run", () => {
       filePath: SELECTION_PATH,
     });
 
-    expect(reading).toMatchObject({
-      outcome: "ok",
-      value: {
-        selection: {
-          selected: [{ address: classSyntax, mechanism: "walker", exceptions: "allowed" }],
-          uncovered: [],
-          notAdopted: [],
-          notRun: [abstractSyntax],
-          editions: [],
-        },
-        bindings: [classSyntaxBinding],
+    assert(reading.outcome === "ok");
+    expect({ selection: reading.value.selection, bindings: reading.value.bindings }).toEqual({
+      selection: {
+        selected: [{ address: classSyntax, mechanism: "walker", exceptions: "allowed" }],
+        uncovered: [],
+        notAdopted: [],
+        notRun: [abstractSyntax],
+        editions: [],
       },
+      bindings: [classSyntaxBinding],
     });
   });
 
@@ -1997,19 +2055,14 @@ describe("selectionFrom with clauses adopted but not run", () => {
     const [repoRoot, installRoot] = roots.value;
     const rules = listingRules(present(CD_14));
     const file: ConsumerSelectionFile = {
-      version: 1,
+      ...SELECTION_DEFAULTS,
       ruleSets: [],
-      clauses: [
-        [classSyntax, { state: "not-run" }],
-        [abstractSyntax, { state: "not-adopted" }],
-      ],
-      exclude: [],
-      eslintConfigRoots: [],
-      fileExceptionWhyChains: "required",
-      reportOutput: "full",
-      assessment: { forfeiture: "this-run" },
-      clauseSettings: [],
-      checkEditions: "pinned",
+      clauses: createMemberClauseIndex({
+        members: [
+          { clause: classSyntax, choice: { state: "not-run" } },
+          { clause: abstractSyntax, choice: { state: "not-adopted" } },
+        ],
+      }),
     };
 
     const reading = selectionFrom({
@@ -2053,16 +2106,11 @@ describe("selectionFrom with clauses adopted but not run", () => {
     const [repoRoot, installRoot] = roots.value;
     const rules = listingRules(present(CD_14_WITH_THREE_MECHANICAL));
     const file: ConsumerSelectionFile = {
-      version: 1,
+      ...SELECTION_DEFAULTS,
       ruleSets: [],
-      clauses: [[classSyntax.value, { state: "not-run" }]],
-      exclude: [],
-      eslintConfigRoots: [],
-      fileExceptionWhyChains: "required",
-      reportOutput: "full",
-      assessment: { forfeiture: "this-run" },
-      clauseSettings: [],
-      checkEditions: "pinned",
+      clauses: createMemberClauseIndex({
+        members: [{ clause: classSyntax.value, choice: { state: "not-run" } }],
+      }),
     };
 
     const reading = selectionFrom({
@@ -2075,18 +2123,16 @@ describe("selectionFrom with clauses adopted but not run", () => {
       filePath: SELECTION_PATH,
     });
 
-    expect(reading).toMatchObject({
-      outcome: "ok",
-      value: {
-        selection: {
-          uncovered: [
-            { ruleSet: "hone", discipline: "CD-14", clause: "abstract-syntax" },
-            { ruleSet: "hone", discipline: "CD-14", clause: "decorator-syntax" },
-          ],
-          notRun: [classSyntax.value],
-          editions: [],
-        },
-      },
+    assert(reading.outcome === "ok");
+    expect(reading.value.selection).toEqual({
+      selected: [],
+      uncovered: [
+        { ruleSet: "hone", discipline: "CD-14", clause: "abstract-syntax" },
+        { ruleSet: "hone", discipline: "CD-14", clause: "decorator-syntax" },
+      ],
+      notAdopted: [],
+      notRun: [classSyntax.value],
+      editions: [],
     });
   });
 
@@ -2114,16 +2160,11 @@ describe("selectionFrom with clauses adopted but not run", () => {
     const [repoRoot, installRoot] = roots.value;
     const rules = listingRules(present(CD_14));
     const file: ConsumerSelectionFile = {
-      version: 1,
+      ...SELECTION_DEFAULTS,
       ruleSets: [],
-      clauses: [[listed.value, { state: "not-run" }]],
-      exclude: [],
-      eslintConfigRoots: [],
-      fileExceptionWhyChains: "required",
-      reportOutput: "full",
-      assessment: { forfeiture: "this-run" },
-      clauseSettings: [],
-      checkEditions: "pinned",
+      clauses: createMemberClauseIndex({
+        members: [{ clause: listed.value, choice: { state: "not-run" } }],
+      }),
     };
 
     const reading = selectionFrom({
@@ -2145,14 +2186,6 @@ const TEAM_FOLDER = "rules/team";
 const createTeamRuleSets = (path: RepoPath): Readonly<Record<string, RuleSetLocation>> => ({
   team: { location: "folder", path },
 });
-
-const UNRESOLVABLE_PATH: PathPort = {
-  ...POSIX_PATH,
-  resolve: vi.fn<PathPort["resolve"]>().mockReturnValue({
-    outcome: "failed",
-    error: { kind: "working-directory-unusable", path: "/repo/rules/team" },
-  }),
-};
 
 describe("ruleSetRootOf", () => {
   it("roots the hone rule set at the install root", () => {
@@ -2214,6 +2247,13 @@ describe("ruleSetRootOf", () => {
   });
 
   it("is rule-set-invalid at the joined directory when a named rule set's directory resolves to no absolute path", () => {
+    const unresolvablePath: PathPort = {
+      ...POSIX_PATH,
+      resolve: vi.fn<PathPort["resolve"]>().mockReturnValue({
+        outcome: "failed",
+        error: { kind: "working-directory-unusable", path: "/repo/rules/team" },
+      }),
+    };
     const teamRuleSet = createRuleSetName("team");
     assert(teamRuleSet.outcome === "ok");
     const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
@@ -2227,7 +2267,7 @@ describe("ruleSetRootOf", () => {
       ruleSets: createTeamRuleSets(teamFolder.value),
       repoRoot,
       installRoot,
-      path: UNRESOLVABLE_PATH,
+      path: unresolvablePath,
     });
 
     expect(root).toEqual({
@@ -2252,18 +2292,7 @@ describe("createSelectionRepository", () => {
       .fn<() => Result<ConsumerSelectionFile, LoadFailure>>()
       .mockReturnValueOnce({
         outcome: "ok",
-        value: {
-          version: 1,
-          ruleSets: [],
-          clauses: [],
-          exclude: [vendor.value],
-          eslintConfigRoots: [],
-          fileExceptionWhyChains: "required",
-          reportOutput: "full",
-          assessment: { forfeiture: "this-run" },
-          clauseSettings: [],
-          checkEditions: "pinned",
-        },
+        value: { ...SELECTION_DEFAULTS, exclude: [vendor.value] },
       });
     const repository = createSelectionRepository({
       ruleSetFiles: listingRules(ABSENT),

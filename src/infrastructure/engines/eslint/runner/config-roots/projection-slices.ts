@@ -108,21 +108,6 @@ export const sliceRecordsOf = (request: {
     : request.records.flatMap((record) => packageRecord({ record, directory: root.directory }));
 };
 
-export const packageFoldersOf = (request: {
-  readonly roots: readonly ConfigRoot[];
-}): ReadonlySet<string> =>
-  new Set(request.roots.flatMap((root) => (root.placement === "package" ? [root.directory] : [])));
-
-export const governingPackageOf = (request: {
-  readonly file: RepoPath;
-  readonly packages: ReadonlySet<string>;
-}): string | undefined => {
-  const folders = request.file.split("/").slice(0, -1);
-  return folders
-    .map((_, index) => folders.slice(0, folders.length - index).join("/"))
-    .find((folder) => request.packages.has(folder));
-};
-
 const outermostOf = (request: { readonly nested: readonly string[] }): readonly string[] =>
   request.nested.filter(
     (folder) =>

@@ -1,5 +1,5 @@
 import { gatheredOutcomes } from "../../domain/gathered-outcomes.ts";
-import { checkNamesOf } from "../../domain/language-layer/check-address-text.ts";
+import { mapTextToCheckNames } from "../../domain/language-layer/check-address-text.ts";
 import type { AbsolutePath } from "../../domain/repository/absolute-path-types.ts";
 import { isRepoPath } from "../../domain/repository/repo-path.ts";
 import type { Result } from "../../domain/result.ts";
@@ -76,7 +76,7 @@ const mapRuleSetToPlacedRuleSet = (
     : mapTeamRuleSetToPlacedRuleSet({ ruleSet: request.ruleSet, path: request.path });
 
 const readExamples = (request: ExamplesRequest): Result<ExamplesRead, ConformanceSetupFailure> => {
-  if (checkNamesOf({ text: request.check }) === undefined) {
+  if (mapTextToCheckNames({ text: request.check }) === undefined) {
     return { outcome: "failed", error: { kind: "address-invalid", detail: request.check } };
   }
   const placed = mapRuleSetToPlacedRuleSet(request);

@@ -1,6 +1,9 @@
 import { assert, describe, expect, it } from "vitest";
 
-import type { VersionTwoSettingsFile } from "../../application/ports/settings/settings-file-format.ts";
+import {
+  PROJECTION_KINDS,
+  type VersionTwoSettingsFile,
+} from "../../application/ports/settings/settings-file-format.ts";
 import type { RepoPath } from "../../domain/repository/repo-path-types.ts";
 import { createRepoPath } from "../../domain/repository/repo-path.ts";
 import { createRuleSetName } from "../../domain/rule-set/create-rule-set-name.ts";
@@ -142,24 +145,25 @@ describe("mapDocumentToSettingsFile", () => {
       },
     },
     {
-      name: "the explicit mjs projection kind",
-      document: { version: 2, ruleSets: {}, checks: {}, eslintProjectionKind: "mjs" },
-      file: SMALLEST_FILE,
-    },
-    {
       name: "the target",
       document: { version: 2, ruleSets: {}, checks: {}, target: "origin/main" },
       file: { ...SMALLEST_FILE, target: "origin/main" },
-    },
-    {
-      name: "the ts projection kind",
-      document: { version: 2, ruleSets: {}, checks: {}, eslintProjectionKind: "ts" },
-      file: { ...SMALLEST_FILE, eslintProjectionKind: "ts" },
     },
   ])("reads $name", ({ document, file }) => {
     const read = mapDocumentToSettingsFile({ document });
 
     expect(read).toEqual({ outcome: "ok", value: file });
+  });
+
+  it.each(PROJECTION_KINDS)("reads the %s projection kind", (kind) => {
+    const document = { version: 2, ruleSets: {}, checks: {}, eslintProjectionKind: kind };
+
+    const read = mapDocumentToSettingsFile({ document });
+
+    expect(read).toEqual({
+      outcome: "ok",
+      value: { ...SMALLEST_FILE, eslintProjectionKind: kind },
+    });
   });
 
   it.each([
@@ -325,11 +329,15 @@ describe("mapDocumentToSettingsFile", () => {
       },
     });
 
-    expect(read).toMatchObject({
+    expect(read).toEqual({
       outcome: "ok",
       value: {
+        ...SMALLEST_FILE,
         conventions: {
-          conventions: { generated: [{ files: ["generated/*.ts"], outsideParty: "codegen" }] },
+          conventions: {
+            ...DEFAULT_CONVENTIONS,
+            generated: [{ files: ["generated/*.ts"], outsideParty: "codegen" }],
+          },
           declared: ["generated"],
         },
       },
@@ -344,11 +352,13 @@ describe("mapDocumentToSettingsFile", () => {
       },
     });
 
-    expect(read).toMatchObject({
+    expect(read).toEqual({
       outcome: "ok",
       value: {
+        ...SMALLEST_FILE,
         conventions: {
           conventions: {
+            ...DEFAULT_CONVENTIONS,
             layers: [{ name: "domain", role: "domain", folders: ["src/domain"], reaches: [] }],
           },
           declared: ["layers"],
@@ -377,11 +387,13 @@ describe("mapDocumentToSettingsFile", () => {
       },
     });
 
-    expect(read).toMatchObject({
+    expect(read).toEqual({
       outcome: "ok",
       value: {
+        ...SMALLEST_FILE,
         conventions: {
           conventions: {
+            ...DEFAULT_CONVENTIONS,
             testFiles: {
               suffixes: ["spec"],
               folders: ["__tests__"],
@@ -404,9 +416,10 @@ describe("mapDocumentToSettingsFile", () => {
       },
     });
 
-    expect(read).toMatchObject({
+    expect(read).toEqual({
       outcome: "ok",
       value: {
+        ...SMALLEST_FILE,
         checkSettings: [
           {
             address: { ruleSet: "hone", check: "untracked-escape#directive-pointers" },
@@ -673,41 +686,6 @@ const createFullSettings = (request: {
   },
 });
 
-const createUnsortedFile = (request: {
-  readonly team: RuleSetName;
-  readonly local: RuleSetName;
-  readonly teamRules: RepoPath;
-}): VersionTwoSettingsFile => ({
-  ...SMALLEST_FILE,
-  ruleSets: [
-    { name: request.team, location: { location: "folder", path: request.teamRules } },
-    { name: request.local, location: { location: "repo-root" } },
-  ],
-  checks: [
-    {
-      address: { ruleSet: "hone", check: "loop-keyword#loop-statement" },
-      state: { state: "not-adopted" },
-    },
-    {
-      address: { ruleSet: "hone", check: "date-used-directly#clock-sources" },
-      state: { state: "run", engine: "walker" },
-    },
-  ],
-});
-
-const UNSORTED_TEXT = `{
-  "version": 2,
-  "ruleSets": {
-    "local": ".",
-    "team": "tools/hone-rules"
-  },
-  "checks": {
-    "date-used-directly#clock-sources": "walker",
-    "loop-keyword#loop-statement": "not-adopted"
-  }
-}
-`;
-
 describe("settingsWireOf", () => {
   it("writes only the version, the rule sets and the checks for the smallest file, every default left out", () => {
     const wire = settingsWireOf({ settings: SMALLEST_FILE });
@@ -807,11 +785,38 @@ describe("settingsTextOf", () => {
     const ruleSetNames = everyOk({ entries: RULE_SET_NAMES, resolve: createRuleSetName });
     assert(ruleSetNames.outcome === "ok");
     const [team, local] = ruleSetNames.value;
+    const unsortedFile: VersionTwoSettingsFile = {
+      ...SMALLEST_FILE,
+      ruleSets: [
+        { name: team, location: { location: "folder", path: teamRules.value } },
+        { name: local, location: { location: "repo-root" } },
+      ],
+      checks: [
+        {
+          address: { ruleSet: "hone", check: "loop-keyword#loop-statement" },
+          state: { state: "not-adopted" },
+        },
+        {
+          address: { ruleSet: "hone", check: "date-used-directly#clock-sources" },
+          state: { state: "run", engine: "walker" },
+        },
+      ],
+    };
+    const sortedText = `{
+  "version": 2,
+  "ruleSets": {
+    "local": ".",
+    "team": "tools/hone-rules"
+  },
+  "checks": {
+    "date-used-directly#clock-sources": "walker",
+    "loop-keyword#loop-statement": "not-adopted"
+  }
+}
+`;
 
-    const text = settingsTextOf({
-      settings: createUnsortedFile({ team, local, teamRules: teamRules.value }),
-    });
+    const text = settingsTextOf({ settings: unsortedFile });
 
-    expect(text).toBe(UNSORTED_TEXT);
+    expect(text).toBe(sortedText);
   });
 });

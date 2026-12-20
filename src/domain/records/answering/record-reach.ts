@@ -1,6 +1,6 @@
 import {
   type CheckAddressText,
-  checkAddressTextOf,
+  mapCheckToAddressText,
 } from "../../language-layer/check-address-text.ts";
 import type { CheckEngines, HeldCheck, RuleContent } from "../../language-layer/rule-content.ts";
 import type { ReportedSpecifics, Specific } from "../../language-layer/specifics.ts";
@@ -328,7 +328,7 @@ export const mapSiteToUnreportedSpecifics = (
         site.specifics[specific] === undefined &&
         record.holding.binding[specific] !== undefined,
     )
-    .map((specific) => ({ specific, check: checkAddressTextOf({ check: site.check }) }));
+    .map((specific) => ({ specific, check: mapCheckToAddressText({ check: site.check }) }));
 };
 
 export const holdsAt = (
