@@ -2,7 +2,10 @@ import type { DirectoryPort } from "../../../src/application/ports/file-system/d
 import type { FileTextPort } from "../../../src/application/ports/file-system/file-text-port.ts";
 import type { PathPort } from "../../../src/application/ports/host/path-port.ts";
 import { gatheredOutcomes, listedOutcome } from "../../../src/domain/gathered-outcomes.ts";
-import { checkNamesOf } from "../../../src/domain/language-layer/check-address-text.ts";
+import {
+  mapCheckToAddressText,
+  createCheckNames,
+} from "../../../src/domain/language-layer/check-address-text.ts";
 import type { Result } from "../../../src/domain/result.ts";
 import type { EngineId } from "../../../src/domain/rule-set/identifier-types.ts";
 import { createEnginesFolderSegments } from "../../../src/infrastructure/content-files/rule-sets/piece-folder.ts";
@@ -43,8 +46,10 @@ const readListedPiece = (
   },
 ): Result<ListedPiece, string> => {
   const { engine, repoRoot } = request;
-  const check = `${request.symptom}#${request.check}` as const;
-  const names = checkNamesOf({ text: check });
+  const check = mapCheckToAddressText({
+    check: { name: request.check, symptom: { name: request.symptom } },
+  });
+  const names = createCheckNames({ symptom: request.symptom, check: request.check });
   if (names === undefined) {
     return { outcome: "failed", error: `${check} is not a check address` };
   }

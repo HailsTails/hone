@@ -1,4 +1,4 @@
-import { checkAddressOf } from "../../language-layer/check-address.ts";
+import { mapCheckToAddressText } from "../../language-layer/check-address-text.ts";
 import type { HeldCheck } from "../../language-layer/rule-content.ts";
 import {
   type CheckAddress,
@@ -141,7 +141,7 @@ const listUniqueChecks = <Each extends CheckAddress>(request: {
   request.checks.filter(
     (check, index) =>
       request.checks.findIndex(
-        (earlier) => checkAddressOf({ check: earlier }) === checkAddressOf({ check }),
+        (earlier) => mapCheckToAddressText({ check: earlier }) === mapCheckToAddressText({ check }),
       ) === index,
   );
 
@@ -225,7 +225,7 @@ const createDebtRecord = (request: {
   readonly check: CheckAddress;
   readonly entry: CarriedEntry;
 }): WrittenRecord => {
-  const answers = checkAddressOf({ check: request.check });
+  const answers = mapCheckToAddressText({ check: request.check });
   return holdingOf({ record: request.record }) === "carried"
     ? { answers, file: request.record.file, carried: request.entry }
     : { answers, file: request.record.file, ...noteOf({ reason: request.record.reason }) };
@@ -275,7 +275,8 @@ const listAnsweredChecks = (request: {
   return answer.reach === "answered-checks"
     ? listUniqueChecks({ checks: answer.checks }).flatMap((answered) =>
         clauseChecks.filter(
-          (check) => checkAddressOf({ check }) === checkAddressOf({ check: answered }),
+          (check) =>
+            mapCheckToAddressText({ check }) === mapCheckToAddressText({ check: answered }),
         ),
       )
     : clauseChecks;
@@ -290,7 +291,7 @@ const createLocationRecords = (request: {
   readonly confinedOutsideDependencies: readonly string[];
 }): readonly WrittenRecord[] => {
   const { check, file, entry } = request;
-  const answers = checkAddressOf({ check });
+  const answers = mapCheckToAddressText({ check });
   const authorisation = mapSymptomToAuthorisation({ symptom: check.heldSymptom });
   return authorisation.authorised === "binds" && authorisation.specifics.includes("outside-party")
     ? [...new Set([...request.confinedOutsideDependencies, NODE_SCHEME])].map((outsideParty) => ({

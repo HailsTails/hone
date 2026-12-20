@@ -72,9 +72,15 @@ describe("createEslintRunnerModule", () => {
 
     const parsed = namedChecksRunnerModuleSchema.safeParse(runnerModule.namedChecksRunner);
 
-    expect(parsed).toMatchObject({
+    expect(parsed).toEqual({
       success: true,
-      data: { fileScope: "typescript", projectedKinds: ["config-override", "inline-disable"] },
+      data: {
+        fileScope: "typescript",
+        projectedKinds: ["config-override", "inline-disable"],
+        run: expect.any(Function),
+        conform: expect.any(Function),
+        project: expect.any(Function),
+      },
     });
   });
 
@@ -398,7 +404,7 @@ describe("createEslintRunnerModule, over the projection files it is handed", () 
 
     expect(inspection).toEqual({
       outcome: "ok",
-      value: { files: ["config/team.eslint.mjs"], ruleIds: new Map() },
+      value: { files: ["config/team.eslint.mjs"], clauseRuleIds: [] },
     });
   });
 

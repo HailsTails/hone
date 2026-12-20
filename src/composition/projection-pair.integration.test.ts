@@ -2,7 +2,6 @@ import { afterAll, assert, describe, expect, it } from "vitest";
 
 import type { ExceptionRecord } from "../domain/records/discipline-exceptions/exception-record.ts";
 import type { AbsolutePath } from "../domain/repository/absolute-path-types.ts";
-import { repoPathOf } from "../domain/repository/repo-path-of.ts";
 import type { RepoPath } from "../domain/repository/repo-path-types.ts";
 import { createRepoPath } from "../domain/repository/repo-path.ts";
 import type { ClauseAddress } from "../domain/rule-set/clause-address-types.ts";
@@ -80,11 +79,13 @@ const ESLINT_LINES = [
   },
 ];
 
-const LEGACY = repoPathOf("src/legacy.ts");
+const LEGACY = "src/legacy.ts";
 
-const WIDE = repoPathOf("src/wide.ts");
+const WIDE = "src/wide.ts";
 
-const SKIPPING = repoPathOf("src/skipping.test.ts");
+const SKIPPING = "src/skipping.test.ts";
+
+const PAIR_FILES = [LEGACY, WIDE, SKIPPING] as const;
 
 const NON_NULL_ASSERTIONS_ON = [
   2,
@@ -419,19 +420,23 @@ const PROBED_FILES = [
   },
 ];
 
-function createVersionOneRecords(addresses: readonly ClauseAddress[]): readonly ExceptionRecord[] {
-  const [nonNull, reassign, count, skip] = addresses;
+function createVersionOneRecords(request: {
+  readonly addresses: readonly ClauseAddress[];
+  readonly files: readonly RepoPath[];
+}): readonly ExceptionRecord[] {
+  const [nonNull, reassign, count, skip] = request.addresses;
+  const [legacy, wide, skipping] = request.files;
   return [
-    { kind: "file-carve-out", clause: nonNull, mechanism: "eslint", file: LEGACY },
+    { kind: "file-carve-out", clause: nonNull, mechanism: "eslint", file: legacy },
     {
       kind: "authorised-location",
       clause: reassign,
       mechanism: "eslint",
-      file: LEGACY,
+      file: legacy,
       reason: "a reducer rebinds its accumulator",
     },
-    { kind: "file-carve-out", clause: count, mechanism: "eslint", file: WIDE },
-    { kind: "file-carve-out", clause: skip, mechanism: "eslint", file: SKIPPING },
+    { kind: "file-carve-out", clause: count, mechanism: "eslint", file: wide },
+    { kind: "file-carve-out", clause: skip, mechanism: "eslint", file: skipping },
   ];
 }
 function createVersionOneProjection(projectionFile: RepoPath) {
@@ -455,16 +460,19 @@ function readSelection(scratch: AbsolutePath, selectionFile: RepoPath) {
   }).read();
 }
 
-function createAnsweredFiles(): readonly AnsweredFile[] {
+function createAnsweredFiles(request: {
+  readonly files: readonly RepoPath[];
+}): readonly AnsweredFile[] {
+  const [legacy, wide, skipping] = request.files;
   return [
-    { ruleSet: TOOL_RULE_SET, symptom: "claimed-type", file: LEGACY },
-    { ruleSet: TOOL_RULE_SET, symptom: "rebinding", file: LEGACY },
-    { ruleSet: TOOL_RULE_SET, symptom: "positional-parameters", file: WIDE },
+    { ruleSet: TOOL_RULE_SET, symptom: "claimed-type", file: legacy },
+    { ruleSet: TOOL_RULE_SET, symptom: "rebinding", file: legacy },
+    { ruleSet: TOOL_RULE_SET, symptom: "positional-parameters", file: wide },
     {
       ruleSet: TOOL_RULE_SET,
       symptom: "test-switched-off",
       check: "skipped-tests",
-      file: SKIPPING,
+      file: skipping,
     },
   ];
 }
@@ -518,7 +526,9 @@ describe.each(ESLINT_LINES)(
         ] as const;
         const addresses = everyOk({ entries: clauseNames, resolve: createClauseAddress });
         assert(addresses.outcome === "ok");
-        const records = createVersionOneRecords(addresses.value);
+        const files = everyOk({ entries: PAIR_FILES, resolve: createRepoPath });
+        assert(files.outcome === "ok");
+        const records = createVersionOneRecords({ addresses: addresses.value, files: files.value });
         const scratch = absolutePathSchema.parse(`${versionOne}/${expected.scratch}`);
         const settings = {
           name: "disciplines.json",
@@ -575,7 +585,9 @@ describe.each(ESLINT_LINES)(
           },
         });
         assert(written.outcome === "ok");
-        const answered = createAnsweredFiles();
+        const files = everyOk({ entries: PAIR_FILES, resolve: createRepoPath });
+        assert(files.outcome === "ok");
+        const answered = createAnsweredFiles({ files: files.value });
         const stages = createCatalogueStages({
           ports: { fileText, path, directory, settingsSourcesOf: createSettingsSources },
           locations: { installRoot: INSTALL_ROOT, moduleExtension: ".ts", repoRoot: scratch },

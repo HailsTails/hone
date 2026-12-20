@@ -1,5 +1,6 @@
 import type { ImportSpecifierSite } from "../../../../application/ports/syntax/import-specifier-sites.ts";
 import type { RepoPath } from "../../../../domain/repository/repo-path-types.ts";
+import { MODULE_MOCK_RECEIVERS } from "./pieces/module-mock-call.ts";
 import type {
   SyntaxApi,
   SyntaxNode,
@@ -14,7 +15,7 @@ export type ParseImportSpecifierSites = (request: {
 
 const SCRIPT_FILE = /\.[cm]?[jt]sx?$/;
 
-const MOCKING_RECEIVERS: ReadonlySet<string> = new Set(["vi", "jest"]);
+const MOCKING_RECEIVERS: ReadonlySet<string> = new Set(MODULE_MOCK_RECEIVERS);
 
 const MOCKING_METHODS: ReadonlySet<string> = new Set([
   "mock",

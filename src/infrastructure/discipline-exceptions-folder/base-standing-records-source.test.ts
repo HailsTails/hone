@@ -24,6 +24,7 @@ import type { RepoPath } from "../../domain/repository/repo-path-types.ts";
 import { createRepoPath } from "../../domain/repository/repo-path.ts";
 import type { TeamRuleSet, ClauseAddress } from "../../domain/rule-set/clause-address-types.ts";
 import { TOOL_RULE_SET } from "../../domain/rule-set/clause-address.ts";
+import { createMemberClauseIndex } from "../../domain/rule-set/clause-address.ts";
 import { createClauseAddress } from "../../domain/rule-set/create-clause-address.ts";
 import { createRuleSetName } from "../../domain/rule-set/create-rule-set-name.ts";
 import type { RuleSetName } from "../../domain/rule-set/identifier-types.ts";
@@ -1204,16 +1205,18 @@ describe("createBaseStandingDocuments carrying the outside parties the base's ve
             selection: {
               version: 1,
               ruleSets: [],
-              clauses: [
-                [loops.value, { state: "run", mechanism: "walker" }],
-                [removed.value, { state: "run", mechanism: "walker" }],
-              ],
+              clauses: createMemberClauseIndex({
+                members: [
+                  { clause: loops.value, choice: { state: "run", mechanism: "walker" } },
+                  { clause: removed.value, choice: { state: "run", mechanism: "walker" } },
+                ],
+              }),
               exclude: [],
               eslintConfigRoots: [],
               fileExceptionWhyChains: "required",
               reportOutput: "full",
               assessment: { forfeiture: "this-run" },
-              clauseSettings: [],
+              clauseSettings: createMemberClauseIndex({ members: [] }),
               checkEditions: "pinned",
             },
           },
@@ -1390,13 +1393,15 @@ describe("createBaseStandingDocuments over a catalogue that holds a team's claus
   }): ConsumerSelectionFile => ({
     version: 1,
     ruleSets: [[request.acme, { location: "repo-root" }]],
-    clauses: [[request.consoleClause, { state: "run", mechanism: "walker" }]],
+    clauses: createMemberClauseIndex({
+      members: [{ clause: request.consoleClause, choice: { state: "run", mechanism: "walker" } }],
+    }),
     exclude: [],
     eslintConfigRoots: [],
     fileExceptionWhyChains: "required",
     reportOutput: "full",
     assessment: { forfeiture: "this-run" },
-    clauseSettings: [],
+    clauseSettings: createMemberClauseIndex({ members: [] }),
     checkEditions: "pinned",
   });
 

@@ -8,6 +8,7 @@ import { createAbsoluteRoot } from "../../../domain/repository/absolute-path.ts"
 import type { RepoPath } from "../../../domain/repository/repo-path-types.ts";
 import { createRepoPath } from "../../../domain/repository/repo-path.ts";
 import type { ClauseAddress } from "../../../domain/rule-set/clause-address-types.ts";
+import { createMemberClauseIndex } from "../../../domain/rule-set/clause-address.ts";
 import { createClauseAddress } from "../../../domain/rule-set/create-clause-address.ts";
 import { createRuleSetName } from "../../../domain/rule-set/create-rule-set-name.ts";
 import type { RuleSetName } from "../../../domain/rule-set/identifier-types.ts";
@@ -38,13 +39,13 @@ const createSelection = (request: {
 }): ConsumerSelectionFile => ({
   version: 1,
   ruleSets: [[request.acme, { location: "folder", path: request.acmeFolder }]],
-  clauses: [],
+  clauses: createMemberClauseIndex({ members: [] }),
   exclude: [],
   eslintConfigRoots: [],
   fileExceptionWhyChains: "required",
   reportOutput: "full",
   assessment: { forfeiture: "this-run" },
-  clauseSettings: [],
+  clauseSettings: createMemberClauseIndex({ members: [] }),
   checkEditions: "pinned",
 });
 
@@ -54,7 +55,9 @@ const createUsingAcme = (request: {
   readonly consoleCalls: ClauseAddress;
 }): ConsumerSelectionFile => ({
   ...createSelection(request),
-  clauses: [[request.consoleCalls, { state: "run", mechanism: "eslint" }]],
+  clauses: createMemberClauseIndex({
+    members: [{ clause: request.consoleCalls, choice: { state: "run", mechanism: "eslint" } }],
+  }),
 });
 
 const createSources = (request: {
@@ -146,6 +149,9 @@ describe("upgradeRuleSetCataloguesOf", () => {
       repoRoot: repoRoot.value,
       installRoot: installRoot.value,
     });
+    const versionOneClauses = createMemberClauseIndex({
+      members: [{ clause: consoleCalls.value, sight: { kind: "sees-no-symptom" }, checks: [] }],
+    });
 
     const catalogues = upgradeRuleSetCataloguesOf(sources);
 
@@ -172,9 +178,7 @@ describe("upgradeRuleSetCataloguesOf", () => {
             checks: [],
             namedBans: [],
           },
-          versionOneClauses: [
-            { clause: consoleCalls.value, sight: { kind: "sees-no-symptom" }, checks: [] },
-          ],
+          versionOneClauses,
         },
       ],
     });

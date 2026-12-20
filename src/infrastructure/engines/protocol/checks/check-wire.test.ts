@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
 
+import {
+  CHECK_INLINE_REACHES,
+  DIRECTIVE_EXTENTS,
+} from "../../../../domain/runner/check-observations.ts";
+import { UNREADABLE_SCRIPT_FORMS } from "../../../../domain/runner/runner-result-types.ts";
 import { checkBindingSchema, checkHitSchema, checkNativeExceptionSchema } from "./check-wire.ts";
 
 const TEAM_BINDING = {
@@ -27,10 +32,7 @@ describe("named runner messages", () => {
 
     const parsed = checkBindingSchema.safeParse(binding);
 
-    expect(parsed).toMatchObject({
-      success: true,
-      data: { address: "rebinding#test-body", edition: "2", checkSettings: { limit: 3 } },
-    });
+    expect(parsed).toEqual({ success: true, data: binding });
   });
 
   it("holds the edition from which the binding's findings report each specific", () => {
@@ -42,10 +44,7 @@ describe("named runner messages", () => {
 
     const parsed = checkBindingSchema.safeParse(binding);
 
-    expect(parsed).toMatchObject({
-      success: true,
-      data: { findingSpecificsFrom: { "target-type": "2" } },
-    });
+    expect(parsed).toEqual({ success: true, data: binding });
   });
 
   it("refuses a specific edition for a specific Hone does not name", () => {
@@ -65,7 +64,7 @@ describe("named runner messages", () => {
 
     const parsed = checkBindingSchema.safeParse(binding);
 
-    expect(parsed).toMatchObject({ success: true, data: { ruleSet: { name: "acme" } } });
+    expect(parsed).toEqual({ success: true, data: binding });
   });
 
   it.each<unknown>([undefined, "acme"])("refuses a named binding owned by %j", (ruleSet) => {
@@ -81,7 +80,7 @@ describe("named runner messages", () => {
 
     const parsed = checkBindingSchema.safeParse(binding);
 
-    expect(parsed).toMatchObject({ success: true, data: { conventions: ["layers"] } });
+    expect(parsed).toEqual({ success: true, data: binding });
   });
 
   it("refuses a binding that reads a convention Hone does not declare", () => {
@@ -97,7 +96,7 @@ describe("named runner messages", () => {
 
     const parsed = checkBindingSchema.safeParse(binding);
 
-    expect(parsed).toMatchObject({ success: true, data: { scope: "unit-tests" } });
+    expect(parsed).toEqual({ success: true, data: binding });
   });
 
   it("refuses a binding whose scope Hone does not declare", () => {
@@ -177,9 +176,56 @@ describe("named runner messages", () => {
 
     const parsed = checkNativeExceptionSchema.safeParse(exception);
 
-    expect(parsed).toMatchObject({
-      success: true,
-      data: { check: "rebinding#test-body", reach: "one-check", extent: "to-end-of-file" },
-    });
+    expect(parsed).toEqual({ success: true, data: exception });
   });
+
+  it.each(DIRECTIVE_EXTENTS)("holds an inline exception whose extent is %s", (extent) => {
+    const exception = {
+      kind: "inline-disable",
+      check: "rebinding#test-body",
+      file: "src/a.test.ts",
+      line: 1,
+      text: "disabled",
+      reach: "one-check",
+      extent,
+    };
+
+    const parsed = checkNativeExceptionSchema.safeParse(exception);
+
+    expect(parsed).toEqual({ success: true, data: exception });
+  });
+
+  it.each(CHECK_INLINE_REACHES)("holds an inline exception whose reach is %s", (reach) => {
+    const exception = {
+      kind: "inline-disable",
+      check: "rebinding#test-body",
+      file: "src/a.test.ts",
+      line: 1,
+      text: "disabled",
+      reach,
+      extent: "lines",
+    };
+
+    const parsed = checkNativeExceptionSchema.safeParse(exception);
+
+    expect(parsed).toEqual({ success: true, data: exception });
+  });
+
+  it.each(UNREADABLE_SCRIPT_FORMS)(
+    "holds a command-line option whose script is unreadable as %s",
+    (form) => {
+      const exception = {
+        kind: "command-line-option",
+        check: "rebinding#test-body",
+        location: "package.json",
+        script: "lint",
+        option: "--fix",
+        cause: { kind: "unreadable-form", command: "eslint", form },
+      };
+
+      const parsed = checkNativeExceptionSchema.safeParse(exception);
+
+      expect(parsed).toEqual({ success: true, data: exception });
+    },
+  );
 });
