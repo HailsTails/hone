@@ -1,16 +1,22 @@
-import { assert, describe, expect, it } from "vitest";
+import { assert, describe, expect, it, vi } from "vitest";
 
-import type { RepoPath } from "../../src/domain/repository/repo-path-types.ts";
+import { runCheckConformance } from "../../src/application/conformance/check-conformance.ts";
+import type { NamedConformancePort } from "../../src/application/ports/engine/engine-port.ts";
+import type { NamedCheckExamplesRepository } from "../../src/application/ports/rule-set/named-check-examples.ts";
+import type { CheckAddressText } from "../../src/domain/language-layer/check-address-text.ts";
 import { createRepoPath } from "../../src/domain/repository/repo-path.ts";
-import { createClauseAddress } from "../../src/domain/rule-set/create-clause-address.ts";
+import { TOOL_RULE_SET } from "../../src/domain/rule-set/clause-address.ts";
 import { createEdition } from "../../src/domain/rule-set/create-edition.ts";
 import type { SourceCase } from "../../src/domain/rule-set/rule-set-types.ts";
-import type { RunnerClause } from "../../src/domain/runner/runner-module-types.ts";
 import { everyOk } from "../../src/domain/settings/every-ok.ts";
+import { absolutePathSchema } from "../../src/infrastructure/content-files/absolute-path.ts";
+import { createNamedCheckExamplesRepository } from "../../src/infrastructure/content-files/rule-sets/named-check-examples.ts";
 import {
-  createEslintRunner,
-  ESLINT_PROJECTED_KINDS,
-} from "../../src/infrastructure/engines/eslint/runner/embedded-runner/create-eslint-runner.ts";
+  createChecksRunnerPorts,
+  createRequestChecksRunner,
+} from "../../src/infrastructure/engines/eslint/runner/checks-runner/checks-runner.ts";
+import { ESLINT_PROJECTED_KINDS } from "../../src/infrastructure/engines/eslint/runner/embedded-runner/create-eslint-runner.ts";
+import type { EslintProjectionFiles } from "../../src/infrastructure/engines/eslint/runner/projection/projection-kinds.ts";
 import { createEslintProjectionFiles } from "../../src/infrastructure/engines/eslint/runner/projection/projection-kinds.ts";
 import { eslint9ToolchainModules } from "../../src/infrastructure/engines/eslint/runner/toolchain/eslint-9/eslint-9-engine.ts";
 import { createEslintPort } from "../../src/infrastructure/engines/eslint/runner/toolchain/eslint-instance.ts";
@@ -20,54 +26,83 @@ import {
   loadEslintToolchain,
 } from "../../src/infrastructure/engines/eslint/runner/toolchain/eslint-toolchain.ts";
 import { createReusedRuleSourcesPort } from "../../src/infrastructure/engines/eslint/runner/toolchain/reused-rule-sources.ts";
-import { checkConformance } from "../../src/infrastructure/engines/protocol/conformance.ts";
-import { runnerModuleSchema } from "../../src/infrastructure/engines/protocol/runner-module/runner-module-schema.ts";
-import { toolchainBoundEmbeddedRunner } from "../../src/infrastructure/engines/protocol/toolchain/toolchain-bound-runner.ts";
+import { namedChecksRunnerModuleSchema } from "../../src/infrastructure/engines/protocol/checks/checks-runner-module-schema.ts";
+import { namedCheckConformance } from "../../src/infrastructure/engines/protocol/conformance.ts";
+import { toolchainBoundNamedChecksRunner } from "../../src/infrastructure/engines/protocol/toolchain/toolchain-bound-runner.ts";
 import { createDefaultFileRemovalPort } from "../../src/infrastructure/node/file-system/file-removal-port.ts";
 import { createDefaultFileTextPort } from "../../src/infrastructure/node/file-system/file-text-port.ts";
 import { createDefaultModuleLoaderPort } from "../../src/infrastructure/node/modules/module-loader-port.ts";
 import { createDefaultPathPort } from "../../src/infrastructure/node/path-port.ts";
+import { loadFailureDetail } from "../../src/infrastructure/printed-report/load-failures/load-failure-text.ts";
 
-const INSTALL_ROOT = `${import.meta.dirname}/../..`;
+const INSTALL_ROOT = absolutePathSchema.parse(`${import.meta.dirname}/../..`);
 
 const DEVELOPMENT_PEERS = defaultEslintToolchainPeers({
   installRoot: INSTALL_ROOT,
   installForm: "source",
 });
 
-const createRunnerConformance = (request: {
+const path = createDefaultPathPort({});
+
+const fileText = createDefaultFileTextPort({});
+
+const createShippedRunner = (request: {
   readonly modules: EslintToolchainModules;
-  readonly projectionFile: RepoPath;
-  readonly clause: RunnerClause;
-  readonly cases: readonly SourceCase[];
+  readonly projectionFiles: EslintProjectionFiles;
 }) =>
-  checkConformance({
-    clause: request.clause,
-    cases: request.cases,
-    runner: runnerModuleSchema.parse(
-      toolchainBoundEmbeddedRunner({
-        toolchain: loadEslintToolchain({
-          peers: { location: DEVELOPMENT_PEERS.location, modules: request.modules },
-        }),
-        projectedKinds: ESLINT_PROJECTED_KINDS,
-        runnerOf: (toolchain) =>
-          createEslintRunner({
-            projectionFile: request.projectionFile,
-            fileText: createDefaultFileTextPort({}),
-            fileRemoval: createDefaultFileRemovalPort({}),
-            modules: createDefaultModuleLoaderPort({}),
-            path: createDefaultPathPort({}),
-            eslint: createEslintPort({
-              toolchain,
-              reusedRuleSources: createReusedRuleSourcesPort({
-                location: DEVELOPMENT_PEERS.location,
-                modules: request.modules,
-              }),
-            }),
-            moduleExtension: ".ts",
-          }),
+  namedChecksRunnerModuleSchema.parse(
+    toolchainBoundNamedChecksRunner({
+      fileScope: "typescript",
+      toolchain: loadEslintToolchain({
+        peers: { location: DEVELOPMENT_PEERS.location, modules: request.modules },
       }),
-    ),
+      projectedKinds: ESLINT_PROJECTED_KINDS,
+      runnerOf: (toolchain) => {
+        const platform = {
+          fileText,
+          fileRemoval: createDefaultFileRemovalPort({}),
+          modules: createDefaultModuleLoaderPort({}),
+          path,
+          eslint: createEslintPort({
+            toolchain,
+            reusedRuleSources: createReusedRuleSourcesPort({
+              location: DEVELOPMENT_PEERS.location,
+              modules: request.modules,
+            }),
+          }),
+          moduleExtension: ".ts",
+        } as const;
+        return createRequestChecksRunner({
+          platform,
+          ports: createChecksRunnerPorts(platform),
+          projectionFiles: request.projectionFiles,
+        });
+      },
+    }),
+  );
+
+const runShippedConformance = (request: {
+  readonly modules: EslintToolchainModules;
+  readonly projectionFiles: EslintProjectionFiles;
+  readonly check: CheckAddressText;
+  readonly examples: NamedCheckExamplesRepository;
+}) =>
+  runCheckConformance({
+    ruleSet: TOOL_RULE_SET,
+    check: request.check,
+    engine: "eslint",
+    installRoot: INSTALL_ROOT,
+    moduleExtension: ".ts",
+    path,
+    modules: createDefaultModuleLoaderPort({}),
+    examples: request.examples,
+    loadFailureDetail,
+    enginePort: {
+      load: vi
+        .fn<NamedConformancePort["load"]>()
+        .mockResolvedValue({ outcome: "ok", value: createShippedRunner(request) }),
+      conform: namedCheckConformance,
+    },
   });
 
 describe.each([
@@ -80,15 +115,11 @@ describe.each([
     modules: eslint9ToolchainModules,
   },
 ])(
-  "the version 1 ESLint runner on $line conforms over each kind of piece it loads",
+  "the ESLint checks runner on $line, built as the shipped one is, conforms over each kind of piece it loads",
   ({ modules }) => {
     it.each<{
       readonly name: string;
-      readonly address:
-        | "CD-14#class-syntax"
-        | "CD-14#static-only-class"
-        | "CD-44#parameter-reassignment";
-      readonly clause: Omit<RunnerClause, "edition" | "address">;
+      readonly check: CheckAddressText;
       readonly flagged: Omit<SourceCase, "fileName"> & {
         readonly fileName: "decl.ts" | "src/paths.ts" | "src/bump.ts";
       };
@@ -98,18 +129,7 @@ describe.each([
     }>([
       {
         name: "the class-authoring rule from its shared plugin module",
-        address: "CD-14#class-syntax",
-        clause: {
-          anchor: { kind: "keyword", keyword: "class" },
-          pieceRoot: `${INSTALL_ROOT}/src/infrastructure/engines/protocol/plugin-rules`,
-          settings: {
-            pluginNamespace: "hone",
-            pluginModule: "class-authoring.ts",
-            rule: "no-class-authoring",
-            authoredCheck: "authored-class-or-this#class-keyword",
-          },
-          clauseSettings: {},
-        },
+        check: "authored-class-or-this#class-keyword",
         flagged: {
           name: "class declaration",
           fileName: "decl.ts",
@@ -125,18 +145,7 @@ describe.each([
       },
       {
         name: "a typescript-eslint rule the piece reuses",
-        address: "CD-14#static-only-class",
-        clause: {
-          anchor: { kind: "keyword", keyword: "class" },
-          pieceRoot: `${INSTALL_ROOT}/src/infrastructure/engines/eslint/authored-class-or-this/static-members-only`,
-          settings: {
-            pluginNamespace: "hone",
-            reuses: "typescript-eslint",
-            rule: "no-extraneous-class",
-            authoredCheck: "authored-class-or-this#static-members-only",
-          },
-          clauseSettings: {},
-        },
+        check: "authored-class-or-this#static-members-only",
         flagged: {
           name: "class with only static members",
           fileName: "src/paths.ts",
@@ -152,18 +161,7 @@ describe.each([
       },
       {
         name: "an ESLint core rule the piece reuses",
-        address: "CD-44#parameter-reassignment",
-        clause: {
-          anchor: { kind: "keyword", keyword: "=" },
-          pieceRoot: `${INSTALL_ROOT}/src/infrastructure/engines/eslint/rebinding/parameter-reassignment`,
-          settings: {
-            pluginNamespace: "hone-cd44",
-            reuses: "eslint",
-            rule: "no-param-reassign",
-            authoredCheck: "rebinding#parameter-reassignment",
-          },
-          clauseSettings: {},
-        },
+        check: "rebinding#parameter-reassignment",
         flagged: {
           name: "assigning to a parameter",
           fileName: "src/bump.ts",
@@ -181,28 +179,40 @@ describe.each([
       },
     ])(
       "$name has no conformance failure over its flag and allow cases",
-      async ({ address, clause, flagged, allowed }) => {
-        const edition = createEdition("1");
-        assert(edition.outcome === "ok");
-        const clauseAddress = createClauseAddress(address);
-        assert(clauseAddress.outcome === "ok");
+      async ({ check, flagged, allowed }) => {
         const projectionFiles = createEslintProjectionFiles();
         assert(projectionFiles.outcome === "ok");
+        const piece = createNamedCheckExamplesRepository({ fileText, path }).read({
+          installRoot: INSTALL_ROOT,
+          ruleSetRoot: INSTALL_ROOT,
+          check,
+          engine: "eslint",
+        });
+        assert(piece.outcome === "ok");
         const files = everyOk({
           entries: [flagged.fileName, allowed.fileName],
           resolve: createRepoPath,
         });
         assert(files.outcome === "ok");
         const [flaggedFile, allowedFile] = files.value;
+        const examples = {
+          read: vi.fn<NamedCheckExamplesRepository["read"]>().mockReturnValue({
+            outcome: "ok",
+            value: {
+              piece: piece.value.piece,
+              examples: [
+                { ...flagged, fileName: flaggedFile },
+                { ...allowed, fileName: allowedFile },
+              ],
+            },
+          }),
+        };
 
-        const conformance = await createRunnerConformance({
+        const conformance = await runShippedConformance({
           modules,
-          projectionFile: projectionFiles.value.versionOne,
-          clause: { ...clause, address: clauseAddress.value, edition: edition.value },
-          cases: [
-            { ...flagged, fileName: flaggedFile },
-            { ...allowed, fileName: allowedFile },
-          ],
+          projectionFiles: projectionFiles.value,
+          check,
+          examples,
         });
 
         expect(conformance).toEqual({ outcome: "ok", value: [] });
@@ -227,40 +237,43 @@ describe.each([
     ])(
       "$name has no conformance failure over its ordinary and conditional skips",
       async ({ edition, expectedLines }) => {
-        const createdEdition = createEdition(edition);
-        assert(createdEdition.outcome === "ok");
-        const clauseAddress = createClauseAddress("CD-27#skipped-tests");
-        assert(clauseAddress.outcome === "ok");
         const projectionFiles = createEslintProjectionFiles();
         assert(projectionFiles.outcome === "ok");
+        const createdEdition = createEdition(edition);
+        assert(createdEdition.outcome === "ok");
         const conditionalFile = createRepoPath("conditional.test.ts");
         assert(conditionalFile.outcome === "ok");
+        const piece = createNamedCheckExamplesRepository({ fileText, path }).read({
+          installRoot: INSTALL_ROOT,
+          ruleSetRoot: INSTALL_ROOT,
+          check: "test-switched-off#skipped-tests",
+          engine: "eslint",
+        });
+        assert(piece.outcome === "ok");
+        const examples = {
+          read: vi.fn<NamedCheckExamplesRepository["read"]>().mockReturnValue({
+            outcome: "ok",
+            value: {
+              piece: piece.value.piece,
+              examples: [
+                {
+                  name: "ordinary and conditional skips",
+                  fileName: conditionalFile.value,
+                  source:
+                    'it.skipIf(onWindows)("conditional", () => {});\nit.skip("ordinary", () => {});',
+                  expectedLines,
+                  edition: createdEdition.value,
+                },
+              ],
+            },
+          }),
+        };
 
-        const conformance = await createRunnerConformance({
+        const conformance = await runShippedConformance({
           modules,
-          projectionFile: projectionFiles.value.versionOne,
-          clause: {
-            address: clauseAddress.value,
-            anchor: { kind: "keyword", keyword: "skip" },
-            pieceRoot: `${INSTALL_ROOT}/src/infrastructure/engines/protocol/plugin-rules`,
-            settings: {
-              pluginNamespace: "hone-cd27",
-              pluginModule: "test-modifiers.ts",
-              rule: "skipped-tests",
-              authoredCheck: "test-switched-off#skipped-tests",
-            },
-            clauseSettings: {},
-            edition: createdEdition.value,
-          },
-          cases: [
-            {
-              name: "ordinary and conditional skips",
-              fileName: conditionalFile.value,
-              source:
-                'it.skipIf(onWindows)("conditional", () => {});\nit.skip("ordinary", () => {});',
-              expectedLines,
-            },
-          ],
+          projectionFiles: projectionFiles.value,
+          check: "test-switched-off#skipped-tests",
+          examples,
         });
 
         expect(conformance).toEqual({ outcome: "ok", value: [] });

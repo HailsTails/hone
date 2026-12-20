@@ -183,7 +183,7 @@ const runRemoveCarried = async (
   if (carried.length === 0) {
     return { outcome: "ok", value: { changes: NO_CHANGES, done: [] } };
   }
-  const documents = reach.recordsSourceFor({ catalogue: content.catalogue }).read();
+  const documents = reach.recordsSourceFor({ content }).read();
   if (documents.outcome === "failed") {
     return runFailed({
       failure: createRunLoadFailure({

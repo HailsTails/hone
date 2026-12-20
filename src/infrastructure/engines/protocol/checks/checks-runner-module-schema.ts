@@ -9,13 +9,14 @@ import type {
   CheckMeasurement,
   CheckNativeException,
 } from "../../../../domain/runner/check-observations.ts";
-import type {
-  ChecksSliceProblem,
-  MisnamedRuleId,
-  ProjectedFile,
+import {
+  type ChecksSliceProblem,
+  COMMANDS_AFTERWARDS,
+  type MisnamedRuleId,
+  type ProjectedFile,
 } from "../../../../domain/runner/checks-run-report.ts";
+import { STALE_PROJECTION_STATES } from "../../../../domain/runner/runner-result-types.ts";
 import { repoPathSchema } from "../../../hone-records-folder/repo-path.ts";
-import { unprojectedFolderSchema } from "../embedded/embedded-run-report-schema.ts";
 import { runnerFailureSchema } from "../runner-module/runner-failure-schema.ts";
 import { runnerCallSchema } from "../runner-module/runner-module-schema.ts";
 import { nativeExceptionKindSchema } from "../runner-module/runner-result-schema.ts";
@@ -33,6 +34,13 @@ import {
   checkNativeExceptionSchema,
 } from "./check-wire.ts";
 import type { ChecksRunProjection } from "./checks-runner-types.ts";
+
+const unprojectedFolderSchema = z
+  .object({
+    folder: repoPathSchema,
+    selectionFolder: repoPathSchema,
+  })
+  .readonly();
 
 export const namedChecksRunnerModuleSchema = z.object({
   projectedKinds: z.array(nativeExceptionKindSchema),
@@ -73,14 +81,14 @@ const configurationInstructionsSchema = z
   .strictObject({
     kind: z.literal("engine-instructions"),
     detail: z.string().min(1),
-    afterwards: z.enum(["project", "check"]),
+    afterwards: z.enum(COMMANDS_AFTERWARDS),
   })
   .readonly();
 
 export const createChecksSliceProblemSchema = <Shape extends z.ZodRawShape>(scope: Shape) =>
   z.discriminatedUnion("state", [
     z
-      .strictObject({ ...scope, file: repoPathSchema, state: z.enum(["missing", "out-of-date"]) })
+      .strictObject({ ...scope, file: repoPathSchema, state: z.enum(STALE_PROJECTION_STATES) })
       .readonly(),
     z
       .strictObject({
@@ -129,7 +137,7 @@ const reportWithProjection = <Shape extends z.ZodRawShape>(observations: Shape) 
       .readonly(),
     report
       .extend({
-        projection: z.enum(["out-of-date", "missing"]),
+        projection: z.enum(STALE_PROJECTION_STATES),
         projectionFile: repoPathSchema,
       })
       .readonly(),

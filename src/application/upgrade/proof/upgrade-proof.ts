@@ -1,5 +1,5 @@
 import { failureDetailOf } from "../../../domain/failure-detail.ts";
-import type { UpgradeCatalogue } from "../../../domain/records/upgrade/version-one-clauses.ts";
+import type { VersionOneContent } from "../../../domain/records/upgrade/version-one-clauses.ts";
 import { runVerdictOf } from "../../../domain/report/report-sections.ts";
 import type { AbsolutePath } from "../../../domain/repository/absolute-path-types.ts";
 import { isAbsolutePath } from "../../../domain/repository/absolute-path.ts";
@@ -63,7 +63,7 @@ export type UpgradeProofRequest = {
   readonly recordCommands: RecordCommands;
   readonly reading: VersionOneReading;
   readonly versionOneFiles: VersionOneFiles;
-  readonly catalogues: readonly UpgradeCatalogue[];
+  readonly versionOne: VersionOneContent;
   readonly repoRoot: AbsolutePath;
   readonly trackedPaths: readonly RepoPath[];
   readonly projectionFilesOf: ProjectionFilesOf;
@@ -507,7 +507,7 @@ const runProof = async (
   const plan = await createUpgradePlan({
     reading: request.reading,
     answered: answered.value,
-    catalogues: request.catalogues,
+    versionOne: request.versionOne,
     projectionFilesOf: request.projectionFilesOf,
     settingsFormat: request.settingsFormat,
     settingsFile: request.settingsFile,

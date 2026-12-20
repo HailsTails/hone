@@ -146,7 +146,7 @@ const createRecordInput = (request: {
     stages: createRepositoryStages({ ports, moduleUrl: request.command.moduleUrl, located }),
     repoRoot: located.repoRoot,
     requested: createRequestedBase({ options: request.options, fallback: { kind: "none" } }),
-    recordsSourceFor: ({ catalogue }) =>
+    recordsSourceFor: ({ content }) =>
       ports.recordsSourceOf({
         fileText,
         git,
@@ -155,7 +155,7 @@ const createRecordInput = (request: {
         path,
         repoRoot: located.repoRoot,
         installRoot: located.installRoot,
-        catalogue,
+        content,
       }),
     recordsStoreOf: ({ repoRoot }) =>
       createRecordsStore({

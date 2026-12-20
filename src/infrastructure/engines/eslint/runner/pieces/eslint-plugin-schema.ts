@@ -19,7 +19,10 @@ export const eslintPluginModuleSchema = z.object({
 
 export type LoadedEslintPlugin = z.infer<typeof eslintPluginModuleSchema>["default"];
 
-export const inlineConfigNodesSchema = z.array(
-  z.looseObject({ type: z.enum(["Line", "Block"]), value: z.string() }),
-);
+export const inlineConfigNodeSchema = z.looseObject({
+  type: z.enum(["Line", "Block"]),
+  value: z.string(),
+});
+
+export const inlineConfigNodesSchema = z.array(inlineConfigNodeSchema);
 export type InlineConfigNode = z.output<typeof inlineConfigNodesSchema>[number];

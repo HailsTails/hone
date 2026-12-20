@@ -14,11 +14,17 @@ import type {
   Symptom,
   SymptomAddress,
 } from "../../src/domain/language-layer/symptom-catalogue.ts";
-import type { UpgradeCatalogue } from "../../src/domain/records/upgrade/version-one-clauses.ts";
+import {
+  createVersionOneContent,
+  type UpgradeCatalogue,
+} from "../../src/domain/records/upgrade/version-one-clauses.ts";
 import type { RepoPath } from "../../src/domain/repository/repo-path-types.ts";
 import { createRepoPath, type RepoPathRefused } from "../../src/domain/repository/repo-path.ts";
 import type { ClauseAddress } from "../../src/domain/rule-set/clause-address-types.ts";
-import { TOOL_RULE_SET } from "../../src/domain/rule-set/clause-address.ts";
+import {
+  TOOL_RULE_SET,
+  createMemberClauseIndex,
+} from "../../src/domain/rule-set/clause-address.ts";
 import { createClauseAddress } from "../../src/domain/rule-set/create-clause-address.ts";
 import { everyOk } from "../../src/domain/settings/every-ok.ts";
 import type { ConsumerSelectionFile } from "../../src/domain/settings/selection/selection-file.ts";
@@ -180,34 +186,38 @@ const createCatalogueFixtures = (request: {
         namedBans: [],
         checks: [CLASS_KEYWORD_CHECK, STATIC_MEMBERS_CHECK],
       },
-      versionOneClauses: [
-        {
-          clause: request.classSyntax,
-          sight: { kind: "one-symptom", symptom: AUTHORED_CLASS_ADDRESS },
-          checks: [CLASS_KEYWORD_CHECK],
-        },
-        {
-          clause: request.staticOnlyClass,
-          sight: { kind: "one-symptom", symptom: AUTHORED_CLASS_ADDRESS },
-          checks: [STATIC_MEMBERS_CHECK],
-        },
-      ],
+      versionOneClauses: createMemberClauseIndex({
+        members: [
+          {
+            clause: request.classSyntax,
+            sight: { kind: "one-symptom", symptom: AUTHORED_CLASS_ADDRESS },
+            checks: [CLASS_KEYWORD_CHECK],
+          },
+          {
+            clause: request.staticOnlyClass,
+            sight: { kind: "one-symptom", symptom: AUTHORED_CLASS_ADDRESS },
+            checks: [STATIC_MEMBERS_CHECK],
+          },
+        ],
+      }),
     },
   ];
 
   const selection: ConsumerSelectionFile = {
     version: 1,
     ruleSets: [],
-    clauses: [
-      [request.classSyntax, { state: "run", mechanism: "eslint" }],
-      [request.staticOnlyClass, { state: "run", mechanism: "eslint" }],
-    ],
+    clauses: createMemberClauseIndex({
+      members: [
+        { clause: request.classSyntax, choice: { state: "run", mechanism: "eslint" } },
+        { clause: request.staticOnlyClass, choice: { state: "run", mechanism: "eslint" } },
+      ],
+    }),
     exclude: [],
     eslintConfigRoots: [],
     fileExceptionWhyChains: "required",
     reportOutput: "full",
     assessment: { forfeiture: "this-run" },
-    clauseSettings: [],
+    clauseSettings: createMemberClauseIndex({ members: [] }),
     checkEditions: "pinned",
   };
 
@@ -225,7 +235,7 @@ const createPassFixtures = (request: {
     engine: RUNNER_ENGINES.namedEngine,
     readPiece: createCheckPieceSource(REPO_PLATFORM),
     selection: catalogueFixtures.selection,
-    catalogues: catalogueFixtures.catalogues,
+    versionOne: createVersionOneContent({ catalogues: catalogueFixtures.catalogues }),
     loadFailureDetail,
     measureVersionOne: createVersionOneEslintMeasurement({
       loadNamedConfigurationRun: createNamedConfigurationRunLoader({
@@ -380,7 +390,7 @@ describe("the version 1 engine pass over a real ESLint run of a repository that 
 
     const oracle = createAnsweringOracle({
       enginePass: before.enginePass,
-      catalogues: fixtures.catalogues,
+      versionOne: fixtures.upgradeInput.versionOne,
     });
     const answer = await oracle.answer({ records: [fixtures.carveOut] });
 

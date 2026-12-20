@@ -2,6 +2,7 @@ import { assert, describe, expect, it, vi } from "vitest";
 
 import { repoPathSchema } from "../../../../hone-records-folder/repo-path.ts";
 import {
+  DEPENDENCY_SECTIONS,
   dependencySourceOf,
   locatedPackageManifestOf,
   PACKAGE_MANIFEST,
@@ -13,11 +14,23 @@ describe("workflow files", () => {
   it("recognises GitLab separately from the other supported workflow files", () => {
     const gitlab = WORKFLOW.exec(".gitlab-ci.yaml");
     const github = WORKFLOW.exec(".github/workflows/check.yml");
+    const nested = WORKFLOW.exec("packages/.gitlab-ci.yaml");
+
     assert.isNotNull(gitlab);
     assert.isNotNull(github);
     expect(gitlab.groups).toEqual({ gitlab: ".gitlab-ci.yaml" });
     expect(github.groups).toEqual({ gitlab: undefined });
-    expect(WORKFLOW.exec("packages/.gitlab-ci.yaml")).toBeNull();
+    expect(nested).toBeNull();
+  });
+});
+
+describe("DEPENDENCY_SECTIONS", () => {
+  it("lists the manifest sections that install dependencies", () => {
+    expect(DEPENDENCY_SECTIONS).toEqual([
+      "dependencies",
+      "devDependencies",
+      "optionalDependencies",
+    ]);
   });
 });
 
@@ -26,13 +39,14 @@ describe("dependencySourceOf", () => {
     "skips %s without reading it",
     (path) => {
       const readText = vi.fn<WalkerFile["readText"]>();
-      expect(
-        dependencySourceOf({
-          file: repoPathSchema.parse(path),
-          readText,
-          accepts: PACKAGE_MANIFEST,
-        }),
-      ).toEqual({ outcome: "ok", value: undefined });
+
+      const source = dependencySourceOf({
+        file: repoPathSchema.parse(path),
+        readText,
+        accepts: PACKAGE_MANIFEST,
+      });
+
+      expect(source).toEqual({ outcome: "ok", value: undefined });
       expect(readText).not.toHaveBeenCalled();
     },
   );
@@ -41,60 +55,88 @@ describe("dependencySourceOf", () => {
 describe("locatedPackageManifestOf", () => {
   it("reports a manifest with a trailing comma as unparseable", () => {
     const file = repoPathSchema.parse("packages/example/package.json");
-    expect(
-      locatedPackageManifestOf({
+
+    const manifest = locatedPackageManifestOf({
+      file,
+      readText: () => ({ outcome: "ok", value: '{"name": "example",}' }),
+    });
+
+    expect(manifest).toEqual({
+      outcome: "failed",
+      error: {
+        kind: "file-unparseable",
         file,
-        readText: () => ({ outcome: "ok", value: '{"name": "example",}' }),
-      }),
-    ).toMatchObject({ outcome: "failed", error: { kind: "file-unparseable", file } });
+        detail: "JSONC parse error 3 at offset 19 (length 1)",
+      },
+    });
   });
+
   it("locates a namespaced dependency across CRLF lines and omits intervening comments", () => {
+    const source =
+      '{\r\n  "devDependencies": {\r\n    "@scope/dev.tool": // check the next release\r\n      "^4.0.0"\r\n  }\r\n}';
+
     const manifest = locatedPackageManifestOf({
       file: repoPathSchema.parse("package.json"),
-      readText: () => ({
-        outcome: "ok",
-        value:
-          '{\r\n  "devDependencies": {\r\n    "@scope/dev.tool": // check the next release\r\n      "^4.0.0"\r\n  }\r\n}',
-      }),
+      readText: () => ({ outcome: "ok", value: source }),
     });
-    assert(manifest.outcome === "ok");
-    assert.isDefined(manifest.value);
-    const dependencySection = manifest.value.get("devDependencies");
-    assert(dependencySection !== undefined);
-    expect(dependencySection.fields.get("@scope/dev.tool")).toMatchObject({
-      anchor: { line: 3, column: 4 },
-      snippet: '"@scope/dev.tool": "^4.0.0"',
-      value: "^4.0.0",
+
+    expect(manifest).toEqual({
+      outcome: "ok",
+      value: new Map([
+        [
+          "devDependencies",
+          {
+            value: undefined,
+            anchor: { line: 2, column: 2 },
+            snippet: '"devDependencies"',
+            fields: new Map([
+              [
+                "@scope/dev.tool",
+                {
+                  value: "^4.0.0",
+                  anchor: { line: 3, column: 4 },
+                  snippet: '"@scope/dev.tool": "^4.0.0"',
+                  fields: new Map(),
+                },
+              ],
+            ]),
+          },
+        ],
+      ]),
     });
-    expect(dependencySection).toMatchObject({
-      anchor: { line: 2, column: 2 },
-      snippet: '"devDependencies"',
-    });
-    expect(manifest.value.has("dependencies")).toBe(false);
   });
 
   it("uses the last value and anchor when a property is repeated", () => {
+    const source =
+      '{\n  "packageManager": "pnpm@1.2.3",\n  "packageManager": /* latest */ "pnpm@2"\n}';
+
     const manifest = locatedPackageManifestOf({
       file: repoPathSchema.parse("package.json"),
-      readText: () => ({
-        outcome: "ok",
-        value: '{\n  "packageManager": "pnpm@1.2.3",\n  "packageManager": /* latest */ "pnpm@2"\n}',
-      }),
+      readText: () => ({ outcome: "ok", value: source }),
     });
-    assert(manifest.outcome === "ok");
-    assert.isDefined(manifest.value);
-    expect(manifest.value.get("packageManager")).toMatchObject({
-      anchor: { line: 3, column: 2 },
-      snippet: '"packageManager": "pnpm@2"',
-      value: "pnpm@2",
+
+    expect(manifest).toEqual({
+      outcome: "ok",
+      value: new Map([
+        [
+          "packageManager",
+          {
+            value: "pnpm@2",
+            anchor: { line: 3, column: 2 },
+            snippet: '"packageManager": "pnpm@2"',
+            fields: new Map(),
+          },
+        ],
+      ]),
     });
   });
+
   it.each(["null", '"name"', "7", '["name"]'])("returns no fields for %s", (source) => {
-    expect(
-      locatedPackageManifestOf({
-        file: repoPathSchema.parse("package.json"),
-        readText: () => ({ outcome: "ok", value: source }),
-      }),
-    ).toEqual({ outcome: "ok", value: new Map() });
+    const manifest = locatedPackageManifestOf({
+      file: repoPathSchema.parse("package.json"),
+      readText: () => ({ outcome: "ok", value: source }),
+    });
+
+    expect(manifest).toEqual({ outcome: "ok", value: new Map() });
   });
 });

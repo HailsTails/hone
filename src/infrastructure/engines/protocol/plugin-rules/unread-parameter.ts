@@ -1,6 +1,7 @@
 import { z } from "zod";
 
 import {
+  FUNCTION_SITE_TYPES,
   isSyntaxNode,
   readNode,
   readNodes,
@@ -201,6 +202,14 @@ const observeParameters = (request: {
   });
 };
 
+const createParameterListeners = (
+  pluginContext: PluginContext,
+): Readonly<Record<string, (site: FunctionSite) => void>> => {
+  const context = createRuleContext(pluginContext);
+  const observe = (site: FunctionSite) => observeParameters({ context, site });
+  return Object.fromEntries(FUNCTION_SITE_TYPES.map((event) => [event, observe]));
+};
+
 const unreadParameter: {
   readonly meta: RuleMeta;
   readonly create: (
@@ -216,16 +225,7 @@ const unreadParameter: {
         "The signature asks callers to supply {{name}}, but the unit never reads it. Callers build input that does not affect the result.",
     },
   },
-  create: (pluginContext) => {
-    const context = createRuleContext(pluginContext);
-    const observe = (site: FunctionSite) => observeParameters({ context, site });
-    return Object.fromEntries(
-      ["FunctionDeclaration", "FunctionExpression", "ArrowFunctionExpression"].map((event) => [
-        event,
-        observe,
-      ]),
-    );
-  },
+  create: createParameterListeners,
 };
 
 export default {
