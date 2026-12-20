@@ -65,3 +65,12 @@ export const mapOwnerToRuleSet = (request: {
   request.owner === RESERVED_RULE_SET_NAME
     ? TOOL_RULE_SET_FACTS.ruleSet
     : createTeamRuleSet({ name: request.owner });
+
+export const compareRuleSets = (request: {
+  readonly left: RuleSetIdentity;
+  readonly right: RuleSetIdentity;
+}): "same" | "different" =>
+  createRuleSetFacts({ ruleSet: request.left }).owner ===
+  createRuleSetFacts({ ruleSet: request.right }).owner
+    ? "same"
+    : "different";

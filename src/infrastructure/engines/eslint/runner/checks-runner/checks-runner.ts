@@ -8,7 +8,7 @@ import type {
 import { gatheredOutcomes, listedOutcome } from "../../../../../domain/gathered-outcomes.ts";
 import {
   type CheckAddressText,
-  checkNamesOf,
+  mapTextToCheckNames,
 } from "../../../../../domain/language-layer/check-address-text.ts";
 import {
   type AnsweredByPlace,
@@ -218,7 +218,7 @@ const versionOneRuleIdsOf = (
   const namesByOldRule = Map.groupBy(
     request.bindings.flatMap(({ address, settings, ruleSet }) => {
       const parsed = eslintPieceSettingsSchema.safeParse(settings);
-      const names = checkNamesOf({ text: address });
+      const names = mapTextToCheckNames({ text: address });
       if (!parsed.success || names === undefined || ruleSet !== TOOL_RULE_SET) return [];
       const { pluginNamespace, rule } = parsed.data;
       return [

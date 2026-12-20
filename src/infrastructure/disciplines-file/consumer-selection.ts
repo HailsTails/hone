@@ -7,7 +7,7 @@ import type { LoadFailure } from "../../domain/report/load-failure.ts";
 import type { AbsolutePath } from "../../domain/repository/absolute-path-types.ts";
 import type { Result } from "../../domain/result.ts";
 import type { ClauseAddress } from "../../domain/rule-set/clause-address-types.ts";
-import { clauseAddressText, sameClauseAddress } from "../../domain/rule-set/clause-address.ts";
+import { clauseAddressText, compareClauseAddresses } from "../../domain/rule-set/clause-address.ts";
 import type { ClauseEditions } from "../../domain/rule-set/edition-types.ts";
 import type { EngineId } from "../../domain/rule-set/identifier-types.ts";
 import { createRuleSetFacts } from "../../domain/rule-set/rule-set-facts.ts";
@@ -312,7 +312,7 @@ const occurrenceInDiscipline = (request: {
   const address = request.clause.address;
   const firstIndex = request.listed.findIndex(
     (earlier) =>
-      sameClauseAddress({
+      compareClauseAddresses({
         left: { ...earlier.address, clause: address.clause },
         right: address,
       }) === "same",
@@ -325,7 +325,7 @@ const listingOf = (request: {
   readonly address: ClauseAddress;
 }): "listed" | "unlisted" =>
   request.listed.some(
-    (listed) => sameClauseAddress({ left: listed.address, right: request.address }) === "same",
+    (listed) => compareClauseAddresses({ left: listed.address, right: request.address }) === "same",
   )
     ? "listed"
     : "unlisted";
@@ -500,7 +500,7 @@ const givenClauseSettings = (request: {
   readonly address: ClauseAddress;
 }): ClauseSettingValues | undefined =>
   request.file.clauseSettings.find(
-    ([address]) => sameClauseAddress({ left: address, right: request.address }) === "same",
+    ([address]) => compareClauseAddresses({ left: address, right: request.address }) === "same",
   )?.[1];
 
 const currentClauseSettingNames = (request: {

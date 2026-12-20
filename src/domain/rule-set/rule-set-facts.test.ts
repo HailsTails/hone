@@ -2,7 +2,12 @@ import { assert, describe, expect, it } from "vitest";
 
 import type { ClauseAddressParts } from "./clause-address.ts";
 import { createRuleSetName } from "./create-rule-set-name.ts";
-import { createRuleSetFacts, createTeamRuleSet, mapOwnerToRuleSet } from "./rule-set-facts.ts";
+import {
+  compareRuleSets,
+  createRuleSetFacts,
+  createTeamRuleSet,
+  mapOwnerToRuleSet,
+} from "./rule-set-facts.ts";
 
 describe("createRuleSetFacts", () => {
   it("gives Hone's own rule set no prefix, the records root, the install root and built-in checks", () => {
@@ -62,5 +67,28 @@ describe("mapOwnerToRuleSet", () => {
     const ruleSet = mapOwnerToRuleSet({ owner });
 
     expect(ruleSet).toEqual(expected);
+  });
+});
+
+describe("compareRuleSets", () => {
+  it.each<{
+    readonly name: string;
+    readonly left: string;
+    readonly right: string;
+    readonly compared: "same" | "different";
+  }>([
+    { name: "is the same for Hone's own rule set", left: "hone", right: "hone", compared: "same" },
+    { name: "is the same for one team", left: "acme", right: "acme", compared: "same" },
+    { name: "differs between Hone and a team", left: "hone", right: "acme", compared: "different" },
+    { name: "differs between teams", left: "acme", right: "beta", compared: "different" },
+  ])("$name", ({ left, right, compared }) => {
+    const leftRuleSet = mapOwnerToRuleSet({ owner: left });
+    assert(leftRuleSet !== undefined);
+    const rightRuleSet = mapOwnerToRuleSet({ owner: right });
+    assert(rightRuleSet !== undefined);
+
+    const comparison = compareRuleSets({ left: leftRuleSet, right: rightRuleSet });
+
+    expect(comparison).toBe(compared);
   });
 });

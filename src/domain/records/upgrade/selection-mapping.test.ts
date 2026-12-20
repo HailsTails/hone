@@ -1,7 +1,7 @@
 import { assert, describe, expect, it } from "vitest";
 
 import type { Check } from "../../language-layer/symptom-catalogue.ts";
-import { TOOL_RULE_SET } from "../../rule-set/clause-address.ts";
+import { createClauseIndex, TOOL_RULE_SET } from "../../rule-set/clause-address.ts";
 import { createClauseAddress } from "../../rule-set/create-clause-address.ts";
 import { everyOk } from "../../settings/every-ok.ts";
 import type { ConsumerSelectionFile } from "../../settings/selection/selection-file.ts";
@@ -23,21 +23,16 @@ const createSelection = (
   checkEditions: "pinned",
 });
 
-const IMPORT_BOUNDARIES_CHECKS: ClauseChecks = new Map([
-  [
-    "CD-19#import-boundaries",
-    [
-      {
-        name: "import-or-require",
-        symptom: { ruleSet: TOOL_RULE_SET, name: "outside-import-past-a-boundary" },
-        page: "outside-import-past-a-boundary/import-or-require.md",
-        engines: [{ name: "walker" }],
-        forms: [],
-        findingSpecifics: [],
-      } satisfies Check,
-    ],
-  ],
-]);
+const IMPORT_BOUNDARIES_CHECKS = [
+  {
+    name: "import-or-require",
+    symptom: { ruleSet: TOOL_RULE_SET, name: "outside-import-past-a-boundary" },
+    page: "outside-import-past-a-boundary/import-or-require.md",
+    engines: [{ name: "walker" }],
+    forms: [],
+    findingSpecifics: [],
+  } satisfies Check,
+];
 
 const EXPECTED_VERSION_TWO = {
   exclude: [],
@@ -76,13 +71,16 @@ describe("mapSelectionToVersionTwo", () => {
   it("maps a version 1 selection's a run clause to its check's run state", () => {
     const importBoundaries = createClauseAddress("CD-19#import-boundaries");
     assert(importBoundaries.outcome === "ok");
+    const clauseChecks: ClauseChecks = createClauseIndex({
+      entries: [[importBoundaries.value, IMPORT_BOUNDARIES_CHECKS]],
+    });
 
     const mapped = mapSelectionToVersionTwo({
       selection: createSelection({
         clauses: [[importBoundaries.value, { state: "run", mechanism: "walker" }]],
         clauseSettings: [],
       }),
-      clauseChecks: IMPORT_BOUNDARIES_CHECKS,
+      clauseChecks,
     });
 
     expect(mapped).toEqual({
@@ -94,13 +92,16 @@ describe("mapSelectionToVersionTwo", () => {
   it("maps a version 1 selection's a clause's confined packages to its check's confined outside dependencies", () => {
     const importBoundaries = createClauseAddress("CD-19#import-boundaries");
     assert(importBoundaries.outcome === "ok");
+    const clauseChecks: ClauseChecks = createClauseIndex({
+      entries: [[importBoundaries.value, IMPORT_BOUNDARIES_CHECKS]],
+    });
 
     const mapped = mapSelectionToVersionTwo({
       selection: createSelection({
         clauses: [[importBoundaries.value, { state: "run", mechanism: "walker" }]],
         clauseSettings: [[importBoundaries.value, { confinedPackages: ["uuid"] }]],
       }),
-      clauseChecks: IMPORT_BOUNDARIES_CHECKS,
+      clauseChecks,
     });
 
     expect(mapped).toEqual({
@@ -123,6 +124,7 @@ describe("mapSelectionToVersionTwo", () => {
   it("refuses a selection whose clause has no check", () => {
     const importBoundaries = createClauseAddress("CD-19#import-boundaries");
     assert(importBoundaries.outcome === "ok");
+    const clauseChecks: ClauseChecks = createClauseIndex({ entries: [] });
 
     const mapped = mapSelectionToVersionTwo({
       selection: {
@@ -137,7 +139,7 @@ describe("mapSelectionToVersionTwo", () => {
         clauseSettings: [],
         checkEditions: "pinned",
       },
-      clauseChecks: new Map(),
+      clauseChecks,
     });
 
     expect(mapped).toEqual({

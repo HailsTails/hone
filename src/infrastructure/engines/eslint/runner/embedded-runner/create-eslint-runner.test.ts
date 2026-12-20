@@ -1139,9 +1139,11 @@ export default [
 });
 
 describe("createVersionOneProjectionPort", () => {
-  it("names the projection file it is handed and the selected legacy rule without reading the file or writing", async () => {
+  it("names the projection file it is handed and each selected clause's legacy rule without reading the file or writing", async () => {
     const classSyntax = createClauseAddress("CD-14#class-syntax");
     assert(classSyntax.outcome === "ok");
+    const forOf = createClauseAddress("CD-15#for-of");
+    assert(forOf.outcome === "ok");
     assert(isEveryValue(ROOTS, isAbsolutePath));
     const { repoRoot, installRoot } = ROOTS;
     const built = createRepoPath("team.eslint.mjs");
@@ -1167,12 +1169,13 @@ describe("createVersionOneProjectionPort", () => {
     });
 
     const inspection = projection.inspect({
-      ...createProjectRequest({
-        classSyntax: classSyntax.value,
-        edition: firstEdition.value,
-        trackedPaths: [],
-        records: [],
-      }),
+      declaredConfigRoots: [],
+      trackedPaths: [],
+      clauses: [
+        { ...createClassClause({ classSyntax: classSyntax.value }), edition: firstEdition.value },
+        { ...createLoopsClause({ forOf: forOf.value }), edition: firstEdition.value },
+      ],
+      records: [],
       repoRoot,
       installRoot,
     });
@@ -1181,7 +1184,10 @@ describe("createVersionOneProjectionPort", () => {
       outcome: "ok",
       value: {
         files: [projectionFile],
-        ruleIds: new Map([["CD-14#class-syntax", "hone/no-class-authoring"]]),
+        clauseRuleIds: [
+          { clause: classSyntax.value, ruleId: "hone/no-class-authoring" },
+          { clause: forOf.value, ruleId: "loops/no-for-of" },
+        ],
       },
     });
     expect(write).not.toHaveBeenCalled();
