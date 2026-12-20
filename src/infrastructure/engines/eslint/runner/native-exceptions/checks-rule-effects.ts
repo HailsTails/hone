@@ -1,6 +1,5 @@
 import type { RepoPath } from "../../../../../domain/repository/repo-path-types.ts";
 import type { ClauseAddress } from "../../../../../domain/rule-set/clause-address-types.ts";
-import type { NativeException } from "../../../../../domain/runner/runner-result-types.ts";
 import type { RuleState } from "../toolchain/eslint-config-schema.ts";
 import type { UnappliedSetting } from "./projection-miss.ts";
 
@@ -40,12 +39,6 @@ export const mapCheckedFileToSetting = (request: {
   readonly ruleId: string;
 }): RuleSetting => mapRuleStateToSetting({ state: ruleStateIn(request) });
 
-const mapRuleToOffEffect = (request: {
-  readonly checked: CheckedFile;
-  readonly ruleId: string;
-}): ProjectionEffect =>
-  mapCheckedFileToSetting(request) === "off" ? "in-effect" : "not-in-effect";
-
 export const enforcedIn = (request: {
   readonly checked: CheckedFile;
   readonly ruleId: string;
@@ -53,9 +46,6 @@ export const enforcedIn = (request: {
   const state = ruleStateIn(request);
   return state?.state === "configured" && state.severity === 2 ? "holds" : "does-not-hold";
 };
-
-const checkNamed = (request: { readonly target: RuleTarget }): { readonly check?: string } =>
-  request.target.check === undefined ? {} : { check: request.target.check };
 
 export const enabledEverywhere = (request: {
   readonly ruleIds: readonly string[];
@@ -67,42 +57,3 @@ export const enabledEverywhere = (request: {
   )
     ? "in-effect"
     : "not-in-effect";
-
-export const allOffIn = (request: {
-  readonly checked: CheckedFile;
-  readonly ruleIds: readonly string[];
-}): ProjectionEffect =>
-  request.ruleIds.every(
-    (ruleId) => mapRuleToOffEffect({ checked: request.checked, ruleId }) === "in-effect",
-  )
-    ? "in-effect"
-    : "not-in-effect";
-
-export const ignoreExceptionsOf = (request: {
-  readonly targets: readonly RuleTarget[];
-  readonly file: RepoPath;
-}): readonly NativeException[] =>
-  request.targets.map((target): NativeException => ({
-    kind: "ignore",
-    clause: target.clause,
-    file: request.file,
-    ...checkNamed({ target }),
-  }));
-
-export const overrideExceptionsOf = (request: {
-  readonly targets: readonly RuleTarget[];
-  readonly checked: CheckedFile;
-  readonly holding: (target: RuleTarget) => Holding;
-}): readonly NativeException[] =>
-  request.targets
-    .filter(
-      (target) =>
-        enforcedIn({ checked: request.checked, ruleId: target.ruleId }) === "does-not-hold",
-    )
-    .filter((target) => request.holding(target) === "does-not-hold")
-    .map((target): NativeException => ({
-      kind: "config-override",
-      clause: target.clause,
-      file: request.checked.file,
-      ...checkNamed({ target }),
-    }));

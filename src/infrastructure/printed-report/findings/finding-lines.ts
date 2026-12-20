@@ -33,6 +33,7 @@ import type {
 } from "../../../domain/report/run-report.ts";
 import type { Result } from "../../../domain/result.ts";
 import { ownedNameText } from "../../../domain/rule-set/rule-set-identity.ts";
+import type { CheckInlineReach } from "../../../domain/runner/check-observations.ts";
 import type { ScriptOptionCause } from "../../../domain/runner/runner-result-types.ts";
 import { onOneLine } from "../printed-text.ts";
 import { referencesText } from "../records/record-lines.ts";
@@ -165,7 +166,7 @@ export const mapCheckToLine = (request: { readonly check: CheckAddress }): strin
 export const mapCheckToNotRunLine = (request: { readonly check: CheckAddress }): string =>
   `${qualifiedCheckAddressOf(request)} adopted, engine not run: enforced by review`;
 
-const INLINE_REACH_NOTE: Readonly<Record<"one-check" | "every-selected-check", string>> = {
+const INLINE_REACH_NOTE: Readonly<Record<CheckInlineReach, string>> = {
   "one-check": "",
   "every-selected-check": " names no rule and escapes every selected check",
 };

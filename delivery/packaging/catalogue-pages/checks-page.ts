@@ -1,6 +1,6 @@
 import {
   type AddressedCheck,
-  checkAddressTextOf,
+  mapCheckToAddressText,
 } from "../../../src/domain/language-layer/check-address-text.ts";
 import type { EngineBindings } from "../../../src/domain/rule-set/engine-bindings.ts";
 import type { CatalogueFile } from "../../../src/infrastructure/content-files/symptom-catalogues/symptom-catalogue-wire.ts";
@@ -39,7 +39,7 @@ export const addressedCheckOf = (check: Check): AddressedCheck => ({
 });
 
 const enginesOf = (request: ChecksSource & { readonly check: Check }): string | undefined => {
-  const address = checkAddressTextOf({ check: addressedCheckOf(request.check) });
+  const address = mapCheckToAddressText({ check: addressedCheckOf(request.check) });
   const engines = request.bindings.get(address) ?? [];
   return engines.length === 0 ? undefined : engines.map(({ name }) => `\`${name}\``).join(", ");
 };

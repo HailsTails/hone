@@ -4,6 +4,13 @@ import type {
 } from "../../../../domain/rule-set/check-options.ts";
 import type { JsonValue } from "../../../../domain/settings/json-values/json-value.ts";
 
+const CLASS_MEMBER_SELECTORS: readonly string[] = [
+  "classProperty",
+  "classMethod",
+  "accessor",
+  "parameterProperty",
+];
+
 const namingExceptions: Readonly<Record<NamingOptions["exceptions"][number], JsonValue>> = {
   "quoted-members": {
     selector: [
@@ -28,7 +35,7 @@ const namingExceptions: Readonly<Record<NamingOptions["exceptions"][number], Jso
   destructuring: { selector: ["variable", "parameter"], modifiers: ["destructured"], format: null },
   imports: { selector: "import", format: null },
   overrides: {
-    selector: ["classProperty", "classMethod", "accessor", "parameterProperty"],
+    selector: [...CLASS_MEMBER_SELECTORS],
     modifiers: ["override"],
     format: null,
   },
@@ -56,10 +63,7 @@ export const typescriptEslintNamingOptions = (options: NamingOptions): readonly 
     namingPattern({ selector: "parameter", regex: patterns.parameter }),
     namingPattern({ selector: "typeLike", regex: patterns.type }),
     namingPattern({ selector: "enumMember", regex: patterns.enumMember }),
-    namingPattern({
-      selector: ["classProperty", "classMethod", "accessor", "parameterProperty"],
-      regex: patterns.classMember,
-    }),
+    namingPattern({ selector: [...CLASS_MEMBER_SELECTORS], regex: patterns.classMember }),
     namingPattern({
       selector: ["classProperty", "accessor"],
       regex: patterns.staticMember,

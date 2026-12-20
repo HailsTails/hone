@@ -1,6 +1,6 @@
 import { createRuleContent } from "../../../domain/language-layer/rule-content.ts";
 import { createClauseChecks } from "../../../domain/records/upgrade/clause-checks.ts";
-import { mappedSettings } from "../../../domain/records/upgrade/settings-mapping.ts";
+import { mapSelectionToCheckSettings } from "../../../domain/records/upgrade/settings-mapping.ts";
 import type { UpgradeCatalogue } from "../../../domain/records/upgrade/version-one-clauses.ts";
 import { CHANGED_FILES_WITHOUT_BASE } from "../../../domain/repository/changed-files.ts";
 import type { Result } from "../../../domain/result.ts";
@@ -25,7 +25,7 @@ import {
 } from "../../run/settings/read-settings.ts";
 import { createWrittenSettingsFile } from "../mapping/written-settings.ts";
 import {
-  versionOneAnsweredFilesOf,
+  mapRecordsToVersionOneAnsweredFiles,
   createVersionOneNames,
   versionOneObservationsOf,
 } from "./version-one-observations.ts";
@@ -36,7 +36,7 @@ export type NamedVersionOnePassRequest = Omit<
 > &
   Pick<Parameters<typeof readNamedSettingsFile>[0], "sources" | "readPiece"> & {
     readonly selected: Parameters<typeof createVersionOneNames>[0]["selected"];
-    readonly selection: Parameters<typeof mappedSettings>[0]["selection"];
+    readonly selection: Parameters<typeof mapSelectionToCheckSettings>[0]["selection"];
     readonly catalogues: readonly UpgradeCatalogue[];
     readonly settingsPath: string;
     readonly loadFailureDetail: LoadFailureDetail;
@@ -54,10 +54,10 @@ const refused = (detail: string): Result<never, EnginePassFailure> => ({
 const createSettings = (
   request: NamedVersionOnePassRequest,
 ): Result<NamedSettingsReading, EnginePassFailure> => {
-  const mapped = mappedSettings({
+  const mapped = mapSelectionToCheckSettings({
     selection: request.selection,
     clauseChecks: createClauseChecks({
-      clauses: request.catalogues.flatMap(({ versionOneClauses }) => versionOneClauses),
+      versionOneClauses: request.catalogues.map(({ versionOneClauses }) => versionOneClauses),
       content: createRuleContent({ catalogues: request.catalogues }),
     }),
   });
@@ -133,7 +133,7 @@ const readVersionOneFindings = async (
     ...request,
     checks: checks.value,
     settings: settings.value,
-    answered: versionOneAnsweredFilesOf({ names: names.value, records: request.records }),
+    answered: mapRecordsToVersionOneAnsweredFiles({ names: names.value, records: request.records }),
     readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
     runEngine: (loaded) =>
       loaded.mechanism === "eslint" && projection !== undefined

@@ -8,6 +8,12 @@ import {
 import { mapFileToFolderScope } from "./source-scope.ts";
 import type { WalkerFile } from "./walker-piece.ts";
 
+export const DEPENDENCY_SECTIONS: readonly string[] = [
+  "dependencies",
+  "devDependencies",
+  "optionalDependencies",
+];
+
 export const PACKAGE_MANIFEST = /(?:^|\/)package\.json$/;
 export const WORKFLOW =
   /^(?:\.github\/workflows\/.*\.ya?ml|(?<gitlab>\.gitlab-ci\.ya?ml)|azure-pipelines\.ya?ml)$/;

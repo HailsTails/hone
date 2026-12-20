@@ -10,9 +10,7 @@ import { repoPathSchema } from "../../../../hone-records-folder/repo-path.ts";
 import {
   type ConfigRoot,
   configRootsOf,
-  governingPackageOf,
   orphanedSliceDirectoriesOf,
-  packageFoldersOf,
   nestedConfigurationFoldersOf,
   sliceRecordsOf,
   mapRootToSlicePath,
@@ -68,7 +66,6 @@ const tracked = (paths: readonly string[]) => repoPathSchema.array().parse(paths
 const REPOSITORY: ConfigRoot = { placement: "repository" };
 const PACKAGE_A = { placement: "package", directory: "packages/a" } as const;
 const PACKAGE_B = { placement: "package", directory: "packages/b" } as const;
-const NESTED_IN_A = { placement: "package", directory: "packages/a/tools" } as const;
 
 const createCarveOut = (request: {
   readonly classSyntax: ClauseAddress;
@@ -113,7 +110,12 @@ describe("configRootsOf", () => {
       lookup: "nearest-to-file",
     });
 
-    expect(configRoots).toEqual([REPOSITORY, PACKAGE_A, NESTED_IN_A, PACKAGE_B]);
+    expect(configRoots).toEqual([
+      REPOSITORY,
+      PACKAGE_A,
+      { placement: "package", directory: "packages/a/tools" },
+      PACKAGE_B,
+    ]);
   });
 
   it("adds a declared folder whose eslint.config a wrapper generates and git does not track, once", () => {
@@ -243,67 +245,6 @@ describe("sliceRecordsOf", () => {
     expect(sliceRecords).toEqual([
       createCarveOut({ classSyntax: classSyntax.value, file: "tools/old.ts" }),
     ]);
-  });
-});
-
-describe("packageFoldersOf", () => {
-  it("is the folder of every package root, leaving out the repository root", () => {
-    const paths = everyOk({
-      entries: ["packages/a", "packages/a/tools"] as const,
-      resolve: (text) => createRepoPath(text),
-    });
-    assert(paths.outcome === "ok");
-    const [packagesA, aTools] = paths.value;
-
-    const packageFolders = packageFoldersOf({
-      roots: [
-        REPOSITORY,
-        { placement: "package", directory: packagesA },
-        { placement: "package", directory: aTools },
-      ],
-    });
-
-    expect([...packageFolders]).toEqual(["packages/a", "packages/a/tools"]);
-  });
-});
-
-describe("governingPackageOf", () => {
-  const packages = new Set(["packages/a", "packages/a/tools", "packages/b"]);
-
-  it("is the deepest package folder holding the file", () => {
-    const toolsRun = createRepoPath("packages/a/tools/run.ts");
-    assert(toolsRun.outcome === "ok");
-
-    const governingPackage = governingPackageOf({ file: toolsRun.value, packages });
-
-    expect(governingPackage).toBe("packages/a/tools");
-  });
-
-  it("is the package folder for a file directly under it", () => {
-    const aX = createRepoPath("packages/a/x.ts");
-    assert(aX.outcome === "ok");
-
-    const governingPackage = governingPackageOf({ file: aX.value, packages });
-
-    expect(governingPackage).toBe("packages/a");
-  });
-
-  it("is no package for a file outside every package, even one whose folder starts like a package", () => {
-    const abX = createRepoPath("packages/ab/x.ts");
-    assert(abX.outcome === "ok");
-
-    const governingPackage = governingPackageOf({ file: abX.value, packages });
-
-    expect(governingPackage).toBeUndefined();
-  });
-
-  it("is no package for a file at the repository root", () => {
-    const xPath = createRepoPath("x.ts");
-    assert(xPath.outcome === "ok");
-
-    const governingPackage = governingPackageOf({ file: xPath.value, packages });
-
-    expect(governingPackage).toBeUndefined();
   });
 });
 

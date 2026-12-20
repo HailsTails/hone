@@ -13,6 +13,7 @@ import {
   type RunnerFailure,
   runnerInvalidOutput,
 } from "../../../../domain/runner/runner-failure.ts";
+import { clauseAddressObjectSchema } from "../../../discipline-exceptions-folder/clause-address.ts";
 import { repoPathSchema } from "../../../hone-records-folder/repo-path.ts";
 import { runnerCallSchema } from "../runner-module/runner-module-schema.ts";
 import {
@@ -38,7 +39,9 @@ const inspectionResult = z.discriminatedUnion(
   runnerResultSchema({
     value: z.object({
       files: z.array(repoPathSchema).readonly(),
-      ruleIds: z.map(z.string(), z.string()),
+      clauseRuleIds: z
+        .array(z.object({ clause: clauseAddressObjectSchema, ruleId: z.string() }))
+        .readonly(),
     }),
   }).options,
 );

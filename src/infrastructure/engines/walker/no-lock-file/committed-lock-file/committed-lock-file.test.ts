@@ -5,6 +5,7 @@ import type { CheckBinding } from "../../../../../domain/runner/check-binding.ts
 import { FIRST_EDITION } from "../../../../content-files/edition.ts";
 import { repoPathSchema } from "../../../../hone-records-folder/repo-path.ts";
 import { observeWalkerFile } from "../../runner/observe-walker-file.ts";
+import { DEPENDENCY_SECTIONS } from "../../runner/pieces/dependency-files.ts";
 import { textsDisk } from "../../runner/pieces/walker-disk.ts";
 import {
   defaultTypeScriptPeers,
@@ -159,6 +160,46 @@ describe("committed-lock-file", () => {
       },
     ]);
   });
+
+  it.each(DEPENDENCY_SECTIONS)(
+    "reports a package declaring only %s and no tracked lock",
+    (section) => {
+      const source = `{ "${section}": { "some-tool": "1.2.3" } }`;
+      assert(loadedParse.outcome === "ok");
+      const prepared = check.createCheck({
+        bindings: [BINDING],
+        repository: {
+          files: [MANIFEST],
+          readPresence: () => "present",
+          disk: textsDisk({ root: "/repo", texts: {} }),
+          testFiles: {
+            suffixes: ["test", "spec"],
+            folders: [],
+            integrationSuffixes: ["integration"],
+          },
+          readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
+        },
+        syntaxApi: loadedParse.value.syntaxApi,
+      });
+      assert(prepared.outcome === "ok");
+
+      const observed = observeWalkerFile({
+        file: { file: MANIFEST, readText: () => ({ outcome: "ok", value: source }) },
+        pieces: [
+          {
+            modulePath: "/install/walker/no-lock-file/committed-lock-file/committed-lock-file.ts",
+            bindings: [BINDING],
+            check: prepared.value,
+          },
+        ],
+        parse: loadedParse.value,
+        escapes: [],
+      });
+
+      assert(observed.outcome === "ok");
+      expect(observed.value.hits).toHaveLength(1);
+    },
+  );
 
   it("passes peer ranges without requiring a lock", () => {
     const source = '{ "peerDependencies": { "react": "^19.0.0" } }';

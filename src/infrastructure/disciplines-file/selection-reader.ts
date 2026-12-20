@@ -3,7 +3,7 @@ import type { LoadFailure } from "../../domain/report/load-failure.ts";
 import type { Result } from "../../domain/result.ts";
 import type { ConsumerSelectionFile } from "../../domain/settings/selection/selection-file.ts";
 import { readVersionOneJson } from "../content-files/rule-sets/rule-set-reader.ts";
-import { selectionFileOf } from "./selection-file.ts";
+import { createSelectionFile } from "./selection-file.ts";
 
 export const readSelectionFile = (request: {
   readonly fileText: FileTextPort;
@@ -12,5 +12,5 @@ export const readSelectionFile = (request: {
   const document = readVersionOneJson(request);
   return document.outcome === "failed"
     ? document
-    : selectionFileOf({ document: document.value, path: request.path });
+    : createSelectionFile({ document: document.value, path: request.path });
 };

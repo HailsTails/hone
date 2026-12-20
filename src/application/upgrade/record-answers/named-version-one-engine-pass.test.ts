@@ -14,7 +14,7 @@ import type {
 import { createAbsoluteRoot } from "../../../domain/repository/absolute-path.ts";
 import { createRepoPath } from "../../../domain/repository/repo-path.ts";
 import type { ClauseAddress, TeamRuleSet } from "../../../domain/rule-set/clause-address-types.ts";
-import { TOOL_RULE_SET } from "../../../domain/rule-set/clause-address.ts";
+import { TOOL_RULE_SET, createMemberClauseIndex } from "../../../domain/rule-set/clause-address.ts";
 import { createClauseAddress } from "../../../domain/rule-set/create-clause-address.ts";
 import { createEdition } from "../../../domain/rule-set/create-edition.ts";
 import { createRuleSetName } from "../../../domain/rule-set/create-rule-set-name.ts";
@@ -152,13 +152,15 @@ const createCatalogueFixtures = (request: { readonly loops: ClauseAddress }) => 
   const upgradeCatalogue: UpgradeCatalogue = {
     ruleSet: TOOL_RULE_SET,
     catalogue,
-    versionOneClauses: [loopClause],
+    versionOneClauses: createMemberClauseIndex({ members: [loopClause] }),
   };
 
   const eslintUpgradeCatalogue: UpgradeCatalogue = {
     ruleSet: TOOL_RULE_SET,
     catalogue: eslintCatalogue,
-    versionOneClauses: [{ ...loopClause, checks: [eslintLoop] }],
+    versionOneClauses: createMemberClauseIndex({
+      members: [{ ...loopClause, checks: [eslintLoop] }],
+    }),
   };
 
   return {
@@ -180,13 +182,15 @@ const createInputFixtures = (request: { readonly loops: ClauseAddress }) => {
     selection: {
       version: 1,
       ruleSets: [],
-      clauses: [[request.loops, { state: "run", mechanism: "walker" }]],
+      clauses: createMemberClauseIndex({
+        members: [{ clause: request.loops, choice: { state: "run", mechanism: "walker" } }],
+      }),
       exclude: [],
       eslintConfigRoots: [],
       fileExceptionWhyChains: "optional",
       reportOutput: "full",
       assessment: { forfeiture: "this-run" },
-      clauseSettings: [],
+      clauseSettings: createMemberClauseIndex({ members: [] }),
       checkEditions: "pinned",
     },
     catalogues: [],
@@ -219,7 +223,9 @@ const createPassFixtures = (request: { readonly loops: ClauseAddress }) => {
     selected: [{ address: request.loops, mechanism: "eslint", exceptions: "allowed" }],
     selection: {
       ...fixtures.input.selection,
-      clauses: [[request.loops, { state: "run", mechanism: "eslint" }]],
+      clauses: createMemberClauseIndex({
+        members: [{ clause: request.loops, choice: { state: "run", mechanism: "eslint" } }],
+      }),
     },
     catalogues: [fixtures.eslintUpgradeCatalogue],
     sources: {
@@ -246,13 +252,15 @@ const createPassFixtures = (request: { readonly loops: ClauseAddress }) => {
         reviewOnlyChecks: [],
         checks: [teamLoop],
       },
-      versionOneClauses: [
-        {
-          clause: teamClause,
-          sight: { kind: "one-symptom", symptom: teamLoop.symptom },
-          checks: [teamLoop],
-        },
-      ],
+      versionOneClauses: createMemberClauseIndex({
+        members: [
+          {
+            clause: teamClause,
+            sight: { kind: "one-symptom", symptom: teamLoop.symptom },
+            checks: [teamLoop],
+          },
+        ],
+      }),
     };
   };
 

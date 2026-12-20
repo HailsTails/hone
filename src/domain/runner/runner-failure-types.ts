@@ -1,6 +1,10 @@
 import type { PieceFailure } from "./piece-failure-types.ts";
 
-export type PeerKind = "required" | "optional";
+type PeerKinds = readonly ["required", "optional"];
+
+export type PeerKind = PeerKinds[number];
+
+export const PEER_KINDS: PeerKinds = ["required", "optional"];
 
 export type UnavailablePeer = {
   readonly packageName: string;
