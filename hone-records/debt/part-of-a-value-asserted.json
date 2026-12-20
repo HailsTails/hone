@@ -233,11 +233,6 @@
     },
     {
       "answers": "part-of-a-value-asserted#test-body",
-      "file": "src/infrastructure/engines/eslint/runner/native-exceptions/package-script-scanner.test.ts",
-      "findings": 8
-    },
-    {
-      "answers": "part-of-a-value-asserted#test-body",
       "file": "src/infrastructure/engines/eslint/runner/native-exceptions/suppressions-scanner.test.ts",
       "findings": 1
     },

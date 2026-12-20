@@ -168,11 +168,6 @@
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/infrastructure/engines/package-scripts/package-script-scanner.test.ts",
-      "findings": 4
-    },
-    {
-      "answers": "call-inside-an-assertion#test-body",
       "file": "src/infrastructure/engines/protocol/plugin-rules/class-authoring.test.ts",
       "findings": 8
     },
