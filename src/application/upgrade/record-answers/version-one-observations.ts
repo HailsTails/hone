@@ -14,8 +14,10 @@ import type { UpgradeCatalogue } from "../../../domain/records/upgrade/version-o
 import type { Result } from "../../../domain/result.ts";
 import type { ClauseAddress } from "../../../domain/rule-set/clause-address-types.ts";
 import {
+  type ClauseIndex,
   clauseAddressText,
-  compareClauseAddresses,
+  createGroupedClauseIndex,
+  readClauseEntry,
 } from "../../../domain/rule-set/clause-address.ts";
 import type { EngineId } from "../../../domain/rule-set/identifier-types.ts";
 import type { CheckHit, CheckNativeException } from "../../../domain/runner/check-observations.ts";
@@ -84,7 +86,7 @@ export const createVersionOneNames = (request: {
   readonly catalogues: readonly UpgradeCatalogue[];
 }): Result<VersionOneNames, EnginePassFailure> => {
   const clauseChecks = createClauseChecks({
-    clauses: request.catalogues.flatMap(({ versionOneClauses }) => versionOneClauses),
+    versionOneClauses: request.catalogues.map(({ versionOneClauses }) => versionOneClauses),
     content: createRuleContent({ catalogues: request.catalogues }),
   });
   const clauses = request.selected.map(({ address, mechanism }): NamedClause => ({
@@ -203,17 +205,31 @@ export const versionOneObservationsOf = (request: {
       };
 };
 
-export const versionOneAnsweredFilesOf = (request: {
+type ClauseCheckName = { readonly clause: ClauseAddress; readonly name: CheckAddressText };
+
+const createClauseCheckNames = (request: {
+  readonly names: VersionOneNames;
+}): ReadonlyMap<EngineId, ClauseIndex<readonly ClauseCheckName[]>> =>
+  new Map(
+    [...request.names].map(([mechanism, bindings]) => [
+      mechanism,
+      createGroupedClauseIndex({
+        members: [...bindings].map(([name, clause]) => ({ clause, name })),
+      }),
+    ]),
+  );
+
+export const mapRecordsToVersionOneAnsweredFiles = (request: {
   readonly names: VersionOneNames;
   readonly records: readonly ExceptionRecord[];
-}): readonly AnsweredFile[] =>
-  request.records.flatMap((record) => {
+}): readonly AnsweredFile[] => {
+  const clauseCheckNames = createClauseCheckNames(request);
+  return request.records.flatMap((record) => {
     if (record.kind === "clause-wide-carve-out") return [];
-    const bindings = request.names.get(record.mechanism);
-    if (bindings === undefined) return [];
-    return [...bindings].flatMap(([address, clause]) => {
-      if (compareClauseAddresses({ left: record.clause, right: clause }) !== "same") return [];
-      const names = mapTextToCheckNames({ text: address });
+    const index = clauseCheckNames.get(record.mechanism);
+    if (index === undefined) return [];
+    return (readClauseEntry({ index, clause: record.clause }) ?? []).flatMap(({ name }) => {
+      const names = mapTextToCheckNames({ text: name });
       return names === undefined
         ? []
         : [
@@ -226,3 +242,4 @@ export const versionOneAnsweredFilesOf = (request: {
           ];
     });
   });
+};

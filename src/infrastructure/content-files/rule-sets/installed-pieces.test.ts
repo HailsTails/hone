@@ -4,6 +4,7 @@ import type { FileTextPort } from "../../../application/ports/file-system/file-t
 import type { PathPort } from "../../../application/ports/host/path-port.ts";
 import { mapTextToCheckNames } from "../../../domain/language-layer/check-address-text.ts";
 import { createAbsoluteRoot } from "../../../domain/repository/absolute-path.ts";
+import { createMemberClauseIndex } from "../../../domain/rule-set/clause-address.ts";
 import { createClauseAddress } from "../../../domain/rule-set/create-clause-address.ts";
 import { readCheckForms, readInstalledNames, readPieceSights } from "./installed-pieces.ts";
 
@@ -69,14 +70,16 @@ describe("readPieceSights", () => {
       names: {
         clauses: [],
         claimsPieceForms: [testBodyLogic.value],
-        namedClauses: [
-          {
-            clause: testBodyLogic.value,
-            kind: "mechanical",
-            anchor: { kind: "file" },
-            checks: [{ name: "test-body", symptom: { name: "branch-in-a-test" } }],
-          },
-        ],
+        namedClauses: createMemberClauseIndex({
+          members: [
+            {
+              clause: testBodyLogic.value,
+              kind: "mechanical",
+              anchor: { kind: "file" },
+              checks: [{ name: "test-body", symptom: { name: "branch-in-a-test" } }],
+            },
+          ],
+        }),
       },
     });
 
@@ -123,14 +126,16 @@ describe("readPieceSights", () => {
       names: {
         clauses: [],
         claimsPieceForms: [testBodyLogic.value],
-        namedClauses: [
-          {
-            clause: testBodyLogic.value,
-            kind: "mechanical",
-            anchor: { kind: "file" },
-            checks: [{ name: "test-body", symptom: { name: "branch-in-a-test" } }],
-          },
-        ],
+        namedClauses: createMemberClauseIndex({
+          members: [
+            {
+              clause: testBodyLogic.value,
+              kind: "mechanical",
+              anchor: { kind: "file" },
+              checks: [{ name: "test-body", symptom: { name: "branch-in-a-test" } }],
+            },
+          ],
+        }),
       },
     });
 
@@ -187,14 +192,16 @@ describe("readPieceSights", () => {
       names: {
         clauses: [],
         claimsPieceForms: [testBodyLogic.value],
-        namedClauses: [
-          {
-            clause: testBodyLogic.value,
-            kind: "mechanical",
-            anchor: { kind: "file" },
-            checks: [{ name: "test-body", symptom: { name: "branch-in-a-test" } }],
-          },
-        ],
+        namedClauses: createMemberClauseIndex({
+          members: [
+            {
+              clause: testBodyLogic.value,
+              kind: "mechanical",
+              anchor: { kind: "file" },
+              checks: [{ name: "test-body", symptom: { name: "branch-in-a-test" } }],
+            },
+          ],
+        }),
       },
     });
 
@@ -241,17 +248,19 @@ describe("readPieceSights", () => {
       names: {
         clauses: [],
         claimsPieceForms: [testBodyLogic.value],
-        namedClauses: [
-          {
-            clause: testBodyLogic.value,
-            kind: "mechanical",
-            anchor: { kind: "file" },
-            checks: [
-              { name: "test-body", symptom: { name: "rebinding" } },
-              { name: "test-body", symptom: { name: "branch-in-a-test" } },
-            ],
-          },
-        ],
+        namedClauses: createMemberClauseIndex({
+          members: [
+            {
+              clause: testBodyLogic.value,
+              kind: "mechanical",
+              anchor: { kind: "file" },
+              checks: [
+                { name: "test-body", symptom: { name: "rebinding" } },
+                { name: "test-body", symptom: { name: "branch-in-a-test" } },
+              ],
+            },
+          ],
+        }),
       },
     });
 
@@ -336,10 +345,11 @@ describe("readCheckForms", () => {
       fileText,
       check,
     });
-    const readPaths = vi.mocked(fileText.read).mock.calls;
+
+    const reads = vi.mocked(fileText.read).mock.calls;
 
     expect(forms).toEqual({ outcome: "ok", value: ["a-call-passed-to-expect"] });
-    expect(readPaths).toEqual([[{ path: ASSERTION_PIECE_JSON }], [{ path: BRANCH_PIECE_JSON }]]);
+    expect(reads).toEqual([[{ path: ASSERTION_PIECE_JSON }], [{ path: BRANCH_PIECE_JSON }]]);
   });
 
   it("fails as the check's walker piece fails to read", () => {

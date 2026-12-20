@@ -13,7 +13,7 @@ import { createAbsoluteRoot } from "../../../domain/repository/absolute-path.ts"
 import type { RepoPath } from "../../../domain/repository/repo-path-types.ts";
 import { createRepoPath } from "../../../domain/repository/repo-path.ts";
 import type { ClauseAddress } from "../../../domain/rule-set/clause-address-types.ts";
-import { TOOL_RULE_SET } from "../../../domain/rule-set/clause-address.ts";
+import { TOOL_RULE_SET, createMemberClauseIndex } from "../../../domain/rule-set/clause-address.ts";
 import { createClauseAddress } from "../../../domain/rule-set/create-clause-address.ts";
 import { createEdition } from "../../../domain/rule-set/create-edition.ts";
 import type { Edition } from "../../../domain/rule-set/edition-types.ts";
@@ -30,13 +30,13 @@ const INSTALL = "/install";
 const SELECTION: ConsumerSelectionFile = {
   version: 1,
   ruleSets: [],
-  clauses: [],
+  clauses: createMemberClauseIndex({ members: [] }),
   exclude: [],
   eslintConfigRoots: [],
   fileExceptionWhyChains: "optional",
   reportOutput: "full",
   assessment: { forfeiture: "this-run" },
-  clauseSettings: [],
+  clauseSettings: createMemberClauseIndex({ members: [] }),
   checkEditions: "pinned",
 };
 
@@ -236,18 +236,25 @@ const createEslintMeasuredBefore = (request: {
     .mockResolvedValue({ outcome: "ok", value: ESLINT_MEASURED });
   const before = createUpgradeBefore({
     ...input,
-    selection: { ...SELECTION, clauses: [[request.loops, { state: "run", mechanism: "eslint" }]] },
+    selection: {
+      ...SELECTION,
+      clauses: createMemberClauseIndex({
+        members: [{ clause: request.loops, choice: { state: "run", mechanism: "eslint" } }],
+      }),
+    },
     catalogues: [
       {
         ruleSet: TOOL_RULE_SET,
         catalogue: CATALOGUE,
-        versionOneClauses: [
-          {
-            clause: request.loops,
-            sight: { kind: "one-symptom", symptom: LOOP.symptom },
-            checks: [LOOP],
-          },
-        ],
+        versionOneClauses: createMemberClauseIndex({
+          members: [
+            {
+              clause: request.loops,
+              sight: { kind: "one-symptom", symptom: LOOP.symptom },
+              checks: [LOOP],
+            },
+          ],
+        }),
       },
     ],
     sources: createSources({ catalogue: CATALOGUE }),

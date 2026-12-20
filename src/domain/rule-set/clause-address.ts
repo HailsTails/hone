@@ -95,6 +95,18 @@ export const createClauseIndex = <Entry>(request: {
   ),
 });
 
+export const createMemberClauseIndex = <
+  Member extends { readonly clause: ClauseAddress },
+>(request: {
+  readonly members: readonly Member[];
+}): ClauseIndex<Member> =>
+  createClauseIndex({
+    entries: request.members.map((member): readonly [ClauseAddress, Member] => [
+      member.clause,
+      member,
+    ]),
+  });
+
 export const createGroupedClauseIndex = <
   Member extends { readonly clause: ClauseAddress },
 >(request: {
@@ -114,3 +126,41 @@ export const readClauseEntry = <Entry>(request: {
 export const readClauseEntries = <Entry>(request: {
   readonly index: ClauseIndex<Entry>;
 }): readonly Entry[] => [...request.index.entries.values()];
+
+type Occurrence<Member> = { readonly member: Member; readonly occurrence: "first" | "repeat" };
+
+const createOccurrences = <Member>(request: {
+  readonly members: readonly Member[];
+  readonly key: (member: Member) => string;
+}): readonly Occurrence<Member>[] => {
+  const keyed = request.members.map((member) => ({ member, key: request.key(member) }));
+  const keys = keyed.map(({ key }) => key);
+  return keyed.map(({ member, key }, index) => ({
+    member,
+    occurrence: keys.indexOf(key) === index ? "first" : "repeat",
+  }));
+};
+
+export const findRepeatedClauses = (request: {
+  readonly clauses: readonly ClauseAddress[];
+}): readonly ClauseAddress[] =>
+  createOccurrences({
+    members: request.clauses,
+    key: (clause) => createClauseIndexKey({ clause }),
+  }).flatMap(({ member, occurrence }) => (occurrence === "repeat" ? [member] : []));
+
+const createDisciplineKey = (request: { readonly clause: ClauseAddress }): string =>
+  JSON.stringify([
+    createRuleSetFacts({ ruleSet: request.clause.ruleSet }).owner,
+    request.clause.discipline,
+  ]);
+
+export const findFirstOfEachDiscipline = <
+  Member extends { readonly clause: ClauseAddress },
+>(request: {
+  readonly members: readonly Member[];
+}): readonly Member[] =>
+  createOccurrences({
+    members: request.members,
+    key: (member) => createDisciplineKey({ clause: member.clause }),
+  }).flatMap(({ member, occurrence }) => (occurrence === "first" ? [member] : []));

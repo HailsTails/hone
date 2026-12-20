@@ -24,11 +24,16 @@ import { basePathOf } from "../../domain/repository/renamed-path.ts";
 import type { RepoPath } from "../../domain/repository/repo-path-types.ts";
 import type { Result } from "../../domain/result.ts";
 import type { ClauseAddress } from "../../domain/rule-set/clause-address-types.ts";
-import { compareClauseAddresses } from "../../domain/rule-set/clause-address.ts";
+import {
+  type ClauseIndex,
+  createMemberClauseIndex,
+  readClauseEntry,
+  compareClauseAddresses,
+} from "../../domain/rule-set/clause-address.ts";
 import type { EngineId } from "../../domain/rule-set/identifier-types.ts";
 import { TOOL_IDENTITY } from "../../domain/rule-set/tool-identity.ts";
 import type { FileExceptionWhyChains } from "../../domain/settings/selection/file-exception-why-chains.ts";
-import type { Selection } from "../../domain/settings/selection/selection.ts";
+import type { SelectedClause, Selection } from "../../domain/settings/selection/selection.ts";
 import { parsedJson } from "../content-files/rule-sets/rule-set-reader.ts";
 import type { Equal } from "../engines/protocol/runner-module/type-equality.ts";
 import { repoPathSchema } from "../hone-records-folder/repo-path.ts";
@@ -476,24 +481,38 @@ const judgedWhyChain = (request: {
 
 type ClauseSelection = { readonly clause: ClauseAddress; readonly mechanism: EngineId };
 
-const unselectedKindOf = (request: {
-  readonly selection: Selection;
-  readonly clause: ClauseAddress;
-}): "clause-not-adopted" | "clause-not-run" | "clause-not-selected" =>
-  (
-    [
-      ["clause-not-adopted", request.selection.notAdopted],
-      ["clause-not-run", request.selection.notRun],
-    ] as const
-  ).find(([, addresses]) =>
-    addresses.some(
-      (address) => compareClauseAddresses({ left: address, right: request.clause }) === "same",
-    ),
-  )?.[0] ?? "clause-not-selected";
+type ClauseStanding =
+  | {
+      readonly clause: ClauseAddress;
+      readonly standing: "selected";
+      readonly selected: SelectedClause;
+    }
+  | { readonly clause: ClauseAddress; readonly standing: "clause-not-adopted" | "clause-not-run" };
 
-const selectedClauseOf = (request: {
-  readonly entry: StructuralExceptionEntry;
+const createClauseStandings = (request: {
   readonly selection: Selection;
+}): ClauseIndex<ClauseStanding> =>
+  createMemberClauseIndex({
+    members: [
+      ...request.selection.notRun.map((clause): ClauseStanding => ({
+        clause,
+        standing: "clause-not-run",
+      })),
+      ...request.selection.notAdopted.map((clause): ClauseStanding => ({
+        clause,
+        standing: "clause-not-adopted",
+      })),
+      ...request.selection.selected.map((selected): ClauseStanding => ({
+        clause: selected.address,
+        standing: "selected",
+        selected,
+      })),
+    ],
+  });
+
+const mapEntryToClauseSelection = (request: {
+  readonly entry: StructuralExceptionEntry;
+  readonly standings: ClauseIndex<ClauseStanding>;
 }): Result<ClauseSelection, EntryProblem> => {
   const address = clauseAddressSchema.safeParse(request.entry.clause);
   if (!address.success) {
@@ -503,19 +522,17 @@ const selectedClauseOf = (request: {
     };
   }
   const clause = address.data;
-  const selected = request.selection.selected.find(
-    (candidate) => compareClauseAddresses({ left: candidate.address, right: clause }) === "same",
-  );
-  if (selected === undefined) {
-    return {
-      outcome: "failed",
-      error: { kind: unselectedKindOf({ selection: request.selection, clause }), clause },
-    };
+  const standing = readClauseEntry({ index: request.standings, clause });
+  if (standing === undefined) {
+    return { outcome: "failed", error: { kind: "clause-not-selected", clause } };
   }
-  if (selected.exceptions === "refused") {
+  if (standing.standing !== "selected") {
+    return { outcome: "failed", error: { kind: standing.standing, clause } };
+  }
+  if (standing.selected.exceptions === "refused") {
     return { outcome: "failed", error: { kind: "non-exemptible-clause", clause } };
   }
-  return { outcome: "ok", value: { clause, mechanism: selected.mechanism } };
+  return { outcome: "ok", value: { clause, mechanism: standing.selected.mechanism } };
 };
 
 const fileRecordOf = (request: {
@@ -591,14 +608,14 @@ const clauseWideRecordOf = (request: {
       };
 };
 
-const parsedRecord = (request: {
+const mapEntryToRecord = (request: {
   readonly entry: StructuralExceptionEntry;
-  readonly selection: Selection;
+  readonly standings: ClauseIndex<ClauseStanding>;
   readonly baseline: ExceptionBaseline;
   readonly fileEvidence: FileEvidenceSchemas;
 }): Result<ExceptionRecord, EntryProblem> => {
   const { entry, baseline } = request;
-  const selected = selectedClauseOf(request);
+  const selected = mapEntryToClauseSelection(request);
   if (selected.outcome === "failed") {
     return selected;
   }
@@ -708,12 +725,13 @@ export const parseExceptionEntries = (request: {
   readonly fileExceptionWhyChains: FileExceptionWhyChains;
 }): ExceptionReading => {
   const fileEvidence = FILE_EVIDENCE_SCHEMAS_OF[request.fileExceptionWhyChains];
+  const standings = createClauseStandings({ selection: request.selection });
   const parsed = request.entries.map(({ place, entry }, index): ParsedEntry => ({
     index,
     place,
-    record: parsedRecord({
+    record: mapEntryToRecord({
       entry,
-      selection: request.selection,
+      standings,
       baseline: request.baseline,
       fileEvidence,
     }),

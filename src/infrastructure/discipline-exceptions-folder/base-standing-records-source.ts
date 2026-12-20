@@ -20,12 +20,16 @@ import type { VersionOneClause } from "../../domain/records/upgrade/version-one-
 import type { VersionTwoLoadFailure } from "../../domain/report/load-failure.ts";
 import type { RepoPath } from "../../domain/repository/repo-path-types.ts";
 import type { Result } from "../../domain/result.ts";
-import { TOOL_RULE_SET, createClauseIndex } from "../../domain/rule-set/clause-address.ts";
+import {
+  type ClauseIndex,
+  TOOL_RULE_SET,
+  createClauseIndex,
+} from "../../domain/rule-set/clause-address.ts";
 import { ruleSetRootOf } from "../hone-config-file/rule-set-root.ts";
 import { repoPathSchema } from "../hone-records-folder/repo-path.ts";
 import {
   type TeamRuleSet,
-  usedTeamRuleSetsOf,
+  findUsedTeamRuleSets,
 } from "../upgrade/team-layout/version-one-team-layout.ts";
 import { readVersionOneClauses } from "../upgrade/version-one-clauses/read-version-one-clauses.ts";
 import { mapEntriesToCarveOuts } from "./carve-out-entries.ts";
@@ -75,13 +79,13 @@ const listSelectedRuleSets = (request: {
   readonly selection: BaseSelection;
 }): readonly TeamRuleSet[] =>
   request.selection.presence === "present-in-base"
-    ? usedTeamRuleSetsOf(request.selection.selection)
+    ? findUsedTeamRuleSets(request.selection.selection)
     : [];
 
 const readRuleSetClauses = (request: {
   readonly folder: ToolFolder;
   readonly ruleSet: TeamRuleSet;
-}): Result<readonly VersionOneClause[], VersionTwoLoadFailure> => {
+}): Result<ClauseIndex<VersionOneClause>, VersionTwoLoadFailure> => {
   const { folder } = request;
   const ruleSet = { name: request.ruleSet.name };
   const root = ruleSetRootOf({ ...folder, ruleSet, ruleSets: [request.ruleSet] });
@@ -93,7 +97,7 @@ const readRuleSetClauses = (request: {
 const readClauses = (request: {
   readonly folder: ToolFolder;
   readonly selection: BaseSelection;
-}): readonly Result<readonly VersionOneClause[], VersionTwoLoadFailure>[] => {
+}): readonly Result<ClauseIndex<VersionOneClause>, VersionTwoLoadFailure>[] => {
   const { folder } = request;
   return [
     readVersionOneClauses({ ...folder, ruleSetRoot: folder.installRoot, ruleSet: TOOL_RULE_SET }),
@@ -110,8 +114,8 @@ const readClauseChecks = (request: {
   });
   return content.outcome === "ok"
     ? createClauseChecks({
-        clauses: readClauses(request).flatMap((clauses) =>
-          clauses.outcome === "ok" ? clauses.value : [],
+        versionOneClauses: readClauses(request).flatMap((clauses) =>
+          clauses.outcome === "ok" ? [clauses.value] : [],
         ),
         content: content.value,
       })

@@ -8,7 +8,7 @@ import type { RepoPath } from "../../domain/repository/repo-path-types.ts";
 import type { Result } from "../../domain/result.ts";
 import type { ReadonlyJsonValue } from "../../domain/settings/json-values/json-value.ts";
 import { parsedJson } from "../content-files/parsed-json.ts";
-import { selectionFileOf } from "../disciplines-file/selection-file.ts";
+import { createSelectionFile } from "../disciplines-file/selection-file.ts";
 
 export type VersionOneEntry = { readonly [key: string]: ReadonlyJsonValue };
 
@@ -37,7 +37,7 @@ const readSelectionText = (request: {
   if (document.outcome === "failed") {
     return { presence: "unreadable-in-base" };
   }
-  const selection = selectionFileOf({ document: document.value, path: request.selectionFile });
+  const selection = createSelectionFile({ document: document.value, path: request.selectionFile });
   return selection.outcome === "ok"
     ? { presence: "present-in-base", selection: selection.value }
     : { presence: "unreadable-in-base" };
