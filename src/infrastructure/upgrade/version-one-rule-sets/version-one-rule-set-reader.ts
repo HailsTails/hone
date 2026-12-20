@@ -10,96 +10,27 @@ import type {
   DisciplineId,
   EngineId,
 } from "../../../domain/rule-set/identifier-types.ts";
-import type {
-  DisciplineFile,
-  PieceFile,
-  SourceCase,
-} from "../../../domain/rule-set/rule-set-types.ts";
-import { RESERVED_EDITION_SETTING } from "../../../domain/settings/clause-settings/reserved-edition-setting.ts";
+import type { DisciplineFile, PieceFile } from "../../../domain/rule-set/rule-set-types.ts";
+import { clauseEditionsSchema } from "../../content-files/edition.ts";
 import {
-  JSON_KIND_NAMES,
-  jsonKindOf,
-  sameJsonValue,
-} from "../../../domain/settings/json-values/json-kind.ts";
+  anchorKindSchema,
+  clauseCasesSchema,
+  clauseSettingDeclarationsSchema,
+  mapEntriesToCount,
+  readVersionOneJson,
+  SUPPORTED_VERSION,
+} from "../../content-files/rule-sets/rule-set-documents.ts";
 import type { DeepReadonly, Equal } from "../../engines/protocol/runner-module/type-equality.ts";
 import {
   clauseIdSchema,
   disciplineIdSchema,
   engineIdSchema,
-  versionOneEngineIdSchema,
 } from "../../hone-config-file/identifiers.ts";
-import { layersWireSchema } from "../../hone-config-file/layers.ts";
-import { repoPathSchema } from "../../hone-records-folder/repo-path.ts";
-import { clauseEditionsSchema, editionSchema } from "../edition.ts";
-import { parsedJson } from "../parsed-json.ts";
-import { createPieceFolderSegments } from "./piece-folder.ts";
-
-const SUPPORTED_VERSION = 1;
-
-export { parsedJson } from "../parsed-json.ts";
-
-export const readVersionOneJson = (request: {
-  readonly fileText: Pick<FileTextPort, "exists" | "read">;
-  readonly path: string;
-}): Result<unknown, VersionTwoLoadFailure> => {
-  const text = request.fileText.read({ path: request.path });
-  if (text.outcome === "failed") {
-    return {
-      outcome: "failed",
-      error: { kind: "file-unreadable", path: request.path, detail: text.error.detail },
-    };
-  }
-  const parsed = parsedJson({ text: text.value });
-  if (parsed.outcome === "failed") {
-    return {
-      outcome: "failed",
-      error: { kind: "file-malformed", path: request.path, detail: parsed.error },
-    };
-  }
-  const document = parsed.value;
-  if (
-    typeof document === "object" &&
-    document !== null &&
-    "version" in document &&
-    document.version !== SUPPORTED_VERSION
-  ) {
-    return {
-      outcome: "failed",
-      error: { kind: "unsupported-version", path: request.path, found: document.version },
-    };
-  }
-  return { outcome: "ok", value: document };
-};
-
-const entryCount = (entries: readonly unknown[]): "empty" | "some" =>
-  entries.length > 0 ? "some" : "empty";
+import { versionOneEngineIdSchema } from "./version-one-engine-id.ts";
+import { createPieceFolderSegments } from "./version-one-piece-folder.ts";
 
 const textDistinctness = (texts: readonly string[]): "distinct" | "repeated" =>
   new Set(texts).size === texts.length ? "distinct" : "repeated";
-
-export const sourceCaseSchema = z.object({
-  name: z.string(),
-  fileName: repoPathSchema,
-  source: z.string(),
-  expectedLines: z.array(z.number()),
-  edition: editionSchema.optional(),
-  layers: layersWireSchema.optional(),
-});
-
-const flagCaseSchema = sourceCaseSchema.refine(
-  (sourceCase) => entryCount(sourceCase.expectedLines) === "some",
-  { error: "a flag case names no expected line" },
-);
-
-const allowCaseSchema = sourceCaseSchema.refine(
-  (sourceCase) => entryCount(sourceCase.expectedLines) === "empty",
-  { error: "an allow case names expected lines" },
-);
-
-export const anchorKindSchema = z.discriminatedUnion("kind", [
-  z.object({ kind: z.literal("keyword"), keyword: z.string() }),
-  z.object({ kind: z.literal("file") }),
-]);
 
 const ruleSetMechanismSchema = z.string().transform((text, context): EngineId => {
   const parsed = versionOneEngineIdSchema.safeParse(text);
@@ -113,15 +44,6 @@ const ruleSetMechanismSchema = z.string().transform((text, context): EngineId =>
   return z.NEVER;
 });
 
-export const clauseCasesSchema = z.object({
-  flag: z.array(flagCaseSchema).refine((entries) => entryCount(entries) === "some", {
-    error: "a mechanical clause has no flag case",
-  }),
-  allow: z.array(allowCaseSchema).refine((entries) => entryCount(entries) === "some", {
-    error: "a mechanical clause has no allow case",
-  }),
-});
-
 const clauseDefinitionSchema = z.discriminatedUnion("kind", [
   z
     .object({
@@ -130,7 +52,7 @@ const clauseDefinitionSchema = z.discriminatedUnion("kind", [
       summary: z.string(),
       mechanisms: z
         .array(ruleSetMechanismSchema)
-        .refine((entries) => entryCount(entries) === "some", {
+        .refine((entries) => mapEntriesToCount(entries) === "some", {
           error: "a mechanical clause names no mechanism",
         }),
       anchor: anchorKindSchema,
@@ -165,34 +87,6 @@ const disciplineFileSchema = z.object({
     }),
 });
 
-const clauseSettingDeclarationSchema = z
-  .strictObject({
-    default: z.json(),
-    choices: z.array(z.json()).min(1).optional(),
-  })
-  .superRefine((declaration, context) => {
-    if (declaration.choices === undefined) return;
-    const defaultKind = jsonKindOf({ value: declaration.default });
-    if (declaration.choices.some((choice) => jsonKindOf({ value: choice }) !== defaultKind)) {
-      context.addIssue({
-        code: "custom",
-        path: ["choices"],
-        message: `every choice must be ${JSON_KIND_NAMES[defaultKind]}, as the default is`,
-      });
-    }
-    if (
-      !declaration.choices.some(
-        (choice) => sameJsonValue({ left: choice, right: declaration.default }) === "same",
-      )
-    ) {
-      context.addIssue({
-        code: "custom",
-        path: ["default"],
-        message: "the default must be one of the choices",
-      });
-    }
-  });
-
 export const pieceFileSchema = z.object({
   version: z.literal(SUPPORTED_VERSION),
   discipline: disciplineIdSchema,
@@ -202,12 +96,7 @@ export const pieceFileSchema = z.object({
       z.object({
         clause: clauseIdSchema,
         settings: z.unknown(),
-        clauseSettings: z
-          .record(z.string().min(1), clauseSettingDeclarationSchema)
-          .default({})
-          .refine((declarations) => !Object.hasOwn(declarations, RESERVED_EDITION_SETTING), {
-            error: `${RESERVED_EDITION_SETTING} is reserved for the clause's editions; declare them under editions`,
-          }),
+        clauseSettings: clauseSettingDeclarationsSchema,
         editions: clauseEditionsSchema,
       }),
     )
@@ -215,11 +104,6 @@ export const pieceFileSchema = z.object({
       error: "two entries name the same clause",
     }),
 });
-
-export const isSourceCaseSchemaEqual: Equal<
-  DeepReadonly<z.output<typeof sourceCaseSchema>>,
-  SourceCase
-> = true;
 
 export const isDisciplineFileSchemaEqual: Equal<
   DeepReadonly<z.output<typeof disciplineFileSchema>>,

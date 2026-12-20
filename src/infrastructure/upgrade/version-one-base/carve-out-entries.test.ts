@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { TOOL_RULE_SET } from "../../domain/rule-set/clause-address.ts";
+import { TOOL_RULE_SET } from "../../../domain/rule-set/clause-address.ts";
 import { mapEntriesToCarveOuts } from "./carve-out-entries.ts";
 import type { VersionOneEntry } from "./version-one-entries.ts";
 

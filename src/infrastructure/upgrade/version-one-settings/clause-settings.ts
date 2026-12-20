@@ -1,26 +1,26 @@
 import { z } from "zod";
 
-import type { Result } from "../../domain/result.ts";
-import type { ClauseAddress } from "../../domain/rule-set/clause-address-types.ts";
-import { clauseAddressText } from "../../domain/rule-set/clause-address.ts";
+import type { Result } from "../../../domain/result.ts";
+import type { ClauseAddress } from "../../../domain/rule-set/clause-address-types.ts";
+import { clauseAddressText } from "../../../domain/rule-set/clause-address.ts";
 import type {
   ClauseSettingDeclaration,
   ClauseSettingDeclarations,
-} from "../../domain/rule-set/rule-set-types.ts";
-import type { ClauseSettingValues } from "../../domain/runner/runner-module-types.ts";
-import type { ClauseSettings } from "../../domain/settings/clause-settings/clause-settings.ts";
-import { defaultClauseSettings } from "../../domain/settings/clause-settings/default-clause-settings.ts";
+} from "../../../domain/rule-set/rule-set-types.ts";
+import type { ClauseSettingValues } from "../../../domain/runner/runner-module-types.ts";
+import type { ClauseSettings } from "../../../domain/settings/clause-settings/clause-settings.ts";
+import { defaultClauseSettings } from "../../../domain/settings/clause-settings/default-clause-settings.ts";
 import {
   JSON_KIND_NAMES,
   jsonKindOf,
   sameJsonValue,
-} from "../../domain/settings/json-values/json-kind.ts";
-import type { ReadonlyJsonValue } from "../../domain/settings/json-values/json-value.ts";
-import { clauseAddressSchema } from "../discipline-exceptions-folder/clause-address.ts";
+} from "../../../domain/settings/json-values/json-kind.ts";
+import type { ReadonlyJsonValue } from "../../../domain/settings/json-values/json-value.ts";
+import { clauseAddressSchema } from "../../discipline-exceptions-folder/clause-address.ts";
 import type {
   DeepReadonlyKeepingTuples,
   Equal,
-} from "../engines/protocol/runner-module/type-equality.ts";
+} from "../../engines/protocol/runner-module/type-equality.ts";
 
 export const clauseSettingsSchema = z
   .record(z.string(), z.record(z.string(), z.json()))

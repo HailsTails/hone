@@ -1,16 +1,16 @@
 import { assert, describe, expect, it, vi } from "vitest";
 
-import type { FileTextPort } from "../../application/ports/file-system/file-text-port.ts";
-import type { GitPort } from "../../application/ports/git-port.ts";
+import type { FileTextPort } from "../../../application/ports/file-system/file-text-port.ts";
+import type { GitPort } from "../../../application/ports/git-port.ts";
 import type {
   CreateExceptionBaseReader,
   ExceptionBaseReader,
-} from "../../application/ports/records/exception-repository.ts";
-import type { RecordsSource } from "../../application/ports/records/records-source.ts";
+} from "../../../application/ports/records/exception-repository.ts";
+import type { RecordsSource } from "../../../application/ports/records/records-source.ts";
 import {
   createRuleContent,
   type RuleSetContent,
-} from "../../domain/language-layer/rule-content.ts";
+} from "../../../domain/language-layer/rule-content.ts";
 import type {
   Check,
   Engine,
@@ -19,27 +19,27 @@ import type {
   SymptomCatalogue,
   AuthorisedLocationKind,
   UnboundRecordKind,
-} from "../../domain/language-layer/symptom-catalogue.ts";
-import type { RecordsDocument } from "../../domain/records/hone-records/hone-record.ts";
-import type { AbsolutePath } from "../../domain/repository/absolute-path-types.ts";
-import { createAbsoluteRoot } from "../../domain/repository/absolute-path.ts";
-import { createCommit } from "../../domain/repository/commit.ts";
-import type { RepoPath } from "../../domain/repository/repo-path-types.ts";
-import { createRepoPath } from "../../domain/repository/repo-path.ts";
-import type { TeamRuleSet, ClauseAddress } from "../../domain/rule-set/clause-address-types.ts";
-import { TOOL_RULE_SET } from "../../domain/rule-set/clause-address.ts";
-import { createMemberClauseIndex } from "../../domain/rule-set/clause-address.ts";
-import { createClauseAddress } from "../../domain/rule-set/create-clause-address.ts";
-import { createRuleSetName } from "../../domain/rule-set/create-rule-set-name.ts";
-import type { RuleSetName } from "../../domain/rule-set/identifier-types.ts";
-import { everyOk } from "../../domain/settings/every-ok.ts";
-import type { ReadonlyJsonValue } from "../../domain/settings/json-values/json-value.ts";
-import type { ConsumerSelectionFile } from "../../domain/settings/selection/selection-file.ts";
+} from "../../../domain/language-layer/symptom-catalogue.ts";
+import type { RecordsDocument } from "../../../domain/records/hone-records/hone-record.ts";
+import type { AbsolutePath } from "../../../domain/repository/absolute-path-types.ts";
+import { createAbsoluteRoot } from "../../../domain/repository/absolute-path.ts";
+import { createCommit } from "../../../domain/repository/commit.ts";
+import type { RepoPath } from "../../../domain/repository/repo-path-types.ts";
+import { createRepoPath } from "../../../domain/repository/repo-path.ts";
+import type { TeamRuleSet, ClauseAddress } from "../../../domain/rule-set/clause-address-types.ts";
+import { TOOL_RULE_SET } from "../../../domain/rule-set/clause-address.ts";
+import { createMemberClauseIndex } from "../../../domain/rule-set/clause-address.ts";
+import { createClauseAddress } from "../../../domain/rule-set/create-clause-address.ts";
+import { createRuleSetName } from "../../../domain/rule-set/create-rule-set-name.ts";
+import type { RuleSetName } from "../../../domain/rule-set/identifier-types.ts";
+import { everyOk } from "../../../domain/settings/every-ok.ts";
+import type { ReadonlyJsonValue } from "../../../domain/settings/json-values/json-value.ts";
+import type { ConsumerSelectionFile } from "../../../domain/settings/selection/selection-file.ts";
 import {
   createCarriedBase,
   createCarriedStanding,
-} from "../hone-records-folder/reading/carried-standing.ts";
-import { createPathPort } from "../node/path-port.ts";
+} from "../../hone-records-folder/reading/carried-standing.ts";
+import { createPathPort } from "../../node/path-port.ts";
 import {
   createBaseStandingDocuments,
   createVersionOneAwareRecordsSource,

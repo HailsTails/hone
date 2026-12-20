@@ -1,5 +1,3 @@
-import { NOT_ADOPTED, NOT_RUN } from "../rule-set/identifiers.ts";
-
 export const UNPINNED_FORFEITURE_ASSESSMENTS = ["this-run", "elsewhere"] as const;
 
 export const FORFEITURE_ASSESSMENTS = [
@@ -56,10 +54,3 @@ export const mapChecksToForfeiture = <Check extends OverriddenCheck>(request: {
     ? request.checks
     : request.checks.map((check) => createReplacedCheck({ check, by }));
 };
-
-export const WAIVED_CLAUSES_REPLACEMENT = `in clauses, mark a clause "${NOT_RUN}" when its mechanism does not run, or "${NOT_ADOPTED}" when its rule does not apply; see MIGRATING.md section 12`;
-
-export const removedText = (request: {
-  readonly removed: string;
-  readonly instead: string;
-}): string => `removed: ${JSON.stringify(request.removed)}; ${request.instead}`;

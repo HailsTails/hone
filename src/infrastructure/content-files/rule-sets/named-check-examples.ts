@@ -20,7 +20,7 @@ import {
 } from "../../engines/named-piece.ts";
 import type { DeepReadonly, Equal } from "../../engines/protocol/runner-module/type-equality.ts";
 import { parsedJson } from "../parsed-json.ts";
-import { clauseCasesSchema, sourceCaseSchema } from "./rule-set-reader.ts";
+import { clauseCasesSchema, sourceCaseSchema } from "./rule-set-documents.ts";
 
 type FilePorts = { readonly fileText: FileTextPort; readonly path: Pick<PathPort, "join"> };
 

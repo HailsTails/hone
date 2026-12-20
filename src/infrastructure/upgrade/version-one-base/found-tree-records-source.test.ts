@@ -1,16 +1,16 @@
 import { assert, describe, expect, it, vi } from "vitest";
 
-import type { FileTextPort } from "../../application/ports/file-system/file-text-port.ts";
-import type { FoundTreeExceptions } from "../../application/ports/records/exception-repository.ts";
+import type { FileTextPort } from "../../../application/ports/file-system/file-text-port.ts";
+import type { FoundTreeExceptions } from "../../../application/ports/records/exception-repository.ts";
 import type {
   FoundTreeRecordsSource,
   RecordsSource,
-} from "../../application/ports/records/records-source.ts";
-import type { FoundTreeTextPort } from "../../application/ports/upgrade/found-tree-text.ts";
+} from "../../../application/ports/records/records-source.ts";
+import type { FoundTreeTextPort } from "../../../application/ports/upgrade/found-tree-text.ts";
 import {
   createRuleContent,
   type RuleSetContent,
-} from "../../domain/language-layer/rule-content.ts";
+} from "../../../domain/language-layer/rule-content.ts";
 import type {
   Check,
   Engine,
@@ -19,18 +19,18 @@ import type {
   SymptomCatalogue,
   AuthorisedLocationKind,
   UnboundRecordKind,
-} from "../../domain/language-layer/symptom-catalogue.ts";
-import type { StructuralExceptionEntry } from "../../domain/records/discipline-exceptions/exception-entry.ts";
-import type { RecordsDocument } from "../../domain/records/hone-records/hone-record.ts";
-import type { AbsolutePath } from "../../domain/repository/absolute-path-types.ts";
-import { createAbsoluteRoot } from "../../domain/repository/absolute-path.ts";
-import type { RepoPath } from "../../domain/repository/repo-path-types.ts";
-import { createRepoPath } from "../../domain/repository/repo-path.ts";
-import type { ClauseAddress } from "../../domain/rule-set/clause-address-types.ts";
-import { TOOL_RULE_SET } from "../../domain/rule-set/clause-address.ts";
-import { createClauseAddress } from "../../domain/rule-set/create-clause-address.ts";
-import { everyOk } from "../../domain/settings/every-ok.ts";
-import { createPathPort } from "../node/path-port.ts";
+} from "../../../domain/language-layer/symptom-catalogue.ts";
+import type { StructuralExceptionEntry } from "../../../domain/records/discipline-exceptions/exception-entry.ts";
+import type { RecordsDocument } from "../../../domain/records/hone-records/hone-record.ts";
+import type { AbsolutePath } from "../../../domain/repository/absolute-path-types.ts";
+import { createAbsoluteRoot } from "../../../domain/repository/absolute-path.ts";
+import type { RepoPath } from "../../../domain/repository/repo-path-types.ts";
+import { createRepoPath } from "../../../domain/repository/repo-path.ts";
+import type { ClauseAddress } from "../../../domain/rule-set/clause-address-types.ts";
+import { TOOL_RULE_SET } from "../../../domain/rule-set/clause-address.ts";
+import { createClauseAddress } from "../../../domain/rule-set/create-clause-address.ts";
+import { everyOk } from "../../../domain/settings/every-ok.ts";
+import { createPathPort } from "../../node/path-port.ts";
 import {
   createFoundTreeRecordsSource,
   createFoundTreeRecordsSourceFactory,

@@ -4,20 +4,23 @@ import type { CheckNames } from "../../../domain/language-layer/check-address-te
 import type { Result } from "../../../domain/result.ts";
 import type { DisciplineId, EngineId } from "../../../domain/rule-set/identifier-types.ts";
 import { isDisciplineId } from "../../../domain/rule-set/identifiers.ts";
-import { engineIdSchema, versionOneEngineIdSchema } from "../../hone-config-file/identifiers.ts";
+import { engineIdSchema } from "../../hone-config-file/identifiers.ts";
 import {
   createRunnerFolderSegments,
   INSTALL_INFRASTRUCTURE_SEGMENTS,
   INSTALL_SOURCE_FOLDER,
   RUNNER_FOLDER,
 } from "../../node/modules/install-layout.ts";
+import { versionOneEngineIdSchema } from "../../upgrade/version-one-rule-sets/version-one-engine-id.ts";
+import {
+  createPieceFolderSegments,
+  createVersionOneEnginesFolderSegments,
+} from "../../upgrade/version-one-rule-sets/version-one-piece-folder.ts";
+import { parsedJson } from "../parsed-json.ts";
 import {
   createEnginesFolderSegments,
   createNamedPieceFolderSegments,
-  createPieceFolderSegments,
-  createVersionOneEnginesFolderSegments,
 } from "../rule-sets/piece-folder.ts";
-import { parsedJson } from "../rule-sets/rule-set-reader.ts";
 import { pieceTypePackagesSchema } from "./piece-type-packages-schema.ts";
 
 export type PieceLocation = {

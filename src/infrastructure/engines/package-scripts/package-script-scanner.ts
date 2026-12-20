@@ -13,7 +13,7 @@ import type {
   ScriptOptionCause,
   UnreadableScriptForm,
 } from "../../../domain/runner/runner-result-types.ts";
-import { parsedJson } from "../../content-files/rule-sets/rule-set-reader.ts";
+import { parsedJson } from "../../content-files/parsed-json.ts";
 
 export type CheckSubject = { readonly check: CheckAddressText };
 export type ScannedRule<Subject extends object> = {

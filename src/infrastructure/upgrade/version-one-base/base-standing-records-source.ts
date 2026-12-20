@@ -1,36 +1,33 @@
-import type { CreateExceptionBaseReader } from "../../application/ports/records/exception-repository.ts";
+import type { CreateExceptionBaseReader } from "../../../application/ports/records/exception-repository.ts";
 import type {
   RecordsFolderRequest,
   RecordsSourceOf,
-} from "../../application/ports/records/records-source-of.ts";
-import type { RecordsAtRevision } from "../../domain/records/hone-records/hone-record.ts";
-import type { RecordsFolderFailure } from "../../domain/records/records-folder-failure.ts";
-import { createBaseStandingRecords } from "../../domain/records/upgrade/base-standing-documents.ts";
-import type { BaseSelection } from "../../domain/records/upgrade/confined-at-base.ts";
-import type { RecordInput } from "../../domain/records/upgrade/records-mapping.ts";
+} from "../../../application/ports/records/records-source-of.ts";
+import type { RecordsAtRevision } from "../../../domain/records/hone-records/hone-record.ts";
+import type { RecordsFolderFailure } from "../../../domain/records/records-folder-failure.ts";
+import { createBaseStandingRecords } from "../../../domain/records/upgrade/base-standing-documents.ts";
+import type { BaseSelection } from "../../../domain/records/upgrade/confined-at-base.ts";
+import type { RecordInput } from "../../../domain/records/upgrade/records-mapping.ts";
 import {
   createHeldVersionOneContent,
   type HeldVersionOneContent,
   type VersionOneClause,
-} from "../../domain/records/upgrade/version-one-clauses.ts";
-import type { VersionTwoLoadFailure } from "../../domain/report/load-failure.ts";
-import type { RepoPath } from "../../domain/repository/repo-path-types.ts";
-import type { Result } from "../../domain/result.ts";
+} from "../../../domain/records/upgrade/version-one-clauses.ts";
+import type { VersionTwoLoadFailure } from "../../../domain/report/load-failure.ts";
+import type { RepoPath } from "../../../domain/repository/repo-path-types.ts";
+import type { Result } from "../../../domain/result.ts";
 import {
   type ClauseIndex,
   TOOL_RULE_SET,
   createClauseIndex,
   createMemberClauseIndex,
-} from "../../domain/rule-set/clause-address.ts";
-import { ruleSetRootOf } from "../hone-config-file/rule-set-root.ts";
-import { repoPathSchema } from "../hone-records-folder/repo-path.ts";
-import {
-  type TeamRuleSet,
-  findUsedTeamRuleSets,
-} from "../upgrade/team-layout/version-one-team-layout.ts";
-import { readVersionOneClauses } from "../upgrade/version-one-clauses/read-version-one-clauses.ts";
+} from "../../../domain/rule-set/clause-address.ts";
+import { clauseAddressSchema } from "../../discipline-exceptions-folder/clause-address.ts";
+import { ruleSetRootOf } from "../../hone-config-file/rule-set-root.ts";
+import { repoPathSchema } from "../../hone-records-folder/repo-path.ts";
+import { type TeamRuleSet, findUsedTeamRuleSets } from "../team-layout/version-one-team-layout.ts";
+import { readVersionOneClauses } from "../version-one-clauses/read-version-one-clauses.ts";
 import { mapEntriesToCarveOuts } from "./carve-out-entries.ts";
-import { clauseAddressSchema } from "./clause-address.ts";
 import {
   type BaseEntry,
   type VersionOneEntries,

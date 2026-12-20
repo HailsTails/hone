@@ -4,7 +4,6 @@ import {
   clauseIdSchema,
   disciplineIdSchema,
   engineIdSchema,
-  versionOneEngineIdSchema,
   ruleSetIdentitySchema,
   ruleSetNameSchema,
   teamRuleSetSchema,
@@ -12,26 +11,34 @@ import {
 
 describe("ruleSetNameSchema", () => {
   it.each(["probe", "team-rules", "r2"])("accepts %j", (text) => {
-    expect(ruleSetNameSchema.safeParse(text).success).toBe(true);
+    const parsed = ruleSetNameSchema.safeParse(text);
+
+    expect(parsed).toEqual({ success: true, data: text });
   });
 
   it.each(["", "Probe", "2rules", "-rules", "team_rules", "team rules", "team/rules"])(
     "refuses %j",
     (text) => {
-      expect(ruleSetNameSchema.safeParse(text).success).toBe(false);
+      const parsed = ruleSetNameSchema.safeParse(text);
+
+      expect(parsed.success).toBe(false);
     },
   );
 });
 
 describe("ruleSetIdentitySchema", () => {
   it.each<unknown>(["hone", { name: "acme" }])("accepts %j", (identity) => {
-    expect(ruleSetIdentitySchema.safeParse(identity).success).toBe(true);
+    const parsed = ruleSetIdentitySchema.safeParse(identity);
+
+    expect(parsed).toEqual({ success: true, data: identity });
   });
 
   it.each<unknown>(["acme", { name: "hone" }, { name: "Acme" }, { name: "acme", extra: 1 }])(
     "refuses %j",
     (identity) => {
-      expect(ruleSetIdentitySchema.safeParse(identity).success).toBe(false);
+      const parsed = ruleSetIdentitySchema.safeParse(identity);
+
+      expect(parsed.success).toBe(false);
     },
   );
 });
@@ -57,7 +64,9 @@ describe("teamRuleSetSchema", () => {
 
 describe("disciplineIdSchema", () => {
   it.each(["CD-14", "CD-7a", "PD-1", "ABCD-123"])("accepts %j", (text) => {
-    expect(disciplineIdSchema.safeParse(text).success).toBe(true);
+    const parsed = disciplineIdSchema.safeParse(text);
+
+    expect(parsed).toEqual({ success: true, data: text });
   });
 
   it.each([
@@ -72,36 +81,38 @@ describe("disciplineIdSchema", () => {
     "CD-x",
     "CD-14#no-class-syntax",
   ])("refuses %j", (text) => {
-    expect(disciplineIdSchema.safeParse(text).success).toBe(false);
+    const parsed = disciplineIdSchema.safeParse(text);
+
+    expect(parsed.success).toBe(false);
   });
 });
 
 describe("clauseIdSchema", () => {
   it.each(["no-class-syntax", "no-tmp-files", "a1"])("accepts %j", (text) => {
-    expect(clauseIdSchema.safeParse(text).success).toBe(true);
+    const parsed = clauseIdSchema.safeParse(text);
+
+    expect(parsed).toEqual({ success: true, data: text });
   });
 
   it.each(["", "No-class", "1st-clause", "-clause", "no_class", "no class", "no#class"])(
     "refuses %j",
     (text) => {
-      expect(clauseIdSchema.safeParse(text).success).toBe(false);
+      const parsed = clauseIdSchema.safeParse(text);
+
+      expect(parsed.success).toBe(false);
     },
   );
 });
 
 describe("engineIdSchema", () => {
   it.each(["walker", "eslint", "oxlint"])("accepts %j", (text) => {
-    expect(engineIdSchema.safeParse(text).success).toBe(true);
+    const parsed = engineIdSchema.safeParse(text);
+
+    expect(parsed).toEqual({ success: true, data: text });
   });
 
   it.each(["", "ESLint", "not-run", "not-adopted", "audit/ts"])("refuses %j", (text) => {
-    expect(engineIdSchema.safeParse(text).success).toBe(false);
-  });
-});
-
-describe("versionOneEngineIdSchema", () => {
-  it("refuses the version two Oxlint mechanism", () => {
-    const parsed = versionOneEngineIdSchema.safeParse("oxlint");
+    const parsed = engineIdSchema.safeParse(text);
 
     expect(parsed.success).toBe(false);
   });
