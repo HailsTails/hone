@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { eslintPieceSettingsSchema } from "./eslint-piece-settings-schema.ts";
+import { REUSED_RULE_SOURCES } from "./eslint-piece-settings-types.ts";
 
 const settings = {
   pluginNamespace: "hone",
@@ -36,10 +37,21 @@ describe("eslintPieceSettingsSchema", () => {
   ])("refuses the plugin module %s at the pluginModule key", (pluginModule) => {
     const parsed = eslintPieceSettingsSchema.safeParse({ ...settings, pluginModule });
 
-    expect(parsed).toMatchObject({
-      success: false,
-      error: { issues: [{ path: ["pluginModule"] }] },
-    });
+    expect(parsed.error).toHaveProperty("issues", [
+      {
+        code: "custom",
+        message: "not a path inside the piece folder ending in .ts, or .js in a built install",
+        path: ["pluginModule"],
+      },
+    ]);
+  });
+
+  it.each(REUSED_RULE_SOURCES)("accepts settings reusing the %s rule source", (reuses) => {
+    const reusing = { pluginNamespace: "hone", rule: "no-explicit-any", reuses };
+
+    const parsed = eslintPieceSettingsSchema.safeParse(reusing);
+
+    expect(parsed).toEqual({ success: true, data: reusing });
   });
 
   it("accepts a plugin module ending in .js, as a built install ships it", () => {
@@ -59,20 +71,27 @@ describe("eslintPieceSettingsSchema", () => {
     (pluginModule) => {
       const parsed = eslintPieceSettingsSchema.safeParse({ ...settings, pluginModule });
 
-      expect(parsed).toMatchObject({
-        success: false,
-        error: { issues: [{ path: ["pluginModule"] }] },
-      });
+      expect(parsed.error).toHaveProperty("issues", [
+        {
+          code: "custom",
+          message: "not a path inside the piece folder ending in .ts, or .js in a built install",
+          path: ["pluginModule"],
+        },
+      ]);
     },
   );
 
   it("refuses a audit piece's module key as an unknown key", () => {
     const parsed = eslintPieceSettingsSchema.safeParse({ ...settings, module: "class-syntax.ts" });
 
-    expect(parsed).toMatchObject({
-      success: false,
-      error: { issues: [{ code: "unrecognized_keys", keys: ["module"] }] },
-    });
+    expect(parsed.error).toHaveProperty("issues", [
+      {
+        code: "unrecognized_keys",
+        keys: ["module"],
+        path: [],
+        message: 'Unrecognized key: "module"',
+      },
+    ]);
   });
 
   it("refuses settings with no rule, at the rule key", () => {
@@ -81,15 +100,26 @@ describe("eslintPieceSettingsSchema", () => {
       pluginModule: "cd14/cd14.eslint-plugin.ts",
     });
 
-    expect(parsed).toMatchObject({ success: false, error: { issues: [{ path: ["rule"] }] } });
+    expect(parsed.error).toHaveProperty("issues", [
+      {
+        expected: "string",
+        code: "invalid_type",
+        path: ["rule"],
+        message: "Invalid input: expected string, received undefined",
+      },
+    ]);
   });
 
   it("refuses a plugin namespace that is not a string, at the pluginNamespace key", () => {
     const parsed = eslintPieceSettingsSchema.safeParse({ ...settings, pluginNamespace: 14 });
 
-    expect(parsed).toMatchObject({
-      success: false,
-      error: { issues: [{ path: ["pluginNamespace"] }] },
-    });
+    expect(parsed.error).toHaveProperty("issues", [
+      {
+        expected: "string",
+        code: "invalid_type",
+        path: ["pluginNamespace"],
+        message: "Invalid input: expected string, received number",
+      },
+    ]);
   });
 });

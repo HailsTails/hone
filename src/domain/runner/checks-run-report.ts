@@ -1,5 +1,6 @@
 import type { RepoPath } from "../repository/repo-path-types.ts";
 import type { RuleSetIdentity } from "../rule-set/clause-address-types.ts";
+import type { StaleProjectionState } from "./runner-result-types.ts";
 
 export type ProjectionEntry =
   | { readonly kind: "write"; readonly file: RepoPath; readonly text: string }
@@ -41,14 +42,20 @@ export type ChecksProjectionProblem =
 
 export type EngineInstructions = { readonly kind: "engine-instructions"; readonly detail: string };
 
+type CommandsAfterwards = readonly ["project", "check"];
+
+export type CommandAfterwards = CommandsAfterwards[number];
+
+export const COMMANDS_AFTERWARDS: CommandsAfterwards = ["project", "check"];
+
 export type ConfigurationInstructions = {
   readonly kind: "engine-instructions";
   readonly detail: string;
-  readonly afterwards: "project" | "check";
+  readonly afterwards: CommandAfterwards;
 };
 
 export type ChecksSliceProblem =
-  | { readonly file: RepoPath; readonly state: "missing" | "out-of-date" }
+  | { readonly file: RepoPath; readonly state: StaleProjectionState }
   | {
       readonly file: RepoPath;
       readonly state: "not-included";

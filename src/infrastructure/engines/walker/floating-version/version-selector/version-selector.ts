@@ -2,6 +2,7 @@ import type { Anchor } from "../../../../../domain/finding/anchor.ts";
 import type { Result } from "../../../../../domain/result.ts";
 import type { PieceFailure } from "../../../../../domain/runner/piece-failure-types.ts";
 import {
+  DEPENDENCY_SECTIONS,
   dependencySourceOf,
   locatedPackageManifestOf,
   PACKAGE_MANIFEST,
@@ -51,9 +52,7 @@ const mapManifestToFloatingVersions = (file: WalkerFile): Versions => {
   const { value: packageManifest } = manifest;
   if (packageManifest === undefined) return { outcome: "ok", value: undefined };
   const sections =
-    packageManifest.get("private")?.value === true
-      ? ["dependencies", "devDependencies", "optionalDependencies"]
-      : ["devDependencies"];
+    packageManifest.get("private")?.value === true ? DEPENDENCY_SECTIONS : ["devDependencies"];
   const floating = sections.flatMap((section) =>
     Array.from(packageManifest.get(section)?.fields.values() ?? []).filter(
       ({ value: version }) =>

@@ -6,7 +6,10 @@ import type { AbsolutePath } from "../../../../../domain/repository/absolute-pat
 import type { Result } from "../../../../../domain/result.ts";
 import type { RunnerFailure } from "../../../../../domain/runner/runner-failure.ts";
 import { installFormOf } from "../../../../node/modules/install-layout.ts";
-import type { ReusedRuleSource } from "../../../protocol/plugin-settings/eslint-piece-settings-types.ts";
+import {
+  REUSED_RULE_SOURCES,
+  type ReusedRuleSource,
+} from "../../../protocol/plugin-settings/eslint-piece-settings-types.ts";
 import { NOT_INSTALLED } from "../../../protocol/toolchain/toolchain-requirement.ts";
 import type { ReusedRulePort } from "../pieces/reused-rule-port.ts";
 import type { ReusedRuleSourcesPort } from "../pieces/reused-rule-sources-port.ts";
@@ -25,8 +28,6 @@ type PluginBuildRequest = {
   readonly modules: ModuleLoaderPort;
 };
 
-const EVERY_SOURCE: readonly ReusedRuleSource[] = ["eslint", "typescript-eslint"];
-
 const HONE_HELD_SOURCES: readonly ReusedRuleSource[] = ["eslint"];
 
 type SourcesFallback = "hone-held-sources" | "none";
@@ -41,7 +42,7 @@ const readAvailableSources = (
   port: ReusedRuleSourcesPort,
 ): Promise<Result<ReusedRulePort, RunnerFailure>> =>
   port
-    .read({ sources: EVERY_SOURCE })
+    .read({ sources: REUSED_RULE_SOURCES })
     .then((read) =>
       read.outcome === "failed" && mapReadFailureToFallback(read.error) === "hone-held-sources"
         ? port.read({ sources: HONE_HELD_SOURCES })

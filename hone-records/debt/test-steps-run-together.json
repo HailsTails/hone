@@ -108,11 +108,6 @@
     },
     {
       "answers": "test-steps-run-together#test-body",
-      "file": "src/infrastructure/engines/protocol/checks/checks-runner-module-schema.test.ts",
-      "findings": 2
-    },
-    {
-      "answers": "test-steps-run-together#test-body",
       "file": "src/infrastructure/engines/walker/ambient-randomness/random-call/ambient-randomness.test.ts",
       "findings": 22
     },
@@ -160,11 +155,6 @@
       "answers": "test-steps-run-together#test-body",
       "file": "src/infrastructure/engines/walker/runner/pieces/cast-shape.test.ts",
       "findings": 1
-    },
-    {
-      "answers": "test-steps-run-together#test-body",
-      "file": "src/infrastructure/engines/walker/runner/pieces/dependency-files.test.ts",
-      "findings": 6
     },
     {
       "answers": "test-steps-run-together#test-body",
