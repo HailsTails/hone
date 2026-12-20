@@ -42,7 +42,11 @@ export type CatalogueNotRead = {
   readonly reason: CatalogueUnread;
 };
 
-export type OutdatedForm = "version-one-file" | "layers-object-form";
+type OutdatedForms = readonly ["version-one-file", "layers-object-form"];
+
+export type OutdatedForm = OutdatedForms[number];
+
+export const OUTDATED_FORMS: OutdatedForms = ["version-one-file", "layers-object-form"];
 
 export type UpgradeNeeded = {
   readonly kind: "upgrade-needed";

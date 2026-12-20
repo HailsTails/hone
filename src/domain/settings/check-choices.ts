@@ -45,9 +45,21 @@ export type NamedCheckChoices = {
   readonly content: RuleContent<keyof Symptom, Check>;
 };
 
-export type CheckSettingsListing = "unlisted" | "not-run" | "not-adopted";
+type CheckSettingsListings = readonly ["unlisted", "not-run", "not-adopted"];
 
-type DuplicateKey = "checks" | "checkSettings" | "forfeitureOverrides";
+export type CheckSettingsListing = CheckSettingsListings[number];
+
+export const CHECK_SETTINGS_LISTINGS: CheckSettingsListings = [
+  "unlisted",
+  "not-run",
+  "not-adopted",
+];
+
+type DuplicateKeys = readonly ["checks", "checkSettings", "forfeitureOverrides"];
+
+type DuplicateKey = DuplicateKeys[number];
+
+export const DUPLICATE_KEYS: DuplicateKeys = ["checks", "checkSettings", "forfeitureOverrides"];
 
 export type CheckChoiceRefusal =
   | { readonly kind: "unknown-check"; readonly address: string }
