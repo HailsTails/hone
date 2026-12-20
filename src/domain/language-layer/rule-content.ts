@@ -42,7 +42,10 @@ export type NamedBanUnheld = {
   readonly namedBan: NamedBanAddress;
 };
 
-export type ExampleAddress = { readonly recipe: OwnedName; readonly anchor: string };
+export type RecipeExample = {
+  readonly recipe: Pick<Recipe, "ruleSet" | "name" | "sourceFile">;
+  readonly anchor: string;
+};
 
 export type RuleContent<
   Field extends keyof Symptom = keyof Symptom,
@@ -56,7 +59,7 @@ export type RuleContent<
   readonly namedBan: (address: NamedBanAddress) => Result<NamedBan, NamedBanUnheld>;
   readonly pointsOfSymptom: (symptom: SymptomAddress) => Result<readonly Pointed[], SymptomUnheld>;
   readonly checksOfSymptom: (symptom: SymptomAddress) => readonly CheckContent[];
-  readonly examplesOfForm: (answered: AnsweredForm) => readonly ExampleAddress[];
+  readonly examplesOfForm: (answered: AnsweredForm) => readonly RecipeExample[];
   readonly catalogue: RuleSetContent<Each>["catalogue"];
 };
 
@@ -171,15 +174,12 @@ const createChecksIndex = (request: {
 type FormExample = {
   readonly check: string;
   readonly form: string;
-  readonly example: ExampleAddress;
+  readonly example: RecipeExample;
 };
 
 const mapRecipeToFormExamples = (recipe: Recipe): readonly FormExample[] =>
   (recipe.examples ?? []).flatMap(({ anchor, answers }) => {
-    const example: ExampleAddress = {
-      recipe: { ruleSet: recipe.ruleSet, name: recipe.name },
-      anchor,
-    };
+    const example: RecipeExample = { recipe, anchor };
     return answers.map(({ check, form }) => ({
       check: qualifiedCheckAddressOf({ check }),
       form,
@@ -189,7 +189,7 @@ const mapRecipeToFormExamples = (recipe: Recipe): readonly FormExample[] =>
 
 const createExamplesIndex = (request: {
   readonly catalogues: readonly RuleSetContent[];
-}): ReadonlyMap<string, ReadonlyMap<string, readonly ExampleAddress[]>> =>
+}): ReadonlyMap<string, ReadonlyMap<string, readonly RecipeExample[]>> =>
   new Map(
     [
       ...Map.groupBy(
@@ -198,19 +198,17 @@ const createExamplesIndex = (request: {
         ),
         ({ check }) => check,
       ),
-    ].map(
-      ([check, examples]): readonly [string, ReadonlyMap<string, readonly ExampleAddress[]>] => [
-        check,
-        new Map(
-          [...Map.groupBy(examples, ({ form }) => form)].map(
-            ([form, formExamples]): readonly [string, readonly ExampleAddress[]] => [
-              form,
-              [...new Set(formExamples.map(({ example }) => example))],
-            ],
-          ),
+    ].map(([check, examples]): readonly [string, ReadonlyMap<string, readonly RecipeExample[]>] => [
+      check,
+      new Map(
+        [...Map.groupBy(examples, ({ form }) => form)].map(
+          ([form, formExamples]): readonly [string, readonly RecipeExample[]] => [
+            form,
+            [...new Set(formExamples.map(({ example }) => example))],
+          ],
         ),
-      ],
-    ),
+      ),
+    ]),
   );
 
 const createFirstNamedIndex = <Content extends { readonly name: string }>(request: {
