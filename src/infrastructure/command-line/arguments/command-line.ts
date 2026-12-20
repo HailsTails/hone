@@ -95,14 +95,16 @@ export const REPO_OPTION: ValueOption = {
   takes: "value",
   name: "--repo",
   value: "<dir>",
-  need: "required",
+  need: "optional",
   occurrence: "once",
-  summary: "the folder that holds hone.config.json, usually the repository root",
+  summary:
+    "the folder that holds hone.config.json, usually the repository root; defaults to the current folder",
 };
 
 export const VERSION_ONE_REPO_OPTION: ValueOption = {
   ...REPO_OPTION,
-  summary: "the folder that holds disciplines.json, usually the repository root",
+  summary:
+    "the folder that holds disciplines.json, usually the repository root; defaults to the current folder",
 };
 
 export const TARGET_OPTION: ValueOption = {

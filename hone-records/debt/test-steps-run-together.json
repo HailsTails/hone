@@ -48,11 +48,6 @@
     },
     {
       "answers": "test-steps-run-together#test-body",
-      "file": "src/composition/projection-pair.integration.test.ts",
-      "findings": 4
-    },
-    {
-      "answers": "test-steps-run-together#test-body",
       "file": "src/domain/settings/every-ok.test.ts",
       "findings": 2
     },

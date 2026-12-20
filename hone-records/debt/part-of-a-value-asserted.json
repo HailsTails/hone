@@ -108,11 +108,6 @@
     },
     {
       "answers": "part-of-a-value-asserted#test-body",
-      "file": "src/composition/single-mechanism.integration.test.ts",
-      "findings": 13
-    },
-    {
-      "answers": "part-of-a-value-asserted#test-body",
       "file": "src/composition/version-two-repository.test.ts",
       "findings": 2
     },
@@ -125,16 +120,6 @@
       "answers": "part-of-a-value-asserted#test-body",
       "file": "src/domain/runner/checked-observations.test.ts",
       "findings": 1
-    },
-    {
-      "answers": "part-of-a-value-asserted#test-body",
-      "file": "src/infrastructure/command-line/arguments/command-arguments.test.ts",
-      "findings": 1
-    },
-    {
-      "answers": "part-of-a-value-asserted#test-body",
-      "file": "src/infrastructure/command-line/arguments/command-line.test.ts",
-      "findings": 7
     },
     {
       "answers": "part-of-a-value-asserted#test-body",
