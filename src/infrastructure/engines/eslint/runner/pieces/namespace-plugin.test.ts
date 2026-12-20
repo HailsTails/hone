@@ -64,7 +64,7 @@ describe("mergeNamespacePlugins", () => {
       ],
     });
 
-    expect(merged).toEqual({
+    expect(merged).toStrictEqual({
       rules: { "no-class-authoring": { meta: { type: "problem" }, create: createsNoVisitor } },
     });
   });

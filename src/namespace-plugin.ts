@@ -1,3 +1,5 @@
+import { createHeldRules } from "./infrastructure/engines/protocol/namespace-plugin/namespace-rules.ts";
+
 export type NamespaceRules = Readonly<Record<string, object>>;
 
 export type NamespacePlugin = {
@@ -5,7 +7,10 @@ export type NamespacePlugin = {
   readonly rules: NamespaceRules;
 };
 
-type NamespaceComposition = { readonly namespace: string; readonly rules: NamespaceRules };
+type NamespaceComposition = {
+  readonly namespace: string;
+  readonly rules: Readonly<Record<string, object | undefined>>;
+};
 
 const createdPlugins: NamespacePlugin[] = [];
 
@@ -13,26 +18,26 @@ type CompositionMatch = "same" | "different";
 
 const mapPluginToCompositionMatch = (request: {
   readonly plugin: NamespacePlugin;
-  readonly composition: NamespaceComposition;
+  readonly namespace: string;
+  readonly rules: NamespaceRules;
 }): CompositionMatch => {
-  const { plugin, composition } = request;
+  const { plugin, namespace, rules } = request;
   const created = Object.entries(plugin.rules);
-  if (plugin.meta.name !== composition.namespace) return "different";
-  if (created.length !== Object.keys(composition.rules).length) return "different";
-  return created.every(([name, rule]) => composition.rules[name] === rule) ? "same" : "different";
+  if (plugin.meta.name !== namespace) return "different";
+  if (created.length !== Object.keys(rules).length) return "different";
+  return created.every(([name, rule]) => rules[name] === rule) ? "same" : "different";
 };
 
 const createNamespacePlugin = (composition: NamespaceComposition): NamespacePlugin => {
+  const { namespace } = composition;
+  const rules = createHeldRules({ selected: composition.rules });
   const created = createdPlugins.find(
-    (plugin) => mapPluginToCompositionMatch({ plugin, composition }) === "same",
+    (plugin) => mapPluginToCompositionMatch({ plugin, namespace, rules }) === "same",
   );
   if (created !== undefined) {
     return created;
   }
-  const plugin: NamespacePlugin = {
-    meta: { name: composition.namespace },
-    rules: { ...composition.rules },
-  };
+  const plugin: NamespacePlugin = { meta: { name: namespace }, rules };
   createdPlugins.push(plugin);
   return plugin;
 };

@@ -84,4 +84,33 @@ describe("createNamespacePlugin", () => {
 
     expect(second).not.toBe(first);
   });
+
+  it("leaves out a selected rule its module does not hold", () => {
+    const classAuthoring = { create: () => ({}) };
+
+    const plugin = createNamespacePlugin({
+      namespace: "hone",
+      rules: { "no-class-authoring": classAuthoring, "no-for-of": undefined },
+    });
+
+    expect(plugin).toStrictEqual({
+      meta: { name: "hone" },
+      rules: { "no-class-authoring": classAuthoring },
+    });
+  });
+
+  it("gives the same plugin again when a selected rule its module does not hold is given again", () => {
+    const classAuthoring = { create: () => ({}) };
+    const first = createNamespacePlugin({
+      namespace: "hone",
+      rules: { "no-class-authoring": classAuthoring, "no-for-of": undefined },
+    });
+
+    const second = createNamespacePlugin({
+      namespace: "hone",
+      rules: { "no-class-authoring": classAuthoring, "no-for-of": undefined },
+    });
+
+    expect(second).toBe(first);
+  });
 });
