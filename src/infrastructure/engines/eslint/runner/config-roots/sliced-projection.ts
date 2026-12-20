@@ -6,7 +6,6 @@ import { createAbsolutePath } from "../../../../../domain/repository/create-abso
 import type { RepoPath } from "../../../../../domain/repository/repo-path-types.ts";
 import type { Result } from "../../../../../domain/result.ts";
 import type { ClauseAddress } from "../../../../../domain/rule-set/clause-address-types.ts";
-import type { SliceProblem } from "../../../../../domain/runner/mechanism-run.ts";
 import type { RunnerFailure } from "../../../../../domain/runner/runner-failure.ts";
 import type { ProjectionWrite } from "../../../../../domain/runner/runner-result-types.ts";
 import type { ReusedRuleSource } from "../../../protocol/plugin-settings/eslint-piece-settings-types.ts";
@@ -236,45 +235,6 @@ export const sliceTextOf = (
       namespacePluginSpecifier: namespacePluginSpecifier.value,
     }),
   };
-};
-
-const createPackageSliceProblem = (
-  request: SliceSource & { readonly states: ProjectionStates; readonly root: ConfigRoot },
-): Outcome<readonly SliceProblem[]> => {
-  const slice = mapRootToSlicePath(request);
-  const generated = sliceTextOf(request);
-  if (generated.outcome === "failed") {
-    return generated;
-  }
-  const current = projectionStateAt({ states: request.states, file: slice });
-  if (current.outcome === "failed") {
-    return current;
-  }
-  const state = projectionState({ current: current.value, generated: generated.value });
-  return { outcome: "ok", value: state === "current" ? [] : [{ slice, state }] };
-};
-
-export const listPackageSliceProblems = (
-  request: SliceSource & {
-    readonly projectionFiles: ProjectionFiles;
-    readonly roots: readonly ConfigRoot[];
-  },
-): Outcome<readonly SliceProblem[]> => {
-  const packageRoots = request.roots.filter((root) => root.placement === "package");
-  if (packageRoots.length === 0) {
-    return { outcome: "ok", value: [] };
-  }
-  const states = request.projectionFiles.currentOf({
-    files: packageRoots.map((root) => mapRootToSlicePath({ ...request, root })),
-  });
-  if (states.outcome === "failed") {
-    return states;
-  }
-  return gatheredOutcomes({
-    outcomes: packageRoots.map((root) =>
-      createPackageSliceProblem({ ...request, states: states.value, root }),
-    ),
-  });
 };
 
 type RootPlan = { readonly file: RepoPath; readonly text: string };

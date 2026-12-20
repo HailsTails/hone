@@ -14,8 +14,9 @@ import type {
 } from "../../application/ports/records/exception-repository.ts";
 import {
   type DebtPair,
-  debtPairKey,
-  entryPairKey,
+  createDebtPairs,
+  readDebtPair,
+  readEntryDebtPair,
 } from "../../domain/records/discipline-exceptions/debt-pair.ts";
 import type {
   PlacedEntry,
@@ -521,15 +522,16 @@ const writeIndexes = (
     : written;
 };
 
-const heldFileCarveOuts = (request: {
+const mapPairsToHeldCarveOuts = (request: {
   readonly placed: readonly PlacedEntry[];
   readonly pairs: readonly DebtPair[];
 }): readonly PlacedEntry[] => {
-  const removing = new Set(request.pairs.map((pair) => debtPairKey(pair)));
-  return request.placed.filter(({ entry }) => {
-    const key = entryPairKey({ entry });
-    return entry.kind === "file-carve-out" && key !== undefined && removing.has(key);
-  });
+  const removing = createDebtPairs({ pairs: request.pairs });
+  return request.placed.filter(
+    ({ entry }) =>
+      entry.kind === "file-carve-out" &&
+      readEntryDebtPair({ pairs: removing, entry }) !== undefined,
+  );
 };
 
 const removeRecordsFile = (
@@ -575,7 +577,7 @@ const removePairs = (
   if (placed.outcome === "failed") {
     return placed;
   }
-  const held = heldFileCarveOuts({ placed: placed.value, pairs: request.pairs });
+  const held = mapPairsToHeldCarveOuts({ placed: placed.value, pairs: request.pairs });
   const byFile = [...Map.groupBy(held, ({ place }) => place.file)];
   const written = byFile.reduce<Result<void, LoadFailure>>(
     (sofar, [file, entries]) =>
@@ -587,8 +589,14 @@ const removePairs = (
   if (written.outcome === "failed") {
     return written;
   }
-  const heldKeys = new Set(held.flatMap(({ entry }) => entryPairKey({ entry }) ?? []));
-  return { outcome: "ok", value: request.pairs.filter((pair) => heldKeys.has(debtPairKey(pair))) };
+  const requested = createDebtPairs({ pairs: request.pairs });
+  const removed = createDebtPairs({
+    pairs: held.flatMap(({ entry }) => readEntryDebtPair({ pairs: requested, entry }) ?? []),
+  });
+  return {
+    outcome: "ok",
+    value: request.pairs.filter((pair) => readDebtPair({ pairs: removed, pair }) !== undefined),
+  };
 };
 
 const createForeignKeysRefusal = (

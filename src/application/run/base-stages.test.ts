@@ -2,6 +2,7 @@ import { assert, describe, expect, it, vi } from "vitest";
 
 import { createAbsoluteRoot } from "../../domain/repository/absolute-path.ts";
 import { createCommit } from "../../domain/repository/commit.ts";
+import { createRepoPath } from "../../domain/repository/repo-path.ts";
 import type { LandingDirectivesPort } from "../ports/engine/landing-directives-port.ts";
 import type { GitCommitPort } from "../ports/git-commit-port.ts";
 import type { GitPort } from "../ports/git-port.ts";
@@ -56,6 +57,8 @@ describe("createReadsStage", () => {
     assert(repoRoot.outcome === "ok");
     const baseCommit = createCommit("ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e");
     assert(baseCommit.outcome === "ok");
+    const settingsFile = createRepoPath("hone.config.json");
+    assert(settingsFile.outcome === "ok");
     const changedSince = vi
       .fn<GitPort["changedSince"]>()
       .mockReturnValue({ outcome: "ok", value: [] });
@@ -67,6 +70,7 @@ describe("createReadsStage", () => {
       },
       directives: { read: vi.fn<LandingDirectivesPort["read"]>() },
       repoRoot: repoRoot.value,
+      settingsFile: settingsFile.value,
     });
 
     const reads = readsStage({
@@ -86,6 +90,45 @@ describe("createReadsStage", () => {
         landingRevision: "ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e",
       },
       changedSince: [[{ repoRoot: "/repo", since: "ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e" }]],
+    });
+  });
+  it("hands the settings file it is given on to the comparability read", () => {
+    const repoRoot = createAbsoluteRoot("/repo");
+    assert(repoRoot.outcome === "ok");
+    const baseCommit = createCommit("ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e");
+    assert(baseCommit.outcome === "ok");
+    const settingsFile = createRepoPath("config/hone.config.json");
+    assert(settingsFile.outcome === "ok");
+    const textInBase = vi
+      .fn<GitPort["textInBase"]>()
+      .mockReturnValue({ outcome: "ok", value: { presence: "absent-from-base" } });
+    const readsStage = createReadsStage({
+      git: {
+        changedSince: vi.fn<GitPort["changedSince"]>(),
+        renamedSince: vi.fn<GitPort["renamedSince"]>(),
+        textInBase,
+      },
+      directives: { read: vi.fn<LandingDirectivesPort["read"]>() },
+      repoRoot: repoRoot.value,
+      settingsFile: settingsFile.value,
+    });
+    const reads = readsStage({
+      base: { measured: "yes", commit: baseCommit.value, provenance: "in-history" },
+    });
+
+    const comparability = reads.comparability();
+
+    expect({ comparability, asked: textInBase.mock.calls }).toEqual({
+      comparability: { comparable: "no", touched: { measured: "later-change" } },
+      asked: [
+        [
+          {
+            repoRoot: "/repo",
+            commit: "ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e",
+            file: "config/hone.config.json",
+          },
+        ],
+      ],
     });
   });
 });

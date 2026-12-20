@@ -1,6 +1,6 @@
 import {
   type AddressedCheck,
-  checkAddressTextOf,
+  mapCheckToAddressText,
 } from "../../../../../domain/language-layer/check-address-text.ts";
 import { qualifiedCheckAddressOf } from "../../../../../domain/language-layer/check-address.ts";
 import { mapCheckToEngineBinding } from "../../../../../domain/language-layer/rule-content.ts";
@@ -33,11 +33,8 @@ export const ESLINT_MECHANISM: Extract<EngineId, "eslint"> = "eslint";
 
 const RULE_ID_PREFIX = `${CHECKS_PLUGIN_NAMESPACE}/`;
 
-export const checkRuleNameOf = (request: { readonly check: AddressedCheck }): string =>
-  checkAddressTextOf(request);
-
 export const checkRuleIdOf = (request: { readonly check: AddressedCheck }): string =>
-  `${RULE_ID_PREFIX}${checkRuleNameOf(request)}`;
+  `${RULE_ID_PREFIX}${mapCheckToAddressText(request)}`;
 
 export const mapCheckToEslintRun = (request: {
   readonly check: Pick<PluginCheck, "engines">;

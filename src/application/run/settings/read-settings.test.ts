@@ -11,7 +11,6 @@ import type {
 } from "../../../domain/language-layer/symptom-catalogue.ts";
 import type { AbsolutePath } from "../../../domain/repository/absolute-path-types.ts";
 import { createAbsoluteRoot } from "../../../domain/repository/absolute-path.ts";
-import { repoPathOf } from "../../../domain/repository/repo-path-of.ts";
 import { createRepoPath } from "../../../domain/repository/repo-path.ts";
 import type { Result } from "../../../domain/result.ts";
 import type { TeamRuleSet } from "../../../domain/rule-set/clause-address-types.ts";
@@ -443,7 +442,8 @@ describe("readNamedSettings and the settings document", () => {
 
   it("notes each declared convention no check reads yet, and not the test files the walker reads", () => {
     const { settingsCatalogue } = createSettingsFixtures();
-    const domainFolder = repoPathOf("src/domain");
+    const domainFolder = createRepoPath("src/domain");
+    assert(domainFolder.outcome === "ok");
     const installRoot = createAbsoluteRoot(INSTALL_ROOT);
     assert(installRoot.outcome === "ok");
     const editions = everyOk({ entries: ["1", "2"] as const, resolve: createEdition });
@@ -451,7 +451,7 @@ describe("readNamedSettings and the settings document", () => {
     const piece = createLoopsPiece({ first: editions.value[0], second: editions.value[1] });
     const conventions: Conventions = {
       generated: [{ files: ["src/generated/**"], outsideParty: "@graphql-codegen/cli" }],
-      layers: [{ name: "domain", role: "domain", folders: [domainFolder], reaches: [] }],
+      layers: [{ name: "domain", role: "domain", folders: [domainFolder.value], reaches: [] }],
       testFiles: {
         suffixes: ["spec"],
         folders: ["__tests__"],
@@ -491,7 +491,8 @@ describe("readNamedSettings and the settings document", () => {
     assert(installRoot.outcome === "ok");
     const editions = everyOk({ entries: ["1", "2"] as const, resolve: createEdition });
     assert(editions.outcome === "ok");
-    const domainFolder = repoPathOf("src/domain");
+    const domainFolder = createRepoPath("src/domain");
+    assert(domainFolder.outcome === "ok");
     const loopsPiece = createLoopsPiece({ first: editions.value[0], second: editions.value[1] });
 
     const settingsRead = readNamedSettings({
@@ -504,7 +505,9 @@ describe("readNamedSettings and the settings document", () => {
             conventions: {
               ...DEFAULT_CONVENTIONS,
               generated: [{ files: ["src/generated/**"], outsideParty: "@graphql-codegen/cli" }],
-              layers: [{ name: "domain", role: "domain", folders: [domainFolder], reaches: [] }],
+              layers: [
+                { name: "domain", role: "domain", folders: [domainFolder.value], reaches: [] },
+              ],
             },
             declared: ["generated", "layers"],
           },

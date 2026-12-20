@@ -23,11 +23,6 @@
     },
     {
       "answers": "computed-value-in-a-test#test-body",
-      "file": "src/infrastructure/engines/protocol/runner-module/runner-result-schema.test.ts",
-      "findings": 1
-    },
-    {
-      "answers": "computed-value-in-a-test#test-body",
       "file": "src/infrastructure/engines/protocol/runner-module/snippet.test.ts",
       "findings": 4
     }

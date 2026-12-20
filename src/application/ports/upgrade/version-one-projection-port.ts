@@ -1,6 +1,7 @@
 import type { AbsolutePath } from "../../../domain/repository/absolute-path-types.ts";
 import type { RepoPath } from "../../../domain/repository/repo-path-types.ts";
 import type { Result } from "../../../domain/result.ts";
+import type { ClauseAddress } from "../../../domain/rule-set/clause-address-types.ts";
 import type { RunnerFailure } from "../../../domain/runner/runner-failure.ts";
 import type { ProjectionWrite } from "../../../domain/runner/runner-result-types.ts";
 import type { ProjectionRequest } from "../engine/runner-module.ts";
@@ -10,9 +11,14 @@ import type { ModuleExtension } from "../host/module-extension.ts";
 import type { ModuleLoaderPort } from "../host/module-loader-port.ts";
 import type { PathPort } from "../host/path-port.ts";
 
+export type ClauseRuleId = {
+  readonly clause: ClauseAddress;
+  readonly ruleId: string;
+};
+
 export type VersionOneProjectionInspection = {
   readonly files: readonly RepoPath[];
-  readonly ruleIds: ReadonlyMap<string, string>;
+  readonly clauseRuleIds: readonly ClauseRuleId[];
 };
 
 export type VersionOneProjectionFile = {

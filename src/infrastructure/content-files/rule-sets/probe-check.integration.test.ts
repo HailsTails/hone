@@ -12,7 +12,7 @@ import { createRepoPath } from "../../../domain/repository/repo-path.ts";
 import { everyOk } from "../../../domain/settings/every-ok.ts";
 import type { ClauseBinding } from "../../../domain/settings/selection/selection.ts";
 import { selectionFrom } from "../../disciplines-file/consumer-selection.ts";
-import { selectionFileOf } from "../../disciplines-file/selection-file.ts";
+import { createSelectionFile } from "../../disciplines-file/selection-file.ts";
 import { createWalkerRunner } from "../../engines/walker/runner/create-walker-runner.ts";
 import {
   defaultTypeScriptPeers,
@@ -63,7 +63,7 @@ const fileText: FileTextPort = {
 
 const SELECTION_FILE_PATH = path.join({ segments: [import.meta.dirname, "disciplines.json"] });
 
-const selectionFile = selectionFileOf({
+const selectionFile = createSelectionFile({
   path: SELECTION_FILE_PATH,
   document: {
     version: 1,

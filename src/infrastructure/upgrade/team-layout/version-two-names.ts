@@ -7,8 +7,8 @@ import type {
 } from "../../../application/ports/upgrade/version-one-team-layout.ts";
 import { findCaseNameFaults } from "../../../domain/language-layer/case-name.ts";
 import {
-  checkAddressOfNames,
-  checkNamesOf,
+  mapCheckNamesToAddressText,
+  mapTextToCheckNames,
   type CheckNames,
 } from "../../../domain/language-layer/check-address-text.ts";
 import { findUnowedPointFaults } from "../../../domain/language-layer/owed-points.ts";
@@ -23,6 +23,7 @@ import {
   symptomWireSchema,
 } from "../../content-files/symptom-catalogues/symptom-catalogue-wire.ts";
 import { clauseIdSchema, disciplineIdSchema } from "../../hone-config-file/identifiers.ts";
+import { CLAUSE_SEPARATOR } from "./clause-names-key.ts";
 
 export const VERSION_TWO_NAMES_FILE = "version-two-names.json";
 
@@ -35,8 +36,6 @@ export type VersionTwoNames = {
 
 const NO_NAMES: VersionTwoNames = { clauses: new Map(), definitions: [] };
 
-const CLAUSE_SEPARATOR = "#";
-
 const mapTextToClauseKind = (text: string): "a-clause" | "not-a-clause" => {
   const [discipline, clause, trailing] = text.split(CLAUSE_SEPARATOR);
   return trailing === undefined &&
@@ -47,7 +46,7 @@ const mapTextToClauseKind = (text: string): "a-clause" | "not-a-clause" => {
 };
 
 const checkNamesSchema = z.string().transform((text, context): CheckNames => {
-  const names = checkNamesOf({ text });
+  const names = mapTextToCheckNames({ text });
   if (names !== undefined) {
     return names;
   }
@@ -66,7 +65,7 @@ const clausesSchema = z
           message: `${clause} is not a clause of the form <ID>#<clause>`,
         });
       });
-    const checks = Object.values(clauses).map(({ check }) => checkAddressOfNames(check));
+    const checks = Object.values(clauses).map(({ check }) => mapCheckNamesToAddressText(check));
     [...new Set(checks.filter((check, index) => checks.indexOf(check) !== index))].forEach(
       (check) => {
         context.addIssue({ code: "custom", message: `${check} names more than one clause` });
