@@ -588,11 +588,6 @@
     },
     {
       "answers": "value-outside-its-test#test-body",
-      "file": "src/infrastructure/hone-config-file/settings-file.test.ts",
-      "findings": 2
-    },
-    {
-      "answers": "value-outside-its-test#test-body",
       "file": "src/infrastructure/hone-records-folder/why-chain-causal.test.ts",
       "findings": 4
     },

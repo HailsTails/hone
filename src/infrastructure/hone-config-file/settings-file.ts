@@ -1,9 +1,10 @@
 import { z } from "zod";
 
-import type {
-  ProjectionKind,
-  SettingsFileFormat,
-  VersionTwoSettingsFile,
+import {
+  PROJECTION_KINDS,
+  type ProjectionKind,
+  type SettingsFileFormat,
+  type VersionTwoSettingsFile,
 } from "../../application/ports/settings/settings-file-format.ts";
 import { NAMED_FOLDER_KINDS } from "../../domain/records/hone-records/named-folder-kind.ts";
 import type { Result } from "../../domain/result.ts";
@@ -144,7 +145,7 @@ const settingsFileWireSchema = z.strictObject({
   eslintConfigRoots: folderListSchema({
     refusal: "an eslintConfigRoots entry is a repository folder, not a glob",
   }),
-  eslintProjectionKind: z.enum(["mjs", "ts"]).default(DEFAULT_PROJECTION_KIND),
+  eslintProjectionKind: z.enum(PROJECTION_KINDS).default(DEFAULT_PROJECTION_KIND),
   target: z.string().min(1).optional(),
   generated: z.unknown().optional(),
   layers: z.unknown().optional(),
