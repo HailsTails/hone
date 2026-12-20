@@ -5,7 +5,7 @@ import type { FileRemovalPort } from "../application/ports/file-system/file-remo
 import type { FileTextPort } from "../application/ports/file-system/file-text-port.ts";
 import type { ModuleLoaderPort } from "../application/ports/host/module-loader-port.ts";
 import { createAbsoluteRoot } from "../domain/repository/absolute-path.ts";
-import { repoPathOf } from "../domain/repository/repo-path-of.ts";
+import { createRepoPath } from "../domain/repository/repo-path.ts";
 import { everyOk } from "../domain/settings/every-ok.ts";
 import { createPathPort } from "../infrastructure/node/path-port.ts";
 import { runnerEnginesOver } from "./runner-engines.ts";
@@ -44,6 +44,8 @@ describe("runnerEnginesOver", () => {
     const roots = everyOk({ entries: ["/install", "/repo"] as const, resolve: createAbsoluteRoot });
     assert(roots.outcome === "ok");
     const [installRoot, repoRoot] = roots.value;
+    const tracked = createRepoPath("src/a.ts");
+    assert(tracked.outcome === "ok");
     const runnerModuleOf = vi.fn<RunnerModuleOf>().mockResolvedValue(UNLOADABLE);
     const modules = { load: vi.fn<ModuleLoaderPort["load"]>() };
     const path = createPathPort({ flavour: "posix", workingDirectory: () => "/work" });
@@ -64,7 +66,7 @@ describe("runnerEnginesOver", () => {
     const inspected = await projection.inspect({
       installRoot,
       repoRoot,
-      trackedPaths: [repoPathOf("src/a.ts")],
+      trackedPaths: [tracked.value],
       declaredConfigRoots: [],
       clauses: [],
       records: [],
