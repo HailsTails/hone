@@ -203,20 +203,21 @@ describe("createToolPorts", () => {
       settingsFile: settingsFile.value,
       recordsFolder: recordsFolder.value,
     });
+    const content = createRuleContent({
+      catalogues: [{ ruleSet: TOOL_RULE_SET, catalogue: EMPTY_CATALOGUE }],
+    });
     const source = ports.recordsSourceOf({
       ...node,
       repoRoot: repoRoot.value,
       installRoot: repoRoot.value,
-      catalogue: EMPTY_CATALOGUE,
+      content,
     });
     const read = source.read();
     assert(read.outcome === "ok");
 
     const reading = ports.recordsReader.recordsReadingOf({
       documents: read.value,
-      content: createRuleContent({
-        catalogues: [{ ruleSet: TOOL_RULE_SET, catalogue: EMPTY_CATALOGUE }],
-      }),
+      content,
       base: { measured: "no", base: { state: "not-given" } },
     });
 
@@ -291,7 +292,9 @@ describe("createToolPorts", () => {
       ...node,
       repoRoot: repoRoot.value,
       installRoot: repoRoot.value,
-      catalogue: EMPTY_CATALOGUE,
+      content: createRuleContent({
+        catalogues: [{ ruleSet: TOOL_RULE_SET, catalogue: EMPTY_CATALOGUE }],
+      }),
     });
 
     source.readAt({ commit: commit.value });
@@ -370,7 +373,9 @@ describe("createToolPorts", () => {
       ...node,
       repoRoot: repoRoot.value,
       installRoot: repoRoot.value,
-      catalogue: EMPTY_CATALOGUE,
+      content: createRuleContent({
+        catalogues: [{ ruleSet: TOOL_RULE_SET, catalogue: EMPTY_CATALOGUE }],
+      }),
     });
 
     source.readAt();
@@ -413,18 +418,16 @@ describe("createToolPorts", () => {
       path: node.path,
       repoRoot: repoRoot.value,
       installRoot: repoRoot.value,
-      catalogue: EMPTY_CATALOGUE,
+      content: createRuleContent({
+        catalogues: [{ ruleSet: TOOL_RULE_SET, catalogue: EMPTY_CATALOGUE }],
+      }),
     });
 
     const read = source.readAt({ commit: commit.value });
     const nodeTree = vi.mocked(node.gitTree.pathsAt).mock.calls;
     const nodeText = vi.mocked(node.git.textInBase).mock.calls;
 
-    expect({
-      read,
-      nodeTree,
-      nodeText,
-    }).toEqual({
+    expect({ read, nodeTree, nodeText }).toEqual({
       read: { outcome: "ok", value: { documents: [], unmapped: [] } },
       nodeTree: [[{ repoRoot: "/repo", commit: "ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e" }]],
       nodeText: [
@@ -477,7 +480,9 @@ describe("createToolPorts", () => {
       path: node.path,
       repoRoot: repoRoot.value,
       installRoot: repoRoot.value,
-      catalogue: EMPTY_CATALOGUE,
+      content: createRuleContent({
+        catalogues: [{ ruleSet: TOOL_RULE_SET, catalogue: EMPTY_CATALOGUE }],
+      }),
     });
 
     source.readAt({ commit: commit.value });
@@ -562,7 +567,9 @@ describe("createToolPorts", () => {
       path: createPathPort({ flavour: "posix", workingDirectory: vi.fn<WorkingDirectory>() }),
       repoRoot: repoRoot.value,
       installRoot: repoRoot.value,
-      catalogue: LOOPS_CATALOGUE,
+      content: createRuleContent({
+        catalogues: [{ ruleSet: TOOL_RULE_SET, catalogue: LOOPS_CATALOGUE }],
+      }),
     });
 
     const records = [{ answers: "loop-keyword#loops", file: "src/a.ts", carried }];
@@ -614,7 +621,9 @@ describe("createToolPorts", () => {
       path: createPathPort({ flavour: "posix", workingDirectory: vi.fn<WorkingDirectory>() }),
       repoRoot: repoRoot.value,
       installRoot: repoRoot.value,
-      catalogue: LOOPS_CATALOGUE,
+      content: createRuleContent({
+        catalogues: [{ ruleSet: TOOL_RULE_SET, catalogue: LOOPS_CATALOGUE }],
+      }),
     });
 
     const atBase = source.readAt();

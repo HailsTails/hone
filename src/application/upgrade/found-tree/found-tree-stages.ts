@@ -1,17 +1,19 @@
-import type { SymptomCatalogue } from "../../../domain/language-layer/symptom-catalogue.ts";
 import { createRunFailure } from "../../../domain/report/run-failure.ts";
 import type { RecordsReader } from "../../ports/records/records-reader.ts";
+import type { RecordsFolderContent } from "../../ports/records/records-source-of.ts";
 import type { FoundTreeRecordsSource } from "../../ports/records/records-source.ts";
 import { createRecordsAtBase, readHoneRecords } from "../../records/read-hone-records.ts";
 import type { VersionTwoStages } from "../../run/version-two-run.ts";
 import { FOUND_TREE_REVISION } from "./found-tree-reach.ts";
 
 export const createFoundTreeStages = (request: {
-  readonly sourceFor: (request: { readonly catalogue: SymptomCatalogue }) => FoundTreeRecordsSource;
+  readonly sourceFor: (request: {
+    readonly content: RecordsFolderContent;
+  }) => FoundTreeRecordsSource;
   readonly recordsReader: Pick<RecordsReader, "recordsReadingOf">;
 }): Pick<VersionTwoStages, "records" | "renamed" | "touched"> => ({
   records: ({ content }) => {
-    const source = request.sourceFor({ catalogue: content.catalogue });
+    const source = request.sourceFor({ content });
     const read = readHoneRecords({
       source,
       readAtBase: () =>

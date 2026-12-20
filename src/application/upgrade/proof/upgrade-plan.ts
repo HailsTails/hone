@@ -1,11 +1,5 @@
-import { createHeldCheckContent } from "../../../domain/language-layer/rule-content.ts";
 import { recordsTextOf } from "../../../domain/records/hone-records/records-edit.ts";
 import {
-  type ClauseChecks,
-  createClauseChecks,
-} from "../../../domain/records/upgrade/clause-checks.ts";
-import {
-  type AuthorisedClauseCheck,
   createMappedRecords,
   type RecordLine,
   type MappedRecords,
@@ -17,7 +11,10 @@ import {
   mapSelectionToConfinedPackages,
 } from "../../../domain/records/upgrade/selection-mapping.ts";
 import type { UpgradeRefusal } from "../../../domain/records/upgrade/upgrade-refusal.ts";
-import type { UpgradeCatalogue } from "../../../domain/records/upgrade/version-one-clauses.ts";
+import type {
+  HeldVersionOneContent,
+  VersionOneContent,
+} from "../../../domain/records/upgrade/version-one-clauses.ts";
 import type { RepoPath } from "../../../domain/repository/repo-path-types.ts";
 import type { Result } from "../../../domain/result.ts";
 import { clauseAddressText } from "../../../domain/rule-set/clause-address.ts";
@@ -56,7 +53,7 @@ export type UpgradePlan = {
 export type UpgradePlanRequest = {
   readonly reading: VersionOneReading;
   readonly answered: readonly RecordAnswered[];
-  readonly catalogues: readonly UpgradeCatalogue[];
+  readonly versionOne: Pick<VersionOneContent, "held">;
   readonly projectionFilesOf: ProjectionFilesOf;
   readonly settingsFormat: Pick<SettingsFileFormat, "textOf">;
   readonly settingsFile: RepoPath;
@@ -71,18 +68,18 @@ type MappedVersionTwo = {
 const mapInputsToVersionTwo = (request: {
   readonly recordsFolder: RepoPath;
   readonly selection: ConsumerSelectionFile;
-  readonly clauseChecks: ClauseChecks<AuthorisedClauseCheck>;
+  readonly versionOne: Pick<HeldVersionOneContent<"correctUses">, "clauseChecks">;
   readonly inputs: readonly RecordInput[];
 }): Result<MappedVersionTwo, PlanRefusal> => {
   const selection = mapSelectionToVersionTwo({
     selection: request.selection,
-    clauseChecks: request.clauseChecks,
+    versionOne: request.versionOne,
   });
   const confined = mapSelectionToConfinedPackages({ selection: request.selection });
   const records = createMappedRecords({
     recordsFolder: request.recordsFolder,
     inputs: request.inputs,
-    clauseChecks: request.clauseChecks,
+    versionOne: request.versionOne,
     confinedOutsideDependencies: confined.packages,
   });
   const refusals: readonly UpgradeRefusal[] = [
@@ -121,18 +118,14 @@ export const createUpgradePlan = async (
   if (inputs.outcome === "failed") {
     return inputs;
   }
-  const held = createHeldCheckContent({ catalogues: request.catalogues });
+  const { held } = request.versionOne;
   if (held.outcome === "failed") {
     return { outcome: "failed", error: { kind: "mapping-refused", refusals: [held.error] } };
   }
-  const clauseChecks = createClauseChecks({
-    versionOneClauses: request.catalogues.map(({ versionOneClauses }) => versionOneClauses),
-    content: held.value,
-  });
   const mapped = mapInputsToVersionTwo({
     recordsFolder: request.recordsFolder,
     selection: request.reading.selection,
-    clauseChecks,
+    versionOne: held.value,
     inputs: inputs.value,
   });
   if (mapped.outcome === "failed") {
@@ -143,7 +136,7 @@ export const createUpgradePlan = async (
   const beyond = mapWrittenToReachBeyondEntries({
     written: documents.flatMap(({ records: written }) => written),
     inputs: inputs.value,
-    clauseChecks,
+    clauseChecks: held.value.clauseChecks,
   });
   if (beyond.length > 0) {
     return { outcome: "failed", error: { kind: "reach-beyond-entries", records: beyond } };

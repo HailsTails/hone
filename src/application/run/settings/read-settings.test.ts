@@ -32,7 +32,7 @@ import type {
   SettingsFileFormat,
   VersionTwoSettingsFile,
 } from "../../ports/settings/settings-file-format.ts";
-import { listRuleSetCatalogues, readNamedSettings } from "./read-settings.ts";
+import { readNamedSettings } from "./read-settings.ts";
 
 const INSTALL_ROOT = "/install";
 
@@ -1041,7 +1041,13 @@ describe("readNamedSettings", () => {
 
     assert(read.outcome === "ok");
 
-    expect(read.value.externalCatalogues).toEqual([{ ruleSet: acme, catalogue: teamCatalogue }]);
+    expect(read.value.content.catalogue).toEqual({
+      ...fixtures.settingsCatalogue,
+      principles: [...fixtures.settingsCatalogue.principles, ...teamCatalogue.principles],
+      recipes: [...fixtures.settingsCatalogue.recipes, ...teamCatalogue.recipes],
+      symptoms: [...fixtures.settingsCatalogue.symptoms, ...teamCatalogue.symptoms],
+      checks: [...fixtures.settingsCatalogue.checks, ...teamCatalogue.checks],
+    });
   });
 
   it("binds a team's check under a symptom that shares its name with one of Hone's, beside Hone's own", () => {
@@ -1352,40 +1358,6 @@ describe("readNamedSettings", () => {
           edition: editions.value[0],
         },
       },
-    ]);
-  });
-});
-
-describe("listRuleSetCatalogues", () => {
-  it("holds Hone's catalogue alone under Hone's rule set when no team rule set is in effect", () => {
-    const { settingsCatalogue } = createSettingsFixtures();
-
-    const catalogues = listRuleSetCatalogues({ catalogue: settingsCatalogue, settings: {} });
-
-    expect(catalogues).toStrictEqual([{ ruleSet: TOOL_RULE_SET, catalogue: settingsCatalogue }]);
-  });
-
-  it("holds each team rule set's catalogue under its own rule set, after Hone's, in the order they came", () => {
-    const { settingsCatalogue } = createSettingsFixtures();
-    const acmeName = createRuleSetName("acme");
-    assert(acmeName.outcome === "ok");
-    const betaName = createRuleSetName("beta");
-    assert(betaName.outcome === "ok");
-    const acmeCatalogue = { ...settingsCatalogue, symptoms: [], checks: [] };
-    const betaCatalogue = { ...settingsCatalogue, symptoms: [], checks: [], cases: [] };
-    const settings = {
-      externalCatalogues: [
-        { ruleSet: { name: acmeName.value }, catalogue: acmeCatalogue },
-        { ruleSet: { name: betaName.value }, catalogue: betaCatalogue },
-      ],
-    };
-
-    const catalogues = listRuleSetCatalogues({ catalogue: settingsCatalogue, settings });
-
-    expect(catalogues).toStrictEqual([
-      { ruleSet: TOOL_RULE_SET, catalogue: settingsCatalogue },
-      { ruleSet: { name: acmeName.value }, catalogue: acmeCatalogue },
-      { ruleSet: { name: betaName.value }, catalogue: betaCatalogue },
     ]);
   });
 });

@@ -5,6 +5,7 @@ import type {
 } from "../application/ports/authorising.ts";
 import type { RecordsEditor } from "../application/ports/records/records-editor.ts";
 import type { RecordsReader } from "../application/ports/records/records-reader.ts";
+import type { RecordsFolderContent } from "../application/ports/records/records-source-of.ts";
 import type { RecordsSource } from "../application/ports/records/records-source.ts";
 import type { RecordsStoreOf } from "../application/ports/records/records-store.ts";
 import type { ExcludeEntriesEditor } from "../application/ports/settings/exclude-entries-editor.ts";
@@ -27,7 +28,6 @@ import {
   runVersionTwo,
 } from "../application/run/version-two-run.ts";
 import { removeExcludeEntries } from "../application/settings/remove-exclude-entries.ts";
-import type { SymptomCatalogue } from "../domain/language-layer/symptom-catalogue.ts";
 import type { IncreasedTotal } from "../domain/records/answering/check-totals.ts";
 import type { DebtOutcome } from "../domain/records/debt/debt-effects.ts";
 import type { PruneOutcome } from "../domain/records/debt/prune-outcome.ts";
@@ -46,7 +46,7 @@ import {
 } from "../domain/settings/assessment.ts";
 
 export type RecordsSourceFor = (request: {
-  readonly catalogue: SymptomCatalogue;
+  readonly content: RecordsFolderContent;
 }) => Pick<RecordsSource, "read">;
 
 export type RecordedDebt = {
@@ -144,7 +144,7 @@ export const runVersionTwoRecordDebt = async (
   const recorded = recordFailureOf({
     recorded: recordDebt({
       ports: {
-        source: request.recordsSourceFor({ catalogue: content.catalogue }),
+        source: request.recordsSourceFor({ content }),
         store: request.recordsStoreOf({ repoRoot: request.repoRoot }),
         recordsFolder: request.recordsFolder,
         recordsEditor: request.recordsEditor,
@@ -201,7 +201,7 @@ export const runVersionTwoPruneDebt = async (
   const pruned = recordFailureOf({
     recorded: pruneDebt({
       ports: {
-        source: request.recordsSourceFor({ catalogue: run.value.content.catalogue }),
+        source: request.recordsSourceFor({ content: run.value.content }),
         store: request.recordsStoreOf({ repoRoot: request.repoRoot }),
         recordsEditor: request.recordsEditor,
       },
@@ -243,7 +243,7 @@ export const runVersionTwoAuthorise = (
     recorded: authorise({
       ports: {
         content,
-        source: request.recordsSourceFor({ catalogue: content.catalogue }),
+        source: request.recordsSourceFor({ content }),
         store: request.recordsStoreOf({ repoRoot: request.repoRoot }),
         recordsFolder: request.recordsFolder,
         recordsReader: request.recordsReader,

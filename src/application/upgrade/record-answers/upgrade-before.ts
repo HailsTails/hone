@@ -43,7 +43,7 @@ type BeforeInput = Pick<
   | "sources"
   | "readPiece"
   | "selection"
-  | "catalogues"
+  | "versionOne"
   | "loadFailureDetail"
   | "measureVersionOne"
   | "engine"
@@ -127,7 +127,7 @@ const createCheckedProjection = async (
   }
   const names = createVersionOneNames({
     selected: request.ready.selected.selection.selected,
-    catalogues: request.catalogues,
+    versionOne: request.versionOne,
   });
   if (names.outcome === "failed") return names;
   const rules = mapClauseRuleIdsToCheckRules({
@@ -146,14 +146,14 @@ const createCheckedProjection = async (
   };
 };
 
-const namedPassOf = (request: BeforeInput & { readonly ready: Ready }): EnginePass =>
+const createNamedPass = (request: BeforeInput & { readonly ready: Ready }): EnginePass =>
   createNamedVersionOneEnginePass({
     ...request.check,
     measureVersionOne: request.measureVersionOne,
     engine: request.engine,
     selected: request.ready.selected.selection.selected,
     selection: request.selection,
-    catalogues: request.catalogues,
+    versionOne: request.versionOne,
     tree: request.ready.tree,
     sources: request.sources,
     readPiece: request.readPiece,
@@ -200,7 +200,7 @@ const createBeforeEnginePass = ({ request, readReady }: ReadBefore): EnginePass 
     const ready = readReady();
     return ready.outcome === "failed"
       ? Promise.resolve(validationFailed(request.loadFailureDetail({ failure: ready.error })))
-      : namedPassOf({ ...request, ready: ready.value }).findingsFor(given);
+      : createNamedPass({ ...request, ready: ready.value }).findingsFor(given);
   },
 });
 
@@ -210,7 +210,7 @@ const createProofReport = async ({
 }: ReadBefore): Promise<Result<CheckReport, LoadFailure>> => {
   const ready = readReady();
   if (ready.outcome === "failed") return ready;
-  const pass = namedPassOf({ ...request, ready: ready.value });
+  const pass = createNamedPass({ ...request, ready: ready.value });
   const { check } = request;
   const reach = createFoundTreeCheckReach(request);
   const entries = reach.exceptions.read();

@@ -85,7 +85,7 @@ describe("mapSelectionToVersionTwo", () => {
         }),
         clauseSettings: createMemberClauseIndex({ members: [] }),
       }),
-      clauseChecks,
+      versionOne: { clauseChecks },
     });
 
     expect(mapped).toEqual({
@@ -112,7 +112,7 @@ describe("mapSelectionToVersionTwo", () => {
           members: [{ clause: importBoundaries.value, values: { confinedPackages: ["uuid"] } }],
         }),
       }),
-      clauseChecks,
+      versionOne: { clauseChecks },
     });
 
     expect(mapped).toEqual({
@@ -154,7 +154,7 @@ describe("mapSelectionToVersionTwo", () => {
         clauseSettings: createMemberClauseIndex({ members: [] }),
         checkEditions: "pinned",
       },
-      clauseChecks,
+      versionOne: { clauseChecks },
     });
 
     expect(mapped).toEqual({

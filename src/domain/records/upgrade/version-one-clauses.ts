@@ -1,9 +1,30 @@
 import type { Finding } from "../../finding/governance.ts";
-import type { CheckAddress, SymptomAddress } from "../../language-layer/symptom-catalogue.ts";
+import {
+  createHeldCheckContent,
+  createRuleContent,
+  type HeldCheck,
+  mapChecksToHeldChecks,
+  type RuleContent,
+  type SymptomUnheld,
+} from "../../language-layer/rule-content.ts";
+import type {
+  Check,
+  CheckAddress,
+  CheckContent,
+  Symptom,
+  SymptomAddress,
+} from "../../language-layer/symptom-catalogue.ts";
+import type { Result } from "../../result.ts";
 import type { ClauseAddress } from "../../rule-set/clause-address-types.ts";
-import { type ClauseIndex, readClauseEntry } from "../../rule-set/clause-address.ts";
+import {
+  type ClauseIndex,
+  createClauseIndex,
+  readClauseEntries,
+  readClauseEntry,
+} from "../../rule-set/clause-address.ts";
 import type { Remedy } from "../../runner/runner-result-types.ts";
 import type { RuleSetCatalogue } from "../../settings/check-choices.ts";
+import type { ClauseChecks } from "./clause-checks.ts";
 
 export type VersionOneFormSight = { readonly form: string; readonly symptom: SymptomAddress };
 
@@ -20,6 +41,66 @@ export type VersionOneClause = {
 
 export type UpgradeCatalogue = RuleSetCatalogue & {
   readonly versionOneClauses: ClauseIndex<VersionOneClause>;
+};
+
+export type HeldVersionOneContent<Field extends keyof Symptom = keyof Symptom> = {
+  readonly checks: readonly HeldCheck<Field>[];
+  readonly clauseChecks: ClauseChecks<HeldCheck<Field>>;
+};
+
+export type VersionOneContent = {
+  readonly catalogues: readonly UpgradeCatalogue[];
+  readonly clauseChecks: ClauseChecks;
+  readonly held: Result<HeldVersionOneContent, SymptomUnheld>;
+};
+
+const createClauseChecks = <Each extends CheckContent>(request: {
+  readonly versionOneClauses: readonly ClauseIndex<VersionOneClause>[];
+  readonly content: Pick<RuleContent<keyof Symptom, Each>, "check">;
+}): ClauseChecks<Each> =>
+  createClauseIndex({
+    entries: request.versionOneClauses
+      .flatMap((index) => readClauseEntries({ index }))
+      .map(({ clause, checks }): readonly [ClauseAddress, readonly Each[]] => [
+        clause,
+        checks.flatMap((address) => {
+          const check = request.content.check(address);
+          return check.outcome === "ok" ? [check.value] : [];
+        }),
+      ]),
+  });
+
+export const createHeldVersionOneContent = (request: {
+  readonly content: Pick<RuleContent<keyof Symptom, Check>, "symptom" | "catalogue">;
+  readonly versionOneClauses: readonly ClauseIndex<VersionOneClause>[];
+}): Result<HeldVersionOneContent, SymptomUnheld> => {
+  const { content, versionOneClauses } = request;
+  const held = mapChecksToHeldChecks({ content, checks: content.catalogue.checks });
+  return held.outcome === "failed"
+    ? held
+    : {
+        outcome: "ok",
+        value: {
+          checks: held.value,
+          clauseChecks: createClauseChecks({
+            versionOneClauses,
+            content: createHeldCheckContent({ checks: held.value }),
+          }),
+        },
+      };
+};
+
+export const createVersionOneContent = (request: {
+  readonly catalogues: readonly UpgradeCatalogue[];
+}): VersionOneContent => {
+  const { catalogues } = request;
+  const content = createRuleContent({ catalogues });
+  const versionOneClauses = catalogues.map((catalogue) => catalogue.versionOneClauses);
+  return {
+    catalogues,
+    clauseChecks: createClauseChecks({ versionOneClauses, content }),
+    held: createHeldVersionOneContent({ content, versionOneClauses }),
+  };
 };
 
 export type SymptomReading =

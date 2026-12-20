@@ -1,6 +1,7 @@
 import type { UpgradeArguments } from "../application/ports/command/command-arguments.ts";
 import type { RepositoryLocated } from "../application/ports/command/repository-located.ts";
 import { moduleExtensionOf } from "../application/ports/host/module-extension.ts";
+import type { RecordsFolderContent } from "../application/ports/records/records-source-of.ts";
 import type { CheckReportPointers } from "../application/ports/upgrade/proof-runs.ts";
 import type { UpgradeCarriedOver } from "../application/ports/upgrade/upgrade-carried-over.ts";
 import type { MeasureVersionOneProjection } from "../application/ports/upgrade/version-one-measurement.ts";
@@ -12,7 +13,6 @@ import {
   type LayersListUpgrade,
   runLayersListUpgrade,
 } from "../application/upgrade/settings-format/layers-list-upgrade.ts";
-import type { SymptomCatalogue } from "../domain/language-layer/symptom-catalogue.ts";
 import type { AbsolutePath } from "../domain/repository/absolute-path-types.ts";
 import { isRepoPath } from "../domain/repository/repo-path.ts";
 import type { Result } from "../domain/result.ts";
@@ -97,7 +97,7 @@ export const createFoundTreeReach = (request: Placed & FoundTreeChanges): FoundT
     loadFailureDetail: ports.loadFailureDetail,
     command: ports,
   });
-  const createRecordsSource = ({ catalogue }: { readonly catalogue: SymptomCatalogue }) =>
+  const createRecordsSource = ({ content }: { readonly content: RecordsFolderContent }) =>
     found.recordsSourceOf({
       fileText: ports.fileText,
       git: ports.git,
@@ -106,7 +106,7 @@ export const createFoundTreeReach = (request: Placed & FoundTreeChanges): FoundT
       path: ports.path,
       repoRoot: located.repoRoot,
       installRoot: located.installRoot,
-      catalogue,
+      content,
     });
   return {
     stages: {

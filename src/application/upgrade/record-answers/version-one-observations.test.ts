@@ -2,7 +2,10 @@ import { assert, describe, expect, it } from "vitest";
 
 import type { CheckAddressText } from "../../../domain/language-layer/check-address-text.ts";
 import type { Check } from "../../../domain/language-layer/symptom-catalogue.ts";
-import type { UpgradeCatalogue } from "../../../domain/records/upgrade/version-one-clauses.ts";
+import {
+  createVersionOneContent,
+  type UpgradeCatalogue,
+} from "../../../domain/records/upgrade/version-one-clauses.ts";
 import { createRepoPath } from "../../../domain/repository/repo-path.ts";
 import type { ClauseAddress } from "../../../domain/rule-set/clause-address-types.ts";
 import {
@@ -197,7 +200,10 @@ describe("createVersionOneNames", () => {
     const upgradeCatalogue = createNamingCatalogue({ testBody: testBody.value });
     const expected = createNames({ testBody: testBody.value });
 
-    const names = createVersionOneNames({ selected, catalogues: [upgradeCatalogue] });
+    const names = createVersionOneNames({
+      selected,
+      versionOne: createVersionOneContent({ catalogues: [upgradeCatalogue] }),
+    });
 
     expect(names).toEqual({ outcome: "ok", value: expected });
   });
@@ -209,7 +215,10 @@ describe("createVersionOneNames", () => {
     const selected = [{ address: loops, mechanism: WALKER, exceptions: "allowed" as const }];
     const upgradeCatalogue = createNamingCatalogue({ testBody });
 
-    const names = createVersionOneNames({ selected, catalogues: [upgradeCatalogue] });
+    const names = createVersionOneNames({
+      selected,
+      versionOne: createVersionOneContent({ catalogues: [upgradeCatalogue] }),
+    });
 
     expect(names).toEqual({
       outcome: "failed",
@@ -267,7 +276,7 @@ describe("createVersionOneNames", () => {
 
       const names = createVersionOneNames({
         selected: clauses,
-        catalogues: [catalogue],
+        versionOne: createVersionOneContent({ catalogues: [catalogue] }),
       });
 
       expect(names).toEqual({
@@ -296,7 +305,10 @@ describe("createVersionOneNames", () => {
       }),
     };
 
-    const names = createVersionOneNames({ selected, catalogues: [catalogue] });
+    const names = createVersionOneNames({
+      selected,
+      versionOne: createVersionOneContent({ catalogues: [catalogue] }),
+    });
 
     expect(names).toEqual({
       outcome: "failed",
