@@ -1,3 +1,4 @@
+import { createHeldRules } from "../../../protocol/namespace-plugin/namespace-rules.ts";
 import type { LoadedEslintPlugin } from "./eslint-plugin-schema.ts";
 import type { NamespaceRule } from "./namespace-sources.ts";
 
@@ -9,11 +10,10 @@ export const mergeNamespacePlugins = (request: {
   return only !== undefined && others.length === 0
     ? only
     : {
-        rules: Object.fromEntries(
-          request.rules.flatMap(({ rule, source }) => {
-            const selected = request.plugins[source]?.rules[rule];
-            return selected === undefined ? [] : [[rule, selected]];
-          }),
-        ),
+        rules: createHeldRules({
+          selected: Object.fromEntries(
+            request.rules.map(({ rule, source }) => [rule, request.plugins[source]?.rules[rule]]),
+          ),
+        }),
       };
 };
