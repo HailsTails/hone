@@ -22,7 +22,7 @@ export type ConsumerResolution = "bundler" | "nodenext";
 export type ConsumerForm = "typescript" | "checked-javascript";
 
 export type ConsumerProgram = ConsumerContents & {
-  readonly entry: string;
+  readonly entries: readonly string[];
   readonly resolution: ConsumerResolution;
   readonly form: ConsumerForm;
 };
