@@ -53,11 +53,6 @@
     },
     {
       "answers": "part-of-a-value-asserted#test-body",
-      "file": "delivery/packaging/version-two-plugin-modules.test.ts",
-      "findings": 2
-    },
-    {
-      "answers": "part-of-a-value-asserted#test-body",
       "file": "delivery/release/release-pull-request.test.ts",
       "findings": 15
     },
