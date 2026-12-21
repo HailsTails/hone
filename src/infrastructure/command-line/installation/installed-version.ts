@@ -5,7 +5,7 @@ import type { PathPort } from "../../../application/ports/host/path-port.ts";
 import type { LoadFailure } from "../../../domain/report/load-failure.ts";
 import type { Result } from "../../../domain/result.ts";
 import { parsedJson } from "../../content-files/parsed-json.ts";
-import { mapEntryToInstallRoot } from "./install-root.ts";
+import { mapEntryToInstallRoot } from "../../node/modules/install-root.ts";
 import { UNLINKED } from "./package-link.ts";
 import { shownFailureOf } from "./shown-path.ts";
 

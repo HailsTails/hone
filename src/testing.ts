@@ -5,12 +5,12 @@ import type {
   CreateRepoPath,
 } from "./application/conformance/conformance-testing-types.ts";
 import { moduleExtensionOf } from "./application/ports/host/module-extension.ts";
-import { mapEntryToInstallRoot } from "./infrastructure/command-line/installation/install-root.ts";
 import { createNamedCheckExamplesRepository } from "./infrastructure/content-files/rule-sets/named-check-examples.ts";
 import { namedCheckConformance } from "./infrastructure/engines/protocol/conformance.ts";
 import { createRunnerLoader } from "./infrastructure/engines/protocol/engine-run/engine-run.ts";
 import { runnerModuleAt } from "./infrastructure/engines/protocol/runner-module/runner-module-at.ts";
 import { createDefaultFileTextPort } from "./infrastructure/node/file-system/file-text-port.ts";
+import { mapEntryToInstallRoot } from "./infrastructure/node/modules/install-root.ts";
 import { createDefaultModuleLoaderPort } from "./infrastructure/node/modules/module-loader-port.ts";
 import { createDefaultPathPort } from "./infrastructure/node/path-port.ts";
 import { loadFailureDetail } from "./infrastructure/printed-report/load-failures/load-failure-text.ts";

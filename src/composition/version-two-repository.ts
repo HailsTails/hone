@@ -7,8 +7,8 @@ import type { LoadFailure } from "../domain/report/load-failure.ts";
 import type { AbsolutePath } from "../domain/repository/absolute-path-types.ts";
 import type { Result } from "../domain/result.ts";
 import { argumentsInvalid } from "../infrastructure/command-line/arguments/argument-problem.ts";
-import { mapEntryToInstallRoot } from "../infrastructure/command-line/installation/install-root.ts";
 import type { InstallEntry } from "../infrastructure/node/modules/install-layout.ts";
+import { mapEntryToInstallRoot } from "../infrastructure/node/modules/install-root.ts";
 import type { ToolPorts } from "./tool-ports.ts";
 import type { VersionTwoLocations, VersionTwoPorts } from "./version-two-stages.ts";
 
