@@ -1589,6 +1589,35 @@ describe("readRecords", () => {
       error: [{ kind: "unknown-rule-set", file, ruleSet: "acme" }],
     });
   });
+
+  it("reads Hone's own records file though the catalogue holds no symptom of Hone's", () => {
+    const paths = everyOk({
+      entries: [RECORDS_FOLDER, "hone-records/debt/claimed-type.json"] as const,
+      resolve: createRepoPath,
+    });
+    assert(paths.outcome === "ok");
+    const [recordsFolder, file] = paths.value;
+    const content = createRuleContent({ catalogues: [] });
+
+    const records = readRecords({
+      documents: [{ file, document: { version: 2, records: [] } }],
+      symptoms: [],
+      content,
+      recordsFolder,
+      namedBans: [],
+      base: UNMEASURED,
+    });
+
+    expect(records).toEqual({
+      outcome: "ok",
+      value: {
+        records: [],
+        refused: [],
+        notes: [],
+        base: { measured: "no", base: { state: "not-given" } },
+      },
+    });
+  });
 });
 
 describe("createRecordsReader", () => {

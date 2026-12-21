@@ -7,10 +7,11 @@ import {
   createRuleSetFacts,
   createTeamRuleSet,
   mapOwnerToRuleSet,
+  mapRecordsSegmentsToRuleSet,
 } from "./rule-set-facts.ts";
 
 describe("createRuleSetFacts", () => {
-  it("gives Hone's own rule set no prefix, the records root, the install root and built-in checks", () => {
+  it("gives Hone's own rule set no prefix, the records root, the install root and built-in checks, always read", () => {
     const ruleSet = "hone";
 
     const facts = createRuleSetFacts({ ruleSet });
@@ -23,10 +24,11 @@ describe("createRuleSetFacts", () => {
       filesRoot: "install-root",
       sharedRecordKinds: "gives",
       checks: "built-in",
+      read: "always",
     });
   });
 
-  it("gives a team's rule set its name as prefix and records folder, its declared location and its pieces", () => {
+  it("gives a team's rule set its name as prefix and records folder, its declared location and its pieces, read with its checks", () => {
     const name = createRuleSetName("acme");
     assert(name.outcome === "ok");
     const ruleSet = { name: name.value };
@@ -41,8 +43,35 @@ describe("createRuleSetFacts", () => {
       filesRoot: "declared-location",
       sharedRecordKinds: "receives",
       checks: "pieces",
+      read: "with-its-checks",
     });
   });
+});
+
+describe("mapRecordsSegmentsToRuleSet", () => {
+  it("reads back the rule set whose records segments it is handed", () => {
+    const name = createRuleSetName("acme");
+    assert(name.outcome === "ok");
+    const team = { name: name.value };
+    const { recordsSegments: toolSegments } = createRuleSetFacts({ ruleSet: "hone" });
+    const { recordsSegments: teamSegments } = createRuleSetFacts({ ruleSet: team });
+
+    const readBack = {
+      tool: mapRecordsSegmentsToRuleSet({ segments: toolSegments }),
+      team: mapRecordsSegmentsToRuleSet({ segments: teamSegments }),
+    };
+
+    expect(readBack).toEqual({ tool: "hone", team: { name: "acme" } });
+  });
+
+  it.each([[["hone"]], [["Acme"]], [["acme", "ui"]]])(
+    "reads no rule set from segments %j that no rule set's records sit under",
+    (segments) => {
+      const ruleSet = mapRecordsSegmentsToRuleSet({ segments });
+
+      expect(ruleSet).toBeUndefined();
+    },
+  );
 });
 
 describe("createTeamRuleSet", () => {
