@@ -116,7 +116,7 @@ const readSymptomCatalogue = (
     ruleSet: request.ruleSet,
     beside,
     inheritedRecordKinds: request.inheritedRecordKinds,
-  }).read({});
+  }).read();
   return holding.outcome === "failed"
     ? holding
     : refusedWhenVersionOne({ ...request, itemRoot: root.data, holding: holding.value });

@@ -20,7 +20,7 @@ import { disableInspection } from "./oxlint-directives.ts";
 
 const path = createDefaultPathPort({});
 const directories = createDefaultDirectoryPort({});
-const tree = createDefaultDirectoryTreePort({});
+const tree = createDefaultDirectoryTreePort();
 const text = createDefaultFileTextPort({});
 const CONFIGURATION = ".oxlintrc.json";
 const CATEGORIES = { correctness: "off" };

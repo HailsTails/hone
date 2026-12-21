@@ -37,7 +37,7 @@ const fileText = createDefaultFileTextPort({});
 
 const directory = createDefaultDirectoryPort({});
 
-const directoryTree = createDefaultDirectoryTreePort({});
+const directoryTree = createDefaultDirectoryTreePort();
 
 const INSTALL_ROOT = absolutePathSchema.parse(
   path.join({ segments: [import.meta.dirname, "..", ".."] }),

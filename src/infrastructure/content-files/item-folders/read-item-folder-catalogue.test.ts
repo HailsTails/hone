@@ -274,7 +274,7 @@ describe("createItemFolderCatalogueRepository", () => {
       root: root.value,
     });
 
-    const holding = createItemFolderCatalogueRepository(assembly.request).read({});
+    const holding = createItemFolderCatalogueRepository(assembly.request).read();
 
     expect(holding).toEqual({
       outcome: "ok",
@@ -295,7 +295,7 @@ describe("createItemFolderCatalogueRepository", () => {
       root: root.value,
     });
 
-    createItemFolderCatalogueRepository(assembly.request).read({});
+    createItemFolderCatalogueRepository(assembly.request).read();
 
     expect(assembly.fileText.read).toHaveBeenNthCalledWith(1, {
       path: "/content/cases/does-one-job.md",
@@ -332,7 +332,7 @@ describe("createItemFolderCatalogueRepository", () => {
       path: PATH,
       root: root.value,
       beside: NOTHING_BESIDE,
-    }).read({});
+    }).read();
 
     expect(holding).toEqual({
       outcome: "ok",
@@ -360,7 +360,7 @@ describe("createItemFolderCatalogueRepository", () => {
       path: PATH,
       root: root.value,
       beside: NOTHING_BESIDE,
-    }).read({});
+    }).read();
 
     expect(holding).toEqual({
       outcome: "failed",
@@ -390,7 +390,7 @@ describe("createItemFolderCatalogueRepository", () => {
       path: PATH,
       root: root.value,
       beside: NOTHING_BESIDE,
-    }).read({});
+    }).read();
 
     expect(holding).toEqual({
       outcome: "failed",
@@ -429,7 +429,7 @@ describe("createItemFolderCatalogueRepository", () => {
       path: PATH,
       root: root.value,
       beside: NOTHING_BESIDE,
-    }).read({});
+    }).read();
 
     expect(holding).toEqual({
       outcome: "failed",
@@ -469,7 +469,7 @@ describe("createItemFolderCatalogueRepository", () => {
       path: PATH,
       root: root.value,
       beside: NOTHING_BESIDE,
-    }).read({});
+    }).read();
 
     expect(holding).toEqual({
       outcome: "failed",
@@ -503,7 +503,7 @@ describe("createItemFolderCatalogueRepository", () => {
       path: PATH,
       root: root.value,
       beside: NOTHING_BESIDE,
-    }).read({});
+    }).read();
 
     expect(holding).toEqual({
       outcome: "failed",
@@ -547,7 +547,7 @@ describe("createItemFolderCatalogueRepository", () => {
       path: PATH,
       root: root.value,
       beside: NOTHING_BESIDE,
-    }).read({});
+    }).read();
 
     expect(holding).toEqual({
       outcome: "failed",
@@ -595,7 +595,7 @@ describe("createItemFolderCatalogueRepository", () => {
       path: PATH,
       root: root.value,
       beside: NOTHING_BESIDE,
-    }).read({});
+    }).read();
 
     expect(holding).toEqual({
       outcome: "failed",
@@ -637,7 +637,7 @@ describe("createItemFolderCatalogueRepository", () => {
       path: PATH,
       root: root.value,
       beside: NOTHING_BESIDE,
-    }).read({});
+    }).read();
 
     expect(holding).toEqual({
       outcome: "failed",

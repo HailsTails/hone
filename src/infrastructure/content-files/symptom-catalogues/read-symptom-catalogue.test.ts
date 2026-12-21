@@ -354,7 +354,7 @@ describe("createSymptomCatalogueRepository", () => {
       ruleSet: "hone",
       installRoot: installRoot.value,
       inheritedRecordKinds: [],
-    }).read({});
+    }).read();
 
     expect(held).toEqual({
       outcome: "ok",
@@ -396,7 +396,7 @@ describe("createSymptomCatalogueRepository", () => {
       ruleSet: "hone",
       installRoot: installRoot.value,
       inheritedRecordKinds: [],
-    }).read({});
+    }).read();
 
     expect(fileText.read).toHaveBeenNthCalledWith(1, {
       path: "/install/src/infrastructure/disciplines-file/version-one-names.json",
@@ -421,7 +421,7 @@ describe("createSymptomCatalogueRepository", () => {
       ruleSet: "hone",
       installRoot: installRoot.value,
       inheritedRecordKinds: [],
-    }).read({});
+    }).read();
 
     expect(held).toEqual({
       outcome: "ok",
@@ -463,7 +463,7 @@ describe("createSymptomCatalogueRepository", () => {
       ruleSet: "hone",
       installRoot: installRoot.value,
       inheritedRecordKinds: [],
-    }).read({});
+    }).read();
 
     expect(fileText.read).toHaveBeenLastCalledWith({
       path: "/install/src/infrastructure/engines/walker/rebinding/test-body/piece.json",
@@ -578,7 +578,7 @@ const readTeamCatalogue = (request: {
     path: PATH,
     ruleSet: request.team,
     inheritedRecordKinds: [AUTHORISED_LOCATION, DEBT],
-  }).read({});
+  }).read();
 
 describe("createSymptomCatalogueRepository over a team's rule set", () => {
   it("reads a symptom kept under a language folder other than typescript as the team's, naming its page by where it sits, with the record kinds it inherits as its own", () => {
