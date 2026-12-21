@@ -64,7 +64,7 @@ export const readRepositoryImports = async (request: {
     : readSourceImports({
         repoRoot: request.repoRoot,
         directory: createDefaultDirectoryPort({}),
-        directoryTree: createDefaultDirectoryTreePort({}),
+        directoryTree: createDefaultDirectoryTreePort(),
         fileText: createDefaultFileTextPort({}),
         path: createDefaultPathPort({}),
         readModuleImports: createModuleImportsReader({ parse: parse.value }),

@@ -30,7 +30,7 @@ const git = createDefaultGitExecutionPort({});
 
 const directory = createDefaultDirectoryPort({});
 
-const directories = createDefaultDirectoryTreePort({});
+const directories = createDefaultDirectoryTreePort();
 
 const port = createDefaultGitPort();
 

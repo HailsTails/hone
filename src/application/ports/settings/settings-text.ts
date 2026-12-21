@@ -7,6 +7,6 @@ export type SettingsTextFailure = Extract<
 >;
 
 export type SettingsText = {
-  readonly read: (request: Record<string, never>) => Result<string, SettingsTextFailure>;
+  readonly read: () => Result<string, SettingsTextFailure>;
   readonly write: (request: { readonly text: string }) => Result<void, SettingsTextFailure>;
 };
