@@ -1,26 +1,24 @@
 import type { Finding, GovernedRun } from "../../../domain/finding/governance.ts";
-import {
-  createRuleContent,
-  mapCheckToEngineBinding,
-} from "../../../domain/language-layer/rule-content.ts";
+import { mapCheckToEngineBinding } from "../../../domain/language-layer/rule-content.ts";
 import type { Check } from "../../../domain/language-layer/symptom-catalogue.ts";
 import type { ExceptionRecord } from "../../../domain/records/discipline-exceptions/exception-record.ts";
 import type { GovernanceResult } from "../../../domain/records/discipline-exceptions/governance.ts";
 import {
-  type ClauseChecks,
-  createClauseChecks,
   mapAddressToNamedCheck,
   mapClauseToChecks,
 } from "../../../domain/records/upgrade/clause-checks.ts";
 import {
   mapFindingToSymptomReading,
-  type UpgradeCatalogue,
+  type VersionOneContent,
 } from "../../../domain/records/upgrade/version-one-clauses.ts";
 import type { Result } from "../../../domain/result.ts";
 import type { ClauseAddress } from "../../../domain/rule-set/clause-address-types.ts";
-import { clauseAddressText, sameClauseAddress } from "../../../domain/rule-set/clause-address.ts";
+import {
+  clauseAddressText,
+  compareClauseAddresses,
+} from "../../../domain/rule-set/clause-address.ts";
 import type { EngineId } from "../../../domain/rule-set/identifier-types.ts";
-import { sameRuleSet } from "../../../domain/settings/check-choices.ts";
+import { compareRuleSets } from "../../../domain/rule-set/rule-set-facts.ts";
 import type {
   AuthorisedLocationRecord,
   CarveOutAnswered,
@@ -34,13 +32,10 @@ export type RecordAnswersRequest = {
   readonly records: readonly ExceptionRecord[];
   readonly governed: GovernanceResult;
   readonly runs: readonly GovernedRun[];
-  readonly catalogues: readonly UpgradeCatalogue[];
+  readonly versionOne: Catalogued;
 };
 
-type Catalogued = {
-  readonly catalogues: readonly UpgradeCatalogue[];
-  readonly clauseChecks: ClauseChecks;
-};
+type Catalogued = Pick<VersionOneContent, "catalogues" | "clauseChecks">;
 
 const attributionFailureOf = (request: { readonly finding: Finding }): OracleFailure => ({
   kind: "finding-not-attributable",
@@ -50,15 +45,17 @@ const attributionFailureOf = (request: { readonly finding: Finding }): OracleFai
 });
 
 const mapClauseToMeasuredChecks = (request: {
-  readonly clauseChecks: ClauseChecks;
+  readonly versionOne: Pick<VersionOneContent, "clauseChecks">;
   readonly clause: ClauseAddress;
   readonly address: string | undefined;
   readonly mechanism: EngineId;
 }): readonly Check[] => {
-  const named = mapAddressToNamedCheck(request);
+  const { clauseChecks } = request.versionOne;
+  const { clause } = request;
+  const named = mapAddressToNamedCheck({ clauseChecks, clause, address: request.address });
   const checks =
     named.named === "unnamed"
-      ? mapClauseToChecks(request)
+      ? mapClauseToChecks({ clauseChecks, clause })
       : named.named === "check"
         ? [named.check]
         : [];
@@ -67,18 +64,16 @@ const mapClauseToMeasuredChecks = (request: {
   );
 };
 
-const mapFindingToChecks = (request: {
-  readonly finding: Finding;
-  readonly catalogues: readonly UpgradeCatalogue[];
-  readonly clauseChecks: ClauseChecks;
-}): readonly Check[] => {
-  const { finding, catalogues } = request;
-  const held = catalogues.find(
-    ({ ruleSet }) => sameRuleSet({ left: ruleSet, right: finding.clause.ruleSet }) === "same",
+const mapFindingToChecks = (
+  request: Pick<RecordAnswersRequest, "versionOne"> & { readonly finding: Finding },
+): readonly Check[] => {
+  const { finding } = request;
+  const held = request.versionOne.catalogues.find(
+    ({ ruleSet }) => compareRuleSets({ left: ruleSet, right: finding.clause.ruleSet }) === "same",
   );
   if (held === undefined) return [];
   const measured = mapClauseToMeasuredChecks({
-    clauseChecks: request.clauseChecks,
+    versionOne: request.versionOne,
     clause: finding.clause,
     address: finding.check,
     mechanism: finding.mechanism,
@@ -90,12 +85,12 @@ const mapFindingToChecks = (request: {
   return matches.length === 1 ? matches : [];
 };
 
-const checksOfFindings = (
-  request: Catalogued & { readonly findings: readonly Finding[] },
+const mapFindingsToChecks = (
+  request: Pick<RecordAnswersRequest, "versionOne"> & { readonly findings: readonly Finding[] },
 ): Result<readonly Check[], OracleFailure> => {
   const sited = request.findings.map((finding) => ({
     finding,
-    checks: mapFindingToChecks({ ...request, finding }),
+    checks: mapFindingToChecks({ versionOne: request.versionOne, finding }),
   }));
   const unsited = sited.find(({ checks }) => checks.length === 0);
   return unsited === undefined
@@ -110,7 +105,7 @@ const doublyHeldFailureOf = (request: {
   request.governed.doublyHeld.some(
     (pair) =>
       pair.file === request.record.file &&
-      sameClauseAddress({ left: pair.clause, right: request.record.clause }) === "same",
+      compareClauseAddresses({ left: pair.clause, right: request.record.clause }) === "same",
   )
     ? {
         kind: "record-doubly-held",
@@ -127,10 +122,10 @@ const findingsExemptedBy = (request: {
     .filter((exempted) => exempted.by.includes(request.record))
     .map((exempted) => exempted.finding);
 
-const checksOfHeldSuppressions = (request: {
+const mapSuppressionsToChecks = (request: {
   readonly record: FileCarveOutRecord;
   readonly runs: readonly GovernedRun[];
-  readonly clauseChecks: ClauseChecks;
+  readonly versionOne: Pick<VersionOneContent, "clauseChecks">;
 }): readonly Check[] => {
   const { record, runs } = request;
   return runs
@@ -143,11 +138,11 @@ const checksOfHeldSuppressions = (request: {
             exception.kind !== "command-line-option" &&
             run.coverableKinds.includes(exception.kind) &&
             exception.file === record.file &&
-            sameClauseAddress({ left: exception.clause, right: record.clause }) === "same",
+            compareClauseAddresses({ left: exception.clause, right: record.clause }) === "same",
         )
         .flatMap((exception) =>
           mapClauseToMeasuredChecks({
-            clauseChecks: request.clauseChecks,
+            versionOne: request.versionOne,
             clause: exception.clause,
             address: exception.check,
             mechanism: run.mechanism,
@@ -156,8 +151,8 @@ const checksOfHeldSuppressions = (request: {
     );
 };
 
-const carveOutAnsweredOf = (
-  request: Catalogued & {
+const mapCarveOutToAnswered = (
+  request: Pick<RecordAnswersRequest, "versionOne"> & {
     readonly record: FileCarveOutRecord;
     readonly governed: GovernanceResult;
     readonly runs: readonly GovernedRun[];
@@ -170,7 +165,7 @@ const carveOutAnsweredOf = (
   }
   const credited = findingsExemptedBy({ record, governed });
   if (credited.length > 0) {
-    const checks = checksOfFindings({ ...request, findings: credited });
+    const checks = mapFindingsToChecks({ ...request, findings: credited });
     return checks.outcome === "failed"
       ? checks
       : {
@@ -191,14 +186,14 @@ const carveOutAnsweredOf = (
         ? { credit: "nothing" }
         : {
             credit: "suppression-only",
-            checks: checksOfHeldSuppressions(request),
+            checks: mapSuppressionsToChecks(request),
           },
     },
   };
 };
 
-const locationAnsweredOf = (
-  request: Catalogued & {
+const mapLocationToAnswered = (
+  request: Pick<RecordAnswersRequest, "versionOne"> & {
     readonly record: AuthorisedLocationRecord;
     readonly governed: GovernanceResult;
   },
@@ -211,7 +206,7 @@ const locationAnsweredOf = (
       value: { kind: "authorised-location", record, answer: { reach: "whole-clause" } },
     };
   }
-  const checks = checksOfFindings({ ...request, findings: credited });
+  const checks = mapFindingsToChecks({ ...request, findings: credited });
   return checks.outcome === "failed"
     ? checks
     : {
@@ -224,8 +219,8 @@ const locationAnsweredOf = (
       };
 };
 
-const answeredOf = (
-  request: Catalogued & {
+const mapRecordToAnswered = (
+  request: Pick<RecordAnswersRequest, "versionOne"> & {
     readonly record: ExceptionRecord;
     readonly governed: GovernanceResult;
     readonly runs: readonly GovernedRun[];
@@ -234,9 +229,9 @@ const answeredOf = (
   const { record } = request;
   switch (record.kind) {
     case "file-carve-out":
-      return [carveOutAnsweredOf({ ...request, record })];
+      return [mapCarveOutToAnswered({ ...request, record })];
     case "authorised-location":
-      return [locationAnsweredOf({ ...request, record })];
+      return [mapLocationToAnswered({ ...request, record })];
     case "clause-wide-carve-out":
       return [];
   }
@@ -245,17 +240,12 @@ const answeredOf = (
 export const createRecordAnswers = (
   request: RecordAnswersRequest,
 ): Result<readonly RecordAnswered[], OracleFailure> => {
-  const clauseChecks = createClauseChecks({
-    clauses: request.catalogues.flatMap(({ versionOneClauses }) => versionOneClauses),
-    content: createRuleContent({ catalogues: request.catalogues }),
-  });
   const answered = request.records.flatMap((record) =>
-    answeredOf({
+    mapRecordToAnswered({
       record,
       governed: request.governed,
       runs: request.runs,
-      catalogues: request.catalogues,
-      clauseChecks,
+      versionOne: request.versionOne,
     }),
   );
   const failed = answered.find((each) => each.outcome === "failed");

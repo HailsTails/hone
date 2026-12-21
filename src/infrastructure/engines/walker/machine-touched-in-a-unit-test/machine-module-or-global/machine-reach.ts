@@ -3,13 +3,16 @@ import type { Result } from "../../../../../domain/result.ts";
 import type { CheckBinding } from "../../../../../domain/runner/check-binding.ts";
 import type { PieceFailure } from "../../../../../domain/runner/piece-failure-types.ts";
 import { mapNodeToModuleMock } from "../../runner/pieces/module-mock-call.ts";
+import {
+  mapSpecifierToBareNodeName,
+  readUnboundRequireSpecifier,
+} from "../../runner/pieces/node-built-in-import.ts";
 import { stringListCheckSettings } from "../../runner/pieces/piece-check-settings.ts";
 import { sourceValueLookupOf } from "../../runner/pieces/source-bindings.ts";
 import { joinSnippetLines } from "../../runner/pieces/source-snippet.ts";
 import type { PieceHit, WalkerPiece } from "../../runner/pieces/walker-piece.ts";
 import type { SyntaxApi, SyntaxNode } from "../../runner/toolchain/typescript-parse.ts";
 
-const NODE_SCHEME = "node:";
 const MACHINE_BUILT_INS: ReadonlySet<string> = new Set([
   "fs",
   "fs/promises",
@@ -25,7 +28,7 @@ const MACHINE_BUILT_INS: ReadonlySet<string> = new Set([
   "dns/promises",
   "os",
 ]);
-const MACHINE_SCHEME_ONLY_BUILT_INS: ReadonlySet<string> = new Set(["sqlite"]);
+const MACHINE_SCHEME_ONLY_BUILT_INS: ReadonlySet<string> = new Set(["node:sqlite"]);
 const MACHINE_GLOBALS: ReadonlySet<string> = new Set([
   "fetch",
   "WebSocket",
@@ -73,14 +76,11 @@ const mapNodeToLoadedSpecifier = (request: SiteRequest): SyntaxNode | undefined 
       ? node.moduleReference.expression
       : undefined;
   if (!syntaxApi.isCallExpression(node)) return undefined;
-  const callee = node.expression;
-  const loads =
-    (callee.kind === syntaxApi.SyntaxKind.ImportKeyword &&
-      mapNodeToModuleMock({ syntaxApi, node: node.parent, receiver: "vi" }) === undefined) ||
-    (syntaxApi.isIdentifier(callee) &&
-      callee.text === "require" &&
-      readDeclarations(callee).length === 0);
-  return loads ? node.arguments[0] : undefined;
+  if (node.expression.kind === syntaxApi.SyntaxKind.ImportKeyword)
+    return mapNodeToModuleMock({ syntaxApi, node: node.parent, receiver: "vi" }) === undefined
+      ? node.arguments[0]
+      : undefined;
+  return readUnboundRequireSpecifier({ syntaxApi, call: node, declarationsOf: readDeclarations });
 };
 
 const mapNodeToGlobalName = (request: SiteRequest): string | undefined => {
@@ -111,18 +111,14 @@ const mapNodeToMachineSite = (request: SiteRequest): MachineSite | undefined => 
   return name === undefined ? undefined : { kind: "global", name, node: request.node };
 };
 
-const mapSpecifierToModuleName = (specifier: string): string =>
-  specifier.startsWith(NODE_SCHEME) ? specifier.slice(NODE_SCHEME.length) : specifier;
+const mapSpecifierToMockIdentity = (specifier: string): string =>
+  MACHINE_SCHEME_ONLY_BUILT_INS.has(specifier) ? specifier : mapSpecifierToBareNodeName(specifier);
 
-const mapSpecifierToBuiltInReach = (
-  specifier: string,
-): "reaches-machine" | "reaches-no-machine" => {
-  const reaches = specifier.startsWith(NODE_SCHEME)
-    ? MACHINE_BUILT_INS.has(mapSpecifierToModuleName(specifier)) ||
-      MACHINE_SCHEME_ONLY_BUILT_INS.has(mapSpecifierToModuleName(specifier))
-    : MACHINE_BUILT_INS.has(specifier);
-  return reaches ? "reaches-machine" : "reaches-no-machine";
-};
+const mapSpecifierToBuiltInReach = (specifier: string): "reaches-machine" | "reaches-no-machine" =>
+  MACHINE_BUILT_INS.has(mapSpecifierToBareNodeName(specifier)) ||
+  MACHINE_SCHEME_ONLY_BUILT_INS.has(specifier)
+    ? "reaches-machine"
+    : "reaches-no-machine";
 
 const mapSiteToReachingChecks = (request: {
   readonly site: MachineSite;
@@ -132,7 +128,7 @@ const mapSiteToReachingChecks = (request: {
 }): readonly MachineCheck[] => {
   const { site } = request;
   if (site.kind === "global") return request.stubbed.has(site.name) ? [] : request.checks;
-  if (request.mocked.has(mapSpecifierToModuleName(site.specifier))) return [];
+  if (request.mocked.has(mapSpecifierToMockIdentity(site.specifier))) return [];
   if (mapSpecifierToBuiltInReach(site.specifier) === "reaches-machine") return request.checks;
   return request.checks.filter(({ packages }) =>
     packages.some(
@@ -161,7 +157,7 @@ const mapNodeToMockedModuleName = (request: {
   if (target === undefined) return undefined;
   const specifier = mapMockTargetToSpecifier({ syntaxApi: request.syntaxApi, target });
   return specifier !== undefined && request.syntaxApi.isStringLiteralLike(specifier)
-    ? mapSpecifierToModuleName(specifier.text)
+    ? mapSpecifierToMockIdentity(specifier.text)
     : undefined;
 };
 

@@ -1,6 +1,6 @@
 import {
   type CheckAddressText,
-  checkAddressOfNames,
+  mapCheckNamesToAddressText,
   type CheckNames,
 } from "../../../domain/language-layer/check-address-text.ts";
 import type { RepoPath } from "../../../domain/repository/repo-path-types.ts";
@@ -125,7 +125,7 @@ const takenChecksOf = (request: {
   readonly toolChecks: readonly CheckAddressText[];
 }): readonly TeamNameMissing[] =>
   namedClausesOf(request).flatMap(({ clause, check }): readonly TeamNameMissing[] =>
-    request.toolChecks.includes(checkAddressOfNames(check))
+    request.toolChecks.includes(mapCheckNamesToAddressText(check))
       ? [{ missing: "own-check-name", clause, check, namesFile: request.layout.namesFile }]
       : [],
   );
@@ -216,7 +216,7 @@ const createNamesText = (request: { readonly clauses: readonly NamedClause[] }):
     clauses: request.clauses.map(({ clause, check, anchor }) => ({
       clause: clauseAddressText({ address: clause }),
       sight: { kind: "one-symptom", symptom: check.symptom },
-      checks: [checkAddressOfNames(check)],
+      checks: [mapCheckNamesToAddressText(check)],
       anchor,
     })),
     recordKinds: {},

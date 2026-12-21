@@ -1,6 +1,6 @@
 import {
-  checkAddressTextOf,
-  checkNamesOf,
+  mapCheckToAddressText,
+  mapTextToCheckNames,
 } from "../../../domain/language-layer/check-address-text.ts";
 import { createRuleContent } from "../../../domain/language-layer/rule-content.ts";
 import type { Check, SymptomCatalogue } from "../../../domain/language-layer/symptom-catalogue.ts";
@@ -10,6 +10,7 @@ import type { Result } from "../../../domain/result.ts";
 import type { ClauseAddress } from "../../../domain/rule-set/clause-address-types.ts";
 import { TOOL_RULE_SET } from "../../../domain/rule-set/clause-address.ts";
 import type { ClauseEditions } from "../../../domain/rule-set/edition-types.ts";
+import { compareRuleSets } from "../../../domain/rule-set/rule-set-facts.ts";
 import type { ClauseExceptions } from "../../../domain/rule-set/rule-set-types.ts";
 import { bindCheck } from "../../../domain/runner/check-binding.ts";
 import type { CheckBinding } from "../../../domain/runner/check-binding.ts";
@@ -23,7 +24,6 @@ import {
   createNamedCheckChoices,
   type NamedCheckChoices,
   type RuleSetCatalogue,
-  sameRuleSet,
 } from "../../../domain/settings/check-choices.ts";
 import { settledCheckSettings } from "../../../domain/settings/clause-settings/check-settings.ts";
 import { mapConventionReadersToSettingsOutcome } from "../../../domain/settings/convention-readers.ts";
@@ -60,8 +60,9 @@ const ruleSetsListed = (request: {
   ].map((address) => address.ruleSet);
   return ruleSets.filter(
     (ruleSet, index) =>
-      ruleSets.findIndex((earlier) => sameRuleSet({ left: earlier, right: ruleSet }) === "same") ===
-      index,
+      ruleSets.findIndex(
+        (earlier) => compareRuleSets({ left: earlier, right: ruleSet }) === "same",
+      ) === index,
   );
 };
 
@@ -132,7 +133,6 @@ type SelectedCheck = {
 };
 
 export type NamedSettingsReading = {
-  readonly externalCatalogues?: readonly RuleSetCatalogue[];
   readonly runSettings: RunSettings<VersionTwoReportOutput>;
   readonly eslintConfigLookup: EslintConfigLookupChoice;
   readonly eslintProjectionKind: VersionTwoSettingsFile["eslintProjectionKind"];
@@ -149,14 +149,6 @@ export type NamedSettingsReading = {
     readonly eslintConfigRoots: VersionTwoSettingsFile["eslintConfigRoots"];
   };
 };
-
-export const listRuleSetCatalogues = (request: {
-  readonly catalogue: SymptomCatalogue;
-  readonly settings: Pick<NamedSettingsReading, "externalCatalogues">;
-}): readonly RuleSetCatalogue[] => [
-  { ruleSet: TOOL_RULE_SET, catalogue: request.catalogue },
-  ...(request.settings.externalCatalogues ?? []),
-];
 
 type NamedSettingsRequest = {
   readonly catalogue: SymptomCatalogue;
@@ -177,7 +169,7 @@ const createSelectedCheck = (
     return { outcome: "ok", value: [] };
   }
   const { mechanism, settings, forfeiture } = chosen.choice;
-  const names = checkNamesOf({ text: chosen.address.check });
+  const names = mapTextToCheckNames({ text: chosen.address.check });
   if (names === undefined) {
     return {
       outcome: "failed",
@@ -240,7 +232,7 @@ const checkSharedAcrossRuleSetsOf = (request: {
 }): VersionTwoLoadFailure | undefined => {
   const held = request.catalogues.flatMap(({ ruleSet, catalogue }) =>
     catalogue.checks.map((check) => ({
-      address: checkAddressTextOf({ check }),
+      address: mapCheckToAddressText({ check }),
       owner: ruleSet === TOOL_RULE_SET ? TOOL_RULE_SET : ruleSet.name,
     })),
   );
@@ -311,7 +303,6 @@ const bindNamedSettings = (
       notes: notes.value,
       available: choices.value.available,
       content: choices.value.content,
-      ...(externalCatalogues.length === 0 ? {} : { externalCatalogues }),
     },
   };
 };

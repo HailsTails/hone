@@ -12,11 +12,14 @@ import type {
 } from "../../../domain/language-layer/symptom-catalogue.ts";
 import type { ExceptionRecord } from "../../../domain/records/discipline-exceptions/exception-record.ts";
 import type { GovernanceResult } from "../../../domain/records/discipline-exceptions/governance.ts";
-import type { UpgradeCatalogue } from "../../../domain/records/upgrade/version-one-clauses.ts";
+import {
+  createVersionOneContent,
+  type UpgradeCatalogue,
+} from "../../../domain/records/upgrade/version-one-clauses.ts";
 import type { RepoPath } from "../../../domain/repository/repo-path-types.ts";
 import { createRepoPath } from "../../../domain/repository/repo-path.ts";
 import type { ClauseAddress } from "../../../domain/rule-set/clause-address-types.ts";
-import { TOOL_RULE_SET } from "../../../domain/rule-set/clause-address.ts";
+import { TOOL_RULE_SET, createMemberClauseIndex } from "../../../domain/rule-set/clause-address.ts";
 import { createClauseAddress } from "../../../domain/rule-set/create-clause-address.ts";
 import { everyOk } from "../../../domain/settings/every-ok.ts";
 import { createRecordAnswers } from "./record-answers.ts";
@@ -130,29 +133,34 @@ const createSettingsCatalogue = (request: {
     {
       ruleSet: TOOL_RULE_SET,
       catalogue: settingsCatalogue,
-      versionOneClauses: [
-        {
-          clause: request.loops,
-          sight: { kind: "one-symptom", symptom: { ruleSet: TOOL_RULE_SET, name: "loop-keyword" } },
-          checks: [LOOP_KEYWORD_LOOPS],
-        },
-        {
-          clause: request.testBody,
-          sight: {
-            kind: "symptom-by-form",
-            forms: [
-              { form: "a-for-loop", symptom: { ruleSet: TOOL_RULE_SET, name: "loop-keyword" } },
-              { form: "a-let", symptom: { ruleSet: TOOL_RULE_SET, name: "rebinding" } },
-            ],
+      versionOneClauses: createMemberClauseIndex({
+        members: [
+          {
+            clause: request.loops,
+            sight: {
+              kind: "one-symptom",
+              symptom: { ruleSet: TOOL_RULE_SET, name: "loop-keyword" },
+            },
+            checks: [LOOP_KEYWORD_LOOPS],
           },
-          checks: [LOOP_KEYWORD_TEST_BODY, REBINDING_TEST_BODY],
-        },
-        {
-          clause: request.layering,
-          sight: { kind: "one-symptom", symptom: { ruleSet: TOOL_RULE_SET, name: "rebinding" } },
-          checks: [],
-        },
-      ],
+          {
+            clause: request.testBody,
+            sight: {
+              kind: "symptom-by-form",
+              forms: [
+                { form: "a-for-loop", symptom: { ruleSet: TOOL_RULE_SET, name: "loop-keyword" } },
+                { form: "a-let", symptom: { ruleSet: TOOL_RULE_SET, name: "rebinding" } },
+              ],
+            },
+            checks: [LOOP_KEYWORD_TEST_BODY, REBINDING_TEST_BODY],
+          },
+          {
+            clause: request.layering,
+            sight: { kind: "one-symptom", symptom: { ruleSet: TOOL_RULE_SET, name: "rebinding" } },
+            checks: [],
+          },
+        ],
+      }),
     },
   ];
 
@@ -220,7 +228,7 @@ describe("createRecordAnswers crediting a file carve-out with the findings it ex
         exempted: [{ finding: files.loopFinding, by: [files.carveOut] }],
       },
       runs: [],
-      catalogues: fixtures.catalogues,
+      versionOne: createVersionOneContent({ catalogues: fixtures.catalogues }),
     });
 
     expect(recordAnswers).toEqual({
@@ -266,7 +274,7 @@ describe("createRecordAnswers crediting a file carve-out with the findings it ex
         ],
       },
       runs: [],
-      catalogues: fixtures.catalogues,
+      versionOne: createVersionOneContent({ catalogues: fixtures.catalogues }),
     });
 
     expect(recordAnswers).toEqual({
@@ -305,7 +313,7 @@ describe("createRecordAnswers crediting a file carve-out with the findings it ex
         ],
       },
       runs: [],
-      catalogues: fixtures.catalogues,
+      versionOne: createVersionOneContent({ catalogues: fixtures.catalogues }),
     });
 
     expect(recordAnswers).toEqual({
@@ -343,7 +351,7 @@ describe("createRecordAnswers crediting a file carve-out with the findings it ex
         ],
       },
       runs: [],
-      catalogues: fixtures.catalogues,
+      versionOne: createVersionOneContent({ catalogues: fixtures.catalogues }),
     });
 
     expect(recordAnswers).toEqual({
@@ -378,7 +386,7 @@ describe("createRecordAnswers crediting a file carve-out with the findings it ex
       records: [carveOut],
       governed: { ...NOTHING_GOVERNED, exempted: [{ finding: letFinding, by: [carveOut] }] },
       runs: [],
-      catalogues: fixtures.catalogues,
+      versionOne: createVersionOneContent({ catalogues: fixtures.catalogues }),
     });
 
     expect(recordAnswers).toEqual({
@@ -414,7 +422,7 @@ describe("createRecordAnswers crediting a file carve-out with the findings it ex
       records: [carveOut],
       governed: { ...NOTHING_GOVERNED, exempted: [{ finding: eslintFinding, by: [carveOut] }] },
       runs: [],
-      catalogues: fixtures.catalogues,
+      versionOne: createVersionOneContent({ catalogues: fixtures.catalogues }),
     });
 
     expect(recordAnswers).toEqual({
@@ -443,7 +451,7 @@ describe("createRecordAnswers crediting a file carve-out with the findings it ex
         exempted: [{ finding: files.loopFinding, by: [files.carveOut] }],
       },
       runs: [],
-      catalogues: [],
+      versionOne: createVersionOneContent({ catalogues: [] }),
     });
 
     expect(recordAnswers).toEqual({
@@ -478,7 +486,7 @@ describe("createRecordAnswers crediting a file carve-out with the findings it ex
         ],
       },
       runs: [],
-      catalogues: fixtures.catalogues,
+      versionOne: createVersionOneContent({ catalogues: fixtures.catalogues }),
     });
 
     expect(recordAnswers).toEqual({
@@ -507,7 +515,7 @@ describe("createRecordAnswers answering a file carve-out that exempted no findin
       records: [files.carveOut],
       governed: { ...NOTHING_GOVERNED, stale: [files.carveOut] },
       runs: [],
-      catalogues: fixtures.catalogues,
+      versionOne: createVersionOneContent({ catalogues: fixtures.catalogues }),
     });
 
     expect(recordAnswers).toEqual({
@@ -535,7 +543,7 @@ describe("createRecordAnswers answering a file carve-out that exempted no findin
           coverableKinds: ["inline-disable"],
         },
       ],
-      catalogues: fixtures.catalogues,
+      versionOne: createVersionOneContent({ catalogues: fixtures.catalogues }),
     });
 
     expect(recordAnswers).toEqual({
@@ -563,7 +571,7 @@ describe("createRecordAnswers answering a file carve-out that exempted no findin
       records: [files.carveOut],
       governed: NOTHING_GOVERNED,
       runs: [],
-      catalogues: fixtures.catalogues,
+      versionOne: createVersionOneContent({ catalogues: fixtures.catalogues }),
     });
 
     expect(recordAnswers).toEqual({
@@ -596,7 +604,7 @@ describe("createRecordAnswers answering a file carve-out that exempted no findin
       runs: [
         { mechanism: AUDIT, nativeExceptions: [elsewhere], coverableKinds: ["inline-disable"] },
       ],
-      catalogues: fixtures.catalogues,
+      versionOne: createVersionOneContent({ catalogues: fixtures.catalogues }),
     });
 
     expect(recordAnswers).toEqual({
@@ -627,7 +635,7 @@ describe("createRecordAnswers answering a file carve-out that exempted no findin
         doublyHeld: [{ clause: loops, file: srcA.value, mechanism: AUDIT }],
       },
       runs: [],
-      catalogues: fixtures.catalogues,
+      versionOne: createVersionOneContent({ catalogues: fixtures.catalogues }),
     });
 
     expect(recordAnswers).toEqual({
@@ -654,7 +662,7 @@ describe("createRecordAnswers crediting an authorised location with the findings
         exempted: [{ finding: files.loopFinding, by: [files.authorisedOnLoops] }],
       },
       runs: [],
-      catalogues: fixtures.catalogues,
+      versionOne: createVersionOneContent({ catalogues: fixtures.catalogues }),
     });
 
     expect(recordAnswers).toEqual({
@@ -699,7 +707,7 @@ describe("createRecordAnswers crediting an authorised location with the findings
         ],
       },
       runs: [],
-      catalogues: fixtures.catalogues,
+      versionOne: createVersionOneContent({ catalogues: fixtures.catalogues }),
     });
 
     expect(recordAnswers).toEqual({
@@ -730,13 +738,13 @@ describe("createRecordAnswers crediting an authorised location with the findings
       records: [files.authorised],
       governed: { ...NOTHING_GOVERNED, stale: [files.authorised] },
       runs: [],
-      catalogues: fixtures.catalogues,
+      versionOne: createVersionOneContent({ catalogues: fixtures.catalogues }),
     });
     const unusedAnswers = createRecordAnswers({
       records: [files.authorised],
       governed: NOTHING_GOVERNED,
       runs: [],
-      catalogues: fixtures.catalogues,
+      versionOne: createVersionOneContent({ catalogues: fixtures.catalogues }),
     });
 
     expect(staleAnswers).toEqual({
@@ -782,7 +790,7 @@ describe("createRecordAnswers crediting an authorised location with the findings
         ],
       },
       runs: [],
-      catalogues: fixtures.catalogues,
+      versionOne: createVersionOneContent({ catalogues: fixtures.catalogues }),
     });
 
     expect(recordAnswers).toEqual({
@@ -816,7 +824,7 @@ describe("createRecordAnswers over every record of the file", () => {
       records: [files.authorised, files.carveOut, second],
       governed: { ...NOTHING_GOVERNED, stale: [files.carveOut, second] },
       runs: [],
-      catalogues: fixtures.catalogues,
+      versionOne: createVersionOneContent({ catalogues: fixtures.catalogues }),
     });
 
     expect(recordAnswers).toEqual({
@@ -865,7 +873,7 @@ describe("createRecordAnswers over every record of the file", () => {
       records: [clauseWide, files.authorised],
       governed: NOTHING_GOVERNED,
       runs: [],
-      catalogues: fixtures.catalogues,
+      versionOne: createVersionOneContent({ catalogues: fixtures.catalogues }),
     });
 
     expect(recordAnswers).toEqual({

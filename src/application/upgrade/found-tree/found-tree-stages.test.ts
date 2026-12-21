@@ -7,6 +7,7 @@ import { createRepoPath } from "../../../domain/repository/repo-path.ts";
 import { TOOL_RULE_SET } from "../../../domain/rule-set/clause-address.ts";
 import type { BaseReads } from "../../ports/base-reads.ts";
 import type { RecordsReader } from "../../ports/records/records-reader.ts";
+import type { RecordsFolderContent } from "../../ports/records/records-source-of.ts";
 import type { FoundTreeRecordsSource } from "../../ports/records/records-source.ts";
 import { createFoundTreeStages } from "./found-tree-stages.ts";
 
@@ -45,7 +46,7 @@ describe("createFoundTreeStages", () => {
       .fn<RecordsReader["recordsReadingOf"]>()
       .mockReturnValue({ outcome: "ok", value: READING });
     const sourceFor = vi
-      .fn<(request: { readonly catalogue: SymptomCatalogue }) => FoundTreeRecordsSource>()
+      .fn<(request: { readonly content: RecordsFolderContent }) => FoundTreeRecordsSource>()
       .mockReturnValue(source);
     const stages = createFoundTreeStages({ sourceFor, recordsReader: { recordsReadingOf } });
 
@@ -60,7 +61,7 @@ describe("createFoundTreeStages", () => {
       judged: recordsReadingOf.mock.calls,
     }).toEqual({
       records: { outcome: "ok", value: READING },
-      sourceFor: [[{ catalogue: CATALOGUE }]],
+      sourceFor: [[{ content: CONTENT }]],
       judged: [
         [
           {
@@ -152,7 +153,7 @@ describe("createFoundTreeStages", () => {
   it("finds nothing renamed in the tree the upgrade found", () => {
     const stages = createFoundTreeStages({
       sourceFor:
-        vi.fn<(request: { readonly catalogue: SymptomCatalogue }) => FoundTreeRecordsSource>(),
+        vi.fn<(request: { readonly content: RecordsFolderContent }) => FoundTreeRecordsSource>(),
       recordsReader: { recordsReadingOf: vi.fn<RecordsReader["recordsReadingOf"]>() },
     });
 
@@ -164,7 +165,7 @@ describe("createFoundTreeStages", () => {
   it("finds nothing touched in the tree the upgrade found when this run forfeits", () => {
     const stages = createFoundTreeStages({
       sourceFor:
-        vi.fn<(request: { readonly catalogue: SymptomCatalogue }) => FoundTreeRecordsSource>(),
+        vi.fn<(request: { readonly content: RecordsFolderContent }) => FoundTreeRecordsSource>(),
       recordsReader: { recordsReadingOf: vi.fn<RecordsReader["recordsReadingOf"]>() },
     });
 
@@ -182,7 +183,7 @@ describe("createFoundTreeStages", () => {
   it("leaves forfeiture elsewhere when the settings put it elsewhere", () => {
     const stages = createFoundTreeStages({
       sourceFor:
-        vi.fn<(request: { readonly catalogue: SymptomCatalogue }) => FoundTreeRecordsSource>(),
+        vi.fn<(request: { readonly content: RecordsFolderContent }) => FoundTreeRecordsSource>(),
       recordsReader: { recordsReadingOf: vi.fn<RecordsReader["recordsReadingOf"]>() },
     });
 
@@ -200,7 +201,7 @@ describe("createFoundTreeStages", () => {
   it("leaves the touched set unmeasured, with no base given, when the settings ask for no new findings", () => {
     const stages = createFoundTreeStages({
       sourceFor:
-        vi.fn<(request: { readonly catalogue: SymptomCatalogue }) => FoundTreeRecordsSource>(),
+        vi.fn<(request: { readonly content: RecordsFolderContent }) => FoundTreeRecordsSource>(),
       recordsReader: { recordsReadingOf: vi.fn<RecordsReader["recordsReadingOf"]>() },
     });
 

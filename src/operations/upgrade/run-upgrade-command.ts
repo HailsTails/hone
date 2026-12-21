@@ -74,7 +74,11 @@ import {
 import { provenWithTeamLayout } from "../../application/upgrade/team-layout/team-layout-proof.ts";
 import { listCheckAddresses } from "../../domain/language-layer/rule-content.ts";
 import type { RecordKind } from "../../domain/language-layer/symptom-catalogue.ts";
-import type { UpgradeCatalogue } from "../../domain/records/upgrade/version-one-clauses.ts";
+import {
+  createVersionOneContent,
+  type UpgradeCatalogue,
+  type VersionOneContent,
+} from "../../domain/records/upgrade/version-one-clauses.ts";
 import type { LoadFailure } from "../../domain/report/load-failure.ts";
 import type { RunLoadFailure } from "../../domain/report/run-load-failure.ts";
 import type { RepoPath } from "../../domain/repository/repo-path-types.ts";
@@ -134,8 +138,8 @@ type Prepared = {
   readonly trackedPaths: readonly RepoPath[];
 };
 
-const toolRecordKindsOf = (prepared: Prepared): readonly RecordKind[] =>
-  prepared.catalogues.flatMap(({ ruleSet, catalogue }) =>
+const listToolRecordKinds = (request: Pick<Prepared, "catalogues">): readonly RecordKind[] =>
+  request.catalogues.flatMap(({ ruleSet, catalogue }) =>
     createRuleSetFacts({ ruleSet }).sharedRecordKinds === "gives" ? catalogue.recordKinds : [],
   );
 
@@ -293,6 +297,7 @@ const createUpgradeRecordCommands = (
 
 type PreparedInput = Pick<UpgradeInput, "command" | "ports" | "located"> & {
   readonly prepared: Prepared;
+  readonly versionOne: VersionOneContent;
 };
 
 type VersionOneBeforeRequest = PreparedInput &
@@ -303,7 +308,7 @@ type VersionOneBeforeRequest = PreparedInput &
 export const createUpgradeBeforeInput = (
   request: VersionOneBeforeRequest,
 ): Parameters<typeof createUpgradeBefore>[0] => {
-  const { ports, command, located, prepared } = request;
+  const { ports, command, located, prepared, versionOne } = request;
   const at = {
     fileText: command.fileText,
     fileRemoval: ports.fileRemoval,
@@ -312,14 +317,14 @@ export const createUpgradeBeforeInput = (
     repoRoot: located.repoRoot,
     installRoot: located.installRoot,
     moduleExtension: prepared.check.moduleExtension,
-    toolRecordKinds: toolRecordKindsOf(prepared),
+    toolRecordKinds: listToolRecordKinds(versionOne),
   };
   return {
     measureVersionOne: request.measureVersionOne,
     engine: ports.namedEngine,
     check: prepared.check,
     selection: prepared.read.reading.selection,
-    catalogues: prepared.catalogues,
+    versionOne,
     sources: ports.settingsSourcesOf(at),
     readPiece: ports.checkPieceSourceOf(at),
     projection: ports.versionOneProjectionOf({
@@ -372,11 +377,12 @@ const createVersionOneImportsMapping = (
 const createProofRequest = (
   request: UpgradeInput & {
     readonly prepared: Prepared;
+    readonly versionOne: VersionOneContent;
     readonly ruleSetLayout: RuleSetLayoutRemoval;
     readonly layoutFiles: TeamLayoutPlan["files"];
   },
 ): UpgradeProofRequest => {
-  const { ports, command, located, prepared, ruleSetLayout, layoutFiles } = request;
+  const { ports, command, located, prepared, versionOne, ruleSetLayout, layoutFiles } = request;
   const reach = createReachOverLayout({
     foundTreeReach: request.foundTreeReach,
     layout: { files: layoutFiles, removed: ruleSetLayout.removed },
@@ -388,7 +394,7 @@ const createProofRequest = (
     effects: proofEffectsOf(request),
     oracle: createAnsweringOracle({
       enginePass: before.enginePass,
-      catalogues: prepared.catalogues,
+      versionOne,
     }),
     runs: request.proofRunsOf({
       versionOne: before.report,
@@ -399,7 +405,7 @@ const createProofRequest = (
     reading: prepared.read.reading,
     versionOneFiles: prepared.read.versionOneFiles,
     ruleSetLayout,
-    catalogues: prepared.catalogues,
+    versionOne,
     repoRoot: located.repoRoot,
     trackedPaths: prepared.trackedPaths,
     projectionFilesOf: projectionFilesFor(request),
@@ -437,7 +443,7 @@ const createTeamLayoutPlan = async (
 ): Promise<Result<TeamLayoutPlan, UpgradeStop>> => {
   const layouts = request.versionOneTeamLayoutsOf({
     selection: request.prepared.read.reading.selection,
-    toolRecordKinds: toolRecordKindsOf(request.prepared),
+    toolRecordKinds: listToolRecordKinds(request.prepared),
   });
   if (layouts.outcome === "failed") {
     return stoppedByLoad({ failure: layouts.error });
@@ -496,7 +502,7 @@ export const runUpgrade = async (
     cataloguesAfterWriting: () => {
       const external = request.externalCataloguesOf({
         selection,
-        toolRecordKinds: toolRecordKindsOf(prepared.value),
+        toolRecordKinds: listToolRecordKinds(prepared.value),
       });
       return external.outcome === "failed"
         ? external
@@ -506,7 +512,8 @@ export const runUpgrade = async (
       request.proofOf(
         createProofRequest({
           ...request,
-          prepared: { ...prepared.value, catalogues },
+          prepared: prepared.value,
+          versionOne: createVersionOneContent({ catalogues }),
           ruleSetLayout: { removed: plan.value.removed, folders: plan.value.folders },
           layoutFiles: plan.value.files,
         }),

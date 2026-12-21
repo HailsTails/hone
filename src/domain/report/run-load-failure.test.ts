@@ -3,6 +3,7 @@ import { assert, describe, expect, it } from "vitest";
 import { createRepoPath } from "../repository/repo-path.ts";
 import {
   createRunLoadFailure,
+  OUTDATED_FORMS,
   type RunLoadFailure,
   type RunLoadFailureSource,
 } from "./run-load-failure.ts";
@@ -299,4 +300,8 @@ describe("createRunLoadFailure, a failure named by the version 1 settings path",
 
     expect(tagged).toEqual(failure);
   });
+});
+
+it("lists the outdated settings forms that need an upgrade", () => {
+  expect(OUTDATED_FORMS).toEqual(["version-one-file", "layers-object-form"]);
 });

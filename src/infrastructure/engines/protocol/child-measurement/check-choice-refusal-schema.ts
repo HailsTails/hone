@@ -1,6 +1,10 @@
 import { z } from "zod";
 
-import type { CheckChoiceRefusal } from "../../../../domain/settings/check-choices.ts";
+import {
+  CHECK_SETTINGS_LISTINGS,
+  type CheckChoiceRefusal,
+  DUPLICATE_KEYS,
+} from "../../../../domain/settings/check-choices.ts";
 import { CONVENTION_KEYS } from "../../../../domain/settings/conventions.ts";
 import type { DeepReadonlyKeepingTuples, Equal } from "../runner-module/type-equality.ts";
 
@@ -15,7 +19,7 @@ export const checkChoiceRefusalSchema = z.discriminatedUnion("kind", [
   }),
   z.strictObject({
     kind: z.literal("duplicate-check"),
-    key: z.enum(["checks", "checkSettings", "forfeitureOverrides"]),
+    key: z.enum(DUPLICATE_KEYS),
     address: z.string(),
     prefixedAddress: z.string(),
   }),
@@ -27,12 +31,12 @@ export const checkChoiceRefusalSchema = z.discriminatedUnion("kind", [
   z.strictObject({
     kind: z.literal("check-settings-refused"),
     address: z.string(),
-    listing: z.enum(["unlisted", "not-run", "not-adopted"]),
+    listing: z.enum(CHECK_SETTINGS_LISTINGS),
   }),
   z.strictObject({
     kind: z.literal("forfeiture-override-refused"),
     address: z.string(),
-    listing: z.enum(["unlisted", "not-run", "not-adopted"]),
+    listing: z.enum(CHECK_SETTINGS_LISTINGS),
   }),
   z.strictObject({
     kind: z.literal("check-settings-differ"),

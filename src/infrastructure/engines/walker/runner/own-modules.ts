@@ -1,17 +1,15 @@
-import type { RepoPath } from "../../../../../domain/repository/repo-path-types.ts";
-import { createDefaultJsoncParsePort } from "../../../../content-files/jsonc-parse.ts";
-import { createConfigReach } from "../../runner/pieces/config-reach.ts";
-import { PACKAGE_MANIFEST } from "../../runner/pieces/dependency-files.ts";
-import { mapFileToFolderScope } from "../../runner/pieces/source-scope.ts";
-import type { WalkerRepository } from "../../runner/pieces/walker-piece.ts";
-import { resolveOwnModule } from "../../runner/toolchain/typescript-config.ts";
-import type { SyntaxApi } from "../../runner/toolchain/typescript-parse.ts";
+import type { RepoPath } from "../../../../domain/repository/repo-path-types.ts";
 import {
   createGoverningTsconfigReader,
   createTsconfigReaders,
   mapFilesToTsconfigs,
   type ReadTsconfigSettings,
 } from "./governing-tsconfig.ts";
+import { createConfigReach } from "./pieces/config-reach.ts";
+import { locatedPackageManifestOf } from "./pieces/dependency-files.ts";
+import type { WalkerRepository } from "./pieces/walker-piece.ts";
+import { resolveOwnModule } from "./toolchain/typescript-config.ts";
+import type { SyntaxApi } from "./toolchain/typescript-parse.ts";
 
 export type ModuleOrigin = "own" | "outside";
 
@@ -22,34 +20,27 @@ export type ReadModuleOriginInRepository = (request: {
   readonly specifier: string;
 }) => ModuleOrigin;
 
-const jsonc = createDefaultJsoncParsePort({ trailingCommas: "refused" });
-
-const readPackageName = (request: {
-  readonly repository: WalkerRepository;
-  readonly file: string;
-}): string | undefined => {
-  const { disk } = request.repository;
-  const text = disk.readText({ path: `${disk.root}/${request.file}` });
-  if (text.outcome !== "ok") return undefined;
-  const parsed = jsonc.parse({ source: text.value });
-  if (parsed.outcome !== "ok") return undefined;
-  const manifest = parsed.value;
-  return typeof manifest === "object" &&
-    manifest !== null &&
-    "name" in manifest &&
-    typeof manifest.name === "string"
-    ? manifest.name
-    : undefined;
-};
-
 const readOwnPackageNames = (request: {
   readonly repository: WalkerRepository;
-}): readonly string[] =>
-  request.repository.files.flatMap((file) => {
-    if (!PACKAGE_MANIFEST.test(file) || mapFileToFolderScope({ file }) === "generated") return [];
-    const name = readPackageName({ repository: request.repository, file });
-    return name === undefined ? [] : [name];
+}): readonly string[] => {
+  const { disk, files } = request.repository;
+  return files.flatMap((file) => {
+    const manifest = locatedPackageManifestOf({
+      file,
+      readText: () => {
+        const text = disk.readText({ path: `${disk.root}/${file}` });
+        return text.outcome === "ok"
+          ? text
+          : {
+              outcome: "failed",
+              error: { kind: "file-unreadable", file, detail: text.error.detail },
+            };
+      },
+    });
+    const name = manifest.outcome === "ok" ? manifest.value?.get("name")?.value : undefined;
+    return typeof name === "string" ? [name] : [];
   });
+};
 
 type AliasDeclaration = "declared" | "none";
 
