@@ -15,17 +15,104 @@ import {
   mapVersionOneImportsToVersionTwo,
 } from "../../src/infrastructure/engines/eslint/runner/projection/version-one-imports.ts";
 import { readNamedPiece } from "../../src/infrastructure/engines/named-piece.ts";
-import type { EslintPieceSettings } from "../../src/infrastructure/engines/protocol/plugin-settings/eslint-piece-settings-types.ts";
+import type {
+  EslintModulePieceSettings,
+  EslintReusePieceSettings,
+} from "../../src/infrastructure/engines/protocol/plugin-settings/eslint-piece-settings-types.ts";
 import { createDefaultFileTextPort } from "../../src/infrastructure/node/file-system/file-text-port.ts";
 import { createDefaultPathPort, createPathPort } from "../../src/infrastructure/node/path-port.ts";
 import { packagePlanOf } from "./building/package-plan.ts";
 import type { ModuleExport } from "./published-manifest/published-manifest.ts";
 import { PUBLIC_TYPE_ENTRIES } from "./type-declarations/package-declarations.ts";
 
-type PieceRow = {
-  readonly symptom: string;
-  readonly check: string;
-  readonly settings: EslintPieceSettings;
+const EXPLICIT_ANY_SETTINGS: EslintReusePieceSettings = {
+  pluginNamespace: "hone-cd1",
+  reuses: "typescript-eslint",
+  rule: "no-explicit-any",
+};
+
+const IMPLICIT_ANY_LET_SETTINGS: EslintModulePieceSettings = {
+  pluginNamespace: "hone-cd1",
+  pluginModule: "implicit-any-let.ts",
+  rule: "implicit-any-let",
+};
+
+const NON_NULL_ASSERTIONS_SETTINGS: EslintReusePieceSettings = {
+  pluginNamespace: "hone-cd2",
+  reuses: "eslint",
+  rule: "no-restricted-syntax",
+};
+
+const NAMING_CONVENTION_SETTINGS: EslintReusePieceSettings = {
+  pluginNamespace: "hone-cd6",
+  reuses: "typescript-eslint",
+  rule: "naming-convention",
+};
+
+const FILENAME_CASE_SETTINGS: EslintModulePieceSettings = {
+  pluginNamespace: "hone-cd7",
+  pluginModule: "filename-case.ts",
+  rule: "filename-case",
+};
+
+const THROW_ONLY_ERROR_SETTINGS: EslintModulePieceSettings = {
+  pluginNamespace: "hone-cd10",
+  pluginModule: "throw-only-error.ts",
+  rule: "throw-only-error",
+};
+
+const CLASS_KEYWORD_SETTINGS: EslintModulePieceSettings = {
+  pluginNamespace: "hone",
+  pluginModule: "class-authoring.ts",
+  rule: "no-class-authoring",
+};
+
+const STATIC_MEMBERS_ONLY_SETTINGS: EslintReusePieceSettings = {
+  pluginNamespace: "hone",
+  reuses: "typescript-eslint",
+  rule: "no-extraneous-class",
+};
+
+const FOCUSED_TESTS_SETTINGS: EslintModulePieceSettings = {
+  pluginNamespace: "hone-cd27",
+  pluginModule: "test-modifiers.ts",
+  rule: "focused-tests",
+};
+
+const SKIPPED_TESTS_SETTINGS: EslintModulePieceSettings = {
+  pluginNamespace: "hone-cd27",
+  pluginModule: "test-modifiers.ts",
+  rule: "skipped-tests",
+};
+
+const PARAMETER_COUNT_SETTINGS: EslintReusePieceSettings = {
+  pluginNamespace: "hone-cd40",
+  reuses: "typescript-eslint",
+  rule: "max-params",
+};
+
+const COGNITIVE_COMPLEXITY_SETTINGS: EslintModulePieceSettings = {
+  pluginNamespace: "hone-cd41",
+  pluginModule: "function-complexity.ts",
+  rule: "cognitive-complexity",
+};
+
+const FUNCTION_LENGTH_SETTINGS: EslintModulePieceSettings = {
+  pluginNamespace: "hone-cd41",
+  pluginModule: "function-complexity.ts",
+  rule: "function-length",
+};
+
+const ELSE_AFTER_AN_EXIT_SETTINGS: EslintModulePieceSettings = {
+  pluginNamespace: "hone-cd42",
+  pluginModule: "else-after-an-exit.ts",
+  rule: "useless-else",
+};
+
+const PARAMETER_REASSIGNMENT_SETTINGS: EslintReusePieceSettings = {
+  pluginNamespace: "hone-cd44",
+  reuses: "eslint",
+  rule: "no-param-reassign",
 };
 
 type PieceModuleRow = {
@@ -41,137 +128,176 @@ type VersionOneModuleRow = {
 };
 
 describe("the ESLint pieces that stand in for the version 1 plugin modules", () => {
-  it.each<PieceRow>([
+  it.each([
     {
       symptom: "untyped-value",
       check: "explicit-any",
-      settings: {
-        pluginNamespace: "hone-cd1",
-        reuses: "typescript-eslint",
-        rule: "no-explicit-any",
-      },
+      pieceRoot: "src/infrastructure/engines/eslint/untyped-value/explicit-any",
+      settings: EXPLICIT_ANY_SETTINGS,
+      anchor: { kind: "keyword", keyword: "any" },
+      conventions: ["generated"],
+      editions: { declared: ["1"], default: "1", latest: "1" },
+      implementation: { symptom: "untyped-value", check: "explicit-any" },
     },
     {
       symptom: "untyped-value",
       check: "implicit-any-let",
-      settings: {
-        pluginNamespace: "hone-cd1",
-        pluginModule: "implicit-any-let.ts",
-        rule: "implicit-any-let",
-      },
+      pieceRoot: "src/infrastructure/engines/protocol/plugin-rules",
+      settings: IMPLICIT_ANY_LET_SETTINGS,
+      anchor: { kind: "keyword", keyword: "let" },
+      conventions: ["generated"],
+      editions: { declared: ["1"], default: "1", latest: "1" },
+      implementation: { symptom: "untyped-value", check: "implicit-any-let" },
     },
     {
       symptom: "claimed-type",
       check: "non-null-assertions",
-      settings: { pluginNamespace: "hone-cd2", reuses: "eslint", rule: "no-restricted-syntax" },
+      pieceRoot: "src/infrastructure/engines/eslint/claimed-type/non-null-assertions",
+      settings: NON_NULL_ASSERTIONS_SETTINGS,
+      anchor: { kind: "keyword", keyword: "!" },
+      conventions: ["generated"],
+      editions: { declared: ["1"], default: "1", latest: "1" },
+      implementation: { symptom: "claimed-type", check: "non-null-assertions" },
     },
     {
       symptom: "name-off-its-casing",
       check: "naming-convention",
-      settings: {
-        pluginNamespace: "hone-cd6",
-        reuses: "typescript-eslint",
-        rule: "naming-convention",
-      },
+      pieceRoot: "src/infrastructure/engines/eslint/name-off-its-casing/naming-convention",
+      settings: NAMING_CONVENTION_SETTINGS,
+      anchor: { kind: "keyword", keyword: "identifier" },
+      conventions: ["generated"],
+      editions: { declared: ["1"], default: "1", latest: "1" },
+      implementation: { symptom: "name-off-its-casing", check: "naming-convention" },
     },
     {
       symptom: "name-off-its-casing",
       check: "filename-case",
-      settings: {
-        pluginNamespace: "hone-cd7",
-        pluginModule: "filename-case.ts",
-        rule: "filename-case",
-      },
+      pieceRoot: "src/infrastructure/engines/protocol/plugin-rules",
+      settings: FILENAME_CASE_SETTINGS,
+      anchor: { kind: "file" },
+      conventions: ["generated"],
+      editions: { declared: ["1"], default: "1", latest: "1" },
+      implementation: { symptom: "name-off-its-casing", check: "filename-case" },
     },
     {
       symptom: "thrown-non-error",
       check: "throw-only-error",
-      settings: {
-        pluginNamespace: "hone-cd10",
-        pluginModule: "throw-only-error.ts",
-        rule: "throw-only-error",
-      },
+      pieceRoot: "src/infrastructure/engines/protocol/plugin-rules",
+      settings: THROW_ONLY_ERROR_SETTINGS,
+      anchor: { kind: "keyword", keyword: "throw" },
+      conventions: [],
+      editions: { declared: ["1"], default: "1", latest: "1" },
+      implementation: { symptom: "thrown-non-error", check: "throw-only-error" },
     },
     {
       symptom: "authored-class-or-this",
       check: "class-keyword",
-      settings: {
-        pluginNamespace: "hone",
-        pluginModule: "class-authoring.ts",
-        rule: "no-class-authoring",
-      },
+      pieceRoot: "src/infrastructure/engines/protocol/plugin-rules",
+      settings: CLASS_KEYWORD_SETTINGS,
+      anchor: { kind: "keyword", keyword: "class" },
+      conventions: [],
+      editions: { declared: ["1"], default: "1", latest: "1" },
+      implementation: { symptom: "authored-class-or-this", check: "class-keyword" },
     },
     {
       symptom: "authored-class-or-this",
       check: "static-members-only",
-      settings: {
-        pluginNamespace: "hone",
-        reuses: "typescript-eslint",
-        rule: "no-extraneous-class",
-      },
+      pieceRoot: "src/infrastructure/engines/eslint/authored-class-or-this/static-members-only",
+      settings: STATIC_MEMBERS_ONLY_SETTINGS,
+      anchor: { kind: "keyword", keyword: "class" },
+      conventions: [],
+      editions: { declared: ["1"], default: "1", latest: "1" },
+      implementation: { symptom: "authored-class-or-this", check: "static-members-only" },
     },
     {
       symptom: "test-switched-off",
       check: "focused-tests",
-      settings: {
-        pluginNamespace: "hone-cd27",
-        pluginModule: "test-modifiers.ts",
-        rule: "focused-tests",
-      },
+      pieceRoot: "src/infrastructure/engines/protocol/plugin-rules",
+      settings: FOCUSED_TESTS_SETTINGS,
+      anchor: { kind: "keyword", keyword: "only" },
+      conventions: [],
+      editions: { declared: ["1"], default: "1", latest: "1" },
+      implementation: { symptom: "test-switched-off", check: "focused-tests" },
     },
     {
       symptom: "test-switched-off",
       check: "skipped-tests",
-      settings: {
-        pluginNamespace: "hone-cd27",
-        pluginModule: "test-modifiers.ts",
-        rule: "skipped-tests",
-      },
+      pieceRoot: "src/infrastructure/engines/protocol/plugin-rules",
+      settings: SKIPPED_TESTS_SETTINGS,
+      anchor: { kind: "keyword", keyword: "skip" },
+      conventions: [],
+      editions: { declared: ["1", "2"], default: "1", latest: "2" },
+      implementation: { symptom: "test-switched-off", check: "focused-tests" },
     },
     {
       symptom: "positional-parameters",
       check: "parameter-count",
-      settings: { pluginNamespace: "hone-cd40", reuses: "typescript-eslint", rule: "max-params" },
+      pieceRoot: "src/infrastructure/engines/eslint/positional-parameters/parameter-count",
+      settings: PARAMETER_COUNT_SETTINGS,
+      anchor: { kind: "keyword", keyword: "function" },
+      conventions: [],
+      editions: { declared: ["1"], default: "1", latest: "1" },
+      implementation: { symptom: "positional-parameters", check: "parameter-count" },
     },
     {
       symptom: "tangled-function",
       check: "cognitive-complexity",
-      settings: {
-        pluginNamespace: "hone-cd41",
-        pluginModule: "function-complexity.ts",
-        rule: "cognitive-complexity",
-      },
+      pieceRoot: "src/infrastructure/engines/protocol/plugin-rules",
+      settings: COGNITIVE_COMPLEXITY_SETTINGS,
+      anchor: { kind: "keyword", keyword: "function" },
+      conventions: [],
+      editions: { declared: ["1"], default: "1", latest: "1" },
+      implementation: { symptom: "tangled-function", check: "cognitive-complexity" },
     },
     {
       symptom: "long-function",
       check: "function-length",
-      settings: {
-        pluginNamespace: "hone-cd41",
-        pluginModule: "function-complexity.ts",
-        rule: "function-length",
-      },
+      pieceRoot: "src/infrastructure/engines/protocol/plugin-rules",
+      settings: FUNCTION_LENGTH_SETTINGS,
+      anchor: { kind: "keyword", keyword: "function" },
+      conventions: [],
+      editions: { declared: ["1"], default: "1", latest: "1" },
+      implementation: { symptom: "tangled-function", check: "cognitive-complexity" },
     },
     {
       symptom: "work-inside-a-condition",
       check: "else-after-an-exit",
-      settings: {
-        pluginNamespace: "hone-cd42",
-        pluginModule: "else-after-an-exit.ts",
-        rule: "useless-else",
-      },
+      pieceRoot: "src/infrastructure/engines/protocol/plugin-rules",
+      settings: ELSE_AFTER_AN_EXIT_SETTINGS,
+      anchor: { kind: "keyword", keyword: "else" },
+      conventions: [],
+      editions: { declared: ["1"], default: "1", latest: "1" },
+      implementation: { symptom: "work-inside-a-condition", check: "else-after-an-exit" },
     },
     {
       symptom: "rebinding",
       check: "parameter-reassignment",
-      settings: { pluginNamespace: "hone-cd44", reuses: "eslint", rule: "no-param-reassign" },
+      pieceRoot: "src/infrastructure/engines/eslint/rebinding/parameter-reassignment",
+      settings: PARAMETER_REASSIGNMENT_SETTINGS,
+      anchor: { kind: "keyword", keyword: "=" },
+      conventions: [],
+      editions: { declared: ["1"], default: "1", latest: "1" },
+      implementation: { symptom: "rebinding", check: "parameter-reassignment" },
     },
   ])(
     "$symptom/$check enables $settings.pluginNamespace/$settings.rule",
-    ({ symptom, check, settings }) => {
+    ({ symptom, check, pieceRoot, settings, anchor, conventions, editions, implementation }) => {
       const path = createDefaultPathPort({});
       const installRoot = path.join({ segments: [import.meta.dirname, "../.."] });
       assert(isCatalogueName(symptom));
       assert(isCatalogueName(check));
+      const declarationPath = path.join({
+        segments: [installRoot, "src/infrastructure/engines/eslint", symptom, check, "piece.json"],
+      });
+      const examplesPath = path.join({
+        segments: [
+          installRoot,
+          "src/infrastructure/content-files/rule-sets/check-examples",
+          symptom,
+          `${check}.examples.json`,
+        ],
+      });
+      const pieceRootPath = path.join({ segments: [installRoot, pieceRoot] });
 
       const piece = readNamedPiece({
         fileText: createDefaultFileTextPort({}),
@@ -183,7 +309,23 @@ describe("the ESLint pieces that stand in for the version 1 plugin modules", () 
         check,
       });
 
-      expect(piece).toEqual({ outcome: "ok", value: expect.objectContaining({ settings }) });
+      expect(piece).toEqual({
+        outcome: "ok",
+        value: {
+          anchor,
+          conventions,
+          declarationPath,
+          declarations: {},
+          editions,
+          exampleOwner: { symptom, check },
+          examplesPath,
+          exceptions: "allowed",
+          forms: {},
+          implementation,
+          pieceRoot: pieceRootPath,
+          settings,
+        },
+      });
     },
   );
 
@@ -281,22 +423,25 @@ describe("the ESLint pieces that stand in for the version 1 plugin modules", () 
       pieces: [{ path: piecePath, text: read.value }],
     });
 
-    expect(plan).toEqual({ outcome: "ok", value: expect.objectContaining({ exported }) });
+    assert(plan.outcome === "ok");
+    expect(plan.value.exported).toEqual(exported);
   });
 
   it("exports the namespace plugin and both reused-rules entries", () => {
     const entries = PUBLIC_TYPE_ENTRIES;
 
-    expect(entries).toEqual(
-      expect.arrayContaining([
-        { subpath: "namespace-plugin", source: "src/namespace-plugin.ts" },
-        { subpath: "reused-rules/eslint", source: "src/reused-eslint-rules.ts" },
-        {
-          subpath: "reused-rules/typescript-eslint",
-          source: "src/reused-typescript-eslint-rules.ts",
-        },
-      ]),
-    );
+    expect(entries).toEqual([
+      { subpath: "eslint-plugin", source: "src/eslint-plugin.ts" },
+      { subpath: "namespace-plugin", source: "src/namespace-plugin.ts" },
+      { subpath: "reused-rules/eslint", source: "src/reused-eslint-rules.ts" },
+      {
+        subpath: "reused-rules/typescript-eslint",
+        source: "src/reused-typescript-eslint-rules.ts",
+      },
+      { subpath: "rule-set", source: "src/rule-set.ts" },
+      { subpath: "testing", source: "src/testing.ts" },
+      { subpath: "walker", source: "src/walker.ts" },
+    ]);
   });
 });
 
@@ -307,13 +452,13 @@ describe("the imports the version 1 upgrade writes over a packaged install", () 
         'import piece0 from "@hailstails/hone/mechanisms/eslint/CD-1/cd1/cd1.eslint-plugin.js";\nexport default [];\n',
       clauses: [
         {
-          pluginNamespace: "hone-cd1",
-          rule: "no-explicit-any",
-          source: { kind: "reused", reuses: "typescript-eslint" },
+          pluginNamespace: EXPLICIT_ANY_SETTINGS.pluginNamespace,
+          rule: EXPLICIT_ANY_SETTINGS.rule,
+          source: { kind: "reused", reuses: EXPLICIT_ANY_SETTINGS.reuses },
         },
         {
-          pluginNamespace: "hone-cd1",
-          rule: "implicit-any-let",
+          pluginNamespace: IMPLICIT_ANY_LET_SETTINGS.pluginNamespace,
+          rule: IMPLICIT_ANY_LET_SETTINGS.rule,
           source: {
             kind: "module",
             pieceRoot:
@@ -343,9 +488,9 @@ describe("the imports the version 1 upgrade writes over a packaged install", () 
         'import piece0 from "@hailstails/hone/mechanisms/eslint/CD-2/cd2/cd2.eslint-plugin.js";\nexport default [];\n',
       clauses: [
         {
-          pluginNamespace: "hone-cd2",
-          rule: "no-restricted-syntax",
-          source: { kind: "reused", reuses: "eslint" },
+          pluginNamespace: NON_NULL_ASSERTIONS_SETTINGS.pluginNamespace,
+          rule: NON_NULL_ASSERTIONS_SETTINGS.rule,
+          source: { kind: "reused", reuses: NON_NULL_ASSERTIONS_SETTINGS.reuses },
         },
       ],
       namespaces: [
@@ -363,9 +508,9 @@ describe("the imports the version 1 upgrade writes over a packaged install", () 
         'import piece0 from "@hailstails/hone/mechanisms/eslint/CD-6/cd6/cd6.eslint-plugin.js";\nexport default [];\n',
       clauses: [
         {
-          pluginNamespace: "hone-cd6",
-          rule: "naming-convention",
-          source: { kind: "reused", reuses: "typescript-eslint" },
+          pluginNamespace: NAMING_CONVENTION_SETTINGS.pluginNamespace,
+          rule: NAMING_CONVENTION_SETTINGS.rule,
+          source: { kind: "reused", reuses: NAMING_CONVENTION_SETTINGS.reuses },
         },
       ],
       namespaces: [
@@ -383,8 +528,8 @@ describe("the imports the version 1 upgrade writes over a packaged install", () 
         'import piece0 from "@hailstails/hone/mechanisms/eslint/CD-7/cd7/cd7.eslint-plugin.js";\nexport default [];\n',
       clauses: [
         {
-          pluginNamespace: "hone-cd7",
-          rule: "filename-case",
+          pluginNamespace: FILENAME_CASE_SETTINGS.pluginNamespace,
+          rule: FILENAME_CASE_SETTINGS.rule,
           source: {
             kind: "module",
             pieceRoot:
@@ -410,8 +555,8 @@ describe("the imports the version 1 upgrade writes over a packaged install", () 
         'import piece0 from "@hailstails/hone/mechanisms/eslint/CD-10/cd10/cd10.eslint-plugin.js";\nexport default [];\n',
       clauses: [
         {
-          pluginNamespace: "hone-cd10",
-          rule: "throw-only-error",
+          pluginNamespace: THROW_ONLY_ERROR_SETTINGS.pluginNamespace,
+          rule: THROW_ONLY_ERROR_SETTINGS.rule,
           source: {
             kind: "module",
             pieceRoot:
@@ -437,8 +582,8 @@ describe("the imports the version 1 upgrade writes over a packaged install", () 
         'import piece0 from "@hailstails/hone/mechanisms/eslint/CD-14/cd14/cd14.eslint-plugin.js";\nexport default [];\n',
       clauses: [
         {
-          pluginNamespace: "hone",
-          rule: "no-class-authoring",
+          pluginNamespace: CLASS_KEYWORD_SETTINGS.pluginNamespace,
+          rule: CLASS_KEYWORD_SETTINGS.rule,
           source: {
             kind: "module",
             pieceRoot:
@@ -447,9 +592,9 @@ describe("the imports the version 1 upgrade writes over a packaged install", () 
           },
         },
         {
-          pluginNamespace: "hone",
-          rule: "no-extraneous-class",
-          source: { kind: "reused", reuses: "typescript-eslint" },
+          pluginNamespace: STATIC_MEMBERS_ONLY_SETTINGS.pluginNamespace,
+          rule: STATIC_MEMBERS_ONLY_SETTINGS.rule,
+          source: { kind: "reused", reuses: STATIC_MEMBERS_ONLY_SETTINGS.reuses },
         },
       ],
       namespaces: [
@@ -473,8 +618,8 @@ describe("the imports the version 1 upgrade writes over a packaged install", () 
         'import piece0 from "@hailstails/hone/mechanisms/eslint/CD-27/cd27/cd27.eslint-plugin.js";\nexport default [];\n',
       clauses: [
         {
-          pluginNamespace: "hone-cd27",
-          rule: "focused-tests",
+          pluginNamespace: FOCUSED_TESTS_SETTINGS.pluginNamespace,
+          rule: FOCUSED_TESTS_SETTINGS.rule,
           source: {
             kind: "module",
             pieceRoot:
@@ -483,8 +628,8 @@ describe("the imports the version 1 upgrade writes over a packaged install", () 
           },
         },
         {
-          pluginNamespace: "hone-cd27",
-          rule: "skipped-tests",
+          pluginNamespace: SKIPPED_TESTS_SETTINGS.pluginNamespace,
+          rule: SKIPPED_TESTS_SETTINGS.rule,
           source: {
             kind: "module",
             pieceRoot:
@@ -513,9 +658,9 @@ describe("the imports the version 1 upgrade writes over a packaged install", () 
         'import piece0 from "@hailstails/hone/mechanisms/eslint/CD-40/cd40/cd40.eslint-plugin.js";\nexport default [];\n',
       clauses: [
         {
-          pluginNamespace: "hone-cd40",
-          rule: "max-params",
-          source: { kind: "reused", reuses: "typescript-eslint" },
+          pluginNamespace: PARAMETER_COUNT_SETTINGS.pluginNamespace,
+          rule: PARAMETER_COUNT_SETTINGS.rule,
+          source: { kind: "reused", reuses: PARAMETER_COUNT_SETTINGS.reuses },
         },
       ],
       namespaces: [
@@ -533,8 +678,8 @@ describe("the imports the version 1 upgrade writes over a packaged install", () 
         'import piece0 from "@hailstails/hone/mechanisms/eslint/CD-41/cd41/cd41.eslint-plugin.js";\nexport default [];\n',
       clauses: [
         {
-          pluginNamespace: "hone-cd41",
-          rule: "cognitive-complexity",
+          pluginNamespace: COGNITIVE_COMPLEXITY_SETTINGS.pluginNamespace,
+          rule: COGNITIVE_COMPLEXITY_SETTINGS.rule,
           source: {
             kind: "module",
             pieceRoot:
@@ -543,8 +688,8 @@ describe("the imports the version 1 upgrade writes over a packaged install", () 
           },
         },
         {
-          pluginNamespace: "hone-cd41",
-          rule: "function-length",
+          pluginNamespace: FUNCTION_LENGTH_SETTINGS.pluginNamespace,
+          rule: FUNCTION_LENGTH_SETTINGS.rule,
           source: {
             kind: "module",
             pieceRoot:
@@ -573,8 +718,8 @@ describe("the imports the version 1 upgrade writes over a packaged install", () 
         'import piece0 from "@hailstails/hone/mechanisms/eslint/CD-42/cd42/cd42.eslint-plugin.js";\nexport default [];\n',
       clauses: [
         {
-          pluginNamespace: "hone-cd42",
-          rule: "useless-else",
+          pluginNamespace: ELSE_AFTER_AN_EXIT_SETTINGS.pluginNamespace,
+          rule: ELSE_AFTER_AN_EXIT_SETTINGS.rule,
           source: {
             kind: "module",
             pieceRoot:
@@ -600,9 +745,9 @@ describe("the imports the version 1 upgrade writes over a packaged install", () 
         'import piece0 from "@hailstails/hone/mechanisms/eslint/CD-44/cd44/cd44.eslint-plugin.js";\nexport default [];\n',
       clauses: [
         {
-          pluginNamespace: "hone-cd44",
-          rule: "no-param-reassign",
-          source: { kind: "reused", reuses: "eslint" },
+          pluginNamespace: PARAMETER_REASSIGNMENT_SETTINGS.pluginNamespace,
+          rule: PARAMETER_REASSIGNMENT_SETTINGS.rule,
+          source: { kind: "reused", reuses: PARAMETER_REASSIGNMENT_SETTINGS.reuses },
         },
       ],
       namespaces: [
