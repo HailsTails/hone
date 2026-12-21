@@ -88,3 +88,44 @@ it("loads the installed ESLint runner's landing reader, giving a reading it cann
     loadedFrom: [[{ path: "/install/src/infrastructure/engines/eslint/runner/runner.js" }]],
   });
 });
+
+it.each([
+  {
+    namespace: {},
+    failure: {
+      kind: "runner-invalid",
+      mechanism: "walker",
+      detail: expect.stringContaining("loadLandingDirectives"),
+    },
+  },
+  {
+    namespace: { loadLandingDirectives: vi.fn().mockRejectedValue(new Error("compiler missing")) },
+    failure: {
+      kind: "runner-failed",
+      mechanism: "walker",
+      failure: {
+        kind: "runner-invalid-output",
+        detail: expect.stringContaining("compiler missing"),
+      },
+    },
+  },
+])(
+  "preserves the reason an installed Walker reader cannot load",
+  async ({ namespace, failure }) => {
+    const installRoot = createAbsoluteRoot("/install");
+    assert(installRoot.outcome === "ok");
+    const load = vi
+      .fn<ModuleLoaderPort["load"]>()
+      .mockResolvedValue({ outcome: "ok", value: namespace });
+    const readers = createLandingReaders({
+      modules: { load },
+      path: createPathPort({ flavour: "posix", workingDirectory: () => "/" }),
+      installRoot: installRoot.value,
+      moduleExtension: ".js",
+    });
+
+    const loaded = await readers.loadWalker();
+
+    expect(loaded).toEqual({ outcome: "failed", error: failure });
+  },
+);
