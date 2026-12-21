@@ -6,9 +6,19 @@ import {
   type ExecutionPolicy,
   type ExecutionPort,
 } from "../../src/infrastructure/node/process/execution-port.ts";
-import type { CommandRunPort, ProofCommand } from "./install-proof-ports.ts";
+import type { StepRun } from "./install-proof-plan.ts";
 
 export const LARGEST_PROOF_OUTPUT_BYTES = 1024 * 1024;
+
+export type ProofCommand = "git" | "npm" | "pnpm" | "node";
+
+export type CommandRunPort = {
+  readonly run: (request: {
+    readonly command: ProofCommand;
+    readonly arguments: readonly string[];
+    readonly directory: string;
+  }) => StepRun;
+};
 
 type ProofExecution = ExecutionPort<"captured", "none">;
 

@@ -1,7 +1,8 @@
 import { describe, expect, it, vi } from "vitest";
 
 import { createPathPort } from "../../../src/infrastructure/node/path-port.ts";
-import type { CommandRunPort, ScratchFilesPort } from "../../install-proof/install-proof-ports.ts";
+import type { CommandRunPort } from "../../install-proof/command-run-port.ts";
+import type { ScratchFilesPort } from "../../install-proof/install-proof-ports.ts";
 import type { PackageBuilderPort } from "./package-builder-port.ts";
 import { createPackagePacker } from "./package-packer.ts";
 
@@ -38,12 +39,10 @@ describe("createPackagePacker", () => {
       outputRoot: "/work/build",
       packDestination: "/work/tarball",
     });
+    const built = vi.mocked(build.run).mock.calls;
+    const runs = vi.mocked(commands.run).mock.calls;
 
-    expect({
-      packed,
-      built: vi.mocked(build.run).mock.calls,
-      runs: vi.mocked(commands.run).mock.calls,
-    }).toEqual({
+    expect({ packed, built, runs }).toEqual({
       packed: {
         outcome: "ok",
         value: {
