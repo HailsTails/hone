@@ -3,19 +3,15 @@ import { describe, expect, it, vi } from "vitest";
 import type { EngineBindingsRepository } from "../../../src/application/ports/engine-bindings-repository.ts";
 import type { Result } from "../../../src/domain/result.ts";
 import { createPathPort } from "../../../src/infrastructure/node/path-port.ts";
-import type { EntryDisposition } from "../../install-proof/install-proof-plan.ts";
-import type { CopiedEntry, ListedEntry } from "../../install-proof/install-proof-ports.ts";
+import type { ListedEntry } from "../../install-proof/install-proof-ports.ts";
 import type { CatalogueClausesPort } from "../catalogue-pages/catalogue-clauses-port.ts";
 import type {
   DeclarationPort,
   EmittedDeclaration,
 } from "../type-declarations/package-declarations.ts";
 import type { Bundle, BundledOutput, BundleFailure, BundlerPort } from "./esbuild-bundler-port.ts";
-import {
-  mapEntryToStagedDisposition,
-  type PublishedPackagePorts,
-  writePublishedPackage,
-} from "./published-package.ts";
+import { type PublishedPackagePorts, writePublishedPackage } from "./published-package.ts";
+import { mapEntryToStagedDisposition } from "./staged-bundle.ts";
 
 const STAGE = "/tmp/hailstails-hone-package-stage-1";
 
@@ -275,12 +271,6 @@ const SHIPPED_FILES = [
   "src/walker.js",
 ];
 
-const RENDER_FAILURE =
-  "FAIL: render the catalogue pages: load failure: file-malformed /package/piece.json not JSON\n";
-
-const PIECE_FAILURE =
-  "FAIL: plan src/infrastructure/engines/typescript-compiler/CD-15/piece.json: Expected property name or '}' in JSON at position 2 (line 1 column 3)";
-
 const BUILT_PIECE = `{
   "version": 1,
   "clauses": [
@@ -294,7 +284,7 @@ const BUILT_PIECE = `{
 }
 `;
 
-const PUBLISHED_ENTRIES = `  "exports": {
+const PUBLISHED_EXPORTS = `  "exports": {
     "./package.json": "./package.json",
     "./eslint-plugin": {
       "types": "./src/eslint-plugin.d.ts",
@@ -325,15 +315,9 @@ const PUBLISHED_ENTRIES = `  "exports": {
       "default": "./src/walker.js"
     }
   },
-  "files": [
-    "LICENSE",
-    "README.md",
-    "chunks",
-    "docs",
-    "rules",
-    "src"
-  ],
-  "engines": {
+`;
+
+const PUBLISHED_RUNTIME = `  "engines": {
     "node": "^22.18.0 || >=24"
   },
   "dependencies": {
@@ -341,8 +325,30 @@ const PUBLISHED_ENTRIES = `  "exports": {
   },
 `;
 
-const WRITTEN_PACKAGE = [
-  [{ path: "/out/package.json", text: expect.stringContaining(PUBLISHED_ENTRIES) }],
+const PUBLISHED_MANIFEST = `${PUBLISHED_EXPORTS}  "files": [
+    "LICENSE",
+    "README.md",
+    "chunks",
+    "docs",
+    "rules",
+    "src"
+  ],
+${PUBLISHED_RUNTIME}`;
+
+const PUBLISHED_MANIFEST_WITH_CHANGELOG = `${PUBLISHED_EXPORTS}  "files": [
+    "CHANGELOG.md",
+    "LICENSE",
+    "README.md",
+    "chunks",
+    "docs",
+    "rules",
+    "src"
+  ],
+${PUBLISHED_RUNTIME}`;
+
+const CHANGELOG = "# Changelog\n\n## 0.0.0\n\n### Fixes\n\n- read the right line (#1)\n";
+
+const WRITTEN_BUNDLE = [
   [{ path: "/out/src/hone.js", text: "#!/usr/bin/env node\nawait run();\n" }],
   [{ path: "/out/src/walker.js", text: "export const folderScope = 1;\n" }],
   [{ path: "/out/src/eslint-plugin.js", text: "export default {};\n" }],
@@ -364,8 +370,9 @@ const WRITTEN_PACKAGE = [
     },
   ],
   [{ path: "/out/chunks/chunk-A.js", text: "export {};\n" }],
-  [{ path: "/out/README.md", text: README }],
-  [{ path: "/out/LICENSE", text: LICENSE }],
+];
+
+const WRITTEN_CONTENT = [
   [
     {
       path: "/out/src/infrastructure/disciplines-file/version-one-names.json",
@@ -507,6 +514,7 @@ describe("writePublishedPackage", () => {
     });
 
     const staged = vi.mocked(ports.stageTree).mock.calls;
+
     expect({ packaged, staged }).toEqual({
       packaged: { outcome: "ok", value: { outputRoot: "/out", files: SHIPPED_FILES } },
       staged: [
@@ -538,6 +546,7 @@ describe("writePublishedPackage", () => {
     });
 
     const written = vi.mocked(ports.writeStagedSource).mock.calls;
+
     expect({ packaged, written }).toEqual({
       packaged: { outcome: "ok", value: { outputRoot: "/out", files: SHIPPED_FILES } },
       written: [
@@ -558,6 +567,7 @@ describe("writePublishedPackage", () => {
     });
 
     const bundled = vi.mocked(ports.bundler.bundle).mock.calls;
+
     expect({ packaged, bundled }).toEqual({
       packaged: { outcome: "ok", value: { outputRoot: "/out", files: SHIPPED_FILES } },
       bundled: [
@@ -594,31 +604,75 @@ describe("writePublishedPackage", () => {
     });
 
     const removed = vi.mocked(ports.removeStage).mock.calls;
+
     expect({ packaged, removed }).toEqual({
       packaged: { outcome: "ok", value: { outputRoot: "/out", files: SHIPPED_FILES } },
       removed: [[{ path: STAGE }]],
     });
   });
 
-  it("clears the output root, then writes the published manifest, the bundle, the shipped documents and data, the catalogue pages, the built pieces naming their .js modules and the declarations beside their entries", async () => {
-    const ports = createPorts({});
+  it.each([
+    {
+      shipped: "with no changelog",
+      findRootFile: rootFilesFinding("absent"),
+      readShippedFile: shippedFilesReading(README),
+      files: SHIPPED_FILES,
+      written: [
+        [{ path: "/out/package.json", text: expect.stringContaining(PUBLISHED_MANIFEST) }],
+        ...WRITTEN_BUNDLE,
+        [{ path: "/out/README.md", text: README }],
+        [{ path: "/out/LICENSE", text: LICENSE }],
+        ...WRITTEN_CONTENT,
+      ],
+    },
+    {
+      shipped: "with the changelog the release writes, though it names the version being built",
+      findRootFile: rootFilesFinding("present"),
+      readShippedFile: vi
+        .fn<PublishedPackagePorts["readShippedFile"]>()
+        .mockReturnValueOnce({ outcome: "ok", value: README })
+        .mockReturnValueOnce({ outcome: "ok", value: CHANGELOG })
+        .mockReturnValueOnce({ outcome: "ok", value: LICENSE })
+        .mockReturnValueOnce({ outcome: "ok", value: VERSION_ONE_NAMES })
+        .mockReturnValueOnce({ outcome: "ok", value: RULES_README })
+        .mockReturnValueOnce({ outcome: "ok", value: DISCIPLINE })
+        .mockReturnValueOnce({ outcome: "ok", value: WHY_CHAIN }),
+      files: ["CHANGELOG.md", ...SHIPPED_FILES],
+      written: [
+        [
+          {
+            path: "/out/package.json",
+            text: expect.stringContaining(PUBLISHED_MANIFEST_WITH_CHANGELOG),
+          },
+        ],
+        ...WRITTEN_BUNDLE,
+        [{ path: "/out/README.md", text: README }],
+        [{ path: "/out/CHANGELOG.md", text: CHANGELOG }],
+        [{ path: "/out/LICENSE", text: LICENSE }],
+        ...WRITTEN_CONTENT,
+      ],
+    },
+  ])(
+    "clears the output root, then writes the published manifest, the bundle, the shipped documents and data, the catalogue pages, the built pieces naming their .js modules and the declarations beside their entries, $shipped",
+    async ({ findRootFile, readShippedFile, files, written }) => {
+      const ports = createPorts({ findRootFile, readShippedFile });
 
-    const packaged = await writePublishedPackage({
-      ports,
-      packageRoot: "/package",
-      outputRoot: "/out",
-    });
+      const packaged = await writePublishedPackage({
+        ports,
+        packageRoot: "/package",
+        outputRoot: "/out",
+      });
 
-    expect({
-      packaged,
-      cleared: vi.mocked(ports.clearOutput).mock.calls,
-      written: vi.mocked(ports.writeOutput).mock.calls,
-    }).toEqual({
-      packaged: { outcome: "ok", value: { outputRoot: "/out", files: SHIPPED_FILES } },
-      cleared: [[{ path: "/out" }]],
-      written: WRITTEN_PACKAGE,
-    });
-  });
+      const cleared = vi.mocked(ports.clearOutput).mock.calls;
+      const writes = vi.mocked(ports.writeOutput).mock.calls;
+
+      expect({ packaged, cleared, writes }).toEqual({
+        packaged: { outcome: "ok", value: { outputRoot: "/out", files } },
+        cleared: [[{ path: "/out" }]],
+        writes: written,
+      });
+    },
+  );
 
   it("clears the output root before it writes the first file", async () => {
     const ports = createPorts({});
@@ -645,12 +699,11 @@ describe("writePublishedPackage", () => {
       outputRoot: "/out",
     });
 
-    expect({
-      packaged,
-      listed: vi.mocked(ports.listSourceFolder).mock.calls,
-      found: vi.mocked(ports.findRootFile).mock.calls,
-      pieces: vi.mocked(ports.readPiece).mock.calls,
-    }).toEqual({
+    const listed = vi.mocked(ports.listSourceFolder).mock.calls;
+    const found = vi.mocked(ports.findRootFile).mock.calls;
+    const pieces = vi.mocked(ports.readPiece).mock.calls;
+
+    expect({ packaged, listed, found, pieces }).toEqual({
       packaged: { outcome: "ok", value: { outputRoot: "/out", files: SHIPPED_FILES } },
       listed: [
         [{ path: "/package/src" }],
@@ -680,13 +733,12 @@ describe("writePublishedPackage", () => {
       outputRoot: "/out",
     });
 
-    expect({
-      packaged,
-      manifest: vi.mocked(ports.readManifest).mock.calls,
-      lock: vi.mocked(ports.readLock).mock.calls,
-      staged: vi.mocked(ports.readStagedSource).mock.calls,
-      shipped: vi.mocked(ports.readShippedFile).mock.calls,
-    }).toEqual({
+    const manifest = vi.mocked(ports.readManifest).mock.calls;
+    const lock = vi.mocked(ports.readLock).mock.calls;
+    const staged = vi.mocked(ports.readStagedSource).mock.calls;
+    const shipped = vi.mocked(ports.readShippedFile).mock.calls;
+
+    expect({ packaged, manifest, lock, staged, shipped }).toEqual({
       packaged: { outcome: "ok", value: { outputRoot: "/out", files: SHIPPED_FILES } },
       manifest: [[{ path: "/package/package.json" }]],
       lock: [[{ path: "/package/pnpm-lock.yaml" }]],
@@ -704,34 +756,6 @@ describe("writePublishedPackage", () => {
         [{ path: "/package/docs/why-chain-contract.md" }],
       ],
     });
-  });
-
-  it("ships the changelog the release writes, though it names the version being built", async () => {
-    const changelog = "# Changelog\n\n## 0.0.0\n\n### Fixes\n\n- read the right line (#1)\n";
-    const ports = createPorts({
-      findRootFile: rootFilesFinding("present"),
-      readShippedFile: vi
-        .fn<PublishedPackagePorts["readShippedFile"]>()
-        .mockReturnValueOnce({ outcome: "ok", value: README })
-        .mockReturnValueOnce({ outcome: "ok", value: changelog })
-        .mockReturnValueOnce({ outcome: "ok", value: LICENSE })
-        .mockReturnValueOnce({ outcome: "ok", value: VERSION_ONE_NAMES })
-        .mockReturnValueOnce({ outcome: "ok", value: RULES_README })
-        .mockReturnValueOnce({ outcome: "ok", value: DISCIPLINE })
-        .mockReturnValueOnce({ outcome: "ok", value: WHY_CHAIN }),
-    });
-
-    const packaged = await writePublishedPackage({
-      ports,
-      packageRoot: "/package",
-      outputRoot: "/out",
-    });
-
-    expect(packaged).toEqual({
-      outcome: "ok",
-      value: { outputRoot: "/out", files: ["CHANGELOG.md", ...SHIPPED_FILES] },
-    });
-    expect(ports.writeOutput).toHaveBeenCalledWith({ path: "/out/CHANGELOG.md", text: changelog });
   });
 
   it("fails naming a guide page that names the version being built when the changelog ships beside it, writing nothing", async () => {
@@ -754,11 +778,10 @@ describe("writePublishedPackage", () => {
       outputRoot: "/out",
     });
 
-    expect({
-      packaged,
-      cleared: vi.mocked(ports.clearOutput).mock.calls,
-      written: vi.mocked(ports.writeOutput).mock.calls,
-    }).toEqual({
+    const cleared = vi.mocked(ports.clearOutput).mock.calls;
+    const written = vi.mocked(ports.writeOutput).mock.calls;
+
+    expect({ packaged, cleared, written }).toEqual({
       cleared: [],
       packaged: {
         outcome: "failed",
@@ -825,11 +848,14 @@ describe("writePublishedPackage", () => {
         outputRoot: "/out",
       });
 
-      expect({
-        packaged,
-        cleared: vi.mocked(ports.clearOutput).mock.calls,
-        written: vi.mocked(ports.writeOutput).mock.calls,
-      }).toEqual({ packaged: { outcome: "failed", error }, cleared: [], written: [] });
+      const cleared = vi.mocked(ports.clearOutput).mock.calls;
+      const written = vi.mocked(ports.writeOutput).mock.calls;
+
+      expect({ packaged, cleared, written }).toEqual({
+        packaged: { outcome: "failed", error },
+        cleared: [],
+        written: [],
+      });
     },
   );
 
@@ -862,12 +888,16 @@ describe("writePublishedPackage", () => {
         outputRoot: "/out",
       });
 
-      expect({
-        packaged,
-        bundled: vi.mocked(ports.bundler.bundle).mock.calls,
-        cleared: vi.mocked(ports.clearOutput).mock.calls,
-        written: vi.mocked(ports.writeOutput).mock.calls,
-      }).toEqual({ packaged: { outcome: "failed", error }, bundled: [], cleared: [], written: [] });
+      const bundled = vi.mocked(ports.bundler.bundle).mock.calls;
+      const cleared = vi.mocked(ports.clearOutput).mock.calls;
+      const written = vi.mocked(ports.writeOutput).mock.calls;
+
+      expect({ packaged, bundled, cleared, written }).toEqual({
+        packaged: { outcome: "failed", error },
+        bundled: [],
+        cleared: [],
+        written: [],
+      });
     },
   );
 
@@ -893,11 +923,10 @@ describe("writePublishedPackage", () => {
       outputRoot: "/out",
     });
 
-    expect({
-      packaged,
-      cleared: vi.mocked(ports.clearOutput).mock.calls,
-      written: vi.mocked(ports.writeOutput).mock.calls,
-    }).toEqual({
+    const cleared = vi.mocked(ports.clearOutput).mock.calls;
+    const written = vi.mocked(ports.writeOutput).mock.calls;
+
+    expect({ packaged, cleared, written }).toEqual({
       cleared: [],
       packaged: { outcome: "failed", error },
       written: [],
@@ -930,13 +959,16 @@ describe("writePublishedPackage", () => {
       outputRoot: "/out",
     });
 
-    expect({
-      packaged,
-      cleared: vi.mocked(ports.clearOutput).mock.calls,
-      written: vi.mocked(ports.writeOutput).mock.calls,
-    }).toEqual({
+    const cleared = vi.mocked(ports.clearOutput).mock.calls;
+    const written = vi.mocked(ports.writeOutput).mock.calls;
+
+    expect({ packaged, cleared, written }).toEqual({
       cleared: [],
-      packaged: { outcome: "failed", error: RENDER_FAILURE },
+      packaged: {
+        outcome: "failed",
+        error:
+          "FAIL: render the catalogue pages: load failure: file-malformed /package/piece.json not JSON\n",
+      },
       written: [],
     });
   });
@@ -958,11 +990,10 @@ describe("writePublishedPackage", () => {
       outputRoot: "/out",
     });
 
-    expect({
-      packaged,
-      cleared: vi.mocked(ports.clearOutput).mock.calls,
-      written: vi.mocked(ports.writeOutput).mock.calls,
-    }).toEqual({
+    const cleared = vi.mocked(ports.clearOutput).mock.calls;
+    const written = vi.mocked(ports.writeOutput).mock.calls;
+
+    expect({ packaged, cleared, written }).toEqual({
       cleared: [],
       packaged: { outcome: "failed", error: "FAIL: resolve the package root: /package" },
       written: [],
@@ -983,12 +1014,11 @@ describe("writePublishedPackage", () => {
       outputRoot: "/out",
     });
 
-    expect({
-      packaged,
-      cleared: vi.mocked(ports.clearOutput).mock.calls,
-      written: vi.mocked(ports.writeOutput).mock.calls,
-      removed: vi.mocked(ports.removeStage).mock.calls,
-    }).toEqual({
+    const cleared = vi.mocked(ports.clearOutput).mock.calls;
+    const written = vi.mocked(ports.writeOutput).mock.calls;
+    const removed = vi.mocked(ports.removeStage).mock.calls;
+
+    expect({ packaged, cleared, written, removed }).toEqual({
       packaged: { outcome: "failed", error: 'FAIL: bundle: Could not resolve "x"' },
       cleared: [],
       written: [],
@@ -1009,28 +1039,17 @@ describe("writePublishedPackage", () => {
       outputRoot: "/out",
     });
 
-    expect({
-      packaged,
-      cleared: vi.mocked(ports.clearOutput).mock.calls,
-      written: vi.mocked(ports.writeOutput).mock.calls,
-    }).toEqual({
+    const cleared = vi.mocked(ports.clearOutput).mock.calls;
+    const written = vi.mocked(ports.writeOutput).mock.calls;
+
+    expect({ packaged, cleared, written }).toEqual({
       cleared: [],
-      packaged: { outcome: "failed", error: PIECE_FAILURE },
+      packaged: {
+        outcome: "failed",
+        error:
+          "FAIL: plan src/infrastructure/engines/typescript-compiler/CD-15/piece.json: Expected property name or '}' in JSON at position 2 (line 1 column 3)",
+      },
       written: [],
     });
-  });
-});
-
-describe("mapEntryToStagedDisposition", () => {
-  it.each<{ readonly entry: CopiedEntry; readonly disposition: EntryDisposition }>([
-    { entry: { name: "src", entryKind: "folder" }, disposition: "kept" },
-    { entry: { name: "tests", entryKind: "folder" }, disposition: "left-out" },
-    { entry: { name: "node_modules", entryKind: "folder" }, disposition: "left-out" },
-    { entry: { name: "run-check.ts", entryKind: "file" }, disposition: "kept" },
-    { entry: { name: "run-check.test.ts", entryKind: "file" }, disposition: "left-out" },
-  ])("stages $entry.name as $disposition", ({ entry, disposition }) => {
-    const staged = mapEntryToStagedDisposition(entry);
-
-    expect(staged).toBe(disposition);
   });
 });
