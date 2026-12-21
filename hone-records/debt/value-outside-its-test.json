@@ -558,11 +558,6 @@
     },
     {
       "answers": "value-outside-its-test#test-body",
-      "file": "src/infrastructure/git/git-port.test.ts",
-      "findings": 1
-    },
-    {
-      "answers": "value-outside-its-test#test-body",
       "file": "src/infrastructure/hone-config-file/rule-set-root.test.ts",
       "findings": 2
     },

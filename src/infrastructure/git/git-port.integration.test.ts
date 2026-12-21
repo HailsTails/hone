@@ -12,6 +12,7 @@ import {
   createDefaultGitCommitPort,
   createDefaultGitExecutionPort,
   createDefaultGitPort,
+  createDefaultGitPrePushPort,
 } from "./git-port.ts";
 
 const IDENTITY = [
@@ -65,6 +66,51 @@ describe("createDefaultGitPort over a package folder below the git root", () => 
     });
 
     expect(changed).toEqual({ outcome: "ok", value: ["kept.ts", "added.ts"] });
+  });
+
+  it("refuses tracked edits only in the tree the pre-push check will measure", () => {
+    const created = createTemporaryDirectoryOutside({
+      outside: absolutePathSchema.parse(import.meta.dirname),
+    });
+    assert(created.outcome === "ok");
+    onTestFinished(() => {
+      directories.remove({ path: created.value });
+    });
+    const root = created.value;
+    const packageRoot = absolutePathSchema.parse(`${root}/pkg`);
+    const siblingRoot = absolutePathSchema.parse(`${root}/pkg-other`);
+    directory.create({ path: packageRoot });
+    directory.create({ path: siblingRoot });
+    git.run({ arguments: ["-C", root, "init", "-q"] });
+    fileText.write({ path: `${packageRoot}/kept.ts`, text: "export const kept = 1;\n" });
+    fileText.write({ path: `${siblingRoot}/edited.ts`, text: "export const edited = 1;\n" });
+    git.run({ arguments: ["-C", root, "add", "-A"] });
+    git.run({ arguments: ["-C", root, ...IDENTITY, "commit", "-q", "-m", "base"] });
+    const head = createDefaultGitCommitPort().readCommit({ repoRoot: root, revision: "HEAD" });
+    assert(head.outcome === "ok");
+    fileText.write({ path: `${siblingRoot}/edited.ts`, text: "export const edited = 2;\n" });
+    const push = createDefaultGitPrePushPort();
+    const update = {
+      remote: "origin",
+      updates: `refs/heads/topic ${head.value} refs/heads/topic 0000000000000000000000000000000000000000\n`,
+    };
+
+    const packageCheck = push.resolveScope({ repoRoot: packageRoot, ...update });
+    const siblingCheck = push.resolveScope({ repoRoot: siblingRoot, ...update });
+    const rootCheck = push.resolveScope({ repoRoot: root, ...update });
+
+    const dirty = {
+      outcome: "failed",
+      error: {
+        detail:
+          "Tracked files differ from the pushed commit. Commit or stash the tracked changes, then push again.",
+      },
+    };
+    expect({ packageCheck, siblingCheck, rootCheck }).toEqual({
+      packageCheck: { outcome: "ok", value: { kind: "check" } },
+      siblingCheck: dirty,
+      rootCheck: dirty,
+    });
   });
 
   it("reads a package file's base text from the package's own path", () => {
