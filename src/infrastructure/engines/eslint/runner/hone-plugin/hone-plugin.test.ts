@@ -10,9 +10,16 @@ import { createAbsoluteRoot } from "../../../../../domain/repository/absolute-pa
 import { createPathPort } from "../../../../node/path-port.ts";
 import cd27Plugin from "../../../protocol/plugin-rules/test-modifiers.ts";
 import type { PieceRule, ReusedRulePort } from "../pieces/reused-rule-port.ts";
+import { RULE_WITHOUT_SOURCE } from "../pieces/rule-without-source.ts";
 import type { EslintMajorBoundary } from "../toolchain/eslint-major-boundary.ts";
 import type { PluginCheck } from "./check-rule-id.ts";
-import { type HonePluginFailure, honePluginAt, honePluginFailureText } from "./hone-plugin.ts";
+import {
+  type HonePluginFailure,
+  type HonePluginSources,
+  honePluginAt,
+  honePluginFailureText,
+  mapSelectionToReusedRules,
+} from "./hone-plugin.ts";
 
 const SILENT_BOUNDARY: EslintMajorBoundary = {
   nearestLookup: { flags: [] },
@@ -69,7 +76,7 @@ const createPlugin = (request: {
     path: createPathPort({ flavour: "posix", workingDirectory: () => "/repo" }),
     modules: { load },
     boundary: SILENT_BOUNDARY,
-    reusedRules: { read: vi.fn<ReusedRulePort["read"]>() },
+    reusedRulesFor: () => ({ read: vi.fn<ReusedRulePort["read"]>() }),
   });
   return { built, read, load };
 };
@@ -258,19 +265,17 @@ describe("honePluginAt for a piece that reuses an outside rule", () => {
         '{"version":2,"anchor":{"kind":"keyword","keyword":"function"},"settings":{"pluginNamespace":"hone-cd40","reuses":"typescript-eslint","rule":"max-params"}}',
     });
     const load = vi.fn<ModuleLoaderPort["load"]>();
+    const parameterCount: PluginCheck = {
+      name: "parameter-count",
+      symptom: { name: "positional-parameters", title: "Positional parameters", ruleSet: "hone" },
+      engines: [{ name: "eslint" }],
+    };
+    const reusedRulesFor = vi
+      .fn<HonePluginSources["reusedRulesFor"]>()
+      .mockReturnValue({ read: reusedRead });
 
     const built = await honePluginAt({
-      checks: [
-        {
-          name: "parameter-count",
-          symptom: {
-            name: "positional-parameters",
-            title: "Positional parameters",
-            ruleSet: "hone",
-          },
-          engines: [{ name: "eslint" }],
-        },
-      ],
+      checks: [parameterCount],
       installRoot: installRoot.value,
       fileText: {
         read,
@@ -280,7 +285,7 @@ describe("honePluginAt for a piece that reuses an outside rule", () => {
       path: createPathPort({ flavour: "posix", workingDirectory: () => "/repo" }),
       modules: { load },
       boundary: SILENT_BOUNDARY,
-      reusedRules: { read: reusedRead },
+      reusedRulesFor,
     });
 
     expect(built).toEqual({
@@ -295,8 +300,43 @@ describe("honePluginAt for a piece that reuses an outside rule", () => {
         },
       },
     });
-    expect(reusedRead.mock.calls).toEqual([[{ reuses: "typescript-eslint", rule: "max-params" }]]);
+    expect({ ports: reusedRulesFor.mock.calls, reads: reusedRead.mock.calls }).toEqual({
+      ports: [[parameterCount]],
+      reads: [[{ reuses: "typescript-eslint", rule: "max-params" }]],
+    });
     expect(load).not.toHaveBeenCalled();
+  });
+});
+
+describe("mapSelectionToReusedRules", () => {
+  it("reads a selected check's reused rule through the port it is handed, so an unread source fails", () => {
+    const reusedRules: ReusedRulePort = {
+      read: (request) => ({ outcome: "failed", error: { kind: "source-unread", ...request } }),
+    };
+    const reusedRulesFor = mapSelectionToReusedRules({
+      selectedRuleIds: new Set(["hone/test-switched-off#skipped-tests"]),
+      reusedRules,
+    });
+
+    const port = reusedRulesFor(SKIPPED_TESTS_CHECK);
+
+    expect(port).toBe(reusedRules);
+  });
+
+  it("gives an unselected check the rule that reports nothing when its reused source was not read", () => {
+    const reusedRulesFor = mapSelectionToReusedRules({
+      selectedRuleIds: new Set(["hone/authored-class-or-this#class-keyword"]),
+      reusedRules: {
+        read: (request) => ({ outcome: "failed", error: { kind: "source-unread", ...request } }),
+      },
+    });
+
+    const read = reusedRulesFor(SKIPPED_TESTS_CHECK).read({
+      reuses: "typescript-eslint",
+      rule: "max-params",
+    });
+
+    expect(read).toEqual({ outcome: "ok", value: RULE_WITHOUT_SOURCE });
   });
 });
 
@@ -344,6 +384,15 @@ describe("honePluginFailureText", () => {
         rule: "no-such-rule",
       },
       text: "the piece /install/src/infrastructure/engines/eslint/test-switched-off/skipped-tests/piece.json cannot be built: the reused rule no-such-rule is not one typescript-eslint holds",
+    },
+    {
+      failure: {
+        kind: "source-unread",
+        pieceFile: PIECE_FILE,
+        reuses: "typescript-eslint",
+        rule: "max-params",
+      },
+      text: "the piece /install/src/infrastructure/engines/eslint/test-switched-off/skipped-tests/piece.json cannot be built: the reused rule max-params needs typescript-eslint, which this run did not read",
     },
     {
       failure: { kind: "check-rule-missing", ruleId: "hone/test-switched-off#skipped-tests" },

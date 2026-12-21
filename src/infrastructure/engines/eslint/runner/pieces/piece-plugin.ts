@@ -63,6 +63,7 @@ export const mapPiecePluginFailureToText = (request: {
     case "plugin-invalid":
       return `the plugin module ${failure.pluginModule} is not an ESLint plugin: ${failure.detail}`;
     case "rule-missing":
+    case "source-unread":
       return mapReusedRuleFailureToText({ failure });
   }
 };

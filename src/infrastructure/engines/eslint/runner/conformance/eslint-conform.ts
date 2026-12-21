@@ -27,7 +27,6 @@ import {
 } from "../pieces/eslint-plugin-schema.ts";
 import { namespaceOwnershipRefusal } from "../pieces/namespace-ownership.ts";
 import { mapPiecePluginFailureToText, readPiecePlugin } from "../pieces/piece-plugin.ts";
-import { mapPieceSettingsToReusedSources } from "../pieces/requested-sources.ts";
 import { type EslintPort, reservedNamespace } from "../toolchain/eslint-instance.ts";
 
 export type Outcome<Value> = Result<Value, RunnerFailure>;
@@ -150,7 +149,7 @@ export const conformedNamedCases = async (request: {
     return pieceInvalid({ pieceRoot: binding.pieceRoot, detail: z.prettifyError(cwd.error) });
   }
   const reusedRules = await request.eslint.reusedRuleSources.read({
-    sources: mapPieceSettingsToReusedSources({ settings: [settings.data] }),
+    sources: settings.data.reuses === undefined ? [] : [settings.data.reuses],
   });
   if (reusedRules.outcome === "failed") return reusedRules;
   const plugin = await readPiecePlugin({

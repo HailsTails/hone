@@ -27,6 +27,7 @@ export type ProjectedCheck = {
   readonly ruleId: string;
   readonly options: RuleOptions;
   readonly scope?: CheckScope;
+  readonly reuses?: ReusedRuleSource;
   readonly plugin?: ProjectedCheckPlugin;
 };
 

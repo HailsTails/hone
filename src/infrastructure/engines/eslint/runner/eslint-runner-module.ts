@@ -27,8 +27,12 @@ import {
   createVersionOneProjectionPort,
   ESLINT_PROJECTED_KINDS,
 } from "./embedded-runner/create-eslint-runner.ts";
-import { mapPieceSettingsToReusedSources } from "./pieces/requested-sources.ts";
 import type { ReusedRuleSourcesPort } from "./pieces/reused-rule-sources-port.ts";
+import {
+  createProjectedNamedChecks,
+  mapProjectedChecksToReusedSources,
+  mapProjectionFailureToRunnerFailure,
+} from "./projection/projected-checks.ts";
 import type { EslintProjectionFiles } from "./projection/projection-kinds.ts";
 import { createEslintPort, type EslintToolchain } from "./toolchain/eslint-instance.ts";
 
@@ -95,10 +99,23 @@ const mapToolchainFailureToRunFailure = async (request: {
   readonly run: NamedEslintRunRequest;
   readonly reusedRuleSources: ReusedRuleSourcesPort;
 }): Promise<Result<never, RunnerFailure>> => {
+  const projected = createProjectedNamedChecks({
+    checks: request.run.checks ?? [],
+    bindings: request.run.bindings,
+  });
+  if (projected.outcome === "failed") {
+    return {
+      outcome: "failed",
+      error: gatheredPeerFailure({
+        failures: [
+          request.failure,
+          mapProjectionFailureToRunnerFailure({ failure: projected.error }),
+        ],
+      }),
+    };
+  }
   const peers = await request.reusedRuleSources.readPeers({
-    sources: mapPieceSettingsToReusedSources({
-      settings: request.run.bindings.map(({ settings }) => settings),
-    }),
+    sources: mapProjectedChecksToReusedSources({ projected: projected.value }),
   });
   return {
     outcome: "failed",
