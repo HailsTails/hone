@@ -24,7 +24,24 @@ describe("runnerFailureSchema", () => {
   it.each(PEER_KINDS)("accepts a toolchain-unavailable failure naming a %s peer", (peer) => {
     const failure = {
       kind: "toolchain-unavailable",
-      peers: [{ packageName: "eslint", peer, supported: "^9.0.0", found: "not installed" }],
+      peers: [
+        { packageName: "eslint", peer, supported: "^9.0.0", found: { state: "not-installed" } },
+      ],
+    };
+
+    const parsed = runnerFailureSchema.safeParse(failure);
+
+    expect(parsed).toEqual({ success: true, data: failure });
+  });
+
+  it.each([
+    { found: { state: "not-installed" } },
+    { found: { state: "installed", version: "8.57.1" } },
+    { found: { state: "unloadable", detail: "Unexpected end of JSON input" } },
+  ])("accepts a toolchain-unavailable failure whose peer is $found.state", ({ found }) => {
+    const failure = {
+      kind: "toolchain-unavailable",
+      peers: [{ packageName: "eslint", peer: "optional", supported: "^9.0.0", found }],
     };
 
     const parsed = runnerFailureSchema.safeParse(failure);

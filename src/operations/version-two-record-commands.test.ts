@@ -269,6 +269,42 @@ const createOutOfDateProjectionInput = (request: {
   },
 });
 
+const PLUGIN_NOT_INSTALLED: RunLoadFailure = {
+  context: "engines",
+  failure: {
+    kind: "engine-failed",
+    engine: "eslint",
+    failure: {
+      kind: "toolchain-unavailable",
+      peers: [
+        {
+          packageName: "@typescript-eslint/eslint-plugin",
+          peer: "optional",
+          supported: "^8.58.0",
+          found: { state: "not-installed" },
+        },
+      ],
+    },
+  },
+};
+
+const createPluginMissingInput = (request: {
+  readonly repoRoot: AbsolutePath;
+  readonly recordsFolder: RepoPath;
+  readonly projectionFile: RepoPath;
+}): VersionTwoRecordInput => {
+  const input = createOutOfDateProjectionInput(request);
+  return {
+    ...input,
+    stages: {
+      ...input.stages,
+      engines: vi
+        .fn<VersionTwoStages["engines"]>()
+        .mockResolvedValue({ outcome: "failed", error: PLUGIN_NOT_INSTALLED }),
+    },
+  };
+};
+
 const CLAIMED_TYPE: Symptom = {
   ruleSet: TOOL_RULE_SET,
   name: "claimed-type",
@@ -967,6 +1003,70 @@ describe("runVersionTwoPruneDebt, an out-of-date projection", () => {
           },
         },
       },
+      storesOpened: [],
+      sourcesOpened: [],
+    });
+  });
+});
+
+describe("runVersionTwoRecordDebt, a selected check whose reused rules can't be read", () => {
+  it("gives the engine's failure and records nothing", async () => {
+    const repoRoot = createAbsoluteRoot(REPO_ROOT);
+    assert(repoRoot.outcome === "ok");
+    const recordsFolder = createRepoPath("hone-records");
+    assert(recordsFolder.outcome === "ok");
+    const projectionFile = createRepoPath(PROJECTION_FILE);
+    assert(projectionFile.outcome === "ok");
+    const input = createPluginMissingInput({
+      repoRoot: repoRoot.value,
+      recordsFolder: recordsFolder.value,
+      projectionFile: projectionFile.value,
+    });
+
+    const recorded = await runVersionTwoRecordDebt({
+      ...input,
+      leave: [],
+      projectCommand: PROJECT_COMMAND,
+    });
+
+    const storesOpened = vi.mocked(input.recordsStoreOf).mock.calls;
+    const sourcesOpened = vi.mocked(input.recordsSourceFor).mock.calls;
+
+    expect({ recorded, storesOpened, sourcesOpened }).toEqual({
+      recorded: { outcome: "failed", error: PLUGIN_NOT_INSTALLED },
+      storesOpened: [],
+      sourcesOpened: [],
+    });
+  });
+});
+
+describe("runVersionTwoPruneDebt, a selected check whose reused rules can't be read", () => {
+  it("gives the engine's failure and prunes nothing", async () => {
+    const repoRoot = createAbsoluteRoot(REPO_ROOT);
+    assert(repoRoot.outcome === "ok");
+    const recordsFolder = createRepoPath("hone-records");
+    assert(recordsFolder.outcome === "ok");
+    const projectionFile = createRepoPath(PROJECTION_FILE);
+    assert(projectionFile.outcome === "ok");
+    const input = createPluginMissingInput({
+      repoRoot: repoRoot.value,
+      recordsFolder: recordsFolder.value,
+      projectionFile: projectionFile.value,
+    });
+
+    const pruned = await runVersionTwoPruneDebt({
+      ...input,
+      forfeiture: undefined,
+      projectCommand: PROJECT_COMMAND,
+      settingsText: { read: vi.fn<SettingsText["read"]>(), write: vi.fn<SettingsText["write"]>() },
+      excludeEntriesEditor: { remove: vi.fn<ExcludeEntriesEditor["remove"]>() },
+    });
+
+    const storesOpened = vi.mocked(input.recordsStoreOf).mock.calls;
+    const sourcesOpened = vi.mocked(input.recordsSourceFor).mock.calls;
+
+    expect({ pruned, storesOpened, sourcesOpened }).toEqual({
+      pruned: { outcome: "failed", error: PLUGIN_NOT_INSTALLED },
       storesOpened: [],
       sourcesOpened: [],
     });

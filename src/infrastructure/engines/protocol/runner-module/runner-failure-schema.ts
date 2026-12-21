@@ -12,7 +12,11 @@ const unavailablePeerSchema = z
     packageName: z.string(),
     peer: peerKindSchema,
     supported: z.string(),
-    found: z.string(),
+    found: z.discriminatedUnion("state", [
+      z.object({ state: z.literal("not-installed") }).readonly(),
+      z.object({ state: z.literal("installed"), version: z.string() }).readonly(),
+      z.object({ state: z.literal("unloadable"), detail: z.string() }).readonly(),
+    ]),
   })
   .readonly();
 

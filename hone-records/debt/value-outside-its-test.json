@@ -378,11 +378,6 @@
     },
     {
       "answers": "value-outside-its-test#test-body",
-      "file": "src/infrastructure/engines/oxlint/runner/runner.test.ts",
-      "findings": 3
-    },
-    {
-      "answers": "value-outside-its-test#test-body",
       "file": "src/infrastructure/engines/oxlint/runner/script-exceptions.test.ts",
       "findings": 1
     },
@@ -470,11 +465,6 @@
       "answers": "value-outside-its-test#test-body",
       "file": "src/infrastructure/engines/walker/runner/pieces/walker-check-schema.test.ts",
       "findings": 3
-    },
-    {
-      "answers": "value-outside-its-test#test-body",
-      "file": "src/infrastructure/engines/walker/runner/toolchain/typescript-toolchain.test.ts",
-      "findings": 2
     },
     {
       "answers": "value-outside-its-test#test-body",
