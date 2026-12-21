@@ -9,7 +9,13 @@ import { createRuleSetName } from "../../../../../domain/rule-set/create-rule-se
 import type { CheckBinding, LintCheckBinding } from "../../../../../domain/runner/check-binding.ts";
 import { everyOk } from "../../../../../domain/settings/every-ok.ts";
 import { createPathPort } from "../../../../node/path-port.ts";
-import { checksPluginImportOf, createProjectedNamedChecks } from "./projected-checks.ts";
+import type { ProjectedCheck } from "./checks-projection.ts";
+import {
+  checksPluginImportOf,
+  createProjectedNamedChecks,
+  mapProjectedChecksToReusedSources,
+  mapProjectionFailureToRunnerFailure,
+} from "./projected-checks.ts";
 
 const WALKER_ENGINE: Engine = { name: "walker" };
 
@@ -474,7 +480,37 @@ describe("createProjectedNamedChecks", () => {
           check: "skipped-tests",
           ruleId: "team/no-param-reassign",
           options: [],
+          reuses: "eslint",
           plugin: { namespace: "team", rule: "no-param-reassign", reuses: "eslint" },
+        },
+      ],
+    });
+  });
+
+  it("projects the outside source a check of Hone's own reuses, with no plugin", () => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    const reusingBinding: CheckBinding = {
+      ...PARAMETER_COUNT_BINDING,
+      settings: { pluginNamespace: "hone-cd40", reuses: "typescript-eslint", rule: "max-params" },
+      edition: firstEdition.value,
+    };
+
+    const projected = createProjectedNamedChecks({
+      checks: PLUGIN_CHECKS,
+      bindings: [reusingBinding],
+    });
+
+    expect(projected).toEqual({
+      outcome: "ok",
+      value: [
+        {
+          ruleSet: TOOL_RULE_SET,
+          symptom: "positional-parameters",
+          check: "parameter-count",
+          ruleId: "hone/positional-parameters#parameter-count",
+          options: [{ max: 2, countVoidThis: true }],
+          reuses: "typescript-eslint",
         },
       ],
     });
@@ -528,6 +564,54 @@ describe("createProjectedNamedChecks", () => {
           options: [],
         },
       ],
+    });
+  });
+});
+
+describe("mapProjectedChecksToReusedSources", () => {
+  it("names each source the projected checks reuse once, and none for a check that reuses nothing", () => {
+    const reusingCheck: ProjectedCheck = {
+      ruleSet: TOOL_RULE_SET,
+      symptom: "positional-parameters",
+      check: "parameter-count",
+      ruleId: "hone/positional-parameters#parameter-count",
+      options: [],
+      reuses: "typescript-eslint",
+    };
+    const projected: readonly ProjectedCheck[] = [
+      reusingCheck,
+      { ...reusingCheck, check: "parameter-names" },
+      { ...reusingCheck, check: "skipped-tests", reuses: "eslint" },
+      { ...reusingCheck, check: "own-rule", reuses: undefined },
+    ];
+
+    const sources = mapProjectedChecksToReusedSources({ projected });
+
+    expect(sources).toEqual(["typescript-eslint", "eslint"]);
+  });
+});
+
+describe("mapProjectionFailureToRunnerFailure", () => {
+  it("keeps a piece the projection refused as that piece's failure", () => {
+    const failure = { kind: "piece-invalid", pieceRoot: "/repo/team", detail: "no rule" } as const;
+
+    const runnerFailure = mapProjectionFailureToRunnerFailure({ failure });
+
+    expect(runnerFailure).toEqual({
+      kind: "piece-invalid",
+      pieceRoot: "/repo/team",
+      detail: "no rule",
+    });
+  });
+
+  it("names an address that names no ESLint check as the tool failing", () => {
+    const failure = { kind: "check-unknown", address: "team-only#max-params" } as const;
+
+    const runnerFailure = mapProjectionFailureToRunnerFailure({ failure });
+
+    expect(runnerFailure).toEqual({
+      kind: "tool-failed",
+      detail: "team-only#max-params names no check that runs on ESLint",
     });
   });
 });

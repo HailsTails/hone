@@ -5,16 +5,20 @@ import type { FileRemovalPort } from "../../../../application/ports/file-system/
 import type { FileTextPort } from "../../../../application/ports/file-system/file-text-port.ts";
 import type { ModuleLoaderPort } from "../../../../application/ports/host/module-loader-port.ts";
 import type { VersionOneProjectionPlatform } from "../../../../application/ports/upgrade/version-one-projection-port.ts";
+import type { AbsolutePath } from "../../../../domain/repository/absolute-path-types.ts";
 import { createAbsoluteRoot } from "../../../../domain/repository/absolute-path.ts";
 import { CHANGED_FILES_WITHOUT_BASE } from "../../../../domain/repository/changed-files.ts";
+import type { RepoPath } from "../../../../domain/repository/repo-path-types.ts";
 import { createRepoPath } from "../../../../domain/repository/repo-path.ts";
 import { createEdition } from "../../../../domain/rule-set/create-edition.ts";
 import { createRuleSetName } from "../../../../domain/rule-set/create-rule-set-name.ts";
+import type { Edition } from "../../../../domain/rule-set/edition-types.ts";
+import type { RuleSetName } from "../../../../domain/rule-set/identifier-types.ts";
 import type { RunnerFailure, UnavailablePeer } from "../../../../domain/runner/runner-failure.ts";
 import { everyOk } from "../../../../domain/settings/every-ok.ts";
 import { createPathPort } from "../../../node/path-port.ts";
 import { namedChecksRunnerModuleSchema } from "../../protocol/checks/checks-runner-module-schema.ts";
-import { createEslintRunnerModule } from "./eslint-runner-module.ts";
+import { createEslintRunnerModule, type EslintRunnerModule } from "./eslint-runner-module.ts";
 import type { ReusedRuleSourcesPort } from "./pieces/reused-rule-sources-port.ts";
 import { createEslintProjectionFiles } from "./projection/projection-kinds.ts";
 import { eslint9ToolchainModules } from "./toolchain/eslint-9/eslint-9-engine.ts";
@@ -206,6 +210,54 @@ describe("createEslintRunnerModule", () => {
       bindings: [],
     } satisfies Omit<NamedEslintRunRequest, "files" | "trackedPaths" | "repoRoot" | "installRoot">;
 
+    const createTeamCheckRun = (request: {
+      readonly repoRoot: AbsolutePath;
+      readonly installRoot: AbsolutePath;
+      readonly file: RepoPath;
+      readonly ruleSet: RuleSetName;
+      readonly edition: Edition;
+      readonly engine: "eslint" | "oxlint";
+      readonly reuses: string;
+    }): NamedEslintRunRequest => {
+      return {
+        ...RUN,
+        repoRoot: request.repoRoot,
+        installRoot: request.installRoot,
+        files: [request.file],
+        trackedPaths: [request.file],
+        checks: [
+          {
+            name: "max-params",
+            symptom: { ruleSet: { name: request.ruleSet }, name: "team-only", title: "Team only" },
+            engines: [{ name: request.engine }],
+          },
+        ],
+        bindings: [
+          {
+            address: "team-only#max-params",
+            ruleSet: { name: request.ruleSet },
+            engine: request.engine,
+            checkOptions: { kind: "piece" },
+            pieceRoot: "/repo/rules/max-params",
+            settings: { pluginNamespace: "acme", reuses: request.reuses, rule: "max-params" },
+            anchor: { kind: "file" },
+            checkSettings: {},
+            edition: request.edition,
+          },
+        ],
+      };
+    };
+
+    const createUnavailableToolchainModule = (
+      readPeers: ReusedRuleSourcesPort["readPeers"],
+    ): EslintRunnerModule =>
+      createEslintRunnerModule({
+        toolchain: Promise.resolve({ outcome: "failed", error: ESLINT_AND_PARSER_UNAVAILABLE }),
+        reusedRuleSources: { readPeers, read: vi.fn<ReusedRuleSourcesPort["read"]>() },
+        platform: PLATFORM,
+        projectionFiles: createEslintProjectionFiles(),
+      });
+
     it("names the typescript-eslint plugin too when a selected check's piece reuses it", async () => {
       const acmeRuleSet = createRuleSetName("acme");
       assert(acmeRuleSet.outcome === "ok");
@@ -223,33 +275,16 @@ describe("createEslintRunnerModule", () => {
         outcome: "failed",
         error: { kind: "toolchain-unavailable", peers: [PLUGIN_PEER] },
       });
-      const runnerModule = createEslintRunnerModule({
-        toolchain: Promise.resolve({ outcome: "failed", error: ESLINT_AND_PARSER_UNAVAILABLE }),
-        reusedRuleSources: { readPeers, read: vi.fn<ReusedRuleSourcesPort["read"]>() },
-        platform: PLATFORM,
-        projectionFiles: createEslintProjectionFiles(),
-      });
-      const reusingRun: NamedEslintRunRequest = {
-        ...RUN,
+      const runnerModule = createUnavailableToolchainModule(readPeers);
+      const reusingRun = createTeamCheckRun({
         repoRoot,
         installRoot,
-        files: [aFile.value],
-        trackedPaths: [aFile.value],
-        uncheckedPaths: [],
-        bindings: [
-          {
-            address: "team-only#max-params",
-            ruleSet: { name: acmeRuleSet.value },
-            engine: "eslint",
-            checkOptions: { kind: "piece" },
-            pieceRoot: "/repo/rules/max-params",
-            settings: { pluginNamespace: "acme", reuses: "typescript-eslint", rule: "max-params" },
-            anchor: { kind: "file" },
-            checkSettings: {},
-            edition: firstEdition.value,
-          },
-        ],
-      };
+        file: aFile.value,
+        ruleSet: acmeRuleSet.value,
+        edition: firstEdition.value,
+        engine: "eslint",
+        reuses: "typescript-eslint",
+      });
 
       const measured = await runnerModule.namedChecksRunner.run(reusingRun);
 
@@ -278,37 +313,21 @@ describe("createEslintRunnerModule", () => {
       assert(firstEdition.outcome === "ok");
       const aFile = createRepoPath("src/a.ts");
       assert(aFile.outcome === "ok");
-      const readPeers = vi.fn<ReusedRuleSourcesPort["readPeers"]>().mockResolvedValue({
-        outcome: "failed",
-        error: { kind: "toolchain-unavailable", peers: [PLUGIN_PEER] },
-      });
-      const runnerModule = createEslintRunnerModule({
-        toolchain: Promise.resolve({ outcome: "failed", error: ESLINT_AND_PARSER_UNAVAILABLE }),
-        reusedRuleSources: { readPeers, read: vi.fn<ReusedRuleSourcesPort["read"]>() },
-        platform: PLATFORM,
-        projectionFiles: createEslintProjectionFiles(),
-      });
-      const reusingRun: NamedEslintRunRequest = {
-        ...RUN,
+      const runnerModule = createUnavailableToolchainModule(
+        vi.fn<ReusedRuleSourcesPort["readPeers"]>().mockResolvedValue({
+          outcome: "failed",
+          error: { kind: "toolchain-unavailable", peers: [PLUGIN_PEER] },
+        }),
+      );
+      const reusingRun = createTeamCheckRun({
         repoRoot,
         installRoot,
-        files: [aFile.value],
-        trackedPaths: [aFile.value],
-        uncheckedPaths: [],
-        bindings: [
-          {
-            address: "team-only#max-params",
-            ruleSet: { name: acmeRuleSet.value },
-            engine: "eslint",
-            checkOptions: { kind: "piece" },
-            pieceRoot: "/repo/rules/max-params",
-            settings: { pluginNamespace: "acme", reuses: "typescript-eslint", rule: "max-params" },
-            anchor: { kind: "file" },
-            checkSettings: {},
-            edition: firstEdition.value,
-          },
-        ],
-      };
+        file: aFile.value,
+        ruleSet: acmeRuleSet.value,
+        edition: firstEdition.value,
+        engine: "eslint",
+        reuses: "typescript-eslint",
+      });
 
       const projected = await runnerModule.namedChecksRunner.project(reusingRun);
 
@@ -319,6 +338,125 @@ describe("createEslintRunnerModule", () => {
           peers: [ESLINT_PEER, PARSER_PEER, PLUGIN_PEER],
         },
       });
+    });
+
+    it("asks for no source a check of another engine reuses", async () => {
+      const acmeRuleSet = createRuleSetName("acme");
+      assert(acmeRuleSet.outcome === "ok");
+      const roots = everyOk({
+        entries: [REPO_ROOT, INSTALL_ROOT] as const,
+        resolve: createAbsoluteRoot,
+      });
+      assert(roots.outcome === "ok");
+      const [repoRoot, installRoot] = roots.value;
+      const firstEdition = createEdition("1");
+      assert(firstEdition.outcome === "ok");
+      const aFile = createRepoPath("src/a.ts");
+      assert(aFile.outcome === "ok");
+      const readPeers = vi
+        .fn<ReusedRuleSourcesPort["readPeers"]>()
+        .mockResolvedValue({ outcome: "ok", value: null });
+      const runnerModule = createUnavailableToolchainModule(readPeers);
+      const otherEngineRun = createTeamCheckRun({
+        repoRoot,
+        installRoot,
+        file: aFile.value,
+        ruleSet: acmeRuleSet.value,
+        edition: firstEdition.value,
+        engine: "oxlint",
+        reuses: "typescript-eslint",
+      });
+
+      const measured = await runnerModule.namedChecksRunner.run(otherEngineRun);
+
+      expect({ measured, asked: readPeers.mock.calls }).toEqual({
+        measured: { outcome: "failed", error: ESLINT_AND_PARSER_UNAVAILABLE },
+        asked: [[{ sources: [] }]],
+      });
+    });
+
+    it("fails naming a check binding's unparseable settings, and asks for no source", async () => {
+      const acmeRuleSet = createRuleSetName("acme");
+      assert(acmeRuleSet.outcome === "ok");
+      const roots = everyOk({
+        entries: [REPO_ROOT, INSTALL_ROOT] as const,
+        resolve: createAbsoluteRoot,
+      });
+      assert(roots.outcome === "ok");
+      const [repoRoot, installRoot] = roots.value;
+      const firstEdition = createEdition("1");
+      assert(firstEdition.outcome === "ok");
+      const aFile = createRepoPath("src/a.ts");
+      assert(aFile.outcome === "ok");
+      const readPeers = vi.fn<ReusedRuleSourcesPort["readPeers"]>();
+      const runnerModule = createUnavailableToolchainModule(readPeers);
+      const unparseableRun = createTeamCheckRun({
+        repoRoot,
+        installRoot,
+        file: aFile.value,
+        ruleSet: acmeRuleSet.value,
+        edition: firstEdition.value,
+        engine: "eslint",
+        reuses: "stylelint",
+      });
+
+      const measured = await runnerModule.namedChecksRunner.run(unparseableRun);
+
+      expect({ measured, asked: readPeers.mock.calls }).toEqual({
+        measured: {
+          outcome: "failed",
+          error: {
+            kind: "piece-invalid",
+            pieceRoot: "/repo/rules/max-params",
+            detail:
+              "✖ Invalid discriminator value. Expected 'undefined' | 'eslint' | 'typescript-eslint'\n  → at reuses",
+          },
+        },
+        asked: [],
+      });
+    });
+
+    it("reports a shadowed toolchain over a check binding's unparseable settings", async () => {
+      const acmeRuleSet = createRuleSetName("acme");
+      assert(acmeRuleSet.outcome === "ok");
+      const roots = everyOk({
+        entries: [REPO_ROOT, INSTALL_ROOT] as const,
+        resolve: createAbsoluteRoot,
+      });
+      assert(roots.outcome === "ok");
+      const [repoRoot, installRoot] = roots.value;
+      const firstEdition = createEdition("1");
+      assert(firstEdition.outcome === "ok");
+      const aFile = createRepoPath("src/a.ts");
+      assert(aFile.outcome === "ok");
+      const shadowed: RunnerFailure = {
+        kind: "toolchain-shadowed",
+        packageName: "eslint",
+        location: "/repo/node_modules/@hailstails/hone/node_modules/eslint/lib/api.js",
+        installRoot: "/repo/node_modules/@hailstails/hone",
+      };
+      const runnerModule = createEslintRunnerModule({
+        toolchain: Promise.resolve({ outcome: "failed", error: shadowed }),
+        reusedRuleSources: {
+          readPeers: vi.fn<ReusedRuleSourcesPort["readPeers"]>(),
+          read: vi.fn<ReusedRuleSourcesPort["read"]>(),
+        },
+        platform: PLATFORM,
+        projectionFiles: createEslintProjectionFiles(),
+      });
+      const unparseableRun = createTeamCheckRun({
+        repoRoot,
+        installRoot,
+        file: aFile.value,
+        ruleSet: acmeRuleSet.value,
+        edition: firstEdition.value,
+        engine: "eslint",
+        reuses: "stylelint",
+      });
+
+      const measured = await runnerModule.namedChecksRunner.run(unparseableRun);
+
+      expect(measured).toEqual({ outcome: "failed", error: shadowed });
     });
 
     it("names only eslint and its parser when no check's piece reuses typescript-eslint", async () => {

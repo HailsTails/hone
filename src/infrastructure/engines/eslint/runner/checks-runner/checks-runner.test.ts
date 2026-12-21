@@ -25,9 +25,9 @@ import { createDefaultFileTextPort } from "../../../../node/file-system/file-tex
 import { createDefaultModuleLoaderPort } from "../../../../node/modules/module-loader-port.ts";
 import { createDefaultPathPort } from "../../../../node/path-port.ts";
 import ESLINT_CD_14_PIECE from "../../authored-class-or-this/class-keyword/piece.json" with { type: "json" };
+import { honePluginFailureText } from "../hone-plugin/hone-plugin.ts";
 import type { PieceRule, ReusedRulePort } from "../pieces/reused-rule-port.ts";
 import type { ReusedRuleSourcesPort } from "../pieces/reused-rule-sources-port.ts";
-import { RULE_WITHOUT_SOURCE } from "../pieces/rule-without-source.ts";
 import { createChecksProjectionText } from "../projection/checks-projection.ts";
 import {
   createEslintProjectionFiles,
@@ -2326,6 +2326,45 @@ const createRepositoryRunner = (request: {
     },
   });
 
+const READING_NO_SOURCE: ReusedRulePort = {
+  read: (request) => ({ outcome: "failed", error: { kind: "source-unread", ...request } }),
+};
+
+const createSourceRecordingRunner = (request: {
+  readonly projectionFiles: EslintProjectionFiles;
+  readonly kept: RepoPath;
+  readonly reusedRules: ReusedRulePort;
+}) => {
+  const { configuration: checksProjection, declaration: checksDeclaration } =
+    request.projectionFiles.checks.mjs;
+  const paths = { checksProjection, checksDeclaration, kept: request.kept };
+  const readSources = vi
+    .fn<ReusedRuleSourcesPort["read"]>()
+    .mockResolvedValue({ outcome: "ok", value: request.reusedRules });
+  const runner = createRepositoryRunner({
+    projectionFiles: request.projectionFiles,
+    repository: createRepositoryHolding({
+      currents: createRootProjections({ paths, current: PROJECTION_THAT_DIFFERS }),
+      projectionFiles: request.projectionFiles,
+    }),
+    eslint: {
+      ...eslint,
+      reusedRuleSources: {
+        readPeers: vi.fn<ReusedRuleSourcesPort["readPeers"]>(),
+        read: readSources,
+      },
+      createQueryInstance: vi
+        .fn<EslintPort["createQueryInstance"]>()
+        .mockReturnValue(queryInstanceOver(CONFIGURED_ON)),
+      createGovernanceInstance: vi
+        .fn<EslintPort["createGovernanceInstance"]>()
+        .mockReturnValue(lintingNothing()),
+    },
+    modules: createDefaultModuleLoaderPort({}),
+  });
+  return { runner, readSources, paths };
+};
+
 const fileTextWithPresence = (paths: ReadonlyMap<string, "present" | "absent">): FileTextPort => {
   const fileText = createDefaultFileTextPort({});
   const exists: FileTextPort["exists"] = (entry) => {
@@ -3303,45 +3342,97 @@ describe("createRequestChecksRunner, over a team's check whose piece reuses an o
   it("asks for no reused package when no selected check reuses a rule", async () => {
     const projectionFiles = createEslintProjectionFiles();
     assert(projectionFiles.outcome === "ok");
-    const { configuration: checksProjection, declaration: checksDeclaration } =
-      projectionFiles.value.checks.mjs;
     const built = createRepoPath("kept.ts");
     assert(built.outcome === "ok");
-    const kept = built.value;
-    const paths = { checksProjection, checksDeclaration, kept };
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
-    const readSources = vi.fn<ReusedRuleSourcesPort["read"]>().mockResolvedValue({
-      outcome: "ok",
-      value: { read: () => ({ outcome: "ok", value: RULE_WITHOUT_SOURCE }) },
-    });
-    const classEslint: EslintPort = {
-      ...eslint,
-      reusedRuleSources: {
-        readPeers: vi.fn<ReusedRuleSourcesPort["readPeers"]>(),
-        read: readSources,
-      },
-      createQueryInstance: vi
-        .fn<EslintPort["createQueryInstance"]>()
-        .mockReturnValue(queryInstanceOver(CONFIGURED_ON)),
-      createGovernanceInstance: vi
-        .fn<EslintPort["createGovernanceInstance"]>()
-        .mockReturnValue(lintingNothing()),
-    };
-    const classModules = createDefaultModuleLoaderPort({});
-    const repository = createRepositoryHolding({
-      currents: createRootProjections({ paths, current: PROJECTION_THAT_DIFFERS }),
+    const { runner, readSources, paths } = createSourceRecordingRunner({
       projectionFiles: projectionFiles.value,
-    });
-    const classRunner = createRepositoryRunner({
-      projectionFiles: projectionFiles.value,
-      repository,
-      eslint: classEslint,
-      modules: classModules,
+      kept: built.value,
+      reusedRules: READING_NO_SOURCE,
     });
 
-    const outcome = await classRunner.run({
+    const outcome = await runner.run({
       ...createClassCheckRequest(paths),
+      bindings: [{ ...CLASS_BINDING, edition: firstEdition.value }],
+    });
+
+    expect({ outcome, asked: readSources.mock.calls }).toEqual({
+      outcome: {
+        outcome: "ok",
+        value: {
+          ...NOTHING_FOUND,
+          projection: "out-of-date",
+          projectionFile: "hone.eslint.mjs",
+          slices: [],
+        },
+      },
+      asked: [[{ sources: [] }]],
+    });
+  });
+
+  it("fails the run when a selected check's reused source was not read, naming the piece and the source", async () => {
+    const projectionFiles = createEslintProjectionFiles();
+    assert(projectionFiles.outcome === "ok");
+    const built = createRepoPath("kept.ts");
+    assert(built.outcome === "ok");
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    const { runner, paths } = createSourceRecordingRunner({
+      projectionFiles: projectionFiles.value,
+      kept: built.value,
+      reusedRules: READING_NO_SOURCE,
+    });
+    const unbuilt = honePluginFailureText({
+      failure: {
+        kind: "source-unread",
+        pieceFile: path.join({
+          segments: [
+            REAL_INSTALL_ROOT,
+            "src/infrastructure/engines/eslint/authored-class-or-this/static-members-only/piece.json",
+          ],
+        }),
+        rule: "no-extraneous-class",
+        reuses: "typescript-eslint",
+      },
+    });
+
+    const outcome = await runner.run({
+      ...createClassCheckRequest(paths),
+      checks: [CLASS_KEYWORD_CHECK, { ...CLASS_KEYWORD_CHECK, name: "static-members-only" }],
+      bindings: [
+        {
+          ...CLASS_BINDING,
+          address: "authored-class-or-this#static-members-only",
+          settings: {
+            pluginNamespace: "hone",
+            reuses: "typescript-eslint",
+            rule: "no-extraneous-class",
+          },
+          edition: firstEdition.value,
+        },
+      ],
+    });
+
+    expect(outcome).toEqual({ outcome: "failed", error: { kind: "tool-failed", detail: unbuilt } });
+  });
+
+  it("builds Hone's rule for an unselected check whose reused source was not read as one that reports nothing", async () => {
+    const projectionFiles = createEslintProjectionFiles();
+    assert(projectionFiles.outcome === "ok");
+    const built = createRepoPath("kept.ts");
+    assert(built.outcome === "ok");
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    const { runner, paths } = createSourceRecordingRunner({
+      projectionFiles: projectionFiles.value,
+      kept: built.value,
+      reusedRules: READING_NO_SOURCE,
+    });
+
+    const outcome = await runner.run({
+      ...createClassCheckRequest(paths),
+      checks: [CLASS_KEYWORD_CHECK, { ...CLASS_KEYWORD_CHECK, name: "static-members-only" }],
       bindings: [{ ...CLASS_BINDING, edition: firstEdition.value }],
     });
 
@@ -3354,6 +3445,39 @@ describe("createRequestChecksRunner, over a team's check whose piece reuses an o
         slices: [],
       },
     });
+  });
+
+  it("asks for no reused package a selected check of another engine reuses", async () => {
+    const projectionFiles = createEslintProjectionFiles();
+    assert(projectionFiles.outcome === "ok");
+    const built = createRepoPath("kept.ts");
+    assert(built.outcome === "ok");
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    const { runner, readSources, paths } = createSourceRecordingRunner({
+      projectionFiles: projectionFiles.value,
+      kept: built.value,
+      reusedRules: READING_NO_SOURCE,
+    });
+
+    await runner.run({
+      ...createClassCheckRequest(paths),
+      bindings: [
+        { ...CLASS_BINDING, edition: firstEdition.value },
+        {
+          ...CLASS_BINDING,
+          address: "positional-parameters#parameter-count",
+          engine: "oxlint",
+          settings: {
+            pluginNamespace: "hone-cd40",
+            reuses: "typescript-eslint",
+            rule: "max-params",
+          },
+          edition: firstEdition.value,
+        },
+      ],
+    });
+
     expect(readSources.mock.calls).toEqual([[{ sources: [] }]]);
   });
 

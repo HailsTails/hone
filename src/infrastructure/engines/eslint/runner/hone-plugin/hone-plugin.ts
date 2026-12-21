@@ -16,6 +16,8 @@ import {
   readPiecePlugin,
 } from "../pieces/piece-plugin.ts";
 import { mapReusedRuleFailureToText } from "../pieces/reused-rule-failure-text.ts";
+import type { ReusedRulePort } from "../pieces/reused-rule-port.ts";
+import { createSourcelessRulePort } from "../pieces/rule-without-source.ts";
 import type { EslintMajorBoundary } from "../toolchain/eslint-major-boundary.ts";
 import {
   checkRuleIdOf,
@@ -30,8 +32,9 @@ import {
   type PieceSource,
 } from "./checks-plugin.ts";
 
-export type HonePluginSources = PiecePluginSources & {
+export type HonePluginSources = Omit<PiecePluginSources, "reusedRules"> & {
   readonly checks: readonly PluginCheck[];
+  readonly reusedRulesFor: (check: PluginCheck) => ReusedRulePort;
   readonly installRoot: AbsolutePath;
   readonly fileText: FileTextPort;
   readonly boundary: EslintMajorBoundary;
@@ -83,6 +86,7 @@ const pieceSourceOf = async (
   }
   const plugin = await readPiecePlugin({
     ...request,
+    reusedRules: request.reusedRulesFor(check),
     settings: settings.data,
     pieceRoot: piece.value.pieceRoot,
   });
@@ -92,6 +96,15 @@ const pieceSourceOf = async (
         outcome: "ok",
         value: { check, pieceFile, ruleName: settings.data.rule, plugin: plugin.value },
       };
+};
+
+export const mapSelectionToReusedRules = (request: {
+  readonly selectedRuleIds: ReadonlySet<string>;
+  readonly reusedRules: ReusedRulePort;
+}): HonePluginSources["reusedRulesFor"] => {
+  const unselectedRules = createSourcelessRulePort(request.reusedRules);
+  return (check) =>
+    request.selectedRuleIds.has(checkRuleIdOf({ check })) ? request.reusedRules : unselectedRules;
 };
 
 export const honePluginAt = async (request: HonePluginSources): Promise<Built<ChecksPlugin>> => {
@@ -120,6 +133,7 @@ export const honePluginFailureText = (request: { readonly failure: HonePluginFai
     case "plugin-invalid":
       return `the plugin module ${failure.pluginModule} of the piece ${failure.pieceFile} is not an ESLint plugin: ${failure.detail}`;
     case "rule-missing":
+    case "source-unread":
       return `the piece ${failure.pieceFile} cannot be built: ${mapReusedRuleFailureToText({ failure })}`;
     case "piece-rule-missing":
       return `the piece ${failure.pieceFile} runs the rule ${failure.rule}, which its plugin module does not hold`;
