@@ -23,9 +23,9 @@ describe("createSourceFilePath", () => {
 });
 
 describe("readPackagePlan", () => {
-  it("plans from the root files present and each shipped source folder's files, in that order", () => {
+  it("plans from the root files present and each shipped source folder's files, in that order, leaving out folders", () => {
     const expected = packagePlanOf({
-      sourcePaths: ["README.md", "LICENSE", "src/hone.ts", "docs/why.md"],
+      sourcePaths: ["README.md", "LICENSE", "src/hone.ts", "docs/why-chain-contract.md"],
       pieces: [],
     });
     assert(expected.outcome === "ok");
@@ -42,7 +42,10 @@ describe("readPackagePlan", () => {
       .mockReturnValueOnce({ outcome: "ok", value: [] })
       .mockReturnValueOnce({
         outcome: "ok",
-        value: [{ path: "why.md", name: "why.md", entryKind: "file" }],
+        value: [
+          { path: "why-chain-contract.md", name: "why-chain-contract.md", entryKind: "file" },
+          { path: "extending.md", name: "extending.md", entryKind: "folder" },
+        ],
       });
     const findRootFile = vi
       .fn<ShippedSourcesPorts["findRootFile"]>()

@@ -169,3 +169,196 @@ describe("createStagedBundle", () => {
     });
   });
 });
+
+describe("createStagedBundle's bundle checks", () => {
+  it.each([
+    {
+      failure: "an output imports a package declared neither as a peer nor as a dependency",
+      bundle: {
+        outputs: [
+          {
+            path: "src/hone.js",
+            text: "run();\n",
+            entryPoint: "src/hone.ts",
+            inputs: ["src/hone.ts"],
+            externalImports: ["levn", "zod"],
+          },
+        ],
+        packageRoots: [],
+      },
+      error:
+        "FAIL: bundle: an output imports what is neither a node: builtin, a declared peer nor a declared dependency: src/hone.js imports levn",
+    },
+    {
+      failure: "the bundle carries an installed package's code",
+      bundle: {
+        outputs: [
+          {
+            path: "src/hone.js",
+            text: "run();\n",
+            entryPoint: "src/hone.ts",
+            inputs: ["src/hone.ts"],
+            externalImports: [],
+          },
+        ],
+        packageRoots: ["node_modules/zod"],
+      },
+      error:
+        "FAIL: bundle: an output carries an installed package's code, which the package imports by name instead: node_modules/zod is bundled into the package",
+    },
+    {
+      failure: "an entry's code was moved into a shared chunk",
+      bundle: {
+        outputs: [
+          {
+            path: "src/hone.js",
+            text: "run();\n",
+            entryPoint: "src/hone.ts",
+            inputs: [],
+            externalImports: [],
+          },
+        ],
+        packageRoots: [],
+      },
+      error:
+        "FAIL: bundle: an entry would not find the install root from its own module: src/hone.ts is not emitted with its own code at src/hone.js",
+    },
+  ])("fails naming the problem when $failure, and removes the stage", async ({ bundle, error }) => {
+    const removeStage = vi
+      .fn<StagedBundlePorts["removeStage"]>()
+      .mockReturnValue({ outcome: "ok", value: null });
+
+    const bundled = await createStagedBundle({
+      context: {
+        path: createPathPort({ flavour: "posix", workingDirectory: () => "/" }),
+        readStagedSource: () => ({ outcome: "ok", value: "{}" }),
+        createStage: () => ({ outcome: "ok", value: "/tmp/stage-1" }),
+        stageTree: () => ({ outcome: "ok", value: null }),
+        writeStagedSource: () => ({ outcome: "ok", value: undefined }),
+        removeStage,
+        bundler: { bundle: () => Promise.resolve({ outcome: "ok", value: bundle }) },
+        packageRoot: "/pkg",
+      },
+      plan: { ...PLAN, entryPoints: ["src/hone.ts"] },
+      declared: ["zod"],
+    });
+
+    expect({ bundled, removed: removeStage.mock.calls }).toEqual({
+      bundled: { outcome: "failed", error },
+      removed: [[{ path: "/tmp/stage-1" }]],
+    });
+  });
+});
+
+describe("createStagedBundle's failures", () => {
+  it("fails naming the stage it could not create, bundling nothing", async () => {
+    const bundle = vi.fn<BundlerPort["bundle"]>();
+
+    const bundled = await createStagedBundle({
+      context: {
+        path: createPathPort({ flavour: "posix", workingDirectory: () => "/" }),
+        readStagedSource: () => ({ outcome: "ok", value: "{}" }),
+        createStage: () => ({
+          outcome: "failed",
+          error: { kind: "effect-failed", detail: "ENOSPC" },
+        }),
+        stageTree: () => ({ outcome: "ok", value: null }),
+        writeStagedSource: () => ({ outcome: "ok", value: undefined }),
+        removeStage: () => ({ outcome: "ok", value: null }),
+        bundler: { bundle },
+        packageRoot: "/pkg",
+      },
+      plan: PLAN,
+      declared: [],
+    });
+
+    expect({ bundled, bundles: bundle.mock.calls }).toEqual({
+      bundled: { outcome: "failed", error: "FAIL: create the bundling stage: ENOSPC" },
+      bundles: [],
+    });
+  });
+
+  it("fails naming the stage it could not remove after a good bundle", async () => {
+    const bundled = await createStagedBundle({
+      context: {
+        path: createPathPort({ flavour: "posix", workingDirectory: () => "/" }),
+        readStagedSource: () => ({ outcome: "ok", value: "{}" }),
+        createStage: () => ({ outcome: "ok", value: "/tmp/stage-1" }),
+        stageTree: () => ({ outcome: "ok", value: null }),
+        writeStagedSource: () => ({ outcome: "ok", value: undefined }),
+        removeStage: () => ({
+          outcome: "failed",
+          error: { kind: "effect-failed", detail: "EBUSY" },
+        }),
+        bundler: { bundle: () => Promise.resolve({ outcome: "ok", value: BUNDLE }) },
+        packageRoot: "/pkg",
+      },
+      plan: PLAN,
+      declared: [],
+    });
+
+    expect(bundled).toEqual({ outcome: "failed", error: "FAIL: remove /tmp/stage-1: EBUSY" });
+  });
+
+  it("fails naming the source folder it could not copy into the stage, bundling nothing and removing the stage", async () => {
+    const bundle = vi.fn<BundlerPort["bundle"]>();
+    const removeStage = vi
+      .fn<StagedBundlePorts["removeStage"]>()
+      .mockReturnValue({ outcome: "ok", value: null });
+
+    const bundled = await createStagedBundle({
+      context: {
+        path: createPathPort({ flavour: "posix", workingDirectory: () => "/" }),
+        readStagedSource: () => ({ outcome: "ok", value: "{}" }),
+        createStage: () => ({ outcome: "ok", value: "/tmp/stage-1" }),
+        stageTree: () => ({
+          outcome: "failed",
+          error: { kind: "effect-failed", detail: "EACCES" },
+        }),
+        writeStagedSource: () => ({ outcome: "ok", value: undefined }),
+        removeStage,
+        bundler: { bundle },
+        packageRoot: "/pkg",
+      },
+      plan: PLAN,
+      declared: [],
+    });
+
+    expect({ bundled, bundles: bundle.mock.calls, removed: removeStage.mock.calls }).toEqual({
+      bundled: { outcome: "failed", error: "FAIL: stage /pkg/src: EACCES" },
+      bundles: [],
+      removed: [[{ path: "/tmp/stage-1" }]],
+    });
+  });
+
+  it("fails naming the file it could not write into the stage, bundling nothing", async () => {
+    const bundle = vi.fn<BundlerPort["bundle"]>();
+
+    const bundled = await createStagedBundle({
+      context: {
+        path: createPathPort({ flavour: "posix", workingDirectory: () => "/" }),
+        readStagedSource: () => ({ outcome: "ok", value: "{}" }),
+        createStage: () => ({ outcome: "ok", value: "/tmp/stage-1" }),
+        stageTree: () => ({ outcome: "ok", value: null }),
+        writeStagedSource: () => ({
+          outcome: "failed",
+          error: {
+            kind: "unwritable",
+            path: "/tmp/stage-1/source/package.json",
+            detail: "ENOSPC",
+          },
+        }),
+        removeStage: () => ({ outcome: "ok", value: null }),
+        bundler: { bundle },
+        packageRoot: "/pkg",
+      },
+      plan: PLAN,
+      declared: [],
+    });
+
+    expect({ bundled, bundles: bundle.mock.calls }).toEqual({
+      bundled: { outcome: "failed", error: "FAIL: stage package.json: ENOSPC" },
+      bundles: [],
+    });
+  });
+});

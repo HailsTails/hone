@@ -11,7 +11,6 @@ import type {
 } from "../type-declarations/package-declarations.ts";
 import type { Bundle, BundledOutput, BundleFailure, BundlerPort } from "./esbuild-bundler-port.ts";
 import { type PublishedPackagePorts, writePublishedPackage } from "./published-package.ts";
-import { mapEntryToStagedDisposition } from "./staged-bundle.ts";
 
 const STAGE = "/tmp/hailstails-hone-package-stage-1";
 
@@ -504,59 +503,6 @@ const createPorts = (overrides: Partial<PublishedPackagePorts>): PublishedPackag
 });
 
 describe("writePublishedPackage", () => {
-  it("stages core's code and the files the bundler reads", async () => {
-    const ports = createPorts({});
-
-    const packaged = await writePublishedPackage({
-      ports,
-      packageRoot: "/package",
-      outputRoot: "/out",
-    });
-
-    const staged = vi.mocked(ports.stageTree).mock.calls;
-
-    expect({ packaged, staged }).toEqual({
-      packaged: { outcome: "ok", value: { outputRoot: "/out", files: SHIPPED_FILES } },
-      staged: [
-        [
-          {
-            from: "/package/src",
-            to: "/tmp/hailstails-hone-package-stage-1/source/src",
-            disposition: mapEntryToStagedDisposition,
-          },
-        ],
-        [
-          {
-            from: "/package/rules",
-            to: "/tmp/hailstails-hone-package-stage-1/source/rules",
-            disposition: mapEntryToStagedDisposition,
-          },
-        ],
-      ],
-    });
-  });
-
-  it("writes the manifest and both tsconfig files into the stage for the bundler", async () => {
-    const ports = createPorts({});
-
-    const packaged = await writePublishedPackage({
-      ports,
-      packageRoot: "/package",
-      outputRoot: "/out",
-    });
-
-    const written = vi.mocked(ports.writeStagedSource).mock.calls;
-
-    expect({ packaged, written }).toEqual({
-      packaged: { outcome: "ok", value: { outputRoot: "/out", files: SHIPPED_FILES } },
-      written: [
-        [{ path: "/tmp/hailstails-hone-package-stage-1/source/package.json", text: "{}" }],
-        [{ path: "/tmp/hailstails-hone-package-stage-1/source/tsconfig.json", text: "{}" }],
-        [{ path: "/tmp/hailstails-hone-package-stage-1/source/tsconfig.base.json", text: "{}" }],
-      ],
-    });
-  });
-
   it("bundles the command, the public entries, the runners and the shipped piece modules with each peer and dependency external", async () => {
     const ports = createPorts({});
 
@@ -591,23 +537,6 @@ describe("writePublishedPackage", () => {
           },
         ],
       ],
-    });
-  });
-
-  it("removes the stage once the package is written", async () => {
-    const ports = createPorts({});
-
-    const packaged = await writePublishedPackage({
-      ports,
-      packageRoot: "/package",
-      outputRoot: "/out",
-    });
-
-    const removed = vi.mocked(ports.removeStage).mock.calls;
-
-    expect({ packaged, removed }).toEqual({
-      packaged: { outcome: "ok", value: { outputRoot: "/out", files: SHIPPED_FILES } },
-      removed: [[{ path: STAGE }]],
     });
   });
 
@@ -674,57 +603,7 @@ describe("writePublishedPackage", () => {
     },
   );
 
-  it("clears the output root before it writes the first file", async () => {
-    const ports = createPorts({});
-
-    const packaged = await writePublishedPackage({
-      ports,
-      packageRoot: "/package",
-      outputRoot: "/out",
-    });
-
-    expect(packaged).toEqual({
-      outcome: "ok",
-      value: { outputRoot: "/out", files: SHIPPED_FILES },
-    });
-    expect(ports.clearOutput).toHaveBeenCalledBefore(vi.mocked(ports.writeOutput));
-  });
-
-  it("lists each source folder, looks for each root file and reads each shipped piece under the package root", async () => {
-    const ports = createPorts({});
-
-    const packaged = await writePublishedPackage({
-      ports,
-      packageRoot: "/package",
-      outputRoot: "/out",
-    });
-
-    const listed = vi.mocked(ports.listSourceFolder).mock.calls;
-    const found = vi.mocked(ports.findRootFile).mock.calls;
-    const pieces = vi.mocked(ports.readPiece).mock.calls;
-
-    expect({ packaged, listed, found, pieces }).toEqual({
-      packaged: { outcome: "ok", value: { outputRoot: "/out", files: SHIPPED_FILES } },
-      listed: [
-        [{ path: "/package/src" }],
-        [{ path: "/package/rules" }],
-        [{ path: "/package/methods" }],
-        [{ path: "/package/docs" }],
-      ],
-      found: [
-        [{ path: "/package/README.md" }],
-        [{ path: "/package/ADOPTING.md" }],
-        [{ path: "/package/MIGRATING.md" }],
-        [{ path: "/package/CHANGELOG.md" }],
-        [{ path: "/package/LICENSE" }],
-      ],
-      pieces: [
-        [{ path: "/package/src/infrastructure/engines/typescript-compiler/CD-15/piece.json" }],
-      ],
-    });
-  });
-
-  it("reads the manifest, the lock, the files staged for the bundler and the shipped files under the package root", async () => {
+  it("reads the manifest, the lock and the shipped files under the package root", async () => {
     const ports = createPorts({});
 
     const packaged = await writePublishedPackage({
@@ -735,18 +614,12 @@ describe("writePublishedPackage", () => {
 
     const manifest = vi.mocked(ports.readManifest).mock.calls;
     const lock = vi.mocked(ports.readLock).mock.calls;
-    const staged = vi.mocked(ports.readStagedSource).mock.calls;
     const shipped = vi.mocked(ports.readShippedFile).mock.calls;
 
-    expect({ packaged, manifest, lock, staged, shipped }).toEqual({
+    expect({ packaged, manifest, lock, shipped }).toEqual({
       packaged: { outcome: "ok", value: { outputRoot: "/out", files: SHIPPED_FILES } },
       manifest: [[{ path: "/package/package.json" }]],
       lock: [[{ path: "/package/pnpm-lock.yaml" }]],
-      staged: [
-        [{ path: "/package/package.json" }],
-        [{ path: "/package/tsconfig.json" }],
-        [{ path: "/package/tsconfig.base.json" }],
-      ],
       shipped: [
         [{ path: "/package/README.md" }],
         [{ path: "/package/LICENSE" }],
@@ -791,73 +664,6 @@ describe("writePublishedPackage", () => {
       written: [],
     });
   });
-
-  it.each([
-    {
-      failure: "an output imports a package declared neither as a peer nor as a dependency",
-      outputs: [
-        TOOL_COMMAND,
-        API_WALKER,
-        API_ESLINT_PLUGIN,
-        API_RULE_SET,
-        API_TESTING,
-        RUNNER,
-        LOOPS,
-        { ...CHUNK, externalImports: ["levn", "typescript"] },
-      ],
-      packageRoots: [],
-      error:
-        "FAIL: bundle: an output imports what is neither a node: builtin, a declared peer nor a declared dependency: chunks/chunk-A.js imports levn",
-    },
-    {
-      failure: "an entry's code was moved into a shared chunk",
-      outputs: [
-        TOOL_COMMAND,
-        API_WALKER,
-        API_ESLINT_PLUGIN,
-        API_NAMESPACE_PLUGIN,
-        API_REUSED_ESLINT_RULES,
-        API_REUSED_TYPESCRIPT_ESLINT_RULES,
-        API_RULE_SET,
-        API_TESTING,
-        { ...RUNNER, inputs: [] },
-        LOOPS,
-        CHUNK,
-      ],
-      packageRoots: [],
-      error:
-        "FAIL: bundle: an entry would not find the install root from its own module: src/infrastructure/engines/typescript-compiler/runner/runner.ts is not emitted with its own code at src/infrastructure/engines/typescript-compiler/runner/runner.js",
-    },
-    {
-      failure: "the bundle carries an installed package's code",
-      outputs: BUNDLE.outputs,
-      packageRoots: ["node_modules/zod"],
-      error:
-        "FAIL: bundle: an output carries an installed package's code, which the package imports by name instead: node_modules/zod is bundled into the package",
-    },
-  ])(
-    "fails naming the problem when $failure, writing nothing",
-    async ({ outputs, packageRoots, error }) => {
-      const ports = createPorts({
-        bundler: bundlerReturning({ outcome: "ok", value: { outputs, packageRoots } }),
-      });
-
-      const packaged = await writePublishedPackage({
-        ports,
-        packageRoot: "/package",
-        outputRoot: "/out",
-      });
-
-      const cleared = vi.mocked(ports.clearOutput).mock.calls;
-      const written = vi.mocked(ports.writeOutput).mock.calls;
-
-      expect({ packaged, cleared, written }).toEqual({
-        packaged: { outcome: "failed", error },
-        cleared: [],
-        written: [],
-      });
-    },
-  );
 
   it.each([
     {
@@ -1000,7 +806,7 @@ describe("writePublishedPackage", () => {
     });
   });
 
-  it("fails with the bundler's detail, writing nothing and removing the stage", async () => {
+  it("fails with the bundler's detail, writing nothing", async () => {
     const ports = createPorts({
       bundler: bundlerReturning({
         outcome: "failed",
@@ -1016,13 +822,11 @@ describe("writePublishedPackage", () => {
 
     const cleared = vi.mocked(ports.clearOutput).mock.calls;
     const written = vi.mocked(ports.writeOutput).mock.calls;
-    const removed = vi.mocked(ports.removeStage).mock.calls;
 
-    expect({ packaged, cleared, written, removed }).toEqual({
+    expect({ packaged, cleared, written }).toEqual({
       packaged: { outcome: "failed", error: 'FAIL: bundle: Could not resolve "x"' },
       cleared: [],
       written: [],
-      removed: [[{ path: STAGE }]],
     });
   });
 
