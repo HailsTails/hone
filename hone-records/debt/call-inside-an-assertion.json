@@ -313,11 +313,6 @@
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "delivery/packaging/building/published-package.test.ts",
-      "findings": 11
-    },
-    {
-      "answers": "call-inside-an-assertion#test-body",
       "file": "delivery/packaging/packing/package-commands.test.ts",
       "findings": 12
     },
