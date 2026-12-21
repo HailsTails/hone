@@ -1,17 +1,18 @@
 import { z } from "zod";
 
+import { NOT_ADOPTED, NOT_RUN } from "../../../domain/rule-set/identifiers.ts";
 import {
   type Assessment,
-  removedText,
   UNPINNED_FORFEITURE_ASSESSMENTS,
   type UnpinnedForfeitureAssessment,
-  WAIVED_CLAUSES_REPLACEMENT,
-} from "../../domain/settings/assessment.ts";
-import type { DeepReadonly, Equal } from "../engines/protocol/runner-module/type-equality.ts";
+} from "../../../domain/settings/assessment.ts";
+import type { DeepReadonly, Equal } from "../../engines/protocol/runner-module/type-equality.ts";
 
 const ASSESSMENT_CONCERNS = {
   forfeiture: z.enum(UNPINNED_FORFEITURE_ASSESSMENTS).default("this-run"),
 };
+
+const WAIVED_CLAUSES_REPLACEMENT = `in clauses, mark a clause "${NOT_RUN}" when its mechanism does not run, or "${NOT_ADOPTED}" when its rule does not apply; see MIGRATING.md section 12`;
 
 const REMOVED_CONCERNS: ReadonlyMap<string, string> = new Map([
   ["waivedClauses", WAIVED_CLAUSES_REPLACEMENT],
@@ -20,12 +21,17 @@ const REMOVED_CONCERNS: ReadonlyMap<string, string> = new Map([
 const mapKeysToQuotedText = (request: { readonly keys: readonly string[] }): string =>
   request.keys.map((key) => JSON.stringify(key)).join(", ");
 
+const mapRemovedKeyToText = (request: {
+  readonly removed: string;
+  readonly instead: string;
+}): string => `removed: ${JSON.stringify(request.removed)}; ${request.instead}`;
+
 const createRemovedKeyMessages = (request: {
   readonly keys: readonly string[];
 }): readonly string[] =>
   request.keys.flatMap((key) => {
     const instead = REMOVED_CONCERNS.get(key);
-    return instead === undefined ? [] : [removedText({ removed: key, instead })];
+    return instead === undefined ? [] : [mapRemovedKeyToText({ removed: key, instead })];
   });
 
 const createUnbuiltKeyMessages = (request: {

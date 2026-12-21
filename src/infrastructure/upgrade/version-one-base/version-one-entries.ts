@@ -1,14 +1,14 @@
 import { z } from "zod";
 
-import type { BaseFileText } from "../../application/ports/git-port.ts";
-import type { StructuralExceptionEntry } from "../../domain/records/discipline-exceptions/exception-entry.ts";
-import type { BaseSelection } from "../../domain/records/upgrade/confined-at-base.ts";
-import type { GitFailure } from "../../domain/repository/git-failure.ts";
-import type { RepoPath } from "../../domain/repository/repo-path-types.ts";
-import type { Result } from "../../domain/result.ts";
-import type { ReadonlyJsonValue } from "../../domain/settings/json-values/json-value.ts";
-import { parsedJson } from "../content-files/parsed-json.ts";
-import { createSelectionFile } from "../disciplines-file/selection-file.ts";
+import type { BaseFileText } from "../../../application/ports/git-port.ts";
+import type { StructuralExceptionEntry } from "../../../domain/records/discipline-exceptions/exception-entry.ts";
+import type { BaseSelection } from "../../../domain/records/upgrade/confined-at-base.ts";
+import type { GitFailure } from "../../../domain/repository/git-failure.ts";
+import type { RepoPath } from "../../../domain/repository/repo-path-types.ts";
+import type { Result } from "../../../domain/result.ts";
+import type { ReadonlyJsonValue } from "../../../domain/settings/json-values/json-value.ts";
+import { parsedJson } from "../../content-files/parsed-json.ts";
+import { createSelectionFile } from "../version-one-settings/selection-file.ts";
 
 export type VersionOneEntry = { readonly [key: string]: ReadonlyJsonValue };
 

@@ -1,18 +1,18 @@
-import type { FileTextPort } from "../../application/ports/file-system/file-text-port.ts";
-import type { ExceptionRepository } from "../../application/ports/records/exception-repository.ts";
+import type { FileTextPort } from "../../../application/ports/file-system/file-text-port.ts";
+import type { ExceptionRepository } from "../../../application/ports/records/exception-repository.ts";
 import type {
   RecordsOnDisk,
   VersionOneRead,
   VersionOneReadFailure,
-} from "../../application/ports/records/version-one-reading.ts";
-import type { SelectionRepository } from "../../application/ports/selection/selection-repository.ts";
-import { UNMEASURED_EXCEPTION_BASELINE } from "../../domain/records/discipline-exceptions/exception-baseline.ts";
-import type { LoadFailure } from "../../domain/report/load-failure.ts";
-import type { AbsolutePath } from "../../domain/repository/absolute-path-types.ts";
-import { createAbsolutePath } from "../../domain/repository/create-absolute-path.ts";
-import type { RepoPath } from "../../domain/repository/repo-path-types.ts";
-import type { Result } from "../../domain/result.ts";
-import { headRecordsOf } from "../discipline-exceptions-folder/head-records.ts";
+} from "../../../application/ports/records/version-one-reading.ts";
+import type { SelectionRepository } from "../../../application/ports/selection/selection-repository.ts";
+import { UNMEASURED_EXCEPTION_BASELINE } from "../../../domain/records/discipline-exceptions/exception-baseline.ts";
+import type { LoadFailure } from "../../../domain/report/load-failure.ts";
+import type { AbsolutePath } from "../../../domain/repository/absolute-path-types.ts";
+import { createAbsolutePath } from "../../../domain/repository/create-absolute-path.ts";
+import type { RepoPath } from "../../../domain/repository/repo-path-types.ts";
+import type { Result } from "../../../domain/result.ts";
+import { headRecordsOf } from "../../discipline-exceptions-folder/head-records.ts";
 import { readSelectionFile } from "./selection-reader.ts";
 
 export type VersionOneReadRequest = {

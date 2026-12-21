@@ -48,11 +48,6 @@
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/domain/rule-set/engine-id.test.ts",
-      "findings": 1
-    },
-    {
-      "answers": "call-inside-an-assertion#test-body",
       "file": "src/domain/rule-set/tool-identity.test.ts",
       "findings": 1
     },
@@ -385,11 +380,6 @@
       "answers": "call-inside-an-assertion#test-body",
       "file": "src/infrastructure/engines/walker/runner/pieces/syntax-callee-root.test.ts",
       "findings": 1
-    },
-    {
-      "answers": "call-inside-an-assertion#test-body",
-      "file": "src/infrastructure/hone-config-file/identifiers.test.ts",
-      "findings": 10
     },
     {
       "answers": "call-inside-an-assertion#test-body",

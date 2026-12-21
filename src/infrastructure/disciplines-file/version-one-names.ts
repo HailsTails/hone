@@ -27,7 +27,7 @@ import { RULE_SET_NAMES_SEGMENTS } from "../../domain/rule-set/version-one-names
 import {
   anchorKindSchema,
   readVersionOneJson,
-} from "../content-files/rule-sets/rule-set-reader.ts";
+} from "../content-files/rule-sets/rule-set-documents.ts";
 import {
   type CatalogueFile,
   recordKindNameSchema,

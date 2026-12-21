@@ -1,8 +1,8 @@
 import { assert, describe, expect, it, vi } from "vitest";
 
-import { createRepoPath } from "../../domain/repository/repo-path.ts";
-import { createMemberClauseIndex } from "../../domain/rule-set/clause-address.ts";
-import { createClauseAddress } from "../../domain/rule-set/create-clause-address.ts";
+import { createRepoPath } from "../../../domain/repository/repo-path.ts";
+import { createMemberClauseIndex } from "../../../domain/rule-set/clause-address.ts";
+import { createClauseAddress } from "../../../domain/rule-set/create-clause-address.ts";
 import { type VersionOneReads, createVersionOneEntries } from "./version-one-entries.ts";
 
 const createEntriesReading = (request: {
@@ -125,64 +125,67 @@ describe("createVersionOneEntries", () => {
 });
 
 describe("createVersionOneEntries reading the selection at the base", () => {
-  it("reads the selection the base holds at the settings file it is handed", () => {
-    const selectionFile = createRepoPath("config/disciplines.json");
-    assert(selectionFile.outcome === "ok");
-    const importBoundaries = createClauseAddress("CD-19#import-boundaries");
-    assert(importBoundaries.outcome === "ok");
-    const readText = vi.fn<VersionOneReads["readText"]>().mockReturnValue({
-      outcome: "ok",
-      value: {
-        presence: "present-in-base",
-        text: '{ "version": 1, "ruleSets": {}, "clauses": { "CD-19#import-boundaries": "walker" }, "clauseSettings": { "CD-19#import-boundaries": { "confinedPackages": ["uuid"] } } }',
-      },
-    });
-    const entries = createVersionOneEntries({
-      selectionFile: selectionFile.value,
-      readEntries: vi.fn<VersionOneReads["readEntries"]>(),
-      readText,
-    });
-    const clauses = createMemberClauseIndex({
-      members: [
-        {
-          clause: importBoundaries.value,
-          choice: { state: "run", mechanism: "walker" },
-        },
-      ],
-    });
-    const clauseSettings = createMemberClauseIndex({
-      members: [
-        {
-          clause: importBoundaries.value,
-          values: { confinedPackages: ["uuid"] },
-        },
-      ],
-    });
-
-    const selection = entries.selectionAtBase();
-
-    expect({ selection, asked: readText.mock.calls }).toEqual({
-      selection: {
+  it.each(["walker", "audit"])(
+    "reads the selection the base holds at the settings file it is handed, its %s engine as the walker",
+    (engine) => {
+      const selectionFile = createRepoPath("config/disciplines.json");
+      assert(selectionFile.outcome === "ok");
+      const importBoundaries = createClauseAddress("CD-19#import-boundaries");
+      assert(importBoundaries.outcome === "ok");
+      const readText = vi.fn<VersionOneReads["readText"]>().mockReturnValue({
         outcome: "ok",
         value: {
           presence: "present-in-base",
-          selection: {
-            version: 1,
-            ruleSets: [],
-            clauses,
-            exclude: [],
-            eslintConfigRoots: [],
-            fileExceptionWhyChains: "required",
-            reportOutput: "full",
-            assessment: { forfeiture: "this-run" },
-            clauseSettings,
-            checkEditions: "pinned",
+          text: `{ "version": 1, "ruleSets": {}, "clauses": { "CD-19#import-boundaries": "${engine}" }, "clauseSettings": { "CD-19#import-boundaries": { "confinedPackages": ["uuid"] } } }`,
+        },
+      });
+      const entries = createVersionOneEntries({
+        selectionFile: selectionFile.value,
+        readEntries: vi.fn<VersionOneReads["readEntries"]>(),
+        readText,
+      });
+      const clauses = createMemberClauseIndex({
+        members: [
+          {
+            clause: importBoundaries.value,
+            choice: { state: "run", mechanism: "walker" },
+          },
+        ],
+      });
+      const clauseSettings = createMemberClauseIndex({
+        members: [
+          {
+            clause: importBoundaries.value,
+            values: { confinedPackages: ["uuid"] },
+          },
+        ],
+      });
+
+      const selection = entries.selectionAtBase();
+
+      expect({ selection, asked: readText.mock.calls }).toEqual({
+        selection: {
+          outcome: "ok",
+          value: {
+            presence: "present-in-base",
+            selection: {
+              version: 1,
+              ruleSets: [],
+              clauses,
+              exclude: [],
+              eslintConfigRoots: [],
+              fileExceptionWhyChains: "required",
+              reportOutput: "full",
+              assessment: { forfeiture: "this-run" },
+              clauseSettings,
+              checkEditions: "pinned",
+            },
           },
         },
-      },
-      asked: [[{ file: "config/disciplines.json" }]],
-    });
-  });
+        asked: [[{ file: "config/disciplines.json" }]],
+      });
+    },
+  );
 
   it("reads no selection when the base holds no disciplines.json", () => {
     const selectionFile = createRepoPath("disciplines.json");
@@ -218,23 +221,29 @@ describe("createVersionOneEntries reading the selection at the base", () => {
     expect(selection).toEqual({ outcome: "ok", value: { presence: "unreadable-in-base" } });
   });
 
-  it("reads the base's disciplines.json that is no version 1 selection as unreadable, never failing", () => {
-    const selectionFile = createRepoPath("disciplines.json");
-    assert(selectionFile.outcome === "ok");
-    const readText = vi.fn<VersionOneReads["readText"]>().mockReturnValue({
-      outcome: "ok",
-      value: { presence: "present-in-base", text: '{ "version": 2 }' },
-    });
-    const entries = createVersionOneEntries({
-      selectionFile: selectionFile.value,
-      readEntries: vi.fn<VersionOneReads["readEntries"]>(),
-      readText,
-    });
+  it.each([
+    '{ "version": 2 }',
+    '{ "version": 1, "ruleSets": {}, "clauses": {}, "assessment": { "waivedClauses": "not-run" } }',
+  ])(
+    "reads the base's disciplines.json that is no version 1 selection, %s, as unreadable, never failing",
+    (text) => {
+      const selectionFile = createRepoPath("disciplines.json");
+      assert(selectionFile.outcome === "ok");
+      const readText = vi.fn<VersionOneReads["readText"]>().mockReturnValue({
+        outcome: "ok",
+        value: { presence: "present-in-base", text },
+      });
+      const entries = createVersionOneEntries({
+        selectionFile: selectionFile.value,
+        readEntries: vi.fn<VersionOneReads["readEntries"]>(),
+        readText,
+      });
 
-    const selection = entries.selectionAtBase();
+      const selection = entries.selectionAtBase();
 
-    expect(selection).toEqual({ outcome: "ok", value: { presence: "unreadable-in-base" } });
-  });
+      expect(selection).toEqual({ outcome: "ok", value: { presence: "unreadable-in-base" } });
+    },
+  );
 
   it("passes on the git failure that stopped it reading the base's disciplines.json", () => {
     const selectionFile = createRepoPath("disciplines.json");

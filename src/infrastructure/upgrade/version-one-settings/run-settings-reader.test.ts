@@ -1,8 +1,8 @@
 import { assert, describe, expect, it, vi } from "vitest";
 
-import type { FileTextPort } from "../../application/ports/file-system/file-text-port.ts";
-import { createAbsoluteRoot } from "../../domain/repository/absolute-path.ts";
-import { createRepoPath } from "../../domain/repository/repo-path.ts";
+import type { FileTextPort } from "../../../application/ports/file-system/file-text-port.ts";
+import { createAbsoluteRoot } from "../../../domain/repository/absolute-path.ts";
+import { createRepoPath } from "../../../domain/repository/repo-path.ts";
 import { readRunSettings } from "./run-settings-reader.ts";
 
 describe("readRunSettings", () => {
