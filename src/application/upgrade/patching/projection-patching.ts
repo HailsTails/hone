@@ -31,8 +31,10 @@ export type ProjectionPatchRequest = {
 
 const PATTERN_CHARACTERS = /[.*+?^${}()|[\]\\]/g;
 
-const createNamespaceNamingPattern = (request: { readonly namespace: string }): RegExp =>
-  new RegExp(`["'\`]${request.namespace.replace(PATTERN_CHARACTERS, "\\$&")}(?:/|["'\`]\\s*:)`);
+const createNamespaceNamingPattern = (request: { readonly namespace: string }): RegExp => {
+  const namespace = request.namespace.replace(PATTERN_CHARACTERS, "\\$&");
+  return new RegExp(`["'\`]${namespace}(?:/|["'\`]\\s*:)|(?<![\\w$\\-"'\`])${namespace}\\s*:`);
+};
 
 const findDroppedNamespaceNaming = (
   request: ProjectionPatchRequest & {

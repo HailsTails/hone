@@ -174,17 +174,35 @@ describe("patchedProjectionsOf", () => {
   it.each([
     {
       naming: "a rule",
+      dropped: ["hone-cd2"],
+      namespace: "hone-cd2",
       config:
         'import projection from "./disciplines.eslint.mjs";\nexport default [...projection, { rules: { "hone-cd2/no-restricted-syntax": "off" } }];\n',
     },
     {
-      naming: "the plugin",
+      naming: "the quoted plugin key",
+      dropped: ["hone-cd2"],
+      namespace: "hone-cd2",
       config:
         "import projection from \"./disciplines.eslint.mjs\";\nexport default [...projection, { plugins: { 'hone-cd2' : {} } }];\n",
     },
+    {
+      naming: "the unquoted plugin key",
+      dropped: ["hone"],
+      namespace: "hone",
+      config:
+        'import projection from "./disciplines.eslint.mjs";\nexport default [...projection, { plugins: { hone: {} } }];\n',
+    },
+    {
+      naming: "a rule, the second of two dropped,",
+      dropped: ["hone-cd27", "hone-cd2"],
+      namespace: "hone-cd2",
+      config:
+        'import projection from "./disciplines.eslint.mjs";\nexport default [...projection, { rules: { "hone-cd2/no-restricted-syntax": "off" } }];\n',
+    },
   ])(
     "refuses naming the team config that still names $naming of a namespace the engine dropped, applying nothing",
-    async ({ config }) => {
+    async ({ dropped, namespace, config }) => {
       const roots = everyOk({
         entries: [REPO, PROJECTION_PATH, CONFIG_PATH] as const,
         resolve: createAbsoluteRoot,
@@ -198,7 +216,7 @@ describe("patchedProjectionsOf", () => {
       const patched = await patchedProjectionsOf({
         mapImports: vi.fn<VersionOneImportsMapping>().mockResolvedValueOnce({
           outcome: "ok",
-          value: { text: PATCHED, droppedNamespaces: ["hone-cd2"] },
+          value: { text: PATCHED, droppedNamespaces: dropped },
         }),
         queries: {
           fileText: {
@@ -228,7 +246,7 @@ describe("patchedProjectionsOf", () => {
         error: {
           kind: "dropped-namespace-named",
           projection: PROJECTION,
-          namespace: "hone-cd2",
+          namespace,
           file: CONFIG,
           unrestored: [],
           removedByVersionOne: [],
