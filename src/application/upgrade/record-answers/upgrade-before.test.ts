@@ -548,9 +548,10 @@ describe("createUpgradeBefore", () => {
       installRoot,
       projectionFile: projection.value,
     });
+    const versionTwoImports = { text: VERSION_TWO_TEXT, droppedNamespaces: ["hone-cd2"] };
     const mapImportsToVersionTwo = vi
       .fn<typeof input.projection.mapImportsToVersionTwo>()
-      .mockResolvedValue({ outcome: "ok", value: VERSION_TWO_TEXT });
+      .mockResolvedValue({ outcome: "ok", value: versionTwoImports });
     const before = createUpgradeBefore({
       ...input,
       projection: { inspect: vi.fn(), prepare: vi.fn(), mapImportsToVersionTwo },
@@ -562,7 +563,7 @@ describe("createUpgradeBefore", () => {
       text: VERSION_ONE_TEXT,
     });
 
-    expect(mapped).toEqual({ outcome: "ok", value: VERSION_TWO_TEXT });
+    expect(mapped).toEqual({ outcome: "ok", value: versionTwoImports });
     expect(mapImportsToVersionTwo).toHaveBeenCalledExactlyOnceWith({
       projection: {
         repoRoot,
@@ -608,8 +609,7 @@ describe("createUpgradeBefore", () => {
     });
     const failure = {
       kind: "tool-failed",
-      detail:
-        "the version 1 projection imports the hone-cd2 rules, but no selected check draws on them",
+      detail: "the folder of disciplines.eslint.mjs is not an absolute path",
     } as const;
     const before = createUpgradeBefore({
       ...input,

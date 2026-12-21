@@ -29,6 +29,7 @@ import type { RepoPath } from "../../../domain/repository/repo-path-types.ts";
 import type { ClauseAddress } from "../../../domain/rule-set/clause-address-types.ts";
 import { clauseAddressText } from "../../../domain/rule-set/clause-address.ts";
 import type { MisnamedRuleId } from "../../../domain/runner/checks-run-report.ts";
+import { SETTINGS_FILE_NAME } from "../../../domain/settings/settings-file.ts";
 import { runLoadFailureLine } from "../load-failures/load-failure-lines.ts";
 import { loadFailureDetail } from "../load-failures/load-failure-text.ts";
 import { replacementText } from "../misnamed-lines.ts";
@@ -448,6 +449,10 @@ const mapRefusalReasonToLines = (request: {
     case "version-one-imports-unmapped":
       return [
         `the version 1 projection ${failure.file} cannot be moved onto this version's plugins (${failure.detail}). Fix what it names, then run the upgrade again.`,
+      ];
+    case "dropped-namespace-named":
+      return [
+        `the upgrade leaves the ${failure.namespace} rules out of ${failure.projection}, because no selected check draws on them, but ${failure.file} still names them. Remove those lines from ${failure.file}, or select a check that draws on the ${failure.namespace} rules in ${SETTINGS_FILE_NAME}, then run the upgrade again.`,
       ];
     case "removal-refused":
       return [

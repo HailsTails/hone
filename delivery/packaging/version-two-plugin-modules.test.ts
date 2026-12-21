@@ -797,7 +797,7 @@ describe("the imports the version 1 upgrade writes over a packaged install", () 
       expect({ namespaces: imports.value, namespacePluginSpecifier, mapped }).toEqual({
         namespaces,
         namespacePluginSpecifier: { outcome: "ok", value: "@hailstails/hone/namespace-plugin" },
-        mapped: { outcome: "ok", value: versionTwoText },
+        mapped: { text: versionTwoText, droppedNamespaces: [] },
       });
     },
   );

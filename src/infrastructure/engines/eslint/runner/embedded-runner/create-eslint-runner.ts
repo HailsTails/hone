@@ -5,6 +5,7 @@ import type { PathPort } from "../../../../../application/ports/host/path-port.t
 import type {
   VersionOneProjectionFile,
   VersionOneProjectionPort,
+  VersionTwoImports,
 } from "../../../../../application/ports/upgrade/version-one-projection-port.ts";
 import { gatheredOutcomes, listedOutcome } from "../../../../../domain/gathered-outcomes.ts";
 import type { AbsolutePath } from "../../../../../domain/repository/absolute-path-types.ts";
@@ -233,11 +234,11 @@ const projectedWrite = (request: {
 const mapVersionOneProjectionImports = (request: {
   readonly projectionFile: VersionOneProjectionFile;
   readonly ports: ProjectionPorts;
-}): Outcome<string> => {
+}): Outcome<VersionTwoImports> => {
   const { projection, file, text } = request.projectionFile;
   const imports = findVersionOneImports({ text });
   if (imports.length === 0) {
-    return { outcome: "ok", value: text };
+    return { outcome: "ok", value: { text, droppedNamespaces: [] } };
   }
   const plan = createEslintProjectionPlan({ request: projection, ports: request.ports });
   if (plan.outcome === "failed") {
@@ -266,12 +267,15 @@ const mapVersionOneProjectionImports = (request: {
   });
   return namespacePluginSpecifier.outcome === "failed"
     ? namespacePluginSpecifier
-    : mapVersionOneImportsToVersionTwo({
-        text,
-        imports,
-        namespaces: namespaces.value,
-        namespacePluginSpecifier: namespacePluginSpecifier.value,
-      });
+    : {
+        outcome: "ok",
+        value: mapVersionOneImportsToVersionTwo({
+          text,
+          imports,
+          namespaces: namespaces.value,
+          namespacePluginSpecifier: namespacePluginSpecifier.value,
+        }),
+      };
 };
 
 export const ESLINT_PROJECTED_KINDS: readonly NativeException["kind"][] = [

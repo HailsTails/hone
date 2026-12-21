@@ -16,8 +16,6 @@ import {
 
 const REPO = "/repo";
 
-const BODY = 'export default [{ rules: { "hone-cd2/no-restricted-syntax": "error" } }];\n';
-
 const ORIGINAL =
   'import piece0 from "@hailstails/hone/mechanisms/eslint/CD-2/cd2/cd2.eslint-plugin.js";\nexport default [{ rules: { "hone-cd2/no-restricted-syntax": "error" } }];\n';
 
@@ -28,7 +26,9 @@ const PROJECTION = "disciplines.eslint.mjs";
 
 const PROJECTION_PATH = "/repo/disciplines.eslint.mjs";
 
-const CREATED = "/repo/acme/rules/principles/acme.md";
+const CONFIG = "eslint.config.mjs";
+
+const CONFIG_PATH = "/repo/eslint.config.mjs";
 
 const PATCHING_ROOTS = [REPO, PROJECTION_PATH] as const;
 
@@ -51,7 +51,7 @@ describe("patchedProjectionsOf", () => {
     assert(paths.outcome === "ok");
     const mapImports = vi
       .fn<VersionOneImportsMapping>()
-      .mockResolvedValueOnce({ outcome: "ok", value: PATCHED });
+      .mockResolvedValueOnce({ outcome: "ok", value: { text: PATCHED, droppedNamespaces: [] } });
     const read = vi
       .fn<FileTextPort["read"]>()
       .mockReturnValueOnce({ outcome: "ok", value: ORIGINAL })
@@ -136,9 +136,12 @@ describe("patchedProjectionsOf", () => {
     const [repo, projectionPath] = roots.value;
     const projection = createRepoPath(PROJECTION);
     assert(projection.outcome === "ok");
-    const mapImports = vi
-      .fn<VersionOneImportsMapping>()
-      .mockResolvedValueOnce({ outcome: "ok", value: BODY });
+    const projectionText =
+      'export default [{ rules: { "hone-cd2/no-restricted-syntax": "error" } }];\n';
+    const mapImports = vi.fn<VersionOneImportsMapping>().mockResolvedValueOnce({
+      outcome: "ok",
+      value: { text: projectionText, droppedNamespaces: [] },
+    });
     const apply = vi
       .fn<ProofEffects["apply"]>()
       .mockReturnValueOnce({ outcome: "all-applied", settled: [] });
@@ -147,7 +150,9 @@ describe("patchedProjectionsOf", () => {
       mapImports,
       queries: {
         fileText: {
-          read: vi.fn<FileTextPort["read"]>().mockReturnValueOnce({ outcome: "ok", value: BODY }),
+          read: vi
+            .fn<FileTextPort["read"]>()
+            .mockReturnValueOnce({ outcome: "ok", value: projectionText }),
           exists: vi.fn<FileTextPort["exists"]>().mockReturnValueOnce("present"),
         },
         entryKind: { kindOf: vi.fn<EntryKindPort["kindOf"]>() },
@@ -166,6 +171,131 @@ describe("patchedProjectionsOf", () => {
     expect(apply.mock.calls).toEqual([[{ effects: [] }]]);
   });
 
+  it.each([
+    {
+      naming: "a rule",
+      config:
+        'import projection from "./disciplines.eslint.mjs";\nexport default [...projection, { rules: { "hone-cd2/no-restricted-syntax": "off" } }];\n',
+    },
+    {
+      naming: "the plugin",
+      config:
+        "import projection from \"./disciplines.eslint.mjs\";\nexport default [...projection, { plugins: { 'hone-cd2' : {} } }];\n",
+    },
+  ])(
+    "refuses naming the team config that still names $naming of a namespace the engine dropped, applying nothing",
+    async ({ config }) => {
+      const roots = everyOk({
+        entries: [REPO, PROJECTION_PATH, CONFIG_PATH] as const,
+        resolve: createAbsoluteRoot,
+      });
+      assert(roots.outcome === "ok");
+      const [repo, projectionPath, configPath] = roots.value;
+      const paths = everyOk({ entries: [PROJECTION, CONFIG] as const, resolve: createRepoPath });
+      assert(paths.outcome === "ok");
+      const apply = vi.fn<ProofEffects["apply"]>();
+
+      const patched = await patchedProjectionsOf({
+        mapImports: vi.fn<VersionOneImportsMapping>().mockResolvedValueOnce({
+          outcome: "ok",
+          value: { text: PATCHED, droppedNamespaces: ["hone-cd2"] },
+        }),
+        queries: {
+          fileText: {
+            read: vi
+              .fn<FileTextPort["read"]>()
+              .mockReturnValueOnce({ outcome: "ok", value: ORIGINAL })
+              .mockReturnValueOnce({ outcome: "ok", value: config }),
+            exists: vi.fn<FileTextPort["exists"]>().mockReturnValueOnce("present"),
+          },
+          entryKind: { kindOf: vi.fn<EntryKindPort["kindOf"]>() },
+          path: {
+            join: vi
+              .fn<PathPort["join"]>()
+              .mockReturnValueOnce(projectionPath)
+              .mockReturnValueOnce(configPath),
+            relative: vi.fn<PathPort["relative"]>(),
+            directoryOf: vi.fn<PathPort["directoryOf"]>(),
+          },
+        },
+        effects: { apply, undo: vi.fn<ProofEffects["undo"]>() },
+        repoRoot: repo,
+        trackedPaths: paths.value,
+      });
+
+      expect(patched).toEqual({
+        outcome: "failed",
+        error: {
+          kind: "dropped-namespace-named",
+          projection: PROJECTION,
+          namespace: "hone-cd2",
+          file: CONFIG,
+          unrestored: [],
+          removedByVersionOne: [],
+        },
+      });
+      expect(apply).not.toHaveBeenCalled();
+    },
+  );
+
+  it("writes the version 2 text when the engine drops a namespace no team config names", async () => {
+    const roots = everyOk({
+      entries: [REPO, PROJECTION_PATH, CONFIG_PATH] as const,
+      resolve: createAbsoluteRoot,
+    });
+    assert(roots.outcome === "ok");
+    const [repo, projectionPath, configPath] = roots.value;
+    const paths = everyOk({ entries: [PROJECTION, CONFIG] as const, resolve: createRepoPath });
+    assert(paths.outcome === "ok");
+    const config =
+      'import projection from "./disciplines.eslint.mjs";\nexport default [...projection, { rules: { "hone-cd27/focused-tests": "off" } }];\n';
+    const replacement = {
+      kind: "replace-file",
+      path: projectionPath,
+      text: PATCHED,
+      original: ORIGINAL,
+    } as const;
+    const apply = vi.fn<ProofEffects["apply"]>().mockReturnValueOnce({
+      outcome: "all-applied",
+      settled: [{ effect: replacement, outcome: "applied" }],
+    });
+
+    const patched = await patchedProjectionsOf({
+      mapImports: vi.fn<VersionOneImportsMapping>().mockResolvedValueOnce({
+        outcome: "ok",
+        value: { text: PATCHED, droppedNamespaces: ["hone-cd2"] },
+      }),
+      queries: {
+        fileText: {
+          read: vi
+            .fn<FileTextPort["read"]>()
+            .mockReturnValueOnce({ outcome: "ok", value: ORIGINAL })
+            .mockReturnValueOnce({ outcome: "ok", value: config })
+            .mockReturnValueOnce({ outcome: "ok", value: ORIGINAL }),
+          exists: vi.fn<FileTextPort["exists"]>().mockReturnValueOnce("present"),
+        },
+        entryKind: { kindOf: vi.fn<EntryKindPort["kindOf"]>() },
+        path: {
+          join: vi
+            .fn<PathPort["join"]>()
+            .mockReturnValueOnce(projectionPath)
+            .mockReturnValueOnce(configPath),
+          relative: vi.fn<PathPort["relative"]>(),
+          directoryOf: vi.fn<PathPort["directoryOf"]>(),
+        },
+      },
+      effects: { apply, undo: vi.fn<ProofEffects["undo"]>() },
+      repoRoot: repo,
+      trackedPaths: paths.value,
+    });
+
+    expect(patched).toEqual({
+      outcome: "ok",
+      value: [{ kind: "file-replaced", path: projectionPath, original: ORIGINAL }],
+    });
+    expect(apply.mock.calls).toEqual([[{ effects: [replacement] }]]);
+  });
+
   it("refuses naming a tracked projection whose imports the engine cannot map, applying nothing", async () => {
     const roots = everyOk({ entries: PATCHING_ROOTS, resolve: createAbsoluteRoot });
     assert(roots.outcome === "ok");
@@ -177,7 +307,7 @@ describe("patchedProjectionsOf", () => {
     const patched = await patchedProjectionsOf({
       mapImports: vi.fn<VersionOneImportsMapping>().mockResolvedValueOnce({
         outcome: "failed",
-        error: { detail: "no selected check draws on the hone-cd2 rules" },
+        error: { detail: "the folder of disciplines.eslint.mjs is not an absolute path" },
       }),
       queries: {
         fileText: {
@@ -203,7 +333,7 @@ describe("patchedProjectionsOf", () => {
       error: {
         kind: "version-one-imports-unmapped",
         file: PROJECTION,
-        detail: "no selected check draws on the hone-cd2 rules",
+        detail: "the folder of disciplines.eslint.mjs is not an absolute path",
         unrestored: [],
         removedByVersionOne: [],
       },
@@ -293,7 +423,7 @@ describe("restoredOriginalProjections", () => {
 
   it("deletes what version 1's own project created, then puts back its rewrite, then the original bytes, newest first", () => {
     const roots = everyOk({
-      entries: [REPO, PROJECTION_PATH, CREATED] as const,
+      entries: [REPO, PROJECTION_PATH, "/repo/acme/rules/principles/acme.md"] as const,
       resolve: createAbsoluteRoot,
     });
     assert(roots.outcome === "ok");

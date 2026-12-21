@@ -118,11 +118,6 @@
     },
     {
       "answers": "value-outside-its-test#test-body",
-      "file": "src/application/upgrade/patching/projection-patching.test.ts",
-      "findings": 2
-    },
-    {
-      "answers": "value-outside-its-test#test-body",
       "file": "src/application/upgrade/proof-writes/proof-writes.test.ts",
       "findings": 1
     },
@@ -570,11 +565,6 @@
       "answers": "value-outside-its-test#test-body",
       "file": "src/infrastructure/printed-report/symptoms/symptom-lines.test.ts",
       "findings": 3
-    },
-    {
-      "answers": "value-outside-its-test#test-body",
-      "file": "src/infrastructure/printed-report/upgrade/upgrade-refusal-text.test.ts",
-      "findings": 4
     },
     {
       "answers": "value-outside-its-test#test-body",
