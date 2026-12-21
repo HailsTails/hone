@@ -3233,7 +3233,8 @@ describe("createRequestChecksRunner, over a team's check whose piece reuses an o
       outcome: "failed",
       error: {
         kind: "tool-failed",
-        detail: "the acme plugin reuses the rule no-param-reassign, which eslint does not hold",
+        detail:
+          "the acme plugin cannot be built: the reused rule no-param-reassign is not one eslint holds",
       },
     });
     expect(createGovernanceInstance).not.toHaveBeenCalled();

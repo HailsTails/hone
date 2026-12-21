@@ -5,6 +5,7 @@ import type { PathPort } from "../../../../../application/ports/host/path-port.t
 import type { Result } from "../../../../../domain/result.ts";
 import type { EslintPieceSettings } from "../../../protocol/plugin-settings/eslint-piece-settings-types.ts";
 import { eslintPluginModuleSchema, type LoadedEslintPlugin } from "./eslint-plugin-schema.ts";
+import { mapReusedRuleFailureToText } from "./reused-rule-failure-text.ts";
 import type { ReusedRuleFailure, ReusedRulePort } from "./reused-rule-port.ts";
 
 export type PiecePluginFailure =
@@ -62,6 +63,6 @@ export const mapPiecePluginFailureToText = (request: {
     case "plugin-invalid":
       return `the plugin module ${failure.pluginModule} is not an ESLint plugin: ${failure.detail}`;
     case "rule-missing":
-      return `the reused rule ${failure.rule} is not one ${failure.reuses} holds`;
+      return mapReusedRuleFailureToText({ failure });
   }
 };

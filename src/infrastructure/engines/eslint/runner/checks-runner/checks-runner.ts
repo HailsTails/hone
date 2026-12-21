@@ -99,6 +99,7 @@ import {
   type NamespaceSources,
 } from "../pieces/namespace-sources.ts";
 import { mapPieceSettingsToReusedSources } from "../pieces/requested-sources.ts";
+import { mapReusedRuleFailureToText } from "../pieces/reused-rule-failure-text.ts";
 import type { PieceRule, ReusedRulePort } from "../pieces/reused-rule-port.ts";
 import {
   createChecksModuleText,
@@ -388,7 +389,7 @@ const createReusedPlugin = (request: {
       const reused = request.reusedRules.read({ reuses: plugin.reuses, rule });
       return reused.outcome === "failed"
         ? toolFailed({
-            detail: `the ${plugin.namespace} plugin reuses the rule ${rule}, which ${plugin.reuses} does not hold`,
+            detail: `the ${plugin.namespace} plugin cannot be built: ${mapReusedRuleFailureToText({ failure: reused.error })}`,
           })
         : { outcome: "ok", value: [rule, reused.value] };
     },

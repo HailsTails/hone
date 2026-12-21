@@ -155,9 +155,9 @@ describe("honePluginAt", () => {
       installRoot: installRoot.value,
     }).built;
 
-    expect(built).toMatchObject({
+    expect(built).toEqual({
       outcome: "failed",
-      error: { kind: "piece-source-invalid", pieceFile: PIECE_FILE },
+      error: { kind: "piece-source-invalid", pieceFile: PIECE_FILE, detail: expect.any(String) },
     });
   });
 
@@ -171,9 +171,9 @@ describe("honePluginAt", () => {
       installRoot: installRoot.value,
     }).built;
 
-    expect(built).toMatchObject({
+    expect(built).toEqual({
       outcome: "failed",
-      error: { kind: "piece-source-invalid", pieceFile: PIECE_FILE },
+      error: { kind: "piece-source-invalid", pieceFile: PIECE_FILE, detail: expect.any(String) },
     });
   });
 
@@ -211,9 +211,14 @@ describe("honePluginAt", () => {
       installRoot: installRoot.value,
     }).built;
 
-    expect(built).toMatchObject({
+    expect(built).toEqual({
       outcome: "failed",
-      error: { kind: "plugin-invalid", pieceFile: PIECE_FILE, pluginModule: "eslint-plugin.ts" },
+      error: {
+        kind: "plugin-invalid",
+        pieceFile: PIECE_FILE,
+        pluginModule: "eslint-plugin.ts",
+        detail: expect.any(String),
+      },
     });
   });
 
@@ -227,9 +232,14 @@ describe("honePluginAt", () => {
       installRoot: installRoot.value,
     }).built;
 
-    expect(built).toMatchObject({
+    expect(built).toEqual({
       outcome: "failed",
-      error: { kind: "plugin-invalid", pieceFile: PIECE_FILE, pluginModule: "eslint-plugin.ts" },
+      error: {
+        kind: "plugin-invalid",
+        pieceFile: PIECE_FILE,
+        pluginModule: "eslint-plugin.ts",
+        detail: expect.any(String),
+      },
     });
   });
 });
@@ -333,7 +343,7 @@ describe("honePluginFailureText", () => {
         reuses: "typescript-eslint",
         rule: "no-such-rule",
       },
-      text: "the piece /install/src/infrastructure/engines/eslint/test-switched-off/skipped-tests/piece.json reuses the rule no-such-rule, which typescript-eslint does not hold",
+      text: "the piece /install/src/infrastructure/engines/eslint/test-switched-off/skipped-tests/piece.json cannot be built: the reused rule no-such-rule is not one typescript-eslint holds",
     },
     {
       failure: { kind: "check-rule-missing", ruleId: "hone/test-switched-off#skipped-tests" },
