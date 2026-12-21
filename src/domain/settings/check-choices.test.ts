@@ -18,6 +18,7 @@ import {
   DUPLICATE_KEYS,
   type RuleSetCatalogue,
 } from "./check-choices.ts";
+import type { ListedAddress } from "./listed-address.ts";
 import type { GivenCheckSettings, ListedCheck } from "./settings-file.ts";
 
 const NO_HIDDEN_EFFECTS: Principle = {
@@ -606,6 +607,37 @@ describe("createNamedCheckChoices", () => {
     });
 
     expect(choices).toEqual({ outcome: "failed", error: refusal });
+  });
+
+  it("names a team's own rule set in both spellings of a check it lists twice", () => {
+    const fixtures = createSettingsFixtures();
+    const teamName = createRuleSetName("team");
+    assert(teamName.outcome === "ok");
+    const address: ListedAddress = {
+      ruleSet: { name: teamName.value },
+      check: "loop-keyword#loops",
+    };
+
+    const choices = createNamedCheckChoices({
+      catalogues: fixtures.catalogues,
+      content: createRuleContent({ catalogues: fixtures.catalogues }),
+      checks: [
+        { address, state: { state: "not-run" } },
+        { address, state: { state: "not-adopted" } },
+      ],
+      checkSettings: [],
+      forfeitureOverrides: [],
+    });
+
+    expect(choices).toEqual({
+      outcome: "failed",
+      error: {
+        kind: "duplicate-check",
+        key: "checks",
+        address: "team/loop-keyword#loops",
+        prefixedAddress: "team/loop-keyword#loops",
+      },
+    });
   });
 
   it("refuses a check in a rule set with no catalogue yet", () => {

@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import {
   clauseIdSchema,
+  declaredRuleSetNamesSchema,
   disciplineIdSchema,
   engineIdSchema,
   ruleSetIdentitySchema,
@@ -33,14 +34,17 @@ describe("ruleSetIdentitySchema", () => {
     expect(parsed).toEqual({ success: true, data: identity });
   });
 
-  it.each<unknown>(["acme", { name: "hone" }, { name: "Acme" }, { name: "acme", extra: 1 }])(
-    "refuses %j",
-    (identity) => {
-      const parsed = ruleSetIdentitySchema.safeParse(identity);
+  it.each<unknown>([
+    "acme",
+    { name: "hone" },
+    { name: "hone-web" },
+    { name: "Acme" },
+    { name: "acme", extra: 1 },
+  ])("refuses %j", (identity) => {
+    const parsed = ruleSetIdentitySchema.safeParse(identity);
 
-      expect(parsed.success).toBe(false);
-    },
-  );
+    expect(parsed.success).toBe(false);
+  });
 });
 
 describe("teamRuleSetSchema", () => {
@@ -58,6 +62,25 @@ describe("teamRuleSetSchema", () => {
       const parsed = teamRuleSetSchema.safeParse(declared);
 
       expect(parsed.success).toBe(false);
+    },
+  );
+});
+
+describe("declaredRuleSetNamesSchema", () => {
+  it("reads every declared name, whatever else the document holds", () => {
+    const document = { version: 9, ruleSets: { "hone-web": "tools/web", acme: 1 } };
+
+    const names = declaredRuleSetNamesSchema.parse(document);
+
+    expect(names).toEqual(["hone-web", "acme"]);
+  });
+
+  it.each<unknown>([undefined, "text", {}, { ruleSets: ["acme"] }])(
+    "reads no name from %j, which declares none",
+    (document) => {
+      const names = declaredRuleSetNamesSchema.parse(document);
+
+      expect(names).toEqual([]);
     },
   );
 });
