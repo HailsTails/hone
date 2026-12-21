@@ -1,7 +1,7 @@
 import { assert, describe, expect, it } from "vitest";
 
-import { createMemberClauseIndex } from "../../domain/rule-set/clause-address.ts";
-import { createClauseAddress } from "../../domain/rule-set/create-clause-address.ts";
+import { createMemberClauseIndex } from "../../../domain/rule-set/clause-address.ts";
+import { createClauseAddress } from "../../../domain/rule-set/create-clause-address.ts";
 import { runSettingsOf, createSelectionFile } from "./selection-file.ts";
 
 describe("createSelectionFile reading the selection", () => {

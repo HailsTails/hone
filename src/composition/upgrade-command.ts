@@ -29,8 +29,6 @@ import { createItemFileTexts } from "../infrastructure/content-files/item-folder
 import { readShippedCatalogues } from "../infrastructure/content-files/symptom-catalogues/shipped-catalogues.ts";
 import { upgradeRuleSetCataloguesOf } from "../infrastructure/content-files/symptom-catalogues/upgrade-rule-set-catalogues.ts";
 import { readRecordsOnDisk } from "../infrastructure/discipline-exceptions-folder/version-one-records-on-disk.ts";
-import { readRunSettings } from "../infrastructure/disciplines-file/run-settings-reader.ts";
-import { readVersionOne } from "../infrastructure/disciplines-file/version-one-reading.ts";
 import { createNamedConfigurationRunLoader } from "../infrastructure/engines/protocol/checks/load-named-configuration-run.ts";
 import { runnerModuleAt } from "../infrastructure/engines/protocol/runner-module/runner-module-at.ts";
 import { createImportSpecifierSitesLoader } from "../infrastructure/engines/protocol/syntax/load-import-specifier-sites.ts";
@@ -47,6 +45,8 @@ import { createVersionOneEslintMeasurement } from "../infrastructure/upgrade/esl
 import type { MovedFile } from "../infrastructure/upgrade/item-facts/item-facts-moves.ts";
 import { createImportsRewriterOf } from "../infrastructure/upgrade/team-layout/imports-rewriter.ts";
 import { versionOneTeamLayoutsOf } from "../infrastructure/upgrade/team-layout/version-one-team-layout.ts";
+import { readRunSettings } from "../infrastructure/upgrade/version-one-settings/run-settings-reader.ts";
+import { readVersionOne } from "../infrastructure/upgrade/version-one-settings/version-one-reading.ts";
 import type { FoundTreeReach } from "../operations/upgrade/record-commands.ts";
 import {
   type UpgradeInput,

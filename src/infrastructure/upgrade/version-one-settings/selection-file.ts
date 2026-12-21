@@ -1,40 +1,41 @@
 import { z } from "zod";
 
-import type { LoadFailure } from "../../domain/report/load-failure.ts";
-import type { Result } from "../../domain/result.ts";
-import type { ClauseAddress } from "../../domain/rule-set/clause-address-types.ts";
+import type { LoadFailure } from "../../../domain/report/load-failure.ts";
+import type { Result } from "../../../domain/result.ts";
+import type { ClauseAddress } from "../../../domain/rule-set/clause-address-types.ts";
 import {
   clauseAddressText,
   createMemberClauseIndex,
   findRepeatedClauses,
   readClauseEntry,
   TOOL_RULE_SET,
-} from "../../domain/rule-set/clause-address.ts";
-import { NOT_ADOPTED, NOT_RUN } from "../../domain/rule-set/identifiers.ts";
-import { RESERVED_RULE_SET_NAME } from "../../domain/rule-set/rule-set-facts.ts";
-import type { UnpinnedForfeitureAssessment } from "../../domain/settings/assessment.ts";
-import type { ReportOutput } from "../../domain/settings/report-output.ts";
-import type { RunSettings } from "../../domain/settings/run-settings.ts";
+} from "../../../domain/rule-set/clause-address.ts";
+import { NOT_ADOPTED, NOT_RUN } from "../../../domain/rule-set/identifiers.ts";
+import { RESERVED_RULE_SET_NAME } from "../../../domain/rule-set/rule-set-facts.ts";
+import type { UnpinnedForfeitureAssessment } from "../../../domain/settings/assessment.ts";
+import type { ReportOutput } from "../../../domain/settings/report-output.ts";
+import type { RunSettings } from "../../../domain/settings/run-settings.ts";
 import type {
   ClauseChoice,
   ConsumerSelectionFile,
   RuleSetLocation,
-} from "../../domain/settings/selection/selection-file.ts";
-import { clauseAddressSchema } from "../discipline-exceptions-folder/clause-address.ts";
-import { eslintConfigLookupSchema } from "../engines/eslint/eslint-config-lookup.ts";
+} from "../../../domain/settings/selection/selection-file.ts";
+import { clauseAddressSchema } from "../../discipline-exceptions-folder/clause-address.ts";
+import { eslintConfigLookupSchema } from "../../engines/eslint/eslint-config-lookup.ts";
 import type {
   DeepReadonlyKeepingTuples,
   Equal,
-} from "../engines/protocol/runner-module/type-equality.ts";
-import { checkEditionsSchema } from "../hone-config-file/check-editions.ts";
-import { fileExceptionWhyChainsSchema } from "../hone-config-file/file-exception-why-chains.ts";
-import { versionOneEngineIdSchema, ruleSetNameSchema } from "../hone-config-file/identifiers.ts";
-import { reportOutputSchema } from "../hone-config-file/report-output.ts";
+} from "../../engines/protocol/runner-module/type-equality.ts";
+import { checkEditionsSchema } from "../../hone-config-file/check-editions.ts";
+import { fileExceptionWhyChainsSchema } from "../../hone-config-file/file-exception-why-chains.ts";
+import { ruleSetNameSchema } from "../../hone-config-file/identifiers.ts";
+import { reportOutputSchema } from "../../hone-config-file/report-output.ts";
 import {
   brandedRepoPathSchema,
   repoPathSchema,
   repoPathTextSchema,
-} from "../hone-records-folder/repo-path.ts";
+} from "../../hone-records-folder/repo-path.ts";
+import { versionOneEngineIdSchema } from "../version-one-rule-sets/version-one-engine-id.ts";
 import { assessmentSchema, DEFAULT_ASSESSMENT } from "./assessment.ts";
 import { clauseSettingsSchema } from "./clause-settings.ts";
 

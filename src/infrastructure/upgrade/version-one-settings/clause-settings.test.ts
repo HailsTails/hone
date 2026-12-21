@@ -1,8 +1,8 @@
 import { assert, describe, expect, it } from "vitest";
 
-import { createClauseAddress } from "../../domain/rule-set/create-clause-address.ts";
-import type { ClauseSettingDeclarations } from "../../domain/rule-set/rule-set-types.ts";
-import type { ClauseSettingValues } from "../../domain/runner/runner-module-types.ts";
+import { createClauseAddress } from "../../../domain/rule-set/create-clause-address.ts";
+import type { ClauseSettingDeclarations } from "../../../domain/rule-set/rule-set-types.ts";
+import type { ClauseSettingValues } from "../../../domain/runner/runner-module-types.ts";
 import { clauseSettingsSchema, settledClauseSettings } from "./clause-settings.ts";
 
 const DECLARATIONS: ClauseSettingDeclarations = {

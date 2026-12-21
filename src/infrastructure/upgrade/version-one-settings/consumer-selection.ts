@@ -1,44 +1,44 @@
-import type { ModuleExtension } from "../../application/ports/host/module-extension.ts";
-import type { PathPort } from "../../application/ports/host/path-port.ts";
-import type { LocatedPieceFile } from "../../application/ports/rule-set/rule-set-files.ts";
-import type { SelectionRepository } from "../../application/ports/selection/selection-repository.ts";
-import type { AddressedCheck } from "../../domain/language-layer/check-address-text.ts";
-import type { LoadFailure } from "../../domain/report/load-failure.ts";
-import type { AbsolutePath } from "../../domain/repository/absolute-path-types.ts";
-import type { Result } from "../../domain/result.ts";
-import type { ClauseAddress } from "../../domain/rule-set/clause-address-types.ts";
+import type { ModuleExtension } from "../../../application/ports/host/module-extension.ts";
+import type { PathPort } from "../../../application/ports/host/path-port.ts";
+import type { LocatedPieceFile } from "../../../application/ports/rule-set/rule-set-files.ts";
+import type { SelectionRepository } from "../../../application/ports/selection/selection-repository.ts";
+import type { AddressedCheck } from "../../../domain/language-layer/check-address-text.ts";
+import type { LoadFailure } from "../../../domain/report/load-failure.ts";
+import type { AbsolutePath } from "../../../domain/repository/absolute-path-types.ts";
+import type { Result } from "../../../domain/result.ts";
+import type { ClauseAddress } from "../../../domain/rule-set/clause-address-types.ts";
 import {
   type ClauseIndex,
   clauseAddressText,
   findFirstOfEachDiscipline,
   readClauseEntries,
   readClauseEntry,
-} from "../../domain/rule-set/clause-address.ts";
-import type { ClauseEditions } from "../../domain/rule-set/edition-types.ts";
-import type { EngineId } from "../../domain/rule-set/identifier-types.ts";
-import { createRuleSetFacts } from "../../domain/rule-set/rule-set-facts.ts";
+} from "../../../domain/rule-set/clause-address.ts";
+import type { ClauseEditions } from "../../../domain/rule-set/edition-types.ts";
+import type { EngineId } from "../../../domain/rule-set/identifier-types.ts";
+import { createRuleSetFacts } from "../../../domain/rule-set/rule-set-facts.ts";
 import type {
   ClauseExceptions,
   ClauseSettingDeclarations,
   DisciplineFile,
-} from "../../domain/rule-set/rule-set-types.ts";
-import type { ClauseSettingValues } from "../../domain/runner/runner-module-types.ts";
-import { settledClauseEdition } from "../../domain/settings/clause-settings/clause-edition.ts";
-import { defaultClauseSettings } from "../../domain/settings/clause-settings/default-clause-settings.ts";
-import { editionPinOf } from "../../domain/settings/clause-settings/edition-pin.ts";
+} from "../../../domain/rule-set/rule-set-types.ts";
+import type { ClauseSettingValues } from "../../../domain/runner/runner-module-types.ts";
+import { settledClauseEdition } from "../../../domain/settings/clause-settings/clause-edition.ts";
+import { defaultClauseSettings } from "../../../domain/settings/clause-settings/default-clause-settings.ts";
+import { editionPinOf } from "../../../domain/settings/clause-settings/edition-pin.ts";
 import type {
   ConsumerSelectionFile,
   ListedClause,
   RuleSetLocation,
   UnrunState,
-} from "../../domain/settings/selection/selection-file.ts";
+} from "../../../domain/settings/selection/selection-file.ts";
 import type {
   ClauseBinding,
   ClauseEditionReading,
   SelectionReading,
-} from "../../domain/settings/selection/selection.ts";
-import { RENAMED_SETTINGS } from "../../domain/settings/settings-file.ts";
-import type { RuleSetFiles } from "../content-files/rule-sets/rule-set-files.ts";
+} from "../../../domain/settings/selection/selection.ts";
+import { RENAMED_SETTINGS } from "../../../domain/settings/settings-file.ts";
+import type { RuleSetFiles } from "../../content-files/rule-sets/rule-set-files.ts";
 import { settledClauseSettings } from "./clause-settings.ts";
 
 type ResolvedClause = {

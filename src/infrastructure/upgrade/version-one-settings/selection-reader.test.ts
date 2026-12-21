@@ -1,11 +1,11 @@
 import { assert, describe, expect, it, vi } from "vitest";
 
-import type { FileTextPort } from "../../application/ports/file-system/file-text-port.ts";
-import { createRepoPath } from "../../domain/repository/repo-path.ts";
-import { createMemberClauseIndex } from "../../domain/rule-set/clause-address.ts";
-import { createClauseAddress } from "../../domain/rule-set/create-clause-address.ts";
-import { createRuleSetName } from "../../domain/rule-set/create-rule-set-name.ts";
-import { createDefaultPathPort } from "../node/path-port.ts";
+import type { FileTextPort } from "../../../application/ports/file-system/file-text-port.ts";
+import { createRepoPath } from "../../../domain/repository/repo-path.ts";
+import { createMemberClauseIndex } from "../../../domain/rule-set/clause-address.ts";
+import { createClauseAddress } from "../../../domain/rule-set/create-clause-address.ts";
+import { createRuleSetName } from "../../../domain/rule-set/create-rule-set-name.ts";
+import { createDefaultPathPort } from "../../node/path-port.ts";
 import { readSelectionFile } from "./selection-reader.ts";
 
 const PATH = createDefaultPathPort({});

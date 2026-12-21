@@ -1,32 +1,32 @@
 import { assert, describe, expect, it, vi } from "vitest";
 
-import type { PathPort } from "../../application/ports/host/path-port.ts";
-import type { LocatedPieceFile } from "../../application/ports/rule-set/rule-set-files.ts";
-import type { LoadFailure } from "../../domain/report/load-failure.ts";
-import { createAbsoluteRoot } from "../../domain/repository/absolute-path.ts";
-import type { RepoPath } from "../../domain/repository/repo-path-types.ts";
-import { createRepoPath } from "../../domain/repository/repo-path.ts";
-import type { Result } from "../../domain/result.ts";
-import type { ClauseAddress } from "../../domain/rule-set/clause-address-types.ts";
-import { createMemberClauseIndex } from "../../domain/rule-set/clause-address.ts";
-import { createClauseAddress } from "../../domain/rule-set/create-clause-address.ts";
-import { createRuleSetName } from "../../domain/rule-set/create-rule-set-name.ts";
-import type { EngineId } from "../../domain/rule-set/identifier-types.ts";
+import type { PathPort } from "../../../application/ports/host/path-port.ts";
+import type { LocatedPieceFile } from "../../../application/ports/rule-set/rule-set-files.ts";
+import type { LoadFailure } from "../../../domain/report/load-failure.ts";
+import { createAbsoluteRoot } from "../../../domain/repository/absolute-path.ts";
+import type { RepoPath } from "../../../domain/repository/repo-path-types.ts";
+import { createRepoPath } from "../../../domain/repository/repo-path.ts";
+import type { Result } from "../../../domain/result.ts";
+import type { ClauseAddress } from "../../../domain/rule-set/clause-address-types.ts";
+import { createMemberClauseIndex } from "../../../domain/rule-set/clause-address.ts";
+import { createClauseAddress } from "../../../domain/rule-set/create-clause-address.ts";
+import { createRuleSetName } from "../../../domain/rule-set/create-rule-set-name.ts";
+import type { EngineId } from "../../../domain/rule-set/identifier-types.ts";
 import type {
   ClauseDefinition,
   ClauseSettingDeclarations,
   DisciplineFile,
-} from "../../domain/rule-set/rule-set-types.ts";
-import { everyOk } from "../../domain/settings/every-ok.ts";
+} from "../../../domain/rule-set/rule-set-types.ts";
+import { everyOk } from "../../../domain/settings/every-ok.ts";
 import type {
   ConsumerSelectionFile,
   GivenClauseSettings,
   RuleSetLocation,
-} from "../../domain/settings/selection/selection-file.ts";
-import { clauseEditionsSchema } from "../content-files/edition.ts";
-import type { HeldResult, RuleSetFiles } from "../content-files/rule-sets/rule-set-files.ts";
-import { clauseIdSchema, disciplineIdSchema } from "../hone-config-file/identifiers.ts";
-import { createPathPort } from "../node/path-port.ts";
+} from "../../../domain/settings/selection/selection-file.ts";
+import { clauseEditionsSchema } from "../../content-files/edition.ts";
+import type { HeldResult, RuleSetFiles } from "../../content-files/rule-sets/rule-set-files.ts";
+import { clauseIdSchema, disciplineIdSchema } from "../../hone-config-file/identifiers.ts";
+import { createPathPort } from "../../node/path-port.ts";
 import { createSelectionRepository, ruleSetRootOf, selectionFrom } from "./consumer-selection.ts";
 
 const REPO_ROOT = "/repo";

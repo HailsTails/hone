@@ -1,8 +1,8 @@
 import { z } from "zod";
 
-import type { CarriedCarveOut } from "../../domain/records/upgrade/carried-debt-at-base.ts";
-import { repoPathSchema } from "../hone-records-folder/repo-path.ts";
-import { clauseAddressSchema } from "./clause-address.ts";
+import type { CarriedCarveOut } from "../../../domain/records/upgrade/carried-debt-at-base.ts";
+import { clauseAddressSchema } from "../../discipline-exceptions-folder/clause-address.ts";
+import { repoPathSchema } from "../../hone-records-folder/repo-path.ts";
 import type { VersionOneEntry } from "./version-one-entries.ts";
 
 const carveOutEntrySchema = z.looseObject({

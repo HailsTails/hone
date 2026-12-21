@@ -1,18 +1,18 @@
 import { assert, describe, expect, it, vi } from "vitest";
 
-import type { FileTextPort } from "../../application/ports/file-system/file-text-port.ts";
-import type { ExceptionRepository } from "../../application/ports/records/exception-repository.ts";
-import type { RecordsOnDisk } from "../../application/ports/records/version-one-reading.ts";
-import type { SelectionRepository } from "../../application/ports/selection/selection-repository.ts";
-import type { PlacedEntry } from "../../domain/records/discipline-exceptions/exception-entry.ts";
-import type { AbsolutePath } from "../../domain/repository/absolute-path-types.ts";
-import { createAbsoluteRoot } from "../../domain/repository/absolute-path.ts";
-import type { RepoPath } from "../../domain/repository/repo-path-types.ts";
-import { createRepoPath } from "../../domain/repository/repo-path.ts";
-import type { ClauseAddress } from "../../domain/rule-set/clause-address-types.ts";
-import { createClauseAddress } from "../../domain/rule-set/create-clause-address.ts";
-import { everyOk } from "../../domain/settings/every-ok.ts";
-import type { SelectionReading } from "../../domain/settings/selection/selection.ts";
+import type { FileTextPort } from "../../../application/ports/file-system/file-text-port.ts";
+import type { ExceptionRepository } from "../../../application/ports/records/exception-repository.ts";
+import type { RecordsOnDisk } from "../../../application/ports/records/version-one-reading.ts";
+import type { SelectionRepository } from "../../../application/ports/selection/selection-repository.ts";
+import type { PlacedEntry } from "../../../domain/records/discipline-exceptions/exception-entry.ts";
+import type { AbsolutePath } from "../../../domain/repository/absolute-path-types.ts";
+import { createAbsoluteRoot } from "../../../domain/repository/absolute-path.ts";
+import type { RepoPath } from "../../../domain/repository/repo-path-types.ts";
+import { createRepoPath } from "../../../domain/repository/repo-path.ts";
+import type { ClauseAddress } from "../../../domain/rule-set/clause-address-types.ts";
+import { createClauseAddress } from "../../../domain/rule-set/create-clause-address.ts";
+import { everyOk } from "../../../domain/settings/every-ok.ts";
+import type { SelectionReading } from "../../../domain/settings/selection/selection.ts";
 import { readVersionOne, type VersionOneReadRequest } from "./version-one-reading.ts";
 
 const AUDIT = "walker" as const;
@@ -45,18 +45,6 @@ const CARVE_OUT_ENTRY = {
   reason: "legacy loop",
 } as const;
 
-const createSingleFileEntries = (singleFile: RepoPath): readonly PlacedEntry[] => [
-  { place: { layout: "single-file", file: singleFile, index: 0 }, entry: CARVE_OUT_ENTRY },
-  {
-    place: { layout: "single-file", file: singleFile, index: 1 },
-    entry: { ...CARVE_OUT_ENTRY, file: "src/b.ts" },
-  },
-];
-
-const createSplitEntries = (carveOuts: RepoPath): readonly PlacedEntry[] => [
-  { place: { layout: "split", file: carveOuts, index: 0 }, entry: CARVE_OUT_ENTRY },
-];
-
 const createNoRecordsOnDisk = (folder: RepoPath): RecordsOnDisk => ({
   files: [],
   folders: [],
@@ -67,16 +55,6 @@ const createSingleFileOnDisk = (singleFile: RepoPath): RecordsOnDisk => ({
   files: [singleFile],
   folders: [],
   root: { kind: "repository" },
-});
-
-const createSplitOnDisk = (paths: {
-  readonly folder: RepoPath;
-  readonly carveOutsFolder: RepoPath;
-  readonly carveOuts: RepoPath;
-}): RecordsOnDisk => ({
-  files: [paths.carveOuts],
-  folders: [paths.folder, paths.carveOutsFolder],
-  root: { kind: "folder", folder: paths.folder },
 });
 
 const REPO_ROOT = "/repo";
@@ -121,7 +99,16 @@ describe("readVersionOne", () => {
     const request = createRequest({
       loops: loops.value,
       versionOneSettingsFile: versionOneSettingsFile.value,
-      entries: createSingleFileEntries(singleFile.value),
+      entries: [
+        {
+          place: { layout: "single-file", file: singleFile.value, index: 0 },
+          entry: CARVE_OUT_ENTRY,
+        },
+        {
+          place: { layout: "single-file", file: singleFile.value, index: 1 },
+          entry: { ...CARVE_OUT_ENTRY, file: "src/b.ts" },
+        },
+      ],
       recordsOnDisk: createSingleFileOnDisk(singleFile.value),
       repoRoot: repoRoot.value,
     });
@@ -158,8 +145,12 @@ describe("readVersionOne", () => {
     const request = createRequest({
       loops: loops.value,
       versionOneSettingsFile: versionOneSettingsFile.value,
-      entries: createSplitEntries(carveOuts),
-      recordsOnDisk: createSplitOnDisk({ folder, carveOutsFolder, carveOuts }),
+      entries: [{ place: { layout: "split", file: carveOuts, index: 0 }, entry: CARVE_OUT_ENTRY }],
+      recordsOnDisk: {
+        files: [carveOuts],
+        folders: [folder, carveOutsFolder],
+        root: { kind: "folder", folder },
+      },
       repoRoot: repoRoot.value,
     });
 
@@ -229,9 +220,23 @@ describe("readVersionOne", () => {
 
     const read = readVersionOne(request);
 
-    expect(read).toMatchObject({
+    expect(read).toEqual({
       outcome: "failed",
-      error: { kind: "records-refused", refusal: { kind: "invalid-records" } },
+      error: {
+        kind: "records-refused",
+        refusal: {
+          kind: "invalid-records",
+          invalid: [
+            {
+              place: { layout: "single-file", file: "discipline-exceptions.json", index: 0 },
+              problem: {
+                kind: "clause-not-selected",
+                clause: { ruleSet: "hone", discipline: "CD-15", clause: "unknown" },
+              },
+            },
+          ],
+        },
+      },
     });
   });
 
@@ -260,9 +265,12 @@ describe("readVersionOne", () => {
 
     const read = readVersionOne(request);
 
-    expect(read).toMatchObject({
+    expect(read).toEqual({
       outcome: "failed",
-      error: { kind: "version-one-unreadable", failure: { kind: "file-unreadable" } },
+      error: {
+        kind: "version-one-unreadable",
+        failure: { kind: "file-unreadable", path: "/repo/disciplines.json", detail: "ENOENT" },
+      },
     });
   });
 });

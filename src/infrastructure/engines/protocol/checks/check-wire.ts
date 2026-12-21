@@ -9,7 +9,7 @@ import {
 import { UNREADABLE_SCRIPT_FORMS } from "../../../../domain/runner/runner-result-types.ts";
 import { CONVENTION_KEYS } from "../../../../domain/settings/conventions.ts";
 import { editionSchema } from "../../../content-files/edition.ts";
-import { anchorKindSchema } from "../../../content-files/rule-sets/rule-set-reader.ts";
+import { anchorKindSchema } from "../../../content-files/rule-sets/rule-set-documents.ts";
 import { engineIdSchema, ruleSetIdentitySchema } from "../../../hone-config-file/identifiers.ts";
 import { repoPathSchema } from "../../../hone-records-folder/repo-path.ts";
 import { checkScopeSchema } from "../../named-piece.ts";

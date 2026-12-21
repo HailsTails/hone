@@ -19,18 +19,19 @@ import type {
 import type { PieceSettings } from "../../domain/rule-set/authored-rule-set-types.ts";
 import type { EngineId } from "../../domain/rule-set/identifier-types.ts";
 import { CONVENTION_KEYS, type ConventionKey } from "../../domain/settings/conventions.ts";
-import { editionSchema } from "../content-files/edition.ts";
+import { clauseEditionsSchema, editionSchema } from "../content-files/edition.ts";
 import { parsedJson } from "../content-files/parsed-json.ts";
 import { createNamedPieceFolderSegments } from "../content-files/rule-sets/piece-folder.ts";
-import { anchorKindSchema, pieceFileSchema } from "../content-files/rule-sets/rule-set-reader.ts";
+import {
+  anchorKindSchema,
+  clauseSettingDeclarationsSchema,
+} from "../content-files/rule-sets/rule-set-documents.ts";
 import {
   createRunnerFolderSegments,
   createSharedPluginFolderSegments,
   INSTALL_INFRASTRUCTURE_SEGMENTS,
 } from "../node/modules/install-layout.ts";
 import type { DeepReadonly, Equal } from "./protocol/runner-module/type-equality.ts";
-
-const legacyPieceEntry = pieceFileSchema.shape.clauses.element.shape;
 
 const catalogueNameSchema = z.string().refine(isCatalogueName);
 
@@ -58,7 +59,7 @@ export type NamedPiece = PieceClause & {
 const checkDeclaration = {
   version: z.literal(2),
   exceptions: z.enum(["allowed", "refused"]).default("allowed"),
-  checkSettings: legacyPieceEntry.clauseSettings,
+  checkSettings: clauseSettingDeclarationsSchema,
 };
 
 const implementationSchema = z.strictObject({
@@ -69,7 +70,7 @@ const implementationSchema = z.strictObject({
   scope: checkScopeSchema.optional(),
   settings: z.record(z.string(), z.json()),
   forms: z.record(z.string(), namedPieceImplementationSchema).default({}),
-  editions: legacyPieceEntry.editions,
+  editions: clauseEditionsSchema,
   findingSpecificsFrom: z.partialRecord(z.enum(SPECIFICS), editionSchema).optional(),
 });
 
@@ -90,7 +91,7 @@ const pointerSchema = z.strictObject({
     })
     .default({}),
   implementation: namedPieceImplementationSchema,
-  editions: z.union([z.undefined(), legacyPieceEntry.editions]),
+  editions: z.union([z.undefined(), clauseEditionsSchema]),
   examples: z.literal("with-implementation").optional(),
 });
 

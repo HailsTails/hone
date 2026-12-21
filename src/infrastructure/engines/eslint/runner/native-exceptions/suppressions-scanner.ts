@@ -7,7 +7,7 @@ import type { RepoPath } from "../../../../../domain/repository/repo-path-types.
 import type { Result } from "../../../../../domain/result.ts";
 import type { RunnerFailure } from "../../../../../domain/runner/runner-failure.ts";
 import type { NativeException } from "../../../../../domain/runner/runner-result-types.ts";
-import { parsedJson } from "../../../../content-files/rule-sets/rule-set-reader.ts";
+import { parsedJson } from "../../../../content-files/parsed-json.ts";
 import { suppressionsFileSchema } from "./eslint-file-schemas.ts";
 import {
   repoPathResolved,
