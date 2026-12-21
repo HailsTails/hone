@@ -286,6 +286,18 @@ describe("the ESLint pieces that stand in for the version 1 plugin modules", () 
       const installRoot = path.join({ segments: [import.meta.dirname, "../.."] });
       assert(isCatalogueName(symptom));
       assert(isCatalogueName(check));
+      const declarationPath = path.join({
+        segments: [installRoot, "src/infrastructure/engines/eslint", symptom, check, "piece.json"],
+      });
+      const examplesPath = path.join({
+        segments: [
+          installRoot,
+          "src/infrastructure/content-files/rule-sets/check-examples",
+          symptom,
+          `${check}.examples.json`,
+        ],
+      });
+      const pieceRootPath = path.join({ segments: [installRoot, pieceRoot] });
 
       const piece = readNamedPiece({
         fileText: createDefaultFileTextPort({}),
@@ -302,30 +314,15 @@ describe("the ESLint pieces that stand in for the version 1 plugin modules", () 
         value: {
           anchor,
           conventions,
-          declarationPath: path.join({
-            segments: [
-              installRoot,
-              "src/infrastructure/engines/eslint",
-              symptom,
-              check,
-              "piece.json",
-            ],
-          }),
+          declarationPath,
           declarations: {},
           editions,
           exampleOwner: { symptom, check },
-          examplesPath: path.join({
-            segments: [
-              installRoot,
-              "src/infrastructure/content-files/rule-sets/check-examples",
-              symptom,
-              `${check}.examples.json`,
-            ],
-          }),
+          examplesPath,
           exceptions: "allowed",
           forms: {},
           implementation,
-          pieceRoot: path.join({ segments: [installRoot, pieceRoot] }),
+          pieceRoot: pieceRootPath,
           settings,
         },
       });
