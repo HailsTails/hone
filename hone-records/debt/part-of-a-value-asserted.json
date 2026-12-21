@@ -13,16 +13,6 @@
     },
     {
       "answers": "part-of-a-value-asserted#test-body",
-      "file": "delivery/install-proof/install-proof-ports.test.ts",
-      "findings": 1
-    },
-    {
-      "answers": "part-of-a-value-asserted#test-body",
-      "file": "delivery/install-proof/run-install-proof.test.ts",
-      "findings": 4
-    },
-    {
-      "answers": "part-of-a-value-asserted#test-body",
       "file": "delivery/packaging/building/package-plan.test.ts",
       "findings": 10
     },
@@ -48,18 +38,8 @@
     },
     {
       "answers": "part-of-a-value-asserted#test-body",
-      "file": "delivery/packaging/type-declarations/projection-type.integration.test.ts",
-      "findings": 1
-    },
-    {
-      "answers": "part-of-a-value-asserted#test-body",
       "file": "delivery/packaging/type-declarations/typescript-declaration-port.test.ts",
       "findings": 14
-    },
-    {
-      "answers": "part-of-a-value-asserted#test-body",
-      "file": "delivery/packaging/version-two-plugin-modules.test.ts",
-      "findings": 2
     },
     {
       "answers": "part-of-a-value-asserted#test-body",
@@ -168,11 +148,6 @@
     },
     {
       "answers": "part-of-a-value-asserted#test-body",
-      "file": "src/infrastructure/content-files/rule-sets/rule-set-reader.test.ts",
-      "findings": 25
-    },
-    {
-      "answers": "part-of-a-value-asserted#test-body",
       "file": "src/infrastructure/content-files/symptom-catalogues/symptom-catalogue.integration.test.ts",
       "findings": 1
     },
@@ -188,18 +163,8 @@
     },
     {
       "answers": "part-of-a-value-asserted#test-body",
-      "file": "src/infrastructure/disciplines-file/assessment.test.ts",
+      "file": "src/infrastructure/upgrade/version-one-settings/assessment.test.ts",
       "findings": 2
-    },
-    {
-      "answers": "part-of-a-value-asserted#test-body",
-      "file": "src/infrastructure/disciplines-file/version-one-reading.test.ts",
-      "findings": 2
-    },
-    {
-      "answers": "part-of-a-value-asserted#test-body",
-      "file": "src/infrastructure/engines/eslint/runner/checks-runner/checks-runner.test.ts",
-      "findings": 11
     },
     {
       "answers": "part-of-a-value-asserted#test-body",
@@ -218,23 +183,8 @@
     },
     {
       "answers": "part-of-a-value-asserted#test-body",
-      "file": "src/infrastructure/engines/eslint/runner/hone-plugin/hone-plugin.test.ts",
-      "findings": 4
-    },
-    {
-      "answers": "part-of-a-value-asserted#test-body",
-      "file": "src/infrastructure/engines/eslint/runner/hone-plugin/plugin-build.test.ts",
-      "findings": 3
-    },
-    {
-      "answers": "part-of-a-value-asserted#test-body",
       "file": "src/infrastructure/engines/eslint/runner/native-exceptions/eslint-file-schemas.test.ts",
       "findings": 3
-    },
-    {
-      "answers": "part-of-a-value-asserted#test-body",
-      "file": "src/infrastructure/engines/eslint/runner/native-exceptions/package-script-scanner.test.ts",
-      "findings": 8
     },
     {
       "answers": "part-of-a-value-asserted#test-body",
@@ -245,11 +195,6 @@
       "answers": "part-of-a-value-asserted#test-body",
       "file": "src/infrastructure/engines/eslint/runner/pieces/eslint-plugin-schema.test.ts",
       "findings": 5
-    },
-    {
-      "answers": "part-of-a-value-asserted#test-body",
-      "file": "src/infrastructure/engines/eslint/runner/pieces/piece-plugin.test.ts",
-      "findings": 1
     },
     {
       "answers": "part-of-a-value-asserted#test-body",
@@ -280,11 +225,6 @@
       "answers": "part-of-a-value-asserted#test-body",
       "file": "src/infrastructure/engines/eslint/runner/toolchain/eslint-instance.test.ts",
       "findings": 7
-    },
-    {
-      "answers": "part-of-a-value-asserted#test-body",
-      "file": "src/infrastructure/engines/eslint/runner/toolchain/eslint-toolchain.test.ts",
-      "findings": 2
     },
     {
       "answers": "part-of-a-value-asserted#test-body",
@@ -333,16 +273,6 @@
     },
     {
       "answers": "part-of-a-value-asserted#test-body",
-      "file": "src/infrastructure/engines/protocol/checks/check-wire.test.ts",
-      "findings": 6
-    },
-    {
-      "answers": "part-of-a-value-asserted#test-body",
-      "file": "src/infrastructure/engines/protocol/checks/checks-runner-module-schema.test.ts",
-      "findings": 4
-    },
-    {
-      "answers": "part-of-a-value-asserted#test-body",
       "file": "src/infrastructure/engines/protocol/child-measurement/base-refusal-schema.test.ts",
       "findings": 1
     },
@@ -360,11 +290,6 @@
       "answers": "part-of-a-value-asserted#test-body",
       "file": "src/infrastructure/engines/protocol/engine-run/engine-run.test.ts",
       "findings": 7
-    },
-    {
-      "answers": "part-of-a-value-asserted#test-body",
-      "file": "src/infrastructure/engines/protocol/plugin-settings/eslint-piece-settings-schema.test.ts",
-      "findings": 5
     },
     {
       "answers": "part-of-a-value-asserted#test-body",
@@ -438,11 +363,6 @@
     },
     {
       "answers": "part-of-a-value-asserted#test-body",
-      "file": "src/infrastructure/engines/walker/runner/pieces/dependency-files.test.ts",
-      "findings": 4
-    },
-    {
-      "answers": "part-of-a-value-asserted#test-body",
       "file": "src/infrastructure/engines/walker/runner/pieces/source-bindings.test.ts",
       "findings": 1
     },
@@ -505,11 +425,6 @@
       "answers": "part-of-a-value-asserted#test-body",
       "file": "src/infrastructure/engines/walker/write-into-a-parameter/parameter-mutation/parameter-mutation.test.ts",
       "findings": 1
-    },
-    {
-      "answers": "part-of-a-value-asserted#test-body",
-      "file": "src/infrastructure/git/git-port.test.ts",
-      "findings": 9
     },
     {
       "answers": "part-of-a-value-asserted#test-body",

@@ -8,7 +8,6 @@ import type { FileTextPort } from "../../../../../application/ports/file-system/
 import type { ModuleLoaderPort } from "../../../../../application/ports/host/module-loader-port.ts";
 import { isAbsolutePath } from "../../../../../domain/repository/absolute-path.ts";
 import { CHANGED_FILES_WITHOUT_BASE } from "../../../../../domain/repository/changed-files.ts";
-import { repoPathOf } from "../../../../../domain/repository/repo-path-of.ts";
 import type { RepoPath } from "../../../../../domain/repository/repo-path-types.ts";
 import { createRepoPath, isRepoPath } from "../../../../../domain/repository/repo-path.ts";
 import type { TeamRuleSet } from "../../../../../domain/rule-set/clause-address-types.ts";
@@ -26,9 +25,9 @@ import { createDefaultFileTextPort } from "../../../../node/file-system/file-tex
 import { createDefaultModuleLoaderPort } from "../../../../node/modules/module-loader-port.ts";
 import { createDefaultPathPort } from "../../../../node/path-port.ts";
 import ESLINT_CD_14_PIECE from "../../authored-class-or-this/class-keyword/piece.json" with { type: "json" };
+import { honePluginFailureText } from "../hone-plugin/hone-plugin.ts";
 import type { PieceRule, ReusedRulePort } from "../pieces/reused-rule-port.ts";
 import type { ReusedRuleSourcesPort } from "../pieces/reused-rule-sources-port.ts";
-import { RULE_WITHOUT_SOURCE } from "../pieces/rule-without-source.ts";
 import { createChecksProjectionText } from "../projection/checks-projection.ts";
 import {
   createEslintProjectionFiles,
@@ -119,8 +118,6 @@ const NOTHING_FOUND = {
   misnamedRuleIds: [],
 } as const;
 
-const CURRENT_WITH_NOTHING_FOUND = { ...NOTHING_FOUND, projection: "current", slices: [] };
-
 const CLASS_KEYWORD_ANSWER = {
   ruleSet: TOOL_RULE_SET,
   symptom: "authored-class-or-this",
@@ -158,9 +155,9 @@ describe("createRequestChecksRunner", () => {
       trackedPaths: [nestedSettings, nestedSource],
     });
 
-    await expect(run).resolves.toMatchObject({
+    await expect(run).resolves.toEqual({
       outcome: "ok",
-      value: { projection: "current", slices: [] },
+      value: { ...NOTHING_FOUND, projection: "current", slices: [] },
     });
   });
 
@@ -202,17 +199,6 @@ const REAL_INSTALL_ROOT = absolutePathSchema.parse(`${import.meta.dirname}/../..
 
 const SCRATCH_REPO_ROOT = absolutePathSchema.parse(`${REAL_INSTALL_ROOT}/artefacts/scratch`);
 
-const INSTALLED_ESLINT_PACKAGE_JSON = path.join({
-  segments: [SCRATCH_REPO_ROOT, "node_modules", "eslint", "package.json"],
-});
-
-const CLASS_PIECE_JSON = path.join({
-  segments: [
-    REAL_INSTALL_ROOT,
-    "src/infrastructure/engines/eslint/authored-class-or-this/class-keyword/piece.json",
-  ],
-});
-
 const CLASS_KEYWORD_CHECK: EngineCheck = {
   name: "class-keyword",
   symptom: {
@@ -239,8 +225,6 @@ const ROOT_SLICE = {
   testFiles: DEFAULT_TEST_FILES,
   sliceDirectory: undefined,
 };
-
-const PACKAGE_SLICE = { ...ROOT_SLICE, sliceDirectory: repoPathOf("packages/web") };
 
 const CURRENT_PROJECTION_TEXT = createChecksProjectionText({
   kind: "mjs",
@@ -349,6 +333,20 @@ const queryInstanceOver = (ruleState: RuleState): QueryInstance => ({
   ruleState: vi
     .fn<QueryInstance["ruleState"]>()
     .mockResolvedValue({ outcome: "ok", value: ruleState }),
+  configFileOf: vi.fn<QueryInstance["configFileOf"]>(),
+});
+
+const createQueryInstanceChanging = (answers: {
+  readonly from: RuleState;
+  readonly to: RuleState;
+}): QueryInstance => ({
+  ignoredState: vi
+    .fn<QueryInstance["ignoredState"]>()
+    .mockResolvedValue({ outcome: "ok", value: "checked" }),
+  ruleState: vi
+    .fn<QueryInstance["ruleState"]>()
+    .mockResolvedValueOnce({ outcome: "ok", value: answers.from })
+    .mockResolvedValue({ outcome: "ok", value: answers.to }),
   configFileOf: vi.fn<QueryInstance["configFileOf"]>(),
 });
 
@@ -577,11 +575,12 @@ describe("createRequestChecksRunner, reporting the state of hone.eslint.ts for t
       files: [paths.kept],
       trackedPaths: [paths.kept, paths.typedProjection],
     });
+    const linted = vi.mocked(governance.lintFiles).mock.calls;
 
     expect({
       outcome,
       compared: currentOf.mock.calls,
-      linted: vi.mocked(governance.lintFiles).mock.calls,
+      linted,
     }).toEqual({
       outcome: {
         outcome: "ok",
@@ -662,8 +661,9 @@ describe("createRequestChecksRunner, reporting the state of hone.eslint.ts for t
       bindings: [{ ...CLASS_BINDING, edition: firstEdition.value }],
       projectionKind: "ts",
     });
+    const linted = vi.mocked(governance.lintFiles).mock.calls;
 
-    expect({ outcome, linted: vi.mocked(governance.lintFiles).mock.calls }).toEqual({
+    expect({ outcome, linted }).toEqual({
       outcome: {
         outcome: "ok",
         value: {
@@ -701,8 +701,9 @@ describe("createRequestChecksRunner, reporting the state of hone.eslint.mjs from
       ...createClassCheckRequest(paths),
       bindings: [{ ...CLASS_BINDING, edition: firstEdition.value }],
     });
+    const linted = vi.mocked(governance.lintFiles).mock.calls;
 
-    expect({ outcome, linted: vi.mocked(governance.lintFiles).mock.calls }).toEqual({
+    expect({ outcome, linted }).toEqual({
       outcome: {
         outcome: "ok",
         value: {
@@ -738,8 +739,9 @@ describe("createRequestChecksRunner, reporting the state of hone.eslint.mjs from
       ...createClassCheckRequest(paths),
       bindings: [{ ...CLASS_BINDING, edition: firstEdition.value }],
     });
+    const linted = vi.mocked(governance.lintFiles).mock.calls;
 
-    expect({ outcome, linted: vi.mocked(governance.lintFiles).mock.calls }).toEqual({
+    expect({ outcome, linted }).toEqual({
       outcome: {
         outcome: "ok",
         value: {
@@ -775,8 +777,9 @@ describe("createRequestChecksRunner, reporting the state of hone.eslint.mjs from
       ...createClassCheckRequest(paths),
       bindings: [{ ...CLASS_BINDING, edition: firstEdition.value }],
     });
+    const linted = vi.mocked(governance.lintFiles).mock.calls;
 
-    expect({ outcome, linted: vi.mocked(governance.lintFiles).mock.calls }).toEqual({
+    expect({ outcome, linted }).toEqual({
       outcome: {
         outcome: "ok",
         value: {
@@ -871,7 +874,10 @@ describe("createRequestChecksRunner, reporting the state of hone.eslint.mjs from
       checks: [CLASS_KEYWORD_CHECK, teamCheck],
     });
 
-    expect(outcome).toMatchObject({ outcome: "ok", value: { projection: "current" } });
+    expect(outcome).toEqual({
+      outcome: "ok",
+      value: { ...NOTHING_FOUND, projection: "current", slices: [] },
+    });
   });
 
   it("reports the projection out of date, and lints nothing, when it differs from what project would write and the team's config leaves the check's rule out of a checked file", async () => {
@@ -896,8 +902,9 @@ describe("createRequestChecksRunner, reporting the state of hone.eslint.mjs from
       ...createClassCheckRequest(paths),
       bindings: [{ ...CLASS_BINDING, edition: firstEdition.value }],
     });
+    const linted = vi.mocked(governance.lintFiles).mock.calls;
 
-    expect({ outcome, linted: vi.mocked(governance.lintFiles).mock.calls }).toEqual({
+    expect({ outcome, linted }).toEqual({
       outcome: {
         outcome: "ok",
         value: {
@@ -949,9 +956,10 @@ describe("createRequestChecksRunner, reporting the state of hone.eslint.mjs from
       trackedPaths: [paths.nestedSettings, paths.nestedEslint, paths.nestedSource],
     });
 
-    expect(outcome).toMatchObject({
+    expect(outcome).toEqual({
       outcome: "ok",
       value: {
+        ...NOTHING_FOUND,
         projection: "not-included",
         recovery: {
           kind: "engine-instructions",
@@ -988,8 +996,9 @@ describe("createRequestChecksRunner, reporting the state of hone.eslint.mjs from
       ...createClassCheckRequest(paths),
       bindings: [{ ...CLASS_BINDING, edition: firstEdition.value }],
     });
+    const linted = vi.mocked(governance.lintFiles).mock.calls;
 
-    expect({ outcome, linted: vi.mocked(governance.lintFiles).mock.calls }).toEqual({
+    expect({ outcome, linted }).toEqual({
       outcome: {
         outcome: "ok",
         value: {
@@ -1032,15 +1041,7 @@ describe("createRequestChecksRunner, reporting the state of hone.eslint.mjs from
         current: PROJECTION_WRITTEN_AS_PROJECT_WOULD,
       }),
       fileText: createDefaultFileTextPort({}),
-      query: {
-        ignoredState: () => Promise.resolve({ outcome: "ok", value: "checked" }),
-        ruleState: vi
-          .fn<QueryInstance["ruleState"]>()
-          .mockResolvedValueOnce({ outcome: "ok", value: CONFIGURED_ON })
-          .mockResolvedValueOnce({ outcome: "ok", value: RULE_ABSENT })
-          .mockResolvedValueOnce({ outcome: "ok", value: RULE_ABSENT }),
-        configFileOf: vi.fn<QueryInstance["configFileOf"]>(),
-      },
+      query: createQueryInstanceChanging({ from: CONFIGURED_ON, to: RULE_ABSENT }),
       governance: lintingNothing(),
     }).run({
       ...createClassCheckRequest({ kept }),
@@ -1049,12 +1050,18 @@ describe("createRequestChecksRunner, reporting the state of hone.eslint.mjs from
       trackedPaths: [kept, settings, eslintConfig, source, overridden],
     });
 
-    expect(outcome).toMatchObject({
+    expect(outcome).toEqual({
       outcome: "ok",
       value: {
+        ...NOTHING_FOUND,
         projection: "not-included",
         projectionFile: "hone.eslint.mjs",
-        recovery: { kind: "engine-instructions" },
+        recovery: {
+          kind: "engine-instructions",
+          detail:
+            "the eslint configuration leaves the projection out of effect for a file under check; spread the default export of hone.eslint.mjs, or of a package's own hone.eslint.mjs in that package, last in the configuration that file loads, after every other block (an import placed last without the spread applies nothing), or, where a tool such as sku generates the configuration, last in the configuration the tool takes; a configuration above this repository, such as a monorepo root's, needs basePath on each spread block, set to this repository's folder relative to that configuration",
+        },
+        slices: [],
         nestedConfigurations: [folder],
         unprojectedFolders: [{ folder, selectionFolder: folder }],
         nativeExceptions: [
@@ -1093,15 +1100,7 @@ describe("createRequestChecksRunner, reporting the state of hone.eslint.mjs from
         current: PROJECTION_WRITTEN_AS_PROJECT_WOULD,
       }),
       fileText: createDefaultFileTextPort({}),
-      query: {
-        ignoredState: () => Promise.resolve({ outcome: "ok", value: "checked" }),
-        ruleState: vi
-          .fn<QueryInstance["ruleState"]>()
-          .mockResolvedValueOnce({ outcome: "ok", value: CONFIGURED_ON })
-          .mockResolvedValueOnce({ outcome: "ok", value: RULE_ABSENT })
-          .mockResolvedValueOnce({ outcome: "ok", value: RULE_ABSENT }),
-        configFileOf: vi.fn<QueryInstance["configFileOf"]>(),
-      },
+      query: createQueryInstanceChanging({ from: CONFIGURED_ON, to: RULE_ABSENT }),
       governance,
     }).run({
       ...createClassCheckRequest({ kept }),
@@ -1109,10 +1108,11 @@ describe("createRequestChecksRunner, reporting the state of hone.eslint.mjs from
       files: [kept, nestedSource, overridden],
       trackedPaths: [kept, nestedSettings, nestedEslint, nestedSource, overridden],
     });
+    const linted = vi.mocked(governance.lintFiles).mock.calls;
 
     expect({
       outcome: outcome.outcome,
-      linted: vi.mocked(governance.lintFiles).mock.calls,
+      linted,
     }).toEqual({
       outcome: "ok",
       linted: [[{ files: [kept, nestedSource, overridden] }]],
@@ -1162,9 +1162,16 @@ describe("createRequestChecksRunner, reporting the state of hone.eslint.mjs from
       trackedPaths: [paths.nestedSettings, paths.nestedEslint, paths.nestedSource],
     });
 
-    expect(outcome).toMatchObject({
+    expect(outcome).toEqual({
       outcome: "ok",
-      value: { projection: "current", nestedConfigurations: [], unprojectedFolders: [] },
+      value: {
+        ...NOTHING_FOUND,
+        projection: "current",
+        slices: [
+          { file: "hone.eslint.ts", state: "left-over" },
+          { file: "hone.eslint.checks.ts", state: "left-over" },
+        ],
+      },
     });
   });
 });
@@ -1194,13 +1201,8 @@ const PACKAGE_DECLARATION = {
   text: DECLARATION_TEXT,
 };
 
-const PACKAGE_PROJECTION_TEXT = createChecksProjectionText({
-  kind: "mjs",
-  checksImport: "../../hone.eslint.checks.mjs",
-  ...PACKAGE_SLICE,
-  checks: [CLASS_PROJECTED],
-  answered: [],
-});
+const PACKAGE_PROJECTION_TEXT =
+  'import checks from "../../hone.eslint.checks.mjs";\nexport default [...checks];\n';
 
 const PACKAGE_PROJECTION_PRESENT: CurrentProjection = {
   presence: "present",
@@ -1385,8 +1387,9 @@ describe("createRequestChecksRunner, over a repository holding a package eslint.
       ...createPackageConfigRequest(paths),
       bindings: [{ ...CLASS_BINDING, edition: firstEdition.value }],
     });
+    const linted = vi.mocked(governance.lintFiles).mock.calls;
 
-    expect({ outcome, linted: vi.mocked(governance.lintFiles).mock.calls }).toEqual({
+    expect({ outcome, linted }).toEqual({
       outcome: {
         outcome: "ok",
         value: {
@@ -1570,8 +1573,9 @@ describe("createRequestChecksRunner, over a repository holding a package eslint.
       ...createPackageConfigRequest(paths),
       bindings: [{ ...CLASS_BINDING, edition: firstEdition.value }],
     });
+    const linted = vi.mocked(governance.lintFiles).mock.calls;
 
-    expect({ outcome, linted: vi.mocked(governance.lintFiles).mock.calls }).toEqual({
+    expect({ outcome, linted }).toEqual({
       outcome: {
         outcome: "ok",
         value: {
@@ -1629,8 +1633,9 @@ describe("createRequestChecksRunner, over a repository holding a package eslint.
       ...createPackageConfigRequest(paths),
       bindings: [{ ...CLASS_BINDING, edition: firstEdition.value }],
     });
+    const linted = vi.mocked(governance.lintFiles).mock.calls;
 
-    expect({ outcome, linted: vi.mocked(governance.lintFiles).mock.calls }).toEqual({
+    expect({ outcome, linted }).toEqual({
       outcome: {
         outcome: "ok",
         value: {
@@ -1690,8 +1695,9 @@ describe("createRequestChecksRunner, over a repository holding a package eslint.
       bindings: [{ ...CLASS_BINDING, edition: firstEdition.value }],
       files: authored,
     });
+    const linted = vi.mocked(governance.lintFiles).mock.calls;
 
-    expect({ outcome, linted: vi.mocked(governance.lintFiles).mock.calls }).toEqual({
+    expect({ outcome, linted }).toEqual({
       outcome: { outcome: "ok", value: { ...NOTHING_FOUND, projection: "current", slices: [] } },
       linted: [[{ files: authored }]],
     });
@@ -1742,8 +1748,9 @@ describe("createRequestChecksRunner, over a repository holding a package eslint.
       bindings: [{ ...CLASS_BINDING, edition: firstEdition.value }],
       files: [paths.checksDeclaration],
     });
+    const linted = vi.mocked(governance.lintFiles).mock.calls;
 
-    expect({ outcome, linted: vi.mocked(governance.lintFiles).mock.calls }).toEqual({
+    expect({ outcome, linted }).toEqual({
       outcome: {
         outcome: "ok",
         value: {
@@ -1781,8 +1788,9 @@ describe("createRequestChecksRunner, over a repository holding a package eslint.
       files: [],
       trackedPaths: [],
     });
+    const linted = vi.mocked(governance.lintFiles).mock.calls;
 
-    expect({ outcome, linted: vi.mocked(governance.lintFiles).mock.calls }).toEqual({
+    expect({ outcome, linted }).toEqual({
       outcome: {
         outcome: "ok",
         value: {
@@ -1834,8 +1842,9 @@ describe("createRequestChecksRunner, over a repository holding a package eslint.
       ...createPackageConfigRequest(paths),
       bindings: [{ ...CLASS_BINDING, edition: firstEdition.value }],
     });
+    const linted = vi.mocked(governance.lintFiles).mock.calls;
 
-    expect({ outcome, linted: vi.mocked(governance.lintFiles).mock.calls }).toEqual({
+    expect({ outcome, linted }).toEqual({
       outcome: {
         outcome: "ok",
         value: {
@@ -1887,8 +1896,9 @@ describe("createRequestChecksRunner, over a repository holding a package eslint.
       ...createPackageConfigRequest(paths),
       bindings: [{ ...CLASS_BINDING, edition: firstEdition.value }],
     });
+    const linted = vi.mocked(governance.lintFiles).mock.calls;
 
-    expect({ outcome, linted: vi.mocked(governance.lintFiles).mock.calls }).toEqual({
+    expect({ outcome, linted }).toEqual({
       outcome: {
         outcome: "ok",
         value: {
@@ -1997,8 +2007,9 @@ describe("createRequestChecksRunner, over a repository holding a package eslint.
       ruleState: CONFIGURED_ON,
       governance,
     }).run(request);
+    const linted = vi.mocked(governance.lintFiles).mock.calls;
 
-    expect({ outcome, linted: vi.mocked(governance.lintFiles).mock.calls }).toEqual({
+    expect({ outcome, linted }).toEqual({
       outcome: {
         outcome: "ok",
         value: {
@@ -2074,7 +2085,10 @@ describe("createRequestChecksRunner, over a repository holding a package eslint.
       fileText: present,
     }).run(request);
 
-    expect(outcome).toEqual({ outcome: "ok", value: CURRENT_WITH_NOTHING_FOUND });
+    expect(outcome).toEqual({
+      outcome: "ok",
+      value: { ...NOTHING_FOUND, projection: "current", slices: [] },
+    });
   });
 
   it("names a folder unconfigured only when it is declared, not when a tracked eslint.config.* is merely absent from disk", async () => {
@@ -2134,10 +2148,20 @@ describe("createRequestChecksRunner, over a repository holding a package eslint.
     const { kept, webConfig, packageSlice, packageDeclaration } = built;
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
-    const declaring = createDefaultFileTextPort({});
-    const detecting = createDefaultFileTextPort({});
+    const fileText = createDefaultFileTextPort({});
+    const declaring = { ...fileText };
+    const detecting = { ...fileText };
     const declaringRead = vi.spyOn(declaring, "read");
     const detectingRead = vi.spyOn(detecting, "read");
+    const installedEslintPackageJson = path.join({
+      segments: [SCRATCH_REPO_ROOT, "node_modules", "eslint", "package.json"],
+    });
+    const classPieceJson = path.join({
+      segments: [
+        REAL_INSTALL_ROOT,
+        "src/infrastructure/engines/eslint/authored-class-or-this/class-keyword/piece.json",
+      ],
+    });
     const stubs = {
       projectionFiles: projectionFiles.value,
       currents: createSliceProjections({
@@ -2150,29 +2174,22 @@ describe("createRequestChecksRunner, over a repository holding a package eslint.
       governance: lintingNothing(),
     };
 
-    await createProjectionReadingRunner({
-      ...stubs,
-      fileText: declaring,
-    }).run({
+    await createProjectionReadingRunner({ ...stubs, fileText: declaring }).run({
       ...createPackageConfigRequest({ kept, webConfig }),
       bindings: [{ ...CLASS_BINDING, edition: firstEdition.value }],
       declaredConfigLookup: "nearest-to-file",
     });
-    await createProjectionReadingRunner({
-      ...stubs,
-      fileText: detecting,
-    }).run({
+    await createProjectionReadingRunner({ ...stubs, fileText: detecting }).run({
       ...createPackageConfigRequest({ kept, webConfig }),
       bindings: [{ ...CLASS_BINDING, edition: firstEdition.value }],
       declaredConfigLookup: undefined,
     });
 
-    expect({
-      declared: declaringRead.mock.calls,
-      detecting: detectingRead.mock.calls,
-    }).toEqual({
-      declared: [[{ path: CLASS_PIECE_JSON }]],
-      detecting: [[{ path: INSTALLED_ESLINT_PACKAGE_JSON }], [{ path: CLASS_PIECE_JSON }]],
+    const declared = declaringRead.mock.calls;
+    const detected = detectingRead.mock.calls;
+    expect({ declared, detected }).toEqual({
+      declared: [[{ path: classPieceJson }]],
+      detected: [[{ path: installedEslintPackageJson }], [{ path: classPieceJson }]],
     });
   });
 
@@ -2308,6 +2325,45 @@ const createRepositoryRunner = (request: {
       moduleExtension: ".ts",
     },
   });
+
+const READING_NO_SOURCE: ReusedRulePort = {
+  read: (request) => ({ outcome: "failed", error: { kind: "source-unread", ...request } }),
+};
+
+const createSourceRecordingRunner = (request: {
+  readonly projectionFiles: EslintProjectionFiles;
+  readonly kept: RepoPath;
+  readonly reusedRules: ReusedRulePort;
+}) => {
+  const { configuration: checksProjection, declaration: checksDeclaration } =
+    request.projectionFiles.checks.mjs;
+  const paths = { checksProjection, checksDeclaration, kept: request.kept };
+  const readSources = vi
+    .fn<ReusedRuleSourcesPort["read"]>()
+    .mockResolvedValue({ outcome: "ok", value: request.reusedRules });
+  const runner = createRepositoryRunner({
+    projectionFiles: request.projectionFiles,
+    repository: createRepositoryHolding({
+      currents: createRootProjections({ paths, current: PROJECTION_THAT_DIFFERS }),
+      projectionFiles: request.projectionFiles,
+    }),
+    eslint: {
+      ...eslint,
+      reusedRuleSources: {
+        readPeers: vi.fn<ReusedRuleSourcesPort["readPeers"]>(),
+        read: readSources,
+      },
+      createQueryInstance: vi
+        .fn<EslintPort["createQueryInstance"]>()
+        .mockReturnValue(queryInstanceOver(CONFIGURED_ON)),
+      createGovernanceInstance: vi
+        .fn<EslintPort["createGovernanceInstance"]>()
+        .mockReturnValue(lintingNothing()),
+    },
+    modules: createDefaultModuleLoaderPort({}),
+  });
+  return { runner, readSources, paths };
+};
 
 const fileTextWithPresence = (paths: ReadonlyMap<string, "present" | "absent">): FileTextPort => {
   const fileText = createDefaultFileTextPort({});
@@ -2658,9 +2714,10 @@ describe("createRequestChecksRunner, giving the projection as project", () => {
       webConfig: "packages/web/eslint.config.mjs",
       sourceA: "src/a.ts",
       packageSlice: "packages/web/hone.eslint.mjs",
+      webFolder: "packages/web",
     } as const;
     assert(isEveryValue(built, isRepoPath));
-    const { kept, webSource, webConfig, sourceA, packageSlice } = built;
+    const { kept, webSource, webConfig, sourceA, packageSlice, webFolder } = built;
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const answered = [
@@ -2698,7 +2755,8 @@ describe("createRequestChecksRunner, giving the projection as project", () => {
           text: createChecksProjectionText({
             kind: "mjs",
             checksImport: "../../hone.eslint.checks.mjs",
-            ...PACKAGE_SLICE,
+            ...ROOT_SLICE,
+            sliceDirectory: webFolder,
             checks: [CLASS_PROJECTED],
             answered: rooted,
           }),
@@ -3106,7 +3164,15 @@ describe("createRequestChecksRunner, over a team's check whose piece reuses an o
       edition: firstEdition.value,
     });
 
-    expect(run.outcome).toMatchObject({ outcome: "ok", value: { projection: "out-of-date" } });
+    expect(run.outcome).toEqual({
+      outcome: "ok",
+      value: {
+        ...NOTHING_FOUND,
+        projection: "out-of-date",
+        projectionFile: "hone.eslint.mjs",
+        slices: [{ file: "hone.eslint.checks.mjs", state: "out-of-date" }],
+      },
+    });
     expect(run.readSources.mock.calls).toEqual([[{ sources: ["eslint"] }]]);
     expect(run.read.mock.calls).toEqual([[{ reuses: "eslint", rule: "no-param-reassign" }]]);
   });
@@ -3132,13 +3198,31 @@ describe("createRequestChecksRunner, over a team's check whose piece reuses an o
       edition: firstEdition.value,
     });
 
-    expect(run.outcome).toMatchObject({ outcome: "ok" });
+    expect(run.outcome).toEqual({
+      outcome: "ok",
+      value: {
+        ...NOTHING_FOUND,
+        projection: "out-of-date",
+        projectionFile: "hone.eslint.mjs",
+        slices: [{ file: "hone.eslint.checks.mjs", state: "out-of-date" }],
+      },
+    });
     expect(run.load).not.toHaveBeenCalled();
-    expect(run.createGovernanceInstance).toHaveBeenCalledExactlyOnceWith(
-      expect.objectContaining({
-        plugins: expect.objectContaining({ acme: { rules: { "no-param-reassign": reusedRule } } }),
-      }),
-    );
+    expect(run.createGovernanceInstance.mock.calls).toEqual([
+      [
+        {
+          plugins: {
+            acme: { rules: { "no-param-reassign": reusedRule } },
+            hone: expect.anything(),
+          },
+          repoRoot: SCRATCH_REPO_ROOT,
+          rules: [
+            { ruleId: "acme/no-param-reassign", options: [] },
+            { ruleId: "hone/misnamed-disable", options: [] },
+          ],
+        },
+      ],
+    ]);
   });
 
   it("fails naming the rule and its source when the reused rules port does not hold the rule", async () => {
@@ -3188,7 +3272,8 @@ describe("createRequestChecksRunner, over a team's check whose piece reuses an o
       outcome: "failed",
       error: {
         kind: "tool-failed",
-        detail: "the acme plugin reuses the rule no-param-reassign, which eslint does not hold",
+        detail:
+          "the acme plugin cannot be built: the reused rule no-param-reassign is not one eslint holds",
       },
     });
     expect(createGovernanceInstance).not.toHaveBeenCalled();
@@ -3257,49 +3342,142 @@ describe("createRequestChecksRunner, over a team's check whose piece reuses an o
   it("asks for no reused package when no selected check reuses a rule", async () => {
     const projectionFiles = createEslintProjectionFiles();
     assert(projectionFiles.outcome === "ok");
-    const { configuration: checksProjection, declaration: checksDeclaration } =
-      projectionFiles.value.checks.mjs;
     const built = createRepoPath("kept.ts");
     assert(built.outcome === "ok");
-    const kept = built.value;
-    const paths = { checksProjection, checksDeclaration, kept };
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
-    const readSources = vi.fn<ReusedRuleSourcesPort["read"]>().mockResolvedValue({
-      outcome: "ok",
-      value: { read: () => ({ outcome: "ok", value: RULE_WITHOUT_SOURCE }) },
-    });
-    const classEslint: EslintPort = {
-      ...eslint,
-      reusedRuleSources: {
-        readPeers: vi.fn<ReusedRuleSourcesPort["readPeers"]>(),
-        read: readSources,
-      },
-      createQueryInstance: vi
-        .fn<EslintPort["createQueryInstance"]>()
-        .mockReturnValue(queryInstanceOver(CONFIGURED_ON)),
-      createGovernanceInstance: vi
-        .fn<EslintPort["createGovernanceInstance"]>()
-        .mockReturnValue(lintingNothing()),
-    };
-    const classModules = createDefaultModuleLoaderPort({});
-    const repository = createRepositoryHolding({
-      currents: createRootProjections({ paths, current: PROJECTION_THAT_DIFFERS }),
+    const { runner, readSources, paths } = createSourceRecordingRunner({
       projectionFiles: projectionFiles.value,
-    });
-    const classRunner = createRepositoryRunner({
-      projectionFiles: projectionFiles.value,
-      repository,
-      eslint: classEslint,
-      modules: classModules,
+      kept: built.value,
+      reusedRules: READING_NO_SOURCE,
     });
 
-    const outcome = await classRunner.run({
+    const outcome = await runner.run({
       ...createClassCheckRequest(paths),
       bindings: [{ ...CLASS_BINDING, edition: firstEdition.value }],
     });
 
-    expect(outcome).toMatchObject({ outcome: "ok", value: { projection: "out-of-date" } });
+    expect({ outcome, asked: readSources.mock.calls }).toEqual({
+      outcome: {
+        outcome: "ok",
+        value: {
+          ...NOTHING_FOUND,
+          projection: "out-of-date",
+          projectionFile: "hone.eslint.mjs",
+          slices: [],
+        },
+      },
+      asked: [[{ sources: [] }]],
+    });
+  });
+
+  it("fails the run when a selected check's reused source was not read, naming the piece and the source", async () => {
+    const projectionFiles = createEslintProjectionFiles();
+    assert(projectionFiles.outcome === "ok");
+    const built = createRepoPath("kept.ts");
+    assert(built.outcome === "ok");
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    const { runner, paths } = createSourceRecordingRunner({
+      projectionFiles: projectionFiles.value,
+      kept: built.value,
+      reusedRules: READING_NO_SOURCE,
+    });
+    const unbuilt = honePluginFailureText({
+      failure: {
+        kind: "source-unread",
+        pieceFile: path.join({
+          segments: [
+            REAL_INSTALL_ROOT,
+            "src/infrastructure/engines/eslint/authored-class-or-this/static-members-only/piece.json",
+          ],
+        }),
+        rule: "no-extraneous-class",
+        reuses: "typescript-eslint",
+      },
+    });
+
+    const outcome = await runner.run({
+      ...createClassCheckRequest(paths),
+      checks: [CLASS_KEYWORD_CHECK, { ...CLASS_KEYWORD_CHECK, name: "static-members-only" }],
+      bindings: [
+        {
+          ...CLASS_BINDING,
+          address: "authored-class-or-this#static-members-only",
+          settings: {
+            pluginNamespace: "hone",
+            reuses: "typescript-eslint",
+            rule: "no-extraneous-class",
+          },
+          edition: firstEdition.value,
+        },
+      ],
+    });
+
+    expect(outcome).toEqual({ outcome: "failed", error: { kind: "tool-failed", detail: unbuilt } });
+  });
+
+  it("builds Hone's rule for an unselected check whose reused source was not read as one that reports nothing", async () => {
+    const projectionFiles = createEslintProjectionFiles();
+    assert(projectionFiles.outcome === "ok");
+    const built = createRepoPath("kept.ts");
+    assert(built.outcome === "ok");
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    const { runner, paths } = createSourceRecordingRunner({
+      projectionFiles: projectionFiles.value,
+      kept: built.value,
+      reusedRules: READING_NO_SOURCE,
+    });
+
+    const outcome = await runner.run({
+      ...createClassCheckRequest(paths),
+      checks: [CLASS_KEYWORD_CHECK, { ...CLASS_KEYWORD_CHECK, name: "static-members-only" }],
+      bindings: [{ ...CLASS_BINDING, edition: firstEdition.value }],
+    });
+
+    expect(outcome).toEqual({
+      outcome: "ok",
+      value: {
+        ...NOTHING_FOUND,
+        projection: "out-of-date",
+        projectionFile: "hone.eslint.mjs",
+        slices: [],
+      },
+    });
+  });
+
+  it("asks for no reused package a selected check of another engine reuses", async () => {
+    const projectionFiles = createEslintProjectionFiles();
+    assert(projectionFiles.outcome === "ok");
+    const built = createRepoPath("kept.ts");
+    assert(built.outcome === "ok");
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    const { runner, readSources, paths } = createSourceRecordingRunner({
+      projectionFiles: projectionFiles.value,
+      kept: built.value,
+      reusedRules: READING_NO_SOURCE,
+    });
+
+    await runner.run({
+      ...createClassCheckRequest(paths),
+      bindings: [
+        { ...CLASS_BINDING, edition: firstEdition.value },
+        {
+          ...CLASS_BINDING,
+          address: "positional-parameters#parameter-count",
+          engine: "oxlint",
+          settings: {
+            pluginNamespace: "hone-cd40",
+            reuses: "typescript-eslint",
+            rule: "max-params",
+          },
+          edition: firstEdition.value,
+        },
+      ],
+    });
+
     expect(readSources.mock.calls).toEqual([[{ sources: [] }]]);
   });
 
@@ -3559,22 +3737,6 @@ const SCOPED_PROJECTION_TEXT =
 const SCOPED_CHECKS_MODULE_TEXT =
   'import hone from "../../src/eslint-plugin.ts";\nexport default [{ name: "hone/checks", files: ["**/*.{ts,tsx,mts,cts}"], ignores: ["hone.eslint.d.mts", "hone.eslint.checks.d.mts"], plugins: { hone }, rules: { "hone/authored-class-or-this#class-keyword": "off" } }];\n';
 
-const SCOPED_PACKAGE_PROJECTION_TEXT =
-  'import checks from "../../hone.eslint.checks.mjs";\nexport default [...checks,\n{ name: "hone/checks/tests", files: ["**/__tests__/**/*.{ts,tsx}", "**/*.test.{ts,tsx}"], ignores: ["**/*.d.ts", "**/*.d.mts", "**/*.d.cts", "**/node_modules/**", "**/dist/**", "**/build/**", "**/coverage/**", "**/.git/**", "hone.eslint.d.mts", "hone.eslint.checks.d.mts", "packages/web/hone.eslint.d.mts"], rules: { "hone/authored-class-or-this#class-keyword": "error" } }];\n';
-
-const SCOPED_ROOT_PROJECTION_WITH_A_PACKAGE_TEXT =
-  'import checks from "./hone.eslint.checks.mjs";\nexport default [...checks,\n{ name: "hone/checks/tests", files: ["**/__tests__/**/*.{ts,tsx}", "**/*.test.{ts,tsx}"], ignores: ["**/*.d.ts", "**/*.d.mts", "**/*.d.cts", "**/node_modules/**", "**/dist/**", "**/build/**", "**/coverage/**", "**/.git/**", "vendor/**", "hone.eslint.d.mts", "hone.eslint.checks.d.mts", "packages/web/hone.eslint.d.mts"], rules: { "hone/authored-class-or-this#class-keyword": "error" } }];\n';
-
-const SCOPED_CHECKS_MODULE_WITH_A_PACKAGE_TEXT =
-  'import hone from "../../src/eslint-plugin.ts";\nexport default [{ name: "hone/checks", files: ["**/*.{ts,tsx,mts,cts}"], ignores: ["hone.eslint.d.mts", "hone.eslint.checks.d.mts", "packages/web/hone.eslint.d.mts"], plugins: { hone }, rules: { "hone/authored-class-or-this#class-keyword": "off" } }];\n';
-
-const SCOPED_HIT = {
-  ruleId: "hone/authored-class-or-this#class-keyword",
-  line: 1,
-  column: 1,
-  message: "class",
-};
-
 const createScopedRepository = (request: {
   readonly projectionFiles: EslintProjectionFiles;
   readonly slices: readonly (readonly [RepoPath, CurrentProjection])[];
@@ -3625,11 +3787,17 @@ describe("createRequestChecksRunner, over a test-scoped check and the run's test
     const { test, production } = built;
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
+    const hit = {
+      ruleId: "hone/authored-class-or-this#class-keyword",
+      line: 1,
+      column: 1,
+      message: "class",
+    };
     const lintFiles = vi.fn<GovernanceInstance["lintFiles"]>().mockResolvedValue({
       outcome: "ok",
       value: [
-        { filePath: `${SCRATCH_REPO_ROOT}/src/__tests__/a.ts`, messages: [SCOPED_HIT] },
-        { filePath: `${SCRATCH_REPO_ROOT}/src/a.ts`, messages: [SCOPED_HIT] },
+        { filePath: `${SCRATCH_REPO_ROOT}/src/__tests__/a.ts`, messages: [hit] },
+        { filePath: `${SCRATCH_REPO_ROOT}/src/a.ts`, messages: [hit] },
       ],
     });
 
@@ -3716,14 +3884,7 @@ describe("createRequestChecksRunner, over a test-scoped check and the run's test
       projectionFiles: projectionFiles.value,
       currents: new Map(),
       fileText: createDefaultFileTextPort({}),
-      query: {
-        ignoredState: () => Promise.resolve({ outcome: "ok", value: "checked" }),
-        ruleState: vi
-          .fn<QueryInstance["ruleState"]>()
-          .mockResolvedValueOnce({ outcome: "ok", value: RULE_ABSENT })
-          .mockResolvedValueOnce({ outcome: "ok", value: CONFIGURED_ON }),
-        configFileOf: vi.fn<QueryInstance["configFileOf"]>(),
-      },
+      query: createQueryInstanceChanging({ from: RULE_ABSENT, to: CONFIGURED_ON }),
       governance,
       repository: createScopedRepository({ projectionFiles: projectionFiles.value, slices: [] }),
     }).run(createScopedRunRequest({ files: [test, production], edition: firstEdition.value }));
@@ -3780,7 +3941,23 @@ describe("createRequestChecksRunner, over a test-scoped check and the run's test
       },
     });
 
-    expect(measured).toMatchObject({ outcome: "ok", value: { unappliedSlices: [webProjection] } });
+    expect(measured).toEqual({
+      outcome: "ok",
+      value: {
+        report: {
+          ...NOTHING_FOUND,
+          projection: "not-included",
+          projectionFile: "disciplines.eslint.mjs",
+          recovery: {
+            kind: "engine-instructions",
+            detail:
+              "the eslint configuration leaves the projection out of effect: no file under check has cd14/no-class configured; spread the default export of disciplines.eslint.mjs, or of a package's own disciplines.eslint.mjs in that package, last in the configuration that file loads, after every other block (an import placed last without the spread applies nothing), or, where a tool such as sku generates the configuration, last in the configuration the tool takes; a configuration above this repository, such as a monorepo root's, needs basePath on each spread block, set to this repository's folder relative to that configuration",
+          },
+          slices: [],
+        },
+        unappliedSlices: [webProjection],
+      },
+    });
   });
 
   it("reports a package's file current when it holds the scoped block written relative to the package", async () => {
@@ -3809,10 +3986,25 @@ describe("createRequestChecksRunner, over a test-scoped check and the run's test
         slices: [
           [
             configuration,
-            { presence: "present", text: SCOPED_ROOT_PROJECTION_WITH_A_PACKAGE_TEXT },
+            {
+              presence: "present",
+              text: 'import checks from "./hone.eslint.checks.mjs";\nexport default [...checks,\n{ name: "hone/checks/tests", files: ["**/__tests__/**/*.{ts,tsx}", "**/*.test.{ts,tsx}"], ignores: ["**/*.d.ts", "**/*.d.mts", "**/*.d.cts", "**/node_modules/**", "**/dist/**", "**/build/**", "**/coverage/**", "**/.git/**", "vendor/**", "hone.eslint.d.mts", "hone.eslint.checks.d.mts", "packages/web/hone.eslint.d.mts"], rules: { "hone/authored-class-or-this#class-keyword": "error" } }];\n',
+            },
           ],
-          [checks, { presence: "present", text: SCOPED_CHECKS_MODULE_WITH_A_PACKAGE_TEXT }],
-          [packageSlice, { presence: "present", text: SCOPED_PACKAGE_PROJECTION_TEXT }],
+          [
+            checks,
+            {
+              presence: "present",
+              text: 'import hone from "../../src/eslint-plugin.ts";\nexport default [{ name: "hone/checks", files: ["**/*.{ts,tsx,mts,cts}"], ignores: ["hone.eslint.d.mts", "hone.eslint.checks.d.mts", "packages/web/hone.eslint.d.mts"], plugins: { hone }, rules: { "hone/authored-class-or-this#class-keyword": "off" } }];\n',
+            },
+          ],
+          [
+            packageSlice,
+            {
+              presence: "present",
+              text: 'import checks from "../../hone.eslint.checks.mjs";\nexport default [...checks,\n{ name: "hone/checks/tests", files: ["**/__tests__/**/*.{ts,tsx}", "**/*.test.{ts,tsx}"], ignores: ["**/*.d.ts", "**/*.d.mts", "**/*.d.cts", "**/node_modules/**", "**/dist/**", "**/build/**", "**/coverage/**", "**/.git/**", "hone.eslint.d.mts", "hone.eslint.checks.d.mts", "packages/web/hone.eslint.d.mts"], rules: { "hone/authored-class-or-this#class-keyword": "error" } }];\n',
+            },
+          ],
           [packageDeclaration, DECLARATION_PRESENT],
         ],
       }),

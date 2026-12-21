@@ -13,8 +13,8 @@ import type { DisciplineFile } from "../../../domain/rule-set/rule-set-types.ts"
 import { runnerModuleSegmentsOf } from "../../node/modules/install-layout.ts";
 import { readHeldDiscipline } from "../../upgrade/version-one-rule-sets/held-discipline.ts";
 import { readLocatedPieceFile } from "../../upgrade/version-one-rule-sets/located-piece-file.ts";
+import { pieceFilePath } from "../../upgrade/version-one-rule-sets/version-one-rule-set-reader.ts";
 import { readInstallChecks } from "./install-checks.ts";
-import { pieceFilePath } from "./rule-set-reader.ts";
 
 export type HeldResult<File> = Result<Held<File>, LoadFailure>;
 

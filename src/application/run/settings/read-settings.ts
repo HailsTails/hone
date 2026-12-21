@@ -133,7 +133,6 @@ type SelectedCheck = {
 };
 
 export type NamedSettingsReading = {
-  readonly externalCatalogues?: readonly RuleSetCatalogue[];
   readonly runSettings: RunSettings<VersionTwoReportOutput>;
   readonly eslintConfigLookup: EslintConfigLookupChoice;
   readonly eslintProjectionKind: VersionTwoSettingsFile["eslintProjectionKind"];
@@ -150,14 +149,6 @@ export type NamedSettingsReading = {
     readonly eslintConfigRoots: VersionTwoSettingsFile["eslintConfigRoots"];
   };
 };
-
-export const listRuleSetCatalogues = (request: {
-  readonly catalogue: SymptomCatalogue;
-  readonly settings: Pick<NamedSettingsReading, "externalCatalogues">;
-}): readonly RuleSetCatalogue[] => [
-  { ruleSet: TOOL_RULE_SET, catalogue: request.catalogue },
-  ...(request.settings.externalCatalogues ?? []),
-];
 
 type NamedSettingsRequest = {
   readonly catalogue: SymptomCatalogue;
@@ -312,7 +303,6 @@ const bindNamedSettings = (
       notes: notes.value,
       available: choices.value.available,
       content: choices.value.content,
-      ...(externalCatalogues.length === 0 ? {} : { externalCatalogues }),
     },
   };
 };

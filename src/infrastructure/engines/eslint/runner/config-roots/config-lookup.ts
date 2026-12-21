@@ -5,7 +5,7 @@ import type { RepoPath } from "../../../../../domain/repository/repo-path-types.
 import type { Result } from "../../../../../domain/result.ts";
 import type { RunnerFailure } from "../../../../../domain/runner/runner-failure.ts";
 import type { EslintConfigLookup } from "../../../../../domain/settings/eslint-config-lookup.ts";
-import { parsedJson } from "../../../../content-files/rule-sets/rule-set-reader.ts";
+import { parsedJson } from "../../../../content-files/parsed-json.ts";
 import {
   eslintVersionFileSchema,
   packageJsonSchema,

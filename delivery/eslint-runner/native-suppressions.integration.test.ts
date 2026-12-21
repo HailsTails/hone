@@ -6,11 +6,12 @@ import type {
 } from "../../src/application/ports/engine/engine-run.ts";
 import type { AbsolutePath } from "../../src/domain/repository/absolute-path-types.ts";
 import { CHANGED_FILES_WITHOUT_BASE } from "../../src/domain/repository/changed-files.ts";
-import { repoPathOf } from "../../src/domain/repository/repo-path-of.ts";
 import type { RepoPath } from "../../src/domain/repository/repo-path-types.ts";
+import { createRepoPath } from "../../src/domain/repository/repo-path.ts";
 import { TOOL_RULE_SET } from "../../src/domain/rule-set/clause-address.ts";
 import { createEdition } from "../../src/domain/rule-set/create-edition.ts";
 import type { Edition } from "../../src/domain/rule-set/edition-types.ts";
+import { everyOk } from "../../src/domain/settings/every-ok.ts";
 import { absolutePathSchema } from "../../src/infrastructure/content-files/absolute-path.ts";
 import type { EslintPlatformPorts } from "../../src/infrastructure/engines/eslint/runner/checks-runner/checks-ports.ts";
 import {
@@ -184,22 +185,29 @@ const createBindings = (edition: Edition): NamedEslintRunRequest["bindings"] => 
   },
 ];
 
-const writeConfigFiles = (request: {
+const writeRepository = (request: {
   readonly repository: AbsolutePath;
+  readonly folder: string;
   readonly declarationText: string;
-}) => [
-  fileText.write({ path: `${request.repository}/eslint.config.mjs`, text: TEAM_CONFIG }),
-  fileText.write({ path: `${request.repository}/hone.eslint.mjs`, text: PROJECTION }),
-  fileText.write({ path: `${request.repository}/hone.eslint.checks.mjs`, text: CHECKS_FILE }),
-  fileText.write({
-    path: `${request.repository}/hone.eslint.d.mts`,
-    text: request.declarationText,
-  }),
-  fileText.write({
-    path: `${request.repository}/hone.eslint.checks.d.mts`,
-    text: request.declarationText,
-  }),
-];
+}) => ({
+  scratch: [
+    scratch.removeTree({ path: request.repository }),
+    scratch.makeDirectory({ path: `${request.repository}/${request.folder}` }),
+  ],
+  config: [
+    fileText.write({ path: `${request.repository}/eslint.config.mjs`, text: TEAM_CONFIG }),
+    fileText.write({ path: `${request.repository}/hone.eslint.mjs`, text: PROJECTION }),
+    fileText.write({ path: `${request.repository}/hone.eslint.checks.mjs`, text: CHECKS_FILE }),
+    fileText.write({
+      path: `${request.repository}/hone.eslint.d.mts`,
+      text: request.declarationText,
+    }),
+    fileText.write({
+      path: `${request.repository}/hone.eslint.checks.d.mts`,
+      text: request.declarationText,
+    }),
+  ],
+});
 
 afterAll(() => {
   scratch.removeTree({ path: SCRATCH });
@@ -248,16 +256,17 @@ describe.each([
     const projection = createEslintProjectionFiles();
     assert(projection.outcome === "ok");
     const repository = absolutePathSchema.parse(`${SCRATCH}/${row.line}-suppression-default`);
-    const hitFile = repoPathOf("supp/a.ts");
+    const paths = everyOk({
+      entries: ["supp/a.ts", "eslint-suppressions.json"] as const,
+      resolve: createRepoPath,
+    });
+    assert(paths.outcome === "ok");
+    const [hitFile, suppressionsFile] = paths.value;
     const setup = createLineRunner({ toolchain: toolchain.value, projection: projection.value });
     const written = {
-      scratch: [
-        scratch.removeTree({ path: repository }),
-        scratch.makeDirectory({ path: `${repository}/supp` }),
-      ],
-      config: writeConfigFiles({ repository, declarationText: setup.declarationText }),
+      ...writeRepository({ repository, folder: "supp", declarationText: setup.declarationText }),
       files: [
-        writeSuppressions({ repository, location: "eslint-suppressions.json", file: hitFile }),
+        writeSuppressions({ repository, location: suppressionsFile, file: hitFile }),
         fileText.write({ path: `${repository}/${hitFile}`, text: ONE_CLASS }),
       ],
     };
@@ -266,7 +275,7 @@ describe.each([
       ...MJS_RUN,
       repoRoot: repository,
       files: [hitFile],
-      trackedPaths: [repoPathOf("eslint-suppressions.json"), hitFile],
+      trackedPaths: [suppressionsFile, hitFile],
       bindings: createBindings(edition.value),
     });
 
@@ -278,9 +287,7 @@ describe.each([
           ...NO_FINDINGS,
           hits: [createClassHit({ file: hitFile })],
           measured: [createMeasured({ file: hitFile })],
-          nativeExceptions: [
-            createSuppressionEntry({ file: hitFile, location: "eslint-suppressions.json" }),
-          ],
+          nativeExceptions: [createSuppressionEntry({ file: hitFile, location: suppressionsFile })],
         },
       },
     });
@@ -294,21 +301,28 @@ describe.each([
     const projection = createEslintProjectionFiles();
     assert(projection.outcome === "ok");
     const repository = absolutePathSchema.parse(`${SCRATCH}/${row.line}-suppression-scripted`);
-    const [hitFile, cleanFile] = [repoPathOf("supp/b.ts"), repoPathOf("supp/clean.ts")];
+    const paths = everyOk({
+      entries: [
+        "supp/b.ts",
+        "supp/clean.ts",
+        "package.json",
+        "supp/listed.json",
+        "supp/dormant.json",
+      ] as const,
+      resolve: createRepoPath,
+    });
+    assert(paths.outcome === "ok");
+    const [hitFile, cleanFile, packageFile, listedFile, dormantFile] = paths.value;
     const setup = createLineRunner({ toolchain: toolchain.value, projection: projection.value });
     const written = {
-      scratch: [
-        scratch.removeTree({ path: repository }),
-        scratch.makeDirectory({ path: `${repository}/supp` }),
-      ],
-      config: writeConfigFiles({ repository, declarationText: setup.declarationText }),
+      ...writeRepository({ repository, folder: "supp", declarationText: setup.declarationText }),
       files: [
         fileText.write({
           path: `${repository}/package.json`,
           text: '{"name":"consumer","scripts":{"lint":"eslint --suppressions-location supp/listed.json .","lint2":"eslint --suppressions-location=supp/dormant.json ."}}',
         }),
-        writeSuppressions({ repository, location: "supp/listed.json", file: hitFile }),
-        writeSuppressions({ repository, location: "supp/dormant.json", file: cleanFile }),
+        writeSuppressions({ repository, location: listedFile, file: hitFile }),
+        writeSuppressions({ repository, location: dormantFile, file: cleanFile }),
         fileText.write({ path: `${repository}/${hitFile}`, text: ONE_CLASS }),
         fileText.write({ path: `${repository}/${cleanFile}`, text: PLAIN }),
       ],
@@ -318,13 +332,7 @@ describe.each([
       ...MJS_RUN,
       repoRoot: repository,
       files: [hitFile, cleanFile],
-      trackedPaths: [
-        repoPathOf("package.json"),
-        repoPathOf("supp/listed.json"),
-        repoPathOf("supp/dormant.json"),
-        hitFile,
-        cleanFile,
-      ],
+      trackedPaths: [packageFile, listedFile, dormantFile, hitFile, cleanFile],
       bindings: createBindings(edition.value),
     });
 
@@ -337,8 +345,8 @@ describe.each([
           hits: [createClassHit({ file: hitFile })],
           measured: [createMeasured({ file: hitFile }), createMeasured({ file: cleanFile })],
           nativeExceptions: [
-            createSuppressionEntry({ file: hitFile, location: "supp/listed.json" }),
-            createSuppressionEntry({ file: cleanFile, location: "supp/dormant.json" }),
+            createSuppressionEntry({ file: hitFile, location: listedFile }),
+            createSuppressionEntry({ file: cleanFile, location: dormantFile }),
           ],
         },
       },
@@ -353,18 +361,23 @@ describe.each([
     const projection = createEslintProjectionFiles();
     assert(projection.outcome === "ok");
     const repository = absolutePathSchema.parse(`${SCRATCH}/${row.line}-suppression-nested`);
-    const hitFile = repoPathOf("packages/a/src/n.ts");
+    const paths = everyOk({
+      entries: ["packages/a/src/n.ts", "packages/a/eslint-suppressions.json"] as const,
+      resolve: createRepoPath,
+    });
+    assert(paths.outcome === "ok");
+    const [hitFile, suppressionsFile] = paths.value;
     const setup = createLineRunner({ toolchain: toolchain.value, projection: projection.value });
     const written = {
-      scratch: [
-        scratch.removeTree({ path: repository }),
-        scratch.makeDirectory({ path: `${repository}/packages/a/src` }),
-      ],
-      config: writeConfigFiles({ repository, declarationText: setup.declarationText }),
+      ...writeRepository({
+        repository,
+        folder: "packages/a/src",
+        declarationText: setup.declarationText,
+      }),
       files: [
         writeSuppressions({
           repository,
-          location: "packages/a/eslint-suppressions.json",
+          location: suppressionsFile,
           file: "src/n.ts",
         }),
         fileText.write({ path: `${repository}/${hitFile}`, text: ONE_CLASS }),
@@ -375,7 +388,7 @@ describe.each([
       ...MJS_RUN,
       repoRoot: repository,
       files: [hitFile],
-      trackedPaths: [repoPathOf("packages/a/eslint-suppressions.json"), hitFile],
+      trackedPaths: [suppressionsFile, hitFile],
       bindings: createBindings(edition.value),
     });
 
@@ -390,7 +403,7 @@ describe.each([
           nativeExceptions: [
             createSuppressionEntry({
               file: hitFile,
-              location: "packages/a/eslint-suppressions.json",
+              location: suppressionsFile,
             }),
           ],
         },
@@ -406,14 +419,15 @@ describe.each([
     const projection = createEslintProjectionFiles();
     assert(projection.outcome === "ok");
     const repository = absolutePathSchema.parse(`${SCRATCH}/${row.line}-command-line-options`);
-    const plainFile = repoPathOf("src/plain.ts");
+    const paths = everyOk({
+      entries: ["src/plain.ts", "package.json"] as const,
+      resolve: createRepoPath,
+    });
+    assert(paths.outcome === "ok");
+    const [plainFile, packageFile] = paths.value;
     const setup = createLineRunner({ toolchain: toolchain.value, projection: projection.value });
     const written = {
-      scratch: [
-        scratch.removeTree({ path: repository }),
-        scratch.makeDirectory({ path: `${repository}/src` }),
-      ],
-      config: writeConfigFiles({ repository, declarationText: setup.declarationText }),
+      ...writeRepository({ repository, folder: "src", declarationText: setup.declarationText }),
       files: [
         fileText.write({
           path: `${repository}/package.json`,
@@ -427,7 +441,7 @@ describe.each([
       ...MJS_RUN,
       repoRoot: repository,
       files: [plainFile],
-      trackedPaths: [repoPathOf("package.json"), plainFile],
+      trackedPaths: [packageFile, plainFile],
       bindings: createBindings(edition.value),
     });
 

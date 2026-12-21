@@ -122,7 +122,7 @@ const createRecordsStage = (
     path,
     repoRoot: request.locations.repoRoot,
     installRoot: request.locations.installRoot,
-    catalogue: request.content.catalogue,
+    content: request.content,
   });
   const read = readHoneRecords({
     source,

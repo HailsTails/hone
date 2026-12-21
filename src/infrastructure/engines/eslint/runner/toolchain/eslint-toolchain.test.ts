@@ -1,16 +1,15 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, assert, describe, expect, it, vi } from "vitest";
 
 import type { PackageLocationPort } from "../../../../node/modules/package-location-port.ts";
 import { eslint9ToolchainModules } from "./eslint-9/eslint-9-engine.ts";
+import { eslintBoundaryFor } from "./eslint-boundary-load.ts";
 import {
   defaultEslintToolchainModules,
   defaultEslintToolchainPeers,
   type EslintToolchainModules,
   type EslintToolchainPeers,
   loadEslintToolchain,
-  readInstalledReusedRules,
 } from "./eslint-toolchain.ts";
-import type { ReusedRuleModules } from "./reused-rule-sources.ts";
 
 const DEVELOPMENT_PEERS: EslintToolchainPeers = defaultEslintToolchainPeers({
   installRoot: `${import.meta.dirname}/../../../../../..`,
@@ -58,16 +57,22 @@ describe("loadEslintToolchain over the development install", () => {
     { line: "eslint-10", modules: DEVELOPMENT_PEERS.modules },
     { line: "eslint-9", modules: eslint9ToolchainModules },
   ])("loads the $line toolchain and names the ESLint version it loaded", async ({ modules }) => {
-    const eslintToolchain = loadEslintToolchain({
+    const { ESLint } = await modules.eslint();
+    const typescriptParser = await modules.typescriptParser();
+    const boundary = await eslintBoundaryFor({ version: ESLint.version });
+    assert(boundary.outcome === "ok");
+
+    const eslintToolchain = await loadEslintToolchain({
       peers: { location: DEVELOPMENT_PEERS.location, modules },
     });
 
-    await expect(eslintToolchain).resolves.toMatchObject({
+    expect(eslintToolchain).toEqual({
       outcome: "ok",
       value: {
-        eslintVersion: expect.stringMatching(/^(9|10)\./),
+        eslintVersion: ESLint.version,
+        boundary: boundary.value,
         createEslint: expect.any(Function),
-        typescriptParser: expect.objectContaining({ parseForESLint: expect.any(Function) }),
+        typescriptParser,
       },
     });
   });
@@ -108,6 +113,7 @@ describe("loadEslintToolchain when a peer is missing, unsupported or shadowed", 
       .fn<PackageLocationPort["locate"]>()
       .mockThrowOnce(ESLINT_UNRESOLVED)
       .mockReturnValue(REPOSITORY_LOCATION);
+
     const eslintToolchain = loadEslintToolchain({ peers: locatedBy(locate) });
 
     await expect(eslintToolchain).resolves.toEqual({
@@ -144,6 +150,7 @@ describe("loadEslintToolchain when a peer is missing, unsupported or shadowed", 
       .mockReturnValueOnce(REPOSITORY_LOCATION)
       .mockThrowOnce(PARSER_UNRESOLVED)
       .mockReturnValue(REPOSITORY_LOCATION);
+
     const eslintToolchain = loadEslintToolchain({ peers: locatedBy(locate) });
 
     await expect(eslintToolchain).resolves.toEqual({
@@ -190,6 +197,7 @@ describe("loadEslintToolchain when more than one peer is unavailable", () => {
       .mockThrowOnce(ESLINT_UNRESOLVED)
       .mockThrowOnce(PARSER_UNRESOLVED)
       .mockReturnValue(REPOSITORY_LOCATION);
+
     const eslintToolchain = loadEslintToolchain({ peers: locatedBy(locate) });
 
     await expect(eslintToolchain).resolves.toEqual({
@@ -207,6 +215,7 @@ describe("loadEslintToolchain when more than one peer is unavailable", () => {
         value: "/repo/tools/hone/node_modules/@typescript-eslint/parser/dist/index.js",
       })
       .mockReturnValue(REPOSITORY_LOCATION);
+
     const eslintToolchain = loadEslintToolchain({ peers: locatedBy(locate) });
 
     await expect(eslintToolchain).resolves.toEqual({
@@ -228,55 +237,5 @@ describe("defaultEslintToolchainModules", () => {
     const parser = await loading();
 
     expect(parser.version).toMatch(/^8\./);
-  });
-});
-
-describe("readInstalledReusedRules", () => {
-  it("loads from each source only the rule that is read", async () => {
-    const loadReassignment = vi
-      .fn<() => unknown>()
-      .mockReturnValue({ meta: { type: "suggestion" }, create: () => ({}) });
-    const loadShadow = vi.fn<() => unknown>();
-    const loadMaxParams = vi.fn<() => unknown>();
-    const modules: ReusedRuleModules = {
-      eslintRules: vi.fn<ReusedRuleModules["eslintRules"]>().mockResolvedValue({
-        rules: Object.defineProperties(
-          {},
-          {
-            "no-param-reassign": { enumerable: true, get: loadReassignment },
-            "no-shadow": { enumerable: true, get: loadShadow },
-          },
-        ),
-      }),
-      typescriptEslintPlugin: vi
-        .fn<ReusedRuleModules["typescriptEslintPlugin"]>()
-        .mockResolvedValue({
-          default: {
-            meta: { version: "8.73.0" },
-            rules: Object.defineProperties(
-              {},
-              { "max-params": { enumerable: true, get: loadMaxParams } },
-            ),
-          },
-        }),
-    };
-    const port = await readInstalledReusedRules(modules);
-
-    const rule = port.read({ reuses: "eslint", rule: "no-param-reassign" });
-
-    expect({
-      rule,
-      reassignment: loadReassignment.mock.calls,
-      shadow: loadShadow.mock.calls,
-      maxParams: loadMaxParams.mock.calls,
-    }).toEqual({
-      rule: {
-        outcome: "ok",
-        value: { meta: { type: "suggestion" }, create: expect.any(Function) },
-      },
-      reassignment: [[]],
-      shadow: [],
-      maxParams: [],
-    });
   });
 });

@@ -9,8 +9,6 @@ export type { MisnamedRuleId };
 
 export type VersionOneRuleId = { readonly ruleId: string; readonly replacedBy: readonly string[] };
 
-export type ChecksProjectionState = "current" | "out-of-date" | "missing" | "not-included";
-
 export type ChecksRunFailure = RunnerFailure;
 
 export type SelectedNamedCheck = {

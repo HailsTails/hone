@@ -13,7 +13,7 @@ import type {
   ScriptOptionCause,
   UnreadableScriptForm,
 } from "../../../domain/runner/runner-result-types.ts";
-import { parsedJson } from "../../content-files/rule-sets/rule-set-reader.ts";
+import { parsedJson } from "../../content-files/parsed-json.ts";
 
 export type CheckSubject = { readonly check: CheckAddressText };
 export type ScannedRule<Subject extends object> = {
@@ -133,10 +133,10 @@ type SegmentWalk =
   | { readonly position: "outside" };
 
 const WORD_PARTS =
-  /(?<single>'[^']*')|(?<double>"(?:\\[\s\S]|[^"\\])*")|(?<escaped>\\(?:\r?\n|[\s\S]))|(?<bare>[^\s\\'"&;|<>$]+|\$(?!\()|<(?!<)|>)/g;
+  /(?<single>'[^']*')|(?<double>"(?:\\[\s\S]|[^"\\])*")|(?<escaped>\\(?:\r?\n|[\s\S]))|(?<bare>[^\s\\'"&;|<>$()]+|\$(?!\()|<(?![<(])|>(?!\())/g;
 
 const SCRIPT_PIECES = new RegExp(
-  String.raw`(?<continuation>\\\r?\n)|(?<comment>#[^\r\n]*)|(?<separator>&&|\|\||[;|]|\r?\n)|(?<space>[^\S\r\n]+)|(?<hereDocument><<)|(?<substitution>\$\()|(?<word>(?:${WORD_PARTS.source})+)|(?<invalid>[\s\S])`,
+  String.raw`(?<continuation>\\\r?\n)|(?<comment>#[^\r\n]*)|(?<separator>&&|\|\||[;|()]|\r?\n)|(?<space>[^\S\r\n]+)|(?<hereDocument><<)|(?<substitution>\$\()|(?<word>(?:${WORD_PARTS.source})+)|(?<invalid>[\s\S])`,
   "g",
 );
 

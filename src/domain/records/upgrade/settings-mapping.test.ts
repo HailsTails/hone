@@ -137,7 +137,7 @@ describe("mapSelectionToCheckSettings carrying the settings that keep their name
     const clauseChecks: ClauseChecks = createClauseIndex({ entries: [] });
 
     const mapped = mapSelectionToCheckSettings({
-      clauseChecks,
+      versionOne: { clauseChecks },
       selection: { ...BASE_SELECTION, ruleSets: [[team.value, location]] },
     });
 
@@ -152,7 +152,7 @@ describe("mapSelectionToCheckSettings carrying the settings that keep their name
     const clauseChecks: ClauseChecks = createClauseIndex({ entries: [] });
 
     const mapped = mapSelectionToCheckSettings({
-      clauseChecks,
+      versionOne: { clauseChecks },
       selection: { ...BASE_SELECTION, exclude: [vendor] },
     });
 
@@ -163,7 +163,7 @@ describe("mapSelectionToCheckSettings carrying the settings that keep their name
     const clauseChecks: ClauseChecks = createClauseIndex({ entries: [] });
 
     const mapped = mapSelectionToCheckSettings({
-      clauseChecks,
+      versionOne: { clauseChecks },
       selection: { ...BASE_SELECTION, eslintConfigLookup: "repository-root" },
     });
 
@@ -177,7 +177,10 @@ describe("mapSelectionToCheckSettings carrying the settings that keep their name
   it("detects the ESLint config when version 1 declared no lookup", () => {
     const clauseChecks: ClauseChecks = createClauseIndex({ entries: [] });
 
-    const mapped = mapSelectionToCheckSettings({ clauseChecks, selection: BASE_SELECTION });
+    const mapped = mapSelectionToCheckSettings({
+      versionOne: { clauseChecks },
+      selection: BASE_SELECTION,
+    });
 
     expect(mapped).toEqual(okWith({ settings: { eslintConfigLookup: { lookup: "detected" } } }));
   });
@@ -186,7 +189,7 @@ describe("mapSelectionToCheckSettings carrying the settings that keep their name
     const clauseChecks: ClauseChecks = createClauseIndex({ entries: [] });
 
     const mapped = mapSelectionToCheckSettings({
-      clauseChecks,
+      versionOne: { clauseChecks },
       selection: { ...BASE_SELECTION, reportOutput: "counts" },
     });
 
@@ -197,7 +200,7 @@ describe("mapSelectionToCheckSettings carrying the settings that keep their name
     const clauseChecks: ClauseChecks = createClauseIndex({ entries: [] });
 
     const mapped = mapSelectionToCheckSettings({
-      clauseChecks,
+      versionOne: { clauseChecks },
       selection: { ...BASE_SELECTION, reportOutput: "failures-only" },
     });
 
@@ -208,7 +211,7 @@ describe("mapSelectionToCheckSettings carrying the settings that keep their name
     const clauseChecks: ClauseChecks = createClauseIndex({ entries: [] });
 
     const mapped = mapSelectionToCheckSettings({
-      clauseChecks,
+      versionOne: { clauseChecks },
       selection: { ...BASE_SELECTION, assessment: { forfeiture: "elsewhere" } },
     });
 
@@ -219,7 +222,7 @@ describe("mapSelectionToCheckSettings carrying the settings that keep their name
     const clauseChecks: ClauseChecks = createClauseIndex({ entries: [] });
 
     const mapped = mapSelectionToCheckSettings({
-      clauseChecks,
+      versionOne: { clauseChecks },
       selection: { ...BASE_SELECTION, checkEditions: "latest" },
     });
 
@@ -229,7 +232,10 @@ describe("mapSelectionToCheckSettings carrying the settings that keep their name
   it("writes no ESLint projection setting, since version 1 has none", () => {
     const clauseChecks: ClauseChecks = createClauseIndex({ entries: [] });
 
-    const mapped = mapSelectionToCheckSettings({ clauseChecks, selection: BASE_SELECTION });
+    const mapped = mapSelectionToCheckSettings({
+      versionOne: { clauseChecks },
+      selection: BASE_SELECTION,
+    });
 
     expect(mapped).toEqual(okWith({ settings: {} }));
   });
@@ -260,7 +266,7 @@ describe("mapSelectionToCheckSettings writing only the checks version 1 chose", 
       });
 
       const mapped = mapSelectionToCheckSettings({
-        clauseChecks,
+        versionOne: { clauseChecks },
         selection: {
           ...BASE_SELECTION,
           clauses: createMemberClauseIndex({ members: [{ clause: loops, choice: choice }] }),
@@ -294,7 +300,7 @@ describe("mapSelectionToCheckSettings turning clauses into checks", () => {
     });
 
     const mapped = mapSelectionToCheckSettings({
-      clauseChecks,
+      versionOne: { clauseChecks },
       selection: {
         ...BASE_SELECTION,
         clauses: createMemberClauseIndex({
@@ -322,7 +328,7 @@ describe("mapSelectionToCheckSettings turning clauses into checks", () => {
     });
 
     const mapped = mapSelectionToCheckSettings({
-      clauseChecks,
+      versionOne: { clauseChecks },
       selection: {
         ...BASE_SELECTION,
         clauses: createMemberClauseIndex({
@@ -355,7 +361,7 @@ describe("mapSelectionToCheckSettings turning clauses into checks", () => {
     });
 
     const mapped = mapSelectionToCheckSettings({
-      clauseChecks,
+      versionOne: { clauseChecks },
       selection: {
         ...BASE_SELECTION,
         clauses: createMemberClauseIndex({
@@ -388,7 +394,7 @@ describe("mapSelectionToCheckSettings turning clauses into checks", () => {
     });
 
     const mapped = mapSelectionToCheckSettings({
-      clauseChecks,
+      versionOne: { clauseChecks },
       selection: {
         ...BASE_SELECTION,
         clauses: createMemberClauseIndex({
@@ -412,7 +418,7 @@ describe("mapSelectionToCheckSettings turning clauses into checks", () => {
     const clauseChecks: ClauseChecks = createClauseIndex({ entries: [] });
 
     const mapped = mapSelectionToCheckSettings({
-      clauseChecks,
+      versionOne: { clauseChecks },
       selection: {
         ...BASE_SELECTION,
         clauses: createMemberClauseIndex({
@@ -439,7 +445,7 @@ describe("mapSelectionToCheckSettings turning clauses into checks", () => {
     });
 
     const mapped = mapSelectionToCheckSettings({
-      clauseChecks,
+      versionOne: { clauseChecks },
       selection: {
         ...BASE_SELECTION,
         clauses: createMemberClauseIndex({
@@ -469,7 +475,7 @@ describe("mapSelectionToCheckSettings turning clauses into checks", () => {
     });
 
     const mapped = mapSelectionToCheckSettings({
-      clauseChecks,
+      versionOne: { clauseChecks },
       selection: {
         ...BASE_SELECTION,
         clauses: createMemberClauseIndex({
@@ -499,7 +505,7 @@ describe("mapSelectionToCheckSettings carrying ESLint config roots", () => {
     const clauseChecks: ClauseChecks = createClauseIndex({ entries: [] });
 
     const mapped = mapSelectionToCheckSettings({
-      clauseChecks,
+      versionOne: { clauseChecks },
       selection: { ...BASE_SELECTION, eslintConfigRoots: [aFolder.value] },
     });
 
@@ -509,7 +515,10 @@ describe("mapSelectionToCheckSettings carrying ESLint config roots", () => {
   it("writes an empty list when version 1 listed none", () => {
     const clauseChecks: ClauseChecks = createClauseIndex({ entries: [] });
 
-    const mapped = mapSelectionToCheckSettings({ clauseChecks, selection: BASE_SELECTION });
+    const mapped = mapSelectionToCheckSettings({
+      versionOne: { clauseChecks },
+      selection: BASE_SELECTION,
+    });
 
     expect(mapped).toEqual(okWith({ settings: { eslintConfigRoots: [] } }));
   });
@@ -529,7 +538,7 @@ describe("mapSelectionToCheckSettings turning clauseSettings into checkSettings"
     });
 
     const mapped = mapSelectionToCheckSettings({
-      clauseChecks,
+      versionOne: { clauseChecks },
       selection: {
         ...loopsRun,
         clauseSettings: createMemberClauseIndex({
@@ -562,7 +571,7 @@ describe("mapSelectionToCheckSettings turning clauseSettings into checkSettings"
     });
 
     const mapped = mapSelectionToCheckSettings({
-      clauseChecks,
+      versionOne: { clauseChecks },
       selection: {
         ...BASE_SELECTION,
         clauses: createMemberClauseIndex({
@@ -603,7 +612,7 @@ describe("mapSelectionToCheckSettings turning clauseSettings into checkSettings"
     });
 
     const mapped = mapSelectionToCheckSettings({
-      clauseChecks,
+      versionOne: { clauseChecks },
       selection: {
         ...loopsRun,
         clauseSettings: createMemberClauseIndex({
@@ -635,7 +644,7 @@ describe("mapSelectionToCheckSettings turning clauseSettings into checkSettings"
     });
 
     const mapped = mapSelectionToCheckSettings({
-      clauseChecks,
+      versionOne: { clauseChecks },
       selection: {
         ...loopsRun,
         clauseSettings: createMemberClauseIndex({
@@ -660,7 +669,7 @@ describe("mapSelectionToCheckSettings dropping what version 2 has no setting for
     const clauseChecks: ClauseChecks = createClauseIndex({ entries: [] });
 
     const mapped = mapSelectionToCheckSettings({
-      clauseChecks,
+      versionOne: { clauseChecks },
       selection: { ...BASE_SELECTION, fileExceptionWhyChains: "optional" },
     });
 
@@ -676,7 +685,10 @@ describe("mapSelectionToCheckSettings dropping what version 2 has no setting for
   it("drops nothing for the required why-chains, which lose nothing", () => {
     const clauseChecks: ClauseChecks = createClauseIndex({ entries: [] });
 
-    const mapped = mapSelectionToCheckSettings({ clauseChecks, selection: BASE_SELECTION });
+    const mapped = mapSelectionToCheckSettings({
+      versionOne: { clauseChecks },
+      selection: BASE_SELECTION,
+    });
 
     expect(mapped).toEqual(okWith({ settings: {} }));
   });

@@ -2,7 +2,7 @@ import { z } from "zod";
 
 import type { PathPort } from "../../src/application/ports/host/path-port.ts";
 import type { Result } from "../../src/domain/result.ts";
-import { argumentProblemText } from "../../src/infrastructure/command-line/arguments/argument-problem.ts";
+import { mapArgumentProblemToText } from "../../src/infrastructure/command-line/arguments/argument-problem.ts";
 import {
   BASE_REVISION_OPTION,
   REPO_OPTION,
@@ -103,7 +103,7 @@ const mapArgumentsToJoinedOptionRefusal = (request: {
   return joined === undefined
     ? undefined
     : createUsageRefusal({
-        detail: argumentProblemText({ problem: { kind: "option-joined", ...joined } }),
+        detail: mapArgumentProblemToText({ problem: { kind: "option-joined", ...joined } }),
       });
 };
 

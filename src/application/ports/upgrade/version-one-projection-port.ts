@@ -27,6 +27,11 @@ export type VersionOneProjectionFile = {
   readonly text: string;
 };
 
+export type VersionTwoImports = {
+  readonly text: string;
+  readonly droppedNamespaces: readonly string[];
+};
+
 export type VersionOneProjectionPort = {
   readonly inspect: (
     request: ProjectionRequest,
@@ -36,7 +41,7 @@ export type VersionOneProjectionPort = {
   ) => Promise<Result<readonly ProjectionWrite[], RunnerFailure>>;
   readonly mapImportsToVersionTwo: (
     request: VersionOneProjectionFile,
-  ) => Promise<Result<string, RunnerFailure>>;
+  ) => Promise<Result<VersionTwoImports, RunnerFailure>>;
 };
 
 export type VersionOneProjectionPlatform = {

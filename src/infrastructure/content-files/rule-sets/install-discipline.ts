@@ -19,7 +19,7 @@ import {
   installedPiecesFor,
   readInstalledNames,
 } from "./installed-pieces.ts";
-import { clauseCasesSchema, readVersionOneJson } from "./rule-set-reader.ts";
+import { clauseCasesSchema, readVersionOneJson } from "./rule-set-documents.ts";
 
 type InstallSource = {
   readonly fileText: FileTextPort;

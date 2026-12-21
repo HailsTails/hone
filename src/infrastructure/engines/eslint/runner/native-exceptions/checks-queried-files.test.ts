@@ -63,13 +63,6 @@ const UNTYPED_VALUE_ANSWER = {
   symptom: "untyped-value",
 } satisfies Omit<AnsweredFile, "file">;
 
-const ignoredOutcome = (request: {
-  readonly state: IgnoredState;
-}): Result<IgnoredState, RunnerFailure> => ({
-  outcome: "ok",
-  value: request.state,
-});
-
 const REPO = "/repo";
 
 const BROKEN_FIXTURE_FILE = "fixtures/bad/b.ts";
@@ -78,8 +71,6 @@ const BROKEN_CONFIG: ConfigFileSearch = {
   kind: "found",
   path: "/repo/fixtures/bad/eslint.config.mjs",
 };
-
-const ROOT_CONFIG: ConfigFileSearch = { kind: "found", path: "/repo/eslint.config.mjs" };
 
 const CONFIG_UNLOADABLE: Result<IgnoredState, RunnerFailure> = {
   outcome: "failed",
@@ -108,8 +99,8 @@ describe("queriedFiles", () => {
     const query: QueryInstance = {
       ignoredState: vi
         .fn<QueryInstance["ignoredState"]>()
-        .mockResolvedValueOnce(ignoredOutcome({ state: "ignored" }))
-        .mockResolvedValueOnce(ignoredOutcome({ state: "checked" })),
+        .mockResolvedValueOnce({ outcome: "ok", value: "ignored" })
+        .mockResolvedValueOnce({ outcome: "ok", value: "checked" }),
       ruleState: vi
         .fn<QueryInstance["ruleState"]>()
         .mockResolvedValueOnce({ outcome: "ok", value: ENFORCED }),
@@ -170,7 +161,7 @@ describe("queriedFiles", () => {
       configFileOf: vi
         .fn<QueryInstance["configFileOf"]>()
         .mockResolvedValueOnce(BROKEN_CONFIG)
-        .mockResolvedValueOnce(ROOT_CONFIG),
+        .mockResolvedValueOnce({ kind: "found", path: "/repo/eslint.config.mjs" }),
     };
     const location = createLocation({
       governingIgnoreOf: vi.fn<GoverningIgnores>().mockResolvedValue("ignored"),
@@ -465,16 +456,21 @@ describe("createProjectionEffect", () => {
 });
 
 describe("listProjectionMisses", () => {
-  it("names no miss when the projection is in effect", () => {
+  it("names no miss for an answered file outside the checked files", () => {
+    const a = createRepoPath(A);
     const b = createRepoPath(B);
+    assert(a.outcome === "ok");
     assert(b.outcome === "ok");
 
     const misses = listProjectionMisses({
       selected: [EXPLICIT_ANY],
       answeredByPlace: answeredByPlaceOf({
-        answered: [{ ...UNTYPED_VALUE_ANSWER, file: b.value }],
+        answered: [
+          { ...UNTYPED_VALUE_ANSWER, file: a.value },
+          { ...UNTYPED_VALUE_ANSWER, file: b.value },
+        ],
       }),
-      queried: { ignored: [], checked: [checkedWith({ file: b.value, state: OFF })] },
+      queried: { ignored: [a.value], checked: [checkedWith({ file: b.value, state: OFF })] },
       testFiles: DEFAULT_TEST_FILES,
     });
 

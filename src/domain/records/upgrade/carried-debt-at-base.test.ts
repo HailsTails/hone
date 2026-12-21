@@ -79,7 +79,7 @@ const createDebt = (request: {
   createCarriedDebtAtBase({
     recordsFolder: request.recordsFolder,
     carveOuts: request.carveOuts,
-    clauseChecks: request.clauseChecks,
+    versionOne: { clauseChecks: request.clauseChecks },
   });
 
 describe("createCarriedDebtAtBase writing the debt the base's file carve-outs would have been carried as", () => {
@@ -237,7 +237,7 @@ describe("createCarriedDebtAtBase writing the debt the base's file carve-outs wo
     const atBase = createCarriedDebtAtBase({
       recordsFolder,
       carveOuts: [{ ...LOOPS_READ, clause: loops, file: fileA }],
-      clauseChecks,
+      versionOne: { clauseChecks },
     });
 
     expect(atBase).toEqual({
@@ -273,7 +273,7 @@ describe("createCarriedDebtAtBase writing the debt the base's file carve-outs wo
     const atBase = createCarriedDebtAtBase({
       recordsFolder,
       carveOuts: [{ ...LOOPS_READ, file: fileA, clause: clause.value, entry }],
-      clauseChecks,
+      versionOne: { clauseChecks },
     });
 
     expect(atBase).toEqual({

@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+import { assert, describe, expect, it, vi } from "vitest";
 
 import type { BaseReads } from "../application/ports/base-reads.ts";
 import type { CommandRequest } from "../application/ports/command-request.ts";
@@ -30,9 +30,8 @@ import type {
 } from "../domain/language-layer/symptom-catalogue.ts";
 import type { RecordsReading } from "../domain/records/hone-records/hone-record.ts";
 import type { RunLoadFailure } from "../domain/report/run-load-failure.ts";
-import { repoPathOf } from "../domain/repository/repo-path-of.ts";
+import { createRepoPath } from "../domain/repository/repo-path.ts";
 import { TOOL_RULE_SET } from "../domain/rule-set/clause-address.ts";
-import type { ProjectedFile } from "../domain/runner/checks-run-report.ts";
 import { DEFAULT_CONVENTIONS } from "../domain/settings/conventions.ts";
 import { createPathPort } from "../infrastructure/node/path-port.ts";
 import { VERSION_TWO_PROJECT } from "./commands.ts";
@@ -308,11 +307,9 @@ const createReportCatalogue = (): SymptomCatalogue => ({
   namedBans: [{ outsideDependency: "lodash" }],
 });
 
-const FILE: ProjectedFile = {
-  kind: "write",
-  file: repoPathOf("hone.eslint.mjs"),
-  text: "export default [];\n",
-};
+const PROJECTED_FILE = "hone.eslint.mjs";
+
+const PROJECTED_TEXT = "export default [];\n";
 
 const SETTINGS: Omit<NamedSettingsReading, "content"> = {
   available: [],
@@ -461,6 +458,8 @@ const createProjectingStagesOver = (request: {
 
 describe("versionTwoProjectCommandOf", () => {
   it("writes each file the engines project into the repository, prints it as written, and exits 0", async () => {
+    const file = createRepoPath(PROJECTED_FILE);
+    assert(file.outcome === "ok");
     const catalogue = createReportCatalogue();
     const fileText = fileTextAbsent();
 
@@ -470,7 +469,10 @@ describe("versionTwoProjectCommandOf", () => {
       fileText,
       stagesOver: createProjectingStagesOver({
         catalogue,
-        projected: { outcome: "ok", value: [FILE] },
+        projected: {
+          outcome: "ok",
+          value: [{ kind: "write", file: file.value, text: PROJECTED_TEXT }],
+        },
       }),
     });
 
@@ -483,6 +485,8 @@ describe("versionTwoProjectCommandOf", () => {
   });
 
   it("removes a projection returned by the engine and reports the removal", async () => {
+    const removed = createRepoPath("hone.eslint.ts");
+    assert(removed.outcome === "ok");
     const catalogue = createReportCatalogue();
     const remove = vi
       .fn<FileRemovalPort["remove"]>()
@@ -497,7 +501,7 @@ describe("versionTwoProjectCommandOf", () => {
         catalogue,
         projected: {
           outcome: "ok",
-          value: [{ kind: "remove", file: repoPathOf("hone.eslint.ts") }],
+          value: [{ kind: "remove", file: removed.value }],
         },
       }),
     });
@@ -509,6 +513,8 @@ describe("versionTwoProjectCommandOf", () => {
   });
 
   it("prints a file already holding the projected text as unchanged, and writes nothing", async () => {
+    const file = createRepoPath(PROJECTED_FILE);
+    assert(file.outcome === "ok");
     const catalogue = createReportCatalogue();
     const fileText: FileTextPort = {
       exists: vi.fn<FileTextPort["exists"]>().mockReturnValue("present"),
@@ -524,7 +530,10 @@ describe("versionTwoProjectCommandOf", () => {
       fileText,
       stagesOver: createProjectingStagesOver({
         catalogue,
-        projected: { outcome: "ok", value: [FILE] },
+        projected: {
+          outcome: "ok",
+          value: [{ kind: "write", file: file.value, text: PROJECTED_TEXT }],
+        },
       }),
     });
 
@@ -537,6 +546,8 @@ describe("versionTwoProjectCommandOf", () => {
   });
 
   it("prints the file-unwritable line and exits 2 when a file cannot be written", async () => {
+    const file = createRepoPath(PROJECTED_FILE);
+    assert(file.outcome === "ok");
     const catalogue = createReportCatalogue();
     const fileText: FileTextPort = {
       ...fileTextAbsent(),
@@ -552,7 +563,10 @@ describe("versionTwoProjectCommandOf", () => {
       fileText,
       stagesOver: createProjectingStagesOver({
         catalogue,
-        projected: { outcome: "ok", value: [FILE] },
+        projected: {
+          outcome: "ok",
+          value: [{ kind: "write", file: file.value, text: PROJECTED_TEXT }],
+        },
       }),
     });
 

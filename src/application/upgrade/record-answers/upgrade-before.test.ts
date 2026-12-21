@@ -7,6 +7,7 @@ import type {
   SymptomCatalogue,
   UnboundRecordKind,
 } from "../../../domain/language-layer/symptom-catalogue.ts";
+import { createVersionOneContent } from "../../../domain/records/upgrade/version-one-clauses.ts";
 import type { LoadFailure } from "../../../domain/report/load-failure.ts";
 import type { AbsolutePath } from "../../../domain/repository/absolute-path-types.ts";
 import { createAbsoluteRoot } from "../../../domain/repository/absolute-path.ts";
@@ -173,7 +174,7 @@ const createUpgradeInputs = (request: {
   readonly projectionFile: RepoPath;
 }): Parameters<typeof createUpgradeBefore>[0] => ({
   selection: SELECTION,
-  catalogues: [],
+  versionOne: createVersionOneContent({ catalogues: [] }),
   check: {
     repoRoot: request.repoRoot,
     installRoot: request.installRoot,
@@ -242,21 +243,23 @@ const createEslintMeasuredBefore = (request: {
         members: [{ clause: request.loops, choice: { state: "run", mechanism: "eslint" } }],
       }),
     },
-    catalogues: [
-      {
-        ruleSet: TOOL_RULE_SET,
-        catalogue: CATALOGUE,
-        versionOneClauses: createMemberClauseIndex({
-          members: [
-            {
-              clause: request.loops,
-              sight: { kind: "one-symptom", symptom: LOOP.symptom },
-              checks: [LOOP],
-            },
-          ],
-        }),
-      },
-    ],
+    versionOne: createVersionOneContent({
+      catalogues: [
+        {
+          ruleSet: TOOL_RULE_SET,
+          catalogue: CATALOGUE,
+          versionOneClauses: createMemberClauseIndex({
+            members: [
+              {
+                clause: request.loops,
+                sight: { kind: "one-symptom", symptom: LOOP.symptom },
+                checks: [LOOP],
+              },
+            ],
+          }),
+        },
+      ],
+    }),
     sources: createSources({ catalogue: CATALOGUE }),
     readPiece: vi.fn().mockReturnValue({ outcome: "ok", value: createPiece(request.edition) }),
     projection: {
@@ -545,9 +548,10 @@ describe("createUpgradeBefore", () => {
       installRoot,
       projectionFile: projection.value,
     });
+    const versionTwoImports = { text: VERSION_TWO_TEXT, droppedNamespaces: ["hone-cd2"] };
     const mapImportsToVersionTwo = vi
       .fn<typeof input.projection.mapImportsToVersionTwo>()
-      .mockResolvedValue({ outcome: "ok", value: VERSION_TWO_TEXT });
+      .mockResolvedValue({ outcome: "ok", value: versionTwoImports });
     const before = createUpgradeBefore({
       ...input,
       projection: { inspect: vi.fn(), prepare: vi.fn(), mapImportsToVersionTwo },
@@ -559,7 +563,7 @@ describe("createUpgradeBefore", () => {
       text: VERSION_ONE_TEXT,
     });
 
-    expect(mapped).toEqual({ outcome: "ok", value: VERSION_TWO_TEXT });
+    expect(mapped).toEqual({ outcome: "ok", value: versionTwoImports });
     expect(mapImportsToVersionTwo).toHaveBeenCalledExactlyOnceWith({
       projection: {
         repoRoot,
@@ -605,8 +609,7 @@ describe("createUpgradeBefore", () => {
     });
     const failure = {
       kind: "tool-failed",
-      detail:
-        "the version 1 projection imports the hone-cd2 rules, but no selected check draws on them",
+      detail: "the folder of disciplines.eslint.mjs is not an absolute path",
     } as const;
     const before = createUpgradeBefore({
       ...input,

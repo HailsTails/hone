@@ -13,10 +13,10 @@ import type { SettingsSourcesOf } from "../application/ports/settings-sources.ts
 import { createBaseStage } from "../application/run/base-stages.ts";
 import type { VersionTwoStages } from "../application/run/version-two-run.ts";
 import { createFindingCounts } from "../domain/records/answering/finding-counts.ts";
-import { repoPathOf } from "../domain/repository/repo-path-of.ts";
 import type { RepoPath } from "../domain/repository/repo-path-types.ts";
 import { createRepoPath } from "../domain/repository/repo-path.ts";
 import type { EngineId } from "../domain/rule-set/identifier-types.ts";
+import { everyOk } from "../domain/settings/every-ok.ts";
 import { absolutePathSchema } from "../infrastructure/content-files/absolute-path.ts";
 import {
   createChecksRunnerPorts,
@@ -76,7 +76,14 @@ const NOT_RUNNING_NAMING_CONVENTION = `{
   }
 }`;
 
-const TRACKED = [repoPathOf("hone.config.json"), repoPathOf("src/greeting.ts")];
+const FIXTURE_PATHS = [
+  "hone.config.json",
+  "src/greeting.ts",
+  "hone-records",
+  "disciplines.json",
+  "discipline-exceptions.json",
+  "discipline-exceptions",
+] as const;
 
 const disk = createDefaultFileTextPort({});
 
@@ -103,15 +110,15 @@ const createFixtureSettings =
     }).settingsFile,
   });
 
-const git: GitPort = {
+const createGit = (tracked: readonly RepoPath[]): GitPort => ({
   trackedPaths: vi.fn<GitPort["trackedPaths"]>().mockReturnValue({
     outcome: "ok",
-    value: TRACKED,
+    value: tracked,
   }),
   changedSince: vi.fn<GitPort["changedSince"]>(),
   textInBase: vi.fn<GitPort["textInBase"]>(),
   renamedSince: vi.fn<GitPort["renamedSince"]>(),
-};
+});
 
 const eslintNotInstalled: PackageLocationPort = {
   installRoot: INSTALL_ROOT,
@@ -207,13 +214,21 @@ const createFixtureRunnerLoader = (eslint: ModuleLoad): RunnerModuleOf => {
   return async ({ mechanism }) => replies[mechanism];
 };
 
-const createFixturePorts = (settingsFile: RepoPath) =>
-  createToolPorts({
+const createFixturePorts = (paths: readonly RepoPath[]) => {
+  const [
+    settingsFile,
+    greeting,
+    recordsFolder,
+    versionOneSettingsFile,
+    exceptionsFile,
+    exceptionsFolder,
+  ] = paths;
+  return createToolPorts({
     settingsFile,
     path,
     fileText: disk,
     modules: createDefaultModuleLoaderPort({}),
-    git,
+    git: createGit([settingsFile, greeting]),
     gitTree: {
       pathsAt: vi.fn<GitTreePort["pathsAt"]>().mockReturnValue({ outcome: "ok", value: [] }),
     },
@@ -227,18 +242,20 @@ const createFixturePorts = (settingsFile: RepoPath) =>
     directoryRemoval: { removeEmpty: vi.fn<DirectoryRemovalPort["removeEmpty"]>() },
     entryKind: ABSENT_ENTRY_KIND,
     measurementExecution: { run: vi.fn<ExecutionPort<"passed-through", "opened">["run"]>() },
-    recordsFolder: repoPathOf("hone-records"),
-    versionOneSettingsFile: repoPathOf("disciplines.json"),
-    exceptionsFile: repoPathOf("discipline-exceptions.json"),
-    exceptionsFolder: repoPathOf("discipline-exceptions"),
+    recordsFolder,
+    versionOneSettingsFile,
+    exceptionsFile,
+    exceptionsFolder,
   });
+};
 
 const runCheck = (request: {
   readonly eslint: ModuleLoad;
   readonly settings: string;
-  readonly settingsFile: RepoPath;
+  readonly paths: readonly RepoPath[];
 }) => {
-  const fixturePorts = createFixturePorts(request.settingsFile);
+  const [settingsFile, greeting] = request.paths;
+  const fixturePorts = createFixturePorts(request.paths);
   const stages = fixturePorts.stagesOver({
     ports: {
       ...fixturePorts,
@@ -258,7 +275,7 @@ const runCheck = (request: {
       tree: vi.fn<VersionTwoStages["tree"]>().mockReturnValue({
         outcome: "ok",
         value: {
-          tree: { tracked: TRACKED, unchecked: [], declaredConfigRoots: [] },
+          tree: { tracked: [settingsFile, greeting], unchecked: [], declaredConfigRoots: [] },
           nestedRepositories: [],
           unmatchedExcludes: [],
           fixtureFiles: [],
@@ -307,13 +324,13 @@ describe("adopting named checks with an ESLint check adopted but not run, and no
   it("passes as a whole assessment with no ESLint peer resolvable, listing the check as not run", async () => {
     const projectionFiles = createEslintProjectionFiles();
     assert(projectionFiles.outcome === "ok");
-    const settingsFile = createRepoPath("hone.config.json");
-    assert(settingsFile.outcome === "ok");
+    const paths = everyOk({ entries: FIXTURE_PATHS, resolve: createRepoPath });
+    assert(paths.outcome === "ok");
 
     const checked = await runCheck({
       eslint: createEslintWithoutPeers({ projectionFiles: projectionFiles.value }),
       settings: NOT_RUNNING_NAMING_CONVENTION,
-      settingsFile: settingsFile.value,
+      paths: paths.value,
     });
 
     assert(checked.outcome === "ok");
@@ -326,13 +343,13 @@ describe("adopting named checks with an ESLint check adopted but not run, and no
   });
 
   it("never loads the ESLint mechanism's module", async () => {
-    const settingsFile = createRepoPath("hone.config.json");
-    assert(settingsFile.outcome === "ok");
+    const paths = everyOk({ entries: FIXTURE_PATHS, resolve: createRepoPath });
+    assert(paths.outcome === "ok");
 
     const checked = await runCheck({
       eslint: ESLINT_UNLOADABLE,
       settings: NOT_RUNNING_NAMING_CONVENTION,
-      settingsFile: settingsFile.value,
+      paths: paths.value,
     });
 
     assert(checked.outcome === "ok");
@@ -347,8 +364,8 @@ describe("adopting named checks with an ESLint check adopted but not run, and no
 
 describe("adopting named checks with an ESLint check not adopted, and no ESLint installed", () => {
   it("passes as a whole assessment with no ESLint peer, listing the check as not adopted", async () => {
-    const settingsFile = createRepoPath("hone.config.json");
-    assert(settingsFile.outcome === "ok");
+    const paths = everyOk({ entries: FIXTURE_PATHS, resolve: createRepoPath });
+    assert(paths.outcome === "ok");
 
     const checked = await runCheck({
       eslint: ESLINT_UNLOADABLE,
@@ -360,7 +377,7 @@ describe("adopting named checks with an ESLint check not adopted, and no ESLint 
     "name-off-its-casing#naming-convention": "not-adopted"
   }
 }`,
-      settingsFile: settingsFile.value,
+      paths: paths.value,
     });
 
     assert(checked.outcome === "ok");
@@ -377,8 +394,8 @@ describe("an ESLint check in named settings, and no ESLint installed", () => {
   it("fails when the ESLint check runs, because the ESLint mechanism needs its peers", async () => {
     const projectionFiles = createEslintProjectionFiles();
     assert(projectionFiles.outcome === "ok");
-    const settingsFile = createRepoPath("hone.config.json");
-    assert(settingsFile.outcome === "ok");
+    const paths = everyOk({ entries: FIXTURE_PATHS, resolve: createRepoPath });
+    assert(paths.outcome === "ok");
 
     const checked = await runCheck({
       eslint: createEslintWithoutPeers({ projectionFiles: projectionFiles.value }),
@@ -390,7 +407,7 @@ describe("an ESLint check in named settings, and no ESLint installed", () => {
     "name-off-its-casing#naming-convention": "eslint"
   }
 }`,
-      settingsFile: settingsFile.value,
+      paths: paths.value,
     });
 
     expect(checked).toEqual({
@@ -423,8 +440,8 @@ describe("an ESLint check in named settings, and no ESLint installed", () => {
   });
 
   it("lists an omitted sibling check as available without loading ESLint", async () => {
-    const settingsFile = createRepoPath("hone.config.json");
-    assert(settingsFile.outcome === "ok");
+    const paths = everyOk({ entries: FIXTURE_PATHS, resolve: createRepoPath });
+    assert(paths.outcome === "ok");
 
     const checked = await runCheck({
       eslint: ESLINT_UNLOADABLE,
@@ -436,7 +453,7 @@ describe("an ESLint check in named settings, and no ESLint installed", () => {
     "name-off-its-casing#filename-case": "not-adopted"
   }
 }`,
-      settingsFile: settingsFile.value,
+      paths: paths.value,
     });
 
     assert(checked.outcome === "ok");

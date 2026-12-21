@@ -3,7 +3,7 @@ import { z } from "zod";
 import type { Result } from "../../../src/domain/result.ts";
 import type { ToolIdentity } from "../../../src/domain/rule-set/tool-identity.ts";
 import type { PeerKind } from "../../../src/domain/runner/runner-failure.ts";
-import { parsedJson } from "../../../src/infrastructure/content-files/rule-sets/rule-set-reader.ts";
+import { parsedJson } from "../../../src/infrastructure/content-files/parsed-json.ts";
 
 export type ManifestFailure = { readonly kind: "manifest-invalid"; readonly detail: string };
 

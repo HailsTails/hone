@@ -127,7 +127,7 @@ describe("createChecks", () => {
 
     expect(checks).toEqual({
       outcome: "failed",
-      error: "no piece runs the clause of date-used-directly#clock-sources",
+      error: { kind: "checks-unrun", checks: ["date-used-directly#clock-sources"] },
     });
   });
 });

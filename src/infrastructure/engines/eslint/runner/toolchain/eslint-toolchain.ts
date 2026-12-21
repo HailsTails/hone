@@ -14,7 +14,6 @@ import {
   loadedPeer,
   type PeerToolchain,
 } from "../../../protocol/toolchain/toolchain-requirement.ts";
-import type { ReusedRulePort } from "../pieces/reused-rule-port.ts";
 import { eslintBoundaryFor } from "./eslint-boundary-load.ts";
 import {
   createEslintOn,
@@ -26,7 +25,6 @@ import type { EslintMajorBoundary } from "./eslint-major-boundary.ts";
 import { installedEslint } from "./installed-eslint.ts";
 import { installedReusedRuleModules } from "./installed-reused-rules.ts";
 import type { ReusedRuleModules } from "./reused-rule-sources.ts";
-import { createReusedRulePort } from "./reused-rules.ts";
 
 export type EslintToolchainModules = ReusedRuleModules & {
   readonly eslint: () => Promise<EslintModule>;
@@ -40,15 +38,6 @@ export const defaultEslintToolchainModules: EslintToolchainModules = {
   eslint: () => Promise.resolve(installedEslint),
   typescriptParser: () => Promise.resolve(installedTypescriptParser),
 };
-
-export const readInstalledReusedRules = (modules: ReusedRuleModules): Promise<ReusedRulePort> =>
-  Promise.all([modules.eslintRules(), modules.typescriptEslintPlugin()]).then(
-    ([eslintRules, typescriptEslintPlugin]) =>
-      createReusedRulePort({
-        eslint: { state: "read", rules: eslintRules.rules },
-        "typescript-eslint": { state: "read", rules: typescriptEslintPlugin.default.rules },
-      }),
-  );
 
 export const defaultEslintToolchainPeers = (options: {
   readonly installRoot: string;

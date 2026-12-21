@@ -7,8 +7,8 @@ import { absolutePathSchema } from "../../../../content-files/absolute-path.ts";
 import { createDefaultFileTextPort } from "../../../../node/file-system/file-text-port.ts";
 import { createDefaultModuleLoaderPort } from "../../../../node/modules/module-loader-port.ts";
 import { createDefaultPathPort, createPathPort } from "../../../../node/path-port.ts";
+import type { PieceRule } from "../pieces/reused-rule-port.ts";
 import type { ReusedRuleSourcesPort } from "../pieces/reused-rule-sources-port.ts";
-import { RULE_WITHOUT_SOURCE } from "../pieces/rule-without-source.ts";
 import type { PluginCheck } from "./check-rule-id.ts";
 import { createPluginAt, createPluginWith } from "./plugin-build.ts";
 
@@ -42,7 +42,7 @@ const UNLOADABLE_MODULES: ModuleLoaderPort = {
 };
 
 describe("createPluginAt", () => {
-  it("fails with the failure text when no piece of the install holds a check rule", async () => {
+  it("fails as ESLint's runner failing, naming the check, when no piece of the install holds its rule", async () => {
     const installRoot = createAbsoluteRoot("/install");
     assert(installRoot.outcome === "ok");
 
@@ -56,8 +56,15 @@ describe("createPluginAt", () => {
 
     expect(built).toEqual({
       outcome: "failed",
-      error:
-        "the check hone/test-switched-off#skipped-tests runs on ESLint, but no piece of this install holds its rule",
+      error: {
+        kind: "runner-failed",
+        mechanism: "eslint",
+        failure: {
+          kind: "tool-failed",
+          detail:
+            "the check hone/test-switched-off#skipped-tests runs on ESLint, but no piece of this install holds its rule",
+        },
+      },
     });
   });
 
@@ -78,11 +85,15 @@ describe("createPluginAt", () => {
       modules: createDefaultModuleLoaderPort({}),
     });
 
-    expect(built).toMatchObject({
+    expect(built).toEqual({
       outcome: "ok",
       value: {
+        meta: { name: "@hailstails/hone/eslint-plugin", version: "0.0.0-local" },
         rules: {
-          "claimed-type#non-null-assertions": { create: expect.any(Function) },
+          "claimed-type#non-null-assertions": {
+            meta: expect.anything(),
+            create: expect.any(Function),
+          },
         },
       },
     });
@@ -92,9 +103,13 @@ describe("createPluginAt", () => {
 describe("createPluginWith", () => {
   it("reads every reused source and builds the reusing check's rule from it", async () => {
     const installRoot = absolutePathSchema.parse(`${import.meta.dirname}/../../../../../..`);
+    const reused: PieceRule = {
+      meta: { type: "suggestion", schema: false, docs: { description: "reused" } },
+      create: () => ({}),
+    };
     const read = vi.fn<ReusedRuleSourcesPort["read"]>().mockResolvedValue({
       outcome: "ok",
-      value: { read: () => ({ outcome: "ok", value: RULE_WITHOUT_SOURCE }) },
+      value: { read: () => ({ outcome: "ok", value: reused }) },
     });
 
     const built = await createPluginWith({
@@ -121,7 +136,10 @@ describe("createPluginWith", () => {
         value: {
           meta: { name: "@hailstails/hone/eslint-plugin", version: "0.0.0-local" },
           rules: {
-            "untyped-value#explicit-any": expect.objectContaining({ create: expect.any(Function) }),
+            "untyped-value#explicit-any": {
+              meta: { type: "suggestion", schema: false, docs: { description: "reused" } },
+              create: expect.any(Function),
+            },
           },
         },
       },
@@ -131,6 +149,10 @@ describe("createPluginWith", () => {
 
   it("reads only ESLint's core rules, and still builds every rule, when the typescript-eslint plugin is not installed", async () => {
     const installRoot = absolutePathSchema.parse(`${import.meta.dirname}/../../../../../..`);
+    const reused: PieceRule = {
+      meta: { type: "suggestion", schema: false, docs: { description: "reused" } },
+      create: () => ({}),
+    };
     const read = vi
       .fn<ReusedRuleSourcesPort["read"]>()
       .mockResolvedValueOnce({
@@ -149,7 +171,7 @@ describe("createPluginWith", () => {
       })
       .mockResolvedValueOnce({
         outcome: "ok",
-        value: { read: () => ({ outcome: "ok", value: RULE_WITHOUT_SOURCE }) },
+        value: { read: () => ({ outcome: "ok", value: reused }) },
       });
 
     const built = await createPluginWith({
@@ -173,9 +195,10 @@ describe("createPluginWith", () => {
         value: {
           meta: { name: "@hailstails/hone/eslint-plugin", version: "0.0.0-local" },
           rules: {
-            "untyped-value#explicit-any": expect.objectContaining({
+            "untyped-value#explicit-any": {
+              meta: { type: "suggestion", schema: false, docs: { description: "reused" } },
               create: expect.any(Function),
-            }),
+            },
           },
         },
       },
@@ -183,7 +206,61 @@ describe("createPluginWith", () => {
     });
   });
 
-  it("fails naming the version found when the installed typescript-eslint plugin is unsupported", async () => {
+  it("builds a rule that reports nothing for a check reusing typescript-eslint when that plugin is not installed", async () => {
+    const installRoot = absolutePathSchema.parse(`${import.meta.dirname}/../../../../../..`);
+    const read = vi
+      .fn<ReusedRuleSourcesPort["read"]>()
+      .mockResolvedValueOnce({
+        outcome: "failed",
+        error: {
+          kind: "toolchain-unavailable",
+          peers: [
+            {
+              packageName: "@typescript-eslint/eslint-plugin",
+              peer: "optional",
+              supported: "^8.73.0",
+              found: "not installed",
+            },
+          ],
+        },
+      })
+      .mockResolvedValueOnce({
+        outcome: "ok",
+        value: {
+          read: (request) => ({ outcome: "failed", error: { kind: "source-unread", ...request } }),
+        },
+      });
+
+    const built = await createPluginWith({
+      checks: [
+        {
+          name: "explicit-any",
+          symptom: { name: "untyped-value", title: "Untyped value", ruleSet: "hone" },
+          engines: [{ name: "eslint" }],
+        },
+      ],
+      installRoot,
+      fileText: createDefaultFileTextPort({}),
+      path: createDefaultPathPort({}),
+      modules: createDefaultModuleLoaderPort({}),
+      reusedRuleSources: { readPeers: vi.fn<ReusedRuleSourcesPort["readPeers"]>(), read },
+    });
+
+    expect(built).toEqual({
+      outcome: "ok",
+      value: {
+        meta: { name: "@hailstails/hone/eslint-plugin", version: "0.0.0-local" },
+        rules: {
+          "untyped-value#explicit-any": {
+            meta: { type: "problem", schema: false, messages: undefined },
+            create: expect.any(Function),
+          },
+        },
+      },
+    });
+  });
+
+  it("fails as ESLint's runner failing with the unsupported typescript-eslint plugin's version", async () => {
     const installRoot = absolutePathSchema.parse(`${import.meta.dirname}/../../../../../..`);
     const read = vi.fn<ReusedRuleSourcesPort["read"]>().mockResolvedValue({
       outcome: "failed",
@@ -212,14 +289,27 @@ describe("createPluginWith", () => {
     expect({ built, asked: read.mock.calls }).toEqual({
       built: {
         outcome: "failed",
-        error:
-          "the reused ESLint rules cannot be read: @typescript-eslint/eslint-plugin found 7.18.0, supported ^8.73.0",
+        error: {
+          kind: "runner-failed",
+          mechanism: "eslint",
+          failure: {
+            kind: "toolchain-unavailable",
+            peers: [
+              {
+                packageName: "@typescript-eslint/eslint-plugin",
+                peer: "optional",
+                supported: "^8.73.0",
+                found: "7.18.0",
+              },
+            ],
+          },
+        },
       },
       asked: [[{ sources: ["eslint", "typescript-eslint"] }]],
     });
   });
 
-  it("fails naming where the typescript-eslint plugin resolves from when it is shadowed inside the install", async () => {
+  it("fails as ESLint's runner failing with where the shadowed typescript-eslint plugin resolves from", async () => {
     const installRoot = absolutePathSchema.parse(`${import.meta.dirname}/../../../../../..`);
     const read = vi.fn<ReusedRuleSourcesPort["read"]>().mockResolvedValue({
       outcome: "failed",
@@ -243,14 +333,23 @@ describe("createPluginWith", () => {
     expect({ built, asked: read.mock.calls }).toEqual({
       built: {
         outcome: "failed",
-        error:
-          "the reused ESLint rules cannot be read: @typescript-eslint/eslint-plugin resolves from /repo/tools/hone/node_modules/@typescript-eslint/eslint-plugin/dist/index.js, inside /repo/tools/hone",
+        error: {
+          kind: "runner-failed",
+          mechanism: "eslint",
+          failure: {
+            kind: "toolchain-shadowed",
+            packageName: "@typescript-eslint/eslint-plugin",
+            location:
+              "/repo/tools/hone/node_modules/@typescript-eslint/eslint-plugin/dist/index.js",
+            installRoot: "/repo/tools/hone",
+          },
+        },
       },
       asked: [[{ sources: ["eslint", "typescript-eslint"] }]],
     });
   });
 
-  it("fails with the failure text when even ESLint's core rules cannot be read", async () => {
+  it("fails as ESLint's runner failing when even ESLint's core rules cannot be read", async () => {
     const installRoot = createAbsoluteRoot("/install");
     assert(installRoot.outcome === "ok");
     const read = vi.fn<ReusedRuleSourcesPort["read"]>().mockResolvedValue({
@@ -272,12 +371,15 @@ describe("createPluginWith", () => {
 
     expect(built).toEqual({
       outcome: "failed",
-      error:
-        "the reused ESLint rules cannot be read: tool-failed: the core rules module is malformed",
+      error: {
+        kind: "runner-failed",
+        mechanism: "eslint",
+        failure: { kind: "tool-failed", detail: "the core rules module is malformed" },
+      },
     });
   });
 
-  it("names each piece when the reused rules report pieces on old walker contract names", async () => {
+  it("fails as ESLint's runner failing with each piece the reused rules report on old walker contract names", async () => {
     const installRoot = createAbsoluteRoot("/install");
     assert(installRoot.outcome === "ok");
     const read = vi.fn<ReusedRuleSourcesPort["read"]>().mockResolvedValue({
@@ -304,7 +406,19 @@ describe("createPluginWith", () => {
 
     expect(built).toEqual({
       outcome: "failed",
-      error: "the reused ESLint rules cannot be read: pieces-on-old-names: /repo/rules/cast",
+      error: {
+        kind: "runner-failed",
+        mechanism: "eslint",
+        failure: {
+          kind: "pieces-on-old-names",
+          pieces: [
+            {
+              pieceRoot: "/repo/rules/cast",
+              renamed: [{ old: "prepare", current: "createCheck" }],
+            },
+          ],
+        },
+      },
     });
   });
 });

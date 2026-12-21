@@ -95,4 +95,29 @@ describe("createEslintPlugin", () => {
     expect(built).toEqual({ outcome: "ok", value: plugin });
     expect(request.buildPlugin).toHaveBeenCalledOnce();
   });
+
+  it("words the plugin's build failure as the load failure line the run prints", async () => {
+    const request = {
+      moduleUrl: new URL("../eslint-plugin.ts", import.meta.url).href,
+      path: createDefaultPathPort({}),
+      fileText: createDefaultFileTextPort({}),
+      directory: createDefaultDirectoryPort({}),
+      modules: createDefaultModuleLoaderPort({}),
+      buildPlugin: vi.fn<BuildPlugin<string>>().mockResolvedValue({
+        outcome: "failed",
+        error: {
+          kind: "runner-failed",
+          mechanism: "eslint",
+          failure: { kind: "tool-failed", detail: "the core rules module is malformed" },
+        },
+      }),
+    };
+
+    const built = await createEslintPlugin(request);
+
+    expect(built).toEqual({
+      outcome: "failed",
+      error: "load failure: runner-failed eslint tool-failed the core rules module is malformed\n",
+    });
+  });
 });

@@ -8,18 +8,8 @@
     },
     {
       "answers": "test-steps-run-together#test-body",
-      "file": "delivery/install-proof/run-install-proof.test.ts",
-      "findings": 16
-    },
-    {
-      "answers": "test-steps-run-together#test-body",
       "file": "delivery/packaging/building/package-plan.test.ts",
       "findings": 3
-    },
-    {
-      "answers": "test-steps-run-together#test-body",
-      "file": "delivery/packaging/building/published-package.test.ts",
-      "findings": 4
     },
     {
       "answers": "test-steps-run-together#test-body",
@@ -83,11 +73,6 @@
     },
     {
       "answers": "test-steps-run-together#test-body",
-      "file": "src/infrastructure/engines/eslint/runner/toolchain/eslint-toolchain.test.ts",
-      "findings": 4
-    },
-    {
-      "answers": "test-steps-run-together#test-body",
       "file": "src/infrastructure/engines/named-piece.test.ts",
       "findings": 4
     },
@@ -105,11 +90,6 @@
       "answers": "test-steps-run-together#test-body",
       "file": "src/infrastructure/engines/oxlint/runner/toolchain/oxlint-port.test.ts",
       "findings": 1
-    },
-    {
-      "answers": "test-steps-run-together#test-body",
-      "file": "src/infrastructure/engines/protocol/checks/checks-runner-module-schema.test.ts",
-      "findings": 2
     },
     {
       "answers": "test-steps-run-together#test-body",
@@ -160,11 +140,6 @@
       "answers": "test-steps-run-together#test-body",
       "file": "src/infrastructure/engines/walker/runner/pieces/cast-shape.test.ts",
       "findings": 1
-    },
-    {
-      "answers": "test-steps-run-together#test-body",
-      "file": "src/infrastructure/engines/walker/runner/pieces/dependency-files.test.ts",
-      "findings": 6
     },
     {
       "answers": "test-steps-run-together#test-body",

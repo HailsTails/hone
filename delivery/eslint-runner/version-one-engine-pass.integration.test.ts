@@ -14,7 +14,10 @@ import type {
   Symptom,
   SymptomAddress,
 } from "../../src/domain/language-layer/symptom-catalogue.ts";
-import type { UpgradeCatalogue } from "../../src/domain/records/upgrade/version-one-clauses.ts";
+import {
+  createVersionOneContent,
+  type UpgradeCatalogue,
+} from "../../src/domain/records/upgrade/version-one-clauses.ts";
 import type { RepoPath } from "../../src/domain/repository/repo-path-types.ts";
 import { createRepoPath, type RepoPathRefused } from "../../src/domain/repository/repo-path.ts";
 import type { ClauseAddress } from "../../src/domain/rule-set/clause-address-types.ts";
@@ -27,7 +30,6 @@ import { everyOk } from "../../src/domain/settings/every-ok.ts";
 import type { ConsumerSelectionFile } from "../../src/domain/settings/selection/selection-file.ts";
 import { absolutePathSchema } from "../../src/infrastructure/content-files/absolute-path.ts";
 import { exceptionEntryParser } from "../../src/infrastructure/discipline-exceptions-folder/exception-records.ts";
-import { DEFAULT_ASSESSMENT } from "../../src/infrastructure/disciplines-file/assessment.ts";
 import {
   defaultEslintToolchainPeers,
   loadEslintToolchain,
@@ -45,6 +47,7 @@ import { createDefaultModuleLoaderPort } from "../../src/infrastructure/node/mod
 import { createDefaultPathPort } from "../../src/infrastructure/node/path-port.ts";
 import { loadFailureDetail } from "../../src/infrastructure/printed-report/load-failures/load-failure-text.ts";
 import { createVersionOneEslintMeasurement } from "../../src/infrastructure/upgrade/eslint-measurement/version-one-eslint-measurement.ts";
+import { DEFAULT_ASSESSMENT } from "../../src/infrastructure/upgrade/version-one-settings/assessment.ts";
 import { createDefaultScratchFilesPort } from "../install-proof/install-proof-ports.ts";
 
 const path = createDefaultPathPort({});
@@ -232,7 +235,7 @@ const createPassFixtures = (request: {
     engine: RUNNER_ENGINES.namedEngine,
     readPiece: createCheckPieceSource(REPO_PLATFORM),
     selection: catalogueFixtures.selection,
-    catalogues: catalogueFixtures.catalogues,
+    versionOne: createVersionOneContent({ catalogues: catalogueFixtures.catalogues }),
     loadFailureDetail,
     measureVersionOne: createVersionOneEslintMeasurement({
       loadNamedConfigurationRun: createNamedConfigurationRunLoader({
@@ -387,7 +390,7 @@ describe("the version 1 engine pass over a real ESLint run of a repository that 
 
     const oracle = createAnsweringOracle({
       enginePass: before.enginePass,
-      catalogues: fixtures.catalogues,
+      versionOne: fixtures.upgradeInput.versionOne,
     });
     const answer = await oracle.answer({ records: [fixtures.carveOut] });
 

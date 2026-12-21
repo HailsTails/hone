@@ -8,6 +8,7 @@ import type { CheckBinding } from "../../../../../domain/runner/check-binding.ts
 import type { Remedy } from "../../../../../domain/runner/runner-result-types.ts";
 import { everyOk } from "../../../../../domain/settings/every-ok.ts";
 import { observeWalkerFile } from "../../runner/observe-walker-file.ts";
+import type { ReadModuleOrigin } from "../../runner/own-modules.ts";
 import { sourceValueLookupOf } from "../../runner/pieces/source-bindings.ts";
 import { textsDisk } from "../../runner/pieces/walker-disk.ts";
 import type { WalkerFile, WalkerRepository } from "../../runner/pieces/walker-piece.ts";
@@ -16,7 +17,6 @@ import {
   loadParsePort,
   typeScriptPeersNamed,
 } from "../../runner/toolchain/typescript-toolchain.ts";
-import type { ReadModuleOrigin } from "./own-modules.ts";
 import { check, TEST_BODY_FORMS, TEST_BODY_REMEDIES, testBodyFormOf } from "./test-body-logic.ts";
 
 const FILE = "src/form.test.ts";

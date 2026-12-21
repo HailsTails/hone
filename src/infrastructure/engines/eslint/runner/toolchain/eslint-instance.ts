@@ -31,7 +31,7 @@ export const reservedNamespace = TOOL_IDENTITY.reservedEslintNamespace;
 
 const INLINE_CONFIG_RULE = "inline-config";
 
-const WHOLE_FILE_LISTENER = "Program";
+export const WHOLE_FILE_LISTENER = "Program";
 
 export const INLINE_CONFIG_RULE_ID = `${reservedNamespace}/${INLINE_CONFIG_RULE}`;
 

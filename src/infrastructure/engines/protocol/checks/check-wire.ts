@@ -2,9 +2,14 @@ import { z } from "zod";
 
 import { isCheckAddressText } from "../../../../domain/language-layer/check-address-text.ts";
 import { SPECIFICS } from "../../../../domain/language-layer/specifics.ts";
+import {
+  CHECK_INLINE_REACHES,
+  DIRECTIVE_EXTENTS,
+} from "../../../../domain/runner/check-observations.ts";
+import { UNREADABLE_SCRIPT_FORMS } from "../../../../domain/runner/runner-result-types.ts";
 import { CONVENTION_KEYS } from "../../../../domain/settings/conventions.ts";
 import { editionSchema } from "../../../content-files/edition.ts";
-import { anchorKindSchema } from "../../../content-files/rule-sets/rule-set-reader.ts";
+import { anchorKindSchema } from "../../../content-files/rule-sets/rule-set-documents.ts";
 import { engineIdSchema, ruleSetIdentitySchema } from "../../../hone-config-file/identifiers.ts";
 import { repoPathSchema } from "../../../hone-records-folder/repo-path.ts";
 import { checkScopeSchema } from "../../named-piece.ts";
@@ -71,7 +76,7 @@ const scriptOptionCauseSchema = z.discriminatedUnion("kind", [
   z.strictObject({
     kind: z.literal("unreadable-form"),
     command: z.string(),
-    form: z.enum(["here-document", "command-substitution"]),
+    form: z.enum(UNREADABLE_SCRIPT_FORMS),
   }),
 ]);
 
@@ -93,8 +98,8 @@ const createCheckExceptionSchema = <Shape extends z.ZodRawShape>(identity: Shape
         ...measurement,
         ...identity,
         ...inline,
-        reach: z.enum(["one-check", "every-selected-check"]),
-        extent: z.enum(["lines", "to-end-of-file"]).default("to-end-of-file"),
+        reach: z.enum(CHECK_INLINE_REACHES),
+        extent: z.enum(DIRECTIVE_EXTENTS).default("to-end-of-file"),
       }),
       z.strictObject({
         kind: z.literal("inline-rule-config"),

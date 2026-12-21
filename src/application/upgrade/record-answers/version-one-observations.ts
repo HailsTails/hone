@@ -4,13 +4,9 @@ import {
   type CheckAddressText,
   mapCheckToAddressText,
 } from "../../../domain/language-layer/check-address-text.ts";
-import { createRuleContent } from "../../../domain/language-layer/rule-content.ts";
 import type { ExceptionRecord } from "../../../domain/records/discipline-exceptions/exception-record.ts";
-import {
-  createClauseChecks,
-  mapClauseToChecks,
-} from "../../../domain/records/upgrade/clause-checks.ts";
-import type { UpgradeCatalogue } from "../../../domain/records/upgrade/version-one-clauses.ts";
+import { mapClauseToChecks } from "../../../domain/records/upgrade/clause-checks.ts";
+import type { VersionOneContent } from "../../../domain/records/upgrade/version-one-clauses.ts";
 import type { Result } from "../../../domain/result.ts";
 import type { ClauseAddress } from "../../../domain/rule-set/clause-address-types.ts";
 import {
@@ -83,12 +79,9 @@ const mapNamesToEngines = (request: {
 
 export const createVersionOneNames = (request: {
   readonly selected: readonly SelectedClause[];
-  readonly catalogues: readonly UpgradeCatalogue[];
+  readonly versionOne: Pick<VersionOneContent, "clauseChecks">;
 }): Result<VersionOneNames, EnginePassFailure> => {
-  const clauseChecks = createClauseChecks({
-    versionOneClauses: request.catalogues.map(({ versionOneClauses }) => versionOneClauses),
-    content: createRuleContent({ catalogues: request.catalogues }),
-  });
+  const { clauseChecks } = request.versionOne;
   const clauses = request.selected.map(({ address, mechanism }): NamedClause => ({
     address,
     named: mapClauseToChecks({ clauseChecks, clause: address }).map((check) => ({

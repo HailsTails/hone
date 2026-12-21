@@ -18,7 +18,6 @@ import type { RepoPath } from "../../../domain/repository/repo-path-types.ts";
 import { isRepoPath } from "../../../domain/repository/repo-path.ts";
 import type { Result } from "../../../domain/result.ts";
 import { readClauseEntries } from "../../../domain/rule-set/clause-address.ts";
-import { versionOneEngineNameOf } from "../../../domain/rule-set/engine-id.ts";
 import type {
   DisciplineId,
   EngineId,
@@ -31,16 +30,17 @@ import type {
   ConsumerSelectionFile,
   RuleSetLocation,
 } from "../../../domain/settings/selection/selection-file.ts";
+import { readBoundCatalogue } from "../../content-files/symptom-catalogues/bound-catalogue.ts";
+import { versionOneRuleFilesOf } from "../../content-files/symptom-catalogues/read-symptom-catalogue.ts";
+import { disciplineIdSchema } from "../../hone-config-file/identifiers.ts";
+import { ruleSetRootOf } from "../../hone-config-file/rule-set-root.ts";
+import { versionOneEngineNameOf } from "../version-one-rule-sets/version-one-engine-id.ts";
 import {
   pieceFilePath,
   readPieceFile,
   readSummarisedDisciplineFile,
   type SummarisedDiscipline,
-} from "../../content-files/rule-sets/rule-set-reader.ts";
-import { readBoundCatalogue } from "../../content-files/symptom-catalogues/bound-catalogue.ts";
-import { versionOneRuleFilesOf } from "../../content-files/symptom-catalogues/read-symptom-catalogue.ts";
-import { disciplineIdSchema } from "../../hone-config-file/identifiers.ts";
-import { ruleSetRootOf } from "../../hone-config-file/rule-set-root.ts";
+} from "../version-one-rule-sets/version-one-rule-set-reader.ts";
 import { mapClauseToNamesKey } from "./clause-names-key.ts";
 import { readVersionTwoNames, VERSION_TWO_NAMES_FILE } from "./version-two-names.ts";
 

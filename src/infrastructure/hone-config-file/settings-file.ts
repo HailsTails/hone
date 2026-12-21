@@ -10,6 +10,7 @@ import { NAMED_FOLDER_KINDS } from "../../domain/records/hone-records/named-fold
 import type { Result } from "../../domain/result.ts";
 import { TOOL_RULE_SET } from "../../domain/rule-set/clause-address.ts";
 import { NOT_ADOPTED, NOT_RUN } from "../../domain/rule-set/identifiers.ts";
+import { TOOL_IDENTITY } from "../../domain/rule-set/tool-identity.ts";
 import type { ClauseSettingValues } from "../../domain/runner/runner-module-types.ts";
 import {
   type ForfeitureAssessment,
@@ -66,8 +67,7 @@ const DEFAULT_CHECK_EDITIONS: CheckEditions = "pinned";
 
 const JSON_INDENT = 2;
 
-const retiredKeySchema = (request: { readonly refusal: string }) =>
-  z.never({ error: request.refusal }).optional();
+const EARLIER_VERSION_NOTE = `${TOOL_IDENTITY.command} upgrade rewrites a settings file from an earlier version`;
 
 const ruleSetLocationSchema = z.union([
   z
@@ -119,55 +119,47 @@ const folderListSchema = (request: { readonly refusal: string }) =>
     )
     .default([]);
 
-const settingsFileWireSchema = z.strictObject({
-  version: z.literal(SETTINGS_FILE_VERSION),
-  exclude: folderListSchema({ refusal: "an exclude entry is a repository path, not a glob" }),
-  ruleSets: z
-    .record(ruleSetNameSchema, z.string())
-    .transform((ruleSets) => Object.entries(ruleSets))
-    .pipe(z.array(z.tuple([ruleSetNameSchema, ruleSetLocationSchema]))),
-  checks: z
-    .record(z.string(), z.string())
-    .transform((checks) => Object.entries(checks))
-    .pipe(z.array(z.tuple([listedAddressSchema, checkStateSchema]))),
-  checkSettings: z
-    .record(z.string(), settingValuesSchema)
-    .transform((settings) => Object.entries(settings))
-    .pipe(z.array(z.tuple([listedAddressSchema, z.record(z.string(), z.json())])))
-    .default([]),
-  forfeiture: forfeitureAssessmentSchema.default(DEFAULT_FORFEITURE),
-  forfeitureOverrides: z
-    .partialRecord(z.enum(OVERRIDE_FORFEITURES), z.array(listedAddressSchema))
-    .default({}),
-  reportOutput: versionTwoReportOutputSchema.default(DEFAULT_REPORT_OUTPUT),
-  checkEditions: checkEditionsSchema.default(DEFAULT_CHECK_EDITIONS),
-  eslintConfigLookup: eslintConfigLookupSchema.optional(),
-  eslintConfigRoots: folderListSchema({
-    refusal: "an eslintConfigRoots entry is a repository folder, not a glob",
-  }),
-  eslintProjectionKind: z.enum(PROJECTION_KINDS).default(DEFAULT_PROJECTION_KIND),
-  target: z.string().min(1).optional(),
-  generated: z.unknown().optional(),
-  layers: z.unknown().optional(),
-  testFiles: z.unknown().optional(),
-  fixtures: z.unknown().optional(),
-  clauses: retiredKeySchema({
-    refusal: 'renamed: "clauses" is "checks" in version 2, addressed <symptom>#<check>',
-  }),
-  clauseSettings: retiredKeySchema({
-    refusal:
-      'renamed: "clauseSettings" is "checkSettings" in version 2, addressed <symptom>#<check>',
-  }),
-  assessment: retiredKeySchema({
-    refusal: 'renamed: "assessment" is "forfeiture" in version 2, at the top level',
-  }),
-  conventions: retiredKeySchema({
-    refusal: 'renamed: "conventions" is gone in version 2; its "generated" is a top-level key',
-  }),
-  fileExceptionWhyChains: retiredKeySchema({
-    refusal: 'removed: "fileExceptionWhyChains"; every record shows its why-chain in version 2',
-  }),
-});
+const settingsFileWireSchema = z.strictObject(
+  {
+    version: z.literal(SETTINGS_FILE_VERSION),
+    exclude: folderListSchema({ refusal: "an exclude entry is a repository path, not a glob" }),
+    ruleSets: z
+      .record(ruleSetNameSchema, z.string())
+      .transform((ruleSets) => Object.entries(ruleSets))
+      .pipe(z.array(z.tuple([ruleSetNameSchema, ruleSetLocationSchema]))),
+    checks: z
+      .record(z.string(), z.string())
+      .transform((checks) => Object.entries(checks))
+      .pipe(z.array(z.tuple([listedAddressSchema, checkStateSchema]))),
+    checkSettings: z
+      .record(z.string(), settingValuesSchema)
+      .transform((settings) => Object.entries(settings))
+      .pipe(z.array(z.tuple([listedAddressSchema, z.record(z.string(), z.json())])))
+      .default([]),
+    forfeiture: forfeitureAssessmentSchema.default(DEFAULT_FORFEITURE),
+    forfeitureOverrides: z
+      .partialRecord(z.enum(OVERRIDE_FORFEITURES), z.array(listedAddressSchema))
+      .default({}),
+    reportOutput: versionTwoReportOutputSchema.default(DEFAULT_REPORT_OUTPUT),
+    checkEditions: checkEditionsSchema.default(DEFAULT_CHECK_EDITIONS),
+    eslintConfigLookup: eslintConfigLookupSchema.optional(),
+    eslintConfigRoots: folderListSchema({
+      refusal: "an eslintConfigRoots entry is a repository folder, not a glob",
+    }),
+    eslintProjectionKind: z.enum(PROJECTION_KINDS).default(DEFAULT_PROJECTION_KIND),
+    target: z.string().min(1).optional(),
+    generated: z.unknown().optional(),
+    layers: z.unknown().optional(),
+    testFiles: z.unknown().optional(),
+    fixtures: z.unknown().optional(),
+  },
+  {
+    error: (issue) =>
+      issue.code === "unrecognized_keys"
+        ? `not a settings key: ${issue.keys.map((key) => JSON.stringify(key)).join(", ")}; ${EARLIER_VERSION_NOTE}`
+        : undefined,
+  },
+);
 
 type SettingsFileWire = z.infer<typeof settingsFileWireSchema>;
 

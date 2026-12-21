@@ -1,6 +1,9 @@
 import { describe, expect, it } from "vitest";
 
-import type { CaseVerdict } from "../../../../domain/runner/runner-result-types.ts";
+import {
+  type CaseVerdict,
+  PROJECTION_WRITE_EFFECTS,
+} from "../../../../domain/runner/runner-result-types.ts";
 import {
   caseVerdictSchema,
   projectionWriteSchema,
@@ -37,16 +40,15 @@ describe("caseVerdictSchema", () => {
 });
 
 describe("projectionWriteSchema", () => {
-  it.each(["written", "unchanged"])("accepts a %s write", (effect) => {
-    const parsed = projectionWriteSchema.safeParse({ path: "eslint.config.js", effect });
+  it.each(PROJECTION_WRITE_EFFECTS)("accepts a %s write", (effect) => {
+    const projectionWrite = { path: "eslint.config.js", effect };
 
-    expect(parsed).toEqual({
-      success: true,
-      data: { path: "eslint.config.js", effect },
-    });
+    const parsed = projectionWriteSchema.safeParse(projectionWrite);
+
+    expect(parsed).toEqual({ success: true, data: projectionWrite });
   });
 
-  it("refuses an effect outside written and unchanged", () => {
+  it("refuses an effect outside the projection write effects", () => {
     const parsed = projectionWriteSchema.safeParse({
       path: "eslint.config.js",
       effect: "deleted",

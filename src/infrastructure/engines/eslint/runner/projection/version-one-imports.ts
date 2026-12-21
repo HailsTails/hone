@@ -1,6 +1,5 @@
-import type { Result } from "../../../../../domain/result.ts";
+import type { VersionTwoImports } from "../../../../../application/ports/upgrade/version-one-projection-port.ts";
 import { TOOL_IDENTITY } from "../../../../../domain/rule-set/tool-identity.ts";
-import type { RunnerFailure } from "../../../../../domain/runner/runner-failure.ts";
 import type { NamespaceSources } from "../pieces/namespace-sources.ts";
 import { createNamespacePluginText } from "./namespace-plugin-text.ts";
 
@@ -50,30 +49,20 @@ export const findVersionOneImports = (request: {
 
 const createVersionTwoStatements = (request: {
   readonly found: VersionOneImport;
-  readonly namespaces: readonly NamespaceSources<string>[];
+  readonly sources: NamespaceSources<string> | undefined;
   readonly namespacePluginSpecifier: string;
-}): Result<string, RunnerFailure> => {
+}): string => {
   const { found } = request;
-  const sources = request.namespaces.find(({ namespace }) => namespace === found.namespace);
-  if (sources === undefined) {
-    return {
-      outcome: "failed",
-      error: {
-        kind: "tool-failed",
-        detail: `the version 1 projection imports the ${found.namespace} rules, but no selected check draws on them`,
-      },
-    };
-  }
   const text = createNamespacePluginText({
     namespace: found.namespace,
     importName: found.importName,
     namespacePluginSpecifier: request.namespacePluginSpecifier,
-    specifiers: sources.sources,
-    rules: sources.rules,
+    specifiers: request.sources?.sources ?? [],
+    rules: request.sources?.rules ?? [],
   });
   const binding =
     text.plugin === found.importName ? [] : [`const ${found.importName} = ${text.plugin};`];
-  return { outcome: "ok", value: [...text.imports, ...binding].join("\n") };
+  return [...text.imports, ...binding].join("\n");
 };
 
 export const mapVersionOneImportsToVersionTwo = (request: {
@@ -81,23 +70,22 @@ export const mapVersionOneImportsToVersionTwo = (request: {
   readonly imports: readonly VersionOneImport[];
   readonly namespaces: readonly NamespaceSources<string>[];
   readonly namespacePluginSpecifier: string;
-}): Result<string, RunnerFailure> =>
-  request.imports.reduce<Result<string, RunnerFailure>>(
+}): VersionTwoImports =>
+  request.imports.reduce<VersionTwoImports>(
     (mapped, found) => {
-      if (mapped.outcome === "failed") {
-        return mapped;
-      }
+      const sources = request.namespaces.find(({ namespace }) => namespace === found.namespace);
       const statements = createVersionTwoStatements({
         found,
-        namespaces: request.namespaces,
+        sources,
         namespacePluginSpecifier: request.namespacePluginSpecifier,
       });
-      return statements.outcome === "failed"
-        ? statements
-        : {
-            outcome: "ok",
-            value: mapped.value.replace(found.statement, () => statements.value),
-          };
+      return {
+        text: mapped.text.replace(found.statement, () => statements),
+        droppedNamespaces:
+          sources === undefined
+            ? [...mapped.droppedNamespaces, found.namespace]
+            : mapped.droppedNamespaces,
+      };
     },
-    { outcome: "ok", value: request.text },
+    { text: request.text, droppedNamespaces: [] },
   );

@@ -4,7 +4,7 @@ import { moduleFileForm } from "../../../../application/ports/host/module-extens
 import { isCheckAddressText } from "../../../../domain/language-layer/check-address-text.ts";
 import { isRepoPathText } from "../../../../domain/repository/repo-path.ts";
 import type { Equal } from "../runner-module/type-equality.ts";
-import type { EslintPieceSettings } from "./eslint-piece-settings-types.ts";
+import { type EslintPieceSettings, REUSED_RULE_SOURCES } from "./eslint-piece-settings-types.ts";
 import { optionsByEditionSchema, ruleOptionsSchema } from "./rule-options.ts";
 
 export type { EslintPieceSettings } from "./eslint-piece-settings-types.ts";
@@ -39,7 +39,7 @@ export const eslintModulePieceSettingsSchema = z.strictObject({
 export const eslintPieceSettingsSchema = z
   .discriminatedUnion("reuses", [
     eslintModulePieceSettingsSchema,
-    z.strictObject({ ...sharedSettings, reuses: z.enum(["eslint", "typescript-eslint"]) }),
+    z.strictObject({ ...sharedSettings, reuses: z.enum(REUSED_RULE_SOURCES) }),
   ])
   .readonly();
 
