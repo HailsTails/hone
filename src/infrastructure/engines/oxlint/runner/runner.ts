@@ -17,12 +17,11 @@ import { findUntrackedConfig, OXLINT_PROJECTION } from "./projection/scopes.ts";
 import { readOxlintScriptExceptions } from "./script-exceptions.ts";
 import { listPeerFolders, readRule } from "./selected-rule.ts";
 import { runConfiguredOxlint } from "./toolchain/configured-oxlint.ts";
+import { createDisableInspectionSegments } from "./toolchain/disable-inspection.ts";
 import { runOxlint, type RunOxlint } from "./toolchain/oxlint-port.ts";
 import { readOxlintToolchain, type OxlintToolchain } from "./toolchain/oxlint-toolchain.ts";
 
 const path = createDefaultPathPort({});
-const DISABLE_CONFIGURATION =
-  "src/infrastructure/engines/oxlint/runner/toolchain/disable-inspection.json";
 
 const instructionsForMissingConfiguration = (file: ScopeObservation["file"]): string => {
   const separator = file.lastIndexOf("/");
@@ -115,7 +114,7 @@ const createRun =
     const { scopes, rules } = planned.value;
     const peerFolders = listPeerFolders(rules.map(({ rule }) => rule));
     const disableConfiguration = path.join({
-      segments: [request.installRoot, DISABLE_CONFIGURATION],
+      segments: createDisableInspectionSegments({ installRoot: request.installRoot }),
     });
     let toolchain: OxlintToolchain | undefined;
     const resolveCli = () =>

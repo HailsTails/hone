@@ -5,7 +5,11 @@ export type RuleOptions = readonly JsonValue[];
 
 import type { CheckAddressText } from "../../../../domain/language-layer/check-address-text.ts";
 
-export type ReusedRuleSource = "eslint" | "typescript-eslint";
+type ReusedRuleSources = readonly ["eslint", "typescript-eslint"];
+
+export type ReusedRuleSource = ReusedRuleSources[number];
+
+export const REUSED_RULE_SOURCES: ReusedRuleSources = ["eslint", "typescript-eslint"];
 
 export type EslintModulePieceSettings = {
   readonly pluginNamespace: string;

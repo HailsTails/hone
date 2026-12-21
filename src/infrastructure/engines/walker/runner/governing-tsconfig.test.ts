@@ -1,15 +1,12 @@
 import { assert, describe, expect, it, vi } from "vitest";
 
-import { createRepoPath } from "../../../../../domain/repository/repo-path.ts";
-import { everyOk } from "../../../../../domain/settings/every-ok.ts";
-import { textsDisk } from "../../runner/pieces/walker-disk.ts";
-import type { WalkerDisk } from "../../runner/pieces/walker-piece.ts";
-import type { SyntaxApi } from "../../runner/toolchain/typescript-parse.ts";
-import {
-  defaultTypeScriptPeers,
-  loadParsePort,
-} from "../../runner/toolchain/typescript-toolchain.ts";
+import { createRepoPath } from "../../../../domain/repository/repo-path.ts";
+import { everyOk } from "../../../../domain/settings/every-ok.ts";
 import { createGoverningTsconfigReader, createTsconfigReaders } from "./governing-tsconfig.ts";
+import { textsDisk } from "./pieces/walker-disk.ts";
+import type { WalkerDisk } from "./pieces/walker-piece.ts";
+import type { SyntaxApi } from "./toolchain/typescript-parse.ts";
+import { defaultTypeScriptPeers, loadParsePort } from "./toolchain/typescript-toolchain.ts";
 
 describe("createGoverningTsconfigReader", () => {
   it("picks the first referenced config whose files hold the test file when the nearest holds none", async () => {

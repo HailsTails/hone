@@ -25,7 +25,14 @@ export type Hit = {
 
 export type InlineReach = "one-clause" | "every-selected-clause";
 
-export type UnreadableScriptForm = "here-document" | "command-substitution";
+type UnreadableScriptForms = readonly ["here-document", "command-substitution"];
+
+export type UnreadableScriptForm = UnreadableScriptForms[number];
+
+export const UNREADABLE_SCRIPT_FORMS: UnreadableScriptForms = [
+  "here-document",
+  "command-substitution",
+];
 
 export type ScriptOptionCause =
   | { readonly kind: "weakens-run" }
@@ -93,12 +100,32 @@ export type InlineDisable = Extract<NativeException, { readonly kind: "inline-di
 
 export type ProjectionState = "current" | "out-of-date" | "missing" | "not-included";
 
+type StaleProjectionStates = readonly [
+  Extract<ProjectionState, "missing">,
+  Extract<ProjectionState, "out-of-date">,
+];
+
+export type StaleProjectionState = StaleProjectionStates[number];
+
+export const STALE_PROJECTION_STATES: StaleProjectionStates = ["missing", "out-of-date"];
+
 export type CaseVerdict = {
   readonly caseName: string;
   readonly flaggedLines: readonly number[];
 };
 
+type ProjectionWriteEffects = readonly ["written", "unchanged", "removed", "left-in-place"];
+
+export type ProjectionWriteEffect = ProjectionWriteEffects[number];
+
+export const PROJECTION_WRITE_EFFECTS: ProjectionWriteEffects = [
+  "written",
+  "unchanged",
+  "removed",
+  "left-in-place",
+];
+
 export type ProjectionWrite = {
   readonly path: RepoPath;
-  readonly effect: "written" | "unchanged" | "removed" | "left-in-place";
+  readonly effect: ProjectionWriteEffect;
 };

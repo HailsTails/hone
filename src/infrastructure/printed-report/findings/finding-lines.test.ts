@@ -543,6 +543,39 @@ describe("mapFindingToLine", () => {
     );
   });
 
+  it("names after a Hone finding's fix an example whose recipe has no source file by the recipe's name", () => {
+    const remedyCheck: CheckAddress = {
+      name: "test-body",
+      symptom: { ruleSet: TOOL_RULE_SET, name: "branch-in-a-test" },
+    };
+    const catalogue: SymptomCatalogue = {
+      ...REPORT_CATALOGUE,
+      recipes: [
+        {
+          ...ASSERT_TO_NARROW,
+          examples: [
+            { anchor: "an-if", answers: [{ check: remedyCheck, form: "branching-with-if" }] },
+          ],
+        },
+      ],
+    };
+    const testFile = createRepoPath(TEST_FILE);
+    assert(testFile.outcome === "ok");
+
+    const line = mapFindingToLine({
+      content: createRuleContent({ catalogues: [{ ruleSet: TOOL_RULE_SET, catalogue }] }),
+      engines: createCheckEngines({
+        catalogues: [{ checks: [{ ...TEST_BODY_CHECK, heldSymptom: BRANCH_IN_A_TEST }] }],
+      }),
+      finding: { ...BRANCH_FINDING, file: testFile.value },
+      showPage: ({ target }) => target,
+    });
+
+    expect(line).toBe(
+      "branch-in-a-test#test-body walker src/orders/charge-order.test.ts:22:2 if (result.ok) {\\n  return; symptom: branch-in-a-test (node_modules/@hailstails/hone/rules/typescript/symptoms/branch-in-a-test.md) may indicate: straight-through-tests, no-hidden-effects form: branching-with-if (branch-in-a-test/test-body.md#branching-with-if) fix: write one test per case, or one it.each table (assert-to-narrow.md#an-if)",
+    );
+  });
+
   it("names after a Hone finding's fix no team example answering the team's own check of the same name", () => {
     const acmeRuleSet = createRuleSetName("acme");
     assert(acmeRuleSet.outcome === "ok");

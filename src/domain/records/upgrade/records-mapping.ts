@@ -1,4 +1,4 @@
-import { checkAddressOf } from "../../language-layer/check-address.ts";
+import { mapCheckToAddressText } from "../../language-layer/check-address-text.ts";
 import type { HeldCheck } from "../../language-layer/rule-content.ts";
 import {
   type CheckAddress,
@@ -14,8 +14,9 @@ import { codePointOrder } from "../code-point-order.ts";
 import type { ExceptionRecord } from "../discipline-exceptions/exception-record.ts";
 import type { NamedFolderKind } from "../hone-records/named-folder-kind.ts";
 import { RECORDS_VERSION, createNamedRecordsFile } from "../hone-records/records-layout.ts";
-import { type ClauseChecks, mapClauseToChecks } from "./clause-checks.ts";
+import { mapClauseToChecks } from "./clause-checks.ts";
 import type { UpgradeRefusal } from "./upgrade-refusal.ts";
+import type { HeldVersionOneContent } from "./version-one-clauses.ts";
 
 export type CarriedEntry = { readonly [key: string]: ReadonlyJsonValue };
 
@@ -52,7 +53,7 @@ export type AuthorisedClauseCheck = HeldCheck<"correctUses">;
 export type RecordsMappingRequest = {
   readonly recordsFolder: RepoPath;
   readonly inputs: readonly RecordInput[];
-  readonly clauseChecks: ClauseChecks<AuthorisedClauseCheck>;
+  readonly versionOne: Pick<HeldVersionOneContent<"correctUses">, "clauseChecks">;
   readonly confinedOutsideDependencies: readonly string[];
 };
 
@@ -141,7 +142,7 @@ const listUniqueChecks = <Each extends CheckAddress>(request: {
   request.checks.filter(
     (check, index) =>
       request.checks.findIndex(
-        (earlier) => checkAddressOf({ check: earlier }) === checkAddressOf({ check }),
+        (earlier) => mapCheckToAddressText({ check: earlier }) === mapCheckToAddressText({ check }),
       ) === index,
   );
 
@@ -225,7 +226,7 @@ const createDebtRecord = (request: {
   readonly check: CheckAddress;
   readonly entry: CarriedEntry;
 }): WrittenRecord => {
-  const answers = checkAddressOf({ check: request.check });
+  const answers = mapCheckToAddressText({ check: request.check });
   return holdingOf({ record: request.record }) === "carried"
     ? { answers, file: request.record.file, carried: request.entry }
     : { answers, file: request.record.file, ...noteOf({ reason: request.record.reason }) };
@@ -275,7 +276,8 @@ const listAnsweredChecks = (request: {
   return answer.reach === "answered-checks"
     ? listUniqueChecks({ checks: answer.checks }).flatMap((answered) =>
         clauseChecks.filter(
-          (check) => checkAddressOf({ check }) === checkAddressOf({ check: answered }),
+          (check) =>
+            mapCheckToAddressText({ check }) === mapCheckToAddressText({ check: answered }),
         ),
       )
     : clauseChecks;
@@ -290,7 +292,7 @@ const createLocationRecords = (request: {
   readonly confinedOutsideDependencies: readonly string[];
 }): readonly WrittenRecord[] => {
   const { check, file, entry } = request;
-  const answers = checkAddressOf({ check });
+  const answers = mapCheckToAddressText({ check });
   const authorisation = mapSymptomToAuthorisation({ symptom: check.heldSymptom });
   return authorisation.authorised === "binds" && authorisation.specifics.includes("outside-party")
     ? [...new Set([...request.confinedOutsideDependencies, NODE_SCHEME])].map((outsideParty) => ({
@@ -305,12 +307,12 @@ const createLocationRecords = (request: {
 const mapAuthorisedLocationToOutcome = (request: {
   readonly recordsFolder: RepoPath;
   readonly input: Extract<RecordInput, { readonly kind: "authorised-location" }>;
-  readonly clauseChecks: ClauseChecks<AuthorisedClauseCheck>;
+  readonly versionOne: Pick<HeldVersionOneContent<"correctUses">, "clauseChecks">;
   readonly confinedOutsideDependencies: readonly string[];
 }): InputOutcome => {
   const { record, entry, answer } = request.input;
   const clauseChecks = mapClauseToChecks({
-    clauseChecks: request.clauseChecks,
+    clauseChecks: request.versionOne.clauseChecks,
     clause: record.clause,
   });
   if (clauseChecks.length === 0) {
@@ -363,7 +365,7 @@ const mapClauseWideCarveOutToOutcome = (request: {
 const mapInputToOutcome = (request: {
   readonly recordsFolder: RepoPath;
   readonly input: RecordInput;
-  readonly clauseChecks: ClauseChecks<AuthorisedClauseCheck>;
+  readonly versionOne: Pick<HeldVersionOneContent<"correctUses">, "clauseChecks">;
   readonly confinedOutsideDependencies: readonly string[];
 }): InputOutcome => {
   const { input } = request;
@@ -374,7 +376,7 @@ const mapInputToOutcome = (request: {
       return mapAuthorisedLocationToOutcome({
         recordsFolder: request.recordsFolder,
         input,
-        clauseChecks: request.clauseChecks,
+        versionOne: request.versionOne,
         confinedOutsideDependencies: request.confinedOutsideDependencies,
       });
     case "clause-wide-carve-out":
@@ -400,7 +402,7 @@ export const createMappedRecords = (
     mapInputToOutcome({
       recordsFolder: request.recordsFolder,
       input,
-      clauseChecks: request.clauseChecks,
+      versionOne: request.versionOne,
       confinedOutsideDependencies: request.confinedOutsideDependencies,
     }),
   );

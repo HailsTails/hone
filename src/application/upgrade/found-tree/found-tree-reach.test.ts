@@ -1,6 +1,7 @@
 import { assert, describe, expect, it, vi } from "vitest";
 
-import type { SymptomCatalogue } from "../../../domain/language-layer/symptom-catalogue.ts";
+import { createRuleContent } from "../../../domain/language-layer/rule-content.ts";
+import type { Check } from "../../../domain/language-layer/symptom-catalogue.ts";
 import type { RecordsDocument } from "../../../domain/records/hone-records/hone-record.ts";
 import { createAbsoluteRoot } from "../../../domain/repository/absolute-path.ts";
 import type { RepoPath } from "../../../domain/repository/repo-path-types.ts";
@@ -168,17 +169,7 @@ describe("createFoundTreeRunReach", () => {
     assert(paths.outcome === "ok");
     const [exceptionsFile, authorisedFile] = paths.value;
     const authorisedDocument = createAuthorisedDocument({ file: authorisedFile });
-    const catalogue: SymptomCatalogue = {
-      principles: [],
-      rules: [],
-      cases: [],
-      recipes: [],
-      recordKinds: [],
-      symptoms: [],
-      reviewOnlyChecks: [],
-      checks: [],
-      namedBans: [],
-    };
+    const content = createRuleContent<Check>({ catalogues: [] });
     const underlyingSource: RecordsSource = {
       read: vi.fn<RecordsSource["read"]>(),
       readAt: vi.fn<RecordsSource["readAt"]>(),
@@ -208,7 +199,7 @@ describe("createFoundTreeRunReach", () => {
         path: PATH,
         repoRoot: repoRoot.value,
         installRoot: repoRoot.value,
-        catalogue,
+        content,
       })
       .readAt();
     const askedRecords = vi.mocked(underlyingSource.readAt).mock.calls;

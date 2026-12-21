@@ -1,10 +1,11 @@
 import { z } from "zod";
 
+import { PEER_KINDS } from "../../../../domain/runner/runner-failure-types.ts";
 import type { PeerKind, RunnerFailure } from "../../../../domain/runner/runner-failure.ts";
 import { repoPathSchema } from "../../../hone-records-folder/repo-path.ts";
 import type { Equal } from "./type-equality.ts";
 
-export const peerKindSchema = z.enum(["required", "optional"]);
+export const peerKindSchema = z.enum(PEER_KINDS);
 
 const unavailablePeerSchema = z
   .object({
