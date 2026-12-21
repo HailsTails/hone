@@ -78,11 +78,6 @@
     },
     {
       "answers": "value-outside-its-test#test-body",
-      "file": "delivery/shipped-content/hone-plugin.integration.test.ts",
-      "findings": 2
-    },
-    {
-      "answers": "value-outside-its-test#test-body",
       "file": "delivery/speed-baseline/node-adapter.test.ts",
       "findings": 1
     },
