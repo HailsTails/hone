@@ -1,6 +1,21 @@
 import { describe, expect, it } from "vitest";
 
-import { createRepositoryCommand, createPruneCommand } from "./tool-invocations.ts";
+import { createPathPort } from "../../node/path-port.ts";
+import {
+  createRepositoryCommand,
+  createPruneCommand,
+  createUpgradeRemedy,
+} from "./tool-invocations.ts";
+
+describe("createUpgradeRemedy", () => {
+  it("names the current folder in the installed upgrade command when --repo is omitted", () => {
+    const path = createPathPort({ flavour: "posix", workingDirectory: () => "/work" });
+
+    const remedy = createUpgradeRemedy({ path, invocation: "installed-hone", arguments: [] });
+
+    expect(remedy).toBe("npm exec --no -- hone upgrade --repo .");
+  });
+});
 
 describe("repository remedies", () => {
   it("uses the checkout script and keeps the installed package target", () => {

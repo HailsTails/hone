@@ -53,7 +53,7 @@
     {
       "name": "a module mocked through import() or under the other spelling",
       "fileName": "src/order.test.ts",
-      "source": "import { readFileSync } from \"node:fs\";\nimport { spawnSync } from \"child_process\";\nvi.mock(import(\"node:fs\"));\nvi.mock(\"node:child_process\");",
+      "source": "import { readFileSync } from \"node:fs\";\nimport { spawnSync } from \"child_process\";\nvi.mock(import(\"node:fs\"));\nvi.mock(\"node:child_process\");\nimport { DatabaseSync } from \"node:sqlite\";\nvi.mock(\"node:sqlite\");",
       "expectedLines": []
     },
     {

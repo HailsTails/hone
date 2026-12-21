@@ -37,7 +37,7 @@ export const createFoundTreeRecordsSource = (request: {
   readonly repoRoot: AbsolutePath;
   readonly folder: Pick<
     RecordsFolderRequest,
-    "fileText" | "path" | "repoRoot" | "installRoot" | "catalogue"
+    "fileText" | "path" | "repoRoot" | "installRoot" | "content"
   >;
 }): FoundTreeRecordsSource => ({
   read: request.source.read,

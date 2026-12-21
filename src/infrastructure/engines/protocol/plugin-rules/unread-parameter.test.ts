@@ -12,11 +12,6 @@ import {
 import { createReusedRuleSourcesPort } from "../../eslint/runner/toolchain/reused-rule-sources.ts";
 import plugin from "./unread-parameter.ts";
 
-const ROOT = absolutePathSchema.parse(`${import.meta.dirname}/../../../../..`);
-const PEERS = defaultEslintToolchainPeers({ installRoot: ROOT, installForm: "source" });
-const loaded = await loadEslintToolchain({ peers: PEERS });
-const loadedPlugin = eslintPluginModuleSchema.parse({ default: plugin }).default;
-
 const CASES = [
   {
     name: "trailing parameters and unread destructured names",
@@ -119,12 +114,23 @@ const CASES = [
     source: "const omit = ({ order: { number }, ...rest }: Input) => rest;",
     expectedLines: [1],
   },
+  {
+    name: "unread parameters on function declarations, function expressions and arrow functions",
+    fileName: "src/order.ts",
+    source:
+      "function load(order: Order) { return 1; }\nconst send = function (order: Order) { return 1; };\nconst ship = (order: Order) => 1;",
+    expectedLines: [1, 2, 3],
+  },
 ] as const satisfies readonly (Omit<SourceCase, "fileName"> & { readonly fileName: string })[];
 
 describe("the unread-parameter rule", () => {
   it.each(CASES)(
     "matches the expected unread parameters for $name",
     async ({ fileName, ...sourceCase }) => {
+      const ROOT = absolutePathSchema.parse(`${import.meta.dirname}/../../../../..`);
+      const PEERS = defaultEslintToolchainPeers({ installRoot: ROOT, installForm: "source" });
+      const loaded = await loadEslintToolchain({ peers: PEERS });
+      const loadedPlugin = eslintPluginModuleSchema.parse({ default: plugin }).default;
       const path = createRepoPath(fileName);
       assert(path.outcome === "ok");
       assert(loaded.outcome === "ok");

@@ -4,8 +4,9 @@ import type { RuleSetIdentity } from "../rule-set/clause-address-types.ts";
 import { TOOL_RULE_SET } from "../rule-set/clause-address.ts";
 import type { EngineId } from "../rule-set/identifier-types.ts";
 import { type OwnedName, ownedNameText } from "../rule-set/rule-set-identity.ts";
+import { mapCheckToAddressText } from "./check-address-text.ts";
 import type { CheckAddressText } from "./check-address-text.ts";
-import { checkAddressOf, qualifiedAddressOf, qualifiedCheckAddressOf } from "./check-address.ts";
+import { qualifiedAddressOf, qualifiedCheckAddressOf } from "./check-address.ts";
 import type {
   AnsweredForm,
   Case,
@@ -41,7 +42,10 @@ export type NamedBanUnheld = {
   readonly namedBan: NamedBanAddress;
 };
 
-export type ExampleAddress = { readonly recipe: OwnedName; readonly anchor: string };
+export type RecipeExample = {
+  readonly recipe: Pick<Recipe, "ruleSet" | "name" | "sourceFile">;
+  readonly anchor: string;
+};
 
 export type RuleContent<
   Field extends keyof Symptom = keyof Symptom,
@@ -55,7 +59,7 @@ export type RuleContent<
   readonly namedBan: (address: NamedBanAddress) => Result<NamedBan, NamedBanUnheld>;
   readonly pointsOfSymptom: (symptom: SymptomAddress) => Result<readonly Pointed[], SymptomUnheld>;
   readonly checksOfSymptom: (symptom: SymptomAddress) => readonly CheckContent[];
-  readonly examplesOfForm: (answered: AnsweredForm) => readonly ExampleAddress[];
+  readonly examplesOfForm: (answered: AnsweredForm) => readonly RecipeExample[];
   readonly catalogue: RuleSetContent<Each>["catalogue"];
 };
 
@@ -170,15 +174,12 @@ const createChecksIndex = (request: {
 type FormExample = {
   readonly check: string;
   readonly form: string;
-  readonly example: ExampleAddress;
+  readonly example: RecipeExample;
 };
 
 const mapRecipeToFormExamples = (recipe: Recipe): readonly FormExample[] =>
   (recipe.examples ?? []).flatMap(({ anchor, answers }) => {
-    const example: ExampleAddress = {
-      recipe: { ruleSet: recipe.ruleSet, name: recipe.name },
-      anchor,
-    };
+    const example: RecipeExample = { recipe, anchor };
     return answers.map(({ check, form }) => ({
       check: qualifiedCheckAddressOf({ check }),
       form,
@@ -188,7 +189,7 @@ const mapRecipeToFormExamples = (recipe: Recipe): readonly FormExample[] =>
 
 const createExamplesIndex = (request: {
   readonly catalogues: readonly RuleSetContent[];
-}): ReadonlyMap<string, ReadonlyMap<string, readonly ExampleAddress[]>> =>
+}): ReadonlyMap<string, ReadonlyMap<string, readonly RecipeExample[]>> =>
   new Map(
     [
       ...Map.groupBy(
@@ -197,19 +198,17 @@ const createExamplesIndex = (request: {
         ),
         ({ check }) => check,
       ),
-    ].map(
-      ([check, examples]): readonly [string, ReadonlyMap<string, readonly ExampleAddress[]>] => [
-        check,
-        new Map(
-          [...Map.groupBy(examples, ({ form }) => form)].map(
-            ([form, formExamples]): readonly [string, readonly ExampleAddress[]] => [
-              form,
-              [...new Set(formExamples.map(({ example }) => example))],
-            ],
-          ),
+    ].map(([check, examples]): readonly [string, ReadonlyMap<string, readonly RecipeExample[]>] => [
+      check,
+      new Map(
+        [...Map.groupBy(examples, ({ form }) => form)].map(
+          ([form, formExamples]): readonly [string, readonly RecipeExample[]] => [
+            form,
+            [...new Set(formExamples.map(({ example }) => example))],
+          ],
         ),
-      ],
-    ),
+      ),
+    ]),
   );
 
 const createFirstNamedIndex = <Content extends { readonly name: string }>(request: {
@@ -365,32 +364,15 @@ export const mapChecksToHeldChecks = (request: {
     }),
   });
 
-type HeldChecksRequest = {
-  readonly catalogues: readonly (RuleSetContent & {
-    readonly catalogue: { readonly checks: readonly Check[] };
-  })[];
-};
-
-export const createHeldChecks = (
-  request: HeldChecksRequest,
-): Result<readonly HeldCheck[], SymptomUnheld> =>
-  mapChecksToHeldChecks({
-    content: createRuleContent(request),
-    checks: request.catalogues.flatMap(({ catalogue }) => catalogue.checks),
-  });
-
-export const createHeldCheckContent = (
-  request: HeldChecksRequest,
-): Result<Pick<RuleContent<keyof Symptom, HeldCheck>, "check">, SymptomUnheld> => {
-  const held = createHeldChecks(request);
-  return held.outcome === "failed"
-    ? held
-    : { outcome: "ok", value: { check: createCheckAccessor({ checks: held.value }) } };
-};
+export const createHeldCheckContent = <Field extends keyof Symptom>(request: {
+  readonly checks: readonly HeldCheck<Field>[];
+}): Pick<RuleContent<keyof Symptom, HeldCheck<Field>>, "check"> => ({
+  check: createCheckAccessor(request),
+});
 
 export const listCheckAddresses = (request: {
   readonly catalogues: readonly Pick<RuleSetContent, "catalogue">[];
 }): readonly CheckAddressText[] =>
   request.catalogues.flatMap(({ catalogue }) =>
-    catalogue.checks.map((check) => checkAddressOf({ check })),
+    catalogue.checks.map((check) => mapCheckToAddressText({ check })),
   );

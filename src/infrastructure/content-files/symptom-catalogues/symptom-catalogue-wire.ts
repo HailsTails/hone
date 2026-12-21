@@ -10,7 +10,8 @@ import { CATALOGUE_NAME } from "../../../domain/language-layer/catalogue-name.ts
 import {
   type CheckAddressText,
   type CheckNames,
-  checkNamesOf,
+  mapTextToCheckNames,
+  mapCheckToAddressText,
 } from "../../../domain/language-layer/check-address-text.ts";
 import {
   createUnowedPointFault,
@@ -28,6 +29,7 @@ import {
 } from "../../../domain/language-layer/recipe-reach.ts";
 import {
   createRuleContent,
+  mapSymptomToPoints,
   type RuleContent,
 } from "../../../domain/language-layer/rule-content.ts";
 import { SPECIFICS } from "../../../domain/language-layer/specifics.ts";
@@ -53,7 +55,10 @@ import type {
   ClauseAddress,
   RuleSetIdentity,
 } from "../../../domain/rule-set/clause-address-types.ts";
-import { clauseAddressText, sameClauseAddress } from "../../../domain/rule-set/clause-address.ts";
+import {
+  clauseAddressText,
+  compareClauseAddresses,
+} from "../../../domain/rule-set/clause-address.ts";
 import { clauseAddressSchema } from "../../discipline-exceptions-folder/clause-address.ts";
 
 export const SUPPORTED_VERSION = 1;
@@ -175,7 +180,7 @@ export const checkWireSchema = z.strictObject({
 });
 
 const checkNamesSchema = z.string().transform((text, context): CheckNames => {
-  const names = checkNamesOf({ text });
+  const names = mapTextToCheckNames({ text });
   if (names !== undefined) {
     return names;
   }
@@ -737,7 +742,8 @@ const checkedClauseOf = (
   request: Checking & { readonly address: ClauseAddress },
 ): Resolution<CataloguedClause> => {
   const clause = request.clauses.find(
-    (candidate) => sameClauseAddress({ left: candidate.clause, right: request.address }) === "same",
+    (candidate) =>
+      compareClauseAddresses({ left: candidate.clause, right: request.address }) === "same",
   );
   return clause === undefined
     ? {
@@ -759,7 +765,7 @@ const createCheckPage = (request: {
   readonly name: string;
 }): string => `${request.symptom.name}/${request.name}${CHECK_PAGE_EXTENSION}`;
 
-const sightedCheckOf = (request: {
+const createSightedCheck = (request: {
   readonly wire: CheckWire;
   readonly symptom: SymptomAddress;
   readonly clause: CataloguedClause;
@@ -775,7 +781,7 @@ const sightedCheckOf = (request: {
     : {
         outcome: "failed",
         error: [
-          `checks names ${request.symptom.name}#${request.wire.name} on ${clauseAddressText({ address: request.clause.clause })}, which does not see ${request.symptom.name}`,
+          `checks names ${mapCheckToAddressText({ check: { name: request.wire.name, symptom: request.symptom } })} on ${clauseAddressText({ address: request.clause.clause })}, which does not see ${request.symptom.name}`,
         ],
       };
 
@@ -803,7 +809,7 @@ const checkOf = (request: Checking & { readonly wire: CheckWire }): Resolution<C
   const clause = checkedClauseOf({ ...request, address: wire.clause });
   return symptom.outcome === "failed" || clause.outcome === "failed"
     ? { outcome: "failed", error: [...faultsOf(symptom), ...faultsOf(clause)] }
-    : sightedCheckOf({ wire, symptom: symptom.value, clause: clause.value });
+    : createSightedCheck({ wire, symptom: symptom.value, clause: clause.value });
 };
 
 const listClauseWires = (request: {
@@ -813,7 +819,7 @@ const listClauseWires = (request: {
   request.wires.filter(
     (wire) =>
       wire.clause !== undefined &&
-      sameClauseAddress({ left: wire.clause, right: request.clause.clause }) === "same",
+      compareClauseAddresses({ left: wire.clause, right: request.clause.clause }) === "same",
   );
 
 const listUncheckedSightings = (request: {
@@ -850,8 +856,10 @@ const listReviewOnlyChecks = (request: {
 }): readonly CheckAddressText[] =>
   request.clauses.flatMap((clause) =>
     listClauseWires({ clause, wires: request.wires }).length === 0
-      ? mapSightToSeenNames({ sight: clause.sight }).map(
-          (symptom): CheckAddressText => `${symptom}#${clause.clause.clause}`,
+      ? mapSightToSeenNames({ sight: clause.sight }).map((symptom) =>
+          mapCheckToAddressText({
+            check: { name: clause.clause.clause, symptom: { name: symptom } },
+          }),
         )
       : [],
   );
@@ -889,20 +897,16 @@ const listRecipeFaults = (request: {
   readonly file: CatalogueFile;
   readonly pointable: Pointable;
   readonly symptoms: readonly Symptom[];
-  readonly content: Pick<RuleContent, "pointsOfSymptom">;
 }): readonly string[] => {
   const serving = listServingRecipes(request);
   return request.symptoms.flatMap((symptom) => {
-    const address = mapSymptomToAddress({ symptom });
-    const points = request.content.pointsOfSymptom(address);
-    if (points.outcome === "failed") {
-      return [notHeldRefusal({ listing: "symptoms", name: symptom.name })];
-    }
     const listed = symptom.recipes.map(({ name }) => name);
     const recipes = serving.filter(({ name }) => listed.includes(name));
-    return findRecipeFaults({ symptom: address, points: points.value, recipes }).map((fault) =>
-      mapRecipeFaultToText({ fault }),
-    );
+    return findRecipeFaults({
+      symptom: mapSymptomToAddress({ symptom }),
+      points: mapSymptomToPoints({ symptom }),
+      recipes,
+    }).map((fault) => mapRecipeFaultToText({ fault }));
   });
 };
 
@@ -1029,7 +1033,9 @@ const indicatedCaseRepeatsOf = (request: { readonly file: CatalogueFile }): read
     }),
   );
 
-const checkedClauseRepeatsOf = (request: { readonly file: CatalogueFile }): readonly string[] =>
+const mapFileToCheckedClauseRepeats = (request: {
+  readonly file: CatalogueFile;
+}): readonly string[] =>
   [...new Set(request.file.checks.map((check) => check.symptom))].flatMap((symptom) =>
     repeatsIn({
       listing: `the checks of ${symptom}`,
@@ -1037,13 +1043,15 @@ const checkedClauseRepeatsOf = (request: { readonly file: CatalogueFile }): read
         .filter((check) => check.symptom === symptom)
         .map((check) =>
           check.clause === undefined
-            ? `${check.symptom}#${check.name}`
+            ? mapCheckToAddressText({
+                check: { name: check.name, symptom: { name: check.symptom } },
+              })
             : clauseAddressText({ address: check.clause }),
         ),
     }),
   );
 
-const repeatedNamesOf = (request: { readonly file: CatalogueFile }): readonly string[] => [
+const mapFileToRepeatedNames = (request: { readonly file: CatalogueFile }): readonly string[] => [
   ...repeatsIn({
     listing: "principles",
     names: request.file.principles.map((principle) => principle.name),
@@ -1065,16 +1073,18 @@ const repeatedNamesOf = (request: { readonly file: CatalogueFile }): readonly st
   }),
   ...repeatsIn({
     listing: "checks",
-    names: request.file.checks.map((check) => `${check.symptom}#${check.name}`),
+    names: request.file.checks.map((check) =>
+      mapCheckToAddressText({ check: { name: check.name, symptom: { name: check.symptom } } }),
+    ),
   }),
-  ...checkedClauseRepeatsOf(request),
+  ...mapFileToCheckedClauseRepeats(request),
   ...formSectionRepeatsOf(request),
   ...listExampleRepeats(request),
   ...indicatedCaseRepeatsOf(request),
 ];
 
 const checkedCatalogueFileSchema = catalogueFileSchema.superRefine((file, context) => {
-  repeatedNamesOf({ file }).forEach((message) => {
+  mapFileToRepeatedNames({ file }).forEach((message) => {
     context.addIssue({ code: "custom", message });
   });
 });
@@ -1087,7 +1097,7 @@ export const catalogueContentFromFile = (request: {
   readonly ruleSet: RuleSetIdentity;
   readonly inheritedRecordKinds: readonly RecordKind[];
 }): Result<CatalogueContent, string> => {
-  const repeats = repeatedNamesOf({ file: request.file });
+  const repeats = mapFileToRepeatedNames({ file: request.file });
   if (repeats.length > 0) {
     return { outcome: "failed", error: refusalText({ faults: repeats }) };
   }
