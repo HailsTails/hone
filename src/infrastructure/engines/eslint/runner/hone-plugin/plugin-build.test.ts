@@ -7,8 +7,8 @@ import { absolutePathSchema } from "../../../../content-files/absolute-path.ts";
 import { createDefaultFileTextPort } from "../../../../node/file-system/file-text-port.ts";
 import { createDefaultModuleLoaderPort } from "../../../../node/modules/module-loader-port.ts";
 import { createDefaultPathPort, createPathPort } from "../../../../node/path-port.ts";
+import type { PieceRule } from "../pieces/reused-rule-port.ts";
 import type { ReusedRuleSourcesPort } from "../pieces/reused-rule-sources-port.ts";
-import { RULE_WITHOUT_SOURCE } from "../pieces/rule-without-source.ts";
 import type { PluginCheck } from "./check-rule-id.ts";
 import { createPluginAt, createPluginWith } from "./plugin-build.ts";
 
@@ -78,11 +78,15 @@ describe("createPluginAt", () => {
       modules: createDefaultModuleLoaderPort({}),
     });
 
-    expect(built).toMatchObject({
+    expect(built).toEqual({
       outcome: "ok",
       value: {
+        meta: { name: "@hailstails/hone/eslint-plugin", version: "0.0.0-local" },
         rules: {
-          "claimed-type#non-null-assertions": { create: expect.any(Function) },
+          "claimed-type#non-null-assertions": {
+            meta: expect.anything(),
+            create: expect.any(Function),
+          },
         },
       },
     });
@@ -92,9 +96,13 @@ describe("createPluginAt", () => {
 describe("createPluginWith", () => {
   it("reads every reused source and builds the reusing check's rule from it", async () => {
     const installRoot = absolutePathSchema.parse(`${import.meta.dirname}/../../../../../..`);
+    const reused: PieceRule = {
+      meta: { type: "suggestion", schema: false, docs: { description: "reused" } },
+      create: () => ({}),
+    };
     const read = vi.fn<ReusedRuleSourcesPort["read"]>().mockResolvedValue({
       outcome: "ok",
-      value: { read: () => ({ outcome: "ok", value: RULE_WITHOUT_SOURCE }) },
+      value: { read: () => ({ outcome: "ok", value: reused }) },
     });
 
     const built = await createPluginWith({
@@ -121,7 +129,10 @@ describe("createPluginWith", () => {
         value: {
           meta: { name: "@hailstails/hone/eslint-plugin", version: "0.0.0-local" },
           rules: {
-            "untyped-value#explicit-any": expect.objectContaining({ create: expect.any(Function) }),
+            "untyped-value#explicit-any": {
+              meta: { type: "suggestion", schema: false, docs: { description: "reused" } },
+              create: expect.any(Function),
+            },
           },
         },
       },
@@ -131,6 +142,10 @@ describe("createPluginWith", () => {
 
   it("reads only ESLint's core rules, and still builds every rule, when the typescript-eslint plugin is not installed", async () => {
     const installRoot = absolutePathSchema.parse(`${import.meta.dirname}/../../../../../..`);
+    const reused: PieceRule = {
+      meta: { type: "suggestion", schema: false, docs: { description: "reused" } },
+      create: () => ({}),
+    };
     const read = vi
       .fn<ReusedRuleSourcesPort["read"]>()
       .mockResolvedValueOnce({
@@ -149,7 +164,7 @@ describe("createPluginWith", () => {
       })
       .mockResolvedValueOnce({
         outcome: "ok",
-        value: { read: () => ({ outcome: "ok", value: RULE_WITHOUT_SOURCE }) },
+        value: { read: () => ({ outcome: "ok", value: reused }) },
       });
 
     const built = await createPluginWith({
@@ -173,9 +188,10 @@ describe("createPluginWith", () => {
         value: {
           meta: { name: "@hailstails/hone/eslint-plugin", version: "0.0.0-local" },
           rules: {
-            "untyped-value#explicit-any": expect.objectContaining({
+            "untyped-value#explicit-any": {
+              meta: { type: "suggestion", schema: false, docs: { description: "reused" } },
               create: expect.any(Function),
-            }),
+            },
           },
         },
       },

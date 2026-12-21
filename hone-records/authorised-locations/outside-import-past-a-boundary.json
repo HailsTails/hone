@@ -377,7 +377,7 @@
           {
             "why": "Why does Hone supply ESLint's core rules as a plugin of its own type?",
             "because": "Pieces and projections reuse ESLint's core rules: the toolchain loads the plugin at run time to fill the reused-rule port the checks runner reads, and the public entry re-exports it for projections.",
-            "evidence": "the eslintRules member of installedReusedRuleModules in src/infrastructure/engines/eslint/runner/toolchain/installed-reused-rules.ts, which defaultEslintToolchainModules takes, readInstalledReusedRules in src/infrastructure/engines/eslint/runner/toolchain/eslint-toolchain.ts, src/infrastructure/engines/eslint/runner/checks-runner/checks-runner.ts createReusedPlugin and src/reused-eslint-rules.ts"
+            "evidence": "the eslintRules member of installedReusedRuleModules in src/infrastructure/engines/eslint/runner/toolchain/installed-reused-rules.ts, which defaultEslintToolchainModules takes, createReusedRuleSourcesPort in src/infrastructure/engines/eslint/runner/toolchain/reused-rule-sources.ts, src/infrastructure/engines/eslint/runner/checks-runner/checks-runner.ts createReusedPlugin and src/reused-eslint-rules.ts"
           },
           {
             "why": "Why are ESLint's core rules loaded from a file of their own, apart from the file that runs the engine?",
