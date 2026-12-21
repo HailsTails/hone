@@ -4,6 +4,7 @@ import type { RecordsSource } from "../../../application/ports/records/records-s
 import type { RecordsDocument } from "../../../domain/records/hone-records/hone-record.ts";
 import {
   NAMED_FOLDER_KINDS,
+  createRecordsPathBeneath,
   mapRecordsFileToStanding,
 } from "../../../domain/records/hone-records/records-layout.ts";
 import type { RecordsFolderFailure } from "../../../domain/records/records-folder-failure.ts";
@@ -13,7 +14,6 @@ import { createAbsolutePath } from "../../../domain/repository/create-absolute-p
 import type { RepoPath } from "../../../domain/repository/repo-path-types.ts";
 import type { Result } from "../../../domain/result.ts";
 import { parsedJson } from "../../content-files/parsed-json.ts";
-import { repoPathSchema } from "../repo-path.ts";
 
 type FolderRequest = RecordsFolderPorts & {
   readonly repoRoot: AbsolutePath;
@@ -23,19 +23,6 @@ type FolderRequest = RecordsFolderPorts & {
 type Listed = Result<readonly RepoPath[], RecordsFolderFailure>;
 
 type Documents = Result<readonly RecordsDocument[], RecordsFolderFailure>;
-
-const childOf = (request: {
-  readonly folder: RepoPath;
-  readonly entry: DirectoryEntry;
-}): Result<RepoPath, RecordsFolderFailure> => {
-  const child = repoPathSchema.safeParse(`${request.folder}/${request.entry.name}`);
-  return child.success
-    ? { outcome: "ok", value: child.data }
-    : {
-        outcome: "failed",
-        error: { kind: "not-a-records-name", folder: request.folder, name: request.entry.name },
-      };
-};
 
 const codePointOrder = (request: { readonly left: string; readonly right: string }): number => {
   if (request.left === request.right) {
@@ -79,7 +66,7 @@ const kindFolderEntryFiles = (request: {
   readonly folder: RepoPath;
   readonly entry: DirectoryEntry;
 }): Listed => {
-  const child = childOf(request);
+  const child = createRecordsPathBeneath({ folder: request.folder, name: request.entry.name });
   if (child.outcome === "failed") {
     return child;
   }
@@ -102,7 +89,7 @@ const kindFolderFiles = (request: FolderRequest & { readonly folder: RepoPath })
 const ruleSetFolderEntryFiles = (
   request: FolderRequest & { readonly folder: RepoPath; readonly entry: DirectoryEntry },
 ): Listed => {
-  const child = childOf(request);
+  const child = createRecordsPathBeneath({ folder: request.folder, name: request.entry.name });
   if (child.outcome === "failed") {
     return child;
   }
@@ -130,7 +117,10 @@ const folderFiles = (
 const readRecordsFolderEntryFiles = (
   request: FolderRequest & { readonly entry: DirectoryEntry },
 ): Listed => {
-  const child = childOf({ folder: request.recordsFolder, entry: request.entry });
+  const child = createRecordsPathBeneath({
+    folder: request.recordsFolder,
+    name: request.entry.name,
+  });
   if (child.outcome === "failed") {
     return child;
   }

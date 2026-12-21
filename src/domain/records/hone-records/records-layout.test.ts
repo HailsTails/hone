@@ -4,7 +4,11 @@ import { createRepoPath } from "../../repository/repo-path.ts";
 import { TOOL_RULE_SET } from "../../rule-set/clause-address.ts";
 import { createRuleSetName } from "../../rule-set/create-rule-set-name.ts";
 import { everyOk } from "../../settings/every-ok.ts";
-import { createNamedRecordsFile, mapRecordsFileToStanding } from "./records-layout.ts";
+import {
+  createNamedRecordsFile,
+  createRecordsPathBeneath,
+  mapRecordsFileToStanding,
+} from "./records-layout.ts";
 
 const ACME_TEXT = { name: "acme" };
 
@@ -164,6 +168,32 @@ describe("mapRecordsFileToStanding", () => {
 
     expect(recordsFileStanding).toEqual({ standing: "not-a-records-file" });
   });
+});
+
+describe("createRecordsPathBeneath", () => {
+  it("names the path of an entry beneath a records folder", () => {
+    const recordsFolder = createRepoPath(RECORDS_FOLDER);
+    assert(recordsFolder.outcome === "ok");
+
+    const recordsPath = createRecordsPathBeneath({ folder: recordsFolder.value, name: "acme" });
+
+    expect(recordsPath).toEqual({ outcome: "ok", value: "hone-records/acme" });
+  });
+
+  it.each([{ name: ".." }, { name: "." }, { name: "" }, { name: "a\\b" }])(
+    "names no path for an entry written $name, and carries the folder it sat in",
+    ({ name }) => {
+      const recordsFolder = createRepoPath(RECORDS_FOLDER);
+      assert(recordsFolder.outcome === "ok");
+
+      const recordsPath = createRecordsPathBeneath({ folder: recordsFolder.value, name });
+
+      expect(recordsPath).toEqual({
+        outcome: "failed",
+        error: { kind: "not-a-records-name", folder: "hone-records", name },
+      });
+    },
+  );
 });
 
 describe("createNamedRecordsFile", () => {
