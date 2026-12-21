@@ -1,6 +1,5 @@
 import type { LoadFailure } from "../../../domain/report/load-failure.ts";
 import { TOOL_IDENTITY } from "../../../domain/rule-set/tool-identity.ts";
-import { removedText } from "../../../domain/settings/assessment.ts";
 import {
   COMMANDS,
   type CommandOption,
@@ -34,7 +33,6 @@ export type ArgumentProblem =
       readonly choices: readonly string[];
       readonly given: string;
     }
-  | { readonly kind: "option-removed"; readonly given: string; readonly instead: string }
   | { readonly kind: "repo-unresolvable"; readonly given: string }
   | { readonly kind: "path-invalid"; readonly option: ValueOption; readonly given: string };
 
@@ -66,7 +64,9 @@ const exampleOption = (request: { readonly subcommand: Subcommand }): ValueOptio
     option.takes === "value" && option.need === "required" ? [option] : [],
   )[0] ?? REPO_OPTION;
 
-export const argumentProblemText = (request: { readonly problem: ArgumentProblem }): string => {
+export const mapArgumentProblemToText = (request: {
+  readonly problem: ArgumentProblem;
+}): string => {
   const { problem } = request;
   switch (problem.kind) {
     case "command-missing":
@@ -89,8 +89,6 @@ export const argumentProblemText = (request: { readonly problem: ArgumentProblem
       return `${COMMAND} ${problem.subcommand} needs ${optionUsage(problem)}: ${problem.option.summary}`;
     case "choice-invalid":
       return `${problem.option.name} takes ${listed({ items: problem.choices })}, not ${JSON.stringify(problem.given)}`;
-    case "option-removed":
-      return removedText({ removed: problem.given, instead: problem.instead });
     case "repo-unresolvable":
       return `--repo ${problem.given} resolves to no absolute path`;
     case "path-invalid":
@@ -102,5 +100,5 @@ export const argumentsInvalid = (request: {
   readonly problem: ArgumentProblem;
 }): { readonly outcome: "failed"; readonly error: LoadFailure } => ({
   outcome: "failed",
-  error: { kind: "arguments-invalid", detail: argumentProblemText(request) },
+  error: { kind: "arguments-invalid", detail: mapArgumentProblemToText(request) },
 });

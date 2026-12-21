@@ -2,7 +2,7 @@ import { z } from "zod";
 
 import { CATALOGUE_NAME } from "../../../src/domain/language-layer/catalogue-name.ts";
 import type { Result } from "../../../src/domain/result.ts";
-import { parsedJson } from "../../../src/infrastructure/content-files/rule-sets/rule-set-reader.ts";
+import { parsedJson } from "../../../src/infrastructure/content-files/parsed-json.ts";
 import {
   namedPieceImplementationSchema,
   namedPieceModuleScopeSchema,

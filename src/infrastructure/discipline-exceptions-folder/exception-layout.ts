@@ -30,7 +30,7 @@ import type { Result } from "../../domain/result.ts";
 import { TOOL_RULE_SET } from "../../domain/rule-set/clause-address.ts";
 import { createRuleSetFacts } from "../../domain/rule-set/rule-set-facts.ts";
 import { absolutePathSchema } from "../content-files/absolute-path.ts";
-import { readVersionOneJson } from "../content-files/rule-sets/rule-set-reader.ts";
+import { readVersionOneJson } from "../content-files/rule-sets/rule-set-documents.ts";
 import { repoPathSchema } from "../hone-records-folder/repo-path.ts";
 import { clauseAddressSchema } from "./clause-address.ts";
 import { sortInTextOrder, RECORDS_FILE_EXTENSION } from "./exception-layout-files.ts";

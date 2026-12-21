@@ -11,8 +11,6 @@ import type { RepoPath } from "../../../domain/repository/repo-path-types.ts";
 import { createRepoPath } from "../../../domain/repository/repo-path.ts";
 import { everyOk } from "../../../domain/settings/every-ok.ts";
 import type { ClauseBinding } from "../../../domain/settings/selection/selection.ts";
-import { selectionFrom } from "../../disciplines-file/consumer-selection.ts";
-import { createSelectionFile } from "../../disciplines-file/selection-file.ts";
 import { createWalkerRunner } from "../../engines/walker/runner/create-walker-runner.ts";
 import {
   defaultTypeScriptPeers,
@@ -21,6 +19,8 @@ import {
 import * as exportTestSibling from "../../engines/walker/unit-without-a-running-test/companion-test-file/export-test-sibling.ts";
 import { createDefaultFileTextPort } from "../../node/file-system/file-text-port.ts";
 import { createDefaultPathPort } from "../../node/path-port.ts";
+import { selectionFrom } from "../../upgrade/version-one-settings/consumer-selection.ts";
+import { createSelectionFile } from "../../upgrade/version-one-settings/selection-file.ts";
 import * as noTmpFiles from "./probe-rule-set/mechanisms/audit/PD-1/no-tmp-files.ts";
 import { createRuleSetFiles } from "./rule-set-files.ts";
 

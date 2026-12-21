@@ -12,7 +12,11 @@ import type {
   SyntaxApi,
   SyntaxNode,
 } from "../../runner/toolchain/typescript-parse.ts";
-import { findOneTestConstantForm, ONE_TEST_CONSTANT } from "./one-test-constant.ts";
+import {
+  createConstantReadLookup,
+  findOneTestConstantForm,
+  ONE_TEST_CONSTANT,
+} from "./one-test-constant.ts";
 import { findPartialMatchForm, PARTIAL_OBJECT_MATCH } from "./partial-match.ts";
 import type piece from "./piece.json";
 import { findTestStepForm, TEST_STEP_FORMS } from "./test-steps.ts";
@@ -1012,6 +1016,7 @@ export const check: WalkerPiece = {
               createObservers: ({ sourceFile, createAnchor }) => {
                 const hits: PieceHit[] = [];
                 const declarationsOf = sourceValueLookupOf({ syntaxApi, sourceFile });
+                const readReaders = createConstantReadLookup({ syntaxApi, sourceFile });
                 return {
                   readNode: ({ node }) => {
                     const forms = [
@@ -1019,7 +1024,7 @@ export const check: WalkerPiece = {
                       findTestStepForm({ syntaxApi, node }),
                       findValueBuiltTwiceForm({ syntaxApi, node }),
                       findPartialMatchForm({ syntaxApi, node }),
-                      findOneTestConstantForm({ syntaxApi, node }),
+                      findOneTestConstantForm({ syntaxApi, node, readReaders }),
                     ];
                     forms.forEach((form) => {
                       if (form === undefined) return;

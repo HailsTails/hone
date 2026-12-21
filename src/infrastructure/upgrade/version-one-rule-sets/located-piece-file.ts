@@ -12,8 +12,8 @@ import {
   firstInstalledPieceFor,
   readInstalledNames,
 } from "../../content-files/rule-sets/installed-pieces.ts";
-import { createPieceFolderSegments } from "../../content-files/rule-sets/piece-folder.ts";
-import { readPieceFile } from "../../content-files/rule-sets/rule-set-reader.ts";
+import { createPieceFolderSegments } from "./version-one-piece-folder.ts";
+import { readPieceFile } from "./version-one-rule-set-reader.ts";
 
 type PieceRequest = {
   readonly fileText: FileTextPort;

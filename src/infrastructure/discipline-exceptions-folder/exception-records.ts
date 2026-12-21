@@ -34,7 +34,7 @@ import type { EngineId } from "../../domain/rule-set/identifier-types.ts";
 import { TOOL_IDENTITY } from "../../domain/rule-set/tool-identity.ts";
 import type { FileExceptionWhyChains } from "../../domain/settings/selection/file-exception-why-chains.ts";
 import type { SelectedClause, Selection } from "../../domain/settings/selection/selection.ts";
-import { parsedJson } from "../content-files/rule-sets/rule-set-reader.ts";
+import { parsedJson } from "../content-files/parsed-json.ts";
 import type { Equal } from "../engines/protocol/runner-module/type-equality.ts";
 import { repoPathSchema } from "../hone-records-folder/repo-path.ts";
 import { clauseAddressSchema } from "./clause-address.ts";

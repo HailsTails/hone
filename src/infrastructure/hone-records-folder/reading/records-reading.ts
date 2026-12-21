@@ -23,8 +23,7 @@ import {
 import { mapRecordsFileToStanding } from "../../../domain/records/hone-records/records-layout.ts";
 import type { RepoPath } from "../../../domain/repository/repo-path-types.ts";
 import type { Result } from "../../../domain/result.ts";
-import type { RuleSetName } from "../../../domain/rule-set/identifier-types.ts";
-import { createRuleSetFacts } from "../../../domain/rule-set/rule-set-facts.ts";
+import { type RuleSetFacts, createRuleSetFacts } from "../../../domain/rule-set/rule-set-facts.ts";
 import type { ReadonlyJsonValue } from "../../../domain/settings/json-values/json-value.ts";
 import { recordsDocumentSchema } from "../records-wire.ts";
 import { type CarriedBase, createCarriedBase } from "./carried-standing.ts";
@@ -43,31 +42,25 @@ type Judged =
 
 type ReadingLookups = RecordLookups & Pick<SymptomCatalogue, "symptoms">;
 
-const ruleSetsReadOf = (request: {
+const mapSymptomsToReadOwners = (request: {
   readonly symptoms: readonly Symptom[];
-}): ReadonlySet<RuleSetName> =>
-  new Set(
-    request.symptoms.flatMap(({ ruleSet }) => createRuleSetFacts({ ruleSet }).recordsSegments),
-  );
+}): ReadonlySet<RuleSetFacts["owner"]> =>
+  new Set(request.symptoms.map(({ ruleSet }) => createRuleSetFacts({ ruleSet }).owner));
 
 const mapDocumentToEntries = (request: {
   readonly recordsFolder: RepoPath;
   readonly document: RecordsDocument;
-  readonly ruleSetsRead: ReadonlySet<RuleSetName>;
+  readonly ruleSetsRead: ReadonlySet<RuleSetFacts["owner"]>;
 }): Result<readonly PlacedEntry[], RecordsDocumentRefusal> => {
   const { file } = request.document;
   const standing = mapRecordsFileToStanding({ recordsFolder: request.recordsFolder, file });
   if (standing.standing === "not-a-records-file") {
     return { outcome: "failed", error: { kind: "not-a-records-file", file } };
   }
-  const unread =
-    standing.standing === "named"
-      ? createRuleSetFacts({ ruleSet: standing.ruleSet }).recordsSegments.find(
-          (segment) => !request.ruleSetsRead.has(segment),
-        )
-      : undefined;
-  if (unread !== undefined) {
-    return { outcome: "failed", error: { kind: "unknown-rule-set", file, ruleSet: unread } };
+  const facts =
+    standing.standing === "named" ? createRuleSetFacts({ ruleSet: standing.ruleSet }) : undefined;
+  if (facts?.read === "with-its-checks" && !request.ruleSetsRead.has(facts.owner)) {
+    return { outcome: "failed", error: { kind: "unknown-rule-set", file, ruleSet: facts.owner } };
   }
   const parsed = recordsDocumentSchema.safeParse(request.document.document);
   if (!parsed.success) {
@@ -201,7 +194,7 @@ const createBaseMeasurement = (request: {
 }): BaseMeasurement => {
   const { base, carriedBase, lookups } = request;
   if (base.measured === "no") return { measured: "no", base: base.base };
-  const ruleSetsRead = ruleSetsReadOf(lookups);
+  const ruleSetsRead = mapSymptomsToReadOwners(lookups);
   const listed = base.documents.map((document) =>
     mapDocumentToEntries({ recordsFolder: lookups.recordsFolder, document, ruleSetsRead }),
   );
@@ -252,7 +245,7 @@ export const readRecords = (
   },
 ): Result<RecordsReading, readonly RecordsDocumentRefusal[]> => {
   const { documents, base, ...lookups } = request;
-  const ruleSetsRead = ruleSetsReadOf(lookups);
+  const ruleSetsRead = mapSymptomsToReadOwners(lookups);
   const entries = documents.map((document) =>
     mapDocumentToEntries({ recordsFolder: lookups.recordsFolder, document, ruleSetsRead }),
   );

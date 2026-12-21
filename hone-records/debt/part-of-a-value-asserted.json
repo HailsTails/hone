@@ -48,11 +48,6 @@
     },
     {
       "answers": "part-of-a-value-asserted#test-body",
-      "file": "delivery/packaging/type-declarations/projection-type.integration.test.ts",
-      "findings": 1
-    },
-    {
-      "answers": "part-of-a-value-asserted#test-body",
       "file": "delivery/packaging/type-declarations/typescript-declaration-port.test.ts",
       "findings": 14
     },
@@ -168,11 +163,6 @@
     },
     {
       "answers": "part-of-a-value-asserted#test-body",
-      "file": "src/infrastructure/content-files/rule-sets/rule-set-reader.test.ts",
-      "findings": 25
-    },
-    {
-      "answers": "part-of-a-value-asserted#test-body",
       "file": "src/infrastructure/content-files/symptom-catalogues/symptom-catalogue.integration.test.ts",
       "findings": 1
     },
@@ -188,18 +178,8 @@
     },
     {
       "answers": "part-of-a-value-asserted#test-body",
-      "file": "src/infrastructure/disciplines-file/assessment.test.ts",
+      "file": "src/infrastructure/upgrade/version-one-settings/assessment.test.ts",
       "findings": 2
-    },
-    {
-      "answers": "part-of-a-value-asserted#test-body",
-      "file": "src/infrastructure/disciplines-file/version-one-reading.test.ts",
-      "findings": 2
-    },
-    {
-      "answers": "part-of-a-value-asserted#test-body",
-      "file": "src/infrastructure/engines/eslint/runner/checks-runner/checks-runner.test.ts",
-      "findings": 11
     },
     {
       "answers": "part-of-a-value-asserted#test-body",

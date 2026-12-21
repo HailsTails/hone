@@ -4,7 +4,7 @@ import {
   REPORT_OUTPUTS,
   VERSION_TWO_REPORT_OUTPUTS,
 } from "../../../domain/settings/report-output.ts";
-import { type ArgumentProblem, argumentProblemText } from "./argument-problem.ts";
+import { type ArgumentProblem, mapArgumentProblemToText } from "./argument-problem.ts";
 import {
   parseAuthoriseArguments,
   parseCheckArguments,
@@ -96,7 +96,7 @@ describe("parseInvocation", () => {
   ] as const)("is arguments-invalid for $given", ({ given, problem }) => {
     const parsed = parseInvocation({ arguments: given });
 
-    expect(parsed).toEqual(invalid({ detail: argumentProblemText({ problem }) }));
+    expect(parsed).toEqual(invalid({ detail: mapArgumentProblemToText({ problem }) }));
   });
 });
 
@@ -188,6 +188,10 @@ describe("parseCheckArguments refusing what it cannot read", () => {
       given: ["--repo", "/work/repo", "-x"],
       problem: { kind: "option-unknown", subcommand: "check", given: "-x" },
     },
+    {
+      given: ["--repo", "/work/repo", "--waived-clauses", "not-run"],
+      problem: { kind: "option-unknown", subcommand: "check", given: "--waived-clauses" },
+    },
     { given: ["--repo", "-h"], problem: { kind: "value-missing", option: REPO_OPTION } },
     {
       given: ["--repo", "/work/repo", "src"],
@@ -231,21 +235,7 @@ describe("parseCheckArguments refusing what it cannot read", () => {
   ] as const)("is arguments-invalid for $given", ({ given, problem }) => {
     const parsed = parseCheckArguments({ arguments: given, reportOutputs: REPORT_OUTPUTS });
 
-    expect(parsed).toEqual(invalid({ detail: argumentProblemText({ problem }) }));
-  });
-
-  it.each([
-    { given: ["--repo", "/work/repo", "--waived-clauses", "not-run"] },
-    { given: ["--waived-clauses", "run", "--repo", "/work/repo"] },
-  ])("names the removed --waived-clauses and what replaces it, given $given", ({ given }) => {
-    const parsed = parseCheckArguments({ arguments: given, reportOutputs: REPORT_OUTPUTS });
-
-    expect(parsed).toEqual(
-      invalid({
-        detail:
-          'removed: "--waived-clauses"; in clauses, mark a clause "not-run" when its mechanism does not run, or "not-adopted" when its rule does not apply; see MIGRATING.md section 12',
-      }),
-    );
+    expect(parsed).toEqual(invalid({ detail: mapArgumentProblemToText({ problem }) }));
   });
 });
 
@@ -270,7 +260,7 @@ describe("parseProjectArguments", () => {
   ] as const)("is arguments-invalid for $given", ({ given, problem }) => {
     const parsed = parseProjectArguments({ arguments: given });
 
-    expect(parsed).toEqual(invalid({ detail: argumentProblemText({ problem }) }));
+    expect(parsed).toEqual(invalid({ detail: mapArgumentProblemToText({ problem }) }));
   });
 });
 
@@ -306,7 +296,7 @@ describe("parseExplainArguments", () => {
   ])("is arguments-invalid for $given", ({ given, problem }) => {
     const parsed = parseExplainArguments({ arguments: given });
 
-    expect(parsed).toEqual(invalid({ detail: argumentProblemText({ problem }) }));
+    expect(parsed).toEqual(invalid({ detail: mapArgumentProblemToText({ problem }) }));
   });
 });
 
@@ -328,7 +318,7 @@ describe("parseSplitRecordsArguments", () => {
   ] as const)("is arguments-invalid for $given", ({ given, problem }) => {
     const parsed = parseSplitRecordsArguments({ arguments: given });
 
-    expect(parsed).toEqual(invalid({ detail: argumentProblemText({ problem }) }));
+    expect(parsed).toEqual(invalid({ detail: mapArgumentProblemToText({ problem }) }));
   });
 });
 
@@ -389,7 +379,7 @@ describe("parseRecordDebtArguments", () => {
   ] as const)("is arguments-invalid for $given", ({ given, problem }) => {
     const parsed = parseRecordDebtArguments({ arguments: given });
 
-    expect(parsed).toEqual(invalid({ detail: argumentProblemText({ problem }) }));
+    expect(parsed).toEqual(invalid({ detail: mapArgumentProblemToText({ problem }) }));
   });
 
   it.each([
@@ -461,7 +451,7 @@ describe("parsePruneDebtArguments", () => {
   ] as const)("is arguments-invalid for $given", ({ given, problem }) => {
     const parsed = parsePruneDebtArguments({ arguments: given });
 
-    expect(parsed).toEqual(invalid({ detail: argumentProblemText({ problem }) }));
+    expect(parsed).toEqual(invalid({ detail: mapArgumentProblemToText({ problem }) }));
   });
 });
 
@@ -524,7 +514,7 @@ describe("parseAuthoriseArguments", () => {
 
     expect(parsed).toEqual(
       invalid({
-        detail: argumentProblemText({
+        detail: mapArgumentProblemToText({
           problem: { kind: "option-repeated", option: REPOINT_OPTION },
         }),
       }),
@@ -538,7 +528,7 @@ describe("parseAuthoriseArguments", () => {
 
     expect(parsed).toEqual(
       invalid({
-        detail: argumentProblemText({
+        detail: mapArgumentProblemToText({
           problem: { kind: "option-unknown", subcommand: "authorise", given: "--root-check" },
         }),
       }),
@@ -552,7 +542,7 @@ describe("parseAuthoriseArguments", () => {
 
     expect(parsed).toEqual(
       invalid({
-        detail: argumentProblemText({
+        detail: mapArgumentProblemToText({
           problem: { kind: "option-unknown", subcommand: "authorise", given: "--symptom" },
         }),
       }),

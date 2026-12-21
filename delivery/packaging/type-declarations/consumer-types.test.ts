@@ -10,7 +10,7 @@ describe("createConsumerTypesPort", () => {
     });
 
     const diagnostics = await createConsumerTypesPort({ load }).read({
-      entry: "entry.ts",
+      entries: ["entry.ts"],
       resolution: "bundler",
       form: "typescript",
       texts: [{ path: "entry.ts", text: "export const count = 1;\n" }],

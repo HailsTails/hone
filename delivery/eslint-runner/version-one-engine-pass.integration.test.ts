@@ -30,7 +30,6 @@ import { everyOk } from "../../src/domain/settings/every-ok.ts";
 import type { ConsumerSelectionFile } from "../../src/domain/settings/selection/selection-file.ts";
 import { absolutePathSchema } from "../../src/infrastructure/content-files/absolute-path.ts";
 import { exceptionEntryParser } from "../../src/infrastructure/discipline-exceptions-folder/exception-records.ts";
-import { DEFAULT_ASSESSMENT } from "../../src/infrastructure/disciplines-file/assessment.ts";
 import {
   defaultEslintToolchainPeers,
   loadEslintToolchain,
@@ -48,6 +47,7 @@ import { createDefaultModuleLoaderPort } from "../../src/infrastructure/node/mod
 import { createDefaultPathPort } from "../../src/infrastructure/node/path-port.ts";
 import { loadFailureDetail } from "../../src/infrastructure/printed-report/load-failures/load-failure-text.ts";
 import { createVersionOneEslintMeasurement } from "../../src/infrastructure/upgrade/eslint-measurement/version-one-eslint-measurement.ts";
+import { DEFAULT_ASSESSMENT } from "../../src/infrastructure/upgrade/version-one-settings/assessment.ts";
 import { createDefaultScratchFilesPort } from "../install-proof/install-proof-ports.ts";
 
 const path = createDefaultPathPort({});

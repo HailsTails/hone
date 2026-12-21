@@ -47,11 +47,6 @@ export const clauseIdSchema = brandedTextSchema({
 });
 export const engineIdSchema = z.enum(ENGINE_IDS);
 
-export const versionOneEngineIdSchema = z.union([
-  engineIdSchema.exclude(["oxlint"]),
-  z.literal("audit").transform((): EngineId => "walker"),
-]);
-
 export const isRuleSetNameSchemaEqual: Equal<
   z.output<typeof ruleSetNameSchema>,
   RuleSetName

@@ -6,10 +6,11 @@ import type {
 } from "../../src/application/ports/engine/engine-run.ts";
 import { applyProjectionEntries } from "../../src/application/projection/apply-projection-entries.ts";
 import { CHANGED_FILES_WITHOUT_BASE } from "../../src/domain/repository/changed-files.ts";
-import { repoPathOf } from "../../src/domain/repository/repo-path-of.ts";
+import { createRepoPath } from "../../src/domain/repository/repo-path.ts";
 import { TOOL_RULE_SET } from "../../src/domain/rule-set/clause-address.ts";
 import { createEdition } from "../../src/domain/rule-set/create-edition.ts";
 import type { Edition } from "../../src/domain/rule-set/edition-types.ts";
+import { everyOk } from "../../src/domain/settings/every-ok.ts";
 import { absolutePathSchema } from "../../src/infrastructure/content-files/absolute-path.ts";
 import type { EslintPlatformPorts } from "../../src/infrastructure/engines/eslint/runner/checks-runner/checks-ports.ts";
 import {
@@ -81,12 +82,6 @@ const RUNNER_PORTS = {
   moduleExtension: ".ts",
 } satisfies Omit<EslintPlatformPorts, "eslint">;
 
-const CLASS_CHECK_ANSWER = {
-  ruleSet: TOOL_RULE_SET,
-  symptom: "authored-class-or-this",
-  check: "class-keyword",
-} as const;
-
 const KEPT_CLASS = "export class Kept {}\n";
 
 const BARE_CONFIG = `export default [{ files: ["**/*.{ts,tsx,mts,cts}"] }];
@@ -103,8 +98,6 @@ const ESLINT_9_PACKAGE = '{"name":"eslint","version":"9.39.5"}';
 const ROOT_LINT_SCRIPT = '{"scripts":{"lint":"eslint ."}}';
 
 const FLAGGED_LINT_SCRIPT = '{"scripts":{"lint":"eslint --flag v10_config_lookup_from_file ."}}';
-
-const LEGACY_ANSWERED = [{ ...CLASS_CHECK_ANSWER, file: repoPathOf("packages/a/legacy.ts") }];
 
 const CURRENT_REPORT = {
   hits: [
@@ -154,13 +147,6 @@ describe.each([
       generated: [],
       fixtures: [],
     } satisfies Partial<NamedEslintRunRequest>;
-
-    const MONOREPO_TRACKED = [
-      repoPathOf("packages/a/x.ts"),
-      repoPathOf("package.json"),
-      repoPathOf("packages/a/eslint.config.mjs"),
-      repoPathOf("packages/a/legacy.ts"),
-    ];
 
     const MONOREPO_WRITTEN = [DONE, DONE, DONE, WRITTEN, WRITTEN, WRITTEN, WRITTEN, WRITTEN];
 
@@ -251,7 +237,6 @@ describe.each([
         packageConfig: TEAM_CONFIG,
         eslintPackage: ESLINT_10_PACKAGE,
         lintScript: ROOT_LINT_SCRIPT,
-        answered: LEGACY_ANSWERED,
         report: CURRENT_REPORT,
       },
       {
@@ -261,7 +246,6 @@ describe.each([
         packageConfig: TEAM_CONFIG,
         eslintPackage: ESLINT_9_PACKAGE,
         lintScript: FLAGGED_LINT_SCRIPT,
-        answered: LEGACY_ANSWERED,
         report: CURRENT_REPORT,
       },
       {
@@ -271,7 +255,6 @@ describe.each([
         packageConfig: TEAM_CONFIG,
         eslintPackage: ESLINT_9_PACKAGE,
         lintScript: ROOT_LINT_SCRIPT,
-        answered: LEGACY_ANSWERED,
         report: NOT_INCLUDED_REPORT,
       },
       {
@@ -281,7 +264,6 @@ describe.each([
         packageConfig: BARE_CONFIG,
         eslintPackage: ESLINT_10_PACKAGE,
         lintScript: ROOT_LINT_SCRIPT,
-        answered: [],
         report: NOT_INCLUDED_REPORT,
       },
       {
@@ -291,7 +273,6 @@ describe.each([
         packageConfig: BARE_CONFIG,
         eslintPackage: ESLINT_9_PACKAGE,
         lintScript: FLAGGED_LINT_SCRIPT,
-        answered: [],
         report: NOT_INCLUDED_REPORT,
       },
       {
@@ -301,7 +282,6 @@ describe.each([
         packageConfig: BARE_CONFIG,
         eslintPackage: ESLINT_9_PACKAGE,
         lintScript: ROOT_LINT_SCRIPT,
-        answered: [],
         report: CURRENT_REPORT,
       },
     ])("$name", async (team) => {
@@ -320,13 +300,24 @@ describe.each([
       const edition = createEdition("1");
       assert(edition.outcome === "ok");
       const written = writeMonorepo({ repo, ...team });
+      const tracked = everyOk({
+        entries: [
+          "packages/a/x.ts",
+          "package.json",
+          "packages/a/eslint.config.mjs",
+          "packages/a/legacy.ts",
+        ] as const,
+        resolve: createRepoPath,
+      });
+      assert(tracked.outcome === "ok");
+      const [checkedFile] = tracked.value;
       const request: NamedEslintRunRequest = {
         ...MJS_RUN,
         repoRoot: repo,
-        files: [repoPathOf("packages/a/x.ts")],
-        trackedPaths: MONOREPO_TRACKED,
+        files: [checkedFile],
+        trackedPaths: tracked.value,
         bindings: createBindings(edition.value),
-        answered: team.answered,
+        answered: [],
       };
       const projected = await runner.project(request);
       assert(projected.outcome === "ok", "the repository projects");
