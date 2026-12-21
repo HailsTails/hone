@@ -1,17 +1,17 @@
 import { z } from "zod";
 
 import { TOOL_IDENTITY } from "../../../../../domain/rule-set/tool-identity.ts";
-import { siteRule } from "../../../protocol/plugin-rules/rule-sites.ts";
 import { parseInlineConfigComment } from "../native-exceptions/inline-config-parser.ts";
 import { inlineConfigNodeSchema } from "../pieces/eslint-plugin-schema.ts";
+import { type Rule, type SourceCode, WHOLE_FILE_LISTENER } from "../toolchain/eslint-instance.ts";
 
 const positionSchema = z.object({ line: z.number(), column: z.number() });
 
-const inlineConfigNodesSchema = z.array(
-  inlineConfigNodeSchema.extend({ loc: z.object({ start: positionSchema, end: positionSchema }) }),
-);
+const commentSchema = inlineConfigNodeSchema.extend({
+  loc: z.object({ start: positionSchema, end: positionSchema }),
+});
 
-type InlineConfigNode = z.output<typeof inlineConfigNodesSchema>[number];
+type LintComment = z.output<typeof commentSchema>;
 
 export const MISNAMED_DISABLE_RULE = "misnamed-disable";
 
@@ -19,7 +19,7 @@ export const MISNAMED_DISABLE_RULE_ID = `${TOOL_IDENTITY.ownRuleSet}/${MISNAMED_
 
 export const OWN_RULE_ID_PREFIX = `${TOOL_IDENTITY.ownRuleSet}/`;
 
-const commentTextOf = (request: { readonly comment: InlineConfigNode }): string => {
+const mapCommentToText = (request: { readonly comment: LintComment }): string => {
   switch (request.comment.type) {
     case "Line":
       return `//${request.comment.value}`.trim();
@@ -41,8 +41,8 @@ export const mapCommentToRuleIds = (request: { readonly value: string }): readon
   }
 };
 
-const namesAMisnamedRule = (request: {
-  readonly comment: InlineConfigNode;
+const mapCommentToNaming = (request: {
+  readonly comment: LintComment;
   readonly checkRuleIds: readonly string[];
 }): "names-one" | "names-none" =>
   mapCommentToRuleIds({ value: request.comment.value }).some(
@@ -51,53 +51,61 @@ const namesAMisnamedRule = (request: {
     ? "names-one"
     : "names-none";
 
-type SourceCodeWithInlineConfig = {
-  readonly text: string;
-  readonly getInlineConfigNodes?: () => readonly unknown[];
+type CommentsContext = Pick<Rule.RuleContext, "report"> & {
+  readonly sourceCode: Pick<SourceCode, "getAllComments">;
 };
 
-const inlineConfigNodesOf = (request: {
-  readonly sourceCode: SourceCodeWithInlineConfig;
-}): readonly unknown[] | undefined => request.sourceCode.getInlineConfigNodes?.();
+type MisnamedComment = { readonly comment: LintComment; readonly text: string };
 
-type MisnamedComment = { readonly comment: InlineConfigNode; readonly text: string };
-
-export const misnamedCommentsIn = (request: {
-  readonly nodes: unknown;
+export const mapCommentsToMisnamed = (request: {
+  readonly comments: readonly unknown[];
   readonly checkRuleIds: readonly string[];
 }): readonly MisnamedComment[] => {
-  const parsed = inlineConfigNodesSchema.safeParse(request.nodes);
-  return (parsed.success ? parsed.data : [])
+  return request.comments
+    .flatMap((written) => {
+      const parsed = commentSchema.safeParse(written);
+      return parsed.success ? [parsed.data] : [];
+    })
     .filter(
       (comment) =>
-        namesAMisnamedRule({ comment, checkRuleIds: request.checkRuleIds }) === "names-one",
+        mapCommentToNaming({ comment, checkRuleIds: request.checkRuleIds }) === "names-one",
     )
-    .map((comment) => ({ comment, text: commentTextOf({ comment }) }));
+    .map((comment) => ({ comment, text: mapCommentToText({ comment }) }));
 };
 
-export const misnamedDisableRule = (request: { readonly checkRuleIds: readonly string[] }) =>
-  siteRule({
-    meta: {
-      type: "problem",
-      docs: {
-        description:
-          "Reports a disable comment naming a rule of Hone's namespace that is no check.",
-      },
-      schema: [],
-      messages: { misnamed: "{{text}}" },
-    },
-    observe: (context) => ({
-      file: () => {
-        misnamedCommentsIn({
-          nodes: inlineConfigNodesOf({ sourceCode: context.sourceCode }),
-          checkRuleIds: request.checkRuleIds,
-        }).forEach((misnamed) => {
-          context.report({
-            loc: misnamed.comment.loc,
-            messageId: "misnamed",
-            data: { text: misnamed.text },
-          });
-        });
-      },
-    }),
-  });
+type FileListener = { readonly [WHOLE_FILE_LISTENER]: () => void };
+
+const MISNAMED_DISABLE_META: Rule.RuleMetaData = {
+  type: "problem",
+  docs: {
+    description: "Reports a disable comment naming a rule of Hone's namespace that is no check.",
+  },
+  schema: [],
+  messages: { misnamed: "{{text}}" },
+};
+
+const createCommentsListener = (request: {
+  readonly context: CommentsContext;
+  readonly checkRuleIds: readonly string[];
+}): FileListener => ({
+  [WHOLE_FILE_LISTENER]: () => {
+    mapCommentsToMisnamed({
+      comments: request.context.sourceCode.getAllComments(),
+      checkRuleIds: request.checkRuleIds,
+    }).forEach((misnamed) => {
+      request.context.report({
+        loc: misnamed.comment.loc,
+        messageId: "misnamed",
+        data: { text: misnamed.text },
+      });
+    });
+  },
+});
+
+export const createMisnamedDisableRule = (request: {
+  readonly checkRuleIds: readonly string[];
+}) => ({
+  meta: MISNAMED_DISABLE_META,
+  create: (context: CommentsContext): FileListener =>
+    createCommentsListener({ context, checkRuleIds: request.checkRuleIds }),
+});
