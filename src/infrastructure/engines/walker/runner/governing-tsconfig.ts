@@ -1,14 +1,14 @@
-import type { RepoPath } from "../../../../../domain/repository/repo-path-types.ts";
-import { createConfigReach } from "../../runner/pieces/config-reach.ts";
-import { mapFileToFolderScope } from "../../runner/pieces/source-scope.ts";
-import type { WalkerDisk } from "../../runner/pieces/walker-piece.ts";
-import type { ConfigReference } from "../../runner/toolchain/config-references.ts";
+import type { RepoPath } from "../../../../domain/repository/repo-path-types.ts";
+import { createConfigReach } from "./pieces/config-reach.ts";
+import { mapFileToFolderScope } from "./pieces/source-scope.ts";
+import type { WalkerDisk } from "./pieces/walker-piece.ts";
+import type { ConfigReference } from "./toolchain/config-references.ts";
 import {
   createTsconfigReader,
   type TsconfigListing,
   type TsconfigReader,
-} from "../../runner/toolchain/typescript-config.ts";
-import type { CompilerOptions, SyntaxApi } from "../../runner/toolchain/typescript-parse.ts";
+} from "./toolchain/typescript-config.ts";
+import type { CompilerOptions, SyntaxApi } from "./toolchain/typescript-parse.ts";
 
 export type ParsedTsconfig = {
   readonly options: CompilerOptions;
