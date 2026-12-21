@@ -15,6 +15,7 @@ import {
   type PiecePluginSources,
   readPiecePlugin,
 } from "../pieces/piece-plugin.ts";
+import { mapReusedRuleFailureToText } from "../pieces/reused-rule-failure-text.ts";
 import type { EslintMajorBoundary } from "../toolchain/eslint-major-boundary.ts";
 import {
   checkRuleIdOf,
@@ -119,7 +120,7 @@ export const honePluginFailureText = (request: { readonly failure: HonePluginFai
     case "plugin-invalid":
       return `the plugin module ${failure.pluginModule} of the piece ${failure.pieceFile} is not an ESLint plugin: ${failure.detail}`;
     case "rule-missing":
-      return `the piece ${failure.pieceFile} reuses the rule ${failure.rule}, which ${failure.reuses} does not hold`;
+      return `the piece ${failure.pieceFile} cannot be built: ${mapReusedRuleFailureToText({ failure })}`;
     case "piece-rule-missing":
       return `the piece ${failure.pieceFile} runs the rule ${failure.rule}, which its plugin module does not hold`;
     case "check-rule-missing":

@@ -1,0 +1,18 @@
+import { describe, expect, it } from "vitest";
+
+import { mapReusedRuleFailureToText } from "./reused-rule-failure-text.ts";
+import type { ReusedRuleFailure } from "./reused-rule-port.ts";
+
+describe("mapReusedRuleFailureToText", () => {
+  it("names the reused rule and the source that does not hold it", () => {
+    const failure: ReusedRuleFailure = {
+      kind: "rule-missing",
+      reuses: "typescript-eslint",
+      rule: "no-such-rule",
+    };
+
+    const text = mapReusedRuleFailureToText({ failure });
+
+    expect(text).toBe("the reused rule no-such-rule is not one typescript-eslint holds");
+  });
+});
