@@ -436,39 +436,12 @@ describe("mapDocumentToSettingsFile", () => {
     readonly fault: SettingsFileFault;
   }>([
     {
-      name: "the reason-only option, which version 2 does not have",
-      document: { ...SMALLEST_DOCUMENT, fileExceptionWhyChains: "optional" },
+      name: "keys from an earlier version, refused like any other",
+      document: { ...SMALLEST_DOCUMENT, clauses: {}, assessment: {} },
       fault: {
         kind: "malformed",
         detail:
-          '✖ removed: "fileExceptionWhyChains"; every record shows its why-chain in version 2\n  → at fileExceptionWhyChains',
-      },
-    },
-    {
-      name: "version 1's clauses, which version 2 calls checks",
-      document: { ...SMALLEST_DOCUMENT, clauses: {} },
-      fault: {
-        kind: "malformed",
-        detail:
-          '✖ renamed: "clauses" is "checks" in version 2, addressed <symptom>#<check>\n  → at clauses',
-      },
-    },
-    {
-      name: "version 1's clauseSettings, which version 2 calls checkSettings",
-      document: { ...SMALLEST_DOCUMENT, clauseSettings: {} },
-      fault: {
-        kind: "malformed",
-        detail:
-          '✖ renamed: "clauseSettings" is "checkSettings" in version 2, addressed <symptom>#<check>\n  → at clauseSettings',
-      },
-    },
-    {
-      name: "version 1's assessment, whose forfeiture is a top-level key in version 2",
-      document: { ...SMALLEST_DOCUMENT, assessment: { forfeiture: "elsewhere" } },
-      fault: {
-        kind: "malformed",
-        detail:
-          '✖ renamed: "assessment" is "forfeiture" in version 2, at the top level\n  → at assessment',
+          '✖ not a settings key: "clauses", "assessment"; hone upgrade rewrites a settings file from an earlier version',
       },
     },
     {
@@ -489,7 +462,11 @@ describe("mapDocumentToSettingsFile", () => {
     {
       name: "a key the file does not define",
       document: { ...SMALLEST_DOCUMENT, numbers: [] },
-      fault: { kind: "malformed", detail: '✖ Unrecognized key: "numbers"' },
+      fault: {
+        kind: "malformed",
+        detail:
+          '✖ not a settings key: "numbers"; hone upgrade rewrites a settings file from an earlier version',
+      },
     },
     {
       name: "a version other than 2",
@@ -560,18 +537,6 @@ describe("mapDocumentToSettingsFile", () => {
         kind: "malformed",
         detail:
           "✖ a generated entry names files under a named folder\n  → at generated[0].files[0]",
-      },
-    },
-    {
-      name: "version 1's conventions key, whose generated is a top-level key in version 2",
-      document: {
-        ...SMALLEST_DOCUMENT,
-        conventions: { generated: [{ files: ["generated/*.ts"], outsideParty: "codegen" }] },
-      },
-      fault: {
-        kind: "malformed",
-        detail:
-          '✖ renamed: "conventions" is gone in version 2; its "generated" is a top-level key\n  → at conventions',
       },
     },
     {
