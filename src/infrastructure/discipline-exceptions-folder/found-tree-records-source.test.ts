@@ -7,6 +7,10 @@ import type {
   RecordsSource,
 } from "../../application/ports/records/records-source.ts";
 import type { FoundTreeTextPort } from "../../application/ports/upgrade/found-tree-text.ts";
+import {
+  createRuleContent,
+  type RuleSetContent,
+} from "../../domain/language-layer/rule-content.ts";
 import type {
   Check,
   Engine,
@@ -177,8 +181,12 @@ const HONE_NAMES_TEXT = `{
 
 const RECORDS_PATHS = ["hone-records", "disciplines.json"] as const;
 
+const HONE_CATALOGUES: readonly RuleSetContent<Check>[] = [
+  { ruleSet: TOOL_RULE_SET, catalogue: SETTINGS_CATALOGUE },
+];
+
 const createToolFolder = (request: {
-  readonly catalogue: SymptomCatalogue;
+  readonly catalogues: readonly RuleSetContent<Check>[];
   readonly repoRoot: AbsolutePath;
 }) => ({
   fileText: {
@@ -188,7 +196,7 @@ const createToolFolder = (request: {
   path: createPathPort({ flavour: "posix", workingDirectory: () => "/" }),
   installRoot: request.repoRoot,
   repoRoot: request.repoRoot,
-  catalogue: request.catalogue,
+  content: createRuleContent({ catalogues: request.catalogues }),
 });
 
 const createTeamRecordsSource = (request: {
@@ -218,12 +226,15 @@ const createTeamRecordsSource = (request: {
     forms: [],
     symptom,
   };
-  const catalogue: SymptomCatalogue = {
-    ...SETTINGS_CATALOGUE,
-    symptoms: [symptom],
-    checks: [check],
-  };
-  const folder = createToolFolder({ catalogue, repoRoot: request.repoRoot });
+  const folder = createToolFolder({
+    catalogues: [
+      {
+        ruleSet: request.team.ruleSet,
+        catalogue: { ...SETTINGS_CATALOGUE, symptoms: [symptom], checks: [check] },
+      },
+    ],
+    repoRoot: request.repoRoot,
+  });
   const read = vi
     .fn<FileTextPort["read"]>()
     .mockReturnValueOnce({ outcome: "ok", value: HONE_NAMES_TEXT })
@@ -270,7 +281,7 @@ describe("createFoundTreeRecordsSource", () => {
           .mockReturnValue({ outcome: "ok", value: { presence: "absent-from-tree" } }),
       },
       repoRoot: repoRoot.value,
-      folder: createToolFolder({ catalogue: SETTINGS_CATALOGUE, repoRoot: repoRoot.value }),
+      folder: createToolFolder({ catalogues: HONE_CATALOGUES, repoRoot: repoRoot.value }),
     });
 
     const read = source.read();
@@ -301,7 +312,7 @@ describe("createFoundTreeRecordsSource", () => {
       exceptions,
       foundTree,
       repoRoot: repoRoot.value,
-      folder: createToolFolder({ catalogue: SETTINGS_CATALOGUE, repoRoot: repoRoot.value }),
+      folder: createToolFolder({ catalogues: HONE_CATALOGUES, repoRoot: repoRoot.value }),
     });
 
     const atBase = source.readAt();
@@ -335,7 +346,7 @@ describe("createFoundTreeRecordsSource", () => {
         }),
       },
       repoRoot: repoRoot.value,
-      folder: createToolFolder({ catalogue: SETTINGS_CATALOGUE, repoRoot: repoRoot.value }),
+      folder: createToolFolder({ catalogues: HONE_CATALOGUES, repoRoot: repoRoot.value }),
     });
 
     const atBase = source.readAt();
@@ -555,7 +566,7 @@ describe("createFoundTreeRecordsSourceFactory", () => {
       foundTree,
     });
     const source = recordsSourceOf({
-      ...createToolFolder({ catalogue: SETTINGS_CATALOGUE, repoRoot: repoRoot.value }),
+      ...createToolFolder({ catalogues: HONE_CATALOGUES, repoRoot: repoRoot.value }),
       directory: { list: vi.fn() },
       git: { textInBase: vi.fn() },
       gitTree: { pathsAt: vi.fn() },

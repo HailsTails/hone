@@ -85,7 +85,7 @@ describe("machine reach in a unit test", () => {
     });
   });
 
-  it("keeps reporting a subpath of a mocked package, which the mock does not replace", () => {
+  it("keeps reporting imports of modules the mock does not replace", () => {
     assert(parsed.outcome === "ok");
     const file = repoPathSchema.parse("src/store.test.ts");
     const binding: CheckBinding = {
@@ -98,7 +98,8 @@ describe("machine reach in a unit test", () => {
       edition: FIRST_EDITION,
       settings: { module: "machine-reach.ts" },
     };
-    const source = 'vi.mock("pg");\nimport { Client } from "pg";\nimport { Pool } from "pg/lib";';
+    const source =
+      'vi.mock("pg");\nimport { Client } from "pg";\nimport { Pool } from "pg/lib";\nvi.mock("sqlite");\nimport { DatabaseSync } from "node:sqlite";';
     const prepared = check.createCheck({
       bindings: [binding],
       repository: {
@@ -132,6 +133,12 @@ describe("machine reach in a unit test", () => {
         check: binding.address,
         anchor: { line: 3, column: 0 },
         snippet: 'import { Pool } from "pg/lib";',
+      },
+      {
+        file,
+        check: binding.address,
+        anchor: { line: 5, column: 0 },
+        snippet: 'import { DatabaseSync } from "node:sqlite";',
       },
     ]);
   });

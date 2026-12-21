@@ -11,6 +11,9 @@ import { engineIdSchema } from "../../../src/infrastructure/hone-config-file/ide
 import {
   createRunnerFolderSegments,
   createSharedPluginFolderSegments,
+  INSTALL_ENGINES_SEGMENTS,
+  INSTALL_SOURCE_FOLDER,
+  RUNNER_FOLDER,
 } from "../../../src/infrastructure/node/modules/install-layout.ts";
 import { CHANGELOG_FILE } from "../../release/changelog.ts";
 import type { ModuleExport } from "../published-manifest/published-manifest.ts";
@@ -41,21 +44,21 @@ const SOURCE_MODULE_EXTENSION = ".ts";
 
 const BUILT_MODULE_EXTENSION = ".js";
 
-const COMMAND_SOURCE = "src/hone.ts";
+const COMMAND_SOURCE = `${INSTALL_SOURCE_FOLDER}/hone.ts`;
 
-const RUNNER_ENTRY = /^src\/infrastructure\/engines\/[^/]+\/runner\/runner\.ts$/;
+const ENGINES_FOLDER = INSTALL_ENGINES_SEGMENTS.join("/");
 
-const TOP_LEVEL_PROCESS_ENTRY = /^src\/[^/]+\.process\.ts$/;
+const RUNNER_ENTRY = new RegExp(`^${ENGINES_FOLDER}/[^/]+/${RUNNER_FOLDER}/runner\\.ts$`);
+
+const TOP_LEVEL_PROCESS_ENTRY = new RegExp(`^${INSTALL_SOURCE_FOLDER}/[^/]+\\.process\\.ts$`);
 
 const PROCESS_ENTRY_SHAPES = [RUNNER_ENTRY, TOP_LEVEL_PROCESS_ENTRY] as const;
 
-const PIECE_FILE = /^src\/infrastructure\/engines\/([^/]+)\/([^/]+)\/piece\.json$/;
+const PIECE_FILE = new RegExp(`^${ENGINES_FOLDER}/([^/]+)/([^/]+)/piece\\.json$`);
 
 const NAMED_PIECE_FILE = new RegExp(
-  `^src/infrastructure/engines/([^/]+)/(${CATALOGUE_NAME})/(${CATALOGUE_NAME})/piece\\.json$`,
+  `^${ENGINES_FOLDER}/([^/]+)/(${CATALOGUE_NAME})/(${CATALOGUE_NAME})/piece\\.json$`,
 );
-
-const RUNNER_FOLDER = "runner";
 
 const SHIPPED_DOCUMENTS = new Set([
   "README.md",

@@ -2,7 +2,7 @@ import { assert, describe, expect, it } from "vitest";
 
 import {
   clauseAddressText,
-  sameClauseAddress,
+  compareClauseAddresses,
   TOOL_RULE_SET,
 } from "../../domain/rule-set/clause-address.ts";
 import { createClauseId } from "../../domain/rule-set/create-clause-id.ts";
@@ -117,14 +117,14 @@ describe("clauseAddressText", () => {
   );
 });
 
-describe("sameClauseAddress", () => {
+describe("compareClauseAddresses", () => {
   it("is same for the hone-prefixed and bare forms", () => {
     const cd15 = createDisciplineId("CD-15");
     assert(cd15.outcome === "ok");
     const loops = createClauseId("loops");
     assert(loops.outcome === "ok");
 
-    const same = sameClauseAddress({
+    const same = compareClauseAddresses({
       left: { ruleSet: TOOL_RULE_SET, discipline: cd15.value, clause: loops.value },
       right: { ruleSet: TOOL_RULE_SET, discipline: cd15.value, clause: loops.value },
     });
@@ -138,7 +138,7 @@ describe("sameClauseAddress", () => {
       const left = clauseAddressSchema.parse(text);
       const right = clauseAddressSchema.parse(text);
 
-      const same = sameClauseAddress({ left, right });
+      const same = compareClauseAddresses({ left, right });
 
       expect(same).toBe("same");
     },
@@ -157,7 +157,7 @@ describe("sameClauseAddress", () => {
     const leftAddress = clauseAddressSchema.parse(left);
     const rightAddress = clauseAddressSchema.parse(right);
 
-    const same = sameClauseAddress({ left: leftAddress, right: rightAddress });
+    const same = compareClauseAddresses({ left: leftAddress, right: rightAddress });
 
     expect(same).toBe("different");
   });

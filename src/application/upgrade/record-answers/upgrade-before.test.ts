@@ -7,13 +7,14 @@ import type {
   SymptomCatalogue,
   UnboundRecordKind,
 } from "../../../domain/language-layer/symptom-catalogue.ts";
+import { createVersionOneContent } from "../../../domain/records/upgrade/version-one-clauses.ts";
 import type { LoadFailure } from "../../../domain/report/load-failure.ts";
 import type { AbsolutePath } from "../../../domain/repository/absolute-path-types.ts";
 import { createAbsoluteRoot } from "../../../domain/repository/absolute-path.ts";
 import type { RepoPath } from "../../../domain/repository/repo-path-types.ts";
 import { createRepoPath } from "../../../domain/repository/repo-path.ts";
 import type { ClauseAddress } from "../../../domain/rule-set/clause-address-types.ts";
-import { TOOL_RULE_SET } from "../../../domain/rule-set/clause-address.ts";
+import { TOOL_RULE_SET, createMemberClauseIndex } from "../../../domain/rule-set/clause-address.ts";
 import { createClauseAddress } from "../../../domain/rule-set/create-clause-address.ts";
 import { createEdition } from "../../../domain/rule-set/create-edition.ts";
 import type { Edition } from "../../../domain/rule-set/edition-types.ts";
@@ -23,20 +24,20 @@ import type { SelectionReading } from "../../../domain/settings/selection/select
 import type { LoadedEngine, NamedEnginePort } from "../../ports/engine/engine-port.ts";
 import type { SelectionRepository } from "../../ports/selection/selection-repository.ts";
 import type { VersionOneProjectionInspection } from "../../ports/upgrade/version-one-projection-port.ts";
-import { createUpgradeBefore } from "./upgrade-before.ts";
+import { createUpgradeBefore, mapClauseRuleIdsToCheckRules } from "./upgrade-before.ts";
 
 const REPO = "/repo";
 const INSTALL = "/install";
 const SELECTION: ConsumerSelectionFile = {
   version: 1,
   ruleSets: [],
-  clauses: [],
+  clauses: createMemberClauseIndex({ members: [] }),
   exclude: [],
   eslintConfigRoots: [],
   fileExceptionWhyChains: "optional",
   reportOutput: "full",
   assessment: { forfeiture: "this-run" },
-  clauseSettings: [],
+  clauseSettings: createMemberClauseIndex({ members: [] }),
   checkEditions: "pinned",
 };
 
@@ -157,9 +158,10 @@ const createSources = (request: { readonly catalogue: SymptomCatalogue }) => ({
 const createInspection = (request: {
   readonly rootFile: RepoPath;
   readonly pkgFile: RepoPath;
+  readonly loops: ClauseAddress;
 }): VersionOneProjectionInspection => ({
   files: [request.rootFile, request.pkgFile],
-  ruleIds: new Map([["CD-15#loops", "hone/no-loops"]]),
+  clauseRuleIds: [{ clause: request.loops, ruleId: "hone/no-loops" }],
 });
 
 const VERSION_ONE_TEXT =
@@ -172,7 +174,7 @@ const createUpgradeInputs = (request: {
   readonly projectionFile: RepoPath;
 }): Parameters<typeof createUpgradeBefore>[0] => ({
   selection: SELECTION,
-  catalogues: [],
+  versionOne: createVersionOneContent({ catalogues: [] }),
   check: {
     repoRoot: request.repoRoot,
     installRoot: request.installRoot,
@@ -235,26 +237,39 @@ const createEslintMeasuredBefore = (request: {
     .mockResolvedValue({ outcome: "ok", value: ESLINT_MEASURED });
   const before = createUpgradeBefore({
     ...input,
-    selection: { ...SELECTION, clauses: [[request.loops, { state: "run", mechanism: "eslint" }]] },
-    catalogues: [
-      {
-        ruleSet: TOOL_RULE_SET,
-        catalogue: CATALOGUE,
-        versionOneClauses: [
-          {
-            clause: request.loops,
-            sight: { kind: "one-symptom", symptom: LOOP.symptom },
-            checks: [LOOP],
-          },
-        ],
-      },
-    ],
+    selection: {
+      ...SELECTION,
+      clauses: createMemberClauseIndex({
+        members: [{ clause: request.loops, choice: { state: "run", mechanism: "eslint" } }],
+      }),
+    },
+    versionOne: createVersionOneContent({
+      catalogues: [
+        {
+          ruleSet: TOOL_RULE_SET,
+          catalogue: CATALOGUE,
+          versionOneClauses: createMemberClauseIndex({
+            members: [
+              {
+                clause: request.loops,
+                sight: { kind: "one-symptom", symptom: LOOP.symptom },
+                checks: [LOOP],
+              },
+            ],
+          }),
+        },
+      ],
+    }),
     sources: createSources({ catalogue: CATALOGUE }),
     readPiece: vi.fn().mockReturnValue({ outcome: "ok", value: createPiece(request.edition) }),
     projection: {
       inspect: async () => ({
         outcome: "ok",
-        value: createInspection({ rootFile: request.rootFile, pkgFile: request.pkgFile }),
+        value: createInspection({
+          rootFile: request.rootFile,
+          pkgFile: request.pkgFile,
+          loops: request.loops,
+        }),
       }),
       prepare: vi.fn(),
       mapImportsToVersionTwo: vi.fn(),
@@ -629,11 +644,11 @@ describe("createUpgradeBefore", () => {
     });
     assert(projections.outcome === "ok");
     const [rootFile, pkgFile] = projections.value;
-    const inspection = createInspection({ rootFile, pkgFile });
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const loops = createClauseAddress("CD-15#loops");
     assert(loops.outcome === "ok");
+    const inspection = createInspection({ rootFile, pkgFile, loops: loops.value });
     const read = vi.fn<SelectionRepository["read"]>().mockReturnValue({
       outcome: "ok",
       value: createEslintSelection({ edition: firstEdition.value, loops: loops.value }),
@@ -676,6 +691,56 @@ describe("createUpgradeBefore", () => {
     expect(observed).toEqual({
       baseline: { measured: "no", base: { state: "not-given" } },
       askedGit: [[], [], []],
+    });
+  });
+});
+
+describe("mapClauseRuleIdsToCheckRules", () => {
+  it("reads each check's rule id by the check's own clause", () => {
+    const addresses = everyOk({
+      entries: ["CD-15#loops", "CD-14#class-syntax"] as const,
+      resolve: createClauseAddress,
+    });
+    assert(addresses.outcome === "ok");
+    const [loops, classSyntax] = addresses.value;
+    const checks = [
+      ["loop-keyword#loops", loops],
+      ["authored-class-or-this#class-keyword", classSyntax],
+    ] as const;
+    const clauseRuleIds = [
+      { clause: classSyntax, ruleId: "hone/no-class-authoring" },
+      { clause: loops, ruleId: "hone/no-loops" },
+    ];
+
+    const rules = mapClauseRuleIdsToCheckRules({ checks, clauseRuleIds });
+
+    expect(rules).toEqual({
+      outcome: "ok",
+      value: [
+        ["loop-keyword#loops", "hone/no-loops"],
+        ["authored-class-or-this#class-keyword", "hone/no-class-authoring"],
+      ],
+    });
+  });
+
+  it("refuses a check whose clause the projection names no rule for", () => {
+    const addresses = everyOk({
+      entries: ["CD-15#loops", "CD-14#class-syntax"] as const,
+      resolve: createClauseAddress,
+    });
+    assert(addresses.outcome === "ok");
+    const [loops, classSyntax] = addresses.value;
+    const checks = [["loop-keyword#loops", loops]] as const;
+    const clauseRuleIds = [{ clause: classSyntax, ruleId: "hone/no-class-authoring" }];
+
+    const rules = mapClauseRuleIdsToCheckRules({ checks, clauseRuleIds });
+
+    expect(rules).toEqual({
+      outcome: "failed",
+      error: {
+        kind: "version-one-run-failed",
+        detail: "the version one projection names no rule for loop-keyword#loops",
+      },
     });
   });
 });

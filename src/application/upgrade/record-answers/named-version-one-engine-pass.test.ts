@@ -7,14 +7,15 @@ import type {
   AuthorisedLocationKind,
   UnboundRecordKind,
 } from "../../../domain/language-layer/symptom-catalogue.ts";
-import type {
-  UpgradeCatalogue,
-  VersionOneClause,
+import {
+  createVersionOneContent,
+  type UpgradeCatalogue,
+  type VersionOneClause,
 } from "../../../domain/records/upgrade/version-one-clauses.ts";
 import { createAbsoluteRoot } from "../../../domain/repository/absolute-path.ts";
 import { createRepoPath } from "../../../domain/repository/repo-path.ts";
 import type { ClauseAddress, TeamRuleSet } from "../../../domain/rule-set/clause-address-types.ts";
-import { TOOL_RULE_SET } from "../../../domain/rule-set/clause-address.ts";
+import { TOOL_RULE_SET, createMemberClauseIndex } from "../../../domain/rule-set/clause-address.ts";
 import { createClauseAddress } from "../../../domain/rule-set/create-clause-address.ts";
 import { createEdition } from "../../../domain/rule-set/create-edition.ts";
 import { createRuleSetName } from "../../../domain/rule-set/create-rule-set-name.ts";
@@ -152,13 +153,15 @@ const createCatalogueFixtures = (request: { readonly loops: ClauseAddress }) => 
   const upgradeCatalogue: UpgradeCatalogue = {
     ruleSet: TOOL_RULE_SET,
     catalogue,
-    versionOneClauses: [loopClause],
+    versionOneClauses: createMemberClauseIndex({ members: [loopClause] }),
   };
 
   const eslintUpgradeCatalogue: UpgradeCatalogue = {
     ruleSet: TOOL_RULE_SET,
     catalogue: eslintCatalogue,
-    versionOneClauses: [{ ...loopClause, checks: [eslintLoop] }],
+    versionOneClauses: createMemberClauseIndex({
+      members: [{ ...loopClause, checks: [eslintLoop] }],
+    }),
   };
 
   return {
@@ -180,16 +183,18 @@ const createInputFixtures = (request: { readonly loops: ClauseAddress }) => {
     selection: {
       version: 1,
       ruleSets: [],
-      clauses: [[request.loops, { state: "run", mechanism: "walker" }]],
+      clauses: createMemberClauseIndex({
+        members: [{ clause: request.loops, choice: { state: "run", mechanism: "walker" } }],
+      }),
       exclude: [],
       eslintConfigRoots: [],
       fileExceptionWhyChains: "optional",
       reportOutput: "full",
       assessment: { forfeiture: "this-run" },
-      clauseSettings: [],
+      clauseSettings: createMemberClauseIndex({ members: [] }),
       checkEditions: "pinned",
     },
-    catalogues: [],
+    versionOne: createVersionOneContent({ catalogues: [] }),
     moduleExtension: ".ts",
     path: { join: vi.fn() },
     modules: { load: vi.fn() },
@@ -219,9 +224,11 @@ const createPassFixtures = (request: { readonly loops: ClauseAddress }) => {
     selected: [{ address: request.loops, mechanism: "eslint", exceptions: "allowed" }],
     selection: {
       ...fixtures.input.selection,
-      clauses: [[request.loops, { state: "run", mechanism: "eslint" }]],
+      clauses: createMemberClauseIndex({
+        members: [{ clause: request.loops, choice: { state: "run", mechanism: "eslint" } }],
+      }),
     },
-    catalogues: [fixtures.eslintUpgradeCatalogue],
+    versionOne: createVersionOneContent({ catalogues: [fixtures.eslintUpgradeCatalogue] }),
     sources: {
       ...fixtures.input.sources,
       ruleSetRoot: vi.fn().mockReturnValue({ outcome: "ok", value: INSTALL }),
@@ -246,13 +253,15 @@ const createPassFixtures = (request: { readonly loops: ClauseAddress }) => {
         reviewOnlyChecks: [],
         checks: [teamLoop],
       },
-      versionOneClauses: [
-        {
-          clause: teamClause,
-          sight: { kind: "one-symptom", symptom: teamLoop.symptom },
-          checks: [teamLoop],
-        },
-      ],
+      versionOneClauses: createMemberClauseIndex({
+        members: [
+          {
+            clause: teamClause,
+            sight: { kind: "one-symptom", symptom: teamLoop.symptom },
+            checks: [teamLoop],
+          },
+        ],
+      }),
     };
   };
 
@@ -350,7 +359,7 @@ describe("createNamedVersionOneEnginePass", () => {
       ...fixtures.input,
       repoRoot,
       installRoot,
-      catalogues: [fixtures.upgradeCatalogue],
+      versionOne: createVersionOneContent({ catalogues: [fixtures.upgradeCatalogue] }),
       sources: {
         ...fixtures.input.sources,
         ruleSetRoot: vi.fn().mockReturnValue({ outcome: "ok", value: installRoot }),
@@ -408,7 +417,7 @@ describe("createNamedVersionOneEnginePass", () => {
       ...input,
       repoRoot,
       installRoot,
-      catalogues: [upgradeCatalogue],
+      versionOne: createVersionOneContent({ catalogues: [upgradeCatalogue] }),
       sources: {
         ...input.sources,
         ruleSetRoot: vi.fn().mockReturnValue({ outcome: "ok", value: installRoot }),
@@ -459,7 +468,7 @@ describe("createNamedVersionOneEnginePass", () => {
       repoRoot,
       installRoot,
       tree: { unchecked: [], tracked: [source, declaration], declaredConfigRoots: [] },
-      catalogues: [upgradeCatalogue],
+      versionOne: createVersionOneContent({ catalogues: [upgradeCatalogue] }),
       sources: {
         ...input.sources,
         ruleSetRoot: vi.fn().mockReturnValue({ outcome: "ok", value: installRoot }),
@@ -511,7 +520,7 @@ describe("createNamedVersionOneEnginePass", () => {
       ...input,
       repoRoot,
       installRoot,
-      catalogues: [upgradeCatalogue, teamCatalogue],
+      versionOne: createVersionOneContent({ catalogues: [upgradeCatalogue, teamCatalogue] }),
       sources: {
         ...input.sources,
         ruleSetRoot: vi.fn().mockReturnValue({ outcome: "ok", value: installRoot }),
@@ -670,12 +679,14 @@ describe("createNamedVersionOneEnginePass", () => {
       repoRoot,
       installRoot,
       loadFailureDetail,
-      catalogues: [
-        {
-          ...fixtures.upgradeCatalogue,
-          catalogue: { ...fixtures.catalogue, symptoms: [] },
-        },
-      ],
+      versionOne: createVersionOneContent({
+        catalogues: [
+          {
+            ...fixtures.upgradeCatalogue,
+            catalogue: { ...fixtures.catalogue, symptoms: [] },
+          },
+        ],
+      }),
       sources: {
         ...fixtures.input.sources,
         ruleSetRoot: vi.fn().mockReturnValue({ outcome: "ok", value: installRoot }),

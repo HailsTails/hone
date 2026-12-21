@@ -12,12 +12,16 @@ import type {
   UnboundRecordKind,
 } from "../../../domain/language-layer/symptom-catalogue.ts";
 import type { ExceptionRecord } from "../../../domain/records/discipline-exceptions/exception-record.ts";
-import type { UpgradeCatalogue } from "../../../domain/records/upgrade/version-one-clauses.ts";
+import {
+  createVersionOneContent,
+  type UpgradeCatalogue,
+  type VersionOneContent,
+} from "../../../domain/records/upgrade/version-one-clauses.ts";
 import type { RepoPath } from "../../../domain/repository/repo-path-types.ts";
 import { createRepoPath } from "../../../domain/repository/repo-path.ts";
 import type { Result } from "../../../domain/result.ts";
 import type { ClauseAddress } from "../../../domain/rule-set/clause-address-types.ts";
-import { TOOL_RULE_SET } from "../../../domain/rule-set/clause-address.ts";
+import { TOOL_RULE_SET, createMemberClauseIndex } from "../../../domain/rule-set/clause-address.ts";
 import { createClauseAddress } from "../../../domain/rule-set/create-clause-address.ts";
 import { everyOk } from "../../../domain/settings/every-ok.ts";
 import type {
@@ -131,29 +135,31 @@ const createSettingsCatalogue = (request: {
     {
       ruleSet: TOOL_RULE_SET,
       catalogue: settingsCatalogue,
-      versionOneClauses: [
-        {
-          clause: request.loops,
-          sight: { kind: "one-symptom", symptom: LOOP_KEYWORD_ADDRESS },
-          checks: [LOOP_KEYWORD_LOOPS],
-        },
-        {
-          clause: request.testBody,
-          sight: {
-            kind: "symptom-by-form",
-            forms: [
-              { form: "a-for-loop", symptom: LOOP_KEYWORD_ADDRESS },
-              { form: "a-let", symptom: REBINDING_ADDRESS },
-            ],
+      versionOneClauses: createMemberClauseIndex({
+        members: [
+          {
+            clause: request.loops,
+            sight: { kind: "one-symptom", symptom: LOOP_KEYWORD_ADDRESS },
+            checks: [LOOP_KEYWORD_LOOPS],
           },
-          checks: [LOOP_KEYWORD_TEST_BODY, REBINDING_TEST_BODY],
-        },
-        {
-          clause: request.layering,
-          sight: { kind: "one-symptom", symptom: REBINDING_ADDRESS },
-          checks: [],
-        },
-      ],
+          {
+            clause: request.testBody,
+            sight: {
+              kind: "symptom-by-form",
+              forms: [
+                { form: "a-for-loop", symptom: LOOP_KEYWORD_ADDRESS },
+                { form: "a-let", symptom: REBINDING_ADDRESS },
+              ],
+            },
+            checks: [LOOP_KEYWORD_TEST_BODY, REBINDING_TEST_BODY],
+          },
+          {
+            clause: request.layering,
+            sight: { kind: "one-symptom", symptom: REBINDING_ADDRESS },
+            checks: [],
+          },
+        ],
+      }),
     },
   ];
 
@@ -205,14 +211,14 @@ const createSettingsFixtures = (request: {
 
 const createOracleWithPass = (request: {
   readonly pass: Result<EngineFindings, EnginePassFailure>;
-  readonly catalogues: readonly UpgradeCatalogue[];
+  readonly versionOne: VersionOneContent;
 }) => {
   const enginePass: EnginePass = {
     findingsFor: vi.fn<EnginePass["findingsFor"]>().mockResolvedValue(request.pass),
   };
   return {
     enginePass,
-    oracle: createAnsweringOracle({ enginePass, catalogues: request.catalogues }),
+    oracle: createAnsweringOracle({ enginePass, versionOne: request.versionOne }),
   };
 };
 
@@ -226,7 +232,7 @@ describe("createAnsweringOracle", () => {
     const fixtures = createSettingsFixtures({ loops, testBody, layering, file: file.value });
 
     const { oracle } = createOracleWithPass({
-      catalogues: fixtures.catalogues,
+      versionOne: createVersionOneContent({ catalogues: fixtures.catalogues }),
       pass: { outcome: "ok", value: { findings: [fixtures.loopFinding], runs: [QUIET_RUN] } },
     });
 
@@ -253,7 +259,7 @@ describe("createAnsweringOracle", () => {
     const fixtures = createSettingsFixtures({ loops, testBody, layering, file: file.value });
 
     const { oracle } = createOracleWithPass({
-      catalogues: fixtures.catalogues,
+      versionOne: createVersionOneContent({ catalogues: fixtures.catalogues }),
       pass: { outcome: "ok", value: { findings: [], runs: [QUIET_RUN] } },
     });
 
@@ -274,7 +280,7 @@ describe("createAnsweringOracle", () => {
     const fixtures = createSettingsFixtures({ loops, testBody, layering, file: file.value });
 
     const { oracle } = createOracleWithPass({
-      catalogues: fixtures.catalogues,
+      versionOne: createVersionOneContent({ catalogues: fixtures.catalogues }),
       pass: { outcome: "ok", value: { findings: [], runs: [fixtures.suppressingRun] } },
     });
 
@@ -309,7 +315,7 @@ describe("createAnsweringOracle", () => {
       reason: "kept",
     };
     const { oracle, enginePass } = createOracleWithPass({
-      catalogues: fixtures.catalogues,
+      versionOne: createVersionOneContent({ catalogues: fixtures.catalogues }),
       pass: { outcome: "ok", value: { findings: [], runs: [QUIET_RUN] } },
     });
 
@@ -329,7 +335,7 @@ describe("createAnsweringOracle", () => {
     const fixtures = createSettingsFixtures({ loops, testBody, layering, file: file.value });
 
     const { oracle } = createOracleWithPass({
-      catalogues: fixtures.catalogues,
+      versionOne: createVersionOneContent({ catalogues: fixtures.catalogues }),
       pass: {
         outcome: "failed",
         error: { kind: "version-one-run-failed", detail: "the eslint runner threw" },

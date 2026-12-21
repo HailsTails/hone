@@ -2,7 +2,7 @@ import { assert, describe, expect, it } from "vitest";
 
 import type { Check, Symptom } from "../../language-layer/symptom-catalogue.ts";
 import { createRepoPath } from "../../repository/repo-path.ts";
-import { TOOL_RULE_SET } from "../../rule-set/clause-address.ts";
+import { createClauseIndex, TOOL_RULE_SET } from "../../rule-set/clause-address.ts";
 import { createClauseAddress } from "../../rule-set/create-clause-address.ts";
 import { everyOk } from "../../settings/every-ok.ts";
 import {
@@ -54,9 +54,11 @@ describe("createBaseEntryStanding", () => {
         entry,
         answer: { reach: "whole-clause" },
       },
-      clauseChecks: new Map([
-        ["CD-15#loops", [{ ...loopKeywordLoops, heldSymptom: LOOP_KEYWORD }]],
-      ]),
+      versionOne: {
+        clauseChecks: createClauseIndex({
+          entries: [[loops.value, [{ ...loopKeywordLoops, heldSymptom: LOOP_KEYWORD }]]],
+        }),
+      },
     });
 
     expect(standing).toEqual({
@@ -112,9 +114,11 @@ describe("createBaseEntryStanding", () => {
         entry,
         answer: { reach: "whole-clause" },
       },
-      clauseChecks: new Map([
-        ["ui/UI-15#client-scripts", [{ ...scriptTags, heldSymptom: inlineScript }]],
-      ]),
+      versionOne: {
+        clauseChecks: createClauseIndex({
+          entries: [[clientScripts.value, [{ ...scriptTags, heldSymptom: inlineScript }]]],
+        }),
+      },
     });
 
     expect(standing).toEqual({
@@ -154,7 +158,7 @@ describe("createBaseEntryStanding", () => {
         entry,
         answer: { reach: "whole-clause" },
       },
-      clauseChecks: new Map(),
+      versionOne: { clauseChecks: createClauseIndex({ entries: [] }) },
     });
 
     expect(standing).toEqual({ standing: "not-held-at-base", entry });
@@ -182,7 +186,7 @@ describe("createBaseEntryStanding", () => {
         entry: { kind: "authorised-location", clause: "CD-15#loops" },
         answer: { reach: "whole-clause" },
       },
-      clauseChecks: new Map(),
+      versionOne: { clauseChecks: createClauseIndex({ entries: [] }) },
     });
 
     expect(standing).toEqual({
@@ -466,9 +470,11 @@ describe("createBaseStandingRecords", () => {
       ],
       unreadable: [],
       carveOuts: [],
-      clauseChecks: new Map([
-        ["CD-15#loops", [{ ...loopKeywordLoops, heldSymptom: LOOP_KEYWORD }]],
-      ]),
+      versionOne: {
+        clauseChecks: createClauseIndex({
+          entries: [[loops.value, [{ ...loopKeywordLoops, heldSymptom: LOOP_KEYWORD }]]],
+        }),
+      },
     });
 
     expect(records.documents).toEqual([
@@ -481,6 +487,53 @@ describe("createBaseStandingRecords", () => {
         },
       },
     ]);
+  });
+
+  it("writes a carried carve-out as a debt record at each check of its clause", () => {
+    const paths = everyOk({
+      entries: ["config/records", "src/a.ts"] as const,
+      resolve: createRepoPath,
+    });
+    assert(paths.outcome === "ok");
+    const [recordsFolder, aFile] = paths.value;
+    const loops = createClauseAddress("CD-15#loops");
+    assert(loops.outcome === "ok");
+    const loopKeywordLoops: Check = {
+      name: "loops",
+      symptom: { ruleSet: TOOL_RULE_SET, name: "loop-keyword" },
+      page: "loop-keyword/loops.md",
+      engines: [{ name: "walker" }],
+      forms: [],
+      findingSpecifics: [],
+    };
+    const entry = { kind: "file-carve-out", clause: "CD-15#loops", file: "src/a.ts" };
+
+    const records = createBaseStandingRecords({
+      recordsFolder,
+      base: { documents: [], unmapped: [] },
+      selection: { presence: "absent-from-base" },
+      inputs: [],
+      unreadable: [],
+      carveOuts: [{ carveOut: "read", clause: loops.value, file: aFile, entry }],
+      versionOne: {
+        clauseChecks: createClauseIndex({
+          entries: [[loops.value, [{ ...loopKeywordLoops, heldSymptom: LOOP_KEYWORD }]]],
+        }),
+      },
+    });
+
+    expect(records).toEqual({
+      documents: [
+        {
+          file: "config/records/debt/loop-keyword.json",
+          document: {
+            version: 2,
+            records: [{ answers: "loop-keyword#loops", file: "src/a.ts", carried: entry }],
+          },
+        },
+      ],
+      unmapped: [],
+    });
   });
 
   it("leaves a debt file the base already holds as the base holds it", () => {
@@ -516,9 +569,11 @@ describe("createBaseStandingRecords", () => {
           entry: { kind: "file-carve-out" },
         },
       ],
-      clauseChecks: new Map([
-        ["CD-15#loops", [{ ...loopKeywordLoops, heldSymptom: LOOP_KEYWORD }]],
-      ]),
+      versionOne: {
+        clauseChecks: createClauseIndex({
+          entries: [[loops.value, [{ ...loopKeywordLoops, heldSymptom: LOOP_KEYWORD }]]],
+        }),
+      },
     });
 
     expect(records.documents).toEqual([held]);
@@ -552,7 +607,7 @@ describe("createBaseStandingRecords", () => {
       ],
       unreadable: ["unreadable"],
       carveOuts: [{ carveOut: "unreadable", entry: { kind: "file-carve-out" } }],
-      clauseChecks: new Map(),
+      versionOne: { clauseChecks: createClauseIndex({ entries: [] }) },
     });
 
     expect(records).toEqual({

@@ -7,14 +7,22 @@ import { CATALOGUE_NAME } from "../../domain/language-layer/catalogue-name.ts";
 import {
   type AddressedCheck,
   CHECK_ADDRESS_SEPARATOR,
-  checkAddressTextOf,
-  checkNamesOf,
+  mapCheckToAddressText,
+  mapTextToCheckNames,
   type CheckNames,
 } from "../../domain/language-layer/check-address-text.ts";
 import type { VersionTwoLoadFailure } from "../../domain/report/load-failure.ts";
 import type { Result } from "../../domain/result.ts";
 import type { ClauseAddress, RuleSetIdentity } from "../../domain/rule-set/clause-address-types.ts";
-import { clauseAddressText, sameClauseAddress } from "../../domain/rule-set/clause-address.ts";
+import {
+  type ClauseIndex,
+  clauseAddressText,
+  createMemberClauseIndex,
+  findRepeatedClauses,
+  readClauseEntries,
+  readClauseEntry,
+  compareClauseAddresses,
+} from "../../domain/rule-set/clause-address.ts";
 import { RULE_SET_NAMES_SEGMENTS } from "../../domain/rule-set/version-one-names-location.ts";
 import {
   anchorKindSchema,
@@ -61,7 +69,7 @@ export type NamedClause =
 export type VersionOneNames = {
   readonly clauses: CatalogueFile["clauses"];
   readonly claimsPieceForms: readonly ClauseAddress[];
-  readonly namedClauses: readonly NamedClause[];
+  readonly namedClauses: ClauseIndex<NamedClause>;
   readonly clauseOfCheck: ReadonlyMap<string, ClauseAddress>;
   readonly formatsOfToday: FormatsOfToday;
 };
@@ -91,6 +99,12 @@ const versionOneNamesSchema = z
         context.addIssue({ code: "custom", message: `${check} is named by more than one clause` });
       },
     );
+    findRepeatedClauses({ clauses: file.clauses.map(({ clause }) => clause) }).forEach((clause) => {
+      context.addIssue({
+        code: "custom",
+        message: `${clauseAddressText({ address: clause })} is listed more than once`,
+      });
+    });
     file.clauses
       .filter((entry) => (entry.anchor === undefined) === entry.checks.length > 0)
       .forEach((entry) => {
@@ -104,7 +118,7 @@ const versionOneNamesSchema = z
 export const NO_VERSION_ONE_NAMES: VersionOneNames = {
   clauses: [],
   claimsPieceForms: [],
-  namedClauses: [],
+  namedClauses: createMemberClauseIndex({ members: [] }),
   clauseOfCheck: new Map(),
   formatsOfToday: {},
 };
@@ -126,14 +140,16 @@ const namedClauseOf = (entry: NamesEntry): NamedClause =>
         checks: entry.checks.map(addressedCheckOf),
       };
 
-const namesOf = (file: z.output<typeof versionOneNamesSchema>): VersionOneNames => ({
+const mapWireToVersionOneNames = (
+  file: z.output<typeof versionOneNamesSchema>,
+): VersionOneNames => ({
   clauses: file.clauses.flatMap(({ clause, sight }) =>
     sight === "piece-forms" ? [] : [{ clause, sight }],
   ),
   claimsPieceForms: file.clauses.flatMap(({ clause, sight }) =>
     sight === "piece-forms" ? [clause] : [],
   ),
-  namedClauses: file.clauses.map(namedClauseOf),
+  namedClauses: createMemberClauseIndex({ members: file.clauses.map(namedClauseOf) }),
   clauseOfCheck: new Map(
     file.clauses.flatMap(({ clause, checks }) =>
       checks.map((check): readonly [string, ClauseAddress] => [check, clause]),
@@ -142,29 +158,25 @@ const namesOf = (file: z.output<typeof versionOneNamesSchema>): VersionOneNames 
   formatsOfToday: file.recordKinds,
 });
 
-export const checksNamedFor = (request: {
+export const mapClauseToNamedChecks = (request: {
   readonly names: Pick<VersionOneNames, "namedClauses">;
   readonly clause: ClauseAddress;
-}): readonly CheckNames[] =>
-  request.names.namedClauses.flatMap((named) => {
-    if (
-      named.kind !== "mechanical" ||
-      sameClauseAddress({ left: named.clause, right: request.clause }) === "different"
-    ) {
-      return [];
-    }
-    return named.checks.flatMap((check) => {
-      const names = checkNamesOf({ text: checkAddressTextOf({ check }) });
-      return names === undefined ? [] : [names];
-    });
-  });
+}): readonly CheckNames[] => {
+  const named = readClauseEntry({ index: request.names.namedClauses, clause: request.clause });
+  return named?.kind === "mechanical"
+    ? named.checks.flatMap((check) => {
+        const names = mapTextToCheckNames({ text: mapCheckToAddressText({ check }) });
+        return names === undefined ? [] : [names];
+      })
+    : [];
+};
 
 export const versionOneNamesOf = (request: {
   readonly document: unknown;
 }): Result<VersionOneNames, string> => {
   const parsed = versionOneNamesSchema.safeParse(request.document);
   return parsed.success
-    ? { outcome: "ok", value: namesOf(parsed.data) }
+    ? { outcome: "ok", value: mapWireToVersionOneNames(parsed.data) }
     : { outcome: "failed", error: z.prettifyError(parsed.error) };
 };
 
@@ -172,11 +184,11 @@ const listOtherClauses = (request: {
   readonly names: Pick<VersionOneNames, "namedClauses">;
   readonly ruleSet: RuleSetIdentity;
 }): readonly ClauseAddress[] =>
-  request.names.namedClauses
+  readClauseEntries({ index: request.names.namedClauses })
     .map(({ clause }) => clause)
     .filter(
       (clause) =>
-        sameClauseAddress({ left: clause, right: { ...clause, ruleSet: request.ruleSet } }) ===
+        compareClauseAddresses({ left: clause, right: { ...clause, ruleSet: request.ruleSet } }) ===
         "different",
     );
 

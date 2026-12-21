@@ -11,7 +11,6 @@ import type {
 } from "../../../domain/language-layer/symptom-catalogue.ts";
 import type { AbsolutePath } from "../../../domain/repository/absolute-path-types.ts";
 import { createAbsoluteRoot } from "../../../domain/repository/absolute-path.ts";
-import { repoPathOf } from "../../../domain/repository/repo-path-of.ts";
 import { createRepoPath } from "../../../domain/repository/repo-path.ts";
 import type { Result } from "../../../domain/result.ts";
 import type { TeamRuleSet } from "../../../domain/rule-set/clause-address-types.ts";
@@ -33,7 +32,7 @@ import type {
   SettingsFileFormat,
   VersionTwoSettingsFile,
 } from "../../ports/settings/settings-file-format.ts";
-import { listRuleSetCatalogues, readNamedSettings } from "./read-settings.ts";
+import { readNamedSettings } from "./read-settings.ts";
 
 const INSTALL_ROOT = "/install";
 
@@ -443,7 +442,8 @@ describe("readNamedSettings and the settings document", () => {
 
   it("notes each declared convention no check reads yet, and not the test files the walker reads", () => {
     const { settingsCatalogue } = createSettingsFixtures();
-    const domainFolder = repoPathOf("src/domain");
+    const domainFolder = createRepoPath("src/domain");
+    assert(domainFolder.outcome === "ok");
     const installRoot = createAbsoluteRoot(INSTALL_ROOT);
     assert(installRoot.outcome === "ok");
     const editions = everyOk({ entries: ["1", "2"] as const, resolve: createEdition });
@@ -451,7 +451,7 @@ describe("readNamedSettings and the settings document", () => {
     const piece = createLoopsPiece({ first: editions.value[0], second: editions.value[1] });
     const conventions: Conventions = {
       generated: [{ files: ["src/generated/**"], outsideParty: "@graphql-codegen/cli" }],
-      layers: [{ name: "domain", role: "domain", folders: [domainFolder], reaches: [] }],
+      layers: [{ name: "domain", role: "domain", folders: [domainFolder.value], reaches: [] }],
       testFiles: {
         suffixes: ["spec"],
         folders: ["__tests__"],
@@ -491,7 +491,8 @@ describe("readNamedSettings and the settings document", () => {
     assert(installRoot.outcome === "ok");
     const editions = everyOk({ entries: ["1", "2"] as const, resolve: createEdition });
     assert(editions.outcome === "ok");
-    const domainFolder = repoPathOf("src/domain");
+    const domainFolder = createRepoPath("src/domain");
+    assert(domainFolder.outcome === "ok");
     const loopsPiece = createLoopsPiece({ first: editions.value[0], second: editions.value[1] });
 
     const settingsRead = readNamedSettings({
@@ -504,7 +505,9 @@ describe("readNamedSettings and the settings document", () => {
             conventions: {
               ...DEFAULT_CONVENTIONS,
               generated: [{ files: ["src/generated/**"], outsideParty: "@graphql-codegen/cli" }],
-              layers: [{ name: "domain", role: "domain", folders: [domainFolder], reaches: [] }],
+              layers: [
+                { name: "domain", role: "domain", folders: [domainFolder.value], reaches: [] },
+              ],
             },
             declared: ["generated", "layers"],
           },
@@ -1038,7 +1041,13 @@ describe("readNamedSettings", () => {
 
     assert(read.outcome === "ok");
 
-    expect(read.value.externalCatalogues).toEqual([{ ruleSet: acme, catalogue: teamCatalogue }]);
+    expect(read.value.content.catalogue).toEqual({
+      ...fixtures.settingsCatalogue,
+      principles: [...fixtures.settingsCatalogue.principles, ...teamCatalogue.principles],
+      recipes: [...fixtures.settingsCatalogue.recipes, ...teamCatalogue.recipes],
+      symptoms: [...fixtures.settingsCatalogue.symptoms, ...teamCatalogue.symptoms],
+      checks: [...fixtures.settingsCatalogue.checks, ...teamCatalogue.checks],
+    });
   });
 
   it("binds a team's check under a symptom that shares its name with one of Hone's, beside Hone's own", () => {
@@ -1349,40 +1358,6 @@ describe("readNamedSettings", () => {
           edition: editions.value[0],
         },
       },
-    ]);
-  });
-});
-
-describe("listRuleSetCatalogues", () => {
-  it("holds Hone's catalogue alone under Hone's rule set when no team rule set is in effect", () => {
-    const { settingsCatalogue } = createSettingsFixtures();
-
-    const catalogues = listRuleSetCatalogues({ catalogue: settingsCatalogue, settings: {} });
-
-    expect(catalogues).toStrictEqual([{ ruleSet: TOOL_RULE_SET, catalogue: settingsCatalogue }]);
-  });
-
-  it("holds each team rule set's catalogue under its own rule set, after Hone's, in the order they came", () => {
-    const { settingsCatalogue } = createSettingsFixtures();
-    const acmeName = createRuleSetName("acme");
-    assert(acmeName.outcome === "ok");
-    const betaName = createRuleSetName("beta");
-    assert(betaName.outcome === "ok");
-    const acmeCatalogue = { ...settingsCatalogue, symptoms: [], checks: [] };
-    const betaCatalogue = { ...settingsCatalogue, symptoms: [], checks: [], cases: [] };
-    const settings = {
-      externalCatalogues: [
-        { ruleSet: { name: acmeName.value }, catalogue: acmeCatalogue },
-        { ruleSet: { name: betaName.value }, catalogue: betaCatalogue },
-      ],
-    };
-
-    const catalogues = listRuleSetCatalogues({ catalogue: settingsCatalogue, settings });
-
-    expect(catalogues).toStrictEqual([
-      { ruleSet: TOOL_RULE_SET, catalogue: settingsCatalogue },
-      { ruleSet: { name: acmeName.value }, catalogue: acmeCatalogue },
-      { ruleSet: { name: betaName.value }, catalogue: betaCatalogue },
     ]);
   });
 });

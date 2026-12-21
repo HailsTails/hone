@@ -1,4 +1,5 @@
-import { clauseAddressText } from "../../../src/domain/rule-set/clause-address.ts";
+import type { ClauseAddress } from "../../../src/domain/rule-set/clause-address-types.ts";
+import { createClauseIndex, readClauseEntry } from "../../../src/domain/rule-set/clause-address.ts";
 import type {
   CatalogueFile,
   SymptomWire,
@@ -22,18 +23,19 @@ const symptomsSeenBy = (request: { readonly sight: Sight }): readonly string[] =
   }
 };
 
-const reviewedBy = (request: {
+const mapSymptomToReview = (request: {
   readonly file: CatalogueFile;
   readonly symptom: SymptomWire;
 }): "a review clause" | "no review clause" => {
-  const checkedClauses = new Set(
-    request.file.checks.flatMap(({ clause }) =>
-      clause === undefined ? [] : [clauseAddressText({ address: clause })],
+  const checkedClauses = createClauseIndex({
+    entries: request.file.checks.flatMap(
+      ({ clause }): readonly (readonly [ClauseAddress, ClauseAddress])[] =>
+        clause === undefined ? [] : [[clause, clause]],
     ),
-  );
+  });
   return request.file.clauses.some(
     (entry) =>
-      !checkedClauses.has(clauseAddressText({ address: entry.clause })) &&
+      readClauseEntry({ index: checkedClauses, clause: entry.clause }) === undefined &&
       symptomsSeenBy({ sight: entry.sight }).includes(request.symptom.name),
   )
     ? "a review clause"
@@ -51,5 +53,5 @@ export const checkTodayOf = (request: {
   if (request.symptom.seenBy[0] === "person") {
     return "only review";
   }
-  return reviewedBy(request) === "a review clause" ? "review" : "new";
+  return mapSymptomToReview(request) === "a review clause" ? "review" : "new";
 };

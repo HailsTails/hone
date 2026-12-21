@@ -5,6 +5,7 @@ import type { ClauseAddress } from "../rule-set/clause-address-types.ts";
 import { TOOL_RULE_SET } from "../rule-set/clause-address.ts";
 import type { EngineId } from "../rule-set/identifier-types.ts";
 import { isEngineId } from "../rule-set/identifiers.ts";
+import { compareRuleSets } from "../rule-set/rule-set-facts.ts";
 import { ownedNameText } from "../rule-set/rule-set-identity.ts";
 import type { OverrideForfeiture } from "./assessment.ts";
 import type { ConventionKey } from "./conventions.ts";
@@ -44,9 +45,21 @@ export type NamedCheckChoices = {
   readonly content: RuleContent<keyof Symptom, Check>;
 };
 
-export type CheckSettingsListing = "unlisted" | "not-run" | "not-adopted";
+type CheckSettingsListings = readonly ["unlisted", "not-run", "not-adopted"];
 
-type DuplicateKey = "checks" | "checkSettings" | "forfeitureOverrides";
+export type CheckSettingsListing = CheckSettingsListings[number];
+
+export const CHECK_SETTINGS_LISTINGS: CheckSettingsListings = [
+  "unlisted",
+  "not-run",
+  "not-adopted",
+];
+
+type DuplicateKeys = readonly ["checks", "checkSettings", "forfeitureOverrides"];
+
+type DuplicateKey = DuplicateKeys[number];
+
+export const DUPLICATE_KEYS: DuplicateKeys = ["checks", "checkSettings", "forfeitureOverrides"];
 
 export type CheckChoiceRefusal =
   | { readonly kind: "unknown-check"; readonly address: string }
@@ -97,20 +110,11 @@ type EnginesRequest = CatalogueRequest & {
   readonly content: Pick<RuleContent<keyof Symptom, Check>, "check">;
 };
 
-export const sameRuleSet = (request: {
-  readonly left: ClauseAddress["ruleSet"];
-  readonly right: ClauseAddress["ruleSet"];
-}): "same" | "different" =>
-  (request.left === TOOL_RULE_SET ? TOOL_RULE_SET : request.left.name) ===
-  (request.right === TOOL_RULE_SET ? TOOL_RULE_SET : request.right.name)
-    ? "same"
-    : "different";
-
 export const catalogueOf = (
   request: CatalogueRequest & { readonly ruleSet: ClauseAddress["ruleSet"] },
 ): SymptomCatalogue | undefined =>
   request.catalogues.find(
-    (held) => sameRuleSet({ left: held.ruleSet, right: request.ruleSet }) === "same",
+    (held) => compareRuleSets({ left: held.ruleSet, right: request.ruleSet }) === "same",
   )?.catalogue;
 
 const mapListedAddressToCheck = (

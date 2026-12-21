@@ -12,7 +12,12 @@ import type {
 } from "../language-layer/symptom-catalogue.ts";
 import { TOOL_RULE_SET } from "../rule-set/clause-address.ts";
 import { createRuleSetName } from "../rule-set/create-rule-set-name.ts";
-import { createNamedCheckChoices, type RuleSetCatalogue } from "./check-choices.ts";
+import {
+  CHECK_SETTINGS_LISTINGS,
+  createNamedCheckChoices,
+  DUPLICATE_KEYS,
+  type RuleSetCatalogue,
+} from "./check-choices.ts";
 import type { GivenCheckSettings, ListedCheck } from "./settings-file.ts";
 
 const NO_HIDDEN_EFFECTS: Principle = {
@@ -628,4 +633,12 @@ describe("createNamedCheckChoices", () => {
       error: { kind: "unknown-check", address: "team/loop-keyword#loops" },
     });
   });
+});
+
+it("lists why settings name a check the run cannot take settings for", () => {
+  expect(CHECK_SETTINGS_LISTINGS).toEqual(["unlisted", "not-run", "not-adopted"]);
+});
+
+it("lists the settings keys that may name a check only once", () => {
+  expect(DUPLICATE_KEYS).toEqual(["checks", "checkSettings", "forfeitureOverrides"]);
 });

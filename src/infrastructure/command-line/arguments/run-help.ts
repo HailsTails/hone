@@ -21,18 +21,21 @@ import {
   VERSION_FLAG,
 } from "./command-line.ts";
 
-export type RunSubcommand =
-  | "check"
-  | "project"
-  | "record-debt"
-  | "prune-debt"
-  | "authorise"
-  | "explain"
-  | "upgrade";
+type RunSubcommands = readonly [
+  "check",
+  "project",
+  "record-debt",
+  "prune-debt",
+  "authorise",
+  "explain",
+  "upgrade",
+];
+
+export type RunSubcommand = RunSubcommands[number];
 
 type HelpEntry = { readonly term: string; readonly text: string };
 
-export const RUN_SUBCOMMANDS: readonly RunSubcommand[] = [
+export const RUN_SUBCOMMANDS: RunSubcommands = [
   "check",
   "project",
   "record-debt",
@@ -63,9 +66,9 @@ const REPO_OPTION: ValueOption = {
   takes: "value",
   name: "--repo",
   value: "<dir>",
-  need: "required",
+  need: "optional",
   occurrence: "once",
-  summary: `the folder that holds ${SETTINGS_FILE_NAME}, usually the repository root`,
+  summary: `the folder that holds ${SETTINGS_FILE_NAME}, usually the repository root; defaults to the current folder`,
 };
 
 const BASE_REVISION_OPTION: ValueOption = {

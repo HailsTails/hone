@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 
+import { PEER_KINDS } from "../../../../domain/runner/runner-failure-types.ts";
 import { runnerFailureSchema } from "./runner-failure-schema.ts";
 
 describe("runnerFailureSchema", () => {
@@ -12,42 +13,62 @@ describe("runnerFailureSchema", () => {
     { kind: "runner-invalid-output", detail: "hit has no snippet" },
     { kind: "file-unparseable", file: "src/a.ts", detail: "unexpected token" },
   ])("accepts a $kind failure", (failure) => {
-    expect(runnerFailureSchema.safeParse(failure)).toEqual({
+    const parsed = runnerFailureSchema.safeParse(failure);
+
+    expect(parsed).toEqual({
       success: true,
       data: failure,
     });
   });
 
+  it.each(PEER_KINDS)("accepts a toolchain-unavailable failure naming a %s peer", (peer) => {
+    const failure = {
+      kind: "toolchain-unavailable",
+      peers: [{ packageName: "eslint", peer, supported: "^9.0.0", found: "not installed" }],
+    };
+
+    const parsed = runnerFailureSchema.safeParse(failure);
+
+    expect(parsed).toEqual({ success: true, data: failure });
+  });
+
   it("refuses an unknown failure kind", () => {
-    expect(runnerFailureSchema.safeParse({ kind: "disk-full", detail: "no space" }).success).toBe(
-      false,
-    );
+    const parsed = runnerFailureSchema.safeParse({ kind: "disk-full", detail: "no space" });
+
+    expect(parsed.success).toBe(false);
   });
 
   it("refuses a failure with no detail", () => {
-    expect(runnerFailureSchema.safeParse({ kind: "tool-failed" }).success).toBe(false);
+    const parsed = runnerFailureSchema.safeParse({ kind: "tool-failed" });
+
+    expect(parsed.success).toBe(false);
   });
 
   it("refuses a piece-invalid failure with no piece root", () => {
-    expect(
-      runnerFailureSchema.safeParse({ kind: "piece-invalid", detail: "no check export" }).success,
-    ).toBe(false);
+    const parsed = runnerFailureSchema.safeParse({
+      kind: "piece-invalid",
+      detail: "no check export",
+    });
+
+    expect(parsed.success).toBe(false);
   });
 
   it("refuses a file-unreadable failure whose file is not a repository path", () => {
-    expect(
-      runnerFailureSchema.safeParse({
-        kind: "file-unreadable",
-        file: "/etc/passwd",
-        detail: "EACCES",
-      }).success,
-    ).toBe(false);
+    const parsed = runnerFailureSchema.safeParse({
+      kind: "file-unreadable",
+      file: "/etc/passwd",
+      detail: "EACCES",
+    });
+
+    expect(parsed.success).toBe(false);
   });
 
   it("refuses a file-unparseable failure with no file", () => {
-    expect(
-      runnerFailureSchema.safeParse({ kind: "file-unparseable", detail: "unexpected token" })
-        .success,
-    ).toBe(false);
+    const parsed = runnerFailureSchema.safeParse({
+      kind: "file-unparseable",
+      detail: "unexpected token",
+    });
+
+    expect(parsed.success).toBe(false);
   });
 });

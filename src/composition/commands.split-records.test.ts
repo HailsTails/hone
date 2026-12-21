@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+import { assert, describe, expect, it, vi } from "vitest";
 
 import type { FileTextPort } from "../application/ports/file-system/file-text-port.ts";
 import type { ProcessPort } from "../application/ports/host/process-port.ts";
@@ -6,7 +6,7 @@ import type {
   ExceptionRepository,
   ExceptionRepositoryOf,
 } from "../application/ports/records/exception-repository.ts";
-import { repoPathOf } from "../domain/repository/repo-path-of.ts";
+import { createRepoPath } from "../domain/repository/repo-path.ts";
 import { absolutePathSchema } from "../infrastructure/content-files/absolute-path.ts";
 import { createPathPort } from "../infrastructure/node/path-port.ts";
 import { SPLIT_RECORDS } from "./commands.ts";
@@ -14,20 +14,20 @@ import { commandOf } from "./composed-command.ts";
 
 describe("SPLIT_RECORDS", () => {
   it("prints each rule file written and the single file removed, and exits 0", async () => {
+    const authorised = createRepoPath("discipline-exceptions/authorised-locations/cd-19.json");
+    const carveOuts = createRepoPath("discipline-exceptions/file-carve-outs/cd-19.json");
+    const single = createRepoPath("discipline-exceptions.json");
+    assert(authorised.outcome === "ok");
+    assert(carveOuts.outcome === "ok");
+    assert(single.outcome === "ok");
     const moveToSplitLayout = vi.fn<ExceptionRepository["moveToSplitLayout"]>().mockReturnValue({
       outcome: "ok",
       value: {
         effect: "split",
         writes: [
-          {
-            path: repoPathOf("discipline-exceptions/authorised-locations/cd-19.json"),
-            effect: "written",
-          },
-          {
-            path: repoPathOf("discipline-exceptions/file-carve-outs/cd-19.json"),
-            effect: "written",
-          },
-          { path: repoPathOf("discipline-exceptions.json"), effect: "removed" },
+          { path: authorised.value, effect: "written" },
+          { path: carveOuts.value, effect: "written" },
+          { path: single.value, effect: "removed" },
         ],
       },
     });
@@ -132,9 +132,11 @@ describe("SPLIT_RECORDS", () => {
 
 describe("SPLIT_RECORDS with nothing it can do", () => {
   it("says there is nothing to split for a repository already split", async () => {
+    const folder = createRepoPath("discipline-exceptions");
+    assert(folder.outcome === "ok");
     const moveToSplitLayout = vi.fn<ExceptionRepository["moveToSplitLayout"]>().mockReturnValue({
       outcome: "ok",
-      value: { effect: "already-split", path: repoPathOf("discipline-exceptions") },
+      value: { effect: "already-split", path: folder.value },
     });
     const exceptionRepositoryOf = vi.fn<ExceptionRepositoryOf>().mockReturnValue({
       read: vi.fn<ExceptionRepository["read"]>(),
@@ -178,7 +180,7 @@ describe("SPLIT_RECORDS with nothing it can do", () => {
     expect(exitWith).toHaveBeenCalledExactlyOnceWith({ code: 0 });
   });
 
-  it("exits 2 with arguments-invalid when --repo is missing, reading no records", async () => {
+  it("exits 2 with arguments-invalid when --repo has no value, reading no records", async () => {
     const exceptionRepositoryOf = vi.fn<ExceptionRepositoryOf>();
     const exists = vi.fn<FileTextPort["exists"]>();
     const writeOut = vi.fn<ProcessPort["writeOut"]>();
@@ -198,7 +200,7 @@ describe("SPLIT_RECORDS with nothing it can do", () => {
 
     await handler({
       process: {
-        arguments: [],
+        arguments: ["--repo"],
         writeOut,
         writeError: vi.fn<ProcessPort["writeError"]>(),
         exitWith,
@@ -210,7 +212,7 @@ describe("SPLIT_RECORDS with nothing it can do", () => {
     expect(exists).not.toHaveBeenCalled();
     expect(exceptionRepositoryOf).not.toHaveBeenCalled();
     expect(writeOut).toHaveBeenCalledExactlyOnceWith({
-      text: "load failure: arguments-invalid hone split-records needs --repo <dir>: the folder that holds disciplines.json, usually the repository root\n",
+      text: "load failure: arguments-invalid --repo needs a value, as in --repo <dir>\n",
     });
     expect(exitWith).toHaveBeenCalledExactlyOnceWith({ code: 2 });
   });

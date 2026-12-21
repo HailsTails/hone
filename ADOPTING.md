@@ -17,7 +17,7 @@ It must be in the `engines.node` range that `npm view @hailstails/hone engines` 
 Hone is rooted where its `hone.config.json` sits, and `--repo` names that folder. In a pnpm, Nx or other workspace, root it in one of three ways:
 
 - **The whole repository:** follow this guide at the repository root.
-- **One package:** follow it inside that package. Install `@hailstails/hone` as a development dependency of the package (with pnpm, `pnpm --filter <package> add -D --save-exact @hailstails/hone@<version>`), write `hone.config.json` and `hone-records` in the package, and put the `hone:` scripts in the package's `package.json` with `--repo .`. Hone checks only the package's tracked files, takes its diff from the package, and holds record paths from the package. The toolchain may stay declared at the repository root, since Hone resolves it upward from where it is installed.
+- **One package:** follow it inside that package. Install `@hailstails/hone` as a development dependency of the package (with pnpm, `pnpm --filter <package> add -D --save-exact @hailstails/hone@<version>`), write `hone.config.json` and `hone-records` in the package, and put the `hone:` scripts in the package's `package.json`, where `--repo` defaults to the package's folder. Hone checks only the package's tracked files, takes its diff from the package, and holds record paths from the package. The toolchain may stay declared at the repository root, since Hone resolves it upward from where it is installed.
 - **Several packages:** root it in each package as above. Each package keeps its own settings and records and adopts at its own pace. How a root install added later treats those packages is in [step 4a](#4a-set-up-eslint-for-eslint-checks).
 
 Step 4a's ESLint projection is written in the folder Hone is rooted in. When that is a package:
@@ -108,8 +108,8 @@ Add the two commands to the root `package.json` scripts:
 
 ```json
 "scripts": {
-  "hone:check": "hone check --repo .",
-  "hone:project": "hone project --repo ."
+  "hone:check": "hone check",
+  "hone:project": "hone project"
 }
 ```
 
@@ -174,6 +174,7 @@ Create `<repo>/hone.config.json`. List every check you adopt with the engine tha
   - Debt: the rule binds and its check is sound, but the codebase has debt it cannot address right now. Keep the check's engine, so it still runs, and record the debt file by file as debt records, which `hone record-debt` writes for you (step 7a).
 - `exclude` lists folders or exact files that no engine checks, as repository paths with forward slashes; an entry containing `*` is refused, because globs are not supported. A folder entry excludes everything under it. It is the only way to narrow what Hone checks: there is no include list, and every tracked file outside `exclude` is checked, including any folder added later. Use it for generated or third-party code, and, to check only part of a repository, list every other folder. The ESLint engine lints every tracked TypeScript file outside `exclude`, including any the repository's own ESLint config ignores: an ignore in that config does not narrow what Hone checks, and each selected check lists such a file under `unrecorded` until the ignore is removed or the file is listed in `exclude`.
 - A folder of tests or test support, such as `testing` or `fixtures`, is declared by naming it in `testFiles.folders` ([README.md](README.md#honeconfigjson)), not by `exclude`. Its files are then tests: [`unit-without-a-running-test#companion-test-file`](rules/typescript/symptoms/unit-without-a-running-test/companion-test-file.md) asks them for no companion test, and anything they export is flagged by [`export-from-a-test#test-file-export`](rules/typescript/symptoms/export-from-a-test/test-file-export.md), and edition 2 of [`drawer-path#drawer-names`](rules/typescript/symptoms/drawer-path/drawer-names.md) still flags a folder named `testing` or `fixtures`.
+- Hone treats `order.integration.test.ts` as an integration test by default. Set `testFiles.integrationSuffixes` to match your naming convention so checks scoped to unit tests leave integration tests out.
 - `checkSettings` gives a check the settings its check page lists, keyed by check address. See [README.md](README.md#honeconfigjson).
 - `checkEditions` stays out, or `"pinned"`, unless you want stricter checks as soon as they ship. When Hone tightens a check, the stricter check arrives as a new edition, listed on the check's page, and becomes the default only in a major release. `"latest"` runs the newest edition of every listed check, so a minor upgrade can add findings. To take one check's newer edition only, give it `"edition"` in its `checkSettings` entry.
 - `ruleSets` stays `{}` unless you write disciplines of your own; see [docs/extending.md](docs/extending.md).
@@ -458,7 +459,7 @@ A repository with existing code usually has more findings than the change that a
    npm run --silent hone:record-debt -- --leave src/clock.ts --leave src/adapters
    ```
 
-   Add the script to the root `package.json` first: `"hone:record-debt": "hone record-debt --repo ."`. With pnpm the options follow the script name directly.
+   Add the script to the root `package.json` first: `"hone:record-debt": "hone record-debt"`. With pnpm the options follow the script name directly.
 
    It prints one line per finding and per native exception, saying what it recorded and, for each it did not, why and what to do instead. Files under a `--leave` path need their authorised locations from point 1 written now.
 5. **Check against the branch's base.** Fetch it first, with `git fetch origin`, so the revision is current. `hone record-debt` and `hone authorise` have already written the projection for the records they wrote. If point 4 wrote authorised locations by hand, run `npm run --silent hone:project` first. Then run `npm run --silent hone:check -- --forfeiture this-run --target origin/main` (with pnpm, `pnpm run --silent hone:check --forfeiture this-run --target origin/main`). `--forfeiture this-run` makes this run assess forfeiture whatever `forfeiture` says, as the run that assesses it for your repository does: the pre-push hook with `"forfeiture": "elsewhere"` (step 5), or CI without it. A `forfeited` line names a file this change edits: go back to point 3 for it. A check against `HEAD` hides those lines, because nothing has changed since `HEAD`, and the hook or CI then fails where this run passed. What stays under `unrecorded` is what no record can hold; point 4's line for each says what to do.
