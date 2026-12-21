@@ -96,7 +96,7 @@ const readDiagnostics = (request: {
     },
   });
   const program = syntaxApi.createProgram({
-    rootNames: [`${CONSUMER_ROOT}/${request.program.entry}`],
+    rootNames: request.program.entries.map((entry) => `${CONSUMER_ROOT}/${entry}`),
     options,
     host: {
       ...host,
