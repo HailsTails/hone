@@ -82,8 +82,7 @@ export default [
     });
 
     expect(mapped).toEqual({
-      outcome: "ok",
-      value: `import piece0_create from "@hailstails/hone/namespace-plugin";
+      text: `import piece0_create from "@hailstails/hone/namespace-plugin";
 import piece0_0 from "@hailstails/hone/reused-rules/typescript-eslint";
 import piece0_1 from "@hailstails/hone/src/infrastructure/engines/protocol/plugin-rules/class-authoring.js";
 const piece0 = piece0_create({ namespace: "hone", rules: { "no-class-authoring": piece0_1.rules["no-class-authoring"], "no-extraneous-class": piece0_0.rules["no-extraneous-class"] } });
@@ -94,12 +93,14 @@ export default [
   { plugins: { hone: piece0, "hone-cd2": piece1 }, rules: { "hone/no-class-authoring": "error", "hone-cd2/no-restricted-syntax": "error" } },
 ];
 `,
+      droppedNamespaces: [],
     });
   });
 
-  it("refuses naming a version 1 namespace that no planned check draws on", () => {
+  it("binds each version 1 namespace that no planned check draws on to an empty namespace plugin and names each as dropped", () => {
     const text = `import piece1 from "@hailstails/hone/mechanisms/eslint/CD-2/cd2/cd2.eslint-plugin.js";
-export default [{ plugins: { "hone-cd2": piece1 } }];
+import piece2 from "@hailstails/hone/mechanisms/eslint/CD-27/cd27/cd27.eslint-plugin.js";
+export default [{ plugins: { "hone-cd2": piece1, "hone-cd27": piece2 } }];
 `;
     const imports = [
       {
@@ -107,6 +108,12 @@ export default [{ plugins: { "hone-cd2": piece1 } }];
           'import piece1 from "@hailstails/hone/mechanisms/eslint/CD-2/cd2/cd2.eslint-plugin.js";',
         importName: "piece1",
         namespace: "hone-cd2",
+      },
+      {
+        statement:
+          'import piece2 from "@hailstails/hone/mechanisms/eslint/CD-27/cd27/cd27.eslint-plugin.js";',
+        importName: "piece2",
+        namespace: "hone-cd27",
       },
     ];
 
@@ -118,12 +125,13 @@ export default [{ plugins: { "hone-cd2": piece1 } }];
     });
 
     expect(mapped).toEqual({
-      outcome: "failed",
-      error: {
-        kind: "tool-failed",
-        detail:
-          "the version 1 projection imports the hone-cd2 rules, but no selected check draws on them",
-      },
+      text: `import piece1_create from "@hailstails/hone/namespace-plugin";
+const piece1 = piece1_create({ namespace: "hone-cd2", rules: {  } });
+import piece2_create from "@hailstails/hone/namespace-plugin";
+const piece2 = piece2_create({ namespace: "hone-cd27", rules: {  } });
+export default [{ plugins: { "hone-cd2": piece1, "hone-cd27": piece2 } }];
+`,
+      droppedNamespaces: ["hone-cd2", "hone-cd27"],
     });
   });
 });
