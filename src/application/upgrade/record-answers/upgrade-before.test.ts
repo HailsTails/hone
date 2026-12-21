@@ -634,6 +634,133 @@ describe("createUpgradeBefore", () => {
     });
   });
 
+  it("projects version 1's ESLint clauses with its ESLint records, and gives the writes the engine made", async () => {
+    const roots = everyOk({ entries: [REPO, INSTALL] as const, resolve: createAbsoluteRoot });
+    assert(roots.outcome === "ok");
+    const [repoRoot, installRoot] = roots.value;
+    const files = everyOk({
+      entries: ["disciplines.eslint.mjs", "src/kept.ts"] as const,
+      resolve: createRepoPath,
+    });
+    assert(files.outcome === "ok");
+    const [projection, kept] = files.value;
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    const loops = createClauseAddress("CD-15#loops");
+    assert(loops.outcome === "ok");
+    const read = vi.fn<SelectionRepository["read"]>().mockReturnValue({
+      outcome: "ok",
+      value: createEslintSelection({ edition: firstEdition.value, loops: loops.value }),
+    });
+    const input = createUpgradeInputs({ read, repoRoot, installRoot, projectionFile: projection });
+    const eslintCarveOut = {
+      kind: "file-carve-out",
+      clause: loops.value,
+      mechanism: "eslint",
+      file: kept,
+      reason: "legacy loop",
+    } as const;
+    const walkerCarveOut = { ...eslintCarveOut, mechanism: "walker" } as const;
+    const writes = [{ path: projection, effect: "written" }] as const;
+    const prepare = vi
+      .fn<typeof input.projection.prepare>()
+      .mockResolvedValue({ outcome: "ok", value: writes });
+    const before = createUpgradeBefore({
+      ...input,
+      projection: { inspect: vi.fn(), prepare, mapImportsToVersionTwo: vi.fn() },
+    });
+
+    const prepared = await before.prepareProjections([eslintCarveOut, walkerCarveOut]);
+
+    expect(prepared).toEqual({ outcome: "ok", value: writes });
+    expect(prepare).toHaveBeenCalledExactlyOnceWith({
+      repoRoot,
+      installRoot,
+      declaredConfigRoots: [],
+      trackedPaths: [],
+      clauses: [
+        {
+          address: loops.value,
+          anchor: { kind: "file" },
+          pieceRoot: "/install/eslint/loop-keyword/loops",
+          settings: {},
+          clauseSettings: {},
+          edition: firstEdition.value,
+        },
+      ],
+      records: [eslintCarveOut],
+    });
+  });
+
+  it("names the ESLint runner when the engine cannot project version 1", async () => {
+    const roots = everyOk({ entries: [REPO, INSTALL] as const, resolve: createAbsoluteRoot });
+    assert(roots.outcome === "ok");
+    const [repoRoot, installRoot] = roots.value;
+    const projection = createRepoPath("disciplines.eslint.mjs");
+    assert(projection.outcome === "ok");
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    const loops = createClauseAddress("CD-15#loops");
+    assert(loops.outcome === "ok");
+    const read = vi.fn<SelectionRepository["read"]>().mockReturnValue({
+      outcome: "ok",
+      value: createEslintSelection({ edition: firstEdition.value, loops: loops.value }),
+    });
+    const input = createUpgradeInputs({
+      read,
+      repoRoot,
+      installRoot,
+      projectionFile: projection.value,
+    });
+    const failure = { kind: "tool-failed", detail: "the projection could not be written" } as const;
+    const before = createUpgradeBefore({
+      ...input,
+      projection: {
+        inspect: vi.fn(),
+        prepare: vi
+          .fn<typeof input.projection.prepare>()
+          .mockResolvedValue({ outcome: "failed", error: failure }),
+        mapImportsToVersionTwo: vi.fn(),
+      },
+    });
+
+    const prepared = await before.prepareProjections([]);
+
+    expect(prepared).toEqual({
+      outcome: "failed",
+      error: { kind: "runner-failed", mechanism: "eslint", failure },
+    });
+  });
+
+  it("projects nothing, asking the engine nothing, when version 1 runs no clause on ESLint", async () => {
+    const roots = everyOk({ entries: [REPO, INSTALL] as const, resolve: createAbsoluteRoot });
+    assert(roots.outcome === "ok");
+    const [repoRoot, installRoot] = roots.value;
+    const projection = createRepoPath("disciplines.eslint.mjs");
+    assert(projection.outcome === "ok");
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    const loops = createClauseAddress("CD-15#loops");
+    assert(loops.outcome === "ok");
+    const selection = createEslintSelection({ edition: firstEdition.value, loops: loops.value });
+    const read = vi.fn<SelectionRepository["read"]>().mockReturnValue({
+      outcome: "ok",
+      value: { ...selection, bindings: [] },
+    });
+    const input = createUpgradeInputs({
+      read,
+      repoRoot,
+      installRoot,
+      projectionFile: projection.value,
+    });
+    const before = createUpgradeBefore(input);
+
+    const prepared = await before.prepareProjections([]);
+
+    expect(prepared).toEqual({ outcome: "ok", value: [] });
+    expect(input.projection.prepare).not.toHaveBeenCalled();
+  });
+
   it("measures the exception baseline from the tree the upgrade found, asking git for no base", async () => {
     const roots = everyOk({ entries: [REPO, INSTALL] as const, resolve: createAbsoluteRoot });
     assert(roots.outcome === "ok");

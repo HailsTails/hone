@@ -8,11 +8,6 @@
     },
     {
       "answers": "part-of-a-value-asserted#test-body",
-      "file": "delivery/adopter-repositories/upgrade-command.integration.test.ts",
-      "findings": 1
-    },
-    {
-      "answers": "part-of-a-value-asserted#test-body",
       "file": "delivery/install-proof/install-proof-ports.test.ts",
       "findings": 1
     },

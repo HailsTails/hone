@@ -3,11 +3,6 @@
   "records": [
     {
       "answers": "value-outside-its-test#test-body",
-      "file": "delivery/adopter-repositories/upgrade-command.integration.test.ts",
-      "findings": 23
-    },
-    {
-      "answers": "value-outside-its-test#test-body",
       "file": "delivery/adopter-repositories/version-two-adopter.integration.test.ts",
       "findings": 4
     },
