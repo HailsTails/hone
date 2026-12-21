@@ -122,7 +122,7 @@ describe("versionOneProjectionPortOver", () => {
     };
     const inspect = vi.fn().mockResolvedValue({
       outcome: "ok",
-      value: { files: [PROJECTION], ruleIds: new Map() },
+      value: { files: [PROJECTION], clauseRuleIds: [] },
     });
     const prepare = vi
       .fn()
@@ -159,7 +159,7 @@ describe("versionOneProjectionPortOver", () => {
     const mapped = await adapter.mapImportsToVersionTwo(projectionFile);
 
     expect({ inspected, prepared, mapped }).toEqual({
-      inspected: { outcome: "ok", value: { files: [PROJECTION], ruleIds: new Map() } },
+      inspected: { outcome: "ok", value: { files: [PROJECTION], clauseRuleIds: [] } },
       prepared: { outcome: "ok", value: [{ path: PROJECTION, effect: "unchanged" }] },
       mapped: {
         outcome: "ok",
@@ -225,7 +225,10 @@ describe("versionOneProjectionPortOver", () => {
     const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
     assert(roots.outcome === "ok");
     const [installRoot, repoRoot] = roots.value;
-    const inspect = vi.fn().mockResolvedValue({ outcome: "ok", value: { files: [], ruleIds: [] } });
+    const inspect = vi.fn().mockResolvedValue({
+      outcome: "ok",
+      value: { files: [], clauseRuleIds: "CD-14#class-syntax" },
+    });
     const runnerModuleOf = vi.fn<RunnerModuleOf>().mockResolvedValue({
       outcome: "ok",
       value: {
@@ -252,7 +255,7 @@ describe("versionOneProjectionPortOver", () => {
 
     await expect(inspection).resolves.toEqual({
       outcome: "failed",
-      error: { kind: "runner-invalid-output", detail: expect.stringContaining("ruleIds") },
+      error: { kind: "runner-invalid-output", detail: expect.stringContaining("clauseRuleIds") },
     });
   });
 

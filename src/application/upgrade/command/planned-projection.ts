@@ -25,10 +25,9 @@ import type {
 import type { BoundCatalogueOf } from "../../ports/symptom-catalogue-repository.ts";
 import type { ProjectionFailure } from "../../ports/upgrade/plan-refusal.ts";
 import { readCheckedTree } from "../../run/checked-tree-of.ts";
-import { mapCataloguesToEngineChecks } from "../../run/engines/engine-checks.ts";
+import { mapContentToEngineChecks } from "../../run/engines/engine-checks.ts";
 import { projectNamedEngines } from "../../run/engines/named-engines-run.ts";
 import {
-  listRuleSetCatalogues,
   type NamedSettingsReading,
   readNamedSettingsFile,
 } from "../../run/settings/read-settings.ts";
@@ -153,9 +152,7 @@ export const createPlannedProjection =
     if (planned.outcome === "failed") {
       return planned;
     }
-    const checks = mapCataloguesToEngineChecks({
-      catalogues: listRuleSetCatalogues({ catalogue: catalogue.value, settings: planned.value }),
-    });
+    const checks = mapContentToEngineChecks({ content: planned.value.content });
     if (checks.outcome === "failed") {
       return refusedBy({ failure: { context: "shared", failure: checks.error } });
     }

@@ -17,7 +17,17 @@ export type CheckHit = CheckMeasurement & {
   readonly specifics?: ReportedSpecifics;
 };
 
-export type DirectiveExtent = "lines" | "to-end-of-file";
+type DirectiveExtents = readonly ["lines", "to-end-of-file"];
+
+export type DirectiveExtent = DirectiveExtents[number];
+
+export const DIRECTIVE_EXTENTS: DirectiveExtents = ["lines", "to-end-of-file"];
+
+type CheckInlineReaches = readonly ["one-check", "every-selected-check"];
+
+export type CheckInlineReach = CheckInlineReaches[number];
+
+export const CHECK_INLINE_REACHES: CheckInlineReaches = ["one-check", "every-selected-check"];
 
 type CheckInlineDirective = CheckMeasurement & {
   readonly line: number;
@@ -30,7 +40,7 @@ export type CheckNativeException =
   | (CheckMeasurement & { readonly kind: "suppression-entry"; readonly location: RepoPath })
   | (CheckInlineDirective & {
       readonly kind: "inline-disable";
-      readonly reach: "one-check" | "every-selected-check";
+      readonly reach: CheckInlineReach;
       readonly extent: DirectiveExtent;
     })
   | (CheckInlineDirective & { readonly kind: "inline-rule-config" })

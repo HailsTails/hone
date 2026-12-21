@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 
+import { OUTDATED_FORMS } from "../../../../domain/report/run-load-failure.ts";
 import { TOOL_RULE_SET } from "../../../../domain/rule-set/clause-address.ts";
 import { runLoadFailureSchema } from "./run-load-failure-schema.ts";
 
@@ -126,12 +127,23 @@ describe("runLoadFailureSchema, a failure no context owns yet", () => {
     expect(parsed).toEqual({ success: true, data: failure });
   });
 
+  it.each(OUTDATED_FORMS)("reads an upgrade needed for the %s back with its path", (outdated) => {
+    const failure = {
+      context: "shared",
+      failure: { kind: "upgrade-needed", path: "/repo/hone.config.json", outdated },
+    };
+
+    const parsed = runLoadFailureSchema.safeParse(failure);
+
+    expect(parsed).toEqual({ success: true, data: failure });
+  });
+
   it("refuses a kind no shared failure has", () => {
     const failure = { context: "shared", failure: { kind: "engine-exploded" } };
 
     const parsed = runLoadFailureSchema.safeParse(failure);
 
-    expect(parsed).toMatchObject({ success: false });
+    expect(parsed.success).toBe(false);
   });
 });
 
@@ -198,6 +210,6 @@ describe("runLoadFailureSchema, a failure a context owns", () => {
 
     const parsed = runLoadFailureSchema.safeParse(failure);
 
-    expect(parsed).toMatchObject({ success: false });
+    expect(parsed.success).toBe(false);
   });
 });

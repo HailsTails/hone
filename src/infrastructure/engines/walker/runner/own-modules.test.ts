@@ -1,17 +1,14 @@
 import { assert, describe, expect, it, vi } from "vitest";
 
-import { CHANGED_FILES_WITHOUT_BASE } from "../../../../../domain/repository/changed-files.ts";
-import { createRepoPath } from "../../../../../domain/repository/repo-path.ts";
-import { everyOk } from "../../../../../domain/settings/every-ok.ts";
-import { DEFAULT_TEST_FILES } from "../../../../../domain/settings/test-files.ts";
-import { textsDisk } from "../../runner/pieces/walker-disk.ts";
-import type { WalkerDisk, WalkerRepository } from "../../runner/pieces/walker-piece.ts";
-import type { SyntaxApi } from "../../runner/toolchain/typescript-parse.ts";
-import {
-  defaultTypeScriptPeers,
-  loadParsePort,
-} from "../../runner/toolchain/typescript-toolchain.ts";
+import { CHANGED_FILES_WITHOUT_BASE } from "../../../../domain/repository/changed-files.ts";
+import { createRepoPath } from "../../../../domain/repository/repo-path.ts";
+import { everyOk } from "../../../../domain/settings/every-ok.ts";
+import { DEFAULT_TEST_FILES } from "../../../../domain/settings/test-files.ts";
 import { createModuleOriginReader } from "./own-modules.ts";
+import { textsDisk } from "./pieces/walker-disk.ts";
+import type { WalkerDisk, WalkerRepository } from "./pieces/walker-piece.ts";
+import type { SyntaxApi } from "./toolchain/typescript-parse.ts";
+import { defaultTypeScriptPeers, loadParsePort } from "./toolchain/typescript-toolchain.ts";
 
 const ORIGIN_ROWS = [
   {
@@ -47,6 +44,14 @@ const ORIGIN_ROWS = [
     texts: { "packages/paths/package.json": '{ "name": "@app/paths" }' },
     file: "src/a.test.ts",
     specifier: "@app/paths/posix",
+    origin: "own",
+  },
+  {
+    name: "the last package name across a manifest comment",
+    files: ["package.json"],
+    texts: { "package.json": '{ "name": "old", /* current */ "name": "app" }' },
+    file: "src/a.test.ts",
+    specifier: "app/client",
     origin: "own",
   },
   {

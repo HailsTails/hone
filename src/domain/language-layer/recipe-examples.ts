@@ -1,5 +1,5 @@
 import type { OwnedName } from "../rule-set/rule-set-identity.ts";
-import { type CheckAddressText, checkAddressTextOf } from "./check-address-text.ts";
+import { type CheckAddressText, mapCheckToAddressText } from "./check-address-text.ts";
 import { mapServesToIndicated } from "./recipe-reach.ts";
 import type { RuleContent } from "./rule-content.ts";
 import {
@@ -37,7 +37,7 @@ const findCheckFaults = (
   const answering: AnsweringExample = {
     recipe: request.recipe.name,
     anchor: request.anchor,
-    check: checkAddressTextOf({ check }),
+    check: mapCheckToAddressText({ check }),
   };
   const points = request.content.pointsOfSymptom(check.symptom);
   if (request.content.check(check).outcome === "failed" || points.outcome === "failed") {

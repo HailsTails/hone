@@ -14,14 +14,17 @@ import type {
 import { createFindingCounts } from "../../../domain/records/answering/finding-counts.ts";
 import type { PrunableDebt } from "../../../domain/records/debt/prunable-debt.ts";
 import type { HeadRecord } from "../../../domain/records/upgrade/head-records.ts";
-import type { UpgradeCatalogue } from "../../../domain/records/upgrade/version-one-clauses.ts";
+import {
+  createVersionOneContent,
+  type UpgradeCatalogue,
+} from "../../../domain/records/upgrade/version-one-clauses.ts";
 import type { RunReport } from "../../../domain/report/run-report.ts";
 import type { AbsolutePath } from "../../../domain/repository/absolute-path-types.ts";
 import { createAbsoluteRoot, isAbsolutePath } from "../../../domain/repository/absolute-path.ts";
 import type { RepoPath } from "../../../domain/repository/repo-path-types.ts";
 import { createRepoPath } from "../../../domain/repository/repo-path.ts";
 import type { ClauseAddress } from "../../../domain/rule-set/clause-address-types.ts";
-import { TOOL_RULE_SET } from "../../../domain/rule-set/clause-address.ts";
+import { TOOL_RULE_SET, createMemberClauseIndex } from "../../../domain/rule-set/clause-address.ts";
 import { createClauseAddress } from "../../../domain/rule-set/create-clause-address.ts";
 import { everyOk } from "../../../domain/settings/every-ok.ts";
 import { isEveryValue } from "../../../domain/settings/every-value.ts";
@@ -150,29 +153,31 @@ const createCatalogues = (addresses: {
     {
       ruleSet: TOOL_RULE_SET,
       catalogue: { ...settingsCatalogue, checks: [LOOP_KEYWORD_LOOPS] },
-      versionOneClauses: [
-        {
-          clause: addresses.loops,
-          sight: { kind: "one-symptom", symptom: LOOP_KEYWORD_ADDRESS },
-          checks: [LOOP_KEYWORD_LOOPS],
-        },
-        {
-          clause: addresses.testBody,
-          sight: {
-            kind: "symptom-by-form",
-            forms: [
-              { form: "a-for-loop", symptom: LOOP_KEYWORD_ADDRESS },
-              { form: "a-let", symptom: REBINDING_ADDRESS },
-            ],
+      versionOneClauses: createMemberClauseIndex({
+        members: [
+          {
+            clause: addresses.loops,
+            sight: { kind: "one-symptom", symptom: LOOP_KEYWORD_ADDRESS },
+            checks: [LOOP_KEYWORD_LOOPS],
           },
-          checks: [LOOP_KEYWORD_TEST_BODY, REBINDING_TEST_BODY],
-        },
-        {
-          clause: addresses.layering,
-          sight: { kind: "one-symptom", symptom: REBINDING_ADDRESS },
-          checks: [],
-        },
-      ],
+          {
+            clause: addresses.testBody,
+            sight: {
+              kind: "symptom-by-form",
+              forms: [
+                { form: "a-for-loop", symptom: LOOP_KEYWORD_ADDRESS },
+                { form: "a-let", symptom: REBINDING_ADDRESS },
+              ],
+            },
+            checks: [LOOP_KEYWORD_TEST_BODY, REBINDING_TEST_BODY],
+          },
+          {
+            clause: addresses.layering,
+            sight: { kind: "one-symptom", symptom: REBINDING_ADDRESS },
+            checks: [],
+          },
+        ],
+      }),
     },
   ];
 };
@@ -213,13 +218,15 @@ const createReading = (request: { readonly carveOut: FileCarveOutRecord }): Vers
   const selection: ConsumerSelectionFile = {
     version: 1,
     ruleSets: [],
-    clauses: [[request.carveOut.clause, { state: "run", mechanism: AUDIT }]],
+    clauses: createMemberClauseIndex({
+      members: [{ clause: request.carveOut.clause, choice: { state: "run", mechanism: AUDIT } }],
+    }),
     exclude: [],
     eslintConfigRoots: [],
     fileExceptionWhyChains: "required",
     reportOutput: "full",
     assessment: { forfeiture: "this-run" },
-    clauseSettings: [],
+    clauseSettings: createMemberClauseIndex({ members: [] }),
     checkEditions: "pinned",
   };
 
@@ -583,7 +590,7 @@ const createVersionOneRepository = (request: {
   UpgradeProofRequest,
   | "reading"
   | "versionOneFiles"
-  | "catalogues"
+  | "versionOne"
   | "repoRoot"
   | "trackedPaths"
   | "settingsFormat"
@@ -600,7 +607,9 @@ const createVersionOneRepository = (request: {
     recordsRoot: { kind: "folder", folder: request.files.folder },
     settings: request.files.settings,
   },
-  catalogues: createCatalogues({ ...request, loops: request.carveOut.clause }),
+  versionOne: createVersionOneContent({
+    catalogues: createCatalogues({ ...request, loops: request.carveOut.clause }),
+  }),
   repoRoot: request.repoRoot,
   trackedPaths: [],
   mapVersionOneImports: vi.fn<VersionOneImportsMapping>(),

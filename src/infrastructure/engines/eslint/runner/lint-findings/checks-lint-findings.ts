@@ -3,14 +3,12 @@ import { gatheredOutcomes, listedOutcome } from "../../../../../domain/gathered-
 import type { AbsolutePath } from "../../../../../domain/repository/absolute-path-types.ts";
 import type { RepoPath } from "../../../../../domain/repository/repo-path-types.ts";
 import type { Result } from "../../../../../domain/result.ts";
-import type { ClauseAddress } from "../../../../../domain/rule-set/clause-address-types.ts";
 import type {
   CheckHit,
   CheckMeasurement,
   CheckNativeException,
 } from "../../../../../domain/runner/check-observations.ts";
 import type { RunnerFailure } from "../../../../../domain/runner/runner-failure.ts";
-import type { MeasuredPair } from "../../../../../domain/runner/runner-result-types.ts";
 import type { TestFiles } from "../../../../../domain/settings/test-files.ts";
 import { repoPathSchema } from "../../../../hone-records-folder/repo-path.ts";
 import type {
@@ -70,18 +68,6 @@ export const parseableFile = (
         outcome: "failed",
         error: { kind: "file-unparseable", file: file.value, detail: fatal.message },
       };
-};
-
-export const measuredOn = (request: {
-  readonly file: RepoPath;
-  readonly linted: LintedFile;
-  readonly clauses: readonly ClauseAddress[];
-}): readonly MeasuredPair[] => {
-  if (request.linted.messages.some((message) => message.ruleId === null)) {
-    return [];
-  }
-  const distinct = new Map(request.clauses.map((clause) => [JSON.stringify(clause), clause]));
-  return [...distinct.values()].map((clause) => ({ clause, file: request.file }));
 };
 
 type NamedFileFindings = {

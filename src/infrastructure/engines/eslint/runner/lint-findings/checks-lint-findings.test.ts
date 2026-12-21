@@ -2,14 +2,12 @@ import { assert, describe, expect, it, vi } from "vitest";
 
 import type { AbsolutePath } from "../../../../../domain/repository/absolute-path-types.ts";
 import { createAbsoluteRoot } from "../../../../../domain/repository/absolute-path.ts";
-import { createRepoPath } from "../../../../../domain/repository/repo-path.ts";
 import { TOOL_RULE_SET } from "../../../../../domain/rule-set/clause-address.ts";
-import { createClauseAddress } from "../../../../../domain/rule-set/create-clause-address.ts";
 import { DEFAULT_TEST_FILES } from "../../../../../domain/settings/test-files.ts";
 import { createPathPort } from "../../../../node/path-port.ts";
 import type { MisnamedRuleId, SelectedNamedCheck } from "../checks-runner/checks-run-types.ts";
 import type { LintedFile } from "../toolchain/eslint-instance.ts";
-import { createNamedLintedFindings, measuredOn, parseableFile } from "./checks-lint-findings.ts";
+import { createNamedLintedFindings, parseableFile } from "./checks-lint-findings.ts";
 import type { LinesReader } from "./source-lines.ts";
 
 const EXPLICIT_ANY: SelectedNamedCheck = {
@@ -227,40 +225,5 @@ describe("parseableFile", () => {
       outcome: "failed",
       error: { kind: "file-unparseable", file: "src/a.ts", detail: "Parsing error" },
     });
-  });
-});
-
-describe("measuredOn", () => {
-  it("measures each distinct clause once on the file", () => {
-    const explicitAny = createClauseAddress("CD-1#explicit-any");
-    assert(explicitAny.outcome === "ok");
-    const srcA = createRepoPath("src/a.ts");
-    assert(srcA.outcome === "ok");
-
-    const measured = measuredOn({
-      file: srcA.value,
-      linted: { filePath: "/repo/src/a.ts", messages: [] },
-      clauses: [explicitAny.value, explicitAny.value],
-    });
-
-    expect(measured).toEqual([{ clause: explicitAny.value, file: "src/a.ts" }]);
-  });
-
-  it("measures nothing when a message names no rule", () => {
-    const explicitAny = createClauseAddress("CD-1#explicit-any");
-    assert(explicitAny.outcome === "ok");
-    const srcA = createRepoPath("src/a.ts");
-    assert(srcA.outcome === "ok");
-
-    const measured = measuredOn({
-      file: srcA.value,
-      linted: {
-        filePath: "/repo/src/a.ts",
-        messages: [{ ruleId: null, line: 1, column: 1, message: "odd" }],
-      },
-      clauses: [explicitAny.value],
-    });
-
-    expect(measured).toEqual([]);
   });
 });

@@ -1,8 +1,9 @@
 import { z } from "zod";
 
-import type {
-  RunLoadFailure,
-  SharedLoadFailure,
+import {
+  OUTDATED_FORMS,
+  type RunLoadFailure,
+  type SharedLoadFailure,
 } from "../../../../domain/report/run-load-failure.ts";
 import type {
   MissingProjection,
@@ -108,7 +109,7 @@ const sharedLoadFailureSchema = z.discriminatedUnion("kind", [
   z.strictObject({
     kind: z.literal("upgrade-needed"),
     path: z.string(),
-    outdated: z.enum(["version-one-file", "layers-object-form"]),
+    outdated: z.enum(OUTDATED_FORMS),
   }),
   z.strictObject({
     kind: z.literal("symptom-unheld"),

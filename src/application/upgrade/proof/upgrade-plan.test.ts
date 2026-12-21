@@ -13,14 +13,19 @@ import type {
 import type { ExceptionRecord } from "../../../domain/records/discipline-exceptions/exception-record.ts";
 import type { HeadRecord } from "../../../domain/records/upgrade/head-records.ts";
 import type { RecordInput } from "../../../domain/records/upgrade/records-mapping.ts";
-import type {
-  UpgradeCatalogue,
-  VersionOneClause,
+import {
+  createVersionOneContent,
+  type UpgradeCatalogue,
+  type VersionOneClause,
 } from "../../../domain/records/upgrade/version-one-clauses.ts";
 import type { RepoPath } from "../../../domain/repository/repo-path-types.ts";
 import { createRepoPath } from "../../../domain/repository/repo-path.ts";
 import type { ClauseAddress } from "../../../domain/rule-set/clause-address-types.ts";
-import { TOOL_RULE_SET } from "../../../domain/rule-set/clause-address.ts";
+import {
+  TOOL_RULE_SET,
+  createMemberClauseIndex,
+  type ClauseIndex,
+} from "../../../domain/rule-set/clause-address.ts";
 import { createClauseAddress } from "../../../domain/rule-set/create-clause-address.ts";
 import { everyOk } from "../../../domain/settings/every-ok.ts";
 import type { ConsumerSelectionFile } from "../../../domain/settings/selection/selection-file.ts";
@@ -177,7 +182,7 @@ const projecting = (planned: PlannedProjection) =>
 const createPlanRequest = (
   request: Pick<
     UpgradePlanRequest,
-    "reading" | "answered" | "catalogues" | "projectionFilesOf" | "settingsFile" | "recordsFolder"
+    "reading" | "answered" | "versionOne" | "projectionFilesOf" | "settingsFile" | "recordsFolder"
   > &
     Partial<Pick<UpgradePlanRequest, "settingsFormat">>,
 ): UpgradePlanRequest => ({
@@ -238,29 +243,31 @@ const createSettingsCatalogue = (request: {
     namedBans: [],
   };
 
-  const versionOneClauses: readonly VersionOneClause[] = [
-    {
-      clause: request.loops,
-      sight: { kind: "one-symptom", symptom: LOOP_KEYWORD_ADDRESS },
-      checks: [LOOP_KEYWORD_LOOPS],
-    },
-    {
-      clause: request.testBody,
-      sight: {
-        kind: "symptom-by-form",
-        forms: [
-          { form: "a-for-loop", symptom: LOOP_KEYWORD_ADDRESS },
-          { form: "a-let", symptom: REBINDING_ADDRESS },
-        ],
+  const versionOneClauses: ClauseIndex<VersionOneClause> = createMemberClauseIndex({
+    members: [
+      {
+        clause: request.loops,
+        sight: { kind: "one-symptom", symptom: LOOP_KEYWORD_ADDRESS },
+        checks: [LOOP_KEYWORD_LOOPS],
       },
-      checks: [LOOP_KEYWORD_TEST_BODY, REBINDING_TEST_BODY],
-    },
-    {
-      clause: request.layering,
-      sight: { kind: "one-symptom", symptom: REBINDING_ADDRESS },
-      checks: [],
-    },
-  ];
+      {
+        clause: request.testBody,
+        sight: {
+          kind: "symptom-by-form",
+          forms: [
+            { form: "a-for-loop", symptom: LOOP_KEYWORD_ADDRESS },
+            { form: "a-let", symptom: REBINDING_ADDRESS },
+          ],
+        },
+        checks: [LOOP_KEYWORD_TEST_BODY, REBINDING_TEST_BODY],
+      },
+      {
+        clause: request.layering,
+        sight: { kind: "one-symptom", symptom: REBINDING_ADDRESS },
+        checks: [],
+      },
+    ],
+  });
 
   const catalogues: readonly UpgradeCatalogue[] = [
     {
@@ -299,13 +306,15 @@ const createImportFixtures = (request: {
         reviewOnlyChecks: [],
         checks: [importOrRequire],
       },
-      versionOneClauses: [
-        {
-          clause: request.imports,
-          sight: { kind: "one-symptom", symptom: OUTSIDE_IMPORT_ADDRESS },
-          checks: [importOrRequire],
-        },
-      ],
+      versionOneClauses: createMemberClauseIndex({
+        members: [
+          {
+            clause: request.imports,
+            sight: { kind: "one-symptom", symptom: OUTSIDE_IMPORT_ADDRESS },
+            checks: [importOrRequire],
+          },
+        ],
+      }),
     },
   ];
 
@@ -335,13 +344,15 @@ const createReadingFixtures = (request: {
   const selection: ConsumerSelectionFile = {
     version: 1,
     ruleSets: [],
-    clauses: [[request.loops, { state: "run", mechanism: AUDIT }]],
+    clauses: createMemberClauseIndex({
+      members: [{ clause: request.loops, choice: { state: "run", mechanism: AUDIT } }],
+    }),
     exclude: [],
     eslintConfigRoots: [],
     fileExceptionWhyChains: "required",
     reportOutput: "full",
     assessment: { forfeiture: "this-run" },
-    clauseSettings: [],
+    clauseSettings: createMemberClauseIndex({ members: [] }),
     checkEditions: "pinned",
   };
 
@@ -375,7 +386,7 @@ const createReadingFixtures = (request: {
   const planDefaults = {
     reading: reading,
     answered: [findingsOnLoops],
-    catalogues: settings.catalogues,
+    versionOne: createVersionOneContent({ catalogues: settings.catalogues }),
   };
 
   return { ...settings, selection, carveOutHead, reading, planDefaults };
@@ -463,7 +474,12 @@ describe("createUpgradePlan", () => {
         projectionFilesOf,
         settingsFormat,
         reading: {
-          selection: { ...fixtures.selection, clauseSettings: [[loops, { edition: "1" }]] },
+          selection: {
+            ...fixtures.selection,
+            clauseSettings: createMemberClauseIndex({
+              members: [{ clause: loops, values: { edition: "1" } }],
+            }),
+          },
           heads: [fixtures.clauseWideHead, fixtures.carveOutHead],
         },
       }),
@@ -512,7 +528,12 @@ describe("createUpgradePlan", () => {
         projectionFilesOf,
         settingsFormat,
         reading: {
-          selection: { ...fixtures.selection, clauseSettings: [[loops, { edition: "1" }]] },
+          selection: {
+            ...fixtures.selection,
+            clauseSettings: createMemberClauseIndex({
+              members: [{ clause: loops, values: { edition: "1" } }],
+            }),
+          },
           heads: [fixtures.clauseWideHead, fixtures.carveOutHead],
         },
       }),
@@ -604,13 +625,15 @@ describe("createUpgradePlan", () => {
         recordsFolder,
         projectionFilesOf,
         settingsFormat,
-        catalogues: [
-          {
-            ruleSet: TOOL_RULE_SET,
-            catalogue: fixtures.settingsCatalogue,
-            versionOneClauses: fixtures.versionOneClauses,
-          },
-        ],
+        versionOne: createVersionOneContent({
+          catalogues: [
+            {
+              ruleSet: TOOL_RULE_SET,
+              catalogue: fixtures.settingsCatalogue,
+              versionOneClauses: fixtures.versionOneClauses,
+            },
+          ],
+        }),
       }),
     );
     const written = vi.mocked(settingsFormat.textOf).mock.calls;
@@ -748,11 +771,7 @@ describe("createUpgradePlan", () => {
 
     const idsLocation = createIdsLocation({ imports, idsFile });
     const address = { ruleSet: "hone", check: "outside-import-past-a-boundary#import-or-require" };
-    const idsRecord = {
-      answers: "outside-import-past-a-boundary#import-or-require",
-      file: "src/adapters/ids.ts",
-      carried: IDS_ENTRY,
-    };
+    const idsRecord = { answers: address.check, file: "src/adapters/ids.ts", carried: IDS_ENTRY };
     const projectionFilesOf = projecting(NO_PROJECTION);
 
     await createUpgradePlan(
@@ -761,21 +780,21 @@ describe("createUpgradePlan", () => {
         settingsFile,
         recordsFolder,
         projectionFilesOf,
-        catalogues: fixtures.importCatalogues,
+        versionOne: createVersionOneContent({ catalogues: fixtures.importCatalogues }),
         reading: {
           selection: {
             ...fixtures.selection,
-            clauses: [[imports, { state: "run", mechanism: "eslint" }]],
-            clauseSettings: [[imports, { confinedPackages: ["uuid", "zod"] }]],
+            clauses: createMemberClauseIndex({
+              members: [{ clause: imports, choice: { state: "run", mechanism: "eslint" } }],
+            }),
+            clauseSettings: createMemberClauseIndex({
+              members: [{ clause: imports, values: { confinedPackages: ["uuid", "zod"] } }],
+            }),
           },
           heads: [{ kind: "authorised-location", record: idsLocation, entry: IDS_ENTRY }],
         },
         answered: [
-          {
-            kind: "authorised-location",
-            record: idsLocation,
-            answer: { reach: "whole-clause" },
-          },
+          { kind: "authorised-location", record: idsLocation, answer: { reach: "whole-clause" } },
         ],
       }),
     );
@@ -819,12 +838,16 @@ describe("createUpgradePlan", () => {
       settingsFile,
       recordsFolder,
       projectionFilesOf: projecting(NO_PROJECTION),
-      catalogues: fixtures.importCatalogues,
+      versionOne: createVersionOneContent({ catalogues: fixtures.importCatalogues }),
       reading: {
         selection: {
           ...fixtures.selection,
-          clauses: [[imports, { state: "run", mechanism: "eslint" }]],
-          clauseSettings: [[imports, { confinedPackages: [""] }]],
+          clauses: createMemberClauseIndex({
+            members: [{ clause: imports, choice: { state: "run", mechanism: "eslint" } }],
+          }),
+          clauseSettings: createMemberClauseIndex({
+            members: [{ clause: imports, values: { confinedPackages: [""] } }],
+          }),
         },
         heads: [{ kind: "authorised-location", record: idsLocation, entry: IDS_ENTRY }],
       },
@@ -1035,7 +1058,7 @@ describe("createUpgradePlan", () => {
         settingsFile,
         recordsFolder,
         projectionFilesOf: projecting(NO_PROJECTION),
-        catalogues: symptomUnheldCatalogues,
+        versionOne: createVersionOneContent({ catalogues: symptomUnheldCatalogues }),
         reading: { ...fixtures.reading, heads: [head] },
         answered: [
           { kind: "authorised-location", record: location, answer: { reach: "whole-clause" } },
@@ -1069,21 +1092,27 @@ describe("createUpgradePlan", () => {
       settingsFile,
       recordsFolder,
       projectionFilesOf: projecting(NO_PROJECTION),
-      catalogues: [
-        {
-          ruleSet: TOOL_RULE_SET,
-          catalogue: { ...fixtures.settingsCatalogue, checks: [LOOP_KEYWORD_LOOPS] },
-          versionOneClauses: fixtures.versionOneClauses,
-        },
-      ],
+      versionOne: createVersionOneContent({
+        catalogues: [
+          {
+            ruleSet: TOOL_RULE_SET,
+            catalogue: { ...fixtures.settingsCatalogue, checks: [LOOP_KEYWORD_LOOPS] },
+            versionOneClauses: fixtures.versionOneClauses,
+          },
+        ],
+      }),
       reading: {
         selection: {
           ...fixtures.selection,
-          clauses: [
-            [loops, { state: "run", mechanism: AUDIT }],
-            [layering, { state: "run", mechanism: AUDIT }],
-          ],
-          clauseSettings: [[layering, { confinedPackages: [""] }]],
+          clauses: createMemberClauseIndex({
+            members: [
+              { clause: loops, choice: { state: "run", mechanism: AUDIT } },
+              { clause: layering, choice: { state: "run", mechanism: AUDIT } },
+            ],
+          }),
+          clauseSettings: createMemberClauseIndex({
+            members: [{ clause: layering, values: { confinedPackages: [""] } }],
+          }),
         },
         heads: [
           {
@@ -1157,7 +1186,7 @@ describe("createUpgradePlan", () => {
         answered: [
           { kind: "authorised-location", record: location, answer: { reach: "whole-clause" } },
         ],
-        catalogues: [],
+        versionOne: createVersionOneContent({ catalogues: [] }),
       }),
     );
 

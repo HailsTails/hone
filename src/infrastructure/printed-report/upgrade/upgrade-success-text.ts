@@ -1,6 +1,6 @@
 import type { PathPort } from "../../../application/ports/host/path-port.ts";
 import type { UpgradeCarriedOver } from "../../../application/ports/upgrade/upgrade-carried-over.ts";
-import { checkAddressOf } from "../../../domain/language-layer/check-address.ts";
+import { mapCheckToAddressText } from "../../../domain/language-layer/check-address-text.ts";
 import type { RecordLine } from "../../../domain/records/upgrade/records-mapping.ts";
 import type { AbsolutePath } from "../../../domain/repository/absolute-path-types.ts";
 import type { RepoPath } from "../../../domain/repository/repo-path-types.ts";
@@ -70,7 +70,7 @@ const recordLineOf = (request: { readonly record: RecordLine }): string => {
     case "debt":
     case "authorised-location": {
       const party = record.outsideParty === undefined ? "" : ` for ${record.outsideParty}`;
-      return `${record.recordKind} ${clause} ${record.file} -> ${record.newKind} ${checkAddressOf({ check: record.check })}${party}`;
+      return `${record.recordKind} ${clause} ${record.file} -> ${record.newKind} ${mapCheckToAddressText({ check: record.check })}${party}`;
     }
   }
 };
@@ -78,7 +78,7 @@ const recordLineOf = (request: { readonly record: RecordLine }): string => {
 const carriedLinesOf = (request: { readonly records: readonly RecordLine[] }): readonly string[] =>
   request.records.flatMap((record) =>
     "holding" in record && record.holding === "carried"
-      ? [`carried ${checkAddressOf({ check: record.check })} ${record.file}`]
+      ? [`carried ${mapCheckToAddressText({ check: record.check })} ${record.file}`]
       : [],
   );
 

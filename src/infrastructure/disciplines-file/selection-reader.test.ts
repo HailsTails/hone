@@ -1,40 +1,57 @@
 import { assert, describe, expect, it, vi } from "vitest";
 
 import type { FileTextPort } from "../../application/ports/file-system/file-text-port.ts";
+import { createRepoPath } from "../../domain/repository/repo-path.ts";
+import { createMemberClauseIndex } from "../../domain/rule-set/clause-address.ts";
+import { createClauseAddress } from "../../domain/rule-set/create-clause-address.ts";
+import { createRuleSetName } from "../../domain/rule-set/create-rule-set-name.ts";
 import { createDefaultPathPort } from "../node/path-port.ts";
 import { readSelectionFile } from "./selection-reader.ts";
 
 const PATH = createDefaultPathPort({});
-
-const DISCIPLINES_TEXT =
-  '{\n  "version": 1,\n  "ruleSets": { "team": "team-rules" },\n  "clauses": { "team/TM-1#no-tmp-files": "audit" },\n  "exclude": ["vendor"]\n}\n';
 
 describe("readSelectionFile", () => {
   it("reads and parses the disciplines.json text into the selection file", () => {
     const root = PATH.resolve({ path: "/repository" });
     assert(root.outcome === "ok");
     const path = PATH.join({ segments: [root.value, "disciplines.json"] });
+    const team = createRuleSetName("team");
+    assert(team.outcome === "ok");
+    const teamRules = createRepoPath("team-rules");
+    assert(teamRules.outcome === "ok");
+    const vendor = createRepoPath("vendor");
+    assert(vendor.outcome === "ok");
+    const noTmpFiles = createClauseAddress("team/TM-1#no-tmp-files");
+    assert(noTmpFiles.outcome === "ok");
     const fileText: FileTextPort = {
-      read: vi
-        .fn<FileTextPort["read"]>()
-        .mockReturnValue({ outcome: "ok", value: DISCIPLINES_TEXT }),
+      read: vi.fn<FileTextPort["read"]>().mockReturnValue({
+        outcome: "ok",
+        value:
+          '{\n  "version": 1,\n  "ruleSets": { "team": "team-rules" },\n  "clauses": { "team/TM-1#no-tmp-files": "audit" },\n  "exclude": ["vendor"]\n}\n',
+      }),
       exists: vi.fn<FileTextPort["exists"]>().mockReturnValue("present"),
       write: vi.fn<FileTextPort["write"]>(),
     };
+    const clauses = createMemberClauseIndex({
+      members: [{ clause: noTmpFiles.value, choice: { state: "run", mechanism: "walker" } }],
+    });
+    const clauseSettings = createMemberClauseIndex({ members: [] });
 
     const reading = readSelectionFile({ fileText, path });
 
-    expect(reading).toMatchObject({
+    expect(reading).toEqual({
       outcome: "ok",
       value: {
-        ruleSets: [["team", { location: "folder", path: "team-rules" }]],
-        clauses: [
-          [
-            { ruleSet: { name: "team" }, discipline: "TM-1", clause: "no-tmp-files" },
-            { state: "run", mechanism: "walker" },
-          ],
-        ],
-        exclude: ["vendor"],
+        version: 1,
+        ruleSets: [[team.value, { location: "folder", path: teamRules.value }]],
+        clauses,
+        exclude: [vendor.value],
+        eslintConfigRoots: [],
+        fileExceptionWhyChains: "required",
+        reportOutput: "full",
+        assessment: { forfeiture: "this-run" },
+        clauseSettings,
+        checkEditions: "pinned",
       },
     });
   });
@@ -54,6 +71,9 @@ describe("readSelectionFile", () => {
 
     const reading = readSelectionFile({ fileText, path });
 
-    expect(reading).toMatchObject({ outcome: "failed", error: { kind: "file-unreadable", path } });
+    expect(reading).toEqual({
+      outcome: "failed",
+      error: { kind: "file-unreadable", path, detail: "ENOENT: no such file or directory" },
+    });
   });
 });

@@ -1,32 +1,9 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
-import type { HeldCheck } from "../../../domain/language-layer/rule-content.ts";
+import type { HeldCheck, RuleContent } from "../../../domain/language-layer/rule-content.ts";
 import type { Check, Symptom } from "../../../domain/language-layer/symptom-catalogue.ts";
 import { TOOL_RULE_SET } from "../../../domain/rule-set/clause-address.ts";
-import { mapCataloguesToEngineChecks, mapHeldChecksToEngineChecks } from "./engine-checks.ts";
-
-const NO_CONTENT = {
-  principles: [],
-  rules: [],
-  cases: [],
-  recipes: [],
-  recordKinds: [],
-  symptoms: [],
-  reviewOnlyChecks: [],
-  checks: [],
-  namedBans: [],
-};
-
-const CLASS_KEYWORD: Symptom = {
-  ruleSet: TOOL_RULE_SET,
-  name: "class-keyword",
-  title: "Class keyword",
-  seen: "seen",
-  mayIndicate: [],
-  breachUsuallySits: "somewhere",
-  recipes: [],
-  correctUses: [],
-};
+import { mapContentToEngineChecks, mapHeldChecksToEngineChecks } from "./engine-checks.ts";
 
 const FOR_OF: Check = {
   name: "for-of",
@@ -63,12 +40,22 @@ describe("mapHeldChecksToEngineChecks", () => {
   });
 });
 
-describe("mapCataloguesToEngineChecks", () => {
-  it("gives the checks of every catalogue with the title of the symptom each names across them", () => {
+describe("mapContentToEngineChecks", () => {
+  it("gives each check of the content's catalogue with the title of the symptom the content holds for it", () => {
     const loopKeyword: Symptom = {
       ruleSet: TOOL_RULE_SET,
       name: "loop-keyword",
       title: "Loop keyword",
+      seen: "seen",
+      mayIndicate: [],
+      breachUsuallySits: "somewhere",
+      recipes: [],
+      correctUses: [],
+    };
+    const classKeyword: Symptom = {
+      ruleSet: TOOL_RULE_SET,
+      name: "class-keyword",
+      title: "Class keyword",
       seen: "seen",
       mayIndicate: [],
       breachUsuallySits: "somewhere",
@@ -83,14 +70,13 @@ describe("mapCataloguesToEngineChecks", () => {
       findingSpecifics: [],
       engines: [{ name: "walker" }],
     };
-    const first = { ...NO_CONTENT, symptoms: [loopKeyword], checks: [FOR_OF] };
-    const second = { ...NO_CONTENT, symptoms: [CLASS_KEYWORD], checks: [classCheck] };
+    const symptom = vi
+      .fn<RuleContent["symptom"]>()
+      .mockReturnValueOnce({ outcome: "ok", value: loopKeyword })
+      .mockReturnValueOnce({ outcome: "ok", value: classKeyword });
 
-    const engineChecks = mapCataloguesToEngineChecks({
-      catalogues: [
-        { ruleSet: TOOL_RULE_SET, catalogue: first },
-        { ruleSet: TOOL_RULE_SET, catalogue: second },
-      ],
+    const engineChecks = mapContentToEngineChecks({
+      content: { catalogue: { checks: [FOR_OF, classCheck] }, symptom },
     });
 
     expect(engineChecks).toEqual({
@@ -110,19 +96,20 @@ describe("mapCataloguesToEngineChecks", () => {
     });
   });
 
-  it("fails naming the symptom a check names and no catalogue holds", () => {
-    const catalogue = { ...NO_CONTENT, symptoms: [CLASS_KEYWORD], checks: [FOR_OF] };
+  it("fails naming the symptom a check names and the content does not hold", () => {
+    const loopKeyword = { ruleSet: TOOL_RULE_SET, name: "loop-keyword" };
+    const symptom = vi.fn<RuleContent["symptom"]>().mockReturnValueOnce({
+      outcome: "failed",
+      error: { kind: "symptom-unheld", symptom: loopKeyword },
+    });
 
-    const engineChecks = mapCataloguesToEngineChecks({
-      catalogues: [{ ruleSet: TOOL_RULE_SET, catalogue }],
+    const engineChecks = mapContentToEngineChecks({
+      content: { catalogue: { checks: [FOR_OF] }, symptom },
     });
 
     expect(engineChecks).toEqual({
       outcome: "failed",
-      error: {
-        kind: "symptom-unheld",
-        symptom: { ruleSet: TOOL_RULE_SET, name: "loop-keyword" },
-      },
+      error: { kind: "symptom-unheld", symptom: loopKeyword },
     });
   });
 });
