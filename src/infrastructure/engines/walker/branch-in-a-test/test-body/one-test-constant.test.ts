@@ -4,7 +4,7 @@ import {
   defaultTypeScriptPeers,
   loadParsePort,
 } from "../../runner/toolchain/typescript-toolchain.ts";
-import { findOneTestConstantForm } from "./one-test-constant.ts";
+import { createConstantReadLookup, findOneTestConstantForm } from "./one-test-constant.ts";
 import type { TestBodyForm } from "./test-body-logic.ts";
 
 const ONE_TEST_CONSTANT: TestBodyForm = {
@@ -128,10 +128,40 @@ describe("findOneTestConstantForm", () => {
     assert(syntaxApi.isVariableStatement(statement));
     const [declaration] = statement.declarationList.declarations;
     assert.isDefined(declaration);
+    const readReaders = createConstantReadLookup({ syntaxApi, sourceFile });
 
-    const found = findOneTestConstantForm({ syntaxApi, node: declaration });
+    const found = findOneTestConstantForm({ syntaxApi, node: declaration, readReaders });
 
     expect(found).toEqual(form);
+  });
+
+  it("reads the constant's readers through the lookup it is handed", async () => {
+    const loaded = await loadParsePort({
+      peers: defaultTypeScriptPeers({ installRoot: INSTALL_ROOT, installForm: "source" }),
+    });
+    assert(loaded.outcome === "ok");
+    const { syntaxApi } = loaded.value;
+    const declaredIn = syntaxApi.createSourceFile(
+      "constant.test.ts",
+      'const LINES = [2, 3];\nit("totals", () => {\n  const order = total(LINES);\n});',
+      syntaxApi.ScriptTarget.Latest,
+      true,
+    );
+    const lookedUpIn = syntaxApi.createSourceFile(
+      "shared.test.ts",
+      'it("totals", () => {\n  const order = total(LINES);\n});\nit("counts", () => {\n  const lines = count(LINES);\n});',
+      syntaxApi.ScriptTarget.Latest,
+      true,
+    );
+    const [statement] = declaredIn.statements;
+    assert(syntaxApi.isVariableStatement(statement));
+    const [declaration] = statement.declarationList.declarations;
+    assert.isDefined(declaration);
+    const readReaders = createConstantReadLookup({ syntaxApi, sourceFile: lookedUpIn });
+
+    const found = findOneTestConstantForm({ syntaxApi, node: declaration, readReaders });
+
+    expect(found).toBeUndefined();
   });
 
   it("names no form for a constant declared inside a describe", async () => {
@@ -157,8 +187,9 @@ describe("findOneTestConstantForm", () => {
     assert(syntaxApi.isVariableStatement(inner));
     const [declaration] = inner.declarationList.declarations;
     assert.isDefined(declaration);
+    const readReaders = createConstantReadLookup({ syntaxApi, sourceFile });
 
-    const found = findOneTestConstantForm({ syntaxApi, node: declaration });
+    const found = findOneTestConstantForm({ syntaxApi, node: declaration, readReaders });
 
     expect(found).toBeUndefined();
   });
@@ -181,8 +212,9 @@ describe("findOneTestConstantForm", () => {
     assert(syntaxApi.isVariableDeclarationList(statement.initializer));
     const [declaration] = statement.initializer.declarations;
     assert.isDefined(declaration);
+    const readReaders = createConstantReadLookup({ syntaxApi, sourceFile });
 
-    const found = findOneTestConstantForm({ syntaxApi, node: declaration });
+    const found = findOneTestConstantForm({ syntaxApi, node: declaration, readReaders });
 
     expect(found).toBeUndefined();
   });
