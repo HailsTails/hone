@@ -587,6 +587,66 @@ describe("createUpgradeBefore", () => {
     });
   });
 
+  it("asks the engine to map a version 1 projection's imports over the config roots version 1 declares", async () => {
+    const roots = everyOk({ entries: [REPO, INSTALL] as const, resolve: createAbsoluteRoot });
+    assert(roots.outcome === "ok");
+    const [repoRoot, installRoot] = roots.value;
+    const paths = everyOk({
+      entries: ["disciplines.eslint.mjs", "packages/a", "packages/a/eslint.config.mjs"] as const,
+      resolve: createRepoPath,
+    });
+    assert(paths.outcome === "ok");
+    const [projection, packageRoot, packageConfig] = paths.value;
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    const loops = createClauseAddress("CD-15#loops");
+    assert(loops.outcome === "ok");
+    const selected = createEslintSelection({ edition: firstEdition.value, loops: loops.value });
+    const input = createUpgradeInputs({
+      read: () => ({ outcome: "ok", value: { ...selected, eslintConfigRoots: [packageRoot] } }),
+      repoRoot,
+      installRoot,
+      projectionFile: projection,
+    });
+    const mapImportsToVersionTwo = vi
+      .fn<typeof input.projection.mapImportsToVersionTwo>()
+      .mockResolvedValue({ outcome: "ok", value: { text: "", droppedNamespaces: [] } });
+    const before = createUpgradeBefore({
+      ...input,
+      check: {
+        ...input.check,
+        fileText: { exists: () => "present", read: vi.fn() },
+        path: { ...input.check.path, join: () => "/repo/packages/a/eslint.config.mjs" },
+        git: {
+          ...input.check.git,
+          trackedPaths: () => ({ outcome: "ok", value: [packageConfig] }),
+        },
+      },
+      projection: { inspect: vi.fn(), prepare: vi.fn(), mapImportsToVersionTwo },
+    });
+
+    await before.mapProjectionImports({ records: [], file: projection, text: VERSION_ONE_TEXT });
+    const [[asked]] = mapImportsToVersionTwo.mock.calls;
+
+    expect(asked.projection).toEqual({
+      repoRoot,
+      installRoot,
+      declaredConfigRoots: [packageRoot],
+      trackedPaths: [packageConfig],
+      clauses: [
+        {
+          address: loops.value,
+          anchor: { kind: "file" },
+          pieceRoot: "/install/eslint/loop-keyword/loops",
+          settings: {},
+          clauseSettings: {},
+          edition: firstEdition.value,
+        },
+      ],
+      records: [],
+    });
+  });
+
   it("names the ESLint runner when the engine cannot map a version 1 projection's imports", async () => {
     const roots = everyOk({ entries: [REPO, INSTALL] as const, resolve: createAbsoluteRoot });
     assert(roots.outcome === "ok");
