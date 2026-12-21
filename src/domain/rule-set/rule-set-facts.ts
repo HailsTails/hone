@@ -17,6 +17,7 @@ type ToolRuleSetFacts = {
   readonly filesRoot: "install-root";
   readonly sharedRecordKinds: "gives";
   readonly checks: "built-in";
+  readonly read: "always";
 };
 
 type TeamRuleSetFacts = {
@@ -27,6 +28,7 @@ type TeamRuleSetFacts = {
   readonly filesRoot: "declared-location";
   readonly sharedRecordKinds: "receives";
   readonly checks: "pieces";
+  readonly read: "with-its-checks";
 };
 
 export type RuleSetFacts = ToolRuleSetFacts | TeamRuleSetFacts;
@@ -39,6 +41,7 @@ const TOOL_RULE_SET_FACTS: ToolRuleSetFacts = {
   filesRoot: "install-root",
   sharedRecordKinds: "gives",
   checks: "built-in",
+  read: "always",
 };
 
 export const createRuleSetFacts = (request: { readonly ruleSet: RuleSetIdentity }): RuleSetFacts =>
@@ -52,7 +55,18 @@ export const createRuleSetFacts = (request: { readonly ruleSet: RuleSetIdentity 
         filesRoot: "declared-location",
         sharedRecordKinds: "receives",
         checks: "pieces",
+        read: "with-its-checks",
       };
+
+export const mapRecordsSegmentsToRuleSet = (request: {
+  readonly segments: readonly string[];
+}): RuleSetIdentity | undefined => {
+  const [name, ...rest] = request.segments;
+  if (name === undefined) {
+    return TOOL_RULE_SET_FACTS.ruleSet;
+  }
+  return rest.length === 0 ? createTeamRuleSet({ name }) : undefined;
+};
 
 export const createTeamRuleSet = (request: { readonly name: string }): TeamRuleSet | undefined =>
   isRuleSetName(request.name) && request.name !== RESERVED_RULE_SET_NAME
