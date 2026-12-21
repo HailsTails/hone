@@ -1,4 +1,4 @@
-import type { SyntaxApi, SyntaxNode } from "../toolchain/typescript-parse.ts";
+import type { CallExpression, SyntaxApi, SyntaxNode } from "../toolchain/typescript-parse.ts";
 
 export type NodeBuiltIn = "console" | "crypto" | "process";
 
@@ -14,17 +14,21 @@ type BoundImport = { readonly specifier: SyntaxNode | undefined; readonly shape:
 const WHOLE_MODULE: BuiltInImport = { kind: "module" };
 const NAMESPACE: BuiltInImport = { kind: "namespace" };
 
-const requiredSpecifierOf = ({
+const NODE_SCHEME = "node:";
+
+export const mapSpecifierToBareNodeName = (specifier: string): string =>
+  specifier.startsWith(NODE_SCHEME) ? specifier.slice(NODE_SCHEME.length) : specifier;
+
+export const readUnboundRequireSpecifier = ({
   syntaxApi,
-  initializer,
+  call,
   declarationsOf,
 }: {
   readonly syntaxApi: SyntaxApi;
-  readonly initializer: SyntaxNode | undefined;
+  readonly call: CallExpression;
   readonly declarationsOf: DeclarationsOf;
 }): SyntaxNode | undefined => {
-  if (initializer === undefined || !syntaxApi.isCallExpression(initializer)) return undefined;
-  const { expression, arguments: callArguments } = initializer;
+  const { expression, arguments: callArguments } = call;
   return syntaxApi.isIdentifier(expression) &&
     expression.text === "require" &&
     declarationsOf(expression).length === 0
@@ -41,15 +45,16 @@ const boundImportOf = ({
   readonly declaration: SyntaxNode;
   readonly declarationsOf: DeclarationsOf;
 }): BoundImport | undefined => {
-  if (syntaxApi.isVariableDeclaration(declaration))
+  if (syntaxApi.isVariableDeclaration(declaration)) {
+    const { initializer } = declaration;
     return {
-      specifier: requiredSpecifierOf({
-        syntaxApi,
-        initializer: declaration.initializer,
-        declarationsOf,
-      }),
+      specifier:
+        initializer !== undefined && syntaxApi.isCallExpression(initializer)
+          ? readUnboundRequireSpecifier({ syntaxApi, call: initializer, declarationsOf })
+          : undefined,
       shape: WHOLE_MODULE,
     };
+  }
   if (syntaxApi.isImportEqualsDeclaration(declaration))
     return syntaxApi.isExternalModuleReference(declaration.moduleReference)
       ? { specifier: declaration.moduleReference.expression, shape: WHOLE_MODULE }
@@ -83,5 +88,5 @@ export const builtInImportOf = ({
       (bound) =>
         bound?.specifier !== undefined &&
         syntaxApi.isStringLiteral(bound.specifier) &&
-        (bound.specifier.text === builtIn || bound.specifier.text === `node:${builtIn}`),
+        mapSpecifierToBareNodeName(bound.specifier.text) === builtIn,
     )?.shape;
