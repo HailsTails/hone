@@ -1,33 +1,72 @@
 import { describe, expect, it, vi } from "vitest";
 
-import type { ExecutionPort } from "../../src/infrastructure/node/process/execution-port.ts";
-import { createCommandRunPort, createProofCommandPolicy } from "./command-run-port.ts";
+import type {
+  ExecutionLaunch,
+  ExecutionPort,
+} from "../../src/infrastructure/node/process/execution-port.ts";
+import {
+  createCommandRunPort,
+  createProofCommandExecutions,
+  createProofCommandPolicy,
+} from "./command-run-port.ts";
 
 describe("createProofCommandPolicy", () => {
-  it.each(["git", "node", "npm", "pnpm"] as const)(
-    "runs %s by name, captured, up to a mebibyte, with no time-out, less every GIT_ variable",
-    (command) => {
-      const policy = createProofCommandPolicy(command);
+  it("runs the given executable, captured, up to a mebibyte, with no time-out, less every GIT_ variable", () => {
+    const policy = createProofCommandPolicy({ executable: "/opt/node/bin/node" });
 
-      const environment = policy.environment({
-        ambient: {
-          GIT_DIR: "/elsewhere/.git",
-          GIT_INDEX_FILE: "/elsewhere/.git/index",
-          PATH: "/usr/bin",
-          HOME: "/home/someone",
-        },
-      });
+    const environment = policy.environment({
+      ambient: {
+        GIT_DIR: "/elsewhere/.git",
+        GIT_INDEX_FILE: "/elsewhere/.git/index",
+        PATH: "/usr/bin",
+        HOME: "/home/someone",
+      },
+    });
 
-      expect({ ...policy, environment }).toEqual({
-        executable: command,
-        environment: { PATH: "/usr/bin", HOME: "/home/someone" },
-        timeoutMilliseconds: undefined,
-        maximumOutputBytes: 1048576,
-        stdout: "captured",
-        replyPipe: "none",
-      });
-    },
-  );
+    expect({ ...policy, environment }).toEqual({
+      executable: "/opt/node/bin/node",
+      environment: { PATH: "/usr/bin", HOME: "/home/someone" },
+      timeoutMilliseconds: undefined,
+      maximumOutputBytes: 1048576,
+      stdout: "captured",
+      replyPipe: "none",
+    });
+  });
+});
+
+describe("createProofCommandExecutions", () => {
+  it("launches git and the given node directly, and npm and pnpm by name through their command shims", () => {
+    const git = { run: vi.fn<ExecutionPort<"captured", "none">["run"]>() };
+    const node = { run: vi.fn<ExecutionPort<"captured", "none">["run"]>() };
+    const npm = { run: vi.fn<ExecutionPort<"captured", "none">["run"]>() };
+    const pnpm = { run: vi.fn<ExecutionPort<"captured", "none">["run"]>() };
+    const createExecution = vi
+      .fn<
+        (host: {
+          readonly executable: string;
+          readonly launch: ExecutionLaunch;
+        }) => ExecutionPort<"captured", "none">
+      >()
+      .mockReturnValueOnce(git)
+      .mockReturnValueOnce(node)
+      .mockReturnValueOnce(npm)
+      .mockReturnValueOnce(pnpm);
+
+    const executions = createProofCommandExecutions({
+      nodeExecutable: "/opt/node/bin/node",
+      createExecution,
+    });
+
+    expect({ executions, calls: createExecution.mock.calls }).toEqual({
+      executions: { git, node, npm, pnpm },
+      calls: [
+        [{ executable: "git", launch: "direct" }],
+        [{ executable: "/opt/node/bin/node", launch: "direct" }],
+        [{ executable: "npm", launch: "command-shim" }],
+        [{ executable: "pnpm", launch: "command-shim" }],
+      ],
+    });
+  });
 });
 
 describe("createCommandRunPort", () => {

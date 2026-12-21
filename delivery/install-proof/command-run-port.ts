@@ -1,8 +1,8 @@
 import { absolutePathSchema } from "../../src/infrastructure/content-files/absolute-path.ts";
 import { createEnvironmentWithoutGitVariables } from "../../src/infrastructure/git/git-port.ts";
 import {
-  createDefaultCommandShimExecutionPort,
-  createDefaultExecutionPort,
+  createHostExecutionPort,
+  type ExecutionLaunch,
   type ExecutionPolicy,
   type ExecutionPort,
 } from "../../src/infrastructure/node/process/execution-port.ts";
@@ -10,9 +10,9 @@ import type { CommandRunPort, ProofCommand } from "./install-proof-ports.ts";
 
 export const LARGEST_PROOF_OUTPUT_BYTES = 1024 * 1024;
 
-export type ProofCommandExecutions = Readonly<
-  Record<ProofCommand, ExecutionPort<"captured", "none">>
->;
+type ProofExecution = ExecutionPort<"captured", "none">;
+
+export type ProofCommandExecutions = Readonly<Record<ProofCommand, ProofExecution>>;
 
 export const createCommandRunPort = (options: {
   readonly executions: ProofCommandExecutions;
@@ -36,10 +36,10 @@ export const createCommandRunPort = (options: {
   },
 });
 
-export const createProofCommandPolicy = (
-  command: ProofCommand,
-): ExecutionPolicy<"captured", "none"> => ({
-  executable: command,
+export const createProofCommandPolicy = (request: {
+  readonly executable: string;
+}): ExecutionPolicy<"captured", "none"> => ({
+  executable: request.executable,
   environment: ({ ambient }) =>
     createEnvironmentWithoutGitVariables({ ambientEnvironment: ambient }),
   timeoutMilliseconds: undefined,
@@ -48,12 +48,23 @@ export const createProofCommandPolicy = (
   replyPipe: "none",
 });
 
+type ProofCommandHost = { readonly executable: string; readonly launch: ExecutionLaunch };
+
+export const createProofCommandExecutions = (request: {
+  readonly nodeExecutable: string;
+  readonly createExecution: (host: ProofCommandHost) => ProofExecution;
+}): ProofCommandExecutions => ({
+  git: request.createExecution({ executable: "git", launch: "direct" }),
+  node: request.createExecution({ executable: request.nodeExecutable, launch: "direct" }),
+  npm: request.createExecution({ executable: "npm", launch: "command-shim" }),
+  pnpm: request.createExecution({ executable: "pnpm", launch: "command-shim" }),
+});
+
 export const createDefaultCommandRunPort = (): CommandRunPort =>
   createCommandRunPort({
-    executions: {
-      git: createDefaultExecutionPort({ policy: createProofCommandPolicy("git") }),
-      node: createDefaultExecutionPort({ policy: createProofCommandPolicy("node") }),
-      npm: createDefaultCommandShimExecutionPort({ policy: createProofCommandPolicy("npm") }),
-      pnpm: createDefaultCommandShimExecutionPort({ policy: createProofCommandPolicy("pnpm") }),
-    },
+    executions: createProofCommandExecutions({
+      nodeExecutable: process.execPath,
+      createExecution: ({ executable, launch }) =>
+        createHostExecutionPort({ policy: createProofCommandPolicy({ executable }), launch }),
+    }),
   });
