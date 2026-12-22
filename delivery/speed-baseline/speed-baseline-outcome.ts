@@ -65,6 +65,10 @@ export type SetUpSummary = {
   readonly sampleCount: number;
 };
 
+export type OxlintLaunches =
+  | { readonly counted: "not-applicable" }
+  | { readonly counted: "counted"; readonly launches: Readonly<Record<SpeedSide, number>> };
+
 export type SpeedBaselineOutcome =
   | { readonly kind: "usage-refused"; readonly refusal: SpeedBaselineUsageRefusal }
   | {
@@ -88,14 +92,14 @@ export type SpeedBaselineOutcome =
       readonly kind: "compared";
       readonly verdict: SpeedVerdict;
       readonly setUp: SetUpSummary;
-      readonly launches: Readonly<Record<SpeedSide, number>>;
+      readonly launches: OxlintLaunches;
       readonly leftovers: readonly Leftover[];
     }
   | {
       readonly kind: "calibrated";
       readonly spreads: readonly MeasureSpread[];
       readonly setUp: SetUpSummary;
-      readonly launches: Readonly<Record<SpeedSide, number>>;
+      readonly launches: OxlintLaunches;
       readonly leftovers: readonly Leftover[];
     };
 
@@ -106,7 +110,7 @@ export const mapPairsRunToSpeedBaselineOutcome = (request: {
   readonly measurement: SpeedMeasurement;
   readonly repo: AbsolutePath;
   readonly setUpMilliseconds: readonly number[];
-  readonly launches: Readonly<Record<SpeedSide, number>>;
+  readonly launches: OxlintLaunches;
   readonly leftovers: readonly Leftover[];
   readonly createVerdict: (request: {
     readonly pairs: PairTimesList;

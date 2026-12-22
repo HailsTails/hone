@@ -1,5 +1,6 @@
 import type { PackageManifestUnresolved } from "../../src/application/ports/host/package-manifest-port.ts";
 import type { ExitCode } from "../../src/application/ports/host/process-port.ts";
+import type { SettingsFileFault } from "../../src/domain/settings/settings-file.ts";
 import type { BaselineCheckoutFailure, BaselineRemovalFailure } from "./baseline-checkout-port.ts";
 import type { CommandFailure } from "./command-failure.ts";
 import type { DirectoryRemovalFailure } from "./directory-removal-port.ts";
@@ -14,6 +15,7 @@ import type { SampleSettingsFailure } from "./sample-settings-port.ts";
 import type {
   Leftover,
   PreparationFailure,
+  OxlintLaunches,
   PreparationRefusal,
   SetUpSummary,
   SideRun,
@@ -157,6 +159,20 @@ const mapSampleFailureToText = (request: {
   }
 };
 
+const mapSettingsFaultToText = (request: { readonly fault: SettingsFileFault }): string => {
+  const { fault } = request;
+  switch (fault.kind) {
+    case "malformed":
+      return fault.detail;
+    case "reserved-rule-set-name":
+      return `it names the reserved rule set ${fault.name}`;
+    case "rule-set-name-collision":
+      return `its rule sets ${fault.name} and ${fault.other} collide`;
+    case "layers-object-form":
+      return "it lists layers in the object form";
+  }
+};
+
 const mapSideRecordsFailureToText = (request: {
   readonly failure: SampleSettingsFailure | HoneCommandFailure;
 }): string => {
@@ -164,6 +180,8 @@ const mapSideRecordsFailureToText = (request: {
   switch (failure.kind) {
     case "sample-settings-unread":
       return `the head's sample settings ${failure.path} could not be read: ${failure.detail}`;
+    case "sample-settings-refused":
+      return `the head's sample settings ${failure.path} are refused: ${mapSettingsFaultToText(failure)}`;
     case "sample-settings-unwritten":
       return `the sample settings could not be written to ${failure.path}: ${failure.detail}`;
     case "hone-command-failed":
@@ -209,6 +227,7 @@ const mapPreparationFailureToText = (request: {
     case "directory-unremoved":
       return mapSampleFailureToText({ failure });
     case "sample-settings-unread":
+    case "sample-settings-refused":
     case "sample-settings-unwritten":
     case "hone-command-failed":
       return mapSideRecordsFailureToText({ failure });
@@ -276,10 +295,10 @@ const mapRunsToText = (request: {
 const mapSetUpToText = (request: { readonly setUp: SetUpSummary }): string =>
   `speed-baseline: set-up per sample: median ${(request.setUp.medianMilliseconds / MILLISECONDS_PER_SECOND).toFixed(SECONDS_DECIMALS)} s over ${request.setUp.sampleCount} samples\n`;
 
-const mapLaunchesToText = (request: {
-  readonly launches: Readonly<Record<SpeedSide, number>>;
-}): string =>
-  `speed-baseline: Oxlint launches per check: baseline ${request.launches.baseline}, head ${request.launches.head}\n`;
+const mapLaunchesToText = (request: { readonly launches: OxlintLaunches }): string =>
+  request.launches.counted === "counted"
+    ? `speed-baseline: Oxlint launches per check: baseline ${request.launches.launches.baseline}, head ${request.launches.launches.head}\n`
+    : "speed-baseline: Oxlint launches per check: not applicable, the sample runs no check on oxlint\n";
 
 export const mapSpeedBaselineOutcomeToReport = (request: {
   readonly outcome: SpeedBaselineOutcome;

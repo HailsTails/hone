@@ -47,7 +47,7 @@ describe("mapSpeedBaselineOutcomeToReport", () => {
         ],
       },
       setUp: { medianMilliseconds: 21_000, sampleCount: 3 },
-      launches: { baseline: 23, head: 21 },
+      launches: { counted: "counted", launches: { baseline: 23, head: 21 } },
       leftovers: [],
     };
 
@@ -88,7 +88,7 @@ describe("mapSpeedBaselineOutcomeToReport", () => {
         ],
       },
       setUp: { medianMilliseconds: 20_000, sampleCount: 1 },
-      launches: { baseline: 23, head: 21 },
+      launches: { counted: "counted", launches: { baseline: 23, head: 21 } },
       leftovers: [{ kind: "directory-unremoved", directory: sampleCopy, detail: "EBUSY" }],
     };
 
@@ -102,6 +102,59 @@ describe("mapSpeedBaselineOutcomeToReport", () => {
         "speed-baseline: Oxlint launches per check: baseline 23, head 21\n",
       error: "speed-baseline: /work/copy could not be removed: EBUSY\n",
       exitCode: 1,
+    });
+  });
+
+  it("prints the Oxlint launches as not applicable when the sample runs no check on oxlint", () => {
+    const outcome: SpeedBaselineOutcome = {
+      kind: "compared",
+      verdict: {
+        outcome: "pass",
+        measures: [
+          {
+            measure: "warmWall",
+            outcome: "pass",
+            baselineMedian: 40_000,
+            headMedian: 40_400,
+            ratio: 1.01,
+            allowancePercent: 6,
+          },
+        ],
+      },
+      setUp: { medianMilliseconds: 20_000, sampleCount: 10 },
+      launches: { counted: "not-applicable" },
+      leftovers: [],
+    };
+
+    const report = mapSpeedBaselineOutcomeToReport({ outcome });
+
+    expect(report).toEqual({
+      out: expect.stringContaining("Oxlint launches per check: not applicable"),
+      error: "",
+      exitCode: 0,
+    });
+  });
+
+  it("names the head's sample settings Hone refuses, and exits 3", () => {
+    const outcome: SpeedBaselineOutcome = {
+      kind: "unprepared",
+      refusal: {
+        side: "head",
+        failure: {
+          kind: "sample-settings-refused",
+          path: "/work/hone/delivery/speed-baseline/oxlint-sample-settings.json",
+          fault: { kind: "reserved-rule-set-name", name: "hone" },
+        },
+      },
+      leftovers: [],
+    };
+
+    const report = mapSpeedBaselineOutcomeToReport({ outcome });
+
+    expect(report).toEqual({
+      out: "",
+      error: expect.stringMatching(/oxlint-sample-settings\.json[\s\S]*reserved rule set hone/),
+      exitCode: 3,
     });
   });
 
@@ -165,7 +218,7 @@ describe("mapSpeedBaselineOutcomeToReport", () => {
         { measure: "warmWall", spreadPercent: 3.2, widestPairPercent: 7.5, allowancePercent: 4 },
       ],
       setUp: { medianMilliseconds: 20_000, sampleCount: 1 },
-      launches: { baseline: 23, head: 21 },
+      launches: { counted: "counted", launches: { baseline: 23, head: 21 } },
       leftovers: [],
     };
 
