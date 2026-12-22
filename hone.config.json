@@ -136,13 +136,7 @@
       "edition": "2"
     }
   },
-  "fixtures": [
-    "fixtures",
-    "__fixtures__",
-    "test-fixtures",
-    "consumer-proof",
-    "cd3-extends"
-  ],
+  "fixtures": ["fixtures", "__fixtures__", "test-fixtures", "consumer-proof", "cd3-extends"],
   "reportOutput": "actionable",
   "layers": [
     { "name": "domain", "role": "domain", "folders": ["src/domain"] },
