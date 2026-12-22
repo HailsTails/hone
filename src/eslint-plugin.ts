@@ -1,5 +1,6 @@
 import { createEslintPlugin } from "./composition/eslint-plugin-build.ts";
 import { TOOL_IDENTITY } from "./domain/rule-set/tool-identity.ts";
+import { createBoundCatalogueOf } from "./infrastructure/content-files/symptom-catalogues/bound-catalogue.ts";
 import { createPluginAt } from "./infrastructure/engines/eslint/runner/hone-plugin/plugin-build.ts";
 import { createDefaultDirectoryPort } from "./infrastructure/node/file-system/file-system-port.ts";
 import { createDefaultFileTextPort } from "./infrastructure/node/file-system/file-text-port.ts";
@@ -21,7 +22,7 @@ const built = await createEslintPlugin({
   moduleUrl: import.meta.url,
   path: createDefaultPathPort({}),
   fileText: createDefaultFileTextPort({}),
-  directory: createDefaultDirectoryPort({}),
+  boundCatalogueOf: createBoundCatalogueOf({ directory: createDefaultDirectoryPort({}) }),
   modules: createDefaultModuleLoaderPort({}),
   buildPlugin: createPluginAt,
 });
