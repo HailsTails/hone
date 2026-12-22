@@ -96,7 +96,7 @@ describe("runReleasePullRequest preparing a release", () => {
     ]);
   });
 
-  it("writes the next pre-release's section into the changelog and its version into package.json, and says it made no tag", () => {
+  it("writes the next pre-release's section into the changelog and its version into package.json", () => {
     const run = runWith({
       arguments: [],
       changelog: CHANGELOG,
@@ -201,7 +201,7 @@ describe("runReleasePullRequest preparing a release", () => {
       [
         {
           text: expect.stringMatching(
-            /^release-pull-request: \D*\b0\.1\.0-pre\.3\b\D*\b0\.1\.0-pre\.4\b[^\d\n]*\bpatch\b[^\d\n]*\bpre-release\b[^\d\n]*\b1\b[^\d\n]*\bv0\.1\.0-pre\.1\b[^\d\n]*\b1\b[^\d\n]*\bv0\.1\.0-pre\.3\b[^\d\n]*\bCHANGELOG\.md\b[^\n]*\bpackage\.json\b/u,
+            /^release-pull-request: \D*\b0\.1\.0-pre\.3\b\D*\b0\.1\.0-pre\.4\b[^\d\n]*\bpatch\b[^\d\n]*\bpre-release\b[^\d\n]*\b1 subject\b[^\d\n]*\bv0\.1\.0-pre\.1\b[^\d\n]*\b1 subject\b[^\d\n]*\bv0\.1\.0-pre\.3\b[^\d\n]*\bCHANGELOG\.md\b[^\n]*\bpackage\.json\b/u,
           ),
         },
       ],
@@ -742,35 +742,34 @@ describe("runReleasePullRequest putting back what it wrote", () => {
     error: { kind: "unwritable", path: "/repo/package.json", detail: "EACCES" },
   };
 
-  const runWriting = (request: { readonly write: FileTextPort["write"] }) =>
-    runWithPorts({
-      arguments: [],
-      fileText: {
-        read: vi
-          .fn<FileTextPort["read"]>()
-          .mockReturnValueOnce({ outcome: "ok", value: MANIFEST })
-          .mockReturnValueOnce({ outcome: "ok", value: CHANGELOG }),
-        exists: vi.fn<FileTextPort["exists"]>(),
-        write: request.write,
-      },
-      history: {
-        mergedTags: vi
-          .fn<GitHistoryPort["mergedTags"]>()
-          .mockReturnValue({ outcome: "ok", value: TAGS }),
-        commitsAfter: vi
-          .fn<GitHistoryPort["commitsAfter"]>()
-          .mockReturnValue({ outcome: "ok", value: COMMITS }),
-      },
-    });
-
   it("names the file it could not put back", () => {
+    const exists = vi.fn<FileTextPort["exists"]>();
+    const history = {
+      mergedTags: vi
+        .fn<GitHistoryPort["mergedTags"]>()
+        .mockReturnValue({ outcome: "ok", value: TAGS }),
+      commitsAfter: vi
+        .fn<GitHistoryPort["commitsAfter"]>()
+        .mockReturnValue({ outcome: "ok", value: COMMITS }),
+    };
     const write = vi
       .fn<FileTextPort["write"]>()
       .mockReturnValueOnce(WRITTEN)
       .mockReturnValueOnce(REFUSED)
       .mockReturnValueOnce(REFUSED);
 
-    const run = runWriting({ write });
+    const run = runWithPorts({
+      arguments: [],
+      fileText: {
+        read: vi
+          .fn<FileTextPort["read"]>()
+          .mockReturnValueOnce({ outcome: "ok", value: MANIFEST })
+          .mockReturnValueOnce({ outcome: "ok", value: CHANGELOG }),
+        exists,
+        write: write,
+      },
+      history,
+    });
 
     expect(run.errors).toEqual([
       [
@@ -784,6 +783,23 @@ describe("runReleasePullRequest putting back what it wrote", () => {
   });
 
   it("says something different when nothing changed, when it restored and when it could not", () => {
+    const read = vi
+      .fn<FileTextPort["read"]>()
+      .mockReturnValueOnce({ outcome: "ok", value: MANIFEST })
+      .mockReturnValueOnce({ outcome: "ok", value: CHANGELOG })
+      .mockReturnValueOnce({ outcome: "ok", value: MANIFEST })
+      .mockReturnValueOnce({ outcome: "ok", value: CHANGELOG })
+      .mockReturnValueOnce({ outcome: "ok", value: MANIFEST })
+      .mockReturnValueOnce({ outcome: "ok", value: CHANGELOG });
+    const exists = vi.fn<FileTextPort["exists"]>();
+    const history = {
+      mergedTags: vi
+        .fn<GitHistoryPort["mergedTags"]>()
+        .mockReturnValue({ outcome: "ok", value: TAGS }),
+      commitsAfter: vi
+        .fn<GitHistoryPort["commitsAfter"]>()
+        .mockReturnValue({ outcome: "ok", value: COMMITS }),
+    };
     const untouchedWrite = vi.fn<FileTextPort["write"]>().mockReturnValueOnce(REFUSED);
     const restoredWrite = vi
       .fn<FileTextPort["write"]>()
@@ -796,9 +812,21 @@ describe("runReleasePullRequest putting back what it wrote", () => {
       .mockReturnValueOnce(REFUSED)
       .mockReturnValueOnce(REFUSED);
 
-    const untouched = runWriting({ write: untouchedWrite });
-    const restored = runWriting({ write: restoredWrite });
-    const stranded = runWriting({ write: strandedWrite });
+    const untouched = runWithPorts({
+      arguments: [],
+      fileText: { read, exists, write: untouchedWrite },
+      history,
+    });
+    const restored = runWithPorts({
+      arguments: [],
+      fileText: { read, exists, write: restoredWrite },
+      history,
+    });
+    const stranded = runWithPorts({
+      arguments: [],
+      fileText: { read, exists, write: strandedWrite },
+      history,
+    });
 
     expect(untouched.errors).not.toEqual(restored.errors);
     expect(untouched.errors).not.toEqual(stranded.errors);
