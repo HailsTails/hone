@@ -2,15 +2,17 @@ import { z } from "zod";
 
 import type { Result } from "../../src/domain/result.ts";
 import { TOOL_IDENTITY, type ToolIdentity } from "../../src/domain/rule-set/tool-identity.ts";
+import type { UnavailablePeer, UnavailablePeers } from "../../src/domain/runner/runner-failure.ts";
 import { parsedJson } from "../../src/infrastructure/content-files/parsed-json.ts";
+import { mapRunLoadFailureToLines } from "../../src/infrastructure/printed-report/load-failures/load-failure-lines.ts";
 
 export type EntryKind = "folder" | "file";
 
 export type EntryDisposition = "left-out" | "kept";
 
-export type ExpectedLine =
-  | { readonly kind: "exact"; readonly text: string }
-  | { readonly kind: "prose"; readonly pattern: RegExp };
+type ExactLine = { readonly kind: "exact"; readonly text: string };
+
+export type ExpectedLine = ExactLine | { readonly kind: "prose"; readonly pattern: RegExp };
 
 export type StepExpectation = {
   readonly exitCode: number;
@@ -316,18 +318,50 @@ const AUDIT_CONSUMER_ACTIONS: readonly ProofAction[] = [
   },
 ];
 
+const MISSING_ESLINT_PLUGIN: UnavailablePeer = {
+  packageName: "@typescript-eslint/eslint-plugin",
+  peer: "optional",
+  supported: "^8.58.0",
+  found: { state: "not-installed" },
+};
+
+export const mapUnavailablePeersToLines = (request: {
+  readonly peers: UnavailablePeers;
+}): readonly ExactLine[] =>
+  mapRunLoadFailureToLines({
+    failure: {
+      context: "engines",
+      failure: {
+        kind: "engine-failed",
+        engine: "eslint",
+        failures: [{ kind: "toolchain-unavailable", peers: request.peers }],
+      },
+    },
+    upgradeCommand: undefined,
+  }).map((text) => ({ kind: "exact", text }));
+
 const ESLINT_MISSING_ACTIONS: readonly ProofAction[] = [
   {
     kind: "project",
     expectation: {
       exitCode: 2,
-      output: [
-        {
-          kind: "prose",
-          pattern:
-            /^load failure: engine-failed eslint toolchain-unavailable eslint\b.* \^9\.39\.5 \|\| \^10\.15\.0\b.*@typescript-eslint\/parser\b.* \^8\.58\.0\b.*@typescript-eslint\/eslint-plugin\b.* \^8\.58\.0\b.*$/u,
-        },
-      ],
+      output: mapUnavailablePeersToLines({
+        peers: [
+          {
+            packageName: "eslint",
+            peer: "optional",
+            supported: "^9.39.5 || ^10.15.0",
+            found: { state: "not-installed" },
+          },
+          {
+            packageName: "@typescript-eslint/parser",
+            peer: "optional",
+            supported: "^8.58.0",
+            found: { state: "not-installed" },
+          },
+          MISSING_ESLINT_PLUGIN,
+        ],
+      }),
     },
   },
 ];
@@ -395,13 +429,7 @@ const REUSING_WITHOUT_PLUGIN_ACTIONS: readonly ProofAction[] = [
     kind: "check",
     expectation: {
       exitCode: 2,
-      output: [
-        {
-          kind: "prose",
-          pattern:
-            /^load failure: engine-failed eslint toolchain-unavailable @typescript-eslint\/eslint-plugin\b.* \^8\.58\.0\b.*$/u,
-        },
-      ],
+      output: mapUnavailablePeersToLines({ peers: [MISSING_ESLINT_PLUGIN] }),
     },
   },
 ];

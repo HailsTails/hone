@@ -5,6 +5,7 @@ import {
   installedVersionOf,
   judgedStep,
   mapOutputToPackagePages,
+  mapUnavailablePeersToLines,
   minimumReleaseAgeOf,
   packageManagerPinOf,
   packagedConsumerManifest,
@@ -53,6 +54,57 @@ const FAILING: StepExpectation = {
 };
 
 const SILENT: StepExpectation = { exitCode: 0, output: [] };
+
+describe("mapUnavailablePeersToLines", () => {
+  it("expects a check to name each peer, the version it found and the range ESLint's checks support", () => {
+    const lines = mapUnavailablePeersToLines({
+      peers: [
+        {
+          packageName: "eslint",
+          peer: "optional",
+          supported: "^9.39.5",
+          found: { state: "installed", version: "8.57.1" },
+        },
+        {
+          packageName: "@typescript-eslint/parser",
+          peer: "optional",
+          supported: "^8.58.0",
+          found: { state: "installed", version: "7.18.0" },
+        },
+      ],
+    });
+
+    expect(lines).toEqual([
+      {
+        kind: "exact",
+        text: expect.stringMatching(
+          /^load failure: engine-failed eslint toolchain-unavailable eslint\b.* 8\.57\.1\b.* \^9\.39\.5\b.*@typescript-eslint\/parser\b.* 7\.18\.0\b.* \^8\.58\.0\b.*$/u,
+        ),
+      },
+    ]);
+  });
+
+  it("refuses output that reports an installed peer where the proof expects a missing one", () => {
+    const eslint = { packageName: "eslint", peer: "optional", supported: "^9.39.5" } as const;
+    const missing = mapUnavailablePeersToLines({
+      peers: [{ ...eslint, found: { state: "not-installed" } }],
+    });
+    const [installed] = mapUnavailablePeersToLines({
+      peers: [{ ...eslint, found: { state: "installed", version: "9.39.5" } }],
+    });
+
+    const judged = judgedStep({
+      label: "eslint-missing project",
+      expectation: { exitCode: 2, output: missing },
+      run: { outcome: "exited", exitCode: 2, output: `${installed.text}\n` },
+    });
+
+    expect(judged).toEqual({
+      outcome: "failed",
+      error: expect.stringMatching(/^FAIL: eslint-missing project: .+$/u),
+    });
+  });
+});
 
 describe("judgedStep", () => {
   it("passes on the expected exit and exactly the expected output", () => {
