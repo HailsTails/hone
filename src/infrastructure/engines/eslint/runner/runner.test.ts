@@ -39,17 +39,19 @@ describe("runner", () => {
     assert(firstEdition.outcome === "ok");
 
     const conformed = await namedChecksRunner.conform({
-      binding: {
-        address: "first-symptom#first-check",
-        ruleSet: "hone",
-        engine: "eslint",
-        checkOptions: { kind: "piece" },
-        anchor: { kind: "file" },
-        pieceRoot: "/install/checks/eslint/first-symptom/first-check",
-        settingValues: {},
-        edition: firstEdition.value,
-        settings: { pluginNamespace: "xx", pluginModule: "../x.ts", rule: "first-check" },
-      },
+      bindings: [
+        {
+          address: "first-symptom#first-check",
+          ruleSet: "hone",
+          engine: "eslint",
+          checkOptions: { kind: "piece" },
+          anchor: { kind: "file" },
+          pieceRoot: "/install/checks/eslint/first-symptom/first-check",
+          settingValues: {},
+          edition: firstEdition.value,
+          settings: { pluginNamespace: "xx", pluginModule: "../x.ts", rule: "first-check" },
+        },
+      ],
       cases: [
         {
           name: "one line",

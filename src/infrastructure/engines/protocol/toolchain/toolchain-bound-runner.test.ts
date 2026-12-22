@@ -160,8 +160,8 @@ describe("toolchainBoundNamedChecksRunner", () => {
       runnerOf: unbuilt,
     });
 
-    const conformed = await bound.conform({ binding, cases: [] });
-    const refused = await unavailable.conform({ binding, cases: [] });
+    const conformed = await bound.conform({ bindings: [binding], cases: [] });
+    const refused = await unavailable.conform({ bindings: [binding], cases: [] });
 
     const observed = {
       conformed,
@@ -174,7 +174,7 @@ describe("toolchainBoundNamedChecksRunner", () => {
     expect(observed).toEqual({
       conformed: { outcome: "ok", value: [] },
       built: 1,
-      delegated: [[{ binding, cases: [] }]],
+      delegated: [[{ bindings: [binding], cases: [] }]],
       refused: UNAVAILABLE,
       unbuilt: 0,
     });

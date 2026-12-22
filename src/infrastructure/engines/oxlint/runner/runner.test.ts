@@ -292,7 +292,7 @@ describe("createOxlintRunner", () => {
         read: vi.fn<FileTextPort["read"]>(),
         exists: vi.fn<FileTextPort["exists"]>().mockReturnValue("absent"),
       },
-    }).conform({ binding, cases });
+    }).conform({ bindings: [binding], cases });
 
     expect(lint).toHaveBeenCalledWith({
       cli: "/oxlint",
@@ -303,8 +303,126 @@ describe("createOxlintRunner", () => {
     expect(report).toEqual({
       outcome: "ok",
       value: [
-        { caseName: "explicit", flaggedLines: [1] },
-        { caseName: "unknown", flaggedLines: [] },
+        { check: "untyped-value#explicit-any", caseName: "explicit", flaggedLines: [1] },
+        { check: "untyped-value#explicit-any", caseName: "unknown", flaggedLines: [] },
+      ],
+    });
+  });
+
+  it("lints several checks with distinct rules in one Oxlint run, giving each check its own rule's lines", async () => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    const fileName = createRepoPath("src/value.ts");
+    assert(fileName.outcome === "ok");
+    const explicitAny: LintCheckBinding = {
+      address: "untyped-value#explicit-any",
+      checkOptions: { kind: "piece" },
+      ruleSet: TOOL_RULE_SET,
+      engine: "oxlint",
+      anchor: { kind: "keyword", keyword: "any" },
+      pieceRoot: "/hone/explicit-any",
+      settings: { rule: "typescript/no-explicit-any" },
+      settingValues: {},
+      edition: firstEdition.value,
+    };
+    const maxParams: LintCheckBinding = {
+      ...explicitAny,
+      address: "wide-input#parameter-count",
+      settings: { rule: "eslint/max-params" },
+    };
+    const cases = [
+      { name: "explicit", fileName: fileName.value, source: "let value: any;", expectedLines: [1] },
+    ];
+    const lint = vi
+      .fn<RunOxlint>()
+      .mockResolvedValueOnce({
+        outcome: "ok",
+        value: [
+          { rule: "typescript/no-explicit-any", index: 0, line: 1, column: 12, spanText: "any" },
+        ],
+      })
+      .mockResolvedValueOnce({ outcome: "ok", value: [] });
+
+    const report = await createOxlintRunner({
+      lint,
+      configured: vi.fn<typeof runConfiguredOxlint>(),
+      readToolchain: vi.fn<typeof readOxlintToolchain>().mockReturnValue({
+        outcome: "ok",
+        value: "/oxlint",
+      }),
+      fileText: {
+        read: vi.fn<FileTextPort["read"]>(),
+        exists: vi.fn<FileTextPort["exists"]>().mockReturnValue("absent"),
+      },
+    }).conform({ bindings: [explicitAny, maxParams], cases });
+
+    expect(lint).toHaveBeenCalledExactlyOnceWith({
+      cli: "/oxlint",
+      resolveFrom: expect.not.stringContaining("/hone/explicit-any"),
+      sources: cases,
+      rules: [
+        { kind: "native", id: "typescript/no-explicit-any", options: [] },
+        { kind: "native", id: "eslint/max-params", options: [] },
+      ],
+    });
+    expect(report).toEqual({
+      outcome: "ok",
+      value: [
+        { check: "untyped-value#explicit-any", caseName: "explicit", flaggedLines: [1] },
+        { check: "wide-input#parameter-count", caseName: "explicit", flaggedLines: [] },
+      ],
+    });
+  });
+
+  it("lints a check that repeats another's rule in its own Oxlint run", async () => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    const fileName = createRepoPath("src/value.ts");
+    assert(fileName.outcome === "ok");
+    const explicitAny: LintCheckBinding = {
+      address: "untyped-value#explicit-any",
+      checkOptions: { kind: "piece" },
+      ruleSet: TOOL_RULE_SET,
+      engine: "oxlint",
+      anchor: { kind: "keyword", keyword: "any" },
+      pieceRoot: "/hone/explicit-any",
+      settings: { rule: "typescript/no-explicit-any" },
+      settingValues: {},
+      edition: firstEdition.value,
+    };
+    const repeatedAny: LintCheckBinding = { ...explicitAny, address: "untyped-value#any-again" };
+    const cases = [
+      { name: "explicit", fileName: fileName.value, source: "let value: any;", expectedLines: [1] },
+    ];
+    const lint = vi
+      .fn<RunOxlint>()
+      .mockResolvedValueOnce({
+        outcome: "ok",
+        value: [
+          { rule: "typescript/no-explicit-any", index: 0, line: 1, column: 12, spanText: "any" },
+        ],
+      })
+      .mockResolvedValueOnce({ outcome: "ok", value: [] });
+
+    const report = await createOxlintRunner({
+      lint,
+      configured: vi.fn<typeof runConfiguredOxlint>(),
+      readToolchain: vi.fn<typeof readOxlintToolchain>().mockReturnValue({
+        outcome: "ok",
+        value: "/oxlint",
+      }),
+      fileText: {
+        read: vi.fn<FileTextPort["read"]>(),
+        exists: vi.fn<FileTextPort["exists"]>().mockReturnValue("absent"),
+      },
+    }).conform({ bindings: [explicitAny, repeatedAny], cases });
+
+    expect(lint).toHaveBeenCalledTimes(2);
+    expect(report).toEqual({
+      outcome: "ok",
+      value: [
+        { check: "untyped-value#explicit-any", caseName: "explicit", flaggedLines: [1] },
+        { check: "untyped-value#any-again", caseName: "explicit", flaggedLines: [] },
       ],
     });
   });
@@ -341,7 +459,7 @@ describe("createOxlintRunner", () => {
       edition: secondEdition.value,
     };
 
-    const report = await runner.conform({ binding, cases: [] });
+    const report = await runner.conform({ bindings: [binding], cases: [] });
 
     expect(report).toEqual({ outcome: "ok", value: [] });
     expect(lint).toHaveBeenCalledWith({

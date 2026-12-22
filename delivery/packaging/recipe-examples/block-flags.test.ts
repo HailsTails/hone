@@ -23,6 +23,8 @@ const BLOCK = {
   source: "expect(row).toBe(1);\n",
 };
 
+const CASE_NAME = "assert-to-narrow/an-any 1";
+
 describe("createBlockFlagsPort", () => {
   it("holds each block to each binding on its own engine, inside a test for assertion sites, and lists the flagged lines", async () => {
     const firstEdition = createEdition("1");
@@ -39,33 +41,30 @@ describe("createBlockFlagsPort", () => {
     const walker = {
       conform: vi.fn<ConformingRunner["conform"]>().mockResolvedValue({
         outcome: "ok",
-        value: [{ caseName: "assert-to-narrow/an-any 1", flaggedLines: [] }],
+        value: [{ check: assertionSite.address, caseName: CASE_NAME, flaggedLines: [] }],
       }),
     };
     const eslint = {
       conform: vi.fn<ConformingRunner["conform"]>().mockResolvedValue({
         outcome: "ok",
-        value: [{ caseName: "assert-to-narrow/an-any 1", flaggedLines: [2] }],
+        value: [{ check: any.address, caseName: CASE_NAME, flaggedLines: [2] }],
       }),
     };
 
     const flags = await createBlockFlagsPort({
       runners: { walker, eslint, oxlint: { conform: vi.fn<ConformingRunner["conform"]>() } },
       blockFile: blockFile.value,
-    }).read({
-      blocks: [BLOCK],
-      bindings: [assertionSite, any],
-    });
+    }).read({ blocks: [BLOCK], bindings: [assertionSite, any] });
 
     expect(flags).toEqual({
       outcome: "ok",
       value: [{ block: BLOCK, check: "untyped-value#explicit-any", lines: [2] }],
     });
     expect(walker.conform).toHaveBeenCalledExactlyOnceWith({
-      binding: assertionSite,
+      bindings: [assertionSite],
       cases: [
         {
-          name: "assert-to-narrow/an-any 1",
+          name: CASE_NAME,
           fileName: "examples/block.test.ts",
           source:
             'import { assert, expect, it, vi } from "vitest";\nit("example", () => {\nexpect(row).toBe(1);\n\n});',
@@ -74,16 +73,66 @@ describe("createBlockFlagsPort", () => {
       ],
     });
     expect(eslint.conform).toHaveBeenCalledExactlyOnceWith({
-      binding: any,
+      bindings: [any],
       cases: [
         {
-          name: "assert-to-narrow/an-any 1",
+          name: CASE_NAME,
           fileName: "examples/block.test.ts",
           source: 'import { assert, expect, it, vi } from "vitest";\nexpect(row).toBe(1);\n',
           expectedLines: [],
         },
       ],
     });
+  });
+
+  it("holds the checks of one engine in one call, and a check's second edition in another", async () => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    const secondEdition = createEdition("2");
+    assert(secondEdition.outcome === "ok");
+    const blockFile = createRepoPath("examples/block.test.ts");
+    assert(blockFile.outcome === "ok");
+    const any: CheckBinding = { ...ANY, edition: firstEdition.value };
+    const anyAgain: CheckBinding = { ...ANY, edition: secondEdition.value };
+    const casts: CheckBinding = { ...any, address: "claimed-type#unlisted-cast-site" };
+    const cases = [
+      {
+        name: CASE_NAME,
+        fileName: "examples/block.test.ts",
+        source: 'import { assert, expect, it, vi } from "vitest";\nexpect(row).toBe(1);\n',
+        expectedLines: [],
+      },
+    ];
+    const eslint = {
+      conform: vi
+        .fn<ConformingRunner["conform"]>()
+        .mockResolvedValueOnce({
+          outcome: "ok",
+          value: [
+            { check: any.address, caseName: CASE_NAME, flaggedLines: [] },
+            { check: casts.address, caseName: CASE_NAME, flaggedLines: [] },
+          ],
+        })
+        .mockResolvedValueOnce({
+          outcome: "ok",
+          value: [{ check: any.address, caseName: CASE_NAME, flaggedLines: [] }],
+        }),
+    };
+
+    const flags = await createBlockFlagsPort({
+      runners: {
+        walker: { conform: vi.fn<ConformingRunner["conform"]>() },
+        eslint,
+        oxlint: { conform: vi.fn<ConformingRunner["conform"]>() },
+      },
+      blockFile: blockFile.value,
+    }).read({ blocks: [BLOCK], bindings: [any, casts, anyAgain] });
+
+    expect(flags).toEqual({ outcome: "ok", value: [] });
+    expect(eslint.conform.mock.calls).toEqual([
+      [{ bindings: [any, casts], cases }],
+      [{ bindings: [anyAgain], cases }],
+    ]);
   });
 
   it("names the check and engine beside each failure of its runner, one line each", async () => {
@@ -117,6 +166,7 @@ describe("createBlockFlagsPort", () => {
         /^untyped-value#explicit-any\b[^\n]*\beslint\b[^\n]*\btool-failed\nuntyped-value#explicit-any\b[^\n]*\beslint\b[^\n]*\bplugin-conflict$/u,
       ),
     });
+    expect(eslint.conform).toHaveBeenCalledOnce();
   });
 
   it("fails naming the check and engine whose runner fails", async () => {
@@ -141,6 +191,79 @@ describe("createBlockFlagsPort", () => {
     expect(flags).toEqual({
       outcome: "failed",
       error: "untyped-value#explicit-any on eslint: runner-invalid-output",
+    });
+  });
+
+  it("names only the check whose runner fails when it shares a call with another", async () => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    const blockFile = createRepoPath("examples/block.test.ts");
+    assert(blockFile.outcome === "ok");
+    const any: CheckBinding = { ...ANY, edition: firstEdition.value };
+    const casts: CheckBinding = { ...any, address: "claimed-type#unlisted-cast-site" };
+    const toolFailed = { outcome: "failed", error: [{ kind: "tool-failed", detail: "crashed" }] };
+    const eslint = {
+      conform: vi
+        .fn<ConformingRunner["conform"]>()
+        .mockResolvedValueOnce(toolFailed)
+        .mockResolvedValueOnce({
+          outcome: "ok",
+          value: [{ check: any.address, caseName: CASE_NAME, flaggedLines: [] }],
+        })
+        .mockResolvedValueOnce(toolFailed),
+    };
+
+    const flags = await createBlockFlagsPort({
+      runners: {
+        walker: { conform: vi.fn<ConformingRunner["conform"]>() },
+        eslint,
+        oxlint: { conform: vi.fn<ConformingRunner["conform"]>() },
+      },
+      blockFile: blockFile.value,
+    }).read({ blocks: [BLOCK], bindings: [any, casts] });
+
+    expect(flags).toEqual({
+      outcome: "failed",
+      error: "claimed-type#unlisted-cast-site on eslint: tool-failed",
+    });
+  });
+
+  it("names every check of a call that fails only when they run together", async () => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    const blockFile = createRepoPath("examples/block.test.ts");
+    assert(blockFile.outcome === "ok");
+    const any: CheckBinding = { ...ANY, edition: firstEdition.value };
+    const casts: CheckBinding = { ...any, address: "claimed-type#unlisted-cast-site" };
+    const eslint = {
+      conform: vi
+        .fn<ConformingRunner["conform"]>()
+        .mockResolvedValueOnce({
+          outcome: "failed",
+          error: [{ kind: "tool-failed", detail: "crashed" }],
+        })
+        .mockResolvedValueOnce({
+          outcome: "ok",
+          value: [{ check: any.address, caseName: CASE_NAME, flaggedLines: [] }],
+        })
+        .mockResolvedValueOnce({
+          outcome: "ok",
+          value: [{ check: casts.address, caseName: CASE_NAME, flaggedLines: [] }],
+        }),
+    };
+
+    const flags = await createBlockFlagsPort({
+      runners: {
+        walker: { conform: vi.fn<ConformingRunner["conform"]>() },
+        eslint,
+        oxlint: { conform: vi.fn<ConformingRunner["conform"]>() },
+      },
+      blockFile: blockFile.value,
+    }).read({ blocks: [BLOCK], bindings: [any, casts] });
+
+    expect(flags).toEqual({
+      outcome: "failed",
+      error: "untyped-value#explicit-any, claimed-type#unlisted-cast-site on eslint: tool-failed",
     });
   });
 });
