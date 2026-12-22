@@ -61,7 +61,7 @@ const TEAM_CONFIG =
 
 const KEPT_CLASS = "export class Kept {}\n";
 
-const NOTHING_TO_UPGRADE = /^[^\n]+\n$/u;
+const NOTHING_TO_UPGRADE = /^(?![^\n]*\bhone\.config\.json\b)[^\n]+\n$/u;
 
 const runRepoSubcommand = async (request: {
   readonly repo: string;

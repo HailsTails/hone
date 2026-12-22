@@ -824,6 +824,7 @@ describe("runInstallProof", () => {
             value: [
               ...INSTALLED_PACKAGE,
               { path: "core/check/run-check.ts", name: "run-check.ts", entryKind: "file" },
+              { path: "core/check/checked.ts", name: "checked.ts", entryKind: "file" },
             ],
           }),
         }),
@@ -837,7 +838,7 @@ describe("runInstallProof", () => {
         [
           {
             text: expect.stringMatching(
-              /^FAIL: audit\b.*\b1 \.ts\b.*\b1 \.js\b.* \/scratch\/audit\/node_modules\/@hailstails\/hone\n$/u,
+              /^FAIL: audit\b.*\b2 \.ts\b.*\b1 \.js\b.* \/scratch\/audit\/node_modules\/@hailstails\/hone\n$/u,
             ),
           },
         ],
