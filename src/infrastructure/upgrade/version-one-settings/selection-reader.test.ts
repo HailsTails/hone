@@ -114,7 +114,7 @@ describe("readVersionOneSettingsText", () => {
           clauseSettings,
           checkEditions: "pinned",
         },
-        stated: ["checkEditions"],
+        stated: ["version", "ruleSets", "checks", "checkEditions"],
         text,
       },
     });

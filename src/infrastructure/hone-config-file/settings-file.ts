@@ -230,15 +230,26 @@ const stateTextOf = (request: { readonly state: CheckState }): string => {
   }
 };
 
-const createGivenSetting = <Value>(request: {
-  readonly value: Value;
-  readonly standard: Value;
-  readonly setting: StatedSetting | "eslintProjectionKind";
-  readonly stated: readonly StatedSetting[];
-}): { readonly given?: Value } =>
-  request.value === request.standard && !request.stated.some((stated) => stated === request.setting)
-    ? {}
-    : { given: request.value };
+type WithheldSetting = Exclude<
+  StatedSetting,
+  "version" | "ruleSets" | "checks" | "eslintConfigLookup"
+>;
+
+type SettingValue = "default" | "changed";
+
+const SETTING_VALUES: {
+  readonly [Setting in WithheldSetting]: (settings: VersionTwoSettingsFile) => SettingValue;
+} = {
+  exclude: (settings) => (settings.exclude.length === 0 ? "default" : "changed"),
+  checkSettings: (settings) => (settings.checkSettings.length === 0 ? "default" : "changed"),
+  forfeiture: (settings) => (settings.forfeiture === DEFAULT_FORFEITURE ? "default" : "changed"),
+  reportOutput: (settings) =>
+    settings.reportOutput === DEFAULT_REPORT_OUTPUT ? "default" : "changed",
+  checkEditions: (settings) =>
+    settings.checkEditions === DEFAULT_CHECK_EDITIONS ? "default" : "changed",
+  eslintConfigRoots: (settings) =>
+    settings.eslintConfigRoots.length === 0 ? "default" : "changed",
+};
 
 const mapForfeitureOverridesToWire = (request: {
   readonly forfeitureOverrides: VersionTwoSettingsFile["forfeitureOverrides"];
@@ -258,61 +269,39 @@ const mapDefaultsToSettingsWire = (request: {
   readonly stated: readonly StatedSetting[];
 }): Omit<SettingsWire, "version" | "ruleSets" | "checks"> => {
   const { settings, stated } = request;
-  const forfeiture = createGivenSetting({
-    value: settings.forfeiture,
-    standard: DEFAULT_FORFEITURE,
-    setting: "forfeiture",
-    stated,
-  }).given;
-  const reportOutput = createGivenSetting({
-    value: settings.reportOutput,
-    standard: DEFAULT_REPORT_OUTPUT,
-    setting: "reportOutput",
-    stated,
-  }).given;
-  const checkEditions = createGivenSetting({
-    value: settings.checkEditions,
-    standard: DEFAULT_CHECK_EDITIONS,
-    setting: "checkEditions",
-    stated,
-  }).given;
-  const eslintProjectionKind = createGivenSetting({
-    value: settings.eslintProjectionKind,
-    standard: DEFAULT_PROJECTION_KIND,
-    setting: "eslintProjectionKind",
-    stated,
-  }).given;
+  const isGiven = (setting: WithheldSetting) =>
+    SETTING_VALUES[setting](settings) === "changed" || stated.some((given) => given === setting);
   return {
-    ...(settings.checkSettings.length === 0
-      ? {}
-      : {
+    ...(isGiven("checkSettings")
+      ? {
           checkSettings: Object.fromEntries(
-            settings.checkSettings.map((given): WireEntry<ClauseSettingValues> => [
-              listedAddressText({ address: given.address }),
-              given.values,
+            settings.checkSettings.map((entry): WireEntry<ClauseSettingValues> => [
+              listedAddressText({ address: entry.address }),
+              entry.values,
             ]),
           ),
-        }),
-    ...(settings.exclude.length === 0 ? {} : { exclude: settings.exclude }),
-    ...(settings.eslintConfigRoots.length === 0
-      ? {}
-      : { eslintConfigRoots: settings.eslintConfigRoots }),
-    ...(forfeiture === undefined ? {} : { forfeiture }),
+        }
+      : {}),
+    ...(isGiven("exclude") ? { exclude: settings.exclude } : {}),
+    ...(isGiven("eslintConfigRoots") ? { eslintConfigRoots: settings.eslintConfigRoots } : {}),
+    ...(isGiven("forfeiture") ? { forfeiture: settings.forfeiture } : {}),
     ...(settings.forfeitureOverrides.length === 0
       ? {}
       : { forfeitureOverrides: mapForfeitureOverridesToWire(settings) }),
-    ...(reportOutput === undefined ? {} : { reportOutput }),
-    ...(checkEditions === undefined ? {} : { checkEditions }),
+    ...(isGiven("reportOutput") ? { reportOutput: settings.reportOutput } : {}),
+    ...(isGiven("checkEditions") ? { checkEditions: settings.checkEditions } : {}),
     ...(settings.eslintConfigLookup.lookup === "declared"
       ? { eslintConfigLookup: settings.eslintConfigLookup.value }
       : {}),
-    ...(eslintProjectionKind === undefined ? {} : { eslintProjectionKind }),
+    ...(settings.eslintProjectionKind === DEFAULT_PROJECTION_KIND
+      ? {}
+      : { eslintProjectionKind: settings.eslintProjectionKind }),
     ...(settings.target === undefined ? {} : { target: settings.target }),
     ...mapConventionsReadingToWire({ reading: settings.conventions }),
   };
 };
 
-export const mapSettingsToDocument = (request: {
+const createSettingsWire = (request: {
   readonly settings: VersionTwoSettingsFile;
   readonly stated: readonly StatedSetting[];
 }): SettingsWire => ({
@@ -331,6 +320,21 @@ export const mapSettingsToDocument = (request: {
   ),
   ...mapDefaultsToSettingsWire(request),
 });
+
+export const mapSettingsToDocument = (request: {
+  readonly settings: VersionTwoSettingsFile;
+  readonly stated: readonly StatedSetting[];
+}): unknown => {
+  const rank = (key: string): number => {
+    const position = request.stated.findIndex((stated) => stated === key);
+    return position === -1 ? request.stated.length : position;
+  };
+  return Object.fromEntries(
+    Object.entries(createSettingsWire(request)).toSorted(
+      ([first], [second]) => rank(first) - rank(second),
+    ),
+  );
+};
 
 type SettingsLayout = {
   readonly indent: string;

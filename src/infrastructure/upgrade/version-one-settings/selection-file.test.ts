@@ -559,32 +559,49 @@ describe("runSettingsOf", () => {
 
 describe("createStatedSettings", () => {
   it.each([
-    { given: "nothing", document: { version: 1 }, stated: [] },
+    { given: "nothing", document: {}, stated: [] },
+    { given: "version", document: { version: 1 }, stated: ["version"] },
+    { given: "ruleSets", document: { ruleSets: {} }, stated: ["ruleSets"] },
+    { given: "clauses, as checks", document: { clauses: {} }, stated: ["checks"] },
+    { given: "exclude", document: { exclude: [] }, stated: ["exclude"] },
     {
-      given: "reportOutput",
-      document: { version: 1, reportOutput: "full" },
-      stated: ["reportOutput"],
-    },
-    {
-      given: "checkEditions",
-      document: { version: 1, checkEditions: "pinned" },
-      stated: ["checkEditions"],
+      given: "clauseSettings, as checkSettings",
+      document: { clauseSettings: {} },
+      stated: ["checkSettings"],
     },
     {
       given: "assessment's forfeiture",
-      document: { version: 1, assessment: { forfeiture: "this-run" } },
+      document: { assessment: { forfeiture: "this-run" } },
       stated: ["forfeiture"],
     },
-    { given: "an empty assessment", document: { version: 1, assessment: {} }, stated: [] },
+    { given: "an empty assessment", document: { assessment: {} }, stated: [] },
+    { given: "reportOutput", document: { reportOutput: "full" }, stated: ["reportOutput"] },
+    { given: "checkEditions", document: { checkEditions: "pinned" }, stated: ["checkEditions"] },
     {
-      given: "all three",
+      given: "eslintConfigLookup",
+      document: { eslintConfigLookup: "nearest-to-file" },
+      stated: ["eslintConfigLookup"],
+    },
+    {
+      given: "eslintConfigRoots",
+      document: { eslintConfigRoots: [] },
+      stated: ["eslintConfigRoots"],
+    },
+    {
+      given: "a key version 2 has no place for",
+      document: { fileExceptionWhyChains: "required" },
+      stated: [],
+    },
+    { given: "a document that is not an object", document: [], stated: [] },
+    {
+      given: "keys in the team's own order",
       document: {
-        version: 1,
         checkEditions: "pinned",
         assessment: { forfeiture: "this-run" },
-        reportOutput: "full",
+        clauses: {},
+        version: 1,
       },
-      stated: ["reportOutput", "checkEditions", "forfeiture"],
+      stated: ["checkEditions", "forfeiture", "checks", "version"],
     },
   ] as const)("names what the file states when it gives $given", ({ document, stated }) => {
     const found = createStatedSettings({ document });

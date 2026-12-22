@@ -766,6 +766,9 @@ describe("mapSettingsToDocument", () => {
     { stated: "forfeiture", written: { forfeiture: "this-run" } },
     { stated: "reportOutput", written: { reportOutput: "full" } },
     { stated: "checkEditions", written: { checkEditions: "pinned" } },
+    { stated: "exclude", written: { exclude: [] } },
+    { stated: "eslintConfigRoots", written: { eslintConfigRoots: [] } },
+    { stated: "checkSettings", written: { checkSettings: {} } },
   ] as const)("writes only $stated when only $stated is stated", ({ stated, written }) => {
     const wire = mapSettingsToDocument({ settings: SMALLEST_FILE, stated: [stated] });
 
@@ -810,6 +813,31 @@ describe("mapSettingsToDocument", () => {
 
     const text = mapDocumentToSettingsText({
       document: mapSettingsToDocument({ settings: unsortedFile, stated: [] }),
+      layoutText: givenOrderText,
+    });
+
+    expect(text).toBe(givenOrderText);
+  });
+
+  it("writes the settings the team stated in the team's order, then the rest", () => {
+    const vendor = createRepoPath("vendor");
+    assert(vendor.outcome === "ok");
+    const givenOrderText = `{
+  "checkEditions": "pinned",
+  "checks": {},
+  "version": 2,
+  "ruleSets": {},
+  "exclude": [
+    "vendor"
+  ]
+}
+`;
+
+    const text = mapDocumentToSettingsText({
+      document: mapSettingsToDocument({
+        settings: { ...SMALLEST_FILE, exclude: [vendor.value] },
+        stated: ["checkEditions", "checks", "version"],
+      }),
       layoutText: givenOrderText,
     });
 

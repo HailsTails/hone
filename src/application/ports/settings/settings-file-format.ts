@@ -12,7 +12,15 @@ export type VersionTwoSettingsFile = SettingsFile & {
   readonly target: string | undefined;
 };
 
-export type StatedSetting = "forfeiture" | "reportOutput" | "checkEditions";
+type VersionTwoOnlySetting =
+  | "forfeitureOverrides"
+  | "conventions"
+  | "eslintProjectionKind"
+  | "target";
+
+export type StatedSetting =
+  | "version"
+  | Exclude<keyof VersionTwoSettingsFile, VersionTwoOnlySetting>;
 
 export type SettingsFileFormat = {
   readonly fileOf: (request: {
