@@ -1,6 +1,7 @@
 import { assert, describe, expect, it, vi } from "vitest";
 
 import { answeredByPlaceOf } from "../../../../../domain/records/answering/records-by-place.ts";
+import { DOC_PAGES } from "../../../../../domain/report/doc-page.ts";
 import type { AbsolutePath } from "../../../../../domain/repository/absolute-path-types.ts";
 import { createAbsoluteRoot } from "../../../../../domain/repository/absolute-path.ts";
 import { createRepoPath } from "../../../../../domain/repository/repo-path.ts";
@@ -424,8 +425,14 @@ describe("queriedFiles", () => {
       outcome: "failed",
       error: {
         kind: "team-config-unloadable",
-        detail:
-          "no eslint.config.* applies to src/a.ts. Create one at the repository root that spreads hone.eslint.ts last, as ADOPTING.md step 4a shows.",
+        detail: expect.stringMatching(/src\/a\.ts.*hone\.eslint\.ts/),
+      },
+    });
+    expect(queried).toEqual({
+      outcome: "failed",
+      error: {
+        kind: "team-config-unloadable",
+        detail: expect.stringContaining(DOC_PAGES.eslintChecks),
       },
     });
   });
