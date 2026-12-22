@@ -157,7 +157,11 @@ describe("readVersionOneSettingsText", () => {
 
     expect(reading).toEqual({
       outcome: "failed",
-      error: { kind: "file-malformed", path, detail: expect.any(String) },
+      error: {
+        kind: "file-malformed",
+        path,
+        detail: { kind: "unconverted", text: expect.any(String) },
+      },
     });
   });
 });

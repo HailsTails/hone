@@ -15,9 +15,6 @@ const NAMES_PATH = "/install/src/infrastructure/disciplines-file/version-one-nam
 const AUDIT_PIECE_PATH =
   "/install/src/infrastructure/engines/walker/authored-class-or-this/class-keyword/piece.json";
 
-const ESLINT_PIECE_PATH =
-  "/install/src/infrastructure/engines/eslint/authored-class-or-this/class-keyword/piece.json";
-
 const SHARED_CASES_PATH =
   "/install/src/infrastructure/content-files/rule-sets/check-examples/authored-class-or-this/class-keyword.examples.json";
 
@@ -31,26 +28,16 @@ const NAMES_TEXT = `{
   "recordKinds": {}
 }`;
 
-const NAMES_WITHOUT_CLASS_SYNTAX_TEXT = `{
-  "version": 1,
-  "clauses": [{ "clause": "CD-15#loops", "sight": { "kind": "one-symptom", "symptom": "loop-keyword" }, "checks": ["loop-keyword#loop-statement"], "anchor": { "kind": "file" } }],
-  "recordKinds": {}
-}`;
-
 const AUDIT_PIECE_TEXT =
   '{ "version": 2, "anchor": { "kind": "keyword", "keyword": "class" }, "settings": { "module": "class-syntax.ts" } }';
 
 const ESLINT_PIECE_TEXT =
   '{ "version": 2, "anchor": { "kind": "keyword", "keyword": "class" }, "settings": { "rule": "no-class" } }';
 
-const MALFORMED_PIECE_TEXT = '{ "version": 1, "discipline": "CD-14", "mechanism": "walker" }';
-
 const CASES_TEXT = `{
   "flag": [{ "name": "a class", "fileName": "src/a.ts", "source": "class A {}\\n", "expectedLines": [1] }],
-  "allow": [{ "name": "no class", "fileName": "src/b.ts", "source": "const b = 1;\\n", "expectedLines": [] }]
+  "allow": [{ "name": "plain", "fileName": "src/b.ts", "source": "b;\\n", "expectedLines": [] }]
 }`;
-
-const MALFORMED_CASES_TEXT = '{ "flag": [], "allow": [] }';
 
 const createFileText = (request: {
   readonly exists: FileTextPort["exists"];
@@ -61,55 +48,21 @@ const createFileText = (request: {
   write: vi.fn<FileTextPort["write"]>(),
 });
 
-const CLASS_SYNTAX_DISCIPLINE = {
-  outcome: "ok",
-  value: {
-    held: "present",
-    file: {
-      version: 1,
-      id: "CD-14",
-      clauses: [
-        {
-          kind: "mechanical",
-          id: "class-syntax",
-          mechanisms: ["walker", "eslint"],
-          anchor: { kind: "keyword", keyword: "class" },
-          exceptions: "allowed",
-          cases: {
-            flag: [
-              {
-                name: "a class",
-                fileName: "src/a.ts",
-                source: "class A {}\n",
-                expectedLines: [1],
-              },
-            ],
-            allow: [
-              {
-                name: "no class",
-                fileName: "src/b.ts",
-                source: "const b = 1;\n",
-                expectedLines: [],
-              },
-            ],
-          },
-        },
-        { kind: "judgement", id: "class-intent", enforcedBy: "review" },
-      ],
-    },
-  },
-};
-
 describe("readInstallDiscipline", () => {
   it("holds nothing, probing no piece, when the names map names no clause of the discipline", () => {
     const classDiscipline = createDisciplineId("CD-14");
     assert(classDiscipline.outcome === "ok");
     const installRoot = createAbsoluteRoot(INSTALL_ROOT);
     assert(installRoot.outcome === "ok");
+    const namesWithoutClassSyntax = `{
+  "version": 1,
+  "clauses": [{ "clause": "CD-15#loops", "sight": { "kind": "one-symptom", "symptom": "loop-keyword" }, "checks": ["loop-keyword#loop-statement"], "anchor": { "kind": "file" } }],
+  "recordKinds": {}
+}`;
     const exists = vi.fn<FileTextPort["exists"]>();
     const read = vi
       .fn<FileTextPort["read"]>()
-      .mockReturnValueOnce({ outcome: "ok", value: NAMES_WITHOUT_CLASS_SYNTAX_TEXT });
+      .mockReturnValueOnce({ outcome: "ok", value: namesWithoutClassSyntax });
 
     const installDiscipline = readInstallDiscipline({
       fileText: createFileText({ exists, read }),
@@ -153,14 +106,76 @@ describe("readInstallDiscipline", () => {
       discipline: classDiscipline.value,
     });
 
-    expect(discipline).toEqual(CLASS_SYNTAX_DISCIPLINE);
+    expect(discipline).toEqual({
+      outcome: "ok",
+      value: {
+        held: "present",
+        file: {
+          version: 1,
+          id: "CD-14",
+          clauses: [
+            {
+              kind: "mechanical",
+              id: "class-syntax",
+              mechanisms: ["walker", "eslint"],
+              anchor: { kind: "keyword", keyword: "class" },
+              exceptions: "allowed",
+              cases: {
+                flag: [
+                  {
+                    name: "a class",
+                    fileName: "src/a.ts",
+                    source: "class A {}\n",
+                    expectedLines: [1],
+                  },
+                ],
+                allow: [{ name: "plain", fileName: "src/b.ts", source: "b;\n", expectedLines: [] }],
+              },
+            },
+            { kind: "judgement", id: "class-intent", enforcedBy: "review" },
+          ],
+        },
+      },
+    });
+  });
+
+  it("reads the names map, each piece that runs the clause, and their shared cases", () => {
+    const classDiscipline = createDisciplineId("CD-14");
+    assert(classDiscipline.outcome === "ok");
+    const installRoot = createAbsoluteRoot(INSTALL_ROOT);
+    assert(installRoot.outcome === "ok");
+    const eslintPiecePath =
+      "/install/src/infrastructure/engines/eslint/authored-class-or-this/class-keyword/piece.json";
+    const exists = vi
+      .fn<FileTextPort["exists"]>()
+      .mockReturnValueOnce("present")
+      .mockReturnValueOnce("absent")
+      .mockReturnValueOnce("present")
+      .mockReturnValueOnce("present")
+      .mockReturnValueOnce("absent")
+      .mockReturnValueOnce("present")
+      .mockReturnValueOnce("present");
+    const read = vi
+      .fn<FileTextPort["read"]>()
+      .mockReturnValueOnce({ outcome: "ok", value: NAMES_TEXT })
+      .mockReturnValueOnce({ outcome: "ok", value: AUDIT_PIECE_TEXT })
+      .mockReturnValueOnce({ outcome: "ok", value: ESLINT_PIECE_TEXT })
+      .mockReturnValueOnce({ outcome: "ok", value: CASES_TEXT });
+
+    readInstallDiscipline({
+      fileText: createFileText({ exists, read }),
+      path: PATH,
+      installRoot: installRoot.value,
+      discipline: classDiscipline.value,
+    });
+
     expect(exists).not.toHaveBeenCalledWith({
       path: "/install/src/infrastructure/engines/oxlint/authored-class-or-this/class-keyword/piece.json",
     });
     expect(read.mock.calls).toEqual([
       [{ path: NAMES_PATH }],
       [{ path: AUDIT_PIECE_PATH }],
-      [{ path: ESLINT_PIECE_PATH }],
+      [{ path: eslintPiecePath }],
       [{ path: SHARED_CASES_PATH }],
     ]);
   });
@@ -238,11 +253,12 @@ describe("readInstallDiscipline", () => {
       .mockReturnValueOnce("present")
       .mockReturnValueOnce("absent")
       .mockReturnValueOnce("present");
+    const malformedCases = '{ "flag": [], "allow": [] }';
     const read = vi
       .fn<FileTextPort["read"]>()
       .mockReturnValueOnce({ outcome: "ok", value: NAMES_TEXT })
       .mockReturnValueOnce({ outcome: "ok", value: AUDIT_PIECE_TEXT })
-      .mockReturnValueOnce({ outcome: "ok", value: MALFORMED_CASES_TEXT });
+      .mockReturnValueOnce({ outcome: "ok", value: malformedCases });
 
     const discipline = readInstallDiscipline({
       fileText: createFileText({ exists, read }),
@@ -267,11 +283,12 @@ describe("readInstallDiscipline", () => {
     assert(classDiscipline.outcome === "ok");
     const installRoot = createAbsoluteRoot(INSTALL_ROOT);
     assert(installRoot.outcome === "ok");
+    const malformedPiece = '{ "version": 1, "discipline": "CD-14", "mechanism": "walker" }';
     const exists = vi.fn<FileTextPort["exists"]>().mockReturnValueOnce("present");
     const read = vi
       .fn<FileTextPort["read"]>()
       .mockReturnValueOnce({ outcome: "ok", value: NAMES_TEXT })
-      .mockReturnValueOnce({ outcome: "ok", value: MALFORMED_PIECE_TEXT });
+      .mockReturnValueOnce({ outcome: "ok", value: malformedPiece });
 
     const installDiscipline = readInstallDiscipline({
       fileText: createFileText({ exists, read }),
@@ -285,7 +302,10 @@ describe("readInstallDiscipline", () => {
       error: {
         kind: "file-malformed",
         path: AUDIT_PIECE_PATH,
-        detail: expect.stringContaining("authored-class-or-this#class-keyword"),
+        detail: {
+          kind: "unconverted",
+          text: expect.stringContaining("authored-class-or-this#class-keyword"),
+        },
       },
     });
   });

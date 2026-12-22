@@ -97,7 +97,11 @@ describe("readVersionOneJson", () => {
 
     expect(document).toEqual({
       outcome: "failed",
-      error: { kind: "file-malformed", path: "/piece.json", detail: expect.any(String) },
+      error: {
+        kind: "file-malformed",
+        path: "/piece.json",
+        detail: { kind: "unconverted", text: expect.any(String) },
+      },
     });
   });
 

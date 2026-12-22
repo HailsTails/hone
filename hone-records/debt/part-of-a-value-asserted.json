@@ -53,11 +53,6 @@
     },
     {
       "answers": "part-of-a-value-asserted#test-body",
-      "file": "src/infrastructure/command-line/installation/installed-version.test.ts",
-      "findings": 1
-    },
-    {
-      "answers": "part-of-a-value-asserted#test-body",
       "file": "src/infrastructure/content-files/branded-schema.test.ts",
       "findings": 2
     },
@@ -135,11 +130,6 @@
       "answers": "part-of-a-value-asserted#test-body",
       "file": "src/infrastructure/engines/eslint/runner/toolchain/reused-eslint-rules.test.ts",
       "findings": 1
-    },
-    {
-      "answers": "part-of-a-value-asserted#test-body",
-      "file": "src/infrastructure/engines/named-piece.test.ts",
-      "findings": 6
     },
     {
       "answers": "part-of-a-value-asserted#test-body",
@@ -295,11 +285,6 @@
       "answers": "part-of-a-value-asserted#test-body",
       "file": "src/infrastructure/node/path-port.test.ts",
       "findings": 1
-    },
-    {
-      "answers": "part-of-a-value-asserted#test-body",
-      "file": "src/infrastructure/upgrade/team-layout/version-two-names.test.ts",
-      "findings": 2
     },
     {
       "answers": "part-of-a-value-asserted#test-body",

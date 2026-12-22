@@ -260,7 +260,7 @@ describe("upgradeRuleSetCataloguesOf", () => {
       error: {
         kind: "file-malformed",
         path: "/repo/acme/rules/version-one-names.json",
-        detail: expect.any(String),
+        detail: { kind: "unconverted", text: expect.any(String) },
       },
     });
   });

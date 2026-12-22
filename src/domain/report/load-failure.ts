@@ -1,12 +1,13 @@
 import type { RepoPath } from "../repository/repo-path-types.ts";
 import type { EngineId } from "../rule-set/identifier-types.ts";
 import type { RunnerFailures } from "../runner/runner-failure.ts";
+import type { MalformedDetail } from "./malformed-detail.ts";
 
 export type LoadFailure =
   | { readonly kind: "arguments-invalid"; readonly detail: string }
   | { readonly kind: "install-root-unresolvable"; readonly url: string; readonly detail: string }
   | { readonly kind: "file-unreadable"; readonly path: string; readonly detail: string }
-  | { readonly kind: "file-malformed"; readonly path: string; readonly detail: string }
+  | { readonly kind: "file-malformed"; readonly path: string; readonly detail: MalformedDetail }
   | { readonly kind: "file-unwritable"; readonly path: string; readonly detail: string }
   | { readonly kind: "why-chains-required"; readonly path: string }
   | { readonly kind: "records-in-both-layouts"; readonly path: string; readonly folder: string }
@@ -54,6 +55,19 @@ export type LoadFailure =
       readonly mechanism: EngineId;
       readonly failures: RunnerFailures;
     };
+
+export type CatalogueReadFailure = Extract<
+  LoadFailure,
+  {
+    readonly kind:
+      | "file-unreadable"
+      | "file-malformed"
+      | "unsupported-version"
+      | "item-facts-in-page"
+      | "rule-set-not-upgraded"
+      | "rule-set-invalid";
+  }
+>;
 
 type RemovedKind = "why-chains-required" | "records-in-both-layouts" | "records-unsplittable";
 

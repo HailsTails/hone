@@ -136,7 +136,48 @@ describe("createNamedCheckExamplesRepository", () => {
 
     expect(read).toEqual({
       outcome: "failed",
-      error: { kind: "file-malformed", path: EXAMPLES_PATH, detail },
+      error: {
+        kind: "file-malformed",
+        path: EXAMPLES_PATH,
+        detail: { kind: "unconverted", text: detail },
+      },
+    });
+  });
+
+  it("is file-malformed when the examples are not JSON", () => {
+    const installRoot = createAbsoluteRoot(INSTALL_ROOT);
+    assert(installRoot.outcome === "ok");
+    const fileText: FileTextPort = {
+      exists: vi.fn<FileTextPort["exists"]>().mockReturnValue("present"),
+      read: vi
+        .fn<FileTextPort["read"]>()
+        .mockReturnValueOnce({ outcome: "ok", value: OWNER_DECLARATION })
+        .mockReturnValueOnce({ outcome: "ok", value: "no json" }),
+      write: vi.fn<FileTextPort["write"]>(),
+    };
+    const path = {
+      join: vi
+        .fn<PathPort["join"]>()
+        .mockReturnValueOnce(OWNER_PATH)
+        .mockReturnValueOnce(EXAMPLES_PATH)
+        .mockReturnValueOnce(SHARED_ROOT),
+    };
+    const examples = createNamedCheckExamplesRepository({ fileText, path });
+
+    const read = examples.read({
+      installRoot: installRoot.value,
+      ruleSetRoot: installRoot.value,
+      check: "branch-in-a-test#test-body",
+      engine: "walker",
+    });
+
+    expect(read).toEqual({
+      outcome: "failed",
+      error: {
+        kind: "file-malformed",
+        path: EXAMPLES_PATH,
+        detail: { kind: "unconverted", text: expect.stringContaining("no json") },
+      },
     });
   });
 

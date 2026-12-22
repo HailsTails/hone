@@ -163,7 +163,11 @@ describe("honePluginAt", () => {
 
     expect(built).toEqual({
       outcome: "failed",
-      error: { kind: "piece-source-invalid", pieceFile: PIECE_FILE, detail: expect.any(String) },
+      error: {
+        kind: "piece-source-invalid",
+        pieceFile: PIECE_FILE,
+        detail: expect.stringContaining("not json"),
+      },
     });
   });
 

@@ -57,6 +57,23 @@ describe("mapLoadFailureToText", () => {
     expect(failureText).toBe("load failure: git-failed git ls-files: not a git repository\n");
   });
 
+  it("prints a malformed file's kind and path, then the fault its reader found", () => {
+    const failureText = mapLoadFailureToText({
+      failure: {
+        kind: "file-malformed",
+        path: "/repo/rules/version-one-names.json",
+        detail: {
+          kind: "version-one-names",
+          faults: [{ kind: "check-named-twice", check: "loop-keyword#loops" }],
+        },
+      },
+    });
+
+    expect(failureText).toMatch(
+      /^load failure: file-malformed \/repo\/rules\/version-one-names\.json ✖ loop-keyword#loops\b[^\n]*\n$/u,
+    );
+  });
+
   it("prints a file failure's path then its detail", () => {
     const failureText = mapLoadFailureToText({
       failure: { kind: "file-unreadable", path: "/repo/disciplines.json", detail: "EACCES" },
@@ -177,7 +194,7 @@ describe("mapLoadFailureToText", () => {
       failure: {
         kind: "file-malformed",
         path: "/repo/a\nverdict: pass",
-        detail: "Unexpected end",
+        detail: { kind: "unconverted", text: "Unexpected end" },
       },
     });
 

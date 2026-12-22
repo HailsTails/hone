@@ -5,7 +5,7 @@ import type { RepoPath } from "../repository/repo-path-types.ts";
 import type { EngineFailure } from "../runner/engine-failure.ts";
 import type { CheckChoiceRefusal } from "../settings/check-choices.ts";
 import type { SettingsRefusal } from "../settings/settings-refusal.ts";
-import type { LoadFailure, VersionTwoLoadFailure } from "./load-failure.ts";
+import type { CatalogueReadFailure, LoadFailure, VersionTwoLoadFailure } from "./load-failure.ts";
 import type { MissingProjection, RunProjectionProblem } from "./run-report.ts";
 import { mapVersionOneSourceToFailure } from "./version-one-load-failure.ts";
 
@@ -34,7 +34,7 @@ export type NotReadyYet = { readonly thing: "command"; readonly command: string 
 
 export type CatalogueUnread =
   | { readonly reason: "absent" }
-  | { readonly reason: "unreadable"; readonly detail: string };
+  | { readonly reason: "unreadable"; readonly failure: CatalogueReadFailure };
 
 export type CatalogueNotRead = {
   readonly kind: "catalogue-not-read";

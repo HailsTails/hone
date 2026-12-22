@@ -1,7 +1,7 @@
 import { z } from "zod";
 
 import type { FileTextPort } from "../../../application/ports/file-system/file-text-port.ts";
-import type { VersionTwoLoadFailure } from "../../../domain/report/load-failure.ts";
+import type { CatalogueReadFailure } from "../../../domain/report/load-failure.ts";
 import type { Result } from "../../../domain/result.ts";
 import type { SourceCase } from "../../../domain/rule-set/rule-set-types.ts";
 import { RESERVED_EDITION_SETTING } from "../../../domain/settings/clause-settings/reserved-edition-setting.ts";
@@ -26,7 +26,7 @@ export type VersionOneJsonText = {
 export const readVersionOneJsonText = (request: {
   readonly fileText: Pick<FileTextPort, "exists" | "read">;
   readonly path: string;
-}): Result<VersionOneJsonText, VersionTwoLoadFailure> => {
+}): Result<VersionOneJsonText, CatalogueReadFailure> => {
   const text = request.fileText.read({ path: request.path });
   if (text.outcome === "failed") {
     return {
@@ -38,7 +38,11 @@ export const readVersionOneJsonText = (request: {
   if (parsed.outcome === "failed") {
     return {
       outcome: "failed",
-      error: { kind: "file-malformed", path: request.path, detail: parsed.error },
+      error: {
+        kind: "file-malformed",
+        path: request.path,
+        detail: { kind: "unconverted", text: parsed.error },
+      },
     };
   }
   const document = parsed.value;
@@ -59,7 +63,7 @@ export const readVersionOneJsonText = (request: {
 export const readVersionOneJson = (request: {
   readonly fileText: Pick<FileTextPort, "exists" | "read">;
   readonly path: string;
-}): Result<unknown, VersionTwoLoadFailure> => {
+}): Result<unknown, CatalogueReadFailure> => {
   const read = readVersionOneJsonText(request);
   return read.outcome === "failed" ? read : { outcome: "ok", value: read.value.document };
 };

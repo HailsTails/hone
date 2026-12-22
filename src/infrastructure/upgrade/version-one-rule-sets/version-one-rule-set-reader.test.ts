@@ -252,7 +252,11 @@ describe("readDisciplineFile", () => {
 
     expect(disciplineRead).toEqual({
       outcome: "failed",
-      error: { kind: "file-malformed", path: DISCIPLINE_PATH, detail: expect.any(String) },
+      error: {
+        kind: "file-malformed",
+        path: DISCIPLINE_PATH,
+        detail: { kind: "unconverted", text: expect.any(String) },
+      },
     });
   });
 
@@ -270,7 +274,10 @@ describe("readDisciplineFile", () => {
       error: {
         kind: "file-malformed",
         path: DISCIPLINE_PATH,
-        detail: "✖ Invalid input: expected array, received undefined\n  → at clauses",
+        detail: {
+          kind: "unconverted",
+          text: "✖ Invalid input: expected array, received undefined\n  → at clauses",
+        },
       },
     });
   });
@@ -584,7 +591,11 @@ describe("readSummarisedDisciplineFile", () => {
 
     expect(discipline).toEqual({
       outcome: "failed",
-      error: { kind: "file-malformed", path: DISCIPLINE_PATH, detail: expect.any(String) },
+      error: {
+        kind: "file-malformed",
+        path: DISCIPLINE_PATH,
+        detail: { kind: "unconverted", text: expect.any(String) },
+      },
     });
   });
 });
@@ -678,7 +689,10 @@ describe("readPieceFile", () => {
       name: "no editions",
       text: '{"version":1,"discipline":"CD-14","mechanism":"walker","clauses":[{"clause":"class-syntax","settings":{"module":"class-syntax.ts"},"editions":[]}]}',
       kind: "file-malformed",
-      detail: "✖ Invalid input: expected string, received undefined\n  → at clauses[0].editions[0]",
+      detail: {
+        kind: "unconverted",
+        text: "✖ Invalid input: expected string, received undefined\n  → at clauses[0].editions[0]",
+      },
     },
   ])("refuses $name as $kind", ({ text, kind, detail }) => {
     const cd14 = createDisciplineId(CD_14);
@@ -878,26 +892,37 @@ describe("readPieceFile", () => {
       name: "a declaration with no default",
       text: '{"version":1,"discipline":"CD-14","mechanism":"walker","clauses":[{"clause":"class-syntax","settings":{"module":"class-syntax.ts"},"clauseSettings":{"convention":{"choices":["camelCase"]}}}]}',
       kind: "file-malformed",
-      detail: "✖ Invalid input\n  → at clauses[0].clauseSettings.convention.default",
+      detail: {
+        kind: "unconverted",
+        text: "✖ Invalid input\n  → at clauses[0].clauseSettings.convention.default",
+      },
     },
     {
       name: "a declaration with an unknown field",
       text: '{"version":1,"discipline":"CD-14","mechanism":"walker","clauses":[{"clause":"class-syntax","settings":{"module":"class-syntax.ts"},"clauseSettings":{"convention":{"default":"camelCase","values":[]}}}]}',
       kind: "file-malformed",
-      detail: '✖ Unrecognized key: "values"\n  → at clauses[0].clauseSettings.convention',
+      detail: {
+        kind: "unconverted",
+        text: '✖ Unrecognized key: "values"\n  → at clauses[0].clauseSettings.convention',
+      },
     },
     {
       name: "empty choices",
       text: '{"version":1,"discipline":"CD-14","mechanism":"walker","clauses":[{"clause":"class-syntax","settings":{"module":"class-syntax.ts"},"clauseSettings":{"convention":{"default":"camelCase","choices":[]}}}]}',
       kind: "file-malformed",
-      detail:
-        "✖ Too small: expected array to have >=1 items\n  → at clauses[0].clauseSettings.convention.choices\n✖ the default must be one of the choices\n  → at clauses[0].clauseSettings.convention.default",
+      detail: {
+        kind: "unconverted",
+        text: "✖ Too small: expected array to have >=1 items\n  → at clauses[0].clauseSettings.convention.choices\n✖ the default must be one of the choices\n  → at clauses[0].clauseSettings.convention.default",
+      },
     },
     {
       name: "an empty key",
       text: '{"version":1,"discipline":"CD-14","mechanism":"walker","clauses":[{"clause":"class-syntax","settings":{"module":"class-syntax.ts"},"clauseSettings":{"":{"default":[]}}}]}',
       kind: "file-malformed",
-      detail: "✖ Invalid key in record\n  → at clauses[0].clauseSettings.",
+      detail: {
+        kind: "unconverted",
+        text: "✖ Invalid key in record\n  → at clauses[0].clauseSettings.",
+      },
     },
     {
       name: "a choice of another JSON kind",
@@ -1034,8 +1059,10 @@ describe("readPieceFile", () => {
       error: {
         kind: "file-malformed",
         path: PIECE_PATH,
-        detail:
-          "✖ Invalid input: expected string, received undefined\n  → at mechanism\n✖ Invalid input: expected array, received undefined\n  → at clauses",
+        detail: {
+          kind: "unconverted",
+          text: "✖ Invalid input: expected string, received undefined\n  → at mechanism\n✖ Invalid input: expected array, received undefined\n  → at clauses",
+        },
       },
     });
   });

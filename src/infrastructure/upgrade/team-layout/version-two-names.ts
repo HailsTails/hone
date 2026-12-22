@@ -182,7 +182,14 @@ export const readVersionTwoNames = (request: {
   }
   const document = parsedJson({ text: text.value });
   if (document.outcome === "failed") {
-    return { outcome: "failed", error: { kind: "file-malformed", path, detail: document.error } };
+    return {
+      outcome: "failed",
+      error: {
+        kind: "file-malformed",
+        path,
+        detail: { kind: "unconverted", text: document.error },
+      },
+    };
   }
   const names = versionTwoNamesSchema.safeParse(document.value);
   return names.success
@@ -195,6 +202,10 @@ export const readVersionTwoNames = (request: {
       }
     : {
         outcome: "failed",
-        error: { kind: "file-malformed", path, detail: z.prettifyError(names.error) },
+        error: {
+          kind: "file-malformed",
+          path,
+          detail: { kind: "unconverted", text: z.prettifyError(names.error) },
+        },
       };
 };

@@ -9,7 +9,7 @@ import type {
   Recipe,
   RecordKind,
 } from "../../../domain/language-layer/symptom-catalogue.ts";
-import type { VersionTwoLoadFailure } from "../../../domain/report/load-failure.ts";
+import type { CatalogueReadFailure } from "../../../domain/report/load-failure.ts";
 import type { AbsolutePath } from "../../../domain/repository/absolute-path-types.ts";
 import type { Result } from "../../../domain/result.ts";
 import type { RuleSetIdentity } from "../../../domain/rule-set/clause-address-types.ts";
@@ -43,21 +43,21 @@ type ItemFolder = {
   readonly mapRecipeToSplit: MapRecipeToSplit;
 };
 
-type ItemsRead = Result<readonly PlacedItem[], VersionTwoLoadFailure>;
+type ItemsRead = Result<readonly PlacedItem[], CatalogueReadFailure>;
 
 const malformed = (request: {
   readonly path: string;
   readonly detail: string;
-}): VersionTwoLoadFailure => ({
+}): CatalogueReadFailure => ({
   kind: "file-malformed",
   path: request.path,
-  detail: request.detail,
+  detail: { kind: "unconverted", text: request.detail },
 });
 
 const readText = (request: {
   readonly fileText: FileTextPort;
   readonly path: string;
-}): Result<string, VersionTwoLoadFailure> => {
+}): Result<string, CatalogueReadFailure> => {
   const text = request.fileText.read({ path: request.path });
   return text.outcome === "failed"
     ? {
@@ -71,7 +71,7 @@ const readFacts = (request: {
   readonly fileText: FileTextPort;
   readonly path: string;
   readonly files: ItemFiles;
-}): Result<FactsText, VersionTwoLoadFailure> => {
+}): Result<FactsText, CatalogueReadFailure> => {
   if (request.files.factsFile === "absent") {
     return { outcome: "ok", value: { file: "absent" } };
   }
@@ -86,7 +86,7 @@ type JoinItemPath = (file: string) => string;
 const mapRefusalToFailure = (request: {
   readonly refusal: PlacedItemRefusal;
   readonly join: JoinItemPath;
-}): VersionTwoLoadFailure => {
+}): CatalogueReadFailure => {
   const { join, refusal } = request;
   return refusal.kind === "facts-in-page"
     ? { kind: "item-facts-in-page", path: join(refusal.path) }
@@ -96,7 +96,7 @@ const mapRefusalToFailure = (request: {
 const mapFoundItemToPlacedItem = (request: {
   readonly found: FoundItem;
   readonly join: JoinItemPath;
-}): Result<PlacedItem, VersionTwoLoadFailure> => {
+}): Result<PlacedItem, CatalogueReadFailure> => {
   const { found, join } = request;
   const prosedItem = createPlacedItem(found);
   return prosedItem.outcome === "failed"
@@ -237,7 +237,7 @@ const readCatalogueHolding = (request: {
   readonly beside: BesideItemFolder;
   readonly inheritedRecordKinds: readonly RecordKind[];
   readonly items: readonly PlacedItem[];
-}): Result<ContentHolding, VersionTwoLoadFailure> => {
+}): Result<ContentHolding, CatalogueReadFailure> => {
   const checkForms = readFormsOfCheckItems({
     items: request.items,
     readCheckForms: request.beside.readCheckForms,
@@ -271,7 +271,7 @@ const readCatalogueHolding = (request: {
 
 const readItemFolderCatalogue = (
   request: ItemFolder,
-): Result<ContentHolding, VersionTwoLoadFailure> => {
+): Result<ContentHolding, CatalogueReadFailure> => {
   const files = filesUnder(request);
   if (files.outcome === "failed") {
     return {

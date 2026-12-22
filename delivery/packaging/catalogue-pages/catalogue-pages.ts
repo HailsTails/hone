@@ -20,7 +20,7 @@ import type { CatalogueFile } from "../../../src/infrastructure/content-files/sy
 import {
   VERSION_ONE_NAMES_SEGMENTS,
   type VersionOneNames,
-  versionOneNamesOf,
+  mapDocumentToVersionOneNames,
 } from "../../../src/infrastructure/disciplines-file/version-one-names.ts";
 import { mapLoadFailureToText } from "../../../src/infrastructure/printed-report/load-failures/load-failure-text.ts";
 import { casesPageOf } from "./cases-page.ts";
@@ -117,7 +117,22 @@ const namesIn = (request: { readonly files: readonly SourceFile[] }): Rendered<V
     return { outcome: "failed", error: `${NAMES_PATH} is not among the files` };
   }
   const document = parsedJson({ text: file.text });
-  return document.outcome === "failed" ? document : versionOneNamesOf({ document: document.value });
+  if (document.outcome === "failed") {
+    return {
+      outcome: "failed",
+      error: mapLoadFailureToText({
+        failure: {
+          kind: "file-malformed",
+          path: NAMES_PATH,
+          detail: { kind: "unconverted", text: document.error },
+        },
+      }),
+    };
+  }
+  const names = mapDocumentToVersionOneNames({ document: document.value, path: NAMES_PATH });
+  return names.outcome === "failed"
+    ? { outcome: "failed", error: mapLoadFailureToText({ failure: names.error }) }
+    : names;
 };
 
 const bindingsOf = (request: {

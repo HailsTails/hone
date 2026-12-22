@@ -170,7 +170,7 @@ describe("createEngineBindingsRepository", () => {
       error: {
         kind: "file-malformed",
         path: CLOCK_WALKER,
-        detail: expect.any(String),
+        detail: { kind: "unconverted", text: expect.any(String) },
       },
     });
   });

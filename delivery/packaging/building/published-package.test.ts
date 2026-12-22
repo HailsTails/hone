@@ -752,7 +752,11 @@ describe("writePublishedPackage", () => {
           clauses: {
             read: vi.fn<CatalogueClausesPort["read"]>().mockReturnValue({
               outcome: "failed",
-              error: { kind: "file-malformed", path: "/package/piece.json", detail: "not JSON" },
+              error: {
+                kind: "file-malformed",
+                path: "/package/piece.json",
+                detail: { kind: "unconverted", text: "not JSON" },
+              },
             }),
             readCheckForms: () => ({ outcome: "ok", value: [] }),
           },

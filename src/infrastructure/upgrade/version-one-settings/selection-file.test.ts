@@ -394,7 +394,11 @@ describe("createSelectionFile refusing a malformed selection", () => {
 
     expect(file).toEqual({
       outcome: "failed",
-      error: { kind: "file-malformed", path: "/repo/disciplines.json", detail },
+      error: {
+        kind: "file-malformed",
+        path: "/repo/disciplines.json",
+        detail: { kind: "unconverted", text: detail },
+      },
     });
   });
 
@@ -413,9 +417,12 @@ describe("createSelectionFile refusing a malformed selection", () => {
       error: {
         kind: "file-malformed",
         path: "/repo/disciplines.json",
-        detail: expect.stringMatching(
-          /"waivedClauses".*"eslint".*"forfeiture".*\n.*→ at assessment$/,
-        ),
+        detail: {
+          kind: "unconverted",
+          text: expect.stringMatching(
+            /"waivedClauses".*"eslint".*"forfeiture".*\n.*→ at assessment$/,
+          ),
+        },
       },
     });
   });

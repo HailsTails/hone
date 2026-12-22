@@ -95,6 +95,18 @@ const cataloguesHeld = (
   return held.outcome === "failed" ? held : { outcome: "ok", value: held.value.flat() };
 };
 
+const createSettingsMalformed = (request: {
+  readonly path: string;
+  readonly text: string;
+}): Result<never, VersionTwoLoadFailure> => ({
+  outcome: "failed",
+  error: {
+    kind: "file-malformed",
+    path: request.path,
+    detail: { kind: "unconverted", text: request.text },
+  },
+});
+
 const parsedSettingsFile = (
   request: Pick<NamedSettingsRequest, "sources" | "settingsFormat">,
 ): Result<
@@ -115,10 +127,7 @@ const parsedSettingsFile = (
       error: { kind: "upgrade-needed", path: document.value.path, outdated: "layers-object-form" },
     };
   return file.error.kind === "malformed"
-    ? {
-        outcome: "failed",
-        error: { kind: "file-malformed", path: document.value.path, detail: file.error.detail },
-      }
+    ? createSettingsMalformed({ path: document.value.path, text: file.error.detail })
     : { outcome: "failed", error: file.error };
 };
 
@@ -171,14 +180,10 @@ const createSelectedCheck = (
   const { mechanism, settings, forfeiture } = chosen.choice;
   const names = mapTextToCheckNames({ text: chosen.address.check });
   if (names === undefined) {
-    return {
-      outcome: "failed",
-      error: {
-        kind: "file-malformed",
-        path: request.settingsPath,
-        detail: `invalid check address ${chosen.address.check}`,
-      },
-    };
+    return createSettingsMalformed({
+      path: request.settingsPath,
+      text: `invalid check address ${chosen.address.check}`,
+    });
   }
   const ruleSetRoot = request.sources.ruleSetRoot({
     ruleSet: chosen.address.ruleSet,
@@ -194,10 +199,7 @@ const createSelectedCheck = (
     checkEditions: request.file.checkEditions,
   });
   if (settled.outcome === "failed") {
-    return {
-      outcome: "failed",
-      error: { kind: "file-malformed", path: request.settingsPath, detail: settled.error },
-    };
+    return createSettingsMalformed({ path: request.settingsPath, text: settled.error });
   }
   return {
     outcome: "ok",

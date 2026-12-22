@@ -8,7 +8,7 @@ import {
   mapContentToCatalogue,
   type RecordKind,
 } from "../../../domain/language-layer/symptom-catalogue.ts";
-import type { VersionTwoLoadFailure } from "../../../domain/report/load-failure.ts";
+import type { CatalogueReadFailure } from "../../../domain/report/load-failure.ts";
 import type { AbsolutePath } from "../../../domain/repository/absolute-path-types.ts";
 import type { Result } from "../../../domain/result.ts";
 import type { RuleSetIdentity } from "../../../domain/rule-set/clause-address-types.ts";
@@ -31,7 +31,7 @@ type BoundCatalogueSource = {
 
 export const readBoundCatalogue = (
   source: BoundCatalogueSource,
-): Result<CatalogueHolding, VersionTwoLoadFailure> => {
+): Result<CatalogueHolding, CatalogueReadFailure> => {
   const holding = createSymptomCatalogueRepository(source).read();
   if (holding.outcome === "failed") {
     return holding;
@@ -48,7 +48,7 @@ export const readBoundCatalogue = (
         error: {
           kind: "file-malformed",
           path: source.path.join({ segments: [source.ruleSetRoot, ...SYMPTOM_CATALOGUE_SEGMENTS] }),
-          detail: mapChecksUnrunToText({ unrun: bound.error }),
+          detail: { kind: "unconverted", text: mapChecksUnrunToText({ unrun: bound.error }) },
         },
       }
     : {

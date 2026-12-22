@@ -330,7 +330,13 @@ const mapSettingsFaultToFailure = (request: {
   const { fault, path } = request;
   switch (fault.kind) {
     case "malformed":
-      return loadFailed({ failure: { kind: "file-malformed", path, detail: fault.detail } });
+      return loadFailed({
+        failure: {
+          kind: "file-malformed",
+          path,
+          detail: { kind: "unconverted", text: fault.detail },
+        },
+      });
     case "reserved-rule-set-name":
     case "rule-set-name-collision":
       return loadFailed({ failure: fault });

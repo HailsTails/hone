@@ -237,7 +237,11 @@ export const createSelectionFile = (request: {
   if (!parsed.success) {
     return {
       outcome: "failed",
-      error: { kind: "file-malformed", path: request.path, detail: z.prettifyError(parsed.error) },
+      error: {
+        kind: "file-malformed",
+        path: request.path,
+        detail: { kind: "unconverted", text: z.prettifyError(parsed.error) },
+      },
     };
   }
   const refusal = createSelectionFileRefusal(parsed.data);

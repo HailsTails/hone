@@ -125,7 +125,7 @@ const schemaRefusal = (request: {
   const detail = z.prettifyError(request.error);
   return request.error.issues.every(isContentRefusal)
     ? { kind: "rule-set-invalid", path: request.path, detail }
-    : { kind: "file-malformed", path: request.path, detail };
+    : { kind: "file-malformed", path: request.path, detail: { kind: "unconverted", text: detail } };
 };
 
 const ruleSetInvalid = (request: {
