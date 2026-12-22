@@ -148,11 +148,6 @@
     },
     {
       "answers": "part-of-a-value-asserted#test-body",
-      "file": "src/infrastructure/engines/eslint/runner/hone-plugin/checks-plugin.test.ts",
-      "findings": 2
-    },
-    {
-      "answers": "part-of-a-value-asserted#test-body",
       "file": "src/infrastructure/engines/eslint/runner/native-exceptions/eslint-file-schemas.test.ts",
       "findings": 3
     },

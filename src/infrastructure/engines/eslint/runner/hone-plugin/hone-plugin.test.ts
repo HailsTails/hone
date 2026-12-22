@@ -14,7 +14,6 @@ import { RULE_WITHOUT_SOURCE } from "../pieces/rule-without-source.ts";
 import type { EslintMajorBoundary } from "../toolchain/eslint-major-boundary.ts";
 import type { PluginCheck } from "./check-rule-id.ts";
 import {
-  type HonePluginFailure,
   type HonePluginSources,
   honePluginAt,
   honePluginFailureText,
@@ -341,7 +340,7 @@ describe("mapSelectionToReusedRules", () => {
 });
 
 describe("honePluginFailureText", () => {
-  it.each<{ readonly failure: HonePluginFailure; readonly text: string }>([
+  it.each([
     {
       failure: { kind: "piece-unreadable", pieceFile: PIECE_FILE, detail: "ENOENT" },
       text: "the piece /install/src/infrastructure/engines/eslint/test-switched-off/skipped-tests/piece.json cannot be read: ENOENT",
@@ -398,7 +397,7 @@ describe("honePluginFailureText", () => {
       failure: { kind: "check-rule-missing", ruleId: "hone/test-switched-off#skipped-tests" },
       text: "the check hone/test-switched-off#skipped-tests runs on ESLint, but no piece of this install holds its rule",
     },
-  ])("says $failure.kind as $text", ({ failure, text }) => {
+  ] as const)("says $failure.kind as $text", ({ failure, text }) => {
     const failureText = honePluginFailureText({ failure });
 
     expect(failureText).toBe(text);

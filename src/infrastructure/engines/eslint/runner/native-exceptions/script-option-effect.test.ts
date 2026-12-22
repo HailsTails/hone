@@ -7,7 +7,7 @@ import { createRepoPath } from "../../../../../domain/repository/repo-path.ts";
 import { everyOk } from "../../../../../domain/settings/every-ok.ts";
 import { createPathPort } from "../../../../node/path-port.ts";
 import type { ConfigFileSearch, EslintPort, QueryInstance } from "../toolchain/eslint-instance.ts";
-import type { NotPlainReason, OptionEffect, ScriptOption } from "./package-script-scanner.ts";
+import type { OptionEffect, ScriptOption } from "./package-script-scanner.ts";
 import { scriptOptionJudge } from "./script-option-effect.ts";
 
 const REPO_ROOT = "/repo";
@@ -44,16 +44,6 @@ const NO_CONFIG: ConfigFileSearch = { kind: "none" };
 
 const createQuery = (search: ConfigFileSearch): Pick<QueryInstance, "configFileOf"> => ({
   configFileOf: vi.fn<QueryInstance["configFileOf"]>().mockResolvedValue(search),
-});
-
-const createSequencedQuery = (request: {
-  readonly first: ConfigFileSearch;
-  readonly second: ConfigFileSearch;
-}): Pick<QueryInstance, "configFileOf"> => ({
-  configFileOf: vi
-    .fn<QueryInstance["configFileOf"]>()
-    .mockResolvedValueOnce(request.first)
-    .mockResolvedValueOnce(request.second),
 });
 
 const createJudge = (request: {
@@ -106,7 +96,10 @@ describe("scriptOptionJudge, what is not positively settled", () => {
       const built = everyOk({ entries: JUDGED_PATHS, resolve: createRepoPath });
       assert(built.outcome === "ok");
       const paths = createJudgedPaths(built.value);
-      const query = createQuery(createFoundSearch("/repo/eslint.config.mjs"));
+      const configFileOf = vi
+        .fn<QueryInstance["configFileOf"]>()
+        .mockResolvedValue(createFoundSearch("/repo/eslint.config.mjs"));
+      const query = { configFileOf };
       const ignoredByPatterns = vi.fn<EslintPort["ignoredByPatterns"]>();
       const judge = createJudge({
         query,
@@ -124,13 +117,13 @@ describe("scriptOptionJudge, what is not positively settled", () => {
 
       expect(judged).toEqual({ outcome: "ok", value: { kind: "weakens" } });
       expect({
-        configs: vi.mocked(query.configFileOf).mock.calls,
+        configs: configFileOf.mock.calls,
         ignores: ignoredByPatterns.mock.calls,
       }).toEqual({ configs: [], ignores: [] });
     },
   );
 
-  it.each<{ readonly effect: OptionEffect; readonly reason: NotPlainReason }>([
+  it.each([
     {
       effect: { kind: "names-config", config: "eslint.config.mjs" },
       reason: { kind: "after-another-command", invocation: "eslint ." },
@@ -139,7 +132,7 @@ describe("scriptOptionJudge, what is not positively settled", () => {
       effect: { kind: "ignores-pattern", pattern: "legacy/**" },
       reason: { kind: "wrapped", wrapper: "env" },
     },
-  ])(
+  ] as const)(
     "reports $effect.kind as not judged, for the reason eslint is not run plainly, without asking ESLint anything",
     async ({ effect, reason }) => {
       const repoRoot = createAbsoluteRoot(REPO_ROOT);
@@ -147,7 +140,10 @@ describe("scriptOptionJudge, what is not positively settled", () => {
       const built = everyOk({ entries: JUDGED_PATHS, resolve: createRepoPath });
       assert(built.outcome === "ok");
       const paths = createJudgedPaths(built.value);
-      const query = createQuery(createFoundSearch("/repo/eslint.config.mjs"));
+      const configFileOf = vi
+        .fn<QueryInstance["configFileOf"]>()
+        .mockResolvedValue(createFoundSearch("/repo/eslint.config.mjs"));
+      const query = { configFileOf };
       const ignoredByPatterns = vi.fn<EslintPort["ignoredByPatterns"]>();
       const judge = createJudge({
         query,
@@ -165,7 +161,7 @@ describe("scriptOptionJudge, what is not positively settled", () => {
 
       expect(judged).toEqual({ outcome: "ok", value: { kind: "not-plain", reason } });
       expect({
-        configs: vi.mocked(query.configFileOf).mock.calls,
+        configs: configFileOf.mock.calls,
         ignores: ignoredByPatterns.mock.calls,
       }).toEqual({ configs: [], ignores: [] });
     },
@@ -225,7 +221,10 @@ describe("scriptOptionJudge, a config option", () => {
     const built = everyOk({ entries: JUDGED_PATHS, resolve: createRepoPath });
     assert(built.outcome === "ok");
     const paths = createJudgedPaths(built.value);
-    const query = createQuery(createFoundSearch("/repo/packages/a/eslint.config.mjs"));
+    const configFileOf = vi
+      .fn<QueryInstance["configFileOf"]>()
+      .mockResolvedValue(createFoundSearch("/repo/packages/a/eslint.config.mjs"));
+    const query = { configFileOf };
     const judge = createJudge({
       query,
       ignoredByPatterns: vi.fn<EslintPort["ignoredByPatterns"]>(),
@@ -241,7 +240,7 @@ describe("scriptOptionJudge, a config option", () => {
     });
 
     expect(judged).toEqual({ outcome: "ok", value: { kind: "weakens-nothing" } });
-    expect(vi.mocked(query.configFileOf).mock.calls).toEqual([[{ file: paths.nestedFile }]]);
+    expect(configFileOf.mock.calls).toEqual([[{ file: paths.nestedFile }]]);
   });
 
   it("weakens nothing when it names the root config by a path that climbs out of the script's folder", async () => {
@@ -274,10 +273,12 @@ describe("scriptOptionJudge, a config option", () => {
     const built = everyOk({ entries: JUDGED_PATHS, resolve: createRepoPath });
     assert(built.outcome === "ok");
     const paths = createJudgedPaths(built.value);
-    const query = createSequencedQuery({
-      first: createFoundSearch("/repo/eslint.config.mjs"),
-      second: createFoundSearch("/repo/packages/a/eslint.config.mjs"),
-    });
+    const query = {
+      configFileOf: vi
+        .fn<QueryInstance["configFileOf"]>()
+        .mockResolvedValueOnce(createFoundSearch("/repo/eslint.config.mjs"))
+        .mockResolvedValueOnce(createFoundSearch("/repo/packages/a/eslint.config.mjs")),
+    };
     const judge = createJudge({
       query,
       ignoredByPatterns: vi.fn<EslintPort["ignoredByPatterns"]>(),

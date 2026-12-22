@@ -475,12 +475,7 @@ const wrappedBy = (wrapper: string): Settlement => ({
 });
 
 describe("mapScriptsToScan, whether the script's own folder settles an option's effect", () => {
-  it.each<{
-    readonly script: string;
-    readonly effect: OptionEffect;
-    readonly option: string;
-    readonly settlement: Settlement;
-  }>([
+  it.each([
     {
       script: "eslint --ignore-pattern 'legacy/**' .",
       effect: { kind: "ignores-pattern", pattern: "legacy/**" },
@@ -673,7 +668,7 @@ describe("mapScriptsToScan, whether the script's own folder settles an option's 
       option: "--ignore-pattern legacy/**",
       settlement: UNRESOLVED,
     },
-  ])(
+  ] as const)(
     "marks the option in $script as $settlement.kind",
     ({ script, effect, option, settlement }) => {
       const rootPackageJson = createRepoPath(ROOT_PACKAGE_JSON);

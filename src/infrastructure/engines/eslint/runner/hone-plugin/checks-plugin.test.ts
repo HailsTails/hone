@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { assert, describe, expect, it } from "vitest";
 
 import type { Engine } from "../../../../../domain/language-layer/symptom-catalogue.ts";
 import testModifiers from "../../../protocol/plugin-rules/test-modifiers.ts";
@@ -16,15 +16,6 @@ const DECLARATION_TEXT =
 const SILENT_BOUNDARY: EslintMajorBoundary = {
   nearestLookup: { flags: [] },
   reportDataOf: () => undefined,
-  declarationText: DECLARATION_TEXT,
-};
-
-const NON_NULL_REPORTING_BOUNDARY: EslintMajorBoundary = {
-  nearestLookup: { flags: [] },
-  reportDataOf: () => ({
-    message:
-      "CD-2: a non-null assertion claims a value the compiler cannot see; narrow it with a check instead.",
-  }),
   declarationText: DECLARATION_TEXT,
 };
 
@@ -87,13 +78,6 @@ const PLUGIN = checksPluginOf({
 });
 
 describe("checksPluginOf", () => {
-  it("names itself as the package's one plugin export", () => {
-    expect(PLUGIN).toMatchObject({
-      outcome: "ok",
-      value: { meta: { name: "@hailstails/hone/eslint-plugin", version: "0.0.0-local" } },
-    });
-  });
-
   it("holds one rule for each check on ESLint, named <symptom>#<check>, and none for a check that runs elsewhere", () => {
     expect(PLUGIN).toEqual({
       outcome: "ok",
@@ -109,22 +93,20 @@ describe("checksPluginOf", () => {
   });
 
   it("gives each rule the meta of the piece's rule it runs, its messages under the symptom's title", () => {
-    expect(PLUGIN).toMatchObject({
-      outcome: "ok",
-      value: {
-        rules: {
-          "test-switched-off#skipped-tests": {
-            meta: {
-              type: "problem",
-              schema: [{ enum: ["conditional-and-todo"] }],
-              messages: {
-                modifiedTest:
-                  "Test switched off: remove the skip so the test runs, or delete the test.",
-              },
-            },
-          },
+    assert(PLUGIN.outcome === "ok");
+
+    const rule = PLUGIN.value.rules["test-switched-off#skipped-tests"];
+
+    expect(rule).toEqual({
+      meta: {
+        type: "problem",
+        docs: { description: "Disallow skipped tests" },
+        schema: [{ enum: ["conditional-and-todo"] }],
+        messages: {
+          modifiedTest: "Test switched off: remove the skip so the test runs, or delete the test.",
         },
       },
+      create: expect.any(Function),
     });
   });
 
@@ -156,7 +138,14 @@ describe("reportInSymptomWords", () => {
             "CD-2: a non-null assertion claims a value the compiler cannot see; narrow it with a check instead.",
         },
       },
-      boundary: NON_NULL_REPORTING_BOUNDARY,
+      boundary: {
+        nearestLookup: { flags: [] },
+        reportDataOf: () => ({
+          message:
+            "CD-2: a non-null assertion claims a value the compiler cannot see; narrow it with a check instead.",
+        }),
+        declarationText: DECLARATION_TEXT,
+      },
     });
 
     expect(worded).toEqual({
@@ -183,7 +172,7 @@ describe("reportInSymptomWords", () => {
 });
 
 describe("inSymptomWords", () => {
-  it.each<{ readonly name: string; readonly message: string; readonly worded: string }>([
+  it.each([
     {
       name: "a numbered message",
       message: "CD-27: remove the focus so every test runs.",
@@ -199,7 +188,7 @@ describe("inSymptomWords", () => {
       message: "see CD-27: later",
       worded: "Test switched off: see CD-27: later",
     },
-  ])("words $name under the symptom's title", ({ message, worded }) => {
+  ] as const)("words $name under the symptom's title", ({ message, worded }) => {
     const words = inSymptomWords({ message, title: "Test switched off" });
 
     expect(words).toBe(worded);

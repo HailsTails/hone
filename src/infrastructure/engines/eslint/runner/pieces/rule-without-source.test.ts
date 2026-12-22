@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
 
-import type { ReusedRulePort } from "./reused-rule-port.ts";
 import { createSourcelessRulePort, RULE_WITHOUT_SOURCE } from "./rule-without-source.ts";
 
 describe("RULE_WITHOUT_SOURCE", () => {
@@ -14,7 +13,7 @@ describe("RULE_WITHOUT_SOURCE", () => {
 });
 
 describe("createSourcelessRulePort", () => {
-  it.each<{ readonly read: ReturnType<ReusedRulePort["read"]>; readonly kind: string }>([
+  it.each([
     {
       kind: "the rule a read source holds",
       read: { outcome: "ok", value: { meta: { type: "suggestion" }, create: () => ({}) } },
@@ -26,7 +25,7 @@ describe("createSourcelessRulePort", () => {
         error: { kind: "rule-missing", reuses: "eslint", rule: "no-such-rule" },
       },
     },
-  ])("gives back $kind as the port read it", ({ read }) => {
+  ] as const)("gives back $kind as the port read it", ({ read }) => {
     const port = createSourcelessRulePort({ read: () => read });
 
     const given = port.read({ reuses: "eslint", rule: "no-such-rule" });
