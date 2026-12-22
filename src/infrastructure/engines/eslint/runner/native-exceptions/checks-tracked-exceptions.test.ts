@@ -4,7 +4,7 @@ import type { RepoPath } from "../../../../../domain/repository/repo-path-types.
 import { createRepoPath, isRepoPath } from "../../../../../domain/repository/repo-path.ts";
 import { isEveryValue } from "../../../../../domain/settings/every-value.ts";
 import type { SelectedNamedCheck } from "../checks-runner/checks-run-types.ts";
-import { trackedNamedExceptionsOf } from "./checks-tracked-exceptions.ts";
+import { readTrackedNamedExceptions } from "./checks-tracked-exceptions.ts";
 import type { PackageScriptsReader } from "./package-script-scanner.ts";
 import type { ScriptOptionJudge } from "./script-option-effect.ts";
 import type { SuppressionsReader } from "./suppressions-scanner.ts";
@@ -22,7 +22,7 @@ const SUPPRESSING_A = {
 };
 
 const trackedOver = (request: { readonly trackedPaths: readonly RepoPath[] }) =>
-  trackedNamedExceptionsOf({
+  readTrackedNamedExceptions({
     packageScriptsAt: vi.fn<PackageScriptsReader>(),
     suppressionsAt: vi
       .fn<SuppressionsReader>()
@@ -32,7 +32,7 @@ const trackedOver = (request: { readonly trackedPaths: readonly RepoPath[] }) =>
     judge: vi.fn<ScriptOptionJudge>(),
   });
 
-describe("trackedNamedExceptionsOf", () => {
+describe("readTrackedNamedExceptions", () => {
   it("reports a suppression entry for the check's rule, naming the check, and none for another plugin's rule", async () => {
     const suppressionsPath = createRepoPath("eslint-suppressions.json");
     assert(suppressionsPath.outcome === "ok");
@@ -56,7 +56,7 @@ describe("trackedNamedExceptionsOf", () => {
     const packageManifest = createRepoPath("package.json");
     assert(packageManifest.outcome === "ok");
 
-    const outcome = await trackedNamedExceptionsOf({
+    const outcome = await readTrackedNamedExceptions({
       packageScriptsAt: vi.fn<PackageScriptsReader>().mockReturnValue({
         outcome: "ok",
         value: { "lint:suppress": "eslint --suppress-all ." },
@@ -88,7 +88,7 @@ describe("trackedNamedExceptionsOf", () => {
     const tracked = { manifest: "package.json", suppressions: "eslint-suppressions.json" } as const;
     assert(isEveryValue(tracked, isRepoPath));
 
-    const outcome = await trackedNamedExceptionsOf({
+    const outcome = await readTrackedNamedExceptions({
       packageScriptsAt: vi.fn<PackageScriptsReader>().mockReturnValue({
         outcome: "ok",
         value: { "lint:suppress": "eslint --suppress-all ." },
