@@ -1,5 +1,6 @@
 import type { PackageManifestUnresolved } from "../../src/application/ports/host/package-manifest-port.ts";
 import type { ExitCode } from "../../src/application/ports/host/process-port.ts";
+import { mapArgumentProblemToText } from "../../src/infrastructure/printed-report/argument-problem-text.ts";
 import type { BaselineCheckoutFailure, BaselineRemovalFailure } from "./baseline-checkout-port.ts";
 import type { CommandFailure } from "./command-failure.ts";
 import type { DirectoryRemovalFailure } from "./directory-removal-port.ts";
@@ -11,6 +12,7 @@ import type { HonePackageFailure } from "./hone-package-port.ts";
 import type { InstalledCommandFailure } from "./installed-command-port.ts";
 import type { LockfilesFailure } from "./lockfiles-port.ts";
 import type { SampleSettingsFailure } from "./sample-settings-port.ts";
+import type { SpeedBaselineUsageProblem } from "./speed-baseline-arguments-port.ts";
 import type {
   Leftover,
   PreparationFailure,
@@ -45,10 +47,30 @@ const SUPPORTED_LOCKFILE_TEXT = new Intl.ListFormat("en", { type: "disjunction" 
   SUPPORTED_LOCKFILES,
 );
 
-const mapCommandFailureToText = (request: { readonly command: CommandFailure }): string =>
-  request.command.kind === "exited"
-    ? `exited ${request.command.status}: ${request.command.output.trimEnd()}`
-    : `could not start: ${request.command.detail}`;
+const mapCommandFailureToText = (request: { readonly command: CommandFailure }): string => {
+  const { command } = request;
+  switch (command.kind) {
+    case "exited":
+      return `exited ${command.status}: ${command.output.trimEnd()}`;
+    case "unlaunched":
+      return `could not start: ${command.detail}`;
+    case "pnpm-unnamed":
+      return `could not start: ${command.variable} names no pnpm: run this through corepack pnpm run`;
+  }
+};
+
+const mapUsageProblemToText = (request: {
+  readonly problem: SpeedBaselineUsageProblem;
+}): string => {
+  const { problem } = request;
+  switch (problem.kind) {
+    case "option-joined":
+    case "repo-unresolvable":
+      return mapArgumentProblemToText({ problem });
+    case "options-unparsed":
+      return problem.parserText;
+  }
+};
 
 const mapCheckoutFailureToText = (request: {
   readonly failure: BaselineCheckoutFailure | BaselineRemovalFailure;
@@ -292,7 +314,7 @@ export const mapSpeedBaselineOutcomeToReport = (request: {
     case "usage-refused":
       return {
         out: "",
-        error: `${outcome.refusal.detail}\n${outcome.refusal.usage}`,
+        error: `${mapUsageProblemToText(outcome.refusal)}\n${outcome.refusal.usage}`,
         exitCode: EXIT_CODES.usage,
       };
     case "unprepared":

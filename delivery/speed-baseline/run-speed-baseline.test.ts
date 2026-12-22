@@ -205,10 +205,12 @@ describe("runSpeedBaseline", () => {
     assert(roots.outcome === "ok");
     const [installRoot, installedEntry, targetRoot] = roots.value;
     const install = { directory: installRoot, command: installedEntry, resolvedHone: "/i/hone" };
+    const installs = { baseline: install, head: install };
     const times = {
-      cold: { cpuMicroseconds: 100, wallMilliseconds: 10 },
-      warm: { cpuMicroseconds: 50, wallMilliseconds: 5 },
+      cold: { cpuMicroseconds: 10, wallMilliseconds: 10 },
+      warm: { cpuMicroseconds: 10, wallMilliseconds: 10 },
     };
+    const even = { outcome: "pass", baselineMedian: 10, headMedian: 10, ratio: 1 };
 
     const outcome = runSpeedBaseline({
       ports: {
@@ -230,14 +232,7 @@ describe("runSpeedBaseline", () => {
       },
       phases: {
         prepare: vi.fn<SpeedBaselinePhases["prepare"]>().mockReturnValue({
-          written: {
-            outcome: "ok",
-            value: {
-              installs: { baseline: install, head: install },
-              trees: { baseline: "4b825dc6", head: "5d1e0a2c" },
-              made: { installs: [], checkouts: [] },
-            },
-          },
+          written: { outcome: "ok", value: { installs, trees: TREES, made: NOTHING_MADE } },
           leftovers: [],
         }),
         measure: vi.fn<SpeedBaselinePhases["measure"]>().mockReturnValue({
@@ -251,18 +246,20 @@ describe("runSpeedBaseline", () => {
       pairCount: 1,
     });
 
-    expect(outcome).toMatchObject({
+    expect(outcome).toEqual({
       kind: "compared",
       verdict: {
         outcome: "pass",
         measures: [
-          { measure: "coldCpu", allowancePercent: 8 },
-          { measure: "coldWall", allowancePercent: 7 },
-          { measure: "warmCpu", allowancePercent: 6 },
-          { measure: "warmWall", allowancePercent: 6.5 },
+          { measure: "coldCpu", ...even, allowancePercent: 8 },
+          { measure: "coldWall", ...even, allowancePercent: 7 },
+          { measure: "warmCpu", ...even, allowancePercent: 6 },
+          { measure: "warmWall", ...even, allowancePercent: 6.5 },
         ],
       },
+      setUp: { medianMilliseconds: 1, sampleCount: 1 },
       launches: { baseline: 23, head: 21 },
+      leftovers: [],
     });
   });
 
@@ -483,7 +480,7 @@ describe("runSpeedBaseline", () => {
         kind: "usage-refused",
         refusal: {
           kind: "usage-refused",
-          detail: expect.any(String),
+          problem: { kind: "options-unparsed", parserText: expect.any(String) },
           usage: expect.stringContaining("--base-revision <revision>"),
         },
       },

@@ -18,16 +18,6 @@
     },
     {
       "answers": "part-of-a-value-asserted#test-body",
-      "file": "delivery/speed-baseline/run-speed-baseline.test.ts",
-      "findings": 1
-    },
-    {
-      "answers": "part-of-a-value-asserted#test-body",
-      "file": "delivery/speed-baseline/speed-baseline-report.test.ts",
-      "findings": 1
-    },
-    {
-      "answers": "part-of-a-value-asserted#test-body",
       "file": "src/application/upgrade/team-layout/team-layout-plan.test.ts",
       "findings": 4
     },
