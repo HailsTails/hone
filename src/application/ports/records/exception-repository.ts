@@ -1,9 +1,7 @@
-import type { DebtPair } from "../../../domain/records/discipline-exceptions/debt-pair.ts";
 import type {
   PlacedEntry,
   StructuralExceptionEntry,
 } from "../../../domain/records/discipline-exceptions/exception-entry.ts";
-import type { FileCarveOutEntry } from "../../../domain/records/discipline-exceptions/exception-record.ts";
 import type { LoadFailure } from "../../../domain/report/load-failure.ts";
 import type { AbsolutePath } from "../../../domain/repository/absolute-path-types.ts";
 import type { Commit } from "../../../domain/repository/commit-types.ts";
@@ -19,12 +17,6 @@ export type RecordsSplit =
 
 export type ExceptionRepository = {
   readonly read: () => Result<readonly PlacedEntry[], LoadFailure>;
-  readonly add: (request: {
-    readonly entries: readonly FileCarveOutEntry[];
-  }) => Result<void, LoadFailure>;
-  readonly remove: (request: {
-    readonly pairs: readonly DebtPair[];
-  }) => Result<readonly DebtPair[], LoadFailure>;
   readonly moveToSplitLayout: () => Result<RecordsSplit, LoadFailure>;
 };
 

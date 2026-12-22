@@ -12,12 +12,6 @@ import type {
   ExceptionRepositoryOf,
   RecordsSplit,
 } from "../../application/ports/records/exception-repository.ts";
-import {
-  type DebtPair,
-  createDebtPairs,
-  readDebtPair,
-  readEntryDebtPair,
-} from "../../domain/records/discipline-exceptions/debt-pair.ts";
 import type {
   PlacedEntry,
   StructuralExceptionEntry,
@@ -39,11 +33,7 @@ import {
   foreignKeysOfDocument,
   mapEntriesToSingleFilePlaces,
 } from "./exception-records.ts";
-import {
-  exceptionsTextWith,
-  exceptionsTextWithout,
-  type WritableEntry,
-} from "./exceptions-text.ts";
+import { mapEntriesToRecordsText } from "./exceptions-text.ts";
 
 export type ExceptionLayoutPorts = {
   readonly fileText: FileTextPort;
@@ -69,8 +59,6 @@ type WorkingReading = DocumentReading & Listing;
 
 type GroupWriting = DocumentReading & { readonly directory: Pick<DirectoryPort, "create"> };
 
-type Removing = WorkingReading & { readonly fileRemoval: FileRemovalPort };
-
 type Splitting = GroupWriting & { readonly fileRemoval: FileRemovalPort };
 
 type Layout = "single-file" | "split" | "none";
@@ -81,7 +69,10 @@ type Placement =
   | { readonly placed: "yes"; readonly file: RepoPath }
   | { readonly placed: "no"; readonly detail: string };
 
-type RuleFileGroup = { readonly file: RepoPath; readonly entries: readonly WritableEntry[] };
+type RuleFileGroup = {
+  readonly file: RepoPath;
+  readonly entries: readonly StructuralExceptionEntry[];
+};
 
 type RecordsDocument = {
   readonly entries: readonly StructuralExceptionEntry[];
@@ -100,7 +91,7 @@ const mapFileToAbsolutePath = (request: Located & { readonly file: string }): Ab
   absolutePathSchema.parse(request.path.join({ segments: [request.repoRoot, request.file] }));
 
 export const mapEntryToPlacement = (request: {
-  readonly entry: WritableEntry;
+  readonly entry: StructuralExceptionEntry;
   readonly exceptionsFolder: RepoPath;
 }): Placement => {
   const clause = clauseAddressSchema.safeParse(request.entry.clause);
@@ -373,22 +364,6 @@ const readWorkingEntries = (
   }
 };
 
-const readCurrentText = (request: {
-  readonly fileText: Pick<FileTextPort, "exists" | "read">;
-  readonly target: AbsolutePath;
-}): Result<string | undefined, LoadFailure> => {
-  if (request.fileText.exists({ path: request.target }) === "absent") {
-    return { outcome: "ok", value: undefined };
-  }
-  const text = request.fileText.read({ path: request.target });
-  return text.outcome === "failed"
-    ? {
-        outcome: "failed",
-        error: { kind: "file-unreadable", path: request.target, detail: text.error.detail },
-      }
-    : text;
-};
-
 const writeParentFolder = (
   request: Located & { readonly directory: Pick<DirectoryPort, "create">; readonly file: RepoPath },
 ): Result<void, LoadFailure> => {
@@ -410,29 +385,14 @@ const writeGroup = (
   request: GroupWriting & { readonly group: RuleFileGroup },
 ): Result<void, LoadFailure> => {
   const path = mapFileToAbsolutePath({ ...request, file: request.group.file });
-  const current = readCurrentText({ ...request, target: path });
-  if (current.outcome === "failed") {
-    return current;
-  }
-  const text = exceptionsTextWith({ text: current.value, entries: request.group.entries });
-  if (text.outcome === "failed") {
-    return {
-      outcome: "failed",
-      error: {
-        kind: "file-malformed",
-        path,
-        detail: { kind: "unconverted", text: text.error.detail },
-      },
-    };
-  }
-  const folder =
-    current.value === undefined
-      ? writeParentFolder({ ...request, file: request.group.file })
-      : { outcome: "ok" as const, value: undefined };
+  const folder = writeParentFolder({ ...request, file: request.group.file });
   if (folder.outcome === "failed") {
     return folder;
   }
-  const written = request.fileText.write({ path, text: text.value });
+  const written = request.fileText.write({
+    path,
+    text: mapEntriesToRecordsText({ entries: request.group.entries }),
+  });
   return written.outcome === "failed"
     ? { outcome: "failed", error: { kind: "file-unwritable", path, detail: written.error.detail } }
     : written;
@@ -466,7 +426,10 @@ const createUnplaceableRefusal = (
 });
 
 const createRuleFileGroups = (
-  request: Pathed & { readonly entries: readonly WritableEntry[]; readonly from: RepoPath },
+  request: Pathed & {
+    readonly entries: readonly StructuralExceptionEntry[];
+    readonly from: RepoPath;
+  },
 ): Result<readonly RuleFileGroup[], LoadFailure> => {
   const placements = request.entries.map((entry, index) => ({
     entry,
@@ -491,133 +454,6 @@ const createRuleFileGroups = (
       file,
       entries: placed.filter((candidate) => candidate.file === file).map(({ entry }) => entry),
     })),
-  };
-};
-
-const writeAdded = (
-  request: GroupWriting & { readonly entries: readonly WritableEntry[] },
-): Result<void, LoadFailure> => {
-  const layout = readLayout(request);
-  if (layout.outcome === "failed" || request.entries.length === 0) {
-    return layout.outcome === "failed" ? layout : { outcome: "ok", value: undefined };
-  }
-  const groups: Result<readonly RuleFileGroup[], LoadFailure> =
-    layout.value === "split"
-      ? createRuleFileGroups({ ...request, from: request.exceptionsFolder })
-      : { outcome: "ok", value: [{ file: request.exceptionsFile, entries: request.entries }] };
-  if (groups.outcome === "failed") {
-    return groups;
-  }
-  const written = writeGroups({ ...request, groups: groups.value });
-  return written.outcome === "failed" ? written : { outcome: "ok", value: undefined };
-};
-
-const writeIndexes = (
-  request: Located & {
-    readonly fileText: Pick<FileTextPort, "read" | "write">;
-    readonly file: RepoPath;
-    readonly indexes: readonly number[];
-  },
-): Result<void, LoadFailure> => {
-  const path = mapFileToAbsolutePath(request);
-  const current = request.fileText.read({ path });
-  if (current.outcome === "failed") {
-    return {
-      outcome: "failed",
-      error: { kind: "file-unreadable", path, detail: current.error.detail },
-    };
-  }
-  const text = exceptionsTextWithout({ text: current.value, indexes: request.indexes });
-  if (text.outcome === "failed") {
-    return {
-      outcome: "failed",
-      error: {
-        kind: "file-malformed",
-        path,
-        detail: { kind: "unconverted", text: text.error.detail },
-      },
-    };
-  }
-  const written = request.fileText.write({ path, text: text.value });
-  return written.outcome === "failed"
-    ? { outcome: "failed", error: { kind: "file-unwritable", path, detail: written.error.detail } }
-    : written;
-};
-
-const mapPairsToHeldCarveOuts = (request: {
-  readonly placed: readonly PlacedEntry[];
-  readonly pairs: readonly DebtPair[];
-}): readonly PlacedEntry[] => {
-  const removing = createDebtPairs({ pairs: request.pairs });
-  return request.placed.filter(
-    ({ entry }) =>
-      entry.kind === "file-carve-out" &&
-      readEntryDebtPair({ pairs: removing, entry }) !== undefined,
-  );
-};
-
-const removeRecordsFile = (
-  request: Located & { readonly fileRemoval: FileRemovalPort; readonly file: RepoPath },
-): Result<void, LoadFailure> => {
-  const path = mapFileToAbsolutePath(request);
-  const removal = request.fileRemoval.remove({ path });
-  return removal.outcome === "failed"
-    ? { outcome: "failed", error: { kind: "file-unwritable", path, detail: removal.error.detail } }
-    : { outcome: "ok", value: undefined };
-};
-
-const emptiedSplitFile = (request: {
-  readonly placed: readonly PlacedEntry[];
-  readonly removing: readonly PlacedEntry[];
-}): "emptied" | "kept" => {
-  const [first] = request.removing;
-  return first !== undefined &&
-    first.place.layout === "split" &&
-    request.placed.filter(({ place }) => place.file === first.place.file).length ===
-      request.removing.length
-    ? "emptied"
-    : "kept";
-};
-
-const removeFromFile = (
-  request: Located & {
-    readonly fileText: Pick<FileTextPort, "read" | "write">;
-    readonly fileRemoval: FileRemovalPort;
-    readonly placed: readonly PlacedEntry[];
-    readonly file: RepoPath;
-    readonly removing: readonly PlacedEntry[];
-  },
-): Result<void, LoadFailure> =>
-  emptiedSplitFile(request) === "emptied"
-    ? removeRecordsFile(request)
-    : writeIndexes({ ...request, indexes: request.removing.map(({ place }) => place.index) });
-
-const removePairs = (
-  request: Removing & { readonly pairs: readonly DebtPair[] },
-): Result<readonly DebtPair[], LoadFailure> => {
-  const placed = readWorkingEntries(request);
-  if (placed.outcome === "failed") {
-    return placed;
-  }
-  const held = mapPairsToHeldCarveOuts({ placed: placed.value, pairs: request.pairs });
-  const byFile = [...Map.groupBy(held, ({ place }) => place.file)];
-  const written = byFile.reduce<Result<void, LoadFailure>>(
-    (sofar, [file, entries]) =>
-      sofar.outcome === "failed"
-        ? sofar
-        : removeFromFile({ ...request, placed: placed.value, file, removing: entries }),
-    { outcome: "ok", value: undefined },
-  );
-  if (written.outcome === "failed") {
-    return written;
-  }
-  const requested = createDebtPairs({ pairs: request.pairs });
-  const removed = createDebtPairs({
-    pairs: held.flatMap(({ entry }) => readEntryDebtPair({ pairs: requested, entry }) ?? []),
-  });
-  return {
-    outcome: "ok",
-    value: request.pairs.filter((pair) => readDebtPair({ pairs: removed, pair }) !== undefined),
   };
 };
 
@@ -688,8 +524,6 @@ export const createExceptionRepository = (
   request: ExceptionLayoutPorts & ExceptionLayoutPaths & { readonly repoRoot: AbsolutePath },
 ): ExceptionRepository => ({
   read: () => readWorkingEntries(request),
-  add: (addition) => writeAdded({ ...request, entries: addition.entries }),
-  remove: (removal) => removePairs({ ...request, pairs: removal.pairs }),
   moveToSplitLayout: () => createSplit(request),
 });
 
