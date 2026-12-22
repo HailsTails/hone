@@ -73,6 +73,15 @@
       "fileName": "src/ignore.ts",
       "source": "export const ignore = (_unused_value: string): void => {};\n",
       "expectedLines": []
+    },
+    {
+      "name": "snake_case function in a generated file",
+      "fileName": "src/load.ts",
+      "source": "export function load_profile(): void {}\n",
+      "expectedLines": [],
+      "generated": {
+        "outsideParty": "openapi-generator"
+      }
     }
   ]
 }

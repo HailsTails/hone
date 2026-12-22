@@ -264,6 +264,47 @@ describe("namedCheckConformance", () => {
     });
   });
 
+  it.each([
+    {
+      name: "leaves out the lines a generated-reading check flags",
+      conventions: ["generated"],
+      failures: [],
+    },
+    {
+      name: "keeps the lines a check that reads no generated files flags",
+      conventions: [],
+      failures: [
+        {
+          check: "authored-class-or-this#class-keyword",
+          caseName: "generated class",
+          expectedLines: [],
+          flaggedLines: [1],
+        },
+      ],
+    },
+  ] as const)("$name in an example declared generated", async ({ conventions, failures }) => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    const generatedFile = createRepoPath("src/generated/schema.ts");
+    assert(generatedFile.outcome === "ok");
+    const binding = { ...CLASS_BINDING, conventions, edition: firstEdition.value };
+    const generatedCase = {
+      name: "generated class",
+      fileName: generatedFile.value,
+      source: "class Schema {}\n",
+      expectedLines: [],
+      generated: { outsideParty: "graphql-codegen" },
+    };
+    const runner = conformingWith({
+      outcome: "ok",
+      value: [{ caseName: "generated class", flaggedLines: [1] }],
+    });
+
+    const conformance = await namedCheckConformance({ binding, cases: [generatedCase], runner });
+
+    expect(conformance).toEqual({ outcome: "ok", value: failures });
+  });
+
   it("is runner-invalid-output when the verdicts miss a case", async () => {
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");

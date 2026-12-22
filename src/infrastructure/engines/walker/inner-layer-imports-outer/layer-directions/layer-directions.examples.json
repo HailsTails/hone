@@ -421,6 +421,44 @@
           "reaches": ["domain", "ports", "application"]
         }
       ]
+    },
+    {
+      "name": "domain imports infrastructure in a generated file",
+      "fileName": "src/domain/order.ts",
+      "source": "import { readOrders } from \"../infrastructure/orders-file.ts\";\n\nexport const orders = readOrders;\n",
+      "expectedLines": [],
+      "layers": [
+        {
+          "name": "domain",
+          "role": "domain",
+          "folders": ["src/domain"]
+        },
+        {
+          "name": "ports",
+          "role": "application",
+          "folders": ["src/application/ports"]
+        },
+        {
+          "name": "application",
+          "role": "application",
+          "folders": ["src/application"]
+        },
+        {
+          "name": "infrastructure",
+          "role": "adapters",
+          "folders": ["src/infrastructure"],
+          "reaches": ["domain", "ports"]
+        },
+        {
+          "name": "operations",
+          "role": "application",
+          "folders": ["src/operations"],
+          "reaches": ["domain", "ports", "application"]
+        }
+      ],
+      "generated": {
+        "outsideParty": "openapi-generator"
+      }
     }
   ]
 }

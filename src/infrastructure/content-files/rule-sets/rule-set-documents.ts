@@ -74,6 +74,7 @@ export const sourceCaseSchema = z.object({
   expectedLines: z.array(z.number()),
   edition: editionSchema.optional(),
   layers: layersWireSchema.optional(),
+  generated: z.strictObject({ outsideParty: z.string().min(1) }).optional(),
 });
 
 const flagCaseSchema = sourceCaseSchema.refine(

@@ -300,7 +300,7 @@ Hone has no folder-scoped settings yet. "glob or folder specific ruleset setting
 
 Checks whose convention can differ by folder in one repository:
 - **Name off its casing.** Identifier and file-name conventions: a React folder's PascalCase components beside a Node server's kebab-case files.
-- **Generated code at a boundary.** Checks that would read an outside generator's output as ours: Shorthand name, Name off its casing, Prose in code, Claimed type, Untyped value, Type derived from code, Unit without a running test.
+- **Generated code at a boundary.** Checks that would read an outside generator's output as ours: each one whose piece declares that it reads `generated`.
 
 What a folder-scoped setting does:
 - It **smooths** a second convention, by choosing which convention a check measures a folder against.
