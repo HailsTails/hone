@@ -1,10 +1,7 @@
 import { assert, describe, expect, it } from "vitest";
 
 import { createRepoPath } from "../../../../domain/repository/repo-path.ts";
-import {
-  createImportSpecifierSites,
-  mapNodeToImportedValueNames,
-} from "./import-specifier-sites.ts";
+import { createImportSpecifierSites, mapNodeToImportedNames } from "./import-specifier-sites.ts";
 import { defaultTypeScriptModules } from "./toolchain/typescript-parse.ts";
 import { createParsePort } from "./toolchain/typescript-toolchain.ts";
 
@@ -117,7 +114,7 @@ describe("createImportSpecifierSites", () => {
   });
 });
 
-describe("mapNodeToImportedValueNames", () => {
+describe("mapNodeToImportedNames", () => {
   it.each([
     { name: "a named value import", text: 'import { build } from "./a.ts";\n', names: ["build"] },
     {
@@ -152,7 +149,43 @@ describe("mapNodeToImportedValueNames", () => {
     const [statement] = tree.statements;
     assert(statement !== undefined);
 
-    const read = mapNodeToImportedValueNames({ syntaxApi, node: statement });
+    const read = mapNodeToImportedNames({ syntaxApi, node: statement, form: "value" });
+
+    expect(read).toEqual(names);
+  });
+
+  it.each([
+    {
+      name: "an import type",
+      text: 'import type { Port, Store as Kept } from "./a.ts";\n',
+      names: ["Port", "Kept"],
+    },
+    { name: "a default import type", text: 'import type Port from "./a.ts";\n', names: ["Port"] },
+    {
+      name: "a namespace import type",
+      text: 'import type * as ports from "./a.ts";\n',
+      names: ["ports"],
+    },
+    {
+      name: "type names beside a value",
+      text: 'import open, { type Port, build } from "./a.ts";\n',
+      names: ["Port"],
+    },
+    {
+      name: "an import-equals of a type",
+      text: 'import type files = require("./a.ts");\n',
+      names: ["files"],
+    },
+    { name: "a value import", text: 'import open, * as files from "./a.ts";\n', names: [] },
+    { name: "an import-equals", text: 'import files = require("./a.ts");\n', names: [] },
+    { name: "a side-effect import", text: 'import "./a.ts";\n', names: [] },
+    { name: "a type re-export", text: 'export type { Port } from "./a.ts";\n', names: [] },
+  ] as const)("reads the type names $name binds", ({ text, names }) => {
+    const tree = syntaxApi.createSourceFile("a.ts", text, syntaxApi.ScriptTarget.Latest, true);
+    const [statement] = tree.statements;
+    assert(statement !== undefined);
+
+    const read = mapNodeToImportedNames({ syntaxApi, node: statement, form: "type" });
 
     expect(read).toEqual(names);
   });

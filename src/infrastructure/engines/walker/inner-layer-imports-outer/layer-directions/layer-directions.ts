@@ -20,5 +20,6 @@ const mapImportToWrongTarget = (sight: LayeredImport): string | undefined => {
 
 export const check = createLayeredImportCheck({
   judgedRoles: new Set(LAYER_ROLES),
+  judgedFiles: "every file",
   found: mapImportToWrongTarget,
 });

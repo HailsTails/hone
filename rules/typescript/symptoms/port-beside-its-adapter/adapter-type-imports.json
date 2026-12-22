@@ -1,0 +1,3 @@
+{
+  "misses": "A name imported without `type` and used only as a type; an `import(\"...\")` type; a type passed on through an index file in a judged layer or an `export type ... from`; imports through a package name, a `paths` alias, a `#` subpath import or a computed specifier; a port declared beside its adapter but imported by no judged file; imports of files git does not track."
+}

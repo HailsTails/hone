@@ -38,6 +38,7 @@
     "no-lock-file#committed-lock-file": "walker",
     "outside-import-past-a-boundary#import-or-require": "walker",
     "part-of-a-value-asserted#test-body": "walker",
+    "port-beside-its-adapter#adapter-type-imports": "walker",
     "positional-parameters#parameter-count": "eslint",
     "process-global-used-in-place#debugger-statement": "walker",
     "process-global-used-in-place#direct-global-use": "walker",
