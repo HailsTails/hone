@@ -1,9 +1,11 @@
-import type { ExcludeEntriesEditor } from "../../application/ports/settings/exclude-entries-editor.ts";
-import type { RepoPath } from "../../domain/repository/repo-path-types.ts";
+import type {
+  SettingsListEditor,
+  SettingsListRemovals,
+} from "../../application/ports/settings/settings-list-editor.ts";
 import { createDefaultJsoncTreePort, type JsoncNode } from "../content-files/jsonc-parse.ts";
 import { repoPathSchema } from "../hone-records-folder/repo-path.ts";
 
-const EXCLUDE_KEY = "exclude";
+type SettingsListKey = keyof SettingsListRemovals;
 
 const settingsTree = createDefaultJsoncTreePort({ trailingCommas: "refused" });
 
@@ -11,24 +13,38 @@ type TextRange = { readonly start: number; readonly end: number };
 
 type ListedEntry = { readonly element: JsoncNode; readonly fate: "removed" | "kept" };
 
-const mapSettingsTreeToExcludeList = (root: JsoncNode | undefined): JsoncNode | undefined =>
-  root?.type === "object"
-    ? root.children?.find(({ children }) => children?.[0]?.value === EXCLUDE_KEY)?.children?.[1]
+const ENTRY_TEXT_READERS: Readonly<
+  Record<SettingsListKey, (written: unknown) => string | undefined>
+> = {
+  exclude: (written) => {
+    const entry = repoPathSchema.safeParse(written);
+    return entry.success ? entry.data : undefined;
+  },
+  fixtures: (written) => (typeof written === "string" ? written : undefined),
+};
+
+const mapSettingsTreeToList = (request: {
+  readonly root: JsoncNode | undefined;
+  readonly key: SettingsListKey;
+}): JsoncNode | undefined =>
+  request.root?.type === "object"
+    ? request.root.children?.find(({ children }) => children?.[0]?.value === request.key)
+        ?.children?.[1]
     : undefined;
 
 const createListedEntries = (request: {
-  readonly text: string;
-  readonly entries: readonly RepoPath[];
+  readonly root: JsoncNode | undefined;
+  readonly key: SettingsListKey;
+  readonly entries: readonly string[];
 }): readonly ListedEntry[] => {
   const removed = new Set<string>(request.entries);
-  const root = settingsTree.parse({ source: request.text });
-  const list = root.outcome === "ok" ? mapSettingsTreeToExcludeList(root.value) : undefined;
+  const readEntryText = ENTRY_TEXT_READERS[request.key];
+  const list = mapSettingsTreeToList(request);
   return (list?.children ?? []).map((element) => {
-    const entry = repoPathSchema.safeParse(element.value);
-    return { element, fate: entry.success && removed.has(entry.data) ? "removed" : "kept" };
+    const entry = readEntryText(element.value);
+    return { element, fate: entry !== undefined && removed.has(entry) ? "removed" : "kept" };
   });
 };
-
 const mapElementToEnd = (element: JsoncNode): number => element.offset + element.length;
 
 const mapEntryToRange = (request: {
@@ -46,7 +62,6 @@ const mapEntryToRange = (request: {
   const start = previousKept === undefined ? first.offset : mapElementToEnd(previousKept.element);
   return { start, end: mapElementToEnd(element) };
 };
-
 const mergeRanges = (ranges: readonly TextRange[]): readonly TextRange[] =>
   ranges
     .toSorted((left, right) => left.start - right.start)
@@ -57,12 +72,25 @@ const mergeRanges = (ranges: readonly TextRange[]): readonly TextRange[] =>
         : [...merged, range];
     }, []);
 
-export const excludeEntriesEditor: ExcludeEntriesEditor = {
+const createRemovedRanges = (request: {
+  readonly root: JsoncNode | undefined;
+  readonly key: SettingsListKey;
+  readonly entries: readonly string[];
+}): readonly TextRange[] => {
+  const listed = createListedEntries(request);
+  return listed.flatMap(({ element, fate }, index) =>
+    fate === "removed" ? [mapEntryToRange({ listed, element, index })] : [],
+  );
+};
+
+export const settingsListEditor: SettingsListEditor = {
   remove: (request) => {
-    const listed = createListedEntries(request);
-    const ranges = listed.flatMap(({ element, fate }, index) =>
-      fate === "removed" ? [mapEntryToRange({ listed, element, index })] : [],
-    );
+    const parsed = settingsTree.parse({ source: request.text });
+    const root = parsed.outcome === "ok" ? parsed.value : undefined;
+    const ranges = [
+      ...createRemovedRanges({ root, key: "exclude", entries: request.removals.exclude }),
+      ...createRemovedRanges({ root, key: "fixtures", entries: request.removals.fixtures }),
+    ];
     return mergeRanges(ranges)
       .toReversed()
       .reduce((text, { start, end }) => `${text.slice(0, start)}${text.slice(end)}`, request.text);

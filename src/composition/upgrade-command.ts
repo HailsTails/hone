@@ -32,8 +32,8 @@ import { readRecordsOnDisk } from "../infrastructure/discipline-exceptions-folde
 import { createNamedConfigurationRunLoader } from "../infrastructure/engines/protocol/checks/load-named-configuration-run.ts";
 import { runnerModuleAt } from "../infrastructure/engines/protocol/runner-module/runner-module-at.ts";
 import { createImportSpecifierSitesLoader } from "../infrastructure/engines/protocol/syntax/load-import-specifier-sites.ts";
-import { excludeEntriesEditor } from "../infrastructure/hone-config-file/exclude-entries-editor.ts";
 import { LAYERS_OBJECT_FORM } from "../infrastructure/hone-config-file/layers-object-form.ts";
+import { settingsListEditor } from "../infrastructure/hone-config-file/settings-list-editor.ts";
 import { readSettingsDocument } from "../infrastructure/hone-config-file/settings-sources.ts";
 import { createSettingsText } from "../infrastructure/hone-config-file/settings-text.ts";
 import { createPathPort } from "../infrastructure/node/path-port.ts";
@@ -248,7 +248,7 @@ export const createUpgradeInput = (
     proofOf: upgradeProof,
     foundTreeReach: (changes) => createFoundTreeReach({ ...request, ...changes }),
     settingsText: createSettingsText({ fileText, path, repoRoot: located.repoRoot, settingsFile }),
-    excludeEntriesEditor,
+    settingsListEditor,
     pointers: request.pointers,
     settingsFile,
     versionOneProjectionFile: request.versionOneProjectionFile,

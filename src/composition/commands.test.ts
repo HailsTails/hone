@@ -2425,6 +2425,50 @@ describe("versionTwoPruneDebtCommandOf", () => {
     });
   });
 
+  it("removes each fixtures entry that matches no folder the run checks from the settings file, printing each entry removed", async () => {
+    const paths = everyOk({ entries: COMMAND_PATHS, resolve: createRepoPath });
+    assert(paths.outcome === "ok");
+    const [fileA, recordsFolder] = paths.value;
+    const reportParts = createReport();
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    const reading = createSettingsReading({
+      forfeiture: "this-run",
+      edition: firstEdition.value,
+      reportParts,
+    });
+    const stages = createStubStages({
+      fileA,
+      reportParts,
+      edition: firstEdition.value,
+      settings: vi.fn<VersionTwoStages["settings"]>().mockReturnValue({
+        outcome: "ok",
+        value: { ...reading, conventions: { ...reading.conventions, fixtures: ["test-data"] } },
+      }),
+    });
+
+    const ran = await runCommandHandler({
+      recordsFolder,
+      handler: versionTwoPruneDebtCommandOf,
+      arguments: ["--repo", "/repo"],
+      stages,
+      held: recordsFolderPorts({
+        exists: "absent",
+        folders: [],
+        files: [],
+        text: '{ "version": 2, "fixtures": ["test-data"] }',
+      }),
+    });
+
+    expect({ writes: ran.writes, exits: ran.exits, written: ran.written }).toEqual({
+      writes: [
+        [{ text: expect.stringMatching(/^hone\.config\.json fixtures test-data removed\b/u) }],
+      ],
+      exits: [[{ code: 0 }]],
+      written: [[{ path: "/repo/hone.config.json", text: '{ "version": 2, "fixtures": [] }' }]],
+    });
+  });
+
   it("measures from the landing commit it is given under no-new-findings", async () => {
     const paths = everyOk({ entries: COMMAND_PATHS, resolve: createRepoPath });
     assert(paths.outcome === "ok");

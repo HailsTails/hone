@@ -1,7 +1,7 @@
 import type { RecordsEditor } from "../../application/ports/records/records-editor.ts";
 import type { RecordsReader } from "../../application/ports/records/records-reader.ts";
 import type { RecordsStore } from "../../application/ports/records/records-store.ts";
-import type { ExcludeEntriesEditor } from "../../application/ports/settings/exclude-entries-editor.ts";
+import type { SettingsListEditor } from "../../application/ports/settings/settings-list-editor.ts";
 import type { SettingsText } from "../../application/ports/settings/settings-text.ts";
 import type {
   RecordCommandChanges,
@@ -45,7 +45,7 @@ export type RecordCommandsRequest = {
   readonly recordsEditor: RecordsEditor;
   readonly settingsText: SettingsText;
   readonly settingsFile: RepoPath;
-  readonly excludeEntriesEditor: ExcludeEntriesEditor;
+  readonly settingsListEditor: SettingsListEditor;
   readonly projectCommand: string;
 };
 
@@ -238,7 +238,7 @@ const runPruneDebt = async (
     forfeiture: undefined,
     projectCommand: request.projectCommand,
     settingsText: settings.settingsText,
-    excludeEntriesEditor: request.excludeEntriesEditor,
+    settingsListEditor: request.settingsListEditor,
   });
   if (pruned.outcome === "failed") {
     return runFailed({ failure: pruned.error });
@@ -258,6 +258,7 @@ const runPruneDebt = async (
         debts: pruned.value.debts,
         records: pruned.value.records,
         excludes: pruned.value.excludes,
+        fixtures: pruned.value.fixtures,
       },
     },
   };

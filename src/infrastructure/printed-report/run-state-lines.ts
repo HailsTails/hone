@@ -178,8 +178,15 @@ const NOTE_KEY_TEXTS: Readonly<Record<UnreadConventionKey, string>> = {
   layers: "layers",
 };
 
-export const settingsNoteText = (request: { readonly note: SettingsNote }): string =>
-  `${NOTE_KEY_TEXTS[request.note.key]} is declared; no check reads it yet`;
+export const settingsNoteText = (request: { readonly note: SettingsNote }): string => {
+  const { note } = request;
+  switch (note.kind) {
+    case "declared-not-read":
+      return `${NOTE_KEY_TEXTS[note.key]} is declared; no check reads it yet`;
+    case "unmatched-fixture":
+      return `fixtures lists ${note.name}, which matches no folder this run checks`;
+  }
+};
 
 export const settingsNoteLine = (request: { readonly note: SettingsNote }): string =>
   settingsNoteText(request);

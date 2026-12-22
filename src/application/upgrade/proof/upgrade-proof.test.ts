@@ -635,7 +635,12 @@ const createVersionOneRepository = (request: {
       outcome: "ok",
       value: {
         changes: NOTHING_CHANGED,
-        done: { debts: { removed: [], recounted: [], unraised: [] }, records: [], excludes: [] },
+        done: {
+          debts: { removed: [], recounted: [], unraised: [] },
+          records: [],
+          excludes: [],
+          fixtures: [],
+        },
       },
     }),
   },
@@ -1063,7 +1068,10 @@ const createPrunedDebtUpgrade = (request: {
   const prunedDebts = { removed: [prunedDebt], recounted: [], unraised: [] };
   const pruneDebt = vi.fn<RecordCommands["pruneDebt"]>().mockResolvedValue({
     outcome: "ok",
-    value: { changes: NOTHING_CHANGED, done: { debts: prunedDebts, records: [], excludes: [] } },
+    value: {
+      changes: NOTHING_CHANGED,
+      done: { debts: prunedDebts, records: [], excludes: [], fixtures: [] },
+    },
   });
   const versionTwo = vi.fn<ProofRuns["versionTwo"]>().mockResolvedValue(AFTER_RUN);
   const proofRequest: UpgradeProofRequest = {

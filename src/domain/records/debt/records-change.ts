@@ -19,6 +19,7 @@ export const mapPruneOutcomeToRecordsChange = (outcome: PruneOutcome): RecordsCh
   outcome.debts.removed.length > 0 ||
   outcome.debts.recounted.length > 0 ||
   outcome.records.length > 0 ||
-  outcome.excludes.length > 0
+  outcome.excludes.length > 0 ||
+  outcome.fixtures.length > 0
     ? "changed"
     : "unchanged";

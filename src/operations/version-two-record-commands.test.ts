@@ -5,7 +5,7 @@ import type { BaseReads } from "../application/ports/base-reads.ts";
 import type { NamedEngineRun } from "../application/ports/engine/engine-run.ts";
 import type { RecordsEditor } from "../application/ports/records/records-editor.ts";
 import type { RecordsStoreOf } from "../application/ports/records/records-store.ts";
-import type { ExcludeEntriesEditor } from "../application/ports/settings/exclude-entries-editor.ts";
+import type { SettingsListEditor } from "../application/ports/settings/settings-list-editor.ts";
 import type { SettingsText } from "../application/ports/settings/settings-text.ts";
 import type { NamedSettingsReading } from "../application/run/settings/read-settings.ts";
 import type { VersionTwoStages } from "../application/run/version-two-run.ts";
@@ -683,7 +683,7 @@ describe("runVersionTwoPruneDebt, debt the run answers fewer findings with", () 
       forfeiture: undefined,
       projectCommand: PROJECT_COMMAND,
       settingsText: { read: vi.fn<SettingsText["read"]>(), write: vi.fn<SettingsText["write"]>() },
-      excludeEntriesEditor: { remove: vi.fn<ExcludeEntriesEditor["remove"]>() },
+      settingsListEditor: { remove: vi.fn<SettingsListEditor["remove"]>() },
     });
 
     expect(pruned).toEqual({
@@ -697,6 +697,7 @@ describe("runVersionTwoPruneDebt, debt the run answers fewer findings with", () 
         },
         records: [],
         excludes: [],
+        fixtures: [],
       },
     });
   });
@@ -873,7 +874,7 @@ describe("runVersionTwoPruneDebt, against a given base", () => {
       forfeiture: undefined,
       projectCommand: PROJECT_COMMAND,
       settingsText: { read: vi.fn<SettingsText["read"]>(), write: vi.fn<SettingsText["write"]>() },
-      excludeEntriesEditor: { remove: vi.fn<ExcludeEntriesEditor["remove"]>() },
+      settingsListEditor: { remove: vi.fn<SettingsListEditor["remove"]>() },
     });
     const [[measured]] = vi.mocked(stages.touched).mock.calls;
     const baseCalls = vi.mocked(stages.base).mock.calls;
@@ -950,7 +951,7 @@ describe("runVersionTwoPruneDebt", () => {
         read: vi.fn<SettingsText["read"]>(),
         write: vi.fn<SettingsText["write"]>(),
       },
-      excludeEntriesEditor: { remove: vi.fn<ExcludeEntriesEditor["remove"]>() },
+      settingsListEditor: { remove: vi.fn<SettingsListEditor["remove"]>() },
     });
 
     expect(pruned).toEqual({
@@ -980,7 +981,7 @@ describe("runVersionTwoPruneDebt, an out-of-date projection", () => {
       forfeiture: undefined,
       projectCommand: PROJECT_COMMAND,
       settingsText: { read: vi.fn<SettingsText["read"]>(), write: vi.fn<SettingsText["write"]>() },
-      excludeEntriesEditor: { remove: vi.fn<ExcludeEntriesEditor["remove"]>() },
+      settingsListEditor: { remove: vi.fn<SettingsListEditor["remove"]>() },
     });
 
     const storesOpened = vi.mocked(input.recordsStoreOf).mock.calls;
@@ -1059,7 +1060,7 @@ describe("runVersionTwoPruneDebt, a selected check whose reused rules can't be r
       forfeiture: undefined,
       projectCommand: PROJECT_COMMAND,
       settingsText: { read: vi.fn<SettingsText["read"]>(), write: vi.fn<SettingsText["write"]>() },
-      excludeEntriesEditor: { remove: vi.fn<ExcludeEntriesEditor["remove"]>() },
+      settingsListEditor: { remove: vi.fn<SettingsListEditor["remove"]>() },
     });
 
     const storesOpened = vi.mocked(input.recordsStoreOf).mock.calls;
@@ -1073,6 +1074,32 @@ describe("runVersionTwoPruneDebt, a selected check whose reused rules can't be r
   });
 });
 
+const createCheckedTreeInput = (request: {
+  readonly input: VersionTwoRecordInput;
+  readonly projectionFile: RepoPath;
+  readonly checked: {
+    readonly unmatchedExcludes: readonly RepoPath[];
+    readonly fixtureFiles: readonly RepoPath[];
+  };
+}): VersionTwoRecordInput => ({
+  ...request.input,
+  stages: {
+    ...request.input.stages,
+    tree: vi.fn<VersionTwoStages["tree"]>().mockReturnValue({
+      outcome: "ok",
+      value: {
+        tree: { tracked: [], unchecked: [], declaredConfigRoots: [] },
+        nestedRepositories: [],
+        ...request.checked,
+      },
+    }),
+    engines: vi.fn<VersionTwoStages["engines"]>().mockResolvedValue({
+      outcome: "ok",
+      value: [{ ...createOutOfDateRun(request.projectionFile), projection: "current" }],
+    }),
+  },
+});
+
 describe("runVersionTwoPruneDebt, an exclude entry matching no tracked file", () => {
   it("removes the entry from the settings file and gives it back beside the pruned debt", async () => {
     const repoRoot = createAbsoluteRoot(REPO_ROOT);
@@ -1082,10 +1109,14 @@ describe("runVersionTwoPruneDebt, an exclude entry matching no tracked file", ()
     const paths = everyOk({ entries: [PROJECTION_FILE, "dist"] as const, resolve: createRepoPath });
     assert(paths.outcome === "ok");
     const [projectionFile, dist] = paths.value;
-    const input = createOutOfDateProjectionInput({
-      repoRoot: repoRoot.value,
-      recordsFolder: recordsFolder.value,
+    const input = createCheckedTreeInput({
+      input: createOutOfDateProjectionInput({
+        repoRoot: repoRoot.value,
+        recordsFolder: recordsFolder.value,
+        projectionFile,
+      }),
       projectionFile,
+      checked: { unmatchedExcludes: [dist], fixtureFiles: [] },
     });
     const settingsText: SettingsText = {
       read: vi
@@ -1096,27 +1127,11 @@ describe("runVersionTwoPruneDebt, an exclude entry matching no tracked file", ()
 
     const pruned = await runVersionTwoPruneDebt({
       ...input,
-      stages: {
-        ...input.stages,
-        tree: vi.fn<VersionTwoStages["tree"]>().mockReturnValue({
-          outcome: "ok",
-          value: {
-            tree: { tracked: [], unchecked: [], declaredConfigRoots: [] },
-            nestedRepositories: [],
-            unmatchedExcludes: [dist],
-            fixtureFiles: [],
-          },
-        }),
-        engines: vi.fn<VersionTwoStages["engines"]>().mockResolvedValue({
-          outcome: "ok",
-          value: [{ ...createOutOfDateRun(projectionFile), projection: "current" }],
-        }),
-      },
       forfeiture: undefined,
       projectCommand: PROJECT_COMMAND,
       settingsText,
-      excludeEntriesEditor: {
-        remove: vi.fn<ExcludeEntriesEditor["remove"]>().mockReturnValue('{ "exclude": [] }'),
+      settingsListEditor: {
+        remove: vi.fn<SettingsListEditor["remove"]>().mockReturnValue('{ "exclude": [] }'),
       },
     });
 
@@ -1128,6 +1143,7 @@ describe("runVersionTwoPruneDebt, an exclude entry matching no tracked file", ()
         debts: { removed: [], recounted: [], unraised: [] },
         records: [],
         excludes: ["dist"],
+        fixtures: [],
         base: { measured: "no", base: { state: "not-given" } },
       },
     });
@@ -1154,7 +1170,7 @@ describe("runVersionTwoPruneDebt, no-new-findings without a landing commit", () 
       forfeiture: "no-new-findings",
       projectCommand: PROJECT_COMMAND,
       settingsText: { read: vi.fn<SettingsText["read"]>(), write: vi.fn<SettingsText["write"]>() },
-      excludeEntriesEditor: { remove: vi.fn<ExcludeEntriesEditor["remove"]>() },
+      settingsListEditor: { remove: vi.fn<SettingsListEditor["remove"]>() },
     });
 
     expect(pruned).toEqual({
@@ -1459,7 +1475,7 @@ describe("runVersionTwoPruneDebt, a pair the landing held file-wide under no-new
       forfeiture: "no-new-findings",
       projectCommand: PROJECT_COMMAND,
       settingsText: { read: vi.fn<SettingsText["read"]>(), write: vi.fn<SettingsText["write"]>() },
-      excludeEntriesEditor: { remove: vi.fn<ExcludeEntriesEditor["remove"]>() },
+      settingsListEditor: { remove: vi.fn<SettingsListEditor["remove"]>() },
     });
     assert(pruned.outcome === "ok", "prune-debt completes");
 
@@ -1583,6 +1599,69 @@ describe("the records folder the input hands in", () => {
           ],
         },
       ],
+    ]);
+  });
+});
+
+describe("runVersionTwoPruneDebt, a fixtures entry matching no folder the run checks", () => {
+  it("removes that entry, keeps the entry a fixture file sits in, and gives it back", async () => {
+    const repoRoot = createAbsoluteRoot(REPO_ROOT);
+    assert(repoRoot.outcome === "ok");
+    const paths = everyOk({
+      entries: ["hone-records", PROJECTION_FILE, "src/samples/user.json"] as const,
+      resolve: createRepoPath,
+    });
+    assert(paths.outcome === "ok");
+    const [recordsFolder, projectionFile, sampleFile] = paths.value;
+    const input = createCheckedTreeInput({
+      input: createOutOfDateProjectionInput({
+        repoRoot: repoRoot.value,
+        recordsFolder,
+        projectionFile,
+      }),
+      projectionFile,
+      checked: { unmatchedExcludes: [], fixtureFiles: [sampleFile] },
+    });
+    const settingsText: SettingsText = {
+      read: vi.fn<SettingsText["read"]>().mockReturnValue({ outcome: "ok", value: "{}" }),
+      write: vi.fn<SettingsText["write"]>().mockReturnValue({ outcome: "ok", value: undefined }),
+    };
+    const settingsListEditor: SettingsListEditor = {
+      remove: vi.fn<SettingsListEditor["remove"]>().mockReturnValue('{ "fixtures": ["samples"] }'),
+    };
+
+    const pruned = await runVersionTwoPruneDebt({
+      ...input,
+      stages: {
+        ...input.stages,
+        settings: vi.fn<VersionTwoStages["settings"]>().mockReturnValue({
+          outcome: "ok",
+          value: {
+            ...PROJECTION_SETTINGS,
+            conventions: { ...DEFAULT_CONVENTIONS, fixtures: ["samples", "test-data"] },
+          },
+        }),
+      },
+      forfeiture: undefined,
+      projectCommand: PROJECT_COMMAND,
+      settingsText,
+      settingsListEditor,
+    });
+
+    const removeCalls = vi.mocked(settingsListEditor.remove).mock.calls;
+
+    expect(pruned).toEqual({
+      outcome: "ok",
+      value: {
+        debts: { removed: [], recounted: [], unraised: [] },
+        records: [],
+        excludes: [],
+        fixtures: ["test-data"],
+        base: { measured: "no", base: { state: "not-given" } },
+      },
+    });
+    expect(removeCalls).toEqual([
+      [{ text: "{}", removals: { exclude: [], fixtures: ["test-data"] } }],
     ]);
   });
 });

@@ -2,18 +2,54 @@ import { assert, describe, expect, it } from "vitest";
 
 import { createRepoPath } from "../../domain/repository/repo-path.ts";
 import { everyOk } from "../../domain/settings/every-ok.ts";
-import { excludeEntriesEditor } from "./exclude-entries-editor.ts";
+import { settingsListEditor } from "./settings-list-editor.ts";
 
-describe("excludeEntriesEditor", () => {
+describe("settingsListEditor", () => {
+  it("removes each named fixtures entry and leaves the exclude list as it was", () => {
+    const text =
+      '{\n  "exclude": ["dist"],\n  "fixtures": [\n    "test-data",\n    "samples",\n    "golden"\n  ]\n}\n';
+
+    const edited = settingsListEditor.remove({
+      text,
+      removals: { exclude: [], fixtures: ["test-data", "golden"] },
+    });
+
+    expect(edited).toBe('{\n  "exclude": ["dist"],\n  "fixtures": [\n    "samples"\n  ]\n}\n');
+  });
+
+  it("removes from both lists in one edit", () => {
+    const text = '{ "exclude": ["dist", "coverage"], "fixtures": ["test-data"], "checks": {} }';
+    const dist = createRepoPath("dist");
+    assert(dist.outcome === "ok");
+
+    const edited = settingsListEditor.remove({
+      text,
+      removals: { exclude: [dist.value], fixtures: ["test-data"] },
+    });
+
+    expect(edited).toBe('{ "exclude": ["coverage"], "fixtures": [], "checks": {} }');
+  });
+
+  it("leaves an exclude entry named like a removed fixtures entry as it was", () => {
+    const text = '{ "exclude": ["samples"], "fixtures": ["samples"] }';
+
+    const edited = settingsListEditor.remove({
+      text,
+      removals: { exclude: [], fixtures: ["samples"] },
+    });
+
+    expect(edited).toBe('{ "exclude": ["samples"], "fixtures": [] }');
+  });
+
   it("removes each named entry, every copy of it, and leaves every other byte as it was", () => {
     const text =
       '{\n  "version": 2,\n  "exclude": [\n    "dist",\n    "src/vendored",\n    "dist",\n    "coverage"\n  ],\n  "checks": {}\n}\n';
     const entries = everyOk({ entries: ["dist", "coverage"] as const, resolve: createRepoPath });
     assert(entries.outcome === "ok");
 
-    const edited = excludeEntriesEditor.remove({
+    const edited = settingsListEditor.remove({
       text,
-      entries: entries.value,
+      removals: { exclude: entries.value, fixtures: [] },
     });
 
     expect(edited).toBe(
@@ -26,7 +62,10 @@ describe("excludeEntriesEditor", () => {
     const dist = createRepoPath("dist");
     assert(dist.outcome === "ok");
 
-    const edited = excludeEntriesEditor.remove({ text, entries: [dist.value] });
+    const edited = settingsListEditor.remove({
+      text,
+      removals: { exclude: [dist.value], fixtures: [] },
+    });
 
     expect(edited).toBe('{ "version": 2, "exclude": [], "checks": {} }');
   });
@@ -36,9 +75,9 @@ describe("excludeEntriesEditor", () => {
     const entries = everyOk({ entries: ["coverage", "dist"] as const, resolve: createRepoPath });
     assert(entries.outcome === "ok");
 
-    const edited = excludeEntriesEditor.remove({
+    const edited = settingsListEditor.remove({
       text,
-      entries: entries.value,
+      removals: { exclude: entries.value, fixtures: [] },
     });
 
     expect(edited).toBe('{ "version": 2, "exclude": [], "checks": {} }');
@@ -49,7 +88,10 @@ describe("excludeEntriesEditor", () => {
     const dist = createRepoPath("dist");
     assert(dist.outcome === "ok");
 
-    const edited = excludeEntriesEditor.remove({ text, entries: [dist.value] });
+    const edited = settingsListEditor.remove({
+      text,
+      removals: { exclude: [dist.value], fixtures: [] },
+    });
 
     expect(edited).toBe('{ "version": 2, "exclude": ["src/vendored"], "checks": {} }');
   });
@@ -59,7 +101,10 @@ describe("excludeEntriesEditor", () => {
     const dist = createRepoPath("dist");
     assert(dist.outcome === "ok");
 
-    const edited = excludeEntriesEditor.remove({ text, entries: [dist.value] });
+    const edited = settingsListEditor.remove({
+      text,
+      removals: { exclude: [dist.value], fixtures: [] },
+    });
 
     expect(edited).toBe('{ "version": 2, "checks": {} }');
   });
@@ -69,7 +114,10 @@ describe("excludeEntriesEditor", () => {
     const dist = createRepoPath("dist");
     assert(dist.outcome === "ok");
 
-    const edited = excludeEntriesEditor.remove({ text, entries: [dist.value] });
+    const edited = settingsListEditor.remove({
+      text,
+      removals: { exclude: [dist.value], fixtures: [] },
+    });
 
     expect(edited).toBe('{ "version": 2, "exclude": ["dist"], "checks": {} ');
   });
@@ -79,7 +127,10 @@ describe("excludeEntriesEditor", () => {
     const dist = createRepoPath("dist");
     assert(dist.outcome === "ok");
 
-    const edited = excludeEntriesEditor.remove({ text, entries: [dist.value] });
+    const edited = settingsListEditor.remove({
+      text,
+      removals: { exclude: [dist.value], fixtures: [] },
+    });
 
     expect(edited).toBe('{ "version": 2, "checks": { "exclude": ["dist"] } }');
   });

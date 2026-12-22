@@ -28,7 +28,10 @@ import type {
   RunReport,
   StaleEntry,
 } from "../../domain/report/run-report.ts";
-import { mapFixtureFilesToFolders } from "../../domain/repository/fixture-files.ts";
+import {
+  createUnmatchedFixtures,
+  mapFixtureFilesToFolders,
+} from "../../domain/repository/fixture-files.ts";
 import { excludeProjectionOutputs } from "../../domain/repository/projection-outputs.ts";
 import type { RenamedPaths } from "../../domain/repository/renamed-path.ts";
 import type { RepoPath } from "../../domain/repository/repo-path-types.ts";
@@ -183,7 +186,12 @@ const createRunReport = (
         }
       : { judged: answering.judged }),
     assessment: createRunAssessments(request),
-    "settings-notes": request.notes,
+    "settings-notes": [
+      ...request.notes,
+      ...createUnmatchedFixtures({ fixtures: request.fixtures, files: request.fixtureFiles }).map(
+        (name): SettingsNote => ({ kind: "unmatched-fixture", name }),
+      ),
+    ],
     "record-notes": records.notes,
     carried: mapPlacedRecordsToCarriedListings({ records: records.records }),
     symptoms: mapFindingsToSymptoms({ engines, findings: answering.findings }),

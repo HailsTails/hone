@@ -1,3 +1,4 @@
+import { DEFAULT_CONVENTIONS } from "../settings/conventions.ts";
 import type { RepoPath } from "./repo-path-types.ts";
 import { isRepoPath } from "./repo-path.ts";
 
@@ -37,3 +38,15 @@ export const mapFixtureFilesToFolders = (request: {
     files: folders.filter((fileFolder) => fileFolder === folder).length,
   }));
 };
+
+export const createUnmatchedFixtures = (request: {
+  readonly fixtures: readonly string[];
+  readonly files: readonly RepoPath[];
+}): readonly string[] =>
+  request.fixtures.filter(
+    (name) =>
+      !DEFAULT_CONVENTIONS.fixtures.includes(name) &&
+      request.files.every(
+        (path) => mapPathToFixturePlace({ path, fixtures: [name] }) === "checked",
+      ),
+  );

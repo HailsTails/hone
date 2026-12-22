@@ -8,18 +8,8 @@
     },
     {
       "answers": "test-steps-run-together#test-body",
-      "file": "src/application/settings/remove-exclude-entries.test.ts",
-      "findings": 1
-    },
-    {
-      "answers": "test-steps-run-together#test-body",
       "file": "src/application/upgrade/proof/version-one-projections-reading.test.ts",
       "findings": 3
-    },
-    {
-      "answers": "test-steps-run-together#test-body",
-      "file": "src/application/upgrade/record-commands/record-commands-upgrade.test.ts",
-      "findings": 4
     },
     {
       "answers": "test-steps-run-together#test-body",

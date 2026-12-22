@@ -1,7 +1,11 @@
 import { assert, describe, expect, it } from "vitest";
 
 import { everyOk } from "../settings/every-ok.ts";
-import { mapFixtureFilesToFolders, mapPathToFixturePlace } from "./fixture-files.ts";
+import {
+  createUnmatchedFixtures,
+  mapFixtureFilesToFolders,
+  mapPathToFixturePlace,
+} from "./fixture-files.ts";
 import { createRepoPath } from "./repo-path.ts";
 
 describe("mapPathToFixturePlace", () => {
@@ -67,5 +71,40 @@ describe("mapFixtureFilesToFolders", () => {
       { folder: testsFixtures, files: 3 },
       { folder: basketFixtures, files: 1 },
     ]);
+  });
+});
+
+describe("createUnmatchedFixtures", () => {
+  it("names a declared fixture folder that no file sits in, and not one a file sits in", () => {
+    const files = everyOk({
+      entries: ["src/basket/test-data/order.ts", "fixtures/refund.ts"] as const,
+      resolve: createRepoPath,
+    });
+    assert(files.outcome === "ok");
+
+    const unmatched = createUnmatchedFixtures({
+      fixtures: ["test-data", "route-brackets", "samples"],
+      files: files.value,
+    });
+
+    expect(unmatched).toEqual(["route-brackets", "samples"]);
+  });
+
+  it("leaves out the default fixture folders, which every adopter declares", () => {
+    const unmatched = createUnmatchedFixtures({
+      fixtures: ["fixtures", "__fixtures__", "test-fixtures"],
+      files: [],
+    });
+
+    expect(unmatched).toEqual([]);
+  });
+
+  it("does not match a file whose own name is the fixture folder's name", () => {
+    const file = createRepoPath("src/test-data");
+    assert(file.outcome === "ok");
+
+    const unmatched = createUnmatchedFixtures({ fixtures: ["test-data"], files: [file.value] });
+
+    expect(unmatched).toEqual(["test-data"]);
   });
 });

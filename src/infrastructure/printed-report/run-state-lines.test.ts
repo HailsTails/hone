@@ -19,8 +19,6 @@ import {
   unmeasuredLine,
 } from "./run-state-lines.ts";
 
-const WALKER: Engine = { name: "walker" };
-
 const ESLINT_ENGINE: Engine = { name: "eslint" };
 
 const PROJECT_COMMAND =
@@ -57,18 +55,6 @@ const NOT_INCLUDED = {
 const ESLINT_SLICE_PROBLEM = {
   scope: "slice",
   engine: ESLINT_ENGINE,
-  state: "missing",
-} satisfies Omit<
-  Extract<
-    RunProjectionProblem,
-    { readonly scope: "slice"; readonly state: "missing" | "out-of-date" }
-  >,
-  "file"
->;
-
-const WALKER_SLICE_PROBLEM = {
-  scope: "slice",
-  engine: WALKER,
   state: "missing",
 } satisfies Omit<
   Extract<
@@ -226,7 +212,7 @@ describe("unmeasuredLine", () => {
     const line = unmeasuredLine({
       projectCommand: PROJECT_COMMAND,
       unmeasured: { ...NOT_INCLUDED, file: projectionFile, nestedConfigurations: [] },
-      problems: [{ ...WALKER_SLICE_PROBLEM, file: sliceFile }],
+      problems: [{ scope: "slice", engine: { name: "walker" }, state: "missing", file: sliceFile }],
     });
 
     expect(line).toBe(NOT_INCLUDED_TEXT);
@@ -465,5 +451,15 @@ describe("settingsNoteText", () => {
     const written = settingsNoteText({ note: { kind: "declared-not-read", key } });
 
     expect(written).toBe(text);
+  });
+
+  it("names the fixtures entry that matches no folder this run checks", () => {
+    const written = settingsNoteText({
+      note: { kind: "unmatched-fixture", name: "route-brackets" },
+    });
+
+    expect(written).toEqual(
+      expect.stringMatching(/^fixtures\b.*\broute-brackets\b.*\bno folder\b/u),
+    );
   });
 });

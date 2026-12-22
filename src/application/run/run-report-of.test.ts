@@ -2130,6 +2130,28 @@ describe("createNamedRunReport, the selection and the settings", () => {
     });
   });
 
+  it("notes each declared fixture folder that no fixture file sits in", () => {
+    const repoPaths = everyOk({
+      entries: ["src/basket/fixtures/order.ts", "src/basket/fixtures"] as const,
+      resolve: createRepoPath,
+    });
+    assert(repoPaths.outcome === "ok");
+    const [orderFixture, fixtureFolder] = repoPaths.value;
+    const { runRequest } = createReportFixtures();
+
+    const report = createNamedRunReport({
+      ...runRequest,
+      fixtures: ["fixtures", "test-data"],
+      fixtureFiles: [orderFixture],
+    });
+
+    expect(report).toEqual({
+      ...EMPTY_REPORT,
+      fixtures: [{ folder: fixtureFolder, files: 1 }],
+      "settings-notes": [{ kind: "unmatched-fixture", name: "test-data" }],
+    });
+  });
+
   it("reports each misnamed rule id the runs found", () => {
     const repoPaths = everyOk({ entries: RUN_PATHS, resolve: createRepoPath });
     assert(repoPaths.outcome === "ok");
