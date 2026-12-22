@@ -1,4 +1,7 @@
 {
   "misses": "`catch`.",
-  "settingsTracedTo": "none."
+  "settingsTracedTo": "none.",
+  "fixes": {
+    "a-try-block": "Catching inside the test can let it pass when no error occurs. Assert the failure the unit returns. Where an adapter's caller relies on a throw, assert the throw."
+  }
 }

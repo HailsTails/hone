@@ -41,7 +41,7 @@ describe("createFlaggedFormsPort", () => {
           file: block.value,
           anchor: { line: 2, column: 1 },
           snippet: "if (a)",
-          remedy: { form: "branching-with-if", fix: "Write a test for each case." },
+          remedy: { form: "branching-with-if" },
         },
         {
           check: "branch-in-a-test#test-body",
