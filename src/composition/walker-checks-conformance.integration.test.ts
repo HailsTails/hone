@@ -67,6 +67,7 @@ const WALKER_CHECKS: readonly CheckAddressText[] = [
   "no-lock-file#committed-lock-file",
   "outside-import-past-a-boundary#import-or-require",
   "part-of-a-value-asserted#test-body",
+  "port-beside-its-adapter#adapter-type-imports",
   "process-global-used-in-place#debugger-statement",
   "process-global-used-in-place#direct-global-use",
   "prose-in-code#comment-prose",

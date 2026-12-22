@@ -2,7 +2,7 @@ import type { RepoPath } from "../../../../../domain/repository/repo-path-types.
 import type { Layer, LayerRole } from "../../../../../domain/settings/conventions.ts";
 import { mapLayersToReach } from "../../../../../domain/settings/layers.ts";
 import {
-  mapNodeToImportedValueNames,
+  mapNodeToImportedNames,
   mapNodeToImportSpecifierSites,
 } from "../../runner/import-specifier-sites.ts";
 import {
@@ -37,7 +37,7 @@ const mapNodeToAdapterImports = (request: {
   readonly layers: readonly Layer[];
   readonly layer: Layer;
 }): readonly AdapterImport[] => {
-  const names = mapNodeToImportedValueNames(request);
+  const names = mapNodeToImportedNames({ ...request, form: "value" });
   return mapNodeToImportSpecifierSites(request).flatMap((site): readonly AdapterImport[] => {
     const imported = mapSiteToImportTarget({ ...request, site });
     const adapters = imported?.targetLayer;

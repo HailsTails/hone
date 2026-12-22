@@ -54,12 +54,60 @@ const APPLICATION_LAYER = {
 } as const;
 
 describe("createLayeredImportCheck", () => {
+  it("leaves a test file unjudged when the check judges source files only", () => {
+    const file = repoPathSchema.parse("src/application/a.test.ts");
+    const prepared = createLayeredImportCheck({
+      judgedRoles: new Set(["application"]),
+      judgedFiles: "source files",
+      found: vi.fn<(sight: LayeredImport) => string | undefined>(),
+    }).createPreparedCheck({
+      bindings: [{ ...BINDING, conventions: ["layers"] }],
+      repository: { ...REPOSITORY, files: [file] },
+      syntaxApi: SYNTAX_API,
+      layers: [DOMAIN_LAYER, APPLICATION_LAYER],
+    });
+    assert(prepared.outcome === "ok");
+
+    const fileCheck = prepared.value.createFileCheck({
+      file,
+      readText: () => ({ outcome: "ok", value: 'import { b } from "../domain/b.ts";\n' }),
+    });
+
+    expect(fileCheck).toEqual({ outcome: "ok", value: { kind: "skipped" } });
+  });
+
+  it("judges a test file when the check judges every file", () => {
+    const file = repoPathSchema.parse("src/application/a.test.ts");
+    const prepared = createLayeredImportCheck({
+      judgedRoles: new Set(["application"]),
+      judgedFiles: "every file",
+      found: vi.fn<(sight: LayeredImport) => string | undefined>(),
+    }).createPreparedCheck({
+      bindings: [{ ...BINDING, conventions: ["layers"] }],
+      repository: { ...REPOSITORY, files: [file] },
+      syntaxApi: SYNTAX_API,
+      layers: [DOMAIN_LAYER, APPLICATION_LAYER],
+    });
+    assert(prepared.outcome === "ok");
+
+    const fileCheck = prepared.value.createFileCheck({
+      file,
+      readText: () => ({ outcome: "ok", value: 'import { b } from "../domain/b.ts";\n' }),
+    });
+
+    expect(fileCheck).toEqual({
+      outcome: "ok",
+      value: { kind: "syntax", createObservers: expect.any(Function) },
+    });
+  });
+
   it("hands a relative import's layer, target and target layer to the check, and words its sight", () => {
     const target = repoPathSchema.parse("src/domain/b.ts");
     const source = 'import { b } from "../domain/b.ts";\n';
     const found = vi.fn<(sight: LayeredImport) => string | undefined>().mockReturnValue("found");
     const prepared = createLayeredImportCheck({
       judgedRoles: new Set(["application"]),
+      judgedFiles: "every file",
       found,
     }).createPreparedCheck({
       bindings: [{ ...BINDING, conventions: ["layers"] }],
@@ -119,6 +167,7 @@ describe("createLayeredImportCheck", () => {
     const found = vi.fn<(sight: LayeredImport) => string | undefined>();
     const prepared = createLayeredImportCheck({
       judgedRoles: new Set(["application"]),
+      judgedFiles: "every file",
       found,
     }).createPreparedCheck({
       bindings: [{ ...BINDING, conventions: ["layers"] }],
@@ -168,6 +217,7 @@ describe("createLayeredImportCheck", () => {
     const found = vi.fn<(sight: LayeredImport) => string | undefined>();
     const prepared = createLayeredImportCheck({
       judgedRoles: new Set(["application"]),
+      judgedFiles: "every file",
       found,
     }).createPreparedCheck({
       bindings: [{ ...BINDING, conventions: ["layers"] }],

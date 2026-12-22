@@ -12,7 +12,7 @@ import { mapFileToGeneratedFiles } from "../../../../../domain/settings/generate
 import { mapFileToLayer } from "../../../../../domain/settings/layers.ts";
 import { mapNodeToImportSpecifierSites } from "../import-specifier-sites.ts";
 import type { SyntaxApi, SyntaxNode } from "../toolchain/typescript-parse.ts";
-import { mapFileToFolderScope } from "./source-scope.ts";
+import { fileRoleOf, mapFileToFolderScope } from "./source-scope.ts";
 import type { PieceHit, WalkerPiece } from "./walker-piece.ts";
 
 const SOURCE_FILE = /\.[cm]?[jt]sx?$/;
@@ -27,8 +27,11 @@ export type LayeredImport = {
   readonly generated: readonly GeneratedFiles[];
 };
 
+export type JudgedFiles = "every file" | "source files";
+
 type LayeredImportRequest = {
   readonly judgedRoles: ReadonlySet<LayerRole>;
+  readonly judgedFiles: JudgedFiles;
   readonly found: (sight: LayeredImport) => string | undefined;
 };
 
@@ -114,7 +117,13 @@ export const createLayeredImportCheck = (request: LayeredImportRequest): WalkerP
             generated,
             file,
           });
-          if (layer === undefined) return { outcome: "ok", value: { kind: "skipped" } };
+          if (
+            layer === undefined ||
+            (request.judgedFiles === "source files" &&
+              fileRoleOf({ file, testFiles: repository.testFiles }) === "test")
+          ) {
+            return { outcome: "ok", value: { kind: "skipped" } };
+          }
           return {
             outcome: "ok",
             value: {
