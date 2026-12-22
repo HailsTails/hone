@@ -46,6 +46,8 @@ export type UpgradeFailureOutcome = { readonly code: UpgradeFailureCode; readonl
 
 export const NOTHING_CHANGED = "Nothing was changed.";
 
+const FIX_EACH_LOAD_FAILURE = "Fix what each load failure below names, then run the upgrade again.";
+
 const PROJECT_COMMAND = "hone project";
 
 export const VERSION_ONE_PROJECT_MAY_HAVE_CHANGED =
@@ -187,7 +189,7 @@ const mapPlanRefusalToLines = (request: { readonly refusal: PlanRefusal }): read
       ];
     case "projection-failed":
       return [
-        "this version's projection could not be made. Fix what each load failure below names, then run the upgrade again.",
+        `this version's projection could not be made. ${FIX_EACH_LOAD_FAILURE}`,
         ...runLoadFailureLines({ failure: refusal.failure, upgradeCommand: undefined }),
       ];
     case "projections-unpaired":
@@ -209,7 +211,7 @@ const mapPlanRefusalToLines = (request: { readonly refusal: PlanRefusal }): read
       return [mapPieceFolderSplitToLine({ folder: refusal.folder, split: refusal.split })];
     case "imports-unread":
       return [
-        `the imports in the piece folder ${refusal.folder} could not be read. Fix what each load failure below names, then run the upgrade again.`,
+        `the imports in the piece folder ${refusal.folder} could not be read. ${FIX_EACH_LOAD_FAILURE}`,
         ...mapLoadFailureToLines({ failure: refusal.failure }),
       ];
     case "rule-set-path-unplaceable":
@@ -260,7 +262,7 @@ const readFailureLinesOf = (request: {
   switch (failure.kind) {
     case "version-one-unreadable":
       return [
-        "version 1's files could not be read. Fix what each load failure below names, then run the upgrade again.",
+        `version 1's files could not be read. ${FIX_EACH_LOAD_FAILURE}`,
         ...mapLoadFailureToLines({ failure: failure.failure }),
       ];
     case "records-refused":
@@ -341,7 +343,7 @@ const mapCommandRunFailureToLines = (request: {
   switch (failure.kind) {
     case "run-failed":
       return [
-        `the upgrade's ${command} step failed. Fix what each load failure below names, then run the upgrade again.`,
+        `the upgrade's ${command} step failed. ${FIX_EACH_LOAD_FAILURE}`,
         ...runLoadFailureLines({ failure: failure.failure, upgradeCommand: undefined }),
       ];
     case "run-unmeasured":
