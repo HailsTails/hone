@@ -68,6 +68,34 @@ describe("readRule", () => {
     });
   });
 
+  it("refuses assertion operand options for an Oxlint rule", () => {
+    const edition = createEdition("4");
+    assert(edition.outcome === "ok");
+
+    const selected = readRule({
+      binding: {
+        address: "module-or-global-patched#module-mock-call",
+        checkOptions: { kind: "assertion-operands", check: "module-mock-call" },
+        engine: "oxlint",
+        ruleSet: TOOL_RULE_SET,
+        anchor: { kind: "file" },
+        pieceRoot: "/hone/module-mock-call",
+        settings: { rule: "eslint/no-param-reassign" },
+        checkSettings: {},
+        edition: edition.value,
+      },
+    });
+
+    expect(selected).toEqual({
+      outcome: "failed",
+      error: {
+        kind: "piece-invalid",
+        pieceRoot: "/hone/module-mock-call",
+        detail: expect.any(String),
+      },
+    });
+  });
+
   it("refuses a team's binding that names a Hone plugin, naming the team's piece", () => {
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");

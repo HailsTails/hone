@@ -1,4 +1,4 @@
 {
-  "misses": "Named hook callbacks and alias calls.",
+  "misses": "Named hook callbacks and alias calls. Edition 1 does not unwrap assertions. Edition 2 reads through chained assertions at the receiver or callee position.",
   "settingsTracedTo": "None."
 }

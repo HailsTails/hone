@@ -6,5 +6,6 @@
   "scope": "tests",
   "settings": {
     "module": "hook-answers.ts"
-  }
+  },
+  "editions": ["1", "2"]
 }

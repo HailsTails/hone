@@ -35,6 +35,20 @@ export const assertionOf = (request: {
   return undefined;
 };
 
+export const mapNodeToExpressionWithoutAssertion = (request: {
+  readonly node: SyntaxNode;
+  readonly syntaxApi: SyntaxApi;
+}): SyntaxNode => {
+  const { syntaxApi } = request;
+  const node = withoutParentheses(request);
+  const operand = syntaxApi.isNonNullExpression(node)
+    ? node.expression
+    : assertionOf({ node, syntaxApi })?.expression;
+  return operand === undefined
+    ? node
+    : mapNodeToExpressionWithoutAssertion({ node: operand, syntaxApi });
+};
+
 const anyBearingFound = (request: {
   readonly typeNode: SyntaxNode;
   readonly syntaxApi: SyntaxApi;

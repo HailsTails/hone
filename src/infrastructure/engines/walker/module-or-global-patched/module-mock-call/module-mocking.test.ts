@@ -552,15 +552,32 @@ jest.spyOn(globalThis, 'fetch').mockImplementation(() => response);`;
   },
 );
 
-it("reports a Jest module mock only for the edition 3 binding in a mixed selection", () => {
-  const earlier = createEdition("2");
-  const later = createEdition("3");
+it.each<{
+  readonly name: string;
+  readonly earlierEdition: "2" | "3";
+  readonly laterEdition: "3" | "4";
+  readonly source: string;
+}>([
+  {
+    name: "reports a Jest module mock only for the edition 3 binding in a mixed selection",
+    earlierEdition: "2",
+    laterEdition: "3",
+    source: "jest.mock('./store');",
+  },
+  {
+    name: "reports an environment write through an assertion only for edition 4 in a mixed selection",
+    earlierEdition: "3",
+    laterEdition: "4",
+    source: "(process.env as Record<string, string>).MODE = 'test';",
+  },
+])("$name", ({ earlierEdition, laterEdition, source }) => {
+  const earlier = createEdition(earlierEdition);
+  const later = createEdition(laterEdition);
   assert(earlier.outcome === "ok");
   assert(later.outcome === "ok");
   assert(parsed.outcome === "ok");
   const file = repoPathSchema.parse(FILE);
   const { syntaxApi } = parsed.value;
-  const source = "jest.mock('./store');";
   const prepared = check.createCheck({
     bindings: [
       {

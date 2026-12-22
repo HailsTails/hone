@@ -74,6 +74,27 @@
       "source": "process.env = {};\nprocess['env'] = {};\nprocess[`env`] = {};\ndelete process['env'];\ndelete process[`env`];\nprocess.env++;",
       "expectedLines": [1, 2, 3, 4, 5, 6],
       "edition": "3"
+    },
+    {
+      "name": "module and global patches through assertions",
+      "fileName": "assertions.test.ts",
+      "source": "declare const process: { env: { X?: string; COUNT: number; NODE_ENV?: string } };\nprocess.env.X = 'a';\n(process.env as { X?: string }).X = 'a';\n(process.env.X as string) = 'a';\nprocess.env.X! = 'a';\nprocess.env!.X = 'a';\nprocess.env.COUNT!++;\nprocess.env!.COUNT++;\ndelete process.env!.X;\ndelete (process.env as { X?: string }).X;\nvi!.stubEnv('a', 'b');\n(vi as typeof vi).mock('a');\n(process.env as unknown as Record<string, string>).NODE_ENV = 'test';\n(vi as typeof vi)!.stubEnv('NODE_ENV', 'test');\n",
+      "expectedLines": [2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14],
+      "edition": "4"
+    },
+    {
+      "name": "module and global patches through assertions at the prior edition",
+      "fileName": "assertions.test.ts",
+      "source": "declare const process: { env: { X?: string; COUNT: number; NODE_ENV?: string } };\nprocess.env.X = 'a';\n(process.env as { X?: string }).X = 'a';\n(process.env.X as string) = 'a';\nprocess.env.X! = 'a';\nprocess.env!.X = 'a';\nprocess.env.COUNT!++;\nprocess.env!.COUNT++;\ndelete process.env!.X;\ndelete (process.env as { X?: string }).X;\nvi!.stubEnv('a', 'b');\n(vi as typeof vi).mock('a');\n(process.env as unknown as Record<string, string>).NODE_ENV = 'test';\n(vi as typeof vi)!.stubEnv('NODE_ENV', 'test');\n",
+      "expectedLines": [2],
+      "edition": "3"
+    },
+    {
+      "name": "existing patch boundaries through assertions",
+      "fileName": "assertions.test.ts",
+      "source": "process.env.X = \"a\";\ngetEnvironment(process.env)!.X = \"a\";\n(getVi(vi) as typeof vi).mock(\"a\");\nvi![\"mock\"](\"a\");\n(getEnvironment(process.env) as unknown as Record<string, string>).NODE_ENV = 'test';\n(fake as typeof vi)!.stubEnv('NODE_ENV', 'test');\n",
+      "expectedLines": [1],
+      "edition": "4"
     }
   ],
   "allow": [

@@ -1,6 +1,6 @@
 # module-mock-call
 
-Calls to `vi.mock`. Edition 2 adds `vi.stubGlobal`, `vi.stubEnv` and direct changes to `process.env` in test files, including assignments, deletes, increments and decrements. Edition 3 also flags `jest.mock`, `jest.doMock` and `jest.unstable_mockModule`.
+Calls to `vi.mock`. Edition 2 adds `vi.stubGlobal`, `vi.stubEnv` and direct changes to `process.env` in test files, including assignments, deletes, increments and decrements. Edition 3 also flags `jest.mock`, `jest.doMock` and `jest.unstable_mockModule`. Edition 4 reads through a type or non-null assertion on the write target, receiver or call.
 
 ## Flags
 

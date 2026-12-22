@@ -1,6 +1,6 @@
 # stub-implementation
 
-`vi.fn(<implementation>)` and `.mockImplementation(...)`. Edition 2 adds `jest.fn(<implementation>)`.
+`vi.fn(<implementation>)` and `.mockImplementation(...)`. Edition 2 adds `jest.fn(<implementation>)`. Edition 3 reads through a type or non-null assertion on the factory receiver or method.
 
 ## Flags
 

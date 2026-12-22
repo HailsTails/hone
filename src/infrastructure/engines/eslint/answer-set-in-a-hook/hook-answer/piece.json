@@ -11,5 +11,6 @@
     "options": [
       "CallExpression[callee.type='Identifier'][callee.name=/^(?:beforeAll|beforeEach|afterEach|afterAll)$/] > :first-child CallExpression[callee.type='MemberExpression'][callee.computed=false][callee.property.type='Identifier']:matches([callee.property.name=/^(?:mockReturnValue|mockReturnValueOnce|mockResolvedValue|mockResolvedValueOnce|mockRejectedValue|mockRejectedValueOnce|mockImplementation|mockImplementationOnce|mockReturnThis)$/], [callee.property.name='fn'][callee.object.type='Identifier'][callee.object.name='vi'][arguments.length>0])"
     ]
-  }
+  },
+  "editions": ["1", "2"]
 }
