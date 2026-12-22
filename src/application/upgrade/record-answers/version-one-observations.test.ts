@@ -222,42 +222,74 @@ describe("createVersionOneNames", () => {
 
     expect(names).toEqual({
       outcome: "failed",
-      error: { kind: "version-one-run-failed", detail: "CD-15#loops maps to no check" },
+      error: {
+        kind: "version-one-names-refused",
+        refusals: [{ kind: "clause-without-check", clause: loops }],
+      },
+    });
+  });
+
+  it("keeps every refusal in selection order when a repeat comes before a clause with no check", () => {
+    const addresses = everyOk({
+      entries: [...NAMES_ADDRESSES, "CD-17#clock-sources"] as const,
+      resolve: createClauseAddress,
+    });
+    assert(addresses.outcome === "ok");
+    const [testBody, loops, clockSources] = addresses.value;
+    const namingCatalogue = createNamingCatalogue({ testBody });
+    const catalogue: UpgradeCatalogue = {
+      ...namingCatalogue,
+      versionOneClauses: createMemberClauseIndex({
+        members: [
+          ...readClauseEntries({ index: namingCatalogue.versionOneClauses }),
+          { clause: loops, sight: { kind: "sees-no-symptom" }, checks: [REBINDING_TEST_BODY] },
+        ],
+      }),
+    };
+    const clauses = [
+      { address: testBody, mechanism: WALKER, exceptions: "allowed" as const },
+      { address: loops, mechanism: WALKER, exceptions: "allowed" as const },
+      { address: clockSources, mechanism: WALKER, exceptions: "allowed" as const },
+    ];
+
+    const names = createVersionOneNames({
+      selected: clauses,
+      versionOne: createVersionOneContent({ catalogues: [catalogue] }),
+    });
+
+    expect(names).toEqual({
+      outcome: "failed",
+      error: {
+        kind: "version-one-names-refused",
+        refusals: [
+          { kind: "check-on-several-clauses", check: "rebinding#test-body", mechanism: "walker" },
+          { kind: "clause-without-check", clause: clockSources },
+        ],
+      },
     });
   });
 
   it.each([
     {
-      name: "a repeat selected before a clause with no check, by the repeat",
-      first: "testBody",
-      second: "loops",
-      third: "clockSources",
-      detail: "rebinding#test-body maps to more than one selected clause on walker",
-    },
-    {
-      name: "a clause with no check selected before a check name's first use, by that clause",
+      name: "before a check name's first use",
       first: "clockSources",
       second: "testBody",
-      third: "loops",
-      detail: "CD-17#clock-sources maps to no check",
     },
     {
-      name: "a clause with no check selected between a check name's first use and its repeat, by that clause",
+      name: "between a check name's first use and its repeat",
       first: "testBody",
       second: "clockSources",
-      third: "loops",
-      detail: "CD-17#clock-sources maps to no check",
     },
   ] as const)(
-    "refuses the first refusal in selection order: $name",
-    ({ first, second, third, detail }) => {
+    "keeps every refusal in selection order when a clause with no check comes $name",
+    ({ first, second }) => {
       const addresses = everyOk({
         entries: [...NAMES_ADDRESSES, "CD-17#clock-sources"] as const,
         resolve: createClauseAddress,
       });
       assert(addresses.outcome === "ok");
       const [testBody, loops, clockSources] = addresses.value;
-      const clauseOf = { testBody, loops, clockSources };
+      const clauseOf = { testBody, clockSources };
       const namingCatalogue = createNamingCatalogue({ testBody });
       const catalogue: UpgradeCatalogue = {
         ...namingCatalogue,
@@ -271,7 +303,7 @@ describe("createVersionOneNames", () => {
       const clauses = [
         { address: clauseOf[first], mechanism: WALKER, exceptions: "allowed" as const },
         { address: clauseOf[second], mechanism: WALKER, exceptions: "allowed" as const },
-        { address: clauseOf[third], mechanism: WALKER, exceptions: "allowed" as const },
+        { address: loops, mechanism: WALKER, exceptions: "allowed" as const },
       ];
 
       const names = createVersionOneNames({
@@ -281,7 +313,13 @@ describe("createVersionOneNames", () => {
 
       expect(names).toEqual({
         outcome: "failed",
-        error: { kind: "version-one-run-failed", detail },
+        error: {
+          kind: "version-one-names-refused",
+          refusals: [
+            { kind: "clause-without-check", clause: clockSources },
+            { kind: "check-on-several-clauses", check: "rebinding#test-body", mechanism: "walker" },
+          ],
+        },
       });
     },
   );
@@ -313,8 +351,10 @@ describe("createVersionOneNames", () => {
     expect(names).toEqual({
       outcome: "failed",
       error: {
-        kind: "version-one-run-failed",
-        detail: "rebinding#test-body maps to more than one selected clause on walker",
+        kind: "version-one-names-refused",
+        refusals: [
+          { kind: "check-on-several-clauses", check: "rebinding#test-body", mechanism: "walker" },
+        ],
       },
     });
   });

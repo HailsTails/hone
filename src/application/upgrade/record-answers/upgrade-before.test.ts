@@ -313,7 +313,7 @@ describe("createUpgradeBefore", () => {
 
     expect({ readsBeforeUse, report, findings, projections, projectionImports }).toEqual({
       readsBeforeUse: [],
-      report: { outcome: "failed", error: ABSENT },
+      report: { outcome: "failed", error: { kind: "load-failed", failure: ABSENT } },
       findings: {
         outcome: "failed",
         error: { kind: "version-one-unloaded", failure: ABSENT },

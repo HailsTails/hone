@@ -55,9 +55,10 @@ const createSettings = (
     versionOne: request.versionOne,
   });
   if (mapped.outcome === "failed") {
-    return refused(
-      `version one selection could not be bound to checks: ${mapped.error.map(({ kind }) => kind).join(", ")}`,
-    );
+    return {
+      outcome: "failed",
+      error: { kind: "version-one-settings-refused", refusals: mapped.error },
+    };
   }
   const tool = request.versionOne.catalogues.find(
     ({ ruleSet }) => createRuleSetFacts({ ruleSet }).checks === "built-in",

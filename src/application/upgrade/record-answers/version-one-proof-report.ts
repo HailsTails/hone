@@ -4,12 +4,11 @@ import type {
 } from "../../../domain/records/discipline-exceptions/exception-record.ts";
 import { applyGovernance } from "../../../domain/records/discipline-exceptions/governance.ts";
 import type { CheckReport } from "../../../domain/report/check-report.ts";
-import type { LoadFailure } from "../../../domain/report/load-failure.ts";
 import type { TouchedSet } from "../../../domain/repository/touched-set.ts";
 import type { Result } from "../../../domain/result.ts";
 import type { SelectionReading } from "../../../domain/settings/selection/selection.ts";
-import type { LoadFailureDetail } from "../../ports/report/load-failure-detail.ts";
-import type { EnginePass, EnginePassFailure } from "../../ports/upgrade/engine-pass.ts";
+import type { EnginePass } from "../../ports/upgrade/engine-pass.ts";
+import type { VersionOneProofFailure } from "../../ports/upgrade/proof-runs.ts";
 
 type ProofInput = {
   readonly selection: SelectionReading;
@@ -19,46 +18,17 @@ type ProofInput = {
   readonly unmeasured: CheckReport["unmeasured"];
 };
 
-const mapEnginePassFailureToLoadFailure = (request: {
-  readonly failure: EnginePassFailure;
-  readonly mapLoadFailureToDetail: LoadFailureDetail;
-}): LoadFailure => {
-  const { failure } = request;
-  switch (failure.kind) {
-    case "version-one-run-failed":
-      return { kind: "file-malformed", path: "disciplines.json", detail: failure.detail };
-    case "version-one-unloaded":
-      return failure.failure.kind === "symptom-unheld"
-        ? {
-            kind: "file-malformed",
-            path: "disciplines.json",
-            detail: request.mapLoadFailureToDetail({ failure: failure.failure }),
-          }
-        : failure.failure;
-    case "projection-not-current":
-      return {
-        kind: "file-malformed",
-        path: "disciplines.json",
-        detail: `${failure.file} is ${failure.state}`,
-      };
-  }
-};
-
 export const createVersionOneProofReport = async (
   request: ProofInput & {
     readonly pass: EnginePass;
-    readonly mapLoadFailureToDetail: LoadFailureDetail;
   },
-): Promise<Result<CheckReport, LoadFailure>> => {
+): Promise<Result<CheckReport, VersionOneProofFailure>> => {
   const records: readonly ExceptionRecord[] = request.exceptions.records;
   const engine = await request.pass.findingsFor({ records });
   if (engine.outcome === "failed") {
     return {
       outcome: "failed",
-      error: mapEnginePassFailureToLoadFailure({
-        failure: engine.error,
-        mapLoadFailureToDetail: request.mapLoadFailureToDetail,
-      }),
+      error: { kind: "pass-failed", failure: engine.error },
     };
   }
   const governed = applyGovernance({ ...engine.value, records, touched: request.touched });

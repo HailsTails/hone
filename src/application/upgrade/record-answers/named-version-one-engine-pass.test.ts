@@ -328,8 +328,8 @@ describe("createNamedVersionOneEnginePass", () => {
     expect(found).toEqual({
       outcome: "failed",
       error: {
-        kind: "version-one-run-failed",
-        detail: "version one selection could not be bound to checks: clause-without-check",
+        kind: "version-one-settings-refused",
+        refusals: [{ kind: "clause-without-check", clause: "CD-15#loops" }],
       },
     });
     expect(input.checkProjection).not.toHaveBeenCalled();

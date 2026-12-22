@@ -6,7 +6,6 @@ import { createRepoPath } from "../../../domain/repository/repo-path.ts";
 import { createClauseAddress } from "../../../domain/rule-set/create-clause-address.ts";
 import { everyOk } from "../../../domain/settings/every-ok.ts";
 import type { SelectionReading } from "../../../domain/settings/selection/selection.ts";
-import type { LoadFailureDetail } from "../../ports/report/load-failure-detail.ts";
 import type { EnginePass } from "../../ports/upgrade/engine-pass.ts";
 import { createVersionOneProofReport } from "./version-one-proof-report.ts";
 
@@ -53,7 +52,6 @@ describe("createVersionOneProofReport", () => {
       assessment: [],
       unmeasured: [],
       pass: { findingsFor },
-      mapLoadFailureToDetail: vi.fn<LoadFailureDetail>(),
     });
 
     expect(findingsFor).toHaveBeenCalledExactlyOnceWith({ records: [debt] });
@@ -79,46 +77,9 @@ describe("createVersionOneProofReport", () => {
     });
   });
 
-  it("refuses with the version one projection path and its state when measurement cannot run", async () => {
-    const paths = everyOk({
-      entries: ["packages/web/disciplines.eslint.mjs", "generated/item.ts"] as const,
-      resolve: createRepoPath,
-    });
-    assert(paths.outcome === "ok");
-    const [projection, excluded] = paths.value;
-    const findingsFor = vi.fn<EnginePass["findingsFor"]>().mockResolvedValue({
-      outcome: "failed",
-      error: {
-        kind: "projection-not-current",
-        file: projection,
-        state: "not-applied",
-      },
-    });
-
-    const report = await createVersionOneProofReport({
-      selection: { ...SELECTION, excluded: [excluded] },
-      exceptions: { records: [], invalid: [] },
-      touched: { measured: "elsewhere" },
-      assessment: [],
-      unmeasured: [],
-      pass: { findingsFor },
-      mapLoadFailureToDetail: vi.fn<LoadFailureDetail>(),
-    });
-
-    expect(report).toEqual({
-      outcome: "failed",
-      error: {
-        kind: "file-malformed",
-        path: "disciplines.json",
-        detail: "packages/web/disciplines.eslint.mjs is not-applied",
-      },
-    });
-  });
-
-  it("refuses with the load failure that stopped version 1's run", async () => {
-    const findingsFor = vi.fn<EnginePass["findingsFor"]>().mockResolvedValue({
-      outcome: "failed",
-      error: {
+  it.each([
+    {
+      failure: {
         kind: "version-one-unloaded",
         failure: {
           kind: "runner-failed",
@@ -129,63 +90,34 @@ describe("createVersionOneProofReport", () => {
           ],
         },
       },
-    });
-
-    const report = await createVersionOneProofReport({
-      selection: { ...SELECTION, excluded: [] },
-      exceptions: { records: [], invalid: [] },
-      touched: { measured: "elsewhere" },
-      assessment: [],
-      unmeasured: [],
-      pass: { findingsFor },
-      mapLoadFailureToDetail: vi.fn<LoadFailureDetail>(),
-    });
-
-    expect(report).toEqual({
-      outcome: "failed",
-      error: {
-        kind: "runner-failed",
-        mechanism: "eslint",
-        failures: [
-          { kind: "tool-failed", detail: "the parser crashed" },
-          { kind: "plugin-conflict", detail: "two plugins named acme" },
+    },
+    {
+      failure: {
+        kind: "version-one-names-refused",
+        refusals: [
+          { kind: "check-on-several-clauses", check: "loop-keyword#loops", mechanism: "walker" },
+          { kind: "check-on-several-clauses", check: "rebinding#loops", mechanism: "eslint" },
         ],
       },
-    });
-  });
+    },
+  ] as const)(
+    "refuses with the $failure.kind that stopped version 1's run, as it is",
+    async ({ failure }) => {
+      const findingsFor = vi.fn<EnginePass["findingsFor"]>().mockResolvedValue({
+        outcome: "failed",
+        error: failure,
+      });
 
-  it("refuses naming an unheld symptom in its detail, as disciplines.json", async () => {
-    const findingsFor = vi.fn<EnginePass["findingsFor"]>().mockResolvedValue({
-      outcome: "failed",
-      error: {
-        kind: "version-one-unloaded",
-        failure: { kind: "symptom-unheld", symptom: { ruleSet: "hone", name: "loop-keyword" } },
-      },
-    });
-    const mapLoadFailureToDetail = vi
-      .fn<LoadFailureDetail>()
-      .mockReturnValue("hone/loop-keyword is held by no catalogue");
+      const report = await createVersionOneProofReport({
+        selection: { ...SELECTION, excluded: [] },
+        exceptions: { records: [], invalid: [] },
+        touched: { measured: "elsewhere" },
+        assessment: [],
+        unmeasured: [],
+        pass: { findingsFor },
+      });
 
-    const report = await createVersionOneProofReport({
-      selection: { ...SELECTION, excluded: [] },
-      exceptions: { records: [], invalid: [] },
-      touched: { measured: "elsewhere" },
-      assessment: [],
-      unmeasured: [],
-      pass: { findingsFor },
-      mapLoadFailureToDetail,
-    });
-
-    expect(report).toEqual({
-      outcome: "failed",
-      error: {
-        kind: "file-malformed",
-        path: "disciplines.json",
-        detail: "hone/loop-keyword is held by no catalogue",
-      },
-    });
-    expect(mapLoadFailureToDetail.mock.calls).toEqual([
-      [{ failure: { kind: "symptom-unheld", symptom: { ruleSet: "hone", name: "loop-keyword" } } }],
-    ]);
-  });
+      expect(report).toEqual({ outcome: "failed", error: { kind: "pass-failed", failure } });
+    },
+  );
 });

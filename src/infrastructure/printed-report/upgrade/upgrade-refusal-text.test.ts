@@ -13,6 +13,7 @@ import { createPathPort } from "../../node/path-port.ts";
 import {
   NOTHING_CHANGED,
   type UpgradeFailureOutcome,
+  mapVersionOneRefusalToHeading,
   upgradeFailureOutcomeOf,
   VERSION_ONE_PROJECT_MAY_HAVE_CHANGED,
 } from "./upgrade-refusal-text.ts";
@@ -269,6 +270,76 @@ describe("upgradeFailureOutcomeOf", () => {
       },
     },
     {
+      name: "version 1's selection cannot be moved onto this version's checks for two reasons",
+      failure: {
+        kind: "oracle-failed",
+        failure: {
+          kind: "version-one-settings-refused",
+          refusals: [
+            { kind: "clause-without-check", clause: "CD-13#layering" },
+            { kind: "clause-without-check", clause: "CD-14#naming" },
+          ],
+        },
+        unrestored: [],
+        removedByVersionOne: [],
+      },
+      outcome: {
+        code: 1,
+        text: expect.stringMatching(
+          /^upgrade refused:\n[^\n]+\nCD-13#layering [^\n]+\nCD-14#naming [^\n]+\n[^\n]+\n$/u,
+        ),
+      },
+    },
+    {
+      name: "two check names each come from more than one of version 1's selected clauses",
+      failure: {
+        kind: "oracle-failed",
+        failure: {
+          kind: "version-one-names-refused",
+          refusals: [
+            { kind: "check-on-several-clauses", check: "loop-keyword#loops", mechanism: "walker" },
+            { kind: "check-on-several-clauses", check: "rebinding#loops", mechanism: "eslint" },
+          ],
+        },
+        unrestored: [],
+        removedByVersionOne: [],
+      },
+      outcome: {
+        code: 1,
+        text: expect.stringMatching(
+          /^upgrade refused:\n[^\n]+\nloop-keyword#loops [^\n]+ walker\nrebinding#loops [^\n]+ eslint\n[^\n]+\n$/u,
+        ),
+      },
+    },
+    {
+      name: "version 1's proof run stops on the engine pass's own failure",
+      failure: {
+        kind: "version-one-run-failed",
+        failure: {
+          kind: "pass-failed",
+          failure: {
+            kind: "version-one-names-refused",
+            refusals: [
+              {
+                kind: "check-on-several-clauses",
+                check: "loop-keyword#loops",
+                mechanism: "walker",
+              },
+              { kind: "check-on-several-clauses", check: "rebinding#loops", mechanism: "eslint" },
+            ],
+          },
+        },
+        unrestored: [],
+        removedByVersionOne: [],
+      },
+      outcome: {
+        code: 1,
+        text: expect.stringMatching(
+          /^upgrade refused:\n[^\n]+\nloop-keyword#loops [^\n]+ walker\nrebinding#loops [^\n]+ eslint\n[^\n]+\n$/u,
+        ),
+      },
+    },
+    {
       name: "the measured run before removing carried records leaves something unmeasured",
       failure: {
         kind: "record-command-failed",
@@ -374,6 +445,51 @@ describe("upgradeFailureOutcomeOf", () => {
         /^upgrade refused:\n[^\n]*\bCD-1#claimed-type, CD-2#claimed-members\b[^\n]*\bdisciplines\.json\b[^\n]*\n[^\n]+\n$/u,
       ),
     });
+  });
+
+  it("names each clause of version 1 that maps to no check on its own line", () => {
+    const repoRoot = createAbsoluteRoot(REPO_ROOT);
+    assert(repoRoot.outcome === "ok");
+    const clauses = everyOk({
+      entries: ["CD-1#claimed-type", "CD-2#claimed-members"] as const,
+      resolve: createClauseAddress,
+    });
+    assert(clauses.outcome === "ok");
+    const [claimedType, claimedMembers] = clauses.value;
+
+    const upgradeFailureOutcome = upgradeFailureOutcomeOf({
+      failure: {
+        kind: "oracle-failed",
+        failure: {
+          kind: "version-one-names-refused",
+          refusals: [
+            { kind: "clause-without-check", clause: claimedType },
+            { kind: "clause-without-check", clause: claimedMembers },
+          ],
+        },
+        unrestored: [],
+        removedByVersionOne: [],
+      },
+      placement: { repoRoot: repoRoot.value, path: POSIX },
+    });
+
+    expect(upgradeFailureOutcome).toEqual({
+      code: 1,
+      text: expect.stringMatching(
+        /^upgrade refused:\n[^\n]+\nCD-1#claimed-type [^\n]+\nCD-2#claimed-members [^\n]+\n[^\n]+\n$/u,
+      ),
+    });
+  });
+
+  it("heads a names refusal apart from a settings refusal", () => {
+    const settings = { kind: "version-one-settings-refused" } as const;
+    const names = { kind: "version-one-names-refused" } as const;
+
+    const settingsHeading = mapVersionOneRefusalToHeading(settings);
+    const namesHeading = mapVersionOneRefusalToHeading(names);
+    const headings = new Set([settingsHeading, namesHeading]);
+
+    expect(headings.size).toBe(2);
   });
 
   it("says what to do when a carve-out is held twice", () => {

@@ -105,12 +105,12 @@ describe("createProofRuns", () => {
     expect(before).toEqual({ outcome: "ok", value: BEFORE });
   });
 
-  it("carries a version 1 load failure as it was", async () => {
+  it("carries a version 1 failure as it was", async () => {
     const failure: LoadFailure = { kind: "selection-absent", repo: "/repo" };
     const runs = createProofRuns({
       versionOne: vi
         .fn<ProofRunSources["versionOne"]>()
-        .mockResolvedValue({ outcome: "failed", error: failure }),
+        .mockResolvedValue({ outcome: "failed", error: { kind: "load-failed", failure } }),
       versionTwo: vi.fn<ProofRunSources["versionTwo"]>(),
       pointers: POINTERS,
     });

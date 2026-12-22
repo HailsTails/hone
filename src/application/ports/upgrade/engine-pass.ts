@@ -10,7 +10,14 @@ export type EngineFindings = {
 
 export type EnginePassFailure = Extract<
   OracleFailure,
-  { readonly kind: "version-one-run-failed" | "version-one-unloaded" | "projection-not-current" }
+  {
+    readonly kind:
+      | "version-one-run-failed"
+      | "version-one-settings-refused"
+      | "version-one-names-refused"
+      | "version-one-unloaded"
+      | "projection-not-current";
+  }
 >;
 
 export type EnginePass = {

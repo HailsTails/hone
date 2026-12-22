@@ -4,6 +4,10 @@ import type {
   CarveOutAnswer,
   LocationAnswer,
 } from "../../../domain/records/upgrade/records-mapping.ts";
+import type {
+  ClauseNameRefusals,
+  UpgradeRefusals,
+} from "../../../domain/records/upgrade/upgrade-refusal.ts";
 import type { LoadFailure } from "../../../domain/report/load-failure.ts";
 import type { RepoPath } from "../../../domain/repository/repo-path-types.ts";
 import type { Result } from "../../../domain/result.ts";
@@ -38,6 +42,8 @@ export type RecordAnswered = CarveOutAnswered | LocationAnswered;
 
 export type OracleFailure =
   | { readonly kind: "version-one-run-failed"; readonly detail: string }
+  | { readonly kind: "version-one-settings-refused"; readonly refusals: UpgradeRefusals }
+  | { readonly kind: "version-one-names-refused"; readonly refusals: ClauseNameRefusals }
   | { readonly kind: "version-one-unloaded"; readonly failure: LoadFailure | SymptomUnheld }
   | {
       readonly kind: "projection-not-current";

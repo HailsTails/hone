@@ -18,6 +18,7 @@ import {
 import type { ProjectionRequest } from "../../ports/engine/runner-module.ts";
 import type { LoadFailureDetail } from "../../ports/report/load-failure-detail.ts";
 import type { EnginePass, EnginePassFailure } from "../../ports/upgrade/engine-pass.ts";
+import type { VersionOneProofFailure } from "../../ports/upgrade/proof-runs.ts";
 import type { CheckedVersionOneProjection } from "../../ports/upgrade/version-one-measurement.ts";
 import type {
   ClauseRuleId,
@@ -168,7 +169,7 @@ type ProjectionImports = {
 
 export type UpgradeBefore = {
   readonly enginePass: EnginePass;
-  readonly report: () => Promise<Result<CheckReport, LoadFailure>>;
+  readonly report: () => Promise<Result<CheckReport, VersionOneProofFailure>>;
   readonly prepareProjections: (
     records: readonly ExceptionRecord[],
   ) => Promise<Result<readonly ProjectionWrite[], LoadFailure>>;
@@ -208,14 +209,18 @@ const createBeforeEnginePass = ({ request, readReady }: ReadBefore): EnginePass 
 const createProofReport = async ({
   request,
   readReady,
-}: ReadBefore): Promise<Result<CheckReport, LoadFailure>> => {
+}: ReadBefore): Promise<Result<CheckReport, VersionOneProofFailure>> => {
   const ready = readReady();
-  if (ready.outcome === "failed") return ready;
+  if (ready.outcome === "failed") {
+    return { outcome: "failed", error: { kind: "load-failed", failure: ready.error } };
+  }
   const pass = createNamedPass({ ...request, ready: ready.value });
   const { check } = request;
   const reach = createFoundTreeCheckReach(request);
   const entries = reach.exceptions.read();
-  if (entries.outcome === "failed") return entries;
+  if (entries.outcome === "failed") {
+    return { outcome: "failed", error: { kind: "load-failed", failure: entries.error } };
+  }
   const selection = ready.value.selected;
   const exceptionBaseline = createExceptionBaseline({
     reach: { ...reach, repoRoot: check.repoRoot },
@@ -235,7 +240,6 @@ const createProofReport = async ({
     exceptions,
     touched,
     pass,
-    mapLoadFailureToDetail: request.mapLoadFailureToDetail,
     assessment: partialAssessmentsOf({ assessment: check.assessment, records }),
     unmeasured: unmeasuredOf({ touched, records, exceptionBaseline }),
   });

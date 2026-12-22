@@ -24,6 +24,7 @@ import type { UpgradeFailure } from "../../../application/ports/upgrade/upgrade-
 import type { TeamDefinitionKind } from "../../../application/ports/upgrade/version-one-team-layout.ts";
 import { mapCheckNamesToAddressText } from "../../../domain/language-layer/check-address-text.ts";
 import type { InvalidRecord } from "../../../domain/records/discipline-exceptions/exception-record.ts";
+import type { ClauseNameRefusal } from "../../../domain/records/upgrade/upgrade-refusal.ts";
 import type { AbsolutePath } from "../../../domain/repository/absolute-path-types.ts";
 import type { RepoPath } from "../../../domain/repository/repo-path-types.ts";
 import type { ClauseAddress } from "../../../domain/rule-set/clause-address-types.ts";
@@ -50,6 +51,8 @@ export const NOTHING_CHANGED = "Nothing was changed.";
 const FIX_EACH_LOAD_FAILURE = "Fix what each load failure below names, then run the upgrade again.";
 
 const FIX_WHAT_IT_NAMES = "Fix what it names, then run the upgrade again.";
+
+const FIX_EACH_LINE_BELOW = "Fix what each line below names, then run the upgrade again.";
 
 const PROJECT_COMMAND = "hone project";
 
@@ -106,6 +109,42 @@ const folderTextOf = (request: { readonly folder: string }): string =>
 const folderOf = (request: { readonly file: RepoPath }): string =>
   request.file.slice(0, Math.max(request.file.lastIndexOf("/"), 0));
 
+const mapClauseNameRefusalToLine = (request: { readonly refusal: ClauseNameRefusal }): string => {
+  const { refusal } = request;
+  switch (refusal.kind) {
+    case "clause-without-check":
+      return `${clauseAddressText({ address: refusal.clause })} maps to no check`;
+    case "check-on-several-clauses":
+      return `${refusal.check} maps to more than one selected clause on ${refusal.mechanism}`;
+  }
+};
+
+export const mapVersionOneRefusalToHeading = (request: {
+  readonly kind: "version-one-settings-refused" | "version-one-names-refused";
+}): string => {
+  switch (request.kind) {
+    case "version-one-settings-refused":
+      return `version 1's own run could not be made, because its selection cannot be moved onto this version's checks. ${FIX_EACH_LINE_BELOW}`;
+    case "version-one-names-refused":
+      return `version 1's own run could not be made, because its clauses do not each map to one check of this version. ${FIX_EACH_LINE_BELOW}`;
+  }
+};
+
+const mapVersionOneRefusalsToLines = (request: {
+  readonly failure: Extract<
+    OracleFailure,
+    { readonly kind: "version-one-settings-refused" | "version-one-names-refused" }
+  >;
+}): readonly string[] => {
+  const { failure } = request;
+  switch (failure.kind) {
+    case "version-one-settings-refused":
+      return failure.refusals.map((refusal) => mapMappingRefusalToLine({ refusal }));
+    case "version-one-names-refused":
+      return failure.refusals.map((refusal) => mapClauseNameRefusalToLine({ refusal }));
+  }
+};
+
 const mapOracleFailureToLines = (request: {
   readonly failure: OracleFailure;
 }): readonly string[] => {
@@ -113,6 +152,9 @@ const mapOracleFailureToLines = (request: {
   switch (failure.kind) {
     case "version-one-run-failed":
       return [`version 1's own run could not be made (${failure.detail}). ${FIX_WHAT_IT_NAMES}`];
+    case "version-one-settings-refused":
+    case "version-one-names-refused":
+      return [mapVersionOneRefusalToHeading(failure), ...mapVersionOneRefusalsToLines({ failure })];
     case "version-one-unloaded":
       return [
         `version 1's own run could not be made. ${FIX_EACH_LOAD_FAILURE}`,
@@ -423,6 +465,8 @@ const mapProofRunFailureToLines = (request: {
         `${run} failed. ${action.lines}`,
         ...mapRunLoadFailureToLines({ failure: failure.failure, upgradeCommand: undefined }),
       ];
+    case "pass-failed":
+      return mapOracleFailureToLines({ failure: failure.failure });
   }
 };
 
