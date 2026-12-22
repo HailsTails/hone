@@ -353,7 +353,6 @@ const createTeamCastSelected = (request: {
   const teamSelected: RunReportRequest["selection"]["selected"][number] = {
     ...request.castSelection,
     address: { ruleSet: request.acme, check: "claimed-type#cast-expressions" },
-    check: teamCastCheck,
     binding: {
       ...request.castSelection.binding,
       ruleSet: request.acme,
@@ -382,7 +381,6 @@ const createDebtRecord = (request: {
 const createCastSelection = (request: { readonly edition: Edition }) =>
   ({
     address: { ruleSet: TOOL_RULE_SET, check: "claimed-type#cast-expressions" },
-    check: CAST_CHECK,
     exceptions: "allowed",
     binding: {
       address: "claimed-type#cast-expressions",
@@ -803,7 +801,6 @@ describe("createNamedRunReport, findings and records", () => {
     };
     const selected: RunReportRequest["selection"]["selected"][number] = {
       ...cast,
-      check: teamCheck,
       address: { ruleSet: acme, check: CAST_HIT.check },
       binding: { ...cast.binding, ruleSet: acme, engine: "walker" },
     };
@@ -862,7 +859,6 @@ describe("createNamedRunReport, findings and records", () => {
         selected: [
           {
             address: { ruleSet: TOOL_RULE_SET, check: "date-used-directly#clock-sources" },
-            check: CLOCK_CHECK,
             exceptions: "allowed",
             binding: {
               address: "date-used-directly#clock-sources",
@@ -2026,21 +2022,19 @@ describe("createNamedRunReport, the selection and the settings", () => {
         notAdopted: [
           {
             address: { ruleSet: TOOL_RULE_SET, check: "date-used-directly#clock-sources" },
-            check: CLOCK_CHECK,
             choice: { state: "not-adopted" },
           },
         ],
         notRun: [
           {
             address: { ruleSet: TOOL_RULE_SET, check: "branch-in-a-test#test-body" },
-            check: TEST_BODY_CHECK,
             choice: { state: "not-run" },
           },
         ],
       },
       excluded: [distFolder],
       notes: [{ kind: "declared-not-read", key: "layers" }],
-      available: [{ ...CAST_CHECK, name: "syntax" }],
+      available: [{ name: "syntax", symptom: CLAIMED_TYPE_ADDRESS }],
     });
 
     expect(report).toEqual({
@@ -2357,6 +2351,11 @@ it("lists each check whose override the run's own forfeiture replaced, with the 
           ...createCastSelection({ edition: firstEdition.value }),
           replaced: { forfeiture: "no-new-findings", by: "this-run" },
         },
+        {
+          ...createCastSelection({ edition: firstEdition.value }),
+          address: { ruleSet: TOOL_RULE_SET, check: "date-used-directly#clock-sources" },
+          replaced: { forfeiture: "no-new-findings", by: "this-run" },
+        },
       ],
     },
   };
@@ -2369,6 +2368,15 @@ it("lists each check whose override the run's own forfeiture replaced, with the 
     forfeitures: [
       {
         check: { name: "cast-expressions", symptom: CLAIMED_TYPE_ADDRESS },
+        forfeiture: "no-new-findings",
+        standing: "replaced",
+        by: "this-run",
+      },
+      {
+        check: {
+          name: "clock-sources",
+          symptom: { ruleSet: TOOL_RULE_SET, name: "date-used-directly" },
+        },
         forfeiture: "no-new-findings",
         standing: "replaced",
         by: "this-run",
@@ -2751,6 +2759,7 @@ describe("mapSettingsToReportSettings", () => {
     assert(dist.outcome === "ok");
     const generated = [{ files: ["src/generated"], outsideParty: "openapi" }];
     const notes = [{ kind: "declared-not-read", key: "layers" }] as const;
+    const available = [{ name: "clock-sources", symptom: CLOCK_CHECK.symptom }];
     const selection = {
       selected: [],
       notRun: [],
@@ -2766,7 +2775,7 @@ describe("mapSettingsToReportSettings", () => {
       target: undefined,
       conventions: { ...DEFAULT_CONVENTIONS, generated, fixtures: ["testdata"] },
       notes,
-      available: [CLOCK_CHECK],
+      available,
       selection,
     };
 
@@ -2778,7 +2787,7 @@ describe("mapSettingsToReportSettings", () => {
       fixtures: ["testdata"],
       generated,
       notes,
-      available: [CLOCK_CHECK],
+      available,
     });
   });
 });

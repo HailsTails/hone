@@ -296,14 +296,12 @@ it("plans no-new-findings against the target key's branch point when no option n
 describe("the run's forfeiture against the override each check carries", () => {
   const createOverriddenSettings = (request: {
     readonly edition: Edition;
-    readonly check: Check;
   }): NamedSettingsReading => ({
-    available: [request.check],
+    available: [],
     selection: {
       selected: [
         {
           address: { ruleSet: TOOL_RULE_SET, check: "claimed-type#cast-expressions" },
-          check: request.check,
           exceptions: "allowed",
           binding: {
             address: "claimed-type#cast-expressions",
@@ -362,14 +360,6 @@ describe("the run's forfeiture against the override each check carries", () => {
     assert(landingCommit.outcome === "ok");
     const edition = createEdition("1");
     assert(edition.outcome === "ok");
-    const check: Check = {
-      name: "cast-expressions",
-      symptom: { ruleSet: TOOL_RULE_SET, name: "claimed-type" },
-      page: "claimed-type/cast-expressions.md",
-      engines: [{ name: "eslint" }],
-      forms: [],
-      findingSpecifics: [],
-    };
     const touched = vi
       .fn<VersionTwoStages["touched"]>()
       .mockReturnValue({ measured: "yes", paths: new Set() });
@@ -381,7 +371,7 @@ describe("the run's forfeiture against the override each check carries", () => {
       }),
       settings: vi.fn<VersionTwoStages["settings"]>().mockReturnValue({
         outcome: "ok",
-        value: createOverriddenSettings({ edition: edition.value, check }),
+        value: createOverriddenSettings({ edition: edition.value }),
       }),
     };
 

@@ -2,13 +2,12 @@ import {
   type CheckLeftToReview,
   type CheckUnheld,
   listOtherChecksOfSymptoms,
-  mapCheckToBoundEngines,
+  readEngineOfCheck,
 } from "../language-layer/rule-content.ts";
 import type { RuleSetsInEffect } from "../language-layer/rule-sets-in-effect.ts";
-import type { Check } from "../language-layer/symptom-catalogue.ts";
+import type { Check, CheckAddress } from "../language-layer/symptom-catalogue.ts";
 import type { Result } from "../result.ts";
 import type { EngineId } from "../rule-set/identifier-types.ts";
-import { isEngineId } from "../rule-set/identifiers.ts";
 import { createRuleSetFacts, RULE_SET_SEPARATOR } from "../rule-set/rule-set-facts.ts";
 import type { OverrideForfeiture } from "./assessment.ts";
 import type { ConventionKey } from "./conventions.ts";
@@ -33,13 +32,12 @@ export type ClauseChoice =
 
 export type ChosenCheck = {
   readonly address: ListedAddress;
-  readonly check: Check;
   readonly choice: ClauseChoice;
 };
 
 export type NamedCheckChoices = {
   readonly checks: readonly ChosenCheck[];
-  readonly available: readonly Check[];
+  readonly available: readonly CheckAddress[];
 };
 
 type CheckSettingsListings = readonly ["unlisted", "not-run", "not-adopted"];
@@ -96,7 +94,6 @@ export type CheckChoiceRefusal =
     };
 
 type ResolvedCheck = {
-  readonly check: Check;
   readonly listed: ListedCheck;
   readonly choice: ClauseChoice;
 };
@@ -125,47 +122,41 @@ const mapListedAddressToCheck = (
       };
 };
 
-const mapListedCheckToChoice = (request: {
-  readonly listed: ListedCheck;
-  readonly check: Check;
-}): Result<ClauseChoice, CheckChoiceRefusal> => {
-  const state = request.listed.state;
+const mapListedCheckToChoice = (
+  request: ContentRequest & { readonly listed: ListedCheck },
+): Result<ClauseChoice, CheckChoiceRefusal> => {
+  const { state, address } = request.listed;
+  const check = mapListedAddressToCheck({ content: request.content, address });
+  if (check.outcome === "failed") {
+    return check;
+  }
   if (state.state !== "run") {
     return { outcome: "ok", value: { state: state.state } };
   }
-  const [engine] = isEngineId(state.engine)
-    ? mapCheckToBoundEngines({ check: request.check, engine: state.engine })
-    : [];
-  return engine === undefined
+  const engine = readEngineOfCheck({ check: check.value, engine: state.engine });
+  return engine.outcome === "failed"
     ? {
         outcome: "failed",
         error: {
           kind: "engine-not-allowed",
-          address: listedAddressText({ address: request.listed.address }),
+          address: listedAddressText({ address }),
           engine: state.engine,
-          engines: request.check.engines.map((candidate) => candidate.name),
+          engines: engine.error.engines,
         },
       }
-    : { outcome: "ok", value: { state: "run", mechanism: engine.name, settings: undefined } };
+    : { outcome: "ok", value: { state: "run", mechanism: engine.value, settings: undefined } };
 };
 
-const resolvedCheckOf = (
+const mapListedCheckToResolvedCheck = (
   request: ContentRequest & { readonly listed: ListedCheck },
 ): Result<ResolvedCheck, CheckChoiceRefusal> => {
-  const found = mapListedAddressToCheck({ ...request, address: request.listed.address });
-  if (found.outcome === "failed") {
-    return found;
-  }
-  const choice = mapListedCheckToChoice({ listed: request.listed, check: found.value });
+  const choice = mapListedCheckToChoice(request);
   return choice.outcome === "failed"
     ? choice
-    : {
-        outcome: "ok",
-        value: { check: found.value, listed: request.listed, choice: choice.value },
-      };
+    : { outcome: "ok", value: { listed: request.listed, choice: choice.value } };
 };
 
-const duplicateRefusalOf = (request: {
+const findDuplicateRefusal = (request: {
   readonly key: DuplicateKey;
   readonly addresses: readonly ListedAddress[];
 }): CheckChoiceRefusal | undefined => {
@@ -199,19 +190,19 @@ type ChoicesRequest = ContentRequest & {
   readonly forfeitureOverrides: readonly GivenForfeitureOverride[];
 };
 
-const resolvedChecksOf = (
+const mapListedChecksToResolvedChecks = (
   request: ChoicesRequest,
 ): Result<readonly ResolvedCheck[], CheckChoiceRefusal> => {
   const duplicate =
-    duplicateRefusalOf({
+    findDuplicateRefusal({
       key: "checks",
       addresses: request.checks.map((listed) => listed.address),
     }) ??
-    duplicateRefusalOf({
+    findDuplicateRefusal({
       key: "checkSettings",
       addresses: request.checkSettings.map((given) => given.address),
     }) ??
-    duplicateRefusalOf({
+    findDuplicateRefusal({
       key: "forfeitureOverrides",
       addresses: request.forfeitureOverrides.map((given) => given.address),
     });
@@ -220,7 +211,7 @@ const resolvedChecksOf = (
   }
   return everyOk({
     entries: request.checks,
-    resolve: (listed) => resolvedCheckOf({ ...request, listed }),
+    resolve: (listed) => mapListedCheckToResolvedCheck({ ...request, listed }),
   });
 };
 
@@ -253,12 +244,12 @@ const findRunningGiven = <Given extends { readonly address: ListedAddress }>(
       });
 };
 
-const namedChoiceOf = (request: {
+const mapResolvedCheckToChosenCheck = (request: {
   readonly resolved: ResolvedCheck;
   readonly given: readonly GivenCheckSettings[];
   readonly overrides: readonly GivenForfeitureOverride[];
 }): ChosenCheck => {
-  const { listed, check, choice } = request.resolved;
+  const { listed, choice } = request.resolved;
   const settings = request.given.find(
     (given) => sameListedAddress({ left: given.address, right: listed.address }) === "same",
   );
@@ -267,7 +258,6 @@ const namedChoiceOf = (request: {
   );
   return {
     address: listed.address,
-    check,
     choice:
       choice.state === "run"
         ? {
@@ -282,7 +272,7 @@ const namedChoiceOf = (request: {
 export const createNamedCheckChoices = (
   request: ChoicesRequest,
 ): Result<NamedCheckChoices, CheckChoiceRefusal> => {
-  const resolved = resolvedChecksOf(request);
+  const resolved = mapListedChecksToResolvedChecks(request);
   if (resolved.outcome === "failed") return resolved;
   const given = everyOk({
     entries: request.checkSettings,
@@ -311,11 +301,15 @@ export const createNamedCheckChoices = (
         outcome: "ok",
         value: {
           checks: resolved.value.map((each) =>
-            namedChoiceOf({ resolved: each, given: given.value, overrides: overrides.value }),
+            mapResolvedCheckToChosenCheck({
+              resolved: each,
+              given: given.value,
+              overrides: overrides.value,
+            }),
           ),
           available: listOtherChecksOfSymptoms({
             content: request.content,
-            checks: resolved.value.map(({ check }) => check),
+            checks: resolved.value.map(({ listed }) => mapListedAddressToCheckAddress(listed)),
           }),
         },
       };

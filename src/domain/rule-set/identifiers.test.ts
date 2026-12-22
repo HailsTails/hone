@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { isClauseId, isDisciplineId, isEngineId, isRuleSetName } from "./identifiers.ts";
+import { isClauseId, isDisciplineId, isRuleSetName } from "./identifiers.ts";
 
 describe("isRuleSetName", () => {
   it.each(["team", "team-a", "a1"])("accepts %j", (text) => {
@@ -39,20 +39,6 @@ describe("isClauseId", () => {
 
   it.each(["", "Class", "2fast", "class syntax", "class_syntax"])("refuses %j", (text) => {
     const refused = isClauseId(text);
-
-    expect(refused).toBe(false);
-  });
-});
-
-describe("isEngineId", () => {
-  it.each(["walker", "eslint", "oxlint"])("accepts %j", (text) => {
-    const accepted = isEngineId(text);
-
-    expect(accepted).toBe(true);
-  });
-
-  it.each(["", "biome", "ESLint", "typescript-eslint"])("refuses %j", (text) => {
-    const refused = isEngineId(text);
 
     expect(refused).toBe(false);
   });

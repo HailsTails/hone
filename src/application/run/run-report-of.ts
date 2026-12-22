@@ -4,10 +4,9 @@ import type {
   HeldCheck,
   RuleContent,
 } from "../../domain/language-layer/rule-content.ts";
-import {
-  type Check,
-  mapCheckToAddress,
-  type SymptomAddress,
+import type {
+  CheckAddress,
+  SymptomAddress,
 } from "../../domain/language-layer/symptom-catalogue.ts";
 import type { Answering, FindingAssessment } from "../../domain/records/answering/answering.ts";
 import type { DebtComparisonEvidence } from "../../domain/records/answering/debt-comparison.ts";
@@ -39,6 +38,7 @@ import {
 import { ownedNameText } from "../../domain/rule-set/rule-set-identity.ts";
 import type { CheckBinding } from "../../domain/runner/check-binding.ts";
 import type { GeneratedFiles } from "../../domain/settings/conventions.ts";
+import { mapListedAddressToCheckAddress } from "../../domain/settings/listed-address.ts";
 import type { SettingsNote } from "../../domain/settings/settings-note.ts";
 import type { NamedEngineRun } from "../ports/engine/engine-run.ts";
 import {
@@ -65,7 +65,7 @@ type ReportInputs = {
   readonly unmatchedExcludes: readonly RepoPath[];
   readonly unmatchedFixtures: readonly string[];
   readonly nestedRepositories: readonly RepoPath[];
-  readonly available: readonly Check[];
+  readonly available: readonly CheckAddress[];
 };
 
 const mapFindingsToSymptoms = (request: {
@@ -134,7 +134,7 @@ const createRunReport = (
     findings: answering.findings,
     answered: answering.answered,
     held: answering.held,
-    available: request.available.map((check) => mapCheckToAddress({ check })),
+    available: request.available,
     stale: [
       ...answering.stale.map((record): StaleEntry => ({ kind: "record", record })),
       ...request.unmatchedExcludes.map((exclude): StaleEntry => ({ kind: "exclude", exclude })),
@@ -189,7 +189,7 @@ const createCheckForfeitures = (request: {
   const standing = mapTouchedSetToOverrideStanding(request);
   return request.selected.flatMap((selected): readonly CheckForfeiture[] => {
     const { forfeiture, replaced } = selected;
-    const check = mapCheckToAddress(selected);
+    const check = mapListedAddressToCheckAddress(selected);
     if (replaced !== undefined) {
       return [{ check, forfeiture: replaced.forfeiture, standing: "replaced", by: replaced.by }];
     }
@@ -277,12 +277,12 @@ export const createNamedRunReport = (request: RunReportRequest): RunReport => {
   const { records, runs, selection } = request;
   const selected = selection.selected.map(({ binding }) => binding);
   const status = {
-    "not-adopted": selection.notAdopted.map(({ check }) => mapCheckToAddress({ check })),
-    "not-run": selection.notRun.map(({ check }) => mapCheckToAddress({ check })),
+    "not-adopted": selection.notAdopted.map(mapListedAddressToCheckAddress),
+    "not-run": selection.notRun.map(mapListedAddressToCheckAddress),
     editions: selection.selected
       .filter(({ editions }) => editions.declared.length > 1)
-      .map(({ check, binding, editions }) => ({
-        check: mapCheckToAddress({ check }),
+      .map(({ address, binding, editions }) => ({
+        check: mapListedAddressToCheckAddress({ address }),
         engine: { name: binding.engine },
         edition: binding.edition,
         latest: editions.latest,

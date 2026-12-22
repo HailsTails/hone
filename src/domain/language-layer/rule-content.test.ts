@@ -13,6 +13,7 @@ import {
   mapCheckToBoundEngines,
   mapCheckToEngineBinding,
   mapSymptomToPoints,
+  readEngineOfCheck,
 } from "./rule-content.ts";
 import type {
   Case,
@@ -838,6 +839,30 @@ describe("mapCheckToBoundEngines", () => {
   });
 });
 
+describe("readEngineOfCheck", () => {
+  it("gives the engine of that name the check runs on", () => {
+    const check = { engines: [{ name: "walker" }, { name: "eslint" }] } as const;
+
+    const engine = readEngineOfCheck({ check, engine: "eslint" });
+
+    expect(engine).toEqual({ outcome: "ok", value: "eslint" });
+  });
+
+  it.each(["oxlint", "biome"])(
+    "lists the engines the check runs on when %s isn't one of them",
+    (name) => {
+      const check = { engines: [{ name: "walker" }, { name: "eslint" }] } as const;
+
+      const engine = readEngineOfCheck({ check, engine: name });
+
+      expect(engine).toEqual({
+        outcome: "failed",
+        error: { kind: "engine-not-of-check", engines: ["walker", "eslint"] },
+      });
+    },
+  );
+});
+
 describe("mapCheckToEngineBinding", () => {
   it.each([
     { engine: "eslint", binding: "bound" },
@@ -1210,8 +1235,17 @@ describe("listOtherChecksOfSymptoms", () => {
       ],
     });
 
-    const others = listOtherChecksOfSymptoms({ content, checks: [acmeLayering, HONE_LOOPS] });
+    const others = listOtherChecksOfSymptoms({
+      content,
+      checks: [
+        { name: "layering", symptom: { ruleSet: acme, name: "rebinding" } },
+        { name: "loops", symptom: { ruleSet: TOOL_RULE_SET, name: "loop-keyword" } },
+      ],
+    });
 
-    expect(others).toEqual([testBody, acmeReassignment]);
+    expect(others).toEqual([
+      { name: "test-body", symptom: { ruleSet: TOOL_RULE_SET, name: "loop-keyword" } },
+      { name: "reassignment", symptom: { ruleSet: acme, name: "rebinding" } },
+    ]);
   });
 });

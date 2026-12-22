@@ -203,7 +203,6 @@ const createLoopSettings = (request: {
     selected: [
       {
         address: { ruleSet: TOOL_RULE_SET, check: LOOP_ADDRESS },
-        check: LOOP_CHECK,
         exceptions: "allowed",
         binding: {
           address: LOOP_ADDRESS,

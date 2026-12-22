@@ -431,7 +431,6 @@ const createRenameSettings = (edition: Edition): NamedSettingsReading => ({
     selected: [
       {
         address: { ruleSet: TOOL_RULE_SET, check: CAST_ADDRESS },
-        check: CAST_CHECK,
         exceptions: "allowed",
         binding: { ...CAST_WALKER_BINDING, edition },
         editions: { declared: [edition], default: edition, latest: edition },
