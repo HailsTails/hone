@@ -1,0 +1,60 @@
+{
+  "flag": [
+    {
+      "name": "zod enum argument restating a union",
+      "fileName": "standing.ts",
+      "source": "declare const z: { enum: (values: readonly string[]) => unknown };\nexport type Standing = \"accepted\" | \"proposed\";\nexport const standingSchema = z.enum([\"accepted\", \"proposed\"]);\n",
+      "expectedLines": [3]
+    },
+    {
+      "name": "top-level list in another order",
+      "fileName": "sides.ts",
+      "source": "export type Side = \"left\" | \"right\";\nexport const SIDES = [\"right\", \"left\"];\n",
+      "expectedLines": [2]
+    },
+    {
+      "name": "top-level list under as const and satisfies",
+      "fileName": "wrapped.ts",
+      "source": "export type Side = \"left\" | \"right\";\nexport const SIDES = ([\"left\", \"right\"] as const) satisfies readonly Side[];\n",
+      "expectedLines": [2]
+    }
+  ],
+  "allow": [
+    {
+      "name": "union read from the list",
+      "fileName": "derived.ts",
+      "source": "export const SIDES = [\"left\", \"right\"] as const;\nexport type Side = (typeof SIDES)[number];\n",
+      "expectedLines": []
+    },
+    {
+      "name": "list passed as a value",
+      "fileName": "argument.ts",
+      "source": "export type Side = \"left\" | \"right\";\ndeclare const draw: (sides: readonly string[]) => void;\ndraw([\"left\", \"right\"]);\n",
+      "expectedLines": []
+    },
+    {
+      "name": "list inside a function",
+      "fileName": "local.ts",
+      "source": "export type Side = \"left\" | \"right\";\nexport const sidesOf = (): readonly string[] => {\n  const sides = [\"left\", \"right\"];\n  return sides;\n};\n",
+      "expectedLines": []
+    },
+    {
+      "name": "list holding some of the members",
+      "fileName": "some.ts",
+      "source": "export type Side = \"left\" | \"right\" | \"top\";\nexport const SIDES = [\"left\", \"right\"];\n",
+      "expectedLines": []
+    },
+    {
+      "name": "list repeating a member",
+      "fileName": "repeated.ts",
+      "source": "export type Side = \"left\" | \"right\";\nexport const SIDES = [\"left\", \"right\", \"left\"];\n",
+      "expectedLines": []
+    },
+    {
+      "name": "union with a member of another kind",
+      "fileName": "mixed.ts",
+      "source": "export type Side = \"left\" | \"right\" | 0;\nexport const SIDES = [\"left\", \"right\"];\n",
+      "expectedLines": []
+    }
+  ]
+}

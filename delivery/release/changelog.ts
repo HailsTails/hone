@@ -4,14 +4,9 @@ import { channelOf, type ReleaseChannel, versionOf } from "./release-version.ts"
 
 export const CHANGELOG_FILE = "CHANGELOG.md";
 
-export type ChangeGroup = "Breaking changes" | "Features" | "Fixes" | "Other changes";
+const GROUPS_IN_ORDER = ["Breaking changes", "Features", "Fixes", "Other changes"] as const;
 
-const GROUPS_IN_ORDER: readonly ChangeGroup[] = [
-  "Breaking changes",
-  "Features",
-  "Fixes",
-  "Other changes",
-];
+export type ChangeGroup = (typeof GROUPS_IN_ORDER)[number];
 
 const GROUP_OF_TYPE: Readonly<Record<ChangeType, ChangeGroup>> = {
   feat: "Features",
@@ -170,9 +165,11 @@ const changeLinesOfSection = (request: {
   return folded.outcome === "failed" ? folded : { outcome: "ok", value: folded.value.found };
 };
 
-const isPreReleaseHeading = (request: { readonly line: string }): boolean => {
+const mapHeadingToChannel = (request: {
+  readonly line: string;
+}): ReleaseChannel | "not-a-release" => {
   const version = versionOf({ text: request.line.slice(SECTION_HEADING_PREFIX.length) });
-  return version.outcome === "ok" && channelOf({ version: version.value }) === "pre-release";
+  return version.outcome === "ok" ? channelOf({ version: version.value }) : "not-a-release";
 };
 
 const sectionsSinceLastStable = (request: {
@@ -180,7 +177,7 @@ const sectionsSinceLastStable = (request: {
 }): readonly SectionBounds[] => {
   const sections = sectionBoundsOf(request);
   const lastStable = sections.findIndex(
-    (bounds) => !isPreReleaseHeading({ line: request.lines[bounds.start] ?? "" }),
+    (bounds) => mapHeadingToChannel({ line: request.lines[bounds.start] ?? "" }) !== "pre-release",
   );
   return lastStable === -1 ? sections : sections.slice(0, lastStable);
 };

@@ -1,5 +1,5 @@
-import type { PairTimesList, SpeedMeasure } from "./speed-samples.ts";
-import { mapPairToRatio, mapValuesToMedian, SPEED_MEASURES } from "./speed-statistics.ts";
+import { type PairTimesList, SPEED_MEASURES, type SpeedMeasure } from "./speed-samples.ts";
+import { mapPairToRatio, mapValuesToMedian } from "./speed-statistics.ts";
 
 export type MeasureSpread = {
   readonly measure: SpeedMeasure;
