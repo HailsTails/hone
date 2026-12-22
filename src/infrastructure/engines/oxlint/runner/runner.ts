@@ -221,13 +221,17 @@ export const createOxlintRunner = (
 ): NamedChecksRunner & {
   readonly fileScope: RunnerFileScope;
   readonly projectedKinds: readonly ["inline-disable"];
-} => ({
-  fileScope: "typescript",
-  projectedKinds: ["inline-disable"],
-  run: (request) => createRun(ports)(request).then(mapFailureToFailures),
-  conform: (request) => createConform(ports)(request).then(mapFailureToFailures),
-  project: (request) => project(request).then(mapFailureToFailures),
-});
+} => {
+  const run = createRun(ports);
+  const conform = createConform(ports);
+  return {
+    fileScope: "typescript",
+    projectedKinds: ["inline-disable"],
+    run: (request) => run(request).then(mapFailureToFailures),
+    conform: (request) => conform(request).then(mapFailureToFailures),
+    project: (request) => project(request).then(mapFailureToFailures),
+  };
+};
 
 export const namedChecksRunner = createOxlintRunner({
   lint: runOxlint,

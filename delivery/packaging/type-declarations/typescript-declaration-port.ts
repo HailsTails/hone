@@ -620,7 +620,7 @@ export const createTypeScriptDeclarationPort = (options: {
     const parsePort = await options.load({ installRoot: request.sourceRoot });
     return parsePort.outcome === "failed"
       ? declarationsFailed({
-          detail: `load typescript: ${parsePort.error.map(({ kind }) => kind).join(", ")}`,
+          detail: parsePort.error.map(({ kind }) => `load typescript: ${kind}`).join("\n"),
         })
       : emittedBy({
           syntaxApi: parsePort.value.syntaxApi,

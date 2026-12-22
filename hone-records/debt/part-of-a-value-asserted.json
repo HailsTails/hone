@@ -18,11 +18,6 @@
     },
     {
       "answers": "part-of-a-value-asserted#test-body",
-      "file": "delivery/packaging/type-declarations/typescript-declaration-port.test.ts",
-      "findings": 14
-    },
-    {
-      "answers": "part-of-a-value-asserted#test-body",
       "file": "delivery/release/release-pull-request.test.ts",
       "findings": 15
     },
