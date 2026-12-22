@@ -1,7 +1,11 @@
 import { assert, describe, expect, it } from "vitest";
 
 import { defaultTypeScriptPeers, loadParsePort } from "../toolchain/typescript-toolchain.ts";
-import { MODULE_MOCK_RECEIVERS, mapNodeToModuleMock } from "./module-mock-call.ts";
+import {
+  MODULE_MOCK_RECEIVERS,
+  mapNodeToModuleMock,
+  mapNodeToModuleMockThroughAssertion,
+} from "./module-mock-call.ts";
 
 const loadedParse = await loadParsePort({
   peers: defaultTypeScriptPeers({
@@ -13,6 +17,30 @@ const loadedParse = await loadParsePort({
 describe("MODULE_MOCK_RECEIVERS", () => {
   it("lists the objects whose methods mock a module", () => {
     expect(MODULE_MOCK_RECEIVERS).toEqual(["vi", "jest"]);
+  });
+});
+
+describe("mapNodeToModuleMockThroughAssertion", () => {
+  it("reads a Jest module mock on an assertion-wrapped receiver", () => {
+    assert(loadedParse.outcome === "ok");
+    const { syntaxApi } = loadedParse.value;
+    const tree = syntaxApi.createSourceFile(
+      "input.test.ts",
+      "(jest as typeof jest).doMock('./store');",
+      syntaxApi.ScriptTarget.Latest,
+      true,
+    );
+    const [statement] = tree.statements;
+    assert.isDefined(statement);
+    assert(syntaxApi.isExpressionStatement(statement));
+
+    const mock = mapNodeToModuleMockThroughAssertion({
+      syntaxApi,
+      node: statement.expression,
+      receiver: "jest",
+    });
+
+    expect(mock).toBe(statement.expression);
   });
 });
 
@@ -73,7 +101,12 @@ describe("mapNodeToModuleMock", () => {
     assert(syntaxApi.isExpressionStatement(statement));
 
     const mock = mapNodeToModuleMock({ syntaxApi, node: statement.expression, receiver });
+    const throughAssertion = mapNodeToModuleMockThroughAssertion({
+      syntaxApi,
+      node: statement.expression,
+      receiver,
+    });
 
-    expect(mock).toBeUndefined();
+    expect([mock, throughAssertion]).toEqual([undefined, undefined]);
   });
 });

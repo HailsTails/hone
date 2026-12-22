@@ -283,11 +283,6 @@
     },
     {
       "answers": "value-outside-its-test#test-body",
-      "file": "src/infrastructure/engines/walker/answer-set-in-a-hook/hook-answer/hook-answers.test.ts",
-      "findings": 1
-    },
-    {
-      "answers": "value-outside-its-test#test-body",
       "file": "src/infrastructure/engines/walker/many-spellings-of-one-concept/test-call-aliases/test-call-aliases.test.ts",
       "findings": 1
     },

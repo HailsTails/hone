@@ -11,6 +11,7 @@ import {
   castShapeOf,
   castSnippetAt,
   mapAssertionToUnknownOperand,
+  mapNodeToExpressionWithoutAssertion,
 } from "./cast-shape.ts";
 
 const { default: SYNTAX_API } = await defaultTypeScriptModules.typescript();
@@ -68,6 +69,22 @@ describe("assertions", () => {
     const assertion = assertionOf({ node, syntaxApi: SYNTAX_API });
 
     expect(assertion).toBeUndefined();
+  });
+});
+
+describe("mapNodeToExpressionWithoutAssertion", () => {
+  it.each([
+    { source: "(candidate) as Profile;", expression: "candidate" },
+    { source: "<Profile>candidate;", expression: "candidate" },
+    { source: "(candidate as unknown as Profile)!;", expression: "candidate" },
+    { source: "read(candidate)!;", expression: "read(candidate)" },
+  ])("reads the operand of $source", ({ source, expression }) => {
+    const { tree, node } = located({ source });
+
+    const operand = mapNodeToExpressionWithoutAssertion({ node, syntaxApi: SYNTAX_API });
+    const read = operand.getText(tree);
+
+    expect(read).toBe(expression);
   });
 });
 

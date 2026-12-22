@@ -331,6 +331,40 @@ it.each([
       },
     ],
   },
+  {
+    edition: "3",
+    hits: [
+      {
+        check: ADDRESS,
+        anchor: { line: 1, column: 0 },
+        snippet:
+          "vi.fn(() => 1); jest.fn(() => 2); jest.fn().mockImplementation(() => 3); jest.sp…",
+      },
+      {
+        check: ADDRESS,
+        anchor: { line: 2, column: 0 },
+        snippet:
+          "jest.fn(() => 2); jest.fn().mockImplementation(() => 3); jest.spyOn(clock, 'now'…",
+      },
+      {
+        check: ADDRESS,
+        anchor: { line: 3, column: 0 },
+        snippet:
+          "jest.fn().mockImplementation(() => 3); jest.spyOn(clock, 'now').mockImplementati…",
+      },
+      {
+        check: ADDRESS,
+        anchor: { line: 4, column: 0 },
+        snippet:
+          "jest.spyOn(clock, 'now').mockImplementation(() => 4); jest.fn().mockReturnValue(…",
+      },
+      {
+        check: ADDRESS,
+        anchor: { line: 6, column: 0 },
+        snippet: "vi!.fn(() => 6);",
+      },
+    ],
+  },
 ] as const)(
   "uses edition $edition to decide which stub implementations are findings",
   ({ edition, hits }) => {
@@ -344,7 +378,8 @@ it.each([
 jest.fn(() => 2);
 jest.fn().mockImplementation(() => 3);
 jest.spyOn(clock, 'now').mockImplementation(() => 4);
-jest.fn().mockReturnValue(5);`;
+jest.fn().mockReturnValue(5);
+vi!.fn(() => 6);`;
     const prepared = check.createCheck({
       bindings: [{ ...CLAUSE, edition: selectedEdition.value }],
       repository: {

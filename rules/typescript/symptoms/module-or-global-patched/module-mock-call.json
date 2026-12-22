@@ -1,4 +1,4 @@
 {
-  "misses": "All editions miss aliased receivers, computed module mock calls, vi.doMock and vitest.mock. Editions 1 and 2 miss Jest module mocks. Edition 1 leaves global patches to review. Editions 2 and 3 miss indirect writes and global vi.spyOn and jest.spyOn calls.",
+  "misses": "All editions miss aliased receivers, computed module mock calls, vi.doMock and vitest.mock. Editions 1 and 2 miss Jest module mocks. Edition 1 leaves global patches to review. Editions 2 and later miss indirect writes and global vi.spyOn and jest.spyOn calls. Editions 1 to 3 do not unwrap assertions. Edition 4 reads through chained assertions at the target, receiver or callee position.",
   "settingsTracedTo": "test files are what `testFiles` declares: the adopter's convention."
 }

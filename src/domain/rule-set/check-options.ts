@@ -1,7 +1,7 @@
 import type { CheckAddressText } from "../language-layer/check-address-text.ts";
 import type { RuleSetIdentity, TeamRuleSet, ToolRuleSet } from "./clause-address-types.ts";
 import { mapEditionToReach } from "./edition-reach.ts";
-import type { Edition } from "./edition-types.ts";
+import type { Edition, WrittenEdition } from "./edition-types.ts";
 import { createRuleSetFacts } from "./rule-set-facts.ts";
 
 type NamingPatterns = {
@@ -48,9 +48,25 @@ export const nonNullAssertionMessage: Readonly<Record<RejectedAssertion, string>
     "A definite assignment assertion claims an assignment the compiler cannot see; initialise the binding instead.",
 };
 
+export type AssertionOperandCheck = "module-mock-call" | "stub-implementation" | "hook-answer";
+
+export const ASSERTION_OPERAND_EDITIONS: Readonly<Record<AssertionOperandCheck, WrittenEdition>> = {
+  "module-mock-call": "4",
+  "stub-implementation": "3",
+  "hook-answer": "2",
+};
+
+const ASSERTION_OPERAND_CHECKS: Readonly<Partial<Record<CheckAddressText, AssertionOperandCheck>>> =
+  {
+    "module-or-global-patched#module-mock-call": "module-mock-call",
+    "double-with-a-body#stub-implementation": "stub-implementation",
+    "answer-set-in-a-hook#hook-answer": "hook-answer",
+  };
+
 export type HoneCheckOptions =
   | NamingOptions
   | StaticMembersOptions
+  | { readonly kind: "assertion-operands"; readonly check: AssertionOperandCheck }
   | {
       readonly kind: "parameter-count";
       readonly maximumSlots: number;
@@ -140,6 +156,16 @@ export const resolveCheckOptions = (request: {
     return { ruleSet: facts.ruleSet, checkOptions: { kind: "piece" } };
   }
   const { ruleSet } = facts;
+  const check = ASSERTION_OPERAND_CHECKS[request.address];
+  if (
+    check !== undefined &&
+    mapEditionToReach({
+      edition: request.edition,
+      introducedIn: ASSERTION_OPERAND_EDITIONS[check],
+    }) === "reached"
+  ) {
+    return { ruleSet, checkOptions: { kind: "assertion-operands", check } };
+  }
   if (request.address === "test-switched-off#skipped-tests") {
     const coverage =
       mapEditionToReach({ edition: request.edition, introducedIn: "2" }) === "reached"

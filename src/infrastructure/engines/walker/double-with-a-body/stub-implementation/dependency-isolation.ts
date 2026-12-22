@@ -1,6 +1,8 @@
+import { ASSERTION_OPERAND_EDITIONS } from "../../../../../domain/rule-set/check-options.ts";
 import { mapEditionToReach } from "../../../../../domain/rule-set/edition-reach.ts";
 import type { WrittenEdition } from "../../../../../domain/rule-set/edition-types.ts";
 import type { CheckBinding } from "../../../../../domain/runner/check-binding.ts";
+import { mapNodeToExpressionWithoutAssertion } from "../../runner/pieces/cast-shape.ts";
 import { sourceSnippetAt } from "../../runner/pieces/source-snippet.ts";
 import type { PieceHit, WalkerPiece } from "../../runner/pieces/walker-piece.ts";
 import type { SyntaxApi, SyntaxNode } from "../../runner/toolchain/typescript-parse.ts";
@@ -11,6 +13,23 @@ type StubCall = {
   readonly name: string;
   readonly receiver: SyntaxNode;
   readonly argumentCount: number;
+};
+
+type SyntaxRequest = { readonly syntaxApi: SyntaxApi; readonly node: SyntaxNode };
+
+const mapCallToStub = (
+  { syntaxApi, node }: SyntaxRequest,
+  readExpression: (request: SyntaxRequest) => SyntaxNode,
+): StubCall | undefined => {
+  if (!syntaxApi.isCallExpression(node)) return undefined;
+  const callee = readExpression({ syntaxApi, node: node.expression });
+  return syntaxApi.isPropertyAccessExpression(callee)
+    ? {
+        name: callee.name.text,
+        receiver: readExpression({ syntaxApi, node: callee.expression }),
+        argumentCount: node.arguments.length,
+      }
+    : undefined;
 };
 
 const mapCallToFactoryReceiver = (request: {
@@ -43,6 +62,25 @@ const createStubBindingSelector = (request: {
 export const check: WalkerPiece = {
   createCheck: ({ bindings, syntaxApi }) => {
     const selectBindings = createStubBindingSelector({ bindings, syntaxApi });
+    const assertedBindings = bindings.filter(
+      ({ edition }) =>
+        mapEditionToReach({
+          edition,
+          introducedIn: ASSERTION_OPERAND_EDITIONS["stub-implementation"],
+        }) === "reached",
+    );
+    const selectAssertedBindings = createStubBindingSelector({
+      bindings: assertedBindings,
+      syntaxApi,
+    });
+    const selectFindingBindings = (node: SyntaxNode) => {
+      const request = { syntaxApi, node };
+      const ordinary = mapCallToStub(request, ({ node }) => node);
+      const direct = ordinary === undefined ? [] : selectBindings(ordinary);
+      if (direct.length > 0 || assertedBindings.length === 0) return direct;
+      const asserted = mapCallToStub(request, mapNodeToExpressionWithoutAssertion);
+      return asserted === undefined ? [] : selectAssertedBindings(asserted);
+    };
     return {
       outcome: "ok",
       value: {
@@ -54,14 +92,7 @@ export const check: WalkerPiece = {
               const hits: PieceHit[] = [];
               return {
                 readNode: ({ node }) => {
-                  if (!syntaxApi.isCallExpression(node)) return;
-                  const callee = node.expression;
-                  if (!syntaxApi.isPropertyAccessExpression(callee)) return;
-                  const findingBindings = selectBindings({
-                    name: callee.name.text,
-                    receiver: callee.expression,
-                    argumentCount: node.arguments.length,
-                  });
+                  const findingBindings = selectFindingBindings(node);
                   if (findingBindings.length === 0) return;
                   const position = node.getStart(sourceFile);
                   const anchor = createAnchor({ position });

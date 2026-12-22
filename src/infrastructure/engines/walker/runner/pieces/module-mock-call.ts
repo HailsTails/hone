@@ -1,4 +1,5 @@
 import type { CallExpression, SyntaxApi, SyntaxNode } from "../toolchain/typescript-parse.ts";
+import { mapNodeToExpressionWithoutAssertion } from "./cast-shape.ts";
 
 type ModuleMockReceivers = readonly ["vi", "jest"];
 
@@ -11,18 +12,29 @@ const MODULE_MOCK_METHODS: Readonly<Record<ModuleMockReceiver, ReadonlySet<strin
   jest: new Set(["mock", "doMock", "unstable_mockModule"]),
 };
 
-export const mapNodeToModuleMock = (request: {
-  readonly syntaxApi: SyntaxApi;
-  readonly node: SyntaxNode;
-  readonly receiver: ModuleMockReceiver;
-}): CallExpression | undefined => {
+type SyntaxRequest = { readonly syntaxApi: SyntaxApi; readonly node: SyntaxNode };
+type ModuleMockRequest = SyntaxRequest & { readonly receiver: ModuleMockReceiver };
+type ReadExpression = (request: SyntaxRequest) => SyntaxNode;
+
+const mapCallToModuleMock = (
+  request: ModuleMockRequest,
+  readExpression: ReadExpression,
+): CallExpression | undefined => {
   const { syntaxApi, node, receiver } = request;
   if (!syntaxApi.isCallExpression(node)) return undefined;
-  const callee = node.expression;
-  return syntaxApi.isPropertyAccessExpression(callee) &&
-    MODULE_MOCK_METHODS[receiver].has(callee.name.text) &&
-    syntaxApi.isIdentifier(callee.expression) &&
-    callee.expression.text === receiver
+  const callee = readExpression({ syntaxApi, node: node.expression });
+  if (!syntaxApi.isPropertyAccessExpression(callee)) return undefined;
+  const root = readExpression({ syntaxApi, node: callee.expression });
+  return MODULE_MOCK_METHODS[receiver].has(callee.name.text) &&
+    syntaxApi.isIdentifier(root) &&
+    root.text === receiver
     ? node
     : undefined;
 };
+
+export const mapNodeToModuleMock = (request: ModuleMockRequest): CallExpression | undefined =>
+  mapCallToModuleMock(request, ({ node }) => node);
+
+export const mapNodeToModuleMockThroughAssertion = (
+  request: ModuleMockRequest,
+): CallExpression | undefined => mapCallToModuleMock(request, mapNodeToExpressionWithoutAssertion);

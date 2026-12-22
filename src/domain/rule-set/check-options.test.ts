@@ -33,6 +33,54 @@ describe("resolveCheckOptions", () => {
     });
   });
 
+  it.each<{
+    readonly address:
+      | "module-or-global-patched#module-mock-call"
+      | "double-with-a-body#stub-implementation"
+      | "answer-set-in-a-hook#hook-answer";
+    readonly check: "module-mock-call" | "stub-implementation" | "hook-answer";
+    readonly earlier: "1" | "2" | "3";
+    readonly later: "2" | "3" | "4";
+  }>([
+    {
+      address: "module-or-global-patched#module-mock-call",
+      check: "module-mock-call",
+      earlier: "3",
+      later: "4",
+    },
+    {
+      address: "double-with-a-body#stub-implementation",
+      check: "stub-implementation",
+      earlier: "2",
+      later: "3",
+    },
+    { address: "answer-set-in-a-hook#hook-answer", check: "hook-answer", earlier: "1", later: "2" },
+  ])(
+    "selects assertion operands only from edition $later of $check",
+    ({ address, check, earlier, later }) => {
+      const direct = createEdition(earlier);
+      const asserted = createEdition(later);
+      assert(direct.outcome === "ok");
+      assert(asserted.outcome === "ok");
+
+      const directCheck = resolveCheckOptions({
+        ruleSet: TOOL_RULE_SET,
+        address,
+        edition: direct.value,
+      });
+      const assertedCheck = resolveCheckOptions({
+        ruleSet: TOOL_RULE_SET,
+        address,
+        edition: asserted.value,
+      });
+
+      expect([directCheck, assertedCheck]).toEqual([
+        { ruleSet: TOOL_RULE_SET, checkOptions: { kind: "piece" } },
+        { ruleSet: TOOL_RULE_SET, checkOptions: { kind: "assertion-operands", check } },
+      ]);
+    },
+  );
+
   it("leaves a team rule set's own parameter-count check to that rule set", () => {
     const team = createRuleSetName("team");
     assert(team.outcome === "ok");

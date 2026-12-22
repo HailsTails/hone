@@ -18,6 +18,27 @@
       "source": "const clock = { now: jest.fn(() => 1) };\n",
       "expectedLines": [1],
       "edition": "2"
+    },
+    {
+      "name": "stub implementation calls through assertions",
+      "fileName": "assertions.test.ts",
+      "source": "vi.fn(() => 1);\nvi!.fn(() => 1);\n(vi as typeof vi).fn(() => 1);\n(jest as typeof jest).fn(() => 1);\nstub!.mockImplementation(() => 1);\n(stub as typeof stub).mockImplementation(() => 1);\n(stub.mockImplementation as typeof stub.mockImplementation)(() => 1);\n(vi as typeof vi)!.fn(() => 1);\n",
+      "expectedLines": [1, 2, 3, 4, 5, 6, 7, 8],
+      "edition": "3"
+    },
+    {
+      "name": "stub implementation calls through assertions at the prior edition",
+      "fileName": "assertions.test.ts",
+      "source": "vi.fn(() => 1);\nvi!.fn(() => 1);\n(vi as typeof vi).fn(() => 1);\n(jest as typeof jest).fn(() => 1);\nstub!.mockImplementation(() => 1);\n(stub as typeof stub).mockImplementation(() => 1);\n(stub.mockImplementation as typeof stub.mockImplementation)(() => 1);\n(vi as typeof vi)!.fn(() => 1);\n",
+      "expectedLines": [1, 5, 6],
+      "edition": "2"
+    },
+    {
+      "name": "existing patch boundaries through assertions",
+      "fileName": "assertions.test.ts",
+      "source": "vi!.fn(() => 1);\n(getVi(vi) as typeof vi).fn(() => 1);\nvi!.fn();\nvi![\"fn\"](() => 1);\n(getVi(vi) as typeof vi)!.fn(() => 1);\n",
+      "expectedLines": [1],
+      "edition": "3"
     }
   ],
   "allow": [

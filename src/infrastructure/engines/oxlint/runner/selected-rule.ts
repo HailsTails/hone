@@ -22,7 +22,9 @@ import {
   typescriptEslintNamingOptions,
 } from "../../protocol/plugin-settings/typescript-eslint-options.ts";
 
-const createArguments = (options: HoneCheckOptions): readonly ReadonlyJsonValue[] => {
+const createArguments = (
+  options: Exclude<HoneCheckOptions, { readonly kind: "assertion-operands" }>,
+): readonly ReadonlyJsonValue[] => {
   switch (options.kind) {
     case "parameter-count":
       return [{ max: options.maximumSlots, countVoidThis: options.voidReceiver === "count" }];
@@ -116,6 +118,12 @@ export const readRule = (request: {
   }
   const settings = parsed.data;
   const { checkOptions } = binding;
+  if (checkOptions.kind === "assertion-operands") {
+    return createPieceFailure({
+      pieceRoot: binding.pieceRoot,
+      detail: "Assertion operand checks have no Oxlint rule",
+    });
+  }
   const options =
     checkOptions.kind === "piece"
       ? ruleOptionsOf({ settings, edition: binding.edition })

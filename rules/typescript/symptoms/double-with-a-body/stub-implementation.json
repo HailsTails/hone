@@ -1,4 +1,4 @@
 {
-  "misses": "Hand-written doubles, aliased factories, computed members and mockImplementationOnce. Edition 1 also misses jest.fn calls with an implementation.",
+  "misses": "Hand-written doubles, aliased factories, computed members and mockImplementationOnce. Edition 1 also misses jest.fn calls with an implementation. Editions 1 and 2 do not unwrap assertions. Edition 3 reads through chained assertions at the receiver or callee position.",
   "settingsTracedTo": "test files are what `testFiles` declares: the adopter's convention."
 }

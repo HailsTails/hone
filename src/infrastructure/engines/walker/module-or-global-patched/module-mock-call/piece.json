@@ -7,5 +7,5 @@
   "settings": {
     "module": "module-mocking.ts"
   },
-  "editions": ["1", "2", "3"]
+  "editions": ["1", "2", "3", "4"]
 }
