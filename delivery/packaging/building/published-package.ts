@@ -4,7 +4,8 @@ import type { AbsolutePath } from "../../../src/domain/repository/absolute-path-
 import { packageFileStemOf, TOOL_IDENTITY } from "../../../src/domain/rule-set/tool-identity.ts";
 import type { CatalogueClausesPort } from "../catalogue-pages/catalogue-clauses-port.ts";
 import { createCataloguePages } from "../catalogue-pages/catalogue-pages.ts";
-import { lockedDependenciesOf } from "../published-manifest/pnpm-lock.ts";
+import { mapLockFaultToText } from "../packaging-failure-text.ts";
+import { readLockedDependencies } from "../published-manifest/pnpm-lock.ts";
 import {
   type DependencyPins,
   mapManifestToDependencyPins,
@@ -84,12 +85,15 @@ const mapPinsToLockedPins = (request: {
   if (lockText.outcome === "failed") {
     return lockText;
   }
-  const locked = lockedDependenciesOf({
+  const locked = readLockedDependencies({
     lockText: lockText.value,
     dependencies: Object.keys(request.pins),
   });
   if (locked.outcome === "failed") {
-    return createBuildFailure({ label: `read ${lockPath}`, detail: locked.error });
+    return createBuildFailure({
+      label: `read ${lockPath}`,
+      detail: mapLockFaultToText({ failure: locked.error }),
+    });
   }
   const checked = mapProblemsToBuilt({
     label: `the root dependency pins are not the versions ${INSTALL_LOCK.join("/")} locks`,
