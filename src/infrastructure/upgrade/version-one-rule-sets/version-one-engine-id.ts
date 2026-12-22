@@ -1,10 +1,12 @@
 import { z } from "zod";
 
-import type { EngineId } from "../../../domain/rule-set/identifier-types.ts";
-import { engineIdSchema } from "../../hone-config-file/identifiers.ts";
+import {
+  type EngineId,
+  VERSION_ONE_ENGINE_IDS,
+} from "../../../domain/rule-set/identifier-types.ts";
 
 export const versionOneEngineIdSchema = z.union([
-  engineIdSchema.exclude(["oxlint"]),
+  z.enum(VERSION_ONE_ENGINE_IDS),
   z.literal("audit").transform((): EngineId => "walker"),
 ]);
 

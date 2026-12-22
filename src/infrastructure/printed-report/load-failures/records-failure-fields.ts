@@ -3,8 +3,8 @@ import type {
   RecordIssue,
   RecordsDocumentRefusal,
 } from "../../../domain/records/hone-records/hone-record.ts";
+import { NAMED_FOLDER_KINDS } from "../../../domain/records/hone-records/named-folder-kind.ts";
 import {
-  NAMED_FOLDER_KINDS,
   RECORDS_FILE_EXTENSION,
   RECORDS_FOLDER,
   SINGLE_FILE_KINDS,

@@ -3,6 +3,7 @@ import { assert, describe, expect, it } from "vitest";
 import { TOOL_RULE_SET } from "../rule-set/clause-address.ts";
 import { createRuleSetName } from "../rule-set/create-rule-set-name.ts";
 import {
+  TODAYS_RECORD_FORMATS,
   type Case,
   type Check,
   type Pointed,
@@ -279,4 +280,8 @@ describe("mapCheckToAddress", () => {
       symptom: { ruleSet: TOOL_RULE_SET, name: "loop-keyword" },
     });
   });
+});
+
+it("lists the formats a symptom's records take today", () => {
+  expect(TODAYS_RECORD_FORMATS).toEqual(["authorised-location", "file-carve-out", "none-yet"]);
 });

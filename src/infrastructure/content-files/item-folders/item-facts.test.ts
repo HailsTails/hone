@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 
+import { REVIEW_LENSES } from "../../../domain/language-layer/lensed-item-types.ts";
 import { itemFactsOf } from "./item-facts.ts";
 import type { ItemKind } from "./item-identity.ts";
 
@@ -173,6 +174,14 @@ describe("itemFactsOf", () => {
     const itemFacts = itemFactsOf({ kind, facts });
 
     expect(itemFacts).toEqual({ outcome: "failed", error: expect.any(String) });
+  });
+
+  it.each(REVIEW_LENSES)("takes the review lens %s on a rule", (lens) => {
+    const facts = { principle: "p", standing: "accepted", lenses: [lens] };
+
+    const itemFacts = itemFactsOf({ kind: "rule", facts });
+
+    expect(itemFacts).toEqual({ outcome: "ok", value: { kind: "rule", facts } });
   });
 
   it("refuses a lens by its version 1 name and lists the lenses it now takes", () => {
