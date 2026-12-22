@@ -21,6 +21,7 @@ import type { CheckedVersionOneProjection } from "../../ports/upgrade/version-on
 import type {
   ClauseRuleId,
   VersionOneProjectionPort,
+  VersionTwoImports,
 } from "../../ports/upgrade/version-one-projection-port.ts";
 import { readCheckedTree } from "../../run/checked-tree-of.ts";
 import { createFoundTreeCheckReach } from "../found-tree/found-tree-reach.ts";
@@ -176,7 +177,7 @@ export type UpgradeBefore = {
   ) => Promise<Result<readonly ProjectionWrite[], LoadFailure>>;
   readonly mapProjectionImports: (
     request: ProjectionImports,
-  ) => Promise<Result<string, LoadFailure>>;
+  ) => Promise<Result<VersionTwoImports, LoadFailure>>;
 };
 
 type ReadBefore = {
@@ -256,7 +257,7 @@ const createProjectionWrites = async (
 
 const mapProjectionImportsToVersionTwo = async (
   before: ReadBefore & ProjectionImports,
-): Promise<Result<string, LoadFailure>> => {
+): Promise<Result<VersionTwoImports, LoadFailure>> => {
   const ready = before.readReady();
   if (ready.outcome === "failed") return ready;
   const mapped = await before.request.projection.mapImportsToVersionTwo({

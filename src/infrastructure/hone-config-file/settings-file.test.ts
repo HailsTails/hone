@@ -545,6 +545,15 @@ describe("mapDocumentToSettingsFile", () => {
       fault: { kind: "reserved-rule-set-name", name: "hone-team" },
     },
     {
+      name: "a rule set named as Hone's own, before the check addresses that name it",
+      document: {
+        ...SMALLEST_DOCUMENT,
+        ruleSets: { "hone-team": "tools/team" },
+        checks: { "hone-team/loop-keyword#loop-statement": "walker" },
+      },
+      fault: { kind: "reserved-rule-set-name", name: "hone-team" },
+    },
+    {
       name: "a rule set named as a records kind folder, which its records folder would sit beside",
       document: { ...SMALLEST_DOCUMENT, ruleSets: { debt: "tools/debt" } },
       fault: { kind: "reserved-rule-set-name", name: "debt" },

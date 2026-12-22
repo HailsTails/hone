@@ -1,15 +1,30 @@
 import type { Standing } from "./authored-item-types.ts";
 
-export type ReviewLens =
-  | "clean-architecture"
-  | "decomposition"
-  | "errors-as-data"
-  | "function-first"
-  | "naming"
-  | "ports-handed-in"
-  | "test-structure"
-  | "type-soundness"
-  | "zod-boundary";
+type ReviewLenses = readonly [
+  "clean-architecture",
+  "decomposition",
+  "errors-as-data",
+  "function-first",
+  "naming",
+  "ports-handed-in",
+  "test-structure",
+  "type-soundness",
+  "zod-boundary",
+];
+
+export type ReviewLens = ReviewLenses[number];
+
+export const REVIEW_LENSES: ReviewLenses = [
+  "clean-architecture",
+  "decomposition",
+  "errors-as-data",
+  "function-first",
+  "naming",
+  "ports-handed-in",
+  "test-structure",
+  "type-soundness",
+  "zod-boundary",
+];
 
 export type PrincipleItem = { readonly lenses?: readonly ReviewLens[] | undefined };
 

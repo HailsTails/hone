@@ -45,7 +45,6 @@ import {
   createRepositoryCommand,
   createUpgradeRemedy,
 } from "../infrastructure/command-line/arguments/tool-invocations.ts";
-import { mapEntryToInstallRoot } from "../infrastructure/command-line/installation/install-root.ts";
 import { projectCommandOutcome } from "../infrastructure/command-line/outcomes/command-outcome.ts";
 import {
   mapRecordCommandToOutcome,
@@ -54,6 +53,7 @@ import {
 import { excludeEntriesEditor } from "../infrastructure/hone-config-file/exclude-entries-editor.ts";
 import { createSettingsText } from "../infrastructure/hone-config-file/settings-text.ts";
 import { createRecordsStore } from "../infrastructure/hone-records-folder/writing/records-store.ts";
+import { mapEntryToInstallRoot } from "../infrastructure/node/modules/install-root.ts";
 import { mapResolvedBaseToLines } from "../infrastructure/printed-report/base-lines.ts";
 import { repoRootOf } from "../infrastructure/printed-report/check-locations.ts";
 import {

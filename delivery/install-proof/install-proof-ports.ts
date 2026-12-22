@@ -7,7 +7,7 @@ import type { DirectoryTreePort } from "../../src/application/ports/file-system/
 import type { Result } from "../../src/domain/result.ts";
 import { absolutePathSchema } from "../../src/infrastructure/content-files/absolute-path.ts";
 import { createDefaultDirectoryTreePort } from "../../src/infrastructure/node/file-system/directory-tree-port.ts";
-import type { EntryDisposition, EntryKind, StepRun } from "./install-proof-plan.ts";
+import type { EntryDisposition, EntryKind } from "./install-proof-plan.ts";
 
 export type EffectFailure = { readonly kind: "effect-failed"; readonly detail: string };
 
@@ -47,16 +47,6 @@ export type ScratchFilesSurface = {
   }) => void;
   readonly digestOf: (request: { readonly path: string }) => string;
   readonly realPathOf: (request: { readonly path: string }) => string;
-};
-
-export type ProofCommand = "git" | "npm" | "pnpm" | "node";
-
-export type CommandRunPort = {
-  readonly run: (request: {
-    readonly command: ProofCommand;
-    readonly arguments: readonly string[];
-    readonly directory: string;
-  }) => StepRun;
 };
 
 const failureDetail = (request: { readonly thrown: unknown }): string =>
@@ -160,5 +150,5 @@ export const defaultScratchFilesSurface: ScratchFilesSurface = {
 export const createDefaultScratchFilesPort = (): ScratchFilesPort =>
   createScratchFilesPort({
     surface: defaultScratchFilesSurface,
-    tree: createDefaultDirectoryTreePort({}),
+    tree: createDefaultDirectoryTreePort(),
   });

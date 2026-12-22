@@ -7,7 +7,7 @@ import {
   type HoneCheckOptions,
   nonNullAssertionMessage,
 } from "../../../../domain/rule-set/check-options.ts";
-import { TOOL_RULE_SET } from "../../../../domain/rule-set/clause-address.ts";
+import { createRuleSetFacts } from "../../../../domain/rule-set/rule-set-facts.ts";
 import type { CheckBinding } from "../../../../domain/runner/check-binding.ts";
 import type { RunnerFailure } from "../../../../domain/runner/runner-failure.ts";
 import type { ReadonlyJsonValue } from "../../../../domain/settings/json-values/json-value.ts";
@@ -125,7 +125,7 @@ export const readRule = (request: {
   if (!("pluginNamespace" in settings)) {
     return { outcome: "ok", value: { kind: "native", id: settings.rule, options } };
   }
-  if (binding.ruleSet !== TOOL_RULE_SET) {
+  if (createRuleSetFacts(binding).checks === "pieces") {
     return createPieceFailure({
       pieceRoot: binding.pieceRoot,
       detail: "Expected a built-in Hone check",

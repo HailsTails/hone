@@ -77,7 +77,10 @@ describe("mapRecordsSegmentsToRuleSet", () => {
 describe("createTeamRuleSet", () => {
   it.each<readonly [string, ClauseAddressParts["ruleSet"] | undefined]>([
     ["acme", { name: "acme" }],
+    ["honest", { name: "honest" }],
     ["hone", undefined],
+    ["hone-", undefined],
+    ["hone-web", undefined],
     ["Acme", undefined],
     ["acme/ui", undefined],
   ])("reads %s", (name, expected) => {

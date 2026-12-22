@@ -20,6 +20,7 @@ import {
   createTargetCopyPort,
   createTargetTreePort,
 } from "./git-adapter.ts";
+import type { HoneCommandPort } from "./hone-command-port.ts";
 import { createInstalledCommandPort } from "./installed-command-adapter.ts";
 import { createLockfilesPort } from "./lockfiles-adapter.ts";
 import {
@@ -38,6 +39,7 @@ import {
 import { createEnvironmentVariablePort, defaultRunningProcessSurface } from "./process-adapter.ts";
 import { readTargetTree } from "./read-target-tree.ts";
 import { removeTargetCopy } from "./remove-sample.ts";
+import { runReportedStep } from "./reported-step.ts";
 import { runSpeedBaseline } from "./run-speed-baseline.ts";
 import { runSpeedPairs } from "./run-speed-pairs.ts";
 import { runSpeedSample, type SampleStages } from "./run-speed-sample.ts";
@@ -88,7 +90,7 @@ const ports: SpeedBaselinePorts = {
     directories,
     allocateOutside: createTemporaryDirectoryOutside,
   }),
-  directories: createDirectoryRemovalPort({ tree: createDefaultDirectoryTreePort({}) }),
+  directories: createDirectoryRemovalPort({ tree: createDefaultDirectoryTreePort() }),
   resolutions: createDefaultPackageManifestPort({ path }),
   checks: createHoneCheckPort({
     createExecution: createSampleExecutionPort,
@@ -97,12 +99,25 @@ const ports: SpeedBaselinePorts = {
   clock: createClockPort(),
 };
 
+const reported = { clock: ports.clock, process: host };
+
+const honeCommands = createHoneCommandPort({
+  node: createDefaultExecutionPort({ policy: PNPM_POLICY }),
+});
+
+const reportedHoneCommands: HoneCommandPort = {
+  run: (request) =>
+    runReportedStep({
+      ...reported,
+      step: `${request.step.subcommand} in ${request.repo}`,
+      run: () => honeCommands.run(request),
+    }),
+};
+
 const sideTreePorts = {
   ...ports,
   settings: createSampleSettingsPort({ fileText, path }),
-  honeCommands: createHoneCommandPort({
-    node: createDefaultExecutionPort({ policy: PNPM_POLICY }),
-  }),
+  honeCommands: reportedHoneCommands,
 };
 
 const sampleStages: SampleStages = {
@@ -133,11 +148,21 @@ writeSpeedBaselineReport({
           headRoot: honeRoot,
           stages: {
             readTargetTree: (target) => readTargetTree({ ...target, ports }),
-            writeTarballs: (tarballs) => writeTarballs({ ...tarballs, ports }),
+            writeTarballs: (tarballs) =>
+              runReportedStep({
+                ...reported,
+                step: "packing both sides",
+                run: () => writeTarballs({ ...tarballs, ports }),
+              }),
             writeSideInstalls: (installs) =>
               writeSideInstalls({
                 ...installs,
-                writeSideInstall: (side) => writeSideInstall({ ...side, ports }),
+                writeSideInstall: (side) =>
+                  runReportedStep({
+                    ...reported,
+                    step: `installing the ${side.side} side`,
+                    run: () => writeSideInstall({ ...side, ports }),
+                  }),
               }),
             writeSideTrees: (sides) =>
               writeSideTrees({
@@ -153,19 +178,32 @@ writeSpeedBaselineReport({
           trees: request.trees,
           pairCount: request.pairCount,
           runSample: (sample) =>
-            runSpeedSample({
-              ...sample,
-              stages: sampleStages,
-              check: (checked) => runTimedChecks({ ...checked, ports }),
-              repo: request.repo,
-              tree: sample.tree,
-              baseRevision: request.baseRevision,
+            runReportedStep({
+              ...reported,
+              step: `${sample.side} sample ${sample.sampleIndex + 1} of ${PAIR_COUNT}`,
+              run: () =>
+                runSpeedSample({
+                  ...sample,
+                  stages: sampleStages,
+                  check: (checked) => runTimedChecks({ ...checked, ports }),
+                  repo: request.repo,
+                  tree: sample.tree,
+                  baseRevision: request.baseRevision,
+                }),
             }),
         }),
       count: (request) =>
         countOxlintLaunches({
           ...request,
-          stages: { ...sampleStages, countLaunches: oxlintLaunches.count },
+          stages: {
+            ...sampleStages,
+            countLaunches: (launches) =>
+              runReportedStep({
+                ...reported,
+                step: `counting Oxlint launches in ${launches.repo}`,
+                run: () => oxlintLaunches.count(launches),
+              }),
+          },
         }),
       cleanUp,
     },

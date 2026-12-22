@@ -361,6 +361,49 @@ describe("conformedNamedCases", () => {
     });
   });
 
+  it("asks for no reused package for a piece that loads its own plugin module", async () => {
+    const acmeRuleSet = createRuleSetName("acme");
+    assert(acmeRuleSet.outcome === "ok");
+    const classFile = createRepoPath("cases/class.ts");
+    assert(classFile.outcome === "ok");
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    const readSources = vi.fn<ReusedRuleSourcesPort["read"]>().mockResolvedValue({
+      outcome: "ok",
+      value: { read: vi.fn<ReusedRulePort["read"]>() },
+    });
+
+    await conformedNamedCases({
+      binding: createAcmePieceBinding({
+        address: "authored-class-or-this#class-keyword",
+        ruleSetName: acmeRuleSet.value,
+        edition: firstEdition.value,
+        settings: {
+          pluginNamespace: "acme",
+          pluginModule: "cd14/cd14.eslint-plugin.ts",
+          rule: "no-class-authoring",
+        },
+      }),
+      cases: [{ ...CLASS_CASE, fileName: classFile.value }],
+      path: POSIX_PATH,
+      modules: {
+        load: vi.fn<ModuleLoaderPort["load"]>().mockResolvedValue({
+          outcome: "ok",
+          value: { default: PLUGIN },
+        }),
+      },
+      eslint: {
+        lintSourceCases: vi.fn<EslintPort["lintSourceCases"]>().mockResolvedValue(CLASS_VERDICTS),
+        reusedRuleSources: {
+          readPeers: vi.fn<ReusedRuleSourcesPort["readPeers"]>(),
+          read: readSources,
+        },
+      },
+    });
+
+    expect(readSources.mock.calls).toEqual([[{ sources: [] }]]);
+  });
+
   it("passes the rule a piece reuses from the loaded toolchain to the linter, loading no module", async () => {
     const acmeRuleSet = createRuleSetName("acme");
     assert(acmeRuleSet.outcome === "ok");
@@ -416,6 +459,112 @@ describe("conformedNamedCases", () => {
     ]);
   });
 
+  it("lints no case and is piece-invalid, naming the module, when the piece's plugin cannot load", async () => {
+    const acmeRuleSet = createRuleSetName("acme");
+    assert(acmeRuleSet.outcome === "ok");
+    const classFile = createRepoPath("cases/class.ts");
+    assert(classFile.outcome === "ok");
+    const secondEdition = createEdition("2");
+    assert(secondEdition.outcome === "ok");
+    const load = vi.fn<ModuleLoaderPort["load"]>().mockResolvedValue({
+      outcome: "failed",
+      error: {
+        kind: "module-unloadable",
+        path: CLASS_MODULE_PATH,
+        detail: "Cannot find module",
+      },
+    });
+    const lintSourceCases = vi.fn<EslintPort["lintSourceCases"]>();
+
+    const verdicts = await conformedNamedCases({
+      binding: createAcmePieceBinding({
+        address: "authored-class-or-this#class-keyword",
+        ruleSetName: acmeRuleSet.value,
+        edition: secondEdition.value,
+        settings: {
+          pluginNamespace: "acme",
+          pluginModule: "cd14/cd14.eslint-plugin.ts",
+          rule: "no-class-authoring",
+        },
+      }),
+      cases: [{ ...CLASS_CASE, fileName: classFile.value }],
+      path: POSIX_PATH,
+      modules: { load },
+      eslint: {
+        lintSourceCases,
+        reusedRuleSources: {
+          readPeers: vi.fn<ReusedRuleSourcesPort["readPeers"]>(),
+          read: vi.fn<ReusedRuleSourcesPort["read"]>().mockResolvedValue({
+            outcome: "ok",
+            value: { read: vi.fn<ReusedRulePort["read"]>() },
+          }),
+        },
+      },
+    });
+
+    expect(verdicts).toEqual({
+      outcome: "failed",
+      error: {
+        kind: "piece-invalid",
+        pieceRoot: "/install/mechanisms/eslint/CD-14",
+        detail:
+          "the plugin module /install/mechanisms/eslint/CD-14/cd14/cd14.eslint-plugin.ts cannot be loaded: Cannot find module",
+      },
+    });
+    expect(load).toHaveBeenCalledExactlyOnceWith({ path: CLASS_MODULE_PATH });
+    expect(lintSourceCases).not.toHaveBeenCalled();
+  });
+
+  it("lints no case and is piece-invalid when the piece's plugin holds no rule of the name its settings give", async () => {
+    const acmeRuleSet = createRuleSetName("acme");
+    assert(acmeRuleSet.outcome === "ok");
+    const classFile = createRepoPath("cases/class.ts");
+    assert(classFile.outcome === "ok");
+    const secondEdition = createEdition("2");
+    assert(secondEdition.outcome === "ok");
+    const lintSourceCases = vi.fn<EslintPort["lintSourceCases"]>();
+
+    const verdicts = await conformedNamedCases({
+      binding: createAcmePieceBinding({
+        address: "authored-class-or-this#class-keyword",
+        ruleSetName: acmeRuleSet.value,
+        edition: secondEdition.value,
+        settings: {
+          pluginNamespace: "acme",
+          pluginModule: "cd14/cd14.eslint-plugin.ts",
+          rule: "no-class-declaration",
+        },
+      }),
+      cases: [{ ...CLASS_CASE, fileName: classFile.value }],
+      path: POSIX_PATH,
+      modules: {
+        load: vi
+          .fn<ModuleLoaderPort["load"]>()
+          .mockResolvedValue({ outcome: "ok", value: { default: PLUGIN } }),
+      },
+      eslint: {
+        lintSourceCases,
+        reusedRuleSources: {
+          readPeers: vi.fn<ReusedRuleSourcesPort["readPeers"]>(),
+          read: vi.fn<ReusedRuleSourcesPort["read"]>().mockResolvedValue({
+            outcome: "ok",
+            value: { read: vi.fn<ReusedRulePort["read"]>() },
+          }),
+        },
+      },
+    });
+
+    expect(verdicts).toEqual({
+      outcome: "failed",
+      error: {
+        kind: "piece-invalid",
+        pieceRoot: "/install/mechanisms/eslint/CD-14",
+        detail: "the plugin has no rule named no-class-declaration",
+      },
+    });
+    expect(lintSourceCases).not.toHaveBeenCalled();
+  });
+
   it("lints no case and fails when the package a piece reuses is unavailable", async () => {
     const acmeRuleSet = createRuleSetName("acme");
     assert(acmeRuleSet.outcome === "ok");
@@ -432,7 +581,7 @@ describe("conformedNamedCases", () => {
             packageName: "@typescript-eslint/eslint-plugin",
             peer: "optional",
             supported: "^8.73.0",
-            found: "not installed",
+            found: { state: "not-installed" },
           },
         ],
       },
@@ -467,7 +616,7 @@ describe("conformedNamedCases", () => {
             packageName: "@typescript-eslint/eslint-plugin",
             peer: "optional",
             supported: "^8.73.0",
-            found: "not installed",
+            found: { state: "not-installed" },
           },
         ],
       },

@@ -1,5 +1,9 @@
 import { assert, describe, expect, it } from "vitest";
 
+import {
+  RECORD_KIND_NAMES,
+  SEEN_BY_KINDS,
+} from "../../../domain/language-layer/authored-item-types.ts";
 import type {
   Case,
   Principle,
@@ -13,6 +17,8 @@ import { TOOL_RULE_SET } from "../../../domain/rule-set/clause-address.ts";
 import { createRuleSetName } from "../../../domain/rule-set/create-rule-set-name.ts";
 import type { ReadonlyJsonValue } from "../../../domain/settings/json-values/json-value.ts";
 import {
+  recordKindNameSchema,
+  seenBySchema,
   catalogueFileSchema,
   catalogueContentFromFile,
   catalogueContentOf,
@@ -372,6 +378,8 @@ describe("catalogueContentOf", () => {
     assert(acme.outcome === "ok");
     const ruleSet = { name: acme.value };
     const check = { name: "useless-else", symptom: { ruleSet, name: "work-inside-a-condition" } };
+    const written = [{ check: "work-inside-a-condition#useless-else", form: "an-else" }];
+    const answers = [{ check, form: "an-else" }];
     const principle = { ...ONE_PLACE_DECIDES, ruleSet };
     const reason = { text: '"it reads flat"', standing: "accepted" };
     const guardClauses = { name: "guard-clauses", title: "Guard clauses", reason };
@@ -383,12 +391,7 @@ describe("catalogueContentOf", () => {
           ...guardClauses,
           standing: "accepted",
           serves: [{ principle: "no-hidden-effects" }, { principle: "one-place-decides" }],
-          examples: [
-            {
-              anchor: "an-else",
-              answers: [{ check: "work-inside-a-condition#useless-else", form: "an-else" }],
-            },
-          ],
+          examples: [{ name: "an-else", title: "An else", answers: written }],
         },
       ],
       checks: [{ symptom: "work-inside-a-condition", name: "useless-else" }],
@@ -427,7 +430,7 @@ describe("catalogueContentOf", () => {
             ...guardClauses,
             standing: "accepted",
             ruleSet,
-            examples: [{ anchor: "an-else", answers: [{ check, form: "an-else" }] }],
+            examples: [{ name: "an-else", page: "guard-clauses/an-else.md", answers }],
           },
         ],
       },
@@ -1126,7 +1129,7 @@ describe("catalogueContentOf", () => {
       refusal: "✖ recipes names guard-first, which the catalogue does not hold",
     },
     {
-      name: "a recipe with two examples at one anchor",
+      name: "a recipe with two examples of one name",
       document: {
         ...SYMPTOM_HOLDING_DOCUMENT,
         recipes: [
@@ -1138,11 +1141,13 @@ describe("catalogueContentOf", () => {
             reason: { text: '"it reads flat"', standing: "accepted" },
             examples: [
               {
-                anchor: "an-else",
+                name: "an-else",
+                title: "An else",
                 answers: [{ check: "work-inside-a-condition#useless-else", form: "an-else" }],
               },
               {
-                anchor: "an-else",
+                name: "an-else",
+                title: "An else",
                 answers: [{ check: "work-inside-a-condition#useless-else", form: "a-nested-else" }],
               },
             ],
@@ -1163,7 +1168,11 @@ describe("catalogueContentOf", () => {
             standing: "accepted",
             reason: { text: '"it reads flat"', standing: "accepted" },
             examples: [
-              { anchor: "an-else", answers: [{ check: "useless-else", form: "an-else" }] },
+              {
+                name: "an-else",
+                title: "An else",
+                answers: [{ check: "useless-else", form: "an-else" }],
+              },
             ],
           },
         ],
@@ -1184,7 +1193,8 @@ describe("catalogueContentOf", () => {
             reason: { text: '"it reads flat"', standing: "accepted" },
             examples: [
               {
-                anchor: "an-else",
+                name: "an-else",
+                title: "An else",
                 answers: [{ check: "work-inside-a-condition#useless-else", form: "an-else" }],
               },
             ],
@@ -1207,7 +1217,8 @@ describe("catalogueContentOf", () => {
             reason: { text: '"it reads flat"', standing: "accepted" },
             examples: [
               {
-                anchor: "an-else",
+                name: "an-else",
+                title: "An else",
                 answers: [{ check: "work-inside-a-condition#useless-else", form: "an-else" }],
               },
             ],
@@ -1467,7 +1478,8 @@ describe("catalogueContentOf", () => {
             reason: { text: '"it reads flat"', standing: "accepted" },
             examples: [
               {
-                anchor: "an-else",
+                name: "an-else",
+                title: "An else",
                 answers: [{ check: "work-inside-a-condition#useless-else", form: "an-else" }],
               },
             ],
@@ -1633,5 +1645,21 @@ describe("catalogueContentFromFile", () => {
       outcome: "failed",
       error: expect.stringMatching(/^✖ .*gone/),
     });
+  });
+});
+
+describe("recordKindNameSchema", () => {
+  it.each(RECORD_KIND_NAMES)("reads the record kind %s", (name) => {
+    const parsed = recordKindNameSchema.safeParse(name);
+
+    expect(parsed).toEqual({ success: true, data: name });
+  });
+});
+
+describe("seenBySchema", () => {
+  it.each(SEEN_BY_KINDS)("reads what a symptom is seen by, %s", (seenBy) => {
+    const parsed = seenBySchema.safeParse(seenBy);
+
+    expect(parsed).toEqual({ success: true, data: seenBy });
   });
 });

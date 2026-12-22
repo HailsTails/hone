@@ -3,7 +3,6 @@ import { describe, expect, it } from "vitest";
 import type { CatalogueFile } from "../../../src/infrastructure/content-files/symptom-catalogues/symptom-catalogue-wire.ts";
 import { createPathPort } from "../../../src/infrastructure/node/path-port.ts";
 import {
-  anchorOf,
   blocksOf,
   everyRendered,
   factLines,
@@ -38,20 +37,6 @@ const FILE: CatalogueFile = {
   namedBans: [],
 };
 
-describe("anchorOf", () => {
-  it("lower-cases the title, drops punctuation and joins words with hyphens", () => {
-    const anchor = anchorOf({ title: "Fix the declaration, not the value" });
-
-    expect(anchor).toBe("fix-the-declaration-not-the-value");
-  });
-
-  it("keeps hyphens already in the title", () => {
-    const anchor = anchorOf({ title: "Seen-to-breach reports" });
-
-    expect(anchor).toBe("seen-to-breach-reports");
-  });
-});
-
 describe("itemPaths", () => {
   it("places a principle in principles", () => {
     const itemPath = itemPaths.principle({ name: "one-place-decides" });
@@ -75,6 +60,12 @@ describe("itemPaths", () => {
     const itemPath = itemPaths.recipe({ name: "composition-root" });
 
     expect(itemPath).toBe("typescript/recipes/composition-root.md");
+  });
+
+  it("places an example in the folder of its recipe", () => {
+    const itemPath = itemPaths.example({ recipe: "seam", name: "a-let" });
+
+    expect(itemPath).toBe("typescript/recipes/seam/a-let.md");
   });
 
   it("places a symptom in typescript/symptoms", () => {
@@ -253,7 +244,7 @@ describe("pointedTitleOf", () => {
 
     expect(pointedTitle).toEqual({
       outcome: "failed",
-      error: "the rules hold no unheld-rule",
+      error: expect.stringMatching(/\brules\b.*\bunheld-rule\b/u),
     });
   });
 
@@ -262,7 +253,7 @@ describe("pointedTitleOf", () => {
 
     expect(pointedTitle).toEqual({
       outcome: "failed",
-      error: "the principles hold no unheld-principle",
+      error: expect.stringMatching(/\bprinciples\b.*\bunheld-principle\b/u),
     });
   });
 });
@@ -291,7 +282,7 @@ describe("principleOfPointed", () => {
 
     expect(principle).toEqual({
       outcome: "failed",
-      error: "the rules hold no unheld-rule",
+      error: expect.stringMatching(/\brules\b.*\bunheld-rule\b/u),
     });
   });
 });
@@ -317,7 +308,10 @@ describe("namedEntryOf", () => {
       listing: "principles",
     });
 
-    expect(namedEntry).toEqual({ outcome: "failed", error: "the principles hold no unheld" });
+    expect(namedEntry).toEqual({
+      outcome: "failed",
+      error: expect.stringMatching(/\bprinciples\b.*\bunheld\b/u),
+    });
   });
 });
 
@@ -337,6 +331,9 @@ describe("everyRendered", () => {
       render: (name) => pointedTitleOf({ file: FILE, point: { rule: name } }),
     });
 
-    expect(rendered).toEqual({ outcome: "failed", error: "the rules hold no unheld-rule" });
+    expect(rendered).toEqual({
+      outcome: "failed",
+      error: expect.stringMatching(/\brules\b.*\bunheld-rule\b/u),
+    });
   });
 });

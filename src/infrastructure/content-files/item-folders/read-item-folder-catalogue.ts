@@ -6,13 +6,16 @@ import { mapCheckToAddressText } from "../../../domain/language-layer/check-addr
 import type {
   CatalogueContent,
   ContentHolding,
+  Recipe,
   RecordKind,
 } from "../../../domain/language-layer/symptom-catalogue.ts";
 import type { VersionTwoLoadFailure } from "../../../domain/report/load-failure.ts";
 import type { AbsolutePath } from "../../../domain/repository/absolute-path-types.ts";
 import type { Result } from "../../../domain/result.ts";
 import type { RuleSetIdentity } from "../../../domain/rule-set/clause-address-types.ts";
+import { everyOk } from "../../../domain/settings/every-ok.ts";
 import { catalogueContentFromFile } from "../symptom-catalogues/symptom-catalogue-wire.ts";
+import { mapTextsToFoundItems, type FoundItem, type MapRecipeToSplit } from "./found-item.ts";
 import {
   catalogueFileOf,
   type HeldBesideItems,
@@ -23,7 +26,7 @@ import {
 import type { ItemFacts } from "./item-facts.ts";
 import { type ItemFiles, mapPathsToItemFiles } from "./item-identity.ts";
 import { filesUnder } from "./item-listing.ts";
-import { createPlacedItem, type FactsText } from "./placed-item.ts";
+import { createPlacedItem, type FactsText, type PlacedItemRefusal } from "./placed-item.ts";
 
 export type BesideItemFolder = Omit<HeldBesideItems, "checkForms"> & {
   readonly readCheckForms: ReadCheckForms;
@@ -37,9 +40,10 @@ type ItemFolder = {
   readonly ruleSet: RuleSetIdentity;
   readonly beside: BesideItemFolder;
   readonly inheritedRecordKinds: readonly RecordKind[];
+  readonly mapRecipeToSplit: MapRecipeToSplit;
 };
 
-type ItemRead = Result<PlacedItem, VersionTwoLoadFailure>;
+type ItemsRead = Result<readonly PlacedItem[], VersionTwoLoadFailure>;
 
 const malformed = (request: {
   readonly path: string;
@@ -77,44 +81,60 @@ const readFacts = (request: {
     : { outcome: "ok", value: { file: "present", text: text.value } };
 };
 
-const readPlacedItem = (request: ItemFolder & { readonly files: ItemFiles }): ItemRead => {
+type JoinItemPath = (file: string) => string;
+
+const mapRefusalToFailure = (request: {
+  readonly refusal: PlacedItemRefusal;
+  readonly join: JoinItemPath;
+}): VersionTwoLoadFailure => {
+  const { join, refusal } = request;
+  return refusal.kind === "facts-in-page"
+    ? { kind: "item-facts-in-page", path: join(refusal.path) }
+    : malformed({ path: join(refusal.path), detail: refusal.refusal });
+};
+
+const mapFoundItemToPlacedItem = (request: {
+  readonly found: FoundItem;
+  readonly join: JoinItemPath;
+}): Result<PlacedItem, VersionTwoLoadFailure> => {
+  const { found, join } = request;
+  const prosedItem = createPlacedItem(found);
+  return prosedItem.outcome === "failed"
+    ? { outcome: "failed", error: mapRefusalToFailure({ refusal: prosedItem.error, join }) }
+    : { outcome: "ok", value: { ...prosedItem.value.placed, sourceFile: join(found.source) } };
+};
+
+const readFileItems = (request: ItemFolder & { readonly files: ItemFiles }): ItemsRead => {
+  const { fileText, files } = request;
   const join = (file: string): string => request.path.join({ segments: [request.root, file] });
-  const page = readText({ fileText: request.fileText, path: join(request.files.page) });
+  const page = readText({ fileText, path: join(files.page) });
   if (page.outcome === "failed") {
     return page;
   }
-  const facts = readFacts({
-    fileText: request.fileText,
-    path: join(request.files.facts),
-    files: request.files,
-  });
+  const facts = readFacts({ fileText, path: join(files.facts), files });
   if (facts.outcome === "failed") {
     return facts;
   }
-  const prosedItem = createPlacedItem({
-    files: request.files,
+  const found = mapTextsToFoundItems({
+    files,
     page: page.value,
     facts: facts.value,
+    mapRecipeToSplit: request.mapRecipeToSplit,
   });
-  if (prosedItem.outcome === "failed") {
-    const { error } = prosedItem;
-    return {
-      outcome: "failed",
-      error:
-        error.kind === "facts-in-page"
-          ? { kind: "item-facts-in-page", path: join(error.path) }
-          : malformed({ path: join(error.path), detail: error.refusal }),
-    };
-  }
-  return {
-    outcome: "ok",
-    value: { ...prosedItem.value.placed, sourceFile: join(request.files.page) },
-  };
+  return found.outcome === "failed"
+    ? {
+        outcome: "failed",
+        error: malformed({ path: join(found.error.path), detail: found.error.refusal }),
+      }
+    : everyOk({
+        entries: found.value,
+        resolve: (each) => mapFoundItemToPlacedItem({ found: each, join }),
+      });
 };
 
 const readPlacedItems = (
   request: ItemFolder & { readonly files: readonly string[] },
-): Result<readonly PlacedItem[], VersionTwoLoadFailure> => {
+): ItemsRead => {
   const paired = mapPathsToItemFiles({ paths: request.files });
   if (paired.outcome === "failed") {
     return {
@@ -125,17 +145,14 @@ const readPlacedItems = (
       }),
     };
   }
-  const reads = paired.value.map((files) => readPlacedItem({ ...request, files }));
-  const failure = reads.find((each) => each.outcome === "failed");
-  return failure?.outcome === "failed"
-    ? failure
-    : {
-        outcome: "ok",
-        value: reads.flatMap((each) => (each.outcome === "ok" ? [each.value] : [])),
-      };
+  const reads = everyOk({
+    entries: paired.value,
+    resolve: (files) => readFileItems({ ...request, files }),
+  });
+  return reads.outcome === "failed" ? reads : { outcome: "ok", value: reads.value.flat() };
 };
 
-const createSourceKey = (placed: PlacedItem): string =>
+const createSourceKey = (placed: Pick<PlacedItem, "name" | "within">): string =>
   placed.within === undefined
     ? placed.name
     : mapCheckToAddressText({ check: { name: placed.name, symptom: { name: placed.within } } });
@@ -162,6 +179,23 @@ const addSourceFile = <Item extends { readonly name: string }>(request: {
   return sourceFile === undefined ? request.item : { ...request.item, sourceFile };
 };
 
+const addExamplePages = (request: {
+  readonly recipe: Recipe;
+  readonly files: ReadonlyMap<string, string>;
+}): Recipe => {
+  const { files, recipe } = request;
+  return recipe.examples === undefined
+    ? recipe
+    : {
+        ...recipe,
+        examples: recipe.examples.map((example) => ({
+          ...example,
+          page:
+            files.get(createSourceKey({ name: example.name, within: recipe.name })) ?? example.page,
+        })),
+      };
+};
+
 const addSourceFiles = (request: {
   readonly content: CatalogueContent;
   readonly items: readonly PlacedItem[];
@@ -172,6 +206,7 @@ const addSourceFiles = (request: {
   const caseFiles = mapItemsToSourceFiles({ items, kind: "case" });
   const symptomFiles = mapItemsToSourceFiles({ items, kind: "symptom" });
   const recipeFiles = mapItemsToSourceFiles({ items, kind: "recipe" });
+  const exampleFiles = mapItemsToSourceFiles({ items, kind: "example" });
   const checkFiles = mapItemsToSourceFiles({ items, kind: "check" });
   return {
     ...content,
@@ -183,7 +218,12 @@ const addSourceFiles = (request: {
     symptoms: content.symptoms.map((symptom) =>
       addSourceFile({ item: symptom, files: symptomFiles }),
     ),
-    recipes: content.recipes.map((recipe) => addSourceFile({ item: recipe, files: recipeFiles })),
+    recipes: content.recipes.map((recipe) =>
+      addSourceFile({
+        item: addExamplePages({ recipe, files: exampleFiles }),
+        files: recipeFiles,
+      }),
+    ),
     checks: content.checks.map((check) => ({
       ...check,
       page: checkFiles.get(mapCheckToAddressText({ check })) ?? check.page,

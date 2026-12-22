@@ -9,6 +9,7 @@ import { createClauseAddress } from "../../../domain/rule-set/create-clause-addr
 import { createRuleSetName } from "../../../domain/rule-set/create-rule-set-name.ts";
 import type { RuleSetName } from "../../../domain/rule-set/identifier-types.ts";
 import { createPathPort } from "../../node/path-port.ts";
+import type { MapRecipeToSplit } from "./found-item.ts";
 import type { ReadCheckForms } from "./item-document.ts";
 import {
   type BesideItemFolder,
@@ -29,6 +30,12 @@ const NOTHING_BESIDE: BesideItemFolder = {
 const WRITTEN_OUT_ANSWERS_PAGE = "# Written-out answers\n";
 
 const WRITTEN_OUT_ANSWERS_FACTS = '{ "principle": "tests-are-ours", "standing": "accepted" }';
+
+const EXAMPLE_FACTS =
+  '{ "answers": [{ "check": "date-used-directly#clock-sources", "form": "a-date-call" }] }';
+
+const RECIPE_FACTS =
+  '{ "serves": [{ "rule": "written-out-answers" }], "standing": "accepted", "reason": { "text": "the world is passed in", "standing": "accepted" } }';
 
 const fileTextReading = (read: FileTextPort["read"]): FileTextPort => ({
   read,
@@ -91,8 +98,16 @@ const createAssemblyDirectory = (): DirectoryPort => ({
     .mockReturnValueOnce({
       outcome: "ok",
       value: [
+        { name: "world-values-through-a-port", kind: "directory" },
         { name: "world-values-through-a-port.json", kind: "file" },
         { name: "world-values-through-a-port.md", kind: "file" },
+      ],
+    })
+    .mockReturnValueOnce({
+      outcome: "ok",
+      value: [
+        { name: "a-date-call.json", kind: "file" },
+        { name: "a-date-call.md", kind: "file" },
       ],
     })
     .mockReturnValueOnce({
@@ -133,12 +148,10 @@ const createAssemblyFileText = (): FileTextPort =>
       .mockReturnValueOnce({ outcome: "ok", value: '{ "phrase": "debt" }' })
       .mockReturnValueOnce({ outcome: "ok", value: WRITTEN_OUT_ANSWERS_PAGE })
       .mockReturnValueOnce({ outcome: "ok", value: WRITTEN_OUT_ANSWERS_FACTS })
-      .mockReturnValueOnce({ outcome: "ok", value: "# World values through a port\n" })
-      .mockReturnValueOnce({
-        outcome: "ok",
-        value:
-          '{ "serves": [{ "rule": "written-out-answers" }], "standing": "accepted", "reason": { "text": "the world is passed in", "standing": "accepted" } }',
-      })
+      .mockReturnValueOnce({ outcome: "ok", value: "# World values, as found\n" })
+      .mockReturnValueOnce({ outcome: "ok", value: '{ "as": "found" }' })
+      .mockReturnValueOnce({ outcome: "ok", value: "# A date call\n" })
+      .mockReturnValueOnce({ outcome: "ok", value: EXAMPLE_FACTS })
       .mockReturnValueOnce({ outcome: "ok", value: "# Date used directly\n" })
       .mockReturnValueOnce({
         outcome: "ok",
@@ -184,10 +197,45 @@ const createAssembledReferences = () => {
     breachUsuallySits: "in the unit",
     mayIndicate: [{ case: owedCase, points: [{ kind: "rule", rule }] }],
     correctUses: [{ kind: debt, situation: "correct use" }],
-    recipes: [recipe],
+    recipes: [
+      {
+        ...recipe,
+        examples: createAssembledExamples({
+          splitPage: "world-values-through-a-port/a-split-call.md",
+          filePage: "world-values-through-a-port/a-date-call.md",
+        }),
+      },
+    ],
   };
 
   return { acme, principle, rule, owedCase, recipe, debt, symptom };
+};
+
+const createAssembledExamples = (request: {
+  readonly splitPage: string;
+  readonly filePage: string;
+}) => {
+  const answers = [
+    {
+      check: {
+        name: "clock-sources",
+        symptom: { ruleSet: { name: "acme" }, name: "date-used-directly" },
+      },
+      form: "a-date-call",
+    },
+  ];
+  return [
+    {
+      name: "a-split-call",
+      page: request.splitPage,
+      answers,
+    },
+    {
+      name: "a-date-call",
+      page: request.filePage,
+      answers,
+    },
+  ];
 };
 
 const createAssembledContent = () => {
@@ -198,7 +246,14 @@ const createAssembledContent = () => {
     rules: [{ ...rule, sourceFile: "/content/rules/written-out-answers.md" }],
     cases: [{ ...owedCase, sourceFile: "/content/cases/does-one-job.md" }],
     recipes: [
-      { ...recipe, sourceFile: "/content/typescript/recipes/world-values-through-a-port.md" },
+      {
+        ...recipe,
+        sourceFile: "/content/typescript/recipes/world-values-through-a-port.md",
+        examples: createAssembledExamples({
+          splitPage: "/content/typescript/recipes/world-values-through-a-port.md#a-split-call",
+          filePage: "/content/typescript/recipes/world-values-through-a-port/a-date-call.md",
+        }),
+      },
     ],
     recordKinds: [
       {
@@ -230,6 +285,13 @@ const createAssembly = (request: {
   readonly root: AbsolutePath;
 }) => {
   const fileText = createAssemblyFileText();
+  const mapRecipeToSplit = vi.fn<MapRecipeToSplit>().mockReturnValue({
+    outcome: "ok",
+    value: {
+      recipe: { page: "# World values through a port\n", facts: RECIPE_FACTS },
+      examples: [{ name: "a-split-call", page: "# A split call\n", facts: EXAMPLE_FACTS }],
+    },
+  });
   const beside: BesideItemFolder = {
     clauses: [
       {
@@ -246,10 +308,12 @@ const createAssembly = (request: {
 
   return {
     fileText,
+    mapRecipeToSplit,
     beside,
     content: createAssembledContent(),
     request: {
       inheritedRecordKinds: [],
+      mapRecipeToSplit,
       ruleSet: { name: request.acmeRuleSet },
       fileText,
       directory: createAssemblyDirectory(),
@@ -274,7 +338,7 @@ describe("createItemFolderCatalogueRepository", () => {
       root: root.value,
     });
 
-    const holding = createItemFolderCatalogueRepository(assembly.request).read({});
+    const holding = createItemFolderCatalogueRepository(assembly.request).read();
 
     expect(holding).toEqual({
       outcome: "ok",
@@ -295,7 +359,7 @@ describe("createItemFolderCatalogueRepository", () => {
       root: root.value,
     });
 
-    createItemFolderCatalogueRepository(assembly.request).read({});
+    createItemFolderCatalogueRepository(assembly.request).read();
 
     expect(assembly.fileText.read).toHaveBeenNthCalledWith(1, {
       path: "/content/cases/does-one-job.md",
@@ -303,10 +367,14 @@ describe("createItemFolderCatalogueRepository", () => {
     expect(assembly.fileText.read).toHaveBeenNthCalledWith(2, {
       path: "/content/cases/does-one-job.json",
     });
-    expect(assembly.fileText.read).toHaveBeenNthCalledWith(16, {
+    expect(assembly.fileText.read).toHaveBeenNthCalledWith(18, {
       path: "/content/typescript/symptoms/date-used-directly/clock-sources.json",
     });
-    expect(assembly.fileText.read).toHaveBeenCalledTimes(16);
+    expect(assembly.fileText.read).toHaveBeenCalledTimes(18);
+    expect(assembly.mapRecipeToSplit).toHaveBeenCalledExactlyOnceWith({
+      page: "# World values, as found\n",
+      facts: '{ "as": "found" }',
+    });
     expect(assembly.beside.readCheckForms).toHaveBeenCalledExactlyOnceWith({
       symptom: "date-used-directly",
       check: "clock-sources",
@@ -325,6 +393,7 @@ describe("createItemFolderCatalogueRepository", () => {
     };
 
     const holding = createItemFolderCatalogueRepository({
+      mapRecipeToSplit: vi.fn<MapRecipeToSplit>(),
       inheritedRecordKinds: [],
       ruleSet: "hone",
       fileText,
@@ -332,7 +401,7 @@ describe("createItemFolderCatalogueRepository", () => {
       path: PATH,
       root: root.value,
       beside: NOTHING_BESIDE,
-    }).read({});
+    }).read();
 
     expect(holding).toEqual({
       outcome: "ok",
@@ -353,6 +422,7 @@ describe("createItemFolderCatalogueRepository", () => {
     };
 
     const holding = createItemFolderCatalogueRepository({
+      mapRecipeToSplit: vi.fn<MapRecipeToSplit>(),
       inheritedRecordKinds: [],
       ruleSet: "hone",
       fileText: fileTextReading(vi.fn<FileTextPort["read"]>()),
@@ -360,7 +430,7 @@ describe("createItemFolderCatalogueRepository", () => {
       path: PATH,
       root: root.value,
       beside: NOTHING_BESIDE,
-    }).read({});
+    }).read();
 
     expect(holding).toEqual({
       outcome: "failed",
@@ -383,6 +453,7 @@ describe("createItemFolderCatalogueRepository", () => {
     };
 
     const holding = createItemFolderCatalogueRepository({
+      mapRecipeToSplit: vi.fn<MapRecipeToSplit>(),
       inheritedRecordKinds: [],
       ruleSet: "hone",
       fileText: fileTextReading(vi.fn<FileTextPort["read"]>()),
@@ -390,7 +461,7 @@ describe("createItemFolderCatalogueRepository", () => {
       path: PATH,
       root: root.value,
       beside: NOTHING_BESIDE,
-    }).read({});
+    }).read();
 
     expect(holding).toEqual({
       outcome: "failed",
@@ -398,6 +469,49 @@ describe("createItemFolderCatalogueRepository", () => {
         kind: "file-malformed",
         path: "/content/typescript/symptoms/a/b/c.md",
         detail: "sits where no kind of item is kept",
+      },
+    });
+  });
+
+  it("fails naming a recipe's facts file that does not split", () => {
+    const root = createAbsoluteRoot(ROOT);
+    assert(root.outcome === "ok");
+    const directory: DirectoryPort = {
+      list: vi
+        .fn<DirectoryPort["list"]>()
+        .mockReturnValueOnce({ outcome: "ok", value: [{ name: "typescript", kind: "directory" }] })
+        .mockReturnValueOnce({ outcome: "ok", value: [{ name: "recipes", kind: "directory" }] })
+        .mockReturnValueOnce({
+          outcome: "ok",
+          value: [
+            { name: "a.json", kind: "file" },
+            { name: "a.md", kind: "file" },
+          ],
+        }),
+      create: vi.fn<DirectoryPort["create"]>(),
+    };
+
+    const holding = createItemFolderCatalogueRepository({
+      mapRecipeToSplit: vi
+        .fn<MapRecipeToSplit>()
+        .mockReturnValue({ outcome: "failed", error: "holds an example with no anchor" }),
+      inheritedRecordKinds: [],
+      ruleSet: "hone",
+      fileText: fileTextReading(
+        vi.fn<FileTextPort["read"]>().mockReturnValue({ outcome: "ok", value: "# A\n" }),
+      ),
+      directory,
+      path: PATH,
+      root: root.value,
+      beside: NOTHING_BESIDE,
+    }).read();
+
+    expect(holding).toEqual({
+      outcome: "failed",
+      error: {
+        kind: "file-malformed",
+        path: "/content/typescript/recipes/a.json",
+        detail: "holds an example with no anchor",
       },
     });
   });
@@ -422,6 +536,7 @@ describe("createItemFolderCatalogueRepository", () => {
     );
 
     const holding = createItemFolderCatalogueRepository({
+      mapRecipeToSplit: vi.fn<MapRecipeToSplit>(),
       inheritedRecordKinds: [],
       ruleSet: "hone",
       fileText,
@@ -429,7 +544,7 @@ describe("createItemFolderCatalogueRepository", () => {
       path: PATH,
       root: root.value,
       beside: NOTHING_BESIDE,
-    }).read({});
+    }).read();
 
     expect(holding).toEqual({
       outcome: "failed",
@@ -462,6 +577,7 @@ describe("createItemFolderCatalogueRepository", () => {
     );
 
     const holding = createItemFolderCatalogueRepository({
+      mapRecipeToSplit: vi.fn<MapRecipeToSplit>(),
       inheritedRecordKinds: [],
       ruleSet: "hone",
       fileText,
@@ -469,7 +585,7 @@ describe("createItemFolderCatalogueRepository", () => {
       path: PATH,
       root: root.value,
       beside: NOTHING_BESIDE,
-    }).read({});
+    }).read();
 
     expect(holding).toEqual({
       outcome: "failed",
@@ -496,6 +612,7 @@ describe("createItemFolderCatalogueRepository", () => {
     const fileText = fileTextReading(vi.fn<FileTextPort["read"]>());
 
     const holding = createItemFolderCatalogueRepository({
+      mapRecipeToSplit: vi.fn<MapRecipeToSplit>(),
       inheritedRecordKinds: [],
       ruleSet: "hone",
       fileText,
@@ -503,7 +620,7 @@ describe("createItemFolderCatalogueRepository", () => {
       path: PATH,
       root: root.value,
       beside: NOTHING_BESIDE,
-    }).read({});
+    }).read();
 
     expect(holding).toEqual({
       outcome: "failed",
@@ -540,6 +657,7 @@ describe("createItemFolderCatalogueRepository", () => {
     );
 
     const holding = createItemFolderCatalogueRepository({
+      mapRecipeToSplit: vi.fn<MapRecipeToSplit>(),
       inheritedRecordKinds: [],
       ruleSet: "hone",
       fileText,
@@ -547,7 +665,7 @@ describe("createItemFolderCatalogueRepository", () => {
       path: PATH,
       root: root.value,
       beside: NOTHING_BESIDE,
-    }).read({});
+    }).read();
 
     expect(holding).toEqual({
       outcome: "failed",
@@ -588,6 +706,7 @@ describe("createItemFolderCatalogueRepository", () => {
     );
 
     const holding = createItemFolderCatalogueRepository({
+      mapRecipeToSplit: vi.fn<MapRecipeToSplit>(),
       inheritedRecordKinds: [],
       ruleSet: "hone",
       fileText,
@@ -595,7 +714,7 @@ describe("createItemFolderCatalogueRepository", () => {
       path: PATH,
       root: root.value,
       beside: NOTHING_BESIDE,
-    }).read({});
+    }).read();
 
     expect(holding).toEqual({
       outcome: "failed",
@@ -625,6 +744,7 @@ describe("createItemFolderCatalogueRepository", () => {
     };
 
     const holding = createItemFolderCatalogueRepository({
+      mapRecipeToSplit: vi.fn<MapRecipeToSplit>(),
       inheritedRecordKinds: [],
       ruleSet: "hone",
       fileText: fileTextReading(
@@ -637,7 +757,7 @@ describe("createItemFolderCatalogueRepository", () => {
       path: PATH,
       root: root.value,
       beside: NOTHING_BESIDE,
-    }).read({});
+    }).read();
 
     expect(holding).toEqual({
       outcome: "failed",

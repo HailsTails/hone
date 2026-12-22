@@ -1283,8 +1283,10 @@ describe("createVersionOneProjectionPort mapping a version 1 projection's import
 
     expect(mapped).toEqual({
       outcome: "ok",
-      value:
-        'import piece0 from "../../node_modules/@hailstails/hone/mechanisms/eslint/CD-14/cd14/cd14.eslint-plugin.ts";\nexport default [{ plugins: { hone: piece0 } }];\n',
+      value: {
+        text: 'import piece0 from "../../node_modules/@hailstails/hone/mechanisms/eslint/CD-14/cd14/cd14.eslint-plugin.ts";\nexport default [{ plugins: { hone: piece0 } }];\n',
+        droppedNamespaces: [],
+      },
     });
   });
 
@@ -1326,6 +1328,12 @@ describe("createVersionOneProjectionPort mapping a version 1 projection's import
         rule: "no-for-of",
       },
     };
+    const versionTwoText = `import piece0_create from "../../node_modules/@hailstails/hone/src/namespace-plugin.ts";
+import piece0_0 from "../../node_modules/@hailstails/hone/mechanisms/eslint/CD-14/cd14/cd14.eslint-plugin.ts";
+import piece0_1 from "../../node_modules/@hailstails/hone/mechanisms/eslint/CD-15/loops/loops.eslint-plugin.ts";
+const piece0 = piece0_create({ namespace: "hone", rules: { "no-class-authoring": piece0_0.rules["no-class-authoring"], "no-for-of": piece0_1.rules["no-for-of"] } });
+export default [{ plugins: { hone: piece0 } }];
+`;
 
     const mapped = await projection.mapImportsToVersionTwo({
       projection: {
@@ -1345,16 +1353,11 @@ describe("createVersionOneProjectionPort mapping a version 1 projection's import
 
     expect(mapped).toEqual({
       outcome: "ok",
-      value: `import piece0_create from "../../node_modules/@hailstails/hone/src/namespace-plugin.ts";
-import piece0_0 from "../../node_modules/@hailstails/hone/mechanisms/eslint/CD-14/cd14/cd14.eslint-plugin.ts";
-import piece0_1 from "../../node_modules/@hailstails/hone/mechanisms/eslint/CD-15/loops/loops.eslint-plugin.ts";
-const piece0 = piece0_create({ namespace: "hone", rules: { "no-class-authoring": piece0_0.rules["no-class-authoring"], "no-for-of": piece0_1.rules["no-for-of"] } });
-export default [{ plugins: { hone: piece0 } }];
-`,
+      value: { text: versionTwoText, droppedNamespaces: [] },
     });
   });
 
-  it("refuses naming a version 1 namespace that no planned clause holds", async () => {
+  it("binds a version 1 namespace that no planned clause holds to an empty namespace plugin and names it as dropped", async () => {
     const classSyntax = createClauseAddress("CD-14#class-syntax");
     assert(classSyntax.outcome === "ok");
     assert(isEveryValue(ROOTS, isAbsolutePath));
@@ -1395,11 +1398,10 @@ export default [{ plugins: { hone: piece0 } }];
     });
 
     expect(mapped).toEqual({
-      outcome: "failed",
-      error: {
-        kind: "tool-failed",
-        detail:
-          "the version 1 projection imports the hone-cd2 rules, but no selected check draws on them",
+      outcome: "ok",
+      value: {
+        text: 'import piece0_create from "./node_modules/@hailstails/hone/src/namespace-plugin.ts";\nconst piece0 = piece0_create({ namespace: "hone-cd2", rules: {  } });\n',
+        droppedNamespaces: ["hone-cd2"],
       },
     });
   });
@@ -1446,6 +1448,6 @@ export default [{ plugins: { hone: piece0 } }];
       text,
     });
 
-    expect(mapped).toEqual({ outcome: "ok", value: text });
+    expect(mapped).toEqual({ outcome: "ok", value: { text, droppedNamespaces: [] } });
   });
 });

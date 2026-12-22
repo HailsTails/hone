@@ -841,13 +841,18 @@ describe("examplesOfForm", () => {
       reason: { text: "It names the result.", standing: "accepted" },
       examples: [
         {
-          anchor: "a-for-of",
+          name: "a-for-of",
+          page: "map-over-rows/a-for-of.md",
           answers: [
             { check, form: "a-for-of" },
             { check, form: "a-for-of" },
           ],
         },
-        { anchor: "a-while", answers: [{ check, form: "a-while" }] },
+        {
+          name: "a-while",
+          page: "map-over-rows/a-while.md",
+          answers: [{ check, form: "a-while" }],
+        },
       ],
     };
     const reduceToATotal: Recipe = {
@@ -856,7 +861,13 @@ describe("examplesOfForm", () => {
       title: "Reduce to a total",
       standing: "accepted",
       reason: { text: "It names the total.", standing: "accepted" },
-      examples: [{ anchor: "a-sum", answers: [{ check, form: "a-for-of" }] }],
+      examples: [
+        {
+          name: "a-sum",
+          page: "reduce-to-a-total/a-sum.md",
+          answers: [{ check, form: "a-for-of" }],
+        },
+      ],
     };
     const content = createRuleContent({
       catalogues: [
@@ -870,8 +881,19 @@ describe("examplesOfForm", () => {
     const examples = content.examplesOfForm({ check, form: "a-for-of" });
 
     expect(examples).toEqual([
-      { recipe: mapOverRows, anchor: "a-for-of" },
-      { recipe: reduceToATotal, anchor: "a-sum" },
+      {
+        name: "a-for-of",
+        page: "map-over-rows/a-for-of.md",
+        answers: [
+          { check, form: "a-for-of" },
+          { check, form: "a-for-of" },
+        ],
+      },
+      {
+        name: "a-sum",
+        page: "reduce-to-a-total/a-sum.md",
+        answers: [{ check, form: "a-for-of" }],
+      },
     ]);
   });
 
@@ -893,7 +915,13 @@ describe("examplesOfForm", () => {
                 title: "Map over rows",
                 standing: "accepted",
                 reason: { text: "It names the result.", standing: "accepted" },
-                examples: [{ anchor: "a-for-of", answers: [{ check, form: "a-for-of" }] }],
+                examples: [
+                  {
+                    name: "a-for-of",
+                    page: "map-over-rows/a-for-of.md",
+                    answers: [{ check, form: "a-for-of" }],
+                  },
+                ],
               },
             ],
           },

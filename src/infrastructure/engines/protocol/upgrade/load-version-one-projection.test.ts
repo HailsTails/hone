@@ -127,10 +127,10 @@ describe("versionOneProjectionPortOver", () => {
     const prepare = vi
       .fn()
       .mockResolvedValue({ outcome: "ok", value: [{ path: PROJECTION, effect: "unchanged" }] });
-    const mapImportsToVersionTwo = vi.fn().mockResolvedValue({
-      outcome: "ok",
-      value: 'import piece0 from "@hailstails/hone/reused-rules/eslint";\n',
-    });
+    const versionTwoImports = { text: "export default [];\n", droppedNamespaces: ["hone-cd2"] };
+    const mapImportsToVersionTwo = vi
+      .fn()
+      .mockResolvedValue({ outcome: "ok", value: versionTwoImports });
     const runnerModuleOf = vi.fn<RunnerModuleOf>().mockResolvedValue({
       outcome: "ok",
       value: {
@@ -161,10 +161,7 @@ describe("versionOneProjectionPortOver", () => {
     expect({ inspected, prepared, mapped }).toEqual({
       inspected: { outcome: "ok", value: { files: [PROJECTION], clauseRuleIds: [] } },
       prepared: { outcome: "ok", value: [{ path: PROJECTION, effect: "unchanged" }] },
-      mapped: {
-        outcome: "ok",
-        value: 'import piece0 from "@hailstails/hone/reused-rules/eslint";\n',
-      },
+      mapped: { outcome: "ok", value: versionTwoImports },
     });
     expect(inspect).toHaveBeenCalledExactlyOnceWith({ ...REQUEST, repoRoot, installRoot });
     expect(prepare).toHaveBeenCalledExactlyOnceWith({ ...REQUEST, repoRoot, installRoot });
@@ -184,7 +181,7 @@ describe("versionOneProjectionPortOver", () => {
             packageName: "eslint",
             peer: "optional",
             supported: "^10.15.0",
-            found: "not installed",
+            found: { state: "not-installed" },
           },
         ],
       },
@@ -214,7 +211,7 @@ describe("versionOneProjectionPortOver", () => {
             packageName: "eslint",
             peer: "optional",
             supported: "^10.15.0",
-            found: "not installed",
+            found: { state: "not-installed" },
           },
         ],
       },
@@ -270,7 +267,9 @@ describe("versionOneProjectionPortOver", () => {
       projection: { ...REQUEST, repoRoot, installRoot },
       file: projectionPath.value,
     };
-    const mapImportsToVersionTwo = vi.fn().mockResolvedValue({ outcome: "ok", value: 7 });
+    const mapImportsToVersionTwo = vi
+      .fn()
+      .mockResolvedValue({ outcome: "ok", value: { text: 7, droppedNamespaces: [] } });
     const runnerModuleOf = vi.fn<RunnerModuleOf>().mockResolvedValue({
       outcome: "ok",
       value: {

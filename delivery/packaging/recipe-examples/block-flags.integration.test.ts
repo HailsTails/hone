@@ -44,20 +44,20 @@ describe("createBlockFlagsPort, over the real walker and ESLint", () => {
     assert(blockFile.outcome === "ok");
     const loop = {
       recipe: "assert-to-narrow",
-      anchor: "a-loop",
+      example: "a-loop",
       position: 1,
       source:
         'declare const rows: readonly string[];\nfor (const row of rows) {\n  expect(row).toBe("a");\n}\n',
     };
     const untyped = {
       recipe: "assert-to-narrow",
-      anchor: "an-any",
+      example: "an-any",
       position: 1,
       source: "declare const row: any;\nexpect(row).toBe(1);\n",
     };
     const clean = {
       recipe: "assert-to-narrow",
-      anchor: "clean",
+      example: "clean",
       position: 1,
       source: "expect(1).toBe(1);\n",
     };

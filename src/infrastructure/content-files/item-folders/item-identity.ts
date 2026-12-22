@@ -7,6 +7,7 @@ export type ItemKind =
   | "rule"
   | "case"
   | "recipe"
+  | "example"
   | "record-kind"
   | "symptom"
   | "check";
@@ -58,7 +59,15 @@ const LANGUAGE_KIND_FOLDERS: ReadonlyMap<string, ItemKind> = new Map<string, Ite
   ["recipes", "recipe"],
 ]);
 
-const CHECKS_UNDER = "symptoms";
+type HeldWithin = { readonly kind: "check" | "example"; readonly place: string };
+
+const LANGUAGE_FOLDERS_HOLDING_WITHIN: ReadonlyMap<string, HeldWithin> = new Map<
+  string,
+  HeldWithin
+>([
+  ["symptoms", { kind: "check", place: "a check sits in the folder of its symptom" }],
+  ["recipes", { kind: "example", place: "an example sits in the folder of its recipe" }],
+]);
 
 const NOT_A_NAME = "is not a lower-case hyphenated name";
 
@@ -79,6 +88,7 @@ const nameRefusalOf = (request: {
     case "rule":
     case "case":
     case "recipe":
+    case "example":
     case "symptom":
     case "check":
       return isCatalogueName(request.name) ? undefined : `${request.name} ${NOT_A_NAME}`;
@@ -90,10 +100,16 @@ const named = (request: ItemIdentity): Placement => {
   return refusal === undefined ? placed(request) : refused(refusal);
 };
 
-const checkOf = (request: { readonly stem: string; readonly symptom: string }): Placement =>
-  isCatalogueName(request.symptom)
-    ? named({ kind: "check", name: request.stem, within: request.symptom })
-    : refused(`${request.symptom} ${NOT_A_NAME}, and a check sits in the folder of its symptom`);
+const mapFolderToPlacement = (request: {
+  readonly held: HeldWithin;
+  readonly stem: string;
+  readonly folder: string;
+}): Placement => {
+  const { folder, held, stem } = request;
+  return isCatalogueName(folder)
+    ? named({ kind: held.kind, name: stem, within: folder })
+    : refused(`${folder} ${NOT_A_NAME}, and ${held.place}`);
+};
 
 const placementOfFolders = (request: {
   readonly folders: readonly string[];
@@ -108,8 +124,9 @@ const placementOfFolders = (request: {
   if (request.folders.length === 2 && languageKind !== undefined) {
     return named({ kind: languageKind, name: request.stem, within: undefined });
   }
-  if (request.folders.length === 3 && second === CHECKS_UNDER && third !== undefined) {
-    return checkOf({ stem: request.stem, symptom: third });
+  const held = second === undefined ? undefined : LANGUAGE_FOLDERS_HOLDING_WITHIN.get(second);
+  if (request.folders.length === 3 && held !== undefined && third !== undefined) {
+    return mapFolderToPlacement({ held, stem: request.stem, folder: third });
   }
   return refused("sits where no kind of item is kept");
 };

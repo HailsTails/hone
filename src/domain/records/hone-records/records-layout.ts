@@ -5,7 +5,7 @@ import type { Result } from "../../result.ts";
 import type { RuleSetIdentity } from "../../rule-set/clause-address-types.ts";
 import { createRuleSetFacts, mapRecordsSegmentsToRuleSet } from "../../rule-set/rule-set-facts.ts";
 import type { RecordsFolderKind } from "./hone-record.ts";
-import type { NamedFolderKind } from "./named-folder-kind.ts";
+import { NAMED_FOLDER_KINDS, type NamedFolderKind } from "./named-folder-kind.ts";
 
 export const RECORDS_VERSION = 2;
 
@@ -14,12 +14,6 @@ export const RECORDS_FOLDER = "hone-records";
 export const RECORDS_FILE_EXTENSION = ".json";
 
 export type SingleFileKind = Extract<RecordsFolderKind, "dependency-records">;
-
-export const NAMED_FOLDER_KINDS: readonly NamedFolderKind[] = [
-  "authorised-locations",
-  "debt",
-  "deviations",
-];
 
 export const SINGLE_FILE_KINDS: readonly SingleFileKind[] = ["dependency-records"];
 

@@ -58,6 +58,7 @@ describe("createSelectionFile reading the selection", () => {
         "CD-14#decorator-syntax": "not-adopted",
       },
       exclude: ["vendor", "src/generated.ts"],
+      eslintConfigLookup: "repository-root",
       eslintConfigRoots: ["packages/a", "apps/web"],
       fileExceptionWhyChains: "optional",
       reportOutput: "counts",
@@ -85,6 +86,7 @@ describe("createSelectionFile reading the selection", () => {
         ruleSets: [["team", { location: "repo-root" }]],
         clauses,
         exclude: ["vendor", "src/generated.ts"],
+        eslintConfigLookup: "repository-root",
         eslintConfigRoots: ["packages/a", "apps/web"],
         fileExceptionWhyChains: "optional",
         reportOutput: "counts",
@@ -469,19 +471,23 @@ describe("createSelectionFile refusing a rule-set name or clause", () => {
     });
   });
 
-  it("refuses a reserved rule-set name before a clause selected twice", () => {
-    const document = {
-      version: 1,
-      ruleSets: { hone: "team-rules" },
+  it.each([
+    {
+      before: "a clause selected twice",
+      name: "hone",
       clauses: { "CD-14#class-syntax": "walker", "hone/CD-14#class-syntax": "walker" },
-    };
+    },
+    {
+      before: "the clause addresses that name it",
+      name: "hone-web",
+      clauses: { "hone-web/CD-14#class-syntax": "walker" },
+    },
+  ])("refuses the reserved rule-set name $name before $before", ({ name, clauses }) => {
+    const document = { version: 1, ruleSets: { [name]: "team-rules" }, clauses };
 
     const file = createSelectionFile({ document, path: "/repo/disciplines.json" });
 
-    expect(file).toEqual({
-      outcome: "failed",
-      error: { kind: "reserved-rule-set-name", name: "hone" },
-    });
+    expect(file).toEqual({ outcome: "failed", error: { kind: "reserved-rule-set-name", name } });
   });
 });
 

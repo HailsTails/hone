@@ -1,6 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
 
-import { RULE_WITHOUT_SOURCE } from "../pieces/rule-without-source.ts";
 import { createReusedRulePort } from "./reused-rules.ts";
 
 const createsNoVisitor = () => ({});
@@ -69,7 +68,7 @@ describe("createReusedRulePort", () => {
     });
   });
 
-  it("gives a rule that reports nothing for any rule of a source it did not read", () => {
+  it("fails naming the source a rule needs when that source was not read", () => {
     const port = createReusedRulePort({
       eslint: { state: "read", rules: {} },
       "typescript-eslint": { state: "unread" },
@@ -77,7 +76,10 @@ describe("createReusedRulePort", () => {
 
     const read = port.read({ reuses: "typescript-eslint", rule: "max-params" });
 
-    expect(read).toEqual({ outcome: "ok", value: RULE_WITHOUT_SOURCE });
+    expect(read).toEqual({
+      outcome: "failed",
+      error: { kind: "source-unread", reuses: "typescript-eslint", rule: "max-params" },
+    });
   });
 
   it("fails naming a rule the package does not hold, though another package holds it", () => {

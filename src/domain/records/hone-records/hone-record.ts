@@ -57,7 +57,11 @@ export type WrittenCount = Required<Pick<Debt, "findings">>;
 
 export type StatedDebt = Debt & { readonly holding: Stated };
 
-export type AuthorisedLocationLack = "case" | "owes" | "whyChain";
+type AuthorisedLocationLacks = readonly ["case", "owes", "whyChain"];
+
+export type AuthorisedLocationLack = AuthorisedLocationLacks[number];
+
+export const AUTHORISED_LOCATION_LACKS: AuthorisedLocationLacks = ["case", "owes", "whyChain"];
 
 export type CatalogueNote =
   | { readonly kind: "unknown-check"; readonly symptom: SymptomAddress; readonly check: string }

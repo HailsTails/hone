@@ -11,7 +11,7 @@ import { createDefaultDirectoryTreePort } from "./directory-tree-port.ts";
 type TemporaryDirectoryFailure = { readonly detail: string };
 
 const path = createDefaultPathPort({});
-const tree = createDefaultDirectoryTreePort({});
+const tree = createDefaultDirectoryTreePort();
 
 export const createFreshDirectory = (request: {
   readonly parent: AbsolutePath;

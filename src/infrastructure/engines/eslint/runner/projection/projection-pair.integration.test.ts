@@ -96,7 +96,7 @@ const bindPiece = (request: {
 
 const directory = createDefaultDirectoryPort({});
 
-const directoryTree = createDefaultDirectoryTreePort({});
+const directoryTree = createDefaultDirectoryTreePort();
 
 const writeConfigurations = (request: {
   readonly scratch: AbsolutePath;

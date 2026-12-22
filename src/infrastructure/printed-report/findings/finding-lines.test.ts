@@ -486,6 +486,7 @@ describe("mapFindingToLine", () => {
       name: "test-body",
       symptom: { ruleSet: TOOL_RULE_SET, name: "branch-in-a-test" },
     };
+    const answers = [{ check: remedyCheck, form: "branching-with-if" }];
     const honeRemedyTestBody: Check = {
       ...TEST_BODY_CHECK,
       page: "/installed/rules/typescript/symptoms/branch-in-a-test/test-body.md",
@@ -497,18 +498,18 @@ describe("mapFindingToLine", () => {
       recipes: [
         {
           ...ASSERT_TO_NARROW,
-          sourceFile: "/installed/rules/typescript/recipes/assert-to-narrow.md",
           examples: [
-            { anchor: "a-ternary", answers: [{ check: remedyCheck, form: "a-ternary" }] },
-            { anchor: "an-if", answers: [{ check: remedyCheck, form: "branching-with-if" }] },
+            {
+              name: "a-ternary",
+              page: "/installed/recipes/a-ternary.md",
+              answers: [{ check: remedyCheck, form: "a-ternary" }],
+            },
+            { name: "an-if", page: "/installed/recipes/an-if.md", answers },
           ],
         },
         {
           ...IT_EACH_OVER_TYPED_ROWS,
-          sourceFile: "/installed/rules/typescript/recipes/it-each-over-typed-rows.md",
-          examples: [
-            { anchor: "branching", answers: [{ check: remedyCheck, form: "branching-with-if" }] },
-          ],
+          examples: [{ name: "branching", page: "/installed/recipes/branching.md", answers }],
         },
       ],
     };
@@ -518,8 +519,8 @@ describe("mapFindingToLine", () => {
       .fn<ShownPathOf>()
       .mockReturnValueOnce("shown/symptoms/branch-in-a-test.md")
       .mockReturnValueOnce("shown/symptoms/branch-in-a-test/test-body.md")
-      .mockReturnValueOnce("shown/recipes/assert-to-narrow.md")
-      .mockReturnValueOnce("shown/recipes/it-each-over-typed-rows.md");
+      .mockReturnValueOnce("shown/recipes/assert-to-narrow/an-if.md")
+      .mockReturnValueOnce("shown/recipes/it-each-over-typed-rows/branching.md");
 
     const line = mapFindingToLine({
       content: createRuleContent({
@@ -535,44 +536,11 @@ describe("mapFindingToLine", () => {
     expect(showPage.mock.calls).toEqual([
       [{ target: "node_modules/@hailstails/hone/rules/typescript/symptoms/branch-in-a-test.md" }],
       [{ target: "/installed/rules/typescript/symptoms/branch-in-a-test/test-body.md" }],
-      [{ target: "/installed/rules/typescript/recipes/assert-to-narrow.md" }],
-      [{ target: "/installed/rules/typescript/recipes/it-each-over-typed-rows.md" }],
+      [{ target: "/installed/recipes/an-if.md" }],
+      [{ target: "/installed/recipes/branching.md" }],
     ]);
     expect(line).toBe(
-      "branch-in-a-test#test-body walker src/orders/charge-order.test.ts:22:2 if (result.ok) {\\n  return; symptom: branch-in-a-test (shown/symptoms/branch-in-a-test.md) may indicate: straight-through-tests, no-hidden-effects form: branching-with-if (shown/symptoms/branch-in-a-test/test-body.md#branching-with-if) fix: write one test per case, or one it.each table (shown/recipes/assert-to-narrow.md#an-if, shown/recipes/it-each-over-typed-rows.md#branching)",
-    );
-  });
-
-  it("names after a Hone finding's fix an example whose recipe has no source file by the recipe's name", () => {
-    const remedyCheck: CheckAddress = {
-      name: "test-body",
-      symptom: { ruleSet: TOOL_RULE_SET, name: "branch-in-a-test" },
-    };
-    const catalogue: SymptomCatalogue = {
-      ...REPORT_CATALOGUE,
-      recipes: [
-        {
-          ...ASSERT_TO_NARROW,
-          examples: [
-            { anchor: "an-if", answers: [{ check: remedyCheck, form: "branching-with-if" }] },
-          ],
-        },
-      ],
-    };
-    const testFile = createRepoPath(TEST_FILE);
-    assert(testFile.outcome === "ok");
-
-    const line = mapFindingToLine({
-      content: createRuleContent({ catalogues: [{ ruleSet: TOOL_RULE_SET, catalogue }] }),
-      engines: createCheckEngines({
-        catalogues: [{ checks: [{ ...TEST_BODY_CHECK, heldSymptom: BRANCH_IN_A_TEST }] }],
-      }),
-      finding: { ...BRANCH_FINDING, file: testFile.value },
-      showPage: ({ target }) => target,
-    });
-
-    expect(line).toBe(
-      "branch-in-a-test#test-body walker src/orders/charge-order.test.ts:22:2 if (result.ok) {\\n  return; symptom: branch-in-a-test (node_modules/@hailstails/hone/rules/typescript/symptoms/branch-in-a-test.md) may indicate: straight-through-tests, no-hidden-effects form: branching-with-if (branch-in-a-test/test-body.md#branching-with-if) fix: write one test per case, or one it.each table (assert-to-narrow.md#an-if)",
+      "branch-in-a-test#test-body walker src/orders/charge-order.test.ts:22:2 if (result.ok) {\\n  return; symptom: branch-in-a-test (shown/symptoms/branch-in-a-test.md) may indicate: straight-through-tests, no-hidden-effects form: branching-with-if (shown/symptoms/branch-in-a-test/test-body.md#branching-with-if) fix: write one test per case, or one it.each table (shown/recipes/assert-to-narrow/an-if.md, shown/recipes/it-each-over-typed-rows/branching.md)",
     );
   });
 
@@ -607,7 +575,8 @@ describe("mapFindingToLine", () => {
           sourceFile: "team-rules/rules/typescript/recipes/it-each-over-typed-rows.md",
           examples: [
             {
-              anchor: "branching",
+              name: "branching",
+              page: "team-rules/rules/typescript/recipes/it-each-over-typed-rows/branching.md",
               answers: [{ check: teamCheck, form: "branching-with-if" }],
             },
           ],
@@ -659,11 +628,11 @@ describe("mapFindingToLine", () => {
       symptom: { ruleSet: acmeSet, name: "branch-in-a-test" },
       page: "/repo/team-rules/rules/typescript/checks/branch-in-a-test/test-body.md",
     };
+    const answers = [{ check, form: "branching-with-if" }];
     const recipe: Recipe = {
       ...IT_EACH_OVER_TYPED_ROWS,
       ruleSet: acmeSet,
-      sourceFile: "/repo/team-rules/rules/typescript/recipes/it-each-over-typed-rows.md",
-      examples: [{ anchor: "branching", answers: [{ check, form: "branching-with-if" }] }],
+      examples: [{ name: "branching", page: "/repo/team-rules/recipes/branching.md", answers }],
     };
     const catalogue = { ...NO_ITEMS, symptoms: [symptom], checks: [check], recipes: [recipe] };
     const testFile = createRepoPath(TEST_FILE);
@@ -672,7 +641,7 @@ describe("mapFindingToLine", () => {
       .fn<ShownPathOf>()
       .mockReturnValueOnce("team-rules/rules/typescript/symptoms/branch-in-a-test.md")
       .mockReturnValueOnce("team-rules/rules/typescript/checks/branch-in-a-test/test-body.md")
-      .mockReturnValueOnce("team-rules/rules/typescript/recipes/it-each-over-typed-rows.md");
+      .mockReturnValueOnce("team-rules/recipes/branching.md");
 
     const line = mapFindingToLine({
       content: createRuleContent({ catalogues: [{ ruleSet: acmeSet, catalogue }] }),
@@ -686,10 +655,14 @@ describe("mapFindingToLine", () => {
     expect(showPage.mock.calls).toEqual([
       [{ target: "/repo/team-rules/rules/typescript/symptoms/branch-in-a-test.md" }],
       [{ target: "/repo/team-rules/rules/typescript/checks/branch-in-a-test/test-body.md" }],
-      [{ target: "/repo/team-rules/rules/typescript/recipes/it-each-over-typed-rows.md" }],
+      [
+        {
+          target: "/repo/team-rules/recipes/branching.md",
+        },
+      ],
     ]);
     expect(line).toBe(
-      "acme/branch-in-a-test#test-body walker src/orders/charge-order.test.ts:22:2 if (result.ok) {\\n  return; symptom: acme/branch-in-a-test (team-rules/rules/typescript/symptoms/branch-in-a-test.md) may indicate: acme/straight-through-tests, acme/no-hidden-effects form: branching-with-if (team-rules/rules/typescript/checks/branch-in-a-test/test-body.md#branching-with-if) fix: write one test per case, or one it.each table (team-rules/rules/typescript/recipes/it-each-over-typed-rows.md#branching)",
+      "acme/branch-in-a-test#test-body walker src/orders/charge-order.test.ts:22:2 if (result.ok) {\\n  return; symptom: acme/branch-in-a-test (team-rules/rules/typescript/symptoms/branch-in-a-test.md) may indicate: acme/straight-through-tests, acme/no-hidden-effects form: branching-with-if (team-rules/rules/typescript/checks/branch-in-a-test/test-body.md#branching-with-if) fix: write one test per case, or one it.each table (team-rules/recipes/branching.md)",
     );
   });
 

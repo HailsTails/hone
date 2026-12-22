@@ -8,11 +8,6 @@
     },
     {
       "answers": "test-steps-run-together#test-body",
-      "file": "delivery/install-proof/run-install-proof.test.ts",
-      "findings": 16
-    },
-    {
-      "answers": "test-steps-run-together#test-body",
       "file": "delivery/packaging/building/package-plan.test.ts",
       "findings": 3
     },
@@ -20,11 +15,6 @@
       "answers": "test-steps-run-together#test-body",
       "file": "delivery/packaging/type-declarations/typescript-declaration-port.test.ts",
       "findings": 1
-    },
-    {
-      "answers": "test-steps-run-together#test-body",
-      "file": "delivery/speed-baseline/git-adapter.integration.test.ts",
-      "findings": 6
     },
     {
       "answers": "test-steps-run-together#test-body",
@@ -53,11 +43,6 @@
     },
     {
       "answers": "test-steps-run-together#test-body",
-      "file": "src/infrastructure/content-files/item-folders/item-document.test.ts",
-      "findings": 2
-    },
-    {
-      "answers": "test-steps-run-together#test-body",
       "file": "src/infrastructure/engines/eslint/authored-class-or-this/class-keyword/piece.test.ts",
       "findings": 1
     },
@@ -78,11 +63,6 @@
     },
     {
       "answers": "test-steps-run-together#test-body",
-      "file": "src/infrastructure/engines/eslint/runner/toolchain/eslint-toolchain.test.ts",
-      "findings": 4
-    },
-    {
-      "answers": "test-steps-run-together#test-body",
       "file": "src/infrastructure/engines/named-piece.test.ts",
       "findings": 4
     },
@@ -90,11 +70,6 @@
       "answers": "test-steps-run-together#test-body",
       "file": "src/infrastructure/engines/oxlint/name-off-its-casing/naming-convention/naming-plugin.test.ts",
       "findings": 1
-    },
-    {
-      "answers": "test-steps-run-together#test-body",
-      "file": "src/infrastructure/engines/oxlint/runner/selected-rule.test.ts",
-      "findings": 2
     },
     {
       "answers": "test-steps-run-together#test-body",
@@ -173,11 +148,6 @@
     },
     {
       "answers": "test-steps-run-together#test-body",
-      "file": "src/infrastructure/engines/walker/runner/toolchain/typescript-toolchain.test.ts",
-      "findings": 2
-    },
-    {
-      "answers": "test-steps-run-together#test-body",
       "file": "src/infrastructure/engines/walker/type-declared-in-a-test/test-type-declaration/test-type-declaration.test.ts",
       "findings": 1
     },
@@ -189,11 +159,6 @@
     {
       "answers": "test-steps-run-together#test-body",
       "file": "src/infrastructure/hone-records-folder/why-chain-causal.test.ts",
-      "findings": 1
-    },
-    {
-      "answers": "test-steps-run-together#test-body",
-      "file": "src/infrastructure/node/file-system/temporary-directory-port.test.ts",
       "findings": 1
     },
     {

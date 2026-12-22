@@ -9,4 +9,4 @@ export const createTestText = (request: { readonly source: string }): string =>
   createBlockText({ source: `it("example", () => {\n${request.source}\n});` });
 
 export const createBlockName = (request: { readonly block: ExampleBlock }): string =>
-  `${request.block.recipe}#${request.block.anchor} ${request.block.position}`;
+  `${request.block.recipe}/${request.block.example} ${request.block.position}`;

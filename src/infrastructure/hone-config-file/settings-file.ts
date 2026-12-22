@@ -6,10 +6,13 @@ import {
   type SettingsFileFormat,
   type VersionTwoSettingsFile,
 } from "../../application/ports/settings/settings-file-format.ts";
-import { NAMED_FOLDER_KINDS } from "../../domain/records/hone-records/records-layout.ts";
+import { NAMED_FOLDER_KINDS } from "../../domain/records/hone-records/named-folder-kind.ts";
 import type { Result } from "../../domain/result.ts";
-import { TOOL_RULE_SET } from "../../domain/rule-set/clause-address.ts";
 import { NOT_ADOPTED, NOT_RUN } from "../../domain/rule-set/identifiers.ts";
+import {
+  findReservedRuleSetName,
+  findRuleSetNameCollision,
+} from "../../domain/rule-set/team-rule-set-names.ts";
 import { TOOL_IDENTITY } from "../../domain/rule-set/tool-identity.ts";
 import type { ClauseSettingValues } from "../../domain/runner/runner-module-types.ts";
 import {
@@ -24,7 +27,6 @@ import { listedAddressText } from "../../domain/settings/listed-address.ts";
 import type { VersionTwoReportOutput } from "../../domain/settings/report-output.ts";
 import {
   type CheckState,
-  type DeclaredRuleSet,
   createEslintConfigLookupChoice,
   RENAMED_SETTINGS,
   type RuleSetLocation,
@@ -43,11 +45,9 @@ import {
   mapDocumentToConventions,
   mapConventionsReadingToWire,
 } from "./conventions.ts";
-import { ruleSetNameSchema } from "./identifiers.ts";
+import { declaredRuleSetNamesSchema, ruleSetNameSchema } from "./identifiers.ts";
 import { listedAddressSchema } from "./listed-address.ts";
 import { versionTwoReportOutputSchema } from "./report-output.ts";
-
-const RULE_SET_SUFFIX_SEPARATOR = "-";
 
 const LEADING_CURRENT_DIRECTORY = "./";
 
@@ -163,25 +163,14 @@ const settingsFileWireSchema = z.strictObject(
 
 type SettingsFileWire = z.infer<typeof settingsFileWireSchema>;
 
-const ruleSetFaultOf = (request: {
-  readonly ruleSets: readonly DeclaredRuleSet[];
+const mapDocumentToReservedNameFault = (request: {
+  readonly document: unknown;
 }): SettingsFileFault | undefined => {
-  const names: readonly string[] = request.ruleSets.map(({ name }) => name);
-  const reserved = names.find(
-    (name) =>
-      name === TOOL_RULE_SET ||
-      name.startsWith(`${TOOL_RULE_SET}${RULE_SET_SUFFIX_SEPARATOR}`) ||
-      NAMED_FOLDER_KINDS.some((kind) => kind === name),
-  );
-  if (reserved !== undefined) {
-    return { kind: "reserved-rule-set-name", name: reserved };
-  }
-  const collisions = names.flatMap((name) =>
-    names
-      .filter((other) => other.startsWith(`${name}${RULE_SET_SUFFIX_SEPARATOR}`))
-      .map((other): SettingsFileFault => ({ kind: "rule-set-name-collision", name, other })),
-  );
-  return collisions[0];
+  const names = declaredRuleSetNamesSchema.parse(request.document);
+  const reserved =
+    findReservedRuleSetName({ names }) ??
+    names.find((name) => NAMED_FOLDER_KINDS.some((kind) => kind === name));
+  return reserved === undefined ? undefined : { kind: "reserved-rule-set-name", name: reserved };
 };
 
 const mapWireToSettingsFile = (request: {
@@ -345,6 +334,8 @@ export const settingsTextOf = (request: { readonly settings: VersionTwoSettingsF
 export const mapDocumentToSettingsFile = (request: {
   readonly document: unknown;
 }): Result<VersionTwoSettingsFile, SettingsFileFault> => {
+  const reserved = mapDocumentToReservedNameFault(request);
+  if (reserved !== undefined) return { outcome: "failed", error: reserved };
   const parsed = settingsFileWireSchema.safeParse(request.document);
   if (!parsed.success) {
     return {
@@ -362,8 +353,10 @@ export const mapDocumentToSettingsFile = (request: {
   });
   if (conventions.outcome === "failed") return conventions;
   const file = mapWireToSettingsFile({ wire: parsed.data, conventions: conventions.value });
-  const fault = ruleSetFaultOf({ ruleSets: file.ruleSets });
-  return fault === undefined ? { outcome: "ok", value: file } : { outcome: "failed", error: fault };
+  const collision = findRuleSetNameCollision({ names: file.ruleSets.map(({ name }) => name) });
+  return collision === undefined
+    ? { outcome: "ok", value: file }
+    : { outcome: "failed", error: { kind: "rule-set-name-collision", ...collision } };
 };
 
 export const SETTINGS_FILE_FORMAT: SettingsFileFormat = {

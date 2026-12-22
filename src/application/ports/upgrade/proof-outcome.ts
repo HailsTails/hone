@@ -101,6 +101,12 @@ export type ProofRefusalBeforeRemoval = (
       readonly file: RepoPath;
       readonly detail: string;
     }
+  | {
+      readonly kind: "dropped-namespace-named";
+      readonly projection: RepoPath;
+      readonly namespace: string;
+      readonly file: RepoPath;
+    }
   | { readonly kind: "removal-refused"; readonly failure: OutsideRoot }
   | { readonly kind: "write-refused"; readonly failure: ProofWriteFailure }
   | { readonly kind: "team-layout-unreadable"; readonly failure: LoadFailure }

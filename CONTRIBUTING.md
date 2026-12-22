@@ -27,7 +27,7 @@ An issue or pull request that adds a feature says which of the declared states i
 
 ## Set up
 
-Hone uses pnpm through corepack, and Node `22.18.0` or newer.
+Hone uses pnpm through corepack, and a Node version that `engines.node` in [package.json](package.json) allows.
 
 ```bash
 corepack enable

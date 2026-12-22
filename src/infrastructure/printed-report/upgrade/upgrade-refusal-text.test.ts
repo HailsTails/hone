@@ -16,10 +16,6 @@ const SETTINGS = "/repo/hone.config.json";
 
 const OLD_FILE = "/repo/disciplines.eslint.mjs";
 
-const RECORDS_FOLDER = "/repo/hone-records";
-
-const OLD_SETTINGS = "/repo/disciplines.json";
-
 const REPO_ROOT = "/repo";
 
 const POSIX = createPathPort({ flavour: "posix", workingDirectory: () => "/repo" });
@@ -29,10 +25,6 @@ type Row = {
   readonly failure: UpgradeFailure;
   readonly outcome: UpgradeFailureOutcome;
 };
-
-const UNNAMED_CLAUSES = ["draft-files", "scratch-files"] as const;
-
-const TEAM_ADDRESSES = ["acme/ACME-1#console-calls", "acme/ACME-1#loop-calls"] as const;
 
 describe("upgradeFailureOutcomeOf", () => {
   it("reports the original refusal and the file that still needs restoration", () => {
@@ -646,7 +638,7 @@ Nothing was changed.
     const failure: UpgradeFailure = {
       kind: "version-one-imports-unmapped",
       file: rootProjection.value,
-      detail: "eslint not run: no selected check draws on the hone-cd2 rules",
+      detail: "the folder of disciplines.eslint.mjs is not an absolute path",
       unrestored: [],
       removedByVersionOne: [],
     };
@@ -658,7 +650,36 @@ Nothing was changed.
 
     expect(upgradeFailureOutcome).toEqual({
       code: 1,
-      text: "upgrade refused:\nthe version 1 projection disciplines.eslint.mjs cannot be moved onto this version's plugins (eslint not run: no selected check draws on the hone-cd2 rules). Fix what it names, then run the upgrade again.\nNothing was changed.\n",
+      text: "upgrade refused:\nthe version 1 projection disciplines.eslint.mjs cannot be moved onto this version's plugins (the folder of disciplines.eslint.mjs is not an absolute path). Fix what it names, then run the upgrade again.\nNothing was changed.\n",
+    });
+  });
+
+  it("names the team config and both next steps when it still names a namespace the upgrade leaves out", () => {
+    const repoRoot = createAbsoluteRoot(REPO_ROOT);
+    assert(repoRoot.outcome === "ok");
+    const paths = everyOk({
+      entries: ["disciplines.eslint.mjs", "eslint.config.mjs"] as const,
+      resolve: createRepoPath,
+    });
+    assert(paths.outcome === "ok");
+    const [projection, config] = paths.value;
+    const failure: UpgradeFailure = {
+      kind: "dropped-namespace-named",
+      projection,
+      namespace: "hone-cd2",
+      file: config,
+      unrestored: [],
+      removedByVersionOne: [],
+    };
+
+    const upgradeFailureOutcome = upgradeFailureOutcomeOf({
+      failure,
+      placement: { repoRoot: repoRoot.value, path: POSIX },
+    });
+
+    expect(upgradeFailureOutcome).toEqual({
+      code: 1,
+      text: "upgrade refused:\nthe upgrade leaves the hone-cd2 rules out of disciplines.eslint.mjs, because no selected check draws on them, but eslint.config.mjs still names them. Remove those lines from eslint.config.mjs, or select a check that draws on the hone-cd2 rules in hone.config.json, then run the upgrade again.\nNothing was changed.\n",
     });
   });
 
@@ -773,7 +794,10 @@ Nothing was changed.
     assert(acmeRuleSet.outcome === "ok");
     const acme2 = createDisciplineId("ACME-2");
     assert(acme2.outcome === "ok");
-    const clauseIds = everyOk({ entries: UNNAMED_CLAUSES, resolve: createClauseId });
+    const clauseIds = everyOk({
+      entries: ["draft-files", "scratch-files"] as const,
+      resolve: createClauseId,
+    });
     assert(clauseIds.outcome === "ok");
     const [draftFiles, scratchFiles] = clauseIds.value;
     const repoRoot = createAbsoluteRoot(REPO_ROOT);
@@ -1050,7 +1074,7 @@ Nothing was changed.
 
   it("says what to do when the version 2 run fails and a file cannot be put back", () => {
     const roots = everyOk({
-      entries: [REPO_ROOT, SETTINGS, OLD_FILE, RECORDS_FOLDER] as const,
+      entries: [REPO_ROOT, SETTINGS, OLD_FILE, "/repo/hone-records"] as const,
       resolve: createAbsoluteRoot,
     });
     assert(roots.outcome === "ok");
@@ -1080,7 +1104,7 @@ Nothing was changed.
 
   it("says what to do when a version 1 file cannot be removed", () => {
     const roots = everyOk({
-      entries: [REPO_ROOT, OLD_FILE, OLD_SETTINGS] as const,
+      entries: [REPO_ROOT, OLD_FILE, "/repo/disciplines.json"] as const,
       resolve: createAbsoluteRoot,
     });
     assert(roots.outcome === "ok");
@@ -1156,7 +1180,10 @@ Nothing was changed.
   });
 
   it("says what to do when team clauses and definitions have not been written", () => {
-    const addresses = everyOk({ entries: TEAM_ADDRESSES, resolve: createClauseAddress });
+    const addresses = everyOk({
+      entries: ["acme/ACME-1#console-calls", "acme/ACME-1#loop-calls"] as const,
+      resolve: createClauseAddress,
+    });
     assert(addresses.outcome === "ok");
     const [consoleCalls, loopCalls] = addresses.value;
     const repoRoot = createAbsoluteRoot(REPO_ROOT);

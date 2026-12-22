@@ -4,7 +4,6 @@ import type { Result } from "../../../../../domain/result.ts";
 import type { RunnerFailure } from "../../../../../domain/runner/runner-failure.ts";
 import type { PackageLocationPort } from "../../../../node/modules/package-location-port.ts";
 import type { ReusedRuleSource } from "../../../protocol/plugin-settings/eslint-piece-settings-types.ts";
-import { RULE_WITHOUT_SOURCE } from "../pieces/rule-without-source.ts";
 import {
   createDeferredReusedRuleSourcesPort,
   createReusedRuleSourcesPort,
@@ -12,7 +11,7 @@ import {
 } from "./reused-rule-sources.ts";
 
 describe("createReusedRuleSourcesPort", () => {
-  it("reads neither package when no source is asked for, so every reused rule reports nothing", async () => {
+  it("reads neither package when no source is asked for, so every reused rule fails as unread", async () => {
     const eslintRules = vi.fn<ReusedRuleModules["eslintRules"]>();
     const typescriptEslintPlugin = vi.fn<ReusedRuleModules["typescriptEslintPlugin"]>();
     const locate = vi.fn<PackageLocationPort["locate"]>();
@@ -33,8 +32,14 @@ describe("createReusedRuleSourcesPort", () => {
       located: locate.mock.calls,
       loaded: [eslintRules.mock.calls, typescriptEslintPlugin.mock.calls],
     }).toEqual({
-      core: { outcome: "ok", value: RULE_WITHOUT_SOURCE },
-      typescript: { outcome: "ok", value: RULE_WITHOUT_SOURCE },
+      core: {
+        outcome: "failed",
+        error: { kind: "source-unread", reuses: "eslint", rule: "no-param-reassign" },
+      },
+      typescript: {
+        outcome: "failed",
+        error: { kind: "source-unread", reuses: "typescript-eslint", rule: "max-params" },
+      },
       located: [],
       loaded: [[], []],
     });
@@ -179,7 +184,7 @@ describe("createReusedRuleSourcesPort", () => {
             packageName: "@typescript-eslint/eslint-plugin",
             peer: "optional",
             supported: "^8.58.0",
-            found: "not installed",
+            found: { state: "not-installed" },
           },
         ],
       },
@@ -215,7 +220,7 @@ describe("createReusedRuleSourcesPort", () => {
             packageName: "@typescript-eslint/eslint-plugin",
             peer: "optional",
             supported: "^8.58.0",
-            found: "7.18.0",
+            found: { state: "installed", version: "7.18.0" },
           },
         ],
       },
@@ -252,7 +257,7 @@ describe("createReusedRuleSourcesPort's readPeers", () => {
             packageName: "@typescript-eslint/eslint-plugin",
             peer: "optional",
             supported: "^8.58.0",
-            found: "not installed",
+            found: { state: "not-installed" },
           },
         ],
       },
@@ -335,7 +340,7 @@ describe("createDeferredReusedRuleSourcesPort", () => {
             packageName: "@typescript-eslint/eslint-plugin",
             peer: "optional",
             supported: "^8.58.0",
-            found: "not installed",
+            found: { state: "not-installed" },
           },
         ],
       },

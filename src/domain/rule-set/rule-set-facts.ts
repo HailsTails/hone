@@ -7,7 +7,9 @@ export type RuleSetSeparator = "/";
 
 export const RULE_SET_SEPARATOR: RuleSetSeparator = "/";
 
-export const RESERVED_RULE_SET_NAME: ToolRuleSet = TOOL_IDENTITY.ownRuleSet;
+const RESERVED_RULE_SET_NAME: ToolRuleSet = TOOL_IDENTITY.ownRuleSet;
+
+export const RULE_SET_SUFFIX_SEPARATOR = "-";
 
 type ToolRuleSetFacts = {
   readonly ruleSet: ToolRuleSet;
@@ -69,7 +71,9 @@ export const mapRecordsSegmentsToRuleSet = (request: {
 };
 
 export const createTeamRuleSet = (request: { readonly name: string }): TeamRuleSet | undefined =>
-  isRuleSetName(request.name) && request.name !== RESERVED_RULE_SET_NAME
+  isRuleSetName(request.name) &&
+  request.name !== RESERVED_RULE_SET_NAME &&
+  !request.name.startsWith(`${RESERVED_RULE_SET_NAME}${RULE_SET_SUFFIX_SEPARATOR}`)
     ? { name: request.name }
     : undefined;
 

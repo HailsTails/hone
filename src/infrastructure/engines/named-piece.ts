@@ -16,7 +16,12 @@ import type {
   AuthoredPieceDeclaration,
   CheckScope,
 } from "../../domain/rule-set/authored-rule-set-types.ts";
-import type { PieceSettings } from "../../domain/rule-set/authored-rule-set-types.ts";
+import {
+  CHECK_SCOPES,
+  CLAUSE_EXCEPTIONS,
+  PIECE_MODULE_SCOPES,
+  type PieceSettings,
+} from "../../domain/rule-set/authored-rule-set-types.ts";
 import type { EngineId } from "../../domain/rule-set/identifier-types.ts";
 import { CONVENTION_KEYS, type ConventionKey } from "../../domain/settings/conventions.ts";
 import { clauseEditionsSchema, editionSchema } from "../content-files/edition.ts";
@@ -35,9 +40,9 @@ import type { DeepReadonly, Equal } from "./protocol/runner-module/type-equality
 
 const catalogueNameSchema = z.string().refine(isCatalogueName);
 
-export const namedPieceModuleScopeSchema = z.enum(["piece", "shared", "runner"]).default("piece");
+export const namedPieceModuleScopeSchema = z.enum(PIECE_MODULE_SCOPES).default("piece");
 
-export const checkScopeSchema = z.enum(["tests", "unit-tests", "production"]);
+export const checkScopeSchema = z.enum(CHECK_SCOPES);
 
 export const namedPieceImplementationSchema = z.strictObject({
   symptom: catalogueNameSchema,
@@ -58,7 +63,7 @@ export type NamedPiece = PieceClause & {
 
 const checkDeclaration = {
   version: z.literal(2),
-  exceptions: z.enum(["allowed", "refused"]).default("allowed"),
+  exceptions: z.enum(CLAUSE_EXCEPTIONS).default("allowed"),
   checkSettings: clauseSettingDeclarationsSchema,
 };
 

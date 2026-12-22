@@ -10,7 +10,7 @@ import type { Result } from "../../../domain/result.ts";
 import type { ClauseAddress } from "../../../domain/rule-set/clause-address-types.ts";
 import { TOOL_RULE_SET } from "../../../domain/rule-set/clause-address.ts";
 import type { ClauseEditions } from "../../../domain/rule-set/edition-types.ts";
-import { compareRuleSets } from "../../../domain/rule-set/rule-set-facts.ts";
+import { compareRuleSets, createRuleSetFacts } from "../../../domain/rule-set/rule-set-facts.ts";
 import type { ClauseExceptions } from "../../../domain/rule-set/rule-set-types.ts";
 import { bindCheck } from "../../../domain/runner/check-binding.ts";
 import type { CheckBinding } from "../../../domain/runner/check-binding.ts";
@@ -72,7 +72,7 @@ const cataloguesHeld = (
   const held = everyOk({
     entries: ruleSetsListed(request),
     resolve: (ruleSet): Result<readonly RuleSetCatalogue[], VersionTwoLoadFailure> => {
-      if (ruleSet === TOOL_RULE_SET) {
+      if (createRuleSetFacts({ ruleSet }).filesRoot === "install-root") {
         return { outcome: "ok", value: [{ ruleSet, catalogue: request.catalogue }] };
       }
       const ruleSetRoot = request.sources.ruleSetRoot({ ruleSet, ruleSets: request.file.ruleSets });
@@ -233,7 +233,7 @@ const checkSharedAcrossRuleSetsOf = (request: {
   const held = request.catalogues.flatMap(({ ruleSet, catalogue }) =>
     catalogue.checks.map((check) => ({
       address: mapCheckToAddressText({ check }),
-      owner: ruleSet === TOOL_RULE_SET ? TOOL_RULE_SET : ruleSet.name,
+      owner: createRuleSetFacts({ ruleSet }).owner,
     })),
   );
   const [shared] = held.flatMap((each) =>
@@ -258,7 +258,9 @@ const bindNamedSettings = (
   const { file, path } = request;
   const held = cataloguesHeld({ sources: request.sources, file, catalogue: request.catalogue });
   if (held.outcome === "failed") return held;
-  const externalCatalogues = held.value.filter(({ ruleSet }) => ruleSet !== TOOL_RULE_SET);
+  const externalCatalogues = held.value.filter(
+    ({ ruleSet }) => createRuleSetFacts({ ruleSet }).read === "with-its-checks",
+  );
   const catalogues = held.value;
   const shared = checkSharedAcrossRuleSetsOf({ catalogues });
   if (shared !== undefined) {

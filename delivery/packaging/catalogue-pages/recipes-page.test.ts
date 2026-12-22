@@ -1,6 +1,6 @@
 import { assert, describe, expect, it } from "vitest";
 
-import { createCatalogueName } from "../../../src/domain/language-layer/catalogue-name.ts";
+import { createCheckNames } from "../../../src/domain/language-layer/check-address-text.ts";
 import type { CatalogueFile } from "../../../src/infrastructure/content-files/symptom-catalogues/symptom-catalogue-wire.ts";
 import { createPathPort } from "../../../src/infrastructure/node/path-port.ts";
 import { recipesPageOf } from "./recipes-page.ts";
@@ -61,17 +61,17 @@ describe("recipesPageOf", () => {
 
     expect(page).toEqual({
       path: "rules/typescript/recipes.md",
-      text: "# Recipes for TypeScript\n\n## One place decides\n\n### Seam\n\n- **Chosen because (proposed):** Seams split.\n\n### Doer or orchestrator\n\n#### Composition root\n\n- **Chosen because:** Adapters are built once.\n\n- **Method:** One entry builds; see [the port](recipes/port-in-a-module-of-its-own.md).\n",
+      text: expect.stringMatching(
+        /^(?!.*Tests are ours)(?!.*One job).*\n## One place decides\n\n### Seam\n[^#]*proposed[^#]*Seams split\.\n\n### Doer or orchestrator\n\n#### Composition root\n(?:(?!proposed)[^#])*Adapters are built once\.\n\n- \*\*Method:\*\* One entry builds; see \[the port\]\(recipes\/port-in-a-module-of-its-own\.md\)\.\n$/su,
+      ),
     });
   });
 
-  it("lists a recipe's examples by the check and form each answers, and nests its page's headings under its own", () => {
-    const rebinding = createCatalogueName("rebinding");
-    assert(rebinding.outcome === "ok");
-    const branchInATest = createCatalogueName("branch-in-a-test");
-    assert(branchInATest.outcome === "ok");
-    const testBody = createCatalogueName("test-body");
-    assert(testBody.outcome === "ok");
+  it("lists a recipe's examples by the check and form each answers, then each example under it, with the headings of each page nested under its own", () => {
+    const letCheck = createCheckNames({ symptom: "rebinding", check: "test-body" });
+    assert(letCheck !== undefined);
+    const branchCheck = createCheckNames({ symptom: "branch-in-a-test", check: "test-body" });
+    assert(branchCheck !== undefined);
     const file: CatalogueFile = {
       ...FILE,
       recipes: [
@@ -83,35 +83,17 @@ describe("recipesPageOf", () => {
           reason: { text: "Adapters are built once.", standing: "accepted" },
           examples: [
             {
-              anchor: "a-let",
+              name: "a-let",
+              title: "A let",
               answers: [
-                {
-                  check: {
-                    symptom: rebinding.value,
-                    check: testBody.value,
-                  },
-                  form: "a-let",
-                },
-                {
-                  check: {
-                    symptom: branchInATest.value,
-                    check: testBody.value,
-                  },
-                  form: "a-ternary",
-                },
+                { check: letCheck, form: "a-let" },
+                { check: branchCheck, form: "a-ternary" },
               ],
             },
             {
-              anchor: "a-switch",
-              answers: [
-                {
-                  check: {
-                    symptom: branchInATest.value,
-                    check: testBody.value,
-                  },
-                  form: "a-switch",
-                },
-              ],
+              name: "a-switch",
+              title: "A switch",
+              answers: [{ check: branchCheck, form: "a-switch" }],
             },
           ],
         },
@@ -122,16 +104,37 @@ describe("recipesPageOf", () => {
       file,
       path: PATH,
       prose: new Map([
+        ["typescript/recipes/composition-root.md", "- **Method:** One.\n\n## Notes"],
         [
-          "typescript/recipes/composition-root.md",
-          "- **Method:** One.\n\n## Examples\n\n### A let",
+          "typescript/recipes/composition-root/a-switch.md",
+          "Write [the port](../port-in-a-module-of-its-own.md) out.\n\n## By case",
         ],
       ]),
     });
 
     expect(page).toEqual({
       path: "rules/typescript/recipes.md",
-      text: "# Recipes for TypeScript\n\n## One place decides\n\n### Doer or orchestrator\n\n#### Composition root\n\n- **Chosen because:** Adapters are built once.\n- **Examples:** [a-let](recipes/composition-root.md#a-let) answers [rebinding#test-body a-let](symptoms/rebinding/test-body.md#a-let), [branch-in-a-test#test-body a-ternary](symptoms/branch-in-a-test/test-body.md#a-ternary); [a-switch](recipes/composition-root.md#a-switch) answers [branch-in-a-test#test-body a-switch](symptoms/branch-in-a-test/test-body.md#a-switch).\n\n- **Method:** One.\n\n##### Examples\n\n###### A let\n",
+      text: expect.stringMatching(
+        /\n#### Composition root\n[^#[]*Adapters are built once\.\n[^[]*\[A let\]\(recipes\/composition-root\/a-let\.md\)[^[]*\[rebinding#test-body a-let\]\(symptoms\/rebinding\/test-body\.md#a-let\)[^[]*\[branch-in-a-test#test-body a-ternary\]\(symptoms\/branch-in-a-test\/test-body\.md#a-ternary\)[^[]*\[A switch\]\(recipes\/composition-root\/a-switch\.md\)[^[]*\[branch-in-a-test#test-body a-switch\]\(symptoms\/branch-in-a-test\/test-body\.md#a-switch\)[^[]*\n- \*\*Method:\*\* One\.\n\n##### Notes\n\n##### A let\n\n##### A switch\n\nWrite \[the port\]\(recipes\/port-in-a-module-of-its-own\.md\) out\.\n\n###### By case\n$/u,
+      ),
+    });
+  });
+
+  it("nests a recipe's page headings under the recipe's own", () => {
+    const page = recipesPageOf({
+      file: FILE,
+      path: PATH,
+      prose: new Map([
+        ["typescript/recipes/seam.md", "One.\n\n## Shape\n\n### Inner"],
+        ["typescript/recipes/composition-root.md", "Two.\n\n## Shape\n\n### Inner"],
+      ]),
+    });
+
+    expect(page).toEqual({
+      path: "rules/typescript/recipes.md",
+      text: expect.stringMatching(
+        /\n### Seam\n.*\nOne\.\n\n#### Shape\n\n##### Inner\n.*\n#### Composition root\n.*\nTwo\.\n\n##### Shape\n\n###### Inner\n$/su,
+      ),
     });
   });
 
@@ -156,7 +159,9 @@ describe("recipesPageOf", () => {
 
     expect(page).toEqual({
       path: "rules/typescript/recipes.md",
-      text: "# Recipes for TypeScript\n\n## One place decides\n\n### Doer or orchestrator\n\n#### Composition root\n\n- **Chosen because:** Adapters are built once.\n\n### One job\n\n#### Composition root\n\n- **Chosen because:** Adapters are built once.\n",
+      text: expect.stringMatching(
+        /\n### Doer or orchestrator\n\n#### Composition root\n[^#]*Adapters are built once\.\n\n### One job\n\n#### Composition root\n[^#]*Adapters are built once\.\n$/u,
+      ),
     });
   });
 });

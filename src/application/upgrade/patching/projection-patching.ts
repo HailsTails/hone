@@ -4,6 +4,7 @@ import type { RepoPath } from "../../../domain/repository/repo-path-types.ts";
 import type { Result } from "../../../domain/result.ts";
 import type { ProofEffects } from "../../ports/upgrade/proof-effect.ts";
 import type { ProofRefusal } from "../../ports/upgrade/proof-outcome.ts";
+import type { VersionTwoImports } from "../../ports/upgrade/version-one-projection-port.ts";
 import {
   type PlannedFile,
   type ProofQueries,
@@ -11,13 +12,14 @@ import {
   restoredAfterRefusal,
   writtenProofFiles,
 } from "../proof-writes/proof-writes.ts";
+import { teamConfigsOf } from "../proof/team-config-finder.ts";
 
 const VERSION_ONE_ESLINT_PROJECTION = /(?:^|\/)disciplines\.eslint\.mjs$/;
 
 export type VersionOneImportsMapping = (request: {
   readonly file: RepoPath;
   readonly text: string;
-}) => Promise<Result<string, { readonly detail: string }>>;
+}) => Promise<Result<VersionTwoImports, { readonly detail: string }>>;
 
 export type ProjectionPatchRequest = {
   readonly mapImports: VersionOneImportsMapping;
@@ -25,6 +27,62 @@ export type ProjectionPatchRequest = {
   readonly effects: ProofEffects;
   readonly repoRoot: AbsolutePath;
   readonly trackedPaths: readonly RepoPath[];
+};
+
+const PATTERN_CHARACTERS = /[.*+?^${}()|[\]\\]/g;
+
+const createNamespaceNamingPattern = (request: { readonly namespace: string }): RegExp => {
+  const namespace = request.namespace.replace(PATTERN_CHARACTERS, "\\$&");
+  return new RegExp(`["'\`]${namespace}(?:/|["'\`]\\s*:)|(?<![\\w$\\-"'\`])${namespace}\\s*:`);
+};
+
+const findDroppedNamespaceNaming = (
+  request: ProjectionPatchRequest & {
+    readonly file: RepoPath;
+    readonly droppedNamespaces: readonly string[];
+  },
+): Result<"none-named", ProofRefusal> => {
+  if (request.droppedNamespaces.length === 0) {
+    return { outcome: "ok", value: "none-named" };
+  }
+  const configs = teamConfigsOf({
+    repoRoot: request.repoRoot,
+    fileText: request.queries.fileText,
+    path: request.queries.path,
+    trackedPaths: request.trackedPaths,
+    projections: [request.file],
+  });
+  if (configs.outcome === "failed") {
+    return {
+      outcome: "failed",
+      error: {
+        kind: "plan-refused",
+        refusal: { kind: "team-config-refused", refusal: configs.error },
+        unrestored: [],
+        removedByVersionOne: [],
+      },
+    };
+  }
+  const teamConfigs = configs.value.flatMap((projection) => projection.teamConfigs);
+  const named = request.droppedNamespaces.flatMap((namespace) => {
+    const pattern = createNamespaceNamingPattern({ namespace });
+    const naming = teamConfigs.find((config) => pattern.test(config.text));
+    return naming === undefined ? [] : [{ namespace, naming: naming.file }];
+  });
+  const [first] = named;
+  return first === undefined
+    ? { outcome: "ok", value: "none-named" }
+    : {
+        outcome: "failed",
+        error: {
+          kind: "dropped-namespace-named",
+          projection: request.file,
+          namespace: first.namespace,
+          file: first.naming,
+          unrestored: [],
+          removedByVersionOne: [],
+        },
+      };
 };
 
 const plannedPatchOf = async (
@@ -77,10 +135,15 @@ const plannedPatchOf = async (
       },
     };
   }
-  return {
-    outcome: "ok",
-    value: mapped.value === read.value ? [] : [{ path, text: mapped.value }],
-  };
+  const naming = findDroppedNamespaceNaming({
+    ...request,
+    droppedNamespaces: mapped.value.droppedNamespaces,
+  });
+  if (naming.outcome === "failed") {
+    return naming;
+  }
+  const { text } = mapped.value;
+  return { outcome: "ok", value: text === read.value ? [] : [{ path, text }] };
 };
 
 const plannedPatchesOf = async (

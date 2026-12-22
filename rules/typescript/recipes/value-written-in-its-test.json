@@ -8,16 +8,5 @@
   "reason": {
     "text": "\"No shared test helpers, harnesses or fixtures folders. What a test needs is written out in the test.\"",
     "standing": "accepted"
-  },
-  "examples": [
-    {
-      "anchor": "a-module-constant-one-test-reads",
-      "answers": [
-        {
-          "check": "value-outside-its-test#test-body",
-          "form": "a-module-constant-one-test-reads"
-        }
-      ]
-    }
-  ]
+  }
 }

@@ -72,7 +72,7 @@ describe("mapRunnerFailureToFields", () => {
           packageName: "eslint",
           peer: "optional",
           supported: "^9.39.5 || ^10.15.0",
-          found: "not installed",
+          found: { state: "not-installed" },
         },
       ],
     };
@@ -93,13 +93,13 @@ describe("mapRunnerFailureToFields", () => {
           packageName: "@typescript-eslint/parser",
           peer: "optional",
           supported: "^8.58.0",
-          found: "not installed",
+          found: { state: "not-installed" },
         },
         {
           packageName: "@typescript-eslint/eslint-plugin",
           peer: "optional",
           supported: "^8.58.0",
-          found: "7.18.0",
+          found: { state: "installed", version: "7.18.0" },
         },
       ],
     };
@@ -120,7 +120,7 @@ describe("mapRunnerFailureToFields", () => {
           packageName: "typescript",
           peer: "required",
           supported: ">=4.8.4 <7.0.0",
-          found: "7.0.2",
+          found: { state: "installed", version: "7.0.2" },
         },
       ],
     };
@@ -141,13 +141,13 @@ describe("mapRunnerFailureToFields", () => {
           packageName: "@typescript-eslint/parser",
           peer: "optional",
           supported: "^8.58.0",
-          found: "unloadable: typescript-eslint does not support TS 7.0.",
+          found: { state: "unloadable", detail: "typescript-eslint does not support TS 7.0." },
         },
         {
           packageName: "typescript",
           peer: "required",
           supported: ">=4.8.4 <7.0.0",
-          found: "7.0.2",
+          found: { state: "installed", version: "7.0.2" },
         },
       ],
     };
@@ -168,7 +168,7 @@ describe("mapRunnerFailureToFields", () => {
           packageName: "typescript",
           peer: "required",
           supported: ">=4.8.4 <7.0.0",
-          found: "not installed",
+          found: { state: "not-installed" },
         },
       ],
     };
@@ -181,32 +181,101 @@ describe("mapRunnerFailureToFields", () => {
     ]);
   });
 
-  it.each([
-    {
-      state: "out of range",
-      found: "4.7.4",
-      line: "typescript found 4.7.4, supported >=4.8.4 <7.0.0: add a supported version to the devDependencies of the repository root",
-    },
-    {
-      state: "unloadable",
-      found: "unloadable: Cannot find module './lib/typescript.js'",
-      line: "typescript found unloadable: Cannot find module './lib/typescript.js', supported >=4.8.4 <7.0.0: add a supported version to the devDependencies of the repository root",
-    },
-  ])(
-    "gives a required peer that is installed but $state the plain repair, not an incomplete install",
-    ({ found, line }) => {
-      const failure: RunnerFailure = {
-        kind: "toolchain-unavailable",
-        peers: [
-          { packageName: "typescript", peer: "required", supported: ">=4.8.4 <7.0.0", found },
-        ],
-      };
+  it("gives a required peer that is installed but out of range the plain repair, not an incomplete install", () => {
+    const failure: RunnerFailure = {
+      kind: "toolchain-unavailable",
+      peers: [
+        {
+          packageName: "typescript",
+          peer: "required",
+          supported: ">=4.8.4 <7.0.0",
+          found: { state: "installed", version: "4.7.4" },
+        },
+      ],
+    };
 
-      const fields = mapRunnerFailureToFields({ failure });
+    const fields = mapRunnerFailureToFields({ failure });
 
-      expect(fields).toStrictEqual(["toolchain-unavailable", line]);
-    },
-  );
+    expect(fields).toStrictEqual([
+      "toolchain-unavailable",
+      "typescript found 4.7.4, supported >=4.8.4 <7.0.0: add a supported version to the devDependencies of the repository root",
+    ]);
+  });
+
+  it("asks for a reinstall, not a supported version, when an installed peer can't be loaded", () => {
+    const failure: RunnerFailure = {
+      kind: "toolchain-unavailable",
+      peers: [
+        {
+          packageName: "typescript",
+          peer: "required",
+          supported: ">=4.8.4 <7.0.0",
+          found: { state: "unloadable", detail: "Cannot find module './lib/typescript.js'" },
+        },
+      ],
+    };
+
+    const fields = mapRunnerFailureToFields({ failure });
+
+    expect(fields).toStrictEqual([
+      "toolchain-unavailable",
+      "typescript found unloadable: Cannot find module './lib/typescript.js', supported >=4.8.4 <7.0.0: reinstall the repository's dependencies with its package manager, so the installed copy is whole",
+    ]);
+  });
+
+  it("asks for one reinstall when several installed peers can't be loaded or located", () => {
+    const failure: RunnerFailure = {
+      kind: "toolchain-unavailable",
+      peers: [
+        {
+          packageName: "eslint",
+          peer: "optional",
+          supported: "^9.39.5 || ^10.15.0",
+          found: { state: "unloadable", detail: "node:eslint (the text is not a file: URL)" },
+        },
+        {
+          packageName: "@typescript-eslint/parser",
+          peer: "optional",
+          supported: "^8.58.0",
+          found: { state: "unloadable", detail: "Unexpected token" },
+        },
+      ],
+    };
+
+    const fields = mapRunnerFailureToFields({ failure });
+
+    expect(fields).toStrictEqual([
+      "toolchain-unavailable",
+      "eslint found unloadable: node:eslint (the text is not a file: URL), supported ^9.39.5 || ^10.15.0; @typescript-eslint/parser found unloadable: Unexpected token, supported ^8.58.0: reinstall the repository's dependencies with its package manager, so the installed copy is whole",
+    ]);
+  });
+
+  it("gives both repairs when one peer is missing and another can't be loaded", () => {
+    const failure: RunnerFailure = {
+      kind: "toolchain-unavailable",
+      peers: [
+        {
+          packageName: "eslint",
+          peer: "optional",
+          supported: "^9.39.5 || ^10.15.0",
+          found: { state: "not-installed" },
+        },
+        {
+          packageName: "@typescript-eslint/parser",
+          peer: "optional",
+          supported: "^8.58.0",
+          found: { state: "unloadable", detail: "Unexpected token" },
+        },
+      ],
+    };
+
+    const fields = mapRunnerFailureToFields({ failure });
+
+    expect(fields).toStrictEqual([
+      "toolchain-unavailable",
+      "eslint found not installed, supported ^9.39.5 || ^10.15.0; @typescript-eslint/parser found unloadable: Unexpected token, supported ^8.58.0: add a supported version to the devDependencies of the repository root; reinstall the repository's dependencies with its package manager, so the installed copy is whole",
+    ]);
+  });
 
   it("gives a shadowed toolchain package with where it resolved and what to delete before reinstalling", () => {
     const failure: RunnerFailure = {

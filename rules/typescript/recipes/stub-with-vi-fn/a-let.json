@@ -1,0 +1,8 @@
+{
+  "answers": [
+    {
+      "check": "rebinding#test-body",
+      "form": "a-let"
+    }
+  ]
+}

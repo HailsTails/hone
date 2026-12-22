@@ -1,0 +1,8 @@
+{
+  "answers": [
+    {
+      "check": "value-built-twice#test-body",
+      "form": "a-call-repeated-with-the-same-arguments"
+    }
+  ]
+}

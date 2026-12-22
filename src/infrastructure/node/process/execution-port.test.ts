@@ -350,7 +350,7 @@ describe("createExecutionSpawn", () => {
               cwd: workingDirectory.value,
               env: { searchPath: "child path", optional: undefined },
               windowsHide: true,
-              shell: false,
+              windowsVerbatimArguments: false,
               stdio: ["pipe", "pipe", "pipe"],
               timeout: 60000,
               killSignal: "SIGKILL",
@@ -363,13 +363,12 @@ describe("createExecutionSpawn", () => {
   });
 
   it.each([
-    { launch: "direct", platform: "win32", shell: false },
-    { launch: "direct", platform: "linux", shell: false },
-    { launch: "command-shim", platform: "win32", shell: true },
-    { launch: "command-shim", platform: "linux", shell: false },
+    { launch: "direct", platform: "win32" },
+    { launch: "direct", platform: "linux" },
+    { launch: "command-shim", platform: "linux" },
   ] as const)(
-    "launches a $launch executable on $platform through the shell: $shell",
-    ({ launch, platform, shell }) => {
+    "launches a $launch executable on $platform by itself, its arguments as given",
+    ({ launch, platform }) => {
       const spawnProvider = vi.fn<ExecutionSpawnProvider>().mockReturnValue({
         pid: 42,
         output: [null, "", ""],
@@ -383,8 +382,8 @@ describe("createExecutionSpawn", () => {
       spawn({
         executable: "pnpm",
         launch,
-        arguments: ["install"],
-        environment: {},
+        arguments: ["add", "proof scratch/hone.tgz"],
+        environment: { comspec: "C:\\Windows\\system32\\cmd.exe" },
         timeoutMilliseconds: undefined,
         maximumOutputBytes: 1024,
         stdout: "captured",
@@ -395,12 +394,12 @@ describe("createExecutionSpawn", () => {
         [
           {
             command: "pnpm",
-            commandArguments: ["install"],
+            commandArguments: ["add", "proof scratch/hone.tgz"],
             options: {
               encoding: "utf8",
-              env: {},
+              env: { comspec: "C:\\Windows\\system32\\cmd.exe" },
               windowsHide: true,
-              shell,
+              windowsVerbatimArguments: false,
               stdio: ["pipe", "pipe", "pipe"],
               timeout: undefined,
               killSignal: "SIGKILL",
@@ -411,6 +410,56 @@ describe("createExecutionSpawn", () => {
       ]);
     },
   );
+
+  it("launches a command shim on win32 through the command processor, with its escaped line passed verbatim and no shell", () => {
+    const spawnProvider = vi.fn<ExecutionSpawnProvider>().mockReturnValue({
+      pid: 42,
+      output: [null, "added\n", ""],
+      stdout: "added\n",
+      stderr: "",
+      status: 0,
+      signal: null,
+    });
+    const spawn = createExecutionSpawn({ spawnProvider, platform: "win32" });
+
+    const spawned = spawn({
+      executable: "pnpm",
+      launch: "command-shim",
+      arguments: ["add", "proof scratch/hone.tgz"],
+      environment: { comspec: "C:\\Windows\\system32\\cmd.exe" },
+      timeoutMilliseconds: undefined,
+      maximumOutputBytes: 1024,
+      stdout: "captured",
+      replyPipe: "none",
+    });
+
+    expect({ spawned, calls: spawnProvider.mock.calls }).toEqual({
+      spawned: { outcome: "ok", value: { status: 0, stdout: "added\n", stderr: "" } },
+      calls: [
+        [
+          {
+            command: "C:\\Windows\\system32\\cmd.exe",
+            commandArguments: [
+              "/d",
+              "/s",
+              "/c",
+              '"pnpm ^^^"add^^^" ^^^"proof^^^ scratch/hone.tgz^^^""',
+            ],
+            options: {
+              encoding: "utf8",
+              env: { comspec: "C:\\Windows\\system32\\cmd.exe" },
+              windowsHide: true,
+              windowsVerbatimArguments: true,
+              stdio: ["pipe", "pipe", "pipe"],
+              timeout: undefined,
+              killSignal: "SIGKILL",
+              maxBuffer: 1024,
+            },
+          },
+        ],
+      ],
+    });
+  });
 
   it("passes output through and reads the reply from its own pipe when the policy opens one", () => {
     const spawnProvider = vi.fn<ExecutionSpawnProvider>().mockReturnValue({
@@ -451,7 +500,7 @@ describe("createExecutionSpawn", () => {
               env: {},
               stdio: ["pipe", "inherit", "pipe", "pipe"],
               windowsHide: true,
-              shell: false,
+              windowsVerbatimArguments: false,
               timeout: undefined,
               killSignal: "SIGKILL",
               maxBuffer: 1024,

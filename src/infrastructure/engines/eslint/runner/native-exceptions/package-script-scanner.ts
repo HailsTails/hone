@@ -1,13 +1,9 @@
-import type { RepoPath } from "../../../../../domain/repository/repo-path-types.ts";
 import type { Result } from "../../../../../domain/result.ts";
-import type { ClauseAddress } from "../../../../../domain/rule-set/clause-address-types.ts";
 import type { RunnerFailure } from "../../../../../domain/runner/runner-failure.ts";
 import {
   commandLineOptionsOf as readWeakeningOptions,
   type PackageJsonScan as ScriptScan,
   type PackageScriptScanRequest,
-  type PackageScripts,
-  packageScriptsOf,
   readScriptInvocations,
   type CheckSubject,
   type ScriptOption as ScannedOption,
@@ -36,13 +32,9 @@ export {
   unreadableScriptExceptions,
 } from "../../../package-scripts/package-script-scanner.ts";
 
-type ClauseSubject = { readonly clause: ClauseAddress };
-export type RuleSubject = ClauseSubject | CheckSubject;
-export type SelectedRule = { readonly ruleId: string } & ClauseSubject;
-export type PackageJsonScan<Subject extends RuleSubject = ClauseSubject> = ScriptScan<Subject>;
-export type ScriptOption<Subject extends RuleSubject = ClauseSubject> = ScannedOption<Subject>;
-export type ScriptOptionException<Subject extends RuleSubject = ClauseSubject> =
-  ScannedException<Subject>;
+export type PackageJsonScan = ScriptScan<CheckSubject>;
+export type ScriptOption = ScannedOption<CheckSubject>;
+export type ScriptOptionException = ScannedException<CheckSubject>;
 
 const RULE_VALUE_SEPARATORS = /[,:]/;
 
@@ -102,35 +94,7 @@ export const suppressionsLocationValuesOf = (request: {
     names: ESLINT_SCRIPTS.suppressionLocationOptions,
   });
 
-export const scannedScriptsFor = <Subject extends RuleSubject>(
-  request: PackageScriptScanRequest<Subject>,
-): Result<PackageJsonScan<Subject>, RunnerFailure> =>
+export const mapScriptsToScan = (
+  request: PackageScriptScanRequest<CheckSubject>,
+): Result<PackageJsonScan, RunnerFailure> =>
   scanWithVocabulary({ ...request, vocabulary: ESLINT_SCRIPTS });
-
-export const scannedPackageScripts = (request: {
-  readonly path: RepoPath;
-  readonly scripts: PackageScripts;
-  readonly selectedRules: readonly SelectedRule[];
-}): Result<PackageJsonScan, RunnerFailure> =>
-  scannedScriptsFor({
-    ...request,
-    selectedRules: request.selectedRules.map(({ ruleId, clause }) => ({
-      ruleId,
-      subject: { clause },
-    })),
-  });
-
-export const scanPackageJson = (request: {
-  readonly path: RepoPath;
-  readonly text: string;
-  readonly selectedRules: readonly SelectedRule[];
-}): Result<PackageJsonScan, RunnerFailure> => {
-  const scripts = packageScriptsOf(request);
-  return scripts.outcome === "failed"
-    ? scripts
-    : scannedPackageScripts({
-        path: request.path,
-        scripts: scripts.value,
-        selectedRules: request.selectedRules,
-      });
-};

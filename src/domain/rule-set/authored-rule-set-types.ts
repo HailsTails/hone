@@ -3,7 +3,11 @@ import type { Specific } from "../language-layer/specifics.ts";
 import type { ConventionKey, DeclaredLayer } from "../settings/conventions.ts";
 import type { ReadonlyJsonValue } from "../settings/json-values/json-value.ts";
 
-export type ClauseExceptions = "allowed" | "refused";
+type ClauseExceptionChoices = readonly ["allowed", "refused"];
+
+export type ClauseExceptions = ClauseExceptionChoices[number];
+
+export const CLAUSE_EXCEPTIONS: ClauseExceptionChoices = ["allowed", "refused"];
 
 export type AuthoredExample = {
   readonly name: string;
@@ -30,8 +34,17 @@ export type ClauseSettingDeclarations = { readonly [key: string]: ClauseSettingD
 export type PieceSettings = { readonly [key: string]: ReadonlyJsonValue };
 
 export type ImplementingCheck = { readonly symptom: string; readonly check: string };
-export type PieceModuleScope = "piece" | "shared" | "runner";
-export type CheckScope = "tests" | "unit-tests" | "production";
+type PieceModuleScopes = readonly ["piece", "shared", "runner"];
+
+export type PieceModuleScope = PieceModuleScopes[number];
+
+export const PIECE_MODULE_SCOPES: PieceModuleScopes = ["piece", "shared", "runner"];
+
+type CheckScopes = readonly ["tests", "unit-tests", "production"];
+
+export type CheckScope = CheckScopes[number];
+
+export const CHECK_SCOPES: CheckScopes = ["tests", "unit-tests", "production"];
 
 export type AuthoredPieceDeclaration =
   | {

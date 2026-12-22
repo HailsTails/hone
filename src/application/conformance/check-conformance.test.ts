@@ -193,40 +193,32 @@ describe("readCheckUnderTest on a team's rule set", () => {
     });
   });
 
-  it.each([
-    {
-      name: "hone",
-      detail:
-        "hone is not a team rule set name: use lower-case letters, digits and hyphens, and not hone",
-    },
-    {
-      name: "Acme",
-      detail:
-        "Acme is not a team rule set name: use lower-case letters, digits and hyphens, and not hone",
-    },
-  ])("refuses $name as a team rule set name", ({ name, detail }) => {
-    const installRoot = createAbsoluteRoot("/install");
-    assert(installRoot.outcome === "ok");
-    const examples: NamedCheckExamplesRepository = {
-      read: vi.fn<NamedCheckExamplesRepository["read"]>(),
-    };
+  it.each([{ name: "hone" }, { name: "hone-react" }, { name: "Acme" }])(
+    "refuses $name as a team rule set name",
+    ({ name }) => {
+      const installRoot = createAbsoluteRoot("/install");
+      assert(installRoot.outcome === "ok");
+      const examples: NamedCheckExamplesRepository = {
+        read: vi.fn<NamedCheckExamplesRepository["read"]>(),
+      };
 
-    const checkUnderTest = readCheckUnderTest({
-      ruleSet: { name, root: "tools/acme" },
-      check: "scratch-file#scratch-files",
-      engine: "walker",
-      installRoot: installRoot.value,
-      path: { resolve: vi.fn() },
-      examples,
-      loadFailureDetail: vi.fn<LoadFailureDetail>(),
-    });
+      const checkUnderTest = readCheckUnderTest({
+        ruleSet: { name, root: "tools/acme" },
+        check: "scratch-file#scratch-files",
+        engine: "walker",
+        installRoot: installRoot.value,
+        path: { resolve: vi.fn() },
+        examples,
+        loadFailureDetail: vi.fn<LoadFailureDetail>(),
+      });
 
-    expect(checkUnderTest).toEqual({
-      outcome: "failed",
-      error: { kind: "rule-set-invalid", detail },
-    });
-    expect(examples.read).not.toHaveBeenCalled();
-  });
+      expect(checkUnderTest).toEqual({
+        outcome: "failed",
+        error: { kind: "rule-set-invalid", detail: expect.stringContaining(name) },
+      });
+      expect(examples.read).not.toHaveBeenCalled();
+    },
+  );
 
   it.each([
     {

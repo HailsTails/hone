@@ -1,8 +1,8 @@
 import { gatheredOutcomes } from "../gathered-outcomes.ts";
 import type { Result } from "../result.ts";
 import type { RuleSetIdentity } from "../rule-set/clause-address-types.ts";
-import { TOOL_RULE_SET } from "../rule-set/clause-address.ts";
 import type { EngineId } from "../rule-set/identifier-types.ts";
+import { createRuleSetFacts } from "../rule-set/rule-set-facts.ts";
 import { type OwnedName, ownedNameText } from "../rule-set/rule-set-identity.ts";
 import { mapCheckToAddressText } from "./check-address-text.ts";
 import type { CheckAddressText } from "./check-address-text.ts";
@@ -18,6 +18,7 @@ import type {
   NamedBan,
   Pointed,
   Recipe,
+  RecipeExample,
   Symptom,
   SymptomAddress,
 } from "./symptom-catalogue.ts";
@@ -40,11 +41,6 @@ export type NamedBanAddress = {
 export type NamedBanUnheld = {
   readonly kind: "named-ban-unheld";
   readonly namedBan: NamedBanAddress;
-};
-
-export type RecipeExample = {
-  readonly recipe: Pick<Recipe, "ruleSet" | "name" | "sourceFile">;
-  readonly anchor: string;
 };
 
 export type RuleContent<
@@ -71,13 +67,12 @@ export type RuleSetContent<Each extends CheckContent = CheckContent> = {
 const createRunCatalogue = <Each extends CheckContent>(request: {
   readonly catalogues: readonly RuleSetContent<Each>[];
 }): RuleSetContent<Each>["catalogue"] => {
-  const tool = request.catalogues.find(({ ruleSet }) => ruleSet === TOOL_RULE_SET)?.catalogue;
-  const all = [
-    ...(tool === undefined ? [] : [tool]),
-    ...request.catalogues
-      .filter(({ ruleSet }) => ruleSet !== TOOL_RULE_SET)
-      .map(({ catalogue }) => catalogue),
-  ];
+  const { gives = [], receives = [] } = Object.groupBy(
+    request.catalogues,
+    ({ ruleSet }) => createRuleSetFacts({ ruleSet }).sharedRecordKinds,
+  );
+  const tool = gives[0]?.catalogue;
+  const all = [...gives, ...receives].map(({ catalogue }) => catalogue);
   return {
     principles: all.flatMap(({ principles }) => principles),
     rules: all.flatMap(({ rules }) => rules),
@@ -178,14 +173,13 @@ type FormExample = {
 };
 
 const mapRecipeToFormExamples = (recipe: Recipe): readonly FormExample[] =>
-  (recipe.examples ?? []).flatMap(({ anchor, answers }) => {
-    const example: RecipeExample = { recipe, anchor };
-    return answers.map(({ check, form }) => ({
+  (recipe.examples ?? []).flatMap((example) =>
+    example.answers.map(({ check, form }) => ({
       check: qualifiedCheckAddressOf({ check }),
       form,
       example,
-    }));
-  });
+    })),
+  );
 
 const createExamplesIndex = (request: {
   readonly catalogues: readonly RuleSetContent[];

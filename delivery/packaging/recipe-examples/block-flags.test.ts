@@ -2,7 +2,6 @@ import { assert, describe, expect, it, vi } from "vitest";
 
 import { createRepoPath } from "../../../src/domain/repository/repo-path.ts";
 import { createEdition } from "../../../src/domain/rule-set/create-edition.ts";
-import type { Edition } from "../../../src/domain/rule-set/edition-types.ts";
 import type { CheckBinding, LintCheckBinding } from "../../../src/domain/runner/check-binding.ts";
 import { type ConformingRunner, createBlockFlagsPort } from "./block-flags.ts";
 
@@ -17,16 +16,9 @@ const ANY = {
   checkSettings: {},
 } satisfies Omit<LintCheckBinding, "edition">;
 
-const createAssertionSite = (edition: Edition): CheckBinding => ({
-  ...ANY,
-  edition,
-  address: "assertion-outside-a-test-body#assertion-site",
-  engine: "walker",
-});
-
 const BLOCK = {
   recipe: "assert-to-narrow",
-  anchor: "an-any",
+  example: "an-any",
   position: 1,
   source: "expect(row).toBe(1);\n",
 };
@@ -37,18 +29,23 @@ describe("createBlockFlagsPort", () => {
     assert(firstEdition.outcome === "ok");
     const blockFile = createRepoPath("examples/block.test.ts");
     assert(blockFile.outcome === "ok");
-    const assertionSite = createAssertionSite(firstEdition.value);
+    const assertionSite: CheckBinding = {
+      ...ANY,
+      edition: firstEdition.value,
+      address: "assertion-outside-a-test-body#assertion-site",
+      engine: "walker",
+    };
     const any: CheckBinding = { ...ANY, edition: firstEdition.value };
     const walker = {
       conform: vi.fn<ConformingRunner["conform"]>().mockResolvedValue({
         outcome: "ok",
-        value: [{ caseName: "assert-to-narrow#an-any 1", flaggedLines: [] }],
+        value: [{ caseName: "assert-to-narrow/an-any 1", flaggedLines: [] }],
       }),
     };
     const eslint = {
       conform: vi.fn<ConformingRunner["conform"]>().mockResolvedValue({
         outcome: "ok",
-        value: [{ caseName: "assert-to-narrow#an-any 1", flaggedLines: [2] }],
+        value: [{ caseName: "assert-to-narrow/an-any 1", flaggedLines: [2] }],
       }),
     };
 
@@ -68,7 +65,7 @@ describe("createBlockFlagsPort", () => {
       binding: assertionSite,
       cases: [
         {
-          name: "assert-to-narrow#an-any 1",
+          name: "assert-to-narrow/an-any 1",
           fileName: "examples/block.test.ts",
           source:
             'import { assert, expect, it, vi } from "vitest";\nit("example", () => {\nexpect(row).toBe(1);\n\n});',
@@ -80,7 +77,7 @@ describe("createBlockFlagsPort", () => {
       binding: any,
       cases: [
         {
-          name: "assert-to-narrow#an-any 1",
+          name: "assert-to-narrow/an-any 1",
           fileName: "examples/block.test.ts",
           source: 'import { assert, expect, it, vi } from "vitest";\nexpect(row).toBe(1);\n',
           expectedLines: [],

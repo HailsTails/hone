@@ -1,12 +1,37 @@
 import type { Specific } from "./specifics.ts";
 
-export type Standing = "accepted" | "proposed";
+type Standings = readonly ["accepted", "proposed"];
 
-export type RecordKindName = "authorised-location" | "deviation" | "debt" | "dependency-record";
+export type Standing = Standings[number];
+
+export const STANDINGS: Standings = ["accepted", "proposed"];
+
+type RecordKindNames = readonly ["authorised-location", "deviation", "debt", "dependency-record"];
+
+export type RecordKindName = RecordKindNames[number];
+
+export const RECORD_KIND_NAMES: RecordKindNames = [
+  "authorised-location",
+  "deviation",
+  "debt",
+  "dependency-record",
+];
 
 export type { Specific } from "./specifics.ts";
 
-export type SeenBy = "syntax" | "types" | "graph" | "app" | "files" | "history" | "person";
+type SeenByKinds = readonly ["syntax", "types", "graph", "app", "files", "history", "person"];
+
+export type SeenBy = SeenByKinds[number];
+
+export const SEEN_BY_KINDS: SeenByKinds = [
+  "syntax",
+  "types",
+  "graph",
+  "app",
+  "files",
+  "history",
+  "person",
+];
 
 export type AuthoredPointed = { readonly rule: string } | { readonly principle: string };
 
@@ -18,6 +43,8 @@ export type AuthoredRecipeExample = {
   readonly anchor: string;
   readonly answers: readonly AuthoredAnswer[];
 };
+
+export type ExampleItem = { readonly answers: readonly AuthoredAnswer[] };
 
 export type RecipeItem = {
   readonly serves: readonly AuthoredPointed[];

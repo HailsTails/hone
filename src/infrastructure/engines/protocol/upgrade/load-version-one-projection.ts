@@ -50,7 +50,9 @@ const preparationResult = runnerResultSchema({ value: z.array(projectionWriteSch
 
 const mappedImportsResult = z.discriminatedUnion(
   "outcome",
-  runnerResultSchema({ value: z.string() }).options,
+  runnerResultSchema({
+    value: z.object({ text: z.string(), droppedNamespaces: z.array(z.string()).readonly() }),
+  }).options,
 );
 
 type Methods = z.output<typeof projectionMethodsSchema>;

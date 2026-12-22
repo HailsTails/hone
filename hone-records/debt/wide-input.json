@@ -3,21 +3,6 @@
   "records": [
     {
       "answers": "wide-input#unread-parameter",
-      "file": "src/infrastructure/node/file-system/directory-removal-port.ts",
-      "findings": 1
-    },
-    {
-      "answers": "wide-input#unread-parameter",
-      "file": "src/infrastructure/node/file-system/directory-tree-port.ts",
-      "findings": 1
-    },
-    {
-      "answers": "wide-input#unread-parameter",
-      "file": "src/infrastructure/node/file-system/file-creation-port.ts",
-      "findings": 1
-    },
-    {
-      "answers": "wide-input#unread-parameter",
       "file": "src/infrastructure/node/file-system/file-system-port.ts",
       "findings": 4
     },

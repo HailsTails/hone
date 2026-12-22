@@ -4,7 +4,15 @@ import { type OwnedName, ownedNameText } from "../rule-set/rule-set-identity.ts"
 import type { RecordKindName, Specific, Standing } from "./authored-item-types.ts";
 import type { CheckAddressText } from "./check-address-text.ts";
 
-export type TodaysRecordFormat = "authorised-location" | "file-carve-out" | "none-yet";
+type TodaysRecordFormats = readonly ["authorised-location", "file-carve-out", "none-yet"];
+
+export type TodaysRecordFormat = TodaysRecordFormats[number];
+
+export const TODAYS_RECORD_FORMATS: TodaysRecordFormats = [
+  "authorised-location",
+  "file-carve-out",
+  "none-yet",
+];
 
 export type Principle = {
   readonly ruleSet: RuleSetIdentity;
@@ -31,7 +39,8 @@ export type CheckAddress = { readonly name: string; readonly symptom: SymptomAdd
 export type AnsweredForm = { readonly check: CheckAddress; readonly form: string };
 
 export type RecipeExample = {
-  readonly anchor: string;
+  readonly name: string;
+  readonly page: string;
   readonly answers: readonly AnsweredForm[];
 };
 
