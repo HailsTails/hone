@@ -11,13 +11,11 @@ import type { ExceptionEntryParser } from "../application/ports/records/exceptio
 import type { ExceptionRepositoryOf } from "../application/ports/records/exception-repository.ts";
 import type { SelectionRepositoryOf } from "../application/ports/selection/selection-repository.ts";
 import type { VersionOneCommandRequest } from "../application/ports/version-one-command-request.ts";
+import type { Subcommand } from "../domain/command-line/command-options.ts";
 import { createAbsoluteRoot } from "../domain/repository/absolute-path.ts";
 import { createCommit } from "../domain/repository/commit.ts";
 import { everyOk } from "../domain/settings/every-ok.ts";
-import type {
-  HelpTopic,
-  Subcommand,
-} from "../infrastructure/command-line/arguments/command-line.ts";
+import type { HelpTopic } from "../infrastructure/command-line/arguments/command-line.ts";
 import { runHelpText } from "../infrastructure/command-line/arguments/run-help.ts";
 import { createPathPort } from "../infrastructure/node/path-port.ts";
 import { type CommandHandler, type Subcommands, createToolCommand } from "./composed-command.ts";

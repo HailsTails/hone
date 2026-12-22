@@ -24,7 +24,10 @@ const PATH: PathPort = {
   fromFileUrl: vi.fn(),
 };
 
-const NO_REPO: LoadFailure = { kind: "arguments-invalid", detail: "--repo is required" };
+const NO_REPO: LoadFailure = {
+  kind: "arguments-invalid",
+  problem: { kind: "repo-unresolvable", given: "src" },
+};
 
 const MODULE_URL = "file:///install/src/hone.ts";
 

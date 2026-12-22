@@ -1,14 +1,16 @@
-type InputStream = Pick<typeof process.stdin, "setEncoding" | "toArray">;
+type InputStream = Pick<typeof process.stdin, "isTTY" | "setEncoding" | "toArray">;
 
-export const readInputStream = async (input: InputStream): Promise<string> => {
+export type StandardInput =
+  | { readonly kind: "piped"; readonly text: string }
+  | { readonly kind: "terminal" };
+
+export const readInputStream = async (input: InputStream): Promise<StandardInput> => {
+  if (input.isTTY) {
+    return { kind: "terminal" };
+  }
   input.setEncoding("utf8");
   const chunks: readonly unknown[] = await input.toArray();
-  return chunks.join("");
+  return { kind: "piped", text: chunks.join("") };
 };
 
-export const readStandardInput = (): Promise<string> => {
-  const input = process.stdin;
-  return input.isTTY
-    ? Promise.reject(new Error("Run this check from the Git pre-push hook."))
-    : readInputStream(input);
-};
+export const readStandardInput = (): Promise<StandardInput> => readInputStream(process.stdin);

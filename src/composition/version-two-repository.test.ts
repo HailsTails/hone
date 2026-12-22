@@ -71,7 +71,7 @@ describe("repoRootOf", () => {
 
     expect(root).toEqual({
       outcome: "failed",
-      error: { kind: "arguments-invalid", detail: "--repo shop resolves to no absolute path" },
+      error: { kind: "arguments-invalid", problem: { kind: "repo-unresolvable", given: "shop" } },
     });
   });
 });

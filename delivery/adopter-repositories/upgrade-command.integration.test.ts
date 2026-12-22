@@ -6,7 +6,7 @@ import type { VersionOneCommandRequest } from "../../src/application/ports/versi
 import { INSTALLED_PORTS, createToolSubcommands } from "../../src/composition/run-tool-command.ts";
 import { createRunnerEngines } from "../../src/composition/runner-engines.ts";
 import type { ToolPorts } from "../../src/composition/tool-ports.ts";
-import type { Subcommand } from "../../src/infrastructure/command-line/arguments/command-line.ts";
+import type { Subcommand } from "../../src/domain/command-line/command-options.ts";
 import { shownPathOfRepository } from "../../src/infrastructure/command-line/installation/shown-path.ts";
 import { absolutePathSchema } from "../../src/infrastructure/content-files/absolute-path.ts";
 import { exceptionEntryParser } from "../../src/infrastructure/discipline-exceptions-folder/exception-records.ts";

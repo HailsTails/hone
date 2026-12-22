@@ -538,7 +538,7 @@ describe("versionTwoCheckCommandOf", () => {
     });
     const stagesOver = vi.fn<StagesOver>();
     const check = createVersionTwoCheck({
-      read: vi.fn().mockResolvedValue("Git's ref updates"),
+      read: vi.fn().mockResolvedValue({ kind: "piped", text: "Git's ref updates" }),
       git: { resolveScope },
     });
     const invoked = commandOf({
@@ -598,7 +598,7 @@ describe("versionTwoCheckCommandOf", () => {
     const command = createCommandRequest({ process, moduleUrl: ENTRY_URL });
     const stagesOver = vi.fn<StagesOver>();
     const check = createVersionTwoCheck({
-      read: vi.fn().mockResolvedValue("Git's ref updates"),
+      read: vi.fn().mockResolvedValue({ kind: "piped", text: "Git's ref updates" }),
       git: { resolveScope: () => ({ outcome: "failed", error }) },
     });
     const invoked = commandOf({
@@ -631,6 +631,63 @@ describe("versionTwoCheckCommandOf", () => {
     expect(stagesOver).not.toHaveBeenCalled();
   });
 
+  it("refuses a pre-push check run from a terminal, which pipes it no pushed refs, asking Git nothing", async () => {
+    const process = processWith({ arguments: ["--repo", "/repo", "--pre-push", "upstream"] });
+    const command = createCommandRequest({ process, moduleUrl: ENTRY_URL });
+    const resolveScope = vi.fn<GitPrePushPort["resolveScope"]>();
+    const check = createVersionTwoCheck({
+      read: vi.fn().mockResolvedValue({ kind: "terminal" }),
+      git: { resolveScope },
+    });
+    const invoked = commandOf({
+      tool: check,
+      ports: {
+        ...command,
+        namedEngine: { load: vi.fn() },
+        recordsReader: { recordsReadingOf: vi.fn<RecordsReader["recordsReadingOf"]>() },
+        gitCommit: {
+          readCommit: vi.fn<GitCommitPort["readCommit"]>(),
+          readMergeBase: vi.fn<GitCommitPort["readMergeBase"]>(),
+        },
+        gitTree: { pathsAt: vi.fn<GitTreePort["pathsAt"]>() },
+        directory: { list: vi.fn(), create: vi.fn() },
+        recordsSourceOf: vi.fn<RecordsSourceOf>(),
+        settingsSourcesOf: vi.fn<SettingsSourcesOf>(),
+        stagesOver: vi.fn<StagesOver>(),
+      },
+    });
+
+    await invoked(command);
+
+    const writes = vi.mocked(process.writeOut).mock.calls;
+    const exits = vi.mocked(process.exitWith).mock.calls;
+
+    expect({ writes, exits }).toEqual({
+      writes: [
+        [
+          {
+            text: expect.stringMatching(
+              /^load failure: arguments-invalid .*\bhone check --pre-push\b.*\n$/u,
+            ),
+          },
+        ],
+      ],
+      exits: [[{ code: 2 }]],
+    });
+    expect(resolveScope).not.toHaveBeenCalled();
+  });
+
+  it("refuses --pre-push given to the check that runs outside the hook", () => {
+    const parsed = VERSION_TWO_CHECK.parse({
+      arguments: ["--repo", "/repo", "--pre-push", "upstream"],
+    });
+
+    expect(parsed).toEqual({
+      outcome: "failed",
+      error: { kind: "arguments-invalid", problem: { kind: "pre-push-outside-hook" } },
+    });
+  });
+
   it("checks a push from its branch point with the remote's default branch, resolved once, printing that commit as the base", async () => {
     const reportCatalogue = createReportCatalogue();
     const givenCommit = createCommit("1234567890abcdef1234567890abcdef12345678");
@@ -640,7 +697,7 @@ describe("versionTwoCheckCommandOf", () => {
     const process = processWith({ arguments: ["--repo", "/repo", "--pre-push", "upstream"] });
     const command = createCommandRequest({ process, moduleUrl: ENTRY_URL });
     const check = createVersionTwoCheck({
-      read: async () => "Git's ref updates",
+      read: async () => ({ kind: "piped", text: "Git's ref updates" }),
       git: { resolveScope: () => ({ outcome: "ok", value: { kind: "check" } }) },
     });
     const readCommit = vi.fn<GitCommitPort["readCommit"]>().mockReturnValue({
@@ -699,7 +756,7 @@ describe("versionTwoCheckCommandOf", () => {
     const process = processWith({ arguments: ["--repo", "/repo", "--pre-push", "upstream"] });
     const command = createCommandRequest({ process, moduleUrl: ENTRY_URL });
     const check = createVersionTwoCheck({
-      read: async () => "Git's ref updates",
+      read: async () => ({ kind: "piped", text: "Git's ref updates" }),
       git: { resolveScope: () => ({ outcome: "ok", value: { kind: "check" } }) },
     });
     const readCommit: GitCommitPort["readCommit"] = () => ({
@@ -765,7 +822,7 @@ verdict: fail
     });
     const command = createCommandRequest({ process, moduleUrl: ENTRY_URL });
     const check = createVersionTwoCheck({
-      read: async () => "Git's ref updates",
+      read: async () => ({ kind: "piped", text: "Git's ref updates" }),
       git: { resolveScope: vi.fn() },
     });
     const readCommit: GitCommitPort["readCommit"] = () => ({
@@ -814,7 +871,7 @@ verdict: fail
     const process = processWith({ arguments: ["--repo", "/repo", "--pre-push", "upstream"] });
     const command = createCommandRequest({ process, moduleUrl: ENTRY_URL });
     const check = createVersionTwoCheck({
-      read: async () => "Git's ref updates",
+      read: async () => ({ kind: "piped", text: "Git's ref updates" }),
       git: { resolveScope: () => ({ outcome: "ok", value: { kind: "check" } }) },
     });
     const readCommit: GitCommitPort["readCommit"] = () => ({
@@ -870,7 +927,7 @@ verdict: fail
     const process = processWith({ arguments: ["--repo", "/repo", "--pre-push", "upstream"] });
     const command = createCommandRequest({ process, moduleUrl: ENTRY_URL });
     const check = createVersionTwoCheck({
-      read: async () => "Git's ref updates",
+      read: async () => ({ kind: "piped", text: "Git's ref updates" }),
       git: { resolveScope: () => ({ outcome: "ok", value: { kind: "check" } }) },
     });
     const readCommit: GitCommitPort["readCommit"] = () => ({

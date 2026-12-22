@@ -1,12 +1,12 @@
 import type { FileTextPort } from "../application/ports/file-system/file-text-port.ts";
 import type { PathPort } from "../application/ports/host/path-port.ts";
 import type { UpgradeFailure } from "../application/ports/upgrade/upgrade-stop.ts";
+import type { Subcommand } from "../domain/command-line/command-options.ts";
 import type { LoadFailure } from "../domain/report/load-failure.ts";
 import type { RunLoadFailure } from "../domain/report/run-load-failure.ts";
 import type { AbsolutePath } from "../domain/repository/absolute-path-types.ts";
 import type { Result } from "../domain/result.ts";
 import { parseInvocation } from "../infrastructure/command-line/arguments/command-arguments.ts";
-import type { Subcommand } from "../infrastructure/command-line/arguments/command-line.ts";
 import { runHelpText } from "../infrastructure/command-line/arguments/run-help.ts";
 import {
   createUpgradeRemedy,
