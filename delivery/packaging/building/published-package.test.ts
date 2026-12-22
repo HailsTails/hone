@@ -658,8 +658,7 @@ describe("writePublishedPackage", () => {
       cleared: [],
       packaged: {
         outcome: "failed",
-        error:
-          "FAIL: a shipped page names a Hone version, which goes stale on the next release: README.md names 0.0.0",
+        error: { kind: "versions-named", mentions: [{ file: "README.md", mention: "0.0.0" }] },
       },
       written: [],
     });
@@ -669,14 +668,23 @@ describe("writePublishedPackage", () => {
     {
       failure: "a dependency is pinned to anything but the version core's lock holds",
       dependencies: '{ "zod": ">=4.4.3", "levn": "0.4.0" }',
-      error:
-        "FAIL: the root dependency pins are not the versions pnpm-lock.yaml locks: zod is pinned to >=4.4.3, not the locked 4.4.3; levn is pinned to 0.4.0, not the locked 0.4.1",
+      error: {
+        kind: "pins-unlocked",
+        lock: "pnpm-lock.yaml",
+        problems: [
+          { kind: "pin-not-locked", name: "zod", pin: ">=4.4.3", locked: "4.4.3" },
+          { kind: "pin-not-locked", name: "levn", pin: "0.4.0", locked: "0.4.1" },
+        ],
+      },
     },
     {
       failure: "core depends on a package the lock does not hold",
       dependencies: '{ "zod": "4.4.3", "other": "1.0.0" }',
-      error:
-        "FAIL: read /package/pnpm-lock.yaml: core depends on other, which the lock does not hold",
+      error: {
+        kind: "lock-unreadable",
+        path: "/package/pnpm-lock.yaml",
+        fault: { kind: "dependency-unlocked", name: "other" },
+      },
     },
   ])(
     "fails naming the problem when $failure, before bundling, writing nothing",
@@ -711,14 +719,21 @@ describe("writePublishedPackage", () => {
     {
       failure: "a shipped page names a Hone version or versioned tarball",
       readme: "# Hone\n\nInstall `hailstails-hone-0.0.1.tgz`, version 0.0.0.\n",
-      error:
-        "FAIL: a shipped page names a Hone version, which goes stale on the next release: README.md names hailstails-hone-0.0.1.tgz; README.md names 0.0.0",
+      error: {
+        kind: "versions-named",
+        mentions: [
+          { file: "README.md", mention: "hailstails-hone-0.0.1.tgz" },
+          { file: "README.md", mention: "0.0.0" },
+        ],
+      },
     },
     {
       failure: "a shipped page links to a file the package does not ship",
       readme: "# Hone\n\n[Proof](tests/test-fixtures/walkthrough/)\n",
-      error:
-        "FAIL: a shipped page links to a file the package does not ship: README.md links to tests/test-fixtures/walkthrough",
+      error: {
+        kind: "links-dead",
+        links: [{ page: "README.md", target: "tests/test-fixtures/walkthrough" }],
+      },
     },
   ])("fails naming the page when $failure, writing nothing", async ({ readme, error }) => {
     const ports = createPorts({ readShippedFile: shippedFilesReading(readme) });
@@ -776,8 +791,13 @@ describe("writePublishedPackage", () => {
       cleared: [],
       packaged: {
         outcome: "failed",
-        error:
-          "FAIL: render the catalogue pages: load failure: file-malformed /package/piece.json not JSON\n",
+        error: {
+          kind: "catalogue-pages-unrendered",
+          detail: {
+            kind: "unconverted",
+            text: "load failure: file-malformed /package/piece.json not JSON\n",
+          },
+        },
       },
       written: [],
     });
@@ -805,7 +825,7 @@ describe("writePublishedPackage", () => {
 
     expect({ packaged, cleared, written }).toEqual({
       cleared: [],
-      packaged: { outcome: "failed", error: "FAIL: resolve the package root: /package" },
+      packaged: { outcome: "failed", error: { kind: "package-root-unresolved", path: "/package" } },
       written: [],
     });
   });
@@ -828,7 +848,10 @@ describe("writePublishedPackage", () => {
     const written = vi.mocked(ports.writeOutput).mock.calls;
 
     expect({ packaged, cleared, written }).toEqual({
-      packaged: { outcome: "failed", error: 'FAIL: bundle: Could not resolve "x"' },
+      packaged: {
+        outcome: "failed",
+        error: { kind: "bundle-failed", detail: 'Could not resolve "x"' },
+      },
       cleared: [],
       written: [],
     });
@@ -854,9 +877,124 @@ describe("writePublishedPackage", () => {
       cleared: [],
       packaged: {
         outcome: "failed",
-        error:
-          "FAIL: plan src/infrastructure/engines/typescript-compiler/CD-15/piece.json: Expected property name or '}' in JSON at position 2 (line 1 column 3)",
+        error: {
+          kind: "piece-invalid",
+          path: "src/infrastructure/engines/typescript-compiler/CD-15/piece.json",
+          detail: {
+            kind: "parser-text",
+            parser: "json",
+            text: expect.any(String),
+          },
+        },
       },
+      written: [],
+    });
+  });
+  it.each([
+    {
+      failure: "the development manifest names no peers",
+      manifest: '{ "version": "0.0.0", "dependencies": { "zod": "4.4.3" } }',
+      error: {
+        kind: "manifest-invalid",
+        manifest: "development",
+        failure: {
+          kind: "manifest-invalid",
+          detail: expect.stringMatching(/\bpeerDependencies\b/u),
+        },
+      },
+    },
+    {
+      failure: "the development manifest names no dependencies",
+      manifest: '{ "version": "0.0.0", "peerDependencies": {} }',
+      error: {
+        kind: "manifest-invalid",
+        manifest: "development",
+        failure: { kind: "manifest-invalid", detail: expect.stringMatching(/\bdependencies\b/u) },
+      },
+    },
+    {
+      failure: "the development manifest names no version",
+      manifest: '{ "dependencies": { "zod": "4.4.3" }, "peerDependencies": {} }',
+      error: {
+        kind: "manifest-invalid",
+        manifest: "development",
+        failure: { kind: "manifest-invalid", detail: expect.stringMatching(/\bversion\b/u) },
+      },
+    },
+    {
+      failure: "the development manifest marks a peer optional with no boolean",
+      manifest:
+        '{ "version": "0.0.0", "dependencies": { "zod": "4.4.3" }, "peerDependencies": { "eslint": "^10.0.0", "typescript": ">=4.8.4" }, "peerDependenciesMeta": { "eslint": { "optional": "yes" } } }',
+      error: {
+        kind: "manifest-invalid",
+        manifest: "development",
+        failure: { kind: "manifest-invalid", detail: expect.stringMatching(/\boptional\b/u) },
+      },
+    },
+    {
+      failure: "the development manifest lacks a section the published manifest needs",
+      manifest:
+        '{ "version": "0.0.0", "keywords": ["disciplines"], "author": "Example Author", "dependencies": { "zod": "4.4.3" }, "peerDependencies": { "eslint": "^10.0.0", "typescript": ">=4.8.4" } }',
+      error: {
+        kind: "manifest-invalid",
+        manifest: "published",
+        failure: { kind: "manifest-invalid", detail: expect.stringMatching(/\blicense\b/u) },
+      },
+    },
+  ])(
+    "fails naming which manifest is invalid when $failure, writing nothing",
+    async ({ manifest, error }) => {
+      const ports = createPorts({
+        readManifest: vi
+          .fn<PublishedPackagePorts["readManifest"]>()
+          .mockReturnValue({ outcome: "ok", value: manifest }),
+      });
+
+      const packaged = await writePublishedPackage({
+        ports,
+        packageRoot: "/package",
+        outputRoot: "/out",
+      });
+
+      const cleared = vi.mocked(ports.clearOutput).mock.calls;
+      const written = vi.mocked(ports.writeOutput).mock.calls;
+
+      expect({ packaged, cleared, written }).toEqual({
+        packaged: { outcome: "failed", error },
+        cleared: [],
+        written: [],
+      });
+    },
+  );
+
+  it("fails carrying the declaration emit's detail, writing nothing", async () => {
+    const ports = createPorts({
+      declarations: {
+        emit: vi.fn<DeclarationPort["emit"]>().mockResolvedValue({
+          outcome: "failed",
+          error: { kind: "declarations-failed", detail: "tsconfig.json unreadable" },
+        }),
+      },
+    });
+
+    const packaged = await writePublishedPackage({
+      ports,
+      packageRoot: "/package",
+      outputRoot: "/out",
+    });
+
+    const cleared = vi.mocked(ports.clearOutput).mock.calls;
+    const written = vi.mocked(ports.writeOutput).mock.calls;
+
+    expect({ packaged, cleared, written }).toEqual({
+      packaged: {
+        outcome: "failed",
+        error: {
+          kind: "declarations-unbuilt",
+          detail: { kind: "unconverted", text: "emit declarations: tsconfig.json unreadable" },
+        },
+      },
+      cleared: [],
       written: [],
     });
   });

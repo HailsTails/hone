@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
   type DeclarationEmit,
   type DeclarationPort,
-  declarationFilesOf,
+  createDeclarationFiles,
   declarationReachedBy,
   PUBLIC_TYPE_ENTRIES,
   publishedDeclarationsOf,
@@ -240,23 +240,30 @@ const portEmitting = (request: {
   emit: () => Promise.resolve(request.emitted),
 });
 
-describe("declarationFilesOf", () => {
+describe("createDeclarationFiles", () => {
   it("publishes what the port emitted for the entries", async () => {
-    const declarationFiles = declarationFilesOf({
+    const declarationFiles = createDeclarationFiles({
       port: portEmitting({ emitted: { outcome: "ok", value: EMITTED } }),
       sourceRoot: "/repo",
       entries: [ENTRY],
       requiredPeers: ["typescript"],
     });
 
-    await expect(declarationFiles).resolves.toMatchObject({
+    await expect(declarationFiles).resolves.toEqual({
       outcome: "ok",
-      value: expect.arrayContaining([{ path: "api/audit.d.ts", text: "api/audit.d.ts\n" }]),
+      value: [
+        { path: "api/audit.d.ts", text: "api/audit.d.ts\n" },
+        { path: "core/values/result.d.ts", text: "core/values/result.d.ts\n" },
+        {
+          path: "mechanisms/audit/runner/typescript-parse.d.ts",
+          text: "mechanisms/audit/runner/typescript-parse.d.ts\n",
+        },
+      ],
     });
   });
 
   it("names the port's failure", async () => {
-    const declarationFiles = declarationFilesOf({
+    const declarationFiles = createDeclarationFiles({
       port: portEmitting({
         emitted: {
           outcome: "failed",
@@ -270,12 +277,12 @@ describe("declarationFilesOf", () => {
 
     await expect(declarationFiles).resolves.toEqual({
       outcome: "failed",
-      error: "FAIL: emit declarations: no tsconfig.json",
+      error: { kind: "unconverted", text: "emit declarations: no tsconfig.json" },
     });
   });
 
   it("names every publication problem in one failure", async () => {
-    const declarationFiles = declarationFilesOf({
+    const declarationFiles = createDeclarationFiles({
       port: portEmitting({ emitted: { outcome: "ok", value: EMITTED } }),
       sourceRoot: "/repo",
       entries: [ENTRY],
@@ -284,8 +291,10 @@ describe("declarationFilesOf", () => {
 
     await expect(declarationFiles).resolves.toEqual({
       outcome: "failed",
-      error:
-        "FAIL: publish declarations: mechanisms/audit/runner/typescript-parse.d.ts imports typescript, which is neither shipped nor a required peer",
+      error: {
+        kind: "unconverted",
+        text: "publish declarations: mechanisms/audit/runner/typescript-parse.d.ts imports typescript, which is neither shipped nor a required peer",
+      },
     });
   });
 });

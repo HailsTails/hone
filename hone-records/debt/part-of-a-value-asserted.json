@@ -13,11 +13,6 @@
     },
     {
       "answers": "part-of-a-value-asserted#test-body",
-      "file": "delivery/packaging/type-declarations/package-declarations.test.ts",
-      "findings": 1
-    },
-    {
-      "answers": "part-of-a-value-asserted#test-body",
       "file": "delivery/release/release-version.test.ts",
       "findings": 5
     },

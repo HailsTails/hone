@@ -11,9 +11,9 @@ import type {
   ExecutionFailure,
   ExecutionOutput,
 } from "../../../domain/process/execution-failure.ts";
-import type { ParserText } from "../../../domain/report/parser-text.ts";
 import type { AbsolutePath } from "../../../domain/repository/absolute-path-types.ts";
 import type { Result } from "../../../domain/result.ts";
+import { mapZodErrorToText } from "../../content-files/zod-text.ts";
 import { createNodeText } from "../node-text.ts";
 import { type CommandShimLaunch, createCommandShimLaunch } from "./command-shim-launch.ts";
 import { openReplyPipe, readReplyPipe } from "./reply-pipe.ts";
@@ -122,12 +122,6 @@ const failedExecution = (
   readonly outcome: "failed";
   readonly error: ExecutionFailure;
 } => ({ outcome: "failed", error });
-
-const createZodText = (request: { readonly error: z.ZodError }): ParserText<"zod"> => ({
-  kind: "parser-text",
-  parser: "zod",
-  text: z.prettifyError(request.error),
-});
 
 const createLaunchFailure = (request: {
   readonly launchError: NodeJS.ErrnoException;
@@ -287,7 +281,7 @@ const bindPolicy = <Stdout extends ExecutionStdout, ReplyPipe extends ExecutionR
     if (!parsedAmbient.success) {
       return failedExecution({
         kind: "policy-invalid",
-        parserText: createZodText({ error: parsedAmbient.error }),
+        parserText: mapZodErrorToText({ error: parsedAmbient.error }),
       });
     }
     const { executable, environment, timeoutMilliseconds, maximumOutputBytes, stdout, replyPipe } =
@@ -305,7 +299,7 @@ const bindPolicy = <Stdout extends ExecutionStdout, ReplyPipe extends ExecutionR
         }
       : failedExecution({
           kind: "policy-invalid",
-          parserText: createZodText({ error: parsedPolicy.error }),
+          parserText: mapZodErrorToText({ error: parsedPolicy.error }),
         });
   } catch (thrown) {
     return failedExecution({ kind: "policy-invalid", parserText: createNodeText({ thrown }) });

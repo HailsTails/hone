@@ -4,10 +4,10 @@ import type { AbsolutePath } from "../../../src/domain/repository/absolute-path-
 import { packageFileStemOf, TOOL_IDENTITY } from "../../../src/domain/rule-set/tool-identity.ts";
 import type { CatalogueClausesPort } from "../catalogue-pages/catalogue-clauses-port.ts";
 import { createCataloguePages } from "../catalogue-pages/catalogue-pages.ts";
-import { mapLockFaultToText } from "../packaging-failure-text.ts";
 import { readLockedDependencies } from "../published-manifest/pnpm-lock.ts";
 import {
   type DependencyPins,
+  type ManifestFailure,
   mapManifestToDependencyPins,
   packageVersionOf,
   peerKindsOf,
@@ -16,19 +16,13 @@ import {
 } from "../published-manifest/published-manifest.ts";
 import {
   type DeclarationPort,
-  declarationFilesOf,
+  createDeclarationFiles,
   PUBLIC_TYPE_ENTRIES,
   typedExportOf,
 } from "../type-declarations/package-declarations.ts";
-import {
-  type Built,
-  createBuildFailure,
-  createBuiltList,
-  mapProblemsToBuilt,
-  readBuildText,
-} from "./build-result.ts";
+import { type Built, createBuiltList, readBuildText } from "./build-result.ts";
 import type { Bundle } from "./esbuild-bundler-port.ts";
-import { listDeadLinks, mapPinsToLockProblems, versionMentionsOf } from "./package-guards.ts";
+import { listDeadLinks, mapPinsToLockProblems, listVersionMentions } from "./package-guards.ts";
 import {
   type BuiltPackage,
   type OutputFile,
@@ -90,17 +84,26 @@ const mapPinsToLockedPins = (request: {
     dependencies: Object.keys(request.pins),
   });
   if (locked.outcome === "failed") {
-    return createBuildFailure({
-      label: `read ${lockPath}`,
-      detail: mapLockFaultToText({ failure: locked.error }),
-    });
+    return {
+      outcome: "failed",
+      error: { kind: "lock-unreadable", path: lockPath, fault: locked.error },
+    };
   }
-  const checked = mapProblemsToBuilt({
-    label: `the root dependency pins are not the versions ${INSTALL_LOCK.join("/")} locks`,
-    problems: mapPinsToLockProblems({ pins: request.pins, locked: locked.value }),
-  });
-  return checked.outcome === "failed" ? checked : { outcome: "ok", value: request.pins };
+  const problems = mapPinsToLockProblems({ pins: request.pins, locked: locked.value });
+  return problems.length > 0
+    ? {
+        outcome: "failed",
+        error: { kind: "pins-unlocked", lock: INSTALL_LOCK.join("/"), problems },
+      }
+    : { outcome: "ok", value: request.pins };
 };
+
+const createDevelopmentManifestFailure = (request: {
+  readonly failure: ManifestFailure;
+}): Built<never> => ({
+  outcome: "failed",
+  error: { kind: "manifest-invalid", manifest: "development", failure: request.failure },
+});
 
 const copiedFilesOf = (request: {
   readonly context: BuildContext;
@@ -121,7 +124,7 @@ const copiedFilesOf = (request: {
 const topLevelNames = (request: { readonly files: readonly OutputFile[] }): readonly string[] =>
   [...new Set(request.files.map((file) => file.path.split("/")[0]))].sort();
 
-const contentFilesOf = (request: {
+const createContentFiles = (request: {
   readonly context: BuildContext;
   readonly plan: PackagePlan;
   readonly bundle: Bundle;
@@ -132,7 +135,10 @@ const contentFilesOf = (request: {
   }
   const sourceRoot = request.context.path.resolve({ path: request.context.packageRoot });
   if (sourceRoot.outcome === "failed") {
-    return createBuildFailure({ label: "resolve the package root", detail: sourceRoot.error.path });
+    return {
+      outcome: "failed",
+      error: { kind: "package-root-unresolved", path: sourceRoot.error.path },
+    };
   }
   const sources = request.context.createCatalogueSources({ root: sourceRoot.value });
   const pages = createCataloguePages({
@@ -142,7 +148,13 @@ const contentFilesOf = (request: {
     path: request.context.path,
   });
   if (pages.outcome === "failed") {
-    return createBuildFailure({ label: "render the catalogue pages", detail: pages.error });
+    return {
+      outcome: "failed",
+      error: {
+        kind: "catalogue-pages-unrendered",
+        detail: { kind: "unconverted", text: pages.error },
+      },
+    };
   }
   return {
     outcome: "ok",
@@ -155,7 +167,7 @@ const contentFilesOf = (request: {
   };
 };
 
-const withManifest = (request: {
+const createManifestedFiles = (request: {
   readonly plan: PackagePlan;
   readonly developmentManifest: string;
   readonly files: readonly OutputFile[];
@@ -170,7 +182,10 @@ const withManifest = (request: {
     nodeRange: SHIPPED_NODE_RANGE,
   });
   return manifest.outcome === "failed"
-    ? createBuildFailure({ label: "publish manifest", detail: manifest.error.detail })
+    ? {
+        outcome: "failed",
+        error: { kind: "manifest-invalid", manifest: "published", failure: manifest.error },
+      }
     : { outcome: "ok", value: [{ path: MANIFEST, text: manifest.value }, ...request.files] };
 };
 
@@ -178,43 +193,43 @@ const createLinkedFiles = (request: {
   readonly files: readonly OutputFile[];
   readonly version: string;
 }): Built<readonly OutputFile[]> => {
-  const linked = mapProblemsToBuilt({
-    label: "a shipped page links to a file the package does not ship",
-    problems: listDeadLinks({
-      pages: request.files,
-      paths: request.files.map((file) => file.path),
-    }),
+  const links = listDeadLinks({
+    pages: request.files,
+    paths: request.files.map((file) => file.path),
   });
-  if (linked.outcome === "failed") {
-    return linked;
+  if (links.length > 0) {
+    return { outcome: "failed", error: { kind: "links-dead", links } };
   }
-  const versioned = mapProblemsToBuilt({
-    label: "a shipped page names a Hone version, which goes stale on the next release",
-    problems: versionMentionsOf({
-      files: request.files.filter((file) => documentAuthorOf(file) === "maintainer"),
-      tarballStem: PACKAGE_FILE_STEM,
-      version: request.version,
-    }),
+  const mentions = listVersionMentions({
+    files: request.files.filter((file) => documentAuthorOf(file) === "maintainer"),
+    tarballStem: PACKAGE_FILE_STEM,
+    version: request.version,
   });
-  return versioned.outcome === "failed" ? versioned : { outcome: "ok", value: request.files };
+  return mentions.length > 0
+    ? { outcome: "failed", error: { kind: "versions-named", mentions } }
+    : { outcome: "ok", value: request.files };
 };
 
-const publishedDeclarationsIn = (request: {
+const createPublishedDeclarations = (request: {
   readonly context: BuildContext;
   readonly developmentManifest: string;
 }): Promise<Built<readonly OutputFile[]>> => {
   const peers = peerKindsOf({ developmentManifest: request.developmentManifest });
   return peers.outcome === "failed"
-    ? Promise.resolve(createBuildFailure({ label: MANIFEST, detail: peers.error.detail }))
-    : declarationFilesOf({
+    ? Promise.resolve(createDevelopmentManifestFailure({ failure: peers.error }))
+    : createDeclarationFiles({
         port: request.context.declarations,
         sourceRoot: request.context.packageRoot,
         entries: PUBLIC_TYPE_ENTRIES,
         requiredPeers: Object.keys(peers.value).filter((peer) => peers.value[peer] === "required"),
-      });
+      }).then((declared): Built<readonly OutputFile[]> =>
+        declared.outcome === "failed"
+          ? { outcome: "failed", error: { kind: "declarations-unbuilt", detail: declared.error } }
+          : declared,
+      );
 };
 
-const packageFilesOf = async (request: {
+const createPackageFiles = async (request: {
   readonly context: BuildContext;
 }): Promise<Built<readonly OutputFile[]>> => {
   const plan = readPackagePlan(request);
@@ -230,11 +245,11 @@ const packageFilesOf = async (request: {
   }
   const peers = peerNamesOf({ developmentManifest: developmentManifest.value });
   if (peers.outcome === "failed") {
-    return createBuildFailure({ label: MANIFEST, detail: peers.error.detail });
+    return createDevelopmentManifestFailure({ failure: peers.error });
   }
   const pins = mapManifestToDependencyPins({ developmentManifest: developmentManifest.value });
   if (pins.outcome === "failed") {
-    return createBuildFailure({ label: MANIFEST, detail: pins.error.detail });
+    return createDevelopmentManifestFailure({ failure: pins.error });
   }
   const locked = mapPinsToLockedPins({ context: request.context, pins: pins.value });
   if (locked.outcome === "failed") {
@@ -242,7 +257,7 @@ const packageFilesOf = async (request: {
   }
   const version = packageVersionOf({ developmentManifest: developmentManifest.value });
   if (version.outcome === "failed") {
-    return createBuildFailure({ label: MANIFEST, detail: version.error.detail });
+    return createDevelopmentManifestFailure({ failure: version.error });
   }
   const bundle = await createStagedBundle({
     context: request.context,
@@ -252,7 +267,7 @@ const packageFilesOf = async (request: {
   if (bundle.outcome === "failed") {
     return bundle;
   }
-  const files = contentFilesOf({
+  const files = createContentFiles({
     context: request.context,
     plan: plan.value,
     bundle: bundle.value,
@@ -260,14 +275,14 @@ const packageFilesOf = async (request: {
   if (files.outcome === "failed") {
     return files;
   }
-  const declarations = await publishedDeclarationsIn({
+  const declarations = await createPublishedDeclarations({
     context: request.context,
     developmentManifest: developmentManifest.value,
   });
   if (declarations.outcome === "failed") {
     return declarations;
   }
-  const manifested = withManifest({
+  const manifested = createManifestedFiles({
     plan: plan.value,
     developmentManifest: developmentManifest.value,
     files: [...files.value, ...declarations.value],
@@ -287,6 +302,6 @@ export const writePublishedPackage = async (request: {
     packageRoot: request.packageRoot,
     outputRoot: request.outputRoot,
   };
-  const files = await packageFilesOf({ context });
+  const files = await createPackageFiles({ context });
   return files.outcome === "failed" ? files : writePackageOutput({ context, files: files.value });
 };

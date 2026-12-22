@@ -77,9 +77,10 @@ describe("createPackagePacker", () => {
       scratch: { makeDirectory, listTree: vi.fn<ScratchFilesPort["listTree"]>() },
       commands: { run },
       build: {
-        run: vi
-          .fn<PackageBuilderPort["run"]>()
-          .mockResolvedValue({ outcome: "failed", error: "FAIL: bundle: broken" }),
+        run: vi.fn<PackageBuilderPort["run"]>().mockResolvedValue({
+          outcome: "failed",
+          error: { kind: "bundle-failed", detail: "broken" },
+        }),
       },
     });
 

@@ -1,5 +1,12 @@
 import type { LockedPackage } from "../published-manifest/pnpm-lock.ts";
 import type { DependencyPins } from "../published-manifest/published-manifest.ts";
+import type {
+  DeadLink,
+  MisplacedEntry,
+  PinLockProblem,
+  UndeclaredImport,
+  VersionMention,
+} from "./build-failure.ts";
 import type { BundledOutput } from "./esbuild-bundler-port.ts";
 import { builtModulePath } from "./package-plan.ts";
 
@@ -38,21 +45,17 @@ const externalImportOf = (request: {
     : "undeclared";
 };
 
-export const undeclaredImportsOf = (request: {
+export const listUndeclaredImports = (request: {
   readonly outputs: readonly BundledOutput[];
   readonly declared: readonly string[];
-}): readonly string[] =>
+}): readonly UndeclaredImport[] =>
   request.outputs.flatMap((output) =>
     output.externalImports
       .filter(
         (specifier) => externalImportOf({ specifier, declared: request.declared }) === "undeclared",
       )
-      .map((specifier) => `${output.path} imports ${specifier}`),
+      .map((specifier) => ({ output: output.path, specifier })),
   );
-
-export const bundledPackageCodeOf = (request: {
-  readonly packageRoots: readonly string[];
-}): readonly string[] => request.packageRoots.map((root) => `${root} is bundled into the package`);
 
 type EntryPlacement = "in-place" | "misplaced";
 
@@ -69,36 +72,33 @@ const entryPlacementOf = (request: {
     ? "in-place"
     : "misplaced";
 
-export const misplacedEntriesOf = (request: {
+export const listMisplacedEntries = (request: {
   readonly entryPoints: readonly string[];
   readonly outputs: readonly BundledOutput[];
-}): readonly string[] =>
+}): readonly MisplacedEntry[] =>
   request.entryPoints
     .filter(
       (entryPoint) => entryPlacementOf({ entryPoint, outputs: request.outputs }) === "misplaced",
     )
-    .map(
-      (entryPoint) =>
-        `${entryPoint} is not emitted with its own code at ${builtModulePath({ path: entryPoint })}`,
-    );
+    .map((entryPoint) => ({ entryPoint, built: builtModulePath({ path: entryPoint }) }));
 
 const mapPinToLockProblems = (request: {
   readonly name: string;
   readonly pin: string;
   readonly locked: readonly LockedPackage[];
-}): readonly string[] => {
-  const pinned = `${request.name} is pinned to ${request.pin}`;
-  const held = request.locked.find((locked) => locked.name === request.name);
+}): readonly PinLockProblem[] => {
+  const { name, pin } = request;
+  const held = request.locked.find((locked) => locked.name === name);
   if (held === undefined) {
-    return [`${pinned}, but the lock's root importer holds no version of it`];
+    return [{ kind: "pin-unheld", name, pin }];
   }
-  return held.version === request.pin ? [] : [`${pinned}, not the locked ${held.version}`];
+  return held.version === pin ? [] : [{ kind: "pin-not-locked", name, pin, locked: held.version }];
 };
 
 export const mapPinsToLockProblems = (request: {
   readonly pins: DependencyPins;
   readonly locked: readonly LockedPackage[];
-}): readonly string[] =>
+}): readonly PinLockProblem[] =>
   Object.entries(request.pins).flatMap(([name, pin]) =>
     mapPinToLockProblems({ name, pin, locked: request.locked }),
   );
@@ -135,7 +135,7 @@ const mapPageToProse = (request: { readonly text: string }): string =>
 export const listDeadLinks = (request: {
   readonly pages: readonly ShippedText[];
   readonly paths: readonly string[];
-}): readonly string[] =>
+}): readonly DeadLink[] =>
   request.pages
     .filter((file) => file.path.endsWith(PAGE_SUFFIX))
     .flatMap((file) =>
@@ -144,7 +144,7 @@ export const listDeadLinks = (request: {
         .filter((link) => !NOT_RELATIVE.test(link))
         .map((link) => resolvedLink({ page: file.path, link }))
         .filter((target) => linkTargetOf({ target, paths: request.paths }) === "dead")
-        .map((target) => `${file.path} links to ${target}`),
+        .map((target) => ({ page: file.path, target })),
     );
 
 const REGEX_SPECIAL = /[.*+?^${}()|[\]\\]/g;
@@ -161,11 +161,11 @@ const versionTokenPatternOf = (request: { readonly version: string }): RegExp =>
     "g",
   );
 
-export const versionMentionsOf = (request: {
+export const listVersionMentions = (request: {
   readonly files: readonly ShippedText[];
   readonly tarballStem: string;
   readonly version: string;
-}): readonly string[] => {
+}): readonly VersionMention[] => {
   const patterns = [
     versionedTarballPatternOf({ tarballStem: request.tarballStem }),
     versionTokenPatternOf({ version: request.version }),
@@ -174,7 +174,7 @@ export const versionMentionsOf = (request: {
     .filter((file) => file.path.endsWith(PAGE_SUFFIX))
     .flatMap((file) =>
       patterns.flatMap((pattern) =>
-        [...file.text.matchAll(pattern)].map((match) => `${file.path} names ${match[0]}`),
+        [...file.text.matchAll(pattern)].map((match) => ({ file: file.path, mention: match[0] })),
       ),
     );
 };

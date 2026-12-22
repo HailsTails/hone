@@ -1,18 +1,16 @@
 import { describe, expect, it, vi } from "vitest";
 
 import type { FileTextPort } from "../../../src/application/ports/file-system/file-text-port.ts";
-import {
-  createBuildFailure,
-  createBuiltList,
-  mapProblemsToBuilt,
-  readBuildText,
-} from "./build-result.ts";
+import { createBuiltList, createFileStepFailure, readBuildText } from "./build-result.ts";
 
-describe("createBuildFailure", () => {
-  it("names the step that failed, then its detail", () => {
-    const failure = createBuildFailure({ label: "bundle", detail: "no entry" });
+describe("createFileStepFailure", () => {
+  it("fails naming the step, the path and the detail", () => {
+    const failure = createFileStepFailure({ step: "write", path: "/out/x.js", detail: "ENOSPC" });
 
-    expect(failure).toEqual({ outcome: "failed", error: "FAIL: bundle: no entry" });
+    expect(failure).toEqual({
+      outcome: "failed",
+      error: { kind: "file-step-failed", step: "write", path: "/out/x.js", detail: "ENOSPC" },
+    });
   });
 });
 
@@ -36,21 +34,15 @@ describe("readBuildText", () => {
 
     const text = readBuildText({ read, path: "/pkg/package.json" });
 
-    expect(text).toEqual({ outcome: "failed", error: "FAIL: read /pkg/package.json: EACCES" });
-  });
-});
-
-describe("mapProblemsToBuilt", () => {
-  it("passes when there is no problem", () => {
-    const built = mapProblemsToBuilt({ label: "pins", problems: [] });
-
-    expect(built).toEqual({ outcome: "ok", value: null });
-  });
-
-  it("fails naming every problem, in order", () => {
-    const built = mapProblemsToBuilt({ label: "pins", problems: ["zod 4.4.2", "levn 0.4.0"] });
-
-    expect(built).toEqual({ outcome: "failed", error: "FAIL: pins: zod 4.4.2; levn 0.4.0" });
+    expect(text).toEqual({
+      outcome: "failed",
+      error: {
+        kind: "file-step-failed",
+        step: "read",
+        path: "/pkg/package.json",
+        detail: "EACCES",
+      },
+    });
   });
 });
 
@@ -70,11 +62,14 @@ describe("createBuiltList", () => {
     const listed = createBuiltList({
       results: [
         { outcome: "ok", value: "a" },
-        { outcome: "failed", error: "FAIL: first" },
-        { outcome: "failed", error: "FAIL: second" },
+        { outcome: "failed", error: { kind: "bundle-failed", detail: "first" } },
+        { outcome: "failed", error: { kind: "bundle-failed", detail: "second" } },
       ],
     });
 
-    expect(listed).toEqual({ outcome: "failed", error: "FAIL: first" });
+    expect(listed).toEqual({
+      outcome: "failed",
+      error: { kind: "bundle-failed", detail: "first" },
+    });
   });
 });

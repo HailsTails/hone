@@ -4,6 +4,7 @@ import { CATALOGUE_NAME } from "../../../src/domain/language-layer/catalogue-nam
 import { DOC_PAGES } from "../../../src/domain/report/doc-page.ts";
 import type { Result } from "../../../src/domain/result.ts";
 import { mapTextToJson } from "../../../src/infrastructure/content-files/parsed-json.ts";
+import { mapZodErrorToText } from "../../../src/infrastructure/content-files/zod-text.ts";
 import {
   namedPieceImplementationSchema,
   namedPieceModuleScopeSchema,
@@ -20,12 +21,9 @@ import { CHANGELOG_FILE } from "../../release/changelog.ts";
 import type { ModuleExport } from "../published-manifest/published-manifest.ts";
 import { mapPathToDataShipping } from "../shipped-files/shipped-data.ts";
 import { PUBLIC_TYPE_ENTRIES } from "../type-declarations/package-declarations.ts";
+import type { BuildFailure } from "./build-failure.ts";
 
-export type PlanFailure = {
-  readonly kind: "piece-invalid";
-  readonly path: string;
-  readonly detail: string;
-};
+export type PlanFailure = Extract<BuildFailure, { readonly kind: "piece-invalid" }>;
 
 export type PieceText = { readonly path: string; readonly text: string };
 
@@ -169,7 +167,7 @@ const readPiece = (request: { readonly piece: PieceText }): Result<ParsedPiece, 
   if (document.outcome === "failed") {
     return {
       outcome: "failed",
-      error: { kind: "piece-invalid", path: request.piece.path, detail: document.error.text },
+      error: { kind: "piece-invalid", path: request.piece.path, detail: document.error },
     };
   }
   const parsed = pieceFileSchema.safeParse(document.value);
@@ -183,7 +181,7 @@ const readPiece = (request: { readonly piece: PieceText }): Result<ParsedPiece, 
         error: {
           kind: "piece-invalid",
           path: request.piece.path,
-          detail: z.prettifyError(parsed.error),
+          detail: mapZodErrorToText({ error: parsed.error }),
         },
       };
 };
@@ -298,7 +296,7 @@ const builtPieceOf = ({ document }: { readonly document: unknown }): unknown =>
 const builtPieceText = (request: { readonly document: unknown }): string =>
   `${JSON.stringify(builtPieceOf({ document: request.document }), null, 2)}\n`;
 
-const parsedPieces = (request: {
+const mapPieceTextsToParsedPieces = (request: {
   readonly pieces: readonly PieceText[];
 }): Result<readonly ParsedPiece[], PlanFailure> =>
   request.pieces.reduce<Result<readonly ParsedPiece[], PlanFailure>>(
@@ -326,7 +324,7 @@ export const packagePlanOf = (request: {
   readonly sourcePaths: readonly string[];
   readonly pieces: readonly PieceText[];
 }): Result<PackagePlan, PlanFailure> => {
-  const pieces = parsedPieces({ pieces: request.pieces });
+  const pieces = mapPieceTextsToParsedPieces({ pieces: request.pieces });
   if (pieces.outcome === "failed") {
     return pieces;
   }
