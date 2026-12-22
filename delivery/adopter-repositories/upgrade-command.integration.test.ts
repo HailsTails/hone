@@ -45,6 +45,8 @@ const DEVELOPMENT_PEERS = defaultEslintToolchainPeers({
 
 const GIT_INIT = ["init", "-q"];
 
+const GIT_KEEP_LINE_ENDINGS = ["config", "--local", "core.autocrlf", "false"];
+
 const GIT_ADD = ["add", "."];
 
 const DONE = { outcome: "ok", value: null };
@@ -95,6 +97,12 @@ const runRepoSubcommand = async (request: {
     exits: vi.mocked(processPort.exitWith).mock.calls,
   };
 };
+
+const createGitRepository = (request: { readonly repo: string }) => [
+  commands.run({ command: "git", arguments: GIT_INIT, directory: request.repo }),
+  commands.run({ command: "git", arguments: GIT_KEEP_LINE_ENDINGS, directory: request.repo }),
+  commands.run({ command: "git", arguments: GIT_ADD, directory: request.repo }),
+];
 
 const writeVersionOneRepository = (request: {
   readonly repo: string;
@@ -194,8 +202,7 @@ describe("hone upgrade over a real repository, through the real ports", () => {
           'import piece0 from "../../src/infrastructure/engines/protocol/plugin-rules/class-authoring.ts";\n\nexport default [\n  {\n    name: "hone-core/piece/hone",\n    files: ["**/*.{ts,tsx,mts,cts}"],\n    plugins: { "hone": piece0 },\n    rules: { "hone/no-class-authoring": "error", "hone/no-extraneous-class": ["error",{"allowConstructorOnly":true,"allowEmpty":true,"allowStaticOnly":false,"allowWithDecorator":true}] },\n  },\n  {\n    name: "hone-core/file-records/CD-14#class-syntax",\n    files: [\n      "src/kept.ts",\n    ],\n    rules: { "hone/no-class-authoring": "off" },\n  },\n];\n',
         kept: { file: "src/kept.ts", text: KEPT_CLASS },
       }),
-      commands.run({ command: "git", arguments: GIT_INIT, directory: repo }),
-      commands.run({ command: "git", arguments: GIT_ADD, directory: repo }),
+      ...createGitRepository({ repo }),
     ];
 
     const upgraded = await runRepoSubcommand({ repo, subcommand: "upgrade", options: [], ports });
@@ -214,7 +221,7 @@ describe("hone upgrade over a real repository, through the real ports", () => {
     });
 
     expect([made, upgraded, added, checked, upgradedAgain]).toEqual([
-      [DONE, DONE, WROTE, WROTE, WROTE, WROTE, WROTE, RAN, RAN],
+      [DONE, DONE, WROTE, WROTE, WROTE, WROTE, WROTE, RAN, RAN, RAN],
       { writes: [[{ text: upgradedText }]], exits: [[{ code: 0 }]] },
       RAN,
       { writes: [[{ text: checkedText }]], exits: [[{ code: 0 }]] },
@@ -238,8 +245,7 @@ describe("hone upgrade over a real repository, through the real ports", () => {
           'import piece0 from "../../src/infrastructure/engines/protocol/plugin-rules/class-authoring.ts";\n\nexport default [\n  {\n    name: "hone-core/piece/hone",\n    files: ["**/*.{ts,tsx,mts,cts}"],\n    plugins: { "hone": piece0 },\n    rules: { "hone/no-class-authoring": "error", "hone/no-extraneous-class": ["error",{"allowConstructorOnly":true,"allowEmpty":true,"allowStaticOnly":false,"allowWithDecorator":true}] },\n  },\n];\n',
         kept: { file: "src/kept.ts", text: "export const kept = 1;\n" },
       }),
-      commands.run({ command: "git", arguments: GIT_INIT, directory: repo }),
-      commands.run({ command: "git", arguments: GIT_ADD, directory: repo }),
+      ...createGitRepository({ repo }),
     ];
     const committed = commands.run({
       command: "git",
@@ -268,7 +274,7 @@ describe("hone upgrade over a real repository, through the real ports", () => {
     });
 
     expect([made, committed, refused, status]).toEqual([
-      [DONE, DONE, WROTE, WROTE, WROTE, WROTE, WROTE, RAN, RAN],
+      [DONE, DONE, WROTE, WROTE, WROTE, WROTE, WROTE, RAN, RAN, RAN],
       RAN,
       { writes: [[{ text: refusedText }]], exits: [[{ code: 1 }]] },
       RAN,
@@ -312,8 +318,7 @@ describe.each(ESLINT_LINES)(
           path: `${repo}/packages/a/disciplines.eslint.mjs`,
           text: 'import piece0 from "../../../../src/infrastructure/engines/protocol/plugin-rules/class-authoring.ts";\n\nexport default [\n  {\n    name: "hone-core/piece/hone",\n    files: ["**/*.{ts,tsx,mts,cts}"],\n    plugins: { "hone": piece0 },\n    rules: { "hone/no-class-authoring": "error", "hone/no-extraneous-class": ["error",{"allowConstructorOnly":true,"allowEmpty":true,"allowStaticOnly":false,"allowWithDecorator":true}] },\n  },\n  {\n    name: "hone-core/file-records/CD-14#class-syntax",\n    files: [\n      "kept.ts",\n    ],\n    rules: { "hone/no-class-authoring": "off" },\n  },\n];\n',
         }),
-        commands.run({ command: "git", arguments: GIT_INIT, directory: repo }),
-        commands.run({ command: "git", arguments: GIT_ADD, directory: repo }),
+        ...createGitRepository({ repo }),
       ];
 
       const upgraded = await runRepoSubcommand({ repo, subcommand: "upgrade", options: [], ports });
@@ -333,7 +338,7 @@ describe.each(ESLINT_LINES)(
       const tracked = commands.run({ command: "git", arguments: ["ls-files"], directory: repo });
 
       expect([made, upgraded, added, checked, upgradedAgain, tracked]).toEqual([
-        [DONE, DONE, WROTE, WROTE, WROTE, WROTE, WROTE, WROTE, WROTE, RAN, RAN],
+        [DONE, DONE, WROTE, WROTE, WROTE, WROTE, WROTE, WROTE, WROTE, RAN, RAN, RAN],
         { writes: [[{ text: upgradedText }]], exits: [[{ code: 0 }]] },
         RAN,
         { writes: [[{ text: checkedText }]], exits: [[{ code: 0 }]] },
