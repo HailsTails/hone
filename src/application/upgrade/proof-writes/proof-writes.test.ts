@@ -28,8 +28,6 @@ const DEBT_FILE = "/repo/hone-records/debt/loop-keyword.json";
 
 const CONFIG = "/repo/eslint.config.mjs";
 
-const PACKAGE_CONFIG = "/repo/packages/a/eslint.config.mjs";
-
 const PROJECTION_FILE = "/repo/hone.eslint.mjs";
 
 const ORIGINAL_CONFIG = "original config";
@@ -49,14 +47,16 @@ const createWritten = (paths: {
 describe("proofWriteEffectsOf", () => {
   it("creates the missing folders shallowest first, then the new files, then replaces each config with its original kept", () => {
     const built = everyOk({
-      entries: [REPO, RECORDS_FOLDER, DEBT_FOLDER, DEBT_FILE, CONFIG, PACKAGE_CONFIG] as const,
+      entries: [REPO, RECORDS_FOLDER, DEBT_FOLDER, DEBT_FILE, CONFIG] as const,
       resolve: createAbsoluteRoot,
     });
     assert(built.outcome === "ok");
-    const [repo, recordsFolder, debtFolder, debtFilePath, config, packageConfig] = built.value;
+    const [repo, recordsFolder, debtFolder, debtFilePath, config] = built.value;
+    const packageConfig = createAbsoluteRoot("/repo/packages/a/eslint.config.mjs");
+    assert(packageConfig.outcome === "ok");
     const debtFile = { path: debtFilePath, text: "debt text" };
     const rewrittenConfig = { path: config, text: "rewritten config" };
-    const rewrittenPackageConfig = { path: packageConfig, text: "rewritten package config" };
+    const rewrittenPackageConfig = { path: packageConfig.value, text: "rewritten package config" };
     const kindOf = vi
       .fn<EntryKindPort["kindOf"]>()
       .mockReturnValueOnce("absent")
@@ -92,7 +92,7 @@ describe("proofWriteEffectsOf", () => {
         },
         {
           kind: "replace-file",
-          path: packageConfig,
+          path: packageConfig.value,
           text: "rewritten package config",
           original: ORIGINAL_CONFIG,
         },
@@ -104,7 +104,7 @@ describe("proofWriteEffectsOf", () => {
       [{ path: recordsFolder }],
       [{ path: repo }],
     ]);
-    expect(read.mock.calls).toEqual([[{ path: config }], [{ path: packageConfig }]]);
+    expect(read.mock.calls).toEqual([[{ path: config }], [{ path: packageConfig.value }]]);
   });
 
   it("creates no folder that already exists", () => {
@@ -434,7 +434,7 @@ describe("restoredAfterRefusal", () => {
       writes: [{ kind: "file-created", path: restoreFile.value }],
       refusal: {
         kind: "oracle-failed",
-        failure: { kind: "version-one-run-failed", detail: "runner failed" },
+        failure: { kind: "tool-catalogue-missing" },
         unrestored: [],
         removedByVersionOne: [],
       },
@@ -442,7 +442,7 @@ describe("restoredAfterRefusal", () => {
 
     expect(restored).toEqual({
       kind: "oracle-failed",
-      failure: { kind: "version-one-run-failed", detail: "runner failed" },
+      failure: { kind: "tool-catalogue-missing" },
       unrestored: [{ written: "file-created", path: restoreFile.value, detail: "EBUSY" }],
       removedByVersionOne: [],
     });

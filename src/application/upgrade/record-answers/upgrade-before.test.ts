@@ -969,8 +969,8 @@ describe("mapClauseRuleIdsToCheckRules", () => {
     expect(rules).toEqual({
       outcome: "failed",
       error: {
-        kind: "version-one-run-failed",
-        detail: "the version one projection names no rule for loop-keyword#loops",
+        kind: "check-without-projected-rule",
+        check: "loop-keyword#loops",
       },
     });
   });

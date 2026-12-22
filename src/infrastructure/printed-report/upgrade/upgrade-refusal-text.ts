@@ -25,6 +25,7 @@ import type { TeamDefinitionKind } from "../../../application/ports/upgrade/vers
 import { mapCheckNamesToAddressText } from "../../../domain/language-layer/check-address-text.ts";
 import type { InvalidRecord } from "../../../domain/records/discipline-exceptions/exception-record.ts";
 import type { ClauseNameRefusal } from "../../../domain/records/upgrade/upgrade-refusal.ts";
+import { createRunLoadFailure } from "../../../domain/report/run-load-failure.ts";
 import type { AbsolutePath } from "../../../domain/repository/absolute-path-types.ts";
 import type { RepoPath } from "../../../domain/repository/repo-path-types.ts";
 import type { ClauseAddress } from "../../../domain/rule-set/clause-address-types.ts";
@@ -119,29 +120,56 @@ const mapClauseNameRefusalToLine = (request: { readonly refusal: ClauseNameRefus
   }
 };
 
-export const mapVersionOneRefusalToHeading = (request: {
-  readonly kind: "version-one-settings-refused" | "version-one-names-refused";
-}): string => {
-  switch (request.kind) {
+type OracleRunRefusal = Extract<
+  OracleFailure,
+  {
+    readonly kind:
+      | "version-one-settings-refused"
+      | "version-one-names-refused"
+      | "version-one-unloaded"
+      | "tool-catalogue-missing"
+      | "version-one-bindings-unread"
+      | "check-without-version-one-clause"
+      | "check-without-projected-rule";
+  }
+>;
+
+export const mapOracleRunRefusalToHeading = (failure: OracleRunRefusal): string => {
+  switch (failure.kind) {
     case "version-one-settings-refused":
       return `version 1's own run could not be made, because its selection cannot be moved onto this version's checks. ${FIX_EACH_LINE_BELOW}`;
     case "version-one-names-refused":
       return `version 1's own run could not be made, because its clauses do not each map to one check of this version. ${FIX_EACH_LINE_BELOW}`;
+    case "version-one-unloaded":
+      return `version 1's own run could not be made. ${FIX_EACH_LOAD_FAILURE}`;
+    case "tool-catalogue-missing":
+      return `version 1's own run could not be made, because Hone's own catalogue is not among the upgrade's catalogues. ${FAULT_IN_HONE}`;
+    case "version-one-bindings-unread":
+      return `version 1's own run could not be made, because its check bindings could not be read. ${FIX_EACH_LOAD_FAILURE}`;
+    case "check-without-version-one-clause":
+      return `version 1's own run could not be made, because ${failure.mechanism} reported ${failure.check} without a selected version 1 clause. ${FAULT_IN_HONE}`;
+    case "check-without-projected-rule":
+      return `version 1's own run could not be made, because the version 1 projection names no rule for ${failure.check}. ${FAULT_IN_HONE}`;
   }
 };
 
-const mapVersionOneRefusalsToLines = (request: {
-  readonly failure: Extract<
-    OracleFailure,
-    { readonly kind: "version-one-settings-refused" | "version-one-names-refused" }
-  >;
-}): readonly string[] => {
-  const { failure } = request;
+const mapOracleRunRefusalToLines = (failure: OracleRunRefusal): readonly string[] => {
   switch (failure.kind) {
     case "version-one-settings-refused":
       return failure.refusals.map((refusal) => mapMappingRefusalToLine({ refusal }));
     case "version-one-names-refused":
       return failure.refusals.map((refusal) => mapClauseNameRefusalToLine({ refusal }));
+    case "version-one-unloaded":
+      return mapLoadFailureToLines({ failure: failure.failure });
+    case "version-one-bindings-unread":
+      return mapRunLoadFailureToLines({
+        failure: createRunLoadFailure({ source: failure.failure }),
+        upgradeCommand: undefined,
+      });
+    case "tool-catalogue-missing":
+    case "check-without-version-one-clause":
+    case "check-without-projected-rule":
+      return [];
   }
 };
 
@@ -150,16 +178,14 @@ const mapOracleFailureToLines = (request: {
 }): readonly string[] => {
   const { failure } = request;
   switch (failure.kind) {
-    case "version-one-run-failed":
-      return [`version 1's own run could not be made (${failure.detail}). ${FIX_WHAT_IT_NAMES}`];
     case "version-one-settings-refused":
     case "version-one-names-refused":
-      return [mapVersionOneRefusalToHeading(failure), ...mapVersionOneRefusalsToLines({ failure })];
     case "version-one-unloaded":
-      return [
-        `version 1's own run could not be made. ${FIX_EACH_LOAD_FAILURE}`,
-        ...mapLoadFailureToLines({ failure: failure.failure }),
-      ];
+    case "tool-catalogue-missing":
+    case "version-one-bindings-unread":
+    case "check-without-version-one-clause":
+    case "check-without-projected-rule":
+      return [mapOracleRunRefusalToHeading(failure), ...mapOracleRunRefusalToLines(failure)];
     case "finding-not-attributable":
       return [
         `a finding of ${failure.clause} in ${failure.file} names no check of this version. Report it at ${UPGRADE_ISSUES_URL}.`,

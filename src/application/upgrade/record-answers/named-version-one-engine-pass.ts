@@ -42,11 +42,6 @@ export type NamedVersionOnePassRequest = Omit<
     ) => Promise<Result<CheckedVersionOneProjection | undefined, EnginePassFailure>>;
   };
 
-const refused = (detail: string): Result<never, EnginePassFailure> => ({
-  outcome: "failed",
-  error: { kind: "version-one-run-failed", detail },
-});
-
 const createSettings = (
   request: NamedVersionOnePassRequest,
 ): Result<NamedSettingsReading, EnginePassFailure> => {
@@ -64,7 +59,7 @@ const createSettings = (
     ({ ruleSet }) => createRuleSetFacts({ ruleSet }).checks === "built-in",
   );
   if (tool === undefined) {
-    return refused("Hone's own catalogue is not among the upgrade's catalogues");
+    return { outcome: "failed", error: { kind: "tool-catalogue-missing" } };
   }
   const settings = readNamedSettingsFile({
     ...request,
@@ -73,7 +68,7 @@ const createSettings = (
     file: createWrittenSettingsFile(mapped.value.settings),
   });
   return settings.outcome === "failed"
-    ? refused(`could not read the version one check bindings: ${settings.error.kind}`)
+    ? { outcome: "failed", error: { kind: "version-one-bindings-unread", failure: settings.error } }
     : settings;
 };
 

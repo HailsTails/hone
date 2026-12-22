@@ -63,11 +63,6 @@
     },
     {
       "answers": "value-outside-its-test#test-body",
-      "file": "src/application/upgrade/proof-writes/proof-writes.test.ts",
-      "findings": 1
-    },
-    {
-      "answers": "value-outside-its-test#test-body",
       "file": "src/application/upgrade/proof-writes/version-one-removal.test.ts",
       "findings": 8
     },
