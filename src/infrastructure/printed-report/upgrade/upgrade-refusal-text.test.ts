@@ -319,6 +319,36 @@ describe("upgradeFailureOutcomeOf", () => {
     expect(upgradeFailureOutcome).toEqual(outcome);
   });
 
+  it("names the kind of a symptom no catalogue holds when version 1's own run cannot load for the oracle", () => {
+    const repoRoot = createAbsoluteRoot(REPO_ROOT);
+    assert(repoRoot.outcome === "ok");
+    const acme = createRuleSetName("acme");
+    assert(acme.outcome === "ok");
+
+    const upgradeFailureOutcome = upgradeFailureOutcomeOf({
+      failure: {
+        kind: "oracle-failed",
+        failure: {
+          kind: "version-one-unloaded",
+          failure: {
+            kind: "symptom-unheld",
+            symptom: { ruleSet: { name: acme.value }, name: "loop-keyword" },
+          },
+        },
+        unrestored: [],
+        removedByVersionOne: [],
+      },
+      placement: { repoRoot: repoRoot.value, path: POSIX },
+    });
+
+    expect(upgradeFailureOutcome).toEqual({
+      code: 1,
+      text: expect.stringMatching(
+        /^upgrade refused:\n[^\n]+\nload failure: symptom-unheld acme\/loop-keyword: [^\n]+\n[^\n]+\n$/u,
+      ),
+    });
+  });
+
   it("says what to do when version 1 already reports clauses uncovered", () => {
     const repoRoot = createAbsoluteRoot(REPO_ROOT);
     assert(repoRoot.outcome === "ok");

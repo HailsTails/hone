@@ -115,7 +115,7 @@ const mapOracleFailureToLines = (request: {
       ];
     case "version-one-unloaded":
       return [
-        "version 1's own run could not be made. Fix what each load failure below names, then run the upgrade again.",
+        `version 1's own run could not be made. ${FIX_EACH_LOAD_FAILURE}`,
         ...mapLoadFailureToLines({ failure: failure.failure }),
       ];
     case "finding-not-attributable":
@@ -405,8 +405,6 @@ type VersionOneRunRefusal = Extract<
 type ProofLines = { readonly code: 1 | 3; readonly lines: readonly string[] };
 
 const FIX_WHAT_IT_NAMES = "Fix what it names, then run the upgrade again.";
-
-const FIX_EACH_LOAD_FAILURE = "Fix what each load failure below names, then run the upgrade again.";
 
 const mapProofRunFailureToLines = (request: {
   readonly failure: ProofRunFailure;
