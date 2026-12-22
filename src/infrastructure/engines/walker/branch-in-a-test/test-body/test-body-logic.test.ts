@@ -2012,10 +2012,7 @@ describe("a receiver read through satisfies", () => {
     });
   });
 
-  it.each<{ readonly packageName: string }>([
-    { packageName: "typescript" },
-    { packageName: "typescript-floor" },
-  ])(
+  it.each([{ packageName: "typescript" }, { packageName: "typescript-floor" }] as const)(
     "reads a receiver no chain reaches as the unit's own on $packageName",
     async ({ packageName }) => {
       const filePath = createRepoPath(FILE);

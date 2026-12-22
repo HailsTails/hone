@@ -1446,55 +1446,48 @@ const FLAGGED_LOOK_ALIKES = [
 ];
 
 describe("the walker on a listed method name that is the adopter's own API", () => {
-  it.each<{ readonly name: string; readonly source: string }>(RELEASED_OWN_API_CALLS)(
-    "names no form for $name",
-    async ({ source }) => {
-      const paths = everyOk({ entries: PACKAGE_PATHS, resolve: (text) => createRepoPath(text) });
-      assert(paths.outcome === "ok");
-      const [filePath, packageManifest, pathsPackageManifest] = paths.value;
-      const secondEdition = createEdition("2");
-      assert(secondEdition.outcome === "ok");
-      const secondEditionBinding: CheckBinding = {
-        ...CLAUSE,
-        edition: secondEdition.value,
-      };
-      const loaded = await loadParsePort({
-        peers: defaultTypeScriptPeers({
-          installRoot: `${import.meta.dirname}/../../../../../..`,
-          installForm: "source",
-        }),
-      });
-      assert(loaded.outcome === "ok");
-      const prepared = check.createCheck({
-        bindings: [secondEditionBinding],
-        repository: {
-          ...REPOSITORY,
-          files: [packageManifest, pathsPackageManifest, filePath],
-        },
-        syntaxApi: loaded.value.syntaxApi,
-      });
-      assert(prepared.outcome === "ok");
+  it.each(RELEASED_OWN_API_CALLS)("names no form for $name", async ({ source }) => {
+    const paths = everyOk({ entries: PACKAGE_PATHS, resolve: (text) => createRepoPath(text) });
+    assert(paths.outcome === "ok");
+    const [filePath, packageManifest, pathsPackageManifest] = paths.value;
+    const secondEdition = createEdition("2");
+    assert(secondEdition.outcome === "ok");
+    const secondEditionBinding: CheckBinding = {
+      ...CLAUSE,
+      edition: secondEdition.value,
+    };
+    const loaded = await loadParsePort({
+      peers: defaultTypeScriptPeers({
+        installRoot: `${import.meta.dirname}/../../../../../..`,
+        installForm: "source",
+      }),
+    });
+    assert(loaded.outcome === "ok");
+    const prepared = check.createCheck({
+      bindings: [secondEditionBinding],
+      repository: {
+        ...REPOSITORY,
+        files: [packageManifest, pathsPackageManifest, filePath],
+      },
+      syntaxApi: loaded.value.syntaxApi,
+    });
+    assert(prepared.outcome === "ok");
 
-      const observed = observeWalkerFile({
-        file: {
-          file: filePath,
-          readText: vi
-            .fn<WalkerFile["readText"]>()
-            .mockReturnValue({ outcome: "ok", value: source }),
-        },
-        pieces: [
-          { modulePath: PIECE_ROOT, bindings: [secondEditionBinding], check: prepared.value },
-        ],
-        parse: loaded.value,
-        escapes: [],
-      });
+    const observed = observeWalkerFile({
+      file: {
+        file: filePath,
+        readText: vi.fn<WalkerFile["readText"]>().mockReturnValue({ outcome: "ok", value: source }),
+      },
+      pieces: [{ modulePath: PIECE_ROOT, bindings: [secondEditionBinding], check: prepared.value }],
+      parse: loaded.value,
+      escapes: [],
+    });
 
-      expect(observed).toEqual({
-        outcome: "ok",
-        value: { hits: [], nativeExceptions: [], applicable: [ADDRESS], inapplicable: [] },
-      });
-    },
-  );
+    expect(observed).toEqual({
+      outcome: "ok",
+      value: { hits: [], nativeExceptions: [], applicable: [ADDRESS], inapplicable: [] },
+    });
+  });
 
   it.each<RemediedSiteRow>(FLAGGED_LOOK_ALIKES)(
     "still names a first-edition form for $name",
