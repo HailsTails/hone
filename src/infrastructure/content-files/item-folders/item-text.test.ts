@@ -6,7 +6,6 @@ import {
   mapLinesToBody,
   mapTextToItemPage,
   mapTitleToAnchor,
-  type PageRefusal,
 } from "./item-text.ts";
 
 describe("mapLinesToBody", () => {
@@ -69,7 +68,7 @@ describe("mapTextToItemPage", () => {
     });
   });
 
-  it.each<{ readonly name: string; readonly text: string; readonly refusal: PageRefusal }>([
+  it.each([
     {
       name: "a page with no heading first",
       text: "Some prose\n",
@@ -95,7 +94,7 @@ describe("mapTextToItemPage", () => {
       text: "# Debt\n\n```ts\nconst a = 1;\n",
       refusal: { kind: "malformed", detail: "has a fenced block that is never closed" },
     },
-  ])("refuses $name", ({ text, refusal }) => {
+  ] as const)("refuses $name", ({ text, refusal }) => {
     const page = mapTextToItemPage({ text });
 
     expect(page).toEqual({ outcome: "failed", error: refusal });
@@ -160,7 +159,7 @@ describe("mapFactsPageToItemTexts", () => {
     });
   });
 
-  it.each<{ readonly name: string; readonly text: string; readonly refusal: string }>([
+  it.each([
     {
       name: "a page with no json block",
       text: "# Debt\n\nProse.\n",
@@ -186,7 +185,7 @@ describe("mapFactsPageToItemTexts", () => {
       text: "```json\n{}\n```\n",
       refusal: "holds more than its title line above its json block of facts",
     },
-  ])("refuses $name", ({ text, refusal }) => {
+  ] as const)("refuses $name", ({ text, refusal }) => {
     const texts = mapFactsPageToItemTexts({ text });
 
     expect(texts).toEqual({ outcome: "failed", error: refusal });
