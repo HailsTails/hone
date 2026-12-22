@@ -478,11 +478,6 @@
     },
     {
       "answers": "value-outside-its-test#test-body",
-      "file": "src/infrastructure/printed-report/records/unjudged-lines.test.ts",
-      "findings": 1
-    },
-    {
-      "answers": "value-outside-its-test#test-body",
       "file": "src/infrastructure/printed-report/run-state-lines.test.ts",
       "findings": 1
     },

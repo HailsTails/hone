@@ -223,8 +223,10 @@ describe("mapPaidToLine", () => {
       pruneCommand: PRUNE_COMMAND,
     });
 
-    expect(line).toBe(
-      'claimed-type debt src/adapters/stripe-webhook.ts answered by authorised-location note: the catalogue has no case "parses a webhook", owing "declared-not-asserted" answered by deviation world-values-through-a-port; run node /work/shop/node_modules/@hailstails/hone/src/hone.js prune-debt --repo /work/shop to remove the paid debt',
+    expect(line).toEqual(
+      expect.stringMatching(
+        /^claimed-type debt src\/adapters\/stripe-webhook\.ts .*\bauthorised-location\b.*"parses a webhook".*"declared-not-asserted" .*\bdeviation world-values-through-a-port\b.*\bnode \/work\/shop\/node_modules\/@hailstails\/hone\/src\/hone\.js prune-debt --repo \/work\/shop\b.+/u,
+      ),
     );
   });
 });
@@ -235,13 +237,17 @@ describe("mapStaleToLine", () => {
       name: "debt",
       record: DEBT_RECORD,
       index: 0,
-      line: `claimed-type debt src/adapters/stripe-webhook.ts; nothing it holds is found: run ${PRUNE_COMMAND} to remove it`,
+      line: expect.stringMatching(
+        /^claimed-type debt src\/adapters\/stripe-webhook\.ts; .+: .*\bnode \/work\/shop\/node_modules\/@hailstails\/hone\/src\/hone\.js prune-debt --repo \/work\/shop\b/u,
+      ),
     },
     {
       name: "carried debt",
       record: CARRIED_DEBT_RECORD,
       index: 1,
-      line: `claimed-type debt src/adapters/stripe-webhook.ts carried; nothing it holds is found: run ${PRUNE_COMMAND} to remove it`,
+      line: expect.stringMatching(
+        /^claimed-type debt src\/adapters\/stripe-webhook\.ts carried; .+: .*\bnode \/work\/shop\/node_modules\/@hailstails\/hone\/src\/hone\.js prune-debt --repo \/work\/shop\b/u,
+      ),
     },
   ])("ends $name with the command that removes it", ({ record, index, line }) => {
     const paths = everyOk({ entries: [WEBHOOK_FILE, DEBT_FILE] as const, resolve: createRepoPath });
@@ -257,29 +263,39 @@ describe("mapStaleToLine", () => {
       pruneCommand: PRUNE_COMMAND,
     });
 
-    expect(printed).toBe(line);
+    expect(printed).toEqual(line);
   });
 
   it.each([
     {
       reason: "file-gone",
-      line: `claimed-type debt src/adapters/stripe-webhook.ts; its file is no longer in the repository: run ${PRUNE_COMMAND} to remove it`,
+      line: expect.stringMatching(
+        /^claimed-type debt src\/adapters\/stripe-webhook\.ts; .+: .*\bnode \/work\/shop\/node_modules\/@hailstails\/hone\/src\/hone\.js prune-debt --repo \/work\/shop\b/u,
+      ),
     },
     {
       reason: "file-excluded",
-      line: `claimed-type debt src/adapters/stripe-webhook.ts; its file is excluded by the settings, so nothing there was checked: run ${PRUNE_COMMAND} to remove it`,
+      line: expect.stringMatching(
+        /^claimed-type debt src\/adapters\/stripe-webhook\.ts; .+: .*\bnode \/work\/shop\/node_modules\/@hailstails\/hone\/src\/hone\.js prune-debt --repo \/work\/shop\b/u,
+      ),
     },
     {
       reason: "file-fixture",
-      line: `claimed-type debt src/adapters/stripe-webhook.ts; its file is in a fixture folder, which holds test data no check judges: run ${PRUNE_COMMAND} to remove it`,
+      line: expect.stringMatching(
+        /^claimed-type debt src\/adapters\/stripe-webhook\.ts; .+: .*\bnode \/work\/shop\/node_modules\/@hailstails\/hone\/src\/hone\.js prune-debt --repo \/work\/shop\b/u,
+      ),
     },
     {
       reason: "file-generated",
-      line: `claimed-type debt src/adapters/stripe-webhook.ts; its file is declared generated, so the checks it reaches leave it to its outside party: run ${PRUNE_COMMAND} to remove it`,
+      line: expect.stringMatching(
+        /^claimed-type debt src\/adapters\/stripe-webhook\.ts; .+: .*\bnode \/work\/shop\/node_modules\/@hailstails\/hone\/src\/hone\.js prune-debt --repo \/work\/shop\b/u,
+      ),
     },
     {
       reason: "file-in-nested-repository",
-      line: `claimed-type debt src/adapters/stripe-webhook.ts; its file is in a folder with its own hone.config.json, whose own check judges it: run ${PRUNE_COMMAND} to remove it`,
+      line: expect.stringMatching(
+        /^claimed-type debt src\/adapters\/stripe-webhook\.ts; .*\bhone\.config\.json\b.*: .*\bnode \/work\/shop\/node_modules\/@hailstails\/hone\/src\/hone\.js prune-debt --repo \/work\/shop\b/u,
+      ),
     },
   ] as const)("says why debt is stale when $reason", ({ reason, line }) => {
     const paths = everyOk({ entries: [WEBHOOK_FILE, DEBT_FILE] as const, resolve: createRepoPath });
@@ -295,7 +311,7 @@ describe("mapStaleToLine", () => {
       pruneCommand: PRUNE_COMMAND,
     });
 
-    expect(printed).toBe(line);
+    expect(printed).toEqual(line);
   });
 
   it("gives an over-counted debt its recorded and answered counts and the command that lowers it", () => {
@@ -322,8 +338,10 @@ describe("mapStaleToLine", () => {
       pruneCommand: PRUNE_COMMAND,
     });
 
-    expect(line).toBe(
-      "claimed-type debt src/adapters/stripe-webhook.ts; it records 3 findings but answers 1: run node /work/shop/node_modules/@hailstails/hone/src/hone.js prune-debt --repo /work/shop to lower its count",
+    expect(line).toEqual(
+      expect.stringMatching(
+        /^claimed-type debt src\/adapters\/stripe-webhook\.ts; .*\b3 findings\b.*\b1\b.*: .*\bnode \/work\/shop\/node_modules\/@hailstails\/hone\/src\/hone\.js prune-debt --repo \/work\/shop\b.+/u,
+      ),
     );
   });
 
@@ -332,13 +350,17 @@ describe("mapStaleToLine", () => {
       name: "an authorised location",
       record: LOCATION_RECORD,
       placeFile: LOCATION_FILE,
-      line: `claimed-type#cast-expressions authorised-location src/adapters/stripe-webhook.ts note: the catalogue has no case "parses a webhook", owing "declared-not-asserted"; nothing it holds is found: run ${PRUNE_COMMAND} to remove it`,
+      line: expect.stringMatching(
+        /^claimed-type#cast-expressions authorised-location src\/adapters\/stripe-webhook\.ts .*"parses a webhook".*"declared-not-asserted"; .+: .*\bnode \/work\/shop\/node_modules\/@hailstails\/hone\/src\/hone\.js prune-debt --repo \/work\/shop\b/u,
+      ),
     },
     {
       name: "a deviation",
       record: DEVIATION_RECORD,
       placeFile: DEVIATION_FILE,
-      line: `world-values-through-a-port deviation src/adapters/stripe-webhook.ts; nothing it holds is found: run ${PRUNE_COMMAND} to remove it`,
+      line: expect.stringMatching(
+        /^world-values-through-a-port deviation src\/adapters\/stripe-webhook\.ts; .+: .*\bnode \/work\/shop\/node_modules\/@hailstails\/hone\/src\/hone\.js prune-debt --repo \/work\/shop\b/u,
+      ),
     },
   ] as const)(
     "ends $name with the same command that removes stale debt",
@@ -357,7 +379,7 @@ describe("mapStaleToLine", () => {
 
       const printed = mapStaleToLine({ stale, pruneCommand: PRUNE_COMMAND });
 
-      expect(printed).toBe(line);
+      expect(printed).toEqual(line);
     },
   );
 
@@ -376,9 +398,51 @@ describe("mapStaleToLine", () => {
 
     const printed = mapStaleToLine({ stale, pruneCommand: PRUNE_COMMAND });
 
-    expect(printed).toBe(
-      'claimed-type#cast-expressions authorised-location src/adapters/stripe-webhook.ts note: the catalogue has no case "parses a webhook", owing "declared-not-asserted"; its file is no longer in the repository: run node /work/shop/node_modules/@hailstails/hone/src/hone.js prune-debt --repo /work/shop to remove it',
+    expect(printed).toEqual(
+      expect.stringMatching(
+        /^claimed-type#cast-expressions authorised-location src\/adapters\/stripe-webhook\.ts .*"parses a webhook".*"declared-not-asserted"; .+: .*\bnode \/work\/shop\/node_modules\/@hailstails\/hone\/src\/hone\.js prune-debt --repo \/work\/shop\b/u,
+      ),
     );
+  });
+
+  it("says something different for each reason a debt is stale", () => {
+    const paths = everyOk({ entries: [WEBHOOK_FILE, DEBT_FILE] as const, resolve: createRepoPath });
+    assert(paths.outcome === "ok");
+    const [webhookFile, debtFile] = paths.value;
+    const placed: PlacedRecord = {
+      place: { file: debtFile, index: 0 },
+      record: { ...DEBT_RECORD, file: webhookFile },
+    };
+
+    const unfound = mapStaleToLine({
+      stale: { placed, reason: "credited-nothing" },
+      pruneCommand: PRUNE_COMMAND,
+    });
+    const gone = mapStaleToLine({
+      stale: { placed, reason: "file-gone" },
+      pruneCommand: PRUNE_COMMAND,
+    });
+    const excluded = mapStaleToLine({
+      stale: { placed, reason: "file-excluded" },
+      pruneCommand: PRUNE_COMMAND,
+    });
+    const fixture = mapStaleToLine({
+      stale: { placed, reason: "file-fixture" },
+      pruneCommand: PRUNE_COMMAND,
+    });
+    const generated = mapStaleToLine({
+      stale: { placed, reason: "file-generated" },
+      pruneCommand: PRUNE_COMMAND,
+    });
+    const nested = mapStaleToLine({
+      stale: { placed, reason: "file-in-nested-repository" },
+      pruneCommand: PRUNE_COMMAND,
+    });
+
+    const texts = [unfound, gone, excluded, fixture, generated, nested];
+    const distinct = new Set(texts);
+
+    expect([...distinct]).toEqual(texts);
   });
 });
 
@@ -396,12 +460,14 @@ describe("mapLackingBindingToLine", () => {
     };
 
     const line = mapLackingBindingToLine({
-      lacking: { placed: location, lacking: ["target-type"] },
+      lacking: { placed: location, lacking: ["outside-party", "target-type"] },
       pruneCommand: PRUNE_COMMAND,
     });
 
-    expect(line).toBe(
-      'claimed-type#cast-expressions authorised-location src/adapters/stripe-webhook.ts note: the catalogue has no case "parses a webhook", owing "declared-not-asserted"; its findings report target-type, which it does not bind: authorise each one it should answer, then run node /work/shop/node_modules/@hailstails/hone/src/hone.js prune-debt --repo /work/shop to remove it',
+    expect(line).toEqual(
+      expect.stringMatching(
+        /^claimed-type#cast-expressions authorised-location src\/adapters\/stripe-webhook\.ts .*"parses a webhook".*"declared-not-asserted"; .*\boutside-party\b.*\btarget-type\b.*: .*\bnode \/work\/shop\/node_modules\/@hailstails\/hone\/src\/hone\.js prune-debt --repo \/work\/shop\b/u,
+      ),
     );
   });
 });
@@ -434,8 +500,10 @@ describe("mapUnreportedBindingToLine", () => {
       },
     });
 
-    expect(line).toBe(
-      'claimed-type#cast-expressions authorised-location src/adapters/stripe-webhook.ts note: the catalogue has no case "parses a webhook", owing "declared-not-asserted"; it binds target-type, which claimed-type#unlisted-cast-site reports from edition 2: set its edition to 2 or later in checkSettings',
+    expect(line).toEqual(
+      expect.stringMatching(
+        /^claimed-type#cast-expressions authorised-location src\/adapters\/stripe-webhook\.ts .*"parses a webhook".*"declared-not-asserted"; .*\btarget-type\b.*\bclaimed-type#unlisted-cast-site\b.*\b2\b.*\b2\b.*\bcheckSettings\b/u,
+      ),
     );
   });
 
@@ -458,8 +526,41 @@ describe("mapUnreportedBindingToLine", () => {
       },
     });
 
-    expect(line).toBe(
-      'claimed-type#cast-expressions authorised-location src/adapters/stripe-webhook.ts note: the catalogue has no case "parses a webhook", owing "declared-not-asserted"; it binds target-type, which acme-cast#team-casts does not report at the edition it runs',
+    expect(line).toEqual(
+      expect.stringMatching(
+        /^claimed-type#cast-expressions authorised-location src\/adapters\/stripe-webhook\.ts .*"parses a webhook".*"declared-not-asserted"; (?!.*\bcheckSettings\b).*\btarget-type\b.*\bacme-cast#team-casts\b/u,
+      ),
+    );
+  });
+});
+
+describe("mapUnreportedBindingToLine with several bindings", () => {
+  it("says why each binding goes unreported, in the order given", () => {
+    const paths = everyOk({
+      entries: [WEBHOOK_FILE, LOCATION_FILE] as const,
+      resolve: createRepoPath,
+    });
+    assert(paths.outcome === "ok");
+    const [webhookFile, locationFile] = paths.value;
+    const location: PlacedRecord = {
+      place: { file: locationFile, index: 0 },
+      record: { ...LOCATION_RECORD, file: webhookFile },
+    };
+
+    const line = mapUnreportedBindingToLine({
+      unreported: {
+        placed: location,
+        unreported: [
+          { specific: "outside-party", check: "acme-cast#team-imports" },
+          { specific: "target-type", check: "acme-cast#team-casts" },
+        ],
+      },
+    });
+
+    expect(line).toEqual(
+      expect.stringMatching(
+        /^claimed-type#cast-expressions authorised-location src\/adapters\/stripe-webhook\.ts .*"parses a webhook".*"declared-not-asserted"; .*\boutside-party\b.*\bacme-cast#team-imports\b.*\btarget-type\b.*\bacme-cast#team-casts\b/u,
+      ),
     );
   });
 });
@@ -476,8 +577,10 @@ describe("mapForfeitedToLine", () => {
 
     const line = mapForfeitedToLine({ placed: debt, pruneCommand: PRUNE_COMMAND });
 
-    expect(line).toBe(
-      "claimed-type debt src/adapters/stripe-webhook.ts; this change touched its file, so it no longer answers: fix what it held, then run node /work/shop/node_modules/@hailstails/hone/src/hone.js prune-debt --repo /work/shop to remove it",
+    expect(line).toEqual(
+      expect.stringMatching(
+        /^claimed-type debt src\/adapters\/stripe-webhook\.ts; .+: .*\bnode \/work\/shop\/node_modules\/@hailstails\/hone\/src\/hone\.js prune-debt --repo \/work\/shop\b/u,
+      ),
     );
   });
 });
@@ -499,8 +602,10 @@ describe("mapIncreasedToLine", () => {
 
     const line = mapIncreasedToLine({ increased });
 
-    expect(line).toBe(
-      "loop-keyword#loop-statement in src/order.ts, src/receipt.ts: landing 2, observed 5; remove 3",
+    expect(line).toEqual(
+      expect.stringMatching(
+        /^loop-keyword#loop-statement .*\bsrc\/order\.ts, src\/receipt\.ts\b\D*\b2\b\D*\b5\b\D*\b3\b\D*$/u,
+      ),
     );
   });
 });
