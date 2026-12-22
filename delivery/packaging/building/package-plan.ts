@@ -1,6 +1,7 @@
 import { z } from "zod";
 
 import { CATALOGUE_NAME } from "../../../src/domain/language-layer/catalogue-name.ts";
+import { DOC_PAGES } from "../../../src/domain/report/doc-page.ts";
 import type { Result } from "../../../src/domain/result.ts";
 import { parsedJson } from "../../../src/infrastructure/content-files/parsed-json.ts";
 import {
@@ -68,6 +69,7 @@ const SHIPPED_DOCUMENTS = new Set([
   "docs/why-chain-contract.md",
   "docs/adding-a-discipline-or-mechanism.md",
   "docs/extending.md",
+  ...Object.values(DOC_PAGES),
 ]);
 
 const RELEASE_WRITTEN_DOCUMENTS: ReadonlySet<string> = new Set([CHANGELOG_FILE]);

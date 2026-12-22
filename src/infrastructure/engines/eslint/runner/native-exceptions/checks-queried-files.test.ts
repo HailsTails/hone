@@ -1,7 +1,7 @@
 import { assert, describe, expect, it, vi } from "vitest";
 
 import { answeredByPlaceOf } from "../../../../../domain/records/answering/records-by-place.ts";
-import { DOC_SECTIONS } from "../../../../../domain/report/doc-section.ts";
+import { DOC_PAGES } from "../../../../../domain/report/doc-page.ts";
 import type { AbsolutePath } from "../../../../../domain/repository/absolute-path-types.ts";
 import { createAbsoluteRoot } from "../../../../../domain/repository/absolute-path.ts";
 import { createRepoPath } from "../../../../../domain/repository/repo-path.ts";
@@ -432,7 +432,7 @@ describe("queriedFiles", () => {
       outcome: "failed",
       error: {
         kind: "team-config-unloadable",
-        detail: expect.stringContaining(DOC_SECTIONS.eslintChecks.heading),
+        detail: expect.stringContaining(DOC_PAGES.eslintChecks),
       },
     });
   });

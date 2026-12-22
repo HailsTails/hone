@@ -1,4 +1,4 @@
-import { DOC_SECTIONS, mapDocSectionToText } from "../../../domain/report/doc-section.ts";
+import { DOC_PAGES, mapDocPageToText } from "../../../domain/report/doc-page.ts";
 import { TOOL_IDENTITY } from "../../../domain/rule-set/tool-identity.ts";
 import type {
   FoundPeer,
@@ -19,7 +19,7 @@ const EACH_SUPPORTED_VERSION_REPAIR =
 const REINSTALL_REPAIR =
   "reinstall the repository's dependencies with its package manager, so the installed copy is whole";
 
-const TYPESCRIPT_7_REPAIR = `TypeScript 7 runs beside Hone with TypeScript 6 installed as typescript and TypeScript 7 as @typescript/native, as ${mapDocSectionToText({ section: DOC_SECTIONS.typeScriptSeven })} shows`;
+const TYPESCRIPT_7_REPAIR = `TypeScript 7 runs beside Hone with TypeScript 6 installed as typescript and TypeScript 7 as @typescript/native, as ${mapDocPageToText({ page: DOC_PAGES.typeScriptSeven })} shows`;
 
 const unavailablePeerRepair = (request: { readonly peer: UnavailablePeer }): string =>
   request.peer.peer === "required" && request.peer.found.state === "not-installed"
@@ -81,7 +81,7 @@ export const mapRunnerFailureToFields = (request: {
           ({ pieceRoot, renamed }) =>
             `${pieceRoot} (${renamed.map(({ old, current }) => `${old} is ${current}`).join(", ")}):`,
         ),
-        `${counted({ count: failure.pieces.length, noun: "piece" })} on version 2 walker contract names; rename every member that ${mapDocSectionToText({ section: DOC_SECTIONS.versionThree })} lists`,
+        `${counted({ count: failure.pieces.length, noun: "piece" })} on version 2 walker contract names; rename every member that ${mapDocPageToText({ page: DOC_PAGES.versionThree })} lists`,
       ];
     case "file-unreadable":
     case "file-unparseable":

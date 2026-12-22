@@ -1,11 +1,11 @@
 import { assert, describe, expect, it } from "vitest";
 
-import { DOC_SECTIONS } from "../../src/domain/report/doc-section.ts";
+import { DOC_PAGES } from "../../src/domain/report/doc-page.ts";
 import { absolutePathSchema } from "../../src/infrastructure/content-files/absolute-path.ts";
 import { createDefaultGitPort } from "../../src/infrastructure/git/git-port.ts";
 import { createDefaultFileTextPort } from "../../src/infrastructure/node/file-system/file-text-port.ts";
 import { createDefaultPathPort } from "../../src/infrastructure/node/path-port.ts";
-import { listDeadLinks, listUnresolvedDocSections } from "../packaging/building/package-guards.ts";
+import { listDeadLinks, listUnshippedTargets } from "../packaging/building/package-guards.ts";
 import { readRepositoryPages } from "./repository-pages.ts";
 
 describe("the links in the pages Git tracks in this repository", () => {
@@ -28,8 +28,8 @@ describe("the links in the pages Git tracks in this repository", () => {
   });
 });
 
-describe("the pages Git tracks in this repository", () => {
-  it("hold each section a message points at", () => {
+describe("the pages a message names", () => {
+  it("are pages Git tracks in this repository", () => {
     const path = createDefaultPathPort({});
     const repoRoot = absolutePathSchema.parse(
       path.join({ segments: [import.meta.dirname, "..", ".."] }),
@@ -42,11 +42,8 @@ describe("the pages Git tracks in this repository", () => {
     });
     assert(read.outcome === "ok", "the repository's pages read");
 
-    const unresolved = listUnresolvedDocSections({
-      pages: read.value.pages,
-      sections: DOC_SECTIONS,
-    });
+    const unshipped = listUnshippedTargets({ targets: DOC_PAGES, paths: read.value.paths });
 
-    expect(unresolved).toEqual([]);
+    expect(unshipped).toEqual([]);
   });
 });

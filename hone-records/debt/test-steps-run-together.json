@@ -8,11 +8,6 @@
     },
     {
       "answers": "test-steps-run-together#test-body",
-      "file": "delivery/packaging/building/package-plan.test.ts",
-      "findings": 3
-    },
-    {
-      "answers": "test-steps-run-together#test-body",
       "file": "delivery/packaging/type-declarations/typescript-declaration-port.test.ts",
       "findings": 1
     },

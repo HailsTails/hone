@@ -1,6 +1,6 @@
 import { assert, describe, expect, it } from "vitest";
 
-import { DOC_SECTIONS } from "../../../domain/report/doc-section.ts";
+import { DOC_PAGES } from "../../../domain/report/doc-page.ts";
 import { createRepoPath } from "../../../domain/repository/repo-path.ts";
 import type { RunnerFailure } from "../../../domain/runner/runner-failure.ts";
 import { mapRunnerFailureToFields } from "./runner-failure-fields.ts";
@@ -45,7 +45,7 @@ describe("mapRunnerFailureToFields", () => {
       "pieces-on-old-names",
       "rules/banned-forms (prepare is createCheck):",
       "rules/decision-record (enter is readNode, finish is readHits):",
-      expect.stringContaining(DOC_SECTIONS.versionThree.heading),
+      expect.stringContaining(DOC_PAGES.versionThree),
     ]);
   });
 
@@ -136,7 +136,7 @@ describe("mapRunnerFailureToFields", () => {
 
     expect(fields).toStrictEqual([
       "toolchain-unavailable",
-      expect.stringContaining(DOC_SECTIONS.typeScriptSeven.heading),
+      expect.stringContaining(DOC_PAGES.typeScriptSeven),
     ]);
   });
 
@@ -163,7 +163,7 @@ describe("mapRunnerFailureToFields", () => {
 
     expect(fields).toStrictEqual([
       "toolchain-unavailable",
-      expect.stringContaining(DOC_SECTIONS.typeScriptSeven.heading),
+      expect.stringContaining(DOC_PAGES.typeScriptSeven),
     ]);
   });
 
