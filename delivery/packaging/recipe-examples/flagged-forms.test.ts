@@ -210,14 +210,17 @@ describe("createFlaggedFormsPort", () => {
     expect(changed).toEqual({ measured: "no", base: { state: "not-given" } });
   });
 
-  it("fails with the kind of the walker's failure", async () => {
+  it("names each failure of the walker's run on its own line", async () => {
     const blockFile = createRepoPath("examples/block.test.ts");
     assert(blockFile.outcome === "ok");
     const tenthEdition = createEdition("10");
     assert(tenthEdition.outcome === "ok");
     const run = vi.fn<NamedChecksRunner["run"]>().mockResolvedValue({
       outcome: "failed",
-      error: [{ kind: "tool-failed", detail: "broken" }],
+      error: [
+        { kind: "tool-failed", detail: "broken" },
+        { kind: "plugin-conflict", detail: "two plugins named acme" },
+      ],
     });
     const path = {
       join: vi.fn<PathPort["join"]>().mockReturnValue("/repo/recipe-example.test.ts"),
@@ -237,7 +240,7 @@ describe("createFlaggedFormsPort", () => {
 
     expect(named).toEqual({
       outcome: "failed",
-      error: "the walker run failed: tool-failed",
+      error: "the walker run failed: tool-failed\nthe walker run failed: plugin-conflict",
     });
   });
 });

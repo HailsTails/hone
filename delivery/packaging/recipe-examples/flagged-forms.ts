@@ -86,7 +86,7 @@ const readFlaggedForms = async (
   return report.outcome === "failed"
     ? {
         outcome: "failed",
-        error: `the walker run failed: ${report.error.map(({ kind }) => kind).join(", ")}`,
+        error: report.error.map(({ kind }) => `the walker run failed: ${kind}`).join("\n"),
       }
     : {
         outcome: "ok",

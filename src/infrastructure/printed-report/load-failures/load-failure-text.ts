@@ -127,7 +127,7 @@ const mapFieldsToDetail = (fields: readonly [string, ...string[]]): string =>
 const mapEachFailureToDetail = (failure: EachLoadFailure): string =>
   mapFieldsToDetail([failure.kind, ...mapLoadFailureToFields({ failure })]);
 
-export const mapLoadFailureToDetails = (request: {
+const mapLoadFailureToDetails = (request: {
   readonly failure: LoadFailure | SymptomUnheld;
 }): readonly [string, ...string[]] => {
   const { failure } = request;
