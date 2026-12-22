@@ -30,6 +30,7 @@ import {
   createUpgradeInput,
   createUpgradeReportPointers,
   createVersionOneReads,
+  runMeasuredUpgrade,
   UPGRADE,
   type UpgradeCommandPorts,
   VERSION_TWO_UPGRADE,
@@ -44,6 +45,7 @@ const PORTS = {
   recordsSourceOf: vi.fn(),
   stagesOver: vi.fn(),
   childMeasuredStagesOver: vi.fn(),
+  measurementSessions: { close: vi.fn() },
   fileCreation: { createNew: vi.fn() },
   fileRemoval: { remove: vi.fn() },
   directoryRemoval: { removeEmpty: vi.fn() },
@@ -733,5 +735,30 @@ describe("createVersionOneReads", () => {
       recordsFolders: [],
       recordsRoot: { kind: "repository" },
     });
+  });
+});
+
+describe("runMeasuredUpgrade", () => {
+  it("closes the measurement sessions once the upgrade has run", async () => {
+    const close = vi.fn();
+    const run = vi.fn().mockResolvedValue("upgraded");
+
+    const upgraded = await runMeasuredUpgrade({ ports: { measurementSessions: { close } }, run });
+
+    expect({ upgraded, ran: run.mock.calls, closed: close.mock.calls }).toEqual({
+      upgraded: "upgraded",
+      ran: [[]],
+      closed: [[]],
+    });
+  });
+
+  it("closes the measurement sessions when the upgrade throws", async () => {
+    const close = vi.fn();
+    const run = vi.fn().mockRejectedValue(new Error("the upgrade threw"));
+
+    const upgraded = runMeasuredUpgrade({ ports: { measurementSessions: { close } }, run });
+
+    await expect(upgraded).rejects.toThrow("the upgrade threw");
+    expect(close.mock.calls).toEqual([[]]);
   });
 });

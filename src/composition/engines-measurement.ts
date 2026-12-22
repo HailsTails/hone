@@ -2,7 +2,7 @@ import type { NamedEngineRun } from "../application/ports/engine/engine-run.ts";
 import { moduleExtensionOf } from "../application/ports/host/module-extension.ts";
 import type { ProcessPort } from "../application/ports/host/process-port.ts";
 import type { ReplyPort } from "../application/ports/host/reply-port.ts";
-import type { RequestPort } from "../application/ports/host/request-port.ts";
+import type { RequestLinesPort } from "../application/ports/host/request-lines-port.ts";
 import { createBaseStage } from "../application/run/base-stages.ts";
 import { measureEngines, createVersionTwoInputs } from "../application/run/version-two-run.ts";
 import type { RunLoadFailure } from "../domain/report/run-load-failure.ts";
@@ -55,7 +55,7 @@ const measureInProcess = async (request: {
 
 export const runMeasurementProcess = (request: {
   readonly process: Pick<ProcessPort, "arguments">;
-  readonly request: RequestPort;
+  readonly request: RequestLinesPort;
   readonly reply: ReplyPort;
   readonly moduleUrl: string;
 }): Promise<void> =>

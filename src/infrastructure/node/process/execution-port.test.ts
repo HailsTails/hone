@@ -2,6 +2,7 @@ import { assert, describe, expect, it, vi } from "vitest";
 
 import { createAbsoluteRoot } from "../../../domain/repository/absolute-path.ts";
 import {
+  createHostSessionLaunch,
   createExecutionPort,
   createExecutionSpawn,
   type ExecutionPolicy,
@@ -758,6 +759,32 @@ describe("createExecutionSpawn", () => {
         code: "EHOST",
         signal: "SIGTERM",
       },
+    });
+  });
+});
+
+describe("createHostSessionLaunch", () => {
+  it("runs the executable with its arguments, writes to its input, and hands on its reply pipe, error output and end", async () => {
+    const replied = vi.fn();
+    const erred = vi.fn();
+    const ended = Promise.withResolvers<{ readonly detail: string }>();
+    const launch = createHostSessionLaunch({ executable: process.execPath });
+
+    const channel = launch({
+      arguments: [
+        "--input-type=module",
+        "--eval",
+        'import { writeFileSync } from "node:fs"; for await (const line of process.stdin) { writeFileSync(3, `got ${line}`); process.stderr.write("noted"); }',
+      ],
+      events: { replied, erred, ended: ended.resolve },
+    });
+    channel.send({ text: "one\n" });
+    channel.close();
+    await ended.promise;
+
+    expect({ replied: replied.mock.calls, erred: erred.mock.calls }).toEqual({
+      replied: [[{ chunk: "got one\n" }]],
+      erred: [[{ chunk: "noted" }]],
     });
   });
 });

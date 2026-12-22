@@ -77,6 +77,7 @@ export type UpgradeCommandPorts = VersionOneToolPorts &
     | keyof ToolPaths
     | "createFoundTreeRecordsSourceFactory"
     | "childMeasuredStagesOver"
+    | "measurementSessions"
   >;
 
 type Placed = {
@@ -268,6 +269,17 @@ export const createUpgradeFiles = (): Result<UpgradeFiles, WrittenRepoPathRefuse
   return { outcome: "ok", value: UPGRADE_FILES };
 };
 
+export const runMeasuredUpgrade = async <Upgraded>(request: {
+  readonly ports: Pick<UpgradeCommandPorts, "measurementSessions">;
+  readonly run: () => Promise<Upgraded>;
+}): Promise<Upgraded> => {
+  try {
+    return await request.run();
+  } finally {
+    request.ports.measurementSessions.close();
+  }
+};
+
 export const UPGRADE: ToolCommand<UpgradeArguments, Upgraded, UpgradeCommandPorts> = {
   parse: parseUpgradeArguments,
   run: async ({ command, ports, parsed }) => {
@@ -286,7 +298,8 @@ export const UPGRADE: ToolCommand<UpgradeArguments, Upgraded, UpgradeCommandPort
     if (files.outcome === "failed") {
       return loadFailed({ failure: files.error });
     }
-    const upgraded = await runUpgrade(createUpgradeInput({ ...placed, pointers, ...files.value }));
+    const input = createUpgradeInput({ ...placed, pointers, ...files.value });
+    const upgraded = await runMeasuredUpgrade({ ports, run: () => runUpgrade(input) });
     if (upgraded.outcome === "ok") {
       return { outcome: "ok", value: { located: located.value, carried: upgraded.value } };
     }

@@ -20,11 +20,6 @@
       "answers": "outside-import-past-a-boundary#import-or-require",
       "file": "src/infrastructure/node/process/reply-port.ts",
       "findings": 1
-    },
-    {
-      "answers": "outside-import-past-a-boundary#import-or-require",
-      "file": "src/infrastructure/node/process/request-port.ts",
-      "findings": 1
     }
   ]
 }

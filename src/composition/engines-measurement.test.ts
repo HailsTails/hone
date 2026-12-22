@@ -1,17 +1,22 @@
 import { describe, expect, it, vi } from "vitest";
 
 import type { ReplyPort } from "../application/ports/host/reply-port.ts";
-import type { RequestPort } from "../application/ports/host/request-port.ts";
+import type { RequestLinesPort } from "../application/ports/host/request-lines-port.ts";
 import { runMeasurementProcess } from "./engines-measurement.ts";
 
 describe("runMeasurementProcess", () => {
   it("measures the repository in this process, replying why an absent one could not load", async () => {
-    const request: RequestPort = {
+    const request: RequestLinesPort = {
       read: vi
-        .fn<RequestPort["read"]>()
-        .mockReturnValue('{"tracked":[],"unchecked":[],"declaredConfigRoots":[]}'),
+        .fn<RequestLinesPort["read"]>()
+        .mockResolvedValueOnce({
+          kind: "line",
+          line: '{"tracked":[],"unchecked":[],"declaredConfigRoots":[]}',
+        })
+        .mockResolvedValue({ kind: "ended" }),
     };
-    const reply: ReplyPort = { write: vi.fn<ReplyPort["write"]>() };
+    const write = vi.fn<ReplyPort["write"]>();
+    const reply: ReplyPort = { write };
 
     await runMeasurementProcess({
       process: { arguments: [`${import.meta.dirname}/../..`, "/absent-repository"] },
@@ -20,10 +25,10 @@ describe("runMeasurementProcess", () => {
       moduleUrl: import.meta.resolve("../hone.ts"),
     });
 
-    expect(vi.mocked(reply.write).mock.calls).toEqual([
+    expect(write.mock.calls).toEqual([
       [
         {
-          text: '{"outcome":"not-loaded","failure":{"context":"shared","failure":{"kind":"config-absent","repo":"/absent-repository"}}}',
+          text: '{"outcome":"not-loaded","failure":{"context":"shared","failure":{"kind":"config-absent","repo":"/absent-repository"}}}\n',
         },
       ],
     ]);

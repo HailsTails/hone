@@ -24,6 +24,7 @@ import type { VersionOneProjectionPortOf } from "../application/ports/upgrade/ve
 import type { VersionOneCommandPorts } from "../application/ports/version-one-command-request.ts";
 import type { RepoPath } from "../domain/repository/repo-path-types.ts";
 import type { RemedyInvocation } from "../infrastructure/command-line/arguments/tool-invocations.ts";
+import type { MeasurementSessions } from "../infrastructure/engines/protocol/child-measurement/measurement-sessions.ts";
 import type { StagesOver } from "./version-two-stages.ts";
 
 export type ToolInput = {
@@ -50,6 +51,7 @@ export type ToolPorts = VersionOneToolPorts &
     readonly directory: DirectoryPort;
     readonly stagesOver: StagesOver;
     readonly childMeasuredStagesOver: StagesOver;
+    readonly measurementSessions: Pick<MeasurementSessions, "close">;
     readonly recordsSourceOf: RecordsSourceOf;
     readonly createFoundTreeRecordsSourceFactory: FoundTreeRecordsSourceOf;
     readonly recordsReader: RecordsReader;

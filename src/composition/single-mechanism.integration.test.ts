@@ -33,6 +33,7 @@ import {
   loadEslintToolchain,
 } from "../infrastructure/engines/eslint/runner/toolchain/eslint-toolchain.ts";
 import { createReusedRuleSourcesPort } from "../infrastructure/engines/eslint/runner/toolchain/reused-rule-sources.ts";
+import type { MeasurementSessions } from "../infrastructure/engines/protocol/child-measurement/measurement-sessions.ts";
 import { toolchainBoundNamedChecksRunner } from "../infrastructure/engines/protocol/toolchain/toolchain-bound-runner.ts";
 import { createWalkerRunner } from "../infrastructure/engines/walker/runner/create-walker-runner.ts";
 import {
@@ -47,7 +48,6 @@ import { installFormOf } from "../infrastructure/node/modules/install-layout.ts"
 import { createDefaultModuleLoaderPort } from "../infrastructure/node/modules/module-loader-port.ts";
 import type { PackageLocationPort } from "../infrastructure/node/modules/package-location-port.ts";
 import { createDefaultPathPort } from "../infrastructure/node/path-port.ts";
-import type { ExecutionPort } from "../infrastructure/node/process/execution-port.ts";
 import { runVersionTwoCheck } from "../operations/check/version-two-check-command.ts";
 import { createToolPorts } from "./installed-ports.ts";
 import { runnerEnginesOver } from "./runner-engines.ts";
@@ -241,7 +241,10 @@ const createFixturePorts = (paths: readonly RepoPath[]) => {
     fileRemoval: { remove: vi.fn<FileRemovalPort["remove"]>() },
     directoryRemoval: { removeEmpty: vi.fn<DirectoryRemovalPort["removeEmpty"]>() },
     entryKind: ABSENT_ENTRY_KIND,
-    measurementExecution: { run: vi.fn<ExecutionPort<"passed-through", "opened">["run"]>() },
+    measurementSessions: {
+      ask: vi.fn<MeasurementSessions["ask"]>(),
+      close: vi.fn<MeasurementSessions["close"]>(),
+    },
     recordsFolder,
     versionOneSettingsFile,
     exceptionsFile,

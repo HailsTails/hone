@@ -8,7 +8,7 @@ import {
   VERSION_ONE_EXCEPTIONS_FOLDER_NAME,
   VERSION_ONE_SETTINGS_FILE_NAME,
 } from "../domain/settings/settings-file.ts";
-import { createDefaultMeasurementExecutionPort } from "../infrastructure/engines/protocol/child-measurement/child-measurement.ts";
+import { createDefaultMeasurementSessions } from "../infrastructure/engines/protocol/child-measurement/child-measurement.ts";
 import {
   createDefaultGitCommitPort,
   createDefaultGitPort,
@@ -63,7 +63,7 @@ const NODE_PORTS: NodePorts = {
   fileRemoval: createDefaultFileRemovalPort({}),
   directoryRemoval: createDefaultDirectoryRemovalPort(),
   entryKind: createDefaultEntryKindPort({}),
-  measurementExecution: createDefaultMeasurementExecutionPort(),
+  measurementSessions: createDefaultMeasurementSessions(),
 };
 
 const TOOL_PATHS = {

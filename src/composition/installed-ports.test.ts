@@ -26,8 +26,8 @@ import { createRepoPath } from "../domain/repository/repo-path.ts";
 import { TOOL_RULE_SET } from "../domain/rule-set/clause-address.ts";
 import { DEFAULT_CONVENTIONS } from "../domain/settings/conventions.ts";
 import { everyOk } from "../domain/settings/every-ok.ts";
+import type { MeasurementSessions } from "../infrastructure/engines/protocol/child-measurement/measurement-sessions.ts";
 import { createPathPort, type WorkingDirectory } from "../infrastructure/node/path-port.ts";
-import type { ExecutionPort } from "../infrastructure/node/process/execution-port.ts";
 import { createToolPorts, type NodePorts } from "./installed-ports.ts";
 import type { ToolPaths } from "./tool-ports.ts";
 
@@ -74,7 +74,10 @@ const createNodePorts = (toolPaths: readonly RepoPath[]): NodePorts & ToolPaths 
     fileRemoval: { remove: vi.fn<FileRemovalPort["remove"]>() },
     directoryRemoval: { removeEmpty: vi.fn<DirectoryRemovalPort["removeEmpty"]>() },
     entryKind: { kindOf: vi.fn<EntryKindPort["kindOf"]>() },
-    measurementExecution: { run: vi.fn<ExecutionPort<"passed-through", "opened">["run"]>() },
+    measurementSessions: {
+      ask: vi.fn<MeasurementSessions["ask"]>(),
+      close: vi.fn<MeasurementSessions["close"]>(),
+    },
     recordsFolder,
     versionOneSettingsFile,
     exceptionsFile,
@@ -655,16 +658,9 @@ describe("createToolPorts", () => {
     assert(defaults.outcome === "ok");
     const node = createNodePorts(defaults.value);
     vi.mocked(node.path.join).mockReturnValue("/install/src/measure-engines.process.js");
-    vi.mocked(node.measurementExecution.run).mockReturnValue({
+    vi.mocked(node.measurementSessions.ask).mockResolvedValue({
       outcome: "failed",
-      error: {
-        kind: "launch-failed",
-        detail: "launch refused",
-        stdout: "",
-        stderr: "",
-        code: "ENOENT",
-        signal: undefined,
-      },
+      error: { detail: "launch refused", stderr: "" },
     });
     const ports = createToolPorts({ ...node, settingsFile: settingsFile.value });
     const stages = ports.childMeasuredStagesOver({
@@ -696,16 +692,17 @@ describe("createToolPorts", () => {
         context: "shared",
         failure: {
           kind: "unexpected-error",
-          detail: "the measurement process did not finish: launch refused",
+          detail: expect.stringContaining("launch refused"),
         },
       },
     });
     expect(node.path.join).toHaveBeenCalledExactlyOnceWith({
       segments: ["/install", "src", "measure-engines.process.js"],
     });
-    expect(node.measurementExecution.run).toHaveBeenCalledExactlyOnceWith({
+    expect(node.measurementSessions.ask).toHaveBeenCalledExactlyOnceWith({
       arguments: ["/install/src/measure-engines.process.js", "/install", "/repo"],
-      input: '{"tracked":[],"unchecked":[],"declaredConfigRoots":[]}',
+      modules: new Map(),
+      text: '{"tracked":[],"unchecked":[],"declaredConfigRoots":[]}',
     });
   });
 

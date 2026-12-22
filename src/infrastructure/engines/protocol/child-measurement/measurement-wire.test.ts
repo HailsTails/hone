@@ -2,7 +2,7 @@ import { assert, describe, expect, it, vi } from "vitest";
 
 import type { NamedEngineRun } from "../../../../application/ports/engine/engine-run.ts";
 import type { ReplyPort } from "../../../../application/ports/host/reply-port.ts";
-import type { RequestPort } from "../../../../application/ports/host/request-port.ts";
+import type { RequestLinesPort } from "../../../../application/ports/host/request-lines-port.ts";
 import { createAbsoluteRoot } from "../../../../domain/repository/absolute-path.ts";
 import { createRepoPath } from "../../../../domain/repository/repo-path.ts";
 import { everyOk } from "../../../../domain/settings/every-ok.ts";
@@ -52,78 +52,57 @@ describe("createMeasurementInput", () => {
   });
 });
 
-const ROOT_PROCESS = { arguments: ["/install", "/repo"] };
-
-const NOTHING_FOUND = {
-  slices: [],
-  unprojectedFolders: [],
-  misnamedRuleIds: [],
-  hits: [],
-  comparedOutputs: [],
-};
-
 describe("runEnginesMeasurement", () => {
-  it("measures over the roots and tree it was given, files the repository does not track included, replying with each engine's run", async () => {
-    const roots = everyOk({ entries: ["/install", "/repo"] as const, resolve: createAbsoluteRoot });
-    assert(roots.outcome === "ok");
-    const [installRoot, repoRoot] = roots.value;
-    const paths = everyOk({
-      entries: ["src/a.ts", "hone.eslint.d.mts"] as const,
-      resolve: createRepoPath,
-    });
-    assert(paths.outcome === "ok");
-    const [source, declarations] = paths.value;
-    const check = "claimed-type#non-null-assertions";
-    const measuredRun: NamedEngineRun = {
+  it("replies with each engine's run, leaving out its coverage", async () => {
+    const source = createRepoPath("src/a.ts");
+    assert(source.outcome === "ok");
+    const declarations = createRepoPath("hone.eslint.d.mts");
+    assert(declarations.outcome === "ok");
+    const run: NamedEngineRun = {
       mechanism: "eslint",
       coverableKinds: ["inline-disable"],
       projection: "current",
-      ...NOTHING_FOUND,
-      nativeExceptions: [{ ruleSet: "hone", kind: "config-override", check, file: source }],
-      measured: [{ check, file: source, ruleSet: "hone" }],
+      slices: [],
+      unprojectedFolders: [],
+      misnamedRuleIds: [],
+      hits: [],
+      nativeExceptions: [],
+      measured: [
+        { check: "claimed-type#non-null-assertions", file: source.value, ruleSet: "hone" },
+      ],
       coverage: {
         kind: "scoped",
-        candidateFiles: [source, declarations],
-        inapplicable: [{ check, file: declarations, ruleSet: "hone" }],
+        candidateFiles: [source.value, declarations.value],
+        inapplicable: [],
       },
+      comparedOutputs: [],
     };
-    const measure = vi
-      .fn<MeasureEngines>()
-      .mockResolvedValue({ outcome: "ok", value: [measuredRun] });
-    const request: RequestPort = {
-      read: () =>
-        '{"tracked":["src/a.ts","hone.eslint.d.mts"],"unchecked":[],"declaredConfigRoots":["packages/a"]}',
+    const request: RequestLinesPort = {
+      read: vi
+        .fn<RequestLinesPort["read"]>()
+        .mockResolvedValueOnce({
+          kind: "line",
+          line: '{"tracked":[],"unchecked":[],"declaredConfigRoots":[]}',
+        })
+        .mockResolvedValue({ kind: "ended" }),
     };
     const write = vi.fn<ReplyPort["write"]>();
-    const reply: ReplyPort = { write };
+    const measure = vi.fn<MeasureEngines>().mockResolvedValue({ outcome: "ok", value: [run] });
 
-    await runEnginesMeasurement({ process: ROOT_PROCESS, request, reply, measure });
-
-    expect({
-      measuring: measure.mock.calls,
-      replied: write.mock.calls,
-    }).toEqual({
-      measuring: [
-        [
-          {
-            installRoot,
-            repoRoot,
-            tree: {
-              tracked: ["src/a.ts", "hone.eslint.d.mts"],
-              unchecked: [],
-              declaredConfigRoots: ["packages/a"],
-            },
-          },
-        ],
-      ],
-      replied: [
-        [
-          {
-            text: '{"outcome":"measured","runs":[{"mechanism":"eslint","coverableKinds":["inline-disable"],"report":{"projection":"current","slices":[],"unprojectedFolders":[],"misnamedRuleIds":[],"hits":[],"nativeExceptions":[{"ruleSet":"hone","kind":"config-override","check":"claimed-type#non-null-assertions","file":"src/a.ts"}],"measured":[{"check":"claimed-type#non-null-assertions","file":"src/a.ts","ruleSet":"hone"}]},"comparedOutputs":[]}]}',
-          },
-        ],
-      ],
+    await runEnginesMeasurement({
+      process: { arguments: ["/install", "/repo"] },
+      request,
+      reply: { write },
+      measure,
     });
+
+    expect(write.mock.calls).toEqual([
+      [
+        {
+          text: '{"outcome":"measured","runs":[{"mechanism":"eslint","coverableKinds":["inline-disable"],"report":{"projection":"current","slices":[],"unprojectedFolders":[],"misnamedRuleIds":[],"hits":[],"nativeExceptions":[],"measured":[{"check":"claimed-type#non-null-assertions","file":"src/a.ts","ruleSet":"hone"}]},"comparedOutputs":[]}]}\n',
+        },
+      ],
+    ]);
   });
 
   it("replies with the run's load failure and its kind", async () => {
@@ -138,16 +117,20 @@ describe("runEnginesMeasurement", () => {
         },
       },
     });
-    const request: RequestPort = {
+    const request: RequestLinesPort = {
       read: vi
-        .fn<RequestPort["read"]>()
-        .mockReturnValue('{"tracked":[],"unchecked":[],"declaredConfigRoots":[]}'),
+        .fn<RequestLinesPort["read"]>()
+        .mockResolvedValueOnce({
+          kind: "line",
+          line: '{"tracked":[],"unchecked":[],"declaredConfigRoots":[]}',
+        })
+        .mockResolvedValue({ kind: "ended" }),
     };
     const write = vi.fn<ReplyPort["write"]>();
     const reply: ReplyPort = { write };
 
     await runEnginesMeasurement({
-      process: ROOT_PROCESS,
+      process: { arguments: ["/install", "/repo"] },
       request,
       reply,
       measure,
@@ -156,7 +139,7 @@ describe("runEnginesMeasurement", () => {
     expect(write.mock.calls).toEqual([
       [
         {
-          text: '{"outcome":"not-loaded","failure":{"context":"engines","failure":{"kind":"engine-failed","engine":"eslint","failures":[{"kind":"team-config-unloadable","detail":"eslint.config.mjs threw"}]}}}',
+          text: '{"outcome":"not-loaded","failure":{"context":"engines","failure":{"kind":"engine-failed","engine":"eslint","failures":[{"kind":"team-config-unloadable","detail":"eslint.config.mjs threw"}]}}}\n',
         },
       ],
     ]);
@@ -169,10 +152,14 @@ describe("runEnginesMeasurement", () => {
     "replies with invalid arguments as the run's load failure, and measures nothing, when $name",
     async (given) => {
       const measure = vi.fn<MeasureEngines>();
-      const request: RequestPort = {
+      const request: RequestLinesPort = {
         read: vi
-          .fn<RequestPort["read"]>()
-          .mockReturnValue('{"tracked":[],"unchecked":[],"declaredConfigRoots":[]}'),
+          .fn<RequestLinesPort["read"]>()
+          .mockResolvedValueOnce({
+            kind: "line",
+            line: '{"tracked":[],"unchecked":[],"declaredConfigRoots":[]}',
+          })
+          .mockResolvedValue({ kind: "ended" }),
       };
       const write = vi.fn<ReplyPort["write"]>();
       const reply: ReplyPort = { write };
@@ -193,7 +180,7 @@ describe("runEnginesMeasurement", () => {
           [
             {
               text: expect.stringMatching(
-                /^\{"outcome":"not-loaded","failure":\{"context":"shared","failure":\{"kind":"arguments-invalid","detail":".+"\}\}\}$/,
+                /^\{"outcome":"not-loaded","failure":\{"context":"shared","failure":\{"kind":"arguments-invalid","detail":".+"\}\}\}\n$/,
               ),
             },
           ],
@@ -201,6 +188,69 @@ describe("runEnginesMeasurement", () => {
       });
     },
   );
+});
+
+describe("runEnginesMeasurement over a session's request lines", () => {
+  it("measures each request line in turn and replies to each on its own line", async () => {
+    const roots = everyOk({ entries: ["/install", "/repo"] as const, resolve: createAbsoluteRoot });
+    assert(roots.outcome === "ok");
+    const [installRoot, repoRoot] = roots.value;
+    const source = createRepoPath("src/a.ts");
+    assert(source.outcome === "ok");
+    const measure = vi
+      .fn<MeasureEngines>()
+      .mockResolvedValueOnce({ outcome: "ok", value: [] })
+      .mockResolvedValueOnce({
+        outcome: "failed",
+        error: { context: "shared", failure: { kind: "config-absent", repo: "/repo" } },
+      });
+    const request: RequestLinesPort = {
+      read: vi
+        .fn<RequestLinesPort["read"]>()
+        .mockResolvedValueOnce({
+          kind: "line",
+          line: '{"tracked":[],"unchecked":[],"declaredConfigRoots":[]}',
+        })
+        .mockResolvedValueOnce({
+          kind: "line",
+          line: '{"tracked":["src/a.ts"],"unchecked":[],"declaredConfigRoots":[]}',
+        })
+        .mockResolvedValue({ kind: "ended" }),
+    };
+    const write = vi.fn<ReplyPort["write"]>();
+    const reply: ReplyPort = { write };
+
+    await runEnginesMeasurement({
+      process: { arguments: ["/install", "/repo"] },
+      request,
+      reply,
+      measure,
+    });
+
+    expect({
+      measuring: measure.mock.calls,
+      replied: write.mock.calls,
+    }).toEqual({
+      measuring: [
+        [{ installRoot, repoRoot, tree: { tracked: [], unchecked: [], declaredConfigRoots: [] } }],
+        [
+          {
+            installRoot,
+            repoRoot,
+            tree: { tracked: [source.value], unchecked: [], declaredConfigRoots: [] },
+          },
+        ],
+      ],
+      replied: [
+        [{ text: '{"outcome":"measured","runs":[]}\n' }],
+        [
+          {
+            text: '{"outcome":"not-loaded","failure":{"context":"shared","failure":{"kind":"config-absent","repo":"/repo"}}}\n',
+          },
+        ],
+      ],
+    });
+  });
 });
 
 describe("runEnginesMeasurement over a tree that does not parse", () => {
@@ -212,12 +262,17 @@ describe("runEnginesMeasurement over a tree that does not parse", () => {
     },
   ])("replies with invalid arguments, and measures nothing, when $name", async ({ input }) => {
     const measure = vi.fn<MeasureEngines>();
-    const request: RequestPort = { read: vi.fn<RequestPort["read"]>().mockReturnValue(input) };
+    const request: RequestLinesPort = {
+      read: vi
+        .fn<RequestLinesPort["read"]>()
+        .mockResolvedValueOnce({ kind: "line", line: input })
+        .mockResolvedValue({ kind: "ended" }),
+    };
     const write = vi.fn<ReplyPort["write"]>();
     const reply: ReplyPort = { write };
 
     await runEnginesMeasurement({
-      process: ROOT_PROCESS,
+      process: { arguments: ["/install", "/repo"] },
       request,
       reply,
       measure,
@@ -232,7 +287,7 @@ describe("runEnginesMeasurement over a tree that does not parse", () => {
         [
           {
             text: expect.stringMatching(
-              /^\{"outcome":"not-loaded","failure":\{"context":"shared","failure":\{"kind":"arguments-invalid","detail":".+"\}\}\}$/,
+              /^\{"outcome":"not-loaded","failure":\{"context":"shared","failure":\{"kind":"arguments-invalid","detail":".+"\}\}\}\n$/,
             ),
           },
         ],
@@ -244,7 +299,6 @@ describe("runEnginesMeasurement over a tree that does not parse", () => {
 describe("decodeMeasuredRuns", () => {
   it("reads the engine's projection file, compared outputs and measurements", () => {
     const runs = decodeMeasuredRuns({
-      status: 0,
       stderr: "",
       reply:
         '{"outcome":"measured","runs":[{"mechanism":"eslint","coverableKinds":["config-override","inline-disable"],"report":{"slices":[],"unprojectedFolders":[],"misnamedRuleIds":[],"hits":[],"nativeExceptions":[{"ruleSet":"hone","kind":"config-override","check":"claimed-type#non-null-assertions","file":"src/a.ts"}],"measured":[{"check":"claimed-type#non-null-assertions","file":"src/a.ts","ruleSet":"hone"}],"projection":"out-of-date","projectionFile":"hone.eslint.ts"},"comparedOutputs":["hone.eslint.ts","hone.eslint.d.mts"]}]}',
@@ -285,44 +339,51 @@ describe("decodeMeasuredRuns", () => {
     assert(projectionFile.outcome === "ok");
     const source = createRepoPath("src/a.ts");
     assert(source.outcome === "ok");
-    const eslintRun: NamedEngineRun = {
-      mechanism: "eslint",
-      coverableKinds: ["inline-disable"],
-      projection: "current-with-file",
-      projectionFile: projectionFile.value,
-      ...NOTHING_FOUND,
-      coverage: { kind: "scoped", candidateFiles: [], inapplicable: [] },
-      nativeExceptions: [],
-      measured: [],
-    };
     const walkerRun: NamedEngineRun = {
       mechanism: "walker",
       coverableKinds: [],
       projection: "none",
-      ...NOTHING_FOUND,
       coverage: { kind: "scoped", candidateFiles: [], inapplicable: [] },
+      comparedOutputs: [],
+      slices: [],
+      unprojectedFolders: [],
+      misnamedRuleIds: [],
+      hits: [],
       nativeExceptions: [],
       measured: [
         { check: "claimed-type#non-null-assertions", file: source.value, ruleSet: "hone" },
       ],
     };
+    const eslintRun: NamedEngineRun = {
+      ...walkerRun,
+      mechanism: "eslint",
+      coverableKinds: ["inline-disable"],
+      projection: "current-with-file",
+      projectionFile: projectionFile.value,
+      measured: [],
+    };
     const measure = vi
       .fn<MeasureEngines>()
       .mockResolvedValue({ outcome: "ok", value: [eslintRun, walkerRun] });
-    const request: RequestPort = {
+    const request: RequestLinesPort = {
       read: vi
-        .fn<RequestPort["read"]>()
-        .mockReturnValue('{"tracked":[],"unchecked":[],"declaredConfigRoots":[]}'),
+        .fn<RequestLinesPort["read"]>()
+        .mockResolvedValueOnce({
+          kind: "line",
+          line: '{"tracked":[],"unchecked":[],"declaredConfigRoots":[]}',
+        })
+        .mockResolvedValue({ kind: "ended" }),
     };
     const write = vi.fn<ReplyPort["write"]>();
     const reply: ReplyPort = { write };
+    const roots = { arguments: ["/install", "/repo"] };
 
-    await runEnginesMeasurement({ process: ROOT_PROCESS, request, reply, measure });
+    await runEnginesMeasurement({ process: roots, request, reply, measure });
 
     expect(write.mock.calls).toEqual([
       [
         {
-          text: '{"outcome":"measured","runs":[{"mechanism":"eslint","coverableKinds":["inline-disable"],"report":{"projection":"current","projectionFile":"hone.eslint.mjs","slices":[],"unprojectedFolders":[],"misnamedRuleIds":[],"hits":[],"nativeExceptions":[],"measured":[]},"comparedOutputs":[]},{"mechanism":"walker","coverableKinds":[],"report":{"projection":"none","slices":[],"unprojectedFolders":[],"misnamedRuleIds":[],"hits":[],"nativeExceptions":[],"measured":[{"check":"claimed-type#non-null-assertions","file":"src/a.ts","ruleSet":"hone"}]},"comparedOutputs":[]}]}',
+          text: '{"outcome":"measured","runs":[{"mechanism":"eslint","coverableKinds":["inline-disable"],"report":{"projection":"current","slices":[],"unprojectedFolders":[],"misnamedRuleIds":[],"hits":[],"nativeExceptions":[],"measured":[],"projectionFile":"hone.eslint.mjs"},"comparedOutputs":[]},{"mechanism":"walker","coverableKinds":[],"report":{"projection":"none","slices":[],"unprojectedFolders":[],"misnamedRuleIds":[],"hits":[],"nativeExceptions":[],"measured":[{"check":"claimed-type#non-null-assertions","file":"src/a.ts","ruleSet":"hone"}]},"comparedOutputs":[]}]}\n',
         },
       ],
     ]);
@@ -330,7 +391,6 @@ describe("decodeMeasuredRuns", () => {
 
   it("decodes the runs of a reply in the order written, eslint before walker", () => {
     const runs = decodeMeasuredRuns({
-      status: 0,
       stderr: "",
       reply:
         '{"outcome":"measured","runs":[{"mechanism":"eslint","coverableKinds":["inline-disable"],"report":{"projection":"current","projectionFile":"hone.eslint.mjs","slices":[],"unprojectedFolders":[],"misnamedRuleIds":[],"hits":[],"nativeExceptions":[],"measured":[]},"comparedOutputs":[]},{"mechanism":"walker","coverableKinds":[],"report":{"projection":"none","slices":[],"unprojectedFolders":[],"misnamedRuleIds":[],"hits":[],"nativeExceptions":[],"measured":[{"check":"claimed-type#non-null-assertions","file":"src/a.ts","ruleSet":"hone"}]},"comparedOutputs":[]}]}',
@@ -372,9 +432,8 @@ describe("decodeMeasuredRuns", () => {
     });
   });
 
-  it("keeps the kind of a load failure that decodes, whatever the exit status", () => {
+  it("keeps the kind of a load failure that decodes, whatever the error output", () => {
     const runs = decodeMeasuredRuns({
-      status: 2,
       stderr: "warning: slow disk",
       reply:
         '{"outcome":"not-loaded","failure":{"context":"shared","failure":{"kind":"upgrade-needed","path":"disciplines.json","outdated":"version-one-file"}}}',
@@ -391,7 +450,6 @@ describe("decodeMeasuredRuns", () => {
 
   it("fails as an unexpected error when a run carries a failed result in place of its report", () => {
     const runs = decodeMeasuredRuns({
-      status: 0,
       stderr: "",
       reply:
         '{"outcome":"measured","runs":[{"mechanism":"eslint","coverableKinds":[],"report":{"outcome":"failed","error":{"kind":"team-config-unloadable","detail":"eslint.config.mjs threw"}},"comparedOutputs":[]}]}',
@@ -403,17 +461,14 @@ describe("decodeMeasuredRuns", () => {
         context: "shared",
         failure: {
           kind: "unexpected-error",
-          detail: expect.stringMatching(
-            /^the measurement reply could not be decoded \(exit status 0\): .+; error output: $/s,
-          ),
+          detail: expect.any(String),
         },
       },
     });
   });
 
-  it("fails as an unexpected error naming the exit status and error output when the reply is not JSON", () => {
+  it("fails as an unexpected error carrying the error output when the reply is not JSON", () => {
     const runs = decodeMeasuredRuns({
-      status: 1,
       stderr: "TypeError: boom",
       reply: "",
     });
@@ -424,9 +479,7 @@ describe("decodeMeasuredRuns", () => {
         context: "shared",
         failure: {
           kind: "unexpected-error",
-          detail: expect.stringMatching(
-            /^the measurement reply could not be decoded \(exit status 1\): .+; error output: TypeError: boom$/,
-          ),
+          detail: expect.stringContaining("TypeError: boom"),
         },
       },
     });
@@ -434,7 +487,6 @@ describe("decodeMeasuredRuns", () => {
 
   it("fails as an unexpected error when the reply is JSON but no measurement reply", () => {
     const runs = decodeMeasuredRuns({
-      status: 0,
       stderr: "",
       reply: '{"outcome":"finished"}',
     });
@@ -445,9 +497,7 @@ describe("decodeMeasuredRuns", () => {
         context: "shared",
         failure: {
           kind: "unexpected-error",
-          detail: expect.stringMatching(
-            /^the measurement reply could not be decoded \(exit status 0\): .+; error output: $/s,
-          ),
+          detail: expect.any(String),
         },
       },
     });

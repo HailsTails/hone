@@ -3,7 +3,7 @@ import { z } from "zod";
 import type { NamedEngineRun } from "../../../../application/ports/engine/engine-run.ts";
 import type { ProcessPort } from "../../../../application/ports/host/process-port.ts";
 import type { ReplyPort } from "../../../../application/ports/host/reply-port.ts";
-import type { RequestPort } from "../../../../application/ports/host/request-port.ts";
+import type { RequestLinesPort } from "../../../../application/ports/host/request-lines-port.ts";
 import type { RunLoadFailure } from "../../../../domain/report/run-load-failure.ts";
 import type { AbsolutePath } from "../../../../domain/repository/absolute-path-types.ts";
 import type { CheckedTree } from "../../../../domain/repository/checked-tree.ts";
@@ -129,12 +129,12 @@ const decodeMeasuring = (request: {
 
 const readMeasured = async (request: {
   readonly process: Pick<ProcessPort, "arguments">;
-  readonly request: RequestPort;
+  readonly line: string;
   readonly measure: MeasureEngines;
 }): Promise<MeasuredRuns> => {
   const measuring = decodeMeasuring({
     arguments: request.process.arguments,
-    input: request.request.read(),
+    input: request.line,
   });
   return measuring.outcome === "ok"
     ? request.measure(measuring.value)
@@ -149,12 +149,15 @@ const readMeasured = async (request: {
 
 export const runEnginesMeasurement = async (request: {
   readonly process: Pick<ProcessPort, "arguments">;
-  readonly request: RequestPort;
+  readonly request: RequestLinesPort;
   readonly reply: ReplyPort;
   readonly measure: MeasureEngines;
 }): Promise<void> => {
-  const measured = await readMeasured(request);
-  request.reply.write({ text: JSON.stringify(mapMeasuredToReply({ measured })) });
+  const next = await request.request.read();
+  if (next.kind === "ended") return;
+  const measured = await readMeasured({ ...request, line: next.line });
+  request.reply.write({ text: `${JSON.stringify(mapMeasuredToReply({ measured }))}\n` });
+  await runEnginesMeasurement(request);
 };
 
 const decodeReply = (request: { readonly reply: string }): Result<MeasurementReply, string> => {
@@ -183,7 +186,6 @@ const mapReplyToRuns = (reply: MeasurementReply): MeasuredRuns =>
       };
 
 export const decodeMeasuredRuns = (request: {
-  readonly status: number;
   readonly reply: string;
   readonly stderr: string;
 }): MeasuredRuns => {
@@ -196,7 +198,7 @@ export const decodeMeasuredRuns = (request: {
           context: "shared",
           failure: {
             kind: "unexpected-error",
-            detail: `the measurement reply could not be decoded (exit status ${request.status}): ${reply.error}; error output: ${request.stderr}`,
+            detail: `the measurement reply could not be decoded: ${reply.error}; error output: ${request.stderr}`,
           },
         },
       };

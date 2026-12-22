@@ -2,6 +2,7 @@ import {
   type SpawnSyncOptionsWithStringEncoding,
   type SpawnSyncReturns,
   type StdioOptions,
+  spawn,
   spawnSync,
 } from "node:child_process";
 
@@ -10,7 +11,8 @@ import { z } from "zod";
 import type { AbsolutePath } from "../../../domain/repository/absolute-path-types.ts";
 import type { Result } from "../../../domain/result.ts";
 import { type CommandShimLaunch, createCommandShimLaunch } from "./command-shim-launch.ts";
-import { openReplyPipe, readReplyPipe } from "./reply-pipe.ts";
+import type { SessionLaunch } from "./execution-session.ts";
+import { openReplyPipe, readReplyPipe, REPLY_PIPE_DESCRIPTOR } from "./reply-pipe.ts";
 
 export type ExecutionEnvironment = Readonly<Record<string, string | undefined>>;
 
@@ -386,3 +388,55 @@ export const createDefaultExecutionPort = <
   readonly policy: ExecutionPolicy<Stdout, ReplyPipe>;
 }): ExecutionPort<Stdout, ReplyPipe> =>
   createHostExecutionPort({ policy: options.policy, launch: "direct" });
+
+export const createHostSessionLaunch =
+  (options: { readonly executable: string }): SessionLaunch =>
+  ({ arguments: launchArguments, events }) => {
+    const child = spawn(options.executable, [...launchArguments], {
+      stdio: openReplyPipe({ standardStreams: ["pipe", "inherit", "pipe"] }),
+      windowsHide: true,
+    });
+    const { stdin, stderr } = child;
+    const reply = child.stdio[REPLY_PIPE_DESCRIPTOR];
+    if (
+      stdin === null ||
+      stderr === null ||
+      reply === null ||
+      reply === undefined ||
+      !("setEncoding" in reply)
+    ) {
+      child.kill();
+      events.ended({ detail: "the process opened without its pipes" });
+      return { send: () => undefined, close: () => undefined };
+    }
+    reply.setEncoding("utf8");
+    reply.on("data", (chunk: string) => {
+      events.replied({ chunk });
+    });
+    stderr.setEncoding("utf8");
+    stderr.on("data", (chunk: string) => {
+      events.erred({ chunk });
+    });
+    stdin.on("error", (error) => {
+      events.ended({ detail: error.message });
+    });
+    child.on("error", (error) => {
+      events.ended({ detail: error.message });
+    });
+    child.on("close", (status, signal) => {
+      events.ended({
+        detail:
+          signal === null
+            ? `the process exited with status ${status}`
+            : `the process was ended by signal ${signal}`,
+      });
+    });
+    return {
+      send: ({ text }) => {
+        stdin.write(text);
+      },
+      close: () => {
+        stdin.end();
+      },
+    };
+  };

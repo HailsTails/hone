@@ -1196,7 +1196,10 @@ describe("createChildMeasuredStagesOver", () => {
     const createEngines = vi
       .fn<
         (
-          locations: VersionTwoLocations & { readonly path: PathPort },
+          locations: VersionTwoLocations & {
+            readonly path: PathPort;
+            readonly fileText: FileTextPort;
+          },
         ) => VersionTwoStages["engines"]
       >()
       .mockReturnValue(engines);
@@ -1231,6 +1234,7 @@ describe("createChildMeasuredStagesOver", () => {
     });
     expect(createEngines).toHaveBeenCalledExactlyOnceWith({
       path: ports.path,
+      fileText: ports.fileText,
       installRoot,
       repoRoot,
       moduleExtension: ".ts",
@@ -1257,12 +1261,14 @@ describe("createChildMeasuredStagesOver", () => {
       outcome: "ok",
       value: { presence: "absent-from-base" },
     });
-    const createEngines =
-      vi.fn<
-        (
-          locations: VersionTwoLocations & { readonly path: PathPort },
-        ) => VersionTwoStages["engines"]
-      >();
+    const createEngines = vi.fn<
+      (
+        locations: VersionTwoLocations & {
+          readonly path: PathPort;
+          readonly fileText: FileTextPort;
+        },
+      ) => VersionTwoStages["engines"]
+    >();
     const childMeasuredStagesOver = createChildMeasuredStagesOver({
       settingsFile: settingsFile.value,
       createEngines,

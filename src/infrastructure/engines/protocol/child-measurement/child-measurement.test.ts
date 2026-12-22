@@ -1,36 +1,31 @@
 import { assert, describe, expect, it, vi } from "vitest";
 
+import type { FileTextPort } from "../../../../application/ports/file-system/file-text-port.ts";
 import { createAbsoluteRoot } from "../../../../domain/repository/absolute-path.ts";
 import { createRepoPath } from "../../../../domain/repository/repo-path.ts";
 import { everyOk } from "../../../../domain/settings/every-ok.ts";
 import { createPathPort } from "../../../node/path-port.ts";
-import type { ExecutionPort } from "../../../node/process/execution-port.ts";
 import { createChildEnginesStage } from "./child-measurement.ts";
+import type { MeasurementSessions } from "./measurement-sessions.ts";
 
 describe("createChildEnginesStage", () => {
-  it("runs the measurement entry over the roots and decodes the reply pipe", async () => {
+  it("asks the session for the measurement entry over the roots and the tree, and decodes its reply", async () => {
     const roots = everyOk({ entries: ["/install", "/repo"] as const, resolve: createAbsoluteRoot });
     assert(roots.outcome === "ok");
     const [installRoot, repoRoot] = roots.value;
-    const source = createRepoPath("src/a.ts");
-    assert(source.outcome === "ok");
-    const declarations = createRepoPath("hone.eslint.d.mts");
-    assert(declarations.outcome === "ok");
     const packageRoot = createRepoPath("packages/a");
     assert(packageRoot.outcome === "ok");
-    const execution: ExecutionPort<"passed-through", "opened"> = {
-      run: vi.fn<ExecutionPort<"passed-through", "opened">["run"]>().mockReturnValue({
-        outcome: "ok",
-        value: {
-          status: 0,
-          stderr: "",
-          reply:
-            '{"outcome":"not-loaded","failure":{"context":"shared","failure":{"kind":"config-absent","repo":"/repo"}}}',
-        },
-      }),
-    };
+    const ask = vi.fn<MeasurementSessions["ask"]>().mockResolvedValue({
+      outcome: "ok",
+      value: {
+        reply:
+          '{"outcome":"not-loaded","failure":{"context":"shared","failure":{"kind":"config-absent","repo":"/repo"}}}',
+        stderr: "",
+      },
+    });
     const engines = createChildEnginesStage({
-      execution,
+      sessions: { ask, close: vi.fn() },
+      fileText: { read: vi.fn<FileTextPort["read"]>() },
       path: createPathPort({ flavour: "posix", workingDirectory: () => "/" }),
       installRoot,
       repoRoot,
@@ -38,43 +33,85 @@ describe("createChildEnginesStage", () => {
     });
 
     const runs = await engines({
-      tree: {
-        tracked: [source.value, declarations.value],
-        unchecked: [],
-        declaredConfigRoots: [packageRoot.value],
-      },
+      tree: { tracked: [], unchecked: [], declaredConfigRoots: [packageRoot.value] },
     });
 
-    expect(runs).toEqual({
-      outcome: "failed",
-      error: { context: "shared", failure: { kind: "config-absent", repo: "/repo" } },
-    });
-    expect(execution.run).toHaveBeenCalledExactlyOnceWith({
-      arguments: ["/install/src/measure-engines.process.js", "/install", "/repo"],
-      input:
-        '{"tracked":["src/a.ts","hone.eslint.d.mts"],"unchecked":[],"declaredConfigRoots":["packages/a"]}',
+    expect({ runs, asked: ask.mock.calls }).toEqual({
+      runs: {
+        outcome: "failed",
+        error: { context: "shared", failure: { kind: "config-absent", repo: "/repo" } },
+      },
+      asked: [
+        [
+          {
+            arguments: ["/install/src/measure-engines.process.js", "/install", "/repo"],
+            modules: new Map(),
+            text: '{"tracked":[],"unchecked":[],"declaredConfigRoots":["packages/a"]}',
+          },
+        ],
+      ],
     });
   });
 
-  it("fails as an unexpected error when the child does not finish", async () => {
+  it("hands the session the text of each tracked module it can read, and no other file", async () => {
     const roots = everyOk({ entries: ["/install", "/repo"] as const, resolve: createAbsoluteRoot });
     assert(roots.outcome === "ok");
     const [installRoot, repoRoot] = roots.value;
-    const execution: ExecutionPort<"passed-through", "opened"> = {
-      run: vi.fn<ExecutionPort<"passed-through", "opened">["run"]>().mockReturnValue({
+    const tracked = everyOk({
+      entries: ["src/a.ts", "README.md", "hone.eslint.mjs", "gone.cjs"] as const,
+      resolve: createRepoPath,
+    });
+    assert(tracked.outcome === "ok");
+    const read = vi
+      .fn<FileTextPort["read"]>()
+      .mockReturnValueOnce({ outcome: "ok", value: "export const a = 1;\n" })
+      .mockReturnValueOnce({ outcome: "ok", value: "export default [];\n" })
+      .mockReturnValueOnce({
         outcome: "failed",
-        error: {
-          kind: "launch-failed",
-          detail: "spawn ENOENT",
-          stdout: "",
-          stderr: "",
-          code: "ENOENT",
-          signal: undefined,
-        },
-      }),
-    };
+        error: { kind: "unreadable", path: "/repo/gone.cjs", detail: "ENOENT" },
+      });
+    const ask = vi.fn<MeasurementSessions["ask"]>().mockResolvedValue({
+      outcome: "failed",
+      error: { detail: "closed", stderr: "" },
+    });
     const engines = createChildEnginesStage({
-      execution,
+      sessions: { ask, close: vi.fn() },
+      fileText: { read },
+      path: createPathPort({ flavour: "posix", workingDirectory: () => "/" }),
+      installRoot,
+      repoRoot,
+      moduleExtension: ".js",
+    });
+
+    await engines({ tree: { tracked: tracked.value, unchecked: [], declaredConfigRoots: [] } });
+
+    const [[{ modules }]] = ask.mock.calls;
+    expect({ read: read.mock.calls, modules }).toEqual({
+      read: [
+        [{ path: "/repo/src/a.ts" }],
+        [{ path: "/repo/hone.eslint.mjs" }],
+        [{ path: "/repo/gone.cjs" }],
+      ],
+      modules: new Map([
+        ["src/a.ts", "export const a = 1;\n"],
+        ["hone.eslint.mjs", "export default [];\n"],
+      ]),
+    });
+  });
+
+  it("fails as an unexpected error, with the error output, when the session does not answer", async () => {
+    const roots = everyOk({ entries: ["/install", "/repo"] as const, resolve: createAbsoluteRoot });
+    assert(roots.outcome === "ok");
+    const [installRoot, repoRoot] = roots.value;
+    const engines = createChildEnginesStage({
+      sessions: {
+        ask: vi.fn<MeasurementSessions["ask"]>().mockResolvedValue({
+          outcome: "failed",
+          error: { detail: "spawn ENOENT", stderr: "TypeError: boom" },
+        }),
+        close: vi.fn(),
+      },
+      fileText: { read: vi.fn<FileTextPort["read"]>() },
       path: createPathPort({ flavour: "posix", workingDirectory: () => "/" }),
       installRoot,
       repoRoot,
@@ -89,7 +126,7 @@ describe("createChildEnginesStage", () => {
         context: "shared",
         failure: {
           kind: "unexpected-error",
-          detail: "the measurement process did not finish: spawn ENOENT",
+          detail: expect.stringMatching(/spawn ENOENT[\s\S]*TypeError: boom/),
         },
       },
     });

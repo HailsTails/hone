@@ -7,7 +7,7 @@ import { everyOk } from "../../src/domain/settings/every-ok.ts";
 import { absolutePathSchema } from "../../src/infrastructure/content-files/absolute-path.ts";
 import {
   createChildEnginesStage,
-  createDefaultMeasurementExecutionPort,
+  createDefaultMeasurementSessions,
 } from "../../src/infrastructure/engines/protocol/child-measurement/child-measurement.ts";
 import { createDefaultDirectoryTreePort } from "../../src/infrastructure/node/file-system/directory-tree-port.ts";
 import { createDefaultFileTextPort } from "../../src/infrastructure/node/file-system/file-text-port.ts";
@@ -49,11 +49,12 @@ const createProjectedEngines = async (request: {
     arguments: ["--git-dir", `${repo}/.git`, "--work-tree", repo, "add", "--all"],
     directory: repo,
   });
-  const execution = createDefaultMeasurementExecutionPort();
-  const located = { installRoot, repoRoot: repo, path: createDefaultPathPort({}) };
+  const sessions = createDefaultMeasurementSessions();
+  const located = { installRoot, repoRoot: repo, path: createDefaultPathPort({}), fileText };
   return {
     repo,
-    engines: createChildEnginesStage({ ...located, execution, moduleExtension: ".ts" }),
+    sessions,
+    engines: createChildEnginesStage({ ...located, sessions, moduleExtension: ".ts" }),
   };
 };
 
@@ -61,11 +62,12 @@ describe("an engines stage measured in a child process", () => {
   it("measures a projection rewritten in the same process, past Node's module cache", async () => {
     const check = "claimed-type#non-null-assertions";
     const fileText = createDefaultFileTextPort({});
-    const { repo, engines } = await createProjectedEngines({
+    const { repo, sessions, engines } = await createProjectedEngines({
       folder: "child-measured-engines",
       eslintConfig: 'export { default } from "./hone.eslint.mjs";',
     });
     onTestFinished(() => {
+      sessions.close();
       createDefaultDirectoryTreePort().remove({ path: repo });
     });
 
@@ -93,12 +95,13 @@ describe("an engines stage measured in a child process", () => {
   });
 
   it("decodes the measurement while the adopter's config prints to standard output", async () => {
-    const { repo, engines } = await createProjectedEngines({
+    const { repo, sessions, engines } = await createProjectedEngines({
       folder: "child-measured-engines-printing",
       eslintConfig:
         'console.log("adopter config loaded");\nexport { default } from "./hone.eslint.mjs";',
     });
     onTestFinished(() => {
+      sessions.close();
       createDefaultDirectoryTreePort().remove({ path: repo });
     });
 

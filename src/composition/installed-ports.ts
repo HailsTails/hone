@@ -5,6 +5,7 @@ import { createExceptionBaseReader } from "../infrastructure/discipline-exceptio
 import { createExceptionRepositories } from "../infrastructure/discipline-exceptions-folder/exception-layout.ts";
 import { exceptionEntryParser } from "../infrastructure/discipline-exceptions-folder/exception-records.ts";
 import { createChildEnginesStage } from "../infrastructure/engines/protocol/child-measurement/child-measurement.ts";
+import type { MeasurementSessions } from "../infrastructure/engines/protocol/child-measurement/measurement-sessions.ts";
 import { runnerModuleAt } from "../infrastructure/engines/protocol/runner-module/runner-module-at.ts";
 import { SETTINGS_FILE_FORMAT } from "../infrastructure/hone-config-file/settings-file.ts";
 import {
@@ -36,12 +37,12 @@ export type NodePorts = Pick<
   | "fileRemoval"
   | "directoryRemoval"
   | "entryKind"
-> & { readonly measurementExecution: ExecutionPort<"passed-through", "opened"> };
+> & { readonly measurementSessions: MeasurementSessions };
 
 export const createToolPorts = (
   node: NodePorts & ToolPaths & { readonly settingsFile: RepoPath },
 ): ToolPorts => {
-  const { measurementExecution, settingsFile, ...host } = node;
+  const { measurementSessions, settingsFile, ...host } = node;
   const { recordsFolder, versionOneSettingsFile } = node;
   const exceptionRepositories = createExceptionRepositories({
     fileText: node.fileText,
@@ -63,8 +64,9 @@ export const createToolPorts = (
     childMeasuredStagesOver: createChildMeasuredStagesOver({
       settingsFile,
       createEngines: (locations) =>
-        createChildEnginesStage({ ...locations, execution: measurementExecution }),
+        createChildEnginesStage({ ...locations, sessions: measurementSessions }),
     }),
+    measurementSessions,
     recordsSourceOf: createVersionOneAwareRecordsSource({
       recordsFolder,
       selectionFile: versionOneSettingsFile,
