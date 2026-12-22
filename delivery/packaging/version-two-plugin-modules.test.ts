@@ -3,17 +3,14 @@ import { assert, describe, expect, it } from "vitest";
 import { isCatalogueName } from "../../src/domain/language-layer/catalogue-name.ts";
 import { createAbsoluteRoot } from "../../src/domain/repository/absolute-path.ts";
 import { everyOk } from "../../src/domain/settings/every-ok.ts";
+import { createNamespacePluginStatements } from "../../src/infrastructure/engines/eslint/runner/config-roots/projection-steps.ts";
 import {
   createNamespaceImports,
   createNamespacePluginSpecifier,
-  type NamespaceClause,
+  type NamespaceRuleSource,
   type SliceOrigin,
 } from "../../src/infrastructure/engines/eslint/runner/config-roots/sliced-projection.ts";
 import type { NamespaceSources } from "../../src/infrastructure/engines/eslint/runner/pieces/namespace-sources.ts";
-import {
-  findVersionOneImports,
-  mapVersionOneImportsToVersionTwo,
-} from "../../src/infrastructure/engines/eslint/runner/projection/version-one-imports.ts";
 import { readNamedPiece } from "../../src/infrastructure/engines/named-piece.ts";
 import type {
   EslintModulePieceSettings,
@@ -21,6 +18,10 @@ import type {
 } from "../../src/infrastructure/engines/protocol/plugin-settings/eslint-piece-settings-types.ts";
 import { createDefaultFileTextPort } from "../../src/infrastructure/node/file-system/file-text-port.ts";
 import { createDefaultPathPort, createPathPort } from "../../src/infrastructure/node/path-port.ts";
+import {
+  findVersionOneImports,
+  mapVersionOneImportsToVersionTwo,
+} from "../../src/infrastructure/upgrade/eslint-projection/version-one-imports.ts";
 import { packagePlanOf } from "./building/package-plan.ts";
 import type { ModuleExport } from "./published-manifest/published-manifest.ts";
 import { PUBLIC_TYPE_ENTRIES } from "./type-declarations/package-declarations.ts";
@@ -122,7 +123,7 @@ type PieceModuleRow = {
 
 type VersionOneModuleRow = {
   readonly versionOneText: string;
-  readonly clauses: readonly NamespaceClause[];
+  readonly rules: readonly NamespaceRuleSource[];
   readonly namespaces: readonly NamespaceSources<string>[];
   readonly versionTwoText: string;
 };
@@ -450,7 +451,7 @@ describe("the imports the version 1 upgrade writes over a packaged install", () 
     {
       versionOneText:
         'import piece0 from "@hailstails/hone/mechanisms/eslint/CD-1/cd1/cd1.eslint-plugin.js";\nexport default [];\n',
-      clauses: [
+      rules: [
         {
           pluginNamespace: EXPLICIT_ANY_SETTINGS.pluginNamespace,
           rule: EXPLICIT_ANY_SETTINGS.rule,
@@ -486,7 +487,7 @@ describe("the imports the version 1 upgrade writes over a packaged install", () 
     {
       versionOneText:
         'import piece0 from "@hailstails/hone/mechanisms/eslint/CD-2/cd2/cd2.eslint-plugin.js";\nexport default [];\n',
-      clauses: [
+      rules: [
         {
           pluginNamespace: NON_NULL_ASSERTIONS_SETTINGS.pluginNamespace,
           rule: NON_NULL_ASSERTIONS_SETTINGS.rule,
@@ -506,7 +507,7 @@ describe("the imports the version 1 upgrade writes over a packaged install", () 
     {
       versionOneText:
         'import piece0 from "@hailstails/hone/mechanisms/eslint/CD-6/cd6/cd6.eslint-plugin.js";\nexport default [];\n',
-      clauses: [
+      rules: [
         {
           pluginNamespace: NAMING_CONVENTION_SETTINGS.pluginNamespace,
           rule: NAMING_CONVENTION_SETTINGS.rule,
@@ -526,7 +527,7 @@ describe("the imports the version 1 upgrade writes over a packaged install", () 
     {
       versionOneText:
         'import piece0 from "@hailstails/hone/mechanisms/eslint/CD-7/cd7/cd7.eslint-plugin.js";\nexport default [];\n',
-      clauses: [
+      rules: [
         {
           pluginNamespace: FILENAME_CASE_SETTINGS.pluginNamespace,
           rule: FILENAME_CASE_SETTINGS.rule,
@@ -553,7 +554,7 @@ describe("the imports the version 1 upgrade writes over a packaged install", () 
     {
       versionOneText:
         'import piece0 from "@hailstails/hone/mechanisms/eslint/CD-10/cd10/cd10.eslint-plugin.js";\nexport default [];\n',
-      clauses: [
+      rules: [
         {
           pluginNamespace: THROW_ONLY_ERROR_SETTINGS.pluginNamespace,
           rule: THROW_ONLY_ERROR_SETTINGS.rule,
@@ -580,7 +581,7 @@ describe("the imports the version 1 upgrade writes over a packaged install", () 
     {
       versionOneText:
         'import piece0 from "@hailstails/hone/mechanisms/eslint/CD-14/cd14/cd14.eslint-plugin.js";\nexport default [];\n',
-      clauses: [
+      rules: [
         {
           pluginNamespace: CLASS_KEYWORD_SETTINGS.pluginNamespace,
           rule: CLASS_KEYWORD_SETTINGS.rule,
@@ -616,7 +617,7 @@ describe("the imports the version 1 upgrade writes over a packaged install", () 
     {
       versionOneText:
         'import piece0 from "@hailstails/hone/mechanisms/eslint/CD-27/cd27/cd27.eslint-plugin.js";\nexport default [];\n',
-      clauses: [
+      rules: [
         {
           pluginNamespace: FOCUSED_TESTS_SETTINGS.pluginNamespace,
           rule: FOCUSED_TESTS_SETTINGS.rule,
@@ -656,7 +657,7 @@ describe("the imports the version 1 upgrade writes over a packaged install", () 
     {
       versionOneText:
         'import piece0 from "@hailstails/hone/mechanisms/eslint/CD-40/cd40/cd40.eslint-plugin.js";\nexport default [];\n',
-      clauses: [
+      rules: [
         {
           pluginNamespace: PARAMETER_COUNT_SETTINGS.pluginNamespace,
           rule: PARAMETER_COUNT_SETTINGS.rule,
@@ -676,7 +677,7 @@ describe("the imports the version 1 upgrade writes over a packaged install", () 
     {
       versionOneText:
         'import piece0 from "@hailstails/hone/mechanisms/eslint/CD-41/cd41/cd41.eslint-plugin.js";\nexport default [];\n',
-      clauses: [
+      rules: [
         {
           pluginNamespace: COGNITIVE_COMPLEXITY_SETTINGS.pluginNamespace,
           rule: COGNITIVE_COMPLEXITY_SETTINGS.rule,
@@ -716,7 +717,7 @@ describe("the imports the version 1 upgrade writes over a packaged install", () 
     {
       versionOneText:
         'import piece0 from "@hailstails/hone/mechanisms/eslint/CD-42/cd42/cd42.eslint-plugin.js";\nexport default [];\n',
-      clauses: [
+      rules: [
         {
           pluginNamespace: ELSE_AFTER_AN_EXIT_SETTINGS.pluginNamespace,
           rule: ELSE_AFTER_AN_EXIT_SETTINGS.rule,
@@ -743,7 +744,7 @@ describe("the imports the version 1 upgrade writes over a packaged install", () 
     {
       versionOneText:
         'import piece0 from "@hailstails/hone/mechanisms/eslint/CD-44/cd44/cd44.eslint-plugin.js";\nexport default [];\n',
-      clauses: [
+      rules: [
         {
           pluginNamespace: PARAMETER_REASSIGNMENT_SETTINGS.pluginNamespace,
           rule: PARAMETER_REASSIGNMENT_SETTINGS.rule,
@@ -762,7 +763,7 @@ describe("the imports the version 1 upgrade writes over a packaged install", () 
     },
   ])(
     "maps $versionOneText onto the packaged modules of its namespace",
-    ({ versionOneText, clauses, namespaces, versionTwoText }) => {
+    ({ versionOneText, rules, namespaces, versionTwoText }) => {
       const roots = everyOk({
         entries: ["/repo/node_modules/@hailstails/hone", "/repo/packages/a"] as const,
         resolve: createAbsoluteRoot,
@@ -777,7 +778,7 @@ describe("the imports the version 1 upgrade writes over a packaged install", () 
       };
 
       const imports = createNamespaceImports({
-        clauses,
+        rules,
         importingDirectory: adopterFolder,
         origin,
       });
@@ -787,17 +788,24 @@ describe("the imports the version 1 upgrade writes over a packaged install", () 
       });
       assert(imports.outcome === "ok");
       assert(namespacePluginSpecifier.outcome === "ok");
+      const [namespaceImport] = imports.value;
+      assert(namespaceImport !== undefined);
+      const plugins = createNamespacePluginStatements({
+        requested: [{ namespace: namespaceImport.namespace, importName: "piece0" }],
+        namespaces: imports.value,
+        namespacePluginSpecifier: namespacePluginSpecifier.value,
+      });
+
       const mapped = mapVersionOneImportsToVersionTwo({
         text: versionOneText,
         imports: findVersionOneImports({ text: versionOneText }),
-        namespaces: imports.value,
-        namespacePluginSpecifier: namespacePluginSpecifier.value,
+        plugins,
       });
 
       expect({ namespaces: imports.value, namespacePluginSpecifier, mapped }).toEqual({
         namespaces,
         namespacePluginSpecifier: { outcome: "ok", value: "@hailstails/hone/namespace-plugin" },
-        mapped: { text: versionTwoText, droppedNamespaces: [] },
+        mapped: { outcome: "ok", value: { text: versionTwoText, droppedNamespaces: [] } },
       });
     },
   );

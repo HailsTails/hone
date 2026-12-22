@@ -8,11 +8,6 @@
     },
     {
       "answers": "value-outside-its-test#test-body",
-      "file": "delivery/architecture/vendor-imports.integration.test.ts",
-      "findings": 1
-    },
-    {
-      "answers": "value-outside-its-test#test-body",
       "file": "delivery/packaging/published-manifest/peer-manifest.test.ts",
       "findings": 1
     },
@@ -235,11 +230,6 @@
       "answers": "value-outside-its-test#test-body",
       "file": "src/infrastructure/engines/eslint/runner/projection/core-install.test.ts",
       "findings": 2
-    },
-    {
-      "answers": "value-outside-its-test#test-body",
-      "file": "src/infrastructure/engines/eslint/runner/projection/projection-text.test.ts",
-      "findings": 4
     },
     {
       "answers": "value-outside-its-test#test-body",

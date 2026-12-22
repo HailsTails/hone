@@ -1,10 +1,7 @@
 import { assert, describe, expect, it } from "vitest";
 
-import type { ExceptionRecord } from "../../../../../domain/records/discipline-exceptions/exception-record.ts";
-import type { VersionOneWhyChain } from "../../../../../domain/records/discipline-exceptions/version-one-why-chain.ts";
+import type { OffBlock } from "../../../../../application/ports/engine/projection-steps.ts";
 import { createRepoPath } from "../../../../../domain/repository/repo-path.ts";
-import type { ClauseAddress } from "../../../../../domain/rule-set/clause-address-types.ts";
-import { createClauseAddress } from "../../../../../domain/rule-set/create-clause-address.ts";
 import { everyOk } from "../../../../../domain/settings/every-ok.ts";
 import { repoPathSchema } from "../../../../hone-records-folder/repo-path.ts";
 import {
@@ -12,54 +9,10 @@ import {
   createConfigRoots,
   createOrphanedSliceDirectories,
   createNestedConfigurationFolders,
-  createSliceRecords,
+  createSliceOffBlocks,
   mapRootToSlicePath,
   createUnprojectedFolders,
 } from "./projection-slices.ts";
-
-const VERSION_ONE_CAUSAL_WHY_CHAIN: VersionOneWhyChain = {
-  whys: [
-    {
-      why: "Why does the audit refuse tracker ids in carve-out names?",
-      because:
-        "The audit's name matcher accepts only lowercase slugs, and tracker ids carry uppercase letters.",
-      evidence: "tools/audit/name-matcher.ts:14",
-    },
-    {
-      why: "Why does the name matcher accept only lowercase slugs?",
-      because:
-        "It was copied from the branch-name validator, which lowercases because git refs fold case on Windows.",
-      evidence: "tools/git/branch-name.ts:8",
-    },
-    {
-      why: "Why was the matcher copied from the branch-name validator?",
-      because:
-        "No shared slug type existed when the audit landed, so each tool wrote its own pattern.",
-      evidence: "PR #212, merged 2026-07-02",
-    },
-    {
-      why: "Why did no shared slug type exist when the audit landed?",
-      because:
-        "The values package that now holds RepoPath was split out two months after the audit.",
-      evidence: "packages/values/package.json:3",
-    },
-    {
-      why: "Why was the values package split out after the audit?",
-      because:
-        "The split waited on the monorepo move, which left older tools on their own patterns.",
-      evidence: "docs/decisions/0007-monorepo.md:21",
-    },
-  ],
-  rootCause:
-    "Older tools still carry patterns written before the monorepo move gave them shared value types.",
-  rootCheck:
-    "`git grep -n slugPattern tools/` today still returns tools/audit/name-matcher.ts:14 and no import from packages/values.",
-  readback:
-    "Older tools still carry pre-monorepo patterns, therefore the audit never adopted the shared slug type, therefore its matcher copied the branch-name validator's lowercase rule, therefore the audit refuses tracker ids in carve-out names.",
-  owner: "capture 01a0b421",
-};
-
-const eslint = "eslint" as const;
 
 const tracked = (paths: readonly string[]) => repoPathSchema.array().parse(paths);
 
@@ -67,30 +20,28 @@ const REPOSITORY: ConfigRoot = { placement: "repository" };
 const PACKAGE_A = { placement: "package", directory: "packages/a" } as const;
 const PACKAGE_B = { placement: "package", directory: "packages/b" } as const;
 
-const createCarveOut = (request: {
-  readonly classSyntax: ClauseAddress;
-  readonly file: string;
-}): ExceptionRecord => ({
-  kind: "file-carve-out",
-  clause: request.classSyntax,
-  mechanism: eslint,
-  file: repoPathSchema.parse(request.file),
-  reason: "Inherited class awaiting paydown",
-  whyChain: VERSION_ONE_CAUSAL_WHY_CHAIN,
+const createFilesBlock = (request: {
+  readonly label: string;
+  readonly files: readonly string[];
+}): OffBlock => ({
+  category: "file-records",
+  label: request.label,
+  ruleIds: ["hone/no-class-authoring"],
+  scope: { kind: "files", files: tracked(request.files) },
 });
 
-const createClauseWide = (request: { readonly classSyntax: ClauseAddress }): ExceptionRecord => ({
-  kind: "clause-wide-carve-out",
-  clause: request.classSyntax,
-  mechanism: eslint,
-  reason: "Class syntax carved out during migration",
-  whyChain: VERSION_ONE_CAUSAL_WHY_CHAIN,
+const createEveryFileBlock = (request: { readonly label: string }): OffBlock => ({
+  category: "clause-wide-carve-out",
+  label: request.label,
+  ruleIds: ["hone/no-class-authoring"],
+  scope: { kind: "every-file" },
 });
 
 describe("createConfigRoots", () => {
   it("is only the repository root when no package carries its own eslint.config", () => {
     const configRoots = createConfigRoots({
       trackedPaths: tracked(["eslint.config.mjs", "src/a.ts", "package.json"]),
+      settingsFile: "disciplines.json",
       declared: [],
       lookup: "nearest-to-file",
     });
@@ -106,6 +57,7 @@ describe("createConfigRoots", () => {
         "packages/a/tools/eslint.config.cjs",
         "packages/c/eslint.config.json",
       ]),
+      settingsFile: "disciplines.json",
       declared: [],
       lookup: "nearest-to-file",
     });
@@ -121,11 +73,27 @@ describe("createConfigRoots", () => {
   it("adds a declared folder whose eslint.config a wrapper generates and git does not track, once", () => {
     const configRoots = createConfigRoots({
       trackedPaths: tracked(["packages/a/eslint.config.mjs", "packages/b/sku.config.ts"]),
+      settingsFile: "disciplines.json",
       declared: tracked(["packages/b", "packages/a"]),
       lookup: "nearest-to-file",
     });
 
     expect(configRoots).toEqual([REPOSITORY, PACKAGE_A, PACKAGE_B]);
+  });
+
+  it("leaves out a folder inside another repository that has the settings file it is handed", () => {
+    const configRoots = createConfigRoots({
+      trackedPaths: tracked([
+        "fixtures/consumer/hone.config.json",
+        "fixtures/consumer/packages/a/eslint.config.mjs",
+        "packages/a/eslint.config.mjs",
+      ]),
+      settingsFile: "hone.config.json",
+      declared: [],
+      lookup: "nearest-to-file",
+    });
+
+    expect(configRoots).toEqual([REPOSITORY, PACKAGE_A]);
   });
 
   it("leaves out a folder inside another repository that has its own disciplines.json", () => {
@@ -136,6 +104,7 @@ describe("createConfigRoots", () => {
         "fixtures/consumer/packages/a/eslint.config.mjs",
         "packages/a/eslint.config.mjs",
       ]),
+      settingsFile: "disciplines.json",
       declared: tracked(["fixtures/consumer/packages/b"]),
       lookup: "nearest-to-file",
     });
@@ -146,6 +115,7 @@ describe("createConfigRoots", () => {
   it("counts only declared folders when ESLint resolves every file from the repository root's config", () => {
     const configRoots = createConfigRoots({
       trackedPaths: tracked(["packages/a/eslint.config.mjs", "packages/b/sku.config.ts"]),
+      settingsFile: "disciplines.json",
       declared: tracked(["packages/b"]),
       lookup: "repository-root",
     });
@@ -184,67 +154,91 @@ describe("mapRootToSlicePath", () => {
   });
 });
 
-describe("createSliceRecords", () => {
-  it("gives the repository root every record unchanged", () => {
-    const classSyntax = createClauseAddress("CD-14#class-syntax");
-    assert(classSyntax.outcome === "ok");
+describe("createSliceOffBlocks", () => {
+  it("gives the repository root every off block unchanged", () => {
+    const filesBlock = createFilesBlock({
+      label: "CD-14#class-syntax",
+      files: ["packages/a/src/old.ts", "src/old.ts"],
+    });
+    const everyFileBlock = createEveryFileBlock({ label: "CD-14#class-syntax" });
 
-    const sliceRecords = createSliceRecords({
+    const sliceOffBlocks = createSliceOffBlocks({
       root: REPOSITORY,
-      records: [
-        createCarveOut({ classSyntax: classSyntax.value, file: "packages/a/src/old.ts" }),
-        createCarveOut({ classSyntax: classSyntax.value, file: "src/old.ts" }),
-        createClauseWide({ classSyntax: classSyntax.value }),
-      ],
+      offBlocks: [filesBlock, everyFileBlock],
     });
 
-    expect(sliceRecords).toEqual([
-      createCarveOut({ classSyntax: classSyntax.value, file: "packages/a/src/old.ts" }),
-      createCarveOut({ classSyntax: classSyntax.value, file: "src/old.ts" }),
-      createClauseWide({ classSyntax: classSyntax.value }),
+    expect(sliceOffBlocks).toEqual([filesBlock, everyFileBlock]);
+  });
+
+  it("gives a package only the files under it, with paths relative to the package, and every every-file block", () => {
+    const packagesA = createRepoPath("packages/a");
+    assert(packagesA.outcome === "ok");
+    const everyFileBlock = createEveryFileBlock({ label: "CD-14#class-syntax" });
+    const offBlocks = [
+      createFilesBlock({
+        label: "CD-14#class-syntax",
+        files: [
+          "packages/a/src/old.ts",
+          "packages/ab/src/old.ts",
+          "src/old.ts",
+          "packages/a/route/[id].ts",
+        ],
+      }),
+      everyFileBlock,
+    ];
+
+    const sliceOffBlocks = createSliceOffBlocks({
+      root: { placement: "package", directory: packagesA.value },
+      offBlocks,
+    });
+
+    expect(sliceOffBlocks).toEqual([
+      createFilesBlock({
+        label: "CD-14#class-syntax",
+        files: ["src/old.ts", "route/[id].ts"],
+      }),
+      everyFileBlock,
     ]);
   });
 
-  it("gives a package only the file records under it, with paths relative to the package, and every clause-wide record", () => {
-    const classSyntax = createClauseAddress("CD-14#class-syntax");
-    assert(classSyntax.outcome === "ok");
+  it("keeps a block's files under a nested package in the enclosing package's slice too", () => {
     const packagesA = createRepoPath("packages/a");
     assert(packagesA.outcome === "ok");
+    const offBlocks = [
+      createFilesBlock({ label: "CD-14#class-syntax", files: ["packages/a/tools/old.ts"] }),
+    ];
 
-    const sliceRecords = createSliceRecords({
+    const expectedOffBlocks = [
+      createFilesBlock({ label: "CD-14#class-syntax", files: ["tools/old.ts"] }),
+    ];
+
+    const sliceOffBlocks = createSliceOffBlocks({
       root: { placement: "package", directory: packagesA.value },
-      records: [
-        createCarveOut({ classSyntax: classSyntax.value, file: "packages/a/src/old.ts" }),
-        createCarveOut({ classSyntax: classSyntax.value, file: "packages/ab/src/old.ts" }),
-        createCarveOut({ classSyntax: classSyntax.value, file: "src/old.ts" }),
-        createCarveOut({ classSyntax: classSyntax.value, file: "packages/a/route/[id].ts" }),
-        createClauseWide({ classSyntax: classSyntax.value }),
-      ],
+      offBlocks,
     });
 
-    expect(sliceRecords).toEqual([
-      createCarveOut({ classSyntax: classSyntax.value, file: "src/old.ts" }),
-      createCarveOut({ classSyntax: classSyntax.value, file: "route/[id].ts" }),
-      createClauseWide({ classSyntax: classSyntax.value }),
-    ]);
+    expect(sliceOffBlocks).toEqual(expectedOffBlocks);
   });
 
-  it("keeps a record under a nested package in the enclosing package's slice too", () => {
-    const classSyntax = createClauseAddress("CD-14#class-syntax");
-    assert(classSyntax.outcome === "ok");
+  it("drops a block left with no files under the package", () => {
     const packagesA = createRepoPath("packages/a");
     assert(packagesA.outcome === "ok");
+    const offBlocks = [
+      createFilesBlock({
+        label: "CD-14#class-syntax",
+        files: ["packages/ab/src/old.ts", "src/old.ts"],
+      }),
+      createFilesBlock({ label: "CD-15#loops", files: ["packages/a/src/loop.ts"] }),
+    ];
 
-    const sliceRecords = createSliceRecords({
+    const expectedOffBlocks = [createFilesBlock({ label: "CD-15#loops", files: ["src/loop.ts"] })];
+
+    const sliceOffBlocks = createSliceOffBlocks({
       root: { placement: "package", directory: packagesA.value },
-      records: [
-        createCarveOut({ classSyntax: classSyntax.value, file: "packages/a/tools/old.ts" }),
-      ],
+      offBlocks,
     });
 
-    expect(sliceRecords).toEqual([
-      createCarveOut({ classSyntax: classSyntax.value, file: "tools/old.ts" }),
-    ]);
+    expect(sliceOffBlocks).toEqual(expectedOffBlocks);
   });
 });
 
@@ -378,10 +372,16 @@ describe("createUnprojectedFolders", () => {
 
 describe("createOrphanedSliceDirectories", () => {
   it("names each tracked slice outside every config root and outside nested repositories", () => {
-    const packagesA = createRepoPath("packages/a");
-    assert(packagesA.outcome === "ok");
+    const paths = everyOk({
+      entries: ["packages/a", "disciplines.eslint.mjs"] as const,
+      resolve: createRepoPath,
+    });
+    assert(paths.outcome === "ok");
+    const [packagesA, projectionFile] = paths.value;
 
     const orphanedSliceDirectories = createOrphanedSliceDirectories({
+      settingsFile: "disciplines.json",
+      projectionFile,
       trackedPaths: tracked([
         "disciplines.eslint.mjs",
         "packages/a/disciplines.eslint.mjs",
@@ -389,7 +389,31 @@ describe("createOrphanedSliceDirectories", () => {
         "fixtures/consumer/disciplines.json",
         "fixtures/consumer/disciplines.eslint.mjs",
       ]),
-      roots: [REPOSITORY, { placement: "package", directory: packagesA.value }],
+      roots: [REPOSITORY, { placement: "package", directory: packagesA }],
+    });
+
+    expect(orphanedSliceDirectories).toEqual(["packages/old"]);
+  });
+});
+
+describe("createOrphanedSliceDirectories with a named settings file", () => {
+  it("leaves out a tracked slice inside a nested repository holding the settings file it is handed", () => {
+    const paths = everyOk({
+      entries: ["disciplines.eslint.mjs"] as const,
+      resolve: createRepoPath,
+    });
+    assert(paths.outcome === "ok");
+    const [projectionFile] = paths.value;
+
+    const orphanedSliceDirectories = createOrphanedSliceDirectories({
+      settingsFile: "hone.config.json",
+      projectionFile,
+      trackedPaths: tracked([
+        "packages/old/disciplines.eslint.mjs",
+        "fixtures/consumer/hone.config.json",
+        "fixtures/consumer/disciplines.eslint.mjs",
+      ]),
+      roots: [REPOSITORY],
     });
 
     expect(orphanedSliceDirectories).toEqual(["packages/old"]);

@@ -1,21 +1,18 @@
 import { assert, describe, expect, it, vi } from "vitest";
 
-import type { ExceptionRecord } from "../../../../../domain/records/discipline-exceptions/exception-record.ts";
-import type { VersionOneWhyChain } from "../../../../../domain/records/discipline-exceptions/version-one-why-chain.ts";
+import type { OffBlock } from "../../../../../application/ports/engine/projection-steps.ts";
 import { createAbsoluteRoot } from "../../../../../domain/repository/absolute-path.ts";
 import type { RepoPath } from "../../../../../domain/repository/repo-path-types.ts";
 import { createRepoPath } from "../../../../../domain/repository/repo-path.ts";
-import type { ClauseAddress } from "../../../../../domain/rule-set/clause-address-types.ts";
-import { createClauseAddress } from "../../../../../domain/rule-set/create-clause-address.ts";
 import { everyOk } from "../../../../../domain/settings/every-ok.ts";
 import { createPathPort } from "../../../../node/path-port.ts";
 import type { ProjectionStates } from "../projection/projection-states.ts";
-import { type ProjectedPiece, projectionText } from "../projection/projection-text.ts";
+import { type ProjectedPiece, createProjectionText } from "../projection/projection-text.ts";
 import type { CurrentProjection, ProjectionFiles } from "../projection/projection.ts";
 import type { ConfigRoot } from "./projection-slices.ts";
 import {
   createNamespaceImports,
-  type ProjectionClause,
+  type ProjectionRule,
   type ProjectionSource,
   type SliceOrigin,
   slicedProjectionWrites,
@@ -32,63 +29,19 @@ const REPO_ROOT = "/repo";
 
 const ROOTS = [REPO_ROOT, INSTALL_ROOT] as const;
 
-const VERSION_ONE_CAUSAL_WHY_CHAIN: VersionOneWhyChain = {
-  whys: [
-    {
-      why: "Why does the audit refuse tracker ids in carve-out names?",
-      because:
-        "The audit's name matcher accepts only lowercase slugs, and tracker ids carry uppercase letters.",
-      evidence: "tools/audit/name-matcher.ts:14",
-    },
-    {
-      why: "Why does the name matcher accept only lowercase slugs?",
-      because:
-        "It was copied from the branch-name validator, which lowercases because git refs fold case on Windows.",
-      evidence: "tools/git/branch-name.ts:8",
-    },
-    {
-      why: "Why was the matcher copied from the branch-name validator?",
-      because:
-        "No shared slug type existed when the audit landed, so each tool wrote its own pattern.",
-      evidence: "PR #212, merged 2026-07-02",
-    },
-    {
-      why: "Why did no shared slug type exist when the audit landed?",
-      because:
-        "The values package that now holds RepoPath was split out two months after the audit.",
-      evidence: "packages/values/package.json:3",
-    },
-    {
-      why: "Why was the values package split out after the audit?",
-      because:
-        "The split waited on the monorepo move, which left older tools on their own patterns.",
-      evidence: "docs/decisions/0007-monorepo.md:21",
-    },
-  ],
-  rootCause:
-    "Older tools still carry patterns written before the monorepo move gave them shared value types.",
-  rootCheck:
-    "`git grep -n slugPattern tools/` today still returns tools/audit/name-matcher.ts:14 and no import from packages/values.",
-  readback:
-    "Older tools still carry pre-monorepo patterns, therefore the audit never adopted the shared slug type, therefore its matcher copied the branch-name validator's lowercase rule, therefore the audit refuses tracker ids in carve-out names.",
-  owner: "capture 01a0b421",
-};
-
-const eslint = "eslint" as const;
-
 const CLASS_MODULE: Extract<ProjectionSource, { readonly kind: "module" }> = {
   kind: "module",
   pieceRoot: "/repo/mechanisms/eslint/CD-14",
   pluginModule: "cd14.eslint-plugin.ts",
 };
 
-const CLASS_CLAUSE = {
+const CLASS_RULE = {
   ruleId: "hone/no-class-authoring",
   options: [],
   pluginNamespace: "hone",
   rule: "no-class-authoring",
   source: CLASS_MODULE,
-} satisfies Omit<ProjectionClause, "address">;
+} satisfies ProjectionRule;
 
 const ORIGIN = {
   path: createPathPort({ flavour: "posix", workingDirectory: () => "/repo" }),
@@ -101,36 +54,25 @@ const WINDOWS_ORIGIN = {
 } satisfies Omit<SliceOrigin, "repoRoot" | "installRoot">;
 
 const REPOSITORY: ConfigRoot = { placement: "repository" };
-const CARVE_OUT_IN_LEGACY = {
-  kind: "file-carve-out",
-  mechanism: eslint,
-  reason: "Inherited class awaiting paydown",
-  whyChain: VERSION_ONE_CAUSAL_WHY_CHAIN,
-} satisfies Omit<Extract<ExceptionRecord, { kind: "file-carve-out" }>, "clause" | "file">;
+const createClassSyntaxOffBlock = (request: { readonly files: readonly RepoPath[] }): OffBlock => ({
+  category: "file-records",
+  label: "CD-14#class-syntax",
+  ruleIds: ["hone/no-class-authoring"],
+  scope: { kind: "files", files: request.files },
+});
 
-const AUTHORISED_IN_ROOT_SOURCE = {
-  kind: "authorised-location",
-  provenance: {
-    kind: "existing-authorisation",
-    source:
-      "fictional unit fixture mechanisms/eslint/runner/sliced-projection.test.ts; not historical authorisation",
-  },
-  mechanism: eslint,
-  reason: "Structural location for the vendor adapter",
-} satisfies Omit<Extract<ExceptionRecord, { kind: "authorised-location" }>, "clause" | "file">;
-
-const createPackagePiece = (request: { readonly classSyntax: ClauseAddress }): ProjectedPiece => ({
+const createPackagePiece = (): ProjectedPiece => ({
   pluginNamespace: "hone",
   pluginImports: ["../../mechanisms/eslint/CD-14/cd14.eslint-plugin.ts"],
   pluginRules: [{ rule: "no-class-authoring", source: 0 }],
-  clauses: [{ address: request.classSyntax, ruleId: "hone/no-class-authoring", options: [] }],
+  rules: [{ ruleId: "hone/no-class-authoring", options: [] }],
 });
 
-const createEmptyPackageSlice = (request: { readonly classSyntax: ClauseAddress }) =>
-  projectionText({
+const createEmptyPackageSlice = () =>
+  createProjectionText({
     namespacePluginSpecifier: "../../node_modules/@hailstails/hone/src/namespace-plugin.ts",
-    selectedPieces: [createPackagePiece({ classSyntax: request.classSyntax })],
-    records: [],
+    selectedPieces: [createPackagePiece()],
+    offBlocks: [],
   });
 
 const createPresentProjection = (text: string): CurrentProjection => ({
@@ -154,16 +96,11 @@ const ADAPTER = "src/adapter.ts";
 
 const LEGACY_FROM_PACKAGE_A = "src/legacy.ts";
 
-const createPackageASlice = (request: {
-  readonly classSyntax: ClauseAddress;
-  readonly legacyFromPackageA: RepoPath;
-}) =>
-  projectionText({
+const createPackageASlice = (request: { readonly legacyFromPackageA: RepoPath }) =>
+  createProjectionText({
     namespacePluginSpecifier: "../../node_modules/@hailstails/hone/src/namespace-plugin.ts",
-    selectedPieces: [createPackagePiece({ classSyntax: request.classSyntax })],
-    records: [
-      { ...CARVE_OUT_IN_LEGACY, clause: request.classSyntax, file: request.legacyFromPackageA },
-    ],
+    selectedPieces: [createPackagePiece()],
+    offBlocks: [createClassSyntaxOffBlock({ files: [request.legacyFromPackageA] })],
   });
 
 const writeAsAsked: ProjectionFiles["writeAt"] = ({ file }) => ({
@@ -182,9 +119,7 @@ const createProjectionFiles = (request: { readonly states: ProjectionStates }) =
 });
 
 describe("sliceTextOf", () => {
-  it("imports the plugin relative to the package folder and keeps only that package's records, re-pathed to it", () => {
-    const classSyntax = createClauseAddress("CD-14#class-syntax");
-    assert(classSyntax.outcome === "ok");
+  it("imports the plugin relative to the package folder and keeps only that package's off block files, re-pathed to it", () => {
     const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
     assert(roots.outcome === "ok");
     const [repoRoot, installRoot] = roots.value;
@@ -197,25 +132,13 @@ describe("sliceTextOf", () => {
     assert(built.outcome === "ok");
     const [packageFolder, legacyInPackageA, adapter, legacyFromPackageA] = built.value;
     const packageA: ConfigRoot = { placement: "package", directory: packageFolder };
-    const carveOutInLegacy = {
-      ...CARVE_OUT_IN_LEGACY,
-      clause: classSyntax.value,
-      file: legacyInPackageA,
-    };
-    const authorisedInRootSource = {
-      ...AUTHORISED_IN_ROOT_SOURCE,
-      clause: classSyntax.value,
-      file: adapter,
-    };
-    const packageASlice = createPackageASlice({
-      classSyntax: classSyntax.value,
-      legacyFromPackageA,
-    });
+    const classSyntaxOffBlock = createClassSyntaxOffBlock({ files: [legacyInPackageA, adapter] });
+    const packageASlice = createPackageASlice({ legacyFromPackageA });
 
     const sliceText = sliceTextOf({
       projectionFile: projectionFile.value,
-      clauses: [{ ...CLASS_CLAUSE, address: classSyntax.value }],
-      records: [carveOutInLegacy, authorisedInRootSource],
+      rules: [CLASS_RULE],
+      offBlocks: [classSyntaxOffBlock],
       origin: { ...ORIGIN, repoRoot, installRoot },
       root: packageA,
     });
@@ -224,16 +147,13 @@ describe("sliceTextOf", () => {
   });
 
   it("imports each module a namespace draws on once, in the order its clauses name them, with the namespace plugin from the install", () => {
-    const classSyntax = createClauseAddress("CD-14#class-syntax");
-    assert(classSyntax.outcome === "ok");
     const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
     assert(roots.outcome === "ok");
     const [repoRoot, installRoot] = roots.value;
     const projectionFile = createRepoPath(REPOSITORY_PROJECTION);
     assert(projectionFile.outcome === "ok");
-    const loopsClause: ProjectionClause = {
-      ...CLASS_CLAUSE,
-      address: classSyntax.value,
+    const loopsClause: ProjectionRule = {
+      ...CLASS_RULE,
       ruleId: "hone/no-for-of",
       rule: "no-for-of",
       source: {
@@ -242,17 +162,16 @@ describe("sliceTextOf", () => {
         pluginModule: "cd15.eslint-plugin.ts",
       },
     };
-    const thisClause: ProjectionClause = {
-      ...CLASS_CLAUSE,
-      address: classSyntax.value,
+    const thisClause: ProjectionRule = {
+      ...CLASS_RULE,
       ruleId: "hone/no-this",
       rule: "no-this",
     };
 
     const slice = sliceTextOf({
       projectionFile: projectionFile.value,
-      clauses: [{ ...CLASS_CLAUSE, address: classSyntax.value }, loopsClause, thisClause],
-      records: [],
+      rules: [CLASS_RULE, loopsClause, thisClause],
+      offBlocks: [],
       origin: { ...ORIGIN, repoRoot, installRoot },
       root: REPOSITORY,
     });
@@ -275,9 +194,7 @@ export default [
     });
   });
 
-  it("gives the repository root every record with root-relative paths and a root-relative import", () => {
-    const classSyntax = createClauseAddress("CD-14#class-syntax");
-    assert(classSyntax.outcome === "ok");
+  it("gives the repository root every off block file with root-relative paths and a root-relative import", () => {
     const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
     assert(roots.outcome === "ok");
     const [repoRoot, installRoot] = roots.value;
@@ -289,43 +206,32 @@ export default [
     });
     assert(built.outcome === "ok");
     const [legacyInPackageA, adapter] = built.value;
-    const carveOutInLegacy = {
-      ...CARVE_OUT_IN_LEGACY,
-      clause: classSyntax.value,
-      file: legacyInPackageA,
-    };
-    const authorisedInRootSource = {
-      ...AUTHORISED_IN_ROOT_SOURCE,
-      clause: classSyntax.value,
-      file: adapter,
-    };
+    const classSyntaxOffBlock = createClassSyntaxOffBlock({ files: [legacyInPackageA, adapter] });
 
     const sliceText = sliceTextOf({
       projectionFile: projectionFile.value,
-      clauses: [{ ...CLASS_CLAUSE, address: classSyntax.value }],
-      records: [carveOutInLegacy, authorisedInRootSource],
+      rules: [CLASS_RULE],
+      offBlocks: [classSyntaxOffBlock],
       origin: { ...ORIGIN, repoRoot, installRoot },
       root: REPOSITORY,
     });
 
     expect(sliceText).toEqual({
       outcome: "ok",
-      value: projectionText({
+      value: createProjectionText({
         namespacePluginSpecifier: "./node_modules/@hailstails/hone/src/namespace-plugin.ts",
         selectedPieces: [
           {
-            ...createPackagePiece({ classSyntax: classSyntax.value }),
+            ...createPackagePiece(),
             pluginImports: ["./mechanisms/eslint/CD-14/cd14.eslint-plugin.ts"],
           },
         ],
-        records: [carveOutInLegacy, authorisedInRootSource],
+        offBlocks: [classSyntaxOffBlock],
       }),
     });
   });
 
   it("is piece-invalid when the piece is on another drive from the package it would be imported into", () => {
-    const classSyntax = createClauseAddress("CD-14#class-syntax");
-    assert(classSyntax.outcome === "ok");
     const roots = everyOk({
       entries: [WINDOWS_REPO_ROOT, WINDOWS_INSTALL_ROOT] as const,
       resolve: createAbsoluteRoot,
@@ -341,14 +247,13 @@ export default [
 
     const sliceText = sliceTextOf({
       projectionFile: projectionFile.value,
-      clauses: [
+      rules: [
         {
-          ...CLASS_CLAUSE,
-          address: classSyntax.value,
+          ...CLASS_RULE,
           source: { ...CLASS_MODULE, pieceRoot: "D:\\pieces\\CD-14" },
         },
       ],
-      records: [],
+      offBlocks: [],
       origin: { ...WINDOWS_ORIGIN, repoRoot: windowsRepoRoot, installRoot: windowsInstallRoot },
       root: packageA,
     });
@@ -367,23 +272,20 @@ export default [
 
 describe("createNamespaceImports", () => {
   it("groups each namespace's sources and imports each from the given folder, a reused source by its package entry", () => {
-    const classSyntax = createClauseAddress("CD-14#class-syntax");
-    assert(classSyntax.outcome === "ok");
     const roots = everyOk({
       entries: ["/repo/packages/a", "/install", REPO_ROOT] as const,
       resolve: createAbsoluteRoot,
     });
     assert(roots.outcome === "ok");
     const [packageFolder, installRoot, repoRoot] = roots.value;
-    const explicitAny: ProjectionClause = {
-      ...CLASS_CLAUSE,
-      address: classSyntax.value,
+    const explicitAny: ProjectionRule = {
+      ...CLASS_RULE,
       ruleId: "hone-cd1/no-explicit-any",
       pluginNamespace: "hone-cd1",
       rule: "no-explicit-any",
       source: { kind: "reused", reuses: "typescript-eslint" },
     };
-    const implicitAnyLet: ProjectionClause = {
+    const implicitAnyLet: ProjectionRule = {
       ...explicitAny,
       ruleId: "hone-cd1/implicit-any-let",
       rule: "implicit-any-let",
@@ -395,7 +297,7 @@ describe("createNamespaceImports", () => {
     };
 
     const namespaces = createNamespaceImports({
-      clauses: [{ ...CLASS_CLAUSE, address: classSyntax.value }, explicitAny, implicitAnyLet],
+      rules: [CLASS_RULE, explicitAny, implicitAnyLet],
       importingDirectory: packageFolder,
       origin: {
         ...ORIGIN,
@@ -431,15 +333,13 @@ describe("createNamespaceImports", () => {
 
 describe("slicedProjectionWrites over the config roots", () => {
   it("asks once for the state of every config root's slice", () => {
-    const classSyntax = createClauseAddress("CD-14#class-syntax");
-    assert(classSyntax.outcome === "ok");
     const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
     assert(roots.outcome === "ok");
     const [repoRoot, installRoot] = roots.value;
     const projectionFile = createRepoPath(REPOSITORY_PROJECTION);
     assert(projectionFile.outcome === "ok");
     const built = everyOk({
-      entries: [OLD_SLICE_FILE, PACKAGE_A_FOLDER] as const,
+      entries: ["packages/old/team.eslint.mjs", PACKAGE_A_FOLDER] as const,
       resolve: createRepoPath,
     });
     assert(built.outcome === "ok");
@@ -450,9 +350,10 @@ describe("slicedProjectionWrites over the config roots", () => {
     });
 
     slicedProjectionWrites({
+      settingsFile: "disciplines.json",
       projectionFile: projectionFile.value,
-      clauses: [{ ...CLASS_CLAUSE, address: classSyntax.value }],
-      records: [],
+      rules: [CLASS_RULE],
+      offBlocks: [],
       origin: { ...ORIGIN, repoRoot, installRoot },
       projectionFiles,
       roots: [REPOSITORY, packageA],
@@ -465,8 +366,6 @@ describe("slicedProjectionWrites over the config roots", () => {
   });
 
   it("writes one slice per config root, the repository root first, each at its own folder", () => {
-    const classSyntax = createClauseAddress("CD-14#class-syntax");
-    assert(classSyntax.outcome === "ok");
     const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
     assert(roots.outcome === "ok");
     const [repoRoot, installRoot] = roots.value;
@@ -488,10 +387,7 @@ describe("slicedProjectionWrites over the config roots", () => {
       legacyInPackage,
       legacyFromPackage,
     ] = built.value;
-    const packageASlice = createPackageASlice({
-      classSyntax: classSyntax.value,
-      legacyFromPackageA: legacyFromPackage,
-    });
+    const packageASlice = createPackageASlice({ legacyFromPackageA: legacyFromPackage });
     const projectionFiles = {
       ...createProjectionFiles({ states: new Map() }),
       writeAt: vi
@@ -501,9 +397,10 @@ describe("slicedProjectionWrites over the config roots", () => {
     };
 
     const writes = slicedProjectionWrites({
+      settingsFile: "disciplines.json",
       projectionFile: repositoryProjection,
-      clauses: [{ ...CLASS_CLAUSE, address: classSyntax.value }],
-      records: [{ ...CARVE_OUT_IN_LEGACY, clause: classSyntax.value, file: legacyInPackage }],
+      rules: [CLASS_RULE],
+      offBlocks: [createClassSyntaxOffBlock({ files: [legacyInPackage] })],
       origin: { ...ORIGIN, repoRoot, installRoot },
       projectionFiles,
       roots: [REPOSITORY, { placement: "package", directory: packageFolder }],
@@ -528,8 +425,6 @@ describe("slicedProjectionWrites over the config roots", () => {
 
 describe("slicedProjectionWrites over tracked slices outside every config root", () => {
   it("removes a tracked slice whose folder is no longer a config root when its bytes are exactly what Hone would write there", () => {
-    const classSyntax = createClauseAddress("CD-14#class-syntax");
-    assert(classSyntax.outcome === "ok");
     const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
     assert(roots.outcome === "ok");
     const [repoRoot, installRoot] = roots.value;
@@ -539,18 +434,14 @@ describe("slicedProjectionWrites over tracked slices outside every config root",
     assert(oldSliceFilePath.outcome === "ok");
     const oldSliceFile = oldSliceFilePath.value;
     const projectionFiles = createProjectionFiles({
-      states: new Map([
-        [
-          oldSliceFile,
-          createPresentProjection(createEmptyPackageSlice({ classSyntax: classSyntax.value })),
-        ],
-      ]),
+      states: new Map([[oldSliceFile, createPresentProjection(createEmptyPackageSlice())]]),
     });
 
     const writes = slicedProjectionWrites({
+      settingsFile: "disciplines.json",
       projectionFile: projectionFile.value,
-      clauses: [{ ...CLASS_CLAUSE, address: classSyntax.value }],
-      records: [],
+      rules: [CLASS_RULE],
+      offBlocks: [],
       origin: { ...ORIGIN, repoRoot, installRoot },
       projectionFiles,
       roots: [REPOSITORY],
@@ -570,8 +461,6 @@ describe("slicedProjectionWrites over tracked slices outside every config root",
   });
 
   it("leaves a tracked slice outside every config root in place when its bytes are not what Hone would write", () => {
-    const classSyntax = createClauseAddress("CD-14#class-syntax");
-    assert(classSyntax.outcome === "ok");
     const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
     assert(roots.outcome === "ok");
     const [repoRoot, installRoot] = roots.value;
@@ -585,9 +474,10 @@ describe("slicedProjectionWrites over tracked slices outside every config root",
     });
 
     const writes = slicedProjectionWrites({
+      settingsFile: "disciplines.json",
       projectionFile: projectionFile.value,
-      clauses: [{ ...CLASS_CLAUSE, address: classSyntax.value }],
-      records: [],
+      rules: [CLASS_RULE],
+      offBlocks: [],
       origin: { ...ORIGIN, repoRoot, installRoot },
       projectionFiles,
       roots: [REPOSITORY],
@@ -609,8 +499,6 @@ describe("slicedProjectionWrites over tracked slices outside every config root",
 
 describe("slicedProjectionWrites when a stale slice cannot be removed", () => {
   it("fails as the projection files fail when a stale slice cannot be removed", () => {
-    const classSyntax = createClauseAddress("CD-14#class-syntax");
-    assert(classSyntax.outcome === "ok");
     const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
     assert(roots.outcome === "ok");
     const [repoRoot, installRoot] = roots.value;
@@ -621,12 +509,7 @@ describe("slicedProjectionWrites when a stale slice cannot be removed", () => {
     const oldSliceFile = oldSliceFilePath.value;
     const projectionFiles = {
       ...createProjectionFiles({
-        states: new Map([
-          [
-            oldSliceFile,
-            createPresentProjection(createEmptyPackageSlice({ classSyntax: classSyntax.value })),
-          ],
-        ]),
+        states: new Map([[oldSliceFile, createPresentProjection(createEmptyPackageSlice())]]),
       }),
       removeAt: vi.fn<ProjectionFiles["removeAt"]>().mockReturnValue({
         outcome: "failed",
@@ -635,9 +518,10 @@ describe("slicedProjectionWrites when a stale slice cannot be removed", () => {
     };
 
     const writes = slicedProjectionWrites({
+      settingsFile: "disciplines.json",
       projectionFile: projectionFile.value,
-      clauses: [{ ...CLASS_CLAUSE, address: classSyntax.value }],
-      records: [],
+      rules: [CLASS_RULE],
+      offBlocks: [],
       origin: { ...ORIGIN, repoRoot, installRoot },
       projectionFiles,
       roots: [REPOSITORY],
@@ -650,8 +534,6 @@ describe("slicedProjectionWrites when a stale slice cannot be removed", () => {
 
 describe("slicedProjectionWrites on Windows paths", () => {
   it("writes a package slice at its repository path, importing the piece by a forward-slash path from the package folder", () => {
-    const classSyntax = createClauseAddress("CD-14#class-syntax");
-    assert(classSyntax.outcome === "ok");
     const roots = everyOk({
       entries: [WINDOWS_REPO_ROOT, WINDOWS_INSTALL_ROOT] as const,
       resolve: createAbsoluteRoot,
@@ -676,15 +558,15 @@ describe("slicedProjectionWrites on Windows paths", () => {
     };
 
     const writes = slicedProjectionWrites({
+      settingsFile: "disciplines.json",
       projectionFile: projectionFile.value,
-      clauses: [
+      rules: [
         {
-          ...CLASS_CLAUSE,
-          address: classSyntax.value,
+          ...CLASS_RULE,
           source: { ...CLASS_MODULE, pieceRoot: "C:\\repo\\mechanisms\\eslint\\CD-14" },
         },
       ],
-      records: [],
+      offBlocks: [],
       origin: { ...WINDOWS_ORIGIN, repoRoot: windowsRepoRoot, installRoot: windowsInstallRoot },
       projectionFiles,
       roots: [packageA],
@@ -700,7 +582,7 @@ describe("slicedProjectionWrites on Windows paths", () => {
         [
           {
             file: "packages/a/team.eslint.mjs",
-            text: createEmptyPackageSlice({ classSyntax: classSyntax.value }),
+            text: createEmptyPackageSlice(),
           },
         ],
       ],

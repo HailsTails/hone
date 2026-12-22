@@ -3,9 +3,9 @@ import type {
   NamedEslintRunRequest,
 } from "../../../../application/ports/engine/engine-run.ts";
 import type {
-  VersionOneProjectionPlatform,
-  VersionOneProjectionPort,
-} from "../../../../application/ports/upgrade/version-one-projection-port.ts";
+  ProjectionSteps,
+  ProjectionStepsPlatform,
+} from "../../../../application/ports/engine/projection-steps.ts";
 import type { Result } from "../../../../domain/result.ts";
 import {
   mapFailureToFailures,
@@ -31,10 +31,7 @@ import {
   createChecksRunnerPorts,
   runNamedConfiguration,
 } from "./checks-runner/checks-runner.ts";
-import {
-  createVersionOneProjectionPort,
-  ESLINT_PROJECTED_KINDS,
-} from "./embedded-runner/create-eslint-runner.ts";
+import { createProjectionSteps } from "./config-roots/projection-steps.ts";
 import type { ReusedRuleSourcesPort } from "./pieces/reused-rule-sources-port.ts";
 import {
   createProjectedNamedChecks,
@@ -50,10 +47,13 @@ export type EslintRunnerModule = {
     readonly projectedKinds: readonly NativeException["kind"][];
   };
   readonly namedConfigurationRun: NamedConfigurationRun;
-  readonly versionOneProjectionOver: (
-    platform: VersionOneProjectionPlatform,
-  ) => VersionOneProjectionPort;
+  readonly projectionSteps: (platform: ProjectionStepsPlatform) => ProjectionSteps;
 };
+
+export const ESLINT_PROJECTED_KINDS: readonly NativeException["kind"][] = [
+  "config-override",
+  "inline-disable",
+];
 
 type ChecksRunnerRequest = Parameters<typeof createRequestChecksRunner>[0];
 
@@ -147,24 +147,6 @@ const runOnToolchain = <Run extends NamedEngineRunRequest, Value>(request: {
       : request.act(request.run),
   );
 
-const createFailedVersionOneProjectionPort = (request: {
-  readonly failure: Result<never, RunnerFailures>;
-}): VersionOneProjectionPort => ({
-  inspect: () => Promise.resolve(request.failure),
-  prepare: () => Promise.resolve(request.failure),
-  mapImportsToVersionTwo: () => Promise.resolve(request.failure),
-});
-
-const bindVersionOneProjection =
-  (projectionFiles: Result<EslintProjectionFiles, RunnerFailure>) =>
-  (platform: VersionOneProjectionPlatform): VersionOneProjectionPort =>
-    projectionFiles.outcome === "failed"
-      ? createFailedVersionOneProjectionPort({ failure: mapFailureToFailures(projectionFiles) })
-      : createVersionOneProjectionPort({
-          ...platform,
-          projectionFile: projectionFiles.value.versionOne,
-        });
-
 export const createEslintRunnerModule = (
   request: EslintRunnerModuleRequest,
 ): EslintRunnerModule => {
@@ -196,6 +178,6 @@ export const createEslintRunnerModule = (
             act: (ready) => runNamedConfiguration({ ...ready, run, names }),
           }),
       }),
-    versionOneProjectionOver: bindVersionOneProjection(request.projectionFiles),
+    projectionSteps: createProjectionSteps,
   };
 };

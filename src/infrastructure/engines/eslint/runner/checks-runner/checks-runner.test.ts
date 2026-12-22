@@ -430,7 +430,8 @@ describe("runNamedConfiguration, run against the projection at the configuration
     assert(projectionFiles.outcome === "ok");
     const { configuration: checksProjection, declaration: checksDeclaration } =
       projectionFiles.value.checks.mjs;
-    const { versionOne: disciplinesProjection } = projectionFiles.value;
+    const disciplinesProjection = createRepoPath("disciplines.eslint.mjs");
+    assert(disciplinesProjection.outcome === "ok");
     const built = {
       kept: "kept.ts",
       folder: "vendor/lib",
@@ -463,7 +464,7 @@ describe("runNamedConfiguration, run against the projection at the configuration
       },
       names: {
         settingsFile: "disciplines.json",
-        configuration: disciplinesProjection,
+        configuration: disciplinesProjection.value,
         packageFiles: [],
         ruleIds: new Map([["authored-class-or-this#class-keyword", "cd14/no-class"]]),
       },
@@ -474,7 +475,7 @@ describe("runNamedConfiguration, run against the projection at the configuration
       ...NOTHING_FOUND,
       projection: "not-included",
       recovery: { kind: "engine-instructions", detail: expect.any(String) },
-      projectionFile: disciplinesProjection,
+      projectionFile: disciplinesProjection.value,
       slices: [],
       unprojectedFolders: [{ folder, selectionFolder: folder }],
     });
@@ -489,13 +490,13 @@ describe("runNamedConfiguration, run against the projection at the configuration
     assert(root.outcome === "ok");
     const kept = root.value;
     const paths = { checksDeclaration, checksProjection };
-    const { versionOne: disciplinesProjection } = projectionFiles.value;
     const projected = {
+      disciplinesProjection: "disciplines.eslint.mjs",
       webSource: "packages/web/src/a.ts",
       webProjection: "packages/web/disciplines.eslint.mjs",
     } as const;
     assert(isEveryValue(projected, isRepoPath));
-    const { webSource, webProjection } = projected;
+    const { disciplinesProjection, webSource, webProjection } = projected;
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const checksRunnerRequest = createQueryRequest({
@@ -535,10 +536,12 @@ describe("runNamedConfiguration, run against the projection at the configuration
     assert(root.outcome === "ok");
     const kept = root.value;
     const paths = { checksDeclaration, checksProjection };
-    const { versionOne: disciplinesProjection } = projectionFiles.value;
-    const projected = createRepoPath("packages/web/disciplines.eslint.mjs");
-    assert(projected.outcome === "ok");
-    const webProjection = projected.value;
+    const projected = {
+      disciplinesProjection: "disciplines.eslint.mjs",
+      webProjection: "packages/web/disciplines.eslint.mjs",
+    } as const;
+    assert(isEveryValue(projected, isRepoPath));
+    const { disciplinesProjection, webProjection } = projected;
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const checksRunnerRequest = createQueryRequest({
@@ -3775,7 +3778,6 @@ const mapTeamPathsToProjectionFiles = (request: {
   readonly checksDeclaration: RepoPath;
   readonly tsConfiguration: RepoPath;
   readonly tsChecks: RepoPath;
-  readonly versionOne: RepoPath;
 }): EslintProjectionFiles => ({
   checks: {
     mjs: {
@@ -3793,7 +3795,6 @@ const mapTeamPathsToProjectionFiles = (request: {
       checksImport: "team.checks.js",
     },
   },
-  versionOne: request.versionOne,
 });
 
 describe("createRequestChecksRunner, over the projection files it is handed", () => {
@@ -3823,7 +3824,6 @@ describe("createRequestChecksRunner, over the projection files it is handed", ()
         checksDeclaration,
         tsConfiguration,
         tsChecks,
-        versionOne: projectionFiles.value.versionOne,
       }),
     });
 
@@ -3877,7 +3877,6 @@ describe("createRequestChecksRunner, over the projection files it is handed", ()
         checksDeclaration,
         tsConfiguration,
         tsChecks,
-        versionOne: projectionFiles.value.versionOne,
       }),
       fileText: fileTextWithPresence(
         new Map([
@@ -3932,7 +3931,6 @@ describe("createRequestChecksRunner, over the projection files it is handed", ()
         checksDeclaration,
         tsConfiguration,
         tsChecks,
-        versionOne: projectionFiles.value.versionOne,
       }),
       currents: new Map<RepoPath, CurrentProjection>([
         [configuration, { presence: "present", text: "" }],

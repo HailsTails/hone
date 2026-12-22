@@ -1,5 +1,6 @@
-import { afterAll, assert, describe, expect, it } from "vitest";
+import { afterAll, assert, describe, expect, it, vi } from "vitest";
 
+import type { ModuleLoaderPort } from "../application/ports/host/module-loader-port.ts";
 import type { ExceptionRecord } from "../domain/records/discipline-exceptions/exception-record.ts";
 import type { AbsolutePath } from "../domain/repository/absolute-path-types.ts";
 import type { RepoPath } from "../domain/repository/repo-path-types.ts";
@@ -9,16 +10,16 @@ import { TOOL_RULE_SET } from "../domain/rule-set/clause-address.ts";
 import { createClauseAddress } from "../domain/rule-set/create-clause-address.ts";
 import type { AnsweredFile } from "../domain/runner/checks-run-report.ts";
 import { everyOk } from "../domain/settings/every-ok.ts";
+import { VERSION_ONE_PROJECTION_FILE_NAME } from "../domain/settings/settings-file.ts";
 import { DEFAULT_TEST_FILES } from "../domain/settings/test-files.ts";
 import { absolutePathSchema } from "../infrastructure/content-files/absolute-path.ts";
-import { createVersionOneProjectionPort } from "../infrastructure/engines/eslint/runner/embedded-runner/create-eslint-runner.ts";
+import { createProjectionSteps } from "../infrastructure/engines/eslint/runner/config-roots/projection-steps.ts";
 import {
   type ProjectedCheck,
   createChecksModuleText,
   createChecksProjectionText,
 } from "../infrastructure/engines/eslint/runner/projection/checks-projection.ts";
 import { createProjectedNamedChecks } from "../infrastructure/engines/eslint/runner/projection/projected-checks.ts";
-import { createEslintProjectionFiles } from "../infrastructure/engines/eslint/runner/projection/projection-kinds.ts";
 import { eslint9ToolchainModules } from "../infrastructure/engines/eslint/runner/toolchain/eslint-9/eslint-9-engine.ts";
 import { resolvedConfigSchema } from "../infrastructure/engines/eslint/runner/toolchain/eslint-config-schema.ts";
 import { defaultEslintToolchainPeers } from "../infrastructure/engines/eslint/runner/toolchain/eslint-toolchain.ts";
@@ -28,6 +29,7 @@ import { createDefaultFileRemovalPort } from "../infrastructure/node/file-system
 import { createDefaultDirectoryPort } from "../infrastructure/node/file-system/file-system-port.ts";
 import { createDefaultFileTextPort } from "../infrastructure/node/file-system/file-text-port.ts";
 import { createDefaultPathPort } from "../infrastructure/node/path-port.ts";
+import { mapProjectionStepsToVersionOnePort } from "../infrastructure/upgrade/eslint-projection/version-one-eslint-projection.ts";
 import { createDiskSelectionRepository } from "./selection-repository.ts";
 import { createCatalogueStages } from "./version-two-stages.ts";
 
@@ -440,11 +442,14 @@ function createVersionOneRecords(request: {
   ];
 }
 function createVersionOneProjection(projectionFile: RepoPath) {
-  return createVersionOneProjectionPort({
+  const versionOneProjectionOf = mapProjectionStepsToVersionOnePort(createProjectionSteps);
+  return versionOneProjectionOf({
     fileText,
     fileRemoval: createDefaultFileRemovalPort({}),
     path,
     moduleExtension: ".ts",
+    installRoot: INSTALL_ROOT,
+    modules: { load: vi.fn<ModuleLoaderPort["load"]>() },
     projectionFile,
   });
 }
@@ -540,9 +545,9 @@ describe.each(ESLINT_LINES)(
         assert(selectionFile.outcome === "ok");
         const selection = readSelection(scratch, selectionFile.value);
         assert(selection.outcome === "ok", "the pair's version 1 selection file loads");
-        const projectionFiles = createEslintProjectionFiles();
-        assert(projectionFiles.outcome === "ok");
-        const port = createVersionOneProjection(projectionFiles.value.versionOne);
+        const projectionFile = createRepoPath(VERSION_ONE_PROJECTION_FILE_NAME);
+        assert(projectionFile.outcome === "ok");
+        const port = createVersionOneProjection(projectionFile.value);
         const projection = await port.prepare({
           repoRoot: scratch,
           installRoot: INSTALL_ROOT,
