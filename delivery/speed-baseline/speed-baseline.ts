@@ -138,6 +138,7 @@ writeSpeedBaselineReport({
   outcome: runSpeedBaseline({
     ports,
     phases: {
+      readSample: (request) => sideTreePorts.settings.read({ ...request, honeRoot }),
       prepare: (request) =>
         writeSpeedSides({
           ...request,

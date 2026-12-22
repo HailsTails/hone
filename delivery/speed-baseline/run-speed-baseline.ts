@@ -1,6 +1,9 @@
 import type { AbsolutePath } from "../../src/domain/repository/absolute-path-types.ts";
+import type { RepoPath } from "../../src/domain/repository/repo-path-types.ts";
+import type { Result } from "../../src/domain/result.ts";
 import type { LaunchCounts } from "./count-oxlint-launches.ts";
 import type { PairsResult } from "./run-speed-pairs.ts";
+import type { SampleEngines, SampleSettingsFailure } from "./sample-settings-port.ts";
 import type {
   SpeedBaselineArgumentsPort,
   SpeedBaselineMode,
@@ -17,6 +20,9 @@ import type { SideSample } from "./write-side-tree.ts";
 import type { CleanUpPhase, SpeedSidesWrite } from "./write-speed-sides.ts";
 
 export type SpeedBaselinePhases = {
+  readonly readSample: (request: {
+    readonly settings: RepoPath;
+  }) => Result<SampleEngines, SampleSettingsFailure>;
   readonly prepare: (request: {
     readonly repo: AbsolutePath;
     readonly mode: SpeedBaselineMode;
@@ -36,6 +42,7 @@ export type SpeedBaselinePhases = {
     readonly trees: Readonly<Record<SpeedSide, string>>;
     readonly baseRevision: string;
     readonly sampleIndex: number;
+    readonly engines: SampleEngines;
   }) => LaunchCounts;
   readonly cleanUp: CleanUpPhase;
 };
@@ -49,6 +56,14 @@ export const runSpeedBaseline = (request: {
   if (read.outcome === "failed") return { kind: "usage-refused", refusal: read.error };
   const { repo, measurement, targetBaseRevision } = read.value;
   const { phases } = request;
+  const engines = phases.readSample({ settings: read.value.sampleSettings });
+  if (engines.outcome === "failed") {
+    return {
+      kind: "unprepared",
+      refusal: { side: "head", failure: engines.error },
+      leftovers: [],
+    };
+  }
   const sides = phases.prepare({
     repo,
     mode: measurement.mode,
@@ -69,6 +84,7 @@ export const runSpeedBaseline = (request: {
     trees,
     baseRevision: targetBaseRevision,
     sampleIndex: request.pairCount,
+    engines: engines.value,
   });
   if (counted.launches.outcome === "failed") {
     const removed = phases.cleanUp({ repo, ...made });

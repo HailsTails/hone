@@ -13,7 +13,7 @@ export type SideSample = {
 };
 
 type SideTreePorts = TargetTreeReadPorts & {
-  readonly settings: SampleSettingsPort;
+  readonly settings: Pick<SampleSettingsPort, "write">;
   readonly honeCommands: HoneCommandPort;
 };
 

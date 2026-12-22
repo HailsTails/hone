@@ -8,7 +8,97 @@ const RESOLVED_HONE = "/work/side/node_modules/hone";
 const TREES = { baseline: "4b825dc6", head: "9c1185a5" };
 
 describe("countOxlintLaunches", () => {
+  it("counts nothing, and writes no sample, when the sample runs no check on oxlint", () => {
+    const roots = everyOk({
+      entries: ["/b", "/b/hone.js", "/h", "/h/hone.js", "/r"] as const,
+      resolve: createAbsoluteRoot,
+    });
+    assert(roots.outcome === "ok");
+    const [baseline, baselineEntry, head, headEntry, repoRoot] = roots.value;
+    const writeSample = vi.fn<LaunchCountStages["writeSample"]>();
+    const countLaunches = vi.fn<LaunchCountStages["countLaunches"]>();
+
+    const counts = countOxlintLaunches({
+      stages: {
+        writeSample,
+        countLaunches,
+        removeSample: vi.fn<LaunchCountStages["removeSample"]>(),
+      },
+      repo: repoRoot,
+      installs: {
+        baseline: { directory: baseline, command: baselineEntry, resolvedHone: RESOLVED_HONE },
+        head: { directory: head, command: headEntry, resolvedHone: RESOLVED_HONE },
+      },
+      trees: TREES,
+      baseRevision: "a4af1c897",
+      sampleIndex: 5,
+      engines: ["walker", "eslint"],
+    });
+
+    expect({
+      counts,
+      written: writeSample.mock.calls,
+      counted: countLaunches.mock.calls,
+    }).toEqual({
+      counts: { launches: { outcome: "ok", value: { counted: "not-applicable" } }, leftovers: [] },
+      written: [],
+      counted: [],
+    });
+  });
+
   it("counts each side's launches in its own sample, then removes it", () => {
+    const roots = everyOk({
+      entries: ["/b", "/b/hone.js", "/h", "/h/hone.js", "/s", "/t", "/r"] as const,
+      resolve: createAbsoluteRoot,
+    });
+    assert(roots.outcome === "ok");
+    const [baseline, baselineEntry, head, headEntry, sample, sampleTemporary, repoRoot] =
+      roots.value;
+    const writeSample = vi.fn<LaunchCountStages["writeSample"]>().mockReturnValue({
+      kind: "written",
+      copy: sample,
+      temporaryFolder: sampleTemporary,
+      setUpMilliseconds: 2_000,
+    });
+    const countLaunches = vi.fn<LaunchCountStages["countLaunches"]>();
+    countLaunches.mockReturnValueOnce({ outcome: "ok", value: 23 });
+    countLaunches.mockReturnValueOnce({ outcome: "ok", value: 21 });
+    const removeSample = vi.fn<LaunchCountStages["removeSample"]>().mockReturnValue([]);
+
+    const counts = countOxlintLaunches({
+      stages: { writeSample, countLaunches, removeSample },
+      repo: repoRoot,
+      installs: {
+        baseline: { directory: baseline, command: baselineEntry, resolvedHone: RESOLVED_HONE },
+        head: { directory: head, command: headEntry, resolvedHone: RESOLVED_HONE },
+      },
+      trees: TREES,
+      baseRevision: "a4af1c897",
+      sampleIndex: 5,
+      engines: ["walker", "oxlint"],
+    });
+
+    expect({
+      counts,
+      counted: countLaunches.mock.calls,
+      removed: removeSample.mock.calls.length,
+    }).toEqual({
+      counts: {
+        launches: {
+          outcome: "ok",
+          value: { counted: "counted", launches: { baseline: 23, head: 21 } },
+        },
+        leftovers: [],
+      },
+      counted: [
+        [{ temporaryFolder: "/t", command: "/b/hone.js", repo: "/s", baseRevision: "a4af1c897" }],
+        [{ temporaryFolder: "/t", command: "/h/hone.js", repo: "/s", baseRevision: "a4af1c897" }],
+      ],
+      removed: 2,
+    });
+  });
+
+  it("writes each side's sample with that side's install and tree", () => {
     const roots = everyOk({
       entries: ["/b", "/b/hone.js", "/h", "/h/hone.js", "/s", "/t", "/r"] as const,
       resolve: createAbsoluteRoot,
@@ -26,45 +116,36 @@ describe("countOxlintLaunches", () => {
       temporaryFolder: sampleTemporary,
       setUpMilliseconds: 2_000,
     });
-    const countLaunches = vi.fn<LaunchCountStages["countLaunches"]>();
-    countLaunches.mockReturnValueOnce({ outcome: "ok", value: 23 });
-    countLaunches.mockReturnValueOnce({ outcome: "ok", value: 21 });
-    const removeSample = vi.fn<LaunchCountStages["removeSample"]>().mockReturnValue([]);
 
-    const counts = countOxlintLaunches({
-      stages: { writeSample, countLaunches, removeSample },
+    countOxlintLaunches({
+      stages: {
+        writeSample,
+        countLaunches: vi
+          .fn<LaunchCountStages["countLaunches"]>()
+          .mockReturnValue({ outcome: "ok", value: 23 }),
+        removeSample: vi.fn<LaunchCountStages["removeSample"]>().mockReturnValue([]),
+      },
       repo: repoRoot,
       installs,
       trees: TREES,
       baseRevision: "a4af1c897",
       sampleIndex: 5,
+      engines: ["walker", "oxlint"],
     });
+    const written = writeSample.mock.calls;
 
-    expect({
-      counts,
-      written: writeSample.mock.calls,
-      counted: countLaunches.mock.calls,
-      removed: removeSample.mock.calls.length,
-    }).toEqual({
-      counts: { launches: { outcome: "ok", value: { baseline: 23, head: 21 } }, leftovers: [] },
-      written: [
-        [
-          {
-            repo: "/r",
-            side: "baseline",
-            sampleIndex: 5,
-            install: installs.baseline,
-            tree: "4b825dc6",
-          },
-        ],
-        [{ repo: "/r", side: "head", sampleIndex: 5, install: installs.head, tree: "9c1185a5" }],
+    expect(written).toEqual([
+      [
+        {
+          repo: "/r",
+          side: "baseline",
+          sampleIndex: 5,
+          install: installs.baseline,
+          tree: "4b825dc6",
+        },
       ],
-      counted: [
-        [{ temporaryFolder: "/t", command: "/b/hone.js", repo: "/s", baseRevision: "a4af1c897" }],
-        [{ temporaryFolder: "/t", command: "/h/hone.js", repo: "/s", baseRevision: "a4af1c897" }],
-      ],
-      removed: 2,
-    });
+      [{ repo: "/r", side: "head", sampleIndex: 5, install: installs.head, tree: "9c1185a5" }],
+    ]);
   });
 
   it("names the side whose count failed, keeps its leftovers, and counts no further", () => {
@@ -104,6 +185,7 @@ describe("countOxlintLaunches", () => {
       trees: TREES,
       baseRevision: "a4af1c897",
       sampleIndex: 5,
+      engines: ["walker", "oxlint"],
     });
 
     expect({ counts, written: writeSample.mock.calls.length }).toEqual({
@@ -148,6 +230,7 @@ describe("countOxlintLaunches", () => {
       trees: TREES,
       baseRevision: "a4af1c897",
       sampleIndex: 5,
+      engines: ["walker", "oxlint"],
     });
 
     expect({
@@ -205,6 +288,7 @@ describe("countOxlintLaunches", () => {
       trees: TREES,
       baseRevision: "a4af1c897",
       sampleIndex: 5,
+      engines: ["walker", "oxlint"],
     });
 
     expect({ counts, removed: removeSample.mock.calls }).toEqual({
@@ -264,6 +348,7 @@ describe("countOxlintLaunches", () => {
       trees: TREES,
       baseRevision: "a4af1c897",
       sampleIndex: 5,
+      engines: ["walker", "oxlint"],
     });
 
     expect(counts).toEqual({

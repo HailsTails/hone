@@ -40,7 +40,7 @@ describe("mapPairsRunToSpeedBaselineOutcome", () => {
       },
       repo: targetRoot,
       setUpMilliseconds: [12_000, 16_000, 13_000],
-      launches: { baseline: 23, head: 21 },
+      launches: { counted: "counted", launches: { baseline: 23, head: 21 } },
       leftovers: [{ kind: "directory-unremoved", directory: indexFile, detail: "EPERM" }],
       createVerdict,
     });
@@ -50,7 +50,7 @@ describe("mapPairsRunToSpeedBaselineOutcome", () => {
         kind: "compared",
         verdict: { outcome: "pass", measures: [] },
         setUp: { medianMilliseconds: 13_000, sampleCount: 3 },
-        launches: { baseline: 23, head: 21 },
+        launches: { counted: "counted", launches: { baseline: 23, head: 21 } },
         leftovers: [{ kind: "directory-unremoved", directory: "/work/index", detail: "EPERM" }],
       },
       judged: [
@@ -90,7 +90,7 @@ describe("mapPairsRunToSpeedBaselineOutcome", () => {
       measurement: { mode: "calibrate" },
       repo: targetRoot,
       setUpMilliseconds: [12_000],
-      launches: { baseline: 23, head: 21 },
+      launches: { counted: "counted", launches: { baseline: 23, head: 21 } },
       leftovers: [],
       createVerdict,
     });
@@ -105,7 +105,7 @@ describe("mapPairsRunToSpeedBaselineOutcome", () => {
           { measure: "warmWall", spreadPercent: 0, widestPairPercent: 0, allowancePercent: 0 },
         ],
         setUp: { medianMilliseconds: 12_000, sampleCount: 1 },
-        launches: { baseline: 23, head: 21 },
+        launches: { counted: "counted", launches: { baseline: 23, head: 21 } },
         leftovers: [],
       },
       judged: [],
@@ -137,7 +137,7 @@ describe("mapPairsRunToSpeedBaselineOutcome", () => {
       },
       repo: targetRoot,
       setUpMilliseconds: [],
-      launches: { baseline: 23, head: 21 },
+      launches: { counted: "counted", launches: { baseline: 23, head: 21 } },
       leftovers: [],
       createVerdict: vi.fn<typeof createSpeedVerdict>(),
     });
