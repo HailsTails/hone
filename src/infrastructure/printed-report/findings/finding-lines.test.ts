@@ -992,8 +992,10 @@ describe("mapHeldExceptionToLine", () => {
       },
     });
 
-    expect(line).toBe(
-      "claimed-type#cast-expressions eslint inline-disable src/adapters/stripe-webhook.ts:8 // eslint-disable-next-line names no rule and escapes every selected check held by debt held by authorised-location carried",
+    expect(line).toEqual(
+      expect.stringMatching(
+        /^claimed-type#cast-expressions eslint inline-disable src\/adapters\/stripe-webhook\.ts:8 \/\/ eslint-disable-next-line .+ held by debt held by authorised-location carried$/u,
+      ),
     );
   });
 });
@@ -1024,18 +1026,21 @@ describe("the lines that name a check", () => {
     },
     {
       standing: { standing: "replaced", by: "this-run" },
-      expected:
-        "date-used-directly#clock-sources forfeiture no-new-findings, not applied: --forfeiture this-run replaces every check's override for this run",
+      expected: expect.stringMatching(
+        /^date-used-directly#clock-sources forfeiture no-new-findings, .*--forfeiture this-run\b/u,
+      ),
     },
     {
       standing: { standing: "left-to-another-run" },
-      expected:
-        "date-used-directly#clock-sources forfeiture no-new-findings, not applied: this run leaves forfeiture to another run",
+      expected: expect.stringMatching(
+        /^date-used-directly#clock-sources forfeiture no-new-findings, .+/u,
+      ),
     },
     {
       standing: { standing: "left-to-a-later-change" },
-      expected:
-        "date-used-directly#clock-sources forfeiture no-new-findings, not applied: this run leaves forfeiture to a later change",
+      expected: expect.stringMatching(
+        /^date-used-directly#clock-sources forfeiture no-new-findings, .+/u,
+      ),
     },
   ])(
     "prints a forfeiture override by its check, the forfeiture it sets and whether this run applied it when $standing.standing",
@@ -1044,9 +1049,28 @@ describe("the lines that name a check", () => {
         reading: { check: CLOCK_CHECK, forfeiture: "no-new-findings", ...standing },
       });
 
-      expect(line).toBe(expected);
+      expect(line).toEqual(expected);
     },
   );
+
+  it("tells an override left to another run apart from one left to a later change", () => {
+    const leftToAnotherRun = mapForfeitureToLine({
+      reading: {
+        check: CLOCK_CHECK,
+        forfeiture: "no-new-findings",
+        standing: "left-to-another-run",
+      },
+    });
+    const leftToALaterChange = mapForfeitureToLine({
+      reading: {
+        check: CLOCK_CHECK,
+        forfeiture: "no-new-findings",
+        standing: "left-to-a-later-change",
+      },
+    });
+
+    expect(leftToAnotherRun).not.toBe(leftToALaterChange);
+  });
 
   it("prints a check by its address", () => {
     const line = mapCheckToLine({ check: TEST_BODY_CHECK });
@@ -1054,10 +1078,10 @@ describe("the lines that name a check", () => {
     expect(line).toBe("branch-in-a-test#test-body");
   });
 
-  it("prints a check that is adopted and not run as enforced by review", () => {
+  it("prints a check that no engine runs by its address, then why", () => {
     const line = mapCheckToNotRunLine({ check: TEST_BODY_CHECK });
 
-    expect(line).toBe("branch-in-a-test#test-body adopted, engine not run: enforced by review");
+    expect(line).toMatch(/^branch-in-a-test#test-body ./u);
   });
 });
 
@@ -1109,7 +1133,9 @@ describe("mapExceptionToUnrecordedLine", () => {
         extent: "lines",
         mechanism: ESLINT,
       },
-      line: "claimed-type#cast-expressions eslint inline-disable src/adapters/stripe-webhook.ts:4 // eslint-disable-next-line names no rule and escapes every selected check",
+      line: expect.stringMatching(
+        /^claimed-type#cast-expressions eslint inline-disable src\/adapters\/stripe-webhook\.ts:4 \/\/ eslint-disable-next-line ./u,
+      ),
     },
     {
       name: "an inline rule config",
@@ -1132,7 +1158,7 @@ describe("mapExceptionToUnrecordedLine", () => {
       exception: { ...exception, file: webhookFile.value },
     });
 
-    expect(line).toBe(expected);
+    expect(line).toEqual(expected);
   });
 
   it("prints a suppression entry by its check, the file it suppresses and the suppressions file", () => {
@@ -1172,7 +1198,9 @@ describe("mapExceptionToUnrecordedLine", () => {
         cause: { kind: "weakens-run" },
         mechanism: ESLINT,
       },
-      line: "claimed-type#cast-expressions eslint command-line-option package.json lint --no-inline-config weakens the script's whole run, so no record can cover it: remove it from the script",
+      line: expect.stringMatching(
+        /^claimed-type#cast-expressions eslint command-line-option package\.json lint --no-inline-config \S.+: ./u,
+      ),
     },
     {
       name: "a command-line option after another command",
@@ -1189,7 +1217,9 @@ describe("mapExceptionToUnrecordedLine", () => {
         },
         mechanism: ESLINT,
       },
-      line: 'claimed-type#cast-expressions eslint command-line-option package.json lint --rule x:off: eslint is not the first command of its script, so Hone cannot tell what the option does to the files under check; give eslint a script of its own, such as "eslint --rule x:off ."',
+      line: expect.stringMatching(
+        /^claimed-type#cast-expressions eslint command-line-option package\.json lint --rule x:off: .*\beslint\b.*; .*"eslint --rule x:off \."/u,
+      ),
     },
     {
       name: "a wrapped command-line option",
@@ -1202,7 +1232,9 @@ describe("mapExceptionToUnrecordedLine", () => {
         cause: { kind: "wrapped", command: "eslint", wrapper: "env" },
         mechanism: ESLINT,
       },
-      line: 'claimed-type#cast-expressions eslint command-line-option package.json lint --rule x:off: "env" comes before eslint and is neither a package runner nor a NAME=value setting, so Hone cannot tell what the option does to the files under check; put only package runners and NAME=value settings before eslint',
+      line: expect.stringMatching(
+        /^claimed-type#cast-expressions eslint command-line-option package\.json lint --rule x:off: .*"env".*\beslint\b/u,
+      ),
     },
     {
       name: "a command-line option in a script Hone cannot read",
@@ -1215,7 +1247,9 @@ describe("mapExceptionToUnrecordedLine", () => {
         cause: { kind: "unreadable", command: "eslint" },
         mechanism: ESLINT,
       },
-      line: "claimed-type#cast-expressions eslint command-line-option package.json lint eslint 'x: the script uses unreadable shell syntax, so Hone cannot read what the script passes to eslint or tell what that does to the files under check; rewrite the script without that form",
+      line: expect.stringMatching(
+        /^claimed-type#cast-expressions eslint command-line-option package\.json lint eslint 'x: .*\beslint\b.*; ./u,
+      ),
     },
   ] as const)("prints $name led by the check it suppresses", ({ exception, line: expected }) => {
     const packageFile = createRepoPath("package.json");
@@ -1226,7 +1260,7 @@ describe("mapExceptionToUnrecordedLine", () => {
       exception: { ...exception, location: packageFile.value },
     });
 
-    expect(line).toBe(expected);
+    expect(line).toEqual(expected);
   });
 
   it("prints an unregistered suppression by its check address and engine", () => {

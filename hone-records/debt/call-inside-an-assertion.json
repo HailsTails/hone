@@ -278,11 +278,6 @@
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/infrastructure/printed-report/records/script-option-advice.test.ts",
-      "findings": 1
-    },
-    {
-      "answers": "call-inside-an-assertion#test-body",
       "file": "src/infrastructure/upgrade/team-layout/version-two-names.test.ts",
       "findings": 9
     },

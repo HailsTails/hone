@@ -1,56 +1,13 @@
 import { DOC_PAGES, mapDocPageToText } from "../../../domain/report/doc-page.ts";
-import { TOOL_IDENTITY } from "../../../domain/rule-set/tool-identity.ts";
 import type {
   FoundPeer,
   RunnerFailure,
   UnavailablePeer,
   UnavailablePeers,
 } from "../../../domain/runner/runner-failure.ts";
-import { versionSupport } from "../../engines/protocol/toolchain/toolchain-requirement.ts";
-import { TYPESCRIPT_7_LINE } from "../../engines/protocol/toolchain/typescript-peer-requirement.ts";
 import { counted } from "../printed-text.ts";
-
-const SUPPORTED_VERSION_REPAIR =
-  "add a supported version to the devDependencies of the repository root";
-
-const EACH_SUPPORTED_VERSION_REPAIR =
-  "add a supported version of each to the devDependencies of the repository root";
-
-const REINSTALL_REPAIR =
-  "reinstall the repository's dependencies with its package manager, so the installed copy is whole";
-
-const TYPESCRIPT_7_REPAIR = `TypeScript 7 runs beside Hone with TypeScript 6 installed as typescript and TypeScript 7 as @typescript/native, as ${mapDocPageToText({ page: DOC_PAGES.typeScriptSeven })} shows`;
-
-const unavailablePeerRepair = (request: { readonly peer: UnavailablePeer }): string =>
-  request.peer.peer === "required" && request.peer.found.state === "not-installed"
-    ? `${request.peer.packageName} is a required peer of ${TOOL_IDENTITY.packageName}, so this install is incomplete; ${SUPPORTED_VERSION_REPAIR} and reinstall`
-    : SUPPORTED_VERSION_REPAIR;
-
-const mapMissingOrMisversionedPeersToRepairs = (request: {
-  readonly peers: readonly UnavailablePeer[];
-}): readonly string[] => {
-  const [first, ...rest] = request.peers;
-  if (first === undefined) return [];
-  return [
-    rest.length === 0 ? unavailablePeerRepair({ peer: first }) : EACH_SUPPORTED_VERSION_REPAIR,
-  ];
-};
-
-const mapPeersToRepair = (request: { readonly peers: UnavailablePeers }): string => {
-  const typescript7 = request.peers.find(
-    ({ packageName, found }) =>
-      packageName === TYPESCRIPT_7_LINE.packageName &&
-      found.state === "installed" &&
-      versionSupport({ requirement: TYPESCRIPT_7_LINE, version: found.version }) === "supported",
-  );
-  if (typescript7 !== undefined) return TYPESCRIPT_7_REPAIR;
-  const unloadable = request.peers.filter(({ found }) => found.state === "unloadable");
-  const missingOrMisversioned = request.peers.filter(({ found }) => found.state !== "unloadable");
-  return [
-    ...mapMissingOrMisversionedPeersToRepairs({ peers: missingOrMisversioned }),
-    ...(unloadable.length === 0 ? [] : [REINSTALL_REPAIR]),
-  ].join("; ");
-};
+import { mapToolchainRepairToText } from "./toolchain-repair-text.ts";
+import { mapPeersToRepairs } from "./toolchain-repair.ts";
 
 const mapFoundPeerToText = (request: { readonly found: FoundPeer }): string => {
   const { found } = request;
@@ -66,6 +23,11 @@ const mapFoundPeerToText = (request: { readonly found: FoundPeer }): string => {
 
 const unavailablePeerText = (request: { readonly peer: UnavailablePeer }): string =>
   `${request.peer.packageName} found ${mapFoundPeerToText({ found: request.peer.found })}, supported ${request.peer.supported}`;
+
+const mapPeersToRepairsText = (request: { readonly peers: UnavailablePeers }): string =>
+  mapPeersToRepairs(request)
+    .map((repair) => mapToolchainRepairToText({ repair }))
+    .join("; ");
 
 export const mapRunnerFailureToFields = (request: {
   readonly failure: RunnerFailure;
@@ -89,7 +51,7 @@ export const mapRunnerFailureToFields = (request: {
     case "toolchain-unavailable":
       return [
         failure.kind,
-        `${failure.peers.map((peer) => unavailablePeerText({ peer })).join("; ")}: ${mapPeersToRepair({ peers: failure.peers })}`,
+        `${failure.peers.map((peer) => unavailablePeerText({ peer })).join("; ")}: ${mapPeersToRepairsText({ peers: failure.peers })}`,
       ];
     case "toolchain-shadowed":
       return [
