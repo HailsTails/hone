@@ -91,9 +91,13 @@ export const createRunnerModuleAt =
       );
       return {
         outcome: "failed",
-        error: createGatheredFailures({
-          failures: [failure, ...failures, ...listFailures(await Promise.all(alongside))],
-        }),
+        error: {
+          kind: "runner-failed",
+          mechanism: location.mechanism,
+          failures: createGatheredFailures({
+            failures: [failure, ...failures, ...listFailures(await Promise.all(alongside))],
+          }),
+        },
       };
     }
     return location.modules.load({

@@ -2,6 +2,7 @@ import type { RunLoadFailure } from "../../../domain/report/run-load-failure.ts"
 import { onOneLine } from "../printed-text.ts";
 import { mapBaseRefusalToFields } from "./base-refusal-fields.ts";
 import { mapEngineFailureToFields } from "./engine-failure-fields.ts";
+import { mapDetailToLoadFailureLine } from "./load-failure-text.ts";
 import { mapHoneRecordsFailureToFields } from "./records-failure-fields.ts";
 import { mapSettingsRefusalToFields } from "./settings-refusal-fields.ts";
 import { mapSharedLoadFailureToFields } from "./shared-load-failure-fields.ts";
@@ -16,8 +17,6 @@ type ContextFields = {
     readonly upgradeCommand: string | undefined;
   }) => readonly string[];
 };
-
-const LOAD_FAILURE_LEAD = "load failure:";
 
 const CONTEXT_FIELDS: ContextFields = {
   records: ({ failure }) => mapHoneRecordsFailureToFields({ failure: failure.failure }),
@@ -55,10 +54,11 @@ const mapEachFailureToLine = (request: {
   readonly failure: RunLoadFailure;
   readonly upgradeCommand: string | undefined;
 }): string =>
-  [
-    LOAD_FAILURE_LEAD,
-    ...mapRunLoadFailureToFields(request).map((text) => onOneLine({ text })),
-  ].join(" ");
+  mapDetailToLoadFailureLine({
+    detail: mapRunLoadFailureToFields(request)
+      .map((text) => onOneLine({ text }))
+      .join(" "),
+  });
 
 export const runLoadFailureLines = (request: {
   readonly failure: RunLoadFailure;

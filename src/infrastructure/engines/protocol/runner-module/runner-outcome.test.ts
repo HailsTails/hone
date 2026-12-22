@@ -92,7 +92,7 @@ describe("loadRunnerModule", () => {
     });
   });
 
-  it("gives a runner whose peer is unavailable as a failed runner of the location's mechanism", async () => {
+  it("gives a runner whose peer is unavailable as the failed runner its loader names", async () => {
     const installRoot = createAbsoluteRoot("/install");
     assert(installRoot.outcome === "ok");
     const unavailable: RunnerFailure = {
@@ -108,7 +108,7 @@ describe("loadRunnerModule", () => {
     };
     const runnerModuleOf = vi.fn<RunnerModuleOf>().mockResolvedValue({
       outcome: "failed",
-      error: [unavailable],
+      error: { kind: "runner-failed", mechanism: "eslint", failures: [unavailable] },
     });
 
     const loaded = await loadRunnerModule({

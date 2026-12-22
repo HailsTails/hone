@@ -22,9 +22,7 @@ import type {
 import type { UpgradeFailure } from "../../../application/ports/upgrade/upgrade-stop.ts";
 import type { TeamDefinitionKind } from "../../../application/ports/upgrade/version-one-team-layout.ts";
 import { mapCheckNamesToAddressText } from "../../../domain/language-layer/check-address-text.ts";
-import type { SymptomUnheld } from "../../../domain/language-layer/rule-content.ts";
 import type { InvalidRecord } from "../../../domain/records/discipline-exceptions/exception-record.ts";
-import type { LoadFailure } from "../../../domain/report/load-failure.ts";
 import type { AbsolutePath } from "../../../domain/repository/absolute-path-types.ts";
 import type { RepoPath } from "../../../domain/repository/repo-path-types.ts";
 import type { ClauseAddress } from "../../../domain/rule-set/clause-address-types.ts";
@@ -32,7 +30,7 @@ import { clauseAddressText } from "../../../domain/rule-set/clause-address.ts";
 import type { MisnamedRuleId } from "../../../domain/runner/checks-run-report.ts";
 import { SETTINGS_FILE_NAME } from "../../../domain/settings/settings-file.ts";
 import { runLoadFailureLines } from "../load-failures/load-failure-lines.ts";
-import { mapLoadFailureToDetails } from "../load-failures/load-failure-text.ts";
+import { mapLoadFailureToLines } from "../load-failures/load-failure-text.ts";
 import { replacementText } from "../misnamed-lines.ts";
 import { unmeasuredLine } from "../run-state-lines.ts";
 import {
@@ -131,11 +129,6 @@ const mapConfigRefusalToLine = (request: { readonly refusal: ConfigImportRefusal
       return `${refusal.file} names a version 1 projection outside the imports the upgrade rewrites, or imports one version 1 did not write. Remove the other mention or import, then run the upgrade again.`;
   }
 };
-
-const mapLoadFailureToLines = (request: {
-  readonly failure: LoadFailure | SymptomUnheld;
-}): readonly string[] =>
-  mapLoadFailureToDetails(request).map((detail) => `load failure: ${detail}`);
 
 const mapPairingRefusalToLine = (request: { readonly refusal: PairingRefusal }): string => {
   const { refusal } = request;

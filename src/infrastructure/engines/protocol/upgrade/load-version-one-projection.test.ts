@@ -174,19 +174,23 @@ describe("versionOneProjectionPortOver", () => {
     const [installRoot, repoRoot] = roots.value;
     const runnerModuleOf = vi.fn<RunnerModuleOf>().mockResolvedValue({
       outcome: "failed",
-      error: [
-        {
-          kind: "toolchain-unavailable",
-          peers: [
-            {
-              packageName: "eslint",
-              peer: "optional",
-              supported: "^10.15.0",
-              found: { state: "not-installed" },
-            },
-          ],
-        },
-      ],
+      error: {
+        kind: "runner-failed",
+        mechanism: "eslint",
+        failures: [
+          {
+            kind: "toolchain-unavailable",
+            peers: [
+              {
+                packageName: "eslint",
+                peer: "optional",
+                supported: "^10.15.0",
+                found: { state: "not-installed" },
+              },
+            ],
+          },
+        ],
+      },
     });
     const projectionOf = versionOneProjectionPortOver({ runnerModuleOf });
     const adapter = projectionOf({

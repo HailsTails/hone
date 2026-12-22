@@ -2,7 +2,7 @@ import { assert, describe, expect, it } from "vitest";
 
 import { createRepoPath } from "../../../domain/repository/repo-path.ts";
 import { createRuleSetName } from "../../../domain/rule-set/create-rule-set-name.ts";
-import { loadFailureDetail, loadFailureText } from "./load-failure-text.ts";
+import { loadFailureDetail, loadFailureText, mapLoadFailureToLines } from "./load-failure-text.ts";
 
 const WALKER = "walker" as const;
 
@@ -301,7 +301,7 @@ describe("loadFailureDetail", () => {
     );
   });
 
-  it("names the symptom no catalogue holds", () => {
+  it("names the symptom no catalogue holds after its kind", () => {
     const acme = createRuleSetName("acme");
     assert(acme.outcome === "ok");
 
@@ -312,6 +312,26 @@ describe("loadFailureDetail", () => {
       },
     });
 
-    expect(failureDetail).toMatch(/^acme\/console-output: /u);
+    expect(failureDetail).toMatch(/^symptom-unheld acme\/console-output: /u);
+  });
+});
+
+describe("mapLoadFailureToLines", () => {
+  it("leads each detail with the load failure prefix, one line apiece", () => {
+    const lines = mapLoadFailureToLines({
+      failure: {
+        kind: "runner-failed",
+        mechanism: "eslint",
+        failures: [
+          { kind: "tool-failed", detail: "first" },
+          { kind: "tool-failed", detail: "second" },
+        ],
+      },
+    });
+
+    expect(lines).toEqual([
+      "load failure: runner-failed eslint tool-failed first",
+      "load failure: runner-failed eslint tool-failed second",
+    ]);
   });
 });

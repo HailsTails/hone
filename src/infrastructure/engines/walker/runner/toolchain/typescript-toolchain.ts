@@ -1,6 +1,7 @@
 import { z } from "zod";
 
 import type { ModuleLoaderPort } from "../../../../../application/ports/host/module-loader-port.ts";
+import { mapFailureToFailures } from "../../../../../domain/runner/runner-failure.ts";
 import type { InstallForm } from "../../../../node/modules/install-layout.ts";
 import { createDefaultModuleLoaderPort } from "../../../../node/modules/module-loader-port.ts";
 import {
@@ -118,6 +119,6 @@ export const loadParsePort = (request: {
     versionOf: (loaded) => loaded.default.version,
   }).then((loaded) =>
     loaded.outcome === "failed"
-      ? { outcome: "failed", error: [loaded.error] }
+      ? mapFailureToFailures(loaded)
       : { outcome: "ok", value: createParsePort({ syntaxApi: loaded.value.default }) },
   );

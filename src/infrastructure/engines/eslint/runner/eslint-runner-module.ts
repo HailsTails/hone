@@ -71,7 +71,7 @@ type LoadedRunner = {
 
 const loadRunner = (request: EslintRunnerModuleRequest): ToolchainLoad<LoadedRunner> => {
   if (request.projectionFiles.outcome === "failed") {
-    return Promise.resolve({ outcome: "failed", error: [request.projectionFiles.error] });
+    return Promise.resolve(mapFailureToFailures(request.projectionFiles));
   }
   const { value: projectionFiles } = request.projectionFiles;
   return request.toolchain.then((loaded) =>

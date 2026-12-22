@@ -105,12 +105,16 @@ describe("createRunnerModuleAt", () => {
     expect({ loaded, loads: load.mock.calls }).toEqual({
       loaded: {
         outcome: "failed",
-        error: [
-          {
-            kind: "toolchain-unavailable",
-            peers: [ESLINT_NOT_INSTALLED],
-          },
-        ],
+        error: {
+          kind: "runner-failed",
+          mechanism: "eslint",
+          failures: [
+            {
+              kind: "toolchain-unavailable",
+              peers: [ESLINT_NOT_INSTALLED],
+            },
+          ],
+        },
       },
       loads: [],
     });
@@ -152,26 +156,30 @@ describe("createRunnerModuleAt", () => {
     expect({ loaded, loads: load.mock.calls }).toEqual({
       loaded: {
         outcome: "failed",
-        error: [
-          {
-            kind: "toolchain-unavailable",
-            peers: [
-              ESLINT_NOT_INSTALLED,
-              {
-                packageName: "@typescript-eslint/parser",
-                peer: "optional",
-                supported: "^8.58.0",
-                found: { state: "not-installed" },
-              },
-              {
-                packageName: "@typescript-eslint/eslint-plugin",
-                peer: "optional",
-                supported: "^8.58.0",
-                found: { state: "not-installed" },
-              },
-            ],
-          },
-        ],
+        error: {
+          kind: "runner-failed",
+          mechanism: "eslint",
+          failures: [
+            {
+              kind: "toolchain-unavailable",
+              peers: [
+                ESLINT_NOT_INSTALLED,
+                {
+                  packageName: "@typescript-eslint/parser",
+                  peer: "optional",
+                  supported: "^8.58.0",
+                  found: { state: "not-installed" },
+                },
+                {
+                  packageName: "@typescript-eslint/eslint-plugin",
+                  peer: "optional",
+                  supported: "^8.58.0",
+                  found: { state: "not-installed" },
+                },
+              ],
+            },
+          ],
+        },
       },
       loads: [],
     });
@@ -201,19 +209,23 @@ describe("createRunnerModuleAt", () => {
     expect({ loaded, loads: load.mock.calls }).toEqual({
       loaded: {
         outcome: "failed",
-        error: [
-          {
-            kind: "toolchain-unavailable",
-            peers: [
-              {
-                packageName: "typescript",
-                peer: "required",
-                supported: ">=4.8.4 <7.0.0",
-                found: { state: "installed", version: "7.0.2" },
-              },
-            ],
-          },
-        ],
+        error: {
+          kind: "runner-failed",
+          mechanism: "eslint",
+          failures: [
+            {
+              kind: "toolchain-unavailable",
+              peers: [
+                {
+                  packageName: "typescript",
+                  peer: "required",
+                  supported: ">=4.8.4 <7.0.0",
+                  found: { state: "installed", version: "7.0.2" },
+                },
+              ],
+            },
+          ],
+        },
       },
       loads: [],
     });

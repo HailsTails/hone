@@ -40,9 +40,9 @@ export const loadRunnerModule = async <Module>(request: {
   const { mechanism } = request.location;
   const loaded = await request.runnerModuleOf(request.location);
   if (loaded.outcome === "failed") {
-    return "kind" in loaded.error
-      ? createRunnerInvalid({ mechanism, detail: loaded.error.detail })
-      : createRunnerFailed({ mechanism, failures: loaded.error });
+    return loaded.error.kind === "runner-failed"
+      ? { outcome: "failed", error: loaded.error }
+      : createRunnerInvalid({ mechanism, detail: loaded.error.detail });
   }
   const parsed = request.schema.safeParse(loaded.value);
   return parsed.success

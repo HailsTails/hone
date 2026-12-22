@@ -75,9 +75,9 @@ const loadProjectionMethods = async (request: {
     mechanism: "eslint",
   });
   if (loaded.outcome === "failed") {
-    return "kind" in loaded.error
-      ? mapFailureToFailures(runnerInvalidOutput({ detail: loaded.error.detail }))
-      : { outcome: "failed", error: loaded.error };
+    return loaded.error.kind === "runner-failed"
+      ? { outcome: "failed", error: loaded.error.failures }
+      : mapFailureToFailures(runnerInvalidOutput({ detail: loaded.error.detail }));
   }
   const parsed = projectionModuleSchema.safeParse(loaded.value);
   if (!parsed.success) {
