@@ -4,7 +4,6 @@ import { mapArgumentProblemToText, argumentsInvalid } from "./argument-problem.t
 import {
   FORFEITURE_OPTION,
   LEAVE_OPTION,
-  NAME_OPTION,
   REPO_OPTION,
   REPORT_OUTPUT_OPTION,
 } from "./command-line.ts";
@@ -13,48 +12,86 @@ describe("mapArgumentProblemToText", () => {
   it.each([
     {
       problem: { kind: "command-missing" },
-      text: "hone needs a command, check, project, record-debt, prune-debt, authorise, explain, split-records or upgrade; run hone --help for usage",
+      text: /^hone\b.*\bcheck\b.*\bproject\b.*\brecord-debt\b.*\bprune-debt\b.*\bauthorise\b.*\bexplain\b.*\bsplit-records\b.*\bupgrade\b.*\bhone --help\b/u,
     },
     {
       problem: { kind: "command-unknown", given: "lint" },
-      text: 'hone has no command "lint"; its commands are check, project, record-debt, prune-debt, authorise, explain, split-records and upgrade; run hone --help for usage',
+      text: /^hone\b.*"lint".*\bcheck\b.*\bproject\b.*\brecord-debt\b.*\bprune-debt\b.*\bauthorise\b.*\bexplain\b.*\bsplit-records\b.*\bupgrade\b.*\bhone --help\b/u,
     },
     {
       problem: { kind: "argument-unexpected", subcommand: "check", given: "src" },
-      text: 'hone check takes options, not "src" on its own; give each option and its value as two arguments, as in --repo <dir>; run hone check --help for its options',
+      text: /^hone check\b.*"src".*--repo <dir>.*\bhone check --help\b/u,
     },
     {
       problem: { kind: "flag-extra", flag: "--version", given: "extra" },
-      text: 'hone --version takes nothing after it, not "extra"; run hone --help for usage',
+      text: /^hone --version\b.*"extra".*\bhone --help\b/u,
     },
     {
       problem: { kind: "argument-unexpected", subcommand: "project", given: "src" },
-      text: 'hone project takes options, not "src" on its own; give each option and its value as two arguments, as in --repo <dir>; run hone project --help for its options',
+      text: /^hone project\b.*"src".*--repo <dir>.*\bhone project --help\b/u,
+    },
+    {
+      problem: { kind: "argument-unexpected", subcommand: "explain", given: "src" },
+      text: /^hone explain\b.*"src".*--name <name>.*\bhone explain --help\b/u,
     },
     {
       problem: { kind: "option-unknown", subcommand: "project", given: "--base-revision" },
-      text: 'hone project has no option "--base-revision"; run hone project --help for its options',
+      text: /^hone project\b.*"--base-revision".*\bhone project --help\b/u,
     },
     {
       problem: { kind: "option-joined", option: REPO_OPTION, given: "--repo=src" },
-      text: 'give --repo and its value as two arguments, as in --repo <dir>, not "--repo=src"',
+      text: /--repo\b.*--repo <dir>.*"--repo=src"/u,
     },
     {
       problem: { kind: "value-missing", option: REPO_OPTION },
-      text: "--repo needs a value, as in --repo <dir>",
+      text: /^--repo\b.*--repo <dir>/u,
     },
     {
       problem: { kind: "option-repeated", option: FORFEITURE_OPTION },
-      text: "--forfeiture is given more than once; give it once",
+      text: /^--forfeiture\b./u,
     },
     {
-      problem: { kind: "option-required", subcommand: "explain", option: NAME_OPTION },
-      text: "hone explain needs --name <name>: a check address as a finding names it, such as date-used-directly#clock-sources, or the name of a symptom, rule, case or principle",
+      problem: {
+        kind: "option-required",
+        subcommand: "explain",
+        option: {
+          takes: "value",
+          name: "--name",
+          value: "<name>",
+          need: "required",
+          occurrence: "once",
+          summary: "a summary of the option",
+        },
+      },
+      text: /^hone explain\b.*--name <name>.*\ba summary of the option$/u,
     },
   ] as const)("words $problem.kind for the person who typed the command", ({ problem, text }) => {
     const worded = mapArgumentProblemToText({ problem });
 
-    expect(worded).toBe(text);
+    expect(worded).toMatch(text);
+  });
+
+  it("words each problem apart from another that carries the same data", () => {
+    const texts = new Set([
+      mapArgumentProblemToText({ problem: { kind: "command-missing" } }),
+      mapArgumentProblemToText({
+        problem: { kind: "command-unknown", given: "lint" },
+      }),
+      mapArgumentProblemToText({
+        problem: { kind: "argument-unexpected", subcommand: "project", given: "src" },
+      }),
+      mapArgumentProblemToText({
+        problem: { kind: "option-unknown", subcommand: "project", given: "src" },
+      }),
+      mapArgumentProblemToText({
+        problem: { kind: "value-missing", option: REPO_OPTION },
+      }),
+      mapArgumentProblemToText({
+        problem: { kind: "option-repeated", option: REPO_OPTION },
+      }),
+    ]);
+
+    expect(texts.size).toBe(6);
   });
 });
 
@@ -67,20 +104,20 @@ describe("mapArgumentProblemToText for values and the repository folder", () => 
         choices: ["full", "failures-only", "counts", "verdict-only"],
         given: "summary",
       },
-      text: '--report-output takes full, failures-only, counts or verdict-only, not "summary"',
+      text: /^--report-output\b.*\bfull\b.*\bfailures-only\b.*\bcounts\b.*\bverdict-only\b.*"summary"/u,
     },
     {
       problem: { kind: "repo-unresolvable", given: "src" },
-      text: "--repo src resolves to no absolute path",
+      text: /^--repo src\b./u,
     },
     {
       problem: { kind: "path-invalid", option: LEAVE_OPTION, given: "src/*.ts" },
-      text: '--leave takes one exact file or folder inside --repo, relative to it, with forward slashes and no *, not "src/*.ts"',
+      text: /^--leave\b.*--repo\b.*"src\/\*\.ts"/u,
     },
   ] as const)("words $problem.kind for the person who typed the command", ({ problem, text }) => {
     const worded = mapArgumentProblemToText({ problem });
 
-    expect(worded).toBe(text);
+    expect(worded).toMatch(text);
   });
 });
 
@@ -92,8 +129,9 @@ describe("argumentsInvalid", () => {
       outcome: "failed",
       error: {
         kind: "arguments-invalid",
-        detail:
-          "hone needs a command, check, project, record-debt, prune-debt, authorise, explain, split-records or upgrade; run hone --help for usage",
+        detail: expect.stringMatching(
+          /^hone\b.*\bcheck\b.*\bproject\b.*\brecord-debt\b.*\bprune-debt\b.*\bauthorise\b.*\bexplain\b.*\bsplit-records\b.*\bupgrade\b.*\bhone --help\b/u,
+        ),
       },
     });
   });

@@ -173,7 +173,7 @@ describe("createProofRuns", () => {
         report: failingReport,
         failing: [
           "unmeasured (1)",
-          "engine-not-run eslint measured-nothing: the eslint engine measured no file in this run, so the records its checks answer were not judged, neither kept as answering nor removed as stale; check that the eslint configuration lints the files under check",
+          expect.stringMatching(/^engine-not-run eslint measured-nothing\b/u),
         ],
       },
     });

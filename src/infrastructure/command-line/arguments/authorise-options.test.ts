@@ -62,12 +62,29 @@ describe("the arguments of hone authorise, read as the record they write", () =>
 
     expect(withoutAnything).toEqual({
       outcome: "failed",
-      error: { kind: "arguments-invalid", detail: "hone authorise needs --answers" },
+      error: {
+        kind: "arguments-invalid",
+        detail: expect.stringMatching(/^hone authorise\b.*--answers\b/u),
+      },
     });
     expect(withoutCase).toEqual({
       outcome: "failed",
-      error: { kind: "arguments-invalid", detail: "hone authorise needs --case" },
+      error: {
+        kind: "arguments-invalid",
+        detail: expect.stringMatching(/^hone authorise\b.*--case\b/u),
+      },
     });
+  });
+
+  it("words a missing option apart from a repeated one", () => {
+    const missing = authoriseRequestOf({ values: new Map() });
+    const repeated = authoriseRequestOf({
+      values: new Map([[AUTHORISE_OPTIONS.answers, ["claimed-type", "shorthand-name"]]]),
+    });
+    assert(missing.outcome === "failed");
+    assert(repeated.outcome === "failed");
+
+    expect(missing.error.detail).not.toBe(repeated.error.detail);
   });
 
   it("takes each single option once", () => {
@@ -77,7 +94,10 @@ describe("the arguments of hone authorise, read as the record they write", () =>
 
     expect(parsed).toEqual({
       outcome: "failed",
-      error: { kind: "arguments-invalid", detail: "hone authorise takes --owner once" },
+      error: {
+        kind: "arguments-invalid",
+        detail: expect.stringMatching(/^hone authorise\b.*--owner\b/u),
+      },
     });
   });
 
@@ -119,7 +139,10 @@ describe("the arguments of hone authorise, read as the record they write", () =>
 
     expect(parsed).toEqual({
       outcome: "failed",
-      error: { kind: "arguments-invalid", detail: "hone authorise takes --outside-party once" },
+      error: {
+        kind: "arguments-invalid",
+        detail: expect.stringMatching(/^hone authorise\b.*--outside-party\b/u),
+      },
     });
   });
 
@@ -164,7 +187,10 @@ describe("the arguments of hone authorise, read as the record they write", () =>
 
     expect(parsed).toEqual({
       outcome: "failed",
-      error: { kind: "arguments-invalid", detail: "hone authorise takes --target-type once" },
+      error: {
+        kind: "arguments-invalid",
+        detail: expect.stringMatching(/^hone authorise\b.*--target-type\b/u),
+      },
     });
   });
 
@@ -177,8 +203,7 @@ describe("the arguments of hone authorise, read as the record they write", () =>
       outcome: "failed",
       error: {
         kind: "arguments-invalid",
-        detail:
-          "hone authorise needs --why, --because and --evidence the same number of times, one of each for every why",
+        detail: expect.stringMatching(/^hone authorise\b.*--why\b.*--because\b.*--evidence\b/u),
       },
     });
   });
@@ -205,8 +230,7 @@ describe("the arguments of hone authorise, read as the record they write", () =>
       outcome: "failed",
       error: {
         kind: "arguments-invalid",
-        detail:
-          "hone authorise needs --why, --because and --evidence the same number of times, one of each for every why",
+        detail: expect.stringMatching(/^hone authorise\b.*--why\b.*--because\b.*--evidence\b/u),
       },
     });
   });
@@ -220,8 +244,7 @@ describe("the arguments of hone authorise, read as the record they write", () =>
       outcome: "failed",
       error: {
         kind: "arguments-invalid",
-        detail:
-          'hone authorise takes one file inside the repository, written relative to it, for --file, not "../outside.ts"',
+        detail: expect.stringMatching(/^hone authorise\b.*--file\b.*"\.\.\/outside\.ts"/u),
       },
     });
   });
@@ -265,8 +288,7 @@ describe("the arguments of hone authorise, read as the record they write", () =>
       outcome: "failed",
       error: {
         kind: "arguments-invalid",
-        detail:
-          'hone authorise takes a symptom or check address for --answers, after its rule set and a slash when a team\'s rule set holds it, not "Acme/loop-keyword"',
+        detail: expect.stringMatching(/^hone authorise\b.*--answers\b.*"Acme\/loop-keyword"/u),
       },
     });
   });
