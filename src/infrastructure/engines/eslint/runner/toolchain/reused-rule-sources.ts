@@ -28,7 +28,7 @@ export type ReusedRuleModules = {
 
 type SourceRead = Promise<Result<ReusedRuleSourceState, RunnerFailure>>;
 
-export const REUSED_SOURCE_REQUIREMENTS: Readonly<
+const REUSED_SOURCE_REQUIREMENTS: Readonly<
   Record<ReusedRuleSource, readonly ToolchainRequirement[]>
 > & { readonly "typescript-eslint": readonly [ToolchainRequirement] } = {
   eslint: [],

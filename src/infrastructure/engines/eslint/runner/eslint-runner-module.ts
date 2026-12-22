@@ -1,4 +1,7 @@
-import type { NamedEslintRunRequest } from "../../../../application/ports/engine/engine-run.ts";
+import type {
+  NamedEngineRunRequest,
+  NamedEslintRunRequest,
+} from "../../../../application/ports/engine/engine-run.ts";
 import type {
   VersionOneProjectionPlatform,
   VersionOneProjectionPort,
@@ -96,7 +99,7 @@ const mapLoadedToRequest = (request: {
 
 const mapToolchainFailureToRunFailure = async (request: {
   readonly failure: RunnerFailure;
-  readonly run: NamedEslintRunRequest;
+  readonly run: NamedEngineRunRequest;
   readonly reusedRuleSources: ReusedRuleSourcesPort;
 }): Promise<Result<never, RunnerFailure>> => {
   const projected = createProjectedNamedChecks({
@@ -125,11 +128,11 @@ const mapToolchainFailureToRunFailure = async (request: {
   };
 };
 
-const runOnToolchain = <Value>(request: {
+const runOnToolchain = <Run extends NamedEngineRunRequest, Value>(request: {
   readonly loaded: Promise<Result<LoadedRunner, RunnerFailure>>;
   readonly reusedRuleSources: ReusedRuleSourcesPort;
-  readonly run: NamedEslintRunRequest;
-  readonly act: (run: NamedEslintRunRequest) => Promise<Result<Value, RunnerFailure>>;
+  readonly run: Run;
+  readonly act: (run: Run) => Promise<Result<Value, RunnerFailure>>;
 }): Promise<Result<Value, RunnerFailure>> =>
   request.loaded.then((loaded) =>
     loaded.outcome === "failed"
@@ -180,9 +183,15 @@ export const createEslintRunnerModule = (
       project: (run) => runOnToolchain({ ...request, loaded, run, act: namedChecksRunner.project }),
     },
     namedConfigurationRun: ({ run, names }) =>
-      runOnBuilt({
-        runner: checksRequest,
-        act: (ready) => runNamedConfiguration({ ...ready, run, names }),
+      runOnToolchain({
+        ...request,
+        loaded,
+        run,
+        act: () =>
+          runOnBuilt({
+            runner: checksRequest,
+            act: (ready) => runNamedConfiguration({ ...ready, run, names }),
+          }),
       }),
     versionOneProjectionOver: bindVersionOneProjection(request.projectionFiles),
   };
