@@ -2,7 +2,7 @@ import { mapSelectionToCheckSettings } from "../../../domain/records/upgrade/set
 import type { VersionOneContent } from "../../../domain/records/upgrade/version-one-clauses.ts";
 import { CHANGED_FILES_WITHOUT_BASE } from "../../../domain/repository/changed-files.ts";
 import type { Result } from "../../../domain/result.ts";
-import { TOOL_RULE_SET } from "../../../domain/rule-set/clause-address.ts";
+import { createRuleSetFacts } from "../../../domain/rule-set/rule-set-facts.ts";
 import type { NamedEngineMeasurement, NamedEngineRun } from "../../ports/engine/engine-run.ts";
 import type { LoadFailureDetail } from "../../ports/report/load-failure-detail.ts";
 import type {
@@ -61,7 +61,9 @@ const createSettings = (
       `version one selection could not be bound to checks: ${mapped.error.map(({ kind }) => kind).join(", ")}`,
     );
   }
-  const tool = request.versionOne.catalogues.find(({ ruleSet }) => ruleSet === TOOL_RULE_SET);
+  const tool = request.versionOne.catalogues.find(
+    ({ ruleSet }) => createRuleSetFacts({ ruleSet }).checks === "built-in",
+  );
   if (tool === undefined) {
     return refused("Hone's own catalogue is not among the upgrade's catalogues");
   }

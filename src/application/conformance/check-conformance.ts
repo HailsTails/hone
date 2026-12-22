@@ -5,7 +5,10 @@ import { isRepoPath } from "../../domain/repository/repo-path.ts";
 import type { Result } from "../../domain/result.ts";
 import type { RuleSetIdentity } from "../../domain/rule-set/clause-address-types.ts";
 import { TOOL_RULE_SET } from "../../domain/rule-set/clause-address.ts";
-import { createTeamRuleSet } from "../../domain/rule-set/rule-set-facts.ts";
+import {
+  createTeamRuleSet,
+  RULE_SET_SUFFIX_SEPARATOR,
+} from "../../domain/rule-set/rule-set-facts.ts";
 import { casesByEdition } from "../../domain/runner/edition-runs.ts";
 import type { NamedConformancePort } from "../ports/engine/engine-port.ts";
 import type { RunnerLocation } from "../ports/engine/runner-location.ts";
@@ -52,7 +55,7 @@ const mapTeamRuleSetToPlacedRuleSet = (request: {
   const identity = createTeamRuleSet({ name });
   if (identity === undefined) {
     return createRuleSetInvalid({
-      detail: `${name} is not a team rule set name: use lower-case letters, digits and hyphens, and not ${TOOL_RULE_SET}`,
+      detail: `${name} is not a team rule set name: use lower-case letters, digits and hyphens, and neither ${TOOL_RULE_SET} nor a name starting ${TOOL_RULE_SET}${RULE_SET_SUFFIX_SEPARATOR}`,
     });
   }
   if (!isRepoPath(root)) {
@@ -71,9 +74,9 @@ const mapTeamRuleSetToPlacedRuleSet = (request: {
 const mapRuleSetToPlacedRuleSet = (
   request: ExamplesRequest,
 ): Result<PlacedRuleSet, ConformanceSetupFailure> =>
-  request.ruleSet === TOOL_RULE_SET
-    ? { outcome: "ok", value: { identity: TOOL_RULE_SET, root: request.installRoot } }
-    : mapTeamRuleSetToPlacedRuleSet({ ruleSet: request.ruleSet, path: request.path });
+  typeof request.ruleSet === "object"
+    ? mapTeamRuleSetToPlacedRuleSet({ ruleSet: request.ruleSet, path: request.path })
+    : { outcome: "ok", value: { identity: request.ruleSet, root: request.installRoot } };
 
 const readExamples = (request: ExamplesRequest): Result<ExamplesRead, ConformanceSetupFailure> => {
   if (mapTextToCheckNames({ text: request.check }) === undefined) {

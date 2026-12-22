@@ -494,7 +494,7 @@ describe("createNamedVersionOneEnginePass", () => {
     });
   });
 
-  it("runs a team rule set's checks with their own rule set", async () => {
+  it("runs a team rule set's checks with their own rule set, though its catalogue is listed before Hone's", async () => {
     const loops = createClauseAddress("CD-15#loops");
     assert(loops.outcome === "ok");
     const { input, createTeamCatalogue, catalogueHeld, upgradeCatalogue } = createPassFixtures({
@@ -520,7 +520,7 @@ describe("createNamedVersionOneEnginePass", () => {
       ...input,
       repoRoot,
       installRoot,
-      versionOne: createVersionOneContent({ catalogues: [upgradeCatalogue, teamCatalogue] }),
+      versionOne: createVersionOneContent({ catalogues: [teamCatalogue, upgradeCatalogue] }),
       sources: {
         ...input.sources,
         ruleSetRoot: vi.fn().mockReturnValue({ outcome: "ok", value: installRoot }),
