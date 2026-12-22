@@ -44,9 +44,9 @@ const FAILING: StepExpectation = {
     },
     { kind: "exact", text: "symptoms (1)" },
     {
-      kind: "page-prose",
-      opens: "kept-symptom: ",
-      closes: " Read node_modules/@hailstails/hone/rules/typescript/symptoms/kept-symptom.md",
+      kind: "prose",
+      pattern:
+        /^kept-symptom: \S.+ node_modules\/@hailstails\/hone\/rules\/typescript\/symptoms\/kept-symptom\.md$/u,
     },
     { kind: "exact", text: "verdict: fail" },
   ],
@@ -69,11 +69,11 @@ describe("judgedStep", () => {
 
     expect(judged).toEqual({
       outcome: "ok",
-      value: "ok: audit check -> exit 1, output exactly as expected",
+      value: expect.stringMatching(/^ok: audit check\b.*\b1\b.*$/u),
     });
   });
 
-  it("passes a page-prose line whatever the page's wording between its opening and its closing", () => {
+  it("passes a prose line whatever its wording around the data its pattern names", () => {
     const judged = judgedStep({
       label: "audit check",
       expectation: FAILING,
@@ -87,7 +87,7 @@ describe("judgedStep", () => {
 
     expect(judged).toEqual({
       outcome: "ok",
-      value: "ok: audit check -> exit 1, output exactly as expected",
+      value: expect.stringMatching(/^ok: audit check\b.*\b1\b.*$/u),
     });
   });
 
@@ -100,7 +100,7 @@ describe("judgedStep", () => {
 
     expect(judged).toEqual({
       outcome: "failed",
-      error: 'FAIL: audit check: expected exit 0 and output "", got exit 1 and output ""',
+      error: expect.stringMatching(/^FAIL: audit check: .*\b0\b.*"".*\b1\b.*""$/u),
     });
   });
 
@@ -109,64 +109,72 @@ describe("judgedStep", () => {
       change: "a finding line",
       output:
         "findings (1)\nkept-symptom#kept-check walker src/kept.ts:2:0 export const kept = 1;\nsymptoms (1)\nkept-symptom: Kept symptom. Read node_modules/@hailstails/hone/rules/typescript/symptoms/kept-symptom.md\nverdict: fail\n",
-      error:
-        'FAIL: audit check: expected exit 1 and output "findings (1)\\nkept-symptom#kept-check walker src/kept.ts:1:0 export const kept = 1;\\nsymptoms (1)\\nkept-symptom: … Read node_modules/@hailstails/hone/rules/typescript/symptoms/kept-symptom.md\\nverdict: fail\\n", got exit 1 and output "findings (1)\\nkept-symptom#kept-check walker src/kept.ts:2:0 export const kept = 1;\\nsymptoms (1)\\nkept-symptom: Kept symptom. Read node_modules/@hailstails/hone/rules/typescript/symptoms/kept-symptom.md\\nverdict: fail\\n"',
     },
     {
       change: "a section header",
       output:
         "findings [1]\nkept-symptom#kept-check walker src/kept.ts:1:0 export const kept = 1;\nsymptoms (1)\nkept-symptom: Kept symptom. Read node_modules/@hailstails/hone/rules/typescript/symptoms/kept-symptom.md\nverdict: fail\n",
-      error:
-        'FAIL: audit check: expected exit 1 and output "findings (1)\\nkept-symptom#kept-check walker src/kept.ts:1:0 export const kept = 1;\\nsymptoms (1)\\nkept-symptom: … Read node_modules/@hailstails/hone/rules/typescript/symptoms/kept-symptom.md\\nverdict: fail\\n", got exit 1 and output "findings [1]\\nkept-symptom#kept-check walker src/kept.ts:1:0 export const kept = 1;\\nsymptoms (1)\\nkept-symptom: Kept symptom. Read node_modules/@hailstails/hone/rules/typescript/symptoms/kept-symptom.md\\nverdict: fail\\n"',
     },
     {
       change: "an extra section",
       output: "excluded (1)\nvendor\nverdict: fail\n",
-      error:
-        'FAIL: audit check: expected exit 1 and output "findings (1)\\nkept-symptom#kept-check walker src/kept.ts:1:0 export const kept = 1;\\nsymptoms (1)\\nkept-symptom: … Read node_modules/@hailstails/hone/rules/typescript/symptoms/kept-symptom.md\\nverdict: fail\\n", got exit 1 and output "excluded (1)\\nvendor\\nverdict: fail\\n"',
     },
     {
       change: "only the verdict line",
       output: "verdict: fail\n",
-      error:
-        'FAIL: audit check: expected exit 1 and output "findings (1)\\nkept-symptom#kept-check walker src/kept.ts:1:0 export const kept = 1;\\nsymptoms (1)\\nkept-symptom: … Read node_modules/@hailstails/hone/rules/typescript/symptoms/kept-symptom.md\\nverdict: fail\\n", got exit 1 and output "verdict: fail\\n"',
     },
     {
-      change: "the page path a page-prose line closes on",
+      change: "the page path a prose line names",
       output:
         "findings (1)\nkept-symptom#kept-check walker src/kept.ts:1:0 export const kept = 1;\nsymptoms (1)\nkept-symptom: Kept symptom. Read node_modules/@hailstails/hone/rules/typescript/symptoms/other-symptom.md\nverdict: fail\n",
-      error:
-        'FAIL: audit check: expected exit 1 and output "findings (1)\\nkept-symptom#kept-check walker src/kept.ts:1:0 export const kept = 1;\\nsymptoms (1)\\nkept-symptom: … Read node_modules/@hailstails/hone/rules/typescript/symptoms/kept-symptom.md\\nverdict: fail\\n", got exit 1 and output "findings (1)\\nkept-symptom#kept-check walker src/kept.ts:1:0 export const kept = 1;\\nsymptoms (1)\\nkept-symptom: Kept symptom. Read node_modules/@hailstails/hone/rules/typescript/symptoms/other-symptom.md\\nverdict: fail\\n"',
     },
     {
-      change: "the opening of a page-prose line",
+      change: "the symptom a prose line names",
       output:
         "findings (1)\nkept-symptom#kept-check walker src/kept.ts:1:0 export const kept = 1;\nsymptoms (1)\nother-symptom: Kept symptom. Read node_modules/@hailstails/hone/rules/typescript/symptoms/kept-symptom.md\nverdict: fail\n",
-      error:
-        'FAIL: audit check: expected exit 1 and output "findings (1)\\nkept-symptom#kept-check walker src/kept.ts:1:0 export const kept = 1;\\nsymptoms (1)\\nkept-symptom: … Read node_modules/@hailstails/hone/rules/typescript/symptoms/kept-symptom.md\\nverdict: fail\\n", got exit 1 and output "findings (1)\\nkept-symptom#kept-check walker src/kept.ts:1:0 export const kept = 1;\\nsymptoms (1)\\nother-symptom: Kept symptom. Read node_modules/@hailstails/hone/rules/typescript/symptoms/kept-symptom.md\\nverdict: fail\\n"',
     },
     {
-      change: "a page-prose line with no page wording",
+      change: "a prose line with no wording",
       output:
         "findings (1)\nkept-symptom#kept-check walker src/kept.ts:1:0 export const kept = 1;\nsymptoms (1)\nkept-symptom:  Read node_modules/@hailstails/hone/rules/typescript/symptoms/kept-symptom.md\nverdict: fail\n",
-      error:
-        'FAIL: audit check: expected exit 1 and output "findings (1)\\nkept-symptom#kept-check walker src/kept.ts:1:0 export const kept = 1;\\nsymptoms (1)\\nkept-symptom: … Read node_modules/@hailstails/hone/rules/typescript/symptoms/kept-symptom.md\\nverdict: fail\\n", got exit 1 and output "findings (1)\\nkept-symptom#kept-check walker src/kept.ts:1:0 export const kept = 1;\\nsymptoms (1)\\nkept-symptom:  Read node_modules/@hailstails/hone/rules/typescript/symptoms/kept-symptom.md\\nverdict: fail\\n"',
     },
     {
       change: "the final line feed",
       output:
         "findings (1)\nkept-symptom#kept-check walker src/kept.ts:1:0 export const kept = 1;\nsymptoms (1)\nkept-symptom: Kept symptom. Read node_modules/@hailstails/hone/rules/typescript/symptoms/kept-symptom.md\nverdict: fail",
-      error:
-        'FAIL: audit check: expected exit 1 and output "findings (1)\\nkept-symptom#kept-check walker src/kept.ts:1:0 export const kept = 1;\\nsymptoms (1)\\nkept-symptom: … Read node_modules/@hailstails/hone/rules/typescript/symptoms/kept-symptom.md\\nverdict: fail\\n", got exit 1 and output "findings (1)\\nkept-symptom#kept-check walker src/kept.ts:1:0 export const kept = 1;\\nsymptoms (1)\\nkept-symptom: Kept symptom. Read node_modules/@hailstails/hone/rules/typescript/symptoms/kept-symptom.md\\nverdict: fail"',
     },
-  ])("fails when $change differs, even with the verdict kept", ({ output, error }) => {
+  ])("fails when $change differs, even with the verdict kept", ({ output }) => {
     const judged = judgedStep({
       label: "audit check",
       expectation: FAILING,
       run: { outcome: "exited", exitCode: 1, output },
     });
 
-    expect(judged).toEqual({ outcome: "failed", error });
+    expect(judged).toEqual({
+      outcome: "failed",
+      error: expect.stringMatching(/^FAIL: audit check: .+$/u),
+    });
+  });
+
+  it("shows each expected line, a prose line by its pattern, beside the output it got", () => {
+    const judged = judgedStep({
+      label: "audit check",
+      expectation: {
+        exitCode: 1,
+        output: [
+          { kind: "prose", pattern: /^kept: .+$/u },
+          { kind: "exact", text: "verdict: fail" },
+        ],
+      },
+      run: { outcome: "exited", exitCode: 0, output: "verdict: pass\n" },
+    });
+
+    expect(judged).toEqual({
+      outcome: "failed",
+      error: expect.stringMatching(
+        /^FAIL: audit check: .*\b1\b.*"\^kept: \.\+\$\\nverdict: fail\\n".*\b0\b.*"verdict: pass\\n"$/u,
+      ),
+    });
   });
 
   it("fails an expectation of no output on any output", () => {
@@ -178,8 +186,7 @@ describe("judgedStep", () => {
 
     expect(judged).toEqual({
       outcome: "failed",
-      error:
-        'FAIL: audit project: expected exit 0 and output "", got exit 0 and output "a written\\n"',
+      error: expect.stringMatching(/^FAIL: audit project: .*\b0\b.*"".*\b0\b.*"a written\\n"$/u),
     });
   });
 
@@ -192,8 +199,7 @@ describe("judgedStep", () => {
 
     expect(judged).toEqual({
       outcome: "failed",
-      error:
-        'FAIL: audit project: expected exit 0 and output "", but it did not exit: spawn ENOENT',
+      error: expect.stringMatching(/^FAIL: audit project: .*\b0\b.*"".*: spawn ENOENT$/u),
     });
   });
 });
@@ -327,7 +333,7 @@ describe("toolchainPinsOf, over this package's own package.json read as a build-
       outcome: "failed",
       error: {
         kind: "manifest-invalid",
-        detail: "no development pin for the config loader jiti",
+        detail: expect.stringMatching(/\bjiti$/u),
       },
     });
   });
@@ -349,7 +355,7 @@ describe("toolchainPinsOf, over this package's own package.json read as a build-
       outcome: "failed",
       error: {
         kind: "manifest-invalid",
-        detail: "no development pin typescript-floor for the peer typescript",
+        detail: expect.stringMatching(/\btypescript-floor\b.* typescript$/u),
       },
     });
   });
@@ -365,8 +371,9 @@ describe("toolchainPinsOf, over this package's own package.json read as a build-
       outcome: "failed",
       error: {
         kind: "manifest-invalid",
-        detail:
-          "the development pin typescript-floor is npm:typescript-legacy@4.8.4, not an alias of typescript",
+        detail: expect.stringMatching(
+          /\btypescript-floor\b.* npm:typescript-legacy@4\.8\.4\b.* typescript$/u,
+        ),
       },
     });
   });

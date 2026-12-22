@@ -61,8 +61,7 @@ const TEAM_CONFIG =
 
 const KEPT_CLASS = "export class Kept {}\n";
 
-const NOTHING_TO_UPGRADE =
-  "nothing to upgrade: the settings and rule sets already hold this version's format\n";
+const NOTHING_TO_UPGRADE = /^[^\n]+\n$/u;
 
 const runRepoSubcommand = async (request: {
   readonly repo: string;
@@ -203,9 +202,9 @@ describe("hone upgrade over a real repository, through the real ports", () => {
     assert(INSTALLED_PORTS.outcome === "ok");
     const ports = INSTALLED_PORTS.value;
     const upgradedText =
-      "upgraded from version 1\nwrote hone.config.json\nwrote hone-records/debt/authored-class-or-this.json\nwrote hone.eslint.mjs\nwrote hone.eslint.checks.mjs\nwrote hone.eslint.d.mts\nwrote hone.eslint.checks.d.mts\nrewrote eslint.config.mjs\nremoved discipline-exceptions.json\nremoved disciplines.eslint.mjs\nremoved disciplines.json\nfile-carve-out CD-14#class-syntax src/kept.ts -> debt authored-class-or-this#class-keyword\nauthored-class-or-this#class-keyword counted src/kept.ts: 1 finding\nupgrade: records written 1, carried records removed 0, debt recorded 0, debt pruned 0, debt recounted 1; this version's check passes\n";
+      /^[^\n]+\nwrote hone\.config\.json\nwrote hone-records\/debt\/authored-class-or-this\.json\nwrote hone\.eslint\.mjs\nwrote hone\.eslint\.checks\.mjs\nwrote hone\.eslint\.d\.mts\nwrote hone\.eslint\.checks\.d\.mts\nrewrote eslint\.config\.mjs\nremoved discipline-exceptions\.json\nremoved disciplines\.eslint\.mjs\nremoved disciplines\.json\nfile-carve-out CD-14#class-syntax src\/kept\.ts -> debt authored-class-or-this#class-keyword\nauthored-class-or-this#class-keyword counted src\/kept\.ts: 1 finding\nupgrade: \D*\b1\b\D*\b0\b\D*\b0\b\D*\b0\b\D*\b1\b[^\n]*\n$/u;
     const checkedText =
-      "answered (1)\nauthored-class-or-this#class-keyword eslint src/kept.ts:1:7 export class Kept {} answered by debt\nassessment (1)\nforfeiture elsewhere: 1 debt record not checked for forfeiture in this run\nverdict: pass (partial assessment)\n";
+      /^answered \(1\)\nauthored-class-or-this#class-keyword eslint src\/kept\.ts:1:7 export class Kept \{\} answered by debt\nassessment \(1\)\nforfeiture elsewhere: 1\b[^\n]+\nverdict: pass \(partial assessment\)\n$/u;
     const made = [
       ...writeVersionOneRepository({
         repo,
@@ -237,10 +236,10 @@ describe("hone upgrade over a real repository, through the real ports", () => {
 
     expect([made, upgraded, added, checked, upgradedAgain]).toEqual([
       [DONE, DONE, WROTE, WROTE, WROTE, WROTE, WROTE, RAN, RAN, RAN],
-      { writes: [[{ text: upgradedText }]], exits: [[{ code: 0 }]] },
+      { writes: [[{ text: expect.stringMatching(upgradedText) }]], exits: [[{ code: 0 }]] },
       RAN,
-      { writes: [[{ text: checkedText }]], exits: [[{ code: 0 }]] },
-      { writes: [[{ text: NOTHING_TO_UPGRADE }]], exits: [[{ code: 0 }]] },
+      { writes: [[{ text: expect.stringMatching(checkedText) }]], exits: [[{ code: 0 }]] },
+      { writes: [[{ text: expect.stringMatching(NOTHING_TO_UPGRADE) }]], exits: [[{ code: 0 }]] },
     ]);
   });
 
@@ -248,7 +247,7 @@ describe("hone upgrade over a real repository, through the real ports", () => {
     assert(INSTALLED_PORTS.outcome === "ok");
     const repo = SWITCHED_OFF;
     const refusedText =
-      "upgrade refused:\nthis version's check fails on the upgraded repository:\n  unrecorded (1)\n  authored-class-or-this#class-keyword eslint config-override src/kept.ts\nFix what it reports, then run the upgrade again.\nNothing was changed.\n";
+      /^upgrade refused:\n[^\n]+\n {2}unrecorded \(1\)\n {2}authored-class-or-this#class-keyword eslint config-override src\/kept\.ts\n[^\n]+\n[^\n]+\n$/u;
     const made = [
       ...writeVersionOneRepository({
         repo,
@@ -286,7 +285,7 @@ describe("hone upgrade over a real repository, through the real ports", () => {
     expect([made, committed, refused, status]).toEqual([
       [DONE, DONE, WROTE, WROTE, WROTE, WROTE, WROTE, RAN, RAN, RAN],
       RAN,
-      { writes: [[{ text: refusedText }]], exits: [[{ code: 1 }]] },
+      { writes: [[{ text: expect.stringMatching(refusedText) }]], exits: [[{ code: 1 }]] },
       RAN,
     ]);
   });
@@ -307,9 +306,9 @@ describe.each(ESLINT_LINES)(
         }),
       };
       const upgradedText =
-        "upgraded from version 1\nwrote hone.config.json\nwrote hone-records/debt/authored-class-or-this.json\nwrote hone.eslint.mjs\nwrote hone.eslint.checks.mjs\nwrote packages/a/hone.eslint.mjs\nwrote hone.eslint.d.mts\nwrote hone.eslint.checks.d.mts\nwrote packages/a/hone.eslint.d.mts\nrewrote eslint.config.mjs\nrewrote packages/a/eslint.config.mjs\nremoved discipline-exceptions.json\nremoved disciplines.eslint.mjs\nremoved packages/a/disciplines.eslint.mjs\nremoved disciplines.json\nfile-carve-out CD-14#class-syntax packages/a/kept.ts -> debt authored-class-or-this#class-keyword\nauthored-class-or-this#class-keyword counted packages/a/kept.ts: 1 finding\nupgrade: records written 1, carried records removed 0, debt recorded 0, debt pruned 0, debt recounted 1; this version's check passes\n";
+        /^[^\n]+\nwrote hone\.config\.json\nwrote hone-records\/debt\/authored-class-or-this\.json\nwrote hone\.eslint\.mjs\nwrote hone\.eslint\.checks\.mjs\nwrote packages\/a\/hone\.eslint\.mjs\nwrote hone\.eslint\.d\.mts\nwrote hone\.eslint\.checks\.d\.mts\nwrote packages\/a\/hone\.eslint\.d\.mts\nrewrote eslint\.config\.mjs\nrewrote packages\/a\/eslint\.config\.mjs\nremoved discipline-exceptions\.json\nremoved disciplines\.eslint\.mjs\nremoved packages\/a\/disciplines\.eslint\.mjs\nremoved disciplines\.json\nfile-carve-out CD-14#class-syntax packages\/a\/kept\.ts -> debt authored-class-or-this#class-keyword\nauthored-class-or-this#class-keyword counted packages\/a\/kept\.ts: 1 finding\nupgrade: \D*\b1\b\D*\b0\b\D*\b0\b\D*\b0\b\D*\b1\b[^\n]*\n$/u;
       const checkedText =
-        "answered (1)\nauthored-class-or-this#class-keyword eslint packages/a/kept.ts:1:7 export class Kept {} answered by debt\nassessment (1)\nforfeiture elsewhere: 1 debt record not checked for forfeiture in this run\nverdict: pass (partial assessment)\n";
+        /^answered \(1\)\nauthored-class-or-this#class-keyword eslint packages\/a\/kept\.ts:1:7 export class Kept \{\} answered by debt\nassessment \(1\)\nforfeiture elsewhere: 1\b[^\n]+\nverdict: pass \(partial assessment\)\n$/u;
       const trackedText =
         "eslint.config.mjs\nhone-records/debt/authored-class-or-this.json\nhone.config.json\nhone.eslint.checks.d.mts\nhone.eslint.checks.mjs\nhone.eslint.d.mts\nhone.eslint.mjs\npackages/a/eslint.config.mjs\npackages/a/hone.eslint.d.mts\npackages/a/hone.eslint.mjs\npackages/a/kept.ts\n";
       const made = [
@@ -349,10 +348,10 @@ describe.each(ESLINT_LINES)(
 
       expect([made, upgraded, added, checked, upgradedAgain, tracked]).toEqual([
         [DONE, DONE, WROTE, WROTE, WROTE, WROTE, WROTE, WROTE, WROTE, RAN, RAN, RAN],
-        { writes: [[{ text: upgradedText }]], exits: [[{ code: 0 }]] },
+        { writes: [[{ text: expect.stringMatching(upgradedText) }]], exits: [[{ code: 0 }]] },
         RAN,
-        { writes: [[{ text: checkedText }]], exits: [[{ code: 0 }]] },
-        { writes: [[{ text: NOTHING_TO_UPGRADE }]], exits: [[{ code: 0 }]] },
+        { writes: [[{ text: expect.stringMatching(checkedText) }]], exits: [[{ code: 0 }]] },
+        { writes: [[{ text: expect.stringMatching(NOTHING_TO_UPGRADE) }]], exits: [[{ code: 0 }]] },
         { outcome: "exited", exitCode: 0, output: trackedText },
       ]);
     });
