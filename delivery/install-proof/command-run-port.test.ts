@@ -94,14 +94,14 @@ describe("createCommandRunPort", () => {
     });
   });
 
-  it("reports an execution that failed to finish as not exited, with its detail", () => {
+  it("reports an execution that failed to finish as not exited, carrying the executor's failure", () => {
     const git = vi.fn<ExecutionPort<"captured", "none">["run"]>().mockReturnValue({
       outcome: "failed",
       error: {
         kind: "launch-failed",
         parserText: { kind: "parser-text", parser: "node", text: "spawnSync git ENOENT" },
-        stdout: "",
-        stderr: "",
+        stdout: "partial",
+        stderr: "fatal: no git",
       },
     });
     const unused = vi.fn<ExecutionPort<"captured", "none">["run"]>();
@@ -116,7 +116,18 @@ describe("createCommandRunPort", () => {
 
     const run = commands.run({ command: "git", arguments: ["init", "-q"], directory: "/consumer" });
 
-    expect(run).toEqual({ outcome: "not-exited", detail: "spawnSync git ENOENT" });
+    expect(run).toEqual({
+      outcome: "not-exited",
+      cause: {
+        kind: "run-failed",
+        failure: {
+          kind: "launch-failed",
+          parserText: { kind: "parser-text", parser: "node", text: "spawnSync git ENOENT" },
+          stdout: "partial",
+          stderr: "fatal: no git",
+        },
+      },
+    });
   });
 
   it("reports a directory that is not an absolute path as not exited, without running anything", () => {
@@ -134,7 +145,10 @@ describe("createCommandRunPort", () => {
     const run = commands.run({ command: "node", arguments: ["entry.js"], directory: "consumer" });
 
     expect({ run, node: node.mock.calls }).toEqual({
-      run: { outcome: "not-exited", detail: "consumer is not an absolute path" },
+      run: {
+        outcome: "not-exited",
+        cause: { kind: "directory-not-absolute", directory: "consumer" },
+      },
       node: [],
     });
   });

@@ -7,10 +7,11 @@ import { createPathPort } from "../../src/infrastructure/node/path-port.ts";
 import type { PackFailure } from "../packaging/packing/packing-failure.ts";
 import type { TarballPackerPort } from "../packaging/packing/tarball-packer-port.ts";
 import type { CommandRunPort } from "./command-run-port.ts";
-import type { ProofCase, StepRun } from "./install-proof-plan.ts";
+import type { ProofPass } from "./install-proof-failure.ts";
+import type { ProofCase, StepExpectation, StepRun } from "./install-proof-plan.ts";
 import type { EffectFailure, ListedEntry, ScratchFilesPort } from "./install-proof-ports.ts";
 import type { InstallProofReadsPort } from "./install-proof-reads-port.ts";
-import { type InstallProofRequest, runInstallProof } from "./run-install-proof.ts";
+import { type InstallProofRequest, proveInstall, runInstallProof } from "./run-install-proof.ts";
 
 const ENTRY_URL = "file:///package/delivery/install-proof/install-proof.ts";
 
@@ -172,183 +173,188 @@ const proofRequest = (overrides: Partial<InstallProofRequest>): InstallProofRequ
   ...overrides,
 });
 
-const reportOf = (request: { readonly process: ProcessPort }) => ({
-  writes: vi.mocked(request.process.writeOut).mock.calls,
-  exits: vi.mocked(request.process.exitWith).mock.calls,
+describe("runInstallProof", () => {
+  it("writes a line for each pass and then the pass line, and exits 0", async () => {
+    const proofProcess = processPort();
+
+    await runInstallProof(proofRequest({ process: proofProcess }));
+    const exitWithCalls = vi.mocked(proofProcess.exitWith).mock.calls;
+
+    expect(proofProcess.writeOut).toHaveBeenCalledTimes(7);
+    expect(proofProcess.writeOut).toHaveBeenCalledWith({
+      text: expect.stringMatching(/\bzod 4\.4\.3\b/u),
+    });
+    expect(proofProcess.writeOut).toHaveBeenLastCalledWith({
+      text: expect.stringMatching(/\bpass\b/u),
+    });
+    expect(exitWithCalls).toEqual([[{ code: 0 }]]);
+  });
+
+  it("writes what failed last and exits 1", async () => {
+    const proofProcess = processPort();
+    const commands = commandsReturning({
+      outcome: "exited",
+      exitCode: 254,
+      output: "ERR_PNPM_FETCH_404",
+    });
+
+    await runInstallProof(proofRequest({ process: proofProcess, commands }));
+    const exitWithCalls = vi.mocked(proofProcess.exitWith).mock.calls;
+
+    expect(proofProcess.writeOut).toHaveBeenLastCalledWith({
+      text: expect.stringMatching(/\baudit\b[\s\S]*\b254\b[\s\S]*\bERR_PNPM_FETCH_404\b/u),
+    });
+    expect(exitWithCalls).toEqual([[{ code: 1 }]]);
+  });
 });
 
-describe("runInstallProof, finding where pnpm put the package", () => {
+describe("proveInstall, finding where pnpm put the package", () => {
   it("measures the package's real path from the consumer's own real path, so a temporary root spelled two ways names one place", async () => {
-    const proofProcess = processPort();
+    const reportPass = vi.fn<(pass: ProofPass) => void>();
     const realPathOf = realPathsOf({
       consumer: "/long-scratch/audit",
       installed: "/long-scratch/audit/node_modules/.pnpm/hone/node_modules/@hailstails/hone",
     });
+    const request = proofRequest({ scratch: scratchPort({ realPathOf }) });
 
-    await runInstallProof(
-      proofRequest({ process: proofProcess, scratch: scratchPort({ realPathOf }) }),
-    );
+    await proveInstall({ ...request, reportPass });
+    const realPathOfCalls = vi.mocked(realPathOf).mock.calls;
 
-    const report = reportOf({ process: proofProcess });
-
-    const asked = vi.mocked(realPathOf).mock.calls;
-
-    expect({
-      asked,
-      located: report.writes[1],
-    }).toEqual({
-      asked: [[{ path: CONSUMER }], [{ path: "/scratch/audit/node_modules/@hailstails/hone" }]],
-      located: [
-        {
-          text: expect.stringMatching(
-            /^ok: audit\b.* node_modules\/\.pnpm\/hone\/node_modules\/@hailstails\/hone\n$/u,
-          ),
-        },
-      ],
+    expect(realPathOfCalls).toEqual([
+      [{ path: CONSUMER }],
+      [{ path: "/scratch/audit/node_modules/@hailstails/hone" }],
+    ]);
+    expect(reportPass).toHaveBeenCalledWith({
+      kind: "runs-from",
+      consumer: "audit",
+      location: "node_modules/.pnpm/hone/node_modules/@hailstails/hone",
     });
   });
 
-  it("exits 1 naming both real paths when the package lands outside its consumer, running nothing after it", async () => {
-    const proofProcess = processPort();
+  it("fails naming both real paths when the package lands outside its consumer, running nothing after it", async () => {
+    const reportPass = vi.fn<(pass: ProofPass) => void>();
     const commands = commandsReturning(EXITED_PASSING);
-
-    await runInstallProof(
-      proofRequest({
-        process: proofProcess,
-        commands,
-        scratch: scratchPort({
-          realPathOf: realPathsOf({ consumer: CONSUMER, installed: "/scratch/store/hone" }),
-        }),
-      }),
-    );
-
-    const runs = vi.mocked(commands.run).mock.calls.length;
-
-    const report = reportOf({ process: proofProcess });
-
-    expect({
-      report,
-      runs,
-    }).toEqual({
-      report: {
-        writes: [
-          [{ text: expect.stringMatching(/^ok: audit\b.+\n$/u) }],
-          [
-            {
-              text: expect.stringMatching(
-                /^FAIL: audit\b.* \/scratch\/store\/hone\b.* \/scratch\/audit\n$/u,
-              ),
-            },
-          ],
-        ],
-        exits: [[{ code: 1 }]],
-      },
-      runs: 1,
+    const scratch = scratchPort({
+      realPathOf: realPathsOf({ consumer: CONSUMER, installed: "/scratch/store/hone" }),
     });
+    const request = proofRequest({ commands, scratch });
+
+    const outcome = await proveInstall({ ...request, reportPass });
+
+    expect(outcome).toEqual({
+      outcome: "failed",
+      error: {
+        kind: "step-failed",
+        step: { kind: "run-from-install", consumer: "audit" },
+        fault: { kind: "outside-root", path: "/scratch/store/hone", root: CONSUMER },
+      },
+    });
+    expect(reportPass.mock.calls).toEqual([[{ kind: "ships-no-source", consumer: "audit" }]]);
+    expect(commands.run).toHaveBeenCalledTimes(1);
   });
 });
 
-describe("runInstallProof", () => {
-  it("exits 0 printing that the installed package holds no TypeScript source, each command's ok line, the projection's package import and the pass line", async () => {
-    const proofProcess = processPort();
+describe("proveInstall", () => {
+  it("succeeds reporting that no source ships, where the package runs from, its dependencies, each command and the file read", async () => {
+    const reportPass = vi.fn<(pass: ProofPass) => void>();
+    const request = proofRequest({});
 
-    await runInstallProof(proofRequest({ process: proofProcess }));
+    const outcome = await proveInstall({ ...request, reportPass });
 
-    const report = reportOf({ process: proofProcess });
-
-    expect(report).toEqual({
-      writes: [
-        [{ text: expect.stringMatching(/^ok: audit\b.+\n$/u) }],
-        [
-          {
-            text: expect.stringMatching(
-              /^ok: audit\b.* node_modules\/\.pnpm\/hone\/node_modules\/@hailstails\/hone\n$/u,
-            ),
-          },
-        ],
-        [
-          {
-            text: expect.stringMatching(/^ok: audit\b.*\bzod 4\.4\.3\b.*\n$/u),
-          },
-        ],
-        [{ text: expect.stringMatching(/^ok: audit check\b.*\b0\b.*\n$/u) }],
-        [{ text: expect.stringMatching(/^ok: audit project\b.*\b0\b.*\n$/u) }],
-        [{ text: expect.stringMatching(/^ok: audit disciplines\.eslint\.mjs\b.+\n$/u) }],
-        [{ text: "install proof: pass\n" }],
+    expect(outcome).toEqual({ outcome: "ok", value: null });
+    expect(reportPass.mock.calls).toEqual([
+      [{ kind: "ships-no-source", consumer: "audit" }],
+      [
+        {
+          kind: "runs-from",
+          consumer: "audit",
+          location: "node_modules/.pnpm/hone/node_modules/@hailstails/hone",
+        },
       ],
-      exits: [[{ code: 0 }]],
-    });
+      [
+        {
+          kind: "resolves-dependencies",
+          consumer: "audit",
+          resolved: [{ name: "zod", version: "4.4.3" }],
+        },
+      ],
+      [
+        {
+          kind: "as-expected",
+          step: { kind: "command", consumer: "audit", script: "check" },
+          exitCode: 0,
+        },
+      ],
+      [
+        {
+          kind: "as-expected",
+          step: { kind: "command", consumer: "audit", script: "project" },
+          exitCode: 0,
+        },
+      ],
+      [
+        {
+          kind: "reads-as-expected",
+          step: {
+            kind: "read-consumer-file",
+            consumer: "audit",
+            path: "disciplines.eslint.mjs",
+          },
+        },
+      ],
+    ]);
   });
 
   it("accepts a dependency pnpm installed beside the package at a newer release inside the published range", async () => {
-    const proofProcess = processPort();
+    const reportPass = vi.fn<(pass: ProofPass) => void>();
+    const readInstalledManifest = vi
+      .fn<InstallProofReadsPort["readInstalledManifest"]>()
+      .mockReturnValue({ outcome: "ok", value: '{ "name": "zod", "version": "4.9.1" }' });
+    const request = proofRequest({ reads: readsPort({ readInstalledManifest }) });
 
-    await runInstallProof(
-      proofRequest({
-        process: proofProcess,
-        reads: readsPort({
-          readInstalledManifest: vi
-            .fn<InstallProofReadsPort["readInstalledManifest"]>()
-            .mockReturnValue({ outcome: "ok", value: '{ "name": "zod", "version": "4.9.1" }' }),
-        }),
-      }),
-    );
+    const outcome = await proveInstall({ ...request, reportPass });
 
-    const report = reportOf({ process: proofProcess });
-
-    expect(report).toEqual({
-      writes: [
-        [{ text: expect.stringMatching(/^ok: audit\b.+\n$/u) }],
-        [
-          {
-            text: expect.stringMatching(
-              /^ok: audit\b.* node_modules\/\.pnpm\/hone\/node_modules\/@hailstails\/hone\n$/u,
-            ),
-          },
-        ],
-        [
-          {
-            text: expect.stringMatching(/^ok: audit\b.*\bzod 4\.9\.1\b.*\n$/u),
-          },
-        ],
-        [{ text: expect.stringMatching(/^ok: audit check\b.*\b0\b.*\n$/u) }],
-        [{ text: expect.stringMatching(/^ok: audit project\b.*\b0\b.*\n$/u) }],
-        [{ text: expect.stringMatching(/^ok: audit disciplines\.eslint\.mjs\b.+\n$/u) }],
-        [{ text: "install proof: pass\n" }],
-      ],
-      exits: [[{ code: 0 }]],
+    expect(outcome).toEqual({ outcome: "ok", value: null });
+    expect(reportPass).toHaveBeenCalledWith({
+      kind: "resolves-dependencies",
+      consumer: "audit",
+      resolved: [{ name: "zod", version: "4.9.1" }],
     });
   });
 
-  it("exits 1 naming a dependency pnpm installed beside the package outside the published range, running nothing after the install", async () => {
-    const proofProcess = processPort();
+  it("fails naming a dependency pnpm installed beside the package outside the published range, running nothing after the install", async () => {
+    const reportPass = vi.fn<(pass: ProofPass) => void>();
     const commands = commandsReturning(EXITED_PASSING);
+    const readInstalledManifest = vi
+      .fn<InstallProofReadsPort["readInstalledManifest"]>()
+      .mockReturnValue({ outcome: "ok", value: '{ "name": "zod", "version": "5.0.0" }' });
+    const request = proofRequest({ commands, reads: readsPort({ readInstalledManifest }) });
 
-    await runInstallProof(
-      proofRequest({
-        process: proofProcess,
-        commands,
-        reads: readsPort({
-          readInstalledManifest: vi
-            .fn<InstallProofReadsPort["readInstalledManifest"]>()
-            .mockReturnValue({ outcome: "ok", value: '{ "name": "zod", "version": "5.0.0" }' }),
-        }),
-      }),
-    );
+    const outcome = await proveInstall({ ...request, reportPass });
 
-    expect(proofProcess.writeOut).toHaveBeenLastCalledWith({
-      text: expect.stringMatching(
-        /^FAIL: audit\b.*\bzod\b.*\b5\.0\.0\b.* \/scratch\/audit\/node_modules\/\.pnpm\/hone\/node_modules\/zod\b.* \^4\.4\.3\n$/u,
-      ),
+    expect(outcome).toEqual({
+      outcome: "failed",
+      error: {
+        kind: "step-failed",
+        step: { kind: "resolve-dependencies", consumer: "audit" },
+        fault: {
+          kind: "dependency-outside-range",
+          name: "zod",
+          version: "5.0.0",
+          folder: "/scratch/audit/node_modules/.pnpm/hone/node_modules/zod",
+          range: "^4.4.3",
+        },
+      },
     });
     expect(commands.run).toHaveBeenCalledTimes(1);
   });
 
   it("reads the package's manifest and install settings from its root, the dependency installed beside it, and the consumer file a step reads", async () => {
+    const reportPass = vi.fn<(pass: ProofPass) => void>();
     const reads = readsPort({});
+    const request = proofRequest({ reads });
 
-    await runInstallProof(proofRequest({ reads }));
-
+    await proveInstall({ ...request, reportPass });
     const packageManifest = vi.mocked(reads.readPackageManifest).mock.calls;
     const installSettings = vi.mocked(reads.readInstallSettings).mock.calls;
     const installedManifest = vi.mocked(reads.readInstalledManifest).mock.calls;
@@ -370,31 +376,27 @@ describe("runInstallProof", () => {
   });
 
   it("reads each consumer's installed dependency and consumer file from that consumer's own folder when there is more than one consumer", async () => {
+    const reportPass = vi.fn<(pass: ProofPass) => void>();
     const reads = readsPort({});
-    const proofProcess = processPort();
     const secondConsumer: ProofCase = {
       ...EXPECTING_PASS,
       consumer: "second",
       actions: [{ kind: "read", path: "disciplines.eslint.mjs", text: PROJECTION }],
     };
+    const request = proofRequest({
+      reads,
+      scratch: scratchPort({ realPathOf: realPathsOfTwoConsumers() }),
+      proofCases: [EXPECTING_PASS, secondConsumer],
+    });
 
-    await runInstallProof(
-      proofRequest({
-        process: proofProcess,
-        reads,
-        scratch: scratchPort({ realPathOf: realPathsOfTwoConsumers() }),
-        proofCases: [EXPECTING_PASS, secondConsumer],
-      }),
-    );
-
-    const exits = vi.mocked(proofProcess.exitWith).mock.calls;
+    const outcome = await proveInstall({ ...request, reportPass });
     const packageManifest = vi.mocked(reads.readPackageManifest).mock.calls;
     const installSettings = vi.mocked(reads.readInstallSettings).mock.calls;
     const installedManifest = vi.mocked(reads.readInstalledManifest).mock.calls;
     const consumerFile = vi.mocked(reads.readConsumerFile).mock.calls;
 
-    expect({ exits, packageManifest, installSettings, installedManifest, consumerFile }).toEqual({
-      exits: [[{ code: 0 }]],
+    expect({ outcome, packageManifest, installSettings, installedManifest, consumerFile }).toEqual({
+      outcome: { outcome: "ok", value: null },
       packageManifest: [[{ path: "/package/package.json" }]],
       installSettings: [[{ path: "/package/pnpm-workspace.yaml" }]],
       installedManifest: [
@@ -408,8 +410,8 @@ describe("runInstallProof", () => {
     });
   });
 
-  it("exits 1 naming a dependency the package pins that pnpm did not install beside it", async () => {
-    const proofProcess = processPort();
+  it("fails naming a dependency the package pins that pnpm did not install beside it", async () => {
+    const reportPass = vi.fn<(pass: ProofPass) => void>();
     const readInstalledManifest = vi
       .fn<InstallProofReadsPort["readInstalledManifest"]>()
       .mockReturnValue({
@@ -420,29 +422,36 @@ describe("runInstallProof", () => {
           detail: "ENOENT",
         },
       });
+    const request = proofRequest({ reads: readsPort({ readInstalledManifest }) });
 
-    await runInstallProof(
-      proofRequest({ process: proofProcess, reads: readsPort({ readInstalledManifest }) }),
-    );
+    const outcome = await proveInstall({ ...request, reportPass });
 
-    expect(proofProcess.writeOut).toHaveBeenLastCalledWith({
-      text: expect.stringMatching(
-        /^FAIL: audit\b.*\bzod\b.* \/scratch\/audit\/node_modules\/\.pnpm\/hone\/node_modules\/zod: ENOENT\n$/u,
-      ),
+    expect(outcome).toEqual({
+      outcome: "failed",
+      error: {
+        kind: "step-failed",
+        step: { kind: "resolve-dependencies", consumer: "audit" },
+        fault: {
+          kind: "dependency-not-installed",
+          name: "zod",
+          folder: "/scratch/audit/node_modules/.pnpm/hone/node_modules/zod",
+          cause: { kind: "unconverted", text: "ENOENT" },
+        },
+      },
     });
   });
 
   it("packs the package once inside the temporary root, from the package root", async () => {
     const packer = packerReturning({ outcome: "ok", value: TARBALL });
 
-    await runInstallProof(
-      proofRequest({
-        packer,
-        scratch: scratchPort({ realPathOf: realPathsOfTwoConsumers() }),
-        proofCases: [EXPECTING_PASS, SECOND_CONSUMER],
-      }),
-    );
+    const reportPass = vi.fn<(pass: ProofPass) => void>();
+    const request = proofRequest({
+      packer,
+      scratch: scratchPort({ realPathOf: realPathsOfTwoConsumers() }),
+      proofCases: [EXPECTING_PASS, SECOND_CONSUMER],
+    });
 
+    await proveInstall({ ...request, reportPass });
     const packed = vi.mocked(packer.pack).mock.calls;
 
     expect(packed).toEqual([[{ packageRoot: "/package", workRoot: "/scratch" }]]);
@@ -451,29 +460,17 @@ describe("runInstallProof", () => {
   it("writes the consumer's manifest pinning this package's pnpm, every peer of its toolchain and the packed tarball, its ignore file, and pnpm settings waiting this repository's release age with type stripping off", async () => {
     const fileText = fileTextPort();
 
-    await runInstallProof(proofRequest({ fileText }));
+    const reportPass = vi.fn<(pass: ProofPass) => void>();
+    const request = proofRequest({ fileText });
 
+    await proveInstall({ ...request, reportPass });
     const written = vi.mocked(fileText.write).mock.calls;
 
     expect(written).toEqual([
       [
         {
           path: "/scratch/audit/package.json",
-          text: `{
-  "private": true,
-  "type": "commonjs",
-  "packageManager": "pnpm@10.34.9",
-  "scripts": {
-    "hone:check": "hone check --repo .",
-    "hone:project": "hone project --repo .",
-    "hone:upgrade": "hone upgrade --repo ."
-  },
-  "devDependencies": {
-    "typescript": "4.8.4",
-    "@hailstails/hone": "file:../package-tarball/hailstails-hone-0.0.0.tgz"
-  }
-}
-`,
+          text: '{\n  "private": true,\n  "type": "commonjs",\n  "packageManager": "pnpm@10.34.9",\n  "scripts": {\n    "hone:check": "hone check --repo .",\n    "hone:project": "hone project --repo .",\n    "hone:upgrade": "hone upgrade --repo ."\n  },\n  "devDependencies": {\n    "typescript": "4.8.4",\n    "@hailstails/hone": "file:../package-tarball/hailstails-hone-0.0.0.tgz"\n  }\n}\n',
         },
       ],
       [{ path: "/scratch/audit/.gitignore", text: "node_modules/\n" }],
@@ -489,9 +486,13 @@ describe("runInstallProof", () => {
   it("leaves type stripping on for a consumer that runs its own TypeScript through it", async () => {
     const fileText = fileTextPort();
 
-    await runInstallProof(
-      proofRequest({ fileText, proofCases: [{ ...EXPECTING_PASS, typeStripping: "enabled" }] }),
-    );
+    const reportPass = vi.fn<(pass: ProofPass) => void>();
+    const request = proofRequest({
+      fileText,
+      proofCases: [{ ...EXPECTING_PASS, typeStripping: "enabled" }],
+    });
+
+    await proveInstall({ ...request, reportPass });
 
     const written = vi.mocked(fileText.write).mock.calls[2];
 
@@ -503,8 +504,10 @@ describe("runInstallProof", () => {
   it("installs the consumer with pnpm, then runs git and both commands through its pnpm scripts, passing check's options after --", async () => {
     const commands = commandsReturning(EXITED_PASSING);
 
-    await runInstallProof(proofRequest({ commands }));
+    const reportPass = vi.fn<(pass: ProofPass) => void>();
+    const request = proofRequest({ commands });
 
+    await proveInstall({ ...request, reportPass });
     const runs = vi.mocked(commands.run).mock.calls;
 
     expect(runs).toEqual([
@@ -538,13 +541,14 @@ describe("runInstallProof", () => {
   it("installs each consumer by itself, in its own folder under the temporary root", async () => {
     const commands = commandsReturning(EXITED_PASSING);
 
-    await runInstallProof(
-      proofRequest({
-        commands,
-        scratch: scratchPort({ realPathOf: realPathsOfTwoConsumers() }),
-        proofCases: [EXPECTING_PASS, SECOND_CONSUMER],
-      }),
-    );
+    const reportPass = vi.fn<(pass: ProofPass) => void>();
+    const request = proofRequest({
+      commands,
+      scratch: scratchPort({ realPathOf: realPathsOfTwoConsumers() }),
+      proofCases: [EXPECTING_PASS, SECOND_CONSUMER],
+    });
+
+    await proveInstall({ ...request, reportPass });
 
     expect(commands.run).toHaveBeenNthCalledWith(7, {
       command: "pnpm",
@@ -554,51 +558,52 @@ describe("runInstallProof", () => {
   });
 
   it.each([
-    { printed: "node_modules/@hailstails/hone/ADOPTING.md", exit: 0 },
-    { printed: "node_modules/.pnpm/hone/node_modules/@hailstails/hone/ADOPTING.md", exit: 1 },
+    { printed: "node_modules/@hailstails/hone/ADOPTING.md", expected: "ok" },
+    {
+      printed: "node_modules/.pnpm/hone/node_modules/@hailstails/hone/ADOPTING.md",
+      expected: "failed",
+    },
   ])(
     "expects the package's own pages through the consumer's node_modules link, not where pnpm put the package, given $printed",
-    async ({ printed, exit }) => {
-      const proofProcess = processPort();
-
-      await runInstallProof(
-        proofRequest({
-          process: proofProcess,
-          commands: commandsReturning({
-            outcome: "exited",
-            exitCode: 0,
-            output: `read ${printed}\n`,
-          }),
-          proofCases: [
-            {
-              ...EXPECTING_PASS,
-              actions: [
-                {
-                  kind: "check",
-                  expectation: {
-                    exitCode: 0,
-                    output: [
-                      { kind: "exact", text: "read node_modules/@hailstails/hone/ADOPTING.md" },
-                    ],
-                  },
-                },
-              ],
-            },
-          ],
+    async ({ printed, expected }) => {
+      const reportPass = vi.fn<(pass: ProofPass) => void>();
+      const request = proofRequest({
+        commands: commandsReturning({
+          outcome: "exited",
+          exitCode: 0,
+          output: `read ${printed}\n`,
         }),
-      );
+        proofCases: [
+          {
+            ...EXPECTING_PASS,
+            actions: [
+              {
+                kind: "check",
+                expectation: {
+                  exitCode: 0,
+                  output: [
+                    { kind: "exact", text: "read node_modules/@hailstails/hone/ADOPTING.md" },
+                  ],
+                },
+              },
+            ],
+          },
+        ],
+      });
 
-      const report = reportOf({ process: proofProcess });
+      const outcome = await proveInstall({ ...request, reportPass });
 
-      expect(report.exits).toEqual([[{ code: exit }]]);
+      expect(outcome.outcome).toBe(expected);
     },
   );
 
   it("copies only the consumer fixture: the package manager installs core", async () => {
     const scratch = scratchPort({});
 
-    await runInstallProof(proofRequest({ scratch }));
+    const reportPass = vi.fn<(pass: ProofPass) => void>();
+    const request = proofRequest({ scratch });
 
+    await proveInstall({ ...request, reportPass });
     const copied = vi.mocked(scratch.copyTree).mock.calls;
 
     expect(copied).toEqual([
@@ -615,8 +620,10 @@ describe("runInstallProof", () => {
   it("creates its temporary directory under the package's file stem, which holds no path separator", async () => {
     const scratch = scratchPort({});
 
-    await runInstallProof(proofRequest({ scratch }));
+    const reportPass = vi.fn<(pass: ProofPass) => void>();
+    const request = proofRequest({ scratch });
 
+    await proveInstall({ ...request, reportPass });
     const created = vi.mocked(scratch.createTemporaryDirectory).mock.calls;
 
     expect(created).toEqual([[{ prefix: "hailstails-hone-install-proof-" }]]);
@@ -625,548 +632,472 @@ describe("runInstallProof", () => {
   it("lists the installed package under the consumer's node_modules for the source check", async () => {
     const scratch = scratchPort({});
 
-    await runInstallProof(proofRequest({ scratch }));
+    const reportPass = vi.fn<(pass: ProofPass) => void>();
+    const request = proofRequest({ scratch });
 
+    await proveInstall({ ...request, reportPass });
     const listed = vi.mocked(scratch.listTree).mock.calls;
 
     expect(listed).toEqual([[{ path: "/scratch/audit/node_modules/@hailstails/hone" }]]);
   });
 
   it("passes the source check when the installed package ships declaration files beside its modules", async () => {
-    const proofProcess = processPort();
+    const reportPass = vi.fn<(pass: ProofPass) => void>();
+    const listTree = vi.fn<ScratchFilesPort["listTree"]>().mockReturnValue({
+      outcome: "ok",
+      value: [
+        ...INSTALLED_PACKAGE,
+        { path: "api/audit.d.ts", name: "audit.d.ts", entryKind: "file" },
+        { path: "api/audit.js", name: "audit.js", entryKind: "file" },
+      ],
+    });
+    const request = proofRequest({ scratch: scratchPort({ listTree }) });
 
-    await runInstallProof(
-      proofRequest({
-        process: proofProcess,
-        scratch: scratchPort({
-          listTree: vi.fn<ScratchFilesPort["listTree"]>().mockReturnValue({
-            outcome: "ok",
-            value: [
-              ...INSTALLED_PACKAGE,
-              { path: "api/audit.d.ts", name: "audit.d.ts", entryKind: "file" },
-              { path: "api/audit.js", name: "audit.js", entryKind: "file" },
-            ],
-          }),
-        }),
-      }),
-    );
+    const outcome = await proveInstall({ ...request, reportPass });
 
-    const report = reportOf({ process: proofProcess });
-
-    expect(report.exits).toEqual([[{ code: 0 }]]);
+    expect(outcome).toEqual({ outcome: "ok", value: null });
   });
 
   it("type-checks a consumer project with the consumer's own installed tsc, judging its exit and output like a command", async () => {
-    const proofProcess = processPort();
+    const reportPass = vi.fn<(pass: ProofPass) => void>();
     const commands = commandsReturning({ outcome: "exited", exitCode: 0, output: "" });
+    const request = proofRequest({ commands, proofCases: [EXPECTING_TYPES] });
 
-    await runInstallProof(
-      proofRequest({
-        process: proofProcess,
-        commands,
-        proofCases: [EXPECTING_TYPES],
-      }),
-    );
-
-    const report = reportOf({ process: proofProcess });
+    await proveInstall({ ...request, reportPass });
 
     expect(commands.run).toHaveBeenLastCalledWith({
       command: "node",
       arguments: ["node_modules/typescript/bin/tsc", "--noEmit", "-p", "tsconfig.nodenext.json"],
       directory: "/scratch/typed",
     });
-    expect(report.writes).toContainEqual([
-      { text: expect.stringMatching(/^ok: typed tsc -p tsconfig\.nodenext\.json\b.*\b0\b.*\n$/u) },
-    ]);
+    expect(reportPass).toHaveBeenLastCalledWith({
+      kind: "as-expected",
+      step: { kind: "typecheck", consumer: "typed", project: "tsconfig.nodenext.json" },
+      exitCode: 0,
+    });
   });
 
   it("runs a workspace package's own lint script from the package folder, judging its exit and output like a command", async () => {
-    const proofProcess = processPort();
+    const reportPass = vi.fn<(pass: ProofPass) => void>();
     const commands = commandsReturning(EXITED_PASSING);
+    const lintCase: ProofCase = {
+      ...EXPECTING_PASS,
+      actions: [
+        {
+          kind: "lint",
+          directory: "packages/web",
+          expectation: { exitCode: 0, output: [{ kind: "exact", text: "verdict: pass" }] },
+        },
+      ],
+    };
+    const request = proofRequest({ commands, proofCases: [lintCase] });
 
-    await runInstallProof(
-      proofRequest({
-        process: proofProcess,
-        commands,
-        proofCases: [
-          {
-            ...EXPECTING_PASS,
-            actions: [
-              {
-                kind: "lint",
-                directory: "packages/web",
-                expectation: { exitCode: 0, output: [{ kind: "exact", text: "verdict: pass" }] },
-              },
-            ],
-          },
-        ],
-      }),
-    );
-
-    const report = reportOf({ process: proofProcess });
+    await proveInstall({ ...request, reportPass });
 
     expect(commands.run).toHaveBeenLastCalledWith({
       command: "pnpm",
       arguments: ["run", "--silent", "lint"],
       directory: "/scratch/audit/packages/web",
     });
-    expect(report.writes).toContainEqual([
-      { text: expect.stringMatching(/^ok: audit lint in packages\/web\b.*\b0\b.*\n$/u) },
-    ]);
+    expect(reportPass).toHaveBeenLastCalledWith({
+      kind: "as-expected",
+      step: { kind: "lint", consumer: "audit", directory: "packages/web" },
+      exitCode: 0,
+    });
   });
 
   it("runs a consumer's own script with node from the consumer repo, judging its exit and output like a command", async () => {
-    const proofProcess = processPort();
+    const reportPass = vi.fn<(pass: ProofPass) => void>();
     const commands = commandsReturning({ outcome: "exited", exitCode: 0, output: "" });
+    const scriptCase: ProofCase = {
+      ...EXPECTING_TYPES,
+      actions: [
+        { kind: "run", script: "tools/proof.ts", expectation: { exitCode: 0, output: [] } },
+      ],
+    };
+    const request = proofRequest({ commands, proofCases: [scriptCase] });
 
-    await runInstallProof(
-      proofRequest({
-        process: proofProcess,
-        commands,
-        proofCases: [
-          {
-            ...EXPECTING_TYPES,
-            actions: [
-              { kind: "run", script: "tools/proof.ts", expectation: { exitCode: 0, output: [] } },
-            ],
-          },
-        ],
-      }),
-    );
-
-    const report = reportOf({ process: proofProcess });
+    await proveInstall({ ...request, reportPass });
 
     expect(commands.run).toHaveBeenLastCalledWith({
       command: "node",
       arguments: ["tools/proof.ts"],
       directory: "/scratch/typed",
     });
-    expect(report.writes).toContainEqual([
-      { text: expect.stringMatching(/^ok: typed node tools\/proof\.ts\b.*\b0\b.*\n$/u) },
-    ]);
+    expect(reportPass).toHaveBeenLastCalledWith({
+      kind: "as-expected",
+      step: { kind: "run-script", consumer: "typed", script: "tools/proof.ts" },
+      exitCode: 0,
+    });
   });
 
   it("judges a consumer script's report with the platform's carriage returns read as plain line feeds", async () => {
-    const proofProcess = processPort();
-
-    await runInstallProof(
-      proofRequest({
-        process: proofProcess,
-        commands: commandsReturning({ outcome: "exited", exitCode: 0, output: "proved\r\n" }),
-        proofCases: [
-          {
-            ...EXPECTING_TYPES,
-            actions: [
-              {
-                kind: "run",
-                script: "tools/proof.ts",
-                expectation: { exitCode: 0, output: [{ kind: "exact", text: "proved" }] },
-              },
-            ],
-          },
-        ],
-      }),
-    );
-
-    const report = reportOf({ process: proofProcess });
-
-    expect(report.writes).toContainEqual([
-      { text: expect.stringMatching(/^ok: typed node tools\/proof\.ts\b.*\b0\b.*\n$/u) },
-    ]);
-  });
-  it("judges the compiler's report with the platform's carriage returns read as plain line feeds", async () => {
-    const proofProcess = processPort();
-
-    await runInstallProof(
-      proofRequest({
-        process: proofProcess,
-        commands: commandsReturning({
-          outcome: "exited",
-          exitCode: 0,
-          output: "src/team.mts: reported\r\n  detail\r\n",
-        }),
-        proofCases: [
-          {
-            ...EXPECTING_TYPES,
-            actions: [
-              {
-                kind: "typecheck",
-                project: "tsconfig.wrong.json",
-                expectation: {
-                  exitCode: 0,
-                  output: [
-                    { kind: "exact", text: "src/team.mts: reported" },
-                    { kind: "exact", text: "  detail" },
-                  ],
-                },
-              },
-            ],
-          },
-        ],
-      }),
-    );
-
-    const report = reportOf({ process: proofProcess });
-
-    expect(report.writes).toContainEqual([
-      { text: expect.stringMatching(/^ok: typed tsc -p tsconfig\.wrong\.json\b.*\b0\b.*\n$/u) },
-    ]);
-  });
-
-  it("exits 1 naming the count when the installed package holds a .ts file", async () => {
-    const proofProcess = processPort();
-
-    await runInstallProof(
-      proofRequest({
-        process: proofProcess,
-        scratch: scratchPort({
-          listTree: vi.fn<ScratchFilesPort["listTree"]>().mockReturnValue({
-            outcome: "ok",
-            value: [
-              ...INSTALLED_PACKAGE,
-              { path: "core/check/run-check.ts", name: "run-check.ts", entryKind: "file" },
-              { path: "core/check/checked.ts", name: "checked.ts", entryKind: "file" },
-            ],
-          }),
-        }),
-      }),
-    );
-
-    const report = reportOf({ process: proofProcess });
-
-    expect(report).toEqual({
-      writes: [
-        [
-          {
-            text: expect.stringMatching(
-              /^FAIL: audit\b.*\b2 \.ts\b.*\b1 \.js\b.* \/scratch\/audit\/node_modules\/@hailstails\/hone\n$/u,
-            ),
-          },
-        ],
+    const reportPass = vi.fn<(pass: ProofPass) => void>();
+    const scriptCase: ProofCase = {
+      ...EXPECTING_TYPES,
+      actions: [
+        {
+          kind: "run",
+          script: "tools/proof.ts",
+          expectation: { exitCode: 0, output: [{ kind: "exact", text: "proved" }] },
+        },
       ],
-      exits: [[{ code: 1 }]],
+    };
+    const request = proofRequest({
+      commands: commandsReturning({ outcome: "exited", exitCode: 0, output: "proved\r\n" }),
+      proofCases: [scriptCase],
     });
+
+    const outcome = await proveInstall({ ...request, reportPass });
+
+    expect(outcome).toEqual({ outcome: "ok", value: null });
   });
 
-  it("exits 1 showing both texts when the projection differs from the expected text", async () => {
-    const proofProcess = processPort();
-    const expected = 'import piece0 from "./node_modules/@hailstails/hone/x.js";\n';
-
-    await runInstallProof(
-      proofRequest({
-        process: proofProcess,
-        proofCases: [
-          {
-            ...EXPECTING_PASS,
-            actions: [{ kind: "read", path: "disciplines.eslint.mjs", text: expected }],
+  it("judges the compiler's report with the platform's carriage returns read as plain line feeds", async () => {
+    const reportPass = vi.fn<(pass: ProofPass) => void>();
+    const typedCase: ProofCase = {
+      ...EXPECTING_TYPES,
+      actions: [
+        {
+          kind: "typecheck",
+          project: "tsconfig.wrong.json",
+          expectation: {
+            exitCode: 0,
+            output: [
+              { kind: "exact", text: "src/team.mts: reported" },
+              { kind: "exact", text: "  detail" },
+            ],
           },
-        ],
+        },
+      ],
+    };
+    const request = proofRequest({
+      commands: commandsReturning({
+        outcome: "exited",
+        exitCode: 0,
+        output: "src/team.mts: reported\r\n  detail\r\n",
       }),
-    );
+      proofCases: [typedCase],
+    });
 
-    expect(proofProcess.writeOut).toHaveBeenLastCalledWith({
-      text: expect.stringMatching(
-        /^FAIL: audit disciplines\.eslint\.mjs: .*"import piece0 from \\"\.\/node_modules\/@hailstails\/hone\/x\.js\\";\\n".*"import piece0 from \\"@hailstails\/hone\/src\/infrastructure\/engines\/eslint\/authored-class-or-this\/class-keyword\/eslint-plugin\.js\\";\\n"\n$/u,
-      ),
+    const outcome = await proveInstall({ ...request, reportPass });
+
+    expect(outcome).toEqual({ outcome: "ok", value: null });
+  });
+
+  it("fails counting the sources and modules when the installed package holds a .ts file", async () => {
+    const reportPass = vi.fn<(pass: ProofPass) => void>();
+    const listTree = vi.fn<ScratchFilesPort["listTree"]>().mockReturnValue({
+      outcome: "ok",
+      value: [
+        ...INSTALLED_PACKAGE,
+        { path: "core/check/run-check.ts", name: "run-check.ts", entryKind: "file" },
+        { path: "core/check/checked.ts", name: "checked.ts", entryKind: "file" },
+      ],
+    });
+    const request = proofRequest({ scratch: scratchPort({ listTree }) });
+
+    const outcome = await proveInstall({ ...request, reportPass });
+
+    expect(outcome).toEqual({
+      outcome: "failed",
+      error: {
+        kind: "step-failed",
+        step: { kind: "ship-no-source", consumer: "audit" },
+        fault: {
+          kind: "shipped-files-unexpected",
+          sources: 2,
+          modules: 1,
+          folder: "/scratch/audit/node_modules/@hailstails/hone",
+        },
+      },
+    });
+    expect(reportPass.mock.calls).toEqual([]);
+  });
+
+  it("fails counting the sources and modules when the installed package holds no .js module", async () => {
+    const reportPass = vi.fn<(pass: ProofPass) => void>();
+    const listTree = vi.fn<ScratchFilesPort["listTree"]>().mockReturnValue({
+      outcome: "ok",
+      value: [{ path: "core/check/run-check.d.ts", name: "run-check.d.ts", entryKind: "file" }],
+    });
+    const request = proofRequest({ scratch: scratchPort({ listTree }) });
+
+    const outcome = await proveInstall({ ...request, reportPass });
+
+    expect(outcome).toEqual({
+      outcome: "failed",
+      error: {
+        kind: "step-failed",
+        step: { kind: "ship-no-source", consumer: "audit" },
+        fault: {
+          kind: "shipped-files-unexpected",
+          sources: 0,
+          modules: 0,
+          folder: "/scratch/audit/node_modules/@hailstails/hone",
+        },
+      },
+    });
+    expect(reportPass.mock.calls).toEqual([]);
+  });
+
+  it("fails holding both texts when the projection differs from the expected text", async () => {
+    const reportPass = vi.fn<(pass: ProofPass) => void>();
+    const expected = 'import piece0 from "./node_modules/@hailstails/hone/x.js";\n';
+    const readCase: ProofCase = {
+      ...EXPECTING_PASS,
+      actions: [{ kind: "read", path: "disciplines.eslint.mjs", text: expected }],
+    };
+    const request = proofRequest({ proofCases: [readCase] });
+
+    const outcome = await proveInstall({ ...request, reportPass });
+
+    expect(outcome).toEqual({
+      outcome: "failed",
+      error: {
+        kind: "step-failed",
+        step: { kind: "read-consumer-file", consumer: "audit", path: "disciplines.eslint.mjs" },
+        fault: { kind: "reads-otherwise", expected, actual: PROJECTION },
+      },
     });
   });
 
-  it("exits 1 when the built package prints a report whose finding line differs, though its exit and verdict match", async () => {
-    const proofProcess = processPort();
+  it("fails when the built package prints a report whose finding line differs, though its exit and verdict match", async () => {
+    const reportPass = vi.fn<(pass: ProofPass) => void>();
     const altered =
       "findings (1)\nCD-23#export-test-sibling audit src/kept.ts:1:1 missing co-located *.test.ts(x) sibling\nverdict: fail\n";
-
-    await runInstallProof(
-      proofRequest({
-        process: proofProcess,
-        commands: {
-          run: vi
-            .fn<CommandRunPort["run"]>()
-            .mockReturnValueOnce(EXITED_PASSING)
-            .mockReturnValueOnce(EXITED_PASSING)
-            .mockReturnValueOnce(EXITED_PASSING)
-            .mockReturnValueOnce(EXITED_PASSING)
-            .mockReturnValue({ outcome: "exited", exitCode: 1, output: altered }),
+    const expectation: StepExpectation = {
+      exitCode: 1,
+      output: [
+        { kind: "exact", text: "findings (1)" },
+        {
+          kind: "exact",
+          text: "CD-23#export-test-sibling audit src/kept.ts:1:0 missing co-located *.test.ts(x) sibling",
         },
-        proofCases: [
-          {
-            ...EXPECTING_PASS,
-            actions: [
-              {
-                kind: "check",
-                expectation: {
-                  exitCode: 1,
-                  output: [
-                    { kind: "exact", text: "findings (1)" },
-                    {
-                      kind: "exact",
-                      text: "CD-23#export-test-sibling audit src/kept.ts:1:0 missing co-located *.test.ts(x) sibling",
-                    },
-                    { kind: "exact", text: "verdict: fail" },
-                  ],
-                },
-              },
-            ],
-          },
-        ],
-      }),
-    );
-
-    const report = reportOf({ process: proofProcess });
-
-    expect(report).toEqual({
-      writes: [
-        [{ text: expect.stringMatching(/^ok: audit\b.+\n$/u) }],
-        [
-          {
-            text: expect.stringMatching(
-              /^ok: audit\b.* node_modules\/\.pnpm\/hone\/node_modules\/@hailstails\/hone\n$/u,
-            ),
-          },
-        ],
-        [
-          {
-            text: expect.stringMatching(/^ok: audit\b.*\bzod 4\.4\.3\b.*\n$/u),
-          },
-        ],
-        [
-          {
-            text: expect.stringMatching(
-              /^FAIL: audit check: .*\b1\b.*"findings \(1\)\\nCD-23#export-test-sibling audit src\/kept\.ts:1:0 missing co-located \*\.test\.ts\(x\) sibling\\nverdict: fail\\n".*\b1\b.*"findings \(1\)\\nCD-23#export-test-sibling audit src\/kept\.ts:1:1 missing co-located \*\.test\.ts\(x\) sibling\\nverdict: fail\\n"\n$/u,
-            ),
-          },
-        ],
+        { kind: "exact", text: "verdict: fail" },
       ],
-      exits: [[{ code: 1 }]],
+    };
+    const run = vi
+      .fn<CommandRunPort["run"]>()
+      .mockReturnValueOnce(EXITED_PASSING)
+      .mockReturnValueOnce(EXITED_PASSING)
+      .mockReturnValueOnce(EXITED_PASSING)
+      .mockReturnValueOnce(EXITED_PASSING)
+      .mockReturnValue({ outcome: "exited", exitCode: 1, output: altered });
+    const checkCase: ProofCase = { ...EXPECTING_PASS, actions: [{ kind: "check", expectation }] };
+    const request = proofRequest({ commands: { run }, proofCases: [checkCase] });
+
+    const outcome = await proveInstall({ ...request, reportPass });
+
+    expect(outcome).toEqual({
+      outcome: "failed",
+      error: {
+        kind: "step-failed",
+        step: { kind: "command", consumer: "audit", script: "check" },
+        fault: {
+          kind: "not-as-expected",
+          expectation,
+          run: { outcome: "exited", exitCode: 1, output: altered },
+        },
+      },
     });
+    expect(reportPass).toHaveBeenCalledTimes(3);
   });
 
-  it("exits 1 with the FAIL line when a step's exit code does not meet its expectation", async () => {
-    const proofProcess = processPort();
+  it("fails when a step's exit code does not meet its expectation", async () => {
+    const reportPass = vi.fn<(pass: ProofPass) => void>();
+    const request = proofRequest({ proofCases: [EXPECTING_FAIL] });
 
-    await runInstallProof(proofRequest({ process: proofProcess, proofCases: [EXPECTING_FAIL] }));
+    const outcome = await proveInstall({ ...request, reportPass });
 
-    const report = reportOf({ process: proofProcess });
-
-    expect(report).toEqual({
-      writes: [
-        [{ text: expect.stringMatching(/^ok: audit\b.+\n$/u) }],
-        [
-          {
-            text: expect.stringMatching(
-              /^ok: audit\b.* node_modules\/\.pnpm\/hone\/node_modules\/@hailstails\/hone\n$/u,
-            ),
-          },
-        ],
-        [
-          {
-            text: expect.stringMatching(/^ok: audit\b.*\bzod 4\.4\.3\b.*\n$/u),
-          },
-        ],
-        [
-          {
-            text: expect.stringMatching(
-              /^FAIL: audit check: .*\b1\b.*"verdict: fail\\n".*\b0\b.*"verdict: pass\\n"\n$/u,
-            ),
-          },
-        ],
-      ],
-      exits: [[{ code: 1 }]],
+    expect(outcome).toEqual({
+      outcome: "failed",
+      error: {
+        kind: "step-failed",
+        step: { kind: "command", consumer: "audit", script: "check" },
+        fault: {
+          kind: "not-as-expected",
+          expectation: { exitCode: 1, output: [{ kind: "exact", text: "verdict: fail" }] },
+          run: EXITED_PASSING,
+        },
+      },
     });
+    expect(reportPass).toHaveBeenCalledTimes(3);
   });
 
-  it("exits 1 naming each page the report links that the installed package does not hold", async () => {
-    const proofProcess = processPort();
+  it("fails naming each page the report links that the installed package does not hold", async () => {
+    const reportPass = vi.fn<(pass: ProofPass) => void>();
     const exists = vi
       .fn<FileTextPort["exists"]>()
       .mockReturnValueOnce("present")
       .mockReturnValueOnce("absent");
-
-    await runInstallProof(
-      proofRequest({
-        process: proofProcess,
-        fileText: { ...fileTextPort(), exists },
-        commands: commandsReturning({
-          outcome: "exited",
-          exitCode: 0,
-          output:
-            "kept: Kept. Read node_modules/@hailstails/hone/rules/typescript/symptoms.md#kept (node_modules/@hailstails/hone/rules/typescript/recipes/gone.md#kept)\n",
-        }),
-        proofCases: [
-          {
-            ...EXPECTING_PASS,
-            actions: [
+    const commands = commandsReturning({
+      outcome: "exited",
+      exitCode: 0,
+      output:
+        "kept: Kept. Read node_modules/@hailstails/hone/rules/typescript/symptoms.md#kept (node_modules/@hailstails/hone/rules/typescript/recipes/gone.md#kept)\n",
+    });
+    const checkCase: ProofCase = {
+      ...EXPECTING_PASS,
+      actions: [
+        {
+          kind: "check",
+          expectation: {
+            exitCode: 0,
+            output: [
               {
-                kind: "check",
-                expectation: {
-                  exitCode: 0,
-                  output: [
-                    {
-                      kind: "prose",
-                      pattern:
-                        /^kept: .+\(node_modules\/@hailstails\/hone\/rules\/typescript\/recipes\/gone\.md#kept\)$/u,
-                    },
-                  ],
-                },
+                kind: "prose",
+                pattern:
+                  /^kept: .+\(node_modules\/@hailstails\/hone\/rules\/typescript\/recipes\/gone\.md#kept\)$/u,
               },
             ],
           },
-        ],
-      }),
-    );
-    const report = reportOf({ process: proofProcess });
+        },
+      ],
+    };
+    const fileText = { ...fileTextPort(), exists };
+    const request = proofRequest({ fileText, commands, proofCases: [checkCase] });
+
+    const outcome = await proveInstall({ ...request, reportPass });
 
     expect(exists.mock.calls).toEqual([
       [{ path: "/scratch/audit/node_modules/@hailstails/hone/rules/typescript/symptoms.md" }],
       [{ path: "/scratch/audit/node_modules/@hailstails/hone/rules/typescript/recipes/gone.md" }],
     ]);
-    expect(report.writes).toContainEqual([
-      {
-        text: expect.stringMatching(
-          /^FAIL: audit check: .* node_modules\/@hailstails\/hone\/rules\/typescript\/recipes\/gone\.md\n$/u,
-        ),
+    expect(outcome).toEqual({
+      outcome: "failed",
+      error: {
+        kind: "step-failed",
+        step: { kind: "command", consumer: "audit", script: "check" },
+        fault: {
+          kind: "pages-missing",
+          pages: ["node_modules/@hailstails/hone/rules/typescript/recipes/gone.md"],
+        },
       },
-    ]);
-    expect(report.exits).toEqual([[{ code: 1 }]]);
+    });
   });
 
   it("removes the temporary consumer root when a step fails", async () => {
+    const reportPass = vi.fn<(pass: ProofPass) => void>();
     const scratch = scratchPort({});
+    const request = proofRequest({ scratch, proofCases: [EXPECTING_FAIL] });
 
-    await runInstallProof(proofRequest({ scratch, proofCases: [EXPECTING_FAIL] }));
+    await proveInstall({ ...request, reportPass });
+    const removeTreeCalls = vi.mocked(scratch.removeTree).mock.calls;
 
-    const removed = vi.mocked(scratch.removeTree).mock.calls;
-
-    expect(removed).toEqual([[{ path: "/scratch" }]]);
+    expect(removeTreeCalls).toEqual([[{ path: "/scratch" }]]);
   });
 
-  it("exits 1 with pnpm's output when the consumer install fails, running nothing after it", async () => {
-    const proofProcess = processPort();
+  it("fails with pnpm's exit code and output when the consumer install fails, running nothing after it", async () => {
+    const reportPass = vi.fn<(pass: ProofPass) => void>();
     const commands = commandsReturning({
       outcome: "exited",
       exitCode: 1,
       output: "ERR_PNPM_FETCH_404",
     });
+    const request = proofRequest({ commands });
 
-    await runInstallProof(proofRequest({ process: proofProcess, commands }));
+    const outcome = await proveInstall({ ...request, reportPass });
 
-    const runs = vi.mocked(commands.run).mock.calls.length;
-
-    const report = reportOf({ process: proofProcess });
-
-    expect({
-      report,
-      runs,
-    }).toEqual({
-      report: {
-        writes: [
-          [
-            {
-              text: expect.stringMatching(/^FAIL: .*\baudit\b.*\b1\nERR_PNPM_FETCH_404\n$/u),
-            },
-          ],
-        ],
-        exits: [[{ code: 1 }]],
+    expect(outcome).toEqual({
+      outcome: "failed",
+      error: {
+        kind: "step-failed",
+        step: { kind: "install-tarball", consumer: "audit" },
+        fault: { kind: "exited-nonzero", exitCode: 1, output: "ERR_PNPM_FETCH_404" },
       },
-      runs: 1,
     });
+    expect(commands.run).toHaveBeenCalledTimes(1);
+    expect(reportPass.mock.calls).toEqual([]);
   });
 
-  it("exits 1 with the packer's failure, running no consumer and removing the temporary root", async () => {
-    const proofProcess = processPort();
+  it("fails with the packer's failure, running no consumer and removing the temporary root", async () => {
+    const reportPass = vi.fn<(pass: ProofPass) => void>();
     const scratch = scratchPort({});
     const commands = commandsReturning(EXITED_PASSING);
-
-    await runInstallProof(
-      proofRequest({
-        process: proofProcess,
-        scratch,
-        commands,
-        packer: packerReturning({
-          outcome: "failed",
-          error: {
-            kind: "build-failed",
-            failure: { kind: "bundle-failed", detail: "Could not resolve" },
-          },
-        }),
-      }),
-    );
-
-    const runs = vi.mocked(commands.run).mock.calls;
-    const removed = vi.mocked(scratch.removeTree).mock.calls;
-
-    const report = reportOf({ process: proofProcess });
-
-    expect({
-      report,
-      runs,
-      removed,
-    }).toEqual({
-      report: { writes: [[{ text: "FAIL: bundle: Could not resolve\n" }]], exits: [[{ code: 1 }]] },
-      runs: [],
-      removed: [[{ path: "/scratch" }]],
-    });
-  });
-
-  it("exits 1 when the temporary consumer root cannot be removed after the steps pass", async () => {
-    const proofProcess = processPort();
-
-    await runInstallProof(
-      proofRequest({
-        process: proofProcess,
-        scratch: scratchPort({
-          removeTree: vi.fn<ScratchFilesPort["removeTree"]>().mockReturnValue(SCRATCH_FAILURE),
-        }),
-      }),
-    );
-
-    const report = reportOf({ process: proofProcess });
-
-    expect(report.exits).toEqual([[{ code: 1 }]]);
-  });
-
-  it("exits 1 creating nothing further when the temporary consumer root cannot be created", async () => {
-    const proofProcess = processPort();
-    const commands = commandsReturning(EXITED_PASSING);
-
-    await runInstallProof(
-      proofRequest({
-        process: proofProcess,
-        commands,
-        scratch: scratchPort({
-          createTemporaryDirectory: vi
-            .fn<ScratchFilesPort["createTemporaryDirectory"]>()
-            .mockReturnValue(SCRATCH_FAILURE),
-        }),
-      }),
-    );
-
-    const runs = vi.mocked(commands.run).mock.calls;
-
-    const report = reportOf({ process: proofProcess });
-
-    expect({
-      report,
-      runs,
-    }).toEqual({
-      report: {
-        writes: [[{ text: expect.stringMatching(/^FAIL: .+: EBUSY: resource busy\n$/u) }]],
-        exits: [[{ code: 1 }]],
+    const packer = packerReturning({
+      outcome: "failed",
+      error: {
+        kind: "build-failed",
+        failure: { kind: "bundle-failed", detail: "Could not resolve" },
       },
-      runs: [],
+    });
+    const request = proofRequest({ scratch, commands, packer });
+
+    const outcome = await proveInstall({ ...request, reportPass });
+    const runCalls = vi.mocked(commands.run).mock.calls;
+    const removeTreeCalls = vi.mocked(scratch.removeTree).mock.calls;
+
+    expect(outcome).toEqual({
+      outcome: "failed",
+      error: {
+        kind: "pack-failed",
+        failure: {
+          kind: "build-failed",
+          failure: { kind: "bundle-failed", detail: "Could not resolve" },
+        },
+      },
+    });
+    expect(runCalls).toEqual([]);
+    expect(removeTreeCalls).toEqual([[{ path: "/scratch" }]]);
+  });
+
+  it("fails when the temporary consumer root cannot be removed after the steps pass", async () => {
+    const reportPass = vi.fn<(pass: ProofPass) => void>();
+    const removeTree = vi.fn<ScratchFilesPort["removeTree"]>().mockReturnValue(SCRATCH_FAILURE);
+    const request = proofRequest({ scratch: scratchPort({ removeTree }) });
+
+    const outcome = await proveInstall({ ...request, reportPass });
+
+    expect(outcome).toEqual({
+      outcome: "failed",
+      error: {
+        kind: "step-failed",
+        step: { kind: "remove-temporary-root" },
+        fault: { kind: "unconverted", text: "EBUSY: resource busy" },
+      },
     });
   });
 
-  it("exits 1 naming the package root it cannot locate from a module URL that is not a file", async () => {
-    const proofProcess = processPort();
+  it("fails creating nothing further when the temporary consumer root cannot be created", async () => {
+    const reportPass = vi.fn<(pass: ProofPass) => void>();
+    const commands = commandsReturning(EXITED_PASSING);
+    const createTemporaryDirectory = vi
+      .fn<ScratchFilesPort["createTemporaryDirectory"]>()
+      .mockReturnValue(SCRATCH_FAILURE);
+    const request = proofRequest({
+      commands,
+      scratch: scratchPort({ createTemporaryDirectory }),
+    });
 
-    await runInstallProof(
-      proofRequest({ process: proofProcess, moduleUrl: "https://example.com/install-proof.ts" }),
-    );
+    const outcome = await proveInstall({ ...request, reportPass });
+    const runCalls = vi.mocked(commands.run).mock.calls;
 
-    const report = reportOf({ process: proofProcess });
+    expect(outcome).toEqual({
+      outcome: "failed",
+      error: {
+        kind: "step-failed",
+        step: { kind: "create-temporary-root" },
+        fault: { kind: "unconverted", text: "EBUSY: resource busy" },
+      },
+    });
+    expect(runCalls).toEqual([]);
+  });
 
-    expect(report.exits).toEqual([[{ code: 1 }]]);
+  it("fails at locating the package root from a module URL that is not a file", async () => {
+    const reportPass = vi.fn<(pass: ProofPass) => void>();
+    const request = proofRequest({ moduleUrl: "https://example.com/install-proof.ts" });
+
+    const outcome = await proveInstall({ ...request, reportPass });
+
+    expect(outcome).toEqual({
+      outcome: "failed",
+      error: {
+        kind: "step-failed",
+        step: { kind: "locate-package-root" },
+        fault: { kind: "unconverted", text: "the text is not a file: URL" },
+      },
+    });
   });
 });
 
@@ -1174,191 +1105,122 @@ const GIVEN_TARBALL = "/artefacts/hailstails-hone-1.0.0.tgz";
 
 const COPIED_TARBALL = "/scratch/given-tarball/hailstails-hone.tgz";
 
-describe("runInstallProof, given a tarball to prove", () => {
+describe("proveInstall, given a tarball to prove", () => {
   it("copies the given tarball into the temporary root and installs that copy, packing nothing", async () => {
-    const proofProcess = processPort(["--tarball", GIVEN_TARBALL]);
+    const reportPass = vi.fn<(pass: ProofPass) => void>();
     const packer = packerReturning({ outcome: "ok", value: TARBALL });
     const scratch = scratchPort({});
     const fileText = fileTextPort();
+    const proofProcess = processPort(["--tarball", GIVEN_TARBALL]);
+    const request = proofRequest({ process: proofProcess, packer, scratch, fileText });
 
-    await runInstallProof(proofRequest({ process: proofProcess, packer, scratch, fileText }));
-
+    const outcome = await proveInstall({ ...request, reportPass });
     const packed = vi.mocked(packer.pack).mock.calls;
     const copied = vi.mocked(scratch.copyTree).mock.calls[0];
     const manifest = vi.mocked(fileText.write).mock.calls[0];
-    const report = reportOf({ process: proofProcess });
 
-    expect({
-      packed,
-      copied,
-      manifest,
-      exits: report.exits,
-    }).toEqual({
+    expect({ outcome, packed, copied, manifest }).toEqual({
+      outcome: { outcome: "ok", value: null },
       packed: [],
       copied: [{ from: GIVEN_TARBALL, to: COPIED_TARBALL, disposition: expect.any(Function) }],
       manifest: [
         {
           path: "/scratch/audit/package.json",
-          text: `{
-  "private": true,
-  "type": "commonjs",
-  "packageManager": "pnpm@10.34.9",
-  "scripts": {
-    "hone:check": "hone check --repo .",
-    "hone:project": "hone project --repo .",
-    "hone:upgrade": "hone upgrade --repo ."
-  },
-  "devDependencies": {
-    "typescript": "4.8.4",
-    "@hailstails/hone": "file:../given-tarball/hailstails-hone.tgz"
-  }
-}
-`,
+          text: '{\n  "private": true,\n  "type": "commonjs",\n  "packageManager": "pnpm@10.34.9",\n  "scripts": {\n    "hone:check": "hone check --repo .",\n    "hone:project": "hone project --repo .",\n    "hone:upgrade": "hone upgrade --repo ."\n  },\n  "devDependencies": {\n    "typescript": "4.8.4",\n    "@hailstails/hone": "file:../given-tarball/hailstails-hone.tgz"\n  }\n}\n',
         },
       ],
-      exits: [[{ code: 0 }]],
     });
   });
 
   it("resolves a relative tarball path against the working directory", async () => {
+    const reportPass = vi.fn<(pass: ProofPass) => void>();
     const scratch = scratchPort({});
+    const proofProcess = processPort(["--tarball", "artefacts/hailstails-hone-1.0.0.tgz"]);
+    const request = proofRequest({ process: proofProcess, scratch });
 
-    await runInstallProof(
-      proofRequest({
-        process: processPort(["--tarball", "artefacts/hailstails-hone-1.0.0.tgz"]),
-        scratch,
-      }),
-    );
+    await proveInstall({ ...request, reportPass });
+    const copyTreeFirstCall = vi.mocked(scratch.copyTree).mock.calls[0];
 
-    const copied = vi.mocked(scratch.copyTree).mock.calls[0];
-
-    expect(copied).toEqual([
+    expect(copyTreeFirstCall).toEqual([
       { from: GIVEN_TARBALL, to: COPIED_TARBALL, disposition: expect.any(Function) },
     ]);
   });
 });
 
-describe("runInstallProof, failing to take the given tarball", () => {
-  it("exits 1 naming a relative tarball path it cannot resolve when the working directory is unusable, creating nothing", async () => {
-    const proofProcess = processPort(["--tarball", "artefacts/hailstails-hone-1.0.0.tgz"]);
+describe("proveInstall, failing to take the given tarball", () => {
+  it("fails naming a relative tarball path it cannot resolve when the working directory is unusable, creating nothing", async () => {
+    const reportPass = vi.fn<(pass: ProofPass) => void>();
     const scratch = scratchPort({});
-
-    await runInstallProof(
-      proofRequest({
-        process: proofProcess,
-        scratch,
-        path: createPathPort({ flavour: "posix", workingDirectory: () => "unusable" }),
-      }),
-    );
-
-    const created = vi.mocked(scratch.createTemporaryDirectory).mock.calls;
-
-    const report = reportOf({ process: proofProcess });
-
-    expect({
-      report,
-      created,
-    }).toEqual({
-      report: {
-        writes: [
-          [
-            {
-              text: expect.stringMatching(
-                /^FAIL: .*\bartefacts\/hailstails-hone-1\.0\.0\.tgz: .+\n$/u,
-              ),
-            },
-          ],
-        ],
-        exits: [[{ code: 1 }]],
-      },
-      created: [],
+    const request = proofRequest({
+      process: processPort(["--tarball", "artefacts/hailstails-hone-1.0.0.tgz"]),
+      scratch,
+      path: createPathPort({ flavour: "posix", workingDirectory: () => "unusable" }),
     });
+
+    const outcome = await proveInstall({ ...request, reportPass });
+    const createTemporaryDirectoryCalls = vi.mocked(scratch.createTemporaryDirectory).mock.calls;
+
+    expect(outcome).toEqual({
+      outcome: "failed",
+      error: {
+        kind: "step-failed",
+        step: { kind: "resolve-tarball", given: "artefacts/hailstails-hone-1.0.0.tgz" },
+        fault: { kind: "working-directory-unusable" },
+      },
+    });
+    expect(createTemporaryDirectoryCalls).toEqual([]);
   });
 
-  it("exits 1 naming the copy that failed, running no consumer and removing the temporary root", async () => {
-    const proofProcess = processPort(["--tarball", GIVEN_TARBALL]);
+  it("fails naming the copy that failed, running no consumer and removing the temporary root", async () => {
+    const reportPass = vi.fn<(pass: ProofPass) => void>();
     const commands = commandsReturning(EXITED_PASSING);
     const scratch = scratchPort({
       copyTree: vi.fn<ScratchFilesPort["copyTree"]>().mockReturnValue(SCRATCH_FAILURE),
     });
+    const proofProcess = processPort(["--tarball", GIVEN_TARBALL]);
+    const request = proofRequest({ process: proofProcess, commands, scratch });
 
-    await runInstallProof(proofRequest({ process: proofProcess, commands, scratch }));
+    const outcome = await proveInstall({ ...request, reportPass });
+    const runCalls = vi.mocked(commands.run).mock.calls;
+    const removeTreeCalls = vi.mocked(scratch.removeTree).mock.calls;
 
-    const runs = vi.mocked(commands.run).mock.calls;
-    const removed = vi.mocked(scratch.removeTree).mock.calls;
-
-    const report = reportOf({ process: proofProcess });
-
-    expect({
-      report,
-      runs,
-      removed,
-    }).toEqual({
-      report: {
-        writes: [
-          [
-            {
-              text: expect.stringMatching(
-                /^FAIL: .* \/artefacts\/hailstails-hone-1\.0\.0\.tgz\b.*: EBUSY: resource busy\n$/u,
-              ),
-            },
-          ],
-        ],
-        exits: [[{ code: 1 }]],
+    expect(outcome).toEqual({
+      outcome: "failed",
+      error: {
+        kind: "step-failed",
+        step: { kind: "copy-tarball", given: GIVEN_TARBALL },
+        fault: { kind: "unconverted", text: "EBUSY: resource busy" },
       },
-      runs: [],
-      removed: [[{ path: "/scratch" }]],
     });
+    expect(runCalls).toEqual([]);
+    expect(removeTreeCalls).toEqual([[{ path: "/scratch" }]]);
   });
 });
 
-describe("runInstallProof, taking its arguments", () => {
+describe("proveInstall, taking its arguments", () => {
   it.each([
-    {
-      scriptArguments: ["--tarball"],
-      shown: '["--tarball"]',
-      failure: /^FAIL: .*--tarball\b.* \["--tarball"\]\n$/u,
-    },
-    {
-      scriptArguments: ["--tarball", GIVEN_TARBALL, "--tarball", GIVEN_TARBALL],
-      shown:
-        '["--tarball","/artefacts/hailstails-hone-1.0.0.tgz","--tarball","/artefacts/hailstails-hone-1.0.0.tgz"]',
-      failure:
-        /^FAIL: .*--tarball\b.* \["--tarball","\/artefacts\/hailstails-hone-1\.0\.0\.tgz","--tarball","\/artefacts\/hailstails-hone-1\.0\.0\.tgz"\]\n$/u,
-    },
-    {
-      scriptArguments: ["--pack"],
-      shown: '["--pack"]',
-      failure: /^FAIL: .*--tarball\b.* \["--pack"\]\n$/u,
-    },
+    { given: ["--tarball"] },
+    { given: ["--tarball", GIVEN_TARBALL, "--tarball", GIVEN_TARBALL] },
+    { given: ["--pack"] },
   ])(
-    "exits 1 naming the arguments it takes, creating nothing, given $shown",
-    async ({ scriptArguments, failure }) => {
-      const proofProcess = processPort(scriptArguments);
+    "fails naming the arguments it was given and the option it takes, creating nothing, given $given",
+    async ({ given }) => {
+      const reportPass = vi.fn<(pass: ProofPass) => void>();
       const scratch = scratchPort({});
+      const request = proofRequest({ process: processPort(given), scratch });
 
-      await runInstallProof(proofRequest({ process: proofProcess, scratch }));
+      const outcome = await proveInstall({ ...request, reportPass });
+      const createTemporaryDirectoryCalls = vi.mocked(scratch.createTemporaryDirectory).mock.calls;
 
-      const created = vi.mocked(scratch.createTemporaryDirectory).mock.calls;
-
-      const report = reportOf({ process: proofProcess });
-
-      expect({
-        report,
-        created,
-      }).toEqual({
-        report: {
-          writes: [
-            [
-              {
-                text: expect.stringMatching(failure),
-              },
-            ],
-          ],
-          exits: [[{ code: 1 }]],
+      expect(outcome).toEqual({
+        outcome: "failed",
+        error: {
+          kind: "step-failed",
+          step: { kind: "read-arguments", given },
+          fault: { kind: "arguments-unrecognised", option: "--tarball" },
         },
-        created: [],
       });
+      expect(createTemporaryDirectoryCalls).toEqual([]);
     },
   );
 });
