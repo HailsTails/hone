@@ -7,6 +7,7 @@ import type { Result } from "../../../../../domain/result.ts";
 import { createEdition } from "../../../../../domain/rule-set/create-edition.ts";
 import type { CheckBinding } from "../../../../../domain/runner/check-binding.ts";
 import type { PieceFailure } from "../../../../../domain/runner/piece-failure-types.ts";
+import { everyOk } from "../../../../../domain/settings/every-ok.ts";
 import { repoPathSchema } from "../../../../hone-records-folder/repo-path.ts";
 import type { CodeLine } from "../../runner/pieces/code-text.ts";
 import { textsDisk } from "../../runner/pieces/walker-disk.ts";
@@ -407,6 +408,76 @@ describe("CD-17 clock observations on code text", () => {
         check: ADDRESS,
         anchor: { line: 5, column: 0 },
         snippet: "const other = ready ? skip : setTimeout;",
+      },
+    ]);
+  });
+
+  it("at edition 2 reports a Date whose argument wraps onto the next line", () => {
+    const filePath = createRepoPath(FILE);
+    assert(filePath.outcome === "ok");
+    const secondEdition = createEdition("2");
+    assert(secondEdition.outcome === "ok");
+    const editionTwoClause: CheckBinding = { ...CLAUSE, edition: secondEdition.value };
+    const codeLines: readonly CodeLine[] = [
+      { source: "const parsed = new Date(", code: "const parsed = new Date(" },
+      { source: "  request.text,", code: "  request.text," },
+      { source: ");", code: ");" },
+    ];
+    const prepared = prepareCheck({ file: filePath.value, binding: editionTwoClause });
+    assert(prepared.outcome === "ok");
+    const selected = prepared.value.createFileCheck({ file: filePath.value, readText: vi.fn() });
+    assert(selected.outcome === "ok");
+    assert(selected.value.kind === "code-lines");
+
+    const hits = selected.value.mapCodeLinesToHits({ codeLines });
+
+    expect(hits).toEqual([
+      { check: ADDRESS, anchor: { line: 1, column: 0 }, snippet: "const parsed = new Date(" },
+    ]);
+  });
+
+  it("reads each binding's line with the patterns of its own edition", () => {
+    const filePath = createRepoPath(FILE);
+    assert(filePath.outcome === "ok");
+    const editions = everyOk({ entries: ["1", "2"] as const, resolve: createEdition });
+    assert(editions.outcome === "ok");
+    const [firstEdition, secondEdition] = editions.value;
+    const teamAddress: CheckAddressText = "acme-clock#clock-sources";
+    const codeLines: readonly CodeLine[] = [
+      { source: "const parsed = new Date(text);", code: "const parsed = new Date(text);" },
+      { source: "const started = performance.now();", code: "const started = performance.now();" },
+    ];
+    const prepared = check.createCheck({
+      bindings: [
+        { ...CLAUSE, edition: firstEdition },
+        { ...CLAUSE, address: teamAddress, edition: secondEdition },
+      ],
+      repository: {
+        files: [filePath.value],
+        readPresence: vi.fn().mockReturnValue("present"),
+        disk: EMPTY_DISK,
+        testFiles: {
+          suffixes: ["test", "spec"],
+          folders: [],
+          integrationSuffixes: ["integration"],
+        },
+        readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
+      },
+      syntaxApi: SYNTAX_API,
+    });
+    assert(prepared.outcome === "ok");
+    const selected = prepared.value.createFileCheck({ file: filePath.value, readText: vi.fn() });
+    assert(selected.outcome === "ok");
+    assert(selected.value.kind === "code-lines");
+
+    const hits = selected.value.mapCodeLinesToHits({ codeLines });
+
+    expect(hits).toEqual([
+      { check: ADDRESS, anchor: { line: 1, column: 0 }, snippet: "const parsed = new Date(text);" },
+      {
+        check: teamAddress,
+        anchor: { line: 2, column: 0 },
+        snippet: "const started = performance.now();",
       },
     ]);
   });
