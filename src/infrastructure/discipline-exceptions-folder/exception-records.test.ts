@@ -32,6 +32,7 @@ import {
   parseExceptionEntries,
   mapEntriesToSingleFilePlaces,
 } from "./exception-records.ts";
+import { mapImportRefusalToDetail } from "./import-refusal.ts";
 
 const VERSION_ONE_CAUSAL_WHY_CHAIN: VersionOneWhyChain = {
   whys: [
@@ -1363,6 +1364,15 @@ describe("parseExceptionEntries imported records against the base revision", () 
     const recordsFile = createRepoPath(RECORDS_FILE);
     assert(recordsFile.outcome === "ok");
     const at0 = createPlace({ file: recordsFile.value, index: 0 });
+    const detail = mapImportRefusalToDetail({
+      refusal: {
+        kind: "source-not-listing",
+        source: IMPORTED_CARVE_OUT.provenance.source,
+        file: IMPORTED_CARVE_OUT.file,
+        listing: IMPORT_SOURCE,
+      },
+      importedKind: "file-carve-out",
+    });
 
     const reading = parseExceptionEntries({
       entries: [{ place: at0, entry: IMPORTED_CARVE_OUT }],
@@ -1376,43 +1386,55 @@ describe("parseExceptionEntries imported records against the base revision", () 
       invalid: [
         {
           place: { layout: "single-file", file: "discipline-exceptions.json", index: 0 },
-          problem: { kind: "import-unverified", detail: expect.any(String) },
+          problem: { kind: "import-unverified", detail },
         },
       ],
     });
   });
 
   it.each([
-    {
-      entry: IMPORTED_CARVE_OUT,
-      way: "give it a whyChain, or remove its provenance to keep it as debt",
-    },
-    { entry: LOCATION, way: "give it a whyChain" },
-  ])("names the way out for an unverified $entry.kind import", ({ entry, way }) => {
-    const addresses = everyOk({ entries: SELECTED_ADDRESSES, resolve: createClauseAddress });
-    assert(addresses.outcome === "ok");
-    const [classSyntax, noTmpFiles] = addresses.value;
-    const recordsFile = createRepoPath(RECORDS_FILE);
-    assert(recordsFile.outcome === "ok");
-    const at0 = createPlace({ file: recordsFile.value, index: 0 });
-
-    const reading = parseExceptionEntries({
-      entries: [{ place: at0, entry }],
-      selection: createSelection({ classSyntax, noTmpFiles }),
-      fileExceptionWhyChains: "required",
-      baseline: NOTHING_AT_BASE,
-    }).invalid;
-
-    expect(reading).toEqual([
-      {
-        place: at0,
-        problem: {
-          kind: "import-unverified",
-          detail: expect.stringMatching(new RegExp(`: ${way}$`)),
+    { entry: IMPORTED_CARVE_OUT, listing: IMPORT_SOURCE },
+    { entry: LOCATION, listing: ".constitution-authorised-locations/cd-14.json" },
+  ])(
+    "refuses a new $entry.kind naming the version 1 file its kind is listed in, and its kind's way out",
+    ({ entry, listing }) => {
+      const addresses = everyOk({ entries: SELECTED_ADDRESSES, resolve: createClauseAddress });
+      assert(addresses.outcome === "ok");
+      const [classSyntax, noTmpFiles] = addresses.value;
+      const recordsFile = createRepoPath(RECORDS_FILE);
+      assert(recordsFile.outcome === "ok");
+      const place = createPlace({ file: recordsFile.value, index: 0 });
+      const detail = mapImportRefusalToDetail({
+        refusal: {
+          kind: "source-not-listing",
+          source: entry.provenance.source,
+          file: entry.file,
+          listing,
         },
-      },
-    ]);
-  });
+        importedKind: entry.kind,
+      });
+
+      const reading = parseExceptionEntries({
+        entries: [{ place, entry }],
+        selection: createSelection({ classSyntax, noTmpFiles }),
+        fileExceptionWhyChains: "required",
+        baseline: NOTHING_AT_BASE,
+      });
+
+      expect(reading).toEqual({
+        records: [],
+        invalid: [
+          {
+            place,
+            problem: {
+              kind: "import-unverified",
+              detail,
+            },
+          },
+        ],
+      });
+    },
+  );
 
   it("refuses a new record without a why-chain whose provenance source at base does not list the file", () => {
     const addresses = everyOk({ entries: SELECTED_ADDRESSES, resolve: createClauseAddress });
@@ -1425,6 +1447,15 @@ describe("parseExceptionEntries imported records against the base revision", () 
     assert(built.outcome === "ok");
     const [recordsFile, importSource] = built.value;
     const at0 = createPlace({ file: recordsFile, index: 0 });
+    const detail = mapImportRefusalToDetail({
+      refusal: {
+        kind: "source-not-listing",
+        source: IMPORTED_CARVE_OUT.provenance.source,
+        file: IMPORTED_CARVE_OUT.file,
+        listing: IMPORT_SOURCE,
+      },
+      importedKind: "file-carve-out",
+    });
 
     const reading = parseExceptionEntries({
       entries: [{ place: at0, entry: IMPORTED_CARVE_OUT }],
@@ -1441,7 +1472,7 @@ describe("parseExceptionEntries imported records against the base revision", () 
       invalid: [
         {
           place: { layout: "single-file", file: "discipline-exceptions.json", index: 0 },
-          problem: { kind: "import-unverified", detail: expect.any(String) },
+          problem: { kind: "import-unverified", detail },
         },
       ],
     });
@@ -1459,6 +1490,10 @@ describe("parseExceptionEntries imported records against the base revision", () 
       sourceTextsAtBase: new Map(),
     });
     const edited = { ...IMPORTED_CARVE_OUT, reason: "legacy class, now partly paid down" };
+    const detail = mapImportRefusalToDetail({
+      refusal: { kind: "edited" },
+      importedKind: "file-carve-out",
+    });
 
     const reading = parseExceptionEntries({
       entries: [{ place: at0, entry: edited }],
@@ -1479,7 +1514,7 @@ describe("parseExceptionEntries imported records against the base revision", () 
         invalid: [
           {
             place: { layout: "single-file", file: "discipline-exceptions.json", index: 0 },
-            problem: { kind: "import-unverified", detail: expect.any(String) },
+            problem: { kind: "import-unverified", detail },
           },
         ],
       },
@@ -1498,6 +1533,15 @@ describe("parseExceptionEntries imported records against the base revision", () 
     assert(built.outcome === "ok");
     const [recordsFile, importSource] = built.value;
     const at0 = createPlace({ file: recordsFile, index: 0 });
+    const detail = mapImportRefusalToDetail({
+      refusal: {
+        kind: "source-not-listing",
+        source: IMPORTED_CARVE_OUT.provenance.source,
+        file: IMPORTED_CARVE_OUT.file,
+        listing: IMPORT_SOURCE,
+      },
+      importedKind: "file-carve-out",
+    });
 
     const reading = parseExceptionEntries({
       entries: [{ place: at0, entry: IMPORTED_CARVE_OUT }],
@@ -1519,7 +1563,7 @@ describe("parseExceptionEntries imported records against the base revision", () 
       invalid: [
         {
           place: { layout: "single-file", file: "discipline-exceptions.json", index: 0 },
-          problem: { kind: "import-unverified", detail: expect.any(String) },
+          problem: { kind: "import-unverified", detail },
         },
       ],
     });
@@ -1536,6 +1580,15 @@ describe("parseExceptionEntries imported records against the base revision", () 
     assert(built.outcome === "ok");
     const [recordsFile, importSource] = built.value;
     const at0 = createPlace({ file: recordsFile, index: 0 });
+    const detail = mapImportRefusalToDetail({
+      refusal: {
+        kind: "source-not-listing",
+        source: `${IMPORT_SOURCE}#1`,
+        file: IMPORTED_CARVE_OUT.file,
+        listing: IMPORT_SOURCE,
+      },
+      importedKind: "file-carve-out",
+    });
 
     const reading = parseExceptionEntries({
       entries: [
@@ -1562,7 +1615,7 @@ describe("parseExceptionEntries imported records against the base revision", () 
       invalid: [
         {
           place: { layout: "single-file", file: "discipline-exceptions.json", index: 0 },
-          problem: { kind: "import-unverified", detail: expect.any(String) },
+          problem: { kind: "import-unverified", detail },
         },
       ],
     });
@@ -1579,6 +1632,15 @@ describe("parseExceptionEntries imported records against the base revision", () 
     assert(built.outcome === "ok");
     const [recordsFile, otherDisciplineSource] = built.value;
     const at0 = createPlace({ file: recordsFile, index: 0 });
+    const detail = mapImportRefusalToDetail({
+      refusal: {
+        kind: "source-not-listing",
+        source: `${otherDisciplineSource}#0`,
+        file: IMPORTED_CARVE_OUT.file,
+        listing: IMPORT_SOURCE,
+      },
+      importedKind: "file-carve-out",
+    });
 
     const reading = parseExceptionEntries({
       entries: [
@@ -1606,7 +1668,7 @@ describe("parseExceptionEntries imported records against the base revision", () 
       invalid: [
         {
           place: { layout: "single-file", file: "discipline-exceptions.json", index: 0 },
-          problem: { kind: "import-unverified", detail: expect.any(String) },
+          problem: { kind: "import-unverified", detail },
         },
       ],
     });
@@ -1623,6 +1685,15 @@ describe("parseExceptionEntries imported records against the base revision", () 
     assert(built.outcome === "ok");
     const [recordsFile, authorisationSource] = built.value;
     const at0 = createPlace({ file: recordsFile, index: 0 });
+    const detail = mapImportRefusalToDetail({
+      refusal: {
+        kind: "source-not-listing",
+        source: `${authorisationSource}#0`,
+        file: IMPORTED_CARVE_OUT.file,
+        listing: IMPORT_SOURCE,
+      },
+      importedKind: "file-carve-out",
+    });
 
     const reading = parseExceptionEntries({
       entries: [
@@ -1650,7 +1721,7 @@ describe("parseExceptionEntries imported records against the base revision", () 
       invalid: [
         {
           place: { layout: "single-file", file: "discipline-exceptions.json", index: 0 },
-          problem: { kind: "import-unverified", detail: expect.any(String) },
+          problem: { kind: "import-unverified", detail },
         },
       ],
     });
@@ -1667,6 +1738,10 @@ describe("parseExceptionEntries imported records against the base revision", () 
     assert(built.outcome === "ok");
     const [recordsFile, importSource] = built.value;
     const at0 = createPlace({ file: recordsFile, index: 0 });
+    const detail = mapImportRefusalToDetail({
+      refusal: { kind: "edited" },
+      importedKind: "file-carve-out",
+    });
 
     const reading = parseExceptionEntries({
       entries: [
@@ -1688,7 +1763,7 @@ describe("parseExceptionEntries imported records against the base revision", () 
       invalid: [
         {
           place: { layout: "single-file", file: "discipline-exceptions.json", index: 0 },
-          problem: { kind: "import-unverified", detail: expect.any(String) },
+          problem: { kind: "import-unverified", detail },
         },
       ],
     });
@@ -1971,6 +2046,10 @@ describe("parseExceptionEntries follows a file renamed since the base revision",
     assert(built.outcome === "ok");
     const [recordsFile, importSource, movedLegacy, legacyAtBase] = built.value;
     const at0 = createPlace({ file: recordsFile, index: 0 });
+    const detail = mapImportRefusalToDetail({
+      refusal: { kind: "edited" },
+      importedKind: "file-carve-out",
+    });
 
     const reading = parseExceptionEntries({
       entries: [
@@ -1996,8 +2075,7 @@ describe("parseExceptionEntries follows a file renamed since the base revision",
           place: at0,
           problem: {
             kind: "import-unverified",
-            detail:
-              "the imported record was edited since the base revision: give it a whyChain, or remove its provenance to keep it as debt",
+            detail,
           },
         },
       ],
@@ -2066,6 +2144,15 @@ describe("parseExceptionEntries follows a file renamed since the base revision",
       assert(built.outcome === "ok");
       const [recordsFile, importSource, movedLegacy, legacyAtBase] = built.value;
       const at0 = createPlace({ file: recordsFile, index: 0 });
+      const detail = mapImportRefusalToDetail({
+        refusal: {
+          kind: "source-not-listing",
+          source: IMPORTED_CARVE_OUT.provenance.source,
+          file: legacyAtBase,
+          listing: IMPORT_SOURCE,
+        },
+        importedKind: "file-carve-out",
+      });
 
       const reading = parseExceptionEntries({
         entries: [{ place: at0, entry: MOVED_IMPORTED_CARVE_OUT }],
@@ -2086,8 +2173,7 @@ describe("parseExceptionEntries follows a file renamed since the base revision",
             place: at0,
             problem: {
               kind: "import-unverified",
-              detail:
-                "the record is new since the base revision, and its provenance source .constitution-carve-outs/cd-14.json#0 is not an entry at the base revision listing src/legacy.ts under .constitution-carve-outs/cd-14.json: give it a whyChain, or remove its provenance to keep it as debt",
+              detail,
             },
           },
         ],
@@ -2178,11 +2264,10 @@ describe("parseExceptionEntries follows a file renamed since the base revision",
     assert(built.outcome === "ok");
     const [recordsFile, movedLegacy, legacyAtBase, movedProof, proofAtBase] = built.value;
     const at0 = createPlace({ file: recordsFile, index: 0 });
-    const provenance = {
-      kind: "inherited-debt",
-      source: ".constitution-carve-outs/cd-14.json#0",
-      decision: "fictional migration fixture; not a live debt decision",
-    } as const;
+    const detail = mapImportRefusalToDetail({
+      refusal: { kind: "edited" },
+      importedKind: "file-carve-out",
+    });
 
     const reading = parseExceptionEntries({
       entries: [
@@ -2193,7 +2278,7 @@ describe("parseExceptionEntries follows a file renamed since the base revision",
             clause: "CD-14#class-syntax",
             file: "src/moved/legacy.ts",
             reason,
-            provenance,
+            provenance: IMPORTED_CARVE_OUT.provenance,
           },
         },
       ],
@@ -2207,7 +2292,7 @@ describe("parseExceptionEntries follows a file renamed since the base revision",
             clause: "CD-14#class-syntax",
             file: "src/legacy.ts",
             reason: baseReason,
-            provenance,
+            provenance: IMPORTED_CARVE_OUT.provenance,
           },
         ],
         sourceTextsAtBase: new Map(),
@@ -2225,8 +2310,7 @@ describe("parseExceptionEntries follows a file renamed since the base revision",
           place: at0,
           problem: {
             kind: "import-unverified",
-            detail:
-              "the imported record was edited since the base revision: give it a whyChain, or remove its provenance to keep it as debt",
+            detail,
           },
         },
       ],
@@ -2360,6 +2444,10 @@ describe("parseExceptionEntries follows a file renamed since the base revision",
     assert(built.outcome === "ok");
     const [recordsFile, importSource, movedLegacy, legacyAtBase] = built.value;
     const at0 = createPlace({ file: recordsFile, index: 0 });
+    const detail = mapImportRefusalToDetail({
+      refusal: { kind: "edited" },
+      importedKind: "file-carve-out",
+    });
 
     const reading = parseExceptionEntries({
       entries: [
@@ -2370,11 +2458,7 @@ describe("parseExceptionEntries follows a file renamed since the base revision",
             clause: "CD-14#class-syntax",
             file: "src/legacy.ts",
             reason: "legacy class, now partly paid down",
-            provenance: {
-              kind: "inherited-debt",
-              source: ".constitution-carve-outs/cd-14.json#0",
-              decision: "fictional migration fixture; not a live debt decision",
-            },
+            provenance: IMPORTED_CARVE_OUT.provenance,
           },
         },
       ],
@@ -2388,11 +2472,7 @@ describe("parseExceptionEntries follows a file renamed since the base revision",
             clause: "CD-14#class-syntax",
             file: "src/legacy.ts",
             reason: "legacy class awaiting paydown",
-            provenance: {
-              kind: "inherited-debt",
-              source: ".constitution-carve-outs/cd-14.json#0",
-              decision: "fictional migration fixture; not a live debt decision",
-            },
+            provenance: IMPORTED_CARVE_OUT.provenance,
           },
         ],
         sourceTextsAtBase: new Map([[importSource, '[{ "files": ["src/legacy.ts"] }]']]),
@@ -2407,8 +2487,7 @@ describe("parseExceptionEntries follows a file renamed since the base revision",
           place: at0,
           problem: {
             kind: "import-unverified",
-            detail:
-              "the imported record was edited since the base revision: give it a whyChain, or remove its provenance to keep it as debt",
+            detail,
           },
         },
       ],
@@ -2444,6 +2523,10 @@ describe("parseExceptionEntries follows a file renamed since the base revision",
       assert(built.outcome === "ok");
       const [recordsFile, renamedTo, renamedFrom] = built.value;
       const at0 = createPlace({ file: recordsFile, index: 0 });
+      const detail = mapImportRefusalToDetail({
+        refusal: { kind: "edited" },
+        importedKind: "file-carve-out",
+      });
 
       const reading = parseExceptionEntries({
         entries: [
@@ -2454,11 +2537,7 @@ describe("parseExceptionEntries follows a file renamed since the base revision",
               clause: "CD-14#class-syntax",
               file: "src/legacy.ts",
               reason,
-              provenance: {
-                kind: "inherited-debt",
-                source: ".constitution-carve-outs/cd-14.json#0",
-                decision: "fictional migration fixture; not a live debt decision",
-              },
+              provenance: IMPORTED_CARVE_OUT.provenance,
             },
           },
         ],
@@ -2472,11 +2551,7 @@ describe("parseExceptionEntries follows a file renamed since the base revision",
               clause: "CD-14#class-syntax",
               file: "src/legacy.ts",
               reason: baseReason,
-              provenance: {
-                kind: "inherited-debt",
-                source: ".constitution-carve-outs/cd-14.json#0",
-                decision: "fictional migration fixture; not a live debt decision",
-              },
+              provenance: IMPORTED_CARVE_OUT.provenance,
             },
           ],
           sourceTextsAtBase: new Map(),
@@ -2491,8 +2566,7 @@ describe("parseExceptionEntries follows a file renamed since the base revision",
             place: at0,
             problem: {
               kind: "import-unverified",
-              detail:
-                "the imported record was edited since the base revision: give it a whyChain, or remove its provenance to keep it as debt",
+              detail,
             },
           },
         ],
@@ -2596,6 +2670,15 @@ describe("parseExceptionEntries follows a file renamed since the base revision",
     assert(built.outcome === "ok");
     const [recordsFile, importSource] = built.value;
     const at0 = createPlace({ file: recordsFile, index: 0 });
+    const detail = mapImportRefusalToDetail({
+      refusal: {
+        kind: "source-not-listing",
+        source: IMPORTED_CARVE_OUT.provenance.source,
+        file: MOVED_IMPORTED_CARVE_OUT.file,
+        listing: IMPORT_SOURCE,
+      },
+      importedKind: "file-carve-out",
+    });
 
     const reading = parseExceptionEntries({
       entries: [{ place: at0, entry: MOVED_IMPORTED_CARVE_OUT }],
@@ -2616,8 +2699,7 @@ describe("parseExceptionEntries follows a file renamed since the base revision",
           place: at0,
           problem: {
             kind: "import-unverified",
-            detail:
-              "the record is new since the base revision, and its provenance source .constitution-carve-outs/cd-14.json#0 is not an entry at the base revision listing src/moved/legacy.ts under .constitution-carve-outs/cd-14.json: give it a whyChain, or remove its provenance to keep it as debt",
+            detail,
           },
         },
       ],
@@ -2798,6 +2880,15 @@ describe("parseExceptionEntries when file exception why-chains are optional", ()
     const recordsFile = createRepoPath(RECORDS_FILE);
     assert(recordsFile.outcome === "ok");
     const at0 = createPlace({ file: recordsFile.value, index: 0 });
+    const detail = mapImportRefusalToDetail({
+      refusal: {
+        kind: "source-not-listing",
+        source: IMPORTED_CARVE_OUT.provenance.source,
+        file: IMPORTED_CARVE_OUT.file,
+        listing: IMPORT_SOURCE,
+      },
+      importedKind: "file-carve-out",
+    });
 
     const reading = parseWithOptionalWhyChains({
       selection: createSelection({ classSyntax, noTmpFiles }),
@@ -2810,7 +2901,7 @@ describe("parseExceptionEntries when file exception why-chains are optional", ()
       invalid: [
         {
           place: { layout: "single-file", file: "discipline-exceptions.json", index: 0 },
-          problem: { kind: "import-unverified", detail: expect.any(String) },
+          problem: { kind: "import-unverified", detail },
         },
       ],
     });
@@ -3082,6 +3173,15 @@ describe("parseExceptionEntries holds a file carve-out as debt, which needs no w
     assert(recordsFile.outcome === "ok");
     const at0 = createPlace({ file: recordsFile.value, index: 0 });
     const at1 = createPlace({ file: recordsFile.value, index: 1 });
+    const detail = mapImportRefusalToDetail({
+      refusal: {
+        kind: "source-not-listing",
+        source: IMPORTED_CARVE_OUT.provenance.source,
+        file: IMPORTED_CARVE_OUT.file,
+        listing: IMPORT_SOURCE,
+      },
+      importedKind: "file-carve-out",
+    });
 
     const reading = parseExceptionEntries({
       entries: [
@@ -3097,7 +3197,7 @@ describe("parseExceptionEntries holds a file carve-out as debt, which needs no w
       records: [],
       invalid: [
         { place: at0, problem: { kind: "why-chain-refused", detail: expect.any(String) } },
-        { place: at1, problem: { kind: "import-unverified", detail: expect.any(String) } },
+        { place: at1, problem: { kind: "import-unverified", detail } },
       ],
     });
   });
@@ -3398,7 +3498,7 @@ describe("parseExceptionEntries judges a chain without rootCheck and readback by
           place: { layout: "single-file", file: "discipline-exceptions.json", index: 0 },
           problem: {
             kind: "why-chain-refused",
-            detail: expect.stringContaining("`whyChain.readback` is required beside `rootCheck`"),
+            detail: expect.stringMatching(/\bwhyChain\.readback\b.*\brootCheck\b/u),
           },
         },
       ],

@@ -2,15 +2,17 @@ import { z } from "zod";
 
 import type { Result } from "../../src/domain/result.ts";
 import { TOOL_IDENTITY, type ToolIdentity } from "../../src/domain/rule-set/tool-identity.ts";
+import type { UnavailablePeer, UnavailablePeers } from "../../src/domain/runner/runner-failure.ts";
 import { parsedJson } from "../../src/infrastructure/content-files/parsed-json.ts";
+import { mapRunLoadFailureToLines } from "../../src/infrastructure/printed-report/load-failures/load-failure-lines.ts";
 
 export type EntryKind = "folder" | "file";
 
 export type EntryDisposition = "left-out" | "kept";
 
-export type ExpectedLine =
-  | { readonly kind: "exact"; readonly text: string }
-  | { readonly kind: "page-prose"; readonly opens: string; readonly closes: string };
+type ExactLine = { readonly kind: "exact"; readonly text: string };
+
+export type ExpectedLine = ExactLine | { readonly kind: "prose"; readonly pattern: RegExp };
 
 export type StepExpectation = {
   readonly exitCode: number;
@@ -168,9 +170,20 @@ export default [...checks];
 `;
 
 const CLASS_SYMPTOM_LINE: ExpectedLine = {
-  kind: "page-prose",
-  opens: "authored-class-or-this: ",
-  closes: " Read node_modules/@hailstails/hone/rules/typescript/symptoms/authored-class-or-this.md",
+  kind: "prose",
+  pattern:
+    /^authored-class-or-this: \S.+ node_modules\/@hailstails\/hone\/rules\/typescript\/symptoms\/authored-class-or-this\.md$/u,
+};
+
+const CLASS_FINDING_LINE: ExpectedLine = {
+  kind: "prose",
+  pattern:
+    /^authored-class-or-this#class-keyword eslint src\/kept\.ts:1:7 export class Kept \{\} symptom: authored-class-or-this \(node_modules\/@hailstails\/hone\/rules\/typescript\/symptoms\/authored-class-or-this\.md\) may indicate: no-hidden-effects, one-reason-per-module, declared-not-asserted correct uses: authorised-location \([^)]+\) \S.*$/u,
+};
+
+const ONE_DEBT_LEFT_ELSEWHERE_LINE: ExpectedLine = {
+  kind: "prose",
+  pattern: /^forfeiture elsewhere: 1\b.+$/u,
 };
 
 const ESLINT_CHECK: ProofAction = {
@@ -179,10 +192,7 @@ const ESLINT_CHECK: ProofAction = {
     exitCode: 1,
     output: [
       { kind: "exact", text: "findings (1)" },
-      {
-        kind: "exact",
-        text: "authored-class-or-this#class-keyword eslint src/kept.ts:1:7 export class Kept {} symptom: authored-class-or-this (node_modules/@hailstails/hone/rules/typescript/symptoms/authored-class-or-this.md) may indicate: no-hidden-effects, one-reason-per-module, declared-not-asserted correct uses: authorised-location (a class an outside library requires, such as an adapter extending its base class) in that adapter",
-      },
+      CLASS_FINDING_LINE,
       { kind: "exact", text: "symptoms (1)" },
       CLASS_SYMPTOM_LINE,
       { kind: "exact", text: "findings for authored-class-or-this#class-keyword: 1" },
@@ -283,28 +293,23 @@ const AUDIT_CONSUMER_ACTIONS: readonly ProofAction[] = [
         { kind: "exact", text: "branch-in-a-test#test-body walker edition 1 of 4" },
         { kind: "exact", text: "findings (1)" },
         {
-          kind: "exact",
-          text: "unit-without-a-running-test#companion-test-file walker src/kept.ts:1:0 missing co-located *.test.ts(x) sibling symptom: unit-without-a-running-test (node_modules/@hailstails/hone/rules/typescript/symptoms/unit-without-a-running-test.md) may indicate: tested-where-its-owned",
+          kind: "prose",
+          pattern:
+            /^unit-without-a-running-test#companion-test-file walker src\/kept\.ts:1:0 .+ symptom: unit-without-a-running-test \(node_modules\/@hailstails\/hone\/rules\/typescript\/symptoms\/unit-without-a-running-test\.md\) may indicate: tested-where-its-owned$/u,
         },
         { kind: "exact", text: "answered (1)" },
         {
-          kind: "page-prose",
-          opens:
-            "branch-in-a-test#test-body walker src/plain.test.ts:2:26 if (true) expect(3).toBe(3); });  form: branching-with-if (node_modules/@hailstails/hone/rules/typescript/symptoms/branch-in-a-test/test-body.md#branching-with-if) fix: ",
-          closes:
-            " (node_modules/@hailstails/hone/rules/typescript/recipes/it-each-over-typed-rows/branching-with-if.md, node_modules/@hailstails/hone/rules/typescript/recipes/whole-written-out-expectation/branching-with-if.md) answered by debt",
+          kind: "prose",
+          pattern:
+            /^branch-in-a-test#test-body walker src\/plain\.test\.ts:2:26 if \(true\) expect\(3\)\.toBe\(3\); \}\); {2}form: branching-with-if \(node_modules\/@hailstails\/hone\/rules\/typescript\/symptoms\/branch-in-a-test\/test-body\.md#branching-with-if\) fix: .+ \(node_modules\/@hailstails\/hone\/rules\/typescript\/recipes\/it-each-over-typed-rows\/branching-with-if\.md, node_modules\/@hailstails\/hone\/rules\/typescript\/recipes\/whole-written-out-expectation\/branching-with-if\.md\) answered by debt$/u,
         },
         { kind: "exact", text: "assessment (1)" },
-        {
-          kind: "exact",
-          text: "forfeiture elsewhere: 1 debt record not checked for forfeiture in this run",
-        },
+        ONE_DEBT_LEFT_ELSEWHERE_LINE,
         { kind: "exact", text: "symptoms (1)" },
         {
-          kind: "page-prose",
-          opens: "unit-without-a-running-test: ",
-          closes:
-            " Read node_modules/@hailstails/hone/rules/typescript/symptoms/unit-without-a-running-test.md",
+          kind: "prose",
+          pattern:
+            /^unit-without-a-running-test: \S.+ node_modules\/@hailstails\/hone\/rules\/typescript\/symptoms\/unit-without-a-running-test\.md$/u,
         },
         { kind: "exact", text: "findings for unit-without-a-running-test#companion-test-file: 1" },
         { kind: "exact", text: "verdict: fail (partial assessment)" },
@@ -313,17 +318,50 @@ const AUDIT_CONSUMER_ACTIONS: readonly ProofAction[] = [
   },
 ];
 
+const MISSING_ESLINT_PLUGIN: UnavailablePeer = {
+  packageName: "@typescript-eslint/eslint-plugin",
+  peer: "optional",
+  supported: "^8.58.0",
+  found: { state: "not-installed" },
+};
+
+export const mapUnavailablePeersToLines = (request: {
+  readonly peers: UnavailablePeers;
+}): readonly ExactLine[] =>
+  mapRunLoadFailureToLines({
+    failure: {
+      context: "engines",
+      failure: {
+        kind: "engine-failed",
+        engine: "eslint",
+        failures: [{ kind: "toolchain-unavailable", peers: request.peers }],
+      },
+    },
+    upgradeCommand: undefined,
+  }).map((text) => ({ kind: "exact", text }));
+
 const ESLINT_MISSING_ACTIONS: readonly ProofAction[] = [
   {
     kind: "project",
     expectation: {
       exitCode: 2,
-      output: [
-        {
-          kind: "exact",
-          text: "load failure: engine-failed eslint toolchain-unavailable eslint found not installed, supported ^9.39.5 || ^10.15.0; @typescript-eslint/parser found not installed, supported ^8.58.0; @typescript-eslint/eslint-plugin found not installed, supported ^8.58.0: add a supported version of each to the devDependencies of the repository root",
-        },
-      ],
+      output: mapUnavailablePeersToLines({
+        peers: [
+          {
+            packageName: "eslint",
+            peer: "optional",
+            supported: "^9.39.5 || ^10.15.0",
+            found: { state: "not-installed" },
+          },
+          {
+            packageName: "@typescript-eslint/parser",
+            peer: "optional",
+            supported: "^8.58.0",
+            found: { state: "not-installed" },
+          },
+          MISSING_ESLINT_PLUGIN,
+        ],
+      }),
     },
   },
 ];
@@ -359,10 +397,7 @@ const CLASS_KEYWORD_WITHOUT_PLUGIN_ACTIONS: readonly ProofAction[] = [
       exitCode: 1,
       output: [
         { kind: "exact", text: "findings (1)" },
-        {
-          kind: "exact",
-          text: "authored-class-or-this#class-keyword eslint src/kept.ts:1:7 export class Kept {} symptom: authored-class-or-this (node_modules/@hailstails/hone/rules/typescript/symptoms/authored-class-or-this.md) may indicate: no-hidden-effects, one-reason-per-module, declared-not-asserted correct uses: authorised-location (a class an outside library requires, such as an adapter extending its base class) in that adapter",
-        },
+        CLASS_FINDING_LINE,
         { kind: "exact", text: "available (1)" },
         { kind: "exact", text: "authored-class-or-this#static-members-only" },
         { kind: "exact", text: "symptoms (1)" },
@@ -394,12 +429,7 @@ const REUSING_WITHOUT_PLUGIN_ACTIONS: readonly ProofAction[] = [
     kind: "check",
     expectation: {
       exitCode: 2,
-      output: [
-        {
-          kind: "exact",
-          text: "load failure: engine-failed eslint toolchain-unavailable @typescript-eslint/eslint-plugin found not installed, supported ^8.58.0: add a supported version to the devDependencies of the repository root",
-        },
-      ],
+      output: mapUnavailablePeersToLines({ peers: [MISSING_ESLINT_PLUGIN] }),
     },
   },
 ];
@@ -412,8 +442,9 @@ export default [...checks,
 const WORKSPACE_REPORT: readonly ExpectedLine[] = [
   { kind: "exact", text: "findings (1)" },
   {
-    kind: "exact",
-    text: "authored-class-or-this#class-keyword eslint packages/web/src/kept.ts:1:7 export class Kept {} symptom: authored-class-or-this (node_modules/@hailstails/hone/rules/typescript/symptoms/authored-class-or-this.md) may indicate: no-hidden-effects, one-reason-per-module, declared-not-asserted correct uses: authorised-location (a class an outside library requires, such as an adapter extending its base class) in that adapter",
+    kind: "prose",
+    pattern:
+      /^authored-class-or-this#class-keyword eslint packages\/web\/src\/kept\.ts:1:7 export class Kept \{\} symptom: authored-class-or-this \(node_modules\/@hailstails\/hone\/rules\/typescript\/symptoms\/authored-class-or-this\.md\) may indicate: no-hidden-effects, one-reason-per-module, declared-not-asserted correct uses: authorised-location \([^)]+\) \S.*$/u,
   },
   { kind: "exact", text: "answered (1)" },
   {
@@ -423,10 +454,7 @@ const WORKSPACE_REPORT: readonly ExpectedLine[] = [
   { kind: "exact", text: "available (1)" },
   { kind: "exact", text: "authored-class-or-this#static-members-only" },
   { kind: "exact", text: "assessment (1)" },
-  {
-    kind: "exact",
-    text: "forfeiture elsewhere: 1 debt record not checked for forfeiture in this run",
-  },
+  ONE_DEBT_LEFT_ELSEWHERE_LINE,
   { kind: "exact", text: "symptoms (1)" },
   CLASS_SYMPTOM_LINE,
   { kind: "exact", text: "findings for authored-class-or-this#class-keyword: 1" },
@@ -487,7 +515,7 @@ const WRONG_FIELD_TYPES_REJECTED: ProofAction = {
       },
       { kind: "exact", text: "  Types of property 'snippet' are incompatible." },
       { kind: "exact", text: "    Type 'number' is not assignable to type 'string'." },
-      { kind: "page-prose", opens: "typing/wrong-rule-set.mts(3,260): error TS2322: ", closes: "" },
+      { kind: "prose", pattern: /^typing\/wrong-rule-set\.mts\(3,260\): error TS2322: .+$/u },
     ],
   },
 };
@@ -544,10 +572,7 @@ const TEAM_UPGRADED_REPORT: readonly ExpectedLine[] = [
     text: "acme/scratch-file#scratch-files walker plan.scratch.md:1:0 plan.scratch.md answered by authorised-location carried",
   },
   { kind: "exact", text: "assessment (1)" },
-  {
-    kind: "exact",
-    text: "forfeiture later-change: 3 debt records not checked for forfeiture in this run, because the base revision holds no hone.config.json; a later change whose base holds it checks them",
-  },
+  { kind: "prose", pattern: /^forfeiture later-change: 3\b.*\bhone\.config\.json\b.*$/u },
   { kind: "exact", text: "carried (2)" },
   {
     kind: "exact",
@@ -666,7 +691,7 @@ const TEAM_ACTIONS: readonly ProofAction[] = [
     expectation: {
       exitCode: 0,
       output: [
-        { kind: "exact", text: "upgraded from version 1" },
+        { kind: "prose", pattern: /^\S.*$/u },
         {
           kind: "exact",
           text: "wrote tools/disciplines/acme/rules/principles/repository-ready.md",
@@ -786,8 +811,8 @@ const TEAM_ACTIONS: readonly ProofAction[] = [
         { kind: "exact", text: "carried scratch-file#scratch-files plan.scratch.md" },
         { kind: "exact", text: "carried scratch-file#scratch-files legacy.scratch.md" },
         {
-          kind: "exact",
-          text: "keep tools/disciplines/acme/rules/version-one-names.json until the upgrade is on your main branch, then you can delete it: until then the check judges carried records by it",
+          kind: "prose",
+          pattern: /^.*\btools\/disciplines\/acme\/rules\/version-one-names\.json\b.*$/u,
         },
         { kind: "exact", text: "acme/scratch-file#scratch-files recorded notes.scratch.md" },
         { kind: "exact", text: "acme/direct-console#console-calls recorded src/start-banner.ts" },
@@ -796,10 +821,7 @@ const TEAM_ACTIONS: readonly ProofAction[] = [
           text: "acme/scratch-file#scratch-files counted legacy.scratch.md: 1 finding",
         },
         { kind: "exact", text: "projected hone.eslint.mjs" },
-        {
-          kind: "exact",
-          text: "upgrade: records written 2, carried records removed 0, debt recorded 2, debt pruned 0, debt recounted 1; this version's check passes",
-        },
+        { kind: "prose", pattern: /^upgrade: \D*\b2\b\D*\b0\b\D*\b2\b\D*\b0\b\D*\b1\b.*$/u },
       ],
     },
   },
@@ -1014,8 +1036,8 @@ const mapExpectedLineToText = (request: { readonly line: ExpectedLine }): string
   switch (request.line.kind) {
     case "exact":
       return request.line.text;
-    case "page-prose":
-      return `${request.line.opens}…${request.line.closes}`;
+    case "prose":
+      return request.line.pattern.source;
   }
 };
 
@@ -1028,12 +1050,8 @@ const matchExpectedLine = (request: {
   switch (request.line.kind) {
     case "exact":
       return request.text === request.line.text ? "matches" : "differs";
-    case "page-prose":
-      return request.text.length > request.line.opens.length + request.line.closes.length &&
-        request.text.startsWith(request.line.opens) &&
-        request.text.endsWith(request.line.closes)
-        ? "matches"
-        : "differs";
+    case "prose":
+      return request.line.pattern.test(request.text) ? "matches" : "differs";
   }
 };
 

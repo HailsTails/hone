@@ -38,6 +38,11 @@ import { parsedJson } from "../content-files/parsed-json.ts";
 import type { Equal } from "../engines/protocol/runner-module/type-equality.ts";
 import { repoPathSchema } from "../hone-records-folder/repo-path.ts";
 import { clauseAddressSchema } from "./clause-address.ts";
+import {
+  mapImportRefusalToDetail,
+  type ImportedKind,
+  type ImportRefusal,
+} from "./import-refusal.ts";
 import { legacyWhyChainSchema, versionOneWhyChainSchema } from "./version-one-why-chain.ts";
 
 type IndexedRecord = {
@@ -261,7 +266,7 @@ const legacySourceOf = (request: {
 };
 
 type ImportedIdentity = {
-  readonly kind: "authorised-location" | "file-carve-out";
+  readonly kind: ImportedKind;
   readonly clause: string;
   readonly file: RepoPath;
 };
@@ -307,20 +312,12 @@ const legacyListing = (request: {
     : "not-listed";
 };
 
-const IMPORT_WAY_OUT: Readonly<Record<ImportedIdentity["kind"], string>> = {
-  "authorised-location": "give it a whyChain",
-  "file-carve-out": "give it a whyChain, or remove its provenance to keep it as debt",
-};
-
-const importRefused = (request: {
-  readonly detail: string;
-  readonly kind: ImportedIdentity["kind"];
+const refuseImport = (request: {
+  readonly refusal: ImportRefusal;
+  readonly importedKind: ImportedKind;
 }): Result<never, EntryProblem> => ({
   outcome: "failed",
-  error: {
-    kind: "import-unverified",
-    detail: `${request.detail}: ${IMPORT_WAY_OUT[request.kind]}`,
-  },
+  error: { kind: "import-unverified", detail: mapImportRefusalToDetail(request) },
 });
 
 const REGULAR_EXPRESSION_SYNTAX = /[.*+?^${}()|[\]\\]/g;
@@ -390,9 +387,9 @@ const importAgainstBase = <ImportedRecord>(request: {
       ),
     )
   ) {
-    return importRefused({
-      detail: "the imported record was edited since the base revision",
-      kind: request.identity.kind,
+    return refuseImport({
+      refusal: { kind: "edited" },
+      importedKind: request.identity.kind,
     });
   }
   const fileAtBase = basePathOf({
@@ -408,9 +405,14 @@ const importAgainstBase = <ImportedRecord>(request: {
       "listed";
   return listed
     ? { outcome: "ok", value: request.record }
-    : importRefused({
-        kind: request.identity.kind,
-        detail: `the record is new since the base revision, and its provenance source ${request.provenance.source} is not an entry at the base revision listing ${fileAtBase} under ${LEGACY_DIRECTORY_OF[request.provenance.kind]}/${request.discipline.toLowerCase()}.json`,
+    : refuseImport({
+        refusal: {
+          kind: "source-not-listing",
+          source: request.provenance.source,
+          file: fileAtBase,
+          listing: `${LEGACY_DIRECTORY_OF[request.provenance.kind]}/${request.discipline.toLowerCase()}.json`,
+        },
+        importedKind: request.identity.kind,
       });
 };
 

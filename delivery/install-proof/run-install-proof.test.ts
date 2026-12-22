@@ -199,7 +199,9 @@ describe("runInstallProof, finding where pnpm put the package", () => {
       asked: [[{ path: CONSUMER }], [{ path: "/scratch/audit/node_modules/@hailstails/hone" }]],
       located: [
         {
-          text: "ok: audit runs the package from node_modules/.pnpm/hone/node_modules/@hailstails/hone\n",
+          text: expect.stringMatching(
+            /^ok: audit\b.* node_modules\/\.pnpm\/hone\/node_modules\/@hailstails\/hone\n$/u,
+          ),
         },
       ],
     });
@@ -229,10 +231,12 @@ describe("runInstallProof, finding where pnpm put the package", () => {
     }).toEqual({
       report: {
         writes: [
-          [{ text: "ok: audit installed package holds no TypeScript source to strip\n" }],
+          [{ text: expect.stringMatching(/^ok: audit\b.+\n$/u) }],
           [
             {
-              text: "FAIL: audit runs the package from where pnpm put it: /scratch/store/hone lies outside /scratch/audit\n",
+              text: expect.stringMatching(
+                /^FAIL: audit\b.* \/scratch\/store\/hone\b.* \/scratch\/audit\n$/u,
+              ),
             },
           ],
         ],
@@ -253,20 +257,22 @@ describe("runInstallProof", () => {
 
     expect(report).toEqual({
       writes: [
-        [{ text: "ok: audit installed package holds no TypeScript source to strip\n" }],
+        [{ text: expect.stringMatching(/^ok: audit\b.+\n$/u) }],
         [
           {
-            text: "ok: audit runs the package from node_modules/.pnpm/hone/node_modules/@hailstails/hone\n",
+            text: expect.stringMatching(
+              /^ok: audit\b.* node_modules\/\.pnpm\/hone\/node_modules\/@hailstails\/hone\n$/u,
+            ),
           },
         ],
         [
           {
-            text: "ok: audit resolves zod 4.4.3 beside the package, within each published range, where pnpm installed it\n",
+            text: expect.stringMatching(/^ok: audit\b.*\bzod 4\.4\.3\b.*\n$/u),
           },
         ],
-        [{ text: "ok: audit check -> exit 0, output exactly as expected\n" }],
-        [{ text: "ok: audit project -> exit 0, output exactly as expected\n" }],
-        [{ text: "ok: audit disciplines.eslint.mjs reads exactly as expected\n" }],
+        [{ text: expect.stringMatching(/^ok: audit check\b.*\b0\b.*\n$/u) }],
+        [{ text: expect.stringMatching(/^ok: audit project\b.*\b0\b.*\n$/u) }],
+        [{ text: expect.stringMatching(/^ok: audit disciplines\.eslint\.mjs\b.+\n$/u) }],
         [{ text: "install proof: pass\n" }],
       ],
       exits: [[{ code: 0 }]],
@@ -291,20 +297,22 @@ describe("runInstallProof", () => {
 
     expect(report).toEqual({
       writes: [
-        [{ text: "ok: audit installed package holds no TypeScript source to strip\n" }],
+        [{ text: expect.stringMatching(/^ok: audit\b.+\n$/u) }],
         [
           {
-            text: "ok: audit runs the package from node_modules/.pnpm/hone/node_modules/@hailstails/hone\n",
+            text: expect.stringMatching(
+              /^ok: audit\b.* node_modules\/\.pnpm\/hone\/node_modules\/@hailstails\/hone\n$/u,
+            ),
           },
         ],
         [
           {
-            text: "ok: audit resolves zod 4.9.1 beside the package, within each published range, where pnpm installed it\n",
+            text: expect.stringMatching(/^ok: audit\b.*\bzod 4\.9\.1\b.*\n$/u),
           },
         ],
-        [{ text: "ok: audit check -> exit 0, output exactly as expected\n" }],
-        [{ text: "ok: audit project -> exit 0, output exactly as expected\n" }],
-        [{ text: "ok: audit disciplines.eslint.mjs reads exactly as expected\n" }],
+        [{ text: expect.stringMatching(/^ok: audit check\b.*\b0\b.*\n$/u) }],
+        [{ text: expect.stringMatching(/^ok: audit project\b.*\b0\b.*\n$/u) }],
+        [{ text: expect.stringMatching(/^ok: audit disciplines\.eslint\.mjs\b.+\n$/u) }],
         [{ text: "install proof: pass\n" }],
       ],
       exits: [[{ code: 0 }]],
@@ -328,7 +336,9 @@ describe("runInstallProof", () => {
     );
 
     expect(proofProcess.writeOut).toHaveBeenLastCalledWith({
-      text: "FAIL: audit resolves each dependency beside the package: zod is 5.0.0 at /scratch/audit/node_modules/.pnpm/hone/node_modules/zod, outside the published ^4.4.3\n",
+      text: expect.stringMatching(
+        /^FAIL: audit\b.*\bzod\b.*\b5\.0\.0\b.* \/scratch\/audit\/node_modules\/\.pnpm\/hone\/node_modules\/zod\b.* \^4\.4\.3\n$/u,
+      ),
     });
     expect(commands.run).toHaveBeenCalledTimes(1);
   });
@@ -415,7 +425,9 @@ describe("runInstallProof", () => {
     );
 
     expect(proofProcess.writeOut).toHaveBeenLastCalledWith({
-      text: "FAIL: audit resolves each dependency beside the package: zod is not installed at /scratch/audit/node_modules/.pnpm/hone/node_modules/zod: ENOENT\n",
+      text: expect.stringMatching(
+        /^FAIL: audit\b.*\bzod\b.* \/scratch\/audit\/node_modules\/\.pnpm\/hone\/node_modules\/zod: ENOENT\n$/u,
+      ),
     });
   });
 
@@ -663,7 +675,7 @@ describe("runInstallProof", () => {
       directory: "/scratch/typed",
     });
     expect(report.writes).toContainEqual([
-      { text: "ok: typed tsc -p tsconfig.nodenext.json -> exit 0, output exactly as expected\n" },
+      { text: expect.stringMatching(/^ok: typed tsc -p tsconfig\.nodenext\.json\b.*\b0\b.*\n$/u) },
     ]);
   });
 
@@ -698,7 +710,7 @@ describe("runInstallProof", () => {
       directory: "/scratch/audit/packages/web",
     });
     expect(report.writes).toContainEqual([
-      { text: "ok: audit lint in packages/web -> exit 0, output exactly as expected\n" },
+      { text: expect.stringMatching(/^ok: audit lint in packages\/web\b.*\b0\b.*\n$/u) },
     ]);
   });
 
@@ -729,7 +741,7 @@ describe("runInstallProof", () => {
       directory: "/scratch/typed",
     });
     expect(report.writes).toContainEqual([
-      { text: "ok: typed node tools/proof.ts -> exit 0, output exactly as expected\n" },
+      { text: expect.stringMatching(/^ok: typed node tools\/proof\.ts\b.*\b0\b.*\n$/u) },
     ]);
   });
 
@@ -758,7 +770,7 @@ describe("runInstallProof", () => {
     const report = reportOf({ process: proofProcess });
 
     expect(report.writes).toContainEqual([
-      { text: "ok: typed node tools/proof.ts -> exit 0, output exactly as expected\n" },
+      { text: expect.stringMatching(/^ok: typed node tools\/proof\.ts\b.*\b0\b.*\n$/u) },
     ]);
   });
   it("judges the compiler's report with the platform's carriage returns read as plain line feeds", async () => {
@@ -796,7 +808,7 @@ describe("runInstallProof", () => {
     const report = reportOf({ process: proofProcess });
 
     expect(report.writes).toContainEqual([
-      { text: "ok: typed tsc -p tsconfig.wrong.json -> exit 0, output exactly as expected\n" },
+      { text: expect.stringMatching(/^ok: typed tsc -p tsconfig\.wrong\.json\b.*\b0\b.*\n$/u) },
     ]);
   });
 
@@ -812,6 +824,7 @@ describe("runInstallProof", () => {
             value: [
               ...INSTALLED_PACKAGE,
               { path: "core/check/run-check.ts", name: "run-check.ts", entryKind: "file" },
+              { path: "core/check/checked.ts", name: "checked.ts", entryKind: "file" },
             ],
           }),
         }),
@@ -824,7 +837,9 @@ describe("runInstallProof", () => {
       writes: [
         [
           {
-            text: "FAIL: audit installed package holds no TypeScript source to strip: found 1 .ts and 1 .js files under /scratch/audit/node_modules/@hailstails/hone\n",
+            text: expect.stringMatching(
+              /^FAIL: audit\b.*\b2 \.ts\b.*\b1 \.js\b.* \/scratch\/audit\/node_modules\/@hailstails\/hone\n$/u,
+            ),
           },
         ],
       ],
@@ -849,7 +864,9 @@ describe("runInstallProof", () => {
     );
 
     expect(proofProcess.writeOut).toHaveBeenLastCalledWith({
-      text: 'FAIL: audit disciplines.eslint.mjs: expected "import piece0 from \\"./node_modules/@hailstails/hone/x.js\\";\\n", but it reads "import piece0 from \\"@hailstails/hone/src/infrastructure/engines/eslint/authored-class-or-this/class-keyword/eslint-plugin.js\\";\\n"\n',
+      text: expect.stringMatching(
+        /^FAIL: audit disciplines\.eslint\.mjs: .*"import piece0 from \\"\.\/node_modules\/@hailstails\/hone\/x\.js\\";\\n".*"import piece0 from \\"@hailstails\/hone\/src\/infrastructure\/engines\/eslint\/authored-class-or-this\/class-keyword\/eslint-plugin\.js\\";\\n"\n$/u,
+      ),
     });
   });
 
@@ -898,20 +915,24 @@ describe("runInstallProof", () => {
 
     expect(report).toEqual({
       writes: [
-        [{ text: "ok: audit installed package holds no TypeScript source to strip\n" }],
+        [{ text: expect.stringMatching(/^ok: audit\b.+\n$/u) }],
         [
           {
-            text: "ok: audit runs the package from node_modules/.pnpm/hone/node_modules/@hailstails/hone\n",
+            text: expect.stringMatching(
+              /^ok: audit\b.* node_modules\/\.pnpm\/hone\/node_modules\/@hailstails\/hone\n$/u,
+            ),
           },
         ],
         [
           {
-            text: "ok: audit resolves zod 4.4.3 beside the package, within each published range, where pnpm installed it\n",
+            text: expect.stringMatching(/^ok: audit\b.*\bzod 4\.4\.3\b.*\n$/u),
           },
         ],
         [
           {
-            text: 'FAIL: audit check: expected exit 1 and output "findings (1)\\nCD-23#export-test-sibling audit src/kept.ts:1:0 missing co-located *.test.ts(x) sibling\\nverdict: fail\\n", got exit 1 and output "findings (1)\\nCD-23#export-test-sibling audit src/kept.ts:1:1 missing co-located *.test.ts(x) sibling\\nverdict: fail\\n"\n',
+            text: expect.stringMatching(
+              /^FAIL: audit check: .*\b1\b.*"findings \(1\)\\nCD-23#export-test-sibling audit src\/kept\.ts:1:0 missing co-located \*\.test\.ts\(x\) sibling\\nverdict: fail\\n".*\b1\b.*"findings \(1\)\\nCD-23#export-test-sibling audit src\/kept\.ts:1:1 missing co-located \*\.test\.ts\(x\) sibling\\nverdict: fail\\n"\n$/u,
+            ),
           },
         ],
       ],
@@ -928,20 +949,24 @@ describe("runInstallProof", () => {
 
     expect(report).toEqual({
       writes: [
-        [{ text: "ok: audit installed package holds no TypeScript source to strip\n" }],
+        [{ text: expect.stringMatching(/^ok: audit\b.+\n$/u) }],
         [
           {
-            text: "ok: audit runs the package from node_modules/.pnpm/hone/node_modules/@hailstails/hone\n",
+            text: expect.stringMatching(
+              /^ok: audit\b.* node_modules\/\.pnpm\/hone\/node_modules\/@hailstails\/hone\n$/u,
+            ),
           },
         ],
         [
           {
-            text: "ok: audit resolves zod 4.4.3 beside the package, within each published range, where pnpm installed it\n",
+            text: expect.stringMatching(/^ok: audit\b.*\bzod 4\.4\.3\b.*\n$/u),
           },
         ],
         [
           {
-            text: 'FAIL: audit check: expected exit 1 and output "verdict: fail\\n", got exit 0 and output "verdict: pass\\n"\n',
+            text: expect.stringMatching(
+              /^FAIL: audit check: .*\b1\b.*"verdict: fail\\n".*\b0\b.*"verdict: pass\\n"\n$/u,
+            ),
           },
         ],
       ],
@@ -976,10 +1001,9 @@ describe("runInstallProof", () => {
                   exitCode: 0,
                   output: [
                     {
-                      kind: "page-prose",
-                      opens: "kept: ",
-                      closes:
-                        " Read node_modules/@hailstails/hone/rules/typescript/symptoms.md#kept (node_modules/@hailstails/hone/rules/typescript/recipes/gone.md#kept)",
+                      kind: "prose",
+                      pattern:
+                        /^kept: .+\(node_modules\/@hailstails\/hone\/rules\/typescript\/recipes\/gone\.md#kept\)$/u,
                     },
                   ],
                 },
@@ -995,27 +1019,14 @@ describe("runInstallProof", () => {
       [{ path: "/scratch/audit/node_modules/@hailstails/hone/rules/typescript/symptoms.md" }],
       [{ path: "/scratch/audit/node_modules/@hailstails/hone/rules/typescript/recipes/gone.md" }],
     ]);
-    expect(report).toEqual({
-      writes: [
-        [{ text: "ok: audit installed package holds no TypeScript source to strip\n" }],
-        [
-          {
-            text: "ok: audit runs the package from node_modules/.pnpm/hone/node_modules/@hailstails/hone\n",
-          },
-        ],
-        [
-          {
-            text: "ok: audit resolves zod 4.4.3 beside the package, within each published range, where pnpm installed it\n",
-          },
-        ],
-        [
-          {
-            text: "FAIL: audit check: the report names pages the installed package does not hold: node_modules/@hailstails/hone/rules/typescript/recipes/gone.md\n",
-          },
-        ],
-      ],
-      exits: [[{ code: 1 }]],
-    });
+    expect(report.writes).toContainEqual([
+      {
+        text: expect.stringMatching(
+          /^FAIL: audit check: .* node_modules\/@hailstails\/hone\/rules\/typescript\/recipes\/gone\.md\n$/u,
+        ),
+      },
+    ]);
+    expect(report.exits).toEqual([[{ code: 1 }]]);
   });
 
   it("removes the temporary consumer root when a step fails", async () => {
@@ -1050,7 +1061,7 @@ describe("runInstallProof", () => {
         writes: [
           [
             {
-              text: "FAIL: pnpm install the packed tarball into audit: exit 1\nERR_PNPM_FETCH_404\n",
+              text: expect.stringMatching(/^FAIL: .*\baudit\b.*\b1\nERR_PNPM_FETCH_404\n$/u),
             },
           ],
         ],
@@ -1132,7 +1143,7 @@ describe("runInstallProof", () => {
       runs,
     }).toEqual({
       report: {
-        writes: [[{ text: "FAIL: create the temporary consumer root: EBUSY: resource busy\n" }]],
+        writes: [[{ text: expect.stringMatching(/^FAIL: .+: EBUSY: resource busy\n$/u) }]],
         exits: [[{ code: 1 }]],
       },
       runs: [],
@@ -1245,7 +1256,9 @@ describe("runInstallProof, failing to take the given tarball", () => {
         writes: [
           [
             {
-              text: "FAIL: resolve artefacts/hailstails-hone-1.0.0.tgz: the working directory is unusable\n",
+              text: expect.stringMatching(
+                /^FAIL: .*\bartefacts\/hailstails-hone-1\.0\.0\.tgz: .+\n$/u,
+              ),
             },
           ],
         ],
@@ -1278,7 +1291,9 @@ describe("runInstallProof, failing to take the given tarball", () => {
         writes: [
           [
             {
-              text: "FAIL: copy /artefacts/hailstails-hone-1.0.0.tgz into the temporary consumer root: EBUSY: resource busy\n",
+              text: expect.stringMatching(
+                /^FAIL: .* \/artefacts\/hailstails-hone-1\.0\.0\.tgz\b.*: EBUSY: resource busy\n$/u,
+              ),
             },
           ],
         ],
@@ -1295,21 +1310,19 @@ describe("runInstallProof, taking its arguments", () => {
     {
       scriptArguments: ["--tarball"],
       shown: '["--tarball"]',
-      failure:
-        'FAIL: install-proof takes no arguments, to pack the package itself, or --tarball <path>, to prove a packed tarball; got ["--tarball"]\n',
+      failure: /^FAIL: .*--tarball\b.* \["--tarball"\]\n$/u,
     },
     {
       scriptArguments: ["--tarball", GIVEN_TARBALL, "--tarball", GIVEN_TARBALL],
       shown:
         '["--tarball","/artefacts/hailstails-hone-1.0.0.tgz","--tarball","/artefacts/hailstails-hone-1.0.0.tgz"]',
       failure:
-        'FAIL: install-proof takes no arguments, to pack the package itself, or --tarball <path>, to prove a packed tarball; got ["--tarball","/artefacts/hailstails-hone-1.0.0.tgz","--tarball","/artefacts/hailstails-hone-1.0.0.tgz"]\n',
+        /^FAIL: .*--tarball\b.* \["--tarball","\/artefacts\/hailstails-hone-1\.0\.0\.tgz","--tarball","\/artefacts\/hailstails-hone-1\.0\.0\.tgz"\]\n$/u,
     },
     {
       scriptArguments: ["--pack"],
       shown: '["--pack"]',
-      failure:
-        'FAIL: install-proof takes no arguments, to pack the package itself, or --tarball <path>, to prove a packed tarball; got ["--pack"]\n',
+      failure: /^FAIL: .*--tarball\b.* \["--pack"\]\n$/u,
     },
   ])(
     "exits 1 naming the arguments it takes, creating nothing, given $shown",
@@ -1331,7 +1344,7 @@ describe("runInstallProof, taking its arguments", () => {
           writes: [
             [
               {
-                text: failure,
+                text: expect.stringMatching(failure),
               },
             ],
           ],

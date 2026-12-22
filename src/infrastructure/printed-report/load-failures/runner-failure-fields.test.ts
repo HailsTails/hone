@@ -71,7 +71,7 @@ describe("mapRunnerFailureToFields", () => {
     expect(fields).toStrictEqual(["tool-failed", "ESLint exited 2"]);
   });
 
-  it("names each unavailable peer with what was found and its range, then two repairs that differ", () => {
+  it("names each unavailable peer with what was found and its range, no version for a missing one, then two repairs that differ", () => {
     const failure: RunnerFailure = {
       kind: "toolchain-unavailable",
       peers: [
@@ -101,7 +101,7 @@ describe("mapRunnerFailureToFields", () => {
     expect(fields).toStrictEqual([
       "toolchain-unavailable",
       expect.stringMatching(
-        /^eslint .+\^9\.39\.5; @typescript-eslint\/eslint-plugin .*7\.18\.0.*\^8\.58\.0; @typescript-eslint\/parser .*Unexpected token.*\^8\.59\.0: (?<first>[^;]+); (?!\k<first>$)[^;]+$/u,
+        /^eslint [^\d;]+\^9\.39\.5; @typescript-eslint\/eslint-plugin .*7\.18\.0.*\^8\.58\.0; @typescript-eslint\/parser .*Unexpected token.*\^8\.59\.0: (?<first>[^;]+); (?!\k<first>$)[^;]+$/u,
       ),
     ]);
   });
