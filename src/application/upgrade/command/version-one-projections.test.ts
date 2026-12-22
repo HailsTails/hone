@@ -222,7 +222,7 @@ describe("createRepositoryVersionOneProjections", () => {
     const recorded = createRecorded(projectionFile);
     const failure: LoadFailure = {
       kind: "git-failed",
-      detail: "git ls-files: not a git repository",
+      detail: { kind: "unconverted", text: "git ls-files: not a git repository" },
     };
     const project = vi
       .fn<VersionOneProject>()

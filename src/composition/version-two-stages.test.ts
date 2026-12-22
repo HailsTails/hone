@@ -837,7 +837,10 @@ describe("createVersionTwoStages", () => {
       outcome: "failed",
       error: {
         context: "shared",
-        failure: { kind: "git-failed", detail: "git ls-files: not a repository" },
+        failure: {
+          kind: "git-failed",
+          detail: { kind: "unconverted", text: "git ls-files: not a repository" },
+        },
       },
     });
   });

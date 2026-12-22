@@ -567,6 +567,62 @@ describe("versionTwoCheckCommandOf", () => {
     expect(process.exitWith).toHaveBeenCalledWith({ code: 0 });
   });
 
+  it.each<{
+    readonly name: string;
+    readonly error: Extract<
+      ReturnType<GitPrePushPort["resolveScope"]>,
+      { readonly outcome: "failed" }
+    >["error"];
+    readonly line: RegExp;
+  }>([
+    {
+      name: "the ref whose commit is not checked out",
+      error: { kind: "pushed-ref-not-checked-out", ref: "refs/heads/topic" },
+      line: /^load failure: git-failed .*\brefs\/heads\/topic\b.*\n$/u,
+    },
+    {
+      name: "what git said",
+      error: { kind: "git-failed", command: "git rev-parse", detail: "fatal: not a repository" },
+      line: /^load failure: git-failed fatal: not a repository\n$/u,
+    },
+  ])("stops a push it cannot check, printing $name", async ({ error, line }) => {
+    const process = processWith({ arguments: ["--repo", "/repo", "--pre-push", "upstream"] });
+    const command = createCommandRequest({ process, moduleUrl: ENTRY_URL });
+    const stagesOver = vi.fn<StagesOver>();
+    const check = createVersionTwoCheck({
+      read: vi.fn().mockResolvedValue("Git's ref updates"),
+      git: { resolveScope: () => ({ outcome: "failed", error }) },
+    });
+    const invoked = commandOf({
+      tool: check,
+      ports: {
+        ...command,
+        namedEngine: { load: vi.fn() },
+        recordsReader: { recordsReadingOf: vi.fn<RecordsReader["recordsReadingOf"]>() },
+        gitCommit: {
+          readCommit: vi.fn<GitCommitPort["readCommit"]>(),
+          readMergeBase: vi.fn<GitCommitPort["readMergeBase"]>(),
+        },
+        gitTree: { pathsAt: vi.fn<GitTreePort["pathsAt"]>() },
+        directory: { list: vi.fn(), create: vi.fn() },
+        recordsSourceOf: vi.fn<RecordsSourceOf>(),
+        settingsSourcesOf: vi.fn<SettingsSourcesOf>(),
+        stagesOver,
+      },
+    });
+
+    await invoked(command);
+
+    const writes = vi.mocked(process.writeOut).mock.calls;
+    const exits = vi.mocked(process.exitWith).mock.calls;
+
+    expect({ writes, exits }).toEqual({
+      writes: [[{ text: expect.stringMatching(line) }]],
+      exits: [[{ code: 2 }]],
+    });
+    expect(stagesOver).not.toHaveBeenCalled();
+  });
+
   it("checks a push from its branch point with the remote's default branch, resolved once, printing that commit as the base", async () => {
     const reportCatalogue = createReportCatalogue();
     const givenCommit = createCommit("1234567890abcdef1234567890abcdef12345678");
