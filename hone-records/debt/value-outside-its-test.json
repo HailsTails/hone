@@ -218,11 +218,6 @@
     },
     {
       "answers": "value-outside-its-test#test-body",
-      "file": "src/infrastructure/engines/oxlint/runner/projection/project.test.ts",
-      "findings": 1
-    },
-    {
-      "answers": "value-outside-its-test#test-body",
       "file": "src/infrastructure/engines/oxlint/runner/toolchain/configured-oxlint.test.ts",
       "findings": 2
     },
@@ -248,62 +243,12 @@
     },
     {
       "answers": "value-outside-its-test#test-body",
-      "file": "src/infrastructure/engines/walker/answer-set-in-a-hook/hook-answer/hook-answers.test.ts",
-      "findings": 1
-    },
-    {
-      "answers": "value-outside-its-test#test-body",
-      "file": "src/infrastructure/engines/walker/many-spellings-of-one-concept/test-call-aliases/test-call-aliases.test.ts",
-      "findings": 1
-    },
-    {
-      "answers": "value-outside-its-test#test-body",
-      "file": "src/infrastructure/engines/walker/outside-import-past-a-boundary/import-or-require/import-boundaries.test.ts",
-      "findings": 2
-    },
-    {
-      "answers": "value-outside-its-test#test-body",
-      "file": "src/infrastructure/engines/walker/runner/observe-walker-file.test.ts",
-      "findings": 1
-    },
-    {
-      "answers": "value-outside-its-test#test-body",
-      "file": "src/infrastructure/engines/walker/runner/pieces/landing-type-directives.test.ts",
-      "findings": 3
-    },
-    {
-      "answers": "value-outside-its-test#test-body",
-      "file": "src/infrastructure/engines/walker/runner/pieces/throw-statement-check.test.ts",
-      "findings": 2
-    },
-    {
-      "answers": "value-outside-its-test#test-body",
       "file": "src/infrastructure/engines/walker/runner/pieces/walker-check-schema.test.ts",
       "findings": 3
     },
     {
       "answers": "value-outside-its-test#test-body",
-      "file": "src/infrastructure/engines/walker/strictness-weakened/strict/compiler-overrides.test.ts",
-      "findings": 1
-    },
-    {
-      "answers": "value-outside-its-test#test-body",
       "file": "src/infrastructure/engines/walker/strictness-weakened/strict/typescript-compiler-options.test.ts",
-      "findings": 1
-    },
-    {
-      "answers": "value-outside-its-test#test-body",
-      "file": "src/infrastructure/engines/walker/tool-fetched-at-run-time/fetch-command/fetch-command.test.ts",
-      "findings": 2
-    },
-    {
-      "answers": "value-outside-its-test#test-body",
-      "file": "src/infrastructure/engines/walker/type-declared-in-a-test/test-type-declaration/test-type-declaration.test.ts",
-      "findings": 2
-    },
-    {
-      "answers": "value-outside-its-test#test-body",
-      "file": "src/infrastructure/engines/walker/unit-without-a-running-test/companion-test-file/export-test-sibling.test.ts",
       "findings": 1
     },
     {
@@ -340,11 +285,6 @@
       "answers": "value-outside-its-test#test-body",
       "file": "src/infrastructure/upgrade/version-one-rule-sets/held-discipline.test.ts",
       "findings": 1
-    },
-    {
-      "answers": "value-outside-its-test#test-body",
-      "file": "src/infrastructure/upgrade/version-one-rule-sets/located-piece-file.test.ts",
-      "findings": 2
     },
     {
       "answers": "value-outside-its-test#test-body",

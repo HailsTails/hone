@@ -2,7 +2,7 @@ import { sourceSnippetOf } from "./source-snippet.ts";
 import type { PieceHit, WalkerPiece } from "./walker-piece.ts";
 
 export const THROW_STATEMENT_PIECE: WalkerPiece = {
-  createCheck: ({ bindings, syntaxApi }) => ({
+  createPreparedCheck: ({ bindings, syntaxApi }) => ({
     outcome: "ok",
     value: {
       createFileCheck: () => ({

@@ -25,7 +25,14 @@ export type AuthoredExamples = {
   readonly allow: readonly AuthoredExample[];
 };
 
+type CheckSettingKinds = readonly ["text-list", "pattern-list", "value"];
+
+export type CheckSettingKind = CheckSettingKinds[number];
+
+export const CHECK_SETTING_KINDS: CheckSettingKinds = ["text-list", "pattern-list", "value"];
+
 export type ClauseSettingDeclaration = {
+  readonly kind?: CheckSettingKind;
   readonly default: ReadonlyJsonValue;
   readonly choices?: readonly ReadonlyJsonValue[];
 };

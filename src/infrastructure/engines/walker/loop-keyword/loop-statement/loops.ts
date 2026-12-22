@@ -13,7 +13,7 @@ const COUNTED_FOR = /\bfor\s*\([^)]*;[^)]*;[^)]*\)/;
 const WHILE_LOOP = /\bwhile\s*\(/;
 
 export const check: WalkerPiece = {
-  createCheck: ({ bindings }) => ({
+  createPreparedCheck: ({ bindings }) => ({
     outcome: "ok",
     value: {
       createFileCheck: ({ file }) => {

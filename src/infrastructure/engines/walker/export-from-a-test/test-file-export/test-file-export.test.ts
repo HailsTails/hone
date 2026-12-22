@@ -21,7 +21,7 @@ const BINDING: CheckBinding = {
   engine: "walker",
   anchor: { kind: "file" },
   pieceRoot: "/install/walker/export-from-a-test/test-file-export",
-  checkSettings: {},
+  settingValues: {},
   edition: FIRST_EDITION,
   settings: { module: "test-file-export.ts" },
 };
@@ -35,7 +35,7 @@ describe("test-file exports", () => {
       }),
     });
     assert(loaded.outcome === "ok");
-    const prepared = check.createCheck({
+    const prepared = check.createPreparedCheck({
       bindings: [BINDING],
       repository: {
         files: [TEST_FILE],
@@ -93,7 +93,7 @@ describe("test-file exports", () => {
       }),
     });
     assert(loaded.outcome === "ok");
-    const prepared = check.createCheck({
+    const prepared = check.createPreparedCheck({
       bindings: [BINDING],
       repository: {
         files: [TEST_FILE],
@@ -152,7 +152,7 @@ describe("test-file exports", () => {
     });
     assert(loaded.outcome === "ok");
     const file = repoPathSchema.parse("src/order.test.tsx");
-    const prepared = check.createCheck({
+    const prepared = check.createPreparedCheck({
       bindings: [BINDING],
       repository: {
         files: [file],
@@ -199,7 +199,7 @@ describe("test-file exports", () => {
       });
       assert(loaded.outcome === "ok");
       const file = repoPathSchema.parse(name);
-      const prepared = check.createCheck({
+      const prepared = check.createPreparedCheck({
         bindings: [BINDING],
         repository: {
           files: [file],
@@ -246,7 +246,7 @@ describe("test-file exports", () => {
       }),
     });
     assert(loaded.outcome === "ok");
-    const prepared = check.createCheck({
+    const prepared = check.createPreparedCheck({
       bindings: [BINDING],
       repository: {
         files: [TEST_FILE],
@@ -286,7 +286,7 @@ describe("test-file exports", () => {
       }),
     });
     assert(loaded.outcome === "ok");
-    const prepared = check.createCheck({
+    const prepared = check.createPreparedCheck({
       bindings: [BINDING],
       repository: {
         files: [TEST_FILE],

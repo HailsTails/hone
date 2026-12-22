@@ -54,7 +54,7 @@ it("names each piece root once, in first-seen order, with its renamed members un
 });
 
 it("names a piece whose members still carry version 2 names, beside version 3 names too", () => {
-  const members = { prepare: () => {}, createCheck: () => {} };
+  const members = { prepare: () => {}, createPreparedCheck: () => {} };
 
   const failures = createOldNamesFailures({
     pieceRoot: "/team/no-let",
@@ -68,7 +68,10 @@ it("names a piece whose members still carry version 2 names, beside version 3 na
       error: {
         kind: "pieces-on-old-names",
         pieces: [
-          { pieceRoot: "/team/no-let", renamed: [{ old: "prepare", current: "createCheck" }] },
+          {
+            pieceRoot: "/team/no-let",
+            renamed: [{ old: "prepare", current: "createPreparedCheck" }],
+          },
         ],
       },
     },
@@ -76,7 +79,7 @@ it("names a piece whose members still carry version 2 names, beside version 3 na
 });
 
 it("names no failure for members with no version 2 name", () => {
-  const members = { createCheck: () => {} };
+  const members = { createPreparedCheck: () => {} };
 
   const failures = createOldNamesFailures({
     pieceRoot: "/team/no-let",

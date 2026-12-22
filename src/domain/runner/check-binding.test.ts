@@ -16,7 +16,7 @@ describe("bindCheck", () => {
       anchor: { kind: "file" },
       pieceRoot: "/install/parameter-count",
       settings: { rule: "eslint/max-params" },
-      checkSettings: {},
+      settingValues: {},
       edition: edition.value,
     });
 
@@ -27,7 +27,7 @@ describe("bindCheck", () => {
       anchor: { kind: "file" },
       pieceRoot: "/install/parameter-count",
       settings: { rule: "eslint/max-params" },
-      checkSettings: {},
+      settingValues: {},
       edition: "1",
       checkOptions: { kind: "parameter-count", maximumSlots: 2, voidReceiver: "count" },
     });
@@ -45,7 +45,7 @@ describe("bindCheck", () => {
       pieceRoot: "/install/layer-order",
       settings: {},
       conventions: ["layers"],
-      checkSettings: {},
+      settingValues: {},
       edition: edition.value,
     });
 
@@ -57,7 +57,7 @@ describe("bindCheck", () => {
       pieceRoot: "/install/layer-order",
       settings: {},
       conventions: ["layers"],
-      checkSettings: {},
+      settingValues: {},
       edition: "1",
     });
   });
@@ -74,7 +74,7 @@ describe("bindCheck", () => {
       pieceRoot: "/install/loops",
       settings: {},
       conventions: [],
-      checkSettings: {},
+      settingValues: {},
       edition: edition.value,
     });
 
@@ -93,7 +93,7 @@ describe("bindCheck", () => {
       pieceRoot: "/install/test-file-export",
       settings: {},
       scope: "tests",
-      checkSettings: {},
+      settingValues: {},
       edition: edition.value,
     });
 
@@ -105,7 +105,7 @@ describe("bindCheck", () => {
       pieceRoot: "/install/test-file-export",
       settings: {},
       scope: "tests",
-      checkSettings: {},
+      settingValues: {},
       edition: "1",
     });
   });
@@ -122,7 +122,7 @@ describe("bindCheck", () => {
       pieceRoot: "/install/loops",
       settings: {},
       scope: undefined,
-      checkSettings: {},
+      settingValues: {},
       edition: edition.value,
     });
 
@@ -142,7 +142,7 @@ describe("bindCheck", () => {
       pieceRoot: "/install/unlisted-cast-site",
       settings: {},
       findingSpecificsFrom: { "target-type": secondEdition },
-      checkSettings: {},
+      settingValues: {},
       edition: firstEdition,
     });
 
@@ -154,7 +154,7 @@ describe("bindCheck", () => {
       pieceRoot: "/install/unlisted-cast-site",
       settings: {},
       findingSpecificsFrom: { "target-type": "2" },
-      checkSettings: {},
+      settingValues: {},
       edition: "1",
     });
   });
@@ -176,7 +176,7 @@ describe("bindCheck", () => {
         pieceRoot: "/install/loops",
         settings: {},
         findingSpecificsFrom,
-        checkSettings: {},
+        settingValues: {},
         edition: edition.value,
       });
 

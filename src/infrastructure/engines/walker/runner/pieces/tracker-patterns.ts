@@ -2,7 +2,7 @@ import { gatheredOutcomes } from "../../../../../domain/gathered-outcomes.ts";
 import type { Result } from "../../../../../domain/result.ts";
 import type { CheckBinding } from "../../../../../domain/runner/check-binding.ts";
 import type { PieceFailure } from "../../../../../domain/runner/piece-failure-types.ts";
-import { stringListCheckSettings } from "./piece-check-settings.ts";
+import { readCheckSetting } from "./check-setting.ts";
 
 const NUMBERED_REFERENCE = /\([^()\s]*\d[^()\s]*\)/;
 const TRACKED_REFERENCE_PATTERN = new RegExp(NUMBERED_REFERENCE.source, "g");
@@ -19,42 +19,17 @@ export type TrackedCheck = {
 
 export type Tracking = "tracked" | "untracked";
 
-const compiledTracker = (request: {
-  readonly binding: CheckBinding;
-  readonly source: string;
-}): Result<readonly RegExp[], PieceFailure> => {
-  try {
-    return { outcome: "ok", value: [new RegExp(request.source)] };
-  } catch (thrown) {
-    return {
-      outcome: "failed",
-      error: {
-        kind: "piece-invalid",
-        pieceRoot: request.binding.pieceRoot,
-        detail: `the checkSettings of ${request.binding.address} are malformed: trackerPatterns entry ${JSON.stringify(request.source)} is not a regular expression: ${thrown instanceof Error ? thrown.message : String(thrown)}`,
-      },
-    };
-  }
-};
-
 const trackedCheckOf = (request: {
   readonly binding: CheckBinding;
 }): Result<readonly TrackedCheck[], PieceFailure> => {
-  const settings = stringListCheckSettings({
+  const trackers = readCheckSetting({
     binding: request.binding,
-    keys: ["trackerPatterns"],
+    name: "trackerPatterns",
+    kind: "pattern-list",
   });
-  if (settings.outcome === "failed") return settings;
-  const trackers = gatheredOutcomes({
-    outcomes: settings.value.trackerPatterns.map((source) =>
-      compiledTracker({ binding: request.binding, source }),
-    ),
-  });
-  if (trackers.outcome === "failed") return trackers;
-  return {
-    outcome: "ok",
-    value: [{ binding: request.binding, trackers: trackers.value }],
-  };
+  return trackers.outcome === "failed"
+    ? trackers
+    : { outcome: "ok", value: [{ binding: request.binding, trackers: trackers.value }] };
 };
 
 export const trackedChecksOf = (request: {

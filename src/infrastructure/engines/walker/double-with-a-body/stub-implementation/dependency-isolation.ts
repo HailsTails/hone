@@ -41,7 +41,7 @@ const createStubBindingSelector = (request: {
 };
 
 export const check: WalkerPiece = {
-  createCheck: ({ bindings, syntaxApi }) => {
+  createPreparedCheck: ({ bindings, syntaxApi }) => {
     const selectBindings = createStubBindingSelector({ bindings, syntaxApi });
     return {
       outcome: "ok",

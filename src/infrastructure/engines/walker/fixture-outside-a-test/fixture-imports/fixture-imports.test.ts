@@ -22,7 +22,7 @@ const BINDING = {
   engine: "walker",
   anchor: { kind: "file" },
   pieceRoot: "/install/fixture-outside-a-test/fixture-imports",
-  checkSettings: {},
+  settingValues: {},
   settings: { module: "fixture-imports.ts" },
   conventions: ["fixtures"],
 } satisfies Omit<CheckBinding, "edition">;
@@ -59,7 +59,7 @@ describe("fixture-imports", () => {
     });
     assert(paths.outcome === "ok");
     const [orderFile, fixtureIndex] = paths.value;
-    const prepared = check.createCheck({
+    const prepared = check.createPreparedCheck({
       bindings: [{ ...BINDING, edition: firstEdition.value }],
       repository: {
         files: [orderFile],
@@ -115,7 +115,7 @@ describe("fixture-imports", () => {
     assert(firstEdition.outcome === "ok");
     const orderFile = createRepoPath("src/basket/order.ts");
     assert(orderFile.outcome === "ok");
-    const prepared = check.createCheck({
+    const prepared = check.createPreparedCheck({
       bindings: [{ ...BINDING, edition: firstEdition.value }],
       repository: {
         files: [orderFile.value],
@@ -153,7 +153,7 @@ describe("fixture-imports", () => {
     assert(firstEdition.outcome === "ok");
     const fixtureFile = createRepoPath("src/basket/testdata/large-order.ts");
     assert(fixtureFile.outcome === "ok");
-    const prepared = check.createCheck({
+    const prepared = check.createPreparedCheck({
       bindings: [{ ...BINDING, edition: firstEdition.value }],
       repository: {
         files: [],

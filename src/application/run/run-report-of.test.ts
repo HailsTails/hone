@@ -390,7 +390,7 @@ const createCastSelection = (request: { readonly edition: Edition }) =>
       anchor: { kind: "file" },
       pieceRoot: "/install/pieces",
       settings: {},
-      checkSettings: {},
+      settingValues: {},
       edition: request.edition,
     },
     editions: {
@@ -867,7 +867,7 @@ describe("createNamedRunReport, findings and records", () => {
               anchor: { kind: "file" },
               pieceRoot: "/install/pieces",
               settings: {},
-              checkSettings: {},
+              settingValues: {},
               edition: edition.value,
             },
             editions: { declared: [edition.value], default: edition.value, latest: edition.value },

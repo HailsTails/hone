@@ -13,7 +13,7 @@ const ANY = {
   settings: {},
   pieceRoot: "/repo/untyped-value/explicit-any",
   anchor: { kind: "file" },
-  checkSettings: {},
+  settingValues: {},
 } satisfies Omit<LintCheckBinding, "edition">;
 
 const BLOCK = {

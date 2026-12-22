@@ -143,7 +143,7 @@ const LOOPS_BINDING = {
   pieceRoot: "/install/mechanisms/audit/CD-15",
   settings: { keywords: ["for", "while"] },
   forms: {},
-  checkSettings: {},
+  settingValues: {},
 };
 
 const WALKER_RUN = { state: "run", engine: "walker" } as const;
@@ -269,7 +269,7 @@ describe("readNamedSettings and the settings document", () => {
           pieceRoot: "/install/mechanisms/audit/CD-15",
           settings: { keywords: ["for", "while"] },
           forms: {},
-          checkSettings: {},
+          settingValues: {},
           edition: second,
         },
       },
@@ -556,7 +556,7 @@ describe("readNamedSettings and the settings document", () => {
           pieceRoot: "/install/mechanisms/audit/CD-15",
           settings: { keywords: ["for", "while"] },
           forms: {},
-          checkSettings: {},
+          settingValues: {},
           edition: editions.value[1],
           conventions: ["layers"],
         },
@@ -601,7 +601,7 @@ describe("readNamedSettings and the settings document", () => {
           pieceRoot: "/install/mechanisms/audit/CD-15",
           settings: { keywords: ["for", "while"] },
           forms: {},
-          checkSettings: {},
+          settingValues: {},
           edition: secondEdition.value,
           scope: "production",
         },
@@ -645,7 +645,7 @@ describe("readNamedSettings and the settings document", () => {
           pieceRoot: "/install/mechanisms/audit/CD-15",
           settings: { keywords: ["for", "while"] },
           forms: {},
-          checkSettings: {},
+          settingValues: {},
           edition: secondEdition.value,
           findingSpecificsFrom: { "target-type": secondEdition.value },
         },
@@ -813,6 +813,118 @@ describe("readNamedSettings and the settings document", () => {
         detail: {
           kind: "unconverted",
           text: 'checkSettings for loop-keyword#loops: edition must be one of "1", "2"',
+        },
+      },
+    });
+  });
+
+  it("binds a selected check with the patterns its settings give, compiled once", () => {
+    const { settingsCatalogue } = createSettingsFixtures();
+    const installRoot = createAbsoluteRoot(INSTALL_ROOT);
+    assert(installRoot.outcome === "ok");
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    const secondEdition = createEdition("2");
+    assert(secondEdition.outcome === "ok");
+    const loopsPiece = createLoopsPiece({ first: firstEdition.value, second: secondEdition.value });
+
+    const settingsRead = readNamedSettings({
+      catalogue: settingsCatalogue,
+      settingsFormat: formatGiving({
+        outcome: "ok",
+        value: {
+          ...SETTINGS_FILE,
+          checkSettings: [
+            { address: LOOPS_ADDRESS, values: { trackerPatterns: ["^\\(OPS-\\d+\\)$"] } },
+          ],
+        },
+      }),
+      sources: createSettingsSources({ installRoot: installRoot.value, settingsCatalogue }),
+      readPiece: vi.fn<CheckPieceSource>().mockReturnValue({
+        outcome: "ok",
+        value: {
+          ...loopsPiece,
+          declarations: {
+            trackerPatterns: {
+              declared: { kind: "pattern-list", default: [] },
+              default: { kind: "pattern-list", value: [] },
+            },
+          },
+        },
+      }),
+    });
+
+    assert(settingsRead.outcome === "ok");
+    const { selected } = settingsRead.value.selection;
+
+    expect(selected).toEqual([
+      {
+        address: LOOPS_ADDRESS,
+        exceptions: "allowed",
+        editions: loopsPiece.editions,
+        binding: {
+          address: "loop-keyword#loops",
+          ruleSet: TOOL_RULE_SET,
+          engine: "walker",
+          anchor: { kind: "file" },
+          pieceRoot: "/install/mechanisms/audit/CD-15",
+          settings: { keywords: ["for", "while"] },
+          forms: {},
+          settingValues: { trackerPatterns: { kind: "pattern-list", value: [/^\(OPS-\d+\)$/] } },
+          edition: firstEdition.value,
+        },
+      },
+    ]);
+  });
+
+  it("refuses a pattern that does not compile, naming the settings file before any engine starts", () => {
+    const { settingsCatalogue } = createSettingsFixtures();
+    const installRoot = createAbsoluteRoot(INSTALL_ROOT);
+    assert(installRoot.outcome === "ok");
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    const secondEdition = createEdition("2");
+    assert(secondEdition.outcome === "ok");
+    const loopsPiece = createLoopsPiece({ first: firstEdition.value, second: secondEdition.value });
+
+    const settingsRead = readNamedSettings({
+      catalogue: settingsCatalogue,
+      settingsFormat: formatGiving({
+        outcome: "ok",
+        value: {
+          ...SETTINGS_FILE,
+          checkSettings: [{ address: LOOPS_ADDRESS, values: { trackerPatterns: ["("] } }],
+        },
+      }),
+      sources: createSettingsSources({ installRoot: installRoot.value, settingsCatalogue }),
+      readPiece: vi.fn<CheckPieceSource>().mockReturnValue({
+        outcome: "ok",
+        value: {
+          ...loopsPiece,
+          declarations: {
+            trackerPatterns: {
+              declared: { kind: "pattern-list", default: [] },
+              default: { kind: "pattern-list", value: [] },
+            },
+          },
+        },
+      }),
+    });
+
+    expect(settingsRead).toEqual({
+      outcome: "failed",
+      error: {
+        kind: "file-malformed",
+        path: SETTINGS_PATH,
+        detail: {
+          kind: "check-setting-refused",
+          check: "loop-keyword#loops",
+          refusal: {
+            kind: "not-a-pattern",
+            setting: "trackerPatterns",
+            entry: "(",
+            engine: { kind: "unconverted", text: expect.any(String) },
+          },
         },
       },
     });

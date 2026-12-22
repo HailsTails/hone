@@ -37,7 +37,13 @@ const mapNodeToHits = (request: {
   });
 
 export const check: WalkerPiece = {
-  createCheck: ({ bindings, repository, syntaxApi, fixtures = [], uncheckedFiles = [] }) => {
+  createPreparedCheck: ({
+    bindings,
+    repository,
+    syntaxApi,
+    fixtures = [],
+    uncheckedFiles = [],
+  }) => {
     const files: ReadonlySet<string> = new Set([...repository.files, ...uncheckedFiles]);
     return {
       outcome: "ok",

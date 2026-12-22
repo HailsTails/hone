@@ -19,7 +19,7 @@ const BINDING: CheckBinding = {
   engine: "walker",
   anchor: { kind: "file" },
   pieceRoot: "/install/walker/ambient-randomness/random-call",
-  checkSettings: {},
+  settingValues: {},
   edition: FIRST_EDITION,
   settings: { module: "ambient-randomness.ts" },
 };
@@ -35,7 +35,8 @@ describe("ambient randomness", () => {
   it("reports the three direct random calls", () => {
     const source = "Math.random();\ncrypto.randomUUID();\ncrypto['getRandomValues'](bytes);";
     assert(parsed.outcome === "ok");
-    const prepared = check.createCheck({
+
+    const prepared = check.createPreparedCheck({
       bindings: [BINDING],
       repository: {
         files: [SOURCE_FILE],
@@ -64,6 +65,7 @@ describe("ambient randomness", () => {
       escapes: [],
     });
     assert(observed.outcome === "ok");
+
     expect(observed.value.hits).toEqual([
       {
         file: SOURCE_FILE,
@@ -90,7 +92,8 @@ describe("ambient randomness", () => {
     const source =
       "const pick = (randomness: Randomness) => randomness.randomUUID();\nMath.floor(2);\nlocal.crypto.randomUUID();\nconst method = crypto.getRandomValues;";
     assert(parsed.outcome === "ok");
-    const prepared = check.createCheck({
+
+    const prepared = check.createPreparedCheck({
       bindings: [BINDING],
       repository: {
         files: [SOURCE_FILE],
@@ -119,13 +122,15 @@ describe("ambient randomness", () => {
       escapes: [],
     });
     assert(observed.outcome === "ok");
+
     expect(observed.value.hits).toEqual([]);
   });
 
   it("passes a crypto parameter used as an injected randomness port", () => {
     const source = 'const newId = (crypto: Pick<Crypto, "randomUUID">) => crypto.randomUUID();';
     assert(parsed.outcome === "ok");
-    const prepared = check.createCheck({
+
+    const prepared = check.createPreparedCheck({
       bindings: [BINDING],
       repository: {
         files: [SOURCE_FILE],
@@ -154,6 +159,7 @@ describe("ambient randomness", () => {
       escapes: [],
     });
     assert(observed.outcome === "ok");
+
     expect(observed.value.hits).toEqual([]);
   });
 
@@ -161,7 +167,8 @@ describe("ambient randomness", () => {
     const source =
       'import { randomUUID as uuid, webcrypto as web } from "node:crypto";\nimport * as nodeCrypto from "crypto";\nglobalThis.crypto.randomUUID();\nwindow["crypto"].getRandomValues(bytes);\nuuid();\nnodeCrypto.randomUUID();\nweb.getRandomValues(bytes);';
     assert(parsed.outcome === "ok");
-    const prepared = check.createCheck({
+
+    const prepared = check.createPreparedCheck({
       bindings: [BINDING],
       repository: {
         files: [SOURCE_FILE],
@@ -190,6 +197,7 @@ describe("ambient randomness", () => {
       escapes: [],
     });
     assert(observed.outcome === "ok");
+
     expect(observed.value.hits).toEqual([
       {
         file: SOURCE_FILE,
@@ -228,7 +236,8 @@ describe("ambient randomness", () => {
     const source =
       'import { randomUUID as uuid } from "node:crypto";\nfunction run(uuid: () => string) { return uuid(); }\nconst crypto = ports.crypto;\nconst Math = ports.math;\ncrypto.randomUUID();\nMath.random();\nconst fromPort = (window: Runtime) => window.crypto.getRandomValues(bytes);';
     assert(parsed.outcome === "ok");
-    const prepared = check.createCheck({
+
+    const prepared = check.createPreparedCheck({
       bindings: [BINDING],
       repository: {
         files: [SOURCE_FILE],
@@ -257,6 +266,7 @@ describe("ambient randomness", () => {
       escapes: [],
     });
     assert(observed.outcome === "ok");
+
     expect(observed.value.hits).toEqual([]);
   });
 
@@ -264,7 +274,8 @@ describe("ambient randomness", () => {
     const source =
       'import * as nodeCrypto from "node:crypto";\nimport moduleCrypto from "node:crypto";\nnodeCrypto.webcrypto.getRandomValues(bytes);\nmoduleCrypto["webcrypto"].getRandomValues(bytes);\nnodeCrypto.default.webcrypto.getRandomValues(bytes);';
     assert(parsed.outcome === "ok");
-    const prepared = check.createCheck({
+
+    const prepared = check.createPreparedCheck({
       bindings: [BINDING],
       repository: {
         files: [SOURCE_FILE],
@@ -295,6 +306,7 @@ describe("ambient randomness", () => {
     });
 
     assert(observed.outcome === "ok");
+
     expect(observed.value.hits).toEqual([
       {
         file: SOURCE_FILE,
@@ -321,7 +333,8 @@ describe("ambient randomness", () => {
     const source =
       'import * as nodeCrypto from "node:crypto";\nimport moduleCrypto from "node:crypto";\nimport { default as legacyCrypto } from "crypto";\nlegacyCrypto.randomUUID();\nnodeCrypto.default.randomUUID();\nnodeCrypto["default"].getRandomValues(bytes);\nmoduleCrypto.default.randomUUID();';
     assert(parsed.outcome === "ok");
-    const prepared = check.createCheck({
+
+    const prepared = check.createPreparedCheck({
       bindings: [BINDING],
       repository: {
         files: [SOURCE_FILE],
@@ -352,6 +365,7 @@ describe("ambient randomness", () => {
     });
 
     assert(observed.outcome === "ok");
+
     expect(observed.value.hits).toEqual([
       {
         file: SOURCE_FILE,
@@ -378,7 +392,8 @@ describe("ambient randomness", () => {
     const file = repoPathSchema.parse("src/order.cts");
     const source = 'import nodeCrypto = require("crypto");\nnodeCrypto.randomUUID();';
     assert(parsed.outcome === "ok");
-    const prepared = check.createCheck({
+
+    const prepared = check.createPreparedCheck({
       bindings: [BINDING],
       repository: {
         files: [file],
@@ -407,6 +422,7 @@ describe("ambient randomness", () => {
       escapes: [],
     });
     assert(observed.outcome === "ok");
+
     expect(observed.value.hits).toEqual([
       {
         file,
@@ -420,7 +436,8 @@ describe("ambient randomness", () => {
   it("finds a CommonJS require of Node crypto", () => {
     const source = 'const nodeCrypto = require("node:crypto");\nnodeCrypto.randomUUID();';
     assert(parsed.outcome === "ok");
-    const prepared = check.createCheck({
+
+    const prepared = check.createPreparedCheck({
       bindings: [BINDING],
       repository: {
         files: [SOURCE_FILE],
@@ -449,6 +466,7 @@ describe("ambient randomness", () => {
       escapes: [],
     });
     assert(observed.outcome === "ok");
+
     expect(observed.value.hits).toEqual([
       {
         file: SOURCE_FILE,
@@ -463,7 +481,8 @@ describe("ambient randomness", () => {
     const source =
       'const require = injectedLoader;\nconst nodeCrypto = require("node:crypto");\nnodeCrypto.randomUUID();';
     assert(parsed.outcome === "ok");
-    const prepared = check.createCheck({
+
+    const prepared = check.createPreparedCheck({
       bindings: [BINDING],
       repository: {
         files: [SOURCE_FILE],
@@ -492,13 +511,15 @@ describe("ambient randomness", () => {
       escapes: [],
     });
     assert(observed.outcome === "ok");
+
     expect(observed.value.hits).toEqual([]);
   });
 
   it("leaves an aliased random function outside the syntax check", () => {
     const source = "const { random } = Math;\nrandom();";
     assert(parsed.outcome === "ok");
-    const prepared = check.createCheck({
+
+    const prepared = check.createPreparedCheck({
       bindings: [BINDING],
       repository: {
         files: [SOURCE_FILE],
@@ -527,6 +548,7 @@ describe("ambient randomness", () => {
       escapes: [],
     });
     assert(observed.outcome === "ok");
+
     expect(observed.value.hits).toEqual([]);
   });
 
@@ -534,7 +556,8 @@ describe("ambient randomness", () => {
     const source =
       'import { type randomUUID as typeUUID, randomUUID as nodeUUID } from "node:crypto";\nimport { randomUUID as adapterUUID } from "./runtime";\ntypeUUID();\nadapterUUID();\nnodeUUID();';
     assert(parsed.outcome === "ok");
-    const prepared = check.createCheck({
+
+    const prepared = check.createPreparedCheck({
       bindings: [BINDING],
       repository: {
         files: [SOURCE_FILE],
@@ -563,6 +586,7 @@ describe("ambient randomness", () => {
       escapes: [],
     });
     assert(observed.outcome === "ok");
+
     expect(observed.value.hits).toEqual([
       {
         file: SOURCE_FILE,
@@ -576,7 +600,8 @@ describe("ambient randomness", () => {
   it("does not treat a declare statement as a locally supplied crypto value", () => {
     const source = "declare const crypto: Crypto;\ncrypto.randomUUID();";
     assert(parsed.outcome === "ok");
-    const prepared = check.createCheck({
+
+    const prepared = check.createPreparedCheck({
       bindings: [BINDING],
       repository: {
         files: [SOURCE_FILE],
@@ -605,6 +630,7 @@ describe("ambient randomness", () => {
       escapes: [],
     });
     assert(observed.outcome === "ok");
+
     expect(observed.value.hits).toEqual([
       {
         file: SOURCE_FILE,

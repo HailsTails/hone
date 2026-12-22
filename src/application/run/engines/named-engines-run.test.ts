@@ -40,7 +40,7 @@ const BINDING = {
   anchor: { kind: "file" },
   pieceRoot: "/install/held-value/named-check",
   settings: { module: "named-check.ts" },
-  checkSettings: {},
+  settingValues: {},
 } satisfies Omit<CheckBinding, "edition">;
 const READ_CHANGED_FILES = () => CHANGED_FILES_WITHOUT_BASE;
 const TEST_SUFFIX_FILES: TestFiles = {

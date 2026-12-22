@@ -158,7 +158,7 @@ describe.each<EslintLineRow>([
           pluginModule: "class-authoring.ts",
           rule: "no-class-authoring",
         },
-        checkSettings: {},
+        settingValues: {},
         edition: request.edition,
       },
     ],

@@ -6,33 +6,30 @@ import { createEdition } from "../../../../../domain/rule-set/create-edition.ts"
 import { defaultTypeScriptPeers, loadParsePort } from "../toolchain/typescript-toolchain.ts";
 import { createLandingDirectivesReader } from "./landing-type-directives.ts";
 
-const loadedParsePort = await loadParsePort({
-  peers: defaultTypeScriptPeers({
-    installRoot: `${import.meta.dirname}/../../../../../..`,
-    installForm: "source",
-  }),
-});
-
-const TYPE_NOCHECK = "@ts-" + "nocheck";
-
-const TYPE_EXPECTATION = "@ts-expect-" + "error";
-
-it("reads every comment of a landing text and attributes its type directives to the walker checks that name them", () => {
+it("reads every comment of a landing text and attributes its type directives to the walker checks that name them", async () => {
+  const loadedParsePort = await loadParsePort({
+    peers: defaultTypeScriptPeers({
+      installRoot: `${import.meta.dirname}/../../../../../..`,
+      installForm: "source",
+    }),
+  });
+  const typeNocheck = "@ts-" + "nocheck";
+  const typeExpectation = "@ts-expect-" + "error";
   assert(loadedParsePort.outcome === "ok");
   const firstEdition = createEdition("1");
   assert(firstEdition.outcome === "ok");
   const order = createRepoPath("src/order.ts");
   assert(order.outcome === "ok");
   const readLanding = createLandingDirectivesReader({ parse: loadedParsePort.value });
-  const text = `// ${TYPE_NOCHECK}\nconst a = 1;\nconst b = { c: 2 /* d */ };\n// ${TYPE_EXPECTATION}\nexport const e = a as never;\n`;
+  const text = `// ${typeNocheck}\nconst a = 1;\nconst b = { c: 2 /* d */ };\n// ${typeExpectation}\nexport const e = a as never;\n`;
   const binding = {
     address: "claimed-type#unlisted-cast-site",
     ruleSet: TOOL_RULE_SET,
     engine: "walker",
     anchor: { kind: "file" },
     pieceRoot: "/install/walker/claimed-type/unlisted-cast-site",
-    settings: { module: "piece.ts", escapingDirectives: [TYPE_NOCHECK, TYPE_EXPECTATION] },
-    checkSettings: {},
+    settings: { module: "piece.ts", escapingDirectives: [typeNocheck, typeExpectation] },
+    settingValues: {},
     edition: firstEdition.value,
   } as const;
 

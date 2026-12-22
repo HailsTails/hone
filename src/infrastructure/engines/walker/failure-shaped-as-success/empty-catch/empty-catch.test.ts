@@ -20,7 +20,7 @@ const BINDING: CheckBinding = {
   engine: "walker",
   anchor: { kind: "file" },
   pieceRoot: "/install/walker/failure-shaped-as-success/empty-catch",
-  checkSettings: {},
+  settingValues: {},
   edition: FIRST_EDITION,
   settings: { module: "empty-catch.ts" },
 };
@@ -37,7 +37,8 @@ describe("empty catch", () => {
     const source =
       'try { save(); } catch (error) { /* ignored */ }\nload().catch(() => {});\nload()["then"](useOrder, function () {});';
     assert(loadedParse.outcome === "ok");
-    const prepared = check.createCheck({
+
+    const prepared = check.createPreparedCheck({
       bindings: [BINDING],
       repository: {
         files: [TEST_FILE],
@@ -73,7 +74,8 @@ describe("empty catch", () => {
     const source =
       "try { save(); } catch { return failure; }\nload().catch(toFailure);\nload().then(() => {});\nload().then(useOrder, () => failure);";
     assert(loadedParse.outcome === "ok");
-    const prepared = check.createCheck({
+
+    const prepared = check.createPreparedCheck({
       bindings: [BINDING],
       repository: {
         files: [TEST_FILE],
@@ -100,7 +102,8 @@ describe("empty catch", () => {
     const file = repoPathSchema.parse("src/orders.ts");
     const source = 'load()["catch"](() => {});';
     assert(loadedParse.outcome === "ok");
-    const prepared = check.createCheck({
+
+    const prepared = check.createPreparedCheck({
       bindings: [BINDING],
       repository: {
         files: [file],
@@ -129,7 +132,8 @@ describe("empty catch", () => {
     const file = repoPathSchema.parse(name);
     const source = "load().catch(() => {});";
     assert(loadedParse.outcome === "ok");
-    const prepared = check.createCheck({
+
+    const prepared = check.createPreparedCheck({
       bindings: [BINDING],
       repository: {
         files: [file],

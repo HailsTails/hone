@@ -20,17 +20,10 @@ const BINDING: CheckBinding = {
   engine: "walker",
   anchor: { kind: "file" },
   pieceRoot: "/install/walker/many-spellings-of-one-concept/test-call-aliases",
-  checkSettings: {},
+  settingValues: {},
   edition: FIRST_EDITION,
   settings: { module: "test-call-aliases.ts" },
 };
-
-const loadedParse = await loadParsePort({
-  peers: defaultTypeScriptPeers({
-    installRoot: `${import.meta.dirname}/../../../../../..`,
-    installForm: "source",
-  }),
-});
 
 describe("the test-call aliases check", () => {
   it.each([
@@ -175,9 +168,15 @@ describe("the test-call aliases check", () => {
         },
       ],
     },
-  ])("$name", ({ file, source, hits }) => {
+  ])("$name", async ({ file, source, hits }) => {
+    const loadedParse = await loadParsePort({
+      peers: defaultTypeScriptPeers({
+        installRoot: `${import.meta.dirname}/../../../../../..`,
+        installForm: "source",
+      }),
+    });
     assert(loadedParse.outcome === "ok");
-    const prepared = check.createCheck({
+    const prepared = check.createPreparedCheck({
       bindings: [BINDING],
       repository: {
         files: [file],

@@ -56,7 +56,7 @@ const reportingChecksOf = (request: {
 };
 
 export const check: WalkerPiece = {
-  createCheck: ({ bindings }) => {
+  createPreparedCheck: ({ bindings }) => {
     const configured = trackedChecksOf({ bindings });
     if (configured.outcome === "failed") return configured;
     return {

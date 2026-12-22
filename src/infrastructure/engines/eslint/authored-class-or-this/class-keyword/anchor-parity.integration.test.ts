@@ -74,7 +74,7 @@ describe("the class keyword check anchors at the class keyword's line in both th
             engine: "walker",
             anchor: { kind: "keyword", keyword: "class" },
             pieceRoot: "/install/authored-class-or-this/class-keyword",
-            checkSettings: {},
+            settingValues: {},
             edition: firstEdition.value,
             settings: { module: "class-syntax.ts" },
           },

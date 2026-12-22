@@ -12,7 +12,7 @@ const BINDING = {
   address: "rebinding#test-body",
   ruleSet: "hone",
   anchor: { kind: "file" },
-  checkSettings: {},
+  settingValues: {},
   engine: "walker",
   settings: {},
   pieceRoot: "/install/test-body",
@@ -138,5 +138,12 @@ it("refuses an applicability claim outside the requested files", () => {
 
   const checked = checkedObservations({ requested, report });
 
-  expect(checked).toMatchObject({ outcome: "failed", error: { kind: "runner-invalid-output" } });
+  expect(checked).toEqual({
+    outcome: "failed",
+    error: {
+      kind: "runner-invalid-output",
+      detail:
+        "an inapplicable pair names rebinding#test-body in outside.ts, which the request did not hold",
+    },
+  });
 });

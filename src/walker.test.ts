@@ -6,6 +6,7 @@ import {
   isRuleSetName,
   mapEditionToReach,
   mapFileToFolderScope,
+  readCheckSetting,
 } from "./walker.ts";
 
 describe("the walker entry's mapFileToFolderScope", () => {
@@ -69,5 +70,26 @@ describe("the walker entry's DEFAULT_TEST_FILES", () => {
       folders: [],
       integrationSuffixes: ["integration"],
     });
+  });
+});
+
+describe("the walker entry's readCheckSetting", () => {
+  it("reads a setting the check declares, as the kind asked for", () => {
+    const edition = "1";
+    assert(isEdition(edition));
+    const binding = {
+      address: "untracked-escape#directive-pointers",
+      ruleSet: "hone",
+      engine: "walker",
+      anchor: { kind: "file" },
+      pieceRoot: "/install/walker/directive-pointers",
+      settings: { module: "comments-directives.ts" },
+      settingValues: { trackerPatterns: { kind: "pattern-list", value: [/^\(OPS-\d+\)$/u] } },
+      edition,
+    } as const;
+
+    const read = readCheckSetting({ binding, name: "trackerPatterns", kind: "pattern-list" });
+
+    expect(read).toEqual({ outcome: "ok", value: [/^\(OPS-\d+\)$/u] });
   });
 });

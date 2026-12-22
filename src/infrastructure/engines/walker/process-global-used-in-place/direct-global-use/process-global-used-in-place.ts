@@ -103,7 +103,7 @@ const unboundDialogOf = (request: SyntaxRequest): SyntaxNode | undefined => {
 };
 
 export const check: WalkerPiece = {
-  createCheck: ({ bindings, syntaxApi }) => {
+  createPreparedCheck: ({ bindings, syntaxApi }) => {
     const dialogBindings = bindings.filter(
       ({ edition }) =>
         mapEditionToReach({ edition, introducedIn: FIRST_DIALOG_EDITION }) === "reached",

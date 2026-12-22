@@ -1,26 +1,39 @@
+import { gatheredOutcomes } from "../../gathered-outcomes.ts";
+import type { CheckSettingRefused } from "../../report/malformed-detail.ts";
+import type { UnconvertedText } from "../../report/unconverted-text.ts";
 import type { Result } from "../../result.ts";
 import type { ClauseEditions, Edition } from "../../rule-set/edition-types.ts";
-import type {
-  ClauseSettingDeclaration,
-  ClauseSettingDeclarations,
-} from "../../rule-set/rule-set-types.ts";
 import type { ClauseSettingValues } from "../../runner/runner-module-types.ts";
 import { JSON_KIND_NAMES, jsonKindOf, sameJsonValue } from "../json-values/json-kind.ts";
 import type { ReadonlyJsonValue } from "../json-values/json-value.ts";
 import { listedAddressText } from "../listed-address.ts";
 import type { GivenCheckSettings } from "../settings-file.ts";
 import type { CheckEditions } from "./check-editions.ts";
-import { defaultClauseSettings } from "./default-clause-settings.ts";
+import {
+  type CheckSettingDeclaration,
+  type CheckSettingDeclarations,
+  createDefaultCheckSettings,
+} from "./check-setting-declarations.ts";
+import type { CheckSettingValueRefusal } from "./check-setting-refusal.ts";
+import {
+  type CheckSettingValue,
+  type CheckSettingValues,
+  createCheckSettingValue,
+} from "./check-setting-values.ts";
 import { editionPinOf } from "./edition-pin.ts";
 
 export type SettledCheckSettings = {
-  readonly clauseSettings: ClauseSettingValues;
+  readonly checkSettings: CheckSettingValues;
   readonly edition: Edition;
 };
 
+export type CheckSettingsFailure = UnconvertedText | CheckSettingRefused;
+
+type SettingFault = CheckSettingValueRefusal | UnconvertedText;
+
 type SettingsRequest = {
   readonly given: GivenCheckSettings | undefined;
-  readonly declarations: ClauseSettingDeclarations;
+  readonly declarations: CheckSettingDeclarations;
   readonly editions: ClauseEditions;
   readonly checkEditions: CheckEditions;
 };
@@ -30,11 +43,17 @@ const listed = (request: { readonly values: readonly ReadonlyJsonValue[] }): str
 
 const refused = (request: {
   readonly given: GivenCheckSettings;
-  readonly detail: string;
-}): Result<never, string> => ({
-  outcome: "failed",
-  error: `checkSettings for ${listedAddressText({ address: request.given.address })}: ${request.detail}`,
-});
+  readonly fault: SettingFault;
+}): Result<never, CheckSettingsFailure> => {
+  const check = listedAddressText({ address: request.given.address });
+  return {
+    outcome: "failed",
+    error:
+      request.fault.kind === "unconverted"
+        ? { kind: "unconverted", text: `checkSettings for ${check}: ${request.fault.text}` }
+        : { kind: "check-setting-refused", check, refusal: request.fault },
+  };
+};
 
 const UNPINNED_EDITIONS: Readonly<Record<CheckEditions, (editions: ClauseEditions) => Edition>> = {
   pinned: (editions) => editions.default,
@@ -51,7 +70,7 @@ const settledEditionOf = (
     readonly given: GivenCheckSettings;
     readonly pin: ReadonlyJsonValue | undefined;
   },
-): Result<Edition, string> => {
+): Result<Edition, CheckSettingsFailure> => {
   if (request.pin === undefined) {
     return { outcome: "ok", value: unpinnedEditionOf(request) };
   }
@@ -59,30 +78,72 @@ const settledEditionOf = (
   return pinned === undefined
     ? refused({
         given: request.given,
-        detail: `edition must be one of ${listed({ values: request.editions.declared })}`,
+        fault: {
+          kind: "unconverted",
+          text: `edition must be one of ${listed({ values: request.editions.declared })}`,
+        },
       })
     : { outcome: "ok", value: pinned };
 };
 
-const settingRefusalOf = (request: {
+const settledValueOf = (request: {
   readonly name: string;
   readonly given: ReadonlyJsonValue;
-  readonly declaration: ClauseSettingDeclaration | undefined;
-  readonly declarations: ClauseSettingDeclarations;
-}): string | undefined => {
-  if (request.declaration === undefined) {
-    const taken = Object.keys(request.declarations);
-    return `its check takes no ${request.name}; it takes ${taken.join(", ")}`;
+  readonly declaration: CheckSettingDeclaration;
+}): Result<CheckSettingValue, SettingFault> => {
+  const declared = request.declaration.default;
+  if (declared.kind !== "value") {
+    return createCheckSettingValue({
+      name: request.name,
+      kind: declared.kind,
+      value: request.given,
+    });
   }
-  const kind = jsonKindOf({ value: request.declaration.default });
+  const kind = jsonKindOf({ value: declared.value });
   if (jsonKindOf({ value: request.given }) !== kind) {
-    return `${request.name} must be ${JSON_KIND_NAMES[kind]}, as its default is`;
+    return {
+      outcome: "failed",
+      error: {
+        kind: "unconverted",
+        text: `${request.name} must be ${JSON_KIND_NAMES[kind]}, as its default is`,
+      },
+    };
   }
-  const choices = request.declaration.choices;
+  const choices = request.declaration.declared.choices;
   return choices === undefined ||
     choices.some((choice) => sameJsonValue({ left: choice, right: request.given }) === "same")
-    ? undefined
-    : `${request.name} must be one of ${listed({ values: choices })}`;
+    ? { outcome: "ok", value: { kind: "value", value: request.given } }
+    : {
+        outcome: "failed",
+        error: {
+          kind: "unconverted",
+          text: `${request.name} must be one of ${listed({ values: choices })}`,
+        },
+      };
+};
+
+const settledSettingOf = (request: {
+  readonly name: string;
+  readonly given: ReadonlyJsonValue;
+  readonly declarations: CheckSettingDeclarations;
+}): Result<readonly (readonly [string, CheckSettingValue])[], SettingFault> => {
+  const declaration = Object.hasOwn(request.declarations, request.name)
+    ? request.declarations[request.name]
+    : undefined;
+  if (declaration === undefined) {
+    const taken = Object.keys(request.declarations);
+    return {
+      outcome: "failed",
+      error: {
+        kind: "unconverted",
+        text: `its check takes no ${request.name}; it takes ${taken.join(", ")}`,
+      },
+    };
+  }
+  const settled = settledValueOf({ ...request, declaration });
+  return settled.outcome === "failed"
+    ? settled
+    : { outcome: "ok", value: [[request.name, settled.value]] };
 };
 
 const pieceSettingsOf = (
@@ -90,41 +151,36 @@ const pieceSettingsOf = (
     readonly given: GivenCheckSettings;
     readonly rest: ClauseSettingValues | undefined;
   },
-): Result<ClauseSettingValues, string> => {
-  const defaults = defaultClauseSettings({ declarations: request.declarations });
+): Result<CheckSettingValues, CheckSettingsFailure> => {
+  const defaults = createDefaultCheckSettings({ declarations: request.declarations });
   if (request.rest === undefined) {
     return { outcome: "ok", value: defaults };
   }
   if (Object.keys(request.declarations).length === 0) {
-    return refused({ given: request.given, detail: "its check takes no settings" });
+    return refused({
+      given: request.given,
+      fault: { kind: "unconverted", text: "its check takes no settings" },
+    });
   }
-  const given = Object.entries(request.rest);
-  const detail = given
-    .map(([name, setting]) =>
-      settingRefusalOf({
-        name,
-        given: setting,
-        declaration: Object.hasOwn(request.declarations, name)
-          ? request.declarations[name]
-          : undefined,
-        declarations: request.declarations,
-      }),
-    )
-    .find((refusal) => refusal !== undefined);
-  return detail === undefined
-    ? { outcome: "ok", value: { ...defaults, ...request.rest } }
-    : refused({ given: request.given, detail });
+  const settled = gatheredOutcomes({
+    outcomes: Object.entries(request.rest).map(([name, given]) =>
+      settledSettingOf({ name, given, declarations: request.declarations }),
+    ),
+  });
+  return settled.outcome === "failed"
+    ? refused({ given: request.given, fault: settled.error })
+    : { outcome: "ok", value: { ...defaults, ...Object.fromEntries(settled.value) } };
 };
 
 export const settledCheckSettings = (
   request: SettingsRequest,
-): Result<SettledCheckSettings, string> => {
+): Result<SettledCheckSettings, CheckSettingsFailure> => {
   const given = request.given;
   if (given === undefined) {
     return {
       outcome: "ok",
       value: {
-        clauseSettings: defaultClauseSettings({ declarations: request.declarations }),
+        checkSettings: createDefaultCheckSettings({ declarations: request.declarations }),
         edition: unpinnedEditionOf(request),
       },
     };
@@ -134,8 +190,8 @@ export const settledCheckSettings = (
   if (edition.outcome === "failed") {
     return edition;
   }
-  const clauseSettings = pieceSettingsOf({ ...request, given, rest });
-  return clauseSettings.outcome === "failed"
-    ? clauseSettings
-    : { outcome: "ok", value: { clauseSettings: clauseSettings.value, edition: edition.value } };
+  const checkSettings = pieceSettingsOf({ ...request, given, rest });
+  return checkSettings.outcome === "failed"
+    ? checkSettings
+    : { outcome: "ok", value: { checkSettings: checkSettings.value, edition: edition.value } };
 };

@@ -131,7 +131,7 @@ const BINDING = {
   anchor: { kind: "file" },
   pieceRoot: "/install/pieces/debug-call",
   settings: { module: "debug-call.ts" },
-  checkSettings: {},
+  settingValues: {},
 } satisfies Omit<CheckBinding, "edition">;
 
 const CONFIG = "tsconfig.json";

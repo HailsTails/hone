@@ -88,7 +88,7 @@ const mapWorkflowToFloatingVersions = (file: WalkerFile): Versions => {
 };
 
 export const check: WalkerPiece = {
-  createCheck: ({ bindings }) => ({
+  createPreparedCheck: ({ bindings }) => ({
     outcome: "ok",
     value: {
       createFileCheck: (file) => {

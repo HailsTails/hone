@@ -6,7 +6,7 @@ it.each([
   {
     contract: "module-check",
     members: { prepare: () => {} },
-    renamed: [{ old: "prepare", current: "createCheck" }],
+    renamed: [{ old: "prepare", current: "createPreparedCheck" }],
   },
   {
     contract: "prepared-check",
@@ -46,7 +46,7 @@ it("names a version 2 member beside its version 3 name", () => {
 });
 
 it("names nothing for a value with no members", () => {
-  const members = "createCheck";
+  const members = "createPreparedCheck";
 
   const renamed = mapMembersToRenamed({ members, contract: "module-check" });
 

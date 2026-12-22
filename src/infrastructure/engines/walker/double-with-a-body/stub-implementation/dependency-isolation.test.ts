@@ -32,7 +32,7 @@ const CLAUSE = {
   engine: "walker",
   anchor: { kind: "file" },
   pieceRoot: "/install/mechanisms/audit/CD-25",
-  checkSettings: {},
+  settingValues: {},
   settings: { module: "dependency-isolation.ts" },
 } satisfies Omit<CheckBinding, "edition">;
 
@@ -53,7 +53,7 @@ describe("CD-25 existing dependency-isolation observations", () => {
     assert(firstEdition.outcome === "ok");
     const file = repoPathSchema.parse(fileName);
     assert(parsed.outcome === "ok");
-    const prepared = check.createCheck({
+    const prepared = check.createPreparedCheck({
       bindings: [{ ...CLAUSE, edition: firstEdition.value }],
       repository: {
         files: [file],
@@ -88,7 +88,7 @@ describe("CD-25 existing dependency-isolation observations", () => {
       "vi.fn(() => 1);\ncustom.mockImplementation(() => 2);\nconst marker = 'abcdefghijklmnopqrstuvwxyz';\n";
     assert(parsed.outcome === "ok");
     const { syntaxApi } = parsed.value;
-    const prepared = check.createCheck({
+    const prepared = check.createPreparedCheck({
       bindings: [{ ...CLAUSE, edition: firstEdition.value }],
       repository: {
         files: [filePath.value],
@@ -144,7 +144,7 @@ describe("CD-25 existing dependency-isolation observations", () => {
     assert(firstEdition.outcome === "ok");
     assert(parsed.outcome === "ok");
     const { syntaxApi } = parsed.value;
-    const prepared = check.createCheck({
+    const prepared = check.createPreparedCheck({
       bindings: [{ ...CLAUSE, edition: firstEdition.value }],
       repository: {
         files: [file.value],
@@ -174,7 +174,7 @@ describe("CD-25 existing dependency-isolation observations", () => {
     const source = "vi.fn(7);\nforeign.mockImplementation();\n";
     assert(parsed.outcome === "ok");
     const { syntaxApi } = parsed.value;
-    const prepared = check.createCheck({
+    const prepared = check.createPreparedCheck({
       bindings: [{ ...CLAUSE, edition: firstEdition.value }],
       repository: {
         files: [filePath.value],
@@ -229,7 +229,7 @@ describe("CD-25 existing dependency-isolation observations", () => {
       "vi.fn();\nvi.fn().mockReturnValue(1);\nvi.fn().mockResolvedValue(1);\nvi.fn().mockReturnValueOnce(1);\nmock.mockImplementationOnce(() => 1);\nvitest.fn(() => 1);\nvi['fn'](() => 1);\nvi.mock('module');\nrows.filter(predicate);\nthrow failure;\nvi.fn;\n";
     assert(parsed.outcome === "ok");
     const { syntaxApi } = parsed.value;
-    const prepared = check.createCheck({
+    const prepared = check.createPreparedCheck({
       bindings: [{ ...CLAUSE, edition: firstEdition.value }],
       repository: {
         files: [filePath.value],
@@ -345,7 +345,7 @@ jest.fn(() => 2);
 jest.fn().mockImplementation(() => 3);
 jest.spyOn(clock, 'now').mockImplementation(() => 4);
 jest.fn().mockReturnValue(5);`;
-    const prepared = check.createCheck({
+    const prepared = check.createPreparedCheck({
       bindings: [{ ...CLAUSE, edition: selectedEdition.value }],
       repository: {
         files: [file.value],

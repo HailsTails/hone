@@ -16,7 +16,7 @@ const CLASS_BINDING = {
   engine: "walker",
   anchor: { kind: "keyword", keyword: "class" },
   pieceRoot: "/install/walker/authored-class-or-this/class-keyword",
-  checkSettings: {},
+  settingValues: {},
   settings: { module: "class-syntax.ts" },
 } satisfies Omit<CheckBinding, "edition">;
 

@@ -16,7 +16,7 @@ const CAST_BINDING = {
   anchor: { kind: "file" },
   pieceRoot: "/install/unlisted-cast-site",
   settings: {},
-  checkSettings: {},
+  settingValues: {},
 } as const;
 
 const createRowLocation = (request: {

@@ -9,6 +9,7 @@
   },
   "checkSettings": {
     "trackerPatterns": {
+      "kind": "pattern-list",
       "default": ["^\\((?:#[1-9]\\d*|[A-Za-z][\\w-]*-[1-9]\\d*|[Hh][Tt][Tt][Pp][Ss]?://\\S+)\\)$"]
     }
   }

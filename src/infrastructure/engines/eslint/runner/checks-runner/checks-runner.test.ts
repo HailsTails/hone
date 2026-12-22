@@ -242,7 +242,7 @@ const CLASS_BINDING = {
   pieceRoot: `${REAL_INSTALL_ROOT}/src/infrastructure/engines/eslint/authored-class-or-this/class-keyword`,
   settings: ESLINT_CD_14_PIECE.settings,
   anchor: { kind: "keyword", keyword: "class" },
-  checkSettings: {},
+  settingValues: {},
 } satisfies Omit<LintCheckBinding, "edition">;
 
 const SELECTING_THE_CLASS_CHECK = {
@@ -2555,7 +2555,7 @@ describe("createRequestChecksRunner, giving the projection as project", () => {
         anchor: { kind: "file" },
         pieceRoot: "/repo/team",
         settings: { pluginNamespace: "team", reuses: "eslint", rule: "no-param-reassign" },
-        checkSettings: {},
+        settingValues: {},
         edition: firstEdition.value,
       } as const;
 
@@ -2892,7 +2892,7 @@ describe("createRequestChecksRunner, giving the projection as project", () => {
       pieceRoot: `${SCRATCH_REPO_ROOT}/rules/${check}`,
       settings: { pluginNamespace: "acme", pluginModule: `${check}.ts`, rule: `no-${check}` },
       anchor: { kind: "file" },
-      checkSettings: {},
+      settingValues: {},
       edition: firstEdition.value,
     });
     const teamCheck = (check: string): EngineCheck => ({
@@ -3088,7 +3088,7 @@ describe("createRequestChecksRunner, over a team's check whose piece reuses an o
       pieceRoot: `${SCRATCH_REPO_ROOT}/rules/no-reassign`,
       settings: { pluginNamespace: "acme", reuses: "eslint", rule: "no-param-reassign" },
       anchor: { kind: "file" },
-      checkSettings: {},
+      settingValues: {},
     }) satisfies Omit<LintCheckBinding, "edition">;
 
   const PLUGIN_NOT_INSTALLED: RunnerFailure = {

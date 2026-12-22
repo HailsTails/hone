@@ -199,7 +199,10 @@ const createSelectedCheck = (
     checkEditions: request.file.checkEditions,
   });
   if (settled.outcome === "failed") {
-    return createSettingsMalformed({ path: request.settingsPath, text: settled.error });
+    return {
+      outcome: "failed",
+      error: { kind: "file-malformed", path: request.settingsPath, detail: settled.error },
+    };
   }
   return {
     outcome: "ok",
@@ -220,7 +223,7 @@ const createSelectedCheck = (
           conventions: piece.value.conventions,
           scope: piece.value.scope,
           findingSpecificsFrom: piece.value.findingSpecificsFrom,
-          checkSettings: settled.value.clauseSettings,
+          settingValues: settled.value.checkSettings,
           edition: settled.value.edition,
         }),
       },

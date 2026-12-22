@@ -24,7 +24,7 @@ const BINDING = {
   engine: "walker",
   anchor: { kind: "file" },
   pieceRoot: "/install/inner-layer-imports-outer/layer-directions",
-  checkSettings: {},
+  settingValues: {},
   settings: { module: "layer-directions.ts" },
   conventions: ["layers"],
 } satisfies Omit<CheckBinding, "edition">;
@@ -108,7 +108,7 @@ describe("layer-directions", () => {
       { name: "application", role: "application", folders: [application], reaches: ["domain"] },
       { name: "infrastructure", role: "adapters", folders: [infrastructure], reaches: ["domain"] },
     ];
-    const prepared = check.createCheck({
+    const prepared = check.createPreparedCheck({
       bindings: [{ ...BINDING, edition: firstEdition.value }],
       repository: {
         files: [filePath, targetPath],
@@ -184,7 +184,7 @@ describe("layer-directions", () => {
         reaches: ["domain"],
       },
     ];
-    const prepared = check.createCheck({
+    const prepared = check.createPreparedCheck({
       bindings: [{ ...BINDING, edition: firstEdition.value }],
       repository: {
         files: [filePath.value],
@@ -235,13 +235,13 @@ describe("layer-directions", () => {
     };
     const binding = { ...BINDING, edition: firstEdition.value };
     const readText = () => ({ outcome: "ok" as const, value: "" });
-    const withLayers = check.createCheck({
+    const withLayers = check.createPreparedCheck({
       bindings: [binding],
       repository,
       syntaxApi: SYNTAX_API,
       layers: [{ name: "domain", role: "domain", folders: [domainFolder.value], reaches: [] }],
     });
-    const withoutLayers = check.createCheck({
+    const withoutLayers = check.createPreparedCheck({
       bindings: [binding],
       repository,
       syntaxApi: SYNTAX_API,
@@ -265,7 +265,7 @@ describe("layer-directions", () => {
     const paths = everyOk({ entries: ["src/domain", file] as const, resolve: createRepoPath });
     assert(paths.outcome === "ok");
     const [domainFolder, filePath] = paths.value;
-    const prepared = check.createCheck({
+    const prepared = check.createPreparedCheck({
       bindings: [{ ...BINDING, edition: firstEdition.value }],
       repository: {
         files: [filePath],
@@ -298,7 +298,7 @@ describe("layer-directions", () => {
     assert(paths.outcome === "ok");
     const [domainFolder, infrastructureFolder, order] = paths.value;
     const source = 'import "../infrastructure/orders-file.ts";\n';
-    const prepared = check.createCheck({
+    const prepared = check.createPreparedCheck({
       bindings: [
         { ...BINDING, edition: firstEdition },
         { ...BINDING, address: "team#layer-directions", edition: secondEdition },
@@ -365,7 +365,7 @@ describe("layer-directions", () => {
     assert(paths.outcome === "ok");
     const [domainFolder, order, client, api] = paths.value;
     const source = 'import { readOrders } from "../../generated/api.ts";\n';
-    const prepared = check.createCheck({
+    const prepared = check.createPreparedCheck({
       bindings: [{ ...BINDING, edition: firstEdition.value }],
       repository: {
         files: [order, client, api],
@@ -413,7 +413,7 @@ describe("layer-directions", () => {
     assert(paths.outcome === "ok");
     const [domainFolder, order, proof] = paths.value;
     const source = 'import { readOrders } from "../../delivery/proof/orders.ts";\n';
-    const prepared = check.createCheck({
+    const prepared = check.createPreparedCheck({
       bindings: [{ ...BINDING, edition: firstEdition.value }],
       repository: {
         files: [order],

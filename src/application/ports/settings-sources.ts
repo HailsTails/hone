@@ -13,10 +13,8 @@ import type { CheckScope } from "../../domain/rule-set/authored-rule-set-types.t
 import type { ClauseAddress } from "../../domain/rule-set/clause-address-types.ts";
 import type { ClauseEditions } from "../../domain/rule-set/edition-types.ts";
 import type { EngineId } from "../../domain/rule-set/identifier-types.ts";
-import type {
-  ClauseExceptions,
-  ClauseSettingDeclarations,
-} from "../../domain/rule-set/rule-set-types.ts";
+import type { ClauseExceptions } from "../../domain/rule-set/rule-set-types.ts";
+import type { CheckSettingDeclarations } from "../../domain/settings/clause-settings/check-setting-declarations.ts";
 import type { ConventionKey } from "../../domain/settings/conventions.ts";
 import type { DeclaredRuleSet } from "../../domain/settings/settings-file.ts";
 import type { DirectoryPort } from "./file-system/directory-port.ts";
@@ -33,7 +31,7 @@ export type PieceClause = {
   readonly anchor: AnchorKind;
   readonly pieceRoot: string;
   readonly settings: unknown;
-  readonly declarations: ClauseSettingDeclarations;
+  readonly declarations: CheckSettingDeclarations;
   readonly editions: ClauseEditions;
 };
 

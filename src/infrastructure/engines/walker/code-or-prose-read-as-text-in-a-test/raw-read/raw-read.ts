@@ -251,13 +251,13 @@ const readPathOf = (
 };
 
 export const check: WalkerPiece = {
-  createCheck: (request) => {
+  createPreparedCheck: (request) => {
     const fileBindingsOf = sourceBindingsPerFile();
     return createSyntaxNodeCheck({
       found: (visit) => {
         const at = readPathOf({ ...visit, bindingsOf: () => fileBindingsOf(visit) });
         return at === undefined ? undefined : { at, snippet: at.getText(visit.sourceFile) };
       },
-    }).createCheck(request);
+    }).createPreparedCheck(request);
   },
 };

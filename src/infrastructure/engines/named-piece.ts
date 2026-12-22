@@ -11,11 +11,13 @@ import {
 } from "../../domain/language-layer/check-address-text.ts";
 import { SPECIFICS, type SpecificEditions } from "../../domain/language-layer/specifics.ts";
 import type { LoadFailure } from "../../domain/report/load-failure.ts";
+import type { SettingDeclarationRefused } from "../../domain/report/malformed-detail.ts";
 import type { UnconvertedText } from "../../domain/report/unconverted-text.ts";
 import type { Result } from "../../domain/result.ts";
 import type {
   AuthoredPieceDeclaration,
   CheckScope,
+  ClauseSettingDeclarations,
 } from "../../domain/rule-set/authored-rule-set-types.ts";
 import {
   CHECK_SCOPES,
@@ -24,6 +26,10 @@ import {
   type PieceSettings,
 } from "../../domain/rule-set/authored-rule-set-types.ts";
 import type { EngineId } from "../../domain/rule-set/identifier-types.ts";
+import {
+  createCheckSettingDeclarations,
+  type CheckSettingDeclarations,
+} from "../../domain/settings/clause-settings/check-setting-declarations.ts";
 import { CONVENTION_KEYS, type ConventionKey } from "../../domain/settings/conventions.ts";
 import { clauseEditionsSchema, editionSchema } from "../content-files/edition.ts";
 import { parsedJson } from "../content-files/parsed-json.ts";
@@ -121,7 +127,7 @@ type NamedPieceRequest = {
 export type NamedPieceFailure =
   | Extract<LoadFailure, { readonly kind: "file-unreadable" | "piece-missing" }>
   | (Extract<LoadFailure, { readonly kind: "file-malformed" }> & {
-      readonly detail: UnconvertedText;
+      readonly detail: UnconvertedText | SettingDeclarationRefused;
     });
 
 const readPieceDeclaration = (request: {
@@ -245,6 +251,49 @@ const resolveExamplesPath = (
   return fileText.exists({ path: shared }) === "present" ? shared : local;
 };
 
+const createPieceSettingDeclarations = (request: {
+  readonly declared: ClauseSettingDeclarations;
+  readonly owner: PieceImplementation;
+  readonly declarationPath: string;
+  readonly symptom: NamedPieceRequest["symptom"];
+  readonly check: NamedPieceRequest["check"];
+}): Result<CheckSettingDeclarations, NamedPieceFailure> => {
+  const declarations = createCheckSettingDeclarations({
+    declared: request.declared,
+    implementation: request.owner.checkSettings,
+  });
+  return declarations.outcome === "ok"
+    ? declarations
+    : {
+        outcome: "failed",
+        error: {
+          kind: "file-malformed",
+          path: request.declarationPath,
+          detail: {
+            kind: "setting-declaration-refused",
+            check: mapCheckToAddressText({
+              check: { name: request.check, symptom: { name: request.symptom } },
+            }),
+            refusal: declarations.error,
+          },
+        },
+      };
+};
+
+const createModuleOutsidePieceFailure = (request: {
+  readonly declarationPath: string;
+}): Result<NamedPiece, NamedPieceFailure> => ({
+  outcome: "failed",
+  error: {
+    kind: "file-malformed",
+    path: request.declarationPath,
+    detail: {
+      kind: "unconverted",
+      text: "a team piece must keep its module in its own piece folder",
+    },
+  },
+});
+
 export const readNamedPiece = (
   request: NamedPieceRequest,
 ): Result<NamedPiece, NamedPieceFailure> => {
@@ -260,18 +309,15 @@ export const readNamedPiece = (
       : { outcome: "ok", value: piece };
   if (shared.outcome === "failed") return shared;
   const owner = shared.value;
+  const declarations = createPieceSettingDeclarations({
+    ...request,
+    declared: piece.checkSettings,
+    owner,
+    declarationPath,
+  });
+  if (declarations.outcome === "failed") return declarations;
   if (owner.moduleScope !== "piece" && request.ruleSetRoot !== request.installRoot) {
-    return {
-      outcome: "failed",
-      error: {
-        kind: "file-malformed",
-        path: declarationPath,
-        detail: {
-          kind: "unconverted",
-          text: "a team piece must keep its module in its own piece folder",
-        },
-      },
-    };
+    return createModuleOutsidePieceFailure({ declarationPath });
   }
   const exampleOwner =
     "examples" in piece && piece.examples === "with-implementation" ? implementation : localCheck;
@@ -287,7 +333,7 @@ export const readNamedPiece = (
       anchor: piece.anchor ?? owner.anchor,
       exceptions: piece.exceptions,
       settings: { ...owner.settings, ...piece.settings },
-      declarations: piece.checkSettings,
+      declarations: declarations.value,
       editions: piece.editions ?? owner.editions,
       forms: owner.forms,
       conventions: owner.conventions,

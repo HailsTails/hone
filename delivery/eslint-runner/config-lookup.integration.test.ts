@@ -179,7 +179,7 @@ describe.each([
           pluginModule: "class-authoring.ts",
           rule: "no-class-authoring",
         },
-        checkSettings: {},
+        settingValues: {},
         edition,
       },
     ];

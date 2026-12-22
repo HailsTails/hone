@@ -313,7 +313,7 @@ describe("the run's forfeiture against the override each check carries", () => {
             anchor: { kind: "file" },
             pieceRoot: "/install/pieces",
             settings: {},
-            checkSettings: {},
+            settingValues: {},
           },
           editions: {
             declared: [request.edition],

@@ -1877,7 +1877,7 @@ describe("the debt the record commands record", () => {
             engine: "walker",
             pieceRoot: "/install/loop",
             settings: {},
-            checkSettings: {},
+            settingValues: {},
             anchor: { kind: "file" },
             edition,
           },

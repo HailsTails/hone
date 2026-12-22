@@ -29,7 +29,7 @@ const EXPLICIT_ANY_BINDING = {
   ruleSet: TOOL_RULE_SET,
   engine: "oxlint",
   pieceRoot: "/hone",
-  checkSettings: {},
+  settingValues: {},
   address: "untyped-value#explicit-any",
   checkOptions: { kind: "piece" },
   anchor: { kind: "keyword", keyword: "any" },
@@ -40,7 +40,7 @@ const PARAMETER_COUNT_BINDING = {
   ruleSet: TOOL_RULE_SET,
   engine: "oxlint",
   pieceRoot: "/hone",
-  checkSettings: {},
+  settingValues: {},
   address: "positional-parameters#parameter-count",
   checkOptions: { kind: "parameter-count", maximumSlots: 2, voidReceiver: "count" },
   anchor: { kind: "keyword", keyword: "function" },
@@ -63,7 +63,7 @@ const NAMING_BINDING = {
     pluginNamespace: "hone-name-off-its-casing-naming-convention",
     peer: "typescript-eslint",
   },
-  checkSettings: {},
+  settingValues: {},
 } satisfies Omit<LintCheckBinding, "edition">;
 
 const PLAIN_RUN_REQUEST = {
@@ -262,7 +262,7 @@ describe("createOxlintRunner", () => {
       anchor: { kind: "keyword", keyword: "any" },
       pieceRoot: "/hone/explicit-any",
       settings: { rule: "typescript/no-explicit-any" },
-      checkSettings: {},
+      settingValues: {},
       edition: firstEdition.value,
     };
     const cases = [
@@ -337,7 +337,7 @@ describe("createOxlintRunner", () => {
         pluginNamespace: "hone-test-switched-off-focused-tests",
         module: "oxlint-plugin.ts",
       },
-      checkSettings: {},
+      settingValues: {},
       edition: secondEdition.value,
     };
 

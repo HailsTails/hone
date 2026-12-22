@@ -292,7 +292,7 @@ export const createCompilerOverridesCheck = (options: {
   readonly jsonc: JsoncParsePort<unknown>;
   readonly resolutionOf: CompilerOptionsResolutionOf;
 }): WalkerPiece => ({
-  createCheck: ({ bindings, repository, syntaxApi }) => {
+  createPreparedCheck: ({ bindings, repository, syntaxApi }) => {
     const flags = mapBindingsToSelectedFlags({ bindings });
     const resolution = options.resolutionOf({ syntaxApi, disk: repository.disk });
     const reach = createReachForFlags({ flags, files: repository.files, resolution });

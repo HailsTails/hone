@@ -116,7 +116,7 @@ const LOOP_BINDING = {
   pieceRoot: "/install/walker/loop-keyword/loops",
   settings: {},
   forms: {},
-  checkSettings: {},
+  settingValues: {},
 } satisfies Omit<CheckBinding, "edition">;
 
 const ESLINT_REPORT: NamedEngineRun = {
@@ -278,7 +278,7 @@ const ESLINT_LOOP_BINDING = {
   pieceRoot: "/install/walker/loop-keyword/loops",
   settings: {},
   forms: {},
-  checkSettings: {},
+  settingValues: {},
   checkOptions: { kind: "piece" },
 } satisfies Omit<LintCheckBinding, "edition">;
 

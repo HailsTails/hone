@@ -2,9 +2,15 @@ import * as editionReach from "./domain/rule-set/edition-reach.ts";
 import * as ruleSetIdentifiers from "./domain/rule-set/identifiers.ts";
 import * as testFiles from "./domain/settings/test-files.ts";
 import type { TestFiles } from "./domain/settings/test-files.ts";
+import * as checkSetting from "./infrastructure/engines/walker/runner/pieces/check-setting.ts";
 import * as sourceScope from "./infrastructure/engines/walker/runner/pieces/source-scope.ts";
 
-export type { CheckBinding, CheckSettingValues } from "./domain/runner/check-binding.ts";
+export type { CheckBinding } from "./domain/runner/check-binding.ts";
+export type {
+  CheckSettingValue,
+  CheckSettingValues,
+} from "./domain/settings/clause-settings/check-setting-values.ts";
+export type { SettingValueOfKind } from "./domain/settings/clause-settings/check-setting-values.ts";
 export type { CheckAddressText } from "./domain/language-layer/check-address-text.ts";
 export type { ReportedSpecifics, Specific } from "./domain/language-layer/specifics.ts";
 export type { PieceFailure } from "./domain/runner/piece-failure-types.ts";
@@ -36,6 +42,8 @@ export type {
 } from "./infrastructure/engines/walker/runner/pieces/walker-piece.ts";
 
 export const mapFileToFolderScope = sourceScope.mapFileToFolderScope;
+
+export const readCheckSetting = checkSetting.readCheckSetting;
 
 export const mapEditionToReach = editionReach.mapEditionToReach;
 

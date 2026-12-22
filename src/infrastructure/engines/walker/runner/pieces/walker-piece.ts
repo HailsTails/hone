@@ -68,7 +68,7 @@ export type WalkerRepository = {
 };
 
 export type WalkerPiece = {
-  readonly createCheck: (request: {
+  readonly createPreparedCheck: (request: {
     readonly bindings: readonly CheckBinding[];
     readonly repository: WalkerRepository;
     readonly syntaxApi: SyntaxApi;

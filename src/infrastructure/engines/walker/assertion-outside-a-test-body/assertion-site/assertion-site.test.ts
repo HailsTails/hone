@@ -21,7 +21,7 @@ const BINDING: CheckBinding = {
   engine: "walker",
   anchor: { kind: "file" },
   pieceRoot: "/install/walker/assertion-outside-a-test-body/assertion-site",
-  checkSettings: {},
+  settingValues: {},
   edition: FIRST_EDITION,
   settings: { module: "assertion-site.ts" },
 };
@@ -35,7 +35,7 @@ describe("assertion sites", () => {
       }),
     });
     assert(loaded.outcome === "ok");
-    const prepared = check.createCheck({
+    const prepared = check.createPreparedCheck({
       bindings: [BINDING],
       repository: {
         files: [TEST_FILE],
@@ -100,7 +100,7 @@ describe("assertion sites", () => {
       }),
     });
     assert(loaded.outcome === "ok");
-    const prepared = check.createCheck({
+    const prepared = check.createPreparedCheck({
       bindings: [BINDING],
       repository: {
         files: [TEST_FILE],
@@ -141,7 +141,7 @@ describe("assertion sites", () => {
       }),
     });
     assert(loaded.outcome === "ok");
-    const prepared = check.createCheck({
+    const prepared = check.createPreparedCheck({
       bindings: [BINDING],
       repository: {
         files: [TEST_FILE],
@@ -195,7 +195,7 @@ describe("assertion sites", () => {
     });
     assert(loaded.outcome === "ok");
     const file = repoPathSchema.parse("src/helper.ts");
-    const prepared = check.createCheck({
+    const prepared = check.createPreparedCheck({
       bindings: [BINDING],
       repository: {
         files: [file],
@@ -243,7 +243,7 @@ describe("assertion sites", () => {
       }),
     });
     assert(loaded.outcome === "ok");
-    const prepared = check.createCheck({
+    const prepared = check.createPreparedCheck({
       bindings: [BINDING],
       repository: {
         files: [TEST_FILE],
@@ -308,7 +308,7 @@ describe("assertion sites", () => {
       }),
     });
     assert(loaded.outcome === "ok");
-    const prepared = check.createCheck({
+    const prepared = check.createPreparedCheck({
       bindings: [BINDING],
       repository: {
         files: [TEST_FILE],
@@ -378,7 +378,7 @@ describe("assertion sites", () => {
       }),
     });
     assert(loaded.outcome === "ok");
-    const prepared = check.createCheck({
+    const prepared = check.createPreparedCheck({
       bindings: [BINDING],
       repository: {
         files: [TEST_FILE],

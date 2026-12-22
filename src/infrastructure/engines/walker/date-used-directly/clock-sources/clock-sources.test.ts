@@ -26,7 +26,7 @@ const CLAUSE = {
   engine: "walker",
   anchor: { kind: "file" },
   pieceRoot: "/install/mechanisms/audit/CD-17",
-  checkSettings: {},
+  settingValues: {},
   settings: { module: "clock-sources.ts" },
 } satisfies Omit<CheckBinding, "edition">;
 
@@ -34,7 +34,7 @@ const prepareCheck = (request: {
   readonly file: WalkerFile["file"];
   readonly binding: CheckBinding;
 }) =>
-  check.createCheck({
+  check.createPreparedCheck({
     bindings: [request.binding],
     repository: {
       files: [request.file],
@@ -447,7 +447,7 @@ describe("CD-17 clock observations on code text", () => {
       { source: "const parsed = new Date(text);", code: "const parsed = new Date(text);" },
       { source: "const started = performance.now();", code: "const started = performance.now();" },
     ];
-    const prepared = check.createCheck({
+    const prepared = check.createPreparedCheck({
       bindings: [
         { ...CLAUSE, edition: firstEdition },
         { ...CLAUSE, address: teamAddress, edition: secondEdition },

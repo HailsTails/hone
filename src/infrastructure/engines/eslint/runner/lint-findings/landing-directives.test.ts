@@ -29,7 +29,7 @@ it.each([
         pluginModule: "cd27/cd27.eslint-plugin.ts",
         rule: "skipped-tests",
       },
-      checkSettings: {},
+      settingValues: {},
       edition: firstEdition.value,
     } as const;
     const check = {
