@@ -1,5 +1,7 @@
 import { z } from "zod";
 
+import type { ParserText } from "../../src/domain/report/parser-text.ts";
+import type { UnconvertedText } from "../../src/domain/report/unconverted-text.ts";
 import type { Result } from "../../src/domain/result.ts";
 import { TOOL_IDENTITY, type ToolIdentity } from "../../src/domain/rule-set/tool-identity.ts";
 import type { UnavailablePeer, UnavailablePeers } from "../../src/domain/runner/runner-failure.ts";
@@ -19,9 +21,19 @@ export type StepExpectation = {
   readonly output: readonly ExpectedLine[];
 };
 
+export type NotExitedCause =
+  | { readonly kind: "directory-not-absolute"; readonly directory: string }
+  | UnconvertedText;
+
 export type StepRun =
   | { readonly outcome: "exited"; readonly exitCode: number; readonly output: string }
-  | { readonly outcome: "not-exited"; readonly detail: string };
+  | { readonly outcome: "not-exited"; readonly cause: NotExitedCause };
+
+export type JudgedStepFault = {
+  readonly kind: "not-as-expected";
+  readonly expectation: StepExpectation;
+  readonly run: StepRun;
+};
 
 export type ConsumerFixture = "audit" | "eslint" | "team" | "workspace";
 
@@ -61,7 +73,27 @@ export type ProofCase = {
   readonly setup?: ConsumerSetup;
 };
 
-export type ManifestFailure = { readonly kind: "manifest-invalid"; readonly detail: string };
+export const PACKAGE_MANAGER_KEY = "packageManager";
+
+export const MINIMUM_RELEASE_AGE_KEY = "minimumReleaseAge";
+
+export const VERSION_KEY = "version";
+
+export type ManifestFault =
+  | ParserText
+  | { readonly kind: "loader-pin-missing"; readonly loader: string }
+  | { readonly kind: "peer-pin-missing"; readonly pinName: string; readonly peer: string }
+  | {
+      readonly kind: "pin-not-an-alias";
+      readonly pinName: string;
+      readonly pin: string;
+      readonly peer: string;
+    }
+  | { readonly kind: "peer-undeclared"; readonly peer: string }
+  | { readonly kind: "pin-sections-unread"; readonly fields: readonly string[] }
+  | { readonly kind: "package-manager-unpinned"; readonly key: typeof PACKAGE_MANAGER_KEY }
+  | { readonly kind: "release-age-unset"; readonly key: typeof MINIMUM_RELEASE_AGE_KEY }
+  | { readonly kind: "version-unnamed"; readonly key: typeof VERSION_KEY };
 
 const V2_CONFIG = "hone.config.json";
 const V2_PROJECTION = "hone.eslint.mjs";
@@ -1032,7 +1064,7 @@ export const packagedConsumerManifest = (request: {
     2,
   )}\n`;
 
-const mapExpectedLineToText = (request: { readonly line: ExpectedLine }): string => {
+export const mapExpectedLineToText = (request: { readonly line: ExpectedLine }): string => {
   switch (request.line.kind) {
     case "exact":
       return request.line.text;
@@ -1085,31 +1117,14 @@ export const mapOutputToPackagePages = (request: {
 ];
 
 export const judgedStep = (request: {
-  readonly label: string;
   readonly expectation: StepExpectation;
   readonly run: StepRun;
-}): Result<string, string> => {
-  const expectedOutput = request.expectation.output
-    .map((line) => `${mapExpectedLineToText({ line })}\n`)
-    .join("");
-  const expected = `expected exit ${request.expectation.exitCode} and output ${JSON.stringify(expectedOutput)}`;
-  if (request.run.outcome === "not-exited") {
-    return {
-      outcome: "failed",
-      error: `FAIL: ${request.label}: ${expected}, but it did not exit: ${request.run.detail}`,
-    };
-  }
-  return request.run.exitCode === request.expectation.exitCode &&
-    matchOutput({ expected: request.expectation.output, output: request.run.output }) === "matches"
-    ? {
-        outcome: "ok",
-        value: `ok: ${request.label} -> exit ${request.run.exitCode}, output exactly as expected`,
-      }
-    : {
-        outcome: "failed",
-        error: `FAIL: ${request.label}: ${expected}, got exit ${request.run.exitCode} and output ${JSON.stringify(request.run.output)}`,
-      };
-};
+}): Result<null, JudgedStepFault> =>
+  request.run.outcome === "exited" &&
+  request.run.exitCode === request.expectation.exitCode &&
+  matchOutput({ expected: request.expectation.output, output: request.run.output }) === "matches"
+    ? { outcome: "ok", value: null }
+    : { outcome: "failed", error: { kind: "not-as-expected", ...request } };
 const toolchainManifestSchema = z.object({
   peerDependencies: z.record(z.string(), z.string()),
   devDependencies: z.record(z.string(), z.string()),
@@ -1151,44 +1166,49 @@ const FLOOR_PINS: Readonly<Record<ProofToolchain, FloorPins>> = {
   },
 };
 
-const manifestInvalid = (request: { readonly detail: string }): Result<never, ManifestFailure> => ({
+const manifestInvalid = (fault: ManifestFault): Result<never, ManifestFault> => ({
   outcome: "failed",
-  error: { kind: "manifest-invalid", detail: request.detail },
+  error: fault,
 });
 
 const floorVersion = (request: {
   readonly manifest: ToolchainManifest;
   readonly peer: string;
   readonly pinName: string;
-}): Result<string, ManifestFailure> => {
+}): Result<string, ManifestFault> => {
   const pin = request.manifest.devDependencies[request.pinName];
   if (request.peer === "jiti") {
     return pin === undefined
-      ? manifestInvalid({ detail: "no development pin for the config loader jiti" })
+      ? manifestInvalid({ kind: "loader-pin-missing", loader: request.peer })
       : { outcome: "ok", value: pin };
   }
   if (pin === undefined) {
     return manifestInvalid({
-      detail: `no development pin ${request.pinName} for the peer ${request.peer}`,
+      kind: "peer-pin-missing",
+      pinName: request.pinName,
+      peer: request.peer,
     });
   }
   const aliasPrefix = `npm:${request.peer}@`;
   const aliasedPin = request.pinName === request.peer ? `${aliasPrefix}${pin}` : pin;
   if (!aliasedPin.startsWith(aliasPrefix)) {
     return manifestInvalid({
-      detail: `the development pin ${request.pinName} is ${pin}, not an alias of ${request.peer}`,
+      kind: "pin-not-an-alias",
+      pinName: request.pinName,
+      pin,
+      peer: request.peer,
     });
   }
   return request.peer in request.manifest.peerDependencies
     ? { outcome: "ok", value: aliasedPin.slice(aliasPrefix.length) }
-    : manifestInvalid({ detail: `${request.peer} is not a declared peer` });
+    : manifestInvalid({ kind: "peer-undeclared", peer: request.peer });
 };
 
 const floorVersions = (request: {
   readonly manifest: ToolchainManifest;
   readonly toolchain: ProofToolchain;
-}): Result<FloorPins, ManifestFailure> =>
-  Object.entries(FLOOR_PINS[request.toolchain]).reduce<Result<FloorPins, ManifestFailure>>(
+}): Result<FloorPins, ManifestFault> =>
+  Object.entries(FLOOR_PINS[request.toolchain]).reduce<Result<FloorPins, ManifestFault>>(
     (sofar, [peer, pinName]) => {
       if (sofar.outcome === "failed") {
         return sofar;
@@ -1204,58 +1224,57 @@ const floorVersions = (request: {
 export const toolchainPinsOf = (request: {
   readonly developmentManifest: string;
   readonly toolchain: ProofToolchain;
-}): Result<FloorPins, ManifestFailure> => {
+}): Result<FloorPins, ManifestFault> => {
   const parsed = mapTextToJson({ text: request.developmentManifest });
   if (parsed.outcome === "failed") {
-    return manifestInvalid({ detail: parsed.error.text });
+    return manifestInvalid(parsed.error);
   }
   const manifest = toolchainManifestSchema.safeParse(parsed.value);
   return manifest.success
     ? floorVersions({ manifest: manifest.data, toolchain: request.toolchain })
-    : manifestInvalid({ detail: manifest.error.message });
-};
-
-const packageManagerPinSchema = z.object({ packageManager: z.string().min(1) });
-
-export const packageManagerPinOf = (request: {
-  readonly developmentManifest: string;
-}): Result<string, ManifestFailure> => {
-  const parsed = mapTextToJson({ text: request.developmentManifest });
-  if (parsed.outcome === "failed") {
-    return manifestInvalid({ detail: parsed.error.text });
-  }
-  const manifest = packageManagerPinSchema.safeParse(parsed.value);
-  return manifest.success
-    ? { outcome: "ok", value: manifest.data.packageManager }
     : manifestInvalid({
-        detail: "the package pins no packageManager for a consumer to install with",
+        kind: "pin-sections-unread",
+        fields: manifest.error.issues.map(({ path }) => path.join(".")),
       });
 };
 
-const MINIMUM_RELEASE_AGE_SETTING = /^minimumReleaseAge: (\d+)$/m;
+const packageManagerPinSchema = z.object({ [PACKAGE_MANAGER_KEY]: z.string().min(1) });
+
+export const packageManagerPinOf = (request: {
+  readonly developmentManifest: string;
+}): Result<string, ManifestFault> => {
+  const parsed = mapTextToJson({ text: request.developmentManifest });
+  if (parsed.outcome === "failed") {
+    return manifestInvalid(parsed.error);
+  }
+  const manifest = packageManagerPinSchema.safeParse(parsed.value);
+  return manifest.success
+    ? { outcome: "ok", value: manifest.data[PACKAGE_MANAGER_KEY] }
+    : manifestInvalid({ kind: "package-manager-unpinned", key: PACKAGE_MANAGER_KEY });
+};
+
+const MINIMUM_RELEASE_AGE_SETTING = new RegExp(`^${MINIMUM_RELEASE_AGE_KEY}: (\\d+)$`, "m");
 
 export const minimumReleaseAgeOf = (request: {
   readonly workspaceSettings: string;
-}): Result<number, ManifestFailure> => {
+}): Result<number, ManifestFault> => {
   const setting = MINIMUM_RELEASE_AGE_SETTING.exec(request.workspaceSettings);
   return setting === null
-    ? manifestInvalid({
-        detail: "pnpm-workspace.yaml sets no minimumReleaseAge for a consumer to install under",
-      })
+    ? manifestInvalid({ kind: "release-age-unset", key: MINIMUM_RELEASE_AGE_KEY })
     : { outcome: "ok", value: Number(setting[1]) };
 };
 
-const installedManifestSchema = z.object({ version: z.string().min(1) });
+const installedManifestSchema = z.object({ [VERSION_KEY]: z.string().min(1) });
 
 export const installedVersionOf = (request: {
   readonly manifestText: string;
-}): Result<string, ManifestFailure> => {
+}): Result<string, ManifestFault> => {
   const parsed = mapTextToJson({ text: request.manifestText });
   if (parsed.outcome === "failed") {
-    return manifestInvalid({ detail: parsed.error.text });
+    return manifestInvalid(parsed.error);
   }
   const manifest = installedManifestSchema.safeParse(parsed.value);
   return manifest.success
-    ? { outcome: "ok", value: manifest.data.version }
-    : manifestInvalid({ detail: "its package.json names no version" });
+    ? { outcome: "ok", value: manifest.data[VERSION_KEY] }
+    : manifestInvalid({ kind: "version-unnamed", key: VERSION_KEY });
 };

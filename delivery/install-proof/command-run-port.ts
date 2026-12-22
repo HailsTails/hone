@@ -30,14 +30,17 @@ export const createCommandRunPort = (options: {
   run: (request) => {
     const directory = absolutePathSchema.safeParse(request.directory);
     if (!directory.success) {
-      return { outcome: "not-exited", detail: `${request.directory} is not an absolute path` };
+      return {
+        outcome: "not-exited",
+        cause: { kind: "directory-not-absolute", directory: request.directory },
+      };
     }
     const ran = options.executions[request.command].run({
       arguments: request.arguments,
       cwd: directory.data,
     });
     return ran.outcome === "failed"
-      ? { outcome: "not-exited", detail: ran.error.detail }
+      ? { outcome: "not-exited", cause: { kind: "unconverted", text: ran.error.detail } }
       : {
           outcome: "exited",
           exitCode: ran.value.status,
