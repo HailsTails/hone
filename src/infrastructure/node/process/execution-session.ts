@@ -41,6 +41,7 @@ export const createExecutionSession = (options: {
   const pending: string[] = [];
   const errors: string[] = [];
   const endings: string[] = [];
+  const launched: SessionChannel[] = [];
   const end = (request: { readonly detail: string }) => {
     endings.push(request.detail);
     const stderr = errors.join("");
@@ -49,7 +50,7 @@ export const createExecutionSession = (options: {
       .forEach((answer) =>
         answer({ outcome: "failed", error: { detail: request.detail, stderr } }),
       );
-    channel.release();
+    launched.forEach((opened) => opened.release());
   };
   const channel = options.launch({
     arguments: options.arguments,
@@ -75,6 +76,7 @@ export const createExecutionSession = (options: {
       ended: end,
     },
   });
+  launched.push(channel);
   channel.release();
   return {
     ask: ({ text }) => {

@@ -123,6 +123,26 @@ describe("createExecutionSession", () => {
     expect(release.mock.calls).toEqual([[], []]);
   });
 
+  it("fails an ask with the reason, releasing the channel once, when the launch reports an end before it returns", async () => {
+    const release = vi.fn<SessionChannel["release"]>();
+    const channel: SessionChannel = { send: vi.fn(), hold: vi.fn(), release, close: vi.fn() };
+    const launch: SessionLaunch = ({ events }) => {
+      events.ended({ detail: "the process opened without its pipes" });
+      return channel;
+    };
+
+    const session = createExecutionSession({ launch, arguments: [], maximumReplyLength: 100 });
+    const asked = await session.ask({ text: "one" });
+
+    expect({ asked, released: release.mock.calls }).toEqual({
+      asked: {
+        outcome: "failed",
+        error: { detail: "the process opened without its pipes", stderr: "" },
+      },
+      released: [[]],
+    });
+  });
+
   it("fails the waiting ask, and every later one, with the error output once the process ends", async () => {
     const launch = vi.fn<SessionLaunch>().mockReturnValue({
       send: vi.fn(),
