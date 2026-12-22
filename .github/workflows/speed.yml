@@ -65,7 +65,7 @@ jobs:
         id: baseline
         run: |
           if [ "$RELEASE_PULL_REQUEST" = "true" ]; then
-            revision="$(node delivery/speed-baseline/baseline-releases-command.ts "$(git tag --list 'v*')" | while read -r tag; do echo "$tag"; break; done)"
+            revision="$(node delivery/speed-baseline/baseline-releases-command.ts "$(git tag --list 'v*')" | head -n 1)"
           else
             revision="$(git merge-base HEAD "$BASE_SHA")"
           fi

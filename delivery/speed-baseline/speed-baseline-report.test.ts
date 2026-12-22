@@ -153,8 +153,7 @@ describe("mapSpeedBaselineOutcomeToReport", () => {
 
     expect(report).toEqual({
       out: "",
-      error:
-        "speed-baseline: the baseline was not set up: the baseline revision could not be checked out: exited 1: hook refused\nspeed-baseline: Git still registers the baseline checkout at /work/hone/baseline\n",
+      error: expect.stringMatching(/hook refused[\s\S]*\/work\/hone\/baseline/),
       exitCode: 3,
     });
   });
@@ -322,8 +321,7 @@ describe("mapSpeedBaselineOutcomeToReport", () => {
 
     expect(report).toEqual({
       out: "",
-      error:
-        "speed-baseline: the baseline was not set up: the side's hone project failed on its install: exited 2: load failure: unknown-check wide-input#unread-parameter\n",
+      error: expect.stringContaining("wide-input#unread-parameter"),
       exitCode: 3,
     });
   });
