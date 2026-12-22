@@ -3,6 +3,7 @@ import { assert, describe, expect, it, vi } from "vitest";
 import { runCheckConformance } from "../../src/application/conformance/check-conformance.ts";
 import type { NamedConformancePort } from "../../src/application/ports/engine/engine-port.ts";
 import type { NamedCheckExamplesRepository } from "../../src/application/ports/rule-set/named-check-examples.ts";
+import type { SettingsSources } from "../../src/application/ports/settings-sources.ts";
 import type { CheckAddressText } from "../../src/domain/language-layer/check-address-text.ts";
 import { createRepoPath } from "../../src/domain/repository/repo-path.ts";
 import { TOOL_RULE_SET } from "../../src/domain/rule-set/clause-address.ts";
@@ -96,6 +97,7 @@ const runShippedConformance = (request: {
     path,
     modules: createDefaultModuleLoaderPort({}),
     examples: request.examples,
+    terms: vi.fn<SettingsSources["terms"]>(),
     loadFailureDetail,
     enginePort: {
       load: vi

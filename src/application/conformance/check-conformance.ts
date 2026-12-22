@@ -1,15 +1,24 @@
 import { gatheredOutcomes } from "../../domain/gathered-outcomes.ts";
 import { mapTextToCheckNames } from "../../domain/language-layer/check-address-text.ts";
+import type { VersionTwoLoadFailure } from "../../domain/report/load-failure.ts";
 import type { AbsolutePath } from "../../domain/repository/absolute-path-types.ts";
 import { isRepoPath } from "../../domain/repository/repo-path.ts";
 import type { Result } from "../../domain/result.ts";
 import type { RuleSetIdentity } from "../../domain/rule-set/clause-address-types.ts";
 import { TOOL_RULE_SET } from "../../domain/rule-set/clause-address.ts";
+import { createRuleSetFacts } from "../../domain/rule-set/rule-set-facts.ts";
 import {
   createTeamRuleSet,
   RULE_SET_SUFFIX_SEPARATOR,
 } from "../../domain/rule-set/rule-set-facts.ts";
 import { casesByEdition } from "../../domain/runner/edition-runs.ts";
+import { everyOk } from "../../domain/settings/every-ok.ts";
+import {
+  createVocabulary,
+  mapRuleSetsToVocabularyChain,
+  type Term,
+  type Vocabulary,
+} from "../../domain/vocabulary/vocabulary.ts";
 import type { NamedConformancePort } from "../ports/engine/engine-port.ts";
 import type { RunnerLocation } from "../ports/engine/runner-location.ts";
 import type { PathPort } from "../ports/host/path-port.ts";
@@ -18,6 +27,7 @@ import type {
   NamedCheckExamples,
   NamedCheckExamplesRepository,
 } from "../ports/rule-set/named-check-examples.ts";
+import type { SettingsSources } from "../ports/settings-sources.ts";
 import type {
   CheckConformanceFailure,
   CheckRequest,
@@ -34,11 +44,15 @@ type ExamplesRequest = CheckRequest & {
   readonly path: Pick<PathPort, "resolve">;
   readonly examples: NamedCheckExamplesRepository;
   readonly loadFailureDetail: LoadFailureDetail;
+  readonly terms: SettingsSources["terms"];
 };
 
 type PlacedRuleSet = { readonly identity: RuleSetIdentity; readonly root: AbsolutePath };
 
-type ExamplesRead = NamedCheckExamples & { readonly ruleSet: RuleSetIdentity };
+type ExamplesRead = NamedCheckExamples & {
+  readonly ruleSet: RuleSetIdentity;
+  readonly vocabulary: Vocabulary;
+};
 
 const createRuleSetInvalid = (request: {
   readonly detail: string;
@@ -78,6 +92,36 @@ const mapRuleSetToPlacedRuleSet = (
     ? mapTeamRuleSetToPlacedRuleSet({ ruleSet: request.ruleSet, path: request.path })
     : { outcome: "ok", value: { identity: request.ruleSet, root: request.installRoot } };
 
+const readVocabulary = (
+  request: ExamplesRequest & { readonly placed: PlacedRuleSet },
+): Result<Vocabulary, VersionTwoLoadFailure> => {
+  const { placed } = request;
+  const chain = everyOk({
+    entries: mapRuleSetsToVocabularyChain({ ruleSets: [placed.identity] }),
+    resolve: (ruleSet): Result<readonly Term[], VersionTwoLoadFailure> =>
+      request.terms({
+        ruleSetRoot:
+          createRuleSetFacts({ ruleSet }).filesRoot === "install-root"
+            ? request.installRoot
+            : placed.root,
+      }),
+  });
+  return chain.outcome === "failed"
+    ? chain
+    : { outcome: "ok", value: createVocabulary({ chain: chain.value }) };
+};
+
+const createExamplesFailure = (request: {
+  readonly loadFailureDetail: LoadFailureDetail;
+  readonly failure: VersionTwoLoadFailure;
+}): Result<never, ConformanceSetupFailure> => ({
+  outcome: "failed",
+  error: {
+    kind: request.failure.kind === "piece-missing" ? "check-missing" : "rule-set-unloadable",
+    detail: request.loadFailureDetail({ failure: request.failure }),
+  },
+});
+
 const readExamples = (request: ExamplesRequest): Result<ExamplesRead, ConformanceSetupFailure> => {
   if (mapTextToCheckNames({ text: request.check }) === undefined) {
     return { outcome: "failed", error: { kind: "address-invalid", detail: request.check } };
@@ -90,16 +134,17 @@ const readExamples = (request: ExamplesRequest): Result<ExamplesRead, Conformanc
     check: request.check,
     engine: request.engine,
   });
-  if (read.outcome === "ok") {
-    return { outcome: "ok", value: { ...read.value, ruleSet: placed.value.identity } };
-  }
-  return {
-    outcome: "failed",
-    error: {
-      kind: read.error.kind === "piece-missing" ? "check-missing" : "rule-set-unloadable",
-      detail: request.loadFailureDetail({ failure: read.error }),
-    },
-  };
+  if (read.outcome === "failed") return createExamplesFailure({ ...request, failure: read.error });
+  const vocabulary: Result<Vocabulary, VersionTwoLoadFailure> =
+    read.value.piece.vocabulary.length === 0
+      ? { outcome: "ok", value: createVocabulary({ chain: [] }) }
+      : readVocabulary({ ...request, placed: placed.value });
+  return vocabulary.outcome === "failed"
+    ? createExamplesFailure({ ...request, failure: vocabulary.error })
+    : {
+        outcome: "ok",
+        value: { ...read.value, ruleSet: placed.value.identity, vocabulary: vocabulary.value },
+      };
 };
 
 export const readCheckUnderTest = (
@@ -110,12 +155,13 @@ export const readCheckUnderTest = (
     return read;
   }
   const { ruleSet, check, engine } = request;
-  const { piece, examples } = read.value;
+  const { piece, examples, vocabulary } = read.value;
   const binding = createCheckBinding({
     check,
     ruleSet: read.value.ruleSet,
     engine,
     piece,
+    vocabulary,
     edition: piece.editions.default,
   });
   return {
@@ -153,7 +199,7 @@ export const runCheckConformance = async (
       },
     };
   }
-  const { piece, examples, ruleSet } = read.value;
+  const { piece, examples, ruleSet, vocabulary } = read.value;
   const conformed = gatheredOutcomes({
     outcomes: await Promise.all(
       casesByEdition({ cases: examples, defaultEdition: piece.editions.default }).map(
@@ -164,6 +210,7 @@ export const runCheckConformance = async (
               ruleSet,
               engine: mechanism,
               piece,
+              vocabulary,
               edition,
             }),
             cases,

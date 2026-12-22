@@ -6,6 +6,7 @@ import type { CheckAddressText } from "../domain/language-layer/check-address-te
 import { TOOL_RULE_SET } from "../domain/rule-set/clause-address.ts";
 import { absolutePathSchema } from "../infrastructure/content-files/absolute-path.ts";
 import { createNamedCheckExamplesRepository } from "../infrastructure/content-files/rule-sets/named-check-examples.ts";
+import { readVocabularyTerms } from "../infrastructure/content-files/vocabulary/read-vocabulary-terms.ts";
 import {
   createChecksRunnerPorts,
   createRequestChecksRunner,
@@ -25,6 +26,7 @@ import { createRunnerLoader } from "../infrastructure/engines/protocol/engine-ru
 import { runnerModuleAt } from "../infrastructure/engines/protocol/runner-module/runner-module-at.ts";
 import { toolchainBoundNamedChecksRunner } from "../infrastructure/engines/protocol/toolchain/toolchain-bound-runner.ts";
 import { createDefaultFileRemovalPort } from "../infrastructure/node/file-system/file-removal-port.ts";
+import { createDefaultDirectoryPort } from "../infrastructure/node/file-system/file-system-port.ts";
 import { createDefaultFileTextPort } from "../infrastructure/node/file-system/file-text-port.ts";
 import { createDefaultModuleLoaderPort } from "../infrastructure/node/modules/module-loader-port.ts";
 import { createDefaultPathPort } from "../infrastructure/node/path-port.ts";
@@ -32,10 +34,10 @@ import { loadFailureDetail } from "../infrastructure/printed-report/load-failure
 
 const INSTALL_ROOT = absolutePathSchema.parse(`${import.meta.dirname}/../..`);
 
-const DEVELOPMENT_PEERS = defaultEslintToolchainPeers({
-  installRoot: INSTALL_ROOT,
-  installForm: "source",
-});
+const FILE_PORTS = {
+  fileText: createDefaultFileTextPort({}),
+  directory: createDefaultDirectoryPort({}),
+} as const;
 
 const ESLINT_CHECKS: readonly CheckAddressText[] = [
   "authored-class-or-this#class-keyword",
@@ -44,6 +46,7 @@ const ESLINT_CHECKS: readonly CheckAddressText[] = [
   "long-function#function-length",
   "name-off-its-casing#filename-case",
   "name-off-its-casing#naming-convention",
+  "name-off-the-vocabulary#name-ending",
   "positional-parameters#parameter-count",
   "rebinding#parameter-reassignment",
   "tangled-function#cognitive-complexity",
@@ -72,10 +75,8 @@ describe.each(["eslint", "oxlint"] as const)(
           moduleExtension: ".ts",
           path,
           modules: createDefaultModuleLoaderPort({}),
-          examples: createNamedCheckExamplesRepository({
-            fileText: createDefaultFileTextPort({}),
-            path,
-          }),
+          examples: createNamedCheckExamplesRepository({ fileText: FILE_PORTS.fileText, path }),
+          terms: (request) => readVocabularyTerms({ ...FILE_PORTS, path, ...request }),
           loadFailureDetail,
           enginePort: {
             load: createRunnerLoader({ runnerModuleOf: runnerModuleAt }),
@@ -94,25 +95,29 @@ describe("the ESLint checks runner on eslint-9, built as the shipped one is", ()
     "%s has no conformance failure over its flag and allow cases",
     async (check) => {
       const path = createDefaultPathPort({});
+      const { location } = defaultEslintToolchainPeers({
+        installRoot: INSTALL_ROOT,
+        installForm: "source",
+      });
       const lineRunner = namedChecksRunnerModuleSchema.parse(
         toolchainBoundNamedChecksRunner({
           fileScope: "typescript",
           toolchain: loadEslintToolchain({
-            peers: { location: DEVELOPMENT_PEERS.location, modules: eslint9ToolchainModules },
+            peers: { location, modules: eslint9ToolchainModules },
           }),
           projectedKinds: ESLINT_PROJECTED_KINDS,
           runnerOf: (toolchain) => {
             const projectionFiles = createEslintProjectionFiles();
             assert(projectionFiles.outcome === "ok");
             const platform = {
-              fileText: createDefaultFileTextPort({}),
+              fileText: FILE_PORTS.fileText,
               fileRemoval: createDefaultFileRemovalPort({}),
               modules: createDefaultModuleLoaderPort({}),
               path,
               eslint: createEslintPort({
                 toolchain,
                 reusedRuleSources: createReusedRuleSourcesPort({
-                  location: DEVELOPMENT_PEERS.location,
+                  location,
                   modules: eslint9ToolchainModules,
                 }),
               }),
@@ -135,10 +140,8 @@ describe("the ESLint checks runner on eslint-9, built as the shipped one is", ()
         moduleExtension: ".ts",
         path,
         modules: createDefaultModuleLoaderPort({}),
-        examples: createNamedCheckExamplesRepository({
-          fileText: createDefaultFileTextPort({}),
-          path,
-        }),
+        examples: createNamedCheckExamplesRepository({ fileText: FILE_PORTS.fileText, path }),
+        terms: (request) => readVocabularyTerms({ ...FILE_PORTS, path, ...request }),
         loadFailureDetail,
         enginePort: {
           load: vi
