@@ -2,13 +2,43 @@ import { describe, expect, it } from "vitest";
 
 import {
   createItemFileTexts,
-  mapFactsPageToItemFileTexts,
+  mapFactsPageToItemTexts,
+  mapLinesToBody,
   mapTextToItemPage,
   mapTitleToAnchor,
   type PageRefusal,
 } from "./item-text.ts";
 
+describe("mapLinesToBody", () => {
+  it("drops the blank lines at each end and keeps every character of the lines between", () => {
+    const lines = ["", "  ", "    indented", "", "    more  ", ""];
+
+    const bodyText = mapLinesToBody({ lines });
+
+    expect(bodyText).toBe("    indented\n\n    more  ");
+  });
+
+  it("gives nothing for blank lines alone", () => {
+    const lines = ["", "  "];
+
+    const bodyText = mapLinesToBody({ lines });
+
+    expect(bodyText).toBe("");
+  });
+});
+
 describe("mapTextToItemPage", () => {
+  it("keeps the indent of prose that starts with a code block", () => {
+    const text = "# Debt\n\n    indented();\n    more();\n";
+
+    const page = mapTextToItemPage({ text });
+
+    expect(page).toEqual({
+      outcome: "ok",
+      value: { title: "Debt", prose: "    indented();\n    more();" },
+    });
+  });
+
   it("gives the first heading as the title and what follows it as the prose", () => {
     const text = "# Date used directly\n\nWhy this matters, which is for people.\n";
 
@@ -85,46 +115,48 @@ describe("createItemFileTexts", () => {
   });
 });
 
-describe("mapFactsPageToItemFileTexts", () => {
+describe("mapFactsPageToItemTexts", () => {
   it("keeps the title and prose on the page and moves the json block's lines, unchanged, to the facts file", () => {
     const text = '# Debt\n\n```json\n{\n  "phrase": "debt"\n}\n```\n\nWhy debt is held.\n';
 
-    const texts = mapFactsPageToItemFileTexts({ text });
+    const texts = mapFactsPageToItemTexts({ text });
 
     expect(texts).toEqual({
       outcome: "ok",
-      value: [
-        { extension: ".md", text: "# Debt\n\nWhy debt is held.\n" },
-        { extension: ".json", text: '{\n  "phrase": "debt"\n}\n' },
-      ],
+      value: { page: "# Debt\n\nWhy debt is held.\n", facts: '{\n  "phrase": "debt"\n}\n' },
+    });
+  });
+
+  it("keeps the indent of a code block that comes straight after the facts", () => {
+    const text = "# Debt\n\n```json\n{}\n```\n\n    indented();\n    more();\n";
+
+    const texts = mapFactsPageToItemTexts({ text });
+
+    expect(texts).toEqual({
+      outcome: "ok",
+      value: { page: "# Debt\n\n    indented();\n    more();\n", facts: "{}\n" },
     });
   });
 
   it("leaves only the title on a page with no prose", () => {
     const text = "# Tests are ours\n\n```json\n{}\n```\n";
 
-    const texts = mapFactsPageToItemFileTexts({ text });
+    const texts = mapFactsPageToItemTexts({ text });
 
     expect(texts).toEqual({
       outcome: "ok",
-      value: [
-        { extension: ".md", text: "# Tests are ours\n" },
-        { extension: ".json", text: "{}\n" },
-      ],
+      value: { page: "# Tests are ours\n", facts: "{}\n" },
     });
   });
 
   it("moves a json block whose fence lines end in spaces, as the check reads it", () => {
     const text = '# Debt\n\n```json \n{ "phrase": "debt" }\n```  \n';
 
-    const texts = mapFactsPageToItemFileTexts({ text });
+    const texts = mapFactsPageToItemTexts({ text });
 
     expect(texts).toEqual({
       outcome: "ok",
-      value: [
-        { extension: ".md", text: "# Debt\n" },
-        { extension: ".json", text: '{ "phrase": "debt" }\n' },
-      ],
+      value: { page: "# Debt\n", facts: '{ "phrase": "debt" }\n' },
     });
   });
 
@@ -155,7 +187,7 @@ describe("mapFactsPageToItemFileTexts", () => {
       refusal: "holds more than its title line above its json block of facts",
     },
   ])("refuses $name", ({ text, refusal }) => {
-    const texts = mapFactsPageToItemFileTexts({ text });
+    const texts = mapFactsPageToItemTexts({ text });
 
     expect(texts).toEqual({ outcome: "failed", error: refusal });
   });

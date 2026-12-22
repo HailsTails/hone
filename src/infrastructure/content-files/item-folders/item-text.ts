@@ -2,6 +2,8 @@ import type { ItemFileText } from "../../../application/ports/upgrade/version-on
 import type { Result } from "../../../domain/result.ts";
 import { FACTS_EXTENSION, PAGE_EXTENSION } from "./item-identity.ts";
 
+export type ItemTexts = { readonly page: string; readonly facts: string };
+
 export type ItemPage = { readonly title: string; readonly prose: string };
 
 export type PageRefusal =
@@ -28,6 +30,13 @@ const FENCE_LINE = /^```(?<language>[A-Za-z0-9_-]*)\s*$/;
 const FACTS_LANGUAGE = "json";
 
 export const LINE_BREAK = /\r?\n/;
+
+export const mapLinesToBody = (request: { readonly lines: readonly string[] }): string => {
+  const { lines } = request;
+  const first = lines.findIndex((line) => line.trim().length > 0);
+  const last = lines.findLastIndex((line) => line.trim().length > 0);
+  return first === -1 ? "" : lines.slice(first, last + 1).join("\n");
+};
 
 const FACTS_INDENT = 2;
 
@@ -78,10 +87,7 @@ export const mapTextToItemPage = (request: {
         outcome: "ok",
         value: {
           title: title.trim(),
-          prose: lines
-            .slice(titleAt + 1)
-            .join("\n")
-            .trim(),
+          prose: mapLinesToBody({ lines: lines.slice(titleAt + 1) }),
         },
       }
     : { outcome: "failed", error: refusal };
@@ -98,9 +104,9 @@ export const createItemFileTexts = (request: {
   { extension: FACTS_EXTENSION, text: createFactsText(request) },
 ];
 
-export const mapFactsPageToItemFileTexts = (request: {
+export const mapFactsPageToItemTexts = (request: {
   readonly text: string;
-}): Result<readonly ItemFileText[], string> => {
+}): Result<ItemTexts, string> => {
   const lines = request.text.split(LINE_BREAK);
   const facts = mapLinesToScan({ lines }).blocks.find(
     ({ language }) => language === FACTS_LANGUAGE,
@@ -116,18 +122,12 @@ export const mapFactsPageToItemFileTexts = (request: {
       error: "holds more than its title line above its json block of facts",
     };
   }
-  const prose = lines
-    .slice(closing + 1)
-    .join("\n")
-    .trim();
+  const prose = mapLinesToBody({ lines: lines.slice(closing + 1) });
   return {
     outcome: "ok",
-    value: [
-      {
-        extension: PAGE_EXTENSION,
-        text: prose.length === 0 ? `${title}\n` : `${title}\n\n${prose}\n`,
-      },
-      { extension: FACTS_EXTENSION, text: `${lines.slice(opening + 1, closing).join("\n")}\n` },
-    ],
+    value: {
+      page: prose.length === 0 ? `${title}\n` : `${title}\n\n${prose}\n`,
+      facts: `${lines.slice(opening + 1, closing).join("\n")}\n`,
+    },
   };
 };

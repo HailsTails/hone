@@ -456,3 +456,9 @@ After the upgrade, rewrite each generated `seen` in your own words, and fix what
 ## 21. Moving from version 2 to version 3
 
 [docs/version-2-to-3.md](docs/version-2-to-3.md) has the steps.
+
+## 22. Moving recipe examples to files of their own
+
+This is for a team rule set whose recipes hold `examples` in their `.json` file. Each example is now an item of its own, `recipes/<recipe>/<example>.md` with its title and code and `recipes/<recipe>/<example>.json` with what it `answers`. The earlier form is still read, so nothing stops the check until the next major version.
+
+Run `hone upgrade`, which moves each example and its links, and commit what it writes. An example whose heading was edited so that it no longer matches its `anchor` stops the upgrade before it writes anything, naming both: make them agree and run it again. A page outside the recipe that links to `<recipe>.md#<example>` is left as it was: point it at the example's own page.

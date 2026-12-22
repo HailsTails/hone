@@ -1,8 +1,7 @@
 import type { Result } from "../../../domain/result.ts";
 import type { ItemFileRefusal, ItemFiles } from "./item-identity.ts";
+import type { ItemTexts } from "./item-text.ts";
 import type { FactsText } from "./placed-item.ts";
-
-export type ItemTexts = { readonly page: string; readonly facts: string };
 
 export type ExampleTexts = ItemTexts & { readonly name: string };
 

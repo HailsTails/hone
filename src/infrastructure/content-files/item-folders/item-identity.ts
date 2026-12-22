@@ -167,7 +167,7 @@ export const mapPathToIdentity = (request: { readonly path: string }): Placement
     stem: mapFileToStem({ file: fileOf(request) }),
   });
 
-const createFactsPath = (request: { readonly page: string }): string =>
+export const createFactsPath = (request: { readonly page: string }): string =>
   `${request.page.slice(0, -PAGE_EXTENSION.length)}${FACTS_EXTENSION}`;
 
 const createPagePath = (request: { readonly facts: string }): string =>
