@@ -2,11 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 
 import type { ModuleLoaderPort } from "../../../../../application/ports/host/module-loader-port.ts";
 import { createPathPort } from "../../../../node/path-port.ts";
-import {
-  mapPiecePluginFailureToText,
-  type PiecePluginFailure,
-  readPiecePlugin,
-} from "./piece-plugin.ts";
+import { mapPiecePluginFailureToText, readPiecePlugin } from "./piece-plugin.ts";
 import type { PieceRule, ReusedRulePort } from "./reused-rule-port.ts";
 
 const createsNoVisitor = () => ({});
@@ -162,7 +158,7 @@ describe("readPiecePlugin", () => {
 });
 
 describe("mapPiecePluginFailureToText", () => {
-  it.each<{ readonly failure: PiecePluginFailure; readonly text: string }>([
+  it.each([
     {
       failure: {
         kind: "plugin-unloadable",
@@ -187,7 +183,7 @@ describe("mapPiecePluginFailureToText", () => {
       failure: { kind: "rule-missing", reuses: "eslint", rule: "no-such-rule" },
       text: "the reused rule no-such-rule is not one eslint holds",
     },
-  ])("says $failure.kind as $text", ({ failure, text }) => {
+  ] as const)("says $failure.kind as $text", ({ failure, text }) => {
     const said = mapPiecePluginFailureToText({ failure });
 
     expect(said).toBe(text);

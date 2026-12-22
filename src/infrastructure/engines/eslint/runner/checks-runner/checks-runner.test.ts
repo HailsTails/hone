@@ -1055,10 +1055,10 @@ describe("createRequestChecksRunner, reporting the state of hone.eslint.mjs from
     });
   });
 
-  it.each<{ readonly failure: RunnerFailure }>([
+  it.each([
     { failure: { kind: "plugin-conflict", detail: 'Cannot redefine plugin "hone"' } },
     { failure: { kind: "runner-invalid-output", detail: "rules: expected array" } },
-  ])(
+  ] as const)(
     "gives back unchanged the $failure.kind the query meets, and lints nothing",
     async ({ failure }) => {
       const projectionFiles = createEslintProjectionFiles();
@@ -2708,7 +2708,7 @@ describe("createRequestChecksRunner, removing alternate projection files", () =>
 });
 
 describe("createRequestChecksRunner, giving the projection as project", () => {
-  it.each<{ readonly entry: "project" | "run" }>([{ entry: "project" }, { entry: "run" }])(
+  it.each([{ entry: "project" }, { entry: "run" }] as const)(
     "fails to $entry when two checks enable the same plugin rule",
     async ({ entry }) => {
       const projectionFiles = createEslintProjectionFiles();

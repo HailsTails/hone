@@ -283,16 +283,6 @@
     },
     {
       "answers": "value-outside-its-test#test-body",
-      "file": "src/infrastructure/engines/eslint/runner/hone-plugin/checks-plugin.test.ts",
-      "findings": 1
-    },
-    {
-      "answers": "value-outside-its-test#test-body",
-      "file": "src/infrastructure/engines/eslint/runner/native-exceptions/script-option-effect.test.ts",
-      "findings": 1
-    },
-    {
-      "answers": "value-outside-its-test#test-body",
       "file": "src/infrastructure/engines/eslint/runner/pieces/eslint-plugin-schema.test.ts",
       "findings": 1
     },

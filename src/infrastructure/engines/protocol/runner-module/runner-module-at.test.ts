@@ -1,6 +1,5 @@
 import { assert, describe, expect, it, vi } from "vitest";
 
-import type { ModuleExtension } from "../../../../application/ports/host/module-extension.ts";
 import type { ModuleLoaderPort } from "../../../../application/ports/host/module-loader-port.ts";
 import { createAbsoluteRoot } from "../../../../domain/repository/absolute-path.ts";
 import type { PackageLocationPort } from "../../../node/modules/package-location-port.ts";
@@ -9,11 +8,7 @@ import type { TypescriptVersionModule } from "../toolchain/typescript-peer-requi
 import { createRunnerModuleAt } from "./runner-module-at.ts";
 
 describe("createRunnerModuleAt", () => {
-  it.each<{
-    readonly moduleExtension: ModuleExtension;
-    readonly installForm: PackageLocationPort["installForm"];
-    readonly runner: string;
-  }>([
+  it.each([
     {
       moduleExtension: ".js",
       installForm: "package",
@@ -24,7 +19,7 @@ describe("createRunnerModuleAt", () => {
       installForm: "source",
       runner: "/install/src/infrastructure/engines/eslint/runner/runner.ts",
     },
-  ])(
+  ] as const)(
     "finds ESLint, its parser and a supported typescript under the install root in its $installForm form, then loads the ESLint runner from its place there",
     async ({ moduleExtension, installForm, runner }) => {
       const installRoot = createAbsoluteRoot("/install");
@@ -224,10 +219,7 @@ describe("createRunnerModuleAt", () => {
     });
   });
 
-  it.each<{ readonly mechanism: "walker" | "oxlint" }>([
-    { mechanism: "walker" },
-    { mechanism: "oxlint" },
-  ])(
+  it.each([{ mechanism: "walker" }, { mechanism: "oxlint" }] as const)(
     "looks for no package and reads no typescript before loading the $mechanism runner, which imports none statically",
     async ({ mechanism }) => {
       const installRoot = createAbsoluteRoot("/install");

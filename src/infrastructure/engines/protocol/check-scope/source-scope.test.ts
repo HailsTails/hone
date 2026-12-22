@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { DEFAULT_TEST_FILES, type TestFiles } from "../../../../domain/settings/test-files.ts";
+import { DEFAULT_TEST_FILES } from "../../../../domain/settings/test-files.ts";
 import {
   fileRoleOf,
   mapFileToCheckReach,
@@ -38,7 +38,7 @@ describe("mapFileToFolderScope", () => {
 });
 
 describe("fileRoleOf", () => {
-  it.each<{ readonly file: string; readonly testFiles: TestFiles; readonly role: string }>([
+  it.each([
     {
       file: "src/order.test.ts",
       testFiles: { suffixes: ["test"], folders: [], integrationSuffixes: ["integration"] },
@@ -97,7 +97,7 @@ describe("fileRoleOf", () => {
       },
       role: "source",
     },
-  ])("names $file a $role file under $testFiles", ({ file, testFiles, role }) => {
+  ] as const)("names $file a $role file under $testFiles", ({ file, testFiles, role }) => {
     const roleAgain = fileRoleOf({ file, testFiles });
 
     expect(roleAgain).toBe(role);
@@ -105,7 +105,7 @@ describe("fileRoleOf", () => {
 });
 
 describe("mapTestFileToKind", () => {
-  it.each<{ readonly file: string; readonly testFiles: TestFiles; readonly kind: string }>([
+  it.each([
     { file: "src/order.integration.test.ts", testFiles: DEFAULT_TEST_FILES, kind: "integration" },
     { file: "src/order.integration.spec.tsx", testFiles: DEFAULT_TEST_FILES, kind: "integration" },
     { file: "src/order.test.ts", testFiles: DEFAULT_TEST_FILES, kind: "unit" },
@@ -131,7 +131,7 @@ describe("mapTestFileToKind", () => {
       testFiles: { suffixes: ["test"], folders: [], integrationSuffixes: [] },
       kind: "unit",
     },
-  ])("names $file a $kind test", ({ file, testFiles, kind }) => {
+  ] as const)("names $file a $kind test", ({ file, testFiles, kind }) => {
     const kindAgain = mapTestFileToKind({ file, testFiles });
 
     expect(kindAgain).toBe(kind);

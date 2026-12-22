@@ -3,7 +3,6 @@ import { assert, describe, expect, it, vi } from "vitest";
 import type { Result } from "../../../../../domain/result.ts";
 import type { RunnerFailure } from "../../../../../domain/runner/runner-failure.ts";
 import type { PackageLocationPort } from "../../../../node/modules/package-location-port.ts";
-import type { ReusedRuleSource } from "../../../protocol/plugin-settings/eslint-piece-settings-types.ts";
 import {
   createDeferredReusedRuleSourcesPort,
   createReusedRuleSourcesPort,
@@ -264,26 +263,29 @@ describe("createReusedRuleSourcesPort's readPeers", () => {
     });
   });
 
-  it.each<{ readonly asked: string; readonly sources: readonly ReusedRuleSource[] }>([
+  it.each([
     { asked: "only eslint", sources: ["eslint"] },
     { asked: "no source", sources: [] },
-  ])("passes without locating the plugin when $asked is asked for", async ({ sources }) => {
-    const locate = vi.fn<PackageLocationPort["locate"]>();
-    const port = createReusedRuleSourcesPort({
-      location: { installRoot: "/repo/tools/hone", installForm: "package", locate },
-      modules: {
-        eslintRules: vi.fn<ReusedRuleModules["eslintRules"]>(),
-        typescriptEslintPlugin: vi.fn<ReusedRuleModules["typescriptEslintPlugin"]>(),
-      },
-    });
+  ] as const)(
+    "passes without locating the plugin when $asked is asked for",
+    async ({ sources }) => {
+      const locate = vi.fn<PackageLocationPort["locate"]>();
+      const port = createReusedRuleSourcesPort({
+        location: { installRoot: "/repo/tools/hone", installForm: "package", locate },
+        modules: {
+          eslintRules: vi.fn<ReusedRuleModules["eslintRules"]>(),
+          typescriptEslintPlugin: vi.fn<ReusedRuleModules["typescriptEslintPlugin"]>(),
+        },
+      });
 
-    const peers = await port.readPeers({ sources });
+      const peers = await port.readPeers({ sources });
 
-    expect({ peers, located: locate.mock.calls }).toEqual({
-      peers: { outcome: "ok", value: null },
-      located: [],
-    });
-  });
+      expect({ peers, located: locate.mock.calls }).toEqual({
+        peers: { outcome: "ok", value: null },
+        located: [],
+      });
+    },
+  );
 
   it("passes when the plugin is located, without importing it, even though importing it would throw", async () => {
     const typescriptEslintPlugin = vi

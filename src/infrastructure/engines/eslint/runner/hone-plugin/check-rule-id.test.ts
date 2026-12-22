@@ -95,13 +95,13 @@ describe("checkOfRuleId", () => {
     expect(found).toEqual({ found: "check", check: LOOP_KEYWORD_LOOPS });
   });
 
-  it.each<{ readonly name: string; readonly ruleId: string }>([
+  it.each([
     { name: "a check no ESLint engine runs", ruleId: "hone/rebinding#test-body" },
     { name: "an address the catalogue does not hold", ruleId: "hone/loop-keyword#nowhere" },
     { name: "another plugin's rule", ruleId: "hone-cd15/loop-keyword#loops" },
     { name: "a rule id that splits the address with a slash", ruleId: "hone/loop-keyword/loops" },
     { name: "a rule id with no check", ruleId: "hone/loop-keyword" },
-  ])("resolves $name to none", ({ ruleId }) => {
+  ] as const)("resolves $name to none", ({ ruleId }) => {
     const found = checkOfRuleId({ checks: SETTINGS_CHECKS, ruleId });
 
     expect(found).toEqual({ found: "none" });
