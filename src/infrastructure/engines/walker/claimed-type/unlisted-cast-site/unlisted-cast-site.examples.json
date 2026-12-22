@@ -63,6 +63,15 @@
       "fileName": "angle-const-assertion.ts",
       "source": "export const PERMITTED_LITERAL = <const>\"permitted\";\n",
       "expectedLines": []
+    },
+    {
+      "name": "assertion to a domain type in a generated file",
+      "fileName": "bad-cast.ts",
+      "source": "type Category = \"inbox\" | \"today\";\nexport const forceCategory = (rawText: string): Category => {\n  return rawText as Category;\n};\n",
+      "expectedLines": [],
+      "generated": {
+        "outsideParty": "openapi-generator"
+      }
     }
   ]
 }

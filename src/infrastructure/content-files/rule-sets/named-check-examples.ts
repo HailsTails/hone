@@ -13,6 +13,7 @@ import {
 import type { VersionTwoLoadFailure } from "../../../domain/report/load-failure.ts";
 import type { Result } from "../../../domain/result.ts";
 import type { AuthoredExamples } from "../../../domain/rule-set/authored-rule-set-types.ts";
+import type { ConventionKey } from "../../../domain/settings/conventions.ts";
 import {
   mapNamedPieceToCheckPiece,
   readNamedPiece,
@@ -21,6 +22,8 @@ import {
 import type { DeepReadonly, Equal } from "../../engines/protocol/runner-module/type-equality.ts";
 import { parsedJson } from "../parsed-json.ts";
 import { clauseCasesSchema, sourceCaseSchema } from "./rule-set-documents.ts";
+
+const EXAMPLE_CONVENTIONS = ["layers", "generated"] as const satisfies readonly ConventionKey[];
 
 type FilePorts = { readonly fileText: FileTextPort; readonly path: Pick<PathPort, "join"> };
 
@@ -140,15 +143,23 @@ const mapDocumentToCheckExamples = (request: {
       detail: `example ${unsupported.name} selects edition ${unsupported.edition} outside the declaration`,
     });
   }
-  const unread = request.piece.conventions.includes("layers")
-    ? undefined
-    : selected.find(({ layers }) => layers !== undefined);
-  return unread === undefined
+  const unread = EXAMPLE_CONVENTIONS.filter(
+    (convention) => !request.piece.conventions.includes(convention),
+  ).flatMap((convention) =>
+    selected
+      .filter((example) => example[convention] !== undefined)
+      .map(({ name }) => ({ name, convention })),
+  );
+  const [first] = unread;
+  return first === undefined
     ? {
         outcome: "ok",
         value: { piece: mapNamedPieceToCheckPiece(request.piece), examples: selected },
       }
-    : malformed({ path, detail: `example ${unread.name} declares layers its check does not read` });
+    : malformed({
+        path,
+        detail: `example ${first.name} declares ${first.convention} its check does not read`,
+      });
 };
 
 const readExamples = (

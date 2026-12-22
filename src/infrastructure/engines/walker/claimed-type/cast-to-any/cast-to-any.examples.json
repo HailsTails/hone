@@ -43,6 +43,15 @@
       "fileName": "annotation.ts",
       "source": "declare const candidate: unknown;\nexport const direct: any = candidate;\n",
       "expectedLines": []
+    },
+    {
+      "name": "as any assertion in a generated file",
+      "fileName": "parse.ts",
+      "source": "export const parsed = JSON.parse(text) as any;\n",
+      "expectedLines": [],
+      "generated": {
+        "outsideParty": "openapi-generator"
+      }
     }
   ]
 }

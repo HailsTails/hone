@@ -43,6 +43,15 @@
       "fileName": "src/env.d.ts",
       "source": "declare let flag;\n",
       "expectedLines": []
+    },
+    {
+      "name": "let without a type or initialiser in a generated file",
+      "fileName": "src/total.ts",
+      "source": "let total;\nexport { total };\n",
+      "expectedLines": [],
+      "generated": {
+        "outsideParty": "openapi-generator"
+      }
     }
   ]
 }

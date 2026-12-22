@@ -14,6 +14,10 @@ import {
   runnerInvalidOutput,
 } from "../../../domain/runner/runner-failure.ts";
 import type { CaseVerdict } from "../../../domain/runner/runner-result-types.ts";
+import {
+  createGeneratedReaders,
+  mapPairToGeneratedScope,
+} from "../../../domain/settings/generated.ts";
 import { caseVerdictSchema, runnerCallResultSchema } from "./runner-module/runner-result-schema.ts";
 
 const caseVerdictsResultSchema = runnerCallResultSchema({
@@ -46,17 +50,36 @@ const unmatchedVerdict = (request: {
   return unknown === undefined ? undefined : `a verdict names the unknown case ${unknown.caseName}`;
 };
 
+const mapCaseToGeneratedScope = (request: {
+  readonly sourceCase: SourceCase;
+  readonly binding: CheckBinding;
+}): "generated" | "authored" => {
+  const { sourceCase, binding } = request;
+  return sourceCase.generated === undefined
+    ? "authored"
+    : mapPairToGeneratedScope({
+        readers: createGeneratedReaders({ checks: [binding] }),
+        generated: [{ files: [sourceCase.fileName], ...sourceCase.generated }],
+        check: binding.address,
+        file: sourceCase.fileName,
+      });
+};
+
 const caseConformance = (request: {
   readonly sourceCase: SourceCase;
   readonly verdicts: readonly CaseVerdict[];
+  readonly binding: CheckBinding;
 }): readonly CaseMismatch[] => {
   const { sourceCase } = request;
   const expectedLines = lineSet({ lines: sourceCase.expectedLines });
-  const flaggedLines = lineSet({
-    lines: verdictsNaming({ verdicts: request.verdicts, caseName: sourceCase.name }).flatMap(
-      (verdict) => verdict.flaggedLines,
-    ),
-  });
+  const flaggedLines =
+    mapCaseToGeneratedScope(request) === "generated"
+      ? []
+      : lineSet({
+          lines: verdictsNaming({ verdicts: request.verdicts, caseName: sourceCase.name }).flatMap(
+            (verdict) => verdict.flaggedLines,
+          ),
+        });
   if (expectedLines.join(" ") === flaggedLines.join(" ")) {
     return [];
   }
@@ -66,6 +89,7 @@ const caseConformance = (request: {
 const conformanceOf = (request: {
   readonly returned: unknown;
   readonly cases: readonly SourceCase[];
+  readonly binding: CheckBinding;
 }): Result<readonly CaseMismatch[], RunnerFailures> => {
   const parsed = caseVerdictsResultSchema.safeParse(request.returned);
   if (!parsed.success) {
@@ -81,18 +105,21 @@ const conformanceOf = (request: {
   }
   return {
     outcome: "ok",
-    value: request.cases.flatMap((sourceCase) => caseConformance({ sourceCase, verdicts })),
+    value: request.cases.flatMap((sourceCase) =>
+      caseConformance({ sourceCase, verdicts, binding: request.binding }),
+    ),
   };
 };
 
 const compareCases = async (request: {
   readonly act: () => Promise<unknown>;
   readonly cases: readonly SourceCase[];
+  readonly binding: CheckBinding;
 }): Promise<Result<readonly CaseMismatch[], RunnerFailures>> =>
   Promise.resolve()
     .then(request.act)
     .then(
-      (returned) => conformanceOf({ returned, cases: request.cases }),
+      (returned) => conformanceOf({ returned, cases: request.cases, binding: request.binding }),
       (thrown: unknown) => mapFailureToFailures(rejectedCall({ thrown })),
     );
 

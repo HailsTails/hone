@@ -37,6 +37,15 @@
       "fileName": "key.ts",
       "source": "export const response = { data: 1 };\nexport const total = response.data;\n",
       "expectedLines": []
+    },
+    {
+      "name": "shorthand parameter in a generated file",
+      "fileName": "bad-shorthand.ts",
+      "source": "export const handleRequest = (req: { readonly path: string }): string => {\n  return req.path;\n};\n",
+      "expectedLines": [],
+      "generated": {
+        "outsideParty": "openapi-generator"
+      }
     }
   ]
 }

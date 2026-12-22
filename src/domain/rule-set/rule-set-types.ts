@@ -1,6 +1,6 @@
 import type { AnchorKind } from "../finding/anchor.ts";
 import type { RepoPath } from "../repository/repo-path-types.ts";
-import type { Layer } from "../settings/conventions.ts";
+import type { GeneratedFiles, Layer } from "../settings/conventions.ts";
 import type { ClauseExceptions, ClauseSettingDeclarations } from "./authored-rule-set-types.ts";
 import type { ClauseEditions, Edition } from "./edition-types.ts";
 import type { ClauseId, DisciplineId, EngineId } from "./identifier-types.ts";
@@ -18,6 +18,7 @@ export type SourceCase = {
   readonly expectedLines: readonly number[];
   readonly edition?: Edition | undefined;
   readonly layers?: readonly Layer[] | undefined;
+  readonly generated?: Pick<GeneratedFiles, "outsideParty"> | undefined;
 };
 
 export type ClauseDefinition =

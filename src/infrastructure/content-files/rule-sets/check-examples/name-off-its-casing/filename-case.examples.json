@@ -55,6 +55,15 @@
       "fileName": "src/index.ts",
       "source": "export const value = 1;\n",
       "expectedLines": []
+    },
+    {
+      "name": "camelCase file name in a generated file",
+      "fileName": "src/userProfile.ts",
+      "source": "export const value = 1;\n",
+      "expectedLines": [],
+      "generated": {
+        "outsideParty": "openapi-generator"
+      }
     }
   ]
 }

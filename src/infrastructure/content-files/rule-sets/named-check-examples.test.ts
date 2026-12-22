@@ -8,8 +8,6 @@ import { createNamedCheckExamplesRepository } from "./named-check-examples.ts";
 
 const INSTALL_ROOT = "/install";
 
-const PIECE_PATH = "/install/src/infrastructure/engines/walker/rebinding/test-body/piece.json";
-
 const EXAMPLES_PATH =
   "/install/src/infrastructure/engines/walker/branch-in-a-test/test-body/test-body.examples.json";
 
@@ -25,6 +23,7 @@ describe("createNamedCheckExamplesRepository", () => {
   it("selects only the requested check's rows from its shared examples", () => {
     const installRoot = createAbsoluteRoot(INSTALL_ROOT);
     assert(installRoot.outcome === "ok");
+    const piecePath = "/install/src/infrastructure/engines/walker/rebinding/test-body/piece.json";
     const sharedPiece =
       '{"version":2,"implementation":{"symptom":"branch-in-a-test","check":"test-body"},"examples":"with-implementation"}';
     const sharedExamples =
@@ -41,7 +40,7 @@ describe("createNamedCheckExamplesRepository", () => {
     const path = {
       join: vi
         .fn<PathPort["join"]>()
-        .mockReturnValueOnce(PIECE_PATH)
+        .mockReturnValueOnce(piecePath)
         .mockReturnValueOnce(OWNER_PATH)
         .mockReturnValueOnce(EXAMPLES_PATH)
         .mockReturnValueOnce(SHARED_ROOT),
@@ -55,28 +54,28 @@ describe("createNamedCheckExamplesRepository", () => {
       engine: "walker",
     });
 
-    expect(read).toMatchObject({
-      outcome: "ok",
-      value: {
-        piece: { pieceRoot: SHARED_ROOT },
-        examples: [
-          {
-            name: "rebind",
-            fileName: "test.test.ts",
-            source: "let value = 0;",
-            expectedLines: [1],
-          },
-          {
-            name: "constant",
-            fileName: "test.test.ts",
-            source: "const value = 0;",
-            expectedLines: [],
-          },
-        ],
+    assert(read.outcome === "ok");
+    const {
+      piece: { pieceRoot },
+      examples: selected,
+    } = read.value;
+    expect(pieceRoot).toBe(SHARED_ROOT);
+    expect(selected).toEqual([
+      {
+        name: "rebind",
+        fileName: "test.test.ts",
+        source: "let value = 0;",
+        expectedLines: [1],
       },
-    });
+      {
+        name: "constant",
+        fileName: "test.test.ts",
+        source: "const value = 0;",
+        expectedLines: [],
+      },
+    ]);
     expect(fileText.read).toHaveBeenNthCalledWith(3, { path: EXAMPLES_PATH });
-    expect(fileText.exists).toHaveBeenNthCalledWith(1, { path: PIECE_PATH });
+    expect(fileText.exists).toHaveBeenNthCalledWith(1, { path: piecePath });
     expect(fileText.exists).toHaveBeenNthCalledWith(2, { path: OWNER_PATH });
   });
 
@@ -98,6 +97,12 @@ describe("createNamedCheckExamplesRepository", () => {
       document:
         '{"flag":[{"check":"branch-in-a-test#test-body","name":"branch","fileName":"src/test.test.ts","source":"if (value) f();","expectedLines":[1],"layers":[{"name":"domain","role":"domain","folders":["src"]}]}],"allow":[{"check":"branch-in-a-test#test-body","name":"plain","fileName":"src/test.test.ts","source":"f();","expectedLines":[]}]}',
       detail: "example branch declares layers its check does not read",
+    },
+    {
+      name: "an example declaring its file generated when its check does not read generated",
+      document:
+        '{"flag":[{"check":"branch-in-a-test#test-body","name":"branch","fileName":"src/test.test.ts","source":"if (value) f();","expectedLines":[1]}],"allow":[{"check":"branch-in-a-test#test-body","name":"codegen-output","fileName":"src/test.test.ts","source":"if (value) f();","expectedLines":[],"generated":{"outsideParty":"graphql-codegen"}}]}',
+      detail: expect.stringMatching(/\bcodegen-output\b[^\n]*\bgenerated\b/u),
     },
   ])("refuses $name", ({ document, detail }) => {
     const installRoot = createAbsoluteRoot(INSTALL_ROOT);

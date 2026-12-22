@@ -43,6 +43,15 @@
       "fileName": "initialised.ts",
       "source": "let total: number = 0;\nexport class Account {\n  balance: number = total;\n}\nexport { total };\n",
       "expectedLines": []
+    },
+    {
+      "name": "non-null assertion on a property read in a generated file",
+      "fileName": "non-null-read.ts",
+      "source": "declare const user: { readonly name?: string };\nexport const name = user.name!;\n",
+      "expectedLines": [],
+      "generated": {
+        "outsideParty": "openapi-generator"
+      }
     }
   ]
 }
