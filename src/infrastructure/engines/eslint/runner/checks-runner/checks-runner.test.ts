@@ -147,7 +147,7 @@ describe("createRequestChecksRunner", () => {
       projectionFiles: projectionFiles.value,
     });
 
-    const run = runner.run({
+    const run = await runner.run({
       ...REQUEST,
       repoRoot,
       installRoot,
@@ -155,7 +155,7 @@ describe("createRequestChecksRunner", () => {
       trackedPaths: [nestedSettings, nestedSource],
     });
 
-    await expect(run).resolves.toEqual({
+    expect(run).toEqual({
       outcome: "ok",
       value: { ...NOTHING_FOUND, projection: "current", slices: [] },
     });
@@ -678,6 +678,24 @@ describe("createRequestChecksRunner, reporting the state of hone.eslint.ts for t
   });
 });
 
+const INLINE_CLASS_DISABLE = {
+  ruleId: "hone-core/inline-config",
+  messageId: "inline-disable",
+  line: 1,
+  column: 1,
+  message: "// eslint-disable-next-line hone/authored-class-or-this#class-keyword",
+};
+
+const INLINE_CLASS_DISABLE_AT_KEPT = {
+  kind: "inline-disable",
+  file: "kept.ts",
+  line: 1,
+  text: "// eslint-disable-next-line hone/authored-class-or-this#class-keyword",
+  reach: "one-check",
+  extent: "lines",
+  check: "authored-class-or-this#class-keyword",
+};
+
 describe("createRequestChecksRunner, reporting the state of hone.eslint.mjs from the repository's reader", () => {
   it("reports a missing projection, and lints nothing, when hone.eslint.mjs is not written", async () => {
     const projectionFiles = createEslintProjectionFiles();
@@ -844,6 +862,235 @@ describe("createRequestChecksRunner, reporting the state of hone.eslint.mjs from
       },
     });
   });
+
+  it("still reads the tracked suppressions file and package.json when it is given no file to check", async () => {
+    const projectionFiles = createEslintProjectionFiles();
+    assert(projectionFiles.outcome === "ok");
+    const { configuration: checksProjection, declaration: checksDeclaration } =
+      projectionFiles.value.checks.mjs;
+    const built = {
+      kept: "kept.ts",
+      manifest: "package.json",
+      suppressions: "eslint-suppressions.json",
+    } as const;
+    assert(isEveryValue(built, isRepoPath));
+    const paths = { checksProjection, checksDeclaration, kept: built.kept };
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    const packageScriptsAt = vi
+      .fn<ChecksRepository["packageScriptsAt"]>()
+      .mockReturnValue({ outcome: "ok", value: { "lint:suppress": "eslint --suppress-all ." } });
+    const suppressionsAt = vi.fn<ChecksRepository["suppressionsAt"]>().mockReturnValue({
+      outcome: "ok",
+      value: { "kept.ts": { "hone/authored-class-or-this#class-keyword": { count: 1 } } },
+    });
+
+    const outcome = await createQueryRunner({
+      projectionFiles: projectionFiles.value,
+      currents: createRootProjections({ paths, current: PROJECTION_WRITTEN_AS_PROJECT_WOULD }),
+      fileText: createDefaultFileTextPort({}),
+      query: queryInstanceOver(CONFIGURED_ON),
+      governance: lintingNothing(),
+      repository: { packageScriptsAt, suppressionsAt },
+    }).run({
+      ...createClassCheckRequest(paths),
+      bindings: [{ ...CLASS_BINDING, edition: firstEdition.value }],
+      files: [],
+      trackedPaths: [built.manifest, built.suppressions],
+    });
+
+    expect(outcome).toEqual({
+      outcome: "ok",
+      value: {
+        ...NOTHING_FOUND,
+        nativeExceptions: [
+          {
+            kind: "suppression-entry",
+            file: "kept.ts",
+            location: "eslint-suppressions.json",
+            check: "authored-class-or-this#class-keyword",
+          },
+          {
+            kind: "command-line-option",
+            location: "package.json",
+            script: "lint:suppress",
+            option: "--suppress-all",
+            cause: { kind: "weakens-run" },
+            check: "authored-class-or-this#class-keyword",
+          },
+        ],
+        projection: "current",
+        slices: [],
+      },
+    });
+  });
+
+  it("reports the exceptions the query finds before the inline directives the governance lint finds", async () => {
+    const projectionFiles = createEslintProjectionFiles();
+    assert(projectionFiles.outcome === "ok");
+    const { configuration: checksProjection, declaration: checksDeclaration } =
+      projectionFiles.value.checks.mjs;
+    const built = { kept: "kept.ts", ignored: "ignored.ts" } as const;
+    assert(isEveryValue(built, isRepoPath));
+    const paths = { checksProjection, checksDeclaration, kept: built.kept };
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    const ignoredState = vi
+      .fn<QueryInstance["ignoredState"]>()
+      .mockResolvedValueOnce({ outcome: "ok", value: "ignored" })
+      .mockResolvedValueOnce({ outcome: "ok", value: "checked" });
+    const lintFiles = vi.fn<GovernanceInstance["lintFiles"]>().mockResolvedValue({
+      outcome: "ok",
+      value: [{ filePath: `${SCRATCH_REPO_ROOT}/kept.ts`, messages: [INLINE_CLASS_DISABLE] }],
+    });
+
+    const outcome = await createQueryRunner({
+      projectionFiles: projectionFiles.value,
+      currents: createRootProjections({ paths, current: PROJECTION_WRITTEN_AS_PROJECT_WOULD }),
+      fileText: createDefaultFileTextPort({}),
+      query: { ...queryInstanceOver(CONFIGURED_ON), ignoredState },
+      governance: { lintFiles },
+    }).run({
+      ...createClassCheckRequest(paths),
+      bindings: [{ ...CLASS_BINDING, edition: firstEdition.value }],
+      files: [built.ignored, built.kept],
+    });
+
+    expect(outcome).toEqual({
+      outcome: "ok",
+      value: {
+        ...NOTHING_FOUND,
+        nativeExceptions: [
+          { kind: "ignore", file: "ignored.ts", check: "authored-class-or-this#class-keyword" },
+          INLINE_CLASS_DISABLE_AT_KEPT,
+        ],
+        measured: [{ check: "authored-class-or-this#class-keyword", file: "kept.ts" }],
+        projection: "current",
+        slices: [],
+      },
+    });
+  });
+
+  it("reports the inline directives the governance lint finds before the suppression entries", async () => {
+    const projectionFiles = createEslintProjectionFiles();
+    assert(projectionFiles.outcome === "ok");
+    const { configuration: checksProjection, declaration: checksDeclaration } =
+      projectionFiles.value.checks.mjs;
+    const built = { kept: "kept.ts", suppressions: "eslint-suppressions.json" } as const;
+    assert(isEveryValue(built, isRepoPath));
+    const paths = { checksProjection, checksDeclaration, kept: built.kept };
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    const lintFiles = vi.fn<GovernanceInstance["lintFiles"]>().mockResolvedValue({
+      outcome: "ok",
+      value: [{ filePath: `${SCRATCH_REPO_ROOT}/kept.ts`, messages: [INLINE_CLASS_DISABLE] }],
+    });
+    const suppressionsAt = vi.fn<ChecksRepository["suppressionsAt"]>().mockReturnValue({
+      outcome: "ok",
+      value: { "kept.ts": { "hone/authored-class-or-this#class-keyword": { count: 1 } } },
+    });
+
+    const outcome = await createQueryRunner({
+      projectionFiles: projectionFiles.value,
+      currents: createRootProjections({ paths, current: PROJECTION_WRITTEN_AS_PROJECT_WOULD }),
+      fileText: createDefaultFileTextPort({}),
+      query: queryInstanceOver(CONFIGURED_ON),
+      governance: { lintFiles },
+      repository: { suppressionsAt },
+    }).run({
+      ...createClassCheckRequest(paths),
+      bindings: [{ ...CLASS_BINDING, edition: firstEdition.value }],
+      trackedPaths: [built.kept, built.suppressions],
+    });
+
+    expect(outcome).toEqual({
+      outcome: "ok",
+      value: {
+        ...NOTHING_FOUND,
+        nativeExceptions: [
+          INLINE_CLASS_DISABLE_AT_KEPT,
+          {
+            kind: "suppression-entry",
+            file: "kept.ts",
+            location: "eslint-suppressions.json",
+            check: "authored-class-or-this#class-keyword",
+          },
+        ],
+        measured: [{ check: "authored-class-or-this#class-keyword", file: "kept.ts" }],
+        projection: "current",
+        slices: [],
+      },
+    });
+  });
+
+  it("gives back unchanged the tool failure the governance lint meets", async () => {
+    const projectionFiles = createEslintProjectionFiles();
+    assert(projectionFiles.outcome === "ok");
+    const { configuration: checksProjection, declaration: checksDeclaration } =
+      projectionFiles.value.checks.mjs;
+    const built = createRepoPath("kept.ts");
+    assert(built.outcome === "ok");
+    const paths = { checksProjection, checksDeclaration, kept: built.value };
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    const lintFiles = vi.fn<GovernanceInstance["lintFiles"]>().mockResolvedValue({
+      outcome: "failed",
+      error: { kind: "tool-failed", detail: "ESLint crashed linting kept.ts" },
+    });
+
+    const outcome = await createQueryRunner({
+      projectionFiles: projectionFiles.value,
+      currents: createRootProjections({ paths, current: PROJECTION_WRITTEN_AS_PROJECT_WOULD }),
+      fileText: createDefaultFileTextPort({}),
+      query: queryInstanceOver(CONFIGURED_ON),
+      governance: { lintFiles },
+    }).run({
+      ...createClassCheckRequest(paths),
+      bindings: [{ ...CLASS_BINDING, edition: firstEdition.value }],
+    });
+
+    expect(outcome).toEqual({
+      outcome: "failed",
+      error: { kind: "tool-failed", detail: "ESLint crashed linting kept.ts" },
+    });
+  });
+
+  it.each<{ readonly failure: RunnerFailure }>([
+    { failure: { kind: "plugin-conflict", detail: 'Cannot redefine plugin "hone"' } },
+    { failure: { kind: "runner-invalid-output", detail: "rules: expected array" } },
+  ])(
+    "gives back unchanged the $failure.kind the query meets, and lints nothing",
+    async ({ failure }) => {
+      const projectionFiles = createEslintProjectionFiles();
+      assert(projectionFiles.outcome === "ok");
+      const { configuration: checksProjection, declaration: checksDeclaration } =
+        projectionFiles.value.checks.mjs;
+      const built = createRepoPath("kept.ts");
+      assert(built.outcome === "ok");
+      const paths = { checksProjection, checksDeclaration, kept: built.value };
+      const firstEdition = createEdition("1");
+      assert(firstEdition.outcome === "ok");
+      const governance = lintingNothing();
+      const lintFiles = vi.mocked(governance.lintFiles);
+      const ruleState = vi
+        .fn<QueryInstance["ruleState"]>()
+        .mockResolvedValue({ outcome: "failed", error: failure });
+
+      const outcome = await createQueryRunner({
+        projectionFiles: projectionFiles.value,
+        currents: createRootProjections({ paths, current: PROJECTION_WRITTEN_AS_PROJECT_WOULD }),
+        fileText: createDefaultFileTextPort({}),
+        query: { ...queryInstanceOver(CONFIGURED_ON), ruleState },
+        governance,
+      }).run({
+        ...createClassCheckRequest(paths),
+        bindings: [{ ...CLASS_BINDING, edition: firstEdition.value }],
+      });
+
+      expect(outcome).toEqual({ outcome: "failed", error: failure });
+      expect(lintFiles).not.toHaveBeenCalled();
+    },
+  );
 
   it("builds Hone's plugin from Hone's own checks only, leaving a team rule set's check out", async () => {
     const acmeRuleSet = createRuleSetName("acme");
@@ -1029,8 +1276,8 @@ describe("createRequestChecksRunner, reporting the state of hone.eslint.mjs from
       overridden: "overridden.ts",
     } as const;
     assert(isEveryValue(built, isRepoPath));
-    const { configuration: projection, declaration } = projectionFiles.value.checks.mjs;
     const { kept, folder, source, settings, eslintConfig, overridden } = built;
+    const { configuration: projection, declaration } = projectionFiles.value.checks.mjs;
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
 
@@ -3075,7 +3322,7 @@ describe("createRequestChecksRunner, over a team's check whose piece reuses an o
         packageName: "@typescript-eslint/eslint-plugin",
         peer: "optional",
         supported: "^8.73.0",
-        found: "not installed",
+        found: { state: "not-installed" },
       },
     ],
   };
@@ -3142,6 +3389,218 @@ describe("createRequestChecksRunner, over a team's check whose piece reuses an o
     const outcome = await reusingRunner.run(createReusingRun(request));
     return { outcome, read, readSources, createGovernanceInstance, load };
   };
+
+  const ACME_MODULE_SETTINGS = {
+    pluginNamespace: "acme",
+    pluginModule: "acme-plugin.ts",
+    rule: "no-reassign",
+    options: [{ props: true }],
+  };
+
+  const ACME_MODULE_PATH = path.join({
+    segments: [SCRATCH_REPO_ROOT, "rules", "no-reassign", "acme-plugin.ts"],
+  });
+
+  const ACME_MODULE_LOADED = {
+    outcome: "ok",
+    value: { default: { rules: { "no-reassign": reusedRule, "no-rebind": reusedRule } } },
+  } as const;
+
+  const GOVERNED_RULE = { meta: { type: "suggestion" }, create: expect.any(Function) };
+
+  const GOVERNED_HONE_PLUGIN = {
+    meta: { name: "@hailstails/hone/eslint-plugin", version: "0.0.0-local" },
+    rules: {
+      "misnamed-disable": {
+        create: expect.any(Function),
+        meta: {
+          docs: {
+            description:
+              "Reports a disable comment naming a rule of Hone's namespace that is no check.",
+          },
+          messages: { misnamed: "{{text}}" },
+          schema: [],
+          type: "problem",
+        },
+      },
+    },
+  };
+
+  it("loads a team plugin from its module in the piece root, and hands the governance lint each selected rule with its options, then the misnamed-disable rule", async () => {
+    const acme = createRuleSetName("acme");
+    assert(acme.outcome === "ok");
+    const projectionFiles = createEslintProjectionFiles();
+    assert(projectionFiles.outcome === "ok");
+    const { configuration: checksProjection, declaration: checksDeclaration } =
+      projectionFiles.value.checks.mjs;
+    const built = createRepoPath("kept.ts");
+    assert(built.outcome === "ok");
+    const paths = { checksProjection, checksDeclaration, kept: built.value };
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    const createGovernanceInstance = vi
+      .fn<EslintPort["createGovernanceInstance"]>()
+      .mockReturnValue(lintingNothing());
+    const load = vi.fn<ModuleLoaderPort["load"]>().mockResolvedValue(ACME_MODULE_LOADED);
+    const runner = createRepositoryRunner({
+      projectionFiles: projectionFiles.value,
+      repository: createRepositoryHolding({
+        currents: createRootProjections({ paths, current: PROJECTION_THAT_DIFFERS }),
+        projectionFiles: projectionFiles.value,
+      }),
+      eslint: {
+        ...eslint,
+        createQueryInstance: () => queryInstanceOver(CONFIGURED_ON),
+        createGovernanceInstance,
+      },
+      modules: { load },
+    });
+
+    await runner.run({
+      ...createReusingRun({ acme: { name: acme.value }, paths, edition: firstEdition.value }),
+      bindings: [
+        {
+          ...createReusingBinding({ acme: { name: acme.value } }),
+          settings: ACME_MODULE_SETTINGS,
+          edition: firstEdition.value,
+        },
+      ],
+    });
+
+    expect(load).toHaveBeenCalledExactlyOnceWith({ path: ACME_MODULE_PATH });
+    expect(createGovernanceInstance).toHaveBeenCalledExactlyOnceWith({
+      repoRoot: SCRATCH_REPO_ROOT,
+      plugins: {
+        acme: { rules: { "no-reassign": GOVERNED_RULE, "no-rebind": GOVERNED_RULE } },
+        hone: GOVERNED_HONE_PLUGIN,
+      },
+      rules: [
+        { ruleId: "acme/no-reassign", options: [{ props: true }] },
+        { ruleId: "hone/misnamed-disable", options: [] },
+      ],
+    });
+  });
+
+  it("fails naming a team plugin module that cannot load, and lints nothing", async () => {
+    const acme = createRuleSetName("acme");
+    assert(acme.outcome === "ok");
+    const projectionFiles = createEslintProjectionFiles();
+    assert(projectionFiles.outcome === "ok");
+    const { configuration: checksProjection, declaration: checksDeclaration } =
+      projectionFiles.value.checks.mjs;
+    const built = createRepoPath("kept.ts");
+    assert(built.outcome === "ok");
+    const paths = { checksProjection, checksDeclaration, kept: built.value };
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    const createGovernanceInstance = vi.fn<EslintPort["createGovernanceInstance"]>();
+    const load = vi.fn<ModuleLoaderPort["load"]>().mockResolvedValue({
+      outcome: "failed",
+      error: {
+        kind: "module-unloadable",
+        path: ACME_MODULE_PATH,
+        detail: "Cannot find module",
+      },
+    });
+    const runner = createRepositoryRunner({
+      projectionFiles: projectionFiles.value,
+      repository: createRepositoryHolding({
+        currents: createRootProjections({ paths, current: PROJECTION_THAT_DIFFERS }),
+        projectionFiles: projectionFiles.value,
+      }),
+      eslint: {
+        ...eslint,
+        createQueryInstance: () => queryInstanceOver(CONFIGURED_ON),
+        createGovernanceInstance,
+      },
+      modules: { load },
+    });
+
+    const outcome = await runner.run({
+      ...createReusingRun({ acme: { name: acme.value }, paths, edition: firstEdition.value }),
+      bindings: [
+        {
+          ...createReusingBinding({ acme: { name: acme.value } }),
+          settings: ACME_MODULE_SETTINGS,
+          edition: firstEdition.value,
+        },
+      ],
+    });
+
+    expect(outcome).toEqual({
+      outcome: "failed",
+      error: {
+        kind: "tool-failed",
+        detail: expect.stringContaining(ACME_MODULE_PATH),
+      },
+    });
+    expect(createGovernanceInstance).not.toHaveBeenCalled();
+  });
+
+  it("loads once a module two checks share, and governs with the rules of both", async () => {
+    const acme = createRuleSetName("acme");
+    assert(acme.outcome === "ok");
+    const projectionFiles = createEslintProjectionFiles();
+    assert(projectionFiles.outcome === "ok");
+    const { configuration: checksProjection, declaration: checksDeclaration } =
+      projectionFiles.value.checks.mjs;
+    const built = createRepoPath("kept.ts");
+    assert(built.outcome === "ok");
+    const paths = { checksProjection, checksDeclaration, kept: built.value };
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    const createGovernanceInstance = vi
+      .fn<EslintPort["createGovernanceInstance"]>()
+      .mockReturnValue(lintingNothing());
+    const load = vi.fn<ModuleLoaderPort["load"]>().mockResolvedValue(ACME_MODULE_LOADED);
+    const binding = {
+      ...createReusingBinding({ acme: { name: acme.value } }),
+      edition: firstEdition.value,
+    };
+    const runner = createRepositoryRunner({
+      projectionFiles: projectionFiles.value,
+      repository: createRepositoryHolding({
+        currents: createRootProjections({ paths, current: PROJECTION_THAT_DIFFERS }),
+        projectionFiles: projectionFiles.value,
+      }),
+      eslint: {
+        ...eslint,
+        createQueryInstance: () => queryInstanceOver(CONFIGURED_ON),
+        createGovernanceInstance,
+      },
+      modules: { load },
+    });
+
+    await runner.run({
+      ...createReusingRun({ acme: { name: acme.value }, paths, edition: firstEdition.value }),
+      checks: [
+        createReusingCheck({ acme: { name: acme.value } }),
+        { ...createReusingCheck({ acme: { name: acme.value } }), name: "no-rebind" },
+      ],
+      bindings: [
+        { ...binding, settings: ACME_MODULE_SETTINGS },
+        {
+          ...binding,
+          address: "team-only#no-rebind",
+          settings: { ...ACME_MODULE_SETTINGS, rule: "no-rebind" },
+        },
+      ],
+    });
+
+    expect(load).toHaveBeenCalledExactlyOnceWith({ path: ACME_MODULE_PATH });
+    expect(createGovernanceInstance).toHaveBeenCalledExactlyOnceWith({
+      repoRoot: SCRATCH_REPO_ROOT,
+      plugins: {
+        acme: { rules: { "no-reassign": GOVERNED_RULE, "no-rebind": GOVERNED_RULE } },
+        hone: GOVERNED_HONE_PLUGIN,
+      },
+      rules: [
+        { ruleId: "acme/no-reassign", options: [{ props: true }] },
+        { ruleId: "acme/no-rebind", options: [{ props: true }] },
+        { ruleId: "hone/misnamed-disable", options: [] },
+      ],
+    });
+  });
 
   it("lints with the rule the reused rules port gives, under the team's namespace", async () => {
     const acme = createRuleSetName("acme");
@@ -3213,7 +3672,7 @@ describe("createRequestChecksRunner, over a team's check whose piece reuses an o
         {
           plugins: {
             acme: { rules: { "no-param-reassign": reusedRule } },
-            hone: expect.anything(),
+            hone: GOVERNED_HONE_PLUGIN,
           },
           repoRoot: SCRATCH_REPO_ROOT,
           rules: [

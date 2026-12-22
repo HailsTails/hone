@@ -11,7 +11,6 @@ import {
   REUSED_RULE_SOURCES,
   type ReusedRuleSource,
 } from "../../../protocol/plugin-settings/eslint-piece-settings-types.ts";
-import { NOT_INSTALLED } from "../../../protocol/toolchain/toolchain-requirement.ts";
 import type { ReusedRulePort } from "../pieces/reused-rule-port.ts";
 import type { ReusedRuleSourcesPort } from "../pieces/reused-rule-sources-port.ts";
 import { createSourcelessRulePort } from "../pieces/rule-without-source.ts";
@@ -36,7 +35,7 @@ type SourcesFallback = "hone-held-sources" | "none";
 
 const mapReadFailureToFallback = (failure: RunnerFailure): SourcesFallback =>
   failure.kind === "toolchain-unavailable" &&
-  failure.peers.every((peer) => peer.found === NOT_INSTALLED)
+  failure.peers.every((peer) => peer.found.state === "not-installed")
     ? "hone-held-sources"
     : "none";
 

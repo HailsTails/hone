@@ -14,21 +14,22 @@ import {
   type SymptomCatalogue,
 } from "../../../domain/language-layer/symptom-catalogue.ts";
 import { banStandingOf } from "../../../domain/records/answering/outside-dependency.ts";
-import type {
-  AuthorisedBinding,
-  AuthorisedLocation,
-  AuthorisedReach,
-  Debt,
-  DependencyRecord,
-  Deviation,
-  HeldAs,
-  HoneRecord,
-  OutsideParty,
-  Owing,
-  StatedOutsideParty,
-  RecordRefusal,
-  SymptomReach,
-  RecordReach,
+import {
+  type AuthorisedBinding,
+  type AuthorisedLocation,
+  type AuthorisedReach,
+  type Debt,
+  type DependencyRecord,
+  type Deviation,
+  type HeldAs,
+  type HoneRecord,
+  type OutsideParty,
+  type Owing,
+  type StatedOutsideParty,
+  type RecordRefusal,
+  type SymptomReach,
+  type RecordReach,
+  AUTHORISED_LOCATION_LACKS,
 } from "../../../domain/records/hone-records/hone-record.ts";
 import type { NamedFolderKind } from "../../../domain/records/hone-records/named-folder-kind.ts";
 import type { RecordedReach } from "../../../domain/records/hone-records/recorded-reach.ts";
@@ -511,7 +512,7 @@ const resolveCarriedAuthorisedLocation = (
       held: "carried",
       binding: binding.value,
       entry: form.value.carried,
-      lacks: ["case", "owes", "whyChain"],
+      lacks: AUTHORISED_LOCATION_LACKS,
       standing: standing.value,
     },
   });

@@ -233,11 +233,6 @@
     },
     {
       "answers": "part-of-a-value-asserted#test-body",
-      "file": "src/infrastructure/engines/oxlint/runner/runner.test.ts",
-      "findings": 5
-    },
-    {
-      "answers": "part-of-a-value-asserted#test-body",
       "file": "src/infrastructure/engines/oxlint/runner/toolchain/configured-oxlint.test.ts",
       "findings": 1
     },
@@ -275,16 +270,6 @@
       "answers": "part-of-a-value-asserted#test-body",
       "file": "src/infrastructure/engines/protocol/runner-module/engine-failure-schema.test.ts",
       "findings": 1
-    },
-    {
-      "answers": "part-of-a-value-asserted#test-body",
-      "file": "src/infrastructure/engines/protocol/toolchain/eslint-peer-requirements.test.ts",
-      "findings": 2
-    },
-    {
-      "answers": "part-of-a-value-asserted#test-body",
-      "file": "src/infrastructure/engines/protocol/toolchain/toolchain-requirement.test.ts",
-      "findings": 4
     },
     {
       "answers": "part-of-a-value-asserted#test-body",
@@ -369,11 +354,6 @@
     {
       "answers": "part-of-a-value-asserted#test-body",
       "file": "src/infrastructure/engines/walker/runner/toolchain/typescript-parse.test.ts",
-      "findings": 2
-    },
-    {
-      "answers": "part-of-a-value-asserted#test-body",
-      "file": "src/infrastructure/engines/walker/runner/toolchain/typescript-toolchain.test.ts",
       "findings": 2
     },
     {

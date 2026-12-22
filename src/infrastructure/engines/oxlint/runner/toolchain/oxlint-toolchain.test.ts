@@ -28,24 +28,29 @@ describe("readOxlintToolchain", () => {
       error: {
         kind: "toolchain-unavailable",
         peers: [
-          { packageName: "oxlint", peer: "optional", supported: "^1.95.0", found: "1.94.0" },
+          {
+            packageName: "oxlint",
+            peer: "optional",
+            supported: "^1.95.0",
+            found: { state: "installed", version: "1.94.0" },
+          },
           {
             packageName: "eslint",
             peer: "optional",
             supported: "^9.39.5 || ^10.15.0",
-            found: "not installed",
+            found: { state: "not-installed" },
           },
           {
             packageName: "@typescript-eslint/parser",
             peer: "optional",
             supported: "^8.58.0",
-            found: "not installed",
+            found: { state: "not-installed" },
           },
           {
             packageName: "@typescript-eslint/eslint-plugin",
             peer: "optional",
             supported: "^8.58.0",
-            found: "not installed",
+            found: { state: "not-installed" },
           },
         ],
       },
@@ -87,7 +92,7 @@ describe("readOxlintToolchain", () => {
               packageName: "@typescript-eslint/eslint-plugin",
               peer: "optional",
               supported: "^8.58.0",
-              found: "not installed",
+              found: { state: "not-installed" },
             },
           ],
         },
@@ -98,6 +103,77 @@ describe("readOxlintToolchain", () => {
         [{ folder: "/piece", packageName: "@typescript-eslint/parser" }],
         [{ folder: "/piece", packageName: "@typescript-eslint/eslint-plugin" }],
       ],
+    });
+  });
+
+  it.each([
+    { manifest: '{"name":"oxlint"}', detail: "invalid package manifest" },
+    { manifest: "{", detail: "invalid package manifest" },
+  ])(
+    "names an installed Oxlint whose manifest $manifest gives no version as unloadable",
+    ({ manifest, detail }) => {
+      const readManifest = vi
+        .fn<PackageManifestPort["read"]>()
+        .mockReturnValue({ outcome: "ok", value: "/repo/node_modules/oxlint/package.json" });
+      const read = vi
+        .fn<FileTextPort["read"]>()
+        .mockReturnValue({ outcome: "ok", value: manifest });
+      const readToolchain = createReadOxlintToolchain({
+        text: { read },
+        manifests: { read: readManifest },
+      });
+
+      const toolchain = readToolchain({ folder: "/repo", peerFolders: [] });
+
+      expect(toolchain).toEqual({
+        outcome: "failed",
+        error: {
+          kind: "toolchain-unavailable",
+          peers: [
+            {
+              packageName: "oxlint",
+              peer: "optional",
+              supported: "^1.95.0",
+              found: { state: "unloadable", detail },
+            },
+          ],
+        },
+      });
+    },
+  );
+
+  it("names an installed Oxlint whose manifest can't be read as unloadable, with the read's detail", () => {
+    const readManifest = vi
+      .fn<PackageManifestPort["read"]>()
+      .mockReturnValue({ outcome: "ok", value: "/repo/node_modules/oxlint/package.json" });
+    const read = vi.fn<FileTextPort["read"]>().mockReturnValue({
+      outcome: "failed",
+      error: {
+        kind: "unreadable",
+        path: "/repo/node_modules/oxlint/package.json",
+        detail: "EACCES: permission denied",
+      },
+    });
+    const readToolchain = createReadOxlintToolchain({
+      text: { read },
+      manifests: { read: readManifest },
+    });
+
+    const toolchain = readToolchain({ folder: "/repo", peerFolders: [] });
+
+    expect(toolchain).toEqual({
+      outcome: "failed",
+      error: {
+        kind: "toolchain-unavailable",
+        peers: [
+          {
+            packageName: "oxlint",
+            peer: "optional",
+            supported: "^1.95.0",
+            found: { state: "unloadable", detail: "EACCES: permission denied" },
+          },
+        ],
+      },
     });
   });
 });

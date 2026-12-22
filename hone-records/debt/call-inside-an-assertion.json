@@ -223,11 +223,6 @@
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/infrastructure/engines/walker/runner/toolchain/typescript-toolchain.test.ts",
-      "findings": 4
-    },
-    {
-      "answers": "call-inside-an-assertion#test-body",
       "file": "src/infrastructure/hone-config-file/check-editions.test.ts",
       "findings": 2
     },
@@ -290,11 +285,6 @@
       "answers": "call-inside-an-assertion#test-body",
       "file": "src/infrastructure/upgrade/team-layout/version-two-names.test.ts",
       "findings": 9
-    },
-    {
-      "answers": "call-inside-an-assertion#test-body",
-      "file": "delivery/install-proof/install-proof-plan.test.ts",
-      "findings": 1
     },
     {
       "answers": "call-inside-an-assertion#test-body",

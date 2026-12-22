@@ -7,7 +7,10 @@ import type { VersionTwoLoadFailure } from "../../../domain/report/load-failure.
 import type { AbsolutePath } from "../../../domain/repository/absolute-path-types.ts";
 import type { Result } from "../../../domain/result.ts";
 import { readClauseEntries } from "../../../domain/rule-set/clause-address.ts";
-import type { DisciplineId, EngineId } from "../../../domain/rule-set/identifier-types.ts";
+import {
+  type DisciplineId,
+  VERSION_ONE_ENGINE_IDS,
+} from "../../../domain/rule-set/identifier-types.ts";
 import type { ClauseDefinition, DisciplineFile } from "../../../domain/rule-set/rule-set-types.ts";
 import { everyOk } from "../../../domain/settings/every-ok.ts";
 import type { NamedClause, VersionOneNames } from "../../disciplines-file/version-one-names.ts";
@@ -26,8 +29,6 @@ type InstallSource = {
 };
 
 type MechanicalClause = Extract<ClauseDefinition, { readonly kind: "mechanical" }>;
-
-const MECHANISMS: readonly Exclude<EngineId, "oxlint">[] = ["walker", "eslint"];
 
 const ruleSetInvalid = (request: {
   readonly path: string;
@@ -77,7 +78,11 @@ const definitionOf = (
       value: { kind: "judgement", id: named.clause.clause, enforcedBy: "review" },
     };
   }
-  const running = installedPiecesFor({ ...request, clause: named.clause, mechanisms: MECHANISMS });
+  const running = installedPiecesFor({
+    ...request,
+    clause: named.clause,
+    mechanisms: VERSION_ONE_ENGINE_IDS,
+  });
   if (running.outcome === "failed") {
     return running;
   }

@@ -7,7 +7,11 @@ import type {
   RecordKindItem,
   SymptomItem,
 } from "../../../domain/language-layer/authored-item-types.ts";
-import type { PrincipleItem, RuleItem } from "../../../domain/language-layer/lensed-item-types.ts";
+import {
+  type PrincipleItem,
+  REVIEW_LENSES,
+  type RuleItem,
+} from "../../../domain/language-layer/lensed-item-types.ts";
 import type { Result } from "../../../domain/result.ts";
 import type { DeepReadonly, Equal } from "../../engines/protocol/runner-module/type-equality.ts";
 import {
@@ -21,17 +25,7 @@ import type { ItemKind } from "./item-identity.ts";
 
 const OMITTED_NAME_AND_TITLE = { name: true, title: true } as const;
 
-const reviewLensSchema = z.enum([
-  "clean-architecture",
-  "decomposition",
-  "errors-as-data",
-  "function-first",
-  "naming",
-  "ports-handed-in",
-  "test-structure",
-  "type-soundness",
-  "zod-boundary",
-]);
+const reviewLensSchema = z.enum(REVIEW_LENSES);
 
 const reviewLensesSchema = z.array(reviewLensSchema).min(1).optional();
 
