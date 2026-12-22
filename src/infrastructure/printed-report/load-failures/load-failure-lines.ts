@@ -36,7 +36,22 @@ const mapRunLoadFailureToFields = <Each extends Context>(request: {
   return mapContextToFields(request);
 };
 
-export const runLoadFailureLine = (request: {
+type RunLoadFailures = readonly [RunLoadFailure, ...RunLoadFailure[]];
+
+const mapRunLoadFailureToEachFailure = (failure: RunLoadFailure): RunLoadFailures => {
+  if (failure.context !== "engines" || failure.failure.kind !== "engine-failed") return [failure];
+  const engineFailure = failure.failure;
+  const [first, ...rest] = engineFailure.failures;
+  return [
+    { ...failure, failure: { ...engineFailure, failures: [first] } },
+    ...rest.map((each): RunLoadFailure => ({
+      ...failure,
+      failure: { ...engineFailure, failures: [each] },
+    })),
+  ];
+};
+
+const mapEachFailureToLine = (request: {
   readonly failure: RunLoadFailure;
   readonly upgradeCommand: string | undefined;
 }): string =>
@@ -44,3 +59,20 @@ export const runLoadFailureLine = (request: {
     LOAD_FAILURE_LEAD,
     ...mapRunLoadFailureToFields(request).map((text) => onOneLine({ text })),
   ].join(" ");
+
+export const runLoadFailureLines = (request: {
+  readonly failure: RunLoadFailure;
+  readonly upgradeCommand: string | undefined;
+}): readonly [string, ...string[]] => {
+  const [first, ...rest] = mapRunLoadFailureToEachFailure(request.failure);
+  const { upgradeCommand } = request;
+  return [
+    mapEachFailureToLine({ failure: first, upgradeCommand }),
+    ...rest.map((failure) => mapEachFailureToLine({ failure, upgradeCommand })),
+  ];
+};
+
+export const runLoadFailureLine = (request: {
+  readonly failure: RunLoadFailure;
+  readonly upgradeCommand: string | undefined;
+}): string => runLoadFailureLines(request).join(" ");

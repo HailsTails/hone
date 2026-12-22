@@ -672,7 +672,7 @@ describe("versionTwoProjectCommandOf", () => {
       failure: {
         kind: "engine-failed",
         engine: "eslint",
-        failure: { kind: "tool-failed", detail: "disk full" },
+        failures: [{ kind: "tool-failed", detail: "disk full" }],
       },
     };
 

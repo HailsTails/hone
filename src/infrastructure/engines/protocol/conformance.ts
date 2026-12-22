@@ -8,14 +8,15 @@ import type {
   CheckConformanceFailure,
 } from "../../../domain/runner/conformance-types.ts";
 import {
-  type RunnerFailure,
+  mapFailureToFailures,
+  type RunnerFailures,
   rejectedCall,
   runnerInvalidOutput,
 } from "../../../domain/runner/runner-failure.ts";
 import type { CaseVerdict } from "../../../domain/runner/runner-result-types.ts";
-import { caseVerdictSchema, runnerResultSchema } from "./runner-module/runner-result-schema.ts";
+import { caseVerdictSchema, runnerCallResultSchema } from "./runner-module/runner-result-schema.ts";
 
-const caseVerdictsResultSchema = runnerResultSchema({
+const caseVerdictsResultSchema = runnerCallResultSchema({
   value: z.array(caseVerdictSchema).readonly(),
 });
 
@@ -65,10 +66,10 @@ const caseConformance = (request: {
 const conformanceOf = (request: {
   readonly returned: unknown;
   readonly cases: readonly SourceCase[];
-}): Result<readonly CaseMismatch[], RunnerFailure> => {
+}): Result<readonly CaseMismatch[], RunnerFailures> => {
   const parsed = caseVerdictsResultSchema.safeParse(request.returned);
   if (!parsed.success) {
-    return runnerInvalidOutput({ detail: z.prettifyError(parsed.error) });
+    return mapFailureToFailures(runnerInvalidOutput({ detail: z.prettifyError(parsed.error) }));
   }
   if (parsed.data.outcome === "failed") {
     return parsed.data;
@@ -76,7 +77,7 @@ const conformanceOf = (request: {
   const verdicts = parsed.data.value;
   const unmatched = unmatchedVerdict({ verdicts, cases: request.cases });
   if (unmatched !== undefined) {
-    return runnerInvalidOutput({ detail: unmatched });
+    return mapFailureToFailures(runnerInvalidOutput({ detail: unmatched }));
   }
   return {
     outcome: "ok",
@@ -87,12 +88,12 @@ const conformanceOf = (request: {
 const compareCases = async (request: {
   readonly act: () => Promise<unknown>;
   readonly cases: readonly SourceCase[];
-}): Promise<Result<readonly CaseMismatch[], RunnerFailure>> =>
+}): Promise<Result<readonly CaseMismatch[], RunnerFailures>> =>
   Promise.resolve()
     .then(request.act)
     .then(
       (returned) => conformanceOf({ returned, cases: request.cases }),
-      (thrown: unknown) => rejectedCall({ thrown }),
+      (thrown: unknown) => mapFailureToFailures(rejectedCall({ thrown })),
     );
 
 export const namedCheckConformance = async (request: {
@@ -104,7 +105,7 @@ export const namedCheckConformance = async (request: {
       readonly cases: readonly SourceCase[];
     }) => Promise<unknown>;
   };
-}): Promise<Result<readonly CheckConformanceFailure[], RunnerFailure>> => {
+}): Promise<Result<readonly CheckConformanceFailure[], RunnerFailures>> => {
   const compared = await compareCases({
     ...request,
     act: () => request.runner.conform({ binding: request.binding, cases: request.cases }),

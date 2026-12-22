@@ -133,7 +133,7 @@ describe("loadEslintToolchain when a peer is missing, unsupported or shadowed", 
 
     await expect(eslintToolchain).resolves.toEqual({
       outcome: "failed",
-      error: { kind: "toolchain-unavailable", peers: [ESLINT_NOT_INSTALLED] },
+      error: [{ kind: "toolchain-unavailable", peers: [ESLINT_NOT_INSTALLED] }],
     });
   });
 
@@ -151,10 +151,12 @@ describe("loadEslintToolchain when a peer is missing, unsupported or shadowed", 
 
       await expect(eslintToolchain).resolves.toEqual({
         outcome: "failed",
-        error: {
-          kind: "toolchain-unavailable",
-          peers: [{ ...ESLINT_NOT_INSTALLED, found: { state: "installed", version } }],
-        },
+        error: [
+          {
+            kind: "toolchain-unavailable",
+            peers: [{ ...ESLINT_NOT_INSTALLED, found: { state: "installed", version } }],
+          },
+        ],
       });
     },
   );
@@ -170,7 +172,7 @@ describe("loadEslintToolchain when a peer is missing, unsupported or shadowed", 
 
     await expect(eslintToolchain).resolves.toEqual({
       outcome: "failed",
-      error: { kind: "toolchain-unavailable", peers: [PARSER_NOT_INSTALLED] },
+      error: [{ kind: "toolchain-unavailable", peers: [PARSER_NOT_INSTALLED] }],
     });
   });
 
@@ -193,12 +195,20 @@ describe("loadEslintToolchain when a peer is missing, unsupported or shadowed", 
 
     await expect(eslintToolchain).resolves.toEqual({
       outcome: "failed",
-      error: {
-        kind: "toolchain-shadowed",
-        packageName: "eslint",
-        location: "/repo/tools/hone/node_modules/eslint/lib/api.js",
-        installRoot: INSTALL_ROOT,
-      },
+      error: [
+        {
+          kind: "toolchain-shadowed",
+          packageName: "eslint",
+          location: "/repo/tools/hone/node_modules/eslint/lib/api.js",
+          installRoot: INSTALL_ROOT,
+        },
+        {
+          kind: "toolchain-shadowed",
+          packageName: "@typescript-eslint/parser",
+          location: "/repo/tools/hone/node_modules/eslint/lib/api.js",
+          installRoot: INSTALL_ROOT,
+        },
+      ],
     });
 
     expect(eslint).not.toHaveBeenCalled();
@@ -217,11 +227,13 @@ describe("loadEslintToolchain when more than one peer is unavailable", () => {
 
     await expect(eslintToolchain).resolves.toEqual({
       outcome: "failed",
-      error: { kind: "toolchain-unavailable", peers: [ESLINT_NOT_INSTALLED, PARSER_NOT_INSTALLED] },
+      error: [
+        { kind: "toolchain-unavailable", peers: [ESLINT_NOT_INSTALLED, PARSER_NOT_INSTALLED] },
+      ],
     });
   });
 
-  it("names the shadowed peer rather than the missing ones when one resolves from inside the core install", async () => {
+  it("names the missing peers ahead of the shadowed one when one resolves from inside the core install", async () => {
     const locate = vi
       .fn<PackageLocationPort["locate"]>()
       .mockThrowOnce(ESLINT_UNRESOLVED)
@@ -235,12 +247,15 @@ describe("loadEslintToolchain when more than one peer is unavailable", () => {
 
     await expect(eslintToolchain).resolves.toEqual({
       outcome: "failed",
-      error: {
-        kind: "toolchain-shadowed",
-        packageName: "@typescript-eslint/parser",
-        location: "/repo/tools/hone/node_modules/@typescript-eslint/parser/dist/index.js",
-        installRoot: INSTALL_ROOT,
-      },
+      error: [
+        { kind: "toolchain-unavailable", peers: [ESLINT_NOT_INSTALLED] },
+        {
+          kind: "toolchain-shadowed",
+          packageName: "@typescript-eslint/parser",
+          location: "/repo/tools/hone/node_modules/@typescript-eslint/parser/dist/index.js",
+          installRoot: INSTALL_ROOT,
+        },
+      ],
     });
   });
 });

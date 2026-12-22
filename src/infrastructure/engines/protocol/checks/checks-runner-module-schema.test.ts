@@ -227,7 +227,7 @@ describe("checksProjectResultSchema", () => {
   });
 
   it("accepts a runner failure", () => {
-    const failed = { outcome: "failed", error: { kind: "tool-failed", detail: "disk full" } };
+    const failed = { outcome: "failed", error: [{ kind: "tool-failed", detail: "disk full" }] };
 
     const parsed = checksProjectResultSchema.safeParse(failed);
 
@@ -237,10 +237,12 @@ describe("checksProjectResultSchema", () => {
   it("rejects the retired configuration roots failure", () => {
     const notReady = {
       outcome: "failed",
-      error: {
-        kind: "not-ready-yet",
-        what: { thing: "eslint-config-roots", paths: ["packages/web"] },
-      },
+      error: [
+        {
+          kind: "not-ready-yet",
+          what: { thing: "eslint-config-roots", paths: ["packages/web"] },
+        },
+      ],
     };
 
     const parsed = checksProjectResultSchema.safeParse(notReady);
@@ -268,7 +270,10 @@ describe("namedChecksRunResultSchema", () => {
   });
 
   it("accepts a runner failure", () => {
-    const failed = { outcome: "failed", error: { kind: "tool-failed", detail: "ESLint stopped" } };
+    const failed = {
+      outcome: "failed",
+      error: [{ kind: "tool-failed", detail: "ESLint stopped" }],
+    };
 
     const parsed = namedChecksRunResultSchema.safeParse(failed);
 
@@ -294,10 +299,12 @@ describe("namedChecksRunResultSchema", () => {
   it("rejects the retired configuration roots failure", () => {
     const failed = {
       outcome: "failed",
-      error: {
-        kind: "not-ready-yet",
-        what: { thing: "eslint-config-roots", paths: ["packages/web"] },
-      },
+      error: [
+        {
+          kind: "not-ready-yet",
+          what: { thing: "eslint-config-roots", paths: ["packages/web"] },
+        },
+      ],
     };
 
     const parsed = namedChecksRunResultSchema.safeParse(failed);

@@ -162,7 +162,7 @@ describe("createEslintPlugin", () => {
         error: {
           kind: "runner-failed",
           mechanism: "eslint",
-          failure: { kind: "tool-failed", detail: "the core rules module is malformed" },
+          failures: [{ kind: "tool-failed", detail: "the core rules module is malformed" }],
         },
       }),
     };

@@ -145,6 +145,44 @@ describe("shownFailureOf", () => {
     },
   );
 
+  it("shows the paths every failure of a runner failure names", () => {
+    const repoRoot = createAbsoluteRoot(REPO_ROOT);
+    assert(repoRoot.outcome === "ok");
+
+    const shownFailure = shownFailureOf({
+      failure: {
+        kind: "runner-failed",
+        mechanism: "eslint",
+        failures: [
+          { kind: "tool-failed", detail: "the parser crashed" },
+          {
+            kind: "toolchain-shadowed",
+            packageName: "eslint",
+            location: "C:\\work\\my repo\\node_modules\\@hailstails\\hone\\node_modules\\eslint",
+            installRoot: "C:\\work\\my repo\\node_modules\\@hailstails\\hone",
+          },
+        ],
+      },
+      path: WINDOWS,
+      repoRoot: repoRoot.value,
+      link: UNLINKED,
+    });
+
+    expect(shownFailure).toEqual({
+      kind: "runner-failed",
+      mechanism: "eslint",
+      failures: [
+        { kind: "tool-failed", detail: "the parser crashed" },
+        {
+          kind: "toolchain-shadowed",
+          packageName: "eslint",
+          location: "node_modules/@hailstails/hone/node_modules/eslint",
+          installRoot: "node_modules/@hailstails/hone",
+        },
+      ],
+    });
+  });
+
   it("shows the paths a runner failure names", () => {
     const repoRoot = createAbsoluteRoot(REPO_ROOT);
     assert(repoRoot.outcome === "ok");
@@ -153,23 +191,31 @@ describe("shownFailureOf", () => {
       failure: {
         kind: "runner-failed",
         mechanism: "eslint",
-        failure: {
-          kind: "toolchain-shadowed",
-          packageName: "eslint",
-          location: "C:\\work\\my repo\\node_modules\\@hailstails\\hone\\node_modules\\eslint",
-          installRoot: "C:\\work\\my repo\\node_modules\\@hailstails\\hone",
-        },
+        failures: [
+          {
+            kind: "toolchain-shadowed",
+            packageName: "eslint",
+            location: "C:\\work\\my repo\\node_modules\\@hailstails\\hone\\node_modules\\eslint",
+            installRoot: "C:\\work\\my repo\\node_modules\\@hailstails\\hone",
+          },
+        ],
       },
       path: WINDOWS,
       repoRoot: repoRoot.value,
       link: UNLINKED,
     });
 
-    expect(shownFailure).toMatchObject({
-      failure: {
-        location: "node_modules/@hailstails/hone/node_modules/eslint",
-        installRoot: "node_modules/@hailstails/hone",
-      },
+    expect(shownFailure).toEqual({
+      kind: "runner-failed",
+      mechanism: "eslint",
+      failures: [
+        {
+          kind: "toolchain-shadowed",
+          packageName: "eslint",
+          location: "node_modules/@hailstails/hone/node_modules/eslint",
+          installRoot: "node_modules/@hailstails/hone",
+        },
+      ],
     });
   });
 
@@ -185,19 +231,29 @@ describe("shownFailureOf", () => {
       failure: {
         kind: "runner-failed",
         mechanism: "walker",
-        failure: {
-          kind: "piece-invalid",
-          pieceRoot: `${STORE_ROOT}\\mechanisms\\audit\\CD-15`,
-          detail: "x",
-        },
+        failures: [
+          {
+            kind: "piece-invalid",
+            pieceRoot: `${STORE_ROOT}\\mechanisms\\audit\\CD-15`,
+            detail: "x",
+          },
+        ],
       },
       path: WINDOWS,
       repoRoot,
       link: { ...LINKED, installRoot },
     });
 
-    expect(shownFailure).toMatchObject({
-      failure: { pieceRoot: "node_modules/@hailstails/hone/mechanisms/audit/CD-15" },
+    expect(shownFailure).toEqual({
+      kind: "runner-failed",
+      mechanism: "walker",
+      failures: [
+        {
+          kind: "piece-invalid",
+          pieceRoot: "node_modules/@hailstails/hone/mechanisms/audit/CD-15",
+          detail: "x",
+        },
+      ],
     });
   });
 
@@ -211,15 +267,17 @@ describe("shownFailureOf", () => {
     const failure = {
       kind: "runner-failed",
       mechanism: "walker",
-      failure: {
-        kind: "pieces-on-old-names",
-        pieces: [
-          {
-            pieceRoot: "C:\\work\\my repo\\rules\\banned-forms",
-            renamed: [{ old: "prepare", current: "createCheck" }],
-          },
-        ],
-      },
+      failures: [
+        {
+          kind: "pieces-on-old-names",
+          pieces: [
+            {
+              pieceRoot: "C:\\work\\my repo\\rules\\banned-forms",
+              renamed: [{ old: "prepare", current: "createCheck" }],
+            },
+          ],
+        },
+      ],
     } as const;
 
     const shownFailure = shownFailureOf({
@@ -232,15 +290,17 @@ describe("shownFailureOf", () => {
     expect(shownFailure).toEqual({
       kind: "runner-failed",
       mechanism: "walker",
-      failure: {
-        kind: "pieces-on-old-names",
-        pieces: [
-          {
-            pieceRoot: "rules/banned-forms",
-            renamed: [{ old: "prepare", current: "createCheck" }],
-          },
-        ],
-      },
+      failures: [
+        {
+          kind: "pieces-on-old-names",
+          pieces: [
+            {
+              pieceRoot: "rules/banned-forms",
+              renamed: [{ old: "prepare", current: "createCheck" }],
+            },
+          ],
+        },
+      ],
     });
   });
 
@@ -252,7 +312,7 @@ describe("shownFailureOf", () => {
     const failure = {
       kind: "runner-failed",
       mechanism: "walker",
-      failure: { kind: "file-unreadable", file: unreadable.value, detail: "EACCES" },
+      failures: [{ kind: "file-unreadable", file: unreadable.value, detail: "EACCES" }],
     } as const;
 
     const shownFailure = shownFailureOf({

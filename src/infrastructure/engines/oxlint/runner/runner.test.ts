@@ -523,7 +523,7 @@ describe("createOxlintRunner", () => {
 
     const report = await runner.run(request);
 
-    expect(report).toEqual({ outcome: "failed", error: unavailable });
+    expect(report).toEqual({ outcome: "failed", error: [unavailable] });
   });
 
   it("reads the toolchain with the naming-convention peer folder and configures nothing when it is unavailable", async () => {

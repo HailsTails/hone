@@ -42,7 +42,7 @@ const PLATFORM = {
 
 const UNLOADED = {
   outcome: "failed",
-  error: { kind: "runner-invalid-output", detail: "eslint could not be loaded" },
+  error: [{ kind: "runner-invalid-output", detail: "eslint could not be loaded" }],
 } as const;
 
 const NOTHING_TO_RUN = {
@@ -199,6 +199,13 @@ describe("createEslintRunnerModule", () => {
       peers: [ESLINT_PEER, PARSER_PEER],
     };
 
+    const UNPARSEABLE_REUSES: RunnerFailure = {
+      kind: "piece-invalid",
+      pieceRoot: "/repo/rules/max-params",
+      detail:
+        "✖ Invalid discriminator value. Expected 'undefined' | 'eslint' | 'typescript-eslint'\n  → at reuses",
+    };
+
     const RUN = {
       answered: [],
       declaredConfigRoots: [],
@@ -255,7 +262,7 @@ describe("createEslintRunnerModule", () => {
       readPeers: ReusedRuleSourcesPort["readPeers"],
     ): EslintRunnerModule =>
       createEslintRunnerModule({
-        toolchain: Promise.resolve({ outcome: "failed", error: ESLINT_AND_PARSER_UNAVAILABLE }),
+        toolchain: Promise.resolve({ outcome: "failed", error: [ESLINT_AND_PARSER_UNAVAILABLE] }),
         reusedRuleSources: { readPeers, read: vi.fn<ReusedRuleSourcesPort["read"]>() },
         platform: PLATFORM,
         projectionFiles: createEslintProjectionFiles(),
@@ -276,7 +283,7 @@ describe("createEslintRunnerModule", () => {
       assert(aFile.outcome === "ok");
       const readPeers = vi.fn<ReusedRuleSourcesPort["readPeers"]>().mockResolvedValue({
         outcome: "failed",
-        error: { kind: "toolchain-unavailable", peers: [PLUGIN_PEER] },
+        error: [{ kind: "toolchain-unavailable", peers: [PLUGIN_PEER] }],
       });
       const runnerModule = createUnavailableToolchainModule(readPeers);
       const reusingRun = createTeamCheckRun({
@@ -294,10 +301,12 @@ describe("createEslintRunnerModule", () => {
       expect({ measured, asked: readPeers.mock.calls }).toEqual({
         measured: {
           outcome: "failed",
-          error: {
-            kind: "toolchain-unavailable",
-            peers: [ESLINT_PEER, PARSER_PEER, PLUGIN_PEER],
-          },
+          error: [
+            {
+              kind: "toolchain-unavailable",
+              peers: [ESLINT_PEER, PARSER_PEER, PLUGIN_PEER],
+            },
+          ],
         },
         asked: [[{ sources: ["typescript-eslint"] }]],
       });
@@ -320,7 +329,7 @@ describe("createEslintRunnerModule", () => {
       assert(configuration.outcome === "ok");
       const readPeers = vi.fn<ReusedRuleSourcesPort["readPeers"]>().mockResolvedValue({
         outcome: "failed",
-        error: { kind: "toolchain-unavailable", peers: [PLUGIN_PEER] },
+        error: [{ kind: "toolchain-unavailable", peers: [PLUGIN_PEER] }],
       });
       const runnerModule = createUnavailableToolchainModule(readPeers);
       const reusingRun = createTeamCheckRun({
@@ -346,10 +355,12 @@ describe("createEslintRunnerModule", () => {
       expect({ measured, asked: readPeers.mock.calls }).toEqual({
         measured: {
           outcome: "failed",
-          error: {
-            kind: "toolchain-unavailable",
-            peers: [ESLINT_PEER, PARSER_PEER, PLUGIN_PEER],
-          },
+          error: [
+            {
+              kind: "toolchain-unavailable",
+              peers: [ESLINT_PEER, PARSER_PEER, PLUGIN_PEER],
+            },
+          ],
         },
         asked: [[{ sources: ["typescript-eslint"] }]],
       });
@@ -371,7 +382,7 @@ describe("createEslintRunnerModule", () => {
       const runnerModule = createUnavailableToolchainModule(
         vi.fn<ReusedRuleSourcesPort["readPeers"]>().mockResolvedValue({
           outcome: "failed",
-          error: { kind: "toolchain-unavailable", peers: [PLUGIN_PEER] },
+          error: [{ kind: "toolchain-unavailable", peers: [PLUGIN_PEER] }],
         }),
       );
       const reusingRun = createTeamCheckRun({
@@ -388,10 +399,12 @@ describe("createEslintRunnerModule", () => {
 
       expect(projected).toEqual({
         outcome: "failed",
-        error: {
-          kind: "toolchain-unavailable",
-          peers: [ESLINT_PEER, PARSER_PEER, PLUGIN_PEER],
-        },
+        error: [
+          {
+            kind: "toolchain-unavailable",
+            peers: [ESLINT_PEER, PARSER_PEER, PLUGIN_PEER],
+          },
+        ],
       });
     });
 
@@ -425,7 +438,7 @@ describe("createEslintRunnerModule", () => {
       const measured = await runnerModule.namedChecksRunner.run(otherEngineRun);
 
       expect({ measured, asked: readPeers.mock.calls }).toEqual({
-        measured: { outcome: "failed", error: ESLINT_AND_PARSER_UNAVAILABLE },
+        measured: { outcome: "failed", error: [ESLINT_AND_PARSER_UNAVAILABLE] },
         asked: [[{ sources: [] }]],
       });
     });
@@ -460,18 +473,13 @@ describe("createEslintRunnerModule", () => {
       expect({ measured, asked: readPeers.mock.calls }).toEqual({
         measured: {
           outcome: "failed",
-          error: {
-            kind: "piece-invalid",
-            pieceRoot: "/repo/rules/max-params",
-            detail:
-              "✖ Invalid discriminator value. Expected 'undefined' | 'eslint' | 'typescript-eslint'\n  → at reuses",
-          },
+          error: [ESLINT_AND_PARSER_UNAVAILABLE, UNPARSEABLE_REUSES],
         },
         asked: [],
       });
     });
 
-    it("reports a shadowed toolchain over a check binding's unparseable settings", async () => {
+    it("reports a shadowed toolchain ahead of a check binding's unparseable settings", async () => {
       const acmeRuleSet = createRuleSetName("acme");
       assert(acmeRuleSet.outcome === "ok");
       const roots = everyOk({
@@ -491,7 +499,7 @@ describe("createEslintRunnerModule", () => {
         installRoot: "/repo/node_modules/@hailstails/hone",
       };
       const runnerModule = createEslintRunnerModule({
-        toolchain: Promise.resolve({ outcome: "failed", error: shadowed }),
+        toolchain: Promise.resolve({ outcome: "failed", error: [shadowed] }),
         reusedRuleSources: {
           readPeers: vi.fn<ReusedRuleSourcesPort["readPeers"]>(),
           read: vi.fn<ReusedRuleSourcesPort["read"]>(),
@@ -511,7 +519,10 @@ describe("createEslintRunnerModule", () => {
 
       const measured = await runnerModule.namedChecksRunner.run(unparseableRun);
 
-      expect(measured).toEqual({ outcome: "failed", error: shadowed });
+      expect(measured).toEqual({
+        outcome: "failed",
+        error: [shadowed, UNPARSEABLE_REUSES],
+      });
     });
 
     it("names only eslint and its parser when no check's piece reuses typescript-eslint", async () => {
@@ -527,7 +538,7 @@ describe("createEslintRunnerModule", () => {
         .fn<ReusedRuleSourcesPort["readPeers"]>()
         .mockResolvedValue({ outcome: "ok", value: null });
       const runnerModule = createEslintRunnerModule({
-        toolchain: Promise.resolve({ outcome: "failed", error: ESLINT_AND_PARSER_UNAVAILABLE }),
+        toolchain: Promise.resolve({ outcome: "failed", error: [ESLINT_AND_PARSER_UNAVAILABLE] }),
         reusedRuleSources: { readPeers, read: vi.fn<ReusedRuleSourcesPort["read"]>() },
         platform: PLATFORM,
         projectionFiles: createEslintProjectionFiles(),
@@ -543,7 +554,7 @@ describe("createEslintRunnerModule", () => {
       });
 
       expect({ measured, asked: readPeers.mock.calls }).toEqual({
-        measured: { outcome: "failed", error: ESLINT_AND_PARSER_UNAVAILABLE },
+        measured: { outcome: "failed", error: [ESLINT_AND_PARSER_UNAVAILABLE] },
         asked: [[{ sources: [] }]],
       });
     });
@@ -633,7 +644,10 @@ describe("createEslintRunnerModule, over the projection files it is handed", () 
       bindings: [],
     });
 
-    expect(measured).toStrictEqual(REFUSED_PROJECTION_FILES);
+    expect(measured).toStrictEqual({
+      outcome: "failed",
+      error: [REFUSED_PROJECTION_FILES.error],
+    });
   });
 
   it("gives the refusal of a projection file from a projection, ahead of the toolchain's load", async () => {
@@ -668,7 +682,10 @@ describe("createEslintRunnerModule, over the projection files it is handed", () 
       bindings: [],
     });
 
-    expect(projected).toStrictEqual(REFUSED_PROJECTION_FILES);
+    expect(projected).toStrictEqual({
+      outcome: "failed",
+      error: [REFUSED_PROJECTION_FILES.error],
+    });
   });
 
   it("gives the refusal of a projection file from a run under named configuration files", async () => {
@@ -697,7 +714,10 @@ describe("createEslintRunnerModule, over the projection files it is handed", () 
       },
     });
 
-    expect(measured).toStrictEqual(REFUSED_PROJECTION_FILES);
+    expect(measured).toStrictEqual({
+      outcome: "failed",
+      error: [REFUSED_PROJECTION_FILES.error],
+    });
   });
 
   it("gives the refusal of a projection file from every version 1 projection operation", async () => {
@@ -731,9 +751,9 @@ describe("createEslintRunnerModule, over the projection files it is handed", () 
     });
 
     expect([inspected, prepared, mapped]).toStrictEqual([
-      REFUSED_PROJECTION_FILES,
-      REFUSED_PROJECTION_FILES,
-      REFUSED_PROJECTION_FILES,
+      { outcome: "failed", error: [REFUSED_PROJECTION_FILES.error] },
+      { outcome: "failed", error: [REFUSED_PROJECTION_FILES.error] },
+      { outcome: "failed", error: [REFUSED_PROJECTION_FILES.error] },
     ]);
   });
 });

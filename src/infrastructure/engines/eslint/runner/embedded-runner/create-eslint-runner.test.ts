@@ -356,11 +356,13 @@ export default [
     expect({ prepared, writes }).toEqual({
       prepared: {
         outcome: "failed",
-        error: {
-          kind: "tool-failed",
-          detail:
-            "the core install's /repo/node_modules/@hailstails/hone/package.json names no package",
-        },
+        error: [
+          {
+            kind: "tool-failed",
+            detail:
+              "the core install's /repo/node_modules/@hailstails/hone/package.json names no package",
+          },
+        ],
       },
       writes: [],
     });
@@ -399,11 +401,13 @@ describe("createVersionOneProjectionPort preparing the selected pieces", () => {
     expect({ prepared, writes }).toEqual({
       prepared: {
         outcome: "failed",
-        error: {
-          kind: "piece-invalid",
-          pieceRoot: PIECE_ROOT,
-          detail: "the rule hone/no-class-authoring is already selected from another piece",
-        },
+        error: [
+          {
+            kind: "piece-invalid",
+            pieceRoot: PIECE_ROOT,
+            detail: "the rule hone/no-class-authoring is already selected from another piece",
+          },
+        ],
       },
       writes: [],
     });
@@ -487,11 +491,13 @@ describe("createVersionOneProjectionPort preparing the selected pieces", () => {
 
     expect(prepared).toEqual({
       outcome: "failed",
-      error: {
-        kind: "piece-invalid",
-        pieceRoot: LOOPS_PIECE_ROOT,
-        detail: "the rule hone/no-class-authoring is already selected from another piece",
-      },
+      error: [
+        {
+          kind: "piece-invalid",
+          pieceRoot: LOOPS_PIECE_ROOT,
+          detail: "the rule hone/no-class-authoring is already selected from another piece",
+        },
+      ],
     });
   });
 
@@ -532,11 +538,13 @@ describe("createVersionOneProjectionPort preparing the selected pieces", () => {
     expect({ prepared, writes }).toEqual({
       prepared: {
         outcome: "failed",
-        error: {
-          kind: "piece-invalid",
-          pieceRoot: "D:\\dc\\mechanisms\\eslint\\CD-14",
-          detail: expect.stringContaining("different root"),
-        },
+        error: [
+          {
+            kind: "piece-invalid",
+            pieceRoot: "D:\\dc\\mechanisms\\eslint\\CD-14",
+            detail: expect.stringContaining("different root"),
+          },
+        ],
       },
       writes: [],
     });
@@ -611,7 +619,7 @@ describe("createVersionOneProjectionPort preparing plugin namespace ownership", 
 
       expect(prepared).toEqual({
         outcome: "failed",
-        error: { kind: "piece-invalid", pieceRoot: PIECE_ROOT, detail },
+        error: [{ kind: "piece-invalid", pieceRoot: PIECE_ROOT, detail }],
       });
     },
   );
@@ -665,7 +673,7 @@ describe("createVersionOneProjectionPort preparing plugin namespace ownership", 
 
       expect(prepared).toEqual({
         outcome: "failed",
-        error: { kind: "piece-invalid", pieceRoot: PIECE_ROOT, detail },
+        error: [{ kind: "piece-invalid", pieceRoot: PIECE_ROOT, detail }],
       });
     },
   );
@@ -731,11 +739,13 @@ describe("createVersionOneProjectionPort preparing plugin namespace ownership", 
 
     expect(prepared).toEqual({
       outcome: "failed",
-      error: {
-        kind: "piece-invalid",
-        pieceRoot: PIECE_ROOT,
-        detail: "the plugin namespace hone-core is reserved for hone's own rules",
-      },
+      error: [
+        {
+          kind: "piece-invalid",
+          pieceRoot: PIECE_ROOT,
+          detail: "the plugin namespace hone-core is reserved for hone's own rules",
+        },
+      ],
     });
   });
 
@@ -792,7 +802,7 @@ describe("createVersionOneProjectionPort preparing plugin namespace ownership", 
 
     expect(prepared).toEqual({
       outcome: "failed",
-      error: { kind: "piece-invalid", pieceRoot: PIECE_ROOT, detail },
+      error: [{ kind: "piece-invalid", pieceRoot: PIECE_ROOT, detail }],
     });
   });
 
@@ -1120,17 +1130,17 @@ export default [
     };
 
     const prepared = await projection.prepare(request);
-    const writes = write.mock.calls;
-    const removals = remove.mock.calls;
 
-    expect({ prepared, writes, removals }).toEqual({
+    expect({ prepared, writes: write.mock.calls, removals: remove.mock.calls }).toEqual({
       prepared: {
         outcome: "failed",
-        error: {
-          kind: "file-unreadable",
-          file: "packages/a/disciplines.eslint.mjs",
-          detail: "EACCES",
-        },
+        error: [
+          {
+            kind: "file-unreadable",
+            file: "packages/a/disciplines.eslint.mjs",
+            detail: "EACCES",
+          },
+        ],
       },
       writes: [],
       removals: [],

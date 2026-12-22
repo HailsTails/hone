@@ -2,7 +2,7 @@ import type { AbsolutePath } from "../../../domain/repository/absolute-path-type
 import type { RepoPath } from "../../../domain/repository/repo-path-types.ts";
 import type { Result } from "../../../domain/result.ts";
 import type { ClauseAddress } from "../../../domain/rule-set/clause-address-types.ts";
-import type { RunnerFailure } from "../../../domain/runner/runner-failure.ts";
+import type { RunnerFailures } from "../../../domain/runner/runner-failure.ts";
 import type { ProjectionWrite } from "../../../domain/runner/runner-result-types.ts";
 import type { ProjectionRequest } from "../engine/runner-module.ts";
 import type { FileRemovalPort } from "../file-system/file-removal-port.ts";
@@ -35,13 +35,13 @@ export type VersionTwoImports = {
 export type VersionOneProjectionPort = {
   readonly inspect: (
     request: ProjectionRequest,
-  ) => Promise<Result<VersionOneProjectionInspection, RunnerFailure>>;
+  ) => Promise<Result<VersionOneProjectionInspection, RunnerFailures>>;
   readonly prepare: (
     request: ProjectionRequest,
-  ) => Promise<Result<readonly ProjectionWrite[], RunnerFailure>>;
+  ) => Promise<Result<readonly ProjectionWrite[], RunnerFailures>>;
   readonly mapImportsToVersionTwo: (
     request: VersionOneProjectionFile,
-  ) => Promise<Result<VersionTwoImports, RunnerFailure>>;
+  ) => Promise<Result<VersionTwoImports, RunnerFailures>>;
 };
 
 export type VersionOneProjectionPlatform = {

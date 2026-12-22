@@ -41,3 +41,5 @@ export type RunnerFailure =
       readonly location: string;
       readonly installRoot: string;
     };
+
+export type RunnerFailures = readonly [RunnerFailure, ...RunnerFailure[]];

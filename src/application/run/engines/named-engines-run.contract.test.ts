@@ -501,7 +501,7 @@ describe("runNamedEngines", () => {
       error: {
         kind: "runner-failed",
         mechanism: ESLINT,
-        failure: { kind: "tool-failed", detail: "ESLint stopped" },
+        failures: [{ kind: "tool-failed", detail: "ESLint stopped" }],
       },
     });
 
@@ -520,7 +520,7 @@ describe("runNamedEngines", () => {
       error: {
         kind: "runner-failed",
         mechanism: ESLINT,
-        failure: { kind: "tool-failed", detail: "ESLint stopped" },
+        failures: [{ kind: "tool-failed", detail: "ESLint stopped" }],
       },
     });
   });
@@ -672,7 +672,7 @@ describe("projectNamedEngines", () => {
       error: {
         kind: "runner-failed",
         mechanism: ESLINT,
-        failure: { kind: "tool-failed", detail: "disk full" },
+        failures: [{ kind: "tool-failed", detail: "disk full" }],
       },
     });
 
@@ -691,7 +691,7 @@ describe("projectNamedEngines", () => {
       error: {
         kind: "runner-failed",
         mechanism: ESLINT,
-        failure: { kind: "tool-failed", detail: "disk full" },
+        failures: [{ kind: "tool-failed", detail: "disk full" }],
       },
     });
   });

@@ -6,7 +6,7 @@ import {
   type ProjectionWrite,
 } from "../../../../domain/runner/runner-result-types.ts";
 import { repoPathSchema } from "../../../hone-records-folder/repo-path.ts";
-import { runnerFailureSchema } from "./runner-failure-schema.ts";
+import { runnerFailureSchema, runnerFailuresSchema } from "./runner-failure-schema.ts";
 import type { DeepReadonly, Equal } from "./type-equality.ts";
 
 export const nativeExceptionKindSchema = z.enum([
@@ -55,4 +55,12 @@ export const runnerResultSchema = <Value extends z.ZodType>(request: { readonly 
   z.union([
     z.object({ outcome: z.literal("ok"), value: request.value }).readonly(),
     z.object({ outcome: z.literal("failed"), error: runnerFailureSchema }).readonly(),
+  ]);
+
+export const runnerCallResultSchema = <Value extends z.ZodType>(request: {
+  readonly value: Value;
+}) =>
+  z.union([
+    z.object({ outcome: z.literal("ok"), value: request.value }).readonly(),
+    z.object({ outcome: z.literal("failed"), error: runnerFailuresSchema }).readonly(),
   ]);

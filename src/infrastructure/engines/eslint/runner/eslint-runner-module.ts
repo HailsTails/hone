@@ -7,7 +7,11 @@ import type {
   VersionOneProjectionPort,
 } from "../../../../application/ports/upgrade/version-one-projection-port.ts";
 import type { Result } from "../../../../domain/result.ts";
-import type { RunnerFailure } from "../../../../domain/runner/runner-failure.ts";
+import {
+  mapFailureToFailures,
+  type RunnerFailure,
+  type RunnerFailures,
+} from "../../../../domain/runner/runner-failure.ts";
 import type { NativeException } from "../../../../domain/runner/runner-result-types.ts";
 import type { RunnerFileScope } from "../../protocol/checks/checks-runner-module-schema.ts";
 import type {
@@ -19,7 +23,8 @@ import {
   runOnBuilt,
   toolchainBoundNamedChecksRunner,
 } from "../../protocol/toolchain/toolchain-bound-runner.ts";
-import { gatheredPeerFailure } from "../../protocol/toolchain/toolchain-requirement.ts";
+import type { ToolchainLoad } from "../../protocol/toolchain/toolchain-load.ts";
+import { createGatheredFailures } from "../../protocol/toolchain/toolchain-requirement.ts";
 import type { EslintPlatformPorts } from "./checks-runner/checks-ports.ts";
 import {
   createRequestChecksRunner,
@@ -53,7 +58,7 @@ export type EslintRunnerModule = {
 type ChecksRunnerRequest = Parameters<typeof createRequestChecksRunner>[0];
 
 type EslintRunnerModuleRequest = {
-  readonly toolchain: Promise<Result<EslintToolchain, RunnerFailure>>;
+  readonly toolchain: ToolchainLoad<EslintToolchain>;
   readonly reusedRuleSources: ReusedRuleSourcesPort;
   readonly platform: Omit<EslintPlatformPorts, "eslint">;
   readonly projectionFiles: Result<EslintProjectionFiles, RunnerFailure>;
@@ -64,11 +69,9 @@ type LoadedRunner = {
   readonly projectionFiles: EslintProjectionFiles;
 };
 
-const loadRunner = (
-  request: EslintRunnerModuleRequest,
-): Promise<Result<LoadedRunner, RunnerFailure>> => {
+const loadRunner = (request: EslintRunnerModuleRequest): ToolchainLoad<LoadedRunner> => {
   if (request.projectionFiles.outcome === "failed") {
-    return Promise.resolve(request.projectionFiles);
+    return Promise.resolve({ outcome: "failed", error: [request.projectionFiles.error] });
   }
   const { value: projectionFiles } = request.projectionFiles;
   return request.toolchain.then((loaded) =>
@@ -98,10 +101,10 @@ const mapLoadedToRequest = (request: {
 };
 
 const mapToolchainFailureToRunFailure = async (request: {
-  readonly failure: RunnerFailure;
+  readonly failures: RunnerFailures;
   readonly run: NamedEngineRunRequest;
   readonly reusedRuleSources: ReusedRuleSourcesPort;
-}): Promise<Result<never, RunnerFailure>> => {
+}): Promise<Result<never, RunnerFailures>> => {
   const projected = createProjectedNamedChecks({
     checks: request.run.checks ?? [],
     bindings: request.run.bindings,
@@ -109,9 +112,9 @@ const mapToolchainFailureToRunFailure = async (request: {
   if (projected.outcome === "failed") {
     return {
       outcome: "failed",
-      error: gatheredPeerFailure({
+      error: createGatheredFailures({
         failures: [
-          request.failure,
+          ...request.failures,
           mapProjectionFailureToRunnerFailure({ failure: projected.error }),
         ],
       }),
@@ -122,22 +125,22 @@ const mapToolchainFailureToRunFailure = async (request: {
   });
   return {
     outcome: "failed",
-    error: gatheredPeerFailure({
-      failures: [request.failure, ...(peers.outcome === "failed" ? [peers.error] : [])],
+    error: createGatheredFailures({
+      failures: [...request.failures, ...(peers.outcome === "failed" ? peers.error : [])],
     }),
   };
 };
 
 const runOnToolchain = <Run extends NamedEngineRunRequest, Value>(request: {
-  readonly loaded: Promise<Result<LoadedRunner, RunnerFailure>>;
+  readonly loaded: ToolchainLoad<LoadedRunner>;
   readonly reusedRuleSources: ReusedRuleSourcesPort;
   readonly run: Run;
-  readonly act: (run: Run) => Promise<Result<Value, RunnerFailure>>;
-}): Promise<Result<Value, RunnerFailure>> =>
+  readonly act: (run: Run) => Promise<Result<Value, RunnerFailures>>;
+}): Promise<Result<Value, RunnerFailures>> =>
   request.loaded.then((loaded) =>
     loaded.outcome === "failed"
       ? mapToolchainFailureToRunFailure({
-          failure: loaded.error,
+          failures: loaded.error,
           run: request.run,
           reusedRuleSources: request.reusedRuleSources,
         })
@@ -145,7 +148,7 @@ const runOnToolchain = <Run extends NamedEngineRunRequest, Value>(request: {
   );
 
 const createFailedVersionOneProjectionPort = (request: {
-  readonly failure: Result<never, RunnerFailure>;
+  readonly failure: Result<never, RunnerFailures>;
 }): VersionOneProjectionPort => ({
   inspect: () => Promise.resolve(request.failure),
   prepare: () => Promise.resolve(request.failure),
@@ -156,7 +159,7 @@ const bindVersionOneProjection =
   (projectionFiles: Result<EslintProjectionFiles, RunnerFailure>) =>
   (platform: VersionOneProjectionPlatform): VersionOneProjectionPort =>
     projectionFiles.outcome === "failed"
-      ? createFailedVersionOneProjectionPort({ failure: projectionFiles })
+      ? createFailedVersionOneProjectionPort({ failure: mapFailureToFailures(projectionFiles) })
       : createVersionOneProjectionPort({
           ...platform,
           projectionFile: projectionFiles.value.versionOne,

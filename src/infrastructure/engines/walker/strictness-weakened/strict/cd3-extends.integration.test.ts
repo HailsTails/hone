@@ -4,11 +4,9 @@ import type { CheckAddressText } from "../../../../../domain/language-layer/chec
 import type { AbsolutePath } from "../../../../../domain/repository/absolute-path-types.ts";
 import { CHANGED_FILES_WITHOUT_BASE } from "../../../../../domain/repository/changed-files.ts";
 import { createRepoPath } from "../../../../../domain/repository/repo-path.ts";
-import type { Result } from "../../../../../domain/result.ts";
 import { createEdition } from "../../../../../domain/rule-set/create-edition.ts";
 import type { Edition } from "../../../../../domain/rule-set/edition-types.ts";
 import type { CheckBinding } from "../../../../../domain/runner/check-binding.ts";
-import type { RunnerFailure } from "../../../../../domain/runner/runner-failure.ts";
 import { everyOk } from "../../../../../domain/settings/every-ok.ts";
 import { createDefaultEntryKindPort } from "../../../../node/file-system/file-system-port.ts";
 import { createDefaultFileTextPort } from "../../../../node/file-system/file-text-port.ts";
@@ -16,6 +14,7 @@ import { createDefaultModuleLoaderPort } from "../../../../node/modules/module-l
 import { createDefaultPathPort } from "../../../../node/path-port.ts";
 import type { NamedChecksRunner } from "../../../protocol/checks/checks-runner-types.ts";
 import { toolchainBoundNamedChecksRunner } from "../../../protocol/toolchain/toolchain-bound-runner.ts";
+import type { ToolchainLoad } from "../../../protocol/toolchain/toolchain-load.ts";
 import { createWalkerRunner } from "../../runner/create-walker-runner.ts";
 import type { TypeScriptParsePort } from "../../runner/toolchain/typescript-parse.ts";
 import {
@@ -24,29 +23,7 @@ import {
   typeScriptPeersNamed,
 } from "../../runner/toolchain/typescript-toolchain.ts";
 
-const path = createDefaultPathPort({});
-
 const DEVELOPMENT_ROOT = `${import.meta.dirname}/../../../../../..`;
-const install = path.resolve({ path: DEVELOPMENT_ROOT });
-const repository = path.resolve({ path: `${import.meta.dirname}/cd3-extends` });
-
-const createFixtureRunner = (
-  toolchain: Promise<Result<TypeScriptParsePort, RunnerFailure>>,
-): NamedChecksRunner =>
-  toolchainBoundNamedChecksRunner({
-    fileScope: "tracked",
-    projectedKinds: [],
-    toolchain,
-    runnerOf: (parse) =>
-      createWalkerRunner({
-        fileText: createDefaultFileTextPort({}),
-        modules: createDefaultModuleLoaderPort({}),
-        path,
-        parse,
-        entryKind: createDefaultEntryKindPort({}),
-      }),
-  });
-
 const INHERITS = "packages/inherits/tsconfig.json";
 const BROKEN = "packages/broken/tsconfig.json";
 const LAYERED = "packages/layered/tsconfig.json";
@@ -58,34 +35,6 @@ const OVERRIDE: CheckAddressText = "strictness-weakened#no-implicit-override";
 const FALLTHROUGH: CheckAddressText = "strictness-weakened#no-fallthrough-cases-in-switch";
 const PROPERTY: CheckAddressText = "strictness-weakened#no-property-access-from-index-signature";
 const CATCH: CheckAddressText = "strictness-weakened#use-unknown-in-catch-variables";
-
-const createCheckBinding = (request: {
-  readonly address: CheckAddressText;
-  readonly installRoot: AbsolutePath;
-  readonly edition: Edition;
-}): CheckBinding => ({
-  address: request.address,
-  ruleSet: "hone",
-  engine: "walker",
-  anchor: { kind: "file" },
-  pieceRoot: `${request.installRoot}/src/infrastructure/engines/walker/strictness-weakened/strict`,
-  checkSettings: {},
-  edition: request.edition,
-  settings: { module: "compiler-overrides.ts" },
-});
-
-const createCheckBindings = (request: {
-  readonly installRoot: AbsolutePath;
-  readonly edition: Edition;
-}): readonly CheckBinding[] => [
-  createCheckBinding({ address: STRICT, ...request }),
-  createCheckBinding({ address: UNCHECKED, ...request }),
-  createCheckBinding({ address: EXACT, ...request }),
-  createCheckBinding({ address: OVERRIDE, ...request }),
-  createCheckBinding({ address: FALLTHROUGH, ...request }),
-  createCheckBinding({ address: PROPERTY, ...request }),
-  createCheckBinding({ address: CATCH, ...request }),
-];
 
 const AT_FILE = { line: 1, column: 0 } as const;
 
@@ -136,34 +85,82 @@ const SHARED_HITS = [
   },
 ] as const;
 
-const EVERY_CLAUSE_ON_EVERY_TSCONFIG = [
-  { check: STRICT, file: INHERITS },
-  { check: UNCHECKED, file: INHERITS },
-  { check: EXACT, file: INHERITS },
-  { check: OVERRIDE, file: INHERITS },
-  { check: FALLTHROUGH, file: INHERITS },
-  { check: PROPERTY, file: INHERITS },
-  { check: CATCH, file: INHERITS },
-  { check: STRICT, file: BROKEN },
-  { check: UNCHECKED, file: BROKEN },
-  { check: EXACT, file: BROKEN },
-  { check: OVERRIDE, file: BROKEN },
-  { check: FALLTHROUGH, file: BROKEN },
-  { check: PROPERTY, file: BROKEN },
-  { check: CATCH, file: BROKEN },
-  { check: STRICT, file: LAYERED },
-  { check: UNCHECKED, file: LAYERED },
-  { check: EXACT, file: LAYERED },
-  { check: OVERRIDE, file: LAYERED },
-  { check: FALLTHROUGH, file: LAYERED },
-  { check: PROPERTY, file: LAYERED },
-  { check: CATCH, file: LAYERED },
-] as const;
-
 const SINGLE_BASE_ONLY =
   "unknown: TS5024 Compiler option 'extends' requires a value of type string.";
 
 describe("CD-3 edition 2 over a real extends chain on disk, through the shipped audit runner (CD-47: the fixture repository is the assertion's subject; nothing is spawned or written)", () => {
+  const path = createDefaultPathPort({});
+
+  const install = path.resolve({ path: DEVELOPMENT_ROOT });
+  const repository = path.resolve({ path: `${import.meta.dirname}/cd3-extends` });
+
+  const createFixtureRunner = (toolchain: ToolchainLoad<TypeScriptParsePort>): NamedChecksRunner =>
+    toolchainBoundNamedChecksRunner({
+      fileScope: "tracked",
+      projectedKinds: [],
+      toolchain,
+      runnerOf: (parse) =>
+        createWalkerRunner({
+          fileText: createDefaultFileTextPort({}),
+          modules: createDefaultModuleLoaderPort({}),
+          path,
+          parse,
+          entryKind: createDefaultEntryKindPort({}),
+        }),
+    });
+
+  const createCheckBinding = (request: {
+    readonly address: CheckAddressText;
+    readonly installRoot: AbsolutePath;
+    readonly edition: Edition;
+  }): CheckBinding => ({
+    address: request.address,
+    ruleSet: "hone",
+    engine: "walker",
+    anchor: { kind: "file" },
+    pieceRoot: `${request.installRoot}/src/infrastructure/engines/walker/strictness-weakened/strict`,
+    checkSettings: {},
+    edition: request.edition,
+    settings: { module: "compiler-overrides.ts" },
+  });
+
+  const createCheckBindings = (request: {
+    readonly installRoot: AbsolutePath;
+    readonly edition: Edition;
+  }): readonly CheckBinding[] => [
+    createCheckBinding({ address: STRICT, ...request }),
+    createCheckBinding({ address: UNCHECKED, ...request }),
+    createCheckBinding({ address: EXACT, ...request }),
+    createCheckBinding({ address: OVERRIDE, ...request }),
+    createCheckBinding({ address: FALLTHROUGH, ...request }),
+    createCheckBinding({ address: PROPERTY, ...request }),
+    createCheckBinding({ address: CATCH, ...request }),
+  ];
+
+  const EVERY_CLAUSE_ON_EVERY_TSCONFIG = [
+    { check: STRICT, file: INHERITS },
+    { check: UNCHECKED, file: INHERITS },
+    { check: EXACT, file: INHERITS },
+    { check: OVERRIDE, file: INHERITS },
+    { check: FALLTHROUGH, file: INHERITS },
+    { check: PROPERTY, file: INHERITS },
+    { check: CATCH, file: INHERITS },
+    { check: STRICT, file: BROKEN },
+    { check: UNCHECKED, file: BROKEN },
+    { check: EXACT, file: BROKEN },
+    { check: OVERRIDE, file: BROKEN },
+    { check: FALLTHROUGH, file: BROKEN },
+    { check: PROPERTY, file: BROKEN },
+    { check: CATCH, file: BROKEN },
+    { check: STRICT, file: LAYERED },
+    { check: UNCHECKED, file: LAYERED },
+    { check: EXACT, file: LAYERED },
+    { check: OVERRIDE, file: LAYERED },
+    { check: FALLTHROUGH, file: LAYERED },
+    { check: PROPERTY, file: LAYERED },
+    { check: CATCH, file: LAYERED },
+  ] as const;
+
   it.each([
     {
       line: "typescript",

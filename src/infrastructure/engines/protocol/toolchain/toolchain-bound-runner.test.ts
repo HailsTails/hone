@@ -9,29 +9,31 @@ import { TOOL_RULE_SET } from "../../../../domain/rule-set/clause-address.ts";
 import { createEdition } from "../../../../domain/rule-set/create-edition.ts";
 import type { CheckBinding } from "../../../../domain/runner/check-binding.ts";
 import type { ProjectedFile } from "../../../../domain/runner/checks-run-report.ts";
-import type { RunnerFailure } from "../../../../domain/runner/runner-failure.ts";
+import type { RunnerFailures } from "../../../../domain/runner/runner-failure.ts";
 import { everyOk } from "../../../../domain/settings/every-ok.ts";
 import type { NamedChecksRunReport, NamedChecksRunner } from "../checks/checks-runner-types.ts";
 import { toolchainBoundNamedChecksRunner } from "./toolchain-bound-runner.ts";
 
-const LOADED: Result<string, RunnerFailure> = {
+const LOADED: Result<string, RunnerFailures> = {
   outcome: "ok",
   value: "loaded-toolchain",
 };
 
-const UNAVAILABLE: Result<string, RunnerFailure> = {
+const UNAVAILABLE: Result<string, RunnerFailures> = {
   outcome: "failed",
-  error: {
-    kind: "toolchain-unavailable",
-    peers: [
-      {
-        packageName: "eslint",
-        peer: "optional",
-        supported: "^9.39.5 || ^10.15.0",
-        found: { state: "not-installed" },
-      },
-    ],
-  },
+  error: [
+    {
+      kind: "toolchain-unavailable",
+      peers: [
+        {
+          packageName: "eslint",
+          peer: "optional",
+          supported: "^9.39.5 || ^10.15.0",
+          found: { state: "not-installed" },
+        },
+      ],
+    },
+  ],
 };
 
 const REPO = "/repo";

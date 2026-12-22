@@ -110,7 +110,35 @@ describe("upgradeFailureOutcomeOf", () => {
       outcome: {
         code: 1,
         text: expect.stringMatching(
-          /^upgrade refused:\n[^\n]*\bload failure: unknown-check names#names\b[^\n]*\n[^\n]+\n$/u,
+          /^upgrade refused:\n[^\n]+\nload failure: unknown-check names#names\n[^\n]+\n$/u,
+        ),
+      },
+    },
+    {
+      name: "this version's projection fails twice",
+      failure: {
+        kind: "plan-refused",
+        refusal: {
+          kind: "projection-failed",
+          failure: {
+            context: "engines",
+            failure: {
+              kind: "engine-failed",
+              engine: "eslint",
+              failures: [
+                { kind: "tool-failed", detail: "the parser crashed" },
+                { kind: "plugin-conflict", detail: "two plugins named acme" },
+              ],
+            },
+          },
+        },
+        unrestored: [],
+        removedByVersionOne: [],
+      },
+      outcome: {
+        code: 1,
+        text: expect.stringMatching(
+          /^upgrade refused:\n[^\n]+\nload failure: engine-failed eslint tool-failed the parser crashed\nload failure: engine-failed eslint plugin-conflict two plugins named acme\n[^\n]+\n$/u,
         ),
       },
     },
@@ -963,7 +991,7 @@ describe("upgradeFailureOutcomeOf", () => {
     expect(upgradeFailureOutcome).toEqual({
       code: 1,
       text: expect.stringMatching(
-        /^upgrade refused:\n[^\n]*\bacme\/mechanisms\/audit\/ACME-2\b[^\n]*\brunner-invalid walker no readSites\b[^\n]*\n[^\n]+\n$/u,
+        /^upgrade refused:\n[^\n]*\bacme\/mechanisms\/audit\/ACME-2\b[^\n]*\nload failure: runner-invalid walker no readSites\n[^\n]+\n$/u,
       ),
     });
   });
@@ -1042,7 +1070,7 @@ describe("upgradeFailureOutcomeOf", () => {
     expect(upgradeFailureOutcome).toEqual({
       code: 1,
       text: expect.stringMatching(
-        /^upgrade refused:\n[^\n]*\bprune-debt\b[^\n]*\bload failure: projection-stale eslint out-of-date\b[^\n]*\bhone\.eslint\.mjs\b[^\n]*\bhone project --repo \/repo\b[^\n]*\n[^\n]+\n[^\n]*\/repo\/hone\.config\.json\b[^\n]*\bEPERM\b[^\n]*\n$/u,
+        /^upgrade refused:\n[^\n]*\bprune-debt\b[^\n]*\nload failure: projection-stale eslint out-of-date\b[^\n]*\bhone\.eslint\.mjs\b[^\n]*\bhone project --repo \/repo\b[^\n]*\n[^\n]+\n[^\n]*\/repo\/hone\.config\.json\b[^\n]*\bEPERM\b[^\n]*\n$/u,
       ),
     });
   });
@@ -1253,7 +1281,7 @@ describe("upgradeFailureOutcomeOf", () => {
     expect(upgradeFailureOutcome).toEqual({
       code: 1,
       text: expect.stringMatching(
-        /^upgrade refused:\n[^\n]*\brule-set-invalid \/repo\/acme\/rules\/typescript\/symptoms\/direct-console\.md symptoms names gone, which the catalogue does not hold\b[^\n]*\n[^\n]+\n[^\n]*\/repo\/acme\/rules\/typescript\/symptoms\/direct-console\.md\b[^\n]*\bEBUSY\b[^\n]*\n$/u,
+        /^upgrade refused:\n[^\n]+\nload failure: rule-set-invalid \/repo\/acme\/rules\/typescript\/symptoms\/direct-console\.md symptoms names gone, which the catalogue does not hold\n[^\n]+\n[^\n]*\/repo\/acme\/rules\/typescript\/symptoms\/direct-console\.md\b[^\n]*\bEBUSY\b[^\n]*\n$/u,
       ),
     });
   });
@@ -1544,7 +1572,7 @@ describe("upgradeFailureOutcomeOf", () => {
     expect(upgradeFailureOutcome).toEqual({
       code: 1,
       text: expect.stringMatching(
-        /^upgrade refused:\n[^\n]*\bunknown-clause CD-1#types\b[^\n]*\n[^\n]+\n$/u,
+        /^upgrade refused:\n[^\n]+\nload failure: unknown-clause CD-1#types\n[^\n]+\n$/u,
       ),
     });
   });

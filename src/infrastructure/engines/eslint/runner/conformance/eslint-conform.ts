@@ -11,7 +11,11 @@ import type { CheckScope } from "../../../../../domain/rule-set/authored-rule-se
 import type { SourceCase } from "../../../../../domain/rule-set/rule-set-types.ts";
 import { TOOL_IDENTITY } from "../../../../../domain/rule-set/tool-identity.ts";
 import type { CheckBinding } from "../../../../../domain/runner/check-binding.ts";
-import type { RunnerFailure } from "../../../../../domain/runner/runner-failure.ts";
+import {
+  mapFailureToFailures,
+  type RunnerFailure,
+  type RunnerFailures,
+} from "../../../../../domain/runner/runner-failure.ts";
 import type { RunnerClause } from "../../../../../domain/runner/runner-module-types.ts";
 import type { CaseVerdict } from "../../../../../domain/runner/runner-result-types.ts";
 import { DEFAULT_TEST_FILES } from "../../../../../domain/settings/test-files.ts";
@@ -152,18 +156,24 @@ export const conformedNamedCases = async (request: {
   readonly path: PathPort;
   readonly eslint: Pick<EslintPort, "lintSourceCases" | "reusedRuleSources">;
   readonly modules: ModuleLoaderPort;
-}): Promise<Outcome<readonly CaseVerdict[]>> => {
+}): Promise<Result<readonly CaseVerdict[], RunnerFailures>> => {
   const { binding } = request;
   if (binding.engine !== "eslint") {
-    return pieceInvalid({ pieceRoot: binding.pieceRoot, detail: "Expected an ESLint check" });
+    return mapFailureToFailures(
+      pieceInvalid({ pieceRoot: binding.pieceRoot, detail: "Expected an ESLint check" }),
+    );
   }
   const settings = eslintPieceSettingsSchema.safeParse(binding.settings);
   if (!settings.success) {
-    return pieceInvalid({ pieceRoot: binding.pieceRoot, detail: z.prettifyError(settings.error) });
+    return mapFailureToFailures(
+      pieceInvalid({ pieceRoot: binding.pieceRoot, detail: z.prettifyError(settings.error) }),
+    );
   }
   const cwd = absolutePathSchema.safeParse(binding.pieceRoot);
   if (!cwd.success) {
-    return pieceInvalid({ pieceRoot: binding.pieceRoot, detail: z.prettifyError(cwd.error) });
+    return mapFailureToFailures(
+      pieceInvalid({ pieceRoot: binding.pieceRoot, detail: z.prettifyError(cwd.error) }),
+    );
   }
   const reusedRules = await request.eslint.reusedRuleSources.read({
     sources: settings.data.reuses === undefined ? [] : [settings.data.reuses],
@@ -176,16 +186,20 @@ export const conformedNamedCases = async (request: {
     pieceRoot: binding.pieceRoot,
   });
   if (plugin.outcome === "failed") {
-    return pieceInvalid({
-      pieceRoot: binding.pieceRoot,
-      detail: mapPiecePluginFailureToText({ failure: plugin.error }),
-    });
+    return mapFailureToFailures(
+      pieceInvalid({
+        pieceRoot: binding.pieceRoot,
+        detail: mapPiecePluginFailureToText({ failure: plugin.error }),
+      }),
+    );
   }
   if (!Object.hasOwn(plugin.value.rules, settings.data.rule)) {
-    return pieceInvalid({
-      pieceRoot: binding.pieceRoot,
-      detail: `the plugin has no rule named ${settings.data.rule}`,
-    });
+    return mapFailureToFailures(
+      pieceInvalid({
+        pieceRoot: binding.pieceRoot,
+        detail: `the plugin has no rule named ${settings.data.rule}`,
+      }),
+    );
   }
   return lintedSourceCases({
     selected: { outcome: "ok", value: { plugin: plugin.value, settings: settings.data } },
@@ -198,5 +212,5 @@ export const conformedNamedCases = async (request: {
     cases: request.cases,
     scope: binding.scope,
     eslint: request.eslint,
-  });
+  }).then(mapFailureToFailures);
 };

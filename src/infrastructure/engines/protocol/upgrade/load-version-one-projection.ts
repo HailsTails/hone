@@ -10,7 +10,8 @@ import type {
 import type { Result } from "../../../../domain/result.ts";
 import {
   rejectedCall,
-  type RunnerFailure,
+  mapFailureToFailures,
+  type RunnerFailures,
   runnerInvalidOutput,
 } from "../../../../domain/runner/runner-failure.ts";
 import { clauseAddressObjectSchema } from "../../../discipline-exceptions-folder/clause-address.ts";
@@ -18,7 +19,7 @@ import { repoPathSchema } from "../../../hone-records-folder/repo-path.ts";
 import { runnerCallSchema } from "../runner-module/runner-module-schema.ts";
 import {
   projectionWriteSchema,
-  runnerResultSchema,
+  runnerCallResultSchema,
 } from "../runner-module/runner-result-schema.ts";
 
 const projectionMethodsSchema = z.object({
@@ -36,7 +37,7 @@ const projectionModuleSchema = z.object({
 
 const inspectionResult = z.discriminatedUnion(
   "outcome",
-  runnerResultSchema({
+  runnerCallResultSchema({
     value: z.object({
       files: z.array(repoPathSchema).readonly(),
       clauseRuleIds: z
@@ -46,11 +47,13 @@ const inspectionResult = z.discriminatedUnion(
   }).options,
 );
 
-const preparationResult = runnerResultSchema({ value: z.array(projectionWriteSchema).readonly() });
+const preparationResult = runnerCallResultSchema({
+  value: z.array(projectionWriteSchema).readonly(),
+});
 
 const mappedImportsResult = z.discriminatedUnion(
   "outcome",
-  runnerResultSchema({
+  runnerCallResultSchema({
     value: z.object({ text: z.string(), droppedNamespaces: z.array(z.string()).readonly() }),
   }).options,
 );
@@ -62,7 +65,7 @@ type RunnerModulePorts = { readonly runnerModuleOf: RunnerModuleOf };
 const loadProjectionMethods = async (request: {
   readonly ports: RunnerModulePorts;
   readonly options: Parameters<VersionOneProjectionPortOf>[0];
-}): Promise<Result<Methods, RunnerFailure>> => {
+}): Promise<Result<Methods, RunnerFailures>> => {
   const { modules, installRoot, moduleExtension, path, fileText, fileRemoval } = request.options;
   const loaded = await request.ports.runnerModuleOf({
     modules,
@@ -72,22 +75,24 @@ const loadProjectionMethods = async (request: {
     mechanism: "eslint",
   });
   if (loaded.outcome === "failed") {
-    return loaded.error.kind === "module-unloadable"
-      ? runnerInvalidOutput({ detail: loaded.error.detail })
+    return "kind" in loaded.error
+      ? mapFailureToFailures(runnerInvalidOutput({ detail: loaded.error.detail }))
       : { outcome: "failed", error: loaded.error };
   }
   const parsed = projectionModuleSchema.safeParse(loaded.value);
-  if (!parsed.success) return runnerInvalidOutput({ detail: z.prettifyError(parsed.error) });
+  if (!parsed.success) {
+    return mapFailureToFailures(runnerInvalidOutput({ detail: z.prettifyError(parsed.error) }));
+  }
   const platform: VersionOneProjectionPlatform = { path, fileText, fileRemoval, moduleExtension };
   return { outcome: "ok", value: parsed.data.versionOneProjectionOver(platform) };
 };
 
 const projectionCall = async <Value>(request: {
-  readonly methods: () => Promise<Result<Methods, RunnerFailure>>;
+  readonly methods: () => Promise<Result<Methods, RunnerFailures>>;
   readonly method: keyof Methods;
   readonly input: ProjectionRequest | VersionOneProjectionFile;
-  readonly output: z.ZodType<Result<Value, RunnerFailure>>;
-}): Promise<Result<Value, RunnerFailure>> => {
+  readonly output: z.ZodType<Result<Value, RunnerFailures>>;
+}): Promise<Result<Value, RunnerFailures>> => {
   try {
     const loaded = await request.methods();
     if (loaded.outcome === "failed") return loaded;
@@ -95,16 +100,16 @@ const projectionCall = async <Value>(request: {
     const parsed = request.output.safeParse(returned);
     return parsed.success
       ? parsed.data
-      : runnerInvalidOutput({ detail: z.prettifyError(parsed.error) });
+      : mapFailureToFailures(runnerInvalidOutput({ detail: z.prettifyError(parsed.error) }));
   } catch (thrown) {
-    return rejectedCall({ thrown });
+    return mapFailureToFailures(rejectedCall({ thrown }));
   }
 };
 
 export const versionOneProjectionPortOver =
   (ports: RunnerModulePorts): VersionOneProjectionPortOf =>
   (options) => {
-    let loaded: Promise<Result<Methods, RunnerFailure>> | undefined;
+    let loaded: Promise<Result<Methods, RunnerFailures>> | undefined;
     const methods = () => (loaded ??= loadProjectionMethods({ ports, options }));
     return {
       inspect: (input) =>

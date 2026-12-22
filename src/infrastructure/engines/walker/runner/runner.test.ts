@@ -43,9 +43,15 @@ describe("runner", () => {
   it("is a named runner module core accepts", () => {
     const parsed = namedChecksRunnerModuleSchema.safeParse(namedChecksRunner);
 
-    expect(parsed).toMatchObject({
+    expect(parsed).toEqual({
       success: true,
-      data: { projectedKinds: ["inline-disable"] },
+      data: {
+        projectedKinds: ["inline-disable"],
+        fileScope: "tracked",
+        run: expect.any(Function),
+        conform: expect.any(Function),
+        project: expect.any(Function),
+      },
     });
   });
 
@@ -78,11 +84,13 @@ describe("runner", () => {
 
     expect(conformed).toEqual({
       outcome: "failed",
-      error: {
-        kind: "piece-invalid",
-        pieceRoot: "/install/mechanisms/audit/XX-1",
-        detail: expect.any(String),
-      },
+      error: [
+        {
+          kind: "piece-invalid",
+          pieceRoot: "/install/mechanisms/audit/XX-1",
+          detail: expect.any(String),
+        },
+      ],
     });
   });
 });

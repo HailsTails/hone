@@ -18,7 +18,7 @@ describe("mapEngineFailureToFields", () => {
       failure: {
         kind: "engine-failed",
         engine: "eslint",
-        failure: { kind: "tool-failed", detail: "ESLint exited 2" },
+        failures: [{ kind: "tool-failed", detail: "ESLint exited 2" }],
       },
       fields: ["engine-failed", "eslint", "tool-failed", "ESLint exited 2"],
     },
@@ -34,7 +34,7 @@ describe("mapEngineFailureToFields", () => {
     const failure: EngineFailure = {
       kind: "engine-failed",
       engine: "walker",
-      failure: { kind: "file-unparseable", file: file.value, detail: "line 1\nline 2" },
+      failures: [{ kind: "file-unparseable", file: file.value, detail: "line 1\nline 2" }],
     };
 
     const worded = mapEngineFailureToFields({ failure });

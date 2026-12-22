@@ -91,7 +91,7 @@ const LOAD_FAILURE_FIELDS: LoadFailureFields = {
   "runner-invalid": ({ failure }) => [failure.mechanism, failure.detail],
   "runner-failed": ({ failure }) => [
     failure.mechanism,
-    ...mapRunnerFailureToFields({ failure: failure.failure }),
+    ...failure.failures.flatMap((each) => mapRunnerFailureToFields({ failure: each })),
   ],
 };
 
@@ -102,15 +102,36 @@ const mapLoadFailureToFields = <Kind extends LoadFailureKind>(request: {
   return mapFailureToFields(request);
 };
 
-export const loadFailureDetail = (request: {
-  readonly failure: LoadFailure | SymptomUnheld;
-}): string => {
-  const { failure } = request;
-  if (failure.kind === "symptom-unheld") return symptomUnheldText({ failure });
-  return [failure.kind, ...mapLoadFailureToFields({ failure })]
-    .map((text) => escapedLineBreaks({ text }))
-    .join(" ");
+type LoadFailures = readonly [LoadFailure, ...LoadFailure[]];
+
+const mapLoadFailureToEachFailure = (failure: LoadFailure): LoadFailures => {
+  if (failure.kind !== "runner-failed") return [failure];
+  const [first, ...rest] = failure.failures;
+  return [
+    { ...failure, failures: [first] },
+    ...rest.map((each): LoadFailure => ({ ...failure, failures: [each] })),
+  ];
 };
 
+const mapEachFailureToDetail = (failure: LoadFailure): string =>
+  [failure.kind, ...mapLoadFailureToFields({ failure })]
+    .map((text) => escapedLineBreaks({ text }))
+    .join(" ");
+
+export const mapLoadFailureToDetails = (request: {
+  readonly failure: LoadFailure | SymptomUnheld;
+}): readonly [string, ...string[]] => {
+  const { failure } = request;
+  if (failure.kind === "symptom-unheld") return [symptomUnheldText({ failure })];
+  const [first, ...rest] = mapLoadFailureToEachFailure(failure);
+  return [mapEachFailureToDetail(first), ...rest.map(mapEachFailureToDetail)];
+};
+
+export const loadFailureDetail = (request: {
+  readonly failure: LoadFailure | SymptomUnheld;
+}): string => mapLoadFailureToDetails(request).join(" ");
+
 export const loadFailureText = (request: { readonly failure: LoadFailure }): string =>
-  `load failure: ${loadFailureDetail(request)}\n`;
+  mapLoadFailureToDetails(request)
+    .map((detail) => `load failure: ${detail}\n`)
+    .join("");

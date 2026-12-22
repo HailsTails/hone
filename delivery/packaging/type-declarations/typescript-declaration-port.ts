@@ -1,5 +1,5 @@
 import type { Result } from "../../../src/domain/result.ts";
-import type { RunnerFailure } from "../../../src/domain/runner/runner-failure.ts";
+import type { RunnerFailures } from "../../../src/domain/runner/runner-failure.ts";
 import type {
   CompilerOptions,
   CustomTransformers,
@@ -27,7 +27,7 @@ import type {
 type DeclarationTransformerFactory = NonNullable<CustomTransformers["afterDeclarations"]>[number];
 type ParsePortLoader = (request: {
   readonly installRoot: string;
-}) => Promise<Result<TypeScriptParsePort, RunnerFailure>>;
+}) => Promise<Result<TypeScriptParsePort, RunnerFailures>>;
 
 type Emitted = Result<DeclarationEmit, DeclarationFailure>;
 
@@ -619,7 +619,9 @@ export const createTypeScriptDeclarationPort = (options: {
   emit: async (request) => {
     const parsePort = await options.load({ installRoot: request.sourceRoot });
     return parsePort.outcome === "failed"
-      ? declarationsFailed({ detail: `load typescript: ${parsePort.error.kind}` })
+      ? declarationsFailed({
+          detail: `load typescript: ${parsePort.error.map(({ kind }) => kind).join(", ")}`,
+        })
       : emittedBy({
           syntaxApi: parsePort.value.syntaxApi,
           sourceRoot: request.sourceRoot,

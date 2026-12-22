@@ -60,7 +60,7 @@ export const readRepositoryImports = async (request: {
     peers: defaultTypeScriptPeers({ installRoot: request.repoRoot, installForm: "source" }),
   });
   return parse.outcome === "failed"
-    ? { outcome: "failed", error: parse.error.kind }
+    ? { outcome: "failed", error: parse.error.map(({ kind }) => kind).join(", ") }
     : readSourceImports({
         repoRoot: request.repoRoot,
         directory: createDefaultDirectoryPort({}),

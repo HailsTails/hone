@@ -1,6 +1,11 @@
 import { describe, expect, it } from "vitest";
 
-import { createToolFailure, rejectedCall, runnerInvalidOutput } from "./runner-failure.ts";
+import {
+  createToolFailure,
+  mapFailureToFailures,
+  rejectedCall,
+  runnerInvalidOutput,
+} from "./runner-failure.ts";
 
 describe("runnerInvalidOutput", () => {
   it("is a failed runner-invalid-output carrying the detail it is given", () => {
@@ -46,5 +51,29 @@ describe("rejectedCall", () => {
       outcome: "failed",
       error: { kind: "runner-invalid-output", detail: "the runner call threw or rejected: 7" },
     });
+  });
+});
+
+describe("mapFailureToFailures", () => {
+  it("gives a failure as a list of that one failure", () => {
+    const failed = {
+      outcome: "failed",
+      error: { kind: "tool-failed", detail: "crashed" },
+    } as const;
+
+    const mapped = mapFailureToFailures(failed);
+
+    expect(mapped).toEqual({
+      outcome: "failed",
+      error: [{ kind: "tool-failed", detail: "crashed" }],
+    });
+  });
+
+  it("gives a value through unchanged", () => {
+    const read = { outcome: "ok", value: "read" } as const;
+
+    const mapped = mapFailureToFailures(read);
+
+    expect(mapped).toEqual({ outcome: "ok", value: "read" });
   });
 });

@@ -12,7 +12,10 @@ import type { Result } from "../../../../domain/result.ts";
 import type { SourceCase } from "../../../../domain/rule-set/rule-set-types.ts";
 import type { CheckBinding } from "../../../../domain/runner/check-binding.ts";
 import type { CheckHit, CheckMeasurement } from "../../../../domain/runner/check-observations.ts";
-import type { RunnerFailure } from "../../../../domain/runner/runner-failure.ts";
+import {
+  mapFailureToFailures,
+  type RunnerFailure,
+} from "../../../../domain/runner/runner-failure.ts";
 import type { CaseVerdict } from "../../../../domain/runner/runner-result-types.ts";
 import { DEFAULT_CONVENTIONS } from "../../../../domain/settings/conventions.ts";
 import { DEFAULT_TEST_FILES } from "../../../../domain/settings/test-files.ts";
@@ -371,7 +374,7 @@ const conformCases = (request: {
 export const createWalkerRunner = (ports: WalkerPorts): NamedChecksRunner => ({
   run: async (request) => {
     const walked = await runOverRepository({ ports, run: request });
-    if (walked.outcome === "failed") return walked;
+    if (walked.outcome === "failed") return mapFailureToFailures(walked);
     return {
       outcome: "ok",
       value: {
@@ -384,6 +387,9 @@ export const createWalkerRunner = (ports: WalkerPorts): NamedChecksRunner => ({
       },
     };
   },
-  conform: (request) => conformCases({ ports, binding: request.binding, cases: request.cases }),
+  conform: (request) =>
+    conformCases({ ports, binding: request.binding, cases: request.cases }).then(
+      mapFailureToFailures,
+    ),
   project: () => Promise.resolve({ outcome: "ok", value: [] }),
 });

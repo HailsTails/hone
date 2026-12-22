@@ -1,6 +1,6 @@
 import type { NamedEngineRunRequest } from "../../../../application/ports/engine/engine-run.ts";
 import type { Result } from "../../../../domain/result.ts";
-import type { RunnerFailure } from "../../../../domain/runner/runner-failure.ts";
+import type { RunnerFailures } from "../../../../domain/runner/runner-failure.ts";
 import type { NativeException } from "../../../../domain/runner/runner-result-types.ts";
 import type { RunnerFileScope } from "../checks/checks-runner-module-schema.ts";
 import type { NamedChecksRunner } from "../checks/checks-runner-types.ts";
@@ -16,8 +16,8 @@ export const buildOnceOnToolchain = <Toolchain, Runner>(request: {
 
 export const runOnBuilt = <Runner, Value>(request: {
   readonly runner: ToolchainLoad<Runner>;
-  readonly act: (runner: Runner) => Promise<Result<Value, RunnerFailure>>;
-}): Promise<Result<Value, RunnerFailure>> =>
+  readonly act: (runner: Runner) => Promise<Result<Value, RunnerFailures>>;
+}): Promise<Result<Value, RunnerFailures>> =>
   request.runner.then((built) => (built.outcome === "failed" ? built : request.act(built.value)));
 
 export const toolchainBoundNamedChecksRunner = <

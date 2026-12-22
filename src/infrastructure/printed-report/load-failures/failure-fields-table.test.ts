@@ -6,7 +6,7 @@ import { type FailureFieldsTable, mapFailureToFields } from "./failure-fields-ta
 const ENGINE_FIELDS: FailureFieldsTable<EngineFailure, { readonly lead: string }> = {
   "engine-missing": ({ failure, lead }) => [lead, failure.kind, failure.engine],
   "engine-invalid": ({ failure, lead }) => [lead, failure.kind, failure.detail],
-  "engine-failed": ({ failure, lead }) => [lead, failure.kind, failure.failure.kind],
+  "engine-failed": ({ failure, lead }) => [lead, failure.kind, failure.failures[0].kind],
 };
 
 describe("mapFailureToFields", () => {

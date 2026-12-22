@@ -84,7 +84,10 @@ const readFlaggedForms = async (
     readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
   });
   return report.outcome === "failed"
-    ? { outcome: "failed", error: `the walker run failed: ${report.error.kind}` }
+    ? {
+        outcome: "failed",
+        error: `the walker run failed: ${report.error.map(({ kind }) => kind).join(", ")}`,
+      }
     : {
         outcome: "ok",
         value: report.value.hits.flatMap(({ remedy }) =>

@@ -179,7 +179,7 @@ export const runCheckConformance = async (
         error: {
           kind: "runner-refused",
           detail: request.loadFailureDetail({
-            failure: { kind: "runner-failed", mechanism, failure: conformed.error },
+            failure: { kind: "runner-failed", mechanism, failures: conformed.error },
           }),
         },
       };

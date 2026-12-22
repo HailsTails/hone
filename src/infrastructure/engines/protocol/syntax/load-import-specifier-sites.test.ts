@@ -90,11 +90,13 @@ describe("createImportSpecifierSitesLoader", () => {
       error: {
         kind: "runner-failed",
         mechanism: "oxlint",
-        failure: {
-          kind: "runner-invalid-output",
-          detail:
-            "✖ Invalid input: expected number, received undefined\n  → at [0].start\n✖ Invalid input: expected number, received undefined\n  → at [0].end\n✖ Too small: expected number to be >0\n  → at [0].line",
-        },
+        failures: [
+          {
+            kind: "runner-invalid-output",
+            detail:
+              "✖ Invalid input: expected number, received undefined\n  → at [0].start\n✖ Invalid input: expected number, received undefined\n  → at [0].end\n✖ Too small: expected number to be >0\n  → at [0].line",
+          },
+        ],
       },
     });
   });
@@ -106,7 +108,9 @@ describe("createImportSpecifierSitesLoader", () => {
     const runnerModuleOf = vi.fn<RunnerModuleOf>().mockResolvedValue({
       outcome: "ok",
       value: {
-        loadImportSpecifierSites: vi.fn().mockResolvedValue({ outcome: "failed", error: failure }),
+        loadImportSpecifierSites: vi
+          .fn()
+          .mockResolvedValue({ outcome: "failed", error: [failure] }),
       },
     });
     const loadSites = createImportSpecifierSitesLoader({
@@ -124,7 +128,7 @@ describe("createImportSpecifierSitesLoader", () => {
 
     expect(loaded).toStrictEqual({
       outcome: "failed",
-      error: { kind: "runner-failed", mechanism: "walker", failure },
+      error: { kind: "runner-failed", mechanism: "walker", failures: [failure] },
     });
   });
 
@@ -153,7 +157,7 @@ describe("createImportSpecifierSitesLoader", () => {
       error: {
         kind: "runner-failed",
         mechanism: "walker",
-        failure: { kind: "runner-invalid-output", detail: "✖ Invalid input" },
+        failures: [{ kind: "runner-invalid-output", detail: "✖ Invalid input" }],
       },
     });
   });
@@ -245,10 +249,12 @@ describe("createImportSpecifierSitesLoader", () => {
       error: {
         kind: "runner-failed",
         mechanism: "walker",
-        failure: {
-          kind: "runner-invalid-output",
-          detail: "the runner call threw or rejected: gone",
-        },
+        failures: [
+          {
+            kind: "runner-invalid-output",
+            detail: "the runner call threw or rejected: gone",
+          },
+        ],
       },
     });
   });

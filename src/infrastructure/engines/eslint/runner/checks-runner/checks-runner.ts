@@ -27,7 +27,11 @@ import type {
   ChecksProjectionProblem,
   ChecksSliceProblem,
 } from "../../../../../domain/runner/checks-run-report.ts";
-import type { RunnerFailure } from "../../../../../domain/runner/runner-failure.ts";
+import {
+  mapFailureToFailures,
+  type RunnerFailure,
+  type RunnerFailures,
+} from "../../../../../domain/runner/runner-failure.ts";
 import type { ProjectionState } from "../../../../../domain/runner/runner-result-types.ts";
 import type { EslintConfigLookup } from "../../../../../domain/settings/eslint-config-lookup.ts";
 import { everyOk } from "../../../../../domain/settings/every-ok.ts";
@@ -145,7 +149,7 @@ import {
 
 type Outcome<Value> = Result<Value, ChecksRunFailure>;
 
-type MeasuredRun = Outcome<ProjectedRunMeasurement>;
+type MeasuredRun = Result<ProjectedRunMeasurement, RunnerFailures>;
 
 export type EslintChecksRunner = NamedChecksRunner<NamedEslintRunRequest>;
 
@@ -154,7 +158,7 @@ const measurementOf = (request: {
   readonly unappliedSlices?: readonly RepoPath[];
 }): MeasuredRun =>
   request.result.outcome === "failed"
-    ? request.result
+    ? mapFailureToFailures(request.result)
     : {
         outcome: "ok",
         value: { report: request.result.value, unappliedSlices: request.unappliedSlices ?? [] },
@@ -1022,7 +1026,7 @@ const createQueriedRun = async (request: QueriedRunRequest): Promise<MeasuredRun
   const { settingsFile } = request.names;
   const query = queryInstanceOf({ ...request, settingsFile });
   if (query.outcome === "failed") {
-    return query;
+    return mapFailureToFailures(query);
   }
   const projectionSelected = request.selected.map((entry) => ({
     ...entry,
@@ -1030,7 +1034,7 @@ const createQueriedRun = async (request: QueriedRunRequest): Promise<MeasuredRun
   }));
   const queried = await queryFiles({ ...request, query: query.value, projectionSelected });
   if (queried.outcome === "failed") {
-    return queried;
+    return mapFailureToFailures(queried);
   }
   const inspected = {
     selected: projectionSelected,
@@ -1049,7 +1053,7 @@ const createQueriedRun = async (request: QueriedRunRequest): Promise<MeasuredRun
       queried: queried.value,
     },
   });
-  if (report.outcome === "failed") return report;
+  if (report.outcome === "failed") return mapFailureToFailures(report);
   const reach = createProjectionReach({
     ...inspected,
     trackedPaths: request.run.trackedPaths,
@@ -1116,16 +1120,16 @@ const loadPlugins = async (
     readonly projected: readonly ProjectedCheck[];
     readonly checkRuleIds: readonly string[];
   },
-): Promise<Result<LintRequest["plugins"], RunnerFailure>> => {
+): Promise<Result<LintRequest["plugins"], RunnerFailures>> => {
   const reusedRules = await request.ports.eslint.reusedRuleSources.read({
     sources: mapProjectedChecksToReusedSources({ projected: request.projected }),
   });
   if (reusedRules.outcome === "failed") return reusedRules;
   const plugin = await builtPlugin({ ...request, reusedRules: reusedRules.value });
-  if (plugin.outcome === "failed") return plugin;
+  if (plugin.outcome === "failed") return mapFailureToFailures(plugin);
   const external = await externalPluginsOf({ ...request, reusedRules: reusedRules.value });
   return external.outcome === "failed"
-    ? external
+    ? mapFailureToFailures(external)
     : {
         outcome: "ok",
         value: {
@@ -1142,20 +1146,20 @@ const projectedRun = async (request: ProjectedRunRequest): Promise<MeasuredRun> 
   if (projected.outcome === "failed") {
     return {
       outcome: "failed",
-      error: mapProjectionFailureToRunnerFailure({ failure: projected.error }),
+      error: [mapProjectionFailureToRunnerFailure({ failure: projected.error })],
     };
   }
   const selected = createSelectedNamedChecks({ checks, projected: projected.value });
   if (selected.outcome === "failed" || selected.value.length === 0) {
     return selected.outcome === "failed"
-      ? selected
+      ? mapFailureToFailures(selected)
       : measurementOf({ result: reportAs({ projection: { projection: "current" }, slices: [] }) });
   }
   const lookup = lookupOf(request);
   const slices = slicesOver({ run, lookup, configuration: request.names.configuration });
   const read = readProjectionStatus({ ...request, projected: projected.value, slices });
   if (read.outcome === "failed") {
-    return read;
+    return mapFailureToFailures(read);
   }
   const status = read.value;
   if (status.projection === "missing" || status.slices.some((slice) => slice.state === "missing")) {
@@ -1266,7 +1270,8 @@ export const createRequestChecksRunner = (request: ChecksRunnerRequest): EslintC
       ? measured
       : { outcome: "ok", value: measured.value.report };
   },
-  project: (run) => Promise.resolve(createProjectedFiles({ ...request, run })),
+  project: (run) =>
+    Promise.resolve(mapFailureToFailures(createProjectedFiles({ ...request, run }))),
   conform: (conform) =>
     conformedNamedCases({
       binding: conform.binding,

@@ -80,14 +80,14 @@ describe("mapVersionOneSourceToFailure, a failure the version 1 settings path na
       source: {
         kind: "runner-failed",
         mechanism: "eslint",
-        failure: { kind: "tool-failed", detail: "ESLint exited 2" },
+        failures: [{ kind: "tool-failed", detail: "ESLint exited 2" }],
       },
       failure: {
         context: "engines",
         failure: {
           kind: "engine-failed",
           engine: "eslint",
-          failure: { kind: "tool-failed", detail: "ESLint exited 2" },
+          failures: [{ kind: "tool-failed", detail: "ESLint exited 2" }],
         },
       },
     },

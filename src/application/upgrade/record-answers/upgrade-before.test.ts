@@ -678,7 +678,7 @@ describe("createUpgradeBefore", () => {
         prepare: vi.fn(),
         mapImportsToVersionTwo: vi
           .fn<typeof input.projection.mapImportsToVersionTwo>()
-          .mockResolvedValue({ outcome: "failed", error: failure }),
+          .mockResolvedValue({ outcome: "failed", error: [failure] }),
       },
     });
 
@@ -690,7 +690,7 @@ describe("createUpgradeBefore", () => {
 
     expect(mapped).toEqual({
       outcome: "failed",
-      error: { kind: "runner-failed", mechanism: "eslint", failure },
+      error: { kind: "runner-failed", mechanism: "eslint", failures: [failure] },
     });
   });
 
@@ -779,7 +779,7 @@ describe("createUpgradeBefore", () => {
         inspect: vi.fn(),
         prepare: vi
           .fn<typeof input.projection.prepare>()
-          .mockResolvedValue({ outcome: "failed", error: failure }),
+          .mockResolvedValue({ outcome: "failed", error: [failure] }),
         mapImportsToVersionTwo: vi.fn(),
       },
     });
@@ -788,7 +788,7 @@ describe("createUpgradeBefore", () => {
 
     expect(prepared).toEqual({
       outcome: "failed",
-      error: { kind: "runner-failed", mechanism: "eslint", failure },
+      error: { kind: "runner-failed", mechanism: "eslint", failures: [failure] },
     });
   });
 

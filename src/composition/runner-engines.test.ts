@@ -74,7 +74,7 @@ describe("runnerEnginesOver", () => {
 
     expect(inspected).toEqual({
       outcome: "failed",
-      error: { kind: "runner-invalid-output", detail: "missing" },
+      error: [{ kind: "runner-invalid-output", detail: "missing" }],
     });
     expect(runnerModuleOf).toHaveBeenCalledExactlyOnceWith({
       installRoot,

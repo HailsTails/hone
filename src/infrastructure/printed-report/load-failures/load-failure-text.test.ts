@@ -127,12 +127,32 @@ describe("loadFailureText", () => {
       failure: {
         kind: "runner-failed",
         mechanism: WALKER,
-        failure: { kind: "file-unparseable", file: file.value, detail: "unexpected token" },
+        failures: [{ kind: "file-unparseable", file: file.value, detail: "unexpected token" }],
       },
     });
 
     expect(failureText).toBe(
       "load failure: runner-failed walker file-unparseable src/a.ts unexpected token\n",
+    );
+  });
+
+  it("prints each failure of a runner-failed on its own load failure line", () => {
+    const file = createRepoPath("src/a.ts");
+    assert(file.outcome === "ok");
+
+    const failureText = loadFailureText({
+      failure: {
+        kind: "runner-failed",
+        mechanism: WALKER,
+        failures: [
+          { kind: "tool-failed", detail: "the parser crashed" },
+          { kind: "file-unparseable", file: file.value, detail: "unexpected token" },
+        ],
+      },
+    });
+
+    expect(failureText).toBe(
+      "load failure: runner-failed walker tool-failed the parser crashed\nload failure: runner-failed walker file-unparseable src/a.ts unexpected token\n",
     );
   });
 
@@ -179,7 +199,7 @@ describe("loadFailureText", () => {
       failure: {
         kind: "runner-failed",
         mechanism: WALKER,
-        failure: { kind: "tool-failed", detail: "crashed\nverdict: pass" },
+        failures: [{ kind: "tool-failed", detail: "crashed\nverdict: pass" }],
       },
     });
 

@@ -22,16 +22,17 @@ import type {
 import type { UpgradeFailure } from "../../../application/ports/upgrade/upgrade-stop.ts";
 import type { TeamDefinitionKind } from "../../../application/ports/upgrade/version-one-team-layout.ts";
 import { mapCheckNamesToAddressText } from "../../../domain/language-layer/check-address-text.ts";
+import type { SymptomUnheld } from "../../../domain/language-layer/rule-content.ts";
 import type { InvalidRecord } from "../../../domain/records/discipline-exceptions/exception-record.ts";
-import type { RunLoadFailure } from "../../../domain/report/run-load-failure.ts";
+import type { LoadFailure } from "../../../domain/report/load-failure.ts";
 import type { AbsolutePath } from "../../../domain/repository/absolute-path-types.ts";
 import type { RepoPath } from "../../../domain/repository/repo-path-types.ts";
 import type { ClauseAddress } from "../../../domain/rule-set/clause-address-types.ts";
 import { clauseAddressText } from "../../../domain/rule-set/clause-address.ts";
 import type { MisnamedRuleId } from "../../../domain/runner/checks-run-report.ts";
 import { SETTINGS_FILE_NAME } from "../../../domain/settings/settings-file.ts";
-import { runLoadFailureLine } from "../load-failures/load-failure-lines.ts";
-import { loadFailureDetail } from "../load-failures/load-failure-text.ts";
+import { runLoadFailureLines } from "../load-failures/load-failure-lines.ts";
+import { mapLoadFailureToDetails } from "../load-failures/load-failure-text.ts";
 import { replacementText } from "../misnamed-lines.ts";
 import { unmeasuredLine } from "../run-state-lines.ts";
 import {
@@ -131,10 +132,10 @@ const mapConfigRefusalToLine = (request: { readonly refusal: ConfigImportRefusal
   }
 };
 
-const mapProjectionFailureToLine = (request: { readonly failure: RunLoadFailure }): string => {
-  const line = runLoadFailureLine({ failure: request.failure, upgradeCommand: undefined });
-  return `this version's projection could not be made (${line}). Fix what it names, then run the upgrade again.`;
-};
+const mapLoadFailureToLines = (request: {
+  readonly failure: LoadFailure | SymptomUnheld;
+}): readonly string[] =>
+  mapLoadFailureToDetails(request).map((detail) => `load failure: ${detail}`);
 
 const mapPairingRefusalToLine = (request: { readonly refusal: PairingRefusal }): string => {
   const { refusal } = request;
@@ -192,7 +193,10 @@ const mapPlanRefusalToLines = (request: { readonly refusal: PlanRefusal }): read
         `the authorised location for ${refusal.clause} in ${refusal.file} was given no answer. ${FAULT_IN_HONE}`,
       ];
     case "projection-failed":
-      return [mapProjectionFailureToLine({ failure: refusal.failure })];
+      return [
+        "this version's projection could not be made. Fix what each load failure below names, then run the upgrade again.",
+        ...runLoadFailureLines({ failure: refusal.failure, upgradeCommand: undefined }),
+      ];
     case "projections-unpaired":
       return [mapPairingRefusalToLine({ refusal: refusal.refusal })];
     case "team-config-refused":
@@ -212,7 +216,8 @@ const mapPlanRefusalToLines = (request: { readonly refusal: PlanRefusal }): read
       return [mapPieceFolderSplitToLine({ folder: refusal.folder, split: refusal.split })];
     case "imports-unread":
       return [
-        `the imports in the piece folder ${refusal.folder} could not be read (${loadFailureDetail({ failure: refusal.failure })}). Fix what it names, then run the upgrade again.`,
+        `the imports in the piece folder ${refusal.folder} could not be read. Fix what each load failure below names, then run the upgrade again.`,
+        ...mapLoadFailureToLines({ failure: refusal.failure }),
       ];
     case "rule-set-path-unplaceable":
       return [
@@ -262,7 +267,8 @@ const readFailureLinesOf = (request: {
   switch (failure.kind) {
     case "version-one-unreadable":
       return [
-        `version 1's files could not be read (${loadFailureDetail({ failure: failure.failure })}). Fix what it names, then run the upgrade again.`,
+        "version 1's files could not be read. Fix what each load failure below names, then run the upgrade again.",
+        ...mapLoadFailureToLines({ failure: failure.failure }),
       ];
     case "records-refused":
       return failure.refusal.kind === "invalid-records"
@@ -342,7 +348,8 @@ const mapCommandRunFailureToLines = (request: {
   switch (failure.kind) {
     case "run-failed":
       return [
-        `the upgrade's ${command} step failed (${runLoadFailureLine({ failure: failure.failure, upgradeCommand: undefined })}). Fix what it names, then run the upgrade again.`,
+        `the upgrade's ${command} step failed. Fix what each load failure below names, then run the upgrade again.`,
+        ...runLoadFailureLines({ failure: failure.failure, upgradeCommand: undefined }),
       ];
     case "run-unmeasured":
       return [
@@ -411,7 +418,8 @@ const mapVersionTwoRefusalToLines = (request: {
   switch (failure.kind) {
     case "team-layout-unreadable":
       return [
-        `the rule set the upgrade wrote from your names file cannot be read (${loadFailureDetail({ failure: failure.failure })}). Correct what it names in the names file, then run the upgrade again.`,
+        "the rule set the upgrade wrote from your names file cannot be read. Correct what each load failure below names in the names file, then run the upgrade again.",
+        ...mapLoadFailureToLines({ failure: failure.failure }),
       ];
     case "version-two-run-failed":
       return [`this version's run failed (${failure.failure.detail}). ${FAULT_IN_HONE}`];

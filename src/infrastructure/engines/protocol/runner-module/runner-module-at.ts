@@ -13,7 +13,7 @@ import {
   TYPESCRIPT_ESLINT_PLUGIN_REQUIREMENT,
 } from "../toolchain/eslint-peer-requirements.ts";
 import {
-  gatheredPeerFailure,
+  createGatheredFailures,
   installedPeer,
   loadedPeer,
   type ToolchainRequirement,
@@ -91,7 +91,7 @@ export const createRunnerModuleAt =
       );
       return {
         outcome: "failed",
-        error: gatheredPeerFailure({
+        error: createGatheredFailures({
           failures: [failure, ...failures, ...listFailures(await Promise.all(alongside))],
         }),
       };

@@ -1,14 +1,13 @@
 import { z } from "zod";
 
 import type { ModuleLoaderPort } from "../../../../../application/ports/host/module-loader-port.ts";
-import type { Result } from "../../../../../domain/result.ts";
-import type { RunnerFailure } from "../../../../../domain/runner/runner-failure.ts";
 import type { InstallForm } from "../../../../node/modules/install-layout.ts";
 import { createDefaultModuleLoaderPort } from "../../../../node/modules/module-loader-port.ts";
 import {
   createDefaultPackageLocationPort,
   type PackageLocationPort,
 } from "../../../../node/modules/package-location-port.ts";
+import type { ToolchainLoad } from "../../../protocol/toolchain/toolchain-load.ts";
 import {
   loadedPeer,
   type PeerToolchain,
@@ -111,7 +110,7 @@ export const createParsePort = (options: {
 
 export const loadParsePort = (request: {
   readonly peers: TypeScriptPeers;
-}): Promise<Result<TypeScriptParsePort, RunnerFailure>> =>
+}): ToolchainLoad<TypeScriptParsePort> =>
   loadedPeer({
     requirement: TYPESCRIPT_REQUIREMENT,
     location: request.peers.location,
@@ -119,6 +118,6 @@ export const loadParsePort = (request: {
     versionOf: (loaded) => loaded.default.version,
   }).then((loaded) =>
     loaded.outcome === "failed"
-      ? loaded
+      ? { outcome: "failed", error: [loaded.error] }
       : { outcome: "ok", value: createParsePort({ syntaxApi: loaded.value.default }) },
   );

@@ -52,7 +52,7 @@ export const mapVersionOneSourceToFailure = (request: {
     case "runner-failed":
       return {
         context: "engines",
-        failure: { kind: "engine-failed", engine: source.mechanism, failure: source.failure },
+        failure: { kind: "engine-failed", engine: source.mechanism, failures: source.failures },
       };
   }
 };

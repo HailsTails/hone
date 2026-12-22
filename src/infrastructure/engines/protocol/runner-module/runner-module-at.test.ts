@@ -7,6 +7,22 @@ import { createPathPort } from "../../../node/path-port.ts";
 import type { TypescriptVersionModule } from "../toolchain/typescript-peer-requirement.ts";
 import { createRunnerModuleAt } from "./runner-module-at.ts";
 
+const PACKAGE_LOCATED = { outcome: "ok", value: "/repo/node_modules/package/index.js" } as const;
+
+const ESLINT_MISSING = {
+  code: "ERR_MODULE_NOT_FOUND",
+  message: "Cannot find package 'eslint' imported from /install/x.js",
+} as const;
+
+const ESLINT_NOT_INSTALLED = {
+  packageName: "eslint",
+  peer: "optional",
+  supported: "^9.39.5 || ^10.15.0",
+  found: { state: "not-installed" },
+} as const;
+
+const POSIX_PATH = createPathPort({ flavour: "posix", workingDirectory: () => "/work" });
+
 describe("createRunnerModuleAt", () => {
   it.each([
     {
@@ -27,9 +43,7 @@ describe("createRunnerModuleAt", () => {
       const load = vi
         .fn<ModuleLoaderPort["load"]>()
         .mockResolvedValue({ outcome: "ok", value: { namedChecksRunner: "the runner" } });
-      const locate = vi
-        .fn<PackageLocationPort["locate"]>()
-        .mockReturnValue({ outcome: "ok", value: "/repo/node_modules/package/index.js" });
+      const locate = vi.fn<PackageLocationPort["locate"]>().mockReturnValue(PACKAGE_LOCATED);
       const typescript = vi
         .fn<() => Promise<TypescriptVersionModule>>()
         .mockResolvedValue({ default: { version: "6.0.3" } });
@@ -42,7 +56,7 @@ describe("createRunnerModuleAt", () => {
         installRoot: installRoot.value,
         moduleExtension,
         modules: { load },
-        path: createPathPort({ flavour: "posix", workingDirectory: () => "/work" }),
+        path: POSIX_PATH,
         mechanism: "eslint",
       });
 
@@ -70,11 +84,8 @@ describe("createRunnerModuleAt", () => {
     const load = vi.fn<ModuleLoaderPort["load"]>();
     const locate = vi
       .fn<PackageLocationPort["locate"]>()
-      .mockThrowOnce({
-        code: "ERR_MODULE_NOT_FOUND",
-        message: "Cannot find package 'eslint' imported from /install/x.js",
-      })
-      .mockReturnValue({ outcome: "ok", value: "/repo/node_modules/package/index.js" });
+      .mockThrowOnce(ESLINT_MISSING)
+      .mockReturnValue(PACKAGE_LOCATED);
     const typescript = vi
       .fn<() => Promise<TypescriptVersionModule>>()
       .mockResolvedValue({ default: { version: "6.0.3" } });
@@ -87,24 +98,19 @@ describe("createRunnerModuleAt", () => {
       installRoot: installRoot.value,
       moduleExtension: ".js",
       modules: { load },
-      path: createPathPort({ flavour: "posix", workingDirectory: () => "/work" }),
+      path: POSIX_PATH,
       mechanism: "eslint",
     });
 
     expect({ loaded, loads: load.mock.calls }).toEqual({
       loaded: {
         outcome: "failed",
-        error: {
-          kind: "toolchain-unavailable",
-          peers: [
-            {
-              packageName: "eslint",
-              peer: "optional",
-              supported: "^9.39.5 || ^10.15.0",
-              found: { state: "not-installed" },
-            },
-          ],
-        },
+        error: [
+          {
+            kind: "toolchain-unavailable",
+            peers: [ESLINT_NOT_INSTALLED],
+          },
+        ],
       },
       loads: [],
     });
@@ -116,10 +122,7 @@ describe("createRunnerModuleAt", () => {
     const load = vi.fn<ModuleLoaderPort["load"]>();
     const locate = vi
       .fn<PackageLocationPort["locate"]>()
-      .mockThrowOnce({
-        code: "ERR_MODULE_NOT_FOUND",
-        message: "Cannot find package 'eslint' imported from /install/x.js",
-      })
+      .mockThrowOnce(ESLINT_MISSING)
       .mockThrowOnce({
         code: "ERR_MODULE_NOT_FOUND",
         message: "Cannot find package '@typescript-eslint/parser' imported from /install/x.js",
@@ -142,36 +145,33 @@ describe("createRunnerModuleAt", () => {
       installRoot: installRoot.value,
       moduleExtension: ".js",
       modules: { load },
-      path: createPathPort({ flavour: "posix", workingDirectory: () => "/work" }),
+      path: POSIX_PATH,
       mechanism: "eslint",
     });
 
     expect({ loaded, loads: load.mock.calls }).toEqual({
       loaded: {
         outcome: "failed",
-        error: {
-          kind: "toolchain-unavailable",
-          peers: [
-            {
-              packageName: "eslint",
-              peer: "optional",
-              supported: "^9.39.5 || ^10.15.0",
-              found: { state: "not-installed" },
-            },
-            {
-              packageName: "@typescript-eslint/parser",
-              peer: "optional",
-              supported: "^8.58.0",
-              found: { state: "not-installed" },
-            },
-            {
-              packageName: "@typescript-eslint/eslint-plugin",
-              peer: "optional",
-              supported: "^8.58.0",
-              found: { state: "not-installed" },
-            },
-          ],
-        },
+        error: [
+          {
+            kind: "toolchain-unavailable",
+            peers: [
+              ESLINT_NOT_INSTALLED,
+              {
+                packageName: "@typescript-eslint/parser",
+                peer: "optional",
+                supported: "^8.58.0",
+                found: { state: "not-installed" },
+              },
+              {
+                packageName: "@typescript-eslint/eslint-plugin",
+                peer: "optional",
+                supported: "^8.58.0",
+                found: { state: "not-installed" },
+              },
+            ],
+          },
+        ],
       },
       loads: [],
     });
@@ -181,9 +181,7 @@ describe("createRunnerModuleAt", () => {
     const installRoot = createAbsoluteRoot("/install");
     assert(installRoot.outcome === "ok");
     const load = vi.fn<ModuleLoaderPort["load"]>();
-    const locate = vi
-      .fn<PackageLocationPort["locate"]>()
-      .mockReturnValue({ outcome: "ok", value: "/repo/node_modules/package/index.js" });
+    const locate = vi.fn<PackageLocationPort["locate"]>().mockReturnValue(PACKAGE_LOCATED);
     const typescript = vi
       .fn<() => Promise<TypescriptVersionModule>>()
       .mockResolvedValue({ default: { version: "7.0.2" } });
@@ -196,24 +194,26 @@ describe("createRunnerModuleAt", () => {
       installRoot: installRoot.value,
       moduleExtension: ".js",
       modules: { load },
-      path: createPathPort({ flavour: "posix", workingDirectory: () => "/work" }),
+      path: POSIX_PATH,
       mechanism: "eslint",
     });
 
     expect({ loaded, loads: load.mock.calls }).toEqual({
       loaded: {
         outcome: "failed",
-        error: {
-          kind: "toolchain-unavailable",
-          peers: [
-            {
-              packageName: "typescript",
-              peer: "required",
-              supported: ">=4.8.4 <7.0.0",
-              found: { state: "installed", version: "7.0.2" },
-            },
-          ],
-        },
+        error: [
+          {
+            kind: "toolchain-unavailable",
+            peers: [
+              {
+                packageName: "typescript",
+                peer: "required",
+                supported: ">=4.8.4 <7.0.0",
+                found: { state: "installed", version: "7.0.2" },
+              },
+            ],
+          },
+        ],
       },
       loads: [],
     });
@@ -238,7 +238,7 @@ describe("createRunnerModuleAt", () => {
         installRoot: installRoot.value,
         moduleExtension: ".js",
         modules: { load },
-        path: createPathPort({ flavour: "posix", workingDirectory: () => "/work" }),
+        path: POSIX_PATH,
         mechanism,
       });
 

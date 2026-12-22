@@ -110,7 +110,7 @@ describe("namedCheckConformance", () => {
 
     expect({
       conformance,
-      conformCalls: vi.mocked(runner.conform).mock.calls,
+      conformCalls: runner.conform.mock.calls,
       runCalls: run.mock.calls,
     }).toEqual({
       conformance: { outcome: "ok", value: [] },
@@ -282,12 +282,14 @@ describe("namedCheckConformance", () => {
       }),
     });
 
-    expect(conformance).toMatchObject({
+    expect(conformance).toEqual({
       outcome: "failed",
-      error: {
-        kind: "runner-invalid-output",
-        detail: expect.stringContaining("case no class has no single verdict"),
-      },
+      error: [
+        {
+          kind: "runner-invalid-output",
+          detail: expect.stringContaining("case no class has no single verdict"),
+        },
+      ],
     });
   });
 
@@ -313,12 +315,14 @@ describe("namedCheckConformance", () => {
       }),
     });
 
-    expect(conformance).toMatchObject({
+    expect(conformance).toEqual({
       outcome: "failed",
-      error: {
-        kind: "runner-invalid-output",
-        detail: expect.stringContaining("case two classes has no single verdict"),
-      },
+      error: [
+        {
+          kind: "runner-invalid-output",
+          detail: expect.stringContaining("case two classes has no single verdict"),
+        },
+      ],
     });
   });
 
@@ -344,12 +348,14 @@ describe("namedCheckConformance", () => {
       }),
     });
 
-    expect(conformance).toMatchObject({
+    expect(conformance).toEqual({
       outcome: "failed",
-      error: {
-        kind: "runner-invalid-output",
-        detail: expect.stringContaining("a verdict names the unknown case three classes"),
-      },
+      error: [
+        {
+          kind: "runner-invalid-output",
+          detail: expect.stringContaining("a verdict names the unknown case three classes"),
+        },
+      ],
     });
   });
 
@@ -374,12 +380,14 @@ describe("namedCheckConformance", () => {
       }),
     });
 
-    expect(conformance).toMatchObject({
+    expect(conformance).toEqual({
       outcome: "failed",
-      error: {
-        kind: "runner-invalid-output",
-        detail: expect.stringContaining("→ at value[0].flaggedLines[0]"),
-      },
+      error: [
+        {
+          kind: "runner-invalid-output",
+          detail: expect.stringContaining("→ at value[0].flaggedLines[0]"),
+        },
+      ],
     });
   });
 
@@ -402,12 +410,14 @@ describe("namedCheckConformance", () => {
       noClass: noClass.value,
     });
 
-    expect(conformance).toMatchObject({
+    expect(conformance).toEqual({
       outcome: "failed",
-      error: {
-        kind: "runner-invalid-output",
-        detail: expect.stringContaining("the runner call threw or rejected: the runner threw"),
-      },
+      error: [
+        {
+          kind: "runner-invalid-output",
+          detail: expect.stringContaining("the runner call threw or rejected: the runner threw"),
+        },
+      ],
     });
   });
 
@@ -430,12 +440,14 @@ describe("namedCheckConformance", () => {
       noClass: noClass.value,
     });
 
-    expect(conformance).toMatchObject({
+    expect(conformance).toEqual({
       outcome: "failed",
-      error: {
-        kind: "runner-invalid-output",
-        detail: expect.stringContaining("the runner call threw or rejected: the runner rejected"),
-      },
+      error: [
+        {
+          kind: "runner-invalid-output",
+          detail: expect.stringContaining("the runner call threw or rejected: the runner rejected"),
+        },
+      ],
     });
   });
 
@@ -453,21 +465,25 @@ describe("namedCheckConformance", () => {
       noClass: noClass.value,
       runner: conformingWith({
         outcome: "failed",
-        error: {
-          kind: "piece-invalid",
-          pieceRoot: "/install/walker/authored-class-or-this/class-keyword",
-          detail: "no check export",
-        },
+        error: [
+          {
+            kind: "piece-invalid",
+            pieceRoot: "/install/walker/authored-class-or-this/class-keyword",
+            detail: "no check export",
+          },
+        ],
       }),
     });
 
     expect(conformance).toEqual({
       outcome: "failed",
-      error: {
-        kind: "piece-invalid",
-        pieceRoot: "/install/walker/authored-class-or-this/class-keyword",
-        detail: "no check export",
-      },
+      error: [
+        {
+          kind: "piece-invalid",
+          pieceRoot: "/install/walker/authored-class-or-this/class-keyword",
+          detail: "no check export",
+        },
+      ],
     });
   });
 });

@@ -8,7 +8,7 @@ const ENGINE_FAILURE_FIELDS: FailureFieldsTable<EngineFailure, object> = {
   "engine-failed": ({ failure }) => [
     failure.kind,
     failure.engine,
-    ...mapRunnerFailureToFields({ failure: failure.failure }),
+    ...failure.failures.flatMap((each) => mapRunnerFailureToFields({ failure: each })),
   ],
 };
 
