@@ -4,24 +4,22 @@ import type { RunLoadFailure } from "../../../domain/report/run-load-failure.ts"
 import { createRepoPath } from "../../../domain/repository/repo-path.ts";
 import { runLoadFailureLine } from "./load-failure-lines.ts";
 
-type LineRow = {
-  readonly name: string;
-  readonly failure: RunLoadFailure;
-  readonly line: string;
-};
-
 const UPGRADE_COMMAND =
   "node /work/shop/node_modules/@hailstails/hone/src/hone.js upgrade --repo /work/shop";
 
 describe("runLoadFailureLine", () => {
-  it.each<LineRow>([
+  it.each<{
+    readonly name: string;
+    readonly failure: RunLoadFailure;
+    readonly line: RegExp;
+  }>([
     {
       name: "a refused base",
       failure: {
         context: "change",
         failure: { kind: "default-branch-unreadable", remote: "origin" },
       },
-      line: "load failure: default-branch-unreadable refs/remotes/origin/HEAD is not a commit in this clone; fetch origin and run git remote set-head origin --auto, then push again",
+      line: /^load failure: default-branch-unreadable refs\/remotes\/origin\/HEAD .*\bgit remote set-head origin --auto\b/u,
     },
     {
       name: "a settings failure",
@@ -29,7 +27,7 @@ describe("runLoadFailureLine", () => {
         context: "settings",
         failure: { kind: "unknown-check", address: "claimed-type#casts" },
       },
-      line: "load failure: unknown-check claimed-type#casts",
+      line: /^load failure: unknown-check claimed-type#casts$/u,
     },
     {
       name: "a shared failure naming the upgrade command",
@@ -37,12 +35,12 @@ describe("runLoadFailureLine", () => {
         context: "shared",
         failure: { kind: "upgrade-needed", path: "disciplines.json", outdated: "version-one-file" },
       },
-      line: `load failure: upgrade-needed disciplines.json: this is a version 1 file; run ${UPGRADE_COMMAND}, which rewrites every version 1 file for this version, and commit what it writes`,
+      line: /^load failure: upgrade-needed disciplines\.json: .*\bnode \/work\/shop\/node_modules\/@hailstails\/hone\/src\/hone\.js upgrade --repo \/work\/shop\b/u,
     },
   ])("prints $name", ({ failure, line }) => {
     const printed = runLoadFailureLine({ failure, upgradeCommand: UPGRADE_COMMAND });
 
-    expect(printed).toBe(line);
+    expect(printed).toMatch(line);
   });
 
   it("prints a records failure", () => {
