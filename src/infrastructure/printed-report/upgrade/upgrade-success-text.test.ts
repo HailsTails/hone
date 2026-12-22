@@ -542,7 +542,7 @@ describe("mapCarriedToUpgradeOutcome", () => {
     });
   });
 
-  it("says when each rule set's version 1 names it wrote can be deleted", () => {
+  it("names each rule set's version 1 names file it wrote on a line of its own", () => {
     const repo = createAbsoluteRoot(REPO);
     assert(repo.outcome === "ok");
     const paths = everyOk({
@@ -620,7 +620,7 @@ describe("mapCarriedToUpgradeOutcome", () => {
     });
   });
 
-  it("says once that a clause-wide carve-out's findings are now debt by file, with its owner and its reason on the one line", () => {
+  it("prints a clause-wide carve-out on one line, with its owner and its reason", () => {
     const loops = createClauseAddress("CD-15#loops");
     assert(loops.outcome === "ok");
     const roots = everyOk({
@@ -716,14 +716,14 @@ describe("mapCarriedToUpgradeOutcome", () => {
     expect(upgradeSuccessOutcome).toEqual({
       code: 0,
       text: expect.stringMatching(
-        /^[^\n]+\nwrote hone\.config\.json\nremoved disciplines\.json\nfile-carve-out CD-15#loops src\/a\.ts -> [^\n]+\nupgrade: [^\d\n]*\b0\b[^\d\n]*\b0\b[^\d\n]*\b0\b[^\d\n]*\b0\b[^\d\n]*\b0\b[^\n]*\n$/u,
+        /^[^\n]+\nwrote hone\.config\.json\nremoved disciplines\.json\nfile-carve-out CD-15#loops src\/a\.ts -> (?!debt |authorised-location )[^\n]+\nupgrade: [^\d\n]*\b0\b[^\d\n]*\b0\b[^\d\n]*\b0\b[^\d\n]*\b0\b[^\d\n]*\b0\b[^\n]*\n$/u,
       ),
     });
   });
 });
 
 describe("mapVersionTwoUpgradeToOutcome", () => {
-  it("says there is nothing to upgrade when the layers were unchanged and nothing moved", () => {
+  it("prints one line when the layers were unchanged and nothing moved", () => {
     const repo = createAbsoluteRoot(REPO);
     assert(repo.outcome === "ok");
 
@@ -740,7 +740,7 @@ describe("mapVersionTwoUpgradeToOutcome", () => {
     });
   });
 
-  it("says only the layers were rewritten when no item moved", () => {
+  it("prints one line naming hone.config.json when the layers were rewritten and no item moved", () => {
     const repo = createAbsoluteRoot(REPO);
     assert(repo.outcome === "ok");
 
@@ -829,10 +829,7 @@ describe("mapVersionTwoUpgradeToOutcome", () => {
       path: PATH,
     });
 
-    const texts = [nothing.text, layers.text];
-    const distinct = new Set(texts);
-
-    expect([...distinct]).toEqual(texts);
+    expect(nothing.text).not.toBe(layers.text);
     expect(moved.text).not.toEqual(expect.stringContaining(nothing.text));
     expect(moved.text).not.toEqual(expect.stringContaining(layers.text));
   });
