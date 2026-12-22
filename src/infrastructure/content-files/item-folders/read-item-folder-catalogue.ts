@@ -10,14 +10,16 @@ import type {
   RecordKind,
 } from "../../../domain/language-layer/symptom-catalogue.ts";
 import type { CatalogueReadFailure } from "../../../domain/report/load-failure.ts";
+import type { ItemDetail } from "../../../domain/report/malformed-detail.ts";
+import type { ParserText } from "../../../domain/report/parser-text.ts";
 import type { AbsolutePath } from "../../../domain/repository/absolute-path-types.ts";
 import type { Result } from "../../../domain/result.ts";
 import type { RuleSetIdentity } from "../../../domain/rule-set/clause-address-types.ts";
 import { everyOk } from "../../../domain/settings/every-ok.ts";
-import { catalogueContentFromFile } from "../symptom-catalogues/symptom-catalogue-wire.ts";
+import { mapCatalogueFileToContent } from "../symptom-catalogues/symptom-catalogue-wire.ts";
 import { mapTextsToFoundItems, type FoundItem, type MapRecipeToSplit } from "./found-item.ts";
 import {
-  catalogueFileOf,
+  createCatalogueFile,
   type HeldBesideItems,
   type PlacedItem,
   type ReadCheckForms,
@@ -45,13 +47,13 @@ type ItemFolder = {
 
 type ItemsRead = Result<readonly PlacedItem[], CatalogueReadFailure>;
 
-const malformed = (request: {
+const createItemMalformed = (request: {
   readonly path: string;
-  readonly detail: string;
+  readonly detail: ParserText | ItemDetail;
 }): CatalogueReadFailure => ({
   kind: "file-malformed",
   path: request.path,
-  detail: { kind: "unconverted", text: request.detail },
+  detail: request.detail,
 });
 
 const readText = (request: {
@@ -90,7 +92,7 @@ const mapRefusalToFailure = (request: {
   const { join, refusal } = request;
   return refusal.kind === "facts-in-page"
     ? { kind: "item-facts-in-page", path: join(refusal.path) }
-    : malformed({ path: join(refusal.path), detail: refusal.refusal });
+    : createItemMalformed({ path: join(refusal.path), detail: refusal.detail });
 };
 
 const mapFoundItemToPlacedItem = (request: {
@@ -124,7 +126,7 @@ const readFileItems = (request: ItemFolder & { readonly files: ItemFiles }): Ite
   return found.outcome === "failed"
     ? {
         outcome: "failed",
-        error: malformed({ path: join(found.error.path), detail: found.error.refusal }),
+        error: createItemMalformed({ path: join(found.error.path), detail: found.error.detail }),
       }
     : everyOk({
         entries: found.value,
@@ -139,9 +141,9 @@ const readPlacedItems = (
   if (paired.outcome === "failed") {
     return {
       outcome: "failed",
-      error: malformed({
+      error: createItemMalformed({
         path: request.path.join({ segments: [request.root, paired.error.path] }),
-        detail: paired.error.refusal,
+        detail: paired.error.detail,
       }),
     };
   }
@@ -152,10 +154,15 @@ const readPlacedItems = (
   return reads.outcome === "failed" ? reads : { outcome: "ok", value: reads.value.flat() };
 };
 
-const createSourceKey = (placed: Pick<PlacedItem, "name" | "within">): string =>
-  placed.within === undefined
-    ? placed.name
-    : mapCheckToAddressText({ check: { name: placed.name, symptom: { name: placed.within } } });
+const createHeldWithinKey = (request: { readonly name: string; readonly within: string }): string =>
+  mapCheckToAddressText({ check: { name: request.name, symptom: { name: request.within } } });
+
+const createSourceKey = (request: { readonly placed: PlacedItem }): string => {
+  const { placed } = request;
+  return placed.item.kind === "check" || placed.item.kind === "example"
+    ? createHeldWithinKey({ name: placed.name, within: placed.item.within })
+    : placed.name;
+};
 
 const mapItemsToSourceFiles = (request: {
   readonly items: readonly PlacedItem[];
@@ -167,7 +174,7 @@ const mapItemsToSourceFiles = (request: {
       .flatMap((placed) =>
         placed.sourceFile === undefined
           ? []
-          : [[createSourceKey(placed), placed.sourceFile] as const],
+          : [[createSourceKey({ placed }), placed.sourceFile] as const],
       ),
   );
 
@@ -191,7 +198,8 @@ const addExamplePages = (request: {
         examples: recipe.examples.map((example) => ({
           ...example,
           page:
-            files.get(createSourceKey({ name: example.name, within: recipe.name })) ?? example.page,
+            files.get(createHeldWithinKey({ name: example.name, within: recipe.name })) ??
+            example.page,
         })),
       };
 };
@@ -245,20 +253,29 @@ const readCatalogueHolding = (request: {
   if (checkForms.outcome === "failed") {
     return checkForms;
   }
-  const file = catalogueFileOf({
+  const file = createCatalogueFile({
     items: request.items,
     beside: { ...request.beside, checkForms: checkForms.value },
   });
-  const content =
-    file.outcome === "failed"
-      ? file
-      : catalogueContentFromFile({
-          file: file.value,
-          ruleSet: request.ruleSet,
-          inheritedRecordKinds: request.inheritedRecordKinds,
-        });
+  if (file.outcome === "failed") {
+    return {
+      outcome: "failed",
+      error: createItemMalformed({
+        path: request.root,
+        detail: { kind: "item", fault: file.error },
+      }),
+    };
+  }
+  const content = mapCatalogueFileToContent({
+    file: file.value,
+    ruleSet: request.ruleSet,
+    inheritedRecordKinds: request.inheritedRecordKinds,
+  });
   if (content.outcome === "failed") {
-    return { outcome: "failed", error: malformed({ path: request.root, detail: content.error }) };
+    return {
+      outcome: "failed",
+      error: { kind: "file-malformed", path: request.root, detail: content.error },
+    };
   }
   return {
     outcome: "ok",

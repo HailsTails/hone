@@ -1,9 +1,12 @@
 import { CHECK_ADDRESS_FORM } from "../../../domain/language-layer/check-address-text.ts";
-import type { FieldRefusal } from "../../../domain/report/field-refused.ts";
+import type { ItemFault } from "../../../domain/language-layer/item-fault.ts";
+import type { FieldRefusal, FieldRefused } from "../../../domain/report/field-refused.ts";
 import type { MalformedDetail } from "../../../domain/report/malformed-detail.ts";
 import { CLAUSE_ADDRESS_FORM, clauseAddressText } from "../../../domain/rule-set/clause-address.ts";
 import type { VersionOneNamesFault } from "../../../domain/rule-set/version-one-names-fault.ts";
 import { type FailureFieldsTable, mapFailureToFields } from "./failure-fields-table.ts";
+
+const NOT_A_CATALOGUE_NAME = "is not a lower-case hyphenated name";
 
 const FIELD_REFUSAL_FIELDS: FailureFieldsTable<FieldRefusal, unknown> = {
   missing: () => ["is missing"],
@@ -14,19 +17,72 @@ const FIELD_REFUSAL_FIELDS: FailureFieldsTable<FieldRefusal, unknown> = {
     "must be",
     failure.allowed.map((allowed) => JSON.stringify(allowed)).join(" or "),
   ],
-  "not-a-catalogue-name": () => ["is not a lower-case hyphenated name"],
+  "not-a-catalogue-name": () => [NOT_A_CATALOGUE_NAME],
+  "not-a-check-address": () => [`is not a check address of the form ${CHECK_ADDRESS_FORM}`],
   "fits-no-form": () => ["fits none of the forms allowed"],
   "key-not-allowed": () => ["is not a key allowed here"],
 };
 
-const NAMES_FAULT_FIELDS: FailureFieldsTable<VersionOneNamesFault, unknown> = {
-  "field-refused": ({ failure }) => [
-    failure.path.length === 0 ? "the whole file" : failure.path.join("."),
-    ...mapFailureToFields({
-      table: FIELD_REFUSAL_FIELDS,
-      wording: { failure: failure.refusal },
-    }),
+const mapFieldRefusedToFields = (request: { readonly field: FieldRefused }): readonly string[] => {
+  const { path, refusal } = request.field;
+  return [
+    path.length === 0 ? "the whole file" : path.join("."),
+    ...mapFailureToFields({ table: FIELD_REFUSAL_FIELDS, wording: { failure: refusal } }),
+  ];
+};
+
+const mapFieldsToLine = (request: { readonly fields: readonly string[] }): string =>
+  ["✖", ...request.fields].join(" ");
+
+const ITEM_FAULT_FIELDS: FailureFieldsTable<ItemFault, unknown> = {
+  "title-missing": () => ["does not start with a title line, # <title>"],
+  "fence-unclosed": () => ["has a fenced block that is never closed"],
+  "facts-block-missing": () => ["holds no closed json block of facts"],
+  "text-above-facts": () => ["holds more than its title line above its json block of facts"],
+  "outside-item-folders": () => ["sits where no kind of item is kept"],
+  "item-name-malformed": ({ failure }) => [failure.name, NOT_A_CATALOGUE_NAME],
+  "record-kind-unknown": ({ failure }) => [failure.name, "is not the name of a record kind"],
+  "symptom-folder-malformed": ({ failure }) => [
+    failure.folder,
+    `${NOT_A_CATALOGUE_NAME}, and a check sits in the folder of its symptom`,
   ],
+  "recipe-folder-malformed": ({ failure }) => [
+    failure.folder,
+    `${NOT_A_CATALOGUE_NAME}, and an example sits in the folder of its recipe`,
+  ],
+  "page-missing": ({ failure }) => [
+    "has no",
+    failure.page,
+    "beside it to hold its title and prose",
+  ],
+  "facts-file-missing": ({ failure }) => ["has no", failure.facts, "beside it to hold its facts"],
+  "facts-in-both-files": ({ failure }) => [
+    "holds a fenced json block, and its facts sit in",
+    failure.facts,
+    "beside it",
+  ],
+  "facts-refused": ({ failure }) => [
+    failure.fields
+      .map((field) => mapFieldsToLine({ fields: mapFieldRefusedToFields({ field }) }))
+      .join("\n"),
+  ],
+  "check-unheld": ({ failure }) => [
+    `the version 1 names give ${failure.check}, which no item holds`,
+  ],
+  "recipe-unheld": ({ failure }) => [
+    `the example ${failure.example} sits in the folder of ${failure.recipe}, which no item holds`,
+  ],
+  "example-held-twice": ({ failure }) => ["holds the example", failure.example, "twice"],
+  "example-page-differs": ({ failure }) => [
+    `holds the example ${failure.example}, which ${failure.page} already holds with other text; keep one of the two`,
+  ],
+  "example-heading-differs": ({ failure }) => [
+    `has no heading for its example ${failure.example}, and its heading "${failure.heading}" names no example; make the heading and the example's anchor agree`,
+  ],
+};
+
+const NAMES_FAULT_FIELDS: FailureFieldsTable<VersionOneNamesFault, unknown> = {
+  "field-refused": ({ failure }) => mapFieldRefusedToFields({ field: failure }),
   "clause-address-malformed": ({ failure }) => [
     JSON.stringify(failure.clause),
     `is not a clause address of the form ${CLAUSE_ADDRESS_FORM}`,
@@ -55,7 +111,7 @@ const NAMES_FAULT_FIELDS: FailureFieldsTable<VersionOneNamesFault, unknown> = {
 };
 
 const mapNamesFaultToLine = (request: { readonly failure: VersionOneNamesFault }): string =>
-  ["✖", ...mapFailureToFields({ table: NAMES_FAULT_FIELDS, wording: request })].join(" ");
+  mapFieldsToLine({ fields: mapFailureToFields({ table: NAMES_FAULT_FIELDS, wording: request }) });
 
 export const mapMalformedDetailToText = (request: { readonly detail: MalformedDetail }): string => {
   const { detail } = request;
@@ -63,6 +119,11 @@ export const mapMalformedDetailToText = (request: { readonly detail: MalformedDe
     case "parser-text":
     case "unconverted":
       return detail.text;
+    case "item":
+      return mapFailureToFields({
+        table: ITEM_FAULT_FIELDS,
+        wording: { failure: detail.fault },
+      }).join(" ");
     case "version-one-names":
       return detail.faults.map((failure) => mapNamesFaultToLine({ failure })).join("\n");
   }

@@ -72,12 +72,12 @@ describe("mapTextToItemPage", () => {
     {
       name: "a page with no heading first",
       text: "Some prose\n",
-      refusal: { kind: "malformed", detail: "does not start with a title line, # <title>" },
+      refusal: { kind: "title-missing" },
     },
     {
       name: "a heading with no title",
       text: "# \n\nProse.\n",
-      refusal: { kind: "malformed", detail: "does not start with a title line, # <title>" },
+      refusal: { kind: "title-missing" },
     },
     {
       name: "a page that still holds its facts as a fenced json block",
@@ -92,7 +92,7 @@ describe("mapTextToItemPage", () => {
     {
       name: "a block that is never closed",
       text: "# Debt\n\n```ts\nconst a = 1;\n",
-      refusal: { kind: "malformed", detail: "has a fenced block that is never closed" },
+      refusal: { kind: "fence-unclosed" },
     },
   ] as const)("refuses $name", ({ text, refusal }) => {
     const page = mapTextToItemPage({ text });
@@ -163,27 +163,27 @@ describe("mapFactsPageToItemTexts", () => {
     {
       name: "a page with no json block",
       text: "# Debt\n\nProse.\n",
-      refusal: "holds no closed json block of facts",
+      refusal: { kind: "facts-block-missing" },
     },
     {
       name: "a block never closed",
       text: "# Debt\n\n```json\n{}\n",
-      refusal: "holds no closed json block of facts",
+      refusal: { kind: "facts-block-missing" },
     },
     {
       name: "prose above the block",
       text: "# Debt\n\nProse.\n\n```json\n{}\n```\n",
-      refusal: "holds more than its title line above its json block of facts",
+      refusal: { kind: "text-above-facts" },
     },
     {
       name: "a fenced example of another language above the json block",
       text: "# Debt\n\n```ts\nconst a = 1;\n```\n\n```json\n{}\n```\n",
-      refusal: "holds more than its title line above its json block of facts",
+      refusal: { kind: "text-above-facts" },
     },
     {
       name: "no title above the block",
       text: "```json\n{}\n```\n",
-      refusal: "holds more than its title line above its json block of facts",
+      refusal: { kind: "text-above-facts" },
     },
   ] as const)("refuses $name", ({ text, refusal }) => {
     const texts = mapFactsPageToItemTexts({ text });

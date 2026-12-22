@@ -468,7 +468,7 @@ describe("createItemFolderCatalogueRepository", () => {
       error: {
         kind: "file-malformed",
         path: "/content/typescript/symptoms/a/b/c.md",
-        detail: { kind: "unconverted", text: "sits where no kind of item is kept" },
+        detail: { kind: "item", fault: { kind: "outside-item-folders" } },
       },
     });
   });
@@ -492,9 +492,16 @@ describe("createItemFolderCatalogueRepository", () => {
     };
 
     const holding = createItemFolderCatalogueRepository({
-      mapRecipeToSplit: vi
-        .fn<MapRecipeToSplit>()
-        .mockReturnValue({ outcome: "failed", error: "holds an example with no anchor" }),
+      mapRecipeToSplit: vi.fn<MapRecipeToSplit>().mockReturnValue({
+        outcome: "failed",
+        error: [
+          {
+            kind: "field-refused",
+            path: ["examples", 3, "anchor"],
+            refusal: { kind: "missing" },
+          },
+        ],
+      }),
       inheritedRecordKinds: [],
       ruleSet: "hone",
       fileText: fileTextReading(
@@ -511,7 +518,19 @@ describe("createItemFolderCatalogueRepository", () => {
       error: {
         kind: "file-malformed",
         path: "/content/typescript/recipes/a.json",
-        detail: { kind: "unconverted", text: "holds an example with no anchor" },
+        detail: {
+          kind: "item",
+          fault: {
+            kind: "facts-refused",
+            fields: [
+              {
+                kind: "field-refused",
+                path: ["examples", 3, "anchor"],
+                refusal: { kind: "missing" },
+              },
+            ],
+          },
+        },
       },
     });
   });
@@ -552,8 +571,8 @@ describe("createItemFolderCatalogueRepository", () => {
         kind: "file-malformed",
         path: "/content/principles/tests-are-ours.md",
         detail: {
-          kind: "unconverted",
-          text: "has no tests-are-ours.json beside it to hold its facts",
+          kind: "item",
+          fault: { kind: "facts-file-missing", facts: "tests-are-ours.json" },
         },
       },
     });
@@ -631,8 +650,8 @@ describe("createItemFolderCatalogueRepository", () => {
         kind: "file-malformed",
         path: "/content/principles/tests-are-ours.json",
         detail: {
-          kind: "unconverted",
-          text: "has no tests-are-ours.md beside it to hold its title and prose",
+          kind: "item",
+          fault: { kind: "page-missing", page: "tests-are-ours.md" },
         },
       },
     });
@@ -679,8 +698,14 @@ describe("createItemFolderCatalogueRepository", () => {
         kind: "file-malformed",
         path: "/content/rules/written-out-answers.json",
         detail: {
-          kind: "unconverted",
-          text: '✖ Invalid input: expected string, received undefined\n  → at principle\n✖ Invalid option: expected one of "accepted"|"proposed"\n  → at standing',
+          kind: "item",
+          fault: {
+            kind: "facts-refused",
+            fields: [
+              { kind: "field-refused", path: ["principle"], refusal: { kind: "missing" } },
+              { kind: "field-refused", path: ["standing"], refusal: { kind: "missing" } },
+            ],
+          },
         },
       },
     });
@@ -775,6 +800,57 @@ describe("createItemFolderCatalogueRepository", () => {
         detail: {
           kind: "unconverted",
           text: expect.stringContaining("names tests-are-ours, which the catalogue does not hold"),
+        },
+      },
+    });
+  });
+
+  it("fails naming the root when an example's recipe is not in the folder", () => {
+    const root = createAbsoluteRoot(ROOT);
+    assert(root.outcome === "ok");
+    const directory: DirectoryPort = {
+      list: vi
+        .fn<DirectoryPort["list"]>()
+        .mockReturnValueOnce({ outcome: "ok", value: [{ name: "typescript", kind: "directory" }] })
+        .mockReturnValueOnce({ outcome: "ok", value: [{ name: "recipes", kind: "directory" }] })
+        .mockReturnValueOnce({ outcome: "ok", value: [{ name: "gone", kind: "directory" }] })
+        .mockReturnValueOnce({
+          outcome: "ok",
+          value: [
+            { name: "a-let.json", kind: "file" },
+            { name: "a-let.md", kind: "file" },
+          ],
+        }),
+      create: vi.fn<DirectoryPort["create"]>(),
+    };
+
+    const holding = createItemFolderCatalogueRepository({
+      mapRecipeToSplit: vi.fn<MapRecipeToSplit>(),
+      inheritedRecordKinds: [],
+      ruleSet: "hone",
+      fileText: fileTextReading(
+        vi
+          .fn<FileTextPort["read"]>()
+          .mockReturnValueOnce({ outcome: "ok", value: "# A let\n" })
+          .mockReturnValueOnce({
+            outcome: "ok",
+            value: '{ "answers": [{ "check": "rebinding#test-body", "form": "a-let" }] }',
+          }),
+      ),
+      directory,
+      path: PATH,
+      root: root.value,
+      beside: NOTHING_BESIDE,
+    }).read();
+
+    expect(holding).toEqual({
+      outcome: "failed",
+      error: {
+        kind: "file-malformed",
+        path: "/content",
+        detail: {
+          kind: "item",
+          fault: { kind: "recipe-unheld", recipe: "gone", example: "a-let" },
         },
       },
     });

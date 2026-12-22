@@ -385,7 +385,7 @@ describe("createCataloguePages", () => {
     expect(pages).toEqual({
       outcome: "failed",
       error: expect.stringMatching(
-        /^rules\/principles\/one-place-decides\.md .*\bone-place-decides\.json\b/u,
+        /^load failure: file-malformed rules\/principles\/one-place-decides\.md .*\bone-place-decides\.json\b/u,
       ),
     });
   });
@@ -420,7 +420,30 @@ describe("createCataloguePages", () => {
     expect(pages).toEqual({
       outcome: "failed",
       error: expect.stringMatching(
-        /^rules\/principles\/one-place-decides\.json .*\bone-place-decides\.md\b/u,
+        /^load failure: file-malformed rules\/principles\/one-place-decides\.json .*\bone-place-decides\.md\b/u,
+      ),
+    });
+  });
+
+  it("fails naming the rules folder when an example's recipe is not among the items", () => {
+    const pages = createCataloguePages({
+      path: PATH,
+      engineBindings: NO_ENGINES,
+      clauses: NO_CLAUSES,
+      files: [
+        NAMES,
+        { path: "rules/typescript/recipes/gone/a-let.md", text: "# A let\n" },
+        {
+          path: "rules/typescript/recipes/gone/a-let.json",
+          text: '{ "answers": [{ "check": "rebinding#test-body", "form": "a-let" }] }',
+        },
+      ],
+    });
+
+    expect(pages).toEqual({
+      outcome: "failed",
+      error: expect.stringMatching(
+        /^load failure: file-malformed rules\/ .*\ba-let\b.*\bgone\b[^\n]*\n$/u,
       ),
     });
   });
