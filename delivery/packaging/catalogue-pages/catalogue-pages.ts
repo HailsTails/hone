@@ -15,7 +15,7 @@ import {
   type PlacedItemRefusal,
   type ProsedItem,
 } from "../../../src/infrastructure/content-files/item-folders/placed-item.ts";
-import { parsedJson } from "../../../src/infrastructure/content-files/parsed-json.ts";
+import { mapTextToJson } from "../../../src/infrastructure/content-files/parsed-json.ts";
 import type { CatalogueFile } from "../../../src/infrastructure/content-files/symptom-catalogues/symptom-catalogue-wire.ts";
 import {
   VERSION_ONE_NAMES_SEGMENTS,
@@ -116,16 +116,12 @@ const namesIn = (request: { readonly files: readonly SourceFile[] }): Rendered<V
   if (file === undefined) {
     return { outcome: "failed", error: `${NAMES_PATH} is not among the files` };
   }
-  const document = parsedJson({ text: file.text });
+  const document = mapTextToJson({ text: file.text });
   if (document.outcome === "failed") {
     return {
       outcome: "failed",
       error: mapLoadFailureToText({
-        failure: {
-          kind: "file-malformed",
-          path: NAMES_PATH,
-          detail: { kind: "unconverted", text: document.error },
-        },
+        failure: { kind: "file-malformed", path: NAMES_PATH, detail: document.error },
       }),
     };
   }

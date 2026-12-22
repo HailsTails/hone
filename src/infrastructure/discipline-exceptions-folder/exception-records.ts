@@ -34,7 +34,7 @@ import type { EngineId } from "../../domain/rule-set/identifier-types.ts";
 import { TOOL_IDENTITY } from "../../domain/rule-set/tool-identity.ts";
 import type { FileExceptionWhyChains } from "../../domain/settings/selection/file-exception-why-chains.ts";
 import type { SelectedClause, Selection } from "../../domain/settings/selection/selection.ts";
-import { parsedJson } from "../content-files/parsed-json.ts";
+import { mapTextToJson } from "../content-files/parsed-json.ts";
 import type { Equal } from "../engines/protocol/runner-module/type-equality.ts";
 import { repoPathSchema } from "../hone-records-folder/repo-path.ts";
 import { clauseAddressSchema } from "./clause-address.ts";
@@ -301,7 +301,7 @@ const legacyListing = (request: {
   readonly file: RepoPath;
 }): "listed" | "not-listed" => {
   const text = request.sourceTextsAtBase.get(request.source.path);
-  const document = text === undefined ? undefined : parsedJson({ text });
+  const document = text === undefined ? undefined : mapTextToJson({ text });
   if (document === undefined || document.outcome === "failed") {
     return "not-listed";
   }
@@ -790,7 +790,7 @@ export const importSourcesOf = (request: {
 export const exceptionEntriesOfText = (request: {
   readonly text: string;
 }): readonly StructuralExceptionEntry[] => {
-  const document = parsedJson({ text: request.text });
+  const document = mapTextToJson({ text: request.text });
   if (document.outcome === "failed") {
     return [];
   }

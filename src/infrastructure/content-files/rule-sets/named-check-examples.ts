@@ -21,7 +21,7 @@ import {
   type NamedPiece,
 } from "../../engines/named-piece.ts";
 import type { DeepReadonly, Equal } from "../../engines/protocol/runner-module/type-equality.ts";
-import { parsedJson } from "../parsed-json.ts";
+import { mapTextToJson } from "../parsed-json.ts";
 import { clauseCasesSchema, sourceCaseSchema } from "./rule-set-documents.ts";
 
 const EXAMPLE_CONVENTIONS = ["layers", "generated"] as const satisfies readonly ConventionKey[];
@@ -69,9 +69,9 @@ const readExamplesDocument = (request: {
       error: { kind: "file-unreadable", path, detail: read.error.detail },
     };
   }
-  const document = parsedJson({ text: read.value });
+  const document = mapTextToJson({ text: read.value });
   if (document.outcome === "failed") {
-    return malformed({ path, detail: { kind: "unconverted", text: document.error } });
+    return malformed({ path, detail: document.error });
   }
   const parsed = examplesSchema.safeParse(document.value);
   return parsed.success

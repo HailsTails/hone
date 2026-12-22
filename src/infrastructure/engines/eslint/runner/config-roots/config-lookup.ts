@@ -5,7 +5,7 @@ import type { RepoPath } from "../../../../../domain/repository/repo-path-types.
 import type { Result } from "../../../../../domain/result.ts";
 import type { RunnerFailure } from "../../../../../domain/runner/runner-failure.ts";
 import type { EslintConfigLookup } from "../../../../../domain/settings/eslint-config-lookup.ts";
-import { parsedJson } from "../../../../content-files/parsed-json.ts";
+import { mapTextToJson } from "../../../../content-files/parsed-json.ts";
 import {
   eslintVersionFileSchema,
   packageJsonSchema,
@@ -60,7 +60,7 @@ const installedEslintMajor = (
   if (text.outcome === "failed") {
     return "unknown";
   }
-  const json = parsedJson({ text: text.value });
+  const json = mapTextToJson({ text: text.value });
   const parsed = json.outcome === "ok" ? eslintVersionFileSchema.safeParse(json.value) : undefined;
   const major = parsed?.success ? Number.parseInt(parsed.data.version, 10) : Number.NaN;
   return Number.isNaN(major) ? "unknown" : major;
@@ -81,7 +81,7 @@ const scriptsOf = (
   const text = request.fileText.read({
     path: request.path.join({ segments: [request.repoRoot, request.packagePath] }),
   });
-  const json = text.outcome === "ok" ? parsedJson({ text: text.value }) : undefined;
+  const json = text.outcome === "ok" ? mapTextToJson({ text: text.value }) : undefined;
   const parsed = json?.outcome === "ok" ? packageJsonSchema.safeParse(json.value) : undefined;
   return parsed?.success ? Object.values(parsed.data.scripts ?? {}) : [];
 };

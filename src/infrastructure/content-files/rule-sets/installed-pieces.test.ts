@@ -378,7 +378,7 @@ describe("readCheckForms", () => {
       error: {
         kind: "file-malformed",
         path: REBINDING_PIECE_JSON,
-        detail: { kind: "unconverted", text: expect.any(String) },
+        detail: { kind: "parser-text", parser: "json", text: expect.any(String) },
       },
     });
     expect(fileText.read).toHaveBeenCalledExactlyOnceWith({ path: REBINDING_PIECE_JSON });

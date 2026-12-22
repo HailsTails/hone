@@ -1,19 +1,23 @@
 import { describe, expect, it } from "vitest";
 
-import { parsedJson } from "./parsed-json.ts";
+import { mapTextToJson } from "./parsed-json.ts";
 
-describe("parsedJson", () => {
+describe("mapTextToJson", () => {
   it("reads JSON text", () => {
-    expect(parsedJson({ text: '{"version":"1.0.0"}' })).toEqual({
+    const json = mapTextToJson({ text: '{"version":"1.0.0"}' });
+
+    expect(json).toEqual({
       outcome: "ok",
       value: { version: "1.0.0" },
     });
   });
 
   it("fails with the parser's message for text that is not JSON", () => {
-    expect(parsedJson({ text: "{" })).toMatchObject({
+    const json = mapTextToJson({ text: "{" });
+
+    expect(json).toEqual({
       outcome: "failed",
-      error: expect.any(String),
+      error: { kind: "parser-text", parser: "json", text: expect.any(String) },
     });
   });
 });
