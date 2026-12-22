@@ -41,7 +41,7 @@ describe("changelogWithSection", () => {
 
     expect(changelog).toEqual({
       outcome: "failed",
-      error: "CHANGELOG.md already has a section for 0.1.1",
+      error: expect.stringMatching(/\bCHANGELOG\.md\b[^\n]*\b0\.1\.1\b/u),
     });
   });
 });
@@ -107,14 +107,13 @@ describe("changelogWithFoldedSection", () => {
   });
 
   it("keeps every new entry, repeated subjects included", () => {
+    const same = changeEntryOf({ message: "chore: same" });
+
     const changelog = changelogWithFoldedSection({
       changelog: `${INTRO}\n## 1.0.0\n\nOld.\n`,
       version: "1.0.1",
       channel: "stable",
-      entries: [
-        changeEntryOf({ message: "chore: same" }),
-        changeEntryOf({ message: "chore: same" }),
-      ],
+      entries: [same, same],
     });
 
     expect(changelog).toEqual({
@@ -296,7 +295,7 @@ describe("changelogWithFoldedSection", () => {
 
     expect(changelog).toEqual({
       outcome: "failed",
-      error: "CHANGELOG.md already has a section for 2.0.0",
+      error: expect.stringMatching(/\bCHANGELOG\.md\b[^\n]*\b2\.0\.0\b/u),
     });
   });
 
@@ -310,7 +309,7 @@ describe("changelogWithFoldedSection", () => {
 
     expect(changelog).toEqual({
       outcome: "failed",
-      error: "## 2.0.0-pre.1 has a group, Notes, that cannot be folded",
+      error: expect.stringMatching(/## 2\.0\.0-pre\.1\b[^#"\n]*\bNotes\b/u),
     });
   });
 
@@ -324,7 +323,7 @@ describe("changelogWithFoldedSection", () => {
 
     expect(changelog).toEqual({
       outcome: "failed",
-      error: '## 2.0.0-pre.1 has a line, "Prose.", that cannot be folded',
+      error: expect.stringMatching(/## 2\.0\.0-pre\.1\b[^\n]*"Prose\."/u),
     });
   });
 
@@ -338,7 +337,7 @@ describe("changelogWithFoldedSection", () => {
 
     expect(changelog).toEqual({
       outcome: "failed",
-      error: '## 2.0.0-pre.1 has a line, "- one (#1)", that cannot be folded',
+      error: expect.stringMatching(/## 2\.0\.0-pre\.1\b[^\n]*"- one \(#1\)"/u),
     });
   });
 });

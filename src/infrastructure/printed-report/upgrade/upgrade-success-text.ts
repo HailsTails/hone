@@ -6,6 +6,7 @@ import type { AbsolutePath } from "../../../domain/repository/absolute-path-type
 import type { RepoPath } from "../../../domain/repository/repo-path-types.ts";
 import { clauseAddressText } from "../../../domain/rule-set/clause-address.ts";
 import { RULE_SET_NAMES_SEGMENTS } from "../../../domain/rule-set/version-one-names-location.ts";
+import { SETTINGS_FILE_NAME } from "../../../domain/settings/settings-file.ts";
 import type { CommandOutcome } from "../../command-line/outcomes/command-outcome.ts";
 import {
   debtOutcomeLine,
@@ -22,7 +23,7 @@ const NOTHING_TO_UPGRADE: CommandOutcome = {
 
 const LAYERS_LIST_WRITTEN: CommandOutcome = {
   code: 0,
-  text: "rewrote layers in hone.config.json from the earlier object form, with no change in meaning; commit what it wrote\n",
+  text: `rewrote layers in ${SETTINGS_FILE_NAME} from the earlier object form, with no change in meaning; commit what it wrote\n`,
 };
 
 const shownOf = (request: {
