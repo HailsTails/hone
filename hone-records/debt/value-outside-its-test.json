@@ -53,11 +53,6 @@
     },
     {
       "answers": "value-outside-its-test#test-body",
-      "file": "delivery/speed-baseline/write-speed-sides.test.ts",
-      "findings": 1
-    },
-    {
-      "answers": "value-outside-its-test#test-body",
       "file": "src/application/run/checked-tree-of.test.ts",
       "findings": 4
     },

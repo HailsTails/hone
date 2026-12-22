@@ -61,17 +61,13 @@ jobs:
         run: npm install --global bun@1.4.4
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
-      - name: Choose the baseline, the newest stable release holding the sample settings for a release pull request, else the merge base
+      - name: Choose the baseline, the newest stable release holding the sample settings for a release pull request, else the merge base, both run with the head's sample settings
         id: baseline
         run: |
           if [ "$RELEASE_PULL_REQUEST" = "true" ]; then
             revision="$(node delivery/speed-baseline/baseline-releases-command.ts "$(git tag --list 'v*')" | while read -r tag; do if git cat-file -e "$tag:$SAMPLE_SETTINGS" 2>/dev/null; then echo "$tag"; break; fi; done)"
           else
             revision="$(git merge-base HEAD "$BASE_SHA")"
-            if ! git cat-file -e "$revision:$SAMPLE_SETTINGS" 2>/dev/null; then
-              echo "::notice::The merge base does not hold $SAMPLE_SETTINGS yet, so this sample has nothing to be compared with"
-              revision=""
-            fi
           fi
           echo "revision=$revision" >> "$GITHUB_OUTPUT"
           [ -n "$revision" ] || [ "$RELEASE_PULL_REQUEST" != "true" ] || echo "::notice::No stable release holds $SAMPLE_SETTINGS yet, so this release has nothing to be compared with"

@@ -20,12 +20,12 @@ type SideTreePorts = TargetTreeReadPorts & {
 const writeSideRecords = (request: {
   readonly ports: Pick<SideTreePorts, "settings" | "honeCommands">;
   readonly install: SideInstall;
-  readonly root: AbsolutePath;
+  readonly settingsRoot: AbsolutePath;
   readonly sample: SideSample;
 }): Result<null, PreparationFailure> => {
   const { ports, install } = request;
   const settings = ports.settings.write({
-    honeRoot: request.root,
+    honeRoot: request.settingsRoot,
     copy: install.directory,
     settings: request.sample.settings,
   });
@@ -48,7 +48,7 @@ const writeSideRecords = (request: {
 export const writeSideTree = (request: {
   readonly ports: SideTreePorts;
   readonly install: SideInstall;
-  readonly root: AbsolutePath;
+  readonly settingsRoot: AbsolutePath;
   readonly sample: SideSample;
 }): TargetTree => {
   const recorded = writeSideRecords(request);
