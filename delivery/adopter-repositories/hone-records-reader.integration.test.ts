@@ -42,7 +42,15 @@ const BASE_JUDGED = absolutePathSchema.parse(
 
 const AUTHORISED_IMPORTS = "hone-records/authorised-locations/outside-import-past-a-boundary.json";
 
+const GIT_INIT = ["init", "-q", BASE_JUDGED];
+
+const GIT_ADD = ["--git-dir", `${BASE_JUDGED}/.git`, "--work-tree", BASE_JUDGED, "add", "-A"];
+
 const GIT_COMMIT = [
+  "--git-dir",
+  `${BASE_JUDGED}/.git`,
+  "--work-tree",
+  BASE_JUDGED,
   "-c",
   "user.name=hone-records",
   "-c",
@@ -122,9 +130,9 @@ describe("Hone's records over a real hone-records folder with a real git base", 
     const made = [
       scratch.removeTree({ path: BASE_JUDGED }),
       scratch.makeDirectory({ path: `${BASE_JUDGED}/hone-records/authorised-locations` }),
-      commands.run({ command: "git", arguments: ["init", "-q"], directory: BASE_JUDGED }),
+      commands.run({ command: "git", arguments: GIT_INIT, directory: INSTALL_ROOT }),
       fileText.write({ path: `${BASE_JUDGED}/${AUTHORISED_IMPORTS}`, text: BASE_TEXT }),
-      commands.run({ command: "git", arguments: ["add", "-A"], directory: BASE_JUDGED }),
+      commands.run({ command: "git", arguments: GIT_ADD, directory: BASE_JUDGED }),
       commands.run({ command: "git", arguments: GIT_COMMIT, directory: BASE_JUDGED }),
     ];
     const head = createDefaultGitCommitPort().readCommit({
@@ -163,9 +171,9 @@ describe("Hone's records over a real hone-records folder with a real git base", 
     const made = [
       scratch.removeTree({ path: BASE_JUDGED }),
       scratch.makeDirectory({ path: `${BASE_JUDGED}/hone-records/authorised-locations` }),
-      commands.run({ command: "git", arguments: ["init", "-q"], directory: BASE_JUDGED }),
+      commands.run({ command: "git", arguments: GIT_INIT, directory: INSTALL_ROOT }),
       fileText.write({ path: `${BASE_JUDGED}/${AUTHORISED_IMPORTS}`, text: BASE_TEXT }),
-      commands.run({ command: "git", arguments: ["add", "-A"], directory: BASE_JUDGED }),
+      commands.run({ command: "git", arguments: GIT_ADD, directory: BASE_JUDGED }),
       commands.run({ command: "git", arguments: GIT_COMMIT, directory: BASE_JUDGED }),
       fileText.write({ path: `${BASE_JUDGED}/${AUTHORISED_IMPORTS}`, text: reworded }),
     ];
