@@ -1,12 +1,16 @@
-import type { ReportedSpecifics, Specific } from "../../../../domain/language-layer/specifics.ts";
+import {
+  mapSpecificsToReported,
+  type ReportedSpecifics,
+  type Specific,
+} from "../../../../domain/language-layer/specifics.ts";
 import { mapSpanTextToDeclaredName } from "./declared-name.ts";
 
-type SpecificSource = "reported-span" | "piece";
-
-const SPECIFIC_SOURCES: { readonly [Reported in Specific]: SpecificSource } = {
-  "outside-party": "piece",
-  "target-type": "piece",
-  "flagged-name": "reported-span",
+const SPAN_SPECIFICS: {
+  readonly [Reported in Specific]: (request: { readonly name: string }) => ReportedSpecifics;
+} = {
+  "outside-party": () => ({}),
+  "target-type": () => ({}),
+  "flagged-name": ({ name }) => ({ "flagged-name": name }),
 };
 
 export const createSpanSpecifics = (request: {
@@ -14,11 +18,10 @@ export const createSpanSpecifics = (request: {
   readonly spanText: string;
 }): { readonly specifics?: ReportedSpecifics } => {
   const declared = mapSpanTextToDeclaredName(request.spanText);
-  const read =
-    declared.kind === "unread"
-      ? []
-      : request.reported
-          .filter((specific) => SPECIFIC_SOURCES[specific] === "reported-span")
-          .map((specific) => [specific, declared.name]);
-  return read.length === 0 ? {} : { specifics: Object.fromEntries(read) };
+  if (declared.kind === "unread") return {};
+  const specifics = request.reported.reduce<ReportedSpecifics>(
+    (read, specific) => ({ ...read, ...SPAN_SPECIFICS[specific]({ name: declared.name }) }),
+    {},
+  );
+  return mapSpecificsToReported({ specifics }).length === 0 ? {} : { specifics };
 };
