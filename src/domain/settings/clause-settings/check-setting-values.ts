@@ -61,7 +61,8 @@ const createPattern = (request: {
         setting: request.name,
         entry: request.source,
         engine: {
-          kind: "unconverted",
+          kind: "parser-text",
+          parser: "regular-expression",
           text: thrown instanceof Error ? thrown.message : String(thrown),
         },
       },

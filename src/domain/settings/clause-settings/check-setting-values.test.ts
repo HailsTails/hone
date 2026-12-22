@@ -54,7 +54,7 @@ describe("createCheckSettingValue", () => {
     });
   });
 
-  it("refuses a pattern that does not compile, carrying the engine's reason unconverted", () => {
+  it("refuses a pattern that does not compile, carrying the engine's reason as its parser's words", () => {
     const request = { name: "trackerPatterns", kind: "pattern-list", value: ["^a$", "("] } as const;
 
     const created = createCheckSettingValue(request);
@@ -65,7 +65,7 @@ describe("createCheckSettingValue", () => {
         kind: "not-a-pattern",
         setting: "trackerPatterns",
         entry: "(",
-        engine: { kind: "unconverted", text: expect.any(String) },
+        engine: { kind: "parser-text", parser: "regular-expression", text: expect.any(String) },
       },
     });
   });
