@@ -122,7 +122,13 @@ const sharedLoadFailureSchema = z.discriminatedUnion("kind", [
   z.strictObject({
     kind: z.literal("install-root-unresolvable"),
     url: z.string(),
-    detail: z.string(),
+    cause: z.discriminatedUnion("kind", [
+      z.strictObject({
+        kind: z.literal("entry-unresolved"),
+        detail: z.string(),
+      }),
+      z.strictObject({ kind: z.literal("root-not-absolute"), foldersAbove: z.number() }),
+    ]),
   }),
   z.strictObject({ kind: z.literal("file-unwritable"), path: z.string(), detail: z.string() }),
   z.strictObject({ kind: z.literal("file-unremovable"), file: repoPathSchema, detail: z.string() }),

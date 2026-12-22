@@ -1,4 +1,5 @@
 import type { GitFault } from "../../domain/repository/git-fault.ts";
+import { mapExecutionFailureToText } from "./execution-failure-text.ts";
 import {
   type FailureFieldsTable,
   mapFailureToFields,
@@ -7,8 +8,7 @@ import { quoted } from "./printed-text.ts";
 
 const GIT_FAULT_FIELDS: FailureFieldsTable<GitFault, unknown> = {
   "parser-text": ({ failure }) => [failure.text],
-  unconverted: ({ failure }) => [failure.text],
-  "ended-by-signal": ({ failure }) => ["git was ended by signal", failure.signal],
+  "run-failed": ({ failure }) => [mapExecutionFailureToText(failure)],
   "path-not-a-repo-path": ({ failure }) => [
     "git listed a path that is not a repo path:",
     failure.path,
@@ -32,8 +32,7 @@ type GitReason = { readonly words: "git" | "cause"; readonly line: string };
 
 const GIT_FAULT_WORDS: Readonly<Record<GitFault["kind"], GitReason["words"]>> = {
   "parser-text": "git",
-  unconverted: "cause",
-  "ended-by-signal": "cause",
+  "run-failed": "cause",
   "path-not-a-repo-path": "cause",
   "commit-name-incomplete": "cause",
   "rename-listing-incomplete": "cause",

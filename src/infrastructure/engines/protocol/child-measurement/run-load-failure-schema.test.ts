@@ -33,6 +33,20 @@ describe("runLoadFailureSchema, a failure no context owns yet", () => {
   });
 
   it.each([
+    { kind: "root-not-absolute", foldersAbove: 2 },
+    { kind: "entry-unresolved", detail: "the text is not a file: URL" },
+  ])("reads an unresolvable install root's $kind cause back whole", (cause) => {
+    const failure = {
+      context: "shared",
+      failure: { kind: "install-root-unresolvable", url: "file:///hone/src/hone.ts", cause },
+    };
+
+    const parsed = runLoadFailureSchema.safeParse(failure);
+
+    expect(parsed).toEqual({ success: true, data: failure });
+  });
+
+  it.each([
     { kind: "parser-text", parser: "json", text: "Unexpected token }" },
     { kind: "unconverted", text: "form a names unregistered check b#c" },
   ])("reads a malformed file's $kind back whole", (detail) => {

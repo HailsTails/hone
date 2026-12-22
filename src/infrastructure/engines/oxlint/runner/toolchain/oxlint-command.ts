@@ -5,6 +5,7 @@ import {
   type RunnerFailure,
 } from "../../../../../domain/runner/runner-failure.ts";
 import { createDefaultExecutionPort } from "../../../../node/process/execution-port.ts";
+import { mapExecutionFailureToText } from "../../../../printed-report/execution-failure-text.ts";
 
 const executable = process.execPath;
 const execution = createDefaultExecutionPort({
@@ -64,7 +65,8 @@ export const runOxlintCommand = (request: {
     arguments: [request.cli, ...request.arguments],
     cwd: request.folder,
   });
-  if (executed.outcome === "failed") return createToolFailure({ detail: executed.error.detail });
+  if (executed.outcome === "failed")
+    return createToolFailure({ detail: mapExecutionFailureToText({ failure: executed.error }) });
   const { status, stdout, stderr } = executed.value;
   return status !== 0 && (status !== 1 || stdout.trim() === "")
     ? createToolFailure({

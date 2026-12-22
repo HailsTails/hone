@@ -46,7 +46,10 @@ it("refuses a fresh directory under a parent that is not there", () => {
 
   const created = createFreshDirectory({ parent, prefix: "x-" });
 
-  expect(created).toEqual({ outcome: "failed", error: { detail: expect.any(String) } });
+  expect(created).toEqual({
+    outcome: "failed",
+    error: { kind: "parser-text", parser: "node", text: expect.stringMatching(/\bENOENT\b/u) },
+  });
 });
 
 it("leaves an allocated directory for its caller to remove", () => {
@@ -81,7 +84,7 @@ it("refuses a temporary directory inside the folder it must stay outside", () =>
 
   expect(refused).toEqual({
     outcome: "failed",
-    error: { detail: "The system temporary directory must be outside the checked repository" },
+    error: { kind: "inside-repository" },
   });
 });
 

@@ -32,7 +32,7 @@ describe("createTemporaryFolderPort write", () => {
     assert(repoRoot.outcome === "ok");
     const allocateOutside = vi.fn<typeof createTemporaryDirectoryOutside>().mockReturnValue({
       outcome: "failed",
-      error: { detail: "system temporary path is unavailable" },
+      error: { kind: "parser-text", parser: "node", text: "system temporary path is unavailable" },
     });
     const create = vi.fn<DirectoryPort["create"]>();
     const temporaryFolders = createTemporaryFolderPort({
