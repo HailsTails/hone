@@ -33,11 +33,6 @@
     },
     {
       "answers": "value-outside-its-test#test-body",
-      "file": "delivery/install-proof/run-install-proof.test.ts",
-      "findings": 6
-    },
-    {
-      "answers": "value-outside-its-test#test-body",
       "file": "delivery/packaging/catalogue-pages/principles-page.test.ts",
       "findings": 2
     },
@@ -368,11 +363,6 @@
     },
     {
       "answers": "value-outside-its-test#test-body",
-      "file": "src/infrastructure/engines/oxlint/runner/projection/oxlint-projection.integration.test.ts",
-      "findings": 8
-    },
-    {
-      "answers": "value-outside-its-test#test-body",
       "file": "src/infrastructure/engines/oxlint/runner/projection/oxlint-projection.test.ts",
       "findings": 2
     },
@@ -529,11 +519,6 @@
     {
       "answers": "value-outside-its-test#test-body",
       "file": "src/infrastructure/hone-records-folder/writing/records-store.test.ts",
-      "findings": 1
-    },
-    {
-      "answers": "value-outside-its-test#test-body",
-      "file": "src/infrastructure/node/file-system/directory-tree-port.test.ts",
       "findings": 1
     },
     {

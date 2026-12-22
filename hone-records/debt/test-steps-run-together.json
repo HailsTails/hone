@@ -8,11 +8,6 @@
     },
     {
       "answers": "test-steps-run-together#test-body",
-      "file": "delivery/install-proof/run-install-proof.test.ts",
-      "findings": 16
-    },
-    {
-      "answers": "test-steps-run-together#test-body",
       "file": "delivery/packaging/building/package-plan.test.ts",
       "findings": 3
     },
@@ -20,11 +15,6 @@
       "answers": "test-steps-run-together#test-body",
       "file": "delivery/packaging/type-declarations/typescript-declaration-port.test.ts",
       "findings": 1
-    },
-    {
-      "answers": "test-steps-run-together#test-body",
-      "file": "delivery/speed-baseline/git-adapter.integration.test.ts",
-      "findings": 6
     },
     {
       "answers": "test-steps-run-together#test-body",
@@ -184,11 +174,6 @@
     {
       "answers": "test-steps-run-together#test-body",
       "file": "src/infrastructure/hone-records-folder/why-chain-causal.test.ts",
-      "findings": 1
-    },
-    {
-      "answers": "test-steps-run-together#test-body",
-      "file": "src/infrastructure/node/file-system/temporary-directory-port.test.ts",
       "findings": 1
     },
     {

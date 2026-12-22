@@ -150,9 +150,13 @@ describe("readPiecePlugin", () => {
       reusedRules: { read: vi.fn<ReusedRulePort["read"]>() },
     });
 
-    expect(read).toMatchObject({
+    expect(read).toEqual({
       outcome: "failed",
-      error: { kind: "plugin-invalid", pluginModule: "plugin.ts" },
+      error: {
+        kind: "plugin-invalid",
+        pluginModule: "plugin.ts",
+        detail: "✖ Invalid input: expected record, received string\n  → at default.rules",
+      },
     });
   });
 });
@@ -174,6 +178,10 @@ describe("mapPiecePluginFailureToText", () => {
         detail: "rules: expected record",
       },
       text: "the plugin module plugin.ts is not an ESLint plugin: rules: expected record",
+    },
+    {
+      failure: { kind: "source-unread", reuses: "typescript-eslint", rule: "max-params" },
+      text: "the reused rule max-params needs typescript-eslint, which this run did not read",
     },
     {
       failure: { kind: "rule-missing", reuses: "eslint", rule: "no-such-rule" },

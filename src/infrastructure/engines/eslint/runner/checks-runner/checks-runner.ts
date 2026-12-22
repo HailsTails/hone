@@ -70,7 +70,11 @@ import {
   eslintRuleIdsOf,
 } from "../hone-plugin/check-rule-id.ts";
 import type { ChecksPlugin } from "../hone-plugin/checks-plugin.ts";
-import { honePluginAt, honePluginFailureText } from "../hone-plugin/hone-plugin.ts";
+import {
+  honePluginAt,
+  honePluginFailureText,
+  mapSelectionToReusedRules,
+} from "../hone-plugin/hone-plugin.ts";
 import { createNamedLintedFindings } from "../lint-findings/checks-lint-findings.ts";
 import {
   MISNAMED_DISABLE_RULE,
@@ -98,7 +102,6 @@ import {
   mapRulesToNamespaceSources,
   type NamespaceSources,
 } from "../pieces/namespace-sources.ts";
-import { mapPieceSettingsToReusedSources } from "../pieces/requested-sources.ts";
 import { mapReusedRuleFailureToText } from "../pieces/reused-rule-failure-text.ts";
 import type { PieceRule, ReusedRulePort } from "../pieces/reused-rule-port.ts";
 import {
@@ -111,8 +114,9 @@ import {
 import { type CoreInstall, coreInstallOf } from "../projection/core-install.ts";
 import {
   checksPluginImportOf,
-  type ProjectionFailure,
   createProjectedNamedChecks,
+  mapProjectedChecksToReusedSources,
+  mapProjectionFailureToRunnerFailure,
 } from "../projection/projected-checks.ts";
 import {
   type ChecksProjectionOutputs,
@@ -190,19 +194,6 @@ const toolFailed = (request: {
   outcome: "failed",
   error: { kind: "tool-failed", detail: request.detail },
 });
-
-const projectionFailureOf = (request: { readonly failure: ProjectionFailure }): RunnerFailure => {
-  const { failure } = request;
-  switch (failure.kind) {
-    case "piece-invalid":
-      return failure;
-    case "check-unknown":
-      return {
-        kind: "tool-failed",
-        detail: `${failure.address} names no check that runs on ESLint`,
-      };
-  }
-};
 
 const toolChecksOf = (request: {
   readonly run: Pick<NamedEngineRunRequest, "checks">;
@@ -314,6 +305,7 @@ const loadedPlugin = (request: {
 
 const builtPlugin = async (request: {
   readonly run: NamedEngineRunRequest;
+  readonly projected: readonly ProjectedCheck[];
   readonly checkRuleIds: readonly string[];
   readonly ports: ChecksRunnerPorts;
   readonly platform: EslintPlatformPorts;
@@ -326,7 +318,10 @@ const builtPlugin = async (request: {
     path: request.platform.path,
     modules: request.platform.modules,
     boundary: request.ports.eslint.boundary,
-    reusedRules: request.reusedRules,
+    reusedRulesFor: mapSelectionToReusedRules({
+      selectedRuleIds: new Set(request.projected.map(({ ruleId }) => ruleId)),
+      reusedRules: request.reusedRules,
+    }),
   });
   return plugin.outcome === "failed"
     ? toolFailed({ detail: honePluginFailureText({ failure: plugin.error }) })
@@ -1121,9 +1116,7 @@ const loadPlugins = async (
   },
 ): Promise<Result<LintRequest["plugins"], RunnerFailure>> => {
   const reusedRules = await request.ports.eslint.reusedRuleSources.read({
-    sources: mapPieceSettingsToReusedSources({
-      settings: request.run.bindings.map(({ settings }) => settings),
-    }),
+    sources: mapProjectedChecksToReusedSources({ projected: request.projected }),
   });
   if (reusedRules.outcome === "failed") return reusedRules;
   const plugin = await builtPlugin({ ...request, reusedRules: reusedRules.value });
@@ -1145,7 +1138,10 @@ const projectedRun = async (request: ProjectedRunRequest): Promise<MeasuredRun> 
   const checks = run.checks ?? [];
   const projected = createProjectedNamedChecks({ checks, bindings: run.bindings });
   if (projected.outcome === "failed") {
-    return { outcome: "failed", error: projectionFailureOf({ failure: projected.error }) };
+    return {
+      outcome: "failed",
+      error: mapProjectionFailureToRunnerFailure({ failure: projected.error }),
+    };
   }
   const selected = createSelectedNamedChecks({ checks, projected: projected.value });
   if (selected.outcome === "failed" || selected.value.length === 0) {
@@ -1197,7 +1193,10 @@ const createProjectedFiles = (request: {
     bindings: request.run.bindings,
   });
   if (projected.outcome === "failed") {
-    return { outcome: "failed", error: projectionFailureOf({ failure: projected.error }) };
+    return {
+      outcome: "failed",
+      error: mapProjectionFailureToRunnerFailure({ failure: projected.error }),
+    };
   }
   const selected = createSelectedNamedChecks({
     checks: request.run.checks ?? [],

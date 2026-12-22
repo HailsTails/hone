@@ -55,14 +55,14 @@ describe("createDefaultFileCreationPort", () => {
     const scratch = createTemporaryDirectoryOutside({ outside: testFolder.value });
     assert(scratch.outcome === "ok");
     onTestFinished(() => {
-      createDefaultDirectoryTreePort({}).remove({ path: scratch.value });
+      createDefaultDirectoryTreePort().remove({ path: scratch.value });
     });
     const file = path.resolve({ path: `${scratch.value}/taken.txt` });
     assert(file.outcome === "ok");
     const written = createDefaultFileTextPort({}).write({ path: file.value, text: "taken" });
     assert(written.outcome === "ok");
 
-    const created = createDefaultFileCreationPort({}).createNew({
+    const created = createDefaultFileCreationPort().createNew({
       path: file.value,
       text: "projection",
     });

@@ -32,7 +32,7 @@ type BoundCatalogueSource = {
 export const readBoundCatalogue = (
   source: BoundCatalogueSource,
 ): Result<CatalogueHolding, VersionTwoLoadFailure> => {
-  const holding = createSymptomCatalogueRepository(source).read({});
+  const holding = createSymptomCatalogueRepository(source).read();
   if (holding.outcome === "failed") {
     return holding;
   }

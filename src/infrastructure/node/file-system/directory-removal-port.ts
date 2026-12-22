@@ -27,7 +27,5 @@ export const createDirectoryRemovalPort = (options: {
   },
 });
 
-export const createDefaultDirectoryRemovalPort = (
-  _options: Record<string, never>,
-): DirectoryRemovalPort =>
+export const createDefaultDirectoryRemovalPort = (): DirectoryRemovalPort =>
   createDirectoryRemovalPort({ surface: { removeEmpty: removeEmptyDirectory } });

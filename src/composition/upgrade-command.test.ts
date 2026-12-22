@@ -409,7 +409,7 @@ describe("createUpgradeInput", () => {
       versionOneProjectionFile,
     });
 
-    const settingsText = input.settingsText.read({});
+    const settingsText = input.settingsText.read();
     const runSettings = input.runSettingsOf({ repoRoot });
 
     const settingsRead = vi.mocked(command.fileText.read).mock.calls;

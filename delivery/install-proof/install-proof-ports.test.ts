@@ -288,18 +288,17 @@ describe("createScratchFilesPort realPathOf", () => {
 });
 
 describe("createDefaultScratchFilesPort lists and removes a tree through the directory tree port", () => {
-  const SCRATCH = absolutePathSchema.parse(
-    `${import.meta.dirname}/../../artefacts/install-proof-ports-default-scratch`,
-  );
-
   it("lists each entry of a tree by slash-separated path and kind, then removes the whole tree", () => {
     const scratch = createDefaultScratchFilesPort();
-    createDefaultDirectoryPort({}).create({ path: absolutePathSchema.parse(`${SCRATCH}/folder`) });
-    createDefaultFileTextPort({}).write({ path: `${SCRATCH}/folder/file.txt`, text: "text" });
+    const created = scratch.createTemporaryDirectory({ prefix: "hone-scratch-tree-" });
+    assert(created.outcome === "ok");
+    const folder = absolutePathSchema.parse(created.value);
+    createDefaultDirectoryPort({}).create({ path: absolutePathSchema.parse(`${folder}/folder`) });
+    createDefaultFileTextPort({}).write({ path: `${folder}/folder/file.txt`, text: "text" });
 
-    const tree = scratch.listTree({ path: SCRATCH });
-    const removal = scratch.removeTree({ path: SCRATCH });
-    const kind = createDefaultEntryKindPort({}).kindOf({ path: SCRATCH });
+    const tree = scratch.listTree({ path: folder });
+    const removal = scratch.removeTree({ path: folder });
+    const kind = createDefaultEntryKindPort({}).kindOf({ path: folder });
 
     expect({ tree, removal, kind }).toEqual({
       tree: {
@@ -315,10 +314,16 @@ describe("createDefaultScratchFilesPort lists and removes a tree through the dir
   });
 
   it("reports listing a tree that is not there as a failure", () => {
-    const tree = createDefaultScratchFilesPort().listTree({ path: SCRATCH });
+    const scratch = createDefaultScratchFilesPort();
+    const created = scratch.createTemporaryDirectory({ prefix: "hone-scratch-absent-" });
+    assert(created.outcome === "ok");
+    scratch.removeTree({ path: created.value });
 
-    expect(tree).toMatchObject({
+    const tree = scratch.listTree({ path: created.value });
+
+    expect(tree).toEqual({
       outcome: "failed",
+      error: { kind: "effect-failed", detail: expect.stringMatching(/^ENOENT: /u) },
     });
   });
 });

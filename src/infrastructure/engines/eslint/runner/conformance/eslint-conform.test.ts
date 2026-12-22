@@ -361,6 +361,49 @@ describe("conformedNamedCases", () => {
     });
   });
 
+  it("asks for no reused package for a piece that loads its own plugin module", async () => {
+    const acmeRuleSet = createRuleSetName("acme");
+    assert(acmeRuleSet.outcome === "ok");
+    const classFile = createRepoPath("cases/class.ts");
+    assert(classFile.outcome === "ok");
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    const readSources = vi.fn<ReusedRuleSourcesPort["read"]>().mockResolvedValue({
+      outcome: "ok",
+      value: { read: vi.fn<ReusedRulePort["read"]>() },
+    });
+
+    await conformedNamedCases({
+      binding: createAcmePieceBinding({
+        address: "authored-class-or-this#class-keyword",
+        ruleSetName: acmeRuleSet.value,
+        edition: firstEdition.value,
+        settings: {
+          pluginNamespace: "acme",
+          pluginModule: "cd14/cd14.eslint-plugin.ts",
+          rule: "no-class-authoring",
+        },
+      }),
+      cases: [{ ...CLASS_CASE, fileName: classFile.value }],
+      path: POSIX_PATH,
+      modules: {
+        load: vi.fn<ModuleLoaderPort["load"]>().mockResolvedValue({
+          outcome: "ok",
+          value: { default: PLUGIN },
+        }),
+      },
+      eslint: {
+        lintSourceCases: vi.fn<EslintPort["lintSourceCases"]>().mockResolvedValue(CLASS_VERDICTS),
+        reusedRuleSources: {
+          readPeers: vi.fn<ReusedRuleSourcesPort["readPeers"]>(),
+          read: readSources,
+        },
+      },
+    });
+
+    expect(readSources.mock.calls).toEqual([[{ sources: [] }]]);
+  });
+
   it("passes the rule a piece reuses from the loaded toolchain to the linter, loading no module", async () => {
     const acmeRuleSet = createRuleSetName("acme");
     assert(acmeRuleSet.outcome === "ok");

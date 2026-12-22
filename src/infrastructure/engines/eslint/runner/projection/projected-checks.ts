@@ -10,7 +10,9 @@ import type { Result } from "../../../../../domain/result.ts";
 import { TOOL_RULE_SET } from "../../../../../domain/rule-set/clause-address.ts";
 import type { CheckBinding, LintCheckBinding } from "../../../../../domain/runner/check-binding.ts";
 import type { PieceFailure } from "../../../../../domain/runner/piece-failure-types.ts";
+import type { RunnerFailure } from "../../../../../domain/runner/runner-failure.ts";
 import { eslintPieceSettingsSchema } from "../../../protocol/plugin-settings/eslint-piece-settings-schema.ts";
+import type { ReusedRuleSource } from "../../../protocol/plugin-settings/eslint-piece-settings-types.ts";
 import {
   CHECKS_PLUGIN_NAMESPACE,
   checkRuleIdOf,
@@ -46,7 +48,9 @@ const createProjectedRule = (request: {
     ruleId: checkRuleIdOf({ check: request.check }),
     options: readEslintCheckOptions(request),
   };
-  return request.scope === undefined ? projected : { ...projected, scope: request.scope };
+  const scoped = request.scope === undefined ? projected : { ...projected, scope: request.scope };
+  const { reuses } = request.settings;
+  return reuses === undefined ? scoped : { ...scoped, reuses };
 };
 
 const createPieceInvalid = (request: {
@@ -127,6 +131,27 @@ export const createProjectedNamedChecks = (request: {
       .map((binding) => createProjectedCheck({ binding, registered })),
   });
 };
+
+export const mapProjectionFailureToRunnerFailure = (request: {
+  readonly failure: ProjectionFailure;
+}): RunnerFailure => {
+  const { failure } = request;
+  switch (failure.kind) {
+    case "piece-invalid":
+      return failure;
+    case "check-unknown":
+      return {
+        kind: "tool-failed",
+        detail: `${failure.address} names no check that runs on ESLint`,
+      };
+  }
+};
+
+export const mapProjectedChecksToReusedSources = (request: {
+  readonly projected: readonly ProjectedCheck[];
+}): readonly ReusedRuleSource[] => [
+  ...new Set(request.projected.flatMap(({ reuses }) => (reuses === undefined ? [] : [reuses]))),
+];
 
 export const checksPluginImportOf = (request: {
   readonly path: PathPort;

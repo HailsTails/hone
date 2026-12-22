@@ -298,18 +298,8 @@
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "delivery/install-proof/run-install-proof.test.ts",
-      "findings": 19
-    },
-    {
-      "answers": "call-inside-an-assertion#test-body",
       "file": "delivery/packaging/packing/package-commands.test.ts",
       "findings": 12
-    },
-    {
-      "answers": "call-inside-an-assertion#test-body",
-      "file": "delivery/packaging/packing/package-packer.test.ts",
-      "findings": 1
     },
     {
       "answers": "call-inside-an-assertion#test-body",
@@ -375,11 +365,6 @@
       "answers": "call-inside-an-assertion#test-body",
       "file": "src/infrastructure/engines/walker/runner/pieces/syntax-callee-root.test.ts",
       "findings": 1
-    },
-    {
-      "answers": "call-inside-an-assertion#test-body",
-      "file": "src/infrastructure/hone-config-file/settings-text.test.ts",
-      "findings": 3
     },
     {
       "answers": "call-inside-an-assertion#test-body",

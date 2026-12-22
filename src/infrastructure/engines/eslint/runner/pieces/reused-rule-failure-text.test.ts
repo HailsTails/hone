@@ -15,4 +15,18 @@ describe("mapReusedRuleFailureToText", () => {
 
     expect(text).toBe("the reused rule no-such-rule is not one typescript-eslint holds");
   });
+
+  it("names the reused rule and the source this run did not read", () => {
+    const failure: ReusedRuleFailure = {
+      kind: "source-unread",
+      reuses: "typescript-eslint",
+      rule: "max-params",
+    };
+
+    const text = mapReusedRuleFailureToText({ failure });
+
+    expect(text).toBe(
+      "the reused rule max-params needs typescript-eslint, which this run did not read",
+    );
+  });
 });

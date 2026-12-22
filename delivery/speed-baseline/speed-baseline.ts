@@ -88,7 +88,7 @@ const ports: SpeedBaselinePorts = {
     directories,
     allocateOutside: createTemporaryDirectoryOutside,
   }),
-  directories: createDirectoryRemovalPort({ tree: createDefaultDirectoryTreePort({}) }),
+  directories: createDirectoryRemovalPort({ tree: createDefaultDirectoryTreePort() }),
   resolutions: createDefaultPackageManifestPort({ path }),
   checks: createHoneCheckPort({
     createExecution: createSampleExecutionPort,
