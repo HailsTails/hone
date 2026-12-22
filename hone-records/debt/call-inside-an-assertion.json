@@ -253,11 +253,6 @@
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "delivery/release/release-pull-request.test.ts",
-      "findings": 3
-    },
-    {
-      "answers": "call-inside-an-assertion#test-body",
       "file": "src/application/upgrade/found-tree/found-tree-git.test.ts",
       "findings": 1
     },

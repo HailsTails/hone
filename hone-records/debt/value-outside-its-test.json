@@ -23,16 +23,6 @@
     },
     {
       "answers": "value-outside-its-test#test-body",
-      "file": "delivery/release/release-state.test.ts",
-      "findings": 2
-    },
-    {
-      "answers": "value-outside-its-test#test-body",
-      "file": "delivery/release/release-tag.test.ts",
-      "findings": 1
-    },
-    {
-      "answers": "value-outside-its-test#test-body",
       "file": "delivery/speed-baseline/node-adapter.test.ts",
       "findings": 1
     },
