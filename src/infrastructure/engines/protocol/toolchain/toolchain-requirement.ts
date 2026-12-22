@@ -2,6 +2,7 @@ import { z } from "zod";
 
 import type { Result } from "../../../../domain/result.ts";
 import type {
+  FoundPeer,
   PeerKind,
   RunnerFailure,
   UnavailablePeer,
@@ -37,8 +38,6 @@ type Placement = "inside-install" | "outside-install";
 type Shadowing = "shadowed" | "unshadowed";
 
 const RELEASE_PATTERN = /^(\d+)\.(\d+)\.(\d+)$/;
-
-export const NOT_INSTALLED = "not installed";
 
 const MODULE_NOT_FOUND = "ERR_MODULE_NOT_FOUND";
 
@@ -96,7 +95,7 @@ export const supportedRange = (request: { readonly requirement: ReleaseRange }):
 
 const toolchainUnavailable = (request: {
   readonly requirement: ToolchainRequirement;
-  readonly found: string;
+  readonly found: FoundPeer;
 }): Result<never, RunnerFailure> => ({
   outcome: "failed",
   error: {
@@ -133,17 +132,17 @@ export const gatheredPeerFailure = (request: {
 const thrownState = (request: {
   readonly thrown: unknown;
   readonly packageName: string;
-}): string => {
+}): FoundPeer => {
   const parsed = moduleErrorSchema.safeParse(request.thrown);
   if (
     parsed.success &&
     parsed.data.code === MODULE_NOT_FOUND &&
     parsed.data.message.includes(`'${request.packageName}'`)
   ) {
-    return NOT_INSTALLED;
+    return { state: "not-installed" };
   }
   const detail = request.thrown instanceof Error ? request.thrown.message : String(request.thrown);
-  return `unloadable: ${detail}`;
+  return { state: "unloadable", detail };
 };
 
 const slashed = (request: { readonly path: string }): string =>
@@ -174,23 +173,26 @@ type PeerRequest<Module> = {
   readonly versionOf: (loaded: Module) => string;
 };
 
-type FoundPeer<Module> = { readonly loaded: Module; readonly version: string };
+type VersionedModule<Module> = { readonly loaded: Module; readonly version: string };
 
 const supportedPeer = <Module>(request: {
   readonly requirement: ToolchainRequirement;
-  readonly found: FoundPeer<Module>;
+  readonly found: VersionedModule<Module>;
 }): Result<Module, RunnerFailure> =>
   versionSupport({ requirement: request.requirement, version: request.found.version }) ===
   "supported"
     ? { outcome: "ok", value: request.found.loaded }
-    : toolchainUnavailable({ requirement: request.requirement, found: request.found.version });
+    : toolchainUnavailable({
+        requirement: request.requirement,
+        found: { state: "installed", version: request.found.version },
+      });
 
 const versionedPeer = <Module>(
   request: PeerRequest<Module>,
 ): Promise<Result<Module, RunnerFailure>> =>
   Promise.resolve()
     .then(request.load)
-    .then((loaded): FoundPeer<Module> => ({ loaded, version: request.versionOf(loaded) }))
+    .then((loaded): VersionedModule<Module> => ({ loaded, version: request.versionOf(loaded) }))
     .then(
       (found) => supportedPeer({ requirement: request.requirement, found }),
       (thrown: unknown) =>
@@ -227,7 +229,10 @@ const unlocatedPeer = (request: {
 }): Result<never, RunnerFailure> =>
   toolchainUnavailable({
     requirement: request.requirement,
-    found: `unloadable: ${request.unlocatable.url} (${request.unlocatable.detail})`,
+    found: {
+      state: "unloadable",
+      detail: `${request.unlocatable.url} (${request.unlocatable.detail})`,
+    },
   });
 
 const locatedPeer = <Module>(

@@ -3,7 +3,6 @@ import * as installedTypescriptParser from "@typescript-eslint/parser";
 import type { Result } from "../../../../../domain/result.ts";
 import type { RunnerFailure } from "../../../../../domain/runner/runner-failure.ts";
 import type { InstallForm } from "../../../../node/modules/install-layout.ts";
-import { createDefaultPackageLocationPort } from "../../../../node/modules/package-location-port.ts";
 import {
   ESLINT_REQUIREMENT,
   TYPESCRIPT_ESLINT_PARSER_REQUIREMENT,
@@ -23,7 +22,10 @@ import {
 } from "./eslint-instance.ts";
 import type { EslintMajorBoundary } from "./eslint-major-boundary.ts";
 import { installedEslint } from "./installed-eslint.ts";
-import { installedReusedRuleModules } from "./installed-reused-rules.ts";
+import {
+  createInstalledReusedRulePeers,
+  installedReusedRuleModules,
+} from "./installed-reused-rules.ts";
 import type { ReusedRuleModules } from "./reused-rule-sources.ts";
 
 export type EslintToolchainModules = ReusedRuleModules & {
@@ -43,7 +45,7 @@ export const defaultEslintToolchainPeers = (options: {
   readonly installRoot: string;
   readonly installForm: InstallForm;
 }): EslintToolchainPeers => ({
-  location: createDefaultPackageLocationPort(options),
+  ...createInstalledReusedRulePeers(options),
   modules: defaultEslintToolchainModules,
 });
 

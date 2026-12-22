@@ -164,7 +164,7 @@ describe("createPluginWith", () => {
               packageName: "@typescript-eslint/eslint-plugin",
               peer: "optional",
               supported: "^8.73.0",
-              found: "not installed",
+              found: { state: "not-installed" },
             },
           ],
         },
@@ -219,7 +219,7 @@ describe("createPluginWith", () => {
               packageName: "@typescript-eslint/eslint-plugin",
               peer: "optional",
               supported: "^8.73.0",
-              found: "not installed",
+              found: { state: "not-installed" },
             },
           ],
         },
@@ -271,7 +271,7 @@ describe("createPluginWith", () => {
             packageName: "@typescript-eslint/eslint-plugin",
             peer: "optional",
             supported: "^8.73.0",
-            found: "7.18.0",
+            found: { state: "installed", version: "7.18.0" },
           },
         ],
       },
@@ -299,7 +299,56 @@ describe("createPluginWith", () => {
                 packageName: "@typescript-eslint/eslint-plugin",
                 peer: "optional",
                 supported: "^8.73.0",
-                found: "7.18.0",
+                found: { state: "installed", version: "7.18.0" },
+              },
+            ],
+          },
+        },
+      },
+      asked: [[{ sources: ["eslint", "typescript-eslint"] }]],
+    });
+  });
+
+  it("fails as ESLint's runner failing with why the installed typescript-eslint plugin won't load", async () => {
+    const installRoot = absolutePathSchema.parse(`${import.meta.dirname}/../../../../../..`);
+    const read = vi.fn<ReusedRuleSourcesPort["read"]>().mockResolvedValue({
+      outcome: "failed",
+      error: {
+        kind: "toolchain-unavailable",
+        peers: [
+          {
+            packageName: "@typescript-eslint/eslint-plugin",
+            peer: "optional",
+            supported: "^8.73.0",
+            found: { state: "unloadable", detail: "Unexpected end of JSON input" },
+          },
+        ],
+      },
+    });
+
+    const built = await createPluginWith({
+      checks: [SKIPPED_TESTS_CHECK],
+      installRoot,
+      fileText: createDefaultFileTextPort({}),
+      path: createDefaultPathPort({}),
+      modules: createDefaultModuleLoaderPort({}),
+      reusedRuleSources: { readPeers: vi.fn<ReusedRuleSourcesPort["readPeers"]>(), read },
+    });
+
+    expect({ built, asked: read.mock.calls }).toEqual({
+      built: {
+        outcome: "failed",
+        error: {
+          kind: "runner-failed",
+          mechanism: "eslint",
+          failure: {
+            kind: "toolchain-unavailable",
+            peers: [
+              {
+                packageName: "@typescript-eslint/eslint-plugin",
+                peer: "optional",
+                supported: "^8.73.0",
+                found: { state: "unloadable", detail: "Unexpected end of JSON input" },
               },
             ],
           },
