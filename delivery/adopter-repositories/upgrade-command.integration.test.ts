@@ -45,8 +45,6 @@ const DEVELOPMENT_PEERS = defaultEslintToolchainPeers({
 
 const GIT_INIT = ["init", "-q"];
 
-const GIT_KEEP_LINE_ENDINGS = ["config", "--local", "core.autocrlf", "false"];
-
 const GIT_ADD = ["add", "."];
 
 const DONE = { outcome: "ok", value: null };
@@ -100,8 +98,16 @@ const runRepoSubcommand = async (request: {
 
 const createGitRepository = (request: { readonly repo: string }) => [
   commands.run({ command: "git", arguments: GIT_INIT, directory: request.repo }),
-  commands.run({ command: "git", arguments: GIT_KEEP_LINE_ENDINGS, directory: request.repo }),
-  commands.run({ command: "git", arguments: GIT_ADD, directory: request.repo }),
+  commands.run({
+    command: "git",
+    arguments: ["config", "--file", `${request.repo}/.git/config`, "core.autocrlf", "false"],
+    directory: request.repo,
+  }),
+  commands.run({
+    command: "git",
+    arguments: ["--git-dir", `${request.repo}/.git`, "--work-tree", request.repo, "add", "."],
+    directory: request.repo,
+  }),
 ];
 
 const writeVersionOneRepository = (request: {
