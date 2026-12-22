@@ -1,5 +1,5 @@
 {
-  "flagsBeyondTheSymptom": "Clock reads in comments and strings. Edition 1 also flags `new Date(value)`.",
-  "misses": "Edition 1 misses `performance.now()`, `process.hrtime` and the timers. Edition 2 misses timers reached through a receiver, such as `globalThis.setTimeout`.",
+  "flagsBeyondTheSymptom": "Clock reads in comments and strings. Edition 1 also flags `new Date(value)`. Edition 2 flags a `new Date(` whose argument wraps onto the next line, since each line is read alone.",
+  "misses": "Edition 1 misses `performance.now()`, `process.hrtime` and the timers. Edition 2 misses timers reached through a receiver, such as `globalThis.setTimeout`, destructured or aliased reads such as `const { now } = performance`, and spacing variants such as `performance.now ()`.",
   "settingsTracedTo": "The edition preserves compatibility for existing selections."
 }
