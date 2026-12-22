@@ -10,13 +10,14 @@ describe("createDefaultMeasurementSessions", () => {
     const installRoot = absolutePathSchema.parse(`${import.meta.dirname}/../../../../..`);
     const packageRoot = createRepoPath("packages/a");
     assert(packageRoot.outcome === "ok");
-    const sessions = createDefaultMeasurementSessions({ path: createDefaultPathPort({}) });
+    const path = createDefaultPathPort({});
+    const sessions = createDefaultMeasurementSessions({ path });
     onTestFinished(() => {
       sessions.close();
     });
     const engines = createChildEnginesStage({
       sessions,
-      path: createDefaultPathPort({}),
+      path,
       installRoot,
       repoRoot: absolutePathSchema.parse("/absent-repository"),
       moduleExtension: ".ts",

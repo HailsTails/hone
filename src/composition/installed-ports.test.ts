@@ -163,7 +163,7 @@ describe("createToolPorts", () => {
     expect(ports.entryKind).toEqual(node.entryKind);
   });
 
-  it("makes each repository write through the node ports, then closes the measurement sessions it reaches", () => {
+  it("makes each repository write through the node ports and closes the measurement sessions it reaches", () => {
     const settingsFile = createRepoPath("hone.config.json");
     assert(settingsFile.outcome === "ok");
     const defaults = everyOk({ entries: TOOL_PATH_TEXTS, resolve: createRepoPath });
@@ -175,7 +175,20 @@ describe("createToolPorts", () => {
     assert(roots.outcome === "ok");
     const [createdFile, removedFolder] = roots.value;
     const node = createNodePorts(defaults.value);
-    const ports = createToolPorts({ ...node, settingsFile: settingsFile.value });
+    const write = vi.fn<FileTextPort["write"]>();
+    const createNew = vi.fn<FileCreationPort["createNew"]>();
+    const remove = vi.fn<FileRemovalPort["remove"]>();
+    const removeEmpty = vi.fn<DirectoryRemovalPort["removeEmpty"]>();
+    const closeReaching = vi.fn<MeasurementSessions["closeReaching"]>();
+    const ports = createToolPorts({
+      ...node,
+      settingsFile: settingsFile.value,
+      fileText: { ...node.fileText, write },
+      fileCreation: { createNew },
+      fileRemoval: { remove },
+      directoryRemoval: { removeEmpty },
+      measurementSessions: { ...node.measurementSessions, closeReaching },
+    });
 
     ports.fileText.write({ path: "/repo/hone.eslint.mjs", text: "export default [];" });
     ports.fileCreation.createNew({ path: createdFile, text: "export default [];" });
@@ -183,11 +196,11 @@ describe("createToolPorts", () => {
     ports.directoryRemoval.removeEmpty({ path: removedFolder });
 
     expect({
-      written: vi.mocked(node.fileText.write).mock.calls,
-      created: vi.mocked(node.fileCreation.createNew).mock.calls,
-      removed: vi.mocked(node.fileRemoval.remove).mock.calls,
-      emptied: vi.mocked(node.directoryRemoval.removeEmpty).mock.calls,
-      closed: vi.mocked(node.measurementSessions.closeReaching).mock.calls,
+      written: write.mock.calls,
+      created: createNew.mock.calls,
+      removed: remove.mock.calls,
+      emptied: removeEmpty.mock.calls,
+      closed: closeReaching.mock.calls,
     }).toEqual({
       written: [[{ path: "/repo/hone.eslint.mjs", text: "export default [];" }]],
       created: [[{ path: "/repo/eslint.config.mjs", text: "export default [];" }]],
