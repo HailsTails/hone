@@ -12,6 +12,7 @@ import { createEnginesFolderSegments } from "../../../src/infrastructure/content
 import { ENGINE_REGISTRY } from "../../../src/infrastructure/engines/engine-registry.ts";
 import { readNamedPiece } from "../../../src/infrastructure/engines/named-piece.ts";
 import type { ListedPiece } from "./listed-piece.ts";
+import type { RecipeExampleFailure } from "./recipe-example-failure.ts";
 
 type PieceFolders = {
   readonly repoRoot: string;
@@ -24,14 +25,14 @@ const PIECE_FILE = "piece.json";
 
 const listFolders = (
   request: PieceFolders & { readonly segments: readonly string[] },
-): Result<readonly string[], string> => {
+): Result<readonly string[], RecipeExampleFailure> => {
   const folder = request.path.resolve({ path: request.path.join(request) });
   if (folder.outcome === "failed") {
-    return { outcome: "failed", error: `${folder.error.path}: ${folder.error.kind}` };
+    return { outcome: "failed", error: { kind: "folder-unresolved", failure: folder.error } };
   }
   const entries = request.directory.list({ path: folder.value });
   return entries.outcome === "failed"
-    ? { outcome: "failed", error: `${entries.error.path}: ${entries.error.detail}` }
+    ? { outcome: "failed", error: { kind: "folder-unlisted", failure: entries.error } }
     : {
         outcome: "ok",
         value: entries.value.flatMap(({ name, kind }) => (kind === "directory" ? [name] : [])),
@@ -44,14 +45,14 @@ const readListedPiece = (
     readonly symptom: string;
     readonly check: string;
   },
-): Result<ListedPiece, string> => {
+): Result<ListedPiece, RecipeExampleFailure> => {
   const { engine, repoRoot } = request;
   const check = mapCheckToAddressText({
     check: { name: request.check, symptom: { name: request.symptom } },
   });
   const names = createCheckNames({ symptom: request.symptom, check: request.check });
   if (names === undefined) {
-    return { outcome: "failed", error: `${check} is not a check address` };
+    return { outcome: "failed", error: { kind: "not-a-check-address", check } };
   }
   const piece = readNamedPiece({
     ...request,
@@ -61,7 +62,7 @@ const readListedPiece = (
     mechanism: engine,
   });
   return piece.outcome === "failed"
-    ? { outcome: "failed", error: `${check} on ${engine}: ${piece.error.kind}` }
+    ? { outcome: "failed", error: { kind: "piece-unread", check, engine, failure: piece.error } }
     : { outcome: "ok", value: { engine, check, editions: piece.value.editions.declared } };
 };
 
@@ -71,7 +72,7 @@ const readPiecesOfSymptom = (
     readonly symptom: string;
     readonly symptomSegments: readonly string[];
   },
-): Result<readonly ListedPiece[], string> => {
+): Result<readonly ListedPiece[], RecipeExampleFailure> => {
   const checks = listFolders({ ...request, segments: request.symptomSegments });
   if (checks.outcome === "failed") {
     return checks;
@@ -91,7 +92,7 @@ const readPiecesOfSymptom = (
 
 const readPiecesOfEngine = (
   request: PieceFolders & { readonly engine: EngineId },
-): Result<readonly ListedPiece[], string> => {
+): Result<readonly ListedPiece[], RecipeExampleFailure> => {
   const { engine, repoRoot } = request;
   const segments = [
     repoRoot,
@@ -108,7 +109,9 @@ const readPiecesOfEngine = (
       });
 };
 
-export const readListedPieces = (request: PieceFolders): Result<readonly ListedPiece[], string> =>
+export const readListedPieces = (
+  request: PieceFolders,
+): Result<readonly ListedPiece[], RecipeExampleFailure> =>
   gatheredOutcomes({
     outcomes: ENGINE_REGISTRY.map(({ name }) => readPiecesOfEngine({ ...request, engine: name })),
   });
