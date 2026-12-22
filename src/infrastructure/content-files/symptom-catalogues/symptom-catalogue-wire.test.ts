@@ -1587,7 +1587,7 @@ describe("catalogueContentOf", () => {
 
   it.each([
     {
-      name: "a form its check gives no fix",
+      name: "a form its check gives no fix, on a check with no clause",
       check: {
         symptom: "work-inside-a-condition",
         name: "test-body",
@@ -1597,7 +1597,18 @@ describe("catalogueContentOf", () => {
       named: /^✖ work-inside-a-condition#test-body .*a-ternary$/,
     },
     {
-      name: "a fix for a form no piece of its check reports",
+      name: "a form its check gives no fix, on a check its clause names",
+      check: {
+        symptom: "work-inside-a-condition",
+        name: "useless-else",
+        clause: "CD-42#useless-else",
+        forms: ["an-else-after-a-return"],
+        fixes: {},
+      },
+      named: /^✖ work-inside-a-condition#useless-else .*an-else-after-a-return$/,
+    },
+    {
+      name: "a fix for a form no piece of its check reports, on a check with no clause",
       check: {
         symptom: "work-inside-a-condition",
         name: "test-body",
@@ -1609,8 +1620,18 @@ describe("catalogueContentOf", () => {
       },
       named: /^✖ work-inside-a-condition#test-body .*a-switch.*$/,
     },
+    {
+      name: "a fix for a form no piece of its check reports, on a check its clause names",
+      check: {
+        symptom: "work-inside-a-condition",
+        name: "useless-else",
+        clause: "CD-42#useless-else",
+        fixes: { "an-else-after-a-return": "Drop the else." },
+      },
+      named: /^✖ work-inside-a-condition#useless-else .*an-else-after-a-return.*$/,
+    },
   ])("refuses $name, naming the check and the form", ({ check, named }) => {
-    const document = { ...SYMPTOM_HOLDING_DOCUMENT, clauses: [], checks: [check] };
+    const document = { ...SYMPTOM_HOLDING_DOCUMENT, checks: [check] };
 
     const content = catalogueContentOf({ ruleSet: TOOL_RULE_SET, document });
 
