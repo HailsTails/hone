@@ -17,6 +17,12 @@
       "fileName": "src/order.test.ts",
       "source": "beforeEach(() => {\n  stub.mockReturnValue(\n    'an answer long enough to shorten its source snippet without changing the line',\n  );\n});",
       "expectedLines": [2]
+    },
+    {
+      "name": "each hook and each answer setter",
+      "fileName": "src/order.test.ts",
+      "source": "beforeAll(() => stub.mockReturnValueOnce(1));\nafterEach(() => stub.mockResolvedValue(1));\nafterAll(() => stub.mockResolvedValueOnce(1));\nbeforeEach(() => stub.mockRejectedValue(failure));\nbeforeEach(() => stub.mockRejectedValueOnce(failure));\nbeforeEach(() => stub.mockImplementation(answer));\nbeforeEach(() => stub.mockImplementationOnce(answer));\nbeforeEach(() => stub.mockReturnThis());",
+      "expectedLines": [1, 2, 3, 4, 5, 6, 7, 8]
     }
   ],
   "allow": [
@@ -42,6 +48,36 @@
       "name": "answer set in a hook-shaped call in a production module",
       "fileName": "src/order.ts",
       "source": "beforeEach(() => stub.mockReturnValue('order'));",
+      "expectedLines": []
+    },
+    {
+      "name": "a callback given to a call that is not a hook",
+      "fileName": "src/order.test.ts",
+      "source": "prepare(() => stub.mockReturnValue('order'));",
+      "expectedLines": []
+    },
+    {
+      "name": "a callback given to a hook after its first argument",
+      "fileName": "src/order.test.ts",
+      "source": "beforeEach(setup, () => stub.mockReturnValue('order'));",
+      "expectedLines": []
+    },
+    {
+      "name": "a factory named fn on another receiver in a hook",
+      "fileName": "src/order.test.ts",
+      "source": "beforeEach(() => { stub = factory.fn(() => 'x'); });",
+      "expectedLines": []
+    },
+    {
+      "name": "a member call that sets no answer in a hook",
+      "fileName": "src/order.test.ts",
+      "source": "beforeEach(() => stub.mockClear());",
+      "expectedLines": []
+    },
+    {
+      "name": "an answer setter reached by brackets in a hook",
+      "fileName": "src/order.test.ts",
+      "source": "beforeEach(() => stub['mockReturnValue']('order'));",
       "expectedLines": []
     }
   ]
