@@ -1,4 +1,6 @@
+import type { CheckAddressText } from "../../language-layer/check-address-text.ts";
 import type { SymptomUnheld } from "../../language-layer/rule-content.ts";
+import type { ClauseAddress } from "../../rule-set/clause-address-types.ts";
 import type { EngineId } from "../../rule-set/identifier-types.ts";
 
 export type UpgradeRefusal =
@@ -24,3 +26,13 @@ export type UpgradeDrop = {
 };
 
 export type UpgradeRefusals = readonly [UpgradeRefusal, ...UpgradeRefusal[]];
+
+export type ClauseNameRefusal =
+  | { readonly kind: "clause-without-check"; readonly clause: ClauseAddress }
+  | {
+      readonly kind: "check-on-several-clauses";
+      readonly check: CheckAddressText;
+      readonly mechanism: EngineId;
+    };
+
+export type ClauseNameRefusals = readonly [ClauseNameRefusal, ...ClauseNameRefusal[]];

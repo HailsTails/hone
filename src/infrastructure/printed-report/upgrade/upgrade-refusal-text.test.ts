@@ -446,6 +446,40 @@ describe("upgradeFailureOutcomeOf", () => {
     });
   });
 
+  it("names each clause of version 1 that maps to no check on its own line", () => {
+    const repoRoot = createAbsoluteRoot(REPO_ROOT);
+    assert(repoRoot.outcome === "ok");
+    const clauses = everyOk({
+      entries: ["CD-1#claimed-type", "CD-2#claimed-members"] as const,
+      resolve: createClauseAddress,
+    });
+    assert(clauses.outcome === "ok");
+    const [claimedType, claimedMembers] = clauses.value;
+
+    const upgradeFailureOutcome = upgradeFailureOutcomeOf({
+      failure: {
+        kind: "oracle-failed",
+        failure: {
+          kind: "version-one-names-refused",
+          refusals: [
+            { kind: "clause-without-check", clause: claimedType },
+            { kind: "clause-without-check", clause: claimedMembers },
+          ],
+        },
+        unrestored: [],
+        removedByVersionOne: [],
+      },
+      placement: { repoRoot: repoRoot.value, path: POSIX },
+    });
+
+    expect(upgradeFailureOutcome).toEqual({
+      code: 1,
+      text: expect.stringMatching(
+        /^upgrade refused:\n[^\n]+\nCD-1#claimed-type [^\n]+\nCD-2#claimed-members [^\n]+\n[^\n]+\n$/u,
+      ),
+    });
+  });
+
   it("says what to do when a carve-out is held twice", () => {
     const repoRoot = createAbsoluteRoot(REPO_ROOT);
     assert(repoRoot.outcome === "ok");

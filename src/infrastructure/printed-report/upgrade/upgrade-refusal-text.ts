@@ -15,10 +15,7 @@ import type {
   Unrestored,
 } from "../../../application/ports/upgrade/proof-outcome.ts";
 import type { ProofRunFailure } from "../../../application/ports/upgrade/proof-runs.ts";
-import type {
-  ClauseNameRefusal,
-  OracleFailure,
-} from "../../../application/ports/upgrade/record-answer-oracle.ts";
+import type { OracleFailure } from "../../../application/ports/upgrade/record-answer-oracle.ts";
 import type {
   CommandRunFailure,
   RecordCommandName,
@@ -27,6 +24,7 @@ import type { UpgradeFailure } from "../../../application/ports/upgrade/upgrade-
 import type { TeamDefinitionKind } from "../../../application/ports/upgrade/version-one-team-layout.ts";
 import { mapCheckNamesToAddressText } from "../../../domain/language-layer/check-address-text.ts";
 import type { InvalidRecord } from "../../../domain/records/discipline-exceptions/exception-record.ts";
+import type { ClauseNameRefusal } from "../../../domain/records/upgrade/upgrade-refusal.ts";
 import type { AbsolutePath } from "../../../domain/repository/absolute-path-types.ts";
 import type { RepoPath } from "../../../domain/repository/repo-path-types.ts";
 import type { ClauseAddress } from "../../../domain/rule-set/clause-address-types.ts";
@@ -53,6 +51,8 @@ export const NOTHING_CHANGED = "Nothing was changed.";
 const FIX_EACH_LOAD_FAILURE = "Fix what each load failure below names, then run the upgrade again.";
 
 const FIX_WHAT_IT_NAMES = "Fix what it names, then run the upgrade again.";
+
+const FIX_EACH_LINE_BELOW = "Fix what each line below names, then run the upgrade again.";
 
 const PROJECT_COMMAND = "hone project";
 
@@ -128,12 +128,12 @@ const mapOracleFailureToLines = (request: {
       return [`version 1's own run could not be made (${failure.detail}). ${FIX_WHAT_IT_NAMES}`];
     case "version-one-settings-refused":
       return [
-        "version 1's own run could not be made, because its selection cannot be moved onto this version's checks:",
+        `version 1's own run could not be made, because its selection cannot be moved onto this version's checks. ${FIX_EACH_LINE_BELOW}`,
         ...failure.refusals.map((refusal) => mapMappingRefusalToLine({ refusal })),
       ];
     case "version-one-names-refused":
       return [
-        "version 1's own run could not be made. Fix what each line below names, then run the upgrade again.",
+        `version 1's own run could not be made, because its clauses do not each map to one check of this version. ${FIX_EACH_LINE_BELOW}`,
         ...failure.refusals.map((refusal) => mapClauseNameRefusalToLine({ refusal })),
       ];
     case "version-one-unloaded":

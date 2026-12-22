@@ -6,6 +6,7 @@ import {
 } from "../../../domain/language-layer/check-address-text.ts";
 import type { ExceptionRecord } from "../../../domain/records/discipline-exceptions/exception-record.ts";
 import { mapClauseToChecks } from "../../../domain/records/upgrade/clause-checks.ts";
+import type { ClauseNameRefusal } from "../../../domain/records/upgrade/upgrade-refusal.ts";
 import type { VersionOneContent } from "../../../domain/records/upgrade/version-one-clauses.ts";
 import type { Result } from "../../../domain/result.ts";
 import type { ClauseAddress } from "../../../domain/rule-set/clause-address-types.ts";
@@ -21,7 +22,6 @@ import type { NativeException } from "../../../domain/runner/runner-result-types
 import { everyOk } from "../../../domain/settings/every-ok.ts";
 import type { SelectedClause } from "../../../domain/settings/selection/selection.ts";
 import type { EngineFindings, EnginePassFailure } from "../../ports/upgrade/engine-pass.ts";
-import type { ClauseNameRefusal } from "../../ports/upgrade/record-answer-oracle.ts";
 
 type VersionOneNames = ReadonlyMap<EngineId, ReadonlyMap<CheckAddressText, ClauseAddress>>;
 
