@@ -2,7 +2,7 @@ import { assert, describe, expect, it } from "vitest";
 
 import { createMemberClauseIndex } from "../../../domain/rule-set/clause-address.ts";
 import { createClauseAddress } from "../../../domain/rule-set/create-clause-address.ts";
-import { runSettingsOf, createSelectionFile } from "./selection-file.ts";
+import { runSettingsOf, createSelectionFile, createStatedSettings } from "./selection-file.ts";
 
 describe("createSelectionFile reading the selection", () => {
   it("reads a shared and a named clause with their rule sets and mechanisms, and the defaults of every key it leaves out", () => {
@@ -554,5 +554,41 @@ describe("runSettingsOf", () => {
     const settings = runSettingsOf({ file: file.value });
 
     expect(settings).toEqual({ reportOutput: "counts", assessment: { forfeiture: "elsewhere" } });
+  });
+});
+
+describe("createStatedSettings", () => {
+  it.each([
+    { given: "nothing", document: { version: 1 }, stated: [] },
+    {
+      given: "reportOutput",
+      document: { version: 1, reportOutput: "full" },
+      stated: ["reportOutput"],
+    },
+    {
+      given: "checkEditions",
+      document: { version: 1, checkEditions: "pinned" },
+      stated: ["checkEditions"],
+    },
+    {
+      given: "assessment's forfeiture",
+      document: { version: 1, assessment: { forfeiture: "this-run" } },
+      stated: ["forfeiture"],
+    },
+    { given: "an empty assessment", document: { version: 1, assessment: {} }, stated: [] },
+    {
+      given: "all three",
+      document: {
+        version: 1,
+        checkEditions: "pinned",
+        assessment: { forfeiture: "this-run" },
+        reportOutput: "full",
+      },
+      stated: ["reportOutput", "checkEditions", "forfeiture"],
+    },
+  ] as const)("names what the file states when it gives $given", ({ document, stated }) => {
+    const found = createStatedSettings({ document });
+
+    expect(found).toEqual(stated);
   });
 });

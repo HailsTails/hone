@@ -4,6 +4,7 @@ import {
   PROJECTION_KINDS,
   type ProjectionKind,
   type SettingsFileFormat,
+  type StatedSetting,
   type VersionTwoSettingsFile,
 } from "../../application/ports/settings/settings-file-format.ts";
 import { NAMED_FOLDER_KINDS } from "../../domain/records/hone-records/named-folder-kind.ts";
@@ -215,17 +216,6 @@ export type SettingsWire = {
   readonly target?: string;
 } & ConventionsWire;
 
-const byKey = <Value>(request: {
-  readonly left: WireEntry<Value>;
-  readonly right: WireEntry<Value>;
-}): number =>
-  request.left[0] < request.right[0] ? -1 : request.left[0] > request.right[0] ? 1 : 0;
-
-const sortedRecordOf = <Value>(request: {
-  readonly entries: readonly WireEntry<Value>[];
-}): Readonly<Record<string, Value>> =>
-  Object.fromEntries(request.entries.toSorted((left, right) => byKey({ left, right })));
-
 const locationTextOf = (request: { readonly location: RuleSetLocation }): string =>
   request.location.location === "repo-root" ? REPOSITORY_ROOT_TEXT : request.location.path;
 
@@ -240,11 +230,15 @@ const stateTextOf = (request: { readonly state: CheckState }): string => {
   }
 };
 
-const withheldWhenDefault = <Value>(request: {
+const createGivenSetting = <Value>(request: {
   readonly value: Value;
   readonly standard: Value;
+  readonly setting: StatedSetting | "eslintProjectionKind";
+  readonly stated: readonly StatedSetting[];
 }): { readonly given?: Value } =>
-  request.value === request.standard ? {} : { given: request.value };
+  request.value === request.standard && !request.stated.some((stated) => stated === request.setting)
+    ? {}
+    : { given: request.value };
 
 const mapForfeitureOverridesToWire = (request: {
   readonly forfeitureOverrides: VersionTwoSettingsFile["forfeitureOverrides"];
@@ -261,34 +255,43 @@ const mapForfeitureOverridesToWire = (request: {
 
 const mapDefaultsToSettingsWire = (request: {
   readonly settings: VersionTwoSettingsFile;
+  readonly stated: readonly StatedSetting[];
 }): Omit<SettingsWire, "version" | "ruleSets" | "checks"> => {
-  const { settings } = request;
-  const forfeiture = withheldWhenDefault({
+  const { settings, stated } = request;
+  const forfeiture = createGivenSetting({
     value: settings.forfeiture,
     standard: DEFAULT_FORFEITURE,
+    setting: "forfeiture",
+    stated,
   }).given;
-  const reportOutput = withheldWhenDefault({
+  const reportOutput = createGivenSetting({
     value: settings.reportOutput,
     standard: DEFAULT_REPORT_OUTPUT,
+    setting: "reportOutput",
+    stated,
   }).given;
-  const checkEditions = withheldWhenDefault({
+  const checkEditions = createGivenSetting({
     value: settings.checkEditions,
     standard: DEFAULT_CHECK_EDITIONS,
+    setting: "checkEditions",
+    stated,
   }).given;
-  const eslintProjectionKind = withheldWhenDefault({
+  const eslintProjectionKind = createGivenSetting({
     value: settings.eslintProjectionKind,
     standard: DEFAULT_PROJECTION_KIND,
+    setting: "eslintProjectionKind",
+    stated,
   }).given;
   return {
     ...(settings.checkSettings.length === 0
       ? {}
       : {
-          checkSettings: sortedRecordOf({
-            entries: settings.checkSettings.map((given): WireEntry<ClauseSettingValues> => [
+          checkSettings: Object.fromEntries(
+            settings.checkSettings.map((given): WireEntry<ClauseSettingValues> => [
               listedAddressText({ address: given.address }),
               given.values,
             ]),
-          }),
+          ),
         }),
     ...(settings.exclude.length === 0 ? {} : { exclude: settings.exclude }),
     ...(settings.eslintConfigRoots.length === 0
@@ -309,27 +312,25 @@ const mapDefaultsToSettingsWire = (request: {
   };
 };
 
-export const settingsWireOf = (request: {
+export const mapSettingsToDocument = (request: {
   readonly settings: VersionTwoSettingsFile;
+  readonly stated: readonly StatedSetting[];
 }): SettingsWire => ({
   version: SETTINGS_FILE_VERSION,
-  ruleSets: sortedRecordOf({
-    entries: request.settings.ruleSets.map(({ name, location }): WireEntry<string> => [
+  ruleSets: Object.fromEntries(
+    request.settings.ruleSets.map(({ name, location }): WireEntry<string> => [
       name,
       locationTextOf({ location }),
     ]),
-  }),
-  checks: sortedRecordOf({
-    entries: request.settings.checks.map(({ address, state }): WireEntry<string> => [
+  ),
+  checks: Object.fromEntries(
+    request.settings.checks.map(({ address, state }): WireEntry<string> => [
       listedAddressText({ address }),
       stateTextOf({ state }),
     ]),
-  }),
-  ...mapDefaultsToSettingsWire({ settings: request.settings }),
+  ),
+  ...mapDefaultsToSettingsWire(request),
 });
-
-export const settingsTextOf = (request: { readonly settings: VersionTwoSettingsFile }): string =>
-  `${JSON.stringify(settingsWireOf({ settings: request.settings }), null, JSON_INDENT)}\n`;
 
 type SettingsLayout = {
   readonly indent: string;
@@ -384,7 +385,6 @@ export const mapDocumentToSettingsFile = (request: {
 
 export const SETTINGS_FILE_FORMAT: SettingsFileFormat = {
   fileOf: mapDocumentToSettingsFile,
-  documentOf: settingsWireOf,
-  textOf: settingsTextOf,
+  mapSettingsToDocument,
   mapDocumentToText: mapDocumentToSettingsText,
 };

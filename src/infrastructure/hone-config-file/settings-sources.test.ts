@@ -10,7 +10,11 @@ import { createRuleSetName } from "../../domain/rule-set/create-rule-set-name.ts
 import { everyOk } from "../../domain/settings/every-ok.ts";
 import type { DeclaredRuleSet } from "../../domain/settings/settings-file.ts";
 import { createPathPort } from "../node/path-port.ts";
-import { createCheckPieceSource, createSettingsSources } from "./settings-sources.ts";
+import {
+  createCheckPieceSource,
+  createSettingsSources,
+  readSettingsFileText,
+} from "./settings-sources.ts";
 
 const REPO_ROOT = "/repo";
 
@@ -430,6 +434,54 @@ describe("createSettingsSources", () => {
     expect(catalogue).toEqual({
       outcome: "failed",
       error: { kind: "file-unreadable", path: "/repo/tools/hone-rules/rules", detail: "EACCES" },
+    });
+  });
+});
+
+describe("readSettingsFileText", () => {
+  it("hands on hone.config.json's own text beside its path and document", () => {
+    const repoRoot = createAbsoluteRoot(REPO_ROOT);
+    assert(repoRoot.outcome === "ok");
+    const fileText = {
+      read: vi.fn<FileTextPort["read"]>().mockReturnValueOnce({
+        outcome: "ok",
+        value: '{\r\n\t"version": 2\r\n}\r\n',
+      }),
+      exists: vi.fn<FileTextPort["exists"]>().mockReturnValueOnce("present"),
+      write: vi.fn<FileTextPort["write"]>(),
+    };
+    const path = createPathPort({ flavour: "posix", workingDirectory: () => "/repo" });
+
+    const read = readSettingsFileText({ fileText, path, repoRoot: repoRoot.value });
+
+    expect(read).toEqual({
+      outcome: "ok",
+      value: {
+        path: "/repo/hone.config.json",
+        text: '{\r\n\t"version": 2\r\n}\r\n',
+        document: { version: 2 },
+      },
+    });
+  });
+
+  it("names the file it could not read", () => {
+    const repoRoot = createAbsoluteRoot(REPO_ROOT);
+    assert(repoRoot.outcome === "ok");
+    const fileText = {
+      read: vi.fn<FileTextPort["read"]>().mockReturnValueOnce({
+        outcome: "failed",
+        error: { kind: "unreadable", path: "/repo/hone.config.json", detail: "EACCES" },
+      }),
+      exists: vi.fn<FileTextPort["exists"]>().mockReturnValueOnce("present"),
+      write: vi.fn<FileTextPort["write"]>(),
+    };
+    const path = createPathPort({ flavour: "posix", workingDirectory: () => "/repo" });
+
+    const read = readSettingsFileText({ fileText, path, repoRoot: repoRoot.value });
+
+    expect(read).toEqual({
+      outcome: "failed",
+      error: { kind: "file-unreadable", path: "/repo/hone.config.json", detail: "EACCES" },
     });
   });
 });

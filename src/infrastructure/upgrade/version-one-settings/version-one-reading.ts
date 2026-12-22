@@ -13,7 +13,7 @@ import { createAbsolutePath } from "../../../domain/repository/create-absolute-p
 import type { RepoPath } from "../../../domain/repository/repo-path-types.ts";
 import type { Result } from "../../../domain/result.ts";
 import { headRecordsOf } from "../../discipline-exceptions-folder/head-records.ts";
-import { readSelectionFile } from "./selection-reader.ts";
+import { readVersionOneSettingsText } from "./selection-reader.ts";
 
 export type VersionOneReadRequest = {
   readonly repoRoot: AbsolutePath;
@@ -31,7 +31,7 @@ export const readVersionOne = (
     outcome: "failed",
     error: { kind: "version-one-unreadable", failure },
   });
-  const file = readSelectionFile({
+  const file = readVersionOneSettingsText({
     fileText: request.fileText,
     path: createAbsolutePath({ root: request.repoRoot, file: request.versionOneSettingsFile }),
   });
@@ -58,7 +58,12 @@ export const readVersionOne = (
   return {
     outcome: "ok",
     value: {
-      reading: { selection: file.value, heads: heads.value },
+      reading: {
+        selection: file.value.file,
+        stated: file.value.stated,
+        layoutText: file.value.text,
+        heads: heads.value,
+      },
       versionOneFiles: {
         recordsFiles: request.recordsOnDisk.files,
         recordsFolders: request.recordsOnDisk.folders,

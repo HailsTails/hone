@@ -18,10 +18,15 @@ import { parsedJson } from "../parsed-json.ts";
 
 export const SUPPORTED_VERSION = 1;
 
-export const readVersionOneJson = (request: {
+export type VersionOneJsonText = {
+  readonly text: string;
+  readonly document: unknown;
+};
+
+export const readVersionOneJsonText = (request: {
   readonly fileText: Pick<FileTextPort, "exists" | "read">;
   readonly path: string;
-}): Result<unknown, VersionTwoLoadFailure> => {
+}): Result<VersionOneJsonText, VersionTwoLoadFailure> => {
   const text = request.fileText.read({ path: request.path });
   if (text.outcome === "failed") {
     return {
@@ -48,7 +53,15 @@ export const readVersionOneJson = (request: {
       error: { kind: "unsupported-version", path: request.path, found: document.version },
     };
   }
-  return { outcome: "ok", value: document };
+  return { outcome: "ok", value: { text: text.value, document } };
+};
+
+export const readVersionOneJson = (request: {
+  readonly fileText: Pick<FileTextPort, "exists" | "read">;
+  readonly path: string;
+}): Result<unknown, VersionTwoLoadFailure> => {
+  const read = readVersionOneJsonText(request);
+  return read.outcome === "failed" ? read : { outcome: "ok", value: read.value.document };
 };
 
 export const mapEntriesToCount = (entries: readonly unknown[]): "empty" | "some" =>

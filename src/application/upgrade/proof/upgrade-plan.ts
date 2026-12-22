@@ -55,7 +55,7 @@ export type UpgradePlanRequest = {
   readonly answered: readonly RecordAnswered[];
   readonly versionOne: Pick<VersionOneContent, "held">;
   readonly projectionFilesOf: ProjectionFilesOf;
-  readonly settingsFormat: Pick<SettingsFileFormat, "textOf">;
+  readonly settingsFormat: Pick<SettingsFileFormat, "mapSettingsToDocument" | "mapDocumentToText">;
   readonly settingsFile: RepoPath;
   readonly recordsFolder: RepoPath;
 };
@@ -153,7 +153,13 @@ export const createUpgradePlan = async (
       files: [
         {
           file: request.settingsFile,
-          text: request.settingsFormat.textOf({ settings }),
+          text: request.settingsFormat.mapDocumentToText({
+            document: request.settingsFormat.mapSettingsToDocument({
+              settings,
+              stated: request.reading.stated,
+            }),
+            layoutText: request.reading.layoutText,
+          }),
         },
         ...recordFilesOf({ documents }),
       ],

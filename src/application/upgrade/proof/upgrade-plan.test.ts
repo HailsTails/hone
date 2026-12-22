@@ -128,8 +128,22 @@ const SETTINGS_TEXT = "the settings format's text";
 
 const PLANNED_SETTINGS = { file: "hone.config.json", text: SETTINGS_TEXT };
 
-const settingsFormatWriting = (): Pick<SettingsFileFormat, "textOf"> => ({
-  textOf: vi.fn<SettingsFileFormat["textOf"]>().mockReturnValue(SETTINGS_TEXT),
+const LAYOUT_TEXT = '{\n    "version": 1\n}';
+
+const createReading = (
+  request: Pick<VersionOneReading, "selection" | "heads">,
+): VersionOneReading => ({ ...request, stated: [], layoutText: LAYOUT_TEXT });
+
+const settingsFormatWriting = (): Pick<
+  SettingsFileFormat,
+  "mapSettingsToDocument" | "mapDocumentToText"
+> => ({
+  mapSettingsToDocument: vi
+    .fn<SettingsFileFormat["mapSettingsToDocument"]>()
+    .mockReturnValue({ version: 2 }),
+  mapDocumentToText: vi
+    .fn<SettingsFileFormat["mapDocumentToText"]>()
+    .mockReturnValue(SETTINGS_TEXT),
 });
 
 const PLANNED_DEBT = {
@@ -375,7 +389,7 @@ const createReadingFixtures = (request: {
     },
   };
 
-  const reading: VersionOneReading = { selection: selection, heads: [carveOutHead] };
+  const reading = createReading({ selection, heads: [carveOutHead] });
 
   const findingsOnLoops = {
     kind: "file-carve-out",
@@ -473,7 +487,7 @@ describe("createUpgradePlan", () => {
         recordsFolder,
         projectionFilesOf,
         settingsFormat,
-        reading: {
+        reading: createReading({
           selection: {
             ...fixtures.selection,
             clauseSettings: createMemberClauseIndex({
@@ -481,7 +495,7 @@ describe("createUpgradePlan", () => {
             }),
           },
           heads: [fixtures.clauseWideHead, fixtures.carveOutHead],
-        },
+        }),
       }),
     );
 
@@ -527,7 +541,7 @@ describe("createUpgradePlan", () => {
         recordsFolder,
         projectionFilesOf,
         settingsFormat,
-        reading: {
+        reading: createReading({
           selection: {
             ...fixtures.selection,
             clauseSettings: createMemberClauseIndex({
@@ -535,14 +549,15 @@ describe("createUpgradePlan", () => {
             }),
           },
           heads: [fixtures.clauseWideHead, fixtures.carveOutHead],
-        },
+        }),
       }),
     );
-    const written = vi.mocked(settingsFormat.textOf).mock.calls;
+    const written = vi.mocked(settingsFormat.mapSettingsToDocument).mock.calls;
 
     expect(written).toEqual([
       [
         {
+          stated: [],
           settings: {
             ...LOOPS_SETTINGS,
             checkSettings: [
@@ -582,7 +597,7 @@ describe("createUpgradePlan", () => {
         projectionFilesOf,
       }),
     );
-    const written = vi.mocked(settingsFormat.textOf).mock.calls;
+    const written = vi.mocked(settingsFormat.mapSettingsToDocument).mock.calls;
 
     expect({ planned, written }).toEqual({
       planned: {
@@ -598,7 +613,44 @@ describe("createUpgradePlan", () => {
           projectionEntries: [{ ...PLANNED_PROJECTION, kind: "write" }],
         },
       },
-      written: [[{ settings: LOOPS_SETTINGS }]],
+      written: [[{ stated: [], settings: LOOPS_SETTINGS }]],
+    });
+  });
+
+  it("writes the settings document in the layout of version 1's settings text, stating what version 1 stated", async () => {
+    const addresses = everyOk({ entries: SETTINGS_ADDRESSES, resolve: createClauseAddress });
+    assert(addresses.outcome === "ok");
+    const [loops, testBody, layering, imports] = addresses.value;
+    const paths = everyOk({
+      entries: [SETTINGS_FILE, RECORDS_FOLDER, PROJECTION_FILE, SRC_A] as const,
+      resolve: createRepoPath,
+    });
+    assert(paths.outcome === "ok");
+    const [settingsFile, recordsFolder, projectionFile, srcA] = paths.value;
+    const fixtures = createSettingsFixtures({ loops, testBody, layering, imports, file: srcA });
+    const projectionFilesOf = projecting(createProjectionPlan({ file: projectionFile }));
+    const settingsFormat = settingsFormatWriting();
+
+    await createUpgradePlan(
+      createPlanRequest({
+        ...fixtures.planDefaults,
+        settingsFormat,
+        settingsFile,
+        recordsFolder,
+        projectionFilesOf,
+        reading: {
+          ...fixtures.reading,
+          stated: ["reportOutput", "forfeiture"],
+          layoutText: '{\r\n\t"version": 1\r\n}',
+        },
+      }),
+    );
+    const documented = vi.mocked(settingsFormat.mapSettingsToDocument).mock.calls;
+    const texted = vi.mocked(settingsFormat.mapDocumentToText).mock.calls;
+
+    expect({ documented, texted }).toEqual({
+      documented: [[{ stated: ["reportOutput", "forfeiture"], settings: LOOPS_SETTINGS }]],
+      texted: [[{ document: { version: 2 }, layoutText: '{\r\n\t"version": 1\r\n}' }]],
     });
   });
 
@@ -636,7 +688,7 @@ describe("createUpgradePlan", () => {
         }),
       }),
     );
-    const written = vi.mocked(settingsFormat.textOf).mock.calls;
+    const written = vi.mocked(settingsFormat.mapSettingsToDocument).mock.calls;
 
     expect({ planned, written }).toEqual({
       planned: {
@@ -652,6 +704,7 @@ describe("createUpgradePlan", () => {
       written: [
         [
           {
+            stated: [],
             settings: {
               ...LOOPS_SETTINGS,
               checks: [
@@ -695,7 +748,7 @@ describe("createUpgradePlan", () => {
         },
       }),
     );
-    const written = vi.mocked(settingsFormat.textOf).mock.calls;
+    const written = vi.mocked(settingsFormat.mapSettingsToDocument).mock.calls;
 
     expect({ planned, written }).toEqual({
       planned: {
@@ -708,7 +761,9 @@ describe("createUpgradePlan", () => {
           projectionEntries: [{ ...PLANNED_PROJECTION, kind: "write" }],
         },
       },
-      written: [[{ settings: { ...LOOPS_SETTINGS, eslintConfigRoots: ["packages/a"] } }]],
+      written: [
+        [{ stated: [], settings: { ...LOOPS_SETTINGS, eslintConfigRoots: ["packages/a"] } }],
+      ],
     });
     expect(projectionFilesOf).toHaveBeenCalledExactlyOnceWith({
       settings: { ...LOOPS_SETTINGS, eslintConfigRoots: ["packages/a"] },
@@ -781,7 +836,7 @@ describe("createUpgradePlan", () => {
         recordsFolder,
         projectionFilesOf,
         versionOne: createVersionOneContent({ catalogues: fixtures.importCatalogues }),
-        reading: {
+        reading: createReading({
           selection: {
             ...fixtures.selection,
             clauses: createMemberClauseIndex({
@@ -792,7 +847,7 @@ describe("createUpgradePlan", () => {
             }),
           },
           heads: [{ kind: "authorised-location", record: idsLocation, entry: IDS_ENTRY }],
-        },
+        }),
         answered: [
           { kind: "authorised-location", record: idsLocation, answer: { reach: "whole-clause" } },
         ],
@@ -839,7 +894,7 @@ describe("createUpgradePlan", () => {
       recordsFolder,
       projectionFilesOf: projecting(NO_PROJECTION),
       versionOne: createVersionOneContent({ catalogues: fixtures.importCatalogues }),
-      reading: {
+      reading: createReading({
         selection: {
           ...fixtures.selection,
           clauses: createMemberClauseIndex({
@@ -850,7 +905,7 @@ describe("createUpgradePlan", () => {
           }),
         },
         heads: [{ kind: "authorised-location", record: idsLocation, entry: IDS_ENTRY }],
-      },
+      }),
       answered: [
         {
           kind: "authorised-location",
@@ -1101,7 +1156,7 @@ describe("createUpgradePlan", () => {
           },
         ],
       }),
-      reading: {
+      reading: createReading({
         selection: {
           ...fixtures.selection,
           clauses: createMemberClauseIndex({
@@ -1126,7 +1181,7 @@ describe("createUpgradePlan", () => {
             },
           },
         ],
-      },
+      }),
       answered: [
         { kind: "authorised-location", record: location, answer: { reach: "whole-clause" } },
       ],

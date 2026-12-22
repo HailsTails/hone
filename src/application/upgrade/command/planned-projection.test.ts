@@ -86,8 +86,7 @@ const EMPTY_REPOSITORY_COMMAND: VersionOneCommandRequest = {
 
 const UNUSED_SETTINGS_FORMAT = {
   fileOf: vi.fn(),
-  documentOf: vi.fn(),
-  textOf: vi.fn(),
+  mapSettingsToDocument: vi.fn(),
   mapDocumentToText: vi.fn(),
 };
 

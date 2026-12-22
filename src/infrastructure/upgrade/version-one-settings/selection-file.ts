@@ -1,5 +1,6 @@
 import { z } from "zod";
 
+import type { StatedSetting } from "../../../application/ports/settings/settings-file-format.ts";
 import type { LoadFailure } from "../../../domain/report/load-failure.ts";
 import type { Result } from "../../../domain/result.ts";
 import type { ClauseAddress } from "../../../domain/rule-set/clause-address-types.ts";
@@ -243,6 +244,35 @@ export const createSelectionFile = (request: {
   return refusal === undefined
     ? { outcome: "ok", value: parsed.data.file }
     : { outcome: "failed", error: refusal };
+};
+
+const statedSettingsSchema = z
+  .object({
+    reportOutput: z.unknown(),
+    checkEditions: z.unknown(),
+    assessment: z.object({ forfeiture: z.unknown() }).partial(),
+  })
+  .partial();
+
+const TOP_LEVEL_STATED_SETTINGS: readonly Exclude<StatedSetting, "forfeiture">[] = [
+  "reportOutput",
+  "checkEditions",
+];
+
+const FORFEITURE_SETTING: readonly StatedSetting[] = ["forfeiture"];
+
+export const createStatedSettings = (request: {
+  readonly document: unknown;
+}): readonly StatedSetting[] => {
+  const parsed = statedSettingsSchema.safeParse(request.document);
+  if (!parsed.success) {
+    return [];
+  }
+  const { assessment, ...settings } = parsed.data;
+  return [
+    ...TOP_LEVEL_STATED_SETTINGS.filter((setting) => setting in settings),
+    ...(assessment !== undefined && "forfeiture" in assessment ? FORFEITURE_SETTING : []),
+  ];
 };
 
 export const runSettingsOf = (request: {

@@ -67,7 +67,7 @@ export type UpgradeProofRequest = {
   readonly repoRoot: AbsolutePath;
   readonly trackedPaths: readonly RepoPath[];
   readonly projectionFilesOf: ProjectionFilesOf;
-  readonly settingsFormat: Pick<SettingsFileFormat, "textOf">;
+  readonly settingsFormat: Pick<SettingsFileFormat, "mapSettingsToDocument" | "mapDocumentToText">;
   readonly settingsFile: RepoPath;
   readonly recordsFolder: RepoPath;
   readonly versionOneProjectionsOf: VersionOneProjectionsOf;

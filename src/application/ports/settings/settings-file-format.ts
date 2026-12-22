@@ -12,12 +12,16 @@ export type VersionTwoSettingsFile = SettingsFile & {
   readonly target: string | undefined;
 };
 
+export type StatedSetting = "forfeiture" | "reportOutput" | "checkEditions";
+
 export type SettingsFileFormat = {
   readonly fileOf: (request: {
     readonly document: unknown;
   }) => Result<VersionTwoSettingsFile, SettingsFileFault>;
-  readonly documentOf: (request: { readonly settings: VersionTwoSettingsFile }) => unknown;
-  readonly textOf: (request: { readonly settings: VersionTwoSettingsFile }) => string;
+  readonly mapSettingsToDocument: (request: {
+    readonly settings: VersionTwoSettingsFile;
+    readonly stated: readonly StatedSetting[];
+  }) => unknown;
   readonly mapDocumentToText: (request: {
     readonly document: unknown;
     readonly layoutText: string;

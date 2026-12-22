@@ -127,8 +127,7 @@ const PORTS: UpgradePorts = {
   boundCatalogueOf: vi.fn(),
   settingsFormat: {
     fileOf: vi.fn(),
-    documentOf: vi.fn(),
-    textOf: vi.fn(),
+    mapSettingsToDocument: vi.fn(),
     mapDocumentToText: vi.fn(),
   },
   settingsSourcesOf: vi.fn(),
@@ -170,6 +169,8 @@ const createVersionOneRead = (request: {
       clauseSettings: createMemberClauseIndex({ members: [] }),
       checkEditions: "pinned",
     },
+    stated: [],
+    layoutText: "{}",
     heads: [],
   },
   versionOneFiles: {

@@ -62,8 +62,7 @@ const PORTS = {
   boundCatalogueOf: vi.fn(),
   settingsFormat: {
     fileOf: vi.fn(),
-    documentOf: vi.fn(),
-    textOf: vi.fn(),
+    mapSettingsToDocument: vi.fn(),
     mapDocumentToText: vi.fn(),
   },
   settingsSourcesOf: vi.fn(),
@@ -236,7 +235,7 @@ describe("the upgrade command on a version 2 repository", () => {
           .mockReturnValueOnce({
             outcome: "ok",
             value:
-              '{ "version": 2, "ruleSets": {}, "checks": {}, "layers": { "adapters": ["src/adapters"], "domain": ["src/domain"] } }',
+              '{\n\t"version": 2,\n\t"ruleSets": {},\n\t"checks": {},\n\t"layers": { "adapters": ["src/adapters"], "domain": ["src/domain"] }\n}\n',
           })
           .mockReturnValue({
             outcome: "ok",
@@ -271,7 +270,7 @@ describe("the upgrade command on a version 2 repository", () => {
         [
           {
             path: "/repo/hone.config.json",
-            text: '{\n  "version": 2,\n  "ruleSets": {},\n  "checks": {},\n  "layers": [\n    {\n      "name": "domain",\n      "role": "domain",\n      "folders": [\n        "src/domain"\n      ]\n    },\n    {\n      "name": "adapters",\n      "role": "adapters",\n      "folders": [\n        "src/adapters"\n      ]\n    }\n  ]\n}',
+            text: '{\n\t"version": 2,\n\t"ruleSets": {},\n\t"checks": {},\n\t"layers": [\n\t\t{\n\t\t\t"name": "domain",\n\t\t\t"role": "domain",\n\t\t\t"folders": [\n\t\t\t\t"src/domain"\n\t\t\t]\n\t\t},\n\t\t{\n\t\t\t"name": "adapters",\n\t\t\t"role": "adapters",\n\t\t\t"folders": [\n\t\t\t\t"src/adapters"\n\t\t\t]\n\t\t}\n\t]\n}\n',
           },
         ],
       ],
