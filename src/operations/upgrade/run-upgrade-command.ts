@@ -13,7 +13,6 @@ import type {
   VersionOneRead,
   VersionOneReadOf,
 } from "../../application/ports/records/version-one-reading.ts";
-import type { LoadFailureDetail } from "../../application/ports/report/load-failure-detail.ts";
 import type { RunSettingsOf } from "../../application/ports/selection/selection-repository.ts";
 import type { SettingsListEditor } from "../../application/ports/settings/settings-list-editor.ts";
 import type { SettingsText } from "../../application/ports/settings/settings-text.ts";
@@ -97,7 +96,6 @@ export type UpgradePorts = PlannedProjectionPorts & {
   readonly fileRemoval: FileRemovalPort;
   readonly directoryRemoval: DirectoryRemovalPort;
   readonly entryKind: EntryKindPort;
-  readonly mapLoadFailureToDetail: LoadFailureDetail;
   readonly versionOneProjectionOf: VersionOneProjectionPortOf;
   readonly recordsReader: RecordsReader;
   readonly recordsEditor: RecordsEditor;
@@ -192,7 +190,7 @@ const preparedOf = (request: UpgradeInput): Result<Prepared, UpgradeStop> => {
     return stoppedByLoad({
       failure: {
         kind: "git-failed",
-        detail: { kind: "unconverted", text: `${tracked.error.command}: ${tracked.error.detail}` },
+        detail: tracked.error,
       },
     });
   }
@@ -336,7 +334,6 @@ export const createUpgradeBeforeInput = (
       modules: command.modules,
       projectionFile: request.versionOneProjectionFile,
     }),
-    mapLoadFailureToDetail: ports.mapLoadFailureToDetail,
     projectionFile: request.versionOneProjectionFile,
   };
 };

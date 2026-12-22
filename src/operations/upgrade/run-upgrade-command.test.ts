@@ -139,7 +139,6 @@ const PORTS: UpgradePorts = {
   fileRemoval: { remove: vi.fn() },
   directoryRemoval: { removeEmpty: vi.fn() },
   entryKind: { kindOf: vi.fn() },
-  mapLoadFailureToDetail: vi.fn(),
   recordsEditor: {
     documentsWithAdded: vi.fn(),
     placeOfAddition: vi.fn(),
@@ -435,7 +434,11 @@ describe("runUpgrade", () => {
     const git = createListingGit({
       tracked: {
         outcome: "failed",
-        error: { kind: "git-failed", command: "git ls-files", detail: "not a git repository" },
+        error: {
+          kind: "git-failed",
+          command: "git ls-files",
+          fault: { kind: "parser-text", parser: "git", text: "not a git repository" },
+        },
       },
     });
 
@@ -453,7 +456,11 @@ describe("runUpgrade", () => {
         stopped: "load-failed",
         failure: {
           kind: "git-failed",
-          detail: { kind: "unconverted", text: "git ls-files: not a git repository" },
+          detail: {
+            kind: "git-failed",
+            command: "git ls-files",
+            fault: { kind: "parser-text", parser: "git", text: "not a git repository" },
+          },
         },
       },
     });

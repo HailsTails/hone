@@ -14,6 +14,7 @@ import type {
 import type { AbsolutePath } from "../../domain/repository/absolute-path-types.ts";
 import type { Commit } from "../../domain/repository/commit-types.ts";
 import type { GitFailure } from "../../domain/repository/git-failure.ts";
+import type { GitFault } from "../../domain/repository/git-fault.ts";
 import type { MergeBaseFailure } from "../../domain/repository/merge-base-failure.ts";
 import type { PushRefusal } from "../../domain/repository/push-refusal.ts";
 import type { RenamedPath, RenamedPaths } from "../../domain/repository/renamed-path.ts";
@@ -26,6 +27,7 @@ import {
   type ExecutionPort,
 } from "../node/process/execution-port.ts";
 import { commitSchema } from "./commit.ts";
+import { mapExecutionFailureToFault } from "./git-execution-fault.ts";
 
 export type GitEnvironment = Readonly<Record<string, string | undefined>>;
 
@@ -36,7 +38,7 @@ export type GitRun =
       readonly stdout: string;
       readonly stderr: string;
     }
-  | { readonly outcome: "errored"; readonly detail: string };
+  | { readonly outcome: "errored"; readonly fault: GitFault };
 
 export type GitSpawnRequest = {
   readonly file: string;
@@ -156,13 +158,17 @@ const mapRanToOutput = (request: GitRan): GitOutput => {
   if (run.outcome === "errored") {
     return {
       outcome: "failed",
-      error: { kind: "git-failed", command, detail: run.detail },
+      error: { kind: "git-failed", command, fault: run.fault },
     };
   }
   if (run.status !== SUCCESSFUL_EXIT_STATUS) {
     return {
       outcome: "failed",
-      error: { kind: "git-failed", command, detail: run.stderr },
+      error: {
+        kind: "git-failed",
+        command,
+        fault: { kind: "parser-text", parser: "git", text: run.stderr },
+      },
     };
   }
   return { outcome: "ok", value: { command, stdout: run.stdout } };
@@ -189,7 +195,7 @@ const gitPaths = (request: {
       error: {
         kind: "git-failed",
         command: output.value.command,
-        detail: `git listed a path that is not a repo path: ${parsedPaths.error}`,
+        fault: { kind: "path-not-a-repo-path", path: parsedPaths.error },
       },
     };
   }
@@ -251,7 +257,7 @@ const mapOutputToCommit = (output: GitOutput): Result<Commit, GitFailure> => {
         error: {
           kind: "git-failed",
           command: output.value.command,
-          detail: "git did not return one complete lowercase commit name",
+          fault: { kind: "commit-name-incomplete" },
         },
       };
 };
@@ -451,7 +457,7 @@ const readRenamedPaths = (
       error: {
         kind: "git-failed",
         command,
-        detail: "git diff did not return a complete NUL-separated name-status listing",
+        fault: { kind: "rename-listing-incomplete" },
       },
     };
   }
@@ -463,7 +469,7 @@ const readRenamedPaths = (
       error: {
         kind: "git-failed",
         command,
-        detail: `git listed a path that is not a repo path: ${refused.error}`,
+        fault: { kind: "path-not-a-repo-path", path: refused.error },
       },
     };
   }
@@ -636,10 +642,7 @@ const defaultGitSpawn = (): GitSpawn => {
     if (executed.outcome === "failed") {
       return {
         outcome: "errored",
-        detail:
-          executed.error.kind === "terminated"
-            ? `git was ended by signal ${executed.error.signal}`
-            : executed.error.detail,
+        fault: mapExecutionFailureToFault({ failure: executed.error }),
       };
     }
     const { status, stdout, stderr } = executed.value;

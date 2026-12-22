@@ -87,10 +87,11 @@ describe("runReleasePullRequest preparing a release", () => {
       lineCommits: COMMITS,
     });
 
-    expect(vi.mocked(run.history.mergedTags).mock.calls).toEqual([
-      [{ repoRoot: "/repo", pattern: "v*" }],
-    ]);
-    expect(vi.mocked(run.history.commitsAfter).mock.calls).toEqual([
+    const tagsAsked = vi.mocked(run.history.mergedTags).mock.calls;
+    const commitsAsked = vi.mocked(run.history.commitsAfter).mock.calls;
+
+    expect(tagsAsked).toEqual([[{ repoRoot: "/repo", pattern: "v*" }]]);
+    expect(commitsAsked).toEqual([
       [{ repoRoot: "/repo", revision: "v0.1.0-pre.3" }],
       [{ repoRoot: "/repo", revision: "v0.1.0-pre.1" }],
     ]);
@@ -289,7 +290,10 @@ describe("runReleasePullRequest finishing the 0.1.0 pre-release line", () => {
   it("releases 1.0.0 when asked for the stable release, since the line holds breaking changes", () => {
     const run = runFromPre7({ arguments: ["stable"] });
 
-    expect(run).toMatchObject({
+    const commitsAsked = vi.mocked(run.history.commitsAfter).mock.calls;
+    const { fileWrites, writes, exits } = run;
+
+    expect({ fileWrites, writes, exits }).toEqual({
       fileWrites: [
         [
           {
@@ -308,7 +312,7 @@ describe("runReleasePullRequest finishing the 0.1.0 pre-release line", () => {
       ],
       exits: [[{ code: 0 }]],
     });
-    expect(vi.mocked(run.history.commitsAfter).mock.calls).toEqual([
+    expect(commitsAsked).toEqual([
       [{ repoRoot: "/repo", revision: "v0.1.0-pre.7" }],
       [{ repoRoot: "/repo", revision: "v0.1.0-pre.5" }],
     ]);
@@ -325,21 +329,20 @@ describe("runReleasePullRequest finishing the 0.1.0 pre-release line", () => {
 
 describe("runReleasePullRequest finishing a pre-release line with sections in the changelog", () => {
   it("folds the line's pre-release sections into the stable section, leaves no pre-release heading, and counts the folded entries", () => {
+    const third = squashed("fix: third (#3)");
+
     const run = runWith({
       arguments: ["stable"],
       changelog:
         "# Changelog\n\n## 2.0.0-pre.2\n\n### Fixes\n\n- second (#2)\n\n## 2.0.0-pre.1\n\n### Breaking changes\n\n- first (#1)\n\n## 1.0.0\n\nOld.\n",
       manifest: manifestAt({ version: "2.0.0-pre.2" }),
       tags: ["v1.0.0", "v2.0.0-pre.1", "v2.0.0-pre.2"],
-      commits: [squashed("fix: third (#3)")],
-      lineCommits: [
-        squashed("feat!: first (#1)"),
-        squashed("fix: second (#2)"),
-        squashed("fix: third (#3)"),
-      ],
+      commits: [third],
+      lineCommits: [squashed("feat!: first (#1)"), squashed("fix: second (#2)"), third],
     });
+    const { fileWrites, writes } = run;
 
-    expect(run).toMatchObject({
+    expect({ fileWrites, writes }).toEqual({
       fileWrites: [
         [
           {
@@ -399,8 +402,9 @@ describe("runReleasePullRequest finishing a pre-release line with sections in th
       commits: [],
       lineCommits: [squashed("feat!: first (#1)"), squashed("fix: second (#2)")],
     });
+    const { fileWrites, writes, errors, exits } = run;
 
-    expect(run).toMatchObject({
+    expect({ fileWrites, writes, errors, exits }).toEqual({
       fileWrites: [],
       writes: [],
       errors: [
@@ -458,8 +462,9 @@ describe("runReleasePullRequest from the stable 1.0.0", () => {
     "refuses with nothing merged since it, whatever the channel, for the arguments %j",
     (releaseArguments) => {
       const run = runFrom100({ arguments: releaseArguments, commits: [] });
+      const { fileWrites, writes, errors, exits } = run;
 
-      expect(run).toMatchObject({
+      expect({ fileWrites, writes, errors, exits }).toEqual({
         fileWrites: [],
         writes: [],
         errors: [
@@ -524,8 +529,9 @@ describe("runReleasePullRequest refusing on the repository's state", () => {
       commits: [],
       lineCommits: COMMITS,
     });
+    const { fileWrites, writes, errors, exits } = run;
 
-    expect(run).toMatchObject({
+    expect({ fileWrites, writes, errors, exits }).toEqual({
       fileWrites: [],
       writes: [],
       errors: [
@@ -548,8 +554,9 @@ describe("runReleasePullRequest refusing on the repository's state", () => {
       commits: COMMITS,
       lineCommits: COMMITS,
     });
+    const { fileWrites, writes, errors, exits } = run;
 
-    expect(run).toMatchObject({
+    expect({ fileWrites, writes, errors, exits }).toEqual({
       fileWrites: [],
       writes: [],
       errors: [
@@ -572,8 +579,9 @@ describe("runReleasePullRequest refusing on the repository's state", () => {
       commits: COMMITS,
       lineCommits: COMMITS,
     });
+    const { fileWrites, writes, errors, exits } = run;
 
-    expect(run).toMatchObject({
+    expect({ fileWrites, writes, errors, exits }).toEqual({
       fileWrites: [],
       writes: [],
       errors: [
@@ -592,8 +600,9 @@ describe("runReleasePullRequest refusing on the repository's state", () => {
       commits: COMMITS,
       lineCommits: COMMITS,
     });
+    const { fileWrites, errors, exits } = run;
 
-    expect(run).toMatchObject({
+    expect({ fileWrites, errors, exits }).toEqual({
       fileWrites: [],
       errors: [[{ text: "release-pull-request: no release tag v<version> is merged into HEAD\n" }]],
       exits: [[{ code: 1 }]],
@@ -614,8 +623,9 @@ describe("runReleasePullRequest refusing a history that is not linear", () => {
       ],
       lineCommits: COMMITS,
     });
+    const { fileWrites, writes, errors, exits } = run;
 
-    expect(run).toMatchObject({
+    expect({ fileWrites, writes, errors, exits }).toEqual({
       fileWrites: [],
       writes: [],
       errors: [
@@ -645,12 +655,17 @@ describe("runReleasePullRequest refusing on failures and usage", () => {
           .mockReturnValue({ outcome: "ok", value: TAGS }),
         commitsAfter: vi.fn<GitHistoryPort["commitsAfter"]>().mockReturnValue({
           outcome: "failed",
-          error: { kind: "git-failed", command: "git log", detail: "fatal: bad revision" },
+          error: {
+            kind: "git-failed",
+            command: "git log",
+            fault: { kind: "parser-text", parser: "git", text: "fatal: bad revision" },
+          },
         }),
       },
     });
+    const { fileWrites, errors, exits } = run;
 
-    expect(run).toMatchObject({
+    expect({ fileWrites, errors, exits }).toEqual({
       fileWrites: [],
       errors: [[{ text: "release-pull-request: git log failed: fatal: bad revision\n" }]],
       exits: [[{ code: 1 }]],
@@ -666,8 +681,9 @@ describe("runReleasePullRequest refusing on failures and usage", () => {
       commits: COMMITS,
       lineCommits: COMMITS,
     });
+    const { errors, exits } = run;
 
-    expect(run).toMatchObject({
+    expect({ errors, exits }).toEqual({
       errors: [
         [
           {
@@ -708,8 +724,9 @@ describe("runReleasePullRequest refusing on failures and usage", () => {
           .mockReturnValue({ outcome: "ok", value: COMMITS }),
       },
     });
+    const { fileWrites, writes, errors, exits } = run;
 
-    expect(run).toMatchObject({
+    expect({ fileWrites, writes, errors, exits }).toEqual({
       fileWrites: [
         [
           {
@@ -746,8 +763,9 @@ describe("runReleasePullRequest refusing on failures and usage", () => {
       commits: COMMITS,
       lineCommits: COMMITS,
     });
+    const { fileWrites, errors, exits } = run;
 
-    expect(run).toMatchObject({
+    expect({ fileWrites, errors, exits }).toEqual({
       fileWrites: [],
       errors: [
         [
@@ -783,8 +801,9 @@ describe("runReleasePullRequest refusing on failures and usage", () => {
           .mockReturnValue({ outcome: "ok", value: COMMITS }),
       },
     });
+    const { reads, fileWrites, errors, exits } = run;
 
-    expect(run).toMatchObject({
+    expect({ reads, fileWrites, errors, exits }).toEqual({
       reads: [[{ path: "/repo/package.json" }], [{ path: "/repo/CHANGELOG.md" }]],
       fileWrites: [],
       errors: [[{ text: "release-pull-request: cannot read /repo/CHANGELOG.md: ENOENT\n" }]],
@@ -803,8 +822,9 @@ describe("runReleasePullRequest refusing on failures and usage", () => {
         commits: COMMITS,
         lineCommits: COMMITS,
       });
+      const { fileWrites, errors, exits } = run;
 
-      expect(run).toMatchObject({
+      expect({ fileWrites, errors, exits }).toEqual({
         fileWrites: [],
         errors: [[{ text: "usage: release-pull-request [pre-release|stable]\n" }]],
         exits: [[{ code: 2 }]],

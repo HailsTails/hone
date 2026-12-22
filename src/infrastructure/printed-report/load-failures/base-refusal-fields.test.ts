@@ -28,7 +28,11 @@ describe("mapBaseRefusalToFields", () => {
       failure: {
         kind: "target-git-failed",
         target: "origin/main",
-        gitMessage: "fatal: bad object",
+        failure: {
+          kind: "git-failed",
+          command: "git diff",
+          fault: { kind: "parser-text", parser: "git", text: "fatal: bad object" },
+        },
       },
       fields: ["target-git-failed", "origin/main", expect.stringContaining('"fatal: bad object"')],
     },
@@ -55,7 +59,11 @@ describe("mapBaseRefusalToFields", () => {
       failure: {
         kind: "default-branch-git-failed",
         remote: "upstream",
-        gitMessage: "fatal: unable to read tree 1234567",
+        failure: {
+          kind: "git-failed",
+          command: "git diff",
+          fault: { kind: "parser-text", parser: "git", text: "fatal: unable to read tree 1234567" },
+        },
       },
       fields: [
         "default-branch-git-failed",

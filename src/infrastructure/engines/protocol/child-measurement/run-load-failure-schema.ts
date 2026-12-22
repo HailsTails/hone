@@ -18,6 +18,7 @@ import { engineFailureSchema } from "../runner-module/engine-failure-schema.ts";
 import type { DeepReadonlyKeepingTuples, Equal } from "../runner-module/type-equality.ts";
 import { baseRefusalSchema } from "./base-refusal-schema.ts";
 import { checkChoiceRefusalSchema } from "./check-choice-refusal-schema.ts";
+import { gitFailureSchema } from "./git-failure-schema.ts";
 import { recordsFailureSchema } from "./records-failure-schema.ts";
 
 const engineSchema = z.strictObject({ name: engineIdSchema });
@@ -94,7 +95,7 @@ const malformedDetailSchema = z.discriminatedUnion("kind", [
 ]);
 
 const gitFailedDetailSchema = z.discriminatedUnion("kind", [
-  z.strictObject({ kind: z.literal("unconverted"), text: z.string() }),
+  gitFailureSchema,
   z.strictObject({ kind: z.literal("pushed-refs-unreadable") }),
   z.strictObject({ kind: z.literal("pushed-ref-not-checked-out"), ref: z.string() }),
   z.strictObject({ kind: z.literal("tracked-file-assumed-unchanged"), file: z.string() }),

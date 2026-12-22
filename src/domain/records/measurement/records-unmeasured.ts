@@ -1,4 +1,4 @@
-import type { BaseRevisionAvailability } from "../../repository/base-revision-availability.ts";
+import type { RecordsBaseAvailability } from "../../repository/records-base-availability.ts";
 import { mapTouchedSetToBaseJudgement, type TouchedSet } from "../../repository/touched-set.ts";
 import { mapPlacedRecordsToCarriedListings } from "../hone-records/carried-listings.ts";
 import type { BaseMeasurement, PlacedRecord } from "../hone-records/hone-record.ts";
@@ -6,7 +6,7 @@ import { mapPlacedRecordsToDebtHolding } from "../hone-records/placed-debt.ts";
 
 export type RecordsUnmeasured = {
   readonly kind: "forfeiture-unmeasured" | "import-unmeasured";
-  readonly base: BaseRevisionAvailability;
+  readonly base: RecordsBaseAvailability;
 };
 
 export const createUnmeasuredForfeitures = (request: {
@@ -21,7 +21,7 @@ export const createUnmeasuredForfeitures = (request: {
 export type CarriedJudgement =
   | { readonly judgement: "nothing-carried" }
   | { readonly judgement: "judged" }
-  | { readonly judgement: "unmeasured"; readonly base: BaseRevisionAvailability }
+  | { readonly judgement: "unmeasured"; readonly base: RecordsBaseAvailability }
   | { readonly judgement: "left-elsewhere"; readonly carried: number };
 
 export const createCarriedJudgement = (request: {

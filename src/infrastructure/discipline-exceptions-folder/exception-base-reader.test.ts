@@ -11,11 +11,8 @@ const SOURCE_A = "src/a.ts";
 const DEFAULT_FILE = "discipline-exceptions.json";
 const DEFAULT_FOLDER = "discipline-exceptions";
 const DEFAULT_CARVE_OUTS = "discipline-exceptions/file-carve-outs/cd-19.json";
-const DEFAULT_LOCATIONS = "discipline-exceptions/authorised-locations/cd-19.json";
 const CONFIG_FILE = "config/exceptions.json";
 const CONFIG_FOLDER = "config/exceptions";
-const CONFIG_CARVE_OUTS = "config/exceptions/file-carve-outs/cd-19.json";
-const CONFIG_LOCATIONS = "config/exceptions/authorised-locations/cd-19.json";
 
 const CARVE_OUTS_TEXT = `{
   "version": 1,
@@ -130,9 +127,9 @@ describe("createExceptionBaseReader", () => {
     assert(commit.outcome === "ok");
     const paths = everyOk({
       entries: [
-        CONFIG_CARVE_OUTS,
+        "config/exceptions/file-carve-outs/cd-19.json",
         DEFAULT_CARVE_OUTS,
-        CONFIG_LOCATIONS,
+        "config/exceptions/authorised-locations/cd-19.json",
         CONFIG_FILE,
         CONFIG_FOLDER,
       ] as const,
@@ -191,7 +188,12 @@ describe("createExceptionBaseReader", () => {
     const commit = createCommit("ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e");
     assert(commit.outcome === "ok");
     const paths = everyOk({
-      entries: [DEFAULT_CARVE_OUTS, DEFAULT_LOCATIONS, DEFAULT_FILE, DEFAULT_FOLDER] as const,
+      entries: [
+        DEFAULT_CARVE_OUTS,
+        "discipline-exceptions/authorised-locations/cd-19.json",
+        DEFAULT_FILE,
+        DEFAULT_FOLDER,
+      ] as const,
       resolve: createRepoPath,
     });
     assert(paths.outcome === "ok");
@@ -290,7 +292,11 @@ describe("createExceptionBaseReader", () => {
       gitTree: {
         pathsAt: vi.fn<GitTreePort["pathsAt"]>().mockReturnValue({
           outcome: "failed",
-          error: { kind: "git-failed", command: "git ls-tree", detail: "fatal: bad object" },
+          error: {
+            kind: "git-failed",
+            command: "git ls-tree",
+            fault: { kind: "parser-text", parser: "git", text: "fatal: bad object" },
+          },
         }),
       },
     });
@@ -300,7 +306,11 @@ describe("createExceptionBaseReader", () => {
 
     expect(read).toEqual({
       outcome: "failed",
-      error: { kind: "git-failed", command: "git ls-tree", detail: "fatal: bad object" },
+      error: {
+        kind: "git-failed",
+        command: "git ls-tree",
+        fault: { kind: "parser-text", parser: "git", text: "fatal: bad object" },
+      },
     });
   });
 });

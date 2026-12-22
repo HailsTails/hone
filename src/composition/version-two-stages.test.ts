@@ -821,7 +821,11 @@ describe("createVersionTwoStages", () => {
     const failing = createGitListing({
       tracked: vi.fn<GitPort["trackedPaths"]>().mockReturnValue({
         outcome: "failed",
-        error: { kind: "git-failed", command: "git ls-files", detail: "not a repository" },
+        error: {
+          kind: "git-failed",
+          command: "git ls-files",
+          fault: { kind: "parser-text", parser: "git", text: "not a repository" },
+        },
       }),
     });
 
@@ -839,7 +843,11 @@ describe("createVersionTwoStages", () => {
         context: "shared",
         failure: {
           kind: "git-failed",
-          detail: { kind: "unconverted", text: "git ls-files: not a repository" },
+          detail: {
+            kind: "git-failed",
+            command: "git ls-files",
+            fault: { kind: "parser-text", parser: "git", text: "not a repository" },
+          },
         },
       },
     });

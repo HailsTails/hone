@@ -7,6 +7,7 @@ import type { ProcessPort } from "../../src/application/ports/host/process-port.
 import type { AbsolutePath } from "../../src/domain/repository/absolute-path-types.ts";
 import type { GitFailure } from "../../src/domain/repository/git-failure.ts";
 import type { Result } from "../../src/domain/result.ts";
+import { mapGitFaultToText } from "../../src/infrastructure/printed-report/git-fault-text.ts";
 import { type ChangeEntry, changeEntryOf } from "../commit-subject/conventional-subject.ts";
 import { packageVersionOf } from "../packaging/published-manifest/published-manifest.ts";
 import { CHANGELOG_FILE, changelogGroupOf, changelogWithFoldedSection } from "./changelog.ts";
@@ -74,7 +75,7 @@ const MANIFEST_FILE = "package.json";
 const channelArgumentsSchema = z.union([z.tuple([]), z.tuple([z.enum(["pre-release", "stable"])])]);
 
 const gitFailureText = (request: { readonly failure: GitFailure }): string =>
-  `${request.failure.command} failed: ${request.failure.detail}`;
+  `${request.failure.command} failed: ${mapGitFaultToText(request.failure)}`;
 
 const FOLDERS_BETWEEN_REPOSITORY_ROOT_AND_SCRIPT = 2;
 

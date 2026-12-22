@@ -95,7 +95,11 @@ const createPortsAt = (paths: readonly RepoPath[]) => {
 
 const GIT_FAILED = {
   outcome: "failed",
-  error: { kind: "git-failed", command: "git ls-files", detail: "not a git repository" },
+  error: {
+    kind: "git-failed",
+    command: "git ls-files",
+    fault: { kind: "parser-text", parser: "git", text: "not a git repository" },
+  },
 } as const;
 
 const createCommandRequest = (request: {

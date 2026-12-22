@@ -85,10 +85,15 @@ it("gives a pair unread where git cannot read its landing, and nothing where the
     .fn<GitPort["textInBase"]>()
     .mockReturnValueOnce({
       outcome: "failed",
-      error: { kind: "git-failed", command: "git show", detail: "fatal" },
+      error: {
+        kind: "git-failed",
+        command: "git show",
+        fault: { kind: "parser-text", parser: "git", text: "fatal" },
+      },
     })
     .mockReturnValueOnce({ outcome: "ok", value: { presence: "absent-from-base" } });
-  const readers: LandingReaders = { loadWalker: vi.fn(), loadEslint: vi.fn() };
+  const loadWalker = vi.fn<LandingReaders["loadWalker"]>();
+  const readers: LandingReaders = { loadWalker, loadEslint: vi.fn() };
   const port = createLandingDirectivesPort({ git: { textInBase }, readers });
   const pairs = [
     {
@@ -113,7 +118,7 @@ it("gives a pair unread where git cannot read its landing, and nothing where the
     checks: [],
   });
 
-  expect({ landing, loaded: vi.mocked(readers.loadWalker).mock.calls }).toEqual({
+  expect({ landing, loaded: loadWalker.mock.calls }).toEqual({
     landing: [{ check, file: "src/failed.ts", ruleSet: "hone", landing: "unread" }],
     loaded: [],
   });

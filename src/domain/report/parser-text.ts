@@ -1,5 +1,5 @@
-export type ParserText = {
+export type ParserText<Parser extends "json" | "git"> = {
   readonly kind: "parser-text";
-  readonly parser: "json";
+  readonly parser: Parser;
   readonly text: string;
 };

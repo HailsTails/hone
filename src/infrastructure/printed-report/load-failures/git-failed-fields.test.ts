@@ -3,12 +3,20 @@ import { describe, expect, it } from "vitest";
 import { mapGitFailedDetailToFields } from "./git-failed-fields.ts";
 
 describe("mapGitFailedDetailToFields", () => {
-  it("gives words that no typed case carries yet as they are", () => {
+  it("names git's command and gives its words whole", () => {
     const fields = mapGitFailedDetailToFields({
-      detail: { kind: "unconverted", text: "git ls-files: not a git repository" },
+      detail: {
+        kind: "git-failed",
+        command: "git ls-files",
+        fault: {
+          kind: "parser-text",
+          parser: "git",
+          text: "fatal: not a git repository\nhint: run git init",
+        },
+      },
     });
 
-    expect(fields).toEqual(["git ls-files: not a git repository"]);
+    expect(fields).toEqual(["git ls-files: fatal: not a git repository\nhint: run git init"]);
   });
 
   it("names the pushed ref that is not checked out", () => {

@@ -29,24 +29,6 @@ const createUnderlyingGit = (tracked: readonly RepoPath[]): Pick<GitPort, "track
   trackedPaths: vi.fn<GitPort["trackedPaths"]>().mockReturnValue({ outcome: "ok", value: tracked }),
 });
 
-const treeHolding = (request: { readonly text: string }) => ({
-  read: vi.fn<FileTextPort["read"]>().mockReturnValue({ outcome: "ok", value: request.text }),
-  exists: vi.fn<FileTextPort["exists"]>().mockReturnValue("present"),
-});
-
-const treeLacking = () => ({
-  read: vi.fn<FileTextPort["read"]>(),
-  exists: vi.fn<FileTextPort["exists"]>().mockReturnValue("absent"),
-});
-
-const treeUnreadable = () => ({
-  read: vi.fn<FileTextPort["read"]>().mockReturnValue({
-    outcome: "failed",
-    error: { kind: "unreadable", path: "/repo/src/a.ts", detail: "EACCES" },
-  }),
-  exists: vi.fn<FileTextPort["exists"]>().mockReturnValue("present"),
-});
-
 const createFoundTree = (request: {
   readonly tracked: readonly RepoPath[];
   readonly written: readonly RepoPath[];
@@ -65,12 +47,15 @@ describe("createFoundTreeText, the text of a file in the tree the upgrade found"
     assert(repoRoot.outcome === "ok");
     const file = createRepoPath(FILE);
     assert(file.outcome === "ok");
-    const fileText = treeHolding({ text: "export const a = 1;\n" });
-    const found = createFoundTreeText({ fileText, path: PATH });
+    const read = vi
+      .fn<FileTextPort["read"]>()
+      .mockReturnValue({ outcome: "ok", value: "export const a = 1;\n" });
+    const exists = vi.fn<FileTextPort["exists"]>().mockReturnValue("present");
+    const found = createFoundTreeText({ fileText: { read, exists }, path: PATH });
 
     const text = found.readText({ file: file.value, repoRoot: repoRoot.value });
 
-    expect({ text, read: vi.mocked(fileText.read).mock.calls }).toEqual({
+    expect({ text, read: read.mock.calls }).toEqual({
       text: {
         outcome: "ok",
         value: { presence: "present-in-tree", text: "export const a = 1;\n" },
@@ -84,25 +69,44 @@ describe("createFoundTreeText, the text of a file in the tree the upgrade found"
     assert(repoRoot.outcome === "ok");
     const file = createRepoPath(FILE);
     assert(file.outcome === "ok");
-    const found = createFoundTreeText({ fileText: treeLacking(), path: PATH });
+    const found = createFoundTreeText({
+      fileText: {
+        read: vi.fn<FileTextPort["read"]>(),
+        exists: vi.fn<FileTextPort["exists"]>().mockReturnValue("absent"),
+      },
+      path: PATH,
+    });
 
     const text = found.readText({ file: file.value, repoRoot: repoRoot.value });
 
     expect(text).toEqual({ outcome: "ok", value: { presence: "absent-from-tree" } });
   });
 
-  it("fails, naming the tree, when a file the working tree holds cannot be read, rather than calling it absent", () => {
+  it("fails, naming the file, when a file the working tree holds cannot be read, rather than calling it absent", () => {
     const repoRoot = createAbsoluteRoot(REPO_ROOT);
     assert(repoRoot.outcome === "ok");
     const file = createRepoPath(FILE);
     assert(file.outcome === "ok");
-    const found = createFoundTreeText({ fileText: treeUnreadable(), path: PATH });
+    const found = createFoundTreeText({
+      fileText: {
+        read: vi.fn<FileTextPort["read"]>().mockReturnValue({
+          outcome: "failed",
+          error: { kind: "unreadable", path: "/repo/src/a.ts", detail: "EACCES" },
+        }),
+        exists: vi.fn<FileTextPort["exists"]>().mockReturnValue("present"),
+      },
+      path: PATH,
+    });
 
     const text = found.readText({ file: file.value, repoRoot: repoRoot.value });
 
     expect(text).toEqual({
       outcome: "failed",
-      error: { kind: "git-failed", command: "read the tree the upgrade found", detail: "EACCES" },
+      error: {
+        kind: "found-tree-file-unreadable",
+        file: file.value,
+        detail: "EACCES",
+      },
     });
   });
 });
@@ -172,7 +176,11 @@ describe("createFoundTreeGit, the files tracked once the upgrade is committed", 
     });
     const failure = {
       outcome: "failed",
-      error: { kind: "git-failed", command: "git ls-files", detail: "not a repository" },
+      error: {
+        kind: "git-failed",
+        command: "git ls-files",
+        fault: { kind: "parser-text", parser: "git", text: "not a repository" },
+      },
     } as const;
     vi.mocked(git.trackedPaths).mockReturnValue(failure);
 

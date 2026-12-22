@@ -1,4 +1,5 @@
 import type { AbsolutePath } from "../../../domain/repository/absolute-path-types.ts";
+import type { FoundTreeFailure } from "../../../domain/repository/found-tree-failure.ts";
 import type { GitFailure } from "../../../domain/repository/git-failure.ts";
 import type { RepoPath } from "../../../domain/repository/repo-path-types.ts";
 import type { Result } from "../../../domain/result.ts";
@@ -21,7 +22,7 @@ type TextQuery = { readonly repoRoot: AbsolutePath; readonly file: RepoPath };
 
 const readTextInTree = (
   request: TreeReach & { readonly query: TextQuery },
-): Result<FoundTreeFileText, GitFailure> => {
+): Result<FoundTreeFileText, FoundTreeFailure> => {
   const path = request.path.join({ segments: [request.query.repoRoot, request.query.file] });
   if (request.fileText.exists({ path }) === "absent") {
     return { outcome: "ok", value: { presence: "absent-from-tree" } };
@@ -32,8 +33,8 @@ const readTextInTree = (
     : {
         outcome: "failed",
         error: {
-          kind: "git-failed",
-          command: "read the tree the upgrade found",
+          kind: "found-tree-file-unreadable",
+          file: request.query.file,
           detail: read.error.detail,
         },
       };

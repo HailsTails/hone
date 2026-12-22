@@ -97,7 +97,6 @@ export const createFoundTreeReach = (request: Placed & FoundTreeChanges): FoundT
     removed,
     recordsSourceOf: ports.recordsSourceOf,
     createFoundTreeRecordsSourceFactory: ports.createFoundTreeRecordsSourceFactory,
-    mapLoadFailureToDetail: ports.mapLoadFailureToDetail,
     command: ports,
   });
   const createRecordsSource = ({ content }: { readonly content: RecordsFolderContent }) =>

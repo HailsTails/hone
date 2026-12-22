@@ -122,7 +122,7 @@ type NamedPieceRequest = {
 export type NamedPieceFailure =
   | Extract<LoadFailure, { readonly kind: "file-unreadable" | "piece-missing" }>
   | (Extract<LoadFailure, { readonly kind: "file-malformed" }> & {
-      readonly detail: ParserText | UnconvertedText;
+      readonly detail: ParserText<"json"> | UnconvertedText;
     });
 
 const readPieceDeclaration = (request: {

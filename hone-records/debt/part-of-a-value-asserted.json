@@ -18,11 +18,6 @@
     },
     {
       "answers": "part-of-a-value-asserted#test-body",
-      "file": "delivery/release/release-pull-request.test.ts",
-      "findings": 15
-    },
-    {
-      "answers": "part-of-a-value-asserted#test-body",
       "file": "delivery/release/release-version.test.ts",
       "findings": 5
     },
@@ -149,16 +144,6 @@
     {
       "answers": "part-of-a-value-asserted#test-body",
       "file": "src/infrastructure/engines/oxlint/runner/toolchain/reused-typescript-eslint-rules.test.ts",
-      "findings": 1
-    },
-    {
-      "answers": "part-of-a-value-asserted#test-body",
-      "file": "src/infrastructure/engines/protocol/child-measurement/base-refusal-schema.test.ts",
-      "findings": 1
-    },
-    {
-      "answers": "part-of-a-value-asserted#test-body",
-      "file": "src/infrastructure/engines/protocol/child-measurement/records-failure-schema.test.ts",
       "findings": 1
     },
     {

@@ -58,7 +58,11 @@ describe("mapSharedLoadFailureToFields, failures worded under their own kind", (
       name: "git-failed",
       failure: {
         kind: "git-failed",
-        detail: { kind: "unconverted", text: "git ls-files: not a git repository" },
+        detail: {
+          kind: "git-failed",
+          command: "git ls-files",
+          fault: { kind: "parser-text", parser: "git", text: "not a git repository" },
+        },
       },
       fields: ["git-failed", "git ls-files: not a git repository"],
     },

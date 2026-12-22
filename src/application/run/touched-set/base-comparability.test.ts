@@ -82,7 +82,11 @@ describe("whether a base holds records a run can compare its debt with", () => {
           error: {
             kind: "git-failed",
             command: "git ls-tree",
-            detail: "fatal: not a tree object\nusage: git ls-tree",
+            fault: {
+              kind: "parser-text",
+              parser: "git",
+              text: "fatal: not a tree object\nusage: git ls-tree",
+            },
           },
         }),
       },
@@ -95,7 +99,15 @@ describe("whether a base holds records a run can compare its debt with", () => {
         base: {
           state: "git-failed",
           revision: "ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e",
-          gitMessage: "fatal: not a tree object",
+          failure: {
+            kind: "git-failed",
+            command: "git ls-tree",
+            fault: {
+              kind: "parser-text",
+              parser: "git",
+              text: "fatal: not a tree object\nusage: git ls-tree",
+            },
+          },
         },
       },
     });

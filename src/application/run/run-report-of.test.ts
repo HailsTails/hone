@@ -1925,7 +1925,11 @@ describe("createNamedRunReport, what the run could not measure", () => {
     const gitFailed = {
       state: "git-failed",
       revision: "origin/main",
-      gitMessage: "fatal: bad object",
+      failure: {
+        kind: "git-failed",
+        command: "git diff",
+        fault: { kind: "parser-text", parser: "git", text: "fatal: bad object" },
+      },
     } as const;
     const carried = createCarriedLocation({ file: fileA, index: 0, recordFile: locationFile });
 

@@ -3,6 +3,6 @@ import type { ParserText } from "./parser-text.ts";
 import type { UnconvertedText } from "./unconverted-text.ts";
 
 export type MalformedDetail =
-  | ParserText
+  | ParserText<"json">
   | UnconvertedText
   | { readonly kind: "version-one-names"; readonly faults: readonly VersionOneNamesFault[] };
