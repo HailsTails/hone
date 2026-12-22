@@ -59,7 +59,7 @@
     {
       "answers": "name-off-the-vocabulary#name-ending",
       "file": "delivery/packaging/catalogue-pages/catalogue-page.ts",
-      "findings": 7
+      "findings": 6
     },
     {
       "answers": "name-off-the-vocabulary#name-ending",
@@ -819,7 +819,7 @@
     {
       "answers": "name-off-the-vocabulary#name-ending",
       "file": "src/infrastructure/content-files/item-folders/item-identity.ts",
-      "findings": 4
+      "findings": 3
     },
     {
       "answers": "name-off-the-vocabulary#name-ending",
