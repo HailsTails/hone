@@ -2,7 +2,30 @@ import type { Result } from "../../../src/domain/result.ts";
 
 export type LockedPackage = { readonly name: string; readonly version: string };
 
-type Reading<Value> = Result<Value, string>;
+export type LockVersionProblem =
+  | "empty"
+  | "flow"
+  | "link"
+  | "file"
+  | "workspace"
+  | "alias"
+  | "not-semver";
+
+export type LockFault =
+  | { readonly kind: "double-quoted-key"; readonly line: string }
+  | { readonly kind: "lockfile-version-missing" }
+  | { readonly kind: "lockfile-version-unsupported"; readonly found: string }
+  | { readonly kind: "importers-missing" }
+  | { readonly kind: "root-importer-missing" }
+  | { readonly kind: "dependency-unlocked"; readonly name: string }
+  | {
+      readonly kind: "version-unreadable";
+      readonly name: string;
+      readonly value: string;
+      readonly problem: LockVersionProblem;
+    };
+
+type Reading<Value> = Result<Value, LockFault>;
 
 type LockLine = { readonly indent: number; readonly key: string; readonly value: string };
 
@@ -13,7 +36,7 @@ type Siblings = {
   readonly next: number;
 };
 
-const SUPPORTED_LOCKFILE_VERSION = "9.0";
+export const SUPPORTED_LOCKFILE_VERSION = "9.0";
 
 const QUOTED_LINE = /^'((?:[^']|'')*)'(?::\s*(.*))?$/;
 
@@ -33,13 +56,17 @@ const PEER_SUFFIX_START = "(";
 
 const NPM_ALIAS_PREFIX = "npm:";
 
-const UNREADABLE_PREFIXES: readonly string[] = ["link:", "file:", "workspace:"];
+const UNREADABLE_PREFIXES: readonly (readonly [string, LockVersionProblem])[] = [
+  ["link:", "link"],
+  ["file:", "file"],
+  ["workspace:", "workspace"],
+];
 
 const FLOW_STARTS: readonly string[] = ["{", "["];
 
 const ROOT_IMPORTER = ".";
 
-const failedReading = (request: { readonly error: string }): Reading<never> => ({
+const failedReading = (request: { readonly error: LockFault }): Reading<never> => ({
   outcome: "failed",
   error: request.error,
 });
@@ -93,15 +120,13 @@ const siblingsFrom = (request: {
   });
 };
 
-const lockTreeOf = (request: {
+const readLockTree = (request: {
   readonly lockText: string;
 }): Reading<ReadonlyMap<string, LockNode>> => {
   const raws = request.lockText.split(LINE_BREAK).filter((raw) => raw.trim() !== "");
   const doubleQuoted = raws.find((raw) => raw.trimStart().startsWith(DOUBLE_QUOTE));
   if (doubleQuoted !== undefined) {
-    return failedReading({
-      error: `the lock holds a double-quoted key, which this reader does not read: ${doubleQuoted.trim()}`,
-    });
+    return failedReading({ error: { kind: "double-quoted-key", line: doubleQuoted.trim() } });
   }
   const lines = raws.map((raw) => lockLineOf({ raw }));
   return {
@@ -118,35 +143,34 @@ const childOf = (request: {
 const withoutPeerSuffix = (request: { readonly version: string }): string =>
   request.version.split(PEER_SUFFIX_START)[0];
 
-const problemOfVersion = (request: { readonly value: string }): string | undefined => {
+const mapValueToVersionProblem = (request: {
+  readonly value: string;
+}): LockVersionProblem | "readable" => {
   const bare = withoutPeerSuffix({ version: request.value });
   if (request.value === "") {
-    return "an empty version";
+    return "empty";
   }
   if (FLOW_STARTS.some((start) => request.value.startsWith(start))) {
-    return "a flow value";
+    return "flow";
   }
-  const unreadable = UNREADABLE_PREFIXES.find((prefix) => request.value.startsWith(prefix));
+  const unreadable = UNREADABLE_PREFIXES.find(([prefix]) => request.value.startsWith(prefix));
   if (unreadable !== undefined) {
-    return `a ${unreadable} value`;
+    return unreadable[1];
   }
   if (request.value.startsWith(NPM_ALIAS_PREFIX) || bare.includes("@")) {
-    return "an alias";
+    return "alias";
   }
-  return SEMVER.test(bare) ? undefined : "a version that is not semver";
+  return SEMVER.test(bare) ? "readable" : "not-semver";
 };
 
-const versionOf = (request: {
-  readonly owner: string;
+const readLockedVersion = (request: {
   readonly name: string;
   readonly value: string;
 }): Reading<string> => {
-  const problem = problemOfVersion({ value: request.value });
-  if (problem === undefined) {
-    return { outcome: "ok", value: request.value };
-  }
-  const shown = request.value === "" ? "" : `: ${request.value}`;
-  return failedReading({ error: `${request.owner} holds ${problem} for ${request.name}${shown}` });
+  const problem = mapValueToVersionProblem({ value: request.value });
+  return problem === "readable"
+    ? { outcome: "ok", value: request.value }
+    : failedReading({ error: { kind: "version-unreadable", ...request, problem } });
 };
 
 const allRead = <Value>(request: {
@@ -164,33 +188,22 @@ const allRead = <Value>(request: {
     { outcome: "ok", value: [] },
   );
 
-const sectionOf = (request: {
-  readonly tree: ReadonlyMap<string, LockNode>;
-  readonly key: string;
-}): Reading<LockNode> => {
-  const section = request.tree.get(request.key);
-  return section === undefined
-    ? failedReading({ error: `the lock holds no ${request.key} section` })
-    : { outcome: "ok", value: section };
-};
-
-const rootDependenciesOf = (request: {
+const readRootDependencies = (request: {
   readonly importers: LockNode;
   readonly dependencies: readonly string[];
 }): Reading<readonly LockedPackage[]> => {
   const importer = childOf({ node: request.importers, key: ROOT_IMPORTER });
   if (importer === undefined) {
-    return failedReading({ error: "the lock holds no importer for the repository root" });
+    return failedReading({ error: { kind: "root-importer-missing" } });
   }
   const direct = childOf({ node: importer, key: "dependencies" });
   const unheld = request.dependencies.find((name) => direct?.children.get(name) === undefined);
   if (unheld !== undefined) {
-    return failedReading({ error: `core depends on ${unheld}, which the lock does not hold` });
+    return failedReading({ error: { kind: "dependency-unlocked", name: unheld } });
   }
   return allRead({
     results: request.dependencies.map((name): Reading<LockedPackage> => {
-      const version = versionOf({
-        owner: "the root importer",
+      const version = readLockedVersion({
         name,
         value: childOf({ node: direct?.children.get(name), key: "version" })?.value ?? "",
       });
@@ -204,22 +217,25 @@ const rootDependenciesOf = (request: {
   });
 };
 
-export const lockedDependenciesOf = (request: {
+export const readLockedDependencies = (request: {
   readonly lockText: string;
   readonly dependencies: readonly string[];
 }): Reading<readonly LockedPackage[]> => {
-  const tree = lockTreeOf({ lockText: request.lockText });
+  const tree = readLockTree({ lockText: request.lockText });
   if (tree.outcome === "failed") {
     return tree;
   }
   const lockfileVersion = tree.value.get("lockfileVersion")?.value;
+  if (lockfileVersion === undefined) {
+    return failedReading({ error: { kind: "lockfile-version-missing" } });
+  }
   if (lockfileVersion !== SUPPORTED_LOCKFILE_VERSION) {
     return failedReading({
-      error: `the lock's lockfileVersion is ${lockfileVersion ?? "missing"}, which is not the supported ${SUPPORTED_LOCKFILE_VERSION}`,
+      error: { kind: "lockfile-version-unsupported", found: lockfileVersion },
     });
   }
-  const importers = sectionOf({ tree: tree.value, key: "importers" });
-  return importers.outcome === "failed"
-    ? importers
-    : rootDependenciesOf({ importers: importers.value, dependencies: request.dependencies });
+  const importers = tree.value.get("importers");
+  return importers === undefined
+    ? failedReading({ error: { kind: "importers-missing" } })
+    : readRootDependencies({ importers, dependencies: request.dependencies });
 };

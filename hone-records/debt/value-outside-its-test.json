@@ -13,11 +13,6 @@
     },
     {
       "answers": "value-outside-its-test#test-body",
-      "file": "delivery/packaging/published-manifest/pnpm-lock.test.ts",
-      "findings": 4
-    },
-    {
-      "answers": "value-outside-its-test#test-body",
       "file": "delivery/packaging/type-declarations/eslint-plugin-type.test.ts",
       "findings": 1
     },
