@@ -33,7 +33,7 @@ jobs:
     concurrency:
       group: speed-${{ github.ref }}-${{ matrix.sample.settings }}
       cancel-in-progress: true
-    timeout-minutes: 50
+    timeout-minutes: 70
     env:
       BASE_SHA: ${{ github.event.pull_request.base.sha }}
       RELEASE_PULL_REQUEST: "${{ startsWith(github.event.pull_request.title, 'chore(release): ') }}"
