@@ -12,6 +12,7 @@ import type { LinesReader } from "./source-lines.ts";
 
 const EXPLICIT_ANY: SelectedNamedCheck = {
   ruleSet: TOOL_RULE_SET,
+  reported: [],
   address: "untyped-value#explicit-any",
   symptom: "untyped-value",
   ruleId: "hone/untyped-value#explicit-any",
@@ -63,6 +64,54 @@ describe("createNamedLintedFindings", () => {
             anchor: { line: 3, column: 9 },
             snippet: "const a: any = 1;",
             check: "untyped-value#explicit-any",
+          },
+        ],
+        nativeExceptions: [],
+        measured: [{ check: "untyped-value#explicit-any", file: "src/a.ts" }],
+        misnamedRuleIds: NO_MISNAMED,
+      },
+    });
+  });
+
+  it("names the flagged text of a spanned message for a check that reports flagged names", () => {
+    const repoRoot = createAbsoluteRoot(REPO_ROOT);
+    assert(repoRoot.outcome === "ok");
+
+    const findings = createNamedLintedFindings({
+      linted: {
+        filePath: "/repo/src/a.ts",
+        messages: [
+          {
+            ruleId: EXPLICIT_ANY.ruleId,
+            line: 1,
+            column: 5,
+            endLine: 1,
+            endColumn: 15,
+            message: "misnamed",
+          },
+        ],
+      },
+      path: POSIX,
+      repoRoot: repoRoot.value,
+      sourceLines: vi
+        .fn<LinesReader>()
+        .mockReturnValue({ outcome: "ok", value: ["let item_count = 0;"] }),
+      selected: [{ ...EXPLICIT_ANY, reported: ["flagged-name"] }],
+      testFiles: DEFAULT_TEST_FILES,
+      checkRuleIds: [EXPLICIT_ANY.ruleId],
+      versionOneRuleIds: [],
+    });
+
+    expect(findings).toStrictEqual({
+      outcome: "ok",
+      value: {
+        hits: [
+          {
+            file: "src/a.ts",
+            anchor: { line: 1, column: 4 },
+            snippet: "let item_count = 0;",
+            check: "untyped-value#explicit-any",
+            specifics: { "flagged-name": "item_count" },
           },
         ],
         nativeExceptions: [],

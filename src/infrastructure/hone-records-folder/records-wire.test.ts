@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { assert, describe, expect, it } from "vitest";
 
 import type { WhyChain } from "../../domain/records/why-chain.ts";
 import {
@@ -58,7 +58,7 @@ describe("the version 2 records forms", () => {
       records: [{ answers: "claimed-type" }],
     });
 
-    expect(parsed).toMatchObject({
+    expect(parsed).toStrictEqual({
       success: true,
       data: { version: 2, records: [{ answers: "claimed-type" }] },
     });
@@ -67,12 +67,15 @@ describe("the version 2 records forms", () => {
   it("refuses a records document with a key beside version and records", () => {
     const parsed = recordsDocumentSchema.safeParse({ version: 2, records: [], exceptions: [] });
 
-    expect(parsed).toMatchObject({
-      success: false,
-      error: {
-        issues: [expect.objectContaining({ code: "unrecognized_keys", keys: ["exceptions"] })],
+    assert(!parsed.success);
+    expect(parsed.error.issues).toStrictEqual([
+      {
+        code: "unrecognized_keys",
+        keys: ["exceptions"],
+        path: [],
+        message: 'Unrecognized key: "exceptions"',
       },
-    });
+    ]);
   });
 
   it("refuses a record with a key its kind does not state, such as a kind key the folder already gives", () => {
@@ -82,10 +85,10 @@ describe("the version 2 records forms", () => {
       file: "src/a.ts",
     });
 
-    expect(parsed).toMatchObject({
-      success: false,
-      error: { issues: [expect.objectContaining({ code: "unrecognized_keys", keys: ["kind"] })] },
-    });
+    assert(!parsed.success);
+    expect(parsed.error.issues).toStrictEqual([
+      { code: "unrecognized_keys", keys: ["kind"], path: [], message: 'Unrecognized key: "kind"' },
+    ]);
   });
 
   it("refuses a debt record that names its address symptom, pointing at answers", () => {
@@ -94,18 +97,21 @@ describe("the version 2 records forms", () => {
       file: "src/a.ts",
     });
 
-    expect(parsed).toMatchObject({
-      success: false,
-      error: {
-        issues: expect.arrayContaining([
-          expect.objectContaining({
-            code: "unrecognized_keys",
-            keys: ["symptom"],
-            message: "`symptom` is `answers` in version 2",
-          }),
-        ]),
+    assert(!parsed.success);
+    expect(parsed.error.issues).toStrictEqual([
+      {
+        code: "invalid_type",
+        expected: "string",
+        path: ["answers"],
+        message: "Invalid input: expected string, received undefined",
       },
-    });
+      {
+        code: "unrecognized_keys",
+        keys: ["symptom"],
+        path: [],
+        message: "`symptom` is `answers` in version 2",
+      },
+    ]);
   });
 
   it("refuses a stated authorised location that names its address symptom, pointing at answers", () => {
@@ -117,18 +123,21 @@ describe("the version 2 records forms", () => {
       whyChain: CAUSAL_WHY_CHAIN,
     });
 
-    expect(parsed).toMatchObject({
-      success: false,
-      error: {
-        issues: expect.arrayContaining([
-          expect.objectContaining({
-            code: "unrecognized_keys",
-            keys: ["symptom"],
-            message: "`symptom` is `answers` in version 2",
-          }),
-        ]),
+    assert(!parsed.success);
+    expect(parsed.error.issues).toStrictEqual([
+      {
+        code: "invalid_type",
+        expected: "string",
+        path: ["answers"],
+        message: "Invalid input: expected string, received undefined",
       },
-    });
+      {
+        code: "unrecognized_keys",
+        keys: ["symptom"],
+        path: [],
+        message: "`symptom` is `answers` in version 2",
+      },
+    ]);
   });
 
   it("refuses a carried authorised location that names its address symptom, pointing at answers", () => {
@@ -138,35 +147,38 @@ describe("the version 2 records forms", () => {
       carried: { kind: "authorised-location" },
     });
 
-    expect(parsed).toMatchObject({
-      success: false,
-      error: {
-        issues: expect.arrayContaining([
-          expect.objectContaining({
-            code: "unrecognized_keys",
-            keys: ["symptom"],
-            message: "`symptom` is `answers` in version 2",
-          }),
-        ]),
+    assert(!parsed.success);
+    expect(parsed.error.issues).toStrictEqual([
+      {
+        code: "invalid_type",
+        expected: "string",
+        path: ["answers"],
+        message: "Invalid input: expected string, received undefined",
       },
-    });
+      {
+        code: "unrecognized_keys",
+        keys: ["symptom"],
+        path: [],
+        message: "`symptom` is `answers` in version 2",
+      },
+    ]);
   });
 
   it("refuses a site that is not a repository path", () => {
     const parsed = debtWireSchema.safeParse({ answers: "claimed-type", file: "../outside.ts" });
 
-    expect(parsed).toMatchObject({
-      success: false,
-      error: { issues: [expect.objectContaining({ path: ["file"] })] },
-    });
+    assert(!parsed.success);
+    expect(parsed.error.issues).toStrictEqual([
+      { code: "custom", path: ["file"], message: "not a repo-relative path" },
+    ]);
   });
 
   it("reads a symptom alone as a record reaching the whole symptom", () => {
     const parsed = debtWireSchema.safeParse({ answers: "claimed-type", file: "src/a.ts" });
 
-    expect(parsed).toMatchObject({
+    expect(parsed).toStrictEqual({
       success: true,
-      data: { answers: { reaches: "whole-symptom", symptom: "claimed-type" } },
+      data: { answers: { reaches: "whole-symptom", symptom: "claimed-type" }, file: "src/a.ts" },
     });
   });
 
@@ -179,10 +191,14 @@ describe("the version 2 records forms", () => {
       whyChain: CAUSAL_WHY_CHAIN,
     });
 
-    expect(parsed).toMatchObject({
+    expect(parsed).toStrictEqual({
       success: true,
       data: {
         answers: { reaches: "one-check", symptom: "claimed-type", check: "cast-expressions" },
+        file: "src/a.ts",
+        case: "gives-a-value-its-type",
+        owes: "declared-not-asserted",
+        whyChain: CAUSAL_WHY_CHAIN,
       },
     });
   });
@@ -202,22 +218,22 @@ describe("the version 2 records forms", () => {
       },
     });
 
-    expect(parsed).toMatchObject({
-      success: false,
-      error: {
-        issues: [
-          {
-            path: ["whyChain", "rootEvidence"],
-            message:
-              "`whyChain.rootEvidence` is required beside `readback` in a causal chain: name what was run or read today that shows the root still holds, with a path, record, measurement or link",
-          },
-          {
-            path: ["whyChain"],
-            message: "`whyChain.rootCheck` is `whyChain.rootEvidence` in version 2",
-          },
-        ],
+    assert(!parsed.success);
+    expect(parsed.error.issues).toStrictEqual([
+      {
+        code: "invalid_type",
+        expected: "string",
+        path: ["whyChain", "rootEvidence"],
+        message:
+          "`whyChain.rootEvidence` is required beside `readback` in a causal chain: name what was run or read today that shows the root still holds, with a path, record, measurement or link",
       },
-    });
+      {
+        code: "unrecognized_keys",
+        keys: ["rootCheck"],
+        path: ["whyChain"],
+        message: "`whyChain.rootCheck` is `whyChain.rootEvidence` in version 2",
+      },
+    ]);
   });
 
   it.each([
@@ -232,10 +248,15 @@ describe("the version 2 records forms", () => {
       carried: { kind: "authorised-location" },
     });
 
-    expect(parsed).toMatchObject({
-      success: false,
-      error: { issues: [expect.objectContaining({ path: ["answers"] })] },
-    });
+    assert(!parsed.success);
+    expect(parsed.error.issues).toStrictEqual([
+      {
+        code: "custom",
+        path: ["answers"],
+        message:
+          "is not a symptom's name, or a symptom's name and one of its checks written <symptom>#<check>",
+      },
+    ]);
   });
 
   it("reads the target type a stated authorised location names", () => {
@@ -255,6 +276,31 @@ describe("the version 2 records forms", () => {
       data: {
         ...location,
         answers: { reaches: "one-check", symptom: "claimed-type", check: "unlisted-cast-site" },
+      },
+    });
+  });
+
+  it("reads the flagged names a stated authorised location names, in their order", () => {
+    const location = {
+      answers: "name-off-its-casing#naming-convention",
+      file: "src/infrastructure/git/git-port.test.ts",
+      case: "names-something",
+      owes: "our-code-reads-in-the-common-language",
+      whyChain: CAUSAL_WHY_CHAIN,
+      flaggedNames: ["GIT_DIR", "PATH"],
+    };
+
+    const parsed = statedAuthorisedLocationWireSchema.safeParse(location);
+
+    expect(parsed).toEqual({
+      success: true,
+      data: {
+        ...location,
+        answers: {
+          reaches: "one-check",
+          symptom: "name-off-its-casing",
+          check: "naming-convention",
+        },
       },
     });
   });
@@ -284,10 +330,14 @@ describe("the version 2 records forms", () => {
         outsideParty,
       });
 
-      expect(parsed).toMatchObject({
-        success: false,
-        error: { issues: [expect.objectContaining({ path: ["outsideParty"] })] },
-      });
+      assert(!parsed.success);
+      expect(parsed.error.issues).toStrictEqual([
+        {
+          code: "custom",
+          path: ["outsideParty"],
+          message: "is not a package's name, a module such as node:fs, or a scheme such as node:",
+        },
+      ]);
     },
   );
 
@@ -333,7 +383,14 @@ it.each([0, 2])("accepts a whole count of %s on a debt row", (findings) => {
 
   const parsed = debtWireSchema.safeParse(entry);
 
-  expect(parsed).toMatchObject({ success: true, data: { findings } });
+  expect(parsed).toStrictEqual({
+    success: true,
+    data: {
+      answers: { reaches: "one-check", symptom: "claimed-type", check: "cast-expressions" },
+      file: "src/cart.ts",
+      findings,
+    },
+  });
 });
 
 it.each([-1, 1.5, "2"])("refuses an invalid debt finding count %s", (findings) => {

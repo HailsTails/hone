@@ -8,7 +8,11 @@ import type { CheckAddress } from "../../../../../domain/language-layer/symptom-
 import type { AbsolutePath } from "../../../../../domain/repository/absolute-path-types.ts";
 import type { Result } from "../../../../../domain/result.ts";
 import { createRuleSetFacts } from "../../../../../domain/rule-set/rule-set-facts.ts";
-import type { CheckBinding, LintCheckBinding } from "../../../../../domain/runner/check-binding.ts";
+import {
+  type CheckBinding,
+  type LintCheckBinding,
+  listReportedSpecifics,
+} from "../../../../../domain/runner/check-binding.ts";
 import type { PieceFailure } from "../../../../../domain/runner/piece-failure-types.ts";
 import type { RunnerFailure } from "../../../../../domain/runner/runner-failure.ts";
 import { eslintPieceSettingsSchema } from "../../../protocol/plugin-settings/eslint-piece-settings-schema.ts";
@@ -40,9 +44,11 @@ const createProjectedRule = (request: {
   readonly edition: CheckBinding["edition"];
   readonly checkOptions: LintCheckBinding["checkOptions"];
   readonly scope: CheckBinding["scope"];
+  readonly reported: ProjectedCheck["reported"];
 }): ProjectedCheck => {
   const projected = {
     ruleSet: request.ruleSet,
+    reported: request.reported,
     symptom: request.check.symptom.name,
     check: request.check.name,
     ruleId: checkRuleIdOf({ check: request.check }),
@@ -99,6 +105,7 @@ const createProjectedCheck = (request: {
     edition: binding.edition,
     checkOptions: binding.checkOptions,
     scope: binding.scope,
+    reported: listReportedSpecifics({ binding }),
   });
   if (createRuleSetFacts(binding).checks === "built-in") {
     return { outcome: "ok", value: [projected] };

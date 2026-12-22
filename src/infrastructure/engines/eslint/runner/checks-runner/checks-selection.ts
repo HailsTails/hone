@@ -33,6 +33,7 @@ export const createSelectedNamedChecks = (request: {
               value: [
                 {
                   ruleSet: projected.ruleSet,
+                  reported: projected.reported,
                   address,
                   symptom: projected.symptom,
                   ruleId: projected.ruleId,

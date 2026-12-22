@@ -4,6 +4,15 @@
     {
       "answers": "name-off-its-casing#naming-convention",
       "file": "src/infrastructure/git/git-port.test.ts",
+      "flaggedNames": [
+        "GIT_DIR",
+        "GIT_WORK_TREE",
+        "GIT_INDEX_FILE",
+        "PATH",
+        "HOME",
+        "GIT_AUTHOR_NAME",
+        "GIT_CONFIG_GLOBAL"
+      ],
       "case": "names-something",
       "owes": "our-code-reads-in-the-common-language",
       "whyChain": {
@@ -43,6 +52,12 @@
     {
       "answers": "name-off-its-casing#naming-convention",
       "file": "delivery/install-proof/command-run-port.test.ts",
+      "flaggedNames": [
+        "GIT_DIR",
+        "GIT_INDEX_FILE",
+        "PATH",
+        "HOME"
+      ],
       "case": "names-something",
       "owes": "our-code-reads-in-the-common-language",
       "whyChain": {

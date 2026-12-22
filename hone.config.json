@@ -95,6 +95,9 @@
     "drawer-path#drawer-names": {
       "edition": "2"
     },
+    "name-off-its-casing#naming-convention": {
+      "edition": "2"
+    },
     "outside-import-past-a-boundary#import-or-require": {
       "confinedOutsideDependencies": ["eslint", "lodash"],
       "edition": "2"

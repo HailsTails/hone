@@ -912,6 +912,100 @@ describe("createRecord, authorised locations", () => {
     });
   });
 
+  it("reads the flagged names an authorised location states on a symptom that binds it, at a check that reports it", () => {
+    const paths = everyOk({
+      entries: [RECORDS_FOLDER, AUTHORISED_FILE] as const,
+      resolve: createRepoPath,
+    });
+    assert(paths.outcome === "ok");
+    const [recordsFolder, authorisedFile] = paths.value;
+    const claimedType: Symptom = {
+      ...CLAIMED_TYPE,
+      correctUses: [
+        {
+          situation: "an outside contract forces the type",
+          kind: AUTHORISED_LOCATION_KIND,
+          binds: ["flagged-name"],
+        },
+      ],
+    };
+    const castCheck: Check = {
+      ...CAST_CHECK,
+      findingSpecifics: ["flagged-name"],
+    };
+    const cases = [GIVES_A_VALUE_ITS_TYPE];
+    const catalogue = { ...NO_ITEMS, symptoms: [claimedType], checks: [castCheck], cases };
+    const content = createRuleContent({ catalogues: [{ ruleSet: TOOL_RULE_SET, catalogue }] });
+
+    const resolved = createRecord({
+      content,
+      recordsFolder,
+      namedBans: [],
+      base: UNMEASURED,
+      file: authorisedFile,
+      filedUnder: { kind: "authorised-locations", ruleSet: TOOL_RULE_SET },
+      entry: { ...STATED_AUTHORISED_LOCATION, flaggedNames: ["GIT_DIR", "PATH"] },
+    });
+
+    expect(resolved).toEqual({
+      outcome: "ok",
+      value: {
+        kind: "authorised-location",
+        symptom: { ruleSet: TOOL_RULE_SET, name: "claimed-type" },
+        reach: {
+          reaches: "one-check",
+          check: {
+            name: "cast-expressions",
+            symptom: { ruleSet: TOOL_RULE_SET, name: "claimed-type" },
+          },
+        },
+        file: "src/adapters/stripe-webhook.ts",
+        holding: {
+          binding: { "flagged-name": ["GIT_DIR", "PATH"] },
+          held: "stated",
+          owing: {
+            matches: "the-catalogue",
+            case: { ruleSet: "hone", name: "gives-a-value-its-type" },
+            owes: { kind: "rule", ruleSet: "hone", name: "declared-not-asserted" },
+          },
+          whyChain: WHY_CHAIN,
+        },
+      },
+    });
+  });
+
+  it("refuses an authorised location whose flaggedNames list is empty", () => {
+    const paths = everyOk({
+      entries: [RECORDS_FOLDER, AUTHORISED_FILE] as const,
+      resolve: createRepoPath,
+    });
+    assert(paths.outcome === "ok");
+    const [recordsFolder, authorisedFile] = paths.value;
+    const content = createRuleContent({
+      catalogues: [{ ruleSet: TOOL_RULE_SET, catalogue: { ...NO_ITEMS } }],
+    });
+
+    const record = createRecord({
+      content,
+      recordsFolder,
+      namedBans: [],
+      base: UNMEASURED,
+      file: authorisedFile,
+      filedUnder: { kind: "authorised-locations", ruleSet: TOOL_RULE_SET },
+      entry: { ...STATED_AUTHORISED_LOCATION, flaggedNames: [] },
+    });
+
+    expect(record).toEqual({
+      outcome: "failed",
+      error: [
+        {
+          kind: "form-refused",
+          issues: [{ path: ["flaggedNames", 0], message: expect.any(String) }],
+        },
+      ],
+    });
+  });
+
   it("refuses a target type an authorised location names at a check whose findings do not report it", () => {
     const paths = everyOk({
       entries: [RECORDS_FOLDER, AUTHORISED_FILE] as const,

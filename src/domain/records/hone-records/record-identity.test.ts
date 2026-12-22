@@ -245,6 +245,33 @@ describe("sameRecordIdentity, an authorised location bound to an outside party",
     expect(held).toBe(sameness);
   });
 
+  it.each([
+    { name: "the same names in another order", right: ["PATH", "GIT_DIR"], sameness: "same" },
+    { name: "one name replaced", right: ["GIT_DIR", "HOME"], sameness: "different" },
+    { name: "one name fewer", right: ["GIT_DIR"], sameness: "different" },
+    { name: "one name more", right: ["GIT_DIR", "PATH", "HOME"], sameness: "different" },
+  ] as const)(
+    "holds one bound to flagged names and one with $name to be $sameness",
+    ({ right, sameness }) => {
+      const schemasFile = createRepoPath("src/adapters/schemas.ts");
+      assert(schemasFile.outcome === "ok");
+      const leftLocation: AuthorisedLocation = {
+        ...ZOD_LOCATION,
+        file: schemasFile.value,
+        holding: { ...ZOD_HOLDING, binding: { "flagged-name": ["GIT_DIR", "PATH"] } },
+      };
+      const rightLocation: AuthorisedLocation = {
+        ...ZOD_LOCATION,
+        file: schemasFile.value,
+        holding: { ...ZOD_HOLDING, binding: { "flagged-name": right } },
+      };
+
+      const held = sameRecordIdentity({ left: leftLocation, right: rightLocation });
+
+      expect(held).toBe(sameness);
+    },
+  );
+
   it("holds an authorised location different from debt on the same check and file", () => {
     const schemasFile = createRepoPath("src/adapters/schemas.ts");
     assert(schemasFile.outcome === "ok");

@@ -18,6 +18,7 @@ describe("Oxlint naming convention adapter", () => {
   it("executes syntax-only naming selectors without TypeScript parser services", async () => {
     const toolchain = readOxlintToolchain({ folder: import.meta.dirname, peerFolders: [] });
     assert(toolchain.outcome === "ok");
+
     const sites = await runOxlint({
       cli: toolchain.value,
       resolveFrom: absolutePathSchema.parse(import.meta.dirname),
@@ -35,7 +36,15 @@ describe("Oxlint naming convention adapter", () => {
 
     expect(sites).toEqual({
       outcome: "ok",
-      value: [{ rule: "hone-naming/naming-convention", index: 0, line: 1, column: 7 }],
+      value: [
+        {
+          rule: "hone-naming/naming-convention",
+          index: 0,
+          line: 1,
+          column: 7,
+          spanText: "Cached_Value",
+        },
+      ],
     });
   });
 });

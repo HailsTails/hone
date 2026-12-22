@@ -15,6 +15,7 @@ import {
   eslintOptionsOf,
   governanceConfig,
   type LintedFile,
+  lintedFileOf,
   mapCommentToMessageId,
   type Rule,
 } from "./eslint-instance.ts";
@@ -62,14 +63,6 @@ const classCase = {
   expectedLines: [2],
 };
 
-const REFUSED_CONFIG_DETAIL = "✖ Invalid input";
-
-const noClassCase = {
-  name: "no-class",
-  source: "const a = 1;\n",
-  expectedLines: [],
-};
-
 const lintedA: LintedFile = {
   filePath: "/repo/src/a.ts",
   messages: [{ ruleId: "cd/no-class", line: 2, column: 1, message: "class authored" }],
@@ -85,9 +78,25 @@ const idleSurface: EslintSurface = {
   findConfigFile: vi.fn<EslintSurface["findConfigFile"]>().mockResolvedValue(undefined),
 };
 
-const throwsOnBuild = vi.fn<CreateEslint>().mockThrow(new Error("Invalid Options: unknown option"));
-
 const PARSER = await eslint9ToolchainModules.typescriptParser();
+
+const HONE_CORE_PLUGIN = {
+  rules: {
+    "inline-config": {
+      meta: {
+        type: "problem",
+        schema: [],
+        messages: {
+          "inline-disable": "{{text}}",
+          "inline-enable": "{{text}}",
+          "inline-rule-config": "{{text}}",
+          "inline-config-unreadable": "inline configuration comments could not be read",
+        },
+      },
+      create: expect.any(Function),
+    },
+  },
+};
 
 const portWith = (request: { readonly createEslint: CreateEslint }): EslintPort =>
   createEslintPort({
@@ -160,7 +169,12 @@ describe("governanceConfig", () => {
       parser: PARSER,
     });
 
-    expect(config).toMatchObject({ files: ["**/*.{ts,tsx,mts,cts}"] });
+    expect(config).toEqual({
+      files: ["**/*.{ts,tsx,mts,cts}"],
+      languageOptions: { parser: PARSER },
+      plugins: { cd: classAndFunctionPlugin, "hone-core": HONE_CORE_PLUGIN },
+      rules: { "cd/no-class": "error", "hone-core/inline-config": "error" },
+    });
   });
 
   it("sets each selected rule id and the inline-config rule to error, with no options", () => {
@@ -206,9 +220,7 @@ describe("governanceConfig", () => {
     expect(plugins).toEqual({
       cd: classAndFunctionPlugin,
       pd: tmpFilePlugin,
-      "hone-core": expect.objectContaining({
-        rules: { "inline-config": expect.objectContaining({ create: expect.any(Function) }) },
-      }),
+      "hone-core": HONE_CORE_PLUGIN,
     });
   });
 });
@@ -405,7 +417,7 @@ describe("createQueryInstance", () => {
 
     expect(ruleState).toEqual({
       outcome: "failed",
-      error: { kind: "runner-invalid-output", detail: REFUSED_CONFIG_DETAIL },
+      error: { kind: "runner-invalid-output", detail: "✖ Invalid input" },
     });
   });
 
@@ -522,7 +534,11 @@ describe("createQueryInstance", () => {
     const fileA = createRepoPath(FILE_A);
     assert(fileA.outcome === "ok");
 
-    const ignoredState = await portWith({ createEslint: throwsOnBuild })
+    const createEslint = vi
+      .fn<CreateEslint>()
+      .mockThrow(new Error("Invalid Options: unknown option"));
+
+    const ignoredState = await portWith({ createEslint })
       .createQueryInstance({ repoRoot: repoRoot.value })
       .ignoredState({ file: fileA.value });
 
@@ -555,10 +571,12 @@ describe("createGovernanceInstance", () => {
         overrideConfigFile: true,
         ignore: false,
         allowInlineConfig: false,
-        overrideConfig: expect.objectContaining({
+        overrideConfig: {
           files: ["**/*.{ts,tsx,mts,cts}"],
+          languageOptions: { parser: PARSER },
+          plugins: { cd: classAndFunctionPlugin, "hone-core": HONE_CORE_PLUGIN },
           rules: { "cd/no-class": "error", "hone-core/inline-config": "error" },
-        }),
+        },
       },
     });
   });
@@ -655,7 +673,7 @@ describe("lintSourceCases", () => {
       options: [],
       cases: [
         { ...classCase, fileName: casesClass },
-        { ...noClassCase, fileName: noClass },
+        { name: "no-class", source: "const a = 1;\n", expectedLines: [], fileName: noClass },
       ],
     });
 
@@ -680,15 +698,18 @@ describe("lintSourceCases", () => {
     });
 
     expect(createEslint).toHaveBeenCalledWith({
-      options: expect.objectContaining({
+      options: {
         cwd: conformanceRoot,
         overrideConfigFile: true,
+        ignore: false,
         allowInlineConfig: false,
-        overrideConfig: expect.objectContaining({
-          plugins: expect.objectContaining({ cd: classAndFunctionPlugin }),
+        overrideConfig: {
+          files: ["**/*.{ts,tsx,mts,cts}"],
+          languageOptions: { parser: PARSER },
+          plugins: { cd: classAndFunctionPlugin, "hone-core": HONE_CORE_PLUGIN },
           rules: { "cd/no-class": "error", "hone-core/inline-config": "error" },
-        }),
-      }),
+        },
+      },
     });
   });
 
@@ -996,6 +1017,52 @@ describe("eslintOptionsOf for ignore patterns", () => {
       overrideConfigFile: true,
       ignorePatterns: ["dist/**"],
       overrideConfig: { files: ["src/a.ts"] },
+    });
+  });
+});
+
+describe("lintedFileOf", () => {
+  it("keeps where each message's reported span ends, and leaves it out of a message reported at a point", () => {
+    const lintResult: Parameters<typeof lintedFileOf>[0] = {
+      filePath: "/repo/src/a.ts",
+      messages: [
+        {
+          ruleId: "naming/convention",
+          messageId: "doesNotMatchFormat",
+          severity: 2,
+          line: 3,
+          column: 7,
+          endLine: 3,
+          endColumn: 14,
+          message: "Variable name `GIT_DIR` must match one of the following formats",
+        },
+        { ruleId: null, severity: 2, line: 1, column: 1, message: "Parsing error", fatal: true },
+      ],
+      suppressedMessages: [],
+      errorCount: 2,
+      fatalErrorCount: 1,
+      warningCount: 0,
+      fixableErrorCount: 0,
+      fixableWarningCount: 0,
+      usedDeprecatedRules: [],
+    };
+
+    const linted = lintedFileOf(lintResult);
+
+    expect(linted).toStrictEqual({
+      filePath: "/repo/src/a.ts",
+      messages: [
+        {
+          ruleId: "naming/convention",
+          messageId: "doesNotMatchFormat",
+          line: 3,
+          column: 7,
+          endLine: 3,
+          endColumn: 14,
+          message: "Variable name `GIT_DIR` must match one of the following formats",
+        },
+        { ruleId: null, line: 1, column: 1, message: "Parsing error", fatal: true },
+      ],
     });
   });
 });

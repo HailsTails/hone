@@ -43,11 +43,6 @@
     },
     {
       "answers": "part-of-a-value-asserted#test-body",
-      "file": "src/domain/runner/check-binding.test.ts",
-      "findings": 4
-    },
-    {
-      "answers": "part-of-a-value-asserted#test-body",
       "file": "src/domain/runner/checked-observations.test.ts",
       "findings": 1
     },
@@ -123,18 +118,8 @@
     },
     {
       "answers": "part-of-a-value-asserted#test-body",
-      "file": "src/infrastructure/engines/eslint/runner/toolchain/eslint-instance.test.ts",
-      "findings": 7
-    },
-    {
-      "answers": "part-of-a-value-asserted#test-body",
       "file": "src/infrastructure/engines/eslint/runner/toolchain/reused-eslint-rules.test.ts",
       "findings": 1
-    },
-    {
-      "answers": "part-of-a-value-asserted#test-body",
-      "file": "src/infrastructure/engines/oxlint/runner/projection/observe.test.ts",
-      "findings": 3
     },
     {
       "answers": "part-of-a-value-asserted#test-body",
@@ -260,11 +245,6 @@
       "answers": "part-of-a-value-asserted#test-body",
       "file": "src/infrastructure/hone-config-file/layers.test.ts",
       "findings": 2
-    },
-    {
-      "answers": "part-of-a-value-asserted#test-body",
-      "file": "src/infrastructure/hone-records-folder/records-wire.test.ts",
-      "findings": 21
     },
     {
       "answers": "part-of-a-value-asserted#test-body",

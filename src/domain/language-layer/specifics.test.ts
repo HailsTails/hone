@@ -5,12 +5,13 @@ import { mapSpecificsToReported } from "./specifics.ts";
 describe("mapSpecificsToReported", () => {
   it("lists each specific a finding reports, in the order specifics are declared", () => {
     const listed = mapSpecificsToReported({
-      specifics: { "target-type": "RowShape", "outside-party": "zod" },
+      specifics: { "flagged-name": "git_dir", "target-type": "RowShape", "outside-party": "zod" },
     });
 
     expect(listed).toEqual([
       { specific: "outside-party", reported: "zod" },
       { specific: "target-type", reported: "RowShape" },
+      { specific: "flagged-name", reported: "git_dir" },
     ]);
   });
 

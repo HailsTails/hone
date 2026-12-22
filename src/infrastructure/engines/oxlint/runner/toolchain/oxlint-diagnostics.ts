@@ -35,6 +35,7 @@ export type OxlintSite = {
   readonly index: number;
   readonly line: number;
   readonly column: number;
+  readonly spanText: string;
 };
 
 export type OxlintInvocation = {
@@ -135,11 +136,13 @@ export const mapDiagnosticsToSites = (request: {
           });
         }
         const { source, index } = indexed;
-        const prefix = Buffer.from(source.source).subarray(0, span.offset).toString();
+        const bytes = Buffer.from(source.source);
+        const prefix = bytes.subarray(0, span.offset).toString();
+        const spanText = bytes.subarray(span.offset, span.offset + span.length).toString();
         const linePrefix = prefix.split(/\r\n|[\n\r\u2028\u2029]/u).at(-1) ?? "";
         return {
           outcome: "ok",
-          value: [{ rule, index, line: span.line, column: linePrefix.length + 1 }],
+          value: [{ rule, index, line: span.line, column: linePrefix.length + 1, spanText }],
         };
       },
     ),

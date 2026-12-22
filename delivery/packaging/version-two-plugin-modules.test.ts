@@ -139,6 +139,7 @@ describe("the ESLint pieces that stand in for the version 1 plugin modules", () 
       conventions: ["generated"],
       editions: { declared: ["1"], default: "1", latest: "1" },
       implementation: { symptom: "untyped-value", check: "explicit-any" },
+      reported: {},
     },
     {
       symptom: "untyped-value",
@@ -149,6 +150,7 @@ describe("the ESLint pieces that stand in for the version 1 plugin modules", () 
       conventions: ["generated"],
       editions: { declared: ["1"], default: "1", latest: "1" },
       implementation: { symptom: "untyped-value", check: "implicit-any-let" },
+      reported: {},
     },
     {
       symptom: "claimed-type",
@@ -159,6 +161,7 @@ describe("the ESLint pieces that stand in for the version 1 plugin modules", () 
       conventions: ["generated"],
       editions: { declared: ["1"], default: "1", latest: "1" },
       implementation: { symptom: "claimed-type", check: "non-null-assertions" },
+      reported: {},
     },
     {
       symptom: "name-off-its-casing",
@@ -167,8 +170,9 @@ describe("the ESLint pieces that stand in for the version 1 plugin modules", () 
       settings: NAMING_CONVENTION_SETTINGS,
       anchor: { kind: "keyword", keyword: "identifier" },
       conventions: ["generated"],
-      editions: { declared: ["1"], default: "1", latest: "1" },
+      editions: { declared: ["1", "2"], default: "1", latest: "2" },
       implementation: { symptom: "name-off-its-casing", check: "naming-convention" },
+      reported: { findingSpecificsFrom: { "flagged-name": "2" } },
     },
     {
       symptom: "name-off-its-casing",
@@ -179,6 +183,7 @@ describe("the ESLint pieces that stand in for the version 1 plugin modules", () 
       conventions: ["generated"],
       editions: { declared: ["1"], default: "1", latest: "1" },
       implementation: { symptom: "name-off-its-casing", check: "filename-case" },
+      reported: {},
     },
     {
       symptom: "thrown-non-error",
@@ -189,6 +194,7 @@ describe("the ESLint pieces that stand in for the version 1 plugin modules", () 
       conventions: [],
       editions: { declared: ["1"], default: "1", latest: "1" },
       implementation: { symptom: "thrown-non-error", check: "throw-only-error" },
+      reported: {},
     },
     {
       symptom: "authored-class-or-this",
@@ -199,6 +205,7 @@ describe("the ESLint pieces that stand in for the version 1 plugin modules", () 
       conventions: [],
       editions: { declared: ["1"], default: "1", latest: "1" },
       implementation: { symptom: "authored-class-or-this", check: "class-keyword" },
+      reported: {},
     },
     {
       symptom: "authored-class-or-this",
@@ -209,6 +216,7 @@ describe("the ESLint pieces that stand in for the version 1 plugin modules", () 
       conventions: [],
       editions: { declared: ["1"], default: "1", latest: "1" },
       implementation: { symptom: "authored-class-or-this", check: "static-members-only" },
+      reported: {},
     },
     {
       symptom: "test-switched-off",
@@ -219,6 +227,7 @@ describe("the ESLint pieces that stand in for the version 1 plugin modules", () 
       conventions: [],
       editions: { declared: ["1"], default: "1", latest: "1" },
       implementation: { symptom: "test-switched-off", check: "focused-tests" },
+      reported: {},
     },
     {
       symptom: "test-switched-off",
@@ -229,6 +238,7 @@ describe("the ESLint pieces that stand in for the version 1 plugin modules", () 
       conventions: [],
       editions: { declared: ["1", "2"], default: "1", latest: "2" },
       implementation: { symptom: "test-switched-off", check: "focused-tests" },
+      reported: {},
     },
     {
       symptom: "positional-parameters",
@@ -239,6 +249,7 @@ describe("the ESLint pieces that stand in for the version 1 plugin modules", () 
       conventions: [],
       editions: { declared: ["1"], default: "1", latest: "1" },
       implementation: { symptom: "positional-parameters", check: "parameter-count" },
+      reported: {},
     },
     {
       symptom: "tangled-function",
@@ -249,6 +260,7 @@ describe("the ESLint pieces that stand in for the version 1 plugin modules", () 
       conventions: [],
       editions: { declared: ["1"], default: "1", latest: "1" },
       implementation: { symptom: "tangled-function", check: "cognitive-complexity" },
+      reported: {},
     },
     {
       symptom: "long-function",
@@ -259,6 +271,7 @@ describe("the ESLint pieces that stand in for the version 1 plugin modules", () 
       conventions: [],
       editions: { declared: ["1"], default: "1", latest: "1" },
       implementation: { symptom: "tangled-function", check: "cognitive-complexity" },
+      reported: {},
     },
     {
       symptom: "work-inside-a-condition",
@@ -269,6 +282,7 @@ describe("the ESLint pieces that stand in for the version 1 plugin modules", () 
       conventions: [],
       editions: { declared: ["1"], default: "1", latest: "1" },
       implementation: { symptom: "work-inside-a-condition", check: "else-after-an-exit" },
+      reported: {},
     },
     {
       symptom: "rebinding",
@@ -279,10 +293,21 @@ describe("the ESLint pieces that stand in for the version 1 plugin modules", () 
       conventions: [],
       editions: { declared: ["1"], default: "1", latest: "1" },
       implementation: { symptom: "rebinding", check: "parameter-reassignment" },
+      reported: {},
     },
   ])(
     "$symptom/$check enables $settings.pluginNamespace/$settings.rule",
-    ({ symptom, check, pieceRoot, settings, anchor, conventions, editions, implementation }) => {
+    ({
+      symptom,
+      check,
+      pieceRoot,
+      settings,
+      anchor,
+      conventions,
+      editions,
+      implementation,
+      reported,
+    }) => {
       const path = createDefaultPathPort({});
       const installRoot = path.join({ segments: [import.meta.dirname, "../.."] });
       assert(isCatalogueName(symptom));
@@ -325,6 +350,7 @@ describe("the ESLint pieces that stand in for the version 1 plugin modules", () 
           implementation,
           pieceRoot: pieceRootPath,
           settings,
+          ...reported,
         },
       });
     },

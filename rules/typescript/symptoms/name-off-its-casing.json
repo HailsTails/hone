@@ -18,7 +18,8 @@
   "correctUses": [
     {
       "situation": "an outside contract's names, such as `PATH` or ESLint listener keys",
-      "kind": "authorised-location"
+      "kind": "authorised-location",
+      "binds": ["flagged-name"]
     }
   ]
 }

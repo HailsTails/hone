@@ -194,6 +194,65 @@ describe("the arguments of hone authorise, read as the record they write", () =>
     });
   });
 
+  it("reads each name a person gives with --flagged-name, in the order given", () => {
+    const file = createRepoPath(FILE);
+    assert(file.outcome === "ok");
+
+    const parsed = authoriseRequestOf({
+      values: new Map([...FULL_VALUES, [AUTHORISE_OPTIONS.flaggedName, ["GIT_DIR", "PATH"]]]),
+    });
+
+    expect(parsed).toEqual({
+      outcome: "ok",
+      value: {
+        answers: { ruleSet: "hone", name: "claimed-type#cast-expressions" },
+        file: file.value,
+        case: "gives-a-value-its-type",
+        owes: "declared-not-asserted",
+        whys: [
+          { why: "why one", because: "because one", evidence: "evidence one" },
+          { why: "why two", because: "because two", evidence: "evidence two" },
+          { why: "why three", because: "because three", evidence: "evidence three" },
+          { why: "why four", because: "because four", evidence: "evidence four" },
+          { why: "why five", because: "because five", evidence: "evidence five" },
+        ],
+        rootCause: "a root cause",
+        rootEvidence: "a root evidence",
+        readback: "a readback",
+        owner: "capture 01a0b421",
+        flaggedNames: ["GIT_DIR", "PATH"],
+      },
+    });
+  });
+
+  it("states no flagged names when no --flagged-name is given", () => {
+    const file = createRepoPath(FILE);
+    assert(file.outcome === "ok");
+
+    const parsed = authoriseRequestOf({ values: new Map(FULL_VALUES) });
+
+    expect(parsed).toStrictEqual({
+      outcome: "ok",
+      value: {
+        answers: { ruleSet: "hone", name: "claimed-type#cast-expressions" },
+        file: file.value,
+        case: "gives-a-value-its-type",
+        owes: "declared-not-asserted",
+        whys: [
+          { why: "why one", because: "because one", evidence: "evidence one" },
+          { why: "why two", because: "because two", evidence: "evidence two" },
+          { why: "why three", because: "because three", evidence: "evidence three" },
+          { why: "why four", because: "because four", evidence: "evidence four" },
+          { why: "why five", because: "because five", evidence: "evidence five" },
+        ],
+        rootCause: "a root cause",
+        rootEvidence: "a root evidence",
+        readback: "a readback",
+        owner: "capture 01a0b421",
+      },
+    });
+  });
+
   it("needs --why, --because and --evidence the same number of times, so each why is whole", () => {
     const parsed = authoriseRequestOf({
       values: new Map([...FULL_VALUES, [AUTHORISE_OPTIONS.evidence, ["only one"]]]),

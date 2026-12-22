@@ -25,6 +25,7 @@ import {
   type HoneRecord,
   type OutsideParty,
   type Owing,
+  type BoundValues,
   type StatedOutsideParty,
   type RecordRefusal,
   type SymptomReach,
@@ -378,7 +379,11 @@ const resolveStatedParty = (request: { readonly text: string }): Resolution<Stat
 const resolveCarriedParty = (request: { readonly text: string }): Resolution<OutsideParty> =>
   resolved(mapTextToOutsideParty(request));
 
-type StatedSpecifics = { readonly [Stated in Specific]?: string | undefined };
+type StatedValues = Omit<BoundValues<StatedOutsideParty>, "outside-party"> & {
+  readonly "outside-party": string;
+};
+
+type StatedSpecifics = { readonly [Stated in Specific]?: StatedValues[Stated] | undefined };
 
 const readReachedCheck = (
   request: Pick<RecordLookups, "content"> & { readonly reach: AuthorisedReach },
@@ -428,6 +433,7 @@ const resolveBinding = <Party extends OutsideParty>(
   }
   const outsideParty = request.stated["outside-party"];
   const targetType = request.stated["target-type"];
+  const flaggedNames = request.stated["flagged-name"];
   const party =
     outsideParty === undefined ? undefined : request.resolveParty({ text: outsideParty });
   if (party?.outcome === "failed") {
@@ -436,6 +442,7 @@ const resolveBinding = <Party extends OutsideParty>(
   return resolved({
     ...(party === undefined ? {} : { "outside-party": party.value }),
     ...(targetType === undefined ? {} : { "target-type": targetType }),
+    ...(flaggedNames === undefined ? {} : { "flagged-name": flaggedNames }),
   });
 };
 
@@ -453,7 +460,11 @@ const resolveStatedAuthorisedLocation = (
   const binding = resolveBinding({
     content: request.content,
     ...filed.value,
-    stated: { "outside-party": form.value.outsideParty, "target-type": form.value.targetType },
+    stated: {
+      "outside-party": form.value.outsideParty,
+      "target-type": form.value.targetType,
+      "flagged-name": form.value.flaggedNames,
+    },
     held: "stated",
     resolveParty: resolveStatedParty,
   });

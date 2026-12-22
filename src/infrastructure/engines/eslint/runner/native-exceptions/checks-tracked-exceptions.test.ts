@@ -11,6 +11,7 @@ import type { SuppressionsReader } from "./suppressions-scanner.ts";
 
 const EXPLICIT_ANY: SelectedNamedCheck = {
   ruleSet: "hone",
+  reported: [],
   address: "untyped-value#explicit-any",
   symptom: "untyped-value",
   ruleId: "hone/untyped-value#explicit-any",

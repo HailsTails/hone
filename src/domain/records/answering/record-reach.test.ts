@@ -1163,6 +1163,47 @@ describe("holdsAt, an authorised location on a cast check", () => {
   );
 });
 
+describe("holdsAt, an authorised location bound to flagged names", () => {
+  it.each([
+    { reportedName: "PATH", holding: "holds" },
+    { reportedName: "item_count", holding: "does-not-hold" },
+  ] as const)(
+    "bound to GIT_DIR and PATH, answers a site reporting $reportedName as: $holding",
+    ({ reportedName, holding }) => {
+      const adapter = createRepoPath(ADAPTER);
+      assert(adapter.outcome === "ok");
+      const flaggedNameSymptom: Symptom = {
+        ...CLAIMED_TYPE_SYMPTOM,
+        correctUses: [
+          { situation: "the adapter", kind: AUTHORISED_LOCATION_KIND, binds: ["flagged-name"] },
+        ],
+      };
+      const content = createRuleContent({
+        catalogues: [
+          {
+            ruleSet: TOOL_RULE_SET,
+            catalogue: { ...CATALOGUE, symptoms: [flaggedNameSymptom] },
+          },
+        ],
+      });
+      const record: AuthorisedLocation = {
+        ...createCastLocation({ adapter: adapter.value }),
+        holding: { ...CARRIED_HOLDING, binding: { "flagged-name": ["GIT_DIR", "PATH"] } },
+      };
+      const site = {
+        check: CAST_CHECK,
+        file: adapter.value,
+        specifics: { "flagged-name": reportedName },
+        recipes: [],
+      };
+
+      const held = holdsAt({ record, site, content });
+
+      expect(held).toBe(holding);
+    },
+  );
+});
+
 describe("mapSiteToUnreportedSpecifics", () => {
   it.each([
     {

@@ -53,6 +53,7 @@ type BoundTexts = {
 const BOUND_TEXTS: BoundTexts = {
   "outside-party": ({ bound }) => outsidePartyText({ party: bound }),
   "target-type": ({ bound }) => `target type ${bound}`,
+  "flagged-name": ({ bound }) => `flagged names ${bound.join(", ")}`,
 };
 
 const mapSpecificToBoundText = <Bound extends Specific>(request: {

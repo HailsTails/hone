@@ -210,6 +210,7 @@ const CLASS_KEYWORD_CHECK: EngineCheck = {
 
 const CLASS_PROJECTED = {
   ruleSet: TOOL_RULE_SET,
+  reported: [],
   symptom: "authored-class-or-this",
   check: "class-keyword",
   ruleId: "hone/authored-class-or-this#class-keyword",
