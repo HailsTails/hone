@@ -22,21 +22,45 @@ describe("runner", () => {
     ]);
   });
 
-  it("hands the landing read the comments of a landing text over the TypeScript it loads", async () => {
+  it("hands the landing read the comments of a landing text, and the type directives of the walker bindings it loads with", async () => {
     const srcOrder = createRepoPath("src/order.ts");
     assert(srcOrder.outcome === "ok");
-    const readLanding = await loadLandingDirectives();
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    const readLanding = await loadLandingDirectives({
+      bindings: [
+        {
+          address: "claimed-type#unlisted-cast-site",
+          ruleSet: "hone",
+          engine: "walker",
+          anchor: { kind: "file" },
+          pieceRoot: "/install/walker/claimed-type/unlisted-cast-site",
+          settings: { module: "piece.ts", escapingDirectives: ["@ts-nocheck"] },
+          settingValues: {},
+          edition: firstEdition.value,
+        },
+      ],
+    });
     assert(readLanding.outcome === "ok");
 
     const read = readLanding.value({
       file: srcOrder.value,
-      text: "// first\nconst a = 1;\n",
-      bindings: [],
+      text: "// @ts-nocheck\nconst a = 1;\n",
     });
 
     expect(read).toStrictEqual({
-      comments: [{ text: "// first", line: 1, column: 1 }],
-      exceptions: [],
+      comments: [{ text: "// @ts-nocheck", line: 1, column: 1 }],
+      exceptions: [
+        {
+          kind: "inline-disable",
+          check: "claimed-type#unlisted-cast-site",
+          file: "src/order.ts",
+          line: 1,
+          text: "// @ts-nocheck",
+          reach: "one-check",
+          extent: "to-end-of-file",
+        },
+      ],
     });
   });
 

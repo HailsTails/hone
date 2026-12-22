@@ -9,6 +9,7 @@ import { createRuleSetName } from "../../../../../domain/rule-set/create-rule-se
 import type { CheckBinding, LintCheckBinding } from "../../../../../domain/runner/check-binding.ts";
 import { everyOk } from "../../../../../domain/settings/every-ok.ts";
 import { createPathPort } from "../../../../node/path-port.ts";
+import { createEslintBindings } from "../pieces/eslint-binding.ts";
 import type { ProjectedCheck } from "./checks-projection.ts";
 import {
   checksPluginImportOf,
@@ -62,8 +63,6 @@ const PLUGIN_CHECKS: readonly Check[] = [
 
 const ESLINT = "eslint" as const;
 
-const AUDIT = "walker" as const;
-
 const PARAMETER_COUNT_BINDING = {
   address: "positional-parameters#parameter-count",
   ruleSet: TOOL_RULE_SET,
@@ -99,35 +98,29 @@ const createTeamSkippedTestsCheck = (request: { readonly team: TeamRuleSet }): C
   symptom: { ruleSet: request.team, name: "test-switched-off" },
 });
 
-const WALKER_BINDING = {
-  address: "rebinding#test-body",
-  ruleSet: TOOL_RULE_SET,
-  engine: AUDIT,
-  anchor: { kind: "file" },
-  pieceRoot: "/install/walker/rebinding/test-body",
-  settings: { module: "test-body-logic.ts" },
-  settingValues: {},
-} satisfies Omit<CheckBinding, "edition">;
-
 const PATH = createPathPort({ flavour: "posix", workingDirectory: () => "/repo" });
 
 describe("createProjectedNamedChecks", () => {
-  it("projects each ESLint binding's check under its rule id, with the piece's options, and no binding of another engine", () => {
+  it("projects each ESLint binding's check under its rule id, with the piece's options", () => {
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const skippedTestsBinding: CheckBinding = {
       ...SKIPPED_TESTS_BINDING,
       edition: firstEdition.value,
     };
-    const walkerBinding: CheckBinding = { ...WALKER_BINDING, edition: firstEdition.value };
     const parameterCountBinding: CheckBinding = {
       ...PARAMETER_COUNT_BINDING,
       edition: firstEdition.value,
     };
 
+    const eslintBindings = createEslintBindings({
+      bindings: [skippedTestsBinding, parameterCountBinding],
+    });
+    assert(eslintBindings.outcome === "ok");
+
     const projectedNamedChecks = createProjectedNamedChecks({
       checks: PLUGIN_CHECKS,
-      bindings: [skippedTestsBinding, walkerBinding, parameterCountBinding],
+      eslintBindings: eslintBindings.value,
     });
 
     expect(projectedNamedChecks).toEqual({
@@ -167,9 +160,12 @@ describe("createProjectedNamedChecks", () => {
       edition: firstEdition.value,
     };
 
+    const eslintBindings = createEslintBindings({ bindings: [scopedBinding, unscopedBinding] });
+    assert(eslintBindings.outcome === "ok");
+
     const projectedNamedChecks = createProjectedNamedChecks({
       checks,
-      bindings: [scopedBinding, unscopedBinding],
+      eslintBindings: eslintBindings.value,
     });
 
     expect(projectedNamedChecks).toStrictEqual({
@@ -210,9 +206,12 @@ describe("createProjectedNamedChecks", () => {
       },
     };
 
+    const eslintBindings = createEslintBindings({ bindings: [binding] });
+    assert(eslintBindings.outcome === "ok");
+
     const projectedNamedChecks = createProjectedNamedChecks({
       checks: PLUGIN_CHECKS,
-      bindings: [binding],
+      eslintBindings: eslintBindings.value,
     });
 
     expect(projectedNamedChecks).toEqual({
@@ -246,9 +245,12 @@ describe("createProjectedNamedChecks", () => {
         findingSpecificsFrom: { "flagged-name": flaggedNameFrom.value },
       };
 
+      const eslintBindings = createEslintBindings({ bindings: [binding] });
+      assert(eslintBindings.outcome === "ok");
+
       const projectedNamedChecks = createProjectedNamedChecks({
         checks: PLUGIN_CHECKS,
-        bindings: [binding],
+        eslintBindings: eslintBindings.value,
       });
 
       expect(projectedNamedChecks).toStrictEqual({
@@ -267,50 +269,34 @@ describe("createProjectedNamedChecks", () => {
     },
   );
 
-  it("refuses an ESLint binding whose settings are not an ESLint piece's, naming its piece", () => {
-    const firstEdition = createEdition("1");
-    assert(firstEdition.outcome === "ok");
-    const skippedTestsBinding: CheckBinding = {
-      ...SKIPPED_TESTS_BINDING,
-      edition: firstEdition.value,
-    };
-
-    const projectedNamedChecks = createProjectedNamedChecks({
-      checks: PLUGIN_CHECKS,
-      bindings: [{ ...skippedTestsBinding, settings: { module: "skipped-tests.ts" } }],
-    });
-
-    expect(projectedNamedChecks).toEqual({
-      outcome: "failed",
-      error: {
-        kind: "piece-invalid",
-        pieceRoot: SKIPPED_TESTS_BINDING.pieceRoot,
-        detail: expect.any(String),
-      },
-    });
-  });
-
   it("refuses an ESLint binding for a check only Walker runs", () => {
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
-    const walkerBinding: CheckBinding = { ...WALKER_BINDING, edition: firstEdition.value };
+    const eslintBindings = createEslintBindings({
+      bindings: [
+        {
+          address: "rebinding#test-body",
+          ruleSet: TOOL_RULE_SET,
+          engine: ESLINT,
+          anchor: { kind: "file" },
+          pieceRoot: "/install/walker/rebinding/test-body",
+          checkOptions: { kind: "piece" },
+          settings: SKIPPED_TESTS_BINDING.settings,
+          settingValues: {},
+          edition: firstEdition.value,
+        },
+      ],
+    });
+    assert(eslintBindings.outcome === "ok");
 
     const projectedNamedChecks = createProjectedNamedChecks({
       checks: PLUGIN_CHECKS,
-      bindings: [
-        {
-          ...walkerBinding,
-          ruleSet: TOOL_RULE_SET,
-          engine: ESLINT,
-          checkOptions: { kind: "piece" },
-          settings: SKIPPED_TESTS_BINDING.settings,
-        },
-      ],
+      eslintBindings: eslintBindings.value,
     });
 
     expect(projectedNamedChecks).toEqual({
       outcome: "failed",
-      error: { kind: "check-unknown", address: WALKER_BINDING.address },
+      error: { kind: "check-unknown", address: "rebinding#test-body" },
     });
   });
 
@@ -327,8 +313,7 @@ describe("createProjectedNamedChecks", () => {
       edition: firstEdition.value,
     };
 
-    const projectedNamedChecks = createProjectedNamedChecks({
-      checks: [teamSkippedTestsCheck],
+    const eslintBindings = createEslintBindings({
       bindings: [
         {
           ...skippedTestsBinding,
@@ -337,6 +322,12 @@ describe("createProjectedNamedChecks", () => {
           settings: { pluginNamespace: "hone", pluginModule: "plugin.ts", rule: "no-skips" },
         },
       ],
+    });
+    assert(eslintBindings.outcome === "ok");
+
+    const projectedNamedChecks = createProjectedNamedChecks({
+      checks: [teamSkippedTestsCheck],
+      eslintBindings: eslintBindings.value,
     });
 
     expect(projectedNamedChecks).toEqual({
@@ -362,8 +353,7 @@ describe("createProjectedNamedChecks", () => {
       edition: firstEdition.value,
     };
 
-    const projectedNamedChecks = createProjectedNamedChecks({
-      checks: [SKIPPED_TESTS_CHECK, teamSkippedTestsCheck],
+    const eslintBindings = createEslintBindings({
       bindings: [
         skippedTestsBinding,
         {
@@ -374,6 +364,12 @@ describe("createProjectedNamedChecks", () => {
           settings: { pluginNamespace: "team", pluginModule: "plugin.ts", rule: "no-skips" },
         },
       ],
+    });
+    assert(eslintBindings.outcome === "ok");
+
+    const projectedNamedChecks = createProjectedNamedChecks({
+      checks: [SKIPPED_TESTS_CHECK, teamSkippedTestsCheck],
+      eslintBindings: eslintBindings.value,
     });
 
     expect(projectedNamedChecks).toEqual({
@@ -416,8 +412,7 @@ describe("createProjectedNamedChecks", () => {
       edition: firstEdition.value,
     };
 
-    const projectedNamedChecks = createProjectedNamedChecks({
-      checks: [SKIPPED_TESTS_CHECK],
+    const eslintBindings = createEslintBindings({
       bindings: [
         {
           ...skippedTestsBinding,
@@ -426,6 +421,12 @@ describe("createProjectedNamedChecks", () => {
           settings: { pluginNamespace: "team", pluginModule: "plugin.ts", rule: "no-skips" },
         },
       ],
+    });
+    assert(eslintBindings.outcome === "ok");
+
+    const projectedNamedChecks = createProjectedNamedChecks({
+      checks: [SKIPPED_TESTS_CHECK],
+      eslintBindings: eslintBindings.value,
     });
 
     expect(projectedNamedChecks).toEqual({
@@ -443,8 +444,7 @@ describe("createProjectedNamedChecks", () => {
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
 
-    const projectedNamedChecks = createProjectedNamedChecks({
-      checks: [teamSkippedTestsCheck],
+    const eslintBindings = createEslintBindings({
       bindings: [
         {
           address: "test-switched-off#skipped-tests",
@@ -463,6 +463,12 @@ describe("createProjectedNamedChecks", () => {
           edition: firstEdition.value,
         },
       ],
+    });
+    assert(eslintBindings.outcome === "ok");
+
+    const projectedNamedChecks = createProjectedNamedChecks({
+      checks: [teamSkippedTestsCheck],
+      eslintBindings: eslintBindings.value,
     });
 
     expect(projectedNamedChecks).toEqual({
@@ -495,8 +501,7 @@ describe("createProjectedNamedChecks", () => {
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
 
-    const projected = createProjectedNamedChecks({
-      checks: [teamSkippedTestsCheck],
+    const eslintBindings = createEslintBindings({
       bindings: [
         {
           address: "test-switched-off#skipped-tests",
@@ -514,6 +519,12 @@ describe("createProjectedNamedChecks", () => {
           edition: firstEdition.value,
         },
       ],
+    });
+    assert(eslintBindings.outcome === "ok");
+
+    const projected = createProjectedNamedChecks({
+      checks: [teamSkippedTestsCheck],
+      eslintBindings: eslintBindings.value,
     });
 
     expect(projected).toEqual({
@@ -542,9 +553,12 @@ describe("createProjectedNamedChecks", () => {
       edition: firstEdition.value,
     };
 
+    const eslintBindings = createEslintBindings({ bindings: [reusingBinding] });
+    assert(eslintBindings.outcome === "ok");
+
     const projected = createProjectedNamedChecks({
       checks: PLUGIN_CHECKS,
-      bindings: [reusingBinding],
+      eslintBindings: eslintBindings.value,
     });
 
     expect(projected).toEqual({
@@ -567,19 +581,7 @@ describe("createProjectedNamedChecks", () => {
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
 
-    const projectedNamedChecks = createProjectedNamedChecks({
-      checks: [
-        {
-          name: "debug-call",
-          symptom: { name: "leftover-debugging", ruleSet: TOOL_RULE_SET },
-          engines: [ESLINT_ENGINE],
-        },
-        {
-          name: "debug-statement",
-          symptom: { name: "leftover-debugging", ruleSet: TOOL_RULE_SET },
-          engines: [ESLINT_ENGINE],
-        },
-      ],
+    const eslintBindings = createEslintBindings({
       bindings: [
         {
           address: "leftover-debugging#debug-call",
@@ -598,6 +600,23 @@ describe("createProjectedNamedChecks", () => {
           edition: firstEdition.value,
         },
       ],
+    });
+    assert(eslintBindings.outcome === "ok");
+
+    const projectedNamedChecks = createProjectedNamedChecks({
+      checks: [
+        {
+          name: "debug-call",
+          symptom: { name: "leftover-debugging", ruleSet: TOOL_RULE_SET },
+          engines: [ESLINT_ENGINE],
+        },
+        {
+          name: "debug-statement",
+          symptom: { name: "leftover-debugging", ruleSet: TOOL_RULE_SET },
+          engines: [ESLINT_ENGINE],
+        },
+      ],
+      eslintBindings: eslintBindings.value,
     });
 
     expect(projectedNamedChecks).toEqual({

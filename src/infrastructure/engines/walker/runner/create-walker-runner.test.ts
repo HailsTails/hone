@@ -20,6 +20,7 @@ import { everyOk } from "../../../../domain/settings/every-ok.ts";
 import type { TestFiles } from "../../../../domain/settings/test-files.ts";
 import { createPathPort } from "../../../node/path-port.ts";
 import { createWalkerRunner } from "./create-walker-runner.ts";
+import { createWalkerBinding } from "./pieces/walker-binding.ts";
 import { CASE_ROOT } from "./pieces/walker-disk.ts";
 import type { PreparedFileCheck, PreparedWalkerCheck, WalkerPiece } from "./pieces/walker-piece.ts";
 import { defaultTypeScriptModules } from "./toolchain/typescript-parse.ts";
@@ -656,6 +657,13 @@ describe("createWalkerRunner run", () => {
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const modules = modulesOf({ check: createLetKeywordPiece(config) });
+    const escaping = clauseFor({
+      address: FIRST,
+      module: "../escape.ts",
+      edition: firstEdition.value,
+    });
+    const refused = createWalkerBinding({ binding: escaping });
+    assert(refused.outcome === "failed");
 
     const outcome = await runnerWith({ fileText: fileTextOf({ read: vi.fn() }), modules }).run({
       ...RUN,
@@ -664,14 +672,12 @@ describe("createWalkerRunner run", () => {
       files: [alpha],
       trackedPaths: [alpha, config],
       uncheckedPaths: [],
-      bindings: [
-        clauseFor({ address: FIRST, module: "../escape.ts", edition: firstEdition.value }),
-      ],
+      bindings: [escaping],
     });
 
     expect(outcome).toEqual({
       outcome: "failed",
-      error: [{ kind: "piece-invalid", pieceRoot: PIECE_ROOT, detail: expect.any(String) }],
+      error: [{ kind: "piece-invalid", pieceRoot: PIECE_ROOT, detail: refused.error }],
     });
     expect(modules.load).not.toHaveBeenCalled();
   });

@@ -27,7 +27,7 @@ import type {
 import { runnerResultSchema } from "../../protocol/runner-module/runner-result-schema.ts";
 import { observeWalkerFile } from "./observe-walker-file.ts";
 import type { DirectiveEscape } from "./pieces/type-directives.ts";
-import { walkerPieceSettingsSchema } from "./pieces/walker-check-schema.ts";
+import { createWalkerBinding, mapWalkerBindingToEscape } from "./pieces/walker-binding.ts";
 import { CASE_ROOT, portsDisk, textsDisk } from "./pieces/walker-disk.ts";
 import type { WalkerFile, WalkerRepository } from "./pieces/walker-piece.ts";
 import {
@@ -75,11 +75,11 @@ const settledBinding = (request: {
   readonly binding: CheckBinding;
   readonly path: PathPort;
 }): Outcome<readonly SettledBindings[]> => {
-  const settings = walkerPieceSettingsSchema.safeParse(request.binding.settings);
-  if (!settings.success) {
+  const walkerBinding = createWalkerBinding(request);
+  if (walkerBinding.outcome === "failed") {
     return createPieceInvalidFailure({
       pieceRoot: request.binding.pieceRoot,
-      detail: settings.error.message,
+      detail: walkerBinding.error,
     });
   }
   return {
@@ -90,13 +90,11 @@ const settledBinding = (request: {
           {
             binding: request.binding,
             modulePath: request.path.join({
-              segments: [request.binding.pieceRoot, settings.data.module],
+              segments: [request.binding.pieceRoot, walkerBinding.value.settings.module],
             }),
           },
         ],
-        escapes: [
-          { check: request.binding.address, directives: settings.data.escapingDirectives ?? [] },
-        ],
+        escapes: [mapWalkerBindingToEscape({ walkerBinding: walkerBinding.value })],
       },
     ],
   };
