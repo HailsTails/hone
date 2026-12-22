@@ -541,6 +541,37 @@ describe("createToolPorts", () => {
     ]);
   });
 
+  it("closes the measurement sessions an exception repository's write reaches", () => {
+    const repoRoot = createAbsoluteRoot("/repo");
+    assert(repoRoot.outcome === "ok");
+    const defaults = everyOk({ entries: TOOL_PATH_TEXTS, resolve: createRepoPath });
+    assert(defaults.outcome === "ok");
+    const settingsFile = createRepoPath("hone.config.json");
+    assert(settingsFile.outcome === "ok");
+    const node = createNodePorts(defaults.value);
+    vi.mocked(node.fileText.exists).mockReturnValue("absent");
+    vi.mocked(node.fileText.write).mockReturnValue({ outcome: "ok", value: undefined });
+    const closeReaching = vi.fn<MeasurementSessions["closeReaching"]>();
+    const ports = createToolPorts({
+      ...node,
+      settingsFile: settingsFile.value,
+      path: createPathPort({ flavour: "posix", workingDirectory: vi.fn<WorkingDirectory>() }),
+      measurementSessions: { ...node.measurementSessions, closeReaching },
+    });
+    const repository = ports.exceptionRepositoryOf({ repoRoot: repoRoot.value });
+
+    const added = repository.add({
+      entries: [
+        { kind: "file-carve-out", clause: "CD-15#loops", file: "src/a.ts", reason: "kept" },
+      ],
+    });
+
+    expect({ added, closed: closeReaching.mock.calls }).toEqual({
+      added: { outcome: "ok", value: undefined },
+      closed: [[{ path: "/repo/discipline-exceptions.json" }]],
+    });
+  });
+
   it("finds the working exceptions under the exceptions file and folder it is handed", () => {
     const repoRoot = createAbsoluteRoot("/repo");
     assert(repoRoot.outcome === "ok");

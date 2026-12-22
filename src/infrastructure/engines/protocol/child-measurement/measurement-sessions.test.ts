@@ -54,6 +54,7 @@ describe("createMeasurementSessions", () => {
     { written: "/repo/eslint.config.mjs" },
     { written: "/repo/config/rules.yaml" },
     { written: "/repo/generated/fixtures/shared.cjs" },
+    { written: "/repo/hone-records.config.mjs" },
   ])(
     "closes the session after a write to $written, and opens a fresh one for the next ask",
     async ({ written }) => {

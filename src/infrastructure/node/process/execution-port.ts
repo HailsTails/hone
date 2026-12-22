@@ -407,7 +407,12 @@ export const createHostSessionLaunch =
     ) {
       child.kill();
       events.ended({ detail: "the process opened without its pipes" });
-      return { send: () => undefined, close: () => undefined };
+      return {
+        send: () => undefined,
+        hold: () => undefined,
+        release: () => undefined,
+        close: () => undefined,
+      };
     }
     reply.setEncoding("utf8");
     reply.on("data", (chunk: string) => {
@@ -431,9 +436,20 @@ export const createHostSessionLaunch =
             : `the process was ended by signal ${signal}`,
       });
     });
+    const handles: readonly object[] = [child, stdin, stderr, reply];
     return {
       send: ({ text }) => {
         stdin.write(text);
+      },
+      hold: () => {
+        handles.forEach((handle) => {
+          if ("ref" in handle && typeof handle.ref === "function") handle.ref();
+        });
+      },
+      release: () => {
+        handles.forEach((handle) => {
+          if ("unref" in handle && typeof handle.unref === "function") handle.unref();
+        });
       },
       close: () => {
         stdin.end();

@@ -833,4 +833,23 @@ describe("createHostSessionLaunch", () => {
 
     expect(ending).toEqual({ detail: expect.stringContaining("EPIPE") });
   });
+
+  it("lets a process that never closes its channel exit once it releases it", async () => {
+    const ended = Promise.withResolvers<{ readonly detail: string }>();
+    const portModule = import.meta.resolve("./execution-port.ts");
+    const launch = createHostSessionLaunch({ executable: process.execPath });
+
+    launch({
+      arguments: [
+        "--input-type=module",
+        "--eval",
+        `const { createHostSessionLaunch } = await import(process.argv[1]); const channel = createHostSessionLaunch({ executable: process.execPath })({ arguments: ["--eval", 'process.stdin.once("data", () => require("node:fs").writeSync(3, "replied" + String.fromCharCode(10)))'], events: { replied: () => channel.release(), erred: () => undefined, ended: () => undefined } }); channel.hold(); channel.send({ text: "one" + String.fromCharCode(10) });`,
+        portModule,
+      ],
+      events: { replied: vi.fn(), erred: vi.fn(), ended: ended.resolve },
+    });
+    const ending = await ended.promise;
+
+    expect(ending).toEqual({ detail: expect.stringContaining("status 0") });
+  });
 });

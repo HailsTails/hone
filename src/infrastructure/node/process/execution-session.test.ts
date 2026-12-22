@@ -9,7 +9,9 @@ import {
 describe("createExecutionSession", () => {
   it("launches once with its arguments and sends each ask as its own line", async () => {
     const send = vi.fn<SessionChannel["send"]>();
-    const launch = vi.fn<SessionLaunch>().mockReturnValue({ send, close: vi.fn() });
+    const launch = vi
+      .fn<SessionLaunch>()
+      .mockReturnValue({ send, hold: vi.fn(), release: vi.fn(), close: vi.fn() });
     const session = createExecutionSession({
       launch,
       arguments: ["/install/entry.js", "/repo"],
@@ -39,8 +41,37 @@ describe("createExecutionSession", () => {
     });
   });
 
+  it("holds the channel while an ask waits, and releases it from launch and once nothing waits", async () => {
+    const hold = vi.fn<SessionChannel["hold"]>();
+    const release = vi.fn<SessionChannel["release"]>();
+    const launch = vi.fn<SessionLaunch>().mockReturnValue({
+      send: vi.fn(),
+      hold,
+      release,
+      close: vi.fn(),
+    });
+    const session = createExecutionSession({ launch, arguments: [], maximumReplyLength: 100 });
+    const [[{ events }]] = launch.mock.calls;
+
+    const first = session.ask({ text: "one" });
+    const second = session.ask({ text: "two" });
+    events.replied({ chunk: "first\n" });
+    events.replied({ chunk: "second\n" });
+    await Promise.all([first, second]);
+
+    expect({ held: hold.mock.calls, released: release.mock.calls }).toEqual({
+      held: [[], []],
+      released: [[], []],
+    });
+  });
+
   it("answers two waiting asks from replies that arrive in one chunk", async () => {
-    const launch = vi.fn<SessionLaunch>().mockReturnValue({ send: vi.fn(), close: vi.fn() });
+    const launch = vi.fn<SessionLaunch>().mockReturnValue({
+      send: vi.fn(),
+      hold: vi.fn(),
+      release: vi.fn(),
+      close: vi.fn(),
+    });
     const session = createExecutionSession({ launch, arguments: [], maximumReplyLength: 100 });
     const [[{ events }]] = launch.mock.calls;
 
@@ -57,7 +88,9 @@ describe("createExecutionSession", () => {
 
   it("answers a reply exactly as long as its limit", async () => {
     const close = vi.fn<SessionChannel["close"]>();
-    const launch = vi.fn<SessionLaunch>().mockReturnValue({ send: vi.fn(), close });
+    const launch = vi
+      .fn<SessionLaunch>()
+      .mockReturnValue({ send: vi.fn(), hold: vi.fn(), release: vi.fn(), close });
     const session = createExecutionSession({ launch, arguments: [], maximumReplyLength: 4 });
     const [[{ events }]] = launch.mock.calls;
 
@@ -73,7 +106,12 @@ describe("createExecutionSession", () => {
   });
 
   it("fails the waiting ask, and every later one, with the error output once the process ends", async () => {
-    const launch = vi.fn<SessionLaunch>().mockReturnValue({ send: vi.fn(), close: vi.fn() });
+    const launch = vi.fn<SessionLaunch>().mockReturnValue({
+      send: vi.fn(),
+      hold: vi.fn(),
+      release: vi.fn(),
+      close: vi.fn(),
+    });
     const session = createExecutionSession({ launch, arguments: [], maximumReplyLength: 100 });
     const [[{ events }]] = launch.mock.calls;
 
@@ -96,7 +134,9 @@ describe("createExecutionSession", () => {
 
   it("fails the waiting ask and closes the channel when a reply grows past its limit", async () => {
     const close = vi.fn<SessionChannel["close"]>();
-    const launch = vi.fn<SessionLaunch>().mockReturnValue({ send: vi.fn(), close });
+    const launch = vi
+      .fn<SessionLaunch>()
+      .mockReturnValue({ send: vi.fn(), hold: vi.fn(), release: vi.fn(), close });
     const session = createExecutionSession({ launch, arguments: [], maximumReplyLength: 4 });
     const [[{ events }]] = launch.mock.calls;
 
@@ -113,7 +153,9 @@ describe("createExecutionSession", () => {
   it("closes the channel and fails what still waits when the session is closed", async () => {
     const close = vi.fn<SessionChannel["close"]>();
     const session = createExecutionSession({
-      launch: vi.fn<SessionLaunch>().mockReturnValue({ send: vi.fn(), close }),
+      launch: vi
+        .fn<SessionLaunch>()
+        .mockReturnValue({ send: vi.fn(), hold: vi.fn(), release: vi.fn(), close }),
       arguments: [],
       maximumReplyLength: 100,
     });

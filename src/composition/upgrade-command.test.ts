@@ -175,6 +175,25 @@ describe("the upgrade command", () => {
     ]);
     expect(exits).toEqual([[{ code: 2 }]]);
   });
+
+  it("closes its measurement sessions once the upgrade stops", async () => {
+    const defaults = everyOk({ entries: PORT_PATHS, resolve: createRepoPath });
+    assert(defaults.outcome === "ok");
+    const portsWithPaths = createPortsAt(defaults.value);
+    const close = vi.fn<UpgradeCommandPorts["measurementSessions"]["close"]>();
+    const command = createCommandRequest({
+      arguments: ["--repo", "/repo"],
+      git: createGitListing(GIT_FAILED),
+    });
+    const upgrade = commandOf({
+      tool: UPGRADE,
+      ports: { ...command, ...portsWithPaths, measurementSessions: { close } },
+    });
+
+    await upgrade(command);
+
+    expect(close.mock.calls).toEqual([[]]);
+  });
 });
 
 describe("the upgrade command on a version 2 repository", () => {

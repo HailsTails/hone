@@ -9,6 +9,8 @@ export type SessionEvents = {
 
 export type SessionChannel = {
   readonly send: (request: { readonly text: string }) => void;
+  readonly hold: () => void;
+  readonly release: () => void;
   readonly close: () => void;
 };
 
@@ -58,6 +60,9 @@ export const createExecutionSession = (options: {
           const stderr = errors.splice(0).join("");
           waiting.shift()?.({ outcome: "ok", value: { reply, stderr } });
         });
+        if (waiting.length === 0) {
+          channel.release();
+        }
         if (split.pending.length > options.maximumReplyLength) {
           end({ detail: `the reply passed ${options.maximumReplyLength} characters` });
           channel.close();
@@ -69,6 +74,7 @@ export const createExecutionSession = (options: {
       ended: end,
     },
   });
+  channel.release();
   return {
     ask: ({ text }) => {
       const [ending] = endings;
@@ -80,6 +86,7 @@ export const createExecutionSession = (options: {
       }
       return new Promise<SessionAsked>((answer) => {
         waiting.push(answer);
+        channel.hold();
         channel.send({ text: `${text}\n` });
       });
     },

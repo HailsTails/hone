@@ -1198,7 +1198,6 @@ describe("createChildMeasuredStagesOver", () => {
         (
           locations: VersionTwoLocations & {
             readonly path: PathPort;
-            readonly fileText: FileTextPort;
           },
         ) => VersionTwoStages["engines"]
       >()
@@ -1234,7 +1233,6 @@ describe("createChildMeasuredStagesOver", () => {
     });
     expect(createEngines).toHaveBeenCalledExactlyOnceWith({
       path: ports.path,
-      fileText: ports.fileText,
       installRoot,
       repoRoot,
       moduleExtension: ".ts",
@@ -1265,7 +1263,6 @@ describe("createChildMeasuredStagesOver", () => {
       (
         locations: VersionTwoLocations & {
           readonly path: PathPort;
-          readonly fileText: FileTextPort;
         },
       ) => VersionTwoStages["engines"]
     >();

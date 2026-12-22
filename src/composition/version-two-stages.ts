@@ -240,7 +240,6 @@ export const createChildMeasuredStagesOver =
     readonly createEngines: (
       locations: VersionTwoLocations & {
         readonly path: PathPort;
-        readonly fileText: FileTextPort;
       },
     ) => VersionTwoStages["engines"];
   }): StagesOver =>
@@ -248,7 +247,6 @@ export const createChildMeasuredStagesOver =
     ...createVersionTwoStages({ ...request, settingsFile: options.settingsFile }),
     engines: options.createEngines({
       path: request.ports.path,
-      fileText: request.ports.fileText,
       installRoot: request.locations.installRoot,
       repoRoot: request.locations.repoRoot,
       moduleExtension: request.locations.moduleExtension,
