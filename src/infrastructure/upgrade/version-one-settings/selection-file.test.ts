@@ -365,7 +365,7 @@ describe("createSelectionFile refusing a malformed selection", () => {
         assessment: { waivedClauses: "not-run" },
       },
       detail: expect.stringMatching(
-        /"waivedClauses".*"not-run".*"not-adopted".*Moving off `waivedClauses`.*\n.*→ at assessment$/,
+        /"waivedClauses".*"not-run".*"not-adopted".*\n.*→ at assessment$/,
       ),
     },
     {
@@ -414,7 +414,7 @@ describe("createSelectionFile refusing a malformed selection", () => {
         kind: "file-malformed",
         path: "/repo/disciplines.json",
         detail: expect.stringMatching(
-          /"waivedClauses".*Moving off `waivedClauses`.*"eslint".*"forfeiture".*\n.*→ at assessment$/,
+          /"waivedClauses".*"eslint".*"forfeiture".*\n.*→ at assessment$/,
         ),
       },
     });

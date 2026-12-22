@@ -1,36 +1,8 @@
-type HeadingInitial =
-  | "A"
-  | "B"
-  | "C"
-  | "D"
-  | "E"
-  | "F"
-  | "G"
-  | "H"
-  | "I"
-  | "J"
-  | "K"
-  | "L"
-  | "M"
-  | "N"
-  | "O"
-  | "P"
-  | "Q"
-  | "R"
-  | "S"
-  | "T"
-  | "U"
-  | "V"
-  | "W"
-  | "X"
-  | "Y"
-  | "Z";
-
 type ShippedPage = "ADOPTING.md" | "MIGRATING.md";
 
 export type DocSection = {
   readonly page: ShippedPage;
-  readonly heading: `${HeadingInitial}${string}`;
+  readonly heading: string;
 };
 
 export const DOC_SECTIONS = {

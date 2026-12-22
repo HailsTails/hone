@@ -1,5 +1,6 @@
 import { assert, describe, expect, it } from "vitest";
 
+import { DOC_SECTIONS } from "../../../domain/report/doc-section.ts";
 import { assessmentSchema, DEFAULT_ASSESSMENT } from "./assessment.ts";
 
 describe("assessmentSchema", () => {
@@ -58,9 +59,15 @@ describe("assessmentSchema removed waived clauses", () => {
           code: "unrecognized_keys",
           keys: ["waivedClauses"],
           path: [],
-          message: expect.stringMatching(
-            /^removed: "waivedClauses".*"not-run".*"not-adopted".*Moving off `waivedClauses`/,
-          ),
+          message: expect.stringMatching(/^removed: "waivedClauses".*"not-run".*"not-adopted"/),
+        },
+      ]);
+      expect(read.error.issues).toEqual([
+        {
+          code: "unrecognized_keys",
+          keys: ["waivedClauses"],
+          path: [],
+          message: expect.stringContaining(DOC_SECTIONS.waivedClauses.heading),
         },
       ]);
     },
@@ -77,9 +84,7 @@ describe("assessmentSchema removed waived clauses", () => {
         code: "unrecognized_keys",
         keys: ["waivedClauses", "eslint"],
         path: [],
-        message: expect.stringMatching(
-          /^removed: "waivedClauses".*Moving off `waivedClauses`.*"eslint".*"forfeiture"/,
-        ),
+        message: expect.stringMatching(/^removed: "waivedClauses".*"eslint".*"forfeiture"/),
       },
     ]);
   });

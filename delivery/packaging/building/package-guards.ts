@@ -1,3 +1,4 @@
+import type { DocSection } from "../../../src/domain/report/doc-section.ts";
 import type { LockedPackage } from "../published-manifest/pnpm-lock.ts";
 import type { DependencyPins } from "../published-manifest/published-manifest.ts";
 import type { BundledOutput } from "./esbuild-bundler-port.ts";
@@ -138,6 +139,29 @@ export const listDeadLinks = (request: {
         .filter((target) => linkTargetOf({ target, paths: request.paths }) === "dead")
         .map((target) => `${file.path} links to ${target}`),
     );
+
+const HEADING = /^ {0,3}#{1,6}[ \t]+(?<words>.+?)[ \t#]*$/gm;
+
+const HEADING_NUMBER = /^\d+[a-z]?\.[ \t]+/;
+
+const mapPageToHeadings = (request: { readonly text: string }): readonly string[] =>
+  [...request.text.replace(CODE_BLOCK, "").matchAll(HEADING)].map((match) =>
+    (match.groups?.["words"] ?? "").replace(HEADING_NUMBER, ""),
+  );
+
+export const listUnresolvedDocSections = (request: {
+  readonly pages: readonly ShippedText[];
+  readonly sections: Readonly<Record<string, DocSection>>;
+}): readonly string[] =>
+  Object.values(request.sections).flatMap((section) => {
+    const page = request.pages.find(({ path }) => path === section.page);
+    if (page === undefined) {
+      return [`${section.page} is not shipped`];
+    }
+    return mapPageToHeadings({ text: page.text }).includes(section.heading)
+      ? []
+      : [`${section.page} has no heading ${section.heading}`];
+  });
 
 const REGEX_SPECIAL = /[.*+?^${}()|[\]\\]/g;
 

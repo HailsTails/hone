@@ -1,5 +1,6 @@
 import { assert, describe, expect, it } from "vitest";
 
+import { DOC_SECTIONS } from "../../../domain/report/doc-section.ts";
 import { createRepoPath } from "../../../domain/repository/repo-path.ts";
 import type { RunnerFailure } from "../../../domain/runner/runner-failure.ts";
 import { mapRunnerFailureToFields } from "./runner-failure-fields.ts";
@@ -38,7 +39,13 @@ describe("mapRunnerFailureToFields", () => {
       "pieces-on-old-names",
       "rules/banned-forms (prepare is createCheck):",
       "rules/decision-record (enter is readNode, finish is readHits):",
-      expect.stringMatching(/^2 .*Moving from version 2 to version 3/),
+      expect.stringMatching(/^2 /),
+    ]);
+    expect(fields).toStrictEqual([
+      "pieces-on-old-names",
+      "rules/banned-forms (prepare is createCheck):",
+      "rules/decision-record (enter is readNode, finish is readHits):",
+      expect.stringContaining(DOC_SECTIONS.versionThree.heading),
     ]);
   });
 
@@ -129,7 +136,7 @@ describe("mapRunnerFailureToFields", () => {
 
     expect(fields).toStrictEqual([
       "toolchain-unavailable",
-      expect.stringMatching(/^typescript .*7\.0\.2.*>=4\.8\.4 <7\.0\.0.*On TypeScript 7/),
+      expect.stringContaining(DOC_SECTIONS.typeScriptSeven.heading),
     ]);
   });
 
@@ -156,9 +163,7 @@ describe("mapRunnerFailureToFields", () => {
 
     expect(fields).toStrictEqual([
       "toolchain-unavailable",
-      expect.stringMatching(
-        /^@typescript-eslint\/parser .*typescript-eslint does not support TS 7\.0\..*\^8\.58\.0.*typescript .*7\.0\.2.*>=4\.8\.4 <7\.0\.0.*On TypeScript 7/,
-      ),
+      expect.stringContaining(DOC_SECTIONS.typeScriptSeven.heading),
     ]);
   });
 

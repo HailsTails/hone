@@ -1,9 +1,11 @@
 import { describe, expect, it } from "vitest";
 
+import type { DocSection } from "../../../src/domain/report/doc-section.ts";
 import type { LockedPackage } from "../published-manifest/pnpm-lock.ts";
 import {
   bundledPackageCodeOf,
   listDeadLinks,
+  listUnresolvedDocSections,
   misplacedEntriesOf,
   undeclaredImportsOf,
   mapPinsToLockProblems,
@@ -334,6 +336,45 @@ describe("versionMentionsOf", () => {
       "README.md names 0.1.0",
       "ADOPTING.md names v0.1.0",
       "ADOPTING.md names v0.1.0",
+    ]);
+  });
+});
+
+describe("listUnresolvedDocSections", () => {
+  it("resolves a section by its heading's words, numbered or not, at any level", () => {
+    const pages = [
+      { path: "ADOPTING.md", text: "# Adopting\n\n### 2a. On the new compiler\n\nText." },
+      { path: "MIGRATING.md", text: "## Moving off the old key ##\n" },
+    ];
+    const sections: Readonly<Record<string, DocSection>> = {
+      compiler: { page: "ADOPTING.md", heading: "On the new compiler" },
+      oldKey: { page: "MIGRATING.md", heading: "Moving off the old key" },
+    };
+
+    const unresolved = listUnresolvedDocSections({ pages, sections });
+
+    expect(unresolved).toEqual([]);
+  });
+
+  it("names each section whose page holds no such heading, or is not among the pages", () => {
+    const pages = [
+      {
+        path: "ADOPTING.md",
+        text: "# Adopting\n\nOn the new compiler\n\n```md\n## Kept in a fence\n```\n",
+      },
+    ];
+    const sections: Readonly<Record<string, DocSection>> = {
+      paragraph: { page: "ADOPTING.md", heading: "On the new compiler" },
+      fenced: { page: "ADOPTING.md", heading: "Kept in a fence" },
+      unshipped: { page: "MIGRATING.md", heading: "Moving off the old key" },
+    };
+
+    const unresolved = listUnresolvedDocSections({ pages, sections });
+
+    expect(unresolved).toEqual([
+      expect.stringContaining("On the new compiler"),
+      expect.stringContaining("Kept in a fence"),
+      expect.stringContaining("MIGRATING.md"),
     ]);
   });
 });
