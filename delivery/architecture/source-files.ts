@@ -8,6 +8,7 @@ import { gatheredOutcomes } from "../../src/domain/gathered-outcomes.ts";
 import type { AbsolutePath } from "../../src/domain/repository/absolute-path-types.ts";
 import type { Result } from "../../src/domain/result.ts";
 import { listChecksProjectionFileNames } from "../../src/infrastructure/engines/eslint/runner/projection/projection-kinds.ts";
+import { ARTEFACTS_FOLDER, BUILD_FOLDER } from "../packaging/packing/package-commands.ts";
 
 export type SourceTree = {
   readonly repoRoot: AbsolutePath;
@@ -18,7 +19,9 @@ export type SourceTree = {
 
 const SOURCE_FILE = /\.(?:[cm]?[jt]s|tsx)$/;
 
-const UNREAD_PATH = /(?:^|\/)(?:\.[^/]*|node_modules)(?:\/|$)|^artefacts(?:\/|$)/;
+const UNREAD_PATH = /(?:^|\/)(?:\.[^/]*|node_modules)(?:\/|$)/;
+
+const BUILT_FOLDERS: readonly string[] = [BUILD_FOLDER, ARTEFACTS_FOLDER];
 
 const PROJECTED_FILES: readonly string[] = [
   ...listChecksProjectionFileNames({ kind: "mjs" }),
@@ -59,7 +62,7 @@ export const listSourceFiles = (request: SourceTree): Result<readonly string[], 
   }
   const files = gatheredOutcomes({
     outcomes: root.value
-      .filter(({ name }) => !UNREAD_PATH.test(name))
+      .filter(({ name }) => !UNREAD_PATH.test(name) && !BUILT_FOLDERS.includes(name))
       .map((entry) => listEntryFiles({ ...request, entry })),
   });
   return files.outcome === "failed"

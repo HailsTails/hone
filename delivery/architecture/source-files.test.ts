@@ -21,6 +21,7 @@ describe("listSourceFiles", () => {
         { name: ".hidden.ts", kind: "file" },
         { name: "README.md", kind: "file" },
         { name: "artefacts", kind: "directory" },
+        { name: "dist", kind: "directory" },
         { name: "node_modules", kind: "directory" },
         { name: "src", kind: "directory" },
         { name: "vitest.config.ts", kind: "file" },
@@ -31,6 +32,7 @@ describe("listSourceFiles", () => {
       value: [
         { path: ".cache/a.ts", name: "a.ts", kind: "file" },
         { path: "artefacts/a.ts", name: "a.ts", kind: "file" },
+        { path: "dist/a.js", name: "a.js", kind: "file" },
         { path: "engines", name: "engines", kind: "directory" },
         { path: "engines/node_modules/zod/index.js", name: "index.js", kind: "file" },
         { path: "engines/run.cjs", name: "run.cjs", kind: "file" },
@@ -50,6 +52,7 @@ describe("listSourceFiles", () => {
       outcome: "ok",
       value: [
         "src/artefacts/a.ts",
+        "src/dist/a.js",
         "src/engines/run.cjs",
         "src/engines/view.tsx",
         "vitest.config.ts",

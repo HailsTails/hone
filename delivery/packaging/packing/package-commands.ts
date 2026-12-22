@@ -17,9 +17,9 @@ type PackageCommandRequest = {
 
 const FOLDERS_BETWEEN_PACKAGE_ROOT_AND_SCRIPT = 3;
 
-const BUILD_FOLDER = "dist";
+export const BUILD_FOLDER = "dist";
 
-const ARTEFACTS_FOLDER = "artefacts";
+export const ARTEFACTS_FOLDER = "artefacts";
 
 const DETERMINISM_PREFIX = `${packageFileStemOf({ packageName: TOOL_IDENTITY.packageName })}-package-determinism-`;
 
