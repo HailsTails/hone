@@ -11,7 +11,10 @@ import {
   TOOL_RULE_SET,
 } from "../../../domain/rule-set/clause-address.ts";
 import { NOT_ADOPTED, NOT_RUN } from "../../../domain/rule-set/identifiers.ts";
-import { RESERVED_RULE_SET_NAME } from "../../../domain/rule-set/rule-set-facts.ts";
+import {
+  findReservedRuleSetName,
+  findRuleSetNameCollision,
+} from "../../../domain/rule-set/team-rule-set-names.ts";
 import type { UnpinnedForfeitureAssessment } from "../../../domain/settings/assessment.ts";
 import type { ReportOutput } from "../../../domain/settings/report-output.ts";
 import type { RunSettings } from "../../../domain/settings/run-settings.ts";
@@ -28,7 +31,10 @@ import type {
 } from "../../engines/protocol/runner-module/type-equality.ts";
 import { checkEditionsSchema } from "../../hone-config-file/check-editions.ts";
 import { fileExceptionWhyChainsSchema } from "../../hone-config-file/file-exception-why-chains.ts";
-import { ruleSetNameSchema } from "../../hone-config-file/identifiers.ts";
+import {
+  declaredRuleSetNamesSchema,
+  ruleSetNameSchema,
+} from "../../hone-config-file/identifiers.ts";
 import { reportOutputSchema } from "../../hone-config-file/report-output.ts";
 import {
   brandedRepoPathSchema,
@@ -38,8 +44,6 @@ import {
 import { versionOneEngineIdSchema } from "../version-one-rule-sets/version-one-engine-id.ts";
 import { assessmentSchema, DEFAULT_ASSESSMENT } from "./assessment.ts";
 import { clauseSettingsSchema } from "./clause-settings.ts";
-
-const RULE_SET_SUFFIX_SEPARATOR = "-";
 
 const CLAUSE_ADDRESS_RULE_SET_SEPARATOR = "/";
 
@@ -186,27 +190,22 @@ const mapWireToSelectionTranslation = (
 
 const consumerSelectionFileSchema = selectionWireSchema.transform(mapWireToSelectionTranslation);
 
-const reservedRuleSetNameRefusalOf = (request: {
-  readonly file: ConsumerSelectionFile;
+const mapDocumentToReservedNameRefusal = (request: {
+  readonly document: unknown;
 }): LoadFailure | undefined => {
-  const reserved = request.file.ruleSets.find(
-    ([name]) =>
-      name === RESERVED_RULE_SET_NAME ||
-      name.startsWith(`${RESERVED_RULE_SET_NAME}${RULE_SET_SUFFIX_SEPARATOR}`),
-  );
-  return reserved === undefined ? undefined : { kind: "reserved-rule-set-name", name: reserved[0] };
+  const name = findReservedRuleSetName({
+    names: declaredRuleSetNamesSchema.parse(request.document),
+  });
+  return name === undefined ? undefined : { kind: "reserved-rule-set-name", name };
 };
 
 const ruleSetNameCollisionRefusalOf = (request: {
   readonly file: ConsumerSelectionFile;
 }): LoadFailure | undefined => {
-  const names = request.file.ruleSets.map(([name]) => name);
-  const collisions = names.flatMap((name) =>
-    names
-      .filter((candidate) => candidate.startsWith(`${name}${RULE_SET_SUFFIX_SEPARATOR}`))
-      .map((other) => ({ kind: "rule-set-name-collision" as const, name, other })),
-  );
-  return collisions[0];
+  const collision = findRuleSetNameCollision({
+    names: request.file.ruleSets.map(([name]) => name),
+  });
+  return collision === undefined ? undefined : { kind: "rule-set-name-collision", ...collision };
 };
 
 const createDuplicateClauseRefusal = (request: {
@@ -225,14 +224,14 @@ const createDuplicateClauseRefusal = (request: {
 };
 
 const createSelectionFileRefusal = (request: SelectionTranslation): LoadFailure | undefined =>
-  reservedRuleSetNameRefusalOf(request) ??
-  ruleSetNameCollisionRefusalOf(request) ??
-  createDuplicateClauseRefusal(request);
+  ruleSetNameCollisionRefusalOf(request) ?? createDuplicateClauseRefusal(request);
 
 export const createSelectionFile = (request: {
   readonly document: unknown;
   readonly path: string;
 }): Result<ConsumerSelectionFile, LoadFailure> => {
+  const reserved = mapDocumentToReservedNameRefusal(request);
+  if (reserved !== undefined) return { outcome: "failed", error: reserved };
   const parsed = consumerSelectionFileSchema.safeParse(request.document);
   if (!parsed.success) {
     return {

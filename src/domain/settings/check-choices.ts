@@ -2,10 +2,13 @@ import { mapCheckToBoundEngines, type RuleContent } from "../language-layer/rule
 import type { Check, Symptom, SymptomCatalogue } from "../language-layer/symptom-catalogue.ts";
 import type { Result } from "../result.ts";
 import type { ClauseAddress } from "../rule-set/clause-address-types.ts";
-import { TOOL_RULE_SET } from "../rule-set/clause-address.ts";
 import type { EngineId } from "../rule-set/identifier-types.ts";
 import { isEngineId } from "../rule-set/identifiers.ts";
-import { compareRuleSets } from "../rule-set/rule-set-facts.ts";
+import {
+  compareRuleSets,
+  createRuleSetFacts,
+  RULE_SET_SEPARATOR,
+} from "../rule-set/rule-set-facts.ts";
 import { ownedNameText } from "../rule-set/rule-set-identity.ts";
 import type { OverrideForfeiture } from "./assessment.ts";
 import type { ConventionKey } from "./conventions.ts";
@@ -186,12 +189,12 @@ const duplicateRefusalOf = (request: {
   if (repeated === undefined) {
     return undefined;
   }
-  const address = listedAddressText({ address: repeated });
+  const { owner } = createRuleSetFacts({ ruleSet: repeated.ruleSet });
   return {
     kind: "duplicate-check",
     key: request.key,
-    address,
-    prefixedAddress: repeated.ruleSet === TOOL_RULE_SET ? `${TOOL_RULE_SET}/${address}` : address,
+    address: listedAddressText({ address: repeated }),
+    prefixedAddress: `${owner}${RULE_SET_SEPARATOR}${repeated.check}`,
   };
 };
 

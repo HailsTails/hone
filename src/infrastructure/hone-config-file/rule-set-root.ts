@@ -3,7 +3,7 @@ import type { VersionTwoLoadFailure } from "../../domain/report/load-failure.ts"
 import type { AbsolutePath } from "../../domain/repository/absolute-path-types.ts";
 import type { Result } from "../../domain/result.ts";
 import type { ClauseAddress } from "../../domain/rule-set/clause-address-types.ts";
-import { TOOL_RULE_SET } from "../../domain/rule-set/clause-address.ts";
+import { createRuleSetFacts } from "../../domain/rule-set/rule-set-facts.ts";
 import type { DeclaredRuleSet } from "../../domain/settings/settings-file.ts";
 
 export const ruleSetRootOf = (request: {
@@ -13,13 +13,13 @@ export const ruleSetRootOf = (request: {
   readonly installRoot: AbsolutePath;
   readonly path: Pick<PathPort, "join" | "resolve">;
 }): Result<AbsolutePath, VersionTwoLoadFailure> => {
-  const { ruleSet } = request;
-  if (ruleSet === TOOL_RULE_SET) {
+  const { filesRoot, owner } = createRuleSetFacts({ ruleSet: request.ruleSet });
+  if (filesRoot === "install-root") {
     return { outcome: "ok", value: request.installRoot };
   }
-  const declared = request.ruleSets.find((candidate) => candidate.name === ruleSet.name);
+  const declared = request.ruleSets.find((candidate) => candidate.name === owner);
   if (declared === undefined) {
-    return { outcome: "failed", error: { kind: "unknown-rule-set", name: ruleSet.name } };
+    return { outcome: "failed", error: { kind: "unknown-rule-set", name: owner } };
   }
   if (declared.location.location === "repo-root") {
     return { outcome: "ok", value: request.repoRoot };
@@ -32,7 +32,7 @@ export const ruleSetRootOf = (request: {
         error: {
           kind: "rule-set-invalid",
           path: directory,
-          detail: `the directory of rule set ${ruleSet.name} resolves to no absolute path`,
+          detail: `the directory of rule set ${owner} resolves to no absolute path`,
         },
       }
     : { outcome: "ok", value: resolved.value };
