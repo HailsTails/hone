@@ -189,7 +189,7 @@ const mapSideRecordsFailureToText = (request: {
   }
 };
 
-const mapPreparationFailureToText = (request: {
+export const mapPreparationFailureToText = (request: {
   readonly failure: PreparationFailure | Leftover;
 }): string => {
   const { failure } = request;
@@ -233,6 +233,7 @@ const mapPreparationFailureToText = (request: {
       return mapSideRecordsFailureToText({ failure });
   }
 };
+
 const mapRefusalToText = (request: { readonly refusal: PreparationRefusal }): string =>
   `speed-baseline: the ${request.refusal.side} was not set up: ${mapPreparationFailureToText({ failure: request.refusal.failure })}\n`;
 

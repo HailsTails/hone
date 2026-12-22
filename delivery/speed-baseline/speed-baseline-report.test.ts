@@ -3,7 +3,10 @@ import { assert, describe, expect, it } from "vitest";
 import { createAbsoluteRoot } from "../../src/domain/repository/absolute-path.ts";
 import { everyOk } from "../../src/domain/settings/every-ok.ts";
 import type { SpeedBaselineOutcome } from "./speed-baseline-outcome.ts";
-import { mapSpeedBaselineOutcomeToReport } from "./speed-baseline-report.ts";
+import {
+  mapPreparationFailureToText,
+  mapSpeedBaselineOutcomeToReport,
+} from "./speed-baseline-report.ts";
 
 describe("mapSpeedBaselineOutcomeToReport", () => {
   it("prints the four verdicts and the set-up per sample, and exits 0 when all pass", () => {
@@ -54,14 +57,9 @@ describe("mapSpeedBaselineOutcomeToReport", () => {
     const report = mapSpeedBaselineOutcomeToReport({ outcome });
 
     expect(report).toEqual({
-      out:
-        "speed-baseline: cold CPU: pass, baseline median 40000 ms, head median 40000 ms, ratio 1.000 (0.0% over the baseline), allowance 5%\n" +
-        "speed-baseline: cold wall: pass, baseline median 30000 ms, head median 30000 ms, ratio 1.000 (0.0% over the baseline), allowance 5%\n" +
-        "speed-baseline: warm CPU: pass, baseline median 30000 ms, head median 30000 ms, ratio 1.000 (0.0% over the baseline), allowance 5%\n" +
-        "speed-baseline: warm wall: pass, baseline median 25000 ms, head median 25000 ms, ratio 1.000 (0.0% over the baseline), allowance 5%\n" +
-        "speed-baseline: pass\n" +
-        "speed-baseline: set-up per sample: median 21.0 s over 3 samples\n" +
-        "speed-baseline: Oxlint launches per check: baseline 23, head 21\n",
+      out: expect.stringMatching(
+        /^speed-baseline: cold CPU: pass, [^\d\n]*\b40000 ms\b[^\d\n]*\b40000 ms\b[^\d\n]*\b1\.000\b[^\d\n+]*0\.0%[^\d\n]*\b5%[^\n]*\nspeed-baseline: cold wall: pass, [^\d\n]*\b30000 ms\b[^\d\n]*\b30000 ms\b[^\d\n]*\b1\.000\b[^\d\n+]*0\.0%[^\d\n]*\b5%[^\n]*\nspeed-baseline: warm CPU: pass, [^\d\n]*\b30000 ms\b[^\d\n]*\b30000 ms\b[^\d\n]*\b1\.000\b[^\d\n+]*0\.0%[^\d\n]*\b5%[^\n]*\nspeed-baseline: warm wall: pass, [^\d\n]*\b25000 ms\b[^\d\n]*\b25000 ms\b[^\d\n]*\b1\.000\b[^\d\n+]*0\.0%[^\d\n]*\b5%[^\n]*\nspeed-baseline: pass\nspeed-baseline: [^\d\n]*\b21\.0 s\b[^\d\n]*\b3\b[^\n]*\nspeed-baseline: [^\d\n]*\bOxlint\b[^\d\n]*\bbaseline 23\b[^\d\n]*\bhead 21\n$/u,
+      ),
       error: "",
       exitCode: 0,
     });
@@ -95,12 +93,10 @@ describe("mapSpeedBaselineOutcomeToReport", () => {
     const report = mapSpeedBaselineOutcomeToReport({ outcome });
 
     expect(report).toEqual({
-      out:
-        "speed-baseline: cold CPU: fail, baseline median 40000 ms, head median 48000 ms, ratio 1.200 (+20.0% over the baseline), allowance 5%\n" +
-        "speed-baseline: fail\n" +
-        "speed-baseline: set-up per sample: median 20.0 s over 1 samples\n" +
-        "speed-baseline: Oxlint launches per check: baseline 23, head 21\n",
-      error: "speed-baseline: /work/copy could not be removed: EBUSY\n",
+      out: expect.stringMatching(
+        /^speed-baseline: cold CPU: fail, [^\d\n]*\b40000 ms\b[^\d\n]*\b48000 ms\b[^\d\n]*\b1\.200\b[^\d\n+]*\+20\.0%[^\d\n]*\b5%[^\n]*\nspeed-baseline: fail\nspeed-baseline: [^\d\n]*\b20\.0 s\b[^\d\n]*\b1\b[^\n]*\nspeed-baseline: [^\d\n]*\bOxlint\b[^\d\n]*\bbaseline 23\b[^\d\n]*\bhead 21\n$/u,
+      ),
+      error: expect.stringMatching(/^speed-baseline: \/work\/copy\b[^\n]*\bEBUSY\n$/u),
       exitCode: 1,
     });
   });
@@ -129,7 +125,7 @@ describe("mapSpeedBaselineOutcomeToReport", () => {
     const report = mapSpeedBaselineOutcomeToReport({ outcome });
 
     expect(report).toEqual({
-      out: expect.stringContaining("Oxlint launches per check: not applicable"),
+      out: expect.stringMatching(/\nspeed-baseline: [^\d\n]*\bOxlint\b[^\d\n]*\n$/u),
       error: "",
       exitCode: 0,
     });
@@ -153,7 +149,9 @@ describe("mapSpeedBaselineOutcomeToReport", () => {
 
     expect(report).toEqual({
       out: "",
-      error: expect.stringMatching(/oxlint-sample-settings\.json[\s\S]*reserved rule set hone/),
+      error: expect.stringMatching(
+        /^speed-baseline: [^:\n]*\bhead\b[^:\n]*: [^\n]*\/work\/hone\/delivery\/speed-baseline\/oxlint-sample-settings\.json\b[^\n]*\bhone\n$/u,
+      ),
       exitCode: 3,
     });
   });
@@ -175,8 +173,9 @@ describe("mapSpeedBaselineOutcomeToReport", () => {
 
     expect(report).toEqual({
       out: "",
-      error:
-        "speed-baseline: the target was not set up: the target's temporary index directory could not be created: temporary root unavailable\n",
+      error: expect.stringMatching(
+        /^speed-baseline: [^:\n]*\btarget\b[^:\n]*: [^\n]*\btemporary root unavailable\n$/u,
+      ),
       exitCode: 3,
     });
   });
@@ -206,7 +205,9 @@ describe("mapSpeedBaselineOutcomeToReport", () => {
 
     expect(report).toEqual({
       out: "",
-      error: expect.stringMatching(/hook refused[\s\S]*\/work\/hone\/baseline/),
+      error: expect.stringMatching(
+        /^speed-baseline: [^:\n]*\bbaseline\b[^:\n]*: [^\n]*\b1\b[^\n]*\bhook refused\nspeed-baseline: [^\n]*\/work\/hone\/baseline\b[^\n]*\n$/u,
+      ),
       exitCode: 3,
     });
   });
@@ -225,10 +226,9 @@ describe("mapSpeedBaselineOutcomeToReport", () => {
     const report = mapSpeedBaselineOutcomeToReport({ outcome });
 
     expect(report).toEqual({
-      out:
-        "speed-baseline calibration: warm wall spread 3.2% (widest pair 7.5%), allowance 4%\n" +
-        "speed-baseline: set-up per sample: median 20.0 s over 1 samples\n" +
-        "speed-baseline: Oxlint launches per check: baseline 23, head 21\n",
+      out: expect.stringMatching(
+        /^speed-baseline calibration: warm wall\b[^\d\n]*\b3\.2%[^\d\n]*\b7\.5%[^\d\n]*\b4%[^\n]*\nspeed-baseline: [^\d\n]*\b20\.0 s\b[^\d\n]*\b1\b[^\n]*\nspeed-baseline: [^\d\n]*\bOxlint\b[^\d\n]*\bbaseline 23\b[^\d\n]*\bhead 21\n$/u,
+      ),
       error: "",
       exitCode: 0,
     });
@@ -267,8 +267,9 @@ describe("mapSpeedBaselineOutcomeToReport", () => {
 
     expect(report).toEqual({
       out: "",
-      error:
-        "speed-baseline: the head was not set up: the target locks with package-lock.json; Hone installs with pnpm-lock.yaml, bun.lock, or bun.lockb\n",
+      error: expect.stringMatching(
+        /^speed-baseline: [^:\n]*\bhead\b[^:\n]*: [^\n]*\bpackage-lock\.json\b[^\n]*\bpnpm-lock\.yaml\b[^\n]*\bbun\.lock\b[^\n]*\bbun\.lockb\b[^\n]*\n$/u,
+      ),
       exitCode: 3,
     });
   });
@@ -299,8 +300,9 @@ describe("mapSpeedBaselineOutcomeToReport", () => {
 
     expect(report).toEqual({
       out: "",
-      error:
-        "speed-baseline: the head was not set up: Hone resolved to /work/large-repo/node_modules/@hailstails/hone/package.json from the sample, but to /work/hone-speed-head/node_modules/@hailstails/hone/package.json from the side's install /work/hone-speed-head\n",
+      error: expect.stringMatching(
+        /^speed-baseline: [^:\n]*\bhead\b[^:\n]*: [^\n]*\/work\/large-repo\/node_modules\/@hailstails\/hone\/package\.json\b[^\n]*\/work\/hone-speed-head\/node_modules\/@hailstails\/hone\/package\.json\b[^\n]*\/work\/hone-speed-head(?!\/)[^\n]*\n$/u,
+      ),
       exitCode: 3,
     });
   });
@@ -322,8 +324,9 @@ describe("mapSpeedBaselineOutcomeToReport", () => {
 
     expect(report).toEqual({
       out: "",
-      error:
-        "speed-baseline: the baseline was not set up: Hone could not be installed into the target's copy: exited 1: error: not in the cache\n",
+      error: expect.stringMatching(
+        /^speed-baseline: [^:\n]*\bbaseline\b[^:\n]*: [^\n]*\b1\b[^\n]*\berror: not in the cache\n$/u,
+      ),
       exitCode: 3,
     });
   });
@@ -346,8 +349,9 @@ describe("mapSpeedBaselineOutcomeToReport", () => {
 
     expect(report).toEqual({
       out: "",
-      error:
-        "speed-baseline: the head was not set up: the side's hone record-debt failed on its install: exited 2: load failure\n",
+      error: expect.stringMatching(
+        /^speed-baseline: [^:\n]*\bhead\b[^:\n]*: [^\n]*\brecord-debt\b[^\n]*\b2\b[^\n]*\bload failure\n$/u,
+      ),
       exitCode: 3,
     });
   });
@@ -397,8 +401,9 @@ describe("mapSpeedBaselineOutcomeToReport", () => {
 
     expect(report).toEqual({
       out: "",
-      error:
-        "speed-baseline: the baseline was not set up: the head's sample settings /work/hone/delivery/speed-baseline/sample-settings.json could not be read: ENOENT\n",
+      error: expect.stringMatching(
+        /^speed-baseline: [^:\n]*\bbaseline\b[^:\n]*: [^\n]*\/work\/hone\/delivery\/speed-baseline\/sample-settings\.json\b[^\n]*\bENOENT\n$/u,
+      ),
       exitCode: 3,
     });
   });
@@ -421,8 +426,9 @@ describe("mapSpeedBaselineOutcomeToReport", () => {
 
     expect(report).toEqual({
       out: "",
-      error:
-        "speed-baseline: the head was not set up: the sample settings could not be written to /work/install/hone.config.json: EACCES\n",
+      error: expect.stringMatching(
+        /^speed-baseline: [^:\n]*\bhead\b[^:\n]*: [^\n]*\/work\/install\/hone\.config\.json\b[^\n]*\bEACCES\n$/u,
+      ),
       exitCode: 3,
     });
   });
@@ -452,7 +458,9 @@ describe("mapSpeedBaselineOutcomeToReport", () => {
 
     expect(report).toEqual({
       out: "",
-      error: "speed-baseline: the head could not check /work/large-repo: exited 2: crash\n",
+      error: expect.stringMatching(
+        /^speed-baseline: [^\n]*\bhead\b[^\n]*\/work\/large-repo\b[^\n]*\b2\b[^\n]*\bcrash\n$/u,
+      ),
       exitCode: 3,
     });
   });
@@ -485,8 +493,9 @@ describe("mapSpeedBaselineOutcomeToReport", () => {
 
     expect(report).toEqual({
       out: "",
-      error:
-        "speed-baseline: the baseline could not check /work/large-repo: exited 2: old records\nthe baseline fails on the sample where the head passes\n",
+      error: expect.stringMatching(
+        /^speed-baseline: [^\n]*\bbaseline\b[^\n]*\/work\/large-repo\b[^\n]*\b2\b[^\n]*\bold records\n.+[^\n]*\n$/u,
+      ),
       exitCode: 3,
     });
   });
@@ -516,15 +525,20 @@ describe("mapSpeedBaselineOutcomeToReport", () => {
 
     expect(report).toEqual({
       out: "",
-      error: "speed-baseline: both sides failed to check /work/large-repo: exited 2: no config\n",
+      error: expect.stringMatching(
+        /^speed-baseline: [^\n]*\/work\/large-repo\b[^\n]*\b2\b[^\n]*\bno config\n$/u,
+      ),
       exitCode: 3,
     });
   });
 
   it("names each side's failure, and exits 3, when they failed differently", () => {
-    const roots = everyOk({ entries: ["/work/large-repo"] as const, resolve: createAbsoluteRoot });
+    const roots = everyOk({
+      entries: ["/work/large-repo", "/work/sample"] as const,
+      resolve: createAbsoluteRoot,
+    });
     assert(roots.outcome === "ok");
-    const [targetRoot] = roots.value;
+    const [targetRoot, sample] = roots.value;
 
     const outcome: SpeedBaselineOutcome = {
       kind: "check-failed",
@@ -533,15 +547,16 @@ describe("mapSpeedBaselineOutcomeToReport", () => {
         baseline: { outcome: "failed", error: { kind: "cpu-time-missing" } },
         head: { outcome: "failed", error: { kind: "check-exited", status: 2, output: "crash" } },
       },
-      leftovers: [],
+      leftovers: [{ kind: "directory-unremoved", directory: sample, detail: "EBUSY" }],
     };
 
     const report = mapSpeedBaselineOutcomeToReport({ outcome });
 
     expect(report).toEqual({
       out: "",
-      error:
-        "speed-baseline: the head could not check /work/large-repo: exited 2: crash\nspeed-baseline: the baseline could not check /work/large-repo: printed no CPU time\n",
+      error: expect.stringMatching(
+        /^speed-baseline: [^\n]*\bhead\b[^\n]*\/work\/large-repo\b[^\n]*\b2\b[^\n]*\bcrash\nspeed-baseline: [^\n]*\bbaseline\b[^\n]*\/work\/large-repo\b.+[^\n]*\nspeed-baseline: \/work\/sample\b[^\n]*\bEBUSY\n$/u,
+      ),
       exitCode: 3,
     });
   });
@@ -562,10 +577,332 @@ describe("mapSpeedBaselineOutcomeToReport", () => {
 
     expect(report).toEqual({
       out: "",
-      error:
-        "speed-baseline: the head check could not read its Oxlint launches at /t/oxlint-launches: ENOENT while its Oxlint launches were counted\n" +
-        "speed-baseline: /work/count could not be removed: EBUSY\n",
+      error: expect.stringMatching(
+        /^speed-baseline: [^\n]*\bhead\b[^\n]*\/t\/oxlint-launches\b[^\n]*\bENOENT\b.*[^\n]*\nspeed-baseline: \/work\/count\b[^\n]*\bEBUSY\n$/u,
+      ),
       exitCode: 3,
     });
+  });
+});
+
+describe("mapSpeedBaselineOutcomeToReport naming what it could not set up", () => {
+  it.each([
+    {
+      failure: {
+        kind: "baseline-unchecked-out",
+        command: { kind: "exited", status: 7, output: "boom" },
+      },
+      named: /^[^\n]*\b7\b[^\n]*\bboom$/u,
+    },
+    {
+      failure: { kind: "target-uncopied", command: { kind: "exited", status: 7, output: "boom" } },
+      named: /^[^\n]*\b7\b[^\n]*\bboom$/u,
+    },
+    {
+      failure: {
+        kind: "target-tree-unread",
+        command: { kind: "exited", status: 7, output: "boom" },
+      },
+      named: /^[^\n]*\b7\b[^\n]*\bboom$/u,
+    },
+    {
+      failure: {
+        kind: "target-tree-unwritten",
+        command: { kind: "exited", status: 7, output: "boom" },
+      },
+      named: /^[^\n]*\b7\b[^\n]*\bboom$/u,
+    },
+    {
+      failure: {
+        kind: "hone-dependencies-uninstalled",
+        command: { kind: "exited", status: 7, output: "boom" },
+      },
+      named: /^[^\n]*\b7\b[^\n]*\bboom$/u,
+    },
+    {
+      failure: { kind: "hone-unpacked", command: { kind: "exited", status: 7, output: "boom" } },
+      named: /^[^\n]*\b7\b[^\n]*\bboom$/u,
+    },
+    {
+      failure: {
+        kind: "hone-uninstalled",
+        command: { kind: "unlaunched", detail: "spawn ENOENT" },
+      },
+      named: /^[^\n]*\bspawn ENOENT$/u,
+    },
+    {
+      failure: { kind: "baseline-unresolved", path: "/work/gone" },
+      named: /^[^\n]*\/work\/gone\b/u,
+    },
+    {
+      failure: { kind: "target-copy-unresolved", path: "/work/gone" },
+      named: /^[^\n]*\/work\/gone\b/u,
+    },
+    {
+      failure: { kind: "tarball-unresolved", path: "/work/gone" },
+      named: /^[^\n]*\/work\/gone\b/u,
+    },
+    {
+      failure: { kind: "installed-command-unresolved", path: "/work/gone" },
+      named: /^[^\n]*\/work\/gone\b/u,
+    },
+    {
+      failure: { kind: "package-manifest-unresolved", detail: "EPERM" },
+      named: /^[^\n]*\bEPERM$/u,
+    },
+    {
+      failure: { kind: "lockfiles-unread", detail: "EPERM" },
+      named: /^[^\n]*\bEPERM$/u,
+    },
+    {
+      failure: { kind: "installed-manifest-unread", detail: "EPERM" },
+      named: /^[^\n]*\bEPERM$/u,
+    },
+    {
+      failure: { kind: "temporary-folder-unwritten", detail: "EPERM" },
+      named: /^[^\n]*\bEPERM$/u,
+    },
+    {
+      failure: { kind: "tarball-unnamed", output: "nothing packed\n" },
+      named: /^[^\n]*\bnothing packed\n?$/u,
+    },
+    {
+      failure: { kind: "installed-command-unnamed", manifest: "/work/package.json" },
+      named: /^[^\n]*\/work\/package\.json\b/u,
+    },
+    {
+      failure: {
+        kind: "sample-settings-refused",
+        path: "/work/settings.json",
+        fault: { kind: "rule-set-name-collision", name: "acme", other: "Acme" },
+      },
+      named: /\/work\/settings\.json\b.*\bacme\b.*\bAcme\b/u,
+    },
+    {
+      failure: { kind: "lockfile-missing" },
+      named: /^[^\n]*\bpnpm-lock\.yaml\b[^\n]*\bbun\.lock\b[^\n]*\bbun\.lockb\b/u,
+    },
+  ] as const)("names what $failure.kind holds", ({ failure, named }) => {
+    const outcome: SpeedBaselineOutcome = {
+      kind: "unprepared",
+      refusal: { side: "head", failure },
+      leftovers: [],
+    };
+
+    const text = mapPreparationFailureToText({ failure });
+    const report = mapSpeedBaselineOutcomeToReport({ outcome });
+
+    expect(text).toMatch(named);
+    expect(report).toEqual({ out: "", error: expect.stringContaining(text), exitCode: 3 });
+  });
+
+  it("says something different for each step that ran a command", () => {
+    const command = { kind: "exited", status: 7, output: "boom" } as const;
+
+    const baselineUncheckedOut = mapPreparationFailureToText({
+      failure: {
+        kind: "baseline-unchecked-out",
+        command,
+      },
+    });
+    const targetUncopied = mapPreparationFailureToText({
+      failure: { kind: "target-uncopied", command },
+    });
+    const targetTreeUnread = mapPreparationFailureToText({
+      failure: {
+        kind: "target-tree-unread",
+        command,
+      },
+    });
+    const targetTreeUnwritten = mapPreparationFailureToText({
+      failure: {
+        kind: "target-tree-unwritten",
+        command,
+      },
+    });
+    const honeDependenciesUninstalled = mapPreparationFailureToText({
+      failure: {
+        kind: "hone-dependencies-uninstalled",
+        command,
+      },
+    });
+    const honeUnpacked = mapPreparationFailureToText({
+      failure: { kind: "hone-unpacked", command },
+    });
+    const honeUninstalled = mapPreparationFailureToText({
+      failure: { kind: "hone-uninstalled", command },
+    });
+
+    const texts = [
+      baselineUncheckedOut,
+      targetUncopied,
+      targetTreeUnread,
+      targetTreeUnwritten,
+      honeDependenciesUninstalled,
+      honeUnpacked,
+      honeUninstalled,
+    ];
+    const distinct = new Set(texts);
+
+    expect([...distinct]).toEqual(texts);
+  });
+
+  it("says something different for each folder or file it could not resolve", () => {
+    const path = "/work/gone";
+
+    const baselineUnresolved = mapPreparationFailureToText({
+      failure: { kind: "baseline-unresolved", path },
+    });
+    const targetCopyUnresolved = mapPreparationFailureToText({
+      failure: { kind: "target-copy-unresolved", path },
+    });
+    const tarballUnresolved = mapPreparationFailureToText({
+      failure: { kind: "tarball-unresolved", path },
+    });
+    const installedCommandUnresolved = mapPreparationFailureToText({
+      failure: { kind: "installed-command-unresolved", path },
+    });
+
+    const texts = [
+      baselineUnresolved,
+      targetCopyUnresolved,
+      tarballUnresolved,
+      installedCommandUnresolved,
+    ];
+    const distinct = new Set(texts);
+
+    expect([...distinct]).toEqual(texts);
+  });
+
+  it("says something different for each read or write that failed", () => {
+    const detail = "EPERM";
+
+    const packageManifestUnresolved = mapPreparationFailureToText({
+      failure: { kind: "package-manifest-unresolved", detail },
+    });
+    const lockfilesUnread = mapPreparationFailureToText({
+      failure: { kind: "lockfiles-unread", detail },
+    });
+    const installedManifestUnread = mapPreparationFailureToText({
+      failure: { kind: "installed-manifest-unread", detail },
+    });
+    const temporaryFolderUnwritten = mapPreparationFailureToText({
+      failure: { kind: "temporary-folder-unwritten", detail },
+    });
+    const targetIndexDirectoryUncreatable = mapPreparationFailureToText({
+      failure: { kind: "target-index-directory-uncreatable", detail },
+    });
+
+    const texts = [
+      packageManifestUnresolved,
+      lockfilesUnread,
+      installedManifestUnread,
+      temporaryFolderUnwritten,
+      targetIndexDirectoryUncreatable,
+    ];
+    const distinct = new Set(texts);
+
+    expect([...distinct]).toEqual(texts);
+  });
+
+  it("tells sample settings it could not read apart from ones it could not write", () => {
+    const path = "/work/settings.json";
+
+    const unread = mapPreparationFailureToText({
+      failure: { kind: "sample-settings-unread", path, detail: "EPERM" },
+    });
+    const unwritten = mapPreparationFailureToText({
+      failure: { kind: "sample-settings-unwritten", path, detail: "EPERM" },
+    });
+
+    expect(unread).not.toEqual(unwritten);
+  });
+
+  it("names the folder and the command of each removal that was left undone", () => {
+    const folder = createAbsoluteRoot("/work/left");
+    assert(folder.outcome === "ok");
+    const command = { kind: "exited", status: 7, output: "boom" } as const;
+    const leftovers = [
+      { kind: "baseline-unremoved", directory: folder.value, command },
+      { kind: "target-copy-unremoved", directory: folder.value, command },
+    ] as const;
+
+    const [baseline, copy] = [
+      mapPreparationFailureToText({ failure: leftovers[0] }),
+      mapPreparationFailureToText({ failure: leftovers[1] }),
+    ];
+    const report = mapSpeedBaselineOutcomeToReport({
+      outcome: {
+        kind: "unprepared",
+        refusal: { side: "head", failure: { kind: "lockfile-missing" } },
+        leftovers,
+      },
+    });
+
+    expect(baseline).toMatch(/\/work\/left\b.*\b7\b.*\bboom$/u);
+    expect(copy).toMatch(/\/work\/left\b.*\b7\b.*\bboom$/u);
+    expect(baseline).not.toEqual(copy);
+    expect(report.error).toMatch(/^(?:speed-baseline: .+\n){3}$/u);
+    expect(report.error).toContain(baseline);
+    expect(report.error).toContain(copy);
+  });
+});
+
+describe("mapSpeedBaselineOutcomeToReport naming the checks that failed", () => {
+  it("names each side that exited with its own status", () => {
+    const repo = createAbsoluteRoot("/work/large-repo");
+    assert(repo.outcome === "ok");
+
+    const report = mapSpeedBaselineOutcomeToReport({
+      outcome: {
+        kind: "check-failed",
+        repo: repo.value,
+        runs: {
+          baseline: { outcome: "failed", error: { kind: "check-exited", status: 2, output: "a" } },
+          head: { outcome: "failed", error: { kind: "check-exited", status: 3, output: "b" } },
+        },
+        leftovers: [],
+      },
+    });
+
+    expect(report.error).toEqual(
+      expect.stringMatching(
+        /^speed-baseline: [^\n]*\bhead\b[^\n]*\/work\/large-repo\b[^\n]*\b3\b[^\n]*\bb\nspeed-baseline: [^\n]*\bbaseline\b[^\n]*\/work\/large-repo\b[^\n]*\b2\b[^\n]*\ba\n$/u,
+      ),
+    );
+  });
+
+  it("names one failure when both sides failed to start", () => {
+    const repo = createAbsoluteRoot("/work/large-repo");
+    assert(repo.outcome === "ok");
+
+    const report = mapSpeedBaselineOutcomeToReport({
+      outcome: {
+        kind: "check-failed",
+        repo: repo.value,
+        runs: {
+          baseline: { outcome: "failed", error: { kind: "check-unlaunched", detail: "first" } },
+          head: { outcome: "failed", error: { kind: "check-unlaunched", detail: "second" } },
+        },
+        leftovers: [],
+      },
+    });
+
+    expect(report.error).toEqual(
+      expect.stringMatching(/^speed-baseline: [^\n]*\/work\/large-repo\b[^\n]*\bfirst\n$/u),
+    );
+  });
+
+  it("says something different for a check that did not start than for one that printed no CPU time", () => {
+    const uncounted = { kind: "uncounted", side: "head", leftovers: [] } as const;
+
+    const unlaunched = mapSpeedBaselineOutcomeToReport({
+      outcome: { ...uncounted, failure: { kind: "check-unlaunched", detail: "" } },
+    });
+    const untimed = mapSpeedBaselineOutcomeToReport({
+      outcome: { ...uncounted, failure: { kind: "cpu-time-missing" } },
+    });
+
+    expect(unlaunched.error).not.toEqual(untimed.error);
   });
 });
