@@ -2,12 +2,12 @@ import { gatheredOutcomes } from "../../../../../domain/gathered-outcomes.ts";
 import type { Result } from "../../../../../domain/result.ts";
 import type { CheckBinding } from "../../../../../domain/runner/check-binding.ts";
 import type { PieceFailure } from "../../../../../domain/runner/piece-failure-types.ts";
+import { readCheckSetting } from "../../runner/pieces/check-setting.ts";
 import { mapNodeToModuleMock } from "../../runner/pieces/module-mock-call.ts";
 import {
   mapSpecifierToBareNodeName,
   readUnboundRequireSpecifier,
 } from "../../runner/pieces/node-built-in-import.ts";
-import { stringListCheckSettings } from "../../runner/pieces/piece-check-settings.ts";
 import { sourceValueLookupOf } from "../../runner/pieces/source-bindings.ts";
 import { joinSnippetLines } from "../../runner/pieces/source-snippet.ts";
 import type { PieceHit, WalkerPiece } from "../../runner/pieces/walker-piece.ts";
@@ -184,17 +184,14 @@ const createMachineChecks = (request: {
 }): Result<readonly MachineCheck[], PieceFailure> =>
   gatheredOutcomes({
     outcomes: request.bindings.map((binding): Result<readonly MachineCheck[], PieceFailure> => {
-      const settings = stringListCheckSettings({ binding, keys: ["machinePackages"] });
-      if (settings.outcome === "failed") return settings;
-      return {
-        outcome: "ok",
-        value: [{ binding, packages: settings.value.machinePackages }],
-      };
+      const packages = readCheckSetting({ binding, name: "machinePackages", kind: "text-list" });
+      if (packages.outcome === "failed") return packages;
+      return { outcome: "ok", value: [{ binding, packages: packages.value }] };
     }),
   });
 
 export const check: WalkerPiece = {
-  createCheck: ({ bindings, syntaxApi }) => {
+  createPreparedCheck: ({ bindings, syntaxApi }) => {
     const settled = createMachineChecks({ bindings });
     if (settled.outcome === "failed") return settled;
     const checks = settled.value;

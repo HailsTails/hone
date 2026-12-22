@@ -73,7 +73,7 @@ const createScopedRule = (request: {
     anchor: { kind: "keyword", keyword: "any" },
     pieceRoot: "/install/scoped",
     settings: { rule: request.id },
-    checkSettings: {},
+    settingValues: {},
     edition: FIRST_EDITION,
     scope: request.scope,
   }),

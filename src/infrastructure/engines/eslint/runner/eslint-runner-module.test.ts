@@ -250,7 +250,7 @@ describe("createEslintRunnerModule", () => {
             pieceRoot: "/repo/rules/max-params",
             settings: { pluginNamespace: "acme", reuses: request.reuses, rule: "max-params" },
             anchor: { kind: "file" },
-            checkSettings: {},
+            settingValues: {},
             edition: request.edition,
           },
         ],

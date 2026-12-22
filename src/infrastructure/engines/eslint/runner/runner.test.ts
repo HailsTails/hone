@@ -46,7 +46,7 @@ describe("runner", () => {
         checkOptions: { kind: "piece" },
         anchor: { kind: "file" },
         pieceRoot: "/install/checks/eslint/first-symptom/first-check",
-        checkSettings: {},
+        settingValues: {},
         edition: firstEdition.value,
         settings: { pluginNamespace: "xx", pluginModule: "../x.ts", rule: "first-check" },
       },

@@ -45,7 +45,7 @@ const mapLineToHits = (request: {
     }));
 
 export const check: WalkerPiece = {
-  createCheck: ({ bindings }) => {
+  createPreparedCheck: ({ bindings }) => {
     const readers = bindings.map((binding): ClockReader => ({
       check: binding.address,
       reads: mapBindingToClockReads({ binding }),

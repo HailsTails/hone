@@ -307,7 +307,7 @@ const CAST_BINDING = {
   anchor: { kind: "file" },
   pieceRoot: "/install/pieces",
   settings: {},
-  checkSettings: {},
+  settingValues: {},
 } satisfies Omit<LintCheckBinding, "edition">;
 
 const UNSELECTED_SETTINGS = {

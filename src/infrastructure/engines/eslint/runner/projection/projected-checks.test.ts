@@ -76,7 +76,7 @@ const PARAMETER_COUNT_BINDING = {
     rule: "max-params",
   },
   checkOptions: { kind: "parameter-count", maximumSlots: 2, voidReceiver: "count" },
-  checkSettings: {},
+  settingValues: {},
 } satisfies Omit<LintCheckBinding, "edition">;
 
 const SKIPPED_TESTS_BINDING = {
@@ -91,7 +91,7 @@ const SKIPPED_TESTS_BINDING = {
     pluginModule: "cd27/cd27.eslint-plugin.ts",
     rule: "skipped-tests",
   },
-  checkSettings: {},
+  settingValues: {},
 } satisfies Omit<LintCheckBinding, "edition">;
 
 const createTeamSkippedTestsCheck = (request: { readonly team: TeamRuleSet }): Check => ({
@@ -106,7 +106,7 @@ const WALKER_BINDING = {
   anchor: { kind: "file" },
   pieceRoot: "/install/walker/rebinding/test-body",
   settings: { module: "test-body-logic.ts" },
-  checkSettings: {},
+  settingValues: {},
 } satisfies Omit<CheckBinding, "edition">;
 
 const PATH = createPathPort({ flavour: "posix", workingDirectory: () => "/repo" });
@@ -459,7 +459,7 @@ describe("createProjectedNamedChecks", () => {
             rule: "no-skips",
             options: [{ allowed: ["warn"] }],
           },
-          checkSettings: {},
+          settingValues: {},
           edition: firstEdition.value,
         },
       ],
@@ -510,7 +510,7 @@ describe("createProjectedNamedChecks", () => {
             reuses: "eslint",
             rule: "no-param-reassign",
           },
-          checkSettings: {},
+          settingValues: {},
           edition: firstEdition.value,
         },
       ],
@@ -594,7 +594,7 @@ describe("createProjectedNamedChecks", () => {
             rule: "debug-call",
             options: [{ allowed: ["warn"] }],
           },
-          checkSettings: {},
+          settingValues: {},
           edition: firstEdition.value,
         },
       ],

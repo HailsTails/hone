@@ -27,7 +27,7 @@ const CLAUSE = {
   engine: "walker",
   anchor: { kind: "file" },
   pieceRoot: "/probe/mechanisms/audit/PD-1",
-  checkSettings: {},
+  settingValues: {},
   settings: { module: "no-tmp-files.ts" },
 } satisfies Omit<CheckBinding, "edition">;
 
@@ -47,7 +47,7 @@ describe("probe PD-1 no-tmp-files path check", () => {
     const clause: CheckBinding = { ...CLAUSE, edition: firstEdition.value };
     const file = repoPathSchema.parse("src/scratch.tmp.ts");
     assert(loadedParsePort.outcome === "ok");
-    const prepared = check.createCheck({
+    const prepared = check.createPreparedCheck({
       bindings: [clause],
       repository: {
         files: [file],
@@ -81,7 +81,7 @@ describe("probe PD-1 no-tmp-files path check", () => {
     const clause: CheckBinding = { ...CLAUSE, edition: firstEdition.value };
     const file = repoPathSchema.parse("src/kept.ts");
     assert(loadedParsePort.outcome === "ok");
-    const prepared = check.createCheck({
+    const prepared = check.createPreparedCheck({
       bindings: [clause],
       repository: {
         files: [file],

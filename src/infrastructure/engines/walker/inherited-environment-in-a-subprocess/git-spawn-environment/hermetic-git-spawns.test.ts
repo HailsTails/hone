@@ -23,7 +23,7 @@ const CLAUSE = {
   engine: "walker",
   anchor: { kind: "file" },
   pieceRoot: "/install/mechanisms/audit/CD-47",
-  checkSettings: {},
+  settingValues: {},
   settings: { module: "hermetic-git-spawns.ts" },
 } satisfies Omit<CheckBinding, "edition">;
 
@@ -33,7 +33,7 @@ describe("CD-47 existing raw Git spawn guard", () => {
     assert(filePath.outcome === "ok");
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
-    const prepared = check.createCheck({
+    const prepared = check.createPreparedCheck({
       bindings: [{ ...CLAUSE, edition: firstEdition.value }],
       repository: {
         files: [filePath.value],
@@ -82,7 +82,7 @@ describe("CD-47 existing raw Git spawn guard", () => {
     assert(filePath.outcome === "ok");
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
-    const prepared = check.createCheck({
+    const prepared = check.createPreparedCheck({
       bindings: [{ ...CLAUSE, edition: firstEdition.value }],
       repository: {
         files: [filePath.value],
@@ -151,7 +151,7 @@ describe("CD-47 existing raw Git spawn guard", () => {
     assert(filePath.outcome === "ok");
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
-    const prepared = check.createCheck({
+    const prepared = check.createPreparedCheck({
       bindings: [{ ...CLAUSE, edition: firstEdition.value }],
       repository: {
         files: [filePath.value],
@@ -184,7 +184,7 @@ describe("CD-47 existing raw Git spawn guard", () => {
     assert(filePath.outcome === "ok");
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
-    const prepared = check.createCheck({
+    const prepared = check.createPreparedCheck({
       bindings: [{ ...CLAUSE, edition: firstEdition.value }],
       repository: {
         files: [filePath.value],
@@ -228,7 +228,7 @@ describe("CD-47 existing raw Git spawn guard", () => {
     assert(filePath.outcome === "ok");
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
-    const prepared = check.createCheck({
+    const prepared = check.createPreparedCheck({
       bindings: [{ ...CLAUSE, edition: firstEdition.value }],
       repository: {
         files: [filePath.value],
@@ -263,7 +263,7 @@ describe("CD-47 existing raw Git spawn guard", () => {
     assert(filePath.outcome === "ok");
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
-    const prepared = check.createCheck({
+    const prepared = check.createPreparedCheck({
       bindings: [{ ...CLAUSE, edition: firstEdition.value }],
       repository: {
         files: [filePath.value],
@@ -297,7 +297,7 @@ describe("CD-47 existing raw Git spawn guard", () => {
     assert(filePath.outcome === "ok");
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
-    const prepared = check.createCheck({
+    const prepared = check.createPreparedCheck({
       bindings: [{ ...CLAUSE, edition: firstEdition.value }],
       repository: {
         files: [filePath.value],
@@ -367,7 +367,7 @@ describe("CD-47 existing raw Git spawn guard", () => {
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const file = repoPathSchema.parse(fileName);
-    const prepared = check.createCheck({
+    const prepared = check.createPreparedCheck({
       bindings: [{ ...CLAUSE, edition: firstEdition.value }],
       repository: {
         files: [file],
@@ -389,34 +389,69 @@ describe("CD-47 existing raw Git spawn guard", () => {
 });
 
 describe("the repository's declared test files", () => {
-  it.each([
-    { fileName: "src/order.spec.ts", kind: "code-lines" },
-    { fileName: "src/__tests__/order.ts", kind: "code-lines" },
-    { fileName: "src/order.test.ts", kind: "skipped" },
-  ])("prepares $fileName as $kind under spec and __tests__", ({ fileName, kind }) => {
-    const firstEdition = createEdition("1");
-    assert(firstEdition.outcome === "ok");
-    const file = repoPathSchema.parse(fileName);
-    const prepared = check.createCheck({
-      bindings: [{ ...CLAUSE, edition: firstEdition.value }],
-      repository: {
-        files: [file],
-        readPresence: () => "present",
-        disk: EMPTY_DISK,
-        testFiles: {
-          suffixes: ["spec"],
-          folders: ["__tests__"],
-          integrationSuffixes: ["integration"],
+  it.each([{ fileName: "src/order.spec.ts" }, { fileName: "src/__tests__/order.ts" }])(
+    "prepares $fileName as code lines under spec and __tests__",
+    ({ fileName }) => {
+      const firstEdition = createEdition("1");
+      assert(firstEdition.outcome === "ok");
+      const file = repoPathSchema.parse(fileName);
+      const prepared = check.createPreparedCheck({
+        bindings: [{ ...CLAUSE, edition: firstEdition.value }],
+        repository: {
+          files: [file],
+          readPresence: () => "present",
+          disk: EMPTY_DISK,
+          testFiles: {
+            suffixes: ["spec"],
+            folders: ["__tests__"],
+            integrationSuffixes: ["integration"],
+          },
+          readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
         },
-        readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
-      },
-      syntaxApi: SYNTAX_API,
-    });
-    assert(prepared.outcome === "ok");
-    const readText = vi.fn<WalkerFile["readText"]>();
+        syntaxApi: SYNTAX_API,
+      });
+      assert(prepared.outcome === "ok");
+      const readText = vi.fn<WalkerFile["readText"]>();
 
-    const selected = prepared.value.createFileCheck({ file, readText });
+      const selected = prepared.value.createFileCheck({ file, readText });
+      assert(selected.outcome === "ok");
+      assert(selected.value.kind === "code-lines");
+      const { mapCodeLinesToHits } = selected.value;
 
-    expect(selected).toMatchObject({ outcome: "ok", value: { kind } });
-  });
+      expect(selected).toEqual({
+        outcome: "ok",
+        value: { kind: "code-lines", mapCodeLinesToHits },
+      });
+    },
+  );
+
+  it.each([{ fileName: "src/order.test.ts" }])(
+    "skips $fileName under spec and __tests__",
+    ({ fileName }) => {
+      const firstEdition = createEdition("1");
+      assert(firstEdition.outcome === "ok");
+      const file = repoPathSchema.parse(fileName);
+      const prepared = check.createPreparedCheck({
+        bindings: [{ ...CLAUSE, edition: firstEdition.value }],
+        repository: {
+          files: [file],
+          readPresence: () => "present",
+          disk: EMPTY_DISK,
+          testFiles: {
+            suffixes: ["spec"],
+            folders: ["__tests__"],
+            integrationSuffixes: ["integration"],
+          },
+          readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
+        },
+        syntaxApi: SYNTAX_API,
+      });
+      assert(prepared.outcome === "ok");
+      const readText = vi.fn<WalkerFile["readText"]>();
+
+      const selected = prepared.value.createFileCheck({ file, readText });
+
+      expect(selected).toEqual({ outcome: "ok", value: { kind: "skipped" } });
+    },
+  );
 });

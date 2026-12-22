@@ -33,7 +33,7 @@ const BINDING = {
   engine: "walker",
   anchor: { kind: "file" },
   pieceRoot: "/install/mechanisms/audit/CD-26",
-  checkSettings: {},
+  settingValues: {},
   settings: { module: "module-mocking.ts" },
 } satisfies Omit<CheckBinding, "edition">;
 
@@ -59,7 +59,7 @@ describe("Existing literal module-mock observations", () => {
     assert(firstEdition.outcome === "ok");
     const file = repoPathSchema.parse(fileName);
     assert(parsed.outcome === "ok");
-    const prepared = check.createCheck({
+    const prepared = check.createPreparedCheck({
       bindings: [{ ...BINDING, edition: firstEdition.value }],
       repository: {
         files: [file],
@@ -92,7 +92,7 @@ describe("Existing literal module-mock observations", () => {
   it("skips a file without a read when it has no bindings", () => {
     const file = repoPathSchema.parse(FILE);
     assert(parsed.outcome === "ok");
-    const prepared = check.createCheck({
+    const prepared = check.createPreparedCheck({
       bindings: [],
       repository: {
         files: [file],
@@ -125,7 +125,7 @@ describe("Existing literal module-mock observations", () => {
       "vi.mock('module');\nvi.mock();\nconst marker = 'abcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyz';\n";
     assert(parsed.outcome === "ok");
     const syntaxApi = parsed.value.syntaxApi;
-    const prepared = check.createCheck({
+    const prepared = check.createPreparedCheck({
       bindings: [{ ...BINDING, edition: firstEdition.value }],
       repository: {
         files: [filePath.value],
@@ -190,7 +190,7 @@ describe("Existing literal module-mock observations", () => {
     assert(parsed.outcome === "ok");
     const syntaxApi = parsed.value.syntaxApi;
     const bindings = [{ ...BINDING, edition: firstEdition.value }];
-    const prepared = check.createCheck({ bindings, repository, syntaxApi });
+    const prepared = check.createPreparedCheck({ bindings, repository, syntaxApi });
     assert(prepared.outcome === "ok");
 
     const finished = prepared.value.readHits();
@@ -213,7 +213,7 @@ describe("Existing literal module-mock observations", () => {
     const source = "const vi = local;\nvi.mock('module');\n";
     assert(parsed.outcome === "ok");
     const syntaxApi = parsed.value.syntaxApi;
-    const prepared = check.createCheck({
+    const prepared = check.createPreparedCheck({
       bindings: [{ ...BINDING, edition: firstEdition.value }],
       repository,
       syntaxApi,
@@ -260,7 +260,7 @@ describe("Existing literal module-mock observations", () => {
       "jest.mock('module');\nvitest.mock('module');\nvi['mock']('module');\nvi.doMock('module');\nvi.fn(() => 1);\nmock.mockImplementation(() => 1);\nvi.mock;\n";
     assert(parsed.outcome === "ok");
     const syntaxApi = parsed.value.syntaxApi;
-    const prepared = check.createCheck({
+    const prepared = check.createPreparedCheck({
       bindings: [{ ...BINDING, edition: firstEdition.value }],
       repository,
       syntaxApi,
@@ -317,7 +317,7 @@ describe("Global patches in edition 2", () => {
     };
     const syntaxApi = parsed.value.syntaxApi;
     const bindings = [{ ...BINDING, edition: rowEdition.value }];
-    const prepared = check.createCheck({ bindings, repository, syntaxApi });
+    const prepared = check.createPreparedCheck({ bindings, repository, syntaxApi });
     assert(prepared.outcome === "ok");
     const readText = vi
       .fn<WalkerFile["readText"]>()
@@ -359,7 +359,7 @@ describe("Global patches in edition 2", () => {
     };
     const syntaxApi = parsed.value.syntaxApi;
     const bindings = [{ ...BINDING, edition: secondEdition.value }];
-    const prepared = check.createCheck({ bindings, repository, syntaxApi });
+    const prepared = check.createPreparedCheck({ bindings, repository, syntaxApi });
     assert(prepared.outcome === "ok");
     const readText = vi
       .fn<WalkerFile["readText"]>()
@@ -418,7 +418,7 @@ describe("Global patches in edition 2", () => {
     };
     const syntaxApi = parsed.value.syntaxApi;
     const bindings = [{ ...BINDING, edition: rowEdition.value }];
-    const prepared = check.createCheck({ bindings, repository, syntaxApi });
+    const prepared = check.createPreparedCheck({ bindings, repository, syntaxApi });
     assert(prepared.outcome === "ok");
     const readText = vi
       .fn<WalkerFile["readText"]>()
@@ -508,7 +508,7 @@ jest.mock('./store');
 jest.doMock('./store');
 jest.unstable_mockModule('./store', () => ({}));
 jest.spyOn(globalThis, 'fetch').mockImplementation(() => response);`;
-    const prepared = check.createCheck({
+    const prepared = check.createPreparedCheck({
       bindings: [{ ...BINDING, edition: selectedEdition.value }],
       repository: {
         files: [file.value],
@@ -561,7 +561,7 @@ it("reports a Jest module mock only for the edition 3 binding in a mixed selecti
   const file = repoPathSchema.parse(FILE);
   const { syntaxApi } = parsed.value;
   const source = "jest.mock('./store');";
-  const prepared = check.createCheck({
+  const prepared = check.createPreparedCheck({
     bindings: [
       {
         ...BINDING,

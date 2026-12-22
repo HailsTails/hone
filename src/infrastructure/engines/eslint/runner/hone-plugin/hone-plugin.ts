@@ -67,7 +67,10 @@ const pieceSourceOf = async (
       case "file-malformed":
         return {
           outcome: "failed",
-          error: { kind: "piece-source-invalid", pieceFile, detail: error.detail.text },
+          error:
+            error.detail.kind === "setting-declaration-refused"
+              ? { kind: "piece-settings-refused", pieceFile, refusal: error.detail.refusal }
+              : { kind: "piece-source-invalid", pieceFile, detail: error.detail.text },
         };
       case "file-unreadable":
         return {
@@ -132,6 +135,8 @@ export const honePluginFailureText = (request: { readonly failure: HonePluginFai
       return `the piece ${failure.pieceFile} cannot be read: ${failure.detail}`;
     case "piece-source-invalid":
       return `the piece ${failure.pieceFile} is not an ESLint piece: ${failure.detail}`;
+    case "piece-settings-refused":
+      return `the piece ${failure.pieceFile} declares its check settings in a form Hone refuses: ${failure.refusal.kind}`;
     case "plugin-unloadable":
       return `the plugin module ${failure.path} cannot be loaded: ${failure.detail}`;
     case "plugin-invalid":

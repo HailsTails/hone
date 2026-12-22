@@ -66,7 +66,7 @@ const mapNodeToHits = (
   });
 
 export const check: WalkerPiece = {
-  createCheck: ({
+  createPreparedCheck: ({
     bindings,
     repository,
     syntaxApi,

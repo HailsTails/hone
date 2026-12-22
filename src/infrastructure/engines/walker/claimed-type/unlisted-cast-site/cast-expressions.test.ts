@@ -28,7 +28,7 @@ const CLAUSE = {
   engine: "walker",
   anchor: { kind: "file" },
   pieceRoot: "/install/mechanisms/audit/CD-2",
-  checkSettings: {},
+  settingValues: {},
   settings: { module: "cast-expressions.ts" },
 } satisfies Omit<CheckBinding, "edition">;
 
@@ -53,7 +53,7 @@ const prepareCheck = (request: {
   readonly file: RepoPath;
   readonly bindings: readonly CheckBinding[];
 }) =>
-  check.createCheck({
+  check.createPreparedCheck({
     bindings: request.bindings,
     repository: createRepository(request.file),
     syntaxApi: SYNTAX_API,
@@ -82,20 +82,14 @@ describe("CD-2 existing cast capability", () => {
     {
       name: "all-depth excluded directory",
       fileName: "src/node_modules/example.ts",
-      kind: "skipped",
     },
-    { name: "root-only excluded directory", fileName: "vendor/example.ts", kind: "skipped" },
-    { name: "nested root-only directory", fileName: "src/vendor/example.ts", kind: "syntax" },
-    { name: "TSX source", fileName: "src/example.tsx", kind: "syntax" },
-    { name: "test source", fileName: "src/example.test.ts", kind: "syntax" },
-    { name: "test helper source", fileName: "tests/test-support.ts", kind: "syntax" },
-    { name: "proof script source", fileName: "scripts/install-proof-plan.ts", kind: "syntax" },
-    { name: "non-TypeScript union candidate", fileName: "src/example.test.js", kind: "skipped" },
-  ])("preserves source-family eligibility for $name", ({ fileName, kind }) => {
+    { name: "root-only excluded directory", fileName: "vendor/example.ts" },
+    { name: "non-TypeScript union candidate", fileName: "src/example.test.js" },
+  ])("skips $name", ({ fileName }) => {
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const file = repoPathSchema.parse(fileName);
-    const prepared = check.createCheck({
+    const prepared = check.createPreparedCheck({
       bindings: [{ ...CLAUSE, edition: firstEdition.value }],
       repository: {
         files: [file],
@@ -118,7 +112,47 @@ describe("CD-2 existing cast capability", () => {
 
     const selected = prepared.value.createFileCheck({ file, readText });
 
-    expect(selected).toMatchObject({ outcome: "ok", value: { kind } });
+    expect(selected).toEqual({ outcome: "ok", value: { kind: "skipped" } });
+    expect(readText).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    { name: "nested root-only directory", fileName: "src/vendor/example.ts" },
+    { name: "TSX source", fileName: "src/example.tsx" },
+    { name: "test source", fileName: "src/example.test.ts" },
+    { name: "test helper source", fileName: "tests/test-support.ts" },
+    { name: "proof script source", fileName: "scripts/install-proof-plan.ts" },
+  ])("preserves source-family eligibility for $name", ({ fileName }) => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    const file = repoPathSchema.parse(fileName);
+    const prepared = check.createPreparedCheck({
+      bindings: [{ ...CLAUSE, edition: firstEdition.value }],
+      repository: {
+        files: [file],
+        readPresence: vi.fn().mockReturnValue("present"),
+        disk: EMPTY_DISK,
+        testFiles: {
+          suffixes: ["test", "spec"],
+          folders: [],
+          integrationSuffixes: ["integration"],
+        },
+        readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
+      },
+      syntaxApi: SYNTAX_API,
+    });
+    assert(prepared.outcome === "ok");
+    const readText = vi.fn().mockReturnValue({
+      outcome: "failed",
+      error: { kind: "file-unreadable", file, detail: "unexpected read" },
+    });
+
+    const selected = prepared.value.createFileCheck({ file, readText });
+    assert(selected.outcome === "ok");
+    assert(selected.value.kind === "syntax");
+    const { createObservers } = selected.value;
+
+    expect(selected).toEqual({ outcome: "ok", value: { kind: "syntax", createObservers } });
     expect(readText).not.toHaveBeenCalled();
   });
 

@@ -42,7 +42,7 @@ const CLAUSE = {
   engine: "walker",
   anchor: { kind: "file" },
   pieceRoot: "/install/mechanisms/audit/CD-2",
-  checkSettings: {},
+  settingValues: {},
   settings: SETTINGS,
 } satisfies Omit<CheckBinding, "edition">;
 

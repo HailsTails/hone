@@ -29,7 +29,7 @@ const NAMING_BINDING = {
   anchor: { kind: "file" },
   pieceRoot: "/install/name-off-its-casing/naming-convention",
   settings: { module: "naming-convention.ts" },
-  checkSettings: {},
+  settingValues: {},
 } satisfies Omit<CheckBinding, "edition">;
 
 describe("mapRunToGeneratedScope", () => {

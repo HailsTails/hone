@@ -7,6 +7,7 @@ import type { Result } from "../../../domain/result.ts";
 import { TOOL_RULE_SET } from "../../../domain/rule-set/clause-address.ts";
 import type { EngineId } from "../../../domain/rule-set/identifier-types.ts";
 import type { DisciplineFile } from "../../../domain/rule-set/rule-set-types.ts";
+import { mapCheckSettingDeclarationsToAuthored } from "../../../domain/settings/clause-settings/check-setting-declarations.ts";
 import { everyOk } from "../../../domain/settings/every-ok.ts";
 import {
   firstInstalledPieceFor,
@@ -60,7 +61,7 @@ const readInstalledPieceFile = (
           clause: id,
           pieceRoot,
           settings: legacySettings,
-          clauseSettings: declarations,
+          clauseSettings: mapCheckSettingDeclarationsToAuthored({ declarations }),
           editions,
         },
       };

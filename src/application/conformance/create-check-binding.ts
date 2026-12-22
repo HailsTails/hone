@@ -3,7 +3,7 @@ import type { RuleSetIdentity } from "../../domain/rule-set/clause-address-types
 import type { Edition } from "../../domain/rule-set/edition-types.ts";
 import type { EngineId } from "../../domain/rule-set/identifier-types.ts";
 import { bindCheck, type CheckBinding } from "../../domain/runner/check-binding.ts";
-import { defaultClauseSettings } from "../../domain/settings/clause-settings/default-clause-settings.ts";
+import { createDefaultCheckSettings } from "../../domain/settings/clause-settings/check-setting-declarations.ts";
 import type { CheckPiece } from "../ports/settings-sources.ts";
 
 export const createCheckBinding = (request: {
@@ -25,7 +25,7 @@ export const createCheckBinding = (request: {
     conventions: piece.conventions,
     scope: piece.scope,
     findingSpecificsFrom: piece.findingSpecificsFrom,
-    checkSettings: defaultClauseSettings({ declarations: piece.declarations }),
+    settingValues: createDefaultCheckSettings({ declarations: piece.declarations }),
     edition: request.edition,
   });
 };

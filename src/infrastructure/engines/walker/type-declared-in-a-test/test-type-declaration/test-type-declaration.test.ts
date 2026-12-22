@@ -19,23 +19,6 @@ const MTS_TEST_FILE = repoPathSchema.parse("src/orders.test.mts");
 const SOURCE_FILE = repoPathSchema.parse("src/orders.ts");
 const ADDRESS = "type-declared-in-a-test#test-type-declaration";
 const APPLICABLE = { applicable: [ADDRESS], inapplicable: [] };
-const BINDING: CheckBinding = {
-  address: ADDRESS,
-  ruleSet: "hone",
-  engine: "walker",
-  anchor: { kind: "file" },
-  pieceRoot: "/install/walker/type-declared-in-a-test/test-type-declaration",
-  checkSettings: {},
-  edition: FIRST_EDITION,
-  settings: { module: "test-type-declaration.ts" },
-};
-
-const loadedParse = await loadParsePort({
-  peers: defaultTypeScriptPeers({
-    installRoot: `${import.meta.dirname}/../../../../../..`,
-    installForm: "source",
-  }),
-});
 
 describe("test-type declarations", () => {
   it.each([
@@ -425,10 +408,27 @@ describe("test-type declarations", () => {
         'import type { Order, Amount } from "./orders.ts";\ntype Row = { readonly pair: readonly [Order] };\nit.each<Row>([])("checks $order", () => {});',
       hits: [{ file: TEST_FILE, check: ADDRESS, anchor: { line: 2, column: 0 }, snippet: "Row" }],
     },
-  ])("$name", ({ file, coverage, source, hits }) => {
+  ])("$name", async ({ file, coverage, source, hits }) => {
+    const binding: CheckBinding = {
+      address: ADDRESS,
+      ruleSet: "hone",
+      engine: "walker",
+      anchor: { kind: "file" },
+      pieceRoot: "/install/walker/type-declared-in-a-test/test-type-declaration",
+      settingValues: {},
+      edition: FIRST_EDITION,
+      settings: { module: "test-type-declaration.ts" },
+    };
+    const loadedParse = await loadParsePort({
+      peers: defaultTypeScriptPeers({
+        installRoot: `${import.meta.dirname}/../../../../../..`,
+        installForm: "source",
+      }),
+    });
     assert(loadedParse.outcome === "ok");
-    const prepared = check.createCheck({
-      bindings: [BINDING],
+
+    const prepared = check.createPreparedCheck({
+      bindings: [binding],
       repository: {
         files: [file],
         readPresence: () => "present",
@@ -441,7 +441,7 @@ describe("test-type declarations", () => {
     assert(prepared.outcome === "ok");
     const observed = observeWalkerFile({
       file: { file, readText: () => ({ outcome: "ok", value: source }) },
-      pieces: [{ modulePath: BINDING.pieceRoot, bindings: [BINDING], check: prepared.value }],
+      pieces: [{ modulePath: binding.pieceRoot, bindings: [binding], check: prepared.value }],
       parse: loadedParse.value,
       escapes: [],
     });

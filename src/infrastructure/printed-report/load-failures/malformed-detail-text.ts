@@ -3,6 +3,10 @@ import type { FieldRefusal } from "../../../domain/report/field-refused.ts";
 import type { MalformedDetail } from "../../../domain/report/malformed-detail.ts";
 import { CLAUSE_ADDRESS_FORM, clauseAddressText } from "../../../domain/rule-set/clause-address.ts";
 import type { VersionOneNamesFault } from "../../../domain/rule-set/version-one-names-fault.ts";
+import type {
+  CheckSettingDeclarationRefusal,
+  CheckSettingValueRefusal,
+} from "../../../domain/settings/clause-settings/check-setting-refusal.ts";
 import { type FailureFieldsTable, mapFailureToFields } from "./failure-fields-table.ts";
 
 const FIELD_REFUSAL_FIELDS: FailureFieldsTable<FieldRefusal, unknown> = {
@@ -54,6 +58,37 @@ const NAMES_FAULT_FIELDS: FailureFieldsTable<VersionOneNamesFault, unknown> = {
   ],
 };
 
+const SETTING_VALUE_FIELDS: FailureFieldsTable<CheckSettingValueRefusal, unknown> = {
+  "not-a-text-list": ({ failure }) => [failure.setting, "must be a list of non-empty text"],
+  "not-a-pattern": ({ failure }) => [
+    failure.setting,
+    "entry",
+    JSON.stringify(failure.entry),
+    "is not a regular expression:",
+    failure.engine.text,
+  ],
+};
+
+const SETTING_DECLARATION_FIELDS: FailureFieldsTable<CheckSettingDeclarationRefusal, unknown> = {
+  "kind-disagrees": ({ failure }) => [
+    failure.setting,
+    "is declared",
+    `${failure.declared},`,
+    "but its implementation declares it",
+    failure.implementation,
+  ],
+  "choices-on-a-list": ({ failure }) => [
+    failure.setting,
+    "is a",
+    failure.settingKind,
+    "setting, which takes no choices",
+  ],
+  "default-refused": ({ failure }) => [
+    "the default of",
+    ...mapFailureToFields({ table: SETTING_VALUE_FIELDS, wording: { failure: failure.refusal } }),
+  ],
+};
+
 const mapNamesFaultToLine = (request: { readonly failure: VersionOneNamesFault }): string =>
   ["✖", ...mapFailureToFields({ table: NAMES_FAULT_FIELDS, wording: request })].join(" ");
 
@@ -62,6 +97,22 @@ export const mapMalformedDetailToText = (request: { readonly detail: MalformedDe
   switch (detail.kind) {
     case "unconverted":
       return detail.text;
+    case "check-setting-refused":
+      return [
+        `checkSettings for ${detail.check}:`,
+        ...mapFailureToFields({
+          table: SETTING_VALUE_FIELDS,
+          wording: { failure: detail.refusal },
+        }),
+      ].join(" ");
+    case "setting-declaration-refused":
+      return [
+        `${detail.check}:`,
+        ...mapFailureToFields({
+          table: SETTING_DECLARATION_FIELDS,
+          wording: { failure: detail.refusal },
+        }),
+      ].join(" ");
     case "version-one-names":
       return detail.faults.map((failure) => mapNamesFaultToLine({ failure })).join("\n");
   }

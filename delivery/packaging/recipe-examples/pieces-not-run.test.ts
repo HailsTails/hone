@@ -12,7 +12,7 @@ const LET_BINDING = {
   settings: {},
   pieceRoot: "/repo/rebinding/test-body",
   anchor: { kind: "file" },
-  checkSettings: {},
+  settingValues: {},
 } satisfies Omit<CheckBinding, "edition">;
 
 const ANY_BINDING = {

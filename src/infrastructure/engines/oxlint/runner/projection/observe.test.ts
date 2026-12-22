@@ -28,7 +28,7 @@ const PARAMETER_COUNT_CHECK = {
   anchor: { kind: "keyword", keyword: "function" },
   pieceRoot: "/installed/parameter-count",
   settings: { rule: "eslint/max-params" },
-  checkSettings: {},
+  settingValues: {},
 } satisfies Omit<Parameters<typeof bindCheck>[0], "edition">;
 
 const PROJECTION_READ: FileReadResult = { outcome: "ok", value: "{}\n" };

@@ -25,7 +25,7 @@ const ESLINT_BINDING = {
   anchor: { kind: "file" },
   pieceRoot: "/install/eslint/loop-keyword/loops",
   settings: {},
-  checkSettings: {},
+  settingValues: {},
   checkOptions: { kind: "piece" },
 } satisfies Omit<LintCheckBinding, "edition">;
 
@@ -36,7 +36,7 @@ const WALKER_BINDING = {
   anchor: { kind: "file" },
   pieceRoot: "/install/held-value/named-check",
   settings: { module: "named-check.ts" },
-  checkSettings: {},
+  settingValues: {},
 } satisfies Omit<CheckBinding, "edition">;
 
 const MEASURED_PATHS = [

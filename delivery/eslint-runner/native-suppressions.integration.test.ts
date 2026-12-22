@@ -179,7 +179,7 @@ const createBindings = (edition: Edition): NamedEslintRunRequest["bindings"] => 
       pluginModule: "class-authoring.ts",
       rule: "no-class-authoring",
     },
-    checkSettings: {},
+    settingValues: {},
     edition,
   },
 ];

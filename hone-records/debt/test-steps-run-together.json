@@ -33,51 +33,6 @@
     },
     {
       "answers": "test-steps-run-together#test-body",
-      "file": "src/infrastructure/engines/walker/ambient-randomness/random-call/ambient-randomness.test.ts",
-      "findings": 22
-    },
-    {
-      "answers": "test-steps-run-together#test-body",
-      "file": "src/infrastructure/engines/walker/boolean-in-a-signature/boolean-annotation/boolean-signatures.test.ts",
-      "findings": 1
-    },
-    {
-      "answers": "test-steps-run-together#test-body",
-      "file": "src/infrastructure/engines/walker/built-unit-called-in-place/call-of-a-call/call-of-a-call.test.ts",
-      "findings": 5
-    },
-    {
-      "answers": "test-steps-run-together#test-body",
-      "file": "src/infrastructure/engines/walker/claimed-type/cast-to-any/any-cast.test.ts",
-      "findings": 1
-    },
-    {
-      "answers": "test-steps-run-together#test-body",
-      "file": "src/infrastructure/engines/walker/drawer-path/drawer-names/categorical-paths.test.ts",
-      "findings": 1
-    },
-    {
-      "answers": "test-steps-run-together#test-body",
-      "file": "src/infrastructure/engines/walker/failure-shaped-as-success/empty-catch/empty-catch.test.ts",
-      "findings": 4
-    },
-    {
-      "answers": "test-steps-run-together#test-body",
-      "file": "src/infrastructure/engines/walker/outside-import-past-a-boundary/import-or-require/import-boundaries.test.ts",
-      "findings": 1
-    },
-    {
-      "answers": "test-steps-run-together#test-body",
-      "file": "src/infrastructure/engines/walker/process-global-used-in-place/debugger-statement/debugger-statement.test.ts",
-      "findings": 5
-    },
-    {
-      "answers": "test-steps-run-together#test-body",
-      "file": "src/infrastructure/engines/walker/process-global-used-in-place/direct-global-use/process-global-used-in-place.test.ts",
-      "findings": 26
-    },
-    {
-      "answers": "test-steps-run-together#test-body",
       "file": "src/infrastructure/engines/walker/runner/pieces/source-bindings.test.ts",
       "findings": 12
     },
@@ -95,16 +50,6 @@
       "answers": "test-steps-run-together#test-body",
       "file": "src/infrastructure/engines/walker/runner/pieces/vitest-import.test.ts",
       "findings": 2
-    },
-    {
-      "answers": "test-steps-run-together#test-body",
-      "file": "src/infrastructure/engines/walker/type-declared-in-a-test/test-type-declaration/test-type-declaration.test.ts",
-      "findings": 1
-    },
-    {
-      "answers": "test-steps-run-together#test-body",
-      "file": "src/infrastructure/engines/walker/write-into-a-parameter/parameter-mutation/parameter-mutation.test.ts",
-      "findings": 1
     },
     {
       "answers": "test-steps-run-together#test-body",

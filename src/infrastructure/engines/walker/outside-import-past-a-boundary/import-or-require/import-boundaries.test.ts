@@ -6,10 +6,8 @@ import { CHANGED_FILES_WITHOUT_BASE } from "../../../../../domain/repository/cha
 import type { RepoPath } from "../../../../../domain/repository/repo-path-types.ts";
 import { createRepoPath } from "../../../../../domain/repository/repo-path.ts";
 import { createEdition } from "../../../../../domain/rule-set/create-edition.ts";
-import type {
-  CheckSettingValues,
-  CheckBinding,
-} from "../../../../../domain/runner/check-binding.ts";
+import type { CheckBinding } from "../../../../../domain/runner/check-binding.ts";
+import type { CheckSettingValues } from "../../../../../domain/settings/clause-settings/check-setting-values.ts";
 import { repoPathSchema } from "../../../../hone-records-folder/repo-path.ts";
 import { textsDisk } from "../../runner/pieces/walker-disk.ts";
 import type { WalkerFile } from "../../runner/pieces/walker-piece.ts";
@@ -29,7 +27,6 @@ const FROM = "fr" + "om";
 const IMPORT = "im" + "port";
 const REQUIRE = "req" + "uire";
 const LINE_COMMENT = "/" + "/";
-const TEMPLATE_SUBSTITUTION = "$" + "{name}";
 const CONFIGURED_PACKAGES: readonly string[] = [
   "eslint",
   "winston",
@@ -50,15 +47,16 @@ const CLAUSE_WITH_NO_SETTINGS = {
   engine: "walker",
   anchor: { kind: "file" },
   pieceRoot: "/install/mechanisms/audit/CD-19",
-  checkSettings: {},
+  settingValues: {},
   settings: { module: "import-boundaries.ts" },
 } satisfies Omit<CheckBinding, "edition">;
-const clauseWith = (request: { readonly checkSettings: CheckSettingValues }) => ({
+const clauseWith = (request: { readonly settingValues: CheckSettingValues }) => ({
   ...CLAUSE_WITH_NO_SETTINGS,
-  checkSettings: request.checkSettings,
+  settingValues: request.settingValues,
 });
-const CLAUSE = clauseWith({ checkSettings: { confinedOutsideDependencies: CONFIGURED_PACKAGES } });
-const NEUTRAL_CLAUSE = clauseWith({ checkSettings: { confinedOutsideDependencies: [] } });
+const CLAUSE = clauseWith({
+  settingValues: { confinedOutsideDependencies: { kind: "text-list", value: CONFIGURED_PACKAGES } },
+});
 
 const bannedHit = (request: { readonly line: number; readonly specifier: string }) => ({
   check: ADDRESS,
@@ -85,7 +83,7 @@ const prepareCheck = ({
   readonly file: RepoPath;
   readonly clause: CheckBinding;
 }) =>
-  check.createCheck({
+  check.createPreparedCheck({
     bindings: [clause],
     repository: {
       files: [file],
@@ -305,6 +303,7 @@ describe("CD-19 existing third-party and redirected stdlib import observations",
     readNode({ node: exported });
 
     const finishedObservations = observers.readHits();
+    const finished = prepared.value.readHits();
 
     expect(finishedObservations).toEqual([
       bannedHit({ line: 2, specifier: "winston" }),
@@ -313,9 +312,6 @@ describe("CD-19 existing third-party and redirected stdlib import observations",
     ]);
     expect(createAnchor.mock.calls).toEqual([[{ position: 15 }], [{ position: 72 }]]);
     expect(readText).not.toHaveBeenCalled();
-
-    const finished = prepared.value.readHits();
-
     expect(finished).toEqual({ outcome: "ok", value: [] });
   });
 
@@ -375,7 +371,7 @@ describe("CD-19 existing third-party and redirected stdlib import observations",
     assert(filePath.outcome === "ok");
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
-    const source = `const ${REQUIRE} = loader;\n${REQUIRE}("node:fs", "ignored");\nloader.${REQUIRE}("node:path");\n${REQUIRE}(name);\n${REQUIRE}("fs");\n${IMPORT}(\`node:${TEMPLATE_SUBSTITUTION}\`);\n`;
+    const source = `const ${REQUIRE} = loader;\n${REQUIRE}("node:fs", "ignored");\nloader.${REQUIRE}("node:path");\n${REQUIRE}(name);\n${REQUIRE}("fs");\n${IMPORT}(\`node:\${name}\`);\n`;
     const prepared = prepareCheck({
       file: filePath.value,
       clause: { ...CLAUSE, edition: firstEdition.value },
@@ -434,7 +430,8 @@ describe("CD-19 existing third-party and redirected stdlib import observations",
 
     const selected = prepared.value.createFileCheck({ file, readText });
 
-    expect(selected).toMatchObject({ outcome: "ok", value: { kind } });
+    assert(selected.outcome === "ok");
+    expect(selected.value.kind).toBe(kind);
     expect(readText).not.toHaveBeenCalled();
   });
 });
@@ -448,7 +445,12 @@ describe("CD-19 confined packages come from the clause settings", () => {
     const source = `${IMPORT} a ${FROM} "eslint";\n${IMPORT} b ${FROM} "winston";\n${IMPORT} fs ${FROM} "node:fs";\n`;
     const prepared = prepareCheck({
       file: filePath.value,
-      clause: { ...NEUTRAL_CLAUSE, edition: firstEdition.value },
+      clause: {
+        ...clauseWith({
+          settingValues: { confinedOutsideDependencies: { kind: "text-list", value: [] } },
+        }),
+        edition: firstEdition.value,
+      },
     });
     assert(prepared.outcome === "ok");
     const readText = createUnreadableText(filePath.value);
@@ -481,7 +483,11 @@ describe("CD-19 confined packages come from the clause settings", () => {
     const prepared = prepareCheck({
       file: filePath.value,
       clause: {
-        ...clauseWith({ checkSettings: { confinedOutsideDependencies: ["@acme/payments"] } }),
+        ...clauseWith({
+          settingValues: {
+            confinedOutsideDependencies: { kind: "text-list", value: ["@acme/payments"] },
+          },
+        }),
         edition: firstEdition.value,
       },
     });
@@ -511,7 +517,9 @@ describe("CD-19 names, as data on each hit, the import that raised it", () => {
       file: filePath.value,
       clause: {
         ...clauseWith({
-          checkSettings: { confinedOutsideDependencies: ["lodash", "@scope/pkg"] },
+          settingValues: {
+            confinedOutsideDependencies: { kind: "text-list", value: ["lodash", "@scope/pkg"] },
+          },
         }),
         edition: firstEdition.value,
       },
@@ -558,7 +566,11 @@ describe("CD-19 package matching", () => {
     const prepared = prepareCheck({
       file: filePath.value,
       clause: {
-        ...clauseWith({ checkSettings: { confinedOutsideDependencies: [packageName] } }),
+        ...clauseWith({
+          settingValues: {
+            confinedOutsideDependencies: { kind: "text-list", value: [packageName] },
+          },
+        }),
         edition: firstEdition.value,
       },
     });
@@ -608,7 +620,11 @@ describe("CD-19 package matching", () => {
     const prepared = prepareCheck({
       file: filePath.value,
       clause: {
-        ...clauseWith({ checkSettings: { confinedOutsideDependencies: [packageName] } }),
+        ...clauseWith({
+          settingValues: {
+            confinedOutsideDependencies: { kind: "text-list", value: [packageName] },
+          },
+        }),
         edition: firstEdition.value,
       },
     });
@@ -637,7 +653,9 @@ describe("CD-19 confined package settings", () => {
     const prepared = prepareCheck({
       file: filePath.value,
       clause: {
-        ...clauseWith({ checkSettings: { confinedOutsideDependencies: ["lib(x)+"] } }),
+        ...clauseWith({
+          settingValues: { confinedOutsideDependencies: { kind: "text-list", value: ["lib(x)+"] } },
+        }),
         edition: firstEdition.value,
       },
     });
@@ -658,17 +676,9 @@ describe("CD-19 confined package settings", () => {
   it.each([
     { name: "no confined list", clause: CLAUSE_WITH_NO_SETTINGS },
     {
-      name: "a package list that is not an array",
-      clause: clauseWith({ checkSettings: { confinedOutsideDependencies: "eslint" } }),
-    },
-    {
-      name: "an empty package name",
-      clause: clauseWith({ checkSettings: { confinedOutsideDependencies: [""] } }),
-    },
-    {
-      name: "an unknown setting",
+      name: "a package list of another kind",
       clause: clauseWith({
-        checkSettings: { confinedOutsideDependencies: [], confinedSpecifiers: ["eslint"] },
+        settingValues: { confinedOutsideDependencies: { kind: "pattern-list", value: [] } },
       }),
     },
   ])("refuses to prepare with $name, naming the clause", ({ clause }) => {
@@ -677,7 +687,7 @@ describe("CD-19 confined package settings", () => {
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
 
-    const prepared = check.createCheck({
+    const prepared = check.createPreparedCheck({
       bindings: [{ ...clause, edition: firstEdition.value }],
       repository: {
         files: [file.value],
@@ -696,11 +706,11 @@ describe("CD-19 confined package settings", () => {
     expect(prepared).toEqual({
       outcome: "failed",
       error: {
-        kind: "piece-invalid",
+        kind: "setting-undeclared",
         pieceRoot: "/install/mechanisms/audit/CD-19",
-        detail: expect.stringContaining(
-          "the checkSettings of outside-import-past-a-boundary#import-or-require are malformed",
-        ),
+        check: "outside-import-past-a-boundary#import-or-require",
+        settingKind: "text-list",
+        setting: "confinedOutsideDependencies",
       },
     });
   });
@@ -779,7 +789,9 @@ describe("edition 2 reads the written import, not the line", () => {
     const prepared = prepareCheck({
       file: filePath.value,
       clause: {
-        ...clauseWith({ checkSettings: { confinedOutsideDependencies: ["hono"] } }),
+        ...clauseWith({
+          settingValues: { confinedOutsideDependencies: { kind: "text-list", value: ["hono"] } },
+        }),
         edition: secondEdition.value,
       },
     });
@@ -828,7 +840,9 @@ describe("edition 2 reads the written import, not the line", () => {
     const prepared = prepareCheck({
       file: filePath.value,
       clause: {
-        ...clauseWith({ checkSettings: { confinedOutsideDependencies: ["hono"] } }),
+        ...clauseWith({
+          settingValues: { confinedOutsideDependencies: { kind: "text-list", value: ["hono"] } },
+        }),
         edition: secondEdition.value,
       },
     });

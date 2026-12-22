@@ -9,6 +9,7 @@
   },
   "checkSettings": {
     "machinePackages": {
+      "kind": "text-list",
       "default": []
     }
   }

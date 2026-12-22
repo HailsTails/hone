@@ -1001,7 +1001,7 @@ export const testBodyFormOf = (request: BodyRequest): TestBodyForm | undefined =
 };
 
 export const check: WalkerPiece = {
-  createCheck: ({ bindings, repository, syntaxApi }) => {
+  createPreparedCheck: ({ bindings, repository, syntaxApi }) => {
     const readModuleOriginInRepository = createModuleOriginReader({ repository, syntaxApi });
     return {
       outcome: "ok",

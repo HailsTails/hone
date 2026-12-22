@@ -29,6 +29,23 @@ const mapPeersToRepairsText = (request: { readonly peers: UnavailablePeers }): s
     .map((repair) => mapToolchainRepairToText({ repair }))
     .join("; ");
 
+type SettingReadFailure = Extract<
+  RunnerFailure,
+  { readonly kind: "setting-undeclared" | "setting-kind-undeclared" | "setting-kind-unknown" }
+>;
+
+const mapSettingFailureToText = (request: { readonly failure: SettingReadFailure }): string => {
+  const { failure } = request;
+  switch (failure.kind) {
+    case "setting-undeclared":
+      return `${failure.check} declares no ${failure.settingKind} setting ${failure.setting}`;
+    case "setting-kind-undeclared":
+      return `${failure.check} reads ${failure.setting} as a ${failure.settingKind}: give ${failure.setting} "kind": "${failure.settingKind}" under checkSettings in piece.json`;
+    case "setting-kind-unknown":
+      return `${failure.check} reads ${failure.setting} with no known kind: pass readCheckSetting a kind of value, text-list or pattern-list`;
+  }
+};
+
 export const mapRunnerFailureToFields = (request: {
   readonly failure: RunnerFailure;
 }): readonly string[] => {
@@ -36,6 +53,16 @@ export const mapRunnerFailureToFields = (request: {
   switch (failure.kind) {
     case "piece-invalid":
       return [failure.kind, failure.pieceRoot, failure.detail];
+    case "setting-undeclared":
+    case "setting-kind-undeclared":
+    case "setting-kind-unknown":
+      return [failure.kind, failure.pieceRoot, mapSettingFailureToText({ failure })];
+    case "piece-on-old-entry":
+      return [
+        failure.kind,
+        failure.pieceRoot,
+        'exports check.createCheck: rename it to check.createPreparedCheck; read each setting with readCheckSetting({ binding, name, kind }) from @hailstails/hone/walker in place of binding.checkSettings, where kind is value, text-list or pattern-list; and give each list setting its kind under checkSettings in piece.json, such as "kind": "text-list"',
+      ];
     case "pieces-on-old-names":
       return [
         failure.kind,

@@ -9,6 +9,7 @@
   "editions": ["1", "2"],
   "checkSettings": {
     "confinedOutsideDependencies": {
+      "kind": "text-list",
       "default": []
     }
   }

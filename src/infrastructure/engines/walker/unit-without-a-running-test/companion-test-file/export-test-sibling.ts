@@ -28,7 +28,7 @@ const missingSiblingSnippet = (request: { readonly testFiles: TestFiles }): stri
   `missing co-located *.${request.testFiles.suffixes[0]}.ts(x) sibling`;
 
 export const check: WalkerPiece = {
-  createCheck: ({ bindings, repository, syntaxApi }) => ({
+  createPreparedCheck: ({ bindings, repository, syntaxApi }) => ({
     outcome: "ok",
     value: {
       createFileCheck: ({ file }) => {

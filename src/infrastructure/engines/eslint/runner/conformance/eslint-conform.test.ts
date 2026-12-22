@@ -36,7 +36,7 @@ const createAcmePieceBinding = (request: {
   checkOptions: { kind: "piece" },
   anchor: CLASS_ANCHOR,
   pieceRoot: PIECE_ROOT,
-  checkSettings: {},
+  settingValues: {},
   edition: request.edition,
   settings: request.settings,
 });

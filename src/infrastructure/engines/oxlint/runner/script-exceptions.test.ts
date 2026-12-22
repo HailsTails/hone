@@ -79,7 +79,7 @@ it.each([
           address: "positional-parameters#parameter-count",
           engine: "oxlint",
           pieceRoot: "/hone",
-          checkSettings: {},
+          settingValues: {},
           edition: firstEdition.value,
           checkOptions: { kind: "piece" },
           anchor: { kind: "keyword", keyword: "function" },

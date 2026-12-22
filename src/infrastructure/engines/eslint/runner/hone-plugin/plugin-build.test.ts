@@ -512,7 +512,7 @@ describe("createPluginWith", () => {
           pieces: [
             {
               pieceRoot: "/repo/rules/cast",
-              renamed: [{ old: "prepare", current: "createCheck" }],
+              renamed: [{ old: "prepare", current: "createPreparedCheck" }],
             },
           ],
         },
@@ -542,7 +542,7 @@ describe("createPluginWith", () => {
             pieces: [
               {
                 pieceRoot: "/repo/rules/cast",
-                renamed: [{ old: "prepare", current: "createCheck" }],
+                renamed: [{ old: "prepare", current: "createPreparedCheck" }],
               },
             ],
           },

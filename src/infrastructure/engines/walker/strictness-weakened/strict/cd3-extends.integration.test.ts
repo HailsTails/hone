@@ -119,7 +119,7 @@ describe("CD-3 edition 2 over a real extends chain on disk, through the shipped 
     engine: "walker",
     anchor: { kind: "file" },
     pieceRoot: `${request.installRoot}/src/infrastructure/engines/walker/strictness-weakened/strict`,
-    checkSettings: {},
+    settingValues: {},
     edition: request.edition,
     settings: { module: "compiler-overrides.ts" },
   });

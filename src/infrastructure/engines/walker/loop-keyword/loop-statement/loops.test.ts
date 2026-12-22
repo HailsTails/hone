@@ -25,7 +25,7 @@ const CLAUSE = {
   engine: "walker",
   anchor: { kind: "file" },
   pieceRoot: "/install/mechanisms/audit/CD-15",
-  checkSettings: {},
+  settingValues: {},
   settings: { module: "loops.ts" },
 } satisfies Omit<CheckBinding, "edition">;
 
@@ -33,7 +33,7 @@ const prepareCheck = (request: {
   readonly file: WalkerFile["file"];
   readonly binding: CheckBinding;
 }) =>
-  check.createCheck({
+  check.createPreparedCheck({
     bindings: [request.binding],
     repository: {
       files: [request.file],

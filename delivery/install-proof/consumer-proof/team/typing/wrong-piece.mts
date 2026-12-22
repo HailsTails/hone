@@ -1,7 +1,7 @@
 import type { PieceHit, WalkerPiece } from "@hailstails/hone/walker";
 
 export const check: WalkerPiece = {
-  createCheck: ({ bindings }) => ({
+  createPreparedCheck: ({ bindings }) => ({
     outcome: "ok",
     value: {
       createFileCheck: () => ({

@@ -29,13 +29,13 @@ describe("machine reach in a unit test", () => {
       engine: "walker",
       anchor: { kind: "file" },
       pieceRoot: "/install/walker/machine-touched-in-a-unit-test/machine-module-or-global",
-      checkSettings: { machinePackages: ["pg"] },
+      settingValues: { machinePackages: { kind: "text-list", value: ["pg"] } },
       edition: FIRST_EDITION,
       settings: { module: "machine-reach.ts" },
     };
     const source =
       'import { Client } from "pg";\nimport { Pool } from "pg/lib";\nimport { pgTable } from "pgx";';
-    const prepared = check.createCheck({
+    const prepared = check.createPreparedCheck({
       bindings: [binding],
       repository: {
         files: [file],
@@ -94,13 +94,13 @@ describe("machine reach in a unit test", () => {
       engine: "walker",
       anchor: { kind: "file" },
       pieceRoot: "/install/walker/machine-touched-in-a-unit-test/machine-module-or-global",
-      checkSettings: { machinePackages: ["pg"] },
+      settingValues: { machinePackages: { kind: "text-list", value: ["pg"] } },
       edition: FIRST_EDITION,
       settings: { module: "machine-reach.ts" },
     };
     const source =
       'vi.mock("pg");\nimport { Client } from "pg";\nimport { Pool } from "pg/lib";\nvi.mock("sqlite");\nimport { DatabaseSync } from "node:sqlite";';
-    const prepared = check.createCheck({
+    const prepared = check.createPreparedCheck({
       bindings: [binding],
       repository: {
         files: [file],
@@ -152,13 +152,13 @@ describe("machine reach in a unit test", () => {
       engine: "walker",
       anchor: { kind: "file" },
       pieceRoot: "/install/walker/machine-touched-in-a-unit-test/machine-module-or-global",
-      checkSettings: { machinePackages: [] },
+      settingValues: { machinePackages: { kind: "text-list", value: [] } },
       edition: FIRST_EDITION,
       settings: { module: "machine-reach.ts" },
     };
     const source =
       'vi.stubGlobal("fetch", () => "stubbed");\nawait fetch("https://example.com");\nwindow.fetch("https://example.com");\nglobalThis.fetch("https://example.com");\nspy.stubGlobal("WebSocket", () => "stubbed");\nnew WebSocket("wss://example.com");\nvi.stubEnv("EventSource", "stubbed");\nnew EventSource("/events");\nvi.stubGlobal(XMLHttpRequest, () => "stubbed");\nnew XMLHttpRequest();';
-    const prepared = check.createCheck({
+    const prepared = check.createPreparedCheck({
       bindings: [binding],
       repository: {
         files: [file],
@@ -216,12 +216,12 @@ describe("machine reach in a unit test", () => {
       engine: "walker",
       anchor: { kind: "file" },
       pieceRoot: "/install/walker/machine-touched-in-a-unit-test/machine-module-or-global",
-      checkSettings: { machinePackages: [] },
+      settingValues: { machinePackages: { kind: "text-list", value: [] } },
       edition: FIRST_EDITION,
       settings: { module: "machine-reach.ts" },
     };
     const source = 'import { readFileSync } from "node:fs";';
-    const prepared = check.createCheck({
+    const prepared = check.createPreparedCheck({
       bindings: [binding],
       repository: {
         files: [file],
@@ -258,7 +258,7 @@ describe("machine reach in a unit test", () => {
     ]);
   });
 
-  it("refuses to prepare with a malformed machine package list, naming the check", () => {
+  it("refuses to prepare when the binding holds no text-list machinePackages, naming the check", () => {
     assert(parsed.outcome === "ok");
     const binding: CheckBinding = {
       address: "machine-touched-in-a-unit-test#machine-module-or-global",
@@ -266,12 +266,12 @@ describe("machine reach in a unit test", () => {
       engine: "walker",
       anchor: { kind: "file" },
       pieceRoot: "/install/walker/machine-touched-in-a-unit-test/machine-module-or-global",
-      checkSettings: { machinePackages: "pg" },
+      settingValues: { machinePackages: { kind: "pattern-list", value: [] } },
       edition: FIRST_EDITION,
       settings: { module: "machine-reach.ts" },
     };
 
-    const prepared = check.createCheck({
+    const prepared = check.createPreparedCheck({
       bindings: [binding],
       repository: {
         files: [],
@@ -286,11 +286,11 @@ describe("machine reach in a unit test", () => {
     expect(prepared).toEqual({
       outcome: "failed",
       error: {
-        kind: "piece-invalid",
+        kind: "setting-undeclared",
         pieceRoot: "/install/walker/machine-touched-in-a-unit-test/machine-module-or-global",
-        detail: expect.stringContaining(
-          "the checkSettings of machine-touched-in-a-unit-test#machine-module-or-global are malformed",
-        ),
+        check: "machine-touched-in-a-unit-test#machine-module-or-global",
+        settingKind: "text-list",
+        setting: "machinePackages",
       },
     });
   });

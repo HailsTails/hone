@@ -281,7 +281,7 @@ describe("shownFailureOf", () => {
           pieces: [
             {
               pieceRoot: "C:\\work\\my repo\\rules\\banned-forms",
-              renamed: [{ old: "prepare", current: "createCheck" }],
+              renamed: [{ old: "prepare", current: "createPreparedCheck" }],
             },
           ],
         },
@@ -304,7 +304,7 @@ describe("shownFailureOf", () => {
           pieces: [
             {
               pieceRoot: "rules/banned-forms",
-              renamed: [{ old: "prepare", current: "createCheck" }],
+              renamed: [{ old: "prepare", current: "createPreparedCheck" }],
             },
           ],
         },

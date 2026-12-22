@@ -11,7 +11,7 @@ const sourceEligibility = (request: { readonly file: string }): "eligible" | "ex
 const RETURN_TYPE_TYPEOF = /\bReturnType\s*<\s*typeof\b/;
 
 export const check: WalkerPiece = {
-  createCheck: ({ bindings }) => ({
+  createPreparedCheck: ({ bindings }) => ({
     outcome: "ok",
     value: {
       createFileCheck: ({ file }) => {

@@ -39,7 +39,7 @@ const CLAUSE = {
   engine: "walker",
   anchor: { kind: "file" },
   pieceRoot: "/install/mechanisms/audit/CD-8",
-  checkSettings: {},
+  settingValues: {},
   settings: { module: "switch-defaults.ts" },
 } satisfies Omit<CheckBinding, "edition">;
 
@@ -65,7 +65,7 @@ describe("CD-8 switch default arms on code text", () => {
       { source: "}", code: "}" },
     ];
     assert(loadedParsePort.outcome === "ok");
-    const prepared = check.createCheck({
+    const prepared = check.createPreparedCheck({
       bindings: [{ ...CLAUSE, edition: firstEdition.value }],
       repository: {
         files: [filePath.value],
@@ -113,7 +113,7 @@ describe("CD-8 switch default arms on code text", () => {
     ];
     const readText = vi.fn<WalkerFile["readText"]>();
     assert(loadedParsePort.outcome === "ok");
-    const prepared = check.createCheck({
+    const prepared = check.createPreparedCheck({
       bindings: [{ ...CLAUSE, edition: firstEdition.value }],
       repository: {
         files: [filePath.value],
@@ -167,7 +167,7 @@ describe("CD-8 switch default arms on code text", () => {
       { source: "default: final; }", code: "default: final; }" },
     ];
     assert(loadedParsePort.outcome === "ok");
-    const prepared = check.createCheck({
+    const prepared = check.createPreparedCheck({
       bindings: [{ ...CLAUSE, edition: firstEdition.value }],
       repository: {
         files: [filePath.value],
@@ -223,7 +223,7 @@ describe("CD-8 switch default arms on code text", () => {
       { source: "default: still observed; }", code: "default: still observed; }" },
     ];
     assert(loadedParsePort.outcome === "ok");
-    const prepared = check.createCheck({
+    const prepared = check.createPreparedCheck({
       bindings: [{ ...CLAUSE, edition: firstEdition.value }],
       repository: {
         files: [filePath.value],
@@ -265,7 +265,7 @@ describe("CD-8 switch default arms on code text", () => {
       },
     ];
     assert(loadedParsePort.outcome === "ok");
-    const prepared = check.createCheck({
+    const prepared = check.createPreparedCheck({
       bindings: [{ ...CLAUSE, edition: firstEdition.value }],
       repository: {
         files: [filePath.value],
@@ -307,7 +307,7 @@ describe("CD-8 switch default arms on code text", () => {
       { source: "}", code: "}" },
     ];
     assert(loadedParsePort.outcome === "ok");
-    const prepared = check.createCheck({
+    const prepared = check.createPreparedCheck({
       bindings: [{ ...CLAUSE, edition: firstEdition.value }],
       repository: {
         files: [filePath.value],
@@ -343,7 +343,7 @@ describe("CD-8 switch default arms on code text", () => {
       },
     ];
     assert(loadedParsePort.outcome === "ok");
-    const prepared = check.createCheck({
+    const prepared = check.createPreparedCheck({
       bindings: [{ ...CLAUSE, edition: firstEdition.value }],
       repository: {
         files: [filePath.value],
@@ -379,7 +379,7 @@ describe("CD-8 switch default arms on code text", () => {
       },
     ];
     assert(loadedParsePort.outcome === "ok");
-    const prepared = check.createCheck({
+    const prepared = check.createPreparedCheck({
       bindings: [{ ...CLAUSE, edition: firstEdition.value }],
       repository: {
         files: [filePath.value],
@@ -415,7 +415,7 @@ describe("CD-8 switch default arms on code text", () => {
       { source: "}", code: "}" },
     ];
     assert(loadedParsePort.outcome === "ok");
-    const prepared = check.createCheck({
+    const prepared = check.createPreparedCheck({
       bindings: [{ ...CLAUSE, edition: firstEdition.value }],
       repository: {
         files: [filePath.value],
@@ -459,7 +459,7 @@ describe("CD-8 switch default arms on code text", () => {
       { source: "}", code: "}" },
     ];
     assert(loadedParsePort.outcome === "ok");
-    const prepared = check.createCheck({
+    const prepared = check.createPreparedCheck({
       bindings: [{ ...CLAUSE, edition: firstEdition.value }],
       repository: {
         files: [filePath.value],
@@ -507,7 +507,7 @@ describe("CD-8 switch default arms on code text", () => {
       { source: "}", code: "}" },
     ];
     assert(loadedParsePort.outcome === "ok");
-    const prepared = check.createCheck({
+    const prepared = check.createPreparedCheck({
       bindings: [{ ...CLAUSE, edition: firstEdition.value }],
       repository: {
         files: [filePath.value],
@@ -595,7 +595,7 @@ describe("CD-8 switch default arms on code text", () => {
       const file = repoPathSchema.parse(fileName);
       const readText = vi.fn<WalkerFile["readText"]>();
       assert(loadedParsePort.outcome === "ok");
-      const prepared = check.createCheck({
+      const prepared = check.createPreparedCheck({
         bindings: [{ ...CLAUSE, edition: firstEdition.value }],
         repository: {
           files: [file],

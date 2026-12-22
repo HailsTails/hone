@@ -30,6 +30,7 @@ export type PieceOnOldNames = {
 export type RunnerFailure =
   | PieceFailure
   | { readonly kind: "pieces-on-old-names"; readonly pieces: readonly PieceOnOldNames[] }
+  | { readonly kind: "piece-on-old-entry"; readonly pieceRoot: string }
   | { readonly kind: "tool-failed"; readonly detail: string }
   | { readonly kind: "plugin-conflict"; readonly detail: string }
   | { readonly kind: "team-config-unloadable"; readonly detail: string }

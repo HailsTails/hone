@@ -139,7 +139,7 @@ const createSourceObservers = (
 };
 
 export const check: WalkerPiece = {
-  createCheck: ({ bindings, syntaxApi }) => {
+  createPreparedCheck: ({ bindings, syntaxApi }) => {
     const settled = trackedChecksOf({ bindings });
     if (settled.outcome === "failed") return settled;
     const trackedChecks = settled.value;

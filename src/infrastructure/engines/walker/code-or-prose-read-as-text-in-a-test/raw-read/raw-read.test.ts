@@ -21,7 +21,7 @@ const BINDING: CheckBinding = {
   engine: "walker",
   anchor: { kind: "file" },
   pieceRoot: "/install/walker/code-or-prose-read-as-text-in-a-test/raw-read",
-  checkSettings: {},
+  settingValues: {},
   edition: FIRST_EDITION,
   settings: { module: "raw-read.ts" },
 };
@@ -35,7 +35,7 @@ describe("raw reads", () => {
       }),
     });
     assert(loaded.outcome === "ok");
-    const prepared = check.createCheck({
+    const prepared = check.createPreparedCheck({
       bindings: [BINDING],
       repository: {
         files: [TEST_FILE],
@@ -94,7 +94,7 @@ describe("raw reads", () => {
       }),
     });
     assert(loaded.outcome === "ok");
-    const prepared = check.createCheck({
+    const prepared = check.createPreparedCheck({
       bindings: [BINDING],
       repository: {
         files: [TEST_FILE],
@@ -152,7 +152,7 @@ describe("raw reads", () => {
       }),
     });
     assert(loaded.outcome === "ok");
-    const prepared = check.createCheck({
+    const prepared = check.createPreparedCheck({
       bindings: [BINDING],
       repository: {
         files: [TEST_FILE],
@@ -211,7 +211,7 @@ describe("raw reads", () => {
       }),
     });
     assert(loaded.outcome === "ok");
-    const prepared = check.createCheck({
+    const prepared = check.createPreparedCheck({
       bindings: [BINDING],
       repository: {
         files: [TEST_FILE],
@@ -252,7 +252,7 @@ describe("raw reads", () => {
     });
     assert(loaded.outcome === "ok");
     const file = repoPathSchema.parse("src/orders.ts");
-    const prepared = check.createCheck({
+    const prepared = check.createPreparedCheck({
       bindings: [BINDING],
       repository: {
         files: [file],
@@ -298,7 +298,7 @@ describe("raw reads", () => {
       }),
     });
     assert(loaded.outcome === "ok");
-    const prepared = check.createCheck({
+    const prepared = check.createPreparedCheck({
       bindings: [BINDING],
       repository: {
         files: [TEST_FILE],
@@ -357,7 +357,7 @@ describe("raw reads", () => {
       }),
     });
     assert(loaded.outcome === "ok");
-    const prepared = check.createCheck({
+    const prepared = check.createPreparedCheck({
       bindings: [BINDING],
       repository: {
         files: [TEST_FILE],
@@ -422,7 +422,7 @@ describe("raw reads", () => {
       }),
     });
     assert(loaded.outcome === "ok");
-    const prepared = check.createCheck({
+    const prepared = check.createPreparedCheck({
       bindings: [BINDING],
       repository: {
         files: [TEST_FILE],
@@ -481,7 +481,7 @@ describe("raw reads", () => {
       }),
     });
     assert(loaded.outcome === "ok");
-    const prepared = check.createCheck({
+    const prepared = check.createPreparedCheck({
       bindings: [BINDING],
       repository: {
         files: [TEST_FILE],
@@ -522,7 +522,7 @@ describe("raw reads", () => {
       }),
     });
     assert(loaded.outcome === "ok");
-    const prepared = check.createCheck({
+    const prepared = check.createPreparedCheck({
       bindings: [BINDING],
       repository: {
         files: [TEST_FILE],
@@ -587,7 +587,7 @@ describe("raw reads", () => {
       }),
     });
     assert(loaded.outcome === "ok");
-    const prepared = check.createCheck({
+    const prepared = check.createPreparedCheck({
       bindings: [BINDING],
       repository: {
         files: [TEST_FILE],
