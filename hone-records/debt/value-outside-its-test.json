@@ -13,11 +13,6 @@
     },
     {
       "answers": "value-outside-its-test#test-body",
-      "file": "delivery/eslint-runner/checks-runner.integration.test.ts",
-      "findings": 9
-    },
-    {
-      "answers": "value-outside-its-test#test-body",
       "file": "delivery/packaging/published-manifest/peer-manifest.test.ts",
       "findings": 1
     },
