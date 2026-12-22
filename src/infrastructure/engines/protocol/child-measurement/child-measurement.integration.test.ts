@@ -2,7 +2,6 @@ import { assert, describe, expect, it, onTestFinished } from "vitest";
 
 import { createRepoPath } from "../../../../domain/repository/repo-path.ts";
 import { absolutePathSchema } from "../../../content-files/absolute-path.ts";
-import { createDefaultFileTextPort } from "../../../node/file-system/file-text-port.ts";
 import { createDefaultPathPort } from "../../../node/path-port.ts";
 import { createChildEnginesStage, createDefaultMeasurementSessions } from "./child-measurement.ts";
 
@@ -11,13 +10,12 @@ describe("createDefaultMeasurementSessions", () => {
     const installRoot = absolutePathSchema.parse(`${import.meta.dirname}/../../../../..`);
     const packageRoot = createRepoPath("packages/a");
     assert(packageRoot.outcome === "ok");
-    const sessions = createDefaultMeasurementSessions();
+    const sessions = createDefaultMeasurementSessions({ path: createDefaultPathPort({}) });
     onTestFinished(() => {
       sessions.close();
     });
     const engines = createChildEnginesStage({
       sessions,
-      fileText: createDefaultFileTextPort({}),
       path: createDefaultPathPort({}),
       installRoot,
       repoRoot: absolutePathSchema.parse("/absent-repository"),

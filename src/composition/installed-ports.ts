@@ -6,6 +6,7 @@ import { createExceptionRepositories } from "../infrastructure/discipline-except
 import { exceptionEntryParser } from "../infrastructure/discipline-exceptions-folder/exception-records.ts";
 import { createChildEnginesStage } from "../infrastructure/engines/protocol/child-measurement/child-measurement.ts";
 import type { MeasurementSessions } from "../infrastructure/engines/protocol/child-measurement/measurement-sessions.ts";
+import { createSessionClosingWrites } from "../infrastructure/engines/protocol/child-measurement/session-closing-writes.ts";
 import { runnerModuleAt } from "../infrastructure/engines/protocol/runner-module/runner-module-at.ts";
 import { SETTINGS_FILE_FORMAT } from "../infrastructure/hone-config-file/settings-file.ts";
 import {
@@ -42,16 +43,13 @@ export type NodePorts = Pick<
 export const createToolPorts = (
   node: NodePorts & ToolPaths & { readonly settingsFile: RepoPath },
 ): ToolPorts => {
-  const { measurementSessions, settingsFile, ...host } = node;
+  const { measurementSessions, settingsFile, ...given } = node;
+  const host = {
+    ...given,
+    ...createSessionClosingWrites({ ...given, sessions: measurementSessions }),
+  };
   const { recordsFolder, versionOneSettingsFile } = node;
-  const exceptionRepositories = createExceptionRepositories({
-    fileText: node.fileText,
-    path: node.path,
-    directory: node.directory,
-    fileRemoval: node.fileRemoval,
-    exceptionsFile: node.exceptionsFile,
-    exceptionsFolder: node.exceptionsFolder,
-  });
+  const exceptionRepositories = createExceptionRepositories(host);
   return {
     ...host,
     ...runnerEnginesOver({ runnerModuleOf: runnerModuleAt }),

@@ -243,6 +243,7 @@ const createFixturePorts = (paths: readonly RepoPath[]) => {
     entryKind: ABSENT_ENTRY_KIND,
     measurementSessions: {
       ask: vi.fn<MeasurementSessions["ask"]>(),
+      closeReaching: vi.fn<MeasurementSessions["closeReaching"]>(),
       close: vi.fn<MeasurementSessions["close"]>(),
     },
     recordsFolder,

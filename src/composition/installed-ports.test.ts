@@ -76,6 +76,7 @@ const createNodePorts = (toolPaths: readonly RepoPath[]): NodePorts & ToolPaths 
     entryKind: { kindOf: vi.fn<EntryKindPort["kindOf"]>() },
     measurementSessions: {
       ask: vi.fn<MeasurementSessions["ask"]>(),
+      closeReaching: vi.fn<MeasurementSessions["closeReaching"]>(),
       close: vi.fn<MeasurementSessions["close"]>(),
     },
     recordsFolder,
@@ -153,27 +154,52 @@ describe("createToolPorts", () => {
 
     expect([
       ports.path,
-      ports.fileText,
       ports.modules,
       ports.git,
       ports.gitTree,
       ports.gitCommit,
       ports.directory,
-    ]).toEqual([
-      node.path,
-      node.fileText,
-      node.modules,
-      node.git,
-      node.gitTree,
-      node.gitCommit,
-      node.directory,
-    ]);
-    expect([
-      ports.fileCreation,
-      ports.fileRemoval,
-      ports.directoryRemoval,
-      ports.entryKind,
-    ]).toEqual([node.fileCreation, node.fileRemoval, node.directoryRemoval, node.entryKind]);
+    ]).toEqual([node.path, node.modules, node.git, node.gitTree, node.gitCommit, node.directory]);
+    expect(ports.entryKind).toEqual(node.entryKind);
+  });
+
+  it("makes each repository write through the node ports, then closes the measurement sessions it reaches", () => {
+    const settingsFile = createRepoPath("hone.config.json");
+    assert(settingsFile.outcome === "ok");
+    const defaults = everyOk({ entries: TOOL_PATH_TEXTS, resolve: createRepoPath });
+    assert(defaults.outcome === "ok");
+    const roots = everyOk({
+      entries: ["/repo/eslint.config.mjs", "/repo/lib"] as const,
+      resolve: createAbsoluteRoot,
+    });
+    assert(roots.outcome === "ok");
+    const [createdFile, removedFolder] = roots.value;
+    const node = createNodePorts(defaults.value);
+    const ports = createToolPorts({ ...node, settingsFile: settingsFile.value });
+
+    ports.fileText.write({ path: "/repo/hone.eslint.mjs", text: "export default [];" });
+    ports.fileCreation.createNew({ path: createdFile, text: "export default [];" });
+    ports.fileRemoval.remove({ path: "/repo/disciplines.eslint.mjs" });
+    ports.directoryRemoval.removeEmpty({ path: removedFolder });
+
+    expect({
+      written: vi.mocked(node.fileText.write).mock.calls,
+      created: vi.mocked(node.fileCreation.createNew).mock.calls,
+      removed: vi.mocked(node.fileRemoval.remove).mock.calls,
+      emptied: vi.mocked(node.directoryRemoval.removeEmpty).mock.calls,
+      closed: vi.mocked(node.measurementSessions.closeReaching).mock.calls,
+    }).toEqual({
+      written: [[{ path: "/repo/hone.eslint.mjs", text: "export default [];" }]],
+      created: [[{ path: "/repo/eslint.config.mjs", text: "export default [];" }]],
+      removed: [[{ path: "/repo/disciplines.eslint.mjs" }]],
+      emptied: [[{ path: "/repo/lib" }]],
+      closed: [
+        [{ path: "/repo/hone.eslint.mjs" }],
+        [{ path: "/repo/eslint.config.mjs" }],
+        [{ path: "/repo/disciplines.eslint.mjs" }],
+        [{ path: "/repo/lib" }],
+      ],
+    });
   });
 
   it("reads and judges the working records under the records folder it is handed", () => {
@@ -701,7 +727,7 @@ describe("createToolPorts", () => {
     });
     expect(node.measurementSessions.ask).toHaveBeenCalledExactlyOnceWith({
       arguments: ["/install/src/measure-engines.process.js", "/install", "/repo"],
-      modules: new Map(),
+      repoRoot: "/repo",
       text: '{"tracked":[],"unchecked":[],"declaredConfigRoots":[]}',
     });
   });

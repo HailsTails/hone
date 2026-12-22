@@ -9,7 +9,11 @@ import {
   createChildEnginesStage,
   createDefaultMeasurementSessions,
 } from "../../src/infrastructure/engines/protocol/child-measurement/child-measurement.ts";
+import { createSessionClosingWrites } from "../../src/infrastructure/engines/protocol/child-measurement/session-closing-writes.ts";
+import { createDefaultDirectoryRemovalPort } from "../../src/infrastructure/node/file-system/directory-removal-port.ts";
 import { createDefaultDirectoryTreePort } from "../../src/infrastructure/node/file-system/directory-tree-port.ts";
+import { createDefaultFileCreationPort } from "../../src/infrastructure/node/file-system/file-creation-port.ts";
+import { createDefaultFileRemovalPort } from "../../src/infrastructure/node/file-system/file-removal-port.ts";
 import { createDefaultFileTextPort } from "../../src/infrastructure/node/file-system/file-text-port.ts";
 import { createDefaultPathPort } from "../../src/infrastructure/node/path-port.ts";
 import { createDefaultCommandRunPort } from "../install-proof/command-run-port.ts";
@@ -49,8 +53,9 @@ const createProjectedEngines = async (request: {
     arguments: ["--git-dir", `${repo}/.git`, "--work-tree", repo, "add", "--all"],
     directory: repo,
   });
-  const sessions = createDefaultMeasurementSessions();
-  const located = { installRoot, repoRoot: repo, path: createDefaultPathPort({}), fileText };
+  const path = createDefaultPathPort({});
+  const sessions = createDefaultMeasurementSessions({ path });
+  const located = { installRoot, repoRoot: repo, path };
   return {
     repo,
     sessions,
@@ -59,9 +64,8 @@ const createProjectedEngines = async (request: {
 };
 
 describe("an engines stage measured in a child process", () => {
-  it("measures a projection rewritten in the same process, past Node's module cache", async () => {
+  it("measures a projection the upgrade rewrote in the same process, past Node's module cache", async () => {
     const check = "claimed-type#non-null-assertions";
-    const fileText = createDefaultFileTextPort({});
     const { repo, sessions, engines } = await createProjectedEngines({
       folder: "child-measured-engines",
       eslintConfig: 'export { default } from "./hone.eslint.mjs";',
@@ -79,8 +83,16 @@ describe("an engines stage measured in a child process", () => {
       declaredConfigRoots: [],
     };
 
+    const writes = createSessionClosingWrites({
+      fileText: createDefaultFileTextPort({}),
+      fileCreation: createDefaultFileCreationPort(),
+      fileRemoval: createDefaultFileRemovalPort({}),
+      directoryRemoval: createDefaultDirectoryRemovalPort(),
+      sessions,
+    });
+
     const before = await engines({ tree });
-    fileText.write({ path: `${repo}/hone.eslint.mjs`, text: "export default [];" });
+    writes.fileText.write({ path: `${repo}/hone.eslint.mjs`, text: "export default [];" });
     const after = await engines({ tree });
 
     assert(before.outcome === "ok", "the projection as written is measured");

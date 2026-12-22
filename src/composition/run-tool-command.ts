@@ -51,8 +51,10 @@ import {
 } from "./version-chosen-command.ts";
 import { createWrittenRepoPathsRefused, type WrittenRepoPathRefused } from "./written-repo-path.ts";
 
+const PATH_PORT = createDefaultPathPort({});
+
 const NODE_PORTS: NodePorts = {
-  path: createDefaultPathPort({}),
+  path: PATH_PORT,
   fileText: createDefaultFileTextPort({}),
   modules: createDefaultModuleLoaderPort({}),
   git: createDefaultGitPort(),
@@ -63,7 +65,7 @@ const NODE_PORTS: NodePorts = {
   fileRemoval: createDefaultFileRemovalPort({}),
   directoryRemoval: createDefaultDirectoryRemovalPort(),
   entryKind: createDefaultEntryKindPort({}),
-  measurementSessions: createDefaultMeasurementSessions(),
+  measurementSessions: createDefaultMeasurementSessions({ path: PATH_PORT }),
 };
 
 const TOOL_PATHS = {
