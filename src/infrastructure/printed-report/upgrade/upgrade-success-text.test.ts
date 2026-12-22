@@ -694,7 +694,7 @@ describe("mapVersionTwoUpgradeToOutcome", () => {
     });
   });
 
-  it("lists each moved file relative to the repository and counts two files to an item", () => {
+  it("lists each moved file relative to the repository", () => {
     const roots = everyOk({
       entries: [
         REPO,
@@ -715,7 +715,7 @@ describe("mapVersionTwoUpgradeToOutcome", () => {
 
     expect(outcome).toEqual({
       code: 0,
-      text: "wrote rules/typescript/symptoms/a.md\nwrote rules/typescript/symptoms/a.json\nitems whose facts moved out of their page into the .json file beside it: 1; commit what it wrote\n",
+      text: "wrote rules/typescript/symptoms/a.md\nwrote rules/typescript/symptoms/a.json\nmoved the rule set items above into this version's files, with no change in meaning; commit what it wrote\n",
     });
   });
 
@@ -740,7 +740,7 @@ describe("mapVersionTwoUpgradeToOutcome", () => {
 
     expect(outcome).toEqual({
       code: 0,
-      text: "rewrote layers in hone.config.json from the earlier object form, with no change in meaning; commit what it wrote\nwrote rules/typescript/symptoms/a.md\nwrote rules/typescript/symptoms/a.json\nitems whose facts moved out of their page into the .json file beside it: 1; commit what it wrote\n",
+      text: "rewrote layers in hone.config.json from the earlier object form, with no change in meaning; commit what it wrote\nwrote rules/typescript/symptoms/a.md\nwrote rules/typescript/symptoms/a.json\nmoved the rule set items above into this version's files, with no change in meaning; commit what it wrote\n",
     });
   });
 });

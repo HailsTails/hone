@@ -42,7 +42,7 @@ import {
   mapCarriedToUpgradeOutcome,
 } from "../infrastructure/printed-report/upgrade/upgrade-success-text.ts";
 import { createVersionOneEslintMeasurement } from "../infrastructure/upgrade/eslint-measurement/version-one-eslint-measurement.ts";
-import type { MovedFile } from "../infrastructure/upgrade/item-facts/item-facts-moves.ts";
+import type { MovedFile } from "../infrastructure/upgrade/rule-set-items/item-moves.ts";
 import { createImportsRewriterOf } from "../infrastructure/upgrade/team-layout/imports-rewriter.ts";
 import { versionOneTeamLayoutsOf } from "../infrastructure/upgrade/team-layout/version-one-team-layout.ts";
 import { readRunSettings } from "../infrastructure/upgrade/version-one-settings/run-settings-reader.ts";
@@ -60,7 +60,7 @@ import {
   createCommandRunFailure,
   type ToolCommand,
 } from "./composed-command.ts";
-import { runItemFactsUpgrade } from "./item-facts-upgrade.ts";
+import { runRuleSetItemsUpgrade } from "./rule-set-items-upgrade.ts";
 import type { ToolInvocation, ToolPaths, ToolPorts, VersionOneToolPorts } from "./tool-ports.ts";
 import {
   createRepositoryLocated,
@@ -368,7 +368,7 @@ const upgradeLayers = (request: {
     : upgraded;
 };
 
-const upgradeItemFacts = (request: {
+const upgradeRuleSetItems = (request: {
   readonly ports: SettingsFormatUpgradePorts;
   readonly located: RepositoryLocated;
 }): Result<readonly MovedFile[], CommandFailure> => {
@@ -382,7 +382,7 @@ const upgradeItemFacts = (request: {
   const file = ports.settingsFormat.fileOf({ document: settings.value.document });
   if (file.outcome === "failed")
     return mapSettingsFaultToFailure({ fault: file.error, path: settings.value.path });
-  const moved = runItemFactsUpgrade({ ports, located, ruleSets: file.value.ruleSets });
+  const moved = runRuleSetItemsUpgrade({ ports, located, ruleSets: file.value.ruleSets });
   return moved.outcome === "failed" ? loadFailed({ failure: moved.error }) : moved;
 };
 
@@ -403,7 +403,7 @@ export const VERSION_TWO_UPGRADE: ToolCommand<
       return Promise.resolve(loadFailed({ failure: located.error }));
     const layers = upgradeLayers({ ports, repoRoot: located.value.repoRoot });
     if (layers.outcome === "failed") return Promise.resolve(layers);
-    const moved = upgradeItemFacts({ ports, located: located.value });
+    const moved = upgradeRuleSetItems({ ports, located: located.value });
     return Promise.resolve(
       moved.outcome === "failed"
         ? moved

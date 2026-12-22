@@ -9,10 +9,10 @@ import type { DeclaredRuleSet } from "../domain/settings/settings-file.ts";
 import { ruleSetRootOf } from "../infrastructure/hone-config-file/rule-set-root.ts";
 import {
   type MovedFile,
-  readItemFactsMoves,
-} from "../infrastructure/upgrade/item-facts/item-facts-moves.ts";
+  readItemMoves,
+} from "../infrastructure/upgrade/rule-set-items/item-moves.ts";
 
-type ItemFactsPorts = {
+type RuleSetItemsPorts = {
   readonly fileText: FileTextPort;
   readonly directory: DirectoryPort;
   readonly path: PathPort;
@@ -20,8 +20,28 @@ type ItemFactsPorts = {
 
 type Moved = Result<readonly MovedFile[], VersionTwoLoadFailure>;
 
-export const runItemFactsUpgrade = (request: {
-  readonly ports: ItemFactsPorts;
+const writeMovedFile = (request: {
+  readonly ports: Pick<RuleSetItemsPorts, "directory" | "fileText">;
+  readonly file: MovedFile;
+}): Result<MovedFile, VersionTwoLoadFailure> => {
+  const { file, ports } = request;
+  const made = ports.directory.create({ path: file.folder });
+  const written =
+    made.outcome === "failed" ? made : ports.fileText.write({ path: file.path, text: file.text });
+  return written.outcome === "failed"
+    ? {
+        outcome: "failed",
+        error: {
+          kind: "file-unwritable",
+          path: written.error.path,
+          detail: written.error.detail,
+        },
+      }
+    : { outcome: "ok", value: file };
+};
+
+export const runRuleSetItemsUpgrade = (request: {
+  readonly ports: RuleSetItemsPorts;
   readonly located: RepositoryLocated;
   readonly ruleSets: readonly DeclaredRuleSet[];
 }): Moved => {
@@ -38,24 +58,14 @@ export const runItemFactsUpgrade = (request: {
       });
       return root.outcome === "failed"
         ? root
-        : readItemFactsMoves({ ...ports, ruleSetRoot: root.value });
+        : readItemMoves({ ...ports, ruleSetRoot: root.value });
     },
   });
   if (moves.outcome === "failed") {
     return moves;
   }
-  const files = moves.value.flat();
-  const unwritten = files
-    .map((file) => ports.fileText.write(file))
-    .find((written) => written.outcome === "failed");
-  return unwritten?.outcome === "failed"
-    ? {
-        outcome: "failed",
-        error: {
-          kind: "file-unwritable",
-          path: unwritten.error.path,
-          detail: unwritten.error.detail,
-        },
-      }
-    : { outcome: "ok", value: files };
+  return everyOk({
+    entries: moves.value.flat(),
+    resolve: (file) => writeMovedFile({ ports, file }),
+  });
 };

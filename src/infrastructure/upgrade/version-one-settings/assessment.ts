@@ -1,5 +1,6 @@
 import { z } from "zod";
 
+import { DOC_PAGES, mapDocPageToText } from "../../../domain/report/doc-page.ts";
 import { NOT_ADOPTED, NOT_RUN } from "../../../domain/rule-set/identifiers.ts";
 import {
   type Assessment,
@@ -12,7 +13,7 @@ const ASSESSMENT_CONCERNS = {
   forfeiture: z.enum(UNPINNED_FORFEITURE_ASSESSMENTS).default("this-run"),
 };
 
-const WAIVED_CLAUSES_REPLACEMENT = `in clauses, mark a clause "${NOT_RUN}" when its mechanism does not run, or "${NOT_ADOPTED}" when its rule does not apply; see MIGRATING.md section 12`;
+const WAIVED_CLAUSES_REPLACEMENT = `in clauses, mark a clause "${NOT_RUN}" when its mechanism does not run, or "${NOT_ADOPTED}" when its rule does not apply; see ${mapDocPageToText({ page: DOC_PAGES.waivedClauses })}`;
 
 const REMOVED_CONCERNS: ReadonlyMap<string, string> = new Map([
   ["waivedClauses", WAIVED_CLAUSES_REPLACEMENT],

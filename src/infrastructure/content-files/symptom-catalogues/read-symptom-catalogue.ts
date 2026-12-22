@@ -13,7 +13,7 @@ import type { AbsolutePath } from "../../../domain/repository/absolute-path-type
 import type { Result } from "../../../domain/result.ts";
 import type { RuleSetIdentity } from "../../../domain/rule-set/clause-address-types.ts";
 import { readRuleSetVersionOneNames } from "../../disciplines-file/version-one-names.ts";
-import { mapRecipeToSplit } from "../../upgrade/recipe-examples/split-recipe.ts";
+import { mapRecipeToSplit } from "../../upgrade/rule-set-items/split-recipe.ts";
 import { absolutePathSchema } from "../absolute-path.ts";
 import { createItemFolderCatalogueRepository } from "../item-folders/read-item-folder-catalogue.ts";
 import { readCheckForms, readPieceSights } from "../rule-sets/installed-pieces.ts";

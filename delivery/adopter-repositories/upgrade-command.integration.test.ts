@@ -96,18 +96,27 @@ const runRepoSubcommand = async (request: {
   };
 };
 
+const runGit = (request: { readonly repo: string; readonly command: readonly string[] }) =>
+  commands.run({
+    command: "git",
+    arguments: [
+      "--git-dir",
+      `${request.repo}/.git`,
+      "--work-tree",
+      request.repo,
+      ...request.command,
+    ],
+    directory: request.repo,
+  });
+
 const createGitRepository = (request: { readonly repo: string }) => [
-  commands.run({ command: "git", arguments: GIT_INIT, directory: request.repo }),
+  commands.run({ command: "git", arguments: [...GIT_INIT, request.repo], directory: request.repo }),
   commands.run({
     command: "git",
     arguments: ["config", "--file", `${request.repo}/.git/config`, "core.autocrlf", "false"],
     directory: request.repo,
   }),
-  commands.run({
-    command: "git",
-    arguments: ["--git-dir", `${request.repo}/.git`, "--work-tree", request.repo, "add", "."],
-    directory: request.repo,
-  }),
+  runGit({ repo: request.repo, command: GIT_ADD }),
 ];
 
 const writeVersionOneRepository = (request: {
@@ -212,7 +221,7 @@ describe("hone upgrade over a real repository, through the real ports", () => {
     ];
 
     const upgraded = await runRepoSubcommand({ repo, subcommand: "upgrade", options: [], ports });
-    const added = commands.run({ command: "git", arguments: GIT_ADD, directory: repo });
+    const added = runGit({ repo, command: GIT_ADD });
     const checked = await runRepoSubcommand({
       repo,
       subcommand: "check",
@@ -253,9 +262,9 @@ describe("hone upgrade over a real repository, through the real ports", () => {
       }),
       ...createGitRepository({ repo }),
     ];
-    const committed = commands.run({
-      command: "git",
-      arguments: [
+    const committed = runGit({
+      repo,
+      command: [
         "-c",
         "user.name=proof",
         "-c",
@@ -264,7 +273,6 @@ describe("hone upgrade over a real repository, through the real ports", () => {
         "-qm",
         "base",
       ],
-      directory: repo,
     });
 
     const refused = await runRepoSubcommand({
@@ -273,11 +281,7 @@ describe("hone upgrade over a real repository, through the real ports", () => {
       options: [],
       ports: INSTALLED_PORTS.value,
     });
-    const status = commands.run({
-      command: "git",
-      arguments: ["status", "--porcelain"],
-      directory: repo,
-    });
+    const status = runGit({ repo, command: ["status", "--porcelain"] });
 
     expect([made, committed, refused, status]).toEqual([
       [DONE, DONE, WROTE, WROTE, WROTE, WROTE, WROTE, RAN, RAN, RAN],
@@ -328,7 +332,7 @@ describe.each(ESLINT_LINES)(
       ];
 
       const upgraded = await runRepoSubcommand({ repo, subcommand: "upgrade", options: [], ports });
-      const added = commands.run({ command: "git", arguments: GIT_ADD, directory: repo });
+      const added = runGit({ repo, command: GIT_ADD });
       const checked = await runRepoSubcommand({
         repo,
         subcommand: "check",
@@ -341,7 +345,7 @@ describe.each(ESLINT_LINES)(
         options: [],
         ports,
       });
-      const tracked = commands.run({ command: "git", arguments: ["ls-files"], directory: repo });
+      const tracked = runGit({ repo, command: ["ls-files"] });
 
       expect([made, upgraded, added, checked, upgradedAgain, tracked]).toEqual([
         [DONE, DONE, WROTE, WROTE, WROTE, WROTE, WROTE, WROTE, WROTE, RAN, RAN, RAN],

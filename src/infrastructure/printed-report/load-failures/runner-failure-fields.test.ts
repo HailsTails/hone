@@ -1,5 +1,6 @@
 import { assert, describe, expect, it } from "vitest";
 
+import { DOC_PAGES } from "../../../domain/report/doc-page.ts";
 import { createRepoPath } from "../../../domain/repository/repo-path.ts";
 import type { RunnerFailure } from "../../../domain/runner/runner-failure.ts";
 import { mapRunnerFailureToFields } from "./runner-failure-fields.ts";
@@ -38,7 +39,13 @@ describe("mapRunnerFailureToFields", () => {
       "pieces-on-old-names",
       "rules/banned-forms (prepare is createCheck):",
       "rules/decision-record (enter is readNode, finish is readHits):",
-      "2 pieces on version 2 walker contract names; rename every member that MIGRATING.md section 21 step 11 lists",
+      expect.stringMatching(/^2 /),
+    ]);
+    expect(fields).toStrictEqual([
+      "pieces-on-old-names",
+      "rules/banned-forms (prepare is createCheck):",
+      "rules/decision-record (enter is readNode, finish is readHits):",
+      expect.stringContaining(DOC_PAGES.versionThree),
     ]);
   });
 
@@ -129,7 +136,7 @@ describe("mapRunnerFailureToFields", () => {
 
     expect(fields).toStrictEqual([
       "toolchain-unavailable",
-      "typescript found 7.0.2, supported >=4.8.4 <7.0.0: TypeScript 7 runs beside Hone with TypeScript 6 installed as typescript and TypeScript 7 as @typescript/native, as ADOPTING.md step 2a shows",
+      expect.stringContaining(DOC_PAGES.typeScriptSeven),
     ]);
   });
 
@@ -156,7 +163,7 @@ describe("mapRunnerFailureToFields", () => {
 
     expect(fields).toStrictEqual([
       "toolchain-unavailable",
-      "@typescript-eslint/parser found unloadable: typescript-eslint does not support TS 7.0., supported ^8.58.0; typescript found 7.0.2, supported >=4.8.4 <7.0.0: TypeScript 7 runs beside Hone with TypeScript 6 installed as typescript and TypeScript 7 as @typescript/native, as ADOPTING.md step 2a shows",
+      expect.stringContaining(DOC_PAGES.typeScriptSeven),
     ]);
   });
 

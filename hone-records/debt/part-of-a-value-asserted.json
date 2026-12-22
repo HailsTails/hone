@@ -3,11 +3,6 @@
   "records": [
     {
       "answers": "part-of-a-value-asserted#test-body",
-      "file": "delivery/packaging/building/package-plan.test.ts",
-      "findings": 10
-    },
-    {
-      "answers": "part-of-a-value-asserted#test-body",
       "file": "delivery/packaging/published-manifest/published-manifest.test.ts",
       "findings": 6
     },
@@ -140,11 +135,6 @@
       "answers": "part-of-a-value-asserted#test-body",
       "file": "src/infrastructure/discipline-exceptions-folder/version-one-why-chain.test.ts",
       "findings": 7
-    },
-    {
-      "answers": "part-of-a-value-asserted#test-body",
-      "file": "src/infrastructure/upgrade/version-one-settings/assessment.test.ts",
-      "findings": 2
     },
     {
       "answers": "part-of-a-value-asserted#test-body",

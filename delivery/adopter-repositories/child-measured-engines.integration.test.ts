@@ -44,7 +44,11 @@ const createProjectedEngines = async (request: {
   fileText.write({ path: `${repo}/eslint.config.mjs`, text: request.eslintConfig });
   fileText.write({ path: `${repo}/a.ts`, text: "export const a = (b: string[]) => b[0]!;\n" });
   await runToolCommand({ process: cli, moduleUrl: import.meta.resolve("../../src/hone.ts") });
-  commands.run({ command: "git", arguments: ["add", "--all"], directory: repo });
+  commands.run({
+    command: "git",
+    arguments: ["--git-dir", `${repo}/.git`, "--work-tree", repo, "add", "--all"],
+    directory: repo,
+  });
   const execution = createDefaultMeasurementExecutionPort();
   const located = { installRoot, repoRoot: repo, path: createDefaultPathPort({}) };
   return {

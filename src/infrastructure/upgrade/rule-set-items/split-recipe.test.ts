@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 
-import type { ItemTexts, SplitRecipe } from "../../content-files/item-folders/found-item.ts";
-import { mapRecipeToSplit } from "./split-recipe.ts";
+import type { SplitRecipe } from "../../content-files/item-folders/found-item.ts";
+import type { ItemTexts } from "../../content-files/item-folders/item-text.ts";
+import { mapPageToUnmatched, mapRecipeToSplit, type UnmatchedExamples } from "./split-recipe.ts";
 
 type SplitRow = {
   readonly name: string;
@@ -81,6 +82,25 @@ describe("mapRecipeToSplit", () => {
       },
     },
     {
+      name: "an introduction and a section that each start with an indented code block, keeping the indent",
+      recipe: {
+        page: "# A\n\n## Examples\n\n    npm run a\n\n### An else\n\n    if (a) return;\n    b();\n",
+        facts:
+          '{ "examples": [{ "anchor": "an-else", "answers": [{ "check": "a#b", "form": "c" }] }] }',
+      },
+      expected: {
+        recipe: { page: "# A\n\n## Examples\n\n    npm run a\n", facts: "{}\n" },
+        examples: [
+          {
+            name: "an-else",
+            page: "# An else\n\n    if (a) return;\n    b();\n",
+            facts:
+              '{\n  "answers": [\n    {\n      "check": "a#b",\n      "form": "c"\n    }\n  ]\n}\n',
+          },
+        ],
+      },
+    },
+    {
       name: "an example the page has no section for, titled by its anchor",
       recipe: {
         page: "# A\n",
@@ -133,5 +153,28 @@ describe("mapRecipeToSplit", () => {
     const split = mapRecipeToSplit({ page: "# A\n", facts });
 
     expect(split).toEqual({ outcome: "failed", error: refusal });
+  });
+});
+
+describe("mapPageToUnmatched", () => {
+  it.each<{
+    readonly name: string;
+    readonly page: string;
+    readonly expected: UnmatchedExamples;
+  }>([
+    {
+      name: "nothing when each example has its heading",
+      page: "# A\n\n## Examples\n\n### An else\n\n## Notes\n\n### Other\n",
+      expected: { examples: [], headings: [] },
+    },
+    {
+      name: "the example and the heading that was edited away from it",
+      page: "# A\n\n## Examples\n\n### An else (edited)\n",
+      expected: { examples: ["an-else"], headings: ["An else (edited)"] },
+    },
+  ])("gives $name", ({ page, expected }) => {
+    const unmatched = mapPageToUnmatched({ page, examples: ["an-else"] });
+
+    expect(unmatched).toEqual(expected);
   });
 });

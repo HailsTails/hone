@@ -364,8 +364,9 @@ describe("createSelectionFile refusing a malformed selection", () => {
         clauses: { "CD-14#class-syntax": "walker" },
         assessment: { waivedClauses: "not-run" },
       },
-      detail:
-        '✖ removed: "waivedClauses"; in clauses, mark a clause "not-run" when its mechanism does not run, or "not-adopted" when its rule does not apply; see MIGRATING.md section 12\n  → at assessment',
+      detail: expect.stringMatching(
+        /"waivedClauses".*"not-run".*"not-adopted".*\n.*→ at assessment$/,
+      ),
     },
     {
       name: "a forfeiture that is not one of the two",
@@ -412,8 +413,9 @@ describe("createSelectionFile refusing a malformed selection", () => {
       error: {
         kind: "file-malformed",
         path: "/repo/disciplines.json",
-        detail:
-          '✖ removed: "waivedClauses"; in clauses, mark a clause "not-run" when its mechanism does not run, or "not-adopted" when its rule does not apply; see MIGRATING.md section 12. not available in this version: "eslint"; assessment takes "forfeiture" only\n  → at assessment',
+        detail: expect.stringMatching(
+          /"waivedClauses".*"eslint".*"forfeiture".*\n.*→ at assessment$/,
+        ),
       },
     });
   });

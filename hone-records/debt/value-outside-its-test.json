@@ -3,11 +3,6 @@
   "records": [
     {
       "answers": "value-outside-its-test#test-body",
-      "file": "delivery/adopter-repositories/version-two-adopter.integration.test.ts",
-      "findings": 4
-    },
-    {
-      "answers": "value-outside-its-test#test-body",
       "file": "delivery/architecture/eslint-major-imports.integration.test.ts",
       "findings": 1
     },
@@ -505,11 +500,6 @@
       "answers": "value-outside-its-test#test-body",
       "file": "src/infrastructure/printed-report/symptoms/symptom-lines.test.ts",
       "findings": 3
-    },
-    {
-      "answers": "value-outside-its-test#test-body",
-      "file": "src/infrastructure/upgrade/item-facts/item-facts-moves.test.ts",
-      "findings": 1
     },
     {
       "answers": "value-outside-its-test#test-body",

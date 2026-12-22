@@ -4,6 +4,7 @@ import {
   answeredAt,
   type AnsweredByPlace,
 } from "../../../../../domain/records/answering/records-by-place.ts";
+import { DOC_PAGES, mapDocPageToText } from "../../../../../domain/report/doc-page.ts";
 import type { AbsolutePath } from "../../../../../domain/repository/absolute-path-types.ts";
 import type { RepoPath } from "../../../../../domain/repository/repo-path-types.ts";
 import { isRepoPathText } from "../../../../../domain/repository/repo-path.ts";
@@ -142,7 +143,7 @@ const unloadableConfigDetail = (request: {
         location: request.location,
       });
     case "none":
-      return `no eslint.config.* applies to ${request.file}. Create one at the repository root that spreads ${request.location.names.projectionFile} last, as ADOPTING.md step 4a shows.`;
+      return `no eslint.config.* applies to ${request.file}. Create one at the repository root that spreads ${request.location.names.projectionFile} last, as ${mapDocPageToText({ page: DOC_PAGES.eslintChecks })} shows.`;
     case "unknown":
       return `the ESLint config for ${request.file} failed to load: ${message} Fix that config.`;
   }

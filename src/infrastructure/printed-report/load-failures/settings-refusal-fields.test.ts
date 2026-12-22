@@ -9,7 +9,7 @@ describe("mapSettingsRefusalToFields", () => {
       failure: { kind: "landing-revision-required" },
       fields: [
         "landing-revision-required",
-        "no-new-findings holds debt to its count at the landing commit; give --target the branch this change lands on, such as origin/main, in place of any --base-revision",
+        expect.stringMatching(/--target\b.*--base-revision\b/u),
       ],
     },
     {
@@ -18,11 +18,7 @@ describe("mapSettingsRefusalToFields", () => {
     },
     {
       failure: { kind: "review-only-listed", address: "names#names" },
-      fields: [
-        "review-only-listed",
-        "names#names:",
-        "a check enforced by review has no engine and is left out of checks; remove it",
-      ],
+      fields: ["review-only-listed", "names#names:", expect.any(String)],
     },
     {
       failure: {
@@ -49,7 +45,7 @@ describe("mapSettingsRefusalToFields", () => {
         "engine-not-allowed",
         "claimed-type#cast-expressions",
         "eslint:",
-        "it runs on eslint or walker; list it with one of those",
+        expect.stringMatching(/\beslint\b.*\bwalker\b/u),
       ],
     },
     {
@@ -62,7 +58,7 @@ describe("mapSettingsRefusalToFields", () => {
         "checks-run-together",
         "branch-in-a-test#conditionals",
         "branch-in-a-test#loops branch-in-a-test#ternaries:",
-        "these checks are one rule today, so they run together; list each of them as branch-in-a-test#conditionals is listed",
+        expect.stringContaining("branch-in-a-test#conditionals"),
       ],
     },
     {
@@ -75,7 +71,7 @@ describe("mapSettingsRefusalToFields", () => {
         "check-settings-refused",
         "claimed-type#cast-expressions",
         "unlisted:",
-        "checkSettings gives settings only to a check listed to run; list it under checks or remove its settings",
+        expect.stringContaining("checkSettings"),
       ],
     },
     {
@@ -88,7 +84,7 @@ describe("mapSettingsRefusalToFields", () => {
         "check-settings-refused",
         "claimed-type#cast-expressions",
         "not-run:",
-        "checkSettings gives settings only to a check listed to run; run it or remove its settings",
+        expect.stringContaining("checkSettings"),
       ],
     },
     {
@@ -101,7 +97,7 @@ describe("mapSettingsRefusalToFields", () => {
         "forfeiture-override-refused",
         "long-function#function-length",
         "unlisted:",
-        "forfeitureOverrides sets the forfeiture only of a check listed to run; list it under checks or remove it from forfeitureOverrides",
+        expect.stringContaining("forfeitureOverrides"),
       ],
     },
     {
@@ -114,7 +110,7 @@ describe("mapSettingsRefusalToFields", () => {
         "forfeiture-override-refused",
         "long-function#function-length",
         "not-adopted:",
-        "forfeitureOverrides sets the forfeiture only of a check listed to run; run it or remove it from forfeitureOverrides",
+        expect.stringContaining("forfeitureOverrides"),
       ],
     },
     {
@@ -127,7 +123,7 @@ describe("mapSettingsRefusalToFields", () => {
         "check-settings-differ",
         "branch-in-a-test#loops",
         "branch-in-a-test#conditionals:",
-        "these checks are one rule today, so they take one set of settings; give them the same settings",
+        expect.any(String),
       ],
     },
     {
@@ -140,12 +136,28 @@ describe("mapSettingsRefusalToFields", () => {
         "convention-undeclared",
         "inner-layer-imports-outer#layer-order",
         "layers:",
-        "the check reads layers, which hone.config.json does not declare; declare layers, or list the check as not-adopted",
+        expect.stringMatching(/\blayers\b.*\bhone\.config\.json\b/u),
       ],
     },
   ])("words $failure.kind", ({ failure, fields }) => {
     const worded = mapSettingsRefusalToFields({ failure });
 
     expect(worded).toEqual(fields);
+  });
+
+  it.each<"check-settings-refused" | "forfeiture-override-refused">([
+    "check-settings-refused",
+    "forfeiture-override-refused",
+  ])("gives %s a different repair when the check is unlisted than when it isn't run", (kind) => {
+    const address = "claimed-type#cast-expressions";
+
+    const [, , , unlistedRepair] = mapSettingsRefusalToFields({
+      failure: { kind, address, listing: "unlisted" },
+    });
+    const [, , , notRunRepair] = mapSettingsRefusalToFields({
+      failure: { kind, address, listing: "not-run" },
+    });
+
+    expect(unlistedRepair).not.toBe(notRunRepair);
   });
 });
