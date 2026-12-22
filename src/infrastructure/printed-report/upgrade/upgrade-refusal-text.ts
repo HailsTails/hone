@@ -119,6 +119,17 @@ const mapClauseNameRefusalToLine = (request: { readonly refusal: ClauseNameRefus
   }
 };
 
+export const mapVersionOneRefusalToHeading = (request: {
+  readonly kind: "version-one-settings-refused" | "version-one-names-refused";
+}): string => {
+  switch (request.kind) {
+    case "version-one-settings-refused":
+      return `version 1's own run could not be made, because its selection cannot be moved onto this version's checks. ${FIX_EACH_LINE_BELOW}`;
+    case "version-one-names-refused":
+      return `version 1's own run could not be made, because its clauses do not each map to one check of this version. ${FIX_EACH_LINE_BELOW}`;
+  }
+};
+
 const mapOracleFailureToLines = (request: {
   readonly failure: OracleFailure;
 }): readonly string[] => {
@@ -128,12 +139,12 @@ const mapOracleFailureToLines = (request: {
       return [`version 1's own run could not be made (${failure.detail}). ${FIX_WHAT_IT_NAMES}`];
     case "version-one-settings-refused":
       return [
-        `version 1's own run could not be made, because its selection cannot be moved onto this version's checks. ${FIX_EACH_LINE_BELOW}`,
+        mapVersionOneRefusalToHeading({ kind: failure.kind }),
         ...failure.refusals.map((refusal) => mapMappingRefusalToLine({ refusal })),
       ];
     case "version-one-names-refused":
       return [
-        `version 1's own run could not be made, because its clauses do not each map to one check of this version. ${FIX_EACH_LINE_BELOW}`,
+        mapVersionOneRefusalToHeading({ kind: failure.kind }),
         ...failure.refusals.map((refusal) => mapClauseNameRefusalToLine({ refusal })),
       ];
     case "version-one-unloaded":
