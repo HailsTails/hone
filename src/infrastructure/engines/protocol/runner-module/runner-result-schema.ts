@@ -2,6 +2,7 @@ import { z } from "zod";
 
 import {
   type CaseVerdict,
+  type CheckCaseVerdict,
   PROJECTION_WRITE_EFFECTS,
   type ProjectionWrite,
 } from "../../../../domain/runner/runner-result-types.ts";
@@ -37,6 +38,19 @@ export const caseVerdictSchema = z
 export const isCaseVerdictSchemaEqual: Equal<
   DeepReadonly<z.output<typeof caseVerdictSchema>>,
   CaseVerdict
+> = true;
+
+export const checkCaseVerdictSchema = z
+  .object({
+    check: z.templateLiteral([z.string(), "#", z.string()]),
+    caseName: z.string(),
+    flaggedLines: z.array(z.number().int().min(1)).readonly(),
+  })
+  .readonly();
+
+export const isCheckCaseVerdictSchemaEqual: Equal<
+  DeepReadonly<z.output<typeof checkCaseVerdictSchema>>,
+  CheckCaseVerdict
 > = true;
 
 export const projectionWriteSchema = z

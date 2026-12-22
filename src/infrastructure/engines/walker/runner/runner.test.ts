@@ -86,16 +86,18 @@ describe("runner", () => {
     assert(firstEdition.outcome === "ok");
 
     const conformed = await namedChecksRunner.conform({
-      binding: {
-        address: "example#first-check",
-        ruleSet: "hone",
-        engine: "walker",
-        anchor: { kind: "file" },
-        pieceRoot: "/install/mechanisms/audit/XX-1",
-        settingValues: {},
-        edition: firstEdition.value,
-        settings: { module: "../x.ts" },
-      },
+      bindings: [
+        {
+          address: "example#first-check",
+          ruleSet: "hone",
+          engine: "walker",
+          anchor: { kind: "file" },
+          pieceRoot: "/install/mechanisms/audit/XX-1",
+          settingValues: {},
+          edition: firstEdition.value,
+          settings: { module: "../x.ts" },
+        },
+      ],
       cases: [
         {
           name: "one line",

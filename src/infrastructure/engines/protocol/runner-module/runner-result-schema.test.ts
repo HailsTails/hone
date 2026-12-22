@@ -6,6 +6,7 @@ import {
 } from "../../../../domain/runner/runner-result-types.ts";
 import {
   caseVerdictSchema,
+  checkCaseVerdictSchema,
   projectionWriteSchema,
   runnerCallResultSchema,
   runnerResultSchema,
@@ -37,6 +38,33 @@ describe("caseVerdictSchema", () => {
   it("infers flagged lines as a readonly array", () => {
     const readonlyLines: Equal<CaseVerdict["flaggedLines"], readonly number[]> = true;
     expect(readonlyLines).toBe(true);
+  });
+});
+
+describe("checkCaseVerdictSchema", () => {
+  it("accepts a case's flagged lines under the check they belong to", () => {
+    const parsed = checkCaseVerdictSchema.safeParse({
+      check: "authored-class-or-this#class-keyword",
+      caseName: "class",
+      flaggedLines: [1],
+    });
+
+    expect(parsed).toEqual({
+      success: true,
+      data: { check: "authored-class-or-this#class-keyword", caseName: "class", flaggedLines: [1] },
+    });
+  });
+
+  it.each([
+    { name: "no check", verdict: { caseName: "class", flaggedLines: [1] } },
+    {
+      name: "a check that is not an address",
+      verdict: { check: "class-keyword", caseName: "class", flaggedLines: [] },
+    },
+  ])("refuses a verdict with $name", ({ verdict }) => {
+    const parsed = checkCaseVerdictSchema.safeParse(verdict);
+
+    expect(parsed.success).toBe(false);
   });
 });
 

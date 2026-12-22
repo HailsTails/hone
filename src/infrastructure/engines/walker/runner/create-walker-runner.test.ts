@@ -1078,11 +1078,13 @@ describe("createWalkerRunner run, type directives several bindings or conform me
     });
 
     const conformance = await runner.conform({
-      binding: escapingClause({
-        address: FIRST,
-        escapingDirectives: [IGNORE],
-        edition: firstEdition.value,
-      }),
+      bindings: [
+        escapingClause({
+          address: FIRST,
+          escapingDirectives: [IGNORE],
+          edition: firstEdition.value,
+        }),
+      ],
       cases: [
         { name: "a directive", fileName: alpha.value, source: DIRECTIVE_SOURCE, expectedLines: [] },
       ],
@@ -1090,7 +1092,7 @@ describe("createWalkerRunner run, type directives several bindings or conform me
 
     expect(conformance).toEqual({
       outcome: "ok",
-      value: [{ caseName: "a directive", flaggedLines: [] }],
+      value: [{ check: FIRST, caseName: "a directive", flaggedLines: [] }],
     });
   });
 
@@ -1174,7 +1176,7 @@ describe("createWalkerRunner conform", () => {
     });
 
     const conformance = await runner.conform({
-      binding: firstClause,
+      bindings: [firstClause],
       cases: [
         { name: "let on line two", fileName: alpha, source: SOURCE, expectedLines: [1, 2] },
         {
@@ -1189,11 +1191,69 @@ describe("createWalkerRunner conform", () => {
     expect(conformance).toEqual({
       outcome: "ok",
       value: [
-        { caseName: "let on line two", flaggedLines: [1, 2] },
-        { caseName: "let on line one", flaggedLines: [1] },
+        { check: FIRST, caseName: "let on line two", flaggedLines: [1, 2] },
+        { check: FIRST, caseName: "let on line one", flaggedLines: [1] },
       ],
     });
     expect(read).not.toHaveBeenCalled();
+  });
+
+  it("prepares a case once for several checks and gives each check the lines of its own hits", async () => {
+    const alpha = createRepoPath(ALPHA);
+    assert(alpha.outcome === "ok");
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    const firstClause = clauseFor({
+      address: FIRST,
+      module: "shared.ts",
+      edition: firstEdition.value,
+    });
+    const secondClause = clauseFor({
+      address: SECOND,
+      module: "shared.ts",
+      edition: firstEdition.value,
+    });
+    const createPreparedCheck = vi.fn<WalkerPiece["createPreparedCheck"]>().mockReturnValue({
+      outcome: "ok",
+      value: {
+        createFileCheck: () => ({
+          outcome: "ok",
+          value: {
+            kind: "syntax",
+            createObservers: ({ createAnchor }) => ({
+              readHits: () => [
+                {
+                  check: SECOND,
+                  anchor: createAnchor({ position: LET_POSITION }),
+                  snippet: "let b = 2;",
+                },
+              ],
+            }),
+          },
+        }),
+        readHits: () => ({ outcome: "ok", value: [] }),
+      },
+    });
+    const runner = runnerWith({
+      fileText: fileTextOf({ read: vi.fn() }),
+      modules: modulesOf({ check: { createPreparedCheck } }),
+    });
+
+    const conformance = await runner.conform({
+      bindings: [firstClause, secondClause],
+      cases: [
+        { name: "let on line two", fileName: alpha.value, source: SOURCE, expectedLines: [2] },
+      ],
+    });
+
+    expect(conformance).toEqual({
+      outcome: "ok",
+      value: [
+        { check: FIRST, caseName: "let on line two", flaggedLines: [] },
+        { check: SECOND, caseName: "let on line two", flaggedLines: [2] },
+      ],
+    });
+    expect(createPreparedCheck).toHaveBeenCalledOnce();
   });
 
   it("prepares each case over a disk holding only that case's file under the case root", async () => {
@@ -1212,7 +1272,7 @@ describe("createWalkerRunner conform", () => {
       fileText: fileTextOf({ read: vi.fn() }),
       modules: modulesOf({ check: { createPreparedCheck } }),
     }).conform({
-      binding: firstClause,
+      bindings: [firstClause],
       cases: [{ name: "config", fileName: configPath.value, source: "{}", expectedLines: [] }],
     });
 
@@ -1244,7 +1304,7 @@ describe("createWalkerRunner conform", () => {
       fileText: fileTextOf({ read: vi.fn() }),
       modules: modulesOf({ check: { createPreparedCheck } }),
     }).conform({
-      binding,
+      bindings: [binding],
       cases: [
         { name: "config", fileName: configPath.value, source: "{}", expectedLines: [], layers },
       ],
@@ -1273,7 +1333,7 @@ describe("createWalkerRunner conform", () => {
       fileText: fileTextOf({ read: vi.fn() }),
       modules: modulesOf({ check: { createPreparedCheck } }),
     }).conform({
-      binding,
+      bindings: [binding],
       cases: [{ name: "config", fileName: configPath.value, source: "{}", expectedLines: [] }],
     });
 
@@ -1306,7 +1366,7 @@ describe("createWalkerRunner conform", () => {
       fileText: fileTextOf({ read: vi.fn() }),
       modules: modulesOf({ check: { createPreparedCheck } }),
     }).conform({
-      binding: firstClause,
+      bindings: [firstClause],
       cases: [{ name: "config", fileName: configPath.value, source: "{}", expectedLines: [] }],
     });
 
@@ -1344,7 +1404,7 @@ describe("createWalkerRunner conform", () => {
       fileText: fileTextOf({ read: vi.fn() }),
       modules: modulesOf({ check: { createPreparedCheck } }),
     }).conform({
-      binding: firstClause,
+      bindings: [firstClause],
       cases: [{ name: "config", fileName: configPath.value, source: "{}", expectedLines: [] }],
     });
     const [[{ repository }]] = createPreparedCheck.mock.calls;
@@ -1369,7 +1429,7 @@ describe("createWalkerRunner conform", () => {
       fileText: fileTextOf({ read: vi.fn() }),
       modules: modulesOf({ check: { createPreparedCheck } }),
     }).conform({
-      binding: firstClause,
+      bindings: [firstClause],
       cases: [{ name: "config", fileName: configPath.value, source: "{}", expectedLines: [] }],
     });
 

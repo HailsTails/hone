@@ -69,7 +69,7 @@ describe("CD-14 class-syntax audit check over TypeScript's own parse", () => {
     assert(loaded.outcome === "ok", "TypeScript loads from the development install");
 
     const conformed = await createFixtureRunner(loaded.value).conform({
-      binding: { ...CLAUSE, edition: firstEdition.value },
+      bindings: [{ ...CLAUSE, edition: firstEdition.value }],
       cases: [
         {
           name,
@@ -80,7 +80,10 @@ describe("CD-14 class-syntax audit check over TypeScript's own parse", () => {
       ],
     });
 
-    expect(conformed).toEqual({ outcome: "ok", value: [{ caseName: name, flaggedLines: [] }] });
+    expect(conformed).toEqual({
+      outcome: "ok",
+      value: [{ check: CLAUSE.address, caseName: name, flaggedLines: [] }],
+    });
   });
 
   it("anchors a class on line 3 at its class keyword, as the fake-port runner test does", async () => {
