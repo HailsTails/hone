@@ -1,0 +1,3 @@
+{
+  "misses": "Imports through a package name, a `paths` alias, a `#` subpath import or a computed specifier; a name bound by `require(...)` or `import()`; an import bound to another local name and then called; an adapter's export passed on through an index file in a judged layer; an adapter built from a value passed in; imports of files git does not track."
+}

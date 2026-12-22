@@ -2,7 +2,7 @@ import { assert, expect, it } from "vitest";
 
 import { createRepoPath } from "../repository/repo-path.ts";
 import type { Layer } from "./conventions.ts";
-import { mapFileToLayer } from "./layers.ts";
+import { mapFileToLayer, mapLayersToReach } from "./layers.ts";
 
 it("names the layer of the folder a file sits in", () => {
   const domainFolder = createRepoPath("src/domain");
@@ -64,4 +64,24 @@ it("names no layer for a file outside every listed folder", () => {
   const layer = mapFileToLayer({ layers: [domain], file: file.value });
 
   expect(layer).toBeUndefined();
+});
+
+it.each([
+  { name: "itself", target: "application", reach: "reached" },
+  { name: "a layer it lists in its reaches", target: "domain", reach: "reached" },
+  { name: "a layer it does not list", target: "infrastructure", reach: "unreached" },
+] as const)("reads a layer reaching $name as $reach", ({ target, reach }) => {
+  const folder = createRepoPath("src/application");
+  assert(folder.outcome === "ok");
+  const importer: Layer = {
+    name: "application",
+    role: "application",
+    folders: [folder.value],
+    reaches: ["domain"],
+  };
+  const targetLayer: Layer = { name: target, role: "domain", folders: [], reaches: [] };
+
+  const reached = mapLayersToReach({ importer, target: targetLayer });
+
+  expect(reached).toBe(reach);
 });

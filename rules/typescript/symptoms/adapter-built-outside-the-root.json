@@ -1,6 +1,6 @@
 {
   "group": "Layers and wiring",
-  "seen": "A call to an adapter's factory anywhere but the entry point.",
+  "seen": "A call to anything an adapter's file exports, anywhere but the entry point.",
   "mayIndicate": [
     {
       "case": "builds-the-real-implementations",

@@ -2,6 +2,8 @@ import type { ImportSpecifierSite } from "../../../../application/ports/syntax/i
 import type { RepoPath } from "../../../../domain/repository/repo-path-types.ts";
 import { MODULE_MOCK_RECEIVERS } from "./pieces/module-mock-call.ts";
 import type {
+  ImportDeclaration,
+  NamedImportBindings,
   SyntaxApi,
   SyntaxNode,
   SyntaxTree,
@@ -125,3 +127,35 @@ export const createImportSpecifierSites =
     const tree = options.parse.parse({ fileName: file, source: text });
     return mapTreeToSites({ parse: options.parse, tree, node: tree });
   };
+
+const mapNamedBindingsToNames = (request: {
+  readonly syntaxApi: SyntaxApi;
+  readonly bindings: NamedImportBindings | undefined;
+}): readonly string[] => {
+  const { syntaxApi, bindings } = request;
+  if (bindings === undefined) return [];
+  if (syntaxApi.isNamespaceImport(bindings)) return [bindings.name.text];
+  return bindings.elements.filter(({ isTypeOnly }) => !isTypeOnly).map(({ name }) => name.text);
+};
+
+const mapImportDeclarationToNames = (request: {
+  readonly syntaxApi: SyntaxApi;
+  readonly node: ImportDeclaration;
+}): readonly string[] => {
+  const clause = request.node.importClause;
+  if (clause === undefined || clause.isTypeOnly) return [];
+  const named = mapNamedBindingsToNames({
+    syntaxApi: request.syntaxApi,
+    bindings: clause.namedBindings,
+  });
+  return clause.name === undefined ? named : [clause.name.text, ...named];
+};
+
+export const mapNodeToImportedValueNames = (request: {
+  readonly syntaxApi: SyntaxApi;
+  readonly node: SyntaxNode;
+}): readonly string[] => {
+  const { syntaxApi, node } = request;
+  if (syntaxApi.isImportDeclaration(node)) return mapImportDeclarationToNames({ syntaxApi, node });
+  return syntaxApi.isImportEqualsDeclaration(node) && !node.isTypeOnly ? [node.name.text] : [];
+};

@@ -1,7 +1,10 @@
 import { assert, describe, expect, it } from "vitest";
 
 import { createRepoPath } from "../../../../domain/repository/repo-path.ts";
-import { createImportSpecifierSites } from "./import-specifier-sites.ts";
+import {
+  createImportSpecifierSites,
+  mapNodeToImportedValueNames,
+} from "./import-specifier-sites.ts";
 import { defaultTypeScriptModules } from "./toolchain/typescript-parse.ts";
 import { createParsePort } from "./toolchain/typescript-toolchain.ts";
 
@@ -111,5 +114,46 @@ describe("createImportSpecifierSites", () => {
     });
 
     expect(found).toStrictEqual([]);
+  });
+});
+
+describe("mapNodeToImportedValueNames", () => {
+  it.each([
+    { name: "a named value import", text: 'import { build } from "./a.ts";\n', names: ["build"] },
+    {
+      name: "a default and a named value",
+      text: 'import open, { build } from "./a.ts";\n',
+      names: ["open", "build"],
+    },
+    { name: "a namespace import", text: 'import * as files from "./a.ts";\n', names: ["files"] },
+    {
+      name: "a renamed import, by its local name",
+      text: 'import { build as make } from "./a.ts";\n',
+      names: ["make"],
+    },
+    { name: "an import-equals", text: 'import files = require("./a.ts");\n', names: ["files"] },
+    { name: "an import type", text: 'import type { Port } from "./a.ts";\n', names: [] },
+    {
+      name: "type names beside a value",
+      text: 'import { type Port, build } from "./a.ts";\n',
+      names: ["build"],
+    },
+    { name: "an empty named list", text: 'import {} from "./a.ts";\n', names: [] },
+    { name: "a side-effect import", text: 'import "./a.ts";\n', names: [] },
+    {
+      name: "an import-equals of a type",
+      text: 'import type files = require("./a.ts");\n',
+      names: [],
+    },
+    { name: "a re-export", text: 'export { build } from "./a.ts";\n', names: [] },
+    { name: "an empty re-export", text: 'export {} from "./a.ts";\n', names: [] },
+  ] as const)("reads the value names $name binds", ({ text, names }) => {
+    const tree = syntaxApi.createSourceFile("a.ts", text, syntaxApi.ScriptTarget.Latest, true);
+    const [statement] = tree.statements;
+    assert(statement !== undefined);
+
+    const read = mapNodeToImportedValueNames({ syntaxApi, node: statement });
+
+    expect(read).toEqual(names);
   });
 });
