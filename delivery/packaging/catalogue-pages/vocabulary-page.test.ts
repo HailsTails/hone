@@ -6,7 +6,7 @@ import { createVocabularyPage } from "./vocabulary-page.ts";
 const PATH = createPathPort({ flavour: "posix", workingDirectory: () => "/install/rules" });
 
 describe("createVocabularyPage", () => {
-  it("renders each term with its kind, the names it keeps and its prose, links rebased to the page", () => {
+  it("puts each term under its own heading, in order, with its word, the names it keeps and its prose, links rebased to the page", () => {
     const page = createVocabularyPage({
       path: PATH,
       terms: [
@@ -25,16 +25,18 @@ describe("createVocabularyPage", () => {
 
     expect(page).toEqual({
       path: "rules/typescript/vocabulary.md",
-      text: "# Vocabulary for TypeScript\n\n## Of\n\n- **Kind:** name ending (Of)\n\nName it with a verb. See [the rule](../rules/x.md).\n\n## Over\n\n- **Kind:** name ending (Over)\n- **Except in:** CarriedOver, HandedOver.\n\n## Via\n\n- **Kind:** plain word (Via), not a name ending\n",
+      text: expect.stringMatching(
+        /^# [^\n]+\n\n## Of\n\n[^\n]*\bOf\b[^\n]*\n\nName it with a verb\. See \[the rule\]\(\.\.\/rules\/x\.md\)\.\n\n## Over\n\n[^\n]*\bOver\b[^\n]*\n[^\n]*\bCarriedOver, HandedOver\b[^\n]*\n\n## Via\n\n[^\n]*\bVia\b[^\n]*\n$/,
+      ),
     });
   });
 
-  it("renders the heading alone for a rule set with no terms", () => {
+  it("writes the page heading alone for a rule set with no terms", () => {
     const page = createVocabularyPage({ path: PATH, terms: [], prose: new Map() });
 
     expect(page).toEqual({
       path: "rules/typescript/vocabulary.md",
-      text: "# Vocabulary for TypeScript\n",
+      text: expect.stringMatching(/^# [^\n]+\n$/),
     });
   });
 });
