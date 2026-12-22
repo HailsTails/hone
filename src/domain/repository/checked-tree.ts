@@ -9,6 +9,7 @@ export type CheckedTree = {
 export type CheckedTreeReading = {
   readonly tree: CheckedTree;
   readonly unmatchedExcludes: readonly RepoPath[];
+  readonly unmatchedFixtures: readonly string[];
   readonly nestedRepositories: readonly RepoPath[];
   readonly fixtureFiles: readonly RepoPath[];
 };

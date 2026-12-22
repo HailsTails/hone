@@ -6,4 +6,5 @@ export type PruneOutcome = {
   readonly debts: PrunedDebt;
   readonly records: readonly UnansweringRecord[];
   readonly excludes: readonly RepoPath[];
+  readonly fixtures: readonly string[];
 };

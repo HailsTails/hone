@@ -403,6 +403,7 @@ const createStubStages = ({
       tree: { tracked: [], unchecked: [], declaredConfigRoots: [] },
       nestedRepositories: [],
       unmatchedExcludes: [],
+      unmatchedFixtures: [],
       fixtureFiles: [],
     },
   }),

@@ -4,7 +4,6 @@ import type { UnansweringRecord } from "../../../domain/records/answering/answer
 import type { PruneOutcome } from "../../../domain/records/debt/prune-outcome.ts";
 import type { RecordedDebtEffects } from "../../../domain/records/debt/recorded-debt-effects.ts";
 import type { RecountedDebt } from "../../../domain/records/debt/recounted-debt.ts";
-import type { AuthorisedLocation, Debt } from "../../../domain/records/hone-records/hone-record.ts";
 import type { AbsolutePath } from "../../../domain/repository/absolute-path-types.ts";
 import { createAbsoluteRoot } from "../../../domain/repository/absolute-path.ts";
 import type { RepoPath } from "../../../domain/repository/repo-path-types.ts";
@@ -16,7 +15,7 @@ import type { FileTextPort } from "../../ports/file-system/file-text-port.ts";
 import type { PathPort } from "../../ports/host/path-port.ts";
 import type { ProofEffects } from "../../ports/upgrade/proof-effect.ts";
 import type { Unrestored } from "../../ports/upgrade/proof-outcome.ts";
-import type { RecordCommands } from "../../ports/upgrade/record-commands.ts";
+import type { RecordCommandChanges, RecordCommands } from "../../ports/upgrade/record-commands.ts";
 import type { ProofQueries } from "../proof-writes/proof-writes.ts";
 import { runRecordCommands } from "./record-commands-upgrade.ts";
 
@@ -40,18 +39,26 @@ const createFakeRecordCommands = (overrides: Partial<RecordCommands>): RecordCom
     outcome: "ok",
     value: {
       changes: EMPTY_CHANGES,
-      done: { debts: { removed: [], recounted: [], unraised: [] }, records: [], excludes: [] },
+      done: {
+        debts: { removed: [], recounted: [], unraised: [] },
+        records: [],
+        excludes: [],
+        fixtures: [],
+      },
     },
   }),
   ...overrides,
 });
 
-const createDebtRecording = (done: Partial<RecordedDebtEffects>): RecordCommands["recordDebt"] =>
+const createDebtRecording = (recording: {
+  readonly changes: RecordCommandChanges;
+  readonly done: Partial<RecordedDebtEffects>;
+}): RecordCommands["recordDebt"] =>
   vi.fn<RecordCommands["recordDebt"]>().mockResolvedValue({
     outcome: "ok",
     value: {
-      changes: EMPTY_CHANGES,
-      done: { outcomes: [], recounted: [], unraised: [], increased: [], ...done },
+      changes: recording.changes,
+      done: { outcomes: [], recounted: [], unraised: [], increased: [], ...recording.done },
     },
   });
 
@@ -64,6 +71,7 @@ const createDebtPruning = (done: Partial<PruneOutcome>): RecordCommands["pruneDe
         debts: { removed: [], recounted: [], unraised: [] },
         records: [],
         excludes: [],
+        fixtures: [],
         ...done,
       },
     },
@@ -131,43 +139,19 @@ const createStaleProjectionRun = (file: RepoPath) =>
       context: "shared",
       failure: {
         kind: "projection-stale",
-        problem: {
-          scope: "projection",
-          engine: { name: "eslint" },
-          state: "out-of-date",
-          file,
-        },
+        problem: { scope: "projection", engine: { name: "eslint" }, state: "out-of-date", file },
         projectCommand: "hone project --repo /repo",
       },
     },
   }) as const;
 
-const STALE_AUTHORISED_LOCATION = {
-  kind: "authorised-location",
+const LOOP_KEYWORD_REACH = {
   symptom: { ruleSet: TOOL_RULE_SET, name: "loop-keyword" },
   reach: {
     reaches: "one-check",
     check: { name: "loops", symptom: { ruleSet: TOOL_RULE_SET, name: "loop-keyword" } },
   },
-  holding: {
-    held: "carried",
-    entry: {},
-    lacks: [],
-    standing: { judgement: "established" },
-    binding: {},
-  },
-} satisfies Omit<AuthorisedLocation, "file">;
-
-const LOWERED_DEBT = {
-  kind: "debt",
-  symptom: { ruleSet: TOOL_RULE_SET, name: "loop-keyword" },
-  reach: {
-    reaches: "one-check",
-    check: { name: "loops", symptom: { ruleSet: TOOL_RULE_SET, name: "loop-keyword" } },
-  },
-  findings: 3,
-  holding: { held: "stated" },
-} satisfies Omit<Debt, "file">;
+} as const;
 
 describe("runRecordCommands", () => {
   it("projects before and after each record command, each time over the files written so far", async () => {
@@ -215,6 +199,7 @@ describe("runRecordCommands", () => {
     });
 
     const projectedOver = vi.mocked(commands.project).mock.calls;
+
     expect(projectedOver).toEqual([
       [{ written: [settings] }],
       [{ written: [settings, firstProjected] }],
@@ -270,6 +255,7 @@ describe("runRecordCommands", () => {
     const removedOver = vi.mocked(commands.removeCarried).mock.calls;
     const recordedOver = vi.mocked(commands.recordDebt).mock.calls;
     const prunedOver = vi.mocked(commands.pruneDebt).mock.calls;
+
     expect(removedOver).toEqual([[{ written: [settings, first] }]]);
     expect(recordedOver).toEqual([[{ written: [settings, first, second] }]]);
     expect(prunedOver).toEqual([[{ written: [settings, first, second, third] }]]);
@@ -296,12 +282,9 @@ describe("runRecordCommands", () => {
       findings: 1,
     } as const;
     const commands = createFakeRecordCommands({
-      recordDebt: vi.fn<RecordCommands["recordDebt"]>().mockResolvedValue({
-        outcome: "ok",
-        value: {
-          changes: { write: [{ file: debtFile, text: "the debt" }], remove: [] },
-          done: { outcomes: [recorded], recounted: [], unraised: [], increased: [] },
-        },
+      recordDebt: createDebtRecording({
+        changes: { write: [{ file: debtFile, text: "the debt" }], remove: [] },
+        done: { outcomes: [recorded] },
       }),
     });
     const apply = vi
@@ -322,6 +305,7 @@ describe("runRecordCommands", () => {
     });
 
     const prunedOver = vi.mocked(commands.pruneDebt).mock.calls;
+
     expect(commandsDone).toEqual({
       outcome: "ok",
       value: {
@@ -349,7 +333,18 @@ describe("runRecordCommands", () => {
     const staleLocation: UnansweringRecord = {
       placed: {
         place: { file: placedFile, index: 0 },
-        record: { ...STALE_AUTHORISED_LOCATION, file: goneFile },
+        record: {
+          kind: "authorised-location",
+          ...LOOP_KEYWORD_REACH,
+          holding: {
+            held: "carried",
+            entry: {},
+            lacks: [],
+            standing: { judgement: "established" },
+            binding: {},
+          },
+          file: goneFile,
+        },
       },
       reason: "file-gone",
     };
@@ -387,7 +382,13 @@ describe("runRecordCommands", () => {
     const [debtFile, recordedFile, settings] = paths.value;
     const loweredByRecording: RecountedDebt = {
       place: { file: debtFile, index: 0 },
-      debt: { ...LOWERED_DEBT, file: recordedFile },
+      debt: {
+        kind: "debt",
+        ...LOOP_KEYWORD_REACH,
+        findings: 3,
+        holding: { held: "stated" },
+        file: recordedFile,
+      },
       findings: 2,
     };
     const loweredByPruning: RecountedDebt = {
@@ -396,7 +397,10 @@ describe("runRecordCommands", () => {
       findings: 0,
     };
     const commands = createFakeRecordCommands({
-      recordDebt: createDebtRecording({ recounted: [loweredByRecording] }),
+      recordDebt: createDebtRecording({
+        changes: EMPTY_CHANGES,
+        done: { recounted: [loweredByRecording] },
+      }),
       pruneDebt: createDebtPruning({
         debts: { removed: [], recounted: [loweredByPruning], unraised: [] },
       }),
@@ -421,7 +425,7 @@ describe("runRecordCommands", () => {
     });
   });
 
-  it("stops at a prune-debt that finds the projection stale, runs no later record command, and undoes what was written", async () => {
+  it("stops at a prune-debt that finds the projection stale and undoes what was written", async () => {
     const roots = everyOk({
       entries: ["/repo/hone.config.json", "/repo/hone-records", "/repo"] as const,
       resolve: createAbsoluteRoot,
@@ -440,17 +444,9 @@ describe("runRecordCommands", () => {
         .fn<RecordCommands["pruneDebt"]>()
         .mockResolvedValue({ outcome: "failed", error: staleRun }),
     });
-    const originalSettings = {
-      kind: "file-created",
-      path: configJson,
-    } as const;
-    const recordsDirectory = {
-      kind: "directory-created",
-      path: records,
-    } as const;
-    const unrestored = [
-      { written: "file-created", path: originalSettings.path, detail: "EBUSY" },
-    ] as const;
+    const originalSettings = { kind: "file-created", path: configJson } as const;
+    const recordsDirectory = { kind: "directory-created", path: records } as const;
+    const unrestored = [{ written: "file-created", path: configJson, detail: "EBUSY" }] as const;
     const undo = vi.fn<ProofEffects["undo"]>().mockReturnValueOnce(unrestored);
 
     const commandsDone = await runRecordCommands({
@@ -462,8 +458,8 @@ describe("runRecordCommands", () => {
       written: [settings],
     });
 
-    const projectedOver = vi.mocked(commands.project).mock.calls;
     const undone = undo.mock.calls;
+
     expect(commandsDone).toEqual({
       outcome: "failed",
       error: {
@@ -474,12 +470,43 @@ describe("runRecordCommands", () => {
         removedByVersionOne: [],
       },
     });
+    expect(undone).toEqual([[{ writes: [originalSettings, recordsDirectory] }]]);
+  });
+
+  it("projects no more after a prune-debt that finds the projection stale", async () => {
+    const repoRoot = createAbsoluteRoot("/repo");
+    assert(repoRoot.outcome === "ok");
+    const paths = everyOk({
+      entries: ["hone.config.json", "hone.eslint.mjs"] as const,
+      resolve: createRepoPath,
+    });
+    assert(paths.outcome === "ok");
+    const [settings, projection] = paths.value;
+    const commands = createFakeRecordCommands({
+      pruneDebt: vi
+        .fn<RecordCommands["pruneDebt"]>()
+        .mockResolvedValue({ outcome: "failed", error: createStaleProjectionRun(projection) }),
+    });
+
+    await runRecordCommands({
+      queries: queryWith({}),
+      effects: {
+        apply: vi.fn<ProofEffects["apply"]>(),
+        undo: vi.fn<ProofEffects["undo"]>().mockReturnValue([]),
+      },
+      commands,
+      repoRoot: repoRoot.value,
+      writes: [],
+      written: [settings],
+    });
+
+    const projectedOver = vi.mocked(commands.project).mock.calls;
+
     expect(projectedOver).toEqual([
       [{ written: [settings] }],
       [{ written: [settings] }],
       [{ written: [settings] }],
     ]);
-    expect(undone).toEqual([[{ writes: [originalSettings, recordsDirectory] }]]);
   });
 
   it("names a record command that throws as its failed run", async () => {

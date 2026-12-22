@@ -63,6 +63,7 @@ type ReportInputs = {
   readonly renamed: RenamedPaths;
   readonly tracked: readonly RepoPath[];
   readonly unmatchedExcludes: readonly RepoPath[];
+  readonly unmatchedFixtures: readonly string[];
   readonly nestedRepositories: readonly RepoPath[];
   readonly available: readonly Check[];
 };
@@ -183,7 +184,13 @@ const createRunReport = (
         }
       : { judged: answering.judged }),
     assessment: createRunAssessments(request),
-    "settings-notes": request.notes,
+    "settings-notes": [
+      ...request.notes,
+      ...request.unmatchedFixtures.map((name): SettingsNote => ({
+        kind: "unmatched-fixture",
+        name,
+      })),
+    ],
     "record-notes": records.notes,
     carried: mapPlacedRecordsToCarriedListings({ records: records.records }),
     symptoms: mapFindingsToSymptoms({ engines, findings: answering.findings }),

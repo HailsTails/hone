@@ -511,6 +511,7 @@ const createReportFixtures = () => {
     tracked: [],
     nestedRepositories: [],
     unmatchedExcludes: [],
+    unmatchedFixtures: [],
     content: createRuleContent({
       catalogues: [{ ruleSet: TOOL_RULE_SET, catalogue: catalogue.reportCatalogue }],
     }),
@@ -1098,6 +1099,7 @@ describe("createNamedRunReport, findings and records", () => {
       selection: selectsCast,
       records: { ...NO_RECORDS, records: [debt] },
       unmatchedExcludes: [distFolder, coverageFolder],
+      unmatchedFixtures: [],
       runs: [
         {
           ...createEngineRun({ hits: [castHit], projection: "current", fileA, projectionFile }),
@@ -1154,6 +1156,7 @@ describe("createNamedRunReport, findings and records", () => {
       answer,
       selection: selectsCast,
       unmatchedExcludes: [distFolder],
+      unmatchedFixtures: [],
       runs: [createEngineRun({ hits: [castHit], projection: "current", fileA, projectionFile })],
     });
 
@@ -2127,6 +2130,17 @@ describe("createNamedRunReport, the selection and the settings", () => {
       editions: [{ check: cast, engine: ESLINT_ENGINE, edition: "1", latest: "2" }],
       available: [{ name: "syntax", symptom: CLAIMED_TYPE_ADDRESS }],
       "settings-notes": [{ kind: "declared-not-read", key: "layers" }],
+    });
+  });
+
+  it("notes each fixtures name the checked tree found unmatched", () => {
+    const { runRequest } = createReportFixtures();
+
+    const report = createNamedRunReport({ ...runRequest, unmatchedFixtures: ["test-data"] });
+
+    expect(report).toEqual({
+      ...EMPTY_REPORT,
+      "settings-notes": [{ kind: "unmatched-fixture", name: "test-data" }],
     });
   });
 

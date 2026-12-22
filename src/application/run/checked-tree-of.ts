@@ -2,7 +2,10 @@ import type { LoadFailure } from "../../domain/report/load-failure.ts";
 import type { AbsolutePath } from "../../domain/repository/absolute-path-types.ts";
 import type { CheckedTreeReading } from "../../domain/repository/checked-tree.ts";
 import { createUnmatchedExcludes, exclusionOf } from "../../domain/repository/exclusion.ts";
-import { mapPathToFixturePlace } from "../../domain/repository/fixture-files.ts";
+import {
+  createUnmatchedFixtures,
+  mapPathToFixturePlace,
+} from "../../domain/repository/fixture-files.ts";
 import type { RepoPath } from "../../domain/repository/repo-path-types.ts";
 import type { Result } from "../../domain/result.ts";
 import { createNestedRepositories } from "../../domain/settings/nested-repositories.ts";
@@ -100,6 +103,10 @@ export const readCheckedTree = (request: TreeRequest): Result<CheckedTreeReading
           unmatchedExcludes: createUnmatchedExcludes({
             excluded: request.excluded,
             tracked: listed.value,
+          }),
+          unmatchedFixtures: createUnmatchedFixtures({
+            fixtures: request.fixtures,
+            files: listed.value,
           }),
           nestedRepositories,
           fixtureFiles,

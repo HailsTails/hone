@@ -25,6 +25,7 @@ const NOTHING_PRUNED = {
   debts: { removed: [], recounted: [], unraised: [] },
   records: [],
   excludes: [],
+  fixtures: [],
 } as const satisfies PruneOutcome;
 
 describe("mapRecordedDebtToRecordsChange", () => {
@@ -162,6 +163,14 @@ describe("mapPruneOutcomeToRecordsChange", () => {
     const generated = createRepoPath("src/generated");
     assert(generated.outcome === "ok");
     const outcome = { ...NOTHING_PRUNED, excludes: [generated.value] } as const;
+
+    const change = mapPruneOutcomeToRecordsChange(outcome);
+
+    expect(change).toBe("changed");
+  });
+
+  it("says prune-debt that removed a fixtures entry changed the records", () => {
+    const outcome = { ...NOTHING_PRUNED, fixtures: ["test-data"] } as const;
 
     const change = mapPruneOutcomeToRecordsChange(outcome);
 

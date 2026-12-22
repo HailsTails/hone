@@ -124,6 +124,7 @@ const createStubStages = (request: {
       tree: createTree(request.tracked),
       nestedRepositories: [],
       unmatchedExcludes: [],
+      unmatchedFixtures: [],
       fixtureFiles: [],
     },
   }),

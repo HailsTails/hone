@@ -679,6 +679,7 @@ const createStubStages = ({
       tree: { tracked: [fileA], unchecked: [], declaredConfigRoots: [] },
       nestedRepositories: [],
       unmatchedExcludes: [],
+      unmatchedFixtures: [],
       fixtureFiles: [],
     },
   }),
@@ -711,6 +712,7 @@ const createUnmeasuredStages = ({
         tree: { tracked: [], unchecked: [], declaredConfigRoots: [] },
         nestedRepositories: [],
         unmatchedExcludes: [],
+        unmatchedFixtures: [],
         fixtureFiles: [],
       },
     }),
@@ -2396,6 +2398,7 @@ describe("versionTwoPruneDebtCommandOf", () => {
           tree: { tracked: [fileA], unchecked: [], declaredConfigRoots: [] },
           nestedRepositories: [],
           unmatchedExcludes: [dist.value],
+          unmatchedFixtures: [],
           fixtureFiles: [],
         },
       }),
@@ -2422,6 +2425,51 @@ describe("versionTwoPruneDebtCommandOf", () => {
       written: [
         [{ path: "/repo/hone.config.json", text: '{ "version": 2, "exclude": ["src/vendored"] }' }],
       ],
+    });
+  });
+
+  it("removes each fixtures entry that matches no folder the run checks from the settings file, printing each entry removed", async () => {
+    const paths = everyOk({ entries: COMMAND_PATHS, resolve: createRepoPath });
+    assert(paths.outcome === "ok");
+    const [fileA, recordsFolder] = paths.value;
+    const reportParts = createReport();
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    const stages = createStubStages({
+      fileA,
+      reportParts,
+      edition: firstEdition.value,
+      tree: vi.fn<VersionTwoStages["tree"]>().mockReturnValue({
+        outcome: "ok",
+        value: {
+          tree: { tracked: [fileA], unchecked: [], declaredConfigRoots: [] },
+          nestedRepositories: [],
+          unmatchedExcludes: [],
+          unmatchedFixtures: ["test-data"],
+          fixtureFiles: [],
+        },
+      }),
+    });
+
+    const ran = await runCommandHandler({
+      recordsFolder,
+      handler: versionTwoPruneDebtCommandOf,
+      arguments: ["--repo", "/repo"],
+      stages,
+      held: recordsFolderPorts({
+        exists: "absent",
+        folders: [],
+        files: [],
+        text: '{ "version": 2, "fixtures": ["test-data"] }',
+      }),
+    });
+
+    expect({ writes: ran.writes, exits: ran.exits, written: ran.written }).toEqual({
+      writes: [
+        [{ text: expect.stringMatching(/^hone\.config\.json fixtures test-data removed\b/u) }],
+      ],
+      exits: [[{ code: 0 }]],
+      written: [[{ path: "/repo/hone.config.json", text: '{ "version": 2, "fixtures": [] }' }]],
     });
   });
 

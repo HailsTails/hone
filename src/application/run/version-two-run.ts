@@ -220,6 +220,7 @@ export const createVersionTwoInputs = (request: {
 type MeasuredEngines = Inputs & {
   readonly tree: CheckedTree;
   readonly unmatchedExcludes: readonly RepoPath[];
+  readonly unmatchedFixtures: readonly string[];
   readonly nestedRepositories: readonly RepoPath[];
   readonly fixtureFiles: readonly RepoPath[];
   readonly runs: readonly NamedEngineRun[];
@@ -248,6 +249,7 @@ export const measureEngines = async (request: {
           ...stageInputs,
           tree: tree.value.tree,
           unmatchedExcludes: tree.value.unmatchedExcludes,
+          unmatchedFixtures: tree.value.unmatchedFixtures,
           nestedRepositories: tree.value.nestedRepositories,
           fixtureFiles: tree.value.fixtureFiles,
           engines,
@@ -336,6 +338,7 @@ export const runVersionTwo = async (request: {
     records,
     tree,
     unmatchedExcludes,
+    unmatchedFixtures,
     nestedRepositories,
     fixtureFiles,
     runs,
@@ -356,6 +359,7 @@ export const runVersionTwo = async (request: {
     runs,
     tracked: tree.tracked,
     unmatchedExcludes,
+    unmatchedFixtures,
     nestedRepositories,
     answer,
     landing,

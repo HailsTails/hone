@@ -48,11 +48,6 @@
     },
     {
       "answers": "value-outside-its-test#test-body",
-      "file": "src/application/run/checked-tree-of.test.ts",
-      "findings": 4
-    },
-    {
-      "answers": "value-outside-its-test#test-body",
       "file": "src/application/run/planned-assessment.test.ts",
       "findings": 1
     },
@@ -95,11 +90,6 @@
       "answers": "value-outside-its-test#test-body",
       "file": "src/application/upgrade/record-answers/measurement.test.ts",
       "findings": 1
-    },
-    {
-      "answers": "value-outside-its-test#test-body",
-      "file": "src/application/upgrade/record-commands/record-commands-upgrade.test.ts",
-      "findings": 4
     },
     {
       "answers": "value-outside-its-test#test-body",
@@ -439,11 +429,6 @@
     {
       "answers": "value-outside-its-test#test-body",
       "file": "src/infrastructure/node/path-port.test.ts",
-      "findings": 1
-    },
-    {
-      "answers": "value-outside-its-test#test-body",
-      "file": "src/infrastructure/printed-report/run-state-lines.test.ts",
       "findings": 1
     },
     {

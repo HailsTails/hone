@@ -15,7 +15,7 @@ import type {
   VersionOneReadOf,
 } from "../../application/ports/records/version-one-reading.ts";
 import type { RunSettingsOf } from "../../application/ports/selection/selection-repository.ts";
-import type { ExcludeEntriesEditor } from "../../application/ports/settings/exclude-entries-editor.ts";
+import type { SettingsListEditor } from "../../application/ports/settings/settings-list-editor.ts";
 import type { SettingsText } from "../../application/ports/settings/settings-text.ts";
 import type { TeamNameMissing } from "../../application/ports/upgrade/plan-refusal.ts";
 import type { ProofCarriedOver } from "../../application/ports/upgrade/proof-outcome.ts";
@@ -255,6 +255,7 @@ const EMPTY_TREE_REACH = {
       value: {
         tree: { tracked: [], unchecked: [], declaredConfigRoots: [] },
         unmatchedExcludes: [],
+        unmatchedFixtures: [],
         nestedRepositories: [],
         fixtureFiles: [],
       },
@@ -275,6 +276,7 @@ const createUnmatchedExcludeReach = (excluded: RepoPath): FoundTreeReach => ({
       value: {
         tree: { tracked: [], unchecked: [], declaredConfigRoots: [] },
         unmatchedExcludes: [excluded],
+        unmatchedFixtures: [],
         nestedRepositories: [],
         fixtureFiles: [],
       },
@@ -310,7 +312,7 @@ const createUpgradeInput = ({
     recordsFolder: paths.recordsFolder,
     runSettingsOf: vi.fn<RunSettingsOf>().mockReturnValue(SETTINGS_READ),
     settingsText: { read: vi.fn<SettingsText["read"]>(), write: vi.fn<SettingsText["write"]>() },
-    excludeEntriesEditor: { remove: vi.fn<ExcludeEntriesEditor["remove"]>() },
+    settingsListEditor: { remove: vi.fn<SettingsListEditor["remove"]>() },
     catalogues: () => ({ outcome: "ok", value: [] }),
     externalCataloguesOf: () => ({ outcome: "ok", value: [] }),
     versionOneTeamLayoutsOf: () => ({ outcome: "ok", value: [] }),
@@ -1355,7 +1357,7 @@ describe("runUpgrade", () => {
       located: { repoRoot, installRoot },
       paths: { recordsFolder, settingsFile, projectionFile, vendor, versionOneSettings },
       settingsText: { read: () => ({ outcome: "ok", value: "{}" }), write: vi.fn() },
-      excludeEntriesEditor: { remove: () => '{ "exclude": [] }' },
+      settingsListEditor: { remove: () => '{ "exclude": [] }' },
       foundTreeReach: () => createUnmatchedExcludeReach(dist.value),
       proofOf,
     });
@@ -1381,7 +1383,7 @@ describe("runUpgrade", () => {
     const dist = createRepoPath("dist");
     assert(dist.outcome === "ok");
     const proofOf = vi.fn<UpgradeInput["proofOf"]>().mockResolvedValue(PROOF_CARRIED);
-    const remove = vi.fn<ExcludeEntriesEditor["remove"]>().mockReturnValue("{}");
+    const remove = vi.fn<SettingsListEditor["remove"]>().mockReturnValue("{}");
     const input = createUpgradeInput({
       located: { repoRoot, installRoot },
       paths: { recordsFolder, settingsFile, projectionFile, vendor, versionOneSettings },
@@ -1389,7 +1391,7 @@ describe("runUpgrade", () => {
         read: () => ({ outcome: "ok", value: '{ "exclude": ["dist"] }' }),
         write: vi.fn(),
       },
-      excludeEntriesEditor: { remove },
+      settingsListEditor: { remove },
       foundTreeReach: () => createUnmatchedExcludeReach(dist.value),
       proofOf,
     });
@@ -1399,7 +1401,9 @@ describe("runUpgrade", () => {
 
     await proof.recordCommands.pruneDebt({ written: [] });
 
-    expect(remove.mock.calls).toEqual([[{ text: '{ "exclude": ["dist"] }', entries: ["dist"] }]]);
+    expect(remove.mock.calls).toEqual([
+      [{ text: '{ "exclude": ["dist"] }', removals: { exclude: ["dist"], fixtures: [] } }],
+    ]);
   });
 
   it("hands the version 1 check the projection file it was given, apart from the settings file", () => {
@@ -1881,6 +1885,7 @@ describe("the debt the record commands record", () => {
         value: {
           tree: { tracked: [request.loopFile], unchecked: [], declaredConfigRoots: [] },
           unmatchedExcludes: [],
+          unmatchedFixtures: [],
           nestedRepositories: [],
           fixtureFiles: [],
         },

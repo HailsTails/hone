@@ -8,7 +8,7 @@ import type { RecordsReader } from "../application/ports/records/records-reader.
 import type { RecordsFolderContent } from "../application/ports/records/records-source-of.ts";
 import type { RecordsSource } from "../application/ports/records/records-source.ts";
 import type { RecordsStoreOf } from "../application/ports/records/records-store.ts";
-import type { ExcludeEntriesEditor } from "../application/ports/settings/exclude-entries-editor.ts";
+import type { SettingsListEditor } from "../application/ports/settings/settings-list-editor.ts";
 import type { SettingsText } from "../application/ports/settings/settings-text.ts";
 import {
   authorise,
@@ -27,7 +27,7 @@ import {
   type VersionTwoStages,
   runVersionTwo,
 } from "../application/run/version-two-run.ts";
-import { removeExcludeEntries } from "../application/settings/remove-exclude-entries.ts";
+import { removeSettingsListEntries } from "../application/settings/remove-settings-list-entries.ts";
 import type { IncreasedTotal } from "../domain/records/answering/check-totals.ts";
 import type { DebtOutcome } from "../domain/records/debt/debt-effects.ts";
 import type { PruneOutcome } from "../domain/records/debt/prune-outcome.ts";
@@ -172,7 +172,7 @@ export const runVersionTwoPruneDebt = async (
     ProjectCommand & {
       readonly forfeiture: ForfeitureAssessment | undefined;
       readonly settingsText: SettingsText;
-      readonly excludeEntriesEditor: ExcludeEntriesEditor;
+      readonly settingsListEditor: SettingsListEditor;
     },
 ): Promise<Result<PrunedDebtRun, RunLoadFailure>> => {
   const created = createVersionTwoInputs(request);
@@ -213,18 +213,28 @@ export const runVersionTwoPruneDebt = async (
   if (pruned.outcome === "failed") {
     return pruned;
   }
-  const excludes = removeExcludeEntries({
+  const removed = removeSettingsListEntries({
     settingsText: request.settingsText,
-    editor: request.excludeEntriesEditor,
-    entries: run.value.report.stale.flatMap((stale) =>
-      stale.kind === "exclude" ? [stale.exclude] : [],
-    ),
+    editor: request.settingsListEditor,
+    removals: {
+      exclude: run.value.report.stale.flatMap((stale) =>
+        stale.kind === "exclude" ? [stale.exclude] : [],
+      ),
+      fixtures: run.value.report["settings-notes"].flatMap((note) =>
+        note.kind === "unmatched-fixture" ? [note.name] : [],
+      ),
+    },
   });
-  return excludes.outcome === "failed"
-    ? { outcome: "failed", error: createRunLoadFailure({ source: excludes.error }) }
+  return removed.outcome === "failed"
+    ? { outcome: "failed", error: createRunLoadFailure({ source: removed.error }) }
     : {
         outcome: "ok",
-        value: { ...pruned.value, excludes: excludes.value, base: run.value.base },
+        value: {
+          ...pruned.value,
+          excludes: removed.value.exclude,
+          fixtures: removed.value.fixtures,
+          base: run.value.base,
+        },
       };
 };
 

@@ -20,6 +20,7 @@ const EMPTY_TREE: CheckedTreeReading = {
   tree: { tracked: [], unchecked: [], declaredConfigRoots: [] },
   nestedRepositories: [],
   unmatchedExcludes: [],
+  unmatchedFixtures: [],
   fixtureFiles: [],
 };
 

@@ -15,7 +15,7 @@ import type {
 } from "../../application/ports/records/version-one-reading.ts";
 import type { LoadFailureDetail } from "../../application/ports/report/load-failure-detail.ts";
 import type { RunSettingsOf } from "../../application/ports/selection/selection-repository.ts";
-import type { ExcludeEntriesEditor } from "../../application/ports/settings/exclude-entries-editor.ts";
+import type { SettingsListEditor } from "../../application/ports/settings/settings-list-editor.ts";
 import type { SettingsText } from "../../application/ports/settings/settings-text.ts";
 import type { ProofEffects } from "../../application/ports/upgrade/proof-effect.ts";
 import type {
@@ -124,7 +124,7 @@ export type UpgradeInput = {
   ) => Promise<Result<ProofCarriedOver, ProofRefusal>>;
   readonly foundTreeReach: (request: FoundTreeChanges) => FoundTreeReach;
   readonly settingsText: SettingsText;
-  readonly excludeEntriesEditor: ExcludeEntriesEditor;
+  readonly settingsListEditor: SettingsListEditor;
   readonly pointers: CheckReportPointers;
   readonly settingsFile: RepoPath;
   readonly versionOneProjectionFile: RepoPath;
@@ -277,7 +277,7 @@ const createUpgradeRecordCommands = (
     | "ports"
     | "pointers"
     | "settingsText"
-    | "excludeEntriesEditor"
+    | "settingsListEditor"
     | "settingsFile"
     | "recordsFolder"
   > &
@@ -291,7 +291,7 @@ const createUpgradeRecordCommands = (
     recordsEditor: request.ports.recordsEditor,
     settingsText: request.settingsText,
     settingsFile: request.settingsFile,
-    excludeEntriesEditor: request.excludeEntriesEditor,
+    settingsListEditor: request.settingsListEditor,
     projectCommand: request.pointers.projectCommand,
   });
 
