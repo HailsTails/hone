@@ -4,7 +4,6 @@ import { CHANGED_FILES_WITHOUT_BASE } from "../../../domain/repository/changed-f
 import type { Result } from "../../../domain/result.ts";
 import { createRuleSetFacts } from "../../../domain/rule-set/rule-set-facts.ts";
 import type { NamedEngineMeasurement, NamedEngineRun } from "../../ports/engine/engine-run.ts";
-import type { LoadFailureDetail } from "../../ports/report/load-failure-detail.ts";
 import type {
   EngineFindings,
   EnginePass,
@@ -37,7 +36,6 @@ export type NamedVersionOnePassRequest = Omit<
     readonly selection: Parameters<typeof mapSelectionToCheckSettings>[0]["selection"];
     readonly versionOne: VersionOneContent;
     readonly settingsPath: string;
-    readonly mapLoadFailureToDetail: LoadFailureDetail;
     readonly measureVersionOne: MeasureVersionOneProjection;
     readonly checkProjection: (
       request: Parameters<EnginePass["findingsFor"]>[0],
@@ -123,7 +121,7 @@ const readVersionOneFindings = async (
   if (checkedProjection.outcome === "failed") return checkedProjection;
   const { held } = request.versionOne;
   if (held.outcome === "failed") {
-    return refused(request.mapLoadFailureToDetail({ failure: held.error }));
+    return { outcome: "failed", error: { kind: "version-one-unloaded", failure: held.error } };
   }
   const projection = checkedProjection.value;
   const ran = await runProjectedEngines({
@@ -138,7 +136,7 @@ const readVersionOneFindings = async (
         : runLoadedEngine(loaded),
   });
   if (ran.outcome === "failed") {
-    return refused(request.mapLoadFailureToDetail({ failure: ran.error }));
+    return { outcome: "failed", error: { kind: "version-one-unloaded", failure: ran.error } };
   }
   const problem = mapMeasurementsToProjectionProblem({
     measurements: ran.value,

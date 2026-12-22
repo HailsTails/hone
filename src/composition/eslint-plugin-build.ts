@@ -5,7 +5,7 @@ import type { BoundCatalogueOf } from "../application/ports/symptom-catalogue-re
 import { mapToolCatalogueToEngineChecks } from "../application/run/engines/tool-engine-checks.ts";
 import type { Result } from "../domain/result.ts";
 import { mapEntryToInstallRoot } from "../infrastructure/node/modules/install-root.ts";
-import { runLoadFailureLine } from "../infrastructure/printed-report/load-failures/load-failure-lines.ts";
+import { mapRunLoadFailureToLines } from "../infrastructure/printed-report/load-failures/load-failure-lines.ts";
 import { mapLoadFailureToText } from "../infrastructure/printed-report/load-failures/load-failure-text.ts";
 import type { BuildPlugin } from "./build-plugin.ts";
 
@@ -34,7 +34,9 @@ export const createEslintPlugin = async <Plugin>(request: {
   if (checks.outcome === "failed") {
     return {
       outcome: "failed",
-      error: runLoadFailureLine({ failure: checks.error, upgradeCommand: undefined }),
+      error: mapRunLoadFailureToLines({ failure: checks.error, upgradeCommand: undefined }).join(
+        "\n",
+      ),
     };
   }
   const plugin = await request.buildPlugin({

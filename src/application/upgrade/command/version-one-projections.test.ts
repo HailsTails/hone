@@ -9,11 +9,10 @@ import type { ProjectionWrite } from "../../../domain/runner/runner-result-types
 import { everyOk } from "../../../domain/settings/every-ok.ts";
 import type { FileTextPort } from "../../ports/file-system/file-text-port.ts";
 import type { PathPort } from "../../ports/host/path-port.ts";
-import type { LoadFailureDetail } from "../../ports/report/load-failure-detail.ts";
 import type { ProofWrites } from "../proof-writes/proof-writes.ts";
 import {
   type VersionOneProject,
-  versionOneProjectionsOfRepository,
+  createRepositoryVersionOneProjections,
 } from "./version-one-projections.ts";
 
 const REPO_ROOT = "/repo";
@@ -27,9 +26,6 @@ const path: PathPort = {
   resolve: vi.fn<PathPort["resolve"]>(),
   fromFileUrl: vi.fn<PathPort["fromFileUrl"]>(),
 };
-
-const mapLoadFailureToDetail: LoadFailureDetail = () =>
-  "git-failed git ls-files: not a git repository";
 
 const PROJECTION = "disciplines.eslint.mjs";
 
@@ -57,7 +53,6 @@ const createProjectionsRequest = (request: {
 }) => ({
   project: request.project,
   writes: () => request.recorded,
-  mapLoadFailureToDetail,
   fileText: request.fileText,
   path,
   repoRoot: request.repoRoot,
@@ -74,7 +69,7 @@ const FOUND = [
   },
 ];
 
-describe("versionOneProjectionsOfRepository", () => {
+describe("createRepositoryVersionOneProjections", () => {
   it("pairs each unchanged projection prepared for upgrade with the config that imports it", async () => {
     const files = everyOk({ entries: [CONFIG, PROJECTION] as const, resolve: createRepoPath });
     assert(files.outcome === "ok");
@@ -89,7 +84,7 @@ describe("versionOneProjectionsOfRepository", () => {
     const project = projecting({ writes: [{ path: projection, effect: "unchanged" }] });
     const fileText = fileTextHolding({ configText: CONFIG_TEXT });
 
-    const projections = await versionOneProjectionsOfRepository(
+    const projections = await createRepositoryVersionOneProjections(
       createProjectionsRequest({
         repoRoot,
         recorded,
@@ -121,7 +116,7 @@ describe("versionOneProjectionsOfRepository", () => {
     const project = projecting({ writes: [{ path: projection, effect: "written" }] });
     const fileText = fileTextHolding({ configText: CONFIG_TEXT });
 
-    const reading = await versionOneProjectionsOfRepository(
+    const reading = await createRepositoryVersionOneProjections(
       createProjectionsRequest({
         repoRoot,
         recorded,
@@ -160,7 +155,7 @@ describe("versionOneProjectionsOfRepository", () => {
     });
     const fileText = fileTextHolding({ configText: CONFIG_TEXT });
 
-    const projections = await versionOneProjectionsOfRepository(
+    const projections = await createRepositoryVersionOneProjections(
       createProjectionsRequest({
         repoRoot,
         recorded,
@@ -191,7 +186,7 @@ describe("versionOneProjectionsOfRepository", () => {
     const project = projecting({ writes: [{ path: projection, effect: "unchanged" }] });
     const fileText = fileTextHolding({ configText: "export default [];\n" });
 
-    const projections = await versionOneProjectionsOfRepository(
+    const projections = await createRepositoryVersionOneProjections(
       createProjectionsRequest({
         repoRoot,
         recorded,
@@ -214,7 +209,7 @@ describe("versionOneProjectionsOfRepository", () => {
     });
   });
 
-  it("refuses naming the load failure's detail when version 1's project fails", async () => {
+  it("refuses with the load failure when version 1's project fails", async () => {
     const files = everyOk({ entries: [CONFIG, PROJECTION] as const, resolve: createRepoPath });
     assert(files.outcome === "ok");
     const [config, projection] = files.value;
@@ -234,7 +229,7 @@ describe("versionOneProjectionsOfRepository", () => {
       .mockResolvedValue({ outcome: "failed", error: failure });
     const fileText = fileTextHolding({ configText: CONFIG_TEXT });
 
-    const projections = await versionOneProjectionsOfRepository(
+    const projections = await createRepositoryVersionOneProjections(
       createProjectionsRequest({
         repoRoot,
         recorded,
@@ -249,7 +244,7 @@ describe("versionOneProjectionsOfRepository", () => {
       removed: [],
       outcome: {
         outcome: "failed",
-        error: { kind: "project-failed", detail: "git-failed git ls-files: not a git repository" },
+        error: { kind: "project-failed", failure },
       },
     });
   });

@@ -94,12 +94,12 @@ export type ProofRefusalBeforeRemoval = (
   | { readonly kind: "plan-refused"; readonly refusal: PlanRefusal }
   | { readonly kind: "version-one-run-failed"; readonly failure: ProofRunFailure }
   | { readonly kind: "version-one-uncovered"; readonly clauses: readonly ClauseAddress[] }
-  | { readonly kind: "version-one-project-failed"; readonly detail: string }
+  | { readonly kind: "version-one-project-failed"; readonly failure: LoadFailure }
   | { readonly kind: "unplaceable-path"; readonly file: RepoPath }
   | {
       readonly kind: "version-one-imports-unmapped";
       readonly file: RepoPath;
-      readonly detail: string;
+      readonly failure: LoadFailure;
     }
   | {
       readonly kind: "dropped-namespace-named";

@@ -59,7 +59,7 @@ describe("upgradeFailureOutcomeOf", () => {
     const [repoRoot, oldFile] = roots.value;
     const failure = {
       kind: "version-one-project-failed",
-      detail: "disk full",
+      failure: { kind: "unexpected-error", detail: "disk full" },
       removedByVersionOne: [],
       unrestored: [{ written: "file-replaced", path: oldFile, detail: "EBUSY" }],
     } satisfies UpgradeFailure;
@@ -69,7 +69,7 @@ describe("upgradeFailureOutcomeOf", () => {
     expect(outcome).toEqual({
       code: 1,
       text: expect.stringMatching(
-        /^upgrade refused:\n[^\n]*\bdisk full\b[^\n]*\n[^\n]+\n[^\n]+\n[^\n]*\/repo\/disciplines\.eslint\.mjs\b[^\n]*\bEBUSY\b[^\n]*\n$/u,
+        /^upgrade refused:\n[^\n]+\nload failure: unexpected-error disk full\n[^\n]+\n[^\n]+\n[^\n]*\/repo\/disciplines\.eslint\.mjs\b[^\n]*\bEBUSY\b[^\n]*\n$/u,
       ),
     });
   });
@@ -164,13 +164,15 @@ describe("upgradeFailureOutcomeOf", () => {
       name: "version 1's own project fails",
       failure: {
         kind: "version-one-project-failed",
-        detail: "disk full",
+        failure: { kind: "unexpected-error", detail: "disk full" },
         unrestored: [],
         removedByVersionOne: [],
       },
       outcome: {
         code: 1,
-        text: expect.stringMatching(/^upgrade refused:\n[^\n]*\bdisk full\b[^\n]*\n[^\n]+\n$/u),
+        text: expect.stringMatching(
+          /^upgrade refused:\n[^\n]+\nload failure: unexpected-error disk full\n[^\n]+\n$/u,
+        ),
       },
     },
     {
@@ -185,6 +187,84 @@ describe("upgradeFailureOutcomeOf", () => {
         code: 1,
         text: expect.stringMatching(
           /^upgrade refused:\n[^\n]*\bdisciplines\.json is malformed\b[^\n]*\n[^\n]+\n$/u,
+        ),
+      },
+    },
+    {
+      name: "version 1's run stops on two load failures",
+      failure: {
+        kind: "version-one-run-failed",
+        failure: {
+          kind: "load-failed",
+          failure: {
+            kind: "runner-failed",
+            mechanism: "eslint",
+            failures: [
+              { kind: "tool-failed", detail: "the parser crashed" },
+              { kind: "plugin-conflict", detail: "two plugins named acme" },
+            ],
+          },
+        },
+        unrestored: [],
+        removedByVersionOne: [],
+      },
+      outcome: {
+        code: 1,
+        text: expect.stringMatching(
+          /^upgrade refused:\n[^\n]+\nload failure: runner-failed eslint tool-failed the parser crashed\nload failure: runner-failed eslint plugin-conflict two plugins named acme\n[^\n]+\n$/u,
+        ),
+      },
+    },
+    {
+      name: "this version's run stops on two load failures",
+      failure: {
+        kind: "version-two-run-failed",
+        failure: {
+          kind: "run-load-failed",
+          failure: {
+            context: "engines",
+            failure: {
+              kind: "engine-failed",
+              engine: "walker",
+              failures: [
+                { kind: "tool-failed", detail: "the parser crashed" },
+                { kind: "plugin-conflict", detail: "two plugins named acme" },
+              ],
+            },
+          },
+        },
+        unrestored: [],
+        removedByVersionOne: [],
+      },
+      outcome: {
+        code: 1,
+        text: expect.stringMatching(
+          /^upgrade refused:\n[^\n]+\nload failure: engine-failed walker tool-failed the parser crashed\nload failure: engine-failed walker plugin-conflict two plugins named acme\n[^\n]+\n$/u,
+        ),
+      },
+    },
+    {
+      name: "version 1's own run cannot load for the oracle",
+      failure: {
+        kind: "oracle-failed",
+        failure: {
+          kind: "version-one-unloaded",
+          failure: {
+            kind: "runner-failed",
+            mechanism: "walker",
+            failures: [
+              { kind: "tool-failed", detail: "the parser crashed" },
+              { kind: "plugin-conflict", detail: "two plugins named acme" },
+            ],
+          },
+        },
+        unrestored: [],
+        removedByVersionOne: [],
+      },
+      outcome: {
+        code: 1,
+        text: expect.stringMatching(
+          /^upgrade refused:\n[^\n]+\nload failure: runner-failed walker tool-failed the parser crashed\nload failure: runner-failed walker plugin-conflict two plugins named acme\n[^\n]+\n$/u,
         ),
       },
     },
@@ -237,6 +317,36 @@ describe("upgradeFailureOutcomeOf", () => {
     });
 
     expect(upgradeFailureOutcome).toEqual(outcome);
+  });
+
+  it("names the kind of a symptom no catalogue holds when version 1's own run cannot load for the oracle", () => {
+    const repoRoot = createAbsoluteRoot(REPO_ROOT);
+    assert(repoRoot.outcome === "ok");
+    const acme = createRuleSetName("acme");
+    assert(acme.outcome === "ok");
+
+    const upgradeFailureOutcome = upgradeFailureOutcomeOf({
+      failure: {
+        kind: "oracle-failed",
+        failure: {
+          kind: "version-one-unloaded",
+          failure: {
+            kind: "symptom-unheld",
+            symptom: { ruleSet: { name: acme.value }, name: "loop-keyword" },
+          },
+        },
+        unrestored: [],
+        removedByVersionOne: [],
+      },
+      placement: { repoRoot: repoRoot.value, path: POSIX },
+    });
+
+    expect(upgradeFailureOutcome).toEqual({
+      code: 1,
+      text: expect.stringMatching(
+        /^upgrade refused:\n[^\n]+\nload failure: symptom-unheld acme\/loop-keyword: [^\n]+\n[^\n]+\n$/u,
+      ),
+    });
   });
 
   it("says what to do when version 1 already reports clauses uncovered", () => {
@@ -711,7 +821,10 @@ describe("upgradeFailureOutcomeOf", () => {
     const failure: UpgradeFailure = {
       kind: "version-one-imports-unmapped",
       file: rootProjection.value,
-      detail: "the folder of disciplines.eslint.mjs is not an absolute path",
+      failure: {
+        kind: "unexpected-error",
+        detail: "the folder of disciplines.eslint.mjs is not an absolute path",
+      },
       unrestored: [],
       removedByVersionOne: [],
     };
@@ -724,7 +837,7 @@ describe("upgradeFailureOutcomeOf", () => {
     expect(upgradeFailureOutcome).toEqual({
       code: 1,
       text: expect.stringMatching(
-        /^upgrade refused:\n[^\n]*\bdisciplines\.eslint\.mjs\b[^\n]*\bthe folder of disciplines\.eslint\.mjs is not an absolute path\b[^\n]*\n[^\n]+\n$/u,
+        /^upgrade refused:\n[^\n]*\bdisciplines\.eslint\.mjs\b[^\n]*\nload failure: unexpected-error the folder of disciplines\.eslint\.mjs is not an absolute path\n[^\n]+\n$/u,
       ),
     });
   });
@@ -1847,7 +1960,7 @@ describe("upgradeFailureOutcomeOf", () => {
     const upgradeFailureOutcome = upgradeFailureOutcomeOf({
       failure: {
         kind: "version-one-project-failed",
-        detail: "disk full",
+        failure: { kind: "unexpected-error", detail: "disk full" },
         unrestored: [],
         removedByVersionOne: [],
       },

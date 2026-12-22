@@ -18,6 +18,7 @@ import {
   createVersionOneContent,
   type UpgradeCatalogue,
 } from "../../../domain/records/upgrade/version-one-clauses.ts";
+import type { LoadFailure } from "../../../domain/report/load-failure.ts";
 import type { RunReport } from "../../../domain/report/run-report.ts";
 import type { AbsolutePath } from "../../../domain/repository/absolute-path-types.ts";
 import { createAbsoluteRoot, isAbsolutePath } from "../../../domain/repository/absolute-path.ts";
@@ -1351,49 +1352,43 @@ describe("upgradeProof", () => {
     const carveOut = createCarveOut({ loops, file: carveOutFile });
     const repo = createAbsoluteRoot(REPO);
     assert(repo.outcome === "ok");
-    const original =
-      'import piece0 from "@hailstails/hone/mechanisms/eslint/CD-2/cd2/cd2.eslint-plugin.js";\n';
-    const mapVersionOneImports = vi.fn<VersionOneImportsMapping>().mockResolvedValueOnce({
-      outcome: "failed",
-      error: { detail: "no selected check draws on the hone-cd2 rules" },
-    });
+    const original = 'import piece0 from "./cd2.eslint-plugin.js";\n';
+    const unmapped: LoadFailure = { kind: "unexpected-error", detail: "no check draws on cd2" };
+    const mapImports = vi.fn<VersionOneImportsMapping>();
+    mapImports.mockResolvedValueOnce({ outcome: "failed", error: unmapped });
     const apply = vi.fn<ProofEffects["apply"]>();
-    const versionOneProjectionsOf = vi.fn<VersionOneProjectionsOf>();
+    const projectionsOf = vi.fn<VersionOneProjectionsOf>();
 
     const proven = await upgradeProof({
       ...createVersionOneRepository({ repoRoot: repo.value, carveOut, testBody, layering, files }),
       trackedPaths: [projection],
-      mapVersionOneImports,
+      mapVersionOneImports: mapImports,
       queries: {
         fileText: { read: () => ({ outcome: "ok", value: original }), exists: () => "present" },
         entryKind: { kindOf: vi.fn<EntryKindPort["kindOf"]>() },
-        path: pathOver({
-          join: vi.fn<PathPort["join"]>().mockReturnValueOnce("/repo/disciplines.eslint.mjs"),
-          relative: vi.fn<PathPort["relative"]>(),
-        }),
+        path: repositoryRootPath(),
       },
       effects: { apply, undo: vi.fn<ProofEffects["undo"]>() },
       oracle: { answer: vi.fn<RecordAnswerOracle["answer"]>() },
       runs: { versionOne: async () => VERSION_ONE_PASSING, versionTwo: async () => AFTER_RUN },
       projectionFilesOf: vi.fn<ProjectionFilesOf>(),
-      versionOneProjectionsOf,
+      versionOneProjectionsOf: projectionsOf,
     });
+    const calls = [mapImports.mock.calls, apply.mock.calls, projectionsOf.mock.calls];
 
-    expect(proven).toEqual({
-      outcome: "failed",
-      error: {
-        kind: "version-one-imports-unmapped",
-        file: "disciplines.eslint.mjs",
-        detail: "no selected check draws on the hone-cd2 rules",
-        unrestored: [],
-        removedByVersionOne: [],
+    expect({ proven, calls }).toEqual({
+      proven: {
+        outcome: "failed",
+        error: {
+          kind: "version-one-imports-unmapped",
+          file: "disciplines.eslint.mjs",
+          failure: unmapped,
+          unrestored: [],
+          removedByVersionOne: [],
+        },
       },
+      calls: [[[{ file: "disciplines.eslint.mjs", text: original }]], [], []],
     });
-    expect([
-      mapVersionOneImports.mock.calls,
-      apply.mock.calls,
-      versionOneProjectionsOf.mock.calls,
-    ]).toEqual([[[{ file: "disciplines.eslint.mjs", text: original }]], [], []]);
   });
 
   it("asks the oracle about each record, applies the patching, then the writes and obsolete projection removal, then applies the removal", async () => {
@@ -2884,11 +2879,17 @@ describe("upgradeProof", () => {
       createReading: (): VersionOneProjectionsReading => ({
         written: [],
         removed: [],
-        outcome: { outcome: "failed", error: { kind: "project-failed", detail: "disk full" } },
+        outcome: {
+          outcome: "failed",
+          error: {
+            kind: "project-failed",
+            failure: { kind: "unexpected-error", detail: "disk full" },
+          },
+        },
       }),
       error: {
         kind: "version-one-project-failed",
-        detail: "disk full",
+        failure: { kind: "unexpected-error", detail: "disk full" },
         unrestored: [],
         removedByVersionOne: [],
       },

@@ -1,31 +1,17 @@
-import type {
-  ProofRunFailure,
-  ProofRuns,
-  ProofRunSources,
-} from "../../application/ports/upgrade/proof-runs.ts";
-import type { Result } from "../../domain/result.ts";
-import { runLoadFailureLine } from "../printed-report/load-failures/load-failure-lines.ts";
-import { mapLoadFailureToDetail } from "../printed-report/load-failures/load-failure-text.ts";
+import type { ProofRuns, ProofRunSources } from "../../application/ports/upgrade/proof-runs.ts";
 import { mapRunReportToFailingLines } from "../printed-report/run-report-text.ts";
 
-const failedWith = (request: { readonly detail: string }): Result<never, ProofRunFailure> => ({
-  outcome: "failed",
-  error: { kind: "run-failed", detail: request.detail },
-});
-
-export const proofRunsOf = (request: ProofRunSources): ProofRuns => ({
+export const createProofRuns = (request: ProofRunSources): ProofRuns => ({
   versionOne: async () => {
     const run = await request.versionOne();
     return run.outcome === "failed"
-      ? failedWith({ detail: mapLoadFailureToDetail({ failure: run.error }) })
+      ? { outcome: "failed", error: { kind: "load-failed", failure: run.error } }
       : run;
   },
   versionTwo: async (proofWritten) => {
     const run = await request.versionTwo(proofWritten);
     return run.outcome === "failed"
-      ? failedWith({
-          detail: runLoadFailureLine({ failure: run.error, upgradeCommand: undefined }),
-        })
+      ? { outcome: "failed", error: { kind: "run-load-failed", failure: run.error } }
       : {
           outcome: "ok",
           value: {

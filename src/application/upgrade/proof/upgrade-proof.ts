@@ -251,7 +251,7 @@ const projectionsRefusalOf = (request: { readonly refusal: ProjectionsRefusal })
     case "project-failed":
       return {
         kind: "version-one-project-failed",
-        detail: refusal.detail,
+        failure: refusal.failure,
         unrestored: [],
         removedByVersionOne: [],
       };

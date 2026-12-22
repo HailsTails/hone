@@ -9,10 +9,12 @@ import {
 import type { SymptomCatalogue } from "../../domain/language-layer/symptom-catalogue.ts";
 import { createFindingCounts } from "../../domain/records/answering/finding-counts.ts";
 import type { CheckReport } from "../../domain/report/check-report.ts";
+import type { LoadFailure } from "../../domain/report/load-failure.ts";
+import type { RunLoadFailure } from "../../domain/report/run-load-failure.ts";
 import type { RunReport } from "../../domain/report/run-report.ts";
 import { createRepoPath } from "../../domain/repository/repo-path.ts";
 import { TOOL_RULE_SET } from "../../domain/rule-set/clause-address.ts";
-import { proofRunsOf } from "./proof-runs.ts";
+import { createProofRuns } from "./proof-runs.ts";
 
 const AFTER: RunReport = {
   judged: "touched-debt",
@@ -70,7 +72,7 @@ const POINTERS = {
   projectCommand: "hone project --repo .",
 };
 
-describe("proofRunsOf", () => {
+describe("createProofRuns", () => {
   it("hands back the version 1 report", async () => {
     const BEFORE: CheckReport = {
       excluded: [],
@@ -90,7 +92,7 @@ describe("proofRunsOf", () => {
       assessment: [],
     };
 
-    const runs = proofRunsOf({
+    const runs = createProofRuns({
       versionOne: vi
         .fn<ProofRunSources["versionOne"]>()
         .mockResolvedValue({ outcome: "ok", value: BEFORE }),
@@ -103,12 +105,12 @@ describe("proofRunsOf", () => {
     expect(before).toEqual({ outcome: "ok", value: BEFORE });
   });
 
-  it("names a version 1 load failure as a failed run", async () => {
-    const runs = proofRunsOf({
-      versionOne: vi.fn<ProofRunSources["versionOne"]>().mockResolvedValue({
-        outcome: "failed",
-        error: { kind: "selection-absent", repo: "/repo" },
-      }),
+  it("carries a version 1 load failure as it was", async () => {
+    const failure: LoadFailure = { kind: "selection-absent", repo: "/repo" };
+    const runs = createProofRuns({
+      versionOne: vi
+        .fn<ProofRunSources["versionOne"]>()
+        .mockResolvedValue({ outcome: "failed", error: failure }),
       versionTwo: vi.fn<ProofRunSources["versionTwo"]>(),
       pointers: POINTERS,
     });
@@ -117,11 +119,7 @@ describe("proofRunsOf", () => {
 
     expect(before).toEqual({
       outcome: "failed",
-      error: {
-        kind: "run-failed",
-        detail:
-          "selection-absent /repo holds no disciplines.json; give the folder that holds it, usually the repository root",
-      },
+      error: { kind: "load-failed", failure },
     });
   });
 
@@ -133,7 +131,7 @@ describe("proofRunsOf", () => {
       outcome: "ok",
       value: { report: AFTER, content: CONTENT, engines: ENGINES },
     });
-    const runs = proofRunsOf({
+    const runs = createProofRuns({
       versionOne: vi.fn<ProofRunSources["versionOne"]>(),
       versionTwo,
       pointers: POINTERS,
@@ -161,7 +159,7 @@ describe("proofRunsOf", () => {
       outcome: "ok",
       value: { report: failingReport, content: CONTENT, engines: ENGINES },
     });
-    const runs = proofRunsOf({
+    const runs = createProofRuns({
       versionOne: vi.fn<ProofRunSources["versionOne"]>(),
       versionTwo,
       pointers: POINTERS,
@@ -181,16 +179,19 @@ describe("proofRunsOf", () => {
     });
   });
 
-  it("names a version 2 load failure as a failed run", async () => {
+  it("carries a version 2 load failure as it was", async () => {
     const file = createRepoPath(WRITTEN_FILE);
     assert(file.outcome === "ok");
     const written = { written: [file.value] };
-    const runs = proofRunsOf({
+    const failure: RunLoadFailure = {
+      context: "shared",
+      failure: { kind: "config-absent", repo: "/repo" },
+    };
+    const runs = createProofRuns({
       versionOne: vi.fn<ProofRunSources["versionOne"]>(),
-      versionTwo: vi.fn<ProofRunSources["versionTwo"]>().mockResolvedValue({
-        outcome: "failed",
-        error: { context: "shared", failure: { kind: "config-absent", repo: "/repo" } },
-      }),
+      versionTwo: vi
+        .fn<ProofRunSources["versionTwo"]>()
+        .mockResolvedValue({ outcome: "failed", error: failure }),
       pointers: POINTERS,
     });
 
@@ -198,11 +199,7 @@ describe("proofRunsOf", () => {
 
     expect(checked).toEqual({
       outcome: "failed",
-      error: {
-        kind: "run-failed",
-        detail:
-          "load failure: config-absent /repo holds no hone.config.json; give the folder that holds it, usually the repository root",
-      },
+      error: { kind: "run-load-failed", failure },
     });
   });
 });

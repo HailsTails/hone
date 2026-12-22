@@ -14,6 +14,7 @@ import type {
   ProofWriteFailure,
   Unrestored,
 } from "../../../application/ports/upgrade/proof-outcome.ts";
+import type { ProofRunFailure } from "../../../application/ports/upgrade/proof-runs.ts";
 import type { OracleFailure } from "../../../application/ports/upgrade/record-answer-oracle.ts";
 import type {
   CommandRunFailure,
@@ -47,6 +48,8 @@ export type UpgradeFailureOutcome = { readonly code: UpgradeFailureCode; readonl
 export const NOTHING_CHANGED = "Nothing was changed.";
 
 const FIX_EACH_LOAD_FAILURE = "Fix what each load failure below names, then run the upgrade again.";
+
+const FIX_WHAT_IT_NAMES = "Fix what it names, then run the upgrade again.";
 
 const PROJECT_COMMAND = "hone project";
 
@@ -103,17 +106,30 @@ const folderTextOf = (request: { readonly folder: string }): string =>
 const folderOf = (request: { readonly file: RepoPath }): string =>
   request.file.slice(0, Math.max(request.file.lastIndexOf("/"), 0));
 
-const mapOracleFailureToLine = (request: { readonly failure: OracleFailure }): string => {
+const mapOracleFailureToLines = (request: {
+  readonly failure: OracleFailure;
+}): readonly string[] => {
   const { failure } = request;
   switch (failure.kind) {
     case "version-one-run-failed":
-      return `version 1's own run could not be made (${failure.detail}). Fix what it names, then run the upgrade again.`;
+      return [`version 1's own run could not be made (${failure.detail}). ${FIX_WHAT_IT_NAMES}`];
+    case "version-one-unloaded":
+      return [
+        `version 1's own run could not be made. ${FIX_EACH_LOAD_FAILURE}`,
+        ...mapLoadFailureToLines({ failure: failure.failure }),
+      ];
     case "finding-not-attributable":
-      return `a finding of ${failure.clause} in ${failure.file} names no check of this version. Report it at ${UPGRADE_ISSUES_URL}.`;
+      return [
+        `a finding of ${failure.clause} in ${failure.file} names no check of this version. Report it at ${UPGRADE_ISSUES_URL}.`,
+      ];
     case "record-doubly-held":
-      return `${failure.clause} in ${failure.file} is held by both a file carve-out and an authorised location. Remove one of them first, then run the upgrade again.`;
+      return [
+        `${failure.clause} in ${failure.file} is held by both a file carve-out and an authorised location. Remove one of them first, then run the upgrade again.`,
+      ];
     case "projection-not-current":
-      return `the version 1 projection ${failure.file} is ${failure.state}. Spread its default export last in the ESLint config that loads for ${folderTextOf({ folder: folderOf({ file: failure.file }) })}, then run the upgrade again.`;
+      return [
+        `the version 1 projection ${failure.file} is ${failure.state}. Spread its default export last in the ESLint config that loads for ${folderTextOf({ folder: folderOf({ file: failure.file }) })}, then run the upgrade again.`,
+      ];
   }
 };
 
@@ -353,7 +369,7 @@ const mapCommandRunFailureToLines = (request: {
           (unmeasured) =>
             `  ${unmeasuredLine({ unmeasured, problems: [], projectCommand: PROJECT_COMMAND })}`,
         ),
-        "Fix what it names, then run the upgrade again.",
+        FIX_WHAT_IT_NAMES,
       ];
   }
 };
@@ -388,19 +404,43 @@ type VersionOneRunRefusal = Extract<
 
 type ProofLines = { readonly code: 1 | 3; readonly lines: readonly string[] };
 
+const mapProofRunFailureToLines = (request: {
+  readonly failure: ProofRunFailure;
+  readonly run: string;
+  readonly action: { readonly detail: string; readonly lines: string };
+}): readonly string[] => {
+  const { failure, run, action } = request;
+  switch (failure.kind) {
+    case "run-failed":
+      return [`${run} failed (${failure.detail}). ${action.detail}`];
+    case "load-failed":
+      return [
+        `${run} failed. ${action.lines}`,
+        ...mapLoadFailureToLines({ failure: failure.failure }),
+      ];
+    case "run-load-failed":
+      return [
+        `${run} failed. ${action.lines}`,
+        ...mapRunLoadFailureToLines({ failure: failure.failure, upgradeCommand: undefined }),
+      ];
+  }
+};
+
 const mapVersionOneRunRefusalToLines = (request: {
   readonly failure: VersionOneRunRefusal;
 }): readonly string[] => {
   const { failure } = request;
   switch (failure.kind) {
     case "oracle-failed":
-      return [mapOracleFailureToLine({ failure: failure.failure })];
+      return mapOracleFailureToLines({ failure: failure.failure });
     case "plan-refused":
       return mapPlanRefusalToLines({ refusal: failure.refusal });
     case "version-one-run-failed":
-      return [
-        `version 1's run failed (${failure.failure.detail}). Fix what it names, then run the upgrade again.`,
-      ];
+      return mapProofRunFailureToLines({
+        failure: failure.failure,
+        run: "version 1's run",
+        action: { detail: FIX_WHAT_IT_NAMES, lines: FIX_EACH_LOAD_FAILURE },
+      });
     case "version-one-uncovered":
       return [uncoveredLineOf({ clauses: failure.clauses })];
   }
@@ -417,7 +457,11 @@ const mapVersionTwoRefusalToLines = (request: {
         ...mapLoadFailureToLines({ failure: failure.failure }),
       ];
     case "version-two-run-failed":
-      return [`this version's run failed (${failure.failure.detail}). ${FAULT_IN_HONE}`];
+      return mapProofRunFailureToLines({
+        failure: failure.failure,
+        run: "this version's run",
+        action: { detail: FAULT_IN_HONE, lines: FAULT_IN_HONE },
+      });
     case "directives-name-no-check":
       return mapDirectivesToLines({ directives: failure.directives });
     case "record-command-failed":
@@ -451,7 +495,8 @@ const mapRefusalReasonToLines = (request: {
       return [`${failure.file} cannot be placed in the repository. ${FAULT_IN_HONE}`];
     case "version-one-imports-unmapped":
       return [
-        `the version 1 projection ${failure.file} cannot be moved onto this version's plugins (${failure.detail}). Fix what it names, then run the upgrade again.`,
+        `the version 1 projection ${failure.file} cannot be moved onto this version's plugins. ${FIX_EACH_LOAD_FAILURE}`,
+        ...mapLoadFailureToLines({ failure: failure.failure }),
       ];
     case "dropped-namespace-named":
       return [
@@ -474,7 +519,8 @@ const mapPreRemovalRefusalToLines = (request: {
   const changes = mapRefusalChangesToLines({ ...failure, placement });
   if (failure.kind === "version-one-project-failed") {
     return [
-      `version 1's own project failed (${failure.detail}). Fix what it names, then run the upgrade again.`,
+      `version 1's own project failed. ${FIX_EACH_LOAD_FAILURE}`,
+      ...mapLoadFailureToLines({ failure: failure.failure }),
       VERSION_ONE_PROJECT_MAY_HAVE_CHANGED,
       ...changes,
     ];

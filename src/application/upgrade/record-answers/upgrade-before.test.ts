@@ -13,11 +13,13 @@ import type { AbsolutePath } from "../../../domain/repository/absolute-path-type
 import { createAbsoluteRoot } from "../../../domain/repository/absolute-path.ts";
 import type { RepoPath } from "../../../domain/repository/repo-path-types.ts";
 import { createRepoPath } from "../../../domain/repository/repo-path.ts";
+import type { Result } from "../../../domain/result.ts";
 import type { ClauseAddress } from "../../../domain/rule-set/clause-address-types.ts";
 import { TOOL_RULE_SET, createMemberClauseIndex } from "../../../domain/rule-set/clause-address.ts";
 import { createClauseAddress } from "../../../domain/rule-set/create-clause-address.ts";
 import { createEdition } from "../../../domain/rule-set/create-edition.ts";
 import type { Edition } from "../../../domain/rule-set/edition-types.ts";
+import type { RunnerFailures } from "../../../domain/runner/runner-failure.ts";
 import { everyOk } from "../../../domain/settings/every-ok.ts";
 import type { ConsumerSelectionFile } from "../../../domain/settings/selection/selection-file.ts";
 import type { SelectionReading } from "../../../domain/settings/selection/selection.ts";
@@ -217,7 +219,7 @@ const createUpgradeInputs = (request: {
 const createEslintMeasuredBefore = (request: {
   readonly repoRoot: AbsolutePath;
   readonly installRoot: AbsolutePath;
-  readonly rootFile: RepoPath;
+  readonly inspected: Result<VersionOneProjectionInspection, RunnerFailures>;
   readonly pkgFile: RepoPath;
   readonly edition: Edition;
   readonly loops: ClauseAddress;
@@ -263,14 +265,7 @@ const createEslintMeasuredBefore = (request: {
     sources: createSources({ catalogue: CATALOGUE }),
     readPiece: vi.fn().mockReturnValue({ outcome: "ok", value: createPiece(request.edition) }),
     projection: {
-      inspect: async () => ({
-        outcome: "ok",
-        value: createInspection({
-          rootFile: request.rootFile,
-          pkgFile: request.pkgFile,
-          loops: request.loops,
-        }),
-      }),
+      inspect: async () => request.inspected,
       prepare: vi.fn(),
       mapImportsToVersionTwo: vi.fn(),
     },
@@ -322,7 +317,7 @@ describe("createUpgradeBefore", () => {
       report: { outcome: "failed", error: ABSENT },
       findings: {
         outcome: "failed",
-        error: { kind: "version-one-run-failed", detail: "selection is absent" },
+        error: { kind: "version-one-unloaded", failure: ABSENT },
       },
       projections: { outcome: "failed", error: ABSENT },
       projectionImports: { outcome: "failed", error: ABSENT },
@@ -350,7 +345,10 @@ describe("createUpgradeBefore", () => {
     const { before } = createEslintMeasuredBefore({
       repoRoot,
       installRoot,
-      rootFile,
+      inspected: {
+        outcome: "ok",
+        value: createInspection({ rootFile, pkgFile, loops: loops.value }),
+      },
       pkgFile,
       edition: firstEdition.value,
       loops: loops.value,
@@ -365,6 +363,41 @@ describe("createUpgradeBefore", () => {
         runs: [{ mechanism: "eslint", coverableKinds: [], nativeExceptions: [] }],
       },
     });
+  });
+
+  it("refuses with version 1's load failure when its projection cannot be inspected", async () => {
+    const roots = everyOk({ entries: [REPO, INSTALL] as const, resolve: createAbsoluteRoot });
+    assert(roots.outcome === "ok");
+    const [repoRoot, installRoot] = roots.value;
+    const pkgFile = createRepoPath("packages/a/disciplines.eslint.mjs");
+    assert(pkgFile.outcome === "ok");
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    const loops = createClauseAddress("CD-15#loops");
+    assert(loops.outcome === "ok");
+    const failures: RunnerFailures = [
+      { kind: "tool-failed", detail: "the parser crashed" },
+      { kind: "plugin-conflict", detail: "two plugins named acme" },
+    ];
+    const { before, measureVersionOne } = createEslintMeasuredBefore({
+      repoRoot,
+      installRoot,
+      inspected: { outcome: "failed", error: failures },
+      pkgFile: pkgFile.value,
+      edition: firstEdition.value,
+      loops: loops.value,
+    });
+
+    const found = await before.enginePass.findingsFor({ records: [] });
+
+    expect(found).toEqual({
+      outcome: "failed",
+      error: {
+        kind: "version-one-unloaded",
+        failure: { kind: "runner-failed", mechanism: "eslint", failures },
+      },
+    });
+    expect(measureVersionOne).not.toHaveBeenCalled();
   });
 
   it("measures version 1 under the projection file it is handed, naming every other file the inspection names as a package file", async () => {
@@ -384,7 +417,10 @@ describe("createUpgradeBefore", () => {
     const { before, measureVersionOne } = createEslintMeasuredBefore({
       repoRoot,
       installRoot,
-      rootFile,
+      inspected: {
+        outcome: "ok",
+        value: createInspection({ rootFile, pkgFile, loops: loops.value }),
+      },
       pkgFile,
       edition: firstEdition.value,
       loops: loops.value,
@@ -419,7 +455,10 @@ describe("createUpgradeBefore", () => {
     const { before, measureVersionOne } = createEslintMeasuredBefore({
       repoRoot,
       installRoot,
-      rootFile,
+      inspected: {
+        outcome: "ok",
+        value: createInspection({ rootFile, pkgFile, loops: loops.value }),
+      },
       pkgFile,
       edition: firstEdition.value,
       loops: loops.value,
@@ -461,7 +500,10 @@ describe("createUpgradeBefore", () => {
     const { before, measureVersionOne } = createEslintMeasuredBefore({
       repoRoot,
       installRoot,
-      rootFile,
+      inspected: {
+        outcome: "ok",
+        value: createInspection({ rootFile, pkgFile, loops: loops.value }),
+      },
       pkgFile,
       edition: firstEdition.value,
       loops: loops.value,
@@ -500,7 +542,10 @@ describe("createUpgradeBefore", () => {
     const { before, measureVersionOne } = createEslintMeasuredBefore({
       repoRoot,
       installRoot,
-      rootFile,
+      inspected: {
+        outcome: "ok",
+        value: createInspection({ rootFile, pkgFile, loops: loops.value }),
+      },
       pkgFile,
       edition: firstEdition.value,
       loops: loops.value,
