@@ -20,13 +20,13 @@ type PlacedCase = { readonly principle: string; readonly row: string };
 
 const TABLE_HEAD = "| Case | Owes | What to do |\n|---|---|---|";
 
-const decidingPrincipleOf = (request: {
+const readDecidingPrinciple = (request: {
   readonly file: CatalogueFile;
   readonly entry: Case;
 }): Rendered<string> => {
   const [first] = request.entry.owes;
   return first === undefined
-    ? { outcome: "failed", error: `the case ${request.entry.name} owes nothing` }
+    ? { outcome: "failed", error: { kind: "case-owes-nothing", case: request.entry.name } }
     : principleOfPointed({ file: request.file, point: first });
 };
 
@@ -52,7 +52,7 @@ const rowOf = (request: PageSource & { readonly entry: Case }): Rendered<string>
 };
 
 const placedCaseOf = (request: PageSource & { readonly entry: Case }): Rendered<PlacedCase> => {
-  const principle = decidingPrincipleOf(request);
+  const principle = readDecidingPrinciple(request);
   if (principle.outcome === "failed") {
     return principle;
   }
