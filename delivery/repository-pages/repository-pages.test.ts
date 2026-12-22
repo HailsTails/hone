@@ -43,7 +43,7 @@ describe("readRepositoryPages", () => {
     expect(read.mock.calls).toEqual([[{ path: "/repo/README.md" }]]);
   });
 
-  it("names the page it could not read", () => {
+  it("fails with the page it could not read and its read failure", () => {
     const repoRoot = createAbsoluteRoot("/repo");
     assert(repoRoot.outcome === "ok");
     const readme = createRepoPath("README.md");
@@ -63,10 +63,17 @@ describe("readRepositoryPages", () => {
       path: PATH,
     });
 
-    expect(pages).toEqual({ outcome: "failed", error: "README.md: EACCES" });
+    expect(pages).toEqual({
+      outcome: "failed",
+      error: {
+        kind: "page-unread",
+        page: "README.md",
+        failure: { kind: "unreadable", path: "/repo/README.md", detail: "EACCES" },
+      },
+    });
   });
 
-  it("names the Git command that failed", () => {
+  it("fails with Git's own failure when it cannot list the tracked paths", () => {
     const repoRoot = createAbsoluteRoot("/repo");
     assert(repoRoot.outcome === "ok");
     const trackedPaths = vi.fn<GitPort["trackedPaths"]>().mockReturnValue({
@@ -88,7 +95,14 @@ describe("readRepositoryPages", () => {
 
     expect(pages).toEqual({
       outcome: "failed",
-      error: "git ls-files -z: not a git repository",
+      error: {
+        kind: "tracked-paths-unlisted",
+        failure: {
+          kind: "git-failed",
+          command: "git ls-files -z",
+          fault: { kind: "parser-text", parser: "git", text: "not a git repository" },
+        },
+      },
     });
   });
 });
