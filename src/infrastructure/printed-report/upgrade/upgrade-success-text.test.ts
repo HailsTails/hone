@@ -8,6 +8,7 @@ import { createRepoPath } from "../../../domain/repository/repo-path.ts";
 import { TOOL_RULE_SET } from "../../../domain/rule-set/clause-address.ts";
 import { createClauseAddress } from "../../../domain/rule-set/create-clause-address.ts";
 import { everyOk } from "../../../domain/settings/every-ok.ts";
+import { SETTINGS_FILE_NAME } from "../../../domain/settings/settings-file.ts";
 import { createPathPort } from "../../node/path-port.ts";
 import {
   mapCarriedToUpgradeOutcome,
@@ -723,7 +724,7 @@ describe("mapCarriedToUpgradeOutcome", () => {
 });
 
 describe("mapVersionTwoUpgradeToOutcome", () => {
-  it("prints one line when the layers were unchanged and nothing moved", () => {
+  it("prints one line that does not name the settings file when the layers were unchanged and nothing moved", () => {
     const repo = createAbsoluteRoot(REPO);
     assert(repo.outcome === "ok");
 
@@ -738,9 +739,10 @@ describe("mapVersionTwoUpgradeToOutcome", () => {
       code: 0,
       text: expect.stringMatching(/^[^\n]+\n$/u),
     });
+    expect(outcome.text).not.toContain(SETTINGS_FILE_NAME);
   });
 
-  it("prints one line naming hone.config.json when the layers were rewritten and no item moved", () => {
+  it("prints one line naming the settings file when the layers were rewritten and no item moved", () => {
     const repo = createAbsoluteRoot(REPO);
     assert(repo.outcome === "ok");
 
@@ -753,8 +755,9 @@ describe("mapVersionTwoUpgradeToOutcome", () => {
 
     expect(outcome).toEqual({
       code: 0,
-      text: expect.stringMatching(/^[^\n]*\bhone\.config\.json\b[^\n]*\n$/u),
+      text: expect.stringMatching(/^[^\n]+\n$/u),
     });
+    expect(outcome.text).toContain(SETTINGS_FILE_NAME);
   });
 
   it("lists each moved file relative to the repository", () => {
