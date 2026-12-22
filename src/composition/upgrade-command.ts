@@ -21,7 +21,7 @@ import { parseUpgradeArguments } from "../infrastructure/command-line/arguments/
 import { createRemedyLocation } from "../infrastructure/command-line/arguments/tool-invocations.ts";
 import { createProofRuns } from "../infrastructure/command-line/proof-runs.ts";
 import { createItemFileTexts } from "../infrastructure/content-files/item-folders/item-text.ts";
-import { readShippedCatalogues } from "../infrastructure/content-files/symptom-catalogues/shipped-catalogues.ts";
+import { readShippedCatalogue } from "../infrastructure/content-files/symptom-catalogues/shipped-catalogue.ts";
 import { upgradeRuleSetCataloguesOf } from "../infrastructure/content-files/symptom-catalogues/upgrade-rule-set-catalogues.ts";
 import { readRecordsOnDisk } from "../infrastructure/discipline-exceptions-folder/version-one-records-on-disk.ts";
 import { createNamedConfigurationRunLoader } from "../infrastructure/engines/protocol/checks/load-named-configuration-run.ts";
@@ -210,14 +210,14 @@ export const createUpgradeInput = (
     located,
     runSettingsOf: ({ repoRoot }) =>
       readRunSettings({ fileText, repoRoot, selectionFile: ports.versionOneSettingsFile }),
-    catalogues: () =>
-      readShippedCatalogues({
+    toolCatalogue: () =>
+      readShippedCatalogue({
         fileText,
         directory: ports.directory,
         path,
         installRoot: located.installRoot,
       }),
-    externalCataloguesOf: (teamRuleSets) =>
+    readTeamCatalogues: (teamRuleSets) =>
       upgradeRuleSetCataloguesOf({
         ...located,
         ...teamRuleSets,

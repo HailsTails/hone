@@ -14,7 +14,7 @@ import type {
 import type { ExceptionRecord } from "../../../domain/records/discipline-exceptions/exception-record.ts";
 import {
   createVersionOneContent,
-  type UpgradeCatalogue,
+  type ToolUpgradeCatalogue,
   type VersionOneContent,
 } from "../../../domain/records/upgrade/version-one-clauses.ts";
 import type { RepoPath } from "../../../domain/repository/repo-path-types.ts";
@@ -131,39 +131,36 @@ const createSettingsCatalogue = (request: {
     namedBans: [],
   };
 
-  const catalogues: readonly UpgradeCatalogue[] = [
-    {
-      ruleSet: TOOL_RULE_SET,
-      catalogue: settingsCatalogue,
-      versionOneClauses: createMemberClauseIndex({
-        members: [
-          {
-            clause: request.loops,
-            sight: { kind: "one-symptom", symptom: LOOP_KEYWORD_ADDRESS },
-            checks: [LOOP_KEYWORD_LOOPS],
+  const tool: ToolUpgradeCatalogue = {
+    catalogue: settingsCatalogue,
+    versionOneClauses: createMemberClauseIndex({
+      members: [
+        {
+          clause: request.loops,
+          sight: { kind: "one-symptom", symptom: LOOP_KEYWORD_ADDRESS },
+          checks: [LOOP_KEYWORD_LOOPS],
+        },
+        {
+          clause: request.testBody,
+          sight: {
+            kind: "symptom-by-form",
+            forms: [
+              { form: "a-for-loop", symptom: LOOP_KEYWORD_ADDRESS },
+              { form: "a-let", symptom: REBINDING_ADDRESS },
+            ],
           },
-          {
-            clause: request.testBody,
-            sight: {
-              kind: "symptom-by-form",
-              forms: [
-                { form: "a-for-loop", symptom: LOOP_KEYWORD_ADDRESS },
-                { form: "a-let", symptom: REBINDING_ADDRESS },
-              ],
-            },
-            checks: [LOOP_KEYWORD_TEST_BODY, REBINDING_TEST_BODY],
-          },
-          {
-            clause: request.layering,
-            sight: { kind: "one-symptom", symptom: REBINDING_ADDRESS },
-            checks: [],
-          },
-        ],
-      }),
-    },
-  ];
+          checks: [LOOP_KEYWORD_TEST_BODY, REBINDING_TEST_BODY],
+        },
+        {
+          clause: request.layering,
+          sight: { kind: "one-symptom", symptom: REBINDING_ADDRESS },
+          checks: [],
+        },
+      ],
+    }),
+  };
 
-  return { catalogues };
+  return { tool };
 };
 
 const createSettingsFixtures = (request: {
@@ -232,7 +229,7 @@ describe("createAnsweringOracle", () => {
     const fixtures = createSettingsFixtures({ loops, testBody, layering, file: file.value });
 
     const { oracle } = createOracleWithPass({
-      versionOne: createVersionOneContent({ catalogues: fixtures.catalogues }),
+      versionOne: createVersionOneContent({ tool: fixtures.tool, teams: [] }),
       pass: { outcome: "ok", value: { findings: [fixtures.loopFinding], runs: [QUIET_RUN] } },
     });
 
@@ -259,7 +256,7 @@ describe("createAnsweringOracle", () => {
     const fixtures = createSettingsFixtures({ loops, testBody, layering, file: file.value });
 
     const { oracle } = createOracleWithPass({
-      versionOne: createVersionOneContent({ catalogues: fixtures.catalogues }),
+      versionOne: createVersionOneContent({ tool: fixtures.tool, teams: [] }),
       pass: { outcome: "ok", value: { findings: [], runs: [QUIET_RUN] } },
     });
 
@@ -280,7 +277,7 @@ describe("createAnsweringOracle", () => {
     const fixtures = createSettingsFixtures({ loops, testBody, layering, file: file.value });
 
     const { oracle } = createOracleWithPass({
-      versionOne: createVersionOneContent({ catalogues: fixtures.catalogues }),
+      versionOne: createVersionOneContent({ tool: fixtures.tool, teams: [] }),
       pass: { outcome: "ok", value: { findings: [], runs: [fixtures.suppressingRun] } },
     });
 
@@ -315,7 +312,7 @@ describe("createAnsweringOracle", () => {
       reason: "kept",
     };
     const { oracle, enginePass } = createOracleWithPass({
-      versionOne: createVersionOneContent({ catalogues: fixtures.catalogues }),
+      versionOne: createVersionOneContent({ tool: fixtures.tool, teams: [] }),
       pass: { outcome: "ok", value: { findings: [], runs: [QUIET_RUN] } },
     });
 
@@ -335,10 +332,10 @@ describe("createAnsweringOracle", () => {
     const fixtures = createSettingsFixtures({ loops, testBody, layering, file: file.value });
 
     const { oracle } = createOracleWithPass({
-      versionOne: createVersionOneContent({ catalogues: fixtures.catalogues }),
+      versionOne: createVersionOneContent({ tool: fixtures.tool, teams: [] }),
       pass: {
         outcome: "failed",
-        error: { kind: "tool-catalogue-missing" },
+        error: { kind: "check-without-projected-rule", check: "loop-keyword#loops" },
       },
     });
 
@@ -346,7 +343,7 @@ describe("createAnsweringOracle", () => {
 
     expect(answers).toEqual({
       outcome: "failed",
-      error: { kind: "tool-catalogue-missing" },
+      error: { kind: "check-without-projected-rule", check: "loop-keyword#loops" },
     });
   });
 });

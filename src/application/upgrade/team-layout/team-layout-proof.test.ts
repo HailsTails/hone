@@ -51,7 +51,7 @@ const CARRIED = {
   },
 } satisfies Omit<ProofCarriedOver, "written">;
 
-const CATALOGUES: readonly UpgradeCatalogue[] = [];
+const TEAMS: readonly UpgradeCatalogue[] = [];
 
 const createLayoutCreated = (written: AbsolutePath) =>
   ({
@@ -83,7 +83,7 @@ const createQueries = (request: {
 });
 
 describe("provenWithTeamLayout", () => {
-  it("writes the team layout, reads the catalogues after writing it, proves over them, and names the layout first among the files written", async () => {
+  it("writes the team layout, reads the teams after writing it, proves over them, and names the layout first among the files written", async () => {
     const roots = everyOk({
       entries: [REPO, WRITTEN, PRINCIPLES_FOLDER] as const,
       resolve: createAbsoluteRoot,
@@ -108,7 +108,7 @@ describe("provenWithTeamLayout", () => {
       effects: { apply, undo },
       repoRoot: repo,
       plan: createPlan({ file, removed, folder }),
-      cataloguesAfterWriting: () => ({ outcome: "ok", value: CATALOGUES }),
+      teamsAfterWriting: () => ({ outcome: "ok", value: TEAMS }),
       proofOf,
     });
 
@@ -118,7 +118,7 @@ describe("provenWithTeamLayout", () => {
     });
   });
 
-  it("writes the layout files in one apply and proves over the catalogues read after writing them, undoing nothing", async () => {
+  it("writes the layout files in one apply and proves over the teams read after writing them, undoing nothing", async () => {
     const roots = everyOk({
       entries: [REPO, WRITTEN, PRINCIPLES_FOLDER] as const,
       resolve: createAbsoluteRoot,
@@ -143,18 +143,20 @@ describe("provenWithTeamLayout", () => {
       effects: { apply, undo },
       repoRoot: repo,
       plan: createPlan({ file, removed, folder }),
-      cataloguesAfterWriting: () => ({ outcome: "ok", value: CATALOGUES }),
+      teamsAfterWriting: () => ({ outcome: "ok", value: TEAMS }),
       proofOf,
     });
 
-    expect([apply.mock.calls, proofOf.mock.calls]).toEqual([
-      [[{ effects: [{ kind: "create-file", path: written, text: "# acme\n" }] }]],
-      [[CATALOGUES]],
+    const [[proved]] = proofOf.mock.calls;
+
+    expect(apply.mock.calls).toEqual([
+      [{ effects: [{ kind: "create-file", path: written, text: "# acme\n" }] }],
     ]);
+    expect(proved).toBe(TEAMS);
     expect(undo).not.toHaveBeenCalled();
   });
 
-  it("undoes what it wrote and refuses with the load failure, naming what it could not restore, when the catalogues cannot be read after writing", async () => {
+  it("undoes what it wrote and refuses with the load failure, naming what it could not restore, when the teams cannot be read after writing", async () => {
     const roots = everyOk({
       entries: [REPO, WRITTEN, PRINCIPLES_FOLDER] as const,
       resolve: createAbsoluteRoot,
@@ -181,7 +183,7 @@ describe("provenWithTeamLayout", () => {
       },
       repoRoot: repo,
       plan: createPlan({ file, removed, folder }),
-      cataloguesAfterWriting: () => ({ outcome: "failed", error: loadFailure }),
+      teamsAfterWriting: () => ({ outcome: "failed", error: loadFailure }),
       proofOf,
     });
 
@@ -226,7 +228,7 @@ describe("provenWithTeamLayout", () => {
       },
       repoRoot: repo,
       plan: createPlan({ file, removed, folder }),
-      cataloguesAfterWriting: () => ({ outcome: "ok", value: CATALOGUES }),
+      teamsAfterWriting: () => ({ outcome: "ok", value: TEAMS }),
       proofOf: vi.fn<TeamLayoutProofRequest["proofOf"]>().mockResolvedValue({
         outcome: "failed",
         error: {
@@ -282,7 +284,7 @@ describe("provenWithTeamLayout", () => {
       effects: { apply, undo: vi.fn<ProofEffects["undo"]>() },
       repoRoot: repo,
       plan: createPlan({ file, removed, folder }),
-      cataloguesAfterWriting: () => ({ outcome: "ok", value: CATALOGUES }),
+      teamsAfterWriting: () => ({ outcome: "ok", value: TEAMS }),
       proofOf,
     });
 

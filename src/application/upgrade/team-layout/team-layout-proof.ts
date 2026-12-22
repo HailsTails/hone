@@ -20,9 +20,9 @@ export type TeamLayoutProofRequest = {
   readonly effects: ProofEffects;
   readonly repoRoot: AbsolutePath;
   readonly plan: TeamLayoutPlan;
-  readonly cataloguesAfterWriting: () => Result<readonly UpgradeCatalogue[], LoadFailure>;
+  readonly teamsAfterWriting: () => Result<readonly UpgradeCatalogue[], LoadFailure>;
   readonly proofOf: (
-    catalogues: readonly UpgradeCatalogue[],
+    teams: readonly UpgradeCatalogue[],
   ) => Promise<Result<ProofCarriedOver, ProofRefusal>>;
 };
 
@@ -61,16 +61,16 @@ export const provenWithTeamLayout = async (
   if (writes.outcome === "failed") {
     return refused(writes.error);
   }
-  const catalogues = request.cataloguesAfterWriting();
-  if (catalogues.outcome === "failed") {
+  const teams = request.teamsAfterWriting();
+  if (teams.outcome === "failed") {
     return refused({
       kind: "team-layout-unreadable",
-      failure: catalogues.error,
+      failure: teams.error,
       unrestored: rolledBackWrites({ effects: request.effects, writes: writes.value }),
       removedByVersionOne: [],
     });
   }
-  const carried = await request.proofOf(catalogues.value);
+  const carried = await request.proofOf(teams.value);
   return carried.outcome === "failed"
     ? refused(
         restoredAfterRefusal({

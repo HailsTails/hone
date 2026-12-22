@@ -2,7 +2,6 @@ import { mapSelectionToCheckSettings } from "../../../domain/records/upgrade/set
 import type { VersionOneContent } from "../../../domain/records/upgrade/version-one-clauses.ts";
 import { CHANGED_FILES_WITHOUT_BASE } from "../../../domain/repository/changed-files.ts";
 import type { Result } from "../../../domain/result.ts";
-import { createRuleSetFacts } from "../../../domain/rule-set/rule-set-facts.ts";
 import type { NamedEngineMeasurement, NamedEngineRun } from "../../ports/engine/engine-run.ts";
 import type {
   EngineFindings,
@@ -55,15 +54,9 @@ const createSettings = (
       error: { kind: "version-one-settings-refused", refusals: mapped.error },
     };
   }
-  const tool = request.versionOne.catalogues.find(
-    ({ ruleSet }) => createRuleSetFacts({ ruleSet }).checks === "built-in",
-  );
-  if (tool === undefined) {
-    return { outcome: "failed", error: { kind: "tool-catalogue-missing" } };
-  }
   const settings = readNamedSettingsFile({
     ...request,
-    catalogue: tool.catalogue,
+    catalogue: request.versionOne.toolCatalogue,
     path: request.settingsPath,
     file: createWrittenSettingsFile(mapped.value.settings),
   });

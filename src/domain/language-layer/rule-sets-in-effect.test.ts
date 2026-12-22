@@ -3,6 +3,7 @@ import { assert, describe, expect, it } from "vitest";
 import { TOOL_RULE_SET } from "../rule-set/clause-address.ts";
 import { createRuleSetName } from "../rule-set/create-rule-set-name.ts";
 import {
+  createContentInEffect,
   createRuleSetsInEffect,
   createToolRuleSetInEffect,
   type RuleSetCatalogue,
@@ -31,6 +32,25 @@ const HONE_LOOPS: Check = {
 };
 
 const HONE_CATALOGUE: SymptomCatalogue = { ...EMPTY_CATALOGUE, checks: [HONE_LOOPS] };
+
+describe("createContentInEffect", () => {
+  it("gives Hone's content, then a team's, under each one's own rule set", () => {
+    const name = createRuleSetName("acme");
+    assert(name.outcome === "ok");
+    const acme = { name: name.value };
+    const teamLoops: Check = {
+      ...HONE_LOOPS,
+      symptom: { ruleSet: acme, name: "loop-keyword" },
+    };
+
+    const content = createContentInEffect({
+      tool: HONE_CATALOGUE,
+      teams: [{ ruleSet: acme, catalogue: { ...EMPTY_CATALOGUE, checks: [teamLoops] } }],
+    });
+
+    expect(content.catalogue).toEqual({ ...EMPTY_CATALOGUE, checks: [HONE_LOOPS, teamLoops] });
+  });
+});
 
 describe("createToolRuleSetInEffect", () => {
   it("gives the content of Hone's catalogue alone", () => {

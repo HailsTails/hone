@@ -9,7 +9,6 @@ import {
   mapChecksToHeldChecks,
   createRuleContent,
   type HeldCheck,
-  listCheckAddresses,
   listOtherChecksOfSymptoms,
   mapCheckToBoundEngines,
   mapCheckToEngineBinding,
@@ -1214,34 +1213,5 @@ describe("listOtherChecksOfSymptoms", () => {
     const others = listOtherChecksOfSymptoms({ content, checks: [acmeLayering, HONE_LOOPS] });
 
     expect(others).toEqual([testBody, acmeReassignment]);
-  });
-});
-
-describe("listCheckAddresses", () => {
-  it("lists the address text of every check of every catalogue, in the order the catalogues and their checks come", () => {
-    const acmeName = createRuleSetName("acme");
-    assert(acmeName.outcome === "ok");
-    const { acme, acmeLoops } = createAcmeFixtures(acmeName.value);
-    const catalogues = [
-      {
-        ruleSet: TOOL_RULE_SET,
-        catalogue: {
-          ...NO_CONTENT,
-          checks: [HONE_LOOPS, { ...HONE_LOOPS, name: "test-body" }],
-        },
-      },
-      {
-        ruleSet: acme,
-        catalogue: { ...NO_CONTENT, checks: [{ ...acmeLoops, name: "for-of" }] },
-      },
-    ];
-
-    const addresses = listCheckAddresses({ catalogues });
-
-    expect(addresses).toEqual([
-      "loop-keyword#loops",
-      "loop-keyword#test-body",
-      "loop-keyword#for-of",
-    ]);
   });
 });

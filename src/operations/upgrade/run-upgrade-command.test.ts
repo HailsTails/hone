@@ -36,6 +36,7 @@ import type {
 } from "../../domain/language-layer/symptom-catalogue.ts";
 import {
   createVersionOneContent,
+  type ToolUpgradeCatalogue,
   type UpgradeCatalogue,
 } from "../../domain/records/upgrade/version-one-clauses.ts";
 import type { LoadFailure } from "../../domain/report/load-failure.ts";
@@ -241,6 +242,11 @@ const FOUND_TREE_SETTINGS: NamedSettingsReading = {
   notes: [],
 };
 
+const TOOL_CATALOGUE: ToolUpgradeCatalogue = {
+  catalogue: FOUND_TREE_CATALOGUE,
+  versionOneClauses: createMemberClauseIndex({ members: [] }),
+};
+
 const EMPTY_TREE_REACH = {
   stages: {
     catalogue: () => ({ outcome: "ok", value: FOUND_TREE_CATALOGUE }),
@@ -321,8 +327,8 @@ const createUpgradeInput = ({
     runSettingsOf: vi.fn<RunSettingsOf>().mockReturnValue(SETTINGS_READ),
     settingsText: { read: vi.fn<SettingsText["read"]>(), write: vi.fn<SettingsText["write"]>() },
     settingsListEditor: { remove: vi.fn<SettingsListEditor["remove"]>() },
-    catalogues: () => ({ outcome: "ok", value: [] }),
-    externalCataloguesOf: () => ({ outcome: "ok", value: [] }),
+    toolCatalogue: () => ({ outcome: "ok", value: TOOL_CATALOGUE }),
+    readTeamCatalogues: () => ({ outcome: "ok", value: [] }),
     versionOneTeamLayoutsOf: () => ({ outcome: "ok", value: [] }),
     createItemFileTexts: vi.fn<UpgradeInput["createItemFileTexts"]>(),
     importsRewriterOf: vi
@@ -461,7 +467,7 @@ describe("runUpgrade", () => {
     });
   });
 
-  it("stops on the shipped catalogues' load failure and reads no records", async () => {
+  it("stops on the shipped catalogue's load failure and reads no records", async () => {
     const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
     assert(roots.outcome === "ok");
     const [repoRoot, installRoot] = roots.value;
@@ -474,7 +480,7 @@ describe("runUpgrade", () => {
       createUpgradeInput({
         located: { repoRoot, installRoot },
         paths: { recordsFolder, settingsFile, projectionFile, vendor, versionOneSettings },
-        catalogues: () => ({ outcome: "failed", error: SELECTION_ABSENT }),
+        toolCatalogue: () => ({ outcome: "failed", error: SELECTION_ABSENT }),
         recordsOnDiskOf,
       }),
     );
@@ -777,7 +783,7 @@ describe("runUpgrade", () => {
       outcome: "failed",
       error: {
         kind: "oracle-failed",
-        failure: { kind: "tool-catalogue-missing" },
+        failure: { kind: "check-without-projected-rule", check: "loop-keyword#loops" },
         unrestored: [],
         removedByVersionOne: [],
       },
@@ -1207,7 +1213,7 @@ describe("runUpgrade", () => {
     expect(proofInput.recordsFolder).toBe("config/records");
   });
 
-  it("hands the proof the upgrade content of Hone's catalogues and the team catalogues read after writing the team layout", async () => {
+  it("hands the proof the upgrade content of Hone's catalogue and the team catalogues read after writing the team layout", async () => {
     const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
     assert(roots.outcome === "ok");
     const [repoRoot, installRoot] = roots.value;
@@ -1217,16 +1223,23 @@ describe("runUpgrade", () => {
     const acme = createRuleSetName("acme");
     assert(acme.outcome === "ok");
     const hone = createCheckCatalogue("hone");
-    const team = createCheckCatalogue({ name: acme.value });
-    const expected = createVersionOneContent({ catalogues: [hone, team] });
+    const teamClause = createClauseAddress("acme/ACME-1#console-calls");
+    assert(teamClause.outcome === "ok");
+    const team: UpgradeCatalogue = {
+      ...createCheckCatalogue({ name: acme.value }),
+      versionOneClauses: createMemberClauseIndex({
+        members: [{ clause: teamClause.value, sight: { kind: "sees-no-symptom" }, checks: [] }],
+      }),
+    };
+    const expected = createVersionOneContent({ tool: hone, teams: [team] });
     const proofOf = vi.fn<UpgradeInput["proofOf"]>().mockResolvedValue(PROOF_CARRIED);
 
     await runUpgrade(
       createUpgradeInput({
         located: { repoRoot, installRoot },
         paths: { recordsFolder, settingsFile, projectionFile, vendor, versionOneSettings },
-        catalogues: () => ({ outcome: "ok", value: [hone] }),
-        externalCataloguesOf: () => ({ outcome: "ok", value: [team] }),
+        toolCatalogue: () => ({ outcome: "ok", value: hone }),
+        readTeamCatalogues: () => ({ outcome: "ok", value: [team] }),
         proofOf,
       }),
     );
@@ -1484,10 +1497,10 @@ describe("runUpgrade", () => {
           exceptionRepository: { read: vi.fn() },
         },
         read: createVersionOneRead({ exclude: vendor, settings: versionOneSettings }),
-        catalogues: [],
+        tool: TOOL_CATALOGUE,
         trackedPaths: [],
       },
-      versionOne: createVersionOneContent({ catalogues: [] }),
+      versionOne: createVersionOneContent({ tool: TOOL_CATALOGUE, teams: [] }),
     });
 
     expect(beforeInput.projectionFile).toBe(projectionFile);
@@ -1507,12 +1520,11 @@ describe("runUpgrade", () => {
       paths: { recordsFolder, settingsFile, projectionFile, vendor, versionOneSettings },
       ports: { ...PORTS, settingsSourcesOf },
     });
-    const catalogue: UpgradeCatalogue = {
-      ruleSet: "hone",
+    const tool: ToolUpgradeCatalogue = {
       catalogue: DEBT_ONLY_CATALOGUE,
       versionOneClauses: createMemberClauseIndex({ members: [] }),
     };
-    const versionOne = createVersionOneContent({ catalogues: [catalogue] });
+    const versionOne = createVersionOneContent({ tool, teams: [] });
 
     const beforeInput = createUpgradeBeforeInput({
       ...input,
@@ -1528,7 +1540,7 @@ describe("runUpgrade", () => {
           exceptionRepository: { read: vi.fn() },
         },
         read: createVersionOneRead({ exclude: vendor, settings: versionOneSettings }),
-        catalogues: [],
+        tool: TOOL_CATALOGUE,
         trackedPaths: [],
       },
       versionOne,
@@ -1624,30 +1636,6 @@ const DEBT_ONLY_CATALOGUE: UpgradeCatalogue["catalogue"] = {
   checks: [],
 };
 
-const SELECTION_ABSENT_STOP = {
-  outcome: "failed",
-  error: { stopped: "load-failed", failure: SELECTION_ABSENT },
-};
-
-const runUpgradeOverCatalogue = async (request: {
-  readonly catalogue: UpgradeCatalogue;
-  readonly located: Parameters<typeof createUpgradeInput>[0]["located"];
-  readonly paths: Parameters<typeof createUpgradeInput>[0]["paths"];
-}) => {
-  const { catalogue, ...rest } = request;
-  const versionOneTeamLayoutsOf = vi
-    .fn<UpgradeInput["versionOneTeamLayoutsOf"]>()
-    .mockReturnValue({ outcome: "failed", error: SELECTION_ABSENT });
-  const upgraded = await runUpgrade(
-    createUpgradeInput({
-      ...rest,
-      catalogues: () => ({ outcome: "ok", value: [catalogue] }),
-      versionOneTeamLayoutsOf,
-    }),
-  );
-  return { upgraded, versionOneTeamLayoutsOf };
-};
-
 describe("what the upgrade takes from Hone's own catalogue", () => {
   it("hands the team layouts the record kinds Hone's own catalogue gives", async () => {
     const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
@@ -1656,51 +1644,63 @@ describe("what the upgrade takes from Hone's own catalogue", () => {
     const files = everyOk({ entries: DEFAULT_FILES, resolve: createRepoPath });
     assert(files.outcome === "ok");
     const [recordsFolder, settingsFile, projectionFile, vendor, versionOneSettings] = files.value;
-    const catalogue: UpgradeCatalogue = {
-      ruleSet: "hone",
+    const tool: ToolUpgradeCatalogue = {
       catalogue: DEBT_ONLY_CATALOGUE,
       versionOneClauses: createMemberClauseIndex({ members: [] }),
     };
 
-    const ran = await runUpgradeOverCatalogue({
-      catalogue,
-      located: { repoRoot, installRoot },
-      paths: { recordsFolder, settingsFile, projectionFile, vendor, versionOneSettings },
-    });
+    const versionOneTeamLayoutsOf = vi
+      .fn<UpgradeInput["versionOneTeamLayoutsOf"]>()
+      .mockReturnValue({ outcome: "failed", error: SELECTION_ABSENT });
 
-    expect(ran.versionOneTeamLayoutsOf).toHaveBeenCalledExactlyOnceWith({
+    const upgraded = await runUpgrade(
+      createUpgradeInput({
+        located: { repoRoot, installRoot },
+        paths: { recordsFolder, settingsFile, projectionFile, vendor, versionOneSettings },
+        toolCatalogue: () => ({ outcome: "ok", value: tool }),
+        versionOneTeamLayoutsOf,
+      }),
+    );
+
+    expect(versionOneTeamLayoutsOf).toHaveBeenCalledExactlyOnceWith({
       selection: HANDED_SELECTION,
       toolRecordKinds: [{ name: "debt", title: "Debt", phrase: "debt", todaysFormat: "none-yet" }],
     });
-    expect(ran.upgraded).toEqual(SELECTION_ABSENT_STOP);
+    expect(upgraded).toEqual({
+      outcome: "failed",
+      error: { stopped: "load-failed", failure: SELECTION_ABSENT },
+    });
   });
 
-  it("hands the team layouts no record kinds from a team's own catalogue", async () => {
+  it("reads the team catalogues after writing with the record kinds Hone's own catalogue gives", async () => {
     const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
     assert(roots.outcome === "ok");
     const [repoRoot, installRoot] = roots.value;
     const files = everyOk({ entries: DEFAULT_FILES, resolve: createRepoPath });
     assert(files.outcome === "ok");
     const [recordsFolder, settingsFile, projectionFile, vendor, versionOneSettings] = files.value;
-    const acme = createRuleSetName("acme");
-    assert(acme.outcome === "ok");
-    const catalogue: UpgradeCatalogue = {
-      ruleSet: { name: acme.value },
+    const tool: ToolUpgradeCatalogue = {
       catalogue: DEBT_ONLY_CATALOGUE,
       versionOneClauses: createMemberClauseIndex({ members: [] }),
     };
+    const readTeamCatalogues = vi
+      .fn<UpgradeInput["readTeamCatalogues"]>()
+      .mockReturnValue({ outcome: "ok", value: [] });
 
-    const ran = await runUpgradeOverCatalogue({
-      catalogue,
-      located: { repoRoot, installRoot },
-      paths: { recordsFolder, settingsFile, projectionFile, vendor, versionOneSettings },
-    });
+    await runUpgrade(
+      createUpgradeInput({
+        located: { repoRoot, installRoot },
+        paths: { recordsFolder, settingsFile, projectionFile, vendor, versionOneSettings },
+        toolCatalogue: () => ({ outcome: "ok", value: tool }),
+        readTeamCatalogues,
+        proofOf: vi.fn<UpgradeInput["proofOf"]>().mockResolvedValue(PROOF_CARRIED),
+      }),
+    );
 
-    expect(ran.versionOneTeamLayoutsOf).toHaveBeenCalledExactlyOnceWith({
+    expect(readTeamCatalogues).toHaveBeenCalledExactlyOnceWith({
       selection: HANDED_SELECTION,
-      toolRecordKinds: [],
+      toolRecordKinds: [{ name: "debt", title: "Debt", phrase: "debt", todaysFormat: "none-yet" }],
     });
-    expect(ran.upgraded).toEqual(SELECTION_ABSENT_STOP);
   });
 
   it("refuses a team check named as one of Hone's own checks", async () => {
@@ -1747,7 +1747,7 @@ describe("what the upgrade takes from Hone's own catalogue", () => {
       createUpgradeInput({
         located: { repoRoot, installRoot },
         paths: { recordsFolder, settingsFile, projectionFile, vendor, versionOneSettings },
-        catalogues: () => ({ outcome: "ok", value: [createCheckCatalogue("hone")] }),
+        toolCatalogue: () => ({ outcome: "ok", value: createCheckCatalogue("hone") }),
         versionOneTeamLayoutsOf: () => ({ outcome: "ok", value: [layout] }),
       }),
     );
@@ -1766,7 +1766,7 @@ describe("what the upgrade takes from Hone's own catalogue", () => {
     });
   });
 
-  it("does not count a team check its own catalogue names among Hone's checks", async () => {
+  it("doesn't refuse a team check as one of Hone's when Hone's catalogue holds no check of that name", async () => {
     const acme = createRuleSetName("acme");
     assert(acme.outcome === "ok");
     const clauses = everyOk({ entries: NAMES_CLAUSES, resolve: createClauseAddress });
@@ -1809,7 +1809,7 @@ describe("what the upgrade takes from Hone's own catalogue", () => {
       createUpgradeInput({
         located: { repoRoot, installRoot },
         paths: { recordsFolder, settingsFile, projectionFile, vendor, versionOneSettings },
-        catalogues: () => ({ outcome: "ok", value: [createCheckCatalogue({ name: acme.value })] }),
+        toolCatalogue: () => ({ outcome: "ok", value: TOOL_CATALOGUE }),
         versionOneTeamLayoutsOf: () => ({ outcome: "ok", value: [layout] }),
       }),
     );

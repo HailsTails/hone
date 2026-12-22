@@ -4,11 +4,11 @@ import {
   readHoneRecords,
   readRecordsAtBase,
 } from "../../src/application/records/read-hone-records.ts";
-import { createRuleContent } from "../../src/domain/language-layer/rule-content.ts";
+import { createToolRuleSetInEffect } from "../../src/domain/language-layer/rule-sets-in-effect.ts";
 import type { RepoPath } from "../../src/domain/repository/repo-path-types.ts";
 import { createRepoPath } from "../../src/domain/repository/repo-path.ts";
 import { absolutePathSchema } from "../../src/infrastructure/content-files/absolute-path.ts";
-import { readShippedCatalogues } from "../../src/infrastructure/content-files/symptom-catalogues/shipped-catalogues.ts";
+import { readShippedCatalogue } from "../../src/infrastructure/content-files/symptom-catalogues/shipped-catalogue.ts";
 import {
   createDefaultGitCommitPort,
   createDefaultGitPort,
@@ -122,7 +122,7 @@ afterAll(() => {
 
 describe("Hone's records over a real hone-records folder with a real git base", () => {
   it("holds the carried record the base revision holds", () => {
-    const shipped = readShippedCatalogues({ fileText, directory, path, installRoot: INSTALL_ROOT });
+    const shipped = readShippedCatalogue({ fileText, directory, path, installRoot: INSTALL_ROOT });
     assert(shipped.outcome === "ok");
     const recordsFolder = createRepoPath(RECORDS_FOLDER_TEXT);
     assert(recordsFolder.outcome === "ok");
@@ -145,7 +145,7 @@ describe("Hone's records over a real hone-records folder with a real git base", 
       recordsReader: createRecordsReader({ recordsFolder: recordsFolder.value }),
       source,
       readAtBase: () => readRecordsAtBase({ source, recordsAt: head.value }),
-      content: createRuleContent({ catalogues: shipped.value }),
+      content: createToolRuleSetInEffect({ tool: shipped.value.catalogue }),
     });
 
     expect(made).toEqual([OK, OK, EXITED, WRITTEN, EXITED, EXITED]);
@@ -161,7 +161,7 @@ describe("Hone's records over a real hone-records folder with a real git base", 
   });
 
   it("refuses the carried record reworded since the base revision", () => {
-    const shipped = readShippedCatalogues({ fileText, directory, path, installRoot: INSTALL_ROOT });
+    const shipped = readShippedCatalogue({ fileText, directory, path, installRoot: INSTALL_ROOT });
     assert(shipped.outcome === "ok");
     const recordsFolder = createRepoPath(RECORDS_FOLDER_TEXT);
     assert(recordsFolder.outcome === "ok");
@@ -187,7 +187,7 @@ describe("Hone's records over a real hone-records folder with a real git base", 
       recordsReader: createRecordsReader({ recordsFolder: recordsFolder.value }),
       source,
       readAtBase: () => readRecordsAtBase({ source, recordsAt: head.value }),
-      content: createRuleContent({ catalogues: shipped.value }),
+      content: createToolRuleSetInEffect({ tool: shipped.value.catalogue }),
     });
 
     expect(made).toEqual([OK, OK, EXITED, WRITTEN, EXITED, EXITED, WRITTEN]);

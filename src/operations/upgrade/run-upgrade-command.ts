@@ -72,10 +72,11 @@ import {
   teamLayoutPlanOf,
 } from "../../application/upgrade/team-layout/team-layout-plan.ts";
 import { provenWithTeamLayout } from "../../application/upgrade/team-layout/team-layout-proof.ts";
-import { listCheckAddresses } from "../../domain/language-layer/rule-content.ts";
-import type { RecordKind } from "../../domain/language-layer/symptom-catalogue.ts";
 import {
   createVersionOneContent,
+  listToolCheckAddresses,
+  listToolRecordKinds,
+  type ToolUpgradeCatalogue,
   type UpgradeCatalogue,
   type VersionOneContent,
 } from "../../domain/records/upgrade/version-one-clauses.ts";
@@ -83,7 +84,6 @@ import type { LoadFailure } from "../../domain/report/load-failure.ts";
 import type { RunLoadFailure } from "../../domain/report/run-load-failure.ts";
 import type { RepoPath } from "../../domain/repository/repo-path-types.ts";
 import type { Result } from "../../domain/result.ts";
-import { createRuleSetFacts } from "../../domain/rule-set/rule-set-facts.ts";
 import {
   createRecordCommands,
   type FoundTreeReach,
@@ -109,8 +109,8 @@ export type UpgradeInput = {
   readonly measureVersionOne: MeasureVersionOneProjection;
   readonly located: RepositoryLocated;
   readonly runSettingsOf: RunSettingsOf;
-  readonly catalogues: () => Result<readonly UpgradeCatalogue[], LoadFailure>;
-  readonly externalCataloguesOf: (
+  readonly toolCatalogue: () => Result<ToolUpgradeCatalogue, LoadFailure>;
+  readonly readTeamCatalogues: (
     request: TeamRuleSetsRequest,
   ) => Result<readonly UpgradeCatalogue[], LoadFailure>;
   readonly versionOneTeamLayoutsOf: VersionOneTeamLayoutsOf;
@@ -134,14 +134,9 @@ export type UpgradeInput = {
 type Prepared = {
   readonly check: VersionOneCheckInput;
   readonly read: VersionOneRead;
-  readonly catalogues: readonly UpgradeCatalogue[];
+  readonly tool: ToolUpgradeCatalogue;
   readonly trackedPaths: readonly RepoPath[];
 };
-
-const listToolRecordKinds = (request: Pick<Prepared, "catalogues">): readonly RecordKind[] =>
-  request.catalogues.flatMap(({ ruleSet, catalogue }) =>
-    createRuleSetFacts({ ruleSet }).sharedRecordKinds === "gives" ? catalogue.recordKinds : [],
-  );
 
 const stoppedByLoad = (request: { readonly failure: LoadFailure }): Result<never, UpgradeStop> => ({
   outcome: "failed",
@@ -196,9 +191,9 @@ const preparedOf = (request: UpgradeInput): Result<Prepared, UpgradeStop> => {
       },
     });
   }
-  const catalogues = request.catalogues();
-  if (catalogues.outcome === "failed") {
-    return stoppedByLoad({ failure: catalogues.error });
+  const tool = request.toolCatalogue();
+  if (tool.outcome === "failed") {
+    return stoppedByLoad({ failure: tool.error });
   }
   const recordsOnDisk = request.recordsOnDiskOf({ repoRoot: located.repoRoot });
   if (recordsOnDisk.outcome === "failed") {
@@ -218,7 +213,7 @@ const preparedOf = (request: UpgradeInput): Result<Prepared, UpgradeStop> => {
     value: {
       check: check.value,
       read: read.value,
-      catalogues: catalogues.value,
+      tool: tool.value,
       trackedPaths: tracked.value,
     },
   };
@@ -320,7 +315,7 @@ export const createUpgradeBeforeInput = (
     repoRoot: located.repoRoot,
     installRoot: located.installRoot,
     moduleExtension: prepared.check.moduleExtension,
-    toolRecordKinds: listToolRecordKinds(versionOne),
+    toolRecordKinds: listToolRecordKinds({ versionOne }),
   };
   return {
     measureVersionOne: request.measureVersionOne,
@@ -434,11 +429,11 @@ const withMentions = (request: {
 const IMPORTS_KEPT: ImportsRewrittenOf = ({ text }) => ({ outcome: "ok", value: text });
 
 const createTeamLayoutPlan = async (
-  request: UpgradeInput & { readonly prepared: Prepared },
+  request: UpgradeInput & { readonly prepared: Prepared; readonly toolContent: VersionOneContent },
 ): Promise<Result<TeamLayoutPlan, UpgradeStop>> => {
   const layouts = request.versionOneTeamLayoutsOf({
     selection: request.prepared.read.reading.selection,
-    toolRecordKinds: listToolRecordKinds(request.prepared),
+    toolRecordKinds: listToolRecordKinds({ versionOne: request.toolContent }),
   });
   if (layouts.outcome === "failed") {
     return stoppedByLoad({ failure: layouts.error });
@@ -453,11 +448,7 @@ const createTeamLayoutPlan = async (
   }
   const plan = teamLayoutPlanOf({
     layouts: layouts.value,
-    toolChecks: listCheckAddresses({
-      catalogues: request.prepared.catalogues.filter(
-        ({ ruleSet }) => createRuleSetFacts({ ruleSet }).checks === "built-in",
-      ),
-    }),
+    toolChecks: listToolCheckAddresses({ versionOne: request.toolContent }),
     createItemFileTexts: request.createItemFileTexts,
     importsRewrittenOf: importsRewrittenOf.value,
   });
@@ -484,7 +475,9 @@ export const runUpgrade = async (
   if (prepared.outcome === "failed") {
     return prepared;
   }
-  const plan = await createTeamLayoutPlan({ ...request, prepared: prepared.value });
+  const { tool } = prepared.value;
+  const toolContent = createVersionOneContent({ tool, teams: [] });
+  const plan = await createTeamLayoutPlan({ ...request, prepared: prepared.value, toolContent });
   if (plan.outcome === "failed") {
     return plan;
   }
@@ -494,21 +487,17 @@ export const runUpgrade = async (
     effects: proofEffectsOf(request),
     repoRoot: request.located.repoRoot,
     plan: plan.value,
-    cataloguesAfterWriting: () => {
-      const external = request.externalCataloguesOf({
+    teamsAfterWriting: () =>
+      request.readTeamCatalogues({
         selection,
-        toolRecordKinds: listToolRecordKinds(prepared.value),
-      });
-      return external.outcome === "failed"
-        ? external
-        : { outcome: "ok", value: [...prepared.value.catalogues, ...external.value] };
-    },
-    proofOf: (catalogues) =>
+        toolRecordKinds: listToolRecordKinds({ versionOne: toolContent }),
+      }),
+    proofOf: (teams) =>
       request.proofOf(
         createProofRequest({
           ...request,
           prepared: prepared.value,
-          versionOne: createVersionOneContent({ catalogues }),
+          versionOne: createVersionOneContent({ tool, teams }),
           ruleSetLayout: { removed: plan.value.removed, folders: plan.value.folders },
           layoutFiles: plan.value.files,
         }),
