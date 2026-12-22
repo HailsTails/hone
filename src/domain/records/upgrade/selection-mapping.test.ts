@@ -57,6 +57,7 @@ const EXPECTED_VERSION_TWO = {
     conventions: {
       generated: [],
       layers: [],
+      contexts: [],
       testFiles: {
         suffixes: ["test", "spec"],
         folders: [],

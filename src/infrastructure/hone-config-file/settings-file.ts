@@ -104,6 +104,7 @@ const settingsFileWireSchema = z.strictObject({
   target: z.string().min(1).optional(),
   generated: z.unknown().optional(),
   layers: z.unknown().optional(),
+  contexts: z.unknown().optional(),
   testFiles: z.unknown().optional(),
   fixtures: z.unknown().optional(),
 });
@@ -361,6 +362,7 @@ export const mapDocumentToSettingsFile = (request: {
     document: {
       generated: read.value.generated,
       layers: read.value.layers,
+      contexts: read.value.contexts,
       testFiles: read.value.testFiles,
       fixtures: read.value.fixtures,
     },

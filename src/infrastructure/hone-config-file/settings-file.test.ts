@@ -636,6 +636,20 @@ describe("mapDocumentToSettingsFile", () => {
       document: { ...SMALLEST_DOCUMENT, ruleSets: { team: "tools/team", "team-web": "tools/web" } },
       fault: { kind: "rule-set-name-collision", name: "team", other: "team-web" },
     },
+    {
+      name: "contexts that name one context twice",
+      document: {
+        ...SMALLEST_DOCUMENT,
+        contexts: [
+          { name: "kernel", folders: ["src/domain/kernel"], reaches: [] },
+          { name: "kernel", folders: ["src/domain/run"], reaches: [] },
+        ],
+      },
+      fault: {
+        kind: "malformed",
+        faults: [{ kind: "context-named-twice", context: "kernel" }],
+      },
+    },
   ] as const)("refuses $name", ({ document, fault }) => {
     const read = mapDocumentToSettingsFile({ document });
 
@@ -798,6 +812,7 @@ const createFullSettings = (request: {
   target: "origin/main",
   conventions: {
     conventions: {
+      contexts: [],
       generated: [{ files: ["generated/*.ts"], outsideParty: "codegen" }],
       layers: [
         { name: "domain", role: "domain", folders: [request.domain], reaches: [] },

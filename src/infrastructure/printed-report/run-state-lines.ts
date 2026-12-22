@@ -173,6 +173,7 @@ export const createAssessmentLine = (request: { readonly partial: RunAssessment 
 const NOTE_KEY_TEXTS: Readonly<Record<UnreadConventionKey, string>> = {
   generated: "generated",
   layers: "layers",
+  contexts: "contexts",
 };
 
 export const mapSettingsNoteToText = (request: { readonly note: SettingsNote }): string => {

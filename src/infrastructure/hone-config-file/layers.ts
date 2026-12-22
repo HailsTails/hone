@@ -2,6 +2,10 @@ import { z } from "zod";
 
 import type { TextForm } from "../../domain/report/field-refused.ts";
 import { type DeclaredLayer, LAYER_ROLES, type Layer } from "../../domain/settings/conventions.ts";
+import {
+  type HolderFaultKinds,
+  mapListedHoldersToFaults,
+} from "../../domain/settings/listed-holders.ts";
 import type { LayersFault } from "../../domain/settings/settings-fault.ts";
 import { literalRepoPathSchema } from "../hone-records-folder/repo-path.ts";
 
@@ -16,45 +20,15 @@ const layerWireSchema = z.strictObject({
 
 type LayerWire = z.infer<typeof layerWireSchema>;
 
-const mapValuesToRepeated = (values: readonly string[]): readonly string[] =>
-  values.filter(
-    (listed, position) =>
-      values.indexOf(listed) === position && values.lastIndexOf(listed) !== position,
-  );
-
-const mapLayerToReachFaults = (request: {
-  readonly layer: Layer;
-  readonly earlier: readonly string[];
-}): readonly LayersFault[] => {
-  const { name: layer, reaches } = request.layer;
-  return [
-    ...reaches
-      .filter((reached) => !request.earlier.includes(reached))
-      .map((reached): LayersFault => ({ kind: "later-layer-reached", layer, reached })),
-    ...mapValuesToRepeated(reaches).map((reached): LayersFault => ({
-      kind: "layer-reached-twice",
-      layer,
-      reached,
-    })),
-  ];
+const LAYER_FAULT_KINDS: HolderFaultKinds<LayersFault> = {
+  namedTwice: (layer) => ({ kind: "layer-named-twice", layer }),
+  folderListedTwice: (folder) => ({ kind: "layer-folder-listed-twice", folder }),
+  laterReached: ({ holder, reached }) => ({ kind: "later-layer-reached", layer: holder, reached }),
+  reachedTwice: ({ holder, reached }) => ({ kind: "layer-reached-twice", layer: holder, reached }),
 };
 
-export const mapLayersToFaults = (layers: readonly Layer[]): readonly LayersFault[] => {
-  const names = layers.map(({ name }) => name);
-  return [
-    ...mapValuesToRepeated(names).map((layer): LayersFault => ({
-      kind: "layer-named-twice",
-      layer,
-    })),
-    ...mapValuesToRepeated(layers.flatMap(({ folders }) => folders)).map((folder): LayersFault => ({
-      kind: "layer-folder-listed-twice",
-      folder,
-    })),
-    ...layers.flatMap((layer, index) =>
-      mapLayerToReachFaults({ layer, earlier: names.slice(0, index) }),
-    ),
-  ];
-};
+export const mapLayersToFaults = (layers: readonly Layer[]): readonly LayersFault[] =>
+  mapListedHoldersToFaults({ holders: layers, kinds: LAYER_FAULT_KINDS });
 
 const mapLayerWireToLayer = (request: {
   readonly layer: LayerWire;

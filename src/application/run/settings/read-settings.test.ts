@@ -470,6 +470,7 @@ describe("readNamedSettings and the settings document", () => {
     assert(editions.outcome === "ok");
     const piece = createLoopsPiece({ first: editions.value[0], second: editions.value[1] });
     const conventions: Conventions = {
+      contexts: [],
       generated: [{ files: ["src/generated/**"], outsideParty: "@graphql-codegen/cli" }],
       layers: [{ name: "domain", role: "domain", folders: [domainFolder.value], reaches: [] }],
       testFiles: {

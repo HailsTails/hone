@@ -43,11 +43,6 @@
     },
     {
       "answers": "value-outside-its-test#test-body",
-      "file": "src/application/upgrade/mapping/written-settings.test.ts",
-      "findings": 1
-    },
-    {
-      "answers": "value-outside-its-test#test-body",
       "file": "src/application/upgrade/mentions/version-one-mentions.test.ts",
       "findings": 1
     },

@@ -232,6 +232,18 @@ const versionTwoNamesFaultSchema = z.discriminatedUnion("kind", [
 
 const settingsFaultSchema = z.discriminatedUnion("kind", [
   fieldRefusedSchema,
+  z.strictObject({ kind: z.literal("context-named-twice"), context: z.string() }),
+  z.strictObject({ kind: z.literal("context-folder-listed-twice"), folder: z.string() }),
+  z.strictObject({
+    kind: z.literal("later-context-reached"),
+    context: z.string(),
+    reached: z.string(),
+  }),
+  z.strictObject({
+    kind: z.literal("context-reached-twice"),
+    context: z.string(),
+    reached: z.string(),
+  }),
   z.strictObject({ kind: z.literal("layer-named-twice"), layer: z.string() }),
   z.strictObject({ kind: z.literal("layer-folder-listed-twice"), folder: z.string() }),
   z.strictObject({

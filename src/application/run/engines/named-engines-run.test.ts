@@ -81,7 +81,13 @@ const TYPESCRIPT_RUN_INPUTS = {
 const DETECTED_MJS_SETTINGS = {
   eslintConfigLookup: { lookup: "detected" },
   eslintProjectionKind: "mjs",
-  conventions: { testFiles: TEST_SUFFIX_FILES, layers: [], generated: [], fixtures: [] },
+  conventions: {
+    testFiles: TEST_SUFFIX_FILES,
+    layers: [],
+    contexts: [],
+    generated: [],
+    fixtures: [],
+  },
 } as const;
 
 const UNDECLARED_RUN_FIELDS = {
@@ -112,7 +118,13 @@ describe("mapEnginesRequestToRunRequest", () => {
       settings: {
         selection: { selected: [] },
         eslintConfigLookup: { lookup: "detected" },
-        conventions: { testFiles: TEST_SUFFIX_FILES, layers: [], generated: [], fixtures: [] },
+        conventions: {
+          testFiles: TEST_SUFFIX_FILES,
+          contexts: [],
+          layers: [],
+          generated: [],
+          fixtures: [],
+        },
       },
       checks: [CHECK],
       answered: [],
@@ -150,7 +162,13 @@ describe("mapEnginesRequestToRunRequest", () => {
       settings: {
         selection: { selected: [] },
         eslintConfigLookup: { lookup: "declared", value: "nearest-to-file" },
-        conventions: { testFiles: TEST_SUFFIX_FILES, layers: [], generated: [], fixtures: [] },
+        conventions: {
+          testFiles: TEST_SUFFIX_FILES,
+          contexts: [],
+          layers: [],
+          generated: [],
+          fixtures: [],
+        },
       },
       checks: [],
       answered: [],
@@ -194,7 +212,13 @@ describe("mapEnginesRequestToRunRequest", () => {
       settings: {
         selection: { selected: [] },
         eslintConfigLookup: { lookup: "detected" },
-        conventions: { testFiles: TEST_SUFFIX_FILES, layers: [], generated: [], fixtures: [] },
+        conventions: {
+          testFiles: TEST_SUFFIX_FILES,
+          contexts: [],
+          layers: [],
+          generated: [],
+          fixtures: [],
+        },
       },
       checks: [],
       answered: [],
@@ -243,6 +267,7 @@ describe("mapEnginesRequestToRunRequest", () => {
         selection: { selected: [{ binding }] },
         eslintConfigLookup: { lookup: "detected" },
         conventions: {
+          contexts: [],
           testFiles,
           layers: [],
           generated: [],
@@ -295,6 +320,7 @@ describe("mapEnginesRequestToRunRequest", () => {
         selection: { selected: [] },
         eslintConfigLookup: { lookup: "detected" },
         conventions: {
+          contexts: [],
           testFiles: TEST_SUFFIX_FILES,
           layers: [domain],
           generated,
@@ -470,6 +496,7 @@ describe("runNamedEngines", () => {
         eslintConfigLookup: { lookup: "detected" },
         eslintProjectionKind: "mjs",
         conventions: {
+          contexts: [],
           testFiles: { suffixes: ["spec"], folders: [], integrationSuffixes: ["integration"] },
           layers: [],
           generated: [],
@@ -514,6 +541,7 @@ describe("runNamedEngines", () => {
         eslintConfigLookup: { lookup: "detected" },
         eslintProjectionKind: "mjs",
         conventions: {
+          contexts: [],
           testFiles: {
             suffixes: ["spec"],
             folders: ["__tests__"],
@@ -565,6 +593,7 @@ describe("runNamedEngines", () => {
         eslintConfigLookup: { lookup: "detected" },
         eslintProjectionKind: "mjs",
         conventions: {
+          contexts: [],
           testFiles: TEST_SUFFIX_FILES,
           layers: [],
           generated: [{ files: ["src/**"], outsideParty: "openapi" }],
@@ -729,7 +758,13 @@ describe("projectNamedEngines", () => {
         selection: { selected: [{ binding }] },
         eslintConfigLookup: { lookup: "detected" },
         eslintProjectionKind: "mjs",
-        conventions: { testFiles: TEST_SUFFIX_FILES, layers: [], generated: [], fixtures: [] },
+        conventions: {
+          testFiles: TEST_SUFFIX_FILES,
+          contexts: [],
+          layers: [],
+          generated: [],
+          fixtures: [],
+        },
       },
       repoRoot: repo,
       installRoot: install,
@@ -766,7 +801,13 @@ describe("runLoadedEngine", () => {
       settings: {
         selection: { selected: [] },
         eslintConfigLookup: { lookup: "detected" },
-        conventions: { testFiles: TEST_SUFFIX_FILES, layers: [], generated: [], fixtures: [] },
+        conventions: {
+          testFiles: TEST_SUFFIX_FILES,
+          contexts: [],
+          layers: [],
+          generated: [],
+          fixtures: [],
+        },
       },
       checks: [],
       answered: [],

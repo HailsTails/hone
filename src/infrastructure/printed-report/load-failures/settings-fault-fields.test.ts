@@ -37,6 +37,22 @@ describe("SETTINGS_FAULT_FIELDS", () => {
       carried: /^layers: outer\b.*\binner\b/u,
     },
     {
+      fault: { kind: "context-named-twice", context: "billing" },
+      carried: /^contexts: billing\b/u,
+    },
+    {
+      fault: { kind: "context-folder-listed-twice", folder: "src/billing" },
+      carried: /^contexts: src\/billing\b/u,
+    },
+    {
+      fault: { kind: "later-context-reached", context: "kernel", reached: "billing" },
+      carried: /^contexts: kernel\b.*\bbilling\b/u,
+    },
+    {
+      fault: { kind: "context-reached-twice", context: "billing", reached: "kernel" },
+      carried: /^contexts: billing\b.*\bkernel\b/u,
+    },
+    {
       fault: { kind: "suffix-in-two-roles", suffix: "e2e" },
       carried: /^testFiles\.integrationSuffixes: e2e\b/u,
     },
