@@ -450,7 +450,11 @@ describe("packagePlanOf", () => {
 
     expect(packagePlan).toEqual({
       outcome: "failed",
-      error: { kind: "piece-invalid", path: AUDIT_PIECE.path, detail: expect.any(String) },
+      error: {
+        kind: "piece-invalid",
+        path: AUDIT_PIECE.path,
+        detail: { kind: "parser-text", parser: "json", text: expect.any(String) },
+      },
     });
   });
 
@@ -462,7 +466,11 @@ describe("packagePlanOf", () => {
 
     expect(packagePlan).toEqual({
       outcome: "failed",
-      error: { kind: "piece-invalid", path: AUDIT_PIECE.path, detail: expect.any(String) },
+      error: {
+        kind: "piece-invalid",
+        path: AUDIT_PIECE.path,
+        detail: { kind: "parser-text", parser: "zod", text: expect.any(String) },
+      },
     });
   });
 });

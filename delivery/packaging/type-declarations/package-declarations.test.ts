@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
   type DeclarationEmit,
   type DeclarationPort,
-  declarationFilesOf,
+  createDeclarationFiles,
   declarationReachedBy,
   PUBLIC_TYPE_ENTRIES,
   publishedDeclarationsOf,
@@ -244,9 +244,9 @@ const portEmitting = (request: {
   emit: () => Promise.resolve(request.emitted),
 });
 
-describe("declarationFilesOf", () => {
+describe("createDeclarationFiles", () => {
   it("publishes what the port emitted that the entries reach", async () => {
-    const declarationFiles = declarationFilesOf({
+    const declarationFiles = createDeclarationFiles({
       port: portEmitting({ emitted: { outcome: "ok", value: EMITTED } }),
       sourceRoot: "/repo",
       entries: [ENTRY],
@@ -267,7 +267,7 @@ describe("declarationFilesOf", () => {
   });
 
   it("names the port's failure", async () => {
-    const declarationFiles = declarationFilesOf({
+    const declarationFiles = createDeclarationFiles({
       port: portEmitting({
         emitted: {
           outcome: "failed",
@@ -281,12 +281,12 @@ describe("declarationFilesOf", () => {
 
     await expect(declarationFiles).resolves.toEqual({
       outcome: "failed",
-      error: "FAIL: emit declarations: no tsconfig.json",
+      error: { kind: "unconverted", text: "emit declarations: no tsconfig.json" },
     });
   });
 
   it("names every publication problem in one failure", async () => {
-    const declarationFiles = declarationFilesOf({
+    const declarationFiles = createDeclarationFiles({
       port: portEmitting({ emitted: { outcome: "ok", value: EMITTED } }),
       sourceRoot: "/repo",
       entries: [ENTRY],
@@ -295,8 +295,10 @@ describe("declarationFilesOf", () => {
 
     await expect(declarationFiles).resolves.toEqual({
       outcome: "failed",
-      error:
-        "FAIL: publish declarations: mechanisms/audit/runner/typescript-parse.d.ts imports typescript, which is neither shipped nor a required peer",
+      error: {
+        kind: "unconverted",
+        text: "publish declarations: mechanisms/audit/runner/typescript-parse.d.ts imports typescript, which is neither shipped nor a required peer",
+      },
     });
   });
 });
