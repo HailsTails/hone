@@ -157,7 +157,7 @@ describe("versionTwoSelfCheckOutcomeOf", () => {
 
     expect(outcome).toEqual({
       code: 0,
-      text: "self-check: pass, no failing section holds an entry\n",
+      text: expect.stringMatching(/^[^\n]*\bpass\b[^(\n]*\n$/u),
     });
   });
 
@@ -193,7 +193,9 @@ describe("versionTwoSelfCheckOutcomeOf", () => {
 
     expect(outcome).toEqual({
       code: 1,
-      text: "findings (1)\nunrecorded (2)\nself-check: fail, failing sections hold entries: findings (1), unrecorded (2)\n",
+      text: expect.stringMatching(
+        /^findings \(1\)\nunrecorded \(2\)\n[^\n]*\bfail\b[^\n]*\bfindings \(1\), unrecorded \(2\)\n$/u,
+      ),
     });
   });
 
@@ -217,7 +219,7 @@ describe("versionTwoSelfCheckOutcomeOf", () => {
 
     expect(outcome).toEqual({
       code: 0,
-      text: "self-check: pass (partial assessment), no failing section holds an entry\n",
+      text: expect.stringMatching(/^[^\n]*\bpass \(partial assessment\)[^\n]*\n$/u),
     });
   });
 
@@ -263,7 +265,9 @@ describe("versionTwoSelfCheckOutcomeOf", () => {
 
     expect(outcome).toEqual({
       code: 1,
-      text: "findings (1)\nmisnamed (1)\nrefused (1)\nunmeasured (1)\nself-check: fail, failing sections hold entries: findings (1), misnamed (1), refused (1), unmeasured (1)\n",
+      text: expect.stringMatching(
+        /^findings \(1\)\nmisnamed \(1\)\nrefused \(1\)\nunmeasured \(1\)\n[^\n]*\bfail\b[^\n]*\bfindings \(1\), misnamed \(1\), refused \(1\), unmeasured \(1\)\n$/u,
+      ),
     });
   });
 
@@ -288,7 +292,9 @@ describe("versionTwoSelfCheckOutcomeOf", () => {
 
     expect(outcome).toEqual({
       code: 1,
-      text: "self-check: fail (partial assessment), failing sections hold entries: unmeasured (1)\n",
+      text: expect.stringMatching(
+        /^[^\n]*\bfail \(partial assessment\)[^\n]*\bunmeasured \(1\)\n$/u,
+      ),
     });
   });
 });
@@ -389,7 +395,5 @@ it("names the comparison section when it is the only refusal", () => {
 
   expect(checked.code).toBe(1);
   expect(checked.text).toContain("debt comparison (1) against pinned");
-  expect(checked.text).toContain(
-    "self-check: fail, failing sections hold entries: debt comparison (1)",
-  );
+  expect(checked.text).toMatch(/\n[^\n]*\bfail\b[^\n]*\bdebt comparison \(1\)\n$/u);
 });

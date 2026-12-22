@@ -81,16 +81,21 @@ export const countFindingsByCheck = (request: {
     ),
   ].map(([check, findings]) => ({ check, count: findings.length }));
 
-type FailingRunSection = {
+export type FailingRunSection = {
   readonly name: RunSectionName | "debtComparison";
   readonly count: number;
+};
+
+export type RunFailureSummary = {
+  readonly verdict: RunVerdict;
+  readonly sections: readonly FailingRunSection[];
 };
 
 export const summariseRunFailures = ({
   report,
 }: {
   readonly report: RunReport;
-}): { readonly verdict: RunVerdict; readonly sections: readonly FailingRunSection[] } => {
+}): RunFailureSummary => {
   const sections: FailingRunSection[] = RUN_SECTION_NAMES.filter(
     (name) => runSectionRoleOf({ section: name }) === "failing" && report[name].length > 0,
   ).map((name) => ({ name, count: report[name].length }));
