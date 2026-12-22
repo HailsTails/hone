@@ -12,6 +12,7 @@ import { projectionMissingLine, projectionProblemLine } from "../run-state-lines
 import { mapSymptomUnheldToText } from "../symptoms/symptom-lines.ts";
 import { mapConfigRootUntrackedToFields } from "./config-root-untracked-fields.ts";
 import { type FailureFieldsTable, mapFailureToFields } from "./failure-fields-table.ts";
+import { mapGitFailedDetailToFields } from "./git-failed-fields.ts";
 import { mapMalformedDetailToText } from "./malformed-detail-text.ts";
 
 type UpgradeWording = { readonly upgradeCommand: string | undefined };
@@ -68,7 +69,7 @@ const mapNameToFields = (request: {
 
 const SHARED_LOAD_FAILURE_FIELDS: FailureFieldsTable<SharedLoadFailure, UpgradeWording> = {
   "arguments-invalid": mapDetailToFields,
-  "git-failed": mapDetailToFields,
+  "git-failed": ({ failure }) => [failure.kind, ...mapGitFailedDetailToFields(failure)],
   "unexpected-error": mapDetailToFields,
   "install-root-unresolvable": ({ failure }) => [failure.kind, failure.url, failure.detail],
   "file-unreadable": mapPathAndDetailToFields,

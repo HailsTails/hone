@@ -93,6 +93,15 @@ const malformedDetailSchema = z.discriminatedUnion("kind", [
   }),
 ]);
 
+const gitFailedDetailSchema = z.discriminatedUnion("kind", [
+  z.strictObject({ kind: z.literal("unconverted"), text: z.string() }),
+  z.strictObject({ kind: z.literal("pushed-refs-unreadable") }),
+  z.strictObject({ kind: z.literal("pushed-ref-not-checked-out"), ref: z.string() }),
+  z.strictObject({ kind: z.literal("tracked-file-assumed-unchanged"), file: z.string() }),
+  z.strictObject({ kind: z.literal("tracked-file-skipped"), file: z.string() }),
+  z.strictObject({ kind: z.literal("tracked-files-changed") }),
+]);
+
 const catalogueReadFailureSchema = z.discriminatedUnion("kind", [
   z.strictObject({ kind: z.literal("file-unreadable"), path: z.string(), detail: z.string() }),
   z.strictObject({
@@ -143,7 +152,7 @@ const sharedLoadFailureSchema = z.discriminatedUnion("kind", [
     address: z.string(),
     mechanism: engineIdSchema,
   }),
-  z.strictObject({ kind: z.literal("git-failed"), detail: z.string() }),
+  z.strictObject({ kind: z.literal("git-failed"), detail: gitFailedDetailSchema }),
   z.strictObject({ kind: z.literal("config-root-untracked"), root: repoPathSchema }),
   z.strictObject({ kind: z.literal("unexpected-error"), detail: z.string() }),
   z.strictObject({ kind: z.literal("config-absent"), repo: z.string() }),

@@ -200,7 +200,15 @@ export const createVersionTwoCheck = (
       updates: await prePush.read(),
     });
     if (basis.outcome === "failed") {
-      return loadFailed({ failure: { kind: "git-failed", detail: basis.error.detail } });
+      return loadFailed({
+        failure: {
+          kind: "git-failed",
+          detail:
+            basis.error.kind === "git-failed"
+              ? { kind: "unconverted", text: basis.error.detail }
+              : basis.error,
+        },
+      });
     }
     if (basis.value.kind === "no-updates" || basis.value.kind === "deletions-only") {
       return { outcome: "ok", value: basis.value };

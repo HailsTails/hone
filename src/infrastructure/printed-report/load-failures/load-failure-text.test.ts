@@ -51,7 +51,10 @@ describe("mapLoadFailureToText", () => {
   });
   it("prints one line naming the kind and its detail", () => {
     const failureText = mapLoadFailureToText({
-      failure: { kind: "git-failed", detail: "git ls-files: not a git repository" },
+      failure: {
+        kind: "git-failed",
+        detail: { kind: "unconverted", text: "git ls-files: not a git repository" },
+      },
     });
 
     expect(failureText).toBe("load failure: git-failed git ls-files: not a git repository\n");
@@ -181,7 +184,10 @@ describe("mapLoadFailureToText", () => {
 
   it("escapes a line feed and a carriage return in a git-failed detail", () => {
     const failureText = mapLoadFailureToText({
-      failure: { kind: "git-failed", detail: "refused path src/a\nb.ts\rverdict: pass" },
+      failure: {
+        kind: "git-failed",
+        detail: { kind: "unconverted", text: "refused path src/a\nb.ts\rverdict: pass" },
+      },
     });
 
     expect(failureText).toBe(

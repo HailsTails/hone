@@ -101,10 +101,7 @@ describe("createDefaultGitPort over a package folder below the git root", () => 
 
     const dirty = {
       outcome: "failed",
-      error: {
-        detail:
-          "Tracked files differ from the pushed commit. Commit or stash the tracked changes, then push again.",
-      },
+      error: { kind: "tracked-files-changed" },
     };
     expect({ packageCheck, siblingCheck, rootCheck }).toEqual({
       packageCheck: { outcome: "ok", value: { kind: "check" } },

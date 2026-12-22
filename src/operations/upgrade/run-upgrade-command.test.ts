@@ -451,7 +451,10 @@ describe("runUpgrade", () => {
       outcome: "failed",
       error: {
         stopped: "load-failed",
-        failure: { kind: "git-failed", detail: "git ls-files: not a git repository" },
+        failure: {
+          kind: "git-failed",
+          detail: { kind: "unconverted", text: "git ls-files: not a git repository" },
+        },
       },
     });
   });

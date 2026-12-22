@@ -190,7 +190,10 @@ const preparedOf = (request: UpgradeInput): Result<Prepared, UpgradeStop> => {
   const tracked = command.git.trackedPaths({ repoRoot: located.repoRoot });
   if (tracked.outcome === "failed") {
     return stoppedByLoad({
-      failure: { kind: "git-failed", detail: `${tracked.error.command}: ${tracked.error.detail}` },
+      failure: {
+        kind: "git-failed",
+        detail: { kind: "unconverted", text: `${tracked.error.command}: ${tracked.error.detail}` },
+      },
     });
   }
   const catalogues = request.catalogues();

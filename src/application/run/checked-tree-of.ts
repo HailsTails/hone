@@ -6,6 +6,7 @@ import {
   createUnmatchedFixtures,
   mapPathToFixturePlace,
 } from "../../domain/repository/fixture-files.ts";
+import type { GitFailure } from "../../domain/repository/git-failure.ts";
 import type { RepoPath } from "../../domain/repository/repo-path-types.ts";
 import type { Result } from "../../domain/result.ts";
 import { createNestedRepositories } from "../../domain/settings/nested-repositories.ts";
@@ -57,13 +58,20 @@ const createUncheckedPaths = (request: {
       mapPathToFixturePlace({ path: trackedPath, fixtures: request.fixtures }) === "fixture",
   );
 
+const createUnlistedTree = (request: {
+  readonly failure: GitFailure;
+}): { readonly outcome: "failed"; readonly error: TreeFailure } => ({
+  outcome: "failed",
+  error: {
+    kind: "git-failed",
+    detail: { kind: "unconverted", text: `${request.failure.command}: ${request.failure.detail}` },
+  },
+});
+
 export const readCheckedTree = (request: TreeRequest): Result<CheckedTreeReading, TreeFailure> => {
   const listed = request.git.trackedPaths({ repoRoot: request.repoRoot });
   if (listed.outcome === "failed") {
-    return {
-      outcome: "failed",
-      error: { kind: "git-failed", detail: `${listed.error.command}: ${listed.error.detail}` },
-    };
+    return createUnlistedTree({ failure: listed.error });
   }
   const included = listed.value.filter(
     (trackedPath) => exclusionOf({ path: trackedPath, excluded: request.excluded }) === "checked",

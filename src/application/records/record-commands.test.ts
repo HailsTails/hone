@@ -1762,7 +1762,7 @@ describe("hone record-debt over a run's unanswered findings", () => {
 
     expect(recorded).toEqual({
       outcome: "failed",
-      error: { kind: "git-failed", detail: "bad revision" },
+      error: { kind: "git-failed", detail: { kind: "unconverted", text: "bad revision" } },
     });
     expect(apply).not.toHaveBeenCalled();
   });

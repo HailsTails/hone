@@ -55,6 +55,14 @@ describe("mapSharedLoadFailureToFields, failures worded under their own kind", (
       fields: ["arguments-invalid", "--repo needs a value"],
     },
     {
+      name: "git-failed",
+      failure: {
+        kind: "git-failed",
+        detail: { kind: "unconverted", text: "git ls-files: not a git repository" },
+      },
+      fields: ["git-failed", "git ls-files: not a git repository"],
+    },
+    {
       name: "file-malformed",
       failure: {
         kind: "file-malformed",
