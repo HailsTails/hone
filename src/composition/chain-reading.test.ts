@@ -237,7 +237,7 @@ describe("readChains", () => {
         }),
       } satisfies PathPort,
       moduleUrl: MODULE_URL,
-      failure: { kind: "arguments-invalid", detail: expect.stringMatching(/^--repo shop\b/u) },
+      failure: { kind: "arguments-invalid", problem: { kind: "repo-unresolvable", given: "shop" } },
     },
     {
       case: "the API was not loaded from a file",
