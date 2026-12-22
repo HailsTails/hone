@@ -563,42 +563,6 @@ const EMPTY_REPORT: RunReport = {
 };
 
 describe("createNamedRunReport, findings and records", () => {
-  it("names the nested folder once when the not-included projection measured nothing", () => {
-    const repoPaths = everyOk({
-      entries: ["src/a.ts", "src/b.ts", "hone.eslint.mjs", "packages/web"] as const,
-      resolve: createRepoPath,
-    });
-    assert(repoPaths.outcome === "ok");
-    const [fileA, fileB, projectionFile, nested] = repoPaths.value;
-    const { runRequest } = createReportFixtures();
-
-    const report = createNamedRunReport({
-      ...runRequest,
-      tracked: [fileA, fileB],
-      runs: [
-        {
-          ...createEngineRun({ hits: [], projection: "not-included", fileA, projectionFile }),
-          nestedConfigurations: [nested],
-        },
-      ],
-    });
-
-    expect(report).toEqual({
-      ...EMPTY_REPORT,
-      unmeasured: [
-        {
-          kind: "engine-not-run",
-          engine: { name: ESLINT },
-          projection: "not-included",
-          file: projectionFile,
-          nestedConfigurations: [nested],
-          recovery: { kind: "engine-instructions", detail: "the projected rules must come last" },
-        },
-      ],
-      assessment: [],
-    });
-  });
-
   it.each([
     { projection: "current", problems: [] },
     {
@@ -652,42 +616,6 @@ describe("createNamedRunReport, findings and records", () => {
       });
     },
   );
-
-  it("keeps a nested projection gap as a partial assessment beside parent findings", () => {
-    const repoPaths = everyOk({
-      entries: ["src/a.ts", "src/b.ts", "hone.eslint.mjs", "packages/web"] as const,
-      resolve: createRepoPath,
-    });
-    assert(repoPaths.outcome === "ok");
-    const [fileA, fileB, projectionFile, nested] = repoPaths.value;
-    const castHit = createCastHit({ file: fileA });
-    const castFinding = createCastFinding({ file: fileA });
-    const { runRequest } = createReportFixtures();
-    const firstEdition = createEdition("1");
-    assert(firstEdition.outcome === "ok");
-    const selectsCast = createSelectsCast({ edition: firstEdition.value });
-
-    const report = createNamedRunReport({
-      ...runRequest,
-      tracked: [fileA, fileB],
-      selection: selectsCast,
-      runs: [
-        {
-          ...createEngineRun({ hits: [castHit], projection: "current", fileA, projectionFile }),
-          measured: [{ check: CAST_HIT.check, file: fileA, ruleSet: TOOL_RULE_SET }],
-          nestedConfigurations: [nested],
-        },
-      ],
-    });
-
-    expect(report).toEqual({
-      ...EMPTY_REPORT,
-      findings: [castFinding],
-      debtFindingCounts: createFindingCounts({ findings: [castFinding] }),
-      symptoms: [CLAIMED_TYPE_ADDRESS],
-      assessment: [{ concern: "nested-projection", engine: { name: ESLINT }, folders: [nested] }],
-    });
-  });
 
   it("reports a finding no record answers, naming its mechanism, with the note of its symptom", () => {
     const repoPaths = everyOk({ entries: RUN_PATHS, resolve: createRepoPath });
@@ -1310,7 +1238,6 @@ describe("createNamedRunReport, findings and records", () => {
           engine: ESLINT_ENGINE,
           projection: "not-included",
           file: projectionFile,
-          nestedConfigurations: [],
           recovery: { kind: "engine-instructions", detail: "the projected rules must come last" },
         },
       ],

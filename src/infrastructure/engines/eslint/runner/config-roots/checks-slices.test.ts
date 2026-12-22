@@ -6,9 +6,9 @@ import type { AnsweredFile } from "../../../../../domain/runner/checks-run-repor
 import { everyOk } from "../../../../../domain/settings/every-ok.ts";
 import {
   answeredWithin,
-  declarationPathOf,
+  createDeclarationPath,
   mapSliceToRootSpecifier,
-  slicesOf,
+  createChecksSlices,
 } from "./checks-slices.ts";
 
 const TRACKED = [
@@ -44,11 +44,10 @@ describe("slicesOf", () => {
     assert(paths.outcome === "ok");
     const [configuration, ...trackedPaths] = paths.value;
 
-    const slices = slicesOf({
+    const slices = createChecksSlices({
       trackedPaths,
       declared: [],
       lookup: "nearest-to-file",
-      nestedRepositories: [],
       configuration,
     });
 
@@ -66,37 +65,14 @@ describe("slicesOf", () => {
     assert(paths.outcome === "ok");
     const [configuration, ...trackedPaths] = paths.value;
 
-    const slices = slicesOf({
+    const slices = createChecksSlices({
       trackedPaths,
       declared: [],
       lookup: "repository-root",
-      nestedRepositories: [],
       configuration,
     });
 
     expect(slices).toEqual({ root: ROOT_SLICE, packages: [] });
-  });
-
-  it("names no slice for a config inside a nested repository, which belongs to that repository", () => {
-    const paths = everyOk({
-      entries: ["hone.eslint.mjs", ...TRACKED] as const,
-      resolve: (text) => createRepoPath(text),
-    });
-    assert(paths.outcome === "ok");
-    const [configuration, ...trackedPaths] = paths.value;
-
-    const slices = slicesOf({
-      trackedPaths,
-      declared: [],
-      lookup: "nearest-to-file",
-      nestedRepositories: ["packages/a"],
-      configuration,
-    });
-
-    expect(slices).toEqual({
-      root: ROOT_SLICE,
-      packages: [PACKAGE_B_TOOLS_SLICE],
-    });
   });
 
   it("names a declared folder once when it is also configured, and adds one that is only declared", () => {
@@ -107,11 +83,10 @@ describe("slicesOf", () => {
     assert(paths.outcome === "ok");
     const [packagesC, packagesA, honeEslint, ...trackedPaths] = paths.value;
 
-    const slices = slicesOf({
+    const slices = createChecksSlices({
       trackedPaths,
       declared: [packagesC, packagesA],
       lookup: "nearest-to-file",
-      nestedRepositories: [],
       configuration: honeEslint,
     });
 
@@ -129,11 +104,10 @@ describe("slicesOf", () => {
     assert(paths.outcome === "ok");
     const [packagesC, honeEslint, ...trackedPaths] = paths.value;
 
-    const slices = slicesOf({
+    const slices = createChecksSlices({
       trackedPaths,
       declared: [packagesC],
       lookup: "repository-root",
-      nestedRepositories: [],
       configuration: honeEslint,
     });
 
@@ -150,11 +124,10 @@ describe("slicesOf, for the ts projection kind", () => {
     assert(paths.outcome === "ok");
     const [eslintConfig, aEslintConfig, honeEslint] = paths.value;
 
-    const slices = slicesOf({
+    const slices = createChecksSlices({
       trackedPaths: [eslintConfig, aEslintConfig],
       declared: [],
       lookup: "nearest-to-file",
-      nestedRepositories: [],
       configuration: honeEslint,
     });
 
@@ -174,7 +147,7 @@ describe("declarationPathOf", () => {
     assert(paths.outcome === "ok");
     const [honeEslint, honeEslintD] = paths.value;
 
-    const path = declarationPathOf({
+    const path = createDeclarationPath({
       slice: { directory: undefined, file: honeEslint },
       declaration: honeEslintD,
     });
@@ -190,7 +163,7 @@ describe("declarationPathOf", () => {
     assert(paths.outcome === "ok");
     const [packagesA, honeEslint, honeEslintD] = paths.value;
 
-    const path = declarationPathOf({
+    const path = createDeclarationPath({
       slice: {
         directory: packagesA,
         file: honeEslint,
@@ -199,27 +172,6 @@ describe("declarationPathOf", () => {
     });
 
     expect(path).toBe("packages/a/hone.eslint.d.mts");
-  });
-});
-
-describe("slicesOf, declared folders and nested repositories", () => {
-  it("names no slice for a declared folder that is a nested repository or inside one", () => {
-    const paths = everyOk({
-      entries: ["vendor/lib", "vendor/lib/tools", "packages/c", "hone.eslint.mjs"] as const,
-      resolve: (text) => createRepoPath(text),
-    });
-    assert(paths.outcome === "ok");
-    const [vendorLib, libTools, packagesC, honeEslint] = paths.value;
-
-    const slices = slicesOf({
-      trackedPaths: [],
-      declared: [vendorLib, libTools, packagesC],
-      lookup: "repository-root",
-      nestedRepositories: ["vendor/lib"],
-      configuration: honeEslint,
-    });
-
-    expect(slices).toEqual({ root: ROOT_SLICE, packages: [PACKAGE_C_SLICE] });
   });
 });
 

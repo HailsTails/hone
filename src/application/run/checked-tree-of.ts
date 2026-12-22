@@ -9,6 +9,7 @@ import {
 import type { RepoPath } from "../../domain/repository/repo-path-types.ts";
 import type { Result } from "../../domain/result.ts";
 import { createNestedRepositories } from "../../domain/settings/nested-repositories.ts";
+import { SETTINGS_FILE_NAME } from "../../domain/settings/settings-file.ts";
 import type { FileTextPort } from "../ports/file-system/file-text-port.ts";
 import type { GitPort } from "../ports/git-port.ts";
 import type { PathPort } from "../ports/host/path-port.ts";
@@ -67,7 +68,10 @@ export const readCheckedTree = (request: TreeRequest): Result<CheckedTreeReading
   const included = listed.value.filter(
     (trackedPath) => exclusionOf({ path: trackedPath, excluded: request.excluded }) === "checked",
   );
-  const nestedRepositories = createNestedRepositories({ tracked: included });
+  const nestedRepositories = createNestedRepositories({
+    tracked: included,
+    settingsFile: SETTINGS_FILE_NAME,
+  });
   const present = included
     .filter(
       (trackedPath) =>

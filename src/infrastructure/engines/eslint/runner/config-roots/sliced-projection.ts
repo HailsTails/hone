@@ -23,8 +23,8 @@ import {
 } from "../projection/projection.ts";
 import {
   type ConfigRoot,
-  orphanedSliceDirectoriesOf,
-  sliceRecordsOf,
+  createOrphanedSliceDirectories,
+  createSliceRecords,
   mapRootToSlicePath,
 } from "./projection-slices.ts";
 
@@ -231,7 +231,7 @@ export const sliceTextOf = (
       selectedPieces: namespaces.value.map((namespace) =>
         mapNamespaceToProjectedPiece({ namespace, clauses: request.clauses }),
       ),
-      records: sliceRecordsOf(request),
+      records: createSliceRecords(request),
       namespacePluginSpecifier: namespacePluginSpecifier.value,
     }),
   };
@@ -284,7 +284,7 @@ const createOrphanPlan = (
 };
 
 const createSlicePlan = (request: PlanRequest): Outcome<SlicePlan> => {
-  const orphanDirectories = orphanedSliceDirectoriesOf(request);
+  const orphanDirectories = createOrphanedSliceDirectories(request);
   const states = request.projectionFiles.currentOf({
     files: [
       ...request.roots.map((root) => mapRootToSlicePath({ ...request, root })),

@@ -18,7 +18,10 @@ describe("createNestedRepositories", () => {
     });
     assert(tracked.outcome === "ok");
 
-    const nested = createNestedRepositories({ tracked: tracked.value });
+    const nested = createNestedRepositories({
+      tracked: tracked.value,
+      settingsFile: "hone.config.json",
+    });
 
     expect(nested).toEqual(["packages/web", "packages/api"]);
   });
@@ -30,7 +33,10 @@ describe("createNestedRepositories", () => {
     });
     assert(tracked.outcome === "ok");
 
-    const nested = createNestedRepositories({ tracked: tracked.value });
+    const nested = createNestedRepositories({
+      tracked: tracked.value,
+      settingsFile: "hone.config.json",
+    });
 
     expect(nested).toEqual(["packages/web"]);
   });
@@ -39,8 +45,30 @@ describe("createNestedRepositories", () => {
     const old = createRepoPath("packages/web/old-hone.config.json");
     assert(old.outcome === "ok");
 
-    const nested = createNestedRepositories({ tracked: [old.value] });
+    const nested = createNestedRepositories({
+      tracked: [old.value],
+      settingsFile: "hone.config.json",
+    });
 
     expect(nested).toEqual([]);
+  });
+
+  it("names folders by the settings file it is given", () => {
+    const tracked = everyOk({
+      entries: [
+        "packages/web/hone.config.json",
+        "packages/api/disciplines.json",
+        "packages/api/src/basket.ts",
+      ] as const,
+      resolve: createRepoPath,
+    });
+    assert(tracked.outcome === "ok");
+
+    const nested = createNestedRepositories({
+      tracked: tracked.value,
+      settingsFile: "disciplines.json",
+    });
+
+    expect(nested).toEqual(["packages/api"]);
   });
 });

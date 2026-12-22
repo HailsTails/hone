@@ -2,7 +2,7 @@ import type { RepoPath } from "../../../../../domain/repository/repo-path-types.
 import type { AnsweredFile } from "../../../../../domain/runner/checks-run-report.ts";
 import type { EslintConfigLookup } from "../../../../../domain/settings/eslint-config-lookup.ts";
 import { repoPathSchema } from "../../../../hone-records-folder/repo-path.ts";
-import { outsideNestedRepositories, packageConfigFilesOf } from "./checks-config-roots.ts";
+import { createPackageConfigFiles } from "./checks-config-roots.ts";
 import { directoryOf } from "./checks-paths.ts";
 
 export type ChecksSlice = { readonly directory: RepoPath | undefined; readonly file: RepoPath };
@@ -20,7 +20,7 @@ export const joinSlicePath = (request: {
     ? request.name
     : repoPathSchema.parse(`${request.directory}/${request.name}`);
 
-const packageSliceOf = (request: {
+const createPackageSlice = (request: {
   readonly directory: string;
   readonly configuration: RepoPath;
 }): ChecksSlice => {
@@ -28,7 +28,7 @@ const packageSliceOf = (request: {
   return { directory, file: joinSlicePath({ directory, name: request.configuration }) };
 };
 
-export const declarationPathOf = (request: {
+export const createDeclarationPath = (request: {
   readonly slice: ChecksSlice;
   readonly declaration: RepoPath;
 }): RepoPath => joinSlicePath({ directory: request.slice.directory, name: request.declaration });
@@ -43,25 +43,21 @@ export const mapSliceToRootSpecifier = (request: {
     : `${"../".repeat(directory.split("/").length)}${request.name}`;
 };
 
-export const slicesOf = (request: {
+export const createChecksSlices = (request: {
   readonly trackedPaths: readonly RepoPath[];
   readonly declared: readonly RepoPath[];
   readonly lookup: EslintConfigLookup;
-  readonly nestedRepositories: readonly string[];
   readonly configuration: RepoPath;
 }): ChecksSlices => ({
   root: { directory: undefined, file: request.configuration },
   packages: [
     ...new Set([
-      ...packageConfigFilesOf(request).map((path) => directoryOf({ path })),
-      ...outsideNestedRepositories({
-        directories: request.declared,
-        nestedRepositories: request.nestedRepositories,
-      }),
+      ...createPackageConfigFiles(request).map((path) => directoryOf({ path })),
+      ...request.declared,
     ]),
   ]
     .toSorted()
-    .map((directory) => packageSliceOf({ directory, configuration: request.configuration })),
+    .map((directory) => createPackageSlice({ directory, configuration: request.configuration })),
 });
 
 export const answeredWithin = (request: {

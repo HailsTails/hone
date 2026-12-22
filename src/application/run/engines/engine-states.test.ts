@@ -108,41 +108,6 @@ describe("engineUnmeasuredOf", () => {
         engine: ESLINT_ENGINE,
         projection: "not-included",
         file: projectionFile,
-        nestedConfigurations: [],
-        recovery: { kind: "engine-instructions", detail: "the projected rules must come last" },
-      },
-    ]);
-  });
-
-  it("names a nested folder beyond all measured coverage when projection is not-included", () => {
-    const paths = everyOk({
-      entries: [TRACKED, PROJECTION_FILE, "pkg"] as const,
-      resolve: createRepoPath,
-    });
-    assert(paths.outcome === "ok");
-    const [source, projectionFile, folder] = paths.value;
-
-    const engineUnmeasured = engineUnmeasuredOf({
-      runs: [
-        {
-          ...ESLINT_RUN,
-          projection: "not-included",
-          recovery: { kind: "engine-instructions", detail: "the projected rules must come last" },
-          projectionFile,
-          nestedConfigurations: [folder],
-        },
-      ],
-      tracked: [source],
-      selected: [],
-    });
-
-    expect(engineUnmeasured).toEqual([
-      {
-        kind: "engine-not-run",
-        engine: ESLINT_ENGINE,
-        projection: "not-included",
-        file: projectionFile,
-        nestedConfigurations: [folder],
         recovery: { kind: "engine-instructions", detail: "the projected rules must come last" },
       },
     ]);
@@ -634,7 +599,6 @@ describe("refreshableProjectionOf", () => {
           engine: ESLINT_ENGINE,
           projection: "not-included",
           file: projectionFile.value,
-          nestedConfigurations: [],
           recovery: { kind: "engine-instructions", detail: "the projected rules must come last" },
         },
       ],

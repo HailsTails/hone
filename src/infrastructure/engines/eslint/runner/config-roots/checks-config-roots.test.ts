@@ -2,11 +2,7 @@ import { assert, describe, expect, it } from "vitest";
 
 import { createRepoPath } from "../../../../../domain/repository/repo-path.ts";
 import { everyOk } from "../../../../../domain/settings/every-ok.ts";
-import {
-  configuredDirectoriesOf,
-  outsideNestedRepositories,
-  packageConfigFilesOf,
-} from "./checks-config-roots.ts";
+import { createConfiguredDirectories, createPackageConfigFiles } from "./checks-config-roots.ts";
 
 const TRACKED = [
   "eslint.config.mjs",
@@ -22,7 +18,7 @@ describe("configuredDirectoriesOf", () => {
     const tracked = everyOk({ entries: TRACKED, resolve: (text) => createRepoPath(text) });
     assert(tracked.outcome === "ok");
 
-    const configuredDirectories = configuredDirectoriesOf({
+    const configuredDirectories = createConfiguredDirectories({
       trackedPaths: tracked.value,
       lookup: "nearest-to-file",
     });
@@ -34,7 +30,7 @@ describe("configuredDirectoriesOf", () => {
     const tracked = everyOk({ entries: TRACKED, resolve: (text) => createRepoPath(text) });
     assert(tracked.outcome === "ok");
 
-    const configuredDirectories = configuredDirectoriesOf({
+    const configuredDirectories = createConfiguredDirectories({
       trackedPaths: tracked.value,
       lookup: "repository-root",
     });
@@ -48,10 +44,9 @@ describe("packageConfigFilesOf", () => {
     const tracked = everyOk({ entries: TRACKED, resolve: (text) => createRepoPath(text) });
     assert(tracked.outcome === "ok");
 
-    const packageConfigFiles = packageConfigFilesOf({
+    const packageConfigFiles = createPackageConfigFiles({
       trackedPaths: tracked.value,
       lookup: "nearest-to-file",
-      nestedRepositories: [],
     });
 
     expect(packageConfigFiles).toEqual([
@@ -65,36 +60,11 @@ describe("packageConfigFilesOf", () => {
     const tracked = everyOk({ entries: TRACKED, resolve: (text) => createRepoPath(text) });
     assert(tracked.outcome === "ok");
 
-    const packageConfigFiles = packageConfigFilesOf({
+    const packageConfigFiles = createPackageConfigFiles({
       trackedPaths: tracked.value,
       lookup: "repository-root",
-      nestedRepositories: [],
     });
 
     expect(packageConfigFiles).toEqual([]);
-  });
-
-  it("leaves out an ESLint config inside a nested repository, which belongs to that repository", () => {
-    const tracked = everyOk({ entries: TRACKED, resolve: (text) => createRepoPath(text) });
-    assert(tracked.outcome === "ok");
-
-    const packageConfigFiles = packageConfigFilesOf({
-      trackedPaths: tracked.value,
-      lookup: "nearest-to-file",
-      nestedRepositories: ["packages/a"],
-    });
-
-    expect(packageConfigFiles).toEqual(["packages/b/tools/eslint.config.ts"]);
-  });
-});
-
-describe("outsideNestedRepositories", () => {
-  it("keeps the folders outside every nested repository, and not the nested repository itself, a folder inside it, or one that only shares its prefix", () => {
-    const outside = outsideNestedRepositories({
-      directories: ["vendor/lib", "vendor/lib/tools", "vendor/library", "packages/a"],
-      nestedRepositories: ["vendor/lib"],
-    });
-
-    expect(outside).toEqual(["vendor/library", "packages/a"]);
   });
 });

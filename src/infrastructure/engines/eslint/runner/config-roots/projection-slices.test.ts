@@ -9,12 +9,12 @@ import { everyOk } from "../../../../../domain/settings/every-ok.ts";
 import { repoPathSchema } from "../../../../hone-records-folder/repo-path.ts";
 import {
   type ConfigRoot,
-  configRootsOf,
-  orphanedSliceDirectoriesOf,
-  nestedConfigurationFoldersOf,
-  sliceRecordsOf,
+  createConfigRoots,
+  createOrphanedSliceDirectories,
+  createNestedConfigurationFolders,
+  createSliceRecords,
   mapRootToSlicePath,
-  unprojectedFoldersOf,
+  createUnprojectedFolders,
 } from "./projection-slices.ts";
 
 const VERSION_ONE_CAUSAL_WHY_CHAIN: VersionOneWhyChain = {
@@ -89,7 +89,7 @@ const createClauseWide = (request: { readonly classSyntax: ClauseAddress }): Exc
 
 describe("configRootsOf", () => {
   it("is only the repository root when no package carries its own eslint.config", () => {
-    const configRoots = configRootsOf({
+    const configRoots = createConfigRoots({
       trackedPaths: tracked(["eslint.config.mjs", "src/a.ts", "package.json"]),
       declared: [],
       lookup: "nearest-to-file",
@@ -99,7 +99,7 @@ describe("configRootsOf", () => {
   });
 
   it("adds each folder holding a tracked eslint.config file of any name ESLint looks up, in code-unit order", () => {
-    const configRoots = configRootsOf({
+    const configRoots = createConfigRoots({
       trackedPaths: tracked([
         "packages/b/eslint.config.ts",
         "packages/a/eslint.config.mjs",
@@ -119,7 +119,7 @@ describe("configRootsOf", () => {
   });
 
   it("adds a declared folder whose eslint.config a wrapper generates and git does not track, once", () => {
-    const configRoots = configRootsOf({
+    const configRoots = createConfigRoots({
       trackedPaths: tracked(["packages/a/eslint.config.mjs", "packages/b/sku.config.ts"]),
       declared: tracked(["packages/b", "packages/a"]),
       lookup: "nearest-to-file",
@@ -129,7 +129,7 @@ describe("configRootsOf", () => {
   });
 
   it("leaves out a folder inside another repository that has its own disciplines.json", () => {
-    const configRoots = configRootsOf({
+    const configRoots = createConfigRoots({
       trackedPaths: tracked([
         "fixtures/consumer/disciplines.json",
         "fixtures/consumer/eslint.config.mjs",
@@ -144,7 +144,7 @@ describe("configRootsOf", () => {
   });
 
   it("counts only declared folders when ESLint resolves every file from the repository root's config", () => {
-    const configRoots = configRootsOf({
+    const configRoots = createConfigRoots({
       trackedPaths: tracked(["packages/a/eslint.config.mjs", "packages/b/sku.config.ts"]),
       declared: tracked(["packages/b"]),
       lookup: "repository-root",
@@ -189,7 +189,7 @@ describe("sliceRecordsOf", () => {
     const classSyntax = createClauseAddress("CD-14#class-syntax");
     assert(classSyntax.outcome === "ok");
 
-    const sliceRecords = sliceRecordsOf({
+    const sliceRecords = createSliceRecords({
       root: REPOSITORY,
       records: [
         createCarveOut({ classSyntax: classSyntax.value, file: "packages/a/src/old.ts" }),
@@ -211,7 +211,7 @@ describe("sliceRecordsOf", () => {
     const packagesA = createRepoPath("packages/a");
     assert(packagesA.outcome === "ok");
 
-    const sliceRecords = sliceRecordsOf({
+    const sliceRecords = createSliceRecords({
       root: { placement: "package", directory: packagesA.value },
       records: [
         createCarveOut({ classSyntax: classSyntax.value, file: "packages/a/src/old.ts" }),
@@ -235,7 +235,7 @@ describe("sliceRecordsOf", () => {
     const packagesA = createRepoPath("packages/a");
     assert(packagesA.outcome === "ok");
 
-    const sliceRecords = sliceRecordsOf({
+    const sliceRecords = createSliceRecords({
       root: { placement: "package", directory: packagesA.value },
       records: [
         createCarveOut({ classSyntax: classSyntax.value, file: "packages/a/tools/old.ts" }),
@@ -269,10 +269,10 @@ describe("nested configuration paths in a named repository", () => {
       settingsFile: "hone.config.json",
       trackedPaths: paths.value,
       files: [libA, oldA],
-    };
+    } as const;
 
-    const nested = nestedConfigurationFoldersOf(request);
-    const unprojected = unprojectedFoldersOf({ ...request, lookup: "nearest-to-file" });
+    const nested = createNestedConfigurationFolders(request);
+    const unprojected = createUnprojectedFolders({ ...request, lookup: "nearest-to-file" });
 
     expect({ nested, unprojected }).toEqual({
       nested: ["pkg"],
@@ -290,7 +290,7 @@ describe("nestedConfigurationFoldersOf", () => {
   ]);
 
   it("names each outermost folder holding its own disciplines.json and a file under check", () => {
-    const nestedConfigurationFolders = nestedConfigurationFoldersOf({
+    const nestedConfigurationFolders = createNestedConfigurationFolders({
       settingsFile: "disciplines.json",
       trackedPaths: NESTED_TREE,
       files: tracked(["fixtures/consumer/inner/old.ts", "fixtures/plain/x.ts", "src/a.ts"]),
@@ -324,7 +324,7 @@ describe("unprojectedFoldersOf", () => {
   ]);
 
   it("names each outermost folder inside a folder holding its own disciplines.json whose own ESLint config its files load, holding a file under check, beside the folder holding that disciplines.json", () => {
-    const unprojectedFolders = unprojectedFoldersOf({
+    const unprojectedFolders = createUnprojectedFolders({
       settingsFile: "disciplines.json",
       trackedPaths: OWN_CONFIG_TREE,
       files: FILES,
@@ -338,7 +338,7 @@ describe("unprojectedFoldersOf", () => {
   });
 
   it("names the outermost folder holding its own disciplines.json as the one a person would govern from this repository", () => {
-    const unprojectedFolders = unprojectedFoldersOf({
+    const unprojectedFolders = createUnprojectedFolders({
       settingsFile: "disciplines.json",
       trackedPaths: tracked([
         "eslint.config.mjs",
@@ -354,7 +354,7 @@ describe("unprojectedFoldersOf", () => {
   });
 
   it("names no folder holding its own disciplines.json but no ESLint config, whose files load the config above it", () => {
-    const unprojectedFolders = unprojectedFoldersOf({
+    const unprojectedFolders = createUnprojectedFolders({
       settingsFile: "disciplines.json",
       trackedPaths: tracked(["eslint.config.mjs", "fixtures/rooted/disciplines.json"]),
       files: tracked(["fixtures/rooted/src/parse.ts"]),
@@ -365,7 +365,7 @@ describe("unprojectedFoldersOf", () => {
   });
 
   it("names no folder when every file loads the repository root's config", () => {
-    const unprojectedFolders = unprojectedFoldersOf({
+    const unprojectedFolders = createUnprojectedFolders({
       settingsFile: "disciplines.json",
       trackedPaths: OWN_CONFIG_TREE,
       files: FILES,
@@ -381,7 +381,7 @@ describe("orphanedSliceDirectoriesOf", () => {
     const packagesA = createRepoPath("packages/a");
     assert(packagesA.outcome === "ok");
 
-    const orphanedSliceDirectories = orphanedSliceDirectoriesOf({
+    const orphanedSliceDirectories = createOrphanedSliceDirectories({
       trackedPaths: tracked([
         "disciplines.eslint.mjs",
         "packages/a/disciplines.eslint.mjs",

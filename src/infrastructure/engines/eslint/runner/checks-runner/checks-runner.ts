@@ -35,6 +35,10 @@ import {
 import type { ProjectionState } from "../../../../../domain/runner/runner-result-types.ts";
 import type { EslintConfigLookup } from "../../../../../domain/settings/eslint-config-lookup.ts";
 import { everyOk } from "../../../../../domain/settings/every-ok.ts";
+import {
+  SETTINGS_FILE_NAME,
+  type SettingsFileName,
+} from "../../../../../domain/settings/settings-file.ts";
 import type { TestFiles } from "../../../../../domain/settings/test-files.ts";
 import type {
   NamedChecksRunner,
@@ -45,16 +49,12 @@ import type {
 } from "../../../protocol/checks/checks-runner-types.ts";
 import { eslintPieceSettingsSchema } from "../../../protocol/plugin-settings/eslint-piece-settings-schema.ts";
 import {
-  nestedVersionTwoFoldersOf,
-  SETTINGS_FILE_NAME,
-} from "../config-roots/checks-nested-repositories.ts";
-import {
   answeredWithin,
   type ChecksSlice,
   type ChecksSlices,
-  declarationPathOf,
+  createDeclarationPath,
   mapSliceToRootSpecifier,
-  slicesOf,
+  createChecksSlices,
 } from "../config-roots/checks-slices.ts";
 import {
   configLookupDeclaring,
@@ -64,8 +64,8 @@ import {
 import { cachedGoverningIgnores } from "../config-roots/governing-config.ts";
 import { findLeftOverProjectionFiles } from "../config-roots/projection-removals.ts";
 import {
-  nestedConfigurationFoldersOf,
-  unprojectedFoldersOf,
+  createNestedConfigurationFolders,
+  createUnprojectedFolders,
 } from "../config-roots/projection-slices.ts";
 import { conformedNamedCases, parsedPluginOf } from "../conformance/eslint-conform.ts";
 import {
@@ -164,10 +164,7 @@ const measurementOf = (request: {
         value: { report: request.result.value, unappliedSlices: request.unappliedSlices ?? [] },
       };
 
-const NO_PROJECTION_REACH: Pick<
-  NamedChecksRunReport,
-  "nestedConfigurations" | "unprojectedFolders"
-> = {
+const NO_PROJECTION_REACH: ProjectionReach = {
   nestedConfigurations: [],
   unprojectedFolders: [],
 };
@@ -251,16 +248,15 @@ const lookupOf = (request: {
     declared: request.run.declaredConfigLookup,
   });
 
-const slicesOver = (request: {
+const createRunSlices = (request: {
   readonly run: NamedEngineRunRequest;
   readonly lookup: EslintConfigLookup;
   readonly configuration: RepoPath;
 }): ChecksSlices =>
-  slicesOf({
+  createChecksSlices({
     trackedPaths: request.run.trackedPaths,
     declared: request.run.declaredConfigRoots,
     lookup: request.lookup,
-    nestedRepositories: nestedVersionTwoFoldersOf({ trackedPaths: request.run.trackedPaths }),
     configuration: request.configuration,
   });
 
@@ -569,7 +565,7 @@ const createChecksTypedFiles = (request: {
     typedFiles.configuration,
     typedFiles.checks,
     ...request.slices.packages.map((slice) =>
-      declarationPathOf({ slice, declaration: typedFiles.configuration }),
+      createDeclarationPath({ slice, declaration: typedFiles.configuration }),
     ),
   ];
 };
@@ -652,7 +648,7 @@ const buildExpectedDeclarations = (request: {
   const { declarationText } = request.boundary;
   const createDeclaration = (slice: ChecksSlice): ProjectedFile => ({
     kind: "write",
-    file: declarationPathOf({ slice, declaration }),
+    file: createDeclarationPath({ slice, declaration }),
     text: declarationText,
   });
   return [
@@ -934,18 +930,24 @@ const createUnappliedPackageSlices = (request: {
   });
 };
 
-const createProjectionReach = (request: {
+type ProjectionReach = Pick<NamedChecksRunReport, "nestedConfigurations" | "unprojectedFolders">;
+
+type ProjectionReachRequest = {
   readonly trackedPaths: readonly RepoPath[];
   readonly files: readonly RepoPath[];
-  readonly settingsFile: string;
+  readonly settingsFile: SettingsFileName;
   readonly lookup: EslintConfigLookup;
   readonly selected: readonly SelectedNamedCheck[];
   readonly answeredByPlace: AnsweredByPlace;
   readonly queried: QueriedFiles;
   readonly testFiles: TestFiles;
-}): Pick<NamedChecksRunReport, "nestedConfigurations" | "unprojectedFolders"> => {
+};
+
+type ProjectionReachRead = (request: ProjectionReachRequest) => ProjectionReach;
+
+const createProjectionReach: ProjectionReachRead = (request) => {
   if (request.lookup === "repository-root") return NO_PROJECTION_REACH;
-  const nestedConfigurations = nestedConfigurationFoldersOf(request).filter((folder) => {
+  const nestedConfigurations = createNestedConfigurationFolders(request).filter((folder) => {
     const checked = request.queried.checked.filter(
       ({ file }) => exclusionOf({ path: file, excluded: [folder] }) === "excluded",
     );
@@ -954,7 +956,7 @@ const createProjectionReach = (request: {
       createProjectionEffect({ ...request, queried: { checked, ignored: [] } }) === "not-in-effect"
     );
   });
-  const unprojectedFolders = unprojectedFoldersOf(request);
+  const unprojectedFolders = createUnprojectedFolders(request);
   return { nestedConfigurations, unprojectedFolders };
 };
 
@@ -966,6 +968,7 @@ type QueriedRunRequest = Omit<
   readonly status: ProjectionStatus;
   readonly lookup: EslintConfigLookup;
   readonly names: ProjectedRunNames;
+  readonly projectionReachOf: ProjectionReachRead;
 };
 
 const queryFiles = (
@@ -989,7 +992,7 @@ const queryFiles = (
 
 const restrictReportToReach = (request: {
   readonly report: NamedChecksRunReport;
-  readonly reach: Pick<NamedChecksRunReport, "nestedConfigurations" | "unprojectedFolders">;
+  readonly reach: ProjectionReach;
 }): NamedChecksRunReport => {
   const withoutParentProjection = request.reach.unprojectedFolders.map(({ folder }) => folder);
   return {
@@ -1054,7 +1057,7 @@ const createQueriedRun = async (request: QueriedRunRequest): Promise<MeasuredRun
     },
   });
   if (report.outcome === "failed") return mapFailureToFailures(report);
-  const reach = createProjectionReach({
+  const reach = request.projectionReachOf({
     ...inspected,
     trackedPaths: request.run.trackedPaths,
     files: request.run.files,
@@ -1098,6 +1101,7 @@ type ProjectedRunRequest = {
   readonly platform: EslintPlatformPorts;
   readonly names: ProjectedRunNames;
   readonly projectionStatusOf: ProjectionStatusRead;
+  readonly projectionReachOf: ProjectionReachRead;
 };
 
 const readProjectionStatus = (
@@ -1156,7 +1160,7 @@ const projectedRun = async (request: ProjectedRunRequest): Promise<MeasuredRun> 
       : measurementOf({ result: reportAs({ projection: { projection: "current" }, slices: [] }) });
   }
   const lookup = lookupOf(request);
-  const slices = slicesOver({ run, lookup, configuration: request.names.configuration });
+  const slices = createRunSlices({ run, lookup, configuration: request.names.configuration });
   const read = readProjectionStatus({ ...request, projected: projected.value, slices });
   if (read.outcome === "failed") {
     return mapFailureToFailures(read);
@@ -1211,7 +1215,7 @@ const createProjectedFiles = (request: {
   if (selected.outcome === "failed" || selected.value.length === 0) {
     return selected.outcome === "failed" ? selected : { outcome: "ok", value: [] };
   }
-  const slices = slicesOver({
+  const slices = createRunSlices({
     run: request.run,
     lookup: lookupOf(request),
     configuration: mapKindToChecksProjectionOutputs({
@@ -1246,6 +1250,7 @@ export const runNamedConfiguration = (
       outcome: "ok",
       value: { projection: "current", projectionFile: request.names.configuration, slices: [] },
     }),
+    projectionReachOf: createProjectionReach,
   });
 
 const NO_RULE_IDS: ReadonlyMap<CheckAddressText, string> = new Map();
@@ -1265,6 +1270,7 @@ export const createRequestChecksRunner = (request: ChecksRunnerRequest): EslintC
         packageFiles: [],
       },
       projectionStatusOf: (status) => readCurrentProjectionStatus({ ...request, ...status, run }),
+      projectionReachOf: () => NO_PROJECTION_REACH,
     });
     return measured.outcome === "failed"
       ? measured

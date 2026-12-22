@@ -60,7 +60,6 @@ export type EngineNotRun =
       readonly engine: Engine;
       readonly projection: "not-included";
       readonly file: RepoPath;
-      readonly nestedConfigurations: readonly RepoPath[];
       readonly recovery: EngineInstructions;
     }
   | {
@@ -108,14 +107,7 @@ export type ForfeitureAtLaterChange = {
   readonly debts: number;
 };
 
-export type RunAssessment =
-  | AssessmentLeftElsewhere
-  | ForfeitureAtLaterChange
-  | {
-      readonly concern: "nested-projection";
-      readonly engine: Engine;
-      readonly folders: readonly RepoPath[];
-    };
+export type RunAssessment = AssessmentLeftElsewhere | ForfeitureAtLaterChange;
 
 export type StaleEntry =
   | { readonly kind: "record"; readonly record: StaleRecord }

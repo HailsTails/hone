@@ -19,7 +19,7 @@ import type {
   ProjectionWrite,
 } from "../../../../../domain/runner/runner-result-types.ts";
 import type { EslintPlatformPorts } from "../checks-runner/checks-ports.ts";
-import { configRootsOf, mapRootToSlicePath } from "../config-roots/projection-slices.ts";
+import { createConfigRoots, mapRootToSlicePath } from "../config-roots/projection-slices.ts";
 import {
   createNamespaceImports,
   createNamespacePluginSpecifier,
@@ -214,7 +214,7 @@ const createEslintProjectionPlan = (request: {
     outcome: "ok",
     value: {
       ...source,
-      roots: configRootsOf({
+      roots: createConfigRoots({
         trackedPaths: request.request.trackedPaths,
         declared: request.request.declaredConfigRoots,
         lookup: repository.configLookup({ trackedPaths: request.request.trackedPaths }),
