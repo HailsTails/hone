@@ -14,6 +14,7 @@ import { bindCheck, type CheckBinding } from "../../../src/domain/runner/check-b
 import { createDefaultCheckSettings } from "../../../src/domain/settings/clause-settings/check-setting-declarations.ts";
 import { everyOk } from "../../../src/domain/settings/every-ok.ts";
 import { readNamedPiece } from "../../../src/infrastructure/engines/named-piece.ts";
+import type { RecipeExampleFailure } from "./recipe-example-failure.ts";
 
 export type RunCheck = AddressedCheck & Pick<Check, "engines">;
 
@@ -23,7 +24,7 @@ type BindingSource = {
   readonly path: Pick<PathPort, "join">;
 };
 
-type EditionBindings = Result<readonly CheckBinding[], string>;
+type EditionBindings = Result<readonly CheckBinding[], RecipeExampleFailure>;
 
 const readEditionBindings = (
   request: BindingSource & { readonly check: RunCheck; readonly engine: EngineId },
@@ -31,7 +32,7 @@ const readEditionBindings = (
   const address = mapCheckToAddressText(request);
   const names = mapTextToCheckNames({ text: address });
   if (names === undefined) {
-    return { outcome: "failed", error: `${address} is not a check address` };
+    return { outcome: "failed", error: { kind: "not-a-check-address", check: address } };
   }
   const held = readNamedPiece({
     ...request,
@@ -41,7 +42,10 @@ const readEditionBindings = (
     mechanism: request.engine,
   });
   if (held.outcome === "failed") {
-    return { outcome: "failed", error: `${address} on ${request.engine}: ${held.error.kind}` };
+    return {
+      outcome: "failed",
+      error: { kind: "piece-unread", check: address, engine: request.engine, failure: held.error },
+    };
   }
   const { editions, settings, pieceRoot, anchor, declarations, forms, scope } = held.value;
   return {
@@ -67,7 +71,7 @@ const readEditionBindings = (
 
 export const readCheckBindings = (
   request: BindingSource & { readonly checks: readonly RunCheck[] },
-): Result<readonly CheckBinding[], string> => {
+): Result<readonly CheckBinding[], RecipeExampleFailure> => {
   const bound = everyOk({
     entries: request.checks.flatMap((check) =>
       check.engines.map(({ name }) => ({ check, engine: name })),

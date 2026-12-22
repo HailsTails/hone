@@ -19,6 +19,7 @@ import { createBlockEntryKind, createBlockFileText, type DiskText } from "./bloc
 import { createBlockText } from "./block-text.ts";
 import type { BlockFlag, ConfigFlagsPort, FlaggedFormsPort } from "./block-verdicts-port.ts";
 import type { ConfigBlock, ConfigFile, PageBlock } from "./example-block.ts";
+import type { RecipeExampleFailure } from "./recipe-example-failure.ts";
 
 export type CreateBlockRunner = (request: {
   readonly texts: readonly DiskText[];
@@ -55,7 +56,7 @@ const readDiskHits = async (
     readonly disk: readonly ConfigFile[];
     readonly bindings: readonly CheckBinding[];
   },
-): Promise<Result<readonly CheckHit[], string>> => {
+): Promise<Result<readonly CheckHit[], RecipeExampleFailure>> => {
   const { createRunner, path, repoRoot, disk } = request;
   const files = disk.map(({ file }) => file);
   const runner = createRunner({
@@ -83,7 +84,7 @@ const readDiskHits = async (
   return report.outcome === "failed"
     ? {
         outcome: "failed",
-        error: report.error.map(({ kind }) => `the walker run failed: ${kind}`).join("\n"),
+        error: { kind: "walker-run-failed", failures: report.error },
       }
     : { outcome: "ok", value: report.value.hits };
 };
@@ -94,7 +95,7 @@ const readFlaggedForms = async (
     readonly check: CheckAddressText;
     readonly bindings: readonly CheckBinding[];
   },
-): Promise<Result<readonly string[], string>> => {
+): Promise<Result<readonly string[], RecipeExampleFailure>> => {
   const hits = await readDiskHits({
     ...request,
     disk: mapPageBlockToDisk(request),
@@ -115,7 +116,7 @@ const readConfigBlockFlags = async (
     readonly block: ConfigBlock;
     readonly bindings: readonly CheckBinding[];
   },
-): Promise<Result<readonly BlockFlag[], string>> => {
+): Promise<Result<readonly BlockFlag[], RecipeExampleFailure>> => {
   const { block } = request;
   const hits = await readDiskHits({ ...request, disk: block.files });
   return hits.outcome === "failed"
@@ -135,7 +136,7 @@ const readConfigFlags = async (
     readonly blocks: readonly ConfigBlock[];
     readonly bindings: readonly CheckBinding[];
   },
-): Promise<Result<readonly BlockFlag[], string>> => {
+): Promise<Result<readonly BlockFlag[], RecipeExampleFailure>> => {
   const flagged = await Promise.all(
     request.blocks.map((block) => readConfigBlockFlags({ ...request, block })),
   );
