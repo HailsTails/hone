@@ -67,35 +67,79 @@ describe("createPackedBuildsComparison", () => {
 
     expect(compared).toEqual({
       outcome: "failed",
-      error: "FAIL: package determinism: two builds differ in src/hone.js",
+      error: { kind: "builds-differ", files: ["src/hone.js"] },
     });
   });
 
-  it("fails naming a file only one build wrote", () => {
+  it("fails naming, in order, each file only one build wrote, from either build, reading none", () => {
+    const read = vi.fn<FileTextPort["read"]>();
     const comparison = createPackedBuildsComparison({
       path: createPathPort({ flavour: "posix", workingDirectory: () => "/" }),
-      fileText: {
-        read: vi
-          .fn<FileTextPort["read"]>()
-          .mockReturnValueOnce({ outcome: "ok", value: "export {};\n" })
-          .mockReturnValueOnce({
-            outcome: "failed",
-            error: { kind: "unreadable", path: "/second/src/extra.js", detail: "ENOENT" },
-          }),
-      },
+      fileText: { read },
       scratch: { digestOf: vi.fn<ScratchFilesPort["digestOf"]>() },
     });
 
     const compared = comparison.run({
-      first: { built: { outputRoot: "/first", files: ["src/extra.js"] }, tarball: "/first.tgz" },
-      second: { built: { outputRoot: "/second", files: [] }, tarball: "/second.tgz" },
+      first: { built: { outputRoot: "/first", files: ["src/b.js"] }, tarball: "/first.tgz" },
+      second: { built: { outputRoot: "/second", files: ["src/a.js"] }, tarball: "/second.tgz" },
     });
 
-    expect(compared).toEqual({
-      outcome: "failed",
-      error: "FAIL: package determinism: two builds differ in src/extra.js",
+    expect({ compared, read: read.mock.calls }).toEqual({
+      compared: {
+        outcome: "failed",
+        error: { kind: "builds-differ", files: ["src/a.js", "src/b.js"] },
+      },
+      read: [],
     });
   });
+
+  it.each([
+    {
+      side: "first",
+      first: {
+        outcome: "failed",
+        error: { kind: "unreadable", path: "/first/src/hone.js", detail: "EACCES" },
+      },
+      second: { outcome: "ok", value: "export {};\n" },
+      unread: { kind: "unreadable", path: "/first/src/hone.js", detail: "EACCES" },
+    },
+    {
+      side: "second",
+      first: { outcome: "ok", value: "export {};\n" },
+      second: {
+        outcome: "failed",
+        error: { kind: "unreadable", path: "/second/src/hone.js", detail: "EACCES" },
+      },
+      unread: { kind: "unreadable", path: "/second/src/hone.js", detail: "EACCES" },
+    },
+  ] as const)(
+    "fails naming a built file the $side build's read cannot read, with the read's detail",
+    ({ first, second, unread }) => {
+      const comparison = createPackedBuildsComparison({
+        path: createPathPort({ flavour: "posix", workingDirectory: () => "/" }),
+        fileText: {
+          read: vi
+            .fn<FileTextPort["read"]>()
+            .mockReturnValueOnce(first)
+            .mockReturnValueOnce(second),
+        },
+        scratch: { digestOf: vi.fn<ScratchFilesPort["digestOf"]>() },
+      });
+
+      const compared = comparison.run({
+        first: { built: { outputRoot: "/first", files: ["src/hone.js"] }, tarball: "/first.tgz" },
+        second: {
+          built: { outputRoot: "/second", files: ["src/hone.js"] },
+          tarball: "/second.tgz",
+        },
+      });
+
+      expect(compared).toEqual({
+        outcome: "failed",
+        error: { kind: "built-file-unread", failure: unread },
+      });
+    },
+  );
 
   it("fails when identical builds pack into tarballs that differ", () => {
     const comparison = createPackedBuildsComparison({
@@ -120,34 +164,50 @@ describe("createPackedBuildsComparison", () => {
 
     expect(compared).toEqual({
       outcome: "failed",
-      error: "FAIL: package determinism: the two builds' packed tarballs differ",
+      error: { kind: "tarballs-differ" },
     });
   });
 
-  it("fails when a tarball's digest cannot be read", () => {
-    const comparison = createPackedBuildsComparison({
-      path: createPathPort({ flavour: "posix", workingDirectory: () => "/" }),
-      fileText: {
-        read: vi
-          .fn<FileTextPort["read"]>()
-          .mockReturnValue({ outcome: "ok", value: "await run();\n" }),
-      },
-      scratch: {
-        digestOf: vi.fn<ScratchFilesPort["digestOf"]>().mockReturnValue({
-          outcome: "failed",
-          error: { kind: "effect-failed", detail: "ENOENT" },
-        }),
-      },
-    });
+  it.each([
+    {
+      side: "first",
+      first: { outcome: "failed", error: { kind: "effect-failed", detail: "ENOENT" } },
+      second: { outcome: "ok", value: "digest" },
+      error: { kind: "tarball-digest-unread", path: "/first.tgz", detail: "ENOENT" },
+    },
+    {
+      side: "second",
+      first: { outcome: "ok", value: "digest" },
+      second: { outcome: "failed", error: { kind: "effect-failed", detail: "EACCES" } },
+      error: { kind: "tarball-digest-unread", path: "/second.tgz", detail: "EACCES" },
+    },
+  ] as const)(
+    "fails naming the $side tarball when its digest cannot be read, with the digest's detail",
+    ({ first, second, error }) => {
+      const comparison = createPackedBuildsComparison({
+        path: createPathPort({ flavour: "posix", workingDirectory: () => "/" }),
+        fileText: {
+          read: vi
+            .fn<FileTextPort["read"]>()
+            .mockReturnValue({ outcome: "ok", value: "await run();\n" }),
+        },
+        scratch: {
+          digestOf: vi
+            .fn<ScratchFilesPort["digestOf"]>()
+            .mockReturnValueOnce(first)
+            .mockReturnValueOnce(second),
+        },
+      });
 
-    const compared = comparison.run({
-      first: { built: { outputRoot: "/first", files: ["src/hone.js"] }, tarball: "/first.tgz" },
-      second: { built: { outputRoot: "/second", files: ["src/hone.js"] }, tarball: "/second.tgz" },
-    });
+      const compared = comparison.run({
+        first: { built: { outputRoot: "/first", files: ["src/hone.js"] }, tarball: "/first.tgz" },
+        second: {
+          built: { outputRoot: "/second", files: ["src/hone.js"] },
+          tarball: "/second.tgz",
+        },
+      });
 
-    expect(compared).toEqual({
-      outcome: "failed",
-      error: "FAIL: package determinism: the two builds' packed tarballs differ",
-    });
-  });
+      expect(compared).toEqual({ outcome: "failed", error });
+    },
+  );
 });

@@ -2,9 +2,9 @@ import type { PathPort } from "../../../src/application/ports/host/path-port.ts"
 import type { Result } from "../../../src/domain/result.ts";
 import type { CommandRunPort } from "../../install-proof/command-run-port.ts";
 import type { ScratchFilesPort } from "../../install-proof/install-proof-ports.ts";
-import { mapBuildFailureToText } from "../packaging-failure-text.ts";
 import type { PackageBuilderPort } from "./package-builder-port.ts";
 import type { PackagePackerPort } from "./package-packer-port.ts";
+import type { PackFailure } from "./packing-failure.ts";
 
 type PackerPorts = {
   readonly path: PathPort;
@@ -19,12 +19,16 @@ const NPM_PACK = ["pack", "--ignore-scripts", "--pack-destination"];
 
 const TARBALL_SUFFIX = ".tgz";
 
-const packOutput = (request: PackerPorts & PackRoots): Result<string, string> => {
+const packOutput = (request: PackerPorts & PackRoots): Result<string, PackFailure> => {
   const destination = request.scratch.makeDirectory({ path: request.packDestination });
   if (destination.outcome === "failed") {
     return {
       outcome: "failed",
-      error: `FAIL: create ${request.packDestination}: ${destination.error.detail}`,
+      error: {
+        kind: "pack-destination-uncreatable",
+        path: request.packDestination,
+        detail: destination.error.detail,
+      },
     };
   }
   const run = request.commands.run({
@@ -35,7 +39,7 @@ const packOutput = (request: PackerPorts & PackRoots): Result<string, string> =>
   if (run.outcome === "not-exited" || run.exitCode !== 0) {
     return {
       outcome: "failed",
-      error: `FAIL: npm pack ${request.outputRoot}: ${JSON.stringify(run)}`,
+      error: { kind: "npm-pack-failed", outputRoot: request.outputRoot, run },
     };
   }
   const listed = request.scratch.listTree({ path: request.packDestination });
@@ -51,7 +55,11 @@ const packOutput = (request: PackerPorts & PackRoots): Result<string, string> =>
       }
     : {
         outcome: "failed",
-        error: `FAIL: npm pack left ${tarballs.length} tarballs in ${request.packDestination}, not one`,
+        error: {
+          kind: "tarballs-not-one",
+          destination: request.packDestination,
+          count: tarballs.length,
+        },
       };
 };
 
@@ -62,7 +70,7 @@ export const createPackagePacker = (ports: PackerPorts): PackagePackerPort => ({
       outputRoot: request.outputRoot,
     });
     if (built.outcome === "failed") {
-      return { outcome: "failed", error: mapBuildFailureToText({ failure: built.error }) };
+      return { outcome: "failed", error: { kind: "build-failed", failure: built.error } };
     }
     const tarball = packOutput({ ...ports, ...request });
     return tarball.outcome === "failed"

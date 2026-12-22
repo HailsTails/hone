@@ -21,8 +21,9 @@ describe("createTarballPacker", () => {
     });
 
     const tarball = await tarballPacker.pack({ packageRoot: "/package", workRoot: "/work" });
+    const packed = vi.mocked(packer.pack).mock.calls;
 
-    expect({ tarball, packed: vi.mocked(packer.pack).mock.calls }).toEqual({
+    expect({ tarball, packed }).toEqual({
       tarball: { outcome: "ok", value: "/work/package-tarball/hone-0.0.0.tgz" },
       packed: [
         [
@@ -40,14 +41,18 @@ describe("createTarballPacker", () => {
     const tarballPacker = createTarballPacker({
       path: createPathPort({ flavour: "posix", workingDirectory: () => "/" }),
       packer: {
-        pack: vi
-          .fn<PackagePackerPort["pack"]>()
-          .mockResolvedValue({ outcome: "failed", error: "FAIL: npm pack /work/package-build" }),
+        pack: vi.fn<PackagePackerPort["pack"]>().mockResolvedValue({
+          outcome: "failed",
+          error: { kind: "tarballs-not-one", destination: "/work/tarball", count: 0 },
+        }),
       },
     });
 
     const tarball = await tarballPacker.pack({ packageRoot: "/package", workRoot: "/work" });
 
-    expect(tarball).toEqual({ outcome: "failed", error: "FAIL: npm pack /work/package-build" });
+    expect(tarball).toEqual({
+      outcome: "failed",
+      error: { kind: "tarballs-not-one", destination: "/work/tarball", count: 0 },
+    });
   });
 });
