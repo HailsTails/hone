@@ -14,21 +14,14 @@ import type { PieceHit, WalkerPiece } from "../../runner/pieces/walker-piece.ts"
 import type { SyntaxApi, SyntaxNode, SyntaxTree } from "../../runner/toolchain/typescript-parse.ts";
 import { mapTypeNodeToTargetText } from "./cast-target.ts";
 
-const THROUGH_UNKNOWN_MESSAGE = "cast through unknown — check the value's shape at runtime instead";
-
 const sourceEligibility = (request: { readonly file: string }): "eligible" | "excluded" => {
   if (!request.file.endsWith(".ts") && !request.file.endsWith(".tsx")) return "excluded";
   if (mapFileToFolderScope({ file: request.file }) === "generated") return "excluded";
   return "eligible";
 };
 
-const reportedSnippet = (request: {
-  readonly shape: CastShape;
-  readonly snippet: string;
-}): string =>
-  request.shape === "through-unknown"
-    ? `${THROUGH_UNKNOWN_MESSAGE}: ${request.snippet}`
-    : request.snippet;
+const mapShapeToRemedy = (shape: CastShape): Pick<PieceHit, "remedy"> =>
+  shape === "through-unknown" ? { remedy: { form: "a-cast-through-unknown" } } : {};
 
 type CastHit = Omit<PieceHit, "check" | "specifics"> & { readonly target: string };
 
@@ -55,7 +48,8 @@ const mapNodeToCast = (request: {
   return {
     hit: {
       anchor: request.createAnchor({ position }),
-      snippet: reportedSnippet({ shape, snippet: castSnippetAt({ sourceFile, position }) }),
+      snippet: castSnippetAt({ sourceFile, position }),
+      ...mapShapeToRemedy(shape),
       target: mapTypeNodeToTargetText({ typeNode: assertion.type, sourceFile, syntaxApi }),
     },
     unknownHalf,
@@ -68,17 +62,17 @@ const mapCastToHits = (request: {
   readonly absorbing: Absorbing;
 }): readonly PieceHit[] => {
   const { binding, hit } = request;
-  const { anchor, snippet } = hit;
+  const { target, ...reported } = hit;
   const targetFrom = binding.findingSpecificsFrom?.["target-type"];
   if (
     targetFrom === undefined ||
     mapEditionToReach({ edition: binding.edition, introducedIn: targetFrom }) !== "reached"
   ) {
-    return [{ check: binding.address, anchor, snippet }];
+    return [{ check: binding.address, ...reported }];
   }
   return request.absorbing === "absorbed"
     ? []
-    : [{ check: binding.address, anchor, snippet, specifics: { "target-type": hit.target } }];
+    : [{ check: binding.address, ...reported, specifics: { "target-type": target } }];
 };
 
 const mapCastToPieceHits = (request: {

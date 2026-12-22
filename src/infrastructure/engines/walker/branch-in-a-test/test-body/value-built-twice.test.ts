@@ -11,7 +11,6 @@ const VALUE_BUILT_TWICE: TestBodyForm = {
   introducedIn: "1",
   describes: "logic",
   remedy: {
-    fix: "The test builds a value it already built, so a reader cannot tell whether the two are meant to be one value. Build it once, bind it to a name and pass that name.",
     form: "a-call-repeated-with-the-same-arguments",
   },
 };

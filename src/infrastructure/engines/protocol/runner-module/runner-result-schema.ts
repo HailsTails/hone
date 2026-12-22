@@ -23,7 +23,6 @@ const FORM_NAME = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 
 export const remedySchema = z
   .object({
-    fix: z.string().min(1),
     form: z.string().regex(FORM_NAME),
   })
   .readonly();

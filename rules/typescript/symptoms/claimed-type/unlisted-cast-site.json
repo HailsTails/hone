@@ -1,5 +1,8 @@
 {
   "findingSpecifics": ["target-type"],
   "misses": "`any` reached through an outside dependency's types.",
-  "settingsTracedTo": "`as const` allowed: Declared, not asserted."
+  "settingsTracedTo": "`as const` allowed: Declared, not asserted.",
+  "fixes": {
+    "a-cast-through-unknown": "A cast through unknown turns any value into any type. Check the value's shape at runtime, at the boundary, instead."
+  }
 }

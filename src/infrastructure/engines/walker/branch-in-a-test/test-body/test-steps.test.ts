@@ -11,7 +11,6 @@ const ASSERTION_STRAIGHT_AFTER_A_STEP: TestBodyForm = {
   introducedIn: "1",
   describes: "an-assertion-shape",
   remedy: {
-    fix: "The assertion runs straight on from the act, so the reader cannot see where acting stops. Put a blank line before the first assertion.",
     form: "an-assertion-straight-after-a-step",
   },
 };
@@ -20,7 +19,6 @@ const ARRANGE_AND_ACT_IN_ONE_PARAGRAPH: TestBodyForm = {
   introducedIn: "1",
   describes: "an-assertion-shape",
   remedy: {
-    fix: "Arrange and act read as one step. Put a blank line between the input the test writes out and the act that uses it.",
     form: "arrange-and-act-in-one-paragraph",
   },
 };
@@ -29,7 +27,6 @@ const STEP_AFTER_THE_FIRST_ASSERTION: TestBodyForm = {
   introducedIn: "1",
   describes: "an-assertion-shape",
   remedy: {
-    fix: "A step after an assertion makes the test prove things in turn. Bind every result before the first assertion, or give the later act its own test.",
     form: "a-step-after-the-first-assertion",
   },
 };

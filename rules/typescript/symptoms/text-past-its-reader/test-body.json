@@ -1,4 +1,7 @@
 {
   "misses": "production sites.",
-  "settingsTracedTo": "the edition: backwards compatibility for adopters since the npm release."
+  "settingsTracedTo": "the edition: backwards compatibility for adopters since the npm release.",
+  "fixes": {
+    "serialising-or-parsing-json": "Serializing or parsing inside the test can obscure the returned structure. Assert the object the caller needs and leave its wire format to the boundary adapter."
+  }
 }

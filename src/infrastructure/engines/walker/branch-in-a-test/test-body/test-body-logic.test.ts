@@ -79,17 +79,14 @@ const REPOSITORY = {
 } satisfies Omit<WalkerRepository, "files">;
 
 const BRANCHING_REMEDY: Remedy = {
-  fix: "The test branches because the unit can return more than one shape. Give each outcome its own test or make the return type express the one outcome callers can rely on.",
   form: "branching-with-if",
 };
 
 const TRY_BLOCK_REMEDY: Remedy = {
-  fix: "Catching inside the test can let it pass when no error occurs. Assert the failure the unit returns. Where an adapter's caller relies on a throw, assert the throw.",
   form: "a-try-block",
 };
 
 const COMPUTING_METHOD_REMEDY: Remedy = {
-  fix: "Computing the expectation can repeat the mistake in the implementation. Write the expected value out.",
   form: "a-method-that-computes-a-value",
 };
 
@@ -201,7 +198,6 @@ describe("CD-27 existing whole-test-file logic observations", () => {
       source: "x?y:z;\n",
       snippet: "x?y:z; ",
       remedy: {
-        fix: "The test chooses between values at runtime. State the expected value for each case so the assertion cannot adapt to the result.",
         form: "a-ternary",
       },
     },
@@ -216,7 +212,6 @@ describe("CD-27 existing whole-test-file logic observations", () => {
       source: "r.push(1);\r\n",
       snippet: "r.push(1); ",
       remedy: {
-        fix: "Mutating the expected collection obscures its final state. State the finished collection so the reader can see what should be returned.",
         form: "a-method-that-mutates",
       },
     },
@@ -372,7 +367,6 @@ describe("CD-27 existing whole-test-file logic observations", () => {
         anchor: { line: 1, column: 0 },
         snippet: "let a,b; ",
         remedy: {
-          fix: "A reassigned local makes the test depend on hidden state. Keep the expected values fixed and assert the interaction you need to observe.",
           form: "a-let",
         },
       },
@@ -420,7 +414,6 @@ describe("CD-27 existing whole-test-file logic observations", () => {
             anchor: { line: 2, column: 2 },
             snippet: "let lines = [2];   const sum = total(lines);    expect(sum).toBe(2); }); ",
             remedy: {
-              fix: "A reassigned local makes the test depend on hidden state. Keep the expected values fixed and assert the interaction you need to observe.",
               form: "a-let",
             },
           },
@@ -430,7 +423,6 @@ describe("CD-27 existing whole-test-file logic observations", () => {
             anchor: { line: 2, column: 2 },
             snippet: "let lines = [2];   const sum = total(lines);    expect(sum).toBe(2); }); ",
             remedy: {
-              fix: "Arrange and act read as one step. Put a blank line between the input the test writes out and the act that uses it.",
               form: "arrange-and-act-in-one-paragraph",
             },
           },
@@ -483,7 +475,6 @@ describe("CD-27 existing whole-test-file logic observations", () => {
             anchor: { line: 2, column: 39 },
             snippet: 'createPath("a"));    expect(joined).toBe("aa"); }); ',
             remedy: {
-              fix: "The test builds a value it already built, so a reader cannot tell whether the two are meant to be one value. Build it once, bind it to a name and pass that name.",
               form: "a-call-repeated-with-the-same-arguments",
             },
           },
@@ -535,7 +526,6 @@ describe("CD-27 existing whole-test-file logic observations", () => {
             anchor: { line: 1, column: 0 },
             snippet: "expect(order).toMatchObject({ total: 5 }); ",
             remedy: {
-              fix: "A partial match passes when the unit gives back more than it should. Assert the whole value with toEqual, binding what only the run knows. For a negated match, assert the whole expected value when it is known, or the forbidden property directly.",
               form: "a-partial-object-match",
             },
           },
@@ -587,7 +577,6 @@ describe("CD-27 existing whole-test-file logic observations", () => {
             anchor: { line: 1, column: 6 },
             snippet: 'LINES = [2, 3]; it("totals", () => {   const sum = total(LINES); }); ',
             remedy: {
-              fix: "Only one test reads this module constant, so that test's input sits away from it. Write the value in the test that reads it, and keep module constants for values several tests share.",
               form: "a-module-constant-one-test-reads",
             },
           },
@@ -707,7 +696,6 @@ describe("CD-27 existing whole-test-file logic observations", () => {
         anchor: { line: 1, column: 10 },
         snippet: "s.filter(f)); ",
         remedy: {
-          fix: "Selecting an element can discard data the caller should see. Assert the whole returned collection.",
           form: "a-method-that-picks-or-tests-an-element",
         },
       },
@@ -905,7 +893,6 @@ const SECOND_EDITION_EXPRESSIONS = [
     name: "nullish coalescing",
     source: "a ?? b;",
     remedy: {
-      fix: "Short-circuiting lets the test skip a case when the unit returns an optional or falsy value. Make required output explicit in the unit's type or test each outcome separately.",
       form: "a-short-circuit",
     },
   },
@@ -913,7 +900,6 @@ const SECOND_EDITION_EXPRESSIONS = [
     name: "logical or",
     source: "a || b;",
     remedy: {
-      fix: "Short-circuiting lets the test skip a case when the unit returns an optional or falsy value. Make required output explicit in the unit's type or test each outcome separately.",
       form: "a-short-circuit",
     },
   },
@@ -921,7 +907,6 @@ const SECOND_EDITION_EXPRESSIONS = [
     name: "logical and",
     source: "a && b;",
     remedy: {
-      fix: "Short-circuiting lets the test skip a case when the unit returns an optional or falsy value. Make required output explicit in the unit's type or test each outcome separately.",
       form: "a-short-circuit",
     },
   },
@@ -929,7 +914,6 @@ const SECOND_EDITION_EXPRESSIONS = [
     name: "nullish assignment",
     source: "a ??= b;",
     remedy: {
-      fix: "Short-circuiting lets the test skip a case when the unit returns an optional or falsy value. Make required output explicit in the unit's type or test each outcome separately.",
       form: "a-short-circuit",
     },
   },
@@ -937,7 +921,6 @@ const SECOND_EDITION_EXPRESSIONS = [
     name: "logical or assignment",
     source: "a ||= b;",
     remedy: {
-      fix: "Short-circuiting lets the test skip a case when the unit returns an optional or falsy value. Make required output explicit in the unit's type or test each outcome separately.",
       form: "a-short-circuit",
     },
   },
@@ -945,7 +928,6 @@ const SECOND_EDITION_EXPRESSIONS = [
     name: "logical and assignment",
     source: "a &&= b;",
     remedy: {
-      fix: "Short-circuiting lets the test skip a case when the unit returns an optional or falsy value. Make required output explicit in the unit's type or test each outcome separately.",
       form: "a-short-circuit",
     },
   },
@@ -953,7 +935,6 @@ const SECOND_EDITION_EXPRESSIONS = [
     name: "optional property access",
     source: "a?.b;",
     remedy: {
-      fix: "The returned object can omit a property the caller needs. Make that property required in the unit's return type or test its absence as a separate outcome.",
       form: "an-optional-chain-on-a-property",
     },
   },
@@ -961,7 +942,6 @@ const SECOND_EDITION_EXPRESSIONS = [
     name: "optional element access",
     source: "a?.[0];",
     remedy: {
-      fix: "The returned object can omit a property the caller needs. Make that property required in the unit's return type or test its absence as a separate outcome.",
       form: "an-optional-chain-on-a-property",
     },
   },
@@ -969,7 +949,6 @@ const SECOND_EDITION_EXPRESSIONS = [
     name: "optional call",
     source: "f?.(1);",
     remedy: {
-      fix: "The unit's output makes the function optional, so callers cannot count on being able to call it. Make the function required in the return type or test the absent case separately.",
       form: "an-optional-call",
     },
   },
@@ -977,7 +956,6 @@ const SECOND_EDITION_EXPRESSIONS = [
     name: "JSON.stringify",
     source: "JSON.stringify(value);",
     remedy: {
-      fix: "Serializing or parsing inside the test can obscure the returned structure. Assert the object the caller needs and leave its wire format to the boundary adapter.",
       form: "serialising-or-parsing-json",
     },
   },
@@ -985,7 +963,6 @@ const SECOND_EDITION_EXPRESSIONS = [
     name: "JSON.parse",
     source: "JSON.parse(text);",
     remedy: {
-      fix: "Serializing or parsing inside the test can obscure the returned structure. Assert the object the caller needs and leave its wire format to the boundary adapter.",
       form: "serialising-or-parsing-json",
     },
   },
@@ -993,7 +970,6 @@ const SECOND_EDITION_EXPRESSIONS = [
     name: "Object.assign",
     source: "Object.assign(target, source);",
     remedy: {
-      fix: "Building the expected object by mutation obscures its final shape. Write the whole expected object out, every field the unit returns included.",
       form: "merging-objects",
     },
   },
@@ -1001,7 +977,6 @@ const SECOND_EDITION_EXPRESSIONS = [
     name: "Object.fromEntries",
     source: "Object.fromEntries(pairs);",
     remedy: {
-      fix: "Building the expected object from entries hides the shape the assertion promises. Write the whole object out.",
       form: "building-an-object-from-entries",
     },
   },
@@ -1009,7 +984,6 @@ const SECOND_EDITION_EXPRESSIONS = [
     name: "Array.from",
     source: "Array.from(items);",
     remedy: {
-      fix: "Generating the expected array hides the sequence being asserted. Write the array out.",
       form: "building-an-array-from-a-length",
     },
   },
@@ -1017,7 +991,6 @@ const SECOND_EDITION_EXPRESSIONS = [
     name: "a Math method",
     source: "Math.max(a, b);",
     remedy: {
-      fix: "Calculating the expected number can reproduce the implementation's error. State the expected number directly.",
       form: "a-math-call",
     },
   },
@@ -1155,7 +1128,6 @@ describe("CD-27 second-edition logic observations", () => {
         anchor: { line: 1, column: 0 },
         snippet: "switch (x) {}",
         remedy: {
-          fix: "The test branches on a value and can omit assertions for unexpected cases. State the expected outcome for each case separately.",
           form: "a-switch",
         },
       },
@@ -1297,7 +1269,6 @@ describe("CD-27 second-edition logic observations", () => {
         anchor: { line: 1, column: 0 },
         snippet: "a ?? b;",
         remedy: {
-          fix: "Short-circuiting lets the test skip a case when the unit returns an optional or falsy value. Make required output explicit in the unit's type or test each outcome separately.",
           form: "a-short-circuit",
         },
       },
@@ -1818,7 +1789,6 @@ describe("an expected value built from a template", () => {
             anchor: { line, column },
             snippet,
             remedy: {
-              fix: "Building the expected text from a template can repeat the mistake in the implementation. Write the expected text out.",
               form: "building-an-expected-value-from-a-template",
             },
           },

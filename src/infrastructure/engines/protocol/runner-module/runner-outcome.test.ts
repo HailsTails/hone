@@ -58,11 +58,11 @@ describe("loadRunnerModule", () => {
     } as const;
     const runnerModuleOf = vi
       .fn<RunnerModuleOf>()
-      .mockResolvedValue({ outcome: "ok", value: { fix: "f", form: "form", other: "dropped" } });
+      .mockResolvedValue({ outcome: "ok", value: { form: "form", other: "dropped" } });
 
     const loaded = await loadRunnerModule({ runnerModuleOf, location, schema: remedySchema });
 
-    expect(loaded).toStrictEqual({ outcome: "ok", value: { fix: "f", form: "form" } });
+    expect(loaded).toStrictEqual({ outcome: "ok", value: { form: "form" } });
     expect(runnerModuleOf).toHaveBeenCalledExactlyOnceWith(location);
   });
 
@@ -138,7 +138,7 @@ describe("loadRunnerModule", () => {
     assert(installRoot.outcome === "ok");
     const runnerModuleOf = vi
       .fn<RunnerModuleOf>()
-      .mockResolvedValue({ outcome: "ok", value: { fix: 3, form: "form" } });
+      .mockResolvedValue({ outcome: "ok", value: { form: 3 } });
 
     const loaded = await loadRunnerModule({
       runnerModuleOf,
@@ -157,7 +157,7 @@ describe("loadRunnerModule", () => {
       error: {
         kind: "runner-invalid",
         mechanism: "oxlint",
-        detail: "✖ Invalid input: expected string, received number\n  → at fix",
+        detail: "✖ Invalid input: expected string, received number\n  → at form",
       },
     });
   });

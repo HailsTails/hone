@@ -1,5 +1,10 @@
 {
   "flagsBeyondTheSymptom": "an act and a later step that works on its result with no arrange before them, such as `const manifest = read(file);` followed by `const section = manifest.get(\"dependencies\");`.",
   "misses": "a missing blank line between arrange and act when arrange holds a blank line of its own; a test body that never calls `expect`; and a hook body.",
-  "settingsTracedTo": "none."
+  "settingsTracedTo": "none.",
+  "fixes": {
+    "an-assertion-straight-after-a-step": "The assertion runs straight on from the act, so the reader cannot see where acting stops. Put a blank line before the first assertion.",
+    "arrange-and-act-in-one-paragraph": "Arrange and act read as one step. Put a blank line between the input the test writes out and the act that uses it.",
+    "a-step-after-the-first-assertion": "A step after an assertion makes the test prove things in turn. Bind every result before the first assertion, or give the later act its own test."
+  }
 }
