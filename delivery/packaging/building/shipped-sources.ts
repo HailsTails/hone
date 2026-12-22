@@ -2,7 +2,12 @@ import type { FileTextPort } from "../../../src/application/ports/file-system/fi
 import type { PathPort } from "../../../src/application/ports/host/path-port.ts";
 import type { ScratchFilesPort } from "../../install-proof/install-proof-ports.ts";
 import { CHANGELOG_FILE } from "../../release/changelog.ts";
-import { type Built, createBuildFailure, createBuiltList, readBuildText } from "./build-result.ts";
+import {
+  type Built,
+  createBuiltList,
+  createFileStepFailure,
+  readBuildText,
+} from "./build-result.ts";
 import { type PackagePlan, type PieceText, packagePlanOf, piecePathsIn } from "./package-plan.ts";
 
 export type ShippedSourcesPorts = {
@@ -42,7 +47,11 @@ const listSourceFiles = (request: {
     path: request.context.path.join({ segments: [request.context.packageRoot, request.folder] }),
   });
   if (listed.outcome === "failed") {
-    return createBuildFailure({ label: `list ${request.folder}`, detail: listed.error.detail });
+    return createFileStepFailure({
+      step: "list",
+      path: request.folder,
+      detail: listed.error.detail,
+    });
   }
   return {
     outcome: "ok",
@@ -99,7 +108,5 @@ export const readPackagePlan = (request: {
     return pieces;
   }
   const plan = packagePlanOf({ sourcePaths: sourcePaths.value, pieces: pieces.value });
-  return plan.outcome === "failed"
-    ? createBuildFailure({ label: `plan ${plan.error.path}`, detail: plan.error.detail })
-    : plan;
+  return plan.outcome === "failed" ? { outcome: "failed", error: plan.error } : plan;
 };
