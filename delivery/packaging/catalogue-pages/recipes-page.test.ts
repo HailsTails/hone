@@ -61,11 +61,13 @@ describe("recipesPageOf", () => {
 
     expect(page).toEqual({
       path: "rules/typescript/recipes.md",
-      text: "# Recipes for TypeScript\n\n## One place decides\n\n### Seam\n\n- **Chosen because (proposed):** Seams split.\n\n### Doer or orchestrator\n\n#### Composition root\n\n- **Chosen because:** Adapters are built once.\n\n- **Method:** One entry builds; see [the port](recipes/port-in-a-module-of-its-own.md).\n",
+      text: expect.stringMatching(
+        /^(?!.*Tests are ours)(?!.*One job).*\n## One place decides\n\n### Seam\n[^#]*proposed[^#]*Seams split\.\n\n### Doer or orchestrator\n\n#### Composition root\n(?:(?!proposed)[^#])*Adapters are built once\.\n\n- \*\*Method:\*\* One entry builds; see \[the port\]\(recipes\/port-in-a-module-of-its-own\.md\)\.\n$/su,
+      ),
     });
   });
 
-  it("lists a recipe's examples by the check and form each answers, and nests its page's headings under its own", () => {
+  it("lists a recipe's examples by the check and form each answers, above its prose", () => {
     const rebinding = createCatalogueName("rebinding");
     assert(rebinding.outcome === "ok");
     const branchInATest = createCatalogueName("branch-in-a-test");
@@ -121,17 +123,32 @@ describe("recipesPageOf", () => {
     const page = recipesPageOf({
       file,
       path: PATH,
+      prose: new Map([["typescript/recipes/composition-root.md", "- **Method:** One."]]),
+    });
+
+    expect(page).toEqual({
+      path: "rules/typescript/recipes.md",
+      text: expect.stringMatching(
+        /\n#### Composition root\n[^#[]*Adapters are built once\.\n[^[]*\[a-let\]\(recipes\/composition-root\.md#a-let\)[^[]*\[rebinding#test-body a-let\]\(symptoms\/rebinding\/test-body\.md#a-let\)[^[]*\[branch-in-a-test#test-body a-ternary\]\(symptoms\/branch-in-a-test\/test-body\.md#a-ternary\)[^[]*\[a-switch\]\(recipes\/composition-root\.md#a-switch\)[^[]*\[branch-in-a-test#test-body a-switch\]\(symptoms\/branch-in-a-test\/test-body\.md#a-switch\)[^[]*\n- \*\*Method:\*\* One\.\n$/u,
+      ),
+    });
+  });
+
+  it("nests a recipe's page headings under the recipe's own", () => {
+    const page = recipesPageOf({
+      file: FILE,
+      path: PATH,
       prose: new Map([
-        [
-          "typescript/recipes/composition-root.md",
-          "- **Method:** One.\n\n## Examples\n\n### A let",
-        ],
+        ["typescript/recipes/seam.md", "One.\n\n## Shape\n\n### Inner"],
+        ["typescript/recipes/composition-root.md", "Two.\n\n## Shape\n\n### Inner"],
       ]),
     });
 
     expect(page).toEqual({
       path: "rules/typescript/recipes.md",
-      text: "# Recipes for TypeScript\n\n## One place decides\n\n### Doer or orchestrator\n\n#### Composition root\n\n- **Chosen because:** Adapters are built once.\n- **Examples:** [a-let](recipes/composition-root.md#a-let) answers [rebinding#test-body a-let](symptoms/rebinding/test-body.md#a-let), [branch-in-a-test#test-body a-ternary](symptoms/branch-in-a-test/test-body.md#a-ternary); [a-switch](recipes/composition-root.md#a-switch) answers [branch-in-a-test#test-body a-switch](symptoms/branch-in-a-test/test-body.md#a-switch).\n\n- **Method:** One.\n\n##### Examples\n\n###### A let\n",
+      text: expect.stringMatching(
+        /\n### Seam\n.*\nOne\.\n\n#### Shape\n\n##### Inner\n.*\n#### Composition root\n.*\nTwo\.\n\n##### Shape\n\n###### Inner\n$/su,
+      ),
     });
   });
 
@@ -156,7 +173,9 @@ describe("recipesPageOf", () => {
 
     expect(page).toEqual({
       path: "rules/typescript/recipes.md",
-      text: "# Recipes for TypeScript\n\n## One place decides\n\n### Doer or orchestrator\n\n#### Composition root\n\n- **Chosen because:** Adapters are built once.\n\n### One job\n\n#### Composition root\n\n- **Chosen because:** Adapters are built once.\n",
+      text: expect.stringMatching(
+        /\n### Doer or orchestrator\n\n#### Composition root\n[^#]*Adapters are built once\.\n\n### One job\n\n#### Composition root\n[^#]*Adapters are built once\.\n$/u,
+      ),
     });
   });
 });

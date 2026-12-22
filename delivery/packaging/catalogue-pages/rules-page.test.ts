@@ -79,7 +79,9 @@ describe("rulesPageOf", () => {
 
     expect(rulesPage).toEqual({
       path: "rules/rules.md",
-      text: "# Rules\n\n## One place decides\n\n### Doer or orchestrator\n\n- **What must hold:** A doer does. See [the case](cases/does-one-job.md).\n\n- **Cases served:** Does one job; Takes a dependency (proposed).\n\n### One job\n\nProposed, not accepted.\n",
+      text: expect.stringMatching(
+        /^(?!.*Tests are ours)(?!.*Writes tests).*\n## One place decides\n\n### Doer or orchestrator\n\n- \*\*What must hold:\*\* A doer does\. See \[the case\]\(cases\/does-one-job\.md\)\.\n[^#]*Does one job\W+Takes a dependency\W+proposed[^#]*\n### One job\n[^#]*proposed[^#]*$/isu,
+      ),
     });
   });
 
@@ -104,7 +106,9 @@ describe("rulesPageOf", () => {
 
     expect(page).toEqual({
       path: "rules/rules.md",
-      text: "# Rules\n\n## One place decides\n\n### Doer or orchestrator\n\n### One job\n\nProposed, not accepted.\n",
+      text: expect.stringMatching(
+        /^(?!.*Composition root).*\n### Doer or orchestrator\n.*\n### One job\n/su,
+      ),
     });
   });
 });

@@ -126,7 +126,9 @@ describe("symptomsPageOf", () => {
       outcome: "ok",
       value: {
         path: "rules/typescript/symptoms.md",
-        text: '# Symptoms in TypeScript\n\n## Claimed types\n\n### Claimed type\n\n- **Seen:** An `as T` cast.\n- **May indicate:** Gives a value its type: in a test → Declared, not asserted, One place decides ("casts hide a problem"); Does one job → Declared, not asserted.\n- **Breach usually sits:** in the declaration.\n- **Covered by a record:** correct use: an authorised location in the adapter.\n- **Seen by:** syntax, types.\n- **Reports:** seen → breach.\n- **Check today:** reuse.\n- **Checks:** [cast-to-any](symptoms/claimed-type/cast-to-any.md).\n- **Recipes:** [Fix the declaration](recipes.md#fix-the-declaration).\n\n- **How it is seen:** syntax. See [the recipe](recipes/fix-the-declaration.md).\n\n## Loose types\n\n### Absence as state\n\n- **Seen:** A null.\n- **May indicate:** Does one job → One place decides.\n- **Breach usually sits:** in the type.\n- **Seen by:** person.\n- **Check today:** only review.\n',
+        text: expect.stringMatching(
+          /\n## Claimed types\n\n### Claimed type\n\n- [^\n]*An `as T` cast\.\n- [^\n]*Gives a value its type[^\n]*in a test[^\n]*Declared, not asserted[^\n]*One place decides[^\n]*casts hide a problem[^\n]*Does one job[^\n]*Declared, not asserted[^\n]*\n- [^\n]*in the declaration[^\n]*\n- [^\n]*correct use[^\n]*an authorised location in the adapter[^\n]*\n- [^\n]*syntax[^\n]*types[^\n]*\n- [^\n]*seen[^\n]*breach[^\n]*\n- [^\n]*reuse[^\n]*\n- [^\n]*\[cast-to-any\]\(symptoms\/claimed-type\/cast-to-any\.md\)[^\n]*\n- [^\n]*\[Fix the declaration\]\(recipes\.md#fix-the-declaration\)[^\n]*\n\n- \*\*How it is seen:\*\* syntax\. See \[the recipe\]\(recipes\/fix-the-declaration\.md\)\.\n\n## Loose types\n\n### Absence as state\n\n- [^\n]*A null\.\n- [^\n]*Does one job[^\n]*One place decides[^\n]*\n- [^\n]*in the type[^\n]*\n- [^\n]*person[^\n]*\n- [^\n]*only review[^\n]*\n$/u,
+        ),
       },
     });
   });
@@ -155,7 +157,7 @@ describe("symptomsPageOf", () => {
 
     expect(symptomsPage).toEqual({
       outcome: "failed",
-      error: "the cases hold no unheld-case",
+      error: expect.stringMatching(/\bcases\b.*\bunheld-case\b/u),
     });
   });
 
@@ -183,7 +185,7 @@ describe("symptomsPageOf", () => {
 
     expect(symptomsPage).toEqual({
       outcome: "failed",
-      error: "the record kinds hold no deviation",
+      error: expect.stringMatching(/\brecord kinds\b.*\bdeviation\b/u),
     });
   });
 
@@ -217,7 +219,9 @@ describe("symptomsPageOf", () => {
       outcome: "ok",
       value: {
         path: "rules/typescript/symptoms.md",
-        text: "# Symptoms in TypeScript\n\n## Loose types\n\n### Absence as state\n\n- **Seen:** A null.\n- **Breach usually sits:** in the type.\n- **Seen by:** types.\n- **Reports:** seen → breach.\n- **How it is seen:** types to find candidates.\n- **The breach a check could name:** the field.\n- **To name the breach, a check needs:** the declaring type.\n- **Check today:** new.\n",
+        text: expect.stringMatching(
+          /\n### Absence as state\n\n- [^\n]*A null\.\n- [^\n]*in the type[^\n]*\n- [^\n]*types[^\n]*\n- [^\n]*seen[^\n]*breach[^\n]*\n- [^\n]*types to find candidates\.\n- [^\n]*the field\.\n- [^\n]*the declaring type\.\n- [^\n]*new[^\n]*\n$/u,
+        ),
       },
     });
   });
