@@ -31,11 +31,11 @@ hone --version
 });
 
 describe("runHelpText", () => {
-  it("prints the tool's help with each command's summary", () => {
+  it("prints the tool's help with a summary of each command, naming the files and options it works on", () => {
     const help = runHelpText({ topic: "tool" });
 
     expect(help).toMatch(
-      /^usage: hone <command> \[options\]\n\n\S.*\n\ncommands:\n {2}check {8}\S.*\n {2}project {6}\S.*\n {2}record-debt {2}\S.*\n {2}prune-debt {3}\S.*\n {2}authorise {4}\S.*\n {2}explain {6}\S.*\n {2}upgrade {6}\S.*\n\noptions:\n {2}--help, -h {2}\S.*\n {2}--version {3}.*@hailstails\/hone\b.*\n\n.*\bhone <command> --help\b.*\n$/u,
+      /^usage: hone <command> \[options\]\n\n\S.*\n\ncommands:\n {2}check {8}\S.*\bhone\.config\.json\b.*\n {2}project {6}\S.*\bhone\.<engine>\.mjs\b.*\n {2}record-debt {2}\S.*\bhone-records\b.*\n {2}prune-debt {3}\S.*\bhone-records\b.*\n {2}authorise {4}\S.*\bhone-records\b.* --repoint\b.*\n {2}explain {6}\S.*\bhone\.config\.json\b.*\n {2}upgrade {6}\S.*\n\noptions:\n {2}--help, -h {2}\S.*\n {2}--version {3}.*@hailstails\/hone\b.*\n\n.*\bhone <command> --help\b.*\n$/u,
     );
   });
 
@@ -53,24 +53,13 @@ describe("runHelpText", () => {
     expect(summaries.size).toBe(7);
   });
 
-  it.each([
-    { topic: "tool", summary: RUN_COMMANDS.check.summary },
-    { topic: "tool", summary: RUN_COMMANDS.project.summary },
-    { topic: "tool", summary: RUN_COMMANDS["record-debt"].summary },
-    { topic: "tool", summary: RUN_COMMANDS["prune-debt"].summary },
-    { topic: "tool", summary: RUN_COMMANDS.authorise.summary },
-    { topic: "tool", summary: RUN_COMMANDS.explain.summary },
-    { topic: "tool", summary: RUN_COMMANDS.upgrade.summary },
-    { topic: "project", summary: RUN_COMMANDS.project.summary },
-    { topic: "upgrade", summary: RUN_COMMANDS.upgrade.summary },
-  ] as const)(
-    "prints in $topic's help the summary its command holds: $summary",
-    ({ topic, summary }) => {
-      const help = runHelpText({ topic });
+  it("gives the project command its usage, the files it writes, its one option and its two exit codes", () => {
+    const help = runHelpText({ topic: "project" });
 
-      expect(help).toContain(summary);
-    },
-  );
+    expect(help).toMatch(
+      /^usage: hone project \[--repo <dir>\]\n\n.*\bhone\.<engine>\.mjs\b.*\n\noptions:\n  --repo <dir>\n {6}\S.*\n  --help, -h\n {6}\S.*\n\nexit codes:\n {2}0 {2}\S.*\n {2}2 {2}\S.*\n$/u,
+    );
+  });
 
   it("gives the check command its usage, its options and its three exit codes", () => {
     const help = runHelpText({ topic: "check" });

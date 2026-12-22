@@ -1,6 +1,7 @@
 import { assert, describe, expect, it } from "vitest";
 
 import type { AttributedCheckException, CheckFinding } from "../../domain/finding/governance.ts";
+import { CHECK_ADDRESS_FORM } from "../../domain/language-layer/check-address-text.ts";
 import { createCheckEngines, createRuleContent } from "../../domain/language-layer/rule-content.ts";
 import {
   type AuthorisedLocationKind,
@@ -38,7 +39,6 @@ import {
   renderRunReportText,
   renderRunSectionsText,
 } from "./run-report-text.ts";
-import { mapWholeSymptomHeldToAdvice } from "./whole-symptom-advice.ts";
 
 const CAUSAL_WHY_CHAIN: WhyChain = {
   whys: [
@@ -1277,7 +1277,7 @@ it("fails the run on one line when no-new-findings cannot use the base", () => {
 });
 
 it.each(["on-a-touched-file", "added-or-changed"] as const)(
-  "prints the whole-symptom advice for debt %s",
+  "names the file, the symptom, the prune command and the form of a check address for whole-symptom debt %s",
   (held) => {
     const cart = createRepoPath("src/cart.ts");
     assert(cart.outcome === "ok");
@@ -1303,12 +1303,12 @@ it.each(["on-a-touched-file", "added-or-changed"] as const)(
       report,
       output: "actionable",
     });
-    const advice = mapWholeSymptomHeldToAdvice({ held, pruneCommand: PRUNE_COMMAND });
 
     expect(text).toMatch(
       /^debt comparison \(1\)\nsrc\/cart\.ts loop-keyword: .+\nverdict: fail\n$/u,
     );
-    expect(text).toContain(advice);
+    expect(text).toContain(PRUNE_COMMAND);
+    expect(text).toContain(CHECK_ADDRESS_FORM);
   },
 );
 
