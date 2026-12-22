@@ -38,8 +38,7 @@ export const mapPeersToRepairs = (request: {
   if (typescript7 !== undefined) return [{ repair: "run-typescript-6-beside-7" }];
   const unloadable = request.peers.filter(({ found }) => found.state === "unloadable");
   const missingOrMisversioned = request.peers.filter(({ found }) => found.state !== "unloadable");
-  return [
-    ...mapMissingPeersToRepairs({ peers: missingOrMisversioned }),
-    ...(unloadable.length === 0 ? [] : [{ repair: "reinstall-the-dependencies" } as const]),
-  ];
+  const reinstall: readonly ToolchainRepair[] =
+    unloadable.length === 0 ? [] : [{ repair: "reinstall-the-dependencies" }];
+  return [...mapMissingPeersToRepairs({ peers: missingOrMisversioned }), ...reinstall];
 };

@@ -71,7 +71,7 @@ describe("mapRunnerFailureToFields", () => {
     expect(fields).toStrictEqual(["tool-failed", "ESLint exited 2"]);
   });
 
-  it("names each unavailable peer with what was found and its range, then each repair", () => {
+  it("names each unavailable peer with what was found and its range, then two repairs that differ", () => {
     const failure: RunnerFailure = {
       kind: "toolchain-unavailable",
       peers: [
@@ -101,8 +101,29 @@ describe("mapRunnerFailureToFields", () => {
     expect(fields).toStrictEqual([
       "toolchain-unavailable",
       expect.stringMatching(
-        /^eslint .+\^9\.39\.5; @typescript-eslint\/eslint-plugin .*7\.18\.0.*\^8\.58\.0; @typescript-eslint\/parser .*Unexpected token.*\^8\.59\.0: [^;]+; [^;]+$/u,
+        /^eslint .+\^9\.39\.5; @typescript-eslint\/eslint-plugin .*7\.18\.0.*\^8\.58\.0; @typescript-eslint\/parser .*Unexpected token.*\^8\.59\.0: (?<first>[^;]+); (?!\k<first>$)[^;]+$/u,
       ),
+    ]);
+  });
+
+  it("prints the repair it picked, so TypeScript 7 is given the page on running TypeScript 6 beside it", () => {
+    const failure: RunnerFailure = {
+      kind: "toolchain-unavailable",
+      peers: [
+        {
+          packageName: "typescript",
+          peer: "required",
+          supported: ">=4.8.4 <7.0.0",
+          found: { state: "installed", version: "7.0.2" },
+        },
+      ],
+    };
+
+    const fields = mapRunnerFailureToFields({ failure });
+
+    expect(fields).toStrictEqual([
+      "toolchain-unavailable",
+      expect.stringContaining(DOC_PAGES.typeScriptSeven),
     ]);
   });
 

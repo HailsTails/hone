@@ -18,7 +18,11 @@ describe("mapToolchainRepairToText", () => {
     expect(text).toMatch(/\btypescript\b/u);
   });
 
-  it("words adding one version, adding one of each and reinstalling apart from each other", () => {
+  it("words every repair apart from each other", () => {
+    const beside7 = mapToolchainRepairToText({ repair: { repair: "run-typescript-6-beside-7" } });
+    const complete = mapToolchainRepairToText({
+      repair: { repair: "complete-the-install", packageName: "typescript" },
+    });
     const add = mapToolchainRepairToText({ repair: { repair: "add-a-supported-version" } });
     const addEach = mapToolchainRepairToText({
       repair: { repair: "add-a-supported-version-of-each" },
@@ -27,7 +31,9 @@ describe("mapToolchainRepairToText", () => {
       repair: { repair: "reinstall-the-dependencies" },
     });
 
-    expect(addEach).not.toBe(add);
-    expect([add, addEach]).not.toContain(reinstall);
+    const texts = [beside7, complete, add, addEach, reinstall];
+    const distinct = new Set(texts);
+
+    expect([...distinct]).toEqual(texts);
   });
 });
