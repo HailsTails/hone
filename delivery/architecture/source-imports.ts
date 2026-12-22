@@ -1,7 +1,11 @@
-import type { FileTextPort } from "../../src/application/ports/file-system/file-text-port.ts";
+import type {
+  FileReadResult,
+  FileTextPort,
+} from "../../src/application/ports/file-system/file-text-port.ts";
 import { gatheredOutcomes } from "../../src/domain/gathered-outcomes.ts";
 import type { AbsolutePath } from "../../src/domain/repository/absolute-path-types.ts";
 import type { Result } from "../../src/domain/result.ts";
+import type { RunnerFailures } from "../../src/domain/runner/runner-failure-types.ts";
 import {
   defaultTypeScriptPeers,
   loadParsePort,
@@ -15,12 +19,21 @@ import {
   type ModuleImport,
   type ReadModuleImports,
 } from "./module-imports.ts";
-import { listSourceFiles, type SourceTree } from "./source-files.ts";
+import { listSourceFiles, type SourceFilesFailure, type SourceTree } from "./source-files.ts";
 
 export type SourceImports = {
   readonly file: string;
   readonly imports: readonly ModuleImport[];
 };
+
+export type SourceImportsFailure =
+  | SourceFilesFailure
+  | {
+      readonly kind: "file-unread";
+      readonly file: string;
+      readonly failure: Extract<FileReadResult, { readonly outcome: "failed" }>["error"];
+    }
+  | { readonly kind: "parser-unloaded"; readonly failures: RunnerFailures };
 
 type SourceReading = SourceTree & {
   readonly fileText: Pick<FileTextPort, "read">;
@@ -29,13 +42,13 @@ type SourceReading = SourceTree & {
 
 const readFileImports = (
   request: SourceReading & { readonly file: string },
-): Result<readonly SourceImports[], string> => {
+): Result<readonly SourceImports[], SourceImportsFailure> => {
   const { file } = request;
   const text = request.fileText.read({
     path: request.path.join({ segments: [request.repoRoot, file] }),
   });
   return text.outcome === "failed"
-    ? { outcome: "failed", error: `${file}: ${text.error.detail}` }
+    ? { outcome: "failed", error: { kind: "file-unread", file, failure: text.error } }
     : {
         outcome: "ok",
         value: [{ file, imports: request.readModuleImports({ file, text: text.value }) }],
@@ -44,7 +57,7 @@ const readFileImports = (
 
 export const readSourceImports = (
   request: SourceReading,
-): Result<readonly SourceImports[], string> => {
+): Result<readonly SourceImports[], SourceImportsFailure> => {
   const files = listSourceFiles(request);
   return files.outcome === "failed"
     ? files
@@ -57,12 +70,12 @@ export const createRepositoryImportsReader =
   (options: { readonly load: typeof loadParsePort }) =>
   async (request: {
     readonly repoRoot: AbsolutePath;
-  }): Promise<Result<readonly SourceImports[], string>> => {
+  }): Promise<Result<readonly SourceImports[], SourceImportsFailure>> => {
     const parse = await options.load({
       peers: defaultTypeScriptPeers({ installRoot: request.repoRoot, installForm: "source" }),
     });
     return parse.outcome === "failed"
-      ? { outcome: "failed", error: parse.error.map(({ kind }) => kind).join("\n") }
+      ? { outcome: "failed", error: { kind: "parser-unloaded", failures: parse.error } }
       : readSourceImports({
           repoRoot: request.repoRoot,
           directory: createDefaultDirectoryPort({}),
