@@ -33,11 +33,6 @@
     },
     {
       "answers": "value-outside-its-test#test-body",
-      "file": "delivery/install-proof/install-proof-plan.test.ts",
-      "findings": 2
-    },
-    {
-      "answers": "value-outside-its-test#test-body",
       "file": "delivery/packaging/catalogue-pages/principles-page.test.ts",
       "findings": 2
     },
