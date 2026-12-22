@@ -120,30 +120,28 @@ const mapClauseNameRefusalToLine = (request: { readonly refusal: ClauseNameRefus
   }
 };
 
-export const mapVersionOneRefusalToHeading = (request: {
-  readonly kind: "version-one-settings-refused" | "version-one-names-refused";
-}): string => {
-  switch (request.kind) {
+type OracleRunRefusal = Extract<
+  OracleFailure,
+  {
+    readonly kind:
+      | "version-one-settings-refused"
+      | "version-one-names-refused"
+      | "version-one-unloaded"
+      | "tool-catalogue-missing"
+      | "version-one-bindings-unread"
+      | "check-without-version-one-clause"
+      | "check-without-projected-rule";
+  }
+>;
+
+export const mapOracleRunRefusalToHeading = (failure: OracleRunRefusal): string => {
+  switch (failure.kind) {
     case "version-one-settings-refused":
       return `version 1's own run could not be made, because its selection cannot be moved onto this version's checks. ${FIX_EACH_LINE_BELOW}`;
     case "version-one-names-refused":
       return `version 1's own run could not be made, because its clauses do not each map to one check of this version. ${FIX_EACH_LINE_BELOW}`;
-  }
-};
-
-export const mapVersionOneRunRefusalToHeading = (
-  failure: Extract<
-    OracleFailure,
-    {
-      readonly kind:
-        | "tool-catalogue-missing"
-        | "version-one-bindings-unread"
-        | "check-without-version-one-clause"
-        | "check-without-projected-rule";
-    }
-  >,
-): string => {
-  switch (failure.kind) {
+    case "version-one-unloaded":
+      return `version 1's own run could not be made. ${FIX_EACH_LOAD_FAILURE}`;
     case "tool-catalogue-missing":
       return `version 1's own run could not be made, because Hone's own catalogue is not among the upgrade's catalogues. ${FAULT_IN_HONE}`;
     case "version-one-bindings-unread":
@@ -155,18 +153,23 @@ export const mapVersionOneRunRefusalToHeading = (
   }
 };
 
-const mapVersionOneRefusalsToLines = (request: {
-  readonly failure: Extract<
-    OracleFailure,
-    { readonly kind: "version-one-settings-refused" | "version-one-names-refused" }
-  >;
-}): readonly string[] => {
-  const { failure } = request;
+const mapOracleRunRefusalToLines = (failure: OracleRunRefusal): readonly string[] => {
   switch (failure.kind) {
     case "version-one-settings-refused":
       return failure.refusals.map((refusal) => mapMappingRefusalToLine({ refusal }));
     case "version-one-names-refused":
       return failure.refusals.map((refusal) => mapClauseNameRefusalToLine({ refusal }));
+    case "version-one-unloaded":
+      return mapLoadFailureToLines({ failure: failure.failure });
+    case "version-one-bindings-unread":
+      return mapRunLoadFailureToLines({
+        failure: createRunLoadFailure({ source: failure.failure }),
+        upgradeCommand: undefined,
+      });
+    case "tool-catalogue-missing":
+    case "check-without-version-one-clause":
+    case "check-without-projected-rule":
+      return [];
   }
 };
 
@@ -175,26 +178,14 @@ const mapOracleFailureToLines = (request: {
 }): readonly string[] => {
   const { failure } = request;
   switch (failure.kind) {
-    case "tool-catalogue-missing":
-    case "check-without-version-one-clause":
-    case "check-without-projected-rule":
-      return [mapVersionOneRunRefusalToHeading(failure)];
-    case "version-one-bindings-unread":
-      return [
-        mapVersionOneRunRefusalToHeading(failure),
-        ...mapRunLoadFailureToLines({
-          failure: createRunLoadFailure({ source: failure.failure }),
-          upgradeCommand: undefined,
-        }),
-      ];
     case "version-one-settings-refused":
     case "version-one-names-refused":
-      return [mapVersionOneRefusalToHeading(failure), ...mapVersionOneRefusalsToLines({ failure })];
     case "version-one-unloaded":
-      return [
-        `version 1's own run could not be made. ${FIX_EACH_LOAD_FAILURE}`,
-        ...mapLoadFailureToLines({ failure: failure.failure }),
-      ];
+    case "tool-catalogue-missing":
+    case "version-one-bindings-unread":
+    case "check-without-version-one-clause":
+    case "check-without-projected-rule":
+      return [mapOracleRunRefusalToHeading(failure), ...mapOracleRunRefusalToLines(failure)];
     case "finding-not-attributable":
       return [
         `a finding of ${failure.clause} in ${failure.file} names no check of this version. Report it at ${UPGRADE_ISSUES_URL}.`,

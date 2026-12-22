@@ -13,8 +13,7 @@ import { createPathPort } from "../../node/path-port.ts";
 import {
   NOTHING_CHANGED,
   type UpgradeFailureOutcome,
-  mapVersionOneRefusalToHeading,
-  mapVersionOneRunRefusalToHeading,
+  mapOracleRunRefusalToHeading,
   upgradeFailureOutcomeOf,
   VERSION_ONE_PROJECT_MAY_HAVE_CHANGED,
 } from "./upgrade-refusal-text.ts";
@@ -530,17 +529,6 @@ describe("upgradeFailureOutcomeOf", () => {
         /^upgrade refused:\n[^\n]+\nCD-1#claimed-type [^\n]+\nCD-2#claimed-members [^\n]+\n[^\n]+\n$/u,
       ),
     });
-  });
-
-  it("heads a names refusal apart from a settings refusal", () => {
-    const settings = { kind: "version-one-settings-refused" } as const;
-    const names = { kind: "version-one-names-refused" } as const;
-
-    const settingsHeading = mapVersionOneRefusalToHeading(settings);
-    const namesHeading = mapVersionOneRefusalToHeading(names);
-    const headings = new Set([settingsHeading, namesHeading]);
-
-    expect(headings.size).toBe(2);
   });
 
   it("says what to do when a carve-out is held twice", () => {
@@ -2028,6 +2016,18 @@ describe("upgradeFailureOutcomeOf", () => {
 
   it("heads each way version 1's own run cannot be made apart from the others", () => {
     const check = "loop-keyword#loops";
+    const settingsRefused = {
+      kind: "version-one-settings-refused",
+      refusals: [{ kind: "clause-without-check", clause: "CD-15#loops" }],
+    } as const;
+    const namesRefused = {
+      kind: "version-one-names-refused",
+      refusals: [{ kind: "check-on-several-clauses", check, mechanism: "eslint" }],
+    } as const;
+    const unloaded = {
+      kind: "version-one-unloaded",
+      failure: { kind: "unknown-rule-set", name: "acme" },
+    } as const;
     const catalogueMissing = { kind: "tool-catalogue-missing" } as const;
     const bindingsUnread = {
       kind: "version-one-bindings-unread",
@@ -2040,13 +2040,17 @@ describe("upgradeFailureOutcomeOf", () => {
     } as const;
     const ruleMissing = { kind: "check-without-projected-rule", check } as const;
 
-    const catalogueHeading = mapVersionOneRunRefusalToHeading(catalogueMissing);
-    const bindingsHeading = mapVersionOneRunRefusalToHeading(bindingsUnread);
-    const clauseHeading = mapVersionOneRunRefusalToHeading(clauseMissing);
-    const ruleHeading = mapVersionOneRunRefusalToHeading(ruleMissing);
-    const headings = new Set([catalogueHeading, bindingsHeading, clauseHeading, ruleHeading]);
+    const headings = new Set([
+      mapOracleRunRefusalToHeading(settingsRefused),
+      mapOracleRunRefusalToHeading(namesRefused),
+      mapOracleRunRefusalToHeading(unloaded),
+      mapOracleRunRefusalToHeading(catalogueMissing),
+      mapOracleRunRefusalToHeading(bindingsUnread),
+      mapOracleRunRefusalToHeading(clauseMissing),
+      mapOracleRunRefusalToHeading(ruleMissing),
+    ]);
 
-    expect(headings.size).toBe(4);
+    expect(headings.size).toBe(7);
   });
 
   it("words each way a write is refused apart from the others", () => {
