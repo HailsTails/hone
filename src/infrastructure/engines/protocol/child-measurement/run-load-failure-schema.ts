@@ -81,6 +81,11 @@ const versionOneNamesFaultSchema = z.discriminatedUnion("kind", [
 ]);
 
 const malformedDetailSchema = z.discriminatedUnion("kind", [
+  z.strictObject({
+    kind: z.literal("parser-text"),
+    parser: z.literal("json"),
+    text: z.string(),
+  }),
   z.strictObject({ kind: z.literal("unconverted"), text: z.string() }),
   z.strictObject({
     kind: z.literal("version-one-names"),

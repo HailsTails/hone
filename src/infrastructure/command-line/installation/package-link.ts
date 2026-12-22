@@ -4,7 +4,7 @@ import type { FileTextPort } from "../../../application/ports/file-system/file-t
 import type { PathPort } from "../../../application/ports/host/path-port.ts";
 import type { AbsolutePath } from "../../../domain/repository/absolute-path-types.ts";
 import { TOOL_IDENTITY } from "../../../domain/rule-set/tool-identity.ts";
-import { parsedJson } from "../../content-files/parsed-json.ts";
+import { mapTextToJson } from "../../content-files/parsed-json.ts";
 
 export type PackageLink =
   | { readonly kind: "linked"; readonly installRoot: AbsolutePath; readonly linkRoot: string }
@@ -38,7 +38,7 @@ export const manifestReaderOver =
     const read = request.fileText.read({
       path: request.path.join({ segments: [root, PACKAGE_MANIFEST] }),
     });
-    const json = read.outcome === "ok" ? parsedJson({ text: read.value }) : undefined;
+    const json = read.outcome === "ok" ? mapTextToJson({ text: read.value }) : undefined;
     const manifest = json?.outcome === "ok" ? manifestSchema.safeParse(json.value) : undefined;
     return manifest?.success ? manifest.data : undefined;
   };

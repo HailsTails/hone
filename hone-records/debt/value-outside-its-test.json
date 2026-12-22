@@ -333,11 +333,6 @@
     },
     {
       "answers": "value-outside-its-test#test-body",
-      "file": "src/infrastructure/hone-records-folder/writing/records-store.test.ts",
-      "findings": 1
-    },
-    {
-      "answers": "value-outside-its-test#test-body",
       "file": "src/infrastructure/node/file-system/file-text-port.test.ts",
       "findings": 2
     },

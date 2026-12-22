@@ -13,7 +13,7 @@ import type { AbsolutePath } from "../../domain/repository/absolute-path-types.t
 import type { Result } from "../../domain/result.ts";
 import { createRuleSetFacts } from "../../domain/rule-set/rule-set-facts.ts";
 import { SETTINGS_FILE_NAME } from "../../domain/settings/settings-file.ts";
-import { parsedJson } from "../content-files/parsed-json.ts";
+import { mapTextToJson } from "../content-files/parsed-json.ts";
 import { readBoundCatalogue } from "../content-files/symptom-catalogues/bound-catalogue.ts";
 import { mapNamedPieceToCheckPiece, readNamedPiece } from "../engines/named-piece.ts";
 import { runnerModuleSegmentsOf } from "../node/modules/install-layout.ts";
@@ -49,13 +49,9 @@ export const readSettingsFileText = (
   if (text.outcome === "failed") {
     return failed({ kind: "file-unreadable", path, detail: text.error.detail });
   }
-  const document = parsedJson({ text: text.value });
+  const document = mapTextToJson({ text: text.value });
   return document.outcome === "failed"
-    ? failed({
-        kind: "file-malformed",
-        path,
-        detail: { kind: "unconverted", text: document.error },
-      })
+    ? failed({ kind: "file-malformed", path, detail: document.error })
     : { outcome: "ok", value: { path, text: text.value, document: document.value } };
 };
 

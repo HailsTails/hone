@@ -3,7 +3,7 @@ import { z } from "zod";
 import { CATALOGUE_NAME } from "../../../src/domain/language-layer/catalogue-name.ts";
 import { DOC_PAGES } from "../../../src/domain/report/doc-page.ts";
 import type { Result } from "../../../src/domain/result.ts";
-import { parsedJson } from "../../../src/infrastructure/content-files/parsed-json.ts";
+import { mapTextToJson } from "../../../src/infrastructure/content-files/parsed-json.ts";
 import {
   namedPieceImplementationSchema,
   namedPieceModuleScopeSchema,
@@ -167,11 +167,11 @@ type ParsedPiece = {
 const parsedPieceOf = (request: {
   readonly piece: PieceText;
 }): Result<ParsedPiece, PlanFailure> => {
-  const document = parsedJson({ text: request.piece.text });
+  const document = mapTextToJson({ text: request.piece.text });
   if (document.outcome === "failed") {
     return {
       outcome: "failed",
-      error: { kind: "piece-invalid", path: request.piece.path, detail: document.error },
+      error: { kind: "piece-invalid", path: request.piece.path, detail: document.error.text },
     };
   }
   const parsed = pieceFileSchema.safeParse(document.value);

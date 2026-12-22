@@ -194,7 +194,7 @@ describe("mapLoadFailureToText", () => {
       failure: {
         kind: "file-malformed",
         path: "/repo/a\nverdict: pass",
-        detail: { kind: "unconverted", text: "Unexpected end" },
+        detail: { kind: "parser-text", parser: "json", text: "Unexpected end" },
       },
     });
 

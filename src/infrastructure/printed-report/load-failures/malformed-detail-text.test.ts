@@ -6,6 +6,14 @@ import { createClauseAddress } from "../../../domain/rule-set/create-clause-addr
 import { mapMalformedDetailToText } from "./malformed-detail-text.ts";
 
 describe("mapMalformedDetailToText", () => {
+  it("gives a parser's own words as they are", () => {
+    const text = mapMalformedDetailToText({
+      detail: { kind: "parser-text", parser: "json", text: "Unexpected token } in JSON" },
+    });
+
+    expect(text).toBe("Unexpected token } in JSON");
+  });
+
   it("gives words that no typed case carries yet as they are", () => {
     const text = mapMalformedDetailToText({
       detail: { kind: "unconverted", text: "form a names unregistered check b#c" },

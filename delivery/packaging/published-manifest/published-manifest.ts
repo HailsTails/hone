@@ -3,7 +3,7 @@ import { z } from "zod";
 import type { Result } from "../../../src/domain/result.ts";
 import type { ToolIdentity } from "../../../src/domain/rule-set/tool-identity.ts";
 import type { PeerKind } from "../../../src/domain/runner/runner-failure.ts";
-import { parsedJson } from "../../../src/infrastructure/content-files/parsed-json.ts";
+import { mapTextToJson } from "../../../src/infrastructure/content-files/parsed-json.ts";
 
 export type ManifestFailure = { readonly kind: "manifest-invalid"; readonly detail: string };
 
@@ -82,9 +82,9 @@ const sectionsOf = <Sections>(request: {
   readonly developmentManifest: string;
   readonly schema: z.ZodType<Sections>;
 }): Result<Sections, ManifestFailure> => {
-  const parsed = parsedJson({ text: request.developmentManifest });
+  const parsed = mapTextToJson({ text: request.developmentManifest });
   if (parsed.outcome === "failed") {
-    return { outcome: "failed", error: { kind: "manifest-invalid", detail: parsed.error } };
+    return { outcome: "failed", error: { kind: "manifest-invalid", detail: parsed.error.text } };
   }
   const sections = request.schema.safeParse(parsed.value);
   return sections.success

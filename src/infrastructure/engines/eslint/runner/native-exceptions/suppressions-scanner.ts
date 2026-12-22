@@ -6,7 +6,7 @@ import type { AbsolutePath } from "../../../../../domain/repository/absolute-pat
 import type { RepoPath } from "../../../../../domain/repository/repo-path-types.ts";
 import type { Result } from "../../../../../domain/result.ts";
 import type { RunnerFailure } from "../../../../../domain/runner/runner-failure.ts";
-import { parsedJson } from "../../../../content-files/parsed-json.ts";
+import { mapTextToJson } from "../../../../content-files/parsed-json.ts";
 import { suppressionsFileSchema } from "./eslint-file-schemas.ts";
 import { type CheckSubject, repoPathResolved, type ScannedRule } from "./package-script-scanner.ts";
 
@@ -85,11 +85,11 @@ export const suppressionsFileOf = (request: {
   readonly location: RepoPath;
   readonly text: string;
 }): Result<SuppressionsFile, RunnerFailure> => {
-  const json = parsedJson({ text: request.text });
+  const json = mapTextToJson({ text: request.text });
   if (json.outcome === "failed") {
     return {
       outcome: "failed",
-      error: { kind: "tool-failed", detail: `${request.location}: ${json.error}` },
+      error: { kind: "tool-failed", detail: `${request.location}: ${json.error.text}` },
     };
   }
   const suppressions = suppressionsFileSchema.safeParse(json.value);

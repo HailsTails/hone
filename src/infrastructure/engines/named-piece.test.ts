@@ -502,7 +502,7 @@ describe("readNamedPiece", () => {
     });
   });
 
-  it("names the check beside the JSON parser's own words when the declaration is not JSON", () => {
+  it("passes on the JSON parser's own words when the declaration is not JSON", () => {
     const ambientRandomness = createCatalogueName("ambient-randomness");
     assert(ambientRandomness.outcome === "ok");
     const directCall = createCatalogueName("direct-call");
@@ -523,10 +523,7 @@ describe("readNamedPiece", () => {
       error: {
         kind: "file-malformed",
         path: PIECE_PATH,
-        detail: {
-          kind: "unconverted",
-          text: expect.stringMatching(/^ambient-randomness#direct-call: .*no json/u),
-        },
+        detail: { kind: "parser-text", parser: "json", text: expect.stringContaining("no json") },
       },
     });
   });

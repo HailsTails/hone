@@ -3,7 +3,7 @@ import { z } from "zod";
 import type { Result } from "../../src/domain/result.ts";
 import { TOOL_IDENTITY, type ToolIdentity } from "../../src/domain/rule-set/tool-identity.ts";
 import type { UnavailablePeer, UnavailablePeers } from "../../src/domain/runner/runner-failure.ts";
-import { parsedJson } from "../../src/infrastructure/content-files/parsed-json.ts";
+import { mapTextToJson } from "../../src/infrastructure/content-files/parsed-json.ts";
 import { mapRunLoadFailureToLines } from "../../src/infrastructure/printed-report/load-failures/load-failure-lines.ts";
 
 export type EntryKind = "folder" | "file";
@@ -1205,9 +1205,9 @@ export const toolchainPinsOf = (request: {
   readonly developmentManifest: string;
   readonly toolchain: ProofToolchain;
 }): Result<FloorPins, ManifestFailure> => {
-  const parsed = parsedJson({ text: request.developmentManifest });
+  const parsed = mapTextToJson({ text: request.developmentManifest });
   if (parsed.outcome === "failed") {
-    return manifestInvalid({ detail: parsed.error });
+    return manifestInvalid({ detail: parsed.error.text });
   }
   const manifest = toolchainManifestSchema.safeParse(parsed.value);
   return manifest.success
@@ -1220,9 +1220,9 @@ const packageManagerPinSchema = z.object({ packageManager: z.string().min(1) });
 export const packageManagerPinOf = (request: {
   readonly developmentManifest: string;
 }): Result<string, ManifestFailure> => {
-  const parsed = parsedJson({ text: request.developmentManifest });
+  const parsed = mapTextToJson({ text: request.developmentManifest });
   if (parsed.outcome === "failed") {
-    return manifestInvalid({ detail: parsed.error });
+    return manifestInvalid({ detail: parsed.error.text });
   }
   const manifest = packageManagerPinSchema.safeParse(parsed.value);
   return manifest.success
@@ -1250,9 +1250,9 @@ const installedManifestSchema = z.object({ version: z.string().min(1) });
 export const installedVersionOf = (request: {
   readonly manifestText: string;
 }): Result<string, ManifestFailure> => {
-  const parsed = parsedJson({ text: request.manifestText });
+  const parsed = mapTextToJson({ text: request.manifestText });
   if (parsed.outcome === "failed") {
-    return manifestInvalid({ detail: parsed.error });
+    return manifestInvalid({ detail: parsed.error.text });
   }
   const manifest = installedManifestSchema.safeParse(parsed.value);
   return manifest.success

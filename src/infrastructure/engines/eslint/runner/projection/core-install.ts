@@ -6,7 +6,7 @@ import type { PathPort } from "../../../../../application/ports/host/path-port.t
 import type { AbsolutePath } from "../../../../../domain/repository/absolute-path-types.ts";
 import type { Result } from "../../../../../domain/result.ts";
 import type { RunnerFailure } from "../../../../../domain/runner/runner-failure.ts";
-import { parsedJson } from "../../../../content-files/parsed-json.ts";
+import { mapTextToJson } from "../../../../content-files/parsed-json.ts";
 import { installFormOf } from "../../../../node/modules/install-layout.ts";
 
 export type CoreInstall =
@@ -33,11 +33,11 @@ const packageNamedIn = (request: {
   readonly manifest: string;
   readonly text: string;
 }): Result<CoreInstall, RunnerFailure> => {
-  const document = parsedJson({ text: request.text });
+  const document = mapTextToJson({ text: request.text });
   if (document.outcome === "failed") {
     return manifestFailure({
       manifest: request.manifest,
-      problem: `is not JSON: ${document.error}`,
+      problem: `is not JSON: ${document.error.text}`,
     });
   }
   const named = namedManifestSchema.safeParse(document.value);

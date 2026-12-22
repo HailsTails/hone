@@ -60,6 +60,7 @@ const mapNamesFaultToLine = (request: { readonly failure: VersionOneNamesFault }
 export const mapMalformedDetailToText = (request: { readonly detail: MalformedDetail }): string => {
   const { detail } = request;
   switch (detail.kind) {
+    case "parser-text":
     case "unconverted":
       return detail.text;
     case "version-one-names":
