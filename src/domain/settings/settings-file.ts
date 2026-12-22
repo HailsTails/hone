@@ -1,5 +1,9 @@
 import type { RepoPath } from "../repository/repo-path-types.ts";
 import type { RuleSetName } from "../rule-set/identifier-types.ts";
+import {
+  findReservedRuleSetName,
+  findRuleSetNameCollision,
+} from "../rule-set/team-rule-set-names.ts";
 import type { ClauseSettingValues } from "../runner/runner-module-types.ts";
 import type { ForfeitureAssessment, OverrideForfeiture } from "./assessment.ts";
 import type { CheckEditions } from "./clause-settings/check-editions.ts";
@@ -63,11 +67,35 @@ export type SettingsFile = {
   readonly conventions: ConventionsReading;
 };
 
+type RuleSetNameFault =
+  | { readonly kind: "reserved-rule-set-name"; readonly name: string }
+  | { readonly kind: "rule-set-name-collision"; readonly name: string; readonly other: string };
+
 export type SettingsFileFault =
   | { readonly kind: "malformed"; readonly detail: string }
-  | { readonly kind: "reserved-rule-set-name"; readonly name: string }
-  | { readonly kind: "rule-set-name-collision"; readonly name: string; readonly other: string }
+  | RuleSetNameFault
   | { readonly kind: "layers-object-form" };
+
+type SettingsRuleSetNames =
+  | {
+      readonly stage: "declared";
+      readonly names: readonly string[];
+      readonly reservedFolderNames: readonly string[];
+    }
+  | { readonly stage: "decoded"; readonly names: readonly RuleSetName[] };
+
+export const createSettingsRuleSetNameFault = (
+  request: SettingsRuleSetNames,
+): RuleSetNameFault | undefined => {
+  if (request.stage === "decoded") {
+    const collision = findRuleSetNameCollision({ names: request.names });
+    return collision === undefined ? undefined : { kind: "rule-set-name-collision", ...collision };
+  }
+  const name =
+    findReservedRuleSetName({ names: request.names }) ??
+    request.names.find((candidate) => request.reservedFolderNames.includes(candidate));
+  return name === undefined ? undefined : { kind: "reserved-rule-set-name", name };
+};
 
 export const RENAMED_SETTINGS = [
   { name: "confinedOutsideDependencies", pieceName: "confinedPackages" },

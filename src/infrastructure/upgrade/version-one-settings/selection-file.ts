@@ -12,10 +12,6 @@ import {
   TOOL_RULE_SET,
 } from "../../../domain/rule-set/clause-address.ts";
 import { NOT_ADOPTED, NOT_RUN } from "../../../domain/rule-set/identifiers.ts";
-import {
-  findReservedRuleSetName,
-  findRuleSetNameCollision,
-} from "../../../domain/rule-set/team-rule-set-names.ts";
 import type { UnpinnedForfeitureAssessment } from "../../../domain/settings/assessment.ts";
 import type { ReportOutput } from "../../../domain/settings/report-output.ts";
 import type { RunSettings } from "../../../domain/settings/run-settings.ts";
@@ -24,6 +20,7 @@ import type {
   ConsumerSelectionFile,
   RuleSetLocation,
 } from "../../../domain/settings/selection/selection-file.ts";
+import { createSettingsRuleSetNameFault } from "../../../domain/settings/settings-file.ts";
 import { clauseAddressSchema } from "../../discipline-exceptions-folder/clause-address.ts";
 import { eslintConfigLookupSchema } from "../../engines/eslint/eslint-config-lookup.ts";
 import type {
@@ -191,24 +188,6 @@ const mapWireToSelectionTranslation = (
 
 const consumerSelectionFileSchema = selectionWireSchema.transform(mapWireToSelectionTranslation);
 
-const mapDocumentToReservedNameRefusal = (request: {
-  readonly document: unknown;
-}): LoadFailure | undefined => {
-  const name = findReservedRuleSetName({
-    names: declaredRuleSetNamesSchema.parse(request.document),
-  });
-  return name === undefined ? undefined : { kind: "reserved-rule-set-name", name };
-};
-
-const ruleSetNameCollisionRefusalOf = (request: {
-  readonly file: ConsumerSelectionFile;
-}): LoadFailure | undefined => {
-  const collision = findRuleSetNameCollision({
-    names: request.file.ruleSets.map(([name]) => name),
-  });
-  return collision === undefined ? undefined : { kind: "rule-set-name-collision", ...collision };
-};
-
 const createDuplicateClauseRefusal = (request: {
   readonly repeatedClauses: readonly ClauseAddress[];
 }): LoadFailure | undefined => {
@@ -225,13 +204,20 @@ const createDuplicateClauseRefusal = (request: {
 };
 
 const createSelectionFileRefusal = (request: SelectionTranslation): LoadFailure | undefined =>
-  ruleSetNameCollisionRefusalOf(request) ?? createDuplicateClauseRefusal(request);
+  createSettingsRuleSetNameFault({
+    stage: "decoded",
+    names: request.file.ruleSets.map(([name]) => name),
+  }) ?? createDuplicateClauseRefusal(request);
 
 export const createSelectionFile = (request: {
   readonly document: unknown;
   readonly path: string;
 }): Result<ConsumerSelectionFile, LoadFailure> => {
-  const reserved = mapDocumentToReservedNameRefusal(request);
+  const reserved = createSettingsRuleSetNameFault({
+    stage: "declared",
+    names: declaredRuleSetNamesSchema.parse(request.document),
+    reservedFolderNames: [],
+  });
   if (reserved !== undefined) return { outcome: "failed", error: reserved };
   const parsed = consumerSelectionFileSchema.safeParse(request.document);
   if (!parsed.success) {
