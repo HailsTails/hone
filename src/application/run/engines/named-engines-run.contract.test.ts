@@ -43,15 +43,6 @@ const ESLINT = "eslint" as const;
 
 const ESLINT_ENGINE: Engine = { name: "eslint" };
 
-const CAST_CHECK: Check = {
-  name: "cast-expressions",
-  symptom: { ruleSet: "hone", name: "claimed-type" },
-  page: "claimed-type/cast-expressions.md",
-  engines: [ESLINT_ENGINE],
-  forms: [],
-  findingSpecifics: [],
-};
-
 const CAST_ENGINE_CHECK: EngineCheck = {
   name: "cast-expressions",
   symptom: { ruleSet: "hone", name: "claimed-type", title: "Claimed type" },
@@ -81,7 +72,6 @@ const createSelectedCheck = (
   binding: CheckBinding,
 ): NamedSettingsReading["selection"]["selected"][number] => ({
   address: { ruleSet: "hone", check: "claimed-type#cast-expressions" },
-  check: CAST_CHECK,
   exceptions: "allowed",
   editions: { declared: [binding.edition], default: binding.edition, latest: binding.edition },
   binding,

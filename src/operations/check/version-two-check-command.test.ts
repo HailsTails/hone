@@ -303,7 +303,6 @@ describe("the run's forfeiture against the override each check carries", () => {
       selected: [
         {
           address: { ruleSet: TOOL_RULE_SET, check: "claimed-type#cast-expressions" },
-          check: request.check,
           exceptions: "allowed",
           binding: {
             address: "claimed-type#cast-expressions",
