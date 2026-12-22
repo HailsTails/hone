@@ -49,6 +49,8 @@ export const NOTHING_CHANGED = "Nothing was changed.";
 
 const FIX_EACH_LOAD_FAILURE = "Fix what each load failure below names, then run the upgrade again.";
 
+const FIX_WHAT_IT_NAMES = "Fix what it names, then run the upgrade again.";
+
 const PROJECT_COMMAND = "hone project";
 
 export const VERSION_ONE_PROJECT_MAY_HAVE_CHANGED =
@@ -110,9 +112,7 @@ const mapOracleFailureToLines = (request: {
   const { failure } = request;
   switch (failure.kind) {
     case "version-one-run-failed":
-      return [
-        `version 1's own run could not be made (${failure.detail}). Fix what it names, then run the upgrade again.`,
-      ];
+      return [`version 1's own run could not be made (${failure.detail}). ${FIX_WHAT_IT_NAMES}`];
     case "version-one-unloaded":
       return [
         `version 1's own run could not be made. ${FIX_EACH_LOAD_FAILURE}`,
@@ -369,7 +369,7 @@ const mapCommandRunFailureToLines = (request: {
           (unmeasured) =>
             `  ${unmeasuredLine({ unmeasured, problems: [], projectCommand: PROJECT_COMMAND })}`,
         ),
-        "Fix what it names, then run the upgrade again.",
+        FIX_WHAT_IT_NAMES,
       ];
   }
 };
@@ -403,8 +403,6 @@ type VersionOneRunRefusal = Extract<
 >;
 
 type ProofLines = { readonly code: 1 | 3; readonly lines: readonly string[] };
-
-const FIX_WHAT_IT_NAMES = "Fix what it names, then run the upgrade again.";
 
 const mapProofRunFailureToLines = (request: {
   readonly failure: ProofRunFailure;
