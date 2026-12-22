@@ -11,7 +11,7 @@ import type { FileTextPort } from "./file-system/file-text-port.ts";
 import type { PathPort } from "./host/path-port.ts";
 
 export type SymptomCatalogueRepository = {
-  readonly read: (request: Record<string, never>) => Result<ContentHolding, VersionTwoLoadFailure>;
+  readonly read: () => Result<ContentHolding, VersionTwoLoadFailure>;
 };
 
 export type BoundCatalogueOf = (request: {

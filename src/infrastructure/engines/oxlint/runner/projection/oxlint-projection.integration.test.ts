@@ -1,13 +1,13 @@
 import { assert, describe, expect, it, onTestFinished } from "vitest";
 
 import type { CheckAddressText } from "../../../../../domain/language-layer/check-address-text.ts";
-import { createRepoPath } from "../../../../../domain/repository/repo-path.ts";
+import type { AbsolutePath } from "../../../../../domain/repository/absolute-path-types.ts";
 import type { CheckScope } from "../../../../../domain/rule-set/authored-rule-set-types.ts";
 import { TOOL_RULE_SET } from "../../../../../domain/rule-set/clause-address.ts";
-import { createEdition } from "../../../../../domain/rule-set/create-edition.ts";
-import type { Edition } from "../../../../../domain/rule-set/edition-types.ts";
 import { bindCheck } from "../../../../../domain/runner/check-binding.ts";
 import { absolutePathSchema } from "../../../../content-files/absolute-path.ts";
+import { FIRST_EDITION } from "../../../../content-files/edition.ts";
+import { repoPathSchema } from "../../../../hone-records-folder/repo-path.ts";
 import { createDefaultDirectoryTreePort } from "../../../../node/file-system/directory-tree-port.ts";
 import { createDefaultDirectoryPort } from "../../../../node/file-system/file-system-port.ts";
 import { createDefaultFileTextPort } from "../../../../node/file-system/file-text-port.ts";
@@ -24,7 +24,7 @@ const fileText = createDefaultFileTextPort({});
 
 const directory = createDefaultDirectoryPort({});
 
-const directoryTree = createDefaultDirectoryTreePort({});
+const directoryTree = createDefaultDirectoryTreePort();
 
 const INSTALL_ROOT = absolutePathSchema.parse(
   path.join({ segments: [import.meta.dirname, "..", "..", "..", "..", "..", ".."] }),
@@ -64,7 +64,6 @@ const createScopedRule = (request: {
   readonly id: Extract<SelectedOxlintRule, { readonly kind: "native" }>["id"];
   readonly address: CheckAddressText;
   readonly scope: CheckScope;
-  readonly edition: Edition;
 }): ProjectionRule => ({
   rule: { kind: "native", id: request.id, options: [] },
   binding: bindCheck({
@@ -75,7 +74,7 @@ const createScopedRule = (request: {
     pieceRoot: "/install/scoped",
     settings: { rule: request.id },
     checkSettings: {},
-    edition: request.edition,
+    edition: FIRST_EDITION,
     scope: request.scope,
   }),
 });
@@ -100,64 +99,106 @@ const writeScratch = (request: {
   ];
 };
 
+const writeProjectedScratch = (request: {
+  readonly scratch: AbsolutePath;
+  readonly file: string;
+}) => {
+  const projection = createOxlintProjection({
+    path,
+    root: request.scratch,
+    installRoot: INSTALL_ROOT,
+    scope: {
+      directory: undefined,
+      config: repoPathSchema.parse(".oxlintrc.json"),
+      file: repoPathSchema.parse("hone.oxlint.json"),
+      files: [],
+    },
+    rules: [
+      createScopedRule(TESTS_RULE),
+      createScopedRule(UNIT_TESTS_RULE),
+      createScopedRule(PRODUCTION_RULE),
+    ],
+    answers: [],
+    testFiles: TEST_FILES,
+  });
+  return writeScratch({
+    scratch: request.scratch,
+    projectionText: projection.file.text,
+    file: request.file,
+  });
+};
+
+const createScratch = () => {
+  const artefacts = absolutePathSchema.parse(path.join({ segments: [INSTALL_ROOT, "artefacts"] }));
+  directory.create({ path: artefacts });
+  return createFreshDirectory({ parent: artefacts, prefix: "oxlint-scope-" });
+};
+
+const EXPLICIT_ANY = {
+  code: "typescript(no-explicit-any)",
+  message: expect.any(String),
+  labels: expect.any(Array),
+};
+
+const MAX_PARAMS = {
+  code: "eslint(max-params)",
+  message: expect.any(String),
+  labels: expect.any(Array),
+};
+
+const PARAM_REASSIGN = {
+  code: "eslint(no-param-reassign)",
+  message: expect.any(String),
+  labels: expect.any(Array),
+};
+
 describe("the Oxlint projection's scoped overrides, under real Oxlint", () => {
   it.each([
-    { file: "src/a.ts", reported: [{ code: "eslint(no-param-reassign)" }] },
-    { file: "src/a.mts", reported: [{ code: "eslint(no-param-reassign)" }] },
+    { file: "src/a.ts", reported: [{ ...PARAM_REASSIGN, filename: "src/a.ts" }] },
+    { file: "src/a.mts", reported: [{ ...PARAM_REASSIGN, filename: "src/a.mts" }] },
     {
       file: "src/a.test.ts",
-      reported: [{ code: "typescript(no-explicit-any)" }, { code: "eslint(max-params)" }],
+      reported: [
+        { ...EXPLICIT_ANY, filename: "src/a.test.ts" },
+        { ...MAX_PARAMS, filename: "src/a.test.ts" },
+      ],
     },
     {
       file: "src/a.spec.tsx",
-      reported: [{ code: "typescript(no-explicit-any)" }, { code: "eslint(max-params)" }],
+      reported: [
+        { ...EXPLICIT_ANY, filename: "src/a.spec.tsx" },
+        { ...MAX_PARAMS, filename: "src/a.spec.tsx" },
+      ],
     },
-    { file: "src/a.test.mts", reported: [] },
-    { file: "src/a.integration.test.ts", reported: [{ code: "typescript(no-explicit-any)" }] },
+    {
+      file: "src/a.integration.test.ts",
+      reported: [{ ...EXPLICIT_ANY, filename: "src/a.integration.test.ts" }],
+    },
     {
       file: "src/__tests__/a.ts",
-      reported: [{ code: "typescript(no-explicit-any)" }, { code: "eslint(max-params)" }],
+      reported: [
+        { ...EXPLICIT_ANY, filename: "src/__tests__/a.ts" },
+        { ...MAX_PARAMS, filename: "src/__tests__/a.ts" },
+      ],
     },
-    { file: "dist/a.test.ts", reported: [] },
-    { file: "vendor/a.test.ts", reported: [] },
     {
       file: "src/vendor/a.test.ts",
-      reported: [{ code: "typescript(no-explicit-any)" }, { code: "eslint(max-params)" }],
+      reported: [
+        { ...EXPLICIT_ANY, filename: "src/vendor/a.test.ts" },
+        { ...MAX_PARAMS, filename: "src/vendor/a.test.ts" },
+      ],
     },
   ])("reports on $file only the rules whose scope reaches it", ({ file, reported }) => {
-    const artefacts = absolutePathSchema.parse(
-      path.join({ segments: [INSTALL_ROOT, "artefacts"] }),
-    );
-    assert(directory.create({ path: artefacts }).outcome === "ok", "the artefacts folder is made");
-    const created = createFreshDirectory({ parent: artefacts, prefix: "oxlint-scope-" });
+    const created = createScratch();
     assert(created.outcome === "ok", "the scratch folder is made");
     const scratch = created.value;
     onTestFinished(() => {
       const removed = directoryTree.remove({ path: scratch });
       expect(removed).toEqual({ outcome: "ok", value: undefined });
     });
-    const edition = createEdition("1");
-    assert(edition.outcome === "ok");
-    const config = createRepoPath(".oxlintrc.json");
-    assert(config.outcome === "ok");
-    const projectionFile = createRepoPath("hone.oxlint.json");
-    assert(projectionFile.outcome === "ok");
     const cli = readOxlintToolchain({ folder: INSTALL_ROOT, peerFolders: [] });
     assert(cli.outcome === "ok");
-    const projection = createOxlintProjection({
-      path,
-      root: scratch,
-      installRoot: INSTALL_ROOT,
-      scope: { directory: undefined, config: config.value, file: projectionFile.value, files: [] },
-      rules: [
-        createScopedRule({ ...TESTS_RULE, edition: edition.value }),
-        createScopedRule({ ...UNIT_TESTS_RULE, edition: edition.value }),
-        createScopedRule({ ...PRODUCTION_RULE, edition: edition.value }),
-      ],
-      answers: [],
-      testFiles: TEST_FILES,
-    });
-    const written = writeScratch({ scratch, projectionText: projection.file.text, file });
+    const written = writeProjectedScratch({ scratch, file });
 
     const linted = runOxlintProcess({
       cli: cli.value,
@@ -176,6 +217,41 @@ describe("the Oxlint projection's scoped overrides, under real Oxlint", () => {
       { outcome: "ok", value: undefined },
       { outcome: "ok", value: undefined },
     ]);
-    expect(linted).toMatchObject({ outcome: "ok", value: reported });
+    expect(linted).toEqual({ outcome: "ok", value: reported });
   });
+
+  it.each([{ file: "src/a.test.mts" }, { file: "dist/a.test.ts" }, { file: "vendor/a.test.ts" }])(
+    "reports nothing on $file, which no rule's scope reaches",
+    ({ file }) => {
+      const created = createScratch();
+      assert(created.outcome === "ok", "the scratch folder is made");
+      const scratch = created.value;
+      onTestFinished(() => {
+        const removed = directoryTree.remove({ path: scratch });
+        expect(removed).toEqual({ outcome: "ok", value: undefined });
+      });
+      const cli = readOxlintToolchain({ folder: INSTALL_ROOT, peerFolders: [] });
+      assert(cli.outcome === "ok");
+      const written = writeProjectedScratch({ scratch, file });
+
+      const linted = runOxlintProcess({
+        cli: cli.value,
+        folder: scratch,
+        config: ".oxlintrc.json",
+        options: [],
+        targets: [file],
+        files: [file],
+        rules: 3,
+        purpose: "lint",
+      });
+
+      expect(written).toEqual([
+        { outcome: "ok", value: undefined },
+        { outcome: "ok", value: undefined },
+        { outcome: "ok", value: undefined },
+        { outcome: "ok", value: undefined },
+      ]);
+      expect(linted).toEqual({ outcome: "ok", value: [] });
+    },
+  );
 });

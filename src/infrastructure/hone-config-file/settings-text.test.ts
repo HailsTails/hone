@@ -28,22 +28,22 @@ describe("createSettingsText", () => {
       settingsFile: settingsFile.value,
     });
 
-    const read = settingsText.read({});
+    const read = settingsText.read();
     const written = settingsText.write({ text: '{ "version": 2, "exclude": [] }' });
 
-    expect([read, written]).toEqual([
-      { outcome: "ok", value: '{ "version": 2 }' },
-      { outcome: "ok", value: undefined },
-    ]);
-    expect(vi.mocked(path.join).mock.calls).toEqual([
-      [{ segments: ["/repo", "config/hone.config.json"] }],
-    ]);
-    expect(vi.mocked(fileText.read).mock.calls).toEqual([
-      [{ path: "/repo/config/hone.config.json" }],
-    ]);
-    expect(vi.mocked(fileText.write).mock.calls).toEqual([
-      [{ path: "/repo/config/hone.config.json", text: '{ "version": 2, "exclude": [] }' }],
-    ]);
+    const joins = vi.mocked(path.join).mock.calls;
+    const reads = vi.mocked(fileText.read).mock.calls;
+    const writes = vi.mocked(fileText.write).mock.calls;
+
+    expect({ read, written, joins, reads, writes }).toEqual({
+      read: { outcome: "ok", value: '{ "version": 2 }' },
+      written: { outcome: "ok", value: undefined },
+      joins: [[{ segments: ["/repo", "config/hone.config.json"] }]],
+      reads: [[{ path: "/repo/config/hone.config.json" }]],
+      writes: [
+        [{ path: "/repo/config/hone.config.json", text: '{ "version": 2, "exclude": [] }' }],
+      ],
+    });
   });
 
   it("names an unreadable and an unwritable settings file as load failures", () => {
@@ -71,7 +71,7 @@ describe("createSettingsText", () => {
       settingsFile: settingsFile.value,
     });
 
-    const read = settingsText.read({});
+    const read = settingsText.read();
     const written = settingsText.write({ text: "{}" });
 
     expect([read, written]).toEqual([

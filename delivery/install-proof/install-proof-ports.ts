@@ -150,5 +150,5 @@ export const defaultScratchFilesSurface: ScratchFilesSurface = {
 export const createDefaultScratchFilesPort = (): ScratchFilesPort =>
   createScratchFilesPort({
     surface: defaultScratchFilesSurface,
-    tree: createDefaultDirectoryTreePort({}),
+    tree: createDefaultDirectoryTreePort(),
   });

@@ -11,7 +11,7 @@ export const removeExcludeEntries = (request: {
   if (request.entries.length === 0) {
     return { outcome: "ok", value: [] };
   }
-  const text = request.settingsText.read({});
+  const text = request.settingsText.read();
   if (text.outcome === "failed") {
     return text;
   }

@@ -10,7 +10,7 @@ import type { Result } from "../../domain/result.ts";
 import { REPORT_OUTPUTS, type ReportOutput } from "../../domain/settings/report-output.ts";
 import { argumentsInvalid } from "../command-line/arguments/argument-problem.ts";
 import { parseCheckArguments } from "../command-line/arguments/command-arguments.ts";
-import { mapEntryToInstallRoot } from "../command-line/installation/install-root.ts";
+import { mapEntryToInstallRoot } from "../node/modules/install-root.ts";
 
 const SELECTION_FILE_NAME = "disciplines.json";
 

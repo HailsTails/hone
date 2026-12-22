@@ -59,9 +59,9 @@ const NODE_PORTS: NodePorts = {
   gitTree: createDefaultGitTreePort(),
   gitCommit: createDefaultGitCommitPort(),
   directory: createDefaultDirectoryPort({}),
-  fileCreation: createDefaultFileCreationPort({}),
+  fileCreation: createDefaultFileCreationPort(),
   fileRemoval: createDefaultFileRemovalPort({}),
-  directoryRemoval: createDefaultDirectoryRemovalPort({}),
+  directoryRemoval: createDefaultDirectoryRemovalPort(),
   entryKind: createDefaultEntryKindPort({}),
   measurementExecution: createDefaultMeasurementExecutionPort(),
 };

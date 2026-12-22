@@ -18,8 +18,6 @@ import { createTemporaryDirectoryOutside } from "./temporary-directory-port.ts";
 
 const FOLDER = "/repo/scratch";
 
-const NESTED = "/repo/scratch/nested";
-
 const IS_DIRECTORY = { kindOf: vi.fn<EntryKindPort["kindOf"]>().mockReturnValue("directory") };
 
 const OK_REMOVAL = { outcome: "ok", value: undefined } as const;
@@ -91,7 +89,10 @@ describe("createDirectoryTreePort", () => {
   });
 
   it("removes each entry in listing order, each folder emptied before it is removed", () => {
-    const roots = everyOk({ entries: [FOLDER, NESTED] as const, resolve: createAbsoluteRoot });
+    const roots = everyOk({
+      entries: [FOLDER, "/repo/scratch/nested"] as const,
+      resolve: createAbsoluteRoot,
+    });
     assert(roots.outcome === "ok");
     const [folder, nested] = roots.value;
     const remove = vi.fn<FileRemovalPort["remove"]>().mockReturnValue(OK_REMOVAL);
@@ -201,7 +202,7 @@ describe("createDefaultDirectoryTreePort", () => {
     const scratch = created.value;
     const directory = createDefaultDirectoryPort({});
     const fileText = createDefaultFileTextPort({});
-    const tree = createDefaultDirectoryTreePort({});
+    const tree = createDefaultDirectoryTreePort();
     assert(
       directory.create({ path: absolutePathSchema.parse(`${scratch}/nested/deeper`) }).outcome ===
         "ok",
