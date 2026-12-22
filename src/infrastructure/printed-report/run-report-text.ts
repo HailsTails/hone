@@ -1,6 +1,9 @@
 import type { ShownPathOf } from "../../application/ports/installation/shown-path-of.ts";
 import { CHECK_ADDRESS_FORM } from "../../domain/language-layer/check-address-text.ts";
-import type { DebtComparisonIssue } from "../../domain/records/answering/debt-comparison.ts";
+import type {
+  DebtComparisonIssue,
+  FileWideLanding,
+} from "../../domain/records/answering/debt-comparison.ts";
 import {
   countFindingsByCheck,
   RUN_SECTION_NAMES,
@@ -234,6 +237,12 @@ export const mapRunReportToFailingLines = (
     .filter((section) => section.lines.length > 0)
     .flatMap((section) => [mapSectionToHeading({ section }), ...section.lines]);
 
+const FILE_WIDE_REPAIR = {
+  "file-wide": `then run ${TOOL_IDENTITY.command} record-debt to write the count`,
+  unread: "in a change that also fixes what it hid",
+  "not-file-wide": "in a change that also fixes what it hid",
+} as const satisfies Record<FileWideLanding, string>;
+
 const mapDebtIssueToLine = (
   request: PruneCommand & { readonly issue: DebtComparisonIssue },
 ): string => {
@@ -267,9 +276,7 @@ const mapDebtIssueToLine = (
     case "suppressed":
       return `${issue.file} ${issue.check}: suppressed coverage`;
     case "file-wide-directive":
-      return issue.landing === "file-wide"
-        ? `${issue.file} ${issue.check}: suppressed coverage, as an inline exception reaches the end of the file; replace it with line-scoped ones, such as @ts-expect-error or eslint-disable-next-line, then run ${TOOL_IDENTITY.command} record-debt to write the count`
-        : `${issue.file} ${issue.check}: suppressed coverage, as an inline exception reaches the end of the file; replace it with line-scoped ones, such as @ts-expect-error or eslint-disable-next-line, in a change that also fixes what it hid`;
+      return `${issue.file} ${issue.check}: suppressed coverage, as an inline exception reaches the end of the file; replace it with line-scoped ones, such as @ts-expect-error or eslint-disable-next-line, ${FILE_WIDE_REPAIR[issue.landing]}`;
     case "increased":
       return mapIncreasedToLine({ increased: issue });
   }

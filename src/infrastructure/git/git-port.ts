@@ -15,6 +15,7 @@ import type { AbsolutePath } from "../../domain/repository/absolute-path-types.t
 import type { Commit } from "../../domain/repository/commit-types.ts";
 import type { GitFailure } from "../../domain/repository/git-failure.ts";
 import type { MergeBaseFailure } from "../../domain/repository/merge-base-failure.ts";
+import type { PushRefusal } from "../../domain/repository/push-refusal.ts";
 import type { RenamedPath, RenamedPaths } from "../../domain/repository/renamed-path.ts";
 import type { RepoPath } from "../../domain/repository/repo-path-types.ts";
 import type { Result } from "../../domain/result.ts";
@@ -270,9 +271,9 @@ const readMergeBaseName = (request: GitInvocation): Result<Commit, MergeBaseFail
 
 type PushRequest = GitContext & GitPrePushQuery;
 
-const refusedPush = (detail: string): GitPrePushResult => ({
+const refusePush = (refusal: PushRefusal): GitPrePushResult => ({
   outcome: "failed",
-  error: { detail },
+  error: refusal,
 });
 
 const ZERO_OBJECT = /^0+$/;
@@ -282,13 +283,10 @@ const comparePushedTree = (request: PushRequest & { readonly head: string }): Gi
   if (indexed.outcome === "failed") return indexed;
   const unchecked = indexed.value.stdout.split("\0").find((entry) => /^[Sa-z] /u.test(entry));
   if (unchecked !== undefined) {
-    const flag =
-      unchecked.startsWith("S ") || unchecked.startsWith("s ")
-        ? "skip-worktree"
-        : "assume-unchanged";
-    return refusedPush(
-      `Git marks ${JSON.stringify(unchecked.slice(2))} ${flag}. Push from a checkout where Git checks this tracked file.`,
-    );
+    return refusePush({
+      kind: /^s /iu.test(unchecked) ? "tracked-file-skipped" : "tracked-file-assumed-unchanged",
+      file: unchecked.slice(2),
+    });
   }
   const changed = runGitForOutput({
     ...request,
@@ -304,9 +302,7 @@ const comparePushedTree = (request: PushRequest & { readonly head: string }): Gi
   });
   if (changed.outcome === "failed") return changed;
   if (changed.value.stdout.length > 0) {
-    return refusedPush(
-      "Tracked files differ from the pushed commit. Commit or stash the tracked changes, then push again.",
-    );
+    return refusePush({ kind: "tracked-files-changed" });
   }
   return { outcome: "ok", value: { kind: "check" } };
 };
@@ -327,9 +323,7 @@ const resolvePushScope = (request: PushRequest): GitPrePushResult => {
         !commitSchema.safeParse(remoteObject).success,
     )
   ) {
-    return refusedPush(
-      "Cannot read Git's pre-push input. Run this check from the Git pre-push hook.",
-    );
+    return refusePush({ kind: "pushed-refs-unreadable" });
   }
   const pushed = updates.filter(([, localObject]) => !ZERO_OBJECT.test(localObject));
   if (pushed.length === 0) return { outcome: "ok", value: { kind: "deletions-only" } };
@@ -342,9 +336,7 @@ const resolvePushScope = (request: PushRequest): GitPrePushResult => {
   const other = pushed.find(([, localObject]) => localObject !== head);
   return other === undefined
     ? comparePushedTree({ ...request, head })
-    : refusedPush(
-        `Cannot check the pushed ref ${other[0]} from the current HEAD. Check out the commit being pushed and run the push again.`,
-      );
+    : refusePush({ kind: "pushed-ref-not-checked-out", ref: other[0] });
 };
 
 const readFileTextInBase = (

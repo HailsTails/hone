@@ -94,10 +94,13 @@ describe("createRunLoadFailure, a failure no context owns yet", () => {
     },
     {
       name: "git-failed",
-      source: { kind: "git-failed", detail: "not a git repository" },
+      source: { kind: "git-failed", detail: { kind: "unconverted", text: "not a git repository" } },
       failure: {
         context: "shared",
-        failure: { kind: "git-failed", detail: "not a git repository" },
+        failure: {
+          kind: "git-failed",
+          detail: { kind: "unconverted", text: "not a git repository" },
+        },
       },
     },
     {

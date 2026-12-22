@@ -1,6 +1,7 @@
 import type { RepoPath } from "../repository/repo-path-types.ts";
 import type { EngineId } from "../rule-set/identifier-types.ts";
 import type { RunnerFailures } from "../runner/runner-failure.ts";
+import type { GitFailedDetail } from "./git-failed-detail.ts";
 import type { MalformedDetail } from "./malformed-detail.ts";
 
 export type LoadFailure =
@@ -46,7 +47,7 @@ export type LoadFailure =
       readonly path: string;
       readonly files: readonly string[];
     }
-  | { readonly kind: "git-failed"; readonly detail: string }
+  | { readonly kind: "git-failed"; readonly detail: GitFailedDetail }
   | { readonly kind: "config-root-untracked"; readonly root: RepoPath }
   | { readonly kind: "selection-absent"; readonly repo: string }
   | { readonly kind: "unexpected-error"; readonly detail: string }

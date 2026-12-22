@@ -136,18 +136,82 @@ describe("the pre-push Git boundary", () => {
 
     expect(resolved).toEqual({
       outcome: "failed",
-      error: { detail: expect.stringContaining("Check out the commit being pushed") },
+      error: { kind: "pushed-ref-not-checked-out", ref: "refs/heads/topic" },
     });
     expect(spawn).toHaveBeenCalledTimes(1);
   });
 
-  it("refuses to rely on a diff that would skip an assume-unchanged file", () => {
+  it.each([
+    { entry: "h src/hidden file.ts", kind: "tracked-file-assumed-unchanged" },
+    { entry: "S src/hidden file.ts", kind: "tracked-file-skipped" },
+    { entry: "s src/hidden file.ts", kind: "tracked-file-skipped" },
+  ])(
+    "refuses to rely on a diff that leaves out a file git does not check, $entry: $kind",
+    ({ entry, kind }) => {
+      const repoRoot = createAbsoluteRoot(REPO_ROOT);
+      assert(repoRoot.outcome === "ok");
+      const spawn = vi
+        .fn<GitSpawn>()
+        .mockReturnValueOnce({ ...EXITED_EMPTY, stdout: `${head}\n` })
+        .mockReturnValueOnce({ ...EXITED_EMPTY, stdout: `H src/checked.ts\0${entry}\0` });
+      const git = createGitPrePushPort({ spawn, ambientEnvironment: AMBIENT_ENVIRONMENT });
+
+      const resolved = git.resolveScope({
+        repoRoot: repoRoot.value,
+        remote: "origin",
+        updates: update,
+      });
+
+      expect(resolved).toEqual({
+        outcome: "failed",
+        error: { kind, file: "src/hidden file.ts" },
+      });
+      expect(spawn).toHaveBeenLastCalledWith({
+        ...GIT_EXECUTION,
+        arguments: ["-C", "/repo", "ls-files", "-v", "-z"],
+      });
+    },
+  );
+
+  it("refuses tracked files that differ from the pushed commit", () => {
     const repoRoot = createAbsoluteRoot(REPO_ROOT);
     assert(repoRoot.outcome === "ok");
     const spawn = vi
       .fn<GitSpawn>()
       .mockReturnValueOnce({ ...EXITED_EMPTY, stdout: `${head}\n` })
-      .mockReturnValueOnce({ ...EXITED_EMPTY, stdout: "H src/checked.ts\0h src/hidden file.ts\0" });
+      .mockReturnValueOnce({ ...EXITED_EMPTY, stdout: "H src/checked.ts\0" })
+      .mockReturnValueOnce({ ...EXITED_EMPTY, stdout: "src/checked.ts\0" });
+    const git = createGitPrePushPort({ spawn, ambientEnvironment: AMBIENT_ENVIRONMENT });
+
+    const resolved = git.resolveScope({
+      repoRoot: repoRoot.value,
+      remote: "origin",
+      updates: update,
+    });
+
+    expect(resolved).toEqual({ outcome: "failed", error: { kind: "tracked-files-changed" } });
+  });
+
+  it("refuses updates that aren't what git gives its pre-push hook, without asking git", () => {
+    const repoRoot = createAbsoluteRoot(REPO_ROOT);
+    assert(repoRoot.outcome === "ok");
+    const spawn = vi.fn<GitSpawn>();
+    const git = createGitPrePushPort({ spawn, ambientEnvironment: AMBIENT_ENVIRONMENT });
+
+    const resolved = git.resolveScope({
+      repoRoot: repoRoot.value,
+      remote: "origin",
+      updates: "refs/heads/topic\n",
+    });
+
+    expect(resolved).toEqual({ outcome: "failed", error: { kind: "pushed-refs-unreadable" } });
+    expect(spawn).not.toHaveBeenCalled();
+  });
+
+  it("gives git's own failure when HEAD cannot be read", () => {
+    const repoRoot = createAbsoluteRoot(REPO_ROOT);
+    assert(repoRoot.outcome === "ok");
+    const spawn = vi.fn<GitSpawn>().mockReturnValueOnce(ERRORED_ON_BUFFER);
     const git = createGitPrePushPort({ spawn, ambientEnvironment: AMBIENT_ENVIRONMENT });
 
     const resolved = git.resolveScope({
@@ -158,11 +222,11 @@ describe("the pre-push Git boundary", () => {
 
     expect(resolved).toEqual({
       outcome: "failed",
-      error: { detail: expect.stringContaining('"src/hidden file.ts" assume-unchanged') },
-    });
-    expect(spawn).toHaveBeenLastCalledWith({
-      ...GIT_EXECUTION,
-      arguments: ["-C", "/repo", "ls-files", "-v", "-z"],
+      error: {
+        kind: "git-failed",
+        command: "git -C /repo rev-parse --verify --end-of-options HEAD^{commit}",
+        detail: "spawnSync git ENOBUFS",
+      },
     });
   });
 });

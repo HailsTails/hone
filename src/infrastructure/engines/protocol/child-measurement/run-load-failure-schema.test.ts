@@ -47,6 +47,21 @@ describe("runLoadFailureSchema, a failure no context owns yet", () => {
     expect(parsed).toEqual({ success: true, data: failure });
   });
 
+  it.each([
+    { kind: "unconverted", text: "git ls-files: not a git repository" },
+    { kind: "pushed-refs-unreadable" },
+    { kind: "pushed-ref-not-checked-out", ref: "refs/heads/topic" },
+    { kind: "tracked-file-skipped", file: "src/hidden.ts" },
+    { kind: "tracked-file-assumed-unchanged", file: "src/hidden.ts" },
+    { kind: "tracked-files-changed" },
+  ])("reads a git failure's $kind back whole", (detail) => {
+    const failure = { context: "shared", failure: { kind: "git-failed", detail } };
+
+    const parsed = runLoadFailureSchema.safeParse(failure);
+
+    expect(parsed).toEqual({ success: true, data: failure });
+  });
+
   it("refuses a malformed file's detail that says where no words came from", () => {
     const failure = {
       context: "shared",

@@ -212,7 +212,10 @@ describe("readCheckedTree", () => {
 
     expect(checkedTree).toEqual({
       outcome: "failed",
-      error: { kind: "git-failed", detail: "git ls-files: not a repository" },
+      error: {
+        kind: "git-failed",
+        detail: { kind: "unconverted", text: "git ls-files: not a repository" },
+      },
     });
   });
 

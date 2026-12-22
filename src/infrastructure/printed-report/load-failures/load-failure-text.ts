@@ -4,6 +4,7 @@ import { TOOL_IDENTITY } from "../../../domain/rule-set/tool-identity.ts";
 import type { RunnerFailure } from "../../../domain/runner/runner-failure.ts";
 import { mapSymptomUnheldToText } from "../symptoms/symptom-lines.ts";
 import { mapConfigRootUntrackedToFields } from "./config-root-untracked-fields.ts";
+import { mapGitFailedDetailToFields } from "./git-failed-fields.ts";
 import { mapMalformedDetailToText } from "./malformed-detail-text.ts";
 import { mapRunnerFailureToFields } from "./runner-failure-fields.ts";
 
@@ -61,7 +62,7 @@ const mapAddressAndMechanismToFields = (request: {
 
 const LOAD_FAILURE_FIELDS: LoadFailureFields = {
   "arguments-invalid": mapDetailToFields,
-  "git-failed": mapDetailToFields,
+  "git-failed": ({ failure }) => mapGitFailedDetailToFields(failure),
   "unexpected-error": mapDetailToFields,
   "selection-absent": ({ failure }) => [failure.repo, SELECTION_ABSENT_REPAIR],
   "install-root-unresolvable": ({ failure }) => [failure.url, failure.detail],
