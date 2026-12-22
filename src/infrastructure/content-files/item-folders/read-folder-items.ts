@@ -7,11 +7,7 @@ import type { Result } from "../../../domain/result.ts";
 import { everyOk } from "../../../domain/settings/every-ok.ts";
 import { type FoundItem, mapTextsToFoundItems, type MapRecipeToSplit } from "./found-item.ts";
 import type { PlacedItem } from "./item-document.ts";
-import {
-  type ItemFiles,
-  type ItemHolder,
-  mapPathsToItemFiles,
-} from "./item-identity.ts";
+import { type ItemFiles, type ItemHolder, mapPathsToItemFiles } from "./item-identity.ts";
 import { listItemFiles } from "./item-listing.ts";
 import { createPlacedItem, type FactsText, type PlacedItemRefusal } from "./placed-item.ts";
 
