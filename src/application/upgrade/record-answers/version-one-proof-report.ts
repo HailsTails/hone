@@ -21,7 +21,7 @@ type ProofInput = {
 
 const mapEnginePassFailureToLoadFailure = (request: {
   readonly failure: EnginePassFailure;
-  readonly loadFailureDetail: LoadFailureDetail;
+  readonly mapLoadFailureToDetail: LoadFailureDetail;
 }): LoadFailure => {
   const { failure } = request;
   switch (failure.kind) {
@@ -32,7 +32,7 @@ const mapEnginePassFailureToLoadFailure = (request: {
         ? {
             kind: "file-malformed",
             path: "disciplines.json",
-            detail: request.loadFailureDetail({ failure: failure.failure }),
+            detail: request.mapLoadFailureToDetail({ failure: failure.failure }),
           }
         : failure.failure;
     case "projection-not-current":
@@ -47,7 +47,7 @@ const mapEnginePassFailureToLoadFailure = (request: {
 export const createVersionOneProofReport = async (
   request: ProofInput & {
     readonly pass: EnginePass;
-    readonly loadFailureDetail: LoadFailureDetail;
+    readonly mapLoadFailureToDetail: LoadFailureDetail;
   },
 ): Promise<Result<CheckReport, LoadFailure>> => {
   const records: readonly ExceptionRecord[] = request.exceptions.records;
@@ -57,7 +57,7 @@ export const createVersionOneProofReport = async (
       outcome: "failed",
       error: mapEnginePassFailureToLoadFailure({
         failure: engine.error,
-        loadFailureDetail: request.loadFailureDetail,
+        mapLoadFailureToDetail: request.mapLoadFailureToDetail,
       }),
     };
   }

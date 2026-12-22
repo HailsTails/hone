@@ -53,7 +53,7 @@ describe("createVersionOneProofReport", () => {
       assessment: [],
       unmeasured: [],
       pass: { findingsFor },
-      loadFailureDetail: vi.fn<LoadFailureDetail>(),
+      mapLoadFailureToDetail: vi.fn<LoadFailureDetail>(),
     });
 
     expect(findingsFor).toHaveBeenCalledExactlyOnceWith({ records: [debt] });
@@ -102,7 +102,7 @@ describe("createVersionOneProofReport", () => {
       assessment: [],
       unmeasured: [],
       pass: { findingsFor },
-      loadFailureDetail: vi.fn<LoadFailureDetail>(),
+      mapLoadFailureToDetail: vi.fn<LoadFailureDetail>(),
     });
 
     expect(report).toEqual({
@@ -138,7 +138,7 @@ describe("createVersionOneProofReport", () => {
       assessment: [],
       unmeasured: [],
       pass: { findingsFor },
-      loadFailureDetail: vi.fn<LoadFailureDetail>(),
+      mapLoadFailureToDetail: vi.fn<LoadFailureDetail>(),
     });
 
     expect(report).toEqual({
@@ -162,7 +162,7 @@ describe("createVersionOneProofReport", () => {
         failure: { kind: "symptom-unheld", symptom: { ruleSet: "hone", name: "loop-keyword" } },
       },
     });
-    const loadFailureDetail = vi
+    const mapLoadFailureToDetail = vi
       .fn<LoadFailureDetail>()
       .mockReturnValue("hone/loop-keyword is held by no catalogue");
 
@@ -173,7 +173,7 @@ describe("createVersionOneProofReport", () => {
       assessment: [],
       unmeasured: [],
       pass: { findingsFor },
-      loadFailureDetail,
+      mapLoadFailureToDetail,
     });
 
     expect(report).toEqual({
@@ -184,7 +184,7 @@ describe("createVersionOneProofReport", () => {
         detail: "hone/loop-keyword is held by no catalogue",
       },
     });
-    expect(loadFailureDetail.mock.calls).toEqual([
+    expect(mapLoadFailureToDetail.mock.calls).toEqual([
       [{ failure: { kind: "symptom-unheld", symptom: { ruleSet: "hone", name: "loop-keyword" } } }],
     ]);
   });

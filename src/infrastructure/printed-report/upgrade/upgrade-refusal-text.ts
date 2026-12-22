@@ -423,7 +423,7 @@ const mapProofRunFailureToLines = (request: {
     case "run-load-failed":
       return [
         `${run} failed. ${action.lines}`,
-        ...runLoadFailureLines({ failure: failure.failure, upgradeCommand: undefined }),
+        ...mapRunLoadFailureToLines({ failure: failure.failure, upgradeCommand: undefined }),
       ];
   }
 };

@@ -34,7 +34,9 @@ export const createEslintPlugin = async <Plugin>(request: {
   if (checks.outcome === "failed") {
     return {
       outcome: "failed",
-      error: mapRunLoadFailureToLines({ failure: checks.error, upgradeCommand: undefined }).join("\n"),
+      error: mapRunLoadFailureToLines({ failure: checks.error, upgradeCommand: undefined }).join(
+        "\n",
+      ),
     };
   }
   const plugin = await request.buildPlugin({

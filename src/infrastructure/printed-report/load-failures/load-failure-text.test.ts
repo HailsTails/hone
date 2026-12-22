@@ -310,7 +310,7 @@ describe("mapLoadFailureToDetail", () => {
   });
 
   it("puts each failure of a runner-failed on its own line, one failure reading as it would alone", () => {
-    const failureDetail = loadFailureDetail({
+    const failureDetail = mapLoadFailureToDetail({
       failure: {
         kind: "runner-failed",
         mechanism: WALKER,
