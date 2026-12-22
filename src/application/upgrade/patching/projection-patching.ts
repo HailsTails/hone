@@ -1,3 +1,4 @@
+import type { LoadFailure } from "../../../domain/report/load-failure.ts";
 import type { AbsolutePath } from "../../../domain/repository/absolute-path-types.ts";
 import { isAbsolutePath } from "../../../domain/repository/absolute-path.ts";
 import type { RepoPath } from "../../../domain/repository/repo-path-types.ts";
@@ -19,7 +20,7 @@ const VERSION_ONE_ESLINT_PROJECTION = /(?:^|\/)disciplines\.eslint\.mjs$/;
 export type VersionOneImportsMapping = (request: {
   readonly file: RepoPath;
   readonly text: string;
-}) => Promise<Result<VersionTwoImports, { readonly detail: string }>>;
+}) => Promise<Result<VersionTwoImports, LoadFailure>>;
 
 export type ProjectionPatchRequest = {
   readonly mapImports: VersionOneImportsMapping;
@@ -85,7 +86,7 @@ const findDroppedNamespaceNaming = (
       };
 };
 
-const plannedPatchOf = async (
+const createPlannedPatch = async (
   request: ProjectionPatchRequest & { readonly file: RepoPath },
 ): Promise<Result<readonly PlannedFile[], ProofRefusal>> => {
   const path = request.queries.path.join({ segments: [request.repoRoot, request.file] });
@@ -129,7 +130,7 @@ const plannedPatchOf = async (
       error: {
         kind: "version-one-imports-unmapped",
         file: request.file,
-        detail: mapped.error.detail,
+        failure: mapped.error,
         unrestored: [],
         removedByVersionOne: [],
       },
@@ -152,7 +153,7 @@ const plannedPatchesOf = async (
   const planned = await Promise.all(
     request.trackedPaths
       .filter((file) => VERSION_ONE_ESLINT_PROJECTION.test(file))
-      .map((file) => plannedPatchOf({ ...request, file })),
+      .map((file) => createPlannedPatch({ ...request, file })),
   );
   const refused = planned.find((each) => each.outcome === "failed");
   return (

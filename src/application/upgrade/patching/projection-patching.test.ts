@@ -1,5 +1,6 @@
 import { assert, describe, expect, it, vi } from "vitest";
 
+import type { LoadFailure } from "../../../domain/report/load-failure.ts";
 import { createAbsoluteRoot } from "../../../domain/repository/absolute-path.ts";
 import { createRepoPath } from "../../../domain/repository/repo-path.ts";
 import { everyOk } from "../../../domain/settings/every-ok.ts";
@@ -321,12 +322,15 @@ describe("patchedProjectionsOf", () => {
     const projection = createRepoPath(PROJECTION);
     assert(projection.outcome === "ok");
     const apply = vi.fn<ProofEffects["apply"]>();
+    const unmapped: LoadFailure = {
+      kind: "unexpected-error",
+      detail: "the folder of disciplines.eslint.mjs is not an absolute path",
+    };
 
     const patched = await patchedProjectionsOf({
-      mapImports: vi.fn<VersionOneImportsMapping>().mockResolvedValueOnce({
-        outcome: "failed",
-        error: { detail: "the folder of disciplines.eslint.mjs is not an absolute path" },
-      }),
+      mapImports: vi
+        .fn<VersionOneImportsMapping>()
+        .mockResolvedValueOnce({ outcome: "failed", error: unmapped }),
       queries: {
         fileText: {
           read: vi
@@ -351,7 +355,7 @@ describe("patchedProjectionsOf", () => {
       error: {
         kind: "version-one-imports-unmapped",
         file: PROJECTION,
-        detail: "the folder of disciplines.eslint.mjs is not an absolute path",
+        failure: unmapped,
         unrestored: [],
         removedByVersionOne: [],
       },

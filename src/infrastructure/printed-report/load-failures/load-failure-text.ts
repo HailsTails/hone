@@ -140,7 +140,7 @@ const mapLoadFailureToDetails = (request: {
 
 export const mapLoadFailureToDetail = (request: {
   readonly failure: LoadFailure | SymptomUnheld;
-}): string => mapLoadFailureToDetails(request).join(" ");
+}): string => mapLoadFailureToDetails(request).join("\n");
 
 export const mapDetailToLoadFailureLine = (request: { readonly detail: string }): string =>
   `load failure: ${request.detail}`;

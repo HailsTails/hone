@@ -10,7 +10,7 @@ import type { ProofWrites } from "../proof-writes/proof-writes.ts";
 import type { VersionOneProjection } from "./team-config-finder.ts";
 import {
   type VersionOneProjectionSources,
-  versionOneProjectionsOver,
+  createVersionOneProjectionsReading,
 } from "./version-one-projections-reading.ts";
 
 const PROJECTION_FILE = "/repo/disciplines.eslint.mjs";
@@ -47,7 +47,7 @@ const createProjectionSources = (request: {
     .mockReturnValue({ outcome: "ok", value: request.found }),
 });
 
-describe("versionOneProjectionsOver", () => {
+describe("createVersionOneProjectionsReading", () => {
   it("takes the projections from the files version 1 left unchanged and removed nothing", async () => {
     const paths = everyOk({
       entries: [
@@ -72,15 +72,14 @@ describe("versionOneProjectionsOver", () => {
       found,
     });
 
-    const projections = await versionOneProjectionsOver(sources)();
+    const projections = await createVersionOneProjectionsReading(sources)();
+    const configCalls = vi.mocked(sources.teamConfigsOf).mock.calls;
 
     expect(projections).toEqual({
       written: recorded,
       removed: [],
       outcome: { outcome: "ok", value: found },
     });
-
-    const configCalls = vi.mocked(sources.teamConfigsOf).mock.calls;
     expect(configCalls).toEqual([
       [{ projections: ["disciplines.eslint.mjs", "packages/a/disciplines.eslint.mjs"] }],
     ]);
@@ -110,15 +109,14 @@ describe("versionOneProjectionsOver", () => {
       found,
     });
 
-    const projections = await versionOneProjectionsOver(sources)();
+    const projections = await createVersionOneProjectionsReading(sources)();
+    const configCalls = vi.mocked(sources.teamConfigsOf).mock.calls;
 
     expect(projections).toEqual({
       written: recorded,
       removed: ["gone/disciplines.eslint.mjs"],
       outcome: { outcome: "ok", value: found },
     });
-
-    const configCalls = vi.mocked(sources.teamConfigsOf).mock.calls;
     expect(configCalls).toEqual([[{ projections: ["disciplines.eslint.mjs"] }]]);
   });
 
@@ -148,15 +146,14 @@ describe("versionOneProjectionsOver", () => {
       ],
     });
 
-    const reading = await versionOneProjectionsOver(sources)();
+    const reading = await createVersionOneProjectionsReading(sources)();
+    const configCalls = vi.mocked(sources.teamConfigsOf).mock.calls;
 
     expect(reading).toEqual({
       written: recorded,
       removed: ["gone/disciplines.eslint.mjs"],
       outcome: { outcome: "ok", value: found },
     });
-
-    const configCalls = vi.mocked(sources.teamConfigsOf).mock.calls;
     expect(configCalls).toEqual([
       [{ projections: ["disciplines.eslint.mjs", "packages/a/disciplines.eslint.mjs"] }],
     ]);
@@ -186,7 +183,7 @@ describe("versionOneProjectionsOver", () => {
       ],
     });
 
-    const projections = await versionOneProjectionsOver(sources)();
+    const projections = await createVersionOneProjectionsReading(sources)();
 
     expect(projections).toEqual({
       written: recorded,
@@ -227,7 +224,7 @@ describe("versionOneProjectionsOver", () => {
       }),
     };
 
-    const projections = await versionOneProjectionsOver(sources)();
+    const projections = await createVersionOneProjectionsReading(sources)();
 
     expect(projections).toEqual({
       written: recorded,
@@ -248,18 +245,25 @@ describe("versionOneProjectionsOver", () => {
     const recorded = createRecorded(projectionFile.value);
     const sources: VersionOneProjectionSources = {
       writes: vi.fn<VersionOneProjectionSources["writes"]>().mockReturnValue(recorded),
-      project: vi
-        .fn<VersionOneProjectionSources["project"]>()
-        .mockResolvedValue({ outcome: "failed", error: { detail: "disk full" } }),
+      project: vi.fn<VersionOneProjectionSources["project"]>().mockResolvedValue({
+        outcome: "failed",
+        error: { kind: "unexpected-error", detail: "disk full" },
+      }),
       teamConfigsOf: vi.fn<VersionOneProjectionSources["teamConfigsOf"]>(),
     };
 
-    const projections = await versionOneProjectionsOver(sources)();
+    const projections = await createVersionOneProjectionsReading(sources)();
 
     expect(projections).toEqual({
       written: recorded,
       removed: [],
-      outcome: { outcome: "failed", error: { kind: "project-failed", detail: "disk full" } },
+      outcome: {
+        outcome: "failed",
+        error: {
+          kind: "project-failed",
+          failure: { kind: "unexpected-error", detail: "disk full" },
+        },
+      },
     });
   });
 });

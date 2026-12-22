@@ -2,12 +2,12 @@ import { assert, describe, expect, it } from "vitest";
 
 import type { RunLoadFailure } from "../../../domain/report/run-load-failure.ts";
 import { createRepoPath } from "../../../domain/repository/repo-path.ts";
-import { runLoadFailureLine, mapRunLoadFailureToLines } from "./load-failure-lines.ts";
+import { mapRunLoadFailureToLines } from "./load-failure-lines.ts";
 
 const UPGRADE_COMMAND =
   "node /work/shop/node_modules/@hailstails/hone/src/hone.js upgrade --repo /work/shop";
 
-describe("runLoadFailureLine", () => {
+describe("mapRunLoadFailureToLines, one failure", () => {
   it.each<{
     readonly name: string;
     readonly failure: RunLoadFailure;
@@ -38,9 +38,9 @@ describe("runLoadFailureLine", () => {
       line: /^load failure: upgrade-needed disciplines\.json: .*\bnode \/work\/shop\/node_modules\/@hailstails\/hone\/src\/hone\.js upgrade --repo \/work\/shop\b/u,
     },
   ])("prints $name", ({ failure, line }) => {
-    const printed = runLoadFailureLine({ failure, upgradeCommand: UPGRADE_COMMAND });
+    const printed = mapRunLoadFailureToLines({ failure, upgradeCommand: UPGRADE_COMMAND });
 
-    expect(printed).toMatch(line);
+    expect(printed).toEqual([expect.stringMatching(line)]);
   });
 
   it("prints a records failure", () => {
@@ -54,11 +54,11 @@ describe("runLoadFailureLine", () => {
       },
     };
 
-    const printed = runLoadFailureLine({ failure, upgradeCommand: UPGRADE_COMMAND });
+    const printed = mapRunLoadFailureToLines({ failure, upgradeCommand: UPGRADE_COMMAND });
 
-    expect(printed).toBe(
+    expect(printed).toEqual([
       'load failure: records-refused "hone-records/debt/claimed type.json" not-a-records-file',
-    );
+    ]);
   });
 
   it("prints an engines failure, its detail put on one line", () => {
@@ -73,11 +73,11 @@ describe("runLoadFailureLine", () => {
       },
     };
 
-    const printed = runLoadFailureLine({ failure, upgradeCommand: UPGRADE_COMMAND });
+    const printed = mapRunLoadFailureToLines({ failure, upgradeCommand: UPGRADE_COMMAND });
 
-    expect(printed).toBe(
+    expect(printed).toEqual([
       "load failure: engine-failed walker file-unparseable src/a.ts line 1\\nline 2",
-    );
+    ]);
   });
 });
 

@@ -16,6 +16,7 @@ import {
   VERSION_ONE_SETTINGS_FILE_NAME,
 } from "../../../domain/settings/settings-file.ts";
 import type { ProjectionRequest } from "../../ports/engine/runner-module.ts";
+import type { LoadFailureDetail } from "../../ports/report/load-failure-detail.ts";
 import type { EnginePass, EnginePassFailure } from "../../ports/upgrade/engine-pass.ts";
 import type { CheckedVersionOneProjection } from "../../ports/upgrade/version-one-measurement.ts";
 import type {
@@ -37,19 +38,14 @@ import {
 } from "./named-version-one-engine-pass.ts";
 import type { VersionOneCheckInput } from "./version-one-check-input.ts";
 import { createVersionOneNames } from "./version-one-observations.ts";
-import { versionOneProofReportOf } from "./version-one-proof-report.ts";
+import { createVersionOneProofReport } from "./version-one-proof-report.ts";
 
 type BeforeInput = Pick<
   NamedVersionOnePassRequest,
-  | "sources"
-  | "readPiece"
-  | "selection"
-  | "versionOne"
-  | "mapLoadFailureToDetail"
-  | "measureVersionOne"
-  | "engine"
+  "sources" | "readPiece" | "selection" | "versionOne" | "measureVersionOne" | "engine"
 > & {
   readonly check: VersionOneCheckInput;
+  readonly mapLoadFailureToDetail: LoadFailureDetail;
   readonly projection: VersionOneProjectionPort;
   readonly projectionFile: RepoPath;
 };
@@ -120,11 +116,13 @@ const createCheckedProjection = async (
   if (projection.clauses.length === 0) return { outcome: "ok", value: undefined };
   const inspected = await request.projection.inspect(projection);
   if (inspected.outcome === "failed") {
-    return validationFailed(
-      request.mapLoadFailureToDetail({
+    return {
+      outcome: "failed",
+      error: {
+        kind: "version-one-unloaded",
         failure: { kind: "runner-failed", mechanism: ESLINT, failures: inspected.error },
-      }),
-    );
+      },
+    };
   }
   const names = createVersionOneNames({
     selected: request.ready.selected.selection.selected,
@@ -159,7 +157,6 @@ const createNamedPass = (request: BeforeInput & { readonly ready: Ready }): Engi
     sources: request.sources,
     readPiece: request.readPiece,
     settingsPath: SETTINGS_FILE_NAME,
-    mapLoadFailureToDetail: request.mapLoadFailureToDetail,
     checkProjection: ({ records }) => createCheckedProjection({ ...request, records }),
   });
 
@@ -200,7 +197,10 @@ const createBeforeEnginePass = ({ request, readReady }: ReadBefore): EnginePass 
   findingsFor: (given) => {
     const ready = readReady();
     return ready.outcome === "failed"
-      ? Promise.resolve(validationFailed(request.mapLoadFailureToDetail({ failure: ready.error })))
+      ? Promise.resolve({
+          outcome: "failed",
+          error: { kind: "version-one-unloaded", failure: ready.error },
+        })
       : createNamedPass({ ...request, ready: ready.value }).findingsFor(given);
   },
 });
@@ -230,11 +230,12 @@ const createProofReport = async ({
   });
   const records = exceptions.records;
   const touched = createUpgradeTouchedSet({ assessment: check.assessment });
-  return versionOneProofReportOf({
+  return createVersionOneProofReport({
     selection,
     exceptions,
     touched,
     pass,
+    mapLoadFailureToDetail: request.mapLoadFailureToDetail,
     assessment: partialAssessmentsOf({ assessment: check.assessment, records }),
     unmeasured: unmeasuredOf({ touched, records, exceptionBaseline }),
   });

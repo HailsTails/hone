@@ -309,6 +309,23 @@ describe("mapLoadFailureToDetail", () => {
     );
   });
 
+  it("puts each failure of a runner-failed on its own line, one failure reading as it would alone", () => {
+    const failureDetail = loadFailureDetail({
+      failure: {
+        kind: "runner-failed",
+        mechanism: WALKER,
+        failures: [
+          { kind: "tool-failed", detail: "the parser crashed" },
+          { kind: "plugin-conflict", detail: "two plugins named acme" },
+        ],
+      },
+    });
+
+    expect(failureDetail).toBe(
+      "runner-failed walker tool-failed the parser crashed\nrunner-failed walker plugin-conflict two plugins named acme",
+    );
+  });
+
   it("names the symptom no catalogue holds after its kind", () => {
     const acme = createRuleSetName("acme");
     assert(acme.outcome === "ok");

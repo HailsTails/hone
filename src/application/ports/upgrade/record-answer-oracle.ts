@@ -1,8 +1,10 @@
+import type { SymptomUnheld } from "../../../domain/language-layer/rule-content.ts";
 import type { ExceptionRecord } from "../../../domain/records/discipline-exceptions/exception-record.ts";
 import type {
   CarveOutAnswer,
   LocationAnswer,
 } from "../../../domain/records/upgrade/records-mapping.ts";
+import type { LoadFailure } from "../../../domain/report/load-failure.ts";
 import type { RepoPath } from "../../../domain/repository/repo-path-types.ts";
 import type { Result } from "../../../domain/result.ts";
 
@@ -36,6 +38,7 @@ export type RecordAnswered = CarveOutAnswered | LocationAnswered;
 
 export type OracleFailure =
   | { readonly kind: "version-one-run-failed"; readonly detail: string }
+  | { readonly kind: "version-one-unloaded"; readonly failure: LoadFailure | SymptomUnheld }
   | {
       readonly kind: "projection-not-current";
       readonly file: RepoPath;

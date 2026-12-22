@@ -294,6 +294,42 @@ describe("readChains", () => {
       },
     });
   });
+  it("fails as not read, with one load failure line per failure of an engine", () => {
+    const catalogueStagesOver = vi.fn<CatalogueStagesOver>().mockReturnValue({
+      catalogue: vi.fn<VersionTwoStages["catalogue"]>().mockReturnValue({
+        outcome: "failed",
+        error: {
+          context: "engines",
+          failure: {
+            kind: "engine-failed",
+            engine: "eslint",
+            failures: [
+              { kind: "tool-failed", detail: "the parser crashed" },
+              { kind: "plugin-conflict", detail: "two plugins named acme" },
+            ],
+          },
+        },
+      }),
+      settings: vi.fn<VersionTwoStages["settings"]>(),
+    });
+
+    const read = readChains({
+      path: PATH,
+      catalogueStagesOver,
+      moduleUrl: MODULE_URL,
+      repo: "shop",
+      name: "no-hidden-effects",
+    });
+
+    expect(read).toEqual({
+      outcome: "failed",
+      error: {
+        kind: "chain-not-read",
+        detail:
+          "load failure: engine-failed eslint tool-failed the parser crashed\nload failure: engine-failed eslint plugin-conflict two plugins named acme",
+      },
+    });
+  });
 });
 
 describe("readCatalogueChains", () => {

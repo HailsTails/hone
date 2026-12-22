@@ -45,7 +45,7 @@ import {
   type PlannedProjectionPorts,
   createPlannedProjection,
 } from "../../application/upgrade/command/planned-projection.ts";
-import { versionOneProjectionsOfRepository } from "../../application/upgrade/command/version-one-projections.ts";
+import { createRepositoryVersionOneProjections } from "../../application/upgrade/command/version-one-projections.ts";
 import type { FoundTreeChanges } from "../../application/upgrade/found-tree/found-tree-git.ts";
 import { versionOneMentionsOf } from "../../application/upgrade/mentions/version-one-mentions.ts";
 import type { VersionOneImportsMapping } from "../../application/upgrade/patching/projection-patching.ts";
@@ -346,12 +346,11 @@ const createVersionOneProjections = (
     readonly writes: RecordedFileText["writes"];
   },
 ): VersionOneProjectionsOf => {
-  const { ports, command, located, prepared } = request;
-  return versionOneProjectionsOfRepository({
+  const { command, located, prepared } = request;
+  return createRepositoryVersionOneProjections({
     writes: request.writes,
     project: () =>
       request.before.prepareProjections(prepared.read.reading.heads.map(({ record }) => record)),
-    mapLoadFailureToDetail: ports.mapLoadFailureToDetail,
     fileText: command.fileText,
     path: command.path,
     repoRoot: located.repoRoot,
@@ -363,15 +362,7 @@ const createVersionOneImportsMapping = (
   request: PreparedInput & { readonly before: Pick<UpgradeBefore, "mapProjectionImports"> },
 ): VersionOneImportsMapping => {
   const records = request.prepared.read.reading.heads.map(({ record }) => record);
-  return async ({ file, text }) => {
-    const mapped = await request.before.mapProjectionImports({ records, file, text });
-    return mapped.outcome === "failed"
-      ? {
-          outcome: "failed",
-          error: { detail: request.ports.mapLoadFailureToDetail({ failure: mapped.error }) },
-        }
-      : mapped;
-  };
+  return ({ file, text }) => request.before.mapProjectionImports({ records, file, text });
 };
 
 const createProofRequest = (

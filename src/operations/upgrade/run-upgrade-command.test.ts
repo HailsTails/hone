@@ -903,11 +903,7 @@ describe("runUpgrade", () => {
             read: () => ({ outcome: "failed", error: SELECTION_ABSENT }),
           }),
         },
-        ports: {
-          ...PORTS,
-          versionOneProjectionOf,
-          mapLoadFailureToDetail: () => "selection is absent",
-        },
+        ports: { ...PORTS, versionOneProjectionOf },
         proofOf,
       }),
     );
@@ -922,7 +918,7 @@ describe("runUpgrade", () => {
       removed: [],
       outcome: {
         outcome: "failed",
-        error: { kind: "project-failed", detail: "selection is absent" },
+        error: { kind: "project-failed", failure: SELECTION_ABSENT },
       },
     });
     expect(write.mock.calls).toEqual([[{ path: projection.value, text: "projected" }]]);
@@ -964,7 +960,6 @@ describe("runUpgrade", () => {
           versionOneProjectionOf: vi
             .fn<UpgradePorts["versionOneProjectionOf"]>()
             .mockReturnValue({ inspect: vi.fn(), prepare: vi.fn(), mapImportsToVersionTwo }),
-          mapLoadFailureToDetail: () => "selection is absent",
         },
         proofOf,
       }),
@@ -976,7 +971,7 @@ describe("runUpgrade", () => {
       text: "export default [];\n",
     });
 
-    expect(mapped).toEqual({ outcome: "failed", error: { detail: "selection is absent" } });
+    expect(mapped).toEqual({ outcome: "failed", error: SELECTION_ABSENT });
     expect(mapImportsToVersionTwo).not.toHaveBeenCalled();
   });
 

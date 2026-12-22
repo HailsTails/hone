@@ -24,7 +24,7 @@ import {
 } from "../domain/settings/settings-file.ts";
 import { parseUpgradeArguments } from "../infrastructure/command-line/arguments/command-arguments.ts";
 import { createRemedyLocation } from "../infrastructure/command-line/arguments/tool-invocations.ts";
-import { proofRunsOf } from "../infrastructure/command-line/proof-runs.ts";
+import { createProofRuns } from "../infrastructure/command-line/proof-runs.ts";
 import { createItemFileTexts } from "../infrastructure/content-files/item-folders/item-text.ts";
 import { readShippedCatalogues } from "../infrastructure/content-files/symptom-catalogues/shipped-catalogues.ts";
 import { upgradeRuleSetCataloguesOf } from "../infrastructure/content-files/symptom-catalogues/upgrade-rule-set-catalogues.ts";
@@ -244,7 +244,7 @@ export const createUpgradeInput = (
     createItemFileTexts,
     importsRewriterOf: createUpgradeImportsRewriter(request),
     ...createVersionOneReads(ports),
-    proofRunsOf,
+    proofRunsOf: createProofRuns,
     proofOf: upgradeProof,
     foundTreeReach: (changes) => createFoundTreeReach({ ...request, ...changes }),
     settingsText: createSettingsText({ fileText, path, repoRoot: located.repoRoot, settingsFile }),

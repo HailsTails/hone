@@ -24,7 +24,11 @@ import type { CheckBinding, LintCheckBinding } from "../../../domain/runner/chec
 import { DEFAULT_CONVENTIONS } from "../../../domain/settings/conventions.ts";
 import { everyOk } from "../../../domain/settings/every-ok.ts";
 import { DEFAULT_TEST_FILES } from "../../../domain/settings/test-files.ts";
-import type { LoadedEngine, NamedEnginePort } from "../../ports/engine/engine-port.ts";
+import type {
+  LoadedEngine,
+  NamedEngineFailure,
+  NamedEnginePort,
+} from "../../ports/engine/engine-port.ts";
 import type { NamedEngineRun, NamedEngineRunRequest } from "../../ports/engine/engine-run.ts";
 import type { RunnerLocation } from "../../ports/engine/runner-location.ts";
 import type { CheckedVersionOneProjection } from "../../ports/upgrade/version-one-measurement.ts";
@@ -203,7 +207,6 @@ const createInputFixtures = (request: { readonly loops: ClauseAddress }) => {
     sources: { settingsFile: vi.fn(), ruleSetRoot: vi.fn(), catalogue: vi.fn() },
     readPiece: vi.fn(),
     checkProjection: vi.fn(),
-    mapLoadFailureToDetail: vi.fn(),
   } satisfies Omit<NamedVersionOnePassRequest, "repoRoot" | "installRoot">;
 
   const walkerLocation = {
@@ -661,6 +664,52 @@ describe("createNamedVersionOneEnginePass", () => {
     });
   });
 
+  it("refuses with the load failure when a selected check's engine cannot load", async () => {
+    const loops = createClauseAddress("CD-15#loops");
+    assert(loops.outcome === "ok");
+    const fixtures = createPassFixtures({ loops: loops.value });
+    const roots = everyOk({ entries: [REPO, INSTALL] as const, resolve: createAbsoluteRoot });
+    assert(roots.outcome === "ok");
+    const [repoRoot, installRoot] = roots.value;
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    const failure: NamedEngineFailure = {
+      kind: "runner-failed",
+      mechanism: "walker",
+      failures: [
+        { kind: "tool-failed", detail: "the parser crashed" },
+        { kind: "plugin-conflict", detail: "two plugins named acme" },
+      ],
+    };
+    const pass = createNamedVersionOneEnginePass({
+      ...fixtures.input,
+      repoRoot,
+      installRoot,
+      versionOne: createVersionOneContent({ catalogues: [fixtures.upgradeCatalogue] }),
+      sources: {
+        ...fixtures.input.sources,
+        ruleSetRoot: vi.fn().mockReturnValue({ outcome: "ok", value: installRoot }),
+        catalogue: vi.fn().mockReturnValue(fixtures.catalogueHeld),
+      },
+      readPiece: vi
+        .fn()
+        .mockReturnValue({ outcome: "ok", value: createWalkerPiece(firstEdition.value) }),
+      checkProjection: vi.fn().mockResolvedValue({ outcome: "ok", value: undefined }),
+      engine: {
+        load: vi
+          .fn<NamedEnginePort["load"]>()
+          .mockResolvedValue({ outcome: "failed", error: failure }),
+      },
+    });
+
+    const found = await pass.findingsFor({ records: [] });
+
+    expect(found).toEqual({
+      outcome: "failed",
+      error: { kind: "version-one-unloaded", failure },
+    });
+  });
+
   it("refuses when a check names a symptom no catalogue holds", async () => {
     const loops = createClauseAddress("CD-15#loops");
     assert(loops.outcome === "ok");
@@ -673,12 +722,10 @@ describe("createNamedVersionOneEnginePass", () => {
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const walkerPiece = createWalkerPiece(firstEdition.value);
-    const mapLoadFailureToDetail = vi.fn().mockReturnValue("the symptom is unheld");
     const pass = createNamedVersionOneEnginePass({
       ...fixtures.input,
       repoRoot,
       installRoot,
-      mapLoadFailureToDetail,
       versionOne: createVersionOneContent({
         catalogues: [
           {
@@ -706,12 +753,12 @@ describe("createNamedVersionOneEnginePass", () => {
 
     expect(found).toEqual({
       outcome: "failed",
-      error: { kind: "version-one-run-failed", detail: "the symptom is unheld" },
-    });
-    expect(mapLoadFailureToDetail).toHaveBeenCalledWith({
-      failure: {
-        kind: "symptom-unheld",
-        symptom: { ruleSet: TOOL_RULE_SET, name: "loop-keyword" },
+      error: {
+        kind: "version-one-unloaded",
+        failure: {
+          kind: "symptom-unheld",
+          symptom: { ruleSet: TOOL_RULE_SET, name: "loop-keyword" },
+        },
       },
     });
   });

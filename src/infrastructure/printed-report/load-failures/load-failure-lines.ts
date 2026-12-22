@@ -78,8 +78,3 @@ export const mapRunLoadFailureToLines = (request: {
     ...rest.map((failure) => mapEachFailureToLine({ failure, upgradeCommand })),
   ];
 };
-
-export const runLoadFailureLine = (request: {
-  readonly failure: RunLoadFailure;
-  readonly upgradeCommand: string | undefined;
-}): string => mapRunLoadFailureToLines(request).join(" ");

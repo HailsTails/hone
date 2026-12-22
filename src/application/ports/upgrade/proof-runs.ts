@@ -12,7 +12,10 @@ import type { RepoPath } from "../../../domain/repository/repo-path-types.ts";
 import type { Result } from "../../../domain/result.ts";
 import type { ShownPathOf } from "../installation/shown-path-of.ts";
 
-export type ProofRunFailure = { readonly kind: "run-failed"; readonly detail: string };
+export type ProofRunFailure =
+  | { readonly kind: "run-failed"; readonly detail: string }
+  | { readonly kind: "load-failed"; readonly failure: LoadFailure }
+  | { readonly kind: "run-load-failed"; readonly failure: RunLoadFailure };
 
 export type ProofWritten = { readonly written: readonly RepoPath[] };
 

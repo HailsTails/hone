@@ -1,3 +1,4 @@
+import type { LoadFailure } from "../../../domain/report/load-failure.ts";
 import type { RepoPath } from "../../../domain/repository/repo-path-types.ts";
 import type { Result } from "../../../domain/result.ts";
 import type { ProjectionWrite } from "../../../domain/runner/runner-result-types.ts";
@@ -6,7 +7,7 @@ import type { ProofWrites } from "../proof-writes/proof-writes.ts";
 import type { VersionOneProjection } from "./team-config-finder.ts";
 
 export type ProjectionsRefusal =
-  | { readonly kind: "project-failed"; readonly detail: string }
+  | { readonly kind: "project-failed"; readonly failure: LoadFailure }
   | { readonly kind: "team-config-refused"; readonly refusal: TeamConfigRefusal }
   | { readonly kind: "slice-left-in-place"; readonly files: readonly RepoPath[] };
 
@@ -20,7 +21,7 @@ export type VersionOneProjectionsOf = () => Promise<VersionOneProjectionsReading
 
 export type VersionOneProjectionSources = {
   readonly writes: () => ProofWrites;
-  readonly project: () => Promise<Result<readonly ProjectionWrite[], { readonly detail: string }>>;
+  readonly project: () => Promise<Result<readonly ProjectionWrite[], LoadFailure>>;
   readonly teamConfigsOf: (request: {
     readonly projections: readonly RepoPath[];
   }) => Result<readonly VersionOneProjection[], TeamConfigRefusal>;
@@ -70,7 +71,7 @@ const readOver = (request: {
     : { written, removed, outcome: configs };
 };
 
-export const versionOneProjectionsOver =
+export const createVersionOneProjectionsReading =
   (sources: VersionOneProjectionSources): VersionOneProjectionsOf =>
   async () => {
     const projected = await sources.project();
@@ -78,7 +79,7 @@ export const versionOneProjectionsOver =
       ? refusedWith({
           written: sources.writes(),
           removed: [],
-          refusal: { kind: "project-failed", detail: projected.error.detail },
+          refusal: { kind: "project-failed", failure: projected.error },
         })
       : readOver({ writes: projected.value, sources });
   };

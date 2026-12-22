@@ -3,11 +3,6 @@
   "records": [
     {
       "answers": "test-steps-run-together#test-body",
-      "file": "src/application/upgrade/proof/version-one-projections-reading.test.ts",
-      "findings": 3
-    },
-    {
-      "answers": "test-steps-run-together#test-body",
       "file": "src/domain/settings/every-ok.test.ts",
       "findings": 2
     },
