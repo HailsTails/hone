@@ -60,29 +60,33 @@ export default [
     const mapped = mapVersionOneImportsToVersionTwo({
       text,
       imports,
-      namespacePluginSpecifier: "@hailstails/hone/namespace-plugin",
-      namespaces: [
+      plugins: [
         {
           namespace: "hone",
-          sources: [
-            "@hailstails/hone/reused-rules/typescript-eslint",
-            "@hailstails/hone/src/infrastructure/engines/protocol/plugin-rules/class-authoring.js",
+          importName: "piece0",
+          imports: [
+            'import piece0_create from "@hailstails/hone/namespace-plugin";',
+            'import piece0_0 from "@hailstails/hone/reused-rules/typescript-eslint";',
+            'import piece0_1 from "@hailstails/hone/src/infrastructure/engines/protocol/plugin-rules/class-authoring.js";',
           ],
-          rules: [
-            { rule: "no-class-authoring", source: 1 },
-            { rule: "no-extraneous-class", source: 0 },
-          ],
+          plugin:
+            'piece0_create({ namespace: "hone", rules: { "no-class-authoring": piece0_1.rules["no-class-authoring"], "no-extraneous-class": piece0_0.rules["no-extraneous-class"] } })',
+          rules: ["no-class-authoring", "no-extraneous-class"],
         },
         {
           namespace: "hone-cd2",
-          sources: ["@hailstails/hone/reused-rules/eslint"],
-          rules: [{ rule: "no-restricted-syntax", source: 0 }],
+          importName: "piece1",
+          imports: ['import piece1 from "@hailstails/hone/reused-rules/eslint";'],
+          plugin: "piece1",
+          rules: ["no-restricted-syntax"],
         },
       ],
     });
 
     expect(mapped).toEqual({
-      text: `import piece0_create from "@hailstails/hone/namespace-plugin";
+      outcome: "ok",
+      value: {
+        text: `import piece0_create from "@hailstails/hone/namespace-plugin";
 import piece0_0 from "@hailstails/hone/reused-rules/typescript-eslint";
 import piece0_1 from "@hailstails/hone/src/infrastructure/engines/protocol/plugin-rules/class-authoring.js";
 const piece0 = piece0_create({ namespace: "hone", rules: { "no-class-authoring": piece0_1.rules["no-class-authoring"], "no-extraneous-class": piece0_0.rules["no-extraneous-class"] } });
@@ -93,11 +97,12 @@ export default [
   { plugins: { hone: piece0, "hone-cd2": piece1 }, rules: { "hone/no-class-authoring": "error", "hone-cd2/no-restricted-syntax": "error" } },
 ];
 `,
-      droppedNamespaces: [],
+        droppedNamespaces: [],
+      },
     });
   });
 
-  it("binds each version 1 namespace that no planned check draws on to an empty namespace plugin and names each as dropped", () => {
+  it("names as dropped each version 1 namespace whose plugin holds no rule, binding its import to that plugin", () => {
     const text = `import piece1 from "@hailstails/hone/mechanisms/eslint/CD-2/cd2/cd2.eslint-plugin.js";
 import piece2 from "@hailstails/hone/mechanisms/eslint/CD-27/cd27/cd27.eslint-plugin.js";
 export default [{ plugins: { "hone-cd2": piece1, "hone-cd27": piece2 } }];
@@ -120,18 +125,67 @@ export default [{ plugins: { "hone-cd2": piece1, "hone-cd27": piece2 } }];
     const mapped = mapVersionOneImportsToVersionTwo({
       text,
       imports,
-      namespaces: [],
-      namespacePluginSpecifier: "@hailstails/hone/namespace-plugin",
+      plugins: [
+        {
+          namespace: "hone-cd2",
+          importName: "piece1",
+          imports: ['import piece1_create from "@hailstails/hone/namespace-plugin";'],
+          plugin: 'piece1_create({ namespace: "hone-cd2", rules: {  } })',
+          rules: [],
+        },
+        {
+          namespace: "hone-cd27",
+          importName: "piece2",
+          imports: ['import piece2_create from "@hailstails/hone/namespace-plugin";'],
+          plugin: 'piece2_create({ namespace: "hone-cd27", rules: {  } })',
+          rules: [],
+        },
+      ],
     });
 
     expect(mapped).toEqual({
-      text: `import piece1_create from "@hailstails/hone/namespace-plugin";
+      outcome: "ok",
+      value: {
+        text: `import piece1_create from "@hailstails/hone/namespace-plugin";
 const piece1 = piece1_create({ namespace: "hone-cd2", rules: {  } });
 import piece2_create from "@hailstails/hone/namespace-plugin";
 const piece2 = piece2_create({ namespace: "hone-cd27", rules: {  } });
 export default [{ plugins: { "hone-cd2": piece1, "hone-cd27": piece2 } }];
 `,
-      droppedNamespaces: ["hone-cd2", "hone-cd27"],
+        droppedNamespaces: ["hone-cd2", "hone-cd27"],
+      },
+    });
+  });
+
+  it("fails as a tool failure when the projection steps give no plugin for a version 1 import", () => {
+    const text = `import piece1 from "@hailstails/hone/mechanisms/eslint/CD-2/cd2/cd2.eslint-plugin.js";
+`;
+    const imports = [
+      {
+        statement:
+          'import piece1 from "@hailstails/hone/mechanisms/eslint/CD-2/cd2/cd2.eslint-plugin.js";',
+        importName: "piece1",
+        namespace: "hone-cd2",
+      },
+    ];
+
+    const mapped = mapVersionOneImportsToVersionTwo({
+      text,
+      imports,
+      plugins: [
+        {
+          namespace: "hone-cd2",
+          importName: "other",
+          imports: ['import other from "@hailstails/hone/reused-rules/eslint";'],
+          plugin: "other",
+          rules: ["no-restricted-syntax"],
+        },
+      ],
+    });
+
+    expect(mapped).toEqual({
+      outcome: "failed",
+      error: { kind: "tool-failed", detail: expect.any(String) },
     });
   });
 });

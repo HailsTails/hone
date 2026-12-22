@@ -878,6 +878,45 @@ describe("runUpgrade", () => {
     });
   });
 
+  it("hands the version 1 projection port the version 1 projection file", async () => {
+    const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
+    assert(roots.outcome === "ok");
+    const [repoRoot, installRoot] = roots.value;
+    const files = everyOk({ entries: DEFAULT_FILES, resolve: createRepoPath });
+    assert(files.outcome === "ok");
+    const [recordsFolder, settingsFile, projectionFile, vendor, versionOneSettings] = files.value;
+    const command = commandOver({ git: createListingGit({ tracked: TRACKED }) });
+    const versionOneProjectionOf = vi
+      .fn<UpgradePorts["versionOneProjectionOf"]>()
+      .mockReturnValue({ inspect: vi.fn(), prepare: vi.fn(), mapImportsToVersionTwo: vi.fn() });
+
+    await runUpgrade(
+      createUpgradeInput({
+        located: { repoRoot, installRoot },
+        paths: { recordsFolder, settingsFile, projectionFile, vendor, versionOneSettings },
+        command: {
+          ...command,
+          selectionRepositoryOf: () => ({
+            read: () => ({ outcome: "failed", error: SELECTION_ABSENT }),
+          }),
+        },
+        ports: { ...PORTS, versionOneProjectionOf },
+        proofOf: vi.fn<UpgradeInput["proofOf"]>().mockResolvedValue({
+          outcome: "failed",
+          error: {
+            kind: "unplaceable-path",
+            file: vendor,
+            unrestored: [],
+            removedByVersionOne: [],
+          },
+        }),
+      }),
+    );
+    const [[{ projectionFile: handed }]] = versionOneProjectionOf.mock.calls;
+
+    expect(handed).toEqual(projectionFile);
+  });
+
   it("records what version 1's own project writes through the ports the upgrade was given, for the proof to put back", async () => {
     const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
     assert(roots.outcome === "ok");

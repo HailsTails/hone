@@ -22,7 +22,7 @@ import {
   createChecksRunnerPorts,
   createRequestChecksRunner,
 } from "../infrastructure/engines/eslint/runner/checks-runner/checks-runner.ts";
-import { ESLINT_PROJECTED_KINDS } from "../infrastructure/engines/eslint/runner/embedded-runner/create-eslint-runner.ts";
+import { ESLINT_PROJECTED_KINDS } from "../infrastructure/engines/eslint/runner/eslint-runner-module.ts";
 import {
   createEslintProjectionFiles,
   type EslintProjectionFiles,
@@ -50,7 +50,7 @@ import { createDefaultPathPort } from "../infrastructure/node/path-port.ts";
 import type { ExecutionPort } from "../infrastructure/node/process/execution-port.ts";
 import { runVersionTwoCheck } from "../operations/check/version-two-check-command.ts";
 import { createToolPorts } from "./installed-ports.ts";
-import { runnerEnginesOver } from "./runner-engines.ts";
+import { createRunnerEngines } from "./runner-engines.ts";
 
 const ABSENT_ENTRY_KIND: EntryKindPort = { kindOf: () => "absent" };
 
@@ -259,7 +259,7 @@ const runCheck = (request: {
   const stages = fixturePorts.stagesOver({
     ports: {
       ...fixturePorts,
-      ...runnerEnginesOver({ runnerModuleOf: createFixtureRunnerLoader(request.eslint) }),
+      ...createRunnerEngines({ runnerModuleOf: createFixtureRunnerLoader(request.eslint) }),
       settingsSourcesOf: createFixtureSettings(request.settings),
     },
     locations: {

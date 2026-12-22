@@ -35,13 +35,6 @@ describe("createEslintProjectionFiles", () => {
       checksImport: "hone.eslint.checks.js",
     });
   });
-
-  it("builds the version 1 projection file", () => {
-    const files = createEslintProjectionFiles();
-
-    assert(files.outcome === "ok");
-    expect(files.value.versionOne).toBe("disciplines.eslint.mjs");
-  });
 });
 
 describe("mapKindToChecksProjectionOutputs", () => {
@@ -55,9 +48,7 @@ describe("mapKindToChecksProjectionOutputs", () => {
 
   it("gives the mjs outputs of the files it is handed", () => {
     const paths = everyOk({ entries: handedNames, resolve: createRepoPath });
-    const versionOne = createRepoPath("config/version-one.eslint.mjs");
     assert(paths.outcome === "ok");
-    assert(versionOne.outcome === "ok");
     const [configuration, declaration, checks, checksDeclaration, tsConfiguration] = paths.value;
     const mjs = {
       kind: "mjs",
@@ -73,7 +64,7 @@ describe("mapKindToChecksProjectionOutputs", () => {
       checks: tsConfiguration,
       checksImport: "team.checks.js",
     } as const;
-    const files = { checks: { mjs, ts }, versionOne: versionOne.value };
+    const files = { checks: { mjs, ts } };
 
     const outputs = mapKindToChecksProjectionOutputs({ kind: "mjs", files });
 
@@ -89,9 +80,7 @@ describe("mapKindToChecksProjectionOutputs", () => {
 
   it("gives the ts outputs of the files it is handed", () => {
     const paths = everyOk({ entries: handedNames, resolve: createRepoPath });
-    const versionOne = createRepoPath("config/version-one.eslint.mjs");
     assert(paths.outcome === "ok");
-    assert(versionOne.outcome === "ok");
     const [configuration, declaration, checks, checksDeclaration, tsConfiguration] = paths.value;
     const mjs = {
       kind: "mjs",
@@ -107,7 +96,7 @@ describe("mapKindToChecksProjectionOutputs", () => {
       checks: tsConfiguration,
       checksImport: "team.checks.js",
     } as const;
-    const files = { checks: { mjs, ts }, versionOne: versionOne.value };
+    const files = { checks: { mjs, ts } };
 
     const outputs = mapKindToChecksProjectionOutputs({ kind: "ts", files });
 

@@ -4,7 +4,7 @@ import type { RunnerModuleOf } from "../../src/application/ports/engine/runner-l
 import type { ProcessPort } from "../../src/application/ports/host/process-port.ts";
 import type { VersionOneCommandRequest } from "../../src/application/ports/version-one-command-request.ts";
 import { INSTALLED_PORTS, createToolSubcommands } from "../../src/composition/run-tool-command.ts";
-import { runnerEnginesOver } from "../../src/composition/runner-engines.ts";
+import { createRunnerEngines } from "../../src/composition/runner-engines.ts";
 import type { ToolPorts } from "../../src/composition/tool-ports.ts";
 import type { Subcommand } from "../../src/infrastructure/command-line/arguments/command-line.ts";
 import { shownPathOfRepository } from "../../src/infrastructure/command-line/installation/shown-path.ts";
@@ -299,7 +299,7 @@ describe.each(ESLINT_LINES)(
       assert(INSTALLED_PORTS.outcome === "ok");
       const ports = {
         ...INSTALLED_PORTS.value,
-        ...runnerEnginesOver({
+        ...createRunnerEngines({
           runnerModuleOf: vi
             .fn<RunnerModuleOf>()
             .mockResolvedValue({ outcome: "ok", value: runnerModule }),

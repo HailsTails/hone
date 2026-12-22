@@ -16,7 +16,7 @@ const TEAM_MJS_FILE_NAMES = [
   "team.checks.d.mts",
 ] as const;
 
-const TEAM_OTHER_FILE_NAMES = ["team.eslint.ts", "team.checks.ts", "team.version-one.mjs"] as const;
+const TEAM_OTHER_FILE_NAMES = ["team.eslint.ts", "team.checks.ts"] as const;
 
 const path = createPathPort({ flavour: "posix", workingDirectory: () => "/repo" });
 
@@ -25,7 +25,7 @@ const createTeamProjectionFiles = (request: {
   readonly other: readonly RepoPath[];
 }): EslintProjectionFiles => {
   const [configuration, declaration, checks, checksDeclaration] = request.mjs;
-  const [tsConfiguration, tsChecks, versionOne] = request.other;
+  const [tsConfiguration, tsChecks] = request.other;
   return {
     checks: {
       mjs: {
@@ -43,7 +43,6 @@ const createTeamProjectionFiles = (request: {
         checksImport: "team.checks.js",
       },
     },
-    versionOne,
   };
 };
 

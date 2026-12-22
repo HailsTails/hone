@@ -8,10 +8,7 @@ import {
   type RunnerFailure,
 } from "../../../../../domain/runner/runner-failure.ts";
 import { isEveryValue } from "../../../../../domain/settings/every-value.ts";
-import {
-  PROJECTION_FILE_NAME,
-  VERSION_ONE_PROJECTION_FILE_NAME,
-} from "../../../../../domain/settings/settings-file.ts";
+import { PROJECTION_FILE_NAME } from "../../../../../domain/settings/settings-file.ts";
 
 export type MjsChecksProjectionOutputs = {
   readonly kind: "mjs";
@@ -36,7 +33,6 @@ export type EslintProjectionFiles = {
     readonly mjs: MjsChecksProjectionOutputs;
     readonly ts: TsChecksProjectionOutputs;
   };
-  readonly versionOne: RepoPath;
 };
 
 const PROJECTION_FILES = {
@@ -46,7 +42,6 @@ const PROJECTION_FILES = {
   checksDeclaration: "hone.eslint.checks.d.mts",
   tsConfiguration: "hone.eslint.ts",
   tsChecks: "hone.eslint.checks.ts",
-  versionOne: VERSION_ONE_PROJECTION_FILE_NAME,
 } as const;
 
 const MJS_FILE_NAMES = [
@@ -85,7 +80,6 @@ export const createEslintProjectionFiles = (): Result<EslintProjectionFiles, Run
           checksImport: TS_CHECKS_IMPORT,
         },
       },
-      versionOne: PROJECTION_FILES.versionOne,
     },
   };
 };
