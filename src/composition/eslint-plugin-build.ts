@@ -6,7 +6,7 @@ import { mapToolCatalogueToEngineChecks } from "../application/run/engines/tool-
 import type { Result } from "../domain/result.ts";
 import { mapEntryToInstallRoot } from "../infrastructure/node/modules/install-root.ts";
 import { runLoadFailureLine } from "../infrastructure/printed-report/load-failures/load-failure-lines.ts";
-import { loadFailureText } from "../infrastructure/printed-report/load-failures/load-failure-text.ts";
+import { mapLoadFailureToText } from "../infrastructure/printed-report/load-failures/load-failure-text.ts";
 import type { BuildPlugin } from "./build-plugin.ts";
 
 export const createEslintPlugin = async <Plugin>(request: {
@@ -23,7 +23,7 @@ export const createEslintPlugin = async <Plugin>(request: {
     entry: "api",
   });
   if (installRoot.outcome === "failed") {
-    return { outcome: "failed", error: loadFailureText({ failure: installRoot.error }) };
+    return { outcome: "failed", error: mapLoadFailureToText({ failure: installRoot.error }) };
   }
   const checks = mapToolCatalogueToEngineChecks({
     fileText: request.fileText,
@@ -45,6 +45,6 @@ export const createEslintPlugin = async <Plugin>(request: {
     modules: request.modules,
   });
   return plugin.outcome === "failed"
-    ? { outcome: "failed", error: loadFailureText({ failure: plugin.error }) }
+    ? { outcome: "failed", error: mapLoadFailureToText({ failure: plugin.error }) }
     : plugin;
 };

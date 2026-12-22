@@ -13,7 +13,7 @@ import { createDefaultFileTextPort } from "./infrastructure/node/file-system/fil
 import { mapEntryToInstallRoot } from "./infrastructure/node/modules/install-root.ts";
 import { createDefaultModuleLoaderPort } from "./infrastructure/node/modules/module-loader-port.ts";
 import { createDefaultPathPort } from "./infrastructure/node/path-port.ts";
-import { loadFailureDetail } from "./infrastructure/printed-report/load-failures/load-failure-text.ts";
+import { mapLoadFailureToDetail } from "./infrastructure/printed-report/load-failures/load-failure-text.ts";
 
 export type { CheckBinding } from "./domain/runner/check-binding.ts";
 
@@ -46,7 +46,7 @@ export const readCheckUnderTest: ReadCheckUnderTest = (request) =>
         outcome: "failed",
         error: {
           kind: "rule-set-unloadable",
-          detail: loadFailureDetail({ failure: installRoot.error }),
+          detail: mapLoadFailureToDetail({ failure: installRoot.error }),
         },
       }
     : checkConformance.readCheckUnderTest({
@@ -54,7 +54,7 @@ export const readCheckUnderTest: ReadCheckUnderTest = (request) =>
         installRoot: installRoot.value,
         path,
         examples,
-        loadFailureDetail,
+        mapLoadFailureToDetail,
       });
 
 export const runCheckConformance: RunCheckConformance = (request) =>
@@ -63,14 +63,14 @@ export const runCheckConformance: RunCheckConformance = (request) =>
         outcome: "failed",
         error: {
           kind: "runner-unloadable",
-          detail: loadFailureDetail({ failure: installRoot.error }),
+          detail: mapLoadFailureToDetail({ failure: installRoot.error }),
         },
       })
     : checkConformance.runCheckConformance({
         ...request,
         installRoot: installRoot.value,
         examples,
-        loadFailureDetail,
+        mapLoadFailureToDetail,
         path,
         modules,
         enginePort: { load, conform: namedCheckConformance },

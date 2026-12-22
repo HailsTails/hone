@@ -28,7 +28,7 @@ import { createDefaultFileRemovalPort } from "../infrastructure/node/file-system
 import { createDefaultFileTextPort } from "../infrastructure/node/file-system/file-text-port.ts";
 import { createDefaultModuleLoaderPort } from "../infrastructure/node/modules/module-loader-port.ts";
 import { createDefaultPathPort } from "../infrastructure/node/path-port.ts";
-import { loadFailureDetail } from "../infrastructure/printed-report/load-failures/load-failure-text.ts";
+import { mapLoadFailureToDetail } from "../infrastructure/printed-report/load-failures/load-failure-text.ts";
 
 const INSTALL_ROOT = absolutePathSchema.parse(`${import.meta.dirname}/../..`);
 
@@ -82,7 +82,7 @@ describe.each([
             fileText: createDefaultFileTextPort({}),
             path,
           }),
-          loadFailureDetail,
+          mapLoadFailureToDetail,
           enginePort: {
             load: createRunnerLoader({ runnerModuleOf: runnerModuleAt }),
             conform: namedCheckConformance,
@@ -104,6 +104,10 @@ describe("the ESLint checks runner on eslint-9, built as the shipped one is", ()
   it.each([...ESLINT_CHECKS, ...ESLINT_ONLY_CHECKS])(
     "%s has no conformance failure over its flag and allow cases",
     async (check) => {
+      const developmentPeers = defaultEslintToolchainPeers({
+        installRoot: INSTALL_ROOT,
+        installForm: "source",
+      });
       const path = createDefaultPathPort({});
       const lineRunner = namedChecksRunnerModuleSchema.parse(
         toolchainBoundNamedChecksRunner({
@@ -150,7 +154,7 @@ describe("the ESLint checks runner on eslint-9, built as the shipped one is", ()
           fileText: createDefaultFileTextPort({}),
           path,
         }),
-        loadFailureDetail,
+        mapLoadFailureToDetail,
         enginePort: {
           load: vi
             .fn<NamedConformancePort["load"]>()

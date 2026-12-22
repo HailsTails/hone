@@ -18,7 +18,7 @@ export type VersionOneProject = () => Promise<Result<readonly ProjectionWrite[],
 export type VersionOneProjectionsRequest = {
   readonly project: VersionOneProject;
   readonly writes: () => ProofWrites;
-  readonly loadFailureDetail: LoadFailureDetail;
+  readonly mapLoadFailureToDetail: LoadFailureDetail;
   readonly fileText: FileTextPort;
   readonly path: PathPort;
   readonly repoRoot: AbsolutePath;
@@ -35,7 +35,7 @@ export const versionOneProjectionsOfRepository = (
       return projected.outcome === "failed"
         ? {
             outcome: "failed",
-            error: { detail: request.loadFailureDetail({ failure: projected.error }) },
+            error: { detail: request.mapLoadFailureToDetail({ failure: projected.error }) },
           }
         : projected;
     },

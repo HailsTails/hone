@@ -135,7 +135,7 @@ const PORTS: UpgradePorts = {
   fileRemoval: { remove: vi.fn() },
   directoryRemoval: { removeEmpty: vi.fn() },
   entryKind: { kindOf: vi.fn() },
-  loadFailureDetail: vi.fn(),
+  mapLoadFailureToDetail: vi.fn(),
   recordsEditor: {
     documentsWithAdded: vi.fn(),
     placeOfAddition: vi.fn(),
@@ -882,8 +882,6 @@ describe("runUpgrade", () => {
     const command = commandOver({ git: createListingGit({ tracked: TRACKED }) });
     const projection = createAbsoluteRoot("/repo/disciplines.eslint.mjs");
     assert(projection.outcome === "ok");
-    const unplaced = createRepoPath("a");
-    assert(unplaced.outcome === "ok");
     const write = vi
       .fn<FileTextPort["write"]>()
       .mockReturnValue({ outcome: "ok", value: undefined });
@@ -892,12 +890,7 @@ describe("runUpgrade", () => {
       .mockReturnValue({ inspect: vi.fn(), prepare: vi.fn(), mapImportsToVersionTwo: vi.fn() });
     const proofOf = vi.fn<UpgradeInput["proofOf"]>().mockResolvedValue({
       outcome: "failed",
-      error: {
-        kind: "unplaceable-path",
-        file: unplaced.value,
-        unrestored: [],
-        removedByVersionOne: [],
-      },
+      error: { kind: "unplaceable-path", file: vendor, unrestored: [], removedByVersionOne: [] },
     });
     await runUpgrade(
       createUpgradeInput({
@@ -910,7 +903,11 @@ describe("runUpgrade", () => {
             read: () => ({ outcome: "failed", error: SELECTION_ABSENT }),
           }),
         },
-        ports: { ...PORTS, versionOneProjectionOf, loadFailureDetail: () => "selection is absent" },
+        ports: {
+          ...PORTS,
+          versionOneProjectionOf,
+          mapLoadFailureToDetail: () => "selection is absent",
+        },
         proofOf,
       }),
     );
@@ -967,7 +964,7 @@ describe("runUpgrade", () => {
           versionOneProjectionOf: vi
             .fn<UpgradePorts["versionOneProjectionOf"]>()
             .mockReturnValue({ inspect: vi.fn(), prepare: vi.fn(), mapImportsToVersionTwo }),
-          loadFailureDetail: () => "selection is absent",
+          mapLoadFailureToDetail: () => "selection is absent",
         },
         proofOf,
       }),

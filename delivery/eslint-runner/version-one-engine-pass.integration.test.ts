@@ -45,7 +45,7 @@ import { createDefaultDirectoryPort } from "../../src/infrastructure/node/file-s
 import { createDefaultFileTextPort } from "../../src/infrastructure/node/file-system/file-text-port.ts";
 import { createDefaultModuleLoaderPort } from "../../src/infrastructure/node/modules/module-loader-port.ts";
 import { createDefaultPathPort } from "../../src/infrastructure/node/path-port.ts";
-import { loadFailureDetail } from "../../src/infrastructure/printed-report/load-failures/load-failure-text.ts";
+import { mapLoadFailureToDetail } from "../../src/infrastructure/printed-report/load-failures/load-failure-text.ts";
 import { createVersionOneEslintMeasurement } from "../../src/infrastructure/upgrade/eslint-measurement/version-one-eslint-measurement.ts";
 import { DEFAULT_ASSESSMENT } from "../../src/infrastructure/upgrade/version-one-settings/assessment.ts";
 import { createDefaultScratchFilesPort } from "../install-proof/install-proof-ports.ts";
@@ -236,7 +236,7 @@ const createPassFixtures = (request: {
     readPiece: createCheckPieceSource(REPO_PLATFORM),
     selection: catalogueFixtures.selection,
     versionOne: createVersionOneContent({ catalogues: catalogueFixtures.catalogues }),
-    loadFailureDetail,
+    mapLoadFailureToDetail,
     measureVersionOne: createVersionOneEslintMeasurement({
       loadNamedConfigurationRun: createNamedConfigurationRunLoader({
         runnerModuleOf: runnerModuleAt,

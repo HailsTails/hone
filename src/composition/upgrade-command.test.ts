@@ -49,7 +49,7 @@ const PORTS = {
   directoryRemoval: { removeEmpty: vi.fn() },
   entryKind: { kindOf: vi.fn() },
   createFoundTreeRecordsSourceFactory: vi.fn(),
-  loadFailureDetail: vi.fn(),
+  mapLoadFailureToDetail: vi.fn(),
   recordsReader: { recordsReadingOf: vi.fn() },
   recordsEditor: {
     documentsWithAdded: vi.fn(),

@@ -203,7 +203,7 @@ const createInputFixtures = (request: { readonly loops: ClauseAddress }) => {
     sources: { settingsFile: vi.fn(), ruleSetRoot: vi.fn(), catalogue: vi.fn() },
     readPiece: vi.fn(),
     checkProjection: vi.fn(),
-    loadFailureDetail: vi.fn(),
+    mapLoadFailureToDetail: vi.fn(),
   } satisfies Omit<NamedVersionOnePassRequest, "repoRoot" | "installRoot">;
 
   const walkerLocation = {
@@ -673,12 +673,12 @@ describe("createNamedVersionOneEnginePass", () => {
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const walkerPiece = createWalkerPiece(firstEdition.value);
-    const loadFailureDetail = vi.fn().mockReturnValue("the symptom is unheld");
+    const mapLoadFailureToDetail = vi.fn().mockReturnValue("the symptom is unheld");
     const pass = createNamedVersionOneEnginePass({
       ...fixtures.input,
       repoRoot,
       installRoot,
-      loadFailureDetail,
+      mapLoadFailureToDetail,
       versionOne: createVersionOneContent({
         catalogues: [
           {
@@ -708,7 +708,7 @@ describe("createNamedVersionOneEnginePass", () => {
       outcome: "failed",
       error: { kind: "version-one-run-failed", detail: "the symptom is unheld" },
     });
-    expect(loadFailureDetail).toHaveBeenCalledWith({
+    expect(mapLoadFailureToDetail).toHaveBeenCalledWith({
       failure: {
         kind: "symptom-unheld",
         symptom: { ruleSet: TOOL_RULE_SET, name: "loop-keyword" },

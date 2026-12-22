@@ -2,7 +2,7 @@ import { assert, describe, expect, it } from "vitest";
 
 import type { RunLoadFailure } from "../../../domain/report/run-load-failure.ts";
 import { createRepoPath } from "../../../domain/repository/repo-path.ts";
-import { runLoadFailureLine, runLoadFailureLines } from "./load-failure-lines.ts";
+import { runLoadFailureLine, mapRunLoadFailureToLines } from "./load-failure-lines.ts";
 
 const UPGRADE_COMMAND =
   "node /work/shop/node_modules/@hailstails/hone/src/hone.js upgrade --repo /work/shop";
@@ -81,7 +81,7 @@ describe("runLoadFailureLine", () => {
   });
 });
 
-describe("runLoadFailureLines", () => {
+describe("mapRunLoadFailureToLines", () => {
   it("gives each failure of an engine-failed its own load failure line", () => {
     const file = createRepoPath("src/a.ts");
     assert(file.outcome === "ok");
@@ -97,7 +97,7 @@ describe("runLoadFailureLines", () => {
       },
     };
 
-    const printed = runLoadFailureLines({ failure, upgradeCommand: UPGRADE_COMMAND });
+    const printed = mapRunLoadFailureToLines({ failure, upgradeCommand: UPGRADE_COMMAND });
 
     expect(printed).toEqual([
       "load failure: engine-failed eslint tool-failed the parser crashed",

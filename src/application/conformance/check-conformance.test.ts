@@ -30,7 +30,7 @@ describe("readCheckUnderTest", () => {
       installRoot: installRoot.value,
       path: { resolve: vi.fn() },
       examples,
-      loadFailureDetail: vi.fn<LoadFailureDetail>(),
+      mapLoadFailureToDetail: vi.fn<LoadFailureDetail>(),
     });
 
     expect(checkUnderTest).toEqual({
@@ -49,7 +49,7 @@ describe("readCheckUnderTest", () => {
         error: { kind: "piece-missing", address: "example#absent", mechanism: "walker" },
       }),
     };
-    const loadFailureDetail = vi
+    const mapLoadFailureToDetail = vi
       .fn<LoadFailureDetail>()
       .mockReturnValueOnce("example#absent has no walker piece");
 
@@ -60,7 +60,7 @@ describe("readCheckUnderTest", () => {
       installRoot: installRoot.value,
       path: { resolve: vi.fn() },
       examples,
-      loadFailureDetail,
+      mapLoadFailureToDetail,
     });
 
     expect(checkUnderTest).toEqual({
@@ -90,7 +90,7 @@ describe("readCheckUnderTest", () => {
       installRoot: installRoot.value,
       path: { resolve: vi.fn() },
       examples,
-      loadFailureDetail: vi.fn<LoadFailureDetail>(),
+      mapLoadFailureToDetail: vi.fn<LoadFailureDetail>(),
     } as const;
 
     const checked = readCheckUnderTest(request);
@@ -181,7 +181,7 @@ describe("readCheckUnderTest on a team's rule set", () => {
       installRoot: installRoot,
       path: { resolve },
       examples,
-      loadFailureDetail: vi.fn<LoadFailureDetail>(),
+      mapLoadFailureToDetail: vi.fn<LoadFailureDetail>(),
     });
 
     expect(resolve).toHaveBeenCalledExactlyOnceWith({ path: "tools/acme" });
@@ -209,7 +209,7 @@ describe("readCheckUnderTest on a team's rule set", () => {
         installRoot: installRoot.value,
         path: { resolve: vi.fn() },
         examples,
-        loadFailureDetail: vi.fn<LoadFailureDetail>(),
+        mapLoadFailureToDetail: vi.fn<LoadFailureDetail>(),
       });
 
       expect(checkUnderTest).toEqual({
@@ -241,7 +241,7 @@ describe("readCheckUnderTest on a team's rule set", () => {
       installRoot: installRoot.value,
       path: { resolve },
       examples: { read: vi.fn<NamedCheckExamplesRepository["read"]>() },
-      loadFailureDetail: vi.fn<LoadFailureDetail>(),
+      mapLoadFailureToDetail: vi.fn<LoadFailureDetail>(),
     });
 
     expect(checkUnderTest).toEqual({
@@ -267,7 +267,7 @@ describe("readCheckUnderTest on a team's rule set", () => {
         }),
       },
       examples: { read: vi.fn<NamedCheckExamplesRepository["read"]>() },
-      loadFailureDetail: vi.fn<LoadFailureDetail>(),
+      mapLoadFailureToDetail: vi.fn<LoadFailureDetail>(),
     });
 
     expect(checkUnderTest).toEqual({
@@ -317,7 +317,7 @@ describe("readCheckUnderTest binding", () => {
         resolve: vi.fn<PathPort["resolve"]>().mockReturnValueOnce({ outcome: "ok", value: acme }),
       },
       examples,
-      loadFailureDetail: vi.fn<LoadFailureDetail>(),
+      mapLoadFailureToDetail: vi.fn<LoadFailureDetail>(),
     } as const;
 
     const checked = readCheckUnderTest(request);
@@ -372,7 +372,7 @@ describe("runCheckConformance", () => {
       path: { join: vi.fn(), resolve: vi.fn() },
       examples,
       enginePort,
-      loadFailureDetail: vi.fn<LoadFailureDetail>(),
+      mapLoadFailureToDetail: vi.fn<LoadFailureDetail>(),
     });
 
     expect(enginePort.conform).toHaveBeenCalledExactlyOnceWith({
@@ -423,7 +423,7 @@ describe("runCheckConformance", () => {
       },
       examples,
       enginePort,
-      loadFailureDetail: vi.fn<LoadFailureDetail>(),
+      mapLoadFailureToDetail: vi.fn<LoadFailureDetail>(),
     });
 
     expect(enginePort.conform).toHaveBeenCalledExactlyOnceWith({

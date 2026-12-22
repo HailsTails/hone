@@ -29,7 +29,7 @@ import type { ClauseAddress } from "../../../domain/rule-set/clause-address-type
 import { clauseAddressText } from "../../../domain/rule-set/clause-address.ts";
 import type { MisnamedRuleId } from "../../../domain/runner/checks-run-report.ts";
 import { SETTINGS_FILE_NAME } from "../../../domain/settings/settings-file.ts";
-import { runLoadFailureLines } from "../load-failures/load-failure-lines.ts";
+import { mapRunLoadFailureToLines } from "../load-failures/load-failure-lines.ts";
 import { mapLoadFailureToLines } from "../load-failures/load-failure-text.ts";
 import { replacementText } from "../misnamed-lines.ts";
 import { unmeasuredLine } from "../run-state-lines.ts";
@@ -190,7 +190,7 @@ const mapPlanRefusalToLines = (request: { readonly refusal: PlanRefusal }): read
     case "projection-failed":
       return [
         `this version's projection could not be made. ${FIX_EACH_LOAD_FAILURE}`,
-        ...runLoadFailureLines({ failure: refusal.failure, upgradeCommand: undefined }),
+        ...mapRunLoadFailureToLines({ failure: refusal.failure, upgradeCommand: undefined }),
       ];
     case "projections-unpaired":
       return [mapPairingRefusalToLine({ refusal: refusal.refusal })];
@@ -344,7 +344,7 @@ const mapCommandRunFailureToLines = (request: {
     case "run-failed":
       return [
         `the upgrade's ${command} step failed. ${FIX_EACH_LOAD_FAILURE}`,
-        ...runLoadFailureLines({ failure: failure.failure, upgradeCommand: undefined }),
+        ...mapRunLoadFailureToLines({ failure: failure.failure, upgradeCommand: undefined }),
       ];
     case "run-unmeasured":
       return [

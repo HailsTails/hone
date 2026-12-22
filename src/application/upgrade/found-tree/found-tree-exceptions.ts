@@ -8,7 +8,7 @@ type EntriesReach = Pick<ExceptionRepository, "read">;
 
 export const foundTreeExceptionsOf = (request: {
   readonly repository: EntriesReach;
-  readonly loadFailureDetail: LoadFailureDetail;
+  readonly mapLoadFailureToDetail: LoadFailureDetail;
 }): Pick<ExceptionRepository, "read"> & FoundTreeExceptions => ({
   read: request.repository.read,
   readAt: () => {
@@ -20,7 +20,7 @@ export const foundTreeExceptionsOf = (request: {
           error: {
             kind: "git-failed",
             command: "read the tree the upgrade found",
-            detail: request.loadFailureDetail({ failure: read.error }),
+            detail: request.mapLoadFailureToDetail({ failure: read.error }),
           },
         };
   },

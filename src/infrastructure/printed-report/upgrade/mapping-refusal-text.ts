@@ -1,6 +1,6 @@
 import type { UpgradeRefusal } from "../../../domain/records/upgrade/upgrade-refusal.ts";
 import { TOOL_IDENTITY } from "../../../domain/rule-set/tool-identity.ts";
-import { symptomUnheldText } from "../symptoms/symptom-lines.ts";
+import { mapSymptomUnheldToText } from "../symptoms/symptom-lines.ts";
 
 export const UPGRADE_ISSUES_URL = `${TOOL_IDENTITY.repository}/issues`;
 
@@ -20,6 +20,6 @@ export const mapMappingRefusalToLine = (request: { readonly refusal: UpgradeRefu
     case "confined-packages-unreadable":
       return `confinedPackages for ${refusal.clause} in disciplines.json is not a list of package names. Correct it, then run the upgrade again.`;
     case "symptom-unheld":
-      return `${symptomUnheldText({ failure: refusal })}. ${FAULT_IN_HONE}`;
+      return `${mapSymptomUnheldToText({ failure: refusal })}. ${FAULT_IN_HONE}`;
   }
 };

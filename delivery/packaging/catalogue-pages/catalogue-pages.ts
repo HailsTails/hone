@@ -22,7 +22,7 @@ import {
   type VersionOneNames,
   versionOneNamesOf,
 } from "../../../src/infrastructure/disciplines-file/version-one-names.ts";
-import { loadFailureText } from "../../../src/infrastructure/printed-report/load-failures/load-failure-text.ts";
+import { mapLoadFailureToText } from "../../../src/infrastructure/printed-report/load-failures/load-failure-text.ts";
 import { casesPageOf } from "./cases-page.ts";
 import type { CatalogueClausesPort } from "./catalogue-clauses-port.ts";
 import type { CataloguePage, ItemPathPort, Rendered } from "./catalogue-page.ts";
@@ -128,7 +128,7 @@ const bindingsOf = (request: {
     checks: request.file.checks.map(addressedCheckOf),
   });
   return bindings.outcome === "failed"
-    ? { outcome: "failed", error: loadFailureText({ failure: bindings.error }) }
+    ? { outcome: "failed", error: mapLoadFailureToText({ failure: bindings.error }) }
     : bindings;
 };
 
@@ -148,7 +148,7 @@ export const createCataloguePages = (request: {
   }
   const sights = request.clauses.read({ names: names.value });
   if (sights.outcome === "failed") {
-    return { outcome: "failed", error: loadFailureText({ failure: sights.error }) };
+    return { outcome: "failed", error: mapLoadFailureToText({ failure: sights.error }) };
   }
   const placed = items.value.map((each) => each.placed);
   const checkForms = readFormsOfCheckItems({
@@ -156,7 +156,7 @@ export const createCataloguePages = (request: {
     readCheckForms: request.clauses.readCheckForms,
   });
   if (checkForms.outcome === "failed") {
-    return { outcome: "failed", error: loadFailureText({ failure: checkForms.error }) };
+    return { outcome: "failed", error: mapLoadFailureToText({ failure: checkForms.error }) };
   }
   const file = catalogueFileOf({
     items: placed,

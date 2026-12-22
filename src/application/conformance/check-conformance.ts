@@ -33,7 +33,7 @@ type ExamplesRequest = CheckRequest & {
   readonly installRoot: RunnerLocation["installRoot"];
   readonly path: Pick<PathPort, "resolve">;
   readonly examples: NamedCheckExamplesRepository;
-  readonly loadFailureDetail: LoadFailureDetail;
+  readonly mapLoadFailureToDetail: LoadFailureDetail;
 };
 
 type PlacedRuleSet = { readonly identity: RuleSetIdentity; readonly root: AbsolutePath };
@@ -97,7 +97,7 @@ const readExamples = (request: ExamplesRequest): Result<ExamplesRead, Conformanc
     outcome: "failed",
     error: {
       kind: read.error.kind === "piece-missing" ? "check-missing" : "rule-set-unloadable",
-      detail: request.loadFailureDetail({ failure: read.error }),
+      detail: request.mapLoadFailureToDetail({ failure: read.error }),
     },
   };
 };
@@ -149,7 +149,7 @@ export const runCheckConformance = async (
       outcome: "failed",
       error: {
         kind: "runner-unloadable",
-        detail: request.loadFailureDetail({ failure: runner.error }),
+        detail: request.mapLoadFailureToDetail({ failure: runner.error }),
       },
     };
   }
@@ -178,7 +178,7 @@ export const runCheckConformance = async (
         outcome: "failed",
         error: {
           kind: "runner-refused",
-          detail: request.loadFailureDetail({
+          detail: request.mapLoadFailureToDetail({
             failure: { kind: "runner-failed", mechanism, failures: conformed.error },
           }),
         },

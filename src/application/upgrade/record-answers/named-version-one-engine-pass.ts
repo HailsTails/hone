@@ -37,7 +37,7 @@ export type NamedVersionOnePassRequest = Omit<
     readonly selection: Parameters<typeof mapSelectionToCheckSettings>[0]["selection"];
     readonly versionOne: VersionOneContent;
     readonly settingsPath: string;
-    readonly loadFailureDetail: LoadFailureDetail;
+    readonly mapLoadFailureToDetail: LoadFailureDetail;
     readonly measureVersionOne: MeasureVersionOneProjection;
     readonly checkProjection: (
       request: Parameters<EnginePass["findingsFor"]>[0],
@@ -123,7 +123,7 @@ const readVersionOneFindings = async (
   if (checkedProjection.outcome === "failed") return checkedProjection;
   const { held } = request.versionOne;
   if (held.outcome === "failed") {
-    return refused(request.loadFailureDetail({ failure: held.error }));
+    return refused(request.mapLoadFailureToDetail({ failure: held.error }));
   }
   const projection = checkedProjection.value;
   const ran = await runProjectedEngines({
@@ -138,7 +138,7 @@ const readVersionOneFindings = async (
         : runLoadedEngine(loaded),
   });
   if (ran.outcome === "failed") {
-    return refused(request.loadFailureDetail({ failure: ran.error }));
+    return refused(request.mapLoadFailureToDetail({ failure: ran.error }));
   }
   const problem = mapMeasurementsToProjectionProblem({
     measurements: ran.value,

@@ -45,7 +45,7 @@ type BeforeInput = Pick<
   | "readPiece"
   | "selection"
   | "versionOne"
-  | "loadFailureDetail"
+  | "mapLoadFailureToDetail"
   | "measureVersionOne"
   | "engine"
 > & {
@@ -121,7 +121,7 @@ const createCheckedProjection = async (
   const inspected = await request.projection.inspect(projection);
   if (inspected.outcome === "failed") {
     return validationFailed(
-      request.loadFailureDetail({
+      request.mapLoadFailureToDetail({
         failure: { kind: "runner-failed", mechanism: ESLINT, failures: inspected.error },
       }),
     );
@@ -159,7 +159,7 @@ const createNamedPass = (request: BeforeInput & { readonly ready: Ready }): Engi
     sources: request.sources,
     readPiece: request.readPiece,
     settingsPath: SETTINGS_FILE_NAME,
-    loadFailureDetail: request.loadFailureDetail,
+    mapLoadFailureToDetail: request.mapLoadFailureToDetail,
     checkProjection: ({ records }) => createCheckedProjection({ ...request, records }),
   });
 
@@ -200,7 +200,7 @@ const createBeforeEnginePass = ({ request, readReady }: ReadBefore): EnginePass 
   findingsFor: (given) => {
     const ready = readReady();
     return ready.outcome === "failed"
-      ? Promise.resolve(validationFailed(request.loadFailureDetail({ failure: ready.error })))
+      ? Promise.resolve(validationFailed(request.mapLoadFailureToDetail({ failure: ready.error })))
       : createNamedPass({ ...request, ready: ready.value }).findingsFor(given);
   },
 });

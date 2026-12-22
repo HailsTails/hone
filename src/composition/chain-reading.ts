@@ -10,7 +10,7 @@ import type { SymptomCatalogue } from "../domain/language-layer/symptom-catalogu
 import type { RunLoadFailure } from "../domain/report/run-load-failure.ts";
 import type { Result } from "../domain/result.ts";
 import { runLoadFailureLine } from "../infrastructure/printed-report/load-failures/load-failure-lines.ts";
-import { loadFailureDetail } from "../infrastructure/printed-report/load-failures/load-failure-text.ts";
+import { mapLoadFailureToDetail } from "../infrastructure/printed-report/load-failures/load-failure-text.ts";
 import { createRepositoryLocated, mapLocatedToLocations } from "./version-two-repository.ts";
 import type { VersionTwoLocations } from "./version-two-stages.ts";
 
@@ -56,7 +56,7 @@ export const readChains = (request: {
   if (located.outcome === "failed") {
     return {
       outcome: "failed",
-      error: { kind: "chain-not-read", detail: loadFailureDetail({ failure: located.error }) },
+      error: { kind: "chain-not-read", detail: mapLoadFailureToDetail({ failure: located.error }) },
     };
   }
   const read = readCatalogueChains({

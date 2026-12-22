@@ -28,11 +28,10 @@ const path: PathPort = {
   fromFileUrl: vi.fn<PathPort["fromFileUrl"]>(),
 };
 
-const loadFailureDetail: LoadFailureDetail = () => "git-failed git ls-files: not a git repository";
+const mapLoadFailureToDetail: LoadFailureDetail = () =>
+  "git-failed git ls-files: not a git repository";
 
 const PROJECTION = "disciplines.eslint.mjs";
-
-const ORPHAN = "old/disciplines.eslint.mjs";
 
 const CONFIG = "eslint.config.mjs";
 
@@ -58,7 +57,7 @@ const createProjectionsRequest = (request: {
 }) => ({
   project: request.project,
   writes: () => request.recorded,
-  loadFailureDetail,
+  mapLoadFailureToDetail,
   fileText: request.fileText,
   path,
   repoRoot: request.repoRoot,
@@ -141,7 +140,7 @@ describe("versionOneProjectionsOfRepository", () => {
 
   it("names the slice version 1's project removed, and lists no projection for it", async () => {
     const files = everyOk({
-      entries: [CONFIG, PROJECTION, ORPHAN] as const,
+      entries: [CONFIG, PROJECTION, "old/disciplines.eslint.mjs"] as const,
       resolve: createRepoPath,
     });
     assert(files.outcome === "ok");

@@ -97,7 +97,7 @@ export type UpgradePorts = PlannedProjectionPorts & {
   readonly fileRemoval: FileRemovalPort;
   readonly directoryRemoval: DirectoryRemovalPort;
   readonly entryKind: EntryKindPort;
-  readonly loadFailureDetail: LoadFailureDetail;
+  readonly mapLoadFailureToDetail: LoadFailureDetail;
   readonly versionOneProjectionOf: VersionOneProjectionPortOf;
   readonly recordsReader: RecordsReader;
   readonly recordsEditor: RecordsEditor;
@@ -332,7 +332,7 @@ export const createUpgradeBeforeInput = (
       fileText: request.projectionFileText,
       modules: command.modules,
     }),
-    loadFailureDetail: ports.loadFailureDetail,
+    mapLoadFailureToDetail: ports.mapLoadFailureToDetail,
     projectionFile: request.versionOneProjectionFile,
   };
 };
@@ -351,7 +351,7 @@ const createVersionOneProjections = (
     writes: request.writes,
     project: () =>
       request.before.prepareProjections(prepared.read.reading.heads.map(({ record }) => record)),
-    loadFailureDetail: ports.loadFailureDetail,
+    mapLoadFailureToDetail: ports.mapLoadFailureToDetail,
     fileText: command.fileText,
     path: command.path,
     repoRoot: located.repoRoot,
@@ -368,7 +368,7 @@ const createVersionOneImportsMapping = (
     return mapped.outcome === "failed"
       ? {
           outcome: "failed",
-          error: { detail: request.ports.loadFailureDetail({ failure: mapped.error }) },
+          error: { detail: request.ports.mapLoadFailureToDetail({ failure: mapped.error }) },
         }
       : mapped;
   };

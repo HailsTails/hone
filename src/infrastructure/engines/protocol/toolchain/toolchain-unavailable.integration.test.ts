@@ -10,7 +10,7 @@ import { createDefaultFileRemovalPort } from "../../../node/file-system/file-rem
 import { createDefaultFileTextPort } from "../../../node/file-system/file-text-port.ts";
 import type { PackageLocationPort } from "../../../node/modules/package-location-port.ts";
 import { createDefaultPathPort } from "../../../node/path-port.ts";
-import { loadFailureText } from "../../../printed-report/load-failures/load-failure-text.ts";
+import { mapLoadFailureToText } from "../../../printed-report/load-failures/load-failure-text.ts";
 import { createEslintRunnerModule } from "../../eslint/runner/eslint-runner-module.ts";
 import { createEslintProjectionFiles } from "../../eslint/runner/projection/projection-kinds.ts";
 import {
@@ -165,7 +165,7 @@ describe("a run whose adopter has not installed a toolchain peer the selected me
     }).run({ ...ESLINT_RUN, repoRoot: repoRoot.value });
     assert(ran.outcome === "failed", "the run fails to load");
 
-    const text = loadFailureText({
+    const text = mapLoadFailureToText({
       failure: { kind: "runner-failed", mechanism: "eslint", failures: ran.error },
     });
 
@@ -283,7 +283,7 @@ describe("a run whose adopter's install is missing the required peer typescript"
     });
     assert(ran.outcome === "failed", "the TypeScript toolchain fails to load");
 
-    const text = loadFailureText({
+    const text = mapLoadFailureToText({
       failure: { kind: "runner-failed", mechanism: "walker", failures: ran.error },
     });
 
