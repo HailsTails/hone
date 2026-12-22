@@ -180,25 +180,37 @@ describe("settledCheckSettings", () => {
       name: "an edition the piece does not declare",
       createGiven: (): GivenCheckSettings["values"] => ({ edition: "3" }),
       declarations: {},
-      refusal: { kind: "unconverted", text: `checkSettings for ${ADDRESS}: edition must be one of "1", "2"` },
+      refusal: {
+        kind: "unconverted",
+        text: `checkSettings for ${ADDRESS}: edition must be one of "1", "2"`,
+      },
     },
     {
       name: "a setting on a check whose piece takes none",
       createGiven: (): GivenCheckSettings["values"] => ({ mode: "strict" }),
       declarations: {},
-      refusal: { kind: "unconverted", text: `checkSettings for ${ADDRESS}: its check takes no settings` },
+      refusal: {
+        kind: "unconverted",
+        text: `checkSettings for ${ADDRESS}: its check takes no settings`,
+      },
     },
     {
       name: "a setting the piece does not declare, naming those it takes in version 2's words",
       createGiven: (): GivenCheckSettings["values"] => ({ mode: "strict" }),
       declarations: CONFINED,
-      refusal: { kind: "unconverted", text: `checkSettings for ${ADDRESS}: its check takes no mode; it takes confinedOutsideDependencies` },
+      refusal: {
+        kind: "unconverted",
+        text: `checkSettings for ${ADDRESS}: its check takes no mode; it takes confinedOutsideDependencies`,
+      },
     },
     {
       name: "a value setting of another JSON kind than its default",
       createGiven: (): GivenCheckSettings["values"] => ({ mode: 3 }),
       declarations: MODE,
-      refusal: { kind: "unconverted", text: `checkSettings for ${ADDRESS}: mode must be a string, as its default is` },
+      refusal: {
+        kind: "unconverted",
+        text: `checkSettings for ${ADDRESS}: mode must be a string, as its default is`,
+      },
     },
     {
       name: "a text list that is not a list",
@@ -239,7 +251,10 @@ describe("settledCheckSettings", () => {
       name: "a setting outside its choices",
       createGiven: (): GivenCheckSettings["values"] => ({ mode: "lax" }),
       declarations: MODE,
-      refusal: { kind: "unconverted", text: `checkSettings for ${ADDRESS}: mode must be one of "strict", "loose"` },
+      refusal: {
+        kind: "unconverted",
+        text: `checkSettings for ${ADDRESS}: mode must be one of "strict", "loose"`,
+      },
     },
   ] as const)("refuses $name", ({ createGiven, declarations, refusal }) => {
     const first = createEdition("1");
