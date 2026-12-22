@@ -7,6 +7,7 @@ import {
   type RuleContent,
   type SymptomUnheld,
 } from "../../language-layer/rule-content.ts";
+import type { RuleSetCatalogue } from "../../language-layer/rule-sets-in-effect.ts";
 import type {
   Check,
   CheckAddress,
@@ -23,7 +24,6 @@ import {
   readClauseEntry,
 } from "../../rule-set/clause-address.ts";
 import type { Remedy } from "../../runner/runner-result-types.ts";
-import type { RuleSetCatalogue } from "../../settings/check-choices.ts";
 import type { ClauseChecks } from "./clause-checks.ts";
 
 export type VersionOneFormSight = { readonly form: string; readonly symptom: SymptomAddress };

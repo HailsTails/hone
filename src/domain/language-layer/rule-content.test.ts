@@ -10,6 +10,7 @@ import {
   createRuleContent,
   type HeldCheck,
   listCheckAddresses,
+  listOtherChecksOfSymptoms,
   mapCheckToBoundEngines,
   mapCheckToEngineBinding,
   mapSymptomToPoints,
@@ -17,6 +18,7 @@ import {
 import type {
   Case,
   Check,
+  CheckAddress,
   NamedBan,
   Principle,
   Recipe,
@@ -245,6 +247,46 @@ describe("createRuleContent", () => {
           check: { name: "loops", symptom: { ruleSet: acme, name: "loop-keyword" } },
         },
       },
+    ]);
+  });
+
+  it("names a check left to review under the rule set that leaves it there, and unheld under another", () => {
+    const acmeName = createRuleSetName("acme");
+    assert(acmeName.outcome === "ok");
+    const { acme } = createAcmeFixtures(acmeName.value);
+    const honeLoops: CheckAddress = {
+      name: "loops",
+      symptom: { ruleSet: TOOL_RULE_SET, name: "loop-keyword" },
+    };
+    const acmeTestBody: CheckAddress = {
+      name: "test-body",
+      symptom: { ruleSet: acme, name: "loop-keyword" },
+    };
+    const acmeLoops: CheckAddress = {
+      name: "loops",
+      symptom: { ruleSet: acme, name: "loop-keyword" },
+    };
+    const content = createRuleContent({
+      catalogues: [
+        {
+          ruleSet: TOOL_RULE_SET,
+          catalogue: { ...NO_CONTENT, reviewOnlyChecks: ["loop-keyword#loops"] },
+        },
+        {
+          ruleSet: acme,
+          catalogue: { ...NO_CONTENT, reviewOnlyChecks: ["loop-keyword#test-body"] },
+        },
+      ],
+    });
+
+    const hone = content.check(honeLoops);
+    const team = content.check(acmeTestBody);
+    const unheld = content.check(acmeLoops);
+
+    expect([hone, team, unheld]).toEqual([
+      { outcome: "failed", error: { kind: "check-left-to-review", check: honeLoops } },
+      { outcome: "failed", error: { kind: "check-left-to-review", check: acmeTestBody } },
+      { outcome: "failed", error: { kind: "check-unheld", check: acmeLoops } },
     ]);
   });
 
@@ -1136,6 +1178,42 @@ describe("mapChecksToHeldChecks", () => {
       outcome: "failed",
       error: { kind: "symptom-unheld", symptom: HONE_LOOP_KEYWORD },
     });
+  });
+});
+
+describe("listOtherChecksOfSymptoms", () => {
+  it("lists the checks that share a symptom with those given and aren't among them, in the catalogue's order", () => {
+    const acmeName = createRuleSetName("acme");
+    assert(acmeName.outcome === "ok");
+    const { acme, acmeLoops } = createAcmeFixtures(acmeName.value);
+    const testBody: Check = { ...HONE_LOOPS, name: "test-body" };
+    const layering: Check = {
+      ...HONE_LOOPS,
+      name: "layering",
+      symptom: { ruleSet: TOOL_RULE_SET, name: "rebinding" },
+    };
+    const acmeLayering: Check = {
+      ...acmeLoops,
+      name: "layering",
+      symptom: { ruleSet: acme, name: "rebinding" },
+    };
+    const acmeReassignment: Check = { ...acmeLayering, name: "reassignment" };
+    const content = createRuleContent({
+      catalogues: [
+        {
+          ruleSet: TOOL_RULE_SET,
+          catalogue: { ...NO_CONTENT, checks: [layering, testBody, HONE_LOOPS] },
+        },
+        {
+          ruleSet: acme,
+          catalogue: { ...NO_CONTENT, checks: [acmeLoops, acmeReassignment, acmeLayering] },
+        },
+      ],
+    });
+
+    const others = listOtherChecksOfSymptoms({ content, checks: [acmeLayering, HONE_LOOPS] });
+
+    expect(others).toEqual([testBody, acmeReassignment]);
   });
 });
 
