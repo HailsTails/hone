@@ -4,7 +4,7 @@ The audit runner is Hone's standalone mechanism for checks that read a project's
 
 ## Runtime
 
-- From source, Node 22.18.0 or later, which runs the `.ts` modules directly by stripping types. The built package is plain JavaScript.
+- From source, a Node version that `engines.node` in `package.json` allows, which runs the `.ts` modules directly by stripping types. The built package is plain JavaScript.
 - `zod`, for the piece settings and for every value a loaded check returns.
 - `typescript`, for parsing. Only `typescript-parse.ts` imports it.
 

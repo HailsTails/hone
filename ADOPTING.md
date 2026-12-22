@@ -80,7 +80,7 @@ Pin the exact version. A major release can remove or rename a check address, con
 
 The alternative is a tarball, copied into the repository so every teammate and CI runner installs the same Hone without the registry. Its three dependencies still come from the registry, or the mirror your package manager uses, at releases inside the ranges the tarball's `package.json` declares, and the repository's lockfile records which. This page writes its location as `<hone-tarball>`: a path such as `vendor/hailstails-hone/hailstails-hone-<version>.tgz`, or an `https://` URL your team serves it from. Download the tarball attached to the latest [GitHub release](https://github.com/HailsTails/hone/releases), or build it from a pinned commit as below.
 
-To build the tarball yourself, use Node.js 22.18 or later with [corepack](https://nodejs.org/api/corepack.html) available, which provides the pnpm version `package.json` pins, and pick the commit to pin, such as the latest on [`main`](https://github.com/HailsTails/hone/commits/main). Then run, with that commit's SHA in place of `<pinned-sha>`:
+To build the tarball yourself, use a Node.js version that `engines.node` in Hone's `package.json` allows, with [corepack](https://nodejs.org/api/corepack.html) available, which provides the pnpm version its `packageManager` pins, and pick the commit to pin, such as the latest on [`main`](https://github.com/HailsTails/hone/commits/main). Then run, with that commit's SHA in place of `<pinned-sha>`:
 
 ```bash
 git clone -c core.longpaths=true https://github.com/HailsTails/hone.git /tmp/hone-source
@@ -254,7 +254,7 @@ Commit the projection, every slice and the configs. Hone's check reads this conf
 
 ### 4b. Set up Oxlint for `oxlint` checks
 
-Install Oxlint in the repository root with `pnpm add -D oxlint@^1.95.0`. Select `"oxlint"` under `checks` in `hone.config.json` for any of the sixteen built-in checks that list Oxlint. Explicit any, parameter count and parameter reassignment use native rules. The other checks use Oxlint’s JavaScript plugin support. Static members and naming use TypeScript-ESLint’s rule library and require compatible `eslint`, `@typescript-eslint/parser` and `@typescript-eslint/eslint-plugin` peers. The Oxlint naming binding supports syntax-only selectors.
+Oxlint must resolve from the repository root, at a version inside the `oxlint` range in the installed package's `peerDependencies`. If the repository has none yet, add it with `pnpm add -D oxlint`. A version outside the range is named, with the range, when the check runs. Select `"oxlint"` under `checks` in `hone.config.json` for any of the sixteen built-in checks that list Oxlint. Explicit any, parameter count and parameter reassignment use native rules. The other checks use Oxlint’s JavaScript plugin support. Static members and naming use TypeScript-ESLint’s rule library and require compatible `eslint`, `@typescript-eslint/parser` and `@typescript-eslint/eslint-plugin` peers. The Oxlint naming binding supports syntax-only selectors.
 
 Run `hone project` and commit every `hone.oxlint.json` it writes. Add `"./hone.oxlint.json"` to `extends` in the existing JSON or JSONC Oxlint configuration beside each projection. In an auto-discovered `oxlint.config.ts` or `oxlint.config.mts`, import the projection as JSON and include the resulting object in `extends`. Hone uses Oxlint’s standard config filenames for discovery. Keep using your existing Oxlint commands.
 
