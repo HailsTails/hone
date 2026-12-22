@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
-import type { ItemTexts, SplitRecipe } from "../../content-files/item-folders/found-item.ts";
+import type { SplitRecipe } from "../../content-files/item-folders/found-item.ts";
+import type { ItemTexts } from "../../content-files/item-folders/item-text.ts";
 import { mapRecipeToSplit } from "./split-recipe.ts";
 
 type SplitRow = {

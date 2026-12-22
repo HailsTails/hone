@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import {
   createItemFileTexts,
-  mapFactsPageToItemFileTexts,
+  mapFactsPageToItemTexts,
   mapTextToItemPage,
   mapTitleToAnchor,
   type PageRefusal,
@@ -85,46 +85,37 @@ describe("createItemFileTexts", () => {
   });
 });
 
-describe("mapFactsPageToItemFileTexts", () => {
+describe("mapFactsPageToItemTexts", () => {
   it("keeps the title and prose on the page and moves the json block's lines, unchanged, to the facts file", () => {
     const text = '# Debt\n\n```json\n{\n  "phrase": "debt"\n}\n```\n\nWhy debt is held.\n';
 
-    const texts = mapFactsPageToItemFileTexts({ text });
+    const texts = mapFactsPageToItemTexts({ text });
 
     expect(texts).toEqual({
       outcome: "ok",
-      value: [
-        { extension: ".md", text: "# Debt\n\nWhy debt is held.\n" },
-        { extension: ".json", text: '{\n  "phrase": "debt"\n}\n' },
-      ],
+      value: { page: "# Debt\n\nWhy debt is held.\n", facts: '{\n  "phrase": "debt"\n}\n' },
     });
   });
 
   it("leaves only the title on a page with no prose", () => {
     const text = "# Tests are ours\n\n```json\n{}\n```\n";
 
-    const texts = mapFactsPageToItemFileTexts({ text });
+    const texts = mapFactsPageToItemTexts({ text });
 
     expect(texts).toEqual({
       outcome: "ok",
-      value: [
-        { extension: ".md", text: "# Tests are ours\n" },
-        { extension: ".json", text: "{}\n" },
-      ],
+      value: { page: "# Tests are ours\n", facts: "{}\n" },
     });
   });
 
   it("moves a json block whose fence lines end in spaces, as the check reads it", () => {
     const text = '# Debt\n\n```json \n{ "phrase": "debt" }\n```  \n';
 
-    const texts = mapFactsPageToItemFileTexts({ text });
+    const texts = mapFactsPageToItemTexts({ text });
 
     expect(texts).toEqual({
       outcome: "ok",
-      value: [
-        { extension: ".md", text: "# Debt\n" },
-        { extension: ".json", text: '{ "phrase": "debt" }\n' },
-      ],
+      value: { page: "# Debt\n", facts: '{ "phrase": "debt" }\n' },
     });
   });
 
@@ -155,7 +146,7 @@ describe("mapFactsPageToItemFileTexts", () => {
       refusal: "holds more than its title line above its json block of facts",
     },
   ])("refuses $name", ({ text, refusal }) => {
-    const texts = mapFactsPageToItemFileTexts({ text });
+    const texts = mapFactsPageToItemTexts({ text });
 
     expect(texts).toEqual({ outcome: "failed", error: refusal });
   });

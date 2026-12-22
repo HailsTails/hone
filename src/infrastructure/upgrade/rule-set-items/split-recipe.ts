@@ -2,13 +2,10 @@ import { z } from "zod";
 
 import { mapCheckNamesToAddressText } from "../../../domain/language-layer/check-address-text.ts";
 import type { Result } from "../../../domain/result.ts";
-import type {
-  ExampleTexts,
-  ItemTexts,
-  SplitRecipe,
-} from "../../content-files/item-folders/found-item.ts";
+import type { ExampleTexts, SplitRecipe } from "../../content-files/item-folders/found-item.ts";
 import {
   createFactsText,
+  type ItemTexts,
   LINE_BREAK,
   mapLinesToScan,
   mapTitleToAnchor,

@@ -8,14 +8,14 @@ import { createRepoPath } from "../domain/repository/repo-path.ts";
 import { createRuleSetName } from "../domain/rule-set/create-rule-set-name.ts";
 import type { DeclaredRuleSet } from "../domain/settings/settings-file.ts";
 import { createPathPort } from "../infrastructure/node/path-port.ts";
-import { runItemFactsUpgrade } from "./item-facts-upgrade.ts";
+import { runRuleSetItemsUpgrade } from "./rule-set-items-upgrade.ts";
 
 const PATH = createPathPort({ flavour: "posix", workingDirectory: () => "/repo" });
 
 const FACTS_PAGE = "# Title\n\n```json\n{}\n```\n\nProse.\n";
 
-describe("runItemFactsUpgrade", () => {
-  it("writes and returns the moved files of every declared rule set", () => {
+describe("runRuleSetItemsUpgrade", () => {
+  it("returns the moved files of every declared rule set", () => {
     const repoRoot = createAbsoluteRoot("/repo");
     const installRoot = createAbsoluteRoot("/install");
     assert(repoRoot.outcome === "ok");
@@ -44,7 +44,7 @@ describe("runItemFactsUpgrade", () => {
         .mockReturnValueOnce({ outcome: "ok", value: [{ name: "first.md", kind: "file" }] })
         .mockReturnValueOnce({ outcome: "ok", value: [{ name: "cases", kind: "directory" }] })
         .mockReturnValueOnce({ outcome: "ok", value: [{ name: "second.md", kind: "file" }] }),
-      create: vi.fn<DirectoryPort["create"]>(),
+      create: vi.fn<DirectoryPort["create"]>().mockReturnValue({ outcome: "ok", value: undefined }),
     };
     const fileText: FileTextPort = {
       read: vi
@@ -55,25 +55,65 @@ describe("runItemFactsUpgrade", () => {
       write: vi.fn<FileTextPort["write"]>().mockReturnValue({ outcome: "ok", value: undefined }),
     };
     const expectedFiles = [
-      { path: "/repo/rules/cases/first.md", text: "# Title\n\nProse.\n" },
-      { path: "/repo/rules/cases/first.json", text: "{}\n" },
-      { path: "/repo/packages/ui/rules/cases/second.md", text: "# Title\n\nProse.\n" },
-      { path: "/repo/packages/ui/rules/cases/second.json", text: "{}\n" },
+      {
+        path: "/repo/rules/cases/first.md",
+        folder: "/repo/rules/cases",
+        text: "# Title\n\nProse.\n",
+      },
+      { path: "/repo/rules/cases/first.json", folder: "/repo/rules/cases", text: "{}\n" },
+      {
+        path: "/repo/packages/ui/rules/cases/second.md",
+        folder: "/repo/packages/ui/rules/cases",
+        text: "# Title\n\nProse.\n",
+      },
+      {
+        path: "/repo/packages/ui/rules/cases/second.json",
+        folder: "/repo/packages/ui/rules/cases",
+        text: "{}\n",
+      },
     ];
-    const writes = vi.mocked(fileText.write).mock.calls;
 
-    const upgraded = runItemFactsUpgrade({
+    const upgraded = runRuleSetItemsUpgrade({
       ports: { fileText, directory, path: PATH },
       located,
       ruleSets,
     });
 
     expect(upgraded).toStrictEqual({ outcome: "ok", value: expectedFiles });
+  });
+
+  it("writes each moved file, making its folder", () => {
+    const repoRoot = createAbsoluteRoot("/repo");
+    const installRoot = createAbsoluteRoot("/install");
+    assert(repoRoot.outcome === "ok");
+    assert(installRoot.outcome === "ok");
+    const acme = createRuleSetName("acme");
+    assert(acme.outcome === "ok");
+    const directory: DirectoryPort = {
+      list: vi
+        .fn<DirectoryPort["list"]>()
+        .mockReturnValueOnce({ outcome: "ok", value: [{ name: "cases", kind: "directory" }] })
+        .mockReturnValueOnce({ outcome: "ok", value: [{ name: "first.md", kind: "file" }] }),
+      create: vi.fn<DirectoryPort["create"]>().mockReturnValue({ outcome: "ok", value: undefined }),
+    };
+    const fileText: FileTextPort = {
+      read: vi.fn<FileTextPort["read"]>().mockReturnValueOnce({ outcome: "ok", value: FACTS_PAGE }),
+      exists: vi.fn<FileTextPort["exists"]>().mockReturnValue("present"),
+      write: vi.fn<FileTextPort["write"]>().mockReturnValue({ outcome: "ok", value: undefined }),
+    };
+    const makes = vi.mocked(directory.create).mock.calls;
+    const writes = vi.mocked(fileText.write).mock.calls;
+
+    runRuleSetItemsUpgrade({
+      ports: { fileText, directory, path: PATH },
+      located: { repoRoot: repoRoot.value, installRoot: installRoot.value },
+      ruleSets: [{ name: acme.value, location: { location: "repo-root" } }],
+    });
+
+    expect(makes).toStrictEqual([[{ path: "/repo/rules/cases" }], [{ path: "/repo/rules/cases" }]]);
     expect(writes).toStrictEqual([
-      [expectedFiles[0]],
-      [expectedFiles[1]],
-      [expectedFiles[2]],
-      [expectedFiles[3]],
+      [{ path: "/repo/rules/cases/first.md", text: "# Title\n\nProse.\n" }],
+      [{ path: "/repo/rules/cases/first.json", text: "{}\n" }],
     ]);
   });
 
@@ -92,7 +132,7 @@ describe("runItemFactsUpgrade", () => {
       create: vi.fn<DirectoryPort["create"]>(),
     };
 
-    const upgraded = runItemFactsUpgrade({
+    const upgraded = runRuleSetItemsUpgrade({
       ports: { fileText, directory, path: PATH },
       located: { repoRoot: repoRoot.value, installRoot: installRoot.value },
       ruleSets: [],
@@ -102,7 +142,7 @@ describe("runItemFactsUpgrade", () => {
     expect(fileText.write).not.toHaveBeenCalled();
   });
 
-  it("fails as unwritable naming the path of a write that fails", () => {
+  it("fails as unwritable naming the path of a write that fails, writing nothing after it", () => {
     const repoRoot = createAbsoluteRoot("/repo");
     const installRoot = createAbsoluteRoot("/install");
     assert(repoRoot.outcome === "ok");
@@ -114,7 +154,7 @@ describe("runItemFactsUpgrade", () => {
         .fn<DirectoryPort["list"]>()
         .mockReturnValueOnce({ outcome: "ok", value: [{ name: "cases", kind: "directory" }] })
         .mockReturnValueOnce({ outcome: "ok", value: [{ name: "first.md", kind: "file" }] }),
-      create: vi.fn<DirectoryPort["create"]>(),
+      create: vi.fn<DirectoryPort["create"]>().mockReturnValue({ outcome: "ok", value: undefined }),
     };
     const fileText: FileTextPort = {
       read: vi.fn<FileTextPort["read"]>().mockReturnValueOnce({ outcome: "ok", value: FACTS_PAGE }),
@@ -125,7 +165,7 @@ describe("runItemFactsUpgrade", () => {
       }),
     };
 
-    const upgraded = runItemFactsUpgrade({
+    const upgraded = runRuleSetItemsUpgrade({
       ports: { fileText, directory, path: PATH },
       located: { repoRoot: repoRoot.value, installRoot: installRoot.value },
       ruleSets: [{ name: acme.value, location: { location: "repo-root" } }],
@@ -135,5 +175,44 @@ describe("runItemFactsUpgrade", () => {
       outcome: "failed",
       error: { kind: "file-unwritable", path: "/repo/rules/cases/first.md", detail: "read-only" },
     });
+    expect(fileText.write).toHaveBeenCalledTimes(1);
+  });
+
+  it("fails as unwritable naming a folder it cannot make, writing nothing", () => {
+    const repoRoot = createAbsoluteRoot("/repo");
+    const installRoot = createAbsoluteRoot("/install");
+    const casesFolder = createAbsoluteRoot("/repo/rules/cases");
+    assert(repoRoot.outcome === "ok");
+    assert(installRoot.outcome === "ok");
+    assert(casesFolder.outcome === "ok");
+    const acme = createRuleSetName("acme");
+    assert(acme.outcome === "ok");
+    const directory: DirectoryPort = {
+      list: vi
+        .fn<DirectoryPort["list"]>()
+        .mockReturnValueOnce({ outcome: "ok", value: [{ name: "cases", kind: "directory" }] })
+        .mockReturnValueOnce({ outcome: "ok", value: [{ name: "first.md", kind: "file" }] }),
+      create: vi.fn<DirectoryPort["create"]>().mockReturnValue({
+        outcome: "failed",
+        error: { kind: "directory-uncreatable", path: casesFolder.value, detail: "read-only" },
+      }),
+    };
+    const fileText: FileTextPort = {
+      read: vi.fn<FileTextPort["read"]>().mockReturnValueOnce({ outcome: "ok", value: FACTS_PAGE }),
+      exists: vi.fn<FileTextPort["exists"]>().mockReturnValue("present"),
+      write: vi.fn<FileTextPort["write"]>(),
+    };
+
+    const upgraded = runRuleSetItemsUpgrade({
+      ports: { fileText, directory, path: PATH },
+      located: { repoRoot: repoRoot.value, installRoot: installRoot.value },
+      ruleSets: [{ name: acme.value, location: { location: "repo-root" } }],
+    });
+
+    expect(upgraded).toStrictEqual({
+      outcome: "failed",
+      error: { kind: "file-unwritable", path: "/repo/rules/cases", detail: "read-only" },
+    });
+    expect(fileText.write).not.toHaveBeenCalled();
   });
 });

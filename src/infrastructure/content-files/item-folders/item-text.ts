@@ -2,6 +2,8 @@ import type { ItemFileText } from "../../../application/ports/upgrade/version-on
 import type { Result } from "../../../domain/result.ts";
 import { FACTS_EXTENSION, PAGE_EXTENSION } from "./item-identity.ts";
 
+export type ItemTexts = { readonly page: string; readonly facts: string };
+
 export type ItemPage = { readonly title: string; readonly prose: string };
 
 export type PageRefusal =
@@ -98,9 +100,9 @@ export const createItemFileTexts = (request: {
   { extension: FACTS_EXTENSION, text: createFactsText(request) },
 ];
 
-export const mapFactsPageToItemFileTexts = (request: {
+export const mapFactsPageToItemTexts = (request: {
   readonly text: string;
-}): Result<readonly ItemFileText[], string> => {
+}): Result<ItemTexts, string> => {
   const lines = request.text.split(LINE_BREAK);
   const facts = mapLinesToScan({ lines }).blocks.find(
     ({ language }) => language === FACTS_LANGUAGE,
@@ -122,12 +124,9 @@ export const mapFactsPageToItemFileTexts = (request: {
     .trim();
   return {
     outcome: "ok",
-    value: [
-      {
-        extension: PAGE_EXTENSION,
-        text: prose.length === 0 ? `${title}\n` : `${title}\n\n${prose}\n`,
-      },
-      { extension: FACTS_EXTENSION, text: `${lines.slice(opening + 1, closing).join("\n")}\n` },
-    ],
+    value: {
+      page: prose.length === 0 ? `${title}\n` : `${title}\n\n${prose}\n`,
+      facts: `${lines.slice(opening + 1, closing).join("\n")}\n`,
+    },
   };
 };

@@ -343,7 +343,12 @@ describe("the upgrade command on a version 2 repository holding items with facts
       tool: VERSION_TWO_UPGRADE,
       ports: {
         ...command,
-        directory: { ...PORTS.directory, list },
+        directory: {
+          create: vi
+            .fn<DirectoryPort["create"]>()
+            .mockReturnValue({ outcome: "ok", value: undefined }),
+          list,
+        },
         settingsFormat: SETTINGS_FILE_FORMAT,
       },
     });
@@ -351,7 +356,7 @@ describe("the upgrade command on a version 2 repository holding items with facts
     await upgrade(command);
 
     expect(command.process.writeOut).toHaveBeenCalledExactlyOnceWith({
-      text: "wrote tools/acme/rules/typescript/symptoms/a.md\nwrote tools/acme/rules/typescript/symptoms/a.json\nitems whose facts moved out of their page into the .json file beside it: 1; commit what it wrote\n",
+      text: "wrote tools/acme/rules/typescript/symptoms/a.md\nwrote tools/acme/rules/typescript/symptoms/a.json\nmoved the rule set items above into this version's files, with no change in meaning; commit what it wrote\n",
     });
     expect(command.process.exitWith).toHaveBeenCalledExactlyOnceWith({ code: 0 });
     expect(write).toHaveBeenNthCalledWith(1, {

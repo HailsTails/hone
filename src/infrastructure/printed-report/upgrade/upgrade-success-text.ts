@@ -49,7 +49,7 @@ export const mapVersionTwoUpgradeToOutcome = (request: {
       ? ""
       : [
           ...request.moved.map((target) => `wrote ${shownOf({ ...request, target })}\n`),
-          `items whose facts moved out of their page into the .json file beside it: ${request.moved.length / 2}; commit what it wrote\n`,
+          "moved the rule set items above into this version's files, with no change in meaning; commit what it wrote\n",
         ].join("");
   return { code: 0, text: `${layers}${moved}` };
 };
