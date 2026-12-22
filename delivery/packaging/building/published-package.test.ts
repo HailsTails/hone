@@ -827,9 +827,13 @@ describe("writePublishedPackage", () => {
         outcome: "failed",
         error: {
           kind: "catalogue-pages-unrendered",
-          detail: {
-            kind: "unconverted",
-            text: "load failure: file-malformed /package/piece.json not JSON\n",
+          failure: {
+            kind: "catalogue-unloaded",
+            failure: {
+              kind: "file-malformed",
+              path: "/package/piece.json",
+              detail: { kind: "unconverted", text: "not JSON" },
+            },
           },
         },
       },

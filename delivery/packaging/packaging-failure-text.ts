@@ -2,7 +2,9 @@ import {
   type FailureFieldsTable,
   mapFailureToFields,
 } from "../../src/infrastructure/printed-report/load-failures/failure-fields-table.ts";
+import { mapLoadFailureToText } from "../../src/infrastructure/printed-report/load-failures/load-failure-text.ts";
 import type { BuildFailure, BuildFileStep, PinLockProblem } from "./building/build-failure.ts";
+import type { CataloguePageFailure } from "./catalogue-pages/catalogue-page-failure.ts";
 import type { PackageCommandFailure } from "./packing/packing-failure.ts";
 import {
   type LockFault,
@@ -68,6 +70,21 @@ const mapPinLockProblemToText = (problem: PinLockProblem): string => {
   }
 };
 
+const CATALOGUE_PAGE_FAILURE_FIELDS: FailureFieldsTable<CataloguePageFailure, unknown> = {
+  "entry-missing": ({ failure }) => [`the ${failure.listing} hold no ${failure.name}`],
+  "case-owes-nothing": ({ failure }) => [`the case ${failure.case} owes nothing`],
+  "source-missing": ({ failure }) => [`${failure.path} is not among the files`],
+  "item-file-refused": ({ failure }) => [
+    mapLoadFailureToText({
+      failure: { kind: "file-malformed", path: failure.path, detail: failure.detail },
+    }),
+  ],
+  "facts-in-page": ({ failure }) => [
+    `${failure.path} holds its facts in a fenced json block; move them into the .json file beside it`,
+  ],
+  "catalogue-unloaded": ({ failure }) => [mapLoadFailureToText({ failure: failure.failure })],
+};
+
 const BUILD_FAILURE_FIELDS: FailureFieldsTable<BuildFailure, unknown> = {
   "file-step-failed": ({ failure }) => [
     `${FILE_STEP_LABELS[failure.step]} ${failure.path}:`,
@@ -113,7 +130,10 @@ const BUILD_FAILURE_FIELDS: FailureFieldsTable<BuildFailure, unknown> = {
   ],
   "catalogue-pages-unrendered": ({ failure }) => [
     "render the catalogue pages:",
-    failure.detail.text,
+    mapFailureToFields({
+      table: CATALOGUE_PAGE_FAILURE_FIELDS,
+      wording: { failure: failure.failure },
+    }).join(" "),
   ],
   "declarations-unbuilt": ({ failure }) => [failure.detail.text],
 };

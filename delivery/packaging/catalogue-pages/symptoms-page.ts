@@ -7,7 +7,7 @@ import {
   type FactLabel,
   factLines,
   itemPaths,
-  namedEntryOf,
+  readNamedEntry,
   type PageSource,
   pageOf,
   pointedTitleOf,
@@ -42,7 +42,11 @@ const indicationText = (request: {
   readonly indication: Indication;
 }): Rendered<string> => {
   const { indication, file } = request;
-  const indicated = namedEntryOf({ entries: file.cases, name: indication.case, listing: "cases" });
+  const indicated = readNamedEntry({
+    entries: file.cases,
+    name: indication.case,
+    listing: "cases",
+  });
   if (indicated.outcome === "failed") {
     return indicated;
   }
@@ -65,7 +69,7 @@ const correctUseText = (request: {
   readonly file: CatalogueFile;
   readonly use: CorrectUse;
 }): Rendered<string> => {
-  const kind = namedEntryOf({
+  const kind = readNamedEntry({
     entries: request.file.recordKinds,
     name: request.use.kind,
     listing: "record kinds",
