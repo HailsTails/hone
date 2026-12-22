@@ -218,16 +218,6 @@
     },
     {
       "answers": "value-outside-its-test#test-body",
-      "file": "src/infrastructure/engines/eslint/runner/toolchain/eslint-instance.test.ts",
-      "findings": 3
-    },
-    {
-      "answers": "value-outside-its-test#test-body",
-      "file": "src/infrastructure/engines/oxlint/runner/projection/observe.test.ts",
-      "findings": 4
-    },
-    {
-      "answers": "value-outside-its-test#test-body",
       "file": "src/infrastructure/engines/oxlint/runner/projection/project.test.ts",
       "findings": 1
     },

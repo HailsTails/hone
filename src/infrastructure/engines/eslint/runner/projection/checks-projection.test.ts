@@ -25,6 +25,7 @@ const CHECKS_IMPORT = "../hone.eslint.checks.mjs";
 
 const SKIPPED_TESTS: ProjectedCheck = {
   ruleSet: "hone",
+  reported: [],
   symptom: "test-switched-off",
   check: "skipped-tests",
   ruleId: "hone/test-switched-off#skipped-tests",
@@ -33,6 +34,7 @@ const SKIPPED_TESTS: ProjectedCheck = {
 
 const FOCUSED_TESTS: ProjectedCheck = {
   ruleSet: "hone",
+  reported: [],
   symptom: "test-switched-off",
   check: "focused-tests",
   ruleId: "hone/test-switched-off#focused-tests",
@@ -41,6 +43,7 @@ const FOCUSED_TESTS: ProjectedCheck = {
 
 const PARAMETER_COUNT: ProjectedCheck = {
   ruleSet: "hone",
+  reported: [],
   symptom: "positional-parameters",
   check: "parameter-count",
   ruleId: "hone/positional-parameters#parameter-count",
@@ -49,6 +52,7 @@ const PARAMETER_COUNT: ProjectedCheck = {
 
 const NON_NULL_ASSERTIONS: ProjectedCheck = {
   ruleSet: "hone",
+  reported: [],
   symptom: "claimed-type",
   check: "non-null-assertions",
   ruleId: "hone/claimed-type#non-null-assertions",

@@ -511,6 +511,7 @@ export default [...checks,
   it("loads a TypeScript eslint.config.ts that imports a ts kind projection as ./hone.eslint.js, which imports its checks file as ./hone.eslint.checks.js, through jiti and configures the projected rule", async () => {
     const classCheckProjected = {
       ...CLASS_CHECK_ANSWER,
+      reported: [],
       ruleId: "hone/authored-class-or-this#class-keyword",
       options: [],
     };

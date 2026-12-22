@@ -135,6 +135,7 @@ describe("createProjectedNamedChecks", () => {
       value: [
         {
           ruleSet: TOOL_RULE_SET,
+          reported: [],
           symptom: "test-switched-off",
           check: "skipped-tests",
           ruleId: "hone/test-switched-off#skipped-tests",
@@ -142,6 +143,7 @@ describe("createProjectedNamedChecks", () => {
         },
         {
           ruleSet: TOOL_RULE_SET,
+          reported: [],
           symptom: "positional-parameters",
           check: "parameter-count",
           ruleId: "hone/positional-parameters#parameter-count",
@@ -175,6 +177,7 @@ describe("createProjectedNamedChecks", () => {
       value: [
         {
           ruleSet: TOOL_RULE_SET,
+          reported: [],
           symptom: "test-switched-off",
           check: "skipped-tests",
           ruleId: "hone/test-switched-off#skipped-tests",
@@ -183,6 +186,7 @@ describe("createProjectedNamedChecks", () => {
         },
         {
           ruleSet: TOOL_RULE_SET,
+          reported: [],
           symptom: "positional-parameters",
           check: "parameter-count",
           ruleId: "hone/positional-parameters#parameter-count",
@@ -216,6 +220,7 @@ describe("createProjectedNamedChecks", () => {
       value: [
         {
           ruleSet: TOOL_RULE_SET,
+          reported: [],
           symptom: "test-switched-off",
           check: "skipped-tests",
           ruleId: "hone/test-switched-off#skipped-tests",
@@ -224,6 +229,43 @@ describe("createProjectedNamedChecks", () => {
       ],
     });
   });
+
+  it.each([
+    { edition: "1", reported: [] },
+    { edition: "2", reported: ["flagged-name"] },
+  ] as const)(
+    "projects what a binding's findings report at edition $edition",
+    ({ edition, reported }) => {
+      const selectedEdition = createEdition(edition);
+      assert(selectedEdition.outcome === "ok");
+      const flaggedNameFrom = createEdition("2");
+      assert(flaggedNameFrom.outcome === "ok");
+      const binding: CheckBinding = {
+        ...SKIPPED_TESTS_BINDING,
+        edition: selectedEdition.value,
+        findingSpecificsFrom: { "flagged-name": flaggedNameFrom.value },
+      };
+
+      const projectedNamedChecks = createProjectedNamedChecks({
+        checks: PLUGIN_CHECKS,
+        bindings: [binding],
+      });
+
+      expect(projectedNamedChecks).toStrictEqual({
+        outcome: "ok",
+        value: [
+          {
+            ruleSet: TOOL_RULE_SET,
+            reported,
+            symptom: "test-switched-off",
+            check: "skipped-tests",
+            ruleId: "hone/test-switched-off#skipped-tests",
+            options: [],
+          },
+        ],
+      });
+    },
+  );
 
   it("refuses an ESLint binding whose settings are not an ESLint piece's, naming its piece", () => {
     const firstEdition = createEdition("1");
@@ -339,6 +381,7 @@ describe("createProjectedNamedChecks", () => {
       value: [
         {
           ruleSet: TOOL_RULE_SET,
+          reported: [],
           symptom: "test-switched-off",
           check: "skipped-tests",
           ruleId: "hone/test-switched-off#skipped-tests",
@@ -346,6 +389,7 @@ describe("createProjectedNamedChecks", () => {
         },
         {
           ruleSet: teamRuleSet,
+          reported: [],
           symptom: "test-switched-off",
           check: "skipped-tests",
           ruleId: "team/no-skips",
@@ -426,6 +470,7 @@ describe("createProjectedNamedChecks", () => {
       value: [
         {
           ruleSet: teamRuleSet,
+          reported: [],
           symptom: "test-switched-off",
           check: "skipped-tests",
           ruleId: "team/no-skips",
@@ -476,6 +521,7 @@ describe("createProjectedNamedChecks", () => {
       value: [
         {
           ruleSet: teamRuleSet,
+          reported: [],
           symptom: "test-switched-off",
           check: "skipped-tests",
           ruleId: "team/no-param-reassign",
@@ -506,6 +552,7 @@ describe("createProjectedNamedChecks", () => {
       value: [
         {
           ruleSet: TOOL_RULE_SET,
+          reported: [],
           symptom: "positional-parameters",
           check: "parameter-count",
           ruleId: "hone/positional-parameters#parameter-count",
@@ -558,6 +605,7 @@ describe("createProjectedNamedChecks", () => {
       value: [
         {
           ruleSet: TOOL_RULE_SET,
+          reported: [],
           symptom: "leftover-debugging",
           check: "debug-call",
           ruleId: "hone/leftover-debugging#debug-call",
@@ -572,6 +620,7 @@ describe("mapProjectedChecksToReusedSources", () => {
   it("names each source the projected checks reuse once, and none for a check that reuses nothing", () => {
     const reusingCheck: ProjectedCheck = {
       ruleSet: TOOL_RULE_SET,
+      reported: [],
       symptom: "positional-parameters",
       check: "parameter-count",
       ruleId: "hone/positional-parameters#parameter-count",

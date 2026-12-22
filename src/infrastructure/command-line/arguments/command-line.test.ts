@@ -114,6 +114,19 @@ describe("COMMANDS", () => {
     );
   });
 
+  it("gives authorise --flagged-name as often as there are names", () => {
+    const options = AUTHORISE_COMMAND_OPTIONS;
+
+    expect(options).toContainEqual({
+      name: "--flagged-name",
+      takes: "value",
+      summary: expect.stringMatching(/\S/),
+      need: "optional",
+      occurrence: "repeated",
+      value: "<name>",
+    });
+  });
+
   it("gives authorise --repoint, taking no value", () => {
     const options = COMMANDS.authorise.options;
 

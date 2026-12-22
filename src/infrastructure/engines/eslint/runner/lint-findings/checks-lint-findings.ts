@@ -86,7 +86,7 @@ export const createNamedLintedFindings = (request: FileRequest): Outcome<NamedFi
     selected: request.selected,
     file,
     testFiles: request.testFiles,
-  }).map(({ address, ruleId }) => ({ ruleId, check: address }));
+  }).map(({ address, ruleId, reported }) => ({ ruleId, check: address, reported }));
   const read = gatheredOutcomes({
     outcomes: selected.map((rule) =>
       listedOutcome({ outcome: namedMessageReadingOf({ file, messages, selected: [rule] }) }),

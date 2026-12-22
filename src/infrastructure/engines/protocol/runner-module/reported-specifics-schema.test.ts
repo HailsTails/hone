@@ -13,7 +13,7 @@ describe("reportedSpecificsSchema", () => {
 
   it.each([
     { name: "an empty value", reported: { "target-type": "" } },
-    { name: "a specific Hone does not know", reported: { "flagged-name": "Thing" } },
+    { name: "a specific Hone does not know", reported: { "owner-name": "Thing" } },
   ])("refuses $name", ({ reported }) => {
     const parsed = reportedSpecificsSchema.safeParse(reported);
 

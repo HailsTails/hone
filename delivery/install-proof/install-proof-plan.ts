@@ -981,6 +981,7 @@ export const PROOF_CASES: readonly ProofCase[] = [
         expectation: {
           exitCode: 1,
           output: [
+            { kind: "exact", text: "editions (1) informational" },
             { kind: "exact", text: "findings (2)" },
             { kind: "exact", text: "available (2) informational" },
             { kind: "exact", text: "assessment (1) informational" },

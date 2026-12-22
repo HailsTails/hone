@@ -11,6 +11,7 @@ export type AuthoriseOptionName =
   | "file"
   | "outsideParty"
   | "targetType"
+  | "flaggedName"
   | "case"
   | "owes"
   | "why"
@@ -27,6 +28,7 @@ export const AUTHORISE_OPTIONS: Readonly<Record<AuthoriseOptionName, string>> = 
   file: "--file",
   outsideParty: "--outside-party",
   targetType: "--target-type",
+  flaggedName: "--flagged-name",
   case: "--case",
   owes: "--owes",
   why: "--why",
@@ -97,6 +99,11 @@ const readOptional = (request: Reading & { readonly option: keyof Specified }): 
     return invalid({ detail: `takes ${name} once` });
   }
   return { outcome: "ok", value: only === undefined ? {} : { [request.option]: only } };
+};
+
+const readFlaggedNames = (request: Reading): Pick<AuthoriseRequest, "flaggedNames"> => {
+  const [first, ...rest] = request.values.get(AUTHORISE_OPTIONS.flaggedName) ?? [];
+  return first === undefined ? {} : { flaggedNames: [first, ...rest] };
 };
 
 const fileOf = (request: Reading): Read<RepoPath> => {
@@ -209,6 +216,7 @@ export const authoriseRequestOf = (request: Reading): Read<AuthoriseRequest> => 
           ...root.value,
           ...outsideParty.value,
           ...targetType.value,
+          ...readFlaggedNames(request),
           file: file.value,
           whys: whys.value,
         },

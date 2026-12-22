@@ -211,6 +211,8 @@ describe.each(ESLINT_LINES)("the version 2 projection on %s", (line) => {
             messageId: "modifiedTest",
             line: 1,
             column: 4,
+            endLine: 1,
+            endColumn: 8,
             message: "Test switched off: remove the skip so the test runs, or delete the test.",
           },
           {
@@ -218,6 +220,8 @@ describe.each(ESLINT_LINES)("the version 2 projection on %s", (line) => {
             messageId: "restrictedSyntax",
             line: 2,
             column: 53,
+            endLine: 2,
+            endColumn: 55,
             message: expect.stringMatching(/^Claimed type: /u),
           },
           {
@@ -225,6 +229,8 @@ describe.each(ESLINT_LINES)("the version 2 projection on %s", (line) => {
             messageId: "exceed",
             line: 3,
             column: 60,
+            endLine: 3,
+            endColumn: 62,
             message:
               "Positional parameters: Arrow function has too many parameters (3). Maximum allowed is 2.",
           },

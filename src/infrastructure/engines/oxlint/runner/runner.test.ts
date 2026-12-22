@@ -82,7 +82,7 @@ const PLAIN_RUN_REQUEST = {
 const INCLUDED_WITH_ONE_SITE = {
   state: "included",
   linted: ["src/value.ts"],
-  sites: [{ rule: "typescript/no-explicit-any", index: 0, line: 1, column: 11 }],
+  sites: [{ rule: "typescript/no-explicit-any", index: 0, line: 1, column: 11, spanText: "any" }],
   disables: [],
 } satisfies ConfiguredOxlintResult;
 
@@ -276,7 +276,9 @@ describe("createOxlintRunner", () => {
     ];
     const lint = vi.fn<RunOxlint>().mockResolvedValue({
       outcome: "ok",
-      value: [{ rule: "typescript/no-explicit-any", index: 0, line: 1, column: 12 }],
+      value: [
+        { rule: "typescript/no-explicit-any", index: 0, line: 1, column: 12, spanText: "any" },
+      ],
     });
 
     const report = await createOxlintRunner({
@@ -779,8 +781,8 @@ describe("createOxlintRunner", () => {
         state: "included",
         linted: ["src/__tests__/value.ts", "src/value.ts"],
         sites: [
-          { rule: "typescript/no-explicit-any", index: 0, line: 1, column: 11 },
-          { rule: "typescript/no-explicit-any", index: 1, line: 1, column: 11 },
+          { rule: "typescript/no-explicit-any", index: 0, line: 1, column: 11, spanText: "any" },
+          { rule: "typescript/no-explicit-any", index: 1, line: 1, column: 11, spanText: "any" },
         ],
         disables: [],
       } satisfies ConfiguredOxlintResult,

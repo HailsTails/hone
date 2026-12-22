@@ -26,6 +26,6 @@ it("passes the authored selector and message through Oxlint's JavaScript rule", 
 
   expect(sites).toEqual({
     outcome: "ok",
-    value: [{ rule: id, index: 0, line: 2, column: 3 }],
+    value: [{ rule: id, index: 0, line: 2, column: 3, spanText: "balance!: number;" }],
   });
 });

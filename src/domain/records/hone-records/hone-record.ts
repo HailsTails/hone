@@ -74,9 +74,12 @@ export type Owing =
 
 export type StatedOutsideParty = Exclude<OutsideParty, { readonly kind: "scheme" }>;
 
+export type FlaggedNames = readonly [string, ...string[]];
+
 export type BoundValues<Party extends OutsideParty> = {
   readonly "outside-party": Party;
   readonly "target-type": string;
+  readonly "flagged-name": FlaggedNames;
 };
 
 export type AuthorisedBinding<Party extends OutsideParty = OutsideParty> = Partial<

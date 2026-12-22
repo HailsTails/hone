@@ -145,6 +145,7 @@ const SPECIFIC_MATCHES: SpecificMatches = {
   "outside-party": ({ bound, reported }) =>
     partyNamesSpecifier({ party: bound, specifier: reported }),
   "target-type": ({ bound, reported }) => sameName({ left: bound, right: reported }),
+  "flagged-name": ({ bound, reported }) => (bound.includes(reported) ? "holds" : "does-not-hold"),
 };
 
 const mapSpecificToHolding = <Bound extends Specific>(request: {

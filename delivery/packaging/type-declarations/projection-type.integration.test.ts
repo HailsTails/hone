@@ -42,12 +42,20 @@ const PLUGIN_SPECIFIER = "@hailstails/hone/eslint-plugin";
 const CHECKS = [
   {
     ruleSet: TOOL_RULE_SET,
+    reported: [],
     symptom: "S-1",
     check: "C-1",
     ruleId: "hone/S-1-C-1",
     options: [{ maximum: 3 }],
   },
-  { ruleSet: TOOL_RULE_SET, symptom: "S-2", check: "C-2", ruleId: "hone/S-2-C-2", options: [] },
+  {
+    ruleSet: TOOL_RULE_SET,
+    reported: [],
+    symptom: "S-2",
+    check: "C-2",
+    ruleId: "hone/S-2-C-2",
+    options: [],
+  },
 ];
 
 const MJS_TYPED_FILES = ["hone.eslint.d.mts", "hone.eslint.checks.d.mts"];

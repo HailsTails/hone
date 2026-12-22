@@ -51,7 +51,82 @@ describe("namedMessageReadingOf", () => {
     expect(namedMessageReading).toEqual({
       outcome: "ok",
       value: {
-        ruleHits: [{ check: "authored-class-or-this#class-keyword", line: 2, column: 5 }],
+        ruleHits: [
+          {
+            check: "authored-class-or-this#class-keyword",
+            line: 2,
+            column: 5,
+            reach: { kind: "point" },
+          },
+        ],
+        nativeExceptions: [],
+      },
+    });
+  });
+
+  it("carries the specifics a selected rule reports onto its hits", () => {
+    const filePath = createRepoPath(FILE);
+    assert(filePath.outcome === "ok");
+
+    const namedMessageReading = namedMessageReadingOf({
+      file: filePath.value,
+      messages: [{ ruleId: "hone-cd6/naming-convention", line: 1, column: 5, message: "name" }],
+      selected: [
+        {
+          ruleId: "hone-cd6/naming-convention",
+          check: "name-off-its-casing#naming-convention",
+          reported: ["flagged-name"],
+        },
+      ],
+    });
+
+    expect(namedMessageReading).toEqual({
+      outcome: "ok",
+      value: {
+        ruleHits: [
+          {
+            check: "name-off-its-casing#naming-convention",
+            reported: ["flagged-name"],
+            line: 1,
+            column: 5,
+            reach: { kind: "point" },
+          },
+        ],
+        nativeExceptions: [],
+      },
+    });
+  });
+
+  it("gives a hit the reach of a message that names where it ends", () => {
+    const filePath = createRepoPath(FILE);
+    assert(filePath.outcome === "ok");
+
+    const namedMessageReading = namedMessageReadingOf({
+      file: filePath.value,
+      messages: [
+        {
+          ruleId: "hone/naming",
+          line: 1,
+          column: 5,
+          endLine: 1,
+          endColumn: 15,
+          message: "misnamed",
+        },
+      ],
+      selected: [{ ruleId: "hone/naming", check: "name-off-its-casing#naming-convention" }],
+    });
+
+    expect(namedMessageReading).toStrictEqual({
+      outcome: "ok",
+      value: {
+        ruleHits: [
+          {
+            check: "name-off-its-casing#naming-convention",
+            line: 1,
+            column: 5,
+            reach: { kind: "spanned", endLine: 1, endColumn: 15 },
+          },
+        ],
         nativeExceptions: [],
       },
     });
@@ -191,7 +266,15 @@ describe("namedHitsCutFrom", () => {
 
     const hits = namedHitsCutFrom({
       file: filePath.value,
-      ruleHits: [{ check: "authored-class-or-this#class-keyword", line: 2, column: 3 }],
+      ruleHits: [
+        {
+          check: "authored-class-or-this#class-keyword",
+          line: 2,
+          column: 3,
+          reach: { kind: "point" },
+          reported: [],
+        },
+      ],
       lines: ["", "  class Example {}"],
     });
 
@@ -201,6 +284,84 @@ describe("namedHitsCutFrom", () => {
         file: filePath.value,
         anchor: { line: 2, column: 2 },
         snippet: "class Example {}",
+      },
+    ]);
+  });
+
+  it.each([
+    {
+      span: "of a typed declaration on one line",
+      lines: ["let item_count: number = 0;"],
+      endLine: 1,
+      endColumn: 23,
+      name: "item_count",
+      snippet: "let item_count: number = 0;",
+    },
+    {
+      span: "whose type runs onto the next line",
+      lines: ["let item_count:", "  number = 0;"],
+      endLine: 2,
+      endColumn: 9,
+      name: "item_count",
+      snippet: "let item_count:",
+    },
+  ] as const)(
+    "names the declared name at the start of a span $span as the flagged name",
+    ({ lines, endLine, endColumn, name, snippet }) => {
+      const filePath = createRepoPath(FILE);
+      assert(filePath.outcome === "ok");
+
+      const hits = namedHitsCutFrom({
+        file: filePath.value,
+        ruleHits: [
+          {
+            check: "name-off-its-casing#naming-convention",
+            line: 1,
+            column: 5,
+            reach: { kind: "spanned", endLine, endColumn },
+            reported: ["flagged-name"],
+          },
+        ],
+        lines,
+      });
+
+      expect(hits).toStrictEqual([
+        {
+          check: "name-off-its-casing#naming-convention",
+          file: filePath.value,
+          anchor: { line: 1, column: 4 },
+          snippet,
+          specifics: { "flagged-name": name },
+        },
+      ]);
+    },
+  );
+
+  it.each([
+    { hit: "a point hit", reach: { kind: "point" }, reported: ["flagged-name"] },
+    {
+      hit: "a spanned hit of a check that reports nothing",
+      reach: { kind: "spanned", endLine: 1, endColumn: 15 },
+      reported: [],
+    },
+  ] as const)("adds no specifics to $hit", ({ reach, reported }) => {
+    const filePath = createRepoPath(FILE);
+    assert(filePath.outcome === "ok");
+
+    const hits = namedHitsCutFrom({
+      file: filePath.value,
+      ruleHits: [
+        { check: "name-off-its-casing#naming-convention", line: 1, column: 5, reach, reported },
+      ],
+      lines: ["let item_count = 0;"],
+    });
+
+    expect(hits).toStrictEqual([
+      {
+        check: "name-off-its-casing#naming-convention",
+        file: filePath.value,
+        anchor: { line: 1, column: 4 },
+        snippet: "let item_count = 0;",
       },
     ]);
   });

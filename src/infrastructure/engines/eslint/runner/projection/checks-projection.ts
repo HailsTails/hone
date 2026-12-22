@@ -1,5 +1,6 @@
 import type { ProjectionKind } from "../../../../../application/ports/settings/settings-file-format.ts";
 import { CHECK_ADDRESS_SEPARATOR } from "../../../../../domain/language-layer/check-address-text.ts";
+import type { Specific } from "../../../../../domain/language-layer/specifics.ts";
 import type { RepoPath } from "../../../../../domain/repository/repo-path-types.ts";
 import type { CheckScope } from "../../../../../domain/rule-set/authored-rule-set-types.ts";
 import type { RuleSetIdentity } from "../../../../../domain/rule-set/clause-address-types.ts";
@@ -22,6 +23,7 @@ import type { ChecksProjectionOutputs } from "./projection-kinds.ts";
 
 export type ProjectedCheck = {
   readonly ruleSet: RuleSetIdentity;
+  readonly reported: readonly Specific[];
   readonly symptom: string;
   readonly check: string;
   readonly ruleId: string;

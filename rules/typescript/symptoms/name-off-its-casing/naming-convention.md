@@ -12,3 +12,4 @@ Needs ESLint adopted through the projection.
 - Consecutive capitals are allowed (`agentID`, `HTTPServer`).
 - Ignored: names that need quotes, destructured bindings, imports and unused bindings whose name starts with `_`.
 - Not checked, unlike Biome: the local name of a renamed named import (`import { a as b }`) and a `catch` parameter. typescript-eslint has no selector for either; review covers them.
+- Edition 2 reports each finding's flagged name, the name the code declares, on ESLint and Oxlint alike. Edition 1, the default, reports no name.

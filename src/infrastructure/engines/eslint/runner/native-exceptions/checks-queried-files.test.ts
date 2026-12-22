@@ -31,6 +31,7 @@ import type { CheckedFile } from "./checks-rule-effects.ts";
 
 const EXPLICIT_ANY: SelectedNamedCheck = {
   ruleSet: "hone",
+  reported: [],
   address: "untyped-value#explicit-any",
   symptom: "untyped-value",
   ruleId: "hone/untyped-value#explicit-any",
@@ -755,6 +756,7 @@ describe("listProjectionMisses", () => {
 
 const NON_NULL_ASSERTIONS: SelectedNamedCheck = {
   ruleSet: "hone",
+  reported: [],
   address: "claimed-type#non-null-assertions",
   symptom: "claimed-type",
   ruleId: "hone/claimed-type#non-null-assertions",
