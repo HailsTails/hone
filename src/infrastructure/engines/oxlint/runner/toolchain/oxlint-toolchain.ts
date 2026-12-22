@@ -4,15 +4,19 @@ import type { FileTextPort } from "../../../../../application/ports/file-system/
 import type { PackageManifestPort } from "../../../../../application/ports/host/package-manifest-port.ts";
 import type { Result } from "../../../../../domain/result.ts";
 import type {
+  FoundPeer,
   RunnerFailure,
   UnavailablePeer,
 } from "../../../../../domain/runner/runner-failure.ts";
 import { createDefaultFileTextPort } from "../../../../node/file-system/file-text-port.ts";
 import { createDefaultPackageManifestPort } from "../../../../node/modules/package-manifest-port.ts";
 import { createDefaultPathPort } from "../../../../node/path-port.ts";
-import { ESLINT_TOOLCHAIN_REQUIREMENTS } from "../../../protocol/toolchain/eslint-peer-requirements.ts";
 import {
-  NOT_INSTALLED,
+  ESLINT_REQUIREMENT,
+  TYPESCRIPT_ESLINT_PARSER_REQUIREMENT,
+  TYPESCRIPT_ESLINT_PLUGIN_REQUIREMENT,
+} from "../../../protocol/toolchain/eslint-peer-requirements.ts";
+import {
   supportedRange,
   versionSupport,
   type ToolchainRequirement,
@@ -27,9 +31,18 @@ const OXLINT_REQUIREMENT: ToolchainRequirement = {
   lines: [{ floor: "1.95.0", below: "2.0.0" }],
 };
 
+const REUSED_RULE_PEER_REQUIREMENTS: readonly ToolchainRequirement[] = [
+  ESLINT_REQUIREMENT,
+  TYPESCRIPT_ESLINT_PARSER_REQUIREMENT,
+  TYPESCRIPT_ESLINT_PLUGIN_REQUIREMENT,
+];
+
 export const OXLINT_RANGE = supportedRange({ requirement: OXLINT_REQUIREMENT });
 
-const createUnavailable = (requirement: ToolchainRequirement, found: string): UnavailablePeer => ({
+const createUnavailable = (
+  requirement: ToolchainRequirement,
+  found: FoundPeer,
+): UnavailablePeer => ({
   packageName: requirement.packageName,
   peer: requirement.peer,
   supported: supportedRange({ requirement }),
@@ -43,11 +56,11 @@ type ManifestPorts = {
 
 export type OxlintToolchain = Result<string, RunnerFailure>;
 
-const readVersion = (text: string): string => {
-  const invalid = "invalid package manifest";
+const readFoundPeer = (text: string): FoundPeer => {
+  const invalid: FoundPeer = { state: "unloadable", detail: "invalid package manifest" };
   try {
     const version = versionSchema.safeParse(JSON.parse(text));
-    return version.success ? version.data.version : invalid;
+    return version.success ? { state: "installed", version: version.data.version } : invalid;
   } catch {
     return invalid;
   }
@@ -65,12 +78,16 @@ const readManifest = (
     packageName: requirement.packageName,
   });
   if (manifest.outcome === "failed")
-    return { outcome: "failed", error: createUnavailable(requirement, NOT_INSTALLED) };
+    return { outcome: "failed", error: createUnavailable(requirement, { state: "not-installed" }) };
   const contents = request.text.read({ path: manifest.value });
   if (contents.outcome === "failed")
-    return { outcome: "failed", error: createUnavailable(requirement, contents.error.detail) };
-  const found = readVersion(contents.value);
-  return versionSupport({ requirement, version: found }) === "supported"
+    return {
+      outcome: "failed",
+      error: createUnavailable(requirement, { state: "unloadable", detail: contents.error.detail }),
+    };
+  const found = readFoundPeer(contents.value);
+  return found.state === "installed" &&
+    versionSupport({ requirement, version: found.version }) === "supported"
     ? { outcome: "ok", value: manifest.value }
     : { outcome: "failed", error: createUnavailable(requirement, found) };
 };
@@ -87,7 +104,7 @@ export const createReadOxlintToolchain =
       requirement: OXLINT_REQUIREMENT,
     });
     const peers = [...new Set(request.peerFolders)].flatMap((folder) =>
-      ESLINT_TOOLCHAIN_REQUIREMENTS.map((requirement) =>
+      REUSED_RULE_PEER_REQUIREMENTS.map((requirement) =>
         readManifest({ ...ports, folder, requirement }),
       ),
     );

@@ -10,6 +10,7 @@ import {
   type EslintToolchainPeers,
   loadEslintToolchain,
 } from "./eslint-toolchain.ts";
+import { createInstalledReusedRulePeers } from "./installed-reused-rules.ts";
 
 const DEVELOPMENT_PEERS: EslintToolchainPeers = defaultEslintToolchainPeers({
   installRoot: `${import.meta.dirname}/../../../../../..`,
@@ -37,19 +38,33 @@ const ESLINT_NOT_INSTALLED = {
   packageName: "eslint",
   peer: "optional",
   supported: "^9.39.5 || ^10.15.0",
-  found: "not installed",
+  found: { state: "not-installed" },
 };
 
 const PARSER_NOT_INSTALLED = {
   packageName: "@typescript-eslint/parser",
   peer: "optional",
   supported: "^8.58.0",
-  found: "not installed",
+  found: { state: "not-installed" },
 };
 
 const locatedBy = (locate: PackageLocationPort["locate"]): EslintToolchainPeers => ({
   ...DEVELOPMENT_PEERS,
   location: { installRoot: INSTALL_ROOT, installForm: "package", locate },
+});
+
+describe("defaultEslintToolchainPeers", () => {
+  it("locates its peers where Hone's ESLint plugin entry locates the reused rules' peers", () => {
+    const options: Parameters<typeof defaultEslintToolchainPeers>[0] = {
+      installRoot: "/repo/tools/hone",
+      installForm: "package",
+    };
+    const reusedRulePeers = createInstalledReusedRulePeers(options);
+
+    const peers = defaultEslintToolchainPeers(options);
+
+    expect(peers.location).toEqual(reusedRulePeers.location);
+  });
 });
 
 describe("loadEslintToolchain over the development install", () => {
@@ -138,7 +153,7 @@ describe("loadEslintToolchain when a peer is missing, unsupported or shadowed", 
         outcome: "failed",
         error: {
           kind: "toolchain-unavailable",
-          peers: [{ ...ESLINT_NOT_INSTALLED, found: version }],
+          peers: [{ ...ESLINT_NOT_INSTALLED, found: { state: "installed", version } }],
         },
       });
     },

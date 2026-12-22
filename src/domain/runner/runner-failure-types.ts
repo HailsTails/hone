@@ -6,11 +6,16 @@ export type PeerKind = PeerKinds[number];
 
 export const PEER_KINDS: PeerKinds = ["required", "optional"];
 
+export type FoundPeer =
+  | { readonly state: "not-installed" }
+  | { readonly state: "installed"; readonly version: string }
+  | { readonly state: "unloadable"; readonly detail: string };
+
 export type UnavailablePeer = {
   readonly packageName: string;
   readonly peer: PeerKind;
   readonly supported: string;
-  readonly found: string;
+  readonly found: FoundPeer;
 };
 
 export type UnavailablePeers = readonly [UnavailablePeer, ...UnavailablePeer[]];

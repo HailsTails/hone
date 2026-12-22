@@ -223,11 +223,6 @@
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/infrastructure/engines/walker/runner/toolchain/typescript-toolchain.test.ts",
-      "findings": 4
-    },
-    {
-      "answers": "call-inside-an-assertion#test-body",
       "file": "src/infrastructure/hone-config-file/check-editions.test.ts",
       "findings": 2
     },

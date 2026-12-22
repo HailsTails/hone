@@ -28,7 +28,7 @@ const UNAVAILABLE: Result<string, RunnerFailure> = {
         packageName: "eslint",
         peer: "optional",
         supported: "^9.39.5 || ^10.15.0",
-        found: "not installed",
+        found: { state: "not-installed" },
       },
     ],
   },

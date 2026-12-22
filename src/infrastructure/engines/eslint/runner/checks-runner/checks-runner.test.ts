@@ -3075,7 +3075,7 @@ describe("createRequestChecksRunner, over a team's check whose piece reuses an o
         packageName: "@typescript-eslint/eslint-plugin",
         peer: "optional",
         supported: "^8.73.0",
-        found: "not installed",
+        found: { state: "not-installed" },
       },
     ],
   };
