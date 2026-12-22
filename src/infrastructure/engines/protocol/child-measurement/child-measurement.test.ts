@@ -53,7 +53,7 @@ describe("createChildEnginesStage", () => {
     });
   });
 
-  it("hands the session the text of each script it can read, tracked or unchecked, and of each JSON file a script names", async () => {
+  it("hands the session the text of every file it can read, tracked or unchecked, apart from Hone's own records", async () => {
     const roots = everyOk({ entries: ["/install", "/repo"] as const, resolve: createAbsoluteRoot });
     assert(roots.outcome === "ok");
     const [installRoot, repoRoot] = roots.value;
@@ -63,22 +63,20 @@ describe("createChildEnginesStage", () => {
     });
     assert(tracked.outcome === "ok");
     const unchecked = everyOk({
-      entries: ["config/hone.eslint.mjs", "config/rules.json"] as const,
+      entries: ["config/hone.eslint.mjs", "config/rules.yaml"] as const,
       resolve: createRepoPath,
     });
     assert(unchecked.outcome === "ok");
     const read = vi
       .fn<FileTextPort["read"]>()
       .mockReturnValueOnce({ outcome: "ok", value: "export const a = 1;\n" })
+      .mockReturnValueOnce({ outcome: "ok", value: "# Shop\n" })
       .mockReturnValueOnce({
         outcome: "failed",
         error: { kind: "unreadable", path: "/repo/gone.cjs", detail: "ENOENT" },
       })
-      .mockReturnValueOnce({
-        outcome: "ok",
-        value: 'import rules from "./rules.json" with { type: "json" };\n',
-      })
-      .mockReturnValueOnce({ outcome: "ok", value: "[]\n" });
+      .mockReturnValueOnce({ outcome: "ok", value: "export default readRules();\n" })
+      .mockReturnValueOnce({ outcome: "ok", value: "rules: []\n" });
     const ask = vi.fn<MeasurementSessions["ask"]>().mockResolvedValue({
       outcome: "failed",
       error: { detail: "closed", stderr: "" },
@@ -100,14 +98,16 @@ describe("createChildEnginesStage", () => {
     expect({ read: read.mock.calls, modules }).toEqual({
       read: [
         [{ path: "/repo/src/a.ts" }],
+        [{ path: "/repo/README.md" }],
         [{ path: "/repo/gone.cjs" }],
         [{ path: "/repo/config/hone.eslint.mjs" }],
-        [{ path: "/repo/config/rules.json" }],
+        [{ path: "/repo/config/rules.yaml" }],
       ],
       modules: new Map([
         ["src/a.ts", "export const a = 1;\n"],
-        ["config/hone.eslint.mjs", 'import rules from "./rules.json" with { type: "json" };\n'],
-        ["config/rules.json", "[]\n"],
+        ["README.md", "# Shop\n"],
+        ["config/hone.eslint.mjs", "export default readRules();\n"],
+        ["config/rules.yaml", "rules: []\n"],
       ]),
     });
   });
