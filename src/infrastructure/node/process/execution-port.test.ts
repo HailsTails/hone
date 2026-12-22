@@ -122,6 +122,7 @@ describe("createExecutionPort", () => {
     ambientEnvironment.searchPath = "changed ambient";
     childEnvironment.searchPath = "changed child";
     policy.executable = "other";
+    policy.timeoutMilliseconds = 1;
     policy.maximumOutputBytes = 1;
 
     execution.run({ arguments: commandArguments });
@@ -379,7 +380,7 @@ describe("createExecutionSpawn", () => {
       });
       const spawn = createExecutionSpawn({ spawnProvider, platform });
 
-      spawn({
+      const spawnOutcome = spawn({
         executable: "pnpm",
         launch,
         arguments: ["add", "proof scratch/hone.tgz"],
@@ -390,24 +391,27 @@ describe("createExecutionSpawn", () => {
         replyPipe: "none",
       });
 
-      expect(spawnProvider.mock.calls).toEqual([
-        [
-          {
-            command: "pnpm",
-            commandArguments: ["add", "proof scratch/hone.tgz"],
-            options: {
-              encoding: "utf8",
-              env: { comspec: "C:\\Windows\\system32\\cmd.exe" },
-              windowsHide: true,
-              windowsVerbatimArguments: false,
-              stdio: ["pipe", "pipe", "pipe"],
-              timeout: undefined,
-              killSignal: "SIGKILL",
-              maxBuffer: 1024,
+      expect({ handed: spawnProvider.mock.calls, spawnOutcome }).toEqual({
+        handed: [
+          [
+            {
+              command: "pnpm",
+              commandArguments: ["add", "proof scratch/hone.tgz"],
+              options: {
+                encoding: "utf8",
+                env: { comspec: "C:\\Windows\\system32\\cmd.exe" },
+                windowsHide: true,
+                windowsVerbatimArguments: false,
+                stdio: ["pipe", "pipe", "pipe"],
+                timeout: undefined,
+                killSignal: "SIGKILL",
+                maxBuffer: 1024,
+              },
             },
-          },
+          ],
         ],
-      ]);
+        spawnOutcome: { outcome: "ok", value: { status: 0, stdout: "", stderr: "" } },
+      });
     },
   );
 
@@ -685,6 +689,41 @@ describe("createExecutionSpawn", () => {
         stderr: "",
         code: undefined,
         signal: undefined,
+      },
+    });
+  });
+
+  it("keeps a thrown host error's message together with the output, code and signal it carries", () => {
+    const thrown: NodeJS.ErrnoException = new Error("host failure");
+    thrown.code = "EHOST";
+    Object.defineProperties(thrown, {
+      stdout: { value: "caught out" },
+      stderr: { value: "caught err" },
+      signal: { value: "SIGTERM" },
+    });
+    const spawnProvider = vi.fn<ExecutionSpawnProvider>().mockThrow(thrown);
+    const spawn = createExecutionSpawn({ spawnProvider, platform: "linux" });
+
+    const spawnOutcome = spawn({
+      executable: "node",
+      launch: "direct",
+      arguments: [],
+      environment: {},
+      timeoutMilliseconds: undefined,
+      maximumOutputBytes: 1024,
+      stdout: "captured",
+      replyPipe: "none",
+    });
+
+    expect(spawnOutcome).toEqual({
+      outcome: "failed",
+      error: {
+        kind: "host-failed",
+        detail: "host failure",
+        stdout: "caught out",
+        stderr: "caught err",
+        code: "EHOST",
+        signal: "SIGTERM",
       },
     });
   });
