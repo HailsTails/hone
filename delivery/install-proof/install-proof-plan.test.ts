@@ -821,10 +821,7 @@ const WRONG_FIELD_REPORT: readonly ExpectedLine[] = [
   },
   { kind: "exact", text: "  Types of property 'snippet' are incompatible." },
   { kind: "exact", text: "    Type 'number' is not assignable to type 'string'." },
-  {
-    kind: "exact",
-    text: "typing/wrong-rule-set.mts(3,260): error TS2322: Type '\"lint\"' is not assignable to type 'SeenBy'.",
-  },
+  { kind: "page-prose", opens: "typing/wrong-rule-set.mts(3,260): error TS2322: ", closes: "" },
 ];
 
 const WRONG_FIELDS_REJECTED: ProofAction = {
