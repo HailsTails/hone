@@ -130,6 +130,21 @@ export const mapVersionOneRefusalToHeading = (request: {
   }
 };
 
+const mapVersionOneRefusalsToLines = (request: {
+  readonly failure: Extract<
+    OracleFailure,
+    { readonly kind: "version-one-settings-refused" | "version-one-names-refused" }
+  >;
+}): readonly string[] => {
+  const { failure } = request;
+  switch (failure.kind) {
+    case "version-one-settings-refused":
+      return failure.refusals.map((refusal) => mapMappingRefusalToLine({ refusal }));
+    case "version-one-names-refused":
+      return failure.refusals.map((refusal) => mapClauseNameRefusalToLine({ refusal }));
+  }
+};
+
 const mapOracleFailureToLines = (request: {
   readonly failure: OracleFailure;
 }): readonly string[] => {
@@ -138,15 +153,8 @@ const mapOracleFailureToLines = (request: {
     case "version-one-run-failed":
       return [`version 1's own run could not be made (${failure.detail}). ${FIX_WHAT_IT_NAMES}`];
     case "version-one-settings-refused":
-      return [
-        mapVersionOneRefusalToHeading({ kind: failure.kind }),
-        ...failure.refusals.map((refusal) => mapMappingRefusalToLine({ refusal })),
-      ];
     case "version-one-names-refused":
-      return [
-        mapVersionOneRefusalToHeading({ kind: failure.kind }),
-        ...failure.refusals.map((refusal) => mapClauseNameRefusalToLine({ refusal })),
-      ];
+      return [mapVersionOneRefusalToHeading(failure), ...mapVersionOneRefusalsToLines({ failure })];
     case "version-one-unloaded":
       return [
         `version 1's own run could not be made. ${FIX_EACH_LOAD_FAILURE}`,
