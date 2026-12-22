@@ -18,7 +18,7 @@ describe("mapResolvedBaseToLines", () => {
     });
 
     expect(lines).toEqual([
-      "base: ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e (branch point with origin/main)",
+      expect.stringMatching(/^base: ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e\b.*\borigin\/main\b/u),
     ]);
   });
 

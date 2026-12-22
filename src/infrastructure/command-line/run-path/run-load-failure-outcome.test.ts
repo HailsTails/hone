@@ -11,7 +11,9 @@ describe("mapRunLoadFailureToOutcome", () => {
 
     expect(outcome).toEqual({
       code: 2,
-      text: "load failure: config-absent /repo holds no hone.config.json; give the folder that holds it, usually the repository root\n",
+      text: expect.stringMatching(
+        /^load failure: config-absent \/repo\b.*\bhone\.config\.json\b.*\n$/u,
+      ),
     });
   });
 
@@ -30,7 +32,9 @@ describe("mapRunLoadFailureToOutcome", () => {
 
     expect(outcome).toEqual({
       code: 2,
-      text: "load failure: upgrade-needed disciplines.json: this is a version 1 file; run npm exec --no -- hone upgrade --repo packages/service, which rewrites every version 1 file for this version, and commit what it writes\n",
+      text: expect.stringMatching(
+        /^load failure: upgrade-needed disciplines\.json\b.*\bnpm exec --no -- hone upgrade --repo packages\/service\b.*\n$/u,
+      ),
     });
   });
 

@@ -253,11 +253,6 @@
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/infrastructure/printed-report/check-locations.test.ts",
-      "findings": 4
-    },
-    {
-      "answers": "call-inside-an-assertion#test-body",
       "file": "src/infrastructure/printed-report/printed-text.test.ts",
       "findings": 3
     },

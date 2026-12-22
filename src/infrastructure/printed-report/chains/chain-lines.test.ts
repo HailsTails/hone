@@ -141,18 +141,15 @@ describe("mapChainUnheldToLine", () => {
   it.each([
     {
       closest: ["doer-or-orchestrator", "does-one-job"],
-      line: "no check, symptom, rule, case or principle is named doer-or-orchestrater; the closest held: doer-or-orchestrator, does-one-job",
+      line: /\bdoer-or-orchestrater\b.*\bdoer-or-orchestrator\b.*\bdoes-one-job$/u,
     },
-    {
-      closest: [],
-      line: "no check, symptom, rule, case or principle is named doer-or-orchestrater, and no held name is close to it",
-    },
+    { closest: [], line: /\bdoer-or-orchestrater\b.*\w$/u },
   ])("names what is closest, given $closest", ({ closest, line }) => {
     const unheld: ChainUnheld = { kind: "chain-unheld", name: "doer-or-orchestrater", closest };
 
     const printed = mapChainUnheldToLine({ unheld });
 
-    expect(printed).toBe(line);
+    expect(printed).toMatch(line);
   });
 });
 

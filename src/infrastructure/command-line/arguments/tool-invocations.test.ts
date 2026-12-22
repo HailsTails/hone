@@ -4,6 +4,7 @@ import { createPathPort } from "../../node/path-port.ts";
 import {
   createRepositoryCommand,
   createPruneCommand,
+  createRemedyLocation,
   createUpgradeRemedy,
 } from "./tool-invocations.ts";
 
@@ -62,6 +63,19 @@ describe("createPruneCommand", () => {
     );
   });
 
+  it("quotes a base revision that holds a single quote and a dollar sign", () => {
+    const command = createPruneCommand({
+      invocation: "installed-hone",
+      repo: ".",
+      base: { kind: "commit", revision: "topic's-$HOME" },
+      forfeiture: undefined,
+    });
+
+    expect(command).toBe(
+      `npm exec --no -- hone prune-debt --repo . --base-revision 'topic'"'"'s-$HOME'`,
+    );
+  });
+
   it("passes on the check's target and forfeiture", () => {
     const command = createPruneCommand({
       invocation: "installed-hone",
@@ -99,5 +113,15 @@ describe("createPruneCommand", () => {
     expect(command).toBe(
       "corepack pnpm run prune-debt --target trial-landing --forfeiture this-run",
     );
+  });
+});
+
+describe("createRemedyLocation", () => {
+  it("keeps a folder whose name starts with a dash from reading as an option", () => {
+    const path = createPathPort({ flavour: "posix", workingDirectory: () => "/work" });
+
+    const location = createRemedyLocation({ path, repo: "-shop", invocation: "installed-hone" });
+
+    expect(location).toEqual({ invocation: "installed-hone", repo: "./-shop" });
   });
 });
