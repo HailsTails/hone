@@ -1302,7 +1302,7 @@ it("names the prune-debt remedy once for whole-symptom debt on a file the change
   });
 
   expect(text).toMatch(
-    /^debt comparison \(1\)\nsrc\/cart\.ts loop-keyword\b.*\bprune-debt --repo \/work\/shop\b.*<symptom>#<check>.*\nverdict: fail\n$/u,
+    /^debt comparison \(1\)\nsrc\/cart\.ts loop-keyword\b.*\btouch\b.*\bprune-debt --repo \/work\/shop\b.*<symptom>#<check>.*\nverdict: fail\n$/u,
   );
 });
 
@@ -1333,7 +1333,7 @@ it("names the prune-debt remedy for whole-symptom debt added or changed since la
   });
 
   expect(text).toMatch(
-    /^debt comparison \(1\)\nsrc\/cart\.ts loop-keyword\b.*\bprune-debt --repo \/work\/shop\b.*<symptom>#<check>.*\nverdict: fail\n$/u,
+    /^debt comparison \(1\)\nsrc\/cart\.ts loop-keyword\b(?!.*\btouch\b).*\bprune-debt --repo \/work\/shop\b.*<symptom>#<check>.*\nverdict: fail\n$/u,
   );
 });
 
