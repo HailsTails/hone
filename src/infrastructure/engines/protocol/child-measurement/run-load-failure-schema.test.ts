@@ -286,6 +286,10 @@ describe("runLoadFailureSchema, a failure no context owns yet", () => {
     { kind: "layer-folder-listed-twice", folder: "src/core" },
     { kind: "later-layer-reached", layer: "domain", reached: "adapters" },
     { kind: "layer-reached-twice", layer: "adapters", reached: "domain" },
+    { kind: "context-named-twice", context: "billing" },
+    { kind: "context-folder-listed-twice", folder: "src/billing" },
+    { kind: "later-context-reached", context: "kernel", reached: "billing" },
+    { kind: "context-reached-twice", context: "billing", reached: "kernel" },
     { kind: "suffix-in-two-roles", suffix: "it" },
     { kind: "folder-in-two-roles", folder: "__tests__" },
   ])("reads the settings file fault $kind back whole", (fault) => {

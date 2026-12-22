@@ -50,6 +50,7 @@ describe("mapDocumentToConventions", () => {
       outcome: "ok",
       value: {
         conventions: {
+          contexts: [],
           generated: [
             {
               files: ["src/graphql/generated/**", "src/api/*.gen.ts"],
@@ -197,7 +198,85 @@ describe("mapDocumentToConventions", () => {
     expect(reading).toEqual({ outcome: "failed", error: { kind: "layers-object-form" } });
   });
 
+  it("reads declared contexts, upstream first, and names them declared", () => {
+    const document = {
+      contexts: [
+        { name: "kernel", folders: ["src/domain/kernel"], reaches: [] },
+        { name: "run", folders: ["src/domain/run", "src/application/run"], reaches: ["kernel"] },
+      ],
+    };
+
+    const reading = mapDocumentToConventions({ document });
+
+    expect(reading).toEqual({
+      outcome: "ok",
+      value: {
+        conventions: {
+          ...DEFAULT_CONVENTIONS,
+          contexts: [
+            { name: "kernel", folders: ["src/domain/kernel"], reaches: [] },
+            {
+              name: "run",
+              folders: ["src/domain/run", "src/application/run"],
+              reaches: ["kernel"],
+            },
+          ],
+        },
+        declared: ["contexts"],
+      },
+    });
+  });
+
   it.each([
+    {
+      name: "contexts that break each of the list's rules",
+      document: {
+        contexts: [
+          { name: "kernel", folders: ["src/domain/kernel"], reaches: ["run", "run"] },
+          { name: "kernel", folders: ["src/domain/kernel"], reaches: [] },
+        ],
+      },
+      faults: [
+        { kind: "context-named-twice", context: "kernel" },
+        { kind: "context-folder-listed-twice", folder: "src/domain/kernel" },
+        { kind: "later-context-reached", context: "kernel", reached: "run" },
+        { kind: "later-context-reached", context: "kernel", reached: "run" },
+        { kind: "context-reached-twice", context: "kernel", reached: "run" },
+      ],
+    },
+    {
+      name: "a context folder written as a glob",
+      document: { contexts: [{ name: "billing", folders: ["src/billing/*"], reaches: [] }] },
+      faults: [
+        {
+          kind: "field-refused",
+          path: ["contexts", 0, "folders", 0],
+          refusal: { kind: "text-misformed", form: "repo-path-without-wildcards" },
+        },
+      ],
+    },
+    {
+      name: "a context with no reaches",
+      document: { contexts: [{ name: "billing", folders: ["src/billing"] }] },
+      faults: [
+        {
+          kind: "field-refused",
+          path: ["contexts", 0, "reaches"],
+          refusal: { kind: "missing" },
+        },
+      ],
+    },
+    {
+      name: "a context name of two name parts",
+      document: { contexts: [{ name: "billing run", folders: ["src/billing"], reaches: [] }] },
+      faults: [
+        {
+          kind: "field-refused",
+          path: ["contexts", 0, "name"],
+          refusal: { kind: "text-misformed", form: "context-name" },
+        },
+      ],
+    },
     {
       name: "a generated entry with no outside party",
       document: { generated: [{ files: ["src/generated/**"], outsideParty: "" }] },
@@ -504,6 +583,18 @@ describe("mapDocumentToConventions, faults of several kinds at once", () => {
 });
 
 describe("mapConventionsReadingToWire", () => {
+  it("writes declared contexts under their own key", () => {
+    const folder = createRepoPath("src/domain/kernel");
+    assert(folder.outcome === "ok");
+    const contexts = [{ name: "kernel", folders: [folder.value], reaches: [] }];
+
+    const wire = mapConventionsReadingToWire({
+      reading: { conventions: { ...DEFAULT_CONVENTIONS, contexts }, declared: ["contexts"] },
+    });
+
+    expect(wire).toEqual({ contexts });
+  });
+
   it("writes nothing for conventions that were not declared", () => {
     const wire = mapConventionsReadingToWire({
       reading: { conventions: DEFAULT_CONVENTIONS, declared: [] },
@@ -523,6 +614,7 @@ describe("mapConventionsReadingToWire", () => {
     const wire = mapConventionsReadingToWire({
       reading: {
         conventions: {
+          contexts: [],
           generated: [{ files: ["generated/*.ts"], outsideParty: "codegen" }],
           layers: [
             { name: "domain", role: "domain", folders: [domain], reaches: [] },

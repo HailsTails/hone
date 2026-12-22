@@ -84,7 +84,7 @@ describe("named runner messages", () => {
   });
 
   it("refuses a binding that reads a convention Hone does not declare", () => {
-    const binding = { ...TEAM_BINDING, ruleSet: "hone", conventions: ["contexts"] };
+    const binding = { ...TEAM_BINDING, ruleSet: "hone", conventions: ["regions"] };
 
     const parsed = checkBindingSchema.safeParse(binding);
 

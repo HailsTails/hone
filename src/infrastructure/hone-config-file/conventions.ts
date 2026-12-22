@@ -6,6 +6,7 @@ import {
   CONVENTION_KEYS,
   type ConventionKey,
   type ConventionsReading,
+  type Context,
   type DeclaredLayer,
   DEFAULT_CONVENTIONS,
   type GeneratedFiles,
@@ -13,6 +14,7 @@ import {
 import type { ConventionsFault } from "../../domain/settings/settings-fault.ts";
 import type { TestFiles } from "../../domain/settings/test-files.ts";
 import { readDocumentFields } from "../content-files/document-fields.ts";
+import { contextsWireSchema, mapContextsToFaults } from "./contexts.ts";
 import { LAYERS_OBJECT_FORM } from "./layers-object-form.ts";
 import { layersWireSchema, mapLayersToFaults, mapLayersToWire } from "./layers.ts";
 
@@ -60,12 +62,14 @@ const fixturesWireSchema = z.array(folderNameSchema).optional();
 const conventionsDocumentSchema = z.strictObject({
   generated: generatedWireSchema,
   layers: layersWireSchema.optional(),
+  contexts: contextsWireSchema.optional(),
   testFiles: testFilesWireSchema,
   fixtures: fixturesWireSchema,
 });
 
 const wellFormedConventionsSchema = z.object({
   layers: layersWireSchema.catch([]),
+  contexts: contextsWireSchema.catch([]),
   testFiles: testFilesWireSchema.catch(undefined),
   fixtures: fixturesWireSchema.catch(undefined),
 });
@@ -77,11 +81,13 @@ const mapConventionsDocumentToReading = (request: {
 }): ConventionsReading => {
   const generated = request.document.generated;
   const layers = request.document.layers;
+  const contexts = request.document.contexts;
   const testFiles = request.document.testFiles;
   const fixtures = request.document.fixtures;
   const presence: Readonly<Record<ConventionKey, "declared" | "absent">> = {
     generated: generated === undefined ? "absent" : "declared",
     layers: layers === undefined ? "absent" : "declared",
+    contexts: contexts === undefined ? "absent" : "declared",
     testFiles: testFiles === undefined ? "absent" : "declared",
     fixtures: fixtures === undefined ? "absent" : "declared",
   };
@@ -93,6 +99,7 @@ const mapConventionsDocumentToReading = (request: {
           ? DEFAULT_CONVENTIONS.generated
           : generated.map((entry) => ({ files: entry.files, outsideParty: entry.outsideParty })),
       layers: layers ?? DEFAULT_CONVENTIONS.layers,
+      contexts: contexts ?? DEFAULT_CONVENTIONS.contexts,
       testFiles: testFiles ?? DEFAULT_CONVENTIONS.testFiles,
       fixtures: fixtures ?? DEFAULT_CONVENTIONS.fixtures,
     },
@@ -103,6 +110,7 @@ const mapConventionsDocumentToReading = (request: {
 export type ConventionsWire = {
   readonly generated?: readonly GeneratedFiles[];
   readonly layers?: readonly DeclaredLayer[];
+  readonly contexts?: readonly Context[];
   readonly testFiles?: TestFiles;
   readonly fixtures?: readonly string[];
 };
@@ -114,6 +122,7 @@ export const mapConventionsReadingToWire = (request: {
   return {
     ...(declared.includes("generated") ? { generated: conventions.generated } : {}),
     ...(declared.includes("layers") ? { layers: mapLayersToWire(conventions.layers) } : {}),
+    ...(declared.includes("contexts") ? { contexts: conventions.contexts } : {}),
     ...(declared.includes("testFiles") ? { testFiles: conventions.testFiles } : {}),
     ...(declared.includes("fixtures") ? { fixtures: conventions.fixtures } : {}),
   };
@@ -141,9 +150,12 @@ const mapTestFilesToFaults = (request: {
 const mapDocumentToRoleFaults = (request: {
   readonly document: unknown;
 }): readonly ConventionsFault[] => {
-  const { layers, testFiles, fixtures } = wellFormedConventionsSchema.parse(request.document);
+  const { layers, contexts, testFiles, fixtures } = wellFormedConventionsSchema.parse(
+    request.document,
+  );
   return [
     ...mapLayersToFaults(layers),
+    ...mapContextsToFaults(contexts),
     ...(testFiles === undefined
       ? []
       : mapTestFilesToFaults({ testFiles, fixtures: fixtures ?? [] })),

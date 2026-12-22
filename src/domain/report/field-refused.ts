@@ -27,6 +27,7 @@ type TextForms = readonly [
   "generated-wildcards",
   "generated-ending",
   "layer-name",
+  "context-name",
   "test-file-suffix",
   "folder-name",
 ];
@@ -56,6 +57,7 @@ export const TEXT_FORMS: TextForms = [
   "generated-wildcards",
   "generated-ending",
   "layer-name",
+  "context-name",
   "test-file-suffix",
   "folder-name",
 ];

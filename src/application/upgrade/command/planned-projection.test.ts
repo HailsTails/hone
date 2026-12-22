@@ -31,6 +31,7 @@ const SETTINGS: VersionTwoSettingsFile = {
   target: undefined,
   conventions: {
     conventions: {
+      contexts: [],
       generated: [],
       layers: [],
       testFiles: { suffixes: ["test", "spec"], folders: [], integrationSuffixes: ["integration"] },

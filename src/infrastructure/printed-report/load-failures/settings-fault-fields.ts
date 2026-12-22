@@ -30,6 +30,25 @@ export const SETTINGS_FAULT_FIELDS: FailureFieldsTable<SettingsFault, { readonly
       "layers:",
       `${failure.layer} reaches ${failure.reached} more than once`,
     ],
+    "context-named-twice": ({ failure }) => [
+      "contexts:",
+      failure.context,
+      "names more than one context; a context name is used once",
+    ],
+    "context-folder-listed-twice": ({ failure }) => [
+      "contexts:",
+      failure.folder,
+      "is listed more than once; a folder belongs to one context, once",
+    ],
+    "later-context-reached": ({ failure }) => [
+      "contexts:",
+      `${failure.context} reaches ${failure.reached}, which is not listed before it;`,
+      "a context reaches only earlier contexts",
+    ],
+    "context-reached-twice": ({ failure }) => [
+      "contexts:",
+      `${failure.context} reaches ${failure.reached} more than once`,
+    ],
     "suffix-in-two-roles": ({ failure }) => [
       "testFiles.integrationSuffixes:",
       failure.suffix,

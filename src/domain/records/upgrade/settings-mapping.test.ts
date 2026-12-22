@@ -46,6 +46,7 @@ const BASE_SETTINGS: SettingsFile = {
   eslintConfigRoots: [],
   conventions: {
     conventions: {
+      contexts: [],
       generated: [],
       layers: [],
       testFiles: { suffixes: ["test", "spec"], folders: [], integrationSuffixes: ["integration"] },

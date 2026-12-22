@@ -23,9 +23,16 @@ export type DeclaredLayer = {
   readonly reaches?: readonly string[];
 };
 
+export type Context = {
+  readonly name: string;
+  readonly folders: readonly RepoPath[];
+  readonly reaches: readonly string[];
+};
+
 export type Conventions = {
   readonly generated: readonly GeneratedFiles[];
   readonly layers: readonly Layer[];
+  readonly contexts: readonly Context[];
   readonly testFiles: TestFiles;
   readonly fixtures: readonly string[];
 };
@@ -33,15 +40,22 @@ export type Conventions = {
 type ConventionKeys = readonly [
   Extract<keyof Conventions, "generated">,
   Extract<keyof Conventions, "layers">,
+  Extract<keyof Conventions, "contexts">,
   Extract<keyof Conventions, "testFiles">,
   Extract<keyof Conventions, "fixtures">,
 ];
 
 export type ConventionKey = ConventionKeys[number];
 
-export const CONVENTION_KEYS: ConventionKeys = ["generated", "layers", "testFiles", "fixtures"];
+export const CONVENTION_KEYS: ConventionKeys = [
+  "generated",
+  "layers",
+  "contexts",
+  "testFiles",
+  "fixtures",
+];
 
-export const CONVENTIONS_READ_ONLY_WHEN_DECLARED: readonly ConventionKey[] = ["layers"];
+export const CONVENTIONS_READ_ONLY_WHEN_DECLARED: readonly ConventionKey[] = ["layers", "contexts"];
 
 export type ConventionsReading = {
   readonly conventions: Conventions;
@@ -51,6 +65,7 @@ export type ConventionsReading = {
 export const DEFAULT_CONVENTIONS: Conventions = {
   generated: [],
   layers: [],
+  contexts: [],
   testFiles: DEFAULT_TEST_FILES,
   fixtures: ["fixtures", "__fixtures__", "test-fixtures"],
 };

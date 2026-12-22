@@ -33,6 +33,7 @@ export const TEXT_FORM_REFUSALS: { readonly [Form in TextForm]: string } = {
   "generated-wildcards": "uses a wildcard other than *, ** and ?",
   "generated-ending": "ends with /; name the folder without it",
   "layer-name": "is not one name part, such as domain",
+  "context-name": "is not one name part, such as billing",
   "test-file-suffix": "is not the name part before the extension, such as test",
   "folder-name": "is not one folder name of letters, digits, _ and -",
 };
