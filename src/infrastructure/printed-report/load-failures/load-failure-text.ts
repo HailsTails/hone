@@ -4,7 +4,9 @@ import { TOOL_IDENTITY } from "../../../domain/rule-set/tool-identity.ts";
 import type { RunnerFailure } from "../../../domain/runner/runner-failure.ts";
 import { mapSymptomUnheldToText } from "../symptoms/symptom-lines.ts";
 import { mapConfigRootUntrackedToFields } from "./config-root-untracked-fields.ts";
+import { mapFailureToFields } from "./failure-fields-table.ts";
 import { mapMalformedDetailToText } from "./malformed-detail-text.ts";
+import { RECORDS_SPLIT_FAULT_FIELDS } from "./records-split-fault-fields.ts";
 import { mapRunnerFailureToFields } from "./runner-failure-fields.ts";
 
 type RunnerFailedLoad = Extract<LoadFailure, { readonly kind: "runner-failed" }>;
@@ -68,7 +70,13 @@ const LOAD_FAILURE_FIELDS: LoadFailureFields = {
   "file-unreadable": mapPathAndDetailToFields,
   "file-malformed": ({ failure }) => [failure.path, mapMalformedDetailToText(failure)],
   "file-unwritable": mapPathAndDetailToFields,
-  "records-unsplittable": mapPathAndDetailToFields,
+  "records-unsplittable": ({ failure }) => [
+    failure.path,
+    ...mapFailureToFields({
+      table: RECORDS_SPLIT_FAULT_FIELDS,
+      wording: { failure: failure.fault },
+    }),
+  ],
   "rule-set-invalid": mapPathAndDetailToFields,
   "rule-set-not-upgraded": ({ failure }) => [failure.path],
   "item-facts-in-page": ({ failure }) => [failure.path],

@@ -30,12 +30,12 @@ describe("mapLoadFailureToText", () => {
       failure: {
         kind: "records-unsplittable",
         path: "discipline-exceptions.json",
-        detail: "exceptions[1] names no discipline",
+        fault: { kind: "keys-without-place", keys: ["notes"] },
       },
     });
 
-    expect(failureText).toBe(
-      "load failure: records-unsplittable discipline-exceptions.json exceptions[1] names no discipline\n",
+    expect(failureText).toMatch(
+      /^load failure: records-unsplittable discipline-exceptions\.json [^\n]*"notes"[^\n]*\n$/u,
     );
   });
 

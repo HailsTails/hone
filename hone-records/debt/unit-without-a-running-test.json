@@ -3,11 +3,6 @@
   "records": [
     {
       "answers": "unit-without-a-running-test#companion-test-file",
-      "file": "src/domain/records/discipline-exceptions/exception-entry.ts",
-      "findings": 1
-    },
-    {
-      "answers": "unit-without-a-running-test#companion-test-file",
       "file": "src/domain/settings/clause-settings/check-editions.ts",
       "findings": 1
     },

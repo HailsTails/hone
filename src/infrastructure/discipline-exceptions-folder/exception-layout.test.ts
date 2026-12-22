@@ -18,47 +18,6 @@ const CONFIG_FILE = "config/exceptions.json";
 
 const CONFIG_FOLDER = "config/exceptions";
 
-const SINGLE_TEXT = `{
-  "version": 1,
-  "exceptions": [
-    {
-      "kind": "file-carve-out",
-      "clause": "CD-19#import-boundaries",
-      "file": "src/a.ts",
-      "reason": "held by the adapter"
-    },
-    {
-      "kind": "file-carve-out",
-      "clause": "CD-6#identifier-names",
-      "file": "src/d.ts",
-      "reason": "names from the wire format, “quoted” and \\\\ escaped"
-    },
-    {
-      "kind": "authorised-location",
-      "clause": "CD-19#import-boundaries",
-      "file": "src/c.ts",
-      "reason": "the one wrapping site"
-    },
-    {
-      "kind": "file-carve-out",
-      "clause": "hone/CD-19#import-boundaries",
-      "file": "src/b.ts",
-      "reason": "awaiting the port"
-    },
-    {
-      "kind": "clause-wide-carve-out",
-      "clause": "team/TM-1#no-tmp-files",
-      "reason": "the whole clause is held",
-      "whyChain": {
-        "whys": [
-          "one"
-        ]
-      }
-    }
-  ]
-}
-`;
-
 const CARVE_OUTS_19_TEXT = `{
   "version": 1,
   "exceptions": [
@@ -73,32 +32,6 @@ const CARVE_OUTS_19_TEXT = `{
       "clause": "hone/CD-19#import-boundaries",
       "file": "src/b.ts",
       "reason": "awaiting the port"
-    }
-  ]
-}
-`;
-
-const CARVE_OUTS_6_TEXT = `{
-  "version": 1,
-  "exceptions": [
-    {
-      "kind": "file-carve-out",
-      "clause": "CD-6#identifier-names",
-      "file": "src/d.ts",
-      "reason": "names from the wire format, “quoted” and \\\\ escaped"
-    }
-  ]
-}
-`;
-
-const CARVE_OUTS_19_ONLY_ADAPTER_TEXT = `{
-  "version": 1,
-  "exceptions": [
-    {
-      "kind": "file-carve-out",
-      "clause": "CD-19#import-boundaries",
-      "file": "src/a.ts",
-      "reason": "held by the adapter"
     }
   ]
 }
@@ -147,9 +80,11 @@ describe("createExceptionRepository read in the single file", () => {
     const paths = everyOk({ entries: pathTexts, resolve: createRepoPath });
     assert(paths.outcome === "ok");
     const [configFile, configFolder] = paths.value;
-    const read = vi
-      .fn<FileTextPort["read"]>()
-      .mockReturnValue({ outcome: "ok", value: SINGLE_TEXT });
+    const read = vi.fn<FileTextPort["read"]>().mockReturnValue({
+      outcome: "ok",
+      value:
+        '{ "version": 1, "exceptions": [{ "kind": "file-carve-out", "clause": "CD-19#import-boundaries", "file": "src/a.ts", "reason": "held by the adapter" }, { "kind": "file-carve-out", "clause": "CD-6#identifier-names", "file": "src/d.ts", "reason": "names from the wire format, “quoted” and \\\\ escaped" }, { "kind": "authorised-location", "clause": "CD-19#import-boundaries", "file": "src/c.ts", "reason": "the one wrapping site" }, { "kind": "file-carve-out", "clause": "hone/CD-19#import-boundaries", "file": "src/b.ts", "reason": "awaiting the port" }, { "kind": "clause-wide-carve-out", "clause": "team/TM-1#no-tmp-files", "reason": "the whole clause is held", "whyChain": { "whys": ["one"] } }] }',
+    });
     const exists = vi
       .fn<FileTextPort["exists"]>()
       .mockReturnValueOnce("present")
@@ -262,8 +197,17 @@ describe("createExceptionRepository read in the single file", () => {
         kind: "file-malformed",
         path: "/repo/discipline-exceptions.json",
         detail: {
-          kind: "unconverted",
-          text: "✖ Invalid discriminator value. Expected 'authorised-location' | 'file-carve-out' | 'clause-wide-carve-out'\n  → at exceptions[0].kind",
+          kind: "exceptions-file",
+          faults: [
+            {
+              kind: "field-refused",
+              path: ["exceptions", 0, "kind"],
+              refusal: {
+                kind: "value-not-allowed",
+                allowed: ["authorised-location", "file-carve-out", "clause-wide-carve-out"],
+              },
+            },
+          ],
         },
       },
     });
@@ -376,6 +320,11 @@ describe("createExceptionRepository read in the split layout", () => {
     const paths = everyOk({ entries: pathTexts, resolve: createRepoPath });
     assert(paths.outcome === "ok");
     const [exceptionsFile, exceptionsFolder] = paths.value;
+    const first = { layout: "split", index: 0 } as const;
+    const adapterText =
+      '{ "version": 1, "exceptions": [{ "kind": "file-carve-out", "clause": "CD-19#import-boundaries", "file": "src/a.ts", "reason": "held by the adapter" }] }';
+    const wireText =
+      '{ "version": 1, "exceptions": [{ "kind": "file-carve-out", "clause": "CD-6#identifier-names", "file": "src/d.ts", "reason": "names from the wire format, “quoted” and \\\\ escaped" }] }';
     const repository = createExceptionRepository({
       fileText: {
         exists: vi
@@ -384,8 +333,8 @@ describe("createExceptionRepository read in the split layout", () => {
           .mockReturnValueOnce("present"),
         read: vi
           .fn<FileTextPort["read"]>()
-          .mockReturnValueOnce({ outcome: "ok", value: CARVE_OUTS_19_ONLY_ADAPTER_TEXT })
-          .mockReturnValueOnce({ outcome: "ok", value: CARVE_OUTS_6_TEXT }),
+          .mockReturnValueOnce({ outcome: "ok", value: adapterText })
+          .mockReturnValueOnce({ outcome: "ok", value: wireText }),
         write: vi.fn<FileTextPort["write"]>(),
       },
       path: createPathPort({ flavour: "posix", workingDirectory: vi.fn<WorkingDirectory>() }),
@@ -417,19 +366,11 @@ describe("createExceptionRepository read in the split layout", () => {
       outcome: "ok",
       value: [
         {
-          place: {
-            layout: "split",
-            file: "discipline-exceptions/file-carve-outs/cd-19.json",
-            index: 0,
-          },
+          place: { ...first, file: "discipline-exceptions/file-carve-outs/cd-19.json" },
           entry: ADAPTER,
         },
         {
-          place: {
-            layout: "split",
-            file: "discipline-exceptions/file-carve-outs/cd-6.json",
-            index: 0,
-          },
+          place: { ...first, file: "discipline-exceptions/file-carve-outs/cd-6.json" },
           entry: WIRE,
         },
       ],
@@ -489,7 +430,41 @@ describe("createExceptionRepository read in the split layout", () => {
     });
   });
 
-  it("refuses a record kept in another rule's or kind's file, naming where it belongs", () => {
+  it.each([
+    {
+      name: "the one record of two that another rule owns",
+      text: '{ "version": 1, "exceptions": [{ "kind": "file-carve-out", "clause": "CD-6#identifier-names", "file": "src/d.ts" }, { "kind": "file-carve-out", "clause": "CD-19#import-boundaries", "file": "src/a.ts" }] }',
+      misplaced: [
+        {
+          kind: "record-misplaced",
+          index: 1,
+          record: "file-carve-out",
+          clause: "CD-19#import-boundaries",
+          belongsIn: "discipline-exceptions/file-carve-outs/cd-19.json",
+        },
+      ],
+    },
+    {
+      name: "each record another rule or kind owns",
+      text: '{ "version": 1, "exceptions": [{ "kind": "file-carve-out", "clause": "hone/CD-19#import-boundaries", "file": "src/b.ts" }, { "kind": "authorised-location", "clause": "CD-6#identifier-names", "file": "src/d.ts", "reason": "wire names" }] }',
+      misplaced: [
+        {
+          kind: "record-misplaced",
+          index: 0,
+          record: "file-carve-out",
+          clause: "hone/CD-19#import-boundaries",
+          belongsIn: "discipline-exceptions/file-carve-outs/cd-19.json",
+        },
+        {
+          kind: "record-misplaced",
+          index: 1,
+          record: "authorised-location",
+          clause: "CD-6#identifier-names",
+          belongsIn: "discipline-exceptions/authorised-locations/cd-6.json",
+        },
+      ],
+    },
+  ] as const)("refuses a file for $name, naming where it belongs", ({ text, misplaced }) => {
     const repoRoot = createAbsoluteRoot("/repo");
     assert(repoRoot.outcome === "ok");
     const pathTexts = [EXCEPTIONS_FILE, EXCEPTIONS_FOLDER] as const;
@@ -502,9 +477,7 @@ describe("createExceptionRepository read in the split layout", () => {
           .fn<FileTextPort["exists"]>()
           .mockReturnValueOnce("absent")
           .mockReturnValueOnce("present"),
-        read: vi
-          .fn<FileTextPort["read"]>()
-          .mockReturnValue({ outcome: "ok", value: CARVE_OUTS_19_TEXT }),
+        read: vi.fn<FileTextPort["read"]>().mockReturnValue({ outcome: "ok", value: text }),
         write: vi.fn<FileTextPort["write"]>(),
       },
       path: createPathPort({ flavour: "posix", workingDirectory: vi.fn<WorkingDirectory>() }),
@@ -531,10 +504,7 @@ describe("createExceptionRepository read in the split layout", () => {
       error: {
         kind: "file-malformed",
         path: "/repo/discipline-exceptions/file-carve-outs/cd-6.json",
-        detail: {
-          kind: "unconverted",
-          text: "exceptions[0] is a file-carve-out on CD-19#import-boundaries, which belongs in discipline-exceptions/file-carve-outs/cd-19.json",
-        },
+        detail: { kind: "exceptions-file", faults: misplaced },
       },
     });
   });
@@ -576,8 +546,15 @@ describe("createExceptionRepository read in the split layout", () => {
         kind: "file-malformed",
         path: "/repo/config/exceptions/notes.md",
         detail: {
-          kind: "unconverted",
-          text: "is not a records file: config/exceptions holds only the folders authorised-locations, file-carve-outs, clause-wide-carve-outs, each holding one <discipline>.json for each discipline, inside a folder named for its rule set when that rule set is not hone",
+          kind: "exceptions-file",
+          faults: [
+            {
+              kind: "outside-record-folders",
+              exceptionsFolder: "config/exceptions",
+              recordFolders: ["authorised-locations", "file-carve-outs", "clause-wide-carve-outs"],
+              extension: ".json",
+            },
+          ],
         },
       },
     });
@@ -758,8 +735,7 @@ describe("createExceptionRepository moveToSplitLayout", () => {
         error: {
           kind: "records-unsplittable",
           path: "/repo/discipline-exceptions.json",
-          detail:
-            'exceptions[1] has the clause "CD-19 import-boundaries", which names no discipline, so no rule\'s file can hold it: ✖ is not a clause address of the form [<ruleSet>/]<discipline>#<clause>; fix its clause or remove it, then split again',
+          fault: { kind: "clause-without-discipline", index: 1, clause: "CD-19 import-boundaries" },
         },
       },
       written: [],
@@ -805,8 +781,7 @@ describe("createExceptionRepository moveToSplitLayout", () => {
         error: {
           kind: "records-unsplittable",
           path: "/repo/config/exceptions.json",
-          detail:
-            'holds the keys "$schema", "notes" beside version and exceptions, and the split layout has no file to keep them in; remove them or keep them elsewhere, then split again',
+          fault: { kind: "keys-without-place", keys: ["$schema", "notes"] },
         },
       },
       written: [],

@@ -4,6 +4,7 @@ import { RECORD_KIND_NAMES } from "../../../../domain/language-layer/authored-it
 import { CATALOGUE_LISTINGS } from "../../../../domain/language-layer/catalogue-fault.ts";
 import { isCheckAddressText } from "../../../../domain/language-layer/check-address-text.ts";
 import { SPECIFICS } from "../../../../domain/language-layer/specifics.ts";
+import { EXCEPTION_KINDS } from "../../../../domain/records/discipline-exceptions/exception-entry.ts";
 import {
   OUTDATED_FORMS,
   type RunLoadFailure,
@@ -101,6 +102,23 @@ const versionOneNamesFaultSchema = z.discriminatedUnion("kind", [
   z.strictObject({
     kind: z.literal("clause-of-another-rule-set"),
     clause: clauseAddressObjectSchema,
+  }),
+]);
+
+const exceptionsFileFaultSchema = z.discriminatedUnion("kind", [
+  fieldRefusedSchema,
+  z.strictObject({
+    kind: z.literal("record-misplaced"),
+    index: z.number(),
+    record: z.enum(EXCEPTION_KINDS),
+    clause: z.string(),
+    belongsIn: z.string(),
+  }),
+  z.strictObject({
+    kind: z.literal("outside-record-folders"),
+    exceptionsFolder: z.string(),
+    recordFolders: z.array(z.string()).readonly(),
+    extension: z.string(),
   }),
 ]);
 
@@ -223,6 +241,10 @@ const malformedDetailSchema = z.discriminatedUnion("kind", [
   z.strictObject({
     kind: z.literal("version-two-names"),
     faults: z.array(versionTwoNamesFaultSchema).readonly(),
+  }),
+  z.strictObject({
+    kind: z.literal("exceptions-file"),
+    faults: z.array(exceptionsFileFaultSchema).readonly(),
   }),
   z.strictObject({
     kind: z.literal("version-one-names"),

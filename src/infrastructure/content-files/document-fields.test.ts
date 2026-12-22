@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { STANDINGS } from "../../domain/language-layer/authored-item-types.ts";
 import { pieceRuleSchema } from "../engines/eslint/runner/pieces/eslint-plugin-schema.ts";
+import { baseRefusalSchema } from "../engines/protocol/child-measurement/base-refusal-schema.ts";
 import { anchorSchema } from "../engines/protocol/runner-module/anchor-schema.ts";
 import { readDocumentFields } from "./document-fields.ts";
 import { clauseSettingDeclarationsSchema } from "./rule-sets/rule-set-documents.ts";
@@ -173,6 +174,48 @@ describe("readDocumentFields", () => {
     expect(fields).toEqual({
       outcome: "failed",
       error: [{ kind: "field-refused", path: ["create"], refusal: { kind: "fits-no-form" } }],
+    });
+  });
+
+  it.each([
+    { given: "nothing beside it", document: {} },
+    { given: "the other fields", document: { target: "origin/main" } },
+  ])("gives the kind that tells the forms apart as missing, given $given", ({ document }) => {
+    const fields = readDocumentFields({ schema: baseRefusalSchema, document });
+
+    expect(fields).toEqual({
+      outcome: "failed",
+      error: [{ kind: "field-refused", path: ["kind"], refusal: { kind: "missing" } }],
+    });
+  });
+
+  it("lists the kinds allowed when the kind that tells the forms apart is none of them", () => {
+    const fields = readDocumentFields({
+      schema: baseRefusalSchema,
+      document: { kind: "target-absent", target: "origin/main" },
+    });
+
+    expect(fields).toEqual({
+      outcome: "failed",
+      error: [
+        {
+          kind: "field-refused",
+          path: ["kind"],
+          refusal: {
+            kind: "value-not-allowed",
+            allowed: [
+              "target-unreadable",
+              "target-without-merge-base",
+              "target-git-failed",
+              "default-branch-unreadable",
+              "default-branch-without-merge-base",
+              "default-branch-git-failed",
+              "base-revision-outside-history",
+              "revision-without-merge-base",
+            ],
+          },
+        },
+      ],
     });
   });
 

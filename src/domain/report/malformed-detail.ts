@@ -1,6 +1,7 @@
 import type { CatalogueFault } from "../language-layer/catalogue-fault.ts";
 import type { ItemFault } from "../language-layer/item-fault.ts";
 import type { VersionTwoNamesFault } from "../language-layer/version-two-names-fault.ts";
+import type { ExceptionsFileFault } from "../records/discipline-exceptions/exceptions-file-fault.ts";
 import type { VersionOneNamesFault } from "../rule-set/version-one-names-fault.ts";
 import type { ParserText } from "./parser-text.ts";
 import type { UnconvertedText } from "./unconverted-text.ts";
@@ -13,4 +14,5 @@ export type MalformedDetail =
   | ItemDetail
   | { readonly kind: "catalogue"; readonly faults: readonly CatalogueFault[] }
   | { readonly kind: "version-two-names"; readonly faults: readonly VersionTwoNamesFault[] }
+  | { readonly kind: "exceptions-file"; readonly faults: readonly ExceptionsFileFault[] }
   | { readonly kind: "version-one-names"; readonly faults: readonly VersionOneNamesFault[] };
