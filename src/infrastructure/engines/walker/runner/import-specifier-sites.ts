@@ -11,6 +11,7 @@ import type {
   ExportSpecifier,
   ImportDeclaration,
   ImportSpecifier,
+  NamedImportBindings,
   SyntaxApi,
   SyntaxNode,
   SyntaxTree,
@@ -218,4 +219,36 @@ export const createImportSpecifierSites = (options: {
 }): ParseImportSpecifierSites => {
   const readWrittenImports = createWrittenImportsReader(options);
   return (request) => readWrittenImports(request).map(({ specifier }) => specifier);
+};
+
+const mapNamedBindingsToNames = (request: {
+  readonly syntaxApi: SyntaxApi;
+  readonly bindings: NamedImportBindings | undefined;
+}): readonly string[] => {
+  const { syntaxApi, bindings } = request;
+  if (bindings === undefined) return [];
+  if (syntaxApi.isNamespaceImport(bindings)) return [bindings.name.text];
+  return bindings.elements.filter(({ isTypeOnly }) => !isTypeOnly).map(({ name }) => name.text);
+};
+
+const mapImportDeclarationToNames = (request: {
+  readonly syntaxApi: SyntaxApi;
+  readonly node: ImportDeclaration;
+}): readonly string[] => {
+  const clause = request.node.importClause;
+  if (clause === undefined || clause.isTypeOnly) return [];
+  const named = mapNamedBindingsToNames({
+    syntaxApi: request.syntaxApi,
+    bindings: clause.namedBindings,
+  });
+  return clause.name === undefined ? named : [clause.name.text, ...named];
+};
+
+export const mapNodeToImportedValueNames = (request: {
+  readonly syntaxApi: SyntaxApi;
+  readonly node: SyntaxNode;
+}): readonly string[] => {
+  const { syntaxApi, node } = request;
+  if (syntaxApi.isImportDeclaration(node)) return mapImportDeclarationToNames({ syntaxApi, node });
+  return syntaxApi.isImportEqualsDeclaration(node) && !node.isTypeOnly ? [node.name.text] : [];
 };

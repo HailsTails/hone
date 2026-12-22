@@ -1,37 +1,25 @@
-import { mapImportToRepoPath } from "../../../../../domain/repository/import-target.ts";
 import type { RepoPath } from "../../../../../domain/repository/repo-path-types.ts";
 import type { WrittenEdition } from "../../../../../domain/rule-set/edition-types.ts";
 import type { ImportForm } from "../../../../../domain/runner/written-import-types.ts";
-import type { GeneratedFiles, Layer } from "../../../../../domain/settings/conventions.ts";
+import type { Layer } from "../../../../../domain/settings/conventions.ts";
 import { mapFileToGeneratedFiles } from "../../../../../domain/settings/generated.ts";
-import { mapFileToLayer } from "../../../../../domain/settings/layers.ts";
+import { mapLayersToReach } from "../../../../../domain/settings/layers.ts";
 import {
   createDeclaredTargets,
-  createImportReach,
-  type DeclaredTargets,
   mapBindingToReach,
   type ReachingBinding,
   type TargetReach,
 } from "../../runner/declared-import-reach.ts";
 import { mapNodeToWrittenImports } from "../../runner/import-specifier-sites.ts";
-import { mapFileToScriptEligibility } from "../../runner/pieces/source-scope.ts";
+import {
+  type LayerReading,
+  mapFileToLayeredScript,
+  mapImportToTarget,
+} from "../../runner/layered-imports.ts";
 import type { PieceHit, WalkerPiece } from "../../runner/pieces/walker-piece.ts";
 import type { SyntaxApi, SyntaxNode, SyntaxTree } from "../../runner/toolchain/typescript-parse.ts";
 
 const DECLARED_TARGETS_EDITION: WrittenEdition = "2";
-
-type LayerReading = {
-  readonly layers: readonly Layer[];
-  readonly generated: readonly GeneratedFiles[];
-  readonly files: ReadonlySet<string>;
-  readonly declaredTargets: DeclaredTargets;
-};
-
-const mapFileToHolding = (request: LayerReading & { readonly file: RepoPath }): "held" | "unheld" =>
-  mapFileToLayer({ layers: request.layers, file: request.file }) === undefined &&
-  mapFileToGeneratedFiles({ generated: request.generated, file: request.file }) === undefined
-    ? "unheld"
-    : "held";
 
 const mapImportToWrongTarget = (
   request: LayerReading & {
@@ -42,24 +30,16 @@ const mapImportToWrongTarget = (
     readonly reach: TargetReach;
   },
 ): string | undefined => {
-  const target = mapImportToRepoPath({
-    importer: request.file,
-    specifier: request.specifier,
-    files: request.files,
-    reach: createImportReach({
-      ...request,
-      mapFileToHolding: ({ file }) => mapFileToHolding({ ...request, file }),
-    }),
-  });
-  if (target === undefined) return undefined;
-  const targetLayer = mapFileToLayer({ layers: request.layers, file: target });
+  const imported = mapImportToTarget(request);
+  if (imported === undefined) return undefined;
+  const { target, targetLayer } = imported;
   if (targetLayer === undefined) {
     return request.files.has(target) &&
       mapFileToGeneratedFiles({ generated: request.generated, file: target }) === undefined
       ? "a file in no layer"
       : undefined;
   }
-  return targetLayer.name === request.layer.name || request.layer.reaches.includes(targetLayer.name)
+  return mapLayersToReach({ importer: request.layer, target: targetLayer }) === "reached"
     ? undefined
     : `${targetLayer.name}, which it does not reach`;
 };
@@ -115,14 +95,8 @@ export const check: WalkerPiece = {
       outcome: "ok",
       value: {
         createFileCheck: ({ file }) => {
-          const layer = mapFileToLayer({ layers, file });
-          if (
-            layer === undefined ||
-            mapFileToScriptEligibility({ file }) === "skipped" ||
-            mapFileToGeneratedFiles({ generated, file }) !== undefined
-          ) {
-            return { outcome: "ok", value: { kind: "skipped" } };
-          }
+          const layer = mapFileToLayeredScript({ layers, generated, file });
+          if (layer === undefined) return { outcome: "ok", value: { kind: "skipped" } };
           return {
             outcome: "ok",
             value: {
