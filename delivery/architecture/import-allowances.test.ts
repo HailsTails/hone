@@ -6,7 +6,6 @@ import {
   decideImport,
   EVERY_FORM,
   type ImportAllowance,
-  type ImportVerdict,
   NODE_BUILTIN_IMPORT,
   PACKAGE_OR_COMPUTED_IMPORT,
   RELATIVE_IMPORT,
@@ -14,9 +13,6 @@ import {
   VITEST_IMPORT,
   ZOD_IMPORT,
 } from "./import-allowances.ts";
-import type { ImportForm } from "./module-imports.ts";
-
-const PATH = createPathPort({ flavour: "posix", workingDirectory: () => "/" });
 
 const ANY_LOADER: ImportAllowance = {
   kind: "specifier",
@@ -27,12 +23,7 @@ const ANY_LOADER: ImportAllowance = {
 const REACHING_VALUES: ImportAllowance = { kind: "relative-reach", reach: /^src\/values\// };
 
 describe("decideImport", () => {
-  it.each<{
-    allowed: readonly ImportAllowance[];
-    specifier: string;
-    form: ImportForm;
-    verdict: ImportVerdict;
-  }>([
+  it.each([
     { allowed: [RELATIVE_IMPORT], specifier: "./a.ts", form: "value", verdict: "allowed" },
     { allowed: [RELATIVE_IMPORT], specifier: "../a.ts", form: "type-only", verdict: "allowed" },
     { allowed: [RELATIVE_IMPORT], specifier: "./a.ts", form: "dynamic", verdict: "outside" },
@@ -75,14 +66,16 @@ describe("decideImport", () => {
       verdict: "outside",
     },
     { allowed: [REACHING_VALUES], specifier: "src/values/x.ts", form: "value", verdict: "outside" },
-  ])(
+  ] as const)(
     "answers $verdict for a $form import of $specifier",
     ({ allowed, specifier, form, verdict }) => {
+      const path = createPathPort({ flavour: "posix", workingDirectory: () => "/" });
+
       const decided = decideImport({
         allowed,
         file: "src/run/a.ts",
         moduleImport: { specifier, form },
-        path: PATH,
+        path,
       });
 
       expect(decided).toBe(verdict);

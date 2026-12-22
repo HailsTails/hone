@@ -63,11 +63,6 @@
     },
     {
       "answers": "part-of-a-value-asserted#test-body",
-      "file": "src/composition/version-two-repository.test.ts",
-      "findings": 2
-    },
-    {
-      "answers": "part-of-a-value-asserted#test-body",
       "file": "src/domain/runner/check-binding.test.ts",
       "findings": 4
     },

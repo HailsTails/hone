@@ -226,12 +226,7 @@ describe("readChains", () => {
     expect(catalogueStagesOver).toHaveBeenCalledExactlyOnceWith(INSTALL_LOCATIONS);
   });
 
-  it.each<{
-    readonly failure: string;
-    readonly path: PathPort;
-    readonly moduleUrl: string;
-    readonly detail: string;
-  }>([
+  it.each([
     {
       failure: "the repository resolves to no absolute path",
       path: {
@@ -240,7 +235,7 @@ describe("readChains", () => {
           outcome: "failed",
           error: { kind: "working-directory-unusable", path },
         }),
-      },
+      } satisfies PathPort,
       moduleUrl: MODULE_URL,
       detail: "arguments-invalid --repo shop resolves to no absolute path",
     },
@@ -251,7 +246,7 @@ describe("readChains", () => {
       detail:
         "install-root-unresolvable https://example.com/rule-set.js the text is not a file: URL",
     },
-  ])("fails as not read when $failure", ({ path, moduleUrl, detail }) => {
+  ] as const)("fails as not read when $failure", ({ path, moduleUrl, detail }) => {
     const catalogueStagesOver = vi.fn<CatalogueStagesOver>();
 
     const read = readChains({

@@ -1,8 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 
 import { createPathPort } from "../../../src/infrastructure/node/path-port.ts";
-import type { EntryDisposition } from "../../install-proof/install-proof-plan.ts";
-import type { CopiedEntry } from "../../install-proof/install-proof-ports.ts";
 import type { BundlerPort } from "./esbuild-bundler-port.ts";
 import {
   createStagedBundle,
@@ -26,13 +24,13 @@ const BUNDLE = {
 const PLAN = { entryPoints: [], command: "src/hone.js", copied: [], pieces: [], exported: [] };
 
 describe("mapEntryToStagedDisposition", () => {
-  it.each<{ readonly entry: CopiedEntry; readonly disposition: EntryDisposition }>([
+  it.each([
     { entry: { name: "src", entryKind: "folder" }, disposition: "kept" },
     { entry: { name: "tests", entryKind: "folder" }, disposition: "left-out" },
     { entry: { name: "node_modules", entryKind: "folder" }, disposition: "left-out" },
     { entry: { name: "run-check.ts", entryKind: "file" }, disposition: "kept" },
     { entry: { name: "run-check.test.ts", entryKind: "file" }, disposition: "left-out" },
-  ])("stages $entry.name as $disposition", ({ entry, disposition }) => {
+  ] as const)("stages $entry.name as $disposition", ({ entry, disposition }) => {
     const staged = mapEntryToStagedDisposition(entry);
 
     expect(staged).toBe(disposition);
