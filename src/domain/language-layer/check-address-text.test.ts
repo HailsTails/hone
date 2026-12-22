@@ -2,6 +2,7 @@ import { assert, describe, expect, it } from "vitest";
 
 import { createCatalogueName } from "./catalogue-name.ts";
 import {
+  CHECK_ADDRESS_FORM,
   CHECK_ADDRESS_SEPARATOR,
   mapCheckNamesToAddressText,
   mapCheckToAddressText,
@@ -20,6 +21,12 @@ describe("mapCheckToAddressText", () => {
 
   it("uses the one address separator", () => {
     expect(CHECK_ADDRESS_SEPARATOR).toBe("#");
+  });
+});
+
+describe("CHECK_ADDRESS_FORM", () => {
+  it("spells the form an address is written in with a placeholder for each name", () => {
+    expect(CHECK_ADDRESS_FORM).toBe("<symptom>#<check>");
   });
 });
 

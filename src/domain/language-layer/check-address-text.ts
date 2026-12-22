@@ -33,3 +33,7 @@ export const mapCheckToAddressText = (request: {
 
 export const mapCheckNamesToAddressText = (names: CheckNames): CheckAddressText =>
   mapCheckToAddressText({ check: { name: names.check, symptom: { name: names.symptom } } });
+
+export const CHECK_ADDRESS_FORM = mapCheckToAddressText({
+  check: { name: "<check>", symptom: { name: "<symptom>" } },
+});
