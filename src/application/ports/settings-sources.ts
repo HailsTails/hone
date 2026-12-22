@@ -26,6 +26,8 @@ import type { PathPort } from "./host/path-port.ts";
 
 export type SettingsDocument = { readonly path: string; readonly document: unknown };
 
+export type SettingsFileText = SettingsDocument & { readonly text: string };
+
 export type PieceClause = {
   readonly exceptions: ClauseExceptions;
   readonly anchor: AnchorKind;

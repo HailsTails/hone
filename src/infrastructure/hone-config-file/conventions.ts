@@ -10,7 +10,7 @@ import {
   type GeneratedFiles,
 } from "../../domain/settings/conventions.ts";
 import type { TestFiles } from "../../domain/settings/test-files.ts";
-import { LAYERS_OBJECT_FORM } from "./layers-object-form.ts";
+import { readLayersObjectForm } from "./layers-object-form.ts";
 import { layersWireSchema, mapLayersToWire } from "./layers.ts";
 
 const UNDER_A_NAMED_FOLDER = /^(?!\.\.?\/)[^*?[\]{}!/]+\//;
@@ -157,7 +157,7 @@ export type ConventionsRefusal =
 export const mapDocumentToConventions = (request: {
   readonly document: unknown;
 }): Result<ConventionsReading, ConventionsRefusal> => {
-  if (LAYERS_OBJECT_FORM.read(request.document).kind !== "not-object-form")
+  if (readLayersObjectForm({ document: request.document }).kind !== "not-object-form")
     return { outcome: "failed", error: { kind: "layers-object-form" } };
   const parsed = conventionsDocumentSchema.safeParse(request.document);
   return parsed.success
