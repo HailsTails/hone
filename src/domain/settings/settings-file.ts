@@ -7,6 +7,7 @@ import type { ConventionsReading } from "./conventions.ts";
 import type { EslintConfigLookup } from "./eslint-config-lookup.ts";
 import type { ListedAddress } from "./listed-address.ts";
 import type { VersionTwoReportOutput } from "./report-output.ts";
+import type { SettingsFault } from "./settings-fault.ts";
 
 export const SETTINGS_FILE_NAME = "hone.config.json";
 
@@ -64,7 +65,7 @@ export type SettingsFile = {
 };
 
 export type SettingsFileFault =
-  | { readonly kind: "malformed"; readonly detail: string }
+  | { readonly kind: "malformed"; readonly faults: readonly SettingsFault[] }
   | { readonly kind: "reserved-rule-set-name"; readonly name: string }
   | { readonly kind: "rule-set-name-collision"; readonly name: string; readonly other: string }
   | { readonly kind: "layers-object-form" };

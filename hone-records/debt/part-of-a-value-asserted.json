@@ -243,11 +243,6 @@
     },
     {
       "answers": "part-of-a-value-asserted#test-body",
-      "file": "src/infrastructure/hone-config-file/layers.test.ts",
-      "findings": 2
-    },
-    {
-      "answers": "part-of-a-value-asserted#test-body",
       "file": "src/infrastructure/node/modules/package-location-port.test.ts",
       "findings": 1
     },

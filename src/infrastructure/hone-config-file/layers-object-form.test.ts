@@ -62,7 +62,13 @@ describe("LAYERS_OBJECT_FORM.read", () => {
 
     expect(reading).toEqual({
       kind: "malformed",
-      detail: "✖ Invalid input: expected array, received string\n  → at domain",
+      fields: [
+        {
+          kind: "field-refused",
+          path: ["layers", "domain"],
+          refusal: { kind: "wrong-type", type: "array" },
+        },
+      ],
     });
   });
 
@@ -73,7 +79,13 @@ describe("LAYERS_OBJECT_FORM.read", () => {
 
     expect(reading).toEqual({
       kind: "malformed",
-      detail: '✖ Unrecognized key: "infrastructure"',
+      fields: [
+        {
+          kind: "field-refused",
+          path: ["layers", "infrastructure"],
+          refusal: { kind: "key-not-allowed" },
+        },
+      ],
     });
   });
 });

@@ -1,5 +1,6 @@
 import { z } from "zod";
 
+import type { TextForm } from "../../domain/report/field-refused.ts";
 import type { Result } from "../../domain/result.ts";
 import {
   CONVENTION_KEYS,
@@ -9,63 +10,39 @@ import {
   DEFAULT_CONVENTIONS,
   type GeneratedFiles,
 } from "../../domain/settings/conventions.ts";
+import type { ConventionsFault } from "../../domain/settings/settings-fault.ts";
 import type { TestFiles } from "../../domain/settings/test-files.ts";
+import { readDocumentFields } from "../content-files/document-fields.ts";
 import { LAYERS_OBJECT_FORM } from "./layers-object-form.ts";
-import { layersWireSchema, mapLayersToWire } from "./layers.ts";
+import { layersWireSchema, mapLayersToFaults, mapLayersToWire } from "./layers.ts";
 
 const UNDER_A_NAMED_FOLDER = /^(?!\.\.?\/)[^*?[\]{}!/]+\//;
 
 const GLOB_OUTSIDE_STARS = /[[\]{}!]/;
 
-const generatedGlobsSchema = z
-  .array(
-    z
-      .string()
-      .refine((glob) => UNDER_A_NAMED_FOLDER.test(glob), {
-        error: "a generated entry names files under a named folder",
-      })
-      .refine((glob) => !GLOB_OUTSIDE_STARS.test(glob), {
-        error: "a generated entry uses only *, ** and ? as wildcards",
-      })
-      .refine((glob) => !glob.endsWith("/"), {
-        error: "a generated entry names a folder without a trailing /",
-      }),
-  )
-  .min(1);
+const generatedGlobSchema = z.string().check(
+  z.stringFormat<TextForm>("generated-folder", UNDER_A_NAMED_FOLDER),
+  z.stringFormat<TextForm>("generated-wildcards", (glob) => !GLOB_OUTSIDE_STARS.test(glob)),
+  z.stringFormat<TextForm>("generated-ending", (glob) => !glob.endsWith("/")),
+);
 
 const generatedWireSchema = z
-  .array(z.strictObject({ files: generatedGlobsSchema, outsideParty: z.string().min(1) }))
+  .array(
+    z.strictObject({ files: z.array(generatedGlobSchema).min(1), outsideParty: z.string().min(1) }),
+  )
   .optional();
 
 const NAME_PART = /^[\w-]+$/;
 
-const namePartSchema = (request: { readonly refusal: string }) =>
-  z.string().regex(NAME_PART, { error: request.refusal });
+const testFileSuffixSchema = z.stringFormat<TextForm>("test-file-suffix", NAME_PART);
 
-const SUFFIX_REFUSAL = "a test-file suffix is the name part before the extension";
-
-const testFileSuffixSchema = namePartSchema({ refusal: SUFFIX_REFUSAL });
-
-const firstTestFileSuffixSchema = z
-  .string({ error: "testFiles names at least one suffix" })
-  .regex(NAME_PART, { error: SUFFIX_REFUSAL });
+const folderNameSchema = z.stringFormat<TextForm>("folder-name", NAME_PART);
 
 const testFilesWireSchema = z
   .strictObject({
-    suffixes: z.tuple([firstTestFileSuffixSchema], testFileSuffixSchema),
-    folders: z.array(namePartSchema({ refusal: "a test folder is one folder name, not a path" })),
+    suffixes: z.tuple([testFileSuffixSchema], testFileSuffixSchema),
+    folders: z.array(folderNameSchema),
     integrationSuffixes: z.array(testFileSuffixSchema).optional(),
-  })
-  .superRefine((testFiles, context) => {
-    (testFiles.integrationSuffixes ?? [])
-      .filter((suffix) => testFiles.suffixes.includes(suffix))
-      .forEach((suffix) => {
-        context.addIssue({
-          code: "custom",
-          path: ["integrationSuffixes"],
-          message: `${suffix} is both a test suffix and an integration suffix; a name part holds one role`,
-        });
-      });
   })
   .transform((testFiles): TestFiles => ({
     suffixes: testFiles.suffixes,
@@ -78,28 +55,20 @@ const testFilesWireSchema = z
   }))
   .optional();
 
-const fixturesWireSchema = z
-  .array(namePartSchema({ refusal: "a fixture folder is one folder name, not a path" }))
-  .optional();
+const fixturesWireSchema = z.array(folderNameSchema).optional();
 
-const conventionsDocumentSchema = z
-  .strictObject({
-    generated: generatedWireSchema,
-    layers: layersWireSchema.optional(),
-    testFiles: testFilesWireSchema,
-    fixtures: fixturesWireSchema,
-  })
-  .superRefine((document, context) => {
-    (document.fixtures ?? [])
-      .filter((folder) => (document.testFiles?.folders ?? []).includes(folder))
-      .forEach((folder) => {
-        context.addIssue({
-          code: "custom",
-          path: ["fixtures"],
-          message: `${folder} is both a test folder and a fixture folder; a folder holds one role`,
-        });
-      });
-  });
+const conventionsDocumentSchema = z.strictObject({
+  generated: generatedWireSchema,
+  layers: layersWireSchema.optional(),
+  testFiles: testFilesWireSchema,
+  fixtures: fixturesWireSchema,
+});
+
+const wellFormedConventionsSchema = z.object({
+  layers: layersWireSchema.catch([]),
+  testFiles: testFilesWireSchema.catch(undefined),
+  fixtures: fixturesWireSchema.catch(undefined),
+});
 
 type ConventionsDocument = z.infer<typeof conventionsDocumentSchema>;
 
@@ -151,16 +120,53 @@ export const mapConventionsReadingToWire = (request: {
 };
 
 export type ConventionsRefusal =
-  | { readonly kind: "malformed"; readonly detail: string }
+  | { readonly kind: "malformed"; readonly faults: readonly ConventionsFault[] }
   | { readonly kind: "layers-object-form" };
 
-export const mapDocumentToConventions = (request: {
+const mapTestFilesToFaults = (request: {
+  readonly testFiles: TestFiles;
+  readonly fixtures: readonly string[];
+}): readonly ConventionsFault[] => {
+  const { suffixes, folders, integrationSuffixes } = request.testFiles;
+  return [
+    ...integrationSuffixes
+      .filter((suffix) => suffixes.includes(suffix))
+      .map((suffix): ConventionsFault => ({ kind: "suffix-in-two-roles", suffix })),
+    ...request.fixtures
+      .filter((folder) => folders.includes(folder))
+      .map((folder): ConventionsFault => ({ kind: "folder-in-two-roles", folder })),
+  ];
+};
+
+const mapDocumentToRoleFaults = (request: {
   readonly document: unknown;
+}): readonly ConventionsFault[] => {
+  const { layers, testFiles, fixtures } = wellFormedConventionsSchema.parse(request.document);
+  return [
+    ...mapLayersToFaults(layers),
+    ...(testFiles === undefined
+      ? []
+      : mapTestFilesToFaults({ testFiles, fixtures: fixtures ?? [] })),
+  ];
+};
+
+export const mapDocumentToConventions = (request: {
+  readonly document: Readonly<Record<string, unknown>>;
 }): Result<ConventionsReading, ConventionsRefusal> => {
   if (LAYERS_OBJECT_FORM.read(request.document).kind !== "not-object-form")
     return { outcome: "failed", error: { kind: "layers-object-form" } };
-  const parsed = conventionsDocumentSchema.safeParse(request.document);
-  return parsed.success
-    ? { outcome: "ok", value: mapConventionsDocumentToReading({ document: parsed.data }) }
-    : { outcome: "failed", error: { kind: "malformed", detail: z.prettifyError(parsed.error) } };
+  const read = readDocumentFields({
+    schema: conventionsDocumentSchema,
+    document: request.document,
+  });
+  const roleFaults = mapDocumentToRoleFaults(request);
+  if (read.outcome === "failed") {
+    return {
+      outcome: "failed",
+      error: { kind: "malformed", faults: [...read.error, ...roleFaults] },
+    };
+  }
+  return roleFaults.length === 0
+    ? { outcome: "ok", value: mapConventionsDocumentToReading({ document: read.value }) }
+    : { outcome: "failed", error: { kind: "malformed", faults: roleFaults } };
 };

@@ -136,7 +136,16 @@ describe("runLayersListUpgrade", () => {
 
   it("refuses an object form it cannot read as malformed", () => {
     const objectForm: LayersObjectFormPort = {
-      read: () => ({ kind: "malformed", detail: '✖ Unrecognized key: "ports"' }),
+      read: () => ({
+        kind: "malformed",
+        fields: [
+          {
+            kind: "field-refused",
+            path: ["layers", "ports"],
+            refusal: { kind: "key-not-allowed" },
+          },
+        ],
+      }),
       write: vi.fn<LayersObjectFormPort["write"]>(),
     };
     const settingsFormat = {
@@ -153,7 +162,16 @@ describe("runLayersListUpgrade", () => {
 
     expect(upgraded).toEqual({
       outcome: "failed",
-      error: { kind: "malformed", detail: '✖ Unrecognized key: "ports"' },
+      error: {
+        kind: "malformed",
+        faults: [
+          {
+            kind: "field-refused",
+            path: ["layers", "ports"],
+            refusal: { kind: "key-not-allowed" },
+          },
+        ],
+      },
     });
   });
 });

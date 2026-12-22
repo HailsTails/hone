@@ -247,6 +247,20 @@ describe("mapMalformedDetailToText", () => {
     expect(text).toMatch(/^✖ examples\.3\.anchor\b[^\n]*\n✖ lenses\b[^\n]*\b7\b[^\n]*$/u);
   });
 
+  it("gives each fault of a settings file a line of its own, in order", () => {
+    const text = mapMalformedDetailToText({
+      detail: {
+        kind: "settings-file",
+        faults: [
+          { kind: "field-refused", path: [], refusal: { kind: "missing" } },
+          { kind: "layer-named-twice", layer: "core" },
+        ],
+      },
+    });
+
+    expect(text).toMatch(/^✖ the whole file\b[^\n]*\n✖ [^\n]*\bcore\b[^\n]*$/u);
+  });
+
   it.each<{ readonly fault: ItemFault; readonly carried: RegExp }>([
     { fault: { kind: "title-missing" }, carried: /^\w[^\n]*$/u },
     { fault: { kind: "fence-unclosed" }, carried: /^\w[^\n]*$/u },

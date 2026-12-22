@@ -307,7 +307,7 @@ describe("the upgrade command on a version 2 repository", () => {
       writes: [
         [
           {
-            text: 'load failure: file-malformed /repo/hone.config.json ✖ Unrecognized key: "ports"\n',
+            text: "load failure: file-malformed /repo/hone.config.json ✖ layers.ports is not a key allowed here\n",
           },
         ],
       ],

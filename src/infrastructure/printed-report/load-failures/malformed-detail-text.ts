@@ -8,6 +8,7 @@ import type { VersionOneNamesFault } from "../../../domain/rule-set/version-one-
 import { mapFieldRefusedToFields, TEXT_FORM_REFUSALS } from "../field-refused-fields.ts";
 import { CATALOGUE_FAULT_FIELDS } from "./catalogue-fault-fields.ts";
 import { type FailureFieldsTable, mapFailureToText } from "./failure-fields-table.ts";
+import { SETTINGS_FAULT_FIELDS } from "./settings-fault-fields.ts";
 
 const WHOLE_FILE = "the whole file";
 
@@ -132,6 +133,15 @@ export const mapMalformedDetailToText = (request: { readonly detail: MalformedDe
       return mapTextsToLines({
         texts: detail.faults.map((failure) =>
           mapFailureToText({ table: EXCEPTIONS_FILE_FAULT_FIELDS, wording: { failure } }),
+        ),
+      });
+    case "settings-file":
+      return mapTextsToLines({
+        texts: detail.faults.map((failure) =>
+          mapFailureToText({
+            table: SETTINGS_FAULT_FIELDS,
+            wording: { failure, whole: WHOLE_FILE },
+          }),
         ),
       });
     case "version-one-names":

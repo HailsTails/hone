@@ -17,7 +17,7 @@ export const runLayersListUpgrade = (request: {
   const reading = request.objectForm.read(request.document);
   if (reading.kind === "not-object-form") return { outcome: "ok", value: { kind: "unchanged" } };
   if (reading.kind === "malformed")
-    return { outcome: "failed", error: { kind: "malformed", detail: reading.detail } };
+    return { outcome: "failed", error: { kind: "malformed", faults: reading.fields } };
   const document = Object.fromEntries(
     request.objectForm.write({
       entries: reading.entries,
