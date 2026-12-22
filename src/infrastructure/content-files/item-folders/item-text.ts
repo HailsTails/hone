@@ -14,13 +14,20 @@ type FencedBlock = OpenFence & { readonly closing: number };
 
 type Scan = { readonly open: OpenFence | undefined; readonly blocks: readonly FencedBlock[] };
 
+export const mapTitleToAnchor = (request: { readonly title: string }): string =>
+  request.title
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}\s-]/gu, "")
+    .trim()
+    .replace(/\s/g, "-");
+
 const TITLE_LINE = /^# (?<title>\S.*)$/;
 
 const FENCE_LINE = /^```(?<language>[A-Za-z0-9_-]*)\s*$/;
 
 const FACTS_LANGUAGE = "json";
 
-const LINE_BREAK = /\r?\n/;
+export const LINE_BREAK = /\r?\n/;
 
 const FACTS_INDENT = 2;
 
@@ -36,7 +43,7 @@ const mapLineToScan = (scan: Scan, { line, at }: NumberedLine): Scan => {
     : { open: undefined, blocks: [...scan.blocks, { ...scan.open, closing: at }] };
 };
 
-const mapLinesToScan = (request: { readonly lines: readonly string[] }): Scan =>
+export const mapLinesToScan = (request: { readonly lines: readonly string[] }): Scan =>
   request.lines
     .map((line, at): NumberedLine => ({ line, at }))
     .reduce<Scan>(mapLineToScan, { open: undefined, blocks: [] });
@@ -80,12 +87,15 @@ export const mapTextToItemPage = (request: {
     : { outcome: "failed", error: refusal };
 };
 
+export const createFactsText = (request: { readonly facts: unknown }): string =>
+  `${JSON.stringify(request.facts, null, FACTS_INDENT)}\n`;
+
 export const createItemFileTexts = (request: {
   readonly title: string;
   readonly facts: unknown;
 }): readonly ItemFileText[] => [
   { extension: PAGE_EXTENSION, text: `# ${request.title}\n` },
-  { extension: FACTS_EXTENSION, text: `${JSON.stringify(request.facts, null, FACTS_INDENT)}\n` },
+  { extension: FACTS_EXTENSION, text: createFactsText(request) },
 ];
 
 export const mapFactsPageToItemFileTexts = (request: {

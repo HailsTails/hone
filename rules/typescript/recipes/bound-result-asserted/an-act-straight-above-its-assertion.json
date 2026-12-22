@@ -1,0 +1,8 @@
+{
+  "answers": [
+    {
+      "check": "test-steps-run-together#test-body",
+      "form": "an-assertion-straight-after-a-step"
+    }
+  ]
+}

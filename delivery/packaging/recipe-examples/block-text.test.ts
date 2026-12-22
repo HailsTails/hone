@@ -23,9 +23,9 @@ describe("createTestText", () => {
 describe("createBlockName", () => {
   it("names a block by its recipe, its example and its place there", () => {
     const name = createBlockName({
-      block: { recipe: "assert-to-narrow", anchor: "a-short-circuit", position: 2, source: "" },
+      block: { recipe: "assert-to-narrow", example: "a-short-circuit", position: 2, source: "" },
     });
 
-    expect(name).toBe("assert-to-narrow#a-short-circuit 2");
+    expect(name).toBe("assert-to-narrow/a-short-circuit 2");
   });
 });

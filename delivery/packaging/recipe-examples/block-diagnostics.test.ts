@@ -6,7 +6,7 @@ describe("mapDiagnosticsToTypeErrors", () => {
   it("places a diagnostic in the block whose file it names, and keeps one with no file, or in a file that is no block, outside the blocks", () => {
     const block = {
       recipe: "assert-to-narrow",
-      anchor: "a-short-circuit",
+      example: "a-short-circuit",
       position: 1,
       source: "expect(1).toBe(1);\n",
     };

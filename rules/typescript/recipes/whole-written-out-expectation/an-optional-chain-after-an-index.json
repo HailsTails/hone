@@ -1,0 +1,8 @@
+{
+  "answers": [
+    {
+      "check": "branch-in-a-test#test-body",
+      "form": "an-optional-chain-after-an-index"
+    }
+  ]
+}

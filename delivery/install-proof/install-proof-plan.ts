@@ -292,7 +292,7 @@ const AUDIT_CONSUMER_ACTIONS: readonly ProofAction[] = [
           opens:
             "branch-in-a-test#test-body walker src/plain.test.ts:2:26 if (true) expect(3).toBe(3); });  form: branching-with-if (node_modules/@hailstails/hone/rules/typescript/symptoms/branch-in-a-test/test-body.md#branching-with-if) fix: ",
           closes:
-            " (node_modules/@hailstails/hone/rules/typescript/recipes/it-each-over-typed-rows.md#branching-with-if, node_modules/@hailstails/hone/rules/typescript/recipes/whole-written-out-expectation.md#branching-with-if) answered by debt",
+            " (node_modules/@hailstails/hone/rules/typescript/recipes/it-each-over-typed-rows/branching-with-if.md, node_modules/@hailstails/hone/rules/typescript/recipes/whole-written-out-expectation/branching-with-if.md) answered by debt",
         },
         { kind: "exact", text: "assessment (1)" },
         {

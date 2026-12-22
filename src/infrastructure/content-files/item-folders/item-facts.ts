@@ -3,6 +3,7 @@ import { z } from "zod";
 import type {
   CaseItem,
   CheckItem,
+  ExampleItem,
   RecipeItem,
   RecordKindItem,
   SymptomItem,
@@ -18,6 +19,7 @@ import {
   caseWireSchema,
   catalogueFileSchema,
   checkWireSchema,
+  recipeExampleWireSchema,
   recordKindWireSchema,
   symptomWireSchema,
 } from "../symptom-catalogues/symptom-catalogue-wire.ts";
@@ -39,7 +41,12 @@ const ruleFactsSchema = catalogueFileSchema.shape.rules.element
 
 const caseFactsSchema = caseWireSchema.omit(OMITTED_NAME_AND_TITLE);
 
-const recipeFactsSchema = catalogueFileSchema.shape.recipes.element.omit(OMITTED_NAME_AND_TITLE);
+const recipeFactsSchema = catalogueFileSchema.shape.recipes.element.omit({
+  ...OMITTED_NAME_AND_TITLE,
+  examples: true,
+});
+
+const exampleFactsSchema = recipeExampleWireSchema.omit(OMITTED_NAME_AND_TITLE);
 
 const recordKindFactsSchema = recordKindWireSchema.omit({
   ...OMITTED_NAME_AND_TITLE,
@@ -72,7 +79,12 @@ export const isCaseItemSchemaEqual: Equal<
 
 export const isRecipeItemSchemaEqual: Equal<
   DeepReadonly<z.input<typeof recipeFactsSchema>>,
-  RecipeItem
+  Omit<RecipeItem, "examples">
+> = true;
+
+export const isExampleItemSchemaEqual: Equal<
+  DeepReadonly<z.input<typeof exampleFactsSchema>>,
+  ExampleItem
 > = true;
 
 export const isRecordKindItemSchemaEqual: Equal<
@@ -95,6 +107,7 @@ export type ItemFacts =
   | { readonly kind: "rule"; readonly facts: z.output<typeof ruleFactsSchema> }
   | { readonly kind: "case"; readonly facts: z.output<typeof caseFactsSchema> }
   | { readonly kind: "recipe"; readonly facts: z.output<typeof recipeFactsSchema> }
+  | { readonly kind: "example"; readonly facts: z.output<typeof exampleFactsSchema> }
   | { readonly kind: "record-kind"; readonly facts: z.output<typeof recordKindFactsSchema> }
   | { readonly kind: "symptom"; readonly facts: z.output<typeof symptomFactsSchema> }
   | { readonly kind: "check"; readonly facts: z.output<typeof checkFactsSchema> };
@@ -132,6 +145,11 @@ export const itemFactsOf = (request: {
       return itemOf({
         result: recipeFactsSchema.safeParse(facts),
         toItem: (parsed) => ({ kind: "recipe", facts: parsed }),
+      });
+    case "example":
+      return itemOf({
+        result: exampleFactsSchema.safeParse(facts),
+        toItem: (parsed) => ({ kind: "example", facts: parsed }),
       });
     case "record-kind":
       return itemOf({

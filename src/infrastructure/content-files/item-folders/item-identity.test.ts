@@ -66,6 +66,10 @@ describe("mapPathToIdentity", () => {
       path: "typescript/symptoms/date-used-directly/clock-sources.md",
       identity: { kind: "check", name: "clock-sources", within: "date-used-directly" },
     },
+    {
+      path: "typescript/recipes/result-union/a-throw.md",
+      identity: { kind: "example", name: "a-throw", within: "result-union" },
+    },
     { path: "any-language/symptoms/a/b.md", identity: { kind: "check", name: "b", within: "a" } },
     {
       path: "rules/written-out-answers.json",
@@ -91,6 +95,16 @@ describe("mapPathToIdentity", () => {
       path: "typescript/symptoms/Bad Symptom/b.md",
       refusal:
         "Bad Symptom is not a lower-case hyphenated name, and a check sits in the folder of its symptom",
+    },
+    { path: "typescript/recipes/a/b/c.md", refusal: "sits where no kind of item is kept" },
+    {
+      path: "typescript/recipes/Bad Recipe/b.md",
+      refusal:
+        "Bad Recipe is not a lower-case hyphenated name, and an example sits in the folder of its recipe",
+    },
+    {
+      path: "typescript/recipes/a/Bad Example.md",
+      refusal: "Bad Example is not a lower-case hyphenated name",
     },
     {
       path: "typescript/symptoms/a/Bad Check.md",

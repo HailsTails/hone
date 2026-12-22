@@ -8,7 +8,6 @@ import type { AttributedCheckException, CheckFinding } from "../../../domain/fin
 import { qualifiedCheckAddressOf } from "../../../domain/language-layer/check-address.ts";
 import {
   type CheckEngines,
-  type RecipeExample,
   type HeldCheck,
   mapSymptomToPoints,
   type ObservedCheckMiss,
@@ -20,6 +19,7 @@ import {
   type CheckAddress,
   type CorrectUse,
   mapPointsToNames,
+  type RecipeExample,
 } from "../../../domain/language-layer/symptom-catalogue.ts";
 import type {
   AnsweredFinding,
@@ -79,23 +79,13 @@ const mapCheckToSymptomNote = (request: {
   return ` symptom: ${ownedNameText(symptom)}${source} may indicate: ${indicated}${mapCorrectUsesToText({ correctUses: symptom.correctUses })}`;
 };
 
-const RECIPE_PAGE_EXTENSION = ".md";
-
-const mapExampleToText = (request: {
-  readonly example: RecipeExample;
-  readonly showPage: ShownPathOf;
-}): string => {
-  const { recipe, anchor } = request.example;
-  return `${request.showPage({ target: recipe.sourceFile ?? `${recipe.name}${RECIPE_PAGE_EXTENSION}` })}#${anchor}`;
-};
-
 const mapExamplesToText = (request: {
   readonly examples: readonly RecipeExample[];
   readonly showPage: ShownPathOf;
 }): string =>
   request.examples.length === 0
     ? ""
-    : ` (${request.examples.map((example) => mapExampleToText({ ...request, example })).join(", ")})`;
+    : ` (${request.examples.map(({ page }) => request.showPage({ target: page })).join(", ")})`;
 
 const mapCheckToFixNote = (request: {
   readonly check: Result<Check, ObservedCheckMiss>;

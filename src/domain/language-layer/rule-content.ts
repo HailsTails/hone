@@ -18,6 +18,7 @@ import type {
   NamedBan,
   Pointed,
   Recipe,
+  RecipeExample,
   Symptom,
   SymptomAddress,
 } from "./symptom-catalogue.ts";
@@ -40,11 +41,6 @@ export type NamedBanAddress = {
 export type NamedBanUnheld = {
   readonly kind: "named-ban-unheld";
   readonly namedBan: NamedBanAddress;
-};
-
-export type RecipeExample = {
-  readonly recipe: Pick<Recipe, "ruleSet" | "name" | "sourceFile">;
-  readonly anchor: string;
 };
 
 export type RuleContent<
@@ -177,14 +173,13 @@ type FormExample = {
 };
 
 const mapRecipeToFormExamples = (recipe: Recipe): readonly FormExample[] =>
-  (recipe.examples ?? []).flatMap(({ anchor, answers }) => {
-    const example: RecipeExample = { recipe, anchor };
-    return answers.map(({ check, form }) => ({
+  (recipe.examples ?? []).flatMap((example) =>
+    example.answers.map(({ check, form }) => ({
       check: qualifiedCheckAddressOf({ check }),
       form,
       example,
-    }));
-  });
+    })),
+  );
 
 const createExamplesIndex = (request: {
   readonly catalogues: readonly RuleSetContent[];

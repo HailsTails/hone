@@ -65,7 +65,8 @@ const TEST_BODY: CheckContent = {
 const STUB = { ruleSet: TOOL_RULE_SET, name: "stub-with-vi-fn" };
 
 const RECORDED_LET: RecipeExample = {
-  anchor: "a-recorded-let",
+  name: "a-recorded-let",
+  page: "stub-with-vi-fn/a-recorded-let.md",
   answers: [
     {
       check: { name: "test-body", symptom: { ruleSet: TOOL_RULE_SET, name: "rebinding" } },
@@ -159,7 +160,7 @@ describe("findExampleFaults", () => {
       {
         kind: "recipe-not-indicated",
         recipe: "stub-with-vi-fn",
-        anchor: "a-recorded-let",
+        example: "a-recorded-let",
         check: "rebinding#test-body",
         symptom: "rebinding",
         serves: ["straight-through-tests", "no-hidden-effects"],
@@ -204,7 +205,7 @@ describe("findExampleFaults", () => {
       {
         kind: "check-unheld",
         recipe: "stub-with-vi-fn",
-        anchor: "a-recorded-let",
+        example: "a-recorded-let",
         check: "rebinding#test-body",
       },
     ]);
@@ -239,7 +240,7 @@ describe("findExampleFaults", () => {
       {
         kind: "check-unheld",
         recipe: "stub-with-vi-fn",
-        anchor: "a-recorded-let",
+        example: "a-recorded-let",
         check: "rebinding#test-body",
       },
     ]);

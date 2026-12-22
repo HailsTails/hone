@@ -11,7 +11,7 @@ import {
 
 type AnsweringExample = {
   readonly recipe: string;
-  readonly anchor: string;
+  readonly example: string;
   readonly check: CheckAddressText;
 };
 
@@ -31,12 +31,12 @@ type CheckedExamples = {
 };
 
 const findCheckFaults = (
-  request: CheckedExamples & { readonly anchor: string; readonly check: CheckAddress },
+  request: CheckedExamples & { readonly example: string; readonly check: CheckAddress },
 ): readonly ExampleFault[] => {
   const { check, serves } = request;
   const answering: AnsweringExample = {
     recipe: request.recipe.name,
-    anchor: request.anchor,
+    example: request.example,
     check: mapCheckToAddressText({ check }),
   };
   const points = request.content.pointsOfSymptom(check.symptom);
@@ -56,6 +56,6 @@ const findCheckFaults = (
 };
 
 export const findExampleFaults = (request: CheckedExamples): readonly ExampleFault[] =>
-  request.examples.flatMap(({ anchor, answers }) =>
-    answers.flatMap(({ check }) => findCheckFaults({ ...request, anchor, check })),
+  request.examples.flatMap(({ name, answers }) =>
+    answers.flatMap(({ check }) => findCheckFaults({ ...request, example: name, check })),
   );

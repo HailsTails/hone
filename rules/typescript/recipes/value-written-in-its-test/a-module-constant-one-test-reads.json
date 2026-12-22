@@ -1,0 +1,8 @@
+{
+  "answers": [
+    {
+      "check": "value-outside-its-test#test-body",
+      "form": "a-module-constant-one-test-reads"
+    }
+  ]
+}

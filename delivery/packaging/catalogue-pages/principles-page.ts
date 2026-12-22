@@ -1,6 +1,6 @@
+import { mapTitleToAnchor } from "../../../src/infrastructure/content-files/item-folders/item-text.ts";
 import type { CatalogueFile } from "../../../src/infrastructure/content-files/symptom-catalogues/symptom-catalogue-wire.ts";
 import {
-  anchorOf,
   blocksOf,
   type CataloguePage,
   itemPaths,
@@ -15,7 +15,7 @@ type Rule = CatalogueFile["rules"][number];
 
 const ruleLinksOf = (request: { readonly rules: readonly Rule[] }): string =>
   request.rules
-    .map((rule) => `[${rule.title}](rules.md#${anchorOf({ title: rule.title })})`)
+    .map((rule) => `[${rule.title}](rules.md#${mapTitleToAnchor({ title: rule.title })})`)
     .join(", ");
 
 const acceptedRulesOf = (request: { readonly rules: readonly Rule[] }): string =>

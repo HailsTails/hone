@@ -1,0 +1,8 @@
+{
+  "answers": [
+    {
+      "check": "call-inside-an-assertion#test-body",
+      "form": "a-call-passed-to-expect"
+    }
+  ]
+}

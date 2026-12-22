@@ -4,6 +4,7 @@ import {
   createItemFileTexts,
   mapFactsPageToItemFileTexts,
   mapTextToItemPage,
+  mapTitleToAnchor,
   type PageRefusal,
 } from "./item-text.ts";
 
@@ -157,5 +158,19 @@ describe("mapFactsPageToItemFileTexts", () => {
     const texts = mapFactsPageToItemFileTexts({ text });
 
     expect(texts).toEqual({ outcome: "failed", error: refusal });
+  });
+});
+
+describe("mapTitleToAnchor", () => {
+  it("lower-cases the title, drops punctuation and joins words with hyphens", () => {
+    const anchor = mapTitleToAnchor({ title: "Fix the declaration, not the value" });
+
+    expect(anchor).toBe("fix-the-declaration-not-the-value");
+  });
+
+  it("keeps hyphens already in the title", () => {
+    const anchor = mapTitleToAnchor({ title: "Seen-to-breach reports" });
+
+    expect(anchor).toBe("seen-to-breach-reports");
   });
 });
