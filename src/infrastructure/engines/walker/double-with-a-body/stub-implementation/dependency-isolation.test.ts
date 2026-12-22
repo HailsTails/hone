@@ -5,7 +5,6 @@ import type { CheckAddressText } from "../../../../../domain/language-layer/chec
 import { CHANGED_FILES_WITHOUT_BASE } from "../../../../../domain/repository/changed-files.ts";
 import { createRepoPath } from "../../../../../domain/repository/repo-path.ts";
 import { createEdition } from "../../../../../domain/rule-set/create-edition.ts";
-import type { WrittenEdition } from "../../../../../domain/rule-set/edition-types.ts";
 import type { CheckBinding } from "../../../../../domain/runner/check-binding.ts";
 import { DEFAULT_TEST_FILES } from "../../../../../domain/settings/test-files.ts";
 import { repoPathSchema } from "../../../../hone-records-folder/repo-path.ts";
@@ -73,7 +72,10 @@ describe("CD-25 existing dependency-isolation observations", () => {
 
     const selected = prepared.value.createFileCheck({ file, readText });
 
-    expect(selected).toMatchObject({ outcome: "ok", value: { kind: "syntax" } });
+    expect(selected).toEqual({
+      outcome: "ok",
+      value: { kind: "syntax", createObservers: expect.any(Function) },
+    });
     expect(readText).not.toHaveBeenCalled();
   });
 
@@ -276,24 +278,60 @@ describe("CD-25 existing dependency-isolation observations", () => {
   });
 });
 
-it.each<{
-  readonly edition: WrittenEdition;
-  readonly hits: readonly { readonly anchor: Pick<Anchor, "line"> }[];
-}>([
+it.each([
   {
     edition: "1",
-    hits: [{ anchor: { line: 1 } }, { anchor: { line: 3 } }, { anchor: { line: 4 } }],
+    hits: [
+      {
+        check: ADDRESS,
+        anchor: { line: 1, column: 0 },
+        snippet:
+          "vi.fn(() => 1); jest.fn(() => 2); jest.fn().mockImplementation(() => 3); jest.sp…",
+      },
+      {
+        check: ADDRESS,
+        anchor: { line: 3, column: 0 },
+        snippet:
+          "jest.fn().mockImplementation(() => 3); jest.spyOn(clock, 'now').mockImplementati…",
+      },
+      {
+        check: ADDRESS,
+        anchor: { line: 4, column: 0 },
+        snippet:
+          "jest.spyOn(clock, 'now').mockImplementation(() => 4); jest.fn().mockReturnValue(…",
+      },
+    ],
   },
   {
     edition: "2",
     hits: [
-      { anchor: { line: 1 } },
-      { anchor: { line: 2 } },
-      { anchor: { line: 3 } },
-      { anchor: { line: 4 } },
+      {
+        check: ADDRESS,
+        anchor: { line: 1, column: 0 },
+        snippet:
+          "vi.fn(() => 1); jest.fn(() => 2); jest.fn().mockImplementation(() => 3); jest.sp…",
+      },
+      {
+        check: ADDRESS,
+        anchor: { line: 2, column: 0 },
+        snippet:
+          "jest.fn(() => 2); jest.fn().mockImplementation(() => 3); jest.spyOn(clock, 'now'…",
+      },
+      {
+        check: ADDRESS,
+        anchor: { line: 3, column: 0 },
+        snippet:
+          "jest.fn().mockImplementation(() => 3); jest.spyOn(clock, 'now').mockImplementati…",
+      },
+      {
+        check: ADDRESS,
+        anchor: { line: 4, column: 0 },
+        snippet:
+          "jest.spyOn(clock, 'now').mockImplementation(() => 4); jest.fn().mockReturnValue(…",
+      },
     ],
   },
-])(
+] as const)(
   "uses edition $edition to decide which stub implementations are findings",
   ({ edition, hits }) => {
     const file = createRepoPath(FILE);
@@ -347,6 +385,6 @@ jest.fn().mockReturnValue(5);`;
     read(tree);
     const findings = observers.readHits();
 
-    expect(findings).toMatchObject(hits);
+    expect(findings).toEqual(hits);
   },
 );

@@ -6,7 +6,6 @@ import { defaultTypeScriptPeers, loadParsePort } from "../toolchain/typescript-t
 import {
   mapCommentsToInlineDisables,
   TYPE_DIRECTIVES,
-  type TypeDirectiveReading,
   typeDirectiveReaderFor,
 } from "./type-directives.ts";
 
@@ -19,11 +18,7 @@ const loadedParsePort = await loadParsePort({
 const TYPE_EXPECTATION = "@ts-expect-" + "error";
 const TYPE_IGNORE = "@ts-" + "ignore";
 const TYPE_NOCHECK = "@ts-" + "nocheck";
-const COMPILED_FILE = "/virtual/directive.ts";
-const COMPILED_JSX_FILE = "/virtual/directive.tsx";
 const TYPE_ERROR_LINE = 'export const broken: number = "text";';
-const JSX_DECLARATIONS =
-  "declare global { namespace JSX { interface IntrinsicElements { div: {} } interface Element {} } }\nconst n = { bar: 1 };\n";
 
 const mapSourceToDiagnostics = (request: {
   readonly syntaxApi: SyntaxApi;
@@ -67,14 +62,7 @@ describe("the typescript line", () => {
 });
 
 describe("typeDirectiveReaderFor, read as the installed TypeScript honours each directive", () => {
-  it.each<{
-    readonly name: string;
-    readonly directive: string;
-    readonly before: string;
-    readonly commentAt: number;
-    readonly diagnostics: number;
-    readonly read: TypeDirectiveReading | undefined;
-  }>([
+  it.each([
     {
       name: "an ignore in a line comment",
       directive: `// ${TYPE_IGNORE}`,
@@ -227,7 +215,7 @@ describe("typeDirectiveReaderFor, read as the installed TypeScript honours each 
       diagnostics: 1,
       read: undefined,
     },
-  ])(
+  ] as const)(
     "reads $name the way the compiler does",
     ({ directive, before, commentAt, diagnostics, read }) => {
       assert(loadedParsePort.outcome === "ok");
@@ -245,20 +233,14 @@ describe("typeDirectiveReaderFor, read as the installed TypeScript honours each 
       assert(range !== undefined);
       const readDirective = typeDirectiveReaderFor({ sourceFile, syntaxApi });
 
-      const compiled = mapSourceToDiagnostics({ syntaxApi, source, file: COMPILED_FILE });
+      const compiled = mapSourceToDiagnostics({ syntaxApi, source, file: "/virtual/directive.ts" });
       const reading = readDirective({ range });
 
       expect({ diagnostics: compiled.length, read: reading }).toEqual({ diagnostics, read });
     },
   );
 
-  it.each<{
-    readonly name: string;
-    readonly markup: string;
-    readonly commentAt: number;
-    readonly diagnostics: number;
-    readonly read: TypeDirectiveReading | undefined;
-  }>([
+  it.each([
     {
       name: "an ignore in a line comment before a statement",
       markup: `// ${TYPE_IGNORE}\nexport const view = n.foo;\n`,
@@ -280,25 +262,31 @@ describe("typeDirectiveReaderFor, read as the installed TypeScript honours each 
       diagnostics: 1,
       read: undefined,
     },
-  ])(
+  ] as const)(
     "reads $name in a .tsx file the way the compiler does",
     ({ markup, commentAt, diagnostics, read }) => {
       assert(loadedParsePort.outcome === "ok");
       const syntaxApi = loadedParsePort.value.syntaxApi;
-      const source = `${JSX_DECLARATIONS}${markup}`;
+      const declarations =
+        "declare global { namespace JSX { interface IntrinsicElements { div: {} } interface Element {} } }\nconst n = { bar: 1 };\n";
+      const source = `${declarations}${markup}`;
       const sourceFile = syntaxApi.createSourceFile(
         "src/directive.tsx",
         source,
         syntaxApi.ScriptTarget.Latest,
         true,
       );
-      const ranges = syntaxApi.getLeadingCommentRanges(source, JSX_DECLARATIONS.length + commentAt);
+      const ranges = syntaxApi.getLeadingCommentRanges(source, declarations.length + commentAt);
       assert(ranges !== undefined);
       const [range] = ranges;
       assert(range !== undefined);
       const readDirective = typeDirectiveReaderFor({ sourceFile, syntaxApi });
 
-      const compiled = mapSourceToDiagnostics({ syntaxApi, source, file: COMPILED_JSX_FILE });
+      const compiled = mapSourceToDiagnostics({
+        syntaxApi,
+        source,
+        file: "/virtual/directive.tsx",
+      });
       const reading = readDirective({ range });
 
       expect({ diagnostics: compiled.length, read: reading }).toEqual({ diagnostics, read });
