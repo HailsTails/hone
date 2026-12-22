@@ -106,31 +106,9 @@ const createCarriedStandingAssessment = (
     : [];
 };
 
-const createNestedProjectionAssessments = (
-  runs: readonly NamedEngineRun[],
-): readonly RunAssessment[] =>
-  runs.flatMap(({ mechanism, projection, measured, nestedConfigurations }) =>
-    (projection === "current" ||
-      projection === "current-with-file" ||
-      projection === "out-of-date") &&
-    measured.length > 0 &&
-    nestedConfigurations.length > 0
-      ? [
-          {
-            concern: "nested-projection",
-            engine: { name: mechanism },
-            folders: nestedConfigurations,
-          },
-        ]
-      : [],
-  );
-
-const createRunAssessments = (
-  request: ReportInputs & { readonly runs: readonly NamedEngineRun[] },
-): readonly RunAssessment[] => [
+const createRunAssessments = (request: ReportInputs): readonly RunAssessment[] => [
   ...createForfeitureAssessment(request),
   ...createCarriedStandingAssessment(request),
-  ...createNestedProjectionAssessments(request.runs),
 ];
 
 type ReportStatus = Pick<

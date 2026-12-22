@@ -246,7 +246,6 @@ describe("createWalkerRunner run", () => {
       value: {
         projection: "none",
         slices: [],
-        nestedConfigurations: [],
         unprojectedFolders: [],
         misnamedRuleIds: [],
         hits: [
@@ -324,7 +323,6 @@ describe("createWalkerRunner run", () => {
         ],
         projection: "none",
         slices: [],
-        nestedConfigurations: [],
         unprojectedFolders: [],
         misnamedRuleIds: [],
       },
@@ -869,7 +867,6 @@ const escapingClause = (request: {
 const NOTHING_HIT = {
   projection: "none",
   slices: [],
-  nestedConfigurations: [],
   unprojectedFolders: [],
   misnamedRuleIds: [],
   hits: [],
@@ -1006,7 +1003,6 @@ describe("createWalkerRunner run, type directives a clause declares as its escap
       value: {
         projection: "none",
         slices: [],
-        nestedConfigurations: [],
         unprojectedFolders: [],
         misnamedRuleIds: [],
         hits: [],

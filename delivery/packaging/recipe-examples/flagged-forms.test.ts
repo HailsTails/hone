@@ -33,7 +33,6 @@ describe("createFlaggedFormsPort", () => {
     const blockRun = {
       projection: "none",
       slices: [],
-      nestedConfigurations: [],
       unprojectedFolders: [],
       misnamedRuleIds: [],
       hits: [

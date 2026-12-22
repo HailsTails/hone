@@ -190,7 +190,6 @@ const createRouteRunner = (request: {
 const NO_FINDINGS = {
   nativeExceptions: [],
   inapplicable: [],
-  nestedConfigurations: [],
   unprojectedFolders: [],
   misnamedRuleIds: [],
   projection: "current",

@@ -96,7 +96,6 @@ const createEslintRun = (paths: {
   coverage: { kind: "scoped", candidateFiles: [paths.source], inapplicable: [] },
   comparedOutputs: [],
   slices: [],
-  nestedConfigurations: [],
   unprojectedFolders: [],
   misnamedRuleIds: [],
   hits: [],

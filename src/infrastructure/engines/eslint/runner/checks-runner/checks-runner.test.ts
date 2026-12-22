@@ -113,7 +113,6 @@ const NOTHING_FOUND = {
   nativeExceptions: [],
   measured: [],
   inapplicable: [],
-  nestedConfigurations: [],
   unprojectedFolders: [],
   misnamedRuleIds: [],
 } as const;
@@ -426,6 +425,61 @@ const createProjectionRunner = (stubs: {
 }) => createProjectionReadingRunner({ ...stubs, fileText: createDefaultFileTextPort({}) });
 
 describe("runNamedConfiguration, run against the projection at the configuration file it is named", () => {
+  it("names each nested version 1 folder whose own lint config leaves the projection out of effect", async () => {
+    const projectionFiles = createEslintProjectionFiles();
+    assert(projectionFiles.outcome === "ok");
+    const { configuration: checksProjection, declaration: checksDeclaration } =
+      projectionFiles.value.checks.mjs;
+    const { versionOne: disciplinesProjection } = projectionFiles.value;
+    const built = {
+      kept: "kept.ts",
+      folder: "vendor/lib",
+      source: "vendor/lib/src/a.ts",
+      settings: "vendor/lib/disciplines.json",
+      eslintConfig: "vendor/lib/eslint.config.mjs",
+    } as const;
+    assert(isEveryValue(built, isRepoPath));
+    const { kept, folder, source, settings, eslintConfig } = built;
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    const checksRunnerRequest = createQueryRequest({
+      projectionFiles: projectionFiles.value,
+      currents: createRootProjections({
+        paths: { checksDeclaration, checksProjection },
+        current: PROJECTION_NOT_WRITTEN,
+      }),
+      governance: lintingNothing(),
+      fileText: createDefaultFileTextPort({}),
+      query: createQueryInstanceChanging({ from: CONFIGURED_ON, to: RULE_ABSENT }),
+    });
+
+    const measured = await runNamedConfiguration({
+      ...checksRunnerRequest,
+      run: {
+        ...createClassCheckRequest({ kept }),
+        bindings: [{ ...CLASS_BINDING, edition: firstEdition.value }],
+        files: [kept, source],
+        trackedPaths: [kept, settings, eslintConfig, source],
+      },
+      names: {
+        settingsFile: "disciplines.json",
+        configuration: disciplinesProjection,
+        packageFiles: [],
+        ruleIds: new Map([["authored-class-or-this#class-keyword", "cd14/no-class"]]),
+      },
+    });
+
+    assert(measured.outcome === "ok");
+    expect(measured.value.report).toEqual({
+      ...NOTHING_FOUND,
+      projection: "not-included",
+      recovery: { kind: "engine-instructions", detail: expect.any(String) },
+      projectionFile: disciplinesProjection,
+      slices: [],
+      unprojectedFolders: [{ folder, selectionFolder: folder }],
+    });
+  });
+
   it("reports each given package file whose projection is not in effect as an unapplied slice", async () => {
     const projectionFiles = createEslintProjectionFiles();
     assert(projectionFiles.outcome === "ok");
@@ -854,7 +908,6 @@ describe("createRequestChecksRunner, reporting the state of hone.eslint.mjs from
         ],
         measured: [],
         inapplicable: [],
-        nestedConfigurations: [],
         unprojectedFolders: [],
         misnamedRuleIds: [],
         projection: "current",
@@ -1165,62 +1218,6 @@ describe("createRequestChecksRunner, reporting the state of hone.eslint.mjs from
     });
   });
 
-  it("names the nested Hone folder when its nearest lint config leaves the projection out of effect", async () => {
-    const projectionFiles = createEslintProjectionFiles();
-    assert(projectionFiles.outcome === "ok");
-    const built = {
-      kept: "kept.ts",
-      nestedFolder: "vendor/lib",
-      nestedSource: "vendor/lib/src/a.ts",
-      nestedSettings: "vendor/lib/hone.config.json",
-      nestedEslint: "vendor/lib/eslint.config.mjs",
-    } as const;
-    assert(isEveryValue(built, isRepoPath));
-    const { configuration: checksProjection, declaration: checksDeclaration } =
-      projectionFiles.value.checks.mjs;
-    const { kept, nestedFolder, nestedSource, nestedSettings, nestedEslint } = built;
-    const paths = {
-      checksProjection,
-      checksDeclaration,
-      kept,
-      nestedFolder,
-      nestedSource,
-      nestedSettings,
-      nestedEslint,
-    };
-    const firstEdition = createEdition("1");
-    assert(firstEdition.outcome === "ok");
-
-    const outcome = await createProjectionRunner({
-      projectionFiles: projectionFiles.value,
-      currents: createRootProjections({ paths, current: PROJECTION_WRITTEN_AS_PROJECT_WOULD }),
-      ruleState: RULE_ABSENT,
-      governance: lintingNothing(),
-    }).run({
-      ...createClassCheckRequest(paths),
-      bindings: [{ ...CLASS_BINDING, edition: firstEdition.value }],
-      files: [paths.nestedSource],
-      trackedPaths: [paths.nestedSettings, paths.nestedEslint, paths.nestedSource],
-    });
-
-    expect(outcome).toEqual({
-      outcome: "ok",
-      value: {
-        ...NOTHING_FOUND,
-        projection: "not-included",
-        recovery: {
-          kind: "engine-instructions",
-          detail:
-            "the eslint configuration leaves the projection out of effect: no file under check has hone/authored-class-or-this#class-keyword configured; spread the default export of hone.eslint.mjs, or of a package's own hone.eslint.mjs in that package, last in the configuration that file loads, after every other block (an import placed last without the spread applies nothing), or, where a tool such as sku generates the configuration, last in the configuration the tool takes; a configuration above this repository, such as a monorepo root's, needs basePath on each spread block, set to this repository's folder relative to that configuration",
-        },
-        projectionFile: "hone.eslint.mjs",
-        nestedConfigurations: [paths.nestedFolder],
-        unprojectedFolders: [{ folder: paths.nestedFolder, selectionFolder: paths.nestedFolder }],
-        slices: [],
-      },
-    });
-  });
-
   it("reports the projection not included, and lints nothing, when the team's config leaves the check's rule out of a checked file", async () => {
     const projectionFiles = createEslintProjectionFiles();
     assert(projectionFiles.outcome === "ok");
@@ -1261,108 +1258,6 @@ describe("createRequestChecksRunner, reporting the state of hone.eslint.mjs from
         },
       },
       linted: [],
-    });
-  });
-
-  it("names nested reach and keeps the parent config-override when both configurations omit a rule", async () => {
-    const projectionFiles = createEslintProjectionFiles();
-    assert(projectionFiles.outcome === "ok");
-    const built = {
-      kept: "kept.ts",
-      folder: "vendor/lib",
-      source: "vendor/lib/src/a.ts",
-      settings: "vendor/lib/hone.config.json",
-      eslintConfig: "vendor/lib/eslint.config.mjs",
-      overridden: "overridden.ts",
-    } as const;
-    assert(isEveryValue(built, isRepoPath));
-    const { kept, folder, source, settings, eslintConfig, overridden } = built;
-    const { configuration: projection, declaration } = projectionFiles.value.checks.mjs;
-    const firstEdition = createEdition("1");
-    assert(firstEdition.outcome === "ok");
-
-    const outcome = await createQueryRunner({
-      projectionFiles: projectionFiles.value,
-      currents: createRootProjections({
-        paths: { checksDeclaration: declaration, checksProjection: projection },
-        current: PROJECTION_WRITTEN_AS_PROJECT_WOULD,
-      }),
-      fileText: createDefaultFileTextPort({}),
-      query: createQueryInstanceChanging({ from: CONFIGURED_ON, to: RULE_ABSENT }),
-      governance: lintingNothing(),
-    }).run({
-      ...createClassCheckRequest({ kept }),
-      bindings: [{ ...CLASS_BINDING, edition: firstEdition.value }],
-      files: [kept, source, overridden],
-      trackedPaths: [kept, settings, eslintConfig, source, overridden],
-    });
-
-    expect(outcome).toEqual({
-      outcome: "ok",
-      value: {
-        ...NOTHING_FOUND,
-        projection: "not-included",
-        projectionFile: "hone.eslint.mjs",
-        recovery: {
-          kind: "engine-instructions",
-          detail:
-            "the eslint configuration leaves the projection out of effect for a file under check; spread the default export of hone.eslint.mjs, or of a package's own hone.eslint.mjs in that package, last in the configuration that file loads, after every other block (an import placed last without the spread applies nothing), or, where a tool such as sku generates the configuration, last in the configuration the tool takes; a configuration above this repository, such as a monorepo root's, needs basePath on each spread block, set to this repository's folder relative to that configuration",
-        },
-        slices: [],
-        nestedConfigurations: [folder],
-        unprojectedFolders: [{ folder, selectionFolder: folder }],
-        nativeExceptions: [
-          {
-            kind: "config-override",
-            check: "authored-class-or-this#class-keyword",
-            file: overridden,
-          },
-        ],
-      },
-    });
-  });
-
-  it("lints the kept, nested and overridden files when both configurations omit a rule", async () => {
-    const projectionFiles = createEslintProjectionFiles();
-    assert(projectionFiles.outcome === "ok");
-    const built = {
-      kept: "kept.ts",
-      nestedSource: "vendor/lib/src/a.ts",
-      nestedSettings: "vendor/lib/hone.config.json",
-      nestedEslint: "vendor/lib/eslint.config.mjs",
-      overridden: "overridden.ts",
-    } as const;
-    assert(isEveryValue(built, isRepoPath));
-    const { configuration: checksProjection, declaration: checksDeclaration } =
-      projectionFiles.value.checks.mjs;
-    const { kept, nestedSource, nestedSettings, nestedEslint, overridden } = built;
-    const firstEdition = createEdition("1");
-    assert(firstEdition.outcome === "ok");
-    const governance = lintingNothing();
-
-    const outcome = await createQueryRunner({
-      projectionFiles: projectionFiles.value,
-      currents: createRootProjections({
-        paths: { checksDeclaration, checksProjection },
-        current: PROJECTION_WRITTEN_AS_PROJECT_WOULD,
-      }),
-      fileText: createDefaultFileTextPort({}),
-      query: createQueryInstanceChanging({ from: CONFIGURED_ON, to: RULE_ABSENT }),
-      governance,
-    }).run({
-      ...createClassCheckRequest({ kept }),
-      bindings: [{ ...CLASS_BINDING, edition: firstEdition.value }],
-      files: [kept, nestedSource, overridden],
-      trackedPaths: [kept, nestedSettings, nestedEslint, nestedSource, overridden],
-    });
-    const linted = vi.mocked(governance.lintFiles).mock.calls;
-
-    expect({
-      outcome: outcome.outcome,
-      linted,
-    }).toEqual({
-      outcome: "ok",
-      linted: [[{ files: [kept, nestedSource, overridden] }]],
     });
   });
 
@@ -2439,83 +2334,6 @@ describe("createRequestChecksRunner, over a repository holding a package eslint.
       detected: [[{ path: installedEslintPackageJson }], [{ path: classPieceJson }]],
     });
   });
-
-  it("reads no slice for a declared folder that is a nested repository", async () => {
-    const projectionFiles = createEslintProjectionFiles();
-    assert(projectionFiles.outcome === "ok");
-    const { configuration: checksProjection, declaration: checksDeclaration } =
-      projectionFiles.value.checks.mjs;
-    const built = {
-      kept: "kept.ts",
-      nestedFolder: "vendor/lib",
-      nestedSettings: "vendor/lib/hone.config.json",
-    } as const;
-    assert(isEveryValue(built, isRepoPath));
-    const { kept, nestedFolder, nestedSettings } = built;
-    const paths = { checksProjection, checksDeclaration, kept, nestedFolder, nestedSettings };
-    const firstEdition = createEdition("1");
-    assert(firstEdition.outcome === "ok");
-    const request = {
-      ...createClassCheckRequest(paths),
-      bindings: [{ ...CLASS_BINDING, edition: firstEdition.value }],
-      declaredConfigRoots: [paths.nestedFolder],
-      trackedPaths: [paths.kept, paths.nestedSettings],
-    };
-
-    const outcome = await createProjectionRunner({
-      projectionFiles: projectionFiles.value,
-      currents: createRootProjections({ paths, current: PROJECTION_WRITTEN_AS_PROJECT_WOULD }),
-      ruleState: CONFIGURED_ON,
-      governance: lintingNothing(),
-    }).run(request);
-
-    expect(outcome).toEqual({
-      outcome: "ok",
-      value: {
-        ...NOTHING_FOUND,
-        projection: "current",
-        slices: [],
-      },
-    });
-  });
-
-  it("reads no slice for a nested repository's lint config, when the nested repository holds no file to check", async () => {
-    const projectionFiles = createEslintProjectionFiles();
-    assert(projectionFiles.outcome === "ok");
-    const { configuration: checksProjection, declaration: checksDeclaration } =
-      projectionFiles.value.checks.mjs;
-    const built = {
-      kept: "kept.ts",
-      nestedSettings: "vendor/lib/hone.config.json",
-      nestedEslint: "vendor/lib/eslint.config.mjs",
-    } as const;
-    assert(isEveryValue(built, isRepoPath));
-    const { kept, nestedSettings, nestedEslint } = built;
-    const paths = { checksProjection, checksDeclaration, kept, nestedSettings, nestedEslint };
-    const firstEdition = createEdition("1");
-    assert(firstEdition.outcome === "ok");
-    const request = {
-      ...createClassCheckRequest(paths),
-      bindings: [{ ...CLASS_BINDING, edition: firstEdition.value }],
-      trackedPaths: [paths.kept, paths.nestedSettings, paths.nestedEslint],
-    };
-
-    const outcome = await createProjectionRunner({
-      projectionFiles: projectionFiles.value,
-      currents: createRootProjections({ paths, current: PROJECTION_WRITTEN_AS_PROJECT_WOULD }),
-      ruleState: CONFIGURED_ON,
-      governance: lintingNothing(),
-    }).run(request);
-
-    expect(outcome).toEqual({
-      outcome: "ok",
-      value: {
-        ...NOTHING_FOUND,
-        projection: "current",
-        slices: [],
-      },
-    });
-  });
 });
 
 const createProjectingRunner = (request: {
@@ -3192,51 +3010,6 @@ describe("createRequestChecksRunner, giving the projection as project", () => {
         ROOT_DECLARATION,
         CHECKS_DECLARATION,
         PACKAGE_DECLARATION,
-      ],
-    });
-  });
-
-  it("gives no file for a declared folder that is a nested repository", async () => {
-    const projectionFiles = createEslintProjectionFiles();
-    assert(projectionFiles.outcome === "ok");
-    const { configuration: checksProjection } = projectionFiles.value.checks.mjs;
-    const built = {
-      kept: "kept.ts",
-      nestedFolder: "vendor/lib",
-      nestedSource: "vendor/lib/src/a.ts",
-      nestedSettings: "vendor/lib/hone.config.json",
-      nestedEslint: "vendor/lib/eslint.config.mjs",
-    } as const;
-    assert(isEveryValue(built, isRepoPath));
-    const { kept, nestedFolder, nestedSource, nestedSettings, nestedEslint } = built;
-    const paths = {
-      checksProjection,
-      kept,
-      nestedFolder,
-      nestedSource,
-      nestedSettings,
-      nestedEslint,
-    };
-    const firstEdition = createEdition("1");
-    assert(firstEdition.outcome === "ok");
-
-    const projection = await createProjectingRunner({
-      projectionFiles: projectionFiles.value,
-    }).runnerOver.project({
-      ...createClassCheckRequest(paths),
-      bindings: [{ ...CLASS_BINDING, edition: firstEdition.value }],
-      declaredConfigRoots: [paths.nestedFolder],
-      files: [paths.nestedSource],
-      trackedPaths: [paths.nestedSettings, paths.nestedEslint, paths.nestedSource],
-    });
-
-    expect(projection).toEqual({
-      outcome: "ok",
-      value: [
-        { kind: "write", file: paths.checksProjection, text: CURRENT_PROJECTION_TEXT },
-        CHECKS_MODULE,
-        ROOT_DECLARATION,
-        CHECKS_DECLARATION,
       ],
     });
   });

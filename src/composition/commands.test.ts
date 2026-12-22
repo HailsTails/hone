@@ -582,7 +582,6 @@ const runOf = (request: {
   comparedOutputs: [],
   slices: [],
   measured: request.hits,
-  nestedConfigurations: [],
   unprojectedFolders: [],
   misnamedRuleIds: [],
 });

@@ -590,7 +590,6 @@ const inlineRun = (request: {
   mechanism: AUDIT,
   nativeExceptions: request.nativeExceptions,
   coverableKinds: ["inline-disable", "command-line-option"],
-  nestedConfigurations: [],
   unprojectedFolders: [],
 });
 
@@ -2323,7 +2322,6 @@ describe("answerFindings, natives held", () => {
             },
           ],
           coverableKinds: ["config-override"],
-          nestedConfigurations: [],
           unprojectedFolders: [],
         },
       ],
@@ -2405,7 +2403,6 @@ describe("answerFindings, natives held", () => {
           mechanism: AUDIT,
           nativeExceptions: [disableInA],
           coverableKinds: [],
-          nestedConfigurations: [],
           unprojectedFolders: [],
         },
       ],
@@ -2580,7 +2577,6 @@ describe("answerFindings, natives held", () => {
           mechanism: ESLINT,
           nativeExceptions: [disableInA],
           coverableKinds: ["inline-disable"],
-          nestedConfigurations: [],
           unprojectedFolders: [],
         },
       ],
@@ -2619,7 +2615,6 @@ describe("answerFindings, natives held", () => {
           mechanism: ESLINT,
           nativeExceptions: [disableInB],
           coverableKinds: [],
-          nestedConfigurations: [],
           unprojectedFolders: [],
         },
         inlineRun({
@@ -3824,7 +3819,6 @@ describe("answerFindings, debt counts", () => {
             },
           ],
           coverableKinds: ["suppression-entry"],
-          nestedConfigurations: [],
           unprojectedFolders: [],
         },
       ],

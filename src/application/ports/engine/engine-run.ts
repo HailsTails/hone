@@ -79,7 +79,6 @@ export type NamedEngineRun = NamedEngineProjection & {
   readonly coverableKinds: readonly BoundCheckException["kind"][];
   readonly misnamedRuleIds: readonly MisnamedRuleId[];
   readonly slices: readonly ChecksProjectionProblem[];
-  readonly nestedConfigurations: readonly RepoPath[];
   readonly unprojectedFolders: readonly UnprojectedFolderReport[];
   readonly hits: readonly BoundCheckHit[];
   readonly nativeExceptions: readonly BoundCheckException[];

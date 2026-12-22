@@ -62,7 +62,6 @@ const CHECKS_REPORT: NamedChecksRunReport = {
   inapplicable: [],
   projection: "current",
   slices: [],
-  nestedConfigurations: [],
   unprojectedFolders: [],
   misnamedRuleIds: [],
 };

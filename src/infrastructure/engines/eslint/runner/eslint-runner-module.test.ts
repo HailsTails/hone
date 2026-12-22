@@ -133,7 +133,6 @@ describe("createEslintRunnerModule", () => {
           measured: [],
           misnamedRuleIds: [],
           nativeExceptions: [],
-          nestedConfigurations: [],
           projection: "current",
           slices: [],
           unprojectedFolders: [],

@@ -89,7 +89,6 @@ const listEngineNotRuns = (request: {
   readonly tracked: readonly RepoPath[];
 }): readonly EngineNotRun[] => {
   const engine = { name: request.run.mechanism };
-  const { nestedConfigurations } = request.run;
   switch (request.run.projection) {
     case "missing":
       return [
@@ -102,7 +101,6 @@ const listEngineNotRuns = (request: {
           engine,
           projection: "not-included",
           file: request.run.projectionFile,
-          nestedConfigurations,
           recovery: request.run.recovery,
         },
       ];

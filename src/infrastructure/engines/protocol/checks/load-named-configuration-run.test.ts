@@ -51,7 +51,6 @@ const CURRENT_REPORT = {
   projection: "current",
   projectionFile: "disciplines.eslint.mjs",
   slices: [],
-  nestedConfigurations: [],
   unprojectedFolders: [],
   misnamedRuleIds: [],
 };
@@ -141,7 +140,6 @@ describe("createNamedConfigurationRunLoader", () => {
           projection: "current-with-file",
           projectionFile: "disciplines.eslint.mjs",
           slices: [],
-          nestedConfigurations: [],
           unprojectedFolders: [],
           misnamedRuleIds: [],
           mechanism: "eslint",

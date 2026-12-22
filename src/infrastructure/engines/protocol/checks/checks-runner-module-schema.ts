@@ -119,7 +119,6 @@ const checksReportSchema = z.strictObject({
       ]),
     )
     .readonly(),
-  nestedConfigurations: z.array(repoPathSchema).readonly(),
   unprojectedFolders: z.array(unprojectedFolderSchema).readonly(),
   misnamedRuleIds: z.array(misnamedRuleIdSchema).readonly(),
   measured: z.array(checkMeasurementSchema).readonly(),

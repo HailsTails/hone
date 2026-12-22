@@ -12,6 +12,8 @@ export const SETTINGS_FILE_NAME = "hone.config.json";
 
 export const VERSION_ONE_SETTINGS_FILE_NAME = "disciplines.json";
 
+export type SettingsFileName = typeof SETTINGS_FILE_NAME | typeof VERSION_ONE_SETTINGS_FILE_NAME;
+
 export const VERSION_ONE_PROJECTION_FILE_NAME = "disciplines.eslint.mjs";
 
 export const PROJECTION_FILE_NAME = "hone.eslint.mjs";

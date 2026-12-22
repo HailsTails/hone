@@ -460,7 +460,6 @@ const RUN: NamedEngineRun = {
   comparedOutputs: [],
   slices: [],
   measured: [],
-  nestedConfigurations: [],
   unprojectedFolders: [],
   misnamedRuleIds: [],
 };

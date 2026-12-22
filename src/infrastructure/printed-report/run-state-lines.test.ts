@@ -34,8 +34,6 @@ const PROJECTION_FILE = "hone.eslint.mjs";
 
 const SLICE_FILE = "packages/web/hone.eslint.mjs";
 
-const LEGACY_FOLDER = "packages/legacy";
-
 const NOT_INCLUDED_DETAIL =
   "the eslint configuration leaves the projection out of effect for a file under check; spread the default export of hone.eslint.mjs, or of a package's own hone.eslint.mjs in that package, last in the configuration that file loads, after every other block (an import placed last without the spread applies nothing), or, where a tool such as sku generates the configuration, last in the configuration the tool takes; a configuration above this repository, such as a monorepo root's, needs basePath on each spread block, set to this repository's folder relative to that configuration";
 
@@ -47,10 +45,7 @@ const NOT_INCLUDED = {
   engine: ESLINT_ENGINE,
   projection: "not-included",
   recovery: { kind: "engine-instructions", detail: NOT_INCLUDED_DETAIL },
-} satisfies Omit<
-  Extract<EngineNotRun, { readonly projection: "not-included" }>,
-  "file" | "nestedConfigurations"
->;
+} satisfies Omit<Extract<EngineNotRun, { readonly projection: "not-included" }>, "file">;
 
 const ESLINT_SLICE_PROBLEM = {
   scope: "slice",
@@ -118,30 +113,11 @@ describe("unmeasuredLine", () => {
 
     const printed = unmeasuredLine({
       projectCommand: PROJECT_COMMAND,
-      unmeasured: { ...NOT_INCLUDED, file: projectionFile.value, nestedConfigurations: [] },
+      unmeasured: { ...NOT_INCLUDED, file: projectionFile.value },
       problems: [],
     });
 
     expect(printed).toBe(NOT_INCLUDED_TEXT);
-  });
-
-  it("names the nested configurations under which an engine's projection is not in effect", () => {
-    const paths = everyOk({
-      entries: [PROJECTION_FILE, LEGACY_FOLDER] as const,
-      resolve: createRepoPath,
-    });
-    assert(paths.outcome === "ok");
-    const [projectionFile, legacyFolder] = paths.value;
-
-    const printed = unmeasuredLine({
-      projectCommand: PROJECT_COMMAND,
-      unmeasured: { ...NOT_INCLUDED, file: projectionFile, nestedConfigurations: [legacyFolder] },
-      problems: [],
-    });
-
-    expect(printed).toBe(
-      "engine-not-run eslint not-included: the eslint configuration leaves the projection out of effect for a file under check; spread the default export of hone.eslint.mjs, or of a package's own hone.eslint.mjs in that package, last in the configuration that file loads, after every other block (an import placed last without the spread applies nothing), or, where a tool such as sku generates the configuration, last in the configuration the tool takes; a configuration above this repository, such as a monorepo root's, needs basePath on each spread block, set to this repository's folder relative to that configuration; packages/legacy hold their own hone.config.json, and nested Hone configurations are not supported yet (https://github.com/HailsTails/hone/issues/72): to govern such a folder from this repository, remove its hone.config.json and keep its records here, then run node /work/shop/node_modules/@hailstails/hone/src/hone.js project --repo /work/shop, which writes its slice",
-    );
   });
 
   it("prints an engine's stated reason its projection is not in effect", () => {
@@ -153,7 +129,6 @@ describe("unmeasuredLine", () => {
       unmeasured: {
         ...NOT_INCLUDED,
         file: projectionFile.value,
-        nestedConfigurations: [],
         recovery: {
           kind: "engine-instructions",
           detail: "the engine requires its projected rules last",
@@ -184,20 +159,20 @@ describe("unmeasuredLine", () => {
 
   it("points at the engine's slice problems when projection-problems names any", () => {
     const paths = everyOk({
-      entries: [PROJECTION_FILE, LEGACY_FOLDER, SLICE_FILE] as const,
+      entries: [PROJECTION_FILE, SLICE_FILE] as const,
       resolve: createRepoPath,
     });
     assert(paths.outcome === "ok");
-    const [projectionFile, legacyFolder, sliceFile] = paths.value;
+    const [projectionFile, sliceFile] = paths.value;
 
     const line = unmeasuredLine({
       projectCommand: PROJECT_COMMAND,
-      unmeasured: { ...NOT_INCLUDED, file: projectionFile, nestedConfigurations: [legacyFolder] },
+      unmeasured: { ...NOT_INCLUDED, file: projectionFile },
       problems: [{ ...ESLINT_SLICE_PROBLEM, file: sliceFile }],
     });
 
     expect(line).toBe(
-      "engine-not-run eslint not-included: the eslint configuration leaves the projection out of effect for a file under check; spread the default export of hone.eslint.mjs, or of a package's own hone.eslint.mjs in that package, last in the configuration that file loads, after every other block (an import placed last without the spread applies nothing), or, where a tool such as sku generates the configuration, last in the configuration the tool takes; a configuration above this repository, such as a monorepo root's, needs basePath on each spread block, set to this repository's folder relative to that configuration; the eslint lines under projection-problems name the package slices involved; packages/legacy hold their own hone.config.json, and nested Hone configurations are not supported yet (https://github.com/HailsTails/hone/issues/72): to govern such a folder from this repository, remove its hone.config.json and keep its records here, then run node /work/shop/node_modules/@hailstails/hone/src/hone.js project --repo /work/shop, which writes its slice",
+      "engine-not-run eslint not-included: the eslint configuration leaves the projection out of effect for a file under check; spread the default export of hone.eslint.mjs, or of a package's own hone.eslint.mjs in that package, last in the configuration that file loads, after every other block (an import placed last without the spread applies nothing), or, where a tool such as sku generates the configuration, last in the configuration the tool takes; a configuration above this repository, such as a monorepo root's, needs basePath on each spread block, set to this repository's folder relative to that configuration; the eslint lines under projection-problems name the package slices involved",
     );
   });
 
@@ -211,7 +186,7 @@ describe("unmeasuredLine", () => {
 
     const line = unmeasuredLine({
       projectCommand: PROJECT_COMMAND,
-      unmeasured: { ...NOT_INCLUDED, file: projectionFile, nestedConfigurations: [] },
+      unmeasured: { ...NOT_INCLUDED, file: projectionFile },
       problems: [{ scope: "slice", engine: { name: "walker" }, state: "missing", file: sliceFile }],
     });
 
@@ -370,23 +345,6 @@ describe("projectionMissingLine", () => {
 });
 
 describe("createAssessmentLine", () => {
-  it("names nested folders where the parent projection does not apply", () => {
-    const legacyFolder = createRepoPath(LEGACY_FOLDER);
-    assert(legacyFolder.outcome === "ok");
-
-    const line = createAssessmentLine({
-      partial: {
-        concern: "nested-projection",
-        engine: ESLINT_ENGINE,
-        folders: [legacyFolder.value],
-      },
-    });
-
-    expect(line).toBe(
-      "eslint not-included: the parent projection is out of effect under packages/legacy, where this run found local hone.config.json files",
-    );
-  });
-
   it("names the base's missing settings file as the reason debt is left to a later change", () => {
     const line = createAssessmentLine({
       partial: { concern: "forfeiture", assessedBy: "later-change", debts: 73 },

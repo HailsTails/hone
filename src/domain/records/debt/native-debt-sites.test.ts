@@ -286,7 +286,6 @@ const FILE = "src/a.ts";
 const OTHER_FILE = "src/b.ts";
 
 const ESLINT_RUN: NamedGovernedRun = {
-  nestedConfigurations: [],
   unprojectedFolders: [],
   mechanism: ESLINT,
   nativeExceptions: [],

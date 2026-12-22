@@ -113,7 +113,6 @@ const PLAIN = "export const plain = 1;\n";
 
 const NO_FINDINGS = {
   inapplicable: [],
-  nestedConfigurations: [],
   unprojectedFolders: [],
   misnamedRuleIds: [],
   projection: "current",

@@ -35,7 +35,6 @@ const ESLINT_RUN: NamedEngineRun = {
   comparedOutputs: [],
   slices: [],
   measured: [],
-  nestedConfigurations: [],
   unprojectedFolders: [],
   misnamedRuleIds: [],
 };
@@ -108,55 +107,20 @@ describe("engineUnmeasuredOf", () => {
         engine: ESLINT_ENGINE,
         projection: "not-included",
         file: projectionFile,
-        nestedConfigurations: [],
-        recovery: { kind: "engine-instructions", detail: "the projected rules must come last" },
-      },
-    ]);
-  });
-
-  it("names a nested folder beyond all measured coverage when projection is not-included", () => {
-    const paths = everyOk({
-      entries: [TRACKED, PROJECTION_FILE, "pkg"] as const,
-      resolve: createRepoPath,
-    });
-    assert(paths.outcome === "ok");
-    const [source, projectionFile, folder] = paths.value;
-
-    const engineUnmeasured = engineUnmeasuredOf({
-      runs: [
-        {
-          ...ESLINT_RUN,
-          projection: "not-included",
-          recovery: { kind: "engine-instructions", detail: "the projected rules must come last" },
-          projectionFile,
-          nestedConfigurations: [folder],
-        },
-      ],
-      tracked: [source],
-      selected: [],
-    });
-
-    expect(engineUnmeasured).toEqual([
-      {
-        kind: "engine-not-run",
-        engine: ESLINT_ENGINE,
-        projection: "not-included",
-        file: projectionFile,
-        nestedConfigurations: [folder],
         recovery: { kind: "engine-instructions", detail: "the projected rules must come last" },
       },
     ]);
   });
 
   it.each([{ projection: "current-with-file" }, { projection: "out-of-date" }] as const)(
-    "reports measured-nothing for a run that measured no file under nested configurations when projection is $projection",
+    "reports measured-nothing for a run that measured no file when projection is $projection",
     (row) => {
       const paths = everyOk({
-        entries: [TRACKED, PROJECTION_FILE, "pkg"] as const,
+        entries: [TRACKED, PROJECTION_FILE] as const,
         resolve: createRepoPath,
       });
       assert(paths.outcome === "ok");
-      const [source, projectionFile, folder] = paths.value;
+      const [source, projectionFile] = paths.value;
 
       const engineUnmeasured = engineUnmeasuredOf({
         runs: [
@@ -165,7 +129,6 @@ describe("engineUnmeasuredOf", () => {
             ...row,
             coverage: { kind: "scoped", candidateFiles: [source], inapplicable: [] },
             projectionFile,
-            nestedConfigurations: [folder],
           },
         ],
         tracked: [source],
@@ -634,7 +597,6 @@ describe("refreshableProjectionOf", () => {
           engine: ESLINT_ENGINE,
           projection: "not-included",
           file: projectionFile.value,
-          nestedConfigurations: [],
           recovery: { kind: "engine-instructions", detail: "the projected rules must come last" },
         },
       ],

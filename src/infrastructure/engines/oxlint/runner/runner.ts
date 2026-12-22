@@ -87,7 +87,6 @@ const createReport = (request: {
       }
       return [{ file, state: observation.state }];
     }),
-    nestedConfigurations: [],
     unprojectedFolders: [],
     misnamedRuleIds: [],
     hits: request.observations.flatMap(({ hits }) => hits),

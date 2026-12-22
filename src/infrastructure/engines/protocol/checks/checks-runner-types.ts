@@ -16,6 +16,7 @@ import type {
 import type { ProjectionEntry } from "../../../../domain/runner/checks-run-report.ts";
 import type { RunnerFailures } from "../../../../domain/runner/runner-failure.ts";
 import type { CaseVerdict } from "../../../../domain/runner/runner-result-types.ts";
+import type { SettingsFileName } from "../../../../domain/settings/settings-file.ts";
 
 export type ChecksRunProjection =
   | { readonly projection: "current"; readonly projectionFile?: RepoPath }
@@ -39,7 +40,7 @@ export type NamedChecksRunReport = ChecksRunProjection & {
   >;
 
 export type ProjectedRunNames = {
-  readonly settingsFile: string;
+  readonly settingsFile: SettingsFileName;
   readonly configuration: RepoPath;
   readonly ruleIds: ReadonlyMap<CheckAddressText, string>;
   readonly packageFiles: readonly RepoPath[];

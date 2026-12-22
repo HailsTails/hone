@@ -284,7 +284,6 @@ describe("CD-3 edition 2 over a real extends chain on disk, through the shipped 
           inapplicable: [],
           projection: "none",
           slices: [],
-          nestedConfigurations: [],
           unprojectedFolders: [],
           misnamedRuleIds: [],
         },

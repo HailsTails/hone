@@ -32,7 +32,6 @@ const REPORT = {
   inapplicable: [],
   projection: "current",
   slices: [{ file: "packages/web/hone.eslint.mjs", state: "out-of-date" }],
-  nestedConfigurations: [],
   unprojectedFolders: [],
   misnamedRuleIds: [
     {
@@ -280,20 +279,12 @@ describe("namedChecksRunResultSchema", () => {
     expect(parsed).toEqual({ success: true, data: failed });
   });
 
-  it("requires both fields that describe where projection applies", () => {
-    const { nestedConfigurations: _nested, ...withoutNested } = REPORT;
+  it("requires the folders the projection does not reach", () => {
     const { unprojectedFolders: _folders, ...withoutFolders } = REPORT;
 
-    const parsedWithoutNested = namedChecksRunResultSchema.safeParse({
-      outcome: "ok",
-      value: withoutNested,
-    });
-    const parsedWithoutFolders = namedChecksRunResultSchema.safeParse({
-      outcome: "ok",
-      value: withoutFolders,
-    });
+    const parsed = namedChecksRunResultSchema.safeParse({ outcome: "ok", value: withoutFolders });
 
-    expect([parsedWithoutNested.success, parsedWithoutFolders.success]).toEqual([false, false]);
+    expect(parsed.success).toBe(false);
   });
 
   it("rejects the retired configuration roots failure", () => {
@@ -358,7 +349,7 @@ describe("namedChecksRunResultSchema", () => {
     expect(parsed.success).toBe(false);
   });
 
-  it("preserves nested folder reach as report metadata and validates repository paths", () => {
+  it("keeps the folders the projection does not reach as report metadata", () => {
     const report = {
       ...REPORT,
       projection: "not-included",
@@ -375,21 +366,12 @@ describe("namedChecksRunResultSchema", () => {
           },
         },
       ],
-      nestedConfigurations: ["pkg"],
       unprojectedFolders: [{ folder: "pkg/src", selectionFolder: "pkg" }],
     };
 
     const parsed = namedChecksRunResultSchema.safeParse({ outcome: "ok", value: report });
 
     expect(parsed).toEqual({ success: true, data: { outcome: "ok", value: report } });
-  });
-
-  it("validates the repository paths of nested configurations", () => {
-    const report = { ...REPORT, nestedConfigurations: ["/pkg"] };
-
-    const parsed = namedChecksRunResultSchema.safeParse({ outcome: "ok", value: report });
-
-    expect(parsed.success).toBe(false);
   });
 
   it("decodes an obsolete output as its own file", () => {

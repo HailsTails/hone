@@ -46,19 +46,12 @@ const CLAUSE = {
   settings: SETTINGS,
 } satisfies Omit<CheckBinding, "edition">;
 
-const SOURCE = `// ${NOCHECK}\nexport const total = (lines: readonly number[]): number => {\n  // ${EXPECTATION} until lines is typed (#42)\n  return lines.sum();\n};\n// ${IGNORE}\nexport const first: string = 1;\n`;
-
-const fileText: FileTextPort = {
-  read: vi.fn<FileTextPort["read"]>().mockReturnValue({ outcome: "ok", value: SOURCE }),
-  exists: vi.fn<FileTextPort["exists"]>().mockReturnValue("present"),
-  write: vi.fn<FileTextPort["write"]>(),
-};
-
 const modules: ModuleLoaderPort = {
   load: vi.fn<ModuleLoaderPort["load"]>().mockResolvedValue({ outcome: "ok", value: { check } }),
 };
 
 const runCastFreeRepository = (request: {
+  readonly source: string;
   readonly parse: TypeScriptParsePort;
   readonly binding: CheckBinding;
   readonly testFile: RepoPath;
@@ -67,7 +60,11 @@ const runCastFreeRepository = (request: {
   readonly installRoot: AbsolutePath;
 }) =>
   createWalkerRunner({
-    fileText,
+    fileText: {
+      read: vi.fn<FileTextPort["read"]>().mockReturnValue({ outcome: "ok", value: request.source }),
+      exists: vi.fn<FileTextPort["exists"]>().mockReturnValue("present"),
+      write: vi.fn<FileTextPort["write"]>(),
+    },
     modules,
     path: createPathPort({ flavour: "posix", workingDirectory: () => "/" }),
     parse: request.parse,
@@ -109,11 +106,80 @@ describe("CD-2 audit piece.json", () => {
     });
   });
 
-  it("reports each directive in a cast-free test file as an inline disable of cast-expressions, tracked reference or not, and none in a generated folder", async () => {
-    const roots = everyOk({
-      entries: ["/repo", "/install"] as const,
-      resolve: createAbsoluteRoot,
-    });
+  it.each([
+    {
+      directive: "a nocheck, reaching to the end of the file",
+      source: `// ${NOCHECK}\nexport const first: string = 1;\n`,
+      nativeExceptions: [
+        createInlineDisable({ line: 1, text: `// ${NOCHECK}`, extent: "to-end-of-file" }),
+      ],
+    },
+    {
+      directive: "an expect-error with a tracked reference, reaching its lines",
+      source: `export const total = (lines: readonly number[]): number => {\n  // ${EXPECTATION} until lines is typed (#42)\n  return lines.sum();\n};\n`,
+      nativeExceptions: [
+        createInlineDisable({
+          line: 2,
+          text: `// ${EXPECTATION} until lines is typed (#42)`,
+          extent: "lines",
+        }),
+      ],
+    },
+    {
+      directive: "an ignore, reaching its lines",
+      source: `// ${IGNORE}\nexport const first: string = 1;\n`,
+      nativeExceptions: [createInlineDisable({ line: 1, text: `// ${IGNORE}`, extent: "lines" })],
+    },
+  ])(
+    "reports $directive in a cast-free test file as an inline disable of cast-expressions, and none in a generated folder",
+    async ({ source, nativeExceptions }) => {
+      const roots = everyOk({
+        entries: ["/repo", "/install"] as const,
+        resolve: createAbsoluteRoot,
+      });
+      assert(roots.outcome === "ok");
+      const [repoRoot, installRoot] = roots.value;
+      const paths = everyOk({
+        entries: [TEST_FILE, GENERATED_FILE] as const,
+        resolve: (text) => createRepoPath(text),
+      });
+      assert(paths.outcome === "ok");
+      const [testFile, generatedFile] = paths.value;
+      const firstEdition = createEdition("1");
+      assert(firstEdition.outcome === "ok");
+      assert(
+        loadedParsePort.outcome === "ok",
+        "the typescript line loads from the development install",
+      );
+
+      const report = await runCastFreeRepository({
+        source: source,
+        parse: loadedParsePort.value,
+        binding: { ...CLAUSE, edition: firstEdition.value },
+        testFile,
+        generatedFile,
+        repoRoot,
+        installRoot,
+      });
+
+      expect(report).toEqual({
+        outcome: "ok",
+        value: {
+          projection: "none",
+          slices: [],
+          unprojectedFolders: [],
+          misnamedRuleIds: [],
+          hits: [],
+          nativeExceptions: nativeExceptions,
+          measured: [{ check: ADDRESS, file: TEST_FILE }],
+          inapplicable: [{ check: ADDRESS, file: GENERATED_FILE }],
+        },
+      });
+    },
+  );
+
+  it("reports all three directives in one file, each at its own line, in the order they appear", async () => {
+    const roots = everyOk({ entries: ["/repo", "/install"] as const, resolve: createAbsoluteRoot });
     assert(roots.outcome === "ok");
     const [repoRoot, installRoot] = roots.value;
     const paths = everyOk({
@@ -122,7 +188,6 @@ describe("CD-2 audit piece.json", () => {
     });
     assert(paths.outcome === "ok");
     const [testFile, generatedFile] = paths.value;
-
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     assert(
@@ -131,6 +196,7 @@ describe("CD-2 audit piece.json", () => {
     );
 
     const report = await runCastFreeRepository({
+      source: `// ${NOCHECK}\nexport const total = (lines: readonly number[]): number => {\n  // ${EXPECTATION} until lines is typed (#42)\n  return lines.sum();\n};\n// ${IGNORE}\nexport const first: string = 1;\n`,
       parse: loadedParsePort.value,
       binding: { ...CLAUSE, edition: firstEdition.value },
       testFile,
@@ -139,13 +205,11 @@ describe("CD-2 audit piece.json", () => {
       installRoot,
     });
 
-    expect(loadedParsePort.value.syntaxApi.version).toMatch(/^6\./);
     expect(report).toEqual({
       outcome: "ok",
       value: {
         projection: "none",
         slices: [],
-        nestedConfigurations: [],
         unprojectedFolders: [],
         misnamedRuleIds: [],
         hits: [],
@@ -162,5 +226,6 @@ describe("CD-2 audit piece.json", () => {
         inapplicable: [{ check: ADDRESS, file: GENERATED_FILE }],
       },
     });
+    expect(loadedParsePort.value.syntaxApi.version).toMatch(/^6\./);
   });
 });

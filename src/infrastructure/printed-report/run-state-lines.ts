@@ -8,11 +8,9 @@ import type {
   RunProjectionProblem,
   RunUnmeasured,
 } from "../../domain/report/run-report.ts";
-import type { RepoPath } from "../../domain/repository/repo-path-types.ts";
 import { SETTINGS_FILE_NAME } from "../../domain/settings/settings-file.ts";
 import type { SettingsNote, UnreadConventionKey } from "../../domain/settings/settings-note.ts";
 import { TARGET_OPTION } from "../command-line/arguments/command-line.ts";
-import { NESTED_CONFIGURATION_ISSUE } from "../command-line/nested-configuration-issue.ts";
 import { counted, quoted } from "./printed-text.ts";
 
 export type ProjectCommand = { readonly projectCommand: string };
@@ -70,11 +68,6 @@ const sliceNote = (request: EngineRequest & { readonly engine: Engine }): string
     ? `; the ${request.engine.name} lines under projection-problems name the package slices involved`
     : "";
 
-const nestedNote = (request: ProjectCommand & { readonly folders: readonly RepoPath[] }): string =>
-  request.folders.length === 0
-    ? ""
-    : `; ${request.folders.join(", ")} hold their own ${SETTINGS_FILE_NAME}, and nested Hone configurations are not supported yet (${NESTED_CONFIGURATION_ISSUE}): to govern such a folder from this repository, remove its ${SETTINGS_FILE_NAME} and keep its records here, then run ${request.projectCommand}, which writes its slice`;
-
 const measuredNothingNextStep = (request: EngineRequest & { readonly engine: Engine }): string =>
   request.problems.some((problem) => problem.engine.name === request.engine.name)
     ? `the ${request.engine.name} lines under projection-problems name what to fix`
@@ -98,7 +91,7 @@ const mapEngineNotRunToLine = (
     case "measured-nothing":
       return `${unmeasured.kind} ${engine.name} measured-nothing: the ${engine.name} engine measured no file in this run, so the records its checks answer were not judged, neither kept as answering nor removed as stale; ${measuredNothingNextStep({ ...request, engine })}`;
     case "not-included":
-      return `${unmeasured.kind} ${engine.name} not-included: ${unmeasured.recovery.detail}${sliceNote({ ...request, engine })}${nestedNote({ ...request, folders: unmeasured.nestedConfigurations })}`;
+      return `${unmeasured.kind} ${engine.name} not-included: ${unmeasured.recovery.detail}${sliceNote({ ...request, engine })}`;
   }
 };
 
@@ -168,8 +161,6 @@ export const createAssessmentLine = (request: { readonly partial: RunAssessment 
       return createForfeitureAssessmentLine({ partial });
     case "carried-standing":
       return `carried standing ${partial.assessedBy}: ${counted({ count: partial.carried, noun: "carried record" })} not checked against the base in this run`;
-    case "nested-projection":
-      return `${partial.engine.name} not-included: the parent projection is out of effect under ${partial.folders.join(", ")}, where this run found local ${SETTINGS_FILE_NAME} files`;
   }
 };
 
