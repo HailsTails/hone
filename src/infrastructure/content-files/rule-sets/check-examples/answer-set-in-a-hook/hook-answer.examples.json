@@ -79,6 +79,18 @@
       "fileName": "src/order.test.ts",
       "source": "beforeEach(() => stub['mockReturnValue']('order'));",
       "expectedLines": []
+    },
+    {
+      "name": "another vi call in a hook",
+      "fileName": "src/order.test.ts",
+      "source": "beforeEach(() => { vi.setSystemTime(0); });",
+      "expectedLines": []
+    },
+    {
+      "name": "an answer setter named by a variable in a hook",
+      "fileName": "src/order.test.ts",
+      "source": "beforeEach(() => { stub[mockReturnValue](1); stub = vi[fn](() => 'x'); });",
+      "expectedLines": []
     }
   ]
 }
