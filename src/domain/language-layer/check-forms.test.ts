@@ -48,6 +48,17 @@ describe("createCheckForms", () => {
     });
   });
 
+  it("refuses a fix on a check whose pieces declare no form", () => {
+    const request = { forms: [], fixes: { "a-let": "Keep the values fixed." } };
+
+    const forms = createCheckForms(request);
+
+    expect(forms).toEqual({
+      outcome: "failed",
+      error: [{ kind: "fix-for-an-undeclared-form", form: "a-let" }],
+    });
+  });
+
   it("refuses a form named like a member every object carries when its check gives no fix", () => {
     const request = { forms: ["constructor"], fixes: {} };
 
