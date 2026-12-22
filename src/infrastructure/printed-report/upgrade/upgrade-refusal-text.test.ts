@@ -1861,7 +1861,19 @@ describe("upgradeFailureOutcomeOf", () => {
           },
           {
             place: { layout: "split", file: config.value, index: 7 },
-            problem: { kind: "why-chain-refused", detail: "no chain" },
+            problem: {
+              kind: "why-chain-refused",
+              judged: "as-stated",
+              faults: [{ kind: "answer-missing", position: 3 }, { kind: "root-evidence-missing" }],
+            },
+          },
+          {
+            place: { layout: "split", file: config.value, index: 9 },
+            problem: {
+              kind: "why-chain-refused",
+              judged: "as-new-or-edited",
+              faults: [{ kind: "owner-missing" }],
+            },
           },
         ],
       },
@@ -1875,7 +1887,7 @@ describe("upgradeFailureOutcomeOf", () => {
     expect(upgradeFailureOutcome).toEqual({
       code: 1,
       text: expect.stringMatching(
-        /^upgrade refused:\n[^\n]+\n[^\n]*\beslint\.config\.mjs\b[^\n]*\b4\b[^\n]*\bevidence-refused\b[^\n]*\n[^\n]*\beslint\.config\.mjs\b[^\n]*\b7\b[^\n]*\bwhy-chain-refused\b[^\n]*\n[^\n]+\n$/u,
+        /^upgrade refused:\n[^\n]+\n[^\n]*\beslint\.config\.mjs\b[^\n]*\b4\b[^\n]*\bevidence-refused\b[^\n]*\n[^\n]*\beslint\.config\.mjs\b[^\n]*\b7\b[^\n]*\bwhy-chain-refused\. whyChain\.whys\.3\.because\b[^\n]*; whyChain\.rootCheck\b[^\n]*\n[^\n]*\b9\b[^\n]*\bwhy-chain-refused\b[^\n]*\bdocs\/why-chain-contract\.md\b[^\n]*\bwhyChain\.owner\b[^\n]*\n[^\n]+\n$/u,
       ),
     });
   });

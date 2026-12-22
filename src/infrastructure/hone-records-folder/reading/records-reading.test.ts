@@ -307,9 +307,7 @@ describe("readRecords", () => {
             refusals: [
               {
                 kind: "form-refused",
-                issues: [
-                  { path: ["file"], message: "Invalid input: expected string, received undefined" },
-                ],
+                faults: [{ kind: "field-refused", path: ["file"], refusal: { kind: "missing" } }],
               },
             ],
           },
@@ -371,11 +369,11 @@ describe("readRecords", () => {
             refusals: [
               {
                 kind: "form-refused",
-                issues: [
+                faults: [
                   {
+                    kind: "field-refused",
                     path: ["answers"],
-                    message:
-                      "is not a symptom's name, or a symptom's name and one of its checks written <symptom>#<check>",
+                    refusal: { kind: "text-misformed", form: "recorded-reach" },
                   },
                 ],
               },
@@ -1351,7 +1349,7 @@ describe("readRecords", () => {
     },
   );
 
-  it("refuses a document that is not version 2, with the form's issues as values", () => {
+  it("refuses a document that is not version 2, with the form's faults as values", () => {
     const paths = everyOk({ entries: DEBT_PATHS, resolve: createRepoPath });
     assert(paths.outcome === "ok");
     const [debtFile, recordsFolder] = paths.value;
@@ -1374,7 +1372,13 @@ describe("readRecords", () => {
         {
           kind: "document-refused",
           file: debtFile,
-          issues: [{ path: ["version"], message: expect.any(String) }],
+          fields: [
+            {
+              kind: "field-refused",
+              path: ["version"],
+              refusal: { kind: "value-not-allowed", allowed: [2] },
+            },
+          ],
         },
       ],
     });

@@ -652,15 +652,21 @@ describe("what an authorised location is bound to", () => {
 describe("refusedLines", () => {
   it.each<{ readonly name: string; readonly refusal: RecordRefusal; readonly line: string }>([
     {
-      name: "a form refusal, by each issue's path and message",
+      name: "a form refusal, by each field refused and each fault in the why chain",
       refusal: {
         kind: "form-refused",
-        issues: [
-          { path: ["file"], message: "Invalid input: expected string, received number" },
-          { path: [], message: 'Unrecognized key: "kind"' },
+        faults: [
+          {
+            kind: "field-refused",
+            path: ["held"],
+            refusal: { kind: "number-too-small", minimum: 7 },
+          },
+          { kind: "root-evidence-missing" },
         ],
       },
-      line: 'hone-records/authorised-locations/claimed-type.json records[2] form-refused file: Invalid input: expected string, received number; record: Unrecognized key: "kind"',
+      line: expect.stringMatching(
+        /^hone-records\/authorised-locations\/claimed-type\.json records\[2\] form-refused held\b.*\b7\b.*; whyChain\.rootEvidence\b/u,
+      ),
     },
     {
       name: "an unknown symptom",

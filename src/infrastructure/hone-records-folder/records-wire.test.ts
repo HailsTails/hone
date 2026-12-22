@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import type { WhyChain } from "../../domain/records/why-chain.ts";
+import { readDocumentFields } from "../content-files/document-fields.ts";
 import {
   carriedAuthorisedLocationWireSchema,
   carriedFormSchema,
@@ -58,115 +59,62 @@ describe("the version 2 records forms", () => {
       records: [{ answers: "claimed-type" }],
     });
 
-    expect(parsed).toMatchObject({
+    expect(parsed).toEqual({
       success: true,
       data: { version: 2, records: [{ answers: "claimed-type" }] },
     });
   });
 
   it("refuses a records document with a key beside version and records", () => {
-    const parsed = recordsDocumentSchema.safeParse({ version: 2, records: [], exceptions: [] });
+    const parsed = readDocumentFields({
+      schema: recordsDocumentSchema,
+      document: { version: 2, records: [], exceptions: [] },
+    });
 
-    expect(parsed).toMatchObject({
-      success: false,
-      error: {
-        issues: [expect.objectContaining({ code: "unrecognized_keys", keys: ["exceptions"] })],
-      },
+    expect(parsed).toEqual({
+      outcome: "failed",
+      error: [
+        { kind: "field-refused", path: ["exceptions"], refusal: { kind: "key-not-allowed" } },
+      ],
     });
   });
 
   it("refuses a record with a key its kind does not state, such as a kind key the folder already gives", () => {
-    const parsed = debtWireSchema.safeParse({
-      kind: "debt",
-      answers: "claimed-type",
-      file: "src/a.ts",
+    const parsed = readDocumentFields({
+      schema: debtWireSchema,
+      document: { kind: "debt", answers: "claimed-type", file: "src/a.ts" },
     });
 
-    expect(parsed).toMatchObject({
-      success: false,
-      error: { issues: [expect.objectContaining({ code: "unrecognized_keys", keys: ["kind"] })] },
-    });
-  });
-
-  it("refuses a debt record that names its address symptom, pointing at answers", () => {
-    const parsed = debtWireSchema.safeParse({
-      symptom: "claimed-type#cast-expressions",
-      file: "src/a.ts",
-    });
-
-    expect(parsed).toMatchObject({
-      success: false,
-      error: {
-        issues: expect.arrayContaining([
-          expect.objectContaining({
-            code: "unrecognized_keys",
-            keys: ["symptom"],
-            message: "`symptom` is `answers` in version 2",
-          }),
-        ]),
-      },
-    });
-  });
-
-  it("refuses a stated authorised location that names its address symptom, pointing at answers", () => {
-    const parsed = statedAuthorisedLocationWireSchema.safeParse({
-      symptom: "claimed-type#cast-expressions",
-      file: "src/a.ts",
-      case: "gives-a-value-its-type",
-      owes: "declared-not-asserted",
-      whyChain: CAUSAL_WHY_CHAIN,
-    });
-
-    expect(parsed).toMatchObject({
-      success: false,
-      error: {
-        issues: expect.arrayContaining([
-          expect.objectContaining({
-            code: "unrecognized_keys",
-            keys: ["symptom"],
-            message: "`symptom` is `answers` in version 2",
-          }),
-        ]),
-      },
-    });
-  });
-
-  it("refuses a carried authorised location that names its address symptom, pointing at answers", () => {
-    const parsed = carriedAuthorisedLocationWireSchema.safeParse({
-      symptom: "claimed-type#cast-expressions",
-      file: "src/a.ts",
-      carried: { kind: "authorised-location" },
-    });
-
-    expect(parsed).toMatchObject({
-      success: false,
-      error: {
-        issues: expect.arrayContaining([
-          expect.objectContaining({
-            code: "unrecognized_keys",
-            keys: ["symptom"],
-            message: "`symptom` is `answers` in version 2",
-          }),
-        ]),
-      },
+    expect(parsed).toEqual({
+      outcome: "failed",
+      error: [{ kind: "field-refused", path: ["kind"], refusal: { kind: "key-not-allowed" } }],
     });
   });
 
   it("refuses a site that is not a repository path", () => {
-    const parsed = debtWireSchema.safeParse({ answers: "claimed-type", file: "../outside.ts" });
+    const parsed = readDocumentFields({
+      schema: debtWireSchema,
+      document: { answers: "claimed-type", file: "../outside.ts" },
+    });
 
-    expect(parsed).toMatchObject({
-      success: false,
-      error: { issues: [expect.objectContaining({ path: ["file"] })] },
+    expect(parsed).toEqual({
+      outcome: "failed",
+      error: [
+        {
+          kind: "field-refused",
+          path: ["file"],
+          refusal: { kind: "text-misformed", form: "repo-path" },
+        },
+      ],
     });
   });
 
   it("reads a symptom alone as a record reaching the whole symptom", () => {
     const parsed = debtWireSchema.safeParse({ answers: "claimed-type", file: "src/a.ts" });
 
-    expect(parsed).toMatchObject({
+    expect(parsed).toEqual({
       success: true,
-      data: { answers: { reaches: "whole-symptom", symptom: "claimed-type" } },
+      data: { answers: { reaches: "whole-symptom", symptom: "claimed-type" }, file: "src/a.ts" },
     });
   });
 
@@ -179,43 +127,14 @@ describe("the version 2 records forms", () => {
       whyChain: CAUSAL_WHY_CHAIN,
     });
 
-    expect(parsed).toMatchObject({
+    expect(parsed).toEqual({
       success: true,
       data: {
         answers: { reaches: "one-check", symptom: "claimed-type", check: "cast-expressions" },
-      },
-    });
-  });
-
-  it("refuses a stated authorised location whose whyChain gives rootCheck, the version 1 name, asking for rootEvidence", () => {
-    const parsed = statedAuthorisedLocationWireSchema.safeParse({
-      answers: "claimed-type",
-      file: "src/a.ts",
-      case: "gives-a-value-its-type",
-      owes: "declared-not-asserted",
-      whyChain: {
-        whys: CAUSAL_WHY_CHAIN.whys,
-        rootCause: CAUSAL_WHY_CHAIN.rootCause,
-        rootCheck: CAUSAL_WHY_CHAIN.rootEvidence,
-        readback: CAUSAL_WHY_CHAIN.readback,
-        owner: CAUSAL_WHY_CHAIN.owner,
-      },
-    });
-
-    expect(parsed).toMatchObject({
-      success: false,
-      error: {
-        issues: [
-          {
-            path: ["whyChain", "rootEvidence"],
-            message:
-              "`whyChain.rootEvidence` is required beside `readback` in a causal chain: name what was run or read today that shows the root still holds, with a path, record, measurement or link",
-          },
-          {
-            path: ["whyChain"],
-            message: "`whyChain.rootCheck` is `whyChain.rootEvidence` in version 2",
-          },
-        ],
+        file: "src/a.ts",
+        case: "gives-a-value-its-type",
+        owes: "declared-not-asserted",
+        whyChain: CAUSAL_WHY_CHAIN,
       },
     });
   });
@@ -226,15 +145,20 @@ describe("the version 2 records forms", () => {
     { answers: "claimed-type#cast-expressions#again" },
     { answers: "claimed-type#Cast" },
   ])("refuses $answers as the address a record answers", ({ answers }) => {
-    const parsed = carriedAuthorisedLocationWireSchema.safeParse({
-      answers,
-      file: "src/a.ts",
-      carried: { kind: "authorised-location" },
+    const parsed = readDocumentFields({
+      schema: carriedAuthorisedLocationWireSchema,
+      document: { answers, file: "src/a.ts", carried: { kind: "authorised-location" } },
     });
 
-    expect(parsed).toMatchObject({
-      success: false,
-      error: { issues: [expect.objectContaining({ path: ["answers"] })] },
+    expect(parsed).toEqual({
+      outcome: "failed",
+      error: [
+        {
+          kind: "field-refused",
+          path: ["answers"],
+          refusal: { kind: "text-misformed", form: "recorded-reach" },
+        },
+      ],
     });
   });
 
@@ -275,18 +199,27 @@ describe("the version 2 records forms", () => {
   ])(
     "refuses $outsideParty as an outside party, since it is no package's name, module or scheme",
     ({ outsideParty }) => {
-      const parsed = statedAuthorisedLocationWireSchema.safeParse({
-        answers: "outside-import-past-a-boundary#import-or-require",
-        file: "src/adapters/files.ts",
-        case: "adapter-per-outside-party",
-        owes: "external-behaviour-sits-at-a-boundary",
-        whyChain: CAUSAL_WHY_CHAIN,
-        outsideParty,
+      const parsed = readDocumentFields({
+        schema: statedAuthorisedLocationWireSchema,
+        document: {
+          answers: "outside-import-past-a-boundary#import-or-require",
+          file: "src/adapters/files.ts",
+          case: "adapter-per-outside-party",
+          owes: "external-behaviour-sits-at-a-boundary",
+          whyChain: CAUSAL_WHY_CHAIN,
+          outsideParty,
+        },
       });
 
-      expect(parsed).toMatchObject({
-        success: false,
-        error: { issues: [expect.objectContaining({ path: ["outsideParty"] })] },
+      expect(parsed).toEqual({
+        outcome: "failed",
+        error: [
+          {
+            kind: "field-refused",
+            path: ["outsideParty"],
+            refusal: { kind: "text-misformed", form: "outside-party" },
+          },
+        ],
       });
     },
   );
@@ -333,7 +266,14 @@ it.each([0, 2])("accepts a whole count of %s on a debt row", (findings) => {
 
   const parsed = debtWireSchema.safeParse(entry);
 
-  expect(parsed).toMatchObject({ success: true, data: { findings } });
+  expect(parsed).toEqual({
+    success: true,
+    data: {
+      answers: { reaches: "one-check", symptom: "claimed-type", check: "cast-expressions" },
+      file: "src/cart.ts",
+      findings,
+    },
+  });
 });
 
 it.each([-1, 1.5, "2"])("refuses an invalid debt finding count %s", (findings) => {

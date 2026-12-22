@@ -73,11 +73,6 @@
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/infrastructure/content-files/branded-schema.test.ts",
-      "findings": 3
-    },
-    {
-      "answers": "call-inside-an-assertion#test-body",
       "file": "src/infrastructure/content-files/edition.test.ts",
       "findings": 6
     },
@@ -90,11 +85,6 @@
       "answers": "call-inside-an-assertion#test-body",
       "file": "src/infrastructure/discipline-exceptions-folder/exceptions-text.test.ts",
       "findings": 16
-    },
-    {
-      "answers": "call-inside-an-assertion#test-body",
-      "file": "src/infrastructure/discipline-exceptions-folder/version-one-why-chain.test.ts",
-      "findings": 25
     },
     {
       "answers": "call-inside-an-assertion#test-body",
@@ -205,16 +195,6 @@
       "answers": "call-inside-an-assertion#test-body",
       "file": "src/infrastructure/hone-config-file/report-output.test.ts",
       "findings": 4
-    },
-    {
-      "answers": "call-inside-an-assertion#test-body",
-      "file": "src/infrastructure/hone-records-folder/why-chain-causal.test.ts",
-      "findings": 22
-    },
-    {
-      "answers": "call-inside-an-assertion#test-body",
-      "file": "src/infrastructure/hone-records-folder/why-chain.test.ts",
-      "findings": 15
     },
     {
       "answers": "call-inside-an-assertion#test-body",

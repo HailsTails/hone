@@ -4,6 +4,7 @@ import type { HoneRecordsFailure } from "../../../../domain/records/hone-records
 import { ruleSetNameSchema } from "../../../hone-config-file/identifiers.ts";
 import { repoPathSchema } from "../../../hone-records-folder/repo-path.ts";
 import type { DeepReadonlyKeepingTuples, Equal } from "../runner-module/type-equality.ts";
+import { fieldRefusedSchema } from "./field-refused-schema.ts";
 
 const recordsFolderFailureSchema = z.discriminatedUnion("kind", [
   z.strictObject({
@@ -40,14 +41,7 @@ const recordsRefusalSchema = z.discriminatedUnion("kind", [
   z.strictObject({
     kind: z.literal("document-refused"),
     file: repoPathSchema,
-    issues: z
-      .array(
-        z.strictObject({
-          path: z.array(z.union([z.string(), z.number()])).readonly(),
-          message: z.string(),
-        }),
-      )
-      .readonly(),
+    fields: z.array(fieldRefusedSchema).readonly(),
   }),
 ]);
 

@@ -120,9 +120,13 @@ describe("mapHoneRecordsFailureToFields, records documents refused", () => {
         {
           kind: "document-refused",
           file: refusedFile,
-          issues: [
-            { path: ["records", 0, "file"], message: "expected a repository path" },
-            { path: [], message: "expected version 2" },
+          fields: [
+            {
+              kind: "field-refused",
+              path: ["records", 0, "file"],
+              refusal: { kind: "list-too-short", minimum: 7 },
+            },
+            { kind: "field-refused", path: ["version"], refusal: { kind: "missing" } },
           ],
         },
         { kind: "not-a-records-file", file: misplacedFile },
@@ -133,7 +137,9 @@ describe("mapHoneRecordsFailureToFields, records documents refused", () => {
 
     expect(worded).toEqual([
       "records-refused",
-      'hone-records/debt/claimed-type.json document-refused records.0.file: expected a repository path, document: expected version 2; "hone-records/debt/claimed type.json" not-a-records-file',
+      expect.stringMatching(
+        /^hone-records\/debt\/claimed-type\.json document-refused records\.0\.file\b.*\b7\b.*, version\b.*; "hone-records\/debt\/claimed type\.json" not-a-records-file$/u,
+      ),
     ]);
   });
 

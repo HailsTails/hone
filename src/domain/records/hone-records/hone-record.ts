@@ -4,16 +4,18 @@ import type {
   PointAddress,
   SymptomAddress,
 } from "../../language-layer/symptom-catalogue.ts";
+import type { FieldRefused } from "../../report/field-refused.ts";
 import type { BaseRevisionAvailability } from "../../repository/base-revision-availability.ts";
 import type { RepoPath } from "../../repository/repo-path-types.ts";
 import type { RuleSetName } from "../../rule-set/identifier-types.ts";
 import type { OwnedName } from "../../rule-set/rule-set-identity.ts";
 import type { ReadonlyJsonValue } from "../../settings/json-values/json-value.ts";
+import type { WhyChainFault } from "../why-chain-fault.ts";
 import type { WhyChain } from "../why-chain.ts";
 import type { NamedFolderKind } from "./named-folder-kind.ts";
 import type { Unjudged } from "./unjudged.ts";
 
-export type RecordIssue = { readonly path: readonly (string | number)[]; readonly message: string };
+export type RecordFault = FieldRefused | WhyChainFault;
 
 export type OutsideParty =
   | { readonly kind: "package"; readonly dependency: string }
@@ -125,7 +127,7 @@ export type RecordPlace = { readonly file: RepoPath; readonly index: number };
 export type PlacedRecord = { readonly place: RecordPlace; readonly record: HoneRecord };
 
 export type RecordRefusal =
-  | { readonly kind: "form-refused"; readonly issues: readonly RecordIssue[] }
+  | { readonly kind: "form-refused"; readonly faults: readonly RecordFault[] }
   | { readonly kind: "unknown-symptom"; readonly symptom: string }
   | { readonly kind: "unknown-check"; readonly symptom: string; readonly check: string }
   | { readonly kind: "unknown-recipe"; readonly recipe: string }
@@ -190,5 +192,5 @@ export type RecordsDocumentRefusal =
   | {
       readonly kind: "document-refused";
       readonly file: RepoPath;
-      readonly issues: readonly RecordIssue[];
+      readonly fields: readonly FieldRefused[];
     };

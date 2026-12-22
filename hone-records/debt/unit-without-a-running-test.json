@@ -8,21 +8,6 @@
     },
     {
       "answers": "unit-without-a-running-test#companion-test-file",
-      "file": "src/domain/records/discipline-exceptions/version-one-why-chain.ts",
-      "findings": 1
-    },
-    {
-      "answers": "unit-without-a-running-test#companion-test-file",
-      "file": "src/domain/records/hone-records/recorded-reach.ts",
-      "findings": 1
-    },
-    {
-      "answers": "unit-without-a-running-test#companion-test-file",
-      "file": "src/domain/records/why-chain.ts",
-      "findings": 1
-    },
-    {
-      "answers": "unit-without-a-running-test#companion-test-file",
       "file": "src/domain/settings/clause-settings/check-editions.ts",
       "findings": 1
     },

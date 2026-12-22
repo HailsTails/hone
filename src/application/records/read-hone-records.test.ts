@@ -199,7 +199,13 @@ describe("readHoneRecords", () => {
     const reading = readHoneRecords({
       recordsReader: readerGiving({
         outcome: "failed",
-        error: [{ kind: "document-refused", file: file.value, issues: [] }],
+        error: [
+          {
+            kind: "document-refused",
+            file: file.value,
+            fields: [{ kind: "field-refused", path: ["version"], refusal: { kind: "missing" } }],
+          },
+        ],
       }),
       source: {
         read: vi
@@ -217,7 +223,13 @@ describe("readHoneRecords", () => {
       outcome: "failed",
       error: {
         kind: "records-documents",
-        refusals: [{ kind: "document-refused", file: FILE, issues: [] }],
+        refusals: [
+          {
+            kind: "document-refused",
+            file: FILE,
+            fields: [{ kind: "field-refused", path: ["version"], refusal: { kind: "missing" } }],
+          },
+        ],
       },
     });
   });

@@ -167,10 +167,6 @@ const WEBHOOK_ENTRY = {
   },
 };
 
-const SHORT_ROOT_CAUSE_ISSUES = [
-  { path: ["whyChain", "rootCause"], message: "a root cause names what is true today" },
-];
-
 const createDocument = (request: {
   readonly file: RepoPath;
   readonly records: readonly unknown[];
@@ -731,7 +727,7 @@ describe("the authorised location a person's arguments write", () => {
       recordsReader: readerRefusing([
         {
           place: addedPlace,
-          refusals: [{ kind: "form-refused", issues: SHORT_ROOT_CAUSE_ISSUES }],
+          refusals: [{ kind: "form-refused", faults: [{ kind: "root-cause-missing" }] }],
         },
       ]),
       recordsEditor,
@@ -741,7 +737,7 @@ describe("the authorised location a person's arguments write", () => {
       outcome: "ok",
       value: {
         judged: "refused",
-        refusals: [{ kind: "form-refused", issues: SHORT_ROOT_CAUSE_ISSUES }],
+        refusals: [{ kind: "form-refused", faults: [{ kind: "root-cause-missing" }] }],
       },
     });
   });
@@ -766,7 +762,7 @@ describe("the authorised location a person's arguments write", () => {
           place: addedPlace,
           refusals: [
             { kind: "duplicate", of: otherPlace },
-            { kind: "form-refused", issues: SHORT_ROOT_CAUSE_ISSUES },
+            { kind: "form-refused", faults: [{ kind: "root-cause-missing" }] },
           ],
         },
       ]),
@@ -779,7 +775,7 @@ describe("the authorised location a person's arguments write", () => {
         judged: "refused",
         refusals: [
           { kind: "duplicate", of: otherPlace },
-          { kind: "form-refused", issues: SHORT_ROOT_CAUSE_ISSUES },
+          { kind: "form-refused", faults: [{ kind: "root-cause-missing" }] },
         ],
       },
     });
