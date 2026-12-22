@@ -10,7 +10,11 @@ import { createRuleSetName } from "../../domain/rule-set/create-rule-set-name.ts
 import type { RuleSetName } from "../../domain/rule-set/identifier-types.ts";
 import { DEFAULT_CONVENTIONS } from "../../domain/settings/conventions.ts";
 import { everyOk } from "../../domain/settings/every-ok.ts";
-import { mapDocumentToSettingsFile, settingsTextOf, settingsWireOf } from "./settings-file.ts";
+import {
+  mapDocumentToSettingsFile,
+  mapDocumentToSettingsText,
+  mapSettingsToDocument,
+} from "./settings-file.ts";
 
 const RULE_SET_NAMES = ["team", "local"] as const;
 
@@ -650,9 +654,9 @@ const createFullSettings = (request: {
   },
 });
 
-describe("settingsWireOf", () => {
+describe("mapSettingsToDocument", () => {
   it("writes only the version, the rule sets and the checks for the smallest file, every default left out", () => {
-    const wire = settingsWireOf({ settings: SMALLEST_FILE });
+    const wire = mapSettingsToDocument({ settings: SMALLEST_FILE, stated: [] });
 
     expect(wire).toEqual({
       version: 2,
@@ -670,7 +674,7 @@ describe("settingsWireOf", () => {
     const [team, local] = ruleSetNames.value;
     const fullFile = createFullSettings({ team, local, vendor, teamRules, web, domain, adapters });
 
-    const wire = settingsWireOf({ settings: fullFile });
+    const wire = mapSettingsToDocument({ settings: fullFile, stated: [] });
 
     expect(wire).toEqual({
       version: 2,
@@ -722,7 +726,9 @@ describe("settingsWireOf", () => {
     const [team, local] = ruleSetNames.value;
     const fullFile = createFullSettings({ team, local, vendor, teamRules, web, domain, adapters });
 
-    const read = mapDocumentToSettingsFile({ document: settingsWireOf({ settings: fullFile }) });
+    const read = mapDocumentToSettingsFile({
+      document: mapSettingsToDocument({ settings: fullFile, stated: [] }),
+    });
 
     expect(read).toEqual({
       outcome: "ok",
@@ -732,7 +738,7 @@ describe("settingsWireOf", () => {
 
   it("is read back by mapDocumentToSettingsFile as the same smallest settings file", () => {
     const read = mapDocumentToSettingsFile({
-      document: settingsWireOf({ settings: SMALLEST_FILE }),
+      document: mapSettingsToDocument({ settings: SMALLEST_FILE, stated: [] }),
     });
 
     expect(read).toEqual({
@@ -740,10 +746,36 @@ describe("settingsWireOf", () => {
       value: SMALLEST_FILE,
     });
   });
-});
+  it("writes a setting the team stated even where it holds the default", () => {
+    const wire = mapSettingsToDocument({
+      settings: SMALLEST_FILE,
+      stated: ["forfeiture", "reportOutput", "checkEditions"],
+    });
 
-describe("settingsTextOf", () => {
-  it("writes rule sets and checks in key order, indented by two spaces, with a closing newline", () => {
+    expect(wire).toEqual({
+      version: 2,
+      ruleSets: {},
+      checks: {},
+      forfeiture: "this-run",
+      reportOutput: "full",
+      checkEditions: "pinned",
+    });
+  });
+
+  it.each([
+    { stated: "forfeiture", written: { forfeiture: "this-run" } },
+    { stated: "reportOutput", written: { reportOutput: "full" } },
+    { stated: "checkEditions", written: { checkEditions: "pinned" } },
+    { stated: "exclude", written: { exclude: [] } },
+    { stated: "eslintConfigRoots", written: { eslintConfigRoots: [] } },
+    { stated: "checkSettings", written: { checkSettings: {} } },
+  ] as const)("writes only $stated when only $stated is stated", ({ stated, written }) => {
+    const wire = mapSettingsToDocument({ settings: SMALLEST_FILE, stated: [stated] });
+
+    expect(wire).toStrictEqual({ version: 2, ruleSets: {}, checks: {}, ...written });
+  });
+
+  it("keeps the order the rule sets and checks are given in", () => {
     const teamRules = createRepoPath("tools/hone-rules");
     assert(teamRules.outcome === "ok");
     const ruleSetNames = everyOk({ entries: RULE_SET_NAMES, resolve: createRuleSetName });
@@ -766,21 +798,89 @@ describe("settingsTextOf", () => {
         },
       ],
     };
-    const sortedText = `{
+    const givenOrderText = `{
   "version": 2,
   "ruleSets": {
-    "local": ".",
-    "team": "tools/hone-rules"
+    "team": "tools/hone-rules",
+    "local": "."
   },
   "checks": {
-    "date-used-directly#clock-sources": "walker",
-    "loop-keyword#loop-statement": "not-adopted"
+    "loop-keyword#loop-statement": "not-adopted",
+    "date-used-directly#clock-sources": "walker"
   }
 }
 `;
 
-    const text = settingsTextOf({ settings: unsortedFile });
+    const text = mapDocumentToSettingsText({
+      document: mapSettingsToDocument({ settings: unsortedFile, stated: [] }),
+      layoutText: givenOrderText,
+    });
 
-    expect(text).toBe(sortedText);
+    expect(text).toBe(givenOrderText);
+  });
+
+  it("writes the settings the team stated in the team's order, then the rest", () => {
+    const vendor = createRepoPath("vendor");
+    assert(vendor.outcome === "ok");
+    const givenOrderText = `{
+  "checkEditions": "pinned",
+  "checks": {},
+  "version": 2,
+  "ruleSets": {},
+  "exclude": [
+    "vendor"
+  ]
+}
+`;
+
+    const text = mapDocumentToSettingsText({
+      document: mapSettingsToDocument({
+        settings: { ...SMALLEST_FILE, exclude: [vendor.value] },
+        stated: ["checkEditions", "checks", "version"],
+      }),
+      layoutText: givenOrderText,
+    });
+
+    expect(text).toBe(givenOrderText);
+  });
+});
+
+describe("mapDocumentToSettingsText", () => {
+  it("writes a team's four-space, CRLF file back as it was: stated defaults, key order and list order kept", () => {
+    const layoutText =
+      '{\r\n    "version": 2,\r\n    "checks": {\r\n        "loop-keyword#loop-statement": "walker",\r\n        "date-used-directly#clock-sources": "walker"\r\n    },\r\n    "ruleSets": {\r\n        "team": "tools/hone-rules"\r\n    },\r\n    "forfeiture": "this-run",\r\n    "exclude": [\r\n        "vendor",\r\n        "build"\r\n    ]\r\n}\r\n';
+    const document = {
+      version: 2,
+      checks: {
+        "loop-keyword#loop-statement": "walker",
+        "date-used-directly#clock-sources": "walker",
+      },
+      ruleSets: { team: "tools/hone-rules" },
+      forfeiture: "this-run",
+      exclude: ["vendor", "build"],
+    };
+
+    const text = mapDocumentToSettingsText({ document, layoutText });
+
+    expect(text).toBe(layoutText);
+  });
+
+  it.each([
+    {
+      layout: "tab indentation with no closing line ending",
+      layoutText: '{\n\t"version": 1\n}',
+      written: '{\n\t"version": 2\n}',
+    },
+    {
+      layout: "one line, which states no indentation",
+      layoutText: '{ "version": 1 }\n',
+      written: '{\n  "version": 2\n}\n',
+    },
+  ])("writes in the layout of $layout", ({ layoutText, written }) => {
+    const document = { version: 2 };
+
+    const text = mapDocumentToSettingsText({ document, layoutText });
+
+    expect(text).toBe(written);
   });
 });

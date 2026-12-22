@@ -34,7 +34,10 @@ import { runnerModuleAt } from "../infrastructure/engines/protocol/runner-module
 import { createImportSpecifierSitesLoader } from "../infrastructure/engines/protocol/syntax/load-import-specifier-sites.ts";
 import { LAYERS_OBJECT_FORM } from "../infrastructure/hone-config-file/layers-object-form.ts";
 import { settingsListEditor } from "../infrastructure/hone-config-file/settings-list-editor.ts";
-import { readSettingsDocument } from "../infrastructure/hone-config-file/settings-sources.ts";
+import {
+  readSettingsDocument,
+  readSettingsFileText,
+} from "../infrastructure/hone-config-file/settings-sources.ts";
 import { createSettingsText } from "../infrastructure/hone-config-file/settings-text.ts";
 import { createPathPort } from "../infrastructure/node/path-port.ts";
 import {
@@ -346,10 +349,11 @@ const upgradeLayers = (request: {
   readonly repoRoot: AbsolutePath;
 }): Result<LayersListUpgrade, CommandFailure> => {
   const { ports, repoRoot } = request;
-  const settings = readSettingsDocument({ fileText: ports.fileText, path: ports.path, repoRoot });
+  const settings = readSettingsFileText({ fileText: ports.fileText, path: ports.path, repoRoot });
   if (settings.outcome === "failed") return loadFailed({ failure: settings.error });
   const upgraded = runLayersListUpgrade({
     document: settings.value.document,
+    layoutText: settings.value.text,
     objectForm: LAYERS_OBJECT_FORM,
     settingsFormat: ports.settingsFormat,
   });

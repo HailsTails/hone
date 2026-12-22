@@ -10,6 +10,7 @@ import { createAbsoluteRoot } from "../../../domain/repository/absolute-path.ts"
 import type { RepoPath } from "../../../domain/repository/repo-path-types.ts";
 import { createRepoPath } from "../../../domain/repository/repo-path.ts";
 import type { ClauseAddress } from "../../../domain/rule-set/clause-address-types.ts";
+import { createMemberClauseIndex } from "../../../domain/rule-set/clause-address.ts";
 import { createClauseAddress } from "../../../domain/rule-set/create-clause-address.ts";
 import { everyOk } from "../../../domain/settings/every-ok.ts";
 import type { SelectionReading } from "../../../domain/settings/selection/selection.ts";
@@ -87,6 +88,59 @@ const createRequest = (request: {
 });
 
 describe("readVersionOne", () => {
+  it("hands on the settings file's text and the defaults it states, beside the selection it read", () => {
+    const loops = createClauseAddress("CD-15#loops");
+    assert(loops.outcome === "ok");
+    const versionOneSettingsFile = createRepoPath("disciplines.json");
+    assert(versionOneSettingsFile.outcome === "ok");
+    const repoRoot = createAbsoluteRoot(REPO_ROOT);
+    assert(repoRoot.outcome === "ok");
+    const singleFile = createRepoPath(RECORDS_FILE);
+    assert(singleFile.outcome === "ok");
+    const statingText =
+      '{\n\t"version": 1,\n\t"ruleSets": {},\n\t"clauses": { "CD-15#loops": "eslint" },\n\t"reportOutput": "full"\n}';
+    const request: VersionOneReadRequest = {
+      ...createRequest({
+        loops: loops.value,
+        versionOneSettingsFile: versionOneSettingsFile.value,
+        entries: [],
+        recordsOnDisk: createSingleFileOnDisk(singleFile.value),
+        repoRoot: repoRoot.value,
+      }),
+      fileText: {
+        read: vi.fn<FileTextPort["read"]>().mockReturnValue({ outcome: "ok", value: statingText }),
+        exists: vi.fn<FileTextPort["exists"]>(),
+        write: vi.fn<FileTextPort["write"]>(),
+      },
+    };
+
+    const clauses = createMemberClauseIndex({
+      members: [{ clause: loops.value, choice: { state: "run", mechanism: "eslint" } }],
+    });
+    const clauseSettings = createMemberClauseIndex({ members: [] });
+
+    const read = readVersionOne(request);
+
+    assert(read.outcome === "ok", "the repository reads");
+    expect(read.value.reading).toEqual({
+      selection: {
+        version: 1,
+        ruleSets: [],
+        clauses,
+        exclude: [],
+        eslintConfigRoots: [],
+        fileExceptionWhyChains: "required",
+        reportOutput: "full",
+        assessment: { forfeiture: "this-run" },
+        clauseSettings,
+        checkEditions: "pinned",
+      },
+      stated: ["version", "ruleSets", "checks", "reportOutput"],
+      layoutText: statingText,
+      heads: [],
+    });
+  });
+
   it("reads the settings, the records as heads, and the files that hold them, naming the settings file it is handed", () => {
     const loops = createClauseAddress("CD-15#loops");
     assert(loops.outcome === "ok");

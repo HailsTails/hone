@@ -7,7 +7,42 @@ import {
   clauseSettingDeclarationsSchema,
   mapEntriesToCount,
   readVersionOneJson,
+  readVersionOneJsonText,
 } from "./rule-set-documents.ts";
+
+describe("readVersionOneJsonText", () => {
+  it("hands on the text it read beside the document it parsed", () => {
+    const fileText = {
+      read: vi
+        .fn<FileTextPort["read"]>()
+        .mockReturnValue({ outcome: "ok", value: '{\r\n\t"version": 1\r\n}' }),
+      exists: vi.fn<FileTextPort["exists"]>(),
+    };
+
+    const read = readVersionOneJsonText({ fileText, path: "/disciplines.json" });
+
+    expect(read).toEqual({
+      outcome: "ok",
+      value: { text: '{\r\n\t"version": 1\r\n}', document: { version: 1 } },
+    });
+  });
+
+  it("refuses a document of another version, as readVersionOneJson does", () => {
+    const fileText = {
+      read: vi
+        .fn<FileTextPort["read"]>()
+        .mockReturnValue({ outcome: "ok", value: '{ "version": 2 }' }),
+      exists: vi.fn<FileTextPort["exists"]>(),
+    };
+
+    const read = readVersionOneJsonText({ fileText, path: "/disciplines.json" });
+
+    expect(read).toEqual({
+      outcome: "failed",
+      error: { kind: "unsupported-version", path: "/disciplines.json", found: 2 },
+    });
+  });
+});
 
 describe("readVersionOneJson", () => {
   it("reads the JSON document at the path, asking for that path", () => {

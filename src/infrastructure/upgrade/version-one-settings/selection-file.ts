@@ -1,5 +1,6 @@
 import { z } from "zod";
 
+import type { StatedSetting } from "../../../application/ports/settings/settings-file-format.ts";
 import type { LoadFailure } from "../../../domain/report/load-failure.ts";
 import type { Result } from "../../../domain/result.ts";
 import type { ClauseAddress } from "../../../domain/rule-set/clause-address-types.ts";
@@ -243,6 +244,58 @@ export const createSelectionFile = (request: {
   return refusal === undefined
     ? { outcome: "ok", value: parsed.data.file }
     : { outcome: "failed", error: refusal };
+};
+
+type VersionOneKey = keyof z.input<typeof selectionWireSchema>;
+
+const VERSION_ONE_SETTING_PATHS = {
+  version: { setting: "version", path: ["version"] },
+  ruleSets: { setting: "ruleSets", path: ["ruleSets"] },
+  checks: { setting: "checks", path: ["clauses"] },
+  exclude: { setting: "exclude", path: ["exclude"] },
+  checkSettings: { setting: "checkSettings", path: ["clauseSettings"] },
+  forfeiture: { setting: "forfeiture", path: ["assessment", "forfeiture"] },
+  reportOutput: { setting: "reportOutput", path: ["reportOutput"] },
+  checkEditions: { setting: "checkEditions", path: ["checkEditions"] },
+  eslintConfigLookup: { setting: "eslintConfigLookup", path: ["eslintConfigLookup"] },
+  eslintConfigRoots: { setting: "eslintConfigRoots", path: ["eslintConfigRoots"] },
+} as const satisfies {
+  readonly [Setting in StatedSetting]: {
+    readonly setting: Setting;
+    readonly path: readonly [VersionOneKey, ...string[]];
+  };
+};
+
+const statedDocumentSchema = z.record(z.string(), z.unknown());
+
+type PathStatement = "stated" | "not-stated";
+
+const mapPathToStatement = (request: {
+  readonly document: unknown;
+  readonly path: readonly string[];
+}): PathStatement => {
+  const [key, ...rest] = request.path;
+  if (key === undefined) {
+    return "stated";
+  }
+  const parsed = statedDocumentSchema.safeParse(request.document);
+  return parsed.success && key in parsed.data
+    ? mapPathToStatement({ document: parsed.data[key], path: rest })
+    : "not-stated";
+};
+
+export const createStatedSettings = (request: {
+  readonly document: unknown;
+}): readonly StatedSetting[] => {
+  const parsed = statedDocumentSchema.safeParse(request.document);
+  if (!parsed.success) {
+    return [];
+  }
+  const keys = Object.keys(parsed.data);
+  return Object.values(VERSION_ONE_SETTING_PATHS)
+    .filter(({ path }) => mapPathToStatement({ document: parsed.data, path }) === "stated")
+    .toSorted((first, second) => keys.indexOf(first.path[0]) - keys.indexOf(second.path[0]))
+    .map(({ setting }) => setting);
 };
 
 export const runSettingsOf = (request: {

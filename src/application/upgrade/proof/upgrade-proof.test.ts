@@ -242,7 +242,7 @@ const createReading = (request: { readonly carveOut: FileCarveOutRecord }): Vers
     },
   };
 
-  return { selection, heads: [carveOutHead] };
+  return { selection, stated: [], layoutText: "{}", heads: [carveOutHead] };
 };
 
 const createFoundProjections = (request: {
@@ -408,8 +408,9 @@ const outsideRecordsFolderPath = () =>
     relative: vi.fn<PathPort["relative"]>().mockReturnValue(OUTSIDE_RECORDS_FOLDER),
   });
 
-const SETTINGS_FORMAT: Pick<SettingsFileFormat, "textOf"> = {
-  textOf: () => "the settings format's text",
+const SETTINGS_FORMAT: Pick<SettingsFileFormat, "mapSettingsToDocument" | "mapDocumentToText"> = {
+  mapSettingsToDocument: () => ({}),
+  mapDocumentToText: () => "the settings format's text",
 };
 
 const kindsOfEveryPlannedFileNew = () =>

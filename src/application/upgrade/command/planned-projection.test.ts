@@ -84,7 +84,11 @@ const EMPTY_REPOSITORY_COMMAND: VersionOneCommandRequest = {
   moduleUrl: "file:///install/src/hone.ts",
 };
 
-const UNUSED_SETTINGS_FORMAT = { fileOf: vi.fn(), documentOf: vi.fn(), textOf: vi.fn() };
+const UNUSED_SETTINGS_FORMAT = {
+  fileOf: vi.fn(),
+  mapSettingsToDocument: vi.fn(),
+  mapDocumentToText: vi.fn(),
+};
 
 const NOTHING_CATALOGUED: SymptomCatalogue = {
   principles: [],

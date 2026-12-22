@@ -2,7 +2,7 @@ import { assert, describe, expect, it } from "vitest";
 
 import { createMemberClauseIndex } from "../../../domain/rule-set/clause-address.ts";
 import { createClauseAddress } from "../../../domain/rule-set/create-clause-address.ts";
-import { runSettingsOf, createSelectionFile } from "./selection-file.ts";
+import { runSettingsOf, createSelectionFile, createStatedSettings } from "./selection-file.ts";
 
 describe("createSelectionFile reading the selection", () => {
   it("reads a shared and a named clause with their rule sets and mechanisms, and the defaults of every key it leaves out", () => {
@@ -554,5 +554,58 @@ describe("runSettingsOf", () => {
     const settings = runSettingsOf({ file: file.value });
 
     expect(settings).toEqual({ reportOutput: "counts", assessment: { forfeiture: "elsewhere" } });
+  });
+});
+
+describe("createStatedSettings", () => {
+  it.each([
+    { given: "nothing", document: {}, stated: [] },
+    { given: "version", document: { version: 1 }, stated: ["version"] },
+    { given: "ruleSets", document: { ruleSets: {} }, stated: ["ruleSets"] },
+    { given: "clauses, as checks", document: { clauses: {} }, stated: ["checks"] },
+    { given: "exclude", document: { exclude: [] }, stated: ["exclude"] },
+    {
+      given: "clauseSettings, as checkSettings",
+      document: { clauseSettings: {} },
+      stated: ["checkSettings"],
+    },
+    {
+      given: "assessment's forfeiture",
+      document: { assessment: { forfeiture: "this-run" } },
+      stated: ["forfeiture"],
+    },
+    { given: "an empty assessment", document: { assessment: {} }, stated: [] },
+    { given: "reportOutput", document: { reportOutput: "full" }, stated: ["reportOutput"] },
+    { given: "checkEditions", document: { checkEditions: "pinned" }, stated: ["checkEditions"] },
+    {
+      given: "eslintConfigLookup",
+      document: { eslintConfigLookup: "nearest-to-file" },
+      stated: ["eslintConfigLookup"],
+    },
+    {
+      given: "eslintConfigRoots",
+      document: { eslintConfigRoots: [] },
+      stated: ["eslintConfigRoots"],
+    },
+    {
+      given: "a key version 2 has no place for",
+      document: { fileExceptionWhyChains: "required" },
+      stated: [],
+    },
+    { given: "a document that is not an object", document: [], stated: [] },
+    {
+      given: "keys in the team's own order",
+      document: {
+        checkEditions: "pinned",
+        assessment: { forfeiture: "this-run" },
+        clauses: {},
+        version: 1,
+      },
+      stated: ["checkEditions", "forfeiture", "checks", "version"],
+    },
+  ] as const)("names what the file states when it gives $given", ({ document, stated }) => {
+    const found = createStatedSettings({ document });
+
+    expect(found).toEqual(stated);
   });
 });

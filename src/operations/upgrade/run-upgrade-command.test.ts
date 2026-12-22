@@ -125,7 +125,11 @@ const commandOver = (request: {
 const PORTS: UpgradePorts = {
   recordsReader: { recordsReadingOf: vi.fn() },
   boundCatalogueOf: vi.fn(),
-  settingsFormat: { fileOf: vi.fn(), documentOf: vi.fn(), textOf: vi.fn() },
+  settingsFormat: {
+    fileOf: vi.fn(),
+    mapSettingsToDocument: vi.fn(),
+    mapDocumentToText: vi.fn(),
+  },
   settingsSourcesOf: vi.fn(),
   checkPieceSourceOf: vi.fn(),
   namedEngine: { load: vi.fn() },
@@ -165,6 +169,8 @@ const createVersionOneRead = (request: {
       clauseSettings: createMemberClauseIndex({ members: [] }),
       checkEditions: "pinned",
     },
+    stated: [],
+    layoutText: "{}",
     heads: [],
   },
   versionOneFiles: {

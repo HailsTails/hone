@@ -11,7 +11,26 @@ describe("LAYERS_OBJECT_FORM.read", () => {
     expect(reading).toEqual({
       kind: "object-form",
       layers: { domain: ["src/domain"], adapters: ["src/adapters"] },
-      document: { version: 2, layers: { domain: ["src/domain"], adapters: ["src/adapters"] } },
+      entries: [
+        ["version", 2],
+        ["layers", { domain: ["src/domain"], adapters: ["src/adapters"] }],
+      ],
+    });
+  });
+
+  it("reads the document's entries in the file's own key order", () => {
+    const document = { checks: {}, version: 2, layers: { domain: ["src/domain"] } };
+
+    const reading = LAYERS_OBJECT_FORM.read(document);
+
+    expect(reading).toEqual({
+      kind: "object-form",
+      layers: { domain: ["src/domain"] },
+      entries: [
+        ["checks", {}],
+        ["version", 2],
+        ["layers", { domain: ["src/domain"] }],
+      ],
     });
   });
 
@@ -23,7 +42,7 @@ describe("LAYERS_OBJECT_FORM.read", () => {
 
     const reading = LAYERS_OBJECT_FORM.read(document);
 
-    expect(reading).toEqual({ kind: "object-form", layers, document });
+    expect(reading).toEqual({ kind: "object-form", layers, entries: [["layers", layers]] });
   });
 
   it.each([
@@ -60,26 +79,39 @@ describe("LAYERS_OBJECT_FORM.read", () => {
 });
 
 describe("LAYERS_OBJECT_FORM.write", () => {
-  it("puts the listed layers in place of the object form", () => {
-    const document = { version: 2, layers: { domain: ["src/domain"] }, forfeiture: "elsewhere" };
+  it("puts the listed layers in place of the object form, where the key stood", () => {
+    const entries = [
+      ["version", 2],
+      ["layers", { domain: ["src/domain"] }],
+      ["forfeiture", "elsewhere"],
+    ] as const;
 
     const written = LAYERS_OBJECT_FORM.write({
-      document,
+      entries,
       layers: [{ name: "domain", role: "domain", folders: ["src/domain"] }],
     });
 
-    expect(written).toEqual({
-      version: 2,
-      forfeiture: "elsewhere",
-      layers: [{ name: "domain", role: "domain", folders: ["src/domain"] }],
-    });
+    expect(written).toEqual([
+      ["version", 2],
+      ["layers", [{ name: "domain", role: "domain", folders: ["src/domain"] }]],
+      ["forfeiture", "elsewhere"],
+    ]);
   });
 
-  it("drops the key when no layer was listed", () => {
-    const document = { version: 2, layers: {} };
+  it("drops the key when no layer was listed, keeping the order of the rest", () => {
+    const entries = [
+      ["version", 2],
+      ["layers", {}],
+      ["forfeiture", "this-run"],
+      ["checks", {}],
+    ] as const;
 
-    const written = LAYERS_OBJECT_FORM.write({ document, layers: [] });
+    const written = LAYERS_OBJECT_FORM.write({ entries, layers: [] });
 
-    expect(written).toEqual({ version: 2 });
+    expect(written).toEqual([
+      ["version", 2],
+      ["forfeiture", "this-run"],
+      ["checks", {}],
+    ]);
   });
 });

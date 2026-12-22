@@ -11,27 +11,34 @@ describe("runLayersListUpgrade", () => {
       read: () => ({ kind: "not-object-form" }),
       write: vi.fn<LayersObjectFormPort["write"]>(),
     };
-    const settingsFormat: SettingsFileFormat = {
+    const settingsFormat = {
       fileOf: vi.fn<SettingsFileFormat["fileOf"]>(),
-      documentOf: vi.fn<SettingsFileFormat["documentOf"]>(),
-      textOf: vi.fn<SettingsFileFormat["textOf"]>(),
+      mapDocumentToText: vi.fn<SettingsFileFormat["mapDocumentToText"]>(),
     };
 
-    const upgraded = runLayersListUpgrade({ document: { version: 2 }, objectForm, settingsFormat });
+    const upgraded = runLayersListUpgrade({
+      document: { version: 2 },
+      layoutText: '{ "version": 2 }\n',
+      objectForm,
+      settingsFormat,
+    });
 
     expect(upgraded).toEqual({ outcome: "ok", value: { kind: "unchanged" } });
   });
 
   it("hands the list form to the settings format and passes on its refusal", () => {
-    const write = vi.fn<LayersObjectFormPort["write"]>().mockReturnValue({
-      version: 2,
-      layers: [{ name: "domain", role: "domain", folders: ["src/domain"] }],
-    });
+    const write = vi.fn<LayersObjectFormPort["write"]>().mockReturnValue([
+      ["version", 2],
+      ["layers", [{ name: "domain", role: "domain", folders: ["src/domain"] }]],
+    ]);
     const objectForm: LayersObjectFormPort = {
       read: () => ({
         kind: "object-form",
         layers: { domain: ["src/domain"] },
-        document: { version: 2, layers: { domain: ["src/domain"] } },
+        entries: [
+          ["version", 2],
+          ["layers", { domain: ["src/domain"] }],
+        ],
       }),
       write,
     };
@@ -39,16 +46,23 @@ describe("runLayersListUpgrade", () => {
       outcome: "failed",
       error: { kind: "reserved-rule-set-name", name: "hone" },
     });
-    const settingsFormat: SettingsFileFormat = {
+    const settingsFormat = {
       fileOf,
-      documentOf: vi.fn<SettingsFileFormat["documentOf"]>(),
-      textOf: vi.fn<SettingsFileFormat["textOf"]>(),
+      mapDocumentToText: vi.fn<SettingsFileFormat["mapDocumentToText"]>(),
     };
 
-    const upgraded = runLayersListUpgrade({ document: {}, objectForm, settingsFormat });
+    const upgraded = runLayersListUpgrade({
+      document: {},
+      layoutText: "{}\n",
+      objectForm,
+      settingsFormat,
+    });
 
     expect(write).toHaveBeenCalledExactlyOnceWith({
-      document: { version: 2, layers: { domain: ["src/domain"] } },
+      entries: [
+        ["version", 2],
+        ["layers", { domain: ["src/domain"] }],
+      ],
       layers: [{ name: "domain", role: "domain", folders: ["src/domain"] }],
     });
     expect(fileOf).toHaveBeenCalledExactlyOnceWith({
@@ -63,17 +77,26 @@ describe("runLayersListUpgrade", () => {
     });
   });
 
-  it("gives the text the settings format writes for the list form", () => {
+  it("writes the list form's document in the layout of the text it was read from", () => {
     const objectForm: LayersObjectFormPort = {
       read: () => ({
         kind: "object-form",
         layers: { domain: ["src/domain"] },
-        document: { version: 2, layers: { domain: ["src/domain"] } },
+        entries: [
+          ["version", 2],
+          ["layers", { domain: ["src/domain"] }],
+        ],
       }),
-      write: () => ({ version: 2 }),
+      write: () => [
+        ["version", 2],
+        ["layers", []],
+      ],
     };
-    const settingsFormat: SettingsFileFormat = {
-      fileOf: () => ({
+    const mapDocumentToText = vi
+      .fn<SettingsFileFormat["mapDocumentToText"]>()
+      .mockReturnValue('{\r\n    "version": 2\r\n}\r\n');
+    const settingsFormat = {
+      fileOf: (): ReturnType<SettingsFileFormat["fileOf"]> => ({
         outcome: "ok",
         value: {
           exclude: [],
@@ -91,15 +114,23 @@ describe("runLayersListUpgrade", () => {
           conventions: { conventions: DEFAULT_CONVENTIONS, declared: [] },
         },
       }),
-      documentOf: vi.fn<SettingsFileFormat["documentOf"]>(),
-      textOf: () => '{ "version": 2 }\n',
+      mapDocumentToText,
     };
 
-    const upgraded = runLayersListUpgrade({ document: {}, objectForm, settingsFormat });
+    const upgraded = runLayersListUpgrade({
+      document: {},
+      layoutText: '{\r\n    "version": 2,\r\n    "layers": {}\r\n}\r\n',
+      objectForm,
+      settingsFormat,
+    });
 
+    expect(mapDocumentToText).toHaveBeenCalledExactlyOnceWith({
+      document: { version: 2, layers: [] },
+      layoutText: '{\r\n    "version": 2,\r\n    "layers": {}\r\n}\r\n',
+    });
     expect(upgraded).toEqual({
       outcome: "ok",
-      value: { kind: "rewritten", text: '{ "version": 2 }\n' },
+      value: { kind: "rewritten", text: '{\r\n    "version": 2\r\n}\r\n' },
     });
   });
 
@@ -108,13 +139,17 @@ describe("runLayersListUpgrade", () => {
       read: () => ({ kind: "malformed", detail: '✖ Unrecognized key: "ports"' }),
       write: vi.fn<LayersObjectFormPort["write"]>(),
     };
-    const settingsFormat: SettingsFileFormat = {
+    const settingsFormat = {
       fileOf: vi.fn<SettingsFileFormat["fileOf"]>(),
-      documentOf: vi.fn<SettingsFileFormat["documentOf"]>(),
-      textOf: vi.fn<SettingsFileFormat["textOf"]>(),
+      mapDocumentToText: vi.fn<SettingsFileFormat["mapDocumentToText"]>(),
     };
 
-    const upgraded = runLayersListUpgrade({ document: {}, objectForm, settingsFormat });
+    const upgraded = runLayersListUpgrade({
+      document: {},
+      layoutText: "{}\n",
+      objectForm,
+      settingsFormat,
+    });
 
     expect(upgraded).toEqual({
       outcome: "failed",
