@@ -50,7 +50,19 @@ describe("runSpeedSample", () => {
       checked: [
         [{ temporaryFolder: "/t", command: "/h/hone.js", copy: "/s", baseRevision: "a4af1c897" }],
       ],
-      removed: [[{ repo: "/r", copy: "/s" }]],
+      removed: [
+        [
+          {
+            repo: "/r",
+            sample: {
+              kind: "written",
+              copy: "/s",
+              temporaryFolder: "/t",
+              setUpMilliseconds: 2_000,
+            },
+          },
+        ],
+      ],
     });
   });
 
@@ -151,7 +163,21 @@ describe("runSpeedSample", () => {
         leftovers: [],
       },
       checked: [],
-      removed: [[{ repo: "/work/large-repo", copy: "/work/head/samples/0" }]],
+      removed: [
+        [
+          {
+            repo: "/work/large-repo",
+            sample: {
+              kind: "unwritten",
+              copy: "/work/head/samples/0",
+              refusal: {
+                side: "head",
+                failure: { kind: "package-manifest-unresolved", detail: "missing" },
+              },
+            },
+          },
+        ],
+      ],
     });
   });
 

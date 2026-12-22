@@ -1,58 +1,45 @@
 import { assert, describe, expect, it, vi } from "vitest";
 
-import type { DirectoryPort } from "../../src/application/ports/file-system/directory-port.ts";
 import { createAbsoluteRoot } from "../../src/domain/repository/absolute-path.ts";
 import type { createTemporaryDirectoryOutside } from "../../src/infrastructure/node/file-system/temporary-directory-port.ts";
-import { createPathPort } from "../../src/infrastructure/node/path-port.ts";
 import { createTemporaryFolderPort } from "./temporary-folder-adapter.ts";
 
 describe("createTemporaryFolderPort write", () => {
-  it("makes the sample's temporary folder inside its copy", () => {
+  it("allocates a sample's temporary folder outside its copy", () => {
     const copy = createAbsoluteRoot("/work/copy");
     assert(copy.outcome === "ok");
-    const create = vi
-      .fn<DirectoryPort["create"]>()
-      .mockReturnValue({ outcome: "ok", value: undefined });
-    const temporaryFolders = createTemporaryFolderPort({
-      path: createPathPort({ flavour: "posix", workingDirectory: () => "/work" }),
-      directories: { create },
-      allocateOutside: vi.fn<typeof createTemporaryDirectoryOutside>(),
-    });
+    const allocated = createAbsoluteRoot("/tmp/hone-4f2a");
+    assert(allocated.outcome === "ok");
+    const allocateOutside = vi
+      .fn<typeof createTemporaryDirectoryOutside>()
+      .mockReturnValue({ outcome: "ok", value: allocated.value });
+    const temporaryFolders = createTemporaryFolderPort({ allocateOutside });
 
-    const folder = temporaryFolders.write({ place: "sample", copy: copy.value });
+    const folder = temporaryFolders.write({ place: "sample", outside: copy.value });
 
-    expect({ folder, created: create.mock.calls }).toEqual({
-      folder: { outcome: "ok", value: "/work/copy/.hone-speed-temporary" },
-      created: [[{ path: "/work/copy/.hone-speed-temporary" }]],
+    expect({ folder, requested: allocateOutside.mock.calls }).toEqual({
+      folder: { outcome: "ok", value: "/tmp/hone-4f2a" },
+      requested: [[{ outside: "/work/copy" }]],
     });
   });
 
-  it("allocates a target index folder outside the repository and keeps the host failure", () => {
+  it.each([
+    { place: "sample", kind: "temporary-folder-unwritten" },
+    { place: "target-index", kind: "target-index-directory-uncreatable" },
+  ] as const)("names a $place folder it cannot allocate as $kind", ({ place, kind }) => {
     const repoRoot = createAbsoluteRoot("/work/repo");
     assert(repoRoot.outcome === "ok");
     const allocateOutside = vi.fn<typeof createTemporaryDirectoryOutside>().mockReturnValue({
       outcome: "failed",
       error: { detail: "system temporary path is unavailable" },
     });
-    const create = vi.fn<DirectoryPort["create"]>();
-    const temporaryFolders = createTemporaryFolderPort({
-      path: createPathPort({ flavour: "posix", workingDirectory: () => "/work" }),
-      directories: { create },
-      allocateOutside,
-    });
+    const temporaryFolders = createTemporaryFolderPort({ allocateOutside });
 
-    const folder = temporaryFolders.write({ place: "target-index", outside: repoRoot.value });
+    const folder = temporaryFolders.write({ place, outside: repoRoot.value });
 
-    expect({ folder, requested: allocateOutside.mock.calls, created: create.mock.calls }).toEqual({
-      folder: {
-        outcome: "failed",
-        error: {
-          kind: "target-index-directory-uncreatable",
-          detail: "system temporary path is unavailable",
-        },
-      },
-      requested: [[{ outside: "/work/repo" }]],
-      created: [],
+    expect(folder).toEqual({
+      outcome: "failed",
+      error: { kind, detail: "system temporary path is unavailable" },
     });
   });
 });
