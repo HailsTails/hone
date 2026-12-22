@@ -105,6 +105,24 @@ describe("createExecutionSession", () => {
     });
   });
 
+  it("releases the channel when an ask fails while its process lives on", async () => {
+    const release = vi.fn<SessionChannel["release"]>();
+    const launch = vi.fn<SessionLaunch>().mockReturnValue({
+      send: vi.fn(),
+      hold: vi.fn(),
+      release,
+      close: vi.fn(),
+    });
+    const session = createExecutionSession({ launch, arguments: [], maximumReplyLength: 100 });
+    const [[{ events }]] = launch.mock.calls;
+
+    const waiting = session.ask({ text: "one" });
+    events.ended({ detail: "write EPIPE" });
+    await waiting;
+
+    expect(release.mock.calls).toEqual([[], []]);
+  });
+
   it("fails the waiting ask, and every later one, with the error output once the process ends", async () => {
     const launch = vi.fn<SessionLaunch>().mockReturnValue({
       send: vi.fn(),

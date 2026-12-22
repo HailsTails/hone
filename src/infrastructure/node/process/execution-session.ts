@@ -49,6 +49,7 @@ export const createExecutionSession = (options: {
       .forEach((answer) =>
         answer({ outcome: "failed", error: { detail: request.detail, stderr } }),
       );
+    channel.release();
   };
   const channel = options.launch({
     arguments: options.arguments,
