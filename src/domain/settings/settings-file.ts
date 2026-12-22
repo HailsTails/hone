@@ -1,3 +1,4 @@
+import { NAMED_FOLDER_KINDS } from "../records/hone-records/named-folder-kind.ts";
 import type { RepoPath } from "../repository/repo-path-types.ts";
 import type { RuleSetName } from "../rule-set/identifier-types.ts";
 import {
@@ -91,11 +92,10 @@ export const createHoneReservedRuleSetNameFault = (request: {
 
 export const createSettingsReservedRuleSetNameFault = (request: {
   readonly names: readonly string[];
-  readonly reservedFolderNames: readonly string[];
 }): ReservedRuleSetNameFault | undefined =>
-  createHoneReservedRuleSetNameFault({ names: request.names }) ??
+  createHoneReservedRuleSetNameFault(request) ??
   mapReservedNameToFault(
-    request.names.find((candidate) => request.reservedFolderNames.includes(candidate)),
+    request.names.find((name) => NAMED_FOLDER_KINDS.some((kind) => kind === name)),
   );
 
 export const createRuleSetNameCollisionFault = (request: {

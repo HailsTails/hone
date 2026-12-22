@@ -7,7 +7,6 @@ import {
   type StatedSetting,
   type VersionTwoSettingsFile,
 } from "../../application/ports/settings/settings-file-format.ts";
-import { NAMED_FOLDER_KINDS } from "../../domain/records/hone-records/named-folder-kind.ts";
 import type { Result } from "../../domain/result.ts";
 import { NOT_ADOPTED, NOT_RUN } from "../../domain/rule-set/identifiers.ts";
 import { TOOL_IDENTITY } from "../../domain/rule-set/tool-identity.ts";
@@ -353,7 +352,6 @@ export const mapDocumentToSettingsFile = (request: {
 }): Result<VersionTwoSettingsFile, SettingsFileFault> => {
   const reserved = createSettingsReservedRuleSetNameFault({
     names: declaredRuleSetNamesSchema.parse(request.document),
-    reservedFolderNames: NAMED_FOLDER_KINDS,
   });
   if (reserved !== undefined) return { outcome: "failed", error: reserved };
   const parsed = settingsFileWireSchema.safeParse(request.document);

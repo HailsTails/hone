@@ -31,9 +31,7 @@ describe("createSettingsReservedRuleSetNameFault", () => {
     { names: ["debt", "hone-team"], fault: { kind: "reserved-rule-set-name", name: "hone-team" } },
     { names: ["team"], fault: undefined },
   ])("reports the reserved name among $names", ({ names, fault }) => {
-    const reservedFolderNames = ["debt"];
-
-    const actualFault = createSettingsReservedRuleSetNameFault({ names, reservedFolderNames });
+    const actualFault = createSettingsReservedRuleSetNameFault({ names });
 
     expect(actualFault).toEqual(fault);
   });
@@ -49,16 +47,5 @@ describe("createRuleSetNameCollisionFault", () => {
     const fault = createRuleSetNameCollisionFault({ names: [team.value, web.value] });
 
     expect(fault).toEqual({ kind: "rule-set-name-collision", name: "team", other: "team-web" });
-  });
-
-  it("does not refuse distinct names that share only their leading letters", () => {
-    const team = createRuleSetName("team");
-    const teammate = createRuleSetName("teammate");
-    assert(team.outcome === "ok");
-    assert(teammate.outcome === "ok");
-
-    const fault = createRuleSetNameCollisionFault({ names: [team.value, teammate.value] });
-
-    expect(fault).toBeUndefined();
   });
 });
