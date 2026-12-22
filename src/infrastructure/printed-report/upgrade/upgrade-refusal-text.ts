@@ -131,6 +131,30 @@ export const mapVersionOneRefusalToHeading = (request: {
   }
 };
 
+export const mapVersionOneRunRefusalToHeading = (
+  failure: Extract<
+    OracleFailure,
+    {
+      readonly kind:
+        | "tool-catalogue-missing"
+        | "version-one-bindings-unread"
+        | "check-without-version-one-clause"
+        | "check-without-projected-rule";
+    }
+  >,
+): string => {
+  switch (failure.kind) {
+    case "tool-catalogue-missing":
+      return `version 1's own run could not be made, because Hone's own catalogue is not among the upgrade's catalogues. ${FAULT_IN_HONE}`;
+    case "version-one-bindings-unread":
+      return `version 1's own run could not be made, because its check bindings could not be read. ${FIX_EACH_LOAD_FAILURE}`;
+    case "check-without-version-one-clause":
+      return `version 1's own run could not be made, because ${failure.mechanism} reported ${failure.check} without a selected version 1 clause. ${FAULT_IN_HONE}`;
+    case "check-without-projected-rule":
+      return `version 1's own run could not be made, because the version 1 projection names no rule for ${failure.check}. ${FAULT_IN_HONE}`;
+  }
+};
+
 const mapVersionOneRefusalsToLines = (request: {
   readonly failure: Extract<
     OracleFailure,
@@ -152,24 +176,16 @@ const mapOracleFailureToLines = (request: {
   const { failure } = request;
   switch (failure.kind) {
     case "tool-catalogue-missing":
-      return [
-        `version 1's own run could not be made, because Hone's own catalogue is not among the upgrade's catalogues. ${FAULT_IN_HONE}`,
-      ];
+    case "check-without-version-one-clause":
+    case "check-without-projected-rule":
+      return [mapVersionOneRunRefusalToHeading(failure)];
     case "version-one-bindings-unread":
       return [
-        `version 1's own run could not be made, because its check bindings could not be read. ${FIX_EACH_LOAD_FAILURE}`,
+        mapVersionOneRunRefusalToHeading(failure),
         ...mapRunLoadFailureToLines({
           failure: createRunLoadFailure({ source: failure.failure }),
           upgradeCommand: undefined,
         }),
-      ];
-    case "check-without-version-one-clause":
-      return [
-        `version 1's own run could not be made, because ${failure.mechanism} reported ${failure.check} without a selected version 1 clause. ${FAULT_IN_HONE}`,
-      ];
-    case "check-without-projected-rule":
-      return [
-        `version 1's own run could not be made, because the version 1 projection names no rule for ${failure.check}. ${FAULT_IN_HONE}`,
       ];
     case "version-one-settings-refused":
     case "version-one-names-refused":

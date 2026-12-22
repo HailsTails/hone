@@ -14,6 +14,7 @@ import {
   NOTHING_CHANGED,
   type UpgradeFailureOutcome,
   mapVersionOneRefusalToHeading,
+  mapVersionOneRunRefusalToHeading,
   upgradeFailureOutcomeOf,
   VERSION_ONE_PROJECT_MAY_HAVE_CHANGED,
 } from "./upgrade-refusal-text.ts";
@@ -2025,46 +2026,27 @@ describe("upgradeFailureOutcomeOf", () => {
     expect(expression.text).not.toBe(unmoved.text);
   });
 
-  it("words each way version 1's own run cannot be made apart from the others", () => {
-    const repoRoot = createAbsoluteRoot(REPO_ROOT);
-    assert(repoRoot.outcome === "ok");
-    const placement = { repoRoot: repoRoot.value, path: POSIX };
-    const failed = { kind: "oracle-failed", unrestored: [], removedByVersionOne: [] } as const;
+  it("heads each way version 1's own run cannot be made apart from the others", () => {
     const check = "loop-keyword#loops";
+    const catalogueMissing = { kind: "tool-catalogue-missing" } as const;
+    const bindingsUnread = {
+      kind: "version-one-bindings-unread",
+      failure: { kind: "unknown-check", address: check },
+    } as const;
+    const clauseMissing = {
+      kind: "check-without-version-one-clause",
+      mechanism: "eslint",
+      check,
+    } as const;
+    const ruleMissing = { kind: "check-without-projected-rule", check } as const;
 
-    const catalogueMissing = upgradeFailureOutcomeOf({
-      failure: { ...failed, failure: { kind: "tool-catalogue-missing" } },
-      placement,
-    });
-    const bindingsUnread = upgradeFailureOutcomeOf({
-      failure: {
-        ...failed,
-        failure: {
-          kind: "version-one-bindings-unread",
-          failure: { kind: "unknown-check", address: check },
-        },
-      },
-      placement,
-    });
-    const clauseMissing = upgradeFailureOutcomeOf({
-      failure: {
-        ...failed,
-        failure: { kind: "check-without-version-one-clause", mechanism: "eslint", check },
-      },
-      placement,
-    });
-    const ruleMissing = upgradeFailureOutcomeOf({
-      failure: { ...failed, failure: { kind: "check-without-projected-rule", check } },
-      placement,
-    });
-    const texts = new Set([
-      catalogueMissing.text,
-      bindingsUnread.text,
-      clauseMissing.text,
-      ruleMissing.text,
-    ]);
+    const catalogueHeading = mapVersionOneRunRefusalToHeading(catalogueMissing);
+    const bindingsHeading = mapVersionOneRunRefusalToHeading(bindingsUnread);
+    const clauseHeading = mapVersionOneRunRefusalToHeading(clauseMissing);
+    const ruleHeading = mapVersionOneRunRefusalToHeading(ruleMissing);
+    const headings = new Set([catalogueHeading, bindingsHeading, clauseHeading, ruleHeading]);
 
-    expect(texts.size).toBe(4);
+    expect(headings.size).toBe(4);
   });
 
   it("words each way a write is refused apart from the others", () => {
