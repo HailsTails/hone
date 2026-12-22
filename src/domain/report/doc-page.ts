@@ -7,5 +7,7 @@ export const DOC_PAGES = {
   waivedClauses: "docs/waived-clauses.md",
 } as const;
 
-export const mapDocPageToText = (request: { readonly page: string }): string =>
+export type DocPage = (typeof DOC_PAGES)[keyof typeof DOC_PAGES];
+
+export const mapDocPageToText = (request: { readonly page: DocPage }): string =>
   `${request.page} in the ${TOOL_IDENTITY.packageName} package`;
