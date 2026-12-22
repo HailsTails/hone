@@ -96,11 +96,6 @@ describe.each([
 );
 
 describe("the ESLint checks runner on eslint-9, built as the shipped one is", () => {
-  const developmentPeers = defaultEslintToolchainPeers({
-    installRoot: INSTALL_ROOT,
-    installForm: "source",
-  });
-
   it.each([...ESLINT_CHECKS, ...ESLINT_ONLY_CHECKS])(
     "%s has no conformance failure over its flag and allow cases",
     async (check) => {

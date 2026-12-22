@@ -63,11 +63,6 @@
     },
     {
       "answers": "part-of-a-value-asserted#test-body",
-      "file": "src/infrastructure/command-line/installation/shown-path.test.ts",
-      "findings": 2
-    },
-    {
-      "answers": "part-of-a-value-asserted#test-body",
       "file": "src/infrastructure/content-files/branded-schema.test.ts",
       "findings": 2
     },
@@ -198,16 +193,6 @@
     },
     {
       "answers": "part-of-a-value-asserted#test-body",
-      "file": "src/infrastructure/engines/protocol/conformance.test.ts",
-      "findings": 6
-    },
-    {
-      "answers": "part-of-a-value-asserted#test-body",
-      "file": "src/infrastructure/engines/protocol/runner-module/engine-failure-schema.test.ts",
-      "findings": 1
-    },
-    {
-      "answers": "part-of-a-value-asserted#test-body",
       "file": "src/infrastructure/engines/walker/boolean-in-a-signature/boolean-annotation/boolean-signatures.test.ts",
       "findings": 1
     },
@@ -238,11 +223,6 @@
     },
     {
       "answers": "part-of-a-value-asserted#test-body",
-      "file": "src/infrastructure/engines/walker/runner/create-walker-runner.test.ts",
-      "findings": 24
-    },
-    {
-      "answers": "part-of-a-value-asserted#test-body",
       "file": "src/infrastructure/engines/walker/runner/observe-walker-file.test.ts",
       "findings": 4
     },
@@ -264,11 +244,6 @@
     {
       "answers": "part-of-a-value-asserted#test-body",
       "file": "src/infrastructure/engines/walker/runner/prepare-walker-pieces.test.ts",
-      "findings": 1
-    },
-    {
-      "answers": "part-of-a-value-asserted#test-body",
-      "file": "src/infrastructure/engines/walker/runner/runner.test.ts",
       "findings": 1
     },
     {

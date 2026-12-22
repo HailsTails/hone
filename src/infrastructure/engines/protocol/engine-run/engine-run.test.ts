@@ -365,12 +365,7 @@ describe("createNamedEnginePort", () => {
       error: {
         kind: "runner-failed",
         mechanism: "eslint",
-        failures: [
-          {
-            kind: "runner-invalid-output",
-            detail: expect.stringContaining("slices"),
-          },
-        ],
+        failures: [{ kind: "runner-invalid-output", detail: expect.stringContaining("slices") }],
       },
     });
   });
