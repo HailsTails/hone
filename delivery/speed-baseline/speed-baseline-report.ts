@@ -165,7 +165,7 @@ const mapSideRecordsFailureToText = (request: {
   const { failure } = request;
   switch (failure.kind) {
     case "sample-settings-unread":
-      return `the side's sample settings ${failure.path} could not be read: ${failure.detail}`;
+      return `the head's sample settings ${failure.path} could not be read: ${failure.detail}`;
     case "sample-settings-unwritten":
       return `the sample settings could not be written to ${failure.path}: ${failure.detail}`;
     case "hone-command-failed":
