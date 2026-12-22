@@ -133,6 +133,7 @@ const createLoopsPiece = ({
   editions: { declared: [first, second], default: first, latest: second },
   forms: {},
   conventions: [],
+  vocabulary: [],
 });
 
 const LOOPS_BINDING = {
@@ -208,6 +209,7 @@ const createSettingsSources = (request: {
     outcome: "ok",
     value: { held: "catalogue", catalogue: request.settingsCatalogue },
   }),
+  terms: vi.fn<SettingsSources["terms"]>().mockReturnValue({ outcome: "ok", value: [] }),
 });
 
 const createTeamSources = (request: {
@@ -894,6 +896,10 @@ describe("readNamedSettings", () => {
         },
       },
     ]);
+    expect(sources.catalogue).toHaveBeenCalledExactlyOnceWith({
+      ruleSetRoot: installRoot.value,
+      ruleSet: acme,
+    });
   });
 
   it("holds the installed catalogue's record kinds, review-only checks and named bans, and its symptoms first, when the file lists only a team's check", () => {
@@ -1047,6 +1053,326 @@ describe("readNamedSettings", () => {
       recipes: [...fixtures.settingsCatalogue.recipes, ...teamCatalogue.recipes],
       symptoms: [...fixtures.settingsCatalogue.symptoms, ...teamCatalogue.symptoms],
       checks: [...fixtures.settingsCatalogue.checks, ...teamCatalogue.checks],
+    });
+  });
+
+  it("hands a check that reads the vocabulary the terms of its chain, read at each rule set's root", () => {
+    const { settingsCatalogue } = createSettingsFixtures();
+    const installRoot = createAbsoluteRoot(INSTALL_ROOT);
+    assert(installRoot.outcome === "ok");
+    const editions = everyOk({ entries: ["1", "2"] as const, resolve: createEdition });
+    assert(editions.outcome === "ok");
+    const piece = createLoopsPiece({ first: editions.value[0], second: editions.value[1] });
+    const terms = vi.fn<SettingsSources["terms"]>().mockReturnValue({
+      outcome: "ok",
+      value: [{ name: "of", kind: "name-ending", word: "Of", notEndingIn: ["ProofOf"] }],
+    });
+    const sources: SettingsSources = {
+      ...createSettingsSources({ installRoot: installRoot.value, settingsCatalogue }),
+      terms,
+    };
+    const readPiece = vi
+      .fn<CheckPieceSource>()
+      .mockReturnValue({ outcome: "ok", value: { ...piece, vocabulary: ["nameEndings"] } });
+
+    const settingsRead = readNamedSettings({
+      catalogue: settingsCatalogue,
+      sources,
+      settingsFormat: SETTINGS_FORMAT,
+      readPiece,
+    });
+
+    assert(settingsRead.outcome === "ok");
+    const [selected, ...others] = settingsRead.value.selection.selected;
+    assert(selected !== undefined);
+    expect(others).toEqual([]);
+    expect({ vocabulary: selected.binding.vocabulary, askedAt: terms.mock.calls }).toEqual({
+      vocabulary: { nameEndings: [{ word: "Of", notEndingIn: ["ProofOf"] }] },
+      askedAt: [[{ ruleSetRoot: "/install" }]],
+    });
+  });
+
+  it("reads Hone's terms, then the team's at the team's own root, when the file lists only the team's checks", () => {
+    const { settingsCatalogue } = createSettingsFixtures();
+    const acme = createTeamRuleSet({ name: "acme" });
+    assert(acme !== undefined);
+    const check = TEAM_LOOPS_CHECK;
+    const ruleSets = [{ name: acme.name, location: { location: "repo-root" } }] as const;
+    const installRoot = createAbsoluteRoot(INSTALL_ROOT);
+    assert(installRoot.outcome === "ok");
+    const acmeRoot = createAbsoluteRoot("/repo/acme");
+    assert(acmeRoot.outcome === "ok");
+    const editions = everyOk({ entries: ["1", "2"] as const, resolve: createEdition });
+    assert(editions.outcome === "ok");
+    const piece = createLoopsPiece({ first: editions.value[0], second: editions.value[1] });
+    const terms = vi.fn<SettingsSources["terms"]>().mockReturnValue({ outcome: "ok", value: [] });
+    const ruleSetRoot = vi
+      .fn<SettingsSources["ruleSetRoot"]>()
+      .mockReturnValueOnce({ outcome: "ok", value: acmeRoot.value })
+      .mockReturnValueOnce({ outcome: "ok", value: acmeRoot.value })
+      .mockReturnValueOnce({ outcome: "ok", value: installRoot.value })
+      .mockReturnValueOnce({ outcome: "ok", value: acmeRoot.value });
+    const sources: SettingsSources = {
+      ...createTeamSources({ installRoot: installRoot.value, settingsCatalogue, acme, check }),
+      ruleSetRoot,
+      terms,
+    };
+    const settingsFormat = formatGiving({
+      outcome: "ok",
+      value: {
+        ...SETTINGS_FILE,
+        ruleSets,
+        checks: [{ address: { ruleSet: acme, check: "loop-keyword#loops" }, state: WALKER_RUN }],
+        checkSettings: [],
+      },
+    });
+    const readPiece = vi
+      .fn<CheckPieceSource>()
+      .mockReturnValue({ outcome: "ok", value: { ...piece, vocabulary: ["nameEndings"] } });
+
+    const settingsRead = readNamedSettings({
+      catalogue: settingsCatalogue,
+      sources,
+      settingsFormat,
+      readPiece,
+    });
+
+    expect({ outcome: settingsRead.outcome, asked: terms.mock.calls }).toEqual({
+      outcome: "ok",
+      asked: [[{ ruleSetRoot: "/install" }], [{ ruleSetRoot: "/repo/acme" }]],
+    });
+    expect(ruleSetRoot).toHaveBeenNthCalledWith(3, { ruleSet: "hone", ruleSets });
+    expect(ruleSetRoot).toHaveBeenNthCalledWith(4, { ruleSet: acme, ruleSets });
+  });
+
+  it("lets the team's term replace Hone's term of the same name", () => {
+    const { settingsCatalogue } = createSettingsFixtures();
+    const acme = createTeamRuleSet({ name: "acme" });
+    assert(acme !== undefined);
+    const check = TEAM_LOOPS_CHECK;
+    const installRoot = createAbsoluteRoot(INSTALL_ROOT);
+    assert(installRoot.outcome === "ok");
+    const editions = everyOk({ entries: ["1", "2"] as const, resolve: createEdition });
+    assert(editions.outcome === "ok");
+    const piece = createLoopsPiece({ first: editions.value[0], second: editions.value[1] });
+    const over = { name: "over", kind: "name-ending", word: "Over" } as const;
+    const terms = vi
+      .fn<SettingsSources["terms"]>()
+      .mockReturnValueOnce({ outcome: "ok", value: [{ ...over, notEndingIn: ["CarriedOver"] }] })
+      .mockReturnValueOnce({ outcome: "ok", value: [{ ...over, notEndingIn: ["MoveOver"] }] });
+    const sources: SettingsSources = {
+      ...createTeamSources({ installRoot: installRoot.value, settingsCatalogue, acme, check }),
+      terms,
+    };
+    const settingsFormat = formatGiving({
+      outcome: "ok",
+      value: {
+        ...SETTINGS_FILE,
+        ruleSets: [{ name: acme.name, location: { location: "repo-root" } }],
+        checks: [{ address: { ruleSet: acme, check: "loop-keyword#loops" }, state: WALKER_RUN }],
+        checkSettings: [],
+      },
+    });
+    const readPiece = vi
+      .fn<CheckPieceSource>()
+      .mockReturnValue({ outcome: "ok", value: { ...piece, vocabulary: ["nameEndings"] } });
+
+    const settingsRead = readNamedSettings({
+      catalogue: settingsCatalogue,
+      sources,
+      settingsFormat,
+      readPiece,
+    });
+
+    assert(settingsRead.outcome === "ok");
+    const [selected, ...others] = settingsRead.value.selection.selected;
+    assert(selected !== undefined);
+    expect({ vocabulary: selected.binding.vocabulary, others }).toEqual({
+      vocabulary: { nameEndings: [{ word: "Over", notEndingIn: ["MoveOver"] }] },
+      others: [],
+    });
+  });
+
+  it("passes on the failure of the team's root when it reads the team's terms", () => {
+    const { settingsCatalogue } = createSettingsFixtures();
+    const acme = createTeamRuleSet({ name: "acme" });
+    assert(acme !== undefined);
+    const check = TEAM_LOOPS_CHECK;
+    const installRoot = createAbsoluteRoot(INSTALL_ROOT);
+    assert(installRoot.outcome === "ok");
+    const acmeRoot = createAbsoluteRoot("/repo/acme");
+    assert(acmeRoot.outcome === "ok");
+    const editions = everyOk({ entries: ["1", "2"] as const, resolve: createEdition });
+    assert(editions.outcome === "ok");
+    const piece = createLoopsPiece({ first: editions.value[0], second: editions.value[1] });
+    const terms = vi.fn<SettingsSources["terms"]>().mockReturnValue({ outcome: "ok", value: [] });
+    const sources: SettingsSources = {
+      ...createTeamSources({ installRoot: installRoot.value, settingsCatalogue, acme, check }),
+      ruleSetRoot: vi
+        .fn<SettingsSources["ruleSetRoot"]>()
+        .mockReturnValueOnce({ outcome: "ok", value: acmeRoot.value })
+        .mockReturnValueOnce({ outcome: "ok", value: acmeRoot.value })
+        .mockReturnValueOnce({ outcome: "ok", value: installRoot.value })
+        .mockReturnValueOnce({
+          outcome: "failed",
+          error: { kind: "rule-set-invalid", path: "/repo/acme", detail: "is not a folder" },
+        }),
+      terms,
+    };
+    const settingsFormat = formatGiving({
+      outcome: "ok",
+      value: {
+        ...SETTINGS_FILE,
+        ruleSets: [{ name: acme.name, location: { location: "repo-root" } }],
+        checks: [{ address: { ruleSet: acme, check: "loop-keyword#loops" }, state: WALKER_RUN }],
+        checkSettings: [],
+      },
+    });
+    const readPiece = vi
+      .fn<CheckPieceSource>()
+      .mockReturnValue({ outcome: "ok", value: { ...piece, vocabulary: ["nameEndings"] } });
+
+    const settingsRead = readNamedSettings({
+      catalogue: settingsCatalogue,
+      sources,
+      settingsFormat,
+      readPiece,
+    });
+
+    expect({ settingsRead, asked: terms.mock.calls }).toEqual({
+      settingsRead: {
+        outcome: "failed",
+        error: { kind: "rule-set-invalid", path: "/repo/acme", detail: "is not a folder" },
+      },
+      asked: [[{ ruleSetRoot: "/install" }]],
+    });
+  });
+
+  it("passes on the failure of a rule set's terms it cannot read, when a selected check reads them", () => {
+    const { settingsCatalogue } = createSettingsFixtures();
+    const installRoot = createAbsoluteRoot(INSTALL_ROOT);
+    assert(installRoot.outcome === "ok");
+    const editions = everyOk({ entries: ["1", "2"] as const, resolve: createEdition });
+    assert(editions.outcome === "ok");
+    const [firstEdition, secondEdition] = editions.value;
+    const loopsPiece = createLoopsPiece({ first: firstEdition, second: secondEdition });
+    const sources: SettingsSources = {
+      ...createSettingsSources({ installRoot: installRoot.value, settingsCatalogue }),
+      terms: vi.fn<SettingsSources["terms"]>().mockReturnValue({
+        outcome: "failed",
+        error: {
+          kind: "file-unreadable",
+          path: "/install/rules/typescript/vocabulary/of.md",
+          detail: "EACCES",
+        },
+      }),
+    };
+
+    const settingsRead = readNamedSettings({
+      catalogue: settingsCatalogue,
+      sources,
+      settingsFormat: SETTINGS_FORMAT,
+      readPiece: vi.fn<CheckPieceSource>().mockReturnValue({
+        outcome: "ok",
+        value: { ...loopsPiece, vocabulary: ["nameEndings"] },
+      }),
+    });
+
+    expect(settingsRead).toEqual({
+      outcome: "failed",
+      error: {
+        kind: "file-unreadable",
+        path: "/install/rules/typescript/vocabulary/of.md",
+        detail: "EACCES",
+      },
+    });
+  });
+
+  it("reads the terms once when only one of the selected checks reads the vocabulary", () => {
+    const { settingsCatalogue } = createSettingsFixtures();
+    const installRoot = createAbsoluteRoot(INSTALL_ROOT);
+    assert(installRoot.outcome === "ok");
+    const editions = everyOk({ entries: ["1", "2"] as const, resolve: createEdition });
+    assert(editions.outcome === "ok");
+    const loopsPiece = createLoopsPiece({ first: editions.value[0], second: editions.value[1] });
+    const terms = vi.fn<SettingsSources["terms"]>().mockReturnValue({
+      outcome: "ok",
+      value: [{ name: "of", kind: "name-ending", word: "Of" }],
+    });
+    const settingsFormat = formatGiving({
+      outcome: "ok",
+      value: {
+        ...SETTINGS_FILE,
+        checks: [
+          { address: LOOPS_ADDRESS, state: WALKER_RUN },
+          {
+            address: { ruleSet: TOOL_RULE_SET, check: "rebinding#test-body" },
+            state: WALKER_RUN,
+          },
+        ],
+      },
+    });
+    const readPiece = vi
+      .fn<CheckPieceSource>()
+      .mockReturnValueOnce({ outcome: "ok", value: loopsPiece })
+      .mockReturnValueOnce({
+        outcome: "ok",
+        value: { ...loopsPiece, vocabulary: ["nameEndings"] },
+      });
+    const sources = {
+      ...createSettingsSources({ installRoot: installRoot.value, settingsCatalogue }),
+      terms,
+    };
+
+    const settingsRead = readNamedSettings({
+      catalogue: settingsCatalogue,
+      sources,
+      settingsFormat,
+      readPiece,
+    });
+
+    assert(settingsRead.outcome === "ok");
+    const [first, second, ...others] = settingsRead.value.selection.selected;
+    assert(first !== undefined);
+    assert(second !== undefined);
+    expect({
+      vocabularies: [first.binding.vocabulary, second.binding.vocabulary],
+      others,
+      asked: terms.mock.calls,
+    }).toEqual({
+      vocabularies: [undefined, { nameEndings: [{ word: "Of", notEndingIn: [] }] }],
+      others: [],
+      asked: [[{ ruleSetRoot: "/install" }]],
+    });
+  });
+
+  it("reads no terms when no selected check reads the vocabulary", () => {
+    const { settingsCatalogue } = createSettingsFixtures();
+    const installRoot = createAbsoluteRoot(INSTALL_ROOT);
+    assert(installRoot.outcome === "ok");
+    const editions = everyOk({ entries: ["1", "2"] as const, resolve: createEdition });
+    assert(editions.outcome === "ok");
+    const [firstEdition, secondEdition] = editions.value;
+    const loopsPiece = createLoopsPiece({ first: firstEdition, second: secondEdition });
+    const terms = vi.fn<SettingsSources["terms"]>();
+
+    const settingsRead = readNamedSettings({
+      catalogue: settingsCatalogue,
+      sources: {
+        ...createSettingsSources({ installRoot: installRoot.value, settingsCatalogue }),
+        terms,
+      },
+      settingsFormat: SETTINGS_FORMAT,
+      readPiece: vi.fn<CheckPieceSource>().mockReturnValue({ outcome: "ok", value: loopsPiece }),
+    });
+
+    assert(settingsRead.outcome === "ok");
+    const [selected, ...others] = settingsRead.value.selection.selected;
+    assert(selected !== undefined);
+    expect(others).toEqual([]);
+    expect({ vocabulary: selected.binding.vocabulary, asked: terms.mock.calls }).toEqual({
+      vocabulary: undefined,
+      asked: [],
     });
   });
 

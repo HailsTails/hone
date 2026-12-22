@@ -19,6 +19,7 @@ import type {
 } from "../../domain/rule-set/rule-set-types.ts";
 import type { ConventionKey } from "../../domain/settings/conventions.ts";
 import type { DeclaredRuleSet } from "../../domain/settings/settings-file.ts";
+import type { Term, VocabularyPart } from "../../domain/vocabulary/vocabulary.ts";
 import type { DirectoryPort } from "./file-system/directory-port.ts";
 import type { FileTextPort } from "./file-system/file-text-port.ts";
 import type { ModuleExtension } from "./host/module-extension.ts";
@@ -38,6 +39,7 @@ export type PieceClause = {
 export type CheckPiece = PieceClause & {
   readonly forms: Readonly<Record<string, CheckAddressText>>;
   readonly conventions: readonly ConventionKey[];
+  readonly vocabulary: readonly VocabularyPart[];
   readonly scope?: CheckScope | undefined;
   readonly findingSpecificsFrom?: SpecificEditions | undefined;
 };
@@ -58,6 +60,9 @@ export type SettingsSources = {
     readonly ruleSetRoot: AbsolutePath;
     readonly ruleSet: ClauseAddress["ruleSet"];
   }) => Result<CatalogueHolding, VersionTwoLoadFailure>;
+  readonly terms: (request: {
+    readonly ruleSetRoot: AbsolutePath;
+  }) => Result<readonly Term[], VersionTwoLoadFailure>;
 };
 
 export type SettingsSourceContext = {

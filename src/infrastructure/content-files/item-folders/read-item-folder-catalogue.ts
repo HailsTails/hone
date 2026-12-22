@@ -13,9 +13,8 @@ import type { VersionTwoLoadFailure } from "../../../domain/report/load-failure.
 import type { AbsolutePath } from "../../../domain/repository/absolute-path-types.ts";
 import type { Result } from "../../../domain/result.ts";
 import type { RuleSetIdentity } from "../../../domain/rule-set/clause-address-types.ts";
-import { everyOk } from "../../../domain/settings/every-ok.ts";
 import { catalogueContentFromFile } from "../symptom-catalogues/symptom-catalogue-wire.ts";
-import { mapTextsToFoundItems, type FoundItem, type MapRecipeToSplit } from "./found-item.ts";
+import type { MapRecipeToSplit } from "./found-item.ts";
 import {
   catalogueFileOf,
   type HeldBesideItems,
@@ -24,9 +23,7 @@ import {
   readFormsOfCheckItems,
 } from "./item-document.ts";
 import type { ItemFacts } from "./item-facts.ts";
-import { type ItemFiles, mapPathsToItemFiles } from "./item-identity.ts";
-import { filesUnder } from "./item-listing.ts";
-import { createPlacedItem, type FactsText, type PlacedItemRefusal } from "./placed-item.ts";
+import { readFolderItems } from "./read-folder-items.ts";
 
 export type BesideItemFolder = Omit<HeldBesideItems, "checkForms"> & {
   readonly readCheckForms: ReadCheckForms;
@@ -41,115 +38,6 @@ type ItemFolder = {
   readonly beside: BesideItemFolder;
   readonly inheritedRecordKinds: readonly RecordKind[];
   readonly mapRecipeToSplit: MapRecipeToSplit;
-};
-
-type ItemsRead = Result<readonly PlacedItem[], VersionTwoLoadFailure>;
-
-const malformed = (request: {
-  readonly path: string;
-  readonly detail: string;
-}): VersionTwoLoadFailure => ({
-  kind: "file-malformed",
-  path: request.path,
-  detail: request.detail,
-});
-
-const readText = (request: {
-  readonly fileText: FileTextPort;
-  readonly path: string;
-}): Result<string, VersionTwoLoadFailure> => {
-  const text = request.fileText.read({ path: request.path });
-  return text.outcome === "failed"
-    ? {
-        outcome: "failed",
-        error: { kind: "file-unreadable", path: request.path, detail: text.error.detail },
-      }
-    : text;
-};
-
-const readFacts = (request: {
-  readonly fileText: FileTextPort;
-  readonly path: string;
-  readonly files: ItemFiles;
-}): Result<FactsText, VersionTwoLoadFailure> => {
-  if (request.files.factsFile === "absent") {
-    return { outcome: "ok", value: { file: "absent" } };
-  }
-  const text = readText(request);
-  return text.outcome === "failed"
-    ? text
-    : { outcome: "ok", value: { file: "present", text: text.value } };
-};
-
-type JoinItemPath = (file: string) => string;
-
-const mapRefusalToFailure = (request: {
-  readonly refusal: PlacedItemRefusal;
-  readonly join: JoinItemPath;
-}): VersionTwoLoadFailure => {
-  const { join, refusal } = request;
-  return refusal.kind === "facts-in-page"
-    ? { kind: "item-facts-in-page", path: join(refusal.path) }
-    : malformed({ path: join(refusal.path), detail: refusal.refusal });
-};
-
-const mapFoundItemToPlacedItem = (request: {
-  readonly found: FoundItem;
-  readonly join: JoinItemPath;
-}): Result<PlacedItem, VersionTwoLoadFailure> => {
-  const { found, join } = request;
-  const prosedItem = createPlacedItem(found);
-  return prosedItem.outcome === "failed"
-    ? { outcome: "failed", error: mapRefusalToFailure({ refusal: prosedItem.error, join }) }
-    : { outcome: "ok", value: { ...prosedItem.value.placed, sourceFile: join(found.source) } };
-};
-
-const readFileItems = (request: ItemFolder & { readonly files: ItemFiles }): ItemsRead => {
-  const { fileText, files } = request;
-  const join = (file: string): string => request.path.join({ segments: [request.root, file] });
-  const page = readText({ fileText, path: join(files.page) });
-  if (page.outcome === "failed") {
-    return page;
-  }
-  const facts = readFacts({ fileText, path: join(files.facts), files });
-  if (facts.outcome === "failed") {
-    return facts;
-  }
-  const found = mapTextsToFoundItems({
-    files,
-    page: page.value,
-    facts: facts.value,
-    mapRecipeToSplit: request.mapRecipeToSplit,
-  });
-  return found.outcome === "failed"
-    ? {
-        outcome: "failed",
-        error: malformed({ path: join(found.error.path), detail: found.error.refusal }),
-      }
-    : everyOk({
-        entries: found.value,
-        resolve: (each) => mapFoundItemToPlacedItem({ found: each, join }),
-      });
-};
-
-const readPlacedItems = (
-  request: ItemFolder & { readonly files: readonly string[] },
-): ItemsRead => {
-  const paired = mapPathsToItemFiles({ paths: request.files });
-  if (paired.outcome === "failed") {
-    return {
-      outcome: "failed",
-      error: malformed({
-        path: request.path.join({ segments: [request.root, paired.error.path] }),
-        detail: paired.error.refusal,
-      }),
-    };
-  }
-  const reads = everyOk({
-    entries: paired.value,
-    resolve: (files) => readFileItems({ ...request, files }),
-  });
-  return reads.outcome === "failed" ? reads : { outcome: "ok", value: reads.value.flat() };
 };
 
 const createSourceKey = (placed: Pick<PlacedItem, "name" | "within">): string =>
@@ -258,7 +146,10 @@ const readCatalogueHolding = (request: {
           inheritedRecordKinds: request.inheritedRecordKinds,
         });
   if (content.outcome === "failed") {
-    return { outcome: "failed", error: malformed({ path: request.root, detail: content.error }) };
+    return {
+      outcome: "failed",
+      error: { kind: "file-malformed", path: request.root, detail: content.error },
+    };
   }
   return {
     outcome: "ok",
@@ -272,14 +163,7 @@ const readCatalogueHolding = (request: {
 const readItemFolderCatalogue = (
   request: ItemFolder,
 ): Result<ContentHolding, VersionTwoLoadFailure> => {
-  const files = filesUnder(request);
-  if (files.outcome === "failed") {
-    return {
-      outcome: "failed",
-      error: { kind: "file-unreadable", path: files.error.path, detail: files.error.detail },
-    };
-  }
-  const items = readPlacedItems({ ...request, files: files.value });
+  const items = readFolderItems({ ...request, within: [], holder: "catalogue" });
   if (items.outcome === "failed") {
     return items;
   }

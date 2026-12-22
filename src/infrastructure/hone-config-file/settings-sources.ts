@@ -15,6 +15,7 @@ import { createRuleSetFacts } from "../../domain/rule-set/rule-set-facts.ts";
 import { SETTINGS_FILE_NAME } from "../../domain/settings/settings-file.ts";
 import { parsedJson } from "../content-files/parsed-json.ts";
 import { readBoundCatalogue } from "../content-files/symptom-catalogues/bound-catalogue.ts";
+import { readVocabularyTerms } from "../content-files/vocabulary/read-vocabulary-terms.ts";
 import { mapNamedPieceToCheckPiece, readNamedPiece } from "../engines/named-piece.ts";
 import { runnerModuleSegmentsOf } from "../node/modules/install-layout.ts";
 import { ruleSetRootOf } from "./rule-set-root.ts";
@@ -75,6 +76,13 @@ export const createSettingsSources = (options: SourcesOptions): SettingsSources 
         createRuleSetFacts({ ruleSet: request.ruleSet }).sharedRecordKinds === "receives"
           ? options.toolRecordKinds
           : [],
+    }),
+  terms: (request) =>
+    readVocabularyTerms({
+      fileText: options.fileText,
+      directory: options.directory,
+      path: options.path,
+      ruleSetRoot: request.ruleSetRoot,
     }),
 });
 

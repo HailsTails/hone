@@ -55,6 +55,14 @@ export type RecipeItem = {
 
 export type RecordKindItem = { readonly phrase: string };
 
+export type TermItem =
+  | {
+      readonly kind: "name-ending";
+      readonly word: string;
+      readonly notEndingIn?: readonly string[] | undefined;
+    }
+  | { readonly kind: "plain-word"; readonly word: string };
+
 export type SymptomItem = {
   readonly group: string;
   readonly seen: string;

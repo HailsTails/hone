@@ -105,6 +105,7 @@ describe("createCheckPieceSource", () => {
         exceptions: "allowed",
         forms: { for: "loop-keyword#loop-statement" },
         conventions: [],
+        vocabulary: [],
         pieceRoot: "/repo/tools/hone-rules/engines/walker/loop-keyword/loop-statement",
         settings: { module: "check.ts" },
       },
@@ -430,6 +431,50 @@ describe("createSettingsSources", () => {
     expect(catalogue).toEqual({
       outcome: "failed",
       error: { kind: "file-unreadable", path: "/repo/tools/hone-rules/rules", detail: "EACCES" },
+    });
+  });
+});
+
+describe("createSettingsSources terms", () => {
+  it("reads a rule set's vocabulary terms under its rules folder", () => {
+    const roots = everyOk({
+      entries: [REPO_ROOT, INSTALL_ROOT, RULE_SET_ROOT] as const,
+      resolve: createAbsoluteRoot,
+    });
+    assert(roots.outcome === "ok");
+    const [repoRoot, installRoot, ruleSetRoot] = roots.value;
+    const list = vi.fn<DirectoryPort["list"]>().mockReturnValueOnce({
+      outcome: "ok",
+      value: [
+        { name: "via.json", kind: "file" },
+        { name: "via.md", kind: "file" },
+      ],
+    });
+    const sources = createSettingsSources({
+      directory: { list, create: vi.fn<DirectoryPort["create"]>() },
+      repoRoot,
+      installRoot,
+      moduleExtension: ".ts",
+      toolRecordKinds: [],
+      fileText: {
+        read: vi
+          .fn<FileTextPort["read"]>()
+          .mockReturnValueOnce({ outcome: "ok", value: "# Via\n" })
+          .mockReturnValueOnce({
+            outcome: "ok",
+            value: '{ "kind": "name-ending", "word": "Via" }',
+          }),
+        exists: vi.fn<FileTextPort["exists"]>().mockReturnValue("present"),
+        write: vi.fn<FileTextPort["write"]>(),
+      },
+      path: createPathPort({ flavour: "posix", workingDirectory: () => "/repo" }),
+    });
+
+    const terms = sources.terms({ ruleSetRoot });
+
+    expect({ terms, listed: list.mock.calls }).toEqual({
+      terms: { outcome: "ok", value: [{ name: "via", kind: "name-ending", word: "Via" }] },
+      listed: [[{ path: "/repo/tools/hone-rules/rules/typescript/vocabulary" }]],
     });
   });
 });

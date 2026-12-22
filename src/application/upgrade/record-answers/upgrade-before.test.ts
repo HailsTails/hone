@@ -95,6 +95,7 @@ const createPiece = (edition: Edition) =>
     settings: {},
     declarations: {},
     forms: {},
+    vocabulary: [],
     editions: { declared: [edition], default: edition, latest: edition },
   }) as const;
 
@@ -153,6 +154,7 @@ const createSources = (request: { readonly catalogue: SymptomCatalogue }) => ({
     outcome: "ok",
     value: { held: "catalogue", catalogue: request.catalogue },
   }),
+  terms: vi.fn().mockReturnValue({ outcome: "ok", value: [] }),
 });
 
 const createInspection = (request: {
@@ -207,7 +209,7 @@ const createUpgradeInputs = (request: {
   },
   measureVersionOne: vi.fn(),
   engine: { load: vi.fn() },
-  sources: { settingsFile: vi.fn(), ruleSetRoot: vi.fn(), catalogue: vi.fn() },
+  sources: { settingsFile: vi.fn(), ruleSetRoot: vi.fn(), catalogue: vi.fn(), terms: vi.fn() },
   readPiece: vi.fn(),
   projection: { inspect: vi.fn(), prepare: vi.fn(), mapImportsToVersionTwo: vi.fn() },
   loadFailureDetail: () => "selection is absent",

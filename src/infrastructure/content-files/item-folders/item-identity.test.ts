@@ -6,7 +6,9 @@ import {
   type FileRole,
   mapPathToFileRole,
   type ItemFiles,
+  type ItemHolder,
   type ItemIdentity,
+  mapPathToHolder,
   mapPathToIdentity,
   mapPathsToItemFiles,
 } from "./item-identity.ts";
@@ -36,6 +38,21 @@ describe("mapPathToFileRole", () => {
   });
 });
 
+describe("mapPathToHolder", () => {
+  it.each<{ readonly path: string; readonly holder: ItemHolder }>([
+    { path: "typescript/vocabulary/over.md", holder: "vocabulary" },
+    { path: "typescript/vocabulary/over.json", holder: "vocabulary" },
+    { path: "typescript/vocabulary.md", holder: "catalogue" },
+    { path: "typescript/symptoms/long-function.md", holder: "catalogue" },
+    { path: "vocabulary/over.md", holder: "catalogue" },
+    { path: "principles/tests-are-ours.md", holder: "catalogue" },
+  ])("gives $path to the $holder", ({ path, holder }) => {
+    const held = mapPathToHolder({ path });
+
+    expect(held).toBe(holder);
+  });
+});
+
 describe("mapPathToIdentity", () => {
   it.each<{ readonly path: string; readonly identity: ItemIdentity }>([
     {
@@ -61,6 +78,10 @@ describe("mapPathToIdentity", () => {
     {
       path: "typescript/recipes/result-union.md",
       identity: { kind: "recipe", name: "result-union", within: undefined },
+    },
+    {
+      path: "typescript/vocabulary/over.md",
+      identity: { kind: "term", name: "over", within: undefined },
     },
     {
       path: "typescript/symptoms/date-used-directly/clock-sources.md",

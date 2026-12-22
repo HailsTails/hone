@@ -1,7 +1,7 @@
 import type { Result } from "../../../domain/result.ts";
 import { parsedJson } from "../parsed-json.ts";
 import type { PlacedItem } from "./item-document.ts";
-import { itemFactsOf } from "./item-facts.ts";
+import { createItemFacts } from "./item-facts.ts";
 import {
   createAbsentFactsRefusal,
   createFactsFileName,
@@ -58,7 +58,7 @@ export const createPlacedItem = (request: {
   if (document.outcome === "failed") {
     return createRefusal({ path: files.facts, refusal: `is not JSON: ${document.error}` });
   }
-  const facts = itemFactsOf({ kind: files.identity.kind, facts: document.value });
+  const facts = createItemFacts({ kind: files.identity.kind, facts: document.value });
   return facts.outcome === "failed"
     ? createRefusal({ path: files.facts, refusal: facts.error })
     : {

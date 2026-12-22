@@ -96,7 +96,7 @@ const ITEM_PAGES = [
 ];
 
 describe("createCataloguePages", () => {
-  it("renders the six pages from the item files under rules and the version 1 names", () => {
+  it("renders the seven pages from the item files under rules and the version 1 names", () => {
     const readme = { path: "rules/README.md", text: "# Rules\n\nNo item.\n" };
     const outsideRules = { path: "docs/principles/elsewhere.md", text: "Not an item." };
 
@@ -104,7 +104,21 @@ describe("createCataloguePages", () => {
       path: PATH,
       engineBindings: NO_ENGINES,
       clauses: NO_CLAUSES,
-      files: [NAMES, readme, PRINCIPLE_PAGE, PRINCIPLE_FACTS, outsideRules],
+      files: [
+        NAMES,
+        readme,
+        PRINCIPLE_PAGE,
+        PRINCIPLE_FACTS,
+        {
+          path: "rules/typescript/vocabulary/over.md",
+          text: "# Over\n\nA callable name does not end in Over. See [the rule](../../rules/name-says-the-job.md).\n",
+        },
+        {
+          path: "rules/typescript/vocabulary/over.json",
+          text: '{ "kind": "name-ending", "word": "Over", "notEndingIn": ["CarriedOver"] }',
+        },
+        outsideRules,
+      ],
     });
 
     expect(pages).toEqual({
@@ -121,6 +135,12 @@ describe("createCataloguePages", () => {
         { path: "rules/typescript/recipes.md", text: expect.stringMatching(/^# [^\n]+\n$/u) },
         { path: "rules/typescript/symptoms.md", text: expect.stringMatching(/^# [^\n]+\n$/u) },
         { path: "rules/typescript/checks.md", text: expect.stringMatching(/^# [^\n]+\n$/u) },
+        {
+          path: "rules/typescript/vocabulary.md",
+          text: expect.stringMatching(
+            /^# [^\n]+\n\n## Over\n\n[^\n]*\bOver\b[^\n]*\n[^\n]*\bCarriedOver\b[^\n]*\n\nA callable name does not end in Over\. See \[the rule\]\(\.\.\/rules\/name-says-the-job\.md\)\.\n$/u,
+          ),
+        },
       ],
     });
   });
@@ -146,6 +166,7 @@ describe("createCataloguePages", () => {
           path: "rules/typescript/checks.md",
           text: expect.stringMatching(/\n### random-call\n\n- [^\n]*`walker`[^\n]*\n$/u),
         },
+        { path: "rules/typescript/vocabulary.md", text: expect.stringMatching(/^# [^\n]+\n$/u) },
       ],
     });
   });
@@ -222,6 +243,7 @@ describe("createCataloguePages", () => {
           path: "rules/typescript/checks.md",
           text: expect.stringMatching(/\n### random-call\n\n- [^\n]*`a-math-call`[^\n]*\n$/u),
         },
+        { path: "rules/typescript/vocabulary.md", text: expect.stringMatching(/^# [^\n]+\n$/u) },
       ],
     });
     expect(read).toHaveBeenCalledExactlyOnceWith({
@@ -259,6 +281,7 @@ describe("createCataloguePages", () => {
           path: "rules/typescript/checks.md",
           text: expect.stringMatching(/\n### random-call\n\n- [^\n]*`a-math-call`[^\n]*\n$/u),
         },
+        { path: "rules/typescript/vocabulary.md", text: expect.stringMatching(/^# [^\n]+\n$/u) },
       ],
     });
     expect(readCheckForms).toHaveBeenCalledExactlyOnceWith({

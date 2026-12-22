@@ -7,6 +7,7 @@ import type { PathPort } from "../../../application/ports/host/path-port.ts";
 import type { AbsolutePath } from "../../../domain/repository/absolute-path-types.ts";
 import type { Result } from "../../../domain/result.ts";
 import { absolutePathSchema } from "../absolute-path.ts";
+import { type ItemHolder, mapPathToHolder } from "./item-identity.ts";
 
 type Listing = {
   readonly directory: DirectoryPort;
@@ -14,7 +15,10 @@ type Listing = {
   readonly root: AbsolutePath;
 };
 
-type Within = Listing & { readonly within: readonly string[] };
+type Within = Listing & {
+  readonly within: readonly string[];
+  readonly holder: ItemHolder;
+};
 
 type Listed = Result<readonly string[], DirectoryFailure>;
 
@@ -48,10 +52,15 @@ const joinedLists = (lists: readonly Listed[]): Listed => {
   );
 };
 
-const listedEntry = (request: Within & { readonly entry: DirectoryEntry }): Listed =>
-  request.entry.kind === "directory"
-    ? listedWithin({ ...request, within: [...request.within, request.entry.name] })
-    : { outcome: "ok", value: [[...request.within, request.entry.name].join(PATH_SEPARATOR)] };
+const listedEntry = (request: Within & { readonly entry: DirectoryEntry }): Listed => {
+  const within = [...request.within, request.entry.name];
+  if (request.entry.kind !== "directory") {
+    return { outcome: "ok", value: [within.join(PATH_SEPARATOR)] };
+  }
+  return mapPathToHolder({ path: within.join(PATH_SEPARATOR) }) === request.holder
+    ? listedWithin({ ...request, within })
+    : { outcome: "ok", value: [] };
+};
 
 const listedWithin = (request: Within): Listed => {
   const folder = folderAt(request);
@@ -64,9 +73,12 @@ const listedWithin = (request: Within): Listed => {
     : joinedLists(entries.value.map((entry) => listedEntry({ ...request, entry })));
 };
 
-export const filesUnder = (request: Listing): Listed => {
-  const listed = listedWithin({ ...request, within: [] });
+export const listItemFiles = (request: Within): Listed => {
+  const listed = listedWithin(request);
   return listed.outcome === "failed"
     ? listed
     : { outcome: "ok", value: [...listed.value].sort(byCodePoint) };
 };
+
+export const listRootItemFiles = (request: Listing): Listed =>
+  listItemFiles({ ...request, within: [], holder: "catalogue" });

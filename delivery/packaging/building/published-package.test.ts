@@ -248,6 +248,7 @@ const SHIPPED_FILES = [
   "rules/typescript/checks.md",
   "rules/typescript/recipes.md",
   "rules/typescript/symptoms.md",
+  "rules/typescript/vocabulary.md",
   "src/domain/result.d.ts",
   "src/eslint-plugin.d.ts",
   "src/eslint-plugin.js",
@@ -387,6 +388,7 @@ const WRITTEN_CONTENT = [
   [{ path: "/out/rules/typescript/recipes.md", text: "# Recipes for TypeScript\n" }],
   [{ path: "/out/rules/typescript/symptoms.md", text: "# Symptoms in TypeScript\n" }],
   [{ path: "/out/rules/typescript/checks.md", text: "# Checks in TypeScript\n" }],
+  [{ path: "/out/rules/typescript/vocabulary.md", text: "# Vocabulary for TypeScript\n" }],
   [
     {
       path: "/out/src/infrastructure/engines/typescript-compiler/CD-15/piece.json",

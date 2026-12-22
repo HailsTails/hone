@@ -7,6 +7,7 @@ import type {
   RecipeItem,
   RecordKindItem,
   SymptomItem,
+  TermItem,
 } from "../../../domain/language-layer/authored-item-types.ts";
 import {
   type PrincipleItem,
@@ -62,6 +63,23 @@ const checkFactsSchema = checkWireSchema.omit({
   forms: true,
 });
 
+const termWordSchema = z.string().regex(/^[A-Z][a-z]+$/);
+
+const termFactsSchema = z.discriminatedUnion("kind", [
+  z.strictObject({
+    kind: z.literal("name-ending"),
+    word: termWordSchema,
+    notEndingIn: z
+      .array(z.string().regex(/^[A-Z][A-Za-z]*$/))
+      .min(1)
+      .optional(),
+  }),
+  z.strictObject({
+    kind: z.literal("plain-word"),
+    word: termWordSchema,
+  }),
+]);
+
 export const isPrincipleItemSchemaEqual: Equal<
   DeepReadonly<z.input<typeof principleFactsSchema>>,
   PrincipleItem
@@ -102,6 +120,11 @@ export const isCheckItemSchemaEqual: Equal<
   CheckItem
 > = true;
 
+export const isTermItemSchemaEqual: Equal<
+  DeepReadonly<z.input<typeof termFactsSchema>>,
+  TermItem
+> = true;
+
 export type ItemFacts =
   | { readonly kind: "principle"; readonly facts: z.output<typeof principleFactsSchema> }
   | { readonly kind: "rule"; readonly facts: z.output<typeof ruleFactsSchema> }
@@ -110,7 +133,8 @@ export type ItemFacts =
   | { readonly kind: "example"; readonly facts: z.output<typeof exampleFactsSchema> }
   | { readonly kind: "record-kind"; readonly facts: z.output<typeof recordKindFactsSchema> }
   | { readonly kind: "symptom"; readonly facts: z.output<typeof symptomFactsSchema> }
-  | { readonly kind: "check"; readonly facts: z.output<typeof checkFactsSchema> };
+  | { readonly kind: "check"; readonly facts: z.output<typeof checkFactsSchema> }
+  | { readonly kind: "term"; readonly facts: z.output<typeof termFactsSchema> };
 
 const itemOf = <Facts>(request: {
   readonly result: z.ZodSafeParseResult<Facts>;
@@ -120,7 +144,7 @@ const itemOf = <Facts>(request: {
     ? { outcome: "ok", value: request.toItem(request.result.data) }
     : { outcome: "failed", error: z.prettifyError(request.result.error) };
 
-export const itemFactsOf = (request: {
+export const createItemFacts = (request: {
   readonly kind: ItemKind;
   readonly facts: unknown;
 }): Result<ItemFacts, string> => {
@@ -165,6 +189,11 @@ export const itemFactsOf = (request: {
       return itemOf({
         result: checkFactsSchema.safeParse(facts),
         toItem: (parsed) => ({ kind: "check", facts: parsed }),
+      });
+    case "term":
+      return itemOf({
+        result: termFactsSchema.safeParse(facts),
+        toItem: (parsed) => ({ kind: "term", facts: parsed }),
       });
   }
 };

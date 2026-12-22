@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { REVIEW_LENSES } from "../../../domain/language-layer/lensed-item-types.ts";
-import { itemFactsOf } from "./item-facts.ts";
+import { createItemFacts } from "./item-facts.ts";
 import type { ItemKind } from "./item-identity.ts";
 
 const SYMPTOM_FACTS = {
@@ -23,7 +23,7 @@ const SYMPTOM_FACTS = {
   ],
 };
 
-describe("itemFactsOf", () => {
+describe("createItemFacts", () => {
   it.each<{ readonly kind: ItemKind; readonly facts: unknown }>([
     { kind: "principle", facts: {} },
     { kind: "rule", facts: { principle: "tests-are-ours", standing: "accepted" } },
@@ -79,14 +79,17 @@ describe("itemFactsOf", () => {
       },
     },
     { kind: "principle", facts: { lenses: ["zod-boundary"] } },
+    { kind: "term", facts: { kind: "name-ending", word: "Of" } },
+    { kind: "term", facts: { kind: "name-ending", word: "Over", notEndingIn: ["CarriedOver"] } },
+    { kind: "term", facts: { kind: "plain-word", word: "Over" } },
   ])("accepts the facts of a $kind as they are written", ({ kind, facts }) => {
-    const itemFacts = itemFactsOf({ kind, facts });
+    const itemFacts = createItemFacts({ kind, facts });
 
     expect(itemFacts).toEqual({ outcome: "ok", value: { kind, facts } });
   });
 
   it("reads each check an example answers into its symptom and its name", () => {
-    const exampleFacts = itemFactsOf({
+    const exampleFacts = createItemFacts({
       kind: "example",
       facts: { answers: [{ check: "rebinding#test-body", form: "a-let" }] },
     });
@@ -138,6 +141,26 @@ describe("itemFactsOf", () => {
       facts: { principle: "p", standing: "maybe" },
     },
     {
+      name: "a term word that is not one capitalised word",
+      kind: "term",
+      facts: { kind: "name-ending", word: "of" },
+    },
+    {
+      name: "a plain word that keeps names ending in it",
+      kind: "term",
+      facts: { kind: "plain-word", word: "Over", notEndingIn: ["CarriedOver"] },
+    },
+    {
+      name: "a name ending kept for no name",
+      kind: "term",
+      facts: { kind: "name-ending", word: "Over", notEndingIn: [] },
+    },
+    {
+      name: "a term of no kind Hone knows",
+      kind: "term",
+      facts: { kind: "verb", word: "Read" },
+    },
+    {
       name: "a clause, which the version 1 names give",
       kind: "check",
       facts: { clause: "CD-17#clock-sources" },
@@ -169,7 +192,7 @@ describe("itemFactsOf", () => {
       facts: { principle: "p", standing: "accepted", lens: "naming" },
     },
   ])("refuses $name", ({ kind, facts }) => {
-    const itemFacts = itemFactsOf({ kind, facts });
+    const itemFacts = createItemFacts({ kind, facts });
 
     expect(itemFacts).toEqual({ outcome: "failed", error: expect.any(String) });
   });
@@ -177,7 +200,7 @@ describe("itemFactsOf", () => {
   it.each(REVIEW_LENSES)("takes the review lens %s on a rule", (lens) => {
     const facts = { principle: "p", standing: "accepted", lenses: [lens] };
 
-    const itemFacts = itemFactsOf({ kind: "rule", facts });
+    const itemFacts = createItemFacts({ kind: "rule", facts });
 
     expect(itemFacts).toEqual({ outcome: "ok", value: { kind: "rule", facts } });
   });
@@ -185,7 +208,7 @@ describe("itemFactsOf", () => {
   it("refuses a lens by its version 1 name and lists the lenses it now takes", () => {
     const facts = { principle: "p", standing: "accepted", lenses: ["di-discipline"] };
 
-    const itemFacts = itemFactsOf({ kind: "rule", facts });
+    const itemFacts = createItemFacts({ kind: "rule", facts });
 
     expect(itemFacts).toEqual({
       outcome: "failed",
