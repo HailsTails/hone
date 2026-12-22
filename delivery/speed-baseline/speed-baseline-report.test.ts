@@ -465,7 +465,7 @@ describe("mapSpeedBaselineOutcomeToReport", () => {
     });
   });
 
-  it("says the baseline fails where the head passes, and exits 3, when only the baseline could not check", () => {
+  it("names the baseline's failure, and exits 3, when only the baseline could not check", () => {
     const roots = everyOk({ entries: ["/work/large-repo"] as const, resolve: createAbsoluteRoot });
     assert(roots.outcome === "ok");
     const [targetRoot] = roots.value;
@@ -699,110 +699,88 @@ describe("mapSpeedBaselineOutcomeToReport naming what it could not set up", () =
   it("says something different for each step that ran a command", () => {
     const command = { kind: "exited", status: 7, output: "boom" } as const;
 
-    const baselineUncheckedOut = mapPreparationFailureToText({
-      failure: {
-        kind: "baseline-unchecked-out",
-        command,
-      },
-    });
-    const targetUncopied = mapPreparationFailureToText({
-      failure: { kind: "target-uncopied", command },
-    });
-    const targetTreeUnread = mapPreparationFailureToText({
-      failure: {
-        kind: "target-tree-unread",
-        command,
-      },
-    });
-    const targetTreeUnwritten = mapPreparationFailureToText({
-      failure: {
-        kind: "target-tree-unwritten",
-        command,
-      },
-    });
-    const honeDependenciesUninstalled = mapPreparationFailureToText({
-      failure: {
-        kind: "hone-dependencies-uninstalled",
-        command,
-      },
-    });
-    const honeUnpacked = mapPreparationFailureToText({
-      failure: { kind: "hone-unpacked", command },
-    });
-    const honeUninstalled = mapPreparationFailureToText({
-      failure: { kind: "hone-uninstalled", command },
-    });
+    const texts = new Set([
+      mapPreparationFailureToText({
+        failure: {
+          kind: "baseline-unchecked-out",
+          command,
+        },
+      }),
+      mapPreparationFailureToText({
+        failure: { kind: "target-uncopied", command },
+      }),
+      mapPreparationFailureToText({
+        failure: {
+          kind: "target-tree-unread",
+          command,
+        },
+      }),
+      mapPreparationFailureToText({
+        failure: {
+          kind: "target-tree-unwritten",
+          command,
+        },
+      }),
+      mapPreparationFailureToText({
+        failure: {
+          kind: "hone-dependencies-uninstalled",
+          command,
+        },
+      }),
+      mapPreparationFailureToText({
+        failure: { kind: "hone-unpacked", command },
+      }),
+      mapPreparationFailureToText({
+        failure: { kind: "hone-uninstalled", command },
+      }),
+    ]);
 
-    const texts = [
-      baselineUncheckedOut,
-      targetUncopied,
-      targetTreeUnread,
-      targetTreeUnwritten,
-      honeDependenciesUninstalled,
-      honeUnpacked,
-      honeUninstalled,
-    ];
-    const distinct = new Set(texts);
-
-    expect([...distinct]).toEqual(texts);
+    expect(texts.size).toBe(7);
   });
 
   it("says something different for each folder or file it could not resolve", () => {
     const path = "/work/gone";
 
-    const baselineUnresolved = mapPreparationFailureToText({
-      failure: { kind: "baseline-unresolved", path },
-    });
-    const targetCopyUnresolved = mapPreparationFailureToText({
-      failure: { kind: "target-copy-unresolved", path },
-    });
-    const tarballUnresolved = mapPreparationFailureToText({
-      failure: { kind: "tarball-unresolved", path },
-    });
-    const installedCommandUnresolved = mapPreparationFailureToText({
-      failure: { kind: "installed-command-unresolved", path },
-    });
+    const texts = new Set([
+      mapPreparationFailureToText({
+        failure: { kind: "baseline-unresolved", path },
+      }),
+      mapPreparationFailureToText({
+        failure: { kind: "target-copy-unresolved", path },
+      }),
+      mapPreparationFailureToText({
+        failure: { kind: "tarball-unresolved", path },
+      }),
+      mapPreparationFailureToText({
+        failure: { kind: "installed-command-unresolved", path },
+      }),
+    ]);
 
-    const texts = [
-      baselineUnresolved,
-      targetCopyUnresolved,
-      tarballUnresolved,
-      installedCommandUnresolved,
-    ];
-    const distinct = new Set(texts);
-
-    expect([...distinct]).toEqual(texts);
+    expect(texts.size).toBe(4);
   });
 
   it("says something different for each read or write that failed", () => {
     const detail = "EPERM";
 
-    const packageManifestUnresolved = mapPreparationFailureToText({
-      failure: { kind: "package-manifest-unresolved", detail },
-    });
-    const lockfilesUnread = mapPreparationFailureToText({
-      failure: { kind: "lockfiles-unread", detail },
-    });
-    const installedManifestUnread = mapPreparationFailureToText({
-      failure: { kind: "installed-manifest-unread", detail },
-    });
-    const temporaryFolderUnwritten = mapPreparationFailureToText({
-      failure: { kind: "temporary-folder-unwritten", detail },
-    });
-    const targetIndexDirectoryUncreatable = mapPreparationFailureToText({
-      failure: { kind: "target-index-directory-uncreatable", detail },
-    });
+    const texts = new Set([
+      mapPreparationFailureToText({
+        failure: { kind: "package-manifest-unresolved", detail },
+      }),
+      mapPreparationFailureToText({
+        failure: { kind: "lockfiles-unread", detail },
+      }),
+      mapPreparationFailureToText({
+        failure: { kind: "installed-manifest-unread", detail },
+      }),
+      mapPreparationFailureToText({
+        failure: { kind: "temporary-folder-unwritten", detail },
+      }),
+      mapPreparationFailureToText({
+        failure: { kind: "target-index-directory-uncreatable", detail },
+      }),
+    ]);
 
-    const texts = [
-      packageManifestUnresolved,
-      lockfilesUnread,
-      installedManifestUnread,
-      temporaryFolderUnwritten,
-      targetIndexDirectoryUncreatable,
-    ];
-    const distinct = new Set(texts);
-
-    expect([...distinct]).toEqual(texts);
+    expect(texts.size).toBe(5);
   });
 
   it("tells sample settings it could not read apart from ones it could not write", () => {
