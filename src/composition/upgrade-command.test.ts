@@ -60,7 +60,12 @@ const PORTS = {
     replaceRecord: vi.fn(),
   },
   boundCatalogueOf: vi.fn(),
-  settingsFormat: { fileOf: vi.fn(), documentOf: vi.fn(), textOf: vi.fn() },
+  settingsFormat: {
+    fileOf: vi.fn(),
+    documentOf: vi.fn(),
+    textOf: vi.fn(),
+    mapDocumentToText: vi.fn(),
+  },
   settingsSourcesOf: vi.fn(),
   checkPieceSourceOf: vi.fn(),
   namedEngine: { load: vi.fn() },
@@ -266,7 +271,7 @@ describe("the upgrade command on a version 2 repository", () => {
         [
           {
             path: "/repo/hone.config.json",
-            text: '{\n  "version": 2,\n  "ruleSets": {},\n  "checks": {},\n  "layers": [\n    {\n      "name": "domain",\n      "role": "domain",\n      "folders": [\n        "src/domain"\n      ]\n    },\n    {\n      "name": "adapters",\n      "role": "adapters",\n      "folders": [\n        "src/adapters"\n      ]\n    }\n  ]\n}\n',
+            text: '{\n  "version": 2,\n  "ruleSets": {},\n  "checks": {},\n  "layers": [\n    {\n      "name": "domain",\n      "role": "domain",\n      "folders": [\n        "src/domain"\n      ]\n    },\n    {\n      "name": "adapters",\n      "role": "adapters",\n      "folders": [\n        "src/adapters"\n      ]\n    }\n  ]\n}',
           },
         ],
       ],

@@ -331,6 +331,29 @@ export const settingsWireOf = (request: {
 export const settingsTextOf = (request: { readonly settings: VersionTwoSettingsFile }): string =>
   `${JSON.stringify(settingsWireOf({ settings: request.settings }), null, JSON_INDENT)}\n`;
 
+type SettingsLayout = {
+  readonly indent: string;
+  readonly lineEnding: "\n" | "\r\n";
+  readonly closingLineEnding: "\n" | "\r\n" | "";
+};
+
+const createSettingsLayout = (request: { readonly text: string }): SettingsLayout => {
+  const lineEnding = request.text.includes("\r\n") ? "\r\n" : "\n";
+  return {
+    indent: /\n([ \t]+)\S/u.exec(request.text)?.[1] ?? " ".repeat(JSON_INDENT),
+    lineEnding,
+    closingLineEnding: request.text.endsWith("\n") ? lineEnding : "",
+  };
+};
+
+export const mapDocumentToSettingsText = (request: {
+  readonly document: unknown;
+  readonly layoutText: string;
+}): string => {
+  const layout = createSettingsLayout({ text: request.layoutText });
+  return `${JSON.stringify(request.document, null, layout.indent).replaceAll("\n", layout.lineEnding)}${layout.closingLineEnding}`;
+};
+
 export const mapDocumentToSettingsFile = (request: {
   readonly document: unknown;
 }): Result<VersionTwoSettingsFile, SettingsFileFault> => {
@@ -363,4 +386,5 @@ export const SETTINGS_FILE_FORMAT: SettingsFileFormat = {
   fileOf: mapDocumentToSettingsFile,
   documentOf: settingsWireOf,
   textOf: settingsTextOf,
+  mapDocumentToText: mapDocumentToSettingsText,
 };

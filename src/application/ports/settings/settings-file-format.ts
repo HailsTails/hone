@@ -18,4 +18,8 @@ export type SettingsFileFormat = {
   }) => Result<VersionTwoSettingsFile, SettingsFileFault>;
   readonly documentOf: (request: { readonly settings: VersionTwoSettingsFile }) => unknown;
   readonly textOf: (request: { readonly settings: VersionTwoSettingsFile }) => string;
+  readonly mapDocumentToText: (request: {
+    readonly document: unknown;
+    readonly layoutText: string;
+  }) => string;
 };

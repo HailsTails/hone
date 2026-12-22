@@ -10,22 +10,31 @@ export type LayersListUpgrade =
 
 export const runLayersListUpgrade = (request: {
   readonly document: unknown;
+  readonly layoutText: string;
   readonly objectForm: LayersObjectFormPort;
-  readonly settingsFormat: SettingsFileFormat;
+  readonly settingsFormat: Pick<SettingsFileFormat, "fileOf" | "mapDocumentToText">;
 }): Result<LayersListUpgrade, SettingsFileFault> => {
   const reading = request.objectForm.read(request.document);
   if (reading.kind === "not-object-form") return { outcome: "ok", value: { kind: "unchanged" } };
   if (reading.kind === "malformed")
     return { outcome: "failed", error: { kind: "malformed", detail: reading.detail } };
-  const document = request.objectForm.write({
-    document: reading.document,
-    layers: mapLayerFoldersToLayers(reading.layers),
-  });
+  const document = Object.fromEntries(
+    request.objectForm.write({
+      entries: reading.entries,
+      layers: mapLayerFoldersToLayers(reading.layers),
+    }),
+  );
   const file = request.settingsFormat.fileOf({ document });
   return file.outcome === "failed"
     ? file
     : {
         outcome: "ok",
-        value: { kind: "rewritten", text: request.settingsFormat.textOf({ settings: file.value }) },
+        value: {
+          kind: "rewritten",
+          text: request.settingsFormat.mapDocumentToText({
+            document,
+            layoutText: request.layoutText,
+          }),
+        },
       };
 };

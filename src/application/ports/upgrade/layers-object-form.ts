@@ -3,19 +3,21 @@ import type {
   LayersObjectForm,
 } from "../../../domain/records/upgrade/layers-mapping.ts";
 
+export type DocumentEntry = readonly [string, unknown];
+
 export type LayersObjectFormReading =
   | { readonly kind: "not-object-form" }
   | { readonly kind: "malformed"; readonly detail: string }
   | {
       readonly kind: "object-form";
       readonly layers: LayersObjectForm;
-      readonly document: Readonly<Record<string, unknown>>;
+      readonly entries: readonly DocumentEntry[];
     };
 
 export type LayersObjectFormPort = {
   readonly read: (document: unknown) => LayersObjectFormReading;
   readonly write: (request: {
-    readonly document: Readonly<Record<string, unknown>>;
+    readonly entries: readonly DocumentEntry[];
     readonly layers: readonly LayerListEntry[];
-  }) => Readonly<Record<string, unknown>>;
+  }) => readonly DocumentEntry[];
 };

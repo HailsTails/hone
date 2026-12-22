@@ -36,9 +36,11 @@ const failed = (
   error,
 });
 
-export const readSettingsDocument = (
+export type SettingsFileText = SettingsDocument & { readonly text: string };
+
+export const readSettingsFileText = (
   request: Pick<SourcesOptions, "fileText" | "path" | "repoRoot">,
-): Result<SettingsDocument, VersionTwoLoadFailure> => {
+): Result<SettingsFileText, VersionTwoLoadFailure> => {
   const path = request.path.join({ segments: [request.repoRoot, SETTINGS_FILE_NAME] });
   if (request.fileText.exists({ path }) === "absent") {
     return failed({ kind: "selection-absent", repo: request.repoRoot });
@@ -50,7 +52,16 @@ export const readSettingsDocument = (
   const document = parsedJson({ text: text.value });
   return document.outcome === "failed"
     ? failed({ kind: "file-malformed", path, detail: document.error })
-    : { outcome: "ok", value: { path, document: document.value } };
+    : { outcome: "ok", value: { path, text: text.value, document: document.value } };
+};
+
+export const readSettingsDocument = (
+  request: Pick<SourcesOptions, "fileText" | "path" | "repoRoot">,
+): Result<SettingsDocument, VersionTwoLoadFailure> => {
+  const read = readSettingsFileText(request);
+  return read.outcome === "failed"
+    ? read
+    : { outcome: "ok", value: { path: read.value.path, document: read.value.document } };
 };
 
 export const createSettingsSources = (options: SourcesOptions): SettingsSources => ({

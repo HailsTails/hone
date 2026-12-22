@@ -10,7 +10,12 @@ import { createRuleSetName } from "../../domain/rule-set/create-rule-set-name.ts
 import type { RuleSetName } from "../../domain/rule-set/identifier-types.ts";
 import { DEFAULT_CONVENTIONS } from "../../domain/settings/conventions.ts";
 import { everyOk } from "../../domain/settings/every-ok.ts";
-import { mapDocumentToSettingsFile, settingsTextOf, settingsWireOf } from "./settings-file.ts";
+import {
+  mapDocumentToSettingsFile,
+  mapDocumentToSettingsText,
+  settingsTextOf,
+  settingsWireOf,
+} from "./settings-file.ts";
 
 const RULE_SET_NAMES = ["team", "local"] as const;
 
@@ -782,5 +787,45 @@ describe("settingsTextOf", () => {
     const text = settingsTextOf({ settings: unsortedFile });
 
     expect(text).toBe(sortedText);
+  });
+});
+
+describe("mapDocumentToSettingsText", () => {
+  it("writes a team's four-space, CRLF file back as it was: stated defaults, key order and list order kept", () => {
+    const layoutText =
+      '{\r\n    "version": 2,\r\n    "checks": {\r\n        "loop-keyword#loop-statement": "walker",\r\n        "date-used-directly#clock-sources": "walker"\r\n    },\r\n    "ruleSets": {\r\n        "team": "tools/hone-rules"\r\n    },\r\n    "forfeiture": "this-run",\r\n    "exclude": [\r\n        "vendor/**",\r\n        "build/**"\r\n    ]\r\n}\r\n';
+    const document = {
+      version: 2,
+      checks: {
+        "loop-keyword#loop-statement": "walker",
+        "date-used-directly#clock-sources": "walker",
+      },
+      ruleSets: { team: "tools/hone-rules" },
+      forfeiture: "this-run",
+      exclude: ["vendor/**", "build/**"],
+    };
+
+    const text = mapDocumentToSettingsText({ document, layoutText });
+
+    expect(text).toBe(layoutText);
+  });
+
+  it.each([
+    {
+      layout: "tab indentation with no closing line ending",
+      layoutText: '{\n\t"version": 1\n}',
+      written: '{\n\t"version": 2\n}',
+    },
+    {
+      layout: "one line, which states no indentation",
+      layoutText: '{ "version": 1 }\n',
+      written: '{\n  "version": 2\n}\n',
+    },
+  ])("writes in the layout of $layout", ({ layoutText, written }) => {
+    const document = { version: 2 };
+
+    const text = mapDocumentToSettingsText({ document, layoutText });
+
+    expect(text).toBe(written);
   });
 });
