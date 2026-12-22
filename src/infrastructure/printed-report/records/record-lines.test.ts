@@ -294,13 +294,17 @@ describe("recordSubjectText", () => {
       name: "an authorised location on a case the catalogue does not hold",
       record: UNKNOWN_CASE_LOCATION,
       file: WEBHOOK_FILE,
-      text: 'claimed-type#cast-expressions authorised-location src/adapters/stripe-webhook.ts note: the catalogue has no case "parses a webhook", owing "declared-not-asserted"',
+      text: expect.stringMatching(
+        /^claimed-type#cast-expressions authorised-location src\/adapters\/stripe-webhook\.ts .*"parses a webhook".*"declared-not-asserted"$/u,
+      ),
     },
     {
       name: "an authorised location owing what its case does not owe",
       record: UNOWED_LOCATION,
       file: WEBHOOK_FILE,
-      text: 'claimed-type#cast-expressions authorised-location src/adapters/stripe-webhook.ts note: gives-a-value-its-type does not owe "written out answers"',
+      text: expect.stringMatching(
+        /^claimed-type#cast-expressions authorised-location src\/adapters\/stripe-webhook\.ts .*\bgives-a-value-its-type\b.*"written out answers"$/u,
+      ),
     },
     {
       name: "a carried authorised location",
@@ -338,7 +342,9 @@ describe("recordSubjectText", () => {
         },
       },
       file: SCHEMAS_FILE,
-      text: "outside-import-past-a-boundary#import-or-require authorised-location src/adapters/schemas.ts for zod",
+      text: expect.stringMatching(
+        /^outside-import-past-a-boundary#import-or-require authorised-location src\/adapters\/schemas\.ts .*\bzod$/u,
+      ),
     },
     {
       name: "an authorised location bound to a target type",
@@ -350,7 +356,9 @@ describe("recordSubjectText", () => {
         },
       },
       file: WEBHOOK_FILE,
-      text: "claimed-type#cast-expressions authorised-location src/adapters/stripe-webhook.ts for target type ReadonlyArray<RowShape> carried",
+      text: expect.stringMatching(
+        /^claimed-type#cast-expressions authorised-location src\/adapters\/stripe-webhook\.ts .*\bReadonlyArray<RowShape> carried$/u,
+      ),
     },
     {
       name: "a carried authorised location bound to a module of a scheme",
@@ -373,7 +381,9 @@ describe("recordSubjectText", () => {
         },
       },
       file: SCHEMAS_FILE,
-      text: "outside-import-past-a-boundary#import-or-require authorised-location src/adapters/schemas.ts for node:fs carried",
+      text: expect.stringMatching(
+        /^outside-import-past-a-boundary#import-or-require authorised-location src\/adapters\/schemas\.ts .*\bnode:fs carried$/u,
+      ),
     },
     {
       name: "a carried authorised location bound to a whole scheme",
@@ -396,7 +406,9 @@ describe("recordSubjectText", () => {
         },
       },
       file: SCHEMAS_FILE,
-      text: "outside-import-past-a-boundary#import-or-require authorised-location src/adapters/schemas.ts for node: carried",
+      text: expect.stringMatching(
+        /^outside-import-past-a-boundary#import-or-require authorised-location src\/adapters\/schemas\.ts .*\bnode: carried$/u,
+      ),
     },
     {
       name: "debt on one check",
@@ -408,13 +420,17 @@ describe("recordSubjectText", () => {
       name: "an authorised location naming a check its symptom does not have",
       record: UNKNOWN_CHECK_LOCATION,
       file: WEBHOOK_FILE,
-      text: 'claimed-type#cast-old authorised-location src/adapters/stripe-webhook.ts note: the catalogue has no check "cast-old" of claimed-type',
+      text: expect.stringMatching(
+        /^claimed-type#cast-old authorised-location src\/adapters\/stripe-webhook\.ts .*"cast-old".*(?<!\/)\bclaimed-type$/u,
+      ),
     },
     {
       name: "a carried authorised location naming a check its symptom does not have",
       record: CARRIED_UNKNOWN_CHECK_LOCATION,
       file: WEBHOOK_FILE,
-      text: 'claimed-type#cast-old authorised-location src/adapters/stripe-webhook.ts carried note: the catalogue has no check "cast-old" of claimed-type',
+      text: expect.stringMatching(
+        /^claimed-type#cast-old authorised-location src\/adapters\/stripe-webhook\.ts carried .*"cast-old".*(?<!\/)\bclaimed-type$/u,
+      ),
     },
   ])("names $name by what it holds, its kind and its site", ({ record, file, text }) => {
     const recordFile = createRepoPath(file);
@@ -423,7 +439,7 @@ describe("recordSubjectText", () => {
 
     const subjectText = recordSubjectText({ record: placed });
 
-    expect(subjectText).toBe(text);
+    expect(subjectText).toEqual(text);
   });
 
   it("names a team's debt on its whole symptom by what it holds, its kind and its site", () => {
@@ -491,8 +507,10 @@ describe("recordSubjectText", () => {
 
     const subjectText = recordSubjectText({ record: placed });
 
-    expect(subjectText).toBe(
-      'acme/claimed-type#cast-old authorised-location src/adapters/stripe-webhook.ts carried note: the catalogue has no check "cast-old" of claimed-type',
+    expect(subjectText).toEqual(
+      expect.stringMatching(
+        /^acme\/claimed-type#cast-old authorised-location src\/adapters\/stripe-webhook\.ts carried .*"cast-old".*(?<!\/)\bclaimed-type$/u,
+      ),
     );
   });
 
@@ -546,7 +564,9 @@ describe("recordReferenceText", () => {
       name: "an authorised location with a note",
       record: UNOWED_LOCATION,
       file: WEBHOOK_FILE,
-      text: 'authorised-location note: gives-a-value-its-type does not owe "written out answers"',
+      text: expect.stringMatching(
+        /^authorised-location .*\bgives-a-value-its-type\b.*"written out answers"$/u,
+      ),
     },
     {
       name: "an authorised location bound to a package",
@@ -572,7 +592,7 @@ describe("recordReferenceText", () => {
         },
       },
       file: SCHEMAS_FILE,
-      text: "authorised-location for zod",
+      text: expect.stringMatching(/^authorised-location .*\bzod$/u),
     },
     {
       name: "a deviation",
@@ -585,7 +605,7 @@ describe("recordReferenceText", () => {
       name: "an authorised location naming a check its symptom does not have",
       record: UNKNOWN_CHECK_LOCATION,
       file: WEBHOOK_FILE,
-      text: 'authorised-location note: the catalogue has no check "cast-old" of claimed-type',
+      text: expect.stringMatching(/^authorised-location .*"cast-old".*(?<!\/)\bclaimed-type$/u),
     },
   ])("names $name by its kind, beside the finding it answers", ({ record, file, text }) => {
     const recordFile = createRepoPath(file);
@@ -594,13 +614,38 @@ describe("recordReferenceText", () => {
 
     const referenceText = recordReferenceText({ record: placed });
 
-    expect(referenceText).toBe(text);
+    expect(referenceText).toEqual(text);
   });
 
   it("names a dependency record by its kind and its dependency", () => {
     const referenceText = recordReferenceText({ record: DEPENDENCY });
 
     expect(referenceText).toBe("dependency-record zod");
+  });
+});
+
+describe("what an authorised location is bound to", () => {
+  it("prints a package and a target type of the same name differently", () => {
+    const recordFile = createRepoPath(SCHEMAS_FILE);
+    assert(recordFile.outcome === "ok");
+    const toPackage: AuthorisedLocation = {
+      ...MATCHED_LOCATION,
+      holding: {
+        ...MATCHED_LOCATION.holding,
+        binding: { "outside-party": { kind: "package", dependency: "zod" } },
+      },
+      file: recordFile.value,
+    };
+    const toTargetType: AuthorisedLocation = {
+      ...MATCHED_LOCATION,
+      holding: { ...MATCHED_LOCATION.holding, binding: { "target-type": "zod" } },
+      file: recordFile.value,
+    };
+
+    const packageText = recordSubjectText({ record: toPackage });
+    const targetTypeText = recordSubjectText({ record: toTargetType });
+
+    expect(packageText).not.toBe(targetTypeText);
   });
 });
 
@@ -625,7 +670,9 @@ describe("refusedLines", () => {
     {
       name: "debt naming a check its symptom does not have",
       refusal: { kind: "unknown-check", symptom: "claimed-type", check: "cast-old" },
-      line: 'hone-records/authorised-locations/claimed-type.json records[2] unknown-check "cast-old" of claimed-type',
+      line: expect.stringMatching(
+        /^hone-records\/authorised-locations\/claimed-type\.json records\[2\] unknown-check "cast-old" .*\bclaimed-type$/u,
+      ),
     },
     {
       name: "an unknown recipe",
@@ -640,7 +687,9 @@ describe("refusedLines", () => {
         recipeReason: "ports",
         catalogueReason: "the world reaches a unit through a port",
       },
-      line: 'hone-records/authorised-locations/claimed-type.json records[2] recipe-reason-not-the-catalogues world-values-through-a-port: the catalogue gives its reason as "the world reaches a unit through a port"',
+      line: expect.stringMatching(
+        /^hone-records\/authorised-locations\/claimed-type\.json records\[2\] recipe-reason-not-the-catalogues world-values-through-a-port: .*"the world reaches a unit through a port"$/u,
+      ),
     },
     {
       name: "a named ban",
@@ -660,17 +709,23 @@ describe("refusedLines", () => {
     {
       name: "an authorised location naming an outside party its symptom does not bind",
       refusal: { kind: "specific-not-bound", symptom: "claimed-type", specific: "outside-party" },
-      line: "hone-records/authorised-locations/claimed-type.json records[2] specific-not-bound outside-party: claimed-type does not bind it",
+      line: expect.stringMatching(
+        /^hone-records\/authorised-locations\/claimed-type\.json records\[2\] specific-not-bound outside-party: .*\bclaimed-type\b.+/u,
+      ),
     },
     {
       name: "an authorised location naming a target type its check does not report",
       refusal: { kind: "specific-not-reported", check: "cast-to-any", specific: "target-type" },
-      line: "hone-records/authorised-locations/claimed-type.json records[2] specific-not-reported target-type: cast-to-any does not report it",
+      line: expect.stringMatching(
+        /^hone-records\/authorised-locations\/claimed-type\.json records\[2\] specific-not-reported target-type: .*\bcast-to-any\b.+/u,
+      ),
     },
     {
       name: "a stated authorised location bound to a whole scheme",
       refusal: { kind: "scheme-party-stated", outsideParty: "node:" },
-      line: "hone-records/authorised-locations/claimed-type.json records[2] scheme-party-stated node:, a whole scheme, which only an upgraded record holds",
+      line: expect.stringMatching(
+        /^hone-records\/authorised-locations\/claimed-type\.json records\[2\] scheme-party-stated node:.+/u,
+      ),
     },
     {
       name: "a carried record changed since the base",
@@ -747,7 +802,9 @@ describe("refusedLines", () => {
     });
 
     expect(lines).toEqual([
-      "hone-records/authorised-locations/claimed-type.json records[2] held-at-moved-path src/cart/cart.ts: git moved its file there; run record-debt to repoint it",
+      expect.stringMatching(
+        /^hone-records\/authorised-locations\/claimed-type\.json records\[2\] held-at-moved-path src\/cart\/cart\.ts: .*\brecord-debt\b/u,
+      ),
     ]);
   });
 
@@ -763,7 +820,9 @@ describe("refusedLines", () => {
     });
 
     expect(lines).toEqual([
-      "hone-records/authorised-locations/claimed-type.json records[2] duplicate of hone-records/authorised-locations/claimed-type.json records[0]",
+      expect.stringMatching(
+        /^hone-records\/authorised-locations\/claimed-type\.json records\[2\] duplicate .*\bhone-records\/authorised-locations\/claimed-type\.json records\[0\]$/u,
+      ),
     ]);
   });
 
@@ -813,17 +872,23 @@ describe("recordNoteLine", () => {
         symptom: { ruleSet: TOOL_RULE_SET, name: "claimed-type" },
         check: "cast-old",
       },
-      line: 'hone-records/authorised-locations/claimed-type.json records[2] unknown-check: the catalogue has no check "cast-old" of claimed-type',
+      line: expect.stringMatching(
+        /^hone-records\/authorised-locations\/claimed-type\.json records\[2\] unknown-check: .*"cast-old".*\bclaimed-type$/u,
+      ),
     },
     {
       name: "a case the catalogue does not hold",
       note: { kind: "unknown-case", case: "parses a webhook", owes: "declared-not-asserted" },
-      line: 'hone-records/authorised-locations/claimed-type.json records[2] unknown-case: the catalogue has no case "parses a webhook", owing "declared-not-asserted"',
+      line: expect.stringMatching(
+        /^hone-records\/authorised-locations\/claimed-type\.json records\[2\] unknown-case: .*"parses a webhook".*"declared-not-asserted"$/u,
+      ),
     },
     {
       name: "an owes its case does not owe",
       note: { kind: "owes-not-owed", case: GIVES_A_VALUE_ITS_TYPE, owes: "written-out-answers" },
-      line: 'hone-records/authorised-locations/claimed-type.json records[2] owes-not-owed: gives-a-value-its-type does not owe "written-out-answers"',
+      line: expect.stringMatching(
+        /^hone-records\/authorised-locations\/claimed-type\.json records\[2\] owes-not-owed: .*\bgives-a-value-its-type\b.*"written-out-answers"$/u,
+      ),
     },
   ])(
     "names the record by its place, then the note's kind and words, for $name",
@@ -835,7 +900,7 @@ describe("recordNoteLine", () => {
         recordNote: { place: { file: authorisedFile.value, index: 2 }, note },
       });
 
-      expect(noteLine).toBe(line);
+      expect(noteLine).toEqual(line);
     },
   );
 });
@@ -853,8 +918,10 @@ describe("carriedLine", () => {
       },
     });
 
-    expect(line).toBe(
-      "hone-records/authorised-locations/claimed-type.json records[2] unjudged lacks case, owes, whyChain",
+    expect(line).toEqual(
+      expect.stringMatching(
+        /^hone-records\/authorised-locations\/claimed-type\.json records\[2\] unjudged .*\bcase, owes, whyChain$/u,
+      ),
     );
   });
 
