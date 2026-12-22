@@ -389,7 +389,7 @@ const createCastSelection = (request: { readonly edition: Edition }) =>
       address: "claimed-type#cast-expressions",
       ruleSet: TOOL_RULE_SET,
       engine: "eslint",
-      checkOptions: { kind: "none" },
+      checkOptions: { kind: "piece" },
       anchor: { kind: "file" },
       pieceRoot: "/install/pieces",
       settings: {},

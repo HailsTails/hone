@@ -1,0 +1,24 @@
+{
+  "version": 2,
+  "anchor": {
+    "kind": "file"
+  },
+  "scope": "tests",
+  "settings": {
+    "pluginNamespace": "hone-double-with-a-body-stub-implementation",
+    "reuses": "eslint",
+    "rule": "no-restricted-syntax",
+    "optionsByEdition": {
+      "1": [
+        "CallExpression[callee.type='MemberExpression'][callee.computed=false][callee.property.type='Identifier'][callee.property.name='mockImplementation']",
+        "CallExpression[callee.type='MemberExpression'][callee.computed=false][callee.property.type='Identifier'][callee.property.name='fn'][callee.object.type='Identifier'][callee.object.name='vi'][arguments.length>0]"
+      ],
+      "2": [
+        "CallExpression[callee.type='MemberExpression'][callee.computed=false][callee.property.type='Identifier'][callee.property.name='mockImplementation']",
+        "CallExpression[callee.type='MemberExpression'][callee.computed=false][callee.property.type='Identifier'][callee.property.name='fn'][callee.object.type='Identifier'][callee.object.name='vi'][arguments.length>0]",
+        "CallExpression[callee.type='MemberExpression'][callee.computed=false][callee.property.type='Identifier'][callee.property.name='fn'][callee.object.type='Identifier'][callee.object.name='jest'][arguments.length>0]"
+      ]
+    }
+  },
+  "editions": ["1", "2"]
+}

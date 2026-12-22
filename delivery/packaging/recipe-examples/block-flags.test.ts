@@ -9,7 +9,7 @@ const ANY = {
   address: "untyped-value#explicit-any",
   ruleSet: "hone",
   engine: "eslint",
-  checkOptions: { kind: "none" },
+  checkOptions: { kind: "piece" },
   settings: {},
   pieceRoot: "/repo/untyped-value/explicit-any",
   anchor: { kind: "file" },

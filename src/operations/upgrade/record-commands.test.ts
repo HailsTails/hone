@@ -210,7 +210,7 @@ const createLoopSettings = (request: {
           address: LOOP_ADDRESS,
           ruleSet: TOOL_RULE_SET,
           engine: "eslint",
-          checkOptions: { kind: "none" },
+          checkOptions: { kind: "piece" },
           pieceRoot: "/install/loop",
           settings: {},
           checkSettings: {},

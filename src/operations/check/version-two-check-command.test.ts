@@ -310,7 +310,7 @@ describe("the run's forfeiture against the override each check carries", () => {
             ruleSet: TOOL_RULE_SET,
             engine: "eslint",
             edition: request.edition,
-            checkOptions: { kind: "none" },
+            checkOptions: { kind: "piece" },
             anchor: { kind: "file" },
             pieceRoot: "/install/pieces",
             settings: {},

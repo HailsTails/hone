@@ -102,7 +102,7 @@ const createBindings = (edition: Edition): NamedEslintRunRequest["bindings"] => 
     address: "authored-class-or-this#class-keyword",
     ruleSet: TOOL_RULE_SET,
     engine: "eslint",
-    checkOptions: { kind: "none" },
+    checkOptions: { kind: "piece" },
     anchor: { kind: "keyword", keyword: "class" },
     pieceRoot: `${INSTALL_ROOT}/src/infrastructure/engines/protocol/plugin-rules`,
     settings: {

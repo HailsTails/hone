@@ -117,11 +117,9 @@ export const readRule = (request: {
   const settings = parsed.data;
   const { checkOptions } = binding;
   const options =
-    checkOptions.kind === "none"
-      ? []
-      : checkOptions.kind === "piece"
-        ? ruleOptionsOf({ settings, edition: binding.edition })
-        : createArguments(checkOptions);
+    checkOptions.kind === "piece"
+      ? ruleOptionsOf({ settings, edition: binding.edition })
+      : createArguments(checkOptions);
   if (!("pluginNamespace" in settings)) {
     return { outcome: "ok", value: { kind: "native", id: settings.rule, options } };
   }

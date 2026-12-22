@@ -72,7 +72,7 @@ const ESLINT_BINDING = {
   ...WALKER_BINDING,
   ruleSet: "hone",
   engine: ESLINT,
-  checkOptions: { kind: "none" },
+  checkOptions: { kind: "piece" },
 } satisfies Omit<LintCheckBinding, "edition">;
 
 const CONTENT = createRuleContent<Check>({ catalogues: [] });

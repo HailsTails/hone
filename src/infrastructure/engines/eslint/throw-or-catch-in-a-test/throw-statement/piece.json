@@ -1,0 +1,13 @@
+{
+  "version": 2,
+  "anchor": {
+    "kind": "file"
+  },
+  "scope": "tests",
+  "settings": {
+    "pluginNamespace": "hone-throw-or-catch-in-a-test-throw-statement",
+    "reuses": "eslint",
+    "rule": "no-restricted-syntax",
+    "options": ["ThrowStatement"]
+  }
+}

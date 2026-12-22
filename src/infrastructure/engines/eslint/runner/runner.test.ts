@@ -20,9 +20,15 @@ describe("runner", () => {
   it("exports a checks runner module core accepts, projecting config overrides and inline disables", () => {
     const parsed = namedChecksRunnerModuleSchema.safeParse(namedChecksRunner);
 
-    expect(parsed).toMatchObject({
+    expect(parsed).toEqual({
       success: true,
-      data: { fileScope: "typescript", projectedKinds: ["config-override", "inline-disable"] },
+      data: {
+        fileScope: "typescript",
+        projectedKinds: ["config-override", "inline-disable"],
+        run: expect.any(Function),
+        conform: expect.any(Function),
+        project: expect.any(Function),
+      },
     });
   });
 
@@ -37,7 +43,7 @@ describe("runner", () => {
         address: "first-symptom#first-check",
         ruleSet: "hone",
         engine: "eslint",
-        checkOptions: { kind: "none" },
+        checkOptions: { kind: "piece" },
         anchor: { kind: "file" },
         pieceRoot: "/install/checks/eslint/first-symptom/first-check",
         checkSettings: {},

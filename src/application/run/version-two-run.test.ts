@@ -303,7 +303,7 @@ const CAST_BINDING = {
   address: "claimed-type#cast-expressions",
   ruleSet: TOOL_RULE_SET,
   engine: ESLINT,
-  checkOptions: { kind: "none" },
+  checkOptions: { kind: "piece" },
   anchor: { kind: "file" },
   pieceRoot: "/install/pieces",
   settings: {},

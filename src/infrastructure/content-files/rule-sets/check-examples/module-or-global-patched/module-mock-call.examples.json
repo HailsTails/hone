@@ -1,0 +1,369 @@
+{
+  "flag": [
+    {
+      "name": "vi.mock of a module",
+      "fileName": "store.test.ts",
+      "source": "vi.mock(\"./store.ts\");\n",
+      "expectedLines": [1]
+    },
+    {
+      "name": "vi.mock in a tsx test",
+      "fileName": "view.test.tsx",
+      "source": "import { vi } from \"vitest\";\nvi.mock(\"module\");\n",
+      "expectedLines": [2]
+    },
+    {
+      "name": "global stub and environment writes",
+      "fileName": "globals.test.ts",
+      "source": "vi.stubGlobal('focus', value);\nvi.stubEnv('MODE', 'test');\nprocess.env.MODE = 'test';\ndelete process.env.OLD;\nprocess.env.COUNT++;",
+      "expectedLines": [1, 2, 3, 4, 5],
+      "edition": "2"
+    },
+    {
+      "name": "bracket and template forms of global stubs and environment writes",
+      "fileName": "globals.test.ts",
+      "source": "vi['stubGlobal']('focus', value);\nvi[`stubEnv`]('MODE', 'test');\nprocess['env'].MODE = 'test';\nprocess[`env`].MODE = 'test';\nprocess.env['MODE'] = 'test';",
+      "expectedLines": [1, 2, 3, 4, 5],
+      "edition": "2"
+    },
+    {
+      "name": "optional deletes of environment entries",
+      "fileName": "globals.test.ts",
+      "source": "delete process.env?.OLD;\ndelete process?.env.OLD;\ndelete process?.env?.['OLD'];\ndelete process?.env;\ndelete process.env;",
+      "expectedLines": [1, 2, 3, 4, 5],
+      "edition": "2"
+    },
+    {
+      "name": "jest module mocks from edition three",
+      "fileName": "store.test.ts",
+      "source": "jest.mock('./store.ts');\njest.doMock('./store.ts');\njest.unstable_mockModule('./store.ts', factory);",
+      "expectedLines": [1, 2, 3],
+      "edition": "3"
+    },
+    {
+      "name": "global stub and environment writes at edition three",
+      "fileName": "globals.test.ts",
+      "source": "vi.stubGlobal('focus', value);\nvi.stubEnv('MODE', 'test');\nprocess.env.MODE = 'test';\ndelete process.env.OLD;\nprocess.env.COUNT++;",
+      "expectedLines": [1, 2, 3, 4, 5],
+      "edition": "3"
+    },
+    {
+      "name": "bracket and template forms of global stubs and environment writes at edition three",
+      "fileName": "globals.test.ts",
+      "source": "vi['stubGlobal']('focus', value);\nvi[`stubEnv`]('MODE', 'test');\nprocess['env'].MODE = 'test';\nprocess[`env`].MODE = 'test';\nprocess.env['MODE'] = 'test';",
+      "expectedLines": [1, 2, 3, 4, 5],
+      "edition": "3"
+    },
+    {
+      "name": "optional deletes of environment entries at edition three",
+      "fileName": "globals.test.ts",
+      "source": "delete process.env?.OLD;\ndelete process?.env.OLD;\ndelete process?.env?.['OLD'];\ndelete process?.env;\ndelete process.env;",
+      "expectedLines": [1, 2, 3, 4, 5],
+      "edition": "3"
+    },
+    {
+      "name": "the environment object itself written at edition two",
+      "fileName": "globals.test.ts",
+      "source": "process.env = {};\nprocess['env'] = {};\nprocess[`env`] = {};\ndelete process['env'];\ndelete process[`env`];\nprocess.env++;",
+      "expectedLines": [1, 2, 3, 4, 5, 6],
+      "edition": "2"
+    },
+    {
+      "name": "the environment object itself written at edition three",
+      "fileName": "globals.test.ts",
+      "source": "process.env = {};\nprocess['env'] = {};\nprocess[`env`] = {};\ndelete process['env'];\ndelete process[`env`];\nprocess.env++;",
+      "expectedLines": [1, 2, 3, 4, 5, 6],
+      "edition": "3"
+    }
+  ],
+  "allow": [
+    {
+      "name": "injected stub port",
+      "fileName": "port.test.ts",
+      "source": "const port = vi.fn();\nconst other = { mock: vi.fn() };\n",
+      "expectedLines": []
+    },
+    {
+      "name": "vi.mock outside a test file",
+      "fileName": "helper.ts",
+      "source": "vi.mock(\"module\");\n",
+      "expectedLines": []
+    },
+    {
+      "name": "bracket access is not detected",
+      "fileName": "bracket.test.ts",
+      "source": "vi[\"mock\"](\"module\");\n",
+      "expectedLines": []
+    },
+    {
+      "name": "edition one does not adopt global patches",
+      "fileName": "globals.test.ts",
+      "source": "vi.stubGlobal('focus', value);\nvi.stubEnv('MODE', 'test');",
+      "expectedLines": []
+    },
+    {
+      "name": "global spies are outside this check",
+      "fileName": "globals.test.ts",
+      "source": "vi.spyOn(globalThis, 'fetch');",
+      "expectedLines": [],
+      "edition": "2"
+    },
+    {
+      "name": "environment reads and aliases",
+      "fileName": "globals.test.ts",
+      "source": "const environment = process.env;\nenvironment.MODE = 'test';\nconst mode = process.env.MODE;",
+      "expectedLines": [],
+      "edition": "2"
+    },
+    {
+      "name": "global patch outside a test",
+      "fileName": "setup.ts",
+      "source": "vi.stubGlobal('focus', value);\nprocess.env.MODE = 'test';",
+      "expectedLines": [],
+      "edition": "2"
+    },
+    {
+      "name": "jest module mocks before edition three",
+      "fileName": "store.test.ts",
+      "source": "jest.mock('./store.ts');\njest.doMock('./store.ts');",
+      "expectedLines": [],
+      "edition": "2"
+    },
+    {
+      "name": "global stub names on another receiver",
+      "fileName": "globals.test.ts",
+      "source": "other.stubGlobal('focus', value);\nother['stubEnv']('MODE', 'test');\nother.mock('./store.ts');",
+      "expectedLines": [],
+      "edition": "3"
+    },
+    {
+      "name": "environment writes on another object",
+      "fileName": "globals.test.ts",
+      "source": "settings.env.MODE = 'test';\ndelete settings.env.OLD;\nsettings.env.COUNT++;",
+      "expectedLines": [],
+      "edition": "2"
+    },
+    {
+      "name": "other unary operators on an environment entry",
+      "fileName": "globals.test.ts",
+      "source": "const kind = typeof process.env.MODE;\nconst unset = !process.env.MODE;",
+      "expectedLines": [],
+      "edition": "2"
+    },
+    {
+      "name": "global spies are outside this check at edition three",
+      "fileName": "globals.test.ts",
+      "source": "vi.spyOn(globalThis, 'fetch');",
+      "expectedLines": [],
+      "edition": "3"
+    },
+    {
+      "name": "environment reads and aliases at edition three",
+      "fileName": "globals.test.ts",
+      "source": "const environment = process.env;\nenvironment.MODE = 'test';\nconst mode = process.env.MODE;",
+      "expectedLines": [],
+      "edition": "3"
+    },
+    {
+      "name": "global patch outside a test at edition three",
+      "fileName": "setup.ts",
+      "source": "vi.stubGlobal('focus', value);\nprocess.env.MODE = 'test';",
+      "expectedLines": [],
+      "edition": "3"
+    },
+    {
+      "name": "environment writes on another object at edition three",
+      "fileName": "globals.test.ts",
+      "source": "settings.env.MODE = 'test';\ndelete settings.env.OLD;\nsettings.env.COUNT++;",
+      "expectedLines": [],
+      "edition": "3"
+    },
+    {
+      "name": "other unary operators on an environment entry at edition three",
+      "fileName": "globals.test.ts",
+      "source": "const kind = typeof process.env.MODE;\nconst unset = !process.env.MODE;",
+      "expectedLines": [],
+      "edition": "3"
+    },
+    {
+      "name": "other process members at edition two",
+      "fileName": "globals.test.ts",
+      "source": "process.exitCode = 1;\nprocess['exitCode'] = 1;\ndelete process.exitCode;\nprocess.exitCode++;\ndelete process?.exitCode;",
+      "expectedLines": [],
+      "edition": "2"
+    },
+    {
+      "name": "optional environment reads and other objects at edition two",
+      "fileName": "globals.test.ts",
+      "source": "const kind = typeof process.env?.MODE;\ndelete settings?.env.OLD;",
+      "expectedLines": [],
+      "edition": "2"
+    },
+    {
+      "name": "templates holding a value at edition two",
+      "fileName": "globals.test.ts",
+      "source": "vi[`stubEnv${suffix}`]('MODE', 'test');\nprocess[`env${suffix}`].MODE = 'test';",
+      "expectedLines": [],
+      "edition": "2"
+    },
+    {
+      "name": "members named by a variable at edition two",
+      "fileName": "globals.test.ts",
+      "source": "vi[mock]('./store.ts');\nvi[stubGlobal]('focus', value);",
+      "expectedLines": [],
+      "edition": "2"
+    },
+    {
+      "name": "other process members at edition three",
+      "fileName": "globals.test.ts",
+      "source": "process.exitCode = 1;\nprocess['exitCode'] = 1;\ndelete process.exitCode;\nprocess.exitCode++;\ndelete process?.exitCode;",
+      "expectedLines": [],
+      "edition": "3"
+    },
+    {
+      "name": "optional environment reads and other objects at edition three",
+      "fileName": "globals.test.ts",
+      "source": "const kind = typeof process.env?.MODE;\ndelete settings?.env.OLD;",
+      "expectedLines": [],
+      "edition": "3"
+    },
+    {
+      "name": "templates holding a value at edition three",
+      "fileName": "globals.test.ts",
+      "source": "vi[`stubEnv${suffix}`]('MODE', 'test');\nprocess[`env${suffix}`].MODE = 'test';",
+      "expectedLines": [],
+      "edition": "3"
+    },
+    {
+      "name": "members named by a variable at edition three",
+      "fileName": "globals.test.ts",
+      "source": "vi[mock]('./store.ts');\nvi[stubGlobal]('focus', value);",
+      "expectedLines": [],
+      "edition": "3"
+    },
+    {
+      "name": "mock on another receiver",
+      "fileName": "store.test.ts",
+      "source": "other.mock('./store.ts');",
+      "expectedLines": []
+    },
+    {
+      "name": "a mock named by a variable",
+      "fileName": "store.test.ts",
+      "source": "vi[mock]('./store.ts');",
+      "expectedLines": []
+    },
+    {
+      "name": "other jest members at edition three",
+      "fileName": "store.test.ts",
+      "source": "jest.useFakeTimers();\njest.spyOn(store, 'read');",
+      "expectedLines": [],
+      "edition": "3"
+    },
+    {
+      "name": "another object's env at edition two",
+      "fileName": "globals.test.ts",
+      "source": "settings.env = {};\ndelete settings.env;\nsettings.env++;\nsettings['env'].MODE = 'test';",
+      "expectedLines": [],
+      "edition": "2"
+    },
+    {
+      "name": "the environment named by a variable at edition two",
+      "fileName": "globals.test.ts",
+      "source": "process[env] = {};\nprocess[env].MODE = 'test';\ndelete process[env];\ndelete process[env].OLD;\nprocess[env]++;\nprocess[env].COUNT++;",
+      "expectedLines": [],
+      "edition": "2"
+    },
+    {
+      "name": "the environment named by a template holding a value at edition two",
+      "fileName": "globals.test.ts",
+      "source": "process[`env${suffix}`] = {};\ndelete process[`env${suffix}`];\ndelete process[`env${suffix}`].OLD;\nprocess[`env${suffix}`]++;\nprocess[`env${suffix}`].COUNT++;",
+      "expectedLines": [],
+      "edition": "2"
+    },
+    {
+      "name": "other stub names at edition two",
+      "fileName": "globals.test.ts",
+      "source": "other.stubGlobal('focus', value);\nvi[`stubAll`]('focus');\nvi['stubAll']('focus');",
+      "expectedLines": [],
+      "edition": "2"
+    },
+    {
+      "name": "another object's env at edition three",
+      "fileName": "globals.test.ts",
+      "source": "settings.env = {};\ndelete settings.env;\nsettings.env++;\nsettings['env'].MODE = 'test';",
+      "expectedLines": [],
+      "edition": "3"
+    },
+    {
+      "name": "the environment named by a variable at edition three",
+      "fileName": "globals.test.ts",
+      "source": "process[env] = {};\nprocess[env].MODE = 'test';\ndelete process[env];\ndelete process[env].OLD;\nprocess[env]++;\nprocess[env].COUNT++;",
+      "expectedLines": [],
+      "edition": "3"
+    },
+    {
+      "name": "the environment named by a template holding a value at edition three",
+      "fileName": "globals.test.ts",
+      "source": "process[`env${suffix}`] = {};\ndelete process[`env${suffix}`];\ndelete process[`env${suffix}`].OLD;\nprocess[`env${suffix}`]++;\nprocess[`env${suffix}`].COUNT++;",
+      "expectedLines": [],
+      "edition": "3"
+    },
+    {
+      "name": "other stub names at edition three",
+      "fileName": "globals.test.ts",
+      "source": "other.stubGlobal('focus', value);\nvi[`stubAll`]('focus');\nvi['stubAll']('focus');",
+      "expectedLines": [],
+      "edition": "3"
+    },
+    {
+      "name": "writes to other process members, in every member form, at edition two",
+      "fileName": "globals.test.ts",
+      "source": "process.argv = [];\nprocess['argv'] = [];\nprocess[`argv`] = [];\nprocess[argv] = [];\ndelete process.argv;\ndelete process['argv'];\ndelete process[`argv`];\ndelete process[argv];\nprocess.argv++;\nprocess['argv']++;\nprocess[`argv`]++;\nprocess[argv]++;\nprocess.argv.length = 0;\nprocess['argv'].length = 0;\nprocess[`argv`].length = 0;\nprocess[argv].length = 0;\ndelete process.argv.first;\ndelete process['argv'].first;\ndelete process[`argv`].first;\ndelete process[argv].first;\nprocess.argv.length++;\nprocess['argv'].length++;\nprocess[`argv`].length++;\nprocess[argv].length++;",
+      "expectedLines": [],
+      "edition": "2"
+    },
+    {
+      "name": "optional reads, and optional deletes that reach no environment, at edition two",
+      "fileName": "globals.test.ts",
+      "source": "const kind = typeof process?.env;\nconst entry = typeof process?.env.MODE;\nvoid process?.env?.MODE;\ndelete settings?.env;\ndelete settings?.env.OLD;\ndelete process?.[env];\ndelete process?.[env].OLD;\ndelete process?.['argv'];\ndelete process?.['argv'].first;\ndelete process?.[`argv`];\ndelete process?.[`argv`].first;\ndelete process?.argv;\ndelete process?.argv.first;\ndelete process?.[`env${suffix}`];\ndelete process?.[`env${suffix}`].OLD;",
+      "expectedLines": [],
+      "edition": "2"
+    },
+    {
+      "name": "writes to other process members, in every member form, at edition three",
+      "fileName": "globals.test.ts",
+      "source": "process.argv = [];\nprocess['argv'] = [];\nprocess[`argv`] = [];\nprocess[argv] = [];\ndelete process.argv;\ndelete process['argv'];\ndelete process[`argv`];\ndelete process[argv];\nprocess.argv++;\nprocess['argv']++;\nprocess[`argv`]++;\nprocess[argv]++;\nprocess.argv.length = 0;\nprocess['argv'].length = 0;\nprocess[`argv`].length = 0;\nprocess[argv].length = 0;\ndelete process.argv.first;\ndelete process['argv'].first;\ndelete process[`argv`].first;\ndelete process[argv].first;\nprocess.argv.length++;\nprocess['argv'].length++;\nprocess[`argv`].length++;\nprocess[argv].length++;",
+      "expectedLines": [],
+      "edition": "3"
+    },
+    {
+      "name": "optional reads, and optional deletes that reach no environment, at edition three",
+      "fileName": "globals.test.ts",
+      "source": "const kind = typeof process?.env;\nconst entry = typeof process?.env.MODE;\nvoid process?.env?.MODE;\ndelete settings?.env;\ndelete settings?.env.OLD;\ndelete process?.[env];\ndelete process?.[env].OLD;\ndelete process?.['argv'];\ndelete process?.['argv'].first;\ndelete process?.[`argv`];\ndelete process?.[`argv`].first;\ndelete process?.argv;\ndelete process?.argv.first;\ndelete process?.[`env${suffix}`];\ndelete process?.[`env${suffix}`].OLD;",
+      "expectedLines": [],
+      "edition": "3"
+    },
+    {
+      "name": "a jest member named by a variable at edition three",
+      "fileName": "store.test.ts",
+      "source": "jest[mock]('./store.ts');",
+      "expectedLines": [],
+      "edition": "3"
+    },
+    {
+      "name": "a delete through a non-null or type assertion is not detected at edition two",
+      "fileName": "globals.test.ts",
+      "source": "delete (process.env.OLD)!;\ndelete (process.env.OLD as unknown as string);\ndelete process.env!.OLD;\ndelete (process.env)!;\ndelete (process.env as unknown as string);",
+      "expectedLines": [],
+      "edition": "2"
+    },
+    {
+      "name": "a delete through a non-null or type assertion is not detected at edition three",
+      "fileName": "globals.test.ts",
+      "source": "delete (process.env.OLD)!;\ndelete (process.env.OLD as unknown as string);\ndelete process.env!.OLD;\ndelete (process.env)!;\ndelete (process.env as unknown as string);",
+      "expectedLines": [],
+      "edition": "3"
+    }
+  ]
+}

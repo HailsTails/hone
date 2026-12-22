@@ -432,7 +432,7 @@ describe("createUpgradeBefore", () => {
       {
         address: "loop-keyword#loops",
         anchor: { kind: "file" },
-        checkOptions: { kind: "none" },
+        checkOptions: { kind: "piece" },
         checkSettings: {},
         edition: "1",
         engine: "eslint",

@@ -509,7 +509,7 @@ const createSettingsReading = (request: {
           address: "claimed-type#cast-expressions",
           ruleSet: TOOL_RULE_SET,
           engine: ESLINT,
-          checkOptions: { kind: "none" },
+          checkOptions: { kind: "piece" },
           pieceRoot: "/install/cast",
           settings: {},
           checkSettings: {},

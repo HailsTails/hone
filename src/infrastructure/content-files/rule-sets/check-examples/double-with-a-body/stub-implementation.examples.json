@@ -1,0 +1,103 @@
+{
+  "flag": [
+    {
+      "name": "vi.fn with an implementation",
+      "fileName": "clock.test.ts",
+      "source": "const clock = { now: vi.fn(() => 1) };\n",
+      "expectedLines": [1]
+    },
+    {
+      "name": "mockImplementation call",
+      "fileName": "port.test.ts",
+      "source": "const port = vi.fn();\nport.mockImplementation(() => 2);\n",
+      "expectedLines": [2]
+    },
+    {
+      "name": "jest.fn with an implementation from edition two",
+      "fileName": "clock.test.ts",
+      "source": "const clock = { now: jest.fn(() => 1) };\n",
+      "expectedLines": [1],
+      "edition": "2"
+    }
+  ],
+  "allow": [
+    {
+      "name": "vi.fn with a fixed return value",
+      "fileName": "value.test.ts",
+      "source": "const port = vi.fn().mockReturnValue(1);\n",
+      "expectedLines": []
+    },
+    {
+      "name": "mockResolvedValue",
+      "fileName": "resolved.test.ts",
+      "source": "const port = vi.fn().mockResolvedValue(1);\n",
+      "expectedLines": []
+    },
+    {
+      "name": "vi.fn with an implementation outside a test file",
+      "fileName": "helper.ts",
+      "source": "export const port = vi.fn(() => 1);\n",
+      "expectedLines": []
+    },
+    {
+      "name": "jest.fn with an implementation at edition one",
+      "fileName": "clock.test.ts",
+      "source": "const clock = { now: jest.fn(() => 1) };\n",
+      "expectedLines": []
+    },
+    {
+      "name": "a factory named fn on another receiver",
+      "fileName": "clock.test.ts",
+      "source": "const clock = { now: factory.fn(() => 1) };\n",
+      "expectedLines": [],
+      "edition": "2"
+    },
+    {
+      "name": "another vi member given a function",
+      "fileName": "clock.test.ts",
+      "source": "vi.waitFor(() => ready);\n",
+      "expectedLines": [],
+      "edition": "2"
+    },
+    {
+      "name": "vi.fn reached by brackets",
+      "fileName": "clock.test.ts",
+      "source": "const clock = { now: vi['fn'](() => 1) };\n",
+      "expectedLines": [],
+      "edition": "2"
+    },
+    {
+      "name": "another vi member given a function at edition one",
+      "fileName": "clock.test.ts",
+      "source": "vi.waitFor(() => ready);\n",
+      "expectedLines": []
+    },
+    {
+      "name": "another jest member given a function at edition two",
+      "fileName": "clock.test.ts",
+      "source": "jest.spyOn(clock, 'now');\njest.isolateModules(() => load());\n",
+      "expectedLines": [],
+      "edition": "2"
+    },
+    {
+      "name": "members named by a variable",
+      "fileName": "clock.test.ts",
+      "source": "const clock = { now: vi[fn](() => 1) };\nport[mockImplementation](() => 2);\n",
+      "expectedLines": []
+    },
+    {
+      "name": "members named by a variable at edition two",
+      "fileName": "clock.test.ts",
+      "source": "const clock = { now: vi[fn](() => 1) };\nport[mockImplementation](() => 2);\nconst other = jest[fn](() => 1);\n",
+      "expectedLines": [],
+      "edition": "2"
+    },
+    {
+      "name": "jest.fn without an implementation at edition two",
+      "fileName": "clock.test.ts",
+      "source": "const clock = { now: jest.fn() };\n",
+      "expectedLines": [],
+      "edition": "2"
+    }
+  ]
+}

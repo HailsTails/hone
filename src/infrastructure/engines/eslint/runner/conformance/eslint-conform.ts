@@ -7,13 +7,16 @@ import type {
 import type { PathPort } from "../../../../../application/ports/host/path-port.ts";
 import type { AbsolutePath } from "../../../../../domain/repository/absolute-path-types.ts";
 import type { Result } from "../../../../../domain/result.ts";
+import type { CheckScope } from "../../../../../domain/rule-set/authored-rule-set-types.ts";
 import type { SourceCase } from "../../../../../domain/rule-set/rule-set-types.ts";
 import { TOOL_IDENTITY } from "../../../../../domain/rule-set/tool-identity.ts";
 import type { CheckBinding } from "../../../../../domain/runner/check-binding.ts";
 import type { RunnerFailure } from "../../../../../domain/runner/runner-failure.ts";
 import type { RunnerClause } from "../../../../../domain/runner/runner-module-types.ts";
 import type { CaseVerdict } from "../../../../../domain/runner/runner-result-types.ts";
+import { DEFAULT_TEST_FILES } from "../../../../../domain/settings/test-files.ts";
 import { absolutePathSchema } from "../../../../content-files/absolute-path.ts";
+import { mapFileToCheckReach } from "../../../protocol/check-scope/source-scope.ts";
 import { eslintPieceSettingsSchema } from "../../../protocol/plugin-settings/eslint-piece-settings-schema.ts";
 import type {
   EslintPieceSettings,
@@ -106,27 +109,41 @@ export const parsedPluginOf = (request: { readonly loaded: ModuleLoad }): Parsed
   return { outcome: "ok", value: parsed.data.default };
 };
 
-const lintedSourceCases = (request: {
+const lintedSourceCases = async (request: {
   readonly selected: Outcome<{
     readonly plugin: LoadedEslintPlugin;
     readonly settings: EslintPieceSettings;
   }>;
   readonly cwd: AbsolutePath;
   readonly cases: readonly SourceCase[];
+  readonly scope: CheckScope | undefined;
   readonly options: RuleOptions;
   readonly eslint: Pick<EslintPort, "lintSourceCases">;
 }): Promise<Outcome<readonly CaseVerdict[]>> => {
   if (request.selected.outcome === "failed") {
-    return Promise.resolve(request.selected);
+    return request.selected;
   }
-  return request.eslint.lintSourceCases({
+  const reach = Map.groupBy(request.cases, (sourceCase) =>
+    mapFileToCheckReach({
+      file: sourceCase.fileName,
+      testFiles: DEFAULT_TEST_FILES,
+      scope: request.scope,
+    }),
+  );
+  const linted = await request.eslint.lintSourceCases({
     cwd: request.cwd,
     plugin: request.selected.value.plugin,
     pluginNamespace: request.selected.value.settings.pluginNamespace,
     rule: request.selected.value.settings.rule,
     options: request.options,
-    cases: request.cases,
+    cases: reach.get("reached") ?? [],
   });
+  if (linted.outcome === "failed") return linted;
+  const outside = (reach.get("outside") ?? []).map((sourceCase) => ({
+    caseName: sourceCase.name,
+    flaggedLines: [],
+  }));
+  return { outcome: "ok", value: [...linted.value, ...outside] };
 };
 
 export const conformedNamedCases = async (request: {
@@ -179,6 +196,7 @@ export const conformedNamedCases = async (request: {
       checkOptions: binding.checkOptions,
     }),
     cases: request.cases,
+    scope: binding.scope,
     eslint: request.eslint,
   });
 };

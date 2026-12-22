@@ -11,6 +11,12 @@
       "fileName": "src/order.integration.test.ts",
       "source": "export default { sample: 1 };",
       "expectedLines": [1]
+    },
+    {
+      "name": "re-export of a whole module and an export assignment",
+      "fileName": "src/order.test.ts",
+      "source": "export * from \"./order.ts\";\nexport = sample;",
+      "expectedLines": [1, 2]
     }
   ],
   "allow": [
@@ -24,6 +30,12 @@
       "name": "production module exports its unit",
       "fileName": "src/order.ts",
       "source": "export const order = 1;",
+      "expectedLines": []
+    },
+    {
+      "name": "an export inside a declared module",
+      "fileName": "src/order.test.ts",
+      "source": "declare module \"order\" {\n  export const sample: number;\n}",
       "expectedLines": []
     }
   ]

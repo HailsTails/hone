@@ -31,7 +31,7 @@ const EXPLICIT_ANY_BINDING = {
   pieceRoot: "/hone",
   checkSettings: {},
   address: "untyped-value#explicit-any",
-  checkOptions: { kind: "none" },
+  checkOptions: { kind: "piece" },
   anchor: { kind: "keyword", keyword: "any" },
   settings: { rule: "typescript/no-explicit-any" },
 } satisfies Omit<LintCheckBinding, "edition">;
@@ -52,7 +52,7 @@ const PARAMETER_COUNT_PROJECTION =
 
 const NAMING_BINDING = {
   address: "name-off-its-casing#naming-convention",
-  checkOptions: { kind: "none" },
+  checkOptions: { kind: "piece" },
   ruleSet: TOOL_RULE_SET,
   engine: "oxlint",
   anchor: { kind: "keyword", keyword: "identifier" },
@@ -258,7 +258,7 @@ describe("createOxlintRunner", () => {
     assert(fileName.outcome === "ok");
     const binding: LintCheckBinding = {
       address: "untyped-value#explicit-any",
-      checkOptions: { kind: "none" },
+      checkOptions: { kind: "piece" },
       ruleSet: TOOL_RULE_SET,
       engine: "oxlint",
       anchor: { kind: "keyword", keyword: "any" },
