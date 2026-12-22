@@ -1,4 +1,5 @@
 import type { Anchor } from "../finding/anchor.ts";
+import type { CheckAddressText } from "../language-layer/check-address-text.ts";
 import type { ReportedSpecifics } from "../language-layer/specifics.ts";
 import type { RepoPath } from "../repository/repo-path-types.ts";
 import type { ClauseAddress } from "../rule-set/clause-address-types.ts";
@@ -110,6 +111,12 @@ export type StaleProjectionState = StaleProjectionStates[number];
 export const STALE_PROJECTION_STATES: StaleProjectionStates = ["missing", "out-of-date"];
 
 export type CaseVerdict = {
+  readonly caseName: string;
+  readonly flaggedLines: readonly number[];
+};
+
+export type CheckCaseVerdict = {
+  readonly check: CheckAddressText;
   readonly caseName: string;
   readonly flaggedLines: readonly number[];
 };

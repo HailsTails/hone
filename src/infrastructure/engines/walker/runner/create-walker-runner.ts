@@ -16,7 +16,7 @@ import {
   mapFailureToFailures,
   type RunnerFailure,
 } from "../../../../domain/runner/runner-failure.ts";
-import type { CaseVerdict } from "../../../../domain/runner/runner-result-types.ts";
+import type { CheckCaseVerdict } from "../../../../domain/runner/runner-result-types.ts";
 import { DEFAULT_CONVENTIONS } from "../../../../domain/settings/conventions.ts";
 import { DEFAULT_TEST_FILES } from "../../../../domain/settings/test-files.ts";
 import { checkHitSchema } from "../../protocol/checks/check-wire.ts";
@@ -308,11 +308,11 @@ const caseFile = (request: { readonly sourceCase: SourceCase }): WalkerFile => (
   readText: () => ({ outcome: "ok", value: request.sourceCase.source }),
 });
 
-const createCaseVerdict = (request: {
+const createCaseVerdicts = (request: {
   readonly ports: WalkerPorts;
-  readonly binding: CheckBinding;
+  readonly bindings: readonly CheckBinding[];
   readonly sourceCase: SourceCase;
-}): Promise<Outcome<readonly CaseVerdict[]>> => {
+}): Promise<Outcome<readonly CheckCaseVerdict[]>> => {
   const repository: WalkerRepository = {
     files: [request.sourceCase.fileName],
     readPresence: ({ file }) => (file === request.sourceCase.fileName ? "present" : "absent"),
@@ -325,7 +325,7 @@ const createCaseVerdict = (request: {
   };
   return preparePieces({
     ports: request.ports,
-    bindings: [request.binding],
+    bindings: request.bindings,
     repository,
     mapBindingsToConventions: createConventionsByReaders({
       layers: request.sourceCase.layers ?? [],
@@ -338,35 +338,42 @@ const createCaseVerdict = (request: {
     const report = mapObservedToReport({
       ports: request.ports,
       prepared: prepared.value,
-      bindings: [request.binding],
+      bindings: request.bindings,
       files: [caseFile(request)],
     });
     if (report.outcome === "failed") return report;
     return {
       outcome: "ok",
-      value: [
-        {
-          caseName: request.sourceCase.name,
-          flaggedLines: [...new Set(report.value.hits.map((hit) => hit.anchor.line))],
-        },
-      ],
+      value: request.bindings.map(({ address }) => ({
+        check: address,
+        caseName: request.sourceCase.name,
+        flaggedLines: [
+          ...new Set(
+            report.value.hits
+              .filter(({ check }) => check === address)
+              .map(({ anchor }) => anchor.line),
+          ),
+        ],
+      })),
     };
   });
 };
 
 const conformCases = (request: {
   readonly ports: WalkerPorts;
-  readonly binding: CheckBinding;
+  readonly bindings: readonly CheckBinding[];
   readonly cases: readonly SourceCase[];
-}): Promise<Outcome<readonly CaseVerdict[]>> =>
-  request.cases.reduce<Promise<Outcome<readonly CaseVerdict[]>>>(
+}): Promise<Outcome<readonly CheckCaseVerdict[]>> =>
+  request.cases.reduce<Promise<Outcome<readonly CheckCaseVerdict[]>>>(
     (pending, sourceCase) =>
       pending.then((collected) =>
         collected.outcome === "failed"
           ? collected
-          : createCaseVerdict({ ports: request.ports, binding: request.binding, sourceCase }).then(
-              (next) => gatheredOutcomes({ outcomes: [collected, next] }),
-            ),
+          : createCaseVerdicts({
+              ports: request.ports,
+              bindings: request.bindings,
+              sourceCase,
+            }).then((next) => gatheredOutcomes({ outcomes: [collected, next] })),
       ),
     Promise.resolve({ outcome: "ok", value: [] }),
   );
@@ -387,7 +394,7 @@ export const createWalkerRunner = (ports: WalkerPorts): NamedChecksRunner => ({
     };
   },
   conform: (request) =>
-    conformCases({ ports, binding: request.binding, cases: request.cases }).then(
+    conformCases({ ports, bindings: request.bindings, cases: request.cases }).then(
       mapFailureToFailures,
     ),
   project: () => Promise.resolve({ outcome: "ok", value: [] }),

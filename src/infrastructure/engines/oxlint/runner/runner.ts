@@ -1,14 +1,17 @@
 import type { NamedEngineRunRequest } from "../../../../application/ports/engine/engine-run.ts";
 import type { FileTextPort } from "../../../../application/ports/file-system/file-text-port.ts";
 import { gatheredOutcomes, listedOutcome } from "../../../../domain/gathered-outcomes.ts";
+import type { AbsolutePath } from "../../../../domain/repository/absolute-path-types.ts";
 import type { Result } from "../../../../domain/result.ts";
+import type { SourceCase } from "../../../../domain/rule-set/rule-set-types.ts";
+import type { CheckBinding } from "../../../../domain/runner/check-binding.ts";
 import type { CheckNativeException } from "../../../../domain/runner/check-observations.ts";
 import type { ProjectionEntry } from "../../../../domain/runner/checks-run-report.ts";
 import {
   mapFailureToFailures,
   type RunnerFailure,
 } from "../../../../domain/runner/runner-failure.ts";
-import type { CaseVerdict } from "../../../../domain/runner/runner-result-types.ts";
+import type { CheckCaseVerdict } from "../../../../domain/runner/runner-result-types.ts";
 import { createDefaultFileTextPort } from "../../../node/file-system/file-text-port.ts";
 import { createDefaultPathPort } from "../../../node/path-port.ts";
 import type { RunnerFileScope } from "../../protocol/checks/checks-runner-module-schema.ts";
@@ -22,7 +25,7 @@ import { observeProjection, type ScopeObservation } from "./projection/observe.t
 import { createProjectionPlan } from "./projection/project.ts";
 import { findUntrackedConfig, OXLINT_PROJECTION } from "./projection/scopes.ts";
 import { readOxlintScriptExceptions } from "./script-exceptions.ts";
-import { listPeerFolders, readRule } from "./selected-rule.ts";
+import { listPeerFolders, readRule, type SelectedOxlintRule } from "./selected-rule.ts";
 import { runConfiguredOxlint } from "./toolchain/configured-oxlint.ts";
 import { createDisableInspectionSegments } from "./toolchain/disable-inspection.ts";
 import { runOxlint, type RunOxlint } from "./toolchain/oxlint-port.ts";
@@ -166,16 +169,71 @@ const project = (
   );
 };
 
+type BoundRule = { readonly binding: CheckBinding; readonly rule: SelectedOxlintRule };
+
+const readBoundRule = (request: {
+  readonly binding: CheckBinding;
+}): Result<BoundRule, RunnerFailure> => {
+  const rule = readRule(request);
+  return rule.outcome === "failed"
+    ? rule
+    : { outcome: "ok", value: { binding: request.binding, rule: rule.value } };
+};
+
+const createDistinctRuleGroups = (bound: readonly BoundRule[]): readonly (readonly BoundRule[])[] =>
+  bound.reduce<readonly (readonly BoundRule[])[]>((groups, next) => {
+    const open = groups.findIndex((group) => group.every(({ rule }) => rule.id !== next.rule.id));
+    return open === -1
+      ? [...groups, [next]]
+      : groups.map((group, index) => (index === open ? [...group, next] : group));
+  }, []);
+
+const lintRuleGroup = async (request: {
+  readonly ports: Pick<OxlintRunnerPorts, "lint" | "readToolchain">;
+  readonly workingDirectory: AbsolutePath;
+  readonly group: readonly BoundRule[];
+  readonly cases: readonly SourceCase[];
+}): Promise<Result<readonly CheckCaseVerdict[], RunnerFailure>> => {
+  const rules = request.group.map(({ rule }) => rule);
+  const toolchain = request.ports.readToolchain({
+    folder: request.workingDirectory,
+    peerFolders: listPeerFolders(rules),
+  });
+  if (toolchain.outcome === "failed") return toolchain;
+  const linted = await request.ports.lint({
+    cli: toolchain.value,
+    resolveFrom: request.workingDirectory,
+    rules,
+    sources: request.cases,
+  });
+  return linted.outcome === "failed"
+    ? linted
+    : {
+        outcome: "ok",
+        value: request.group.flatMap(({ binding, rule }) =>
+          request.cases.map(({ name }, index) => ({
+            check: binding.address,
+            caseName: name,
+            flaggedLines: linted.value
+              .filter((site) => site.index === index && site.rule === rule.id)
+              .map(({ line }) => line),
+          })),
+        ),
+      };
+};
+
 const createConform =
   (ports: Pick<OxlintRunnerPorts, "lint" | "readToolchain">) =>
   async ({
-    binding,
+    bindings,
     cases,
   }: Parameters<NamedChecksRunner["conform"]>[0]): Promise<
-    Result<readonly CaseVerdict[], RunnerFailure>
+    Result<readonly CheckCaseVerdict[], RunnerFailure>
   > => {
-    const rule = readRule({ binding });
-    if (rule.outcome === "failed") return rule;
+    const bound = gatheredOutcomes({
+      outcomes: bindings.map((binding) => listedOutcome({ outcome: readBoundRule({ binding }) })),
+    });
+    if (bound.outcome === "failed") return bound;
     const workingDirectory = path.resolve({ path: "." });
     if (workingDirectory.outcome === "failed") {
       return {
@@ -183,29 +241,12 @@ const createConform =
         error: { kind: "tool-failed", detail: "Hone cannot resolve the working directory" },
       };
     }
-    const rules = [rule.value];
-    const toolchain = ports.readToolchain({
-      folder: workingDirectory.value,
-      peerFolders: listPeerFolders(rules),
-    });
-    if (toolchain.outcome === "failed") return toolchain;
-    const linted = await ports.lint({
-      cli: toolchain.value,
-      resolveFrom: workingDirectory.value,
-      rules,
-      sources: cases,
-    });
-    return linted.outcome === "failed"
-      ? linted
-      : {
-          outcome: "ok",
-          value: cases.map(({ name }, index) => ({
-            caseName: name,
-            flaggedLines: linted.value
-              .filter((site) => site.index === index)
-              .map(({ line }) => line),
-          })),
-        };
+    const linted = await Promise.all(
+      createDistinctRuleGroups(bound.value).map((group) =>
+        lintRuleGroup({ ports, workingDirectory: workingDirectory.value, group, cases }),
+      ),
+    );
+    return gatheredOutcomes({ outcomes: linted });
   };
 
 type OxlintRunnerPorts = {
