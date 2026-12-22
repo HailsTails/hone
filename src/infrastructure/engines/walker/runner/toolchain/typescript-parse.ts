@@ -9,6 +9,7 @@ export type Statement = typescript.Statement;
 export type Identifier = typescript.Identifier;
 export type ImportDeclaration = typescript.ImportDeclaration;
 export type ImportSpecifier = typescript.ImportSpecifier;
+export type NamedImportBindings = typescript.NamedImportBindings;
 export type CallExpression = typescript.CallExpression;
 export type PropertyAccessExpression = typescript.PropertyAccessExpression;
 export type ExportDeclaration = typescript.ExportDeclaration;

@@ -1,0 +1,216 @@
+{
+  "flag": [
+    {
+      "name": "an operation building an adapter",
+      "fileName": "src/operations/place-order.ts",
+      "source": "import { createOrdersFile } from \"../adapters/orders-file.ts\";\n\nexport const orders = createOrdersFile();\n",
+      "expectedLines": [3],
+      "layers": [
+        {
+          "name": "domain",
+          "role": "domain",
+          "folders": ["src/domain"]
+        },
+        {
+          "name": "adapters",
+          "role": "adapters",
+          "folders": ["src/adapters"],
+          "reaches": ["domain"]
+        },
+        {
+          "name": "operations",
+          "role": "application",
+          "folders": ["src/operations"],
+          "reaches": ["domain", "adapters"]
+        },
+        {
+          "name": "main",
+          "role": "root",
+          "folders": ["src/main"]
+        }
+      ]
+    },
+    {
+      "name": "an operation building an adapter inside a function",
+      "fileName": "src/operations/place-order.ts",
+      "source": "import { createOrdersFile } from \"../adapters/orders-file.ts\";\n\nexport const place = () => createOrdersFile().write();\n",
+      "expectedLines": [3],
+      "layers": [
+        {
+          "name": "domain",
+          "role": "domain",
+          "folders": ["src/domain"]
+        },
+        {
+          "name": "adapters",
+          "role": "adapters",
+          "folders": ["src/adapters"],
+          "reaches": ["domain"]
+        },
+        {
+          "name": "operations",
+          "role": "application",
+          "folders": ["src/operations"],
+          "reaches": ["domain", "adapters"]
+        },
+        {
+          "name": "main",
+          "role": "root",
+          "folders": ["src/main"]
+        }
+      ]
+    }
+  ],
+  "allow": [
+    {
+      "name": "the composition root building an adapter",
+      "fileName": "src/main/main.ts",
+      "source": "import { createOrdersFile } from \"../adapters/orders-file.ts\";\n\nexport const orders = createOrdersFile();\n",
+      "expectedLines": [],
+      "layers": [
+        {
+          "name": "domain",
+          "role": "domain",
+          "folders": ["src/domain"]
+        },
+        {
+          "name": "adapters",
+          "role": "adapters",
+          "folders": ["src/adapters"],
+          "reaches": ["domain"]
+        },
+        {
+          "name": "operations",
+          "role": "application",
+          "folders": ["src/operations"],
+          "reaches": ["domain", "adapters"]
+        },
+        {
+          "name": "main",
+          "role": "root",
+          "folders": ["src/main"]
+        }
+      ]
+    },
+    {
+      "name": "an adapter building an adapter",
+      "fileName": "src/adapters/orders-cache.ts",
+      "source": "import { createOrdersFile } from \"./orders-file.ts\";\n\nexport const cached = createOrdersFile();\n",
+      "expectedLines": [],
+      "layers": [
+        {
+          "name": "domain",
+          "role": "domain",
+          "folders": ["src/domain"]
+        },
+        {
+          "name": "adapters",
+          "role": "adapters",
+          "folders": ["src/adapters"],
+          "reaches": ["domain"]
+        },
+        {
+          "name": "operations",
+          "role": "application",
+          "folders": ["src/operations"],
+          "reaches": ["domain", "adapters"]
+        },
+        {
+          "name": "main",
+          "role": "root",
+          "folders": ["src/main"]
+        }
+      ]
+    },
+    {
+      "name": "an integration test building an adapter",
+      "fileName": "src/operations/place-order.integration.test.ts",
+      "source": "import { createOrdersFile } from \"../adapters/orders-file.ts\";\n\nconst orders = createOrdersFile();\n",
+      "expectedLines": [],
+      "layers": [
+        {
+          "name": "domain",
+          "role": "domain",
+          "folders": ["src/domain"]
+        },
+        {
+          "name": "adapters",
+          "role": "adapters",
+          "folders": ["src/adapters"],
+          "reaches": ["domain"]
+        },
+        {
+          "name": "operations",
+          "role": "application",
+          "folders": ["src/operations"],
+          "reaches": ["domain", "adapters"]
+        },
+        {
+          "name": "main",
+          "role": "root",
+          "folders": ["src/main"]
+        }
+      ]
+    },
+    {
+      "name": "an operation reading an adapter's constant",
+      "fileName": "src/operations/place-order.ts",
+      "source": "import { ORDERS_PATH } from \"../adapters/orders-file.ts\";\n\nexport const path = ORDERS_PATH;\n",
+      "expectedLines": [],
+      "layers": [
+        {
+          "name": "domain",
+          "role": "domain",
+          "folders": ["src/domain"]
+        },
+        {
+          "name": "adapters",
+          "role": "adapters",
+          "folders": ["src/adapters"],
+          "reaches": ["domain"]
+        },
+        {
+          "name": "operations",
+          "role": "application",
+          "folders": ["src/operations"],
+          "reaches": ["domain", "adapters"]
+        },
+        {
+          "name": "main",
+          "role": "root",
+          "folders": ["src/main"]
+        }
+      ]
+    },
+    {
+      "name": "an operation importing an adapter's type",
+      "fileName": "src/operations/place-order.ts",
+      "source": "import type { OrdersFile } from \"../adapters/orders-file.ts\";\n\nexport type Orders = OrdersFile;\n",
+      "expectedLines": [],
+      "layers": [
+        {
+          "name": "domain",
+          "role": "domain",
+          "folders": ["src/domain"]
+        },
+        {
+          "name": "adapters",
+          "role": "adapters",
+          "folders": ["src/adapters"],
+          "reaches": ["domain"]
+        },
+        {
+          "name": "operations",
+          "role": "application",
+          "folders": ["src/operations"],
+          "reaches": ["domain", "adapters"]
+        },
+        {
+          "name": "main",
+          "role": "root",
+          "folders": ["src/main"]
+        }
+      ]
+    }
+  ]
+}

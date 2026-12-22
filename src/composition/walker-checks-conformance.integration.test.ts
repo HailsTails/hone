@@ -36,6 +36,7 @@ const FLOOR_PEERS = typeScriptPeersNamed({
 });
 
 const WALKER_CHECKS: readonly CheckAddressText[] = [
+  "adapter-built-outside-the-root#adapter-imports",
   "ambient-randomness#random-call",
   "answer-set-in-a-hook#hook-answer",
   "assertion-outside-a-test-body#assertion-site",

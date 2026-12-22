@@ -20,3 +20,14 @@ export const mapFileToLayer = (request: {
         deepest === undefined || placed.depth > deepest.depth ? placed : deepest,
       undefined,
     )?.layer;
+
+export type LayerReach = "reached" | "unreached";
+
+export const mapLayersToReach = (request: {
+  readonly importer: Layer;
+  readonly target: Layer;
+}): LayerReach =>
+  request.target.name === request.importer.name ||
+  request.importer.reaches.includes(request.target.name)
+    ? "reached"
+    : "unreached";
