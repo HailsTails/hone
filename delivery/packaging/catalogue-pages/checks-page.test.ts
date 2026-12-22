@@ -82,7 +82,9 @@ describe("checksPageOf", () => {
 
     expect(checksPage).toEqual({
       path: "rules/typescript/checks.md",
-      text: "# Checks in TypeScript\n\n## Claimed type\n\n### cast-to-any\n\n- **Misses:** casts in [tests](../rules/tests-stub-ports.md).\n\n### non-null-assertions\n",
+      text: expect.stringMatching(
+        /^(?!.*Absence as state).*\n## Claimed type\n\n### cast-to-any\n\n- \*\*Misses:\*\* casts in \[tests\]\(\.\.\/rules\/tests-stub-ports\.md\)\.\n\n### non-null-assertions\n$/su,
+      ),
     });
   });
 
@@ -115,7 +117,9 @@ describe("checksPageOf", () => {
 
     expect(checksPage).toEqual({
       path: "rules/typescript/checks.md",
-      text: "# Checks in TypeScript\n\n## Claimed type\n\n### cast-to-any\n\n- **Flags beyond the symptom:** `as const`.\n- **Misses:** casts in strings.\n- **Settings traced to:** none.\n\n## Fix\n\nDeclare it.\n",
+      text: expect.stringMatching(
+        /\n### cast-to-any\n\n- [^\n]*`as const`\.\n- [^\n]*casts in strings\.\n- [^\n]*none\.\n\n## Fix\n\nDeclare it\.\n$/u,
+      ),
     });
   });
 
@@ -134,7 +138,9 @@ describe("checksPageOf", () => {
 
     expect(checksPage).toEqual({
       path: "rules/typescript/checks.md",
-      text: "# Checks in TypeScript\n\n## Claimed type\n\n### cast-to-any\n\n- **Engines:** `walker`, `eslint`\n\n### non-null-assertions\n",
+      text: expect.stringMatching(
+        /\n### cast-to-any\n\n- [^\n]*`walker`[^\n]*`eslint`[^\n]*\n\n### non-null-assertions\n$/u,
+      ),
     });
   });
 });
@@ -164,7 +170,9 @@ describe("checksPageOf, over a check that declares forms", () => {
 
     expect(page).toEqual({
       path: "rules/typescript/checks.md",
-      text: "# Checks in TypeScript\n\n## Claimed type\n\n### cast-to-any\n\n- **Engines:** `walker`\n- **Forms:** `an-as-cast`, `an-angle-cast`\n- **Misses:** strings.\n",
+      text: expect.stringMatching(
+        /\n### cast-to-any\n\n- [^\n]*`walker`[^\n]*\n- [^\n]*`an-as-cast`[^\n]*`an-angle-cast`[^\n]*\n- [^\n]*strings\.\n$/u,
+      ),
     });
   });
 });

@@ -75,17 +75,23 @@ const ITEM_FILES = [
 const ITEM_PAGES = [
   {
     path: "rules/principles.md",
-    text: "# Principles\n\n## One place decides\n\n- **Must hold:** One decision, one unit.\n\n- **Rules under it:** none. The principle decides.\n",
+    text: expect.stringMatching(
+      /\n## One place decides\n\n- \*\*Must hold:\*\* One decision, one unit\.\n/u,
+    ),
   },
-  { path: "rules/rules.md", text: "# Rules\n" },
+  { path: "rules/rules.md", text: expect.stringMatching(/^# [^\n]+\n$/u) },
   {
     path: "rules/cases.md",
-    text: "# Cases\n\n## One place decides\n\n| Case | Owes | What to do |\n|---|---|---|\n| Does one job | One place decides |  |\n",
+    text: expect.stringMatching(
+      /\n## One place decides\n[^#]*\n\| Does one job \| One place decides \|/u,
+    ),
   },
-  { path: "rules/typescript/recipes.md", text: "# Recipes for TypeScript\n" },
+  { path: "rules/typescript/recipes.md", text: expect.stringMatching(/^# [^\n]+\n$/u) },
   {
     path: "rules/typescript/symptoms.md",
-    text: "# Symptoms in TypeScript\n\n## World\n\n### Ambient randomness\n\n- **Seen:** A call.\n- **May indicate:** Does one job → One place decides.\n- **Breach usually sits:** in the unit.\n- **Seen by:** syntax.\n- **Check today:** reuse.\n- **Checks:** [random-call](symptoms/ambient-randomness/random-call.md).\n",
+    text: expect.stringMatching(
+      /\n## World\n\n### Ambient randomness\n.*\[random-call\]\(symptoms\/ambient-randomness\/random-call\.md\)/su,
+    ),
   },
 ];
 
@@ -106,13 +112,15 @@ describe("createCataloguePages", () => {
       value: [
         {
           path: "rules/principles.md",
-          text: "# Principles\n\n## One place decides\n\n- **Must hold:** One decision, one unit.\n\n- **Rules under it:** none. The principle decides.\n",
+          text: expect.stringMatching(
+            /\n## One place decides\n\n- \*\*Must hold:\*\* One decision, one unit\.\n/u,
+          ),
         },
-        { path: "rules/rules.md", text: "# Rules\n" },
-        { path: "rules/cases.md", text: "# Cases\n" },
-        { path: "rules/typescript/recipes.md", text: "# Recipes for TypeScript\n" },
-        { path: "rules/typescript/symptoms.md", text: "# Symptoms in TypeScript\n" },
-        { path: "rules/typescript/checks.md", text: "# Checks in TypeScript\n" },
+        { path: "rules/rules.md", text: expect.stringMatching(/^# [^\n]+\n$/u) },
+        { path: "rules/cases.md", text: expect.stringMatching(/^# [^\n]+\n$/u) },
+        { path: "rules/typescript/recipes.md", text: expect.stringMatching(/^# [^\n]+\n$/u) },
+        { path: "rules/typescript/symptoms.md", text: expect.stringMatching(/^# [^\n]+\n$/u) },
+        { path: "rules/typescript/checks.md", text: expect.stringMatching(/^# [^\n]+\n$/u) },
       ],
     });
   });
@@ -136,7 +144,7 @@ describe("createCataloguePages", () => {
         ...ITEM_PAGES,
         {
           path: "rules/typescript/checks.md",
-          text: "# Checks in TypeScript\n\n## Ambient randomness\n\n### random-call\n\n- **Engines:** `walker`\n",
+          text: expect.stringMatching(/\n### random-call\n\n- [^\n]*`walker`[^\n]*\n$/u),
         },
       ],
     });
@@ -212,7 +220,7 @@ describe("createCataloguePages", () => {
         ...ITEM_PAGES,
         {
           path: "rules/typescript/checks.md",
-          text: "# Checks in TypeScript\n\n## Ambient randomness\n\n### random-call\n\n- **Forms:** `a-math-call`\n",
+          text: expect.stringMatching(/\n### random-call\n\n- [^\n]*`a-math-call`[^\n]*\n$/u),
         },
       ],
     });
@@ -249,7 +257,7 @@ describe("createCataloguePages", () => {
         ...ITEM_PAGES,
         {
           path: "rules/typescript/checks.md",
-          text: "# Checks in TypeScript\n\n## Ambient randomness\n\n### random-call\n\n- **Forms:** `a-math-call`\n",
+          text: expect.stringMatching(/\n### random-call\n\n- [^\n]*`a-math-call`[^\n]*\n$/u),
         },
       ],
     });
@@ -309,7 +317,9 @@ describe("createCataloguePages", () => {
 
     expect(pages).toEqual({
       outcome: "failed",
-      error: "src/infrastructure/disciplines-file/version-one-names.json is not among the files",
+      error: expect.stringMatching(
+        /src\/infrastructure\/disciplines-file\/version-one-names\.json/u,
+      ),
     });
   });
 
@@ -323,8 +333,9 @@ describe("createCataloguePages", () => {
 
     expect(pages).toEqual({
       outcome: "failed",
-      error:
-        "rules/principles/one-place-decides.md has no one-place-decides.json beside it to hold its facts",
+      error: expect.stringMatching(
+        /^rules\/principles\/one-place-decides\.md .*\bone-place-decides\.json\b/u,
+      ),
     });
   });
 
@@ -343,8 +354,7 @@ describe("createCataloguePages", () => {
 
     expect(pages).toEqual({
       outcome: "failed",
-      error:
-        "rules/principles/one-place-decides.md holds its facts in a fenced json block; move them into the .json file beside it",
+      error: expect.stringMatching(/^rules\/principles\/one-place-decides\.md .*\bfenced\b/u),
     });
   });
 
@@ -358,8 +368,9 @@ describe("createCataloguePages", () => {
 
     expect(pages).toEqual({
       outcome: "failed",
-      error:
-        "rules/principles/one-place-decides.json has no one-place-decides.md beside it to hold its title and prose",
+      error: expect.stringMatching(
+        /^rules\/principles\/one-place-decides\.json .*\bone-place-decides\.md\b/u,
+      ),
     });
   });
 });

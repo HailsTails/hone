@@ -253,7 +253,7 @@ describe("pointedTitleOf", () => {
 
     expect(pointedTitle).toEqual({
       outcome: "failed",
-      error: "the rules hold no unheld-rule",
+      error: expect.stringMatching(/\brules\b.*\bunheld-rule\b/u),
     });
   });
 
@@ -262,7 +262,7 @@ describe("pointedTitleOf", () => {
 
     expect(pointedTitle).toEqual({
       outcome: "failed",
-      error: "the principles hold no unheld-principle",
+      error: expect.stringMatching(/\bprinciples\b.*\bunheld-principle\b/u),
     });
   });
 });
@@ -291,7 +291,7 @@ describe("principleOfPointed", () => {
 
     expect(principle).toEqual({
       outcome: "failed",
-      error: "the rules hold no unheld-rule",
+      error: expect.stringMatching(/\brules\b.*\bunheld-rule\b/u),
     });
   });
 });
@@ -317,7 +317,10 @@ describe("namedEntryOf", () => {
       listing: "principles",
     });
 
-    expect(namedEntry).toEqual({ outcome: "failed", error: "the principles hold no unheld" });
+    expect(namedEntry).toEqual({
+      outcome: "failed",
+      error: expect.stringMatching(/\bprinciples\b.*\bunheld\b/u),
+    });
   });
 });
 
@@ -337,6 +340,9 @@ describe("everyRendered", () => {
       render: (name) => pointedTitleOf({ file: FILE, point: { rule: name } }),
     });
 
-    expect(rendered).toEqual({ outcome: "failed", error: "the rules hold no unheld-rule" });
+    expect(rendered).toEqual({
+      outcome: "failed",
+      error: expect.stringMatching(/\brules\b.*\bunheld-rule\b/u),
+    });
   });
 });

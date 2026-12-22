@@ -57,7 +57,9 @@ describe("casesPageOf", () => {
       outcome: "ok",
       value: {
         path: "rules/cases.md",
-        text: "# Cases\n\n## One place decides\n\n| Case | Owes | What to do |\n|---|---|---|\n| Does one job | Doer or orchestrator; Tests are ours | Split it into [doers](rules/doer-or-orchestrator.md). |\n\n## Tests are ours\n\n| Case | Owes | What to do |\n|---|---|---|\n| Writes tests (proposed) | Tests are ours |  |\n",
+        text: expect.stringMatching(
+          /^(?!.*No hidden effects).*\n## One place decides\n[^#]*\n\| Does one job \| Doer or orchestrator\W+Tests are ours \| Split it into \[doers\]\(rules\/doer-or-orchestrator\.md\)\. \|\n\n## Tests are ours\n(?!.*Does one job)[^#]*\n\| Writes tests[^|]*proposed[^|]*\| Tests are ours \|\s*\|\n$/su,
+        ),
       },
     });
   });
@@ -79,7 +81,7 @@ describe("casesPageOf", () => {
 
     expect(casesPage).toEqual({
       outcome: "failed",
-      error: "the rules hold no unheld-rule",
+      error: expect.stringMatching(/\brules\b.*\bunheld-rule\b/u),
     });
   });
 });

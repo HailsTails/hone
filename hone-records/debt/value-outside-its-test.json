@@ -28,11 +28,6 @@
     },
     {
       "answers": "value-outside-its-test#test-body",
-      "file": "delivery/packaging/catalogue-pages/principles-page.test.ts",
-      "findings": 2
-    },
-    {
-      "answers": "value-outside-its-test#test-body",
       "file": "delivery/packaging/published-manifest/peer-manifest.test.ts",
       "findings": 1
     },
