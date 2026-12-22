@@ -144,4 +144,20 @@ describe("mapSettingsRefusalToFields", () => {
 
     expect(worded).toEqual(fields);
   });
+
+  it.each<"check-settings-refused" | "forfeiture-override-refused">([
+    "check-settings-refused",
+    "forfeiture-override-refused",
+  ])("gives %s a different repair when the check is unlisted than when it isn't run", (kind) => {
+    const address = "claimed-type#cast-expressions";
+
+    const [, , , unlistedRepair] = mapSettingsRefusalToFields({
+      failure: { kind, address, listing: "unlisted" },
+    });
+    const [, , , notRunRepair] = mapSettingsRefusalToFields({
+      failure: { kind, address, listing: "not-run" },
+    });
+
+    expect(unlistedRepair).not.toBe(notRunRepair);
+  });
 });

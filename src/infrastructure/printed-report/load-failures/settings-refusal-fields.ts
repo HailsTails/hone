@@ -1,17 +1,16 @@
-import type { CheckSettingsListing } from "../../../domain/settings/check-choices.ts";
 import { SETTINGS_FILE_NAME } from "../../../domain/settings/settings-file.ts";
 import type { SettingsRefusal } from "../../../domain/settings/settings-refusal.ts";
 import { BASE_REVISION_OPTION, TARGET_OPTION } from "../../command-line/arguments/command-line.ts";
 import { type FailureFieldsTable, mapFailureToFields } from "./failure-fields-table.ts";
+import { type ListingRepair, mapListingToRepair } from "./listing-repair.ts";
 
 const ONE_RULE_TODAY = "these checks are one rule today, so they";
 
 const LISTED_TO_RUN = "checkSettings gives settings only to a check listed to run";
 
-const LISTING_REPAIRS: { readonly [Listing in CheckSettingsListing]: string } = {
-  unlisted: "list it under checks",
-  "not-run": "run it",
-  "not-adopted": "run it",
+const REPAIR_TEXT: { readonly [Repair in ListingRepair]: string } = {
+  "list-the-check": "list it under checks",
+  "run-the-check": "run it",
 };
 
 const SETTINGS_REFUSAL_FIELDS: FailureFieldsTable<SettingsRefusal, object> = {
@@ -43,13 +42,13 @@ const SETTINGS_REFUSAL_FIELDS: FailureFieldsTable<SettingsRefusal, object> = {
     failure.kind,
     failure.address,
     `${failure.listing}:`,
-    `${LISTED_TO_RUN}; ${LISTING_REPAIRS[failure.listing]} or remove its settings`,
+    `${LISTED_TO_RUN}; ${REPAIR_TEXT[mapListingToRepair(failure)]} or remove its settings`,
   ],
   "forfeiture-override-refused": ({ failure }) => [
     failure.kind,
     failure.address,
     `${failure.listing}:`,
-    `forfeitureOverrides sets the forfeiture only of a check listed to run; ${LISTING_REPAIRS[failure.listing]} or remove it from forfeitureOverrides`,
+    `forfeitureOverrides sets the forfeiture only of a check listed to run; ${REPAIR_TEXT[mapListingToRepair(failure)]} or remove it from forfeitureOverrides`,
   ],
   "check-settings-differ": ({ failure }) => [
     failure.kind,
