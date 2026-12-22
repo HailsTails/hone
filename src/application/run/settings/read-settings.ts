@@ -306,6 +306,28 @@ const checkSharedAcrossRuleSetsOf = (request: {
   return shared;
 };
 
+const readSelectedChecks = (
+  request: SourcesRequest & {
+    readonly chosen: readonly ChosenCheck[];
+    readonly readPiece: CheckPieceSource;
+    readonly settingsPath: string;
+  },
+): Result<readonly SelectedCheck[], SettingsFailure> => {
+  const pieces = everyOk({
+    entries: request.chosen,
+    resolve: (chosen) => readSelectedPiece({ ...request, chosen }),
+  });
+  if (pieces.outcome === "failed") return pieces;
+  const vocabulary = readVocabularyWhenRead({ ...request, pieces: pieces.value.flat() });
+  if (vocabulary.outcome === "failed") return vocabulary;
+  return {
+    outcome: "ok",
+    value: pieces.value
+      .flat()
+      .map((read) => createSelectedCheck({ ...read, vocabulary: vocabulary.value })),
+  };
+};
+
 const bindNamedSettings = (
   request: SourcesRequest & {
     readonly catalogue: SymptomCatalogue;
@@ -334,20 +356,9 @@ const bindNamedSettings = (
     forfeitureOverrides: file.forfeitureOverrides,
   });
   if (choices.outcome === "failed") return choices;
-  const pieces = everyOk({
-    entries: choices.value.checks,
-    resolve: (chosen) => readSelectedPiece({ ...request, file, chosen, settingsPath: path }),
-  });
-  if (pieces.outcome === "failed") return pieces;
-  const vocabulary = readVocabularyWhenRead({
-    sources: request.sources,
-    file,
-    pieces: pieces.value.flat(),
-  });
-  if (vocabulary.outcome === "failed") return vocabulary;
-  const selected = pieces.value
-    .flat()
-    .map((read) => createSelectedCheck({ ...read, vocabulary: vocabulary.value }));
+  const read = readSelectedChecks({ ...request, chosen: choices.value.checks, settingsPath: path });
+  if (read.outcome === "failed") return read;
+  const selected = read.value;
   const notes = mapConventionReadersToSettingsOutcome({
     declared: file.conventions.declared,
     readers: selected.map(({ binding }) => ({
