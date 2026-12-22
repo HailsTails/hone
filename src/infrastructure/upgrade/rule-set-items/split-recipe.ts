@@ -7,6 +7,7 @@ import {
   createFactsText,
   type ItemTexts,
   LINE_BREAK,
+  mapLinesToBody,
   mapLinesToScan,
   mapTitleToAnchor,
 } from "../../content-files/item-folders/item-text.ts";
@@ -40,6 +41,11 @@ type ExamplesPart = {
   readonly after: readonly string[];
 };
 
+export type UnmatchedExamples = {
+  readonly examples: readonly string[];
+  readonly headings: readonly string[];
+};
+
 type SplitPage = { readonly recipe: string; readonly taken: readonly Section[] };
 
 const EXAMPLES_HEADING = /^## Examples\s*$/;
@@ -63,7 +69,7 @@ const listHeadingPlaces = (request: {
 
 const createPageText = (request: { readonly parts: readonly (readonly string[])[] }): string => {
   const texts = request.parts
-    .map((lines) => lines.join("\n").trim())
+    .map((lines) => mapLinesToBody({ lines }))
     .filter((text) => text.length > 0);
   return `${texts.join("\n\n")}\n`;
 };
@@ -137,6 +143,20 @@ const createExampleTexts = (request: {
         })),
       },
     }),
+  };
+};
+
+export const mapPageToUnmatched = (request: {
+  readonly page: string;
+  readonly examples: readonly string[];
+}): UnmatchedExamples => {
+  const { sections } = mapLinesToExamplesPart({ lines: request.page.split(LINE_BREAK) });
+  const anchors = sections.map(({ anchor }) => anchor);
+  return {
+    examples: request.examples.filter((example) => !anchors.includes(example)),
+    headings: sections
+      .filter(({ anchor }) => !request.examples.includes(anchor))
+      .map(({ title }) => title),
   };
 };
 

@@ -55,21 +55,21 @@ describe("runRuleSetItemsUpgrade", () => {
       write: vi.fn<FileTextPort["write"]>().mockReturnValue({ outcome: "ok", value: undefined }),
     };
     const expectedFiles = [
+      { path: "/repo/rules/cases/first.json", folder: "/repo/rules/cases", text: "{}\n" },
       {
         path: "/repo/rules/cases/first.md",
         folder: "/repo/rules/cases",
-        text: "# Title\n\nProse.\n",
-      },
-      { path: "/repo/rules/cases/first.json", folder: "/repo/rules/cases", text: "{}\n" },
-      {
-        path: "/repo/packages/ui/rules/cases/second.md",
-        folder: "/repo/packages/ui/rules/cases",
         text: "# Title\n\nProse.\n",
       },
       {
         path: "/repo/packages/ui/rules/cases/second.json",
         folder: "/repo/packages/ui/rules/cases",
         text: "{}\n",
+      },
+      {
+        path: "/repo/packages/ui/rules/cases/second.md",
+        folder: "/repo/packages/ui/rules/cases",
+        text: "# Title\n\nProse.\n",
       },
     ];
 
@@ -112,8 +112,8 @@ describe("runRuleSetItemsUpgrade", () => {
 
     expect(makes).toStrictEqual([[{ path: "/repo/rules/cases" }], [{ path: "/repo/rules/cases" }]]);
     expect(writes).toStrictEqual([
-      [{ path: "/repo/rules/cases/first.md", text: "# Title\n\nProse.\n" }],
       [{ path: "/repo/rules/cases/first.json", text: "{}\n" }],
+      [{ path: "/repo/rules/cases/first.md", text: "# Title\n\nProse.\n" }],
     ]);
   });
 

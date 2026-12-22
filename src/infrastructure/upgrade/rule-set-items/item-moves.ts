@@ -12,6 +12,7 @@ import { absolutePathSchema } from "../../content-files/absolute-path.ts";
 import {
   type ItemFileRefusal,
   type ItemFiles,
+  mapPathToFileRole,
   mapPathsToItemFiles,
 } from "../../content-files/item-folders/item-identity.ts";
 import { filesUnder } from "../../content-files/item-folders/item-listing.ts";
@@ -20,7 +21,14 @@ import {
   mapFactsPageToItemTexts,
   mapTextToItemPage,
 } from "../../content-files/item-folders/item-text.ts";
-import { createItemFiles, type ItemFile, mapRecipeToFiles } from "./recipe-files.ts";
+import type { ItemFile } from "./example-standing.ts";
+import {
+  type BrokenText,
+  type LineBreak,
+  mapBrokenToFileText,
+  mapFileTextToBroken,
+} from "./line-breaks.ts";
+import { createItemFiles, createRecipeFolder, mapRecipeToFiles } from "./recipe-files.ts";
 
 export type MovedFile = {
   readonly path: AbsolutePath;
@@ -44,19 +52,20 @@ type PlacedFiles = ItemsSource & {
   readonly files: ItemFiles;
 };
 
-type FoundTexts = {
-  readonly form: "this-version" | "facts-in-page";
-  readonly texts: ItemTexts;
-};
+type PageFacts = Result<ItemTexts, string> | undefined;
+
+type ItemMoveRequest = PlacedFiles & { readonly held: readonly ItemFile[] };
+
+type LineBreaks = { readonly page: LineBreak; readonly facts: LineBreak };
 
 const readText = (
   request: PlacedFiles & { readonly file: string },
-): Result<string, VersionTwoLoadFailure> => {
+): Result<BrokenText, VersionTwoLoadFailure> => {
   const path = request.path.join({ segments: [request.itemRoot, request.file] });
-  const text = request.fileText.read({ path });
-  return text.outcome === "failed"
-    ? { outcome: "failed", error: { kind: "file-unreadable", path, detail: text.error.detail } }
-    : text;
+  const read = request.fileText.read({ path });
+  return read.outcome === "failed"
+    ? { outcome: "failed", error: { kind: "file-unreadable", path, detail: read.error.detail } }
+    : { outcome: "ok", value: mapFileTextToBroken({ fileText: read.value }) };
 };
 
 const createMalformed = (
@@ -73,80 +82,133 @@ const createMalformed = (
   },
 });
 
-const readFactsPage = (
-  request: PlacedFiles,
-): Result<FoundTexts | undefined, VersionTwoLoadFailure> => {
-  const { files } = request;
-  const page = readText({ ...request, file: files.page });
-  if (page.outcome === "failed") {
-    return page;
-  }
-  const read = mapTextToItemPage({ text: page.value });
-  if (read.outcome === "ok" || read.error.kind === "malformed") {
-    return { outcome: "ok", value: undefined };
-  }
-  const texts = mapFactsPageToItemTexts({ text: page.value });
-  return texts.outcome === "failed"
-    ? createMalformed({ ...request, refused: { path: files.page, refusal: texts.error } })
-    : { outcome: "ok", value: { form: "facts-in-page", texts: texts.value } };
-};
-
-const readTexts = (request: PlacedFiles): Result<FoundTexts | undefined, VersionTwoLoadFailure> => {
-  const { files } = request;
-  if (files.factsFile === "absent") {
-    return readFactsPage(request);
-  }
-  const page = readText({ ...request, file: files.page });
-  if (page.outcome === "failed") {
-    return page;
-  }
-  const facts = readText({ ...request, file: files.facts });
-  return facts.outcome === "failed"
-    ? facts
-    : {
-        outcome: "ok",
-        value: { form: "this-version", texts: { page: page.value, facts: facts.value } },
-      };
-};
+const readHeldFiles = (
+  request: PlacedFiles & { readonly paths: readonly string[] },
+): Result<readonly ItemFile[], VersionTwoLoadFailure> =>
+  everyOk({
+    entries:
+      request.files.identity.kind === "recipe"
+        ? request.paths.filter((path) =>
+            path.startsWith(createRecipeFolder({ recipePage: request.files.page })),
+          )
+        : [],
+    resolve: (path) => {
+      const read = readText({ ...request, file: path });
+      return read.outcome === "failed"
+        ? read
+        : { outcome: "ok", value: { path, text: read.value.text } };
+    },
+  });
 
 const mapFileToMove = (
-  request: PlacedFiles & { readonly file: ItemFile },
+  request: PlacedFiles & { readonly file: ItemFile; readonly lineBreaks: LineBreaks },
 ): Result<MovedFile, VersionTwoLoadFailure> => {
-  const joined = request.path.join({ segments: [request.itemRoot, request.file.path] });
+  const { file, lineBreaks } = request;
+  const joined = request.path.join({ segments: [request.itemRoot, file.path] });
+  const role = mapPathToFileRole({ path: file.path });
+  const lineBreak = role === "page" ? lineBreaks.page : lineBreaks.facts;
   const placed = placeSchema.safeParse({
     path: joined,
     folder: request.path.directoryOf({ path: joined }),
   });
   return placed.success
-    ? { outcome: "ok", value: { ...placed.data, text: request.file.text } }
+    ? {
+        outcome: "ok",
+        value: { ...placed.data, text: mapBrokenToFileText({ text: file.text, lineBreak }) },
+      }
     : {
         outcome: "failed",
         error: { kind: "file-unwritable", path: joined, detail: "is not an absolute path" },
       };
 };
 
-const readMovesOfItem = (request: PlacedFiles & { readonly pages: readonly string[] }): Moves => {
-  const { files, pages } = request;
-  const found = readTexts(request);
-  if (found.outcome === "failed") {
-    return found;
+const mapFilesToMoves = (
+  request: PlacedFiles & {
+    readonly itemFiles: Result<readonly ItemFile[], ItemFileRefusal>;
+    readonly lineBreaks: LineBreaks;
+  },
+): Moves =>
+  request.itemFiles.outcome === "failed"
+    ? createMalformed({ ...request, refused: request.itemFiles.error })
+    : everyOk({
+        entries: request.itemFiles.value,
+        resolve: (file) => mapFileToMove({ ...request, file }),
+      });
+
+const mapFactsPageToFiles = (
+  request: ItemMoveRequest & { readonly texts: Result<ItemTexts, string> },
+): Result<readonly ItemFile[], ItemFileRefusal> => {
+  const { files, held, texts } = request;
+  if (texts.outcome === "failed") {
+    return { outcome: "failed", error: { path: files.page, refusal: texts.error } };
   }
-  if (found.value === undefined) {
+  const moved = { files, held, texts: texts.value, factsPlace: "in-the-page" } as const;
+  const recipe = files.identity.kind === "recipe" ? mapRecipeToFiles(moved) : undefined;
+  return recipe === undefined || (recipe.outcome === "ok" && recipe.value.length === 0)
+    ? { outcome: "ok", value: createItemFiles({ ...moved, page: files.page }) }
+    : recipe;
+};
+
+const readMovesBesideFacts = (
+  request: ItemMoveRequest & { readonly page: BrokenText; readonly pageFacts: PageFacts },
+): Moves => {
+  const { files, page, pageFacts } = request;
+  if (pageFacts === undefined && files.identity.kind !== "recipe") {
     return { outcome: "ok", value: [] };
   }
-  const { form, texts } = found.value;
-  const recipe: Result<readonly ItemFile[], ItemFileRefusal> =
-    files.identity.kind === "recipe"
-      ? mapRecipeToFiles({ files, texts, pages })
-      : { outcome: "ok", value: [] };
-  if (recipe.outcome === "failed") {
-    return createMalformed({ ...request, refused: recipe.error });
+  const facts = readText({ ...request, file: files.facts });
+  if (facts.outcome === "failed") {
+    return facts;
   }
-  const unsplit = form === "facts-in-page" ? createItemFiles({ page: files.page, texts }) : [];
-  return everyOk({
-    entries: recipe.value.length > 0 ? recipe.value : unsplit,
-    resolve: (file) => mapFileToMove({ ...request, file }),
-  });
+  const lineBreaks = { page: page.lineBreak, facts: facts.value.lineBreak };
+  const unfinished =
+    pageFacts === undefined ? undefined : mapFactsPageToFiles({ ...request, texts: pageFacts });
+  if (
+    unfinished?.outcome === "ok" &&
+    unfinished.value.some(({ path, text }) => path === files.facts && text === facts.value.text)
+  ) {
+    return mapFilesToMoves({ ...request, itemFiles: unfinished, lineBreaks });
+  }
+  return files.identity.kind === "recipe"
+    ? mapFilesToMoves({
+        ...request,
+        lineBreaks,
+        itemFiles: mapRecipeToFiles({
+          ...request,
+          texts: { page: page.text, facts: facts.value.text },
+          factsPlace: "beside-the-page",
+        }),
+      })
+    : { outcome: "ok", value: [] };
+};
+
+const readMovesOfItem = (request: PlacedFiles & { readonly paths: readonly string[] }): Moves => {
+  const { files } = request;
+  const page = readText({ ...request, file: files.page });
+  if (page.outcome === "failed") {
+    return page;
+  }
+  const { lineBreak, text } = page.value;
+  const read = mapTextToItemPage({ text });
+  const pageFacts =
+    read.outcome === "failed" && read.error.kind === "facts-in-page"
+      ? mapFactsPageToItemTexts({ text })
+      : undefined;
+  const held = readHeldFiles(request);
+  if (held.outcome === "failed") {
+    return held;
+  }
+  const itemRequest = { ...request, held: held.value };
+  if (files.factsFile === "present") {
+    return readMovesBesideFacts({ ...itemRequest, page: page.value, pageFacts });
+  }
+  return pageFacts === undefined
+    ? { outcome: "ok", value: [] }
+    : mapFilesToMoves({
+        ...itemRequest,
+        itemFiles: mapFactsPageToFiles({ ...itemRequest, texts: pageFacts }),
+        lineBreaks: { page: lineBreak, facts: lineBreak },
+      });
 };
 
 export const readItemMoves = (request: ItemsSource): Moves => {
@@ -174,12 +236,10 @@ export const readItemMoves = (request: ItemsSource): Moves => {
   if (paired.outcome === "failed") {
     return createMalformed({ ...request, itemRoot: itemRoot.data, refused: paired.error });
   }
-  const pages = paired.value.map(({ page }) => page);
   const moves = everyOk({
-    entries: paired.value.filter(
-      ({ factsFile, identity }) => factsFile === "absent" || identity.kind === "recipe",
-    ),
-    resolve: (files) => readMovesOfItem({ ...request, itemRoot: itemRoot.data, files, pages }),
+    entries: paired.value,
+    resolve: (files) =>
+      readMovesOfItem({ ...request, itemRoot: itemRoot.data, files, paths: listed.value }),
   });
   return moves.outcome === "failed" ? moves : { outcome: "ok", value: moves.value.flat() };
 };

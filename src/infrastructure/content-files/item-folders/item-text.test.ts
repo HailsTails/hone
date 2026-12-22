@@ -3,12 +3,42 @@ import { describe, expect, it } from "vitest";
 import {
   createItemFileTexts,
   mapFactsPageToItemTexts,
+  mapLinesToBody,
   mapTextToItemPage,
   mapTitleToAnchor,
   type PageRefusal,
 } from "./item-text.ts";
 
+describe("mapLinesToBody", () => {
+  it("drops the blank lines at each end and keeps every character of the lines between", () => {
+    const lines = ["", "  ", "    indented", "", "    more  ", ""];
+
+    const bodyText = mapLinesToBody({ lines });
+
+    expect(bodyText).toBe("    indented\n\n    more  ");
+  });
+
+  it("gives nothing for blank lines alone", () => {
+    const lines = ["", "  "];
+
+    const bodyText = mapLinesToBody({ lines });
+
+    expect(bodyText).toBe("");
+  });
+});
+
 describe("mapTextToItemPage", () => {
+  it("keeps the indent of prose that starts with a code block", () => {
+    const text = "# Debt\n\n    indented();\n    more();\n";
+
+    const page = mapTextToItemPage({ text });
+
+    expect(page).toEqual({
+      outcome: "ok",
+      value: { title: "Debt", prose: "    indented();\n    more();" },
+    });
+  });
+
   it("gives the first heading as the title and what follows it as the prose", () => {
     const text = "# Date used directly\n\nWhy this matters, which is for people.\n";
 
@@ -94,6 +124,17 @@ describe("mapFactsPageToItemTexts", () => {
     expect(texts).toEqual({
       outcome: "ok",
       value: { page: "# Debt\n\nWhy debt is held.\n", facts: '{\n  "phrase": "debt"\n}\n' },
+    });
+  });
+
+  it("keeps the indent of a code block that comes straight after the facts", () => {
+    const text = "# Debt\n\n```json\n{}\n```\n\n    indented();\n    more();\n";
+
+    const texts = mapFactsPageToItemTexts({ text });
+
+    expect(texts).toEqual({
+      outcome: "ok",
+      value: { page: "# Debt\n\n    indented();\n    more();\n", facts: "{}\n" },
     });
   });
 

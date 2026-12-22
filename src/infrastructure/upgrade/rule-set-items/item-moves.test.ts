@@ -69,20 +69,20 @@ describe("readItemMoves", () => {
       outcome: "ok",
       value: [
         {
-          path: "/ws/rules/cases/does-one-job.md",
-          folder: "/ws/rules/cases",
-          text: "# Does one job\n\nWhy a unit holds one job.\n",
-        },
-        {
           path: "/ws/rules/cases/does-one-job.json",
           folder: "/ws/rules/cases",
           text: '{ "standing": "accepted" }\n',
+        },
+        {
+          path: "/ws/rules/cases/does-one-job.md",
+          folder: "/ws/rules/cases",
+          text: "# Does one job\n\nWhy a unit holds one job.\n",
         },
       ],
     });
   });
 
-  it("does not read an item that already has its facts file beside it", () => {
+  it("moves nothing for an item that already has its facts file beside its page", () => {
     const ruleSetRoot = createAbsoluteRoot("/ws");
     assert(ruleSetRoot.outcome === "ok");
     const directory: DirectoryPort = {
@@ -92,14 +92,14 @@ describe("readItemMoves", () => {
         .mockReturnValueOnce({
           outcome: "ok",
           value: [
-            { name: "does-one-job.json", kind: "file" },
-            { name: "does-one-job.md", kind: "file" },
+            { name: "a.json", kind: "file" },
+            { name: "a.md", kind: "file" },
           ],
         }),
       create: vi.fn<DirectoryPort["create"]>(),
     };
     const fileText: FileTextPort = {
-      read: vi.fn<FileTextPort["read"]>(),
+      read: vi.fn<FileTextPort["read"]>().mockReturnValueOnce({ outcome: "ok", value: "# A\n" }),
       exists: vi.fn<FileTextPort["exists"]>().mockReturnValue("present"),
       write: vi.fn<FileTextPort["write"]>(),
     };
@@ -112,7 +112,187 @@ describe("readItemMoves", () => {
     });
 
     expect(moves).toStrictEqual({ outcome: "ok", value: [] });
-    expect(fileText.read).not.toHaveBeenCalled();
+  });
+
+  it("takes the facts off a page when an earlier upgrade stopped after writing them beside it", () => {
+    const ruleSetRoot = createAbsoluteRoot("/ws");
+    assert(ruleSetRoot.outcome === "ok");
+    const directory: DirectoryPort = {
+      list: vi
+        .fn<DirectoryPort["list"]>()
+        .mockReturnValueOnce({ outcome: "ok", value: [{ name: "cases", kind: "directory" }] })
+        .mockReturnValueOnce({
+          outcome: "ok",
+          value: [
+            { name: "a.json", kind: "file" },
+            { name: "a.md", kind: "file" },
+          ],
+        }),
+      create: vi.fn<DirectoryPort["create"]>(),
+    };
+    const fileText: FileTextPort = {
+      read: vi
+        .fn<FileTextPort["read"]>()
+        .mockReturnValueOnce({ outcome: "ok", value: '# A\n\n```json\n{ "serves": [] }\n```\n' })
+        .mockReturnValueOnce({ outcome: "ok", value: '{ "serves": [] }\n' }),
+      exists: vi.fn<FileTextPort["exists"]>().mockReturnValue("present"),
+      write: vi.fn<FileTextPort["write"]>(),
+    };
+
+    const moves = readItemMoves({
+      fileText,
+      directory,
+      path: PATH,
+      ruleSetRoot: ruleSetRoot.value,
+    });
+
+    expect(moves).toStrictEqual({
+      outcome: "ok",
+      value: [
+        {
+          path: "/ws/rules/cases/a.json",
+          folder: "/ws/rules/cases",
+          text: '{ "serves": [] }\n',
+        },
+        { path: "/ws/rules/cases/a.md", folder: "/ws/rules/cases", text: "# A\n" },
+      ],
+    });
+  });
+
+  it("leaves a page alone when its json block says other than the facts beside it", () => {
+    const ruleSetRoot = createAbsoluteRoot("/ws");
+    assert(ruleSetRoot.outcome === "ok");
+    const directory: DirectoryPort = {
+      list: vi
+        .fn<DirectoryPort["list"]>()
+        .mockReturnValueOnce({ outcome: "ok", value: [{ name: "cases", kind: "directory" }] })
+        .mockReturnValueOnce({
+          outcome: "ok",
+          value: [
+            { name: "a.json", kind: "file" },
+            { name: "a.md", kind: "file" },
+          ],
+        }),
+      create: vi.fn<DirectoryPort["create"]>(),
+    };
+    const fileText: FileTextPort = {
+      read: vi
+        .fn<FileTextPort["read"]>()
+        .mockReturnValueOnce({ outcome: "ok", value: '# A\n\n```json\n{ "serves": [] }\n```\n' })
+        .mockReturnValueOnce({ outcome: "ok", value: "{}\n" }),
+      exists: vi.fn<FileTextPort["exists"]>().mockReturnValue("present"),
+      write: vi.fn<FileTextPort["write"]>(),
+    };
+
+    const moves = readItemMoves({
+      fileText,
+      directory,
+      path: PATH,
+      ruleSetRoot: ruleSetRoot.value,
+    });
+
+    expect(moves).toStrictEqual({ outcome: "ok", value: [] });
+  });
+
+  it("keeps the line ends of the page and of the facts a recipe came with", () => {
+    const ruleSetRoot = createAbsoluteRoot("/ws");
+    assert(ruleSetRoot.outcome === "ok");
+    const directory: DirectoryPort = {
+      list: vi
+        .fn<DirectoryPort["list"]>()
+        .mockReturnValueOnce({ outcome: "ok", value: [{ name: "typescript", kind: "directory" }] })
+        .mockReturnValueOnce({ outcome: "ok", value: [{ name: "recipes", kind: "directory" }] })
+        .mockReturnValueOnce({
+          outcome: "ok",
+          value: [
+            { name: "seam.json", kind: "file" },
+            { name: "seam.md", kind: "file" },
+          ],
+        }),
+      create: vi.fn<DirectoryPort["create"]>(),
+    };
+    const fileText: FileTextPort = {
+      read: vi
+        .fn<FileTextPort["read"]>()
+        .mockReturnValueOnce({
+          outcome: "ok",
+          value: "# Seam\r\n\r\n## Examples\r\n\r\n### An else\r\n\r\nReturn first.\r\n",
+        })
+        .mockReturnValueOnce({
+          outcome: "ok",
+          value:
+            '{ "examples": [{ "anchor": "an-else", "answers": [{ "check": "a#b", "form": "c" }] }] }\n',
+        }),
+      exists: vi.fn<FileTextPort["exists"]>().mockReturnValue("present"),
+      write: vi.fn<FileTextPort["write"]>(),
+    };
+
+    const moves = readItemMoves({
+      fileText,
+      directory,
+      path: PATH,
+      ruleSetRoot: ruleSetRoot.value,
+    });
+
+    expect(moves).toStrictEqual({
+      outcome: "ok",
+      value: [
+        {
+          path: "/ws/rules/typescript/recipes/seam/an-else.md",
+          folder: "/ws/rules/typescript/recipes/seam",
+          text: "# An else\r\n\r\nReturn first.\r\n",
+        },
+        {
+          path: "/ws/rules/typescript/recipes/seam/an-else.json",
+          folder: "/ws/rules/typescript/recipes/seam",
+          text: '{\n  "answers": [\n    {\n      "check": "a#b",\n      "form": "c"\n    }\n  ]\n}\n',
+        },
+        {
+          path: "/ws/rules/typescript/recipes/seam.md",
+          folder: "/ws/rules/typescript/recipes",
+          text: "# Seam\r\n",
+        },
+        {
+          path: "/ws/rules/typescript/recipes/seam.json",
+          folder: "/ws/rules/typescript/recipes",
+          text: "{}\n",
+        },
+      ],
+    });
+  });
+
+  it("ends both files like the page when the page held the facts", () => {
+    const ruleSetRoot = createAbsoluteRoot("/ws");
+    assert(ruleSetRoot.outcome === "ok");
+    const directory: DirectoryPort = {
+      list: vi
+        .fn<DirectoryPort["list"]>()
+        .mockReturnValueOnce({ outcome: "ok", value: [{ name: "cases", kind: "directory" }] })
+        .mockReturnValueOnce({ outcome: "ok", value: [{ name: "a.md", kind: "file" }] }),
+      create: vi.fn<DirectoryPort["create"]>(),
+    };
+    const fileText: FileTextPort = {
+      read: vi
+        .fn<FileTextPort["read"]>()
+        .mockReturnValueOnce({ outcome: "ok", value: "# A\r\n\r\n```json\r\n{\r\n}\r\n```\r\n" }),
+      exists: vi.fn<FileTextPort["exists"]>().mockReturnValue("present"),
+      write: vi.fn<FileTextPort["write"]>(),
+    };
+
+    const moves = readItemMoves({
+      fileText,
+      directory,
+      path: PATH,
+      ruleSetRoot: ruleSetRoot.value,
+    });
+
+    expect(moves).toStrictEqual({
+      outcome: "ok",
+      value: [
+        { path: "/ws/rules/cases/a.json", folder: "/ws/rules/cases", text: "{\r\n}\r\n" },
+        { path: "/ws/rules/cases/a.md", folder: "/ws/rules/cases", text: "# A\r\n" },
+      ],
+    });
   });
 
   it("moves nothing for a page that holds no facts block", () => {
@@ -376,14 +556,14 @@ describe("readItemMoves", () => {
           text: '{\n  "answers": [\n    {\n      "check": "a#b",\n      "form": "c"\n    }\n  ]\n}\n',
         },
         {
-          path: "/ws/rules/typescript/recipes/guard-clauses.md",
-          folder: "/ws/rules/typescript/recipes",
-          text: "# Guard clauses\n",
-        },
-        {
           path: "/ws/rules/typescript/recipes/guard-clauses.json",
           folder: "/ws/rules/typescript/recipes",
           text: "{}\n",
+        },
+        {
+          path: "/ws/rules/typescript/recipes/guard-clauses.md",
+          folder: "/ws/rules/typescript/recipes",
+          text: "# Guard clauses\n",
         },
       ],
     });
@@ -422,20 +602,20 @@ describe("readItemMoves", () => {
       outcome: "ok",
       value: [
         {
-          path: "/ws/rules/typescript/recipes/guard-clauses.md",
-          folder: "/ws/rules/typescript/recipes",
-          text: "# Guard clauses\n",
-        },
-        {
           path: "/ws/rules/typescript/recipes/guard-clauses.json",
           folder: "/ws/rules/typescript/recipes",
           text: "{}\n",
+        },
+        {
+          path: "/ws/rules/typescript/recipes/guard-clauses.md",
+          folder: "/ws/rules/typescript/recipes",
+          text: "# Guard clauses\n",
         },
       ],
     });
   });
 
-  it("fails as malformed naming the facts of a recipe whose example already has a page of its own", () => {
+  it("fails as malformed naming the facts of a recipe whose example already has files of its own that say other", () => {
     const ruleSetRoot = createAbsoluteRoot("/ws");
     assert(ruleSetRoot.outcome === "ok");
     const directory: DirectoryPort = {
@@ -464,6 +644,8 @@ describe("readItemMoves", () => {
       read: vi
         .fn<FileTextPort["read"]>()
         .mockReturnValueOnce({ outcome: "ok", value: "# Guard clauses\n" })
+        .mockReturnValueOnce({ outcome: "ok", value: "{}\n" })
+        .mockReturnValueOnce({ outcome: "ok", value: "# An else\n" })
         .mockReturnValueOnce({
           outcome: "ok",
           value:
@@ -485,8 +667,7 @@ describe("readItemMoves", () => {
       error: {
         kind: "file-malformed",
         path: "/ws/rules/typescript/recipes/guard-clauses.json",
-        detail:
-          "holds the example an-else, which typescript/recipes/guard-clauses/an-else.md already holds",
+        detail: expect.stringMatching(/an-else.*typescript\/recipes\/guard-clauses\/an-else\.md/),
       },
     });
   });
@@ -601,12 +782,12 @@ describe("readItemMoves", () => {
     expect(moves).toStrictEqual({
       outcome: "ok",
       value: [
-        { path: "/ws/rules/cases/a.md", folder: "/ws/rules/cases", text: "# A\n" },
         {
           path: "/ws/rules/cases/a.json",
           folder: "/ws/rules/cases",
           text: '{ "examples": 1 }\n',
         },
+        { path: "/ws/rules/cases/a.md", folder: "/ws/rules/cases", text: "# A\n" },
       ],
     });
   });

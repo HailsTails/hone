@@ -356,16 +356,16 @@ describe("the upgrade command on a version 2 repository holding items with facts
     await upgrade(command);
 
     expect(command.process.writeOut).toHaveBeenCalledExactlyOnceWith({
-      text: "wrote tools/acme/rules/typescript/symptoms/a.md\nwrote tools/acme/rules/typescript/symptoms/a.json\nmoved the rule set items above into this version's files, with no change in meaning; commit what it wrote\n",
+      text: "wrote tools/acme/rules/typescript/symptoms/a.json\nwrote tools/acme/rules/typescript/symptoms/a.md\nmoved the rule set items above into this version's files, with no change in meaning; commit what it wrote\n",
     });
     expect(command.process.exitWith).toHaveBeenCalledExactlyOnceWith({ code: 0 });
     expect(write).toHaveBeenNthCalledWith(1, {
-      path: "/repo/tools/acme/rules/typescript/symptoms/a.md",
-      text: "# A\n\nSome prose.\n",
-    });
-    expect(write).toHaveBeenNthCalledWith(2, {
       path: "/repo/tools/acme/rules/typescript/symptoms/a.json",
       text: '{ "kind": "walker" }\n',
+    });
+    expect(write).toHaveBeenNthCalledWith(2, {
+      path: "/repo/tools/acme/rules/typescript/symptoms/a.md",
+      text: "# A\n\nSome prose.\n",
     });
   });
 });

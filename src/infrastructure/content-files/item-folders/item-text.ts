@@ -31,6 +31,13 @@ const FACTS_LANGUAGE = "json";
 
 export const LINE_BREAK = /\r?\n/;
 
+export const mapLinesToBody = (request: { readonly lines: readonly string[] }): string => {
+  const { lines } = request;
+  const first = lines.findIndex((line) => line.trim().length > 0);
+  const last = lines.findLastIndex((line) => line.trim().length > 0);
+  return first === -1 ? "" : lines.slice(first, last + 1).join("\n");
+};
+
 const FACTS_INDENT = 2;
 
 type NumberedLine = { readonly line: string; readonly at: number };
@@ -80,10 +87,7 @@ export const mapTextToItemPage = (request: {
         outcome: "ok",
         value: {
           title: title.trim(),
-          prose: lines
-            .slice(titleAt + 1)
-            .join("\n")
-            .trim(),
+          prose: mapLinesToBody({ lines: lines.slice(titleAt + 1) }),
         },
       }
     : { outcome: "failed", error: refusal };
@@ -118,10 +122,7 @@ export const mapFactsPageToItemTexts = (request: {
       error: "holds more than its title line above its json block of facts",
     };
   }
-  const prose = lines
-    .slice(closing + 1)
-    .join("\n")
-    .trim();
+  const prose = mapLinesToBody({ lines: lines.slice(closing + 1) });
   return {
     outcome: "ok",
     value: {
