@@ -67,34 +67,42 @@ export type SettingsFile = {
   readonly conventions: ConventionsReading;
 };
 
-type RuleSetNameFault =
-  | { readonly kind: "reserved-rule-set-name"; readonly name: string }
-  | { readonly kind: "rule-set-name-collision"; readonly name: string; readonly other: string };
+type ReservedRuleSetNameFault = { readonly kind: "reserved-rule-set-name"; readonly name: string };
+
+type RuleSetNameCollisionFault = {
+  readonly kind: "rule-set-name-collision";
+  readonly name: string;
+  readonly other: string;
+};
 
 export type SettingsFileFault =
   | { readonly kind: "malformed"; readonly detail: string }
-  | RuleSetNameFault
+  | ReservedRuleSetNameFault
+  | RuleSetNameCollisionFault
   | { readonly kind: "layers-object-form" };
 
-type SettingsRuleSetNames =
-  | {
-      readonly stage: "declared";
-      readonly names: readonly string[];
-      readonly reservedFolderNames: readonly string[];
-    }
-  | { readonly stage: "decoded"; readonly names: readonly RuleSetName[] };
+const mapReservedNameToFault = (name: string | undefined): ReservedRuleSetNameFault | undefined =>
+  name === undefined ? undefined : { kind: "reserved-rule-set-name", name };
 
-export const createSettingsRuleSetNameFault = (
-  request: SettingsRuleSetNames,
-): RuleSetNameFault | undefined => {
-  if (request.stage === "decoded") {
-    const collision = findRuleSetNameCollision({ names: request.names });
-    return collision === undefined ? undefined : { kind: "rule-set-name-collision", ...collision };
-  }
-  const name =
-    findReservedRuleSetName({ names: request.names }) ??
-    request.names.find((candidate) => request.reservedFolderNames.includes(candidate));
-  return name === undefined ? undefined : { kind: "reserved-rule-set-name", name };
+export const createHoneReservedRuleSetNameFault = (request: {
+  readonly names: readonly string[];
+}): ReservedRuleSetNameFault | undefined =>
+  mapReservedNameToFault(findReservedRuleSetName(request));
+
+export const createSettingsReservedRuleSetNameFault = (request: {
+  readonly names: readonly string[];
+  readonly reservedFolderNames: readonly string[];
+}): ReservedRuleSetNameFault | undefined =>
+  createHoneReservedRuleSetNameFault({ names: request.names }) ??
+  mapReservedNameToFault(
+    request.names.find((candidate) => request.reservedFolderNames.includes(candidate)),
+  );
+
+export const createRuleSetNameCollisionFault = (request: {
+  readonly names: readonly RuleSetName[];
+}): RuleSetNameCollisionFault | undefined => {
+  const collision = findRuleSetNameCollision(request);
+  return collision === undefined ? undefined : { kind: "rule-set-name-collision", ...collision };
 };
 
 export const RENAMED_SETTINGS = [

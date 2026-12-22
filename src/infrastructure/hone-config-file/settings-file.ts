@@ -25,7 +25,8 @@ import type { VersionTwoReportOutput } from "../../domain/settings/report-output
 import {
   type CheckState,
   createEslintConfigLookupChoice,
-  createSettingsRuleSetNameFault,
+  createRuleSetNameCollisionFault,
+  createSettingsReservedRuleSetNameFault,
   RENAMED_SETTINGS,
   type RuleSetLocation,
   type SettingsFileFault,
@@ -350,8 +351,7 @@ export const mapDocumentToSettingsText = (request: {
 export const mapDocumentToSettingsFile = (request: {
   readonly document: unknown;
 }): Result<VersionTwoSettingsFile, SettingsFileFault> => {
-  const reserved = createSettingsRuleSetNameFault({
-    stage: "declared",
+  const reserved = createSettingsReservedRuleSetNameFault({
     names: declaredRuleSetNamesSchema.parse(request.document),
     reservedFolderNames: NAMED_FOLDER_KINDS,
   });
@@ -373,8 +373,7 @@ export const mapDocumentToSettingsFile = (request: {
   });
   if (conventions.outcome === "failed") return conventions;
   const file = mapWireToSettingsFile({ wire: parsed.data, conventions: conventions.value });
-  const collision = createSettingsRuleSetNameFault({
-    stage: "decoded",
+  const collision = createRuleSetNameCollisionFault({
     names: file.ruleSets.map(({ name }) => name),
   });
   return collision === undefined

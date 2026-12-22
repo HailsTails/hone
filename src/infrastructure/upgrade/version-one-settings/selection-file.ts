@@ -20,7 +20,10 @@ import type {
   ConsumerSelectionFile,
   RuleSetLocation,
 } from "../../../domain/settings/selection/selection-file.ts";
-import { createSettingsRuleSetNameFault } from "../../../domain/settings/settings-file.ts";
+import {
+  createHoneReservedRuleSetNameFault,
+  createRuleSetNameCollisionFault,
+} from "../../../domain/settings/settings-file.ts";
 import { clauseAddressSchema } from "../../discipline-exceptions-folder/clause-address.ts";
 import { eslintConfigLookupSchema } from "../../engines/eslint/eslint-config-lookup.ts";
 import type {
@@ -204,8 +207,7 @@ const createDuplicateClauseRefusal = (request: {
 };
 
 const createSelectionFileRefusal = (request: SelectionTranslation): LoadFailure | undefined =>
-  createSettingsRuleSetNameFault({
-    stage: "decoded",
+  createRuleSetNameCollisionFault({
     names: request.file.ruleSets.map(([name]) => name),
   }) ?? createDuplicateClauseRefusal(request);
 
@@ -213,10 +215,8 @@ export const createSelectionFile = (request: {
   readonly document: unknown;
   readonly path: string;
 }): Result<ConsumerSelectionFile, LoadFailure> => {
-  const reserved = createSettingsRuleSetNameFault({
-    stage: "declared",
+  const reserved = createHoneReservedRuleSetNameFault({
     names: declaredRuleSetNamesSchema.parse(request.document),
-    reservedFolderNames: [],
   });
   if (reserved !== undefined) return { outcome: "failed", error: reserved };
   const parsed = consumerSelectionFileSchema.safeParse(request.document);

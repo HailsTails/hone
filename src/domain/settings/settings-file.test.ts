@@ -1,7 +1,11 @@
 import { assert, describe, expect, it } from "vitest";
 
 import { createRuleSetName } from "../rule-set/create-rule-set-name.ts";
-import { createEslintConfigLookupChoice, createSettingsRuleSetNameFault } from "./settings-file.ts";
+import {
+  createEslintConfigLookupChoice,
+  createRuleSetNameCollisionFault,
+  createSettingsReservedRuleSetNameFault,
+} from "./settings-file.ts";
 
 describe("createEslintConfigLookupChoice", () => {
   it("detects the ESLint configuration when the settings declare no lookup", () => {
@@ -21,30 +25,40 @@ describe("createEslintConfigLookupChoice", () => {
   });
 });
 
-describe("createSettingsRuleSetNameFault", () => {
-  it("refuses an explicitly reserved folder name in the declarations", () => {
-    const names = ["debt"];
+describe("createSettingsReservedRuleSetNameFault", () => {
+  it.each([
+    { names: ["debt"], fault: { kind: "reserved-rule-set-name", name: "debt" } },
+    { names: ["debt", "hone-team"], fault: { kind: "reserved-rule-set-name", name: "hone-team" } },
+    { names: ["team"], fault: undefined },
+  ])("reports the reserved name among $names", ({ names, fault }) => {
+    const reservedFolderNames = ["debt"];
 
-    const fault = createSettingsRuleSetNameFault({
-      stage: "declared",
-      names,
-      reservedFolderNames: ["debt"],
-    });
+    const actualFault = createSettingsReservedRuleSetNameFault({ names, reservedFolderNames });
 
-    expect(fault).toEqual({ kind: "reserved-rule-set-name", name: "debt" });
+    expect(actualFault).toEqual(fault);
   });
+});
 
-  it("reports the two decoded names that collide", () => {
+describe("createRuleSetNameCollisionFault", () => {
+  it("reports the two names that collide", () => {
     const team = createRuleSetName("team");
     const web = createRuleSetName("team-web");
     assert(team.outcome === "ok");
     assert(web.outcome === "ok");
 
-    const fault = createSettingsRuleSetNameFault({
-      stage: "decoded",
-      names: [team.value, web.value],
-    });
+    const fault = createRuleSetNameCollisionFault({ names: [team.value, web.value] });
 
     expect(fault).toEqual({ kind: "rule-set-name-collision", name: "team", other: "team-web" });
+  });
+
+  it("does not refuse distinct names that share only their leading letters", () => {
+    const team = createRuleSetName("team");
+    const teammate = createRuleSetName("teammate");
+    assert(team.outcome === "ok");
+    assert(teammate.outcome === "ok");
+
+    const fault = createRuleSetNameCollisionFault({ names: [team.value, teammate.value] });
+
+    expect(fault).toBeUndefined();
   });
 });
