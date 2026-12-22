@@ -904,7 +904,7 @@ describe("renderRunReportText", () => {
     );
   });
 
-  it("fails a run whose only entry is an authorised location lacking a specific its findings report, and says to authorise it, then remove it", () => {
+  it("fails a run whose only entry is an authorised location lacking a specific its findings report, and names that specific and the command that removes it", () => {
     const files = everyOk({
       entries: [WEBHOOK_FILE, AUTHORISED_FILE] as const,
       resolve: createRepoPath,
@@ -1259,7 +1259,7 @@ it("includes the comparison count or just the verdict at the requested detail", 
   expect(verdict).toBe("verdict: fail\n");
 });
 
-it("explains how to restore the landing history when no-new-findings cannot use the base", () => {
+it("fails the run on one line when no-new-findings cannot use the base", () => {
   const report: RunReport = {
     ...EMPTY_REPORT,
     judged: "counted-debt",

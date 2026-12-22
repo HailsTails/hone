@@ -72,34 +72,26 @@ describe("mapArgumentProblemToText", () => {
   });
 
   it("words each problem apart from another that carries the same data", () => {
-    const missingCommand = mapArgumentProblemToText({ problem: { kind: "command-missing" } });
-    const unknownCommand = mapArgumentProblemToText({
-      problem: { kind: "command-unknown", given: "lint" },
-    });
-    const unexpected = mapArgumentProblemToText({
-      problem: { kind: "argument-unexpected", subcommand: "project", given: "src" },
-    });
-    const unknownOption = mapArgumentProblemToText({
-      problem: { kind: "option-unknown", subcommand: "project", given: "src" },
-    });
-    const valueMissing = mapArgumentProblemToText({
-      problem: { kind: "value-missing", option: REPO_OPTION },
-    });
-    const repeated = mapArgumentProblemToText({
-      problem: { kind: "option-repeated", option: REPO_OPTION },
-    });
+    const texts = new Set([
+      mapArgumentProblemToText({ problem: { kind: "command-missing" } }),
+      mapArgumentProblemToText({
+        problem: { kind: "command-unknown", given: "lint" },
+      }),
+      mapArgumentProblemToText({
+        problem: { kind: "argument-unexpected", subcommand: "project", given: "src" },
+      }),
+      mapArgumentProblemToText({
+        problem: { kind: "option-unknown", subcommand: "project", given: "src" },
+      }),
+      mapArgumentProblemToText({
+        problem: { kind: "value-missing", option: REPO_OPTION },
+      }),
+      mapArgumentProblemToText({
+        problem: { kind: "option-repeated", option: REPO_OPTION },
+      }),
+    ]);
 
-    const texts = [
-      missingCommand,
-      unknownCommand,
-      unexpected,
-      unknownOption,
-      valueMissing,
-      repeated,
-    ];
-    const distinct = new Set(texts);
-
-    expect([...distinct]).toEqual(texts);
+    expect(texts.size).toBe(6);
   });
 });
 

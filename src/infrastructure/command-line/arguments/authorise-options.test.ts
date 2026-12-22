@@ -84,10 +84,7 @@ describe("the arguments of hone authorise, read as the record they write", () =>
     assert(missing.outcome === "failed");
     assert(repeated.outcome === "failed");
 
-    const worded = [missing.error.detail, repeated.error.detail];
-    const distinct = new Set(worded);
-
-    expect([...distinct]).toEqual(worded);
+    expect(missing.error.detail).not.toBe(repeated.error.detail);
   });
 
   it("takes each single option once", () => {

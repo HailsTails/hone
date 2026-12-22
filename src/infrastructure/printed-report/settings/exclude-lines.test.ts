@@ -4,7 +4,7 @@ import { createRepoPath } from "../../../domain/repository/repo-path.ts";
 import { mapRemovedExcludeToLine, mapStaleExcludeToLine } from "./exclude-lines.ts";
 
 describe("mapStaleExcludeToLine", () => {
-  it("names the exclude entry, says it has no effect, and gives the prune command", () => {
+  it("names an exclude entry that has no effect, and gives the prune command", () => {
     const exclude = createRepoPath("dist");
     assert(exclude.outcome === "ok");
 

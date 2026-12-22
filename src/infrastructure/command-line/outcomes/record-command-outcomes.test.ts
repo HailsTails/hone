@@ -75,10 +75,7 @@ describe("splitRecordsCommandOutcome", () => {
       result: { outcome: "ok", value: { effect: "no-records", path: folder.value } },
     });
 
-    const texts = [alreadySplit.text, noRecords.text];
-    const distinct = new Set(texts);
-
-    expect([...distinct]).toEqual(texts);
+    expect(alreadySplit.text).not.toBe(noRecords.text);
   });
 
   it("prints the load failure and exits 2 when the records cannot be split", () => {
@@ -163,7 +160,7 @@ describe("mapRecordCommandToOutcome", () => {
     });
   });
 
-  it("prints the command's lines, says the records are written but the projection is not, then the projection's failure, and exits with the failure's code", () => {
+  it("prints the command's lines, the project command still to run, then the projection's failure, and exits with the failure's code", () => {
     const lines = ["claimed-type#cast-expressions recorded src/a.ts"];
 
     const outcome = mapRecordCommandToOutcome({
