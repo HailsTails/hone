@@ -366,9 +366,10 @@ describe("runPackageDeterminism", () => {
         }),
       },
       compare: {
-        run: vi
-          .fn<PackedBuildsComparisonPort["run"]>()
-          .mockReturnValue({ outcome: "failed", error: "FAIL: package determinism: differ" }),
+        run: vi.fn<PackedBuildsComparisonPort["run"]>().mockReturnValue({
+          outcome: "failed",
+          error: { kind: "builds-differ", files: ["src/drifted-chunk.js"] },
+        }),
       },
       moduleUrl: "file:///package/delivery/packaging/packing/check-package-determinism.ts",
     });
@@ -377,7 +378,7 @@ describe("runPackageDeterminism", () => {
     const removed = removeTree.mock.calls;
 
     expect({ writes, exits, removed }).toEqual({
-      writes: [[{ text: "FAIL: package determinism: differ\n" }]],
+      writes: [[{ text: expect.stringMatching(/\bsrc\/drifted-chunk\.js\n$/u) }]],
       exits: [[{ code: 1 }]],
       removed: [[{ path: "/tmp/d" }]],
     });
@@ -393,9 +394,10 @@ describe("runPackageDeterminism", () => {
     const removeTree = vi
       .fn<ScratchFilesPort["removeTree"]>()
       .mockReturnValue({ outcome: "ok", value: null });
-    const pack = vi
-      .fn<PackagePackerPort["pack"]>()
-      .mockResolvedValue({ outcome: "failed", error: "FAIL: bundle: broken" });
+    const pack = vi.fn<PackagePackerPort["pack"]>().mockResolvedValue({
+      outcome: "failed",
+      error: { kind: "build-failed", failure: { kind: "bundle-failed", detail: "broken" } },
+    });
     const compare = vi.fn<PackedBuildsComparisonPort["run"]>();
 
     await runPackageDeterminism({

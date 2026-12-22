@@ -193,11 +193,6 @@
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "delivery/packaging/packing/tarball-packer.test.ts",
-      "findings": 1
-    },
-    {
-      "answers": "call-inside-an-assertion#test-body",
       "file": "src/composition/engines-measurement.test.ts",
       "findings": 1
     },
