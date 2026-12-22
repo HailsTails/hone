@@ -71,8 +71,9 @@ describe("createVersionOneProjectionsReading", () => {
       recorded,
       found,
     });
+    const readProjections = createVersionOneProjectionsReading(sources);
 
-    const projections = await createVersionOneProjectionsReading(sources)();
+    const projections = await readProjections();
     const configCalls = vi.mocked(sources.teamConfigsOf).mock.calls;
 
     expect(projections).toEqual({
@@ -108,8 +109,9 @@ describe("createVersionOneProjectionsReading", () => {
       recorded,
       found,
     });
+    const readProjections = createVersionOneProjectionsReading(sources);
 
-    const projections = await createVersionOneProjectionsReading(sources)();
+    const projections = await readProjections();
     const configCalls = vi.mocked(sources.teamConfigsOf).mock.calls;
 
     expect(projections).toEqual({
@@ -145,8 +147,9 @@ describe("createVersionOneProjectionsReading", () => {
         { path: removed, effect: "removed" },
       ],
     });
+    const readProjections = createVersionOneProjectionsReading(sources);
 
-    const reading = await createVersionOneProjectionsReading(sources)();
+    const reading = await readProjections();
     const configCalls = vi.mocked(sources.teamConfigsOf).mock.calls;
 
     expect(reading).toEqual({
@@ -182,8 +185,9 @@ describe("createVersionOneProjectionsReading", () => {
         { path: removed, effect: "removed" },
       ],
     });
+    const readProjections = createVersionOneProjectionsReading(sources);
 
-    const projections = await createVersionOneProjectionsReading(sources)();
+    const projections = await readProjections();
 
     expect(projections).toEqual({
       written: recorded,
@@ -223,8 +227,9 @@ describe("createVersionOneProjectionsReading", () => {
         },
       }),
     };
+    const readProjections = createVersionOneProjectionsReading(sources);
 
-    const projections = await createVersionOneProjectionsReading(sources)();
+    const projections = await readProjections();
 
     expect(projections).toEqual({
       written: recorded,
@@ -251,8 +256,9 @@ describe("createVersionOneProjectionsReading", () => {
       }),
       teamConfigsOf: vi.fn<VersionOneProjectionSources["teamConfigsOf"]>(),
     };
+    const readProjections = createVersionOneProjectionsReading(sources);
 
-    const projections = await createVersionOneProjectionsReading(sources)();
+    const projections = await readProjections();
 
     expect(projections).toEqual({
       written: recorded,
