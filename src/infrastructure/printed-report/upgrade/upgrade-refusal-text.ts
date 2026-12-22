@@ -52,7 +52,7 @@ const PROJECT_COMMAND = "hone project";
 export const VERSION_ONE_PROJECT_MAY_HAVE_CHANGED =
   "version 1's own project may have changed files before it failed; check version control for what it changed.";
 
-const unrestoredLineOf = (request: { readonly unrestored: Unrestored }): string => {
+const mapUnrestoredToLine = (request: { readonly unrestored: Unrestored }): string => {
   const { written, path, detail } = request.unrestored;
   switch (mapUnrestoredToRepair({ written })) {
     case "delete-file":
@@ -92,7 +92,7 @@ const mapRefusalChangesToLines = (request: RefusalChanges): readonly string[] =>
     ? []
     : [
         "These files could not be put back; put them right by hand:",
-        ...request.unrestored.map((unrestored) => unrestoredLineOf({ unrestored })),
+        ...request.unrestored.map((unrestored) => mapUnrestoredToLine({ unrestored })),
       ]),
 ];
 
