@@ -1337,6 +1337,9 @@ it("words every debt comparison issue apart, naming what each one holds", () => 
         { ...at, kind: "suppressed" },
         { ...at, kind: "file-wide-directive", landing: "file-wide" },
         { ...at, kind: "file-wide-directive", landing: "not-file-wide" },
+        { ...at, kind: "head-record-changed", recorded: 2, answered: 7 },
+        { ...at, kind: "baselined-under-counted", recorded: 2, answered: 7 },
+        { kind: "increased", check: at.check, files: [order.value], ceiling: 2, observed: 7 },
       ],
     },
   };
@@ -1347,7 +1350,7 @@ it("words every debt comparison issue apart, naming what each one holds", () => 
   });
 
   expect(text).toMatch(
-    /^debt comparison \(12\)\n\S.*\n\S.*\n\S.*\n.*\bwalker\b.*\beslint\b.*\n\S.*\n\S.*\n\S.*\nsrc\/order\.ts claimed-type#unlisted-cast-site\b.+\nsrc\/order\.ts claimed-type#unlisted-cast-site\b.+\nsrc\/order\.ts claimed-type#unlisted-cast-site\b.+\nsrc\/order\.ts claimed-type#unlisted-cast-site\b.+\nsrc\/order\.ts claimed-type#unlisted-cast-site\b.+\nverdict: fail\n$/u,
+    /^debt comparison \(15\)\n(?:\S.*\n){3}.*\bwalker\b.*\beslint\b.*\n(?:\S.*\n){3}(?:src\/order\.ts claimed-type#unlisted-cast-site\b.+\n){5}(?:src\/order\.ts claimed-type#unlisted-cast-site\b.*\b2\b.*\b7\b.*\n){2}claimed-type#unlisted-cast-site\b.*src\/order\.ts.*\nverdict: fail\n$/u,
   );
   expect(text).not.toMatch(/^(.+)$[\s\S]*^\1$/mu);
 });
