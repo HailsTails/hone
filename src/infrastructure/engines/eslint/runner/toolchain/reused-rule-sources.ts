@@ -1,10 +1,14 @@
 import type { Result } from "../../../../../domain/result.ts";
-import type { RunnerFailure } from "../../../../../domain/runner/runner-failure.ts";
+import {
+  mapFailureToFailures,
+  type RunnerFailure,
+  type RunnerFailures,
+} from "../../../../../domain/runner/runner-failure.ts";
 import type { ReusedRuleSource } from "../../../protocol/plugin-settings/eslint-piece-settings-types.ts";
 import { TYPESCRIPT_ESLINT_PLUGIN_REQUIREMENT } from "../../../protocol/toolchain/eslint-peer-requirements.ts";
 import type { ToolchainLoad } from "../../../protocol/toolchain/toolchain-load.ts";
 import {
-  gatheredPeerFailure,
+  createGatheredFailures,
   installedPeer,
   loadedPeer,
   type PeerToolchain,
@@ -73,7 +77,7 @@ const readSource = (request: {
 const readInstalledPeers = async (request: {
   readonly peers: PeerToolchain<ReusedRuleModules>;
   readonly sources: readonly ReusedRuleSource[];
-}): Promise<Result<null, RunnerFailure>> => {
+}): Promise<Result<null, RunnerFailures>> => {
   const installed = await Promise.all(
     request.sources
       .flatMap((source) => REUSED_SOURCE_REQUIREMENTS[source])
@@ -84,7 +88,7 @@ const readInstalledPeers = async (request: {
   );
   return first === undefined
     ? { outcome: "ok", value: null }
-    : { outcome: "failed", error: gatheredPeerFailure({ failures: [first, ...rest] }) };
+    : { outcome: "failed", error: createGatheredFailures({ failures: [first, ...rest] }) };
 };
 
 export const createReusedRuleSourcesPort = (
@@ -97,8 +101,8 @@ export const createReusedRuleSourcesPort = (
       readSource({ peers, requested, source: "eslint" }),
       readSource({ peers, requested, source: "typescript-eslint" }),
     ]);
-    if (eslint.outcome === "failed") return eslint;
-    if (typescriptEslint.outcome === "failed") return typescriptEslint;
+    if (eslint.outcome === "failed") return mapFailureToFailures(eslint);
+    if (typescriptEslint.outcome === "failed") return mapFailureToFailures(typescriptEslint);
     return {
       outcome: "ok",
       value: createReusedRulePort({
@@ -112,7 +116,7 @@ export const createReusedRuleSourcesPort = (
 export const createDeferredReusedRuleSourcesPort = (request: {
   readonly peers: ToolchainLoad<PeerToolchain<ReusedRuleModules>>;
 }): ReusedRuleSourcesPort => {
-  const port = request.peers.then((loaded): Result<ReusedRuleSourcesPort, RunnerFailure> =>
+  const port = request.peers.then((loaded): Result<ReusedRuleSourcesPort, RunnerFailures> =>
     loaded.outcome === "failed"
       ? loaded
       : { outcome: "ok", value: createReusedRuleSourcesPort(loaded.value) },

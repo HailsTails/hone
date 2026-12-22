@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { assert, describe, expect, it } from "vitest";
 
 import { engineFailureSchema } from "./engine-failure-schema.ts";
 
@@ -9,7 +9,7 @@ describe("engineFailureSchema", () => {
     {
       kind: "engine-failed",
       engine: "eslint",
-      failure: { kind: "tool-failed", detail: "ESLint exited 2" },
+      failures: [{ kind: "tool-failed", detail: "ESLint exited 2" }],
     },
   ])("reads $kind back as it was written", (failure) => {
     const parsed = engineFailureSchema.safeParse(failure);
@@ -22,6 +22,14 @@ describe("engineFailureSchema", () => {
 
     const parsed = engineFailureSchema.safeParse(failure);
 
-    expect(parsed).toMatchObject({ success: false });
+    assert(!parsed.success);
+    expect(parsed.error.issues).toEqual([
+      {
+        code: "invalid_value",
+        values: ["walker", "eslint", "oxlint"],
+        path: ["engine"],
+        message: expect.any(String),
+      },
+    ]);
   });
 });

@@ -86,6 +86,39 @@ describe("createBlockFlagsPort", () => {
     });
   });
 
+  it("names the check and engine beside each failure of its runner, one line each", async () => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    const blockFile = createRepoPath("examples/block.test.ts");
+    assert(blockFile.outcome === "ok");
+    const any: CheckBinding = { ...ANY, edition: firstEdition.value };
+    const eslint = {
+      conform: vi.fn<ConformingRunner["conform"]>().mockResolvedValue({
+        outcome: "failed",
+        error: [
+          { kind: "tool-failed", detail: "the parser crashed" },
+          { kind: "plugin-conflict", detail: "two plugins named acme" },
+        ],
+      }),
+    };
+
+    const flags = await createBlockFlagsPort({
+      runners: {
+        walker: { conform: vi.fn<ConformingRunner["conform"]>() },
+        eslint,
+        oxlint: { conform: vi.fn<ConformingRunner["conform"]>() },
+      },
+      blockFile: blockFile.value,
+    }).read({ blocks: [BLOCK], bindings: [any] });
+
+    expect(flags).toEqual({
+      outcome: "failed",
+      error: expect.stringMatching(
+        /^untyped-value#explicit-any\b[^\n]*\beslint\b[^\n]*\btool-failed\nuntyped-value#explicit-any\b[^\n]*\beslint\b[^\n]*\bplugin-conflict$/u,
+      ),
+    });
+  });
+
   it("fails naming the check and engine whose runner fails", async () => {
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");

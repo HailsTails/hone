@@ -1,11 +1,10 @@
 import { assert, describe, expect, it } from "vitest";
 
 import { createRepoPath } from "../../../domain/repository/repo-path.ts";
-import type { EngineFailure } from "../../../domain/runner/engine-failure.ts";
-import { mapEngineFailureToFields } from "./engine-failure-fields.ts";
+import { type EachEngineFailure, mapEngineFailureToFields } from "./engine-failure-fields.ts";
 
 describe("mapEngineFailureToFields", () => {
-  it.each<{ readonly failure: EngineFailure; readonly fields: readonly string[] }>([
+  it.each<{ readonly failure: EachEngineFailure; readonly fields: readonly string[] }>([
     {
       failure: { kind: "engine-missing", engine: "eslint" },
       fields: ["engine-missing", "eslint"],
@@ -31,7 +30,7 @@ describe("mapEngineFailureToFields", () => {
   it("words an engine failing on an unparseable file", () => {
     const file = createRepoPath("src/a.ts");
     assert(file.outcome === "ok");
-    const failure: EngineFailure = {
+    const failure: EachEngineFailure = {
       kind: "engine-failed",
       engine: "walker",
       failure: { kind: "file-unparseable", file: file.value, detail: "line 1\nline 2" },

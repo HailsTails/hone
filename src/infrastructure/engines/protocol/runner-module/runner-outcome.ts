@@ -10,7 +10,7 @@ import type { Result } from "../../../../domain/result.ts";
 import type { EngineId } from "../../../../domain/rule-set/identifier-types.ts";
 import {
   rejectedCall,
-  type RunnerFailure,
+  type RunnerFailures,
   runnerInvalidOutput,
 } from "../../../../domain/runner/runner-failure.ts";
 
@@ -26,10 +26,10 @@ export const createRunnerInvalid = (request: {
 
 export const createRunnerFailed = (request: {
   readonly mechanism: EngineId;
-  readonly failure: RunnerFailure;
+  readonly failures: RunnerFailures;
 }): Result<never, RunnerFailed> => ({
   outcome: "failed",
-  error: { kind: "runner-failed", mechanism: request.mechanism, failure: request.failure },
+  error: { kind: "runner-failed", mechanism: request.mechanism, failures: request.failures },
 });
 
 export const loadRunnerModule = async <Module>(request: {
@@ -40,9 +40,9 @@ export const loadRunnerModule = async <Module>(request: {
   const { mechanism } = request.location;
   const loaded = await request.runnerModuleOf(request.location);
   if (loaded.outcome === "failed") {
-    return loaded.error.kind === "module-unloadable"
-      ? createRunnerInvalid({ mechanism, detail: loaded.error.detail })
-      : createRunnerFailed({ mechanism, failure: loaded.error });
+    return loaded.error.kind === "runner-failed"
+      ? { outcome: "failed", error: loaded.error }
+      : createRunnerInvalid({ mechanism, detail: loaded.error.detail });
   }
   const parsed = request.schema.safeParse(loaded.value);
   return parsed.success
@@ -53,18 +53,18 @@ export const loadRunnerModule = async <Module>(request: {
 export const runRunnerCall = async <Value>(request: {
   readonly mechanism: EngineId;
   readonly call: () => unknown;
-  readonly schema: z.ZodType<Result<Value, RunnerFailure>>;
+  readonly schema: z.ZodType<Result<Value, RunnerFailures>>;
 }): Promise<Result<Value, RunnerFailed>> => {
   const { mechanism } = request;
   const returned = await Promise.resolve()
     .then(() => request.call())
-    .catch((thrown: unknown) => ({ outcome: "failed", error: rejectedCall({ thrown }).error }));
+    .catch((thrown: unknown) => ({ outcome: "failed", error: [rejectedCall({ thrown }).error] }));
   const parsed = request.schema.safeParse(returned);
   if (!parsed.success) {
     const failure = runnerInvalidOutput({ detail: z.prettifyError(parsed.error) }).error;
-    return createRunnerFailed({ mechanism, failure });
+    return createRunnerFailed({ mechanism, failures: [failure] });
   }
   return parsed.data.outcome === "failed"
-    ? createRunnerFailed({ mechanism, failure: parsed.data.error })
+    ? createRunnerFailed({ mechanism, failures: parsed.data.error })
     : parsed.data;
 };

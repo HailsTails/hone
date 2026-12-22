@@ -50,7 +50,9 @@ const readFlagsOfBinding = async (request: {
   return conformed.outcome === "failed"
     ? {
         outcome: "failed",
-        error: `${binding.address} on ${binding.engine}: ${conformed.error.kind}`,
+        error: conformed.error
+          .map(({ kind }) => `${binding.address} on ${binding.engine}: ${kind}`)
+          .join("\n"),
       }
     : {
         outcome: "ok",

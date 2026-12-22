@@ -62,11 +62,13 @@ describe("runner", () => {
 
     expect(conformed).toEqual({
       outcome: "failed",
-      error: {
-        kind: "piece-invalid",
-        pieceRoot: "/install/checks/eslint/first-symptom/first-check",
-        detail: expect.any(String),
-      },
+      error: [
+        {
+          kind: "piece-invalid",
+          pieceRoot: "/install/checks/eslint/first-symptom/first-check",
+          detail: expect.any(String),
+        },
+      ],
     });
   });
 });

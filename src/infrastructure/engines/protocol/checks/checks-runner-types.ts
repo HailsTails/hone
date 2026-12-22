@@ -14,10 +14,8 @@ import type {
   CheckNativeException,
 } from "../../../../domain/runner/check-observations.ts";
 import type { ProjectionEntry } from "../../../../domain/runner/checks-run-report.ts";
-import type { RunnerFailure } from "../../../../domain/runner/runner-failure.ts";
+import type { RunnerFailures } from "../../../../domain/runner/runner-failure.ts";
 import type { CaseVerdict } from "../../../../domain/runner/runner-result-types.ts";
-
-export type ChecksRunFailure = RunnerFailure;
 
 export type ChecksRunProjection =
   | { readonly projection: "current"; readonly projectionFile?: RepoPath }
@@ -55,15 +53,15 @@ export type ProjectedRunMeasurement = {
 export type NamedConfigurationRun = (request: {
   readonly run: NamedEngineRunRequest;
   readonly names: ProjectedRunNames;
-}) => Promise<Result<ProjectedRunMeasurement, RunnerFailure>>;
+}) => Promise<Result<ProjectedRunMeasurement, RunnerFailures>>;
 
 export type NamedChecksRunner<Request extends NamedEngineRunRequest = NamedEngineRunRequest> = {
-  readonly run: (request: Request) => Promise<Result<NamedChecksRunReport, ChecksRunFailure>>;
+  readonly run: (request: Request) => Promise<Result<NamedChecksRunReport, RunnerFailures>>;
   readonly conform: (request: {
     readonly binding: CheckBinding;
     readonly cases: readonly SourceCase[];
-  }) => Promise<Result<readonly CaseVerdict[], RunnerFailure>>;
+  }) => Promise<Result<readonly CaseVerdict[], RunnerFailures>>;
   readonly project: (
     request: Request,
-  ) => Promise<Result<readonly ProjectionEntry[], ChecksRunFailure>>;
+  ) => Promise<Result<readonly ProjectionEntry[], RunnerFailures>>;
 };

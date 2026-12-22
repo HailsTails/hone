@@ -58,7 +58,7 @@ export type ToolPorts = VersionOneToolPorts &
     readonly fileRemoval: FileRemovalPort;
     readonly directoryRemoval: DirectoryRemovalPort;
     readonly entryKind: EntryKindPort;
-    readonly loadFailureDetail: LoadFailureDetail;
+    readonly mapLoadFailureToDetail: LoadFailureDetail;
     readonly boundCatalogueOf: BoundCatalogueOf;
     readonly settingsFormat: SettingsFileFormat;
     readonly settingsSourcesOf: SettingsSourcesOf;

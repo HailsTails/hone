@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { PEER_KINDS } from "../../../../domain/runner/runner-failure-types.ts";
-import { runnerFailureSchema } from "./runner-failure-schema.ts";
+import { runnerFailureSchema, runnerFailuresSchema } from "./runner-failure-schema.ts";
 
 describe("runnerFailureSchema", () => {
   it.each([
@@ -85,6 +85,29 @@ describe("runnerFailureSchema", () => {
       kind: "file-unparseable",
       detail: "unexpected token",
     });
+
+    expect(parsed.success).toBe(false);
+  });
+});
+
+describe("runnerFailuresSchema", () => {
+  it.each([
+    { name: "one failure", failures: [{ kind: "tool-failed", detail: "crashed" }] },
+    {
+      name: "several failures",
+      failures: [
+        { kind: "tool-failed", detail: "crashed" },
+        { kind: "plugin-conflict", detail: "two plugins named acme" },
+      ],
+    },
+  ] as const)("carries $name across the wire", ({ failures }) => {
+    const parsed = runnerFailuresSchema.safeParse(failures);
+
+    expect(parsed).toEqual({ success: true, data: failures });
+  });
+
+  it("refuses an empty list", () => {
+    const parsed = runnerFailuresSchema.safeParse([]);
 
     expect(parsed.success).toBe(false);
   });

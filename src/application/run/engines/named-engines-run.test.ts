@@ -347,7 +347,7 @@ describe("runNamedEngines", () => {
       error: {
         kind: "runner-failed",
         mechanism,
-        failure: { kind: "tool-failed", detail: "stopped" },
+        failures: [{ kind: "tool-failed", detail: "stopped" }],
       },
     });
     const load = vi.fn<NamedEnginePort["load"]>().mockResolvedValue({
@@ -401,7 +401,7 @@ describe("runNamedEngines", () => {
       error: {
         kind: "runner-failed",
         mechanism: "walker",
-        failure: { kind: "tool-failed", detail: "stopped" },
+        failures: [{ kind: "tool-failed", detail: "stopped" }],
       },
     });
     const idle: LoadedEngine["project"] = async () => ({ outcome: "ok", value: [] });
@@ -456,7 +456,7 @@ describe("runNamedEngines", () => {
       error: {
         kind: "runner-failed",
         mechanism: "walker",
-        failure: { kind: "tool-failed", detail: "stopped" },
+        failures: [{ kind: "tool-failed", detail: "stopped" }],
       },
     };
     const run = vi.fn<LoadedEngine["run"]>();

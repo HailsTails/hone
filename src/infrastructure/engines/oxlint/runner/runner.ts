@@ -1,7 +1,14 @@
 import type { NamedEngineRunRequest } from "../../../../application/ports/engine/engine-run.ts";
 import type { FileTextPort } from "../../../../application/ports/file-system/file-text-port.ts";
 import { gatheredOutcomes, listedOutcome } from "../../../../domain/gathered-outcomes.ts";
+import type { Result } from "../../../../domain/result.ts";
 import type { CheckNativeException } from "../../../../domain/runner/check-observations.ts";
+import type { ProjectionEntry } from "../../../../domain/runner/checks-run-report.ts";
+import {
+  mapFailureToFailures,
+  type RunnerFailure,
+} from "../../../../domain/runner/runner-failure.ts";
+import type { CaseVerdict } from "../../../../domain/runner/runner-result-types.ts";
 import { createDefaultFileTextPort } from "../../../node/file-system/file-text-port.ts";
 import { createDefaultPathPort } from "../../../node/path-port.ts";
 import type { RunnerFileScope } from "../../protocol/checks/checks-runner-module-schema.ts";
@@ -94,8 +101,8 @@ const createReport = (request: {
 };
 
 const createRun =
-  (ports: OxlintRunnerPorts): NamedChecksRunner["run"] =>
-  async (request: NamedEngineRunRequest) => {
+  (ports: OxlintRunnerPorts) =>
+  async (request: NamedEngineRunRequest): Promise<Result<NamedChecksRunReport, RunnerFailure>> => {
     const untracked = findUntrackedConfig({
       ...request,
       exists: (file) =>
@@ -151,7 +158,9 @@ const createRun =
     };
   };
 
-const project: NamedChecksRunner["project"] = (request) => {
+const project = (
+  request: NamedEngineRunRequest,
+): Promise<Result<readonly ProjectionEntry[], RunnerFailure>> => {
   const planned = createProjectionPlan(request);
   return Promise.resolve(
     planned.outcome === "failed" ? planned : { outcome: "ok", value: planned.value.entries },
@@ -159,8 +168,13 @@ const project: NamedChecksRunner["project"] = (request) => {
 };
 
 const createConform =
-  (ports: Pick<OxlintRunnerPorts, "lint" | "readToolchain">): NamedChecksRunner["conform"] =>
-  async ({ binding, cases }) => {
+  (ports: Pick<OxlintRunnerPorts, "lint" | "readToolchain">) =>
+  async ({
+    binding,
+    cases,
+  }: Parameters<NamedChecksRunner["conform"]>[0]): Promise<
+    Result<readonly CaseVerdict[], RunnerFailure>
+  > => {
     const rule = readRule({ binding });
     if (rule.outcome === "failed") return rule;
     const workingDirectory = path.resolve({ path: "." });
@@ -207,13 +221,17 @@ export const createOxlintRunner = (
 ): NamedChecksRunner & {
   readonly fileScope: RunnerFileScope;
   readonly projectedKinds: readonly ["inline-disable"];
-} => ({
-  fileScope: "typescript",
-  projectedKinds: ["inline-disable"],
-  run: createRun(ports),
-  conform: createConform(ports),
-  project,
-});
+} => {
+  const run = createRun(ports);
+  const conform = createConform(ports);
+  return {
+    fileScope: "typescript",
+    projectedKinds: ["inline-disable"],
+    run: (request) => run(request).then(mapFailureToFailures),
+    conform: (request) => conform(request).then(mapFailureToFailures),
+    project: (request) => project(request).then(mapFailureToFailures),
+  };
+};
 
 export const namedChecksRunner = createOxlintRunner({
   lint: runOxlint,

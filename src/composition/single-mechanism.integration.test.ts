@@ -418,23 +418,25 @@ describe("an ESLint check in named settings, and no ESLint installed", () => {
         failure: {
           kind: "engine-failed",
           engine: "eslint",
-          failure: {
-            kind: "toolchain-unavailable",
-            peers: [
-              {
-                packageName: "eslint",
-                peer: "optional",
-                supported: "^9.39.5 || ^10.15.0",
-                found: { state: "unloadable", detail: "missing-peer (package is not installed)" },
-              },
-              {
-                packageName: "@typescript-eslint/parser",
-                peer: "optional",
-                supported: "^8.58.0",
-                found: { state: "unloadable", detail: "missing-peer (package is not installed)" },
-              },
-            ],
-          },
+          failures: [
+            {
+              kind: "toolchain-unavailable",
+              peers: [
+                {
+                  packageName: "eslint",
+                  peer: "optional",
+                  supported: "^9.39.5 || ^10.15.0",
+                  found: { state: "unloadable", detail: "missing-peer (package is not installed)" },
+                },
+                {
+                  packageName: "@typescript-eslint/parser",
+                  peer: "optional",
+                  supported: "^8.58.0",
+                  found: { state: "unloadable", detail: "missing-peer (package is not installed)" },
+                },
+              ],
+            },
+          ],
         },
       },
     });

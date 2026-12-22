@@ -5,6 +5,7 @@ import type {
   FoundPeer,
   PeerKind,
   RunnerFailure,
+  RunnerFailures,
   UnavailablePeer,
 } from "../../../../domain/runner/runner-failure.ts";
 import type {
@@ -111,22 +112,21 @@ const toolchainUnavailable = (request: {
   },
 });
 
-const unavailablePeersOf = (request: {
+const mapFailureToUnavailablePeers = (request: {
   readonly failure: RunnerFailure;
 }): readonly UnavailablePeer[] =>
   request.failure.kind === "toolchain-unavailable" ? request.failure.peers : [];
 
-export const gatheredPeerFailure = (request: {
-  readonly failures: readonly [RunnerFailure, ...RunnerFailure[]];
-}): RunnerFailure => {
-  const otherFailure = request.failures.find((failure) => failure.kind !== "toolchain-unavailable");
-  if (otherFailure !== undefined) {
-    return otherFailure;
-  }
-  const [first, ...rest] = request.failures.flatMap((failure) => unavailablePeersOf({ failure }));
+export const createGatheredFailures = (request: {
+  readonly failures: RunnerFailures;
+}): RunnerFailures => {
+  const others = request.failures.filter((failure) => failure.kind !== "toolchain-unavailable");
+  const [first, ...rest] = request.failures.flatMap((failure) =>
+    mapFailureToUnavailablePeers({ failure }),
+  );
   return first === undefined
-    ? request.failures[0]
-    : { kind: "toolchain-unavailable", peers: [first, ...rest] };
+    ? request.failures
+    : [{ kind: "toolchain-unavailable", peers: [first, ...rest] }, ...others];
 };
 
 const thrownState = (request: {

@@ -12,6 +12,7 @@ import type { AbsolutePath } from "../../../../../domain/repository/absolute-pat
 import { isAbsolutePath } from "../../../../../domain/repository/absolute-path.ts";
 import { createAbsolutePath } from "../../../../../domain/repository/create-absolute-path.ts";
 import type { RepoPath } from "../../../../../domain/repository/repo-path-types.ts";
+import { mapFailureToFailures } from "../../../../../domain/runner/runner-failure.ts";
 import type { RunnerClause } from "../../../../../domain/runner/runner-module-types.ts";
 import type {
   NativeException,
@@ -299,7 +300,7 @@ export const createVersionOneProjectionPort = (platform: {
   return {
     inspect: async (request) => {
       const plan = createEslintProjectionPlan({ request, ports });
-      if (plan.outcome === "failed") return plan;
+      if (plan.outcome === "failed") return mapFailureToFailures(plan);
       return {
         outcome: "ok",
         value: {
@@ -313,8 +314,10 @@ export const createVersionOneProjectionPort = (platform: {
         },
       };
     },
-    prepare: (request) => projectedWrite({ request, ports }),
+    prepare: (request) => projectedWrite({ request, ports }).then(mapFailureToFailures),
     mapImportsToVersionTwo: (projectionFile) =>
-      Promise.resolve(mapVersionOneProjectionImports({ projectionFile, ports })),
+      Promise.resolve(
+        mapFailureToFailures(mapVersionOneProjectionImports({ projectionFile, ports })),
+      ),
   };
 };

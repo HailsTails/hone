@@ -5,7 +5,7 @@ import type {
 } from "../../application/ports/upgrade/proof-runs.ts";
 import type { Result } from "../../domain/result.ts";
 import { runLoadFailureLine } from "../printed-report/load-failures/load-failure-lines.ts";
-import { loadFailureDetail } from "../printed-report/load-failures/load-failure-text.ts";
+import { mapLoadFailureToDetail } from "../printed-report/load-failures/load-failure-text.ts";
 import { mapRunReportToFailingLines } from "../printed-report/run-report-text.ts";
 
 const failedWith = (request: { readonly detail: string }): Result<never, ProofRunFailure> => ({
@@ -17,7 +17,7 @@ export const proofRunsOf = (request: ProofRunSources): ProofRuns => ({
   versionOne: async () => {
     const run = await request.versionOne();
     return run.outcome === "failed"
-      ? failedWith({ detail: loadFailureDetail({ failure: run.error }) })
+      ? failedWith({ detail: mapLoadFailureToDetail({ failure: run.error }) })
       : run;
   },
   versionTwo: async (proofWritten) => {

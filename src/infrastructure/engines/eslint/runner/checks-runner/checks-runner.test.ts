@@ -1051,7 +1051,7 @@ describe("createRequestChecksRunner, reporting the state of hone.eslint.mjs from
 
     expect(outcome).toEqual({
       outcome: "failed",
-      error: { kind: "tool-failed", detail: "ESLint crashed linting kept.ts" },
+      error: [{ kind: "tool-failed", detail: "ESLint crashed linting kept.ts" }],
     });
   });
 
@@ -1087,7 +1087,7 @@ describe("createRequestChecksRunner, reporting the state of hone.eslint.mjs from
         bindings: [{ ...CLASS_BINDING, edition: firstEdition.value }],
       });
 
-      expect(outcome).toEqual({ outcome: "failed", error: failure });
+      expect(outcome).toEqual({ outcome: "failed", error: [failure] });
       expect(lintFiles).not.toHaveBeenCalled();
     },
   );
@@ -2708,6 +2708,8 @@ describe("createRequestChecksRunner, removing alternate projection files", () =>
 });
 
 describe("createRequestChecksRunner, giving the projection as project", () => {
+  const SEVERAL_ENABLE = "several checks enable the ESLint rule team/no-param-reassign";
+
   it.each([{ entry: "project" }, { entry: "run" }] as const)(
     "fails to $entry when two checks enable the same plugin rule",
     async ({ entry }) => {
@@ -2751,10 +2753,7 @@ describe("createRequestChecksRunner, giving the projection as project", () => {
 
       expect(projected).toEqual({
         outcome: "failed",
-        error: {
-          kind: "tool-failed",
-          detail: "several checks enable the ESLint rule team/no-param-reassign",
-        },
+        error: [{ kind: "tool-failed", detail: SEVERAL_ENABLE }],
       });
     },
   );
@@ -3529,10 +3528,12 @@ describe("createRequestChecksRunner, over a team's check whose piece reuses an o
 
     expect(outcome).toEqual({
       outcome: "failed",
-      error: {
-        kind: "tool-failed",
-        detail: expect.stringContaining(ACME_MODULE_PATH),
-      },
+      error: [
+        {
+          kind: "tool-failed",
+          detail: expect.stringContaining(ACME_MODULE_PATH),
+        },
+      ],
     });
     expect(createGovernanceInstance).not.toHaveBeenCalled();
   });
@@ -3729,11 +3730,13 @@ describe("createRequestChecksRunner, over a team's check whose piece reuses an o
 
     expect(outcome).toEqual({
       outcome: "failed",
-      error: {
-        kind: "tool-failed",
-        detail:
-          "the acme plugin cannot be built: the reused rule no-param-reassign is not one eslint holds",
-      },
+      error: [
+        {
+          kind: "tool-failed",
+          detail:
+            "the acme plugin cannot be built: the reused rule no-param-reassign is not one eslint holds",
+        },
+      ],
     });
     expect(createGovernanceInstance).not.toHaveBeenCalled();
   });
@@ -3753,7 +3756,7 @@ describe("createRequestChecksRunner, over a team's check whose piece reuses an o
     assert(firstEdition.outcome === "ok");
     const readSources = vi
       .fn<ReusedRuleSourcesPort["read"]>()
-      .mockResolvedValue({ outcome: "failed", error: PLUGIN_NOT_INSTALLED });
+      .mockResolvedValue({ outcome: "failed", error: [PLUGIN_NOT_INSTALLED] });
     const createGovernanceInstance = vi.fn<EslintPort["createGovernanceInstance"]>();
     const reusingEslint: EslintPort = {
       ...eslint,
@@ -3792,7 +3795,7 @@ describe("createRequestChecksRunner, over a team's check whose piece reuses an o
       asked: readSources.mock.calls,
       linted: createGovernanceInstance.mock.calls,
     }).toEqual({
-      outcome: { outcome: "failed", error: PLUGIN_NOT_INSTALLED },
+      outcome: { outcome: "failed", error: [PLUGIN_NOT_INSTALLED] },
       asked: [[{ sources: ["typescript-eslint"] }]],
       linted: [],
     });
@@ -3873,7 +3876,10 @@ describe("createRequestChecksRunner, over a team's check whose piece reuses an o
       ],
     });
 
-    expect(outcome).toEqual({ outcome: "failed", error: { kind: "tool-failed", detail: unbuilt } });
+    expect(outcome).toEqual({
+      outcome: "failed",
+      error: [{ kind: "tool-failed", detail: unbuilt }],
+    });
   });
 
   it("builds Hone's rule for an unselected check whose reused source was not read as one that reports nothing", async () => {

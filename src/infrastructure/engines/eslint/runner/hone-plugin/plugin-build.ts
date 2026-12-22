@@ -5,7 +5,7 @@ import type { PathPort } from "../../../../../application/ports/host/path-port.t
 import type { LoadFailure } from "../../../../../domain/report/load-failure.ts";
 import type { AbsolutePath } from "../../../../../domain/repository/absolute-path-types.ts";
 import type { Result } from "../../../../../domain/result.ts";
-import type { RunnerFailure } from "../../../../../domain/runner/runner-failure.ts";
+import type { RunnerFailures } from "../../../../../domain/runner/runner-failure.ts";
 import { installFormOf } from "../../../../node/modules/install-layout.ts";
 import {
   REUSED_RULE_SOURCES,
@@ -33,15 +33,18 @@ const HONE_HELD_SOURCES: readonly ReusedRuleSource[] = ["eslint"];
 
 type SourcesFallback = "hone-held-sources" | "none";
 
-const mapReadFailureToFallback = (failure: RunnerFailure): SourcesFallback =>
-  failure.kind === "toolchain-unavailable" &&
-  failure.peers.every((peer) => peer.found.state === "not-installed")
+const mapReadFailureToFallback = (failures: RunnerFailures): SourcesFallback =>
+  failures.every(
+    (failure) =>
+      failure.kind === "toolchain-unavailable" &&
+      failure.peers.every((peer) => peer.found.state === "not-installed"),
+  )
     ? "hone-held-sources"
     : "none";
 
 const readAvailableSources = async (
   port: ReusedRuleSourcesPort,
-): Promise<Result<ReusedRulePort, RunnerFailure>> => {
+): Promise<Result<ReusedRulePort, RunnerFailures>> => {
   const read = await port.read({ sources: REUSED_RULE_SOURCES });
   if (read.outcome === "ok" || mapReadFailureToFallback(read.error) === "none") {
     return read;
@@ -52,9 +55,9 @@ const readAvailableSources = async (
     : { outcome: "ok", value: createSourcelessRulePort(held.value) };
 };
 
-const createBuildFailure = (failure: RunnerFailure): Result<never, LoadFailure> => ({
+const createBuildFailure = (failures: RunnerFailures): Result<never, LoadFailure> => ({
   outcome: "failed",
-  error: { kind: "runner-failed", mechanism: ESLINT_MECHANISM, failure },
+  error: { kind: "runner-failed", mechanism: ESLINT_MECHANISM, failures },
 });
 
 export const createPluginWith = async (
@@ -62,7 +65,7 @@ export const createPluginWith = async (
 ): Promise<Result<ChecksPlugin, LoadFailure>> => {
   const boundary = await loadInstalledEslintBoundary();
   if (boundary.outcome === "failed") {
-    return createBuildFailure({ kind: "tool-failed", detail: boundary.error });
+    return createBuildFailure([{ kind: "tool-failed", detail: boundary.error }]);
   }
   const reusedRules = await readAvailableSources(request.reusedRuleSources);
   if (reusedRules.outcome === "failed") {
@@ -74,10 +77,9 @@ export const createPluginWith = async (
     reusedRulesFor: () => reusedRules.value,
   });
   return plugin.outcome === "failed"
-    ? createBuildFailure({
-        kind: "tool-failed",
-        detail: honePluginFailureText({ failure: plugin.error }),
-      })
+    ? createBuildFailure([
+        { kind: "tool-failed", detail: honePluginFailureText({ failure: plugin.error }) },
+      ])
     : plugin;
 };
 

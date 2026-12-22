@@ -2,7 +2,7 @@ import { assert, describe, expect, it } from "vitest";
 
 import type { RunLoadFailure } from "../../../domain/report/run-load-failure.ts";
 import { createRepoPath } from "../../../domain/repository/repo-path.ts";
-import { runLoadFailureLine } from "./load-failure-lines.ts";
+import { runLoadFailureLine, mapRunLoadFailureToLines } from "./load-failure-lines.ts";
 
 const UPGRADE_COMMAND =
   "node /work/shop/node_modules/@hailstails/hone/src/hone.js upgrade --repo /work/shop";
@@ -69,7 +69,7 @@ describe("runLoadFailureLine", () => {
       failure: {
         kind: "engine-failed",
         engine: "walker",
-        failure: { kind: "file-unparseable", file: file.value, detail: "line 1\nline 2" },
+        failures: [{ kind: "file-unparseable", file: file.value, detail: "line 1\nline 2" }],
       },
     };
 
@@ -78,5 +78,30 @@ describe("runLoadFailureLine", () => {
     expect(printed).toBe(
       "load failure: engine-failed walker file-unparseable src/a.ts line 1\\nline 2",
     );
+  });
+});
+
+describe("mapRunLoadFailureToLines", () => {
+  it("gives each failure of an engine-failed its own load failure line", () => {
+    const file = createRepoPath("src/a.ts");
+    assert(file.outcome === "ok");
+    const failure: RunLoadFailure = {
+      context: "engines",
+      failure: {
+        kind: "engine-failed",
+        engine: "eslint",
+        failures: [
+          { kind: "tool-failed", detail: "the parser crashed" },
+          { kind: "file-unparseable", file: file.value, detail: "unexpected token" },
+        ],
+      },
+    };
+
+    const printed = mapRunLoadFailureToLines({ failure, upgradeCommand: UPGRADE_COMMAND });
+
+    expect(printed).toEqual([
+      "load failure: engine-failed eslint tool-failed the parser crashed",
+      "load failure: engine-failed eslint file-unparseable src/a.ts unexpected token",
+    ]);
   });
 });

@@ -32,7 +32,7 @@ const PATH: PathPort = {
   fromFileUrl: vi.fn<PathPort["fromFileUrl"]>(),
 };
 
-const loadFailureDetail: LoadFailureDetail = () => "the failure in words";
+const mapLoadFailureToDetail: LoadFailureDetail = () => "the failure in words";
 
 const ENTRY = {
   kind: "authorised-location",
@@ -104,7 +104,7 @@ describe("createFoundTreeCheckReach", () => {
         },
         exceptionRepository: underlyingExceptions,
       },
-      loadFailureDetail,
+      mapLoadFailureToDetail,
     });
 
     const given = {
@@ -148,7 +148,7 @@ describe("createFoundTreeRunReach", () => {
       removed: [trackedFile],
       recordsSourceOf: vi.fn<RecordsSourceOf>(),
       createFoundTreeRecordsSourceFactory: vi.fn<FoundTreeRecordsSourceOf>(),
-      loadFailureDetail,
+      mapLoadFailureToDetail,
       command: {
         git: createGitPort({ tracked: [trackedFile] }),
         fileText: fileText(),
@@ -181,7 +181,7 @@ describe("createFoundTreeRunReach", () => {
       createFoundTreeRecordsSourceFactory: vi
         .fn<FoundTreeRecordsSourceOf>()
         .mockReturnValue(() => createFoundRecordsSource({ documents: [authorisedDocument] })),
-      loadFailureDetail,
+      mapLoadFailureToDetail,
       command: {
         git: createGitPort({ tracked: [] }),
         fileText: fileText(),
@@ -229,7 +229,7 @@ describe("createFoundTreeRunReach", () => {
       removed: [],
       recordsSourceOf,
       createFoundTreeRecordsSourceFactory,
-      loadFailureDetail,
+      mapLoadFailureToDetail,
       command: {
         git: createGitPort({ tracked: [] }),
         fileText: fileText(),
@@ -272,7 +272,7 @@ describe("createFoundTreeRunReach", () => {
       removed: [],
       recordsSourceOf: vi.fn<RecordsSourceOf>(),
       createFoundTreeRecordsSourceFactory,
-      loadFailureDetail,
+      mapLoadFailureToDetail,
       command: {
         git: createGitPort({ tracked: [trackedFile] }),
         fileText: treeText,

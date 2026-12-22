@@ -1,14 +1,21 @@
 import type { SymptomUnheld } from "../../../domain/language-layer/rule-content.ts";
 import type { LoadFailure } from "../../../domain/report/load-failure.ts";
 import { TOOL_IDENTITY } from "../../../domain/rule-set/tool-identity.ts";
-import { symptomUnheldText } from "../symptoms/symptom-lines.ts";
+import type { RunnerFailure } from "../../../domain/runner/runner-failure.ts";
+import { mapSymptomUnheldToText } from "../symptoms/symptom-lines.ts";
 import { mapConfigRootUntrackedToFields } from "./config-root-untracked-fields.ts";
 import { mapRunnerFailureToFields } from "./runner-failure-fields.ts";
 
-type LoadFailureKind = LoadFailure["kind"];
+type RunnerFailedLoad = Extract<LoadFailure, { readonly kind: "runner-failed" }>;
+
+type EachLoadFailure =
+  | Exclude<LoadFailure, RunnerFailedLoad>
+  | (Omit<RunnerFailedLoad, "failures"> & { readonly failure: RunnerFailure });
+
+type LoadFailureKind = EachLoadFailure["kind"];
 
 type LoadFailureOfKind<Kind extends LoadFailureKind> = Extract<
-  LoadFailure,
+  EachLoadFailure,
   { readonly kind: Kind }
 >;
 
@@ -102,15 +109,53 @@ const mapLoadFailureToFields = <Kind extends LoadFailureKind>(request: {
   return mapFailureToFields(request);
 };
 
-export const loadFailureDetail = (request: {
-  readonly failure: LoadFailure | SymptomUnheld;
-}): string => {
-  const { failure } = request;
-  if (failure.kind === "symptom-unheld") return symptomUnheldText({ failure });
-  return [failure.kind, ...mapLoadFailureToFields({ failure })]
-    .map((text) => escapedLineBreaks({ text }))
-    .join(" ");
+type EachLoadFailures = readonly [EachLoadFailure, ...EachLoadFailure[]];
+
+const mapLoadFailureToEachFailure = (failure: LoadFailure): EachLoadFailures => {
+  if (failure.kind !== "runner-failed") return [failure];
+  const { failures, ...runner } = failure;
+  const [first, ...rest] = failures;
+  return [
+    { ...runner, failure: first },
+    ...rest.map((each): EachLoadFailure => ({ ...runner, failure: each })),
+  ];
 };
 
-export const loadFailureText = (request: { readonly failure: LoadFailure }): string =>
-  `load failure: ${loadFailureDetail(request)}\n`;
+const mapFieldsToDetail = (fields: readonly [string, ...string[]]): string =>
+  fields.map((text) => escapedLineBreaks({ text })).join(" ");
+
+const mapEachFailureToDetail = (failure: EachLoadFailure): string =>
+  mapFieldsToDetail([failure.kind, ...mapLoadFailureToFields({ failure })]);
+
+const mapLoadFailureToDetails = (request: {
+  readonly failure: LoadFailure | SymptomUnheld;
+}): readonly [string, ...string[]] => {
+  const { failure } = request;
+  if (failure.kind === "symptom-unheld") {
+    return [mapFieldsToDetail([failure.kind, mapSymptomUnheldToText({ failure })])];
+  }
+  const [first, ...rest] = mapLoadFailureToEachFailure(failure);
+  return [mapEachFailureToDetail(first), ...rest.map(mapEachFailureToDetail)];
+};
+
+export const mapLoadFailureToDetail = (request: {
+  readonly failure: LoadFailure | SymptomUnheld;
+}): string => mapLoadFailureToDetails(request).join(" ");
+
+export const mapDetailToLoadFailureLine = (request: { readonly detail: string }): string =>
+  `load failure: ${request.detail}`;
+
+export const mapLoadFailureToLines = (request: {
+  readonly failure: LoadFailure | SymptomUnheld;
+}): readonly [string, ...string[]] => {
+  const [first, ...rest] = mapLoadFailureToDetails(request);
+  return [
+    mapDetailToLoadFailureLine({ detail: first }),
+    ...rest.map((detail) => mapDetailToLoadFailureLine({ detail })),
+  ];
+};
+
+export const mapLoadFailureToText = (request: { readonly failure: LoadFailure }): string =>
+  mapLoadFailureToLines(request)
+    .map((line) => `${line}\n`)
+    .join("");

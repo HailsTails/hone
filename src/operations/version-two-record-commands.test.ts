@@ -275,17 +275,19 @@ const PLUGIN_NOT_INSTALLED: RunLoadFailure = {
   failure: {
     kind: "engine-failed",
     engine: "eslint",
-    failure: {
-      kind: "toolchain-unavailable",
-      peers: [
-        {
-          packageName: "@typescript-eslint/eslint-plugin",
-          peer: "optional",
-          supported: "^8.58.0",
-          found: { state: "not-installed" },
-        },
-      ],
-    },
+    failures: [
+      {
+        kind: "toolchain-unavailable",
+        peers: [
+          {
+            packageName: "@typescript-eslint/eslint-plugin",
+            peer: "optional",
+            supported: "^8.58.0",
+            found: { state: "not-installed" },
+          },
+        ],
+      },
+    ],
   },
 };
 

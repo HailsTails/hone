@@ -96,11 +96,16 @@ export const shownFailureOf = (
         path: shownPathOf({ ...request, target: failure.path }),
         folder: shownPathOf({ ...request, target: failure.folder }),
       };
-    case "runner-failed":
+    case "runner-failed": {
+      const [first, ...rest] = failure.failures;
       return {
         ...failure,
-        failure: mapRunnerFailureToShown({ ...request, failure: failure.failure }),
+        failures: [
+          mapRunnerFailureToShown({ ...request, failure: first }),
+          ...rest.map((each) => mapRunnerFailureToShown({ ...request, failure: each })),
+        ],
       };
+    }
     default:
       return failure;
   }

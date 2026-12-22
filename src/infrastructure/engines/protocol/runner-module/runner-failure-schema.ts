@@ -67,6 +67,8 @@ export const runnerFailureSchema = z.discriminatedUnion("kind", [
     .readonly(),
 ]);
 
+export const runnerFailuresSchema = z.tuple([runnerFailureSchema], runnerFailureSchema).readonly();
+
 export const isPeerKindSchemaEqual: Equal<z.output<typeof peerKindSchema>, PeerKind> = true;
 
 export const isRunnerFailureSchemaEqual: Equal<

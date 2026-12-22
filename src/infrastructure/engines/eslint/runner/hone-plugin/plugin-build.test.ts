@@ -59,11 +59,13 @@ describe("createPluginAt", () => {
       error: {
         kind: "runner-failed",
         mechanism: "eslint",
-        failure: {
-          kind: "tool-failed",
-          detail:
-            "the check hone/test-switched-off#skipped-tests runs on ESLint, but no piece of this install holds its rule",
-        },
+        failures: [
+          {
+            kind: "tool-failed",
+            detail:
+              "the check hone/test-switched-off#skipped-tests runs on ESLint, but no piece of this install holds its rule",
+          },
+        ],
       },
     });
   });
@@ -157,17 +159,19 @@ describe("createPluginWith", () => {
       .fn<ReusedRuleSourcesPort["read"]>()
       .mockResolvedValueOnce({
         outcome: "failed",
-        error: {
-          kind: "toolchain-unavailable",
-          peers: [
-            {
-              packageName: "@typescript-eslint/eslint-plugin",
-              peer: "optional",
-              supported: "^8.73.0",
-              found: { state: "not-installed" },
-            },
-          ],
-        },
+        error: [
+          {
+            kind: "toolchain-unavailable",
+            peers: [
+              {
+                packageName: "@typescript-eslint/eslint-plugin",
+                peer: "optional",
+                supported: "^8.73.0",
+                found: { state: "not-installed" },
+              },
+            ],
+          },
+        ],
       })
       .mockResolvedValueOnce({
         outcome: "ok",
@@ -206,13 +210,12 @@ describe("createPluginWith", () => {
     });
   });
 
-  it("builds a rule that reports nothing for a check reusing typescript-eslint when that plugin is not installed", async () => {
+  it("does not fall back to ESLint's core rules when the missing typescript-eslint plugin comes with another failure", async () => {
     const installRoot = absolutePathSchema.parse(`${import.meta.dirname}/../../../../../..`);
-    const read = vi
-      .fn<ReusedRuleSourcesPort["read"]>()
-      .mockResolvedValueOnce({
-        outcome: "failed",
-        error: {
+    const read = vi.fn<ReusedRuleSourcesPort["read"]>().mockResolvedValue({
+      outcome: "failed",
+      error: [
+        {
           kind: "toolchain-unavailable",
           peers: [
             {
@@ -223,6 +226,64 @@ describe("createPluginWith", () => {
             },
           ],
         },
+        { kind: "tool-failed", detail: "ESLint's core rules could not be read" },
+      ],
+    });
+
+    const built = await createPluginWith({
+      checks: [],
+      installRoot,
+      fileText: createDefaultFileTextPort({}),
+      path: createDefaultPathPort({}),
+      modules: createDefaultModuleLoaderPort({}),
+      reusedRuleSources: { readPeers: vi.fn<ReusedRuleSourcesPort["readPeers"]>(), read },
+    });
+
+    expect({ built, asked: read.mock.calls }).toEqual({
+      built: {
+        outcome: "failed",
+        error: {
+          kind: "runner-failed",
+          mechanism: "eslint",
+          failures: [
+            {
+              kind: "toolchain-unavailable",
+              peers: [
+                {
+                  packageName: "@typescript-eslint/eslint-plugin",
+                  peer: "optional",
+                  supported: "^8.73.0",
+                  found: { state: "not-installed" },
+                },
+              ],
+            },
+            { kind: "tool-failed", detail: "ESLint's core rules could not be read" },
+          ],
+        },
+      },
+      asked: [[{ sources: ["eslint", "typescript-eslint"] }]],
+    });
+  });
+
+  it("builds a rule that reports nothing for a check reusing typescript-eslint when that plugin is not installed", async () => {
+    const installRoot = absolutePathSchema.parse(`${import.meta.dirname}/../../../../../..`);
+    const read = vi
+      .fn<ReusedRuleSourcesPort["read"]>()
+      .mockResolvedValueOnce({
+        outcome: "failed",
+        error: [
+          {
+            kind: "toolchain-unavailable",
+            peers: [
+              {
+                packageName: "@typescript-eslint/eslint-plugin",
+                peer: "optional",
+                supported: "^8.73.0",
+                found: { state: "not-installed" },
+              },
+            ],
+          },
+        ],
       })
       .mockResolvedValueOnce({
         outcome: "ok",
@@ -264,17 +325,19 @@ describe("createPluginWith", () => {
     const installRoot = absolutePathSchema.parse(`${import.meta.dirname}/../../../../../..`);
     const read = vi.fn<ReusedRuleSourcesPort["read"]>().mockResolvedValue({
       outcome: "failed",
-      error: {
-        kind: "toolchain-unavailable",
-        peers: [
-          {
-            packageName: "@typescript-eslint/eslint-plugin",
-            peer: "optional",
-            supported: "^8.73.0",
-            found: { state: "installed", version: "7.18.0" },
-          },
-        ],
-      },
+      error: [
+        {
+          kind: "toolchain-unavailable",
+          peers: [
+            {
+              packageName: "@typescript-eslint/eslint-plugin",
+              peer: "optional",
+              supported: "^8.73.0",
+              found: { state: "installed", version: "7.18.0" },
+            },
+          ],
+        },
+      ],
     });
 
     const built = await createPluginWith({
@@ -292,17 +355,19 @@ describe("createPluginWith", () => {
         error: {
           kind: "runner-failed",
           mechanism: "eslint",
-          failure: {
-            kind: "toolchain-unavailable",
-            peers: [
-              {
-                packageName: "@typescript-eslint/eslint-plugin",
-                peer: "optional",
-                supported: "^8.73.0",
-                found: { state: "installed", version: "7.18.0" },
-              },
-            ],
-          },
+          failures: [
+            {
+              kind: "toolchain-unavailable",
+              peers: [
+                {
+                  packageName: "@typescript-eslint/eslint-plugin",
+                  peer: "optional",
+                  supported: "^8.73.0",
+                  found: { state: "installed", version: "7.18.0" },
+                },
+              ],
+            },
+          ],
         },
       },
       asked: [[{ sources: ["eslint", "typescript-eslint"] }]],
@@ -313,17 +378,19 @@ describe("createPluginWith", () => {
     const installRoot = absolutePathSchema.parse(`${import.meta.dirname}/../../../../../..`);
     const read = vi.fn<ReusedRuleSourcesPort["read"]>().mockResolvedValue({
       outcome: "failed",
-      error: {
-        kind: "toolchain-unavailable",
-        peers: [
-          {
-            packageName: "@typescript-eslint/eslint-plugin",
-            peer: "optional",
-            supported: "^8.73.0",
-            found: { state: "unloadable", detail: "Unexpected end of JSON input" },
-          },
-        ],
-      },
+      error: [
+        {
+          kind: "toolchain-unavailable",
+          peers: [
+            {
+              packageName: "@typescript-eslint/eslint-plugin",
+              peer: "optional",
+              supported: "^8.73.0",
+              found: { state: "unloadable", detail: "Unexpected end of JSON input" },
+            },
+          ],
+        },
+      ],
     });
 
     const built = await createPluginWith({
@@ -341,17 +408,19 @@ describe("createPluginWith", () => {
         error: {
           kind: "runner-failed",
           mechanism: "eslint",
-          failure: {
-            kind: "toolchain-unavailable",
-            peers: [
-              {
-                packageName: "@typescript-eslint/eslint-plugin",
-                peer: "optional",
-                supported: "^8.73.0",
-                found: { state: "unloadable", detail: "Unexpected end of JSON input" },
-              },
-            ],
-          },
+          failures: [
+            {
+              kind: "toolchain-unavailable",
+              peers: [
+                {
+                  packageName: "@typescript-eslint/eslint-plugin",
+                  peer: "optional",
+                  supported: "^8.73.0",
+                  found: { state: "unloadable", detail: "Unexpected end of JSON input" },
+                },
+              ],
+            },
+          ],
         },
       },
       asked: [[{ sources: ["eslint", "typescript-eslint"] }]],
@@ -362,12 +431,14 @@ describe("createPluginWith", () => {
     const installRoot = absolutePathSchema.parse(`${import.meta.dirname}/../../../../../..`);
     const read = vi.fn<ReusedRuleSourcesPort["read"]>().mockResolvedValue({
       outcome: "failed",
-      error: {
-        kind: "toolchain-shadowed",
-        packageName: "@typescript-eslint/eslint-plugin",
-        location: "/repo/tools/hone/node_modules/@typescript-eslint/eslint-plugin/dist/index.js",
-        installRoot: "/repo/tools/hone",
-      },
+      error: [
+        {
+          kind: "toolchain-shadowed",
+          packageName: "@typescript-eslint/eslint-plugin",
+          location: "/repo/tools/hone/node_modules/@typescript-eslint/eslint-plugin/dist/index.js",
+          installRoot: "/repo/tools/hone",
+        },
+      ],
     });
 
     const built = await createPluginWith({
@@ -385,13 +456,15 @@ describe("createPluginWith", () => {
         error: {
           kind: "runner-failed",
           mechanism: "eslint",
-          failure: {
-            kind: "toolchain-shadowed",
-            packageName: "@typescript-eslint/eslint-plugin",
-            location:
-              "/repo/tools/hone/node_modules/@typescript-eslint/eslint-plugin/dist/index.js",
-            installRoot: "/repo/tools/hone",
-          },
+          failures: [
+            {
+              kind: "toolchain-shadowed",
+              packageName: "@typescript-eslint/eslint-plugin",
+              location:
+                "/repo/tools/hone/node_modules/@typescript-eslint/eslint-plugin/dist/index.js",
+              installRoot: "/repo/tools/hone",
+            },
+          ],
         },
       },
       asked: [[{ sources: ["eslint", "typescript-eslint"] }]],
@@ -403,7 +476,7 @@ describe("createPluginWith", () => {
     assert(installRoot.outcome === "ok");
     const read = vi.fn<ReusedRuleSourcesPort["read"]>().mockResolvedValue({
       outcome: "failed",
-      error: { kind: "tool-failed", detail: "the core rules module is malformed" },
+      error: [{ kind: "tool-failed", detail: "the core rules module is malformed" }],
     });
 
     const built = await createPluginWith({
@@ -423,7 +496,7 @@ describe("createPluginWith", () => {
       error: {
         kind: "runner-failed",
         mechanism: "eslint",
-        failure: { kind: "tool-failed", detail: "the core rules module is malformed" },
+        failures: [{ kind: "tool-failed", detail: "the core rules module is malformed" }],
       },
     });
   });
@@ -433,12 +506,17 @@ describe("createPluginWith", () => {
     assert(installRoot.outcome === "ok");
     const read = vi.fn<ReusedRuleSourcesPort["read"]>().mockResolvedValue({
       outcome: "failed",
-      error: {
-        kind: "pieces-on-old-names",
-        pieces: [
-          { pieceRoot: "/repo/rules/cast", renamed: [{ old: "prepare", current: "createCheck" }] },
-        ],
-      },
+      error: [
+        {
+          kind: "pieces-on-old-names",
+          pieces: [
+            {
+              pieceRoot: "/repo/rules/cast",
+              renamed: [{ old: "prepare", current: "createCheck" }],
+            },
+          ],
+        },
+      ],
     });
 
     const built = await createPluginWith({
@@ -458,15 +536,17 @@ describe("createPluginWith", () => {
       error: {
         kind: "runner-failed",
         mechanism: "eslint",
-        failure: {
-          kind: "pieces-on-old-names",
-          pieces: [
-            {
-              pieceRoot: "/repo/rules/cast",
-              renamed: [{ old: "prepare", current: "createCheck" }],
-            },
-          ],
-        },
+        failures: [
+          {
+            kind: "pieces-on-old-names",
+            pieces: [
+              {
+                pieceRoot: "/repo/rules/cast",
+                renamed: [{ old: "prepare", current: "createCheck" }],
+              },
+            ],
+          },
+        ],
       },
     });
   });

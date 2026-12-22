@@ -623,12 +623,14 @@ describe("conformedNamedCases", () => {
 
     expect(verdicts).toEqual({
       outcome: "failed",
-      error: {
-        kind: "piece-invalid",
-        pieceRoot: "/install/mechanisms/eslint/CD-14",
-        detail:
-          "the plugin module /install/mechanisms/eslint/CD-14/cd14/cd14.eslint-plugin.ts cannot be loaded: Cannot find module",
-      },
+      error: [
+        {
+          kind: "piece-invalid",
+          pieceRoot: "/install/mechanisms/eslint/CD-14",
+          detail:
+            "the plugin module /install/mechanisms/eslint/CD-14/cd14/cd14.eslint-plugin.ts cannot be loaded: Cannot find module",
+        },
+      ],
     });
     expect(load).toHaveBeenCalledExactlyOnceWith({ path: CLASS_MODULE_PATH });
     expect(lintSourceCases).not.toHaveBeenCalled();
@@ -675,11 +677,13 @@ describe("conformedNamedCases", () => {
 
     expect(verdicts).toEqual({
       outcome: "failed",
-      error: {
-        kind: "piece-invalid",
-        pieceRoot: "/install/mechanisms/eslint/CD-14",
-        detail: "the plugin has no rule named no-class-declaration",
-      },
+      error: [
+        {
+          kind: "piece-invalid",
+          pieceRoot: "/install/mechanisms/eslint/CD-14",
+          detail: "the plugin has no rule named no-class-declaration",
+        },
+      ],
     });
     expect(lintSourceCases).not.toHaveBeenCalled();
   });
@@ -693,17 +697,19 @@ describe("conformedNamedCases", () => {
     assert(secondEdition.outcome === "ok");
     const readSources = vi.fn<ReusedRuleSourcesPort["read"]>().mockResolvedValue({
       outcome: "failed",
-      error: {
-        kind: "toolchain-unavailable",
-        peers: [
-          {
-            packageName: "@typescript-eslint/eslint-plugin",
-            peer: "optional",
-            supported: "^8.73.0",
-            found: { state: "not-installed" },
-          },
-        ],
-      },
+      error: [
+        {
+          kind: "toolchain-unavailable",
+          peers: [
+            {
+              packageName: "@typescript-eslint/eslint-plugin",
+              peer: "optional",
+              supported: "^8.73.0",
+              found: { state: "not-installed" },
+            },
+          ],
+        },
+      ],
     });
     const lintSourceCases = vi.fn<EslintPort["lintSourceCases"]>();
 
@@ -728,17 +734,19 @@ describe("conformedNamedCases", () => {
 
     expect(verdicts).toEqual({
       outcome: "failed",
-      error: {
-        kind: "toolchain-unavailable",
-        peers: [
-          {
-            packageName: "@typescript-eslint/eslint-plugin",
-            peer: "optional",
-            supported: "^8.73.0",
-            found: { state: "not-installed" },
-          },
-        ],
-      },
+      error: [
+        {
+          kind: "toolchain-unavailable",
+          peers: [
+            {
+              packageName: "@typescript-eslint/eslint-plugin",
+              peer: "optional",
+              supported: "^8.73.0",
+              found: { state: "not-installed" },
+            },
+          ],
+        },
+      ],
     });
     expect(lintSourceCases).not.toHaveBeenCalled();
   });

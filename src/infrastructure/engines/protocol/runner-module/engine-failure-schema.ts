@@ -2,7 +2,7 @@ import { z } from "zod";
 
 import type { EngineFailure } from "../../../../domain/runner/engine-failure.ts";
 import { engineIdSchema } from "../../../hone-config-file/identifiers.ts";
-import { runnerFailureSchema } from "./runner-failure-schema.ts";
+import { runnerFailuresSchema } from "./runner-failure-schema.ts";
 import type { Equal } from "./type-equality.ts";
 
 export const engineFailureSchema = z.discriminatedUnion("kind", [
@@ -14,7 +14,7 @@ export const engineFailureSchema = z.discriminatedUnion("kind", [
     .strictObject({
       kind: z.literal("engine-failed"),
       engine: engineIdSchema,
-      failure: runnerFailureSchema,
+      failures: runnerFailuresSchema,
     })
     .readonly(),
 ]);

@@ -3,11 +3,6 @@
   "records": [
     {
       "answers": "test-steps-run-together#test-body",
-      "file": "delivery/packaging/type-declarations/typescript-declaration-port.test.ts",
-      "findings": 1
-    },
-    {
-      "answers": "test-steps-run-together#test-body",
       "file": "src/application/upgrade/proof/version-one-projections-reading.test.ts",
       "findings": 3
     },

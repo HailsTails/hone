@@ -72,17 +72,19 @@ describe("loadParsePort when typescript is missing, unsupported or shadowed", ()
 
       expect(loaded).toEqual({
         outcome: "failed",
-        error: {
-          kind: "toolchain-unavailable",
-          peers: [
-            {
-              packageName: "typescript",
-              peer: "required",
-              supported: ">=4.8.4 <7.0.0",
-              found: { state: "installed", version },
-            },
-          ],
-        },
+        error: [
+          {
+            kind: "toolchain-unavailable",
+            peers: [
+              {
+                packageName: "typescript",
+                peer: "required",
+                supported: ">=4.8.4 <7.0.0",
+                found: { state: "installed", version },
+              },
+            ],
+          },
+        ],
       });
     },
   );
@@ -100,12 +102,14 @@ describe("loadParsePort when typescript is missing, unsupported or shadowed", ()
 
     expect(loaded).toEqual({
       outcome: "failed",
-      error: {
-        kind: "toolchain-shadowed",
-        packageName: "typescript",
-        location: "/repo/tools/hone/node_modules/typescript/lib/typescript.js",
-        installRoot: "/repo/tools/hone",
-      },
+      error: [
+        {
+          kind: "toolchain-shadowed",
+          packageName: "typescript",
+          location: "/repo/tools/hone/node_modules/typescript/lib/typescript.js",
+          installRoot: "/repo/tools/hone",
+        },
+      ],
     });
     expect(typescript).not.toHaveBeenCalled();
   });
@@ -121,17 +125,19 @@ describe("loadParsePort when typescript is missing, unsupported or shadowed", ()
 
     expect(loaded).toEqual({
       outcome: "failed",
-      error: {
-        kind: "toolchain-unavailable",
-        peers: [
-          {
-            packageName: "typescript",
-            peer: "required",
-            supported: ">=4.8.4 <7.0.0",
-            found: { state: "unloadable", detail: expect.any(String) },
-          },
-        ],
-      },
+      error: [
+        {
+          kind: "toolchain-unavailable",
+          peers: [
+            {
+              packageName: "typescript",
+              peer: "required",
+              supported: ">=4.8.4 <7.0.0",
+              found: { state: "unloadable", detail: expect.any(String) },
+            },
+          ],
+        },
+      ],
     });
   });
 });

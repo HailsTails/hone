@@ -20,7 +20,7 @@ const createPlaced = (file: RepoPath): PlacedEntry => ({
   entry: ENTRY,
 });
 
-const loadFailureDetail: LoadFailureDetail = () =>
+const mapLoadFailureToDetail: LoadFailureDetail = () =>
   "file-unreadable discipline-exceptions.json EACCES";
 
 const createReadingRepository = (request: {
@@ -39,7 +39,7 @@ describe("foundTreeExceptionsOf, the version 1 entries at the tree the upgrade f
     const placed = createPlaced(file.value);
     const repository = createReadingRepository({ read: { outcome: "ok", value: [placed] } });
 
-    const atBase = foundTreeExceptionsOf({ repository, loadFailureDetail }).readAt();
+    const atBase = foundTreeExceptionsOf({ repository, mapLoadFailureToDetail }).readAt();
 
     expect(atBase).toEqual({ outcome: "ok", value: [ENTRY] });
   });
@@ -52,7 +52,7 @@ describe("foundTreeExceptionsOf, the version 1 entries at the tree the upgrade f
     };
     const repository = createReadingRepository({ read: { outcome: "failed", error: failure } });
 
-    const exceptions = foundTreeExceptionsOf({ repository, loadFailureDetail }).readAt();
+    const exceptions = foundTreeExceptionsOf({ repository, mapLoadFailureToDetail }).readAt();
 
     expect(exceptions).toEqual({
       outcome: "failed",
@@ -70,7 +70,7 @@ describe("foundTreeExceptionsOf, the version 1 entries at the tree the upgrade f
     const placed = createPlaced(file.value);
     const repository = createReadingRepository({ read: { outcome: "ok", value: [placed] } });
 
-    const exceptions = foundTreeExceptionsOf({ repository, loadFailureDetail }).read();
+    const exceptions = foundTreeExceptionsOf({ repository, mapLoadFailureToDetail }).read();
 
     expect(exceptions).toEqual({
       outcome: "ok",

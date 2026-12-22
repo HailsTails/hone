@@ -43,11 +43,13 @@ describe("mapRootResolutionToToolchainLoad", () => {
     expect({ toolchain, loadedFrom: load.mock.calls }).toEqual({
       toolchain: {
         outcome: "failed",
-        error: {
-          kind: "tool-failed",
-          detail:
-            "Hone could not resolve its install root from https://example.invalid/runner.js: the text is not a file: URL",
-        },
+        error: [
+          {
+            kind: "tool-failed",
+            detail:
+              "Hone could not resolve its install root from https://example.invalid/runner.js: the text is not a file: URL",
+          },
+        ],
       },
       loadedFrom: [],
     });

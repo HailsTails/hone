@@ -10,7 +10,7 @@ import { createDefaultFileRemovalPort } from "../../../node/file-system/file-rem
 import { createDefaultFileTextPort } from "../../../node/file-system/file-text-port.ts";
 import type { PackageLocationPort } from "../../../node/modules/package-location-port.ts";
 import { createDefaultPathPort } from "../../../node/path-port.ts";
-import { loadFailureText } from "../../../printed-report/load-failures/load-failure-text.ts";
+import { mapLoadFailureToText } from "../../../printed-report/load-failures/load-failure-text.ts";
 import { createEslintRunnerModule } from "../../eslint/runner/eslint-runner-module.ts";
 import { createEslintProjectionFiles } from "../../eslint/runner/projection/projection-kinds.ts";
 import {
@@ -137,17 +137,19 @@ describe("a run whose adopter has not installed a toolchain peer the selected me
     expect({ ran, pieceLoads: loadedPieces }).toEqual({
       ran: {
         outcome: "failed",
-        error: {
-          kind: "toolchain-unavailable",
-          peers: [
-            {
-              packageName: "eslint",
-              peer: "optional",
-              supported: "^9.39.5 || ^10.15.0",
-              found: { state: "not-installed" },
-            },
-          ],
-        },
+        error: [
+          {
+            kind: "toolchain-unavailable",
+            peers: [
+              {
+                packageName: "eslint",
+                peer: "optional",
+                supported: "^9.39.5 || ^10.15.0",
+                found: { state: "not-installed" },
+              },
+            ],
+          },
+        ],
       },
       pieceLoads: [],
     });
@@ -163,8 +165,8 @@ describe("a run whose adopter has not installed a toolchain peer the selected me
     }).run({ ...ESLINT_RUN, repoRoot: repoRoot.value });
     assert(ran.outcome === "failed", "the run fails to load");
 
-    const text = loadFailureText({
-      failure: { kind: "runner-failed", mechanism: "eslint", failure: ran.error },
+    const text = mapLoadFailureToText({
+      failure: { kind: "runner-failed", mechanism: "eslint", failures: ran.error },
     });
 
     expect(text).toBe(
@@ -197,17 +199,19 @@ describe("a run whose adopter has not installed a toolchain peer the selected me
     expect({ ran, pieceLoads: loadedPieces }).toEqual({
       ran: {
         outcome: "failed",
-        error: {
-          kind: "toolchain-unavailable",
-          peers: [
-            {
-              packageName: "typescript",
-              peer: "required",
-              supported: ">=4.8.4 <7.0.0",
-              found: { state: "not-installed" },
-            },
-          ],
-        },
+        error: [
+          {
+            kind: "toolchain-unavailable",
+            peers: [
+              {
+                packageName: "typescript",
+                peer: "required",
+                supported: ">=4.8.4 <7.0.0",
+                found: { state: "not-installed" },
+              },
+            ],
+          },
+        ],
       },
       pieceLoads: [],
     });
@@ -239,12 +243,20 @@ describe("a run whose adopter has not installed a toolchain peer the selected me
     const loadedPieces = vi.mocked(pieces.load).mock.calls;
 
     expect({ failure: ran.error, pieceLoads: loadedPieces }).toEqual({
-      failure: {
-        kind: "toolchain-shadowed",
-        packageName: "eslint",
-        location: shadowedLocation,
-        installRoot: INSTALL_ROOT,
-      },
+      failure: [
+        {
+          kind: "toolchain-shadowed",
+          packageName: "eslint",
+          location: shadowedLocation,
+          installRoot: INSTALL_ROOT,
+        },
+        {
+          kind: "toolchain-shadowed",
+          packageName: "@typescript-eslint/parser",
+          location: shadowedLocation,
+          installRoot: INSTALL_ROOT,
+        },
+      ],
       pieceLoads: [],
     });
   });
@@ -271,8 +283,8 @@ describe("a run whose adopter's install is missing the required peer typescript"
     });
     assert(ran.outcome === "failed", "the TypeScript toolchain fails to load");
 
-    const text = loadFailureText({
-      failure: { kind: "runner-failed", mechanism: "walker", failure: ran.error },
+    const text = mapLoadFailureToText({
+      failure: { kind: "runner-failed", mechanism: "walker", failures: ran.error },
     });
 
     expect(text).toBe(

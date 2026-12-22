@@ -17,7 +17,7 @@ import {
 } from "../../../../domain/runner/checks-run-report.ts";
 import { STALE_PROJECTION_STATES } from "../../../../domain/runner/runner-result-types.ts";
 import { repoPathSchema } from "../../../hone-records-folder/repo-path.ts";
-import { runnerFailureSchema } from "../runner-module/runner-failure-schema.ts";
+import { runnerFailuresSchema } from "../runner-module/runner-failure-schema.ts";
 import { runnerCallSchema } from "../runner-module/runner-module-schema.ts";
 import { nativeExceptionKindSchema } from "../runner-module/runner-result-schema.ts";
 import type {
@@ -198,7 +198,7 @@ export const namedChecksRunResultSchema = z.discriminatedUnion("outcome", [
   z
     .strictObject({
       outcome: z.literal("failed"),
-      error: runnerFailureSchema,
+      error: runnerFailuresSchema,
     })
     .readonly(),
 ]);
@@ -223,7 +223,7 @@ export const checksProjectResultSchema = z.union([
   z
     .object({
       outcome: z.literal("failed"),
-      error: runnerFailureSchema,
+      error: runnerFailuresSchema,
     })
     .readonly(),
 ]);

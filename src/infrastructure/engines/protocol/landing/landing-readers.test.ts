@@ -103,10 +103,12 @@ it.each([
     failure: {
       kind: "runner-failed",
       mechanism: "walker",
-      failure: {
-        kind: "runner-invalid-output",
-        detail: expect.stringContaining("compiler missing"),
-      },
+      failures: [
+        {
+          kind: "runner-invalid-output",
+          detail: expect.stringContaining("compiler missing"),
+        },
+      ],
     },
   },
 ])(

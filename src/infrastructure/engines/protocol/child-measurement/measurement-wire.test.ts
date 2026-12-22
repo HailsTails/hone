@@ -4,7 +4,6 @@ import type { NamedEngineRun } from "../../../../application/ports/engine/engine
 import type { ReplyPort } from "../../../../application/ports/host/reply-port.ts";
 import type { RequestPort } from "../../../../application/ports/host/request-port.ts";
 import { createAbsoluteRoot } from "../../../../domain/repository/absolute-path.ts";
-import type { RepoPath } from "../../../../domain/repository/repo-path-types.ts";
 import { createRepoPath } from "../../../../domain/repository/repo-path.ts";
 import { everyOk } from "../../../../domain/settings/every-ok.ts";
 import {
@@ -53,71 +52,57 @@ describe("createMeasurementInput", () => {
   });
 });
 
-const createMeasuredWithApplicability = (paths: {
-  readonly source: RepoPath;
-  readonly declarations: RepoPath;
-}): NamedEngineRun => ({
-  mechanism: "eslint",
-  coverableKinds: ["inline-disable"],
-  projection: "current",
+const ROOT_PROCESS = { arguments: ["/install", "/repo"] };
+
+const NOTHING_FOUND = {
   slices: [],
   nestedConfigurations: [],
   unprojectedFolders: [],
   misnamedRuleIds: [],
   hits: [],
-  nativeExceptions: [
-    {
-      ruleSet: "hone",
-      kind: "config-override",
-      check: "claimed-type#non-null-assertions",
-      file: paths.source,
-    },
-  ],
-  measured: [{ check: "claimed-type#non-null-assertions", file: paths.source, ruleSet: "hone" }],
-  coverage: {
-    kind: "scoped",
-    candidateFiles: [paths.source, paths.declarations],
-    inapplicable: [
-      { check: "claimed-type#non-null-assertions", file: paths.declarations, ruleSet: "hone" },
-    ],
-  },
   comparedOutputs: [],
-});
+};
 
 describe("runEnginesMeasurement", () => {
   it("measures over the roots and tree it was given, files the repository does not track included, replying with each engine's run", async () => {
     const roots = everyOk({ entries: ["/install", "/repo"] as const, resolve: createAbsoluteRoot });
     assert(roots.outcome === "ok");
     const [installRoot, repoRoot] = roots.value;
-    const source = createRepoPath("src/a.ts");
-    assert(source.outcome === "ok");
-    const declarations = createRepoPath("hone.eslint.d.mts");
-    assert(declarations.outcome === "ok");
-    const measure = vi.fn<MeasureEngines>().mockResolvedValue({
-      outcome: "ok",
-      value: [
-        createMeasuredWithApplicability({ source: source.value, declarations: declarations.value }),
-      ],
+    const paths = everyOk({
+      entries: ["src/a.ts", "hone.eslint.d.mts"] as const,
+      resolve: createRepoPath,
     });
-    const request: RequestPort = {
-      read: vi
-        .fn<RequestPort["read"]>()
-        .mockReturnValue(
-          '{"tracked":["src/a.ts","hone.eslint.d.mts"],"unchecked":[],"declaredConfigRoots":["packages/a"]}',
-        ),
+    assert(paths.outcome === "ok");
+    const [source, declarations] = paths.value;
+    const check = "claimed-type#non-null-assertions";
+    const measuredRun: NamedEngineRun = {
+      mechanism: "eslint",
+      coverableKinds: ["inline-disable"],
+      projection: "current",
+      ...NOTHING_FOUND,
+      nativeExceptions: [{ ruleSet: "hone", kind: "config-override", check, file: source }],
+      measured: [{ check, file: source, ruleSet: "hone" }],
+      coverage: {
+        kind: "scoped",
+        candidateFiles: [source, declarations],
+        inapplicable: [{ check, file: declarations, ruleSet: "hone" }],
+      },
     };
-    const reply: ReplyPort = { write: vi.fn<ReplyPort["write"]>() };
+    const measure = vi
+      .fn<MeasureEngines>()
+      .mockResolvedValue({ outcome: "ok", value: [measuredRun] });
+    const request: RequestPort = {
+      read: () =>
+        '{"tracked":["src/a.ts","hone.eslint.d.mts"],"unchecked":[],"declaredConfigRoots":["packages/a"]}',
+    };
+    const write = vi.fn<ReplyPort["write"]>();
+    const reply: ReplyPort = { write };
 
-    await runEnginesMeasurement({
-      process: { arguments: ["/install", "/repo"] },
-      request,
-      reply,
-      measure,
-    });
+    await runEnginesMeasurement({ process: ROOT_PROCESS, request, reply, measure });
 
     expect({
       measuring: measure.mock.calls,
-      replied: vi.mocked(reply.write).mock.calls,
+      replied: write.mock.calls,
     }).toEqual({
       measuring: [
         [
@@ -150,7 +135,7 @@ describe("runEnginesMeasurement", () => {
         failure: {
           kind: "engine-failed",
           engine: "eslint",
-          failure: { kind: "team-config-unloadable", detail: "eslint.config.mjs threw" },
+          failures: [{ kind: "team-config-unloadable", detail: "eslint.config.mjs threw" }],
         },
       },
     });
@@ -159,19 +144,20 @@ describe("runEnginesMeasurement", () => {
         .fn<RequestPort["read"]>()
         .mockReturnValue('{"tracked":[],"unchecked":[],"declaredConfigRoots":[]}'),
     };
-    const reply: ReplyPort = { write: vi.fn<ReplyPort["write"]>() };
+    const write = vi.fn<ReplyPort["write"]>();
+    const reply: ReplyPort = { write };
 
     await runEnginesMeasurement({
-      process: { arguments: ["/install", "/repo"] },
+      process: ROOT_PROCESS,
       request,
       reply,
       measure,
     });
 
-    expect(vi.mocked(reply.write).mock.calls).toEqual([
+    expect(write.mock.calls).toEqual([
       [
         {
-          text: '{"outcome":"not-loaded","failure":{"context":"engines","failure":{"kind":"engine-failed","engine":"eslint","failure":{"kind":"team-config-unloadable","detail":"eslint.config.mjs threw"}}}}',
+          text: '{"outcome":"not-loaded","failure":{"context":"engines","failure":{"kind":"engine-failed","engine":"eslint","failures":[{"kind":"team-config-unloadable","detail":"eslint.config.mjs threw"}]}}}',
         },
       ],
     ]);
@@ -189,7 +175,8 @@ describe("runEnginesMeasurement", () => {
           .fn<RequestPort["read"]>()
           .mockReturnValue('{"tracked":[],"unchecked":[],"declaredConfigRoots":[]}'),
       };
-      const reply: ReplyPort = { write: vi.fn<ReplyPort["write"]>() };
+      const write = vi.fn<ReplyPort["write"]>();
+      const reply: ReplyPort = { write };
 
       await runEnginesMeasurement({
         process: { arguments: given.arguments },
@@ -200,7 +187,7 @@ describe("runEnginesMeasurement", () => {
 
       expect({
         measuring: measure.mock.calls,
-        replied: vi.mocked(reply.write).mock.calls,
+        replied: write.mock.calls,
       }).toEqual({
         measuring: [],
         replied: [
@@ -227,10 +214,11 @@ describe("runEnginesMeasurement over a tree that does not parse", () => {
   ])("replies with invalid arguments, and measures nothing, when $name", async ({ input }) => {
     const measure = vi.fn<MeasureEngines>();
     const request: RequestPort = { read: vi.fn<RequestPort["read"]>().mockReturnValue(input) };
-    const reply: ReplyPort = { write: vi.fn<ReplyPort["write"]>() };
+    const write = vi.fn<ReplyPort["write"]>();
+    const reply: ReplyPort = { write };
 
     await runEnginesMeasurement({
-      process: { arguments: ["/install", "/repo"] },
+      process: ROOT_PROCESS,
       request,
       reply,
       measure,
@@ -238,7 +226,7 @@ describe("runEnginesMeasurement over a tree that does not parse", () => {
 
     expect({
       measuring: measure.mock.calls,
-      replied: vi.mocked(reply.write).mock.calls,
+      replied: write.mock.calls,
     }).toEqual({
       measuring: [],
       replied: [
@@ -304,13 +292,8 @@ describe("decodeMeasuredRuns", () => {
       coverableKinds: ["inline-disable"],
       projection: "current-with-file",
       projectionFile: projectionFile.value,
+      ...NOTHING_FOUND,
       coverage: { kind: "scoped", candidateFiles: [], inapplicable: [] },
-      comparedOutputs: [],
-      slices: [],
-      nestedConfigurations: [],
-      unprojectedFolders: [],
-      misnamedRuleIds: [],
-      hits: [],
       nativeExceptions: [],
       measured: [],
     };
@@ -318,13 +301,8 @@ describe("decodeMeasuredRuns", () => {
       mechanism: "walker",
       coverableKinds: [],
       projection: "none",
+      ...NOTHING_FOUND,
       coverage: { kind: "scoped", candidateFiles: [], inapplicable: [] },
-      comparedOutputs: [],
-      slices: [],
-      nestedConfigurations: [],
-      unprojectedFolders: [],
-      misnamedRuleIds: [],
-      hits: [],
       nativeExceptions: [],
       measured: [
         { check: "claimed-type#non-null-assertions", file: source.value, ruleSet: "hone" },
@@ -338,12 +316,12 @@ describe("decodeMeasuredRuns", () => {
         .fn<RequestPort["read"]>()
         .mockReturnValue('{"tracked":[],"unchecked":[],"declaredConfigRoots":[]}'),
     };
-    const reply: ReplyPort = { write: vi.fn<ReplyPort["write"]>() };
-    const roots = { arguments: ["/install", "/repo"] };
+    const write = vi.fn<ReplyPort["write"]>();
+    const reply: ReplyPort = { write };
 
-    await runEnginesMeasurement({ process: roots, request, reply, measure });
+    await runEnginesMeasurement({ process: ROOT_PROCESS, request, reply, measure });
 
-    expect(vi.mocked(reply.write).mock.calls).toEqual([
+    expect(write.mock.calls).toEqual([
       [
         {
           text: '{"outcome":"measured","runs":[{"mechanism":"eslint","coverableKinds":["inline-disable"],"report":{"projection":"current","projectionFile":"hone.eslint.mjs","slices":[],"nestedConfigurations":[],"unprojectedFolders":[],"misnamedRuleIds":[],"hits":[],"nativeExceptions":[],"measured":[]},"comparedOutputs":[]},{"mechanism":"walker","coverableKinds":[],"report":{"projection":"none","slices":[],"nestedConfigurations":[],"unprojectedFolders":[],"misnamedRuleIds":[],"hits":[],"nativeExceptions":[],"measured":[{"check":"claimed-type#non-null-assertions","file":"src/a.ts","ruleSet":"hone"}]},"comparedOutputs":[]}]}',

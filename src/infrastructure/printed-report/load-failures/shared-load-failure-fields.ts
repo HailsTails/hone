@@ -9,7 +9,7 @@ import {
   VERSION_ONE_SETTINGS_FILE_NAME,
 } from "../../../domain/settings/settings-file.ts";
 import { projectionMissingLine, projectionProblemLine } from "../run-state-lines.ts";
-import { symptomUnheldText } from "../symptoms/symptom-lines.ts";
+import { mapSymptomUnheldToText } from "../symptoms/symptom-lines.ts";
 import { mapConfigRootUntrackedToFields } from "./config-root-untracked-fields.ts";
 import { type FailureFieldsTable, mapFailureToFields } from "./failure-fields-table.ts";
 
@@ -143,7 +143,7 @@ const SHARED_LOAD_FAILURE_FIELDS: FailureFieldsTable<SharedLoadFailure, UpgradeW
     "this rule set holds both version 1 discipline files and items of this version, so an upgrade stopped part way; remove these version 1 files, or restore the rule set from version control and run the upgrade again:",
     ...failure.files,
   ],
-  "symptom-unheld": ({ failure }) => [failure.kind, symptomUnheldText({ failure })],
+  "symptom-unheld": ({ failure }) => [failure.kind, mapSymptomUnheldToText({ failure })],
 };
 
 export const mapSharedLoadFailureToFields = (request: {

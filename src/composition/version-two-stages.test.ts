@@ -550,7 +550,7 @@ describe("createVersionTwoStages", () => {
     const toolFailed = { kind: "tool-failed", detail: "stopped" } as const;
     const run = vi.fn<LoadedEngine["run"]>().mockResolvedValue({
       outcome: "failed",
-      error: { kind: "runner-failed", mechanism: "walker", failure: toolFailed },
+      error: { kind: "runner-failed", mechanism: "walker", failures: [toolFailed] },
     });
     const load = vi.fn<NamedEnginePort["load"]>().mockResolvedValue({
       outcome: "ok",
@@ -581,7 +581,7 @@ describe("createVersionTwoStages", () => {
         outcome: "failed",
         error: {
           context: "engines",
-          failure: { kind: "engine-failed", engine: "walker", failure: toolFailed },
+          failure: { kind: "engine-failed", engine: "walker", failures: [toolFailed] },
         },
       },
       otherRuns: [],

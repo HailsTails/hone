@@ -1,6 +1,6 @@
 import { moduleExtensionOf } from "../../../../application/ports/host/module-extension.ts";
 import type { Result } from "../../../../domain/result.ts";
-import type { RunnerFailure } from "../../../../domain/runner/runner-failure.ts";
+import type { RunnerFailures } from "../../../../domain/runner/runner-failure.ts";
 import { createDefaultEntryKindPort } from "../../../node/file-system/file-system-port.ts";
 import { createDefaultFileTextPort } from "../../../node/file-system/file-text-port.ts";
 import { installFormOf } from "../../../node/modules/install-layout.ts";
@@ -53,7 +53,7 @@ export const namedChecksRunner = toolchainBoundNamedChecksRunner({
 });
 
 export const loadImportSpecifierSites = (): Promise<
-  Result<ParseImportSpecifierSites, RunnerFailure>
+  Result<ParseImportSpecifierSites, RunnerFailures>
 > =>
   parsePort.then((parse) =>
     parse.outcome === "failed"
@@ -62,7 +62,7 @@ export const loadImportSpecifierSites = (): Promise<
   );
 
 export const loadLandingDirectives = (): Promise<
-  Result<(request: TypeLandingRequest) => TypeLanding, RunnerFailure>
+  Result<(request: TypeLandingRequest) => TypeLanding, RunnerFailures>
 > =>
   parsePort.then((parse) =>
     parse.outcome === "failed"

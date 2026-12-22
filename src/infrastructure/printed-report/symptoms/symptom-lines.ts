@@ -8,7 +8,7 @@ import type {
 } from "../../../domain/language-layer/symptom-catalogue.ts";
 import { ownedNameText } from "../../../domain/rule-set/rule-set-identity.ts";
 
-export const symptomUnheldText = (request: { readonly failure: SymptomUnheld }): string =>
+export const mapSymptomUnheldToText = (request: { readonly failure: SymptomUnheld }): string =>
   `${ownedNameText(request.failure.symptom)}: the catalogue and the records disagree, since a check, sighting or record names this symptom and no catalogue holds it`;
 
 const lowerFirst = (request: { readonly text: string }): string =>

@@ -53,20 +53,24 @@ export const readSourceImports = (
       });
 };
 
-export const readRepositoryImports = async (request: {
-  readonly repoRoot: AbsolutePath;
-}): Promise<Result<readonly SourceImports[], string>> => {
-  const parse = await loadParsePort({
-    peers: defaultTypeScriptPeers({ installRoot: request.repoRoot, installForm: "source" }),
-  });
-  return parse.outcome === "failed"
-    ? { outcome: "failed", error: parse.error.kind }
-    : readSourceImports({
-        repoRoot: request.repoRoot,
-        directory: createDefaultDirectoryPort({}),
-        directoryTree: createDefaultDirectoryTreePort(),
-        fileText: createDefaultFileTextPort({}),
-        path: createDefaultPathPort({}),
-        readModuleImports: createModuleImportsReader({ parse: parse.value }),
-      });
-};
+export const createRepositoryImportsReader =
+  (options: { readonly load: typeof loadParsePort }) =>
+  async (request: {
+    readonly repoRoot: AbsolutePath;
+  }): Promise<Result<readonly SourceImports[], string>> => {
+    const parse = await options.load({
+      peers: defaultTypeScriptPeers({ installRoot: request.repoRoot, installForm: "source" }),
+    });
+    return parse.outcome === "failed"
+      ? { outcome: "failed", error: parse.error.map(({ kind }) => kind).join("\n") }
+      : readSourceImports({
+          repoRoot: request.repoRoot,
+          directory: createDefaultDirectoryPort({}),
+          directoryTree: createDefaultDirectoryTreePort(),
+          fileText: createDefaultFileTextPort({}),
+          path: createDefaultPathPort({}),
+          readModuleImports: createModuleImportsReader({ parse: parse.value }),
+        });
+  };
+
+export const readRepositoryImports = createRepositoryImportsReader({ load: loadParsePort });

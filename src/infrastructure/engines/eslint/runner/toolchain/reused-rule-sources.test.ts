@@ -1,7 +1,7 @@
 import { assert, describe, expect, it, vi } from "vitest";
 
 import type { Result } from "../../../../../domain/result.ts";
-import type { RunnerFailure } from "../../../../../domain/runner/runner-failure.ts";
+import type { RunnerFailures } from "../../../../../domain/runner/runner-failure.ts";
 import type { PackageLocationPort } from "../../../../node/modules/package-location-port.ts";
 import {
   createDeferredReusedRuleSourcesPort,
@@ -176,17 +176,19 @@ describe("createReusedRuleSourcesPort", () => {
 
     expect(read).toEqual({
       outcome: "failed",
-      error: {
-        kind: "toolchain-unavailable",
-        peers: [
-          {
-            packageName: "@typescript-eslint/eslint-plugin",
-            peer: "optional",
-            supported: "^8.58.0",
-            found: { state: "not-installed" },
-          },
-        ],
-      },
+      error: [
+        {
+          kind: "toolchain-unavailable",
+          peers: [
+            {
+              packageName: "@typescript-eslint/eslint-plugin",
+              peer: "optional",
+              supported: "^8.58.0",
+              found: { state: "not-installed" },
+            },
+          ],
+        },
+      ],
     });
   });
 
@@ -212,17 +214,19 @@ describe("createReusedRuleSourcesPort", () => {
 
     expect(read).toEqual({
       outcome: "failed",
-      error: {
-        kind: "toolchain-unavailable",
-        peers: [
-          {
-            packageName: "@typescript-eslint/eslint-plugin",
-            peer: "optional",
-            supported: "^8.58.0",
-            found: { state: "installed", version: "7.18.0" },
-          },
-        ],
-      },
+      error: [
+        {
+          kind: "toolchain-unavailable",
+          peers: [
+            {
+              packageName: "@typescript-eslint/eslint-plugin",
+              peer: "optional",
+              supported: "^8.58.0",
+              found: { state: "installed", version: "7.18.0" },
+            },
+          ],
+        },
+      ],
     });
   });
 });
@@ -249,17 +253,19 @@ describe("createReusedRuleSourcesPort's readPeers", () => {
 
     expect(peers).toEqual({
       outcome: "failed",
-      error: {
-        kind: "toolchain-unavailable",
-        peers: [
-          {
-            packageName: "@typescript-eslint/eslint-plugin",
-            peer: "optional",
-            supported: "^8.58.0",
-            found: { state: "not-installed" },
-          },
-        ],
-      },
+      error: [
+        {
+          kind: "toolchain-unavailable",
+          peers: [
+            {
+              packageName: "@typescript-eslint/eslint-plugin",
+              peer: "optional",
+              supported: "^8.58.0",
+              found: { state: "not-installed" },
+            },
+          ],
+        },
+      ],
     });
   });
 
@@ -335,24 +341,26 @@ describe("createDeferredReusedRuleSourcesPort", () => {
 
     expect(peers).toEqual({
       outcome: "failed",
-      error: {
-        kind: "toolchain-unavailable",
-        peers: [
-          {
-            packageName: "@typescript-eslint/eslint-plugin",
-            peer: "optional",
-            supported: "^8.58.0",
-            found: { state: "not-installed" },
-          },
-        ],
-      },
+      error: [
+        {
+          kind: "toolchain-unavailable",
+          peers: [
+            {
+              packageName: "@typescript-eslint/eslint-plugin",
+              peer: "optional",
+              supported: "^8.58.0",
+              found: { state: "not-installed" },
+            },
+          ],
+        },
+      ],
     });
   });
 
   it("gives the peers' load failure from both reads when they cannot load", async () => {
-    const unresolved: Result<never, RunnerFailure> = {
+    const unresolved: Result<never, RunnerFailures> = {
       outcome: "failed",
-      error: { kind: "tool-failed", detail: "Hone could not resolve its install root" },
+      error: [{ kind: "tool-failed", detail: "Hone could not resolve its install root" }],
     };
     const port = createDeferredReusedRuleSourcesPort({ peers: Promise.resolve(unresolved) });
 

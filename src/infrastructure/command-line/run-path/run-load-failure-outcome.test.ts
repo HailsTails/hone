@@ -33,4 +33,26 @@ describe("mapRunLoadFailureToOutcome", () => {
       text: "load failure: upgrade-needed disciplines.json: this is a version 1 file; run npm exec --no -- hone upgrade --repo packages/service, which rewrites every version 1 file for this version, and commit what it writes\n",
     });
   });
+
+  it("prints each failure of an engine failure on its own load failure line", () => {
+    const outcome = mapRunLoadFailureToOutcome({
+      upgradeCommand: undefined,
+      failure: {
+        context: "engines",
+        failure: {
+          kind: "engine-failed",
+          engine: "oxlint",
+          failures: [
+            { kind: "tool-failed", detail: "oxlint crashed" },
+            { kind: "plugin-conflict", detail: "two plugins named acme" },
+          ],
+        },
+      },
+    });
+
+    expect(outcome).toEqual({
+      code: 2,
+      text: "load failure: engine-failed oxlint tool-failed oxlint crashed\nload failure: engine-failed oxlint plugin-conflict two plugins named acme\n",
+    });
+  });
 });

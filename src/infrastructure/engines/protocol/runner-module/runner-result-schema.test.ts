@@ -7,6 +7,7 @@ import {
 import {
   caseVerdictSchema,
   projectionWriteSchema,
+  runnerCallResultSchema,
   runnerResultSchema,
 } from "./runner-result-schema.ts";
 import type { Equal } from "./type-equality.ts";
@@ -105,6 +106,31 @@ describe("runnerResultSchema", () => {
     const parsed = runnerResultSchema({ value: projectionWriteSchema }).safeParse({
       outcome: "failed",
       error: { kind: "disk-full" },
+    });
+
+    expect(parsed.success).toBe(false);
+  });
+});
+
+describe("runnerCallResultSchema", () => {
+  it("accepts a failed envelope carrying several runner failures", () => {
+    const failed = {
+      outcome: "failed",
+      error: [
+        { kind: "tool-failed", detail: "crashed" },
+        { kind: "plugin-conflict", detail: "two plugins named acme" },
+      ],
+    } as const;
+
+    const parsed = runnerCallResultSchema({ value: projectionWriteSchema }).safeParse(failed);
+
+    expect(parsed).toEqual({ success: true, data: failed });
+  });
+
+  it("refuses a failed envelope carrying one runner failure that is not in a list", () => {
+    const parsed = runnerCallResultSchema({ value: projectionWriteSchema }).safeParse({
+      outcome: "failed",
+      error: { kind: "tool-failed", detail: "crashed" },
     });
 
     expect(parsed.success).toBe(false);

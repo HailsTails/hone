@@ -16,7 +16,7 @@ import {
   loadRunnerModule,
   runRunnerCall,
 } from "../runner-module/runner-outcome.ts";
-import { runnerResultSchema } from "../runner-module/runner-result-schema.ts";
+import { runnerCallResultSchema } from "../runner-module/runner-result-schema.ts";
 import type { DeepReadonly, Equal } from "../runner-module/type-equality.ts";
 
 const lineSchema = z.number().int().positive();
@@ -43,7 +43,7 @@ export const isImportSpecifierSiteSchemaEqual: Equal<
 
 const sitesSchema = z.array(importSpecifierSiteSchema).readonly();
 
-const readSitesSchema = runnerResultSchema({
+const readSitesSchema = runnerCallResultSchema({
   value: z.function({ input: [z.unknown()], output: z.unknown() }),
 });
 
@@ -60,7 +60,7 @@ const createCheckedSitesReader =
     const sites = sitesSchema.safeParse(request.read(sitesRequest));
     if (sites.success) return { outcome: "ok", value: sites.data };
     const failure = runnerInvalidOutput({ detail: z.prettifyError(sites.error) }).error;
-    return createRunnerFailed({ mechanism: request.mechanism, failure });
+    return createRunnerFailed({ mechanism: request.mechanism, failures: [failure] });
   };
 
 export const createImportSpecifierSitesLoader =

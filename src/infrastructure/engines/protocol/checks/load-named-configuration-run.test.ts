@@ -170,7 +170,7 @@ describe("createNamedConfigurationRunLoader", () => {
         namedChecksRunner: { fileScope: "typescript", projectedKinds: [] },
         namedConfigurationRun: vi.fn().mockResolvedValue({
           outcome: "failed",
-          error: { kind: "team-config-unloadable", detail: "broken" },
+          error: [{ kind: "team-config-unloadable", detail: "broken" }],
         }),
       },
     });
@@ -189,7 +189,7 @@ describe("createNamedConfigurationRunLoader", () => {
       error: {
         kind: "runner-failed",
         mechanism: "oxlint",
-        failure: { kind: "team-config-unloadable", detail: "broken" },
+        failures: [{ kind: "team-config-unloadable", detail: "broken" }],
       },
     });
   });
@@ -226,11 +226,13 @@ describe("createNamedConfigurationRunLoader", () => {
       error: {
         kind: "runner-failed",
         mechanism: "eslint",
-        failure: {
-          kind: "runner-invalid-output",
-          detail:
-            "✖ Invalid input: expected object, received undefined\n  → at value.report\n✖ Invalid input: expected array, received undefined\n  → at value.unappliedSlices",
-        },
+        failures: [
+          {
+            kind: "runner-invalid-output",
+            detail:
+              "✖ Invalid input: expected object, received undefined\n  → at value.report\n✖ Invalid input: expected array, received undefined\n  → at value.unappliedSlices",
+          },
+        ],
       },
     });
   });
@@ -292,10 +294,12 @@ describe("createNamedConfigurationRunLoader", () => {
       error: {
         kind: "runner-failed",
         mechanism: "eslint",
-        failure: {
-          kind: "runner-invalid-output",
-          detail: "the runner call threw or rejected: gone",
-        },
+        failures: [
+          {
+            kind: "runner-invalid-output",
+            detail: "the runner call threw or rejected: gone",
+          },
+        ],
       },
     });
   });

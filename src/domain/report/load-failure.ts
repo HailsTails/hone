@@ -1,6 +1,6 @@
 import type { RepoPath } from "../repository/repo-path-types.ts";
 import type { EngineId } from "../rule-set/identifier-types.ts";
-import type { RunnerFailure } from "../runner/runner-failure.ts";
+import type { RunnerFailures } from "../runner/runner-failure.ts";
 
 export type LoadFailure =
   | { readonly kind: "arguments-invalid"; readonly detail: string }
@@ -52,7 +52,7 @@ export type LoadFailure =
   | {
       readonly kind: "runner-failed";
       readonly mechanism: EngineId;
-      readonly failure: RunnerFailure;
+      readonly failures: RunnerFailures;
     };
 
 type RemovedKind = "why-chains-required" | "records-in-both-layouts" | "records-unsplittable";

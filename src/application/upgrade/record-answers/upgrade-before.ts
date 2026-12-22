@@ -7,7 +7,7 @@ import type { RepoPath } from "../../../domain/repository/repo-path-types.ts";
 import type { Result } from "../../../domain/result.ts";
 import type { ClauseAddress } from "../../../domain/rule-set/clause-address-types.ts";
 import { createClauseIndex, readClauseEntry } from "../../../domain/rule-set/clause-address.ts";
-import type { RunnerFailure } from "../../../domain/runner/runner-failure.ts";
+import type { RunnerFailures } from "../../../domain/runner/runner-failure.ts";
 import type { ProjectionWrite } from "../../../domain/runner/runner-result-types.ts";
 import { everyOk } from "../../../domain/settings/every-ok.ts";
 import type { SelectionReading } from "../../../domain/settings/selection/selection.ts";
@@ -45,7 +45,7 @@ type BeforeInput = Pick<
   | "readPiece"
   | "selection"
   | "versionOne"
-  | "loadFailureDetail"
+  | "mapLoadFailureToDetail"
   | "measureVersionOne"
   | "engine"
 > & {
@@ -121,8 +121,8 @@ const createCheckedProjection = async (
   const inspected = await request.projection.inspect(projection);
   if (inspected.outcome === "failed") {
     return validationFailed(
-      request.loadFailureDetail({
-        failure: { kind: "runner-failed", mechanism: ESLINT, failure: inspected.error },
+      request.mapLoadFailureToDetail({
+        failure: { kind: "runner-failed", mechanism: ESLINT, failures: inspected.error },
       }),
     );
   }
@@ -159,7 +159,7 @@ const createNamedPass = (request: BeforeInput & { readonly ready: Ready }): Engi
     sources: request.sources,
     readPiece: request.readPiece,
     settingsPath: SETTINGS_FILE_NAME,
-    loadFailureDetail: request.loadFailureDetail,
+    mapLoadFailureToDetail: request.mapLoadFailureToDetail,
     checkProjection: ({ records }) => createCheckedProjection({ ...request, records }),
   });
 
@@ -185,14 +185,14 @@ type ReadBefore = {
   readonly readReady: () => Result<Ready, LoadFailure>;
 };
 
-const mapRunnerFailureToLoadFailure = <Value>(request: {
-  readonly projected: Result<Value, RunnerFailure>;
+const mapRunnerFailuresToLoadFailure = <Value>(request: {
+  readonly projected: Result<Value, RunnerFailures>;
 }): Result<Value, LoadFailure> => {
   const { projected } = request;
   if (projected.outcome === "ok") return projected;
   return {
     outcome: "failed",
-    error: { kind: "runner-failed", mechanism: ESLINT, failure: projected.error },
+    error: { kind: "runner-failed", mechanism: ESLINT, failures: projected.error },
   };
 };
 
@@ -200,7 +200,7 @@ const createBeforeEnginePass = ({ request, readReady }: ReadBefore): EnginePass 
   findingsFor: (given) => {
     const ready = readReady();
     return ready.outcome === "failed"
-      ? Promise.resolve(validationFailed(request.loadFailureDetail({ failure: ready.error })))
+      ? Promise.resolve(validationFailed(request.mapLoadFailureToDetail({ failure: ready.error })))
       : createNamedPass({ ...request, ready: ready.value }).findingsFor(given);
   },
 });
@@ -252,7 +252,7 @@ const createProjectionWrites = async (
   });
   if (projection.clauses.length === 0) return { outcome: "ok", value: [] };
   const prepared = await before.request.projection.prepare(projection);
-  return mapRunnerFailureToLoadFailure({ projected: prepared });
+  return mapRunnerFailuresToLoadFailure({ projected: prepared });
 };
 
 const mapProjectionImportsToVersionTwo = async (
@@ -269,7 +269,7 @@ const mapProjectionImportsToVersionTwo = async (
     file: before.file,
     text: before.text,
   });
-  return mapRunnerFailureToLoadFailure({ projected: mapped });
+  return mapRunnerFailuresToLoadFailure({ projected: mapped });
 };
 
 export const createUpgradeBefore = (request: BeforeInput): UpgradeBefore => {

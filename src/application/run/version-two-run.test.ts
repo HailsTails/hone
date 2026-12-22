@@ -1535,7 +1535,7 @@ describe("runVersionTwo", () => {
       failure: {
         kind: "engine-failed",
         engine: "eslint",
-        failure: { kind: "tool-failed", detail: "ESLint could not check the file" },
+        failures: [{ kind: "tool-failed", detail: "ESLint could not check the file" }],
       },
     };
     const stages = createStubStages({
@@ -1661,7 +1661,7 @@ describe("measureEngines", () => {
       failure: {
         kind: "engine-failed",
         engine: "eslint",
-        failure: { kind: "team-config-unloadable", detail: "eslint.config.mjs threw" },
+        failures: [{ kind: "team-config-unloadable", detail: "eslint.config.mjs threw" }],
       },
     };
     const stages = createStubStages({

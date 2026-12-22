@@ -175,13 +175,19 @@ describe("versionOneProjectionPortOver", () => {
     const runnerModuleOf = vi.fn<RunnerModuleOf>().mockResolvedValue({
       outcome: "failed",
       error: {
-        kind: "toolchain-unavailable",
-        peers: [
+        kind: "runner-failed",
+        mechanism: "eslint",
+        failures: [
           {
-            packageName: "eslint",
-            peer: "optional",
-            supported: "^10.15.0",
-            found: { state: "not-installed" },
+            kind: "toolchain-unavailable",
+            peers: [
+              {
+                packageName: "eslint",
+                peer: "optional",
+                supported: "^10.15.0",
+                found: { state: "not-installed" },
+              },
+            ],
           },
         ],
       },
@@ -204,17 +210,19 @@ describe("versionOneProjectionPortOver", () => {
 
     await expect(inspection).resolves.toEqual({
       outcome: "failed",
-      error: {
-        kind: "toolchain-unavailable",
-        peers: [
-          {
-            packageName: "eslint",
-            peer: "optional",
-            supported: "^10.15.0",
-            found: { state: "not-installed" },
-          },
-        ],
-      },
+      error: [
+        {
+          kind: "toolchain-unavailable",
+          peers: [
+            {
+              packageName: "eslint",
+              peer: "optional",
+              supported: "^10.15.0",
+              found: { state: "not-installed" },
+            },
+          ],
+        },
+      ],
     });
   });
 
@@ -252,7 +260,7 @@ describe("versionOneProjectionPortOver", () => {
 
     await expect(inspection).resolves.toEqual({
       outcome: "failed",
-      error: { kind: "runner-invalid-output", detail: expect.stringContaining("clauseRuleIds") },
+      error: [{ kind: "runner-invalid-output", detail: expect.stringContaining("clauseRuleIds") }],
     });
   });
 
@@ -296,7 +304,7 @@ describe("versionOneProjectionPortOver", () => {
 
     expect(mapped).toEqual({
       outcome: "failed",
-      error: { kind: "runner-invalid-output", detail: expect.stringContaining("string") },
+      error: [{ kind: "runner-invalid-output", detail: expect.stringContaining("string") }],
     });
   });
 });

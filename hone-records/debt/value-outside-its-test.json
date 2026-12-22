@@ -53,11 +53,6 @@
     },
     {
       "answers": "value-outside-its-test#test-body",
-      "file": "src/application/upgrade/command/version-one-projections.test.ts",
-      "findings": 1
-    },
-    {
-      "answers": "value-outside-its-test#test-body",
       "file": "src/application/upgrade/found-tree/found-tree-git.test.ts",
       "findings": 3
     },
@@ -283,11 +278,6 @@
     },
     {
       "answers": "value-outside-its-test#test-body",
-      "file": "src/infrastructure/engines/protocol/child-measurement/measurement-wire.test.ts",
-      "findings": 1
-    },
-    {
-      "answers": "value-outside-its-test#test-body",
       "file": "src/infrastructure/engines/protocol/plugin-rules/else-after-an-exit.test.ts",
       "findings": 3
     },
@@ -328,11 +318,6 @@
     },
     {
       "answers": "value-outside-its-test#test-body",
-      "file": "src/infrastructure/engines/walker/runner/create-walker-runner.test.ts",
-      "findings": 4
-    },
-    {
-      "answers": "value-outside-its-test#test-body",
       "file": "src/infrastructure/engines/walker/runner/observe-walker-file.test.ts",
       "findings": 1
     },
@@ -350,11 +335,6 @@
       "answers": "value-outside-its-test#test-body",
       "file": "src/infrastructure/engines/walker/runner/pieces/walker-check-schema.test.ts",
       "findings": 3
-    },
-    {
-      "answers": "value-outside-its-test#test-body",
-      "file": "src/infrastructure/engines/walker/strictness-weakened/strict/cd3-extends.integration.test.ts",
-      "findings": 5
     },
     {
       "answers": "value-outside-its-test#test-body",
@@ -410,11 +390,6 @@
       "answers": "value-outside-its-test#test-body",
       "file": "src/infrastructure/node/path-port.test.ts",
       "findings": 1
-    },
-    {
-      "answers": "value-outside-its-test#test-body",
-      "file": "src/infrastructure/printed-report/symptoms/symptom-lines.test.ts",
-      "findings": 3
     },
     {
       "answers": "value-outside-its-test#test-body",

@@ -33,7 +33,7 @@ import { createDefaultFileRemovalPort } from "../../src/infrastructure/node/file
 import { createDefaultFileTextPort } from "../../src/infrastructure/node/file-system/file-text-port.ts";
 import { createDefaultModuleLoaderPort } from "../../src/infrastructure/node/modules/module-loader-port.ts";
 import { createDefaultPathPort } from "../../src/infrastructure/node/path-port.ts";
-import { loadFailureDetail } from "../../src/infrastructure/printed-report/load-failures/load-failure-text.ts";
+import { mapLoadFailureToDetail } from "../../src/infrastructure/printed-report/load-failures/load-failure-text.ts";
 
 const INSTALL_ROOT = absolutePathSchema.parse(`${import.meta.dirname}/../..`);
 
@@ -96,7 +96,7 @@ const runShippedConformance = (request: {
     path,
     modules: createDefaultModuleLoaderPort({}),
     examples: request.examples,
-    loadFailureDetail,
+    mapLoadFailureToDetail,
     enginePort: {
       load: vi
         .fn<NamedConformancePort["load"]>()
