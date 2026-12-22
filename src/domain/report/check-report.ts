@@ -24,7 +24,6 @@ export type Unmeasured =
       readonly kind: "mechanism-not-run";
       readonly mechanism: EngineId;
       readonly projection: "not-included";
-      readonly nestedConfigurations: readonly RepoPath[];
     };
 
 export type PartialAssessment = {

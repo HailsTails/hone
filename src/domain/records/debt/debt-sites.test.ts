@@ -313,7 +313,6 @@ const WALKER_RUN = {
   mechanism: AUDIT,
   nativeExceptions: [],
   coverableKinds: [],
-  nestedConfigurations: [],
   unprojectedFolders: [],
 };
 
@@ -518,7 +517,6 @@ describe("the debt a run's unanswered findings call for", () => {
           mechanism: CAST_FINDING.mechanism,
           nativeExceptions: [],
           coverableKinds: [],
-          nestedConfigurations: [unprojected.selectionFolder],
           unprojectedFolders: [unprojected],
         },
       ],

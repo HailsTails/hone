@@ -139,7 +139,6 @@ describe("an engines stage measured in a child process", () => {
             "hone.eslint.checks.d.mts",
           ],
           slices: [],
-          nestedConfigurations: [],
           unprojectedFolders: [],
           misnamedRuleIds: [],
         },

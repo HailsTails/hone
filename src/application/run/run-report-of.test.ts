@@ -338,7 +338,6 @@ const createEngineRun = (request: {
   comparedOutputs: [],
   slices: [],
   measured: request.hits,
-  nestedConfigurations: [],
   unprojectedFolders: [],
   misnamedRuleIds: [],
 });
@@ -577,14 +576,14 @@ describe("createNamedRunReport, findings and records", () => {
       ],
     },
   ] as const)(
-    "reports measured-nothing, without naming the nested folder, when the $projection projection measured nothing",
+    "reports measured-nothing when the $projection projection measured nothing",
     ({ projection, problems }) => {
       const repoPaths = everyOk({
-        entries: ["src/a.ts", "src/b.ts", "hone.eslint.mjs", "packages/web"] as const,
+        entries: ["src/a.ts", "src/b.ts", "hone.eslint.mjs"] as const,
         resolve: createRepoPath,
       });
       assert(repoPaths.outcome === "ok");
-      const [fileA, fileB, projectionFile, nested] = repoPaths.value;
+      const [fileA, fileB, projectionFile] = repoPaths.value;
       const { runRequest } = createReportFixtures();
 
       const firstEdition = createEdition("1");
@@ -594,12 +593,7 @@ describe("createNamedRunReport, findings and records", () => {
         ...runRequest,
         selection: createSelectsCast({ edition: firstEdition.value }),
         tracked: [fileA, fileB],
-        runs: [
-          {
-            ...createEngineRun({ hits: [], projection, fileA, projectionFile }),
-            nestedConfigurations: [nested],
-          },
-        ],
+        runs: [createEngineRun({ hits: [], projection, fileA, projectionFile })],
       });
 
       expect(report).toEqual({

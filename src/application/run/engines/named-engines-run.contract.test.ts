@@ -122,7 +122,6 @@ const AUDIT_RUN: NamedEngineRun = {
   comparedOutputs: [],
   slices: [],
   measured: [],
-  nestedConfigurations: [],
   unprojectedFolders: [],
   misnamedRuleIds: [],
 };

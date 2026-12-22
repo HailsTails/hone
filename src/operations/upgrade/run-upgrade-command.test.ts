@@ -1856,7 +1856,6 @@ describe("the debt the record commands record", () => {
     comparedOutputs: [],
     slices: [],
     measured: [{ check: LOOP_ADDRESS, file: loopFile, ruleSet: TOOL_RULE_SET }],
-    nestedConfigurations: [],
     unprojectedFolders: [],
     misnamedRuleIds: [],
   });

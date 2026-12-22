@@ -382,7 +382,6 @@ export const createWalkerRunner = (ports: WalkerPorts): NamedChecksRunner => ({
         projection: "none",
         slices: [],
         misnamedRuleIds: [],
-        nestedConfigurations: [],
         unprojectedFolders: [],
       },
     };

@@ -204,7 +204,6 @@ describe.each<EslintLineRow>([
           nativeExceptions: [],
           measured: [],
           inapplicable: [],
-          nestedConfigurations: [],
           unprojectedFolders: [],
           misnamedRuleIds: [],
           projection: "not-included",

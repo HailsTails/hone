@@ -511,7 +511,6 @@ describe("hone record-debt over a run's unanswered findings", () => {
     mechanism: AUDIT,
     nativeExceptions: [],
     coverableKinds: [],
-    nestedConfigurations: [],
     unprojectedFolders: [],
   };
   const createRequest = (input: {
@@ -1231,7 +1230,6 @@ describe("hone record-debt over a run's unanswered findings", () => {
             mechanism: clockFinding.mechanism,
             nativeExceptions: [],
             coverableKinds: [],
-            nestedConfigurations: [unprojected.selectionFolder],
             unprojectedFolders: [unprojected],
           },
         ],

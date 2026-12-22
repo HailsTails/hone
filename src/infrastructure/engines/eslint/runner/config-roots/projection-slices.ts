@@ -1,4 +1,5 @@
 import type { ExceptionRecord } from "../../../../../domain/records/discipline-exceptions/exception-record.ts";
+import { createOutermostFolders } from "../../../../../domain/repository/outermost-folders.ts";
 import type { RepoPath } from "../../../../../domain/repository/repo-path-types.ts";
 import type { UnprojectedFolderReport } from "../../../../../domain/runner/mechanism-run.ts";
 import type { EslintConfigLookup } from "../../../../../domain/settings/eslint-config-lookup.ts";
@@ -103,16 +104,6 @@ export const createSliceRecords = (request: {
       );
 };
 
-const createOutermostFolders = (request: {
-  readonly nested: readonly string[];
-}): readonly string[] =>
-  request.nested.filter(
-    (folder) =>
-      !request.nested.some(
-        (other) => other !== folder && within({ path: folder, directory: other }) === "within",
-      ),
-  );
-
 const mapFolderToHolding = (request: {
   readonly paths: readonly string[];
   readonly folder: string;
@@ -143,7 +134,7 @@ export const createUnprojectedFolders = (request: {
   const ownConfigured = createConfiguredDirectories(request).filter(
     (directory) => directory !== "" && mapDirectoryToNesting({ directory, nested }) === "nested",
   );
-  return createOutermostFolders({ nested: ownConfigured })
+  return createOutermostFolders({ folders: ownConfigured })
     .filter((folder) => mapFolderToHolding({ paths: request.files, folder }) === "holds")
     .sort(codeUnitOrder)
     .flatMap((folder) => {

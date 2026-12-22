@@ -177,7 +177,6 @@ const createOutOfDateRun = (projectionFile: RepoPath): NamedEngineRun => ({
   comparedOutputs: [],
   slices: [],
   measured: [],
-  nestedConfigurations: [],
   unprojectedFolders: [],
   misnamedRuleIds: [],
 });
@@ -396,7 +395,6 @@ const createCastInMovedBasketRun = (movedBasket: RepoPath): NamedEngineRun => ({
   comparedOutputs: [],
   slices: [],
   measured: [createMovedCast(movedBasket)],
-  nestedConfigurations: [],
   unprojectedFolders: [],
   misnamedRuleIds: [],
 });

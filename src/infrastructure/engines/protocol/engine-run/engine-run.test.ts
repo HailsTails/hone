@@ -177,7 +177,6 @@ const MEASURED_REPORT = {
   measured: [{ check: BINDING.address, file: CONFIG }],
   projection: "none",
   slices: [],
-  nestedConfigurations: [],
   unprojectedFolders: [],
   misnamedRuleIds: [],
 };
@@ -339,7 +338,6 @@ describe("createNamedEnginePort", () => {
           inapplicable: [],
           projection: "none",
           slices: [{ file: "packages/example/disciplines.eslint.mjs", state: "not-applied" }],
-          nestedConfigurations: [],
           unprojectedFolders: [],
           misnamedRuleIds: [],
         },
@@ -392,7 +390,6 @@ describe("createNamedEnginePort", () => {
       inapplicable: [],
       projection: "none",
       slices: [],
-      nestedConfigurations: [],
       unprojectedFolders: [],
       misnamedRuleIds: [],
     };
@@ -647,7 +644,6 @@ describe("createNamedEnginePort", () => {
       measured: [],
       hits: [],
       nativeExceptions: [],
-      nestedConfigurations: [],
       unprojectedFolders: [],
       misnamedRuleIds: [],
     };
@@ -798,7 +794,6 @@ describe("mapReportToEngineRun", () => {
         projection: "current",
         projectionFile: projectionFile.value,
         slices: [],
-        nestedConfigurations: [],
         unprojectedFolders: [],
         misnamedRuleIds: [],
       },
@@ -813,7 +808,6 @@ describe("mapReportToEngineRun", () => {
         projection: "current-with-file",
         projectionFile: "disciplines.eslint.mjs",
         slices: [],
-        nestedConfigurations: [],
         unprojectedFolders: [],
         misnamedRuleIds: [],
         mechanism: "eslint",

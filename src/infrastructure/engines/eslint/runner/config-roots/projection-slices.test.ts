@@ -87,7 +87,7 @@ const createClauseWide = (request: { readonly classSyntax: ClauseAddress }): Exc
   whyChain: VERSION_ONE_CAUSAL_WHY_CHAIN,
 });
 
-describe("configRootsOf", () => {
+describe("createConfigRoots", () => {
   it("is only the repository root when no package carries its own eslint.config", () => {
     const configRoots = createConfigRoots({
       trackedPaths: tracked(["eslint.config.mjs", "src/a.ts", "package.json"]),
@@ -184,7 +184,7 @@ describe("mapRootToSlicePath", () => {
   });
 });
 
-describe("sliceRecordsOf", () => {
+describe("createSliceRecords", () => {
   it("gives the repository root every record unchanged", () => {
     const classSyntax = createClauseAddress("CD-14#class-syntax");
     assert(classSyntax.outcome === "ok");
@@ -281,7 +281,7 @@ describe("nested configuration paths in a named repository", () => {
   });
 });
 
-describe("nestedConfigurationFoldersOf", () => {
+describe("createNestedConfigurationFolders", () => {
   const NESTED_TREE = tracked([
     "fixtures/consumer/disciplines.json",
     "fixtures/consumer/inner/disciplines.json",
@@ -300,7 +300,7 @@ describe("nestedConfigurationFoldersOf", () => {
   });
 });
 
-describe("unprojectedFoldersOf", () => {
+describe("createUnprojectedFolders", () => {
   const OWN_CONFIG_TREE = tracked([
     "eslint.config.mjs",
     "fixtures/linted/disciplines.json",
@@ -376,7 +376,7 @@ describe("unprojectedFoldersOf", () => {
   });
 });
 
-describe("orphanedSliceDirectoriesOf", () => {
+describe("createOrphanedSliceDirectories", () => {
   it("names each tracked slice outside every config root and outside nested repositories", () => {
     const packagesA = createRepoPath("packages/a");
     assert(packagesA.outcome === "ok");

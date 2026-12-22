@@ -35,7 +35,6 @@ const ESLINT_RUN: NamedEngineRun = {
   comparedOutputs: [],
   slices: [],
   measured: [],
-  nestedConfigurations: [],
   unprojectedFolders: [],
   misnamedRuleIds: [],
 };
@@ -114,14 +113,14 @@ describe("engineUnmeasuredOf", () => {
   });
 
   it.each([{ projection: "current-with-file" }, { projection: "out-of-date" }] as const)(
-    "reports measured-nothing for a run that measured no file under nested configurations when projection is $projection",
+    "reports measured-nothing for a run that measured no file when projection is $projection",
     (row) => {
       const paths = everyOk({
-        entries: [TRACKED, PROJECTION_FILE, "pkg"] as const,
+        entries: [TRACKED, PROJECTION_FILE] as const,
         resolve: createRepoPath,
       });
       assert(paths.outcome === "ok");
-      const [source, projectionFile, folder] = paths.value;
+      const [source, projectionFile] = paths.value;
 
       const engineUnmeasured = engineUnmeasuredOf({
         runs: [
@@ -130,7 +129,6 @@ describe("engineUnmeasuredOf", () => {
             ...row,
             coverage: { kind: "scoped", candidateFiles: [source], inapplicable: [] },
             projectionFile,
-            nestedConfigurations: [folder],
           },
         ],
         tracked: [source],

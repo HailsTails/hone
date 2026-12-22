@@ -45,10 +45,7 @@ const NOT_INCLUDED = {
   engine: ESLINT_ENGINE,
   projection: "not-included",
   recovery: { kind: "engine-instructions", detail: NOT_INCLUDED_DETAIL },
-} satisfies Omit<
-  Extract<EngineNotRun, { readonly projection: "not-included" }>,
-  "file" | "nestedConfigurations"
->;
+} satisfies Omit<Extract<EngineNotRun, { readonly projection: "not-included" }>, "file">;
 
 const ESLINT_SLICE_PROBLEM = {
   scope: "slice",

@@ -13,7 +13,7 @@ const TRACKED = [
   "packages/b/tools/eslint.config.ts",
 ] as const;
 
-describe("configuredDirectoriesOf", () => {
+describe("createConfiguredDirectories", () => {
   it("names every directory holding an ESLint config, the repository root as an empty name, when each file looks up its nearest config", () => {
     const tracked = everyOk({ entries: TRACKED, resolve: (text) => createRepoPath(text) });
     assert(tracked.outcome === "ok");
@@ -39,7 +39,7 @@ describe("configuredDirectoriesOf", () => {
   });
 });
 
-describe("packageConfigFilesOf", () => {
+describe("createPackageConfigFiles", () => {
   it("names each ESLint config below the repository root, and not the one at the root", () => {
     const tracked = everyOk({ entries: TRACKED, resolve: (text) => createRepoPath(text) });
     assert(tracked.outcome === "ok");

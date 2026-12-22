@@ -111,7 +111,6 @@ const ESLINT_MEASURED = {
     coverage: { kind: "scoped", candidateFiles: [], inapplicable: [] },
     comparedOutputs: [],
     slices: [],
-    nestedConfigurations: [],
     unprojectedFolders: [],
     misnamedRuleIds: [],
   },

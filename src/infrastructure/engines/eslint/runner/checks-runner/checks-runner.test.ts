@@ -113,7 +113,6 @@ const NOTHING_FOUND = {
   nativeExceptions: [],
   measured: [],
   inapplicable: [],
-  nestedConfigurations: [],
   unprojectedFolders: [],
   misnamedRuleIds: [],
 } as const;
@@ -477,7 +476,6 @@ describe("runNamedConfiguration, run against the projection at the configuration
       recovery: { kind: "engine-instructions", detail: expect.any(String) },
       projectionFile: disciplinesProjection,
       slices: [],
-      nestedConfigurations: [folder],
       unprojectedFolders: [{ folder, selectionFolder: folder }],
     });
   });
@@ -910,7 +908,6 @@ describe("createRequestChecksRunner, reporting the state of hone.eslint.mjs from
         ],
         measured: [],
         inapplicable: [],
-        nestedConfigurations: [],
         unprojectedFolders: [],
         misnamedRuleIds: [],
         projection: "current",

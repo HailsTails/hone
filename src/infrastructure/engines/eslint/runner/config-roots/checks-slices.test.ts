@@ -35,7 +35,7 @@ const PACKAGE_C_SLICE = {
   file: "packages/c/hone.eslint.mjs",
 };
 
-describe("slicesOf", () => {
+describe("createChecksSlices", () => {
   it("names the root slice and one slice per package config, in code unit order, when each file looks up its nearest config", () => {
     const paths = everyOk({
       entries: ["hone.eslint.mjs", ...TRACKED] as const,
@@ -115,7 +115,7 @@ describe("slicesOf", () => {
   });
 });
 
-describe("slicesOf, for the ts projection kind", () => {
+describe("createChecksSlices, for the ts projection kind", () => {
   it("names each slice's file after the typed configuration it is given", () => {
     const paths = everyOk({
       entries: ["eslint.config.ts", "packages/a/eslint.config.ts", "hone.eslint.ts"] as const,
@@ -138,7 +138,7 @@ describe("slicesOf, for the ts projection kind", () => {
   });
 });
 
-describe("declarationPathOf", () => {
+describe("createDeclarationPath", () => {
   it("places the declaration at the repository root for the root slice", () => {
     const paths = everyOk({
       entries: ["hone.eslint.mjs", "hone.eslint.d.mts"] as const,

@@ -183,7 +183,7 @@ const reportAs = (request: {
   outcome: "ok",
   value: {
     ...NO_FINDINGS,
-    ...NO_PROJECTION_REACH,
+    unprojectedFolders: [],
     ...request.projection,
     slices: request.slices,
   },
@@ -881,7 +881,7 @@ const createLintedReport = async (
           ],
           measured: findings.value.flatMap((found) => found.measured),
           inapplicable: [],
-          ...NO_PROJECTION_REACH,
+          unprojectedFolders: [],
           ...reportProjection({ ...request.status, judged: undefined }),
           slices: request.status.slices,
           misnamedRuleIds: findings.value.flatMap((found) => found.misnamedRuleIds),
@@ -930,7 +930,9 @@ const createUnappliedPackageSlices = (request: {
   });
 };
 
-type ProjectionReach = Pick<NamedChecksRunReport, "nestedConfigurations" | "unprojectedFolders">;
+type ProjectionReach = Pick<NamedChecksRunReport, "unprojectedFolders"> & {
+  readonly nestedConfigurations: readonly RepoPath[];
+};
 
 type ProjectionReachRequest = {
   readonly trackedPaths: readonly RepoPath[];
@@ -968,7 +970,7 @@ type QueriedRunRequest = Omit<
   readonly status: ProjectionStatus;
   readonly lookup: EslintConfigLookup;
   readonly names: ProjectedRunNames;
-  readonly projectionReachOf: ProjectionReachRead;
+  readonly readProjectionReach: ProjectionReachRead;
 };
 
 const queryFiles = (
@@ -997,7 +999,7 @@ const restrictReportToReach = (request: {
   const withoutParentProjection = request.reach.unprojectedFolders.map(({ folder }) => folder);
   return {
     ...request.report,
-    ...request.reach,
+    unprojectedFolders: request.reach.unprojectedFolders,
     nativeExceptions: request.report.nativeExceptions.filter(
       (exception) =>
         exception.kind !== "config-override" ||
@@ -1057,7 +1059,7 @@ const createQueriedRun = async (request: QueriedRunRequest): Promise<MeasuredRun
     },
   });
   if (report.outcome === "failed") return mapFailureToFailures(report);
-  const reach = request.projectionReachOf({
+  const reach = request.readProjectionReach({
     ...inspected,
     trackedPaths: request.run.trackedPaths,
     files: request.run.files,
@@ -1101,7 +1103,7 @@ type ProjectedRunRequest = {
   readonly platform: EslintPlatformPorts;
   readonly names: ProjectedRunNames;
   readonly projectionStatusOf: ProjectionStatusRead;
-  readonly projectionReachOf: ProjectionReachRead;
+  readonly readProjectionReach: ProjectionReachRead;
 };
 
 const readProjectionStatus = (
@@ -1250,7 +1252,7 @@ export const runNamedConfiguration = (
       outcome: "ok",
       value: { projection: "current", projectionFile: request.names.configuration, slices: [] },
     }),
-    projectionReachOf: createProjectionReach,
+    readProjectionReach: createProjectionReach,
   });
 
 const NO_RULE_IDS: ReadonlyMap<CheckAddressText, string> = new Map();
@@ -1270,7 +1272,7 @@ export const createRequestChecksRunner = (request: ChecksRunnerRequest): EslintC
         packageFiles: [],
       },
       projectionStatusOf: (status) => readCurrentProjectionStatus({ ...request, ...status, run }),
-      projectionReachOf: () => NO_PROJECTION_REACH,
+      readProjectionReach: () => NO_PROJECTION_REACH,
     });
     return measured.outcome === "failed"
       ? measured

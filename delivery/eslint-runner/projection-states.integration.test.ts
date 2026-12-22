@@ -63,7 +63,6 @@ const WRITTEN = { outcome: "ok", value: undefined };
 const NO_FINDINGS = {
   nativeExceptions: [],
   inapplicable: [],
-  nestedConfigurations: [],
   unprojectedFolders: [],
   misnamedRuleIds: [],
 };
