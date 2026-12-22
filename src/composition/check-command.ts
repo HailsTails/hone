@@ -10,6 +10,7 @@ import {
   VERSION_TWO_REPORT_OUTPUTS,
   type VersionTwoReportOutput,
 } from "../domain/settings/report-output.ts";
+import { argumentsInvalid } from "../infrastructure/command-line/arguments/argument-problem.ts";
 import {
   type ParsedCheckArguments,
   parseCheckArguments,
@@ -22,7 +23,10 @@ import {
 } from "../infrastructure/command-line/arguments/tool-invocations.ts";
 import { shownPathOfRepository } from "../infrastructure/command-line/installation/shown-path.ts";
 import { createDefaultGitPrePushPort } from "../infrastructure/git/git-port.ts";
-import { readStandardInput } from "../infrastructure/node/process/standard-input.ts";
+import {
+  readStandardInput,
+  type StandardInput,
+} from "../infrastructure/node/process/standard-input.ts";
 import {
   type RunReportTextRequest,
   renderRunReportText,
@@ -140,13 +144,7 @@ export const VERSION_TWO_CHECK: ToolCommand<
   parse: (request) => {
     const parsed = parseVersionTwoCheck(request);
     return parsed.outcome === "ok" && "prePushRemote" in parsed.value
-      ? {
-          outcome: "failed",
-          error: {
-            kind: "arguments-invalid",
-            detail: "Run hone check --pre-push from the Git hook.",
-          },
-        }
+      ? argumentsInvalid({ problem: { kind: "pre-push-outside-hook" } })
       : parsed;
   },
   run: (request) => {
@@ -167,7 +165,7 @@ type CheckCommandRun =
 
 type PrePushCheckPorts = {
   readonly git: GitPrePushPort;
-  readonly read: () => Promise<string>;
+  readonly read: () => Promise<StandardInput>;
 };
 
 const runCheck = async (
@@ -194,10 +192,16 @@ export const createVersionTwoCheck = (
     if (!("prePushRemote" in parsed)) {
       return runCheck({ ...request, located: located.value, fallback: { kind: "none" } });
     }
+    const input = await prePush.read();
+    if (input.kind === "terminal") {
+      return loadFailed({
+        failure: { kind: "arguments-invalid", problem: { kind: "pre-push-outside-hook" } },
+      });
+    }
     const basis = prePush.git.resolveScope({
       repoRoot: located.value.repoRoot,
       remote: parsed.prePushRemote,
-      updates: await prePush.read(),
+      updates: input.text,
     });
     if (basis.outcome === "failed") {
       return loadFailed({

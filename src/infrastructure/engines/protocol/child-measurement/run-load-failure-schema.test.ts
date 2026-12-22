@@ -35,6 +35,17 @@ describe("runLoadFailureSchema, a failure no context owns yet", () => {
     expect(parsed).toEqual({ success: true, data: failure });
   });
 
+  it("reads invalid arguments back with the problem they hold", () => {
+    const failure = {
+      context: "shared",
+      failure: { kind: "arguments-invalid", problem: { kind: "command-unknown", given: "lint" } },
+    };
+
+    const parsed = runLoadFailureSchema.safeParse(failure);
+
+    expect(parsed).toEqual({ success: true, data: failure });
+  });
+
   it("reads a refused measurement tree back whole", () => {
     const failure = {
       context: "shared",
