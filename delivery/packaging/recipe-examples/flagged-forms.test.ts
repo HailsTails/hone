@@ -209,7 +209,7 @@ describe("createFlaggedFormsPort", () => {
     expect(changed).toEqual({ measured: "no", base: { state: "not-given" } });
   });
 
-  it("names each failure of the walker's run on its own line", async () => {
+  it("fails with every failure of the walker's run", async () => {
     const blockFile = createRepoPath("examples/block.test.ts");
     assert(blockFile.outcome === "ok");
     const tenthEdition = createEdition("10");
@@ -242,7 +242,16 @@ describe("createFlaggedFormsPort", () => {
 
     expect(named).toEqual({
       outcome: "failed",
-      error: "the walker run failed: tool-failed\nthe walker run failed: plugin-conflict",
+      error: {
+        kind: "walker-run-failed",
+        failures: [
+          { kind: "tool-failed", detail: { kind: "unconverted", text: "broken" } },
+          {
+            kind: "plugin-conflict",
+            detail: { kind: "parser-text", parser: "eslint", text: "two plugins named acme" },
+          },
+        ],
+      },
     });
   });
 });

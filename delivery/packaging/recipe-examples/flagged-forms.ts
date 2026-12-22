@@ -14,6 +14,7 @@ import { createDefaultEntryKindPort } from "../../../src/infrastructure/node/fil
 import { createDefaultModuleLoaderPort } from "../../../src/infrastructure/node/modules/module-loader-port.ts";
 import { createBlockText } from "./block-text.ts";
 import type { FlaggedFormsPort } from "./block-verdicts-port.ts";
+import type { RecipeExampleFailure } from "./recipe-example-failure.ts";
 
 export type CreateBlockRunner = (request: {
   readonly blockPath: string;
@@ -61,7 +62,7 @@ const readFlaggedForms = async (
     readonly check: CheckAddressText;
     readonly bindings: readonly CheckBinding[];
   },
-): Promise<Result<readonly string[], string>> => {
+): Promise<Result<readonly string[], RecipeExampleFailure>> => {
   const { createRunner, path, repoRoot, source, blockFile } = request;
   const runner = createRunner({
     blockPath: path.join({ segments: [repoRoot, blockFile] }),
@@ -86,7 +87,7 @@ const readFlaggedForms = async (
   return report.outcome === "failed"
     ? {
         outcome: "failed",
-        error: report.error.map(({ kind }) => `the walker run failed: ${kind}`).join("\n"),
+        error: { kind: "walker-run-failed", failures: report.error },
       }
     : {
         outcome: "ok",

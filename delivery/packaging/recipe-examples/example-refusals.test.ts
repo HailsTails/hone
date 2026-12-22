@@ -293,20 +293,54 @@ describe("findExampleRefusals", () => {
       pages: [STUB_PAGE],
       typeErrors: { read: vi.fn<TypeErrorsPort["read"]>().mockReturnValue([]) },
       flags: {
-        read: vi
-          .fn<BlockFlagsPort["read"]>()
-          .mockResolvedValue({ outcome: "failed", error: "eslint did not load" }),
+        read: vi.fn<BlockFlagsPort["read"]>().mockResolvedValue({
+          outcome: "failed",
+          error: {
+            kind: "conformance-failed",
+            engine: "eslint",
+            failures: [
+              {
+                checks: ["rebinding#test-body"],
+                failures: [
+                  { kind: "tool-failed", detail: { kind: "unconverted", text: "eslint" } },
+                ],
+              },
+            ],
+          },
+        }),
       },
       flaggedForms: {
-        read: vi
-          .fn<FlaggedFormsPort["read"]>()
-          .mockResolvedValue({ outcome: "failed", error: "the walker did not load" }),
+        read: vi.fn<FlaggedFormsPort["read"]>().mockResolvedValue({
+          outcome: "failed",
+          error: {
+            kind: "walker-run-failed",
+            failures: [{ kind: "tool-failed", detail: { kind: "unconverted", text: "walker" } }],
+          },
+        }),
       },
     });
 
     expect(refusals).toEqual([
-      { kind: "verdicts-failed", detail: "eslint did not load" },
-      { kind: "verdicts-failed", detail: "the walker did not load" },
+      {
+        kind: "verdicts-failed",
+        failure: {
+          kind: "conformance-failed",
+          engine: "eslint",
+          failures: [
+            {
+              checks: ["rebinding#test-body"],
+              failures: [{ kind: "tool-failed", detail: { kind: "unconverted", text: "eslint" } }],
+            },
+          ],
+        },
+      },
+      {
+        kind: "verdicts-failed",
+        failure: {
+          kind: "walker-run-failed",
+          failures: [{ kind: "tool-failed", detail: { kind: "unconverted", text: "walker" } }],
+        },
+      },
     ]);
   });
 });

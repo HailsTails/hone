@@ -9,6 +9,7 @@ import { runChecksConformance } from "../../../src/infrastructure/engines/protoc
 import { createBlockName, createBlockText, createTestText } from "./block-text.ts";
 import type { BlockFlag, BlockFlagsPort } from "./block-verdicts-port.ts";
 import type { ExampleBlock } from "./example-block.ts";
+import type { RecipeExampleFailure } from "./recipe-example-failure.ts";
 
 export type ConformingRunner = {
   readonly conform: (request: {
@@ -60,7 +61,7 @@ const readGroupFlags = async (request: {
   readonly blockFile: RepoPath;
   readonly group: BindingGroup;
   readonly blocks: readonly ExampleBlock[];
-}): Promise<Result<readonly BlockFlag[], string>> => {
+}): Promise<Result<readonly BlockFlag[], RecipeExampleFailure>> => {
   const { group, blocks, blockFile } = request;
   const conformed = await runChecksConformance({
     bindings: group.bindings,
@@ -70,11 +71,7 @@ const readGroupFlags = async (request: {
   return conformed.outcome === "failed"
     ? {
         outcome: "failed",
-        error: conformed.error
-          .flatMap(({ checks, failures }) =>
-            failures.map(({ kind }) => `${checks.join(", ")} on ${group.engine}: ${kind}`),
-          )
-          .join("\n"),
+        error: { kind: "conformance-failed", engine: group.engine, failures: conformed.error },
       }
     : {
         outcome: "ok",
@@ -91,7 +88,7 @@ const readFlags = async (request: {
   readonly blockFile: RepoPath;
   readonly bindings: readonly CheckBinding[];
   readonly blocks: readonly ExampleBlock[];
-}): Promise<Result<readonly BlockFlag[], string>> => {
+}): Promise<Result<readonly BlockFlag[], RecipeExampleFailure>> => {
   const flagged = await Promise.all(
     createBindingGroups(request).map((group) => readGroupFlags({ ...request, group })),
   );

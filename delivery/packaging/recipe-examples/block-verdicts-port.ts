@@ -2,6 +2,7 @@ import type { CheckAddressText } from "../../../src/domain/language-layer/check-
 import type { Result } from "../../../src/domain/result.ts";
 import type { CheckBinding } from "../../../src/domain/runner/check-binding.ts";
 import type { ExampleBlock } from "./example-block.ts";
+import type { RecipeExampleFailure } from "./recipe-example-failure.ts";
 
 export type BlockTypeError =
   | { readonly kind: "in-a-block"; readonly block: ExampleBlock; readonly message: string }
@@ -23,7 +24,7 @@ export type BlockFlagsPort = {
   readonly read: (request: {
     readonly blocks: readonly ExampleBlock[];
     readonly bindings: readonly CheckBinding[];
-  }) => Promise<Result<readonly BlockFlag[], string>>;
+  }) => Promise<Result<readonly BlockFlag[], RecipeExampleFailure>>;
 };
 
 export type FlaggedFormsPort = {
@@ -31,5 +32,5 @@ export type FlaggedFormsPort = {
     readonly source: string;
     readonly check: CheckAddressText;
     readonly bindings: readonly CheckBinding[];
-  }) => Promise<Result<readonly string[], string>>;
+  }) => Promise<Result<readonly string[], RecipeExampleFailure>>;
 };
