@@ -118,11 +118,6 @@
     },
     {
       "answers": "value-outside-its-test#test-body",
-      "file": "src/composition/eslint-checks-conformance.integration.test.ts",
-      "findings": 1
-    },
-    {
-      "answers": "value-outside-its-test#test-body",
       "file": "src/composition/version-two-repository.test.ts",
       "findings": 1
     },

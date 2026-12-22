@@ -18,6 +18,6 @@ const noRestrictedSyntax = {
 };
 
 export default {
-  meta: { name: "hone-non-null-assertions", version: "0.0.0-local" },
+  meta: { name: "hone-restricted-syntax", version: "0.0.0-local" },
   rules: { "no-restricted-syntax": noRestrictedSyntax },
 };

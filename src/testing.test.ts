@@ -13,6 +13,16 @@ describe("testing.ts, the conformance API wired over the default ports", () => {
     expect(conformance).toEqual({ outcome: "ok", value: [] });
   });
 
+  it("runs the shipped name-ending check with the name endings of Hone's vocabulary", async () => {
+    const conformance = await runCheckConformance({
+      ruleSet: "hone",
+      check: "name-off-the-vocabulary#name-ending",
+      engine: "eslint",
+    });
+
+    expect(conformance).toEqual({ outcome: "ok", value: [] });
+  });
+
   it("accepts a repository path and refuses an absolute one", () => {
     const repoPath = createRepoPath({ file: "src/a.ts" });
     const absolutePath = createRepoPath({ file: "/abs/a.ts" });

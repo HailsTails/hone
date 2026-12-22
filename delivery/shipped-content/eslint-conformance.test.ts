@@ -11,6 +11,7 @@ import type { SourceCase } from "../../src/domain/rule-set/rule-set-types.ts";
 import { everyOk } from "../../src/domain/settings/every-ok.ts";
 import { absolutePathSchema } from "../../src/infrastructure/content-files/absolute-path.ts";
 import { createNamedCheckExamplesRepository } from "../../src/infrastructure/content-files/rule-sets/named-check-examples.ts";
+import { readVocabularyTerms } from "../../src/infrastructure/content-files/vocabulary/read-vocabulary-terms.ts";
 import {
   createChecksRunnerPorts,
   createRequestChecksRunner,
@@ -30,6 +31,7 @@ import { namedChecksRunnerModuleSchema } from "../../src/infrastructure/engines/
 import { namedCheckConformance } from "../../src/infrastructure/engines/protocol/conformance.ts";
 import { toolchainBoundNamedChecksRunner } from "../../src/infrastructure/engines/protocol/toolchain/toolchain-bound-runner.ts";
 import { createDefaultFileRemovalPort } from "../../src/infrastructure/node/file-system/file-removal-port.ts";
+import { createDefaultDirectoryPort } from "../../src/infrastructure/node/file-system/file-system-port.ts";
 import { createDefaultFileTextPort } from "../../src/infrastructure/node/file-system/file-text-port.ts";
 import { createDefaultModuleLoaderPort } from "../../src/infrastructure/node/modules/module-loader-port.ts";
 import { createDefaultPathPort } from "../../src/infrastructure/node/path-port.ts";
@@ -96,6 +98,13 @@ const runShippedConformance = (request: {
     path,
     modules: createDefaultModuleLoaderPort({}),
     examples: request.examples,
+    terms: (termsRequest) =>
+      readVocabularyTerms({
+        fileText,
+        directory: createDefaultDirectoryPort({}),
+        path,
+        ...termsRequest,
+      }),
     loadFailureDetail,
     enginePort: {
       load: vi

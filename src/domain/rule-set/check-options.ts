@@ -1,4 +1,5 @@
 import type { CheckAddressText } from "../language-layer/check-address-text.ts";
+import type { HeldVocabulary, NameEnding } from "../vocabulary/vocabulary.ts";
 import type { RuleSetIdentity, TeamRuleSet, ToolRuleSet } from "./clause-address-types.ts";
 import { mapEditionToReach } from "./edition-reach.ts";
 import type { Edition } from "./edition-types.ts";
@@ -34,6 +35,11 @@ export type NamingOptions = {
   readonly patterns: NamingPatterns;
 };
 
+export type NameEndingOptions = {
+  readonly kind: "name-endings";
+  readonly endings: readonly NameEnding[];
+};
+
 export type StaticMembersOptions = {
   readonly kind: "static-members-only";
   readonly allowedClassKinds: readonly ("empty" | "constructor-only" | "has-decorator")[];
@@ -50,6 +56,7 @@ export const nonNullAssertionMessage: Readonly<Record<RejectedAssertion, string>
 
 export type HoneCheckOptions =
   | NamingOptions
+  | NameEndingOptions
   | StaticMembersOptions
   | {
       readonly kind: "parameter-count";
@@ -134,6 +141,7 @@ export const resolveCheckOptions = (request: {
   readonly ruleSet: RuleSetIdentity;
   readonly address: CheckAddressText;
   readonly edition: Edition;
+  readonly vocabulary: HeldVocabulary;
 }): CheckOptionBinding => {
   const facts = createRuleSetFacts({ ruleSet: request.ruleSet });
   if (facts.checks === "pieces") {
@@ -146,6 +154,10 @@ export const resolveCheckOptions = (request: {
         ? "including-conditional-and-todo"
         : "skips-and-fixmes";
     return { ruleSet, checkOptions: { kind: "skipped-tests", coverage } };
+  }
+  if (request.address === "name-off-the-vocabulary#name-ending") {
+    const endings = request.vocabulary.nameEndings ?? [];
+    return { ruleSet, checkOptions: { kind: "name-endings", endings } };
   }
   return { ruleSet, checkOptions: fixedOptions[request.address] ?? { kind: "none" } };
 };

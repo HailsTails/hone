@@ -1,8 +1,10 @@
 import { assert, describe, expect, it } from "vitest";
 
+import type { NameEndingOptions } from "../../../../domain/rule-set/check-options.ts";
 import { TOOL_RULE_SET } from "../../../../domain/rule-set/clause-address.ts";
 import { createEdition } from "../../../../domain/rule-set/create-edition.ts";
 import { createRuleSetName } from "../../../../domain/rule-set/create-rule-set-name.ts";
+import { mapNameEndingsToRestrictions } from "../../protocol/plugin-settings/restricted-syntax-options.ts";
 import { readRule } from "./selected-rule.ts";
 
 describe("readRule", () => {
@@ -98,6 +100,45 @@ describe("readRule", () => {
         kind: "piece-invalid",
         pieceRoot: "/repo/acme/skipped-tests",
         detail: expect.any(String),
+      },
+    });
+  });
+
+  it("selects the shared syntax plugin's rule with one restriction for each name ending", () => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    const checkOptions: NameEndingOptions = {
+      kind: "name-endings",
+      endings: [{ word: "From", notEndingIn: [] }],
+    };
+    const restrictions = mapNameEndingsToRestrictions(checkOptions);
+
+    const selected = readRule({
+      binding: {
+        address: "name-off-the-vocabulary#name-ending",
+        checkOptions,
+        engine: "oxlint",
+        ruleSet: TOOL_RULE_SET,
+        anchor: { kind: "keyword", keyword: "identifier" },
+        pieceRoot: "/hone/runner",
+        settings: {
+          rule: "no-restricted-syntax",
+          pluginNamespace: "hone-name-off-the-vocabulary-name-ending",
+          module: "restricted-syntax-plugin.ts",
+        },
+        checkSettings: {},
+        edition: firstEdition.value,
+      },
+    });
+
+    expect(selected).toEqual({
+      outcome: "ok",
+      value: {
+        kind: "plugin",
+        id: "hone-name-off-the-vocabulary-name-ending/no-restricted-syntax",
+        namespace: "hone-name-off-the-vocabulary-name-ending",
+        module: expect.stringMatching(/runner[/\\]restricted-syntax-plugin\.ts$/u),
+        options: restrictions,
       },
     });
   });

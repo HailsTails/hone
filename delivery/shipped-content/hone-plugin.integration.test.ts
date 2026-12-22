@@ -42,6 +42,7 @@ describe("createPluginAt, over this repository's catalogue and pieces", () => {
           "claimed-type#non-null-assertions": expect.anything(),
           "name-off-its-casing#naming-convention": expect.anything(),
           "name-off-its-casing#filename-case": expect.anything(),
+          "name-off-the-vocabulary#name-ending": expect.anything(),
           "thrown-non-error#throw-only-error": expect.anything(),
           "authored-class-or-this#class-keyword": expect.anything(),
           "authored-class-or-this#static-members-only": expect.anything(),

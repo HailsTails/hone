@@ -1,0 +1,24 @@
+{
+  "group": "Names, prose and files",
+  "seen": "A name built from words outside the team's vocabulary, such as a function named for its input (`totalOf`, `orderFrom`) rather than for what it does.",
+  "mayIndicate": [
+    {
+      "case": "names-something",
+      "points": [
+        {
+          "rule": "one-word-everywhere"
+        }
+      ]
+    }
+  ],
+  "breachUsuallySits": "in the name",
+  "seenBy": ["syntax"],
+  "reports": "seen",
+  "recipes": [],
+  "correctUses": [
+    {
+      "situation": "a name an outside contract fixes",
+      "kind": "authorised-location"
+    }
+  ]
+}

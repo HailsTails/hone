@@ -10,13 +10,14 @@ import type {
   EslintPieceSettings,
   RuleOptions,
 } from "../../../protocol/plugin-settings/eslint-piece-settings-types.ts";
+import { mapNameEndingsToRestrictions } from "../../../protocol/plugin-settings/restricted-syntax-options.ts";
 import { ruleOptionsOf } from "../../../protocol/plugin-settings/rule-options.ts";
 import {
   typescriptEslintClassOptions,
   typescriptEslintNamingOptions,
 } from "../../../protocol/plugin-settings/typescript-eslint-options.ts";
 
-const eslintArguments = (options: HoneCheckOptions): RuleOptions => {
+const createRuleOptions = (options: HoneCheckOptions): RuleOptions => {
   switch (options.kind) {
     case "parameter-count":
       return [{ max: options.maximumSlots, countVoidThis: options.voidReceiver === "count" }];
@@ -26,6 +27,8 @@ const eslintArguments = (options: HoneCheckOptions): RuleOptions => {
       return typescriptEslintClassOptions(options);
     case "naming-convention":
       return typescriptEslintNamingOptions(options);
+    case "name-endings":
+      return mapNameEndingsToRestrictions(options);
     case "non-null-assertions":
       return options.rejects.map((assertion) => ({
         selector: assertion === "asserted-value" ? "TSNonNullExpression" : "[definite=true]",
@@ -43,7 +46,7 @@ export const readEslintCheckOptions = (request: {
 }): RuleOptions => {
   const { checkOptions } = request;
   if (checkOptions.kind === "none") return [];
-  return checkOptions.kind === "piece" ? ruleOptionsOf(request) : eslintArguments(checkOptions);
+  return checkOptions.kind === "piece" ? ruleOptionsOf(request) : createRuleOptions(checkOptions);
 };
 
 export const readLegacyEslintCheckOptions = (request: {
@@ -57,6 +60,7 @@ export const readLegacyEslintCheckOptions = (request: {
     address: named,
     ruleSet: request.address.ruleSet,
     edition: request.edition,
+    vocabulary: {},
   });
   return readEslintCheckOptions({ ...request, checkOptions });
 };
