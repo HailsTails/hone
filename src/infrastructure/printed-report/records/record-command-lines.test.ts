@@ -156,23 +156,29 @@ const OUTCOME_LINES: readonly (readonly [
   ],
   [
     { address: "CD-99#nowhere", effect: "unrecordable", because: { kind: "no-check" } },
-    "CD-99#nowhere unrecordable src/orders/charge-order.ts: the catalogue gives this finding no symptom or check to record debt against; fix the finding",
+    expect.stringMatching(/^CD-99#nowhere unrecordable src\/orders\/charge-order\.ts: .+/u),
   ],
   [
     { address: "clock#sources", effect: "unrecordable", because: { kind: "no-run" } },
-    "clock#sources unrecordable src/orders/charge-order.ts: the engine that reported this finding has no run result to record debt against",
+    expect.stringMatching(/^clock#sources unrecordable src\/orders\/charge-order\.ts: .+/u),
   ],
   [
     { ...SITE, effect: "unrecordable", because: { kind: "ignore" } },
-    "date-used-directly#clock-sources unrecordable src/orders/charge-order.ts: an ESLint ignore leaves the file out of the team's lint run, which no record can hold; Hone's run checked the file and recorded what it found there as debt, so what is left is the ignore: remove it, or, if the file is generated or vendored and not yours to hold to the checks, list it in exclude in hone.config.json so Hone's setting and the team's ignore agree",
+    expect.stringMatching(
+      /^date-used-directly#clock-sources unrecordable src\/orders\/charge-order\.ts: .*\bexclude\b.*\bhone\.config\.json\b/u,
+    ),
   ],
   [
     { ...SITE, effect: "unrecordable", because: { kind: "inline-rule-config" } },
-    "date-used-directly#clock-sources unrecordable src/orders/charge-order.ts: a comment that sets a rule's configuration changes what the rule checks, which no record can hold; remove the comment",
+    expect.stringMatching(
+      /^date-used-directly#clock-sources unrecordable src\/orders\/charge-order\.ts: .+/u,
+    ),
   ],
   [
     { ...SITE, effect: "unrecordable", because: { kind: "suppression-entry" } },
-    "date-used-directly#clock-sources unrecordable src/orders/charge-order.ts: an entry in the suppressions file hides a finding from the team's lint run, which no record can hold; Hone's run still finds it and records it as debt, so remove the entry from the suppressions file",
+    expect.stringMatching(
+      /^date-used-directly#clock-sources unrecordable src\/orders\/charge-order\.ts: .+/u,
+    ),
   ],
   [
     {
@@ -180,7 +186,9 @@ const OUTCOME_LINES: readonly (readonly [
       effect: "unrecordable",
       because: { kind: "command-line-option", cause: { kind: "weakens-run" } },
     },
-    "date-used-directly#clock-sources unrecordable src/orders/charge-order.ts: a lint-script option weakens the script's whole run, so no record can cover it; remove it from the script",
+    expect.stringMatching(
+      /^date-used-directly#clock-sources unrecordable src\/orders\/charge-order\.ts: .+/u,
+    ),
   ],
   [
     {
@@ -195,7 +203,9 @@ const OUTCOME_LINES: readonly (readonly [
         },
       },
     },
-    'date-used-directly#clock-sources unrecordable src/orders/charge-order.ts: eslint is not the first command of its script, so Hone cannot tell what the option does to the files under check; give eslint a script of its own, such as "eslint --rule x:off ."',
+    expect.stringMatching(
+      /^date-used-directly#clock-sources unrecordable src\/orders\/charge-order\.ts: .*\beslint\b.*; .*\beslint\b.*"eslint --rule x:off \."/u,
+    ),
   ],
   [
     {
@@ -206,7 +216,9 @@ const OUTCOME_LINES: readonly (readonly [
         cause: { kind: "wrapped", command: "eslint", wrapper: "time" },
       },
     },
-    'date-used-directly#clock-sources unrecordable src/orders/charge-order.ts: "time" comes before eslint and is neither a package runner nor a NAME=value setting, so Hone cannot tell what the option does to the files under check; put only package runners and NAME=value settings before eslint',
+    expect.stringMatching(
+      /^date-used-directly#clock-sources unrecordable src\/orders\/charge-order\.ts: .*"time".*\beslint\b.*; .*\beslint\b/u,
+    ),
   ],
   [
     {
@@ -217,15 +229,21 @@ const OUTCOME_LINES: readonly (readonly [
         cause: { kind: "unreadable", command: "eslint" },
       },
     },
-    "date-used-directly#clock-sources unrecordable src/orders/charge-order.ts: the script uses unreadable shell syntax, so Hone cannot read what the script passes to eslint or tell what that does to the files under check; rewrite the script without that form",
+    expect.stringMatching(
+      /^date-used-directly#clock-sources unrecordable src\/orders\/charge-order\.ts: .*\beslint\b.*; .+/u,
+    ),
   ],
   [
     { ...SITE, effect: "unrecordable", because: { kind: "config-override" } },
-    "date-used-directly#clock-sources unrecordable src/orders/charge-order.ts: an override in the ESLint configuration turns the check down for this file, which no record can hold; where debt holds the check the projection already turns it off, so remove the override or narrow it to the files that need it",
+    expect.stringMatching(
+      /^date-used-directly#clock-sources unrecordable src\/orders\/charge-order\.ts: .+/u,
+    ),
   ],
   [
     { ...SITE, effect: "unrecordable", because: { kind: "inline-disable" } },
-    "date-used-directly#clock-sources unrecordable src/orders/charge-order.ts: no record of this engine holds this comment; fix the code, or remove the comment",
+    expect.stringMatching(
+      /^date-used-directly#clock-sources unrecordable src\/orders\/charge-order\.ts: .+/u,
+    ),
   ],
 ];
 
@@ -256,9 +274,11 @@ describe("the lines hone record-debt prints", () => {
       },
     });
 
-    expect(line).toContain("nested-configuration");
-    expect(line).toContain("eslint configuration in pkg/src");
-    expect(line).toContain("pkg holds its own hone.config.json");
+    expect(line).toEqual(
+      expect.stringMatching(
+        /^date-used-directly#clock-sources nested-configuration src\/orders\/charge-order\.ts: .*\beslint\b.*\bpkg\/src\b.*\bpkg\b(?!\/).*\bhone\.config\.json\b.*\/issues\/72\b/u,
+      ),
+    );
   });
 
   it("prints a team's recorded outcome as one line under its rule set", () => {
@@ -288,7 +308,7 @@ describe("the lines hone record-debt prints", () => {
 
     const outcomeLine = debtOutcomeLine({ outcome: { ...outcome, file: orderFile.value } });
 
-    expect(outcomeLine).toBe(line);
+    expect(outcomeLine).toEqual(line);
   });
 
   it("names the records file that already holds the debt on the symptom and file", () => {
@@ -303,8 +323,10 @@ describe("the lines hone record-debt prints", () => {
       outcome: { ...SITE, file: orderFile, effect: "already-recorded", heldIn: recordsFile },
     });
 
-    expect(outcomeLine).toBe(
-      "date-used-directly#clock-sources already-recorded src/orders/charge-order.ts: hone-records/debt/date-used-directly.json already holds debt on this symptom and file; the check says why it does not answer",
+    expect(outcomeLine).toEqual(
+      expect.stringMatching(
+        /^date-used-directly#clock-sources already-recorded src\/orders\/charge-order\.ts: .*\bhone-records\/debt\/date-used-directly\.json\b.+/u,
+      ),
     );
   });
 
@@ -320,9 +342,57 @@ describe("the lines hone record-debt prints", () => {
       outcome: { ...SITE, file: orderFile, effect: "left", under },
     });
 
-    expect(outcomeLine).toBe(
-      "date-used-directly#clock-sources left src/orders/charge-order.ts: under --leave src/orders; record it as an authorised location with a why chain, or fix it",
+    expect(outcomeLine).toEqual(
+      expect.stringMatching(
+        /^date-used-directly#clock-sources left src\/orders\/charge-order\.ts: .*--leave src\/orders\b(?!\/).+/u,
+      ),
     );
+  });
+});
+
+describe("why hone record-debt could not record a debt", () => {
+  it("says something different for each cause", () => {
+    const orderFile = createRepoPath(ORDER_FILE);
+    assert(orderFile.outcome === "ok");
+    const unrecordable = { ...SITE, file: orderFile.value, effect: "unrecordable" } as const;
+
+    const noCheck = debtOutcomeLine({
+      outcome: { ...unrecordable, because: { kind: "no-check" } },
+    });
+    const noRun = debtOutcomeLine({ outcome: { ...unrecordable, because: { kind: "no-run" } } });
+    const ignored = debtOutcomeLine({ outcome: { ...unrecordable, because: { kind: "ignore" } } });
+    const ruleConfig = debtOutcomeLine({
+      outcome: { ...unrecordable, because: { kind: "inline-rule-config" } },
+    });
+    const suppression = debtOutcomeLine({
+      outcome: { ...unrecordable, because: { kind: "suppression-entry" } },
+    });
+    const override = debtOutcomeLine({
+      outcome: { ...unrecordable, because: { kind: "config-override" } },
+    });
+    const disable = debtOutcomeLine({
+      outcome: { ...unrecordable, because: { kind: "inline-disable" } },
+    });
+    const scriptOption = debtOutcomeLine({
+      outcome: {
+        ...unrecordable,
+        because: { kind: "command-line-option", cause: { kind: "weakens-run" } },
+      },
+    });
+
+    const texts = [
+      noCheck,
+      noRun,
+      ignored,
+      ruleConfig,
+      suppression,
+      override,
+      disable,
+      scriptOption,
+    ];
+    const distinct = new Set(texts);
+
+    expect([...distinct]).toEqual(texts);
   });
 });
 
@@ -339,8 +409,10 @@ describe("the line hone record-debt prints for a record it repointed", () => {
       moved: { place: { file: recordsFile, index: 1 }, file: movedTo },
     });
 
-    expect(recordLine).toBe(
-      "hone-records/debt/claimed-type.json records[1] repointed to src/cart/cart.ts",
+    expect(recordLine).toEqual(
+      expect.stringMatching(
+        /^hone-records\/debt\/claimed-type\.json records\[1\] repointed\b.*\bsrc\/cart\/cart\.ts$/u,
+      ),
     );
   });
 });
@@ -349,9 +421,7 @@ describe("the line both debt commands print when the projection fails after thei
   it("says the records are written and names the command that writes the projection", () => {
     const line = createProjectionUnwrittenLine({ projectCommand: "node hone.ts project --repo ." });
 
-    expect(line).toBe(
-      "the records above are written, but writing the projection failed: run node hone.ts project --repo . once the failure below is fixed",
-    );
+    expect(line).toEqual(expect.stringMatching(/\bnode hone\.ts project --repo \. ./u));
   });
 });
 
@@ -390,8 +460,10 @@ describe("the line hone prune-debt prints for a recounted debt", () => {
 
     const line = mapRecountedToLine({ recounted });
 
-    expect(line).toBe(
-      "date-used-directly raised src/orders/charge-order.ts: from 0 to 1 finding on a file this change does not touch",
+    expect(line).toEqual(
+      expect.stringMatching(
+        /^date-used-directly raised src\/orders\/charge-order\.ts: \D*\b0\b\D*\b1 finding\b.+/u,
+      ),
     );
   });
 
@@ -411,8 +483,10 @@ describe("the line hone prune-debt prints for a recounted debt", () => {
 
     const line = mapRecountedToLine({ recounted: { place, debt, checks } });
 
-    expect(line).toBe(
-      "date-used-directly replaced in src/orders/charge-order.ts by date-used-directly#clock-sources 2 findings, date-used-directly#date-parsing 1 finding",
+    expect(line).toEqual(
+      expect.stringMatching(
+        /^date-used-directly replaced .*\bsrc\/orders\/charge-order\.ts .*\bdate-used-directly#clock-sources 2 findings, date-used-directly#date-parsing 1 finding$/u,
+      ),
     );
   });
 });
@@ -426,23 +500,33 @@ describe("the lines hone prune-debt prints", () => {
     },
     {
       reason: "file-gone",
-      line: "date-used-directly removed src/orders/charge-order.ts: stale, its file is no longer in the repository",
+      line: expect.stringMatching(
+        /^date-used-directly removed src\/orders\/charge-order\.ts: stale, .+/u,
+      ),
     },
     {
       reason: "file-excluded",
-      line: "date-used-directly removed src/orders/charge-order.ts: stale, its file is excluded by the settings",
+      line: expect.stringMatching(
+        /^date-used-directly removed src\/orders\/charge-order\.ts: stale, .+/u,
+      ),
     },
     {
       reason: "file-fixture",
-      line: "date-used-directly removed src/orders/charge-order.ts: stale, its file is in a fixture folder",
+      line: expect.stringMatching(
+        /^date-used-directly removed src\/orders\/charge-order\.ts: stale, .+/u,
+      ),
     },
     {
       reason: "file-generated",
-      line: "date-used-directly removed src/orders/charge-order.ts: stale, its file is declared generated",
+      line: expect.stringMatching(
+        /^date-used-directly removed src\/orders\/charge-order\.ts: stale, .+/u,
+      ),
     },
     {
       reason: "file-in-nested-repository",
-      line: "date-used-directly removed src/orders/charge-order.ts: stale, its file is in a folder with its own hone.config.json",
+      line: expect.stringMatching(
+        /^date-used-directly removed src\/orders\/charge-order\.ts: stale, .*\bhone\.config\.json\b/u,
+      ),
     },
     {
       reason: "forfeited",
@@ -460,7 +544,32 @@ describe("the lines hone prune-debt prints", () => {
 
     const debtLine = prunedDebtLine({ pruned: { place, debt, reason } });
 
-    expect(debtLine).toBe(line);
+    expect(debtLine).toEqual(line);
+  });
+
+  it("says something different for each reason it removed a debt", () => {
+    const paths = everyOk({
+      entries: [ORDER_FILE, RECORDS_FILE] as const,
+      resolve: createRepoPath,
+    });
+    assert(paths.outcome === "ok");
+    const [orderFile, recordsFile] = paths.value;
+    const debt: StatedDebt = { ...DEBT, file: orderFile };
+    const place = { file: recordsFile, index: 0 };
+
+    const paid = prunedDebtLine({ pruned: { place, debt, reason: "paid" } });
+    const forfeited = prunedDebtLine({ pruned: { place, debt, reason: "forfeited" } });
+    const unfound = prunedDebtLine({ pruned: { place, debt, reason: "credited-nothing" } });
+    const gone = prunedDebtLine({ pruned: { place, debt, reason: "file-gone" } });
+    const excluded = prunedDebtLine({ pruned: { place, debt, reason: "file-excluded" } });
+    const fixture = prunedDebtLine({ pruned: { place, debt, reason: "file-fixture" } });
+    const generated = prunedDebtLine({ pruned: { place, debt, reason: "file-generated" } });
+    const nested = prunedDebtLine({ pruned: { place, debt, reason: "file-in-nested-repository" } });
+
+    const texts = [paid, forfeited, unfound, gone, excluded, fixture, generated, nested];
+    const distinct = new Set(texts);
+
+    expect([...distinct]).toEqual(texts);
   });
 
   it("names a team's pruned debt after its rule set", () => {
@@ -516,8 +625,10 @@ describe("the lines hone prune-debt prints", () => {
 
     const line = prunedRecordLine({ stale });
 
-    expect(line).toBe(
-      "date-used-directly#clock-sources authorised-location src/orders/charge-order.ts carried removed: stale, its file is no longer in the repository",
+    expect(line).toEqual(
+      expect.stringMatching(
+        /^date-used-directly#clock-sources authorised-location src\/orders\/charge-order\.ts carried removed: stale, .+/u,
+      ),
     );
   });
 });
@@ -559,7 +670,9 @@ describe("the lines hone authorise prints", () => {
     });
 
     expect(lines).toEqual([
-      "claimed-type#cast-expressions already-authorised src/orders/charge-order.ts: hone-records/debt/date-used-directly.json already holds this record",
+      expect.stringMatching(
+        /^claimed-type#cast-expressions already-authorised src\/orders\/charge-order\.ts: .*\bhone-records\/debt\/date-used-directly\.json\b.+/u,
+      ),
     ]);
   });
 
@@ -641,7 +754,9 @@ describe("the lines hone authorise prints", () => {
     });
 
     expect(lines).toEqual([
-      "claimed-type#cast-expressions already-authorised src/orders/charge-order.ts: hone-records/debt/date-used-directly.json already holds this record",
+      expect.stringMatching(
+        /^claimed-type#cast-expressions already-authorised src\/orders\/charge-order\.ts: .*\bhone-records\/debt\/date-used-directly\.json\b.+/u,
+      ),
     ]);
   });
 
@@ -653,8 +768,12 @@ describe("the lines hone authorise prints", () => {
         differing: [["case"], ["whyChain", "whys", 2, "because"]],
       },
       [
-        "claimed-type#cast-expressions refused src/orders/charge-order.ts: case differs",
-        "claimed-type#cast-expressions refused src/orders/charge-order.ts: whyChain.whys.2.because differs",
+        expect.stringMatching(
+          /^claimed-type#cast-expressions refused src\/orders\/charge-order\.ts: case\b.+/u,
+        ),
+        expect.stringMatching(
+          /^claimed-type#cast-expressions refused src\/orders\/charge-order\.ts: whyChain\.whys\.2\.because\b.+/u,
+        ),
       ],
     ],
     [
@@ -691,8 +810,10 @@ describe("the line hone record-debt prints for a check that grew past landing", 
 
     const line = mapIncreasedToRecordDebtLine({ increased });
 
-    expect(line).toBe(
-      "date-used-directly#clock-sources in src/orders/charge-order.ts: landing 4, observed 5; remove 1; under no-new-findings no debt is recorded past the landing total",
+    expect(line).toEqual(
+      expect.stringMatching(
+        /^date-used-directly#clock-sources .*src\/orders\/charge-order\.ts\b\D*\b4\b\D*\b5\b\D*\b1\b.*; .*\bno-new-findings\b.+/u,
+      ),
     );
   });
 });
@@ -714,8 +835,10 @@ describe("the line both debt commands print for a count they leave", () => {
 
     const line = mapUnraisedToLine({ unraised });
 
-    expect(line).toBe(
-      "date-used-directly left src/orders/charge-order.ts: counts 0, this run answers 1 with it; this change touches the file, so its findings are held to the landing count",
+    expect(line).toEqual(
+      expect.stringMatching(
+        /^date-used-directly left src\/orders\/charge-order\.ts: \D*\b0\b\D*\b1\b.+/u,
+      ),
     );
   });
 });

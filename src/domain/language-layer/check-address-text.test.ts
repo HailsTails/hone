@@ -61,7 +61,7 @@ describe("createCheckNames", () => {
     expect(names).toEqual({ symptom: "authored-class-or-this", check: "class-keyword" });
   });
 
-  it.each<{ readonly name: string; readonly symptom: string; readonly check: string }>([
+  it.each([
     {
       name: "refuses a symptom that is not a catalogue name",
       symptom: "Authored",
@@ -72,7 +72,7 @@ describe("createCheckNames", () => {
       symptom: "authored-class-or-this",
       check: "class#keyword",
     },
-  ])("$name", ({ symptom, check }) => {
+  ] as const)("$name", ({ symptom, check }) => {
     const parts = { symptom, check };
 
     const names = createCheckNames(parts);

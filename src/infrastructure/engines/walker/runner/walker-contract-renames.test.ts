@@ -1,12 +1,8 @@
 import { expect, it } from "vitest";
 
-import { mapMembersToRenamed, type WalkerContractMember } from "./walker-contract-renames.ts";
+import { mapMembersToRenamed } from "./walker-contract-renames.ts";
 
-it.each<{
-  readonly contract: WalkerContractMember;
-  readonly members: Readonly<Record<string, () => void>>;
-  readonly renamed: readonly { readonly old: string; readonly current: string }[];
-}>([
+it.each([
   {
     contract: "module-check",
     members: { prepare: () => {} },
@@ -35,7 +31,7 @@ it.each<{
       { old: "finish", current: "readHits" },
     ],
   },
-])("names each version 2 member of a $contract with its version 3 name", (row) => {
+] as const)("names each version 2 member of a $contract with its version 3 name", (row) => {
   const renamed = mapMembersToRenamed({ members: row.members, contract: row.contract });
 
   expect(renamed).toEqual(row.renamed);

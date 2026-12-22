@@ -2,7 +2,6 @@ import { describe, expect, it, vi } from "vitest";
 
 import { type MapRecipeToSplit, mapTextsToFoundItems } from "./found-item.ts";
 import type { ItemFiles } from "./item-identity.ts";
-import type { FactsText } from "./placed-item.ts";
 
 describe("mapTextsToFoundItems", () => {
   it("finds the recipe its split leaves, then each example split from it, placed under the recipe and addressed within the recipe's page", () => {
@@ -81,7 +80,7 @@ describe("mapTextsToFoundItems", () => {
     });
   });
 
-  it.each<{ readonly name: string; readonly files: ItemFiles; readonly facts: FactsText }>([
+  it.each([
     {
       name: "an example with a file of its own",
       files: {
@@ -102,7 +101,7 @@ describe("mapTextsToFoundItems", () => {
       },
       facts: { file: "absent" },
     },
-  ])("finds $name as one item, without a split", ({ files, facts }) => {
+  ] as const)("finds $name as one item, without a split", ({ files, facts }) => {
     const mapRecipeToSplit = vi.fn<MapRecipeToSplit>();
 
     const found = mapTextsToFoundItems({ files, page: "# A page\n", facts, mapRecipeToSplit });

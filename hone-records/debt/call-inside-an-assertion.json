@@ -38,11 +38,6 @@
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/domain/records/discipline-exceptions/exception-baseline.test.ts",
-      "findings": 1
-    },
-    {
-      "answers": "call-inside-an-assertion#test-body",
       "file": "src/domain/records/record-address.test.ts",
       "findings": 2
     },
@@ -69,11 +64,6 @@
     {
       "answers": "call-inside-an-assertion#test-body",
       "file": "src/domain/settings/json-values/json-kind.test.ts",
-      "findings": 4
-    },
-    {
-      "answers": "call-inside-an-assertion#test-body",
-      "file": "src/domain/settings/report-output.test.ts",
       "findings": 4
     },
     {
@@ -183,11 +173,6 @@
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/infrastructure/engines/walker/runner/pieces/cast-shape.test.ts",
-      "findings": 6
-    },
-    {
-      "answers": "call-inside-an-assertion#test-body",
       "file": "src/infrastructure/engines/walker/runner/pieces/node-built-in-import.test.ts",
       "findings": 4
     },
@@ -278,11 +263,6 @@
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/infrastructure/printed-report/records/script-option-advice.test.ts",
-      "findings": 1
-    },
-    {
-      "answers": "call-inside-an-assertion#test-body",
       "file": "src/infrastructure/upgrade/team-layout/version-two-names.test.ts",
       "findings": 9
     },
@@ -325,11 +305,6 @@
       "answers": "call-inside-an-assertion#test-body",
       "file": "src/infrastructure/content-files/symptom-catalogues/bound-catalogue.test.ts",
       "findings": 1
-    },
-    {
-      "answers": "call-inside-an-assertion#test-body",
-      "file": "src/infrastructure/engines/eslint/runner/native-exceptions/script-option-effect.test.ts",
-      "findings": 3
     },
     {
       "answers": "call-inside-an-assertion#test-body",

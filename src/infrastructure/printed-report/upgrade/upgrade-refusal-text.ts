@@ -39,27 +39,27 @@ import {
   mapMappingRefusalToLine,
   UPGRADE_ISSUES_URL,
 } from "./mapping-refusal-text.ts";
+import { mapUnrestoredToRepair } from "./unrestored-repair.ts";
 
 export type UpgradeFailureCode = 1 | 2 | 3;
 
 export type UpgradeFailureOutcome = { readonly code: UpgradeFailureCode; readonly text: string };
 
-const NOTHING_CHANGED = "Nothing was changed.";
+export const NOTHING_CHANGED = "Nothing was changed.";
 
 const PROJECT_COMMAND = "hone project";
 
-const VERSION_ONE_PROJECT_MAY_HAVE_CHANGED =
+export const VERSION_ONE_PROJECT_MAY_HAVE_CHANGED =
   "version 1's own project may have changed files before it failed; check version control for what it changed.";
 
-const unrestoredLineOf = (request: { readonly unrestored: Unrestored }): string => {
+const mapUnrestoredToLine = (request: { readonly unrestored: Unrestored }): string => {
   const { written, path, detail } = request.unrestored;
-  switch (written) {
-    case "file-created":
+  switch (mapUnrestoredToRepair({ written })) {
+    case "delete-file":
       return `  delete ${path} (${detail})`;
-    case "directory-created":
+    case "delete-folder":
       return `  delete the empty folder ${path} (${detail})`;
-    case "file-replaced":
-    case "file-removed":
+    case "restore-file":
       return `  restore ${path} from version control (${detail})`;
   }
 };
@@ -92,7 +92,7 @@ const mapRefusalChangesToLines = (request: RefusalChanges): readonly string[] =>
     ? []
     : [
         "These files could not be put back; put them right by hand:",
-        ...request.unrestored.map((unrestored) => unrestoredLineOf({ unrestored })),
+        ...request.unrestored.map((unrestored) => mapUnrestoredToLine({ unrestored })),
       ]),
 ];
 

@@ -4,7 +4,7 @@ import {
   REPORT_OUTPUTS,
   VERSION_TWO_REPORT_OUTPUTS,
 } from "../../../domain/settings/report-output.ts";
-import { type ArgumentProblem, mapArgumentProblemToText } from "./argument-problem.ts";
+import { mapArgumentProblemToText } from "./argument-problem.ts";
 import {
   parseAuthoriseArguments,
   parseCheckArguments,
@@ -280,7 +280,7 @@ describe("parseExplainArguments", () => {
     expect(parsed).toEqual({ outcome: "ok", value: expected });
   });
 
-  it.each<{ readonly given: readonly string[]; readonly problem: ArgumentProblem }>([
+  it.each([
     {
       given: ["--repo", "/work/repo"],
       problem: { kind: "option-required", subcommand: "explain", option: NAME_OPTION },
@@ -293,7 +293,7 @@ describe("parseExplainArguments", () => {
       given: ["--repo", "/work/repo", "date-used-directly"],
       problem: { kind: "argument-unexpected", subcommand: "explain", given: "date-used-directly" },
     },
-  ])("is arguments-invalid for $given", ({ given, problem }) => {
+  ] as const)("is arguments-invalid for $given", ({ given, problem }) => {
     const parsed = parseExplainArguments({ arguments: given });
 
     expect(parsed).toEqual(invalid({ detail: mapArgumentProblemToText({ problem }) }));
@@ -551,11 +551,7 @@ describe("parseAuthoriseArguments", () => {
 });
 
 describe("a command given no --repo", () => {
-  it.each<{
-    readonly subcommand: string;
-    readonly parse: () => unknown;
-    readonly command: unknown;
-  }>([
+  it.each([
     {
       subcommand: "check",
       parse: () => parseCheckArguments({ arguments: [], reportOutputs: REPORT_OUTPUTS }),
@@ -602,7 +598,7 @@ describe("a command given no --repo", () => {
       parse: () => parseSplitRecordsArguments({ arguments: [] }),
       command: { repo: "." },
     },
-  ])("takes the current folder for $subcommand", ({ parse, command }) => {
+  ] as const)("takes the current folder for $subcommand", ({ parse, command }) => {
     const parsed = parse();
 
     expect(parsed).toEqual({ outcome: "ok", value: command });

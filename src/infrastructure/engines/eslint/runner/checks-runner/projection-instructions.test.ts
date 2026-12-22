@@ -1,18 +1,13 @@
 import { assert, describe, expect, it } from "vitest";
 
 import { createRepoPath } from "../../../../../domain/repository/repo-path.ts";
-import type { ProjectionMiss, UnappliedSetting } from "../native-exceptions/projection-miss.ts";
 import {
   createIncludeProjectionInstructions,
   createUnconfiguredSliceInstructions,
 } from "./projection-instructions.ts";
 
 describe("createIncludeProjectionInstructions", () => {
-  it.each<{
-    readonly named: string;
-    readonly judged: ProjectionMiss | undefined;
-    readonly instructions: string;
-  }>([
+  it.each([
     {
       named: "no judged miss",
       judged: undefined,
@@ -25,7 +20,7 @@ describe("createIncludeProjectionInstructions", () => {
       instructions:
         "the eslint configuration leaves the projection out of effect: no file under check has hone/parameter-count configured; spread the default export of hone.eslint.mjs, or of a package's own hone.eslint.mjs in that package, last in the configuration that file loads, after every other block (an import placed last without the spread applies nothing), or, where a tool such as sku generates the configuration, last in the configuration the tool takes; a configuration above this repository, such as a monorepo root's, needs basePath on each spread block, set to this repository's folder relative to that configuration",
     },
-  ])("words the projection left out of effect for $named", ({ judged, instructions }) => {
+  ] as const)("words the projection left out of effect for $named", ({ judged, instructions }) => {
     const file = createRepoPath("hone.eslint.mjs");
     assert(file.outcome === "ok");
 
@@ -34,10 +29,7 @@ describe("createIncludeProjectionInstructions", () => {
     expect(written).toBe(instructions);
   });
 
-  it.each<{
-    readonly setting: UnappliedSetting;
-    readonly instructions: string;
-  }>([
+  it.each([
     {
       setting: "on",
       instructions:
@@ -48,7 +40,7 @@ describe("createIncludeProjectionInstructions", () => {
       instructions:
         "the eslint configuration leaves the projection out of effect: src/wide.ts has a record that turns hone/parameter-count off, but the configuration leaves hone/parameter-count unconfigured there; spread the default export of hone.eslint.mjs, or of a package's own hone.eslint.mjs in that package, last in the configuration that file loads, after every other block (an import placed last without the spread applies nothing), or, where a tool such as sku generates the configuration, last in the configuration the tool takes; a configuration above this repository, such as a monorepo root's, needs basePath on each spread block, set to this repository's folder relative to that configuration",
     },
-  ])(
+  ] as const)(
     "words the projection left out of effect for a recorded file the configuration leaves the rule $setting in",
     ({ setting, instructions }) => {
       const paths = [createRepoPath("hone.eslint.mjs"), createRepoPath("src/wide.ts")] as const;

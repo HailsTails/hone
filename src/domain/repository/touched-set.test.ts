@@ -3,7 +3,6 @@ import { assert, describe, expect, it } from "vitest";
 import { createCommit } from "./commit.ts";
 import { createRepoPath } from "./repo-path.ts";
 import {
-  type BaseJudgement,
   mapTouchedSetToBaseJudgement,
   type TouchedSet,
   createTouchedSetWithoutPureMoves,
@@ -12,8 +11,6 @@ import {
 const A = "a.ts";
 
 const MOVED = "src/moved/b.ts";
-
-const EDITED = "src/edited/c.ts";
 
 describe("mapTouchedSetToBaseJudgement", () => {
   it("judges what needs the base in-this-run for a touched set measured against a base", () => {
@@ -26,11 +23,7 @@ describe("mapTouchedSetToBaseJudgement", () => {
     expect(judged).toBe("in-this-run");
   });
 
-  it.each<{
-    readonly name: string;
-    readonly touched: TouchedSet;
-    readonly judgement: BaseJudgement;
-  }>([
+  it.each([
     {
       name: "a touched set that could not be measured",
       touched: { measured: "no", base: { state: "not-given" } },
@@ -46,7 +39,7 @@ describe("mapTouchedSetToBaseJudgement", () => {
       touched: { measured: "elsewhere" },
       judgement: "left-to-another-run",
     },
-  ])("judges what needs the base $judgement for $name", ({ touched, judgement }) => {
+  ] as const)("judges what needs the base $judgement for $name", ({ touched, judgement }) => {
     const judged = mapTouchedSetToBaseJudgement({ touched });
 
     expect(judged).toBe(judgement);
@@ -61,7 +54,7 @@ describe("createTouchedSetWithoutPureMoves", () => {
     assert(a.outcome === "ok");
     const moved = createRepoPath(MOVED);
     assert(moved.outcome === "ok");
-    const edited = createRepoPath(EDITED);
+    const edited = createRepoPath("src/edited/c.ts");
     assert(edited.outcome === "ok");
     const bFile = createRepoPath("src/b.ts");
     assert(bFile.outcome === "ok");

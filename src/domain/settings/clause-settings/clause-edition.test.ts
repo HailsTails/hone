@@ -2,7 +2,6 @@ import { assert, describe, expect, it } from "vitest";
 
 import { createClauseAddress } from "../../rule-set/create-clause-address.ts";
 import { createEdition } from "../../rule-set/create-edition.ts";
-import type { CheckEditions } from "./check-editions.ts";
 import { settledClauseEdition } from "./clause-edition.ts";
 
 describe("settledClauseEdition", () => {
@@ -52,10 +51,10 @@ describe("settledClauseEdition", () => {
     expect(settled).toEqual({ outcome: "ok", value: "2" });
   });
 
-  it.each<{ readonly checkEditions: CheckEditions; readonly pin: string; readonly ran: string }>([
+  it.each([
     { checkEditions: "pinned", pin: "2", ran: "2" },
     { checkEditions: "latest", pin: "1", ran: "1" },
-  ])(
+  ] as const)(
     "runs the clause's own edition $pin over checkEditions $checkEditions",
     ({ checkEditions, pin, ran }) => {
       const address = createClauseAddress("CD-27#test-body-logic");

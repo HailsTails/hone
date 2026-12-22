@@ -95,7 +95,6 @@ export const TEST_FOLDERS: ReadonlySet<string> = new Set([
   "projection-missing",
   "projection-not-imported",
   "re-enabled-record",
-  "route-brackets",
   "severity-zero",
   "suppression-default",
   "suppression-nested",

@@ -33,31 +33,31 @@ describe("findSatisfiesOperand", () => {
     expect(found).toBe(statement.expression.expression);
   });
 
-  it.each<{ readonly packageName: string }>([
-    { packageName: "typescript" },
-    { packageName: "typescript-floor" },
-  ])("finds no operand of another expression on $packageName", async ({ packageName }) => {
-    const loaded = await loadParsePort({
-      peers: typeScriptPeersNamed({
-        installRoot: `${import.meta.dirname}/../../../../../..`,
-        installForm: "source",
-        packageName,
-      }),
-    });
-    assert(loaded.outcome === "ok");
-    const { syntaxApi } = loaded.value;
-    const tree = syntaxApi.createSourceFile(
-      "input.ts",
-      "readOrder() as Order;",
-      syntaxApi.ScriptTarget.Latest,
-      true,
-    );
-    const [statement] = tree.statements;
-    assert(statement !== undefined);
-    assert(syntaxApi.isExpressionStatement(statement));
+  it.each([{ packageName: "typescript" }, { packageName: "typescript-floor" }] as const)(
+    "finds no operand of another expression on $packageName",
+    async ({ packageName }) => {
+      const loaded = await loadParsePort({
+        peers: typeScriptPeersNamed({
+          installRoot: `${import.meta.dirname}/../../../../../..`,
+          installForm: "source",
+          packageName,
+        }),
+      });
+      assert(loaded.outcome === "ok");
+      const { syntaxApi } = loaded.value;
+      const tree = syntaxApi.createSourceFile(
+        "input.ts",
+        "readOrder() as Order;",
+        syntaxApi.ScriptTarget.Latest,
+        true,
+      );
+      const [statement] = tree.statements;
+      assert(statement !== undefined);
+      assert(syntaxApi.isExpressionStatement(statement));
 
-    const found = findSatisfiesOperand({ syntaxApi, node: statement.expression });
+      const found = findSatisfiesOperand({ syntaxApi, node: statement.expression });
 
-    expect(found).toBeUndefined();
-  });
+      expect(found).toBeUndefined();
+    },
+  );
 });

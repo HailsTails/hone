@@ -10,8 +10,6 @@ import { createRuleSetName } from "../../domain/rule-set/create-rule-set-name.ts
 import type { RuleSetName } from "../../domain/rule-set/identifier-types.ts";
 import { DEFAULT_CONVENTIONS } from "../../domain/settings/conventions.ts";
 import { everyOk } from "../../domain/settings/every-ok.ts";
-import type { ReadonlyJsonValue } from "../../domain/settings/json-values/json-value.ts";
-import type { SettingsFileFault } from "../../domain/settings/settings-file.ts";
 import { mapDocumentToSettingsFile, settingsTextOf, settingsWireOf } from "./settings-file.ts";
 
 const RULE_SET_NAMES = ["team", "local"] as const;
@@ -44,11 +42,7 @@ describe("mapDocumentToSettingsFile", () => {
     });
   });
 
-  it.each<{
-    readonly name: string;
-    readonly document: ReadonlyJsonValue;
-    readonly file: VersionTwoSettingsFile;
-  }>([
+  it.each([
     {
       name: "the forfeiture",
       document: { version: 2, ruleSets: {}, checks: {}, forfeiture: "elsewhere" },
@@ -149,7 +143,7 @@ describe("mapDocumentToSettingsFile", () => {
       document: { version: 2, ruleSets: {}, checks: {}, target: "origin/main" },
       file: { ...SMALLEST_FILE, target: "origin/main" },
     },
-  ])("reads $name", ({ document, file }) => {
+  ] as const)("reads $name", ({ document, file }) => {
     const read = mapDocumentToSettingsFile({ document });
 
     expect(read).toEqual({ outcome: "ok", value: file });
@@ -430,11 +424,7 @@ describe("mapDocumentToSettingsFile", () => {
     });
   });
 
-  it.each<{
-    readonly name: string;
-    readonly document: ReadonlyJsonValue;
-    readonly fault: SettingsFileFault;
-  }>([
+  it.each([
     {
       name: "keys from an earlier version, refused like any other",
       document: { ...SMALLEST_DOCUMENT, clauses: {}, assessment: {} },
@@ -563,7 +553,7 @@ describe("mapDocumentToSettingsFile", () => {
       document: { ...SMALLEST_DOCUMENT, ruleSets: { team: "tools/team", "team-web": "tools/web" } },
       fault: { kind: "rule-set-name-collision", name: "team", other: "team-web" },
     },
-  ])("refuses $name", ({ document, fault }) => {
+  ] as const)("refuses $name", ({ document, fault }) => {
     const read = mapDocumentToSettingsFile({ document });
 
     expect(read).toEqual({ outcome: "failed", error: fault });

@@ -149,9 +149,12 @@ describe("createEslintRunnerModule", () => {
     const [repoRoot, installRoot] = roots.value;
     const disciplinesEslint = createRepoPath("disciplines.eslint.mjs");
     assert(disciplinesEslint.outcome === "ok");
+    const readPeers = vi
+      .fn<ReusedRuleSourcesPort["readPeers"]>()
+      .mockResolvedValue({ outcome: "ok", value: null });
     const runnerModule = createEslintRunnerModule({
       toolchain: Promise.resolve(UNLOADED),
-      reusedRuleSources: UNREAD_SOURCES,
+      reusedRuleSources: { readPeers, read: vi.fn<ReusedRuleSourcesPort["read"]>() },
       platform: PLATFORM,
       projectionFiles: createEslintProjectionFiles(),
     });
@@ -287,6 +290,58 @@ describe("createEslintRunnerModule", () => {
       });
 
       const measured = await runnerModule.namedChecksRunner.run(reusingRun);
+
+      expect({ measured, asked: readPeers.mock.calls }).toEqual({
+        measured: {
+          outcome: "failed",
+          error: {
+            kind: "toolchain-unavailable",
+            peers: [ESLINT_PEER, PARSER_PEER, PLUGIN_PEER],
+          },
+        },
+        asked: [[{ sources: ["typescript-eslint"] }]],
+      });
+    });
+
+    it("names the typescript-eslint plugin too when a configuration run's check reuses it", async () => {
+      const acmeRuleSet = createRuleSetName("acme");
+      assert(acmeRuleSet.outcome === "ok");
+      const roots = everyOk({
+        entries: [REPO_ROOT, INSTALL_ROOT] as const,
+        resolve: createAbsoluteRoot,
+      });
+      assert(roots.outcome === "ok");
+      const [repoRoot, installRoot] = roots.value;
+      const firstEdition = createEdition("1");
+      assert(firstEdition.outcome === "ok");
+      const aFile = createRepoPath("src/a.ts");
+      assert(aFile.outcome === "ok");
+      const configuration = createRepoPath("hone.eslint.mjs");
+      assert(configuration.outcome === "ok");
+      const readPeers = vi.fn<ReusedRuleSourcesPort["readPeers"]>().mockResolvedValue({
+        outcome: "failed",
+        error: { kind: "toolchain-unavailable", peers: [PLUGIN_PEER] },
+      });
+      const runnerModule = createUnavailableToolchainModule(readPeers);
+      const reusingRun = createTeamCheckRun({
+        repoRoot,
+        installRoot,
+        file: aFile.value,
+        ruleSet: acmeRuleSet.value,
+        edition: firstEdition.value,
+        engine: "eslint",
+        reuses: "typescript-eslint",
+      });
+
+      const measured = await runnerModule.namedConfigurationRun({
+        run: reusingRun,
+        names: {
+          settingsFile: "hone.config.json",
+          configuration: configuration.value,
+          ruleIds: new Map(),
+          packageFiles: [],
+        },
+      });
 
       expect({ measured, asked: readPeers.mock.calls }).toEqual({
         measured: {
@@ -622,9 +677,12 @@ describe("createEslintRunnerModule, over the projection files it is handed", () 
     const [repoRoot, installRoot] = roots.value;
     const configuration = createRepoPath("hone.eslint.mjs");
     assert(configuration.outcome === "ok");
+    const readPeers = vi
+      .fn<ReusedRuleSourcesPort["readPeers"]>()
+      .mockResolvedValue({ outcome: "ok", value: null });
     const runnerModule = createEslintRunnerModule({
       toolchain: Promise.resolve(UNLOADED),
-      reusedRuleSources: UNREAD_SOURCES,
+      reusedRuleSources: { readPeers, read: vi.fn<ReusedRuleSourcesPort["read"]>() },
       platform: PLATFORM,
       projectionFiles: REFUSED_PROJECTION_FILES,
     });

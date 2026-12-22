@@ -30,11 +30,6 @@
       "answers": "value-built-twice#test-body",
       "file": "src/infrastructure/discipline-exceptions-folder/exception-layout.test.ts",
       "findings": 6
-    },
-    {
-      "answers": "value-built-twice#test-body",
-      "file": "src/infrastructure/printed-report/records/unjudged-lines.test.ts",
-      "findings": 1
     }
   ]
 }

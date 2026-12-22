@@ -5,7 +5,6 @@ import {
   type CheckedFile,
   enabledEverywhere,
   mapCheckedFileToSetting,
-  type RuleSetting,
 } from "./checks-rule-effects.ts";
 
 const FILE = "src/a.ts";
@@ -62,17 +61,13 @@ describe("enabledEverywhere", () => {
 });
 
 describe("mapCheckedFileToSetting", () => {
-  it.each<{
-    readonly named: string;
-    readonly states: CheckedFile["states"];
-    readonly setting: RuleSetting;
-  }>([
+  it.each([
     { named: "turned off", states: offIn.states, setting: "off" },
     { named: "enforced", states: enforcedIn.states, setting: "on" },
     { named: "only a warning", states: warnedIn.states, setting: "on" },
     { named: "absent from the configuration", states: absentIn.states, setting: "unconfigured" },
     { named: "not asked about", states: [], setting: "unconfigured" },
-  ])("names a rule $named as $setting", ({ states, setting }) => {
+  ] as const)("names a rule $named as $setting", ({ states, setting }) => {
     const file = createRepoPath(FILE);
     assert(file.outcome === "ok");
 
