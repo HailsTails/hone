@@ -18,7 +18,7 @@ import type { AbsolutePath } from "../../../../../domain/repository/absolute-pat
 import { exclusionOf } from "../../../../../domain/repository/exclusion.ts";
 import type { RepoPath } from "../../../../../domain/repository/repo-path-types.ts";
 import type { Result } from "../../../../../domain/result.ts";
-import { TOOL_RULE_SET } from "../../../../../domain/rule-set/clause-address.ts";
+import { createRuleSetFacts } from "../../../../../domain/rule-set/rule-set-facts.ts";
 import type {
   ProjectedFile,
   ProjectionEntry,
@@ -198,16 +198,18 @@ const toolFailed = (request: {
 const toolChecksOf = (request: {
   readonly run: Pick<NamedEngineRunRequest, "checks">;
 }): readonly EngineCheck[] =>
-  (request.run.checks ?? []).filter(({ symptom }) => symptom.ruleSet === TOOL_RULE_SET);
+  (request.run.checks ?? []).filter(
+    ({ symptom }) => createRuleSetFacts(symptom).checks === "built-in",
+  );
 
 const versionOneRuleIdsOf = (
   request: Pick<NamedEngineRunRequest, "bindings">,
 ): readonly VersionOneRuleId[] => {
   const namesByOldRule = Map.groupBy(
-    request.bindings.flatMap(({ address, settings, ruleSet }) => {
+    request.bindings.flatMap(({ address, settings }) => {
       const parsed = eslintPieceSettingsSchema.safeParse(settings);
       const names = mapTextToCheckNames({ text: address });
-      if (!parsed.success || names === undefined || ruleSet !== TOOL_RULE_SET) return [];
+      if (!parsed.success || names === undefined) return [];
       const { pluginNamespace, rule } = parsed.data;
       return [
         {

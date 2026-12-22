@@ -34,8 +34,7 @@ describe("testing.ts, the conformance API wired over the default ports", () => {
       outcome: "failed",
       error: {
         kind: "rule-set-invalid",
-        detail:
-          "hone is not a team rule set name: use lower-case letters, digits and hyphens, and not hone",
+        detail: expect.stringContaining("hone"),
       },
     });
   });

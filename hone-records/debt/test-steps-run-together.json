@@ -78,11 +78,6 @@
     },
     {
       "answers": "test-steps-run-together#test-body",
-      "file": "src/infrastructure/engines/oxlint/runner/selected-rule.test.ts",
-      "findings": 2
-    },
-    {
-      "answers": "test-steps-run-together#test-body",
       "file": "src/infrastructure/engines/oxlint/runner/toolchain/oxlint-port.test.ts",
       "findings": 1
     },

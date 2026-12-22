@@ -7,7 +7,7 @@ import { qualifiedAddressOf } from "../../../../../domain/language-layer/check-a
 import type { CheckAddress } from "../../../../../domain/language-layer/symptom-catalogue.ts";
 import type { AbsolutePath } from "../../../../../domain/repository/absolute-path-types.ts";
 import type { Result } from "../../../../../domain/result.ts";
-import { TOOL_RULE_SET } from "../../../../../domain/rule-set/clause-address.ts";
+import { createRuleSetFacts } from "../../../../../domain/rule-set/rule-set-facts.ts";
 import type { CheckBinding, LintCheckBinding } from "../../../../../domain/runner/check-binding.ts";
 import type { PieceFailure } from "../../../../../domain/runner/piece-failure-types.ts";
 import type { RunnerFailure } from "../../../../../domain/runner/runner-failure.ts";
@@ -100,7 +100,9 @@ const createProjectedCheck = (request: {
     checkOptions: binding.checkOptions,
     scope: binding.scope,
   });
-  if (binding.ruleSet === TOOL_RULE_SET) return { outcome: "ok", value: [projected] };
+  if (createRuleSetFacts(binding).checks === "built-in") {
+    return { outcome: "ok", value: [projected] };
+  }
   const { pluginNamespace, rule } = settings.data;
   if (pluginNamespace === CHECKS_PLUGIN_NAMESPACE) {
     return createPieceInvalid({
