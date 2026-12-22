@@ -31,7 +31,7 @@ import type { LandingEscape } from "./landing-escapes.ts";
 
 type ComparisonScope = "base-unavailable" | "base-refused" | "projection-unmeasured" | "no-checks";
 
-export type WholeSymptomHeld = "on-a-touched-file" | "added-or-changed";
+type WholeSymptomHeld = "on-a-touched-file" | "added-or-changed";
 
 type PairProblem = "base-count-missing" | "unmeasured" | "suppressed";
 
