@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 
+import { FIELD_TYPES } from "../../../../domain/report/field-refused.ts";
 import { OUTDATED_FORMS } from "../../../../domain/report/run-load-failure.ts";
 import { TOOL_RULE_SET } from "../../../../domain/rule-set/clause-address.ts";
 import { runLoadFailureSchema } from "./run-load-failure-schema.ts";
@@ -25,6 +26,162 @@ describe("runLoadFailureSchema, a no-new-findings run that lacks a landing commi
 describe("runLoadFailureSchema, a failure no context owns yet", () => {
   it("reads a load failure back with its kind", () => {
     const failure = { context: "shared", failure: { kind: "config-absent", repo: "/repo" } };
+
+    const parsed = runLoadFailureSchema.safeParse(failure);
+
+    expect(parsed).toEqual({ success: true, data: failure });
+  });
+
+  it("reads a malformed file's detail back whole", () => {
+    const failure = {
+      context: "shared",
+      failure: {
+        kind: "file-malformed",
+        path: "/repo/hone.config.json",
+        detail: { kind: "unconverted", text: "form a names unregistered check b#c" },
+      },
+    };
+
+    const parsed = runLoadFailureSchema.safeParse(failure);
+
+    expect(parsed).toEqual({ success: true, data: failure });
+  });
+
+  it("refuses a malformed file's detail that says where no words came from", () => {
+    const failure = {
+      context: "shared",
+      failure: { kind: "file-malformed", path: "/repo/hone.config.json", detail: "not JSON" },
+    };
+
+    const parsed = runLoadFailureSchema.safeParse(failure);
+
+    expect(parsed.success).toBe(false);
+  });
+
+  it.each([
+    { kind: "clause-address-malformed", clause: "CD-1 first" },
+    {
+      kind: "check-address-malformed",
+      clause: { ruleSet: TOOL_RULE_SET, discipline: "CD-1", clause: "first" },
+      check: "loops",
+    },
+    { kind: "check-named-twice", check: "loop-keyword#loops" },
+    {
+      kind: "clause-listed-twice",
+      clause: { ruleSet: TOOL_RULE_SET, discipline: "CD-1", clause: "first" },
+    },
+    {
+      kind: "check-without-anchor",
+      clause: { ruleSet: TOOL_RULE_SET, discipline: "CD-1", clause: "first" },
+    },
+    {
+      kind: "anchor-without-check",
+      clause: { ruleSet: TOOL_RULE_SET, discipline: "CD-1", clause: "first" },
+    },
+    {
+      kind: "clause-of-another-rule-set",
+      clause: { ruleSet: { name: "acme" }, discipline: "CD-1", clause: "first" },
+    },
+  ])("reads the version 1 names' fault $kind back with its data", (fault) => {
+    const failure = {
+      context: "shared",
+      failure: {
+        kind: "file-malformed",
+        path: "/repo/rules/version-one-names.json",
+        detail: { kind: "version-one-names", faults: [fault] },
+      },
+    };
+
+    const parsed = runLoadFailureSchema.safeParse(failure);
+
+    expect(parsed).toEqual({ success: true, data: failure });
+  });
+
+  it.each(FIELD_TYPES)("reads back a field that must be of type %s", (type) => {
+    const failure = {
+      context: "shared",
+      failure: {
+        kind: "file-malformed",
+        path: "/repo/rules/version-one-names.json",
+        detail: {
+          kind: "version-one-names",
+          faults: [
+            { kind: "field-refused", path: ["clauses", 0], refusal: { kind: "wrong-type", type } },
+          ],
+        },
+      },
+    };
+
+    const parsed = runLoadFailureSchema.safeParse(failure);
+
+    expect(parsed).toEqual({ success: true, data: failure });
+  });
+
+  it.each([
+    { kind: "text-too-short", minimum: 7 },
+    { kind: "list-too-short", minimum: 7 },
+    { kind: "value-not-allowed", allowed: [1, "none-yet"] },
+  ])("reads a field refused as $kind back with what it should hold", (refusal) => {
+    const failure = {
+      context: "shared",
+      failure: {
+        kind: "file-malformed",
+        path: "/repo/rules/version-one-names.json",
+        detail: {
+          kind: "version-one-names",
+          faults: [{ kind: "field-refused", path: ["clauses", 0], refusal }],
+        },
+      },
+    };
+
+    const parsed = runLoadFailureSchema.safeParse(failure);
+
+    expect(parsed).toEqual({ success: true, data: failure });
+  });
+
+  it("refuses a field that must be of a type Hone doesn't name", () => {
+    const failure = {
+      context: "shared",
+      failure: {
+        kind: "file-malformed",
+        path: "/repo/rules/version-one-names.json",
+        detail: {
+          kind: "version-one-names",
+          faults: [
+            {
+              kind: "field-refused",
+              path: ["clauses", 0],
+              refusal: { kind: "wrong-type", type: "tuple" },
+            },
+          ],
+        },
+      },
+    };
+
+    const parsed = runLoadFailureSchema.safeParse(failure);
+
+    expect(parsed.success).toBe(false);
+  });
+
+  it("reads an unreadable catalogue back with the failure of the file behind it", () => {
+    const failure = {
+      context: "shared",
+      failure: {
+        kind: "catalogue-not-read",
+        path: "/install/rules/typescript",
+        reason: {
+          reason: "unreadable",
+          failure: {
+            kind: "file-malformed",
+            path: "/install/rules/version-one-names.json",
+            detail: {
+              kind: "version-one-names",
+              faults: [{ kind: "check-named-twice", check: "loop-keyword#loops" }],
+            },
+          },
+        },
+      },
+    };
 
     const parsed = runLoadFailureSchema.safeParse(failure);
 

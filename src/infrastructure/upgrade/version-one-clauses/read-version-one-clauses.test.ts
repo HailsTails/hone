@@ -170,7 +170,16 @@ describe("readVersionOneClauses", () => {
       error: {
         kind: "file-malformed",
         path: "/install/src/infrastructure/disciplines-file/version-one-names.json",
-        detail: "✖ Invalid input: expected array, received string\n  → at clauses",
+        detail: {
+          kind: "version-one-names",
+          faults: [
+            {
+              kind: "field-refused",
+              path: ["clauses"],
+              refusal: { kind: "wrong-type", type: "array" },
+            },
+          ],
+        },
       },
     });
   });

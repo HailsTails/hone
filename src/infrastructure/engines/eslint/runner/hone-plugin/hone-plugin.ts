@@ -63,19 +63,23 @@ const pieceSourceOf = async (
   const piece = readNamedPiece(location);
   if (piece.outcome === "failed") {
     const { error } = piece;
-    return error.kind === "file-malformed" || error.kind === "file-unreadable"
-      ? {
+    switch (error.kind) {
+      case "file-malformed":
+        return {
           outcome: "failed",
-          error: {
-            kind: error.kind === "file-malformed" ? "piece-source-invalid" : "piece-unreadable",
-            pieceFile,
-            detail: error.detail,
-          },
-        }
-      : {
+          error: { kind: "piece-source-invalid", pieceFile, detail: error.detail.text },
+        };
+      case "file-unreadable":
+        return {
+          outcome: "failed",
+          error: { kind: "piece-unreadable", pieceFile, detail: error.detail },
+        };
+      case "piece-missing":
+        return {
           outcome: "failed",
           error: { kind: "check-rule-missing", ruleId: checkRuleIdOf({ check }) },
         };
+    }
   }
   const settings = eslintPieceSettingsSchema.safeParse(piece.value.settings);
   if (!settings.success) {

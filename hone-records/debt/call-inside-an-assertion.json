@@ -68,11 +68,6 @@
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/infrastructure/command-line/installation/installed-version.test.ts",
-      "findings": 5
-    },
-    {
-      "answers": "call-inside-an-assertion#test-body",
       "file": "src/infrastructure/content-files/absolute-path.test.ts",
       "findings": 3
     },
@@ -253,11 +248,6 @@
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/infrastructure/upgrade/team-layout/version-two-names.test.ts",
-      "findings": 9
-    },
-    {
-      "answers": "call-inside-an-assertion#test-body",
       "file": "delivery/packaging/packing/package-commands.test.ts",
       "findings": 12
     },
@@ -289,11 +279,6 @@
     {
       "answers": "call-inside-an-assertion#test-body",
       "file": "src/infrastructure/command-line/outcomes/print-outcome.test.ts",
-      "findings": 1
-    },
-    {
-      "answers": "call-inside-an-assertion#test-body",
-      "file": "src/infrastructure/content-files/symptom-catalogues/bound-catalogue.test.ts",
       "findings": 1
     },
     {

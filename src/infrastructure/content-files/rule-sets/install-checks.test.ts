@@ -100,6 +100,8 @@ describe("readInstallChecks", () => {
   });
 
   it("fails file-malformed at the names path when the names hold a team's clause", () => {
+    const consoleCalls = createClauseAddress("acme/ACME-1#console-calls");
+    assert(consoleCalls.outcome === "ok");
     const classSyntax = createClauseAddress("CD-14#class-syntax");
     assert(classSyntax.outcome === "ok");
     const installRoot = createAbsoluteRoot(INSTALL_ROOT);
@@ -126,7 +128,10 @@ describe("readInstallChecks", () => {
       error: {
         kind: "file-malformed",
         path: NAMES_PATH,
-        detail: "✖ acme/ACME-1#console-calls is not a clause of this rule set",
+        detail: {
+          kind: "version-one-names",
+          faults: [{ kind: "clause-of-another-rule-set", clause: consoleCalls.value }],
+        },
       },
     });
   });

@@ -51,7 +51,11 @@ export const readSettingsFileText = (
   }
   const document = parsedJson({ text: text.value });
   return document.outcome === "failed"
-    ? failed({ kind: "file-malformed", path, detail: document.error })
+    ? failed({
+        kind: "file-malformed",
+        path,
+        detail: { kind: "unconverted", text: document.error },
+      })
     : { outcome: "ok", value: { path, text: text.value, document: document.value } };
 };
 

@@ -11,6 +11,7 @@ import {
   mapTextToCheckNames,
 } from "../../../domain/language-layer/check-address-text.ts";
 import type { VersionTwoLoadFailure } from "../../../domain/report/load-failure.ts";
+import type { MalformedDetail } from "../../../domain/report/malformed-detail.ts";
 import type { Result } from "../../../domain/result.ts";
 import type { AuthoredExamples } from "../../../domain/rule-set/authored-rule-set-types.ts";
 import type { ConventionKey } from "../../../domain/settings/conventions.ts";
@@ -50,7 +51,7 @@ type ExamplesDocument = z.output<typeof examplesSchema>;
 
 const malformed = (request: {
   readonly path: string;
-  readonly detail: string;
+  readonly detail: MalformedDetail;
 }): { readonly outcome: "failed"; readonly error: VersionTwoLoadFailure } => ({
   outcome: "failed",
   error: { kind: "file-malformed", ...request },
@@ -70,12 +71,12 @@ const readExamplesDocument = (request: {
   }
   const document = parsedJson({ text: read.value });
   if (document.outcome === "failed") {
-    return malformed({ path, detail: document.error });
+    return malformed({ path, detail: { kind: "unconverted", text: document.error } });
   }
   const parsed = examplesSchema.safeParse(document.value);
   return parsed.success
     ? { outcome: "ok", value: parsed.data }
-    : malformed({ path, detail: z.prettifyError(parsed.error) });
+    : malformed({ path, detail: { kind: "unconverted", text: z.prettifyError(parsed.error) } });
 };
 
 const exampleChecksOf = (
@@ -90,7 +91,10 @@ const exampleChecksOf = (
   if (!addresses.has(request.check)) {
     return malformed({
       path: request.piece.declarationPath,
-      detail: `${request.check} shares examples without a form on ${ownerAddress}`,
+      detail: {
+        kind: "unconverted",
+        text: `${request.check} shares examples without a form on ${ownerAddress}`,
+      },
     });
   }
   return { outcome: "ok", value: addresses };
@@ -121,7 +125,7 @@ const mapDocumentToCheckExamples = (request: {
   const path = request.piece.examplesPath;
   const problem = tagProblemIn(request);
   if (problem !== undefined) {
-    return malformed({ path, detail: problem });
+    return malformed({ path, detail: { kind: "unconverted", text: problem } });
   }
   const fromCheck = ({ check }: { readonly check?: string | undefined }) =>
     check === undefined || check === request.check;
@@ -130,7 +134,10 @@ const mapDocumentToCheckExamples = (request: {
     allow: request.document.allow.filter(fromCheck),
   });
   if (!examples.success) {
-    return malformed({ path, detail: z.prettifyError(examples.error) });
+    return malformed({
+      path,
+      detail: { kind: "unconverted", text: z.prettifyError(examples.error) },
+    });
   }
   const selected = [...examples.data.flag, ...examples.data.allow];
   const { declared } = request.piece.editions;
@@ -140,7 +147,10 @@ const mapDocumentToCheckExamples = (request: {
   if (unsupported !== undefined) {
     return malformed({
       path,
-      detail: `example ${unsupported.name} selects edition ${unsupported.edition} outside the declaration`,
+      detail: {
+        kind: "unconverted",
+        text: `example ${unsupported.name} selects edition ${unsupported.edition} outside the declaration`,
+      },
     });
   }
   const unread = EXAMPLE_CONVENTIONS.filter(
@@ -158,7 +168,10 @@ const mapDocumentToCheckExamples = (request: {
       }
     : malformed({
         path,
-        detail: `example ${first.name} declares ${first.convention} its check does not read`,
+        detail: {
+          kind: "unconverted",
+          text: `example ${first.name} declares ${first.convention} its check does not read`,
+        },
       });
 };
 

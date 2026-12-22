@@ -160,7 +160,7 @@ describe("createCataloguePages", () => {
           error: {
             kind: "file-malformed",
             path: "/package/src/infrastructure/engines/walker/ambient-randomness/random-call/piece.json",
-            detail: "ambient-randomness#random-call: no anchor",
+            detail: { kind: "unconverted", text: "ambient-randomness#random-call: no anchor" },
           },
         }),
       },
@@ -275,7 +275,11 @@ describe("createCataloguePages", () => {
         read: () => ({ outcome: "ok", value: [] }),
         readCheckForms: () => ({
           outcome: "failed",
-          error: { kind: "file-malformed", path: "/package/piece.json", detail: "no anchor" },
+          error: {
+            kind: "file-malformed",
+            path: "/package/piece.json",
+            detail: { kind: "unconverted", text: "no anchor" },
+          },
         }),
       },
       files: [NAMES, ...ITEM_FILES],
@@ -294,7 +298,11 @@ describe("createCataloguePages", () => {
       clauses: {
         read: () => ({
           outcome: "failed",
-          error: { kind: "file-malformed", path: "/package/piece.json", detail: "no anchor" },
+          error: {
+            kind: "file-malformed",
+            path: "/package/piece.json",
+            detail: { kind: "unconverted", text: "no anchor" },
+          },
         }),
         readCheckForms: () => ({ outcome: "ok", value: [] }),
       },
@@ -304,6 +312,49 @@ describe("createCataloguePages", () => {
     expect(pages).toEqual({
       outcome: "failed",
       error: "load failure: file-malformed /package/piece.json no anchor\n",
+    });
+  });
+
+  it("fails naming the version 1 names and the clause they list twice", () => {
+    const pages = createCataloguePages({
+      path: PATH,
+      engineBindings: NO_ENGINES,
+      clauses: NO_CLAUSES,
+      files: [
+        {
+          path: "src/infrastructure/disciplines-file/version-one-names.json",
+          text: '{ "version": 1, "clauses": [{ "clause": "CD-1#first", "sight": { "kind": "outside-the-cases" }, "checks": [] }, { "clause": "CD-1#first", "sight": { "kind": "outside-the-cases" }, "checks": [] }], "recordKinds": {} }',
+        },
+        PRINCIPLE_PAGE,
+        PRINCIPLE_FACTS,
+      ],
+    });
+
+    expect(pages).toEqual({
+      outcome: "failed",
+      error: expect.stringMatching(
+        /^load failure: file-malformed src\/infrastructure\/disciplines-file\/version-one-names\.json ✖ CD-1#first\b[^\n]*\n$/u,
+      ),
+    });
+  });
+
+  it("fails naming the version 1 names when they are not JSON", () => {
+    const pages = createCataloguePages({
+      path: PATH,
+      engineBindings: NO_ENGINES,
+      clauses: NO_CLAUSES,
+      files: [
+        { path: "src/infrastructure/disciplines-file/version-one-names.json", text: "{" },
+        PRINCIPLE_PAGE,
+        PRINCIPLE_FACTS,
+      ],
+    });
+
+    expect(pages).toEqual({
+      outcome: "failed",
+      error: expect.stringMatching(
+        /^load failure: file-malformed src\/infrastructure\/disciplines-file\/version-one-names\.json [^\n]+\n$/u,
+      ),
     });
   });
 

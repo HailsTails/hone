@@ -377,14 +377,22 @@ describe("readFormsOfCheckItems", () => {
   it("fails as the forms of a check fail to read", () => {
     const readCheckForms = vi.fn<ReadCheckForms>().mockReturnValue({
       outcome: "failed",
-      error: { kind: "file-malformed", path: "/install/piece.json", detail: "not JSON" },
+      error: {
+        kind: "file-malformed",
+        path: "/install/piece.json",
+        detail: { kind: "unconverted", text: "not JSON" },
+      },
     });
 
     const forms = readFormsOfCheckItems({ items: [CHECK], readCheckForms });
 
     expect(forms).toEqual({
       outcome: "failed",
-      error: { kind: "file-malformed", path: "/install/piece.json", detail: "not JSON" },
+      error: {
+        kind: "file-malformed",
+        path: "/install/piece.json",
+        detail: { kind: "unconverted", text: "not JSON" },
+      },
     });
   });
 });

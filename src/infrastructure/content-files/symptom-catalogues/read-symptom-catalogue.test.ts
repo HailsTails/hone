@@ -732,7 +732,10 @@ describe("createSymptomCatalogueRepository over a team's rule set", () => {
       error: {
         kind: "file-malformed",
         path: "/repo/team-rules/rules/version-one-names.json",
-        detail: "✖ Invalid input: expected record, received undefined\n  → at recordKinds",
+        detail: {
+          kind: "version-one-names",
+          faults: [{ kind: "field-refused", path: ["recordKinds"], refusal: { kind: "missing" } }],
+        },
       },
     });
   });

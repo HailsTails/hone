@@ -59,7 +59,7 @@ describe("mapSharedLoadFailureToFields, failures worded under their own kind", (
       failure: {
         kind: "file-malformed",
         path: "hone.config.json",
-        detail: "checks: expected an array",
+        detail: { kind: "unconverted", text: "checks: expected an array" },
       },
       fields: ["file-malformed", "hone.config.json", "checks: expected an array"],
     },
@@ -86,12 +86,55 @@ describe("mapSharedLoadFailureToFields, failures worded under their own kind", (
       failure: {
         kind: "catalogue-not-read",
         path: "node_modules/@hailstails/hone/rules/typescript/symptoms.json",
-        reason: { reason: "unreadable", detail: "symptoms is not an array" },
+        reason: {
+          reason: "unreadable",
+          failure: {
+            kind: "file-unreadable",
+            path: "node_modules/@hailstails/hone/rules/typescript/symptoms/casts.json",
+            detail: "EACCES",
+          },
+        },
       },
       fields: [
         "catalogue-not-read",
         "node_modules/@hailstails/hone/rules/typescript/symptoms.json",
-        "symptoms is not an array",
+        "file-unreadable",
+        "node_modules/@hailstails/hone/rules/typescript/symptoms/casts.json",
+        "EACCES",
+      ],
+    },
+    {
+      name: "a malformed file whose reader found a fault",
+      failure: {
+        kind: "file-malformed",
+        path: "rules/version-one-names.json",
+        detail: {
+          kind: "version-one-names",
+          faults: [{ kind: "check-named-twice", check: "loop-keyword#loops" }],
+        },
+      },
+      fields: [
+        "file-malformed",
+        "rules/version-one-names.json",
+        expect.stringContaining("loop-keyword#loops"),
+      ],
+    },
+    {
+      name: "a catalogue unreadable because its rule set needs an upgrade",
+      failure: {
+        kind: "catalogue-not-read",
+        path: "node_modules/@hailstails/hone/rules/typescript",
+        reason: {
+          reason: "unreadable",
+          failure: { kind: "rule-set-not-upgraded", path: "node_modules/@hailstails/hone" },
+        },
+      },
+      fields: [
+        "catalogue-not-read",
+        "node_modules/@hailstails/hone/rules/typescript",
+        "rule-set-not-upgraded",
+        "node_modules/@hailstails/hone:",
+        expect.stringContaining(UPGRADE_COMMAND),
       ],
     },
     {

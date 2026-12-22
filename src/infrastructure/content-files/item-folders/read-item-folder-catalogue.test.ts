@@ -468,7 +468,7 @@ describe("createItemFolderCatalogueRepository", () => {
       error: {
         kind: "file-malformed",
         path: "/content/typescript/symptoms/a/b/c.md",
-        detail: "sits where no kind of item is kept",
+        detail: { kind: "unconverted", text: "sits where no kind of item is kept" },
       },
     });
   });
@@ -511,7 +511,7 @@ describe("createItemFolderCatalogueRepository", () => {
       error: {
         kind: "file-malformed",
         path: "/content/typescript/recipes/a.json",
-        detail: "holds an example with no anchor",
+        detail: { kind: "unconverted", text: "holds an example with no anchor" },
       },
     });
   });
@@ -551,7 +551,10 @@ describe("createItemFolderCatalogueRepository", () => {
       error: {
         kind: "file-malformed",
         path: "/content/principles/tests-are-ours.md",
-        detail: "has no tests-are-ours.json beside it to hold its facts",
+        detail: {
+          kind: "unconverted",
+          text: "has no tests-are-ours.json beside it to hold its facts",
+        },
       },
     });
     expect(fileText.read).toHaveBeenCalledTimes(1);
@@ -627,7 +630,10 @@ describe("createItemFolderCatalogueRepository", () => {
       error: {
         kind: "file-malformed",
         path: "/content/principles/tests-are-ours.json",
-        detail: "has no tests-are-ours.md beside it to hold its title and prose",
+        detail: {
+          kind: "unconverted",
+          text: "has no tests-are-ours.md beside it to hold its title and prose",
+        },
       },
     });
     expect(fileText.read).not.toHaveBeenCalled();
@@ -672,8 +678,10 @@ describe("createItemFolderCatalogueRepository", () => {
       error: {
         kind: "file-malformed",
         path: "/content/rules/written-out-answers.json",
-        detail:
-          '✖ Invalid input: expected string, received undefined\n  → at principle\n✖ Invalid option: expected one of "accepted"|"proposed"\n  → at standing',
+        detail: {
+          kind: "unconverted",
+          text: '✖ Invalid input: expected string, received undefined\n  → at principle\n✖ Invalid option: expected one of "accepted"|"proposed"\n  → at standing',
+        },
       },
     });
   });
@@ -764,7 +772,10 @@ describe("createItemFolderCatalogueRepository", () => {
       error: {
         kind: "file-malformed",
         path: "/content",
-        detail: expect.stringContaining("names tests-are-ours, which the catalogue does not hold"),
+        detail: {
+          kind: "unconverted",
+          text: expect.stringContaining("names tests-are-ours, which the catalogue does not hold"),
+        },
       },
     });
   });

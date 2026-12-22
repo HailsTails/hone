@@ -12,6 +12,7 @@ import { projectionMissingLine, projectionProblemLine } from "../run-state-lines
 import { mapSymptomUnheldToText } from "../symptoms/symptom-lines.ts";
 import { mapConfigRootUntrackedToFields } from "./config-root-untracked-fields.ts";
 import { type FailureFieldsTable, mapFailureToFields } from "./failure-fields-table.ts";
+import { mapMalformedDetailToText } from "./malformed-detail-text.ts";
 
 type UpgradeWording = { readonly upgradeCommand: string | undefined };
 
@@ -19,9 +20,9 @@ const ENGINE_NOT_ALLOWED = "engine-not-allowed";
 
 const CHECK_MISSING = "check-missing";
 
-const mapCatalogueNotReadToFields = (request: {
-  readonly failure: CatalogueNotRead;
-}): readonly string[] => {
+const mapCatalogueNotReadToFields = (
+  request: UpgradeWording & { readonly failure: CatalogueNotRead },
+): readonly string[] => {
   const { failure } = request;
   switch (failure.reason.reason) {
     case "absent":
@@ -31,7 +32,11 @@ const mapCatalogueNotReadToFields = (request: {
         `the symptom catalogue is missing from this install; reinstall ${TOOL_IDENTITY.packageName}`,
       ];
     case "unreadable":
-      return [failure.kind, failure.path, failure.reason.detail];
+      return [
+        failure.kind,
+        failure.path,
+        ...mapSharedLoadFailureToFields({ ...request, failure: failure.reason.failure }),
+      ];
   }
 };
 
@@ -67,7 +72,11 @@ const SHARED_LOAD_FAILURE_FIELDS: FailureFieldsTable<SharedLoadFailure, UpgradeW
   "unexpected-error": mapDetailToFields,
   "install-root-unresolvable": ({ failure }) => [failure.kind, failure.url, failure.detail],
   "file-unreadable": mapPathAndDetailToFields,
-  "file-malformed": mapPathAndDetailToFields,
+  "file-malformed": ({ failure }) => [
+    failure.kind,
+    failure.path,
+    mapMalformedDetailToText(failure),
+  ],
   "file-unwritable": mapPathAndDetailToFields,
   "rule-set-invalid": mapPathAndDetailToFields,
   "file-unremovable": ({ failure }) => [

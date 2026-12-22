@@ -33,11 +33,6 @@
     },
     {
       "answers": "test-steps-run-together#test-body",
-      "file": "src/infrastructure/engines/named-piece.test.ts",
-      "findings": 4
-    },
-    {
-      "answers": "test-steps-run-together#test-body",
       "file": "src/infrastructure/engines/oxlint/name-off-its-casing/naming-convention/naming-plugin.test.ts",
       "findings": 1
     },
@@ -124,11 +119,6 @@
     {
       "answers": "test-steps-run-together#test-body",
       "file": "src/infrastructure/hone-records-folder/why-chain-causal.test.ts",
-      "findings": 1
-    },
-    {
-      "answers": "test-steps-run-together#test-body",
-      "file": "src/infrastructure/upgrade/team-layout/version-two-names.test.ts",
       "findings": 1
     },
     {

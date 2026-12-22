@@ -105,8 +105,16 @@ describe("shownPathOf", () => {
 describe("shownFailureOf", () => {
   it.each([
     {
-      failure: { kind: "file-malformed", path: "C:\\work\\my repo\\disciplines.json", detail: "x" },
-      shown: { kind: "file-malformed", path: "disciplines.json", detail: "x" },
+      failure: {
+        kind: "file-malformed",
+        path: "C:\\work\\my repo\\disciplines.json",
+        detail: { kind: "unconverted", text: "x" },
+      },
+      shown: {
+        kind: "file-malformed",
+        path: "disciplines.json",
+        detail: { kind: "unconverted", text: "x" },
+      },
     },
     {
       failure: {

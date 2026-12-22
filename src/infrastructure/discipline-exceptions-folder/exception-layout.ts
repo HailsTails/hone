@@ -163,7 +163,10 @@ const createStrayFailure = (request: Pathed & { readonly file: string }): PathLi
   error: {
     kind: "file-malformed",
     path: mapFileToAbsolutePath(request),
-    detail: `is not a records file: ${request.exceptionsFolder} holds only the folders ${KIND_FOLDERS.join(", ")}, each holding one <discipline>${RECORDS_FILE_EXTENSION} for each discipline, inside a folder named for its rule set when that rule set is not ${TOOL_RULE_SET}`,
+    detail: {
+      kind: "unconverted",
+      text: `is not a records file: ${request.exceptionsFolder} holds only the folders ${KIND_FOLDERS.join(", ")}, each holding one <discipline>${RECORDS_FILE_EXTENSION} for each discipline, inside a folder named for its rule set when that rule set is not ${TOOL_RULE_SET}`,
+    },
   },
 });
 
@@ -240,7 +243,14 @@ const readRecordsDocument = (
   }
   const entries = exceptionEntriesOfDocument({ document: document.value });
   return entries.outcome === "failed"
-    ? { outcome: "failed", error: { kind: "file-malformed", path, detail: entries.error.detail } }
+    ? {
+        outcome: "failed",
+        error: {
+          kind: "file-malformed",
+          path,
+          detail: { kind: "unconverted", text: entries.error.detail },
+        },
+      }
     : {
         outcome: "ok",
         value: {
@@ -304,7 +314,11 @@ const readSplitFileEntries = (
       }
     : {
         outcome: "failed",
-        error: { kind: "file-malformed", path: mapFileToAbsolutePath(request), detail: misplaced },
+        error: {
+          kind: "file-malformed",
+          path: mapFileToAbsolutePath(request),
+          detail: { kind: "unconverted", text: misplaced },
+        },
       };
 };
 
@@ -404,7 +418,11 @@ const writeGroup = (
   if (text.outcome === "failed") {
     return {
       outcome: "failed",
-      error: { kind: "file-malformed", path, detail: text.error.detail },
+      error: {
+        kind: "file-malformed",
+        path,
+        detail: { kind: "unconverted", text: text.error.detail },
+      },
     };
   }
   const folder =
@@ -513,7 +531,11 @@ const writeIndexes = (
   if (text.outcome === "failed") {
     return {
       outcome: "failed",
-      error: { kind: "file-malformed", path, detail: text.error.detail },
+      error: {
+        kind: "file-malformed",
+        path,
+        detail: { kind: "unconverted", text: text.error.detail },
+      },
     };
   }
   const written = request.fileText.write({ path, text: text.value });

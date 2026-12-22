@@ -10,7 +10,8 @@ import {
   mapCheckToAddressText,
 } from "../../domain/language-layer/check-address-text.ts";
 import { SPECIFICS, type SpecificEditions } from "../../domain/language-layer/specifics.ts";
-import type { VersionTwoLoadFailure } from "../../domain/report/load-failure.ts";
+import type { LoadFailure } from "../../domain/report/load-failure.ts";
+import type { UnconvertedText } from "../../domain/report/unconverted-text.ts";
 import type { Result } from "../../domain/result.ts";
 import type {
   AuthoredPieceDeclaration,
@@ -117,11 +118,17 @@ type NamedPieceRequest = {
   readonly check: CatalogueName;
 };
 
+export type NamedPieceFailure =
+  | Extract<LoadFailure, { readonly kind: "file-unreadable" | "piece-missing" }>
+  | (Extract<LoadFailure, { readonly kind: "file-malformed" }> & {
+      readonly detail: UnconvertedText;
+    });
+
 const readPieceDeclaration = (request: {
   readonly fileText: Pick<FileTextPort, "read">;
   readonly path: string;
   readonly address: string;
-}): Result<z.output<typeof namedPieceSchema>, VersionTwoLoadFailure> => {
+}): Result<z.output<typeof namedPieceSchema>, NamedPieceFailure> => {
   const text = request.fileText.read({ path: request.path });
   if (text.outcome === "failed") {
     return {
@@ -140,7 +147,7 @@ const readPieceDeclaration = (request: {
       error: {
         kind: "file-malformed",
         path: request.path,
-        detail: `${request.address}: ${document.error}`,
+        detail: { kind: "unconverted", text: `${request.address}: ${document.error}` },
       },
     };
   }
@@ -152,7 +159,10 @@ const readPieceDeclaration = (request: {
         error: {
           kind: "file-malformed",
           path: request.path,
-          detail: `${request.address}: ${z.prettifyError(piece.error)}`,
+          detail: {
+            kind: "unconverted",
+            text: `${request.address}: ${z.prettifyError(piece.error)}`,
+          },
         },
       };
 };
@@ -164,7 +174,7 @@ type PieceDeclaration = z.output<typeof namedPieceSchema>;
 
 const readDeclaredPiece = (
   request: NamedPieceRequest & { readonly declarationPath: string },
-): Result<PieceDeclaration, VersionTwoLoadFailure> => {
+): Result<PieceDeclaration, NamedPieceFailure> => {
   const address = mapCheckToAddressText({
     check: { name: request.check, symptom: { name: request.symptom } },
   });
@@ -182,7 +192,7 @@ type PieceImplementation = z.output<typeof implementationSchema>;
 
 const sharedPieceAt = (
   request: NamedPieceRequest,
-): Result<PieceImplementation, VersionTwoLoadFailure> => {
+): Result<PieceImplementation, NamedPieceFailure> => {
   const declarationPath = namedPiecePathOf(request);
   const shared = readDeclaredPiece({ ...request, declarationPath });
   if (shared.outcome === "failed") {
@@ -192,7 +202,7 @@ const sharedPieceAt = (
           error: {
             kind: "file-malformed",
             path: declarationPath,
-            detail: "referenced implementation is missing",
+            detail: { kind: "unconverted", text: "referenced implementation is missing" },
           },
         }
       : shared;
@@ -203,7 +213,10 @@ const sharedPieceAt = (
         error: {
           kind: "file-malformed",
           path: declarationPath,
-          detail: "an implementation reference must point to a piece declaring its implementation",
+          detail: {
+            kind: "unconverted",
+            text: "an implementation reference must point to a piece declaring its implementation",
+          },
         },
       }
     : { outcome: "ok", value: shared.value };
@@ -234,14 +247,14 @@ const resolveExamplesPath = (
 
 export const readNamedPiece = (
   request: NamedPieceRequest,
-): Result<NamedPiece, VersionTwoLoadFailure> => {
+): Result<NamedPiece, NamedPieceFailure> => {
   const declarationPath = namedPiecePathOf(request);
   const declared = readDeclaredPiece({ ...request, declarationPath });
   if (declared.outcome === "failed") return declared;
   const piece = declared.value;
   const localCheck = { symptom: request.symptom, check: request.check };
   const implementation = "implementation" in piece ? piece.implementation : localCheck;
-  const shared: Result<PieceImplementation, VersionTwoLoadFailure> =
+  const shared: Result<PieceImplementation, NamedPieceFailure> =
     "implementation" in piece
       ? sharedPieceAt({ ...request, ...implementation })
       : { outcome: "ok", value: piece };
@@ -253,7 +266,10 @@ export const readNamedPiece = (
       error: {
         kind: "file-malformed",
         path: declarationPath,
-        detail: "a team piece must keep its module in its own piece folder",
+        detail: {
+          kind: "unconverted",
+          text: "a team piece must keep its module in its own piece folder",
+        },
       },
     };
   }

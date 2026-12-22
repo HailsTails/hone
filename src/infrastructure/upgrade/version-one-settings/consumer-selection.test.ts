@@ -1339,7 +1339,11 @@ describe("selectionFrom with clauseSettings", () => {
 
       expect(reading).toEqual({
         outcome: "failed",
-        error: { kind: "file-malformed", path: SELECTION_PATH, detail },
+        error: {
+          kind: "file-malformed",
+          path: SELECTION_PATH,
+          detail: { kind: "unconverted", text: detail },
+        },
       });
     },
   );
@@ -1400,7 +1404,10 @@ describe("selectionFrom with clauseSettings", () => {
       error: {
         kind: "file-malformed",
         path: SELECTION_PATH,
-        detail: "clauseSettings for CD-6#naming-convention: its piece takes no settings",
+        detail: {
+          kind: "unconverted",
+          text: "clauseSettings for CD-6#naming-convention: its piece takes no settings",
+        },
       },
     });
   });
@@ -1765,7 +1772,10 @@ describe("selectionFrom settling each clause's edition", () => {
       error: {
         kind: "file-malformed",
         path: SELECTION_PATH,
-        detail: 'clauseSettings for CD-14#class-syntax: edition must be one of "1", "2"',
+        detail: {
+          kind: "unconverted",
+          text: 'clauseSettings for CD-14#class-syntax: edition must be one of "1", "2"',
+        },
       },
     });
   });

@@ -513,7 +513,11 @@ const settledClause = (request: {
     checkEditions: request.file.checkEditions,
   });
   if (edition.outcome === "failed") {
-    return failed({ kind: "file-malformed", path: request.path, detail: edition.error });
+    return failed({
+      kind: "file-malformed",
+      path: request.path,
+      detail: { kind: "unconverted", text: edition.error },
+    });
   }
   const clauseSettings = settledClauseSettings({
     address,
@@ -524,7 +528,11 @@ const settledClause = (request: {
         : currentClauseSettingNames({ given: rest, declarations: request.clause.declarations }),
   });
   if (clauseSettings.outcome === "failed") {
-    return failed({ kind: "file-malformed", path: request.path, detail: clauseSettings.error });
+    return failed({
+      kind: "file-malformed",
+      path: request.path,
+      detail: { kind: "unconverted", text: clauseSettings.error },
+    });
   }
   const { binding } = request.clause;
   return {

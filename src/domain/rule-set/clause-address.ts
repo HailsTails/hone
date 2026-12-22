@@ -19,6 +19,8 @@ type ClauseAddressMatch = {
 
 const CLAUSE_ADDRESS_TEXT = /^(?:(?<ruleSet>[^/#]+)\/)?(?<discipline>[^/#]+)#(?<clause>[^/#]+)$/;
 
+export const CLAUSE_ADDRESS_FORM = "[<ruleSet>/]<discipline>#<clause>";
+
 const mapTextToClauseAddressMatch = (request: {
   readonly text: string;
 }): ClauseAddressMatch | undefined => {

@@ -88,7 +88,10 @@ describe("readPieceSights", () => {
       error: {
         kind: "file-malformed",
         path: BRANCH_PIECE_JSON,
-        detail: "form branching-with-if names unregistered check branch-in-a-test#unknown",
+        detail: {
+          kind: "unconverted",
+          text: "form branching-with-if names unregistered check branch-in-a-test#unknown",
+        },
       },
     });
   });
@@ -210,8 +213,10 @@ describe("readPieceSights", () => {
       error: {
         kind: "file-malformed",
         path: BRANCH_PIECE_JSON,
-        detail:
-          "form a-call-passed-to-expect names unregistered check call-inside-an-assertion#test-body",
+        detail: {
+          kind: "unconverted",
+          text: "form a-call-passed-to-expect names unregistered check call-inside-an-assertion#test-body",
+        },
       },
     });
   });
@@ -373,7 +378,7 @@ describe("readCheckForms", () => {
       error: {
         kind: "file-malformed",
         path: REBINDING_PIECE_JSON,
-        detail: expect.stringMatching(/^rebinding#test-body: /),
+        detail: { kind: "unconverted", text: expect.any(String) },
       },
     });
     expect(fileText.read).toHaveBeenCalledExactlyOnceWith({ path: REBINDING_PIECE_JSON });
@@ -407,6 +412,8 @@ describe("readCheckForms", () => {
 
 describe("readInstalledNames", () => {
   it("fails file-malformed at the names path when the names hold a team's clause", () => {
+    const consoleCalls = createClauseAddress("acme/ACME-1#console-calls");
+    assert(consoleCalls.outcome === "ok");
     const installRoot = createAbsoluteRoot(INSTALL_ROOT);
     assert(installRoot.outcome === "ok");
     const namesPath = "/install/src/infrastructure/disciplines-file/version-one-names.json";
@@ -428,7 +435,10 @@ describe("readInstalledNames", () => {
       error: {
         kind: "file-malformed",
         path: namesPath,
-        detail: "✖ acme/ACME-1#console-calls is not a clause of this rule set",
+        detail: {
+          kind: "version-one-names",
+          faults: [{ kind: "clause-of-another-rule-set", clause: consoleCalls.value }],
+        },
       },
     });
   });

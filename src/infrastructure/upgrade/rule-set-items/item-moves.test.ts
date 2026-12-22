@@ -360,7 +360,10 @@ describe("readItemMoves", () => {
       error: {
         kind: "file-malformed",
         path: "/ws/rules/cases/does-one-job.md",
-        detail: "holds more than its title line above its json block of facts",
+        detail: {
+          kind: "unconverted",
+          text: "holds more than its title line above its json block of facts",
+        },
       },
     });
   });
@@ -396,7 +399,10 @@ describe("readItemMoves", () => {
       error: {
         kind: "file-malformed",
         path: "/ws/rules/cases/does-one-job.json",
-        detail: "has no does-one-job.md beside it to hold its title and prose",
+        detail: {
+          kind: "unconverted",
+          text: "has no does-one-job.md beside it to hold its title and prose",
+        },
       },
     });
   });
@@ -667,7 +673,10 @@ describe("readItemMoves", () => {
       error: {
         kind: "file-malformed",
         path: "/ws/rules/typescript/recipes/guard-clauses.json",
-        detail: expect.stringMatching(/an-else.*typescript\/recipes\/guard-clauses\/an-else\.md/),
+        detail: {
+          kind: "unconverted",
+          text: expect.stringMatching(/an-else.*typescript\/recipes\/guard-clauses\/an-else\.md/),
+        },
       },
     });
   });

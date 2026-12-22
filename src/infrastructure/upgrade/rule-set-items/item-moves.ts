@@ -78,7 +78,7 @@ const createMalformed = (
   error: {
     kind: "file-malformed",
     path: request.path.join({ segments: [request.itemRoot, request.refused.path] }),
-    detail: request.refused.refusal,
+    detail: { kind: "unconverted", text: request.refused.refusal },
   },
 });
 

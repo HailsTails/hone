@@ -693,8 +693,10 @@ describe("readNamedSettings and the settings document", () => {
       error: {
         kind: "file-malformed",
         path: SETTINGS_PATH,
-        detail:
-          '✖ removed: "fileExceptionWhyChains"; every record shows its why-chain in version 2\n  → at fileExceptionWhyChains',
+        detail: {
+          kind: "unconverted",
+          text: '✖ removed: "fileExceptionWhyChains"; every record shows its why-chain in version 2\n  → at fileExceptionWhyChains',
+        },
       },
     });
   });
@@ -790,7 +792,10 @@ describe("readNamedSettings and the settings document", () => {
       error: {
         kind: "file-malformed",
         path: SETTINGS_PATH,
-        detail: 'checkSettings for loop-keyword#loops: edition must be one of "1", "2"',
+        detail: {
+          kind: "unconverted",
+          text: 'checkSettings for loop-keyword#loops: edition must be one of "1", "2"',
+        },
       },
     });
   });

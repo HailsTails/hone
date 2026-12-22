@@ -5,7 +5,7 @@ import {
   mapCheckToAddressText,
   createCheckNames,
 } from "../../../domain/language-layer/check-address-text.ts";
-import type { VersionTwoLoadFailure } from "../../../domain/report/load-failure.ts";
+import type { CatalogueReadFailure } from "../../../domain/report/load-failure.ts";
 import type { Result } from "../../../domain/result.ts";
 import type { ClauseAddress } from "../../../domain/rule-set/clause-address-types.ts";
 import { everyOk } from "../../../domain/settings/every-ok.ts";
@@ -53,14 +53,12 @@ const allAssembled = <Value>(assembled: readonly Assembled<Value>[]): Assembled<
       };
 };
 
-export type ReadCheckForms = (
-  check: CheckNames,
-) => Result<readonly string[], VersionTwoLoadFailure>;
+export type ReadCheckForms = (check: CheckNames) => Result<readonly string[], CatalogueReadFailure>;
 
 export const readFormsOfCheckItems = (request: {
   readonly items: readonly PlacedItem[];
   readonly readCheckForms: ReadCheckForms;
-}): Result<ReadonlyMap<CheckAddressText, readonly string[]>, VersionTwoLoadFailure> => {
+}): Result<ReadonlyMap<CheckAddressText, readonly string[]>, CatalogueReadFailure> => {
   const held = everyOk({
     entries: request.items.flatMap((placed) => {
       const check =
@@ -71,7 +69,7 @@ export const readFormsOfCheckItems = (request: {
     }),
     resolve: (
       check,
-    ): Result<readonly [CheckAddressText, readonly string[]], VersionTwoLoadFailure> => {
+    ): Result<readonly [CheckAddressText, readonly string[]], CatalogueReadFailure> => {
       const forms = request.readCheckForms(check);
       return forms.outcome === "failed"
         ? forms

@@ -8,7 +8,7 @@ import type {
   ContentHolding,
   RecordKind,
 } from "../../../domain/language-layer/symptom-catalogue.ts";
-import type { VersionTwoLoadFailure } from "../../../domain/report/load-failure.ts";
+import type { CatalogueReadFailure } from "../../../domain/report/load-failure.ts";
 import type { AbsolutePath } from "../../../domain/repository/absolute-path-types.ts";
 import type { Result } from "../../../domain/result.ts";
 import type { RuleSetIdentity } from "../../../domain/rule-set/clause-address-types.ts";
@@ -35,7 +35,7 @@ export const versionOneRuleFilesOf = (request: {
   readonly directory: DirectoryPort;
   readonly path: Pick<PathPort, "join">;
   readonly itemRoot: AbsolutePath;
-}): Result<readonly string[], VersionTwoLoadFailure> => {
+}): Result<readonly string[], CatalogueReadFailure> => {
   const entries = request.directory.list({ path: request.itemRoot });
   if (entries.outcome === "failed") {
     return {
@@ -61,7 +61,7 @@ const refusedWhenVersionOne = (
     readonly itemRoot: AbsolutePath;
     readonly holding: ContentHolding;
   },
-): Result<ContentHolding, VersionTwoLoadFailure> => {
+): Result<ContentHolding, CatalogueReadFailure> => {
   if (request.holding.held === "catalogue") {
     return { outcome: "ok", value: request.holding };
   }
@@ -76,7 +76,7 @@ const refusedWhenVersionOne = (
 
 const readSymptomCatalogue = (
   request: CatalogueSource,
-): Result<ContentHolding, VersionTwoLoadFailure> => {
+): Result<ContentHolding, CatalogueReadFailure> => {
   const itemRoot = request.path.join({
     segments: [request.ruleSetRoot, ...SYMPTOM_CATALOGUE_SEGMENTS],
   });

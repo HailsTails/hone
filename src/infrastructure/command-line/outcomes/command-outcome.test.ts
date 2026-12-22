@@ -16,7 +16,7 @@ describe("loadFailureOutcome", () => {
       failure: {
         kind: "file-malformed",
         path: "/repo/disciplines.json",
-        detail: "Unexpected end",
+        detail: { kind: "unconverted", text: "Unexpected end" },
       },
     });
 

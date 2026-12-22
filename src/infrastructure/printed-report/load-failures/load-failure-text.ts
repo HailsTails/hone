@@ -4,6 +4,7 @@ import { TOOL_IDENTITY } from "../../../domain/rule-set/tool-identity.ts";
 import type { RunnerFailure } from "../../../domain/runner/runner-failure.ts";
 import { mapSymptomUnheldToText } from "../symptoms/symptom-lines.ts";
 import { mapConfigRootUntrackedToFields } from "./config-root-untracked-fields.ts";
+import { mapMalformedDetailToText } from "./malformed-detail-text.ts";
 import { mapRunnerFailureToFields } from "./runner-failure-fields.ts";
 
 type RunnerFailedLoad = Extract<LoadFailure, { readonly kind: "runner-failed" }>;
@@ -65,7 +66,7 @@ const LOAD_FAILURE_FIELDS: LoadFailureFields = {
   "selection-absent": ({ failure }) => [failure.repo, SELECTION_ABSENT_REPAIR],
   "install-root-unresolvable": ({ failure }) => [failure.url, failure.detail],
   "file-unreadable": mapPathAndDetailToFields,
-  "file-malformed": mapPathAndDetailToFields,
+  "file-malformed": ({ failure }) => [failure.path, mapMalformedDetailToText(failure)],
   "file-unwritable": mapPathAndDetailToFields,
   "records-unsplittable": mapPathAndDetailToFields,
   "rule-set-invalid": mapPathAndDetailToFields,

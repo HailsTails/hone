@@ -1,0 +1,133 @@
+import { assert, describe, expect, it } from "vitest";
+
+import { CHECK_ADDRESS_FORM } from "../../../domain/language-layer/check-address-text.ts";
+import { CLAUSE_ADDRESS_FORM } from "../../../domain/rule-set/clause-address.ts";
+import { createClauseAddress } from "../../../domain/rule-set/create-clause-address.ts";
+import { mapMalformedDetailToText } from "./malformed-detail-text.ts";
+
+describe("mapMalformedDetailToText", () => {
+  it("gives words that no typed case carries yet as they are", () => {
+    const text = mapMalformedDetailToText({
+      detail: { kind: "unconverted", text: "form a names unregistered check b#c" },
+    });
+
+    expect(text).toBe("form a names unregistered check b#c");
+  });
+
+  it("gives each fault of the version 1 names a line of its own, in order, with the data it carries", () => {
+    const first = createClauseAddress("CD-1#first");
+    assert(first.outcome === "ok");
+    const second = createClauseAddress("CD-2#second");
+    assert(second.outcome === "ok");
+    const third = createClauseAddress("CD-3#third");
+    assert(third.outcome === "ok");
+    const fourth = createClauseAddress("CD-4#fourth");
+    assert(fourth.outcome === "ok");
+    const fifth = createClauseAddress("acme/CD-5#fifth");
+    assert(fifth.outcome === "ok");
+
+    const text = mapMalformedDetailToText({
+      detail: {
+        kind: "version-one-names",
+        faults: [
+          { kind: "field-refused", path: ["clauses", 0, "review"], refusal: { kind: "missing" } },
+          { kind: "clause-address-malformed", clause: "CD-9 ninth" },
+          { kind: "check-address-malformed", clause: first.value, check: "loops" },
+          { kind: "check-named-twice", check: "loop-keyword#loops" },
+          { kind: "clause-listed-twice", clause: second.value },
+          { kind: "check-without-anchor", clause: third.value },
+          { kind: "anchor-without-check", clause: fourth.value },
+          { kind: "clause-of-another-rule-set", clause: fifth.value },
+        ],
+      },
+    });
+
+    expect(text).toMatch(
+      /^✖ clauses\.0\.review\b[^\n]*\n✖ "CD-9 ninth"[^\n]*\n✖ CD-1#first\b[^\n]* "loops"[^\n]*\n✖ loop-keyword#loops\b[^\n]*\n✖ CD-2#second\b[^\n]*\n✖ CD-3#third\b[^\n]*\n✖ CD-4#fourth\b[^\n]*\n✖ acme\/CD-5#fifth\b[^\n]*$/u,
+    );
+  });
+
+  it("says something for a refusal of the whole file, which has no field to name", () => {
+    const text = mapMalformedDetailToText({
+      detail: {
+        kind: "version-one-names",
+        faults: [{ kind: "field-refused", path: [], refusal: { kind: "missing" } }],
+      },
+    });
+
+    expect(text).toMatch(/^✖ \w[^\n]*$/u);
+  });
+
+  it("names the type a field must be of", () => {
+    const text = mapMalformedDetailToText({
+      detail: {
+        kind: "version-one-names",
+        faults: [
+          {
+            kind: "field-refused",
+            path: ["clauses"],
+            refusal: { kind: "wrong-type", type: "array" },
+          },
+        ],
+      },
+    });
+
+    expect(text).toMatch(/^✖ clauses\b.* array$/u);
+  });
+
+  it.each(["text-too-short", "list-too-short"] as const)(
+    "gives the least a field may hold when it is refused as %s",
+    (kind) => {
+      const text = mapMalformedDetailToText({
+        detail: {
+          kind: "version-one-names",
+          faults: [{ kind: "field-refused", path: ["clauses"], refusal: { kind, minimum: 7 } }],
+        },
+      });
+
+      expect(text).toMatch(/^✖ clauses\b.*\b7\b/u);
+    },
+  );
+
+  it("lists each value a field may hold, telling a number from text", () => {
+    const text = mapMalformedDetailToText({
+      detail: {
+        kind: "version-one-names",
+        faults: [
+          {
+            kind: "field-refused",
+            path: ["version"],
+            refusal: { kind: "value-not-allowed", allowed: [1, "2"] },
+          },
+        ],
+      },
+    });
+
+    expect(text).toMatch(/^✖ version\b.* 1 .*"2"$/u);
+  });
+
+  it("shows the form of a clause address beside text that is not one", () => {
+    const text = mapMalformedDetailToText({
+      detail: {
+        kind: "version-one-names",
+        faults: [{ kind: "clause-address-malformed", clause: "CD-9 ninth" }],
+      },
+    });
+
+    expect(text).toContain(CLAUSE_ADDRESS_FORM);
+  });
+
+  it("shows the form of a check address beside text that is not one", () => {
+    const first = createClauseAddress("CD-1#first");
+    assert(first.outcome === "ok");
+
+    const text = mapMalformedDetailToText({
+      detail: {
+        kind: "version-one-names",
+        faults: [{ kind: "check-address-malformed", clause: first.value, check: "loops" }],
+      },
+    });
+
+    expect(text).toContain(CHECK_ADDRESS_FORM);
+  });
+});
