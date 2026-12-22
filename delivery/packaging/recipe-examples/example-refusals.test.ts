@@ -12,7 +12,7 @@ import type { ListedPiece } from "./listed-piece.ts";
 const REBINDING_TEST_BODY = {
   name: "test-body",
   symptom: { ruleSet: TOOL_RULE_SET, name: "rebinding" },
-  forms: ["a-let"],
+  forms: [{ name: "a-let", fix: "Keep the expected values fixed." }],
 };
 
 const createLetPiece = (edition: Edition): ListedPiece => ({

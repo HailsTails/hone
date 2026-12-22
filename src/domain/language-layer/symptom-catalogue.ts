@@ -122,9 +122,11 @@ export type Symptom = {
 
 export type Engine = { readonly name: EngineId };
 
+export type CheckForm = { readonly name: string; readonly fix: string };
+
 export type CheckContent = CheckAddress & {
   readonly page: string;
-  readonly forms: readonly string[];
+  readonly forms: readonly CheckForm[];
   readonly findingSpecifics: readonly Specific[];
 };
 

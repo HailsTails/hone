@@ -9,5 +9,13 @@
     "escapingDirectives": ["@ts-expect-error", "@ts-ignore", "@ts-nocheck"]
   },
   "editions": ["1", "2"],
-  "findingSpecificsFrom": { "target-type": "2" }
+  "findingSpecificsFrom": {
+    "target-type": "2"
+  },
+  "forms": {
+    "a-cast-through-unknown": {
+      "symptom": "claimed-type",
+      "check": "unlisted-cast-site"
+    }
+  }
 }

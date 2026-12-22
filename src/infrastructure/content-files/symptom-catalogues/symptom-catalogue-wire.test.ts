@@ -119,6 +119,7 @@ const DOCUMENT = {
       name: "test-body",
       clause: "CD-27#test-body-logic",
       forms: ["a-let"],
+      fixes: { "a-let": "Keep the values fixed." },
     },
   ],
   namedBans: [{ outsideDependency: "lodash" }],
@@ -300,7 +301,7 @@ const LOOP_TEST_BODY_CHECK = {
   name: "test-body",
   symptom: { ruleSet: TOOL_RULE_SET, name: "loop-keyword" },
   page: "loop-keyword/test-body.md",
-  forms: ["a-let"],
+  forms: [{ name: "a-let", fix: "Keep the values fixed." }],
   findingSpecifics: [],
 };
 
@@ -628,6 +629,7 @@ describe("catalogueContentOf", () => {
             name: "test-body",
             clause: "CD-27#test-body-logic",
             forms: ["a-let"],
+            fixes: { "a-let": "Keep the values fixed." },
           },
         ],
       },
@@ -671,8 +673,18 @@ describe("catalogueContentOf", () => {
             name: "test-body",
             clause: clauseText,
             forms: ["branching-with-if", "a-ternary"],
+            fixes: {
+              "branching-with-if": "Give each outcome its own test.",
+              "a-ternary": "State each case's value.",
+            },
           },
-          { symptom: "rebinding", name: "test-body", clause: clauseText, forms: ["a-let"] },
+          {
+            symptom: "rebinding",
+            name: "test-body",
+            clause: clauseText,
+            forms: ["a-let"],
+            fixes: { "a-let": "Keep the values fixed." },
+          },
         ],
       },
     });
@@ -688,14 +700,17 @@ describe("catalogueContentOf", () => {
             name: "test-body",
             symptom: workInside,
             page: "work-inside-a-condition/test-body.md",
-            forms: ["branching-with-if", "a-ternary"],
+            forms: [
+              { name: "branching-with-if", fix: "Give each outcome its own test." },
+              { name: "a-ternary", fix: "State each case's value." },
+            ],
             findingSpecifics: [],
           },
           {
             name: "test-body",
             symptom: rebindingRef,
             page: "rebinding/test-body.md",
-            forms: ["a-let"],
+            forms: [{ name: "a-let", fix: "Keep the values fixed." }],
             findingSpecifics: [],
           },
         ],
@@ -710,7 +725,12 @@ describe("catalogueContentOf", () => {
         ...SYMPTOM_HOLDING_DOCUMENT,
         clauses: [],
         checks: [
-          { symptom: "work-inside-a-condition", name: "passed-on", forms: ["a-let-passed-on"] },
+          {
+            symptom: "work-inside-a-condition",
+            name: "passed-on",
+            forms: ["a-let-passed-on"],
+            fixes: { "a-let-passed-on": "Give the double a fixed answer." },
+          },
           { symptom: "work-inside-a-condition", name: "try-block" },
         ],
       },
@@ -726,7 +746,7 @@ describe("catalogueContentOf", () => {
             name: "passed-on",
             symptom: { ruleSet: TOOL_RULE_SET, name: "work-inside-a-condition" },
             page: "work-inside-a-condition/passed-on.md",
-            forms: ["a-let-passed-on"],
+            forms: [{ name: "a-let-passed-on", fix: "Give the double a fixed answer." }],
             findingSpecifics: [],
           },
           {
@@ -1563,6 +1583,38 @@ describe("catalogueContentOf", () => {
       outcome: "failed",
       error: refusal,
     });
+  });
+
+  it.each([
+    {
+      name: "a form its check gives no fix",
+      check: {
+        symptom: "work-inside-a-condition",
+        name: "test-body",
+        forms: ["branching-with-if", "a-ternary"],
+        fixes: { "branching-with-if": "Give each outcome its own test." },
+      },
+      named: /^✖ work-inside-a-condition#test-body .*a-ternary$/,
+    },
+    {
+      name: "a fix for a form no piece of its check reports",
+      check: {
+        symptom: "work-inside-a-condition",
+        name: "test-body",
+        forms: ["branching-with-if"],
+        fixes: {
+          "branching-with-if": "Give each outcome its own test.",
+          "a-switch": "State each case's outcome.",
+        },
+      },
+      named: /^✖ work-inside-a-condition#test-body .*a-switch.*$/,
+    },
+  ])("refuses $name, naming the check and the form", ({ check, named }) => {
+    const document = { ...SYMPTOM_HOLDING_DOCUMENT, clauses: [], checks: [check] };
+
+    const content = catalogueContentOf({ ruleSet: TOOL_RULE_SET, document });
+
+    expect(content).toEqual({ outcome: "failed", error: expect.stringMatching(named) });
   });
 });
 

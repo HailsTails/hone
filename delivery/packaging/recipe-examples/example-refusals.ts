@@ -70,7 +70,7 @@ const listDeclaredForms = (request: {
   readonly checks: readonly FormedCheck[];
 }): readonly Addressed[] =>
   request.checks.flatMap((check) =>
-    check.forms.map((form) => ({ check: mapCheckToAddressText({ check }), form })),
+    check.forms.map(({ name }) => ({ check: mapCheckToAddressText({ check }), form: name })),
   );
 
 const findAddressed = (request: {

@@ -278,7 +278,7 @@ const VERSION_TWO_SELECTED = [
       ruleSet: TOOL_RULE_SET,
       engine: "walker",
       ...CAST_EXPRESSIONS_PIECE,
-      forms: {},
+      forms: { "a-cast-through-unknown": "claimed-type#unlisted-cast-site" },
       conventions: ["generated"],
       settingValues: {},
       findingSpecificsFrom: { "target-type": "2" },
