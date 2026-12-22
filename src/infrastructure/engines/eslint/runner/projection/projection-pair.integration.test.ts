@@ -104,7 +104,6 @@ const writeConfigurations = (request: {
   readonly answered: readonly AnsweredFile[];
   readonly testFiles: TestFiles;
 }) => [
-  directory.create({ path: request.scratch }),
   fileText.write({
     path: path.join({ segments: [request.scratch, "hone.eslint.checks.mjs"] }),
     text: createChecksModuleText({
@@ -294,7 +293,6 @@ describe.each(ESLINT_LINES)("the version 2 projection on %s", (line) => {
       { outcome: "ok", value: undefined },
       { outcome: "ok", value: undefined },
       { outcome: "ok", value: undefined },
-      { outcome: "ok", value: undefined },
     ]);
     expect(reported).toEqual(expected);
   });
@@ -363,7 +361,6 @@ describe.each(ESLINT_LINES)("a scoped check's block on %s", (line) => {
       const resolved = await resolveRules({ line, scratch, file });
 
       expect(written).toEqual([
-        { outcome: "ok", value: undefined },
         { outcome: "ok", value: undefined },
         { outcome: "ok", value: undefined },
         { outcome: "ok", value: undefined },

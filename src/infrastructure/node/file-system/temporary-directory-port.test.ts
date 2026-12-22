@@ -25,11 +25,15 @@ it("creates a fresh directory under its parent, named by its prefix", () => {
   const first = createFreshDirectory({ parent: parent.value, prefix: ".scratch-" });
   const second = createFreshDirectory({ parent: parent.value, prefix: ".scratch-" });
 
-  const listed = directories.list({ path: parent.value });
-
   assert(first.outcome === "ok");
   assert(second.outcome === "ok");
+  const firstListed = directories.list({ path: first.value });
+  const secondListed = directories.list({ path: second.value });
+  const listed = directories.list({ path: parent.value });
+
   expect(first.value).not.toBe(second.value);
+  expect(firstListed).toEqual({ outcome: "ok", value: [] });
+  expect(secondListed).toEqual({ outcome: "ok", value: [] });
   expect(listed).toEqual({
     outcome: "ok",
     value: [
