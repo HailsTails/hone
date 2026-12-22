@@ -67,7 +67,7 @@ const mapFileToExceptions = (
   request: FileRequest,
 ): Result<readonly CheckNativeException[], "unread"> => {
   const { readers, landing, bindings } = request;
-  const typed = readers.walker({ file: landing.file, text: landing.text, bindings });
+  const typed = readers.walker({ file: landing.file, text: landing.text });
   if (typed.outcome === "failed") return typed;
   const { comments, exceptions } = typed.value;
   const linted: Result<readonly CheckNativeException[], "unread"> =
@@ -94,7 +94,7 @@ const loadReaders = async (request: {
   readonly readers: LandingReaders;
   readonly bindings: LandingDirectivesRequest["bindings"];
 }): Promise<Result<LoadedReaders, RunnerInvalid | RunnerFailed>> => {
-  const walker = await request.readers.loadWalker();
+  const walker = await request.readers.loadWalker({ bindings: request.bindings });
   if (walker.outcome === "failed") return walker;
   if (!request.bindings.some(({ engine }) => engine === "eslint")) {
     return { outcome: "ok", value: { walker: walker.value, eslint: undefined } };

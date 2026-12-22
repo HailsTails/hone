@@ -20,6 +20,7 @@ import { createDefaultDirectoryPort } from "../../../../node/file-system/file-sy
 import { createDefaultFileTextPort } from "../../../../node/file-system/file-text-port.ts";
 import { createFreshDirectory } from "../../../../node/file-system/temporary-directory-port.ts";
 import { createDefaultPathPort } from "../../../../node/path-port.ts";
+import { createEslintBindings } from "../pieces/eslint-binding.ts";
 import { eslint9ToolchainModules } from "../toolchain/eslint-9/eslint-9-engine.ts";
 import { resolvedConfigSchema } from "../toolchain/eslint-config-schema.ts";
 import { type EslintClass, lintedFileOf } from "../toolchain/eslint-instance.ts";
@@ -264,8 +265,7 @@ describe.each(ESLINT_LINES)("the version 2 projection on %s", (line) => {
     });
     assert(answeredPaths.outcome === "ok");
     const [legacy, wide, skipping] = answeredPaths.value;
-    const projected = createProjectedNamedChecks({
-      checks: reading.value.catalogue.checks,
+    const eslintBindings = createEslintBindings({
       bindings: [
         bind("claimed-type#non-null-assertions"),
         bind("test-switched-off#focused-tests"),
@@ -273,6 +273,11 @@ describe.each(ESLINT_LINES)("the version 2 projection on %s", (line) => {
         bind("positional-parameters#parameter-count"),
         bind("rebinding#parameter-reassignment"),
       ],
+    });
+    assert(eslintBindings.outcome === "ok");
+    const projected = createProjectedNamedChecks({
+      checks: reading.value.catalogue.checks,
+      eslintBindings: eslintBindings.value,
     });
     assert(projected.outcome === "ok");
     const written = writeConfigurations({
@@ -338,13 +343,17 @@ describe.each(ESLINT_LINES)("a scoped check's block on %s", (line) => {
         assert(piece.outcome === "ok");
         return { ...bindPiece({ address, piece: piece.value }), scope };
       };
-      const projected = createProjectedNamedChecks({
-        checks: reading.value.catalogue.checks,
+      const eslintBindings = createEslintBindings({
         bindings: [
           bind("test-switched-off#skipped-tests", "tests"),
           bind("test-switched-off#focused-tests", "unit-tests"),
           bind("authored-class-or-this#class-keyword", "production"),
         ],
+      });
+      assert(eslintBindings.outcome === "ok");
+      const projected = createProjectedNamedChecks({
+        checks: reading.value.catalogue.checks,
+        eslintBindings: eslintBindings.value,
       });
       assert(projected.outcome === "ok");
       const written = writeConfigurations({

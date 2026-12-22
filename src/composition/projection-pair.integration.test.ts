@@ -14,6 +14,7 @@ import { VERSION_ONE_PROJECTION_FILE_NAME } from "../domain/settings/settings-fi
 import { DEFAULT_TEST_FILES } from "../domain/settings/test-files.ts";
 import { absolutePathSchema } from "../infrastructure/content-files/absolute-path.ts";
 import { createProjectionSteps } from "../infrastructure/engines/eslint/runner/config-roots/projection-steps.ts";
+import { createEslintBindings } from "../infrastructure/engines/eslint/runner/pieces/eslint-binding.ts";
 import {
   type ProjectedCheck,
   createChecksModuleText,
@@ -601,8 +602,7 @@ describe.each(ESLINT_LINES)(
         assert(catalogue.outcome === "ok", "this repository's catalogue reads");
         const settings = stages.settings({ catalogue: catalogue.value });
         assert(settings.outcome === "ok", "the version 2 settings file loads");
-        const selected = createProjectedNamedChecks({
-          checks: catalogue.value.checks,
+        const eslintBindings = createEslintBindings({
           bindings: [
             settings.value.selection.selected[0].binding,
             settings.value.selection.selected[1].binding,
@@ -613,6 +613,11 @@ describe.each(ESLINT_LINES)(
             settings.value.selection.selected[6].binding,
             settings.value.selection.selected[7].binding,
           ],
+        });
+        assert(eslintBindings.outcome === "ok");
+        const selected = createProjectedNamedChecks({
+          checks: catalogue.value.checks,
+          eslintBindings: eslintBindings.value,
         });
         assert(selected.outcome === "ok");
         const done = { outcome: "ok", value: undefined };

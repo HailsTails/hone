@@ -13,27 +13,29 @@ it("reads every comment of a landing text and attributes its type directives to 
       installForm: "source",
     }),
   });
-  const typeNocheck = "@ts-" + "nocheck";
-  const typeExpectation = "@ts-expect-" + "error";
   assert(loadedParsePort.outcome === "ok");
   const firstEdition = createEdition("1");
   assert(firstEdition.outcome === "ok");
   const order = createRepoPath("src/order.ts");
   assert(order.outcome === "ok");
-  const readLanding = createLandingDirectivesReader({ parse: loadedParsePort.value });
-  const text = `// ${typeNocheck}\nconst a = 1;\nconst b = { c: 2 /* d */ };\n// ${typeExpectation}\nexport const e = a as never;\n`;
+  const text =
+    "// @ts-nocheck\nconst a = 1;\nconst b = { c: 2 /* d */ };\n// @ts-expect-error\nexport const e = a as never;\n";
   const binding = {
     address: "claimed-type#unlisted-cast-site",
     ruleSet: TOOL_RULE_SET,
     engine: "walker",
     anchor: { kind: "file" },
     pieceRoot: "/install/walker/claimed-type/unlisted-cast-site",
-    settings: { module: "piece.ts", escapingDirectives: [typeNocheck, typeExpectation] },
+    settings: { module: "piece.ts", escapingDirectives: ["@ts-nocheck", "@ts-expect-error"] },
     settingValues: {},
     edition: firstEdition.value,
   } as const;
+  const readLanding = createLandingDirectivesReader({
+    parse: loadedParsePort.value,
+    bindings: [binding],
+  });
 
-  const read = readLanding({ file: order.value, text, bindings: [binding] });
+  const read = readLanding({ file: order.value, text });
 
   expect(read).toEqual({
     comments: [

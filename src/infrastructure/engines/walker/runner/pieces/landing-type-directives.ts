@@ -13,7 +13,7 @@ import type {
   TypeScriptParsePort,
 } from "../toolchain/typescript-parse.ts";
 import { type DirectiveEscape, mapCommentsToInlineDisables } from "./type-directives.ts";
-import { walkerPieceSettingsSchema } from "./walker-check-schema.ts";
+import { createWalkerBinding, mapWalkerBindingToEscape } from "./walker-binding.ts";
 
 type LandingTree = { readonly tree: SyntaxTree; readonly syntaxApi: SyntaxApi };
 
@@ -35,16 +35,17 @@ const mapTreeToCommentRanges = (request: LandingTree): readonly CommentRange[] =
 
 const mapBindingToEscapes = (binding: CheckBinding): readonly DirectiveEscape[] => {
   if (binding.engine !== "walker") return [];
-  const settings = walkerPieceSettingsSchema.safeParse(binding.settings);
-  const directives = settings.success ? (settings.data.escapingDirectives ?? []) : [];
-  return directives.length === 0 ? [] : [{ check: binding.address, directives }];
+  const walkerBinding = createWalkerBinding({ binding });
+  if (walkerBinding.outcome === "failed") return [];
+  const escape = mapWalkerBindingToEscape({ walkerBinding: walkerBinding.value });
+  return escape.directives.length === 0 ? [] : [escape];
 };
 
 const mapLandingToTypeDirectives = (
   request: LandingTree & {
     readonly file: RepoPath;
     readonly comments: readonly CommentRange[];
-    readonly bindings: readonly CheckBinding[];
+    readonly escapes: readonly DirectiveEscape[];
   },
 ): readonly CheckNativeException[] =>
   mapCommentsToInlineDisables({
@@ -52,16 +53,19 @@ const mapLandingToTypeDirectives = (
     syntaxApi: request.syntaxApi,
     file: request.file,
     comments: request.comments,
-    escapes: request.bindings.flatMap(mapBindingToEscapes),
+    escapes: request.escapes,
     anchorAt: ({ position }) => {
       const location = request.tree.getLineAndCharacterOfPosition(position);
       return { line: location.line + 1, column: location.character };
     },
   });
 
-export const createLandingDirectivesReader =
-  (ports: { readonly parse: TypeScriptParsePort }) =>
-  (request: TypeLandingRequest): TypeLanding => {
+export const createLandingDirectivesReader = (ports: {
+  readonly parse: TypeScriptParsePort;
+  readonly bindings: readonly CheckBinding[];
+}): ((request: TypeLandingRequest) => TypeLanding) => {
+  const escapes = ports.bindings.flatMap(mapBindingToEscapes);
+  return (request) => {
     const { syntaxApi } = ports.parse;
     const tree = ports.parse.parse({ fileName: request.file, source: request.text });
     const ranges = mapTreeToCommentRanges({ tree, syntaxApi });
@@ -79,7 +83,8 @@ export const createLandingDirectivesReader =
         syntaxApi,
         file: request.file,
         comments: ranges,
-        bindings: request.bindings,
+        escapes,
       }),
     };
   };
+};
