@@ -1,7 +1,9 @@
 import { assert, describe, expect, it, vi } from "vitest";
 
+import { createCheckNames } from "../../../domain/language-layer/check-address-text.ts";
 import type { ClauseAddress } from "../../../domain/rule-set/clause-address-types.ts";
 import { createClauseAddress } from "../../../domain/rule-set/create-clause-address.ts";
+import type { CatalogueFile } from "../symptom-catalogues/symptom-catalogue-wire.ts";
 import {
   catalogueFileOf,
   type HeldBesideItems,
@@ -22,16 +24,6 @@ const RULE: PlacedItem = {
   within: undefined,
   title: "Written-out answers",
   item: { kind: "rule", facts: { principle: "tests-are-ours", standing: "accepted" } },
-};
-
-const BANNING_RULE: PlacedItem = {
-  name: "outside-dependencies-justified",
-  within: undefined,
-  title: "Outside dependencies justified",
-  item: {
-    kind: "rule",
-    facts: { principle: "tests-are-ours", standing: "accepted", namedBans: ["lodash", "fp-ts"] },
-  },
 };
 
 const DEBT: PlacedItem = {
@@ -56,6 +48,19 @@ const createBeside = (request: { readonly clockSources: ClauseAddress }): HeldBe
   checkForms: new Map(),
   formatsOfToday: { debt: "file-carve-out" },
 });
+
+const EMPTY_FILE: CatalogueFile = {
+  version: 1,
+  principles: [],
+  rules: [],
+  cases: [],
+  recipes: [],
+  recordKinds: [],
+  symptoms: [],
+  clauses: [],
+  checks: [],
+  namedBans: [],
+};
 
 const NOTHING_BESIDE: HeldBesideItems = {
   clauses: [],
@@ -106,11 +111,26 @@ describe("catalogueFileOf", () => {
   });
 
   it("gives the named bans the rules hold, and keeps them off the rules", () => {
-    const assembled = catalogueFileOf({ items: [BANNING_RULE], beside: NOTHING_BESIDE });
+    const banningRule: PlacedItem = {
+      name: "outside-dependencies-justified",
+      within: undefined,
+      title: "Outside dependencies justified",
+      item: {
+        kind: "rule",
+        facts: {
+          principle: "tests-are-ours",
+          standing: "accepted",
+          namedBans: ["lodash", "fp-ts"],
+        },
+      },
+    };
 
-    expect(assembled).toMatchObject({
+    const assembled = catalogueFileOf({ items: [banningRule], beside: NOTHING_BESIDE });
+
+    expect(assembled).toEqual({
       outcome: "ok",
       value: {
+        ...EMPTY_FILE,
         rules: [
           {
             name: "outside-dependencies-justified",
@@ -136,11 +156,13 @@ describe("catalogueFileOf", () => {
         facts: { principle: "tests-are-ours", standing: "accepted", lenses: ["test-structure"] },
       },
     };
+
     const assembled = catalogueFileOf({ items: [principle, rule], beside: NOTHING_BESIDE });
 
     expect(assembled).toEqual({
       outcome: "ok",
-      value: expect.objectContaining({
+      value: {
+        ...EMPTY_FILE,
         principles: [{ name: "tests-are-ours", title: "Tests are ours" }],
         rules: [
           {
@@ -150,7 +172,7 @@ describe("catalogueFileOf", () => {
             standing: "accepted",
           },
         ],
-      }),
+      },
     });
   });
 
@@ -160,20 +182,90 @@ describe("catalogueFileOf", () => {
       name: "one-place-decides",
       title: "One place decides",
     };
+
     const assembled = catalogueFileOf({ items: [second, PRINCIPLE], beside: NOTHING_BESIDE });
 
-    expect(assembled).toMatchObject({
+    expect(assembled).toEqual({
       outcome: "ok",
-      value: { principles: [{ name: "one-place-decides" }, { name: "tests-are-ours" }] },
+      value: {
+        ...EMPTY_FILE,
+        principles: [
+          { name: "one-place-decides", title: "One place decides" },
+          { name: "tests-are-ours", title: "Tests are ours" },
+        ],
+      },
+    });
+  });
+
+  it("gathers each example into the recipe whose folder holds it, titled from its heading, and gives a recipe with none no list", () => {
+    const check = createCheckNames({ symptom: "rebinding", check: "test-body" });
+    assert(check !== undefined);
+    const facts: Extract<PlacedItem["item"], { readonly kind: "recipe" }>["facts"] = {
+      serves: [{ principle: "tests-are-ours" }],
+      standing: "accepted",
+      reason: { text: "it reads flat", standing: "accepted" },
+    };
+    const stub: PlacedItem = {
+      name: "stub-with-vi-fn",
+      within: undefined,
+      title: "Stub with vi.fn",
+      item: { kind: "recipe", facts },
+    };
+    const guard: PlacedItem = {
+      name: "guard-clauses",
+      within: undefined,
+      title: "Guard clauses",
+      item: { kind: "recipe", facts },
+    };
+    const aLet: PlacedItem = {
+      name: "a-let",
+      within: "stub-with-vi-fn",
+      title: "A let",
+      item: { kind: "example", facts: { answers: [{ check, form: "a-let" }] } },
+    };
+
+    const assembled = catalogueFileOf({ items: [aLet, guard, stub], beside: NOTHING_BESIDE });
+
+    expect(assembled).toStrictEqual({
+      outcome: "ok",
+      value: {
+        ...EMPTY_FILE,
+        recipes: [
+          { name: "guard-clauses", title: "Guard clauses", ...facts },
+          {
+            name: "stub-with-vi-fn",
+            title: "Stub with vi.fn",
+            ...facts,
+            examples: [{ name: "a-let", title: "A let", answers: [{ check, form: "a-let" }] }],
+          },
+        ],
+      },
+    });
+  });
+
+  it("refuses an example in the folder of a recipe no item holds", () => {
+    const stray: PlacedItem = {
+      name: "a-let",
+      within: "stub-with-vi-fn",
+      title: "A let",
+      item: { kind: "example", facts: { answers: [] } },
+    };
+
+    const assembled = catalogueFileOf({ items: [stray], beside: NOTHING_BESIDE });
+
+    expect(assembled).toEqual({
+      outcome: "failed",
+      error: "the example a-let sits in the folder of stub-with-vi-fn, which no item holds",
     });
   });
 
   it("gives a record kind the version 1 names leave out no format of today", () => {
     const assembled = catalogueFileOf({ items: [DEBT], beside: NOTHING_BESIDE });
 
-    expect(assembled).toMatchObject({
+    expect(assembled).toEqual({
       outcome: "ok",
       value: {
+        ...EMPTY_FILE,
         recordKinds: [{ name: "debt", title: "Debt", phrase: "debt", todaysFormat: "none-yet" }],
       },
     });
@@ -194,12 +286,13 @@ describe("catalogueFileOf", () => {
   it("registers a named check without a version one clause", () => {
     const assembled = catalogueFileOf({ items: [CHECK], beside: NOTHING_BESIDE });
 
-    expect(assembled).toMatchObject({
+    expect(assembled).toEqual({
       outcome: "ok",
-      value: { checks: [{ symptom: "date-used-directly", name: "clock-sources" }] },
+      value: {
+        ...EMPTY_FILE,
+        checks: [{ symptom: "date-used-directly", name: "clock-sources" }],
+      },
     });
-    assert(assembled.outcome === "ok");
-    expect(assembled.value.checks[0]).not.toHaveProperty("clause");
   });
 
   it("gives a check the forms its piece names it for, with or without a version one clause", () => {

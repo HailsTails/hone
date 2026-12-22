@@ -44,6 +44,8 @@ export type AuthoredRecipeExample = {
   readonly answers: readonly AuthoredAnswer[];
 };
 
+export type ExampleItem = { readonly answers: readonly AuthoredAnswer[] };
+
 export type RecipeItem = {
   readonly serves: readonly AuthoredPointed[];
   readonly standing: Standing;

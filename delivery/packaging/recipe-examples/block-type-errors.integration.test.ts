@@ -18,21 +18,21 @@ describe("createDefaultTypeErrorsPort, over the real TypeScript", () => {
     assert(parse.outcome === "ok", "the typescript line loads from the development install");
     const indexed = {
       recipe: "assert-to-narrow",
-      anchor: "an-index",
+      example: "an-index",
       position: 1,
       source:
         'declare const rows: readonly { readonly id: string }[];\nexpect(rows[0].id).toBe("a");\n',
     };
     const optional = {
       recipe: "assert-to-narrow",
-      anchor: "an-option",
+      example: "an-option",
       position: 1,
       source:
         "const options: { readonly limit?: number } = { limit: undefined };\nexpect(options).toEqual({});\n",
     };
     const whole = {
       recipe: "assert-to-narrow",
-      anchor: "whole",
+      example: "whole",
       position: 1,
       source: "declare const count: number;\nexpect(count).toBe(1);\n",
     };

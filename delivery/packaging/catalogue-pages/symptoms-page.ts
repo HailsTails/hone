@@ -1,6 +1,6 @@
+import { mapTitleToAnchor } from "../../../src/infrastructure/content-files/item-folders/item-text.ts";
 import type { CatalogueFile } from "../../../src/infrastructure/content-files/symptom-catalogues/symptom-catalogue-wire.ts";
 import {
-  anchorOf,
   blocksOf,
   type CataloguePage,
   everyRendered,
@@ -127,7 +127,7 @@ const factLinesOf = (request: PageSource & { readonly symptom: Symptom }): Rende
     listLine({
       label: "Recipes",
       entries: recipes.map(
-        (recipe) => `[${recipe.title}](recipes.md#${anchorOf({ title: recipe.title })})`,
+        (recipe) => `[${recipe.title}](recipes.md#${mapTitleToAnchor({ title: recipe.title })})`,
       ),
       separator: "; ",
     }),

@@ -127,6 +127,36 @@ const createCatalogueCheck = (request: {
   };
 };
 
+type ExampleWire = NonNullable<CatalogueFile["recipes"][number]["examples"]>[number];
+
+const listExamplesOfRecipe = (request: {
+  readonly examples: readonly OfKind<"example">[];
+  readonly recipe: string;
+}): ExampleWire[] =>
+  request.examples
+    .filter(({ within }) => within === request.recipe)
+    .map((placed) => ({ name: placed.name, title: placed.title, ...placed.item.facts }));
+
+const createCatalogueRecipe = (request: {
+  readonly placed: OfKind<"recipe">;
+  readonly examples: readonly OfKind<"example">[];
+}): CatalogueFile["recipes"][number] => {
+  const { placed } = request;
+  const examples = listExamplesOfRecipe({ examples: request.examples, recipe: placed.name });
+  return {
+    name: placed.name,
+    title: placed.title,
+    ...placed.item.facts,
+    ...(examples.length === 0 ? {} : { examples }),
+  };
+};
+
+const findExampleWithoutRecipe = (request: {
+  readonly examples: readonly OfKind<"example">[];
+  readonly recipes: readonly OfKind<"recipe">[];
+}): OfKind<"example"> | undefined =>
+  request.examples.find(({ within }) => !request.recipes.some(({ name }) => name === within));
+
 const mapChecksToUnheld = (request: {
   readonly checks: readonly CatalogueFile["checks"][number][];
   readonly clauseOfCheck: ReadonlyMap<string, ClauseAddress>;
@@ -159,6 +189,15 @@ export const catalogueFileOf = (request: {
   if (unheld !== undefined) {
     return { outcome: "failed", error: `the version 1 names give ${unheld}, which no item holds` };
   }
+  const recipes = items.filter(ofKind("recipe"));
+  const examples = items.filter(ofKind("example"));
+  const stray = findExampleWithoutRecipe({ examples, recipes });
+  if (stray !== undefined) {
+    return {
+      outcome: "failed",
+      error: `the example ${stray.name} sits in the folder of ${stray.within ?? "no recipe"}, which no item holds`,
+    };
+  }
   const rules = items.filter(ofKind("rule"));
   return {
     outcome: "ok",
@@ -171,9 +210,7 @@ export const catalogueFileOf = (request: {
       cases: items
         .filter(ofKind("case"))
         .map((placed) => ({ name: placed.name, title: placed.title, ...placed.item.facts })),
-      recipes: items
-        .filter(ofKind("recipe"))
-        .map((placed) => ({ name: placed.name, title: placed.title, ...placed.item.facts })),
+      recipes: recipes.map((placed) => createCatalogueRecipe({ placed, examples })),
       recordKinds: recordKinds.value,
       symptoms: items
         .filter(ofKind("symptom"))

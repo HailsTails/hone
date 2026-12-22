@@ -39,7 +39,8 @@ export type CheckAddress = { readonly name: string; readonly symptom: SymptomAdd
 export type AnsweredForm = { readonly check: CheckAddress; readonly form: string };
 
 export type RecipeExample = {
-  readonly anchor: string;
+  readonly name: string;
+  readonly page: string;
   readonly answers: readonly AnsweredForm[];
 };
 

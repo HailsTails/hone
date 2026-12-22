@@ -181,8 +181,9 @@ const checkNamesSchema = z.string().transform((text, context): CheckNames => {
   return z.NEVER;
 });
 
-const recipeExampleWireSchema = z.strictObject({
-  anchor: catalogueNameSchema,
+export const recipeExampleWireSchema = z.strictObject({
+  name: catalogueNameSchema,
+  title: textSchema,
   answers: z.array(z.strictObject({ check: checkNamesSchema, form: textSchema })).min(1),
 });
 
@@ -314,11 +315,20 @@ const createPrinciple = (request: {
   readonly ruleSet: RuleSetIdentity;
 }): Principle => ({ ruleSet: request.ruleSet, name: request.wire.name, title: request.wire.title });
 
+const ITEM_PAGE_EXTENSION = ".md";
+
+const createExamplePage = (request: {
+  readonly recipe: string;
+  readonly example: string;
+}): string => `${request.recipe}/${request.example}${ITEM_PAGE_EXTENSION}`;
+
 const mapWireToRecipeExample = (request: {
   readonly wire: RecipeExampleWire;
+  readonly recipe: string;
   readonly ruleSet: RuleSetIdentity;
 }): RecipeExample => ({
-  anchor: request.wire.anchor,
+  name: request.wire.name,
+  page: createExamplePage({ recipe: request.recipe, example: request.wire.name }),
   answers: request.wire.answers.map(({ check, form }) => ({
     check: { name: check.check, symptom: { ruleSet: request.ruleSet, name: check.symptom } },
     form,
@@ -338,7 +348,11 @@ const recipeOf = (request: {
     ? {}
     : {
         examples: request.wire.examples.map((wire) =>
-          mapWireToRecipeExample({ wire, ruleSet: request.ruleSet }),
+          mapWireToRecipeExample({
+            wire,
+            recipe: request.wire.name,
+            ruleSet: request.ruleSet,
+          }),
         ),
       }),
 });
@@ -751,12 +765,10 @@ const checkedClauseOf = (
     : resolved(clause);
 };
 
-const CHECK_PAGE_EXTENSION = ".md";
-
 const createCheckPage = (request: {
   readonly symptom: SymptomAddress;
   readonly name: string;
-}): string => `${request.symptom.name}/${request.name}${CHECK_PAGE_EXTENSION}`;
+}): string => `${request.symptom.name}/${request.name}${ITEM_PAGE_EXTENSION}`;
 
 const createSightedCheck = (request: {
   readonly wire: CheckWire;
@@ -866,9 +878,9 @@ const mapExampleFaultToText = (request: { readonly fault: ExampleFault }): strin
   const { fault } = request;
   switch (fault.kind) {
     case "check-unheld":
-      return `the example ${fault.anchor} of ${fault.recipe} answers ${fault.check}, which the catalogue does not hold`;
+      return `the example ${fault.example} of ${fault.recipe} answers ${fault.check}, which the catalogue does not hold`;
     case "recipe-not-indicated":
-      return `the example ${fault.anchor} of ${fault.recipe} answers ${fault.check}, but ${fault.recipe} serves ${fault.serves.join(", ")}, none of which ${fault.symptom} indicates`;
+      return `the example ${fault.example} of ${fault.recipe} answers ${fault.check}, but ${fault.recipe} serves ${fault.serves.join(", ")}, none of which ${fault.symptom} indicates`;
   }
 };
 
@@ -1010,7 +1022,7 @@ const listExampleRepeats = (request: { readonly file: CatalogueFile }): readonly
   request.file.recipes.flatMap(({ name, examples }) =>
     repeatsIn({
       listing: `the examples of ${name}`,
-      names: (examples ?? []).map(({ anchor }) => anchor),
+      names: (examples ?? []).map((example) => example.name),
     }),
   );
 
