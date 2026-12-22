@@ -4,9 +4,20 @@ import { PROJECTION_WRITE_EFFECTS } from "../../../../domain/runner/runner-resul
 import {
   checkCaseVerdictSchema,
   projectionWriteSchema,
+  remedySchema,
   runnerCallResultSchema,
   runnerResultSchema,
 } from "./runner-result-schema.ts";
+
+describe("remedySchema", () => {
+  it("reads a remedy as the form it names, leaving out a fix sentence a piece still sends", () => {
+    const remedy = { form: "a-ternary", fix: "State each value." };
+
+    const parsed = remedySchema.safeParse(remedy);
+
+    expect(parsed).toEqual({ success: true, data: { form: "a-ternary" } });
+  });
+});
 
 describe("checkCaseVerdictSchema", () => {
   it("accepts a case's flagged lines under the check they belong to", () => {
