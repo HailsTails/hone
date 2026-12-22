@@ -209,6 +209,196 @@ describe("queriedFiles", () => {
     });
   });
 
+  it("fails naming the repository root's config, offering no exclude, when that config does not load", async () => {
+    const repoRoot = createAbsoluteRoot(REPO);
+    assert(repoRoot.outcome === "ok");
+    const aPath = createRepoPath(A);
+    assert(aPath.outcome === "ok");
+    const governingIgnoreOf = vi.fn<GoverningIgnores>();
+    const query: QueryInstance = {
+      ignoredState: vi.fn<QueryInstance["ignoredState"]>().mockResolvedValueOnce(CONFIG_UNLOADABLE),
+      ruleState: vi.fn<QueryInstance["ruleState"]>(),
+      configFileOf: vi
+        .fn<QueryInstance["configFileOf"]>()
+        .mockResolvedValue({ kind: "found", path: "/repo/eslint.config.mjs" }),
+    };
+
+    const queried = await queriedFiles({
+      query,
+      files: [aPath.value],
+      ruleIds: [EXPLICIT_ANY.ruleId],
+      location: createLocation({ governingIgnoreOf, repoRoot: repoRoot.value }),
+    });
+
+    expect(queried).toEqual({
+      outcome: "failed",
+      error: {
+        kind: "team-config-unloadable",
+        detail:
+          "eslint.config.mjs, the ESLint config for src/a.ts, failed to load: Unexpected token ';'. Fix that config.",
+      },
+    });
+    expect(governingIgnoreOf).not.toHaveBeenCalled();
+  });
+
+  it("does not repeat the full stop of an ESLint message that ends in one", async () => {
+    const repoRoot = createAbsoluteRoot(REPO);
+    assert(repoRoot.outcome === "ok");
+    const aPath = createRepoPath(A);
+    assert(aPath.outcome === "ok");
+    const query: QueryInstance = {
+      ignoredState: vi.fn<QueryInstance["ignoredState"]>().mockResolvedValueOnce({
+        outcome: "failed",
+        error: { kind: "team-config-unloadable", detail: "Config file is not an array." },
+      }),
+      ruleState: vi.fn<QueryInstance["ruleState"]>(),
+      configFileOf: vi
+        .fn<QueryInstance["configFileOf"]>()
+        .mockResolvedValue({ kind: "found", path: "/repo/eslint.config.mjs" }),
+    };
+
+    const queried = await queriedFiles({
+      query,
+      files: [aPath.value],
+      ruleIds: [EXPLICIT_ANY.ruleId],
+      location: createLocation({ governingIgnoreOf: IGNORES_NOTHING, repoRoot: repoRoot.value }),
+    });
+
+    expect(queried).toEqual({
+      outcome: "failed",
+      error: {
+        kind: "team-config-unloadable",
+        detail:
+          "eslint.config.mjs, the ESLint config for src/a.ts, failed to load: Config file is not an array. Fix that config.",
+      },
+    });
+  });
+
+  it("fails naming a config above the repository by its absolute path, offering no exclude", async () => {
+    const repoRoot = createAbsoluteRoot("/workspace/repo");
+    assert(repoRoot.outcome === "ok");
+    const aPath = createRepoPath(A);
+    assert(aPath.outcome === "ok");
+    const query: QueryInstance = {
+      ignoredState: vi.fn<QueryInstance["ignoredState"]>().mockResolvedValueOnce(CONFIG_UNLOADABLE),
+      ruleState: vi.fn<QueryInstance["ruleState"]>(),
+      configFileOf: vi
+        .fn<QueryInstance["configFileOf"]>()
+        .mockResolvedValue({ kind: "found", path: "/workspace/eslint.config.mjs" }),
+    };
+
+    const queried = await queriedFiles({
+      query,
+      files: [aPath.value],
+      ruleIds: [EXPLICIT_ANY.ruleId],
+      location: createLocation({ governingIgnoreOf: IGNORES_NOTHING, repoRoot: repoRoot.value }),
+    });
+
+    expect(queried).toEqual({
+      outcome: "failed",
+      error: {
+        kind: "team-config-unloadable",
+        detail:
+          "/workspace/eslint.config.mjs, the ESLint config for src/a.ts, failed to load: Unexpected token ';'. Fix that config.",
+      },
+    });
+  });
+
+  it("fails naming a config on another drive by its absolute path, offering no exclude", async () => {
+    const repoRoot = createAbsoluteRoot("C:\\repo");
+    assert(repoRoot.outcome === "ok");
+    const aPath = createRepoPath(A);
+    assert(aPath.outcome === "ok");
+    const query: QueryInstance = {
+      ignoredState: vi.fn<QueryInstance["ignoredState"]>().mockResolvedValueOnce(CONFIG_UNLOADABLE),
+      ruleState: vi.fn<QueryInstance["ruleState"]>(),
+      configFileOf: vi
+        .fn<QueryInstance["configFileOf"]>()
+        .mockResolvedValue({ kind: "found", path: "D:\\eslint.config.mjs" }),
+    };
+
+    const queried = await queriedFiles({
+      query,
+      files: [aPath.value],
+      ruleIds: [EXPLICIT_ANY.ruleId],
+      location: {
+        path: createPathPort({ flavour: "windows", workingDirectory: () => "C:\\repo" }),
+        repoRoot: repoRoot.value,
+        governingIgnoreOf: IGNORES_NOTHING,
+        names: { settingsFile: "hone.config.json", projectionFile: "hone.eslint.mjs" },
+      },
+    });
+
+    expect(queried).toEqual({
+      outcome: "failed",
+      error: {
+        kind: "team-config-unloadable",
+        detail:
+          "D:\\eslint.config.mjs, the ESLint config for src/a.ts, failed to load: Unexpected token ';'. Fix that config.",
+      },
+    });
+  });
+
+  it("gives back unchanged a plugin conflict the query meets on a file", async () => {
+    const repoRoot = createAbsoluteRoot(REPO);
+    assert(repoRoot.outcome === "ok");
+    const aPath = createRepoPath(A);
+    assert(aPath.outcome === "ok");
+    const configFileOf = vi.fn<QueryInstance["configFileOf"]>();
+    const query: QueryInstance = {
+      ignoredState: vi.fn<QueryInstance["ignoredState"]>().mockResolvedValueOnce({
+        outcome: "failed",
+        error: { kind: "plugin-conflict", detail: 'Cannot redefine plugin "hone"' },
+      }),
+      ruleState: vi.fn<QueryInstance["ruleState"]>(),
+      configFileOf,
+    };
+
+    const queried = await queriedFiles({
+      query,
+      files: [aPath.value],
+      ruleIds: [EXPLICIT_ANY.ruleId],
+      location: createLocation({ governingIgnoreOf: IGNORES_NOTHING, repoRoot: repoRoot.value }),
+    });
+
+    expect(queried).toEqual({
+      outcome: "failed",
+      error: { kind: "plugin-conflict", detail: 'Cannot redefine plugin "hone"' },
+    });
+    expect(configFileOf).not.toHaveBeenCalled();
+  });
+
+  it("gives back unchanged an invalid output the query meets reading a rule's state", async () => {
+    const repoRoot = createAbsoluteRoot(REPO);
+    assert(repoRoot.outcome === "ok");
+    const aPath = createRepoPath(A);
+    assert(aPath.outcome === "ok");
+    const configFileOf = vi.fn<QueryInstance["configFileOf"]>();
+    const query: QueryInstance = {
+      ignoredState: vi
+        .fn<QueryInstance["ignoredState"]>()
+        .mockResolvedValueOnce({ outcome: "ok", value: "checked" }),
+      ruleState: vi.fn<QueryInstance["ruleState"]>().mockResolvedValueOnce({
+        outcome: "failed",
+        error: { kind: "runner-invalid-output", detail: "rules: expected array" },
+      }),
+      configFileOf,
+    };
+
+    const queried = await queriedFiles({
+      query,
+      files: [aPath.value],
+      ruleIds: [EXPLICIT_ANY.ruleId],
+      location: createLocation({ governingIgnoreOf: IGNORES_NOTHING, repoRoot: repoRoot.value }),
+    });
+
+    expect(queried).toEqual({
+      outcome: "failed",
+      error: { kind: "runner-invalid-output", detail: "rules: expected array" },
+    });
+    expect(configFileOf).not.toHaveBeenCalled();
+  });
+
   it("names the configured projection file to spread when no ESLint config applies to a file", async () => {
     const repoRoot = createAbsoluteRoot(REPO);
     assert(repoRoot.outcome === "ok");

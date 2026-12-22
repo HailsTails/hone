@@ -1,6 +1,15 @@
-import { describe, expect, it } from "vitest";
+import { assert, describe, expect, it, vi } from "vitest";
 
-import { scriptCommandsOf } from "./package-script-scanner.ts";
+import type { FileTextPort } from "../../../application/ports/file-system/file-text-port.ts";
+import { createAbsoluteRoot } from "../../../domain/repository/absolute-path.ts";
+import { isRepoPath } from "../../../domain/repository/repo-path.ts";
+import { isEveryValue } from "../../../domain/settings/every-value.ts";
+import { createPathPort } from "../../node/path-port.ts";
+import {
+  packageScriptsReaderOf,
+  scriptCommandsOf,
+  trackedPackagePaths,
+} from "./package-script-scanner.ts";
 
 describe("scriptCommandsOf", () => {
   it("splits a command into tokens on runs of whitespace", () => {
@@ -68,4 +77,121 @@ describe("scriptCommandsOf", () => {
       expect(read).toEqual({ outcome: "failed", error: { kind: "shell-syntax" } });
     },
   );
+});
+
+describe("trackedPackagePaths", () => {
+  it("keeps only the tracked files named exactly package.json", () => {
+    const tracked = {
+      root: "package.json",
+      nested: "packages/web/package.json",
+      prefixed: "packages/web/old-package.json",
+      suffixed: "package.json.bak",
+      lock: "package-lock.json",
+      folder: "package.json/index.ts",
+    } as const;
+    assert(isEveryValue(tracked, isRepoPath));
+
+    const packagePaths = trackedPackagePaths([
+      tracked.root,
+      tracked.nested,
+      tracked.prefixed,
+      tracked.suffixed,
+      tracked.lock,
+      tracked.folder,
+    ]);
+
+    expect(packagePaths).toEqual(["package.json", "packages/web/package.json"]);
+  });
+});
+
+describe("packageScriptsReaderOf", () => {
+  it("reads the scripts of the package.json at the repository path, joined to the repository root", () => {
+    const repoRoot = createAbsoluteRoot("/repo");
+    assert(repoRoot.outcome === "ok");
+    const packagePath = "packages/web/package.json";
+    assert(isRepoPath(packagePath));
+    const read = vi.fn<FileTextPort["read"]>().mockReturnValue({
+      outcome: "ok",
+      value: '{ "name": "web", "scripts": { "lint": "eslint ." } }',
+    });
+    const readPackageScripts = packageScriptsReaderOf({
+      fileText: { read },
+      path: createPathPort({ flavour: "posix", workingDirectory: () => "/repo" }),
+      repoRoot: repoRoot.value,
+    });
+
+    const scripts = readPackageScripts({ packagePath });
+
+    expect(scripts).toEqual({ outcome: "ok", value: { lint: "eslint ." } });
+    expect(read).toHaveBeenCalledExactlyOnceWith({ path: "/repo/packages/web/package.json" });
+  });
+
+  it("gives no scripts for a package.json that has none", () => {
+    const repoRoot = createAbsoluteRoot("/repo");
+    assert(repoRoot.outcome === "ok");
+    const packagePath = "package.json";
+    assert(isRepoPath(packagePath));
+    const readPackageScripts = packageScriptsReaderOf({
+      fileText: {
+        read: vi
+          .fn<FileTextPort["read"]>()
+          .mockReturnValue({ outcome: "ok", value: '{ "name": "web" }' }),
+      },
+      path: createPathPort({ flavour: "posix", workingDirectory: () => "/repo" }),
+      repoRoot: repoRoot.value,
+    });
+
+    const scripts = readPackageScripts({ packagePath });
+
+    expect(scripts).toEqual({ outcome: "ok", value: {} });
+  });
+
+  it("fails as file-unreadable, naming the package.json, when it cannot be read", () => {
+    const repoRoot = createAbsoluteRoot("/repo");
+    assert(repoRoot.outcome === "ok");
+    const packagePath = "package.json";
+    assert(isRepoPath(packagePath));
+    const readPackageScripts = packageScriptsReaderOf({
+      fileText: {
+        read: vi.fn<FileTextPort["read"]>().mockReturnValue({
+          outcome: "failed",
+          error: { kind: "unreadable", path: "/repo/package.json", detail: "EACCES" },
+        }),
+      },
+      path: createPathPort({ flavour: "posix", workingDirectory: () => "/repo" }),
+      repoRoot: repoRoot.value,
+    });
+
+    const scripts = readPackageScripts({ packagePath });
+
+    expect(scripts).toEqual({
+      outcome: "failed",
+      error: { kind: "file-unreadable", file: "package.json", detail: "EACCES" },
+    });
+  });
+
+  it("fails as tool-failed, naming the package.json, when it holds no JSON", () => {
+    const repoRoot = createAbsoluteRoot("/repo");
+    assert(repoRoot.outcome === "ok");
+    const packagePath = "package.json";
+    assert(isRepoPath(packagePath));
+    const readPackageScripts = packageScriptsReaderOf({
+      fileText: {
+        read: vi.fn<FileTextPort["read"]>().mockReturnValue({ outcome: "ok", value: "{ name" }),
+      },
+      path: createPathPort({ flavour: "posix", workingDirectory: () => "/repo" }),
+      repoRoot: repoRoot.value,
+    });
+
+    const scripts = readPackageScripts({ packagePath });
+
+    expect(scripts).toEqual({
+      outcome: "failed",
+      error: {
+        kind: "tool-failed",
+        detail:
+          "package.json: Expected property name or '}' in JSON at position 2 (line 1 column 3)",
+      },
+    });
+  });
 });
