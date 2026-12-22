@@ -1,6 +1,7 @@
 import { assert, describe, expect, it } from "vitest";
 
 import { createRuleContent } from "../language-layer/rule-content.ts";
+import type { RuleSetCatalogue } from "../language-layer/rule-sets-in-effect.ts";
 import type {
   Check,
   Engine,
@@ -16,7 +17,6 @@ import {
   CHECK_SETTINGS_LISTINGS,
   createNamedCheckChoices,
   DUPLICATE_KEYS,
-  type RuleSetCatalogue,
 } from "./check-choices.ts";
 import type { ListedAddress } from "./listed-address.ts";
 import type { GivenCheckSettings, ListedCheck } from "./settings-file.ts";
@@ -137,7 +137,6 @@ describe("createNamedCheckChoices", () => {
     };
 
     const choices = createNamedCheckChoices({
-      catalogues: fixtures.catalogues,
       content: createRuleContent({ catalogues: fixtures.catalogues }),
       checks: LISTED_TEST_BODY,
       checkSettings: [first, second],
@@ -145,24 +144,20 @@ describe("createNamedCheckChoices", () => {
     });
 
     assert(choices.outcome === "ok");
-    const { content, ...chosen } = choices.value;
-    expect({ chosen, catalogue: content.catalogue }).toEqual({
-      chosen: {
-        checks: [
-          {
-            address: first.address,
-            check: LOOP_KEYWORD_TEST_BODY,
-            choice: { state: "run", mechanism: "walker", settings: first },
-          },
-          {
-            address: second.address,
-            check: REBINDING_TEST_BODY,
-            choice: { state: "run", mechanism: "walker", settings: second },
-          },
-        ],
-        available: [LOOP_KEYWORD_LOOPS],
-      },
-      catalogue: fixtures.settingsCatalogue,
+    expect(choices.value).toEqual({
+      checks: [
+        {
+          address: first.address,
+          check: LOOP_KEYWORD_TEST_BODY,
+          choice: { state: "run", mechanism: "walker", settings: first },
+        },
+        {
+          address: second.address,
+          check: REBINDING_TEST_BODY,
+          choice: { state: "run", mechanism: "walker", settings: second },
+        },
+      ],
+      available: [LOOP_KEYWORD_LOOPS],
     });
   });
 
@@ -170,7 +165,6 @@ describe("createNamedCheckChoices", () => {
     const fixtures = createSettingsFixtures();
 
     const choices = createNamedCheckChoices({
-      catalogues: fixtures.catalogues,
       content: createRuleContent({ catalogues: fixtures.catalogues }),
       checks: [
         {
@@ -209,7 +203,6 @@ describe("createNamedCheckChoices", () => {
     const [listed] = LISTED_TEST_BODY;
 
     const choices = createNamedCheckChoices({
-      catalogues: fixtures.catalogues,
       content: createRuleContent({ catalogues: fixtures.catalogues }),
       checks: [listed],
       checkSettings: [],
@@ -217,19 +210,15 @@ describe("createNamedCheckChoices", () => {
     });
 
     assert(choices.outcome === "ok");
-    const { content, ...chosen } = choices.value;
-    expect({ chosen, catalogue: content.catalogue }).toEqual({
-      chosen: {
-        checks: [
-          {
-            address: listed.address,
-            check: LOOP_KEYWORD_TEST_BODY,
-            choice: { state: "run", mechanism: "walker", settings: undefined },
-          },
-        ],
-        available: [LOOP_KEYWORD_LOOPS],
-      },
-      catalogue: fixtures.settingsCatalogue,
+    expect(choices.value).toEqual({
+      checks: [
+        {
+          address: listed.address,
+          check: LOOP_KEYWORD_TEST_BODY,
+          choice: { state: "run", mechanism: "walker", settings: undefined },
+        },
+      ],
+      available: [LOOP_KEYWORD_LOOPS],
     });
   });
 
@@ -241,7 +230,6 @@ describe("createNamedCheckChoices", () => {
     };
 
     const choices = createNamedCheckChoices({
-      catalogues: fixtures.catalogues,
       content: createRuleContent({ catalogues: fixtures.catalogues }),
       checks: LISTED_TEST_BODY,
       checkSettings: [settings],
@@ -271,7 +259,6 @@ describe("createNamedCheckChoices", () => {
     const fixtures = createSettingsFixtures();
 
     const choices = createNamedCheckChoices({
-      catalogues: fixtures.catalogues,
       content: createRuleContent({ catalogues: fixtures.catalogues }),
       checks: LISTED_TEST_BODY,
       checkSettings: [],
@@ -308,7 +295,6 @@ describe("createNamedCheckChoices", () => {
     ];
 
     const choices = createNamedCheckChoices({
-      catalogues,
       content: createRuleContent({ catalogues }),
       checks: LISTED_TEST_BODY,
       checkSettings: [],
@@ -338,7 +324,6 @@ describe("createNamedCheckChoices", () => {
     const grownCatalogues: readonly RuleSetCatalogue[] = [{ ruleSet: "hone", catalogue: grown }];
 
     const choices = createNamedCheckChoices({
-      catalogues: grownCatalogues,
       content: createRuleContent({ catalogues: grownCatalogues }),
       checks: [...LISTED_TEST_BODY, LISTED_LOOPS],
       checkSettings: [],
@@ -346,29 +331,25 @@ describe("createNamedCheckChoices", () => {
     });
 
     assert(choices.outcome === "ok");
-    const { content, ...chosen } = choices.value;
-    expect({ chosen, catalogue: content.catalogue }).toEqual({
-      chosen: {
-        checks: [
-          {
-            address: LISTED_TEST_BODY[0].address,
-            check: LOOP_KEYWORD_TEST_BODY,
-            choice: { state: "run", mechanism: "walker", settings: undefined },
-          },
-          {
-            address: LISTED_TEST_BODY[1].address,
-            check: REBINDING_TEST_BODY,
-            choice: { state: "run", mechanism: "walker", settings: undefined },
-          },
-          {
-            address: LISTED_LOOPS.address,
-            check: LOOP_KEYWORD_LOOPS,
-            choice: { state: "not-adopted" },
-          },
-        ],
-        available: [rebindingLayering],
-      },
-      catalogue: grown,
+    expect(choices.value).toEqual({
+      checks: [
+        {
+          address: LISTED_TEST_BODY[0].address,
+          check: LOOP_KEYWORD_TEST_BODY,
+          choice: { state: "run", mechanism: "walker", settings: undefined },
+        },
+        {
+          address: LISTED_TEST_BODY[1].address,
+          check: REBINDING_TEST_BODY,
+          choice: { state: "run", mechanism: "walker", settings: undefined },
+        },
+        {
+          address: LISTED_LOOPS.address,
+          check: LOOP_KEYWORD_LOOPS,
+          choice: { state: "not-adopted" },
+        },
+      ],
+      available: [rebindingLayering],
     });
   });
 
@@ -493,7 +474,6 @@ describe("createNamedCheckChoices", () => {
     const fixtures = createSettingsFixtures();
 
     const choices = createNamedCheckChoices({
-      catalogues: fixtures.catalogues,
       content: createRuleContent({ catalogues: fixtures.catalogues }),
       checks,
       checkSettings,
@@ -511,7 +491,6 @@ describe("createNamedCheckChoices", () => {
     const [first, second] = LISTED_TEST_BODY;
 
     const choices = createNamedCheckChoices({
-      catalogues: fixtures.catalogues,
       content: createRuleContent({ catalogues: fixtures.catalogues }),
       checks: LISTED_TEST_BODY,
       checkSettings: [],
@@ -599,7 +578,6 @@ describe("createNamedCheckChoices", () => {
     const fixtures = createSettingsFixtures();
 
     const choices = createNamedCheckChoices({
-      catalogues: fixtures.catalogues,
       content: createRuleContent({ catalogues: fixtures.catalogues }),
       checks,
       checkSettings: [],
@@ -619,7 +597,6 @@ describe("createNamedCheckChoices", () => {
     };
 
     const choices = createNamedCheckChoices({
-      catalogues: fixtures.catalogues,
       content: createRuleContent({ catalogues: fixtures.catalogues }),
       checks: [
         { address, state: { state: "not-run" } },
@@ -653,7 +630,6 @@ describe("createNamedCheckChoices", () => {
     ] satisfies readonly ListedCheck[];
 
     const choices = createNamedCheckChoices({
-      catalogues: fixtures.catalogues,
       content: createRuleContent({ catalogues: fixtures.catalogues }),
       checks,
       checkSettings: [],

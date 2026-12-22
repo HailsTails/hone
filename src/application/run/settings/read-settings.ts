@@ -1,14 +1,14 @@
+import { mapTextToCheckNames } from "../../../domain/language-layer/check-address-text.ts";
 import {
-  mapCheckToAddressText,
-  mapTextToCheckNames,
-} from "../../../domain/language-layer/check-address-text.ts";
-import { createRuleContent } from "../../../domain/language-layer/rule-content.ts";
+  createRuleSetsInEffect,
+  type RuleSetCatalogue,
+  type RuleSetsInEffect,
+} from "../../../domain/language-layer/rule-sets-in-effect.ts";
 import type { Check, SymptomCatalogue } from "../../../domain/language-layer/symptom-catalogue.ts";
 import type { VersionTwoLoadFailure } from "../../../domain/report/load-failure.ts";
 import type { UpgradeNeeded } from "../../../domain/report/run-load-failure.ts";
 import type { Result } from "../../../domain/result.ts";
 import type { ClauseAddress } from "../../../domain/rule-set/clause-address-types.ts";
-import { TOOL_RULE_SET } from "../../../domain/rule-set/clause-address.ts";
 import type { ClauseEditions } from "../../../domain/rule-set/edition-types.ts";
 import { compareRuleSets, createRuleSetFacts } from "../../../domain/rule-set/rule-set-facts.ts";
 import type { ClauseExceptions } from "../../../domain/rule-set/rule-set-types.ts";
@@ -22,8 +22,6 @@ import {
   type CheckChoiceRefusal,
   type ChosenCheck,
   createNamedCheckChoices,
-  type NamedCheckChoices,
-  type RuleSetCatalogue,
 } from "../../../domain/settings/check-choices.ts";
 import { settledCheckSettings } from "../../../domain/settings/clause-settings/check-settings.ts";
 import { mapConventionReadersToSettingsOutcome } from "../../../domain/settings/convention-readers.ts";
@@ -140,7 +138,7 @@ export type NamedSettingsReading = {
   readonly conventions: Conventions;
   readonly notes: readonly SettingsNote[];
   readonly available: readonly Check[];
-  readonly content: NamedCheckChoices["content"];
+  readonly content: RuleSetsInEffect;
   readonly selection: {
     readonly selected: readonly SelectedCheck[];
     readonly notRun: readonly ChosenCheck[];
@@ -227,27 +225,6 @@ const createSelectedCheck = (
   };
 };
 
-const checkSharedAcrossRuleSetsOf = (request: {
-  readonly catalogues: readonly RuleSetCatalogue[];
-}): VersionTwoLoadFailure | undefined => {
-  const held = request.catalogues.flatMap(({ ruleSet, catalogue }) =>
-    catalogue.checks.map((check) => ({
-      address: mapCheckToAddressText({ check }),
-      owner: createRuleSetFacts({ ruleSet }).owner,
-    })),
-  );
-  const [shared] = held.flatMap((each) =>
-    held
-      .filter((other) => other.address === each.address && other.owner !== each.owner)
-      .map((other): VersionTwoLoadFailure => ({
-        kind: "rule-sets-share-a-check",
-        check: each.address,
-        ruleSets: [each.owner, other.owner],
-      })),
-  );
-  return shared;
-};
-
 const bindNamedSettings = (
   request: SourcesRequest & {
     readonly catalogue: SymptomCatalogue;
@@ -258,19 +235,10 @@ const bindNamedSettings = (
   const { file, path } = request;
   const held = cataloguesHeld({ sources: request.sources, file, catalogue: request.catalogue });
   if (held.outcome === "failed") return held;
-  const externalCatalogues = held.value.filter(
-    ({ ruleSet }) => createRuleSetFacts({ ruleSet }).read === "with-its-checks",
-  );
-  const catalogues = held.value;
-  const shared = checkSharedAcrossRuleSetsOf({ catalogues });
-  if (shared !== undefined) {
-    return { outcome: "failed", error: shared };
-  }
+  const ruleSets = createRuleSetsInEffect({ tool: request.catalogue, listed: held.value });
+  if (ruleSets.outcome === "failed") return ruleSets;
   const choices = createNamedCheckChoices({
-    catalogues,
-    content: createRuleContent({
-      catalogues: [{ ruleSet: TOOL_RULE_SET, catalogue: request.catalogue }, ...externalCatalogues],
-    }),
+    content: ruleSets.value,
     checks: file.checks,
     checkSettings: file.checkSettings,
     forfeitureOverrides: file.forfeitureOverrides,
@@ -304,7 +272,7 @@ const bindNamedSettings = (
       conventions: file.conventions.conventions,
       notes: notes.value,
       available: choices.value.available,
-      content: choices.value.content,
+      content: ruleSets.value,
     },
   };
 };
