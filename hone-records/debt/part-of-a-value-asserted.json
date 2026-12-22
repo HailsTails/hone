@@ -3,11 +3,6 @@
   "records": [
     {
       "answers": "part-of-a-value-asserted#test-body",
-      "file": "delivery/adopter-repositories/upgrade-command.integration.test.ts",
-      "findings": 1
-    },
-    {
-      "answers": "part-of-a-value-asserted#test-body",
       "file": "delivery/packaging/building/package-plan.test.ts",
       "findings": 10
     },
