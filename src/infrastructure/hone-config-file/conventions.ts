@@ -157,8 +157,11 @@ export type ConventionsRefusal =
 export const mapDocumentToConventions = (request: {
   readonly document: unknown;
 }): Result<ConventionsReading, ConventionsRefusal> => {
-  if (readLayersObjectForm({ document: request.document }).kind !== "not-object-form")
+  const objectForm = readLayersObjectForm({ document: request.document });
+  if (objectForm.kind === "object-form")
     return { outcome: "failed", error: { kind: "layers-object-form" } };
+  if (objectForm.kind === "malformed")
+    return { outcome: "failed", error: { kind: "malformed", detail: objectForm.detail } };
   const parsed = conventionsDocumentSchema.safeParse(request.document);
   return parsed.success
     ? { outcome: "ok", value: mapConventionsDocumentToReading({ document: parsed.data }) }

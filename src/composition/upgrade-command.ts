@@ -9,6 +9,7 @@ import type { FoundTreeChanges } from "../application/upgrade/found-tree/found-t
 import { createFoundTreeRunReach } from "../application/upgrade/found-tree/found-tree-reach.ts";
 import { createFoundTreeStages } from "../application/upgrade/found-tree/found-tree-stages.ts";
 import { upgradeProof } from "../application/upgrade/proof/upgrade-proof.ts";
+import { createRunLoadFailure } from "../domain/report/run-load-failure.ts";
 import { isRepoPath } from "../domain/repository/repo-path.ts";
 import type { Result } from "../domain/result.ts";
 import { isEveryValue } from "../domain/settings/every-value.ts";
@@ -333,11 +334,8 @@ export const VERSION_TWO_UPGRADE: ToolCommand<
       repoRoot,
     });
     if (upgraded.outcome === "ok") return Promise.resolve(upgraded);
-    const stop = upgraded.error;
     return Promise.resolve(
-      stop.stopped === "load-failed"
-        ? loadFailed({ failure: stop.failure })
-        : createCommandRunFailure({ failure: { context: "shared", failure: stop.failure } }),
+      createCommandRunFailure({ failure: createRunLoadFailure({ source: upgraded.error }) }),
     );
   },
   print: ({ ports, produced }) =>
