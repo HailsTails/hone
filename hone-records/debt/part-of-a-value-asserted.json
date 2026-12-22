@@ -143,11 +143,6 @@
     },
     {
       "answers": "part-of-a-value-asserted#test-body",
-      "file": "src/infrastructure/upgrade/version-one-settings/assessment.test.ts",
-      "findings": 2
-    },
-    {
-      "answers": "part-of-a-value-asserted#test-body",
       "file": "src/infrastructure/engines/eslint/runner/config-roots/config-lookup.test.ts",
       "findings": 1
     },

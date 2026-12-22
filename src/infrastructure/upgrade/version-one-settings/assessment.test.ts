@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { assert, describe, expect, it } from "vitest";
 
 import { assessmentSchema, DEFAULT_ASSESSMENT } from "./assessment.ts";
 
@@ -52,17 +52,17 @@ describe("assessmentSchema removed waived clauses", () => {
 
       const read = assessmentSchema.safeParse(assessment);
 
-      expect(read).toMatchObject({
-        success: false,
-        error: {
-          issues: [
-            {
-              message:
-                'removed: "waivedClauses"; in clauses, mark a clause "not-run" when its mechanism does not run, or "not-adopted" when its rule does not apply; see MIGRATING.md section 12',
-            },
-          ],
+      assert(!read.success);
+      expect(read.error.issues).toEqual([
+        {
+          code: "unrecognized_keys",
+          keys: ["waivedClauses"],
+          path: [],
+          message: expect.stringMatching(
+            /^removed: "waivedClauses".*"not-run".*"not-adopted".*Moving off `waivedClauses`/,
+          ),
         },
-      });
+      ]);
     },
   );
 
@@ -71,16 +71,16 @@ describe("assessmentSchema removed waived clauses", () => {
 
     const read = assessmentSchema.safeParse(assessment);
 
-    expect(read).toMatchObject({
-      success: false,
-      error: {
-        issues: [
-          {
-            message:
-              'removed: "waivedClauses"; in clauses, mark a clause "not-run" when its mechanism does not run, or "not-adopted" when its rule does not apply; see MIGRATING.md section 12. not available in this version: "eslint"; assessment takes "forfeiture" only',
-          },
-        ],
+    assert(!read.success);
+    expect(read.error.issues).toEqual([
+      {
+        code: "unrecognized_keys",
+        keys: ["waivedClauses", "eslint"],
+        path: [],
+        message: expect.stringMatching(
+          /^removed: "waivedClauses".*Moving off `waivedClauses`.*"eslint".*"forfeiture"/,
+        ),
       },
-    });
+    ]);
   });
 });

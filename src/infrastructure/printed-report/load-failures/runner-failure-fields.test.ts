@@ -38,7 +38,7 @@ describe("mapRunnerFailureToFields", () => {
       "pieces-on-old-names",
       "rules/banned-forms (prepare is createCheck):",
       "rules/decision-record (enter is readNode, finish is readHits):",
-      "2 pieces on version 2 walker contract names; rename every member that MIGRATING.md section 21 step 11 lists",
+      expect.stringMatching(/^2 .*Moving from version 2 to version 3/),
     ]);
   });
 
@@ -129,7 +129,7 @@ describe("mapRunnerFailureToFields", () => {
 
     expect(fields).toStrictEqual([
       "toolchain-unavailable",
-      "typescript found 7.0.2, supported >=4.8.4 <7.0.0: TypeScript 7 runs beside Hone with TypeScript 6 installed as typescript and TypeScript 7 as @typescript/native, as ADOPTING.md step 2a shows",
+      expect.stringMatching(/^typescript .*7\.0\.2.*>=4\.8\.4 <7\.0\.0.*On TypeScript 7/),
     ]);
   });
 
@@ -156,7 +156,9 @@ describe("mapRunnerFailureToFields", () => {
 
     expect(fields).toStrictEqual([
       "toolchain-unavailable",
-      "@typescript-eslint/parser found unloadable: typescript-eslint does not support TS 7.0., supported ^8.58.0; typescript found 7.0.2, supported >=4.8.4 <7.0.0: TypeScript 7 runs beside Hone with TypeScript 6 installed as typescript and TypeScript 7 as @typescript/native, as ADOPTING.md step 2a shows",
+      expect.stringMatching(
+        /^@typescript-eslint\/parser .*typescript-eslint does not support TS 7\.0\..*\^8\.58\.0.*typescript .*7\.0\.2.*>=4\.8\.4 <7\.0\.0.*On TypeScript 7/,
+      ),
     ]);
   });
 

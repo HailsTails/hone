@@ -424,8 +424,9 @@ describe("queriedFiles", () => {
       outcome: "failed",
       error: {
         kind: "team-config-unloadable",
-        detail:
-          "no eslint.config.* applies to src/a.ts. Create one at the repository root that spreads hone.eslint.ts last, as ADOPTING.md step 4a shows.",
+        detail: expect.stringMatching(
+          /src\/a\.ts.*hone\.eslint\.ts.*Set up ESLint for `eslint` checks/,
+        ),
       },
     });
   });
