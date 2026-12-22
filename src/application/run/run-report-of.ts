@@ -28,10 +28,7 @@ import type {
   RunReport,
   StaleEntry,
 } from "../../domain/report/run-report.ts";
-import {
-  createUnmatchedFixtures,
-  mapFixtureFilesToFolders,
-} from "../../domain/repository/fixture-files.ts";
+import { mapFixtureFilesToFolders } from "../../domain/repository/fixture-files.ts";
 import { excludeProjectionOutputs } from "../../domain/repository/projection-outputs.ts";
 import type { RenamedPaths } from "../../domain/repository/renamed-path.ts";
 import type { RepoPath } from "../../domain/repository/repo-path-types.ts";
@@ -66,6 +63,7 @@ type ReportInputs = {
   readonly renamed: RenamedPaths;
   readonly tracked: readonly RepoPath[];
   readonly unmatchedExcludes: readonly RepoPath[];
+  readonly unmatchedFixtures: readonly string[];
   readonly nestedRepositories: readonly RepoPath[];
   readonly available: readonly Check[];
 };
@@ -188,9 +186,10 @@ const createRunReport = (
     assessment: createRunAssessments(request),
     "settings-notes": [
       ...request.notes,
-      ...createUnmatchedFixtures({ fixtures: request.fixtures, files: request.fixtureFiles }).map(
-        (name): SettingsNote => ({ kind: "unmatched-fixture", name }),
-      ),
+      ...request.unmatchedFixtures.map((name): SettingsNote => ({
+        kind: "unmatched-fixture",
+        name,
+      })),
     ],
     "record-notes": records.notes,
     carried: mapPlacedRecordsToCarriedListings({ records: records.records }),

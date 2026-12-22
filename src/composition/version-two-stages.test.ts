@@ -875,6 +875,7 @@ describe("createVersionTwoStages", () => {
       value: {
         tree: { tracked: [], unchecked: [orderFixture.value], declaredConfigRoots: [] },
         unmatchedExcludes: [],
+        unmatchedFixtures: [],
         nestedRepositories: [],
         fixtureFiles: [],
       },

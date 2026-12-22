@@ -511,6 +511,7 @@ const createReportFixtures = () => {
     tracked: [],
     nestedRepositories: [],
     unmatchedExcludes: [],
+    unmatchedFixtures: [],
     content: createRuleContent({
       catalogues: [{ ruleSet: TOOL_RULE_SET, catalogue: catalogue.reportCatalogue }],
     }),
@@ -1098,6 +1099,7 @@ describe("createNamedRunReport, findings and records", () => {
       selection: selectsCast,
       records: { ...NO_RECORDS, records: [debt] },
       unmatchedExcludes: [distFolder, coverageFolder],
+      unmatchedFixtures: [],
       runs: [
         {
           ...createEngineRun({ hits: [castHit], projection: "current", fileA, projectionFile }),
@@ -1154,6 +1156,7 @@ describe("createNamedRunReport, findings and records", () => {
       answer,
       selection: selectsCast,
       unmatchedExcludes: [distFolder],
+      unmatchedFixtures: [],
       runs: [createEngineRun({ hits: [castHit], projection: "current", fileA, projectionFile })],
     });
 
@@ -2130,24 +2133,13 @@ describe("createNamedRunReport, the selection and the settings", () => {
     });
   });
 
-  it("notes each declared fixture folder that no fixture file sits in", () => {
-    const repoPaths = everyOk({
-      entries: ["src/basket/fixtures/order.ts", "src/basket/fixtures"] as const,
-      resolve: createRepoPath,
-    });
-    assert(repoPaths.outcome === "ok");
-    const [orderFixture, fixtureFolder] = repoPaths.value;
+  it("notes each fixtures name the checked tree found unmatched", () => {
     const { runRequest } = createReportFixtures();
 
-    const report = createNamedRunReport({
-      ...runRequest,
-      fixtures: ["fixtures", "test-data"],
-      fixtureFiles: [orderFixture],
-    });
+    const report = createNamedRunReport({ ...runRequest, unmatchedFixtures: ["test-data"] });
 
     expect(report).toEqual({
       ...EMPTY_REPORT,
-      fixtures: [{ folder: fixtureFolder, files: 1 }],
       "settings-notes": [{ kind: "unmatched-fixture", name: "test-data" }],
     });
   });

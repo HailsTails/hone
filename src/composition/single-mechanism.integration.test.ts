@@ -278,6 +278,7 @@ const runCheck = (request: {
           tree: { tracked: [settingsFile, greeting], unchecked: [], declaredConfigRoots: [] },
           nestedRepositories: [],
           unmatchedExcludes: [],
+          unmatchedFixtures: [],
           fixtureFiles: [],
         },
       }),

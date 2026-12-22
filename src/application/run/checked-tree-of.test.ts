@@ -24,14 +24,6 @@ const DIST = "dist";
 
 const WEB_CONFIG = "packages/web/hone.config.json";
 
-const DIST_CONFIG = "dist/hone.config.json";
-
-const ORDER_FIXTURE = "src/fixtures/order.ts";
-
-const DIST_FIXTURE = "dist/fixtures/order.ts";
-
-const WEB_FIXTURE = "packages/web/fixtures/order.ts";
-
 const POSIX: Pick<PathPort, "join"> = {
   join: vi.fn<PathPort["join"]>().mockReturnValue("/repo/src/a.ts"),
 };
@@ -93,6 +85,7 @@ describe("readCheckedTree", () => {
           declaredConfigRoots: [PACKAGES_WEB],
         },
         unmatchedExcludes: [],
+        unmatchedFixtures: [],
         nestedRepositories: [],
         fixtureFiles: [],
       },
@@ -122,6 +115,7 @@ describe("readCheckedTree", () => {
       value: {
         tree: { tracked: [A], unchecked: [], declaredConfigRoots: [] },
         unmatchedExcludes: [],
+        unmatchedFixtures: [],
         nestedRepositories: [],
         fixtureFiles: [],
       },
@@ -154,6 +148,7 @@ describe("readCheckedTree", () => {
       value: {
         tree: { tracked: [], unchecked: [], declaredConfigRoots: [] },
         unmatchedExcludes: [],
+        unmatchedFixtures: [],
         nestedRepositories: [],
         fixtureFiles: [],
       },
@@ -188,6 +183,7 @@ describe("readCheckedTree", () => {
       value: {
         tree: { tracked: [], unchecked: [DIST_B], declaredConfigRoots: [] },
         unmatchedExcludes: [PACKAGES_WEB],
+        unmatchedFixtures: [],
         nestedRepositories: [],
         fixtureFiles: [],
       },
@@ -240,6 +236,7 @@ describe("readCheckedTree", () => {
       value: {
         tree: { tracked: [A], unchecked: [WEB_CONFIG, WEB_X], declaredConfigRoots: [] },
         unmatchedExcludes: [],
+        unmatchedFixtures: [],
         nestedRepositories: [PACKAGES_WEB],
         fixtureFiles: [],
       },
@@ -269,6 +266,7 @@ describe("readCheckedTree", () => {
       value: {
         tree: { tracked: [A], unchecked: [WEB_CONFIG, WEB_X], declaredConfigRoots: [] },
         unmatchedExcludes: [],
+        unmatchedFixtures: [],
         nestedRepositories: [PACKAGES_WEB],
         fixtureFiles: [],
       },
@@ -279,7 +277,7 @@ describe("readCheckedTree", () => {
     const repo = createAbsoluteRoot(REPO);
     assert(repo.outcome === "ok");
     const paths = everyOk({
-      entries: [A, DIST_CONFIG, DIST_B, DIST] as const,
+      entries: [A, "dist/hone.config.json", DIST_B, DIST] as const,
       resolve: createRepoPath,
     });
     assert(paths.outcome === "ok");
@@ -298,10 +296,11 @@ describe("readCheckedTree", () => {
       value: {
         tree: {
           tracked: [A],
-          unchecked: [DIST_CONFIG, DIST_B],
+          unchecked: ["dist/hone.config.json", DIST_B],
           declaredConfigRoots: [],
         },
         unmatchedExcludes: [],
+        unmatchedFixtures: [],
         nestedRepositories: [],
         fixtureFiles: [],
       },
@@ -311,7 +310,10 @@ describe("readCheckedTree", () => {
   it("sets a file in a fixture folder aside from the checked files, holds it unchecked and lists it, and keeps a file beside the folder", () => {
     const repo = createAbsoluteRoot(REPO);
     assert(repo.outcome === "ok");
-    const paths = everyOk({ entries: [A, ORDER_FIXTURE] as const, resolve: createRepoPath });
+    const paths = everyOk({
+      entries: [A, "src/fixtures/order.ts"] as const,
+      resolve: createRepoPath,
+    });
     assert(paths.outcome === "ok");
     const [a, orderFixture] = paths.value;
 
@@ -326,10 +328,11 @@ describe("readCheckedTree", () => {
     expect(tree).toEqual({
       outcome: "ok",
       value: {
-        tree: { tracked: [A], unchecked: [ORDER_FIXTURE], declaredConfigRoots: [] },
+        tree: { tracked: [A], unchecked: ["src/fixtures/order.ts"], declaredConfigRoots: [] },
         unmatchedExcludes: [],
+        unmatchedFixtures: [],
         nestedRepositories: [],
-        fixtureFiles: [ORDER_FIXTURE],
+        fixtureFiles: ["src/fixtures/order.ts"],
       },
     });
   });
@@ -338,7 +341,13 @@ describe("readCheckedTree", () => {
     const repo = createAbsoluteRoot(REPO);
     assert(repo.outcome === "ok");
     const paths = everyOk({
-      entries: [A, DIST_FIXTURE, WEB_CONFIG, WEB_FIXTURE, DIST] as const,
+      entries: [
+        A,
+        "dist/fixtures/order.ts",
+        WEB_CONFIG,
+        "packages/web/fixtures/order.ts",
+        DIST,
+      ] as const,
       resolve: createRepoPath,
     });
     assert(paths.outcome === "ok");
@@ -357,11 +366,106 @@ describe("readCheckedTree", () => {
       value: {
         tree: {
           tracked: [A],
-          unchecked: [DIST_FIXTURE, WEB_CONFIG, WEB_FIXTURE],
+          unchecked: ["dist/fixtures/order.ts", WEB_CONFIG, "packages/web/fixtures/order.ts"],
           declaredConfigRoots: [],
         },
         unmatchedExcludes: [],
+        unmatchedFixtures: [],
         nestedRepositories: [PACKAGES_WEB],
+        fixtureFiles: [],
+      },
+    });
+  });
+
+  it("names each fixtures entry that no tracked file sits in, leaving the defaults out", () => {
+    const repo = createAbsoluteRoot(REPO);
+    assert(repo.outcome === "ok");
+    const paths = everyOk({
+      entries: [A, "src/samples/user.json"] as const,
+      resolve: createRepoPath,
+    });
+    assert(paths.outcome === "ok");
+
+    const tree = createCheckedTree({
+      repoRoot: repo.value,
+      tracked: paths.value,
+      excluded: [],
+      fixtures: ["fixtures", "samples", "test-data"],
+      roots: [],
+    });
+
+    expect(tree).toEqual({
+      outcome: "ok",
+      value: {
+        tree: { tracked: [A], unchecked: ["src/samples/user.json"], declaredConfigRoots: [] },
+        unmatchedExcludes: [],
+        unmatchedFixtures: ["test-data"],
+        nestedRepositories: [],
+        fixtureFiles: ["src/samples/user.json"],
+      },
+    });
+  });
+
+  it("names no fixtures entry whose folder the settings exclude or a nested repository holds", () => {
+    const repo = createAbsoluteRoot(REPO);
+    assert(repo.outcome === "ok");
+    const paths = everyOk({
+      entries: [A, "dist/held/x.ts", WEB_CONFIG, "packages/web/shelved/y.ts", DIST] as const,
+      resolve: createRepoPath,
+    });
+    assert(paths.outcome === "ok");
+    const [a, distHeld, webConfig, webShelved, dist] = paths.value;
+
+    const tree = createCheckedTree({
+      repoRoot: repo.value,
+      tracked: [a, distHeld, webConfig, webShelved],
+      excluded: [dist],
+      fixtures: ["held", "shelved"],
+      roots: [],
+    });
+
+    expect(tree).toEqual({
+      outcome: "ok",
+      value: {
+        tree: {
+          tracked: [A],
+          unchecked: ["dist/held/x.ts", WEB_CONFIG, "packages/web/shelved/y.ts"],
+          declaredConfigRoots: [],
+        },
+        unmatchedExcludes: [],
+        unmatchedFixtures: [],
+        nestedRepositories: [PACKAGES_WEB],
+        fixtureFiles: [],
+      },
+    });
+  });
+
+  it("names no fixtures entry whose tracked files are not on disk", () => {
+    const repo = createAbsoluteRoot(REPO);
+    assert(repo.outcome === "ok");
+    const held = createRepoPath("src/held/x.ts");
+    assert(held.outcome === "ok");
+    const absent: Pick<FileTextPort, "exists"> = {
+      exists: vi.fn<FileTextPort["exists"]>().mockReturnValue("absent"),
+    };
+
+    const tree = readCheckedTree({
+      git: trackedByGit({ tracked: [held.value] }),
+      fileText: absent,
+      path: POSIX,
+      repoRoot: repo.value,
+      excluded: [],
+      fixtures: ["held"],
+      eslintConfigRoots: [],
+    });
+
+    expect(tree).toEqual({
+      outcome: "ok",
+      value: {
+        tree: { tracked: [], unchecked: ["src/held/x.ts"], declaredConfigRoots: [] },
+        unmatchedExcludes: [],
+        unmatchedFixtures: [],
+        nestedRepositories: [],
         fixtureFiles: [],
       },
     });

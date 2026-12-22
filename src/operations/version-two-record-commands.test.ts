@@ -251,6 +251,7 @@ const createOutOfDateProjectionInput = (request: {
         tree: { tracked: [], unchecked: [], declaredConfigRoots: [] },
         nestedRepositories: [],
         unmatchedExcludes: [],
+        unmatchedFixtures: [],
         fixtureFiles: [],
       },
     }),
@@ -484,6 +485,7 @@ const createRenameAnsweringInput = (request: {
           tree: { tracked: [movedBasket], unchecked: [], declaredConfigRoots: [] },
           nestedRepositories: [],
           unmatchedExcludes: [],
+          unmatchedFixtures: [],
           fixtureFiles: [],
         },
       }),
@@ -1079,6 +1081,7 @@ const createCheckedTreeInput = (request: {
   readonly projectionFile: RepoPath;
   readonly checked: {
     readonly unmatchedExcludes: readonly RepoPath[];
+    readonly unmatchedFixtures: readonly string[];
     readonly fixtureFiles: readonly RepoPath[];
   };
 }): VersionTwoRecordInput => ({
@@ -1116,7 +1119,7 @@ describe("runVersionTwoPruneDebt, an exclude entry matching no tracked file", ()
         projectionFile,
       }),
       projectionFile,
-      checked: { unmatchedExcludes: [dist], fixtureFiles: [] },
+      checked: { unmatchedExcludes: [dist], unmatchedFixtures: [], fixtureFiles: [] },
     });
     const settingsText: SettingsText = {
       read: vi
@@ -1604,15 +1607,15 @@ describe("the records folder the input hands in", () => {
 });
 
 describe("runVersionTwoPruneDebt, a fixtures entry matching no folder the run checks", () => {
-  it("removes that entry, keeps the entry a fixture file sits in, and gives it back", async () => {
+  it("removes each fixtures name the checked tree judged unmatched and gives it back", async () => {
     const repoRoot = createAbsoluteRoot(REPO_ROOT);
     assert(repoRoot.outcome === "ok");
     const paths = everyOk({
-      entries: ["hone-records", PROJECTION_FILE, "src/samples/user.json"] as const,
+      entries: ["hone-records", PROJECTION_FILE] as const,
       resolve: createRepoPath,
     });
     assert(paths.outcome === "ok");
-    const [recordsFolder, projectionFile, sampleFile] = paths.value;
+    const [recordsFolder, projectionFile] = paths.value;
     const input = createCheckedTreeInput({
       input: createOutOfDateProjectionInput({
         repoRoot: repoRoot.value,
@@ -1620,28 +1623,18 @@ describe("runVersionTwoPruneDebt, a fixtures entry matching no folder the run ch
         projectionFile,
       }),
       projectionFile,
-      checked: { unmatchedExcludes: [], fixtureFiles: [sampleFile] },
+      checked: { unmatchedExcludes: [], unmatchedFixtures: ["test-data"], fixtureFiles: [] },
     });
     const settingsText: SettingsText = {
       read: vi.fn<SettingsText["read"]>().mockReturnValue({ outcome: "ok", value: "{}" }),
       write: vi.fn<SettingsText["write"]>().mockReturnValue({ outcome: "ok", value: undefined }),
     };
     const settingsListEditor: SettingsListEditor = {
-      remove: vi.fn<SettingsListEditor["remove"]>().mockReturnValue('{ "fixtures": ["samples"] }'),
+      remove: vi.fn<SettingsListEditor["remove"]>().mockReturnValue('{ "fixtures": [] }'),
     };
 
     const pruned = await runVersionTwoPruneDebt({
       ...input,
-      stages: {
-        ...input.stages,
-        settings: vi.fn<VersionTwoStages["settings"]>().mockReturnValue({
-          outcome: "ok",
-          value: {
-            ...PROJECTION_SETTINGS,
-            conventions: { ...DEFAULT_CONVENTIONS, fixtures: ["samples", "test-data"] },
-          },
-        }),
-      },
       forfeiture: undefined,
       projectCommand: PROJECT_COMMAND,
       settingsText,

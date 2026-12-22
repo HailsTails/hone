@@ -15,7 +15,7 @@ import {
   projectionMissingLine,
   projectionProblemLine,
   settingsNoteLine,
-  settingsNoteText,
+  mapSettingsNoteToText,
   unmeasuredLine,
 } from "./run-state-lines.ts";
 
@@ -443,18 +443,18 @@ describe("settingsNoteLine", () => {
   });
 });
 
-describe("settingsNoteText", () => {
+describe("mapSettingsNoteToText", () => {
   it.each<{ readonly key: "generated" | "layers"; readonly text: string }>([
     { key: "generated", text: "generated is declared; no check reads it yet" },
     { key: "layers", text: "layers is declared; no check reads it yet" },
   ])("writes $text", ({ key, text }) => {
-    const written = settingsNoteText({ note: { kind: "declared-not-read", key } });
+    const written = mapSettingsNoteToText({ note: { kind: "declared-not-read", key } });
 
     expect(written).toBe(text);
   });
 
   it("names the fixtures entry that matches no folder this run checks", () => {
-    const written = settingsNoteText({
+    const written = mapSettingsNoteToText({
       note: { kind: "unmatched-fixture", name: "route-brackets" },
     });
 

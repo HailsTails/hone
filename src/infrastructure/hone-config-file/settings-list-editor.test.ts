@@ -57,6 +57,58 @@ describe("settingsListEditor", () => {
     );
   });
 
+  it("keeps the comment above the next kept exclude entry", () => {
+    const text =
+      '{\n  "exclude": [\n    "dist",\n    // coverage holds the reports\n    "coverage"\n  ]\n}\n';
+    const dist = createRepoPath("dist");
+    assert(dist.outcome === "ok");
+
+    const edited = settingsListEditor.remove({
+      text,
+      removals: { exclude: [dist.value], fixtures: [] },
+    });
+
+    expect(edited).toBe(
+      '{\n  "exclude": [\n    // coverage holds the reports\n    "coverage"\n  ]\n}\n',
+    );
+  });
+
+  it("keeps the comment above the next kept fixtures entry and removes the removed entry's own comment", () => {
+    const text =
+      '{\n  "fixtures": [\n    "old", // old samples\n    // keep holds the snapshots\n    "keep"\n  ]\n}\n';
+
+    const edited = settingsListEditor.remove({
+      text,
+      removals: { exclude: [], fixtures: ["old"] },
+    });
+
+    expect(edited).toBe(
+      '{\n  "fixtures": [\n    // keep holds the snapshots\n    "keep"\n  ]\n}\n',
+    );
+  });
+
+  it("removes a last entry's line with its comment and the comma before it", () => {
+    const text = '{\n  "fixtures": [\n    "keep", // keep\n    "old" // old\n  ]\n}\n';
+
+    const edited = settingsListEditor.remove({
+      text,
+      removals: { exclude: [], fixtures: ["old"] },
+    });
+
+    expect(edited).toBe('{\n  "fixtures": [\n    "keep" // keep\n  ]\n}\n');
+  });
+
+  it("removes an entry sharing its line with the list's bracket up to that line's end", () => {
+    const text = '{ "fixtures": ["old", // old\n    "keep"] }';
+
+    const edited = settingsListEditor.remove({
+      text,
+      removals: { exclude: [], fixtures: ["old"] },
+    });
+
+    expect(edited).toBe('{ "fixtures": [\n    "keep"] }');
+  });
+
   it("leaves an emptied list in place", () => {
     const text = '{ "version": 2, "exclude": ["dist"], "checks": {} }';
     const dist = createRepoPath("dist");

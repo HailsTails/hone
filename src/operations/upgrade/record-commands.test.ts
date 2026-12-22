@@ -153,6 +153,7 @@ const createHoldingStages = (request: {
       tree: { tracked: [], unchecked: [], declaredConfigRoots: [] },
       nestedRepositories: [],
       unmatchedExcludes: [],
+      unmatchedFixtures: [],
       fixtureFiles: [],
     },
   }),
@@ -673,13 +674,12 @@ describe("createRecordCommands", () => {
         tree: { tracked: [], unchecked: [], declaredConfigRoots: [] },
         nestedRepositories: [],
         unmatchedExcludes: [excluded],
+        unmatchedFixtures: [],
         fixtureFiles: [],
       },
     });
     const settingsText: SettingsText = {
-      read: vi
-        .fn<SettingsText["read"]>()
-        .mockReturnValue({ outcome: "ok", value: '{ "exclude": ["dist"] }' }),
+      read: vi.fn<SettingsText["read"]>().mockReturnValue({ outcome: "ok", value: "{}" }),
       write: vi.fn<SettingsText["write"]>(),
     };
     const commands = createRecordCommands({

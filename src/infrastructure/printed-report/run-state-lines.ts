@@ -178,7 +178,7 @@ const NOTE_KEY_TEXTS: Readonly<Record<UnreadConventionKey, string>> = {
   layers: "layers",
 };
 
-export const settingsNoteText = (request: { readonly note: SettingsNote }): string => {
+export const mapSettingsNoteToText = (request: { readonly note: SettingsNote }): string => {
   const { note } = request;
   switch (note.kind) {
     case "declared-not-read":
@@ -189,4 +189,4 @@ export const settingsNoteText = (request: { readonly note: SettingsNote }): stri
 };
 
 export const settingsNoteLine = (request: { readonly note: SettingsNote }): string =>
-  settingsNoteText(request);
+  mapSettingsNoteToText(request);

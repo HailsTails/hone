@@ -48,11 +48,6 @@
     },
     {
       "answers": "value-outside-its-test#test-body",
-      "file": "src/application/run/checked-tree-of.test.ts",
-      "findings": 4
-    },
-    {
-      "answers": "value-outside-its-test#test-body",
       "file": "src/application/run/planned-assessment.test.ts",
       "findings": 1
     },

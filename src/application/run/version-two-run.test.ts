@@ -515,6 +515,7 @@ const createStubStages = ({
       tree: { tracked, unchecked: [], declaredConfigRoots: [] },
       nestedRepositories: [],
       unmatchedExcludes: [],
+      unmatchedFixtures: [],
       fixtureFiles: [],
     },
   }),
@@ -582,6 +583,7 @@ describe("runVersionTwo", () => {
           tree: { tracked: [], unchecked: [], declaredConfigRoots: [] },
           nestedRepositories: [nested.value],
           unmatchedExcludes: [],
+          unmatchedFixtures: [],
           fixtureFiles: [],
         },
       }),
@@ -884,7 +886,7 @@ describe("runVersionTwo", () => {
     });
   });
 
-  it("lists the declared fixture folders the tree found files in, and debt on one stale as file-fixture", async () => {
+  it("lists the declared fixture folders the tree found files in, debt on one stale as file-fixture, and notes each fixtures name the tree found unmatched", async () => {
     const baseCommit = createCommit("ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e");
     assert(baseCommit.outcome === "ok");
     const firstEdition = createEdition("1");
@@ -918,6 +920,7 @@ describe("runVersionTwo", () => {
           tree: { tracked: [], unchecked: [orderFixture], declaredConfigRoots: [] },
           nestedRepositories: [],
           unmatchedExcludes: [],
+          unmatchedFixtures: ["samples"],
           fixtureFiles: [orderFixture],
         },
       }),
@@ -931,6 +934,7 @@ describe("runVersionTwo", () => {
     expect(run.value.report).toEqual({
       ...EMPTY_REPORT,
       fixtures: [{ folder: fixtureFolder, files: 1 }],
+      "settings-notes": [{ kind: "unmatched-fixture", name: "samples" }],
       stale: [{ kind: "record", record: { placed: debt.records[0], reason: "file-fixture" } }],
     });
   });
@@ -1574,7 +1578,12 @@ describe("measureEngines", () => {
     });
     const inputs = createVersionTwoInputs({ stages, requested: GIVEN_BASE });
     assert(inputs.outcome === "ok", "inputs are available");
-    const noPaths = { unmatchedExcludes: [], nestedRepositories: [], fixtureFiles: [] };
+    const noPaths = {
+      unmatchedExcludes: [],
+      unmatchedFixtures: [],
+      nestedRepositories: [],
+      fixtureFiles: [],
+    };
 
     const measured = await measureEngines({ stages, inputs: inputs.value });
 

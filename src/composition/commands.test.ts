@@ -679,6 +679,7 @@ const createStubStages = ({
       tree: { tracked: [fileA], unchecked: [], declaredConfigRoots: [] },
       nestedRepositories: [],
       unmatchedExcludes: [],
+      unmatchedFixtures: [],
       fixtureFiles: [],
     },
   }),
@@ -711,6 +712,7 @@ const createUnmeasuredStages = ({
         tree: { tracked: [], unchecked: [], declaredConfigRoots: [] },
         nestedRepositories: [],
         unmatchedExcludes: [],
+        unmatchedFixtures: [],
         fixtureFiles: [],
       },
     }),
@@ -2396,6 +2398,7 @@ describe("versionTwoPruneDebtCommandOf", () => {
           tree: { tracked: [fileA], unchecked: [], declaredConfigRoots: [] },
           nestedRepositories: [],
           unmatchedExcludes: [dist.value],
+          unmatchedFixtures: [],
           fixtureFiles: [],
         },
       }),
@@ -2432,18 +2435,19 @@ describe("versionTwoPruneDebtCommandOf", () => {
     const reportParts = createReport();
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
-    const reading = createSettingsReading({
-      forfeiture: "this-run",
-      edition: firstEdition.value,
-      reportParts,
-    });
     const stages = createStubStages({
       fileA,
       reportParts,
       edition: firstEdition.value,
-      settings: vi.fn<VersionTwoStages["settings"]>().mockReturnValue({
+      tree: vi.fn<VersionTwoStages["tree"]>().mockReturnValue({
         outcome: "ok",
-        value: { ...reading, conventions: { ...reading.conventions, fixtures: ["test-data"] } },
+        value: {
+          tree: { tracked: [fileA], unchecked: [], declaredConfigRoots: [] },
+          nestedRepositories: [],
+          unmatchedExcludes: [],
+          unmatchedFixtures: ["test-data"],
+          fixtureFiles: [],
+        },
       }),
     });
 

@@ -255,6 +255,7 @@ const EMPTY_TREE_REACH = {
       value: {
         tree: { tracked: [], unchecked: [], declaredConfigRoots: [] },
         unmatchedExcludes: [],
+        unmatchedFixtures: [],
         nestedRepositories: [],
         fixtureFiles: [],
       },
@@ -275,6 +276,7 @@ const createUnmatchedExcludeReach = (excluded: RepoPath): FoundTreeReach => ({
       value: {
         tree: { tracked: [], unchecked: [], declaredConfigRoots: [] },
         unmatchedExcludes: [excluded],
+        unmatchedFixtures: [],
         nestedRepositories: [],
         fixtureFiles: [],
       },
@@ -1883,6 +1885,7 @@ describe("the debt the record commands record", () => {
         value: {
           tree: { tracked: [request.loopFile], unchecked: [], declaredConfigRoots: [] },
           unmatchedExcludes: [],
+          unmatchedFixtures: [],
           nestedRepositories: [],
           fixtureFiles: [],
         },
