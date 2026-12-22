@@ -16,7 +16,7 @@ import type { PrunableDebt } from "../../../domain/records/debt/prunable-debt.ts
 import type { HeadRecord } from "../../../domain/records/upgrade/head-records.ts";
 import {
   createVersionOneContent,
-  type UpgradeCatalogue,
+  type ToolUpgradeCatalogue,
 } from "../../../domain/records/upgrade/version-one-clauses.ts";
 import type { LoadFailure } from "../../../domain/report/load-failure.ts";
 import type { RunReport } from "../../../domain/report/run-report.ts";
@@ -133,11 +133,11 @@ const LOOP_KEYWORD_ADDRESS: SymptomAddress = { ruleSet: "hone", name: "loop-keyw
 
 const REBINDING_ADDRESS: SymptomAddress = { ruleSet: "hone", name: "rebinding" };
 
-const createCatalogues = (addresses: {
+const createToolCatalogue = (addresses: {
   readonly loops: ClauseAddress;
   readonly testBody: ClauseAddress;
   readonly layering: ClauseAddress;
-}): readonly UpgradeCatalogue[] => {
+}): ToolUpgradeCatalogue => {
   const settingsCatalogue: SymptomCatalogue = {
     principles: [NO_HIDDEN_EFFECTS],
     rules: [],
@@ -150,37 +150,34 @@ const createCatalogues = (addresses: {
     namedBans: [],
   };
 
-  return [
-    {
-      ruleSet: TOOL_RULE_SET,
-      catalogue: { ...settingsCatalogue, checks: [LOOP_KEYWORD_LOOPS] },
-      versionOneClauses: createMemberClauseIndex({
-        members: [
-          {
-            clause: addresses.loops,
-            sight: { kind: "one-symptom", symptom: LOOP_KEYWORD_ADDRESS },
-            checks: [LOOP_KEYWORD_LOOPS],
+  return {
+    catalogue: { ...settingsCatalogue, checks: [LOOP_KEYWORD_LOOPS] },
+    versionOneClauses: createMemberClauseIndex({
+      members: [
+        {
+          clause: addresses.loops,
+          sight: { kind: "one-symptom", symptom: LOOP_KEYWORD_ADDRESS },
+          checks: [LOOP_KEYWORD_LOOPS],
+        },
+        {
+          clause: addresses.testBody,
+          sight: {
+            kind: "symptom-by-form",
+            forms: [
+              { form: "a-for-loop", symptom: LOOP_KEYWORD_ADDRESS },
+              { form: "a-let", symptom: REBINDING_ADDRESS },
+            ],
           },
-          {
-            clause: addresses.testBody,
-            sight: {
-              kind: "symptom-by-form",
-              forms: [
-                { form: "a-for-loop", symptom: LOOP_KEYWORD_ADDRESS },
-                { form: "a-let", symptom: REBINDING_ADDRESS },
-              ],
-            },
-            checks: [LOOP_KEYWORD_TEST_BODY, REBINDING_TEST_BODY],
-          },
-          {
-            clause: addresses.layering,
-            sight: { kind: "one-symptom", symptom: REBINDING_ADDRESS },
-            checks: [],
-          },
-        ],
-      }),
-    },
-  ];
+          checks: [LOOP_KEYWORD_TEST_BODY, REBINDING_TEST_BODY],
+        },
+        {
+          clause: addresses.layering,
+          sight: { kind: "one-symptom", symptom: REBINDING_ADDRESS },
+          checks: [],
+        },
+      ],
+    }),
+  };
 };
 
 const VERSION_ONE_FILES = [
@@ -610,7 +607,8 @@ const createVersionOneRepository = (request: {
     settings: request.files.settings,
   },
   versionOne: createVersionOneContent({
-    catalogues: createCatalogues({ ...request, loops: request.carveOut.clause }),
+    tool: createToolCatalogue({ ...request, loops: request.carveOut.clause }),
+    teams: [],
   }),
   repoRoot: request.repoRoot,
   trackedPaths: [],
@@ -1725,12 +1723,12 @@ describe("upgradeProof", () => {
       createScenario: () => ({
         answered: {
           outcome: "failed",
-          error: { kind: "tool-catalogue-missing" },
+          error: { kind: "check-without-projected-rule", check: "loop-keyword#loops" },
         },
         before: VERSION_ONE_PASSING,
         error: {
           kind: "oracle-failed",
-          failure: { kind: "tool-catalogue-missing" },
+          failure: { kind: "check-without-projected-rule", check: "loop-keyword#loops" },
           unrestored: [],
           removedByVersionOne: [],
         },

@@ -45,7 +45,6 @@ export type LocationAnswered = {
 export type RecordAnswered = CarveOutAnswered | LocationAnswered;
 
 export type OracleFailure =
-  | { readonly kind: "tool-catalogue-missing" }
   | {
       readonly kind: "version-one-bindings-unread";
       readonly failure: VersionTwoLoadFailure | CheckChoiceRefusal | UpgradeNeeded;

@@ -203,7 +203,7 @@ describe("createVersionOneNames", () => {
 
     const names = createVersionOneNames({
       selected,
-      versionOne: createVersionOneContent({ catalogues: [upgradeCatalogue] }),
+      versionOne: createVersionOneContent({ tool: upgradeCatalogue, teams: [] }),
     });
 
     expect(names).toEqual({ outcome: "ok", value: expected });
@@ -218,7 +218,7 @@ describe("createVersionOneNames", () => {
 
     const names = createVersionOneNames({
       selected,
-      versionOne: createVersionOneContent({ catalogues: [upgradeCatalogue] }),
+      versionOne: createVersionOneContent({ tool: upgradeCatalogue, teams: [] }),
     });
 
     expect(names).toEqual({
@@ -255,7 +255,7 @@ describe("createVersionOneNames", () => {
 
     const names = createVersionOneNames({
       selected: clauses,
-      versionOne: createVersionOneContent({ catalogues: [catalogue] }),
+      versionOne: createVersionOneContent({ tool: catalogue, teams: [] }),
     });
 
     expect(names).toEqual({
@@ -309,7 +309,7 @@ describe("createVersionOneNames", () => {
 
       const names = createVersionOneNames({
         selected: clauses,
-        versionOne: createVersionOneContent({ catalogues: [catalogue] }),
+        versionOne: createVersionOneContent({ tool: catalogue, teams: [] }),
       });
 
       expect(names).toEqual({
@@ -346,7 +346,7 @@ describe("createVersionOneNames", () => {
 
     const names = createVersionOneNames({
       selected,
-      versionOne: createVersionOneContent({ catalogues: [catalogue] }),
+      versionOne: createVersionOneContent({ tool: catalogue, teams: [] }),
     });
 
     expect(names).toEqual({

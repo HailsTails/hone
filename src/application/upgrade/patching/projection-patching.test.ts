@@ -421,7 +421,7 @@ describe("restoredOriginalProjections", () => {
     const undo = vi.fn<ProofEffects["undo"]>().mockReturnValueOnce(unrestored);
     const refusal = {
       kind: "oracle-failed",
-      failure: { kind: "tool-catalogue-missing" },
+      failure: { kind: "check-without-projected-rule", check: "loop-keyword#loops" },
       unrestored: [],
       removedByVersionOne: [],
     } satisfies ProofRefusal;

@@ -12,7 +12,6 @@ export type EnginePassFailure = Extract<
   OracleFailure,
   {
     readonly kind:
-      | "tool-catalogue-missing"
       | "version-one-bindings-unread"
       | "check-without-version-one-clause"
       | "check-without-projected-rule"

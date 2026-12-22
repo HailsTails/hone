@@ -434,7 +434,7 @@ describe("restoredAfterRefusal", () => {
       writes: [{ kind: "file-created", path: restoreFile.value }],
       refusal: {
         kind: "oracle-failed",
-        failure: { kind: "tool-catalogue-missing" },
+        failure: { kind: "check-without-projected-rule", check: "loop-keyword#loops" },
         unrestored: [],
         removedByVersionOne: [],
       },
@@ -442,7 +442,7 @@ describe("restoredAfterRefusal", () => {
 
     expect(restored).toEqual({
       kind: "oracle-failed",
-      failure: { kind: "tool-catalogue-missing" },
+      failure: { kind: "check-without-projected-rule", check: "loop-keyword#loops" },
       unrestored: [{ written: "file-created", path: restoreFile.value, detail: "EBUSY" }],
       removedByVersionOne: [],
     });

@@ -16,7 +16,7 @@ import type {
 } from "../../src/domain/language-layer/symptom-catalogue.ts";
 import {
   createVersionOneContent,
-  type UpgradeCatalogue,
+  type ToolUpgradeCatalogue,
 } from "../../src/domain/records/upgrade/version-one-clauses.ts";
 import type { RepoPath } from "../../src/domain/repository/repo-path-types.ts";
 import { createRepoPath, type RepoPathRefused } from "../../src/domain/repository/repo-path.ts";
@@ -172,36 +172,33 @@ const createCatalogueFixtures = (request: {
   readonly classSyntax: ClauseAddress;
   readonly staticOnlyClass: ClauseAddress;
 }) => {
-  const catalogues: readonly UpgradeCatalogue[] = [
-    {
-      ruleSet: TOOL_RULE_SET,
-      catalogue: {
-        principles: [],
-        rules: [],
-        cases: [],
-        recipes: [],
-        recordKinds: [],
-        symptoms: [AUTHORED_CLASS],
-        reviewOnlyChecks: [],
-        namedBans: [],
-        checks: [CLASS_KEYWORD_CHECK, STATIC_MEMBERS_CHECK],
-      },
-      versionOneClauses: createMemberClauseIndex({
-        members: [
-          {
-            clause: request.classSyntax,
-            sight: { kind: "one-symptom", symptom: AUTHORED_CLASS_ADDRESS },
-            checks: [CLASS_KEYWORD_CHECK],
-          },
-          {
-            clause: request.staticOnlyClass,
-            sight: { kind: "one-symptom", symptom: AUTHORED_CLASS_ADDRESS },
-            checks: [STATIC_MEMBERS_CHECK],
-          },
-        ],
-      }),
+  const tool: ToolUpgradeCatalogue = {
+    catalogue: {
+      principles: [],
+      rules: [],
+      cases: [],
+      recipes: [],
+      recordKinds: [],
+      symptoms: [AUTHORED_CLASS],
+      reviewOnlyChecks: [],
+      namedBans: [],
+      checks: [CLASS_KEYWORD_CHECK, STATIC_MEMBERS_CHECK],
     },
-  ];
+    versionOneClauses: createMemberClauseIndex({
+      members: [
+        {
+          clause: request.classSyntax,
+          sight: { kind: "one-symptom", symptom: AUTHORED_CLASS_ADDRESS },
+          checks: [CLASS_KEYWORD_CHECK],
+        },
+        {
+          clause: request.staticOnlyClass,
+          sight: { kind: "one-symptom", symptom: AUTHORED_CLASS_ADDRESS },
+          checks: [STATIC_MEMBERS_CHECK],
+        },
+      ],
+    }),
+  };
 
   const selection: ConsumerSelectionFile = {
     version: 1,
@@ -221,7 +218,7 @@ const createCatalogueFixtures = (request: {
     checkEditions: "pinned",
   };
 
-  return { catalogues, selection };
+  return { tool, selection };
 };
 
 const createPassFixtures = (request: {
@@ -236,7 +233,7 @@ const createPassFixtures = (request: {
     engine: RUNNER_ENGINES.namedEngine,
     readPiece: createCheckPieceSource(REPO_PLATFORM),
     selection: catalogueFixtures.selection,
-    versionOne: createVersionOneContent({ catalogues: catalogueFixtures.catalogues }),
+    versionOne: createVersionOneContent({ tool: catalogueFixtures.tool, teams: [] }),
     mapLoadFailureToDetail,
     measureVersionOne: createVersionOneEslintMeasurement({
       loadNamedConfigurationRun: createNamedConfigurationRunLoader({

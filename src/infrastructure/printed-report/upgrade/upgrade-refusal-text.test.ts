@@ -77,19 +77,6 @@ describe("upgradeFailureOutcomeOf", () => {
 
   it.each<Row>([
     {
-      name: "Hone's own catalogue is missing for version 1's run",
-      failure: {
-        kind: "oracle-failed",
-        failure: { kind: "tool-catalogue-missing" },
-        unrestored: [],
-        removedByVersionOne: [],
-      },
-      outcome: {
-        code: 1,
-        text: expect.stringMatching(/^upgrade refused:\n[^\n]+\n[^\n]+\n$/u),
-      },
-    },
-    {
       name: "version 1's check bindings cannot be read",
       failure: {
         kind: "oracle-failed",
@@ -2028,7 +2015,6 @@ describe("upgradeFailureOutcomeOf", () => {
       kind: "version-one-unloaded",
       failure: { kind: "unknown-rule-set", name: "acme" },
     } as const;
-    const catalogueMissing = { kind: "tool-catalogue-missing" } as const;
     const bindingsUnread = {
       kind: "version-one-bindings-unread",
       failure: { kind: "unknown-check", address: check },
@@ -2044,13 +2030,12 @@ describe("upgradeFailureOutcomeOf", () => {
       mapOracleRunRefusalToHeading(settingsRefused),
       mapOracleRunRefusalToHeading(namesRefused),
       mapOracleRunRefusalToHeading(unloaded),
-      mapOracleRunRefusalToHeading(catalogueMissing),
       mapOracleRunRefusalToHeading(bindingsUnread),
       mapOracleRunRefusalToHeading(clauseMissing),
       mapOracleRunRefusalToHeading(ruleMissing),
     ]);
 
-    expect(headings.size).toBe(7);
+    expect(headings.size).toBe(6);
   });
 
   it("words each way a write is refused apart from the others", () => {
@@ -2130,7 +2115,7 @@ describe("upgradeFailureOutcomeOf", () => {
     const oracle = upgradeFailureOutcomeOf({
       failure: {
         kind: "oracle-failed",
-        failure: { kind: "tool-catalogue-missing" },
+        failure: { kind: "check-without-projected-rule", check: "loop-keyword#loops" },
         ...unchanged,
       },
       placement,

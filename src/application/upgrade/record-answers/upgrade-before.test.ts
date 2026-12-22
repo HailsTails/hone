@@ -175,7 +175,10 @@ const createUpgradeInputs = (request: {
   readonly projectionFile: RepoPath;
 }): Parameters<typeof createUpgradeBefore>[0] => ({
   selection: SELECTION,
-  versionOne: createVersionOneContent({ catalogues: [] }),
+  versionOne: createVersionOneContent({
+    tool: { catalogue: CATALOGUE, versionOneClauses: createMemberClauseIndex({ members: [] }) },
+    teams: [],
+  }),
   check: {
     repoRoot: request.repoRoot,
     installRoot: request.installRoot,
@@ -245,21 +248,19 @@ const createEslintMeasuredBefore = (request: {
       }),
     },
     versionOne: createVersionOneContent({
-      catalogues: [
-        {
-          ruleSet: TOOL_RULE_SET,
-          catalogue: CATALOGUE,
-          versionOneClauses: createMemberClauseIndex({
-            members: [
-              {
-                clause: request.loops,
-                sight: { kind: "one-symptom", symptom: LOOP.symptom },
-                checks: [LOOP],
-              },
-            ],
-          }),
-        },
-      ],
+      teams: [],
+      tool: {
+        catalogue: CATALOGUE,
+        versionOneClauses: createMemberClauseIndex({
+          members: [
+            {
+              clause: request.loops,
+              sight: { kind: "one-symptom", symptom: LOOP.symptom },
+              checks: [LOOP],
+            },
+          ],
+        }),
+      },
     }),
     sources: createSources({ catalogue: CATALOGUE }),
     readPiece: vi.fn().mockReturnValue({ outcome: "ok", value: createPiece(request.edition) }),

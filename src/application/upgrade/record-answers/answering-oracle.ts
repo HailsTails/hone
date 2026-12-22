@@ -6,7 +6,7 @@ import { createRecordAnswers } from "./record-answers.ts";
 
 export const createAnsweringOracle = (request: {
   readonly enginePass: EnginePass;
-  readonly versionOne: Pick<VersionOneContent, "catalogues" | "clauseChecks">;
+  readonly versionOne: Pick<VersionOneContent, "clauses" | "clauseChecks">;
 }): RecordAnswerOracle => ({
   answer: async ({ records }) => {
     const pass = await request.enginePass.findingsFor({ records });

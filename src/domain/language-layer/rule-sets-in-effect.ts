@@ -36,7 +36,7 @@ const findSharedCheck = (request: {
   return shared;
 };
 
-const createContentInEffect = (request: {
+export const createContentInEffect = (request: {
   readonly tool: SymptomCatalogue;
   readonly teams: readonly RuleSetCatalogue[];
 }): RuleSetsInEffect =>
