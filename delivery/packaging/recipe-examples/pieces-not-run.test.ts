@@ -20,7 +20,7 @@ const ANY_BINDING = {
   address: "untyped-value#explicit-any",
   ruleSet: "hone",
   engine: "eslint",
-  checkOptions: { kind: "none" },
+  checkOptions: { kind: "piece" },
 } satisfies Omit<LintCheckBinding, "edition">;
 
 describe("findPiecesNotRun", () => {

@@ -53,6 +53,11 @@ describe("createPluginAt, over this repository's catalogue and pieces", () => {
           "wide-input#unread-parameter": expect.anything(),
           "work-inside-a-condition#else-after-an-exit": expect.anything(),
           "rebinding#parameter-reassignment": expect.anything(),
+          "answer-set-in-a-hook#hook-answer": expect.anything(),
+          "double-with-a-body#stub-implementation": expect.anything(),
+          "export-from-a-test#test-file-export": expect.anything(),
+          "module-or-global-patched#module-mock-call": expect.anything(),
+          "throw-or-catch-in-a-test#throw-statement": expect.anything(),
         },
       },
     });

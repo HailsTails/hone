@@ -277,7 +277,7 @@ const ESLINT_LOOP_BINDING = {
   settings: {},
   forms: {},
   checkSettings: {},
-  checkOptions: { kind: "none" },
+  checkOptions: { kind: "piece" },
 } satisfies Omit<LintCheckBinding, "edition">;
 
 const WALKER_JUDGED_LOOP = {

@@ -4,6 +4,7 @@ import type { PathPort } from "../../../src/application/ports/host/path-port.ts"
 import { createRepoPath } from "../../../src/domain/repository/repo-path.ts";
 import { createEdition } from "../../../src/domain/rule-set/create-edition.ts";
 import type { CheckBinding, LintCheckBinding } from "../../../src/domain/runner/check-binding.ts";
+import { everyOk } from "../../../src/domain/settings/every-ok.ts";
 import { absolutePathSchema } from "../../../src/infrastructure/content-files/absolute-path.ts";
 import type {
   NamedChecksRunner,
@@ -80,21 +81,16 @@ describe("createFlaggedFormsPort", () => {
       ...BRANCH_BINDING,
       ruleSet: "hone",
       engine: "eslint",
-      checkOptions: { kind: "none" },
+      checkOptions: { kind: "piece" },
     } satisfies Omit<LintCheckBinding, "edition">;
     const otherCheckBinding = {
       ...BRANCH_BINDING,
       address: "rebinding#test-body",
     } satisfies Omit<CheckBinding, "edition">;
-    const ninthEdition = createEdition("9");
-    assert(ninthEdition.outcome === "ok");
-    const tenthEdition = createEdition("10");
-    assert(tenthEdition.outcome === "ok");
-    const eleventhEdition = createEdition("11");
-    assert(eleventhEdition.outcome === "ok");
-    const twelfthEdition = createEdition("12");
-    assert(twelfthEdition.outcome === "ok");
-    const newest: CheckBinding = { ...BRANCH_BINDING, edition: tenthEdition.value };
+    const editions = everyOk({ entries: ["9", "10", "11", "12"] as const, resolve: createEdition });
+    assert(editions.outcome === "ok");
+    const [ninthEdition, tenthEdition, eleventhEdition, twelfthEdition] = editions.value;
+    const newest: CheckBinding = { ...BRANCH_BINDING, edition: tenthEdition };
     const run = vi.fn<NamedChecksRunner["run"]>().mockResolvedValue({
       outcome: "failed",
       error: { kind: "tool-failed", detail: "broken" },
@@ -111,13 +107,28 @@ describe("createFlaggedFormsPort", () => {
       check: "branch-in-a-test#test-body",
       bindings: [
         newest,
-        { ...BRANCH_BINDING, edition: ninthEdition.value },
-        { ...otherCheckBinding, edition: eleventhEdition.value },
-        { ...otherEngineBinding, edition: twelfthEdition.value },
+        { ...BRANCH_BINDING, edition: ninthEdition },
+        { ...otherCheckBinding, edition: eleventhEdition },
+        { ...otherEngineBinding, edition: twelfthEdition },
       ],
     });
 
-    expect(run).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ bindings: [newest] }));
+    expect(run).toHaveBeenCalledExactlyOnceWith({
+      repoRoot: "/repo",
+      installRoot: "/repo",
+      files: ["examples/block.test.ts"],
+      trackedPaths: ["examples/block.test.ts"],
+      uncheckedPaths: [],
+      bindings: [newest],
+      answered: [],
+      declaredConfigRoots: [],
+      declaredConfigLookup: undefined,
+      testFiles: { suffixes: ["test", "spec"], folders: [], integrationSuffixes: ["integration"] },
+      layers: [],
+      generated: [],
+      fixtures: [],
+      readChangedFiles: expect.any(Function),
+    });
   });
 
   it("runs the walker over the block written beside the repository root", async () => {

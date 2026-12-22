@@ -11,7 +11,7 @@ import { createOxlintProjection } from "./oxlint-projection.ts";
 const EXPLICIT_ANY_BINDING = {
   ruleSet: TOOL_RULE_SET,
   engine: "oxlint",
-  checkOptions: { kind: "none" },
+  checkOptions: { kind: "piece" },
   address: "untyped-value#explicit-any",
   pieceRoot: "/install/explicit-any",
   anchor: { kind: "keyword", keyword: "any" },
@@ -22,7 +22,7 @@ const EXPLICIT_ANY_BINDING = {
 const PARAMETER_COUNT_BINDING = {
   ruleSet: TOOL_RULE_SET,
   engine: "oxlint",
-  checkOptions: { kind: "none" },
+  checkOptions: { kind: "piece" },
   address: "positional-parameters#parameter-count",
   pieceRoot: "/install/parameter-count",
   anchor: { kind: "keyword", keyword: "function" },
@@ -33,7 +33,7 @@ const PARAMETER_COUNT_BINDING = {
 const PARAMETER_REASSIGNMENT_BINDING = {
   ruleSet: TOOL_RULE_SET,
   engine: "oxlint",
-  checkOptions: { kind: "none" },
+  checkOptions: { kind: "piece" },
   address: "rebinding#parameter-reassignment",
   pieceRoot: "/install/parameter-reassignment",
   anchor: { kind: "keyword", keyword: "function" },
@@ -41,7 +41,8 @@ const PARAMETER_REASSIGNMENT_BINDING = {
   checkSettings: {},
 } as const;
 
-const ORDERED_PROJECTION_TEXT = `{
+describe("createOxlintProjection", () => {
+  const orderedProjectionText = `{
   "jsPlugins": [],
   "overrides": [
     {
@@ -108,20 +109,6 @@ const ORDERED_PROJECTION_TEXT = `{
 }
 `;
 
-const PRODUCTION_EXCLUDES = [
-  "**/*.d.ts",
-  "**/*.d.mts",
-  "**/*.d.cts",
-  "**/node_modules/**",
-  "**/dist/**",
-  "**/build/**",
-  "**/coverage/**",
-  "**/.git/**",
-  "**/*.test.{ts,tsx,mts,cts}",
-  "**/*.spec.{ts,tsx,mts,cts}",
-];
-
-describe("createOxlintProjection", () => {
   it("limits selected rules to TypeScript and projects answers relative to the package", () => {
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
@@ -152,7 +139,7 @@ describe("createOxlintProjection", () => {
           binding: {
             ruleSet: TOOL_RULE_SET,
             engine: "oxlint",
-            checkOptions: { kind: "none" },
+            checkOptions: { kind: "piece" },
             address: "untyped-value#explicit-any",
             pieceRoot: "/install/explicit-any",
             anchor: { kind: "keyword", keyword: "any" },
@@ -223,7 +210,18 @@ describe("createOxlintProjection", () => {
         },
         {
           files: ["**/*.{ts,tsx,mts,cts}"],
-          excludeFiles: PRODUCTION_EXCLUDES,
+          excludeFiles: [
+            "**/*.d.ts",
+            "**/*.d.mts",
+            "**/*.d.cts",
+            "**/node_modules/**",
+            "**/dist/**",
+            "**/build/**",
+            "**/coverage/**",
+            "**/.git/**",
+            "**/*.test.{ts,tsx,mts,cts}",
+            "**/*.spec.{ts,tsx,mts,cts}",
+          ],
           rules: { "eslint/max-params": ["error", { max: 2 }] },
         },
       ],
@@ -267,7 +265,7 @@ describe("createOxlintProjection", () => {
       testFiles: DEFAULT_TEST_FILES,
     });
 
-    expect(projection.file.text).toBe(ORDERED_PROJECTION_TEXT);
+    expect(projection.file.text).toBe(orderedProjectionText);
   });
 
   it("writes no override for a scope that reaches nothing in a slice inside a test folder", () => {

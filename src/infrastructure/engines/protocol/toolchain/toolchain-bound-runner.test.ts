@@ -135,7 +135,7 @@ describe("toolchainBoundNamedChecksRunner", () => {
       address: "authored-class-or-this#class-syntax",
       ruleSet: TOOL_RULE_SET,
       engine: "eslint",
-      checkOptions: { kind: "none" },
+      checkOptions: { kind: "piece" },
       anchor: { kind: "keyword", keyword: "class" },
       pieceRoot: "/install/eslint/authored-class-or-this/class-syntax",
       checkSettings: {},

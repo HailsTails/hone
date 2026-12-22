@@ -98,11 +98,6 @@
     },
     {
       "answers": "value-outside-its-test#test-body",
-      "file": "src/composition/eslint-checks-conformance.integration.test.ts",
-      "findings": 1
-    },
-    {
-      "answers": "value-outside-its-test#test-body",
       "file": "src/domain/language-layer/engine-checks.test.ts",
       "findings": 3
     },
@@ -278,17 +273,7 @@
     },
     {
       "answers": "value-outside-its-test#test-body",
-      "file": "src/infrastructure/engines/oxlint/runner/projection/oxlint-projection.test.ts",
-      "findings": 2
-    },
-    {
-      "answers": "value-outside-its-test#test-body",
       "file": "src/infrastructure/engines/oxlint/runner/projection/project.test.ts",
-      "findings": 1
-    },
-    {
-      "answers": "value-outside-its-test#test-body",
-      "file": "src/infrastructure/engines/oxlint/runner/script-exceptions.test.ts",
       "findings": 1
     },
     {
@@ -299,11 +284,6 @@
     {
       "answers": "value-outside-its-test#test-body",
       "file": "src/infrastructure/engines/protocol/child-measurement/measurement-wire.test.ts",
-      "findings": 1
-    },
-    {
-      "answers": "value-outside-its-test#test-body",
-      "file": "src/infrastructure/engines/protocol/engine-run/engine-run.test.ts",
       "findings": 1
     },
     {

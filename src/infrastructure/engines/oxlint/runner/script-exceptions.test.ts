@@ -9,11 +9,6 @@ import { createDefaultPathPort } from "../../../node/path-port.ts";
 import { readOxlintScriptExceptions } from "./script-exceptions.ts";
 import { readOxlintToolchain } from "./toolchain/oxlint-toolchain.ts";
 
-const path = createDefaultPathPort({});
-const root = absolutePathSchema.parse(
-  path.join({ segments: [import.meta.dirname, "../../../../.."] }),
-);
-
 it.each([
   {
     name: "leaves a governing config unreported",
@@ -38,6 +33,10 @@ it.each([
     ],
   },
 ])("$name", ({ manifest, exceptions }) => {
+  const path = createDefaultPathPort({});
+  const root = absolutePathSchema.parse(
+    path.join({ segments: [import.meta.dirname, "../../../../.."] }),
+  );
   const firstEdition = createEdition("1");
   assert(firstEdition.outcome === "ok");
   const config = createRepoPath(".oxlintrc.json");
@@ -82,7 +81,7 @@ it.each([
           pieceRoot: "/hone",
           checkSettings: {},
           edition: firstEdition.value,
-          checkOptions: { kind: "none" },
+          checkOptions: { kind: "piece" },
           anchor: { kind: "keyword", keyword: "function" },
           settings: { rule: "eslint/max-params" },
         },

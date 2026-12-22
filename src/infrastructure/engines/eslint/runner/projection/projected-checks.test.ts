@@ -260,7 +260,7 @@ describe("createProjectedNamedChecks", () => {
           ...walkerBinding,
           ruleSet: TOOL_RULE_SET,
           engine: ESLINT,
-          checkOptions: { kind: "none" },
+          checkOptions: { kind: "piece" },
           settings: SKIPPED_TESTS_BINDING.settings,
         },
       ],
@@ -538,7 +538,7 @@ describe("createProjectedNamedChecks", () => {
           address: "leftover-debugging#debug-call",
           ruleSet: TOOL_RULE_SET,
           engine: "eslint",
-          checkOptions: { kind: "none" },
+          checkOptions: { kind: "piece" },
           anchor: { kind: "file" },
           pieceRoot: "/install/pieces/leftover-debugging",
           settings: {
@@ -561,7 +561,7 @@ describe("createProjectedNamedChecks", () => {
           symptom: "leftover-debugging",
           check: "debug-call",
           ruleId: "hone/leftover-debugging#debug-call",
-          options: [],
+          options: [{ allowed: ["warn"] }],
         },
       ],
     });

@@ -459,6 +459,125 @@ describe("conformedNamedCases", () => {
     ]);
   });
 
+  it("asks for ESLint's own rules and passes the reached edition's options for a piece reusing a core rule", async () => {
+    const acmeRuleSet = createRuleSetName("acme");
+    assert(acmeRuleSet.outcome === "ok");
+    const classFile = createRepoPath("cases/class.ts");
+    assert(classFile.outcome === "ok");
+    const thirdEdition = createEdition("3");
+    assert(thirdEdition.outcome === "ok");
+    const reusedRule: PieceRule = { meta: { type: "suggestion" }, create: () => ({}) };
+    const readSources = vi.fn<ReusedRuleSourcesPort["read"]>().mockResolvedValue({
+      outcome: "ok",
+      value: { read: () => ({ outcome: "ok", value: reusedRule }) },
+    });
+    const lintSourceCases = vi
+      .fn<EslintPort["lintSourceCases"]>()
+      .mockResolvedValue(CLASS_VERDICTS);
+
+    await conformedNamedCases({
+      binding: createAcmePieceBinding({
+        address: "authored-class-or-this#static-members-only",
+        ruleSetName: acmeRuleSet.value,
+        edition: thirdEdition.value,
+        settings: {
+          pluginNamespace: "acme",
+          reuses: "eslint",
+          rule: "no-restricted-syntax",
+          options: ["ThrowStatement"],
+          optionsByEdition: { "2": ["ThrowStatement", "TryStatement"] },
+        },
+      }),
+      cases: [{ ...CLASS_CASE, fileName: classFile.value }],
+      path: POSIX_PATH,
+      modules: { load: vi.fn<ModuleLoaderPort["load"]>() },
+      eslint: {
+        lintSourceCases,
+        reusedRuleSources: {
+          readPeers: vi.fn<ReusedRuleSourcesPort["readPeers"]>(),
+          read: readSources,
+        },
+      },
+    });
+
+    expect(readSources.mock.calls).toEqual([[{ sources: ["eslint"] }]]);
+    expect(lintSourceCases.mock.calls).toEqual([
+      [
+        {
+          cwd: PIECE_ROOT,
+          plugin: { rules: { "no-restricted-syntax": reusedRule } },
+          pluginNamespace: "acme",
+          rule: "no-restricted-syntax",
+          options: ["ThrowStatement", "TryStatement"],
+          cases: [{ ...CLASS_CASE, fileName: classFile.value }],
+        },
+      ],
+    ]);
+  });
+
+  it("lints only the cases its check's scope reaches and flags nothing in the others", async () => {
+    const acmeRuleSet = createRuleSetName("acme");
+    assert(acmeRuleSet.outcome === "ok");
+    const testFile = createRepoPath("src/load.test.ts");
+    assert(testFile.outcome === "ok");
+    const productionFile = createRepoPath("src/load.ts");
+    assert(productionFile.outcome === "ok");
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    const reusedRule: PieceRule = { meta: { type: "suggestion" }, create: () => ({}) };
+    const lintSourceCases = vi
+      .fn<EslintPort["lintSourceCases"]>()
+      .mockResolvedValue({ outcome: "ok", value: [{ caseName: "in a test", flaggedLines: [1] }] });
+
+    const verdicts = await conformedNamedCases({
+      binding: {
+        ...createAcmePieceBinding({
+          address: "authored-class-or-this#static-members-only",
+          ruleSetName: acmeRuleSet.value,
+          edition: firstEdition.value,
+          settings: REUSED_EXTRANEOUS_CLASS,
+        }),
+        scope: "tests",
+      },
+      cases: [
+        { ...CLASS_CASE, name: "in a test", fileName: testFile.value },
+        { ...CLASS_CASE, name: "in production", fileName: productionFile.value },
+      ],
+      path: POSIX_PATH,
+      modules: { load: vi.fn<ModuleLoaderPort["load"]>() },
+      eslint: {
+        lintSourceCases,
+        reusedRuleSources: {
+          readPeers: vi.fn<ReusedRuleSourcesPort["readPeers"]>(),
+          read: vi.fn<ReusedRuleSourcesPort["read"]>().mockResolvedValue({
+            outcome: "ok",
+            value: { read: () => ({ outcome: "ok", value: reusedRule }) },
+          }),
+        },
+      },
+    });
+
+    expect(verdicts).toEqual({
+      outcome: "ok",
+      value: [
+        { caseName: "in a test", flaggedLines: [1] },
+        { caseName: "in production", flaggedLines: [] },
+      ],
+    });
+    expect(lintSourceCases.mock.calls).toEqual([
+      [
+        {
+          cwd: PIECE_ROOT,
+          plugin: { rules: { "no-extraneous-class": reusedRule } },
+          pluginNamespace: "acme",
+          rule: "no-extraneous-class",
+          options: [],
+          cases: [{ ...CLASS_CASE, name: "in a test", fileName: testFile.value }],
+        },
+      ],
+    ]);
+  });
+
   it("lints no case and is piece-invalid, naming the module, when the piece's plugin cannot load", async () => {
     const acmeRuleSet = createRuleSetName("acme");
     assert(acmeRuleSet.outcome === "ok");

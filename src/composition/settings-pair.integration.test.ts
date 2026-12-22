@@ -486,7 +486,7 @@ const AVAILABLE_CHECKS = [
   {
     position: 1,
     name: "stub-implementation",
-    engines: [{ name: "walker" }],
+    engines: [{ name: "walker" }, { name: "eslint" }],
   },
   {
     position: 2,
@@ -496,7 +496,7 @@ const AVAILABLE_CHECKS = [
   {
     position: 3,
     name: "throw-statement",
-    engines: [{ name: "walker" }],
+    engines: [{ name: "walker" }, { name: "eslint" }],
   },
 ];
 

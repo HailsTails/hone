@@ -1,0 +1,33 @@
+{
+  "version": 2,
+  "anchor": {
+    "kind": "file"
+  },
+  "scope": "tests",
+  "settings": {
+    "pluginNamespace": "hone-module-or-global-patched-module-mock-call",
+    "reuses": "eslint",
+    "rule": "no-restricted-syntax",
+    "optionsByEdition": {
+      "1": [
+        "CallExpression[callee.type='MemberExpression'][callee.computed=false][callee.property.type='Identifier'][callee.property.name='mock'][callee.object.type='Identifier'][callee.object.name='vi']"
+      ],
+      "2": [
+        "CallExpression[callee.type='MemberExpression'][callee.computed=false][callee.property.type='Identifier'][callee.property.name='mock'][callee.object.type='Identifier'][callee.object.name='vi']",
+        "CallExpression[callee.type='MemberExpression'][callee.object.type='Identifier'][callee.object.name='vi']:matches([callee.computed=false][callee.property.type='Identifier'][callee.property.name=/^(?:stubGlobal|stubEnv)$/], [callee.computed=true][callee.property.value=/^(?:stubGlobal|stubEnv)$/], [callee.computed=true][callee.property.quasis.length=1][callee.property.quasis.0.value.cooked=/^(?:stubGlobal|stubEnv)$/])",
+        "AssignmentExpression:has(> :matches(MemberExpression[object.type='Identifier'][object.name='process']:matches([computed=false][property.name='env'], [computed=true][property.value='env'], [computed=true][property.quasis.length=1][property.quasis.0.value.cooked='env']), MemberExpression:has(> MemberExpression[object.type='Identifier'][object.name='process']:matches([computed=false][property.name='env'], [computed=true][property.value='env'], [computed=true][property.quasis.length=1][property.quasis.0.value.cooked='env']).object)).left)",
+        "UnaryExpression[operator='delete']:has(> :matches(MemberExpression[object.type='Identifier'][object.name='process']:matches([computed=false][property.name='env'], [computed=true][property.value='env'], [computed=true][property.quasis.length=1][property.quasis.0.value.cooked='env']), MemberExpression:has(> MemberExpression[object.type='Identifier'][object.name='process']:matches([computed=false][property.name='env'], [computed=true][property.value='env'], [computed=true][property.quasis.length=1][property.quasis.0.value.cooked='env']).object)).argument)",
+        "UpdateExpression:has(> :matches(MemberExpression[object.type='Identifier'][object.name='process']:matches([computed=false][property.name='env'], [computed=true][property.value='env'], [computed=true][property.quasis.length=1][property.quasis.0.value.cooked='env']), MemberExpression:has(> MemberExpression[object.type='Identifier'][object.name='process']:matches([computed=false][property.name='env'], [computed=true][property.value='env'], [computed=true][property.quasis.length=1][property.quasis.0.value.cooked='env']).object)).argument)"
+      ],
+      "3": [
+        "CallExpression[callee.type='MemberExpression'][callee.computed=false][callee.property.type='Identifier'][callee.property.name='mock'][callee.object.type='Identifier'][callee.object.name='vi']",
+        "CallExpression[callee.type='MemberExpression'][callee.object.type='Identifier'][callee.object.name='vi']:matches([callee.computed=false][callee.property.type='Identifier'][callee.property.name=/^(?:stubGlobal|stubEnv)$/], [callee.computed=true][callee.property.value=/^(?:stubGlobal|stubEnv)$/], [callee.computed=true][callee.property.quasis.length=1][callee.property.quasis.0.value.cooked=/^(?:stubGlobal|stubEnv)$/])",
+        "AssignmentExpression:has(> :matches(MemberExpression[object.type='Identifier'][object.name='process']:matches([computed=false][property.name='env'], [computed=true][property.value='env'], [computed=true][property.quasis.length=1][property.quasis.0.value.cooked='env']), MemberExpression:has(> MemberExpression[object.type='Identifier'][object.name='process']:matches([computed=false][property.name='env'], [computed=true][property.value='env'], [computed=true][property.quasis.length=1][property.quasis.0.value.cooked='env']).object)).left)",
+        "UnaryExpression[operator='delete']:has(> :matches(MemberExpression[object.type='Identifier'][object.name='process']:matches([computed=false][property.name='env'], [computed=true][property.value='env'], [computed=true][property.quasis.length=1][property.quasis.0.value.cooked='env']), MemberExpression:has(> MemberExpression[object.type='Identifier'][object.name='process']:matches([computed=false][property.name='env'], [computed=true][property.value='env'], [computed=true][property.quasis.length=1][property.quasis.0.value.cooked='env']).object)).argument)",
+        "UpdateExpression:has(> :matches(MemberExpression[object.type='Identifier'][object.name='process']:matches([computed=false][property.name='env'], [computed=true][property.value='env'], [computed=true][property.quasis.length=1][property.quasis.0.value.cooked='env']), MemberExpression:has(> MemberExpression[object.type='Identifier'][object.name='process']:matches([computed=false][property.name='env'], [computed=true][property.value='env'], [computed=true][property.quasis.length=1][property.quasis.0.value.cooked='env']).object)).argument)",
+        "CallExpression[callee.type='MemberExpression'][callee.computed=false][callee.property.type='Identifier'][callee.property.name=/^(?:mock|doMock|unstable_mockModule)$/][callee.object.type='Identifier'][callee.object.name='jest']"
+      ]
+    }
+  },
+  "editions": ["1", "2", "3"]
+}

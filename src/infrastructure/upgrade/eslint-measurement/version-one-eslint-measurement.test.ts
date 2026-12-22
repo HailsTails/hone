@@ -26,7 +26,7 @@ const ESLINT_BINDING = {
   pieceRoot: "/install/eslint/loop-keyword/loops",
   settings: {},
   checkSettings: {},
-  checkOptions: { kind: "none" },
+  checkOptions: { kind: "piece" },
 } satisfies Omit<LintCheckBinding, "edition">;
 
 const WALKER_BINDING = {

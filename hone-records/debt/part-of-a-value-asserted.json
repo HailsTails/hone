@@ -8,11 +8,6 @@
     },
     {
       "answers": "part-of-a-value-asserted#test-body",
-      "file": "delivery/packaging/recipe-examples/flagged-forms.test.ts",
-      "findings": 1
-    },
-    {
-      "answers": "part-of-a-value-asserted#test-body",
       "file": "delivery/packaging/type-declarations/eslint-plugin-type.test.ts",
       "findings": 1
     },
@@ -45,11 +40,6 @@
       "answers": "part-of-a-value-asserted#test-body",
       "file": "delivery/speed-baseline/speed-baseline-report.test.ts",
       "findings": 1
-    },
-    {
-      "answers": "part-of-a-value-asserted#test-body",
-      "file": "src/application/run/engines/named-engines-run.test.ts",
-      "findings": 4
     },
     {
       "answers": "part-of-a-value-asserted#test-body",
@@ -148,11 +138,6 @@
     },
     {
       "answers": "part-of-a-value-asserted#test-body",
-      "file": "src/infrastructure/engines/eslint/runner/runner.test.ts",
-      "findings": 1
-    },
-    {
-      "answers": "part-of-a-value-asserted#test-body",
       "file": "src/infrastructure/engines/eslint/runner/toolchain/eslint-9/eslint-9-engine.test.ts",
       "findings": 1
     },
@@ -220,11 +205,6 @@
       "answers": "part-of-a-value-asserted#test-body",
       "file": "src/infrastructure/engines/protocol/conformance.test.ts",
       "findings": 6
-    },
-    {
-      "answers": "part-of-a-value-asserted#test-body",
-      "file": "src/infrastructure/engines/protocol/engine-run/engine-run.test.ts",
-      "findings": 7
     },
     {
       "answers": "part-of-a-value-asserted#test-body",

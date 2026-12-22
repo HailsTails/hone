@@ -42,7 +42,6 @@ export const readEslintCheckOptions = (request: {
   readonly checkOptions: CheckOptionBinding["checkOptions"];
 }): RuleOptions => {
   const { checkOptions } = request;
-  if (checkOptions.kind === "none") return [];
   return checkOptions.kind === "piece" ? ruleOptionsOf(request) : eslintArguments(checkOptions);
 };
 

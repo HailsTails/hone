@@ -32,11 +32,6 @@ import { loadFailureDetail } from "../infrastructure/printed-report/load-failure
 
 const INSTALL_ROOT = absolutePathSchema.parse(`${import.meta.dirname}/../..`);
 
-const DEVELOPMENT_PEERS = defaultEslintToolchainPeers({
-  installRoot: INSTALL_ROOT,
-  installForm: "source",
-});
-
 const ESLINT_CHECKS: readonly CheckAddressText[] = [
   "authored-class-or-this#class-keyword",
   "authored-class-or-this#static-members-only",
@@ -56,10 +51,21 @@ const ESLINT_CHECKS: readonly CheckAddressText[] = [
   "work-inside-a-condition#else-after-an-exit",
 ];
 
-describe.each(["eslint", "oxlint"] as const)(
-  "the %s runner conforms to every ESLint check’s flag and allow cases",
-  (engine) => {
-    it.each(ESLINT_CHECKS)(
+const ESLINT_ONLY_CHECKS: readonly CheckAddressText[] = [
+  "answer-set-in-a-hook#hook-answer",
+  "double-with-a-body#stub-implementation",
+  "export-from-a-test#test-file-export",
+  "module-or-global-patched#module-mock-call",
+  "throw-or-catch-in-a-test#throw-statement",
+];
+
+describe.each([
+  { engine: "eslint", checks: [...ESLINT_CHECKS, ...ESLINT_ONLY_CHECKS] },
+  { engine: "oxlint", checks: ESLINT_CHECKS },
+] as const)(
+  "the $engine runner conforms to every ESLint check’s flag and allow cases",
+  ({ engine, checks }) => {
+    it.each(checks)(
       "%s has no conformance failure over its flag and allow cases",
       async (check) => {
         const path = createDefaultPathPort({});
@@ -90,7 +96,12 @@ describe.each(["eslint", "oxlint"] as const)(
 );
 
 describe("the ESLint checks runner on eslint-9, built as the shipped one is", () => {
-  it.each(ESLINT_CHECKS)(
+  const developmentPeers = defaultEslintToolchainPeers({
+    installRoot: INSTALL_ROOT,
+    installForm: "source",
+  });
+
+  it.each([...ESLINT_CHECKS, ...ESLINT_ONLY_CHECKS])(
     "%s has no conformance failure over its flag and allow cases",
     async (check) => {
       const path = createDefaultPathPort({});
@@ -98,7 +109,7 @@ describe("the ESLint checks runner on eslint-9, built as the shipped one is", ()
         toolchainBoundNamedChecksRunner({
           fileScope: "typescript",
           toolchain: loadEslintToolchain({
-            peers: { location: DEVELOPMENT_PEERS.location, modules: eslint9ToolchainModules },
+            peers: { location: developmentPeers.location, modules: eslint9ToolchainModules },
           }),
           projectedKinds: ESLINT_PROJECTED_KINDS,
           runnerOf: (toolchain) => {
@@ -112,7 +123,7 @@ describe("the ESLint checks runner on eslint-9, built as the shipped one is", ()
               eslint: createEslintPort({
                 toolchain,
                 reusedRuleSources: createReusedRuleSourcesPort({
-                  location: DEVELOPMENT_PEERS.location,
+                  location: developmentPeers.location,
                   modules: eslint9ToolchainModules,
                 }),
               }),

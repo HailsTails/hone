@@ -1,0 +1,18 @@
+{
+  "version": 2,
+  "anchor": {
+    "kind": "file"
+  },
+  "scope": "tests",
+  "settings": {
+    "pluginNamespace": "hone-export-from-a-test-test-file-export",
+    "reuses": "eslint",
+    "rule": "no-restricted-syntax",
+    "options": [
+      "Program > ExportNamedDeclaration:not([declaration=null][specifiers.length=0])",
+      "Program > ExportDefaultDeclaration",
+      "Program > ExportAllDeclaration",
+      "Program > TSExportAssignment"
+    ]
+  }
+}

@@ -14,7 +14,6 @@ import { createEdition } from "../../../../domain/rule-set/create-edition.ts";
 import type { CheckBinding, LintCheckBinding } from "../../../../domain/runner/check-binding.ts";
 import { everyOk } from "../../../../domain/settings/every-ok.ts";
 import { createPathPort } from "../../../node/path-port.ts";
-import type { NamedChecksRunReport } from "../checks/checks-runner-types.ts";
 import { createNamedEnginePort, createRunnerLoader, mapReportToEngineRun } from "./engine-run.ts";
 
 const REPO = "/repo";
@@ -51,9 +50,15 @@ describe("createRunnerLoader", () => {
 
     const loadedRunner = loadedNamedRunnerOf({ ...LOCATION, installRoot: installRoot.value });
 
-    await expect(loadedRunner).resolves.toMatchObject({
+    await expect(loadedRunner).resolves.toEqual({
       outcome: "ok",
-      value: { fileScope: "tracked", projectedKinds: [] },
+      value: {
+        fileScope: "tracked",
+        projectedKinds: [],
+        run: expect.any(Function),
+        conform: expect.any(Function),
+        project: expect.any(Function),
+      },
     });
     expect(runnerModuleOf).toHaveBeenCalledExactlyOnceWith({
       ...LOCATION,
@@ -62,14 +67,30 @@ describe("createRunnerLoader", () => {
   });
 
   it.each([
-    { field: "namedChecksRunner", exported: {} },
+    {
+      field: "namedChecksRunner",
+      exported: {},
+      detail: "✖ Invalid input: expected object, received undefined\n  → at namedChecksRunner",
+    },
     {
       field: "fileScope",
       exported: { namedChecksRunner: { ...namedRunner(), fileScope: "unknown" } },
+      detail:
+        '✖ Invalid option: expected one of "tracked"|"typescript"\n  → at namedChecksRunner.fileScope',
     },
-    { field: "conform", exported: { namedChecksRunner: { ...namedRunner(), conform: undefined } } },
-    { field: "project", exported: { namedChecksRunner: { ...namedRunner(), project: undefined } } },
-  ])("refuses an invalid runner export at $field", async ({ field, exported }) => {
+    {
+      field: "conform",
+      exported: { namedChecksRunner: { ...namedRunner(), conform: undefined } },
+      detail:
+        "✖ Invalid input: expected function, received undefined\n  → at namedChecksRunner.conform",
+    },
+    {
+      field: "project",
+      exported: { namedChecksRunner: { ...namedRunner(), project: undefined } },
+      detail:
+        "✖ Invalid input: expected function, received undefined\n  → at namedChecksRunner.project",
+    },
+  ])("refuses an invalid runner export at $field", async ({ exported, detail }) => {
     const installRoot = createAbsoluteRoot(INSTALL);
     assert(installRoot.outcome === "ok");
     const runnerModuleOf = vi
@@ -79,13 +100,9 @@ describe("createRunnerLoader", () => {
 
     const loadedRunner = loadedNamedRunnerOf({ ...LOCATION, installRoot: installRoot.value });
 
-    await expect(loadedRunner).resolves.toMatchObject({
+    await expect(loadedRunner).resolves.toEqual({
       outcome: "failed",
-      error: {
-        kind: "runner-invalid",
-        mechanism: "walker",
-        detail: expect.stringContaining(field),
-      },
+      error: { kind: "runner-invalid", mechanism: "walker", detail },
     });
   });
 
@@ -123,7 +140,7 @@ const ESLINT_BINDING = {
   ruleSet: "hone",
   address: "leftover-debugging#debug-statement",
   engine: "eslint",
-  checkOptions: { kind: "none" },
+  checkOptions: { kind: "piece" },
 } satisfies Omit<LintCheckBinding, "edition">;
 const REQUEST = {
   answered: [],
@@ -263,17 +280,7 @@ describe("createNamedEnginePort", () => {
       projectedKinds: [],
       run: vi.fn<RunnerCall>().mockResolvedValue({
         outcome: "ok",
-        value: {
-          hits: [],
-          nativeExceptions: [],
-          measured: [{ check: BINDING.address, file: CONFIG }],
-          inapplicable: [],
-          projection: "none",
-          slices: [],
-          nestedConfigurations: [],
-          unprojectedFolders: [],
-          misnamedRuleIds: [],
-        },
+        value: { ...MEASURED_REPORT, inapplicable: [] },
       }),
       conform: vi.fn(),
       project: vi.fn(),
@@ -289,12 +296,16 @@ describe("createNamedEnginePort", () => {
 
     const reported = await engine.value.run(request);
 
-    expect(reported).toMatchObject({
+    expect(reported).toEqual({
       outcome: "failed",
       error: {
         kind: "runner-failed",
         mechanism: "walker",
-        failure: { kind: "runner-invalid-output" },
+        failure: {
+          kind: "runner-invalid-output",
+          detail:
+            "a measured pair names leftover-debugging#debug-call in tsconfig.json, which the request did not hold",
+        },
       },
     });
   });
@@ -439,6 +450,7 @@ describe("createNamedEnginePort", () => {
       run: vi.fn().mockResolvedValue({
         outcome: "ok",
         value: {
+          ...MEASURED_REPORT,
           hits: [
             {
               check: BINDING.address,
@@ -447,14 +459,8 @@ describe("createNamedEnginePort", () => {
               snippet: "class Found {}",
             },
           ],
-          nativeExceptions: [],
           measured: [],
           inapplicable: [],
-          projection: "none",
-          slices: [],
-          nestedConfigurations: [],
-          unprojectedFolders: [],
-          misnamedRuleIds: [],
         },
       }),
     };
@@ -469,12 +475,16 @@ describe("createNamedEnginePort", () => {
 
     const reported = await engine.value.run(request);
 
-    expect(reported).toMatchObject({
+    expect(reported).toEqual({
       outcome: "failed",
       error: {
         kind: "runner-failed",
         mechanism: "walker",
-        failure: { kind: "runner-invalid-output" },
+        failure: {
+          kind: "runner-invalid-output",
+          detail:
+            "a hit names leftover-debugging#debug-call in src/elsewhere.ts, which the request did not hold",
+        },
       },
     });
   });
@@ -513,12 +523,16 @@ describe("createNamedEnginePort", () => {
 
     const reported = await engine.value.run(request);
 
-    expect(reported).toMatchObject({
+    expect(reported).toEqual({
       outcome: "failed",
       error: {
         kind: "runner-failed",
         mechanism: "walker",
-        failure: { kind: "runner-invalid-output" },
+        failure: {
+          kind: "runner-invalid-output",
+          detail:
+            "✖ Invalid discriminator value. Expected 'piece-invalid' | 'pieces-on-old-names' | 'tool-failed' | 'file-unreadable' | 'plugin-conflict' | 'team-config-unloadable' | 'runner-invalid-output' | 'file-unparseable' | 'toolchain-unavailable' | 'toolchain-shadowed'\n  → at error.kind",
+        },
       },
     });
   });
@@ -553,14 +567,14 @@ describe("createNamedEnginePort", () => {
 
     const reported = await engine.value.run(request);
 
-    expect(reported).toMatchObject({
+    expect(reported).toEqual({
       outcome: "failed",
       error: {
         kind: "runner-failed",
         mechanism: "walker",
         failure: {
           kind: "runner-invalid-output",
-          detail: expect.stringContaining("engine crashed"),
+          detail: "the runner call threw or rejected: engine crashed",
         },
       },
     });
@@ -621,18 +635,19 @@ describe("createNamedEnginePort", () => {
       ...createRequest({ file: file.value, config: config.value, repoRoot, installRoot }),
       bindings: [binding, { ...ESLINT_BINDING, edition: firstEdition.value }],
     };
-    const report: NamedChecksRunReport = {
+    const observed = {
       projection: "current",
       slices: [],
       measured: [],
-      inapplicable: [],
       hits: [],
       nativeExceptions: [],
       nestedConfigurations: [],
       unprojectedFolders: [],
       misnamedRuleIds: [],
     };
-    const run = vi.fn<RunnerCall>().mockResolvedValue({ outcome: "ok", value: report });
+    const run = vi
+      .fn<RunnerCall>()
+      .mockResolvedValue({ outcome: "ok", value: { ...observed, inapplicable: [] } });
     const runnerModuleOf = vi.fn<RunnerModuleOf>().mockResolvedValue({
       outcome: "ok",
       value: { namedChecksRunner: { ...namedRunner(), run } },
@@ -647,9 +662,15 @@ describe("createNamedEnginePort", () => {
 
     const scopedRun = await engine.value.run(request);
 
-    expect(scopedRun).toMatchObject({
+    expect(scopedRun).toEqual({
       outcome: "ok",
-      value: { coverage: { kind: "scoped", candidateFiles: [FILE_A, CONFIG], inapplicable: [] } },
+      value: {
+        ...observed,
+        mechanism: "eslint",
+        coverableKinds: [],
+        coverage: { kind: "scoped", candidateFiles: [FILE_A, CONFIG], inapplicable: [] },
+        comparedOutputs: [],
+      },
     });
   });
 
