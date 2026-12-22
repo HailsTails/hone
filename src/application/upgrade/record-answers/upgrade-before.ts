@@ -87,11 +87,6 @@ const projectRequestOf = (request: {
   };
 };
 
-const validationFailed = (detail: string): Result<never, EnginePassFailure> => ({
-  outcome: "failed",
-  error: { kind: "version-one-run-failed", detail },
-});
-
 export const mapClauseRuleIdsToCheckRules = (request: {
   readonly checks: readonly (readonly [CheckAddressText, ClauseAddress])[];
   readonly clauseRuleIds: readonly ClauseRuleId[];
@@ -104,7 +99,7 @@ export const mapClauseRuleIdsToCheckRules = (request: {
     resolve: ([check, clause]): Result<readonly [CheckAddressText, string], EnginePassFailure> => {
       const id = readClauseEntry({ index: clauseRuleIds, clause });
       return id === undefined
-        ? validationFailed(`the version one projection names no rule for ${check}`)
+        ? { outcome: "failed", error: { kind: "check-without-projected-rule", check } }
         : { outcome: "ok", value: [check, id] };
     },
   });

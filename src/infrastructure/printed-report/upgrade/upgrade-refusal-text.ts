@@ -25,6 +25,7 @@ import type { TeamDefinitionKind } from "../../../application/ports/upgrade/vers
 import { mapCheckNamesToAddressText } from "../../../domain/language-layer/check-address-text.ts";
 import type { InvalidRecord } from "../../../domain/records/discipline-exceptions/exception-record.ts";
 import type { ClauseNameRefusal } from "../../../domain/records/upgrade/upgrade-refusal.ts";
+import { createRunLoadFailure } from "../../../domain/report/run-load-failure.ts";
 import type { AbsolutePath } from "../../../domain/repository/absolute-path-types.ts";
 import type { RepoPath } from "../../../domain/repository/repo-path-types.ts";
 import type { ClauseAddress } from "../../../domain/rule-set/clause-address-types.ts";
@@ -150,8 +151,26 @@ const mapOracleFailureToLines = (request: {
 }): readonly string[] => {
   const { failure } = request;
   switch (failure.kind) {
-    case "version-one-run-failed":
-      return [`version 1's own run could not be made (${failure.detail}). ${FIX_WHAT_IT_NAMES}`];
+    case "tool-catalogue-missing":
+      return [
+        `version 1's own run could not be made, because Hone's own catalogue is not among the upgrade's catalogues. ${FAULT_IN_HONE}`,
+      ];
+    case "version-one-bindings-unread":
+      return [
+        `version 1's own run could not be made, because its check bindings could not be read. ${FIX_EACH_LOAD_FAILURE}`,
+        ...mapRunLoadFailureToLines({
+          failure: createRunLoadFailure({ source: failure.failure }),
+          upgradeCommand: undefined,
+        }),
+      ];
+    case "check-without-version-one-clause":
+      return [
+        `version 1's own run could not be made, because ${failure.mechanism} reported ${failure.check} without a selected version 1 clause. ${FAULT_IN_HONE}`,
+      ];
+    case "check-without-projected-rule":
+      return [
+        `version 1's own run could not be made, because the version 1 projection names no rule for ${failure.check}. ${FAULT_IN_HONE}`,
+      ];
     case "version-one-settings-refused":
     case "version-one-names-refused":
       return [mapVersionOneRefusalToHeading(failure), ...mapVersionOneRefusalsToLines({ failure })];

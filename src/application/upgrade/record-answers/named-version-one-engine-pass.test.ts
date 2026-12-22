@@ -663,6 +663,63 @@ describe("createNamedVersionOneEnginePass", () => {
     });
   });
 
+  it("refuses when Hone's own catalogue is not among the upgrade's catalogues", async () => {
+    const loops = createClauseAddress("CD-15#loops");
+    assert(loops.outcome === "ok");
+    const fixtures = createPassFixtures({ loops: loops.value });
+    const roots = everyOk({ entries: [REPO, INSTALL] as const, resolve: createAbsoluteRoot });
+    assert(roots.outcome === "ok");
+    const [repoRoot, installRoot] = roots.value;
+    const acmeName = createRuleSetName("acme");
+    assert(acmeName.outcome === "ok");
+    const pass = createNamedVersionOneEnginePass({
+      ...fixtures.input,
+      repoRoot,
+      installRoot,
+      versionOne: createVersionOneContent({
+        catalogues: [{ ...fixtures.upgradeCatalogue, ruleSet: { name: acmeName.value } }],
+      }),
+    });
+
+    const found = await pass.findingsFor({ records: [] });
+
+    expect(found).toEqual({ outcome: "failed", error: { kind: "tool-catalogue-missing" } });
+    expect(fixtures.input.checkProjection).not.toHaveBeenCalled();
+  });
+
+  it("refuses with the settings failure when version 1's check bindings cannot be read", async () => {
+    const loops = createClauseAddress("CD-15#loops");
+    assert(loops.outcome === "ok");
+    const fixtures = createPassFixtures({ loops: loops.value });
+    const roots = everyOk({ entries: [REPO, INSTALL] as const, resolve: createAbsoluteRoot });
+    assert(roots.outcome === "ok");
+    const [repoRoot, installRoot] = roots.value;
+    const pass = createNamedVersionOneEnginePass({
+      ...fixtures.input,
+      repoRoot,
+      installRoot,
+      versionOne: createVersionOneContent({ catalogues: [fixtures.upgradeCatalogue] }),
+      sources: {
+        ...fixtures.input.sources,
+        ruleSetRoot: vi.fn().mockReturnValue({
+          outcome: "failed",
+          error: { kind: "unknown-rule-set", name: "hone" },
+        }),
+      },
+    });
+
+    const found = await pass.findingsFor({ records: [] });
+
+    expect(found).toEqual({
+      outcome: "failed",
+      error: {
+        kind: "version-one-bindings-unread",
+        failure: { kind: "unknown-rule-set", name: "hone" },
+      },
+    });
+    expect(fixtures.input.checkProjection).not.toHaveBeenCalled();
+  });
+
   it("refuses with the load failure when a selected check's engine cannot load", async () => {
     const loops = createClauseAddress("CD-15#loops");
     assert(loops.outcome === "ok");

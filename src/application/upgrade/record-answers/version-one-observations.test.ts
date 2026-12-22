@@ -125,8 +125,9 @@ describe("versionOneObservationsOf", () => {
     expect(observed).toEqual({
       outcome: "failed",
       error: {
-        kind: "version-one-run-failed",
-        detail: "eslint reported rebinding#test-body without a selected version one clause",
+        kind: "check-without-version-one-clause",
+        mechanism: "eslint",
+        check: "rebinding#test-body",
       },
     });
   });

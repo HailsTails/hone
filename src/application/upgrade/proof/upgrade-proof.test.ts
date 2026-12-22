@@ -1725,12 +1725,12 @@ describe("upgradeProof", () => {
       createScenario: () => ({
         answered: {
           outcome: "failed",
-          error: { kind: "version-one-run-failed", detail: "the eslint runner threw" },
+          error: { kind: "tool-catalogue-missing" },
         },
         before: VERSION_ONE_PASSING,
         error: {
           kind: "oracle-failed",
-          failure: { kind: "version-one-run-failed", detail: "the eslint runner threw" },
+          failure: { kind: "tool-catalogue-missing" },
           unrestored: [],
           removedByVersionOne: [],
         },

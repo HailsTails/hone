@@ -338,7 +338,7 @@ describe("createAnsweringOracle", () => {
       versionOne: createVersionOneContent({ catalogues: fixtures.catalogues }),
       pass: {
         outcome: "failed",
-        error: { kind: "version-one-run-failed", detail: "the eslint runner threw" },
+        error: { kind: "tool-catalogue-missing" },
       },
     });
 
@@ -346,7 +346,7 @@ describe("createAnsweringOracle", () => {
 
     expect(answers).toEqual({
       outcome: "failed",
-      error: { kind: "version-one-run-failed", detail: "the eslint runner threw" },
+      error: { kind: "tool-catalogue-missing" },
     });
   });
 });

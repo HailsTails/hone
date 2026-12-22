@@ -772,7 +772,7 @@ describe("runUpgrade", () => {
       outcome: "failed",
       error: {
         kind: "oracle-failed",
-        failure: { kind: "version-one-run-failed", detail: "x" },
+        failure: { kind: "tool-catalogue-missing" },
         unrestored: [],
         removedByVersionOne: [],
       },

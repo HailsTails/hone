@@ -32,11 +32,6 @@ type CheckEngineObservations = {
   readonly coverableKinds: GovernedRun["coverableKinds"];
 };
 
-const refused = (detail: string): Result<never, EnginePassFailure> => ({
-  outcome: "failed",
-  error: { kind: "version-one-run-failed", detail },
-});
-
 type SelectedCheckName = {
   readonly mechanism: EngineId;
   readonly name: CheckAddressText;
@@ -114,9 +109,14 @@ const clauseFor = (request: {
 }): Result<ClauseAddress, EnginePassFailure> => {
   const clause = request.names.get(request.mechanism)?.get(request.check);
   return clause === undefined
-    ? refused(
-        `${request.mechanism} reported ${request.check} without a selected version one clause`,
-      )
+    ? {
+        outcome: "failed",
+        error: {
+          kind: "check-without-version-one-clause",
+          mechanism: request.mechanism,
+          check: request.check,
+        },
+      }
     : { outcome: "ok", value: clause };
 };
 
