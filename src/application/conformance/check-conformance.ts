@@ -6,6 +6,7 @@ import { isRepoPath } from "../../domain/repository/repo-path.ts";
 import type { Result } from "../../domain/result.ts";
 import type { RuleSetIdentity } from "../../domain/rule-set/clause-address-types.ts";
 import { TOOL_RULE_SET } from "../../domain/rule-set/clause-address.ts";
+import { createRuleSetFacts } from "../../domain/rule-set/rule-set-facts.ts";
 import {
   createTeamRuleSet,
   RULE_SET_SUFFIX_SEPARATOR,
@@ -99,7 +100,10 @@ const readVocabulary = (
     entries: mapRuleSetsToVocabularyChain({ ruleSets: [placed.identity] }),
     resolve: (ruleSet): Result<readonly Term[], VersionTwoLoadFailure> =>
       request.terms({
-        ruleSetRoot: ruleSet === TOOL_RULE_SET ? request.installRoot : placed.root,
+        ruleSetRoot:
+          createRuleSetFacts({ ruleSet }).filesRoot === "install-root"
+            ? request.installRoot
+            : placed.root,
       }),
   });
   return chain.outcome === "failed"

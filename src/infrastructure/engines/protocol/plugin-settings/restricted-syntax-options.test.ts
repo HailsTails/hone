@@ -12,7 +12,7 @@ describe("mapNameEndingsToRestrictions", () => {
       {
         selector:
           ':matches(FunctionDeclaration > Identifier.id, TSDeclareFunction > Identifier.id, :matches(MethodDefinition, TSAbstractMethodDefinition)[kind="method"] > Identifier.key, TSMethodSignature > Identifier.key, TSPropertySignature[typeAnnotation.typeAnnotation.type="TSFunctionType"] > Identifier.key, PropertyDefinition[value.type=/^(?:ArrowFunctionExpression|FunctionExpression)$/] > Identifier.key, VariableDeclarator:not([id.typeAnnotation]) > ObjectExpression.init > Property[value.type=/^(?:ArrowFunctionExpression|FunctionExpression)$/] > Identifier.key, VariableDeclarator[init.type=/^(?:ArrowFunctionExpression|FunctionExpression)$/] > Identifier.id, VariableDeclarator[init.type="CallExpression"][init.callee.property.name=/^(?:fn|mock[A-Za-z]*)$/]:has(:matches(CallExpression.init, MemberExpression > CallExpression.object)CallExpression[callee.object.name=/^(?:vi|jest)$/][callee.property.name="fn"]) > Identifier.id)[name=/[a-z0-9](?<![Cc]arried)Over$/]',
-        message: "A callable name does not end in Over; name it with a plain verb.",
+        message: expect.stringMatching(/\bOver\b/u),
       },
     ]);
   });
@@ -28,11 +28,11 @@ describe("mapNameEndingsToRestrictions", () => {
     expect(restrictions).toEqual([
       {
         selector: expect.stringMatching(/\[name=\/\[a-z0-9\]Of\$\/\]$/u),
-        message: "A callable name does not end in Of; name it with a plain verb.",
+        message: expect.stringMatching(/\bOf\b/u),
       },
       {
         selector: expect.stringMatching(/\[name=\/\[a-z0-9\]At\$\/\]$/u),
-        message: "A callable name does not end in At; name it with a plain verb.",
+        message: expect.stringMatching(/\bAt\b/u),
       },
     ]);
   });

@@ -3,6 +3,7 @@ import { assert, describe, expect, it, vi } from "vitest";
 import { runCheckConformance } from "../../src/application/conformance/check-conformance.ts";
 import type { NamedConformancePort } from "../../src/application/ports/engine/engine-port.ts";
 import type { NamedCheckExamplesRepository } from "../../src/application/ports/rule-set/named-check-examples.ts";
+import type { SettingsSources } from "../../src/application/ports/settings-sources.ts";
 import type { CheckAddressText } from "../../src/domain/language-layer/check-address-text.ts";
 import { createRepoPath } from "../../src/domain/repository/repo-path.ts";
 import { TOOL_RULE_SET } from "../../src/domain/rule-set/clause-address.ts";
@@ -11,7 +12,6 @@ import type { SourceCase } from "../../src/domain/rule-set/rule-set-types.ts";
 import { everyOk } from "../../src/domain/settings/every-ok.ts";
 import { absolutePathSchema } from "../../src/infrastructure/content-files/absolute-path.ts";
 import { createNamedCheckExamplesRepository } from "../../src/infrastructure/content-files/rule-sets/named-check-examples.ts";
-import { readVocabularyTerms } from "../../src/infrastructure/content-files/vocabulary/read-vocabulary-terms.ts";
 import {
   createChecksRunnerPorts,
   createRequestChecksRunner,
@@ -31,7 +31,6 @@ import { namedChecksRunnerModuleSchema } from "../../src/infrastructure/engines/
 import { namedCheckConformance } from "../../src/infrastructure/engines/protocol/conformance.ts";
 import { toolchainBoundNamedChecksRunner } from "../../src/infrastructure/engines/protocol/toolchain/toolchain-bound-runner.ts";
 import { createDefaultFileRemovalPort } from "../../src/infrastructure/node/file-system/file-removal-port.ts";
-import { createDefaultDirectoryPort } from "../../src/infrastructure/node/file-system/file-system-port.ts";
 import { createDefaultFileTextPort } from "../../src/infrastructure/node/file-system/file-text-port.ts";
 import { createDefaultModuleLoaderPort } from "../../src/infrastructure/node/modules/module-loader-port.ts";
 import { createDefaultPathPort } from "../../src/infrastructure/node/path-port.ts";
@@ -98,13 +97,7 @@ const runShippedConformance = (request: {
     path,
     modules: createDefaultModuleLoaderPort({}),
     examples: request.examples,
-    terms: (termsRequest) =>
-      readVocabularyTerms({
-        fileText,
-        directory: createDefaultDirectoryPort({}),
-        path,
-        ...termsRequest,
-      }),
+    terms: vi.fn<SettingsSources["terms"]>(),
     loadFailureDetail,
     enginePort: {
       load: vi
