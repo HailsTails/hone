@@ -123,11 +123,6 @@
     },
     {
       "answers": "part-of-a-value-asserted#test-body",
-      "file": "src/infrastructure/discipline-exceptions-folder/exception-records.test.ts",
-      "findings": 27
-    },
-    {
-      "answers": "part-of-a-value-asserted#test-body",
       "file": "src/infrastructure/discipline-exceptions-folder/version-one-why-chain.test.ts",
       "findings": 7
     },
