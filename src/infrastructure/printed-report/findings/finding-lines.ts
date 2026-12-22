@@ -100,7 +100,9 @@ const mapCheckToFixNote = (request: {
   } = request;
   if (check.outcome === "failed" || remedy === undefined) return "";
   const examples = content.examplesOfForm({ check: check.value, form: remedy.form });
-  return ` form: ${remedy.form} (${request.showPage({ target: check.value.page })}#${remedy.form}) fix: ${onOneLine({ text: remedy.fix })}${mapExamplesToText({ examples, showPage: request.showPage })}`;
+  const declared = check.value.forms.find(({ name }) => name === remedy.form);
+  const fix = declared === undefined ? "" : ` fix: ${onOneLine({ text: declared.fix })}`;
+  return ` form: ${remedy.form} (${request.showPage({ target: check.value.page })}#${remedy.form})${fix}${mapExamplesToText({ examples, showPage: request.showPage })}`;
 };
 
 export const mapFindingToLine = (request: {

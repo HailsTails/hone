@@ -87,6 +87,7 @@ export type SymptomItem = {
 };
 
 export type CheckItem = {
+  readonly fixes?: { readonly [form: string]: string } | undefined;
   readonly findingSpecifics?: readonly Specific[] | undefined;
   readonly flagsBeyondTheSymptom?: string | undefined;
   readonly misses?: string | undefined;

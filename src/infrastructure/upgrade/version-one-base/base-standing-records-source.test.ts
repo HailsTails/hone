@@ -107,7 +107,7 @@ const SETTINGS_CATALOGUE: SymptomCatalogue = {
       symptom: LOOP_KEYWORD,
       page: "loop-keyword/test-body.md",
       engines: [WALKER],
-      forms: ["a-for-loop"],
+      forms: [{ name: "a-for-loop", fix: "Write out each case the loop would visit." }],
       findingSpecifics: [],
     },
     {
@@ -115,7 +115,12 @@ const SETTINGS_CATALOGUE: SymptomCatalogue = {
       symptom: REBINDING,
       page: "rebinding/test-body.md",
       engines: [WALKER],
-      forms: ["a-let"],
+      forms: [
+        {
+          name: "a-let",
+          fix: "A reassigned local makes the test depend on hidden state. Keep the expected values fixed and assert the interaction you need to observe.",
+        },
+      ],
       findingSpecifics: [],
     },
   ],

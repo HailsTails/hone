@@ -1,4 +1,14 @@
 {
   "flagsBeyondTheSymptom": "unit's own API (edition 1).",
-  "settingsTracedTo": "the edition: backwards compatibility for adopters since the npm release."
+  "settingsTracedTo": "the edition: backwards compatibility for adopters since the npm release.",
+  "fixes": {
+    "a-method-that-picks-or-tests-an-element": "Selecting an element can discard data the caller should see. Assert the whole returned collection.",
+    "a-method-that-computes-a-value": "Computing the expectation can repeat the mistake in the implementation. Write the expected value out.",
+    "a-method-that-mutates": "Mutating the expected collection obscures its final state. State the finished collection so the reader can see what should be returned.",
+    "merging-objects": "Building the expected object by mutation obscures its final shape. Write the whole expected object out, every field the unit returns included.",
+    "building-an-object-from-entries": "Building the expected object from entries hides the shape the assertion promises. Write the whole object out.",
+    "building-an-array-from-a-length": "Generating the expected array hides the sequence being asserted. Write the array out.",
+    "a-math-call": "Calculating the expected number can reproduce the implementation's error. State the expected number directly.",
+    "building-an-expected-value-from-a-template": "Building the expected text from a template can repeat the mistake in the implementation. Write the expected text out."
+  }
 }
