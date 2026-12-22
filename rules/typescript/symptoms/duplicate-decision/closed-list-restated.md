@@ -5,7 +5,7 @@ A closed union of string literals written again as a list of the same strings.
 ## Flags
 
 - In production `.ts` and `.tsx` files, a list of two or more distinct strings that holds exactly the members of a `type` alias's union of string literals, in any order, when that union is declared in the same file or in a file it imports.
-- The list is flagged when it is the first argument of an `.enum(...)` call, such as `z.enum([...])`, or the value of a top-level `const`, through any `as`, `satisfies` or parentheses.
+- The list is flagged when it is the first argument of an `.enum(...)` call, such as `z.enum([...])`, or the value of a top-level variable (`const` or `let`), through any `as`, `satisfies` or parentheses.
 - A list passed as any other value or declared inside a function, a list that repeats a string or holds only some of the members, and a union with a member that is not a string are left alone.
 
 ## Example

@@ -77,6 +77,18 @@ describe("closed lists restating a union", () => {
       ],
     },
     {
+      name: "a top-level list declared with let",
+      source: 'type Side = "left" | "right";\nlet SIDES = ["left", "right"];\n',
+      expected: [
+        {
+          check: ADDRESS,
+          file: "src/sides.ts",
+          anchor: { line: 2, column: 14 },
+          snippet: '["left", "right"]',
+        },
+      ],
+    },
+    {
       name: "a list holding only some of the union's members",
       source: 'type Side = "left" | "right" | "top";\nconst SIDES = ["right", "left"];\n',
       expected: [],

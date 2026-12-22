@@ -76,7 +76,6 @@ const mapListToPlace = (request: {
     return "choice-set";
   }
   return syntaxApi.isVariableDeclaration(parent) &&
-    parent.initializer === outer &&
     syntaxApi.isVariableStatement(parent.parent.parent) &&
     syntaxApi.isSourceFile(parent.parent.parent.parent)
     ? "choice-set"

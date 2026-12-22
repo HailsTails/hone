@@ -17,6 +17,12 @@
       "fileName": "wrapped.ts",
       "source": "export type Side = \"left\" | \"right\";\nexport const SIDES = ([\"left\", \"right\"] as const) satisfies readonly Side[];\n",
       "expectedLines": [2]
+    },
+    {
+      "name": "top-level let list",
+      "fileName": "let-sides.ts",
+      "source": "export type Side = \"left\" | \"right\";\nexport let SIDES = [\"left\", \"right\"];\n",
+      "expectedLines": [2]
     }
   ],
   "allow": [
