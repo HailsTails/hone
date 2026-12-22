@@ -89,7 +89,11 @@ const checkSettingValueRefusalSchema = z.discriminatedUnion("kind", [
     kind: z.literal("not-a-pattern"),
     setting: z.string(),
     entry: z.string(),
-    engine: unconvertedTextSchema,
+    engine: z.strictObject({
+      kind: z.literal("parser-text"),
+      parser: z.literal("regular-expression"),
+      text: z.string(),
+    }),
   }),
 ]);
 

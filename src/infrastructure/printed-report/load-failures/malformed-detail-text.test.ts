@@ -130,4 +130,21 @@ describe("mapMalformedDetailToText", () => {
 
     expect(text).toContain(CHECK_ADDRESS_FORM);
   });
+
+  it("gives a pattern refusal's setting, entry and the regular-expression parser's words", () => {
+    const text = mapMalformedDetailToText({
+      detail: {
+        kind: "check-setting-refused",
+        check: "loop-keyword#loops",
+        refusal: {
+          kind: "not-a-pattern",
+          setting: "trackerPatterns",
+          entry: "(",
+          engine: { kind: "parser-text", parser: "regular-expression", text: "unterminated group" },
+        },
+      },
+    });
+
+    expect(text).toMatch(/trackerPatterns.*"\(".*unterminated group/u);
+  });
 });

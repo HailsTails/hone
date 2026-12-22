@@ -62,6 +62,58 @@ describe("runLoadFailureSchema, a failure no context owns yet", () => {
     expect(parsed).toEqual({ success: true, data: failure });
   });
 
+  it("reads a pattern refusal back with the regular-expression parser's words", () => {
+    const failure = {
+      context: "shared",
+      failure: {
+        kind: "file-malformed",
+        path: "/repo/hone.config.json",
+        detail: {
+          kind: "check-setting-refused",
+          check: "loop-keyword#loops",
+          refusal: {
+            kind: "not-a-pattern",
+            setting: "trackerPatterns",
+            entry: "(",
+            engine: {
+              kind: "parser-text",
+              parser: "regular-expression",
+              text: "unterminated group",
+            },
+          },
+        },
+      },
+    };
+
+    const parsed = runLoadFailureSchema.safeParse(failure);
+
+    expect(parsed).toEqual({ success: true, data: failure });
+  });
+
+  it("refuses a pattern refusal whose words name no parser", () => {
+    const failure = {
+      context: "shared",
+      failure: {
+        kind: "file-malformed",
+        path: "/repo/hone.config.json",
+        detail: {
+          kind: "check-setting-refused",
+          check: "loop-keyword#loops",
+          refusal: {
+            kind: "not-a-pattern",
+            setting: "trackerPatterns",
+            entry: "(",
+            engine: { kind: "unconverted", text: "unterminated group" },
+          },
+        },
+      },
+    };
+
+    const parsed = runLoadFailureSchema.safeParse(failure);
+
+    expect(parsed.success).toBe(false);
+  });
+
   it("refuses a malformed file's detail that says where no words came from", () => {
     const failure = {
       context: "shared",

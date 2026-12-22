@@ -120,7 +120,7 @@ describe("createCheckSettingDeclarations", () => {
           kind: "not-a-pattern",
           setting: "trackerPatterns",
           entry: "(",
-          engine: { kind: "unconverted", text: expect.any(String) },
+          engine: { kind: "parser-text", parser: "regular-expression", text: expect.any(String) },
         },
       },
     });
