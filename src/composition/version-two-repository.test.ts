@@ -48,14 +48,6 @@ const PATH = createPathPort({ flavour: "posix", workingDirectory: () => "/work" 
 
 const MODULE_URL = "file:///install/src/hone.ts";
 
-const UNRESOLVABLE_PATH: PathPort = {
-  ...createPathPort({ flavour: "posix", workingDirectory: () => "/work" }),
-  resolve: ({ path }) => ({
-    outcome: "failed",
-    error: { kind: "working-directory-unusable", path },
-  }),
-};
-
 describe("repoRootOf", () => {
   it("resolves --repo against the working directory", () => {
     const root = repoRootOf({ path: PATH, repo: "shop" });
@@ -67,7 +59,15 @@ describe("repoRootOf", () => {
   });
 
   it("is an arguments-invalid failure naming --repo when it resolves to no absolute path", () => {
-    const root = repoRootOf({ path: UNRESOLVABLE_PATH, repo: "shop" });
+    const unresolvablePath: PathPort = {
+      ...createPathPort({ flavour: "posix", workingDirectory: () => "/work" }),
+      resolve: ({ path }) => ({
+        outcome: "failed",
+        error: { kind: "working-directory-unusable", path },
+      }),
+    };
+
+    const root = repoRootOf({ path: unresolvablePath, repo: "shop" });
 
     expect(root).toEqual({
       outcome: "failed",
@@ -77,10 +77,10 @@ describe("repoRootOf", () => {
 });
 
 describe("createRepositoryLocated", () => {
-  it.each<{ readonly entry: "command" | "api"; readonly moduleUrl: string }>([
+  it.each([
     { entry: "command", moduleUrl: MODULE_URL },
     { entry: "api", moduleUrl: "file:///install/src/rule-set.ts" },
-  ])(
+  ] as const)(
     "gives the repository root and the install the $entry entry runs from",
     ({ entry, moduleUrl }) => {
       const located = createRepositoryLocated({ path: PATH, moduleUrl, repo: "/repo", entry });
@@ -100,9 +100,13 @@ describe("createRepositoryLocated", () => {
       entry: "command",
     });
 
-    expect(located).toMatchObject({
+    expect(located).toEqual({
       outcome: "failed",
-      error: { kind: "install-root-unresolvable" },
+      error: {
+        kind: "install-root-unresolvable",
+        url: "https://example.com/tool-command.js",
+        detail: expect.any(String),
+      },
     });
   });
 });
@@ -175,18 +179,20 @@ describe("createRepositoryStages", () => {
       readMergeBase: vi.fn<GitCommitPort["readMergeBase"]>(),
     };
 
+    const ports = {
+      ...command,
+      namedEngine: { load: vi.fn() },
+      recordsReader: { recordsReadingOf: vi.fn<RecordsReader["recordsReadingOf"]>() },
+      gitCommit,
+      gitTree,
+      directory: memory.directory,
+      recordsSourceOf,
+      settingsSourcesOf: vi.fn<SettingsSourcesOf>(),
+      stagesOver,
+    };
+
     const built = createRepositoryStages({
-      ports: {
-        ...command,
-        namedEngine: { load: vi.fn() },
-        recordsReader: { recordsReadingOf: vi.fn<RecordsReader["recordsReadingOf"]>() },
-        gitCommit,
-        gitTree,
-        directory: memory.directory,
-        recordsSourceOf,
-        settingsSourcesOf: vi.fn<SettingsSourcesOf>(),
-        stagesOver,
-      },
+      ports,
       moduleUrl: MODULE_URL,
       located: { repoRoot, installRoot },
     });
@@ -196,12 +202,7 @@ describe("createRepositoryStages", () => {
       over: [
         [
           {
-            ports: expect.objectContaining({
-              gitCommit,
-              gitTree,
-              recordsSourceOf,
-              git: command.git,
-            }),
+            ports,
             locations: { repoRoot: "/repo", installRoot: "/install", moduleExtension: ".ts" },
           },
         ],

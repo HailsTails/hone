@@ -70,10 +70,10 @@ describe("createRecountedDebt", () => {
     expect(recounted).toEqual([{ place: { file: ledger, index: 0 }, debt, findings: 1 }]);
   });
 
-  it.each<[string, TouchedSet]>([
+  it.each([
     ["unmeasured", { measured: "no", base: { state: "not-given" } }],
     ["left to another run", { measured: "elsewhere" }],
-  ])("lowers an over-counted record when the touched set is %s", (_case, touched) => {
+  ] as const)("lowers an over-counted record when the touched set is %s", (_case, touched) => {
     const paths = everyOk({ entries: [ORDER, LEDGER] as const, resolve: createRepoPath });
     assert(paths.outcome === "ok");
     const [order, ledger] = paths.value;
@@ -223,11 +223,11 @@ describe("createRecountedDebt", () => {
     expect(recounted).toEqual([]);
   });
 
-  it.each<[string, TouchedSet]>([
+  it.each([
     ["unmeasured", { measured: "no", base: { state: "not-given" } }],
     ["left to another run", { measured: "elsewhere" }],
     ["left to a later change", { measured: "later-change" }],
-  ])("writes no missing count on a file %s", (_case, touched) => {
+  ] as const)("writes no missing count on a file %s", (_case, touched) => {
     const paths = everyOk({ entries: [ORDER, LEDGER] as const, resolve: createRepoPath });
     assert(paths.outcome === "ok");
     const [order, ledger] = paths.value;

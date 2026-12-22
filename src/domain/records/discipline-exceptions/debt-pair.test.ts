@@ -33,10 +33,10 @@ describe("readDebtPair", () => {
     expect(read).toBeUndefined();
   });
 
-  it.each<{ readonly name: string; readonly clause: string }>([
+  it.each([
     { name: "reads no pair for another clause on the file", clause: "CD-2#casts" },
     { name: "reads no pair for the clause in a team's rule set", clause: "acme/CD-15#loops" },
-  ])("$name", ({ clause }) => {
+  ] as const)("$name", ({ clause }) => {
     const loops = createClauseAddress("CD-15#loops");
     assert(loops.outcome === "ok");
     const basket = createRepoPath("src/basket.ts");
@@ -52,10 +52,10 @@ describe("readDebtPair", () => {
 });
 
 describe("readEntryDebtPair", () => {
-  it.each<{ readonly name: string; readonly kind: "file-carve-out" | "authorised-location" }>([
+  it.each([
     { name: "reads the held pair a file carve-out entry names", kind: "file-carve-out" },
     { name: "reads the held pair an authorised location entry names", kind: "authorised-location" },
-  ])("$name", ({ kind }) => {
+  ] as const)("$name", ({ kind }) => {
     const loops = createClauseAddress("CD-15#loops");
     assert(loops.outcome === "ok");
     const basket = createRepoPath("src/basket.ts");

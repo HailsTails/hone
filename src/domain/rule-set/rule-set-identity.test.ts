@@ -1,6 +1,5 @@
 import { assert, describe, expect, it } from "vitest";
 
-import type { ClauseAddressParts } from "./clause-address.ts";
 import { createRuleSetName } from "./create-rule-set-name.ts";
 import { type OwnedName, ownedNameOf, ownedNameText, sameOwnedName } from "./rule-set-identity.ts";
 
@@ -49,15 +48,7 @@ describe("sameOwnedName", () => {
 });
 
 describe("ownedNameOf", () => {
-  it.each<
-    readonly [
-      string,
-      (
-        | { readonly ruleSet: ClauseAddressParts["ruleSet"]; readonly name: string }
-        | "not-an-owned-name"
-      ),
-    ]
-  >([
+  it.each([
     ["claimed-type#casts", { ruleSet: "hone", name: "claimed-type#casts" }],
     ["hone/claimed-type#casts", { ruleSet: "hone", name: "claimed-type#casts" }],
     ["acme/claimed-type#casts", { ruleSet: { name: "acme" }, name: "claimed-type#casts" }],
@@ -66,7 +57,7 @@ describe("ownedNameOf", () => {
     ["acme/claimed-type/casts", "not-an-owned-name"],
     ["a/b/c", "not-an-owned-name"],
     ["/x", "not-an-owned-name"],
-  ])("reads %s", (text, expected) => {
+  ] as const)("reads %s", (text, expected) => {
     const owned = ownedNameOf({ text });
 
     expect(owned).toEqual(expected);

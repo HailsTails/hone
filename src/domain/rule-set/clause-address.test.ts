@@ -1,7 +1,6 @@
 import { assert, describe, expect, it } from "vitest";
 
 import {
-  type ClauseAddressParts,
   clauseAddressOf,
   clauseAddressPartsOf,
   clauseAddressText,
@@ -53,14 +52,14 @@ describe("clauseAddressText", () => {
 });
 
 describe("clauseAddressOf", () => {
-  it.each<readonly [string, ClauseAddressParts | "not-a-clause-address"]>([
+  it.each([
     ["CD-1#casts", { ruleSet: "hone", discipline: "CD-1", clause: "casts" }],
     ["hone/CD-1#casts", { ruleSet: "hone", discipline: "CD-1", clause: "casts" }],
     ["acme/CD-1#casts", { ruleSet: { name: "acme" }, discipline: "CD-1", clause: "casts" }],
     ["Acme/CD-1#casts", "not-a-clause-address"],
     ["acme/cd-1#casts", "not-a-clause-address"],
     ["CD-1", "not-a-clause-address"],
-  ])("reads %s", (text, expected) => {
+  ] as const)("reads %s", (text, expected) => {
     const address = clauseAddressOf({ text });
 
     expect(address).toEqual(expected);
@@ -68,13 +67,13 @@ describe("clauseAddressOf", () => {
 });
 
 describe("clauseAddressPartsOf", () => {
-  it.each<readonly [string, ClauseAddressParts | "not-a-clause-address"]>([
+  it.each([
     ["CD-1#casts", { ruleSet: "hone", discipline: "CD-1", clause: "casts" }],
     ["hone/CD-1#casts", { ruleSet: "hone", discipline: "CD-1", clause: "casts" }],
     ["acme/CD-1#casts", { ruleSet: { name: "acme" }, discipline: "CD-1", clause: "casts" }],
     ["Acme/x#y", { ruleSet: { name: "Acme" }, discipline: "x", clause: "y" }],
     ["CD-1", "not-a-clause-address"],
-  ])("reads %s", (text, expected) => {
+  ] as const)("reads %s", (text, expected) => {
     const parts = clauseAddressPartsOf({ text });
 
     expect(parts).toEqual(expected);
@@ -82,12 +81,7 @@ describe("clauseAddressPartsOf", () => {
 });
 
 describe("compareClauseAddresses", () => {
-  it.each<{
-    readonly name: string;
-    readonly left: string;
-    readonly right: string;
-    readonly same: "same" | "different";
-  }>([
+  it.each([
     { name: "is the same for equal parts", left: "CD-1#casts", right: "CD-1#casts", same: "same" },
     {
       name: "is the same with Hone's rule set named or not",
@@ -115,7 +109,7 @@ describe("compareClauseAddresses", () => {
     },
     { name: "differs by discipline", left: "CD-1#casts", right: "CD-2#casts", same: "different" },
     { name: "differs by clause", left: "CD-1#casts", right: "CD-1#loops", same: "different" },
-  ])("$name", ({ left, right, same }) => {
+  ] as const)("$name", ({ left, right, same }) => {
     const leftAddress = clauseAddressOf({ text: left });
     assert(leftAddress !== "not-a-clause-address");
     const rightAddress = clauseAddressOf({ text: right });
@@ -153,11 +147,11 @@ describe("readClauseEntry", () => {
     expect(entry).toBe("later");
   });
 
-  it.each<{ readonly name: string; readonly asked: string }>([
+  it.each([
     { name: "reads nothing for the same names in another rule set", asked: "acme/CD-1#casts" },
     { name: "reads nothing for the same clause in another discipline", asked: "CD-2#casts" },
     { name: "reads nothing for another clause of the discipline", asked: "CD-1#loops" },
-  ])("$name", ({ asked }) => {
+  ] as const)("$name", ({ asked }) => {
     const held = clauseAddressOf({ text: "CD-1#casts" });
     assert(held !== "not-a-clause-address");
     const clause = clauseAddressOf({ text: asked });

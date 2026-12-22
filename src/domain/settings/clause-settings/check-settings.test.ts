@@ -115,43 +115,38 @@ describe("settledCheckSettings", () => {
     });
   });
 
-  it.each<{
-    readonly name: string;
-    readonly given: { readonly [key: string]: string | readonly string[] | number };
-    readonly declarations: ClauseSettingDeclarations;
-    readonly refusal: string;
-  }>([
+  it.each([
     {
       name: "an edition the piece does not declare",
-      given: { edition: "3" },
+      createGiven: (): GivenCheckSettings["values"] => ({ edition: "3" }),
       declarations: {},
       refusal: `checkSettings for ${ADDRESS}: edition must be one of "1", "2"`,
     },
     {
       name: "a setting on a check whose piece takes none",
-      given: { mode: "strict" },
+      createGiven: (): GivenCheckSettings["values"] => ({ mode: "strict" }),
       declarations: {},
       refusal: `checkSettings for ${ADDRESS}: its check takes no settings`,
     },
     {
       name: "a setting the piece does not declare, naming those it takes in version 2's words",
-      given: { mode: "strict" },
+      createGiven: (): GivenCheckSettings["values"] => ({ mode: "strict" }),
       declarations: CONFINED,
       refusal: `checkSettings for ${ADDRESS}: its check takes no mode; it takes confinedOutsideDependencies`,
     },
     {
       name: "a setting of another kind than its default",
-      given: { confinedOutsideDependencies: 3 },
+      createGiven: (): GivenCheckSettings["values"] => ({ confinedOutsideDependencies: 3 }),
       declarations: CONFINED,
       refusal: `checkSettings for ${ADDRESS}: confinedOutsideDependencies must be an array, as its default is`,
     },
     {
       name: "a setting outside its choices",
-      given: { mode: "lax" },
+      createGiven: (): GivenCheckSettings["values"] => ({ mode: "lax" }),
       declarations: MODE,
       refusal: `checkSettings for ${ADDRESS}: mode must be one of "strict", "loose"`,
     },
-  ])("refuses $name", ({ given, declarations, refusal }) => {
+  ] as const)("refuses $name", ({ createGiven, declarations, refusal }) => {
     const first = createEdition("1");
     assert(first.outcome === "ok");
     const second = createEdition("2");
@@ -163,7 +158,7 @@ describe("settledCheckSettings", () => {
     };
 
     const settled = settledCheckSettings({
-      given: givenOn(given),
+      given: givenOn(createGiven()),
       declarations,
       editions,
       checkEditions: "pinned",

@@ -2,11 +2,10 @@ import { describe, expect, it } from "vitest";
 
 import { createPathPort } from "../../src/infrastructure/node/path-port.ts";
 import { findImportsOutside } from "./import-confinement.ts";
-import type { ImportForm } from "./module-imports.ts";
 import { VENDOR_BOUNDARIES } from "./vendor-boundaries.ts";
 
 describe("VENDOR_BOUNDARIES", () => {
-  it.each<{ boundary: string; file: string; specifier: string; form: ImportForm }>([
+  it.each([
     {
       boundary: "core",
       file: "src/run/a.ts",
@@ -141,7 +140,7 @@ describe("VENDOR_BOUNDARIES", () => {
       form: "value",
     },
     { boundary: "tests", file: "src/run/a.test.ts", specifier: "zod", form: "type-only" },
-  ])(
+  ] as const)(
     "refuses, for $boundary, a $form import of $specifier in $file",
     ({ boundary, file, specifier, form }) => {
       const outside = findImportsOutside({
