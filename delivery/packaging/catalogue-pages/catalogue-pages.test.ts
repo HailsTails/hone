@@ -169,8 +169,14 @@ describe("createCataloguePages", () => {
 
     expect(pages).toEqual({
       outcome: "failed",
-      error:
-        "load failure: file-malformed /package/src/infrastructure/engines/walker/ambient-randomness/random-call/piece.json ambient-randomness#random-call: no anchor\n",
+      error: {
+        kind: "catalogue-unloaded",
+        failure: {
+          kind: "file-malformed",
+          path: "/package/src/infrastructure/engines/walker/ambient-randomness/random-call/piece.json",
+          detail: { kind: "unconverted", text: "ambient-randomness#random-call: no anchor" },
+        },
+      },
     });
   });
 
@@ -287,7 +293,14 @@ describe("createCataloguePages", () => {
 
     expect(pages).toEqual({
       outcome: "failed",
-      error: "load failure: file-malformed /package/piece.json no anchor\n",
+      error: {
+        kind: "catalogue-unloaded",
+        failure: {
+          kind: "file-malformed",
+          path: "/package/piece.json",
+          detail: { kind: "unconverted", text: "no anchor" },
+        },
+      },
     });
   });
 
@@ -311,7 +324,14 @@ describe("createCataloguePages", () => {
 
     expect(pages).toEqual({
       outcome: "failed",
-      error: "load failure: file-malformed /package/piece.json no anchor\n",
+      error: {
+        kind: "catalogue-unloaded",
+        failure: {
+          kind: "file-malformed",
+          path: "/package/piece.json",
+          detail: { kind: "unconverted", text: "no anchor" },
+        },
+      },
     });
   });
 
@@ -332,9 +352,22 @@ describe("createCataloguePages", () => {
 
     expect(pages).toEqual({
       outcome: "failed",
-      error: expect.stringMatching(
-        /^load failure: file-malformed src\/infrastructure\/disciplines-file\/version-one-names\.json ✖ CD-1#first\b[^\n]*\n$/u,
-      ),
+      error: {
+        kind: "catalogue-unloaded",
+        failure: {
+          kind: "file-malformed",
+          path: "src/infrastructure/disciplines-file/version-one-names.json",
+          detail: {
+            kind: "version-one-names",
+            faults: [
+              {
+                kind: "clause-listed-twice",
+                clause: { ruleSet: "hone", discipline: "CD-1", clause: "first" },
+              },
+            ],
+          },
+        },
+      },
     });
   });
 
@@ -352,9 +385,18 @@ describe("createCataloguePages", () => {
 
     expect(pages).toEqual({
       outcome: "failed",
-      error: expect.stringMatching(
-        /^load failure: file-malformed src\/infrastructure\/disciplines-file\/version-one-names\.json [^\n]+\n$/u,
-      ),
+      error: {
+        kind: "catalogue-unloaded",
+        failure: {
+          kind: "file-malformed",
+          path: "src/infrastructure/disciplines-file/version-one-names.json",
+          detail: {
+            kind: "parser-text",
+            parser: "json",
+            text: expect.any(String),
+          },
+        },
+      },
     });
   });
 
@@ -368,9 +410,36 @@ describe("createCataloguePages", () => {
 
     expect(pages).toEqual({
       outcome: "failed",
-      error: expect.stringMatching(
-        /src\/infrastructure\/disciplines-file\/version-one-names\.json/u,
-      ),
+      error: {
+        kind: "source-missing",
+        path: "src/infrastructure/disciplines-file/version-one-names.json",
+      },
+    });
+  });
+
+  it("fails naming the check the version 1 names give that no item holds", () => {
+    const names = {
+      path: NAMES.path,
+      text: '{ "version": 1, "clauses": [{ "clause": "CD-27#test-body-logic", "sight": "piece-forms", "checks": ["ambient-randomness#unheld-check"], "anchor": { "kind": "file" } }], "recordKinds": {} }',
+    };
+
+    const pages = createCataloguePages({
+      path: PATH,
+      engineBindings: NO_ENGINES,
+      clauses: NO_CLAUSES,
+      files: [names, PRINCIPLE_PAGE, PRINCIPLE_FACTS],
+    });
+
+    expect(pages).toEqual({
+      outcome: "failed",
+      error: {
+        kind: "item-file-refused",
+        path: "rules/",
+        detail: {
+          kind: "item",
+          fault: { kind: "check-unheld", check: "ambient-randomness#unheld-check" },
+        },
+      },
     });
   });
 
@@ -384,9 +453,14 @@ describe("createCataloguePages", () => {
 
     expect(pages).toEqual({
       outcome: "failed",
-      error: expect.stringMatching(
-        /^load failure: file-malformed rules\/principles\/one-place-decides\.md .*\bone-place-decides\.json\b/u,
-      ),
+      error: {
+        kind: "item-file-refused",
+        path: "rules/principles/one-place-decides.md",
+        detail: {
+          kind: "item",
+          fault: { kind: "facts-file-missing", facts: "one-place-decides.json" },
+        },
+      },
     });
   });
 
@@ -405,7 +479,7 @@ describe("createCataloguePages", () => {
 
     expect(pages).toEqual({
       outcome: "failed",
-      error: expect.stringMatching(/^rules\/principles\/one-place-decides\.md .*\bfenced\b/u),
+      error: { kind: "facts-in-page", path: "rules/principles/one-place-decides.md" },
     });
   });
 
@@ -419,9 +493,11 @@ describe("createCataloguePages", () => {
 
     expect(pages).toEqual({
       outcome: "failed",
-      error: expect.stringMatching(
-        /^load failure: file-malformed rules\/principles\/one-place-decides\.json .*\bone-place-decides\.md\b/u,
-      ),
+      error: {
+        kind: "item-file-refused",
+        path: "rules/principles/one-place-decides.json",
+        detail: { kind: "item", fault: { kind: "page-missing", page: "one-place-decides.md" } },
+      },
     });
   });
 
@@ -442,9 +518,14 @@ describe("createCataloguePages", () => {
 
     expect(pages).toEqual({
       outcome: "failed",
-      error: expect.stringMatching(
-        /^load failure: file-malformed rules\/ .*\ba-let\b.*\bgone\b[^\n]*\n$/u,
-      ),
+      error: {
+        kind: "item-file-refused",
+        path: "rules/",
+        detail: {
+          kind: "item",
+          fault: { kind: "recipe-unheld", recipe: "gone", example: "a-let" },
+        },
+      },
     });
   });
 });
