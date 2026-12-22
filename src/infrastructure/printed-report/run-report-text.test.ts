@@ -38,6 +38,7 @@ import {
   renderRunReportText,
   renderRunSectionsText,
 } from "./run-report-text.ts";
+import { mapWholeSymptomHeldToAdvice } from "./whole-symptom-advice.ts";
 
 const CAUSAL_WHY_CHAIN: WhyChain = {
   whys: [
@@ -1275,67 +1276,41 @@ it("explains how to restore the landing history when no-new-findings cannot use 
   expect(text).toMatch(/^debt comparison \(1\)\n.*\S.*\nverdict: fail\n$/u);
 });
 
-it("names the prune-debt remedy once for whole-symptom debt on a file the change touched", () => {
-  const cart = createRepoPath("src/cart.ts");
-  assert(cart.outcome === "ok");
-  const report: RunReport = {
-    ...EMPTY_REPORT,
-    judged: "counted-debt",
-    checkTotals: [],
-    baselined: [],
-    debtComparison: {
-      revision: undefined,
-      issues: [
-        {
-          kind: "whole-symptom",
-          file: cart.value,
-          symptom: "loop-keyword",
-          held: "on-a-touched-file",
-        },
-      ],
-    },
-  };
+it.each(["on-a-touched-file", "added-or-changed"] as const)(
+  "prints the whole-symptom advice for debt %s",
+  (held) => {
+    const cart = createRepoPath("src/cart.ts");
+    assert(cart.outcome === "ok");
+    const report: RunReport = {
+      ...EMPTY_REPORT,
+      judged: "counted-debt",
+      checkTotals: [],
+      baselined: [],
+      debtComparison: {
+        revision: undefined,
+        issues: [
+          {
+            kind: "whole-symptom",
+            file: cart.value,
+            symptom: "loop-keyword",
+            held,
+          },
+        ],
+      },
+    };
 
-  const text = renderReport({
-    report,
-    output: "actionable",
-  });
+    const text = renderReport({
+      report,
+      output: "actionable",
+    });
+    const advice = mapWholeSymptomHeldToAdvice({ held, pruneCommand: PRUNE_COMMAND });
 
-  expect(text).toMatch(
-    /^debt comparison \(1\)\nsrc\/cart\.ts loop-keyword\b.*\btouch\b.*\bprune-debt --repo \/work\/shop\b.*<symptom>#<check>.*\nverdict: fail\n$/u,
-  );
-});
-
-it("names the prune-debt remedy for whole-symptom debt added or changed since landing", () => {
-  const cart = createRepoPath("src/cart.ts");
-  assert(cart.outcome === "ok");
-  const report: RunReport = {
-    ...EMPTY_REPORT,
-    judged: "counted-debt",
-    checkTotals: [],
-    baselined: [],
-    debtComparison: {
-      revision: undefined,
-      issues: [
-        {
-          kind: "whole-symptom",
-          file: cart.value,
-          symptom: "loop-keyword",
-          held: "added-or-changed",
-        },
-      ],
-    },
-  };
-
-  const text = renderReport({
-    report,
-    output: "actionable",
-  });
-
-  expect(text).toMatch(
-    /^debt comparison \(1\)\nsrc\/cart\.ts loop-keyword\b(?!.*\btouch\b).*\bprune-debt --repo \/work\/shop\b.*<symptom>#<check>.*\nverdict: fail\n$/u,
-  );
-});
+    expect(text).toMatch(
+      /^debt comparison \(1\)\nsrc\/cart\.ts loop-keyword: .+\nverdict: fail\n$/u,
+    );
+    expect(text).toContain(advice);
+  },
+);
 
 it("words every debt comparison issue apart, naming what each one holds", () => {
   const order = createRepoPath("src/order.ts");

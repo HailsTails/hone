@@ -219,7 +219,9 @@ describe("unmeasuredLine", () => {
     const line = unmeasuredLine({
       projectCommand: PROJECT_COMMAND,
       unmeasured: { kind: "engine-not-run", engine: ESLINT_ENGINE, projection: "measured-nothing" },
-      problems: [{ scope: "slice", engine: WALKER, state: "missing", file: sliceFile.value }],
+      problems: [
+        { scope: "slice", engine: { name: "walker" }, state: "missing", file: sliceFile.value },
+      ],
     });
 
     expect(line).toEqual(
@@ -469,8 +471,6 @@ describe("mapSettingsNoteToText", () => {
       note: { kind: "unmatched-fixture", name: "route-brackets" },
     });
 
-    expect(written).toEqual(
-      expect.stringMatching(/^fixtures\b.*\broute-brackets\b/u),
-    );
+    expect(written).toEqual(expect.stringMatching(/^fixtures\b.*\broute-brackets\b/u));
   });
 });
