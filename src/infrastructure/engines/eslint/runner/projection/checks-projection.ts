@@ -93,7 +93,7 @@ const createSortedRules = (request: {
   readonly rules: readonly RuleEntry[];
 }): readonly RuleEntry[] =>
   request.rules.toSorted((left, right) =>
-    compareCodeUnits({ left: left.ruleId, right: right.ruleId }),
+    codeUnitOrder({ left: left.ruleId, right: right.ruleId }),
   );
 
 const createModuleRules = (request: {
@@ -107,7 +107,7 @@ const createModuleRules = (request: {
     ),
   });
 
-const compareCodeUnits = (request: { readonly left: string; readonly right: string }): number => {
+const codeUnitOrder = (request: { readonly left: string; readonly right: string }): number => {
   if (request.left < request.right) {
     return -1;
   }
@@ -161,7 +161,7 @@ const answeredGroupsOf = (request: {
       files: entries.map((entry) => entry.file).toSorted(),
     }))
     .toSorted((left, right) =>
-      compareCodeUnits({
+      codeUnitOrder({
         left: left.reaches.join(LIST_SEPARATOR),
         right: right.reaches.join(LIST_SEPARATOR),
       }),
@@ -177,7 +177,7 @@ const answeredBlock = (request: {
       reachesOfCheck({ check }).some((reach) => request.group.reaches.includes(reach)),
     )
     .map((check) => ({ ruleId: check.ruleId, entry: quoted({ text: "off" }) }))
-    .toSorted((left, right) => compareCodeUnits({ left: left.ruleId, right: right.ruleId }));
+    .toSorted((left, right) => codeUnitOrder({ left: left.ruleId, right: right.ruleId }));
   const files = request.group.files
     .map((file) => quoted({ text: escapedGlobPath({ path: file }) }))
     .join(LIST_SEPARATOR);
@@ -253,7 +253,7 @@ const createScopedBlocks = (request: {
         },
       ];
     })
-    .toSorted((left, right) => compareCodeUnits({ left: left.scope, right: right.scope }))
+    .toSorted((left, right) => codeUnitOrder({ left: left.scope, right: right.scope }))
     .map((block) => block.text);
 
 export const createChecksProjectionText = (request: {
