@@ -18,24 +18,18 @@ import {
   assessmentScopeOf,
   renderRunSectionsText,
 } from "../../src/infrastructure/printed-report/run-report-text.ts";
+import { mapRunSummaryToSelfCheckLine } from "./self-check-line.ts";
 
 export const versionTwoSelfCheckOutcomeOf = (request: {
   readonly ports: Pick<ToolPorts, "path" | "fileText">;
   readonly produced: VersionTwoCheckRun;
 }): CommandOutcome => {
   const { report } = request.produced.run;
-  const { verdict, sections } = summariseRunFailures({ report });
-  const scope = assessmentScopeOf({ report });
-  const failing = sections.map(
-    ({ name, count }) => `${name === "debtComparison" ? "debt comparison" : name} (${count})`,
-  );
-  const gate =
-    verdict === "fail"
-      ? `self-check: fail${scope}, failing sections hold entries: ${failing.join(", ")}\n`
-      : `self-check: pass${scope}, no failing section holds an entry\n`;
+  const summary = summariseRunFailures({ report });
+  const gate = mapRunSummaryToSelfCheckLine({ summary, scope: assessmentScopeOf({ report }) });
   return {
-    code: verdict === "pass" ? 0 : 1,
-    text: `${renderRunSectionsText(mapCheckRunToReportRequest(request))}${gate}`,
+    code: summary.verdict === "pass" ? 0 : 1,
+    text: `${renderRunSectionsText(mapCheckRunToReportRequest(request))}${gate}\n`,
   };
 };
 
