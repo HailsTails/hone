@@ -11,7 +11,6 @@ import type { Result } from "../../../domain/result.ts";
 import type { ClauseAddress } from "../../../domain/rule-set/clause-address-types.ts";
 import {
   type ClauseIndex,
-  clauseAddressText,
   createGroupedClauseIndex,
   readClauseEntry,
 } from "../../../domain/rule-set/clause-address.ts";
@@ -22,6 +21,7 @@ import type { NativeException } from "../../../domain/runner/runner-result-types
 import { everyOk } from "../../../domain/settings/every-ok.ts";
 import type { SelectedClause } from "../../../domain/settings/selection/selection.ts";
 import type { EngineFindings, EnginePassFailure } from "../../ports/upgrade/engine-pass.ts";
+import type { ClauseNameRefusal } from "../../ports/upgrade/record-answer-oracle.ts";
 
 type VersionOneNames = ReadonlyMap<EngineId, ReadonlyMap<CheckAddressText, ClauseAddress>>;
 
@@ -60,12 +60,16 @@ const listRepeatedNames = (request: {
 const mapClauseToRefusals = (request: {
   readonly clause: NamedClause;
   readonly repeated: ReadonlySet<SelectedCheckName>;
-}): readonly string[] =>
+}): readonly ClauseNameRefusal[] =>
   request.clause.named.length === 0
-    ? [`${clauseAddressText({ address: request.clause.address })} maps to no check`]
+    ? [{ kind: "clause-without-check", clause: request.clause.address }]
     : request.clause.named
         .filter((each) => request.repeated.has(each))
-        .map((each) => `${each.name} maps to more than one selected clause on ${each.mechanism}`);
+        .map((each) => ({
+          kind: "check-on-several-clauses",
+          check: each.name,
+          mechanism: each.mechanism,
+        }));
 
 const mapNamesToEngines = (request: {
   readonly named: readonly SelectedCheckName[];
@@ -92,10 +96,15 @@ export const createVersionOneNames = (request: {
   }));
   const named = clauses.flatMap((clause) => clause.named);
   const repeated = listRepeatedNames({ named });
-  const [first] = clauses.flatMap((clause) => mapClauseToRefusals({ clause, repeated }));
-  return first === undefined
+  const [refusal, ...refusals] = clauses.flatMap((clause) =>
+    mapClauseToRefusals({ clause, repeated }),
+  );
+  return refusal === undefined
     ? { outcome: "ok", value: mapNamesToEngines({ named }) }
-    : refused(first);
+    : {
+        outcome: "failed",
+        error: { kind: "version-one-names-refused", refusals: [refusal, ...refusals] },
+      };
 };
 
 const clauseFor = (request: {

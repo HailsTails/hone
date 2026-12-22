@@ -22,3 +22,5 @@ export type UpgradeDrop = {
   readonly kind: "file-exception-why-chains";
   readonly value: "optional";
 };
+
+export type UpgradeRefusals = readonly [UpgradeRefusal, ...UpgradeRefusal[]];

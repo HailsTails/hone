@@ -433,6 +433,37 @@ describe("mapSelectionToCheckSettings turning clauses into checks", () => {
     });
   });
 
+  it("refuses every clause it cannot map, in the selection's order", () => {
+    const addresses = everyOk({
+      entries: ["CD-13#layering", "CD-14#naming"] as const,
+      resolve: createClauseAddress,
+    });
+    assert(addresses.outcome === "ok");
+    const [layering, naming] = addresses.value;
+    const clauseChecks: ClauseChecks = createClauseIndex({ entries: [] });
+
+    const mapped = mapSelectionToCheckSettings({
+      versionOne: { clauseChecks },
+      selection: {
+        ...BASE_SELECTION,
+        clauses: createMemberClauseIndex({
+          members: [
+            { clause: layering, choice: { state: "not-run" } },
+            { clause: naming, choice: { state: "not-adopted" } },
+          ],
+        }),
+      },
+    });
+
+    expect(mapped).toEqual({
+      outcome: "failed",
+      error: [
+        { kind: "clause-without-check", clause: "CD-13#layering" },
+        { kind: "clause-without-check", clause: "CD-14#naming" },
+      ],
+    });
+  });
+
   it("refuses a check with no engine on the mechanism the clause was run on", () => {
     const addresses = everyOk({
       entries: ["CD-27#test-body-logic"] as const,

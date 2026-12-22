@@ -269,6 +269,76 @@ describe("upgradeFailureOutcomeOf", () => {
       },
     },
     {
+      name: "version 1's selection cannot be moved onto this version's checks for two reasons",
+      failure: {
+        kind: "oracle-failed",
+        failure: {
+          kind: "version-one-settings-refused",
+          refusals: [
+            { kind: "clause-without-check", clause: "CD-13#layering" },
+            { kind: "clause-without-check", clause: "CD-14#naming" },
+          ],
+        },
+        unrestored: [],
+        removedByVersionOne: [],
+      },
+      outcome: {
+        code: 1,
+        text: expect.stringMatching(
+          /^upgrade refused:\n[^\n]+\nCD-13#layering [^\n]+\nCD-14#naming [^\n]+\n[^\n]+\n$/u,
+        ),
+      },
+    },
+    {
+      name: "two check names each come from more than one of version 1's selected clauses",
+      failure: {
+        kind: "oracle-failed",
+        failure: {
+          kind: "version-one-names-refused",
+          refusals: [
+            { kind: "check-on-several-clauses", check: "loop-keyword#loops", mechanism: "walker" },
+            { kind: "check-on-several-clauses", check: "rebinding#loops", mechanism: "eslint" },
+          ],
+        },
+        unrestored: [],
+        removedByVersionOne: [],
+      },
+      outcome: {
+        code: 1,
+        text: expect.stringMatching(
+          /^upgrade refused:\n[^\n]+\nloop-keyword#loops [^\n]+ walker\nrebinding#loops [^\n]+ eslint\n[^\n]+\n$/u,
+        ),
+      },
+    },
+    {
+      name: "version 1's proof run stops on the engine pass's own failure",
+      failure: {
+        kind: "version-one-run-failed",
+        failure: {
+          kind: "pass-failed",
+          failure: {
+            kind: "version-one-names-refused",
+            refusals: [
+              {
+                kind: "check-on-several-clauses",
+                check: "loop-keyword#loops",
+                mechanism: "walker",
+              },
+              { kind: "check-on-several-clauses", check: "rebinding#loops", mechanism: "eslint" },
+            ],
+          },
+        },
+        unrestored: [],
+        removedByVersionOne: [],
+      },
+      outcome: {
+        code: 1,
+        text: expect.stringMatching(
+          /^upgrade refused:\n[^\n]+\nloop-keyword#loops [^\n]+ walker\nrebinding#loops [^\n]+ eslint\n[^\n]+\n$/u,
+        ),
+      },
+    },
+    {
       name: "the measured run before removing carried records leaves something unmeasured",
       failure: {
         kind: "record-command-failed",

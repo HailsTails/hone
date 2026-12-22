@@ -15,7 +15,10 @@ import type {
   Unrestored,
 } from "../../../application/ports/upgrade/proof-outcome.ts";
 import type { ProofRunFailure } from "../../../application/ports/upgrade/proof-runs.ts";
-import type { OracleFailure } from "../../../application/ports/upgrade/record-answer-oracle.ts";
+import type {
+  ClauseNameRefusal,
+  OracleFailure,
+} from "../../../application/ports/upgrade/record-answer-oracle.ts";
 import type {
   CommandRunFailure,
   RecordCommandName,
@@ -106,6 +109,16 @@ const folderTextOf = (request: { readonly folder: string }): string =>
 const folderOf = (request: { readonly file: RepoPath }): string =>
   request.file.slice(0, Math.max(request.file.lastIndexOf("/"), 0));
 
+const mapClauseNameRefusalToLine = (request: { readonly refusal: ClauseNameRefusal }): string => {
+  const { refusal } = request;
+  switch (refusal.kind) {
+    case "clause-without-check":
+      return `${clauseAddressText({ address: refusal.clause })} maps to no check`;
+    case "check-on-several-clauses":
+      return `${refusal.check} maps to more than one selected clause on ${refusal.mechanism}`;
+  }
+};
+
 const mapOracleFailureToLines = (request: {
   readonly failure: OracleFailure;
 }): readonly string[] => {
@@ -113,6 +126,16 @@ const mapOracleFailureToLines = (request: {
   switch (failure.kind) {
     case "version-one-run-failed":
       return [`version 1's own run could not be made (${failure.detail}). ${FIX_WHAT_IT_NAMES}`];
+    case "version-one-settings-refused":
+      return [
+        "version 1's own run could not be made, because its selection cannot be moved onto this version's checks:",
+        ...failure.refusals.map((refusal) => mapMappingRefusalToLine({ refusal })),
+      ];
+    case "version-one-names-refused":
+      return [
+        "version 1's own run could not be made. Fix what each line below names, then run the upgrade again.",
+        ...failure.refusals.map((refusal) => mapClauseNameRefusalToLine({ refusal })),
+      ];
     case "version-one-unloaded":
       return [
         `version 1's own run could not be made. ${FIX_EACH_LOAD_FAILURE}`,
@@ -423,6 +446,8 @@ const mapProofRunFailureToLines = (request: {
         `${run} failed. ${action.lines}`,
         ...mapRunLoadFailureToLines({ failure: failure.failure, upgradeCommand: undefined }),
       ];
+    case "pass-failed":
+      return mapOracleFailureToLines({ failure: failure.failure });
   }
 };
 

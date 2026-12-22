@@ -2,12 +2,7 @@ import type { ProofRuns, ProofRunSources } from "../../application/ports/upgrade
 import { mapRunReportToFailingLines } from "../printed-report/run-report-text.ts";
 
 export const createProofRuns = (request: ProofRunSources): ProofRuns => ({
-  versionOne: async () => {
-    const run = await request.versionOne();
-    return run.outcome === "failed"
-      ? { outcome: "failed", error: { kind: "load-failed", failure: run.error } }
-      : run;
-  },
+  versionOne: request.versionOne,
   versionTwo: async (proofWritten) => {
     const run = await request.versionTwo(proofWritten);
     return run.outcome === "failed"

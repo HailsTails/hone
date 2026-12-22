@@ -27,7 +27,7 @@ import {
   type SettingsFile,
 } from "../../settings/settings-file.ts";
 import { mapClauseToChecks } from "./clause-checks.ts";
-import type { UpgradeDrop, UpgradeRefusal } from "./upgrade-refusal.ts";
+import type { UpgradeDrop, UpgradeRefusal, UpgradeRefusals } from "./upgrade-refusal.ts";
 import type { VersionOneContent } from "./version-one-clauses.ts";
 
 export type SettingsMappingRequest = {
@@ -151,7 +151,7 @@ const whyChainDropsOf = (request: {
 
 export const mapSelectionToCheckSettings = (
   request: SettingsMappingRequest,
-): Result<MappedSettings, readonly UpgradeRefusal[]> => {
+): Result<MappedSettings, UpgradeRefusals> => {
   const { selection } = request;
   const listings = readClauseEntries({ index: selection.clauses }).map(({ clause, choice }) =>
     mapClauseToListing({
@@ -160,9 +160,9 @@ export const mapSelectionToCheckSettings = (
       choice,
     }),
   );
-  const refusals = listings.flatMap((listing) => listing.refusals);
-  if (refusals.length > 0) {
-    return { outcome: "failed", error: refusals };
+  const [refusal, ...refusals] = listings.flatMap((listing) => listing.refusals);
+  if (refusal !== undefined) {
+    return { outcome: "failed", error: [refusal, ...refusals] };
   }
   return {
     outcome: "ok",
