@@ -250,9 +250,12 @@ const mapDebtIssueToLine = (
     case "no-checks":
       return "no checks selected";
     case "whole-symptom":
-      return issue.held === "on-a-touched-file"
-        ? `${issue.file} ${issue.symptom}: its debt answers the whole symptom and holds no count per check, so a change cannot touch the file; in a change that does not touch it, run ${request.pruneCommand} to replace it with counted ${CHECK_ADDRESS_FORM} debt`
-        : `${issue.file} ${issue.symptom}: debt answering the whole symptom was added or changed and holds no count per check; run ${request.pruneCommand} to replace it with counted ${CHECK_ADDRESS_FORM} debt`;
+      switch (issue.held) {
+        case "on-a-touched-file":
+          return `${issue.file} ${issue.symptom}: its debt answers the whole symptom and holds no count per check, so a change cannot touch the file; in a change that does not touch it, run ${request.pruneCommand} to replace it with counted ${CHECK_ADDRESS_FORM} debt`;
+        case "added-or-changed":
+          return `${issue.file} ${issue.symptom}: debt answering the whole symptom was added or changed and holds no count per check; run ${request.pruneCommand} to replace it with counted ${CHECK_ADDRESS_FORM} debt`;
+      }
     case "base-count-missing":
       return `${issue.file} ${issue.check}: landing count is missing`;
     case "head-record-changed":
