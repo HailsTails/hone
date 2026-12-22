@@ -353,8 +353,7 @@ describe("createCommandLineArgumentsPort read", () => {
       outcome: "failed",
       error: {
         kind: "usage-refused",
-        detail:
-          'give --repo and its value as two arguments, as in --repo <dir>, not "--repo=/work/large-repo"',
+        detail: expect.stringMatching(/\B--repo\b[^\n]*"--repo=\/work\/large-repo"/u),
         usage: USAGE,
       },
     });

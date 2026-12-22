@@ -3,11 +3,6 @@
   "records": [
     {
       "answers": "value-built-twice#test-body",
-      "file": "delivery/release/changelog.test.ts",
-      "findings": 1
-    },
-    {
-      "answers": "value-built-twice#test-body",
       "file": "delivery/release/release-pull-request.test.ts",
       "findings": 1
     },

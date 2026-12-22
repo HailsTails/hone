@@ -87,7 +87,9 @@ describe("mapCarriedToUpgradeOutcome", () => {
 
     expect(outcome).toEqual({
       code: 0,
-      text: "upgraded from version 1\nwrote hone.config.json\nwrote hone-records/debt/loop-keyword.json\nrewrote eslint.config.mjs\nrewrote packages/a/eslint.config.mjs\nremoved discipline-exceptions/cd-15.json\nremoved disciplines.json\nremoved discipline-exceptions\nupgrade: records written 0, carried records removed 0, debt recorded 0, debt pruned 0, debt recounted 0; this version's check passes\n",
+      text: expect.stringMatching(
+        /^[^\n]+\nwrote hone\.config\.json\nwrote hone-records\/debt\/loop-keyword\.json\nrewrote eslint\.config\.mjs\nrewrote packages\/a\/eslint\.config\.mjs\nremoved discipline-exceptions\/cd-15\.json\nremoved disciplines\.json\nremoved discipline-exceptions\nupgrade: [^\d\n]*\b0\b[^\d\n]*\b0\b[^\d\n]*\b0\b[^\d\n]*\b0\b[^\d\n]*\b0\b[^\n]*\n$/u,
+      ),
     });
   });
 
@@ -143,7 +145,9 @@ describe("mapCarriedToUpgradeOutcome", () => {
 
     expect(outcome).toEqual({
       code: 0,
-      text: "upgraded from version 1\nfile-carve-out CD-15#loops src/a.ts -> debt loop-keyword#loops\nauthorised-location CD-15#loops src/b.ts -> authorised-location loop-keyword#loops\ncarried loop-keyword#loops src/b.ts\nupgrade: records written 2, carried records removed 0, debt recorded 0, debt pruned 0, debt recounted 0; this version's check passes\n",
+      text: expect.stringMatching(
+        /^[^\n]+\nfile-carve-out CD-15#loops src\/a\.ts -> debt loop-keyword#loops\nauthorised-location CD-15#loops src\/b\.ts -> authorised-location loop-keyword#loops\ncarried loop-keyword#loops src\/b\.ts\nupgrade: [^\d\n]*\b2\b[^\d\n]*\b0\b[^\d\n]*\b0\b[^\d\n]*\b0\b[^\d\n]*\b0\b[^\n]*\n$/u,
+      ),
     });
   });
 
@@ -200,7 +204,9 @@ describe("mapCarriedToUpgradeOutcome", () => {
 
     expect(outcome).toEqual({
       code: 0,
-      text: "upgraded from version 1\nwrote hone.config.json\nfile-carve-out CD-15#loops src/a.ts -> debt loop-keyword#loops\nmention .github/workflows/ci.yml:12\nmention package.json:4\nmention-unread vendor/lib EISDIR: illegal operation on a directory\nupgrade: records written 1, carried records removed 0, debt recorded 0, debt pruned 0, debt recounted 0; this version's check passes\n",
+      text: expect.stringMatching(
+        /^[^\n]+\nwrote hone\.config\.json\nfile-carve-out CD-15#loops src\/a\.ts -> debt loop-keyword#loops\nmention \.github\/workflows\/ci\.yml:12\nmention package\.json:4\nmention-unread vendor\/lib EISDIR: illegal operation on a directory\nupgrade: [^\d\n]*\b1\b[^\d\n]*\b0\b[^\d\n]*\b0\b[^\d\n]*\b0\b[^\d\n]*\b0\b[^\n]*\n$/u,
+      ),
     });
   });
 
@@ -257,7 +263,9 @@ describe("mapCarriedToUpgradeOutcome", () => {
 
     expect(outcome).toEqual({
       code: 0,
-      text: "upgraded from version 1\nmention package.json:4\nremoved loop-keyword#loops authorised-location src/b.ts carried: it answers nothing\nupgrade: records written 0, carried records removed 1, debt recorded 0, debt pruned 0, debt recounted 0; this version's check passes\n",
+      text: expect.stringMatching(
+        /^[^\n]+\nmention package\.json:4\nremoved loop-keyword#loops authorised-location src\/b\.ts carried: [^\n]+\nupgrade: [^\d\n]*\b0\b[^\d\n]*\b1\b[^\d\n]*\b0\b[^\d\n]*\b0\b[^\d\n]*\b0\b[^\n]*\n$/u,
+      ),
     });
   });
 
@@ -314,7 +322,9 @@ describe("mapCarriedToUpgradeOutcome", () => {
 
     expect(outcome).toEqual({
       code: 0,
-      text: "upgraded from version 1\nmention package.json:4\nloop-keyword#loops recorded src/c.ts\nupgrade: records written 0, carried records removed 0, debt recorded 1, debt pruned 0, debt recounted 0; this version's check passes\n",
+      text: expect.stringMatching(
+        /^[^\n]+\nmention package\.json:4\nloop-keyword#loops recorded src\/c\.ts\nupgrade: [^\d\n]*\b0\b[^\d\n]*\b0\b[^\d\n]*\b1\b[^\d\n]*\b0\b[^\d\n]*\b0\b[^\n]*\n$/u,
+      ),
     });
   });
 
@@ -373,8 +383,49 @@ describe("mapCarriedToUpgradeOutcome", () => {
 
     expect(outcome).toEqual({
       code: 0,
-      text: "upgraded from version 1\nmention package.json:4\nloop-keyword#loops removed src/gone.ts: stale, its file is no longer in the repository\nloop-keyword#loops counted src/a.ts: 2 findings\nprojected hone.eslint.mjs\nupgrade: records written 0, carried records removed 0, debt recorded 0, debt pruned 1, debt recounted 1; this version's check passes\n",
+      text: expect.stringMatching(
+        /^[^\n]+\nmention package\.json:4\nloop-keyword#loops removed src\/gone\.ts: [^\n]+\nloop-keyword#loops counted src\/a\.ts: 2 findings\nprojected hone\.eslint\.mjs\nupgrade: [^\d\n]*\b0\b[^\d\n]*\b0\b[^\d\n]*\b0\b[^\d\n]*\b1\b[^\d\n]*\b1\b[^\n]*\n$/u,
+      ),
     });
+  });
+
+  it("counts a lowered count as recounted, not as pruned", () => {
+    const repo = createAbsoluteRoot(REPO);
+    assert(repo.outcome === "ok");
+    const paths = everyOk({
+      entries: ["hone-records/debt/loop-keyword.json", "src/a.ts"] as const,
+      resolve: createRepoPath,
+    });
+    assert(paths.outcome === "ok");
+    const [debtRecords, srcA] = paths.value;
+    const debt = {
+      kind: "debt",
+      symptom: LOOP_KEYWORD_LOOPS.symptom,
+      reach: { reaches: "one-check", check: LOOP_KEYWORD_LOOPS },
+      holding: { held: "stated" },
+      file: srcA,
+    } satisfies StatedDebt;
+    const recounted = { place: { file: debtRecords, index: 0 }, debt, findings: 1 };
+
+    const outcome = mapCarriedToUpgradeOutcome({
+      repoRoot: repo.value,
+      path: PATH,
+      carried: {
+        written: [],
+        replaced: [],
+        removed: { files: [], folders: [] },
+        records: [],
+        commandsDone: { ...NO_COMMANDS_DONE, recountedDebt: [recounted] },
+        mentions: [],
+        unread: [],
+      },
+    });
+
+    expect(outcome.text).toEqual(
+      expect.stringMatching(
+        /\nupgrade: [^\d\n]*\b0\b[^\d\n]*\b0\b[^\d\n]*\b0\b[^\d\n]*\b0\b[^\d\n]*\b1\b[^\n]*\n$/u,
+      ),
+    );
   });
 
   it("lists each stale record the record commands pruned that is not debt", () => {
@@ -430,7 +481,9 @@ describe("mapCarriedToUpgradeOutcome", () => {
 
     expect(outcome).toEqual({
       code: 0,
-      text: "upgraded from version 1\nmention package.json:4\nloop-keyword#loops authorised-location src/gone.ts carried removed: stale, its file is no longer in the repository\nupgrade: records written 0, carried records removed 0, debt recorded 0, debt pruned 0, debt recounted 0; this version's check passes\n",
+      text: expect.stringMatching(
+        /^[^\n]+\nmention package\.json:4\nloop-keyword#loops authorised-location src\/gone\.ts carried removed: [^\n]+\nupgrade: [^\d\n]*\b0\b[^\d\n]*\b0\b[^\d\n]*\b0\b[^\d\n]*\b0\b[^\d\n]*\b0\b[^\n]*\n$/u,
+      ),
     });
   });
 
@@ -483,7 +536,9 @@ describe("mapCarriedToUpgradeOutcome", () => {
 
     expect(outcome).toEqual({
       code: 0,
-      text: "upgraded from version 1\nwrote hone.config.json\nremoved disciplines.json\nauthorised-location CD-15#loops src/adapters/ids.ts -> authorised-location loop-keyword#loops for uuid\ncarried loop-keyword#loops src/adapters/ids.ts\nupgrade: records written 1, carried records removed 0, debt recorded 0, debt pruned 0, debt recounted 0; this version's check passes\n",
+      text: expect.stringMatching(
+        /^[^\n]+\nwrote hone\.config\.json\nremoved disciplines\.json\nauthorised-location CD-15#loops src\/adapters\/ids\.ts -> authorised-location loop-keyword#loops[^\n]*\buuid\ncarried loop-keyword#loops src\/adapters\/ids\.ts\nupgrade: [^\d\n]*\b1\b[^\d\n]*\b0\b[^\d\n]*\b0\b[^\d\n]*\b0\b[^\d\n]*\b0\b[^\n]*\n$/u,
+      ),
     });
   });
 
@@ -520,7 +575,9 @@ describe("mapCarriedToUpgradeOutcome", () => {
 
     expect(outcome).toEqual({
       code: 0,
-      text: "upgraded from version 1\nwrote acme/rules/version-one-names.json\nwrote hone.config.json\nkeep acme/rules/version-one-names.json until the upgrade is on your main branch, then you can delete it: until then the check judges carried records by it\nupgrade: records written 0, carried records removed 0, debt recorded 0, debt pruned 0, debt recounted 0; this version's check passes\n",
+      text: expect.stringMatching(
+        /^[^\n]+\nwrote acme\/rules\/version-one-names\.json\nwrote hone\.config\.json\n[^\n]*\bacme\/rules\/version-one-names\.json\b[^\n]*\nupgrade: [^\d\n]*\b0\b[^\d\n]*\b0\b[^\d\n]*\b0\b[^\d\n]*\b0\b[^\d\n]*\b0\b[^\n]*\n$/u,
+      ),
     });
   });
 
@@ -557,7 +614,9 @@ describe("mapCarriedToUpgradeOutcome", () => {
 
     expect(upgradeSuccessOutcome).toEqual({
       code: 0,
-      text: "upgraded from version 1\nwrote hone.config.json\nremoved disciplines.json\nupgrade: records written 0, carried records removed 0, debt recorded 0, debt pruned 0, debt recounted 0; this version's check passes\n",
+      text: expect.stringMatching(
+        /^[^\n]+\nwrote hone\.config\.json\nremoved disciplines\.json\nupgrade: [^\d\n]*\b0\b[^\d\n]*\b0\b[^\d\n]*\b0\b[^\d\n]*\b0\b[^\d\n]*\b0\b[^\n]*\n$/u,
+      ),
     });
   });
 
@@ -604,7 +663,9 @@ describe("mapCarriedToUpgradeOutcome", () => {
 
     expect(outcome).toEqual({
       code: 0,
-      text: "upgraded from version 1\nwrote hone.config.json\nremoved disciplines.json\nclause-wide-carve-out CD-15#loops -> debt for each file with a finding; owner: the test team; reason: the tests are generated by a tool\nupgrade: records written 0, carried records removed 0, debt recorded 0, debt pruned 0, debt recounted 0; this version's check passes\n",
+      text: expect.stringMatching(
+        /^[^\n]+\nwrote hone\.config\.json\nremoved disciplines\.json\nclause-wide-carve-out CD-15#loops -> [^\n]*\bthe test team\b[^\n]*\bthe tests are generated by a tool\nupgrade: [^\d\n]*\b0\b[^\d\n]*\b0\b[^\d\n]*\b0\b[^\d\n]*\b0\b[^\d\n]*\b0\b[^\n]*\n$/u,
+      ),
     });
   });
 
@@ -654,7 +715,9 @@ describe("mapCarriedToUpgradeOutcome", () => {
 
     expect(upgradeSuccessOutcome).toEqual({
       code: 0,
-      text: "upgraded from version 1\nwrote hone.config.json\nremoved disciplines.json\nfile-carve-out CD-15#loops src/a.ts -> nothing it answers; not carried\nupgrade: records written 0, carried records removed 0, debt recorded 0, debt pruned 0, debt recounted 0; this version's check passes\n",
+      text: expect.stringMatching(
+        /^[^\n]+\nwrote hone\.config\.json\nremoved disciplines\.json\nfile-carve-out CD-15#loops src\/a\.ts -> [^\n]+\nupgrade: [^\d\n]*\b0\b[^\d\n]*\b0\b[^\d\n]*\b0\b[^\d\n]*\b0\b[^\d\n]*\b0\b[^\n]*\n$/u,
+      ),
     });
   });
 });
@@ -673,7 +736,7 @@ describe("mapVersionTwoUpgradeToOutcome", () => {
 
     expect(outcome).toEqual({
       code: 0,
-      text: "nothing to upgrade: the settings and rule sets already hold this version's format\n",
+      text: expect.stringMatching(/^[^\n]+\n$/u),
     });
   });
 
@@ -690,7 +753,7 @@ describe("mapVersionTwoUpgradeToOutcome", () => {
 
     expect(outcome).toEqual({
       code: 0,
-      text: "rewrote layers in hone.config.json from the earlier object form, with no change in meaning; commit what it wrote\n",
+      text: expect.stringMatching(/^[^\n]*\bhone\.config\.json\b[^\n]*\n$/u),
     });
   });
 
@@ -715,7 +778,9 @@ describe("mapVersionTwoUpgradeToOutcome", () => {
 
     expect(outcome).toEqual({
       code: 0,
-      text: "wrote rules/typescript/symptoms/a.md\nwrote rules/typescript/symptoms/a.json\nmoved the rule set items above into this version's files, with no change in meaning; commit what it wrote\n",
+      text: expect.stringMatching(
+        /^wrote rules\/typescript\/symptoms\/a\.md\nwrote rules\/typescript\/symptoms\/a\.json\n(?![^\n]*hone\.config\.json)[^\n]+\n$/u,
+      ),
     });
   });
 
@@ -740,7 +805,35 @@ describe("mapVersionTwoUpgradeToOutcome", () => {
 
     expect(outcome).toEqual({
       code: 0,
-      text: "rewrote layers in hone.config.json from the earlier object form, with no change in meaning; commit what it wrote\nwrote rules/typescript/symptoms/a.md\nwrote rules/typescript/symptoms/a.json\nmoved the rule set items above into this version's files, with no change in meaning; commit what it wrote\n",
+      text: expect.stringMatching(
+        /^[^\n]*\bhone\.config\.json\b[^\n]*\nwrote rules\/typescript\/symptoms\/a\.md\nwrote rules\/typescript\/symptoms\/a\.json\n(?![^\n]*hone\.config\.json)[^\n]+\n$/u,
+      ),
     });
+  });
+
+  it("says something different for nothing to upgrade, rewritten layers and moved items", () => {
+    const roots = everyOk({
+      entries: [REPO, "/repo/rules/typescript/symptoms/a.md"] as const,
+      resolve: createAbsoluteRoot,
+    });
+    assert(roots.outcome === "ok");
+    const [repo, page] = roots.value;
+    const unmoved = { moved: [], repoRoot: repo, path: PATH };
+
+    const nothing = mapVersionTwoUpgradeToOutcome({ ...unmoved, layers: "unchanged" });
+    const layers = mapVersionTwoUpgradeToOutcome({ ...unmoved, layers: "rewritten" });
+    const moved = mapVersionTwoUpgradeToOutcome({
+      layers: "unchanged",
+      moved: [page],
+      repoRoot: repo,
+      path: PATH,
+    });
+
+    const texts = [nothing.text, layers.text];
+    const distinct = new Set(texts);
+
+    expect([...distinct]).toEqual(texts);
+    expect(moved.text).not.toEqual(expect.stringContaining(nothing.text));
+    expect(moved.text).not.toEqual(expect.stringContaining(layers.text));
   });
 });

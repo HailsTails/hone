@@ -53,7 +53,7 @@ describe("createHoneDependenciesPort write", () => {
           kind: "hone-dependencies-uninstalled",
           command: {
             kind: "unlaunched",
-            detail: "npm_execpath names no pnpm: run this through corepack pnpm run",
+            detail: expect.stringMatching(/\bnpm_execpath\b.*\bcorepack pnpm run\b/u),
           },
         },
       },
@@ -94,7 +94,7 @@ describe("createHonePackagePort write", () => {
     assert(honeRoot.outcome === "ok");
     const run = vi.fn<ExecutionPort<"captured", "none">["run"]>().mockReturnValue({
       outcome: "ok",
-      value: { status: 0, stdout: "nothing packed\n", stderr: "" },
+      value: { status: 0, stdout: "nothing packed\n", stderr: "warned\n" },
     });
     const read = vi.fn<EnvironmentVariablePort["read"]>().mockReturnValue("/tools/pnpm.cjs");
     const packages = createHonePackagePort({
@@ -107,7 +107,7 @@ describe("createHonePackagePort write", () => {
 
     expect(written).toEqual({
       outcome: "failed",
-      error: { kind: "tarball-unnamed", output: "nothing packed\n" },
+      error: { kind: "tarball-unnamed", output: "nothing packed\nwarned\n" },
     });
   });
 

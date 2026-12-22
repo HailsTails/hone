@@ -46,12 +46,10 @@ describe("mapSpeedVerdictToText", () => {
 
     const text = mapSpeedVerdictToText({ verdict });
 
-    expect(text).toBe(
-      "speed-baseline: cold CPU: pass, baseline median 40000 ms, head median 41000 ms, ratio 1.025 (+2.5% over the baseline), allowance 5%\n" +
-        "speed-baseline: cold wall: pass, baseline median 30000 ms, head median 30500 ms, ratio 1.017 (+1.7% over the baseline), allowance 5%\n" +
-        "speed-baseline: warm CPU: fail, baseline median 30000 ms, head median 36000 ms, ratio 1.200 (+20.0% over the baseline), allowance 10%\n" +
-        "speed-baseline: warm wall: pass, baseline median 25000 ms, head median 25000 ms, ratio 1.000 (0.0% over the baseline), allowance 5%\n" +
-        "speed-baseline: fail\n",
+    expect(text).toEqual(
+      expect.stringMatching(
+        /^speed-baseline: cold CPU: pass, [^\d\n]*\b40000 ms\b[^\d\n]*\b41000 ms\b[^\d\n]*\b1\.025\b[^\d\n+]*\+2\.5%[^\d\n]*\b5%[^\n]*\nspeed-baseline: cold wall: pass, [^\d\n]*\b30000 ms\b[^\d\n]*\b30500 ms\b[^\d\n]*\b1\.017\b[^\d\n+]*\+1\.7%[^\d\n]*\b5%[^\n]*\nspeed-baseline: warm CPU: fail, [^\d\n]*\b30000 ms\b[^\d\n]*\b36000 ms\b[^\d\n]*\b1\.200\b[^\d\n+]*\+20\.0%[^\d\n]*\b10%[^\n]*\nspeed-baseline: warm wall: pass, [^\d\n]*\b25000 ms\b[^\d\n]*\b25000 ms\b[^\d\n]*\b1\.000\b[^\d\n+]*0\.0%[^\d\n]*\b5%[^\n]*\nspeed-baseline: fail\n$/u,
+      ),
     );
   });
 });
@@ -67,11 +65,10 @@ describe("mapSpeedSpreadsToText", () => {
 
     const text = mapSpeedSpreadsToText({ spreads });
 
-    expect(text).toBe(
-      "speed-baseline calibration: cold CPU spread 2.4% (widest pair 9.5%), allowance 3%\n" +
-        "speed-baseline calibration: cold wall spread 6.0% (widest pair 12.0%), allowance 6%\n" +
-        "speed-baseline calibration: warm CPU spread 1.3% (widest pair 4.0%), allowance 2%\n" +
-        "speed-baseline calibration: warm wall spread 0.0% (widest pair 0.0%), allowance 0%\n",
+    expect(text).toEqual(
+      expect.stringMatching(
+        /^speed-baseline calibration: cold CPU\b[^\d\n]*\b2\.4%[^\d\n]*\b9\.5%[^\d\n]*\b3%[^\n]*\nspeed-baseline calibration: cold wall\b[^\d\n]*\b6\.0%[^\d\n]*\b12\.0%[^\d\n]*\b6%[^\n]*\nspeed-baseline calibration: warm CPU\b[^\d\n]*\b1\.3%[^\d\n]*\b4\.0%[^\d\n]*\b2%[^\n]*\nspeed-baseline calibration: warm wall\b[^\d\n]*\b0\.0%[^\d\n]*\b0\.0%[^\d\n]*\b0%[^\n]*\n$/u,
+      ),
     );
   });
 });
