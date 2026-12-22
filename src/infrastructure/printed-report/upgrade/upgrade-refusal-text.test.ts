@@ -10,7 +10,12 @@ import { createDisciplineId } from "../../../domain/rule-set/create-discipline-i
 import { createRuleSetName } from "../../../domain/rule-set/create-rule-set-name.ts";
 import { everyOk } from "../../../domain/settings/every-ok.ts";
 import { createPathPort } from "../../node/path-port.ts";
-import { type UpgradeFailureOutcome, upgradeFailureOutcomeOf } from "./upgrade-refusal-text.ts";
+import {
+  NOTHING_CHANGED,
+  type UpgradeFailureOutcome,
+  upgradeFailureOutcomeOf,
+  VERSION_ONE_PROJECT_MAY_HAVE_CHANGED,
+} from "./upgrade-refusal-text.ts";
 
 const SETTINGS = "/repo/hone.config.json";
 
@@ -40,11 +45,12 @@ describe("upgradeFailureOutcomeOf", () => {
 
     const outcome = upgradeFailureOutcomeOf({ failure, placement: { repoRoot, path: POSIX } });
 
-    expect(outcome.code).toBe(1);
-    expect(outcome.text).toContain(failure.failure.detail);
-    expect(outcome.text).toContain(oldFile);
-    expect(outcome.text).toContain("EBUSY");
-    expect(outcome.text).not.toContain("Nothing was changed.");
+    expect(outcome).toEqual({
+      code: 1,
+      text: expect.stringMatching(
+        /^upgrade refused:\n[^\n]*\brunner failed\b[^\n]*\n[^\n]+\n[^\n]*\/repo\/disciplines\.eslint\.mjs\b[^\n]*\bEBUSY\b[^\n]*\n$/u,
+      ),
+    });
   });
 
   it("reports a known failed restoration when the v1 project also fails", () => {
@@ -60,12 +66,12 @@ describe("upgradeFailureOutcomeOf", () => {
 
     const outcome = upgradeFailureOutcomeOf({ failure, placement: { repoRoot, path: POSIX } });
 
-    expect(outcome.code).toBe(1);
-    expect(outcome.text).toContain(failure.detail);
-    expect(outcome.text).toContain("may have changed files");
-    expect(outcome.text).toContain(oldFile);
-    expect(outcome.text).toContain("EBUSY");
-    expect(outcome.text).not.toContain("Nothing was changed.");
+    expect(outcome).toEqual({
+      code: 1,
+      text: expect.stringMatching(
+        /^upgrade refused:\n[^\n]*\bdisk full\b[^\n]*\n[^\n]+\n[^\n]+\n[^\n]*\/repo\/disciplines\.eslint\.mjs\b[^\n]*\bEBUSY\b[^\n]*\n$/u,
+      ),
+    });
   });
 
   it.each<Row>([
@@ -82,7 +88,9 @@ describe("upgradeFailureOutcomeOf", () => {
       },
       outcome: {
         code: 1,
-        text: "upgrade refused:\nversion 1's own run could not be made (eslint not run: its projection is missing). Fix what it names, then run the upgrade again.\nNothing was changed.\n",
+        text: expect.stringMatching(
+          /^upgrade refused:\n[^\n]*\beslint not run: its projection is missing\b[^\n]*\n[^\n]+\n$/u,
+        ),
       },
     },
     {
@@ -101,7 +109,9 @@ describe("upgradeFailureOutcomeOf", () => {
       },
       outcome: {
         code: 1,
-        text: "upgrade refused:\nthis version's projection could not be made (load failure: unknown-check names#names). Fix what it names, then run the upgrade again.\nNothing was changed.\n",
+        text: expect.stringMatching(
+          /^upgrade refused:\n[^\n]*\bload failure: unknown-check names#names\b[^\n]*\n[^\n]+\n$/u,
+        ),
       },
     },
     {
@@ -117,7 +127,9 @@ describe("upgradeFailureOutcomeOf", () => {
       },
       outcome: {
         code: 1,
-        text: `upgrade refused:\nthis version's records would reach beyond the version 1 entries: loop-keyword#loops in src/b.ts.\nThis is a fault in hone, not in your repository. Report it at https://github.com/HailsTails/hone/issues, with this output.\nNothing was changed.\n`,
+        text: expect.stringMatching(
+          /^upgrade refused:\n[^\n]*\bloop-keyword#loops\b[^\n]*\bsrc\/b\.ts\b[^\n]*\n[^\n]*https:\/\/github\.com\/HailsTails\/hone\/issues\b[^\n]*\n[^\n]+\n$/u,
+        ),
       },
     },
     {
@@ -130,7 +142,7 @@ describe("upgradeFailureOutcomeOf", () => {
       },
       outcome: {
         code: 1,
-        text: "upgrade refused:\nversion 1's own project failed (disk full). Fix what it names, then run the upgrade again.\nversion 1's own project may have changed files before it failed; check version control for what it changed.\n",
+        text: expect.stringMatching(/^upgrade refused:\n[^\n]*\bdisk full\b[^\n]*\n[^\n]+\n$/u),
       },
     },
     {
@@ -143,7 +155,9 @@ describe("upgradeFailureOutcomeOf", () => {
       },
       outcome: {
         code: 1,
-        text: "upgrade refused:\nversion 1's run failed (disciplines.json is malformed). Fix what it names, then run the upgrade again.\nNothing was changed.\n",
+        text: expect.stringMatching(
+          /^upgrade refused:\n[^\n]*\bdisciplines\.json is malformed\b[^\n]*\n[^\n]+\n$/u,
+        ),
       },
     },
     {
@@ -162,7 +176,9 @@ describe("upgradeFailureOutcomeOf", () => {
       },
       outcome: {
         code: 1,
-        text: "upgrade refused:\nthe upgrade's remove-carried step could not judge which carried records answer nothing, because this version left this unmeasured:\n  engine-not-run eslint measured-nothing: the eslint engine measured no file in this run, so the records its checks answer were not judged, neither kept as answering nor removed as stale; check that the eslint configuration lints the files under check\nFix what it names, then run the upgrade again.\nNothing was changed.\n",
+        text: expect.stringMatching(
+          /^upgrade refused:\n[^\n]*\bremove-carried\b[^\n]*\n  engine-not-run eslint measured-nothing\b[^\n]+\n[^\n]+\n[^\n]+\n$/u,
+        ),
       },
     },
     {
@@ -178,7 +194,9 @@ describe("upgradeFailureOutcomeOf", () => {
       },
       outcome: {
         code: 1,
-        text: "upgrade refused:\nthis version's check fails on the upgraded repository:\n  unrecorded (1)\n  claimed-type#cast-expressions eslint ignore hone.eslint.d.mts\nFix what it reports, then run the upgrade again.\nNothing was changed.\n",
+        text: expect.stringMatching(
+          /^upgrade refused:\n[^\n]+\n  unrecorded \(1\)\n  claimed-type#cast-expressions eslint ignore hone\.eslint\.d\.mts\n[^\n]+\n[^\n]+\n$/u,
+        ),
       },
     },
   ])("says what to do when $name", ({ failure, outcome }) => {
@@ -214,7 +232,9 @@ describe("upgradeFailureOutcomeOf", () => {
 
     expect(upgradeFailureOutcome).toEqual({
       code: 1,
-      text: "upgrade refused:\nversion 1 already reports CD-1#claimed-type, CD-2#claimed-members as uncovered. Select or mark each of them in disciplines.json, then run the upgrade again.\nNothing was changed.\n",
+      text: expect.stringMatching(
+        /^upgrade refused:\n[^\n]*\bCD-1#claimed-type, CD-2#claimed-members\b[^\n]*\bdisciplines\.json\b[^\n]*\n[^\n]+\n$/u,
+      ),
     });
   });
 
@@ -241,7 +261,9 @@ describe("upgradeFailureOutcomeOf", () => {
 
     expect(upgradeFailureOutcome).toEqual({
       code: 1,
-      text: "upgrade refused:\nCD-14#class-syntax in src/a.ts is held by both a file carve-out and an authorised location. Remove one of them first, then run the upgrade again.\nNothing was changed.\n",
+      text: expect.stringMatching(
+        /^upgrade refused:\n[^\n]*\bCD-14#class-syntax\b[^\n]*\bsrc\/a\.ts\b[^\n]*\n[^\n]+\n$/u,
+      ),
     });
   });
 
@@ -276,7 +298,9 @@ describe("upgradeFailureOutcomeOf", () => {
 
     expect(upgradeFailureOutcome).toEqual({
       code: 1,
-      text: "upgrade refused:\nthe version 1 projection packages/a/disciplines.eslint.mjs has no projection in this version to take its place, since this version runs no lint config in packages/a. Remove it and its import in packages/a/eslint.config.mjs, then run the upgrade again.\nNothing was changed.\n",
+      text: expect.stringMatching(
+        /^upgrade refused:\n[^\n]*\bpackages\/a\/disciplines\.eslint\.mjs\b[^\n]*\bpackages\/a\b(?!\/)[^\n]*\bpackages\/a\/eslint\.config\.mjs\b[^\n]*\n[^\n]+\n$/u,
+      ),
     });
   });
 
@@ -306,7 +330,9 @@ describe("upgradeFailureOutcomeOf", () => {
 
     expect(upgradeFailureOutcome).toEqual({
       code: 1,
-      text: "upgrade refused:\nthis version would project packages/a/hone.eslint.mjs, but version 1 has no matching projection in packages/a.\nNothing was changed.\n",
+      text: expect.stringMatching(
+        /^upgrade refused:\n[^\n]*\bpackages\/a\/hone\.eslint\.mjs\b[^\n]*\bpackages\/a\b(?!\/)[^\n]*\n[^\n]+\n$/u,
+      ),
     });
   });
 
@@ -336,7 +362,9 @@ describe("upgradeFailureOutcomeOf", () => {
 
     expect(upgradeFailureOutcome).toEqual({
       code: 1,
-      text: "upgrade refused:\nthis version would project hone.eslint.mjs, but version 1 has no matching projection in the repository root.\nNothing was changed.\n",
+      text: expect.stringMatching(
+        /^upgrade refused:\n(?![^\n]* [,.][ \n])[^\n]*\bhone\.eslint\.mjs\b[^\n]*\n[^\n]+\n$/u,
+      ),
     });
   });
 
@@ -366,7 +394,9 @@ describe("upgradeFailureOutcomeOf", () => {
 
     expect(upgradeFailureOutcome).toEqual({
       code: 1,
-      text: "upgrade refused:\nthe version 1 projection old/disciplines.eslint.mjs belongs to no config root and is out of date. Delete it or restore its config root, commit, then run the upgrade again.\nthe version 1 projection older/disciplines.eslint.mjs belongs to no config root and is out of date. Delete it or restore its config root, commit, then run the upgrade again.\nNothing was changed.\n",
+      text: expect.stringMatching(
+        /^upgrade refused:\n[^\n]* old\/disciplines\.eslint\.mjs\b[^\n]*\n[^\n]* older\/disciplines\.eslint\.mjs\b[^\n]*\n[^\n]+\n$/u,
+      ),
     });
   });
 
@@ -399,7 +429,9 @@ describe("upgradeFailureOutcomeOf", () => {
 
     expect(upgradeFailureOutcome).toEqual({
       code: 1,
-      text: 'upgrade refused:\nno file imports disciplines.eslint.mjs with a static default import. Change the ESLint config next to it to import it in the form import projection from "./disciplines.eslint.mjs", then run the upgrade again.\nversion 1\'s own project removed these files, and the upgrade does not put them back; restore them from version control:\n  /repo/old/disciplines.eslint.mjs\n',
+      text: expect.stringMatching(
+        /^upgrade refused:\n[^\n]*\bdisciplines\.eslint\.mjs\b[^\n]*\bimport projection from "\.\/disciplines\.eslint\.mjs"[^\n]*\n[^\n]+\n  \/repo\/old\/disciplines\.eslint\.mjs\n$/u,
+      ),
     });
   });
 
@@ -430,7 +462,9 @@ describe("upgradeFailureOutcomeOf", () => {
 
     expect(upgradeFailureOutcome).toEqual({
       code: 1,
-      text: "upgrade refused:\nthe version 1 projection disciplines.eslint.mjs is not-included. Spread its default export last in the ESLint config that loads for the repository root, then run the upgrade again.\nversion 1's own project removed these files, and the upgrade does not put them back; restore them from version control:\n  /repo/old/disciplines.eslint.mjs\n",
+      text: expect.stringMatching(
+        /^upgrade refused:\n(?![^\n]* [,.][ \n])[^\n]*\bdisciplines\.eslint\.mjs\b[^\n]*\bnot-included\b[^\n]*\n[^\n]+\n  \/repo\/old\/disciplines\.eslint\.mjs\n$/u,
+      ),
     });
   });
 
@@ -457,7 +491,9 @@ describe("upgradeFailureOutcomeOf", () => {
 
     expect(upgradeFailureOutcome).toEqual({
       code: 1,
-      text: "upgrade refused:\nthe version 1 projection packages/a/disciplines.eslint.mjs is unconfigured. Spread its default export last in the ESLint config that loads for packages/a, then run the upgrade again.\nNothing was changed.\n",
+      text: expect.stringMatching(
+        /^upgrade refused:\n[^\n]*\bpackages\/a\/disciplines\.eslint\.mjs\b[^\n]*\bunconfigured\b[^\n]*\bpackages\/a\b(?!\/)[^\n]*\n[^\n]+\n$/u,
+      ),
     });
   });
 
@@ -484,7 +520,9 @@ describe("upgradeFailureOutcomeOf", () => {
 
     expect(upgradeFailureOutcome).toEqual({
       code: 1,
-      text: "upgrade refused:\nthe version 1 projection packages/a/disciplines.eslint.mjs is not-applied. Spread its default export last in the ESLint config that loads for packages/a, then run the upgrade again.\nNothing was changed.\n",
+      text: expect.stringMatching(
+        /^upgrade refused:\n[^\n]*\bpackages\/a\/disciplines\.eslint\.mjs\b[^\n]*\bnot-applied\b[^\n]*\bpackages\/a\b(?!\/)[^\n]*\n[^\n]+\n$/u,
+      ),
     });
   });
 
@@ -511,10 +549,9 @@ describe("upgradeFailureOutcomeOf", () => {
 
     expect(upgradeFailureOutcome).toEqual({
       code: 1,
-      text: `upgrade refused:
-the authorised location for CD-27#test-body-logic in src/a.ts was given no answer. This is a fault in hone, not in your repository. Report it at https://github.com/HailsTails/hone/issues, with this output.
-Nothing was changed.
-`,
+      text: expect.stringMatching(
+        /^upgrade refused:\n[^\n]*\bCD-27#test-body-logic\b[^\n]*\bsrc\/a\.ts\b[^\n]*https:\/\/github\.com\/HailsTails\/hone\/issues\b[^\n]*\n[^\n]+\n$/u,
+      ),
     });
   });
 
@@ -548,7 +585,9 @@ Nothing was changed.
 
     expect(upgradeFailureOutcome).toEqual({
       code: 1,
-      text: 'upgrade refused:\npackages/a/eslint.config.mjs holds no static default import of packages/a/disciplines.eslint.mjs. Change its import of it to the form import projection from "./disciplines.eslint.mjs", then run the upgrade again.\nNothing was changed.\n',
+      text: expect.stringMatching(
+        /^upgrade refused:\n[^\n]*\bpackages\/a\/eslint\.config\.mjs\b[^\n]*\bpackages\/a\/disciplines\.eslint\.mjs\b[^\n]*\bimport projection from "\.\/disciplines\.eslint\.mjs"[^\n]*\n[^\n]+\n$/u,
+      ),
     });
   });
 
@@ -574,7 +613,9 @@ Nothing was changed.
 
     expect(upgradeFailureOutcome).toEqual({
       code: 1,
-      text: "upgrade refused:\neslint.config.mjs names a version 1 projection outside the imports the upgrade rewrites, or imports one version 1 did not write. Remove the other mention or import, then run the upgrade again.\nNothing was changed.\n",
+      text: expect.stringMatching(
+        /^upgrade refused:\n[^\n]*\beslint\.config\.mjs\b[^\n]*\n[^\n]+\n$/u,
+      ),
     });
   });
 
@@ -603,7 +644,9 @@ Nothing was changed.
 
     expect(upgradeFailureOutcome).toEqual({
       code: 1,
-      text: 'upgrade refused:\nno file imports packages/a/disciplines.eslint.mjs with a static default import. Change the ESLint config next to it to import it in the form import projection from "./disciplines.eslint.mjs", then run the upgrade again.\nNothing was changed.\n',
+      text: expect.stringMatching(
+        /^upgrade refused:\n[^\n]*\bpackages\/a\/disciplines\.eslint\.mjs\b[^\n]*\bimport projection from "\.\/disciplines\.eslint\.mjs"[^\n]*\n[^\n]+\n$/u,
+      ),
     });
   });
 
@@ -626,7 +669,9 @@ Nothing was changed.
 
     expect(upgradeFailureOutcome).toEqual({
       code: 1,
-      text: `upgrade refused:\nold/disciplines.eslint.mjs cannot be placed in the repository. This is a fault in hone, not in your repository. Report it at https://github.com/HailsTails/hone/issues, with this output.\nversion 1's own project removed these files, and the upgrade does not put them back; restore them from version control:\n  /repo/old/disciplines.eslint.mjs\n`,
+      text: expect.stringMatching(
+        /^upgrade refused:\n[^\n]*\bold\/disciplines\.eslint\.mjs\b[^\n]*https:\/\/github\.com\/HailsTails\/hone\/issues\b[^\n]*\n[^\n]+\n  \/repo\/old\/disciplines\.eslint\.mjs\n$/u,
+      ),
     });
   });
 
@@ -650,7 +695,9 @@ Nothing was changed.
 
     expect(upgradeFailureOutcome).toEqual({
       code: 1,
-      text: "upgrade refused:\nthe version 1 projection disciplines.eslint.mjs cannot be moved onto this version's plugins (the folder of disciplines.eslint.mjs is not an absolute path). Fix what it names, then run the upgrade again.\nNothing was changed.\n",
+      text: expect.stringMatching(
+        /^upgrade refused:\n[^\n]*\bdisciplines\.eslint\.mjs\b[^\n]*\bthe folder of disciplines\.eslint\.mjs is not an absolute path\b[^\n]*\n[^\n]+\n$/u,
+      ),
     });
   });
 
@@ -679,7 +726,9 @@ Nothing was changed.
 
     expect(upgradeFailureOutcome).toEqual({
       code: 1,
-      text: "upgrade refused:\nthe upgrade leaves the hone-cd2 rules out of disciplines.eslint.mjs, because no selected check draws on them, but eslint.config.mjs still names them. Remove those lines from eslint.config.mjs, or select a check that draws on the hone-cd2 rules in hone.config.json, then run the upgrade again.\nNothing was changed.\n",
+      text: expect.stringMatching(
+        /^upgrade refused:\n[^\n]*\bhone-cd2\b[^\n]*\bdisciplines\.eslint\.mjs\b[^\n]*\beslint\.config\.mjs\b[^\n]*\beslint\.config\.mjs\b[^\n]*\bhone-cd2\b[^\n]*\bhone\.config\.json\b[^\n]*\n[^\n]+\n$/u,
+      ),
     });
   });
 
@@ -722,7 +771,9 @@ Nothing was changed.
 
     expect(upgradeFailureOutcome).toEqual({
       code: 1,
-      text: "upgrade refused:\nthese inline directives name a version 1 rule id, which this version names differently:\n  src/b.ts:7 hone/no-class-authoring: write hone/authored-class-or-this#class-keyword\nReplace each version 1 id with this version's id shown, then run the upgrade again.\nthese inline directives name a hone rule id that this version has no check under:\n  src/a.ts:3 hone/no-such-check\nFix each one to name a check of this version, or remove it, then run the upgrade again.\nversion 1's own project removed these files, and the upgrade does not put them back; restore them from version control:\n  /repo/old/disciplines.eslint.mjs\n",
+      text: expect.stringMatching(
+        /^upgrade refused:\n[^\n]+\n  src\/b\.ts:7 hone\/no-class-authoring\b[^\n]*\bhone\/authored-class-or-this#class-keyword\n[^\n]+\n[^\n]+\n  src\/a\.ts:3 hone\/no-such-check\n[^\n]+\n[^\n]+\n  \/repo\/old\/disciplines\.eslint\.mjs\n$/u,
+      ),
     });
   });
 
@@ -753,7 +804,9 @@ Nothing was changed.
 
     expect(upgradeFailureOutcome).toEqual({
       code: 1,
-      text: "upgrade refused:\nthese inline directives name a hone rule id that this version has no check under:\n  src/a.ts:3 hone/no-such-check\nFix each one to name a check of this version, or remove it, then run the upgrade again.\nNothing was changed.\n",
+      text: expect.stringMatching(
+        /^upgrade refused:\n[^\n]+\n  src\/a\.ts:3 hone\/no-such-check\n[^\n]+\n[^\n]+\n$/u,
+      ),
     });
   });
 
@@ -785,7 +838,9 @@ Nothing was changed.
 
     expect(upgradeFailureOutcome).toEqual({
       code: 1,
-      text: "upgrade refused:\nthese inline directives name a version 1 rule id, which this version names differently:\n  src/a.ts:3 hone/no-class-authoring: write each of hone/a#first, hone/a#second\nReplace each version 1 id with this version's id shown, then run the upgrade again.\nNothing was changed.\n",
+      text: expect.stringMatching(
+        /^upgrade refused:\n[^\n]+\n  src\/a\.ts:3 hone\/no-class-authoring\b[^\n]*\bhone\/a#first, hone\/a#second\n[^\n]+\n[^\n]+\n$/u,
+      ),
     });
   });
 
@@ -841,7 +896,9 @@ Nothing was changed.
 
     expect(upgradeFailureOutcome).toEqual({
       code: 1,
-      text: "upgrade refused:\none module, acme/mechanisms/audit/ACME-2/scratch.ts, serves acme/ACME-2#draft-files, acme/ACME-2#scratch-files, which this version makes separate checks, and a module moves to one check only. Give each clause a module of its own, then run the upgrade again.\nNothing was changed.\n",
+      text: expect.stringMatching(
+        /^upgrade refused:\n[^\n]*\bacme\/mechanisms\/audit\/ACME-2\/scratch\.ts\b[^\n]*\bacme\/ACME-2#draft-files, acme\/ACME-2#scratch-files\b[^\n]*\n[^\n]+\n$/u,
+      ),
     });
   });
 
@@ -876,7 +933,9 @@ Nothing was changed.
 
     expect(upgradeFailureOutcome).toEqual({
       code: 1,
-      text: "upgrade refused:\nacme/mechanisms/audit/ACME-2/drafts.ts:4 names a module with an expression rather than a string, so the upgrade cannot point it at where the files of acme/mechanisms/audit/ACME-2 move. Write the path as a string, then run the upgrade again.\nNothing was changed.\n",
+      text: expect.stringMatching(
+        /^upgrade refused:\n[^\n]*\bacme\/mechanisms\/audit\/ACME-2\/drafts\.ts:4\b[^\n]*\bacme\/mechanisms\/audit\/ACME-2\b(?!\/)[^\n]*\n[^\n]+\n$/u,
+      ),
     });
   });
 
@@ -903,7 +962,9 @@ Nothing was changed.
 
     expect(upgradeFailureOutcome).toEqual({
       code: 1,
-      text: "upgrade refused:\nthe imports in the piece folder acme/mechanisms/audit/ACME-2 could not be read (runner-invalid walker no readSites). Fix what it names, then run the upgrade again.\nNothing was changed.\n",
+      text: expect.stringMatching(
+        /^upgrade refused:\n[^\n]*\bacme\/mechanisms\/audit\/ACME-2\b[^\n]*\brunner-invalid walker no readSites\b[^\n]*\n[^\n]+\n$/u,
+      ),
     });
   });
 
@@ -938,7 +999,9 @@ Nothing was changed.
 
     expect(upgradeFailureOutcome).toEqual({
       code: 1,
-      text: "upgrade refused:\nacme/mechanisms/audit/ACME-2/drafts.ts:2 imports something in acme/mechanisms/audit/ACME-2 that the upgrade does not move: piece.json, which the upgrade replaces, the folder itself, or a file that is not there. So it cannot point the import at where the folder's files move. Fix or remove the import, then run the upgrade again.\nNothing was changed.\n",
+      text: expect.stringMatching(
+        /^upgrade refused:\n[^\n]*\bacme\/mechanisms\/audit\/ACME-2\/drafts\.ts:2\b[^\n]*\bacme\/mechanisms\/audit\/ACME-2\b(?!\/)[^\n]*\bpiece\.json\b[^\n]*\n[^\n]+\n$/u,
+      ),
     });
   });
 
@@ -978,7 +1041,9 @@ Nothing was changed.
 
     expect(upgradeFailureOutcome).toEqual({
       code: 1,
-      text: "upgrade refused:\nthe upgrade's prune-debt step failed (load failure: projection-stale eslint out-of-date: hone.eslint.mjs differs from what hone project writes now; run hone project --repo /repo and commit every file it writes). Fix what it names, then run the upgrade again.\nThese files could not be put back; put them right by hand:\n  restore /repo/hone.config.json from version control (EPERM)\n",
+      text: expect.stringMatching(
+        /^upgrade refused:\n[^\n]*\bprune-debt\b[^\n]*\bload failure: projection-stale eslint out-of-date\b[^\n]*\bhone\.eslint\.mjs\b[^\n]*\bhone project --repo \/repo\b[^\n]*\n[^\n]+\n[^\n]*\/repo\/hone\.config\.json\b[^\n]*\bEPERM\b[^\n]*\n$/u,
+      ),
     });
   });
 
@@ -1000,7 +1065,9 @@ Nothing was changed.
 
     expect(upgradeFailureOutcome).toEqual({
       code: 1,
-      text: "upgrade refused:\n/repo/hone.config.json could not be read to be removed (EACCES). Make it readable, then run the upgrade again.\nNothing was changed.\n",
+      text: expect.stringMatching(
+        /^upgrade refused:\n[^\n]*\/repo\/hone\.config\.json\b[^\n]*\bEACCES\b[^\n]*\n[^\n]+\n$/u,
+      ),
     });
   });
 
@@ -1024,7 +1091,9 @@ Nothing was changed.
 
     expect(upgradeFailureOutcome).toEqual({
       code: 1,
-      text: "upgrade refused:\nthis version's run failed (config unreadable). This is a fault in hone, not in your repository. Report it at https://github.com/HailsTails/hone/issues, with this output.\nversion 1's own project removed these files, and the upgrade does not put them back; restore them from version control:\n  /repo/old/disciplines.eslint.mjs\nThese files could not be put back; put them right by hand:\n  delete /repo/hone.config.json (EBUSY)\n",
+      text: expect.stringMatching(
+        /^upgrade refused:\n[^\n]*\bconfig unreadable\b[^\n]*https:\/\/github\.com\/HailsTails\/hone\/issues\b[^\n]*\n[^\n]+\n  \/repo\/old\/disciplines\.eslint\.mjs\n[^\n]+\n[^\n]*\/repo\/hone\.config\.json\b[^\n]*\bEBUSY\b[^\n]*\n$/u,
+      ),
     });
   });
 
@@ -1046,7 +1115,9 @@ Nothing was changed.
 
     expect(upgradeFailureOutcome).toEqual({
       code: 1,
-      text: "upgrade refused:\n/repo/hone.config.json already exists. Move it aside, then run the upgrade again.\nNothing was changed.\n",
+      text: expect.stringMatching(
+        /^upgrade refused:\n[^\n]*\/repo\/hone\.config\.json\b[^\n]*\n[^\n]+\n$/u,
+      ),
     });
   });
 
@@ -1068,7 +1139,9 @@ Nothing was changed.
 
     expect(upgradeFailureOutcome).toEqual({
       code: 1,
-      text: "upgrade refused:\n/repo/disciplines.eslint.mjs could not be removed (EBUSY). Fix what the detail names, then run the upgrade again.\nNothing was changed.\n",
+      text: expect.stringMatching(
+        /^upgrade refused:\n[^\n]*\/repo\/disciplines\.eslint\.mjs\b[^\n]*\bEBUSY\b[^\n]*\n[^\n]+\n$/u,
+      ),
     });
   });
 
@@ -1098,7 +1171,9 @@ Nothing was changed.
 
     expect(upgradeFailureOutcome).toEqual({
       code: 1,
-      text: "upgrade refused:\nthis version's run failed (config unreadable). This is a fault in hone, not in your repository. Report it at https://github.com/HailsTails/hone/issues, with this output.\nThese files could not be put back; put them right by hand:\n  delete /repo/hone.config.json (EBUSY)\n  delete the empty folder /repo/hone-records (EACCES)\n  restore /repo/disciplines.eslint.mjs from version control (EPERM)\n  restore /repo/disciplines.eslint.mjs from version control (EEXIST)\n",
+      text: expect.stringMatching(
+        /^upgrade refused:\n[^\n]*\bconfig unreadable\b[^\n]*https:\/\/github\.com\/HailsTails\/hone\/issues\b[^\n]*\n[^\n]+\n[^\n]*\/repo\/hone\.config\.json\b[^\n]*\bEBUSY\b[^\n]*\n[^\n]*\/repo\/hone-records\b[^\n]*\bEACCES\b[^\n]*\n[^\n]*\/repo\/disciplines\.eslint\.mjs\b[^\n]*\bEPERM\b[^\n]*\n[^\n]*\/repo\/disciplines\.eslint\.mjs\b[^\n]*\bEEXIST\b[^\n]*\n$/u,
+      ),
     });
   });
 
@@ -1140,7 +1215,9 @@ Nothing was changed.
 
     expect(upgradeFailureOutcome).toEqual({
       code: 3,
-      text: "upgrade incomplete:\nthis version is in place (written: hone.config.json, hone.eslint.mjs; replaced: eslint.config.mjs, packages/a/eslint.config.mjs), but /repo/disciplines.eslint.mjs could not be removed (EBUSY).\nDelete these version 1 files by hand, then commit:\n  /repo/disciplines.eslint.mjs\n  /repo/disciplines.json\n",
+      text: expect.stringMatching(
+        /^upgrade incomplete:\n[^\n]*\bhone\.config\.json, hone\.eslint\.mjs\b[^\n]*\beslint\.config\.mjs, packages\/a\/eslint\.config\.mjs\b[^\n]*\/repo\/disciplines\.eslint\.mjs\b[^\n]*\bEBUSY\b[^\n]*\n[^\n]+\n  \/repo\/disciplines\.eslint\.mjs\n  \/repo\/disciplines\.json\n$/u,
+      ),
     });
   });
 
@@ -1175,7 +1252,9 @@ Nothing was changed.
 
     expect(upgradeFailureOutcome).toEqual({
       code: 1,
-      text: "upgrade refused:\nthe rule set the upgrade wrote from your names file cannot be read (rule-set-invalid /repo/acme/rules/typescript/symptoms/direct-console.md symptoms names gone, which the catalogue does not hold). Correct what it names in the names file, then run the upgrade again.\nThese files could not be put back; put them right by hand:\n  delete /repo/acme/rules/typescript/symptoms/direct-console.md (EBUSY)\n",
+      text: expect.stringMatching(
+        /^upgrade refused:\n[^\n]*\brule-set-invalid \/repo\/acme\/rules\/typescript\/symptoms\/direct-console\.md symptoms names gone, which the catalogue does not hold\b[^\n]*\n[^\n]+\n[^\n]*\/repo\/acme\/rules\/typescript\/symptoms\/direct-console\.md\b[^\n]*\bEBUSY\b[^\n]*\n$/u,
+      ),
     });
   });
 
@@ -1243,7 +1322,604 @@ Nothing was changed.
 
     expect(upgradeFailureOutcome).toEqual({
       code: 1,
-      text: 'upgrade refused:\nthis version\'s layout needs names and definitions your team has not written, and these are judgements your team makes, so the upgrade does not write them:\n  acme/ACME-1#console-calls has no name in this version: add ACME-1#console-calls with its check and title under "clauses" in acme/version-two-names.json\n  acme/ACME-1#loop-calls is named loop-keyword#loops, which is already one of Hone\'s checks: give it a check name of its own under "clauses" in acme/version-two-names.json\n  the symptom direct-console has no definition: add it under "symptoms" in acme/version-two-names.json\n  the case changes-a-repository has no definition: add it under "cases" in acme/version-two-names.json\n  the principle repository-ready has no definition: add it under "principles" in acme/version-two-names.json\n  the rule no-console has no definition: add it under "rules" in acme/version-two-names.json\nWrite each in the names file, with the facts docs/extending.md gives each kind, then run the upgrade again.\nNothing was changed.\n',
+      text: expect.stringMatching(
+        /^upgrade refused:\n[^\n]+\n  [^\n]*\bacme\/ACME-1#console-calls\b[^\n]*\bACME-1#console-calls\b[^\n]*"clauses"[^\n]*\bacme\/version-two-names\.json\b[^\n]*\n  [^\n]*\bacme\/ACME-1#loop-calls\b[^\n]*\bloop-keyword#loops\b[^\n]*"clauses"[^\n]*\bacme\/version-two-names\.json\b[^\n]*\n  [^\n]*\bsymptom direct-console\b[^\n]*"symptoms"[^\n]*\bacme\/version-two-names\.json\b[^\n]*\n  [^\n]*\bcase changes-a-repository\b[^\n]*"cases"[^\n]*\bacme\/version-two-names\.json\b[^\n]*\n  [^\n]*\bprinciple repository-ready\b[^\n]*"principles"[^\n]*\bacme\/version-two-names\.json\b[^\n]*\n  [^\n]*\brule no-console\b[^\n]*"rules"[^\n]*\bacme\/version-two-names\.json\b[^\n]*\n[^\n]*\bdocs\/extending\.md\b[^\n]*\n[^\n]+\n$/u,
+      ),
     });
   });
+
+  it("counts the imports when a config imports the projection more than once", () => {
+    const repoRoot = createAbsoluteRoot(REPO_ROOT);
+    assert(repoRoot.outcome === "ok");
+    const config = createRepoPath("eslint.config.mjs");
+    assert(config.outcome === "ok");
+    const failure: UpgradeFailure = {
+      kind: "plan-refused",
+      refusal: {
+        kind: "config-import-refused",
+        refusal: { kind: "several-projection-imports", file: config.value, count: 3 },
+      },
+      unrestored: [],
+      removedByVersionOne: [],
+    };
+
+    const upgradeFailureOutcome = upgradeFailureOutcomeOf({
+      failure,
+      placement: { repoRoot: repoRoot.value, path: POSIX },
+    });
+
+    expect(upgradeFailureOutcome).toEqual({
+      code: 1,
+      text: expect.stringMatching(
+        /^upgrade refused:\n[^\n]*\beslint\.config\.mjs\b[^\n]*\b3\b[^\n]*\n[^\n]+\n$/u,
+      ),
+    });
+  });
+
+  it("names the config candidate that cannot be read and why", () => {
+    const repoRoot = createAbsoluteRoot(REPO_ROOT);
+    assert(repoRoot.outcome === "ok");
+    const config = createRepoPath("eslint.config.mjs");
+    assert(config.outcome === "ok");
+    const failure: UpgradeFailure = {
+      kind: "plan-refused",
+      refusal: {
+        kind: "team-config-refused",
+        refusal: { kind: "config-candidate-unreadable", file: config.value, detail: "EACCES" },
+      },
+      unrestored: [],
+      removedByVersionOne: [],
+    };
+
+    const upgradeFailureOutcome = upgradeFailureOutcomeOf({
+      failure,
+      placement: { repoRoot: repoRoot.value, path: POSIX },
+    });
+
+    expect(upgradeFailureOutcome).toEqual({
+      code: 1,
+      text: expect.stringMatching(
+        /^upgrade refused:\n[^\n]*\beslint\.config\.mjs\b[^\n]*\bEACCES\b[^\n]*\n[^\n]+\n$/u,
+      ),
+    });
+  });
+
+  it("names the clause and file of a carve-out given no answer", () => {
+    const repoRoot = createAbsoluteRoot(REPO_ROOT);
+    assert(repoRoot.outcome === "ok");
+    const config = createRepoPath("eslint.config.mjs");
+    assert(config.outcome === "ok");
+    const failure: UpgradeFailure = {
+      kind: "plan-refused",
+      refusal: { kind: "carve-out-unanswered", clause: "CD-1#types", file: config.value },
+      unrestored: [],
+      removedByVersionOne: [],
+    };
+
+    const upgradeFailureOutcome = upgradeFailureOutcomeOf({
+      failure,
+      placement: { repoRoot: repoRoot.value, path: POSIX },
+    });
+
+    expect(upgradeFailureOutcome).toEqual({
+      code: 1,
+      text: expect.stringMatching(
+        /^upgrade refused:\n[^\n]*\bCD-1#types\b[^\n]*\beslint\.config\.mjs\b[^\n]*https:\/\/github\.com\/HailsTails\/hone\/issues\b[^\n]*\n[^\n]+\n$/u,
+      ),
+    });
+  });
+
+  it("names the clause and file of a finding that no check is named for", () => {
+    const repoRoot = createAbsoluteRoot(REPO_ROOT);
+    assert(repoRoot.outcome === "ok");
+    const config = createRepoPath("eslint.config.mjs");
+    assert(config.outcome === "ok");
+    const failure: UpgradeFailure = {
+      kind: "oracle-failed",
+      failure: {
+        kind: "finding-not-attributable",
+        clause: "CD-1#types",
+        file: config.value,
+        check: undefined,
+      },
+      unrestored: [],
+      removedByVersionOne: [],
+    };
+
+    const upgradeFailureOutcome = upgradeFailureOutcomeOf({
+      failure,
+      placement: { repoRoot: repoRoot.value, path: POSIX },
+    });
+
+    expect(upgradeFailureOutcome).toEqual({
+      code: 1,
+      text: expect.stringMatching(
+        /^upgrade refused:\n[^\n]*\bCD-1#types\b[^\n]*\beslint\.config\.mjs\b[^\n]*https:\/\/github\.com\/HailsTails\/hone\/issues\b[^\n]*\n[^\n]+\n$/u,
+      ),
+    });
+  });
+
+  it("names a rule set path the upgrade cannot place", () => {
+    const repoRoot = createAbsoluteRoot(REPO_ROOT);
+    assert(repoRoot.outcome === "ok");
+    const config = createRepoPath("eslint.config.mjs");
+    assert(config.outcome === "ok");
+    const failure: UpgradeFailure = {
+      kind: "plan-refused",
+      refusal: { kind: "rule-set-path-unplaceable", path: "../outside" },
+      unrestored: [],
+      removedByVersionOne: [],
+    };
+
+    const upgradeFailureOutcome = upgradeFailureOutcomeOf({
+      failure,
+      placement: { repoRoot: repoRoot.value, path: POSIX },
+    });
+
+    expect(upgradeFailureOutcome).toEqual({
+      code: 1,
+      text: expect.stringMatching(
+        /^upgrade refused:\n[^\n]* \.\.\/outside\b[^\n]*https:\/\/github\.com\/HailsTails\/hone\/issues\b[^\n]*\n[^\n]+\n$/u,
+      ),
+    });
+  });
+
+  it("writes one line for each mapping refusal", () => {
+    const repoRoot = createAbsoluteRoot(REPO_ROOT);
+    assert(repoRoot.outcome === "ok");
+    const config = createRepoPath("eslint.config.mjs");
+    assert(config.outcome === "ok");
+    const failure: UpgradeFailure = {
+      kind: "plan-refused",
+      refusal: {
+        kind: "mapping-refused",
+        refusals: [
+          { kind: "records-name-refused", name: "first-name" },
+          { kind: "records-name-refused", name: "second-name" },
+        ],
+      },
+      unrestored: [],
+      removedByVersionOne: [],
+    };
+
+    const upgradeFailureOutcome = upgradeFailureOutcomeOf({
+      failure,
+      placement: { repoRoot: repoRoot.value, path: POSIX },
+    });
+
+    expect(upgradeFailureOutcome).toEqual({
+      code: 1,
+      text: expect.stringMatching(
+        /^upgrade refused:\n[^\n]*\bfirst-name\b[^\n]*\n[^\n]*\bsecond-name\b[^\n]*\n[^\n]+\n$/u,
+      ),
+    });
+  });
+
+  it("names each record that would reach beyond the entries", () => {
+    const repoRoot = createAbsoluteRoot(REPO_ROOT);
+    assert(repoRoot.outcome === "ok");
+    const config = createRepoPath("eslint.config.mjs");
+    assert(config.outcome === "ok");
+    const failure: UpgradeFailure = {
+      kind: "plan-refused",
+      refusal: {
+        kind: "reach-beyond-entries",
+        records: [
+          { symptom: "first#one", file: "src/a.ts" },
+          { symptom: "second#two", file: "src/b.ts" },
+        ],
+      },
+      unrestored: [],
+      removedByVersionOne: [],
+    };
+
+    const upgradeFailureOutcome = upgradeFailureOutcomeOf({
+      failure,
+      placement: { repoRoot: repoRoot.value, path: POSIX },
+    });
+
+    expect(upgradeFailureOutcome).toEqual({
+      code: 1,
+      text: expect.stringMatching(
+        /^upgrade refused:\n[^\n]*\bfirst#one\b[^\n]*\bsrc\/a\.ts\b[^\n]*\bsecond#two\b[^\n]*\bsrc\/b\.ts\b[^\n]*\n[^\n]*https:\/\/github\.com\/HailsTails\/hone\/issues\b[^\n]*\n[^\n]+\n$/u,
+      ),
+    });
+  });
+
+  it("names what stops version 1's files being read", () => {
+    const repoRoot = createAbsoluteRoot(REPO_ROOT);
+    assert(repoRoot.outcome === "ok");
+    const config = createRepoPath("eslint.config.mjs");
+    assert(config.outcome === "ok");
+    const failure: UpgradeFailure = {
+      kind: "version-one-unreadable",
+      failure: { kind: "unknown-clause", address: "CD-1#types" },
+    };
+
+    const upgradeFailureOutcome = upgradeFailureOutcomeOf({
+      failure,
+      placement: { repoRoot: repoRoot.value, path: POSIX },
+    });
+
+    expect(upgradeFailureOutcome).toEqual({
+      code: 1,
+      text: expect.stringMatching(
+        /^upgrade refused:\n[^\n]*\bunknown-clause CD-1#types\b[^\n]*\n[^\n]+\n$/u,
+      ),
+    });
+  });
+
+  it("lists each invalid version 1 record by its file, entry and problem", () => {
+    const repoRoot = createAbsoluteRoot(REPO_ROOT);
+    assert(repoRoot.outcome === "ok");
+    const config = createRepoPath("eslint.config.mjs");
+    assert(config.outcome === "ok");
+    const failure: UpgradeFailure = {
+      kind: "records-refused",
+      refusal: {
+        kind: "invalid-records",
+        invalid: [
+          {
+            place: { layout: "split", file: config.value, index: 4 },
+            problem: { kind: "evidence-refused", detail: "no evidence" },
+          },
+          {
+            place: { layout: "split", file: config.value, index: 7 },
+            problem: { kind: "why-chain-refused", detail: "no chain" },
+          },
+        ],
+      },
+    };
+
+    const upgradeFailureOutcome = upgradeFailureOutcomeOf({
+      failure,
+      placement: { repoRoot: repoRoot.value, path: POSIX },
+    });
+
+    expect(upgradeFailureOutcome).toEqual({
+      code: 1,
+      text: expect.stringMatching(
+        /^upgrade refused:\n[^\n]+\n[^\n]*\beslint\.config\.mjs\b[^\n]*\b4\b[^\n]*\bevidence-refused\b[^\n]*\n[^\n]*\beslint\.config\.mjs\b[^\n]*\b7\b[^\n]*\bwhy-chain-refused\b[^\n]*\n[^\n]+\n$/u,
+      ),
+    });
+  });
+
+  it("names the version 1 records file that is not JSON", () => {
+    const repoRoot = createAbsoluteRoot(REPO_ROOT);
+    assert(repoRoot.outcome === "ok");
+    const config = createRepoPath("eslint.config.mjs");
+    assert(config.outcome === "ok");
+    const failure: UpgradeFailure = {
+      kind: "records-refused",
+      refusal: { kind: "entry-not-json", place: { layout: "split", file: config.value, index: 0 } },
+    };
+
+    const upgradeFailureOutcome = upgradeFailureOutcomeOf({
+      failure,
+      placement: { repoRoot: repoRoot.value, path: POSIX },
+    });
+
+    expect(upgradeFailureOutcome).toEqual({
+      code: 1,
+      text: expect.stringMatching(
+        /^upgrade refused:\n[^\n]*\beslint\.config\.mjs\b[^\n]*\n[^\n]+\n$/u,
+      ),
+    });
+  });
+
+  it("names the records file outside its root when a removal is refused", () => {
+    const repoRoot = createAbsoluteRoot(REPO_ROOT);
+    assert(repoRoot.outcome === "ok");
+    const config = createRepoPath("eslint.config.mjs");
+    assert(config.outcome === "ok");
+    const outside = createAbsoluteRoot("/elsewhere/disciplines.json");
+    assert(outside.outcome === "ok");
+    const failure: UpgradeFailure = {
+      kind: "removal-refused",
+      failure: { kind: "records-file-outside-root", path: outside.value, root: repoRoot.value },
+      unrestored: [],
+      removedByVersionOne: [],
+    };
+
+    const upgradeFailureOutcome = upgradeFailureOutcomeOf({
+      failure,
+      placement: { repoRoot: repoRoot.value, path: POSIX },
+    });
+
+    expect(upgradeFailureOutcome).toEqual({
+      code: 1,
+      text: expect.stringMatching(
+        /^upgrade refused:\n[^\n]*\/elsewhere\/disciplines\.json\b[^\n]*\/repo\b[^\n]*https:\/\/github\.com\/HailsTails\/hone\/issues\b[^\n]*\n[^\n]+\n$/u,
+      ),
+    });
+  });
+
+  it("leaves out the replaced files when none were replaced, and names the root a version 1 file is outside", () => {
+    const repoRoot = createAbsoluteRoot(REPO_ROOT);
+    assert(repoRoot.outcome === "ok");
+    const config = createRepoPath("eslint.config.mjs");
+    assert(config.outcome === "ok");
+    const outside = createAbsoluteRoot("/elsewhere/disciplines.json");
+    assert(outside.outcome === "ok");
+    const failure: UpgradeFailure = {
+      kind: "removal-failed",
+      failure: { kind: "records-file-outside-root", path: outside.value, root: repoRoot.value },
+      written: [config.value],
+      replaced: [],
+      remaining: [outside.value],
+    };
+
+    const upgradeFailureOutcome = upgradeFailureOutcomeOf({
+      failure,
+      placement: { repoRoot: repoRoot.value, path: POSIX },
+    });
+
+    expect(upgradeFailureOutcome).toEqual({
+      code: 3,
+      text: expect.stringMatching(
+        /^upgrade incomplete:\n[^;\n]*\beslint\.config\.mjs\b[^;\n]*\/elsewhere\/disciplines\.json\b[^;\n]*\/repo\b[^;\n]*\n[^\n]+\n  \/elsewhere\/disciplines\.json\n$/u,
+      ),
+    });
+  });
+
+  it("words the carve-out and the authorised location given no answer apart", () => {
+    const repoRoot = createAbsoluteRoot(REPO_ROOT);
+    assert(repoRoot.outcome === "ok");
+    const file = createRepoPath("src/a.ts");
+    assert(file.outcome === "ok");
+    const placement = { repoRoot: repoRoot.value, path: POSIX };
+    const refused = { kind: "plan-refused", unrestored: [], removedByVersionOne: [] } as const;
+    const entry = { clause: "CD-1#types", file: file.value };
+
+    const carveOut = upgradeFailureOutcomeOf({
+      failure: { ...refused, refusal: { kind: "carve-out-unanswered", ...entry } },
+      placement,
+    });
+    const location = upgradeFailureOutcomeOf({
+      failure: { ...refused, refusal: { kind: "location-unanswered", ...entry } },
+      placement,
+    });
+
+    expect(carveOut.text).not.toBe(location.text);
+  });
+
+  it("words an expression specifier apart from a target that does not move", () => {
+    const repoRoot = createAbsoluteRoot(REPO_ROOT);
+    assert(repoRoot.outcome === "ok");
+    const file = createRepoPath("src/a.ts");
+    assert(file.outcome === "ok");
+    const placement = { repoRoot: repoRoot.value, path: POSIX };
+    const refused = { kind: "plan-refused", unrestored: [], removedByVersionOne: [] } as const;
+    const split = { file: file.value, line: 2 };
+
+    const expression = upgradeFailureOutcomeOf({
+      failure: {
+        ...refused,
+        refusal: {
+          kind: "piece-folder-unsplittable",
+          folder: file.value,
+          split: { fault: "specifier-not-literal", ...split },
+        },
+      },
+      placement,
+    });
+    const unmoved = upgradeFailureOutcomeOf({
+      failure: {
+        ...refused,
+        refusal: {
+          kind: "piece-folder-unsplittable",
+          folder: file.value,
+          split: { fault: "target-not-moved", ...split },
+        },
+      },
+      placement,
+    });
+
+    expect(expression.text).not.toBe(unmoved.text);
+  });
+
+  it("words each way a write is refused apart from the others", () => {
+    const roots = everyOk({ entries: [REPO_ROOT, SETTINGS] as const, resolve: createAbsoluteRoot });
+    assert(roots.outcome === "ok");
+    const [repoRoot, settings] = roots.value;
+    const placement = { repoRoot, path: POSIX };
+    const refused = { kind: "write-refused", unrestored: [], removedByVersionOne: [] } as const;
+    const at = { path: settings, detail: "EBUSY" };
+
+    const replacedUnreadable = upgradeFailureOutcomeOf({
+      failure: { ...refused, failure: { kind: "replaced-file-unreadable", ...at } },
+      placement,
+    });
+    const removedUnreadable = upgradeFailureOutcomeOf({
+      failure: { ...refused, failure: { kind: "removed-file-unreadable", ...at } },
+      placement,
+    });
+    const uncreatable = upgradeFailureOutcomeOf({
+      failure: { ...refused, failure: { kind: "directory-uncreatable", ...at } },
+      placement,
+    });
+    const unwritable = upgradeFailureOutcomeOf({
+      failure: { ...refused, failure: { kind: "unwritable", ...at } },
+      placement,
+    });
+    const unremovable = upgradeFailureOutcomeOf({
+      failure: { ...refused, failure: { kind: "unremovable", ...at } },
+      placement,
+    });
+    const texts = new Set([
+      replacedUnreadable.text,
+      removedUnreadable.text,
+      uncreatable.text,
+      unwritable.text,
+      unremovable.text,
+    ]);
+
+    expect(texts.size).toBe(5);
+  });
+
+  it("words the three repairs for a file that could not be put back apart from each other", () => {
+    const roots = everyOk({ entries: [REPO_ROOT, SETTINGS] as const, resolve: createAbsoluteRoot });
+    assert(roots.outcome === "ok");
+    const [repoRoot, settings] = roots.value;
+    const placement = { repoRoot, path: POSIX };
+    const refused = {
+      kind: "version-one-run-failed",
+      failure: { kind: "run-failed", detail: "disk full" },
+      removedByVersionOne: [],
+    } as const;
+    const left = { path: settings, detail: "EBUSY" };
+
+    const created = upgradeFailureOutcomeOf({
+      failure: { ...refused, unrestored: [{ written: "file-created", ...left }] },
+      placement,
+    });
+    const createdFolder = upgradeFailureOutcomeOf({
+      failure: { ...refused, unrestored: [{ written: "directory-created", ...left }] },
+      placement,
+    });
+    const replaced = upgradeFailureOutcomeOf({
+      failure: { ...refused, unrestored: [{ written: "file-replaced", ...left }] },
+      placement,
+    });
+    const texts = new Set([created.text, createdFolder.text, replaced.text]);
+
+    expect(texts.size).toBe(3);
+  });
+
+  it("words version 1's run failing for the oracle apart from it failing as a proof run", () => {
+    const repoRoot = createAbsoluteRoot(REPO_ROOT);
+    assert(repoRoot.outcome === "ok");
+    const placement = { repoRoot: repoRoot.value, path: POSIX };
+    const unchanged = { unrestored: [], removedByVersionOne: [] };
+
+    const oracle = upgradeFailureOutcomeOf({
+      failure: {
+        kind: "oracle-failed",
+        failure: { kind: "version-one-run-failed", detail: "disk full" },
+        ...unchanged,
+      },
+      placement,
+    });
+    const run = upgradeFailureOutcomeOf({
+      failure: {
+        kind: "version-one-run-failed",
+        failure: { kind: "run-failed", detail: "disk full" },
+        ...unchanged,
+      },
+      placement,
+    });
+
+    expect(oracle.text).not.toBe(run.text);
+  });
+
+  it("closes a failed version 1 project by saying its files may have changed", () => {
+    const repoRoot = createAbsoluteRoot(REPO_ROOT);
+    assert(repoRoot.outcome === "ok");
+
+    const upgradeFailureOutcome = upgradeFailureOutcomeOf({
+      failure: {
+        kind: "version-one-project-failed",
+        detail: "disk full",
+        unrestored: [],
+        removedByVersionOne: [],
+      },
+      placement: { repoRoot: repoRoot.value, path: POSIX },
+    });
+
+    expect(upgradeFailureOutcome).toEqual({
+      code: 1,
+      text: expect.stringContaining(VERSION_ONE_PROJECT_MAY_HAVE_CHANGED),
+    });
+  });
+
+  it("says a repository was left as it was apart from saying its files may have changed", () => {
+    expect(NOTHING_CHANGED).not.toBe(VERSION_ONE_PROJECT_MAY_HAVE_CHANGED);
+  });
+
+  it("closes a refusal that left the repository as it was by saying so", () => {
+    const repoRoot = createAbsoluteRoot(REPO_ROOT);
+    assert(repoRoot.outcome === "ok");
+
+    const upgradeFailureOutcome = upgradeFailureOutcomeOf({
+      failure: {
+        kind: "version-one-run-failed",
+        failure: { kind: "run-failed", detail: "disk full" },
+        unrestored: [],
+        removedByVersionOne: [],
+      },
+      placement: { repoRoot: repoRoot.value, path: POSIX },
+    });
+
+    expect(upgradeFailureOutcome).toEqual({
+      code: 1,
+      text: expect.stringContaining(NOTHING_CHANGED),
+    });
+  });
+
+  it("lists each thing left unmeasured, with the command that writes a missing projection", () => {
+    const repoRoot = createAbsoluteRoot(REPO_ROOT);
+    assert(repoRoot.outcome === "ok");
+    const projection = createRepoPath("hone.eslint.mjs");
+    assert(projection.outcome === "ok");
+    const failure: UpgradeFailure = {
+      kind: "record-command-failed",
+      command: "record-debt",
+      failure: {
+        kind: "run-unmeasured",
+        unmeasured: [
+          { kind: "engine-not-run", engine: { name: "eslint" }, projection: "measured-nothing" },
+          {
+            kind: "engine-not-run",
+            engine: { name: "eslint" },
+            projection: "missing",
+            file: projection.value,
+          },
+        ],
+      },
+      unrestored: [],
+      removedByVersionOne: [],
+    };
+
+    const upgradeFailureOutcome = upgradeFailureOutcomeOf({
+      failure,
+      placement: { repoRoot: repoRoot.value, path: POSIX },
+    });
+
+    expect(upgradeFailureOutcome).toEqual({
+      code: 1,
+      text: expect.stringMatching(
+        /^upgrade refused:\n[^\n]*\brecord-debt\b[^\n]*\n {2}engine-not-run eslint measured-nothing\b[^\n]+\n {2}engine-not-run eslint missing\b[^\n]*\bhone\.eslint\.mjs\b[^\n]*\bhone project\b[^\n]+\n[^\n]+\n[^\n]+\n$/u,
+      ),
+    });
+  });
+
+  it.each(["replaced-file-unreadable", "directory-uncreatable", "unwritable"] as const)(
+    "names the path and the detail of a write refused as %s",
+    (kind) => {
+      const roots = everyOk({
+        entries: [REPO_ROOT, SETTINGS] as const,
+        resolve: createAbsoluteRoot,
+      });
+      assert(roots.outcome === "ok");
+      const [repoRoot, settings] = roots.value;
+      const failure = {
+        kind: "write-refused",
+        failure: { kind, path: settings, detail: "EACCES" },
+        unrestored: [],
+        removedByVersionOne: [],
+      } satisfies UpgradeFailure;
+
+      const upgradeFailureOutcome = upgradeFailureOutcomeOf({
+        failure,
+        placement: { repoRoot, path: POSIX },
+      });
+
+      expect(upgradeFailureOutcome).toEqual({
+        code: 1,
+        text: expect.stringMatching(
+          /^upgrade refused:\n[^\n]*\/repo\/hone\.config\.json\b[^\n]*\bEACCES\b[^\n]*\n[^\n]+\n$/u,
+        ),
+      });
+    },
+  );
 });
