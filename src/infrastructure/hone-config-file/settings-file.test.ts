@@ -14,6 +14,7 @@ import {
   mapDocumentToSettingsFile,
   mapDocumentToSettingsText,
   mapSettingsToDocument,
+  SETTINGS_FILE_FORMAT,
 } from "./settings-file.ts";
 
 const RULE_SET_NAMES = ["team", "local"] as const;
@@ -882,5 +883,45 @@ describe("mapDocumentToSettingsText", () => {
     const text = mapDocumentToSettingsText({ document, layoutText });
 
     expect(text).toBe(written);
+  });
+});
+
+describe("SETTINGS_FILE_FORMAT", () => {
+  it("reads layers in their earlier object form from the settings document", () => {
+    const document = { version: 2, layers: { domain: ["src/domain"] } };
+
+    const reading = SETTINGS_FILE_FORMAT.readLayersObjectForm({ document });
+
+    expect(reading).toEqual({ kind: "object-form", layers: { domain: ["src/domain"] } });
+  });
+
+  it("puts the listed layers in the settings document in place of the object form", () => {
+    const document = { version: 2, layers: { domain: ["src/domain"] } };
+
+    const mapped = SETTINGS_FILE_FORMAT.mapLayersToDocument({
+      document,
+      layers: [{ name: "domain", role: "domain", folders: ["src/domain"] }],
+    });
+
+    expect(mapped).toStrictEqual({
+      version: 2,
+      layers: [{ name: "domain", role: "domain", folders: ["src/domain"] }],
+    });
+  });
+
+  it("writes the listed layers where the object form stood, in the file's own key order", () => {
+    const mapped = SETTINGS_FILE_FORMAT.mapLayersToDocument({
+      document: { checks: {}, layers: { domain: ["src/domain"] }, version: 2 },
+      layers: [{ name: "domain", role: "domain", folders: ["src/domain"] }],
+    });
+
+    const written = SETTINGS_FILE_FORMAT.mapDocumentToText({
+      document: mapped,
+      layoutText: "{}\n",
+    });
+
+    expect(written).toBe(
+      '{\n  "checks": {},\n  "layers": [\n    {\n      "name": "domain",\n      "role": "domain",\n      "folders": [\n        "src/domain"\n      ]\n    }\n  ],\n  "version": 2\n}\n',
+    );
   });
 });

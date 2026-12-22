@@ -5,6 +5,7 @@ import type { PathPort } from "../../application/ports/host/path-port.ts";
 import type {
   CheckPieceSource,
   SettingsDocument,
+  SettingsFileText,
   SettingsSources,
 } from "../../application/ports/settings-sources.ts";
 import type { RecordKind } from "../../domain/language-layer/symptom-catalogue.ts";
@@ -35,8 +36,6 @@ const failed = (
   outcome: "failed",
   error,
 });
-
-export type SettingsFileText = SettingsDocument & { readonly text: string };
 
 export const readSettingsFileText = (
   request: Pick<SourcesOptions, "fileText" | "path" | "repoRoot">,

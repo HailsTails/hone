@@ -1,4 +1,6 @@
+import type { LayersObjectForm } from "../../../domain/records/upgrade/layers-mapping.ts";
 import type { Result } from "../../../domain/result.ts";
+import type { DeclaredLayer } from "../../../domain/settings/conventions.ts";
 import type { SettingsFile, SettingsFileFault } from "../../../domain/settings/settings-file.ts";
 
 type ProjectionKinds = readonly ["mjs", "ts"];
@@ -22,6 +24,11 @@ export type StatedSetting =
   | "version"
   | Exclude<keyof VersionTwoSettingsFile, VersionTwoOnlySetting>;
 
+export type LayersObjectFormReading =
+  | { readonly kind: "not-object-form" }
+  | { readonly kind: "malformed"; readonly detail: string }
+  | { readonly kind: "object-form"; readonly layers: LayersObjectForm };
+
 export type SettingsFileFormat = {
   readonly fileOf: (request: {
     readonly document: unknown;
@@ -34,4 +41,11 @@ export type SettingsFileFormat = {
     readonly document: unknown;
     readonly layoutText: string;
   }) => string;
+  readonly readLayersObjectForm: (request: {
+    readonly document: unknown;
+  }) => LayersObjectFormReading;
+  readonly mapLayersToDocument: (request: {
+    readonly document: unknown;
+    readonly layers: readonly DeclaredLayer[];
+  }) => unknown;
 };

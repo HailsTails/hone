@@ -64,6 +64,8 @@ const PORTS = {
     fileOf: vi.fn(),
     mapSettingsToDocument: vi.fn(),
     mapDocumentToText: vi.fn(),
+    readLayersObjectForm: vi.fn(),
+    mapLayersToDocument: vi.fn(),
   },
   settingsSourcesOf: vi.fn(),
   checkPieceSourceOf: vi.fn(),

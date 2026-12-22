@@ -185,17 +185,30 @@ describe("mapDocumentToConventions", () => {
     });
   });
 
-  it.each([
-    { name: "layers in their earlier object form", layers: { domain: ["src/domain"] } },
-    { name: "an earlier object form naming a misspelt layer", layers: { domian: ["src/domain"] } },
-    { name: "an earlier object form giving one folder as text", layers: { domain: "src/domain" } },
-  ])("refuses $name as needing the upgrade", ({ layers }) => {
-    const document = { layers };
+  it("refuses layers in their earlier object form as needing the upgrade", () => {
+    const document = { layers: { domain: ["src/domain"] } };
 
     const reading = mapDocumentToConventions({ document });
 
     expect(reading).toEqual({ outcome: "failed", error: { kind: "layers-object-form" } });
   });
+
+  it.each([
+    { name: "naming a misspelt layer", layers: { domian: ["src/domain"] }, named: "domian" },
+    { name: "giving one folder as text", layers: { domain: "src/domain" }, named: "domain" },
+  ])(
+    "refuses an earlier object form $name as malformed, naming the key, since the upgrade cannot read it either",
+    ({ layers, named }) => {
+      const document = { layers };
+
+      const reading = mapDocumentToConventions({ document });
+
+      expect(reading).toEqual({
+        outcome: "failed",
+        error: { kind: "malformed", detail: expect.stringContaining(named) },
+      });
+    },
+  );
 
   it.each([
     {

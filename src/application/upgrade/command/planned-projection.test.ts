@@ -88,6 +88,8 @@ const UNUSED_SETTINGS_FORMAT = {
   fileOf: vi.fn(),
   mapSettingsToDocument: vi.fn(),
   mapDocumentToText: vi.fn(),
+  readLayersObjectForm: vi.fn(),
+  mapLayersToDocument: vi.fn(),
 };
 
 const NOTHING_CATALOGUED: SymptomCatalogue = {
