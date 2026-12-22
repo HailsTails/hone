@@ -79,6 +79,32 @@ describe("listRootItemFiles", () => {
       },
     });
   });
+  it("lists the catalogue's items for the upgrade and never opens the vocabulary's folder", () => {
+    const root = createAbsoluteRoot(ROOT);
+    assert(root.outcome === "ok");
+    const list = vi
+      .fn<DirectorySurface["list"]>()
+      .mockReturnValueOnce([{ name: "typescript", kind: "directory" }])
+      .mockReturnValueOnce([
+        { name: "vocabulary", kind: "directory" },
+        { name: "recipes", kind: "directory" },
+      ])
+      .mockReturnValueOnce([{ name: "guard-clauses.md", kind: "file" }]);
+    const directory = createDirectoryPort({
+      directory: { list, create: vi.fn<DirectorySurface["create"]>() },
+    });
+
+    const files = listRootItemFiles({ directory, path: PATH, root: root.value });
+
+    expect({ files, listed: list.mock.calls }).toEqual({
+      files: { outcome: "ok", value: ["typescript/recipes/guard-clauses.md"] },
+      listed: [
+        [{ path: "/content" }],
+        [{ path: "/content/typescript" }],
+        [{ path: "/content/typescript/recipes" }],
+      ],
+    });
+  });
 });
 
 describe("listItemFiles", () => {
@@ -98,7 +124,7 @@ describe("listItemFiles", () => {
       path: PATH,
       root: root.value,
       within: ["typescript", "vocabulary"],
-      holders: ["vocabulary"],
+      holder: "vocabulary",
     });
 
     expect({ files, listed: list.mock.calls }).toEqual({
@@ -129,7 +155,7 @@ describe("listItemFiles", () => {
       path: PATH,
       root: root.value,
       within: ["typescript"],
-      holders: ["catalogue"],
+      holder: "catalogue",
     });
 
     expect({ files, listed: list.mock.calls }).toEqual({

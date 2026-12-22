@@ -161,9 +161,6 @@ const mapFileToRole = (request: { readonly file: string }): FileRole =>
 export const mapPathToHolder = (request: { readonly path: string }): ItemHolder =>
   segmentsOf(request)[1] === TERM_FOLDER ? "vocabulary" : "catalogue";
 
-export const mapFolderToHolder = (request: { readonly path: string }): ItemHolder | "undecided" =>
-  segmentsOf(request).length < 2 ? "undecided" : mapPathToHolder(request);
-
 export const mapPathToFileRole = (request: { readonly path: string }): FileRole =>
   folderPlaceOf({ folders: segmentsOf(request).slice(0, -1) }) === "under-a-kind-folder"
     ? mapFileToRole({ file: fileOf(request) })

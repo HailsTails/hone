@@ -6,7 +6,7 @@ import type { VersionTwoLoadFailure } from "../../../domain/report/load-failure.
 import type { AbsolutePath } from "../../../domain/repository/absolute-path-types.ts";
 import type { Result } from "../../../domain/result.ts";
 import type { Term } from "../../../domain/vocabulary/vocabulary.ts";
-import { mapRecipeToSplit } from "../../upgrade/recipe-examples/split-recipe.ts";
+import { mapRecipeToSplit } from "../../upgrade/rule-set-items/split-recipe.ts";
 import { absolutePathSchema } from "../absolute-path.ts";
 import type { PlacedItem } from "../item-folders/item-document.ts";
 import { TERM_FOLDER } from "../item-folders/item-identity.ts";

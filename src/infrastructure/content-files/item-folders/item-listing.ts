@@ -7,7 +7,7 @@ import type { PathPort } from "../../../application/ports/host/path-port.ts";
 import type { AbsolutePath } from "../../../domain/repository/absolute-path-types.ts";
 import type { Result } from "../../../domain/result.ts";
 import { absolutePathSchema } from "../absolute-path.ts";
-import { type ItemHolder, mapFolderToHolder } from "./item-identity.ts";
+import { type ItemHolder, mapPathToHolder } from "./item-identity.ts";
 
 type Listing = {
   readonly directory: DirectoryPort;
@@ -17,7 +17,7 @@ type Listing = {
 
 type Within = Listing & {
   readonly within: readonly string[];
-  readonly holders: readonly ItemHolder[];
+  readonly holder: ItemHolder;
 };
 
 type Listed = Result<readonly string[], DirectoryFailure>;
@@ -57,8 +57,7 @@ const listedEntry = (request: Within & { readonly entry: DirectoryEntry }): List
   if (request.entry.kind !== "directory") {
     return { outcome: "ok", value: [within.join(PATH_SEPARATOR)] };
   }
-  const holder = mapFolderToHolder({ path: within.join(PATH_SEPARATOR) });
-  return holder === "undecided" || request.holders.includes(holder)
+  return mapPathToHolder({ path: within.join(PATH_SEPARATOR) }) === request.holder
     ? listedWithin({ ...request, within })
     : { outcome: "ok", value: [] };
 };
@@ -82,4 +81,4 @@ export const listItemFiles = (request: Within): Listed => {
 };
 
 export const listRootItemFiles = (request: Listing): Listed =>
-  listItemFiles({ ...request, within: [], holders: ["catalogue", "vocabulary"] });
+  listItemFiles({ ...request, within: [], holder: "catalogue" });

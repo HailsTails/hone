@@ -10,7 +10,6 @@ import type { PlacedItem } from "./item-document.ts";
 import {
   type ItemFiles,
   type ItemHolder,
-  mapPathToHolder,
   mapPathsToItemFiles,
 } from "./item-identity.ts";
 import { listItemFiles } from "./item-listing.ts";
@@ -136,7 +135,7 @@ const readPlacedItems = (
 export const readFolderItems = (
   request: ItemFolderFiles & { readonly within: readonly string[]; readonly holder: ItemHolder },
 ): Result<readonly PlacedItem[], VersionTwoLoadFailure> => {
-  const files = listItemFiles({ ...request, holders: [request.holder] });
+  const files = listItemFiles(request);
   return files.outcome === "failed"
     ? {
         outcome: "failed",
@@ -144,6 +143,6 @@ export const readFolderItems = (
       }
     : readPlacedItems({
         ...request,
-        files: files.value.filter((path) => mapPathToHolder({ path }) === request.holder),
+        files: files.value,
       });
 };
