@@ -39,6 +39,39 @@ describe("createExecutionSession", () => {
     });
   });
 
+  it("answers two waiting asks from replies that arrive in one chunk", async () => {
+    const launch = vi.fn<SessionLaunch>().mockReturnValue({ send: vi.fn(), close: vi.fn() });
+    const session = createExecutionSession({ launch, arguments: [], maximumReplyLength: 100 });
+    const [[{ events }]] = launch.mock.calls;
+
+    const first = session.ask({ text: "one" });
+    const second = session.ask({ text: "two" });
+    events.replied({ chunk: "first\nsecond\n" });
+    const answers = await Promise.all([first, second]);
+
+    expect(answers).toEqual([
+      { outcome: "ok", value: { reply: "first", stderr: "" } },
+      { outcome: "ok", value: { reply: "second", stderr: "" } },
+    ]);
+  });
+
+  it("answers a reply exactly as long as its limit", async () => {
+    const close = vi.fn<SessionChannel["close"]>();
+    const launch = vi.fn<SessionLaunch>().mockReturnValue({ send: vi.fn(), close });
+    const session = createExecutionSession({ launch, arguments: [], maximumReplyLength: 4 });
+    const [[{ events }]] = launch.mock.calls;
+
+    const waiting = session.ask({ text: "one" });
+    events.replied({ chunk: "1234" });
+    events.replied({ chunk: "\n" });
+    const answer = await waiting;
+
+    expect({ answer, closed: close.mock.calls }).toEqual({
+      answer: { outcome: "ok", value: { reply: "1234", stderr: "" } },
+      closed: [],
+    });
+  });
+
   it("fails the waiting ask, and every later one, with the error output once the process ends", async () => {
     const launch = vi.fn<SessionLaunch>().mockReturnValue({ send: vi.fn(), close: vi.fn() });
     const session = createExecutionSession({ launch, arguments: [], maximumReplyLength: 100 });

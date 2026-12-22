@@ -53,23 +53,32 @@ describe("createChildEnginesStage", () => {
     });
   });
 
-  it("hands the session the text of each tracked module it can read, and no other file", async () => {
+  it("hands the session the text of each script it can read, tracked or unchecked, and of each JSON file a script names", async () => {
     const roots = everyOk({ entries: ["/install", "/repo"] as const, resolve: createAbsoluteRoot });
     assert(roots.outcome === "ok");
     const [installRoot, repoRoot] = roots.value;
     const tracked = everyOk({
-      entries: ["src/a.ts", "README.md", "hone.eslint.mjs", "gone.cjs"] as const,
+      entries: ["src/a.ts", "README.md", "gone.cjs", "hone-records/debt/held.json"] as const,
       resolve: createRepoPath,
     });
     assert(tracked.outcome === "ok");
+    const unchecked = everyOk({
+      entries: ["config/hone.eslint.mjs", "config/rules.json"] as const,
+      resolve: createRepoPath,
+    });
+    assert(unchecked.outcome === "ok");
     const read = vi
       .fn<FileTextPort["read"]>()
       .mockReturnValueOnce({ outcome: "ok", value: "export const a = 1;\n" })
-      .mockReturnValueOnce({ outcome: "ok", value: "export default [];\n" })
       .mockReturnValueOnce({
         outcome: "failed",
         error: { kind: "unreadable", path: "/repo/gone.cjs", detail: "ENOENT" },
-      });
+      })
+      .mockReturnValueOnce({
+        outcome: "ok",
+        value: 'import rules from "./rules.json" with { type: "json" };\n',
+      })
+      .mockReturnValueOnce({ outcome: "ok", value: "[]\n" });
     const ask = vi.fn<MeasurementSessions["ask"]>().mockResolvedValue({
       outcome: "failed",
       error: { detail: "closed", stderr: "" },
@@ -83,18 +92,22 @@ describe("createChildEnginesStage", () => {
       moduleExtension: ".js",
     });
 
-    await engines({ tree: { tracked: tracked.value, unchecked: [], declaredConfigRoots: [] } });
+    await engines({
+      tree: { tracked: tracked.value, unchecked: unchecked.value, declaredConfigRoots: [] },
+    });
 
     const [[{ modules }]] = ask.mock.calls;
     expect({ read: read.mock.calls, modules }).toEqual({
       read: [
         [{ path: "/repo/src/a.ts" }],
-        [{ path: "/repo/hone.eslint.mjs" }],
         [{ path: "/repo/gone.cjs" }],
+        [{ path: "/repo/config/hone.eslint.mjs" }],
+        [{ path: "/repo/config/rules.json" }],
       ],
       modules: new Map([
         ["src/a.ts", "export const a = 1;\n"],
-        ["hone.eslint.mjs", "export default [];\n"],
+        ["config/hone.eslint.mjs", 'import rules from "./rules.json" with { type: "json" };\n'],
+        ["config/rules.json", "[]\n"],
       ]),
     });
   });
@@ -130,5 +143,39 @@ describe("createChildEnginesStage", () => {
         },
       },
     });
+  });
+
+  it.each([
+    { file: "config.js" },
+    { file: "config.mjs" },
+    { file: "config.cjs" },
+    { file: "config.ts" },
+    { file: "config.mts" },
+    { file: "config.cts" },
+  ] as const)("reads $file as a module the session may have loaded", async ({ file }) => {
+    const roots = everyOk({ entries: ["/install", "/repo"] as const, resolve: createAbsoluteRoot });
+    assert(roots.outcome === "ok");
+    const [installRoot, repoRoot] = roots.value;
+    const tracked = createRepoPath(file);
+    assert(tracked.outcome === "ok");
+    const ask = vi.fn<MeasurementSessions["ask"]>().mockResolvedValue({
+      outcome: "failed",
+      error: { detail: "closed", stderr: "" },
+    });
+    const engines = createChildEnginesStage({
+      sessions: { ask, close: vi.fn() },
+      fileText: {
+        read: vi.fn<FileTextPort["read"]>().mockReturnValue({ outcome: "ok", value: "text" }),
+      },
+      path: createPathPort({ flavour: "posix", workingDirectory: () => "/" }),
+      installRoot,
+      repoRoot,
+      moduleExtension: ".js",
+    });
+
+    await engines({ tree: { tracked: [tracked.value], unchecked: [], declaredConfigRoots: [] } });
+
+    const [[{ modules }]] = ask.mock.calls;
+    expect(modules).toEqual(new Map([[file, "text"]]));
   });
 });

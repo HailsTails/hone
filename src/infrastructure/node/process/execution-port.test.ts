@@ -787,4 +787,50 @@ describe("createHostSessionLaunch", () => {
       erred: [[{ chunk: "noted" }]],
     });
   });
+
+  it("ends with the status the process exits with", async () => {
+    const ended = Promise.withResolvers<{ readonly detail: string }>();
+    const launch = createHostSessionLaunch({ executable: process.execPath });
+
+    launch({
+      arguments: ["--eval", "process.exit(37)"],
+      events: { replied: vi.fn(), erred: vi.fn(), ended: ended.resolve },
+    });
+    const ending = await ended.promise;
+
+    expect(ending).toEqual({ detail: expect.stringContaining("37") });
+  });
+
+  it("ends with why, rather than throwing, when the executable cannot start and is written to", async () => {
+    const ended = Promise.withResolvers<{ readonly detail: string }>();
+    const launch = createHostSessionLaunch({ executable: "/hone-absent/node" });
+
+    const channel = launch({
+      arguments: [],
+      events: { replied: vi.fn(), erred: vi.fn(), ended: ended.resolve },
+    });
+    channel.send({ text: "one\n" });
+    const ending = await ended.promise;
+
+    expect(ending).toEqual({ detail: expect.stringContaining("ENOENT") });
+  });
+
+  it("ends with why, rather than throwing, when it writes to a process that closed its input", async () => {
+    const opened = Promise.withResolvers<{ readonly chunk: string }>();
+    const ended = Promise.withResolvers<{ readonly detail: string }>();
+    const launch = createHostSessionLaunch({ executable: process.execPath });
+    const channel = launch({
+      arguments: [
+        "--eval",
+        'const fs = require("node:fs"); fs.closeSync(0); fs.writeSync(3, "closed\\n"); setTimeout(() => {}, 1000);',
+      ],
+      events: { replied: opened.resolve, erred: vi.fn(), ended: ended.resolve },
+    });
+    await opened.promise;
+
+    channel.send({ text: "one\n" });
+    const ending = await ended.promise;
+
+    expect(ending).toEqual({ detail: expect.stringContaining("EPIPE") });
+  });
 });
