@@ -41,7 +41,7 @@ describe("runReleaseTag confirming the release's tag", () => {
     });
   });
 
-  it("exits 1 and says what to do when the remote's tag names another commit", () => {
+  it("exits 1 naming the tag and both commits when the remote's tag names another commit", () => {
     const otherCommit = "5c9edb1f0e0b2f5a0d6f3c1e9a8b7c6d5e4f3a2b";
 
     const output = runWith({

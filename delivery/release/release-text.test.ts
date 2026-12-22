@@ -39,7 +39,7 @@ describe("releaseTextOf", () => {
 
     expect(releaseText).toEqual(
       expect.stringMatching(
-        /\bnpm install --save-dev tooled@next\b[^\n]*\btooled\b[^\n]*\btool\b(?!-)[^\n]*\btool-cli\b/u,
+        /^(?![\s\S]*0\.1\.0-pre\.1)[\s\S]*\bnpm install --save-dev tooled@next\b[^\n]*\btooled\b[^\n]*\btool\b(?!-)[^\n]*\btool-cli\b/u,
       ),
     );
   });
