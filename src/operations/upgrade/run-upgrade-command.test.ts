@@ -1870,7 +1870,6 @@ describe("the debt the record commands record", () => {
       selected: [
         {
           address: { ruleSet: TOOL_RULE_SET, check: LOOP_ADDRESS },
-          check: LOOP_CHECK,
           exceptions: "allowed",
           binding: {
             address: LOOP_ADDRESS,

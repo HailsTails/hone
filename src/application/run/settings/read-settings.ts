@@ -4,7 +4,10 @@ import {
   type RuleSetCatalogue,
   type RuleSetsInEffect,
 } from "../../../domain/language-layer/rule-sets-in-effect.ts";
-import type { Check, SymptomCatalogue } from "../../../domain/language-layer/symptom-catalogue.ts";
+import type {
+  CheckAddress,
+  SymptomCatalogue,
+} from "../../../domain/language-layer/symptom-catalogue.ts";
 import type { VersionTwoLoadFailure } from "../../../domain/report/load-failure.ts";
 import type { UpgradeNeeded } from "../../../domain/report/run-load-failure.ts";
 import type { Result } from "../../../domain/result.ts";
@@ -131,7 +134,6 @@ const parsedSettingsFile = (
 
 type SelectedCheck = {
   readonly address: ListedAddress;
-  readonly check: Check;
   readonly exceptions: ClauseExceptions;
   readonly binding: CheckBinding;
   readonly editions: ClauseEditions;
@@ -146,7 +148,7 @@ export type NamedSettingsReading = {
   readonly target: VersionTwoSettingsFile["target"];
   readonly conventions: Conventions;
   readonly notes: readonly SettingsNote[];
-  readonly available: readonly Check[];
+  readonly available: readonly CheckAddress[];
   readonly content: RuleSetsInEffect;
   readonly selection: {
     readonly selected: readonly SelectedCheck[];
@@ -204,7 +206,6 @@ const createSelectedCheck = (
     value: [
       {
         address: chosen.address,
-        check: chosen.check,
         exceptions: piece.value.exceptions,
         editions: piece.value.editions,
         ...(forfeiture === undefined ? {} : { forfeiture }),

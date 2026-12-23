@@ -911,8 +911,11 @@ describe("the plan's version 1 and version 2 files through the settings pipeline
       assert(settings.outcome === "ok", "the plan's version 2 file loads");
       const available = settings.value.available[position];
       assert.isDefined(available);
+      const check = settings.value.content.check(available);
+
+      assert(check.outcome === "ok");
       expect(available.name).toBe(name);
-      expect(available.engines).toEqual(engines);
+      expect(check.value.engines).toEqual(engines);
     },
   );
 

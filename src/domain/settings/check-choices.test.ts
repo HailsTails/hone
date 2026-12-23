@@ -4,6 +4,7 @@ import { createRuleContent } from "../language-layer/rule-content.ts";
 import type { RuleSetCatalogue } from "../language-layer/rule-sets-in-effect.ts";
 import type {
   Check,
+  CheckAddress,
   Engine,
   Principle,
   Symptom,
@@ -66,6 +67,11 @@ const LOOP_KEYWORD_LOOPS = {
   forms: [],
   findingSpecifics: [],
 } satisfies Check;
+
+const LOOPS_ADDRESS: CheckAddress = {
+  name: "loops",
+  symptom: { ruleSet: TOOL_RULE_SET, name: "loop-keyword" },
+};
 
 const LOOP_KEYWORD_TEST_BODY = {
   name: "test-body",
@@ -148,16 +154,14 @@ describe("createNamedCheckChoices", () => {
       checks: [
         {
           address: first.address,
-          check: LOOP_KEYWORD_TEST_BODY,
           choice: { state: "run", mechanism: "walker", settings: first },
         },
         {
           address: second.address,
-          check: REBINDING_TEST_BODY,
           choice: { state: "run", mechanism: "walker", settings: second },
         },
       ],
-      available: [LOOP_KEYWORD_LOOPS],
+      available: [LOOPS_ADDRESS],
     });
   });
 
@@ -186,18 +190,17 @@ describe("createNamedCheckChoices", () => {
       checks: [
         {
           address: { ruleSet: "hone", check: "loop-keyword#test-body" },
-          check: LOOP_KEYWORD_TEST_BODY,
           choice: { state: "run", mechanism: "walker", settings: undefined },
         },
         {
           address: { ruleSet: "hone", check: "rebinding#test-body" },
-          check: REBINDING_TEST_BODY,
           choice: { state: "not-adopted" },
         },
       ],
-      available: [LOOP_KEYWORD_LOOPS],
+      available: [LOOPS_ADDRESS],
     });
   });
+
   it("runs one check while its sibling on the same piece is unlisted", () => {
     const fixtures = createSettingsFixtures();
     const [listed] = LISTED_TEST_BODY;
@@ -214,11 +217,10 @@ describe("createNamedCheckChoices", () => {
       checks: [
         {
           address: listed.address,
-          check: LOOP_KEYWORD_TEST_BODY,
           choice: { state: "run", mechanism: "walker", settings: undefined },
         },
       ],
-      available: [LOOP_KEYWORD_LOOPS],
+      available: [LOOPS_ADDRESS],
     });
   });
 
@@ -242,16 +244,14 @@ describe("createNamedCheckChoices", () => {
       checks: [
         {
           address: LISTED_TEST_BODY[0].address,
-          check: LOOP_KEYWORD_TEST_BODY,
           choice: { state: "run", mechanism: "walker", settings: undefined },
         },
         {
           address: LISTED_TEST_BODY[1].address,
-          check: REBINDING_TEST_BODY,
           choice: { state: "run", mechanism: "walker", settings },
         },
       ],
-      available: [LOOP_KEYWORD_LOOPS],
+      available: [LOOPS_ADDRESS],
     });
   });
 
@@ -266,7 +266,7 @@ describe("createNamedCheckChoices", () => {
     });
 
     assert(choices.outcome === "ok");
-    expect(choices.value.available).toEqual([LOOP_KEYWORD_LOOPS]);
+    expect(choices.value.available).toEqual([LOOPS_ADDRESS]);
   });
 
   it("offers no team check as available for a listed Hone symptom that shares its name", () => {
@@ -302,7 +302,7 @@ describe("createNamedCheckChoices", () => {
     });
 
     assert(choices.outcome === "ok");
-    expect(choices.value.available).toEqual([LOOP_KEYWORD_LOOPS]);
+    expect(choices.value.available).toEqual([LOOPS_ADDRESS]);
   });
 
   it("chooses only the listed checks when the catalogue gains a check under a listed symptom, and offers the new check as available", () => {
@@ -335,21 +335,18 @@ describe("createNamedCheckChoices", () => {
       checks: [
         {
           address: LISTED_TEST_BODY[0].address,
-          check: LOOP_KEYWORD_TEST_BODY,
           choice: { state: "run", mechanism: "walker", settings: undefined },
         },
         {
           address: LISTED_TEST_BODY[1].address,
-          check: REBINDING_TEST_BODY,
           choice: { state: "run", mechanism: "walker", settings: undefined },
         },
         {
           address: LISTED_LOOPS.address,
-          check: LOOP_KEYWORD_LOOPS,
           choice: { state: "not-adopted" },
         },
       ],
-      available: [rebindingLayering],
+      available: [{ name: "layering", symptom: { ruleSet: TOOL_RULE_SET, name: "rebinding" } }],
     });
   });
 
@@ -503,12 +500,10 @@ describe("createNamedCheckChoices", () => {
       checks: [
         {
           address: first.address,
-          check: LOOP_KEYWORD_TEST_BODY,
           choice: { state: "run", mechanism: "walker", settings: undefined },
         },
         {
           address: second.address,
-          check: REBINDING_TEST_BODY,
           choice: {
             state: "run",
             mechanism: "walker",
@@ -517,7 +512,7 @@ describe("createNamedCheckChoices", () => {
           },
         },
       ],
-      available: [LOOP_KEYWORD_LOOPS],
+      available: [LOOPS_ADDRESS],
     });
   });
 

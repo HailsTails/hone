@@ -6,20 +6,21 @@ import { createRuleSetFacts } from "../rule-set/rule-set-facts.ts";
 import { type OwnedName, ownedNameText } from "../rule-set/rule-set-identity.ts";
 import type { CheckAddressText } from "./check-address-text.ts";
 import { qualifiedAddressOf, qualifiedCheckAddressOf } from "./check-address.ts";
-import type {
-  AnsweredForm,
-  Case,
-  CatalogueContent,
-  Check,
-  CheckAddress,
-  CheckContent,
-  Engine,
-  NamedBan,
-  Pointed,
-  Recipe,
-  RecipeExample,
-  Symptom,
-  SymptomAddress,
+import {
+  mapCheckToAddress,
+  type AnsweredForm,
+  type Case,
+  type CatalogueContent,
+  type Check,
+  type CheckAddress,
+  type CheckContent,
+  type Engine,
+  type NamedBan,
+  type Pointed,
+  type Recipe,
+  type RecipeExample,
+  type Symptom,
+  type SymptomAddress,
 } from "./symptom-catalogue.ts";
 
 export type SymptomUnheld = { readonly kind: "symptom-unheld"; readonly symptom: SymptomAddress };
@@ -329,16 +330,38 @@ export const createRuleContent = <Each extends CheckContent>(request: {
 
 export type EngineBinding = "bound" | "unbound";
 
-type EngineQuestion = {
-  readonly check: { readonly engines: readonly Engine[] };
-  readonly engine: EngineId;
+type BoundCheck = { readonly engines: readonly Engine[] };
+
+export const mapCheckToBoundEngines = (request: {
+  readonly check: BoundCheck;
+  readonly engine: string;
+}): readonly Engine[] => request.check.engines.filter(({ name }) => name === request.engine);
+
+export type EngineNotOfCheck = {
+  readonly kind: "engine-not-of-check";
+  readonly engines: readonly EngineId[];
 };
 
-export const mapCheckToBoundEngines = (request: EngineQuestion): readonly Engine[] =>
-  request.check.engines.filter(({ name }) => name === request.engine);
+export const readEngineOfCheck = (request: {
+  readonly check: BoundCheck;
+  readonly engine: string;
+}): Result<EngineId, EngineNotOfCheck> => {
+  const [bound] = mapCheckToBoundEngines(request);
+  return bound === undefined
+    ? {
+        outcome: "failed",
+        error: {
+          kind: "engine-not-of-check",
+          engines: request.check.engines.map(({ name }) => name),
+        },
+      }
+    : { outcome: "ok", value: bound.name };
+};
 
-export const mapCheckToEngineBinding = (request: EngineQuestion): EngineBinding =>
-  mapCheckToBoundEngines(request).length > 0 ? "bound" : "unbound";
+export const mapCheckToEngineBinding = (request: {
+  readonly check: BoundCheck;
+  readonly engine: EngineId;
+}): EngineBinding => (mapCheckToBoundEngines(request).length > 0 ? "bound" : "unbound");
 
 export const createCheckEngines = <Held extends Check>(request: {
   readonly catalogues: readonly { readonly checks: readonly Held[] }[];
@@ -382,13 +405,17 @@ export const createHeldCheckContent = <Field extends keyof Symptom>(request: {
   check: createCheckAccessor({ checks: request.checks, leftToReview: new Set() }),
 });
 
-export const listOtherChecksOfSymptoms = <Each extends CheckContent>(request: {
-  readonly content: Pick<RuleContent<keyof Symptom, Each>, "catalogue">;
-  readonly checks: readonly Each[];
-}): readonly Each[] => {
+export const listOtherChecksOfSymptoms = (request: {
+  readonly content: Pick<RuleContent, "catalogue">;
+  readonly checks: readonly CheckAddress[];
+}): readonly CheckAddress[] => {
   const symptoms = new Set(request.checks.map(({ symptom }) => ownedNameText(symptom)));
-  const given = new Set(request.checks);
-  return request.content.catalogue.checks.filter(
-    (check) => symptoms.has(ownedNameText(check.symptom)) && !given.has(check),
-  );
+  const given = new Set(request.checks.map((check) => qualifiedCheckAddressOf({ check })));
+  return request.content.catalogue.checks
+    .filter(
+      (check) =>
+        symptoms.has(ownedNameText(check.symptom)) &&
+        !given.has(qualifiedCheckAddressOf({ check })),
+    )
+    .map((check) => mapCheckToAddress({ check }));
 };

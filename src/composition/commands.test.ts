@@ -503,7 +503,6 @@ const createSettingsReading = (request: {
     selected: [
       {
         address: { ruleSet: TOOL_RULE_SET, check: "claimed-type#cast-expressions" },
-        check: CAST_CHECK,
         exceptions: "allowed",
         binding: {
           address: "claimed-type#cast-expressions",

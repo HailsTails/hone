@@ -342,7 +342,6 @@ const createSettings = (request: { readonly edition: Edition }): NamedSettingsRe
     selected: [
       {
         address: { ruleSet: TOOL_RULE_SET, check: "claimed-type#cast-expressions" },
-        check: CAST_CHECK,
         exceptions: "allowed",
         binding: { ...CAST_BINDING, edition: request.edition },
         editions: {
