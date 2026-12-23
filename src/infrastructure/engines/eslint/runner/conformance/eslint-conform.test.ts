@@ -16,7 +16,7 @@ import { createPathPort } from "../../../../node/path-port.ts";
 import type { PieceRule, ReusedRulePort } from "../pieces/reused-rule-port.ts";
 import type { ReusedRuleSourcesPort } from "../pieces/reused-rule-sources-port.ts";
 import type { EslintPort } from "../toolchain/eslint-instance.ts";
-import { conformedChecksCases, conformedNamedCases, parsedPluginOf } from "./eslint-conform.ts";
+import { runConformOnChecks, conformedNamedCases, parsedPluginOf } from "./eslint-conform.ts";
 
 const PIECE_ROOT = "/install/mechanisms/eslint/CD-14";
 
@@ -553,7 +553,7 @@ describe("conformedNamedCases", () => {
   });
 });
 
-describe("conformedChecksCases", () => {
+describe("runConformOnChecks", () => {
   it("lints the cases for each check it is given and names each verdict's check", async () => {
     const acmeRuleSet = createRuleSetName("acme");
     assert(acmeRuleSet.outcome === "ok");
@@ -576,7 +576,7 @@ describe("conformedChecksCases", () => {
       .mockResolvedValueOnce({ outcome: "ok", value: [{ caseName: "class", flaggedLines: [1] }] })
       .mockResolvedValueOnce({ outcome: "ok", value: [{ caseName: "class", flaggedLines: [] }] });
 
-    const verdicts = await conformedChecksCases({
+    const verdicts = await runConformOnChecks({
       bindings: [
         classKeyword,
         { ...classKeyword, address: "authored-class-or-this#static-members-only" },

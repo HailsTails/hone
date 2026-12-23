@@ -3,6 +3,7 @@ import { z } from "zod";
 import type { Result } from "../../../domain/result.ts";
 import type { SourceCase } from "../../../domain/rule-set/rule-set-types.ts";
 import type { CheckBinding } from "../../../domain/runner/check-binding.ts";
+import { type ConformBatch, createConformBatches } from "../../../domain/runner/conform-batches.ts";
 import type {
   CheckConformanceFailure,
   CheckRunnerFailures,
@@ -142,19 +143,7 @@ type ConformingRunner = {
 
 type ChecksConformance = Result<readonly CheckConformanceFailure[], readonly CheckRunnerFailures[]>;
 
-type AddressGroup = readonly [CheckBinding, ...CheckBinding[]];
-
-const createAddressGroups = (bindings: readonly CheckBinding[]): readonly AddressGroup[] =>
-  bindings.reduce<readonly AddressGroup[]>((groups, next) => {
-    const open = groups.findIndex((group) =>
-      group.every(({ address }) => address !== next.address),
-    );
-    return open === -1
-      ? [...groups, [next]]
-      : groups.map((group, index): AddressGroup => (index === open ? [...group, next] : group));
-  }, []);
-
-const conformedCall = (request: {
+const runConformCall = (request: {
   readonly bindings: readonly CheckBinding[];
   readonly cases: readonly SourceCase[];
   readonly runner: ConformingRunner;
@@ -166,7 +155,7 @@ const conformedCall = (request: {
       (thrown: unknown) => mapFailureToFailures(rejectedCall({ thrown })),
     );
 
-const gatheredConformance = (outcomes: readonly ChecksConformance[]): ChecksConformance => {
+const mapOutcomesToConformance = (outcomes: readonly ChecksConformance[]): ChecksConformance => {
   const failures = outcomes.flatMap((outcome) =>
     outcome.outcome === "failed" ? outcome.error : [],
   );
@@ -178,12 +167,12 @@ const gatheredConformance = (outcomes: readonly ChecksConformance[]): ChecksConf
       };
 };
 
-const conformedAlone = async (request: {
+const runConformOnBinding = async (request: {
   readonly binding: CheckBinding;
   readonly cases: readonly SourceCase[];
   readonly runner: ConformingRunner;
 }): Promise<ChecksConformance> => {
-  const conformed = await conformedCall({ ...request, bindings: [request.binding] });
+  const conformed = await runConformCall({ ...request, bindings: [request.binding] });
   return conformed.outcome === "failed"
     ? {
         outcome: "failed",
@@ -192,17 +181,17 @@ const conformedAlone = async (request: {
     : conformed;
 };
 
-const groupConformance = async (request: {
-  readonly group: AddressGroup;
+const runConformOnGroup = async (request: {
+  readonly group: ConformBatch<CheckBinding>;
   readonly cases: readonly SourceCase[];
   readonly runner: ConformingRunner;
 }): Promise<ChecksConformance> => {
   const [first, ...rest] = request.group;
-  if (rest.length === 0) return conformedAlone({ ...request, binding: first });
-  const conformed = await conformedCall({ ...request, bindings: request.group });
+  if (rest.length === 0) return runConformOnBinding({ ...request, binding: first });
+  const conformed = await runConformCall({ ...request, bindings: request.group });
   if (conformed.outcome === "ok") return conformed;
-  const alone = gatheredConformance(
-    await Promise.all(request.group.map((binding) => conformedAlone({ ...request, binding }))),
+  const alone = mapOutcomesToConformance(
+    await Promise.all(request.group.map((binding) => runConformOnBinding({ ...request, binding }))),
   );
   return alone.outcome === "failed"
     ? alone
@@ -217,15 +206,17 @@ const groupConformance = async (request: {
       };
 };
 
-export const namedChecksConformance = async (request: {
+export const runChecksConformance = async (request: {
   readonly bindings: readonly CheckBinding[];
   readonly cases: readonly SourceCase[];
   readonly runner: ConformingRunner;
 }): Promise<ChecksConformance> => {
   const conformed = await Promise.all(
-    createAddressGroups(request.bindings).map((group) => groupConformance({ ...request, group })),
+    createConformBatches({ checks: request.bindings, key: ({ address }) => address }).map((group) =>
+      runConformOnGroup({ ...request, group }),
+    ),
   );
-  return gatheredConformance(conformed);
+  return mapOutcomesToConformance(conformed);
 };
 
 export const namedCheckConformance = (request: {
@@ -233,4 +224,4 @@ export const namedCheckConformance = (request: {
   readonly cases: readonly SourceCase[];
   readonly runner: ConformingRunner;
 }): Promise<Result<readonly CheckConformanceFailure[], RunnerFailures>> =>
-  conformedCall({ bindings: [request.binding], cases: request.cases, runner: request.runner });
+  runConformCall({ bindings: [request.binding], cases: request.cases, runner: request.runner });

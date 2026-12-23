@@ -8,7 +8,7 @@ import { createEdition } from "../../../domain/rule-set/create-edition.ts";
 import type { Edition } from "../../../domain/rule-set/edition-types.ts";
 import type { SourceCase } from "../../../domain/rule-set/rule-set-types.ts";
 import type { CheckBinding } from "../../../domain/runner/check-binding.ts";
-import { namedCheckConformance, namedChecksConformance } from "./conformance.ts";
+import { namedCheckConformance, runChecksConformance } from "./conformance.ts";
 
 const CLASS_BINDING = {
   address: "authored-class-or-this#class-keyword",
@@ -595,7 +595,7 @@ describe("namedCheckConformance", () => {
   });
 });
 
-describe("namedChecksConformance", () => {
+describe("runChecksConformance", () => {
   it("holds every check to every case in one call, naming the check of each mismatch", async () => {
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
@@ -623,7 +623,7 @@ describe("namedChecksConformance", () => {
       ],
     });
 
-    const conformance = await namedChecksConformance({
+    const conformance = await runChecksConformance({
       bindings: [classBinding, staticBinding],
       cases,
       runner,
@@ -705,7 +705,7 @@ describe("namedChecksConformance", () => {
         address: "authored-class-or-this#static-members-only",
       };
 
-      const conformance = await namedChecksConformance({
+      const conformance = await runChecksConformance({
         bindings: [classBinding, staticBinding],
         cases: [{ ...CLASS_ON_LINES_1_AND_3, fileName: twoClasses.value }],
         runner: conformingWith({ outcome: "ok", value: verdicts }),
@@ -747,7 +747,7 @@ describe("namedChecksConformance", () => {
       })
       .mockResolvedValueOnce({ outcome: "failed", error: [pieceInvalid] });
 
-    const conformance = await namedChecksConformance({
+    const conformance = await runChecksConformance({
       bindings: [classBinding, staticBinding],
       cases,
       runner: { conform },
@@ -797,7 +797,7 @@ describe("namedChecksConformance", () => {
         ],
       });
 
-    const conformance = await namedChecksConformance({
+    const conformance = await runChecksConformance({
       bindings: [firstBinding, secondBinding],
       cases,
       runner: { conform },
@@ -856,7 +856,7 @@ describe("namedChecksConformance", () => {
         ],
       });
 
-    const conformance = await namedChecksConformance({
+    const conformance = await runChecksConformance({
       bindings: [classBinding, staticBinding],
       cases,
       runner: { conform },
