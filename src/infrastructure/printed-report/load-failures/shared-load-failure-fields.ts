@@ -15,6 +15,7 @@ import { type FailureFieldsTable, mapFailureToFields } from "./failure-fields-ta
 import { mapGitFailedDetailToFields } from "./git-failed-fields.ts";
 import { mapInstallRootCauseToText } from "./install-root-cause-text.ts";
 import { mapMalformedDetailToText } from "./malformed-detail-text.ts";
+import { MEASUREMENT_FAULT_FIELDS } from "./measurement-fault-fields.ts";
 import { RULE_SET_FAULT_FIELDS } from "./rule-set-fault-fields.ts";
 
 type UpgradeWording = { readonly upgradeCommand: string | undefined };
@@ -70,6 +71,7 @@ const mapNameToFields = (request: {
 }): readonly string[] => [request.failure.kind, request.failure.name];
 
 const SHARED_LOAD_FAILURE_FIELDS: FailureFieldsTable<SharedLoadFailure, UpgradeWording> = {
+  ...MEASUREMENT_FAULT_FIELDS,
   "arguments-invalid": mapDetailToFields,
   "git-failed": ({ failure }) => [failure.kind, ...mapGitFailedDetailToFields(failure)],
   "unexpected-error": mapDetailToFields,

@@ -18,6 +18,7 @@ import type {
   Symptom,
   SymptomCatalogue,
 } from "../domain/language-layer/symptom-catalogue.ts";
+import type { ExecutionFailure } from "../domain/process/execution-failure.ts";
 import { createAbsoluteRoot } from "../domain/repository/absolute-path.ts";
 import { CHANGED_FILES_WITHOUT_BASE } from "../domain/repository/changed-files.ts";
 import { createCommit } from "../domain/repository/commit.ts";
@@ -655,15 +656,13 @@ describe("createToolPorts", () => {
     assert(defaults.outcome === "ok");
     const node = createNodePorts(defaults.value);
     vi.mocked(node.path.join).mockReturnValue("/install/src/measure-engines.process.js");
-    vi.mocked(node.measurementExecution.run).mockReturnValue({
-      outcome: "failed",
-      error: {
-        kind: "launch-failed",
-        parserText: { kind: "parser-text", parser: "node", text: "launch refused" },
-        stdout: "",
-        stderr: "",
-      },
-    });
+    const refused: ExecutionFailure = {
+      kind: "launch-failed",
+      parserText: { kind: "parser-text", parser: "node", text: "launch refused" },
+      stdout: "",
+      stderr: "",
+    };
+    vi.mocked(node.measurementExecution.run).mockReturnValue({ outcome: "failed", error: refused });
     const ports = createToolPorts({ ...node, settingsFile: settingsFile.value });
     const stages = ports.childMeasuredStagesOver({
       ports,
@@ -692,10 +691,7 @@ describe("createToolPorts", () => {
       outcome: "failed",
       error: {
         context: "shared",
-        failure: {
-          kind: "unexpected-error",
-          detail: "the measurement process did not finish: launch refused",
-        },
+        failure: { kind: "measurement-unfinished", failure: refused },
       },
     });
     expect(node.path.join).toHaveBeenCalledExactlyOnceWith({
