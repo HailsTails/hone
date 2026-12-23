@@ -95,9 +95,13 @@ describe("countOxlintLaunches", () => {
           outcome: "failed",
           error: { kind: "check-exited", status: 2, output: "crash" },
         }),
-        removeSample: vi
-          .fn<LaunchCountStages["removeSample"]>()
-          .mockReturnValue([{ kind: "directory-unremoved", directory: sample, detail: "EBUSY" }]),
+        removeSample: vi.fn<LaunchCountStages["removeSample"]>().mockReturnValue([
+          {
+            kind: "directory-unremoved",
+            directory: sample,
+            detail: { kind: "parser-text", parser: "node", text: "EBUSY" },
+          },
+        ]),
       },
       repo: repoRoot,
       installs: { baseline: install, head: install },
@@ -116,7 +120,13 @@ describe("countOxlintLaunches", () => {
             failure: { kind: "check-exited", status: 2, output: "crash" },
           },
         },
-        leftovers: [{ kind: "directory-unremoved", directory: "/work/samples/5", detail: "EBUSY" }],
+        leftovers: [
+          {
+            kind: "directory-unremoved",
+            directory: "/work/samples/5",
+            detail: { kind: "parser-text", parser: "node", text: "EBUSY" },
+          },
+        ],
       },
       written: 1,
     });
@@ -233,7 +243,11 @@ describe("countOxlintLaunches", () => {
     countLaunches.mockReturnValueOnce({ outcome: "failed", error: { kind: "cpu-time-missing" } });
     const removeSample = vi.fn<LaunchCountStages["removeSample"]>();
     removeSample.mockReturnValueOnce([
-      { kind: "directory-unremoved", directory: sample, detail: "EBUSY" },
+      {
+        kind: "directory-unremoved",
+        directory: sample,
+        detail: { kind: "parser-text", parser: "node", text: "EBUSY" },
+      },
     ]);
     removeSample.mockReturnValueOnce([]);
 
@@ -260,7 +274,13 @@ describe("countOxlintLaunches", () => {
         outcome: "failed",
         error: { kind: "uncounted", side: "head", failure: { kind: "cpu-time-missing" } },
       },
-      leftovers: [{ kind: "directory-unremoved", directory: "/work/samples/5", detail: "EBUSY" }],
+      leftovers: [
+        {
+          kind: "directory-unremoved",
+          directory: "/work/samples/5",
+          detail: { kind: "parser-text", parser: "node", text: "EBUSY" },
+        },
+      ],
     });
   });
 });

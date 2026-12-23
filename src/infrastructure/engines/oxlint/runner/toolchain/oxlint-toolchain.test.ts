@@ -106,12 +106,9 @@ describe("readOxlintToolchain", () => {
     });
   });
 
-  it.each([
-    { manifest: '{"name":"oxlint"}', detail: "invalid package manifest" },
-    { manifest: "{", detail: "invalid package manifest" },
-  ])(
+  it.each([{ manifest: '{"name":"oxlint"}' }, { manifest: "{" }])(
     "names an installed Oxlint whose manifest $manifest gives no version as unloadable",
-    ({ manifest, detail }) => {
+    ({ manifest }) => {
       const readManifest = vi
         .fn<PackageManifestPort["read"]>()
         .mockReturnValue({ outcome: "ok", value: "/repo/node_modules/oxlint/package.json" });
@@ -134,7 +131,7 @@ describe("readOxlintToolchain", () => {
               packageName: "oxlint",
               peer: "optional",
               supported: "^1.95.0",
-              found: { state: "unloadable", detail },
+              found: { state: "unloadable", cause: { kind: "manifest-invalid" } },
             },
           ],
         },
@@ -151,7 +148,7 @@ describe("readOxlintToolchain", () => {
       error: {
         kind: "unreadable",
         path: "/repo/node_modules/oxlint/package.json",
-        detail: "EACCES: permission denied",
+        detail: { kind: "parser-text", parser: "node", text: "EACCES: permission denied" },
       },
     });
     const readToolchain = createReadOxlintToolchain({
@@ -170,7 +167,10 @@ describe("readOxlintToolchain", () => {
             packageName: "oxlint",
             peer: "optional",
             supported: "^1.95.0",
-            found: { state: "unloadable", detail: "EACCES: permission denied" },
+            found: {
+              state: "unloadable",
+              cause: { kind: "parser-text", parser: "node", text: "EACCES: permission denied" },
+            },
           },
         ],
       },

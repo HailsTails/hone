@@ -1,6 +1,7 @@
 import type { CheckNames } from "../../../domain/language-layer/check-address-text.ts";
 import type { UpgradeRefusal } from "../../../domain/records/upgrade/upgrade-refusal.ts";
 import type { LoadFailure } from "../../../domain/report/load-failure.ts";
+import type { ParserText } from "../../../domain/report/parser-text.ts";
 import type { RunLoadFailure } from "../../../domain/report/run-load-failure.ts";
 import type { RepoPath } from "../../../domain/repository/repo-path-types.ts";
 import type { ClauseAddress } from "../../../domain/rule-set/clause-address-types.ts";
@@ -37,7 +38,7 @@ export type TeamConfigRefusal =
   | {
       readonly kind: "config-candidate-unreadable";
       readonly file: RepoPath;
-      readonly detail: string;
+      readonly detail: ParserText<"node">;
     };
 
 export type CarveOutUnanswered = {

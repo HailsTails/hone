@@ -36,7 +36,7 @@ export const readShippedCatalogue = (request: {
         path: request.path.join({
           segments: [request.installRoot, ...SYMPTOM_CATALOGUE_SEGMENTS],
         }),
-        detail: "the install holds no symptom catalogue",
+        detail: { kind: "symptom-catalogue-missing" },
       },
     };
   }

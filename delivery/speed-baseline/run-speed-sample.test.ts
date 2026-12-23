@@ -77,11 +77,13 @@ describe("runSpeedSample", () => {
           temporaryFolder: sampleTemporary,
           setUpMilliseconds: 2_000,
         }),
-        removeSample: vi
-          .fn<SampleStages["removeSample"]>()
-          .mockReturnValue([
-            { kind: "directory-unremoved", directory: firstSample, detail: "EBUSY" },
-          ]),
+        removeSample: vi.fn<SampleStages["removeSample"]>().mockReturnValue([
+          {
+            kind: "directory-unremoved",
+            directory: firstSample,
+            detail: { kind: "parser-text", parser: "node", text: "EBUSY" },
+          },
+        ]),
       },
       check: vi.fn<SampleCheck<SampleTimes>>().mockReturnValue({
         outcome: "failed",
@@ -99,7 +101,11 @@ describe("runSpeedSample", () => {
       kind: "check-failed",
       failure: { kind: "check-exited", status: 2, output: "crash" },
       leftovers: [
-        { kind: "directory-unremoved", directory: "/work/head/samples/0", detail: "EBUSY" },
+        {
+          kind: "directory-unremoved",
+          directory: "/work/head/samples/0",
+          detail: { kind: "parser-text", parser: "node", text: "EBUSY" },
+        },
       ],
     });
   });

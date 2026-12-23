@@ -44,7 +44,11 @@ describe("writeWorkspaceFile", () => {
         detail: {
           kind: "oxlint-workspace-file-unwritten",
           path: expect.stringMatching(/absent-folder[/\\]value\.ts$/u),
-          detail: expect.stringMatching(/\bENOENT\b/u),
+          detail: {
+            kind: "parser-text",
+            parser: "node",
+            text: expect.stringMatching(/\bENOENT\b/u),
+          },
         },
       },
     });
@@ -83,7 +87,11 @@ describe("writeWorkspaceFolder", () => {
         detail: {
           kind: "oxlint-workspace-folder-uncreated",
           path: expect.stringMatching(/oxlint-workspace\.ts[/\\]0$/u),
-          detail: expect.stringMatching(/\b(?:ENOTDIR|ENOENT|EEXIST)\b/u),
+          detail: {
+            kind: "parser-text",
+            parser: "node",
+            text: expect.stringMatching(/\b(?:ENOTDIR|ENOENT|EEXIST)\b/u),
+          },
         },
       },
     });
@@ -95,7 +103,11 @@ describe("mapWorkspaceFailureToRunnerFailure", () => {
     const mapped = mapWorkspaceFailureToRunnerFailure({
       failure: {
         kind: "temporary-directory-failed",
-        failure: { kind: "unremoved", path: "/tmp/hone-1", detail: "EBUSY" },
+        failure: {
+          kind: "unremoved",
+          path: "/tmp/hone-1",
+          detail: { kind: "parser-text", parser: "node", text: "EBUSY" },
+        },
       },
     });
 
@@ -105,7 +117,11 @@ describe("mapWorkspaceFailureToRunnerFailure", () => {
         kind: "tool-failed",
         detail: {
           kind: "temporary-directory-failed",
-          failure: { kind: "unremoved", path: "/tmp/hone-1", detail: "EBUSY" },
+          failure: {
+            kind: "unremoved",
+            path: "/tmp/hone-1",
+            detail: { kind: "parser-text", parser: "node", text: "EBUSY" },
+          },
         },
       },
     });

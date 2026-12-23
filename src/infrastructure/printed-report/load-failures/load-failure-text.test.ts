@@ -83,10 +83,40 @@ describe("mapLoadFailureToText", () => {
 
   it("prints a file failure's path then its detail", () => {
     const failureText = mapLoadFailureToText({
-      failure: { kind: "file-unreadable", path: "/repo/disciplines.json", detail: "EACCES" },
+      failure: {
+        kind: "file-unreadable",
+        path: "/repo/disciplines.json",
+        detail: { kind: "parser-text", parser: "node", text: "EACCES" },
+      },
     });
 
     expect(failureText).toBe("load failure: file-unreadable /repo/disciplines.json EACCES\n");
+  });
+
+  it("prints an unwritable file's path then Node's words", () => {
+    const failureText = mapLoadFailureToText({
+      failure: {
+        kind: "file-unwritable",
+        path: "/repo/hone-records/debt/a.json",
+        detail: { kind: "parser-text", parser: "node", text: "EROFS" },
+      },
+    });
+
+    expect(failureText).toBe(
+      "load failure: file-unwritable /repo/hone-records/debt/a.json EROFS\n",
+    );
+  });
+
+  it("prints an unreadable file Hone itself refused by its path, under the unreadable file's kind", () => {
+    const failureText = mapLoadFailureToText({
+      failure: {
+        kind: "file-unreadable",
+        path: "rules/typescript",
+        detail: { kind: "path-not-absolute" },
+      },
+    });
+
+    expect(failureText).toMatch(/^load failure: file-unreadable rules\/typescript \S[^\n]*\n$/u);
   });
 
   it("prints a duplicate-clause failure's bare then prefixed address", () => {

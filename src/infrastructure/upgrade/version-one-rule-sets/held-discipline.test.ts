@@ -15,9 +15,6 @@ const TEAM_ROOT = "/repo/team-rules";
 
 const TM_1_PATH = "/repo/team-rules/rules/TM-1/discipline.json";
 
-const TM_1_TEXT =
-  '{ "version": 1, "id": "TM-1", "clauses": [{ "kind": "judgement", "id": "naming", "summary": "names say what they hold", "enforcedBy": "review" }] }';
-
 const createFileText = (request: {
   readonly exists: FileTextPort["exists"];
   readonly read: FileTextPort["read"];
@@ -38,9 +35,11 @@ describe("readHeldDiscipline", () => {
     assert(roots.outcome === "ok");
     const [installRoot, teamRoot] = roots.value;
     const exists = vi.fn<FileTextPort["exists"]>().mockReturnValueOnce("present");
-    const read = vi
-      .fn<FileTextPort["read"]>()
-      .mockReturnValueOnce({ outcome: "ok", value: TM_1_TEXT });
+    const read = vi.fn<FileTextPort["read"]>().mockReturnValueOnce({
+      outcome: "ok",
+      value:
+        '{ "version": 1, "id": "TM-1", "clauses": [{ "kind": "judgement", "id": "naming", "summary": "names say what they hold", "enforcedBy": "review" }] }',
+    });
 
     const heldDiscipline = readHeldDiscipline({
       fileText: createFileText({ exists, read }),
@@ -114,9 +113,13 @@ describe("readHeldDiscipline", () => {
       discipline: tm1.value,
     });
 
-    expect(heldDiscipline).toMatchObject({
+    expect(heldDiscipline).toEqual({
       outcome: "failed",
-      error: { kind: "file-malformed", path: TM_1_PATH },
+      error: {
+        kind: "file-malformed",
+        path: TM_1_PATH,
+        detail: { kind: "parser-text", parser: "json", text: expect.any(String) },
+      },
     });
   });
 
@@ -131,7 +134,7 @@ describe("readHeldDiscipline", () => {
       error: {
         kind: "unreadable",
         path: "/install/src/infrastructure/disciplines-file/version-one-names.json",
-        detail: "ENOENT",
+        detail: { kind: "parser-text", parser: "node", text: "ENOENT" },
       },
     });
 
@@ -148,7 +151,7 @@ describe("readHeldDiscipline", () => {
       error: {
         kind: "file-unreadable",
         path: "/install/src/infrastructure/disciplines-file/version-one-names.json",
-        detail: "ENOENT",
+        detail: { kind: "parser-text", parser: "node", text: "ENOENT" },
       },
     });
     expect(exists).not.toHaveBeenCalled();

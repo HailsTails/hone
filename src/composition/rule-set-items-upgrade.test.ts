@@ -161,7 +161,11 @@ describe("runRuleSetItemsUpgrade", () => {
       exists: vi.fn<FileTextPort["exists"]>().mockReturnValue("present"),
       write: vi.fn<FileTextPort["write"]>().mockReturnValue({
         outcome: "failed",
-        error: { kind: "unwritable", path: "/repo/rules/cases/first.md", detail: "read-only" },
+        error: {
+          kind: "unwritable",
+          path: "/repo/rules/cases/first.md",
+          detail: { kind: "parser-text", parser: "node", text: "read-only" },
+        },
       }),
     };
 
@@ -173,7 +177,11 @@ describe("runRuleSetItemsUpgrade", () => {
 
     expect(upgraded).toStrictEqual({
       outcome: "failed",
-      error: { kind: "file-unwritable", path: "/repo/rules/cases/first.md", detail: "read-only" },
+      error: {
+        kind: "file-unwritable",
+        path: "/repo/rules/cases/first.md",
+        detail: { kind: "parser-text", parser: "node", text: "read-only" },
+      },
     });
     expect(fileText.write).toHaveBeenCalledTimes(1);
   });
@@ -194,7 +202,11 @@ describe("runRuleSetItemsUpgrade", () => {
         .mockReturnValueOnce({ outcome: "ok", value: [{ name: "first.md", kind: "file" }] }),
       create: vi.fn<DirectoryPort["create"]>().mockReturnValue({
         outcome: "failed",
-        error: { kind: "directory-uncreatable", path: casesFolder.value, detail: "read-only" },
+        error: {
+          kind: "directory-uncreatable",
+          path: casesFolder.value,
+          detail: { kind: "parser-text", parser: "node", text: "read-only" },
+        },
       }),
     };
     const fileText: FileTextPort = {
@@ -211,7 +223,11 @@ describe("runRuleSetItemsUpgrade", () => {
 
     expect(upgraded).toStrictEqual({
       outcome: "failed",
-      error: { kind: "file-unwritable", path: "/repo/rules/cases", detail: "read-only" },
+      error: {
+        kind: "file-unwritable",
+        path: "/repo/rules/cases",
+        detail: { kind: "parser-text", parser: "node", text: "read-only" },
+      },
     });
     expect(fileText.write).not.toHaveBeenCalled();
   });

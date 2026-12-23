@@ -30,7 +30,7 @@ const writeOutputFile = (request: {
     return createFileStepFailure({
       step: "create-folder",
       path: request.file.path,
-      detail: directory.error.detail,
+      detail: directory.error,
     });
   }
   const written = request.context.writeOutput({ path: target, text: request.file.text });
@@ -52,7 +52,7 @@ export const writePackageOutput = (request: {
     return createFileStepFailure({
       step: "clear",
       path: request.context.outputRoot,
-      detail: cleared.error.detail,
+      detail: cleared.error,
     });
   }
   const written = createBuiltList({

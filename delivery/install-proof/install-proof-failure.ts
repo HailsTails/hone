@@ -1,3 +1,4 @@
+import type { ParserText } from "../../src/domain/report/parser-text.ts";
 import type { UnconvertedText } from "../../src/domain/report/unconverted-text.ts";
 import type { PackFailure } from "../packaging/packing/packing-failure.ts";
 import type {
@@ -6,6 +7,7 @@ import type {
   ManifestFault,
   NotExitedCause,
 } from "./install-proof-plan.ts";
+import type { EffectFailure } from "./install-proof-ports.ts";
 
 export type ProofStep =
   | { readonly kind: "locate-package-root" }
@@ -34,7 +36,7 @@ export type DependencyFault =
       readonly kind: "dependency-not-installed";
       readonly name: string;
       readonly folder: string;
-      readonly cause: UnconvertedText;
+      readonly cause: ParserText<"node">;
     }
   | {
       readonly kind: "dependency-manifest-invalid";
@@ -53,6 +55,7 @@ export type DependencyFault =
 
 export type ProofFault =
   | UnconvertedText
+  | EffectFailure
   | JudgedStepFault
   | DependencyFault
   | { readonly kind: "did-not-exit"; readonly cause: NotExitedCause }

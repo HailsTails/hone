@@ -91,7 +91,11 @@ describe("createFoundTreeText, the text of a file in the tree the upgrade found"
       fileText: {
         read: vi.fn<FileTextPort["read"]>().mockReturnValue({
           outcome: "failed",
-          error: { kind: "unreadable", path: "/repo/src/a.ts", detail: "EACCES" },
+          error: {
+            kind: "unreadable",
+            path: "/repo/src/a.ts",
+            detail: { kind: "parser-text", parser: "node", text: "EACCES" },
+          },
         }),
         exists: vi.fn<FileTextPort["exists"]>().mockReturnValue("present"),
       },
@@ -105,7 +109,7 @@ describe("createFoundTreeText, the text of a file in the tree the upgrade found"
       error: {
         kind: "found-tree-file-unreadable",
         file: file.value,
-        detail: "EACCES",
+        detail: { kind: "parser-text", parser: "node", text: "EACCES" },
       },
     });
   });

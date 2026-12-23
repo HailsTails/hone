@@ -216,7 +216,11 @@ export const readItemMoves = (request: ItemsSource): Moves => {
   if (listed.outcome === "failed") {
     return {
       outcome: "failed",
-      error: { kind: "file-unreadable", path: listed.error.path, detail: listed.error.detail },
+      error: {
+        kind: "file-unreadable",
+        path: listed.error.path,
+        detail: listed.error.detail,
+      },
     };
   }
   const paired = mapPathsToItemFiles({ paths: listed.value });

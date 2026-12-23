@@ -86,7 +86,11 @@ describe("SPLIT_RECORDS", () => {
     });
     const read = vi.fn<FileTextPort["read"]>().mockReturnValue({
       outcome: "failed",
-      error: { kind: "unreadable", path: "/install/package.json", detail: "ENOENT" },
+      error: {
+        kind: "unreadable",
+        path: "/install/package.json",
+        detail: { kind: "parser-text", parser: "node", text: "ENOENT" },
+      },
     });
     const exists = vi.fn<FileTextPort["exists"]>().mockReturnValue("present");
     const writeOut = vi.fn<ProcessPort["writeOut"]>();

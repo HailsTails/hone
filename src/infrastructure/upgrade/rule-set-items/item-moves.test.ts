@@ -2,6 +2,7 @@ import { assert, describe, expect, it, vi } from "vitest";
 
 import type { DirectoryPort } from "../../../application/ports/file-system/directory-port.ts";
 import type { FileTextPort } from "../../../application/ports/file-system/file-text-port.ts";
+import type { PathPort } from "../../../application/ports/host/path-port.ts";
 import { createAbsoluteRoot } from "../../../domain/repository/absolute-path.ts";
 import { createPathPort } from "../../node/path-port.ts";
 import { readItemMoves } from "./item-moves.ts";
@@ -426,7 +427,7 @@ describe("readItemMoves", () => {
         error: {
           kind: "unreadable",
           path: "/ws/rules/cases/does-one-job.md",
-          detail: "permission denied",
+          detail: { kind: "parser-text", parser: "node", text: "permission denied" },
         },
       }),
       exists: vi.fn<FileTextPort["exists"]>().mockReturnValue("present"),
@@ -445,7 +446,72 @@ describe("readItemMoves", () => {
       error: {
         kind: "file-unreadable",
         path: "/ws/rules/cases/does-one-job.md",
-        detail: "permission denied",
+        detail: { kind: "parser-text", parser: "node", text: "permission denied" },
+      },
+    });
+  });
+
+  it("fails as unreadable naming a folder whose joined path is not absolute, listing nothing", () => {
+    const ruleSetRoot = createAbsoluteRoot("/ws");
+    assert(ruleSetRoot.outcome === "ok");
+    const path: PathPort = {
+      ...PATH,
+      join: vi.fn<PathPort["join"]>().mockReturnValueOnce("ws/rules"),
+    };
+    const directory: DirectoryPort = {
+      list: vi.fn<DirectoryPort["list"]>(),
+      create: vi.fn<DirectoryPort["create"]>(),
+    };
+    const fileText: FileTextPort = {
+      read: vi.fn<FileTextPort["read"]>(),
+      exists: vi.fn<FileTextPort["exists"]>().mockReturnValue("present"),
+      write: vi.fn<FileTextPort["write"]>(),
+    };
+
+    const moves = readItemMoves({ fileText, directory, path, ruleSetRoot: ruleSetRoot.value });
+
+    expect(moves).toStrictEqual({
+      outcome: "failed",
+      error: { kind: "file-unreadable", path: "ws/rules", detail: { kind: "path-not-absolute" } },
+    });
+    expect(directory.list).not.toHaveBeenCalled();
+  });
+
+  it("fails as unreadable with Node's words naming a folder it cannot list", () => {
+    const ruleSetRoot = createAbsoluteRoot("/ws");
+    assert(ruleSetRoot.outcome === "ok");
+    const rulesFolder = createAbsoluteRoot("/ws/rules");
+    assert(rulesFolder.outcome === "ok");
+    const directory: DirectoryPort = {
+      list: vi.fn<DirectoryPort["list"]>().mockReturnValueOnce({
+        outcome: "failed",
+        error: {
+          kind: "directory-unreadable",
+          path: rulesFolder.value,
+          detail: { kind: "parser-text", parser: "node", text: "permission denied" },
+        },
+      }),
+      create: vi.fn<DirectoryPort["create"]>(),
+    };
+    const fileText: FileTextPort = {
+      read: vi.fn<FileTextPort["read"]>(),
+      exists: vi.fn<FileTextPort["exists"]>().mockReturnValue("present"),
+      write: vi.fn<FileTextPort["write"]>(),
+    };
+
+    const moves = readItemMoves({
+      fileText,
+      directory,
+      path: PATH,
+      ruleSetRoot: ruleSetRoot.value,
+    });
+
+    expect(moves).toStrictEqual({
+      outcome: "failed",
+      error: {
+        kind: "file-unreadable",
+        path: "/ws/rules",
+        detail: { kind: "parser-text", parser: "node", text: "permission denied" },
       },
     });
   });
@@ -708,7 +774,11 @@ describe("readItemMoves", () => {
         .mockReturnValueOnce({ outcome: "ok", value: "# Guard clauses\n" })
         .mockReturnValueOnce({
           outcome: "failed",
-          error: { kind: "unreadable", path: "/ws/a.json", detail: "permission denied" },
+          error: {
+            kind: "unreadable",
+            path: "/ws/a.json",
+            detail: { kind: "parser-text", parser: "node", text: "permission denied" },
+          },
         }),
       exists: vi.fn<FileTextPort["exists"]>().mockReturnValue("present"),
       write: vi.fn<FileTextPort["write"]>(),
@@ -726,7 +796,7 @@ describe("readItemMoves", () => {
       error: {
         kind: "file-unreadable",
         path: "/ws/rules/typescript/recipes/guard-clauses.json",
-        detail: "permission denied",
+        detail: { kind: "parser-text", parser: "node", text: "permission denied" },
       },
     });
   });

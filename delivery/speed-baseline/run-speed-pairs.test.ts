@@ -70,7 +70,7 @@ describe("runSpeedPairs", () => {
     const leftover: Leftover = {
       kind: "directory-unremoved",
       directory: secondSample,
-      detail: "E",
+      detail: { kind: "parser-text", parser: "node", text: "E" },
     };
     const runSample = vi
       .fn<RunSampleStage>()

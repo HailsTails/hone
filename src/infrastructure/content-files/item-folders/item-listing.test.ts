@@ -1,6 +1,5 @@
 import { assert, describe, expect, it, vi } from "vitest";
 
-import type { DirectoryEntry } from "../../../application/ports/file-system/directory-port.ts";
 import { createAbsoluteRoot } from "../../../domain/repository/absolute-path.ts";
 import {
   createDirectoryPort,
@@ -13,20 +12,18 @@ const ROOT = "/content";
 
 const PATH = createPathPort({ flavour: "posix", workingDirectory: () => ROOT });
 
-const ROOT_ENTRIES: readonly DirectoryEntry[] = [
-  { name: "principles", kind: "directory" },
-  { name: "a-b", kind: "directory" },
-  { name: "a", kind: "directory" },
-  { name: "notes.txt", kind: "file" },
-];
-
 describe("filesUnder", () => {
   it("gives every file under the root, from nested folders too, as a relative path in code point order", () => {
     const root = createAbsoluteRoot(ROOT);
     assert(root.outcome === "ok");
     const list = vi
       .fn<DirectorySurface["list"]>()
-      .mockReturnValueOnce(ROOT_ENTRIES)
+      .mockReturnValueOnce([
+        { name: "principles", kind: "directory" },
+        { name: "a-b", kind: "directory" },
+        { name: "a", kind: "directory" },
+        { name: "notes.txt", kind: "file" },
+      ])
       .mockReturnValueOnce([{ name: "b.md", kind: "file" }])
       .mockReturnValueOnce([{ name: "c.md", kind: "file" }])
       .mockReturnValueOnce([{ name: "tests-are-ours.md", kind: "file" }]);
@@ -74,10 +71,30 @@ describe("filesUnder", () => {
     expect(files).toEqual({
       outcome: "failed",
       error: {
-        kind: "directory-unreadable",
         path: "/content/gone",
-        detail: "ENOENT: /content/gone",
+        detail: { kind: "parser-text", parser: "node", text: "ENOENT: /content/gone" },
       },
     });
+  });
+
+  it("fails naming a joined folder that is not absolute, listing nothing", () => {
+    const root = createAbsoluteRoot(ROOT);
+    assert(root.outcome === "ok");
+    const list = vi.fn<DirectorySurface["list"]>();
+    const directory = createDirectoryPort({
+      directory: { list, create: vi.fn<DirectorySurface["create"]>() },
+    });
+
+    const files = filesUnder({
+      directory,
+      path: { join: vi.fn<typeof PATH.join>().mockReturnValueOnce("content") },
+      root: root.value,
+    });
+
+    expect(files).toEqual({
+      outcome: "failed",
+      error: { path: "content", detail: { kind: "path-not-absolute" } },
+    });
+    expect(list).not.toHaveBeenCalled();
   });
 });

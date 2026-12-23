@@ -108,7 +108,11 @@ const createStepsReading = (request: { readonly fileText: FileTextPort }) =>
 
 const ABSENT_SETTINGS_READ: ReturnType<FileTextPort["read"]> = {
   outcome: "failed",
-  error: { kind: "unreadable", path: "/repo/disciplines.json", detail: "absent" },
+  error: {
+    kind: "unreadable",
+    path: "/repo/disciplines.json",
+    detail: { kind: "parser-text", parser: "node", text: "absent" },
+  },
 };
 
 const WINDOWS_ROOTS = {
@@ -128,7 +132,11 @@ const createFileText = () => ({
   exists: vi.fn<FileTextPort["exists"]>().mockReturnValue("absent"),
   read: vi.fn<FileTextPort["read"]>().mockReturnValue({
     outcome: "failed",
-    error: { kind: "unreadable", path: "/repo/absent", detail: "absent" },
+    error: {
+      kind: "unreadable",
+      path: "/repo/absent",
+      detail: { kind: "parser-text", parser: "node", text: "absent" },
+    },
   }),
   write: vi.fn<FileTextPort["write"]>().mockReturnValue({ outcome: "ok", value: undefined }),
 });
@@ -790,7 +798,7 @@ export default [
         error: {
           kind: "unreadable",
           path: "/repo/node_modules/eslint/package.json",
-          detail: "absent",
+          detail: { kind: "parser-text", parser: "node", text: "absent" },
         },
       })
       .mockReturnValueOnce({ outcome: "ok", value: ROOT_PROJECTION_WITH_PACKAGE_LOCATION })
@@ -848,7 +856,7 @@ export default [
       error: {
         kind: "unreadable",
         path: "/repo/packages/a/disciplines.eslint.mjs",
-        detail: "EACCES",
+        detail: { kind: "parser-text", parser: "node", text: "EACCES" },
       },
     });
     const remove = vi.fn();
@@ -880,7 +888,11 @@ export default [
       written: {
         outcome: "failed",
         error: [
-          { kind: "file-unreadable", file: "packages/a/disciplines.eslint.mjs", detail: "EACCES" },
+          {
+            kind: "file-unreadable",
+            file: "packages/a/disciplines.eslint.mjs",
+            detail: { kind: "parser-text", parser: "node", text: "EACCES" },
+          },
         ],
       },
       writes: [],

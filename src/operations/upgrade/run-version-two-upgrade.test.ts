@@ -238,7 +238,11 @@ describe("runVersionTwoUpgrade", () => {
     const ports: VersionTwoUpgradePorts = {
       readSettingsFile: () => ({
         outcome: "failed",
-        error: { kind: "file-unreadable", path: "/repo/first.json", detail: "EACCES" },
+        error: {
+          kind: "file-unreadable",
+          path: "/repo/first.json",
+          detail: { kind: "parser-text", parser: "node", text: "EACCES" },
+        },
       }),
       fileText: { write: vi.fn<FileTextPort["write"]>() },
       settingsFormat: {
@@ -257,7 +261,11 @@ describe("runVersionTwoUpgrade", () => {
 
     expect(upgraded).toEqual({
       outcome: "failed",
-      error: { kind: "file-unreadable", path: "/repo/first.json", detail: "EACCES" },
+      error: {
+        kind: "file-unreadable",
+        path: "/repo/first.json",
+        detail: { kind: "parser-text", parser: "node", text: "EACCES" },
+      },
     });
   });
 
@@ -274,7 +282,11 @@ describe("runVersionTwoUpgrade", () => {
         })
         .mockReturnValueOnce({
           outcome: "failed",
-          error: { kind: "file-unreadable", path: "/repo/second.json", detail: "EACCES" },
+          error: {
+            kind: "file-unreadable",
+            path: "/repo/second.json",
+            detail: { kind: "parser-text", parser: "node", text: "EACCES" },
+          },
         }),
       fileText: { write: vi.fn<FileTextPort["write"]>() },
       settingsFormat: {
@@ -294,7 +306,11 @@ describe("runVersionTwoUpgrade", () => {
     expect(moveRuleSetItems).not.toHaveBeenCalled();
     expect(upgraded).toEqual({
       outcome: "failed",
-      error: { kind: "file-unreadable", path: "/repo/second.json", detail: "EACCES" },
+      error: {
+        kind: "file-unreadable",
+        path: "/repo/second.json",
+        detail: { kind: "parser-text", parser: "node", text: "EACCES" },
+      },
     });
   });
 
@@ -310,7 +326,11 @@ describe("runVersionTwoUpgrade", () => {
       fileText: {
         write: vi.fn<FileTextPort["write"]>().mockReturnValue({
           outcome: "failed",
-          error: { kind: "unwritable", path: "/repo/refused.json", detail: "EROFS" },
+          error: {
+            kind: "unwritable",
+            path: "/repo/refused.json",
+            detail: { kind: "parser-text", parser: "node", text: "EROFS" },
+          },
         }),
       },
       settingsFormat: {
@@ -348,7 +368,11 @@ describe("runVersionTwoUpgrade", () => {
     expect(moveRuleSetItems).not.toHaveBeenCalled();
     expect(upgraded).toEqual({
       outcome: "failed",
-      error: { kind: "file-unwritable", path: "/repo/refused.json", detail: "EROFS" },
+      error: {
+        kind: "file-unwritable",
+        path: "/repo/refused.json",
+        detail: { kind: "parser-text", parser: "node", text: "EROFS" },
+      },
     });
   });
 
@@ -446,7 +470,11 @@ describe("runVersionTwoUpgrade", () => {
       },
       moveRuleSetItems: () => ({
         outcome: "failed",
-        error: { kind: "file-unwritable", path: "/repo/rules/cases/a.json", detail: "ENOSPC" },
+        error: {
+          kind: "file-unwritable",
+          path: "/repo/rules/cases/a.json",
+          detail: { kind: "parser-text", parser: "node", text: "ENOSPC" },
+        },
       }),
     };
 
@@ -454,7 +482,11 @@ describe("runVersionTwoUpgrade", () => {
 
     expect(upgraded).toEqual({
       outcome: "failed",
-      error: { kind: "file-unwritable", path: "/repo/rules/cases/a.json", detail: "ENOSPC" },
+      error: {
+        kind: "file-unwritable",
+        path: "/repo/rules/cases/a.json",
+        detail: { kind: "parser-text", parser: "node", text: "ENOSPC" },
+      },
     });
   });
   it.each([

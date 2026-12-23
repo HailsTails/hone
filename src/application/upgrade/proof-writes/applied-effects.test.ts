@@ -76,12 +76,19 @@ describe("applyEffects", () => {
         ({
           create: {
             outcome: "failed",
-            error: { kind: "directory-uncreatable", path: roots.folder, detail: "EACCES" },
+            error: {
+              kind: "directory-uncreatable",
+              path: roots.folder,
+              detail: { kind: "parser-text", parser: "node", text: "EACCES" },
+            },
           },
           createNew: ok,
           effect: { kind: "create-directory", path: roots.folder },
         }) as const,
-      stopped: { outcome: "failed", detail: "EACCES" },
+      stopped: {
+        outcome: "failed",
+        detail: { kind: "parser-text", parser: "node", text: "EACCES" },
+      },
     },
     {
       name: "a name already taken",
@@ -100,11 +107,18 @@ describe("applyEffects", () => {
           create: ok,
           createNew: {
             outcome: "failed",
-            error: { kind: "uncreatable", path: roots.file, detail: "ENOSPC" },
+            error: {
+              kind: "uncreatable",
+              path: roots.file,
+              detail: { kind: "parser-text", parser: "node", text: "ENOSPC" },
+            },
           },
           effect: { kind: "create-file", path: roots.file, text: "settings" },
         }) as const,
-      stopped: { outcome: "failed", detail: "ENOSPC" },
+      stopped: {
+        outcome: "failed",
+        detail: { kind: "parser-text", parser: "node", text: "ENOSPC" },
+      },
     },
   ] as const)("stops at $name, applying nothing after it", ({ over, stopped }) => {
     const roots = everyOk({ entries: [FOLDER, FILE] as const, resolve: createAbsoluteRoot });
@@ -167,7 +181,11 @@ describe("applyEffects", () => {
     expect(applied).toEqual({
       outcome: "stopped",
       settled: [],
-      stopped: { effect, outcome: "failed", detail: "the write threw" },
+      stopped: {
+        effect,
+        outcome: "failed",
+        detail: { kind: "parser-text", parser: "node", text: "the write threw" },
+      },
     });
   });
 
@@ -176,13 +194,13 @@ describe("applyEffects", () => {
       name: "a file that cannot be replaced",
       createEffect: (file: AbsolutePath) =>
         ({ kind: "replace-file", path: file, text: "new", original: "old" }) as const,
-      detail: "EROFS",
+      detail: { kind: "parser-text", parser: "node", text: "EROFS" },
     },
     {
       name: "a file that cannot be removed",
       createEffect: (file: AbsolutePath) =>
         ({ kind: "remove-restorable-file", path: file, original: "old" }) as const,
-      detail: "EBUSY",
+      detail: { kind: "parser-text", parser: "node", text: "EBUSY" },
     },
   ] as const)("stops at $name, with its port's detail", ({ createEffect, detail }) => {
     const file = createAbsoluteRoot(FILE);
@@ -192,14 +210,22 @@ describe("applyEffects", () => {
       fileText: {
         write: vi.fn<FileTextPort["write"]>().mockReturnValue({
           outcome: "failed",
-          error: { kind: "unwritable", path: file.value, detail: "EROFS" },
+          error: {
+            kind: "unwritable",
+            path: file.value,
+            detail: { kind: "parser-text", parser: "node", text: "EROFS" },
+          },
         }),
       },
       fileCreation: { createNew: vi.fn<FileCreationPort["createNew"]>() },
       fileRemoval: {
         remove: vi.fn<FileRemovalPort["remove"]>().mockReturnValue({
           outcome: "failed",
-          error: { kind: "unremovable", path: file.value, detail: "EBUSY" },
+          error: {
+            kind: "unremovable",
+            path: file.value,
+            detail: { kind: "parser-text", parser: "node", text: "EBUSY" },
+          },
         }),
       },
       directory: { list: vi.fn<DirectoryPort["list"]>(), create: vi.fn<DirectoryPort["create"]>() },
@@ -224,7 +250,11 @@ describe("undoWrites", () => {
     const removeEmpty = vi.fn<DirectoryRemovalPort["removeEmpty"]>().mockReturnValue(ok);
     const remove = vi.fn<FileRemovalPort["remove"]>().mockReturnValue({
       outcome: "failed",
-      error: { kind: "unremovable", path: file, detail: "EBUSY" },
+      error: {
+        kind: "unremovable",
+        path: file,
+        detail: { kind: "parser-text", parser: "node", text: "EBUSY" },
+      },
     });
     const write = vi.fn<FileTextPort["write"]>().mockThrowOnce(new Error("the write threw"));
     const ports = {
@@ -248,9 +278,19 @@ describe("undoWrites", () => {
       {
         written: "file-replaced",
         path: file,
-        detail: { kind: "undo-failed", detail: "the write threw" },
+        detail: {
+          kind: "undo-failed",
+          detail: { kind: "parser-text", parser: "node", text: "the write threw" },
+        },
       },
-      { written: "file-created", path: file, detail: { kind: "undo-failed", detail: "EBUSY" } },
+      {
+        written: "file-created",
+        path: file,
+        detail: {
+          kind: "undo-failed",
+          detail: { kind: "parser-text", parser: "node", text: "EBUSY" },
+        },
+      },
     ]);
     expect([write.mock.calls, remove.mock.calls, removeEmpty.mock.calls]).toEqual([
       [[{ path: file, text: "old" }]],
@@ -267,7 +307,11 @@ describe("undoWrites", () => {
       fileText: {
         write: vi.fn<FileTextPort["write"]>().mockReturnValue({
           outcome: "failed",
-          error: { kind: "unwritable", path: file, detail: "EROFS" },
+          error: {
+            kind: "unwritable",
+            path: file,
+            detail: { kind: "parser-text", parser: "node", text: "EROFS" },
+          },
         }),
       },
       fileCreation: { createNew: vi.fn<FileCreationPort["createNew"]>() },
@@ -276,7 +320,11 @@ describe("undoWrites", () => {
       directoryRemoval: {
         removeEmpty: vi.fn<DirectoryRemovalPort["removeEmpty"]>().mockReturnValue({
           outcome: "failed",
-          error: { kind: "directory-unremovable", path: folder, detail: "ENOTEMPTY" },
+          error: {
+            kind: "directory-unremovable",
+            path: folder,
+            detail: { kind: "parser-text", parser: "node", text: "ENOTEMPTY" },
+          },
         }),
       },
     };
@@ -290,11 +338,21 @@ describe("undoWrites", () => {
     });
 
     expect(undone).toEqual([
-      { written: "file-replaced", path: file, detail: { kind: "undo-failed", detail: "EROFS" } },
+      {
+        written: "file-replaced",
+        path: file,
+        detail: {
+          kind: "undo-failed",
+          detail: { kind: "parser-text", parser: "node", text: "EROFS" },
+        },
+      },
       {
         written: "directory-created",
         path: folder,
-        detail: { kind: "undo-failed", detail: "ENOTEMPTY" },
+        detail: {
+          kind: "undo-failed",
+          detail: { kind: "parser-text", parser: "node", text: "ENOTEMPTY" },
+        },
       },
     ]);
   });
@@ -328,10 +386,17 @@ describe("undoWrites of a removed file", () => {
       createFailure: (file: AbsolutePath): FileCreationFailure => ({
         kind: "uncreatable",
         path: file,
-        detail: "EACCES",
+        detail: { kind: "parser-text", parser: "node", text: "EACCES" },
       }),
       unrestored: [
-        { written: "file-removed", path: FILE, detail: { kind: "undo-failed", detail: "EACCES" } },
+        {
+          written: "file-removed",
+          path: FILE,
+          detail: {
+            kind: "undo-failed",
+            detail: { kind: "parser-text", parser: "node", text: "EACCES" },
+          },
+        },
       ],
     },
     {
@@ -421,7 +486,11 @@ describe("applyRemovals", () => {
       directory: {
         list: vi.fn<DirectoryPort["list"]>().mockReturnValue({
           outcome: "failed",
-          error: { kind: "directory-unreadable", path: folder, detail: "EACCES" },
+          error: {
+            kind: "directory-unreadable",
+            path: folder,
+            detail: { kind: "parser-text", parser: "node", text: "EACCES" },
+          },
         }),
         create: vi.fn<DirectoryPort["create"]>(),
       },
@@ -443,15 +512,23 @@ describe("applyRemovals", () => {
       stopped: {
         effect: { kind: "remove-directory-if-empty", path: folder },
         outcome: "failed",
-        detail: "EACCES",
+        detail: { kind: "parser-text", parser: "node", text: "EACCES" },
       },
     });
     expect(remove.mock.calls).toEqual([[{ path: file }]]);
   });
 
   it.each([
-    { refused: "remove-file", next: "remove-directory-if-empty", detail: "EBUSY" },
-    { refused: "remove-directory-if-empty", next: "remove-file", detail: "ENOTEMPTY" },
+    {
+      refused: "remove-file",
+      next: "remove-directory-if-empty",
+      detail: { kind: "parser-text", parser: "node", text: "EBUSY" },
+    },
+    {
+      refused: "remove-directory-if-empty",
+      next: "remove-file",
+      detail: { kind: "parser-text", parser: "node", text: "ENOTEMPTY" },
+    },
   ] as const)(
     "stops at a $refused its port refuses, with the port's detail, attempting nothing after it",
     ({ refused, next, detail }) => {
@@ -459,11 +536,19 @@ describe("applyRemovals", () => {
       assert(file.outcome === "ok");
       const remove = vi.fn<FileRemovalPort["remove"]>().mockReturnValue({
         outcome: "failed",
-        error: { kind: "unremovable", path: file.value, detail: "EBUSY" },
+        error: {
+          kind: "unremovable",
+          path: file.value,
+          detail: { kind: "parser-text", parser: "node", text: "EBUSY" },
+        },
       });
       const removeEmpty = vi.fn<DirectoryRemovalPort["removeEmpty"]>().mockReturnValue({
         outcome: "failed",
-        error: { kind: "directory-unremovable", path: file.value, detail: "ENOTEMPTY" },
+        error: {
+          kind: "directory-unremovable",
+          path: file.value,
+          detail: { kind: "parser-text", parser: "node", text: "ENOTEMPTY" },
+        },
       });
       const ports = {
         fileText: { write: vi.fn<FileTextPort["write"]>() },
@@ -514,7 +599,7 @@ describe("applyRemovals", () => {
       stopped: {
         effect: { kind: "remove-file", path: file.value },
         outcome: "failed",
-        detail: "the removal threw",
+        detail: { kind: "parser-text", parser: "node", text: "the removal threw" },
       },
     });
   });

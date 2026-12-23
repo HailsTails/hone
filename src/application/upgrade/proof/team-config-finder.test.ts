@@ -270,7 +270,11 @@ describe("teamConfigsOf", () => {
       fileText: {
         read: vi.fn<FileTextPort["read"]>().mockReturnValue({
           outcome: "failed",
-          error: { kind: "unreadable", path: "/repo/eslint.config.mjs", detail: "ENOENT" },
+          error: {
+            kind: "unreadable",
+            path: "/repo/eslint.config.mjs",
+            detail: { kind: "parser-text", parser: "node", text: "ENOENT" },
+          },
         }),
       },
       path: { join: vi.fn<PathPort["join"]>().mockReturnValueOnce("/repo/eslint.config.mjs") },
@@ -280,7 +284,11 @@ describe("teamConfigsOf", () => {
 
     expect(teamConfigs).toEqual({
       outcome: "failed",
-      error: { kind: "config-candidate-unreadable", file: "eslint.config.mjs", detail: "ENOENT" },
+      error: {
+        kind: "config-candidate-unreadable",
+        file: "eslint.config.mjs",
+        detail: { kind: "parser-text", parser: "node", text: "ENOENT" },
+      },
     });
   });
 

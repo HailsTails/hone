@@ -413,7 +413,7 @@ describe("createSettingsSources", () => {
           error: {
             kind: "directory-unreadable",
             path: rulesFolder,
-            detail: "EACCES",
+            detail: { kind: "parser-text", parser: "node", text: "EACCES" },
           },
         }),
         create: vi.fn<DirectoryPort["create"]>(),
@@ -437,7 +437,11 @@ describe("createSettingsSources", () => {
 
     expect(catalogue).toEqual({
       outcome: "failed",
-      error: { kind: "file-unreadable", path: "/repo/tools/hone-rules/rules", detail: "EACCES" },
+      error: {
+        kind: "file-unreadable",
+        path: "/repo/tools/hone-rules/rules",
+        detail: { kind: "parser-text", parser: "node", text: "EACCES" },
+      },
     });
   });
 });
@@ -474,7 +478,11 @@ describe("readSettingsFileText", () => {
     const fileText = {
       read: vi.fn<FileTextPort["read"]>().mockReturnValueOnce({
         outcome: "failed",
-        error: { kind: "unreadable", path: "/repo/hone.config.json", detail: "EACCES" },
+        error: {
+          kind: "unreadable",
+          path: "/repo/hone.config.json",
+          detail: { kind: "parser-text", parser: "node", text: "EACCES" },
+        },
       }),
       exists: vi.fn<FileTextPort["exists"]>().mockReturnValueOnce("present"),
       write: vi.fn<FileTextPort["write"]>(),
@@ -485,7 +493,11 @@ describe("readSettingsFileText", () => {
 
     expect(read).toEqual({
       outcome: "failed",
-      error: { kind: "file-unreadable", path: "/repo/hone.config.json", detail: "EACCES" },
+      error: {
+        kind: "file-unreadable",
+        path: "/repo/hone.config.json",
+        detail: { kind: "parser-text", parser: "node", text: "EACCES" },
+      },
     });
   });
 });

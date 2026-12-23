@@ -32,6 +32,8 @@ const PROJECTION_FILE = "/repo/hone.eslint.mjs";
 
 const ORIGINAL_CONFIG = "original config";
 
+const NO_SPACE = { kind: "parser-text", parser: "node", text: "ENOSPC" } as const;
+
 const createWritten = (paths: {
   readonly recordsFolder: AbsolutePath;
   readonly debtFolder: AbsolutePath;
@@ -173,7 +175,11 @@ describe("proofWriteEffectsOf", () => {
         fileText: {
           read: vi.fn<FileTextPort["read"]>().mockReturnValue({
             outcome: "failed",
-            error: { kind: "unreadable", path: config, detail: "ENOENT" },
+            error: {
+              kind: "unreadable",
+              path: config,
+              detail: { kind: "parser-text", parser: "node", text: "ENOENT" },
+            },
           }),
         },
         entryKind: { kindOf: vi.fn<EntryKindPort["kindOf"]>().mockReturnValueOnce("absent") },
@@ -185,7 +191,11 @@ describe("proofWriteEffectsOf", () => {
 
     expect(effects).toEqual({
       outcome: "failed",
-      error: { kind: "replaced-file-unreadable", path: config, detail: "ENOENT" },
+      error: {
+        kind: "replaced-file-unreadable",
+        path: config,
+        detail: { kind: "parser-text", parser: "node", text: "ENOENT" },
+      },
     });
   });
 });
@@ -236,9 +246,13 @@ describe("mapAppliedToProofWrites", () => {
         ({
           effect: { kind: "create-directory", path: paths.recordsFolder },
           outcome: "failed",
-          detail: "EACCES",
+          detail: { kind: "parser-text", parser: "node", text: "EACCES" },
         }) as const,
-      failure: { kind: "directory-uncreatable", path: RECORDS_FOLDER, detail: "EACCES" },
+      failure: {
+        kind: "directory-uncreatable",
+        path: RECORDS_FOLDER,
+        detail: { kind: "parser-text", parser: "node", text: "EACCES" },
+      },
       attempted: [],
     },
     {
@@ -247,9 +261,13 @@ describe("mapAppliedToProofWrites", () => {
         ({
           effect: { kind: "create-file", path: paths.debtFile.path, text: "debt text" },
           outcome: "failed",
-          detail: "ENOSPC",
+          detail: { kind: "parser-text", parser: "node", text: "ENOSPC" },
         }) as const,
-      failure: { kind: "unwritable", path: DEBT_FILE, detail: "ENOSPC" },
+      failure: {
+        kind: "unwritable",
+        path: DEBT_FILE,
+        detail: { kind: "parser-text", parser: "node", text: "ENOSPC" },
+      },
       attempted: [],
     },
     {
@@ -273,9 +291,13 @@ describe("mapAppliedToProofWrites", () => {
             original: ORIGINAL_CONFIG,
           },
           outcome: "failed",
-          detail: "EPERM",
+          detail: { kind: "parser-text", parser: "node", text: "EPERM" },
         }) as const,
-      failure: { kind: "unwritable", path: CONFIG, detail: "EPERM" },
+      failure: {
+        kind: "unwritable",
+        path: CONFIG,
+        detail: { kind: "parser-text", parser: "node", text: "EPERM" },
+      },
       attempted: [{ kind: "file-replaced", path: CONFIG, original: ORIGINAL_CONFIG }],
     },
     {
@@ -284,9 +306,13 @@ describe("mapAppliedToProofWrites", () => {
         ({
           effect: { kind: "remove-restorable-file", path: paths.config, original: ORIGINAL_CONFIG },
           outcome: "failed",
-          detail: "EBUSY",
+          detail: { kind: "parser-text", parser: "node", text: "EBUSY" },
         }) as const,
-      failure: { kind: "unremovable", path: CONFIG, detail: "EBUSY" },
+      failure: {
+        kind: "unremovable",
+        path: CONFIG,
+        detail: { kind: "parser-text", parser: "node", text: "EBUSY" },
+      },
       attempted: [],
     },
   ] as const)("stops at $name", ({ createStopped, failure, attempted }) => {
@@ -356,7 +382,10 @@ describe("rolledBackWrites", () => {
       {
         written: "file-created",
         path: debtFile.path,
-        detail: { kind: "undo-failed", detail: "EBUSY" },
+        detail: {
+          kind: "undo-failed",
+          detail: { kind: "parser-text", parser: "node", text: "EBUSY" },
+        },
       },
     ]);
 
@@ -369,7 +398,10 @@ describe("rolledBackWrites", () => {
       {
         written: "file-created",
         path: debtFile.path,
-        detail: { kind: "undo-failed", detail: "EBUSY" },
+        detail: {
+          kind: "undo-failed",
+          detail: { kind: "parser-text", parser: "node", text: "EBUSY" },
+        },
       },
     ]);
     expect(undo.mock.calls).toEqual([
@@ -397,7 +429,10 @@ describe("restoredAfterRefusal", () => {
       {
         written: "file-created",
         path: restoreFile.value,
-        detail: { kind: "undo-failed", detail: "EBUSY" },
+        detail: {
+          kind: "undo-failed",
+          detail: { kind: "parser-text", parser: "node", text: "EBUSY" },
+        },
       },
     ]);
 
@@ -419,7 +454,10 @@ describe("restoredAfterRefusal", () => {
         {
           written: "file-created",
           path: restoreFile.value,
-          detail: { kind: "undo-failed", detail: "EBUSY" },
+          detail: {
+            kind: "undo-failed",
+            detail: { kind: "parser-text", parser: "node", text: "EBUSY" },
+          },
         },
       ],
       removedByVersionOne: [],
@@ -441,13 +479,19 @@ describe("restoredAfterRefusal", () => {
       {
         written: "file-created",
         path: restoreFile,
-        detail: { kind: "undo-failed", detail: "EBUSY" },
+        detail: {
+          kind: "undo-failed",
+          detail: { kind: "parser-text", parser: "node", text: "EBUSY" },
+        },
       },
     ]);
     const earlier = {
       written: "file-replaced",
       path: debtFile.path,
-      detail: { kind: "undo-failed", detail: "EPERM" },
+      detail: {
+        kind: "undo-failed",
+        detail: { kind: "parser-text", parser: "node", text: "EPERM" },
+      },
     } satisfies Unrestored;
     const refusal = {
       kind: "record-command-failed",
@@ -473,7 +517,10 @@ describe("restoredAfterRefusal", () => {
         {
           written: "file-created",
           path: restoreFile,
-          detail: { kind: "undo-failed", detail: "EBUSY" },
+          detail: {
+            kind: "undo-failed",
+            detail: { kind: "parser-text", parser: "node", text: "EBUSY" },
+          },
         },
       ],
     });
@@ -488,7 +535,7 @@ describe("restoredAfterRefusal", () => {
       failure: {
         kind: "unremovable",
         path: restoreFile.value,
-        detail: "EBUSY",
+        detail: { kind: "parser-text", parser: "node", text: "EBUSY" },
         removed: { files: [], folders: [] },
       },
       remaining: [],
@@ -563,30 +610,73 @@ describe("writtenProofFiles", () => {
     ]);
   });
 
-  it("undoes what it wrote when an effect stops it, naming what it could not restore", () => {
+  it("names the failure that stopped it and what it could not restore", () => {
+    const built = everyOk({
+      entries: [DEBT_FOLDER, DEBT_FILE] as const,
+      resolve: createAbsoluteRoot,
+    });
+    assert(built.outcome === "ok");
+    const [debtFolder, debtFile] = built.value;
+    const apply = vi.fn<ProofEffects["apply"]>().mockReturnValueOnce({
+      outcome: "stopped",
+      settled: [{ effect: { kind: "create-directory", path: debtFolder }, outcome: "applied" }],
+      stopped: {
+        effect: { kind: "create-file", path: debtFile, text: "debt text" },
+        outcome: "failed",
+        detail: NO_SPACE,
+      },
+    });
+    const unrestored = [
+      {
+        written: "directory-created",
+        path: debtFolder,
+        detail: {
+          kind: "undo-failed",
+          detail: { kind: "parser-text", parser: "node", text: "EBUSY" },
+        },
+      },
+    ] satisfies readonly Unrestored[];
+    const undo = vi.fn<ProofEffects["undo"]>().mockReturnValueOnce(unrestored);
+    const kindOf = vi.fn<EntryKindPort["kindOf"]>().mockReturnValueOnce("absent");
+    kindOf.mockReturnValueOnce("directory");
+
+    const written = writtenProofFiles({
+      queries: {
+        fileText: { read: vi.fn<FileTextPort["read"]>() },
+        entryKind: { kindOf },
+        path: { directoryOf: vi.fn<PathPort["directoryOf"]>().mockReturnValueOnce(debtFolder) },
+      },
+      effects: { apply, undo },
+      files: [{ path: debtFile, text: "debt text" }],
+      replacements: [],
+    });
+
+    expect(written).toEqual({
+      outcome: "failed",
+      error: {
+        failure: { kind: "unwritable", path: debtFile, detail: NO_SPACE },
+        unrestored,
+      },
+    });
+  });
+
+  it("undoes what it wrote when an effect stops it", () => {
     const built = everyOk({
       entries: [RECORDS_FOLDER, DEBT_FOLDER, DEBT_FILE] as const,
       resolve: createAbsoluteRoot,
     });
     assert(built.outcome === "ok");
-    const [recordsFolder, debtFolder, debtFilePath] = built.value;
-    const debtFile = { path: debtFilePath, text: "debt text" };
+    const [recordsFolder, debtFolder, debtFile] = built.value;
     const apply = vi.fn<ProofEffects["apply"]>().mockReturnValueOnce({
       outcome: "stopped",
       settled: [{ effect: { kind: "create-directory", path: debtFolder }, outcome: "applied" }],
       stopped: {
-        effect: { kind: "create-file", path: debtFile.path, text: "debt text" },
+        effect: { kind: "create-file", path: debtFile, text: "debt text" },
         outcome: "failed",
-        detail: "ENOSPC",
+        detail: NO_SPACE,
       },
     });
-    const undo = vi.fn<ProofEffects["undo"]>().mockReturnValueOnce([
-      {
-        written: "directory-created",
-        path: debtFolder,
-        detail: { kind: "undo-failed", detail: "EBUSY" },
-      },
-    ]);
+    const undo = vi.fn<ProofEffects["undo"]>().mockReturnValueOnce([]);
     const kindOf = vi
       .fn<EntryKindPort["kindOf"]>()
       .mockReturnValueOnce("absent")
@@ -597,33 +687,20 @@ describe("writtenProofFiles", () => {
       .mockReturnValueOnce(debtFolder)
       .mockReturnValueOnce(recordsFolder);
 
-    const written = writtenProofFiles({
+    writtenProofFiles({
       queries: {
         fileText: { read: vi.fn<FileTextPort["read"]>() },
         entryKind: { kindOf },
         path: { directoryOf },
       },
       effects: { apply, undo },
-      files: [debtFile],
+      files: [{ path: debtFile, text: "debt text" }],
       replacements: [],
     });
 
-    expect(written).toEqual({
-      outcome: "failed",
-      error: {
-        failure: { kind: "unwritable", path: debtFile.path, detail: "ENOSPC" },
-        unrestored: [
-          {
-            written: "directory-created",
-            path: debtFolder,
-            detail: { kind: "undo-failed", detail: "EBUSY" },
-          },
-        ],
-      },
-    });
-    expect(undo.mock.calls).toEqual([
-      [{ writes: [{ kind: "directory-created", path: debtFolder }] }],
-    ]);
+    const undone = undo.mock.calls;
+
+    expect(undone).toEqual([[{ writes: [{ kind: "directory-created", path: debtFolder }] }]]);
   });
 
   it("applies nothing when the plan is refused", () => {

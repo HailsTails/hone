@@ -40,7 +40,11 @@ it("passes on what a piece says is wrong with it as the piece's own text", () =>
 it("passes on a file a piece could not read unchanged", () => {
   const file = createRepoPath("src/alpha.ts");
   assert(file.outcome === "ok");
-  const unreadable = { kind: "file-unreadable", file: file.value, detail: "EACCES" } as const;
+  const unreadable = {
+    kind: "file-unreadable",
+    file: file.value,
+    detail: { kind: "parser-text", parser: "node", text: "EACCES" },
+  } as const;
 
   const failure = mapPieceFailureToRunnerFailure(unreadable);
 

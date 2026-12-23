@@ -419,7 +419,13 @@ describe("shownFailureOf", () => {
     const failure = {
       kind: "runner-failed",
       mechanism: "walker",
-      failures: [{ kind: "file-unreadable", file: unreadable.value, detail: "EACCES" }],
+      failures: [
+        {
+          kind: "file-unreadable",
+          file: unreadable.value,
+          detail: { kind: "parser-text", parser: "node", text: "EACCES" },
+        },
+      ],
     } as const;
 
     const shownFailure = shownFailureOf({

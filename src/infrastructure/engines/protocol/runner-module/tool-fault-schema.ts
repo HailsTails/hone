@@ -7,6 +7,7 @@ import { installRootCauseSchema } from "../child-measurement/install-root-cause-
 import {
   jsonTextSchema,
   linterTextSchema,
+  nodeTextSchema,
   unconvertedTextSchema,
 } from "../child-measurement/passed-on-text-schema.ts";
 import { oxlintFaultSchema } from "./oxlint-fault-schema.ts";
@@ -26,7 +27,7 @@ export const toolFaultSchema = z.discriminatedUnion("kind", [
   z.strictObject({
     kind: z.literal("piece-unreadable"),
     pieceFile: z.string(),
-    detail: z.string(),
+    detail: nodeTextSchema,
   }),
   z.strictObject({
     kind: z.literal("piece-unbuilt"),
@@ -59,7 +60,7 @@ export const toolFaultSchema = z.discriminatedUnion("kind", [
   z.strictObject({
     kind: z.literal("install-manifest-unreadable"),
     manifest: z.string(),
-    detail: z.string(),
+    detail: nodeTextSchema,
   }),
   z.strictObject({
     kind: z.literal("install-manifest-unparseable"),
@@ -102,12 +103,12 @@ export const toolFaultSchema = z.discriminatedUnion("kind", [
   z.strictObject({
     kind: z.literal("projection-unwritten"),
     file: repoPathSchema,
-    detail: z.string(),
+    detail: nodeTextSchema,
   }),
   z.strictObject({
     kind: z.literal("projection-unremoved"),
     file: repoPathSchema,
-    detail: z.string(),
+    detail: nodeTextSchema,
   }),
   z.strictObject({ kind: z.literal("version-one-plugin-missing"), namespace: z.string() }),
   z.strictObject({

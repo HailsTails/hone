@@ -14,7 +14,10 @@ const PARSER_UNLOADABLE: UnavailablePeer = {
   packageName: "@typescript-eslint/parser",
   peer: "optional",
   supported: "^8.58.0",
-  found: { state: "unloadable", detail: "Unexpected token" },
+  found: {
+    state: "unloadable",
+    cause: { kind: "parser-text", parser: "node", text: "Unexpected token" },
+  },
 };
 
 const TYPESCRIPT_7: UnavailablePeer = {
@@ -66,7 +69,13 @@ describe("mapPeersToRepairs", () => {
     {
       name: "one reinstall when several installed peers can't be loaded",
       peers: [
-        { ...ESLINT_MISSING, found: { state: "unloadable", detail: "not a file: URL" } },
+        {
+          ...ESLINT_MISSING,
+          found: {
+            state: "unloadable",
+            cause: { kind: "parser-text", parser: "node", text: "not a file: URL" },
+          },
+        },
         PARSER_UNLOADABLE,
       ],
       expected: [{ repair: "reinstall-the-dependencies" }],

@@ -3,6 +3,7 @@ import { z } from "zod";
 import type { OxlintFault } from "../../../../domain/runner/oxlint-fault.ts";
 import { executionFailureSchema } from "../child-measurement/execution-failure-schema.ts";
 import { fieldRefusedSchema } from "../child-measurement/field-refused-schema.ts";
+import { nodeTextSchema } from "../child-measurement/passed-on-text-schema.ts";
 import { temporaryDirectoryFailureSchema } from "../child-measurement/temporary-directory-failure-schema.ts";
 import type { DeepReadonlyKeepingTuples, Equal } from "./type-equality.ts";
 
@@ -40,12 +41,12 @@ export const oxlintFaultSchema = z.discriminatedUnion("kind", [
   z.strictObject({
     kind: z.literal("oxlint-workspace-file-unwritten"),
     path: z.string(),
-    detail: z.string(),
+    detail: nodeTextSchema,
   }),
   z.strictObject({
     kind: z.literal("oxlint-workspace-folder-uncreated"),
     path: z.string(),
-    detail: z.string(),
+    detail: nodeTextSchema,
   }),
   z.strictObject({
     kind: z.literal("temporary-directory-failed"),

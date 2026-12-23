@@ -712,7 +712,11 @@ describe("createWalkerRunner run", () => {
     });
     const read = vi.fn<FileTextPort["read"]>().mockReturnValue({
       outcome: "failed",
-      error: { kind: "unreadable", path: "/repo/src/alpha.ts", detail: "denied" },
+      error: {
+        kind: "unreadable",
+        path: "/repo/src/alpha.ts",
+        detail: { kind: "parser-text", parser: "node", text: "denied" },
+      },
     });
 
     const runOutcome = await runnerWith({
@@ -730,7 +734,13 @@ describe("createWalkerRunner run", () => {
 
     expect(runOutcome).toEqual({
       outcome: "failed",
-      error: [{ kind: "file-unreadable", file: ALPHA, detail: "denied" }],
+      error: [
+        {
+          kind: "file-unreadable",
+          file: ALPHA,
+          detail: { kind: "parser-text", parser: "node", text: "denied" },
+        },
+      ],
     });
   });
 

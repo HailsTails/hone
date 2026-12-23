@@ -3,11 +3,6 @@
   "records": [
     {
       "answers": "wide-input#unread-parameter",
-      "file": "src/infrastructure/node/file-system/file-system-port.ts",
-      "findings": 4
-    },
-    {
-      "answers": "wide-input#unread-parameter",
       "file": "src/infrastructure/node/modules/module-loader-port.ts",
       "findings": 1
     },

@@ -5,6 +5,7 @@ import {
   mapFailureToFields,
 } from "../../src/infrastructure/printed-report/load-failures/failure-fields-table.ts";
 import { mapPackageCommandFailureToText } from "../packaging/packaging-failure-text.ts";
+import { mapEffectFailureToText } from "./effect-failure-text.ts";
 import type { ProofFailure, ProofFault, ProofPass, ProofStep } from "./install-proof-failure.ts";
 import {
   type ManifestFault,
@@ -104,6 +105,8 @@ const mapRunToText = (request: { readonly run: StepRun }): string =>
 
 const FAULT_FIELDS: FailureFieldsTable<ProofFault, unknown> = {
   unconverted: ({ failure }) => [failure.text],
+  "parser-text": ({ failure }) => [mapEffectFailureToText({ failure })],
+  "path-not-absolute": ({ failure }) => [mapEffectFailureToText({ failure })],
   "not-as-expected": ({ failure }) => [
     `expected exit ${failure.expectation.exitCode} and output`,
     `${mapExpectationToText(failure)},`,

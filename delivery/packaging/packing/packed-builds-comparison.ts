@@ -91,7 +91,7 @@ const readTarballDigest = (request: {
         error: {
           kind: "tarball-digest-unread",
           path: request.tarball,
-          detail: digest.error.detail,
+          detail: digest.error,
         },
       };
 };

@@ -39,7 +39,11 @@ const FOUND_TREE_UNREADABLE: RecordsBaseAvailability = {
   state: "found-tree-unreadable",
   failure: {
     kind: "found-tree-records-unreadable",
-    failure: { kind: "file-unreadable", path: "discipline-exceptions.json", detail: "EACCES" },
+    failure: {
+      kind: "file-unreadable",
+      path: "discipline-exceptions.json",
+      detail: { kind: "parser-text", parser: "node", text: "EACCES" },
+    },
   },
 };
 

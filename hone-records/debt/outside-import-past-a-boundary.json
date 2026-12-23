@@ -3,11 +3,6 @@
   "records": [
     {
       "answers": "outside-import-past-a-boundary#import-or-require",
-      "file": "src/infrastructure/node/file-system/file-system-port.ts",
-      "findings": 1
-    },
-    {
-      "answers": "outside-import-past-a-boundary#import-or-require",
       "file": "src/infrastructure/node/modules/module-loader-port.ts",
       "findings": 1
     },

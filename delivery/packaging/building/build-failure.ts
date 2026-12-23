@@ -1,4 +1,5 @@
 import type { ParserText } from "../../../src/domain/report/parser-text.ts";
+import type { EffectFailure } from "../../install-proof/install-proof-ports.ts";
 import type { CataloguePageFailure } from "../catalogue-pages/catalogue-page-failure.ts";
 import type { LockFault } from "../published-manifest/pnpm-lock.ts";
 import type { ManifestFailure } from "../published-manifest/published-manifest.ts";
@@ -35,9 +36,9 @@ export type BuildFailure =
       readonly kind: "file-step-failed";
       readonly step: BuildFileStep;
       readonly path: string;
-      readonly detail: string;
+      readonly detail: EffectFailure;
     }
-  | { readonly kind: "stage-uncreatable"; readonly detail: string }
+  | { readonly kind: "stage-uncreatable"; readonly detail: EffectFailure }
   | { readonly kind: "bundle-failed"; readonly detail: string }
   | { readonly kind: "package-root-unresolved"; readonly path: string }
   | { readonly kind: "lock-unreadable"; readonly path: string; readonly fault: LockFault }

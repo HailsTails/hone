@@ -1,5 +1,5 @@
 import type { FileCreationPort } from "../../../application/ports/file-system/file-creation-port.ts";
-import { failureDetailOf } from "../../../domain/failure-detail.ts";
+import { createNodeText } from "../../../domain/process/node-text.ts";
 import type { AbsolutePath } from "../../../domain/repository/absolute-path-types.ts";
 import { createFileExclusively } from "./file-system-port.ts";
 
@@ -34,7 +34,7 @@ export const createFileCreationPort = (options: {
         error:
           refusalOf({ thrown }) === "name-taken"
             ? { kind: "already-exists", path: request.path }
-            : { kind: "uncreatable", path: request.path, detail: failureDetailOf({ thrown }) },
+            : { kind: "uncreatable", path: request.path, detail: createNodeText({ thrown }) },
       };
     }
   },

@@ -199,13 +199,17 @@ const LEGACY_CHAIN_ENTRY: StructuralExceptionEntry = {
 
 const ENTRIES_FAILURE: FoundTreeFailure = {
   kind: "found-tree-records-unreadable",
-  failure: { kind: "file-unreadable", path: "discipline-exceptions.json", detail: "EACCES" },
+  failure: {
+    kind: "file-unreadable",
+    path: "discipline-exceptions.json",
+    detail: { kind: "parser-text", parser: "node", text: "EACCES" },
+  },
 };
 
 const createSourceFailure = (file: RepoPath): FoundTreeFailure => ({
   kind: "found-tree-file-unreadable",
   file,
-  detail: "EISDIR",
+  detail: { kind: "parser-text", parser: "node", text: "EISDIR" },
 });
 
 const UNMEASURED_NOT_GIVEN = { measured: "no", base: { state: "not-given" } } as const;

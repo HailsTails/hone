@@ -4,12 +4,16 @@ import { tmpdir } from "node:os";
 import { basename, join } from "node:path";
 
 import type { DirectoryTreePort } from "../../src/application/ports/file-system/directory-tree-port.ts";
+import { createNodeText } from "../../src/domain/process/node-text.ts";
+import type { ParserText } from "../../src/domain/report/parser-text.ts";
 import type { Result } from "../../src/domain/result.ts";
 import { absolutePathSchema } from "../../src/infrastructure/content-files/absolute-path.ts";
 import { createDefaultDirectoryTreePort } from "../../src/infrastructure/node/file-system/directory-tree-port.ts";
 import type { EntryDisposition, EntryKind } from "./install-proof-plan.ts";
 
-export type EffectFailure = { readonly kind: "effect-failed"; readonly detail: string };
+export type EffectFailure =
+  | ParserText<"node">
+  | { readonly kind: "path-not-absolute"; readonly path: string };
 
 export type CopiedEntry = { readonly name: string; readonly entryKind: EntryKind };
 
@@ -49,16 +53,13 @@ export type ScratchFilesSurface = {
   readonly realPathOf: (request: { readonly path: string }) => string;
 };
 
-const failureDetail = (request: { readonly thrown: unknown }): string =>
-  request.thrown instanceof Error ? request.thrown.message : String(request.thrown);
-
 const attempted = <T>(request: { readonly action: () => T }): Result<T, EffectFailure> => {
   try {
     return { outcome: "ok", value: request.action() };
   } catch (thrown) {
     return {
       outcome: "failed",
-      error: { kind: "effect-failed", detail: failureDetail({ thrown }) },
+      error: createNodeText({ thrown }),
     };
   }
 };
@@ -71,11 +72,11 @@ const completed = (request: { readonly action: () => void }): Result<null, Effec
     },
   });
 
-const treeFailureOf = (request: {
-  readonly detail: string;
+const createTreeFailure = (request: {
+  readonly error: EffectFailure;
 }): { readonly outcome: "failed"; readonly error: EffectFailure } => ({
   outcome: "failed",
-  error: { kind: "effect-failed", detail: request.detail },
+  error: request.error,
 });
 
 export const createScratchFilesPort = (options: {
@@ -87,12 +88,12 @@ export const createScratchFilesPort = (options: {
   removeTree: (request) => {
     const path = absolutePathSchema.safeParse(request.path);
     if (!path.success) {
-      return treeFailureOf({ detail: `${request.path} is not an absolute path` });
+      return createTreeFailure({ error: { kind: "path-not-absolute", path: request.path } });
     }
     const removed = options.tree.remove({ path: path.data });
     return removed.outcome === "ok"
       ? { outcome: "ok", value: null }
-      : treeFailureOf({ detail: removed.error.detail });
+      : createTreeFailure({ error: removed.error.detail });
   },
   makeDirectory: (request) =>
     completed({ action: () => options.surface.makeDirectory({ path: request.path }) }),
@@ -108,7 +109,7 @@ export const createScratchFilesPort = (options: {
   listTree: (request) => {
     const path = absolutePathSchema.safeParse(request.path);
     if (!path.success) {
-      return treeFailureOf({ detail: `${request.path} is not an absolute path` });
+      return createTreeFailure({ error: { kind: "path-not-absolute", path: request.path } });
     }
     const listed = options.tree.list({ path: path.data });
     return listed.outcome === "ok"
@@ -120,7 +121,7 @@ export const createScratchFilesPort = (options: {
             entryKind: kind === "directory" ? "folder" : "file",
           })),
         }
-      : treeFailureOf({ detail: listed.error.detail });
+      : createTreeFailure({ error: listed.error.detail });
   },
   digestOf: (request) =>
     attempted({ action: () => options.surface.digestOf({ path: request.path }) }),

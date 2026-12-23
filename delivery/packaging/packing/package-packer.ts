@@ -27,7 +27,7 @@ const packOutput = (request: PackerPorts & PackRoots): Result<string, PackFailur
       error: {
         kind: "pack-destination-uncreatable",
         path: request.packDestination,
-        detail: destination.error.detail,
+        detail: destination.error,
       },
     };
   }

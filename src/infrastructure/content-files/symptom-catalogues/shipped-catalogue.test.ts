@@ -108,7 +108,7 @@ describe("readShippedCatalogue", () => {
         error: {
           kind: "unreadable",
           path: "/install/src/infrastructure/disciplines-file/version-one-names.json",
-          detail: "EIO",
+          detail: { kind: "parser-text", parser: "node", text: "EIO" },
         },
       },
     });
@@ -125,7 +125,7 @@ describe("readShippedCatalogue", () => {
       error: {
         kind: "file-unreadable",
         path: "/install/src/infrastructure/disciplines-file/version-one-names.json",
-        detail: "EIO",
+        detail: { kind: "parser-text", parser: "node", text: "EIO" },
       },
     });
   });
@@ -154,7 +154,7 @@ describe("readShippedCatalogue", () => {
       error: {
         kind: "file-unreadable",
         path: "/install/rules",
-        detail: "the install holds no symptom catalogue",
+        detail: { kind: "symptom-catalogue-missing" },
       },
     });
   });
@@ -180,7 +180,7 @@ describe("readShippedCatalogue", () => {
         error: {
           kind: "directory-unreadable",
           path: rules,
-          detail: "EACCES",
+          detail: { kind: "parser-text", parser: "node", text: "EACCES" },
         },
       }),
       create: vi.fn<DirectoryPort["create"]>(),
@@ -195,7 +195,11 @@ describe("readShippedCatalogue", () => {
 
     expect(shippedCatalogue).toEqual({
       outcome: "failed",
-      error: { kind: "file-unreadable", path: "/install/rules", detail: "EACCES" },
+      error: {
+        kind: "file-unreadable",
+        path: "/install/rules",
+        detail: { kind: "parser-text", parser: "node", text: "EACCES" },
+      },
     });
   });
 
@@ -208,7 +212,7 @@ describe("readShippedCatalogue", () => {
         error: {
           kind: "unreadable",
           path: "/install/src/infrastructure/disciplines-file/version-one-names.json",
-          detail: "EACCES",
+          detail: { kind: "parser-text", parser: "node", text: "EACCES" },
         },
       }),
       exists: vi.fn<FileTextPort["exists"]>().mockReturnValue("present"),
@@ -227,7 +231,7 @@ describe("readShippedCatalogue", () => {
       error: {
         kind: "file-unreadable",
         path: "/install/src/infrastructure/disciplines-file/version-one-names.json",
-        detail: "EACCES",
+        detail: { kind: "parser-text", parser: "node", text: "EACCES" },
       },
     });
   });

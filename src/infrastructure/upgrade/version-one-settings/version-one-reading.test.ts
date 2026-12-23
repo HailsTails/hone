@@ -314,7 +314,11 @@ describe("readVersionOne", () => {
       .mockReset()
       .mockReturnValue({
         outcome: "failed",
-        error: { kind: "unreadable", path: "/repo/disciplines.json", detail: "ENOENT" },
+        error: {
+          kind: "unreadable",
+          path: "/repo/disciplines.json",
+          detail: { kind: "parser-text", parser: "node", text: "ENOENT" },
+        },
       });
 
     const read = readVersionOne(request);
@@ -323,7 +327,11 @@ describe("readVersionOne", () => {
       outcome: "failed",
       error: {
         kind: "version-one-unreadable",
-        failure: { kind: "file-unreadable", path: "/repo/disciplines.json", detail: "ENOENT" },
+        failure: {
+          kind: "file-unreadable",
+          path: "/repo/disciplines.json",
+          detail: { kind: "parser-text", parser: "node", text: "ENOENT" },
+        },
       },
     });
   });

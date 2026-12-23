@@ -152,7 +152,7 @@ describe("mapCarriedToUpgradeOutcome", () => {
     });
   });
 
-  it("lists each mention of a version 1 file, then each file it could not read for mentions, after the record lines", () => {
+  it("lists each mention of a version 1 file after the record lines", () => {
     const loops = createClauseAddress("CD-15#loops");
     assert(loops.outcome === "ok");
     const repo = createAbsoluteRoot(REPO);
@@ -163,12 +163,11 @@ describe("mapCarriedToUpgradeOutcome", () => {
         "src/a.ts",
         ".github/workflows/ci.yml",
         "package.json",
-        "vendor/lib",
       ] as const,
       resolve: createRepoPath,
     });
     assert(paths.outcome === "ok");
-    const [honeConfig, srcA, ciWorkflow, packageJson, vendorLib] = paths.value;
+    const [honeConfig, srcA, ciWorkflow, packageJson] = paths.value;
 
     const outcome = mapCarriedToUpgradeOutcome({
       repoRoot: repo.value,
@@ -187,26 +186,60 @@ describe("mapCarriedToUpgradeOutcome", () => {
             holding: "stated",
           },
         ],
-        commandsDone: {
-          removedCarried: [],
-          recordedDebt: [],
-          prunedDebt: [],
-          prunedRecords: [],
-          recountedDebt: [],
-          projected: [],
-        },
+        commandsDone: NO_COMMANDS_DONE,
         mentions: [
           { file: ciWorkflow, line: 12 },
           { file: packageJson, line: 4 },
         ],
-        unread: [{ file: vendorLib, detail: "EISDIR: illegal operation on a directory" }],
+        unread: [],
       },
     });
 
     expect(outcome).toEqual({
       code: 0,
       text: expect.stringMatching(
-        /^[^\n]+\nwrote hone\.config\.json\nfile-carve-out CD-15#loops src\/a\.ts -> debt loop-keyword#loops\nmention \.github\/workflows\/ci\.yml:12\nmention package\.json:4\nmention-unread vendor\/lib EISDIR: illegal operation on a directory\nupgrade: [^\d\n]*\b1\b[^\d\n]*\b0\b[^\d\n]*\b0\b[^\d\n]*\b0\b[^\d\n]*\b0\b[^\n]*\n$/u,
+        /^[^\n]+\nwrote hone\.config\.json\nfile-carve-out CD-15#loops src\/a\.ts -> debt loop-keyword#loops\nmention \.github\/workflows\/ci\.yml:12\nmention package\.json:4\nupgrade: [^\d\n]*\b1\b[^\d\n]*\b0\b[^\d\n]*\b0\b[^\d\n]*\b0\b[^\d\n]*\b0\b[^\n]*\n$/u,
+      ),
+    });
+  });
+
+  it("lists each file it could not read for mentions after the mentions", () => {
+    const repo = createAbsoluteRoot(REPO);
+    assert(repo.outcome === "ok");
+    const paths = everyOk({
+      entries: ["package.json", "vendor/lib"] as const,
+      resolve: createRepoPath,
+    });
+    assert(paths.outcome === "ok");
+    const [packageJson, vendorLib] = paths.value;
+
+    const outcome = mapCarriedToUpgradeOutcome({
+      repoRoot: repo.value,
+      path: PATH,
+      carried: {
+        written: [],
+        replaced: [],
+        removed: { files: [], folders: [] },
+        records: [],
+        commandsDone: NO_COMMANDS_DONE,
+        mentions: [{ file: packageJson, line: 4 }],
+        unread: [
+          {
+            file: vendorLib,
+            detail: {
+              kind: "parser-text",
+              parser: "node",
+              text: "EISDIR: illegal operation on a directory",
+            },
+          },
+        ],
+      },
+    });
+
+    expect(outcome).toEqual({
+      code: 0,
+      text: expect.stringMatching(
+        /^[^\n]+\nmention package\.json:4\nmention-unread vendor\/lib EISDIR: illegal operation on a directory\nupgrade: [^\d\n]*\b0\b[^\d\n]*\b0\b[^\d\n]*\b0\b[^\d\n]*\b0\b[^\d\n]*\b0\b[^\n]*\n$/u,
       ),
     });
   });

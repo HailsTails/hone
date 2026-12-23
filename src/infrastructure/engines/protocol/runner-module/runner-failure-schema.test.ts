@@ -11,7 +11,11 @@ describe("runnerFailureSchema", () => {
       detail: { kind: "unconverted", text: "no check export" },
     },
     { kind: "tool-failed", detail: { kind: "unconverted", text: "eslint exited 2" } },
-    { kind: "file-unreadable", file: "src/a.ts", detail: "EACCES" },
+    {
+      kind: "file-unreadable",
+      file: "src/a.ts",
+      detail: { kind: "parser-text", parser: "node", text: "EACCES" },
+    },
     {
       kind: "plugin-conflict",
       detail: { kind: "parser-text", parser: "eslint", text: "two plugins named team" },
@@ -71,7 +75,18 @@ describe("runnerFailureSchema", () => {
   it.each([
     { found: { state: "not-installed" } },
     { found: { state: "installed", version: "8.57.1" } },
-    { found: { state: "unloadable", detail: "Unexpected end of JSON input" } },
+    {
+      found: {
+        state: "unloadable",
+        cause: { kind: "parser-text", parser: "node", text: "Unexpected end of JSON input" },
+      },
+    },
+    {
+      found: {
+        state: "unloadable",
+        cause: { kind: "unconverted", text: "eslint could not be loaded: gone" },
+      },
+    },
   ])("accepts a toolchain-unavailable failure whose peer is $found.state", ({ found }) => {
     const failure = {
       kind: "toolchain-unavailable",
@@ -119,7 +134,7 @@ describe("runnerFailureSchema", () => {
     const parsed = runnerFailureSchema.safeParse({
       kind: "file-unreadable",
       file: "/etc/passwd",
-      detail: "EACCES",
+      detail: { kind: "parser-text", parser: "node", text: "EACCES" },
     });
 
     expect(parsed.success).toBe(false);

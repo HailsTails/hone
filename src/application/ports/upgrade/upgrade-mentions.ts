@@ -1,3 +1,4 @@
+import type { ParserText } from "../../../domain/report/parser-text.ts";
 import type { RepoPath } from "../../../domain/repository/repo-path-types.ts";
 
 export type FileMention = {
@@ -7,7 +8,7 @@ export type FileMention = {
 
 export type UnreadFile = {
   readonly file: RepoPath;
-  readonly detail: string;
+  readonly detail: ParserText<"node">;
 };
 
 export type VersionOneMentions = {

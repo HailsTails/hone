@@ -90,7 +90,13 @@ describe("mapSpeedBaselineOutcomeToReport", () => {
       },
       setUp: { medianMilliseconds: 20_000, sampleCount: 1 },
       launches: { baseline: 23, head: 21 },
-      leftovers: [{ kind: "directory-unremoved", directory: sampleCopy, detail: "EBUSY" }],
+      leftovers: [
+        {
+          kind: "directory-unremoved",
+          directory: sampleCopy,
+          detail: { kind: "parser-text", parser: "node", text: "EBUSY" },
+        },
+      ],
     };
 
     const report = mapSpeedBaselineOutcomeToReport({ outcome });
@@ -113,7 +119,7 @@ describe("mapSpeedBaselineOutcomeToReport", () => {
         side: "target",
         failure: {
           kind: "target-index-directory-uncreatable",
-          detail: "temporary root unavailable",
+          failure: { kind: "parser-text", parser: "node", text: "temporary root unavailable" },
         },
       },
       leftovers: [],
@@ -239,6 +245,50 @@ describe("mapSpeedBaselineOutcomeToReport", () => {
     });
   });
 
+  it.each([
+    {
+      failure: {
+        kind: "lockfiles-unread",
+        detail: { kind: "parser-text", parser: "node", text: "EACCES" },
+      },
+      error:
+        "speed-baseline: the head was not set up: the target copy's files could not be listed: EACCES\n",
+    },
+    {
+      failure: {
+        kind: "installed-manifest-unread",
+        detail: { kind: "parser-text", parser: "node", text: "ENOENT" },
+      },
+      error:
+        "speed-baseline: the head was not set up: the installed Hone's manifest could not be read: ENOENT\n",
+    },
+    {
+      failure: {
+        kind: "temporary-folder-unwritten",
+        detail: { kind: "parser-text", parser: "node", text: "ENOSPC" },
+      },
+      error:
+        "speed-baseline: the head was not set up: the sample's temporary folder could not be made: ENOSPC\n",
+    },
+  ] as const)(
+    "prints Node's words when $failure.kind stops the set-up, and exits 3",
+    ({ failure, error }) => {
+      const outcome: SpeedBaselineOutcome = {
+        kind: "unprepared",
+        refusal: { side: "head", failure },
+        leftovers: [],
+      };
+
+      const report = mapSpeedBaselineOutcomeToReport({ outcome });
+
+      expect(report).toEqual({
+        out: "",
+        error,
+        exitCode: 3,
+      });
+    },
+  );
+
   it("names the lockfile it refuses and each one it supports, and exits 3", () => {
     const outcome: SpeedBaselineOutcome = {
       kind: "unprepared",
@@ -346,7 +396,7 @@ describe("mapSpeedBaselineOutcomeToReport", () => {
         failure: {
           kind: "sample-settings-unread",
           path: "/work/baseline/delivery/speed-baseline/sample-settings.json",
-          detail: "ENOENT",
+          detail: { kind: "parser-text", parser: "node", text: "ENOENT" },
         },
       },
       leftovers: [],
@@ -370,7 +420,7 @@ describe("mapSpeedBaselineOutcomeToReport", () => {
         failure: {
           kind: "sample-settings-unwritten",
           path: "/work/install/hone.config.json",
-          detail: "EACCES",
+          detail: { kind: "parser-text", parser: "node", text: "EACCES" },
         },
       },
       leftovers: [],
@@ -513,8 +563,18 @@ describe("mapSpeedBaselineOutcomeToReport", () => {
     const outcome: SpeedBaselineOutcome = {
       kind: "uncounted",
       side: "head",
-      failure: { kind: "oxlint-launches-unread", path: "/t/oxlint-launches", detail: "ENOENT" },
-      leftovers: [{ kind: "directory-unremoved", directory: countSample, detail: "EBUSY" }],
+      failure: {
+        kind: "oxlint-launches-unread",
+        path: "/t/oxlint-launches",
+        detail: { kind: "parser-text", parser: "node", text: "ENOENT" },
+      },
+      leftovers: [
+        {
+          kind: "directory-unremoved",
+          directory: countSample,
+          detail: { kind: "parser-text", parser: "node", text: "EBUSY" },
+        },
+      ],
     };
 
     const report = mapSpeedBaselineOutcomeToReport({ outcome });

@@ -62,7 +62,11 @@ const EMPTY_REPOSITORY_COMMAND: VersionOneCommandRequest = {
     exists: () => "absent",
     read: ({ path }) => ({
       outcome: "failed",
-      error: { kind: "unreadable", path, detail: "absent" },
+      error: {
+        kind: "unreadable",
+        path,
+        detail: { kind: "parser-text", parser: "node", text: "absent" },
+      },
     }),
     write: () => ({ outcome: "ok", value: undefined }),
   },

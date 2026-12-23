@@ -2,6 +2,7 @@ import { z } from "zod";
 
 import type { PieceFailure } from "../../../../domain/runner/piece-failure-types.ts";
 import { repoPathSchema } from "../../../hone-records-folder/repo-path.ts";
+import { diskTextFaultSchema } from "../../protocol/runner-module/runner-failure-schema.ts";
 import {
   settingKindUndeclaredSchema,
   settingKindUnknownSchema,
@@ -18,7 +19,11 @@ const pieceFailureSchema = z.discriminatedUnion("kind", [
   settingKindUndeclaredSchema,
   settingKindUnknownSchema,
   z
-    .object({ kind: z.literal("file-unreadable"), file: repoPathSchema, detail: z.string() })
+    .object({
+      kind: z.literal("file-unreadable"),
+      file: repoPathSchema,
+      detail: diskTextFaultSchema,
+    })
     .readonly(),
   z
     .object({ kind: z.literal("file-unparseable"), file: repoPathSchema, detail: z.string() })

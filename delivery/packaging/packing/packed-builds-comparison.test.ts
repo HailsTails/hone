@@ -98,19 +98,35 @@ describe("createPackedBuildsComparison", () => {
       side: "first",
       first: {
         outcome: "failed",
-        error: { kind: "unreadable", path: "/first/src/hone.js", detail: "EACCES" },
+        error: {
+          kind: "unreadable",
+          path: "/first/src/hone.js",
+          detail: { kind: "parser-text", parser: "node", text: "EACCES" },
+        },
       },
       second: { outcome: "ok", value: "export {};\n" },
-      unread: { kind: "unreadable", path: "/first/src/hone.js", detail: "EACCES" },
+      unread: {
+        kind: "unreadable",
+        path: "/first/src/hone.js",
+        detail: { kind: "parser-text", parser: "node", text: "EACCES" },
+      },
     },
     {
       side: "second",
       first: { outcome: "ok", value: "export {};\n" },
       second: {
         outcome: "failed",
-        error: { kind: "unreadable", path: "/second/src/hone.js", detail: "EACCES" },
+        error: {
+          kind: "unreadable",
+          path: "/second/src/hone.js",
+          detail: { kind: "parser-text", parser: "node", text: "EACCES" },
+        },
       },
-      unread: { kind: "unreadable", path: "/second/src/hone.js", detail: "EACCES" },
+      unread: {
+        kind: "unreadable",
+        path: "/second/src/hone.js",
+        detail: { kind: "parser-text", parser: "node", text: "EACCES" },
+      },
     },
   ] as const)(
     "fails naming a built file the $side build's read cannot read, with the read's detail",
@@ -171,15 +187,23 @@ describe("createPackedBuildsComparison", () => {
   it.each([
     {
       side: "first",
-      first: { outcome: "failed", error: { kind: "effect-failed", detail: "ENOENT" } },
+      first: { outcome: "failed", error: { kind: "parser-text", parser: "node", text: "ENOENT" } },
       second: { outcome: "ok", value: "digest" },
-      error: { kind: "tarball-digest-unread", path: "/first.tgz", detail: "ENOENT" },
+      error: {
+        kind: "tarball-digest-unread",
+        path: "/first.tgz",
+        detail: { kind: "parser-text", parser: "node", text: "ENOENT" },
+      },
     },
     {
       side: "second",
       first: { outcome: "ok", value: "digest" },
-      second: { outcome: "failed", error: { kind: "effect-failed", detail: "EACCES" } },
-      error: { kind: "tarball-digest-unread", path: "/second.tgz", detail: "EACCES" },
+      second: { outcome: "failed", error: { kind: "parser-text", parser: "node", text: "EACCES" } },
+      error: {
+        kind: "tarball-digest-unread",
+        path: "/second.tgz",
+        detail: { kind: "parser-text", parser: "node", text: "EACCES" },
+      },
     },
   ] as const)(
     "fails naming the $side tarball when its digest cannot be read, with the digest's detail",

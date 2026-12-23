@@ -81,7 +81,11 @@ describe("writeOxlintLaunch", () => {
       fileText: {
         write: vi.fn<FileTextPort["write"]>().mockReturnValue({
           outcome: "failed",
-          error: { kind: "unwritable", path: "/t/oxlint-launches/4242", detail: "ENOSPC" },
+          error: {
+            kind: "unwritable",
+            path: "/t/oxlint-launches/4242",
+            detail: { kind: "parser-text", parser: "node", text: "ENOSPC" },
+          },
         }),
       },
       path: { join: vi.fn<PathPort["join"]>().mockReturnValue("/t/oxlint-launches/4242") },

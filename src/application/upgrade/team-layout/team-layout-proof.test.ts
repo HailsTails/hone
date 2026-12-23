@@ -173,7 +173,10 @@ describe("provenWithTeamLayout", () => {
       {
         written: "file-created",
         path: written,
-        detail: { kind: "undo-failed", detail: "EBUSY" },
+        detail: {
+          kind: "undo-failed",
+          detail: { kind: "parser-text", parser: "node", text: "EBUSY" },
+        },
       },
     ]);
     const proofOf = vi.fn<TeamLayoutProofRequest["proofOf"]>();
@@ -202,7 +205,10 @@ describe("provenWithTeamLayout", () => {
             {
               written: "file-created",
               path: written,
-              detail: { kind: "undo-failed", detail: "EBUSY" },
+              detail: {
+                kind: "undo-failed",
+                detail: { kind: "parser-text", parser: "node", text: "EBUSY" },
+              },
             },
           ],
           removedByVersionOne: [],

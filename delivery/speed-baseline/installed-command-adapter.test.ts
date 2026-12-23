@@ -49,7 +49,11 @@ describe("createInstalledCommandPort read", () => {
   it("carries the read failure when the manifest cannot be read", () => {
     const read = vi.fn<FileTextPort["read"]>().mockReturnValue({
       outcome: "failed",
-      error: { kind: "unreadable", path: "/work/head/hone/package.json", detail: "ENOENT" },
+      error: {
+        kind: "unreadable",
+        path: "/work/head/hone/package.json",
+        detail: { kind: "parser-text", parser: "node", text: "ENOENT" },
+      },
     });
     const installedCommands = createInstalledCommandPort({
       path: createPathPort({ flavour: "posix", workingDirectory: () => "/work" }),
@@ -60,7 +64,10 @@ describe("createInstalledCommandPort read", () => {
 
     expect(command).toEqual({
       outcome: "failed",
-      error: { kind: "installed-manifest-unread", detail: "ENOENT" },
+      error: {
+        kind: "installed-manifest-unread",
+        detail: { kind: "parser-text", parser: "node", text: "ENOENT" },
+      },
     });
   });
 });

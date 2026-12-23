@@ -183,7 +183,11 @@ describe("createCachedRuleSetFiles", () => {
       .mockReturnValueOnce({ outcome: "ok", value: [] })
       .mockReturnValueOnce({
         outcome: "failed",
-        error: { kind: "file-unreadable", path: "/install/names.json", detail: "EACCES" },
+        error: {
+          kind: "file-unreadable",
+          path: "/install/names.json",
+          detail: { kind: "parser-text", parser: "node", text: "EACCES" },
+        },
       });
     const files = createCachedRuleSetFiles({
       ruleSetFiles: { discipline: vi.fn(), piece: vi.fn(), checks, runner: vi.fn() },
@@ -203,7 +207,11 @@ describe("createCachedRuleSetFiles", () => {
       { outcome: "ok", value: [] },
       {
         outcome: "failed",
-        error: { kind: "file-unreadable", path: "/install/names.json", detail: "EACCES" },
+        error: {
+          kind: "file-unreadable",
+          path: "/install/names.json",
+          detail: { kind: "parser-text", parser: "node", text: "EACCES" },
+        },
       },
     ]);
   });

@@ -408,11 +408,19 @@ describe("CD3 existing explicit compiler overrides", () => {
     assert(firstEdition.outcome === "ok");
     const failure = {
       outcome: "failed",
-      error: { kind: "file-unreadable", file: filePath.value, detail: "fixture read refused" },
+      error: {
+        kind: "file-unreadable",
+        file: filePath.value,
+        detail: { kind: "parser-text", parser: "node", text: "fixture read refused" },
+      },
     };
     const readText = vi.fn<WalkerFile["readText"]>().mockReturnValue({
       outcome: "failed",
-      error: { kind: "file-unreadable", file: filePath.value, detail: "fixture read refused" },
+      error: {
+        kind: "file-unreadable",
+        file: filePath.value,
+        detail: { kind: "parser-text", parser: "node", text: "fixture read refused" },
+      },
     });
     const parse = vi.fn<JsoncParsePort<unknown>["parse"]>();
     assert(loadedParsePort.outcome === "ok");

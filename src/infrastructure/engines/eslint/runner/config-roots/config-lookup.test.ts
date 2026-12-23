@@ -30,7 +30,11 @@ const ESLINT_10 = { outcome: "ok", value: '{ "version": "10.11.0" }' } satisfies
 
 const UNREAD = {
   outcome: "failed",
-  error: { kind: "unreadable", path: "/repo", detail: "absent" },
+  error: {
+    kind: "unreadable",
+    path: "/repo",
+    detail: { kind: "parser-text", parser: "node", text: "absent" },
+  },
 } satisfies FileReadResult;
 
 const PLAIN_LINT = {

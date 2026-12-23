@@ -38,12 +38,12 @@ type OxlintWorkspaceFault =
   | {
       readonly kind: "oxlint-workspace-file-unwritten";
       readonly path: string;
-      readonly detail: string;
+      readonly detail: ParserText<"node">;
     }
   | {
       readonly kind: "oxlint-workspace-folder-uncreated";
       readonly path: string;
-      readonly detail: string;
+      readonly detail: ParserText<"node">;
     }
   | {
       readonly kind: "temporary-directory-failed";

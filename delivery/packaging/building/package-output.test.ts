@@ -54,7 +54,11 @@ describe("writePackageOutput", () => {
   it("fails naming the file it could not write", () => {
     const writeOutput = vi.fn<PackageOutputPorts["writeOutput"]>().mockReturnValue({
       outcome: "failed",
-      error: { kind: "unwritable", path: "/out/src/hone.js", detail: "ENOSPC" },
+      error: {
+        kind: "unwritable",
+        path: "/out/src/hone.js",
+        detail: { kind: "parser-text", parser: "node", text: "ENOSPC" },
+      },
     });
 
     const written = writePackageOutput({
@@ -70,8 +74,42 @@ describe("writePackageOutput", () => {
 
     expect(written).toEqual({
       outcome: "failed",
-      error: { kind: "file-step-failed", step: "write", path: "src/hone.js", detail: "ENOSPC" },
+      error: {
+        kind: "file-step-failed",
+        step: "write",
+        path: "src/hone.js",
+        detail: { kind: "parser-text", parser: "node", text: "ENOSPC" },
+      },
     });
+  });
+
+  it("fails naming the file whose folder it could not create, writing nothing", () => {
+    const writeOutput = vi.fn<PackageOutputPorts["writeOutput"]>();
+
+    const written = writePackageOutput({
+      context: {
+        path: createPathPort({ flavour: "posix", workingDirectory: () => "/" }),
+        clearOutput: () => ({ outcome: "ok", value: null }),
+        makeOutputFolder: () => ({
+          outcome: "failed",
+          error: { kind: "parser-text", parser: "node", text: "EEXIST" },
+        }),
+        writeOutput,
+        outputRoot: "/out",
+      },
+      files: [{ path: "src/hone.js", text: "run();\n" }],
+    });
+
+    expect(written).toEqual({
+      outcome: "failed",
+      error: {
+        kind: "file-step-failed",
+        step: "create-folder",
+        path: "src/hone.js",
+        detail: { kind: "parser-text", parser: "node", text: "EEXIST" },
+      },
+    });
+    expect(writeOutput).not.toHaveBeenCalled();
   });
 
   it("fails naming the output root it could not clear, writing nothing", () => {
@@ -84,7 +122,7 @@ describe("writePackageOutput", () => {
         path: createPathPort({ flavour: "posix", workingDirectory: () => "/" }),
         clearOutput: () => ({
           outcome: "failed",
-          error: { kind: "effect-failed", detail: "EBUSY" },
+          error: { kind: "parser-text", parser: "node", text: "EBUSY" },
         }),
         makeOutputFolder: () => ({ outcome: "ok", value: null }),
         writeOutput,
@@ -96,7 +134,12 @@ describe("writePackageOutput", () => {
     expect({ written, writes: writeOutput.mock.calls }).toEqual({
       written: {
         outcome: "failed",
-        error: { kind: "file-step-failed", step: "clear", path: "/out", detail: "EBUSY" },
+        error: {
+          kind: "file-step-failed",
+          step: "clear",
+          path: "/out",
+          detail: { kind: "parser-text", parser: "node", text: "EBUSY" },
+        },
       },
       writes: [],
     });

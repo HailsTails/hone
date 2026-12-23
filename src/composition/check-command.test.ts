@@ -439,7 +439,11 @@ const createCommandRequest = (request: {
     exists: vi.fn<FileTextPort["exists"]>().mockReturnValue("absent"),
     read: vi.fn<FileTextPort["read"]>().mockReturnValue({
       outcome: "failed",
-      error: { kind: "unreadable", path: "/repo/package.json", detail: "absent" },
+      error: {
+        kind: "unreadable",
+        path: "/repo/package.json",
+        detail: { kind: "parser-text", parser: "node", text: "absent" },
+      },
     }),
     write: vi.fn<FileTextPort["write"]>(),
   },
@@ -1314,7 +1318,11 @@ describe("mapCheckRunToReportRequest", () => {
           exists: () => "absent",
           read: () => ({
             outcome: "failed",
-            error: { kind: "unreadable", path: "/repo/package.json", detail: "absent" },
+            error: {
+              kind: "unreadable",
+              path: "/repo/package.json",
+              detail: { kind: "parser-text", parser: "node", text: "absent" },
+            },
           }),
           write: vi.fn<FileTextPort["write"]>(),
         },
@@ -1369,7 +1377,11 @@ describe("mapCheckRunToReportRequest", () => {
           exists: () => "absent",
           read: () => ({
             outcome: "failed",
-            error: { kind: "unreadable", path: "/repo/package.json", detail: "absent" },
+            error: {
+              kind: "unreadable",
+              path: "/repo/package.json",
+              detail: { kind: "parser-text", parser: "node", text: "absent" },
+            },
           }),
           write: vi.fn<FileTextPort["write"]>(),
         },

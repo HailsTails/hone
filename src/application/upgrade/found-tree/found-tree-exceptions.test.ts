@@ -42,7 +42,7 @@ describe("createFoundTreeExceptions, the version 1 entries at the tree the upgra
     const failure: LoadFailure = {
       kind: "file-unreadable",
       path: "discipline-exceptions.json",
-      detail: "EACCES",
+      detail: { kind: "parser-text", parser: "node", text: "EACCES" },
     };
     const repository = createReadingRepository({ read: { outcome: "failed", error: failure } });
 

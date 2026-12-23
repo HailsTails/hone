@@ -81,7 +81,11 @@ describe("readInstallChecks", () => {
       exists: vi.fn<FileTextPort["exists"]>().mockReturnValueOnce("present"),
       read: vi.fn<FileTextPort["read"]>().mockReturnValueOnce({
         outcome: "failed",
-        error: { kind: "unreadable", path: NAMES_PATH, detail: "EACCES" },
+        error: {
+          kind: "unreadable",
+          path: NAMES_PATH,
+          detail: { kind: "parser-text", parser: "node", text: "EACCES" },
+        },
       }),
       write: vi.fn<FileTextPort["write"]>(),
     };
@@ -95,7 +99,11 @@ describe("readInstallChecks", () => {
 
     expect(installChecks).toEqual({
       outcome: "failed",
-      error: { kind: "file-unreadable", path: NAMES_PATH, detail: "EACCES" },
+      error: {
+        kind: "file-unreadable",
+        path: NAMES_PATH,
+        detail: { kind: "parser-text", parser: "node", text: "EACCES" },
+      },
     });
   });
 

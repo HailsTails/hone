@@ -39,7 +39,7 @@ describe("textsDisk", () => {
 
     expect(text).toEqual({
       outcome: "failed",
-      error: { detail: "/repository/packages/a is not a file" },
+      error: { kind: "not-a-file", path: "/repository/packages/a" },
     });
   });
 
@@ -95,7 +95,11 @@ describe("portsDisk", () => {
     const fileText: FileTextPort = {
       read: vi.fn<FileTextPort["read"]>().mockReturnValue({
         outcome: "failed",
-        error: { kind: "unreadable", path: "/repo/x.json", detail: "EACCES" },
+        error: {
+          kind: "unreadable",
+          path: "/repo/x.json",
+          detail: { kind: "parser-text", parser: "node", text: "EACCES" },
+        },
       }),
       exists: vi.fn(),
       write: vi.fn(),
@@ -105,7 +109,10 @@ describe("portsDisk", () => {
 
     const text = disk.readText({ path: "/repo/x.json" });
 
-    expect(text).toEqual({ outcome: "failed", error: { detail: "EACCES" } });
+    expect(text).toEqual({
+      outcome: "failed",
+      error: { kind: "parser-text", parser: "node", text: "EACCES" },
+    });
   });
 
   it("names the repository root as its root", () => {

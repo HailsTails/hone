@@ -48,19 +48,23 @@ describe("createPieceResultSchema", () => {
     });
   });
 
-  it.each(["file-unreadable", "file-unparseable"])(
-    "reads a %s failure back with its file and detail",
-    (kind) => {
-      const given = {
-        outcome: "failed",
-        error: { kind, file: "src/alpha.ts", detail: "EACCES" },
-      };
-
-      const parsed = createPieceResultSchema({ value: checkCaseVerdictSchema }).safeParse(given);
-
-      expect(parsed).toEqual({ success: true, data: given });
+  it.each([
+    {
+      kind: "file-unreadable",
+      detail: { kind: "parser-text", parser: "node", text: "EACCES" },
     },
-  );
+    { kind: "file-unreadable", detail: { kind: "not-a-file", path: "/repository/a" } },
+    { kind: "file-unparseable", detail: "unexpected token" },
+  ])("reads a $kind failure back with its file and detail $detail", ({ kind, detail }) => {
+    const given = {
+      outcome: "failed",
+      error: { kind, file: "src/alpha.ts", detail },
+    };
+
+    const parsed = createPieceResultSchema({ value: checkCaseVerdictSchema }).safeParse(given);
+
+    expect(parsed).toEqual({ success: true, data: given });
+  });
 
   it.each([
     { kind: "setting-undeclared", settingKind: "value" },

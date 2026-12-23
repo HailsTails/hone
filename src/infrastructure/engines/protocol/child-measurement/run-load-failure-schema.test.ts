@@ -583,6 +583,44 @@ describe("runLoadFailureSchema, a failure no context owns yet", () => {
     expect(parsed).toEqual({ success: true, data: failure });
   });
 
+  it.each([
+    { kind: "path-not-absolute" },
+    { kind: "symptom-catalogue-missing" },
+    { kind: "parser-text", parser: "node", text: "EACCES" },
+  ])("reads a catalogue left unread by an unreadable file's $kind back with its data", (detail) => {
+    const cause = { kind: "file-unreadable", path: "/install/rules/typescript", detail };
+    const failure = {
+      context: "shared",
+      failure: {
+        kind: "catalogue-not-read",
+        path: "/install/rules/typescript",
+        reason: { reason: "unreadable", failure: cause },
+      },
+    };
+
+    const parsed = runLoadFailureSchema.safeParse(failure);
+
+    expect(parsed).toEqual({ success: true, data: failure });
+  });
+
+  it("refuses a catalogue left unreadable by a file whose words name no parser", () => {
+    const failure = {
+      context: "shared",
+      failure: {
+        kind: "catalogue-not-read",
+        path: "/install/rules/typescript",
+        reason: {
+          reason: "unreadable",
+          failure: { kind: "file-unreadable", path: "/install/rules/a.json", detail: "EACCES" },
+        },
+      },
+    };
+
+    const parsed = runLoadFailureSchema.safeParse(failure);
+
+    expect(parsed.success).toBe(false);
+  });
+
   it("reads a stale projection back with the project command and the file", () => {
     const failure = {
       context: "shared",

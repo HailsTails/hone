@@ -569,7 +569,11 @@ describe("observeProjection", () => {
           .mockReturnValueOnce(PROJECTION_READ)
           .mockReturnValueOnce({
             outcome: "failed",
-            error: { kind: "unreadable", path: "C:/repo/src/value.ts", detail: "EACCES" },
+            error: {
+              kind: "unreadable",
+              path: "C:/repo/src/value.ts",
+              detail: { kind: "parser-text", parser: "node", text: "EACCES" },
+            },
           }),
         exists: () => "absent",
       },
@@ -580,7 +584,11 @@ describe("observeProjection", () => {
 
     expect(observation).toEqual({
       outcome: "failed",
-      error: { kind: "file-unreadable", file: "src/value.ts", detail: "EACCES" },
+      error: {
+        kind: "file-unreadable",
+        file: "src/value.ts",
+        detail: { kind: "parser-text", parser: "node", text: "EACCES" },
+      },
     });
     expect(configured).not.toHaveBeenCalled();
   });

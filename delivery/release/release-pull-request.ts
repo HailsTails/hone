@@ -101,7 +101,7 @@ const fileAt = (request: {
 }): Prepared<PreparedFile> => {
   const read = request.fileText.read({ path: request.path });
   return read.outcome === "failed"
-    ? { outcome: "failed", error: `cannot read ${read.error.path}: ${read.error.detail}` }
+    ? { outcome: "failed", error: `cannot read ${read.error.path}: ${read.error.detail.text}` }
     : { outcome: "ok", value: { path: request.path, text: read.value } };
 };
 
@@ -353,7 +353,7 @@ const updatesWritten = (request: {
         ? {
             outcome: "failed",
             error: {
-              detail: `cannot write ${written.error.path}: ${written.error.detail}`,
+              detail: `cannot write ${written.error.path}: ${written.error.detail.text}`,
               written: soFar.value,
             },
           }

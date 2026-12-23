@@ -51,21 +51,29 @@ describe("OXLINT_FAULT_FIELDS", () => {
       carried: /\bsrc\/b\.ts\b.*\bsrc\/c\.ts$/u,
     },
     {
-      fault: { kind: "oxlint-workspace-file-unwritten", path: "/tmp/hone-1/a.ts", detail: "EROFS" },
+      fault: {
+        kind: "oxlint-workspace-file-unwritten",
+        path: "/tmp/hone-1/a.ts",
+        detail: { kind: "parser-text", parser: "node", text: "EROFS" },
+      },
       carried: /\/tmp\/hone-1\/a\.ts\b.*\bEROFS$/u,
     },
     {
       fault: {
         kind: "oxlint-workspace-folder-uncreated",
         path: "/tmp/hone-1/src",
-        detail: "ENOSPC",
+        detail: { kind: "parser-text", parser: "node", text: "ENOSPC" },
       },
       carried: /\/tmp\/hone-1\/src\b.*\bENOSPC$/u,
     },
     {
       fault: {
         kind: "temporary-directory-failed",
-        failure: { kind: "unremoved", path: "/tmp/hone-1", detail: "EBUSY" },
+        failure: {
+          kind: "unremoved",
+          path: "/tmp/hone-1",
+          detail: { kind: "parser-text", parser: "node", text: "EBUSY" },
+        },
       },
       carried: /\/tmp\/hone-1\b.*\bEBUSY$/u,
     },

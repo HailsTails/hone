@@ -8,6 +8,7 @@ import type {
 } from "../../../application/ports/records/records-store.ts";
 import type { RecordsDocument } from "../../../domain/records/hone-records/hone-record.ts";
 import { recordsTextOf } from "../../../domain/records/hone-records/records-edit.ts";
+import type { ParserText } from "../../../domain/report/parser-text.ts";
 import type { AbsolutePath } from "../../../domain/repository/absolute-path-types.ts";
 import type { RepoPath } from "../../../domain/repository/repo-path-types.ts";
 import type { Result } from "../../../domain/result.ts";
@@ -38,7 +39,10 @@ const absoluteOf = (request: {
 const folderOf = (request: { readonly file: RepoPath }): string =>
   request.file.slice(0, request.file.lastIndexOf(FOLDER_SEPARATOR));
 
-const unwritable = (request: { readonly path: string; readonly detail: string }): Step => ({
+const unwritable = (request: {
+  readonly path: string;
+  readonly detail: ParserText<"node">;
+}): Step => ({
   outcome: "failed",
   error: { kind: "file-unwritable", path: request.path, detail: request.detail },
 });

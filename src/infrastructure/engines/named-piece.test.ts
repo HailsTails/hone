@@ -749,6 +749,39 @@ describe("readNamedPiece", () => {
       },
     });
   });
+
+  it("passes on the file port's own words, at the declaration's path, when it cannot be read", () => {
+    const ambientRandomness = createCatalogueName("ambient-randomness");
+    assert(ambientRandomness.outcome === "ok");
+    const directCall = createCatalogueName("direct-call");
+    assert(directCall.outcome === "ok");
+    const join = vi.fn<PathPort["join"]>().mockReturnValue(PIECE_PATH);
+    const read = vi.fn<FileTextPort["read"]>().mockReturnValue({
+      outcome: "failed",
+      error: {
+        kind: "unreadable",
+        path: PIECE_PATH,
+        detail: { kind: "parser-text", parser: "node", text: "EACCES" },
+      },
+    });
+
+    const piece = readNamedPiece({
+      ...SUBJECT,
+      symptom: ambientRandomness.value,
+      check: directCall.value,
+      path: { join },
+      fileText: { exists: () => "present", read },
+    });
+
+    expect(piece).toEqual({
+      outcome: "failed",
+      error: {
+        kind: "file-unreadable",
+        path: PIECE_PATH,
+        detail: { kind: "parser-text", parser: "node", text: "EACCES" },
+      },
+    });
+  });
 });
 
 describe("mapNamedPieceToCheckPiece", () => {

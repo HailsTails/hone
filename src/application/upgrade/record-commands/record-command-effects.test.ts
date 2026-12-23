@@ -153,7 +153,7 @@ describe("mapChangesToEffects", () => {
             error: {
               kind: "unreadable",
               path: "/repo/hone-records/debt/rebinding.json",
-              detail: "EACCES",
+              detail: { kind: "parser-text", parser: "node", text: "EACCES" },
             },
           }),
           exists: vi.fn<FileTextPort["exists"]>(),
@@ -178,7 +178,7 @@ describe("mapChangesToEffects", () => {
         failure: {
           kind: "removed-file-unreadable",
           path: rebindingJson,
-          detail: "EACCES",
+          detail: { kind: "parser-text", parser: "node", text: "EACCES" },
         },
         unrestored: [],
         removedByVersionOne: [],

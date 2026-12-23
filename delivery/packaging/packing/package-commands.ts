@@ -86,7 +86,7 @@ const runPack = async (request: PackRequest): Promise<Done<string>> => {
   if (cleared.outcome === "failed") {
     return {
       outcome: "failed",
-      error: { kind: "artefacts-uncleared", path: packDestination, detail: cleared.error.detail },
+      error: { kind: "artefacts-uncleared", path: packDestination, detail: cleared.error },
     };
   }
   const packed = await request.packer.pack({
@@ -148,7 +148,7 @@ const checkDeterminism = async (request: DeterminismRequest): Promise<Done<strin
   if (temporaryRoot.outcome === "failed") {
     return {
       outcome: "failed",
-      error: { kind: "temporary-root-uncreatable", detail: temporaryRoot.error.detail },
+      error: { kind: "temporary-root-uncreatable", detail: temporaryRoot.error },
     };
   }
   const compared = await packAndCompare({
@@ -163,7 +163,7 @@ const checkDeterminism = async (request: DeterminismRequest): Promise<Done<strin
         error: {
           kind: "temporary-root-unremovable",
           path: temporaryRoot.value,
-          detail: removed.error.detail,
+          detail: removed.error,
         },
       }
     : compared;

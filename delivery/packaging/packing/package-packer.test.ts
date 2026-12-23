@@ -107,7 +107,7 @@ describe("createPackagePacker", () => {
       scratch: {
         makeDirectory: vi.fn<ScratchFilesPort["makeDirectory"]>().mockReturnValue({
           outcome: "failed",
-          error: { kind: "effect-failed", detail: "EACCES" },
+          error: { kind: "parser-text", parser: "node", text: "EACCES" },
         }),
         listTree: vi.fn<ScratchFilesPort["listTree"]>(),
       },
@@ -129,7 +129,11 @@ describe("createPackagePacker", () => {
     expect({ packed, runs: run.mock.calls }).toEqual({
       packed: {
         outcome: "failed",
-        error: { kind: "pack-destination-uncreatable", path: "/work/tarball", detail: "EACCES" },
+        error: {
+          kind: "pack-destination-uncreatable",
+          path: "/work/tarball",
+          detail: { kind: "parser-text", parser: "node", text: "EACCES" },
+        },
       },
       runs: [],
     });

@@ -32,7 +32,7 @@ import { fieldRefusedSchema } from "./field-refused-schema.ts";
 import { gitFailureSchema } from "./git-failure-schema.ts";
 import { installRootCauseSchema } from "./install-root-cause-schema.ts";
 import { measurementFaultSchema } from "./measurement-fault-schema.ts";
-import { jsonTextSchema, unconvertedTextSchema } from "./passed-on-text-schema.ts";
+import { jsonTextSchema, nodeTextSchema, unconvertedTextSchema } from "./passed-on-text-schema.ts";
 import { pieceDeclarationFaultSchema } from "./piece-declaration-fault-schema.ts";
 import { recordsFailureSchema } from "./records-failure-schema.ts";
 import { ruleSetFaultSchema } from "./rule-set-fault-schema.ts";
@@ -247,6 +247,12 @@ const settingsFaultSchema = z.discriminatedUnion("kind", [
   }),
 ]);
 
+const unreadableDetailSchema = z.discriminatedUnion("kind", [
+  nodeTextSchema,
+  z.strictObject({ kind: z.literal("path-not-absolute") }),
+  z.strictObject({ kind: z.literal("symptom-catalogue-missing") }),
+]);
+
 const malformedDetailSchema = z.discriminatedUnion("kind", [
   ...pieceDeclarationFaultSchema.options,
   jsonTextSchema,
@@ -308,7 +314,11 @@ const gitFailedDetailSchema = z.discriminatedUnion("kind", [
 ]);
 
 const catalogueReadFailureSchema = z.discriminatedUnion("kind", [
-  z.strictObject({ kind: z.literal("file-unreadable"), path: z.string(), detail: z.string() }),
+  z.strictObject({
+    kind: z.literal("file-unreadable"),
+    path: z.string(),
+    detail: unreadableDetailSchema,
+  }),
   z.strictObject({
     kind: z.literal("file-malformed"),
     path: z.string(),
@@ -333,8 +343,12 @@ const sharedLoadFailureSchema = z.discriminatedUnion("kind", [
     url: z.string(),
     cause: installRootCauseSchema,
   }),
-  z.strictObject({ kind: z.literal("file-unwritable"), path: z.string(), detail: z.string() }),
-  z.strictObject({ kind: z.literal("file-unremovable"), file: repoPathSchema, detail: z.string() }),
+  z.strictObject({ kind: z.literal("file-unwritable"), path: z.string(), detail: nodeTextSchema }),
+  z.strictObject({
+    kind: z.literal("file-unremovable"),
+    file: repoPathSchema,
+    detail: nodeTextSchema,
+  }),
   z.strictObject({ kind: z.literal("reserved-rule-set-name"), name: z.string() }),
   z.strictObject({
     kind: z.literal("rule-set-name-collision"),

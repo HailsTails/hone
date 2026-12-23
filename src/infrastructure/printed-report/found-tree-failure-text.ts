@@ -10,7 +10,7 @@ const FOUND_TREE_FAILURE_FIELDS: FailureFieldsTable<FoundTreeFailure, unknown> =
   "found-tree-file-unreadable": ({ failure }) => [
     failure.file,
     "could not be read before the upgrade:",
-    quoted({ text: failure.detail }),
+    quoted({ text: failure.detail.text }),
   ],
   "found-tree-records-unreadable": ({ failure }) => [
     "the records could not be read before the upgrade:",

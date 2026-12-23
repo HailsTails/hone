@@ -437,7 +437,10 @@ describe("createModuleOriginReader", () => {
         outcome: "ok",
         value: '{ "compilerOptions": { "paths": { "@/*": ["./src/*"] } } }',
       })
-      .mockReturnValue({ outcome: "failed", error: { detail: "not read in this test" } });
+      .mockReturnValue({
+        outcome: "failed",
+        error: { kind: "parser-text", parser: "node", text: "not read in this test" },
+      });
     const readModuleOrigin = createModuleOriginReader({
       repository: {
         files: [tsconfigPath, srcPaths],

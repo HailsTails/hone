@@ -264,7 +264,7 @@ describe("createStagedBundle's failures", () => {
         readStagedSource: () => ({ outcome: "ok", value: "{}" }),
         createStage: () => ({
           outcome: "failed",
-          error: { kind: "effect-failed", detail: "ENOSPC" },
+          error: { kind: "parser-text", parser: "node", text: "ENOSPC" },
         }),
         stageTree: () => ({ outcome: "ok", value: null }),
         writeStagedSource: () => ({ outcome: "ok", value: undefined }),
@@ -277,7 +277,13 @@ describe("createStagedBundle's failures", () => {
     });
 
     expect({ bundled, bundles: bundle.mock.calls }).toEqual({
-      bundled: { outcome: "failed", error: { kind: "stage-uncreatable", detail: "ENOSPC" } },
+      bundled: {
+        outcome: "failed",
+        error: {
+          kind: "stage-uncreatable",
+          detail: { kind: "parser-text", parser: "node", text: "ENOSPC" },
+        },
+      },
       bundles: [],
     });
   });
@@ -292,7 +298,7 @@ describe("createStagedBundle's failures", () => {
         writeStagedSource: () => ({ outcome: "ok", value: undefined }),
         removeStage: () => ({
           outcome: "failed",
-          error: { kind: "effect-failed", detail: "EBUSY" },
+          error: { kind: "parser-text", parser: "node", text: "EBUSY" },
         }),
         bundler: { bundle: () => Promise.resolve({ outcome: "ok", value: BUNDLE }) },
         packageRoot: "/pkg",
@@ -303,7 +309,12 @@ describe("createStagedBundle's failures", () => {
 
     expect(bundled).toEqual({
       outcome: "failed",
-      error: { kind: "file-step-failed", step: "remove", path: "/tmp/stage-1", detail: "EBUSY" },
+      error: {
+        kind: "file-step-failed",
+        step: "remove",
+        path: "/tmp/stage-1",
+        detail: { kind: "parser-text", parser: "node", text: "EBUSY" },
+      },
     });
   });
 
@@ -320,7 +331,7 @@ describe("createStagedBundle's failures", () => {
         createStage: () => ({ outcome: "ok", value: "/tmp/stage-1" }),
         stageTree: () => ({
           outcome: "failed",
-          error: { kind: "effect-failed", detail: "EACCES" },
+          error: { kind: "parser-text", parser: "node", text: "EACCES" },
         }),
         writeStagedSource: () => ({ outcome: "ok", value: undefined }),
         removeStage,
@@ -334,7 +345,12 @@ describe("createStagedBundle's failures", () => {
     expect({ bundled, bundles: bundle.mock.calls, removed: removeStage.mock.calls }).toEqual({
       bundled: {
         outcome: "failed",
-        error: { kind: "file-step-failed", step: "stage", path: "/pkg/src", detail: "EACCES" },
+        error: {
+          kind: "file-step-failed",
+          step: "stage",
+          path: "/pkg/src",
+          detail: { kind: "parser-text", parser: "node", text: "EACCES" },
+        },
       },
       bundles: [],
       removed: [[{ path: "/tmp/stage-1" }]],
@@ -355,7 +371,7 @@ describe("createStagedBundle's failures", () => {
           error: {
             kind: "unwritable",
             path: "/tmp/stage-1/source/package.json",
-            detail: "ENOSPC",
+            detail: { kind: "parser-text", parser: "node", text: "ENOSPC" },
           },
         }),
         removeStage: () => ({ outcome: "ok", value: null }),
@@ -369,7 +385,12 @@ describe("createStagedBundle's failures", () => {
     expect({ bundled, bundles: bundle.mock.calls }).toEqual({
       bundled: {
         outcome: "failed",
-        error: { kind: "file-step-failed", step: "stage", path: "package.json", detail: "ENOSPC" },
+        error: {
+          kind: "file-step-failed",
+          step: "stage",
+          path: "package.json",
+          detail: { kind: "parser-text", parser: "node", text: "ENOSPC" },
+        },
       },
       bundles: [],
     });

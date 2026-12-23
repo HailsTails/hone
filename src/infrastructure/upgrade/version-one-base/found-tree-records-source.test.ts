@@ -345,7 +345,7 @@ describe("createFoundTreeRecordsSource", () => {
           error: {
             kind: "found-tree-file-unreadable",
             file: selectionFile,
-            detail: "EACCES",
+            detail: { kind: "parser-text", parser: "node", text: "EACCES" },
           },
         }),
       },
@@ -360,7 +360,7 @@ describe("createFoundTreeRecordsSource", () => {
       error: {
         kind: "found-tree-file-unreadable",
         file: selectionFile,
-        detail: "EACCES",
+        detail: { kind: "parser-text", parser: "node", text: "EACCES" },
       },
     });
   });

@@ -141,7 +141,7 @@ describe("mapSharedLoadFailureToFields, failures worded under their own kind", (
           failure: {
             kind: "file-unreadable",
             path: "node_modules/@hailstails/hone/rules/typescript/symptoms/casts.json",
-            detail: "EACCES",
+            detail: { kind: "parser-text", parser: "node", text: "EACCES" },
           },
         },
       },
@@ -167,6 +167,50 @@ describe("mapSharedLoadFailureToFields, failures worded under their own kind", (
         "file-malformed",
         "rules/version-one-names.json",
         expect.stringContaining("loop-keyword#loops"),
+      ],
+    },
+    {
+      name: "a catalogue unread at a path that is not absolute, under the unreadable file's kind",
+      failure: {
+        kind: "catalogue-not-read",
+        path: "rules/typescript/symptoms.json",
+        reason: {
+          reason: "unreadable",
+          failure: {
+            kind: "file-unreadable",
+            path: "rules/typescript",
+            detail: { kind: "path-not-absolute" },
+          },
+        },
+      },
+      fields: [
+        "catalogue-not-read",
+        "rules/typescript/symptoms.json",
+        "file-unreadable",
+        "rules/typescript",
+        expect.any(String),
+      ],
+    },
+    {
+      name: "an install holding no symptom catalogue, under the unreadable file's kind",
+      failure: {
+        kind: "catalogue-not-read",
+        path: "/install/rules",
+        reason: {
+          reason: "unreadable",
+          failure: {
+            kind: "file-unreadable",
+            path: "/install/rules",
+            detail: { kind: "symptom-catalogue-missing" },
+          },
+        },
+      },
+      fields: [
+        "catalogue-not-read",
+        "/install/rules",
+        "file-unreadable",
+        "/install/rules",
+        expect.any(String),
       ],
     },
     {
@@ -255,7 +299,7 @@ describe("mapSharedLoadFailureToFields, failures that name a repository path", (
     const failure: SharedLoadFailure = {
       kind: "file-unremovable",
       file: file.value,
-      detail: "EACCES",
+      detail: { kind: "parser-text", parser: "node", text: "EACCES" },
     };
 
     const worded = mapSharedLoadFailureToFields({ failure, upgradeCommand: UPGRADE_COMMAND });

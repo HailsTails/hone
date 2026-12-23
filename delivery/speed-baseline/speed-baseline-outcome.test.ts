@@ -41,7 +41,13 @@ describe("mapPairsRunToSpeedBaselineOutcome", () => {
       repo: targetRoot,
       setUpMilliseconds: [12_000, 16_000, 13_000],
       launches: { baseline: 23, head: 21 },
-      leftovers: [{ kind: "directory-unremoved", directory: indexFile, detail: "EPERM" }],
+      leftovers: [
+        {
+          kind: "directory-unremoved",
+          directory: indexFile,
+          detail: { kind: "parser-text", parser: "node", text: "EPERM" },
+        },
+      ],
       createVerdict,
     });
 
@@ -51,7 +57,13 @@ describe("mapPairsRunToSpeedBaselineOutcome", () => {
         verdict: { outcome: "pass", measures: [] },
         setUp: { medianMilliseconds: 13_000, sampleCount: 3 },
         launches: { baseline: 23, head: 21 },
-        leftovers: [{ kind: "directory-unremoved", directory: "/work/index", detail: "EPERM" }],
+        leftovers: [
+          {
+            kind: "directory-unremoved",
+            directory: "/work/index",
+            detail: { kind: "parser-text", parser: "node", text: "EPERM" },
+          },
+        ],
       },
       judged: [
         [
@@ -169,7 +181,13 @@ describe("mapPairsRunToSpeedBaselineOutcome", () => {
       outcome: {
         kind: "unprepared",
         refusal: { side: "head", failure: { kind: "lockfile-missing" } },
-        leftovers: [{ kind: "directory-unremoved", directory: "/work/install", detail: "EBUSY" }],
+        leftovers: [
+          {
+            kind: "directory-unremoved",
+            directory: "/work/install",
+            detail: { kind: "parser-text", parser: "node", text: "EBUSY" },
+          },
+        ],
       },
     },
     {
@@ -179,7 +197,13 @@ describe("mapPairsRunToSpeedBaselineOutcome", () => {
         kind: "uncounted",
         side: "baseline",
         failure: { kind: "cpu-time-missing" },
-        leftovers: [{ kind: "directory-unremoved", directory: "/work/count", detail: "EBUSY" }],
+        leftovers: [
+          {
+            kind: "directory-unremoved",
+            directory: "/work/count",
+            detail: { kind: "parser-text", parser: "node", text: "EBUSY" },
+          },
+        ],
       },
     },
   ] satisfies readonly {
@@ -194,7 +218,13 @@ describe("mapPairsRunToSpeedBaselineOutcome", () => {
 
       const counted = mapLaunchCountFailureToOutcome({
         failure,
-        leftovers: [{ kind: "directory-unremoved", directory: directory.value, detail: "EBUSY" }],
+        leftovers: [
+          {
+            kind: "directory-unremoved",
+            directory: directory.value,
+            detail: { kind: "parser-text", parser: "node", text: "EBUSY" },
+          },
+        ],
       });
 
       expect(counted).toEqual(outcome);

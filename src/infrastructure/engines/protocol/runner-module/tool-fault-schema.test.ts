@@ -5,7 +5,11 @@ import { toolFaultSchema } from "./tool-fault-schema.ts";
 describe("toolFaultSchema", () => {
   it.each([
     { kind: "unconverted", text: "ESLint exited 2" },
-    { kind: "piece-unreadable", pieceFile: "/install/piece.json", detail: "EACCES" },
+    {
+      kind: "piece-unreadable",
+      pieceFile: "/install/piece.json",
+      detail: { kind: "parser-text", parser: "node", text: "EACCES" },
+    },
     {
       kind: "piece-unbuilt",
       pieceFile: "/install/piece.json",
@@ -36,7 +40,11 @@ describe("toolFaultSchema", () => {
       source: "/pieces/acme.ts",
       importingDirectory: "/repo/apps/web",
     },
-    { kind: "install-manifest-unreadable", manifest: "/install/package.json", detail: "ENOENT" },
+    {
+      kind: "install-manifest-unreadable",
+      manifest: "/install/package.json",
+      detail: { kind: "parser-text", parser: "node", text: "ENOENT" },
+    },
     {
       kind: "install-manifest-unparseable",
       manifest: "/install/package.json",
@@ -66,8 +74,16 @@ describe("toolFaultSchema", () => {
       script: "lint",
     },
     { kind: "projection-unread", file: "src/a.ts" },
-    { kind: "projection-unwritten", detail: "EROFS", file: "src/a.ts" },
-    { kind: "projection-unremoved", detail: "EPERM", file: "src/a.ts" },
+    {
+      kind: "projection-unwritten",
+      detail: { kind: "parser-text", parser: "node", text: "EROFS" },
+      file: "src/a.ts",
+    },
+    {
+      kind: "projection-unremoved",
+      detail: { kind: "parser-text", parser: "node", text: "EPERM" },
+      file: "src/a.ts",
+    },
     { kind: "inline-config-unreadable", file: "src/a.ts" },
     {
       kind: "suppressions-unparseable",

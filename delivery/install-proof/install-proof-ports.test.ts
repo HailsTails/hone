@@ -53,7 +53,7 @@ describe("createScratchFilesPort createTemporaryDirectory", () => {
     });
   });
 
-  it("returns effect-failed with the thrown message when the surface throws", () => {
+  it("returns Node's thrown message when the surface throws", () => {
     const created = createScratchFilesPort({
       tree: treeOver({}),
       surface: surfaceOver({
@@ -65,7 +65,11 @@ describe("createScratchFilesPort createTemporaryDirectory", () => {
 
     expect(created).toEqual({
       outcome: "failed",
-      error: { kind: "effect-failed", detail: "EACCES: permission denied, rm '/scratch/proof'" },
+      error: {
+        kind: "parser-text",
+        parser: "node",
+        text: "EACCES: permission denied, rm '/scratch/proof'",
+      },
     });
   });
 });
@@ -85,7 +89,7 @@ describe("createScratchFilesPort makeDirectory", () => {
     });
   });
 
-  it("returns effect-failed when making the directory throws", () => {
+  it("returns Node's thrown message when making the directory throws", () => {
     const made = createScratchFilesPort({
       tree: treeOver({}),
       surface: surfaceOver({
@@ -95,7 +99,11 @@ describe("createScratchFilesPort makeDirectory", () => {
 
     expect(made).toEqual({
       outcome: "failed",
-      error: { kind: "effect-failed", detail: "EACCES: permission denied, rm '/scratch/proof'" },
+      error: {
+        kind: "parser-text",
+        parser: "node",
+        text: "EACCES: permission denied, rm '/scratch/proof'",
+      },
     });
   });
 });
@@ -119,7 +127,7 @@ describe("createScratchFilesPort removeTree", () => {
     });
   });
 
-  it("returns effect-failed with the tree port's detail when removing fails", () => {
+  it("returns Node's words through the tree port when removing fails", () => {
     const scratchProof = createAbsoluteRoot(SCRATCH_PROOF);
     assert(scratchProof.outcome === "ok");
     const remove = vi.fn<DirectoryTreePort["remove"]>().mockReturnValue({
@@ -127,7 +135,7 @@ describe("createScratchFilesPort removeTree", () => {
       error: {
         kind: "directory-tree-unremovable",
         path: scratchProof.value,
-        detail: "EACCES: permission denied",
+        detail: { kind: "parser-text", parser: "node", text: "EACCES: permission denied" },
       },
     });
 
@@ -140,7 +148,7 @@ describe("createScratchFilesPort removeTree", () => {
 
     expect(removal).toEqual({
       outcome: "failed",
-      error: { kind: "effect-failed", detail: "EACCES: permission denied" },
+      error: { kind: "parser-text", parser: "node", text: "EACCES: permission denied" },
     });
   });
 });
@@ -166,7 +174,7 @@ describe("createScratchFilesPort copyTree", () => {
     });
   });
 
-  it("returns effect-failed when copying throws", () => {
+  it("returns Node's thrown message when copying throws", () => {
     const copied = createScratchFilesPort({
       tree: treeOver({}),
       surface: surfaceOver({
@@ -180,7 +188,11 @@ describe("createScratchFilesPort copyTree", () => {
 
     expect(copied).toEqual({
       outcome: "failed",
-      error: { kind: "effect-failed", detail: "EACCES: permission denied, rm '/scratch/proof'" },
+      error: {
+        kind: "parser-text",
+        parser: "node",
+        text: "EACCES: permission denied, rm '/scratch/proof'",
+      },
     });
   });
 });
@@ -212,12 +224,16 @@ describe("createScratchFilesPort listTree", () => {
     });
   });
 
-  it("returns effect-failed with the tree port's detail when listing fails", () => {
+  it("returns Node's words through the tree port when listing fails", () => {
     const scratchProof = createAbsoluteRoot(SCRATCH_PROOF);
     assert(scratchProof.outcome === "ok");
     const list = vi.fn<DirectoryTreePort["list"]>().mockReturnValue({
       outcome: "failed",
-      error: { kind: "directory-tree-unreadable", path: scratchProof.value, detail: "ENOENT" },
+      error: {
+        kind: "directory-tree-unreadable",
+        path: scratchProof.value,
+        detail: { kind: "parser-text", parser: "node", text: "ENOENT" },
+      },
     });
 
     const tree = createScratchFilesPort({
@@ -229,13 +245,13 @@ describe("createScratchFilesPort listTree", () => {
 
     expect(tree).toEqual({
       outcome: "failed",
-      error: { kind: "effect-failed", detail: "ENOENT" },
+      error: { kind: "parser-text", parser: "node", text: "ENOENT" },
     });
   });
 });
 
 describe("createScratchFilesPort given a path that is not absolute", () => {
-  it("returns effect-failed from removeTree and from listTree, reaching the tree port with neither", () => {
+  it("returns path-not-absolute from removeTree and from listTree, reaching the tree port with neither", () => {
     const tree = treeOver({});
     const scratch = createScratchFilesPort({ surface: surfaceOver({}), tree });
 
@@ -245,11 +261,11 @@ describe("createScratchFilesPort given a path that is not absolute", () => {
     expect({ removed, listed }).toEqual({
       removed: {
         outcome: "failed",
-        error: { kind: "effect-failed", detail: "relative/proof is not an absolute path" },
+        error: { kind: "path-not-absolute", path: "relative/proof" },
       },
       listed: {
         outcome: "failed",
-        error: { kind: "effect-failed", detail: "relative/proof is not an absolute path" },
+        error: { kind: "path-not-absolute", path: "relative/proof" },
       },
     });
     expect(tree.remove).not.toHaveBeenCalled();
@@ -272,7 +288,7 @@ describe("createScratchFilesPort realPathOf", () => {
     });
   });
 
-  it("returns effect-failed when the path cannot be resolved", () => {
+  it("returns Node's thrown message when the path cannot be resolved", () => {
     const resolved = createScratchFilesPort({
       tree: treeOver({}),
       surface: surfaceOver({
@@ -282,7 +298,11 @@ describe("createScratchFilesPort realPathOf", () => {
 
     expect(resolved).toEqual({
       outcome: "failed",
-      error: { kind: "effect-failed", detail: "EACCES: permission denied, rm '/scratch/proof'" },
+      error: {
+        kind: "parser-text",
+        parser: "node",
+        text: "EACCES: permission denied, rm '/scratch/proof'",
+      },
     });
   });
 });
@@ -323,7 +343,7 @@ describe("createDefaultScratchFilesPort lists and removes a tree through the dir
 
     expect(tree).toEqual({
       outcome: "failed",
-      error: { kind: "effect-failed", detail: expect.stringMatching(/^ENOENT: /u) },
+      error: { kind: "parser-text", parser: "node", text: expect.stringMatching(/^ENOENT: /u) },
     });
   });
 });

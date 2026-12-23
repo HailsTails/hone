@@ -71,7 +71,7 @@ export const VERSION_ONE_PROJECT_MAY_HAVE_CHANGED =
   "version 1's own project may have changed files before it failed; check version control for what it changed.";
 
 const UNRESTORED_DETAIL_FIELDS: FailureFieldsTable<UnrestoredDetail, unknown> = {
-  "undo-failed": ({ failure }) => [failure.detail],
+  "undo-failed": ({ failure }) => [failure.detail.text],
   "path-exists": () => ["it already exists"],
 };
 
@@ -334,15 +334,15 @@ const mapWriteFailureToLine = (request: { readonly failure: ProofWriteFailure })
     case "path-already-exists":
       return `${failure.path} already exists. Move it aside, ${RERUN_UPGRADE}`;
     case "replaced-file-unreadable":
-      return `${failure.path} could not be read to be replaced (${failure.detail}). ${MAKE_IT_READABLE}`;
+      return `${failure.path} could not be read to be replaced (${failure.detail.text}). ${MAKE_IT_READABLE}`;
     case "removed-file-unreadable":
-      return `${failure.path} could not be read to be removed (${failure.detail}). ${MAKE_IT_READABLE}`;
+      return `${failure.path} could not be read to be removed (${failure.detail.text}). ${MAKE_IT_READABLE}`;
     case "directory-uncreatable":
-      return `${failure.path} could not be created (${failure.detail}). ${FIX_WHAT_THE_DETAIL_NAMES}`;
+      return `${failure.path} could not be created (${failure.detail.text}). ${FIX_WHAT_THE_DETAIL_NAMES}`;
     case "unwritable":
-      return `${failure.path} could not be written (${failure.detail}). ${FIX_WHAT_THE_DETAIL_NAMES}`;
+      return `${failure.path} could not be written (${failure.detail.text}). ${FIX_WHAT_THE_DETAIL_NAMES}`;
     case "unremovable":
-      return `${failure.path} could not be removed (${failure.detail}). ${FIX_WHAT_THE_DETAIL_NAMES}`;
+      return `${failure.path} could not be removed (${failure.detail.text}). ${FIX_WHAT_THE_DETAIL_NAMES}`;
   }
 };
 
@@ -376,7 +376,7 @@ const mapTeamConfigRefusalToLines = (request: {
         `no file imports ${refusal.projection} with a static default import. Change the ESLint config next to it to import it in the form import projection from "${specifierOf({ projection: refusal.projection })}", ${RERUN_UPGRADE}`,
       ];
     case "config-candidate-unreadable":
-      return [`${refusal.file} could not be read (${refusal.detail}). ${MAKE_IT_READABLE}`];
+      return [`${refusal.file} could not be read (${refusal.detail.text}). ${MAKE_IT_READABLE}`];
   }
 };
 
@@ -384,7 +384,7 @@ const mapRemovalFailureToLine = (request: {
   readonly failure: Extract<ProofRefusal, { readonly kind: "removal-failed" }>["failure"];
 }): string =>
   request.failure.kind === "unremovable"
-    ? `${request.failure.path} could not be removed (${request.failure.detail})`
+    ? `${request.failure.path} could not be removed (${request.failure.detail.text})`
     : `${request.failure.path} is outside ${request.failure.root}`;
 
 type DirectiveBlock<Directive> = {

@@ -78,7 +78,11 @@ describe("createFoundTreeStages", () => {
   it("leaves the records at the base unmeasured, with the failure whole, when its entries cannot be read", () => {
     const unreadable: FoundTreeFailure = {
       kind: "found-tree-records-unreadable",
-      failure: { kind: "file-unreadable", path: "discipline-exceptions.json", detail: "EACCES" },
+      failure: {
+        kind: "file-unreadable",
+        path: "discipline-exceptions.json",
+        detail: { kind: "parser-text", parser: "node", text: "EACCES" },
+      },
     };
     const recordsReadingOf = vi
       .fn<RecordsReader["recordsReadingOf"]>()

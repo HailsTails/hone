@@ -115,7 +115,11 @@ describe("EXPLAIN when the catalogue cannot be read", () => {
           exists: vi.fn<FileTextPort["exists"]>().mockReturnValue("absent"),
           read: vi.fn<FileTextPort["read"]>().mockReturnValue({
             outcome: "failed",
-            error: { kind: "unreadable", path: "/install/rules", detail: "ENOENT" },
+            error: {
+              kind: "unreadable",
+              path: "/install/rules",
+              detail: { kind: "parser-text", parser: "node", text: "ENOENT" },
+            },
           }),
           write: vi.fn<FileTextPort["write"]>(),
         },

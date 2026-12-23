@@ -38,7 +38,12 @@ describe("mapLockFaultToText", () => {
 describe("mapPackageCommandFailureToText on a failed build", () => {
   it.each([
     {
-      failure: { kind: "file-step-failed", step: "read", path: "/p/a.json", detail: "EACCES" },
+      failure: {
+        kind: "file-step-failed",
+        step: "read",
+        path: "/p/a.json",
+        detail: { kind: "parser-text", parser: "node", text: "EACCES" },
+      },
       word: /\/p\/a\.json: EACCES$/u,
     },
     {
@@ -46,11 +51,17 @@ describe("mapPackageCommandFailureToText on a failed build", () => {
         kind: "file-step-failed",
         step: "create-folder",
         path: "out/a.js",
-        detail: "EEXIST",
+        detail: { kind: "parser-text", parser: "node", text: "EEXIST" },
       },
       word: /\bout\/a\.js: EEXIST$/u,
     },
-    { failure: { kind: "stage-uncreatable", detail: "ENOSPC" }, word: /\bENOSPC$/u },
+    {
+      failure: {
+        kind: "stage-uncreatable",
+        detail: { kind: "parser-text", parser: "node", text: "ENOSPC" },
+      },
+      word: /\bENOSPC$/u,
+    },
     {
       failure: { kind: "bundle-failed", detail: "Could not resolve x" },
       word: /\bCould not resolve x$/u,
@@ -164,7 +175,11 @@ describe("mapPackageCommandFailureToText on a failed build", () => {
         kind: "catalogue-pages-unrendered",
         failure: {
           kind: "catalogue-unloaded",
-          failure: { kind: "file-unreadable", path: "rules/a.json", detail: "gone" },
+          failure: {
+            kind: "file-unreadable",
+            path: "rules/a.json",
+            detail: { kind: "parser-text", parser: "node", text: "gone" },
+          },
         },
       },
       word: /\brules\/a\.json gone\b/u,
@@ -299,7 +314,11 @@ describe("mapPackageCommandFailureToText on declarations the build could not mak
 describe("mapPackageCommandFailureToText", () => {
   it.each([
     {
-      failure: { kind: "pack-destination-uncreatable", path: "/work/tarball", detail: "EACCES" },
+      failure: {
+        kind: "pack-destination-uncreatable",
+        path: "/work/tarball",
+        detail: { kind: "parser-text", parser: "node", text: "EACCES" },
+      },
       word: /\/work\/tarball\b.*\bEACCES$/u,
     },
     {
@@ -321,22 +340,52 @@ describe("mapPackageCommandFailureToText", () => {
     {
       failure: {
         kind: "built-file-unread",
-        failure: { kind: "unreadable", path: "/second/src/hone.js", detail: "EACCES" },
+        failure: {
+          kind: "unreadable",
+          path: "/second/src/hone.js",
+          detail: { kind: "parser-text", parser: "node", text: "EACCES" },
+        },
       },
       word: /\/second\/src\/hone\.js\b.*\bEACCES$/u,
     },
     {
-      failure: { kind: "tarball-digest-unread", path: "/first.tgz", detail: "ENOENT" },
+      failure: {
+        kind: "tarball-digest-unread",
+        path: "/first.tgz",
+        detail: { kind: "parser-text", parser: "node", text: "ENOENT" },
+      },
       word: /\/first\.tgz\b.*\bENOENT$/u,
     },
     { failure: { kind: "package-root-unlocated", detail: "ENOENT" }, word: /\bENOENT$/u },
     {
-      failure: { kind: "artefacts-uncleared", path: "/artefacts", detail: "EBUSY" },
+      failure: {
+        kind: "artefacts-uncleared",
+        path: "/artefacts",
+        detail: { kind: "path-not-absolute", path: "artefacts" },
+      },
+      word: /\/artefacts\b.* artefacts\b/u,
+    },
+    {
+      failure: {
+        kind: "artefacts-uncleared",
+        path: "/artefacts",
+        detail: { kind: "parser-text", parser: "node", text: "EBUSY" },
+      },
       word: /\/artefacts\b.*\bEBUSY$/u,
     },
-    { failure: { kind: "temporary-root-uncreatable", detail: "ENOSPC" }, word: /\bENOSPC$/u },
     {
-      failure: { kind: "temporary-root-unremovable", path: "/tmp/d", detail: "EPERM" },
+      failure: {
+        kind: "temporary-root-uncreatable",
+        detail: { kind: "parser-text", parser: "node", text: "ENOSPC" },
+      },
+      word: /\bENOSPC$/u,
+    },
+    {
+      failure: {
+        kind: "temporary-root-unremovable",
+        path: "/tmp/d",
+        detail: { kind: "parser-text", parser: "node", text: "EPERM" },
+      },
       word: /\/tmp\/d\b.*\bEPERM$/u,
     },
   ] as const)("words $failure.kind with its data", ({ failure, word }) => {

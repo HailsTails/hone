@@ -7,6 +7,12 @@ import { type WriteSideTreeStage, writeSideTrees } from "./write-side-trees.ts";
 
 const SAMPLE_SETTINGS = "delivery/speed-baseline/oxlint-sample-settings.json";
 
+const UNLAUNCHED_PROJECT = {
+  kind: "hone-command-failed",
+  subcommand: "project",
+  command: { kind: "unlaunched", detail: "ENOENT" },
+} as const;
+
 describe("writeSideTrees", () => {
   it("writes the baseline's tree from its own root, then the head's from its own", () => {
     const settings = createRepoPath(SAMPLE_SETTINGS);
@@ -90,7 +96,7 @@ describe("writeSideTrees", () => {
         error: {
           kind: "sample-settings-unread",
           path: "/work/baseline/delivery/speed-baseline/sample-settings.json",
-          detail: "ENOENT",
+          detail: { kind: "parser-text", parser: "node", text: "ENOENT" },
         },
       },
       leftovers: [],
@@ -112,7 +118,7 @@ describe("writeSideTrees", () => {
             failure: {
               kind: "sample-settings-unread",
               path: "/work/baseline/delivery/speed-baseline/sample-settings.json",
-              detail: "ENOENT",
+              detail: { kind: "parser-text", parser: "node", text: "ENOENT" },
             },
           },
         },
@@ -122,42 +128,23 @@ describe("writeSideTrees", () => {
     });
   });
 
-  it("names the head, with both sides' leftovers, when the head's tree cannot be written", () => {
+  it("names the head when the head's tree cannot be written", () => {
     const settings = createRepoPath(SAMPLE_SETTINGS);
     assert(settings.outcome === "ok");
     const sample = { baseRevision: "a4af1c897", settings: settings.value };
     const roots = everyOk({
-      entries: ["/i", "/i/hone.js", "/x", "/y", "/b", "/h"] as const,
+      entries: ["/i", "/b", "/h", "/i/hone.js"] as const,
       resolve: createAbsoluteRoot,
     });
     assert(roots.outcome === "ok");
-    const [
-      installRoot,
-      installedEntry,
-      baselineIndexFolder,
-      headIndexFolder,
-      baselineRoot,
-      honeRoot,
-    ] = roots.value;
+    const [installRoot, baselineRoot, honeRoot, installedEntry] = roots.value;
     const install = { directory: installRoot, command: installedEntry, resolvedHone: "/i/hone" };
     const writeSideTree = vi
       .fn<WriteSideTreeStage>()
+      .mockReturnValueOnce({ tree: { outcome: "ok", value: "5d1e0a2c" }, leftovers: [] })
       .mockReturnValueOnce({
-        tree: { outcome: "ok", value: "5d1e0a2c" },
-        leftovers: [
-          { kind: "directory-unremoved", directory: baselineIndexFolder, detail: "EBUSY" },
-        ],
-      })
-      .mockReturnValueOnce({
-        tree: {
-          outcome: "failed",
-          error: {
-            kind: "hone-command-failed",
-            subcommand: "project",
-            command: { kind: "unlaunched", detail: "ENOENT" },
-          },
-        },
-        leftovers: [{ kind: "directory-unremoved", directory: headIndexFolder, detail: "EPERM" }],
+        tree: { outcome: "failed", error: UNLAUNCHED_PROJECT },
+        leftovers: [],
       });
 
     const trees = writeSideTrees({
@@ -168,21 +155,64 @@ describe("writeSideTrees", () => {
     });
 
     expect(trees).toEqual({
-      trees: {
-        outcome: "failed",
-        error: {
-          side: "head",
-          failure: {
-            kind: "hone-command-failed",
-            subcommand: "project",
-            command: { kind: "unlaunched", detail: "ENOENT" },
-          },
-        },
-      },
-      leftovers: [
-        { kind: "directory-unremoved", directory: "/x", detail: "EBUSY" },
-        { kind: "directory-unremoved", directory: "/y", detail: "EPERM" },
-      ],
+      trees: { outcome: "failed", error: { side: "head", failure: UNLAUNCHED_PROJECT } },
+      leftovers: [],
     });
+  });
+
+  it("hands back both sides' leftovers, the baseline's first, when the head's tree fails", () => {
+    const settings = createRepoPath(SAMPLE_SETTINGS);
+    assert(settings.outcome === "ok");
+    const sample = { baseRevision: "a4af1c897", settings: settings.value };
+    const roots = everyOk({
+      entries: ["/i", "/x", "/y", "/b", "/h", "/i/hone.js"] as const,
+      resolve: createAbsoluteRoot,
+    });
+    assert(roots.outcome === "ok");
+    const [installRoot, baselineIndex, headIndex, baselineRoot, honeRoot, installedEntry] =
+      roots.value;
+    const install = { directory: installRoot, command: installedEntry, resolvedHone: "/i/hone" };
+    const writeSideTree = vi
+      .fn<WriteSideTreeStage>()
+      .mockReturnValueOnce({
+        tree: { outcome: "ok", value: "5d1e0a2c" },
+        leftovers: [
+          {
+            kind: "directory-unremoved",
+            directory: baselineIndex,
+            detail: { kind: "parser-text", parser: "node", text: "EBUSY" },
+          },
+        ],
+      })
+      .mockReturnValueOnce({
+        tree: { outcome: "failed", error: UNLAUNCHED_PROJECT },
+        leftovers: [
+          {
+            kind: "directory-unremoved",
+            directory: headIndex,
+            detail: { kind: "parser-text", parser: "node", text: "EPERM" },
+          },
+        ],
+      });
+
+    const trees = writeSideTrees({
+      writeSideTree,
+      installs: { baseline: install, head: install },
+      roots: { baseline: baselineRoot, head: honeRoot },
+      sample,
+    });
+
+    expect(trees.leftovers).toEqual([
+      {
+        kind: "directory-unremoved",
+        directory: "/x",
+        detail: { kind: "parser-text", parser: "node", text: "EBUSY" },
+      },
+      {
+        kind: "directory-unremoved",
+        directory: "/y",
+        detail: { kind: "parser-text", parser: "node", text: "EPERM" },
+      },
+    ]);
   });
 });

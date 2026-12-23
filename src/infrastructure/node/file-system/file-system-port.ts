@@ -19,7 +19,7 @@ import type {
 } from "../../../application/ports/file-system/entry-kind-port.ts";
 import type { FileRemovalPort } from "../../../application/ports/file-system/file-removal-port.ts";
 import type { FileTextPort } from "../../../application/ports/file-system/file-text-port.ts";
-import { failureDetailOf as failureDetail } from "../../../domain/failure-detail.ts";
+import { createNodeText } from "../../../domain/process/node-text.ts";
 import type { AbsolutePath } from "../../../domain/repository/absolute-path-types.ts";
 import type { FilePresence } from "../../../domain/repository/file-presence.ts";
 
@@ -50,7 +50,7 @@ export const createFileTextPort = (options: {
         error: {
           kind: "unreadable",
           path: request.path,
-          detail: failureDetail({ thrown }),
+          detail: createNodeText({ thrown }),
         },
       };
     }
@@ -73,7 +73,7 @@ export const createFileTextPort = (options: {
         error: {
           kind: "unwritable",
           path: request.path,
-          detail: failureDetail({ thrown }),
+          detail: createNodeText({ thrown }),
         },
       };
     }
@@ -107,7 +107,7 @@ export const createFileRemovalPort = (options: {
     } catch (thrown) {
       return {
         outcome: "failed",
-        error: { kind: "unremovable", path: request.path, detail: failureDetail({ thrown }) },
+        error: { kind: "unremovable", path: request.path, detail: createNodeText({ thrown }) },
       };
     }
   },
@@ -156,7 +156,7 @@ export const createDirectoryPort = (options: {
         error: {
           kind: "directory-unreadable",
           path: request.path,
-          detail: failureDetail({ thrown }),
+          detail: createNodeText({ thrown }),
         },
       };
     }
@@ -171,7 +171,7 @@ export const createDirectoryPort = (options: {
         error: {
           kind: "directory-uncreatable",
           path: request.path,
-          detail: failureDetail({ thrown }),
+          detail: createNodeText({ thrown }),
         },
       };
     }

@@ -1,7 +1,9 @@
 import { DOC_PAGES, mapDocPageToText } from "../../../domain/report/doc-page.ts";
 import { CHECK_SETTING_KINDS } from "../../../domain/rule-set/authored-rule-set-types.ts";
+import type { DiskTextFault } from "../../../domain/runner/piece-failure-types.ts";
 import type {
   FoundPeer,
+  PeerUnloadable,
   RunnerFailure,
   UnavailablePeer,
   UnavailablePeers,
@@ -19,6 +21,18 @@ import { TOOL_FAULT_FIELDS } from "./tool-fault-fields.ts";
 import { mapToolchainRepairToText } from "./toolchain-repair-text.ts";
 import { mapPeersToRepairs } from "./toolchain-repair.ts";
 
+const DISK_TEXT_FAULT_FIELDS: FailureFieldsTable<DiskTextFault, unknown> = {
+  "parser-text": ({ failure }) => [failure.text],
+  "not-a-file": ({ failure }) => [`${failure.path} is not a file`],
+};
+
+const PEER_UNLOADABLE_FIELDS: FailureFieldsTable<PeerUnloadable, unknown> = {
+  "parser-text": ({ failure }) => [failure.text],
+  unconverted: ({ failure }) => [failure.text],
+  "manifest-invalid": () => ["invalid package manifest"],
+  "package-unlocatable": ({ failure }) => [`${failure.url} (${failure.detail})`],
+};
+
 const mapFoundPeerToText = (request: { readonly found: FoundPeer }): string => {
   const { found } = request;
   switch (found.state) {
@@ -27,7 +41,7 @@ const mapFoundPeerToText = (request: { readonly found: FoundPeer }): string => {
     case "installed":
       return found.version;
     case "unloadable":
-      return `unloadable: ${found.detail}`;
+      return `unloadable: ${mapFailureToText({ table: PEER_UNLOADABLE_FIELDS, wording: { failure: found.cause } })}`;
   }
 };
 
@@ -67,7 +81,10 @@ const RUNNER_FAILURE_FIELDS: FailureFieldsTable<RunnerFailure, unknown> = {
     ),
     `${counted({ count: failure.pieces.length, noun: "piece" })} on version 2 walker contract names; rename every member that ${mapDocPageToText({ page: DOC_PAGES.versionThree })} lists, and read each setting with readCheckSetting({ binding, name, kind }) in place of binding.checkSettings, as it describes`,
   ],
-  "file-unreadable": ({ failure }) => [failure.file, failure.detail],
+  "file-unreadable": ({ failure }) => [
+    failure.file,
+    mapFailureToText({ table: DISK_TEXT_FAULT_FIELDS, wording: { failure: failure.detail } }),
+  ],
   "file-unparseable": ({ failure }) => [failure.file, failure.detail],
   "toolchain-unavailable": ({ failure }) => [
     `${failure.peers.map((peer) => unavailablePeerText({ peer })).join("; ")}: ${mapPeersToRepairsText({ peers: failure.peers })}`,

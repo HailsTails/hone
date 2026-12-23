@@ -4,7 +4,6 @@ import type { FileRemovalPort } from "../../../../../application/ports/file-syst
 import type { FileTextPort } from "../../../../../application/ports/file-system/file-text-port.ts";
 import { createAbsoluteRoot } from "../../../../../domain/repository/absolute-path.ts";
 import { createRepoPath } from "../../../../../domain/repository/repo-path.ts";
-import type { Result } from "../../../../../domain/result.ts";
 import { everyOk } from "../../../../../domain/settings/every-ok.ts";
 import { createPathPort } from "../../../../node/path-port.ts";
 import { createEslintRepository } from "./eslint-repository.ts";
@@ -35,12 +34,7 @@ const createFileTextPort = (answer: ReturnType<FileTextPort["read"]>) => ({
   write: vi.fn<FileTextPort["write"]>().mockReturnValue({ outcome: "ok", value: undefined }),
 });
 
-const createFileRemovalPort = (
-  answer: Result<
-    void,
-    { readonly kind: "unremovable"; readonly path: string; readonly detail: string }
-  >,
-) => ({
+const createFileRemovalPort = (answer: ReturnType<FileRemovalPort["remove"]>) => ({
   remove: vi.fn<FileRemovalPort["remove"]>().mockReturnValue(answer),
 });
 
@@ -48,7 +42,11 @@ const REMOVED = createFileRemovalPort({ outcome: "ok", value: undefined });
 
 const UNREADABLE: ReturnType<FileTextPort["read"]> = {
   outcome: "failed",
-  error: { kind: "unreadable", path: "/repo/packages/a/package.json", detail: "EACCES" },
+  error: {
+    kind: "unreadable",
+    path: "/repo/packages/a/package.json",
+    detail: { kind: "parser-text", parser: "node", text: "EACCES" },
+  },
 };
 
 describe("createEslintRepository, package scripts", () => {
@@ -116,7 +114,11 @@ describe("createEslintRepository, package scripts", () => {
 
     expect(scripts).toEqual({
       outcome: "failed",
-      error: { kind: "file-unreadable", file: "packages/a/package.json", detail: "EACCES" },
+      error: {
+        kind: "file-unreadable",
+        file: "packages/a/package.json",
+        detail: { kind: "parser-text", parser: "node", text: "EACCES" },
+      },
     });
   });
 
@@ -193,7 +195,11 @@ describe("createEslintRepository, suppressions", () => {
 
     expect(suppressions).toEqual({
       outcome: "failed",
-      error: { kind: "file-unreadable", file: "ci/lint-suppressions.json", detail: "EACCES" },
+      error: {
+        kind: "file-unreadable",
+        file: "ci/lint-suppressions.json",
+        detail: { kind: "parser-text", parser: "node", text: "EACCES" },
+      },
     });
   });
 });
@@ -335,7 +341,7 @@ describe("createEslintRepository, projection files", () => {
       error: {
         kind: "file-unreadable",
         file: "packages/a/disciplines.eslint.mjs",
-        detail: "EACCES",
+        detail: { kind: "parser-text", parser: "node", text: "EACCES" },
       },
     });
   });
@@ -406,7 +412,7 @@ describe("createEslintRepository, projection files", () => {
         error: {
           kind: "unremovable",
           path: "/repo/packages/a/disciplines.eslint.mjs",
-          detail: "EPERM",
+          detail: { kind: "parser-text", parser: "node", text: "EPERM" },
         },
       }),
       path: posixPath,
@@ -422,7 +428,7 @@ describe("createEslintRepository, projection files", () => {
         detail: {
           kind: "projection-unremoved",
           file: "packages/a/disciplines.eslint.mjs",
-          detail: "EPERM",
+          detail: { kind: "parser-text", parser: "node", text: "EPERM" },
         },
       },
     });
@@ -674,7 +680,11 @@ describe("createEslintRepository, source lines", () => {
 
     expect(lines).toEqual({
       outcome: "failed",
-      error: { kind: "file-unreadable", file: "src/a.ts", detail: "EACCES" },
+      error: {
+        kind: "file-unreadable",
+        file: "src/a.ts",
+        detail: { kind: "parser-text", parser: "node", text: "EACCES" },
+      },
     });
   });
 });

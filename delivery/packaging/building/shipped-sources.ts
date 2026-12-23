@@ -50,7 +50,7 @@ const listSourceFiles = (request: {
     return createFileStepFailure({
       step: "list",
       path: request.folder,
-      detail: listed.error.detail,
+      detail: listed.error,
     });
   }
   return {

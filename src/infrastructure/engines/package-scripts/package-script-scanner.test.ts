@@ -158,7 +158,11 @@ describe("createPackageScriptsReader", () => {
       fileText: {
         read: vi.fn<FileTextPort["read"]>().mockReturnValue({
           outcome: "failed",
-          error: { kind: "unreadable", path: "/repo/package.json", detail: "EACCES" },
+          error: {
+            kind: "unreadable",
+            path: "/repo/package.json",
+            detail: { kind: "parser-text", parser: "node", text: "EACCES" },
+          },
         }),
       },
       path: createPathPort({ flavour: "posix", workingDirectory: () => "/repo" }),
@@ -169,7 +173,11 @@ describe("createPackageScriptsReader", () => {
 
     expect(scripts).toEqual({
       outcome: "failed",
-      error: { kind: "file-unreadable", file: "package.json", detail: "EACCES" },
+      error: {
+        kind: "file-unreadable",
+        file: "package.json",
+        detail: { kind: "parser-text", parser: "node", text: "EACCES" },
+      },
     });
   });
 

@@ -1,5 +1,6 @@
 import type { SymptomUnheld } from "../../../domain/language-layer/rule-content.ts";
 import type { LoadFailure } from "../../../domain/report/load-failure.ts";
+import type { ParserText } from "../../../domain/report/parser-text.ts";
 import { TOOL_IDENTITY } from "../../../domain/rule-set/tool-identity.ts";
 import type { RunnerFailure } from "../../../domain/runner/runner-failure.ts";
 import { mapArgumentProblemToText } from "../argument-problem-text.ts";
@@ -13,6 +14,7 @@ import { RECORDS_SPLIT_FAULT_FIELDS } from "./records-split-fault-fields.ts";
 import { RULE_SET_FAULT_FIELDS } from "./rule-set-fault-fields.ts";
 import { mapRunnerFailureToFields } from "./runner-failure-fields.ts";
 import { RUNNER_MODULE_FAULT_FIELDS } from "./runner-module-fault-fields.ts";
+import { mapUnreadableDetailToText } from "./unreadable-detail-text.ts";
 
 type RunnerFailedLoad = Extract<LoadFailure, { readonly kind: "runner-failed" }>;
 
@@ -51,8 +53,8 @@ const mapDetailToFields = (request: {
 }): readonly string[] => [request.failure.detail];
 
 const mapPathAndDetailToFields = (request: {
-  readonly failure: { readonly path: string; readonly detail: string };
-}): readonly string[] => [request.failure.path, request.failure.detail];
+  readonly failure: { readonly path: string; readonly detail: ParserText<"node"> };
+}): readonly string[] => [request.failure.path, request.failure.detail.text];
 
 const mapNameToFields = (request: {
   readonly failure: { readonly name: string };
@@ -72,7 +74,7 @@ const LOAD_FAILURE_FIELDS: LoadFailureFields = {
   "unexpected-error": mapDetailToFields,
   "selection-absent": ({ failure }) => [failure.repo, SELECTION_ABSENT_REPAIR],
   "install-root-unresolvable": ({ failure }) => [failure.url, mapInstallRootCauseToText(failure)],
-  "file-unreadable": mapPathAndDetailToFields,
+  "file-unreadable": ({ failure }) => [failure.path, mapUnreadableDetailToText(failure)],
   "file-malformed": ({ failure }) => [failure.path, mapMalformedDetailToText(failure)],
   "file-unwritable": mapPathAndDetailToFields,
   "records-unsplittable": ({ failure }) => [

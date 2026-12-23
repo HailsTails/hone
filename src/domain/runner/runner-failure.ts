@@ -6,6 +6,7 @@ import type { ToolFault } from "./tool-fault.ts";
 export type {
   FoundPeer,
   PeerKind,
+  PeerUnloadable,
   PieceOnOldNames,
   RenamedMember,
   RunnerFailure,

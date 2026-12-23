@@ -212,7 +212,7 @@ describe("readBoundCatalogue", () => {
         error: {
           kind: "directory-unreadable",
           path: rules,
-          detail: "EACCES",
+          detail: { kind: "parser-text", parser: "node", text: "EACCES" },
         },
       }),
       create: vi.fn<DirectoryPort["create"]>(),
@@ -233,7 +233,7 @@ describe("readBoundCatalogue", () => {
       error: {
         kind: "file-unreadable",
         path: "/repo/team-rules/rules",
-        detail: "EACCES",
+        detail: { kind: "parser-text", parser: "node", text: "EACCES" },
       },
     });
     expect(fileText.exists).toHaveBeenCalledTimes(2);

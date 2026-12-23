@@ -27,7 +27,11 @@ const memory: { readonly fileText: FileTextPort; readonly directory: DirectoryPo
     exists: () => "absent",
     read: ({ path }) => ({
       outcome: "failed",
-      error: { kind: "unreadable", path, detail: "absent" },
+      error: {
+        kind: "unreadable",
+        path,
+        detail: { kind: "parser-text", parser: "node", text: "absent" },
+      },
     }),
     write: () => ({ outcome: "ok", value: undefined }),
   },

@@ -554,7 +554,11 @@ describe("versionTwoProjectCommandOf", () => {
       ...fileTextAbsent(),
       write: vi.fn<FileTextPort["write"]>().mockReturnValue({
         outcome: "failed",
-        error: { kind: "unwritable", path: "/repo/hone.eslint.mjs", detail: "ENOSPC" },
+        error: {
+          kind: "unwritable",
+          path: "/repo/hone.eslint.mjs",
+          detail: { kind: "parser-text", parser: "node", text: "ENOSPC" },
+        },
       }),
     };
 

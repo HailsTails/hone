@@ -9,7 +9,11 @@ describe("mapTemporaryDirectoryFailureToText", () => {
       words: /\brelative\/hone-a1\b/u,
     },
     {
-      failure: { kind: "unremoved", path: "/tmp/hone-a1", detail: "EBUSY: resource busy" },
+      failure: {
+        kind: "unremoved",
+        path: "/tmp/hone-a1",
+        detail: { kind: "parser-text", parser: "node", text: "EBUSY: resource busy" },
+      },
       words: /\/tmp\/hone-a1\b.*EBUSY: resource busy$/u,
     },
     {

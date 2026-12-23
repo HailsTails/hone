@@ -7,6 +7,7 @@ import type { CheckChoiceRefusal } from "../settings/check-choices.ts";
 import type { SettingsRefusal } from "../settings/settings-refusal.ts";
 import type { CatalogueReadFailure, LoadFailure, VersionTwoLoadFailure } from "./load-failure.ts";
 import type { MeasurementFault } from "./measurement-fault.ts";
+import type { ParserText } from "./parser-text.ts";
 import type { MissingProjection, RunProjectionProblem } from "./run-report.ts";
 import { mapVersionOneSourceToFailure } from "./version-one-load-failure.ts";
 
@@ -72,7 +73,7 @@ export type SharedLoadFailure =
   | {
       readonly kind: "file-unremovable";
       readonly file: RepoPath;
-      readonly detail: string;
+      readonly detail: ParserText<"node">;
     }
   | {
       readonly kind: "projection-stale";

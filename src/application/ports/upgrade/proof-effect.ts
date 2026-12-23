@@ -1,3 +1,4 @@
+import type { ParserText } from "../../../domain/report/parser-text.ts";
 import type { AbsolutePath } from "../../../domain/repository/absolute-path-types.ts";
 import type { ProofWrite, Unrestored } from "./proof-outcome.ts";
 
@@ -25,7 +26,7 @@ export type AppliedEffect<Effect> = { readonly effect: Effect; readonly outcome:
 export type FailedEffect<Effect> = {
   readonly effect: Effect;
   readonly outcome: "failed";
-  readonly detail: string;
+  readonly detail: ParserText<"node">;
 };
 
 export type StoppedEffect =

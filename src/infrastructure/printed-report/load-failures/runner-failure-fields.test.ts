@@ -135,6 +135,22 @@ describe("mapRunnerFailureToFields", () => {
     expect(fields).toStrictEqual(["file-unparseable", "src/a.ts", "unexpected token"]);
   });
 
+  it.each([
+    { detail: { kind: "parser-text", parser: "node", text: "EACCES" }, pattern: /^EACCES$/u },
+    {
+      detail: { kind: "not-a-file", path: "/repository/base/tsconfig.json" },
+      pattern: /^\/repository\/base\/tsconfig\.json is not a file$/u,
+    },
+  ] as const)("gives an unreadable file's kind, file and $detail.kind", ({ detail, pattern }) => {
+    const file = createRepoPath("src/a.ts");
+    assert(file.outcome === "ok");
+    const failure: RunnerFailure = { kind: "file-unreadable", file: file.value, detail };
+
+    const fields = mapRunnerFailureToFields({ failure });
+
+    expect(fields).toStrictEqual(["file-unreadable", "src/a.ts", expect.stringMatching(pattern)]);
+  });
+
   it("gives a tool failure's kind and detail", () => {
     const failure: RunnerFailure = {
       kind: "tool-failed",
@@ -166,7 +182,10 @@ describe("mapRunnerFailureToFields", () => {
           packageName: "@typescript-eslint/parser",
           peer: "optional",
           supported: "^8.59.0",
-          found: { state: "unloadable", detail: "Unexpected token" },
+          found: {
+            state: "unloadable",
+            cause: { kind: "parser-text", parser: "node", text: "Unexpected token" },
+          },
         },
       ],
     };
@@ -180,6 +199,37 @@ describe("mapRunnerFailureToFields", () => {
       ),
     ]);
   });
+
+  it.each([
+    { cause: { kind: "manifest-invalid" }, pattern: /\boxlint\b[^;]*\bmanifest\b/u },
+    {
+      cause: { kind: "unconverted", text: "oxlint could not be loaded: gone" },
+      pattern: /\boxlint\b[^;]*\bunloadable: oxlint could not be loaded: gone\b/u,
+    },
+    {
+      cause: { kind: "package-unlocatable", url: "node:oxlint", detail: "not a file: URL" },
+      pattern: /\boxlint\b[^;]*\bnode:oxlint\b[^;]*\bnot a file: URL\b/u,
+    },
+  ] as const)(
+    "prints a peer left unloadable by $cause.kind with its data",
+    ({ cause, pattern }) => {
+      const failure: RunnerFailure = {
+        kind: "toolchain-unavailable",
+        peers: [
+          {
+            packageName: "oxlint",
+            peer: "required",
+            supported: "^1.0.0",
+            found: { state: "unloadable", cause },
+          },
+        ],
+      };
+
+      const fields = mapRunnerFailureToFields({ failure });
+
+      expect(fields).toStrictEqual(["toolchain-unavailable", expect.stringMatching(pattern)]);
+    },
+  );
 
   it("prints the repair it picked, so TypeScript 7 is given the page on running TypeScript 6 beside it", () => {
     const failure: RunnerFailure = {

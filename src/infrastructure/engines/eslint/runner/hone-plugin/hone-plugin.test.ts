@@ -134,7 +134,11 @@ describe("buildHonePlugin", () => {
     const built = await createPlugin({
       read: {
         outcome: "failed",
-        error: { kind: "unreadable", path: PIECE_FILE, detail: "ENOENT" },
+        error: {
+          kind: "unreadable",
+          path: PIECE_FILE,
+          detail: { kind: "parser-text", parser: "node", text: "ENOENT" },
+        },
       },
       load: PLUGIN_LOADED,
       installRoot: installRoot.value,
@@ -145,7 +149,7 @@ describe("buildHonePlugin", () => {
       error: {
         kind: "piece-unreadable",
         pieceFile: PIECE_FILE,
-        detail: "test-switched-off#skipped-tests: ENOENT",
+        detail: { kind: "parser-text", parser: "node", text: "ENOENT" },
       },
     });
   });

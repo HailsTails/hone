@@ -27,7 +27,7 @@ export const writeOxlintLaunch = (request: {
   });
   if (written.outcome === "failed") {
     request.process.writeError({
-      text: `speed-baseline: Oxlint launch unrecorded at ${written.error.path}: ${written.error.detail}\n`,
+      text: `speed-baseline: Oxlint launch unrecorded at ${written.error.path}: ${written.error.detail.text}\n`,
     });
   }
 };

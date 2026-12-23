@@ -587,7 +587,11 @@ describe("createEslintRunnerModule, over the projection files it is handed", () 
         exists: vi.fn<FileTextPort["exists"]>().mockReturnValue("absent"),
         read: vi.fn<FileTextPort["read"]>().mockReturnValue({
           outcome: "failed",
-          error: { kind: "unreadable", path: "/repo/disciplines.json", detail: "absent" },
+          error: {
+            kind: "unreadable",
+            path: "/repo/disciplines.json",
+            detail: { kind: "parser-text", parser: "node", text: "absent" },
+          },
         }),
         write: vi.fn<FileTextPort["write"]>(),
       },

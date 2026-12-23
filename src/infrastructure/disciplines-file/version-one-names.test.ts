@@ -684,7 +684,11 @@ describe("readVersionOneNames", () => {
       exists: vi.fn<FileTextPort["exists"]>().mockReturnValue("absent"),
       read: vi.fn<FileTextPort["read"]>().mockReturnValueOnce({
         outcome: "failed",
-        error: { kind: "unreadable", path: PATH, detail: "ENOENT" },
+        error: {
+          kind: "unreadable",
+          path: PATH,
+          detail: { kind: "parser-text", parser: "node", text: "ENOENT" },
+        },
       }),
       write: vi.fn<FileTextPort["write"]>(),
     };
@@ -693,7 +697,11 @@ describe("readVersionOneNames", () => {
 
     expect(names).toEqual({
       outcome: "failed",
-      error: { kind: "file-unreadable", path: PATH, detail: "ENOENT" },
+      error: {
+        kind: "file-unreadable",
+        path: PATH,
+        detail: { kind: "parser-text", parser: "node", text: "ENOENT" },
+      },
     });
   });
 
@@ -701,7 +709,11 @@ describe("readVersionOneNames", () => {
     const fileText: FileTextPort = {
       read: vi.fn<FileTextPort["read"]>().mockReturnValue({
         outcome: "failed",
-        error: { kind: "unreadable", path: PATH, detail: "EACCES" },
+        error: {
+          kind: "unreadable",
+          path: PATH,
+          detail: { kind: "parser-text", parser: "node", text: "EACCES" },
+        },
       }),
       exists: vi.fn<FileTextPort["exists"]>().mockReturnValue("present"),
       write: vi.fn<FileTextPort["write"]>(),
@@ -711,7 +723,11 @@ describe("readVersionOneNames", () => {
 
     expect(names).toEqual({
       outcome: "failed",
-      error: { kind: "file-unreadable", path: PATH, detail: "EACCES" },
+      error: {
+        kind: "file-unreadable",
+        path: PATH,
+        detail: { kind: "parser-text", parser: "node", text: "EACCES" },
+      },
     });
   });
 

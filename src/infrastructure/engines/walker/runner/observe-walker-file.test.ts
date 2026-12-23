@@ -200,7 +200,11 @@ describe("observeWalkerFile", () => {
     assert(firstEdition.outcome === "ok");
     const readText = vi.fn<WalkerFile["readText"]>().mockReturnValue({
       outcome: "failed",
-      error: { kind: "file-unreadable", file: filePath.value, detail: "unexpected read" },
+      error: {
+        kind: "file-unreadable",
+        file: filePath.value,
+        detail: { kind: "parser-text", parser: "node", text: "unexpected read" },
+      },
     });
     const first = preparedPiece({
       modulePath: "first.ts",
@@ -487,7 +491,11 @@ describe("observeWalkerFile", () => {
     assert(firstEdition.outcome === "ok");
     const readText = vi.fn<WalkerFile["readText"]>().mockReturnValue({
       outcome: "failed",
-      error: { kind: "file-unreadable", file: filePath.value, detail: "EACCES" },
+      error: {
+        kind: "file-unreadable",
+        file: filePath.value,
+        detail: { kind: "parser-text", parser: "node", text: "EACCES" },
+      },
     });
     const createObservers = vi.fn().mockReturnValue({ readHits: () => [] });
     const first = preparedPiece({
@@ -510,7 +518,11 @@ describe("observeWalkerFile", () => {
 
     expect(observed).toEqual({
       outcome: "failed",
-      error: { kind: "file-unreadable", file: FILE, detail: "EACCES" },
+      error: {
+        kind: "file-unreadable",
+        file: FILE,
+        detail: { kind: "parser-text", parser: "node", text: "EACCES" },
+      },
     });
     expect(readText).toHaveBeenCalledTimes(1);
     expect(parse.parse).not.toHaveBeenCalled();
@@ -1193,7 +1205,11 @@ describe("observeWalkerFile", () => {
       assert(firstEdition.outcome === "ok");
       const readText = vi.fn<WalkerFile["readText"]>().mockReturnValue({
         outcome: "failed",
-        error: { kind: "file-unreadable", file: filePath.value, detail: "EACCES" },
+        error: {
+          kind: "file-unreadable",
+          file: filePath.value,
+          detail: { kind: "parser-text", parser: "node", text: "EACCES" },
+        },
       });
       const first = preparedPiece({
         modulePath: "first.ts",
@@ -1214,7 +1230,11 @@ describe("observeWalkerFile", () => {
 
       expect(observed).toEqual({
         outcome: "failed",
-        error: { kind: "file-unreadable", file: FILE, detail: "EACCES" },
+        error: {
+          kind: "file-unreadable",
+          file: FILE,
+          detail: { kind: "parser-text", parser: "node", text: "EACCES" },
+        },
       });
       expect(readText).toHaveBeenCalledTimes(1);
       expect(parse.parse).not.toHaveBeenCalled();

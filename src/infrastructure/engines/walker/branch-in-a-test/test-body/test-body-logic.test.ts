@@ -125,7 +125,11 @@ describe("CD-27 existing whole-test-file logic observations", () => {
     assert(prepared.outcome === "ok");
     const readText = vi.fn<WalkerFile["readText"]>().mockReturnValue({
       outcome: "failed",
-      error: { kind: "file-unreadable", file, detail: "unexpected read" },
+      error: {
+        kind: "file-unreadable",
+        file,
+        detail: { kind: "parser-text", parser: "node", text: "unexpected read" },
+      },
     });
 
     const selection = prepared.value.createFileCheck({ file, readText });

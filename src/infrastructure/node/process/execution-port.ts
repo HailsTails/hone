@@ -11,10 +11,10 @@ import type {
   ExecutionFailure,
   ExecutionOutput,
 } from "../../../domain/process/execution-failure.ts";
+import { createNodeText } from "../../../domain/process/node-text.ts";
 import type { AbsolutePath } from "../../../domain/repository/absolute-path-types.ts";
 import type { Result } from "../../../domain/result.ts";
 import { mapZodErrorToText } from "../../content-files/zod-text.ts";
-import { createNodeText } from "../node-text.ts";
 import { type CommandShimLaunch, createCommandShimLaunch } from "./command-shim-launch.ts";
 import { openReplyPipe, readReplyPipe } from "./reply-pipe.ts";
 

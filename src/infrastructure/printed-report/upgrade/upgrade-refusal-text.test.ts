@@ -45,7 +45,10 @@ describe("upgradeFailureOutcomeOf", () => {
         {
           written: "file-replaced",
           path: oldFile,
-          detail: { kind: "undo-failed", detail: "EBUSY" },
+          detail: {
+            kind: "undo-failed",
+            detail: { kind: "parser-text", parser: "node", text: "EBUSY" },
+          },
         },
       ],
     } satisfies UpgradeFailure;
@@ -93,7 +96,10 @@ describe("upgradeFailureOutcomeOf", () => {
         {
           written: "file-replaced",
           path: oldFile,
-          detail: { kind: "undo-failed", detail: "EBUSY" },
+          detail: {
+            kind: "undo-failed",
+            detail: { kind: "parser-text", parser: "node", text: "EBUSY" },
+          },
         },
       ],
     } satisfies UpgradeFailure;
@@ -1372,7 +1378,10 @@ describe("upgradeFailureOutcomeOf", () => {
         {
           written: "file-removed",
           path: settings,
-          detail: { kind: "undo-failed", detail: "EPERM" },
+          detail: {
+            kind: "undo-failed",
+            detail: { kind: "parser-text", parser: "node", text: "EPERM" },
+          },
         },
       ],
       removedByVersionOne: [],
@@ -1397,7 +1406,11 @@ describe("upgradeFailureOutcomeOf", () => {
     const [repoRoot, settings] = roots.value;
     const failure = {
       kind: "write-refused",
-      failure: { kind: "removed-file-unreadable", path: settings, detail: "EACCES" },
+      failure: {
+        kind: "removed-file-unreadable",
+        path: settings,
+        detail: { kind: "parser-text", parser: "node", text: "EACCES" },
+      },
       unrestored: [],
       removedByVersionOne: [],
     } satisfies UpgradeFailure;
@@ -1428,7 +1441,10 @@ describe("upgradeFailureOutcomeOf", () => {
         {
           written: "file-created",
           path: settings,
-          detail: { kind: "undo-failed", detail: "EBUSY" },
+          detail: {
+            kind: "undo-failed",
+            detail: { kind: "parser-text", parser: "node", text: "EBUSY" },
+          },
         },
       ],
       removedByVersionOne: [oldProjection.value],
@@ -1477,7 +1493,11 @@ describe("upgradeFailureOutcomeOf", () => {
     const [repoRoot, oldFile] = roots.value;
     const failure = {
       kind: "write-refused",
-      failure: { kind: "unremovable", path: oldFile, detail: "EBUSY" },
+      failure: {
+        kind: "unremovable",
+        path: oldFile,
+        detail: { kind: "parser-text", parser: "node", text: "EBUSY" },
+      },
       unrestored: [],
       removedByVersionOne: [],
     } satisfies UpgradeFailure;
@@ -1509,22 +1529,34 @@ describe("upgradeFailureOutcomeOf", () => {
         {
           written: "file-created",
           path: settings,
-          detail: { kind: "undo-failed", detail: "EBUSY" },
+          detail: {
+            kind: "undo-failed",
+            detail: { kind: "parser-text", parser: "node", text: "EBUSY" },
+          },
         },
         {
           written: "directory-created",
           path: recordsFolder,
-          detail: { kind: "undo-failed", detail: "EACCES" },
+          detail: {
+            kind: "undo-failed",
+            detail: { kind: "parser-text", parser: "node", text: "EACCES" },
+          },
         },
         {
           written: "file-replaced",
           path: oldFile,
-          detail: { kind: "undo-failed", detail: "EPERM" },
+          detail: {
+            kind: "undo-failed",
+            detail: { kind: "parser-text", parser: "node", text: "EPERM" },
+          },
         },
         {
           written: "file-removed",
           path: oldFile,
-          detail: { kind: "undo-failed", detail: "EEXIST" },
+          detail: {
+            kind: "undo-failed",
+            detail: { kind: "parser-text", parser: "node", text: "EEXIST" },
+          },
         },
       ],
       removedByVersionOne: [],
@@ -1566,7 +1598,7 @@ describe("upgradeFailureOutcomeOf", () => {
       failure: {
         kind: "unremovable",
         path: oldFile,
-        detail: "EBUSY",
+        detail: { kind: "parser-text", parser: "node", text: "EBUSY" },
         removed: { files: [], folders: [] },
       },
       written: [honeConfig, honeProjection],
@@ -1605,7 +1637,10 @@ describe("upgradeFailureOutcomeOf", () => {
         {
           written: "file-created",
           path: directConsole,
-          detail: { kind: "undo-failed", detail: "EBUSY" },
+          detail: {
+            kind: "undo-failed",
+            detail: { kind: "parser-text", parser: "node", text: "EBUSY" },
+          },
         },
       ],
       removedByVersionOne: [],
@@ -1731,7 +1766,11 @@ describe("upgradeFailureOutcomeOf", () => {
       kind: "plan-refused",
       refusal: {
         kind: "team-config-refused",
-        refusal: { kind: "config-candidate-unreadable", file: config.value, detail: "EACCES" },
+        refusal: {
+          kind: "config-candidate-unreadable",
+          file: config.value,
+          detail: { kind: "parser-text", parser: "node", text: "EACCES" },
+        },
       },
       unrestored: [],
       removedByVersionOne: [],
@@ -2142,7 +2181,10 @@ describe("upgradeFailureOutcomeOf", () => {
     const [repoRoot, settings] = roots.value;
     const placement = { repoRoot, path: POSIX };
     const refused = { kind: "write-refused", unrestored: [], removedByVersionOne: [] } as const;
-    const at = { path: settings, detail: "EBUSY" };
+    const at = {
+      path: settings,
+      detail: { kind: "parser-text", parser: "node", text: "EBUSY" },
+    } as const;
 
     const replacedUnreadable = upgradeFailureOutcomeOf({
       failure: { ...refused, failure: { kind: "replaced-file-unreadable", ...at } },
@@ -2185,7 +2227,13 @@ describe("upgradeFailureOutcomeOf", () => {
       failure: { kind: "run-failed", detail: "disk full" },
       removedByVersionOne: [],
     } as const;
-    const left = { path: settings, detail: { kind: "undo-failed", detail: "EBUSY" } } as const;
+    const left = {
+      path: settings,
+      detail: {
+        kind: "undo-failed",
+        detail: { kind: "parser-text", parser: "node", text: "EBUSY" },
+      },
+    } as const;
 
     const created = upgradeFailureOutcomeOf({
       failure: { ...refused, unrestored: [{ written: "file-created", ...left }] },
@@ -2322,7 +2370,11 @@ describe("upgradeFailureOutcomeOf", () => {
       const [repoRoot, settings] = roots.value;
       const failure = {
         kind: "write-refused",
-        failure: { kind, path: settings, detail: "EACCES" },
+        failure: {
+          kind,
+          path: settings,
+          detail: { kind: "parser-text", parser: "node", text: "EACCES" },
+        },
         unrestored: [],
         removedByVersionOne: [],
       } satisfies UpgradeFailure;

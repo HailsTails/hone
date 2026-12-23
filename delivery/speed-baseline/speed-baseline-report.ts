@@ -1,6 +1,7 @@
 import type { PackageManifestUnresolved } from "../../src/application/ports/host/package-manifest-port.ts";
 import type { ExitCode } from "../../src/application/ports/host/process-port.ts";
 import { mapArgumentProblemToText } from "../../src/infrastructure/printed-report/argument-problem-text.ts";
+import { mapTemporaryDirectoryFailureToText } from "../../src/infrastructure/printed-report/temporary-directory-failure-text.ts";
 import type { BaselineCheckoutFailure, BaselineRemovalFailure } from "./baseline-checkout-port.ts";
 import type { CommandFailure } from "./command-failure.ts";
 import type { DirectoryRemovalFailure } from "./directory-removal-port.ts";
@@ -143,7 +144,7 @@ const mapInstallFailureToText = (request: {
   const { failure } = request;
   switch (failure.kind) {
     case "lockfiles-unread":
-      return `the target copy's files could not be listed: ${failure.detail}`;
+      return `the target copy's files could not be listed: ${failure.detail.text}`;
     case "lockfile-unsupported":
       return `the target locks with ${failure.lockfile}; Hone installs with ${SUPPORTED_LOCKFILE_TEXT}`;
     case "lockfile-missing":
@@ -151,7 +152,7 @@ const mapInstallFailureToText = (request: {
     case "hone-uninstalled":
       return `Hone could not be installed into the target's copy: ${mapCommandFailureToText(failure)}`;
     case "installed-manifest-unread":
-      return `the installed Hone's manifest could not be read: ${failure.detail}`;
+      return `the installed Hone's manifest could not be read: ${failure.detail.text}`;
     case "installed-command-unnamed":
       return `${failure.manifest} names no hone command`;
     case "installed-command-unresolved":
@@ -173,11 +174,11 @@ const mapSampleFailureToText = (request: {
     case "hone-outside-install":
       return `Hone resolved to ${failure.resolved} from the sample, but to ${failure.installResolved} from the side's install ${failure.install}`;
     case "temporary-folder-unwritten":
-      return `the sample's temporary folder could not be made: ${failure.detail}`;
+      return `the sample's temporary folder could not be made: ${failure.detail.text}`;
     case "temporary-folder-unresolved":
       return `the sample's temporary folder ${failure.path} cannot be resolved`;
     case "directory-unremoved":
-      return `${failure.directory} could not be removed: ${failure.detail}`;
+      return `${failure.directory} could not be removed: ${failure.detail.text}`;
   }
 };
 
@@ -187,9 +188,9 @@ const mapSideRecordsFailureToText = (request: {
   const { failure } = request;
   switch (failure.kind) {
     case "sample-settings-unread":
-      return `the side's sample settings ${failure.path} could not be read: ${failure.detail}`;
+      return `the side's sample settings ${failure.path} could not be read: ${failure.detail.text}`;
     case "sample-settings-unwritten":
-      return `the sample settings could not be written to ${failure.path}: ${failure.detail}`;
+      return `the sample settings could not be written to ${failure.path}: ${failure.detail.text}`;
     case "hone-command-failed":
       return `the side's hone ${failure.subcommand} failed on its install: ${mapCommandFailureToText(failure)}`;
   }
@@ -210,7 +211,7 @@ const mapPreparationFailureToText = (request: {
     case "target-copy-unremoved":
       return mapCopyFailureToText({ failure });
     case "target-index-directory-uncreatable":
-      return `the target's temporary index directory could not be created: ${failure.detail}`;
+      return `the target's temporary index directory could not be created: ${mapTemporaryDirectoryFailureToText({ failure: failure.failure })}`;
     case "target-tree-unread":
     case "target-tree-unwritten":
       return mapTreeFailureToText({ failure });
@@ -256,7 +257,7 @@ const mapCheckFailureToText = (request: { readonly failure: HoneCheckFailure }):
     case "cpu-time-missing":
       return "printed no CPU time";
     case "oxlint-launches-unread":
-      return `could not read its Oxlint launches at ${request.failure.path}: ${request.failure.detail}`;
+      return `could not read its Oxlint launches at ${request.failure.path}: ${request.failure.detail.text}`;
   }
 };
 

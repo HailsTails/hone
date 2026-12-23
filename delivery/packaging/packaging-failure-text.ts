@@ -3,6 +3,7 @@ import {
   mapFailureToFields,
 } from "../../src/infrastructure/printed-report/load-failures/failure-fields-table.ts";
 import { mapLoadFailureToText } from "../../src/infrastructure/printed-report/load-failures/load-failure-text.ts";
+import { mapEffectFailureToText } from "../install-proof/effect-failure-text.ts";
 import type { BuildFailure, BuildFileStep, PinLockProblem } from "./building/build-failure.ts";
 import type { CataloguePageFailure } from "./catalogue-pages/catalogue-page-failure.ts";
 import type { PackageCommandFailure } from "./packing/packing-failure.ts";
@@ -156,9 +157,12 @@ const DECLARATIONS_UNBUILT_FIELDS: FailureFieldsTable<DeclarationsUnbuilt, unkno
 const BUILD_FAILURE_FIELDS: FailureFieldsTable<BuildFailure, unknown> = {
   "file-step-failed": ({ failure }) => [
     `${FILE_STEP_LABELS[failure.step]} ${failure.path}:`,
-    failure.detail,
+    mapEffectFailureToText({ failure: failure.detail }),
   ],
-  "stage-uncreatable": ({ failure }) => ["create the bundling stage:", failure.detail],
+  "stage-uncreatable": ({ failure }) => [
+    "create the bundling stage:",
+    mapEffectFailureToText({ failure: failure.detail }),
+  ],
   "bundle-failed": ({ failure }) => ["bundle:", failure.detail],
   "package-root-unresolved": ({ failure }) => ["resolve the package root:", failure.path],
   "lock-unreadable": ({ failure }) => [
@@ -218,7 +222,10 @@ const mapBuildFailureToFields = (request: { readonly failure: BuildFailure }): r
 
 const PACKAGE_COMMAND_FAILURE_FIELDS: FailureFieldsTable<PackageCommandFailure, unknown> = {
   "build-failed": ({ failure }) => mapBuildFailureToFields({ failure: failure.failure }),
-  "pack-destination-uncreatable": ({ failure }) => [`create ${failure.path}:`, failure.detail],
+  "pack-destination-uncreatable": ({ failure }) => [
+    `create ${failure.path}:`,
+    mapEffectFailureToText({ failure: failure.detail }),
+  ],
   "npm-pack-failed": ({ failure }) => [
     `npm pack ${failure.outputRoot}:`,
     JSON.stringify(failure.run),
@@ -233,16 +240,25 @@ const PACKAGE_COMMAND_FAILURE_FIELDS: FailureFieldsTable<PackageCommandFailure, 
   "tarballs-differ": () => [`package determinism: the two builds' packed tarballs differ`],
   "built-file-unread": ({ failure }) => [
     `package determinism: read ${failure.failure.path}:`,
-    failure.failure.detail,
+    failure.failure.detail.text,
   ],
   "tarball-digest-unread": ({ failure }) => [
     `package determinism: digest ${failure.path}:`,
-    failure.detail,
+    mapEffectFailureToText({ failure: failure.detail }),
   ],
   "package-root-unlocated": ({ failure }) => [`locate the package root:`, failure.detail],
-  "artefacts-uncleared": ({ failure }) => [`clear ${failure.path}:`, failure.detail],
-  "temporary-root-uncreatable": ({ failure }) => [`create a temporary root:`, failure.detail],
-  "temporary-root-unremovable": ({ failure }) => [`remove ${failure.path}:`, failure.detail],
+  "artefacts-uncleared": ({ failure }) => [
+    `clear ${failure.path}:`,
+    mapEffectFailureToText({ failure: failure.detail }),
+  ],
+  "temporary-root-uncreatable": ({ failure }) => [
+    `create a temporary root:`,
+    mapEffectFailureToText({ failure: failure.detail }),
+  ],
+  "temporary-root-unremovable": ({ failure }) => [
+    `remove ${failure.path}:`,
+    mapEffectFailureToText({ failure: failure.detail }),
+  ],
 };
 
 export const mapPackageCommandFailureToText = (request: {

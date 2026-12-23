@@ -131,7 +131,7 @@ export const mapCarriedToUpgradeOutcome = (request: {
       ...carried.records.map((record) => recordLineOf({ record })),
       ...carriedLinesOf({ records: carried.records }),
       ...carried.mentions.map(({ file, line }) => `mention ${file}:${line}`),
-      ...carried.unread.map(({ file, detail }) => `mention-unread ${file} ${detail}`),
+      ...carried.unread.map(({ file, detail }) => `mention-unread ${file} ${detail.text}`),
       ...createNamesLines({ written: carried.written }),
       ...mapCommandsDoneToLines({ carried }),
     ]

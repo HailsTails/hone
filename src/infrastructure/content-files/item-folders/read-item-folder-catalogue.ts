@@ -297,7 +297,11 @@ const readItemFolderCatalogue = (
   if (files.outcome === "failed") {
     return {
       outcome: "failed",
-      error: { kind: "file-unreadable", path: files.error.path, detail: files.error.detail },
+      error: {
+        kind: "file-unreadable",
+        path: files.error.path,
+        detail: files.error.detail,
+      },
     };
   }
   const items = readPlacedItems({ ...request, files: files.value });

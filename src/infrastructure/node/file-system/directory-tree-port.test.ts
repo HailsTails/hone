@@ -72,7 +72,11 @@ describe("createDirectoryTreePort", () => {
       directory: createDirectory(
         vi.fn<DirectoryPort["list"]>().mockReturnValue({
           outcome: "failed",
-          error: { kind: "directory-unreadable", path: folder.value, detail: "ENOENT" },
+          error: {
+            kind: "directory-unreadable",
+            path: folder.value,
+            detail: { kind: "parser-text", parser: "node", text: "ENOENT" },
+          },
         }),
       ),
       fileRemoval: { remove: vi.fn<FileRemovalPort["remove"]>() },
@@ -84,7 +88,11 @@ describe("createDirectoryTreePort", () => {
 
     expect(listed).toEqual({
       outcome: "failed",
-      error: { kind: "directory-tree-unreadable", path: folder.value, detail: "ENOENT" },
+      error: {
+        kind: "directory-tree-unreadable",
+        path: folder.value,
+        detail: { kind: "parser-text", parser: "node", text: "ENOENT" },
+      },
     });
   });
 
@@ -124,7 +132,11 @@ describe("createDirectoryTreePort", () => {
     assert(folder.outcome === "ok");
     const remove = vi.fn<FileRemovalPort["remove"]>().mockReturnValue({
       outcome: "failed",
-      error: { kind: "unremovable", path: "/repo/scratch/top.txt", detail: "EPERM" },
+      error: {
+        kind: "unremovable",
+        path: "/repo/scratch/top.txt",
+        detail: { kind: "parser-text", parser: "node", text: "EPERM" },
+      },
     });
     const removeEmpty = vi.fn<DirectoryRemovalPort["removeEmpty"]>();
     const tree = createDirectoryTreePort({
@@ -142,7 +154,11 @@ describe("createDirectoryTreePort", () => {
 
     expect(removed).toEqual({
       outcome: "failed",
-      error: { kind: "directory-tree-unremovable", path: "/repo/scratch/top.txt", detail: "EPERM" },
+      error: {
+        kind: "directory-tree-unremovable",
+        path: "/repo/scratch/top.txt",
+        detail: { kind: "parser-text", parser: "node", text: "EPERM" },
+      },
     });
     expect(removeEmpty).not.toHaveBeenCalled();
   });
@@ -152,7 +168,11 @@ describe("createDirectoryTreePort", () => {
     assert(folder.outcome === "ok");
     const removeEmpty = vi.fn<DirectoryRemovalPort["removeEmpty"]>().mockReturnValue({
       outcome: "failed",
-      error: { kind: "directory-unremovable", path: folder.value, detail: "ENOTEMPTY" },
+      error: {
+        kind: "directory-unremovable",
+        path: folder.value,
+        detail: { kind: "parser-text", parser: "node", text: "ENOTEMPTY" },
+      },
     });
     const tree = createDirectoryTreePort({
       directory: createDirectory(
@@ -167,7 +187,11 @@ describe("createDirectoryTreePort", () => {
 
     expect(removed).toEqual({
       outcome: "failed",
-      error: { kind: "directory-tree-unremovable", path: folder.value, detail: "ENOTEMPTY" },
+      error: {
+        kind: "directory-tree-unremovable",
+        path: folder.value,
+        detail: { kind: "parser-text", parser: "node", text: "ENOTEMPTY" },
+      },
     });
   });
 });

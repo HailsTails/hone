@@ -72,7 +72,7 @@ const writeStagedTree = (request: {
     disposition: mapEntryToStagedDisposition,
   });
   return copied.outcome === "failed"
-    ? createFileStepFailure({ step: "stage", path: from, detail: copied.error.detail })
+    ? createFileStepFailure({ step: "stage", path: from, detail: copied.error })
     : copied;
 };
 
@@ -163,7 +163,7 @@ const createBundleInStage = (
 export const createStagedBundle = async (request: BundleRequest): Promise<Built<Bundle>> => {
   const stage = request.context.createStage({ prefix: STAGE_PREFIX });
   if (stage.outcome === "failed") {
-    return { outcome: "failed", error: { kind: "stage-uncreatable", detail: stage.error.detail } };
+    return { outcome: "failed", error: { kind: "stage-uncreatable", detail: stage.error } };
   }
   const bundled = await createBundleInStage({
     ...request,
@@ -171,6 +171,6 @@ export const createStagedBundle = async (request: BundleRequest): Promise<Built<
   });
   const removed = request.context.removeStage({ path: stage.value });
   return bundled.outcome === "ok" && removed.outcome === "failed"
-    ? createFileStepFailure({ step: "remove", path: stage.value, detail: removed.error.detail })
+    ? createFileStepFailure({ step: "remove", path: stage.value, detail: removed.error })
     : bundled;
 };

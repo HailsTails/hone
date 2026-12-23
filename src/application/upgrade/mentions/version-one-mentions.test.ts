@@ -9,13 +9,6 @@ import { mentionsInText, versionOneMentionsOf } from "./version-one-mentions.ts"
 
 const CI = ".github/workflows/ci.yml";
 
-const TRACKED = [
-  "package.json",
-  ".claude/agents/reviewer.md",
-  "disciplines.json",
-  "vendor-sub",
-] as const;
-
 describe("mentionsInText", () => {
   it("names each line that holds a version 1 file name, once, by its line number", () => {
     const ci = createRepoPath(CI);
@@ -79,27 +72,24 @@ describe("mentionsInText", () => {
 });
 
 describe("versionOneMentionsOf", () => {
-  it("reads each tracked file, dot-folders included, drops a file the upgrade removed without reading it, and names a file it cannot read", () => {
+  it("reads each tracked file, dot-folders included, without reading a file the upgrade removed", () => {
     const roots = everyOk({
       entries: ["/repo", "/repo/disciplines.json"] as const,
       resolve: createAbsoluteRoot,
     });
     assert(roots.outcome === "ok");
     const [repoRoot, disciplinesJson] = roots.value;
-    const tracked = everyOk({ entries: TRACKED, resolve: createRepoPath });
+    const tracked = everyOk({
+      entries: [
+        "package.json",
+        ".claude/agents/reviewer.md",
+        "disciplines.json",
+        "vendor-sub",
+      ] as const,
+      resolve: createRepoPath,
+    });
     assert(tracked.outcome === "ok");
-    const read = vi
-      .fn<FileTextPort["read"]>()
-      .mockReturnValueOnce({ outcome: "ok", value: '{ "files": ["disciplines.json"] }' })
-      .mockReturnValueOnce({ outcome: "ok", value: "reads disciplines.eslint.mjs" })
-      .mockReturnValueOnce({
-        outcome: "failed",
-        error: {
-          kind: "unreadable",
-          path: "/repo/vendor-sub",
-          detail: "EISDIR: illegal operation on a directory, read",
-        },
-      });
+    const read = vi.fn<FileTextPort["read"]>().mockReturnValue({ outcome: "ok", value: "" });
     const join = vi
       .fn<PathPort["join"]>()
       .mockReturnValueOnce("/repo/package.json")
@@ -107,10 +97,44 @@ describe("versionOneMentionsOf", () => {
       .mockReturnValueOnce("/repo/disciplines.json")
       .mockReturnValueOnce("/repo/vendor-sub");
 
-    const mentions = versionOneMentionsOf({
+    versionOneMentionsOf({
       tracked: tracked.value,
       removed: [disciplinesJson],
       repoRoot,
+      fileText: { read },
+      path: { join },
+    });
+
+    const readOver = read.mock.calls;
+
+    expect(readOver).toEqual([
+      [{ path: "/repo/package.json" }],
+      [{ path: "/repo/.claude/agents/reviewer.md" }],
+      [{ path: "/repo/vendor-sub" }],
+    ]);
+  });
+
+  it("names the mentions of every file it reads, by file", () => {
+    const repoRoot = createAbsoluteRoot("/repo");
+    assert(repoRoot.outcome === "ok");
+    const tracked = everyOk({
+      entries: ["package.json", ".claude/agents/reviewer.md"] as const,
+      resolve: createRepoPath,
+    });
+    assert(tracked.outcome === "ok");
+    const read = vi
+      .fn<FileTextPort["read"]>()
+      .mockReturnValueOnce({ outcome: "ok", value: '{ "files": ["disciplines.json"] }' })
+      .mockReturnValueOnce({ outcome: "ok", value: "reads disciplines.eslint.mjs" });
+    const join = vi
+      .fn<PathPort["join"]>()
+      .mockReturnValueOnce("/repo/package.json")
+      .mockReturnValueOnce("/repo/.claude/agents/reviewer.md");
+
+    const mentions = versionOneMentionsOf({
+      tracked: tracked.value,
+      removed: [],
+      repoRoot: repoRoot.value,
       fileText: { read },
       path: { join },
     });
@@ -120,12 +144,46 @@ describe("versionOneMentionsOf", () => {
         { file: "package.json", line: 1 },
         { file: ".claude/agents/reviewer.md", line: 1 },
       ],
-      unread: [{ file: "vendor-sub", detail: "EISDIR: illegal operation on a directory, read" }],
+      unread: [],
     });
-    expect(read.mock.calls).toEqual([
-      [{ path: "/repo/package.json" }],
-      [{ path: "/repo/.claude/agents/reviewer.md" }],
-      [{ path: "/repo/vendor-sub" }],
-    ]);
+  });
+
+  it("names a file it cannot read, with why, beside the mentions of the files it can", () => {
+    const repoRoot = createAbsoluteRoot("/repo");
+    assert(repoRoot.outcome === "ok");
+    const tracked = everyOk({
+      entries: ["vendor-sub", "package.json"] as const,
+      resolve: createRepoPath,
+    });
+    assert(tracked.outcome === "ok");
+    const detail = {
+      kind: "parser-text",
+      parser: "node",
+      text: "EISDIR: illegal operation on a directory, read",
+    } as const;
+    const read = vi
+      .fn<FileTextPort["read"]>()
+      .mockReturnValueOnce({
+        outcome: "failed",
+        error: { kind: "unreadable", path: "/repo/vendor-sub", detail },
+      })
+      .mockReturnValueOnce({ outcome: "ok", value: "reads disciplines.eslint.mjs" });
+    const join = vi
+      .fn<PathPort["join"]>()
+      .mockReturnValueOnce("/repo/vendor-sub")
+      .mockReturnValueOnce("/repo/package.json");
+
+    const mentions = versionOneMentionsOf({
+      tracked: tracked.value,
+      removed: [],
+      repoRoot: repoRoot.value,
+      fileText: { read },
+      path: { join },
+    });
+
+    expect(mentions).toEqual({
+      mentions: [{ file: "package.json", line: 1 }],
+      unread: [{ file: "vendor-sub", detail }],
+    });
   });
 });

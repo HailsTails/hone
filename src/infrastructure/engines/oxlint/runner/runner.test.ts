@@ -716,7 +716,7 @@ describe("createOxlintRunner", () => {
           error: {
             kind: "unreadable",
             path: "/repo/hone.oxlint.json",
-            detail: "Missing projection",
+            detail: { kind: "parser-text", parser: "node", text: "Missing projection" },
           },
         }),
       },

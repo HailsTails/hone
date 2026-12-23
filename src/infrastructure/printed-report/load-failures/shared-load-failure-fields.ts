@@ -1,3 +1,4 @@
+import type { ParserText } from "../../../domain/report/parser-text.ts";
 import type {
   CatalogueNotRead,
   OutdatedForm,
@@ -18,6 +19,7 @@ import { mapInstallRootCauseToText } from "./install-root-cause-text.ts";
 import { mapMalformedDetailToText } from "./malformed-detail-text.ts";
 import { MEASUREMENT_FAULT_FIELDS } from "./measurement-fault-fields.ts";
 import { RULE_SET_FAULT_FIELDS } from "./rule-set-fault-fields.ts";
+import { mapUnreadableDetailToText } from "./unreadable-detail-text.ts";
 
 type UpgradeWording = { readonly upgradeCommand: string | undefined };
 
@@ -64,8 +66,12 @@ const mapDetailToFields = (request: {
 }): readonly string[] => [request.failure.kind, request.failure.detail];
 
 const mapPathAndDetailToFields = (request: {
-  readonly failure: { readonly kind: string; readonly path: string; readonly detail: string };
-}): readonly string[] => [request.failure.kind, request.failure.path, request.failure.detail];
+  readonly failure: {
+    readonly kind: string;
+    readonly path: string;
+    readonly detail: ParserText<"node">;
+  };
+}): readonly string[] => [request.failure.kind, request.failure.path, request.failure.detail.text];
 
 const mapNameToFields = (request: {
   readonly failure: { readonly kind: string; readonly name: string };
@@ -81,7 +87,11 @@ const SHARED_LOAD_FAILURE_FIELDS: FailureFieldsTable<SharedLoadFailure, UpgradeW
     failure.url,
     mapInstallRootCauseToText(failure),
   ],
-  "file-unreadable": mapPathAndDetailToFields,
+  "file-unreadable": ({ failure }) => [
+    failure.kind,
+    failure.path,
+    mapUnreadableDetailToText(failure),
+  ],
   "file-malformed": ({ failure }) => [
     failure.kind,
     failure.path,
@@ -97,7 +107,7 @@ const SHARED_LOAD_FAILURE_FIELDS: FailureFieldsTable<SharedLoadFailure, UpgradeW
     failure.kind,
     failure.file,
     "could not remove the projection file:",
-    failure.detail,
+    failure.detail.text,
   ],
   "unsupported-version": ({ failure }) => [
     failure.kind,

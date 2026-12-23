@@ -68,7 +68,11 @@ describe("CD-7 existing categorical path checks", () => {
     assert(prepared.outcome === "ok");
     const readText = vi.fn<WalkerFile["readText"]>().mockReturnValue({
       outcome: "failed",
-      error: { kind: "file-unreadable", file: file.value, detail: "unexpected read" },
+      error: {
+        kind: "file-unreadable",
+        file: file.value,
+        detail: { kind: "parser-text", parser: "node", text: "unexpected read" },
+      },
     });
 
     const observation = prepared.value.createFileCheck({ file: file.value, readText });
@@ -106,7 +110,11 @@ describe("CD-7 existing categorical path checks", () => {
       const file = repoPathSchema.parse(fileName);
       const readText = vi.fn<WalkerFile["readText"]>().mockReturnValue({
         outcome: "failed",
-        error: { kind: "file-unreadable", file, detail: "unexpected read" },
+        error: {
+          kind: "file-unreadable",
+          file,
+          detail: { kind: "parser-text", parser: "node", text: "unexpected read" },
+        },
       });
 
       assert(loadedParsePort.outcome === "ok");
@@ -294,7 +302,11 @@ describe("CD-7 existing categorical path checks", () => {
     const file = repoPathSchema.parse(fileName);
     const readText = vi.fn<WalkerFile["readText"]>().mockReturnValue({
       outcome: "failed",
-      error: { kind: "file-unreadable", file, detail: "unexpected read" },
+      error: {
+        kind: "file-unreadable",
+        file,
+        detail: { kind: "parser-text", parser: "node", text: "unexpected read" },
+      },
     });
 
     assert(loadedParsePort.outcome === "ok");

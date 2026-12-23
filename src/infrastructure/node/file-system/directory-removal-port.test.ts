@@ -38,7 +38,7 @@ describe("createDirectoryRemovalPort", () => {
       error: {
         kind: "directory-unremovable",
         path: folder.value,
-        detail: "ENOTEMPTY: directory not empty",
+        detail: { kind: "parser-text", parser: "node", text: "ENOTEMPTY: directory not empty" },
       },
     });
   });

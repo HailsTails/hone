@@ -82,7 +82,11 @@ describe("removeSettingsListEntries", () => {
     const settingsText: SettingsText = {
       read: vi.fn<SettingsText["read"]>().mockReturnValue({
         outcome: "failed",
-        error: { kind: "file-unreadable", path: "/repo/hone.config.json", detail: "ENOENT" },
+        error: {
+          kind: "file-unreadable",
+          path: "/repo/hone.config.json",
+          detail: { kind: "parser-text", parser: "node", text: "ENOENT" },
+        },
       }),
       write: vi.fn<SettingsText["write"]>(),
     };
@@ -96,7 +100,11 @@ describe("removeSettingsListEntries", () => {
 
     expect(removed).toEqual({
       outcome: "failed",
-      error: { kind: "file-unreadable", path: "/repo/hone.config.json", detail: "ENOENT" },
+      error: {
+        kind: "file-unreadable",
+        path: "/repo/hone.config.json",
+        detail: { kind: "parser-text", parser: "node", text: "ENOENT" },
+      },
     });
     expect(settingsText.write).not.toHaveBeenCalled();
   });
@@ -110,7 +118,11 @@ describe("removeSettingsListEntries", () => {
         .mockReturnValue({ outcome: "ok", value: '{ "exclude": ["dist"] }' }),
       write: vi.fn<SettingsText["write"]>().mockReturnValue({
         outcome: "failed",
-        error: { kind: "file-unwritable", path: "/repo/hone.config.json", detail: "EACCES" },
+        error: {
+          kind: "file-unwritable",
+          path: "/repo/hone.config.json",
+          detail: { kind: "parser-text", parser: "node", text: "EACCES" },
+        },
       }),
     };
     const editor: SettingsListEditor = {
@@ -125,7 +137,11 @@ describe("removeSettingsListEntries", () => {
 
     expect(removed).toEqual({
       outcome: "failed",
-      error: { kind: "file-unwritable", path: "/repo/hone.config.json", detail: "EACCES" },
+      error: {
+        kind: "file-unwritable",
+        path: "/repo/hone.config.json",
+        detail: { kind: "parser-text", parser: "node", text: "EACCES" },
+      },
     });
   });
 });

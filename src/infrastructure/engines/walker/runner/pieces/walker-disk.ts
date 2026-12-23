@@ -13,9 +13,7 @@ export const portsDisk = (request: {
   readKind: ({ path }) => request.entryKind.kindOf({ path }),
   readText: ({ path }) => {
     const text = request.fileText.read({ path });
-    return text.outcome === "failed"
-      ? { outcome: "failed", error: { detail: text.error.detail } }
-      : text;
+    return text.outcome === "failed" ? { outcome: "failed", error: text.error.detail } : text;
   },
 });
 
@@ -46,7 +44,7 @@ export const textsDisk = (request: {
     readText: ({ path }) => {
       const text = files.get(path);
       return text === undefined
-        ? { outcome: "failed", error: { detail: `${path} is not a file` } }
+        ? { outcome: "failed", error: { kind: "not-a-file", path } }
         : { outcome: "ok", value: text };
     },
   };

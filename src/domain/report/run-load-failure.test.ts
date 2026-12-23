@@ -50,10 +50,18 @@ describe("createRunLoadFailure, a failure no context owns yet", () => {
     },
     {
       name: "file-unreadable",
-      source: { kind: "file-unreadable", path: "hone.config.json", detail: "EACCES" },
+      source: {
+        kind: "file-unreadable",
+        path: "hone.config.json",
+        detail: { kind: "parser-text", parser: "node", text: "EACCES" },
+      },
       failure: {
         context: "shared",
-        failure: { kind: "file-unreadable", path: "hone.config.json", detail: "EACCES" },
+        failure: {
+          kind: "file-unreadable",
+          path: "hone.config.json",
+          detail: { kind: "parser-text", parser: "node", text: "EACCES" },
+        },
       },
     },
     {
@@ -255,7 +263,11 @@ describe("createRunLoadFailure, records that could not be read", () => {
     assert(folder.outcome === "ok");
     const source: RunLoadFailureSource = {
       kind: "records-folder",
-      failure: { kind: "records-folder-unreadable", folder: folder.value, detail: "EACCES" },
+      failure: {
+        kind: "records-folder-unreadable",
+        folder: folder.value,
+        detail: { kind: "parser-text", parser: "node", text: "EACCES" },
+      },
     };
 
     const tagged = createRunLoadFailure({ source });

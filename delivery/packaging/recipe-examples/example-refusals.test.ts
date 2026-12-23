@@ -90,10 +90,20 @@ describe("findExampleRefusals", () => {
     {
       name: "a page it could not read, and the form left without an example",
       pages: [
-        { kind: "unreadable", recipe: "stub-with-vi-fn", example: "a-let", detail: "EACCES" },
+        {
+          kind: "unreadable",
+          recipe: "stub-with-vi-fn",
+          example: "a-let",
+          detail: { kind: "parser-text", parser: "node", text: "EACCES" },
+        },
       ],
       refusals: [
-        { kind: "page-unreadable", recipe: "stub-with-vi-fn", example: "a-let", detail: "EACCES" },
+        {
+          kind: "page-unreadable",
+          recipe: "stub-with-vi-fn",
+          example: "a-let",
+          detail: { kind: "parser-text", parser: "node", text: "EACCES" },
+        },
         { kind: "form-without-an-example", check: "rebinding#test-body", form: "a-let" },
       ],
     },

@@ -847,7 +847,7 @@ describe("createSymptomCatalogueRepository over a team's rule set", () => {
           error: {
             kind: "directory-unreadable",
             path: rulesFolder,
-            detail: "EACCES",
+            detail: { kind: "parser-text", parser: "node", text: "EACCES" },
           },
         }),
       create: vi.fn<DirectoryPort["create"]>(),
@@ -863,7 +863,11 @@ describe("createSymptomCatalogueRepository over a team's rule set", () => {
 
     expect(held).toEqual({
       outcome: "failed",
-      error: { kind: "file-unreadable", path: "/repo/team-rules/rules", detail: "EACCES" },
+      error: {
+        kind: "file-unreadable",
+        path: "/repo/team-rules/rules",
+        detail: { kind: "parser-text", parser: "node", text: "EACCES" },
+      },
     });
   });
 });

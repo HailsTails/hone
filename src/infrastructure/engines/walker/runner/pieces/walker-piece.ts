@@ -4,7 +4,10 @@ import type { RepoPath } from "../../../../../domain/repository/repo-path-types.
 import type { Result } from "../../../../../domain/result.ts";
 import type { CheckBinding } from "../../../../../domain/runner/check-binding.ts";
 import type { CheckHit } from "../../../../../domain/runner/check-observations.ts";
-import type { PieceFailure } from "../../../../../domain/runner/piece-failure-types.ts";
+import type {
+  DiskTextFault,
+  PieceFailure,
+} from "../../../../../domain/runner/piece-failure-types.ts";
 import type { GeneratedFiles, Layer } from "../../../../../domain/settings/conventions.ts";
 import type { TestFiles } from "../../../../../domain/settings/test-files.ts";
 import type {
@@ -54,9 +57,7 @@ export type PreparedWalkerCheck = {
 export type WalkerDisk = {
   readonly root: string;
   readonly readKind: (request: { readonly path: string }) => "file" | "directory" | "absent";
-  readonly readText: (request: {
-    readonly path: string;
-  }) => Result<string, { readonly detail: string }>;
+  readonly readText: (request: { readonly path: string }) => Result<string, DiskTextFault>;
 };
 
 export type WalkerRepository = {

@@ -1,3 +1,4 @@
+import type { ParserText } from "../../../domain/report/parser-text.ts";
 import type { AbsolutePath } from "../../../domain/repository/absolute-path-types.ts";
 import type { FilePresence } from "../../../domain/repository/file-presence.ts";
 import type { Result } from "../../../domain/result.ts";
@@ -7,7 +8,7 @@ export type FileReadResult = Result<
   {
     readonly kind: "unreadable";
     readonly path: string;
-    readonly detail: string;
+    readonly detail: ParserText<"node">;
   }
 >;
 
@@ -16,7 +17,7 @@ export type FileWriteResult = Result<
   {
     readonly kind: "unwritable";
     readonly path: string;
-    readonly detail: string;
+    readonly detail: ParserText<"node">;
   }
 >;
 

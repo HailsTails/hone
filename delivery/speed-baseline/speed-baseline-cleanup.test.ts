@@ -86,7 +86,11 @@ describe("removeSpeedSides", () => {
         directories: {
           remove: vi.fn<DirectoryRemovalPort["remove"]>().mockReturnValue({
             outcome: "failed",
-            error: { kind: "directory-unremoved", directory: baseline, detail: "EBUSY" },
+            error: {
+              kind: "directory-unremoved",
+              directory: baseline,
+              detail: { kind: "parser-text", parser: "node", text: "EBUSY" },
+            },
           }),
         },
       },
@@ -96,7 +100,11 @@ describe("removeSpeedSides", () => {
     });
 
     expect(leftovers).toEqual([
-      { kind: "directory-unremoved", directory: "/work/baseline", detail: "EBUSY" },
+      {
+        kind: "directory-unremoved",
+        directory: "/work/baseline",
+        detail: { kind: "parser-text", parser: "node", text: "EBUSY" },
+      },
     ]);
   });
 });

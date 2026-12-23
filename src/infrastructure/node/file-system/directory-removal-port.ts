@@ -1,5 +1,5 @@
 import type { DirectoryRemovalPort } from "../../../application/ports/file-system/directory-removal-port.ts";
-import { failureDetailOf } from "../../../domain/failure-detail.ts";
+import { createNodeText } from "../../../domain/process/node-text.ts";
 import type { AbsolutePath } from "../../../domain/repository/absolute-path-types.ts";
 import { removeEmptyDirectory } from "./file-system-port.ts";
 
@@ -20,7 +20,7 @@ export const createDirectoryRemovalPort = (options: {
         error: {
           kind: "directory-unremovable",
           path: request.path,
-          detail: failureDetailOf({ thrown }),
+          detail: createNodeText({ thrown }),
         },
       };
     }

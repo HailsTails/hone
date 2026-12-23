@@ -33,7 +33,7 @@ const readOwnPackageNames = (request: {
           ? text
           : {
               outcome: "failed",
-              error: { kind: "file-unreadable", file, detail: text.error.detail },
+              error: { kind: "file-unreadable", file, detail: text.error },
             };
       },
     });

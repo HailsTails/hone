@@ -1,5 +1,7 @@
 import { z } from "zod";
 
+import { failureDetailOf } from "../../../../domain/failure-detail.ts";
+import { createNodeText } from "../../../../domain/process/node-text.ts";
 import type { Result } from "../../../../domain/result.ts";
 import type {
   FoundPeer,
@@ -134,15 +136,19 @@ const thrownState = (request: {
   readonly packageName: string;
 }): FoundPeer => {
   const parsed = moduleErrorSchema.safeParse(request.thrown);
+  if (!parsed.success) {
+    return {
+      state: "unloadable",
+      cause: { kind: "unconverted", text: failureDetailOf({ thrown: request.thrown }) },
+    };
+  }
   if (
-    parsed.success &&
     parsed.data.code === MODULE_NOT_FOUND &&
     parsed.data.message.includes(`'${request.packageName}'`)
   ) {
     return { state: "not-installed" };
   }
-  const detail = request.thrown instanceof Error ? request.thrown.message : String(request.thrown);
-  return { state: "unloadable", detail };
+  return { state: "unloadable", cause: createNodeText({ thrown: request.thrown }) };
 };
 
 const slashed = (request: { readonly path: string }): string =>
@@ -231,7 +237,11 @@ const unlocatedPeer = (request: {
     requirement: request.requirement,
     found: {
       state: "unloadable",
-      detail: `${request.unlocatable.url} (${request.unlocatable.detail})`,
+      cause: {
+        kind: "package-unlocatable",
+        url: request.unlocatable.url,
+        detail: request.unlocatable.detail,
+      },
     },
   });
 

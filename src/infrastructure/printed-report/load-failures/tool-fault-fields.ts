@@ -18,7 +18,7 @@ export const TOOL_FAULT_FIELDS: FailureFieldsTable<ToolFault, unknown> = {
   ],
   "piece-unreadable": ({ failure }) => [
     `the piece ${failure.pieceFile} cannot be read:`,
-    failure.detail,
+    failure.detail.text,
   ],
   "piece-unbuilt": ({ failure }) => [
     `the piece ${failure.pieceFile} cannot be built:`,
@@ -46,7 +46,7 @@ export const TOOL_FAULT_FIELDS: FailureFieldsTable<ToolFault, unknown> = {
   ],
   "install-manifest-unreadable": ({ failure }) => [
     `the core install's ${failure.manifest} cannot be read:`,
-    failure.detail,
+    failure.detail.text,
   ],
   "install-manifest-unparseable": ({ failure }) => [
     `the core install's ${failure.manifest} is not JSON:`,
@@ -75,11 +75,11 @@ export const TOOL_FAULT_FIELDS: FailureFieldsTable<ToolFault, unknown> = {
   "projection-unread": ({ failure }) => [`the projection at ${failure.file} was not read`],
   "projection-unwritten": ({ failure }) => [
     `the projection at ${failure.file} cannot be written:`,
-    failure.detail,
+    failure.detail.text,
   ],
   "projection-unremoved": ({ failure }) => [
     `the projection at ${failure.file} cannot be removed:`,
-    failure.detail,
+    failure.detail.text,
   ],
   "version-one-plugin-missing": ({ failure }) => [
     `the version 1 projection imports the ${failure.namespace} rules, but the projection steps gave no plugin for them`,

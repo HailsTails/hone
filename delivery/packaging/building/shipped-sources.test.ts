@@ -93,7 +93,7 @@ describe("readPackagePlan", () => {
       .mockReturnValueOnce({ outcome: "ok", value: [] })
       .mockReturnValueOnce({
         outcome: "failed",
-        error: { kind: "effect-failed", detail: "EACCES" },
+        error: { kind: "parser-text", parser: "node", text: "EACCES" },
       })
       .mockReturnValue({ outcome: "ok", value: [] });
 
@@ -109,7 +109,12 @@ describe("readPackagePlan", () => {
 
     expect(plan).toEqual({
       outcome: "failed",
-      error: { kind: "file-step-failed", step: "list", path: "rules", detail: "EACCES" },
+      error: {
+        kind: "file-step-failed",
+        step: "list",
+        path: "rules",
+        detail: { kind: "parser-text", parser: "node", text: "EACCES" },
+      },
     });
   });
 
@@ -119,7 +124,7 @@ describe("readPackagePlan", () => {
       error: {
         kind: "unreadable",
         path: "/pkg/src/infrastructure/engines/walker/CD-15/piece.json",
-        detail: "EACCES",
+        detail: { kind: "parser-text", parser: "node", text: "EACCES" },
       },
     });
 
@@ -152,7 +157,7 @@ describe("readPackagePlan", () => {
           kind: "file-step-failed",
           step: "read",
           path: "/pkg/src/infrastructure/engines/walker/CD-15/piece.json",
-          detail: "EACCES",
+          detail: { kind: "parser-text", parser: "node", text: "EACCES" },
         },
       },
       read: [[{ path: "/pkg/src/infrastructure/engines/walker/CD-15/piece.json" }]],

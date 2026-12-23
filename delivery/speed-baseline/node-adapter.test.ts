@@ -286,7 +286,11 @@ describe("createOxlintLaunchPort count", () => {
       directories: {
         create: vi.fn<DirectoryPort["create"]>().mockReturnValue({
           outcome: "failed",
-          error: { kind: "directory-uncreatable", path: temporaryFolder, detail: "EACCES" },
+          error: {
+            kind: "directory-uncreatable",
+            path: temporaryFolder,
+            detail: { kind: "parser-text", parser: "node", text: "EACCES" },
+          },
         }),
         list: vi.fn<DirectoryPort["list"]>(),
       },
@@ -306,7 +310,7 @@ describe("createOxlintLaunchPort count", () => {
         error: {
           kind: "oxlint-launches-unread",
           path: "/work/copy/.tmp/oxlint-launches",
-          detail: "EACCES",
+          detail: { kind: "parser-text", parser: "node", text: "EACCES" },
         },
       },
       created: [],
@@ -368,7 +372,11 @@ describe("createOxlintLaunchPort count", () => {
           .mockReturnValue({ outcome: "ok", value: undefined }),
         list: vi.fn<DirectoryPort["list"]>().mockReturnValue({
           outcome: "failed",
-          error: { kind: "directory-unreadable", path: temporaryFolder, detail: "ENOENT" },
+          error: {
+            kind: "directory-unreadable",
+            path: temporaryFolder,
+            detail: { kind: "parser-text", parser: "node", text: "ENOENT" },
+          },
         }),
       },
       path: { join: vi.fn<PathPort["join"]>().mockReturnValue("/work/copy/.tmp/oxlint-launches") },
@@ -386,7 +394,7 @@ describe("createOxlintLaunchPort count", () => {
       error: {
         kind: "oxlint-launches-unread",
         path: "/work/copy/.tmp/oxlint-launches",
-        detail: "ENOENT",
+        detail: { kind: "parser-text", parser: "node", text: "ENOENT" },
       },
     });
   });

@@ -9,7 +9,11 @@ describe("mapFoundTreeFailureToText", () => {
     assert(file.outcome === "ok");
 
     const text = mapFoundTreeFailureToText({
-      failure: { kind: "found-tree-file-unreadable", file: file.value, detail: "EISDIR" },
+      failure: {
+        kind: "found-tree-file-unreadable",
+        file: file.value,
+        detail: { kind: "parser-text", parser: "node", text: "EISDIR" },
+      },
     });
 
     expect(text).toMatch(/^rules\/acme\/old\.json .*"EISDIR"$/u);
@@ -19,7 +23,11 @@ describe("mapFoundTreeFailureToText", () => {
     const text = mapFoundTreeFailureToText({
       failure: {
         kind: "found-tree-records-unreadable",
-        failure: { kind: "file-unreadable", path: "discipline-exceptions.json", detail: "EACCES" },
+        failure: {
+          kind: "file-unreadable",
+          path: "discipline-exceptions.json",
+          detail: { kind: "parser-text", parser: "node", text: "EACCES" },
+        },
       },
     });
 

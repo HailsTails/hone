@@ -28,11 +28,23 @@ describe("oxlintFaultSchema", () => {
     { kind: "oxlint-request-unmeasured" },
     { kind: "oxlint-listed-files-unlinted" },
     { kind: "oxlint-selected-rules-unmeasured" },
-    { kind: "oxlint-workspace-file-unwritten", path: "/tmp/hone-1/a.ts", detail: "EROFS" },
-    { kind: "oxlint-workspace-folder-uncreated", path: "/tmp/hone-1/src", detail: "ENOSPC" },
+    {
+      kind: "oxlint-workspace-file-unwritten",
+      path: "/tmp/hone-1/a.ts",
+      detail: { kind: "parser-text", parser: "node", text: "EROFS" },
+    },
+    {
+      kind: "oxlint-workspace-folder-uncreated",
+      path: "/tmp/hone-1/src",
+      detail: { kind: "parser-text", parser: "node", text: "ENOSPC" },
+    },
     {
       kind: "temporary-directory-failed",
-      failure: { kind: "unremoved", path: "/tmp/hone-1", detail: "EBUSY" },
+      failure: {
+        kind: "unremoved",
+        path: "/tmp/hone-1",
+        detail: { kind: "parser-text", parser: "node", text: "EBUSY" },
+      },
     },
   ])("reads an Oxlint fault of $kind back with its data", (fault) => {
     const parsed = oxlintFaultSchema.safeParse(fault);

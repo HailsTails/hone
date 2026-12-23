@@ -44,11 +44,11 @@ export const OXLINT_FAULT_FIELDS: FailureFieldsTable<OxlintFault, unknown> = {
   "oxlint-selected-rules-unmeasured": () => ["Oxlint did not measure the selected Hone rules"],
   "oxlint-workspace-file-unwritten": ({ failure }) => [
     `${failure.path} cannot be written:`,
-    failure.detail,
+    failure.detail.text,
   ],
   "oxlint-workspace-folder-uncreated": ({ failure }) => [
     `the folder ${failure.path} cannot be created:`,
-    failure.detail,
+    failure.detail.text,
   ],
   "temporary-directory-failed": ({ failure }) => [
     mapTemporaryDirectoryFailureToText({ failure: failure.failure }),

@@ -9,7 +9,11 @@ describe("TOOL_FAULT_FIELDS", () => {
   it.each<{ readonly fault: ToolFault; readonly carried: RegExp }>([
     { fault: { kind: "unconverted", text: "ESLint exited 2" }, carried: /^ESLint exited 2$/u },
     {
-      fault: { kind: "piece-unreadable", pieceFile: "/install/piece.json", detail: "EACCES" },
+      fault: {
+        kind: "piece-unreadable",
+        pieceFile: "/install/piece.json",
+        detail: { kind: "parser-text", parser: "node", text: "EACCES" },
+      },
       carried: /\/install\/piece\.json\b.*\bEACCES$/u,
     },
     {
@@ -83,7 +87,7 @@ describe("TOOL_FAULT_FIELDS", () => {
       fault: {
         kind: "install-manifest-unreadable",
         manifest: "/install/package.json",
-        detail: "ENOENT",
+        detail: { kind: "parser-text", parser: "node", text: "ENOENT" },
       },
       carried: /\/install\/package\.json\b.*\bENOENT$/u,
     },
@@ -126,11 +130,17 @@ describe("TOOL_FAULT_FIELDS", () => {
   it.each([
     { fault: { kind: "projection-unread" }, carried: /\bsrc\/a\.ts\b/u },
     {
-      fault: { kind: "projection-unwritten", detail: "EROFS" },
+      fault: {
+        kind: "projection-unwritten",
+        detail: { kind: "parser-text", parser: "node", text: "EROFS" },
+      },
       carried: /\bsrc\/a\.ts\b.*\bEROFS$/u,
     },
     {
-      fault: { kind: "projection-unremoved", detail: "EPERM" },
+      fault: {
+        kind: "projection-unremoved",
+        detail: { kind: "parser-text", parser: "node", text: "EPERM" },
+      },
       carried: /\bsrc\/a\.ts\b.*\bEPERM$/u,
     },
     { fault: { kind: "inline-config-unreadable" }, carried: /^src\/a\.ts:/u },

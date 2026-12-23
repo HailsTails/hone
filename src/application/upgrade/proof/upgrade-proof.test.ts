@@ -2472,13 +2472,13 @@ describe("upgradeProof", () => {
         stopped: {
           effect: { kind: "remove-file", path: paths.carveOutFile },
           outcome: "failed",
-          detail: "EBUSY",
+          detail: { kind: "parser-text", parser: "node", text: "EBUSY" },
         },
       }),
       failure: {
         kind: "unremovable",
         path: CARVE_OUT_FILE,
-        detail: "EBUSY",
+        detail: { kind: "parser-text", parser: "node", text: "EBUSY" },
         removed: { files: [], folders: [] },
       },
       remaining: [CARVE_OUT_FILE, VERSION_ONE_PROJECTION, VERSION_ONE_SETTINGS],
@@ -2501,13 +2501,13 @@ describe("upgradeProof", () => {
         stopped: {
           effect: { kind: "remove-file", path: paths.versionOneProjection },
           outcome: "failed",
-          detail: "the removal threw",
+          detail: { kind: "parser-text", parser: "node", text: "the removal threw" },
         },
       }),
       failure: {
         kind: "unremovable",
         path: VERSION_ONE_PROJECTION,
-        detail: "the removal threw",
+        detail: { kind: "parser-text", parser: "node", text: "the removal threw" },
         removed: { files: [CARVE_OUT_FILE], folders: [VERSION_ONE_RECORDS_FOLDER] },
       },
       remaining: [VERSION_ONE_PROJECTION, VERSION_ONE_SETTINGS],
@@ -2774,7 +2774,10 @@ describe("upgradeProof", () => {
     const carveOut = createCarveOut({ loops, file: carveOutFile });
     const paths = WRITTEN_PATHS;
     assert(isEveryValue(paths, isAbsolutePath));
-    const detail = { kind: "undo-failed", detail: "EBUSY" } as const;
+    const detail = {
+      kind: "undo-failed",
+      detail: { kind: "parser-text", parser: "node", text: "EBUSY" },
+    } as const;
     const unrestored = [{ written: "file-created", path: paths.debtPath, detail }] as const;
     const undo = vi
       .fn<ProofEffects["undo"]>()
@@ -2909,7 +2912,10 @@ describe("upgradeProof", () => {
       }),
       error: {
         kind: "version-one-project-failed",
-        failure: { kind: "unexpected-error", detail: "disk full" },
+        failure: {
+          kind: "unexpected-error",
+          detail: "disk full",
+        },
         unrestored: [],
         removedByVersionOne: [],
       },

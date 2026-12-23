@@ -256,7 +256,10 @@ describe("loadedPeer", () => {
             packageName: "eslint",
             peer: "optional",
             supported: "^9.28.0 || ^10.0.0",
-            found: { state: "unloadable", detail: "[object Object]" },
+            found: {
+              state: "unloadable",
+              cause: { kind: "parser-text", parser: "node", text: "[object Object]" },
+            },
           },
         ],
       },
@@ -292,7 +295,14 @@ describe("loadedPeer", () => {
             packageName: "eslint",
             peer: "optional",
             supported: "^9.28.0 || ^10.0.0",
-            found: { state: "unloadable", detail: "node:eslint (the text is not a file: URL)" },
+            found: {
+              state: "unloadable",
+              cause: {
+                kind: "package-unlocatable",
+                url: "node:eslint",
+                detail: "the text is not a file: URL",
+              },
+            },
           },
         ],
       },
@@ -409,14 +419,17 @@ describe("loadedPeer", () => {
             packageName: "eslint",
             peer: "optional",
             supported: "^9.28.0 || ^10.0.0",
-            found: { state: "unloadable", detail: "[object Object]" },
+            found: {
+              state: "unloadable",
+              cause: { kind: "parser-text", parser: "node", text: "[object Object]" },
+            },
           },
         ],
       },
     });
   });
 
-  it("names the package unloadable when its version cannot be read", async () => {
+  it("names the package unloadable, without tagging the text as Node's, when its version cannot be read", async () => {
     const request = createPeerRequest({ version: "10.11.0", location: REPOSITORY_PACKAGE });
     const unavailable = new Error("no version export");
     const versionOf = vi.fn<(peer: object) => string>().mockThrow(unavailable);
@@ -432,7 +445,10 @@ describe("loadedPeer", () => {
             packageName: "eslint",
             peer: "optional",
             supported: "^9.28.0 || ^10.0.0",
-            found: { state: "unloadable", detail: "no version export" },
+            found: {
+              state: "unloadable",
+              cause: { kind: "unconverted", text: "no version export" },
+            },
           },
         ],
       },

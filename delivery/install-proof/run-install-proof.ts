@@ -1,6 +1,7 @@
 import type { FileTextPort } from "../../src/application/ports/file-system/file-text-port.ts";
 import type { PathPort } from "../../src/application/ports/host/path-port.ts";
 import type { ProcessPort } from "../../src/application/ports/host/process-port.ts";
+import type { ParserText } from "../../src/domain/report/parser-text.ts";
 import type { Result } from "../../src/domain/result.ts";
 import { packageFileStemOf, TOOL_IDENTITY } from "../../src/domain/rule-set/tool-identity.ts";
 import type { TarballPackerPort } from "../packaging/packing/tarball-packer-port.ts";
@@ -105,13 +106,24 @@ const createStepFailure = (request: {
 
 const stepped = <T>(request: {
   readonly step: ProofStep;
-  readonly result: Result<T, { readonly detail: string }>;
+  readonly result: Result<T, ProofFault>;
 }): Result<T, ProofFailure> =>
   request.result.outcome === "failed"
-    ? createStepFailure({
-        step: request.step,
-        fault: { kind: "unconverted", text: request.result.error.detail },
-      })
+    ? createStepFailure({ step: request.step, fault: request.result.error })
+    : request.result;
+
+const mapFileFailureToFault = <Value>(request: {
+  readonly result: Result<Value, { readonly detail: ParserText<"node"> }>;
+}): Result<Value, ProofFault> =>
+  request.result.outcome === "failed"
+    ? { outcome: "failed", error: request.result.error.detail }
+    : request.result;
+
+const mapDetailToUnconverted = <Value>(request: {
+  readonly result: Result<Value, { readonly detail: string }>;
+}): Result<Value, ProofFault> =>
+  request.result.outcome === "failed"
+    ? { outcome: "failed", error: { kind: "unconverted", text: request.result.error.detail } }
     : request.result;
 
 const emptied = (request: {
@@ -324,7 +336,9 @@ const readExactly = (request: {
 }): Result<null, ProofFailure> => {
   const read = stepped({
     step: request.step,
-    result: request.context.reads.readConsumerFile({ path: request.path }),
+    result: mapFileFailureToFault({
+      result: request.context.reads.readConsumerFile({ path: request.path }),
+    }),
   });
   if (read.outcome === "failed") {
     return read;
@@ -409,7 +423,9 @@ const writtenFile = (request: {
   emptied({
     result: stepped({
       step: request.step,
-      result: request.context.fileText.write({ path: request.path, text: request.text }),
+      result: mapFileFailureToFault({
+        result: request.context.fileText.write({ path: request.path, text: request.text }),
+      }),
     }),
   });
 
@@ -685,7 +701,7 @@ const installedDependencyOf = (request: {
         kind: "dependency-not-installed",
         name,
         folder,
-        cause: { kind: "unconverted", text: manifest.error.detail },
+        cause: manifest.error.detail,
       },
     };
   }
@@ -966,7 +982,9 @@ const packageRootOf = (request: {
 }): Result<string, ProofFailure> => {
   const entryPath = stepped({
     step: { kind: "locate-package-root" },
-    result: request.path.fromFileUrl({ url: request.moduleUrl }),
+    result: mapDetailToUnconverted({
+      result: request.path.fromFileUrl({ url: request.moduleUrl }),
+    }),
   });
   if (entryPath.outcome === "failed") {
     return entryPath;
@@ -987,9 +1005,11 @@ const readPackageManifest = (request: {
 }): Result<string, ProofFailure> =>
   stepped({
     step: { kind: "read-file", file: PACKAGE_MANIFEST },
-    result: request.context.reads.readPackageManifest({
-      path: request.context.path.join({
-        segments: [request.context.packageRoot, PACKAGE_MANIFEST],
+    result: mapFileFailureToFault({
+      result: request.context.reads.readPackageManifest({
+        path: request.context.path.join({
+          segments: [request.context.packageRoot, PACKAGE_MANIFEST],
+        }),
       }),
     }),
   });
@@ -999,9 +1019,11 @@ const readInstallSettings = (request: {
 }): Result<string, ProofFailure> =>
   stepped({
     step: { kind: "read-file", file: PACKAGE_INSTALL_SETTINGS },
-    result: request.context.reads.readInstallSettings({
-      path: request.context.path.join({
-        segments: [request.context.packageRoot, PACKAGE_INSTALL_SETTINGS],
+    result: mapFileFailureToFault({
+      result: request.context.reads.readInstallSettings({
+        path: request.context.path.join({
+          segments: [request.context.packageRoot, PACKAGE_INSTALL_SETTINGS],
+        }),
       }),
     }),
   });
@@ -1041,7 +1063,9 @@ const installSettingsOf = (request: {
   }
   const dependencyPins = stepped({
     step: { kind: "settings-in", file: PACKAGE_MANIFEST },
-    result: mapManifestToDependencyPins({ developmentManifest: request.packageManifest }),
+    result: mapDetailToUnconverted({
+      result: mapManifestToDependencyPins({ developmentManifest: request.packageManifest }),
+    }),
   });
   return dependencyPins.outcome === "failed"
     ? dependencyPins

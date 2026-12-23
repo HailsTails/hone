@@ -21,6 +21,10 @@ import { runRecordCommands } from "./record-commands-upgrade.ts";
 
 const EMPTY_CHANGES = { write: [], remove: [] };
 
+const DEBT_PATH = "/repo/hone-records/debt/loop-keyword.json";
+
+const NOT_PERMITTED = { kind: "parser-text", parser: "node", text: "EPERM" } as const;
+
 const createFakeRecordCommands = (overrides: Partial<RecordCommands>): RecordCommands => ({
   project: vi
     .fn<RecordCommands["project"]>()
@@ -450,7 +454,10 @@ describe("runRecordCommands", () => {
       {
         written: "file-created",
         path: configJson,
-        detail: { kind: "undo-failed", detail: "EBUSY" },
+        detail: {
+          kind: "undo-failed",
+          detail: { kind: "parser-text", parser: "node", text: "EBUSY" },
+        },
       },
     ] as const;
     const undo = vi.fn<ProofEffects["undo"]>().mockReturnValueOnce(unrestored);
@@ -583,7 +590,14 @@ describe("runRecordCommands", () => {
     const [settings, file] = paths.value;
     const written = configJson;
     const unrestored = [
-      { written: "file-created", path: written, detail: { kind: "undo-failed", detail: "EBUSY" } },
+      {
+        written: "file-created",
+        path: written,
+        detail: {
+          kind: "undo-failed",
+          detail: { kind: "parser-text", parser: "node", text: "EBUSY" },
+        },
+      },
     ] satisfies readonly Unrestored[];
     const undo = vi.fn<ProofEffects["undo"]>().mockReturnValueOnce(unrestored);
     const apply = vi.fn<ProofEffects["apply"]>();
@@ -609,17 +623,13 @@ describe("runRecordCommands", () => {
     expect(apply).not.toHaveBeenCalled();
   });
 
-  it("undoes what was written, the record command's attempt included, when applying its files stops", async () => {
+  it("refuses the write when applying a record command's files stops", async () => {
     const roots = everyOk({
-      entries: [
-        "/repo/hone-records/debt/loop-keyword.json",
-        "/repo",
-        "/repo/hone.config.json",
-      ] as const,
+      entries: [DEBT_PATH, "/repo"] as const,
       resolve: createAbsoluteRoot,
     });
     assert(roots.outcome === "ok");
-    const [debtPath, repoRoot, configJson] = roots.value;
+    const [debtPath, repoRoot] = roots.value;
     const debtFile = createRepoPath("hone-records/debt/loop-keyword.json");
     assert(debtFile.outcome === "ok");
     const commands = createFakeRecordCommands({
@@ -627,7 +637,6 @@ describe("runRecordCommands", () => {
         .fn<RecordCommands["project"]>()
         .mockResolvedValue(projectionWriting(debtFile.value, "new")),
     });
-    const undo = vi.fn<ProofEffects["undo"]>().mockReturnValueOnce([]);
 
     const commandsDone = await runRecordCommands({
       queries: queryWith({
@@ -642,36 +651,73 @@ describe("runRecordCommands", () => {
           stopped: {
             effect: { kind: "replace-file", path: debtPath, text: "new", original: "old" },
             outcome: "failed",
-            detail: "EPERM",
+            detail: NOT_PERMITTED,
+          },
+        }),
+        undo: vi.fn<ProofEffects["undo"]>().mockReturnValueOnce([]),
+      },
+      commands,
+      repoRoot,
+      writes: [],
+      written: [],
+    });
+
+    expect(commandsDone).toEqual({
+      outcome: "failed",
+      error: {
+        kind: "write-refused",
+        failure: { kind: "unwritable", path: debtPath, detail: NOT_PERMITTED },
+        unrestored: [],
+        removedByVersionOne: [],
+      },
+    });
+  });
+
+  it("undoes what was written, the record command's attempt included, when applying its files stops", async () => {
+    const roots = everyOk({
+      entries: [DEBT_PATH, "/repo", "/repo/hone.config.json"] as const,
+      resolve: createAbsoluteRoot,
+    });
+    assert(roots.outcome === "ok");
+    const [debtPath, repoRoot, configJson] = roots.value;
+    const debtFile = createRepoPath("hone-records/debt/loop-keyword.json");
+    assert(debtFile.outcome === "ok");
+    const commands = createFakeRecordCommands({
+      project: vi
+        .fn<RecordCommands["project"]>()
+        .mockResolvedValue(projectionWriting(debtFile.value, "new")),
+    });
+    const undo = vi.fn<ProofEffects["undo"]>().mockReturnValueOnce([]);
+    const configWrite = { kind: "file-created", path: configJson } as const;
+
+    await runRecordCommands({
+      queries: queryWith({
+        read: vi.fn<FileTextPort["read"]>().mockReturnValueOnce({ outcome: "ok", value: "old" }),
+        kindOf: vi.fn<EntryKindPort["kindOf"]>().mockReturnValueOnce("file"),
+        join: vi.fn<PathPort["join"]>().mockReturnValueOnce(debtPath),
+      }),
+      effects: {
+        apply: vi.fn<ProofEffects["apply"]>().mockReturnValueOnce({
+          outcome: "stopped",
+          settled: [],
+          stopped: {
+            effect: { kind: "replace-file", path: debtPath, text: "new", original: "old" },
+            outcome: "failed",
+            detail: NOT_PERMITTED,
           },
         }),
         undo,
       },
       commands,
       repoRoot,
-      writes: [{ kind: "file-created", path: configJson }],
+      writes: [configWrite],
       written: [],
     });
 
     const undone = undo.mock.calls;
-    expect(commandsDone).toEqual({
-      outcome: "failed",
-      error: {
-        kind: "write-refused",
-        failure: { kind: "unwritable", path: debtPath, detail: "EPERM" },
-        unrestored: [],
-        removedByVersionOne: [],
-      },
-    });
+
     expect(undone).toEqual([
-      [
-        {
-          writes: [
-            { kind: "file-replaced", path: debtPath, original: "old" },
-            { kind: "file-created", path: configJson },
-          ],
-        },
-      ],
+      [{ writes: [{ kind: "file-replaced", path: debtPath, original: "old" }, configWrite] }],
     ]);
   });
 });

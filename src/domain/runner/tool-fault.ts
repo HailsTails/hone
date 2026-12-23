@@ -7,7 +7,11 @@ import type { OxlintFault } from "./oxlint-fault.ts";
 import type { PieceFault } from "./piece-fault.ts";
 
 export type HonePluginFault =
-  | { readonly kind: "piece-unreadable"; readonly pieceFile: string; readonly detail: string }
+  | {
+      readonly kind: "piece-unreadable";
+      readonly pieceFile: string;
+      readonly detail: ParserText<"node">;
+    }
   | { readonly kind: "piece-unbuilt"; readonly pieceFile: string; readonly fault: PieceFault }
   | { readonly kind: "check-rule-missing"; readonly ruleId: string };
 
@@ -35,7 +39,7 @@ type InstallManifestFault =
   | {
       readonly kind: "install-manifest-unreadable";
       readonly manifest: string;
-      readonly detail: string;
+      readonly detail: ParserText<"node">;
     }
   | {
       readonly kind: "install-manifest-unparseable";
@@ -81,8 +85,16 @@ type PackageScriptFault =
 
 type ProjectionFileFault =
   | { readonly kind: "projection-unread"; readonly file: RepoPath }
-  | { readonly kind: "projection-unwritten"; readonly file: RepoPath; readonly detail: string }
-  | { readonly kind: "projection-unremoved"; readonly file: RepoPath; readonly detail: string };
+  | {
+      readonly kind: "projection-unwritten";
+      readonly file: RepoPath;
+      readonly detail: ParserText<"node">;
+    }
+  | {
+      readonly kind: "projection-unremoved";
+      readonly file: RepoPath;
+      readonly detail: ParserText<"node">;
+    };
 
 export type ToolFault =
   | UnconvertedText

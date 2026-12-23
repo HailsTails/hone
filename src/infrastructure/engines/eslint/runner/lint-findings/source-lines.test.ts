@@ -51,7 +51,11 @@ describe("sourceLinesFor", () => {
     assert(filePath.outcome === "ok");
     const readLines = readerAnswering({
       outcome: "failed",
-      error: { kind: "file-unreadable", file: filePath.value, detail: "EACCES" },
+      error: {
+        kind: "file-unreadable",
+        file: filePath.value,
+        detail: { kind: "parser-text", parser: "node", text: "EACCES" },
+      },
     });
 
     const lines = sourceLinesFor({
@@ -62,7 +66,11 @@ describe("sourceLinesFor", () => {
 
     expect(lines).toEqual({
       outcome: "failed",
-      error: { kind: "file-unreadable", file: filePath.value, detail: "EACCES" },
+      error: {
+        kind: "file-unreadable",
+        file: filePath.value,
+        detail: { kind: "parser-text", parser: "node", text: "EACCES" },
+      },
     });
   });
 });
@@ -101,7 +109,11 @@ describe("createLinesReader", () => {
     const fileText: FileTextPort = {
       read: vi.fn<FileTextPort["read"]>().mockReturnValue({
         outcome: "failed",
-        error: { kind: "unreadable", path: "/repo/src/a.ts", detail: "EACCES" },
+        error: {
+          kind: "unreadable",
+          path: "/repo/src/a.ts",
+          detail: { kind: "parser-text", parser: "node", text: "EACCES" },
+        },
       }),
       exists: vi.fn<FileTextPort["exists"]>(),
       write: vi.fn<FileTextPort["write"]>(),
@@ -112,7 +124,11 @@ describe("createLinesReader", () => {
 
     expect(lines).toEqual({
       outcome: "failed",
-      error: { kind: "file-unreadable", file: filePath.value, detail: "EACCES" },
+      error: {
+        kind: "file-unreadable",
+        file: filePath.value,
+        detail: { kind: "parser-text", parser: "node", text: "EACCES" },
+      },
     });
   });
 });

@@ -48,7 +48,11 @@ describe("createTemporaryFolderPort write", () => {
         outcome: "failed",
         error: {
           kind: "target-index-directory-uncreatable",
-          detail: "system temporary path is unavailable",
+          failure: {
+            kind: "parser-text",
+            parser: "node",
+            text: "system temporary path is unavailable",
+          },
         },
       },
       requested: [[{ outside: "/work/repo" }]],

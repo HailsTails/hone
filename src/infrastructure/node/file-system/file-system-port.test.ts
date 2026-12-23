@@ -79,7 +79,7 @@ describe("createDirectoryPort", () => {
       error: {
         kind: "directory-unreadable",
         path: directory.value,
-        detail: "directory access denied",
+        detail: { kind: "parser-text", parser: "node", text: "directory access denied" },
       },
     });
   });
@@ -98,7 +98,7 @@ describe("createDirectoryPort", () => {
       error: {
         kind: "directory-unreadable",
         path: directory.value,
-        detail: "directory unavailable",
+        detail: { kind: "parser-text", parser: "node", text: "directory unavailable" },
       },
     });
   });
@@ -137,7 +137,7 @@ describe("createDirectoryPort create", () => {
       error: {
         kind: "directory-uncreatable",
         path: directory.value,
-        detail: "read-only file system",
+        detail: { kind: "parser-text", parser: "node", text: "read-only file system" },
       },
     });
   });

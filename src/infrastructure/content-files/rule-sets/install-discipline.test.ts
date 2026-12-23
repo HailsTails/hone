@@ -348,7 +348,11 @@ describe("readInstallDiscipline", () => {
     const exists = vi.fn<FileTextPort["exists"]>();
     const read = vi.fn<FileTextPort["read"]>().mockReturnValueOnce({
       outcome: "failed",
-      error: { kind: "unreadable", path: NAMES_PATH, detail: "EACCES" },
+      error: {
+        kind: "unreadable",
+        path: NAMES_PATH,
+        detail: { kind: "parser-text", parser: "node", text: "EACCES" },
+      },
     });
 
     const installDiscipline = readInstallDiscipline({
@@ -360,7 +364,11 @@ describe("readInstallDiscipline", () => {
 
     expect(installDiscipline).toEqual({
       outcome: "failed",
-      error: { kind: "file-unreadable", path: NAMES_PATH, detail: "EACCES" },
+      error: {
+        kind: "file-unreadable",
+        path: NAMES_PATH,
+        detail: { kind: "parser-text", parser: "node", text: "EACCES" },
+      },
     });
   });
 });

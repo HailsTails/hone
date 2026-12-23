@@ -54,11 +54,19 @@ describe("createSettingsText", () => {
     const fileText: Pick<FileTextPort, "read" | "write"> = {
       read: vi.fn<FileTextPort["read"]>().mockReturnValue({
         outcome: "failed",
-        error: { kind: "unreadable", path: "/repo/hone.config.json", detail: "ENOENT" },
+        error: {
+          kind: "unreadable",
+          path: "/repo/hone.config.json",
+          detail: { kind: "parser-text", parser: "node", text: "ENOENT" },
+        },
       }),
       write: vi.fn<FileTextPort["write"]>().mockReturnValue({
         outcome: "failed",
-        error: { kind: "unwritable", path: "/repo/hone.config.json", detail: "EACCES" },
+        error: {
+          kind: "unwritable",
+          path: "/repo/hone.config.json",
+          detail: { kind: "parser-text", parser: "node", text: "EACCES" },
+        },
       }),
     };
     const path: Pick<PathPort, "join"> = {
@@ -77,11 +85,19 @@ describe("createSettingsText", () => {
     expect([read, written]).toEqual([
       {
         outcome: "failed",
-        error: { kind: "file-unreadable", path: "/repo/hone.config.json", detail: "ENOENT" },
+        error: {
+          kind: "file-unreadable",
+          path: "/repo/hone.config.json",
+          detail: { kind: "parser-text", parser: "node", text: "ENOENT" },
+        },
       },
       {
         outcome: "failed",
-        error: { kind: "file-unwritable", path: "/repo/hone.config.json", detail: "EACCES" },
+        error: {
+          kind: "file-unwritable",
+          path: "/repo/hone.config.json",
+          detail: { kind: "parser-text", parser: "node", text: "EACCES" },
+        },
       },
     ]);
   });

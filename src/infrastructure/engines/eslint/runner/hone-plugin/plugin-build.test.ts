@@ -25,12 +25,20 @@ const SKIPPED_TESTS_CHECK: PluginCheck = {
 const UNREADABLE_FILE_TEXT: FileTextPort = {
   read: (request) => ({
     outcome: "failed",
-    error: { kind: "unreadable", path: request.path, detail: "ENOENT" },
+    error: {
+      kind: "unreadable",
+      path: request.path,
+      detail: { kind: "parser-text", parser: "node", text: "ENOENT" },
+    },
   }),
   exists: () => "absent",
   write: (request) => ({
     outcome: "failed",
-    error: { kind: "unwritable", path: request.path, detail: "EROFS" },
+    error: {
+      kind: "unwritable",
+      path: request.path,
+      detail: { kind: "parser-text", parser: "node", text: "EROFS" },
+    },
   }),
 };
 
@@ -394,7 +402,14 @@ describe("createPluginWith", () => {
               packageName: "@typescript-eslint/eslint-plugin",
               peer: "optional",
               supported: "^8.73.0",
-              found: { state: "unloadable", detail: "Unexpected end of JSON input" },
+              found: {
+                state: "unloadable",
+                cause: {
+                  kind: "parser-text",
+                  parser: "node",
+                  text: "Unexpected end of JSON input",
+                },
+              },
             },
           ],
         },
@@ -424,7 +439,14 @@ describe("createPluginWith", () => {
                   packageName: "@typescript-eslint/eslint-plugin",
                   peer: "optional",
                   supported: "^8.73.0",
-                  found: { state: "unloadable", detail: "Unexpected end of JSON input" },
+                  found: {
+                    state: "unloadable",
+                    cause: {
+                      kind: "parser-text",
+                      parser: "node",
+                      text: "Unexpected end of JSON input",
+                    },
+                  },
                 },
               ],
             },

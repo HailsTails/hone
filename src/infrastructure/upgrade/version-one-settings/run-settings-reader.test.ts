@@ -43,7 +43,11 @@ describe("readRunSettings", () => {
     const fileText: FileTextPort = {
       read: vi.fn<FileTextPort["read"]>().mockReturnValueOnce({
         outcome: "failed",
-        error: { kind: "unreadable", path: "/repo/config/disciplines.json", detail: "ENOENT" },
+        error: {
+          kind: "unreadable",
+          path: "/repo/config/disciplines.json",
+          detail: { kind: "parser-text", parser: "node", text: "ENOENT" },
+        },
       }),
       exists: vi.fn<FileTextPort["exists"]>(),
       write: vi.fn<FileTextPort["write"]>(),
@@ -57,7 +61,11 @@ describe("readRunSettings", () => {
 
     expect(settings).toEqual({
       outcome: "failed",
-      error: { kind: "file-unreadable", path: "/repo/config/disciplines.json", detail: "ENOENT" },
+      error: {
+        kind: "file-unreadable",
+        path: "/repo/config/disciplines.json",
+        detail: { kind: "parser-text", parser: "node", text: "ENOENT" },
+      },
     });
   });
 });

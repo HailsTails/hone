@@ -63,7 +63,15 @@ describe("readSelectionFile", () => {
     const fileText: FileTextPort = {
       read: vi.fn<FileTextPort["read"]>().mockReturnValue({
         outcome: "failed",
-        error: { kind: "unreadable", path, detail: "ENOENT: no such file or directory" },
+        error: {
+          kind: "unreadable",
+          path,
+          detail: {
+            kind: "parser-text",
+            parser: "node",
+            text: "ENOENT: no such file or directory",
+          },
+        },
       }),
       exists: vi.fn<FileTextPort["exists"]>().mockReturnValue("absent"),
       write: vi.fn<FileTextPort["write"]>(),
@@ -73,7 +81,11 @@ describe("readSelectionFile", () => {
 
     expect(reading).toEqual({
       outcome: "failed",
-      error: { kind: "file-unreadable", path, detail: "ENOENT: no such file or directory" },
+      error: {
+        kind: "file-unreadable",
+        path,
+        detail: { kind: "parser-text", parser: "node", text: "ENOENT: no such file or directory" },
+      },
     });
   });
 });
@@ -127,7 +139,15 @@ describe("readVersionOneSettingsText", () => {
     const fileText: FileTextPort = {
       read: vi.fn<FileTextPort["read"]>().mockReturnValue({
         outcome: "failed",
-        error: { kind: "unreadable", path, detail: "ENOENT: no such file or directory" },
+        error: {
+          kind: "unreadable",
+          path,
+          detail: {
+            kind: "parser-text",
+            parser: "node",
+            text: "ENOENT: no such file or directory",
+          },
+        },
       }),
       exists: vi.fn<FileTextPort["exists"]>().mockReturnValue("absent"),
       write: vi.fn<FileTextPort["write"]>(),
@@ -137,7 +157,11 @@ describe("readVersionOneSettingsText", () => {
 
     expect(reading).toEqual({
       outcome: "failed",
-      error: { kind: "file-unreadable", path, detail: "ENOENT: no such file or directory" },
+      error: {
+        kind: "file-unreadable",
+        path,
+        detail: { kind: "parser-text", parser: "node", text: "ENOENT: no such file or directory" },
+      },
     });
   });
 

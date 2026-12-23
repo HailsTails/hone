@@ -57,7 +57,7 @@ type ManifestPorts = {
 export type OxlintToolchain = Result<string, RunnerFailure>;
 
 const readFoundPeer = (text: string): FoundPeer => {
-  const invalid: FoundPeer = { state: "unloadable", detail: "invalid package manifest" };
+  const invalid: FoundPeer = { state: "unloadable", cause: { kind: "manifest-invalid" } };
   try {
     const version = versionSchema.safeParse(JSON.parse(text));
     return version.success ? { state: "installed", version: version.data.version } : invalid;
@@ -83,7 +83,7 @@ const readManifest = (
   if (contents.outcome === "failed")
     return {
       outcome: "failed",
-      error: createUnavailable(requirement, { state: "unloadable", detail: contents.error.detail }),
+      error: createUnavailable(requirement, { state: "unloadable", cause: contents.error.detail }),
     };
   const found = readFoundPeer(contents.value);
   return found.state === "installed" &&

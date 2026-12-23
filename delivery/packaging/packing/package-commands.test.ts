@@ -58,7 +58,7 @@ describe("runBuildPackage", () => {
             kind: "file-step-failed",
             step: "read",
             path: "/package/pnpm-lock.yaml",
-            detail: "ENOENT",
+            detail: { kind: "parser-text", parser: "node", text: "ENOENT" },
           },
         }),
       },
@@ -164,7 +164,7 @@ describe("runPackPackage", () => {
       scratch: {
         removeTree: vi.fn<ScratchFilesPort["removeTree"]>().mockReturnValue({
           outcome: "failed",
-          error: { kind: "effect-failed", detail: "EBUSY" },
+          error: { kind: "parser-text", parser: "node", text: "EBUSY" },
         }),
       },
       packer: { pack },
@@ -453,7 +453,7 @@ describe("runPackageDeterminism", () => {
           .mockReturnValue({ outcome: "ok", value: "/tmp/d" }),
         removeTree: vi.fn<ScratchFilesPort["removeTree"]>().mockReturnValue({
           outcome: "failed",
-          error: { kind: "effect-failed", detail: "EBUSY" },
+          error: { kind: "parser-text", parser: "node", text: "EBUSY" },
         }),
       },
       packer: {
@@ -496,7 +496,7 @@ describe("runPackageDeterminism", () => {
           .fn<ScratchFilesPort["createTemporaryDirectory"]>()
           .mockReturnValue({
             outcome: "failed",
-            error: { kind: "effect-failed", detail: "ENOSPC" },
+            error: { kind: "parser-text", parser: "node", text: "ENOSPC" },
           }),
         removeTree,
       },

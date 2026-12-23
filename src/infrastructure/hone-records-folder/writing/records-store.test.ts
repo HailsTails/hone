@@ -133,7 +133,7 @@ describe("the store that writes and removes the files of hone-records", () => {
       error: {
         kind: "unwritable",
         path: "/work/shop/hone-records/debt/claimed-type.json",
-        detail: "EACCES",
+        detail: { kind: "parser-text", parser: "node", text: "EACCES" },
       },
     });
 
@@ -152,7 +152,7 @@ describe("the store that writes and removes the files of hone-records", () => {
       error: {
         kind: "file-unwritable",
         path: "/work/shop/hone-records/debt/claimed-type.json",
-        detail: "EACCES",
+        detail: { kind: "parser-text", parser: "node", text: "EACCES" },
       },
     });
     expect(write).toHaveBeenCalledTimes(1);
@@ -173,7 +173,7 @@ describe("the store that writes and removes the files of hone-records", () => {
       error: {
         kind: "directory-uncreatable",
         path: debtFolder,
-        detail: "EROFS",
+        detail: { kind: "parser-text", parser: "node", text: "EROFS" },
       },
     });
 
@@ -186,7 +186,11 @@ describe("the store that writes and removes the files of hone-records", () => {
 
     expect(applied).toEqual({
       outcome: "failed",
-      error: { kind: "file-unwritable", path: "/work/shop/hone-records/debt", detail: "EROFS" },
+      error: {
+        kind: "file-unwritable",
+        path: "/work/shop/hone-records/debt",
+        detail: { kind: "parser-text", parser: "node", text: "EROFS" },
+      },
     });
   });
 
@@ -201,7 +205,7 @@ describe("the store that writes and removes the files of hone-records", () => {
       error: {
         kind: "unremovable",
         path: "/work/shop/hone-records/debt/claimed-type.json",
-        detail: "EBUSY",
+        detail: { kind: "parser-text", parser: "node", text: "EBUSY" },
       },
     });
 
@@ -214,7 +218,7 @@ describe("the store that writes and removes the files of hone-records", () => {
       error: {
         kind: "file-unwritable",
         path: "/work/shop/hone-records/debt/claimed-type.json",
-        detail: "EBUSY",
+        detail: { kind: "parser-text", parser: "node", text: "EBUSY" },
       },
     });
   });

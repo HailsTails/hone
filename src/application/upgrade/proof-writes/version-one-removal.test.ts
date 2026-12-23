@@ -393,7 +393,7 @@ describe("mapAppliedToRemoval", () => {
         stopped: {
           effect: { kind: "remove-directory-if-empty", path: authorisedFolder },
           outcome: "failed",
-          detail: "EACCES",
+          detail: { kind: "parser-text", parser: "node", text: "EACCES" },
         },
       },
     });
@@ -403,7 +403,7 @@ describe("mapAppliedToRemoval", () => {
       error: {
         kind: "unremovable",
         path: authorisedFolder,
-        detail: "EACCES",
+        detail: { kind: "parser-text", parser: "node", text: "EACCES" },
         removed: { files: [carveOutFile], folders: [] },
       },
     });
@@ -630,7 +630,7 @@ describe("filesStillPresentOf", () => {
       failure: {
         kind: "unremovable",
         path: declaration,
-        detail: "EBUSY",
+        detail: { kind: "parser-text", parser: "node", text: "EBUSY" },
         removed: { files: [projection], folders: [] },
       },
     });
@@ -664,7 +664,7 @@ describe("filesStillPresentOf", () => {
       failure: {
         kind: "unremovable",
         path: teamModule,
-        detail: "EBUSY",
+        detail: { kind: "parser-text", parser: "node", text: "EBUSY" },
         removed: { files: [projection, settings, teamRule], folders: [] },
       },
     });

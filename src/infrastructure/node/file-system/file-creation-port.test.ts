@@ -42,7 +42,11 @@ describe("createFileCreationPort", () => {
 
     expect(created).toEqual({
       outcome: "failed",
-      error: { kind: "uncreatable", path: file.value, detail: "EACCES: permission denied" },
+      error: {
+        kind: "uncreatable",
+        path: file.value,
+        detail: { kind: "parser-text", parser: "node", text: "EACCES: permission denied" },
+      },
     });
   });
 });

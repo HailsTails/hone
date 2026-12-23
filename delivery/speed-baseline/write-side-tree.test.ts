@@ -222,7 +222,7 @@ describe("writeSideTree", () => {
             error: {
               kind: "sample-settings-unread",
               path: "/work/baseline/delivery/speed-baseline/sample-settings.json",
-              detail: "ENOENT",
+              detail: { kind: "parser-text", parser: "node", text: "ENOENT" },
             },
           }),
         },
@@ -247,7 +247,7 @@ describe("writeSideTree", () => {
           error: {
             kind: "sample-settings-unread",
             path: "/work/baseline/delivery/speed-baseline/sample-settings.json",
-            detail: "ENOENT",
+            detail: { kind: "parser-text", parser: "node", text: "ENOENT" },
           },
         },
         leftovers: [],

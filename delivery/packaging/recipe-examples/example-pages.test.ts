@@ -49,7 +49,11 @@ describe("readExamplePages", () => {
   it("holds a page it cannot read as unreadable, with the reason", () => {
     const read = vi.fn<FileTextPort["read"]>().mockReturnValue({
       outcome: "failed",
-      error: { kind: "unreadable", path: "/repo/a-let.md", detail: "EACCES" },
+      error: {
+        kind: "unreadable",
+        path: "/repo/a-let.md",
+        detail: { kind: "parser-text", parser: "node", text: "EACCES" },
+      },
     });
 
     const pages = readExamplePages({
@@ -63,7 +67,12 @@ describe("readExamplePages", () => {
     });
 
     expect(pages).toEqual([
-      { kind: "unreadable", recipe: "stub-with-vi-fn", example: "a-let", detail: "EACCES" },
+      {
+        kind: "unreadable",
+        recipe: "stub-with-vi-fn",
+        example: "a-let",
+        detail: { kind: "parser-text", parser: "node", text: "EACCES" },
+      },
     ]);
   });
 });

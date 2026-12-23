@@ -97,7 +97,7 @@ describe("toolCatalogueOf", () => {
       error: {
         kind: "file-unreadable",
         path: "/install/src/infrastructure/disciplines-file/version-one-names.json",
-        detail: "EACCES",
+        detail: { kind: "parser-text", parser: "node", text: "EACCES" },
       },
     });
 
@@ -120,7 +120,7 @@ describe("toolCatalogueOf", () => {
             failure: {
               kind: "file-unreadable",
               path: "/install/src/infrastructure/disciplines-file/version-one-names.json",
-              detail: "EACCES",
+              detail: { kind: "parser-text", parser: "node", text: "EACCES" },
             },
           },
         },

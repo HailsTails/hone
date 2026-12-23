@@ -1,3 +1,4 @@
+import type { ParserText } from "../../../domain/report/parser-text.ts";
 import type { Result } from "../../../domain/result.ts";
 
 export type FileRemovalPort = {
@@ -5,6 +6,6 @@ export type FileRemovalPort = {
     readonly path: string;
   }) => Result<
     void,
-    { readonly kind: "unremovable"; readonly path: string; readonly detail: string }
+    { readonly kind: "unremovable"; readonly path: string; readonly detail: ParserText<"node"> }
   >;
 };

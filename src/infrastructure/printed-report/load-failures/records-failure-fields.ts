@@ -51,9 +51,13 @@ const RECORDS_FOLDER_FAILURE_FIELDS: FailureFieldsTable<RecordsFolderFailure, ob
   "records-folder-unreadable": ({ failure }) => [
     failure.kind,
     recordsFileText({ file: failure.folder }),
-    failure.detail,
+    failure.detail.text,
   ],
-  "records-file-unreadable": mapRecordsFileAndDetailToFields,
+  "records-file-unreadable": ({ failure }) => [
+    failure.kind,
+    recordsFileText(failure),
+    failure.detail.text,
+  ],
   "records-file-not-json": mapRecordsFileAndDetailToFields,
   "not-a-records-file": ({ failure }) => [
     failure.kind,

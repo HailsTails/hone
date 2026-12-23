@@ -82,7 +82,7 @@ const EXITED_PASSING: StepRun = { outcome: "exited", exitCode: 0, output: "verdi
 
 const SCRATCH_FAILURE: { readonly outcome: "failed"; readonly error: EffectFailure } = {
   outcome: "failed",
-  error: { kind: "effect-failed", detail: "EBUSY: resource busy" },
+  error: { kind: "parser-text", parser: "node", text: "EBUSY: resource busy" },
 };
 
 const processPort = (scriptArguments: readonly string[] = []): ProcessPort => ({
@@ -419,7 +419,7 @@ describe("proveInstall", () => {
         error: {
           kind: "unreadable",
           path: "/scratch/audit/node_modules/.pnpm/hone/node_modules/zod/package.json",
-          detail: "ENOENT",
+          detail: { kind: "parser-text", parser: "node", text: "ENOENT" },
         },
       });
     const request = proofRequest({ reads: readsPort({ readInstalledManifest }) });
@@ -435,7 +435,7 @@ describe("proveInstall", () => {
           kind: "dependency-not-installed",
           name: "zod",
           folder: "/scratch/audit/node_modules/.pnpm/hone/node_modules/zod",
-          cause: { kind: "unconverted", text: "ENOENT" },
+          cause: { kind: "parser-text", parser: "node", text: "ENOENT" },
         },
       },
     });
@@ -1042,6 +1042,34 @@ describe("proveInstall", () => {
     expect(removeTreeCalls).toEqual([[{ path: "/scratch" }]]);
   });
 
+  it("fails at reading the package's manifest with Node's words when it cannot be read", async () => {
+    const readPackageManifest = vi
+      .fn<InstallProofReadsPort["readPackageManifest"]>()
+      .mockReturnValue({
+        outcome: "failed",
+        error: {
+          kind: "unreadable",
+          path: "/package/package.json",
+          detail: { kind: "parser-text", parser: "node", text: "EACCES: permission denied" },
+        },
+      });
+    const request = proofRequest({ reads: readsPort({ readPackageManifest }) });
+
+    const outcome = await proveInstall({
+      ...request,
+      reportPass: vi.fn<(pass: ProofPass) => void>(),
+    });
+
+    expect(outcome).toEqual({
+      outcome: "failed",
+      error: {
+        kind: "step-failed",
+        step: { kind: "read-file", file: "package.json" },
+        fault: { kind: "parser-text", parser: "node", text: "EACCES: permission denied" },
+      },
+    });
+  });
+
   it("fails when the temporary consumer root cannot be removed after the steps pass", async () => {
     const reportPass = vi.fn<(pass: ProofPass) => void>();
     const removeTree = vi.fn<ScratchFilesPort["removeTree"]>().mockReturnValue(SCRATCH_FAILURE);
@@ -1054,7 +1082,7 @@ describe("proveInstall", () => {
       error: {
         kind: "step-failed",
         step: { kind: "remove-temporary-root" },
-        fault: { kind: "unconverted", text: "EBUSY: resource busy" },
+        fault: { kind: "parser-text", parser: "node", text: "EBUSY: resource busy" },
       },
     });
   });
@@ -1078,7 +1106,7 @@ describe("proveInstall", () => {
       error: {
         kind: "step-failed",
         step: { kind: "create-temporary-root" },
-        fault: { kind: "unconverted", text: "EBUSY: resource busy" },
+        fault: { kind: "parser-text", parser: "node", text: "EBUSY: resource busy" },
       },
     });
     expect(runCalls).toEqual([]);
@@ -1189,7 +1217,7 @@ describe("proveInstall, failing to take the given tarball", () => {
       error: {
         kind: "step-failed",
         step: { kind: "copy-tarball", given: GIVEN_TARBALL },
-        fault: { kind: "unconverted", text: "EBUSY: resource busy" },
+        fault: { kind: "parser-text", parser: "node", text: "EBUSY: resource busy" },
       },
     });
     expect(runCalls).toEqual([]);

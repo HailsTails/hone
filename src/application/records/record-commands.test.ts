@@ -1829,7 +1829,7 @@ describe("hone record-debt over a run's unanswered findings", () => {
       error: {
         kind: "file-unwritable",
         path: "/work/shop/hone-records/debt/date-used-directly.json",
-        detail: "EACCES",
+        detail: { kind: "parser-text", parser: "node", text: "EACCES" },
       },
     });
 
@@ -1848,7 +1848,7 @@ describe("hone record-debt over a run's unanswered findings", () => {
       error: {
         kind: "file-unwritable",
         path: "/work/shop/hone-records/debt/date-used-directly.json",
-        detail: "EACCES",
+        detail: { kind: "parser-text", parser: "node", text: "EACCES" },
       },
     });
   });
@@ -2600,7 +2600,7 @@ describe("hone authorise over the person's arguments", () => {
             error: {
               kind: "records-folder-unreadable",
               folder: recordsFolder,
-              detail: "EACCES",
+              detail: { kind: "parser-text", parser: "node", text: "EACCES" },
             },
           }),
         },
@@ -2614,7 +2614,11 @@ describe("hone authorise over the person's arguments", () => {
       outcome: "failed",
       error: {
         kind: "records-folder",
-        failure: { kind: "records-folder-unreadable", folder: RECORDS_FOLDER, detail: "EACCES" },
+        failure: {
+          kind: "records-folder-unreadable",
+          folder: RECORDS_FOLDER,
+          detail: { kind: "parser-text", parser: "node", text: "EACCES" },
+        },
       },
     });
     expect(recordsReader.recordsReadingOf).not.toHaveBeenCalled();

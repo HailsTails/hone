@@ -83,6 +83,14 @@ describe("mapProofFailureToText", () => {
       pattern: /\bsocket hang up\b/u,
     },
     {
+      fault: { kind: "parser-text", parser: "node", text: "EBUSY: resource busy" },
+      pattern: /\bEBUSY: resource busy$/u,
+    },
+    {
+      fault: { kind: "path-not-absolute", path: "relative/proof" },
+      pattern: /\brelative\/proof\b/u,
+    },
+    {
       fault: {
         kind: "not-as-expected",
         expectation: {
@@ -185,7 +193,7 @@ describe("mapProofFailureToText", () => {
         kind: "dependency-not-installed",
         name: "zod",
         folder: "/scratch/audit",
-        cause: { kind: "unconverted", text: "ENOENT" },
+        cause: { kind: "parser-text", parser: "node", text: "ENOENT" },
       },
       pattern: /\bzod\b.*\/scratch\/audit\b.*\bENOENT\b/u,
     },

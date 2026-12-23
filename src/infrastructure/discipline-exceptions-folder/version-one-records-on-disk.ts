@@ -5,6 +5,7 @@ import type {
 import type { FileTextPort } from "../../application/ports/file-system/file-text-port.ts";
 import type { RecordsOnDisk } from "../../application/ports/records/version-one-reading.ts";
 import type { LoadFailure } from "../../domain/report/load-failure.ts";
+import type { ParserText } from "../../domain/report/parser-text.ts";
 import type { AbsolutePath } from "../../domain/repository/absolute-path-types.ts";
 import { createAbsolutePath } from "../../domain/repository/create-absolute-path.ts";
 import type { FilePresence } from "../../domain/repository/file-presence.ts";
@@ -30,7 +31,7 @@ const NO_TREE: Result<Tree, LoadFailure> = { outcome: "ok", value: NOTHING };
 
 const unreadable = (request: {
   readonly path: string;
-  readonly detail: string;
+  readonly detail: ParserText<"node">;
 }): Result<never, LoadFailure> => ({
   outcome: "failed",
   error: { kind: "file-unreadable", path: request.path, detail: request.detail },

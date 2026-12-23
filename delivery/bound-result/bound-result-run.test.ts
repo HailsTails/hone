@@ -97,7 +97,11 @@ describe("runBoundResultRecipe", () => {
     const files: FileTextPort = {
       read: vi.fn<FileTextPort["read"]>().mockReturnValue({
         outcome: "failed",
-        error: { kind: "unreadable", path: "gone.test.ts", detail: "no such file" },
+        error: {
+          kind: "unreadable",
+          path: "gone.test.ts",
+          detail: { kind: "parser-text", parser: "node", text: "no such file" },
+        },
       }),
       exists: vi.fn<FileTextPort["exists"]>(),
       write: vi.fn<FileTextPort["write"]>(),
@@ -130,7 +134,11 @@ describe("runBoundResultRecipe", () => {
       exists: vi.fn<FileTextPort["exists"]>(),
       write: vi.fn<FileTextPort["write"]>().mockReturnValue({
         outcome: "failed",
-        error: { kind: "unwritable", path: "locked.test.ts", detail: "read-only" },
+        error: {
+          kind: "unwritable",
+          path: "locked.test.ts",
+          detail: { kind: "parser-text", parser: "node", text: "read-only" },
+        },
       }),
     };
 
@@ -159,7 +167,11 @@ describe("runBoundResultRecipe", () => {
         .fn<FileTextPort["read"]>()
         .mockReturnValueOnce({
           outcome: "failed",
-          error: { kind: "unreadable", path: "gone.test.ts", detail: "no such file" },
+          error: {
+            kind: "unreadable",
+            path: "gone.test.ts",
+            detail: { kind: "parser-text", parser: "node", text: "no such file" },
+          },
         })
         .mockReturnValueOnce({
           outcome: "ok",

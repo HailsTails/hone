@@ -519,7 +519,11 @@ describe("createToolCommand printing the version", () => {
         process: processPort,
         read: {
           outcome: "failed",
-          error: { kind: "unreadable", path: "/install/package.json", detail: "EACCES" },
+          error: {
+            kind: "unreadable",
+            path: "/install/package.json",
+            detail: { kind: "parser-text", parser: "node", text: "EACCES" },
+          },
         },
       }),
     });

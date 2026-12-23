@@ -93,7 +93,11 @@ describe("listSourceFiles", () => {
     assert(repoRoot.outcome === "ok");
     const list = vi.fn<DirectoryPort["list"]>().mockReturnValue({
       outcome: "failed",
-      error: { kind: "directory-unreadable", path: repoRoot.value, detail: "EACCES" },
+      error: {
+        kind: "directory-unreadable",
+        path: repoRoot.value,
+        detail: { kind: "parser-text", parser: "node", text: "EACCES" },
+      },
     });
 
     const files = listSourceFiles({
@@ -107,7 +111,11 @@ describe("listSourceFiles", () => {
       outcome: "failed",
       error: {
         kind: "root-unlisted",
-        failure: { kind: "directory-unreadable", path: "/repo", detail: "EACCES" },
+        failure: {
+          kind: "directory-unreadable",
+          path: "/repo",
+          detail: { kind: "parser-text", parser: "node", text: "EACCES" },
+        },
       },
     });
   });
@@ -128,7 +136,7 @@ describe("listSourceFiles", () => {
       error: {
         kind: "directory-tree-unreadable",
         path: sourceFolder,
-        detail: "EACCES",
+        detail: { kind: "parser-text", parser: "node", text: "EACCES" },
       },
     });
 
@@ -143,7 +151,11 @@ describe("listSourceFiles", () => {
       outcome: "failed",
       error: {
         kind: "folder-unlisted",
-        failure: { kind: "directory-tree-unreadable", path: "/repo/src", detail: "EACCES" },
+        failure: {
+          kind: "directory-tree-unreadable",
+          path: "/repo/src",
+          detail: { kind: "parser-text", parser: "node", text: "EACCES" },
+        },
       },
     });
   });

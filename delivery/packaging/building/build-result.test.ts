@@ -5,11 +5,20 @@ import { createBuiltList, createFileStepFailure, readBuildText } from "./build-r
 
 describe("createFileStepFailure", () => {
   it("fails naming the step, the path and the detail", () => {
-    const failure = createFileStepFailure({ step: "write", path: "/out/x.js", detail: "ENOSPC" });
+    const failure = createFileStepFailure({
+      step: "write",
+      path: "/out/x.js",
+      detail: { kind: "parser-text", parser: "node", text: "ENOSPC" },
+    });
 
     expect(failure).toEqual({
       outcome: "failed",
-      error: { kind: "file-step-failed", step: "write", path: "/out/x.js", detail: "ENOSPC" },
+      error: {
+        kind: "file-step-failed",
+        step: "write",
+        path: "/out/x.js",
+        detail: { kind: "parser-text", parser: "node", text: "ENOSPC" },
+      },
     });
   });
 });
@@ -29,7 +38,11 @@ describe("readBuildText", () => {
   it("fails naming the path it could not read, with the port's detail", () => {
     const read = vi.fn<FileTextPort["read"]>().mockReturnValue({
       outcome: "failed",
-      error: { kind: "unreadable", path: "/pkg/package.json", detail: "EACCES" },
+      error: {
+        kind: "unreadable",
+        path: "/pkg/package.json",
+        detail: { kind: "parser-text", parser: "node", text: "EACCES" },
+      },
     });
 
     const text = readBuildText({ read, path: "/pkg/package.json" });
@@ -40,7 +53,7 @@ describe("readBuildText", () => {
         kind: "file-step-failed",
         step: "read",
         path: "/pkg/package.json",
-        detail: "EACCES",
+        detail: { kind: "parser-text", parser: "node", text: "EACCES" },
       },
     });
   });

@@ -65,7 +65,11 @@ describe("readSourceImports", () => {
     });
     const read = vi.fn<FileTextPort["read"]>().mockReturnValue({
       outcome: "failed",
-      error: { kind: "unreadable", path: "/repo/a.ts", detail: "EACCES" },
+      error: {
+        kind: "unreadable",
+        path: "/repo/a.ts",
+        detail: { kind: "parser-text", parser: "node", text: "EACCES" },
+      },
     });
 
     const sources = readSourceImports({
@@ -82,7 +86,11 @@ describe("readSourceImports", () => {
       error: {
         kind: "file-unread",
         file: "a.ts",
-        failure: { kind: "unreadable", path: "/repo/a.ts", detail: "EACCES" },
+        failure: {
+          kind: "unreadable",
+          path: "/repo/a.ts",
+          detail: { kind: "parser-text", parser: "node", text: "EACCES" },
+        },
       },
     });
   });
@@ -92,7 +100,11 @@ describe("readSourceImports", () => {
     assert(repoRoot.outcome === "ok");
     const list = vi.fn<DirectoryPort["list"]>().mockReturnValue({
       outcome: "failed",
-      error: { kind: "directory-unreadable", path: repoRoot.value, detail: "EACCES" },
+      error: {
+        kind: "directory-unreadable",
+        path: repoRoot.value,
+        detail: { kind: "parser-text", parser: "node", text: "EACCES" },
+      },
     });
 
     const sources = readSourceImports({
@@ -108,7 +120,11 @@ describe("readSourceImports", () => {
       outcome: "failed",
       error: {
         kind: "root-unlisted",
-        failure: { kind: "directory-unreadable", path: "/repo", detail: "EACCES" },
+        failure: {
+          kind: "directory-unreadable",
+          path: "/repo",
+          detail: { kind: "parser-text", parser: "node", text: "EACCES" },
+        },
       },
     });
   });

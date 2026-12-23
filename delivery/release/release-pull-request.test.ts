@@ -711,7 +711,11 @@ describe("runReleasePullRequest refusing on failures and usage", () => {
           .mockReturnValueOnce({ outcome: "ok", value: undefined })
           .mockReturnValueOnce({
             outcome: "failed",
-            error: { kind: "unwritable", path: "/repo/package.json", detail: "EACCES" },
+            error: {
+              kind: "unwritable",
+              path: "/repo/package.json",
+              detail: { kind: "parser-text", parser: "node", text: "EACCES" },
+            },
           })
           .mockReturnValueOnce({ outcome: "ok", value: undefined }),
       },
@@ -787,7 +791,11 @@ describe("runReleasePullRequest refusing on failures and usage", () => {
           .mockReturnValueOnce({ outcome: "ok", value: MANIFEST })
           .mockReturnValueOnce({
             outcome: "failed",
-            error: { kind: "unreadable", path: "/repo/CHANGELOG.md", detail: "ENOENT" },
+            error: {
+              kind: "unreadable",
+              path: "/repo/CHANGELOG.md",
+              detail: { kind: "parser-text", parser: "node", text: "ENOENT" },
+            },
           }),
         exists: vi.fn<FileTextPort["exists"]>(),
         write: vi.fn<FileTextPort["write"]>(),

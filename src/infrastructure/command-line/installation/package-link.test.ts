@@ -56,7 +56,7 @@ describe("createManifestReader", () => {
       error: {
         kind: "unreadable",
         path: "/repo/absent/package.json",
-        detail: "ENOENT: no such file or directory",
+        detail: { kind: "parser-text", parser: "node", text: "ENOENT: no such file or directory" },
       },
     });
     const readManifest = createManifestReader({ path: posix, fileText: { read } });

@@ -36,7 +36,11 @@ describe("installedVersionOf", () => {
   it("is file-unreadable when the install's package.json cannot be read", () => {
     const read = vi.fn<FileTextPort["read"]>().mockReturnValue({
       outcome: "failed",
-      error: { kind: "unreadable", path: PACKAGE_PATH, detail: "EACCES" },
+      error: {
+        kind: "unreadable",
+        path: PACKAGE_PATH,
+        detail: { kind: "parser-text", parser: "node", text: "EACCES" },
+      },
     });
 
     const version = installedVersionOf({
@@ -47,7 +51,11 @@ describe("installedVersionOf", () => {
 
     expect(version).toEqual({
       outcome: "failed",
-      error: { kind: "file-unreadable", path: PACKAGE_PATH, detail: "EACCES" },
+      error: {
+        kind: "file-unreadable",
+        path: PACKAGE_PATH,
+        detail: { kind: "parser-text", parser: "node", text: "EACCES" },
+      },
     });
   });
 
@@ -96,7 +104,11 @@ describe("installedVersionOf on Windows", () => {
   it("names the install's package.json with forward slashes when it cannot be read", () => {
     const read = vi.fn<FileTextPort["read"]>().mockReturnValue({
       outcome: "failed",
-      error: { kind: "unreadable", path: "C:/hone/package.json", detail: "ENOENT" },
+      error: {
+        kind: "unreadable",
+        path: "C:/hone/package.json",
+        detail: { kind: "parser-text", parser: "node", text: "ENOENT" },
+      },
     });
 
     const version = installedVersionOf({
@@ -107,7 +119,11 @@ describe("installedVersionOf on Windows", () => {
 
     expect(version).toEqual({
       outcome: "failed",
-      error: { kind: "file-unreadable", path: "C:/hone/package.json", detail: "ENOENT" },
+      error: {
+        kind: "file-unreadable",
+        path: "C:/hone/package.json",
+        detail: { kind: "parser-text", parser: "node", text: "ENOENT" },
+      },
     });
   });
 });

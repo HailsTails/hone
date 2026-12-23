@@ -10,7 +10,11 @@ const WRITTEN = { outcome: "ok", value: undefined } as const;
 
 const DISK_FULL = {
   outcome: "failed",
-  error: { kind: "unwritable", path: FILE, detail: "disk full" },
+  error: {
+    kind: "unwritable",
+    path: FILE,
+    detail: { kind: "parser-text", parser: "node", text: "disk full" },
+  },
 } as const;
 
 describe("createRecordedFileText", () => {
@@ -115,7 +119,11 @@ describe("createRecordedFileText", () => {
         exists: vi.fn<FileTextPort["exists"]>().mockReturnValueOnce("present"),
         read: vi.fn<FileTextPort["read"]>().mockReturnValueOnce({
           outcome: "failed",
-          error: { kind: "unreadable", path: FILE, detail: "EACCES" },
+          error: {
+            kind: "unreadable",
+            path: FILE,
+            detail: { kind: "parser-text", parser: "node", text: "EACCES" },
+          },
         }),
         write,
       },
@@ -126,7 +134,11 @@ describe("createRecordedFileText", () => {
 
     expect(answered).toEqual({
       outcome: "failed",
-      error: { kind: "unwritable", path: file.value, detail: "EACCES" },
+      error: {
+        kind: "unwritable",
+        path: file.value,
+        detail: { kind: "parser-text", parser: "node", text: "EACCES" },
+      },
     });
     expect([recordedWrites, write.mock.calls]).toEqual([[], []]);
   });

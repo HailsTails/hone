@@ -1,4 +1,5 @@
-import { failureDetailOf } from "../../../domain/failure-detail.ts";
+import { createNodeText } from "../../../domain/process/node-text.ts";
+import type { ParserText } from "../../../domain/report/parser-text.ts";
 import type { Result } from "../../../domain/result.ts";
 import type { DirectoryPort } from "../../ports/file-system/directory-port.ts";
 import type { DirectoryRemovalPort } from "../../ports/file-system/directory-removal-port.ts";
@@ -32,7 +33,7 @@ export type EffectPorts = {
   readonly directoryRemoval: DirectoryRemovalPort;
 };
 
-type PortAnswer = Result<unknown, { readonly detail: string }>;
+type PortAnswer = Result<unknown, { readonly detail: ParserText<"node"> }>;
 
 type EffectAnswer<Effect> = Result<AppliedEffect<Effect>, FailedEffect<Effect>>;
 
@@ -131,7 +132,7 @@ const attemptEffect = <Effect, Settled, Stopped>(
   } catch (thrown: unknown) {
     return {
       outcome: "failed",
-      error: { effect, outcome: "failed", detail: failureDetailOf({ thrown }) },
+      error: { effect, outcome: "failed", detail: createNodeText({ thrown }) },
     };
   }
 };
@@ -211,7 +212,7 @@ const attemptUndo = (request: {
   try {
     return undoWrite(request);
   } catch (thrown: unknown) {
-    return { kind: "undo-failed", detail: failureDetailOf({ thrown }) };
+    return { kind: "undo-failed", detail: createNodeText({ thrown }) };
   }
 };
 

@@ -202,7 +202,7 @@ describe("upgradeRuleSetCataloguesOf", () => {
           error: {
             kind: "unreadable",
             path: "/repo/acme/rules/version-one-names.json",
-            detail: "EIO",
+            detail: { kind: "parser-text", parser: "node", text: "EIO" },
           },
         },
       }),
@@ -222,7 +222,7 @@ describe("upgradeRuleSetCataloguesOf", () => {
       error: {
         kind: "file-unreadable",
         path: "/repo/acme/rules/version-one-names.json",
-        detail: "EIO",
+        detail: { kind: "parser-text", parser: "node", text: "EIO" },
       },
     });
   });

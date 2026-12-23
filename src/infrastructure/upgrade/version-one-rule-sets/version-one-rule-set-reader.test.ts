@@ -34,7 +34,11 @@ const fileTextReading = (request: { readonly text: string }): FileTextPort => ({
 const unreadableFileText = (): FileTextPort => ({
   read: vi.fn<FileTextPort["read"]>().mockReturnValue({
     outcome: "failed",
-    error: { kind: "unreadable", path: "", detail: "ENOENT" },
+    error: {
+      kind: "unreadable",
+      path: "",
+      detail: { kind: "parser-text", parser: "node", text: "ENOENT" },
+    },
   }),
   exists: vi.fn(),
   write: vi.fn(),
@@ -236,7 +240,11 @@ describe("readDisciplineFile", () => {
 
     expect(disciplineRead).toEqual({
       outcome: "failed",
-      error: { kind: "file-unreadable", path: DISCIPLINE_PATH, detail: "ENOENT" },
+      error: {
+        kind: "file-unreadable",
+        path: DISCIPLINE_PATH,
+        detail: { kind: "parser-text", parser: "node", text: "ENOENT" },
+      },
     });
   });
 
@@ -1384,7 +1392,11 @@ describe("readPieceFile", () => {
 
     expect(pieceRead).toEqual({
       outcome: "failed",
-      error: { kind: "file-unreadable", path: PIECE_PATH, detail: "ENOENT" },
+      error: {
+        kind: "file-unreadable",
+        path: PIECE_PATH,
+        detail: { kind: "parser-text", parser: "node", text: "ENOENT" },
+      },
     });
   });
 

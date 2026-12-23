@@ -193,7 +193,11 @@ describe("createEngineBindingsRepository", () => {
         .mockReturnValue("absent"),
       read: vi.fn<FileTextPort["read"]>().mockReturnValue({
         outcome: "failed",
-        error: { kind: "unreadable", path: CLOCK_WALKER, detail: "EACCES" },
+        error: {
+          kind: "unreadable",
+          path: CLOCK_WALKER,
+          detail: { kind: "parser-text", parser: "node", text: "EACCES" },
+        },
       }),
       write: vi.fn<FileTextPort["write"]>(),
     };
@@ -212,7 +216,7 @@ describe("createEngineBindingsRepository", () => {
       error: {
         kind: "file-unreadable",
         path: CLOCK_WALKER,
-        detail: "date-used-directly#clock-sources: EACCES",
+        detail: { kind: "parser-text", parser: "node", text: "EACCES" },
       },
     });
   });

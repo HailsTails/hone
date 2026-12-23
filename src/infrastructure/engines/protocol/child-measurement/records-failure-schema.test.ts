@@ -9,7 +9,7 @@ describe("recordsFailureSchema", () => {
       failure: {
         kind: "records-file-unreadable",
         file: "hone-records/debt/console-output.json",
-        detail: "EACCES",
+        detail: { kind: "parser-text", parser: "node", text: "EACCES" },
       },
     };
 
@@ -38,7 +38,10 @@ describe("recordsFailureSchema", () => {
   it("refuses a records folder failure that names no path", () => {
     const failure = {
       kind: "records-folder",
-      failure: { kind: "records-file-unreadable", detail: "EACCES" },
+      failure: {
+        kind: "records-file-unreadable",
+        detail: { kind: "parser-text", parser: "node", text: "EACCES" },
+      },
     };
 
     const parsed = recordsFailureSchema.safeParse(failure);

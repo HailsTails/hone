@@ -87,7 +87,7 @@ describe("readCoreInstall", () => {
           error: {
             kind: "unreadable",
             path: "/repo/node_modules/@hailstails/hone/package.json",
-            detail: "ENOENT",
+            detail: { kind: "parser-text", parser: "node", text: "ENOENT" },
           },
         }),
       },
@@ -103,7 +103,7 @@ describe("readCoreInstall", () => {
         detail: {
           kind: "install-manifest-unreadable",
           manifest: "/repo/node_modules/@hailstails/hone/package.json",
-          detail: "ENOENT",
+          detail: { kind: "parser-text", parser: "node", text: "ENOENT" },
         },
       },
     });

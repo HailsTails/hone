@@ -115,7 +115,11 @@ const createListedSources = (request: {
   const read: FileTextPort["read"] = ({ path }) => {
     const missing: FileReadResult = {
       outcome: "failed",
-      error: { kind: "unreadable", path, detail: "ENOENT" },
+      error: {
+        kind: "unreadable",
+        path,
+        detail: { kind: "parser-text", parser: "node", text: "ENOENT" },
+      },
     };
     const { [path]: document = missing } = files;
     return document;

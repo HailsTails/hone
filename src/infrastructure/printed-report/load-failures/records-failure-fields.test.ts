@@ -12,7 +12,11 @@ describe("mapHoneRecordsFailureToFields, a records folder that could not be read
     assert(folder.outcome === "ok");
     const failure: HoneRecordsFailure = {
       kind: "records-folder",
-      failure: { kind: "records-folder-unreadable", folder: folder.value, detail: "EACCES" },
+      failure: {
+        kind: "records-folder-unreadable",
+        folder: folder.value,
+        detail: { kind: "parser-text", parser: "node", text: "EACCES" },
+      },
     };
 
     const worded = mapHoneRecordsFailureToFields({ failure });
@@ -25,7 +29,11 @@ describe("mapHoneRecordsFailureToFields, a records folder that could not be read
     assert(file.outcome === "ok");
     const failure: HoneRecordsFailure = {
       kind: "records-folder",
-      failure: { kind: "records-file-unreadable", file: file.value, detail: "EACCES" },
+      failure: {
+        kind: "records-file-unreadable",
+        file: file.value,
+        detail: { kind: "parser-text", parser: "node", text: "EACCES" },
+      },
     };
 
     const worded = mapHoneRecordsFailureToFields({ failure });

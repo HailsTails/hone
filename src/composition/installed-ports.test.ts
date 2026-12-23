@@ -319,7 +319,11 @@ describe("createToolPorts", () => {
     const node = createNodePorts(defaults.value);
     vi.mocked(node.fileText.read).mockReturnValue({
       outcome: "failed",
-      error: { kind: "unreadable", path: "/repo/config/disciplines.json", detail: "ENOENT" },
+      error: {
+        kind: "unreadable",
+        path: "/repo/config/disciplines.json",
+        detail: { kind: "parser-text", parser: "node", text: "ENOENT" },
+      },
     });
     const ports = createToolPorts({
       ...node,

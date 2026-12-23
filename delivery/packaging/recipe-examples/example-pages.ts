@@ -4,6 +4,7 @@ import type {
   Recipe,
   RecipeExample,
 } from "../../../src/domain/language-layer/symptom-catalogue.ts";
+import type { ParserText } from "../../../src/domain/report/parser-text.ts";
 import { mapPageToBlocks, type PageBlocks } from "./page-blocks.ts";
 
 export type LocatedExample = { readonly recipe: string; readonly example: string };
@@ -13,7 +14,7 @@ export type ReadExamplePage = LocatedExample &
 
 export type ExamplePage =
   | ReadExamplePage
-  | (LocatedExample & { readonly kind: "unreadable"; readonly detail: string });
+  | (LocatedExample & { readonly kind: "unreadable"; readonly detail: ParserText<"node"> });
 
 const readExamplePage = (request: {
   readonly fileText: Pick<FileTextPort, "read">;

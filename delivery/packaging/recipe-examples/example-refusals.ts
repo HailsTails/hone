@@ -6,6 +6,7 @@ import type {
   AnsweredForm,
   CheckContent,
 } from "../../../src/domain/language-layer/symptom-catalogue.ts";
+import type { ParserText } from "../../../src/domain/report/parser-text.ts";
 import type { Result } from "../../../src/domain/result.ts";
 import type { CheckBinding } from "../../../src/domain/runner/check-binding.ts";
 import type {
@@ -25,7 +26,7 @@ type Addressed = { readonly check: CheckAddressText; readonly form: string };
 
 export type ExampleRefusal =
   | PieceRefusal
-  | (LocatedExample & { readonly kind: "page-unreadable"; readonly detail: string })
+  | (LocatedExample & { readonly kind: "page-unreadable"; readonly detail: ParserText<"node"> })
   | (Addressed & { readonly kind: "form-without-an-example" })
   | (LocatedExample & Addressed & { readonly kind: "example-answers-no-form" })
   | (LocatedExample & {

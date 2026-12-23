@@ -75,7 +75,11 @@ describe("readVersionOneJson", () => {
     const fileText = {
       read: vi.fn<FileTextPort["read"]>().mockReturnValue({
         outcome: "failed",
-        error: { kind: "unreadable", path: "/piece.json", detail: "ENOENT" },
+        error: {
+          kind: "unreadable",
+          path: "/piece.json",
+          detail: { kind: "parser-text", parser: "node", text: "ENOENT" },
+        },
       }),
       exists: vi.fn<FileTextPort["exists"]>(),
     };
@@ -84,7 +88,11 @@ describe("readVersionOneJson", () => {
 
     expect(document).toEqual({
       outcome: "failed",
-      error: { kind: "file-unreadable", path: "/piece.json", detail: "ENOENT" },
+      error: {
+        kind: "file-unreadable",
+        path: "/piece.json",
+        detail: { kind: "parser-text", parser: "node", text: "ENOENT" },
+      },
     });
   });
 

@@ -5,19 +5,20 @@ import { createRepoPath } from "../../src/domain/repository/repo-path.ts";
 import { everyOk } from "../../src/domain/settings/every-ok.ts";
 import { type WriteSpeedSidesStages, writeSpeedSides } from "./write-speed-sides.ts";
 
-const ADOPTION_FILES = [
-  "hone-records",
-  ":(glob)**/hone.config.json",
-  ":(glob)**/hone.oxlint.json",
-  ":(glob)**/hone.eslint.mjs",
-  ":(glob)**/hone.eslint.d.mts",
-  ":(glob)**/hone.eslint.checks.mjs",
-  ":(glob)**/hone.eslint.checks.d.mts",
-  ":(glob)**/hone.eslint.ts",
-  ":(glob)**/hone.eslint.checks.ts",
-];
-
 const SAMPLE_SETTINGS = "delivery/speed-baseline/oxlint-sample-settings.json";
+
+const TARGET_TREE_READ = { tree: { outcome: "ok", value: "4b825dc6" }, leftovers: [] } as const;
+
+const HEAD_REFUSAL = { side: "head", failure: { kind: "lockfile-missing" } } as const;
+
+const BUSY = { kind: "parser-text", parser: "node", text: "EBUSY" } as const;
+
+const DENIED = { kind: "parser-text", parser: "node", text: "EPERM" } as const;
+
+const TREES_WRITTEN = {
+  trees: { outcome: "ok", value: { baseline: "5d1e0a2c", head: "9a7f3b10" } },
+  leftovers: [],
+} as const;
 
 describe("writeSpeedSides", () => {
   it("hands each side's tarball and the target tree to the installs", () => {
@@ -45,7 +46,7 @@ describe("writeSpeedSides", () => {
       directories: [],
       installs: {
         outcome: "failed",
-        error: { side: "head", failure: { kind: "lockfile-missing" } },
+        error: HEAD_REFUSAL,
       },
     });
 
@@ -53,7 +54,7 @@ describe("writeSpeedSides", () => {
       stages: {
         readTargetTree: vi
           .fn<WriteSpeedSidesStages["readTargetTree"]>()
-          .mockReturnValue({ tree: { outcome: "ok", value: "4b825dc6" }, leftovers: [] }),
+          .mockReturnValue(TARGET_TREE_READ),
         writeTarballs: vi
           .fn<WriteSpeedSidesStages["writeTarballs"]>()
           .mockReturnValue({ checkouts: [], tarballs: { outcome: "ok", value: packed } }),
@@ -79,46 +80,51 @@ describe("writeSpeedSides", () => {
     ]);
   });
 
-  it("hands back the installs, each side's tree and what it made, with the trees' leftovers", () => {
+  it("hands back the installs, each side's tree and what it made", () => {
     const settings = createRepoPath(SAMPLE_SETTINGS);
     assert(settings.outcome === "ok");
     const sample = { baseRevision: "a4af1c897", settings: settings.value };
     const roots = everyOk({
-      entries: ["/i", "/i/hone.js", "/x", "/b", "/b.tgz", "/h.tgz", "/h", "/y", "/t"] as const,
+      entries: ["/i", "/b", "/h", "/t", "/i/hone.js", "/b.tgz", "/h.tgz"] as const,
       resolve: createAbsoluteRoot,
     });
     assert(roots.outcome === "ok");
-    const [installRoot, entry, targetIndex, baseline, baselineTgz, headTgz, hone, sideIndex, repo] =
-      roots.value;
-    const install = { directory: installRoot, command: entry, resolvedHone: "/i/hone" };
-    const baselinePack = { tarball: baselineTgz, root: baseline };
-    const headPack = { tarball: headTgz, root: hone };
+    const [
+      installRoot,
+      baselineRoot,
+      honeRoot,
+      repo,
+      installedEntry,
+      baselineTarball,
+      headTarball,
+    ] = roots.value;
+    const install = { directory: installRoot, command: installedEntry, resolvedHone: "/i/hone" };
+    const baselinePack = { tarball: baselineTarball, root: baselineRoot };
+    const headPack = { tarball: headTarball, root: honeRoot };
 
     const sides = writeSpeedSides({
       stages: {
-        readTargetTree: vi.fn<WriteSpeedSidesStages["readTargetTree"]>().mockReturnValue({
-          tree: { outcome: "ok", value: "4b825dc6" },
-          leftovers: [{ kind: "directory-unremoved", directory: targetIndex, detail: "EPERM" }],
-        }),
+        readTargetTree: vi
+          .fn<WriteSpeedSidesStages["readTargetTree"]>()
+          .mockReturnValue(TARGET_TREE_READ),
         writeTarballs: vi.fn<WriteSpeedSidesStages["writeTarballs"]>().mockReturnValue({
-          checkouts: [baseline],
+          checkouts: [baselineRoot],
           tarballs: { outcome: "ok", value: { baseline: baselinePack, head: headPack } },
         }),
         writeSideInstalls: vi.fn<WriteSpeedSidesStages["writeSideInstalls"]>().mockReturnValue({
           directories: [install.directory],
           installs: { outcome: "ok", value: { baseline: install, head: install } },
         }),
-        writeSideTrees: vi.fn<WriteSpeedSidesStages["writeSideTrees"]>().mockReturnValue({
-          trees: { outcome: "ok", value: { baseline: "5d1e0a2c", head: "9a7f3b10" } },
-          leftovers: [{ kind: "directory-unremoved", directory: sideIndex, detail: "EBUSY" }],
-        }),
+        writeSideTrees: vi
+          .fn<WriteSpeedSidesStages["writeSideTrees"]>()
+          .mockReturnValue(TREES_WRITTEN),
         cleanUp: vi.fn<WriteSpeedSidesStages["cleanUp"]>(),
       },
       repo,
       mode: "compare",
       revision: "v2.0.0-pre.4",
       sample,
-      headRoot: hone,
+      headRoot: honeRoot,
     });
 
     expect(sides).toEqual({
@@ -130,11 +136,65 @@ describe("writeSpeedSides", () => {
           made: { installs: ["/i"], checkouts: ["/b"] },
         },
       },
-      leftovers: [
-        { kind: "directory-unremoved", directory: "/x", detail: "EPERM" },
-        { kind: "directory-unremoved", directory: "/y", detail: "EBUSY" },
-      ],
+      leftovers: [],
     });
+  });
+
+  it("hands back the target tree's leftovers before the side trees' when both are written", () => {
+    const settings = createRepoPath(SAMPLE_SETTINGS);
+    assert(settings.outcome === "ok");
+    const sample = { baseRevision: "a4af1c897", settings: settings.value };
+    const roots = everyOk({
+      entries: ["/i", "/b", "/h", "/x", "/y", "/t", "/i/hone.js", "/b.tgz", "/h.tgz"] as const,
+      resolve: createAbsoluteRoot,
+    });
+    assert(roots.outcome === "ok");
+    const [
+      installRoot,
+      baselineRoot,
+      honeRoot,
+      targetIndex,
+      sideIndex,
+      repo,
+      installedEntry,
+      baselineTarball,
+      headTarball,
+    ] = roots.value;
+    const install = { directory: installRoot, command: installedEntry, resolvedHone: "/i/hone" };
+    const baselinePack = { tarball: baselineTarball, root: baselineRoot };
+    const headPack = { tarball: headTarball, root: honeRoot };
+
+    const sides = writeSpeedSides({
+      stages: {
+        readTargetTree: vi.fn<WriteSpeedSidesStages["readTargetTree"]>().mockReturnValue({
+          ...TARGET_TREE_READ,
+          leftovers: [{ kind: "directory-unremoved", directory: targetIndex, detail: DENIED }],
+        }),
+        writeTarballs: vi.fn<WriteSpeedSidesStages["writeTarballs"]>().mockReturnValue({
+          checkouts: [baselineRoot],
+          tarballs: { outcome: "ok", value: { baseline: baselinePack, head: headPack } },
+        }),
+        writeSideInstalls: vi.fn<WriteSpeedSidesStages["writeSideInstalls"]>().mockReturnValue({
+          directories: [install.directory],
+          installs: { outcome: "ok", value: { baseline: install, head: install } },
+        }),
+        writeSideTrees: vi.fn<WriteSpeedSidesStages["writeSideTrees"]>().mockReturnValue({
+          ...TREES_WRITTEN,
+          leftovers: [{ kind: "directory-unremoved", directory: sideIndex, detail: BUSY }],
+        }),
+        cleanUp: vi.fn<WriteSpeedSidesStages["cleanUp"]>(),
+      },
+      repo,
+      mode: "compare",
+      revision: "v2.0.0-pre.4",
+      sample,
+      headRoot: honeRoot,
+    });
+
+    expect(sides.leftovers).toEqual([
+      { kind: "directory-unremoved", directory: "/x", detail: DENIED },
+      { kind: "directory-unremoved", directory: "/y", detail: BUSY },
+    ]);
   });
 
   it("hands each side's install and Hone root, with the target base, to the trees", () => {
@@ -154,16 +214,15 @@ describe("writeSpeedSides", () => {
     assert(moreRoots.outcome === "ok");
     const [headTarball, honeRoot, targetRoot] = moreRoots.value;
     const install = { directory: installRoot, command: installedEntry, resolvedHone: "/i/hone" };
-    const writeSideTrees = vi.fn<WriteSpeedSidesStages["writeSideTrees"]>().mockReturnValue({
-      trees: { outcome: "ok", value: { baseline: "5d1e0a2c", head: "9a7f3b10" } },
-      leftovers: [],
-    });
+    const writeSideTrees = vi
+      .fn<WriteSpeedSidesStages["writeSideTrees"]>()
+      .mockReturnValue(TREES_WRITTEN);
 
     writeSpeedSides({
       stages: {
         readTargetTree: vi
           .fn<WriteSpeedSidesStages["readTargetTree"]>()
-          .mockReturnValue({ tree: { outcome: "ok", value: "4b825dc6" }, leftovers: [] }),
+          .mockReturnValue(TARGET_TREE_READ),
         writeTarballs: vi.fn<WriteSpeedSidesStages["writeTarballs"]>().mockReturnValue({
           checkouts: [baselineRoot],
           tarballs: {
@@ -216,7 +275,7 @@ describe("writeSpeedSides", () => {
       stages: {
         readTargetTree: vi
           .fn<WriteSpeedSidesStages["readTargetTree"]>()
-          .mockReturnValue({ tree: { outcome: "ok", value: "4b825dc6" }, leftovers: [] }),
+          .mockReturnValue(TARGET_TREE_READ),
         writeTarballs: vi.fn<WriteSpeedSidesStages["writeTarballs"]>().mockReturnValue({
           checkouts: [baseline],
           tarballs: {
@@ -243,7 +302,13 @@ describe("writeSpeedSides", () => {
               },
             },
           },
-          leftovers: [{ kind: "directory-unremoved", directory: sideIndex, detail: "EPERM" }],
+          leftovers: [
+            {
+              kind: "directory-unremoved",
+              directory: sideIndex,
+              detail: { kind: "parser-text", parser: "node", text: "EPERM" },
+            },
+          ],
         }),
         cleanUp,
       },
@@ -262,30 +327,31 @@ describe("writeSpeedSides", () => {
     assert(settings.outcome === "ok");
     const sample = { baseRevision: "a4af1c897", settings: settings.value };
     const roots = everyOk({
-      entries: ["/i", "/i/hone.js", "/b", "/b.tgz", "/h.tgz", "/h", "/x", "/t"] as const,
+      entries: ["/i", "/b", "/h", "/x", "/t", "/i/hone.js", "/b.tgz", "/h.tgz"] as const,
       resolve: createAbsoluteRoot,
     });
     assert(roots.outcome === "ok");
-    const [installRoot, entry, baseline, baselineTgz, headTgz, hone, sideIndex, target] =
-      roots.value;
-    const install = {
-      directory: installRoot,
-      command: entry,
-      resolvedHone: "/i/node_modules/hone",
-    };
-    const baselinePack = { tarball: baselineTgz, root: baseline };
-    const headPack = { tarball: headTgz, root: hone };
-    const cleanUp = vi
-      .fn<WriteSpeedSidesStages["cleanUp"]>()
-      .mockReturnValue([{ kind: "directory-unremoved", directory: installRoot, detail: "EBUSY" }]);
+    const [
+      installRoot,
+      baselineRoot,
+      honeRoot,
+      sideIndex,
+      repo,
+      installedEntry,
+      baselineTarball,
+      headTarball,
+    ] = roots.value;
+    const install = { directory: installRoot, command: installedEntry, resolvedHone: "/i/hone" };
+    const baselinePack = { tarball: baselineTarball, root: baselineRoot };
+    const headPack = { tarball: headTarball, root: honeRoot };
 
     const sides = writeSpeedSides({
       stages: {
         readTargetTree: vi
           .fn<WriteSpeedSidesStages["readTargetTree"]>()
-          .mockReturnValue({ tree: { outcome: "ok", value: "4b825dc6" }, leftovers: [] }),
+          .mockReturnValue(TARGET_TREE_READ),
         writeTarballs: vi.fn<WriteSpeedSidesStages["writeTarballs"]>().mockReturnValue({
-          checkouts: [baseline],
+          checkouts: [baselineRoot],
           tarballs: { outcome: "ok", value: { baseline: baselinePack, head: headPack } },
         }),
         writeSideInstalls: vi.fn<WriteSpeedSidesStages["writeSideInstalls"]>().mockReturnValue({
@@ -293,29 +359,25 @@ describe("writeSpeedSides", () => {
           installs: { outcome: "ok", value: { baseline: install, head: install } },
         }),
         writeSideTrees: vi.fn<WriteSpeedSidesStages["writeSideTrees"]>().mockReturnValue({
-          trees: {
-            outcome: "failed",
-            error: { side: "head", failure: { kind: "lockfile-missing" } },
-          },
-          leftovers: [{ kind: "directory-unremoved", directory: sideIndex, detail: "EPERM" }],
+          trees: { outcome: "failed", error: HEAD_REFUSAL },
+          leftovers: [{ kind: "directory-unremoved", directory: sideIndex, detail: DENIED }],
         }),
-        cleanUp,
+        cleanUp: vi
+          .fn<WriteSpeedSidesStages["cleanUp"]>()
+          .mockReturnValue([{ kind: "directory-unremoved", directory: installRoot, detail: BUSY }]),
       },
-      repo: target,
+      repo,
       mode: "compare",
       revision: "v2.0.0-pre.4",
       sample,
-      headRoot: hone,
+      headRoot: honeRoot,
     });
 
     expect(sides).toEqual({
-      written: {
-        outcome: "failed",
-        error: { side: "head", failure: { kind: "lockfile-missing" } },
-      },
+      written: { outcome: "failed", error: HEAD_REFUSAL },
       leftovers: [
-        { kind: "directory-unremoved", directory: "/x", detail: "EPERM" },
-        { kind: "directory-unremoved", directory: "/i", detail: "EBUSY" },
+        { kind: "directory-unremoved", directory: "/x", detail: DENIED },
+        { kind: "directory-unremoved", directory: "/i", detail: BUSY },
       ],
     });
   });
@@ -338,7 +400,7 @@ describe("writeSpeedSides", () => {
       stages: {
         readTargetTree: vi
           .fn<WriteSpeedSidesStages["readTargetTree"]>()
-          .mockReturnValue({ tree: { outcome: "ok", value: "4b825dc6" }, leftovers: [] }),
+          .mockReturnValue(TARGET_TREE_READ),
         writeTarballs: vi.fn<WriteSpeedSidesStages["writeTarballs"]>().mockReturnValue({
           checkouts: [baselineRoot],
           tarballs: {
@@ -401,7 +463,7 @@ describe("writeSpeedSides", () => {
       stages: {
         readTargetTree: vi
           .fn<WriteSpeedSidesStages["readTargetTree"]>()
-          .mockReturnValue({ tree: { outcome: "ok", value: "4b825dc6" }, leftovers: [] }),
+          .mockReturnValue(TARGET_TREE_READ),
         writeTarballs,
         writeSideInstalls: vi.fn<WriteSpeedSidesStages["writeSideInstalls"]>(),
         writeSideTrees: vi.fn<WriteSpeedSidesStages["writeSideTrees"]>(),
@@ -437,7 +499,7 @@ describe("writeSpeedSides", () => {
       stages: {
         readTargetTree: vi
           .fn<WriteSpeedSidesStages["readTargetTree"]>()
-          .mockReturnValue({ tree: { outcome: "ok", value: "4b825dc6" }, leftovers: [] }),
+          .mockReturnValue(TARGET_TREE_READ),
         writeTarballs: vi.fn<WriteSpeedSidesStages["writeTarballs"]>().mockReturnValue({
           checkouts: [baselineRoot],
           tarballs: {
@@ -473,7 +535,64 @@ describe("writeSpeedSides", () => {
     });
   });
 
-  it("reads the target's tree without the adoption files, and packs nothing when it cannot be read, handing back the target's failure and what the tree left", () => {
+  it("reads the target's tree without the adoption files", () => {
+    const settings = createRepoPath(SAMPLE_SETTINGS);
+    assert(settings.outcome === "ok");
+    const sample = { baseRevision: "a4af1c897", settings: settings.value };
+    const roots = everyOk({
+      entries: ["/work/large-repo", "/work/hone"] as const,
+      resolve: createAbsoluteRoot,
+    });
+    assert(roots.outcome === "ok");
+    const [targetRoot, honeRoot] = roots.value;
+
+    const readTargetTree = vi.fn<WriteSpeedSidesStages["readTargetTree"]>().mockReturnValue({
+      tree: {
+        outcome: "failed",
+        error: {
+          kind: "target-index-directory-uncreatable",
+          failure: { kind: "inside-repository" },
+        },
+      },
+      leftovers: [],
+    });
+
+    writeSpeedSides({
+      stages: {
+        readTargetTree,
+        writeTarballs: vi.fn<WriteSpeedSidesStages["writeTarballs"]>(),
+        writeSideInstalls: vi.fn<WriteSpeedSidesStages["writeSideInstalls"]>(),
+        writeSideTrees: vi.fn<WriteSpeedSidesStages["writeSideTrees"]>(),
+        cleanUp: vi.fn<WriteSpeedSidesStages["cleanUp"]>(),
+      },
+      repo: targetRoot,
+      mode: "compare",
+      revision: "v2.0.0-pre.4",
+      sample,
+      headRoot: honeRoot,
+    });
+
+    expect(readTargetTree.mock.calls).toEqual([
+      [
+        {
+          repo: "/work/large-repo",
+          excluded: [
+            "hone-records",
+            ":(glob)**/hone.config.json",
+            ":(glob)**/hone.oxlint.json",
+            ":(glob)**/hone.eslint.mjs",
+            ":(glob)**/hone.eslint.d.mts",
+            ":(glob)**/hone.eslint.checks.mjs",
+            ":(glob)**/hone.eslint.checks.d.mts",
+            ":(glob)**/hone.eslint.ts",
+            ":(glob)**/hone.eslint.checks.ts",
+          ],
+        },
+      ],
+    ]);
+  });
+
+  it("packs nothing when the target's tree cannot be read, handing back its failure", () => {
     const settings = createRepoPath(SAMPLE_SETTINGS);
     assert(settings.outcome === "ok");
     const sample = { baseRevision: "a4af1c897", settings: settings.value };
@@ -488,9 +607,12 @@ describe("writeSpeedSides", () => {
     const readTargetTree = vi.fn<WriteSpeedSidesStages["readTargetTree"]>().mockReturnValue({
       tree: {
         outcome: "failed",
-        error: { kind: "target-index-directory-uncreatable", detail: "unavailable" },
+        error: {
+          kind: "target-index-directory-uncreatable",
+          failure: { kind: "inside-repository" },
+        },
       },
-      leftovers: [{ kind: "directory-unremoved", directory: indexFile, detail: "EPERM" }],
+      leftovers: [{ kind: "directory-unremoved", directory: indexFile, detail: DENIED }],
     });
 
     const sides = writeSpeedSides({
@@ -508,25 +630,20 @@ describe("writeSpeedSides", () => {
       headRoot: honeRoot,
     });
 
-    expect({ sides, read: readTargetTree.mock.calls, packed: writeTarballs.mock.calls }).toEqual({
+    expect({ sides, packed: writeTarballs.mock.calls }).toEqual({
       sides: {
         written: {
           outcome: "failed",
           error: {
             side: "target",
-            failure: { kind: "target-index-directory-uncreatable", detail: "unavailable" },
+            failure: {
+              kind: "target-index-directory-uncreatable",
+              failure: { kind: "inside-repository" },
+            },
           },
         },
-        leftovers: [{ kind: "directory-unremoved", directory: "/work/index", detail: "EPERM" }],
+        leftovers: [{ kind: "directory-unremoved", directory: "/work/index", detail: DENIED }],
       },
-      read: [
-        [
-          {
-            repo: "/work/large-repo",
-            excluded: ADOPTION_FILES,
-          },
-        ],
-      ],
       packed: [],
     });
   });

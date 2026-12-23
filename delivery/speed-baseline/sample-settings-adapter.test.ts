@@ -62,7 +62,7 @@ describe("createSampleSettingsPort write", () => {
           error: {
             kind: "unreadable",
             path: "/work/baseline/delivery/speed-baseline/oxlint-sample-settings.json",
-            detail: "ENOENT",
+            detail: { kind: "parser-text", parser: "node", text: "ENOENT" },
           },
         }),
         write,
@@ -82,7 +82,7 @@ describe("createSampleSettingsPort write", () => {
         error: {
           kind: "sample-settings-unread",
           path: "/work/baseline/delivery/speed-baseline/oxlint-sample-settings.json",
-          detail: "ENOENT",
+          detail: { kind: "parser-text", parser: "node", text: "ENOENT" },
         },
       },
       writes: [],
@@ -104,7 +104,11 @@ describe("createSampleSettingsPort write", () => {
         read: vi.fn<FileTextPort["read"]>().mockReturnValue({ outcome: "ok", value: "{}" }),
         write: vi.fn<FileTextPort["write"]>().mockReturnValue({
           outcome: "failed",
-          error: { kind: "unwritable", path: "/work/install/hone.config.json", detail: "EACCES" },
+          error: {
+            kind: "unwritable",
+            path: "/work/install/hone.config.json",
+            detail: { kind: "parser-text", parser: "node", text: "EACCES" },
+          },
         }),
       },
       path: createPathPort({ flavour: "posix", workingDirectory: () => "/work" }),
@@ -121,7 +125,7 @@ describe("createSampleSettingsPort write", () => {
       error: {
         kind: "sample-settings-unwritten",
         path: "/work/install/hone.config.json",
-        detail: "EACCES",
+        detail: { kind: "parser-text", parser: "node", text: "EACCES" },
       },
     });
   });

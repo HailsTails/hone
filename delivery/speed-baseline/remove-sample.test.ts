@@ -93,7 +93,11 @@ describe("removeTargetCopy", () => {
         directories: {
           remove: vi.fn<DirectoryRemovalPort["remove"]>().mockReturnValue({
             outcome: "failed",
-            error: { kind: "directory-unremoved", directory: sample, detail: "EBUSY" },
+            error: {
+              kind: "directory-unremoved",
+              directory: sample,
+              detail: { kind: "parser-text", parser: "node", text: "EBUSY" },
+            },
           }),
         },
       },
@@ -102,7 +106,11 @@ describe("removeTargetCopy", () => {
     });
 
     expect(leftovers).toEqual([
-      { kind: "directory-unremoved", directory: "/work/sample", detail: "EBUSY" },
+      {
+        kind: "directory-unremoved",
+        directory: "/work/sample",
+        detail: { kind: "parser-text", parser: "node", text: "EBUSY" },
+      },
     ]);
   });
 });

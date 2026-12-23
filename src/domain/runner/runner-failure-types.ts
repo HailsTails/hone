@@ -1,4 +1,5 @@
 import type { ParserText } from "../report/parser-text.ts";
+import type { UnconvertedText } from "../report/unconverted-text.ts";
 import type { PieceFailure } from "./piece-failure-types.ts";
 import type { PieceFault } from "./piece-fault.ts";
 import type { RunnerOutputFault } from "./runner-output-fault.ts";
@@ -11,10 +12,16 @@ export type PeerKind = PeerKinds[number];
 
 export const PEER_KINDS: PeerKinds = ["required", "optional"];
 
+export type PeerUnloadable =
+  | ParserText<"node">
+  | UnconvertedText
+  | { readonly kind: "manifest-invalid" }
+  | { readonly kind: "package-unlocatable"; readonly url: string; readonly detail: string };
+
 export type FoundPeer =
   | { readonly state: "not-installed" }
   | { readonly state: "installed"; readonly version: string }
-  | { readonly state: "unloadable"; readonly detail: string };
+  | { readonly state: "unloadable"; readonly cause: PeerUnloadable };
 
 export type UnavailablePeer = {
   readonly packageName: string;

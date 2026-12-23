@@ -77,7 +77,7 @@ describe("readListedPieces", () => {
       error: {
         kind: "directory-unreadable",
         path: walkerFolder.value,
-        detail: "EACCES",
+        detail: { kind: "parser-text", parser: "node", text: "EACCES" },
       },
     });
 
@@ -92,7 +92,11 @@ describe("readListedPieces", () => {
       outcome: "failed",
       error: {
         kind: "folder-unlisted",
-        failure: { kind: "directory-unreadable", path: "/repo/walker", detail: "EACCES" },
+        failure: {
+          kind: "directory-unreadable",
+          path: "/repo/walker",
+          detail: { kind: "parser-text", parser: "node", text: "EACCES" },
+        },
       },
     });
   });
@@ -146,7 +150,11 @@ describe("readListedPieces", () => {
       .mockReturnValue({ outcome: "ok", value: [{ name: "rebinding", kind: "directory" }] });
     const read = vi.fn<FileTextPort["read"]>().mockReturnValue({
       outcome: "failed",
-      error: { kind: "unreadable", path: "/repo/piece.json", detail: "EACCES" },
+      error: {
+        kind: "unreadable",
+        path: "/repo/piece.json",
+        detail: { kind: "parser-text", parser: "node", text: "EACCES" },
+      },
     });
 
     const pieces = readListedPieces({
@@ -165,7 +173,7 @@ describe("readListedPieces", () => {
         failure: {
           kind: "file-unreadable",
           path: "/repo/src/infrastructure/engines/walker/rebinding/rebinding/piece.json",
-          detail: "rebinding#rebinding: EACCES",
+          detail: { kind: "parser-text", parser: "node", text: "EACCES" },
         },
       },
     });

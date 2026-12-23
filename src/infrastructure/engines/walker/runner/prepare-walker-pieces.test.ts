@@ -525,7 +525,7 @@ describe("prepareWalkerPieces", () => {
       error: {
         kind: "file-unreadable",
         file: alpha,
-        detail: "EACCES",
+        detail: { kind: "parser-text", parser: "node", text: "EACCES" },
       },
     };
     const createPreparedCheck = vi
@@ -551,7 +551,7 @@ describe("prepareWalkerPieces", () => {
       error: {
         kind: "file-unreadable",
         file: ALPHA,
-        detail: "EACCES",
+        detail: { kind: "parser-text", parser: "node", text: "EACCES" },
       },
     });
   });

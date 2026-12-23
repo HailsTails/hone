@@ -81,7 +81,11 @@ describe("applyProjectionEntries", () => {
     assert(file.outcome === "ok");
     const remove = vi.fn<FileRemovalPort["remove"]>().mockReturnValue({
       outcome: "failed",
-      error: { kind: "unremovable", path: "/repo/hone.eslint.ts", detail: "EACCES" },
+      error: {
+        kind: "unremovable",
+        path: "/repo/hone.eslint.ts",
+        detail: { kind: "parser-text", parser: "node", text: "EACCES" },
+      },
     });
 
     const written = applyProjectionEntries({
@@ -96,7 +100,11 @@ describe("applyProjectionEntries", () => {
       outcome: "failed",
       error: {
         context: "shared",
-        failure: { kind: "file-unremovable", file: "hone.eslint.ts", detail: "EACCES" },
+        failure: {
+          kind: "file-unremovable",
+          file: "hone.eslint.ts",
+          detail: { kind: "parser-text", parser: "node", text: "EACCES" },
+        },
       },
     });
   });
@@ -115,7 +123,11 @@ describe("applyProjectionEntries", () => {
       ...fileTextAbsent(),
       write: vi.fn<FileTextPort["write"]>().mockReturnValue({
         outcome: "failed",
-        error: { kind: "unwritable", path: "/repo/hone.eslint.mjs", detail: "ENOSPC" },
+        error: {
+          kind: "unwritable",
+          path: "/repo/hone.eslint.mjs",
+          detail: { kind: "parser-text", parser: "node", text: "ENOSPC" },
+        },
       }),
     };
 
@@ -134,7 +146,11 @@ describe("applyProjectionEntries", () => {
       outcome: "failed",
       error: {
         context: "shared",
-        failure: { kind: "file-unwritable", path: "/repo/hone.eslint.mjs", detail: "ENOSPC" },
+        failure: {
+          kind: "file-unwritable",
+          path: "/repo/hone.eslint.mjs",
+          detail: { kind: "parser-text", parser: "node", text: "ENOSPC" },
+        },
       },
     });
     expect(remove).not.toHaveBeenCalled();
@@ -251,7 +267,11 @@ describe("applyProjectionEntries", () => {
       ...fileTextHolding({ current: "x" }),
       read: vi.fn<FileTextPort["read"]>().mockReturnValue({
         outcome: "failed",
-        error: { kind: "unreadable", path: "/repo/hone.eslint.mjs", detail: "EACCES" },
+        error: {
+          kind: "unreadable",
+          path: "/repo/hone.eslint.mjs",
+          detail: { kind: "parser-text", parser: "node", text: "EACCES" },
+        },
       }),
     };
 
@@ -265,7 +285,11 @@ describe("applyProjectionEntries", () => {
       outcome: "failed",
       error: {
         context: "shared",
-        failure: { kind: "file-unreadable", path: "/repo/hone.eslint.mjs", detail: "EACCES" },
+        failure: {
+          kind: "file-unreadable",
+          path: "/repo/hone.eslint.mjs",
+          detail: { kind: "parser-text", parser: "node", text: "EACCES" },
+        },
       },
     });
   });
@@ -279,7 +303,11 @@ describe("applyProjectionEntries", () => {
       ...fileTextAbsent(),
       write: vi.fn<FileTextPort["write"]>().mockReturnValue({
         outcome: "failed",
-        error: { kind: "unwritable", path: "/repo/hone.eslint.mjs", detail: "ENOSPC" },
+        error: {
+          kind: "unwritable",
+          path: "/repo/hone.eslint.mjs",
+          detail: { kind: "parser-text", parser: "node", text: "ENOSPC" },
+        },
       }),
     };
 
@@ -293,7 +321,11 @@ describe("applyProjectionEntries", () => {
       outcome: "failed",
       error: {
         context: "shared",
-        failure: { kind: "file-unwritable", path: "/repo/hone.eslint.mjs", detail: "ENOSPC" },
+        failure: {
+          kind: "file-unwritable",
+          path: "/repo/hone.eslint.mjs",
+          detail: { kind: "parser-text", parser: "node", text: "ENOSPC" },
+        },
       },
     });
   });

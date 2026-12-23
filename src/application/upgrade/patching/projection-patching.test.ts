@@ -378,7 +378,11 @@ describe("patchedProjectionsOf", () => {
         fileText: {
           read: vi.fn<FileTextPort["read"]>().mockReturnValueOnce({
             outcome: "failed",
-            error: { kind: "unreadable", path: projectionPath, detail: "ENOENT" },
+            error: {
+              kind: "unreadable",
+              path: projectionPath,
+              detail: { kind: "parser-text", parser: "node", text: "ENOENT" },
+            },
           }),
           exists: vi.fn<FileTextPort["exists"]>().mockReturnValueOnce("present"),
         },
@@ -400,7 +404,11 @@ describe("patchedProjectionsOf", () => {
         kind: "plan-refused",
         refusal: {
           kind: "team-config-refused",
-          refusal: { kind: "config-candidate-unreadable", file: PROJECTION, detail: "ENOENT" },
+          refusal: {
+            kind: "config-candidate-unreadable",
+            file: PROJECTION,
+            detail: { kind: "parser-text", parser: "node", text: "ENOENT" },
+          },
         },
         unrestored: [],
         removedByVersionOne: [],
@@ -419,7 +427,10 @@ describe("restoredOriginalProjections", () => {
       {
         written: "file-replaced",
         path: projectionPath,
-        detail: { kind: "undo-failed", detail: "EBUSY" },
+        detail: {
+          kind: "undo-failed",
+          detail: { kind: "parser-text", parser: "node", text: "EBUSY" },
+        },
       },
     ] satisfies readonly Unrestored[];
     const undo = vi.fn<ProofEffects["undo"]>().mockReturnValueOnce(unrestored);

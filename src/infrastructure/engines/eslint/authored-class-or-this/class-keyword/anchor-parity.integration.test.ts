@@ -54,7 +54,11 @@ describe("the class keyword check anchors at the class keyword's line in both th
         fileText: {
           read: () => ({
             outcome: "failed",
-            error: { kind: "unreadable", path: "/install/unused.ts", detail: "not used" },
+            error: {
+              kind: "unreadable",
+              path: "/install/unused.ts",
+              detail: { kind: "parser-text", parser: "node", text: "not used" },
+            },
           }),
           exists: () => "absent",
           write: () => ({ outcome: "ok", value: undefined }),

@@ -133,7 +133,10 @@ describe("loadParsePort when typescript is missing, unsupported or shadowed", ()
               packageName: "typescript",
               peer: "required",
               supported: ">=4.8.4 <7.0.0",
-              found: { state: "unloadable", detail: expect.any(String) },
+              found: {
+                state: "unloadable",
+                cause: { kind: "unconverted", text: expect.any(String) },
+              },
             },
           ],
         },

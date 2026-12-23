@@ -5,17 +5,18 @@ import { ruleSetNameSchema } from "../../../hone-config-file/identifiers.ts";
 import { repoPathSchema } from "../../../hone-records-folder/repo-path.ts";
 import type { DeepReadonlyKeepingTuples, Equal } from "../runner-module/type-equality.ts";
 import { fieldRefusedSchema } from "./field-refused-schema.ts";
+import { nodeTextSchema } from "./passed-on-text-schema.ts";
 
 const recordsFolderFailureSchema = z.discriminatedUnion("kind", [
   z.strictObject({
     kind: z.literal("records-folder-unreadable"),
     folder: repoPathSchema,
-    detail: z.string(),
+    detail: nodeTextSchema,
   }),
   z.strictObject({
     kind: z.literal("records-file-unreadable"),
     file: repoPathSchema,
-    detail: z.string(),
+    detail: nodeTextSchema,
   }),
   z.strictObject({
     kind: z.literal("records-file-not-json"),

@@ -1,11 +1,11 @@
 import { mkdtempSync, realpathSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 
+import { createNodeText } from "../../../domain/process/node-text.ts";
 import type { TemporaryDirectoryFailure } from "../../../domain/process/temporary-directory-failure.ts";
 import type { AbsolutePath } from "../../../domain/repository/absolute-path-types.ts";
 import { isAbsolutePath } from "../../../domain/repository/absolute-path.ts";
 import type { Result } from "../../../domain/result.ts";
-import { createNodeText } from "../node-text.ts";
 import { createDefaultPathPort } from "../path-port.ts";
 import { createDefaultDirectoryTreePort } from "./directory-tree-port.ts";
 

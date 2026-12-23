@@ -6,9 +6,11 @@ describe("createFileRemovalPort", () => {
   it("removes the file at the path through the surface", () => {
     const removeFile = vi.fn<FileRemovalSurface["removeFile"]>();
 
-    expect(
-      createFileRemovalPort({ fileSystem: { removeFile } }).remove({ path: "/repo/a.mjs" }),
-    ).toEqual({
+    const removal = createFileRemovalPort({ fileSystem: { removeFile } }).remove({
+      path: "/repo/a.mjs",
+    });
+
+    expect(removal).toEqual({
       outcome: "ok",
       value: undefined,
     });
@@ -20,11 +22,17 @@ describe("createFileRemovalPort", () => {
       .fn<FileRemovalSurface["removeFile"]>()
       .mockThrow(new Error("EPERM: operation not permitted"));
 
-    expect(
-      createFileRemovalPort({ fileSystem: { removeFile } }).remove({ path: "/repo/a.mjs" }),
-    ).toEqual({
+    const removal = createFileRemovalPort({ fileSystem: { removeFile } }).remove({
+      path: "/repo/a.mjs",
+    });
+
+    expect(removal).toEqual({
       outcome: "failed",
-      error: { kind: "unremovable", path: "/repo/a.mjs", detail: "EPERM: operation not permitted" },
+      error: {
+        kind: "unremovable",
+        path: "/repo/a.mjs",
+        detail: { kind: "parser-text", parser: "node", text: "EPERM: operation not permitted" },
+      },
     });
   });
 });

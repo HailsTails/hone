@@ -608,7 +608,11 @@ describe("selectionFrom selecting clauses", () => {
       ...installRules(),
       checks: vi.fn<RuleSetFiles["checks"]>().mockReturnValueOnce({
         outcome: "failed",
-        error: { kind: "file-unreadable", path: "/install/names.json", detail: "EACCES" },
+        error: {
+          kind: "file-unreadable",
+          path: "/install/names.json",
+          detail: { kind: "parser-text", parser: "node", text: "EACCES" },
+        },
       }),
     };
     const file: ConsumerSelectionFile = {
@@ -631,7 +635,11 @@ describe("selectionFrom selecting clauses", () => {
 
     expect(reading).toEqual({
       outcome: "failed",
-      error: { kind: "file-unreadable", path: "/install/names.json", detail: "EACCES" },
+      error: {
+        kind: "file-unreadable",
+        path: "/install/names.json",
+        detail: { kind: "parser-text", parser: "node", text: "EACCES" },
+      },
     });
   });
 
@@ -2278,7 +2286,11 @@ describe("createSelectionRepository", () => {
       filePath: SELECTION_PATH,
       selectionFile: vi.fn<() => Result<ConsumerSelectionFile, LoadFailure>>().mockReturnValueOnce({
         outcome: "failed",
-        error: { kind: "file-unreadable", path: SELECTION_PATH, detail: "ENOENT" },
+        error: {
+          kind: "file-unreadable",
+          path: SELECTION_PATH,
+          detail: { kind: "parser-text", parser: "node", text: "ENOENT" },
+        },
       }),
     });
 
@@ -2286,7 +2298,11 @@ describe("createSelectionRepository", () => {
 
     expect(reading).toEqual({
       outcome: "failed",
-      error: { kind: "file-unreadable", path: SELECTION_PATH, detail: "ENOENT" },
+      error: {
+        kind: "file-unreadable",
+        path: SELECTION_PATH,
+        detail: { kind: "parser-text", parser: "node", text: "ENOENT" },
+      },
     });
   });
 });

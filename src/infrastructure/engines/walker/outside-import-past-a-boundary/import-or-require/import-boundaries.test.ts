@@ -98,7 +98,11 @@ const prepareCheck = ({
 const createUnreadableText = (file: RepoPath) =>
   vi.fn<WalkerFile["readText"]>().mockReturnValue({
     outcome: "failed",
-    error: { kind: "file-unreadable", file, detail: "piece must use supplied source" },
+    error: {
+      kind: "file-unreadable",
+      file,
+      detail: { kind: "parser-text", parser: "node", text: "piece must use supplied source" },
+    },
   });
 
 const parseSource = (source: string): SyntaxTree =>
@@ -422,7 +426,11 @@ describe("CD-19 existing third-party and redirected stdlib import observations",
     const file = repoPathSchema.parse(fileName);
     const readText = vi.fn<WalkerFile["readText"]>().mockReturnValue({
       outcome: "failed",
-      error: { kind: "file-unreadable", file, detail: "unexpected piece read" },
+      error: {
+        kind: "file-unreadable",
+        file,
+        detail: { kind: "parser-text", parser: "node", text: "unexpected piece read" },
+      },
     });
 
     const prepared = prepareCheck({ file, clause: { ...CLAUSE, edition: firstEdition.value } });

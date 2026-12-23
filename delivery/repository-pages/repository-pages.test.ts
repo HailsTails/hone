@@ -53,7 +53,11 @@ describe("readRepositoryPages", () => {
       .mockReturnValue({ outcome: "ok", value: [readme.value] });
     const read = vi.fn<FileTextPort["read"]>().mockReturnValue({
       outcome: "failed",
-      error: { kind: "unreadable", path: "/repo/README.md", detail: "EACCES" },
+      error: {
+        kind: "unreadable",
+        path: "/repo/README.md",
+        detail: { kind: "parser-text", parser: "node", text: "EACCES" },
+      },
     });
 
     const pages = readRepositoryPages({
@@ -68,7 +72,11 @@ describe("readRepositoryPages", () => {
       error: {
         kind: "page-unread",
         page: "README.md",
-        failure: { kind: "unreadable", path: "/repo/README.md", detail: "EACCES" },
+        failure: {
+          kind: "unreadable",
+          path: "/repo/README.md",
+          detail: { kind: "parser-text", parser: "node", text: "EACCES" },
+        },
       },
     });
   });

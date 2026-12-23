@@ -9,7 +9,7 @@ const TEMPORARY_DIRECTORY_FAILURE_FIELDS: FailureFieldsTable<TemporaryDirectoryF
     "The system temporary directory must be outside the checked repository",
   ],
   "path-not-absolute": ({ failure }) => [`${failure.path} is not a usable absolute path`],
-  unremoved: ({ failure }) => [`${failure.path} could not be removed: ${failure.detail}`],
+  unremoved: ({ failure }) => [`${failure.path} could not be removed: ${failure.detail.text}`],
   "parser-text": ({ failure }) => [failure.text],
 };
 

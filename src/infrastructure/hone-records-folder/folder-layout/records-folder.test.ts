@@ -325,7 +325,7 @@ describe("createRecordsFolder, read", () => {
           error: {
             kind: "directory-unreadable",
             path: records,
-            detail: "EACCES",
+            detail: { kind: "parser-text", parser: "node", text: "EACCES" },
           },
         }),
         ...UNUSED_BASE,
@@ -338,7 +338,11 @@ describe("createRecordsFolder, read", () => {
 
     expect(read).toEqual({
       outcome: "failed",
-      error: { kind: "records-folder-unreadable", folder: "hone-records", detail: "EACCES" },
+      error: {
+        kind: "records-folder-unreadable",
+        folder: "hone-records",
+        detail: { kind: "parser-text", parser: "node", text: "EACCES" },
+      },
     });
   });
 
@@ -355,7 +359,7 @@ describe("createRecordsFolder, read", () => {
           error: {
             kind: "unreadable",
             path: "/repo/hone-records/dependency-records.json",
-            detail: "EACCES",
+            detail: { kind: "parser-text", parser: "node", text: "EACCES" },
           },
         }),
         list: vi.fn<DirectoryPort["list"]>().mockReturnValueOnce({
@@ -375,7 +379,7 @@ describe("createRecordsFolder, read", () => {
       error: {
         kind: "records-file-unreadable",
         file: "hone-records/dependency-records.json",
-        detail: "EACCES",
+        detail: { kind: "parser-text", parser: "node", text: "EACCES" },
       },
     });
   });

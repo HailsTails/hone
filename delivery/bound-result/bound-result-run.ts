@@ -18,11 +18,11 @@ const createFileOutcome = (request: {
   const { files, parsePort, path } = request;
   const read = files.read({ path });
   if (read.outcome === "failed")
-    return { lines: [`${path} ${read.error.detail}`], outcome: "failed" };
+    return { lines: [`${path} ${read.error.detail.text}`], outcome: "failed" };
   const bound = createBoundResults({ parsePort, fileName: path, text: read.value });
   const written = files.write({ path, text: bound.text });
   return written.outcome === "failed"
-    ? { lines: [`${path} ${written.error.detail}`], outcome: "failed" }
+    ? { lines: [`${path} ${written.error.detail.text}`], outcome: "failed" }
     : { lines: bound.unbound.map((site) => mapUnboundToLine({ path, site })), outcome: "written" };
 };
 

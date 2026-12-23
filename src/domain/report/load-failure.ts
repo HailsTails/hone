@@ -9,6 +9,8 @@ import type { ArgumentProblem } from "./argument-problem.ts";
 import type { GitFailedDetail } from "./git-failed-detail.ts";
 import type { InstallRootCause } from "./install-root-cause.ts";
 import type { MalformedDetail } from "./malformed-detail.ts";
+import type { ParserText } from "./parser-text.ts";
+import type { UnreadableDetail } from "./unreadable-detail.ts";
 
 export type LoadFailure =
   | { readonly kind: "arguments-invalid"; readonly problem: ArgumentProblem }
@@ -17,9 +19,9 @@ export type LoadFailure =
       readonly url: string;
       readonly cause: InstallRootCause;
     }
-  | { readonly kind: "file-unreadable"; readonly path: string; readonly detail: string }
+  | { readonly kind: "file-unreadable"; readonly path: string; readonly detail: UnreadableDetail }
   | { readonly kind: "file-malformed"; readonly path: string; readonly detail: MalformedDetail }
-  | { readonly kind: "file-unwritable"; readonly path: string; readonly detail: string }
+  | { readonly kind: "file-unwritable"; readonly path: string; readonly detail: ParserText<"node"> }
   | { readonly kind: "why-chains-required"; readonly path: string }
   | { readonly kind: "records-in-both-layouts"; readonly path: string; readonly folder: string }
   | {

@@ -2,6 +2,7 @@ import { assert, describe, expect, it, vi } from "vitest";
 
 import type { DirectoryPort } from "../../../application/ports/file-system/directory-port.ts";
 import type { FileTextPort } from "../../../application/ports/file-system/file-text-port.ts";
+import type { PathPort } from "../../../application/ports/host/path-port.ts";
 import type { AbsolutePath } from "../../../domain/repository/absolute-path-types.ts";
 import { createAbsoluteRoot } from "../../../domain/repository/absolute-path.ts";
 import type { ClauseAddress } from "../../../domain/rule-set/clause-address-types.ts";
@@ -416,7 +417,11 @@ describe("createItemFolderCatalogueRepository", () => {
     const directory: DirectoryPort = {
       list: vi.fn<DirectoryPort["list"]>().mockReturnValueOnce({
         outcome: "failed",
-        error: { kind: "directory-unreadable", path: root.value, detail: "EACCES" },
+        error: {
+          kind: "directory-unreadable",
+          path: root.value,
+          detail: { kind: "parser-text", parser: "node", text: "EACCES" },
+        },
       }),
       create: vi.fn<DirectoryPort["create"]>(),
     };
@@ -434,8 +439,42 @@ describe("createItemFolderCatalogueRepository", () => {
 
     expect(holding).toEqual({
       outcome: "failed",
-      error: { kind: "file-unreadable", path: "/content", detail: "EACCES" },
+      error: {
+        kind: "file-unreadable",
+        path: "/content",
+        detail: { kind: "parser-text", parser: "node", text: "EACCES" },
+      },
     });
+  });
+
+  it("fails naming a folder it would list as unreadable when its joined path is not absolute", () => {
+    const root = createAbsoluteRoot(ROOT);
+    assert(root.outcome === "ok");
+    const path: PathPort = {
+      ...PATH,
+      join: vi.fn<PathPort["join"]>().mockReturnValueOnce("content"),
+    };
+    const directory: DirectoryPort = {
+      list: vi.fn<DirectoryPort["list"]>(),
+      create: vi.fn<DirectoryPort["create"]>(),
+    };
+
+    const holding = createItemFolderCatalogueRepository({
+      mapRecipeToSplit: vi.fn<MapRecipeToSplit>(),
+      inheritedRecordKinds: [],
+      ruleSet: "hone",
+      fileText: fileTextReading(vi.fn<FileTextPort["read"]>()),
+      directory,
+      path,
+      root: root.value,
+      beside: NOTHING_BESIDE,
+    }).read();
+
+    expect(holding).toEqual({
+      outcome: "failed",
+      error: { kind: "file-unreadable", path: "content", detail: { kind: "path-not-absolute" } },
+    });
+    expect(directory.list).not.toHaveBeenCalled();
   });
 
   it("fails naming a file inside a kind folder that sits where no item is kept", () => {
@@ -733,7 +772,7 @@ describe("createItemFolderCatalogueRepository", () => {
         error: {
           kind: "unreadable",
           path: "/content/principles/tests-are-ours.md",
-          detail: "EACCES",
+          detail: { kind: "parser-text", parser: "node", text: "EACCES" },
         },
       }),
     );
@@ -754,7 +793,7 @@ describe("createItemFolderCatalogueRepository", () => {
       error: {
         kind: "file-unreadable",
         path: "/content/principles/tests-are-ours.md",
-        detail: "EACCES",
+        detail: { kind: "parser-text", parser: "node", text: "EACCES" },
       },
     });
   });

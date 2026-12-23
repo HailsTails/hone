@@ -4,20 +4,6 @@ import { createFileTextPort, type FileSystemSurface } from "./file-text-port.ts"
 
 const PATH = "/repo/a.ts";
 
-const NO_SUCH_FILE = Object.assign(
-  new Error("ENOENT: no such file or directory, access '/repo/a.ts'"),
-  {
-    code: "ENOENT",
-  },
-);
-
-const PERMISSION_DENIED = Object.assign(
-  new Error("EACCES: permission denied, access '/repo/a.ts'"),
-  {
-    code: "EACCES",
-  },
-);
-
 const fileSystemOver = (surface: Partial<FileSystemSurface>): FileSystemSurface => ({
   readText: vi.fn(),
   writeText: vi.fn(),
@@ -58,7 +44,7 @@ describe("createFileTextPort read", () => {
       error: {
         kind: "unreadable",
         path: "/repo/a.ts",
-        detail: "ENOENT: no such file or directory",
+        detail: { kind: "parser-text", parser: "node", text: "ENOENT: no such file or directory" },
       },
     });
   });
@@ -66,9 +52,9 @@ describe("createFileTextPort read", () => {
 
 describe("createFileTextPort exists", () => {
   it("reports a path the file system can access as present", () => {
-    expect(createFileTextPort({ fileSystem: fileSystemOver({}) }).exists({ path: PATH })).toBe(
-      "present",
-    );
+    const presence = createFileTextPort({ fileSystem: fileSystemOver({}) }).exists({ path: PATH });
+
+    expect(presence).toBe("present");
   });
 
   it("checks access to the requested path", () => {
@@ -80,23 +66,31 @@ describe("createFileTextPort exists", () => {
   });
 
   it("reports a path whose access throws ENOENT as absent", () => {
-    expect(
-      createFileTextPort({
-        fileSystem: fileSystemOver({
-          access: vi.fn<FileSystemSurface["access"]>().mockThrow(NO_SUCH_FILE),
-        }),
-      }).exists({ path: PATH }),
-    ).toBe("absent");
+    const noSuchFile: NodeJS.ErrnoException = new Error(
+      "ENOENT: no such file or directory, access '/repo/a.ts'",
+    );
+    noSuchFile.code = "ENOENT";
+    const access = vi.fn<FileSystemSurface["access"]>().mockThrow(noSuchFile);
+
+    const presence = createFileTextPort({ fileSystem: fileSystemOver({ access }) }).exists({
+      path: PATH,
+    });
+
+    expect(presence).toBe("absent");
   });
 
   it("reports a path whose access throws another error as present, so its read reports it", () => {
-    expect(
-      createFileTextPort({
-        fileSystem: fileSystemOver({
-          access: vi.fn<FileSystemSurface["access"]>().mockThrow(PERMISSION_DENIED),
-        }),
-      }).exists({ path: PATH }),
-    ).toBe("present");
+    const permissionDenied: NodeJS.ErrnoException = new Error(
+      "EACCES: permission denied, access '/repo/a.ts'",
+    );
+    permissionDenied.code = "EACCES";
+    const access = vi.fn<FileSystemSurface["access"]>().mockThrow(permissionDenied);
+
+    const presence = createFileTextPort({ fileSystem: fileSystemOver({ access }) }).exists({
+      path: PATH,
+    });
+
+    expect(presence).toBe("present");
   });
 });
 
@@ -135,7 +129,7 @@ describe("createFileTextPort write", () => {
       error: {
         kind: "unwritable",
         path: "/repo/a.ts",
-        detail: "ENOENT: no such file or directory",
+        detail: { kind: "parser-text", parser: "node", text: "ENOENT: no such file or directory" },
       },
     });
   });

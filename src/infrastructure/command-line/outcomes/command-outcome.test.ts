@@ -108,7 +108,11 @@ describe("versionCommandOutcome", () => {
     const outcome = versionCommandOutcome({
       result: {
         outcome: "failed",
-        error: { kind: "file-unreadable", path: "package.json", detail: "EACCES" },
+        error: {
+          kind: "file-unreadable",
+          path: "package.json",
+          detail: { kind: "parser-text", parser: "node", text: "EACCES" },
+        },
       },
     });
 

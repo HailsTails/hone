@@ -1,5 +1,6 @@
 import type { FileTextPort } from "../../../src/application/ports/file-system/file-text-port.ts";
 import type { Result } from "../../../src/domain/result.ts";
+import type { EffectFailure } from "../../install-proof/install-proof-ports.ts";
 import type { BuildFailure, BuildFileStep } from "./build-failure.ts";
 
 export type Built<Value> = Result<Value, BuildFailure>;
@@ -7,7 +8,7 @@ export type Built<Value> = Result<Value, BuildFailure>;
 export const createFileStepFailure = (request: {
   readonly step: BuildFileStep;
   readonly path: string;
-  readonly detail: string;
+  readonly detail: EffectFailure;
 }): Built<never> => ({ outcome: "failed", error: { kind: "file-step-failed", ...request } });
 
 export const readBuildText = (request: {

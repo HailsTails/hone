@@ -126,7 +126,10 @@ type NamedPieceRequest = {
 };
 
 export type NamedPieceFailure =
-  | Extract<LoadFailure, { readonly kind: "file-unreadable" | "piece-missing" }>
+  | Extract<LoadFailure, { readonly kind: "piece-missing" }>
+  | (Extract<LoadFailure, { readonly kind: "file-unreadable" }> & {
+      readonly detail: ParserText<"node">;
+    })
   | (Extract<LoadFailure, { readonly kind: "file-malformed" }> & {
       readonly detail: ParserText<"json"> | SettingDeclarationRefused | PieceDeclarationFault;
     });
@@ -189,7 +192,7 @@ const readPieceDeclaration = (request: {
       error: {
         kind: "file-unreadable",
         path: request.path,
-        detail: `${request.address}: ${text.error.detail}`,
+        detail: text.error.detail,
       },
     };
   }

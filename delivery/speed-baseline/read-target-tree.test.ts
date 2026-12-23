@@ -75,7 +75,11 @@ describe("readTargetTree", () => {
     });
     const remove = vi.fn<DirectoryRemovalPort["remove"]>().mockReturnValue({
       outcome: "failed",
-      error: { kind: "directory-unremoved", directory: scratchFolder, detail: "EPERM" },
+      error: {
+        kind: "directory-unremoved",
+        directory: scratchFolder,
+        detail: { kind: "parser-text", parser: "node", text: "EPERM" },
+      },
     });
 
     const target = readTargetTree({
@@ -93,7 +97,13 @@ describe("readTargetTree", () => {
             command: { kind: "exited", status: 128, output: "fatal" },
           },
         },
-        leftovers: [{ kind: "directory-unremoved", directory: "/tmp/hone-w12", detail: "EPERM" }],
+        leftovers: [
+          {
+            kind: "directory-unremoved",
+            directory: "/tmp/hone-w12",
+            detail: { kind: "parser-text", parser: "node", text: "EPERM" },
+          },
+        ],
       },
       removed: [[{ directory: "/tmp/hone-w12" }]],
     });
@@ -106,7 +116,10 @@ describe("readTargetTree", () => {
 
     const write = vi.fn<TemporaryFolderPort["write"]>().mockReturnValue({
       outcome: "failed",
-      error: { kind: "target-index-directory-uncreatable", detail: "temporary root unavailable" },
+      error: {
+        kind: "target-index-directory-uncreatable",
+        failure: { kind: "parser-text", parser: "node", text: "temporary root unavailable" },
+      },
     });
     const read = vi.fn<TargetTreePort["read"]>();
     const remove = vi.fn<DirectoryRemovalPort["remove"]>();
@@ -123,7 +136,7 @@ describe("readTargetTree", () => {
           outcome: "failed",
           error: {
             kind: "target-index-directory-uncreatable",
-            detail: "temporary root unavailable",
+            failure: { kind: "parser-text", parser: "node", text: "temporary root unavailable" },
           },
         },
         leftovers: [],

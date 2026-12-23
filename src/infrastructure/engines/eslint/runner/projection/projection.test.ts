@@ -542,7 +542,11 @@ describe("writeProjection", () => {
     const fileText: FileTextPort = {
       read: vi.fn().mockReturnValue({
         outcome: "failed",
-        error: { kind: "unreadable", path: "/repo/disciplines.eslint.mjs", detail: "EACCES" },
+        error: {
+          kind: "unreadable",
+          path: "/repo/disciplines.eslint.mjs",
+          detail: { kind: "parser-text", parser: "node", text: "EACCES" },
+        },
       }),
       exists: vi.fn().mockReturnValue("present"),
       write: vi.fn(),
@@ -558,7 +562,11 @@ describe("writeProjection", () => {
 
     expect(written).toEqual({
       outcome: "failed",
-      error: { kind: "file-unreadable", file: "disciplines.eslint.mjs", detail: "EACCES" },
+      error: {
+        kind: "file-unreadable",
+        file: "disciplines.eslint.mjs",
+        detail: { kind: "parser-text", parser: "node", text: "EACCES" },
+      },
     });
   });
 
@@ -572,7 +580,11 @@ describe("writeProjection", () => {
       exists: vi.fn().mockReturnValue("absent"),
       write: vi.fn().mockReturnValue({
         outcome: "failed",
-        error: { kind: "unwritable", path: "/repo/disciplines.eslint.mjs", detail: "EROFS" },
+        error: {
+          kind: "unwritable",
+          path: "/repo/disciplines.eslint.mjs",
+          detail: { kind: "parser-text", parser: "node", text: "EROFS" },
+        },
       }),
     };
 
@@ -588,7 +600,11 @@ describe("writeProjection", () => {
       outcome: "failed",
       error: {
         kind: "tool-failed",
-        detail: { kind: "projection-unwritten", file: "disciplines.eslint.mjs", detail: "EROFS" },
+        detail: {
+          kind: "projection-unwritten",
+          file: "disciplines.eslint.mjs",
+          detail: { kind: "parser-text", parser: "node", text: "EROFS" },
+        },
       },
     });
   });
@@ -652,7 +668,11 @@ describe("createProjectionFiles", () => {
     const fileText: FileTextPort = { read: vi.fn(), exists: vi.fn(), write: vi.fn() };
     const remove = vi.fn<FileRemovalPort["remove"]>().mockReturnValue({
       outcome: "failed",
-      error: { kind: "unremovable", path: "/repo/disciplines.eslint.mjs", detail: "EBUSY" },
+      error: {
+        kind: "unremovable",
+        path: "/repo/disciplines.eslint.mjs",
+        detail: { kind: "parser-text", parser: "node", text: "EBUSY" },
+      },
     });
     const files = createProjectionFiles({
       fileText,
@@ -671,7 +691,7 @@ describe("createProjectionFiles", () => {
           detail: {
             kind: "projection-unremoved",
             file: "disciplines.eslint.mjs",
-            detail: "EBUSY",
+            detail: { kind: "parser-text", parser: "node", text: "EBUSY" },
           },
         },
       },
