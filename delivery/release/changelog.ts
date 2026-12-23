@@ -120,7 +120,7 @@ type FoldingState = {
   readonly found: readonly ChangeLine[];
 };
 
-const foldedLineOf = (request: {
+const mapLineToFoldingState = (request: {
   readonly heading: string;
   readonly state: FoldingState;
   readonly line: string;
@@ -152,7 +152,7 @@ const foldedLineOf = (request: {
       };
 };
 
-const changeLinesOfSection = (request: {
+const mapSectionToChangeLines = (request: {
   readonly lines: readonly string[];
   readonly bounds: SectionBounds;
 }): Result<readonly ChangeLine[], ChangelogRefusal> => {
@@ -161,7 +161,9 @@ const changeLinesOfSection = (request: {
     .slice(request.bounds.start + 1, request.bounds.end)
     .reduce<Result<FoldingState, ChangelogRefusal>>(
       (soFar, line) =>
-        soFar.outcome === "failed" ? soFar : foldedLineOf({ heading, state: soFar.value, line }),
+        soFar.outcome === "failed"
+          ? soFar
+          : mapLineToFoldingState({ heading, state: soFar.value, line }),
       { outcome: "ok", value: { group: undefined, found: [] } },
     );
   return folded.outcome === "failed" ? folded : { outcome: "ok", value: folded.value.found };
@@ -174,7 +176,7 @@ const mapHeadingToChannel = (request: {
   return version.outcome === "ok" ? channelOf({ version: version.value }) : "not-a-release";
 };
 
-const sectionsSinceLastStable = (request: {
+const mapLinesToPreReleaseSections = (request: {
   readonly lines: readonly string[];
 }): readonly SectionBounds[] => {
   const sections = sectionBoundsOf(request);
@@ -213,13 +215,13 @@ export const createFoldedChangelog = (request: {
 }): Result<FoldedChangelog, ChangelogRefusal> => {
   const lines = request.changelog.split("\n");
   const folded =
-    request.channel === "stable" ? sectionsSinceLastStable({ lines }).toReversed() : [];
+    request.channel === "stable" ? mapLinesToPreReleaseSections({ lines }).toReversed() : [];
   const carried = folded.reduce<Result<readonly ChangeLine[], ChangelogRefusal>>(
     (soFar, bounds) => {
       if (soFar.outcome === "failed") {
         return soFar;
       }
-      const section = changeLinesOfSection({ lines, bounds });
+      const section = mapSectionToChangeLines({ lines, bounds });
       return section.outcome === "failed"
         ? section
         : { outcome: "ok", value: [...soFar.value, ...section.value] };

@@ -159,10 +159,10 @@ describe("createFoldedChangelog", () => {
     });
   });
 
-  it("leaves the pre-release sections below a heading that names no version alone", () => {
+  it("folds no section that names no version, and none below it", () => {
     const changelog = createFoldedChangelog({
-      changelog: `${INTRO}\n## Unreleased\n\nNotes.\n\n## 0.1.0-pre.1\n\n### Fixes\n\n- kept (#1)\n`,
-      version: "1.0.1",
+      changelog: `${INTRO}\n## Unreleased\n\n### Fixes\n\n- pending (#3)\n\n## 1.1.0-pre.1\n\n### Fixes\n\n- kept (#1)\n`,
+      version: "1.1.0",
       channel: "stable",
       entries: [changeEntryOf({ message: "fix: new (#2)" })],
     });
@@ -170,7 +170,7 @@ describe("createFoldedChangelog", () => {
     expect(changelog).toEqual({
       outcome: "ok",
       value: {
-        text: `# Changelog\n\nIntro.\n\n## 1.0.1\n\n### Fixes\n\n- new (#2)\n\n## Unreleased\n\nNotes.\n\n## 0.1.0-pre.1\n\n### Fixes\n\n- kept (#1)\n`,
+        text: `# Changelog\n\nIntro.\n\n## 1.1.0\n\n### Fixes\n\n- new (#2)\n\n## Unreleased\n\n### Fixes\n\n- pending (#3)\n\n## 1.1.0-pre.1\n\n### Fixes\n\n- kept (#1)\n`,
         folded: 0,
       },
     });

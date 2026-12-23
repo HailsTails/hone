@@ -455,26 +455,6 @@ describe("runReleasePullRequest finishing a pre-release line with sections in th
     ]);
     expect(run.exits).toEqual([[{ code: 0 }]]);
   });
-
-  it("refuses a further pre-release when nothing is merged since the latest pre-release", () => {
-    const written = writeWith({
-      requestedChannel: "pre-release",
-      changelog:
-        "# Changelog\n\n## 2.0.0-pre.2\n\n### Fixes\n\n- second (#2)\n\n## 2.0.0-pre.1\n\n### Breaking changes\n\n- first (#1)\n\n## 1.0.0\n\nOld.\n",
-      manifest: manifestAt({ version: "2.0.0-pre.2" }),
-      tags: ["v1.0.0", "v2.0.0-pre.1", "v2.0.0-pre.2"],
-      commits: [],
-      lineCommits: [squashed("feat!: first (#1)"), squashed("fix: second (#2)")],
-    });
-
-    expect({ fileWrites: written.fileWrites, prepared: written.prepared }).toEqual({
-      fileWrites: [],
-      prepared: {
-        outcome: "failed",
-        error: { kind: "channel-unchanged", tag: "v2.0.0-pre.2", channel: "pre-release" },
-      },
-    });
-  });
 });
 
 describe("runReleasePullRequest from the stable 1.0.0", () => {
@@ -515,28 +495,6 @@ describe("runReleasePullRequest from the stable 1.0.0", () => {
       { path: "/repo/package.json", text: manifestAt({ version: next }) },
     ]);
   });
-
-  it.each<{ readonly requestedChannel: ReleaseChannel | undefined }>([
-    { requestedChannel: undefined },
-    { requestedChannel: "pre-release" },
-  ])(
-    "refuses with nothing merged since it, whatever the channel, for the channel $requestedChannel",
-    ({ requestedChannel }) => {
-      const written = writeWith({
-        requestedChannel,
-        changelog: "# Changelog\n\n## 1.0.0\n\n### Fixes\n\n- an earlier fix\n",
-        manifest: manifestAt({ version: "1.0.0" }),
-        tags: ["v0.1.0-pre.7", "v1.0.0"],
-        commits: [],
-        lineCommits: [],
-      });
-
-      expect({ fileWrites: written.fileWrites, prepared: written.prepared }).toEqual({
-        fileWrites: [],
-        prepared: { outcome: "failed", error: { kind: "line-unchanged", tag: "v1.0.0" } },
-      });
-    },
-  );
 });
 
 describe("runReleasePullRequest on a pre-release line after 1.0.0", () => {
@@ -677,6 +635,70 @@ describe("writeReleaseFiles refusing on the repository's state", () => {
     });
   });
 
+  it("refuses a history since the tag holding a single merge commit", () => {
+    const written = writeWith({
+      requestedChannel: undefined,
+      changelog: CHANGELOG,
+      manifest: MANIFEST,
+      tags: TAGS,
+      commits: [
+        { parentCount: 1, message: "fix: one (#41)" },
+        { parentCount: 2, message: "Merge one" },
+      ],
+      lineCommits: COMMITS,
+    });
+
+    expect({ fileWrites: written.fileWrites, prepared: written.prepared }).toEqual({
+      fileWrites: [],
+      prepared: {
+        outcome: "failed",
+        error: { kind: "history-merged", tag: "v0.1.0-pre.3", merges: ["Merge one"] },
+      },
+    });
+  });
+
+  it("refuses a further pre-release when nothing is merged since the latest pre-release", () => {
+    const written = writeWith({
+      requestedChannel: "pre-release",
+      changelog:
+        "# Changelog\n\n## 2.0.0-pre.2\n\n### Fixes\n\n- second (#2)\n\n## 2.0.0-pre.1\n\n### Breaking changes\n\n- first (#1)\n\n## 1.0.0\n\nOld.\n",
+      manifest: manifestAt({ version: "2.0.0-pre.2" }),
+      tags: ["v1.0.0", "v2.0.0-pre.1", "v2.0.0-pre.2"],
+      commits: [],
+      lineCommits: [squashed("feat!: first (#1)"), squashed("fix: second (#2)")],
+    });
+
+    expect({ fileWrites: written.fileWrites, prepared: written.prepared }).toEqual({
+      fileWrites: [],
+      prepared: {
+        outcome: "failed",
+        error: { kind: "channel-unchanged", tag: "v2.0.0-pre.2", channel: "pre-release" },
+      },
+    });
+  });
+
+  it.each<{ readonly requestedChannel: ReleaseChannel | undefined }>([
+    { requestedChannel: undefined },
+    { requestedChannel: "pre-release" },
+  ])(
+    "refuses with nothing merged since it, whatever the channel, for the channel $requestedChannel",
+    ({ requestedChannel }) => {
+      const written = writeWith({
+        requestedChannel,
+        changelog: "# Changelog\n\n## 1.0.0\n\n### Fixes\n\n- an earlier fix\n",
+        manifest: manifestAt({ version: "1.0.0" }),
+        tags: ["v0.1.0-pre.7", "v1.0.0"],
+        commits: [],
+        lineCommits: [],
+      });
+
+      expect({ fileWrites: written.fileWrites, prepared: written.prepared }).toEqual({
+        fileWrites: [],
+        prepared: { outcome: "failed", error: { kind: "line-unchanged", tag: "v1.0.0" } },
+      });
+    },
+  );
+
   it("refuses a release with nothing merged since its latest tag that stays on that tag's channel", () => {
     const nothingSinceLatest = writeWith({
       requestedChannel: undefined,
@@ -742,7 +764,7 @@ describe("writeReleaseFiles refusing on the repository's state", () => {
       outcome: "failed",
       error: {
         kind: "manifest-version-unread",
-        failure: { kind: "manifest-invalid", detail: expect.any(String) },
+        failure: { kind: "manifest-invalid", detail: expect.stringContaining("version") },
       },
     });
   });
@@ -873,6 +895,43 @@ describe("writeReleaseFiles refusing on port failures", () => {
         error: {
           kind: "git-failed",
           failure: { kind: "git-failed", command: "git log", detail: "fatal: bad revision" },
+        },
+      },
+    });
+  });
+
+  it("refuses with git's failure when git cannot list the release tags", () => {
+    const written = writeWithPorts({
+      requestedChannel: undefined,
+      fileText: {
+        read: vi.fn<FileTextPort["read"]>(),
+        exists: vi.fn<FileTextPort["exists"]>(),
+        write: vi.fn<FileTextPort["write"]>(),
+      },
+      history: {
+        mergedTags: vi.fn<GitHistoryPort["mergedTags"]>().mockReturnValue({
+          outcome: "failed",
+          error: {
+            kind: "git-failed",
+            command: "git tag --merged",
+            detail: "fatal: not a git repository",
+          },
+        }),
+        commitsAfter: vi.fn<GitHistoryPort["commitsAfter"]>(),
+      },
+    });
+
+    expect({ fileWrites: written.fileWrites, prepared: written.prepared }).toEqual({
+      fileWrites: [],
+      prepared: {
+        outcome: "failed",
+        error: {
+          kind: "git-failed",
+          failure: {
+            kind: "git-failed",
+            command: "git tag --merged",
+            detail: "fatal: not a git repository",
+          },
         },
       },
     });

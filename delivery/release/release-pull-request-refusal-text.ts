@@ -3,7 +3,7 @@ import {
   mapFailureToFields,
 } from "../../src/infrastructure/printed-report/load-failures/failure-fields-table.ts";
 import { CHANGELOG_FILE } from "./changelog.ts";
-import { MANIFEST_FILE } from "./release-files.ts";
+import { MANIFEST_FILE, mapVersionToManifestField } from "./release-files.ts";
 import type { ReleasePullRequestRefusal, Restoration } from "./release-pull-request.ts";
 import { RELEASE_TAG_PREFIX } from "./release-version.ts";
 
@@ -43,7 +43,7 @@ const RELEASE_PULL_REQUEST_REFUSAL_FIELDS: FailureFieldsTable<ReleasePullRequest
       `${MANIFEST_FILE} is at ${failure.manifestVersion}, not ${failure.tag}'s ${failure.releasedVersion}, so a release is already prepared or the tag is missing.`,
     ],
     "version-field-not-once": ({ failure }) => [
-      `${MANIFEST_FILE} does not hold "version": ${JSON.stringify(failure.version)} exactly once`,
+      `${MANIFEST_FILE} does not hold ${mapVersionToManifestField({ version: failure.version })} exactly once`,
     ],
     "section-present": ({ failure }) => [
       `${CHANGELOG_FILE} already has a section for ${failure.version}`,
