@@ -449,6 +449,42 @@ describe("runLoadFailureSchema, a failure no context owns yet", () => {
     expect(parsed).toEqual({ success: true, data: failure });
   });
 
+  it("reads the faults of the version 1 settings back whole", () => {
+    const failure = {
+      context: "shared",
+      failure: {
+        kind: "file-malformed",
+        path: "/repo/disciplines.json",
+        detail: {
+          kind: "version-one-settings",
+          faults: [
+            { kind: "field-refused", path: ["clauses"], refusal: { kind: "missing" } },
+            { kind: "assessment-unknown", concern: "lint", taken: ["forfeiture"] },
+          ],
+        },
+      },
+    };
+
+    const parsed = runLoadFailureSchema.safeParse(failure);
+
+    expect(parsed).toEqual({ success: true, data: failure });
+  });
+
+  it("reads an invalid rule set back with its fault", () => {
+    const failure = {
+      context: "shared",
+      failure: {
+        kind: "rule-set-invalid",
+        path: "/repo/acme/names.json",
+        fault: { kind: "name-without-clause", name: "AC-9#gone", ruleSet: "acme" },
+      },
+    };
+
+    const parsed = runLoadFailureSchema.safeParse(failure);
+
+    expect(parsed).toEqual({ success: true, data: failure });
+  });
+
   it.each<ExceptionsFileFault>([
     { kind: "field-refused", path: ["exceptions", 0, "clause"], refusal: { kind: "missing" } },
     {

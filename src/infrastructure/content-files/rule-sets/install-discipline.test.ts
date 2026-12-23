@@ -205,7 +205,10 @@ describe("readInstallDiscipline", () => {
       error: {
         kind: "rule-set-invalid",
         path: NAMES_PATH,
-        detail: "no piece runs CD-14#class-syntax",
+        fault: {
+          kind: "clause-without-piece",
+          clause: { ruleSet: "hone", discipline: "CD-14", clause: "class-syntax" },
+        },
       },
     });
   });
@@ -236,7 +239,10 @@ describe("readInstallDiscipline", () => {
       error: {
         kind: "rule-set-invalid",
         path: NAMES_PATH,
-        detail: "no piece that runs CD-14#class-syntax holds its examples",
+        fault: {
+          kind: "clause-without-examples",
+          clause: { ruleSet: "hone", discipline: "CD-14", clause: "class-syntax" },
+        },
       },
     });
   });
@@ -272,8 +278,10 @@ describe("readInstallDiscipline", () => {
       error: {
         kind: "rule-set-invalid",
         path: SHARED_CASES_PATH,
-        detail:
-          "✖ a mechanical clause has no flag case\n  → at flag\n✖ a mechanical clause has no allow case\n  → at allow",
+        fault: {
+          kind: "unconverted",
+          text: "✖ a mechanical clause has no flag case\n  → at flag\n✖ a mechanical clause has no allow case\n  → at allow",
+        },
       },
     });
   });

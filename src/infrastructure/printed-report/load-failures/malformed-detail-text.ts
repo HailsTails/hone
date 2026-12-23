@@ -5,18 +5,15 @@ import type { ExceptionsFileFault } from "../../../domain/records/discipline-exc
 import type { MalformedDetail } from "../../../domain/report/malformed-detail.ts";
 import { TOOL_RULE_SET, clauseAddressText } from "../../../domain/rule-set/clause-address.ts";
 import type { VersionOneNamesFault } from "../../../domain/rule-set/version-one-names-fault.ts";
-import type {
-  CheckSettingDeclarationRefusal,
-  CheckSettingValueRefusal,
-} from "../../../domain/settings/clause-settings/check-setting-refusal.ts";
 import { mapFieldRefusedToFields, TEXT_FORM_REFUSALS } from "../field-refused-fields.ts";
 import { CATALOGUE_FAULT_FIELDS } from "./catalogue-fault-fields.ts";
 import {
-  type FailureFieldsTable,
-  mapFailureToFields,
-  mapFailureToText,
-} from "./failure-fields-table.ts";
+  mapCheckSettingRefusedToFields,
+  mapSettingDeclarationRefusedToFields,
+} from "./check-setting-refusal-fields.ts";
+import { type FailureFieldsTable, mapFailureToText } from "./failure-fields-table.ts";
 import { SETTINGS_FAULT_FIELDS } from "./settings-fault-fields.ts";
+import { VERSION_ONE_SETTINGS_FAULT_FIELDS } from "./version-one-settings-fault-fields.ts";
 
 const WHOLE_FILE = "the whole file";
 
@@ -103,37 +100,6 @@ const NAMES_FAULT_FIELDS: FailureFieldsTable<VersionOneNamesFault, unknown> = {
   ],
 };
 
-const SETTING_VALUE_FIELDS: FailureFieldsTable<CheckSettingValueRefusal, unknown> = {
-  "not-a-text-list": ({ failure }) => [failure.setting, "must be a list of non-empty text"],
-  "not-a-pattern": ({ failure }) => [
-    failure.setting,
-    "entry",
-    JSON.stringify(failure.entry),
-    "is not a regular expression:",
-    failure.engine.text,
-  ],
-};
-
-const SETTING_DECLARATION_FIELDS: FailureFieldsTable<CheckSettingDeclarationRefusal, unknown> = {
-  "kind-disagrees": ({ failure }) => [
-    failure.setting,
-    "is declared",
-    `${failure.declared},`,
-    "but its implementation declares it",
-    failure.implementation,
-  ],
-  "choices-on-a-list": ({ failure }) => [
-    failure.setting,
-    "is a",
-    failure.settingKind,
-    "setting, which takes no choices",
-  ],
-  "default-refused": ({ failure }) => [
-    "the default of",
-    ...mapFailureToFields({ table: SETTING_VALUE_FIELDS, wording: { failure: failure.refusal } }),
-  ],
-};
-
 const EXCEPTIONS_FILE_FAULT_FIELDS: FailureFieldsTable<ExceptionsFileFault, unknown> = {
   "field-refused": ({ failure }) => mapFieldRefusedToFields({ field: failure, whole: WHOLE_FILE }),
   "record-misplaced": ({ failure }) => [
@@ -164,21 +130,9 @@ export const mapMalformedDetailToText = (request: { readonly detail: MalformedDe
     case "unconverted":
       return detail.text;
     case "check-setting-refused":
-      return [
-        `checkSettings for ${detail.check}:`,
-        ...mapFailureToFields({
-          table: SETTING_VALUE_FIELDS,
-          wording: { failure: detail.refusal },
-        }),
-      ].join(" ");
+      return mapCheckSettingRefusedToFields({ refused: detail }).join(" ");
     case "setting-declaration-refused":
-      return [
-        `${detail.check}:`,
-        ...mapFailureToFields({
-          table: SETTING_DECLARATION_FIELDS,
-          wording: { failure: detail.refusal },
-        }),
-      ].join(" ");
+      return mapSettingDeclarationRefusedToFields({ refused: detail }).join(" ");
     case "item":
       return mapFailureToText({
         table: ITEM_FAULT_FIELDS,
@@ -195,6 +149,15 @@ export const mapMalformedDetailToText = (request: { readonly detail: MalformedDe
         texts: detail.faults.map((failure) =>
           mapFailureToText({
             table: SETTINGS_FAULT_FIELDS,
+            wording: { failure, whole: WHOLE_FILE },
+          }),
+        ),
+      });
+    case "version-one-settings":
+      return mapTextsToLines({
+        texts: detail.faults.map((failure) =>
+          mapFailureToText({
+            table: VERSION_ONE_SETTINGS_FAULT_FIELDS,
             wording: { failure, whole: WHOLE_FILE },
           }),
         ),

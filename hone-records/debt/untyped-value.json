@@ -25,11 +25,6 @@
       "answers": "untyped-value#assigned-any",
       "file": "src/infrastructure/engines/protocol/plugin-rules/rule-sites.test.ts",
       "findings": 2
-    },
-    {
-      "answers": "untyped-value#assigned-any",
-      "file": "src/infrastructure/upgrade/version-one-settings/selection-file.test.ts",
-      "findings": 1
     }
   ]
 }

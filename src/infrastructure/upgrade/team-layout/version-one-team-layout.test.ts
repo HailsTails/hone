@@ -288,7 +288,7 @@ describe("readVersionOneTeamLayout", () => {
       error: {
         kind: "rule-set-invalid",
         path: "/repo/acme/version-two-names.json",
-        detail: "ACME-1#naming names no mechanical clause of rule set acme",
+        fault: { kind: "name-without-clause", name: "ACME-1#naming", ruleSet: "acme" },
       },
     });
   });
@@ -374,7 +374,43 @@ describe("readVersionOneTeamLayout", () => {
       error: {
         kind: "rule-set-invalid",
         path: "/repo/acme/mechanisms/audit/ACME-1/piece.json",
-        detail: "✖ not a mechanism: expected one of walker, eslint, oxlint\n  → at mechanism",
+        fault: {
+          kind: "unconverted",
+          text: "✖ not a mechanism: expected one of walker, eslint, oxlint\n  → at mechanism",
+        },
+      },
+    });
+  });
+
+  it.each([
+    { name: "file", entry: { name: "odd\\name.ts", kind: "file" } },
+    { name: "folder", entry: { name: "odd\\name.ts", kind: "directory" } },
+  ] as const)("refuses a piece's $name whose name is no repository path", ({ entry }) => {
+    const acme = createRuleSetName("acme");
+    assert(acme.outcome === "ok");
+    const roots = everyOk({ entries: [REPO, INSTALL, ROOT] as const, resolve: createAbsoluteRoot });
+    assert(roots.outcome === "ok");
+    const [repoRoot, installRoot, root] = roots.value;
+    const acmeFolder = createRepoPath(ACME_FOLDER);
+    assert(acmeFolder.outcome === "ok");
+
+    const layout = readVersionOneTeamLayout({
+      ...createListedSources({
+        files: FILES,
+        listings: { "/repo/acme/mechanisms/audit/ACME-1/helpers": [entry] },
+      }),
+      repoRoot,
+      installRoot,
+      ruleSet: createAcme({ acme: acme.value, path: acmeFolder.value }),
+      root,
+    });
+
+    expect(layout).toEqual({
+      outcome: "failed",
+      error: {
+        kind: "rule-set-invalid",
+        path: "/repo/acme/mechanisms/audit/ACME-1",
+        fault: { kind: "path-not-in-repository", file: "helpers/odd\\name.ts" },
       },
     });
   });
@@ -408,7 +444,7 @@ describe("readVersionOneTeamLayout", () => {
       error: {
         kind: "rule-set-invalid",
         path: "/repo/acme/mechanisms/audit/ACME-1/piece.json",
-        detail: "the settings of scratch-files name no piece module",
+        fault: { kind: "piece-module-missing", clause: "scratch-files" },
       },
     });
   });
