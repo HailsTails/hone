@@ -42,6 +42,7 @@ import {
   repoPathSchema,
   repoPathTextSchema,
 } from "../../hone-records-folder/repo-path.ts";
+import { TEXT_FORM_REFUSALS } from "../../printed-report/field-refused-fields.ts";
 import { versionOneEngineIdSchema } from "../version-one-rule-sets/version-one-engine-id.ts";
 import { assessmentSchema, DEFAULT_ASSESSMENT } from "./assessment.ts";
 import { clauseSettingsSchema } from "./clause-settings.ts";
@@ -233,7 +234,12 @@ export const createSelectionFile = (request: {
 }): Result<ConsumerSelectionFile, LoadFailure> => {
   const reserved = mapDocumentToReservedNameRefusal(request);
   if (reserved !== undefined) return { outcome: "failed", error: reserved };
-  const parsed = consumerSelectionFileSchema.safeParse(request.document);
+  const parsed = consumerSelectionFileSchema.safeParse(request.document, {
+    error: (issue) =>
+      issue.code === "invalid_format" && issue.format === "clause-address"
+        ? TEXT_FORM_REFUSALS["clause-address"]
+        : undefined,
+  });
   if (!parsed.success) {
     return {
       outcome: "failed",

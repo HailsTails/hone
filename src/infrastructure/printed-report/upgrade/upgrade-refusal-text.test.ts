@@ -1844,7 +1844,10 @@ describe("upgradeFailureOutcomeOf", () => {
         invalid: [
           {
             place: { layout: "split", file: config.value, index: 4 },
-            problem: { kind: "evidence-refused", detail: "no evidence" },
+            problem: {
+              kind: "evidence-refused",
+              fields: [{ kind: "field-refused", path: ["reason"], refusal: { kind: "missing" } }],
+            },
           },
           {
             place: { layout: "split", file: config.value, index: 7 },

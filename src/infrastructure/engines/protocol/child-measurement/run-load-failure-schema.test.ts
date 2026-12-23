@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { RECORD_KIND_NAMES } from "../../../../domain/language-layer/authored-item-types.ts";
 import { CATALOGUE_LISTINGS } from "../../../../domain/language-layer/catalogue-fault.ts";
+import type { ExceptionsFileFault } from "../../../../domain/records/discipline-exceptions/exceptions-file-fault.ts";
 import { OUTDATED_FORMS } from "../../../../domain/report/run-load-failure.ts";
 import { TOOL_RULE_SET } from "../../../../domain/rule-set/clause-address.ts";
 import { runLoadFailureSchema } from "./run-load-failure-schema.ts";
@@ -410,6 +411,36 @@ describe("runLoadFailureSchema, a failure no context owns yet", () => {
         kind: "file-malformed",
         path: "/repo/rules/typescript/recipes/guard-clauses.md",
         detail: { kind: "item", fault },
+      },
+    };
+
+    const parsed = runLoadFailureSchema.safeParse(failure);
+
+    expect(parsed).toEqual({ success: true, data: failure });
+  });
+
+  it.each<ExceptionsFileFault>([
+    { kind: "field-refused", path: ["exceptions", 0, "clause"], refusal: { kind: "missing" } },
+    {
+      kind: "record-misplaced",
+      index: 2,
+      record: "clause-wide-carve-out",
+      clause: "CD-19#boundaries",
+      belongsIn: "held/clause-wide-carve-outs/cd-19.json",
+    },
+    {
+      kind: "outside-record-folders",
+      exceptionsFolder: "config/held",
+      recordFolders: ["file-carve-outs"],
+      extension: ".json",
+    },
+  ])("reads the version 1 records file fault $kind back whole", (fault) => {
+    const failure = {
+      context: "shared",
+      failure: {
+        kind: "file-malformed",
+        path: "/repo/held.json",
+        detail: { kind: "exceptions-file", faults: [fault] },
       },
     };
 
