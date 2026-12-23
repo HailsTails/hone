@@ -12,7 +12,7 @@ import type {
 
 export type Sameness = "same" | "different";
 
-const sameOutsideParty = (request: {
+const isSameOutsideParty = (request: {
   readonly left: OutsideParty;
   readonly right: OutsideParty;
 }): Sameness => {
@@ -39,7 +39,7 @@ type SpecificSameness = {
 };
 
 const SPECIFIC_SAMENESS: SpecificSameness = {
-  "outside-party": sameOutsideParty,
+  "outside-party": isSameOutsideParty,
   "target-type": ({ left, right }) => (left === right ? "same" : "different"),
   "flagged-name": ({ left, right }) =>
     left.every((name) => right.includes(name)) && right.every((name) => left.includes(name))
