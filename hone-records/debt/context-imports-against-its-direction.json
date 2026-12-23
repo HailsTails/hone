@@ -1,0 +1,1510 @@
+{
+  "version": 2,
+  "records": [
+    {
+      "answers": "context-imports-against-its-direction#context-directions",
+      "file": "delivery/packaging/building/package-plan.ts",
+      "findings": 1
+    },
+    {
+      "answers": "context-imports-against-its-direction#context-directions",
+      "file": "delivery/packaging/building/shipped-sources.ts",
+      "findings": 1
+    },
+    {
+      "answers": "context-imports-against-its-direction#context-directions",
+      "file": "src/application/conformance/check-conformance.test.ts",
+      "findings": 2
+    },
+    {
+      "answers": "context-imports-against-its-direction#context-directions",
+      "file": "src/application/conformance/check-conformance.ts",
+      "findings": 2
+    },
+    {
+      "answers": "context-imports-against-its-direction#context-directions",
+      "file": "src/application/ports/engine/engine-port.ts",
+      "findings": 1
+    },
+    {
+      "answers": "context-imports-against-its-direction#context-directions",
+      "file": "src/application/ports/engine/landing-directives-port.ts",
+      "findings": 1
+    },
+    {
+      "answers": "context-imports-against-its-direction#context-directions",
+      "file": "src/application/ports/engine/runner-location.ts",
+      "findings": 1
+    },
+    {
+      "answers": "context-imports-against-its-direction#context-directions",
+      "file": "src/application/ports/engine/runner-module.ts",
+      "findings": 1
+    },
+    {
+      "answers": "context-imports-against-its-direction#context-directions",
+      "file": "src/application/ports/file-system/temporary-directory-failure.ts",
+      "findings": 1
+    },
+    {
+      "answers": "context-imports-against-its-direction#context-directions",
+      "file": "src/application/ports/host/module-loader-port.ts",
+      "findings": 1
+    },
+    {
+      "answers": "context-imports-against-its-direction#context-directions",
+      "file": "src/application/ports/records/exception-entries.ts",
+      "findings": 5
+    },
+    {
+      "answers": "context-imports-against-its-direction#context-directions",
+      "file": "src/application/ports/records/exception-repository.ts",
+      "findings": 2
+    },
+    {
+      "answers": "context-imports-against-its-direction#context-directions",
+      "file": "src/application/ports/records/records-source-of.ts",
+      "findings": 1
+    },
+    {
+      "answers": "context-imports-against-its-direction#context-directions",
+      "file": "src/application/ports/records/version-one-reading.ts",
+      "findings": 4
+    },
+    {
+      "answers": "context-imports-against-its-direction#context-directions",
+      "file": "src/application/ports/rule-set/named-check-examples.ts",
+      "findings": 1
+    },
+    {
+      "answers": "context-imports-against-its-direction#context-directions",
+      "file": "src/application/ports/rule-set/rule-set-files.ts",
+      "findings": 1
+    },
+    {
+      "answers": "context-imports-against-its-direction#context-directions",
+      "file": "src/application/ports/settings/settings-file-format.ts",
+      "findings": 2
+    },
+    {
+      "answers": "context-imports-against-its-direction#context-directions",
+      "file": "src/application/ports/settings/settings-text.ts",
+      "findings": 1
+    },
+    {
+      "answers": "context-imports-against-its-direction#context-directions",
+      "file": "src/application/records/addition-judgement.test.ts",
+      "findings": 1
+    },
+    {
+      "answers": "context-imports-against-its-direction#context-directions",
+      "file": "src/application/records/authorise-records-change.ts",
+      "findings": 1
+    },
+    {
+      "answers": "context-imports-against-its-direction#context-directions",
+      "file": "src/application/records/authorised-addition.test.ts",
+      "findings": 1
+    },
+    {
+      "answers": "context-imports-against-its-direction#context-directions",
+      "file": "src/application/records/authorising.test.ts",
+      "findings": 1
+    },
+    {
+      "answers": "context-imports-against-its-direction#context-directions",
+      "file": "src/application/records/evidence-repointing.test.ts",
+      "findings": 1
+    },
+    {
+      "answers": "context-imports-against-its-direction#context-directions",
+      "file": "src/application/records/read-hone-records.test.ts",
+      "findings": 1
+    },
+    {
+      "answers": "context-imports-against-its-direction#context-directions",
+      "file": "src/application/records/record-commands.test.ts",
+      "findings": 5
+    },
+    {
+      "answers": "context-imports-against-its-direction#context-directions",
+      "file": "src/application/records/record-commands.ts",
+      "findings": 14
+    },
+    {
+      "answers": "context-imports-against-its-direction#context-directions",
+      "file": "src/application/records/records-edit-steps.test.ts",
+      "findings": 1
+    },
+    {
+      "answers": "context-imports-against-its-direction#context-directions",
+      "file": "src/application/run/settings/read-settings.ts",
+      "findings": 2
+    },
+    {
+      "answers": "context-imports-against-its-direction#context-directions",
+      "file": "src/application/run/touched-set/forfeiture-touched-set.test.ts",
+      "findings": 1
+    },
+    {
+      "answers": "context-imports-against-its-direction#context-directions",
+      "file": "src/application/run/touched-set/read-diff-since-commit.test.ts",
+      "findings": 1
+    },
+    {
+      "answers": "context-imports-against-its-direction#context-directions",
+      "file": "src/application/run/touched-set/renamed-since-base.test.ts",
+      "findings": 1
+    },
+    {
+      "answers": "context-imports-against-its-direction#context-directions",
+      "file": "src/application/run/touched-set/touched-scope.ts",
+      "findings": 1
+    },
+    {
+      "answers": "context-imports-against-its-direction#context-directions",
+      "file": "src/application/run/touched-set/touched-set-of.test.ts",
+      "findings": 4
+    },
+    {
+      "answers": "context-imports-against-its-direction#context-directions",
+      "file": "src/application/run/touched-set/touched-set-of.ts",
+      "findings": 2
+    },
+    {
+      "answers": "context-imports-against-its-direction#context-directions",
+      "file": "src/domain/language-layer/binding-invariants.test.ts",
+      "findings": 1
+    },
+    {
+      "answers": "context-imports-against-its-direction#context-directions",
+      "file": "src/domain/language-layer/catalogue-fault.ts",
+      "findings": 1
+    },
+    {
+      "answers": "context-imports-against-its-direction#context-directions",
+      "file": "src/domain/language-layer/catalogue-name.ts",
+      "findings": 1
+    },
+    {
+      "answers": "context-imports-against-its-direction#context-directions",
+      "file": "src/domain/language-layer/check-address.test.ts",
+      "findings": 3
+    },
+    {
+      "answers": "context-imports-against-its-direction#context-directions",
+      "file": "src/domain/language-layer/check-address.ts",
+      "findings": 2
+    },
+    {
+      "answers": "context-imports-against-its-direction#context-directions",
+      "file": "src/domain/language-layer/engine-checks.test.ts",
+      "findings": 1
+    },
+    {
+      "answers": "context-imports-against-its-direction#context-directions",
+      "file": "src/domain/language-layer/engine-checks.ts",
+      "findings": 1
+    },
+    {
+      "answers": "context-imports-against-its-direction#context-directions",
+      "file": "src/domain/language-layer/item-fault.ts",
+      "findings": 1
+    },
+    {
+      "answers": "context-imports-against-its-direction#context-directions",
+      "file": "src/domain/language-layer/recipe-examples.test.ts",
+      "findings": 2
+    },
+    {
+      "answers": "context-imports-against-its-direction#context-directions",
+      "file": "src/domain/language-layer/recipe-examples.ts",
+      "findings": 1
+    },
+    {
+      "answers": "context-imports-against-its-direction#context-directions",
+      "file": "src/domain/language-layer/recipe-reach.test.ts",
+      "findings": 1
+    },
+    {
+      "answers": "context-imports-against-its-direction#context-directions",
+      "file": "src/domain/language-layer/rule-chain.test.ts",
+      "findings": 3
+    },
+    {
+      "answers": "context-imports-against-its-direction#context-directions",
+      "file": "src/domain/language-layer/rule-chain.ts",
+      "findings": 1
+    },
+    {
+      "answers": "context-imports-against-its-direction#context-directions",
+      "file": "src/domain/language-layer/rule-content.test.ts",
+      "findings": 3
+    },
+    {
+      "answers": "context-imports-against-its-direction#context-directions",
+      "file": "src/domain/language-layer/rule-content.ts",
+      "findings": 4
+    },
+    {
+      "answers": "context-imports-against-its-direction#context-directions",
+      "file": "src/domain/language-layer/rule-sets-in-effect.test.ts",
+      "findings": 2
+    },
+    {
+      "answers": "context-imports-against-its-direction#context-directions",
+      "file": "src/domain/language-layer/rule-sets-in-effect.ts",
+      "findings": 2
+    },
+    {
+      "answers": "context-imports-against-its-direction#context-directions",
+      "file": "src/domain/language-layer/specifics.ts",
+      "findings": 1
+    },
+    {
+      "answers": "context-imports-against-its-direction#context-directions",
+      "file": "src/domain/language-layer/symptom-catalogue.test.ts",
+      "findings": 2
+    },
+    {
+      "answers": "context-imports-against-its-direction#context-directions",
+      "file": "src/domain/language-layer/symptom-catalogue.ts",
+      "findings": 3
+    },
+    {
+      "answers": "context-imports-against-its-direction#context-directions",
+      "file": "src/domain/language-layer/version-two-names-fault.ts",
+      "findings": 1
+    },
+    {
+      "answers": "context-imports-against-its-direction#context-directions",
+      "file": "src/domain/records/create-why-chain.test.ts",
+      "findings": 1
+    },
+    {
+      "answers": "context-imports-against-its-direction#context-directions",
+      "file": "src/domain/records/create-why-chain.ts",
+      "findings": 1
+    },
+    {
+      "answers": "context-imports-against-its-direction#context-directions",
+      "file": "src/domain/records/hone-records/evidence-repointing.ts",
+      "findings": 1
+    },
+    {
+      "answers": "context-imports-against-its-direction#context-directions",
+      "file": "src/domain/records/hone-records/hone-record.ts",
+      "findings": 1
+    },
+    {
+      "answers": "context-imports-against-its-direction#context-directions",
+      "file": "src/domain/records/hone-records/placed-debt.test.ts",
+      "findings": 1
+    },
+    {
+      "answers": "context-imports-against-its-direction#context-directions",
+      "file": "src/domain/records/hone-records/records-following-renames.test.ts",
+      "findings": 1
+    },
+    {
+      "answers": "context-imports-against-its-direction#context-directions",
+      "file": "src/domain/records/hone-records/records-layout.test.ts",
+      "findings": 1
+    },
+    {
+      "answers": "context-imports-against-its-direction#context-directions",
+      "file": "src/domain/report/check-report.ts",
+      "findings": 2
+    },
+    {
+      "answers": "context-imports-against-its-direction#context-directions",
+      "file": "src/domain/report/load-failure.ts",
+      "findings": 1
+    },
+    {
+      "answers": "context-imports-against-its-direction#context-directions",
+      "file": "src/domain/report/malformed-detail.ts",
+      "findings": 2
+    },
+    {
+      "answers": "context-imports-against-its-direction#context-directions",
+      "file": "src/domain/repository/fixture-files.test.ts",
+      "findings": 1
+    },
+    {
+      "answers": "context-imports-against-its-direction#context-directions",
+      "file": "src/domain/repository/fixture-files.ts",
+      "findings": 1
+    },
+    {
+      "answers": "context-imports-against-its-direction#context-directions",
+      "file": "src/domain/repository/found-tree-failure.ts",
+      "findings": 1
+    },
+    {
+      "answers": "context-imports-against-its-direction#context-directions",
+      "file": "src/domain/repository/git-fault.ts",
+      "findings": 1
+    },
+    {
+      "answers": "context-imports-against-its-direction#context-directions",
+      "file": "src/domain/repository/repo-paths-refusal.ts",
+      "findings": 1
+    },
+    {
+      "answers": "context-imports-against-its-direction#context-directions",
+      "file": "src/domain/rule-set/authored-rule-set-types.ts",
+      "findings": 2
+    },
+    {
+      "answers": "context-imports-against-its-direction#context-directions",
+      "file": "src/domain/rule-set/rule-set-fault.ts",
+      "findings": 1
+    },
+    {
+      "answers": "context-imports-against-its-direction#context-directions",
+      "file": "src/domain/rule-set/rule-set-types.ts",
+      "findings": 2
+    },
+    {
+      "answers": "context-imports-against-its-direction#context-directions",
+      "file": "src/domain/rule-set/version-one-names-fault.ts",
+      "findings": 1
+    },
+    {
+      "answers": "context-imports-against-its-direction#context-directions",
+      "file": "src/domain/runner/check-binding.ts",
+      "findings": 1
+    },
+    {
+      "answers": "context-imports-against-its-direction#context-directions",
+      "file": "src/domain/runner/check-observations.ts",
+      "findings": 1
+    },
+    {
+      "answers": "context-imports-against-its-direction#context-directions",
+      "file": "src/domain/runner/piece-fault.ts",
+      "findings": 3
+    },
+    {
+      "answers": "context-imports-against-its-direction#context-directions",
+      "file": "src/domain/runner/projection-step.ts",
+      "findings": 1
+    },
+    {
+      "answers": "context-imports-against-its-direction#context-directions",
+      "file": "src/domain/runner/runner-failure-types.ts",
+      "findings": 1
+    },
+    {
+      "answers": "context-imports-against-its-direction#context-directions",
+      "file": "src/domain/runner/runner-module-fault.ts",
+      "findings": 1
+    },
+    {
+      "answers": "context-imports-against-its-direction#context-directions",
+      "file": "src/domain/runner/runner-module-types.ts",
+      "findings": 1
+    },
+    {
+      "answers": "context-imports-against-its-direction#context-directions",
+      "file": "src/domain/runner/runner-output-fault.ts",
+      "findings": 2
+    },
+    {
+      "answers": "context-imports-against-its-direction#context-directions",
+      "file": "src/domain/runner/runner-result-types.ts",
+      "findings": 1
+    },
+    {
+      "answers": "context-imports-against-its-direction#context-directions",
+      "file": "src/domain/runner/team-config-fault.ts",
+      "findings": 1
+    },
+    {
+      "answers": "context-imports-against-its-direction#context-directions",
+      "file": "src/domain/runner/tool-fault.ts",
+      "findings": 3
+    },
+    {
+      "answers": "context-imports-against-its-direction#context-directions",
+      "file": "src/domain/settings/assessment.test.ts",
+      "findings": 2
+    },
+    {
+      "answers": "context-imports-against-its-direction#context-directions",
+      "file": "src/domain/settings/check-choices.test.ts",
+      "findings": 5
+    },
+    {
+      "answers": "context-imports-against-its-direction#context-directions",
+      "file": "src/domain/settings/check-choices.ts",
+      "findings": 5
+    },
+    {
+      "answers": "context-imports-against-its-direction#context-directions",
+      "file": "src/domain/settings/clause-settings/check-setting-declarations.ts",
+      "findings": 1
+    },
+    {
+      "answers": "context-imports-against-its-direction#context-directions",
+      "file": "src/domain/settings/clause-settings/check-setting-refusal.ts",
+      "findings": 2
+    },
+    {
+      "answers": "context-imports-against-its-direction#context-directions",
+      "file": "src/domain/settings/clause-settings/check-setting-values.ts",
+      "findings": 1
+    },
+    {
+      "answers": "context-imports-against-its-direction#context-directions",
+      "file": "src/domain/settings/clause-settings/check-settings.test.ts",
+      "findings": 1
+    },
+    {
+      "answers": "context-imports-against-its-direction#context-directions",
+      "file": "src/domain/settings/clause-settings/check-settings.ts",
+      "findings": 3
+    },
+    {
+      "answers": "context-imports-against-its-direction#context-directions",
+      "file": "src/domain/settings/clause-settings/clause-edition.test.ts",
+      "findings": 2
+    },
+    {
+      "answers": "context-imports-against-its-direction#context-directions",
+      "file": "src/domain/settings/clause-settings/clause-edition.ts",
+      "findings": 3
+    },
+    {
+      "answers": "context-imports-against-its-direction#context-directions",
+      "file": "src/domain/settings/clause-settings/clause-settings.ts",
+      "findings": 1
+    },
+    {
+      "answers": "context-imports-against-its-direction#context-directions",
+      "file": "src/domain/settings/clause-settings/default-clause-settings.test.ts",
+      "findings": 1
+    },
+    {
+      "answers": "context-imports-against-its-direction#context-directions",
+      "file": "src/domain/settings/clause-settings/default-clause-settings.ts",
+      "findings": 2
+    },
+    {
+      "answers": "context-imports-against-its-direction#context-directions",
+      "file": "src/domain/settings/clause-settings/edition-pin.ts",
+      "findings": 1
+    },
+    {
+      "answers": "context-imports-against-its-direction#context-directions",
+      "file": "src/domain/settings/generated.ts",
+      "findings": 2
+    },
+    {
+      "answers": "context-imports-against-its-direction#context-directions",
+      "file": "src/domain/settings/listed-address.test.ts",
+      "findings": 2
+    },
+    {
+      "answers": "context-imports-against-its-direction#context-directions",
+      "file": "src/domain/settings/listed-address.ts",
+      "findings": 5
+    },
+    {
+      "answers": "context-imports-against-its-direction#context-directions",
+      "file": "src/domain/settings/settings-fault.ts",
+      "findings": 1
+    },
+    {
+      "answers": "context-imports-against-its-direction#context-directions",
+      "file": "src/domain/settings/settings-file.ts",
+      "findings": 2
+    },
+    {
+      "answers": "context-imports-against-its-direction#context-directions",
+      "file": "src/infrastructure/command-line/installation/installed-version.ts",
+      "findings": 2
+    },
+    {
+      "answers": "context-imports-against-its-direction#context-directions",
+      "file": "src/infrastructure/command-line/installation/package-link.test.ts",
+      "findings": 1
+    },
+    {
+      "answers": "context-imports-against-its-direction#context-directions",
+      "file": "src/infrastructure/command-line/installation/package-link.ts",
+      "findings": 2
+    },
+    {
+      "answers": "context-imports-against-its-direction#context-directions",
+      "file": "src/infrastructure/command-line/installation/shown-path.test.ts",
+      "findings": 1
+    },
+    {
+      "answers": "context-imports-against-its-direction#context-directions",
+      "file": "src/infrastructure/command-line/installation/shown-path.ts",
+      "findings": 2
+    },
+    {
+      "answers": "context-imports-against-its-direction#context-directions",
+      "file": "src/infrastructure/content-files/absolute-path.ts",
+      "findings": 2
+    },
+    {
+      "answers": "context-imports-against-its-direction#context-directions",
+      "file": "src/infrastructure/content-files/branded-schema.test.ts",
+      "findings": 1
+    },
+    {
+      "answers": "context-imports-against-its-direction#context-directions",
+      "file": "src/infrastructure/content-files/branded-schema.ts",
+      "findings": 1
+    },
+    {
+      "answers": "context-imports-against-its-direction#context-directions",
+      "file": "src/infrastructure/content-files/document-fields.test.ts",
+      "findings": 4
+    },
+    {
+      "answers": "context-imports-against-its-direction#context-directions",
+      "file": "src/infrastructure/content-files/document-fields.ts",
+      "findings": 1
+    },
+    {
+      "answers": "context-imports-against-its-direction#context-directions",
+      "file": "src/infrastructure/content-files/edition.ts",
+      "findings": 2
+    },
+    {
+      "answers": "context-imports-against-its-direction#context-directions",
+      "file": "src/infrastructure/content-files/import-boundaries/piece-import-rules.ts",
+      "findings": 3
+    },
+    {
+      "answers": "context-imports-against-its-direction#context-directions",
+      "file": "src/infrastructure/content-files/item-folders/found-item.ts",
+      "findings": 1
+    },
+    {
+      "answers": "context-imports-against-its-direction#context-directions",
+      "file": "src/infrastructure/content-files/item-folders/item-document.test.ts",
+      "findings": 3
+    },
+    {
+      "answers": "context-imports-against-its-direction#context-directions",
+      "file": "src/infrastructure/content-files/item-folders/item-document.ts",
+      "findings": 5
+    },
+    {
+      "answers": "context-imports-against-its-direction#context-directions",
+      "file": "src/infrastructure/content-files/item-folders/item-facts.test.ts",
+      "findings": 1
+    },
+    {
+      "answers": "context-imports-against-its-direction#context-directions",
+      "file": "src/infrastructure/content-files/item-folders/item-facts.ts",
+      "findings": 4
+    },
+    {
+      "answers": "context-imports-against-its-direction#context-directions",
+      "file": "src/infrastructure/content-files/item-folders/item-identity.ts",
+      "findings": 3
+    },
+    {
+      "answers": "context-imports-against-its-direction#context-directions",
+      "file": "src/infrastructure/content-files/item-folders/item-listing.ts",
+      "findings": 1
+    },
+    {
+      "answers": "context-imports-against-its-direction#context-directions",
+      "file": "src/infrastructure/content-files/item-folders/item-root.ts",
+      "findings": 1
+    },
+    {
+      "answers": "context-imports-against-its-direction#context-directions",
+      "file": "src/infrastructure/content-files/item-folders/item-text.ts",
+      "findings": 1
+    },
+    {
+      "answers": "context-imports-against-its-direction#context-directions",
+      "file": "src/infrastructure/content-files/item-folders/placed-item.ts",
+      "findings": 1
+    },
+    {
+      "answers": "context-imports-against-its-direction#context-directions",
+      "file": "src/infrastructure/content-files/item-folders/read-item-folder-catalogue.test.ts",
+      "findings": 4
+    },
+    {
+      "answers": "context-imports-against-its-direction#context-directions",
+      "file": "src/infrastructure/content-files/item-folders/read-item-folder-catalogue.ts",
+      "findings": 6
+    },
+    {
+      "answers": "context-imports-against-its-direction#context-directions",
+      "file": "src/infrastructure/content-files/parsed-json.ts",
+      "findings": 1
+    },
+    {
+      "answers": "context-imports-against-its-direction#context-directions",
+      "file": "src/infrastructure/content-files/rule-sets/cached-rule-set-files.test.ts",
+      "findings": 1
+    },
+    {
+      "answers": "context-imports-against-its-direction#context-directions",
+      "file": "src/infrastructure/content-files/rule-sets/install-checks.ts",
+      "findings": 2
+    },
+    {
+      "answers": "context-imports-against-its-direction#context-directions",
+      "file": "src/infrastructure/content-files/rule-sets/install-discipline.ts",
+      "findings": 3
+    },
+    {
+      "answers": "context-imports-against-its-direction#context-directions",
+      "file": "src/infrastructure/content-files/rule-sets/installed-pieces.ts",
+      "findings": 4
+    },
+    {
+      "answers": "context-imports-against-its-direction#context-directions",
+      "file": "src/infrastructure/content-files/rule-sets/named-check-examples.test.ts",
+      "findings": 1
+    },
+    {
+      "answers": "context-imports-against-its-direction#context-directions",
+      "file": "src/infrastructure/content-files/rule-sets/named-check-examples.ts",
+      "findings": 5
+    },
+    {
+      "answers": "context-imports-against-its-direction#context-directions",
+      "file": "src/infrastructure/content-files/rule-sets/probe-check.integration.test.ts",
+      "findings": 8
+    },
+    {
+      "answers": "context-imports-against-its-direction#context-directions",
+      "file": "src/infrastructure/content-files/rule-sets/probe-rule-set/mechanisms/audit/PD-1/no-tmp-files.test.ts",
+      "findings": 4
+    },
+    {
+      "answers": "context-imports-against-its-direction#context-directions",
+      "file": "src/infrastructure/content-files/rule-sets/probe-rule-set/mechanisms/audit/PD-1/no-tmp-files.ts",
+      "findings": 1
+    },
+    {
+      "answers": "context-imports-against-its-direction#context-directions",
+      "file": "src/infrastructure/content-files/rule-sets/rule-set-documents.ts",
+      "findings": 8
+    },
+    {
+      "answers": "context-imports-against-its-direction#context-directions",
+      "file": "src/infrastructure/content-files/rule-sets/rule-set-files.test.ts",
+      "findings": 1
+    },
+    {
+      "answers": "context-imports-against-its-direction#context-directions",
+      "file": "src/infrastructure/content-files/rule-sets/rule-set-files.ts",
+      "findings": 4
+    },
+    {
+      "answers": "context-imports-against-its-direction#context-directions",
+      "file": "src/infrastructure/content-files/symptom-catalogues/bound-catalogue.test.ts",
+      "findings": 1
+    },
+    {
+      "answers": "context-imports-against-its-direction#context-directions",
+      "file": "src/infrastructure/content-files/symptom-catalogues/bound-catalogue.ts",
+      "findings": 2
+    },
+    {
+      "answers": "context-imports-against-its-direction#context-directions",
+      "file": "src/infrastructure/content-files/symptom-catalogues/read-symptom-catalogue.test.ts",
+      "findings": 1
+    },
+    {
+      "answers": "context-imports-against-its-direction#context-directions",
+      "file": "src/infrastructure/content-files/symptom-catalogues/read-symptom-catalogue.ts",
+      "findings": 3
+    },
+    {
+      "answers": "context-imports-against-its-direction#context-directions",
+      "file": "src/infrastructure/content-files/symptom-catalogues/shipped-catalogue.test.ts",
+      "findings": 1
+    },
+    {
+      "answers": "context-imports-against-its-direction#context-directions",
+      "file": "src/infrastructure/content-files/symptom-catalogues/shipped-catalogue.ts",
+      "findings": 3
+    },
+    {
+      "answers": "context-imports-against-its-direction#context-directions",
+      "file": "src/infrastructure/content-files/symptom-catalogues/symptom-catalogue-wire.test.ts",
+      "findings": 1
+    },
+    {
+      "answers": "context-imports-against-its-direction#context-directions",
+      "file": "src/infrastructure/content-files/symptom-catalogues/symptom-catalogue-wire.ts",
+      "findings": 2
+    },
+    {
+      "answers": "context-imports-against-its-direction#context-directions",
+      "file": "src/infrastructure/content-files/symptom-catalogues/upgrade-rule-set-catalogues.test.ts",
+      "findings": 2
+    },
+    {
+      "answers": "context-imports-against-its-direction#context-directions",
+      "file": "src/infrastructure/content-files/symptom-catalogues/upgrade-rule-set-catalogues.ts",
+      "findings": 7
+    },
+    {
+      "answers": "context-imports-against-its-direction#context-directions",
+      "file": "src/infrastructure/content-files/text-form-schema.ts",
+      "findings": 1
+    },
+    {
+      "answers": "context-imports-against-its-direction#context-directions",
+      "file": "src/infrastructure/engines/eslint/runner/checks-runner/checks-runner.ts",
+      "findings": 1
+    },
+    {
+      "answers": "context-imports-against-its-direction#context-directions",
+      "file": "src/infrastructure/engines/eslint/runner/config-roots/checks-paths.ts",
+      "findings": 1
+    },
+    {
+      "answers": "context-imports-against-its-direction#context-directions",
+      "file": "src/infrastructure/engines/eslint/runner/config-roots/checks-slices.ts",
+      "findings": 1
+    },
+    {
+      "answers": "context-imports-against-its-direction#context-directions",
+      "file": "src/infrastructure/engines/eslint/runner/config-roots/governing-config.ts",
+      "findings": 1
+    },
+    {
+      "answers": "context-imports-against-its-direction#context-directions",
+      "file": "src/infrastructure/engines/eslint/runner/config-roots/projection-slices.test.ts",
+      "findings": 1
+    },
+    {
+      "answers": "context-imports-against-its-direction#context-directions",
+      "file": "src/infrastructure/engines/eslint/runner/config-roots/projection-slices.ts",
+      "findings": 1
+    },
+    {
+      "answers": "context-imports-against-its-direction#context-directions",
+      "file": "src/infrastructure/engines/eslint/runner/hone-plugin/plugin-build.ts",
+      "findings": 1
+    },
+    {
+      "answers": "context-imports-against-its-direction#context-directions",
+      "file": "src/infrastructure/engines/eslint/runner/lint-findings/checks-lint-findings.ts",
+      "findings": 1
+    },
+    {
+      "answers": "context-imports-against-its-direction#context-directions",
+      "file": "src/infrastructure/engines/eslint/runner/native-exceptions/checks-queried-files.test.ts",
+      "findings": 1
+    },
+    {
+      "answers": "context-imports-against-its-direction#context-directions",
+      "file": "src/infrastructure/engines/eslint/runner/native-exceptions/checks-queried-files.ts",
+      "findings": 2
+    },
+    {
+      "answers": "context-imports-against-its-direction#context-directions",
+      "file": "src/infrastructure/engines/eslint/runner/projection/projection-kinds.ts",
+      "findings": 1
+    },
+    {
+      "answers": "context-imports-against-its-direction#context-directions",
+      "file": "src/infrastructure/engines/eslint/runner/toolchain/eslint-instance.ts",
+      "findings": 1
+    },
+    {
+      "answers": "context-imports-against-its-direction#context-directions",
+      "file": "src/infrastructure/engines/landing-directives.ts",
+      "findings": 3
+    },
+    {
+      "answers": "context-imports-against-its-direction#context-directions",
+      "file": "src/infrastructure/engines/named-piece.ts",
+      "findings": 3
+    },
+    {
+      "answers": "context-imports-against-its-direction#context-directions",
+      "file": "src/infrastructure/engines/oxlint/runner/projection/oxlint-projection.integration.test.ts",
+      "findings": 1
+    },
+    {
+      "answers": "context-imports-against-its-direction#context-directions",
+      "file": "src/infrastructure/engines/oxlint/runner/projection/scopes.ts",
+      "findings": 1
+    },
+    {
+      "answers": "context-imports-against-its-direction#context-directions",
+      "file": "src/infrastructure/engines/oxlint/runner/toolchain/configured-oxlint.ts",
+      "findings": 1
+    },
+    {
+      "answers": "context-imports-against-its-direction#context-directions",
+      "file": "src/infrastructure/engines/oxlint/runner/toolchain/oxlint-command.ts",
+      "findings": 1
+    },
+    {
+      "answers": "context-imports-against-its-direction#context-directions",
+      "file": "src/infrastructure/engines/oxlint/runner/toolchain/oxlint-port.ts",
+      "findings": 1
+    },
+    {
+      "answers": "context-imports-against-its-direction#context-directions",
+      "file": "src/infrastructure/engines/piece-engines.ts",
+      "findings": 1
+    },
+    {
+      "answers": "context-imports-against-its-direction#context-directions",
+      "file": "src/infrastructure/engines/protocol/checks/check-wire.ts",
+      "findings": 1
+    },
+    {
+      "answers": "context-imports-against-its-direction#context-directions",
+      "file": "src/infrastructure/engines/protocol/checks/checks-runner-module-schema.ts",
+      "findings": 1
+    },
+    {
+      "answers": "context-imports-against-its-direction#context-directions",
+      "file": "src/infrastructure/engines/protocol/checks/load-named-configuration-run.ts",
+      "findings": 1
+    },
+    {
+      "answers": "context-imports-against-its-direction#context-directions",
+      "file": "src/infrastructure/engines/protocol/checks/projection-cause-schema.ts",
+      "findings": 1
+    },
+    {
+      "answers": "context-imports-against-its-direction#context-directions",
+      "file": "src/infrastructure/engines/protocol/child-measurement/child-measurement.ts",
+      "findings": 2
+    },
+    {
+      "answers": "context-imports-against-its-direction#context-directions",
+      "file": "src/infrastructure/engines/protocol/child-measurement/field-refused-schema.test.ts",
+      "findings": 1
+    },
+    {
+      "answers": "context-imports-against-its-direction#context-directions",
+      "file": "src/infrastructure/engines/protocol/child-measurement/field-refused-schema.ts",
+      "findings": 1
+    },
+    {
+      "answers": "context-imports-against-its-direction#context-directions",
+      "file": "src/infrastructure/engines/protocol/child-measurement/measurement-wire.ts",
+      "findings": 2
+    },
+    {
+      "answers": "context-imports-against-its-direction#context-directions",
+      "file": "src/infrastructure/engines/protocol/child-measurement/passed-on-text-schema.ts",
+      "findings": 2
+    },
+    {
+      "answers": "context-imports-against-its-direction#context-directions",
+      "file": "src/infrastructure/engines/protocol/child-measurement/records-failure-schema.ts",
+      "findings": 2
+    },
+    {
+      "answers": "context-imports-against-its-direction#context-directions",
+      "file": "src/infrastructure/engines/protocol/child-measurement/rule-set-fault-schema.ts",
+      "findings": 1
+    },
+    {
+      "answers": "context-imports-against-its-direction#context-directions",
+      "file": "src/infrastructure/engines/protocol/child-measurement/run-load-failure-schema.test.ts",
+      "findings": 2
+    },
+    {
+      "answers": "context-imports-against-its-direction#context-directions",
+      "file": "src/infrastructure/engines/protocol/child-measurement/run-load-failure-schema.ts",
+      "findings": 5
+    },
+    {
+      "answers": "context-imports-against-its-direction#context-directions",
+      "file": "src/infrastructure/engines/protocol/child-measurement/version-one-settings-fault-schema.ts",
+      "findings": 2
+    },
+    {
+      "answers": "context-imports-against-its-direction#context-directions",
+      "file": "src/infrastructure/engines/protocol/plugin-settings/eslint-piece-settings-schema.ts",
+      "findings": 1
+    },
+    {
+      "answers": "context-imports-against-its-direction#context-directions",
+      "file": "src/infrastructure/engines/protocol/projection/load-projection-steps.ts",
+      "findings": 1
+    },
+    {
+      "answers": "context-imports-against-its-direction#context-directions",
+      "file": "src/infrastructure/engines/protocol/runner-module/anchor-schema.ts",
+      "findings": 1
+    },
+    {
+      "answers": "context-imports-against-its-direction#context-directions",
+      "file": "src/infrastructure/engines/protocol/runner-module/runner-failure-schema.ts",
+      "findings": 1
+    },
+    {
+      "answers": "context-imports-against-its-direction#context-directions",
+      "file": "src/infrastructure/engines/protocol/runner-module/runner-output-fault-schema.ts",
+      "findings": 1
+    },
+    {
+      "answers": "context-imports-against-its-direction#context-directions",
+      "file": "src/infrastructure/engines/protocol/runner-module/runner-result-schema.ts",
+      "findings": 1
+    },
+    {
+      "answers": "context-imports-against-its-direction#context-directions",
+      "file": "src/infrastructure/engines/protocol/runner-module/team-config-fault-schema.ts",
+      "findings": 1
+    },
+    {
+      "answers": "context-imports-against-its-direction#context-directions",
+      "file": "src/infrastructure/engines/protocol/runner-module/tool-fault-schema.ts",
+      "findings": 1
+    },
+    {
+      "answers": "context-imports-against-its-direction#context-directions",
+      "file": "src/infrastructure/engines/protocol/toolchain/toolchain-load.ts",
+      "findings": 1
+    },
+    {
+      "answers": "context-imports-against-its-direction#context-directions",
+      "file": "src/infrastructure/engines/protocol/toolchain/toolchain-unavailable.integration.test.ts",
+      "findings": 1
+    },
+    {
+      "answers": "context-imports-against-its-direction#context-directions",
+      "file": "src/infrastructure/engines/walker/adapter-built-outside-the-root/adapter-imports/adapter-imports.test.ts",
+      "findings": 1
+    },
+    {
+      "answers": "context-imports-against-its-direction#context-directions",
+      "file": "src/infrastructure/engines/walker/ambient-randomness/random-call/ambient-randomness.test.ts",
+      "findings": 1
+    },
+    {
+      "answers": "context-imports-against-its-direction#context-directions",
+      "file": "src/infrastructure/engines/walker/answer-set-in-a-hook/hook-answer/hook-answers.test.ts",
+      "findings": 1
+    },
+    {
+      "answers": "context-imports-against-its-direction#context-directions",
+      "file": "src/infrastructure/engines/walker/assertion-outside-a-test-body/assertion-site/assertion-site.test.ts",
+      "findings": 1
+    },
+    {
+      "answers": "context-imports-against-its-direction#context-directions",
+      "file": "src/infrastructure/engines/walker/authored-class-or-this/class-keyword/class-syntax.test.ts",
+      "findings": 1
+    },
+    {
+      "answers": "context-imports-against-its-direction#context-directions",
+      "file": "src/infrastructure/engines/walker/boolean-in-a-signature/boolean-annotation/boolean-signatures.test.ts",
+      "findings": 2
+    },
+    {
+      "answers": "context-imports-against-its-direction#context-directions",
+      "file": "src/infrastructure/engines/walker/branch-in-a-test/test-body/test-body-logic.test.ts",
+      "findings": 2
+    },
+    {
+      "answers": "context-imports-against-its-direction#context-directions",
+      "file": "src/infrastructure/engines/walker/built-unit-called-in-place/call-of-a-call/call-of-a-call.test.ts",
+      "findings": 1
+    },
+    {
+      "answers": "context-imports-against-its-direction#context-directions",
+      "file": "src/infrastructure/engines/walker/claimed-type/cast-to-any/any-cast.test.ts",
+      "findings": 2
+    },
+    {
+      "answers": "context-imports-against-its-direction#context-directions",
+      "file": "src/infrastructure/engines/walker/claimed-type/unlisted-cast-site/cast-expressions.test.ts",
+      "findings": 2
+    },
+    {
+      "answers": "context-imports-against-its-direction#context-directions",
+      "file": "src/infrastructure/engines/walker/claimed-type/unlisted-cast-site/cast-expressions.ts",
+      "findings": 1
+    },
+    {
+      "answers": "context-imports-against-its-direction#context-directions",
+      "file": "src/infrastructure/engines/walker/code-or-prose-read-as-text-in-a-test/raw-read/raw-read.test.ts",
+      "findings": 1
+    },
+    {
+      "answers": "context-imports-against-its-direction#context-directions",
+      "file": "src/infrastructure/engines/walker/context-imports-against-its-direction/context-directions/context-directions.test.ts",
+      "findings": 1
+    },
+    {
+      "answers": "context-imports-against-its-direction#context-directions",
+      "file": "src/infrastructure/engines/walker/date-used-directly/clock-sources/clock-sources.test.ts",
+      "findings": 1
+    },
+    {
+      "answers": "context-imports-against-its-direction#context-directions",
+      "file": "src/infrastructure/engines/walker/default-on-a-closed-union/default-arm/switch-defaults.test.ts",
+      "findings": 1
+    },
+    {
+      "answers": "context-imports-against-its-direction#context-directions",
+      "file": "src/infrastructure/engines/walker/double-with-a-body/stub-implementation/dependency-isolation.test.ts",
+      "findings": 2
+    },
+    {
+      "answers": "context-imports-against-its-direction#context-directions",
+      "file": "src/infrastructure/engines/walker/drawer-path/drawer-names/categorical-paths.test.ts",
+      "findings": 1
+    },
+    {
+      "answers": "context-imports-against-its-direction#context-directions",
+      "file": "src/infrastructure/engines/walker/export-from-a-test/test-file-export/test-file-export.test.ts",
+      "findings": 1
+    },
+    {
+      "answers": "context-imports-against-its-direction#context-directions",
+      "file": "src/infrastructure/engines/walker/failure-shaped-as-success/empty-catch/empty-catch.test.ts",
+      "findings": 1
+    },
+    {
+      "answers": "context-imports-against-its-direction#context-directions",
+      "file": "src/infrastructure/engines/walker/fixture-outside-a-test/fixture-imports/fixture-imports.test.ts",
+      "findings": 1
+    },
+    {
+      "answers": "context-imports-against-its-direction#context-directions",
+      "file": "src/infrastructure/engines/walker/floating-version/version-selector/version-selector.test.ts",
+      "findings": 1
+    },
+    {
+      "answers": "context-imports-against-its-direction#context-directions",
+      "file": "src/infrastructure/engines/walker/floating-version/version-selector/version-selector.ts",
+      "findings": 1
+    },
+    {
+      "answers": "context-imports-against-its-direction#context-directions",
+      "file": "src/infrastructure/engines/walker/inherited-environment-in-a-subprocess/git-spawn-environment/hermetic-git-spawns.test.ts",
+      "findings": 1
+    },
+    {
+      "answers": "context-imports-against-its-direction#context-directions",
+      "file": "src/infrastructure/engines/walker/inner-layer-imports-outer/layer-directions/layer-directions.test.ts",
+      "findings": 1
+    },
+    {
+      "answers": "context-imports-against-its-direction#context-directions",
+      "file": "src/infrastructure/engines/walker/loop-keyword/loop-statement/loops.test.ts",
+      "findings": 1
+    },
+    {
+      "answers": "context-imports-against-its-direction#context-directions",
+      "file": "src/infrastructure/engines/walker/machine-touched-in-a-unit-test/machine-module-or-global/machine-reach.test.ts",
+      "findings": 1
+    },
+    {
+      "answers": "context-imports-against-its-direction#context-directions",
+      "file": "src/infrastructure/engines/walker/many-spellings-of-one-concept/test-call-aliases/test-call-aliases.test.ts",
+      "findings": 1
+    },
+    {
+      "answers": "context-imports-against-its-direction#context-directions",
+      "file": "src/infrastructure/engines/walker/module-or-global-patched/module-mock-call/module-mocking.test.ts",
+      "findings": 2
+    },
+    {
+      "answers": "context-imports-against-its-direction#context-directions",
+      "file": "src/infrastructure/engines/walker/no-lock-file/committed-lock-file/committed-lock-file.test.ts",
+      "findings": 1
+    },
+    {
+      "answers": "context-imports-against-its-direction#context-directions",
+      "file": "src/infrastructure/engines/walker/outside-import-past-a-boundary/import-or-require/import-boundaries.test.ts",
+      "findings": 2
+    },
+    {
+      "answers": "context-imports-against-its-direction#context-directions",
+      "file": "src/infrastructure/engines/walker/port-beside-its-adapter/adapter-type-imports/adapter-type-imports.test.ts",
+      "findings": 1
+    },
+    {
+      "answers": "context-imports-against-its-direction#context-directions",
+      "file": "src/infrastructure/engines/walker/process-global-used-in-place/debugger-statement/debugger-statement.test.ts",
+      "findings": 1
+    },
+    {
+      "answers": "context-imports-against-its-direction#context-directions",
+      "file": "src/infrastructure/engines/walker/process-global-used-in-place/direct-global-use/process-global-used-in-place.test.ts",
+      "findings": 1
+    },
+    {
+      "answers": "context-imports-against-its-direction#context-directions",
+      "file": "src/infrastructure/engines/walker/prose-in-code/comment-prose/prose-in-code.test.ts",
+      "findings": 1
+    },
+    {
+      "answers": "context-imports-against-its-direction#context-directions",
+      "file": "src/infrastructure/engines/walker/runner/observe-walker-file.test.ts",
+      "findings": 1
+    },
+    {
+      "answers": "context-imports-against-its-direction#context-directions",
+      "file": "src/infrastructure/engines/walker/runner/observe-walker-file.ts",
+      "findings": 1
+    },
+    {
+      "answers": "context-imports-against-its-direction#context-directions",
+      "file": "src/infrastructure/engines/walker/runner/piece-result-schema.ts",
+      "findings": 1
+    },
+    {
+      "answers": "context-imports-against-its-direction#context-directions",
+      "file": "src/infrastructure/engines/walker/runner/pieces/dependency-files.test.ts",
+      "findings": 1
+    },
+    {
+      "answers": "context-imports-against-its-direction#context-directions",
+      "file": "src/infrastructure/engines/walker/runner/pieces/dependency-files.ts",
+      "findings": 1
+    },
+    {
+      "answers": "context-imports-against-its-direction#context-directions",
+      "file": "src/infrastructure/engines/walker/runner/pieces/listed-holder-import-check.test.ts",
+      "findings": 2
+    },
+    {
+      "answers": "context-imports-against-its-direction#context-directions",
+      "file": "src/infrastructure/engines/walker/runner/pieces/listed-holder-import-check.ts",
+      "findings": 1
+    },
+    {
+      "answers": "context-imports-against-its-direction#context-directions",
+      "file": "src/infrastructure/engines/walker/runner/pieces/throw-statement-check.test.ts",
+      "findings": 1
+    },
+    {
+      "answers": "context-imports-against-its-direction#context-directions",
+      "file": "src/infrastructure/engines/walker/runner/pieces/type-directives.ts",
+      "findings": 1
+    },
+    {
+      "answers": "context-imports-against-its-direction#context-directions",
+      "file": "src/infrastructure/engines/walker/runner/pieces/walker-piece.ts",
+      "findings": 1
+    },
+    {
+      "answers": "context-imports-against-its-direction#context-directions",
+      "file": "src/infrastructure/engines/walker/runner/toolchain/config-references.ts",
+      "findings": 1
+    },
+    {
+      "answers": "context-imports-against-its-direction#context-directions",
+      "file": "src/infrastructure/engines/walker/runner/toolchain/typescript-config.ts",
+      "findings": 1
+    },
+    {
+      "answers": "context-imports-against-its-direction#context-directions",
+      "file": "src/infrastructure/engines/walker/shorthand-name/identifier-names/identifier-names.test.ts",
+      "findings": 1
+    },
+    {
+      "answers": "context-imports-against-its-direction#context-directions",
+      "file": "src/infrastructure/engines/walker/shorthand-name/identifier-names/identifier-names.ts",
+      "findings": 1
+    },
+    {
+      "answers": "context-imports-against-its-direction#context-directions",
+      "file": "src/infrastructure/engines/walker/strictness-weakened/strict/compiler-overrides.test.ts",
+      "findings": 1
+    },
+    {
+      "answers": "context-imports-against-its-direction#context-directions",
+      "file": "src/infrastructure/engines/walker/throw-between-our-units/throw-statement/throws-in-production.test.ts",
+      "findings": 2
+    },
+    {
+      "answers": "context-imports-against-its-direction#context-directions",
+      "file": "src/infrastructure/engines/walker/throw-or-catch-in-a-test/throw-statement/throws-in-tests.test.ts",
+      "findings": 2
+    },
+    {
+      "answers": "context-imports-against-its-direction#context-directions",
+      "file": "src/infrastructure/engines/walker/tool-fetched-at-run-time/fetch-command/fetch-command.test.ts",
+      "findings": 1
+    },
+    {
+      "answers": "context-imports-against-its-direction#context-directions",
+      "file": "src/infrastructure/engines/walker/tool-fetched-at-run-time/fetch-command/fetch-command.ts",
+      "findings": 1
+    },
+    {
+      "answers": "context-imports-against-its-direction#context-directions",
+      "file": "src/infrastructure/engines/walker/type-declared-in-a-test/test-type-declaration/test-type-declaration.test.ts",
+      "findings": 1
+    },
+    {
+      "answers": "context-imports-against-its-direction#context-directions",
+      "file": "src/infrastructure/engines/walker/type-derived-from-code/factory-return-types/factory-return-types.test.ts",
+      "findings": 1
+    },
+    {
+      "answers": "context-imports-against-its-direction#context-directions",
+      "file": "src/infrastructure/engines/walker/unit-without-a-running-test/companion-test-file/export-test-sibling.test.ts",
+      "findings": 1
+    },
+    {
+      "answers": "context-imports-against-its-direction#context-directions",
+      "file": "src/infrastructure/engines/walker/untracked-escape/directive-pointers/comments-directives.test.ts",
+      "findings": 2
+    },
+    {
+      "answers": "context-imports-against-its-direction#context-directions",
+      "file": "src/infrastructure/engines/walker/untracked-escape/directive-pointers/comments-directives.ts",
+      "findings": 1
+    },
+    {
+      "answers": "context-imports-against-its-direction#context-directions",
+      "file": "src/infrastructure/engines/walker/write-into-a-parameter/parameter-mutation/parameter-mutation.test.ts",
+      "findings": 1
+    },
+    {
+      "answers": "context-imports-against-its-direction#context-directions",
+      "file": "src/infrastructure/git/commit.test.ts",
+      "findings": 1
+    },
+    {
+      "answers": "context-imports-against-its-direction#context-directions",
+      "file": "src/infrastructure/git/commit.ts",
+      "findings": 3
+    },
+    {
+      "answers": "context-imports-against-its-direction#context-directions",
+      "file": "src/infrastructure/git/git-port.integration.test.ts",
+      "findings": 1
+    },
+    {
+      "answers": "context-imports-against-its-direction#context-directions",
+      "file": "src/infrastructure/git/git-port.ts",
+      "findings": 1
+    },
+    {
+      "answers": "context-imports-against-its-direction#context-directions",
+      "file": "src/infrastructure/hone-config-file/assessment.ts",
+      "findings": 1
+    },
+    {
+      "answers": "context-imports-against-its-direction#context-directions",
+      "file": "src/infrastructure/hone-config-file/check-editions.ts",
+      "findings": 1
+    },
+    {
+      "answers": "context-imports-against-its-direction#context-directions",
+      "file": "src/infrastructure/hone-config-file/contexts.ts",
+      "findings": 2
+    },
+    {
+      "answers": "context-imports-against-its-direction#context-directions",
+      "file": "src/infrastructure/hone-config-file/conventions.ts",
+      "findings": 2
+    },
+    {
+      "answers": "context-imports-against-its-direction#context-directions",
+      "file": "src/infrastructure/hone-config-file/file-exception-why-chains.ts",
+      "findings": 2
+    },
+    {
+      "answers": "context-imports-against-its-direction#context-directions",
+      "file": "src/infrastructure/hone-config-file/identifiers.test.ts",
+      "findings": 1
+    },
+    {
+      "answers": "context-imports-against-its-direction#context-directions",
+      "file": "src/infrastructure/hone-config-file/identifiers.ts",
+      "findings": 8
+    },
+    {
+      "answers": "context-imports-against-its-direction#context-directions",
+      "file": "src/infrastructure/hone-config-file/layers-object-form.ts",
+      "findings": 2
+    },
+    {
+      "answers": "context-imports-against-its-direction#context-directions",
+      "file": "src/infrastructure/hone-config-file/layers.test.ts",
+      "findings": 1
+    },
+    {
+      "answers": "context-imports-against-its-direction#context-directions",
+      "file": "src/infrastructure/hone-config-file/layers.ts",
+      "findings": 2
+    },
+    {
+      "answers": "context-imports-against-its-direction#context-directions",
+      "file": "src/infrastructure/hone-config-file/listed-address.ts",
+      "findings": 1
+    },
+    {
+      "answers": "context-imports-against-its-direction#context-directions",
+      "file": "src/infrastructure/hone-config-file/report-output.ts",
+      "findings": 1
+    },
+    {
+      "answers": "context-imports-against-its-direction#context-directions",
+      "file": "src/infrastructure/hone-config-file/rule-set-location.test.ts",
+      "findings": 1
+    },
+    {
+      "answers": "context-imports-against-its-direction#context-directions",
+      "file": "src/infrastructure/hone-config-file/rule-set-location.ts",
+      "findings": 2
+    },
+    {
+      "answers": "context-imports-against-its-direction#context-directions",
+      "file": "src/infrastructure/hone-config-file/rule-set-root.test.ts",
+      "findings": 4
+    },
+    {
+      "answers": "context-imports-against-its-direction#context-directions",
+      "file": "src/infrastructure/hone-config-file/rule-set-root.ts",
+      "findings": 3
+    },
+    {
+      "answers": "context-imports-against-its-direction#context-directions",
+      "file": "src/infrastructure/hone-config-file/settings-file.test.ts",
+      "findings": 2
+    },
+    {
+      "answers": "context-imports-against-its-direction#context-directions",
+      "file": "src/infrastructure/hone-config-file/settings-file.ts",
+      "findings": 8
+    },
+    {
+      "answers": "context-imports-against-its-direction#context-directions",
+      "file": "src/infrastructure/hone-config-file/settings-list-editor.ts",
+      "findings": 2
+    },
+    {
+      "answers": "context-imports-against-its-direction#context-directions",
+      "file": "src/infrastructure/hone-config-file/settings-sources.test.ts",
+      "findings": 2
+    },
+    {
+      "answers": "context-imports-against-its-direction#context-directions",
+      "file": "src/infrastructure/hone-config-file/settings-sources.ts",
+      "findings": 6
+    },
+    {
+      "answers": "context-imports-against-its-direction#context-directions",
+      "file": "src/infrastructure/hone-records-folder/folder-layout/records-folder.test.ts",
+      "findings": 1
+    },
+    {
+      "answers": "context-imports-against-its-direction#context-directions",
+      "file": "src/infrastructure/hone-records-folder/reading/carried-standing.test.ts",
+      "findings": 1
+    },
+    {
+      "answers": "context-imports-against-its-direction#context-directions",
+      "file": "src/infrastructure/hone-records-folder/reading/record-fields.ts",
+      "findings": 1
+    },
+    {
+      "answers": "context-imports-against-its-direction#context-directions",
+      "file": "src/infrastructure/hone-records-folder/reading/record-resolution.test.ts",
+      "findings": 1
+    },
+    {
+      "answers": "context-imports-against-its-direction#context-directions",
+      "file": "src/infrastructure/hone-records-folder/reading/record-resolution.ts",
+      "findings": 1
+    },
+    {
+      "answers": "context-imports-against-its-direction#context-directions",
+      "file": "src/infrastructure/hone-records-folder/reading/records-reading.test.ts",
+      "findings": 1
+    },
+    {
+      "answers": "context-imports-against-its-direction#context-directions",
+      "file": "src/infrastructure/hone-records-folder/records-wire.ts",
+      "findings": 3
+    },
+    {
+      "answers": "context-imports-against-its-direction#context-directions",
+      "file": "src/infrastructure/hone-records-folder/repo-path.ts",
+      "findings": 2
+    },
+    {
+      "answers": "context-imports-against-its-direction#context-directions",
+      "file": "src/infrastructure/hone-records-folder/writing/records-edit.test.ts",
+      "findings": 1
+    },
+    {
+      "answers": "context-imports-against-its-direction#context-directions",
+      "file": "src/infrastructure/hone-records-folder/writing/records-store.test.ts",
+      "findings": 1
+    },
+    {
+      "answers": "context-imports-against-its-direction#context-directions",
+      "file": "src/infrastructure/node/file-system/directory-tree-port.test.ts",
+      "findings": 2
+    },
+    {
+      "answers": "context-imports-against-its-direction#context-directions",
+      "file": "src/infrastructure/node/file-system/directory-tree-port.ts",
+      "findings": 1
+    },
+    {
+      "answers": "context-imports-against-its-direction#context-directions",
+      "file": "src/infrastructure/node/file-system/temporary-directory-port.test.ts",
+      "findings": 1
+    },
+    {
+      "answers": "context-imports-against-its-direction#context-directions",
+      "file": "src/infrastructure/node/modules/install-layout.ts",
+      "findings": 1
+    },
+    {
+      "answers": "context-imports-against-its-direction#context-directions",
+      "file": "src/infrastructure/node/modules/install-root.ts",
+      "findings": 1
+    },
+    {
+      "answers": "context-imports-against-its-direction#context-directions",
+      "file": "src/infrastructure/node/node-text.ts",
+      "findings": 1
+    },
+    {
+      "answers": "context-imports-against-its-direction#context-directions",
+      "file": "src/infrastructure/node/path-port.ts",
+      "findings": 1
+    },
+    {
+      "answers": "context-imports-against-its-direction#context-directions",
+      "file": "src/infrastructure/node/process/execution-port.ts",
+      "findings": 1
+    },
+    {
+      "answers": "context-imports-against-its-direction#context-directions",
+      "file": "src/operations/check/version-two-check-command.ts",
+      "findings": 1
+    },
+    {
+      "answers": "context-imports-against-its-direction#context-directions",
+      "file": "src/operations/project/project-after-records.ts",
+      "findings": 1
+    },
+    {
+      "answers": "context-imports-against-its-direction#context-directions",
+      "file": "src/operations/upgrade/run-upgrade-command.ts",
+      "findings": 1
+    }
+  ]
+}

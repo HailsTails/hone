@@ -17,6 +17,7 @@
     "claimed-type#unlisted-cast-site": "walker",
     "code-or-prose-read-as-text-in-a-test#raw-read": "walker",
     "computed-value-in-a-test#test-body": "walker",
+    "context-imports-against-its-direction#context-directions": "walker",
     "date-used-directly#clock-sources": "walker",
     "default-on-a-closed-union#default-arm": "walker",
     "double-with-a-body#logic-in-a-passed-function": "walker",
@@ -54,9 +55,9 @@
     "strictness-weakened#strict": "walker",
     "strictness-weakened#use-unknown-in-catch-variables": "walker",
     "tangled-function#cognitive-complexity": "eslint",
+    "test-steps-run-together#test-body": "walker",
     "test-switched-off#focused-tests": "eslint",
     "test-switched-off#skipped-tests": "eslint",
-    "test-steps-run-together#test-body": "walker",
     "text-past-its-reader#test-body": "walker",
     "throw-between-our-units#throw-statement": "walker",
     "throw-or-catch-in-a-test#throw-statement": "walker",
@@ -144,9 +145,21 @@
   "fixtures": ["fixtures", "__fixtures__", "test-fixtures", "consumer-proof", "cd3-extends"],
   "reportOutput": "actionable",
   "layers": [
-    { "name": "domain", "role": "domain", "folders": ["src/domain"] },
-    { "name": "ports", "role": "application", "folders": ["src/application/ports"] },
-    { "name": "application", "role": "application", "folders": ["src/application"] },
+    {
+      "name": "domain",
+      "role": "domain",
+      "folders": ["src/domain"]
+    },
+    {
+      "name": "ports",
+      "role": "application",
+      "folders": ["src/application/ports"]
+    },
+    {
+      "name": "application",
+      "role": "application",
+      "folders": ["src/application"]
+    },
     {
       "name": "infrastructure",
       "role": "adapters",
@@ -159,7 +172,263 @@
       "folders": ["src/operations"],
       "reaches": ["domain", "ports", "application"]
     },
-    { "name": "composition", "role": "root", "folders": ["src/composition"] },
-    { "name": "entry", "role": "root", "folders": ["src"] }
+    {
+      "name": "composition",
+      "role": "root",
+      "folders": ["src/composition"]
+    },
+    {
+      "name": "entry",
+      "role": "root",
+      "folders": ["src"]
+    }
+  ],
+  "contexts": [
+    {
+      "name": "kernel",
+      "folders": ["src/domain/repository", "src/domain/settings/json-values"],
+      "reaches": []
+    },
+    {
+      "name": "host",
+      "folders": [
+        "src/application/ports/file-system",
+        "src/application/ports/host",
+        "src/infrastructure/node"
+      ],
+      "reaches": ["kernel"]
+    },
+    {
+      "name": "git",
+      "folders": ["src/infrastructure/git"],
+      "reaches": ["kernel", "host"]
+    },
+    {
+      "name": "installation",
+      "folders": [
+        "src/application/ports/installation",
+        "src/infrastructure/command-line/installation"
+      ],
+      "reaches": ["kernel", "host"]
+    },
+    {
+      "name": "catalogue",
+      "folders": ["src/domain/language-layer", "src/infrastructure/content-files/item-folders"],
+      "reaches": ["kernel", "host"]
+    },
+    {
+      "name": "rule-sets",
+      "folders": [
+        "src/application/ports/rule-set",
+        "src/domain/rule-set",
+        "src/infrastructure/content-files"
+      ],
+      "reaches": ["kernel", "host", "installation", "catalogue"]
+    },
+    {
+      "name": "settings",
+      "folders": [
+        "src/application/ports/settings",
+        "src/domain/settings",
+        "src/infrastructure/hone-config-file"
+      ],
+      "reaches": ["kernel", "host"]
+    },
+    {
+      "name": "change",
+      "folders": ["src/application/run/touched-set"],
+      "reaches": ["kernel", "host", "git"]
+    },
+    {
+      "name": "engines",
+      "folders": [
+        "src/application/conformance",
+        "src/application/ports/engine",
+        "src/domain/runner",
+        "src/infrastructure/engines"
+      ],
+      "reaches": ["kernel", "host", "installation", "catalogue", "rule-sets", "settings"]
+    },
+    {
+      "name": "selection",
+      "folders": ["src/application/run/settings"],
+      "reaches": ["kernel", "host", "installation", "catalogue", "rule-sets", "settings", "engines"]
+    },
+    {
+      "name": "ledger",
+      "folders": [
+        "src/application/ports/records",
+        "src/application/records",
+        "src/domain/records",
+        "src/infrastructure/hone-records-folder"
+      ],
+      "reaches": ["kernel", "host", "git", "installation", "catalogue", "rule-sets", "change"]
+    },
+    {
+      "name": "answering",
+      "folders": [
+        "src/domain/finding",
+        "src/domain/records/answering",
+        "src/domain/records/measurement"
+      ],
+      "reaches": [
+        "kernel",
+        "host",
+        "git",
+        "installation",
+        "catalogue",
+        "rule-sets",
+        "settings",
+        "change",
+        "engines",
+        "ledger"
+      ]
+    },
+    {
+      "name": "run",
+      "folders": [
+        "src/application/projection",
+        "src/application/run",
+        "src/domain/report",
+        "src/operations/check",
+        "src/operations/project"
+      ],
+      "reaches": [
+        "kernel",
+        "host",
+        "git",
+        "installation",
+        "catalogue",
+        "rule-sets",
+        "settings",
+        "change",
+        "engines",
+        "selection",
+        "ledger",
+        "answering"
+      ]
+    },
+    {
+      "name": "debt",
+      "folders": ["src/domain/records/debt"],
+      "reaches": [
+        "kernel",
+        "host",
+        "git",
+        "installation",
+        "catalogue",
+        "rule-sets",
+        "settings",
+        "change",
+        "engines",
+        "selection",
+        "ledger",
+        "answering",
+        "run"
+      ]
+    },
+    {
+      "name": "upgrade",
+      "folders": [
+        "src/application/ports/selection",
+        "src/application/ports/upgrade",
+        "src/application/upgrade",
+        "src/domain/records/discipline-exceptions",
+        "src/domain/records/upgrade",
+        "src/domain/settings/selection",
+        "src/infrastructure/discipline-exceptions-folder",
+        "src/infrastructure/disciplines-file",
+        "src/infrastructure/upgrade",
+        "src/operations/upgrade"
+      ],
+      "reaches": [
+        "kernel",
+        "host",
+        "git",
+        "installation",
+        "catalogue",
+        "rule-sets",
+        "settings",
+        "change",
+        "engines",
+        "selection",
+        "ledger",
+        "answering",
+        "run",
+        "debt"
+      ]
+    },
+    {
+      "name": "commands",
+      "folders": [
+        "src/application/ports/command",
+        "src/application/ports/report",
+        "src/composition",
+        "src/infrastructure/command-line",
+        "src/infrastructure/printed-report"
+      ],
+      "reaches": [
+        "kernel",
+        "host",
+        "git",
+        "installation",
+        "catalogue",
+        "rule-sets",
+        "settings",
+        "change",
+        "engines",
+        "selection",
+        "ledger",
+        "answering",
+        "run",
+        "debt",
+        "upgrade"
+      ]
+    },
+    {
+      "name": "packaging",
+      "folders": ["delivery/install-proof", "delivery/packaging"],
+      "reaches": [
+        "kernel",
+        "host",
+        "git",
+        "installation",
+        "catalogue",
+        "rule-sets",
+        "settings",
+        "change",
+        "engines",
+        "selection",
+        "ledger",
+        "answering",
+        "run",
+        "debt",
+        "upgrade",
+        "commands"
+      ]
+    },
+    {
+      "name": "release",
+      "folders": ["delivery/commit-subject", "delivery/release"],
+      "reaches": [
+        "kernel",
+        "host",
+        "git",
+        "installation",
+        "catalogue",
+        "rule-sets",
+        "settings",
+        "change",
+        "engines",
+        "selection",
+        "ledger",
+        "answering",
+        "run",
+        "debt",
+        "upgrade",
+        "commands",
+        "packaging"
+      ]
+    }
   ]
 }
