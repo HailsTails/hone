@@ -11,7 +11,7 @@ import {
   mapLinesToScan,
   mapTitleToAnchor,
 } from "../../content-files/item-folders/item-text.ts";
-import { parsedJson } from "../../content-files/parsed-json.ts";
+import { mapTextToJson } from "../../content-files/parsed-json.ts";
 import { recipeExampleWireSchema } from "../../content-files/symptom-catalogues/symptom-catalogue-wire.ts";
 
 const recipeFactsSchema = z.looseObject({
@@ -161,7 +161,7 @@ export const mapPageToUnmatched = (request: {
 };
 
 export const mapRecipeToSplit = (recipe: ItemTexts): Result<SplitRecipe, string> => {
-  const document = parsedJson({ text: recipe.facts });
+  const document = mapTextToJson({ text: recipe.facts });
   if (document.outcome === "failed") {
     return { outcome: "ok", value: { recipe, examples: [] } };
   }

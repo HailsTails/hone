@@ -15,7 +15,7 @@ import type { DeepReadonly, Equal } from "../../engines/protocol/runner-module/t
 import { layersWireSchema } from "../../hone-config-file/layers.ts";
 import { repoPathSchema } from "../../hone-records-folder/repo-path.ts";
 import { editionSchema } from "../edition.ts";
-import { parsedJson } from "../parsed-json.ts";
+import { mapTextToJson } from "../parsed-json.ts";
 
 export const SUPPORTED_VERSION = 1;
 
@@ -35,15 +35,11 @@ export const readVersionOneJsonText = (request: {
       error: { kind: "file-unreadable", path: request.path, detail: text.error.detail },
     };
   }
-  const parsed = parsedJson({ text: text.value });
+  const parsed = mapTextToJson({ text: text.value });
   if (parsed.outcome === "failed") {
     return {
       outcome: "failed",
-      error: {
-        kind: "file-malformed",
-        path: request.path,
-        detail: { kind: "unconverted", text: parsed.error },
-      },
+      error: { kind: "file-malformed", path: request.path, detail: parsed.error },
     };
   }
   const document = parsed.value;

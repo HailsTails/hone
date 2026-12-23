@@ -16,7 +16,7 @@ import {
   createPieceFolderSegments,
   createVersionOneEnginesFolderSegments,
 } from "../../upgrade/version-one-rule-sets/version-one-piece-folder.ts";
-import { parsedJson } from "../parsed-json.ts";
+import { mapTextToJson } from "../parsed-json.ts";
 import {
   createEnginesFolderSegments,
   createNamedPieceFolderSegments,
@@ -352,7 +352,7 @@ export const pieceImportRefusals = (request: {
 
 type TypePackagesByMechanism = Readonly<Record<string, readonly string[]>>;
 
-const typePackagesOf = (request: {
+const readTypePackages = (request: {
   readonly path: PathPort;
   readonly installRoot: string;
   readonly mechanism: EngineId;
@@ -367,11 +367,11 @@ const typePackagesOf = (request: {
   if (text === undefined) {
     return { outcome: "failed", error: { kind: "type-packages-missing", path: listPath } };
   }
-  const json = parsedJson({ text: text[1] });
+  const json = mapTextToJson({ text: text[1] });
   if (json.outcome === "failed") {
     return {
       outcome: "failed",
-      error: { kind: "type-packages-malformed", path: listPath, detail: json.error },
+      error: { kind: "type-packages-malformed", path: listPath, detail: json.error.text },
     };
   }
   const parsed = pieceTypePackagesSchema.safeParse(json.value);
@@ -407,7 +407,7 @@ const withTypePackages = (request: {
   if (request.collected.outcome === "failed") {
     return request.collected;
   }
-  const listed = typePackagesOf(request);
+  const listed = readTypePackages(request);
   if (listed.outcome === "failed") {
     return listed;
   }

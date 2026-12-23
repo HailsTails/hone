@@ -12,6 +12,7 @@ import {
 import { SPECIFICS, type SpecificEditions } from "../../domain/language-layer/specifics.ts";
 import type { LoadFailure } from "../../domain/report/load-failure.ts";
 import type { SettingDeclarationRefused } from "../../domain/report/malformed-detail.ts";
+import type { ParserText } from "../../domain/report/parser-text.ts";
 import type { UnconvertedText } from "../../domain/report/unconverted-text.ts";
 import type { Result } from "../../domain/result.ts";
 import type {
@@ -32,7 +33,7 @@ import {
 } from "../../domain/settings/clause-settings/check-setting-declarations.ts";
 import { CONVENTION_KEYS, type ConventionKey } from "../../domain/settings/conventions.ts";
 import { clauseEditionsSchema, editionSchema } from "../content-files/edition.ts";
-import { parsedJson } from "../content-files/parsed-json.ts";
+import { mapTextToJson } from "../content-files/parsed-json.ts";
 import { createNamedPieceFolderSegments } from "../content-files/rule-sets/piece-folder.ts";
 import {
   anchorKindSchema,
@@ -127,7 +128,7 @@ type NamedPieceRequest = {
 export type NamedPieceFailure =
   | Extract<LoadFailure, { readonly kind: "file-unreadable" | "piece-missing" }>
   | (Extract<LoadFailure, { readonly kind: "file-malformed" }> & {
-      readonly detail: UnconvertedText | SettingDeclarationRefused;
+      readonly detail: ParserText<"json"> | UnconvertedText | SettingDeclarationRefused;
     });
 
 const readPieceDeclaration = (request: {
@@ -146,14 +147,14 @@ const readPieceDeclaration = (request: {
       },
     };
   }
-  const document = parsedJson({ text: text.value });
+  const document = mapTextToJson({ text: text.value });
   if (document.outcome === "failed") {
     return {
       outcome: "failed",
       error: {
         kind: "file-malformed",
         path: request.path,
-        detail: { kind: "unconverted", text: `${request.address}: ${document.error}` },
+        detail: document.error,
       },
     };
   }
