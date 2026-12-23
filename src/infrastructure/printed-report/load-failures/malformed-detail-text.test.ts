@@ -2,6 +2,7 @@ import { assert, describe, expect, it } from "vitest";
 
 import { CHECK_ADDRESS_FORM } from "../../../domain/language-layer/check-address-text.ts";
 import type { ItemFault } from "../../../domain/language-layer/item-fault.ts";
+import type { MalformedDetail } from "../../../domain/report/malformed-detail.ts";
 import { CLAUSE_ADDRESS_FORM } from "../../../domain/rule-set/clause-address.ts";
 import { createClauseAddress } from "../../../domain/rule-set/create-clause-address.ts";
 import { mapMalformedDetailToText } from "./malformed-detail-text.ts";
@@ -21,6 +22,39 @@ describe("mapMalformedDetailToText", () => {
     });
 
     expect(text).toBe("form a names unregistered check b#c");
+  });
+
+  it.each<{ readonly detail: MalformedDetail; readonly carried: RegExp }>([
+    {
+      detail: { kind: "checks-unrun", checks: ["rebinding#test-body", "loop-keyword#loops"] },
+      carried: /\brebinding#test-body, loop-keyword#loops$/u,
+    },
+    {
+      detail: { kind: "form-check-unregistered", form: "a-let", check: "rebinding#test-body" },
+      carried: /\ba-let\b.*\brebinding#test-body\b/u,
+    },
+    {
+      detail: {
+        kind: "examples-shared-without-form",
+        check: "rebinding#test-body",
+        owner: "branch-in-a-test#test-body",
+      },
+      carried: /^rebinding#test-body\b.*\bbranch-in-a-test#test-body\b/u,
+    },
+    {
+      detail: {
+        kind: "check-examples",
+        faults: [
+          { kind: "field-refused", path: ["allow", 2], refusal: { kind: "missing" } },
+          { kind: "shared-example-without-check", example: "a-branch" },
+        ],
+      },
+      carried: /^✖ allow\.2\b[^\n]*\n✖ [^\n]*\ba-branch\b[^\n]*$/u,
+    },
+  ])("gives $detail.kind with the data it carries", ({ detail, carried }) => {
+    const text = mapMalformedDetailToText({ detail });
+
+    expect(text).toMatch(carried);
   });
 
   it("gives each fault of the version 1 names a line of its own, in order, with the data it carries", () => {

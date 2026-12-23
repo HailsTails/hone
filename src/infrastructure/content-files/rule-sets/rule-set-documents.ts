@@ -5,6 +5,7 @@ import type { CatalogueReadFailure } from "../../../domain/report/load-failure.t
 import type { Result } from "../../../domain/result.ts";
 import { CHECK_SETTING_KINDS } from "../../../domain/rule-set/authored-rule-set-types.ts";
 import type { AlongsideFile, SourceCase } from "../../../domain/rule-set/rule-set-types.ts";
+import type { SourceCaseFault } from "../../../domain/rule-set/source-case-fault.ts";
 import { RESERVED_EDITION_SETTING } from "../../../domain/settings/clause-settings/reserved-edition-setting.ts";
 import {
   JSON_KIND_NAMES,
@@ -17,8 +18,7 @@ import type {
 } from "../../engines/protocol/runner-module/type-equality.ts";
 import { layersWireSchema, mapLayersToFaults } from "../../hone-config-file/layers.ts";
 import { repoPathSchema } from "../../hone-records-folder/repo-path.ts";
-import { mapFailureToText } from "../../printed-report/load-failures/failure-fields-table.ts";
-import { SETTINGS_FAULT_FIELDS } from "../../printed-report/load-failures/settings-fault-fields.ts";
+import { readDocumentFields } from "../document-fields.ts";
 import { editionSchema } from "../edition.ts";
 import { mapTextToJson } from "../parsed-json.ts";
 
@@ -81,24 +81,10 @@ const alongsideFilesSchema = z
   .array(alongsideFileSchema)
   .transform((files, context): AlongsideFiles => {
     const [first, ...rest] = files;
-    if (first !== undefined) {
-      return [first, ...rest];
-    }
-    context.addIssue({ code: "custom", message: "names no file; leave alongside out instead" });
+    if (first !== undefined) return [first, ...rest];
+    context.addIssue({ code: "too_small", origin: "array", minimum: 1, input: files });
     return z.NEVER;
   });
-const caseLayersSchema = layersWireSchema.superRefine((layers, context) => {
-  mapLayersToFaults(layers).forEach((failure) => {
-    context.addIssue({
-      code: "custom",
-      message: mapFailureToText({
-        table: SETTINGS_FAULT_FIELDS,
-        wording: { failure, whole: "layers" },
-      }),
-      params: failure,
-    });
-  });
-});
 
 export const sourceCaseSchema = z.object({
   name: z.string(),
@@ -106,34 +92,62 @@ export const sourceCaseSchema = z.object({
   source: z.string(),
   expectedLines: z.array(z.number()),
   edition: editionSchema.optional(),
-  layers: caseLayersSchema.optional(),
+  layers: layersWireSchema.optional(),
   generated: z.strictObject({ outsideParty: z.string().min(1) }).optional(),
   alongside: alongsideFilesSchema.optional(),
 });
 
-const flagCaseSchema = sourceCaseSchema.refine(
-  (sourceCase) => mapEntriesToCount(sourceCase.expectedLines) === "some",
-  { error: "a flag case names no expected line" },
-);
+export const flagCaseSchema = sourceCaseSchema.extend({
+  expectedLines: z.array(z.number()).min(1),
+});
 
-const allowCaseSchema = sourceCaseSchema.refine(
-  (sourceCase) => mapEntriesToCount(sourceCase.expectedLines) === "empty",
-  { error: "an allow case names expected lines" },
-);
+export const allowCaseSchema = sourceCaseSchema.extend({
+  expectedLines: z.array(z.number()).max(0),
+});
 
 export const anchorKindSchema = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("keyword"), keyword: z.string() }),
   z.object({ kind: z.literal("file") }),
 ]);
 
-export const clauseCasesSchema = z.object({
-  flag: z.array(flagCaseSchema).refine((entries) => mapEntriesToCount(entries) === "some", {
-    error: "a mechanical clause has no flag case",
-  }),
-  allow: z.array(allowCaseSchema).refine((entries) => mapEntriesToCount(entries) === "some", {
-    error: "a mechanical clause has no allow case",
-  }),
+const clauseCasesSchema = z.object({
+  flag: z.array(flagCaseSchema).min(1),
+  allow: z.array(allowCaseSchema).min(1),
 });
+
+const layeredCasesSchema = z
+  .array(z.object({ name: z.string(), layers: layersWireSchema }).nullable().catch(null))
+  .catch([]);
+
+const layeredCaseListsSchema = z
+  .object({ flag: layeredCasesSchema, allow: layeredCasesSchema })
+  .catch({ flag: [], allow: [] });
+
+export const mapDocumentToLayersFaults = (request: {
+  readonly document: unknown;
+}): readonly SourceCaseFault[] => {
+  const { flag, allow } = layeredCaseListsSchema.parse(request.document);
+  return [...flag, ...allow]
+    .filter((layered) => layered !== null)
+    .flatMap(({ name, layers }) =>
+      mapLayersToFaults(layers).map((fault): SourceCaseFault => ({
+        kind: "case-layers-refused",
+        sourceCase: name,
+        fault,
+      })),
+    );
+};
+
+export const readClauseCases = (request: {
+  readonly document: unknown;
+}): Result<z.output<typeof clauseCasesSchema>, readonly SourceCaseFault[]> => {
+  const layersFaults = mapDocumentToLayersFaults(request);
+  const cases = readDocumentFields({ schema: clauseCasesSchema, document: request.document });
+  if (cases.outcome === "failed") {
+    return { outcome: "failed", error: [...cases.error, ...layersFaults] };
+  }
+  return layersFaults.length > 0 ? { outcome: "failed", error: layersFaults } : cases;
+};
 
 export const isSourceCaseSchemaEqual: Equal<
   DeepReadonlyKeepingTuples<z.output<typeof sourceCaseSchema>>,
