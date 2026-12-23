@@ -302,9 +302,8 @@ const processWith = (request: { readonly arguments: readonly string[] }): Proces
 
 describe("runSelfCheck", () => {
   it("prints the checkout upgrade remedy when check finds a version 1 repository", async () => {
-    assert(INSTALLED_PORTS.outcome === "ok");
     const exists = vi
-      .spyOn(INSTALLED_PORTS.value.fileText, "exists")
+      .spyOn(INSTALLED_PORTS.fileText, "exists")
       .mockReturnValueOnce("present")
       .mockReturnValueOnce("absent");
     const processPort = processWith({ arguments: ["check", "--repo", "."] });

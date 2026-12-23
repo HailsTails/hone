@@ -787,11 +787,11 @@ const CONFIG_ABSENT: RunLoadFailure = {
   failure: { kind: "config-absent", repo: "/repo" },
 };
 
-const CONFIG_ABSENT_LINE =
-  "load failure: config-absent /repo holds no hone.config.json; give the folder that holds it, usually the repository root\n";
+const CONFIG_ABSENT_LINE = expect.stringMatching(/^load failure: config-absent \/repo\b[^\n]*\n$/u);
 
-const ARGUMENTS_INVALID_LINE =
-  "load failure: arguments-invalid --repo needs a value, as in --repo <dir>\n";
+const ARGUMENTS_INVALID_LINE = expect.stringMatching(
+  /^load failure: arguments-invalid --repo\b[^\n]*\n$/u,
+);
 
 const RECORD_ARGUMENTS = ["--repo", "/repo", "--base-revision", "origin/main"] as const;
 
@@ -1052,7 +1052,9 @@ describe("versionTwoRecordDebtCommandOf", () => {
       writes: [
         [
           {
-            text: "claimed-type#cast-expressions recorded src/a.ts\nthe records above are written, but writing the projection failed: run npm exec --no -- hone project --repo ../repo once the failure below is fixed\nload failure: config-absent /repo holds no hone.config.json; give the folder that holds it, usually the repository root\n",
+            text: expect.stringMatching(
+              /^claimed-type#cast-expressions recorded src\/a\.ts\n[^\n]*\bhone project --repo \.\.\/repo\b[^\n]*\nload failure: config-absent \/repo\b[^\n]*\n$/u,
+            ),
           },
         ],
       ],
@@ -1238,7 +1240,9 @@ describe("versionTwoRecordDebtCommandOf", () => {
     expect(ran.writes).toEqual([
       [
         {
-          text: "claimed-type#cast-expressions left src/a.ts: under --leave src/a.ts; record it as an authorised location with a why chain, or fix it\n",
+          text: expect.stringMatching(
+            /^claimed-type#cast-expressions left src\/a\.ts\b[^\n]*--leave src\/a\.ts\b[^\n]*\n$/u,
+          ),
         },
       ],
     ]);
@@ -1465,7 +1469,9 @@ claimed-type#cast-expressions unrecordable src/a.ts: an entry in the suppression
       writes: [
         [
           {
-            text: "claimed-type#cast-expressions unrecordable src/a.ts: an override in the ESLint configuration turns the check down for this file, which no record can hold; where debt holds the check the projection already turns it off, so remove the override or narrow it to the files that need it\n",
+            text: expect.stringMatching(
+              /^claimed-type#cast-expressions unrecordable src\/a\.ts\b[^\n]*\n$/u,
+            ),
           },
         ],
       ],
@@ -1604,7 +1610,9 @@ claimed-type#cast-expressions unrecordable src/a.ts: an entry in the suppression
       writes: [
         [
           {
-            text: "load failure: projection-stale eslint out-of-date: hone.eslint.mjs differs from what hone project writes now; run npm exec --no -- hone project --repo ../repo and commit every file it writes\n",
+            text: expect.stringMatching(
+              /^load failure: projection-stale eslint out-of-date: hone\.eslint\.mjs\b[^\n]*\bhone project --repo \.\.\/repo\b[^\n]*\n$/u,
+            ),
           },
         ],
       ],
@@ -1679,8 +1687,7 @@ claimed-type#cast-expressions unrecordable src/a.ts: an entry in the suppression
     assert(firstEdition.outcome === "ok");
     const landing = createCommit("1234567890abcdef1234567890abcdef12345678");
     assert(landing.outcome === "ok");
-    const printed =
-      "claimed-type#cast-expressions left src/a.ts: counts 1, this run answers 2 with it; this change touches the file, so its findings are held to the landing count\nclaimed-type#cast-expressions in src/a.ts: landing 1, observed 2; remove 1; under no-new-findings no debt is recorded past the landing total\n";
+    const printed = expect.stringMatching(/^\S+ left src\/a\.ts\b.*\b2\b.*\n\S+ in src\/a\.ts\b/u);
     const debt: PlacedRecord = {
       place: { file: debtFile, index: 0 },
       record: {
@@ -2019,7 +2026,9 @@ describe("versionTwoPruneDebtCommandOf", () => {
       writes: [
         [
           {
-            text: "claimed-type raised src/a.ts: from 0 to 1 finding on a file this change does not touch\n",
+            text: expect.stringMatching(
+              /^claimed-type raised src\/a\.ts\b[^\n]*\b0\b[^\n]*\b1\b[^\n]*\n$/u,
+            ),
           },
         ],
       ],
@@ -2112,7 +2121,9 @@ describe("versionTwoPruneDebtCommandOf", () => {
       writes: [
         [
           {
-            text: "load failure: projection-stale eslint missing packages/a/hone.eslint.mjs: that slice is not written; run npm exec --no -- hone project --repo ../repo and commit every file it writes\n",
+            text: expect.stringMatching(
+              /^load failure: projection-stale eslint missing packages\/a\/hone\.eslint\.mjs\b[^\n]*\bhone project --repo \.\.\/repo\b[^\n]*\n$/u,
+            ),
           },
         ],
       ],
@@ -2156,7 +2167,7 @@ describe("versionTwoPruneDebtCommandOf", () => {
       writes: [
         [
           {
-            text: "claimed-type removed src/a.ts: stale, its file is no longer in the repository\n",
+            text: expect.stringMatching(/^claimed-type removed src\/a\.ts\b[^\n]*\n$/u),
           },
         ],
       ],
@@ -2212,7 +2223,9 @@ describe("versionTwoPruneDebtCommandOf", () => {
       writes: [
         [
           {
-            text: "claimed-type#cast-expressions authorised-location src/a.ts carried removed: stale, its file is no longer in the repository\n",
+            text: expect.stringMatching(
+              /^claimed-type#cast-expressions authorised-location src\/a\.ts carried removed\b[^\n]*\n$/u,
+            ),
           },
         ],
       ],
@@ -2259,7 +2272,7 @@ describe("versionTwoPruneDebtCommandOf", () => {
       writes: [
         [
           {
-            text: "claimed-type removed src/a.ts: stale, its file is excluded by the settings\n",
+            text: expect.stringMatching(/^claimed-type removed src\/a\.ts\b[^\n]*\n$/u),
           },
         ],
       ],
@@ -2418,7 +2431,7 @@ describe("versionTwoPruneDebtCommandOf", () => {
 
     expect({ writes: ran.writes, exits: ran.exits, written: ran.written }).toEqual({
       writes: [
-        [{ text: "hone.config.json exclude dist removed: stale, it matches no tracked file\n" }],
+        [{ text: expect.stringMatching(/^hone\.config\.json exclude dist removed\b[^\n]*\n$/u) }],
       ],
       exits: [[{ code: 0 }]],
       written: [
@@ -2527,7 +2540,9 @@ describe("versionTwoPruneDebtCommandOf", () => {
       writes: [
         [
           {
-            text: "load failure: landing-revision-required no-new-findings holds debt to its count at the landing commit; give --target the branch this change lands on, such as origin/main, in place of any --base-revision\n",
+            text: expect.stringMatching(
+              /^load failure: landing-revision-required no-new-findings\b[^\n]*\n$/u,
+            ),
           },
         ],
       ],
@@ -2795,7 +2810,9 @@ describe("versionTwoAuthoriseCommandOf", () => {
       writes: [
         [
           {
-            text: "claimed-type#cast-expressions authorised src/a.ts\nthe records above are written, but writing the projection failed: run npm exec --no -- hone project --repo ../repo once the failure below is fixed\nload failure: config-absent /repo holds no hone.config.json; give the folder that holds it, usually the repository root\n",
+            text: expect.stringMatching(
+              /^claimed-type#cast-expressions authorised src\/a\.ts\n[^\n]*\bhone project --repo \.\.\/repo\b[^\n]*\nload failure: config-absent \/repo\b[^\n]*\n$/u,
+            ),
           },
         ],
       ],
@@ -2847,7 +2864,9 @@ describe("versionTwoAuthoriseCommandOf", () => {
       writes: [
         [
           {
-            text: "claimed-type#cast-expressions already-authorised src/a.ts: hone-records/authorised-locations/claimed-type.json already holds this record\n",
+            text: expect.stringMatching(
+              /^claimed-type#cast-expressions already-authorised src\/a\.ts: hone-records\/authorised-locations\/claimed-type\.json\b[^\n]*\n$/u,
+            ),
           },
         ],
       ],

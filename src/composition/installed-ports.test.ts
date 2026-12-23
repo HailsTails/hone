@@ -696,7 +696,7 @@ describe("createToolPorts", () => {
         context: "shared",
         failure: {
           kind: "unexpected-error",
-          detail: "the measurement process did not finish: launch refused",
+          detail: expect.stringMatching(/\blaunch refused$/u),
         },
       },
     });

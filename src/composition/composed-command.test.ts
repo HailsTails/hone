@@ -10,7 +10,6 @@ import {
   commandOf,
   loadFailed,
   createCommandRunFailure,
-  createStartUpFailedCommand,
   type ToolCommand,
 } from "./composed-command.ts";
 
@@ -27,35 +26,6 @@ const PATH: PathPort = {
 const NO_REPO: LoadFailure = { kind: "arguments-invalid", detail: "--repo is required" };
 
 const MODULE_URL = "file:///install/src/hone.ts";
-
-describe("createStartUpFailedCommand", () => {
-  it("prints the start-up failure it was given for any command, running nothing", async () => {
-    const process: ProcessPort = {
-      arguments: ["check", "--repo", "/repo"],
-      writeOut: vi.fn<ProcessPort["writeOut"]>(),
-      writeError: vi.fn<ProcessPort["writeError"]>(),
-      exitWith: vi.fn<ProcessPort["exitWith"]>(),
-    };
-    const handler = createStartUpFailedCommand({
-      failure: { kind: "unexpected-error", detail: "hone-records: not a repo-relative path" },
-    });
-
-    await handler({ process, moduleUrl: MODULE_URL });
-    const output = {
-      writes: vi.mocked(process.writeOut).mock.calls,
-      errors: vi.mocked(process.writeError).mock.calls,
-      exits: vi.mocked(process.exitWith).mock.calls,
-    };
-
-    expect(output).toEqual({
-      writes: [
-        [{ text: "load failure: unexpected-error hone-records: not a repo-relative path\n" }],
-      ],
-      errors: [],
-      exits: [[{ code: 2 }]],
-    });
-  });
-});
 
 describe("commandOf", () => {
   it("prints the parsed input's outcome through the command's printer", async () => {

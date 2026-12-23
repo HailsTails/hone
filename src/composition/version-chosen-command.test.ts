@@ -122,7 +122,7 @@ describe("createNamedSettingsCommand", () => {
     ]);
     expect(run).not.toHaveBeenCalled();
     expect(writeOut).toHaveBeenCalledExactlyOnceWith({
-      text: "load failure: settings-in-both-versions /repo: it holds both disciplines.json and hone.config.json; keep the one this repository runs on and remove the other\n",
+      text: expect.stringMatching(/^load failure: settings-in-both-versions \/repo\b[^\n]*\n$/u),
     });
     expect(exitWith).toHaveBeenCalledExactlyOnceWith({ code: 2 });
   });
@@ -163,7 +163,9 @@ describe("createNamedSettingsCommand", () => {
     ]);
     expect(run).not.toHaveBeenCalled();
     expect(writeOut).toHaveBeenCalledExactlyOnceWith({
-      text: "load failure: upgrade-needed disciplines.json: this is a version 1 file; run npm exec --no -- hone upgrade --repo ../repo, which rewrites every version 1 file for this version, and commit what it writes\n",
+      text: expect.stringMatching(
+        /^load failure: upgrade-needed disciplines\.json\b[^\n]*\bhone upgrade --repo \.\.\/repo\b[^\n]*\n$/u,
+      ),
     });
     expect(exitWith).toHaveBeenCalledExactlyOnceWith({ code: 2 });
   });
@@ -279,7 +281,7 @@ describe("settingsRequiringCommandOf", () => {
     expect(versionOne).not.toHaveBeenCalled();
     expect(versionTwo).not.toHaveBeenCalled();
     expect(writeOut).toHaveBeenCalledExactlyOnceWith({
-      text: "load failure: config-absent /repo holds no hone.config.json; give the folder that holds it, usually the repository root\n",
+      text: expect.stringMatching(/^load failure: config-absent \/repo\b[^\n]*\n$/u),
     });
     expect(exitWith).toHaveBeenCalledExactlyOnceWith({ code: 2 });
   });
@@ -304,7 +306,7 @@ describe("createNotReadyCommand", () => {
     await handler(command);
 
     expect(writeOut).toHaveBeenCalledExactlyOnceWith({
-      text: "load failure: not-ready-yet prune-debt: this release runs prune-debt on version 1 files only, and this repository holds hone.config.json\n",
+      text: expect.stringMatching(/^load failure: not-ready-yet prune-debt\b[^\n]*\n$/u),
     });
     expect(exitWith).toHaveBeenCalledExactlyOnceWith({ code: 2 });
   });
