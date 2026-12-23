@@ -142,9 +142,29 @@ describe("createRunLoadFailure, a failure no context owns yet", () => {
         failure: { kind: "piece-missing", address: "loop-keyword#loops", mechanism: "walker" },
       },
     },
-    {
-      name: "git-failed",
-      source: {
+  ])("tags $name as shared", ({ source, failure }) => {
+    const tagged = createRunLoadFailure({ source });
+
+    expect(tagged).toEqual(failure);
+  });
+});
+
+describe("createRunLoadFailure, a failure the repository owns", () => {
+  it("tags a failed git command as the repository's", () => {
+    const source: RunLoadFailureSource = {
+      kind: "git-failed",
+      detail: {
+        kind: "git-failed",
+        command: "git ls-files",
+        fault: { kind: "parser-text", parser: "git", text: "not a git repository" },
+      },
+    };
+
+    const tagged = createRunLoadFailure({ source });
+
+    expect(tagged).toEqual({
+      context: "repository",
+      failure: {
         kind: "git-failed",
         detail: {
           kind: "git-failed",
@@ -152,25 +172,10 @@ describe("createRunLoadFailure, a failure no context owns yet", () => {
           fault: { kind: "parser-text", parser: "git", text: "not a git repository" },
         },
       },
-      failure: {
-        context: "shared",
-        failure: {
-          kind: "git-failed",
-          detail: {
-            kind: "git-failed",
-            command: "git ls-files",
-            fault: { kind: "parser-text", parser: "git", text: "not a git repository" },
-          },
-        },
-      },
-    },
-  ])("tags $name as shared", ({ source, failure }) => {
-    const tagged = createRunLoadFailure({ source });
-
-    expect(tagged).toEqual(failure);
+    });
   });
 
-  it("tags config-root-untracked as shared", () => {
+  it("tags an untracked config root as the repository's", () => {
     const goneFolder = createRepoPath("packages/gone");
     assert(goneFolder.outcome === "ok");
     const source: RunLoadFailureSource = { kind: "config-root-untracked", root: goneFolder.value };
@@ -178,7 +183,7 @@ describe("createRunLoadFailure, a failure no context owns yet", () => {
     const tagged = createRunLoadFailure({ source });
 
     expect(tagged).toEqual({
-      context: "shared",
+      context: "repository",
       failure: { kind: "config-root-untracked", root: goneFolder.value },
     });
   });

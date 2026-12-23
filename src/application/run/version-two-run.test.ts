@@ -1568,7 +1568,7 @@ describe("runVersionTwo", () => {
     const webRoot = createRepoPath("packages/web");
     assert(webRoot.outcome === "ok");
     const untracked: RunLoadFailure = {
-      context: "shared",
+      context: "repository",
       failure: { kind: "config-root-untracked", root: webRoot.value },
     };
     const stages = createStubStages({
