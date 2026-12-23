@@ -9,7 +9,7 @@ import {
   createDefaultDirectoryPort,
   createDefaultFileTextPort,
 } from "../../../../node/file-system/file-system-port.ts";
-import { withFreshDirectory } from "../../../../node/file-system/temporary-directory-port.ts";
+import { runInFreshDirectory } from "../../../../node/file-system/temporary-directory-port.ts";
 import { createDefaultPathPort } from "../../../../node/path-port.ts";
 import { mapTemporaryDirectoryFailureToText } from "../../../../printed-report/temporary-directory-failure-text.ts";
 import type { SelectedOxlintRule } from "../selected-rule.ts";
@@ -134,10 +134,10 @@ const runInWorkspace = (
     : mapDiagnosticsToSites({ ...request, diagnostics: diagnostics.value, files, rules: selected });
 };
 
-const conformInWorkspace = (
+const runInFreshWorkspace = (
   request: OxlintRequest,
 ): Result<readonly OxlintSite[], RunnerFailure> => {
-  const ran = withFreshDirectory({
+  const ran = runInFreshDirectory({
     parent: request.resolveFrom,
     prefix: ".hone-oxlint-",
     use: (folder) => runInWorkspace({ ...request, folder }),
@@ -152,4 +152,4 @@ const conformInWorkspace = (
 export const runOxlint: RunOxlint = async (request) =>
   request.sources.length === 0 || request.rules.length === 0
     ? { outcome: "ok", value: [] }
-    : conformInWorkspace(request);
+    : runInFreshWorkspace(request);

@@ -172,7 +172,7 @@ const REPLY_READERS: {
   },
 };
 
-const nativeOutcome = <
+const mapSpawnedToExecution = <
   Stdout extends ExecutionStdout,
   ReplyPipe extends ExecutionReplyPipe,
 >(request: {
@@ -240,7 +240,7 @@ export const createExecutionSpawn =
   (request) => {
     try {
       const launched = createSpawnLaunch({ ...request, platform: options.platform });
-      return nativeOutcome({
+      return mapSpawnedToExecution({
         spawned: options.spawnProvider({
           command: launched.command,
           commandArguments: launched.commandArguments,

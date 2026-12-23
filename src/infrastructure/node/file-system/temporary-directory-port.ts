@@ -79,7 +79,7 @@ const useFolder = <Value, Failure>(request: {
   }
 };
 
-export const withFreshDirectory = <Value, Failure>(request: {
+export const runInFreshDirectory = <Value, Failure>(request: {
   readonly parent: AbsolutePath;
   readonly prefix: string;
   readonly use: (folder: AbsolutePath) => Result<Value, Failure>;
@@ -99,13 +99,13 @@ export const withFreshDirectory = <Value, Failure>(request: {
     : used;
 };
 
-export const withTemporaryDirectory = <Value, Failure>(request: {
+export const runInTemporaryDirectory = <Value, Failure>(request: {
   readonly outside: AbsolutePath;
   readonly use: (folder: AbsolutePath) => Result<Value, Failure>;
 }): Result<Value, Failure | TemporaryDirectoryRefused> => {
   const temporaryRoot = readTemporaryRoot(request);
   if (temporaryRoot.outcome === "failed") return temporaryRoot;
-  return withFreshDirectory({
+  return runInFreshDirectory({
     parent: temporaryRoot.value,
     prefix: TEMPORARY_PREFIX,
     use: request.use,
