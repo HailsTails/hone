@@ -5,7 +5,6 @@ import {
   anchorKindSchema,
   clauseSettingDeclarationsSchema,
   mapDocumentToLayersFaults,
-  mapEntriesToCount,
   mapSettingDeclarationsToRefusedFields,
   readClauseCases,
   readVersionOneJson,
@@ -121,17 +120,6 @@ describe("readVersionOneJson", () => {
       outcome: "failed",
       error: { kind: "unsupported-version", path: "/piece.json", found: 2 },
     });
-  });
-});
-
-describe("mapEntriesToCount", () => {
-  it.each([
-    { entries: [], count: "empty" },
-    { entries: ["one"], count: "some" },
-  ])("counts $entries as $count", ({ entries, count }) => {
-    const counted = mapEntriesToCount(entries);
-
-    expect(counted).toBe(count);
   });
 });
 

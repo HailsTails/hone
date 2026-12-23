@@ -4,7 +4,6 @@ import { ruleSetFaultSchema } from "./rule-set-fault-schema.ts";
 
 describe("ruleSetFaultSchema", () => {
   it.each([
-    { kind: "unconverted", text: "two clauses share an id" },
     {
       kind: "clause-cases-refused",
       faults: [

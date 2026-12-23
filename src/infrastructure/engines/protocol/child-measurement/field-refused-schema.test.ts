@@ -24,6 +24,10 @@ describe("fieldRefusedSchema", () => {
     { kind: "default-not-a-choice" },
     { kind: "setting-reserved-for-editions" },
     { kind: "setting-held-by-implementation" },
+    { kind: "value-repeated", first: 4 },
+    { kind: "differs-from-folder", folder: "naming" },
+    { kind: "clause-undeclared", discipline: "naming" },
+    { kind: "case-edition-undeclared", edition: "3", sourceCase: "flags-a-cast" },
   ])("reads a field refused as $kind back with its data", (refusal) => {
     const field: FieldRefused = { kind: "field-refused", path: ["clauses", 0], refusal };
 

@@ -66,6 +66,12 @@ const FIELD_REFUSAL_FIELDS: FailureFieldsTable<FieldRefusal, unknown> = {
     "is reserved for the clause's editions; declare them under editions",
   ],
   "setting-held-by-implementation": () => ["belongs to the referenced declaration"],
+  "value-repeated": ({ failure }) => [`repeats entry ${failure.first}`],
+  "differs-from-folder": ({ failure }) => ["differs from its folder name", failure.folder],
+  "clause-undeclared": ({ failure }) => ["is not declared by discipline", failure.discipline],
+  "case-edition-undeclared": ({ failure }) => [
+    `lacks edition ${failure.edition}, which case ${failure.sourceCase} runs under`,
+  ],
 };
 
 export const mapFieldRefusedToFields = (request: {

@@ -1057,7 +1057,16 @@ describe("selectionFrom refusing a selection the rule sets cannot meet", () => {
       error: {
         kind: "rule-set-invalid",
         path: "/install/rules/CD-14/discipline.json",
-        fault: { kind: "unconverted", text: "the file names discipline CD-15, not CD-14" },
+        fault: {
+          kind: "fields-refused",
+          fields: [
+            {
+              kind: "field-refused",
+              path: ["id"],
+              refusal: { kind: "differs-from-folder", folder: "CD-14" },
+            },
+          ],
+        },
       },
     });
     const file: ConsumerSelectionFile = {
@@ -1083,7 +1092,16 @@ describe("selectionFrom refusing a selection the rule sets cannot meet", () => {
       error: {
         kind: "rule-set-invalid",
         path: "/install/rules/CD-14/discipline.json",
-        fault: { kind: "unconverted", text: "the file names discipline CD-15, not CD-14" },
+        fault: {
+          kind: "fields-refused",
+          fields: [
+            {
+              kind: "field-refused",
+              path: ["id"],
+              refusal: { kind: "differs-from-folder", folder: "CD-14" },
+            },
+          ],
+        },
       },
     });
   });
