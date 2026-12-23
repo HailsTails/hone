@@ -56,6 +56,39 @@ describe("mapMalformedDetailToText", () => {
     );
   });
 
+  it("gives each fault of a catalogue a line of its own, in order", () => {
+    const text = mapMalformedDetailToText({
+      detail: {
+        kind: "catalogue",
+        faults: [
+          { kind: "name-unheld", listing: "rules", name: "one-place-decides" },
+          { kind: "record-kind-missing", recordKind: "debt" },
+        ],
+      },
+    });
+
+    expect(text).toMatch(/^✖ rules\b[^\n]*\bone-place-decides\b[^\n]*\n✖ [^\n]*\bdebt\b[^\n]*$/u);
+  });
+
+  it("gives each fault of the version 2 names a line of its own, in order, with the data it carries", () => {
+    const text = mapMalformedDetailToText({
+      detail: {
+        kind: "version-two-names",
+        faults: [
+          { kind: "field-refused", path: ["rules"], refusal: { kind: "missing" } },
+          { kind: "clause-key-malformed", clause: "console calls" },
+          { kind: "check-named-twice", check: "direct-console#console-calls" },
+          { kind: "case-misnamed", name: "two-ports", title: "Uses 2 ports", titled: "uses-2" },
+          { kind: "point-unowed", symptom: "late-guard", case: "checks-first", point: "fail-fast" },
+        ],
+      },
+    });
+
+    expect(text).toMatch(
+      /^✖ rules\b[^\n]*\n✖ "console calls"[^\n]*\n✖ direct-console#console-calls\b[^\n]*\n✖ [^\n]*\btwo-ports\b[^\n]*\n✖ [^\n]*\blate-guard\b[^\n]*$/u,
+    );
+  });
+
   it("says something for a refusal of the whole file, which has no field to name", () => {
     const text = mapMalformedDetailToText({
       detail: {

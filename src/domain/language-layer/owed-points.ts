@@ -27,18 +27,29 @@ export const mapPointsToUnowed = (request: {
       findOwedPoint({ owes: request.owes, point, mapOwedToPoint: (owed) => owed }) === undefined,
   );
 
+export type UnowedPointFault = {
+  readonly kind: "point-unowed";
+  readonly symptom: string;
+  readonly case: string;
+  readonly point: string;
+};
+
 export const createUnowedPointFault = (request: {
   readonly symptom: string;
   readonly owing: string;
   readonly point: OwedPoint;
-}): string =>
-  `${request.symptom} points ${request.owing} at ${request.point.name}, which ${request.owing} does not owe`;
+}): UnowedPointFault => ({
+  kind: "point-unowed",
+  symptom: request.symptom,
+  case: request.owing,
+  point: request.point.name,
+});
 
 export const findUnowedPointFaults = (request: {
   readonly symptom: string;
   readonly owing: { readonly name: string; readonly owes: readonly OwedPoint[] };
   readonly points: readonly OwedPoint[];
-}): readonly string[] =>
+}): readonly UnowedPointFault[] =>
   mapPointsToUnowed({ owes: request.owing.owes, points: request.points }).map((point) =>
     createUnowedPointFault({ symptom: request.symptom, owing: request.owing.name, point }),
   );

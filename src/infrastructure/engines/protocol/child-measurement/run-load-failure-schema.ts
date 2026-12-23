@@ -1,5 +1,9 @@
 import { z } from "zod";
 
+import { RECORD_KIND_NAMES } from "../../../../domain/language-layer/authored-item-types.ts";
+import { CATALOGUE_LISTINGS } from "../../../../domain/language-layer/catalogue-fault.ts";
+import { isCheckAddressText } from "../../../../domain/language-layer/check-address-text.ts";
+import { SPECIFICS } from "../../../../domain/language-layer/specifics.ts";
 import { FIELD_TYPES } from "../../../../domain/report/field-refused.ts";
 import {
   OUTDATED_FORMS,
@@ -154,6 +158,114 @@ const checkSettingDeclarationRefusalSchema = z.discriminatedUnion("kind", [
   z.strictObject({ kind: z.literal("default-refused"), refusal: checkSettingValueRefusalSchema }),
 ]);
 
+const checkAddressTextSchema = z.string().refine(isCheckAddressText);
+
+const caseMisnamedSchema = z.strictObject({
+  kind: z.literal("case-misnamed"),
+  name: z.string(),
+  title: z.string(),
+  titled: z.string(),
+});
+
+const pointUnowedSchema = z.strictObject({
+  kind: z.literal("point-unowed"),
+  symptom: z.string(),
+  case: z.string(),
+  point: z.string(),
+});
+
+const catalogueFaultSchema = z.discriminatedUnion("kind", [
+  caseMisnamedSchema,
+  pointUnowedSchema,
+  z.strictObject({
+    kind: z.literal("name-listed-twice"),
+    listing: z.enum(CATALOGUE_LISTINGS),
+    name: z.string(),
+  }),
+  z.strictObject({ kind: z.literal("clause-listed-twice"), clause: clauseAddressObjectSchema }),
+  z.strictObject({
+    kind: z.literal("clause-checked-twice"),
+    symptom: z.string(),
+    clause: clauseAddressObjectSchema,
+  }),
+  z.strictObject({
+    kind: z.literal("form-listed-twice"),
+    clause: clauseAddressObjectSchema,
+    form: z.string(),
+  }),
+  z.strictObject({
+    kind: z.literal("example-listed-twice"),
+    recipe: z.string(),
+    example: z.string(),
+  }),
+  z.strictObject({
+    kind: z.literal("case-indicated-twice"),
+    symptom: z.string(),
+    case: z.string(),
+  }),
+  z.strictObject({
+    kind: z.literal("situation-indicated-twice"),
+    symptom: z.string(),
+    case: z.string(),
+    situation: z.string(),
+  }),
+  z.strictObject({ kind: z.literal("divergent-bindings"), symptom: z.string() }),
+  z.strictObject({
+    kind: z.literal("binding-not-reported"),
+    symptom: z.string(),
+    specific: z.enum(SPECIFICS),
+  }),
+  z.strictObject({
+    kind: z.literal("check-unheld"),
+    recipe: z.string(),
+    example: z.string(),
+    check: checkAddressTextSchema,
+  }),
+  z.strictObject({
+    kind: z.literal("example-not-indicated"),
+    recipe: z.string(),
+    example: z.string(),
+    check: checkAddressTextSchema,
+    symptom: z.string(),
+    serves: z.array(z.string()).readonly(),
+  }),
+  z.strictObject({
+    kind: z.literal("recipe-not-indicated"),
+    symptom: z.string(),
+    recipe: z.string(),
+    serves: z.array(z.string()).readonly(),
+  }),
+  z.strictObject({
+    kind: z.literal("name-unheld"),
+    listing: z.enum(CATALOGUE_LISTINGS),
+    name: z.string(),
+  }),
+  z.strictObject({ kind: z.literal("clause-unheld"), clause: clauseAddressObjectSchema }),
+  z.strictObject({
+    kind: z.literal("record-kind-missing"),
+    recordKind: z.enum(RECORD_KIND_NAMES),
+  }),
+  z.strictObject({
+    kind: z.literal("check-out-of-sight"),
+    check: checkAddressTextSchema,
+    clause: clauseAddressObjectSchema,
+    symptom: z.string(),
+  }),
+  z.strictObject({
+    kind: z.literal("sighting-unchecked"),
+    clause: clauseAddressObjectSchema,
+    symptom: z.string(),
+  }),
+]);
+
+const versionTwoNamesFaultSchema = z.discriminatedUnion("kind", [
+  fieldRefusedSchema,
+  caseMisnamedSchema,
+  pointUnowedSchema,
+  z.strictObject({ kind: z.literal("clause-key-malformed"), clause: z.string() }),
+  z.strictObject({ kind: z.literal("check-named-twice"), check: checkAddressTextSchema }),
+]);
+
 const malformedDetailSchema = z.discriminatedUnion("kind", [
   parserTextSchema,
   unconvertedTextSchema,
@@ -168,6 +280,14 @@ const malformedDetailSchema = z.discriminatedUnion("kind", [
     refusal: checkSettingDeclarationRefusalSchema,
   }),
   z.strictObject({ kind: z.literal("item"), fault: itemFaultSchema }),
+  z.strictObject({
+    kind: z.literal("catalogue"),
+    faults: z.array(catalogueFaultSchema).readonly(),
+  }),
+  z.strictObject({
+    kind: z.literal("version-two-names"),
+    faults: z.array(versionTwoNamesFaultSchema).readonly(),
+  }),
   z.strictObject({
     kind: z.literal("version-one-names"),
     faults: z.array(versionOneNamesFaultSchema).readonly(),

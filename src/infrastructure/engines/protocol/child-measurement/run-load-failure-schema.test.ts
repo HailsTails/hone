@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 
+import { RECORD_KIND_NAMES } from "../../../../domain/language-layer/authored-item-types.ts";
+import { CATALOGUE_LISTINGS } from "../../../../domain/language-layer/catalogue-fault.ts";
 import { FIELD_TYPES } from "../../../../domain/report/field-refused.ts";
 import { OUTDATED_FORMS } from "../../../../domain/report/run-load-failure.ts";
 import { TOOL_RULE_SET } from "../../../../domain/rule-set/clause-address.ts";
@@ -196,6 +198,143 @@ describe("runLoadFailureSchema, a failure no context owns yet", () => {
     const parsed = runLoadFailureSchema.safeParse(failure);
 
     expect(parsed.success).toBe(false);
+  });
+
+  it.each([
+    {
+      kind: "clause-listed-twice",
+      clause: { ruleSet: TOOL_RULE_SET, discipline: "CD-1", clause: "first" },
+    },
+    {
+      kind: "clause-checked-twice",
+      symptom: "rebinding",
+      clause: { ruleSet: TOOL_RULE_SET, discipline: "CD-1", clause: "first" },
+    },
+    {
+      kind: "form-listed-twice",
+      clause: { ruleSet: TOOL_RULE_SET, discipline: "CD-1", clause: "first" },
+      form: "a-let",
+    },
+    { kind: "example-listed-twice", recipe: "guard-clauses", example: "an-else" },
+    { kind: "case-indicated-twice", symptom: "rebinding", case: "keeps-state" },
+    {
+      kind: "situation-indicated-twice",
+      symptom: "rebinding",
+      case: "keeps-state",
+      situation: "in a test",
+    },
+    { kind: "case-misnamed", name: "two-ports", title: "Uses 2 ports", titled: "uses-2-ports" },
+    { kind: "point-unowed", symptom: "late-guard", case: "checks-first", point: "fail-fast" },
+    { kind: "divergent-bindings", symptom: "rebinding" },
+    { kind: "binding-not-reported", symptom: "rebinding", specific: "outside-party" },
+    {
+      kind: "check-unheld",
+      recipe: "guard-clauses",
+      example: "an-else",
+      check: "loop-keyword#loops",
+    },
+    {
+      kind: "example-not-indicated",
+      recipe: "guard-clauses",
+      example: "an-else",
+      check: "loop-keyword#loops",
+      symptom: "rebinding",
+      serves: ["fail-fast"],
+    },
+    {
+      kind: "recipe-not-indicated",
+      symptom: "rebinding",
+      recipe: "guard-clauses",
+      serves: ["fail-fast"],
+    },
+    {
+      kind: "clause-unheld",
+      clause: { ruleSet: TOOL_RULE_SET, discipline: "CD-1", clause: "first" },
+    },
+    {
+      kind: "check-out-of-sight",
+      check: "loop-keyword#loops",
+      clause: { ruleSet: TOOL_RULE_SET, discipline: "CD-1", clause: "first" },
+      symptom: "rebinding",
+    },
+    {
+      kind: "sighting-unchecked",
+      clause: { ruleSet: TOOL_RULE_SET, discipline: "CD-1", clause: "first" },
+      symptom: "rebinding",
+    },
+  ])("reads the catalogue fault $kind back with its data", (fault) => {
+    const failure = {
+      context: "shared",
+      failure: {
+        kind: "file-malformed",
+        path: "/repo/rules",
+        detail: { kind: "catalogue", faults: [fault] },
+      },
+    };
+
+    const parsed = runLoadFailureSchema.safeParse(failure);
+
+    expect(parsed).toEqual({ success: true, data: failure });
+  });
+
+  it.each([
+    { kind: "field-refused", path: ["rules"], refusal: { kind: "missing" } },
+    { kind: "case-misnamed", name: "two-ports", title: "Uses 2 ports", titled: "uses-2-ports" },
+    { kind: "point-unowed", symptom: "late-guard", case: "checks-first", point: "fail-fast" },
+    { kind: "clause-key-malformed", clause: "console-calls" },
+    { kind: "check-named-twice", check: "loop-keyword#loops" },
+  ])("reads the version 2 names' fault $kind back with its data", (fault) => {
+    const failure = {
+      context: "shared",
+      failure: {
+        kind: "file-malformed",
+        path: "/repo/acme/version-two-names.json",
+        detail: { kind: "version-two-names", faults: [fault] },
+      },
+    };
+
+    const parsed = runLoadFailureSchema.safeParse(failure);
+
+    expect(parsed).toEqual({ success: true, data: failure });
+  });
+
+  it.each(CATALOGUE_LISTINGS)(
+    "reads back a name %s lists twice, and one it does not hold",
+    (listing) => {
+      const failure = {
+        context: "shared",
+        failure: {
+          kind: "file-malformed",
+          path: "/repo/rules",
+          detail: {
+            kind: "catalogue",
+            faults: [
+              { kind: "name-listed-twice", listing, name: "guard-first" },
+              { kind: "name-unheld", listing, name: "fail-fast" },
+            ],
+          },
+        },
+      };
+
+      const parsed = runLoadFailureSchema.safeParse(failure);
+
+      expect(parsed).toEqual({ success: true, data: failure });
+    },
+  );
+
+  it.each(RECORD_KIND_NAMES)("reads back a catalogue missing the record kind %s", (recordKind) => {
+    const failure = {
+      context: "shared",
+      failure: {
+        kind: "file-malformed",
+        path: "/repo/rules",
+        detail: { kind: "catalogue", faults: [{ kind: "record-kind-missing", recordKind }] },
+      },
+    };
+
+    const parsed = runLoadFailureSchema.safeParse(failure);
+
+    expect(parsed).toEqual({ success: true, data: failure });
   });
 
   it.each([

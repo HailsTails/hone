@@ -798,8 +798,8 @@ describe("createItemFolderCatalogueRepository", () => {
         kind: "file-malformed",
         path: "/content",
         detail: {
-          kind: "unconverted",
-          text: expect.stringContaining("names tests-are-ours, which the catalogue does not hold"),
+          kind: "catalogue",
+          faults: [{ kind: "name-unheld", listing: "rules", name: "tests-are-ours" }],
         },
       },
     });

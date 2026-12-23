@@ -6,19 +6,22 @@ import type {
   TeamDefinitionAddress,
 } from "../../../application/ports/upgrade/version-one-team-layout.ts";
 import { findCaseNameFaults } from "../../../domain/language-layer/case-name.ts";
+import { listRepeats } from "../../../domain/language-layer/catalogue-fault.ts";
 import {
   mapCheckNamesToAddressText,
-  mapTextToCheckNames,
   type CheckNames,
 } from "../../../domain/language-layer/check-address-text.ts";
 import { findUnowedPointFaults } from "../../../domain/language-layer/owed-points.ts";
+import type { VersionTwoNamesFault } from "../../../domain/language-layer/version-two-names-fault.ts";
 import type { VersionTwoLoadFailure } from "../../../domain/report/load-failure.ts";
 import type { Result } from "../../../domain/result.ts";
+import { readDocumentFields } from "../../content-files/document-fields.ts";
 import { mapTextToJson } from "../../content-files/parsed-json.ts";
 import {
   caseWireSchema,
   catalogueFileSchema,
   catalogueNameSchema,
+  checkNamesSchema,
   mapWireToOwedPoint,
   symptomWireSchema,
 } from "../../content-files/symptom-catalogues/symptom-catalogue-wire.ts";
@@ -45,84 +48,97 @@ const mapTextToClauseKind = (text: string): "a-clause" | "not-a-clause" => {
     : "not-a-clause";
 };
 
-const checkNamesSchema = z.string().transform((text, context): CheckNames => {
-  const names = mapTextToCheckNames({ text });
-  if (names !== undefined) {
-    return names;
-  }
-  context.addIssue({ code: "custom", message: `${text} is not a check address <symptom>#<check>` });
-  return z.NEVER;
-});
-
-const clausesSchema = z
-  .record(z.string(), z.strictObject({ check: checkNamesSchema, title: z.string().min(1) }))
-  .superRefine((clauses, context) => {
-    Object.keys(clauses)
-      .filter((clause) => mapTextToClauseKind(clause) === "not-a-clause")
-      .forEach((clause) => {
-        context.addIssue({
-          code: "custom",
-          message: `${clause} is not a clause of the form <ID>#<clause>`,
-        });
-      });
-    const checks = Object.values(clauses).map(({ check }) => mapCheckNamesToAddressText(check));
-    [...new Set(checks.filter((check, index) => checks.indexOf(check) !== index))].forEach(
-      (check) => {
-        context.addIssue({ code: "custom", message: `${check} names more than one clause` });
-      },
-    );
-  });
-
 const NAME_OMITTED = { name: true } as const;
 
-const versionTwoNamesSchema = z
-  .strictObject({
-    clauses: clausesSchema,
-    symptoms: z.record(
-      catalogueNameSchema,
-      symptomWireSchema.omit({ ...NAME_OMITTED, seen: true }),
-    ),
-    cases: z
-      .record(catalogueNameSchema, caseWireSchema.omit(NAME_OMITTED))
-      .superRefine((cases, context) => {
-        Object.entries(cases)
-          .flatMap(([name, { title }]) => findCaseNameFaults({ name, title }))
-          .forEach((message) => {
-            context.addIssue({ code: "custom", message });
-          });
-      }),
-    principles: z.record(
-      catalogueNameSchema,
-      catalogueFileSchema.shape.principles.element.omit(NAME_OMITTED),
-    ),
-    rules: z.record(
-      catalogueNameSchema,
-      catalogueFileSchema.shape.rules.element.omit(NAME_OMITTED),
-    ),
-  })
-  .superRefine((file, context) => {
-    Object.entries(file.symptoms)
-      .flatMap(([symptom, { mayIndicate }]) =>
-        mayIndicate.flatMap((indication) => {
-          const owing = file.cases[indication.case];
-          return owing === undefined
-            ? []
-            : findUnowedPointFaults({
-                symptom,
-                owing: {
-                  name: indication.case,
-                  owes: owing.owes.map((point) => mapWireToOwedPoint({ point })),
-                },
-                points: indication.points.map((point) => mapWireToOwedPoint({ point })),
-              });
-        }),
-      )
-      .forEach((message) => {
-        context.addIssue({ code: "custom", message });
-      });
-  });
+const NAME_LISTINGS = {
+  clauses: z.record(
+    z.string(),
+    z.strictObject({ check: checkNamesSchema, title: z.string().min(1) }),
+  ),
+  symptoms: z.record(catalogueNameSchema, symptomWireSchema.omit({ ...NAME_OMITTED, seen: true })),
+  cases: z.record(catalogueNameSchema, caseWireSchema.omit(NAME_OMITTED)),
+  principles: z.record(
+    catalogueNameSchema,
+    catalogueFileSchema.shape.principles.element.omit(NAME_OMITTED),
+  ),
+  rules: z.record(catalogueNameSchema, catalogueFileSchema.shape.rules.element.omit(NAME_OMITTED)),
+};
+
+const versionTwoNamesSchema = z.strictObject(NAME_LISTINGS);
 
 type VersionTwoNamesFile = z.output<typeof versionTwoNamesSchema>;
+
+const wellFormedListingsSchema = z.object({
+  clauses: NAME_LISTINGS.clauses.catch({}),
+  symptoms: NAME_LISTINGS.symptoms.catch({}),
+  cases: NAME_LISTINGS.cases.catch({}),
+});
+
+type WellFormedListings = z.output<typeof wellFormedListingsSchema>;
+
+const findClauseFaults = (request: {
+  readonly listings: WellFormedListings;
+}): readonly VersionTwoNamesFault[] => {
+  const clauses = Object.entries(request.listings.clauses);
+  const checks = clauses.map(([, { check }]) => mapCheckNamesToAddressText(check));
+  const repeated = new Set(listRepeats({ entries: checks, mapEntryToKey: (check) => check }));
+  return [
+    ...clauses
+      .filter(([clause]) => mapTextToClauseKind(clause) === "not-a-clause")
+      .map(([clause]): VersionTwoNamesFault => ({ kind: "clause-key-malformed", clause })),
+    ...[...repeated].map((check): VersionTwoNamesFault => ({ kind: "check-named-twice", check })),
+  ];
+};
+
+const findIndicationFaults = (request: {
+  readonly listings: WellFormedListings;
+}): readonly VersionTwoNamesFault[] =>
+  Object.entries(request.listings.symptoms).flatMap(([symptom, { mayIndicate }]) =>
+    mayIndicate.flatMap((indication) => {
+      const owing = request.listings.cases[indication.case];
+      return owing === undefined
+        ? []
+        : findUnowedPointFaults({
+            symptom,
+            owing: {
+              name: indication.case,
+              owes: owing.owes.map((point) => mapWireToOwedPoint({ point })),
+            },
+            points: indication.points.map((point) => mapWireToOwedPoint({ point })),
+          });
+    }),
+  );
+
+const findNamesFaults = (request: {
+  readonly listings: WellFormedListings;
+}): readonly VersionTwoNamesFault[] => [
+  ...findClauseFaults(request),
+  ...Object.entries(request.listings.cases).flatMap(([name, { title }]) =>
+    findCaseNameFaults({ name, title }),
+  ),
+  ...findIndicationFaults(request),
+];
+
+const readNamesFaults = (request: {
+  readonly document: unknown;
+}): readonly VersionTwoNamesFault[] => {
+  const listings = readDocumentFields({
+    schema: wellFormedListingsSchema,
+    document: request.document,
+  });
+  return listings.outcome === "failed" ? [] : findNamesFaults({ listings: listings.value });
+};
+
+const readNamesFile = (request: {
+  readonly document: unknown;
+}): Result<VersionTwoNamesFile, readonly VersionTwoNamesFault[]> => {
+  const file = readDocumentFields({ schema: versionTwoNamesSchema, document: request.document });
+  const faults = readNamesFaults(request);
+  if (file.outcome === "failed") {
+    return { outcome: "failed", error: [...file.error, ...faults] };
+  }
+  return faults.length > 0 ? { outcome: "failed", error: faults } : file;
+};
 
 type Pointed = VersionTwoNamesFile["cases"][string]["owes"][number];
 
@@ -184,21 +200,21 @@ export const readVersionTwoNames = (request: {
   if (document.outcome === "failed") {
     return { outcome: "failed", error: { kind: "file-malformed", path, detail: document.error } };
   }
-  const names = versionTwoNamesSchema.safeParse(document.value);
-  return names.success
+  const names = readNamesFile({ document: document.value });
+  return names.outcome === "failed"
     ? {
-        outcome: "ok",
-        value: {
-          clauses: new Map(Object.entries(names.data.clauses)),
-          definitions: definitionsOf(names.data),
-        },
-      }
-    : {
         outcome: "failed",
         error: {
           kind: "file-malformed",
           path,
-          detail: { kind: "unconverted", text: z.prettifyError(names.error) },
+          detail: { kind: "version-two-names", faults: names.error },
+        },
+      }
+    : {
+        outcome: "ok",
+        value: {
+          clauses: new Map(Object.entries(names.value.clauses)),
+          definitions: definitionsOf(names.value),
         },
       };
 };
