@@ -153,7 +153,11 @@ describe("runOxlint", () => {
       outcome: "failed",
       error: {
         kind: "tool-failed",
-        detail: { kind: "unconverted", text: "src/value.ts: Unexpected token" },
+        detail: {
+          kind: "oxlint-message-unplaced",
+          file: "src/value.ts",
+          message: { kind: "parser-text", parser: "oxlint", text: expect.stringMatching(/\S/u) },
+        },
       },
     });
   });
@@ -172,7 +176,14 @@ describe("runOxlint", () => {
       outcome: "failed",
       error: {
         kind: "tool-failed",
-        detail: { kind: "unconverted", text: expect.stringContaining("absent-folder") },
+        detail: {
+          kind: "temporary-directory-failed",
+          failure: {
+            kind: "parser-text",
+            parser: "node",
+            text: expect.stringContaining("absent-folder"),
+          },
+        },
       },
     });
   });

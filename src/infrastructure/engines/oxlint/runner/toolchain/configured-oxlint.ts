@@ -1,6 +1,5 @@
 import { z } from "zod";
 
-import { failureDetailOf } from "../../../../../domain/failure-detail.ts";
 import type { AbsolutePath } from "../../../../../domain/repository/absolute-path-types.ts";
 import type { Result } from "../../../../../domain/result.ts";
 import {
@@ -8,10 +7,8 @@ import {
   type RunnerFailure,
 } from "../../../../../domain/runner/runner-failure.ts";
 import type { ReadonlyJsonValue } from "../../../../../domain/settings/json-values/json-value.ts";
-import { createDefaultFileTextPort } from "../../../../node/file-system/file-system-port.ts";
+import { readDocumentFields } from "../../../../content-files/document-fields.ts";
 import { runInTemporaryDirectory } from "../../../../node/file-system/temporary-directory-port.ts";
-import { createDefaultPathPort } from "../../../../node/path-port.ts";
-import { mapTemporaryDirectoryFailureToText } from "../../../../printed-report/temporary-directory-failure-text.ts";
 import { mapToShortRuleId, type SelectedOxlintRule } from "../selected-rule.ts";
 import { createMeasurementConfiguration } from "./measurement-configuration.ts";
 import {
@@ -34,6 +31,12 @@ import {
   OXLINT_DIRECTIVE_OPTIONS,
   type DisableDirective,
 } from "./oxlint-directives.ts";
+import { createOxlintText } from "./oxlint-text.ts";
+import {
+  mapWorkspaceFailureToRunnerFailure,
+  OXLINT_CONFIGURATION,
+  writeWorkspaceFile,
+} from "./oxlint-workspace.ts";
 
 const configSchema = z.object({
   jsPlugins: z
@@ -60,21 +63,20 @@ const configSchema = z.object({
 
 type EffectiveConfig = z.output<typeof configSchema>;
 
-const path = createDefaultPathPort({});
-const text = createDefaultFileTextPort({});
-
 export const mapPrintedTextToConfig = (request: {
   readonly printed: string;
 }): Result<EffectiveConfig, RunnerFailure> => {
   const document = readOxlintJson({
     text: request.printed,
-    absent: "Oxlint printed no configuration",
+    output: "configuration",
   });
   if (document.outcome === "failed") return document;
-  const parsed = configSchema.safeParse(document.value);
-  return parsed.success
-    ? { outcome: "ok", value: parsed.data }
-    : createToolFailure({ detail: parsed.error.message });
+  const read = readDocumentFields({ schema: configSchema, document: document.value });
+  return read.outcome === "failed"
+    ? createToolFailure({
+        fault: { kind: "oxlint-output-refused", output: "configuration", fields: read.error },
+      })
+    : read;
 };
 
 const printConfiguration = (request: {
@@ -268,7 +270,7 @@ const listFiles = (request: {
     .map((file) => file.replaceAll("\\", "/"));
   const requested = new Set(files);
   return listed.some((file) => !requested.has(file))
-    ? createToolFailure({ detail: listing.value.trim() })
+    ? createToolFailure({ fault: createOxlintText({ text: listing.value.trim() }) })
     : { outcome: "ok", value: listed };
 };
 
@@ -312,11 +314,9 @@ const runBatch = (
   if (read.outcome === "failed") return read;
   const output = read.value;
   if (output.number_of_files !== linted.length)
-    return createToolFailure({
-      detail: "Oxlint did not lint the files listed by its configuration",
-    });
+    return createToolFailure({ fault: { kind: "oxlint-listed-files-unlinted" } });
   if (measurement.kind === "raw" && output.number_of_rules !== request.rules.length)
-    return createToolFailure({ detail: "Oxlint did not measure the selected Hone rules" });
+    return createToolFailure({ fault: { kind: "oxlint-selected-rules-unmeasured" } });
   const codes = new Set(request.rules.map((rule) => rule.replace("/", "(") + ")"));
   const diagnostics = output.diagnostics.filter(
     ({ code }) => code === undefined || codes.has(code),
@@ -437,25 +437,21 @@ export const readOxlintIgnorePattern = (request: {
     outcome: "ok",
     value: "keeps-files",
   };
-  try {
-    return batches.reduce<Result<"omits-files" | "keeps-files", RunnerFailure>>(
-      (previous, { sources }) => {
-        if (previous.outcome === "failed" || previous.value === "omits-files") return previous;
-        const files = sources.map(({ fileName }) => fileName);
-        const normal = listFiles({ ...request, prefix: ordinary, files });
-        if (normal.outcome === "failed") return normal;
-        const retained = listFiles({ ...request, prefix: withPattern, files });
-        if (retained.outcome === "failed") return retained;
-        const kept = new Set(retained.value);
-        return normal.value.some((file) => !kept.has(file))
-          ? { outcome: "ok", value: "omits-files" }
-          : previous;
-      },
-      keeps,
-    );
-  } catch (thrown) {
-    return createToolFailure({ detail: failureDetailOf({ thrown }) });
-  }
+  return batches.reduce<Result<"omits-files" | "keeps-files", RunnerFailure>>(
+    (previous, { sources }) => {
+      if (previous.outcome === "failed" || previous.value === "omits-files") return previous;
+      const files = sources.map(({ fileName }) => fileName);
+      const normal = listFiles({ ...request, prefix: ordinary, files });
+      if (normal.outcome === "failed") return normal;
+      const retained = listFiles({ ...request, prefix: withPattern, files });
+      if (retained.outcome === "failed") return retained;
+      const kept = new Set(retained.value);
+      return normal.value.some((file) => !kept.has(file))
+        ? { outcome: "ok", value: "omits-files" }
+        : previous;
+    },
+    keeps,
+  );
 };
 
 export type ConfiguredOxlintResult =
@@ -469,43 +465,31 @@ export const runConfiguredOxlint = (
     readonly rules: readonly SelectedOxlintRule[];
   },
 ): Result<ConfiguredOxlintResult, RunnerFailure> => {
-  try {
-    const rules = [...new Set(request.rules.map(({ id }) => id))];
-    const namespaces = new Set(
-      request.rules.flatMap((rule) => (rule.kind === "plugin" ? [rule.namespace] : [])),
-    );
-    const batch = { ...request, rules };
-    const projection = readProjectionState({ ...batch, namespaces });
-    if (projection.outcome === "failed") return projection;
-    if (projection.value.state === "not-included")
-      return { outcome: "ok", value: projection.value };
-    const observed =
-      projection.value.state === "included"
-        ? runBatches({ ...batch, measurement: { kind: "adopted" } })
-        : runInTemporaryDirectory({
-            outside: request.repoRoot,
-            use: (folder): Result<BatchObservation, RunnerFailure> => {
-              const measurementConfig = path.join({ segments: [folder, ".oxlintrc.json"] });
-              const written = text.write({
-                path: measurementConfig,
-                text: JSON.stringify(createMeasurementConfiguration(request.rules)),
-              });
-              if (written.outcome === "failed")
-                return createToolFailure({ detail: written.error.detail });
-              return runBatches({
-                ...batch,
-                measurement: { kind: "raw", config: measurementConfig },
-              });
-            },
-          });
-    if (observed.outcome === "failed")
-      return observed.error.kind === "temporary-directory-failed"
-        ? createToolFailure({
-            detail: mapTemporaryDirectoryFailureToText({ failure: observed.error.failure }),
-          })
-        : { outcome: "failed", error: observed.error };
-    return { outcome: "ok", value: { state: "included", ...observed.value } };
-  } catch (thrown) {
-    return createToolFailure({ detail: failureDetailOf({ thrown }) });
-  }
+  const rules = [...new Set(request.rules.map(({ id }) => id))];
+  const namespaces = new Set(
+    request.rules.flatMap((rule) => (rule.kind === "plugin" ? [rule.namespace] : [])),
+  );
+  const batch = { ...request, rules };
+  const projection = readProjectionState({ ...batch, namespaces });
+  if (projection.outcome === "failed") return projection;
+  if (projection.value.state === "not-included") return { outcome: "ok", value: projection.value };
+  const observed =
+    projection.value.state === "included"
+      ? runBatches({ ...batch, measurement: { kind: "adopted" } })
+      : runInTemporaryDirectory({
+          outside: request.repoRoot,
+          use: (folder): Result<BatchObservation, RunnerFailure> => {
+            const written = writeWorkspaceFile({
+              folder,
+              file: OXLINT_CONFIGURATION,
+              contents: JSON.stringify(createMeasurementConfiguration(request.rules)),
+            });
+            return written.outcome === "failed"
+              ? written
+              : runBatches({ ...batch, measurement: { kind: "raw", config: written.value } });
+          },
+        });
+  if (observed.outcome === "failed")
+    return mapWorkspaceFailureToRunnerFailure({ failure: observed.error });
+  return { outcome: "ok", value: { state: "included", ...observed.value } };
 };

@@ -1,4 +1,4 @@
-import type { TemporaryDirectoryFailure } from "../../application/ports/file-system/temporary-directory-failure.ts";
+import type { TemporaryDirectoryFailure } from "../../domain/process/temporary-directory-failure.ts";
 import {
   type FailureFieldsTable,
   mapFailureToFields,

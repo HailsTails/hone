@@ -966,4 +966,46 @@ describe("createOxlintRunner", () => {
       expect(report).toEqual({ outcome: "ok", value: expected });
     },
   );
+
+  it("fails as the tool, naming the config, when an Oxlint config that governs a file is not tracked", async () => {
+    const repoRoot = createAbsoluteRoot(REPO_ROOT);
+    assert(repoRoot.outcome === "ok");
+    const file = createRepoPath("src/value.ts");
+    assert(file.outcome === "ok");
+    const configured = vi.fn<typeof runConfiguredOxlint>();
+    const runner = createOxlintRunner({
+      lint: vi.fn<RunOxlint>(),
+      configured,
+      readToolchain: vi.fn<typeof readOxlintToolchain>(),
+      fileText: {
+        exists: vi
+          .fn<FileTextPort["exists"]>()
+          .mockReturnValueOnce("absent")
+          .mockReturnValue("present"),
+        read: vi.fn<FileTextPort["read"]>(),
+      },
+    });
+
+    const report = await runner.run({
+      ...PLAIN_RUN_REQUEST,
+      repoRoot: repoRoot.value,
+      files: [file.value],
+      trackedPaths: [file.value],
+      bindings: [],
+    });
+
+    expect(report).toEqual({
+      outcome: "failed",
+      error: [
+        {
+          kind: "tool-failed",
+          detail: {
+            kind: "oxlint-config-not-tracked",
+            file: expect.stringMatching(/\.oxlintrc\.jsonc$/u),
+          },
+        },
+      ],
+    });
+    expect(configured).not.toHaveBeenCalled();
+  });
 });

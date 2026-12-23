@@ -9,6 +9,7 @@ import { createDefaultFileTextPort } from "./file-system-port.ts";
 import {
   createFreshDirectory,
   createTemporaryDirectoryOutside,
+  runInFreshDirectory,
   runInTemporaryDirectory,
 } from "./temporary-directory-port.ts";
 
@@ -156,4 +157,49 @@ it("still removes the temporary directory when its use throws, and lets the thro
 
   expect(thrown).toBeInstanceOf(SyntaxError);
   expect(existence).toBe("absent");
+});
+
+it("runs its use in a fresh directory under the parent it is given, then removes it", () => {
+  const path = createDefaultPathPort({});
+  const root = path.resolve({ path: import.meta.dirname });
+  assert(root.outcome === "ok");
+  const parent = createTemporaryDirectoryOutside({ outside: root.value });
+  assert(parent.outcome === "ok");
+  const directories = createDefaultDirectoryTreePort();
+  onTestFinished(() => {
+    directories.remove({ path: parent.value });
+  });
+  const use = vi
+    .fn<(folder: AbsolutePath) => Result<"used", { readonly kind: "tool-failed" }>>()
+    .mockReturnValueOnce({ outcome: "ok", value: "used" });
+
+  const fresh = runInFreshDirectory({ parent: parent.value, prefix: ".scratch-", use });
+  const [[folder]] = use.mock.calls;
+  const place = path.relative({ from: parent.value, to: folder });
+  const listed = directories.list({ path: parent.value });
+
+  expect(fresh).toEqual({ outcome: "ok", value: "used" });
+  expect(place).toEqual({
+    relation: "within-root",
+    path: expect.stringMatching(/^\.scratch-[^/\\]+$/),
+  });
+  expect(listed).toEqual({ outcome: "ok", value: [] });
+});
+
+it("says why no fresh directory could be created, and runs nothing", () => {
+  const root = createDefaultPathPort({}).resolve({ path: import.meta.dirname });
+  assert(root.outcome === "ok");
+  const parent = absolutePathSchema.parse(`${root.value}/absent-parent`);
+  const use = vi.fn<(folder: AbsolutePath) => Result<"used", { readonly kind: "tool-failed" }>>();
+
+  const fresh = runInFreshDirectory({ parent, prefix: "x-", use });
+
+  expect(fresh).toEqual({
+    outcome: "failed",
+    error: {
+      kind: "temporary-directory-failed",
+      failure: { kind: "parser-text", parser: "node", text: expect.stringMatching(/\bENOENT\b/u) },
+    },
+  });
+  expect(use).not.toHaveBeenCalled();
 });

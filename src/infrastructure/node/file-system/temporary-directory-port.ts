@@ -1,7 +1,7 @@
 import { mkdtempSync, realpathSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 
-import type { TemporaryDirectoryFailure } from "../../../application/ports/file-system/temporary-directory-failure.ts";
+import type { TemporaryDirectoryFailure } from "../../../domain/process/temporary-directory-failure.ts";
 import type { AbsolutePath } from "../../../domain/repository/absolute-path-types.ts";
 import { isAbsolutePath } from "../../../domain/repository/absolute-path.ts";
 import type { Result } from "../../../domain/result.ts";
@@ -66,7 +66,7 @@ export const createTemporaryDirectoryOutside = (request: {
   return createFreshDirectory({ parent: temporaryRoot.value, prefix: "hone-" });
 };
 
-type TemporaryFolderFailure = {
+export type TemporaryFolderFailure = {
   readonly kind: "temporary-directory-failed";
   readonly failure: TemporaryDirectoryFailure;
 };
@@ -78,11 +78,13 @@ const createFolderFailure = (
   error: { kind: "temporary-directory-failed", failure },
 });
 
-export const runInTemporaryDirectory = <Value, Failure>(request: {
-  readonly outside: AbsolutePath;
-  readonly use: (folder: AbsolutePath) => Result<Value, Failure>;
+type FolderUse<Value, Failure> = (folder: AbsolutePath) => Result<Value, Failure>;
+
+const runInCreatedDirectory = <Value, Failure>(request: {
+  readonly created: Result<AbsolutePath, TemporaryDirectoryFailure>;
+  readonly use: FolderUse<Value, Failure>;
 }): Result<Value, Failure | TemporaryFolderFailure> => {
-  const created = createTemporaryDirectoryOutside(request);
+  const { created } = request;
   if (created.outcome === "failed") return createFolderFailure(created.error);
   const folder = created.value;
   try {
@@ -100,3 +102,16 @@ export const runInTemporaryDirectory = <Value, Failure>(request: {
     tree.remove({ path: folder });
   }
 };
+
+export const runInFreshDirectory = <Value, Failure>(
+  request: Parameters<typeof createFreshDirectory>[0] & {
+    readonly use: FolderUse<Value, Failure>;
+  },
+): Result<Value, Failure | TemporaryFolderFailure> =>
+  runInCreatedDirectory({ created: createFreshDirectory(request), use: request.use });
+
+export const runInTemporaryDirectory = <Value, Failure>(request: {
+  readonly outside: AbsolutePath;
+  readonly use: FolderUse<Value, Failure>;
+}): Result<Value, Failure | TemporaryFolderFailure> =>
+  runInCreatedDirectory({ created: createTemporaryDirectoryOutside(request), use: request.use });

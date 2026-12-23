@@ -9,6 +9,7 @@ import type { CheckNativeException } from "../../../../domain/runner/check-obser
 import type { ProjectionEntry } from "../../../../domain/runner/checks-run-report.ts";
 import { createConformBatches } from "../../../../domain/runner/conform-batches.ts";
 import {
+  createToolFailure,
   mapFailureToFailures,
   type RunnerFailure,
 } from "../../../../domain/runner/runner-failure.ts";
@@ -95,16 +96,7 @@ const createRun =
         ports.fileText.exists({ path: path.join({ segments: [request.repoRoot, file] }) }),
     });
     if (untracked !== undefined)
-      return {
-        outcome: "failed",
-        error: {
-          kind: "tool-failed",
-          detail: {
-            kind: "unconverted",
-            text: `Track the Oxlint configuration at ${untracked} before running Hone`,
-          },
-        },
-      };
+      return createToolFailure({ fault: { kind: "oxlint-config-not-tracked", file: untracked } });
     const planned = createProjectionPlan(request);
     if (planned.outcome === "failed") return planned;
     const { scopes, rules } = planned.value;
@@ -215,13 +207,7 @@ const createConform =
     if (bound.outcome === "failed") return bound;
     const workingDirectory = path.resolve({ path: "." });
     if (workingDirectory.outcome === "failed") {
-      return {
-        outcome: "failed",
-        error: {
-          kind: "tool-failed",
-          detail: { kind: "unconverted", text: "Hone cannot resolve the working directory" },
-        },
-      };
+      return createToolFailure({ fault: workingDirectory.error });
     }
     const linted = await Promise.all(
       createConformBatches({ checks: bound.value, key: ({ rule }) => rule.id }).map((group) =>

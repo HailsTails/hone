@@ -5,7 +5,7 @@ import {
   type RunnerFailure,
 } from "../../../../../domain/runner/runner-failure.ts";
 import { createDefaultExecutionPort } from "../../../../node/process/execution-port.ts";
-import { mapExecutionFailureToText } from "../../../../printed-report/execution-failure-text.ts";
+import { createOxlintText } from "./oxlint-text.ts";
 
 const executable = process.execPath;
 const execution = createDefaultExecutionPort({
@@ -66,11 +66,12 @@ export const runOxlintCommand = (request: {
     cwd: request.folder,
   });
   if (executed.outcome === "failed")
-    return createToolFailure({ detail: mapExecutionFailureToText({ failure: executed.error }) });
+    return createToolFailure({ fault: { kind: "oxlint-run-failed", failure: executed.error } });
   const { status, stdout, stderr } = executed.value;
-  return status !== 0 && (status !== 1 || stdout.trim() === "")
-    ? createToolFailure({
-        detail: stderr.trim() || stdout.trim() || `Oxlint exited with status ${status}`,
-      })
-    : { outcome: "ok", value: stdout };
+  if (status === 0 || (status === 1 && stdout.trim() !== ""))
+    return { outcome: "ok", value: stdout };
+  const text = stderr.trim() || stdout.trim();
+  return createToolFailure({
+    fault: text === "" ? { kind: "oxlint-silent-exit", status } : createOxlintText({ text }),
+  });
 };

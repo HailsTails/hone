@@ -1,5 +1,5 @@
 export type ParserText<
-  Parser extends "eslint" | "git" | "json" | "node" | "regular-expression" | "zod",
+  Parser extends "eslint" | "git" | "json" | "node" | "oxlint" | "regular-expression" | "zod",
 > = {
   readonly kind: "parser-text";
   readonly parser: Parser;

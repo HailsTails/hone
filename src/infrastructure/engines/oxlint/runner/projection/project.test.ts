@@ -89,7 +89,7 @@ describe("createProjectionPlan", () => {
       outcome: "failed",
       error: {
         kind: "tool-failed",
-        detail: { kind: "unconverted", text: "More than one Oxlint config governs packages/app" },
+        detail: { kind: "oxlint-configs-share-folder", folder: "packages/app" },
       },
     });
   });

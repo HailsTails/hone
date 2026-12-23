@@ -97,7 +97,115 @@ describe("readRule", () => {
       error: {
         kind: "piece-invalid",
         pieceRoot: "/repo/acme/skipped-tests",
-        detail: { kind: "unconverted", text: expect.any(String) },
+        detail: { kind: "oxlint-plugin-on-team-check", address: "test-switched-off#skipped-tests" },
+      },
+    });
+  });
+
+  it("refuses a check another engine holds, naming both engines", () => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+
+    const selected = readRule({
+      binding: {
+        address: "positional-parameters#parameter-count",
+        checkOptions: { kind: "piece" },
+        engine: "eslint",
+        ruleSet: TOOL_RULE_SET,
+        anchor: { kind: "keyword", keyword: "function" },
+        pieceRoot: "/hone/parameter-count",
+        settings: { rule: "eslint/max-params" },
+        settingValues: {},
+        edition: firstEdition.value,
+      },
+    });
+
+    expect(selected).toEqual({
+      outcome: "failed",
+      error: {
+        kind: "piece-invalid",
+        pieceRoot: "/hone/parameter-count",
+        detail: {
+          kind: "check-on-another-engine",
+          address: "positional-parameters#parameter-count",
+          engine: "eslint",
+          runner: "oxlint",
+        },
+      },
+    });
+  });
+
+  it.each([
+    {
+      name: "a native rule",
+      settings: { rule: "eslint/max-params", severity: "error" },
+      refused: { path: ["severity"], refusal: { kind: "key-not-allowed" } },
+    },
+    {
+      name: "a plugin's rule",
+      settings: { pluginNamespace: "hone-loops", rule: "loops", module: "../loops.ts" },
+      refused: { path: ["module"], refusal: { kind: "text-misformed", form: "piece-module" } },
+    },
+  ])("names the refused setting of $name and its piece", ({ settings, refused }) => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+
+    const selected = readRule({
+      binding: {
+        address: "counted-loop#loops",
+        checkOptions: { kind: "piece" },
+        engine: "oxlint",
+        ruleSet: TOOL_RULE_SET,
+        anchor: { kind: "keyword", keyword: "for" },
+        pieceRoot: "/hone/loops",
+        settings,
+        settingValues: {},
+        edition: firstEdition.value,
+      },
+    });
+
+    expect(selected).toEqual({
+      outcome: "failed",
+      error: {
+        kind: "piece-invalid",
+        pieceRoot: "/hone/loops",
+        detail: { kind: "settings-refused", fields: [{ kind: "field-refused", ...refused }] },
+      },
+    });
+  });
+
+  it("refuses naming options that need type information, which Oxlint does not give a plugin", () => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+
+    const selected = readRule({
+      binding: {
+        address: "name-off-its-casing#naming-convention",
+        checkOptions: { kind: "piece" },
+        engine: "oxlint",
+        ruleSet: TOOL_RULE_SET,
+        anchor: { kind: "keyword", keyword: "identifier" },
+        pieceRoot: "/hone/naming-convention",
+        settings: {
+          rule: "naming-convention",
+          pluginNamespace: "hone-name-off-its-casing-naming-convention",
+          module: "naming-plugin.ts",
+          options: [{ selector: "variable", types: ["boolean"], format: ["camelCase"] }],
+        },
+        settingValues: {},
+        edition: firstEdition.value,
+      },
+    });
+
+    expect(selected).toEqual({
+      outcome: "failed",
+      error: {
+        kind: "piece-invalid",
+        pieceRoot: "/hone/naming-convention",
+        detail: {
+          kind: "oxlint-naming-options-typed",
+          address: "name-off-its-casing#naming-convention",
+        },
       },
     });
   });

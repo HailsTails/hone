@@ -1,24 +1,15 @@
 import { z } from "zod";
 
-import { moduleFileForm } from "../../../../application/ports/host/module-extension.ts";
-import { isCatalogueName } from "../../../../domain/language-layer/catalogue-name.ts";
-import type { TextForm } from "../../../../domain/report/field-refused.ts";
-import { isRepoPathText } from "../../../../domain/repository/repo-path.ts";
 import type { Equal } from "../runner-module/type-equality.ts";
 import { type EslintPieceSettings, REUSED_RULE_SOURCES } from "./eslint-piece-settings-types.ts";
+import { pluginModulePathSchema, pluginNamespaceSchema } from "./plugin-source-schema.ts";
 import { optionsByEditionSchema, ruleOptionsSchema } from "./rule-options.ts";
 
 export type { EslintPieceSettings } from "./eslint-piece-settings-types.ts";
 import { checkAddressSchema } from "../runner-module/check-address-schema.ts";
 
-const pieceModulePathSchema = z.stringFormat<TextForm>(
-  "piece-module",
-  (text) =>
-    isRepoPathText({ text }) === "repo-path" && moduleFileForm({ text }) !== "not-module-file",
-);
-
 const sharedSettings = {
-  pluginNamespace: z.stringFormat<TextForm>("catalogue-name", isCatalogueName),
+  pluginNamespace: pluginNamespaceSchema,
   rule: z.string(),
   authoredCheck: checkAddressSchema.optional(),
   options: ruleOptionsSchema.optional(),
@@ -27,7 +18,7 @@ const sharedSettings = {
 
 export const eslintModulePieceSettingsSchema = z.strictObject({
   ...sharedSettings,
-  pluginModule: pieceModulePathSchema,
+  pluginModule: pluginModulePathSchema,
   reuses: z.undefined().optional(),
 });
 

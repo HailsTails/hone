@@ -25,14 +25,14 @@ describe("createInvalidOutputFailure", () => {
 });
 
 describe("createToolFailure", () => {
-  it("is a failed tool-failed carrying the detail it is given", () => {
-    const detail = "x";
+  it("is a failed tool-failed carrying the fault it is given", () => {
+    const fault = { kind: "rule-without-check", ruleId: "acme/no-any" } as const;
 
-    const failure = createToolFailure({ detail });
+    const failure = createToolFailure({ fault });
 
     expect(failure).toEqual({
       outcome: "failed",
-      error: { kind: "tool-failed", detail: { kind: "unconverted", text: "x" } },
+      error: { kind: "tool-failed", detail: fault },
     });
   });
 });

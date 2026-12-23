@@ -1,7 +1,7 @@
 import type { NamedEngineRunRequest } from "../../../../../application/ports/engine/engine-run.ts";
 import type { FileTextPort } from "../../../../../application/ports/file-system/file-text-port.ts";
 import { gatheredOutcomes, listedOutcome } from "../../../../../domain/gathered-outcomes.ts";
-import { isAbsolutePath } from "../../../../../domain/repository/absolute-path.ts";
+import { createAbsolutePath } from "../../../../../domain/repository/create-absolute-path.ts";
 import type { RepoPath } from "../../../../../domain/repository/repo-path-types.ts";
 import type { Result } from "../../../../../domain/result.ts";
 import { listReportedSpecifics } from "../../../../../domain/runner/check-binding.ts";
@@ -11,7 +11,10 @@ import type {
   CheckNativeException,
 } from "../../../../../domain/runner/check-observations.ts";
 import type { NotIncludedCause } from "../../../../../domain/runner/projection-cause.ts";
-import type { RunnerFailure } from "../../../../../domain/runner/runner-failure.ts";
+import {
+  createToolFailure,
+  type RunnerFailure,
+} from "../../../../../domain/runner/runner-failure.ts";
 import { createDefaultPathPort } from "../../../../node/path-port.ts";
 import { mapFileToCheckReach } from "../../../protocol/check-scope/source-scope.ts";
 import { createSpanSpecifics } from "../../../protocol/reported-span/span-specifics.ts";
@@ -83,10 +86,7 @@ const readSource = (
   return read.outcome === "failed"
     ? {
         outcome: "failed",
-        error: {
-          kind: "tool-failed",
-          detail: { kind: "unconverted", text: `${request.file}: ${read.error.detail}` },
-        },
+        error: { kind: "file-unreadable", file: request.file, detail: read.error.detail },
       }
     : {
         outcome: "ok",
@@ -166,16 +166,9 @@ const mapScopeObservations = (
     else disables.push({ file, line, text });
   });
   if (unrequested.length > 0) {
-    return {
-      outcome: "failed",
-      error: {
-        kind: "tool-failed",
-        detail: {
-          kind: "unconverted",
-          text: `Oxlint reported a disable in an unrequested file: ${unrequested.join(", ")}`,
-        },
-      },
-    };
+    return createToolFailure({
+      fault: { kind: "oxlint-disable-unrequested", files: unrequested },
+    });
   }
   const { measured, exceptions } = createSourceObservations({
     sources,
@@ -239,21 +232,14 @@ const observeIncluded = (
   if (read.outcome === "failed") return read;
   const toolchain = request.resolveCli();
   if (toolchain.outcome === "failed") return toolchain;
-  const folder = path.join({ segments: [request.repoRoot, scope.directory ?? ""] });
-  if (!isAbsolutePath(folder)) {
-    return {
-      outcome: "failed",
-      error: {
-        kind: "tool-failed",
-        detail: { kind: "unconverted", text: `Expected an absolute path: ${folder}` },
-      },
-    };
-  }
   const observed = request.configured({
     cli: toolchain.value,
     disableConfiguration: request.disableConfiguration,
     repoRoot: request.repoRoot,
-    folder,
+    folder:
+      scope.directory === undefined
+        ? request.repoRoot
+        : createAbsolutePath({ root: request.repoRoot, file: scope.directory }),
     config: request.config.slice(request.config.lastIndexOf("/") + 1),
     projection: scope.file.slice(scope.file.lastIndexOf("/") + 1),
     rules: rules.map(({ rule }) => rule),

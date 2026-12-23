@@ -1,5 +1,4 @@
 import type { NamedEngineRunRequest } from "../../../../../application/ports/engine/engine-run.ts";
-import { failureDetailOf } from "../../../../../domain/failure-detail.ts";
 import { gatheredOutcomes, listedOutcome } from "../../../../../domain/gathered-outcomes.ts";
 import type { RepoPath } from "../../../../../domain/repository/repo-path-types.ts";
 import type { Result } from "../../../../../domain/result.ts";
@@ -38,35 +37,23 @@ export const createProjectionPlan = (
     ),
   });
   if (rules.outcome === "failed") return rules;
-  try {
-    const projectionScopes = createProjectionScopes(request);
-    if (projectionScopes.outcome === "failed") return projectionScopes;
-    const scopes = projectionScopes.value.map((scope): PlannedProjection => {
-      if (scope.config === undefined) return { ...scope, config: undefined };
-      const { file } = createOxlintProjection({
-        path,
-        root: request.repoRoot,
-        installRoot: request.installRoot,
-        scope,
-        rules: rules.value,
-        answers: request.answered,
-        testFiles: request.testFiles,
-      });
-      return { ...scope, config: scope.config, generated: file };
+  const projectionScopes = createProjectionScopes(request);
+  if (projectionScopes.outcome === "failed") return projectionScopes;
+  const scopes = projectionScopes.value.map((scope): PlannedProjection => {
+    if (scope.config === undefined) return { ...scope, config: undefined };
+    const { file } = createOxlintProjection({
+      path,
+      root: request.repoRoot,
+      installRoot: request.installRoot,
+      scope,
+      rules: rules.value,
+      answers: request.answered,
+      testFiles: request.testFiles,
     });
-    const entries = scopes.flatMap((scope) =>
-      scope.config === undefined ? [] : [scope.generated],
-    );
-    return { outcome: "ok", value: { scopes, entries, rules: rules.value } };
-  } catch (thrown) {
-    return {
-      outcome: "failed",
-      error: {
-        kind: "tool-failed",
-        detail: { kind: "unconverted", text: failureDetailOf({ thrown }) },
-      },
-    };
-  }
+    return { ...scope, config: scope.config, generated: file };
+  });
+  const entries = scopes.flatMap((scope) => (scope.config === undefined ? [] : [scope.generated]));
+  return { outcome: "ok", value: { scopes, entries, rules: rules.value } };
 };
 
 const readProjectedRule = (
