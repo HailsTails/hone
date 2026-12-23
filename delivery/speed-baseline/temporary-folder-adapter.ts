@@ -1,6 +1,7 @@
 import type { DirectoryPort } from "../../src/application/ports/file-system/directory-port.ts";
 import type { PathPort } from "../../src/application/ports/host/path-port.ts";
 import type { createTemporaryDirectoryOutside } from "../../src/infrastructure/node/file-system/temporary-directory-port.ts";
+import { mapTemporaryDirectoryFailureToText } from "../../src/infrastructure/printed-report/temporary-directory-failure-text.ts";
 import type { TemporaryFolderPort } from "./temporary-folder-port.ts";
 
 const TEMPORARY_FOLDER = ".hone-speed-temporary";
@@ -16,7 +17,10 @@ export const createTemporaryFolderPort = (options: {
       return folder.outcome === "failed"
         ? {
             outcome: "failed",
-            error: { kind: "target-index-directory-uncreatable", detail: folder.error.detail },
+            error: {
+              kind: "target-index-directory-uncreatable",
+              detail: mapTemporaryDirectoryFailureToText({ failure: folder.error }),
+            },
           }
         : folder;
     }

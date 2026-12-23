@@ -1,14 +1,13 @@
 import { mkdtempSync, realpathSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 
-import { failureDetailOf } from "../../../domain/failure-detail.ts";
+import type { TemporaryDirectoryFailure } from "../../../application/ports/file-system/temporary-directory-failure.ts";
 import type { AbsolutePath } from "../../../domain/repository/absolute-path-types.ts";
 import { isAbsolutePath } from "../../../domain/repository/absolute-path.ts";
 import type { Result } from "../../../domain/result.ts";
+import { createNodeText } from "../node-text.ts";
 import { createDefaultPathPort } from "../path-port.ts";
 import { createDefaultDirectoryTreePort } from "./directory-tree-port.ts";
-
-type TemporaryDirectoryFailure = { readonly detail: string };
 
 const path = createDefaultPathPort({});
 const tree = createDefaultDirectoryTreePort();
@@ -21,9 +20,12 @@ export const createFreshDirectory = (request: {
     const folder = mkdtempSync(path.join({ segments: [request.parent, request.prefix] }));
     if (isAbsolutePath(folder)) return { outcome: "ok", value: folder };
     rmSync(folder, { recursive: true, force: true });
-    return { outcome: "failed", error: { detail: `${folder} is not a usable absolute path` } };
+    return { outcome: "failed", error: { kind: "path-not-absolute", path: folder } };
   } catch (thrown) {
-    return { outcome: "failed", error: { detail: failureDetailOf({ thrown }) } };
+    return {
+      outcome: "failed",
+      error: createNodeText({ thrown }),
+    };
   }
 };
 
@@ -40,16 +42,19 @@ const readTemporaryRoot = (request: {
     ) {
       return {
         outcome: "failed",
-        error: { detail: "The system temporary directory must be outside the checked repository" },
+        error: { kind: "inside-repository" },
       };
     }
     if (isAbsolutePath(temporaryRoot)) return { outcome: "ok", value: temporaryRoot };
     return {
       outcome: "failed",
-      error: { detail: `${temporaryRoot} is not a usable absolute path` },
+      error: { kind: "path-not-absolute", path: temporaryRoot },
     };
   } catch (thrown) {
-    return { outcome: "failed", error: { detail: failureDetailOf({ thrown }) } };
+    return {
+      outcome: "failed",
+      error: createNodeText({ thrown }),
+    };
   }
 };
 
@@ -63,14 +68,14 @@ export const createTemporaryDirectoryOutside = (request: {
 
 type TemporaryFolderFailure = {
   readonly kind: "temporary-directory-failed";
-  readonly detail: string;
+  readonly failure: TemporaryDirectoryFailure;
 };
 
 const createFolderFailure = (
-  detail: string,
+  failure: TemporaryDirectoryFailure,
 ): { readonly outcome: "failed"; readonly error: TemporaryFolderFailure } => ({
   outcome: "failed",
-  error: { kind: "temporary-directory-failed", detail },
+  error: { kind: "temporary-directory-failed", failure },
 });
 
 export const withTemporaryDirectory = <Value, Failure>(request: {
@@ -78,13 +83,19 @@ export const withTemporaryDirectory = <Value, Failure>(request: {
   readonly use: (folder: AbsolutePath) => Result<Value, Failure>;
 }): Result<Value, Failure | TemporaryFolderFailure> => {
   const created = createTemporaryDirectoryOutside(request);
-  if (created.outcome === "failed") return createFolderFailure(created.error.detail);
+  if (created.outcome === "failed") return createFolderFailure(created.error);
   const folder = created.value;
   try {
     const used = request.use(folder);
     const removed = tree.remove({ path: folder });
     if (used.outcome === "failed") return used;
-    return removed.outcome === "failed" ? createFolderFailure(removed.error.detail) : used;
+    return removed.outcome === "failed"
+      ? createFolderFailure({
+          kind: "unremoved",
+          path: removed.error.path,
+          detail: removed.error.detail,
+        })
+      : used;
   } finally {
     tree.remove({ path: folder });
   }

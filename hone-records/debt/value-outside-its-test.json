@@ -33,11 +33,6 @@
     },
     {
       "answers": "value-outside-its-test#test-body",
-      "file": "delivery/speed-baseline/node-adapter.test.ts",
-      "findings": 1
-    },
-    {
-      "answers": "value-outside-its-test#test-body",
       "file": "delivery/speed-baseline/write-speed-sides.test.ts",
       "findings": 1
     },
@@ -253,11 +248,6 @@
     },
     {
       "answers": "value-outside-its-test#test-body",
-      "file": "src/infrastructure/node/path-port.test.ts",
-      "findings": 1
-    },
-    {
-      "answers": "value-outside-its-test#test-body",
       "file": "src/infrastructure/upgrade/version-one-rule-sets/held-discipline.test.ts",
       "findings": 1
     },
@@ -265,6 +255,11 @@
       "answers": "value-outside-its-test#test-body",
       "file": "src/tool-command.test.ts",
       "findings": 2
+    },
+    {
+      "answers": "value-outside-its-test#test-body",
+      "file": "src/infrastructure/node/path-port.test.ts",
+      "findings": 1
     }
   ]
 }

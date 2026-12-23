@@ -175,22 +175,14 @@ describe("createExecutionPort", () => {
         outcome: "failed",
         error: {
           kind: "policy-invalid",
-          detail: expect.any(String),
-          stdout: "",
-          stderr: "",
-          code: undefined,
-          signal: undefined,
+          parserText: { kind: "parser-text", parser: "zod", text: expect.any(String) },
         },
       },
       later: {
         outcome: "failed",
         error: {
           kind: "policy-invalid",
-          detail: expect.any(String),
-          stdout: "",
-          stderr: "",
-          code: undefined,
-          signal: undefined,
+          parserText: { kind: "parser-text", parser: "zod", text: expect.any(String) },
         },
       },
       spawn: [],
@@ -226,22 +218,22 @@ describe("createExecutionPort", () => {
           outcome: "failed",
           error: {
             kind: "policy-invalid",
-            detail: expect.stringContaining("environment binding failed"),
-            stdout: "",
-            stderr: "",
-            code: undefined,
-            signal: undefined,
+            parserText: {
+              kind: "parser-text",
+              parser: "node",
+              text: "environment binding failed",
+            },
           },
         },
         second: {
           outcome: "failed",
           error: {
             kind: "policy-invalid",
-            detail: expect.stringContaining("environment binding failed"),
-            stdout: "",
-            stderr: "",
-            code: undefined,
-            signal: undefined,
+            parserText: {
+              kind: "parser-text",
+              parser: "node",
+              text: "environment binding failed",
+            },
           },
         },
         environment: [[{ ambient: { searchPath: "fixture path" } }]],
@@ -255,11 +247,8 @@ describe("createExecutionPort", () => {
       outcome: "failed",
       error: {
         kind: "output-limit-exceeded",
-        detail: "output limit reached",
         stdout: "partial diagnostics",
         stderr: "partial warnings",
-        code: "ENOBUFS",
-        signal: "SIGKILL",
       },
     });
     const execution = createExecutionPort({
@@ -285,11 +274,8 @@ describe("createExecutionPort", () => {
         outcome: "failed",
         error: {
           kind: "output-limit-exceeded",
-          detail: "output limit reached",
           stdout: "partial diagnostics",
           stderr: "partial warnings",
-          code: "ENOBUFS",
-          signal: "SIGKILL",
         },
       },
       spawn: [
@@ -540,23 +526,34 @@ describe("createExecutionSpawn", () => {
     expect(spawnOutcome).toEqual({
       outcome: "failed",
       error: {
-        kind: "host-failed",
-        detail: "the process exited without a readable reply pipe",
+        kind: "reply-unread",
         stdout: "",
         stderr: "warnings",
-        code: undefined,
-        signal: undefined,
       },
     });
   });
 
   it.each([
-    { code: "ETIMEDOUT", kind: "timed-out" },
-    { code: "ENOBUFS", kind: "output-limit-exceeded" },
-    { code: "ENOENT", kind: "launch-failed" },
-  ])(
-    "classifies native $code before a simultaneous signal and retains available diagnostics",
-    ({ code, kind }) => {
+    {
+      code: "ETIMEDOUT",
+      error: { kind: "timed-out", stdout: "partial out", stderr: "partial err" },
+    },
+    {
+      code: "ENOBUFS",
+      error: { kind: "output-limit-exceeded", stdout: "partial out", stderr: "partial err" },
+    },
+    {
+      code: "ENOENT",
+      error: {
+        kind: "launch-failed",
+        parserText: { kind: "parser-text", parser: "node", text: "native launch detail" },
+        stdout: "partial out",
+        stderr: "partial err",
+      },
+    },
+  ] as const)(
+    "classifies native $code before a simultaneous signal and retains available output",
+    ({ code, error }) => {
       const launchError: NodeJS.ErrnoException = new Error("native launch detail");
       launchError.code = code;
       const spawnProvider = vi.fn<ExecutionSpawnProvider>().mockReturnValue({
@@ -581,17 +578,7 @@ describe("createExecutionSpawn", () => {
         replyPipe: "none",
       });
 
-      expect(spawnOutcome).toEqual({
-        outcome: "failed",
-        error: {
-          kind,
-          detail: "native launch detail",
-          stdout: "partial out",
-          stderr: "partial err",
-          code,
-          signal: "SIGTERM",
-        },
-      });
+      expect(spawnOutcome).toEqual({ outcome: "failed", error });
     },
   );
 
@@ -621,16 +608,14 @@ describe("createExecutionSpawn", () => {
       outcome: "failed",
       error: {
         kind: "terminated",
-        detail: "the process was ended by signal SIGKILL",
+        signal: "SIGKILL",
         stdout: "unfinished",
         stderr: "signal detail",
-        code: undefined,
-        signal: "SIGKILL",
       },
     });
   });
 
-  it("refuses an unexplained null status rather than certifying an ordinary exit", () => {
+  it("reports an unexplained null status as unreported rather than certifying an ordinary exit", () => {
     const spawnProvider = vi.fn<ExecutionSpawnProvider>().mockReturnValue({
       pid: 42,
       output: [null, "unfinished", ""],
@@ -655,12 +640,9 @@ describe("createExecutionSpawn", () => {
     expect(spawnOutcome).toEqual({
       outcome: "failed",
       error: {
-        kind: "host-failed",
-        detail: "the process reported no exit status or signal",
+        kind: "exit-unreported",
         stdout: "unfinished",
         stderr: "",
-        code: undefined,
-        signal: undefined,
       },
     });
   });
@@ -684,16 +666,14 @@ describe("createExecutionSpawn", () => {
       outcome: "failed",
       error: {
         kind: "host-failed",
-        detail: "host failure",
+        parserText: { kind: "parser-text", parser: "node", text: "host failure" },
         stdout: "",
         stderr: "",
-        code: undefined,
-        signal: undefined,
       },
     });
   });
 
-  it("keeps a thrown host error's message together with the output, code and signal it carries", () => {
+  it("keeps a thrown host error's message together with the output it carries", () => {
     const thrown: NodeJS.ErrnoException = new Error("host failure");
     thrown.code = "EHOST";
     Object.defineProperties(thrown, {
@@ -719,16 +699,14 @@ describe("createExecutionSpawn", () => {
       outcome: "failed",
       error: {
         kind: "host-failed",
-        detail: "host failure",
+        parserText: { kind: "parser-text", parser: "node", text: "host failure" },
         stdout: "caught out",
         stderr: "caught err",
-        code: "EHOST",
-        signal: "SIGTERM",
       },
     });
   });
 
-  it("preserves available output, code and signal from a caught external host failure", () => {
+  it("preserves available output from a caught external host failure", () => {
     const spawnProvider = vi.fn<ExecutionSpawnProvider>().mockThrow({
       stdout: "caught out",
       stderr: "caught err",
@@ -752,11 +730,9 @@ describe("createExecutionSpawn", () => {
       outcome: "failed",
       error: {
         kind: "host-failed",
-        detail: "[object Object]",
+        parserText: { kind: "parser-text", parser: "node", text: "[object Object]" },
         stdout: "caught out",
         stderr: "caught err",
-        code: "EHOST",
-        signal: "SIGTERM",
       },
     });
   });

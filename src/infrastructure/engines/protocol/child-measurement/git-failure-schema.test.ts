@@ -5,8 +5,26 @@ import { gitFailureSchema } from "./git-failure-schema.ts";
 describe("gitFailureSchema", () => {
   it.each([
     { kind: "parser-text", parser: "git", text: "fatal: bad object" },
-    { kind: "unconverted", text: "spawnSync git ENOBUFS" },
-    { kind: "ended-by-signal", signal: "SIGKILL" },
+    {
+      kind: "run-failed",
+      failure: {
+        kind: "policy-invalid",
+        parserText: { kind: "parser-text", parser: "zod", text: "Too small" },
+      },
+    },
+    {
+      kind: "run-failed",
+      failure: {
+        kind: "launch-failed",
+        parserText: { kind: "parser-text", parser: "node", text: "spawnSync git ENOENT" },
+        stdout: "",
+        stderr: "",
+      },
+    },
+    {
+      kind: "run-failed",
+      failure: { kind: "terminated", signal: "SIGKILL", stdout: "", stderr: "fatal: stopped" },
+    },
     { kind: "path-not-a-repo-path", path: "../outside.ts" },
     { kind: "commit-name-incomplete" },
     { kind: "rename-listing-incomplete" },

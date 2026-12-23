@@ -13,12 +13,12 @@
     },
     {
       "answers": "wide-input#unread-parameter",
-      "file": "src/infrastructure/node/path-port.ts",
+      "file": "src/infrastructure/node/process/process-port.ts",
       "findings": 1
     },
     {
       "answers": "wide-input#unread-parameter",
-      "file": "src/infrastructure/node/process/process-port.ts",
+      "file": "src/infrastructure/node/path-port.ts",
       "findings": 1
     }
   ]

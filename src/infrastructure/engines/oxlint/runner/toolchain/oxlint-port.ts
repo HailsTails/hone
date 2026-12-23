@@ -13,6 +13,7 @@ import {
 } from "../../../../node/file-system/file-system-port.ts";
 import { createFreshDirectory } from "../../../../node/file-system/temporary-directory-port.ts";
 import { createDefaultPathPort } from "../../../../node/path-port.ts";
+import { mapTemporaryDirectoryFailureToText } from "../../../../printed-report/temporary-directory-failure-text.ts";
 import type { SelectedOxlintRule } from "../selected-rule.ts";
 import { createMeasurementConfiguration } from "./measurement-configuration.ts";
 import { runOxlintProcess, mapDiagnosticsToSites, type OxlintSite } from "./oxlint-diagnostics.ts";
@@ -150,7 +151,11 @@ const conformInWorkspace = (
   request: OxlintRequest,
 ): Result<readonly OxlintSite[], RunnerFailure> => {
   const fresh = createFreshDirectory({ parent: request.resolveFrom, prefix: ".hone-oxlint-" });
-  if (fresh.outcome === "failed") return createToolFailure({ detail: fresh.error.detail });
+  if (fresh.outcome === "failed") {
+    return createToolFailure({
+      detail: mapTemporaryDirectoryFailureToText({ failure: fresh.error }),
+    });
+  }
   const ran = runCaught({ ...request, folder: fresh.value });
   const removed = tree.remove({ path: fresh.value });
   if (ran.outcome === "failed") return ran;

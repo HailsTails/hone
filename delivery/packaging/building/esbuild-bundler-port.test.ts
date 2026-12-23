@@ -51,6 +51,8 @@ describe("createEsbuildBundlerPort bundle", () => {
             entryPoint: "src/infrastructure/node/process/execution-port.ts",
             inputs: [
               "src/infrastructure/node/process/execution-port.ts",
+              "src/domain/failure-detail.ts",
+              "src/infrastructure/node/node-text.ts",
               "src/infrastructure/node/process/command-shim-launch.ts",
               "src/infrastructure/node/process/reply-pipe.ts",
             ],
