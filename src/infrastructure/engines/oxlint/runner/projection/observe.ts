@@ -10,6 +10,7 @@ import type {
   CheckMeasurement,
   CheckNativeException,
 } from "../../../../../domain/runner/check-observations.ts";
+import type { NotIncludedCause } from "../../../../../domain/runner/projection-cause.ts";
 import type { RunnerFailure } from "../../../../../domain/runner/runner-failure.ts";
 import { createDefaultPathPort } from "../../../../node/path-port.ts";
 import { mapFileToCheckReach } from "../../../protocol/check-scope/source-scope.ts";
@@ -34,8 +35,6 @@ const path = createDefaultPathPort({});
 
 type ScopeState = "current" | "missing" | "out-of-date" | "not-included" | "unconfigured";
 
-export type ScopeOverriding = { readonly config: RepoPath; readonly override: OxlintOverride };
-
 type ObservedScope = {
   readonly file: RepoPath;
   readonly hits: readonly CheckHit[];
@@ -49,7 +48,7 @@ export type ScopeObservation =
   | (ObservedScope & { readonly state: EmptyState })
   | (ObservedScope & {
       readonly state: "not-included";
-      readonly overriding: ScopeOverriding | undefined;
+      readonly cause: NotIncludedCause;
     });
 
 type ScopeRequest = Pick<NamedEngineRunRequest, "repoRoot" | "testFiles"> & {
@@ -215,6 +214,19 @@ const mapScopeObservations = (
   };
 };
 
+const mapOverrideToCause = (request: {
+  readonly config: RepoPath;
+  readonly overriding: OxlintOverride | undefined;
+}): NotIncludedCause =>
+  request.overriding === undefined
+    ? { kind: "oxlint-projection-not-extended" }
+    : {
+        kind: "oxlint-override-after-projection",
+        config: request.config,
+        rules: request.overriding.rules,
+        files: request.overriding.files,
+      };
+
 const observeIncluded = (
   request: ScopeRequest & { readonly config: RepoPath },
 ): Result<ScopeObservation, RunnerFailure> => {
@@ -258,8 +270,7 @@ const observeIncluded = (
         hits: [],
         measured: [],
         nativeExceptions: [],
-        overriding:
-          overriding === undefined ? undefined : { config: request.config, override: overriding },
+        cause: mapOverrideToCause({ config: request.config, overriding }),
       },
     };
   }

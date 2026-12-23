@@ -123,12 +123,7 @@ describe("createOxlintRunner", () => {
           {
             file: "hone.oxlint.json",
             state: "unconfigured",
-            recovery: {
-              kind: "engine-instructions",
-              detail:
-                "the repository root has no tracked Oxlint config; add and track one, or exclude files outside your intended scope and remove any obsolete projection",
-              afterwards: "project",
-            },
+            cause: { kind: "oxlint-config-untracked" },
           },
         ],
         unprojectedFolders: [],
@@ -755,7 +750,7 @@ describe("createOxlintRunner", () => {
     });
   });
 
-  it("names the override after the projection in the root's not-included instructions", async () => {
+  it("gives the override after the projection as why the root's is not included", async () => {
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const paths = everyOk({
@@ -801,10 +796,11 @@ describe("createOxlintRunner", () => {
       value: {
         projection: "not-included",
         projectionFile: "hone.oxlint.json",
-        recovery: {
-          kind: "engine-instructions",
-          detail:
-            "an override loaded by .oxlintrc.json sets eslint/max-params for src/wide.ts after the projection; extend ./hone.oxlint.json from the Oxlint configuration for the files under check, after any configuration that changes the selected rules",
+        cause: {
+          kind: "oxlint-override-after-projection",
+          config: ".oxlintrc.json",
+          rules: ["eslint/max-params"],
+          files: ["src/wide.ts"],
         },
         slices: [],
         unprojectedFolders: [],
@@ -825,10 +821,11 @@ describe("createOxlintRunner", () => {
           {
             file: "packages/app/hone.oxlint.json",
             state: "not-included",
-            recovery: {
-              kind: "engine-instructions",
-              detail:
-                "an override loaded by packages/app/.oxlintrc.json sets eslint/max-params for src/wide.ts after the projection; extend ./hone.oxlint.json from the Oxlint configuration in packages/app, after any configuration that changes the selected rules",
+            cause: {
+              kind: "oxlint-override-after-projection",
+              config: "packages/app/.oxlintrc.json",
+              rules: ["eslint/max-params"],
+              files: ["src/wide.ts"],
             },
           },
         ],
@@ -842,7 +839,7 @@ describe("createOxlintRunner", () => {
       },
     },
   ])(
-    "names the override after the projection in a package slice's not-included instructions",
+    "gives the override after the projection as why a package slice is not included",
     async ({ expected }) => {
       const firstEdition = createEdition("1");
       assert(firstEdition.outcome === "ok");

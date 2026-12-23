@@ -721,7 +721,7 @@ const createUnmeasuredStages = ({
           {
             ...runOf({ hits: [], fileA: request.fileA }),
             projection: "not-included",
-            recovery: { kind: "engine-instructions", detail: "the projected rules must come last" },
+            cause: { kind: "eslint-file-outside-projection" },
             projectionFile,
           },
         ],
@@ -2080,7 +2080,7 @@ describe("versionTwoPruneDebtCommandOf", () => {
       run: {
         ...runOf({ fileA, hits: [] }),
         projection: "not-included",
-        recovery: { kind: "engine-instructions", detail: "the projected rules must come last" },
+        cause: { kind: "eslint-file-outside-projection" },
         projectionFile,
       },
     });

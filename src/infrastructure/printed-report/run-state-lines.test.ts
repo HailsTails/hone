@@ -47,13 +47,11 @@ const PROJECTION_FILE = "hone.eslint.mjs";
 
 const SLICE_FILE = "packages/web/hone.eslint.mjs";
 
-const NOT_INCLUDED_DETAIL = "spread hone.eslint.mjs last";
-
 const NOT_INCLUDED = {
   kind: "engine-not-run",
   engine: ESLINT_ENGINE,
   projection: "not-included",
-  recovery: { kind: "engine-instructions", detail: NOT_INCLUDED_DETAIL },
+  cause: { kind: "eslint-rule-unconfigured", ruleId: "hone/parameter-count" },
 } satisfies Omit<Extract<EngineNotRun, { readonly projection: "not-included" }>, "file">;
 
 const ESLINT_SLICE_PROBLEM = {
@@ -123,7 +121,7 @@ describe("unmeasuredLine", () => {
     );
   });
 
-  it("tells how to put the projection in effect when an engine's projection is not in effect", () => {
+  it("tells an engine's projection file and why it is not in effect", () => {
     const projectionFile = createRepoPath(PROJECTION_FILE);
     assert(projectionFile.outcome === "ok");
 
@@ -133,28 +131,8 @@ describe("unmeasuredLine", () => {
       problems: [],
     });
 
-    expect(printed).toBe("engine-not-run eslint not-included: spread hone.eslint.mjs last");
-  });
-
-  it("prints an engine's stated reason its projection is not in effect", () => {
-    const projectionFile = createRepoPath(PROJECTION_FILE);
-    assert(projectionFile.outcome === "ok");
-
-    const printed = unmeasuredLine({
-      projectCommand: PROJECT_COMMAND,
-      unmeasured: {
-        ...NOT_INCLUDED,
-        file: projectionFile.value,
-        recovery: {
-          kind: "engine-instructions",
-          detail: "the engine requires its projected rules last",
-        },
-      },
-      problems: [],
-    });
-
-    expect(printed).toBe(
-      "engine-not-run eslint not-included: the engine requires its projected rules last",
+    expect(printed).toMatch(
+      /^engine-not-run eslint not-included: [^\n]*\bhone\/parameter-count\b[^\n]*\bhone\.eslint\.mjs\b[^\n]*$/u,
     );
   });
 
@@ -191,7 +169,7 @@ describe("unmeasuredLine", () => {
 
     expect(line).toEqual(
       expect.stringMatching(
-        /^engine-not-run eslint not-included: spread hone\.eslint\.mjs last\b.*\beslint\b.*\bprojection-problems\b/u,
+        /^engine-not-run eslint not-included: .*\bhone\.eslint\.mjs\b.*\beslint\b.*\bprojection-problems\b/u,
       ),
     );
   });
@@ -210,7 +188,8 @@ describe("unmeasuredLine", () => {
       problems: [{ scope: "slice", engine: { name: "walker" }, state: "missing", file: sliceFile }],
     });
 
-    expect(line).toBe("engine-not-run eslint not-included: spread hone.eslint.mjs last");
+    expect(line).toMatch(/^engine-not-run eslint not-included: .*\bhone\.eslint\.mjs\b/u);
+    expect(line).not.toMatch(/\bprojection-problems\b/u);
   });
 
   it("points an engine that measured nothing at its projection problems when there are any", () => {
@@ -297,46 +276,37 @@ describe("projectionProblemLine", () => {
         scope: "slice",
         engine: ESLINT_ENGINE,
         state: "unconfigured",
-        recovery: {
-          kind: "engine-instructions",
-          detail:
-            "packages/web has no eslint configuration file on disk, so nothing loads that slice; run the tool that generates it (for sku, sku configure) before the check",
-          afterwards: "check",
-        },
+        cause: { kind: "eslint-config-absent" },
       },
       file: SLICE_FILE,
-      line: "eslint unconfigured packages/web/hone.eslint.mjs: packages/web has no eslint configuration file on disk, so nothing loads that slice; run the tool that generates it (for sku, sku configure) before the check",
+      line: expect.stringMatching(
+        /^eslint unconfigured packages\/web\/hone\.eslint\.mjs: packages\/web\b/u,
+      ),
     },
     {
-      name: "a slice with a supplied reason its projection is not in effect",
+      name: "a slice the configuration does not extend",
       problem: {
         scope: "slice",
         engine: { name: "oxlint" },
         state: "not-included",
-        recovery: {
-          kind: "engine-instructions",
-          detail:
-            "extend ./hone.oxlint.json after any configuration that changes the selected rules",
-        },
+        cause: { kind: "oxlint-projection-not-extended" },
       },
       file: "packages/web/hone.oxlint.json",
-      line: "oxlint not-included packages/web/hone.oxlint.json: extend ./hone.oxlint.json after any configuration that changes the selected rules",
+      line: expect.stringMatching(
+        /^oxlint not-included packages\/web\/hone\.oxlint\.json: .*\.\/hone\.oxlint\.json\b.*\bpackages\/web\b/u,
+      ),
     },
     {
-      name: "a slice with a supplied reason its configuration is missing",
+      name: "a slice whose configuration is not tracked",
       problem: {
         scope: "slice",
         engine: { name: "oxlint" },
         state: "unconfigured",
-        recovery: {
-          kind: "engine-instructions",
-          detail: "the repository root has no tracked config",
-          afterwards: "project",
-        },
+        cause: { kind: "oxlint-config-untracked" },
       },
       file: "hone.oxlint.json",
       line: expect.stringMatching(
-        /^oxlint unconfigured hone\.oxlint\.json: the repository root has no tracked config\b.*\bnode \/work\/shop\/node_modules\/@hailstails\/hone\/src\/hone\.js project --repo \/work\/shop\b/u,
+        /^oxlint unconfigured hone\.oxlint\.json: .*\bnode \/work\/shop\/node_modules\/@hailstails\/hone\/src\/hone\.js project --repo \/work\/shop\b/u,
       ),
     },
   ] as const)("prints $name", ({ problem, file, line }) => {

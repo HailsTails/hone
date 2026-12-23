@@ -25,12 +25,12 @@ import type {
   ChecksProjectionProblem,
   ChecksSliceProblem,
 } from "../../../../../domain/runner/checks-run-report.ts";
+import type { NotIncludedCause } from "../../../../../domain/runner/projection-cause.ts";
 import {
   mapFailureToFailures,
   type RunnerFailure,
   type RunnerFailures,
 } from "../../../../../domain/runner/runner-failure.ts";
-import type { ProjectionState } from "../../../../../domain/runner/runner-result-types.ts";
 import type { ToolFault } from "../../../../../domain/runner/tool-fault.ts";
 import type { EslintConfigLookup } from "../../../../../domain/settings/eslint-config-lookup.ts";
 import { everyOk } from "../../../../../domain/settings/every-ok.ts";
@@ -88,7 +88,6 @@ import {
   type QueriedFiles,
 } from "../native-exceptions/checks-queried-files.ts";
 import { readTrackedNamedExceptions } from "../native-exceptions/checks-tracked-exceptions.ts";
-import type { ProjectionMiss } from "../native-exceptions/projection-miss.ts";
 import { scriptOptionJudge } from "../native-exceptions/script-option-effect.ts";
 import { createEslintBindings, type EslintBinding } from "../pieces/eslint-binding.ts";
 import { type LoadedEslintPlugin } from "../pieces/eslint-plugin-schema.ts";
@@ -134,10 +133,6 @@ import type { ChecksRunnerPorts, EslintPlatformPorts } from "./checks-ports.ts";
 import { checksRepositoryOver } from "./checks-repository.ts";
 import type { ChecksRunFailure, SelectedNamedCheck, VersionOneRuleId } from "./checks-run-types.ts";
 import { createSelectedNamedChecks } from "./checks-selection.ts";
-import {
-  createIncludeProjectionInstructions,
-  createUnconfiguredSliceInstructions,
-} from "./projection-instructions.ts";
 
 type Outcome<Value> = Result<Value, ChecksRunFailure>;
 
@@ -478,31 +473,11 @@ export type ProjectionStatus = {
   readonly slices: readonly ChecksProjectionProblem[];
 };
 
-const reportProjection = (request: {
-  readonly projection: ProjectionState;
-  readonly projectionFile: RepoPath;
-  readonly judged: ProjectionMiss | undefined;
-}): ChecksRunProjection => {
+const mapStatusToProjection = (
+  request: Pick<ProjectionStatus, "projection" | "projectionFile">,
+): ChecksRunProjection => {
   const { projection, projectionFile } = request;
-  switch (projection) {
-    case "current":
-      return { projection };
-    case "not-included":
-      return {
-        projection,
-        projectionFile,
-        recovery: {
-          kind: "engine-instructions",
-          detail: createIncludeProjectionInstructions({
-            file: projectionFile,
-            judged: request.judged,
-          }),
-        },
-      };
-    case "missing":
-    case "out-of-date":
-      return { projection, projectionFile };
-  }
+  return projection === "current" ? { projection } : { projection, projectionFile };
 };
 
 type SliceImporting = {
@@ -780,11 +755,7 @@ const listUnconfiguredSlices = (request: {
           {
             file: slice.file,
             state: "unconfigured",
-            recovery: {
-              kind: "engine-instructions",
-              detail: createUnconfiguredSliceInstructions({ slice: slice.file }),
-              afterwards: "check",
-            },
+            cause: { kind: "eslint-config-absent" },
           },
         ]
       : [],
@@ -888,22 +859,23 @@ const createLintedReport = async (
           measured: findings.value.flatMap((found) => found.measured),
           inapplicable: [],
           unprojectedFolders: [],
-          ...reportProjection({ ...request.status, judged: undefined }),
+          ...mapStatusToProjection(request.status),
           slices: request.status.slices,
           misnamedRuleIds: findings.value.flatMap((found) => found.misnamedRuleIds),
         },
       };
 };
 
-const projectionWhenNotInEffect = (request: {
+const mapMissToProjection = (request: {
   readonly status: ProjectionStatus;
-}): ProjectionState =>
-  request.status.projection === "current" &&
-  request.status.slices.every(
-    (slice) => slice.state !== "out-of-date" && slice.state !== "left-over",
-  )
-    ? "not-included"
-    : request.status.projection;
+  readonly cause: NotIncludedCause;
+}): ChecksRunProjection => {
+  const { status, cause } = request;
+  return status.projection === "current" &&
+    status.slices.every((slice) => slice.state !== "out-of-date" && slice.state !== "left-over")
+    ? { projection: "not-included", projectionFile: status.projectionFile, cause }
+    : mapStatusToProjection(status);
+};
 
 const createUnappliedPackageSlices = (request: {
   readonly answeredByPlace: AnsweredByPlace;
@@ -1020,15 +992,11 @@ const createJudgedReport = async (
     readonly lint: LintRequest & { readonly status: ProjectionStatus };
   },
 ): Promise<Outcome<NamedChecksRunReport>> => {
-  const judged = mapProjectionToJudgedMiss(request.inspected);
-  return judged === undefined
+  const cause = mapProjectionToJudgedMiss(request.inspected);
+  return cause === undefined
     ? createLintedReport(request.lint)
     : reportAs({
-        projection: reportProjection({
-          ...request.status,
-          projection: projectionWhenNotInEffect(request),
-          judged,
-        }),
+        projection: mapMissToProjection({ status: request.status, cause }),
         slices: request.status.slices,
       });
 };
@@ -1082,11 +1050,9 @@ const createQueriedRun = async (request: QueriedRunRequest): Promise<MeasuredRun
           reach.nestedConfigurations.length > 0
             ? {
                 ...report.value,
-                ...reportProjection({
-                  projection: "not-included",
-                  projectionFile: request.status.projectionFile,
-                  judged: undefined,
-                }),
+                projection: "not-included",
+                projectionFile: request.status.projectionFile,
+                cause: { kind: "eslint-file-outside-projection" },
               }
             : report.value,
         reach,
@@ -1151,7 +1117,7 @@ const loadPlugins = async (
       };
 };
 
-const projectedRun = async (request: ProjectedRunRequest): Promise<MeasuredRun> => {
+const createProjectedRun = async (request: ProjectedRunRequest): Promise<MeasuredRun> => {
   const { run } = request;
   const checks = run.checks ?? [];
   const eslintBindings = createEslintBindings(run);
@@ -1185,7 +1151,7 @@ const projectedRun = async (request: ProjectedRunRequest): Promise<MeasuredRun> 
     return measurementOf({
       result: reportAs({
         ...status,
-        projection: reportProjection({ ...status, judged: undefined }),
+        projection: mapStatusToProjection(status),
       }),
     });
   }
@@ -1266,7 +1232,7 @@ type ChecksRunnerRequest = {
 export const runNamedConfiguration = (
   request: ChecksRunnerRequest & Pick<ProjectedRunRequest, "run" | "names">,
 ): Promise<MeasuredRun> =>
-  projectedRun({
+  createProjectedRun({
     ...request,
     projectionStatusOf: () => ({
       outcome: "ok",
@@ -1279,7 +1245,7 @@ const NO_RULE_IDS: ReadonlyMap<CheckAddressText, string> = new Map();
 
 export const createRequestChecksRunner = (request: ChecksRunnerRequest): EslintChecksRunner => ({
   run: async (run) => {
-    const measured = await projectedRun({
+    const measured = await createProjectedRun({
       ...request,
       run,
       names: {

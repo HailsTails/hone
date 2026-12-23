@@ -316,7 +316,7 @@ const createProjections = (request: { readonly projectionFile: RepoPath }) =>
     "not-included": {
       projection: "not-included",
       projectionFile: request.projectionFile,
-      recovery: { kind: "engine-instructions", detail: "the projected rules must come last" },
+      cause: { kind: "eslint-file-outside-projection" },
     },
   }) satisfies Record<
     "none" | "current" | "out-of-date" | "missing" | "not-included",
@@ -1228,7 +1228,7 @@ describe("createNamedRunReport, findings and records", () => {
           engine: ESLINT_ENGINE,
           projection: "not-included",
           file: projectionFile,
-          recovery: { kind: "engine-instructions", detail: "the projected rules must come last" },
+          cause: { kind: "eslint-file-outside-projection" },
         },
       ],
     });

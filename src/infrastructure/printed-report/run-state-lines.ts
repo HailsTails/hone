@@ -14,6 +14,7 @@ import { TARGET_OPTION } from "../command-line/arguments/command-line.ts";
 import { mapFoundTreeFailureToText } from "./found-tree-failure-text.ts";
 import { mapGitFaultToReasonText } from "./git-fault-text.ts";
 import { counted, quoted } from "./printed-text.ts";
+import { mapNotIncludedCauseToText, mapUnconfiguredCauseToText } from "./projection-cause-text.ts";
 
 export type ProjectCommand = { readonly projectCommand: string };
 
@@ -95,7 +96,7 @@ const mapEngineNotRunToLine = (
     case "measured-nothing":
       return `${unmeasured.kind} ${engine.name} measured-nothing: the ${engine.name} engine measured no file in this run, so the records its checks answer were not judged, neither kept as answering nor removed as stale; ${measuredNothingNextStep({ ...request, engine })}`;
     case "not-included":
-      return `${unmeasured.kind} ${engine.name} not-included: ${unmeasured.recovery.detail}${sliceNote({ ...request, engine })}`;
+      return `${unmeasured.kind} ${engine.name} not-included: ${mapNotIncludedCauseToText(unmeasured)}${sliceNote({ ...request, engine })}`;
   }
 };
 
@@ -123,11 +124,12 @@ const mapSliceProblemToReason = (
     case "missing":
       return `that slice is not written; ${refreshStep(request)}`;
     case "not-included":
-      return request.problem.recovery.detail;
+      return mapNotIncludedCauseToText(request.problem);
     case "unconfigured":
-      return request.problem.recovery.afterwards === "project"
-        ? `${request.problem.recovery.detail}; regenerate the projection with ${request.projectCommand}`
-        : request.problem.recovery.detail;
+      return mapUnconfiguredCauseToText({
+        ...request.problem,
+        projectCommand: request.projectCommand,
+      });
   }
 };
 

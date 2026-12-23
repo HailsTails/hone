@@ -80,7 +80,23 @@ describe("observeProjection", () => {
     expect(configured).not.toHaveBeenCalled();
   });
 
-  it("carries the override that comes after the projection, with the scope's config, when the scope is not included", () => {
+  it.each([
+    {
+      name: "the override that comes after the projection, with the scope's config",
+      overriding: { files: ["src/wide.ts"], rules: ["max-params"] },
+      cause: {
+        kind: "oxlint-override-after-projection",
+        config: "packages/app/.oxlintrc.json",
+        rules: ["max-params"],
+        files: ["src/wide.ts"],
+      },
+    },
+    {
+      name: "that nothing extends the projection when no override follows it",
+      overriding: undefined,
+      cause: { kind: "oxlint-projection-not-extended" },
+    },
+  ])("gives $name as why the scope is not included", ({ overriding, cause }) => {
     const packageRepoRoot = createAbsoluteRoot(PACKAGE_REPO_ROOT);
     assert(packageRepoRoot.outcome === "ok");
     const firstEdition = createEdition("1");
@@ -101,7 +117,6 @@ describe("observeProjection", () => {
       [PATH.join({ segments: [packageRepoRoot.value, projection] })]: PROJECTION_READ,
       [PATH.join({ segments: [packageRepoRoot.value, file] })]: SOURCE_READ,
     };
-    const override = { files: ["src/wide.ts"], rules: ["max-params"] };
 
     const observation = observeProjection({
       scope: {
@@ -122,7 +137,7 @@ describe("observeProjection", () => {
       disableConfiguration: "/install/disable-inspection.json",
       configured: vi.fn<typeof runConfiguredOxlint>().mockReturnValue({
         outcome: "ok",
-        value: { state: "not-included", overriding: override },
+        value: { state: "not-included", overriding },
       }),
     });
 
@@ -134,10 +149,7 @@ describe("observeProjection", () => {
         hits: [],
         measured: [],
         nativeExceptions: [],
-        overriding: {
-          config: "packages/app/.oxlintrc.json",
-          override,
-        },
+        cause,
       },
     });
   });

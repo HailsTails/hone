@@ -101,7 +101,7 @@ const listEngineNotRuns = (request: {
           engine,
           projection: "not-included",
           file: request.run.projectionFile,
-          recovery: request.run.recovery,
+          cause: request.run.cause,
         },
       ];
     case "none":
