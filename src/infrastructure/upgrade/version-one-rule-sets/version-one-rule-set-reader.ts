@@ -115,8 +115,8 @@ export const isPieceFileSchemaEqual: Equal<
   PieceFile
 > = true;
 
-const isContentRefusal = (issue: z.core.$ZodIssue): issue is z.core.$ZodIssueCustom =>
-  issue.code === "custom";
+const isContentRefusal = (issue: z.core.$ZodIssue) =>
+  issue.code === "custom" || issue.code === "invalid_format";
 
 const schemaRefusal = (request: {
   readonly path: string;

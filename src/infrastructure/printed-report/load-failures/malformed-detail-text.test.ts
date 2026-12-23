@@ -260,7 +260,11 @@ describe("mapMalformedDetailToText", () => {
       detail: {
         kind: "version-one-names",
         faults: [
-          { kind: "field-refused", path: ["check"], refusal: { kind: "not-a-check-address" } },
+          {
+            kind: "field-refused",
+            path: ["check"],
+            refusal: { kind: "text-misformed", form: "check-address" },
+          },
         ],
       },
     });

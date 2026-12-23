@@ -30,11 +30,13 @@ import type { AbsolutePath } from "../../../domain/repository/absolute-path-type
 import type { RepoPath } from "../../../domain/repository/repo-path-types.ts";
 import type { ClauseAddress } from "../../../domain/rule-set/clause-address-types.ts";
 import { clauseAddressText } from "../../../domain/rule-set/clause-address.ts";
+import { TOOL_IDENTITY } from "../../../domain/rule-set/tool-identity.ts";
 import type { MisnamedRuleId } from "../../../domain/runner/checks-run-report.ts";
 import { SETTINGS_FILE_NAME } from "../../../domain/settings/settings-file.ts";
 import { mapRunLoadFailureToLines } from "../load-failures/load-failure-lines.ts";
 import { mapLoadFailureToLines } from "../load-failures/load-failure-text.ts";
 import { replacementText } from "../misnamed-lines.ts";
+import { mapFaultsToText } from "../records/record-fault-fields.ts";
 import { unmeasuredLine } from "../run-state-lines.ts";
 import {
   FAULT_IN_HONE,
@@ -327,11 +329,24 @@ const writeLineOf = (request: { readonly failure: ProofWriteFailure }): string =
   }
 };
 
-const recordsRefusalLinesOf = (request: {
+const NEW_OR_EDITED_CHAIN = `a new or edited entry's whyChain follows the causal contract (docs/why-chain-contract.md in the ${TOOL_IDENTITY.packageName} package); a chain without rootCheck and readback is accepted only while --base-revision holds its entry unchanged`;
+
+const mapProblemToText = (request: { readonly problem: InvalidRecord["problem"] }): string => {
+  const { problem } = request;
+  if (problem.kind !== "why-chain-refused") {
+    return problem.kind;
+  }
+  const faults = mapFaultsToText({ faults: problem.faults, rootEvidence: "rootCheck" });
+  return problem.judged === "as-stated"
+    ? `${problem.kind}. ${faults}`
+    : `${problem.kind}. ${NEW_OR_EDITED_CHAIN}. ${faults}`;
+};
+
+const mapInvalidRecordsToLines = (request: {
   readonly invalid: readonly InvalidRecord[];
 }): readonly string[] =>
   request.invalid.map(
-    ({ place, problem }) => `${place.file} entry ${place.index}: ${problem.kind}`,
+    ({ place, problem }) => `${place.file} entry ${place.index}: ${mapProblemToText({ problem })}`,
   );
 
 const readFailureLinesOf = (request: {
@@ -348,7 +363,7 @@ const readFailureLinesOf = (request: {
       return failure.refusal.kind === "invalid-records"
         ? [
             "the version 1 records are invalid; fix them first:",
-            ...recordsRefusalLinesOf({ invalid: failure.refusal.invalid }),
+            ...mapInvalidRecordsToLines({ invalid: failure.refusal.invalid }),
           ]
         : [`a version 1 record in ${failure.refusal.place.file} is not JSON. Fix it first.`];
   }

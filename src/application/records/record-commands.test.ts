@@ -2412,7 +2412,7 @@ describe("hone authorise over the person's arguments", () => {
               refusals: [
                 {
                   kind: "form-refused",
-                  issues: [{ path: ["whyChain", "rootCause"], message: "too short" }],
+                  faults: [{ kind: "root-cause-missing" }],
                 },
               ],
             },
@@ -2435,7 +2435,7 @@ describe("hone authorise over the person's arguments", () => {
           refusals: [
             {
               kind: "form-refused",
-              issues: [{ path: ["whyChain", "rootCause"], message: "too short" }],
+              faults: [{ kind: "root-cause-missing" }],
             },
           ],
         },

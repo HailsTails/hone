@@ -12,7 +12,6 @@ import type {
   OutsideParty,
   HeldAs,
   PlacedRecord,
-  RecordIssue,
   RecordNote,
   RecordPlace,
   RecordRefusal,
@@ -21,9 +20,8 @@ import type {
 } from "../../../domain/records/hone-records/hone-record.ts";
 import type { RepoPath } from "../../../domain/repository/repo-path-types.ts";
 import { ownedNameText } from "../../../domain/rule-set/rule-set-identity.ts";
-import { onOneLine, quoted } from "../printed-text.ts";
-
-const WHOLE_RECORD = "record";
+import { quoted } from "../printed-text.ts";
+import { mapFaultsToText } from "./record-fault-fields.ts";
 
 const SPLITS_A_FIELD = /[\s"]/;
 
@@ -172,16 +170,11 @@ export const referencesText = (request: {
 export const recordNoteLine = (request: { readonly recordNote: RecordNote }): string =>
   `${recordPlaceText(request.recordNote)} ${request.recordNote.note.kind}: ${catalogueNoteWords(request.recordNote)}`;
 
-const issueText = (request: { readonly issue: RecordIssue }): string => {
-  const path = request.issue.path.length === 0 ? WHOLE_RECORD : request.issue.path.join(".");
-  return `${path}: ${request.issue.message}`;
-};
-
-const refusalDetail = (request: { readonly refusal: RecordRefusal }): string => {
+const mapRefusalToDetail = (request: { readonly refusal: RecordRefusal }): string => {
   const { refusal } = request;
   switch (refusal.kind) {
     case "form-refused":
-      return ` ${onOneLine({ text: refusal.issues.map((issue) => issueText({ issue })).join("; ") })}`;
+      return ` ${mapFaultsToText({ faults: refusal.faults, rootEvidence: "rootEvidence" })}`;
     case "unknown-symptom":
       return ` ${quoted({ text: refusal.symptom })}`;
     case "unknown-check":
@@ -214,12 +207,15 @@ const refusalDetail = (request: { readonly refusal: RecordRefusal }): string => 
   }
 };
 
-export const refusalText = (request: { readonly refusal: RecordRefusal }): string =>
-  `${request.refusal.kind}${refusalDetail(request)}`;
+export const mapRefusalToText = (request: { readonly refusal: RecordRefusal }): string =>
+  `${request.refusal.kind}${mapRefusalToDetail(request)}`;
 
-export const refusedLines = (request: { readonly refused: RefusedRecord }): readonly string[] =>
+export const mapRefusedToLines = (request: {
+  readonly refused: RefusedRecord;
+}): readonly string[] =>
   request.refused.refusals.map(
-    (refusal) => `${recordPlaceText(request.refused)} ${refusal.kind}${refusalDetail({ refusal })}`,
+    (refusal) =>
+      `${recordPlaceText(request.refused)} ${refusal.kind}${mapRefusalToDetail({ refusal })}`,
   );
 
 export const carriedLine = (request: { readonly listing: CarriedListing }): string => {

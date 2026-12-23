@@ -53,11 +53,6 @@
     },
     {
       "answers": "test-steps-run-together#test-body",
-      "file": "src/infrastructure/hone-records-folder/why-chain-causal.test.ts",
-      "findings": 1
-    },
-    {
-      "answers": "test-steps-run-together#test-body",
       "file": "src/testing-named-checks.integration.test.ts",
       "findings": 1
     }

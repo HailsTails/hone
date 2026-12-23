@@ -14,6 +14,7 @@ import {
   type SymptomCatalogue,
 } from "../../../domain/language-layer/symptom-catalogue.ts";
 import { banStandingOf } from "../../../domain/records/answering/outside-dependency.ts";
+import { createWhyChain } from "../../../domain/records/create-why-chain.ts";
 import {
   type AuthorisedBinding,
   type AuthorisedLocation,
@@ -27,6 +28,7 @@ import {
   type Owing,
   type BoundValues,
   type StatedOutsideParty,
+  type RecordFault,
   type RecordRefusal,
   type SymptomReach,
   type RecordReach,
@@ -38,6 +40,7 @@ import {
   createNamedRecordsFile,
   type SingleFileKind,
 } from "../../../domain/records/hone-records/records-layout.ts";
+import type { WhyChain } from "../../../domain/records/why-chain.ts";
 import type { RepoPath } from "../../../domain/repository/repo-path-types.ts";
 import type { Result } from "../../../domain/result.ts";
 import type { RuleSetIdentity } from "../../../domain/rule-set/clause-address-types.ts";
@@ -50,13 +53,14 @@ import {
   dependencyRecordWireSchema,
   deviationWireSchema,
   statedAuthorisedLocationWireSchema,
+  whyChainHolderSchema,
 } from "../records-wire.ts";
 import {
   type CarriedBase,
   createCarriedDebtStanding,
   createCarriedStanding,
 } from "./carried-standing.ts";
-import { mapZodIssuesToRecordIssues } from "./record-issues.ts";
+import { readRecordFields } from "./record-fields.ts";
 
 type Resolution<Value> = Result<Value, readonly RecordRefusal[]>;
 
@@ -86,6 +90,10 @@ export type FiledUnder =
   | { readonly kind: NamedFolderKind; readonly ruleSet: RuleSetIdentity }
   | { readonly kind: SingleFileKind };
 
+type StatedForm = Omit<z.output<typeof statedAuthorisedLocationWireSchema>, "whyChain"> & {
+  readonly whyChain: WhyChain;
+};
+
 const SCHEME_SEPARATOR = ":";
 
 const resolved = <Value>(found: Value): Resolution<Value> => ({ outcome: "ok", value: found });
@@ -98,17 +106,42 @@ const refusedWith = (refusal: RecordRefusal): Resolution<never> => ({
 const refusalsOf = (resolution: Resolution<unknown>): readonly RecordRefusal[] =>
   resolution.outcome === "failed" ? resolution.error : [];
 
-const formOf = <Output>(request: {
-  readonly schema: z.ZodType<Output>;
+const readForm = <Schema extends z.ZodType>(request: {
+  readonly schema: Schema;
   readonly entry: ReadonlyJsonValue;
-}): Resolution<Output> => {
-  const parsed = request.schema.safeParse(request.entry);
-  return parsed.success
-    ? resolved(parsed.data)
-    : refusedWith({
-        kind: "form-refused",
-        issues: mapZodIssuesToRecordIssues({ issues: parsed.error.issues }),
-      });
+}): Resolution<z.output<Schema>> => {
+  const fields = readRecordFields(request);
+  return fields.outcome === "ok"
+    ? fields
+    : refusedWith({ kind: "form-refused", faults: fields.error });
+};
+
+const findWhyChainFaults = (request: {
+  readonly entry: ReadonlyJsonValue;
+}): readonly RecordFault[] => {
+  const stated = readRecordFields({ schema: whyChainHolderSchema, entry: request.entry });
+  if (stated.outcome === "failed") {
+    return [];
+  }
+  const chain = createWhyChain({ draft: stated.value.whyChain });
+  return chain.outcome === "failed" ? chain.error : [];
+};
+
+const readStatedForm = (request: { readonly entry: ReadonlyJsonValue }): Resolution<StatedForm> => {
+  const fields = readRecordFields({
+    schema: statedAuthorisedLocationWireSchema,
+    entry: request.entry,
+  });
+  if (fields.outcome === "failed") {
+    return refusedWith({
+      kind: "form-refused",
+      faults: [...fields.error, ...findWhyChainFaults(request)],
+    });
+  }
+  const whyChain = createWhyChain({ draft: fields.value.whyChain });
+  return whyChain.outcome === "failed"
+    ? refusedWith({ kind: "form-refused", faults: whyChain.error })
+    : resolved({ ...fields.value, whyChain: whyChain.value });
 };
 
 const carriedForm = (request: { readonly entry: ReadonlyJsonValue }): HeldAs =>
@@ -312,7 +345,7 @@ const debtHoldingOf = (
 const resolveDebt = (
   request: Resolving & { readonly ruleSet: RuleSetIdentity },
 ): Resolution<Debt> => {
-  const form = formOf({ schema: debtWireSchema, entry: request.entry });
+  const form = readForm({ schema: debtWireSchema, entry: request.entry });
   if (form.outcome === "failed") {
     return form;
   }
@@ -449,7 +482,7 @@ const resolveBinding = <Party extends OutsideParty>(
 const resolveStatedAuthorisedLocation = (
   request: Resolving & { readonly ruleSet: RuleSetIdentity },
 ): Resolution<AuthorisedLocation> => {
-  const form = formOf({ schema: statedAuthorisedLocationWireSchema, entry: request.entry });
+  const form = readStatedForm({ entry: request.entry });
   if (form.outcome === "failed") {
     return form;
   }
@@ -492,7 +525,7 @@ const resolveStatedAuthorisedLocation = (
 const resolveCarriedAuthorisedLocation = (
   request: Resolving & { readonly ruleSet: RuleSetIdentity },
 ): Resolution<AuthorisedLocation> => {
-  const form = formOf({ schema: carriedAuthorisedLocationWireSchema, entry: request.entry });
+  const form = readForm({ schema: carriedAuthorisedLocationWireSchema, entry: request.entry });
   if (form.outcome === "failed") {
     return form;
   }
@@ -548,7 +581,7 @@ const resolveRecipeReason = (request: {
 const createDeviation = (
   request: Resolving & { readonly ruleSet: RuleSetIdentity },
 ): Resolution<Deviation> => {
-  const form = formOf({ schema: deviationWireSchema, entry: request.entry });
+  const form = readForm({ schema: deviationWireSchema, entry: request.entry });
   if (form.outcome === "failed") {
     return form;
   }
@@ -582,8 +615,8 @@ const createDeviation = (
   });
 };
 
-const dependencyRecordOf = (request: Resolving): Resolution<DependencyRecord> => {
-  const form = formOf({ schema: dependencyRecordWireSchema, entry: request.entry });
+const readDependencyRecord = (request: Resolving): Resolution<DependencyRecord> => {
+  const form = readForm({ schema: dependencyRecordWireSchema, entry: request.entry });
   if (form.outcome === "failed") {
     return form;
   }
@@ -612,6 +645,6 @@ export const createRecord = (
     case "deviations":
       return createDeviation({ ...request, ruleSet: filedUnder.ruleSet });
     case "dependency-records":
-      return dependencyRecordOf(request);
+      return readDependencyRecord(request);
   }
 };

@@ -145,7 +145,7 @@ describe("mapRecipeToSplit", () => {
       field: {
         kind: "field-refused",
         path: ["examples", 0, "anchor"],
-        refusal: { kind: "not-a-catalogue-name" },
+        refusal: { kind: "text-misformed", form: "catalogue-name" },
       },
     },
     {
@@ -155,7 +155,7 @@ describe("mapRecipeToSplit", () => {
       field: {
         kind: "field-refused",
         path: ["examples", 0, "answers", 0, "check"],
-        refusal: { kind: "not-a-check-address" },
+        refusal: { kind: "text-misformed", form: "check-address" },
       },
     },
   ])("refuses an example with $name, naming where", ({ facts, field }) => {
