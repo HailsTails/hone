@@ -41,7 +41,12 @@ export type ConventionKey = ConventionKeys[number];
 
 export const CONVENTION_KEYS: ConventionKeys = ["generated", "layers", "testFiles", "fixtures"];
 
-export const CONVENTIONS_READ_ONLY_WHEN_DECLARED: readonly ConventionKey[] = ["layers", "fixtures"];
+type ConventionsRefusedWhenEmpty = readonly [
+  Extract<ConventionKey, "layers">,
+  Extract<ConventionKey, "fixtures">,
+];
+
+export const CONVENTIONS_REFUSED_WHEN_EMPTY: ConventionsRefusedWhenEmpty = ["layers", "fixtures"];
 
 export type ConventionsReading = {
   readonly conventions: Conventions;
