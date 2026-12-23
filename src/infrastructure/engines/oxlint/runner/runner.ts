@@ -7,6 +7,7 @@ import type { SourceCase } from "../../../../domain/rule-set/rule-set-types.ts";
 import type { CheckBinding } from "../../../../domain/runner/check-binding.ts";
 import type { CheckNativeException } from "../../../../domain/runner/check-observations.ts";
 import type { ProjectionEntry } from "../../../../domain/runner/checks-run-report.ts";
+import { createConformBatches } from "../../../../domain/runner/conform-batches.ts";
 import {
   mapFailureToFailures,
   type RunnerFailure,
@@ -180,14 +181,6 @@ const readBoundRule = (request: {
     : { outcome: "ok", value: { binding: request.binding, rule: rule.value } };
 };
 
-const createDistinctRuleGroups = (bound: readonly BoundRule[]): readonly (readonly BoundRule[])[] =>
-  bound.reduce<readonly (readonly BoundRule[])[]>((groups, next) => {
-    const open = groups.findIndex((group) => group.every(({ rule }) => rule.id !== next.rule.id));
-    return open === -1
-      ? [...groups, [next]]
-      : groups.map((group, index) => (index === open ? [...group, next] : group));
-  }, []);
-
 const lintRuleGroup = async (request: {
   readonly ports: Pick<OxlintRunnerPorts, "lint" | "readToolchain">;
   readonly workingDirectory: AbsolutePath;
@@ -242,7 +235,7 @@ const createConform =
       };
     }
     const linted = await Promise.all(
-      createDistinctRuleGroups(bound.value).map((group) =>
+      createConformBatches({ checks: bound.value, key: ({ rule }) => rule.id }).map((group) =>
         lintRuleGroup({ ports, workingDirectory: workingDirectory.value, group, cases }),
       ),
     );

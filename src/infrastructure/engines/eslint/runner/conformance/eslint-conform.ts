@@ -164,7 +164,7 @@ export const conformedNamedCases = async (
   }).then(mapFailureToFailures);
 };
 
-export const conformedChecksCases = async (
+export const runConformOnChecks = async (
   request: EslintConformRequest & { readonly bindings: readonly CheckBinding[] },
 ): Promise<Result<readonly CheckCaseVerdict[], RunnerFailures>> => {
   const conformed = await Promise.all(

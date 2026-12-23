@@ -5,7 +5,7 @@ import type { Result } from "../../../src/domain/result.ts";
 import type { EngineId } from "../../../src/domain/rule-set/identifier-types.ts";
 import type { SourceCase } from "../../../src/domain/rule-set/rule-set-types.ts";
 import type { CheckBinding } from "../../../src/domain/runner/check-binding.ts";
-import { namedChecksConformance } from "../../../src/infrastructure/engines/protocol/conformance.ts";
+import { runChecksConformance } from "../../../src/infrastructure/engines/protocol/conformance.ts";
 import { createBlockName, createBlockText, createTestText } from "./block-text.ts";
 import type { BlockFlag, BlockFlagsPort } from "./block-verdicts-port.ts";
 import type { ExampleBlock } from "./example-block.ts";
@@ -55,14 +55,14 @@ const createCase = (request: {
   expectedLines: [],
 });
 
-const readFlagsOfGroup = async (request: {
+const readGroupFlags = async (request: {
   readonly runners: RunnersByEngine;
   readonly blockFile: RepoPath;
   readonly group: BindingGroup;
   readonly blocks: readonly ExampleBlock[];
 }): Promise<Result<readonly BlockFlag[], string>> => {
   const { group, blocks, blockFile } = request;
-  const conformed = await namedChecksConformance({
+  const conformed = await runChecksConformance({
     bindings: group.bindings,
     cases: blocks.map((block) => createCase({ block, form: group.form, blockFile })),
     runner: request.runners[group.engine],
@@ -93,7 +93,7 @@ const readFlags = async (request: {
   readonly blocks: readonly ExampleBlock[];
 }): Promise<Result<readonly BlockFlag[], string>> => {
   const flagged = await Promise.all(
-    createBindingGroups(request).map((group) => readFlagsOfGroup({ ...request, group })),
+    createBindingGroups(request).map((group) => readGroupFlags({ ...request, group })),
   );
   return gatheredOutcomes({ outcomes: flagged });
 };
