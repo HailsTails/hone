@@ -133,8 +133,22 @@ describe("shownFailureOf", () => {
       shown: { kind: "rule-set-invalid", path: "team/rules/TM-1/discipline.json", detail: "x" },
     },
     {
-      failure: { kind: "git-failed", detail: { kind: "unconverted", text: "C:\\work" } },
-      shown: { kind: "git-failed", detail: { kind: "unconverted", text: "C:\\work" } },
+      failure: {
+        kind: "git-failed",
+        detail: {
+          kind: "git-failed",
+          command: "git ls-files",
+          fault: { kind: "parser-text", parser: "git", text: "C:\\work" },
+        },
+      },
+      shown: {
+        kind: "git-failed",
+        detail: {
+          kind: "git-failed",
+          command: "git ls-files",
+          fault: { kind: "parser-text", parser: "git", text: "C:\\work" },
+        },
+      },
     },
   ] as const)(
     "shows the paths of a $failure.kind failure as the report shows paths",

@@ -4,6 +4,7 @@ import type { PathPort } from "../../src/application/ports/host/path-port.ts";
 import { gatheredOutcomes } from "../../src/domain/gathered-outcomes.ts";
 import type { AbsolutePath } from "../../src/domain/repository/absolute-path-types.ts";
 import type { Result } from "../../src/domain/result.ts";
+import { mapGitFaultToText } from "../../src/infrastructure/printed-report/git-fault-text.ts";
 import type { ShippedText } from "../packaging/building/package-guards.ts";
 
 export type RepositoryPages = {
@@ -35,7 +36,10 @@ const readPage = (
 export const readRepositoryPages = (request: PageReading): Result<RepositoryPages, string> => {
   const tracked = request.git.trackedPaths({ repoRoot: request.repoRoot });
   if (tracked.outcome === "failed") {
-    return { outcome: "failed", error: `${tracked.error.command}: ${tracked.error.detail}` };
+    return {
+      outcome: "failed",
+      error: `${tracked.error.command}: ${mapGitFaultToText(tracked.error)}`,
+    };
   }
   const pages = gatheredOutcomes({
     outcomes: tracked.value

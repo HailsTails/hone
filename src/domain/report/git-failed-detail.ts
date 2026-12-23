@@ -1,4 +1,4 @@
+import type { GitFailure } from "../repository/git-failure.ts";
 import type { PushRefusal } from "../repository/push-refusal.ts";
-import type { UnconvertedText } from "./unconverted-text.ts";
 
-export type GitFailedDetail = UnconvertedText | PushRefusal;
+export type GitFailedDetail = GitFailure | PushRefusal;

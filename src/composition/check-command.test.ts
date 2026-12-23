@@ -466,7 +466,11 @@ const runCheckCommand = async (request: {
   const processPort = processWith({ arguments: request.arguments });
   const readCommit = vi.fn<GitCommitPort["readCommit"]>().mockReturnValue({
     outcome: "failed",
-    error: { kind: "git-failed", command: "git rev-parse", detail: "fatal: bad revision" },
+    error: {
+      kind: "git-failed",
+      command: "git rev-parse",
+      fault: { kind: "parser-text", parser: "git", text: "fatal: bad revision" },
+    },
   });
   await runVersionTwoCheck({
     ports: {
@@ -582,8 +586,12 @@ describe("versionTwoCheckCommandOf", () => {
     },
     {
       name: "what git said",
-      error: { kind: "git-failed", command: "git rev-parse", detail: "fatal: not a repository" },
-      line: /^load failure: git-failed fatal: not a repository\n$/u,
+      error: {
+        kind: "git-failed",
+        command: "git rev-parse",
+        fault: { kind: "parser-text", parser: "git", text: "fatal: not a repository" },
+      },
+      line: /^load failure: git-failed git rev-parse: fatal: not a repository\n$/u,
     },
   ])("stops a push it cannot check, printing $name", async ({ error, line }) => {
     const process = processWith({ arguments: ["--repo", "/repo", "--pre-push", "upstream"] });
@@ -811,7 +819,11 @@ verdict: fail
     });
     const readCommit: GitCommitPort["readCommit"] = () => ({
       outcome: "failed",
-      error: { kind: "git-failed", command: "git rev-parse", detail: "fatal: bad revision" },
+      error: {
+        kind: "git-failed",
+        command: "git rev-parse",
+        fault: { kind: "parser-text", parser: "git", text: "fatal: bad revision" },
+      },
     });
     const readMergeBase = vi.fn<GitCommitPort["readMergeBase"]>();
     const invoked = commandOf({

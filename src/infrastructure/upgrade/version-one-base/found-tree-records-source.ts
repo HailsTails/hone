@@ -13,15 +13,15 @@ import type {
   FoundTreeTextPort,
 } from "../../../application/ports/upgrade/found-tree-text.ts";
 import type { AbsolutePath } from "../../../domain/repository/absolute-path-types.ts";
-import type { GitFailure } from "../../../domain/repository/git-failure.ts";
+import type { FoundTreeFailure } from "../../../domain/repository/found-tree-failure.ts";
 import type { RepoPath } from "../../../domain/repository/repo-path-types.ts";
 import type { Result } from "../../../domain/result.ts";
 import { createBaseStandingDocuments } from "./base-standing-records-source.ts";
 import { createVersionOneEntries } from "./version-one-entries.ts";
 
 const mapFoundTreeTextToBaseText = (
-  read: Result<FoundTreeFileText, GitFailure>,
-): Result<BaseFileText, GitFailure> => {
+  read: Result<FoundTreeFileText, FoundTreeFailure>,
+): Result<BaseFileText, FoundTreeFailure> => {
   if (read.outcome === "failed") return read;
   return read.value.presence === "present-in-tree"
     ? { outcome: "ok", value: { presence: "present-in-base", text: read.value.text } }

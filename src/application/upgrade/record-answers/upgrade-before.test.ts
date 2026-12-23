@@ -214,7 +214,6 @@ const createUpgradeInputs = (request: {
   sources: { settingsFile: vi.fn(), ruleSetRoot: vi.fn(), catalogue: vi.fn() },
   readPiece: vi.fn(),
   projection: { inspect: vi.fn(), prepare: vi.fn(), mapImportsToVersionTwo: vi.fn() },
-  mapLoadFailureToDetail: () => "selection is absent",
   projectionFile: request.projectionFile,
 });
 

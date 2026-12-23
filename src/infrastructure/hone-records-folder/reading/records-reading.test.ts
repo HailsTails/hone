@@ -553,7 +553,15 @@ describe("readRecords", () => {
       namedBans: [],
       base: {
         measured: "no",
-        base: { state: "git-failed", revision: "origin/main", gitMessage: "fatal: bad revision" },
+        base: {
+          state: "git-failed",
+          revision: "origin/main",
+          failure: {
+            kind: "git-failed",
+            command: "git diff",
+            fault: { kind: "parser-text", parser: "git", text: "fatal: bad revision" },
+          },
+        },
       },
     });
 
@@ -565,7 +573,15 @@ describe("readRecords", () => {
         notes: [],
         base: {
           measured: "no",
-          base: { state: "git-failed", revision: "origin/main", gitMessage: "fatal: bad revision" },
+          base: {
+            state: "git-failed",
+            revision: "origin/main",
+            failure: {
+              kind: "git-failed",
+              command: "git diff",
+              fault: { kind: "parser-text", parser: "git", text: "fatal: bad revision" },
+            },
+          },
         },
       },
     });

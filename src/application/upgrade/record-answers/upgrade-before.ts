@@ -16,7 +16,6 @@ import {
   VERSION_ONE_SETTINGS_FILE_NAME,
 } from "../../../domain/settings/settings-file.ts";
 import type { ProjectionRequest } from "../../ports/engine/runner-module.ts";
-import type { LoadFailureDetail } from "../../ports/report/load-failure-detail.ts";
 import type { EnginePass, EnginePassFailure } from "../../ports/upgrade/engine-pass.ts";
 import type { VersionOneProofFailure } from "../../ports/upgrade/proof-runs.ts";
 import type { CheckedVersionOneProjection } from "../../ports/upgrade/version-one-measurement.ts";
@@ -46,7 +45,6 @@ type BeforeInput = Pick<
   "sources" | "readPiece" | "selection" | "versionOne" | "measureVersionOne" | "engine"
 > & {
   readonly check: VersionOneCheckInput;
-  readonly mapLoadFailureToDetail: LoadFailureDetail;
   readonly projection: VersionOneProjectionPort;
   readonly projectionFile: RepoPath;
 };
