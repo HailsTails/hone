@@ -803,27 +803,27 @@ describe("renderRunReportText", () => {
 
   it("passes a run that holds debt and carried records as actionable-with-counts, with one line for each", () => {
     const files = everyOk({
-      entries: [WEBHOOK_FILE, AUTHORISED_FILE] as const,
+      entries: [WEBHOOK_FILE, DEBT_FILE] as const,
       resolve: createRepoPath,
     });
     assert(files.outcome === "ok");
-    const [webhook, authorised] = files.value;
-    const notedLocation: PlacedRecord = {
-      place: { file: authorised, index: 0 },
-      record: { ...NOTED_LOCATION_RECORD, file: webhook },
+    const [webhook, debt] = files.value;
+    const heldDebt: PlacedRecord = {
+      place: { file: debt, index: 0 },
+      record: { ...DEBT_RECORD, file: webhook },
     };
     const report = {
       ...EMPTY_REPORT,
-      answered: [{ finding: { ...CAST_FINDING, file: webhook }, by: [notedLocation] }],
-      held: [{ exception: { ...HELD_DISABLE, file: webhook }, by: [notedLocation] }],
+      answered: [{ finding: { ...CAST_FINDING, file: webhook }, by: [heldDebt] }],
+      held: [{ exception: { ...HELD_DISABLE, file: webhook }, by: [heldDebt] }],
       carried: [
         {
-          place: { file: authorised, index: 1 },
+          place: { file: debt, index: 1 },
           lacks: ["case"],
           standing: { judgement: "established" },
         },
         {
-          place: { file: authorised, index: 2 },
+          place: { file: debt, index: 2 },
           lacks: ["case"],
           standing: { judgement: "established" },
         },
