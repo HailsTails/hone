@@ -3,13 +3,15 @@
 A name that breaks the naming convention for its kind.
 
 ## Flags
-Needs ESLint adopted through the projection.
-- Under ESLint, this is typescript-eslint's `naming-convention` with the option list in the piece's `piece.json`.
+
+Needs ESLint adopted through projection or Oxlint. Both use typescript-eslint's `naming-convention`.
+
 - Enum members are CONSTANT_CASE. `const` bindings are CONSTANT_CASE, camelCase or PascalCase.
-- Object literal properties are camelCase. Type properties are camelCase or PascalCase.
-- Other variables, functions and parameters are camelCase or PascalCase; a leading or trailing `_` or `$` is allowed.
-- Types are PascalCase. Class members are camelCase, and static ones may also be CONSTANT_CASE.
+- Object literal names are camelCase. Type properties are camelCase or PascalCase and type methods are camelCase.
+- Other variables, functions and parameters are camelCase or PascalCase. A leading or trailing `_` or `$` is allowed.
+- Type names are PascalCase. Class members are camelCase. Static properties and accessors may also be CONSTANT_CASE.
+- Default imports are camelCase, PascalCase or CONSTANT_CASE. Namespace imports are camelCase or PascalCase.
 - Consecutive capitals are allowed (`agentID`, `HTTPServer`).
-- Ignored: names that need quotes, destructured bindings, imports and unused bindings whose name starts with `_`.
-- Not checked, unlike Biome: the local name of a renamed named import (`import { a as b }`) and a `catch` parameter. typescript-eslint has no selector for either; review covers them.
-- Edition 2 reports each finding's flagged name, the name the code declares, on ESLint and Oxlint alike. Edition 1, the default, reports no name.
+- Names that need quotes, destructured bindings, overriding class members and unused bindings whose name starts with `_` are ignored.
+- This check skips named imports (including renamed local bindings), renamed exports, `export * as` aliases, TypeScript `namespace` and `module` names, and `catch` parameters.
+- Edition 2 reports the flagged name on both engines. Edition 1, the default, reports no name.
