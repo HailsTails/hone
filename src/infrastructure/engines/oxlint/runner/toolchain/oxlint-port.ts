@@ -24,7 +24,7 @@ const tree = createDefaultDirectoryTreePort();
 const text = createDefaultFileTextPort({});
 const CONFIGURATION = ".oxlintrc.json";
 const CATEGORIES = { correctness: "off" };
-const WRITTEN: Result<null, RunnerFailure> = { outcome: "ok", value: null };
+const NO_FAILURE: Result<null, RunnerFailure> = { outcome: "ok", value: null };
 
 export type RunOxlint = (request: {
   readonly cli: string;
@@ -44,7 +44,7 @@ const write = (request: {
   });
   return written.outcome === "failed"
     ? createToolFailure({ detail: written.error.detail })
-    : WRITTEN;
+    : NO_FAILURE;
 };
 
 const writeEach = (request: {
@@ -56,7 +56,7 @@ const writeEach = (request: {
       previous.outcome === "failed"
         ? previous
         : write({ folder: request.folder, file, contents: source.toString() }),
-    WRITTEN,
+    NO_FAILURE,
   );
 
 const createDirectory = (folder: string): Result<null, RunnerFailure> => {
@@ -65,7 +65,7 @@ const createDirectory = (folder: string): Result<null, RunnerFailure> => {
   const created = directories.create({ path: folder });
   return created.outcome === "failed"
     ? createToolFailure({ detail: created.error.detail })
-    : WRITTEN;
+    : NO_FAILURE;
 };
 
 const createSourceDirectories = (request: {
@@ -79,7 +79,7 @@ const createSourceDirectories = (request: {
         : createDirectory(
             path.directoryOf({ path: path.join({ segments: [request.folder, file] }) }),
           ),
-    WRITTEN,
+    NO_FAILURE,
   );
 
 type OxlintRequest = Parameters<RunOxlint>[0];

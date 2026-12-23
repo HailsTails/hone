@@ -31,8 +31,6 @@ type OverridingRow = {
 const SCOPED_EFFECTIVE =
   '{"overrides":[{"files":["**/*.ts"],"rules":{"typescript/no-explicit-any":"off"}},{"files":["**/__tests__/**/*.ts"],"excludeFiles":["**/*.d.ts"],"rules":{"typescript/no-explicit-any":"error"}}]}';
 
-const MEASURED_CLEAN = '{"diagnostics":[],"number_of_files":1,"number_of_rules":1}';
-
 describe("runConfiguredOxlint", () => {
   it("splits a Windows batch when quoting takes it over the target", () => {
     const folder = absolutePathSchema.parse(import.meta.dirname);
@@ -294,7 +292,10 @@ describe("runConfiguredOxlint", () => {
       .mockReturnValueOnce({ outcome: "ok", value: SCOPED_EFFECTIVE })
       .mockReturnValueOnce({ outcome: "ok", value: SCOPED_EFFECTIVE })
       .mockReturnValueOnce({ outcome: "ok", value: "src/__tests__/a.ts\n" })
-      .mockReturnValueOnce({ outcome: "ok", value: MEASURED_CLEAN });
+      .mockReturnValueOnce({
+        outcome: "ok",
+        value: '{"diagnostics":[],"number_of_files":1,"number_of_rules":1}',
+      });
 
     const observed = runConfiguredOxlint({
       folder,
@@ -311,15 +312,53 @@ describe("runConfiguredOxlint", () => {
       outcome: "ok",
       value: { state: "included", linted: ["src/__tests__/a.ts"], sites: [], disables: [] },
     });
-    expect(run).toHaveBeenNthCalledWith(
-      4,
-      expect.objectContaining({
-        arguments: expect.arrayContaining([
-          "--no-ignore",
-          expect.stringMatching(/\.oxlintrc\.json$/u),
-        ]),
-      }),
-    );
+    expect(run).toHaveBeenNthCalledWith(4, {
+      folder,
+      repoRoot: folder,
+      cli: "oxlint",
+      config: "adopted.json",
+      projection: "projected.json",
+      disableConfiguration: "disable-inspection.json",
+      rules: ["typescript/no-explicit-any"],
+      sources: [{ fileName: "src/__tests__/a.ts", source: "" }],
+      measurement: { kind: "raw", config: expect.stringMatching(/\/\.oxlintrc\.json$/u) },
+      arguments: [
+        "--config",
+        expect.stringMatching(/\/\.oxlintrc\.json$/u),
+        "--disable-nested-config",
+        "--no-error-on-unmatched-pattern",
+        "--no-ignore",
+        "--format=json",
+        "--threads=1",
+        "--",
+        "src/__tests__/a.ts",
+      ],
+    });
+  });
+
+  it("fails as the tool when it cannot make the folder a raw measurement runs in", () => {
+    const folder = absolutePathSchema.parse(import.meta.dirname);
+    const repoRoot = absolutePathSchema.parse("/");
+    vi.spyOn(command, "readOxlintLaunchPlatform").mockReturnValue("linux");
+    vi.spyOn(command, "runOxlintCommand")
+      .mockReturnValueOnce({ outcome: "ok", value: SCOPED_EFFECTIVE })
+      .mockReturnValueOnce({ outcome: "ok", value: SCOPED_EFFECTIVE });
+
+    const observed = runConfiguredOxlint({
+      folder,
+      repoRoot,
+      cli: "oxlint",
+      config: "adopted.json",
+      projection: "projected.json",
+      disableConfiguration: "disable-inspection.json",
+      rules: [{ kind: "native", id: "typescript/no-explicit-any", options: [] }],
+      sources: [{ fileName: "src/__tests__/a.ts", source: "" }],
+    });
+
+    expect(observed).toEqual({
+      outcome: "failed",
+      error: { kind: "tool-failed", detail: expect.any(String) },
+    });
   });
 
   it("reports the diagnostic from a file the selected engine cannot read", () => {

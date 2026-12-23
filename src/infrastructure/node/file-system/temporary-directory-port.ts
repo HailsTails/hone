@@ -8,7 +8,17 @@ import type { Result } from "../../../domain/result.ts";
 import { createDefaultPathPort } from "../path-port.ts";
 import { createDefaultDirectoryTreePort } from "./directory-tree-port.ts";
 
-type TemporaryDirectoryFailure = { readonly detail: string };
+type TemporaryDirectoryFailure = {
+  readonly kind: "temporary-directory-failed";
+  readonly detail: string;
+};
+
+const createDirectoryFailure = (
+  detail: string,
+): { readonly outcome: "failed"; readonly error: TemporaryDirectoryFailure } => ({
+  outcome: "failed",
+  error: { kind: "temporary-directory-failed", detail },
+});
 
 const path = createDefaultPathPort({});
 const tree = createDefaultDirectoryTreePort();
@@ -21,9 +31,9 @@ export const createFreshDirectory = (request: {
     const folder = mkdtempSync(path.join({ segments: [request.parent, request.prefix] }));
     if (isAbsolutePath(folder)) return { outcome: "ok", value: folder };
     rmSync(folder, { recursive: true, force: true });
-    return { outcome: "failed", error: { detail: `${folder} is not a usable absolute path` } };
+    return createDirectoryFailure(`${folder} is not a usable absolute path`);
   } catch (thrown) {
-    return { outcome: "failed", error: { detail: failureDetailOf({ thrown }) } };
+    return createDirectoryFailure(failureDetailOf({ thrown }));
   }
 };
 
@@ -38,18 +48,14 @@ const readTemporaryRoot = (request: {
       location.path !== ".." &&
       !location.path.startsWith("../")
     ) {
-      return {
-        outcome: "failed",
-        error: { detail: "The system temporary directory must be outside the checked repository" },
-      };
+      return createDirectoryFailure(
+        "The system temporary directory must be outside the checked repository",
+      );
     }
     if (isAbsolutePath(temporaryRoot)) return { outcome: "ok", value: temporaryRoot };
-    return {
-      outcome: "failed",
-      error: { detail: `${temporaryRoot} is not a usable absolute path` },
-    };
+    return createDirectoryFailure(`${temporaryRoot} is not a usable absolute path`);
   } catch (thrown) {
-    return { outcome: "failed", error: { detail: failureDetailOf({ thrown }) } };
+    return createDirectoryFailure(failureDetailOf({ thrown }));
   }
 };
 
@@ -61,31 +67,26 @@ export const createTemporaryDirectoryOutside = (request: {
   return createFreshDirectory({ parent: temporaryRoot.value, prefix: "hone-" });
 };
 
-type TemporaryFolderFailure = {
-  readonly kind: "temporary-directory-failed";
-  readonly detail: string;
+const useFolder = <Value, Failure>(request: {
+  readonly use: (folder: AbsolutePath) => Result<Value, Failure>;
+  readonly folder: AbsolutePath;
+}): Result<Value, Failure | TemporaryDirectoryFailure> => {
+  try {
+    return request.use(request.folder);
+  } catch (thrown) {
+    return createDirectoryFailure(failureDetailOf({ thrown }));
+  }
 };
-
-const createFolderFailure = (
-  detail: string,
-): { readonly outcome: "failed"; readonly error: TemporaryFolderFailure } => ({
-  outcome: "failed",
-  error: { kind: "temporary-directory-failed", detail },
-});
 
 export const withTemporaryDirectory = <Value, Failure>(request: {
   readonly outside: AbsolutePath;
   readonly use: (folder: AbsolutePath) => Result<Value, Failure>;
-}): Result<Value, Failure | TemporaryFolderFailure> => {
+}): Result<Value, Failure | TemporaryDirectoryFailure> => {
   const created = createTemporaryDirectoryOutside(request);
-  if (created.outcome === "failed") return createFolderFailure(created.error.detail);
+  if (created.outcome === "failed") return created;
   const folder = created.value;
-  try {
-    const used = request.use(folder);
-    const removed = tree.remove({ path: folder });
-    if (used.outcome === "failed") return used;
-    return removed.outcome === "failed" ? createFolderFailure(removed.error.detail) : used;
-  } finally {
-    tree.remove({ path: folder });
-  }
+  const used = useFolder({ use: request.use, folder });
+  const removed = tree.remove({ path: folder });
+  if (used.outcome === "failed") return used;
+  return removed.outcome === "failed" ? createDirectoryFailure(removed.error.detail) : used;
 };

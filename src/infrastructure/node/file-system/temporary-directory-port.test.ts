@@ -61,7 +61,10 @@ it("refuses a fresh directory under a parent that is not there", () => {
 
   const created = createFreshDirectory({ parent, prefix: "x-" });
 
-  expect(created).toEqual({ outcome: "failed", error: { detail: expect.any(String) } });
+  expect(created).toEqual({
+    outcome: "failed",
+    error: { kind: "temporary-directory-failed", detail: expect.any(String) },
+  });
 });
 
 it("leaves an allocated directory for its caller to remove", () => {
@@ -96,7 +99,10 @@ it("refuses a temporary directory inside the folder it must stay outside", () =>
 
   expect(refused).toEqual({
     outcome: "failed",
-    error: { detail: "The system temporary directory must be outside the checked repository" },
+    error: {
+      kind: "temporary-directory-failed",
+      detail: "The system temporary directory must be outside the checked repository",
+    },
   });
 });
 
@@ -134,23 +140,21 @@ it("gives back the failure its use gives back and still removes the temporary di
   expect(existence).toBe("absent");
 });
 
-it("still removes the temporary directory when its use throws, and lets the throw through", async () => {
+it("gives a use that throws as a temporary directory failure and still removes the directory", () => {
   const root = createDefaultPathPort({}).resolve({ path: import.meta.dirname });
   assert(root.outcome === "ok");
   const text = createDefaultFileTextPort({});
   const use = vi
     .fn<(folder: AbsolutePath) => Result<"used", { readonly kind: "tool-failed" }>>()
-    .mockImplementationOnce(JSON.parse);
+    .mockThrowOnce(new RangeError("the use stopped"));
 
-  const thrown: unknown = await Promise.resolve()
-    .then(() => withTemporaryDirectory({ outside: root.value, use }))
-    .then(
-      () => "returned",
-      (error: unknown) => error,
-    );
+  const temporary = withTemporaryDirectory({ outside: root.value, use });
   const [[folder]] = use.mock.calls;
   const existence = text.exists({ path: folder });
 
-  expect(thrown).toBeInstanceOf(SyntaxError);
+  expect(temporary).toEqual({
+    outcome: "failed",
+    error: { kind: "temporary-directory-failed", detail: "the use stopped" },
+  });
   expect(existence).toBe("absent");
 });
