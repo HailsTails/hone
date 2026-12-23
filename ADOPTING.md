@@ -214,7 +214,7 @@ pnpm run --silent hone:check --pre-push "$1" --forfeiture this-run
 
 Use the line in a Git pre-push hook or a hook manager that passes Git's remote name as the first argument and preserves standard input. Hone prints the full merge-base SHA it uses. Fetch the default branch and run `git remote set-head <remote> --auto` if its tracking reference is missing.
 
-A run that leaves forfeiture to another run marks its verdict line as a partial assessment. Act on the exit code.
+A run that leaves forfeiture to another run marks its verdict line as a partial assessment, and the lines just above it name each part it left and which run checks it. Act on the exit code.
 
 With this setup no `forfeitureOverrides` entry applies: the hook's `--forfeiture this-run` replaces every override, and CI leaves forfeiture to the hook. The report says so beside each override under `forfeitures`. For overrides to apply, assess forfeiture in a run given no `--forfeiture` flag: CI with `--target`, or the no-new-findings hook line, both below.
 

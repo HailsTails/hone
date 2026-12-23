@@ -312,6 +312,7 @@ const AUDIT_CONSUMER_ACTIONS: readonly ProofAction[] = [
             /^unit-without-a-running-test: \S.+ node_modules\/@hailstails\/hone\/rules\/typescript\/symptoms\/unit-without-a-running-test\.md$/u,
         },
         { kind: "exact", text: "findings for unit-without-a-running-test#companion-test-file: 1" },
+        ONE_DEBT_LEFT_ELSEWHERE_LINE,
         { kind: "exact", text: "verdict: fail (partial assessment)" },
       ],
     },
@@ -466,6 +467,7 @@ const WORKSPACE_REPORT: readonly ExpectedLine[] = [
   { kind: "exact", text: "symptoms (1)" },
   CLASS_SYMPTOM_LINE,
   { kind: "exact", text: "findings for authored-class-or-this#class-keyword: 1" },
+  ONE_DEBT_LEFT_ELSEWHERE_LINE,
   { kind: "exact", text: "verdict: fail (partial assessment)" },
 ];
 
@@ -587,6 +589,7 @@ const TEAM_UPGRADED_REPORT: readonly ExpectedLine[] = [
     text: "hone-records/acme/authorised-locations/scratch-file.json records[0] established lacks case, owes, whyChain",
   },
   { kind: "exact", text: "hone-records/acme/debt/scratch-file.json records[0] established" },
+  { kind: "prose", pattern: /^forfeiture later-change: 3\b.*\bhone\.config\.json\b.*$/u },
   { kind: "exact", text: "verdict: pass (partial assessment)" },
 ];
 
@@ -996,6 +999,7 @@ export const PROOF_CASES: readonly ProofCase[] = [
             { kind: "exact", text: "symptoms (2) guidance" },
             { kind: "exact", text: "findings for authored-class-or-this#static-members-only: 1" },
             { kind: "exact", text: "findings for name-off-its-casing#naming-convention: 1" },
+            { kind: "prose", pattern: /^forfeiture elsewhere: 0\b.+$/u },
             { kind: "exact", text: "verdict: fail (partial assessment)" },
           ],
         },

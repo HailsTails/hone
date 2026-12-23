@@ -148,7 +148,7 @@ const createForfeitureAssessmentLine = (request: {
   const unchecked = `${counted({ count: partial.debts, noun: "debt record" })} not checked for forfeiture in this run`;
   switch (partial.assessedBy) {
     case "elsewhere":
-      return `forfeiture elsewhere: ${unchecked}`;
+      return `forfeiture elsewhere: ${unchecked}; a run given a base revision that assesses forfeiture checks them`;
     case "later-change":
       return `forfeiture later-change: ${unchecked}, because the base revision holds no ${SETTINGS_FILE_NAME}; a later change whose base holds it checks them`;
   }
@@ -160,7 +160,7 @@ export const createAssessmentLine = (request: { readonly partial: RunAssessment 
     case "forfeiture":
       return createForfeitureAssessmentLine({ partial });
     case "carried-standing":
-      return `carried standing ${partial.assessedBy}: ${counted({ count: partial.carried, noun: "carried record" })} not checked against the base in this run`;
+      return `carried standing ${partial.assessedBy}: ${counted({ count: partial.carried, noun: "carried record" })} not checked against the base in this run; a run given a base revision checks them`;
   }
 };
 

@@ -222,6 +222,14 @@ export const assessmentScopeOf = (request: { readonly report: RunReport }): Asse
 const verdictLine = (request: { readonly report: RunReport }): string =>
   `verdict: ${runVerdictOf(request)}${assessmentScopeOf(request)}`;
 
+const createReportTailLines = (request: { readonly report: RunReport }): readonly string[] => [
+  ...countFindingsByCheck({ findings: request.report.findings }).map(
+    ({ check, count }) => `findings for ${check}: ${count}`,
+  ),
+  ...request.report.assessment.map((partial) => createAssessmentLine({ partial })),
+  verdictLine(request),
+];
+
 export const renderRunSectionsText = (request: RunReportRequest): string =>
   RUN_SECTION_NAMES.map((name) => createPrintedSection({ name, run: request }))
     .filter((section) => section.lines.length > 0)
@@ -297,7 +305,8 @@ export const renderRunReportText = (request: RunReportTextRequest): string => {
     .map((line) => `${line}\n`)
     .join("");
   const sections = renderRunSectionsText(request);
-  const counts = countFindingsByCheck({ findings: request.report.findings });
-  const countLines = counts.map(({ check, count }) => `findings for ${check}: ${count}\n`).join("");
-  return `${baseLines}${sections}${countLines}${verdictLine(request)}\n`;
+  const tail = createReportTailLines(request)
+    .map((line) => `${line}\n`)
+    .join("");
+  return `${baseLines}${sections}${tail}`;
 };
