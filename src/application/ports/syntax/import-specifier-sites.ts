@@ -1,16 +1,7 @@
 import type { LoadFailure } from "../../../domain/report/load-failure.ts";
 import type { RepoPath } from "../../../domain/repository/repo-path-types.ts";
 import type { Result } from "../../../domain/result.ts";
-
-export type ImportSpecifierSite =
-  | {
-      readonly site: "literal";
-      readonly text: string;
-      readonly start: number;
-      readonly end: number;
-      readonly line: number;
-    }
-  | { readonly site: "computed"; readonly line: number };
+import type { ImportSpecifierSite } from "../../../domain/runner/written-import-types.ts";
 
 export type ReadImportSpecifierSites = (request: {
   readonly file: RepoPath;
