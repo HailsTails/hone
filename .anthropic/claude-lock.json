@@ -17,10 +17,10 @@
     "./agents/hone-reviewer.md": {
       "kind": "agent",
       "id": "agent_0166AL4hhkfnEMEUkbcRkeXR",
-      "version": "6",
-      "hash": "577ab9df4ebd1b9a261905000d43faeb",
-      "remote_hash": "69a74a5bc92517429509529710d8f7dc",
-      "stamp": "6"
+      "version": "7",
+      "hash": "52c45e2068fed1a9567a0d72dfce25bb",
+      "remote_hash": "c1020e0d965bf743cd171265e2835548",
+      "stamp": "7"
     },
     "./agents/hone-triager.md": {
       "kind": "agent",
