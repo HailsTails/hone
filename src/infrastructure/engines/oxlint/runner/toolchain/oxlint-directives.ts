@@ -6,6 +6,7 @@ import {
 } from "../../../../../domain/runner/runner-failure.ts";
 import { createSlashedPath } from "../../../protocol/toolchain/slashed-path.ts";
 import { runOxlintProcess, type Diagnostic, type OxlintInvocation } from "./oxlint-diagnostics.ts";
+import { createOxlintText } from "./oxlint-text.ts";
 
 const disableMarker = /(?:oxlint|eslint)-disable/u;
 export const OXLINT_DIRECTIVE_OPTIONS = ["--report-unused-disable-directives"];
@@ -36,11 +37,17 @@ const mapDiagnosticToDirective = (request: {
     span === undefined ||
     span.offset + span.length > source.length
   )
-    return createToolFailure({ detail: `${filename}: ${diagnostic.message}` });
+    return createToolFailure({
+      fault: {
+        kind: "oxlint-message-unplaced",
+        file: filename,
+        message: createOxlintText({ text: diagnostic.message }),
+      },
+    });
   const comment = source.subarray(span.offset, span.offset + span.length).toString();
   const marker = disableMarker.exec(comment);
   if (marker === null)
-    return createToolFailure({ detail: `${filename}: Oxlint reported an unknown directive` });
+    return createToolFailure({ fault: { kind: "oxlint-directive-unknown", file: filename } });
   const start = span.offset + Buffer.byteLength(comment.slice(0, marker.index));
   return {
     outcome: "ok",

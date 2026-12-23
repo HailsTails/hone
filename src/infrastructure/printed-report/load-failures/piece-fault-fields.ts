@@ -26,6 +26,15 @@ export const PIECE_FAULT_FIELDS: FailureFieldsTable<PieceFault, unknown> = {
   "check-on-another-engine": ({ failure }) => [
     `its check ${failure.address} runs on ${failure.engine}, not on ${failure.runner}`,
   ],
+  "oxlint-plugin-on-team-check": ({ failure }) => [
+    `its check ${failure.address} names an Oxlint plugin, which only a check of ${TOOL_IDENTITY.name}'s own may do`,
+  ],
+  "oxlint-naming-options-typed": ({ failure }) => [
+    `its check ${failure.address} filters naming options by type, which Oxlint's naming rule cannot do`,
+  ],
+  "oxlint-rule-reads-no-types": ({ failure }) => [
+    `the installed Oxlint lists no type-aware rule ${failure.rule}; name one it lists, or one of ${failure.untyped.join(", ")}`,
+  ],
   "root-not-absolute": () => [TEXT_FORM_REFUSALS["absolute-path"]],
   "on-another-root": () => [
     "the piece is on a different root from the repository, so the committed projection cannot import it by a relative path",

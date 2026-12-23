@@ -6,6 +6,7 @@ import {
   createToolFailure,
   type RunnerFailure,
 } from "../../../../../domain/runner/runner-failure.ts";
+import { readDocumentFields } from "../../../../content-files/document-fields.ts";
 import { runOxlintCommand } from "./oxlint-command.ts";
 import { readOxlintJson } from "./oxlint-diagnostics.ts";
 
@@ -21,17 +22,19 @@ export type ReadTypeAwareRules = (request: {
 export const readTypeAwareRules: ReadTypeAwareRules = (request) => {
   const ran = runOxlintCommand({ ...request, arguments: ["--rules", "--format=json"] });
   if (ran.outcome === "failed") return ran;
-  const listed = readOxlintJson({ text: ran.value, absent: "Oxlint listed no rules" });
+  const listed = readOxlintJson({ text: ran.value, output: "rules" });
   if (listed.outcome === "failed") return listed;
-  const rules = listedRulesSchema.safeParse(listed.value);
-  return rules.success
-    ? {
+  const rules = readDocumentFields({ schema: listedRulesSchema, document: listed.value });
+  return rules.outcome === "failed"
+    ? createToolFailure({
+        fault: { kind: "oxlint-output-refused", output: "rules", fields: rules.error },
+      })
+    : {
         outcome: "ok",
         value: new Set(
-          rules.data
+          rules.value
             .filter((rule) => rule["type_aware"])
             .map(({ scope, value: name }) => `${scope}/${name}`),
         ),
-      }
-    : createToolFailure({ detail: z.prettifyError(rules.error) });
+      };
 };

@@ -1,26 +1,19 @@
 import type { AbsolutePath } from "../../../../../domain/repository/absolute-path-types.ts";
-import { isAbsolutePath } from "../../../../../domain/repository/absolute-path.ts";
 import type { Result } from "../../../../../domain/result.ts";
-import {
-  createToolFailure,
-  type RunnerFailure,
-} from "../../../../../domain/runner/runner-failure.ts";
-import {
-  createDefaultDirectoryPort,
-  createDefaultFileTextPort,
-} from "../../../../node/file-system/file-system-port.ts";
+import type { RunnerFailure } from "../../../../../domain/runner/runner-failure.ts";
+import type { TypeNeed } from "../../../../../domain/runner/type-need.ts";
 import { runInFreshDirectory } from "../../../../node/file-system/temporary-directory-port.ts";
-import { createDefaultPathPort } from "../../../../node/path-port.ts";
-import { mapTemporaryDirectoryFailureToText } from "../../../../printed-report/temporary-directory-failure-text.ts";
 import { mapRulesToTypeNeed, type SelectedOxlintRule } from "../selected-rule.ts";
 import { createMeasurementConfiguration } from "./measurement-configuration.ts";
 import { runOxlintProcess, mapDiagnosticsToSites, type OxlintSite } from "./oxlint-diagnostics.ts";
 import { disableInspection } from "./oxlint-directives.ts";
+import {
+  mapWorkspaceFailureToRunnerFailure,
+  OXLINT_CONFIGURATION,
+  writeWorkspaceFile,
+  writeWorkspaceFolder,
+} from "./oxlint-workspace.ts";
 
-const path = createDefaultPathPort({});
-const directories = createDefaultDirectoryPort({});
-const text = createDefaultFileTextPort({});
-const CONFIGURATION = ".oxlintrc.json";
 const EXAMPLE_TSCONFIG = {
   compilerOptions: {
     strict: true,
@@ -32,7 +25,7 @@ const EXAMPLE_TSCONFIG = {
   include: ["sources"],
 };
 const CATEGORIES = { correctness: "off" };
-const NO_FAILURE: Result<null, RunnerFailure> = { outcome: "ok", value: null };
+const PREPARED: Result<null, RunnerFailure> = { outcome: "ok", value: null };
 
 export type RunOxlint = (request: {
   readonly cli: string;
@@ -41,54 +34,39 @@ export type RunOxlint = (request: {
   readonly sources: readonly { readonly fileName: string; readonly source: string }[];
 }) => Promise<Result<readonly OxlintSite[], RunnerFailure>>;
 
-const write = (request: {
-  readonly folder: AbsolutePath;
-  readonly file: string;
-  readonly contents: string;
-}): Result<null, RunnerFailure> => {
-  const written = text.write({
-    path: path.join({ segments: [request.folder, request.file] }),
-    text: request.contents,
-  });
-  return written.outcome === "failed"
-    ? createToolFailure({ detail: written.error.detail })
-    : NO_FAILURE;
-};
+const runSteps = (request: {
+  readonly steps: readonly (() => Result<string, RunnerFailure>)[];
+}): Result<null, RunnerFailure> =>
+  request.steps.reduce<Result<null, RunnerFailure>>((previous, step) => {
+    if (previous.outcome === "failed") return previous;
+    const stepped = step();
+    return stepped.outcome === "failed" ? stepped : previous;
+  }, PREPARED);
 
-const writeEach = (request: {
+const mapSourcesToWrites = (request: {
   readonly folder: AbsolutePath;
   readonly sources: ReadonlyMap<string, Buffer>;
-}): Result<null, RunnerFailure> =>
-  [...request.sources].reduce<Result<null, RunnerFailure>>(
-    (previous, [file, source]) =>
-      previous.outcome === "failed"
-        ? previous
-        : write({ folder: request.folder, file, contents: source.toString() }),
-    NO_FAILURE,
+}): readonly (() => Result<string, RunnerFailure>)[] =>
+  [...request.sources].map(
+    ([file, source]) =>
+      () =>
+        writeWorkspaceFile({ folder: request.folder, file, contents: source.toString() }),
   );
 
-const createDirectory = (folder: string): Result<null, RunnerFailure> => {
-  if (!isAbsolutePath(folder))
-    return createToolFailure({ detail: `Expected an absolute path: ${folder}` });
-  const created = directories.create({ path: folder });
-  return created.outcome === "failed"
-    ? createToolFailure({ detail: created.error.detail })
-    : NO_FAILURE;
-};
-
-const createSourceDirectories = (request: {
+const mapTypeNeedToWrites = (request: {
   readonly folder: AbsolutePath;
-  readonly files: readonly string[];
-}): Result<null, RunnerFailure> =>
-  request.files.reduce<Result<null, RunnerFailure>>(
-    (previous, file) =>
-      previous.outcome === "failed"
-        ? previous
-        : createDirectory(
-            path.directoryOf({ path: path.join({ segments: [request.folder, file] }) }),
-          ),
-    NO_FAILURE,
-  );
+  readonly typeNeed: TypeNeed;
+}): readonly (() => Result<string, RunnerFailure>)[] =>
+  request.typeNeed === "needs-types"
+    ? [
+        () =>
+          writeWorkspaceFile({
+            folder: request.folder,
+            file: "tsconfig.json",
+            contents: JSON.stringify(EXAMPLE_TSCONFIG),
+          }),
+      ]
+    : [];
 
 type OxlintRequest = Parameters<RunOxlint>[0];
 
@@ -105,42 +83,43 @@ const runInWorkspace = (
     cli: request.cli,
     folder: request.folder,
     files,
-    config: CONFIGURATION,
+    config: OXLINT_CONFIGURATION,
     targets: ["sources"],
   };
-  const categories = write({
-    folder: request.folder,
-    file: CONFIGURATION,
-    contents: JSON.stringify({ categories: CATEGORIES }),
+  const { folder } = request;
+  const prepared = runSteps({
+    steps: [
+      () =>
+        writeWorkspaceFile({
+          folder,
+          file: OXLINT_CONFIGURATION,
+          contents: JSON.stringify({ categories: CATEGORIES }),
+        }),
+      ...files.map((file) => () => writeWorkspaceFolder({ folder, file })),
+      ...mapSourcesToWrites({ folder, sources }),
+    ],
   });
-  if (categories.outcome === "failed") return categories;
-  const directoriesMade = createSourceDirectories({ folder: request.folder, files });
-  if (directoriesMade.outcome === "failed") return directoriesMade;
-  const sourcesWritten = writeEach({ folder: request.folder, sources });
-  if (sourcesWritten.outcome === "failed") return sourcesWritten;
+  if (prepared.outcome === "failed") return prepared;
   const withDisablesRemoved = disableInspection.createSourcesWithoutDisables({
     ...invocation,
     sources,
   });
   if (withDisablesRemoved.outcome === "failed") return withDisablesRemoved;
-  const strippedWritten = writeEach({ folder: request.folder, sources: withDisablesRemoved.value });
-  if (strippedWritten.outcome === "failed") return strippedWritten;
   const measurement = createMeasurementConfiguration(request.rules);
-  const measurementWritten = write({
-    folder: request.folder,
-    file: CONFIGURATION,
-    contents: JSON.stringify(measurement),
-  });
-  if (measurementWritten.outcome === "failed") return measurementWritten;
   const typeNeed = mapRulesToTypeNeed(request.rules);
-  if (typeNeed === "needs-types") {
-    const tsconfigWritten = write({
-      folder: request.folder,
-      file: "tsconfig.json",
-      contents: JSON.stringify(EXAMPLE_TSCONFIG),
-    });
-    if (tsconfigWritten.outcome === "failed") return tsconfigWritten;
-  }
+  const measurementPrepared = runSteps({
+    steps: [
+      ...mapSourcesToWrites({ folder, sources: withDisablesRemoved.value }),
+      () =>
+        writeWorkspaceFile({
+          folder,
+          file: OXLINT_CONFIGURATION,
+          contents: JSON.stringify(measurement),
+        }),
+      ...mapTypeNeedToWrites({ folder, typeNeed }),
+    ],
+  });
+  if (measurementPrepared.outcome === "failed") return measurementPrepared;
   const selected = Object.keys(measurement.rules);
   const diagnostics = runOxlintProcess({
     ...invocation,
@@ -161,11 +140,9 @@ const runInFreshWorkspace = (
     prefix: ".hone-oxlint-",
     use: (folder) => runInWorkspace({ ...request, folder }),
   });
-  if (ran.outcome === "ok") return ran;
-  const { error } = ran;
-  return error.kind === "temporary-directory-failed"
-    ? createToolFailure({ detail: mapTemporaryDirectoryFailureToText({ failure: error.failure }) })
-    : { outcome: "failed", error };
+  return ran.outcome === "failed"
+    ? mapWorkspaceFailureToRunnerFailure({ failure: ran.error })
+    : ran;
 };
 
 export const runOxlint: RunOxlint = async (request) =>

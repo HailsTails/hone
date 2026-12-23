@@ -36,6 +36,7 @@ export const TEXT_FORM_REFUSALS: { readonly [Form in TextForm]: string } = {
   "test-file-suffix": "is not the name part before the extension, such as test",
   "folder-name": "is not one folder name of letters, digits, _ and -",
   "piece-module": "is not a path inside the piece folder ending in .ts, or .js in a built install",
+  "oxlint-rule-id": "is not a plugin name and a rule name joined by /, such as eslint/max-params",
 };
 
 const FIELD_REFUSAL_FIELDS: FailureFieldsTable<FieldRefusal, unknown> = {

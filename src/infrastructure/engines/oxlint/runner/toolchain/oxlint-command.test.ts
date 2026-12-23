@@ -52,7 +52,10 @@ describe("runOxlintCommand", () => {
 
     expect(ran).toEqual({
       outcome: "failed",
-      error: { kind: "tool-failed", detail: { kind: "unconverted", text: "broken config" } },
+      error: {
+        kind: "tool-failed",
+        detail: { kind: "parser-text", parser: "oxlint", text: "broken config" },
+      },
     });
   });
 
@@ -70,8 +73,13 @@ describe("runOxlintCommand", () => {
       error: {
         kind: "tool-failed",
         detail: {
-          kind: "unconverted",
-          text: expect.stringMatching(/\bSIGKILL\n.*half a config$/su),
+          kind: "oxlint-run-failed",
+          failure: {
+            kind: "terminated",
+            signal: "SIGKILL",
+            stdout: "",
+            stderr: "half a config",
+          },
         },
       },
     });
@@ -86,8 +94,35 @@ describe("runOxlintCommand", () => {
       outcome: "failed",
       error: {
         kind: "tool-failed",
-        detail: { kind: "unconverted", text: expect.stringMatching(/ENOENT$/) },
+        detail: {
+          kind: "oxlint-run-failed",
+          failure: {
+            kind: "launch-failed",
+            parserText: {
+              kind: "parser-text",
+              parser: "node",
+              text: expect.stringMatching(/ENOENT$/),
+            },
+            stdout: "",
+            stderr: "",
+          },
+        },
       },
+    });
+  });
+
+  it("fails as the tool with the status of a process that exits without a word", () => {
+    const folder = absolutePathSchema.parse(import.meta.dirname);
+
+    const ran = runOxlintCommand({
+      cli: "--eval",
+      folder,
+      arguments: ["process.exitCode = 37;"],
+    });
+
+    expect(ran).toEqual({
+      outcome: "failed",
+      error: { kind: "tool-failed", detail: { kind: "oxlint-silent-exit", status: 37 } },
     });
   });
 });
