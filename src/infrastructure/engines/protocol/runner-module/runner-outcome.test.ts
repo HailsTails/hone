@@ -31,7 +31,12 @@ describe("createRunnerFailed", () => {
   it("gives the failure as a failed runner of the mechanism", () => {
     const failed = createRunnerFailed({
       mechanism: "oxlint",
-      failures: [{ kind: "team-config-unloadable", detail: "crashed" }],
+      failures: [
+        {
+          kind: "team-config-unloadable",
+          detail: { kind: "parser-text", parser: "eslint", text: "crashed" },
+        },
+      ],
     });
 
     expect(failed).toStrictEqual({
@@ -39,7 +44,12 @@ describe("createRunnerFailed", () => {
       error: {
         kind: "runner-failed",
         mechanism: "oxlint",
-        failures: [{ kind: "team-config-unloadable", detail: "crashed" }],
+        failures: [
+          {
+            kind: "team-config-unloadable",
+            detail: { kind: "parser-text", parser: "eslint", text: "crashed" },
+          },
+        ],
       },
     });
   });
@@ -182,7 +192,12 @@ describe("runRunnerCall", () => {
   it("gives the runner's own failure as a failed runner of the mechanism", async () => {
     const call = vi.fn().mockResolvedValue({
       outcome: "failed",
-      error: [{ kind: "team-config-unloadable", detail: "crashed" }],
+      error: [
+        {
+          kind: "team-config-unloadable",
+          detail: { kind: "parser-text", parser: "eslint", text: "crashed" },
+        },
+      ],
     });
 
     const called = await runRunnerCall({
@@ -196,7 +211,12 @@ describe("runRunnerCall", () => {
       error: {
         kind: "runner-failed",
         mechanism: "oxlint",
-        failures: [{ kind: "team-config-unloadable", detail: "crashed" }],
+        failures: [
+          {
+            kind: "team-config-unloadable",
+            detail: { kind: "parser-text", parser: "eslint", text: "crashed" },
+          },
+        ],
       },
     });
   });
@@ -215,7 +235,12 @@ describe("runRunnerCall", () => {
       error: {
         kind: "runner-failed",
         mechanism: "oxlint",
-        failures: [{ kind: "runner-invalid-output", detail: "✖ Invalid input" }],
+        failures: [
+          {
+            kind: "runner-invalid-output",
+            detail: { kind: "unconverted", text: "✖ Invalid input" },
+          },
+        ],
       },
     });
   });
@@ -237,7 +262,7 @@ describe("runRunnerCall", () => {
         failures: [
           {
             kind: "runner-invalid-output",
-            detail: "the runner call threw or rejected: gone",
+            detail: { kind: "unconverted", text: "the runner call threw or rejected: gone" },
           },
         ],
       },

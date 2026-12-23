@@ -218,7 +218,10 @@ describe("createFlaggedFormsPort", () => {
       outcome: "failed",
       error: [
         { kind: "tool-failed", detail: { kind: "unconverted", text: "broken" } },
-        { kind: "plugin-conflict", detail: "two plugins named acme" },
+        {
+          kind: "plugin-conflict",
+          detail: { kind: "parser-text", parser: "eslint", text: "two plugins named acme" },
+        },
       ],
     });
     const path = {

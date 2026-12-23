@@ -136,7 +136,10 @@ describe("runnerCallResultSchema", () => {
       outcome: "failed",
       error: [
         { kind: "tool-failed", detail: { kind: "unconverted", text: "crashed" } },
-        { kind: "plugin-conflict", detail: "two plugins named acme" },
+        {
+          kind: "plugin-conflict",
+          detail: { kind: "parser-text", parser: "eslint", text: "two plugins named acme" },
+        },
       ],
     } as const;
 

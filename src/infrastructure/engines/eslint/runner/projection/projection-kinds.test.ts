@@ -13,8 +13,7 @@ describe("createEslintProjectionFiles", () => {
   it("builds hone.eslint.mjs, the checks file and their declarations for the mjs kind", () => {
     const files = createEslintProjectionFiles();
 
-    assert(files.outcome === "ok");
-    expect(files.value.checks.mjs).toEqual({
+    expect(files.checks.mjs).toEqual({
       kind: "mjs",
       configuration: "hone.eslint.mjs",
       declaration: "hone.eslint.d.mts",
@@ -27,8 +26,7 @@ describe("createEslintProjectionFiles", () => {
   it("builds hone.eslint.ts and the checks file for the ts kind, imported as JavaScript", () => {
     const files = createEslintProjectionFiles();
 
-    assert(files.outcome === "ok");
-    expect(files.value.checks.ts).toEqual({
+    expect(files.checks.ts).toEqual({
       kind: "ts",
       configuration: "hone.eslint.ts",
       checks: "hone.eslint.checks.ts",

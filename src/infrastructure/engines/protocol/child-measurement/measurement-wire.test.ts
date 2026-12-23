@@ -134,7 +134,12 @@ describe("runEnginesMeasurement", () => {
         failure: {
           kind: "engine-failed",
           engine: "eslint",
-          failures: [{ kind: "team-config-unloadable", detail: "eslint.config.mjs threw" }],
+          failures: [
+            {
+              kind: "team-config-unloadable",
+              detail: { kind: "parser-text", parser: "eslint", text: "eslint.config.mjs threw" },
+            },
+          ],
         },
       },
     });
@@ -156,7 +161,7 @@ describe("runEnginesMeasurement", () => {
     expect(write.mock.calls).toEqual([
       [
         {
-          text: '{"outcome":"not-loaded","failure":{"context":"engines","failure":{"kind":"engine-failed","engine":"eslint","failures":[{"kind":"team-config-unloadable","detail":"eslint.config.mjs threw"}]}}}',
+          text: '{"outcome":"not-loaded","failure":{"context":"engines","failure":{"kind":"engine-failed","engine":"eslint","failures":[{"kind":"team-config-unloadable","detail":{"kind":"parser-text","parser":"eslint","text":"eslint.config.mjs threw"}}]}}}',
         },
       ],
     ]);
@@ -394,7 +399,7 @@ describe("decodeMeasuredRuns", () => {
       status: 0,
       stderr: "",
       reply:
-        '{"outcome":"measured","runs":[{"mechanism":"eslint","coverableKinds":[],"report":{"outcome":"failed","error":{"kind":"team-config-unloadable","detail":"eslint.config.mjs threw"}},"comparedOutputs":[]}]}',
+        '{"outcome":"measured","runs":[{"mechanism":"eslint","coverableKinds":[],"report":{"outcome":"failed","error":{"kind":"team-config-unloadable","detail":{"kind":"parser-text","parser":"eslint","text":"eslint.config.mjs threw"}}},"comparedOutputs":[]}]}',
     });
 
     expect(runs).toEqual({

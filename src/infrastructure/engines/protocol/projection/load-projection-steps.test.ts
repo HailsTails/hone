@@ -222,7 +222,9 @@ describe("mapRunnerModuleToProjectionSteps", () => {
 
     expect(planned).toEqual({
       outcome: "failed",
-      error: [{ kind: "runner-invalid-output", detail: "cannot be read" }],
+      error: [
+        { kind: "runner-invalid-output", detail: { kind: "unconverted", text: "cannot be read" } },
+      ],
     });
   });
 
@@ -244,7 +246,10 @@ describe("mapRunnerModuleToProjectionSteps", () => {
     expect(planned).toEqual({
       outcome: "failed",
       error: [
-        { kind: "runner-invalid-output", detail: expect.stringContaining("projectionSteps") },
+        {
+          kind: "runner-invalid-output",
+          detail: { kind: "unconverted", text: expect.stringContaining("projectionSteps") },
+        },
       ],
     });
   });
@@ -272,7 +277,12 @@ describe("mapRunnerModuleToProjectionSteps", () => {
 
     expect(planned).toEqual({
       outcome: "failed",
-      error: [{ kind: "runner-invalid-output", detail: expect.any(String) }],
+      error: [
+        {
+          kind: "runner-invalid-output",
+          detail: { kind: "unconverted", text: expect.any(String) },
+        },
+      ],
     });
   });
 
@@ -301,7 +311,12 @@ describe("mapRunnerModuleToProjectionSteps", () => {
 
     expect(returned).toEqual({
       outcome: "failed",
-      error: [{ kind: "runner-invalid-output", detail: expect.any(String) }],
+      error: [
+        {
+          kind: "runner-invalid-output",
+          detail: { kind: "unconverted", text: expect.any(String) },
+        },
+      ],
     });
   });
 
@@ -334,7 +349,12 @@ describe("mapRunnerModuleToProjectionSteps", () => {
 
     expect(returned).toEqual({
       outcome: "failed",
-      error: [{ kind: "runner-invalid-output", detail: expect.any(String) }],
+      error: [
+        {
+          kind: "runner-invalid-output",
+          detail: { kind: "unconverted", text: expect.any(String) },
+        },
+      ],
     });
   });
 
@@ -362,7 +382,10 @@ describe("mapRunnerModuleToProjectionSteps", () => {
     expect(planned).toEqual({
       outcome: "failed",
       error: [
-        { kind: "runner-invalid-output", detail: expect.stringContaining("the plan fell over") },
+        {
+          kind: "runner-invalid-output",
+          detail: { kind: "unconverted", text: expect.stringContaining("the plan fell over") },
+        },
       ],
     });
   });

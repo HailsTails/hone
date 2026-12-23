@@ -9,7 +9,7 @@ import {
   createChecksModuleText,
   createChecksProjectionText,
 } from "../../../src/infrastructure/engines/eslint/runner/projection/checks-projection.ts";
-import { eslintBoundaryFor } from "../../../src/infrastructure/engines/eslint/runner/toolchain/eslint-boundary-load.ts";
+import { loadEslintBoundary } from "../../../src/infrastructure/engines/eslint/runner/toolchain/eslint-boundary-load.ts";
 import {
   loadParsePort,
   typeScriptPeersNamed,
@@ -162,7 +162,7 @@ describe.each(ESLINT_LINES)(
     it.each(["bundler", "nodenext"] as const)(
       "compiles on its own under strict with skipLibCheck off, under %s resolution",
       async (resolution) => {
-        const boundary = await eslintBoundaryFor({ version });
+        const boundary = await loadEslintBoundary({ version });
         assert(boundary.outcome === "ok", "the ESLint line has a boundary");
 
         const diagnostics = await createDefaultConsumerTypesPort({
@@ -186,7 +186,7 @@ describe.each(ESLINT_LINES)(
   ({ folder, version }) => {
     describe.each(["bundler", "nodenext"] as const)("under %s resolution", (resolution) => {
       it("compiles .ts configs for the root projection and a package slice with the declarations beside them, a .ts config importing a ts kind projection as ./hone.eslint.js, and the plugin as ESLint's plugin type", async () => {
-        const boundary = await eslintBoundaryFor({ version });
+        const boundary = await loadEslintBoundary({ version });
         assert(boundary.outcome === "ok", "the ESLint line has a boundary");
         const plugin = await EMITTED_PLUGIN;
         assert(plugin.outcome === "ok", "the plugin's declarations are emitted");
@@ -234,7 +234,7 @@ export default defineConfig([...hone, { files: ["**/*.ts"], rules: {} }]);
       });
 
       it("compiles checked .mjs configs for the root projection and a package slice with the declarations beside them", async () => {
-        const boundary = await eslintBoundaryFor({ version });
+        const boundary = await loadEslintBoundary({ version });
         assert(boundary.outcome === "ok", "the ESLint line has a boundary");
         const plugin = await EMITTED_PLUGIN;
         assert(plugin.outcome === "ok", "the plugin's declarations are emitted");
@@ -265,7 +265,7 @@ export default defineConfig([...hone, { files: ["**/*.ts"], rules: {} }]);
       });
 
       it("types the default export as an array of the configs Hone writes, so using it as a string names both ways it is not one", async () => {
-        const boundary = await eslintBoundaryFor({ version });
+        const boundary = await loadEslintBoundary({ version });
         assert(boundary.outcome === "ok", "the ESLint line has a boundary");
         const plugin = await EMITTED_PLUGIN;
         assert(plugin.outcome === "ok", "the plugin's declarations are emitted");

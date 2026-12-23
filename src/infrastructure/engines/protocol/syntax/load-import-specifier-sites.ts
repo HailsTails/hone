@@ -10,7 +10,7 @@ import type {
   ReadImportSpecifierSites,
 } from "../../../../application/ports/syntax/import-specifier-sites.ts";
 import type { EngineId } from "../../../../domain/rule-set/identifier-types.ts";
-import { runnerInvalidOutput } from "../../../../domain/runner/runner-failure.ts";
+import { createInvalidOutputFailure } from "../../../../domain/runner/runner-failure.ts";
 import {
   createRunnerFailed,
   loadRunnerModule,
@@ -59,7 +59,7 @@ const createCheckedSitesReader =
   (sitesRequest) => {
     const sites = sitesSchema.safeParse(request.read(sitesRequest));
     if (sites.success) return { outcome: "ok", value: sites.data };
-    const failure = runnerInvalidOutput({ detail: z.prettifyError(sites.error) }).error;
+    const failure = createInvalidOutputFailure({ detail: z.prettifyError(sites.error) }).error;
     return createRunnerFailed({ mechanism: request.mechanism, failures: [failure] });
   };
 

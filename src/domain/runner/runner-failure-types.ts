@@ -1,5 +1,8 @@
+import type { ParserText } from "../report/parser-text.ts";
 import type { PieceFailure } from "./piece-failure-types.ts";
 import type { PieceFault } from "./piece-fault.ts";
+import type { RunnerOutputFault } from "./runner-output-fault.ts";
+import type { TeamConfigFault } from "./team-config-fault.ts";
 import type { ToolFault } from "./tool-fault.ts";
 
 type PeerKinds = readonly ["required", "optional"];
@@ -35,9 +38,9 @@ export type RunnerFailure =
   | { readonly kind: "pieces-on-old-names"; readonly pieces: readonly PieceOnOldNames[] }
   | { readonly kind: "pieces-on-old-entry"; readonly pieceRoots: readonly string[] }
   | { readonly kind: "tool-failed"; readonly detail: ToolFault }
-  | { readonly kind: "plugin-conflict"; readonly detail: string }
-  | { readonly kind: "team-config-unloadable"; readonly detail: string }
-  | { readonly kind: "runner-invalid-output"; readonly detail: string }
+  | { readonly kind: "plugin-conflict"; readonly detail: ParserText<"eslint"> }
+  | { readonly kind: "team-config-unloadable"; readonly detail: TeamConfigFault }
+  | { readonly kind: "runner-invalid-output"; readonly detail: RunnerOutputFault }
   | { readonly kind: "toolchain-unavailable"; readonly peers: UnavailablePeers }
   | {
       readonly kind: "toolchain-shadowed";

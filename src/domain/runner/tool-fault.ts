@@ -1,4 +1,7 @@
+import type { FieldRefused } from "../report/field-refused.ts";
+import type { ParserText } from "../report/parser-text.ts";
 import type { UnconvertedText } from "../report/unconverted-text.ts";
+import type { RepoPath } from "../repository/repo-path-types.ts";
 import type { PieceFault } from "./piece-fault.ts";
 
 export type HonePluginFault =
@@ -6,11 +9,78 @@ export type HonePluginFault =
   | { readonly kind: "piece-unbuilt"; readonly pieceFile: string; readonly fault: PieceFault }
   | { readonly kind: "check-rule-missing"; readonly ruleId: string };
 
+export type EslintMajorUnsupported = {
+  readonly kind: "eslint-major-unsupported";
+  readonly version: string;
+};
+
+type ImportFault =
+  | { readonly kind: "hone-plugin-unimportable"; readonly importingDirectory: string }
+  | { readonly kind: "namespace-plugin-unimportable"; readonly importingDirectory: string }
+  | {
+      readonly kind: "reused-rules-unimportable";
+      readonly reuses: string;
+      readonly importingDirectory: string;
+    }
+  | {
+      readonly kind: "plugin-source-unimportable";
+      readonly namespace: string;
+      readonly source: string;
+      readonly importingDirectory: string;
+    };
+
+type InstallManifestFault =
+  | {
+      readonly kind: "install-manifest-unreadable";
+      readonly manifest: string;
+      readonly detail: string;
+    }
+  | {
+      readonly kind: "install-manifest-unparseable";
+      readonly manifest: string;
+      readonly detail: ParserText<"json">;
+    }
+  | { readonly kind: "install-manifest-unnamed"; readonly manifest: string };
+
+type SuppressionsFault =
+  | {
+      readonly kind: "suppressions-unparseable";
+      readonly location: RepoPath;
+      readonly detail: ParserText<"json">;
+    }
+  | {
+      readonly kind: "suppressions-refused";
+      readonly location: RepoPath;
+      readonly fields: readonly FieldRefused[];
+    }
+  | {
+      readonly kind: "suppression-outside-repository";
+      readonly location: RepoPath;
+      readonly key: string;
+    };
+
+type ProjectionFileFault =
+  | { readonly kind: "projection-unread"; readonly file: RepoPath }
+  | { readonly kind: "projection-unwritten"; readonly file: RepoPath; readonly detail: string }
+  | { readonly kind: "projection-unremoved"; readonly file: RepoPath; readonly detail: string };
+
 export type ToolFault =
   | UnconvertedText
+  | ParserText<"eslint">
   | HonePluginFault
+  | EslintMajorUnsupported
+  | ImportFault
+  | InstallManifestFault
+  | SuppressionsFault
+  | ProjectionFileFault
   | {
       readonly kind: "namespace-plugin-unbuilt";
       readonly namespace: string;
       readonly fault: PieceFault;
-    };
+    }
+  | { readonly kind: "rule-enabled-twice"; readonly namespace: string; readonly rule: string }
+  | { readonly kind: "rule-without-check"; readonly ruleId: string }
+  | { readonly kind: "check-not-on-eslint"; readonly address: string }
+  | { readonly kind: "linted-outside-repository"; readonly path: string }
+  | { readonly kind: "inline-config-unreadable"; readonly file: RepoPath }
+  | { readonly kind: "case-inline-config-unreadable"; readonly caseName: string };

@@ -1,4 +1,4 @@
-import { assert, describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import { runCheckConformance } from "../application/conformance/check-conformance.ts";
 import type { NamedConformancePort } from "../application/ports/engine/engine-port.ts";
@@ -113,7 +113,6 @@ describe("the ESLint checks runner on eslint-9, built as the shipped one is", ()
           projectedKinds: ESLINT_PROJECTED_KINDS,
           runnerOf: (toolchain) => {
             const projectionFiles = createEslintProjectionFiles();
-            assert(projectionFiles.outcome === "ok");
             const platform = {
               fileText: createDefaultFileTextPort({}),
               fileRemoval: createDefaultFileRemovalPort({}),
@@ -131,7 +130,7 @@ describe("the ESLint checks runner on eslint-9, built as the shipped one is", ()
             return createRequestChecksRunner({
               platform,
               ports: createChecksRunnerPorts(platform),
-              projectionFiles: projectionFiles.value,
+              projectionFiles,
             });
           },
         }),

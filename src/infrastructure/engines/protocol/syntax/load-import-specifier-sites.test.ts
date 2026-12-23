@@ -93,8 +93,10 @@ describe("createImportSpecifierSitesLoader", () => {
         failures: [
           {
             kind: "runner-invalid-output",
-            detail:
-              "✖ Invalid input: expected number, received undefined\n  → at [0].start\n✖ Invalid input: expected number, received undefined\n  → at [0].end\n✖ Too small: expected number to be >0\n  → at [0].line",
+            detail: {
+              kind: "unconverted",
+              text: expect.stringMatching(/ \[0\]\.start\n.* \[0\]\.end\n.* \[0\]\.line$/su),
+            },
           },
         ],
       },
@@ -104,7 +106,10 @@ describe("createImportSpecifierSitesLoader", () => {
   it("gives the runner's failure to load TypeScript as the walker's load failure", async () => {
     const installRoot = createAbsoluteRoot("/install");
     assert(installRoot.outcome === "ok");
-    const failure = { kind: "runner-invalid-output", detail: "typescript could not be loaded" };
+    const failure = {
+      kind: "runner-invalid-output",
+      detail: { kind: "unconverted", text: "typescript could not be loaded" },
+    };
     const runnerModuleOf = vi.fn<RunnerModuleOf>().mockResolvedValue({
       outcome: "ok",
       value: {
@@ -157,7 +162,12 @@ describe("createImportSpecifierSitesLoader", () => {
       error: {
         kind: "runner-failed",
         mechanism: "walker",
-        failures: [{ kind: "runner-invalid-output", detail: "✖ Invalid input" }],
+        failures: [
+          {
+            kind: "runner-invalid-output",
+            detail: { kind: "unconverted", text: "✖ Invalid input" },
+          },
+        ],
       },
     });
   });
@@ -252,7 +262,7 @@ describe("createImportSpecifierSitesLoader", () => {
         failures: [
           {
             kind: "runner-invalid-output",
-            detail: "the runner call threw or rejected: gone",
+            detail: { kind: "unconverted", text: "the runner call threw or rejected: gone" },
           },
         ],
       },

@@ -1664,7 +1664,12 @@ describe("measureEngines", () => {
       failure: {
         kind: "engine-failed",
         engine: "eslint",
-        failures: [{ kind: "team-config-unloadable", detail: "eslint.config.mjs threw" }],
+        failures: [
+          {
+            kind: "team-config-unloadable",
+            detail: { kind: "parser-text", parser: "eslint", text: "eslint.config.mjs threw" },
+          },
+        ],
       },
     };
     const stages = createStubStages({

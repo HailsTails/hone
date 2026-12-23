@@ -156,7 +156,7 @@ describe("namedMessageReadingOf", () => {
       outcome: "failed",
       error: {
         kind: "tool-failed",
-        detail: { kind: "unconverted", text: "src/a.ts: the inline config could not be read" },
+        detail: { kind: "inline-config-unreadable", file: "src/a.ts" },
       },
     });
   });

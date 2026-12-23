@@ -370,8 +370,8 @@ export default [
           {
             kind: "tool-failed",
             detail: {
-              kind: "unconverted",
-              text: expect.stringContaining("/repo/node_modules/@hailstails/hone/package.json"),
+              kind: "install-manifest-unnamed",
+              manifest: "/repo/node_modules/@hailstails/hone/package.json",
             },
           },
         ],
@@ -1260,50 +1260,6 @@ describe("createProjectionSteps reading namespace plugins", () => {
           ],
           plugin: "teamPlugin",
           rules: ["no-class-authoring"],
-        },
-      ],
-    });
-  });
-
-  it("fails when the folder of the file is not an absolute path", async () => {
-    assert(isEveryValue(ROOTS, isAbsolutePath));
-    const { repoRoot, installRoot } = ROOTS;
-    const built = createRepoPath("disciplines.eslint.mjs");
-    assert(built.outcome === "ok");
-    const firstEdition = createEdition("1");
-    assert(firstEdition.outcome === "ok");
-    const steps = createProjectionSteps({
-      fileText: createFileText(),
-      fileRemoval: { remove: vi.fn() },
-      path: { ...POSIX_PATH, directoryOf: () => "relative" },
-      moduleExtension: ".ts",
-    });
-    const rule = createRule({
-      pieceRoot: PIECE_ROOT,
-      edition: firstEdition.value,
-      settings: CLASS_SETTINGS,
-    });
-    const request = createRequest({
-      repoRoot,
-      installRoot,
-      projectionFile: built.value,
-      trackedPaths: [],
-      declaredConfigRoots: [],
-      rules: [rule],
-    });
-
-    const plugins = await steps.readNamespacePlugins({
-      ...request,
-      file: built.value,
-      requested: [{ namespace: "hone", importName: "piece0" }],
-    });
-
-    expect(plugins).toEqual({
-      outcome: "failed",
-      error: [
-        {
-          kind: "tool-failed",
-          detail: { kind: "unconverted", text: expect.stringContaining("disciplines.eslint.mjs") },
         },
       ],
     });
