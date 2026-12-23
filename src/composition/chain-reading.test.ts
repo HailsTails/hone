@@ -228,7 +228,7 @@ describe("readChains", () => {
 
   it.each([
     {
-      failure: "the repository resolves to no absolute path",
+      case: "the repository resolves to no absolute path",
       path: {
         ...PATH,
         resolve: ({ path }) => ({
@@ -237,16 +237,19 @@ describe("readChains", () => {
         }),
       } satisfies PathPort,
       moduleUrl: MODULE_URL,
-      detail: "arguments-invalid --repo shop resolves to no absolute path",
+      failure: { kind: "arguments-invalid", detail: "--repo shop resolves to no absolute path" },
     },
     {
-      failure: "the API was not loaded from a file",
+      case: "the API was not loaded from a file",
       path: PATH,
       moduleUrl: "https://example.com/rule-set.js",
-      detail:
-        "install-root-unresolvable https://example.com/rule-set.js the text is not a file: URL",
+      failure: {
+        kind: "install-root-unresolvable",
+        url: "https://example.com/rule-set.js",
+        detail: expect.any(String),
+      },
     },
-  ] as const)("fails as not read when $failure", ({ path, moduleUrl, detail }) => {
+  ] as const)("fails as not read when $case", ({ path, moduleUrl, failure }) => {
     const catalogueStagesOver = vi.fn<CatalogueStagesOver>();
 
     const read = readChains({
@@ -257,11 +260,14 @@ describe("readChains", () => {
       name: "no-hidden-effects",
     });
 
-    expect(read).toEqual({ outcome: "failed", error: { kind: "chain-not-read", detail } });
+    expect(read).toEqual({
+      outcome: "failed",
+      error: { kind: "chain-not-read", failure: { kind: "load-failed", failure } },
+    });
     expect(catalogueStagesOver).not.toHaveBeenCalled();
   });
 
-  it("fails as not read, with the run's load failure line, when the install holds no catalogue", () => {
+  it("fails as not read, with the run's load failure, when the install holds no catalogue", () => {
     const catalogueStagesOver = vi.fn<CatalogueStagesOver>().mockReturnValue({
       catalogue: vi.fn<VersionTwoStages["catalogue"]>().mockReturnValue({
         outcome: "failed",
@@ -289,12 +295,21 @@ describe("readChains", () => {
       outcome: "failed",
       error: {
         kind: "chain-not-read",
-        detail:
-          "load failure: catalogue-not-read /install/rules: the symptom catalogue is missing from this install; reinstall @hailstails/hone",
+        failure: {
+          kind: "run-load-failed",
+          failure: {
+            context: "shared",
+            failure: {
+              kind: "catalogue-not-read",
+              path: "/install/rules",
+              reason: { reason: "absent" },
+            },
+          },
+        },
       },
     });
   });
-  it("fails as not read, with one load failure line per failure of an engine", () => {
+  it("fails as not read, with the run's load failure, when an engine fails", () => {
     const catalogueStagesOver = vi.fn<CatalogueStagesOver>().mockReturnValue({
       catalogue: vi.fn<VersionTwoStages["catalogue"]>().mockReturnValue({
         outcome: "failed",
@@ -325,8 +340,20 @@ describe("readChains", () => {
       outcome: "failed",
       error: {
         kind: "chain-not-read",
-        detail:
-          "load failure: engine-failed eslint tool-failed the parser crashed\nload failure: engine-failed eslint plugin-conflict two plugins named acme",
+        failure: {
+          kind: "run-load-failed",
+          failure: {
+            context: "engines",
+            failure: {
+              kind: "engine-failed",
+              engine: "eslint",
+              failures: [
+                { kind: "tool-failed", detail: "the parser crashed" },
+                { kind: "plugin-conflict", detail: "two plugins named acme" },
+              ],
+            },
+          },
+        },
       },
     });
   });

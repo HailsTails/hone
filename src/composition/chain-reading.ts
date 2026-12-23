@@ -2,15 +2,13 @@ import type { PathPort } from "../application/ports/host/path-port.ts";
 import { readSettledCatalogue, type VersionTwoStages } from "../application/run/version-two-run.ts";
 import {
   type Chain,
-  type ChainReadingFailure,
   type ChainUnheld,
+  type ChainUnread,
   mapNameToChains,
 } from "../domain/language-layer/rule-chain.ts";
 import type { SymptomCatalogue } from "../domain/language-layer/symptom-catalogue.ts";
 import type { RunLoadFailure } from "../domain/report/run-load-failure.ts";
 import type { Result } from "../domain/result.ts";
-import { mapRunLoadFailureToLines } from "../infrastructure/printed-report/load-failures/load-failure-lines.ts";
-import { mapLoadFailureToDetail } from "../infrastructure/printed-report/load-failures/load-failure-text.ts";
 import { createRepositoryLocated, mapLocatedToLocations } from "./version-two-repository.ts";
 import type { VersionTwoLocations } from "./version-two-stages.ts";
 
@@ -46,7 +44,7 @@ export const readChains = (request: {
   readonly moduleUrl: string;
   readonly repo: string;
   readonly name: string;
-}): Result<readonly Chain[], ChainReadingFailure> => {
+}): Result<readonly Chain[], ChainUnheld | ChainUnread> => {
   const located = createRepositoryLocated({
     path: request.path,
     moduleUrl: request.moduleUrl,
@@ -56,7 +54,7 @@ export const readChains = (request: {
   if (located.outcome === "failed") {
     return {
       outcome: "failed",
-      error: { kind: "chain-not-read", detail: mapLoadFailureToDetail({ failure: located.error }) },
+      error: { kind: "chain-not-read", failure: { kind: "load-failed", failure: located.error } },
     };
   }
   const read = readCatalogueChains({
@@ -70,9 +68,7 @@ export const readChains = (request: {
         outcome: "failed",
         error: {
           kind: "chain-not-read",
-          detail: mapRunLoadFailureToLines({ failure: read.error, upgradeCommand: undefined }).join(
-            "\n",
-          ),
+          failure: { kind: "run-load-failed", failure: read.error },
         },
       }
     : read.value.chains;
