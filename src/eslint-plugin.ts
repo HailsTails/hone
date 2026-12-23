@@ -7,7 +7,7 @@ import { createDefaultDirectoryPort } from "./infrastructure/node/file-system/fi
 import { createDefaultFileTextPort } from "./infrastructure/node/file-system/file-text-port.ts";
 import { createDefaultModuleLoaderPort } from "./infrastructure/node/modules/module-loader-port.ts";
 import { createDefaultPathPort } from "./infrastructure/node/path-port.ts";
-import { mapApiLoadFailureToDetail } from "./infrastructure/printed-report/load-failures/api-load-failure-text.ts";
+import { mapPluginBuildFailureToMessage } from "./infrastructure/printed-report/load-failures/entry-load-failure-text.ts";
 
 export type HoneNodeVisit = { visit(...nodes: unknown[]): void }["visit"];
 
@@ -34,9 +34,7 @@ const built = await createEslintPlugin({
 });
 
 if (built.outcome === "failed") {
-  throw new Error(
-    `${TOOL_IDENTITY.packageName}/eslint-plugin cannot be built: ${mapApiLoadFailureToDetail({ failure: built.error })}`,
-  );
+  throw new Error(mapPluginBuildFailureToMessage({ failure: built.error }));
 }
 
 const { editions: builtEditions, ...builtPlugin } = built.value;
