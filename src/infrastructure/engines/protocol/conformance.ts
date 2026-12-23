@@ -149,7 +149,7 @@ const mapReturnedToConformance = (request: {
   };
 };
 
-type ConformingRunner = {
+export type ConformingRunner = {
   readonly conform: (request: {
     readonly bindings: readonly CheckBinding[];
     readonly cases: readonly SourceCase[];

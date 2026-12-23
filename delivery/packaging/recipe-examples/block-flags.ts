@@ -5,17 +5,13 @@ import type { Result } from "../../../src/domain/result.ts";
 import type { EngineId } from "../../../src/domain/rule-set/identifier-types.ts";
 import type { SourceCase } from "../../../src/domain/rule-set/rule-set-types.ts";
 import type { CheckBinding } from "../../../src/domain/runner/check-binding.ts";
-import { runChecksConformance } from "../../../src/infrastructure/engines/protocol/conformance.ts";
+import {
+  type ConformingRunner,
+  runChecksConformance,
+} from "../../../src/infrastructure/engines/protocol/conformance.ts";
 import { createBlockName, createBlockText, createTestText } from "./block-text.ts";
 import type { BlockFlag, BlockFlagsPort } from "./block-verdicts-port.ts";
 import type { ExampleBlock } from "./example-block.ts";
-
-export type ConformingRunner = {
-  readonly conform: (request: {
-    readonly bindings: readonly CheckBinding[];
-    readonly cases: readonly SourceCase[];
-  }) => Promise<unknown>;
-};
 
 type RunnersByEngine = Readonly<Record<EngineId, ConformingRunner>>;
 

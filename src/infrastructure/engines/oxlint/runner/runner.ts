@@ -4,7 +4,6 @@ import { gatheredOutcomes, listedOutcome } from "../../../../domain/gathered-out
 import type { AbsolutePath } from "../../../../domain/repository/absolute-path-types.ts";
 import type { Result } from "../../../../domain/result.ts";
 import type { SourceCase } from "../../../../domain/rule-set/rule-set-types.ts";
-import type { CheckBinding } from "../../../../domain/runner/check-binding.ts";
 import type { CheckNativeException } from "../../../../domain/runner/check-observations.ts";
 import type { ProjectionEntry } from "../../../../domain/runner/checks-run-report.ts";
 import { createConformBatches } from "../../../../domain/runner/conform-batches.ts";
@@ -23,10 +22,11 @@ import type {
 } from "../../protocol/checks/checks-runner-types.ts";
 import { createIncludeProjectionInstructions } from "./include-projection-instructions.ts";
 import { observeProjection, type ScopeObservation } from "./projection/observe.ts";
-import { createProjectionPlan } from "./projection/project.ts";
+import type { ProjectionRule } from "./projection/oxlint-projection.ts";
+import { createProjectionPlan, readProjectedRule } from "./projection/project.ts";
 import { findUntrackedConfig, OXLINT_PROJECTION } from "./projection/scopes.ts";
 import { readOxlintScriptExceptions } from "./script-exceptions.ts";
-import { listPeerFolders, readRule, type SelectedOxlintRule } from "./selected-rule.ts";
+import { listPeerFolders } from "./selected-rule.ts";
 import { runConfiguredOxlint } from "./toolchain/configured-oxlint.ts";
 import { createDisableInspectionSegments } from "./toolchain/disable-inspection.ts";
 import { runOxlint, type RunOxlint } from "./toolchain/oxlint-port.ts";
@@ -170,21 +170,10 @@ const project = (
   );
 };
 
-type BoundRule = { readonly binding: CheckBinding; readonly rule: SelectedOxlintRule };
-
-const readBoundRule = (request: {
-  readonly binding: CheckBinding;
-}): Result<BoundRule, RunnerFailure> => {
-  const rule = readRule(request);
-  return rule.outcome === "failed"
-    ? rule
-    : { outcome: "ok", value: { binding: request.binding, rule: rule.value } };
-};
-
 const lintRuleGroup = async (request: {
   readonly ports: Pick<OxlintRunnerPorts, "lint" | "readToolchain">;
   readonly workingDirectory: AbsolutePath;
-  readonly group: readonly BoundRule[];
+  readonly group: readonly ProjectionRule[];
   readonly cases: readonly SourceCase[];
 }): Promise<Result<readonly CheckCaseVerdict[], RunnerFailure>> => {
   const rules = request.group.map(({ rule }) => rule);
@@ -224,7 +213,9 @@ const createConform =
     Result<readonly CheckCaseVerdict[], RunnerFailure>
   > => {
     const bound = gatheredOutcomes({
-      outcomes: bindings.map((binding) => listedOutcome({ outcome: readBoundRule({ binding }) })),
+      outcomes: bindings.map((binding) =>
+        listedOutcome({ outcome: readProjectedRule({ binding }) }),
+      ),
     });
     if (bound.outcome === "failed") return bound;
     const workingDirectory = path.resolve({ path: "." });

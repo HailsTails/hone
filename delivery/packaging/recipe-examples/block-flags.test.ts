@@ -3,7 +3,8 @@ import { assert, describe, expect, it, vi } from "vitest";
 import { createRepoPath } from "../../../src/domain/repository/repo-path.ts";
 import { createEdition } from "../../../src/domain/rule-set/create-edition.ts";
 import type { CheckBinding, LintCheckBinding } from "../../../src/domain/runner/check-binding.ts";
-import { type ConformingRunner, createBlockFlagsPort } from "./block-flags.ts";
+import type { ConformingRunner } from "../../../src/infrastructure/engines/protocol/conformance.ts";
+import { createBlockFlagsPort } from "./block-flags.ts";
 
 const ANY = {
   address: "untyped-value#explicit-any",

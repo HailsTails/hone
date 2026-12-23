@@ -11,7 +11,7 @@ describe("createConformBatches", () => {
     expect(batches).toEqual([[{ key: "a" }, { key: "b" }, { key: "c" }]]);
   });
 
-  it("opens a new batch for an check whose key every open batch already holds", () => {
+  it("opens a new batch for a check whose key every open batch already holds", () => {
     const checks = [
       { key: "a", at: 1 },
       { key: "a", at: 2 },
