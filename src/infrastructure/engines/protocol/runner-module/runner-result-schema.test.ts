@@ -17,6 +17,57 @@ describe("remedySchema", () => {
 
     expect(parsed).toEqual({ success: true, data: { form: "a-ternary" } });
   });
+
+  it.each([
+    { kind: "reference-missing", reference: "./tsconfig.node.json" },
+    {
+      kind: "reference-ambiguous",
+      reference: "TSConfig.App.json",
+      matches: ["tsconfig.app.json", "TSCONFIG.APP.JSON"],
+    },
+    { kind: "reference-cycle", chain: ["tsconfig.json", "tsconfig.app.json", "tsconfig.json"] },
+    {
+      kind: "config-diagnostic",
+      diagnostics: [
+        {
+          code: 5083,
+          message: {
+            kind: "parser-text",
+            parser: "typescript",
+            text: "Cannot read file 'missing.json'.",
+          },
+        },
+      ],
+    },
+  ])("reads an unresolved reference's $kind reason beside its form", (reason) => {
+    const remedy = { form: "unresolved-reference", reason };
+
+    const parsed = remedySchema.safeParse(remedy);
+
+    expect(parsed).toEqual({ success: true, data: remedy });
+  });
+
+  it.each([
+    {
+      name: "an ambiguous reference with no match",
+      reason: { kind: "reference-ambiguous", reference: "a.json", matches: [] },
+    },
+    { name: "a cycle with no config", reason: { kind: "reference-cycle", chain: [] } },
+    { name: "a diagnostic with no entry", reason: { kind: "config-diagnostic", diagnostics: [] } },
+    {
+      name: "a diagnostic whose text another parser wrote",
+      reason: {
+        kind: "config-diagnostic",
+        diagnostics: [{ code: 1, message: { kind: "parser-text", parser: "json", text: "bad" } }],
+      },
+    },
+  ])("refuses $name", ({ reason }) => {
+    const remedy = { form: "unresolved-reference", reason };
+
+    const parsed = remedySchema.safeParse(remedy);
+
+    expect(parsed.success).toBe(false);
+  });
 });
 
 describe("checkCaseVerdictSchema", () => {

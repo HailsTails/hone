@@ -1,4 +1,5 @@
 import type { RepoPath } from "../../../../../domain/repository/repo-path-types.ts";
+import type { ConfigDiagnostic } from "../../../../../domain/runner/runner-result-types.ts";
 import type { WalkerDisk } from "../../runner/pieces/walker-piece.ts";
 import type { ReadConfigReferences } from "../../runner/toolchain/config-references.ts";
 import type { SyntaxApi } from "../../runner/toolchain/typescript-parse.ts";
@@ -26,7 +27,10 @@ export type ResolvedConfig =
       readonly effective: Readonly<Record<StrictOption, OptionState>>;
       readonly bases: readonly BaseConfig[];
     }
-  | { readonly kind: "unresolved"; readonly detail: string }
+  | {
+      readonly kind: "unresolved";
+      readonly diagnostics: readonly [ConfigDiagnostic, ...ConfigDiagnostic[]];
+    }
   | { readonly kind: "compiles-nothing" };
 
 export type CompilerOptionsResolution = {

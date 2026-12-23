@@ -35,7 +35,11 @@ import type { Result } from "../../../domain/result.ts";
 import { ownedNameText } from "../../../domain/rule-set/rule-set-identity.ts";
 import type { OtherWriters } from "../../../domain/runner/check-observations.ts";
 import type { CheckInlineReach } from "../../../domain/runner/check-observations.ts";
-import type { ScriptOptionCause } from "../../../domain/runner/runner-result-types.ts";
+import type {
+  Remedy,
+  ScriptOptionCause,
+  UnresolvedReference,
+} from "../../../domain/runner/runner-result-types.ts";
 import { onOneLine } from "../printed-text.ts";
 import { referencesText } from "../records/record-lines.ts";
 import { scriptOptionAdviceOf } from "../records/script-option-advice.ts";
@@ -64,7 +68,7 @@ const locatedText = (request: {
 
 type NotedCheck = HeldCheck<"ruleSet" | "name" | "sourceFile" | "mayIndicate" | "correctUses">;
 
-export type NotedContent = Pick<RuleContent, "examplesOfForm" | "symptom">;
+export type NotedContent = Pick<RuleContent, "examplesOfForm" | "formHome" | "symptom">;
 
 export type NotedEngines = Pick<CheckEngines<NotedCheck>, "checkOnEngine">;
 
@@ -98,9 +102,32 @@ const mapExamplesToText = (request: {
     ? ""
     : ` (${request.examples.map(({ page }) => request.showPage({ target: page })).join(", ")})`;
 
+const mapUnresolvedReferenceToText = (request: {
+  readonly reason: UnresolvedReference;
+}): string => {
+  const { reason } = request;
+  switch (reason.kind) {
+    case "reference-missing":
+      return `reference ${reason.reference} is missing`;
+    case "reference-ambiguous":
+      return `reference ${reason.reference} matches ${reason.matches.join(", ")} by case`;
+    case "reference-cycle":
+      return `references form a cycle: ${reason.chain.join(", ")}`;
+    case "config-diagnostic":
+      return reason.diagnostics
+        .map(({ code, message }) => `TS${code} ${onOneLine({ text: message.text })}`)
+        .join("; ");
+  }
+};
+
+const mapReasonToText = (request: { readonly remedy: Remedy }): string =>
+  request.remedy.reason === undefined
+    ? ""
+    : ` reason: ${mapUnresolvedReferenceToText({ reason: request.remedy.reason })}`;
+
 const mapCheckToFixNote = (request: {
   readonly check: Result<Check, ObservedCheckMiss>;
-  readonly content: Pick<NotedContent, "examplesOfForm">;
+  readonly content: Pick<NotedContent, "examplesOfForm" | "formHome">;
   readonly showPage: ShownPathOf;
   readonly finding: CheckFinding;
 }): string => {
@@ -110,10 +137,11 @@ const mapCheckToFixNote = (request: {
     finding: { remedy },
   } = request;
   if (check.outcome === "failed" || remedy === undefined) return "";
-  const examples = content.examplesOfForm({ check: check.value, form: remedy.form });
-  const declared = check.value.forms.find(({ name }) => name === remedy.form);
+  const home = content.formHome({ check: check.value, form: remedy.form }) ?? check.value;
+  const examples = content.examplesOfForm({ check: home, form: remedy.form });
+  const declared = home.forms.find(({ name }) => name === remedy.form);
   const fix = declared === undefined ? "" : ` fix: ${onOneLine({ text: declared.fix })}`;
-  return ` form: ${remedy.form} (${request.showPage({ target: check.value.page })}#${remedy.form})${fix}${mapExamplesToText({ examples, showPage: request.showPage })}`;
+  return ` form: ${remedy.form} (${request.showPage({ target: home.page })}#${remedy.form})${fix}${mapReasonToText({ remedy })}${mapExamplesToText({ examples, showPage: request.showPage })}`;
 };
 
 export const mapFindingToLine = (request: {

@@ -12,6 +12,7 @@ const SPAN_SPECIFICS: {
   "target-type": () => ({}),
   pattern: () => ({}),
   "flagged-name": ({ name }) => ({ "flagged-name": name }),
+  "referenced-from": () => ({}),
 };
 
 export const createSpanSpecifics = (request: {

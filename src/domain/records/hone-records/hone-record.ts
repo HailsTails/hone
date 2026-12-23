@@ -81,6 +81,7 @@ export type BoundValues<Party extends OutsideParty> = {
   readonly "target-type": string;
   readonly "flagged-name": FlaggedNames;
   readonly pattern: string;
+  readonly "referenced-from": string;
 };
 
 export type AuthorisedBinding<Party extends OutsideParty = OutsideParty> = Partial<

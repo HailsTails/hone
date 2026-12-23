@@ -7,6 +7,7 @@ import { createRepoPath } from "../../../../../domain/repository/repo-path.ts";
 import { createEdition } from "../../../../../domain/rule-set/create-edition.ts";
 import type { Edition } from "../../../../../domain/rule-set/edition-types.ts";
 import type { CheckBinding } from "../../../../../domain/runner/check-binding.ts";
+import type { ConfigDiagnostic } from "../../../../../domain/runner/runner-result-types.ts";
 import { everyOk } from "../../../../../domain/settings/every-ok.ts";
 import { DEFAULT_TEST_FILES } from "../../../../../domain/settings/test-files.ts";
 import type { JsoncParsePort } from "../../../../content-files/jsonc-parse.ts";
@@ -1085,25 +1086,25 @@ describe("CD3 edition 2 naming where an option is left unset or turned off", () 
     });
   });
 
-  it("reports each option a tsconfig.json leaves out as unknown when its configuration cannot be resolved", () => {
+  it("reports an option a tsconfig.json leaves out as an unresolved reference, with TypeScript's diagnostic as its reason, when its configuration cannot be resolved", () => {
     const filePath = createRepoPath(FILE);
     assert(filePath.outcome === "ok");
     const secondEdition = createEdition("2");
     assert(secondEdition.outcome === "ok");
-    const resolve = vi
-      .fn<CompilerOptionsResolution["resolve"]>()
-      .mockReturnValue({ kind: "unresolved", detail: "TS5083 Cannot read file 'missing.json'." });
+    const diagnostic: ConfigDiagnostic = {
+      code: 5083,
+      message: { kind: "parser-text", parser: "typescript", text: "Cannot read file 'a.json'." },
+    };
     const resolutionOf = vi.fn<CompilerOptionsResolutionOf>().mockReturnValue({
-      resolve,
+      resolve: vi
+        .fn<CompilerOptionsResolution["resolve"]>()
+        .mockReturnValue({ kind: "unresolved", diagnostics: [diagnostic] }),
       readReferences: vi.fn<CompilerOptionsResolution["readReferences"]>().mockReturnValue([]),
     });
     assert(loadedParsePort.outcome === "ok");
     const prepared = prepareCheck({
       jsonc: JSONC,
-      bindings: [
-        { ...STRICT_CLAUSE, edition: secondEdition.value },
-        { ...UNCHECKED_CLAUSE, edition: secondEdition.value },
-      ],
+      bindings: [{ ...UNCHECKED_CLAUSE, edition: secondEdition.value }],
       resolutionOf,
       file: filePath.value,
       syntaxApi: loadedParsePort.value.syntaxApi,
@@ -1113,7 +1114,7 @@ describe("CD3 edition 2 naming where an option is left unset or turned off", () 
     const preparedFile = prepared.value.createFileCheck(
       createWalkerFile({
         file: filePath.value,
-        source: '{ "extends": "./missing.json", "compilerOptions": { "strict": true } }',
+        source: '{ "extends": "./a.json" }',
       }),
     );
 
@@ -1122,12 +1123,14 @@ describe("CD3 edition 2 naming where an option is left unset or turned off", () 
       value: {
         kind: "complete",
         hits: [
-          { check: STRICT, anchor: FILE_ANCHOR, snippet: "compilerOptions.strict = true" },
           {
             check: UNCHECKED,
             anchor: FILE_ANCHOR,
-            snippet:
-              "compilerOptions.noUncheckedIndexedAccess unknown: TS5083 Cannot read file 'missing.json'.",
+            snippet: "compilerOptions.noUncheckedIndexedAccess",
+            remedy: {
+              form: "unresolved-reference",
+              reason: { kind: "config-diagnostic", diagnostics: [diagnostic] },
+            },
           },
         ],
       },
@@ -1309,7 +1312,8 @@ describe("CD3 edition 3 judging the configs a tsconfig.json references", () => {
           {
             check: STRICT,
             anchor: FILE_ANCHOR,
-            snippet: "compilerOptions.strict = false, referenced from tsconfig.json",
+            snippet: "compilerOptions.strict = false",
+            specifics: { "referenced-from": "tsconfig.json" },
           },
         ],
       },
@@ -1367,15 +1371,18 @@ describe("CD3 edition 3 judging the configs a tsconfig.json references", () => {
     expect(judged).toEqual({ outcome: "ok", value: { kind: "complete", hits: [] } });
   });
 
-  it("flags each selected option as unknown on a config whose reference is missing", () => {
+  it("flags each selected option as an unresolved reference on a config whose reference is missing, naming the reference", () => {
     const tsconfigPath = createRepoPath("tsconfig.json");
     assert(tsconfigPath.outcome === "ok");
     const thirdEdition = createEdition("3");
     assert(thirdEdition.outcome === "ok");
     assert(loadedParsePort.outcome === "ok");
-    const { syntaxApi } = loadedParsePort.value;
-    const prepared = createCompilerOverridesCheck({
-      jsonc: createDefaultJsoncParsePort({ trailingCommas: "refused" }),
+    const prepared = prepareCheck({
+      jsonc: JSONC,
+      bindings: [
+        { ...STRICT_CLAUSE, edition: thirdEdition.value },
+        { ...UNCHECKED_CLAUSE, edition: thirdEdition.value },
+      ],
       resolutionOf: vi.fn<CompilerOptionsResolutionOf>().mockReturnValue({
         resolve: vi
           .fn<CompilerOptionsResolution["resolve"]>()
@@ -1384,25 +1391,14 @@ describe("CD3 edition 3 judging the configs a tsconfig.json references", () => {
           .fn<CompilerOptionsResolution["readReferences"]>()
           .mockReturnValueOnce([{ kind: "missing", path: "tsconfig.node.json" }]),
       }),
-    }).createPreparedCheck({
-      bindings: [
-        { ...STRICT_CLAUSE, edition: thirdEdition.value },
-        { ...UNCHECKED_CLAUSE, edition: thirdEdition.value },
-      ],
-      repository: {
-        files: [tsconfigPath.value],
-        readPresence: vi.fn<WalkerRepository["readPresence"]>().mockReturnValue("present"),
-        disk: EMPTY_DISK,
-        testFiles: {
-          suffixes: ["test", "spec"],
-          folders: [],
-          integrationSuffixes: ["integration"],
-        },
-        readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
-      },
-      syntaxApi,
+      file: tsconfigPath.value,
+      syntaxApi: loadedParsePort.value.syntaxApi,
     });
     assert(prepared.outcome === "ok");
+    const remedy = {
+      form: "unresolved-reference",
+      reason: { kind: "reference-missing", reference: "tsconfig.node.json" },
+    } as const;
 
     const root = prepared.value.createFileCheck({
       file: tsconfigPath.value,
@@ -1414,83 +1410,68 @@ describe("CD3 edition 3 judging the configs a tsconfig.json references", () => {
       value: {
         kind: "complete",
         hits: [
-          {
-            check: STRICT,
-            anchor: FILE_ANCHOR,
-            snippet: "compilerOptions.strict unknown: reference tsconfig.node.json is missing",
-          },
+          { check: STRICT, anchor: FILE_ANCHOR, snippet: "compilerOptions.strict", remedy },
           {
             check: UNCHECKED,
             anchor: FILE_ANCHOR,
-            snippet:
-              "compilerOptions.noUncheckedIndexedAccess unknown: reference tsconfig.node.json is missing",
+            snippet: "compilerOptions.noUncheckedIndexedAccess",
+            remedy,
           },
         ],
       },
     });
   });
 
-  it("flags a selected option as unknown on the config whose reference closes a cycle", () => {
-    const paths = everyOk({
-      entries: ["tsconfig.app.json", "tsconfig.json"] as const,
-      resolve: (text) => createRepoPath(text),
-    });
-    assert(paths.outcome === "ok");
-    const [tsconfigApp, tsconfigPath] = paths.value;
+  it("flags a selected option as an unresolved reference on the config whose reference closes a cycle, naming the chain", () => {
+    const tsconfigApp = createRepoPath("tsconfig.app.json");
+    assert(tsconfigApp.outcome === "ok");
+    const tsconfigPath = createRepoPath("tsconfig.json");
+    assert(tsconfigPath.outcome === "ok");
     const thirdEdition = createEdition("3");
     assert(thirdEdition.outcome === "ok");
     assert(loadedParsePort.outcome === "ok");
-    const { syntaxApi } = loadedParsePort.value;
     const prepared = createCompilerOverridesCheck({
-      jsonc: createDefaultJsoncParsePort({ trailingCommas: "refused" }),
+      jsonc: JSONC,
       resolutionOf: vi.fn<CompilerOptionsResolutionOf>().mockReturnValue({
         resolve: vi
           .fn<CompilerOptionsResolution["resolve"]>()
           .mockReturnValue({ kind: "compiles-nothing" }),
         readReferences: vi
           .fn<CompilerOptionsResolution["readReferences"]>()
-          .mockReturnValueOnce([{ kind: "repository", file: tsconfigApp }])
-          .mockReturnValueOnce([{ kind: "repository", file: tsconfigPath }]),
+          .mockReturnValueOnce([{ kind: "repository", file: tsconfigApp.value }])
+          .mockReturnValueOnce([{ kind: "repository", file: tsconfigPath.value }]),
       }),
     }).createPreparedCheck({
       bindings: [{ ...STRICT_CLAUSE, edition: thirdEdition.value }],
       repository: {
-        files: [tsconfigPath, tsconfigApp],
+        files: [tsconfigPath.value, tsconfigApp.value],
         readPresence: vi.fn<WalkerRepository["readPresence"]>().mockReturnValue("present"),
         disk: EMPTY_DISK,
         testFiles: DEFAULT_TEST_FILES,
         readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
       },
-      syntaxApi,
+      syntaxApi: loadedParsePort.value.syntaxApi,
     });
     assert(prepared.outcome === "ok");
-
-    const root = prepared.value.createFileCheck({
-      file: tsconfigPath,
-      readText: () => ({ outcome: "ok", value: '{ "files": [] }' }),
-    });
-    const referenced = prepared.value.createFileCheck({
-      file: tsconfigApp,
-      readText: () => ({ outcome: "ok", value: '{ "files": [] }' }),
-    });
-
-    expect({ root, referenced }).toEqual({
-      root: { outcome: "ok", value: { kind: "complete", hits: [] } },
-      referenced: {
-        outcome: "ok",
-        value: {
-          kind: "complete",
-          hits: [
-            {
-              check: STRICT,
-              anchor: FILE_ANCHOR,
-              snippet:
-                "compilerOptions.strict unknown: reference tsconfig.json forms a cycle: tsconfig.json, tsconfig.app.json, tsconfig.json",
-            },
-          ],
+    const cycleHit = {
+      check: STRICT,
+      anchor: FILE_ANCHOR,
+      snippet: "compilerOptions.strict",
+      remedy: {
+        form: "unresolved-reference",
+        reason: {
+          kind: "reference-cycle",
+          chain: [tsconfigPath.value, tsconfigApp.value, tsconfigPath.value],
         },
       },
+    };
+
+    const referenced = prepared.value.createFileCheck({
+      file: tsconfigApp.value,
+      readText: () => ({ outcome: "ok", value: '{ "files": [] }' }),
     });
+
+    expect(referenced).toEqual({ outcome: "ok", value: { kind: "complete", hits: [cycleHit] } });
   });
 
   it("skips a referenced config outside the checked set, without judging it or following it", () => {
