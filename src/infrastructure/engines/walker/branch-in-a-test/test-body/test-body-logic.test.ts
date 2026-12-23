@@ -599,6 +599,44 @@ describe("CD-27 existing whole-test-file logic observations", () => {
     });
   });
 
+  it("never looks for a module constant one test reads when no binding asks for that form", async () => {
+    const filePath = createRepoPath(FILE);
+    assert(filePath.outcome === "ok");
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    const binding: CheckBinding = {
+      ...CLAUSE,
+      forms: { "branching-with-if": ADDRESS },
+      edition: firstEdition.value,
+    };
+    const loaded = await loadParsePort({
+      peers: defaultTypeScriptPeers({ installRoot: INSTALL_ROOT, installForm: "source" }),
+    });
+    assert(loaded.outcome === "ok");
+    const getModifiers = vi.fn<SyntaxApi["getModifiers"]>();
+    const prepared = check.createPreparedCheck({
+      bindings: [binding],
+      repository: { ...REPOSITORY, files: [filePath.value] },
+      syntaxApi: { ...loaded.value.syntaxApi, getModifiers },
+    });
+    assert(prepared.outcome === "ok");
+
+    observeWalkerFile({
+      file: {
+        file: filePath.value,
+        readText: vi.fn<WalkerFile["readText"]>().mockReturnValue({
+          outcome: "ok",
+          value: 'const LINES = [2, 3];\nit("totals", () => {\n  const sum = total(LINES);\n});\n',
+        }),
+      },
+      pieces: [{ modulePath: CLAUSE.pieceRoot, bindings: [binding], check: prepared.value }],
+      parse: loaded.value,
+      escapes: [],
+    });
+
+    expect(getModifiers.mock.calls).toEqual([]);
+  });
+
   it("reports nothing at the end of the run", async () => {
     const file = createRepoPath(FILE);
     assert(file.outcome === "ok");
