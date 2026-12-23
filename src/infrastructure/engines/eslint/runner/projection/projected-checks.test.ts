@@ -300,45 +300,57 @@ describe("createProjectedNamedChecks", () => {
     });
   });
 
-  it("refuses a team’s attempt to occupy Hone’s reserved plugin namespace", () => {
-    const team = createRuleSetName("team");
-    assert(team.outcome === "ok");
-    const teamRuleSet: TeamRuleSet = { name: team.value };
-    const teamSkippedTestsCheck = createTeamSkippedTestsCheck({ team: teamRuleSet });
+  it.each([
+    {
+      pluginNamespace: "hone",
+      detail: "the plugin namespace hone is reserved for Hone's own rules",
+    },
+    {
+      pluginNamespace: "hone-core",
+      detail: "the plugin namespace hone-core is reserved for Hone's own rules",
+    },
+  ])(
+    "refuses a team’s piece in Hone’s plugin namespace $pluginNamespace",
+    ({ pluginNamespace, detail }) => {
+      const team = createRuleSetName("team");
+      assert(team.outcome === "ok");
+      const teamRuleSet: TeamRuleSet = { name: team.value };
+      const teamSkippedTestsCheck = createTeamSkippedTestsCheck({ team: teamRuleSet });
 
-    const firstEdition = createEdition("1");
-    assert(firstEdition.outcome === "ok");
-    const skippedTestsBinding: CheckBinding = {
-      ...SKIPPED_TESTS_BINDING,
-      edition: firstEdition.value,
-    };
+      const firstEdition = createEdition("1");
+      assert(firstEdition.outcome === "ok");
+      const skippedTestsBinding: CheckBinding = {
+        ...SKIPPED_TESTS_BINDING,
+        edition: firstEdition.value,
+      };
 
-    const eslintBindings = createEslintBindings({
-      bindings: [
-        {
-          ...skippedTestsBinding,
-          ruleSet: teamRuleSet,
-          checkOptions: { kind: "piece" },
-          settings: { pluginNamespace: "hone", pluginModule: "plugin.ts", rule: "no-skips" },
+      const eslintBindings = createEslintBindings({
+        bindings: [
+          {
+            ...skippedTestsBinding,
+            ruleSet: teamRuleSet,
+            checkOptions: { kind: "piece" },
+            settings: { pluginNamespace, pluginModule: "plugin.ts", rule: "no-skips" },
+          },
+        ],
+      });
+      assert(eslintBindings.outcome === "ok");
+
+      const projectedNamedChecks = createProjectedNamedChecks({
+        checks: [teamSkippedTestsCheck],
+        eslintBindings: eslintBindings.value,
+      });
+
+      expect(projectedNamedChecks).toEqual({
+        outcome: "failed",
+        error: {
+          kind: "piece-invalid",
+          pieceRoot: SKIPPED_TESTS_BINDING.pieceRoot,
+          detail,
         },
-      ],
-    });
-    assert(eslintBindings.outcome === "ok");
-
-    const projectedNamedChecks = createProjectedNamedChecks({
-      checks: [teamSkippedTestsCheck],
-      eslintBindings: eslintBindings.value,
-    });
-
-    expect(projectedNamedChecks).toEqual({
-      outcome: "failed",
-      error: {
-        kind: "piece-invalid",
-        pieceRoot: SKIPPED_TESTS_BINDING.pieceRoot,
-        detail: "the plugin namespace hone is reserved for Hone's own rules",
-      },
-    });
-  });
+      });
+    },
+  );
 
   it("projects a team's check and Hone's check that share an address, each from its own rule set", () => {
     const team = createRuleSetName("team");

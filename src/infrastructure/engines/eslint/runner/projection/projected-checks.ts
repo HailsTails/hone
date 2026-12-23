@@ -17,8 +17,8 @@ import type {
   EslintPieceSettings,
   ReusedRuleSource,
 } from "../../../protocol/plugin-settings/eslint-piece-settings-types.ts";
+import { createNamespaceRegistrationRefusal } from "../../../protocol/plugin-settings/plugin-namespace.ts";
 import {
-  CHECKS_PLUGIN_NAMESPACE,
   checkRuleIdOf,
   createEslintRunChecks,
   type RuledCheck,
@@ -103,15 +103,11 @@ const createProjectedCheck = (request: {
     scope: binding.scope,
     reported: listReportedSpecifics({ binding }),
   });
+  const { pluginNamespace, rule } = settings;
+  const refusal = createNamespaceRegistrationRefusal({ ruleSet: binding.ruleSet, pluginNamespace });
+  if (refusal !== undefined) return createPieceInvalid({ binding, detail: refusal });
   if (createRuleSetFacts(binding).checks === "built-in") {
     return { outcome: "ok", value: [projected] };
-  }
-  const { pluginNamespace, rule } = settings;
-  if (pluginNamespace === CHECKS_PLUGIN_NAMESPACE) {
-    return createPieceInvalid({
-      binding,
-      detail: `the plugin namespace ${pluginNamespace} is reserved for Hone's own rules`,
-    });
   }
   return {
     outcome: "ok",

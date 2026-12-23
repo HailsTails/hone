@@ -539,44 +539,6 @@ describe("createProjectionSteps writing the selected pieces", () => {
     });
   });
 
-  it("is piece-invalid for the namespace reserved for Hone's own rules", async () => {
-    assert(isEveryValue(ROOTS, isAbsolutePath));
-    const { repoRoot, installRoot } = ROOTS;
-    const built = createRepoPath("disciplines.eslint.mjs");
-    assert(built.outcome === "ok");
-    const firstEdition = createEdition("1");
-    assert(firstEdition.outcome === "ok");
-    const steps = createStepsReading({ fileText: createFileText() });
-    const reservedRule = createRule({
-      pieceRoot: PIECE_ROOT,
-      edition: firstEdition.value,
-      settings: { ...CLASS_SETTINGS, pluginNamespace: "hone-core" },
-    });
-    const request = createRequest({
-      repoRoot,
-      installRoot,
-      projectionFile: built.value,
-      trackedPaths: [],
-      declaredConfigRoots: [],
-      rules: [reservedRule],
-    });
-
-    const written = await steps.write({ ...request, offBlocks: [] });
-
-    expect(written).toEqual({
-      outcome: "failed",
-      error: [
-        {
-          kind: "piece-invalid",
-          pieceRoot: PIECE_ROOT,
-          detail: expect.stringContaining("hone-core"),
-        },
-      ],
-    });
-  });
-});
-
-describe("createProjectionSteps writing package projection slices", () => {
   it("projects the root projection and each package's slice, the package's off blocks relative to its folder", async () => {
     assert(isEveryValue(ROOTS, isAbsolutePath));
     const { repoRoot, installRoot } = ROOTS;
