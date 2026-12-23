@@ -6,6 +6,7 @@ import {
   mapFileToCheckReach,
   mapFileToCheckScopes,
   mapFileToFolderScope,
+  mapFileToScriptEligibility,
   mapTestFileToKind,
   testFileEligibility,
   typeScriptSourceEligibility,
@@ -202,6 +203,27 @@ describe("TypeScript source eligibility", () => {
     const sourceEligibility = typeScriptSourceEligibility({ file });
 
     expect(sourceEligibility).toBe(eligibility);
+  });
+});
+
+describe("mapFileToScriptEligibility", () => {
+  it.each([
+    { file: "src/route.ts", eligibility: "eligible" },
+    { file: "src/route.tsx", eligibility: "eligible" },
+    { file: "src/route.mts", eligibility: "eligible" },
+    { file: "src/route.cts", eligibility: "eligible" },
+    { file: "src/route.js", eligibility: "eligible" },
+    { file: "src/route.jsx", eligibility: "eligible" },
+    { file: "src/route.mjs", eligibility: "eligible" },
+    { file: "src/route.cjs", eligibility: "eligible" },
+    { file: "src/route.d.ts", eligibility: "eligible" },
+    { file: "dist/route.js", eligibility: "skipped" },
+    { file: "src/route.json", eligibility: "skipped" },
+    { file: "src/route.js.map", eligibility: "skipped" },
+  ])("finds $file $eligibility", ({ file, eligibility }) => {
+    const scriptEligibility = mapFileToScriptEligibility({ file });
+
+    expect(scriptEligibility).toBe(eligibility);
   });
 });
 

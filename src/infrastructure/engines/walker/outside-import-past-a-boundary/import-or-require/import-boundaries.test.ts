@@ -390,31 +390,86 @@ describe("the node: imports it finds beside confined packages", () => {
   });
 
   it.each([
-    { name: "all-depth exclusion", fileName: "src/node_modules/imports.ts", kind: "skipped" },
-    { name: "root-only exclusion", fileName: "vendor/imports.ts", kind: "skipped" },
-    { name: "nested root-only directory", fileName: "src/vendor/imports.ts", kind: "syntax" },
-    { name: "TSX source", fileName: "src/Imports.tsx", kind: "syntax" },
-    { name: "test source", fileName: "src/imports.test.ts", kind: "syntax" },
-    { name: "declaration source", fileName: "src/imports.d.ts", kind: "syntax" },
-    { name: "physical script retained", fileName: "scripts/imports.ts", kind: "syntax" },
-    { name: "non-TypeScript union candidate", fileName: "src/imports.js", kind: "skipped" },
-  ])("preserves its own source population without reading for $name", ({ fileName, kind }) => {
-    const firstEdition = createEdition("1");
-    assert(firstEdition.outcome === "ok");
-    const file = repoPathSchema.parse(fileName);
-    const readText = vi.fn<WalkerFile["readText"]>().mockReturnValue({
-      outcome: "failed",
-      error: { kind: "file-unreadable", file, detail: "unexpected piece read" },
+    { fileName: "src/node_modules/imports.ts", writtenEdition: "3", kind: "skipped" },
+    { fileName: "vendor/imports.ts", writtenEdition: "3", kind: "skipped" },
+    { fileName: "dist/imports.mjs", writtenEdition: "3", kind: "skipped" },
+    { fileName: "src/vendor/imports.ts", writtenEdition: "1", kind: "syntax" },
+    { fileName: "src/Imports.tsx", writtenEdition: "1", kind: "syntax" },
+    { fileName: "src/imports.test.ts", writtenEdition: "1", kind: "syntax" },
+    { fileName: "src/imports.d.ts", writtenEdition: "1", kind: "syntax" },
+    { fileName: "src/imports.js", writtenEdition: "2", kind: "skipped" },
+    { fileName: "src/imports.mts", writtenEdition: "2", kind: "skipped" },
+    { fileName: "src/imports.js", writtenEdition: "3", kind: "syntax" },
+    { fileName: "src/imports.mts", writtenEdition: "3", kind: "syntax" },
+    { fileName: "src/imports.cjs", writtenEdition: "3", kind: "syntax" },
+    { fileName: "src/imports.json", writtenEdition: "3", kind: "skipped" },
+  ] as const)(
+    "gives $fileName a $kind check at edition $writtenEdition without reading it",
+    ({ fileName, writtenEdition, kind }) => {
+      const edition = createEdition(writtenEdition);
+      assert(edition.outcome === "ok");
+      const file = repoPathSchema.parse(fileName);
+      const readText = vi.fn<WalkerFile["readText"]>().mockReturnValue({
+        outcome: "failed",
+        error: { kind: "file-unreadable", file, detail: "unexpected piece read" },
+      });
+
+      const prepared = prepareCheck({ file, clause: { ...CLAUSE, edition: edition.value } });
+      assert(prepared.outcome === "ok");
+
+      const selected = prepared.value.createFileCheck({ file, readText });
+
+      assert(selected.outcome === "ok");
+      expect(selected.value.kind).toBe(kind);
+      expect(readText).not.toHaveBeenCalled();
+    },
+  );
+});
+
+describe("edition 3 beside an earlier edition", () => {
+  it("raises an import in a JavaScript file only for the binding at edition 3", () => {
+    const filePath = createRepoPath("src/reads-file.mjs");
+    assert(filePath.outcome === "ok");
+    const secondEdition = createEdition("2");
+    assert(secondEdition.outcome === "ok");
+    const thirdEdition = createEdition("3");
+    assert(thirdEdition.outcome === "ok");
+    const later: CheckAddressText = "acme-imports#import-or-require";
+    const prepared = check.createPreparedCheck({
+      bindings: [
+        { ...CLAUSE, edition: secondEdition.value },
+        { ...CLAUSE, address: later, edition: thirdEdition.value },
+      ],
+      repository: {
+        files: [filePath.value],
+        readPresence: vi.fn().mockReturnValue("present"),
+        disk: EMPTY_DISK,
+        testFiles: { suffixes: ["test"], folders: [], integrationSuffixes: ["integration"] },
+        readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
+      },
+      syntaxApi: SYNTAX_API,
     });
-
-    const prepared = prepareCheck({ file, clause: { ...CLAUSE, edition: firstEdition.value } });
     assert(prepared.outcome === "ok");
+    const readText = createUnreadableText(filePath.value);
+    const file = prepared.value.createFileCheck({ file: filePath.value, readText });
+    assert(file.outcome === "ok");
+    assert(file.value.kind === "syntax");
+    const tree = parseSource('import fs from "node:fs";\nimport { a } from "hono";\n');
+    const createAnchor = createAnchorAt();
+    const { readNode, readHits } = file.value.createObservers({ sourceFile: tree, createAnchor });
+    assert.isDefined(readNode);
+    const stdlib = statementAt({ tree, index: 0 });
+    const confined = statementAt({ tree, index: 1 });
 
-    const selected = prepared.value.createFileCheck({ file, readText });
+    readNode({ node: stdlib });
+    readNode({ node: confined });
 
-    assert(selected.outcome === "ok");
-    expect(selected.value.kind).toBe(kind);
-    expect(readText).not.toHaveBeenCalled();
+    const hits = readHits();
+
+    expect(hits).toEqual([
+      { ...confinedStdlibHit({ line: 1, column: 0, specifier: "node:fs" }), check: later },
+      { ...bannedHit({ line: 1, specifier: "hono" }), check: later },
+    ]);
   });
 });
 
