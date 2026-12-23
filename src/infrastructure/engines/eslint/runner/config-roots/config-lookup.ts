@@ -45,7 +45,7 @@ export const CONFIG_FILE_NAMES: readonly string[] = [
 const NEAREST: ConfigLookup = { kind: "nearest-to-file" };
 
 type LookupRequest = {
-  readonly fileText: FileTextPort;
+  readonly fileText: Pick<FileTextPort, "exists" | "read">;
   readonly path: PathPort;
   readonly repoRoot: AbsolutePath;
   readonly trackedPaths: readonly RepoPath[];
