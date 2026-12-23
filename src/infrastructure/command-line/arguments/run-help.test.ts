@@ -17,7 +17,7 @@ describe("the version 2 commands", () => {
 
   it("print a synopsis of every command's usage", () => {
     expect(RUN_SYNOPSIS)
-      .toBe(`hone check [--repo <dir>] [--base-revision <revision>] [--target <ref>] [--pre-push <remote>] [--report-output <full|actionable|counts|verdict-only>] [--forfeiture <this-run|elsewhere|no-new-findings>]
+      .toBe(`hone check [--repo <dir>] [--base-revision <revision>] [--target <ref>] [--pre-push <remote>] [--report-output <full|actionable|actionable-with-counts|counts|verdict-only>] [--forfeiture <this-run|elsewhere|no-new-findings>]
 hone project [--repo <dir>]
 hone record-debt [--repo <dir>] [--base-revision <revision>] [--target <ref>] [--leave <path>]...
 hone prune-debt [--repo <dir>] [--base-revision <revision>] [--target <ref>] [--forfeiture <this-run|elsewhere|no-new-findings>]
@@ -65,7 +65,7 @@ describe("runHelpText", () => {
     const help = runHelpText({ topic: "check" });
 
     expect(help).toMatch(
-      /^usage: hone check \[--repo <dir>\] \[--base-revision <revision>\] \[--target <ref>\] \[--pre-push <remote>\] \[--report-output <full\|actionable\|counts\|verdict-only>\] \[--forfeiture <this-run\|elsewhere\|no-new-findings>\]\n\n\S.*\n\noptions:\n  --repo <dir>\n {6}\S.*\n  --base-revision <revision>\n {6}(?!.*origin\/main)\S.*\n  --target <ref>\n {6}\S.*\n  --pre-push <remote>\n {6}\S.*\n  --report-output <full\|actionable\|counts\|verdict-only>\n {6}\S.*\n  --forfeiture <this-run\|elsewhere\|no-new-findings>\n {6}\S.*\n  --help, -h\n {6}\S.*\n\nexit codes:\n {2}0 {2}\S.*\n {2}1 {2}\S.*\n {2}2 {2}\S.*\n$/u,
+      /^usage: hone check \[--repo <dir>\] \[--base-revision <revision>\] \[--target <ref>\] \[--pre-push <remote>\] \[--report-output <full\|actionable\|actionable-with-counts\|counts\|verdict-only>\] \[--forfeiture <this-run\|elsewhere\|no-new-findings>\]\n\n\S.*\n\noptions:\n  --repo <dir>\n {6}\S.*\n  --base-revision <revision>\n {6}(?!.*origin\/main)\S.*\n  --target <ref>\n {6}\S.*\n  --pre-push <remote>\n {6}\S.*\n  --report-output <full\|actionable\|actionable-with-counts\|counts\|verdict-only>\n {6}\S.*\n  --forfeiture <this-run\|elsewhere\|no-new-findings>\n {6}\S.*\n  --help, -h\n {6}\S.*\n\nexit codes:\n {2}0 {2}\S.*\n {2}1 {2}\S.*\n {2}2 {2}\S.*\n$/u,
     );
   });
 

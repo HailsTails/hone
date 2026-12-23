@@ -1186,7 +1186,7 @@ verdict: fail
       writes: [
         [
           {
-            text: 'load failure: arguments-invalid --report-output takes full, actionable, counts or verdict-only, not "failures-only"\n',
+            text: 'load failure: arguments-invalid --report-output takes full, actionable, actionable-with-counts, counts or verdict-only, not "failures-only"\n',
           },
         ],
       ],

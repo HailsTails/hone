@@ -321,9 +321,9 @@ A finished section reads like this, for the check `claimed-type#unlisted-cast-si
 
 ## 6. Read the report
 
-The report prints only the sections that have entries, each with its count. A finding names the check, the engine, the place and the snippet, what the check may indicate and, where it has one, the fix. Each other line says what to do about it. The `symptoms` section explains each symptom the findings name. Every output mode gives the count of unanswered findings for each check immediately before the verdict.
+The report prints only the sections that have entries, each with its count. A finding names the check, the engine, the place and the snippet, what the check may indicate and, where it has one, the fix. Each other line says what to do about it. The `symptoms` section explains each symptom the findings name. Every output mode gives the count of unanswered findings for each check just before the verdict, followed by a line for each part a partial run left to another run.
 
-To print less, set `"reportOutput"` in `hone.config.json`, or pass `--report-output` for one run. The verdict and exit code are the same whichever output you choose.
+To print less, set `"reportOutput"` in `hone.config.json`, or pass `--report-output` for one run. `"actionable-with-counts"` prints what needs doing in full and each other section as one line with its count, so held debt and carried records stay in sight. The verdict and exit code are the same whichever output you choose.
 
 ### 6a. Your tools' own off-switches
 
