@@ -60,6 +60,7 @@ import {
   type Symptom,
   type SymptomAddress,
 } from "../../../domain/language-layer/symptom-catalogue.ts";
+import type { UnconvertedText } from "../../../domain/report/unconverted-text.ts";
 import type { Result } from "../../../domain/result.ts";
 import type {
   ClauseAddress,
@@ -70,6 +71,7 @@ import {
   compareClauseAddresses,
 } from "../../../domain/rule-set/clause-address.ts";
 import { clauseAddressSchema } from "../../discipline-exceptions-folder/clause-address.ts";
+import { CHECK_ADDRESS_FORMAT } from "../document-fields.ts";
 
 export const SUPPORTED_VERSION = 1;
 
@@ -182,7 +184,12 @@ const checkNamesSchema = z.string().transform((text, context): CheckNames => {
   if (names !== undefined) {
     return names;
   }
-  context.addIssue({ code: "custom", message: "is not a check address, <symptom>#<check>" });
+  context.addIssue({
+    code: "invalid_format",
+    format: CHECK_ADDRESS_FORMAT,
+    input: text,
+    message: "is not a check address, <symptom>#<check>",
+  });
   return z.NEVER;
 });
 
@@ -1133,18 +1140,24 @@ const checkedCatalogueFileSchema = catalogueFileSchema.superRefine((file, contex
 const refusalText = (request: { readonly faults: readonly string[] }): string =>
   request.faults.map((fault) => `✖ ${fault}`).join("\n");
 
-export const catalogueContentFromFile = (request: {
+export const mapCatalogueFileToContent = (request: {
   readonly file: CatalogueFile;
   readonly ruleSet: RuleSetIdentity;
   readonly inheritedRecordKinds: readonly RecordKind[];
-}): Result<CatalogueContent, string> => {
+}): Result<CatalogueContent, UnconvertedText> => {
   const repeats = mapFileToRepeatedNames({ file: request.file });
   if (repeats.length > 0) {
-    return { outcome: "failed", error: refusalText({ faults: repeats }) };
+    return {
+      outcome: "failed",
+      error: { kind: "unconverted", text: refusalText({ faults: repeats }) },
+    };
   }
   const catalogue = createCatalogue(request);
   return catalogue.outcome === "failed"
-    ? { outcome: "failed", error: refusalText({ faults: catalogue.error }) }
+    ? {
+        outcome: "failed",
+        error: { kind: "unconverted", text: refusalText({ faults: catalogue.error }) },
+      }
     : catalogue;
 };
 

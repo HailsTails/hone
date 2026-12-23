@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 
+import type { FieldRefused } from "../../../domain/report/field-refused.ts";
 import type { SplitRecipe } from "../../content-files/item-folders/found-item.ts";
 import type { ItemTexts } from "../../content-files/item-folders/item-text.ts";
 import { mapPageToUnmatched, mapRecipeToSplit, type UnmatchedExamples } from "./split-recipe.ts";
@@ -136,23 +137,31 @@ describe("mapRecipeToSplit", () => {
     expect(split).toEqual({ outcome: "ok", value: { recipe, examples: [] } });
   });
 
-  it.each<{ readonly name: string; readonly facts: string; readonly refusal: string }>([
+  it.each<{ readonly name: string; readonly facts: string; readonly field: FieldRefused }>([
     {
       name: "an anchor that is no name",
       facts:
         '{ "examples": [{ "anchor": "An else", "answers": [{ "check": "a#b", "form": "c" }] }] }',
-      refusal: "✖ is not a lower-case hyphenated name\n  → at examples[0].anchor",
+      field: {
+        kind: "field-refused",
+        path: ["examples", 0, "anchor"],
+        refusal: { kind: "not-a-catalogue-name" },
+      },
     },
     {
       name: "an answer that is no check address",
       facts:
         '{ "examples": [{ "anchor": "an-else", "answers": [{ "check": "a", "form": "c" }] }] }',
-      refusal: "✖ is not a check address, <symptom>#<check>\n  → at examples[0].answers[0].check",
+      field: {
+        kind: "field-refused",
+        path: ["examples", 0, "answers", 0, "check"],
+        refusal: { kind: "not-a-check-address" },
+      },
     },
-  ])("refuses an example with $name, naming where", ({ facts, refusal }) => {
+  ])("refuses an example with $name, naming where", ({ facts, field }) => {
     const split = mapRecipeToSplit({ page: "# A\n", facts });
 
-    expect(split).toEqual({ outcome: "failed", error: refusal });
+    expect(split).toEqual({ outcome: "failed", error: [field] });
   });
 });
 
