@@ -141,6 +141,20 @@ describe("mapLoadFailureToText", () => {
     expect(failureText).toBe("load failure: runner-missing walker\n");
   });
 
+  it("prints runner-invalid with its mechanism, the module and why it cannot be loaded", () => {
+    const failureText = mapLoadFailureToText({
+      failure: {
+        kind: "runner-invalid",
+        mechanism: WALKER,
+        fault: { kind: "module-unloadable", path: "/install/runner.ts", detail: "ENOENT" },
+      },
+    });
+
+    expect(failureText).toMatch(
+      /^load failure: runner-invalid walker [^\n]*\/install\/runner\.ts\b[^\n]*\bENOENT\n$/u,
+    );
+  });
+
   it("prints the found version of an unsupported version as JSON", () => {
     const failureText = mapLoadFailureToText({
       failure: { kind: "unsupported-version", path: "/repo/disciplines.json", found: "1" },

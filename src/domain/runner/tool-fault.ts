@@ -59,6 +59,24 @@ type SuppressionsFault =
       readonly key: string;
     };
 
+type PackageScriptFault =
+  | {
+      readonly kind: "package-manifest-unparseable";
+      readonly file: RepoPath;
+      readonly detail: ParserText<"json">;
+    }
+  | {
+      readonly kind: "package-manifest-refused";
+      readonly file: RepoPath;
+      readonly fields: readonly FieldRefused[];
+    }
+  | {
+      readonly kind: "suppressions-location-outside-repository";
+      readonly file: RepoPath;
+      readonly script: string;
+      readonly location: string;
+    };
+
 type ProjectionFileFault =
   | { readonly kind: "projection-unread"; readonly file: RepoPath }
   | { readonly kind: "projection-unwritten"; readonly file: RepoPath; readonly detail: string }
@@ -72,6 +90,7 @@ export type ToolFault =
   | ImportFault
   | InstallManifestFault
   | SuppressionsFault
+  | PackageScriptFault
   | ProjectionFileFault
   | {
       readonly kind: "namespace-plugin-unbuilt";

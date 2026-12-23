@@ -17,7 +17,7 @@ import type {
 } from "../../../../application/ports/engine/runner-location.ts";
 import type { Result } from "../../../../domain/result.ts";
 import type { EngineId } from "../../../../domain/rule-set/identifier-types.ts";
-import { checkedObservations } from "../../../../domain/runner/checked-observations.ts";
+import { createBoundObservations } from "../../../../domain/runner/checked-observations.ts";
 import type { ProjectionEntry } from "../../../../domain/runner/checks-run-report.ts";
 import {
   checksProjectResultSchema,
@@ -83,7 +83,7 @@ export const mapReportToEngineRun = (request: {
 }): NamedOutcome<NamedEngineRun> => {
   const { engine, requested, report } = request;
   const files = filesInScope(engine.fileScope, requested);
-  const checked = checkedObservations({
+  const checked = createBoundObservations({
     requested: { ...requested, files },
     report,
   });
