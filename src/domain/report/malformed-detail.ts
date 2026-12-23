@@ -2,6 +2,8 @@ import type { CatalogueFault } from "../language-layer/catalogue-fault.ts";
 import type { ItemFault } from "../language-layer/item-fault.ts";
 import type { VersionTwoNamesFault } from "../language-layer/version-two-names-fault.ts";
 import type { ExceptionsFileFault } from "../records/discipline-exceptions/exceptions-file-fault.ts";
+import type { CheckExamplesFault } from "../rule-set/check-examples-fault.ts";
+import type { ChecksUnrun } from "../rule-set/engine-bindings.ts";
 import type { VersionOneNamesFault } from "../rule-set/version-one-names-fault.ts";
 import type {
   CheckSettingRefused,
@@ -14,12 +16,28 @@ import type { UnconvertedText } from "./unconverted-text.ts";
 
 export type ItemDetail = { readonly kind: "item"; readonly fault: ItemFault };
 
+export type FormCheckUnregistered = {
+  readonly kind: "form-check-unregistered";
+  readonly form: string;
+  readonly check: string;
+};
+
+export type ExamplesSharedWithoutForm = {
+  readonly kind: "examples-shared-without-form";
+  readonly check: string;
+  readonly owner: string;
+};
+
 export type MalformedDetail =
   | ParserText<"json">
   | UnconvertedText
   | CheckSettingRefused
   | SettingDeclarationRefused
   | ItemDetail
+  | ChecksUnrun
+  | FormCheckUnregistered
+  | ExamplesSharedWithoutForm
+  | { readonly kind: "check-examples"; readonly faults: readonly CheckExamplesFault[] }
   | { readonly kind: "catalogue"; readonly faults: readonly CatalogueFault[] }
   | { readonly kind: "version-two-names"; readonly faults: readonly VersionTwoNamesFault[] }
   | { readonly kind: "settings-file"; readonly faults: readonly SettingsFault[] }

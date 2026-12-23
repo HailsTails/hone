@@ -12,6 +12,7 @@ const fieldRefusalSchema = z.discriminatedUnion("kind", [
   z.strictObject({ kind: z.literal("wrong-type"), type: z.enum(FIELD_TYPES) }),
   z.strictObject({ kind: z.literal("text-too-short"), minimum: z.number() }),
   z.strictObject({ kind: z.literal("list-too-short"), minimum: z.number() }),
+  z.strictObject({ kind: z.literal("list-too-long"), maximum: z.number() }),
   z.strictObject({ kind: z.literal("number-too-small"), minimum: z.number() }),
   z.strictObject({
     kind: z.literal("value-not-allowed"),

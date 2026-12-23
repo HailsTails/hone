@@ -84,27 +84,79 @@ describe("createNamedCheckExamplesRepository", () => {
       name: "a shared example without a tag",
       document:
         '{"flag":[{"name":"branch","fileName":"test.test.ts","source":"if (value) f();","expectedLines":[1]}],"allow":[]}',
-      detail: "shared example branch requires a check tag",
+      faults: [{ kind: "shared-example-without-check", example: "branch" }],
     },
     {
       name: "a tag naming an unknown check",
       document:
         '{"flag":[{"check":"rebinding#mistyped","name":"rebind","fileName":"test.test.ts","source":"let value = 0;","expectedLines":[1]}],"allow":[]}',
-      detail: "example rebind names unknown check rebinding#mistyped",
+      faults: [
+        { kind: "example-of-unknown-check", example: "rebind", check: "rebinding#mistyped" },
+      ],
     },
     {
       name: "an example declaring layers its check does not read",
       document:
         '{"flag":[{"check":"branch-in-a-test#test-body","name":"branch","fileName":"src/test.test.ts","source":"if (value) f();","expectedLines":[1],"layers":[{"name":"domain","role":"domain","folders":["src"]}]}],"allow":[{"check":"branch-in-a-test#test-body","name":"plain","fileName":"src/test.test.ts","source":"f();","expectedLines":[]}]}',
-      detail: "example branch declares layers its check does not read",
+      faults: [{ kind: "example-convention-unread", example: "branch", convention: "layers" }],
     },
     {
       name: "an example declaring its file generated when its check does not read generated",
       document:
         '{"flag":[{"check":"branch-in-a-test#test-body","name":"branch","fileName":"src/test.test.ts","source":"if (value) f();","expectedLines":[1]}],"allow":[{"check":"branch-in-a-test#test-body","name":"codegen-output","fileName":"src/test.test.ts","source":"if (value) f();","expectedLines":[],"generated":{"outsideParty":"graphql-codegen"}}]}',
-      detail: expect.stringMatching(/\bcodegen-output\b[^\n]*\bgenerated\b/u),
+      faults: [
+        { kind: "example-convention-unread", example: "codegen-output", convention: "generated" },
+      ],
     },
-  ])("refuses $name", ({ document, detail }) => {
+    {
+      name: "a tag that is not a check address, beside a flagged example that names no line",
+      document:
+        '{"flag":[{"check":"branch-in-a-test#test-body","name":"branch","fileName":"a.ts","source":"","expectedLines":[]}],"allow":[{"check":"rebinding","name":"plain","fileName":"a.ts","source":"","expectedLines":[]}]}',
+      faults: [
+        {
+          kind: "field-refused",
+          path: ["flag", 0, "expectedLines"],
+          refusal: { kind: "list-too-short", minimum: 1 },
+        },
+        {
+          kind: "field-refused",
+          path: ["allow", 0, "check"],
+          refusal: { kind: "text-misformed", form: "check-address" },
+        },
+      ],
+    },
+    {
+      name: "an example whose layers name one layer twice",
+      document:
+        '{"flag":[{"check":"branch-in-a-test#test-body","name":"two-cores","fileName":"a.ts","source":"","expectedLines":[1],"layers":[{"name":"core","role":"domain","folders":["a"]},{"name":"core","role":"domain","folders":["b"]}]}],"allow":[]}',
+      faults: [
+        {
+          kind: "case-layers-refused",
+          sourceCase: "two-cores",
+          fault: { kind: "layer-named-twice", layer: "core" },
+        },
+      ],
+    },
+    {
+      name: "a check with no example of its own under either list",
+      document:
+        '{"flag":[{"check":"rebinding#test-body","name":"rebind","fileName":"a.ts","source":"","expectedLines":[1]}],"allow":[]}',
+      faults: [
+        { kind: "check-without-example", check: "branch-in-a-test#test-body", list: "flag" },
+        { kind: "check-without-example", check: "branch-in-a-test#test-body", list: "allow" },
+      ],
+    },
+    {
+      name: "every example's undeclared edition and unread convention at once",
+      document:
+        '{"flag":[{"check":"branch-in-a-test#test-body","name":"early","fileName":"a.ts","source":"","expectedLines":[1],"edition":"7"}],"allow":[{"check":"branch-in-a-test#test-body","name":"late","fileName":"a.ts","source":"","expectedLines":[],"edition":"8","generated":{"outsideParty":"graphql-codegen"}}]}',
+      faults: [
+        { kind: "example-edition-undeclared", example: "early", edition: "7", declared: ["1"] },
+        { kind: "example-edition-undeclared", example: "late", edition: "8", declared: ["1"] },
+        { kind: "example-convention-unread", example: "late", convention: "generated" },
+      ],
+    },
+  ])("refuses $name", ({ document, faults }) => {
     const installRoot = createAbsoluteRoot(INSTALL_ROOT);
     assert(installRoot.outcome === "ok");
     const fileText: FileTextPort = {
@@ -139,7 +191,102 @@ describe("createNamedCheckExamplesRepository", () => {
       error: {
         kind: "file-malformed",
         path: EXAMPLES_PATH,
-        detail: { kind: "unconverted", text: detail },
+        detail: { kind: "check-examples", faults },
+      },
+    });
+  });
+
+  it("selects an example that declares its file generated for a check that reads generated", () => {
+    const installRoot = createAbsoluteRoot(INSTALL_ROOT);
+    assert(installRoot.outcome === "ok");
+    const fileText: FileTextPort = {
+      exists: vi.fn<FileTextPort["exists"]>().mockReturnValue("present"),
+      read: vi
+        .fn<FileTextPort["read"]>()
+        .mockReturnValueOnce({
+          outcome: "ok",
+          value:
+            '{"version":2,"anchor":{"kind":"file"},"settings":{"module":"test-body.ts"},"conventions":["generated"]}',
+        })
+        .mockReturnValueOnce({
+          outcome: "ok",
+          value:
+            '{"flag":[{"name":"branch","fileName":"a.ts","source":"","expectedLines":[1]}],"allow":[{"name":"codegen-output","fileName":"b.ts","source":"","expectedLines":[],"generated":{"outsideParty":"graphql-codegen"}}]}',
+        }),
+      write: vi.fn<FileTextPort["write"]>(),
+    };
+    const path = {
+      join: vi
+        .fn<PathPort["join"]>()
+        .mockReturnValueOnce(OWNER_PATH)
+        .mockReturnValueOnce(EXAMPLES_PATH)
+        .mockReturnValueOnce(SHARED_ROOT),
+    };
+    const examples = createNamedCheckExamplesRepository({ fileText, path });
+
+    const read = examples.read({
+      installRoot: installRoot.value,
+      ruleSetRoot: installRoot.value,
+      check: "branch-in-a-test#test-body",
+      engine: "walker",
+    });
+
+    assert(read.outcome === "ok");
+    const [, generated] = read.value.examples;
+    expect(generated).toEqual({
+      name: "codegen-output",
+      fileName: "b.ts",
+      source: "",
+      expectedLines: [],
+      generated: { outsideParty: "graphql-codegen" },
+    });
+  });
+
+  it("refuses a check that shares another's examples when that piece has no form for it", () => {
+    const installRoot = createAbsoluteRoot(INSTALL_ROOT);
+    assert(installRoot.outcome === "ok");
+    const fileText: FileTextPort = {
+      exists: vi.fn<FileTextPort["exists"]>().mockReturnValue("present"),
+      read: vi
+        .fn<FileTextPort["read"]>()
+        .mockReturnValueOnce({
+          outcome: "ok",
+          value:
+            '{"version":2,"implementation":{"symptom":"branch-in-a-test","check":"test-body"},"examples":"with-implementation"}',
+        })
+        .mockReturnValueOnce({
+          outcome: "ok",
+          value: '{"version":2,"anchor":{"kind":"file"},"settings":{"module":"test-body.ts"}}',
+        }),
+      write: vi.fn<FileTextPort["write"]>(),
+    };
+    const path = {
+      join: vi
+        .fn<PathPort["join"]>()
+        .mockReturnValueOnce("/install/rebinding/piece.json")
+        .mockReturnValueOnce(OWNER_PATH)
+        .mockReturnValueOnce(EXAMPLES_PATH)
+        .mockReturnValueOnce(SHARED_ROOT),
+    };
+    const examples = createNamedCheckExamplesRepository({ fileText, path });
+
+    const read = examples.read({
+      installRoot: installRoot.value,
+      ruleSetRoot: installRoot.value,
+      check: "rebinding#test-body",
+      engine: "walker",
+    });
+
+    expect(read).toEqual({
+      outcome: "failed",
+      error: {
+        kind: "file-malformed",
+        path: "/install/rebinding/piece.json",
+        detail: {
+          kind: "examples-shared-without-form",
+          check: "rebinding#test-body",
+          owner: "branch-in-a-test#test-body",
+        },
       },
     });
   });
