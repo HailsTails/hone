@@ -1,4 +1,6 @@
+import type { CatalogueFault } from "../language-layer/catalogue-fault.ts";
 import type { ItemFault } from "../language-layer/item-fault.ts";
+import type { VersionTwoNamesFault } from "../language-layer/version-two-names-fault.ts";
 import type { VersionOneNamesFault } from "../rule-set/version-one-names-fault.ts";
 import type {
   CheckSettingDeclarationRefusal,
@@ -27,4 +29,6 @@ export type MalformedDetail =
   | CheckSettingRefused
   | SettingDeclarationRefused
   | ItemDetail
+  | { readonly kind: "catalogue"; readonly faults: readonly CatalogueFault[] }
+  | { readonly kind: "version-two-names"; readonly faults: readonly VersionTwoNamesFault[] }
   | { readonly kind: "version-one-names"; readonly faults: readonly VersionOneNamesFault[] };
