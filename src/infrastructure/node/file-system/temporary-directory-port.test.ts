@@ -9,8 +9,8 @@ import { createDefaultFileRemovalPort, createDefaultFileTextPort } from "./file-
 import {
   createFreshDirectory,
   createTemporaryDirectoryOutside,
-  withFreshDirectory,
-  withTemporaryDirectory,
+  runInFreshDirectory,
+  runInTemporaryDirectory,
 } from "./temporary-directory-port.ts";
 
 it("creates a fresh directory under its parent, named by its prefix", () => {
@@ -118,7 +118,7 @@ it("gives back what its use gives back and removes the temporary directory after
     .fn<(folder: AbsolutePath) => Result<"used", { readonly kind: "tool-failed" }>>()
     .mockReturnValueOnce({ outcome: "ok", value: "used" });
 
-  const temporary = withTemporaryDirectory({ outside: root.value, use });
+  const temporary = runInTemporaryDirectory({ outside: root.value, use });
   const call = use.mock.lastCall;
   assert.isDefined(call);
   const existence = text.exists({ path: call[0] });
@@ -135,7 +135,7 @@ it("gives back the failure its use gives back and still removes the temporary di
     .fn<(folder: AbsolutePath) => Result<"used", { readonly kind: "tool-failed" }>>()
     .mockReturnValueOnce({ outcome: "failed", error: { kind: "tool-failed" } });
 
-  const temporary = withTemporaryDirectory({ outside: root.value, use });
+  const temporary = runInTemporaryDirectory({ outside: root.value, use });
   const call = use.mock.lastCall;
   assert.isDefined(call);
   const existence = text.exists({ path: call[0] });
@@ -152,7 +152,7 @@ it("gives a use that throws as a temporary directory failure and still removes t
     .fn<(folder: AbsolutePath) => Result<"used", { readonly kind: "tool-failed" }>>()
     .mockThrowOnce(new RangeError("the use stopped"));
 
-  const temporary = withTemporaryDirectory({ outside: root.value, use });
+  const temporary = runInTemporaryDirectory({ outside: root.value, use });
   const [[folder]] = use.mock.calls;
   const existence = text.exists({ path: folder });
 
@@ -180,7 +180,7 @@ it("uses a fresh directory under the parent it is given and removes it after use
     .fn<(folder: AbsolutePath) => Result<"used", { readonly kind: "tool-failed" }>>()
     .mockReturnValueOnce({ outcome: "ok", value: "used" });
 
-  const fresh = withFreshDirectory({ parent: parent.value, prefix: ".scratch-", use });
+  const fresh = runInFreshDirectory({ parent: parent.value, prefix: ".scratch-", use });
   const [[folder]] = use.mock.calls;
   const place = path.relative({ from: parent.value, to: folder });
   const listed = directories.list({ path: parent.value });
@@ -233,7 +233,7 @@ it.each([
         return used;
       });
 
-    const temporary = withTemporaryDirectory({ outside: root.value, use });
+    const temporary = runInTemporaryDirectory({ outside: root.value, use });
 
     expect(temporary).toEqual(expected);
   },
@@ -245,7 +245,7 @@ it("gives back the failure to make a fresh directory under a parent that is not 
   const parent = absolutePathSchema.parse(`${root.value}/absent-parent`);
   const use = vi.fn<(folder: AbsolutePath) => Result<"used", { readonly kind: "tool-failed" }>>();
 
-  const fresh = withFreshDirectory({ parent, prefix: "x-", use });
+  const fresh = runInFreshDirectory({ parent, prefix: "x-", use });
 
   expect(fresh).toEqual({
     outcome: "failed",
@@ -269,7 +269,7 @@ it("gives back the refused temporary root without using a directory", () => {
   const temporaryRoot = absolutePathSchema.parse(path.directoryOf({ path: allocated.value }));
   const use = vi.fn<(folder: AbsolutePath) => Result<"used", { readonly kind: "tool-failed" }>>();
 
-  const temporary = withTemporaryDirectory({ outside: temporaryRoot, use });
+  const temporary = runInTemporaryDirectory({ outside: temporaryRoot, use });
 
   expect(temporary).toEqual({
     outcome: "failed",
