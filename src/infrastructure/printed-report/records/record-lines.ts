@@ -55,6 +55,7 @@ const BOUND_TEXTS: BoundTexts = {
   "target-type": ({ bound }) => `target type ${bound}`,
   "flagged-name": ({ bound }) => `flagged names ${bound.join(", ")}`,
   pattern: ({ bound }) => `pattern ${bound}`,
+  "referenced-from": ({ bound }) => `configs referenced from ${bound}`,
 };
 
 const mapSpecificToBoundText = <Bound extends Specific>(request: {

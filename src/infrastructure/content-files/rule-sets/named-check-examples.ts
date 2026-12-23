@@ -87,10 +87,11 @@ const exampleChecksOf = (
 ): Result<ReadonlySet<string>, VersionTwoLoadFailure> => {
   const owner = request.piece.exampleOwner;
   const ownerAddress = mapCheckNamesToAddressText(owner);
-  const addresses = new Set<string>([
-    ownerAddress,
-    ...Object.values(request.piece.forms).map(mapCheckNamesToAddressText),
-  ]);
+  const formHomes =
+    mapCheckNamesToAddressText(request.piece.implementation) === ownerAddress
+      ? Object.values(request.piece.forms).map(mapCheckNamesToAddressText)
+      : [];
+  const addresses = new Set<string>([ownerAddress, ...formHomes]);
   if (!addresses.has(request.check)) {
     return malformed({
       path: request.piece.declarationPath,

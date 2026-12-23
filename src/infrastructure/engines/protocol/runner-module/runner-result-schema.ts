@@ -21,9 +21,43 @@ export const nativeExceptionKindSchema = z.enum([
 
 const FORM_NAME = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 
+const repoPathsSchema = z.tuple([repoPathSchema], repoPathSchema).readonly();
+
+const configDiagnosticSchema = z
+  .strictObject({
+    code: z.int(),
+    message: z
+      .strictObject({
+        kind: z.literal("parser-text"),
+        parser: z.literal("typescript"),
+        text: z.string(),
+      })
+      .readonly(),
+  })
+  .readonly();
+
+const unresolvedReferenceSchema = z.discriminatedUnion("kind", [
+  z.strictObject({ kind: z.literal("reference-missing"), reference: z.string().min(1) }).readonly(),
+  z
+    .strictObject({
+      kind: z.literal("reference-ambiguous"),
+      reference: repoPathSchema,
+      matches: repoPathsSchema,
+    })
+    .readonly(),
+  z.strictObject({ kind: z.literal("reference-cycle"), chain: repoPathsSchema }).readonly(),
+  z
+    .strictObject({
+      kind: z.literal("config-diagnostic"),
+      diagnostics: z.tuple([configDiagnosticSchema], configDiagnosticSchema).readonly(),
+    })
+    .readonly(),
+]);
+
 export const remedySchema = z
   .object({
     form: z.string().regex(FORM_NAME),
+    reason: unresolvedReferenceSchema.optional(),
   })
   .readonly();
 

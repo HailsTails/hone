@@ -147,6 +147,7 @@ const SPECIFIC_MATCHES: SpecificMatches = {
   "target-type": ({ bound, reported }) => sameName({ left: bound, right: reported }),
   "flagged-name": ({ bound, reported }) => (bound.includes(reported) ? "holds" : "does-not-hold"),
   pattern: ({ bound, reported }) => (bound === reported ? "holds" : "does-not-hold"),
+  "referenced-from": ({ bound, reported }) => (bound === reported ? "holds" : "does-not-hold"),
 };
 
 const mapSpecificToHolding = <Bound extends Specific>(request: {

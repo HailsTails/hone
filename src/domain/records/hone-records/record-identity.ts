@@ -46,6 +46,7 @@ const SPECIFIC_SAMENESS: SpecificSameness = {
       ? "same"
       : "different",
   pattern: ({ left, right }) => (left === right ? "same" : "different"),
+  "referenced-from": ({ left, right }) => (left === right ? "same" : "different"),
 };
 
 const mapSpecificToSameness = <Bound extends Specific>(request: {

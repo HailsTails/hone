@@ -320,6 +320,42 @@ describe("holdsAt, debt and authorised locations", () => {
     },
   );
 
+  it("holds a debt recorded on a strictness check's config before findings named the root that reached it, over a finding that now reports referenced-from", () => {
+    const appConfig = createRepoPath("packages/web/tsconfig.app.json");
+    const rootConfig = createRepoPath("packages/web/tsconfig.json");
+    assert(appConfig.outcome === "ok");
+    assert(rootConfig.outcome === "ok");
+    const strictnessWeakened: SymptomAddress = {
+      ruleSet: TOOL_RULE_SET,
+      name: "strictness-weakened",
+    };
+    const strictCheck: Check = {
+      name: "strict",
+      symptom: strictnessWeakened,
+      page: "strictness-weakened/strict.md",
+      engines: [],
+      forms: [{ name: "unresolved-reference", fix: "Point each reference at a config." }],
+      findingSpecifics: ["referenced-from"],
+    };
+    const record: Debt = {
+      kind: "debt",
+      symptom: strictnessWeakened,
+      reach: { reaches: "one-check", check: strictCheck },
+      file: appConfig.value,
+      holding: { held: "stated" },
+    };
+    const site = {
+      check: strictCheck,
+      file: appConfig.value,
+      specifics: { "referenced-from": rootConfig.value },
+      recipes: [],
+    };
+
+    const holding = holdsAt({ record, site, content: CONTENT });
+
+    expect(holding).toBe("holds");
+  });
+
   it.each([
     { kind: "debt", recordOver: createDebt },
     { kind: "authorised-location", recordOver: createCastLocation },
