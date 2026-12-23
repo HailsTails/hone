@@ -59,7 +59,8 @@ it("reports the unreadable file when discovering authored disables", () => {
     error: {
       kind: "tool-failed",
       detail: {
-        kind: "unconverted",
+        kind: "parser-text",
+        parser: "oxlint",
         text: 'Failed to open file /repo/bad-encoding.ts with error "stream did not contain valid UTF-8"',
       },
     },
@@ -80,9 +81,53 @@ it("reports the unreadable file when discovering authored disables", () => {
     error: {
       kind: "tool-failed",
       detail: {
-        kind: "unconverted",
+        kind: "parser-text",
+        parser: "oxlint",
         text: 'Failed to open file /repo/bad-encoding.ts with error "stream did not contain valid UTF-8"',
       },
     },
+  });
+});
+
+it.each([
+  {
+    name: "a message about something else, with Oxlint's words",
+    message: "Expected a semicolon",
+    length: 17,
+    fault: {
+      kind: "oxlint-message-unplaced",
+      file: "src/value.ts",
+      message: { kind: "parser-text", parser: "oxlint", text: "Expected a semicolon" },
+    },
+  },
+  {
+    name: "a directive whose comment holds no disable",
+    message: "Unused eslint-disable directive",
+    length: 2,
+    fault: { kind: "oxlint-directive-unknown", file: "src/value.ts" },
+  },
+])("fails as the tool on $name", ({ message, length, fault }) => {
+  const repoRoot = createAbsoluteRoot("/repo");
+  assert(repoRoot.outcome === "ok");
+  const run = vi.fn<typeof runOxlintProcess>().mockReturnValue({
+    outcome: "ok",
+    value: [
+      { filename: "src\\value.ts", message, labels: [{ span: { offset: 0, line: 1, length } }] },
+    ],
+  });
+  const inspection = createDisableInspection(run);
+
+  const directives = inspection.read({
+    cli: "/oxlint",
+    folder: repoRoot.value,
+    files: ["src/value.ts"],
+    config: "/config/disable-inspection.json",
+    targets: ["src/value.ts"],
+    sources: new Map([["src/value.ts", Buffer.from("// oxlint-disable")]]),
+  });
+
+  expect(directives).toEqual({
+    outcome: "failed",
+    error: { kind: "tool-failed", detail: fault },
   });
 });

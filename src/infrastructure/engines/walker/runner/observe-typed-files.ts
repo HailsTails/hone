@@ -89,7 +89,10 @@ const readPairHits = (request: {
   const tree = readTree({ file });
   if (tree === undefined)
     return createToolFailure({
-      detail: `TypeScript left ${file} out of the program it belongs to`,
+      fault: {
+        kind: "unconverted",
+        text: `TypeScript left ${file} out of the program it belongs to`,
+      },
     });
   const hits = runPieceForHits({
     piece,
@@ -165,7 +168,7 @@ const observePairs = (request: {
       ],
     });
   } catch (thrown) {
-    return createToolFailure({ detail: failureDetailOf({ thrown }) });
+    return createToolFailure({ fault: { kind: "unconverted", text: failureDetailOf({ thrown }) } });
   }
 };
 

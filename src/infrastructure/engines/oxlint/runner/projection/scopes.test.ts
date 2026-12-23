@@ -80,7 +80,7 @@ describe("createProjectionScopes", () => {
       outcome: "failed",
       error: {
         kind: "tool-failed",
-        detail: { kind: "unconverted", text: "More than one Oxlint config governs packages/app" },
+        detail: { kind: "oxlint-configs-share-folder", folder: "packages/app" },
       },
     });
   });
@@ -109,7 +109,7 @@ describe("createScopeFilePath", () => {
       outcome: "failed",
       error: {
         kind: "tool-failed",
-        detail: { kind: "unconverted", text: "Invalid Oxlint scope file path ../hone.oxlint.json" },
+        detail: { kind: "oxlint-scope-outside-repository", path: "../hone.oxlint.json" },
       },
     });
   });

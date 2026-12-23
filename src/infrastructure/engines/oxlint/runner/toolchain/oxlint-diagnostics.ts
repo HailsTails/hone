@@ -7,9 +7,13 @@ import {
   createToolFailure,
   type RunnerFailure,
 } from "../../../../../domain/runner/runner-failure.ts";
+import type { OxlintOutput } from "../../../../../domain/runner/runner-result-types.ts";
 import { mapSourceToLines } from "../../../../../domain/source-lines.ts";
+import { readDocumentFields } from "../../../../content-files/document-fields.ts";
+import { mapTextToJson } from "../../../../content-files/parsed-json.ts";
 import { createSlashedPath } from "../../../protocol/toolchain/slashed-path.ts";
 import { createOxlintProcessPrefix, runOxlintCommand } from "./oxlint-command.ts";
+import { createOxlintText } from "./oxlint-text.ts";
 
 const spanSchema = z.object({
   offset: z.number().int().nonnegative(),
@@ -57,14 +61,17 @@ type DiagnosticOutput = Omit<z.output<typeof outputSchema>, "diagnostics"> & {
 
 export const readOxlintJson = (request: {
   readonly text: string;
-  readonly absent: string;
+  readonly output: OxlintOutput;
 }): Result<unknown, RunnerFailure> => {
-  const { text, absent } = request;
-  try {
-    return { outcome: "ok", value: JSON.parse(text) };
-  } catch {
-    return createToolFailure({ detail: text.trim().slice(0, 2000) || absent });
-  }
+  const document = mapTextToJson(request);
+  if (document.outcome === "ok") return document;
+  const text = request.text.trim().slice(0, 2000);
+  return createToolFailure({
+    fault:
+      text === ""
+        ? { kind: "oxlint-output-empty", output: request.output }
+        : createOxlintText({ text }),
+  });
 };
 
 export const readOxlintDiagnostics = (request: {
@@ -72,15 +79,19 @@ export const readOxlintDiagnostics = (request: {
   readonly purpose: DiagnosticPurpose;
 }): Result<DiagnosticOutput, RunnerFailure> => {
   const { text, purpose } = request;
-  const document = readOxlintJson({ text, absent: "Oxlint returned no diagnostic output" });
+  const document = readOxlintJson({ text, output: "diagnostics" });
   if (document.outcome === "failed") return document;
-  const parsed = outputSchema.safeParse(document.value);
-  if (!parsed.success) return createToolFailure({ detail: parsed.error.message });
+  const read = readDocumentFields({ schema: outputSchema, document: document.value });
+  if (read.outcome === "failed")
+    return createToolFailure({
+      fault: { kind: "oxlint-output-refused", output: "diagnostics", fields: read.error },
+    });
   const diagnostics = gatheredOutcomes({
-    outcomes: parsed.data.diagnostics.map(
+    outcomes: read.value.diagnostics.map(
       (diagnostic): Result<readonly Diagnostic[], RunnerFailure> => {
         const { filename, code, labels, message } = diagnostic;
-        if (filename === undefined) return createToolFailure({ detail: message });
+        if (filename === undefined)
+          return createToolFailure({ fault: createOxlintText({ text: message }) });
         if (
           filename === "" &&
           code === undefined &&
@@ -95,7 +106,7 @@ export const readOxlintDiagnostics = (request: {
   });
   return diagnostics.outcome === "failed"
     ? diagnostics
-    : { outcome: "ok", value: { ...parsed.data, diagnostics: diagnostics.value } };
+    : { outcome: "ok", value: { ...read.value, diagnostics: diagnostics.value } };
 };
 
 export const runOxlintProcess = (
@@ -115,7 +126,7 @@ export const runOxlintProcess = (
   const { number_of_files, number_of_rules, diagnostics } = output.value;
   return number_of_files === request.files.length && number_of_rules === request.rules
     ? { outcome: "ok", value: diagnostics }
-    : createToolFailure({ detail: "Oxlint did not measure the requested files and rules" });
+    : createToolFailure({ fault: { kind: "oxlint-request-unmeasured" } });
 };
 
 export const mapDiagnosticsToSites = (request: {
@@ -135,7 +146,11 @@ export const mapDiagnosticsToSites = (request: {
         const span = diagnostic.labels[0]?.span;
         if (rule === undefined || indexed === undefined || span === undefined) {
           return createToolFailure({
-            detail: `${indexed?.source.fileName ?? diagnostic.filename}: ${diagnostic.message}`,
+            fault: {
+              kind: "oxlint-message-unplaced",
+              file: indexed?.source.fileName ?? diagnostic.filename,
+              message: createOxlintText({ text: diagnostic.message }),
+            },
           });
         }
         const { source, index } = indexed;
