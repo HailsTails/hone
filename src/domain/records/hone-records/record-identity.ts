@@ -45,6 +45,7 @@ const SPECIFIC_SAMENESS: SpecificSameness = {
     left.every((name) => right.includes(name)) && right.every((name) => left.includes(name))
       ? "same"
       : "different",
+  "referenced-from": ({ left, right }) => (left === right ? "same" : "different"),
 };
 
 const mapSpecificToSameness = <Bound extends Specific>(request: {

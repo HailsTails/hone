@@ -434,6 +434,7 @@ const resolveBinding = <Party extends OutsideParty>(
   const outsideParty = request.stated["outside-party"];
   const targetType = request.stated["target-type"];
   const flaggedNames = request.stated["flagged-name"];
+  const referencedFrom = request.stated["referenced-from"];
   const party =
     outsideParty === undefined ? undefined : request.resolveParty({ text: outsideParty });
   if (party?.outcome === "failed") {
@@ -443,6 +444,7 @@ const resolveBinding = <Party extends OutsideParty>(
     ...(party === undefined ? {} : { "outside-party": party.value }),
     ...(targetType === undefined ? {} : { "target-type": targetType }),
     ...(flaggedNames === undefined ? {} : { "flagged-name": flaggedNames }),
+    ...(referencedFrom === undefined ? {} : { "referenced-from": referencedFrom }),
   });
 };
 
@@ -464,6 +466,7 @@ const resolveStatedAuthorisedLocation = (
       "outside-party": form.value.outsideParty,
       "target-type": form.value.targetType,
       "flagged-name": form.value.flaggedNames,
+      "referenced-from": form.value.referencedFrom,
     },
     held: "stated",
     resolveParty: resolveStatedParty,

@@ -1,10 +1,16 @@
 import { assert, describe, expect, it, vi } from "vitest";
 
+import { createRepoPath } from "../../../src/domain/repository/repo-path.ts";
 import { TOOL_RULE_SET } from "../../../src/domain/rule-set/clause-address.ts";
 import { createEdition } from "../../../src/domain/rule-set/create-edition.ts";
 import type { Edition } from "../../../src/domain/rule-set/edition-types.ts";
 import type { CheckBinding } from "../../../src/domain/runner/check-binding.ts";
-import type { BlockFlagsPort, FlaggedFormsPort, TypeErrorsPort } from "./block-verdicts-port.ts";
+import type {
+  BlockFlagsPort,
+  ConfigFlagsPort,
+  FlaggedFormsPort,
+  TypeErrorsPort,
+} from "./block-verdicts-port.ts";
 import type { ExamplePage } from "./example-pages.ts";
 import { type ExampleRefusal, findExampleRefusals } from "./example-refusals.ts";
 import type { ListedPiece } from "./listed-piece.ts";
@@ -36,8 +42,12 @@ const STUB_PAGE: ExamplePage = {
   recipe: "stub-with-vi-fn",
   example: "a-let",
   answers: [{ check: REBINDING_TEST_BODY, form: "a-let" }],
-  before: "let a = 1;\n",
-  after: ["const a = 1;\n", "const [a] = [1];\n"],
+  before: { kind: "typescript", source: "let a = 1;\n" },
+  after: [
+    { kind: "typescript", source: "const a = 1;\n" },
+    { kind: "typescript", source: "const [a] = [1];\n" },
+  ],
+  misnamedFiles: [],
 };
 
 type StructureRow = {
@@ -56,6 +66,9 @@ describe("findExampleRefusals", () => {
     const flags = {
       read: vi.fn<BlockFlagsPort["read"]>().mockResolvedValue({ outcome: "ok", value: [] }),
     };
+    const configFlags = {
+      read: vi.fn<ConfigFlagsPort["read"]>().mockResolvedValue({ outcome: "ok", value: [] }),
+    };
     const flaggedForms = {
       read: vi
         .fn<FlaggedFormsPort["read"]>()
@@ -73,14 +86,19 @@ describe("findExampleRefusals", () => {
       pages: [STUB_PAGE],
       typeErrors,
       flags,
+      configFlags,
       flaggedForms,
     });
 
     expect(refusals).toEqual([]);
     expect(typeErrors.read).toHaveBeenCalledExactlyOnceWith({ blocks });
     expect(flags.read).toHaveBeenCalledExactlyOnceWith({ blocks, bindings: [letBinding] });
+    expect(configFlags.read).toHaveBeenCalledExactlyOnceWith({
+      blocks: [],
+      bindings: [letBinding],
+    });
     expect(flaggedForms.read).toHaveBeenCalledExactlyOnceWith({
-      source: "let a = 1;\n",
+      block: { kind: "typescript", source: "let a = 1;\n" },
       check: "rebinding#test-body",
       bindings: [letBinding],
     });
@@ -106,8 +124,9 @@ describe("findExampleRefusals", () => {
           recipe: "assert-to-narrow",
           example: "a-var",
           answers: [{ check: REBINDING_TEST_BODY, form: "a-var" }],
-          before: "var a = 1;\n",
-          after: ["const a = 1;\n"],
+          before: { kind: "typescript", source: "var a = 1;\n" },
+          after: [{ kind: "typescript", source: "const a = 1;\n" }],
+          misnamedFiles: [],
         },
       ],
       refusals: [
@@ -138,6 +157,7 @@ describe("findExampleRefusals", () => {
           answers: [{ check: REBINDING_TEST_BODY, form: "a-let" }],
           before: undefined,
           after: [],
+          misnamedFiles: [],
         },
       ],
       refusals: [
@@ -152,8 +172,9 @@ describe("findExampleRefusals", () => {
           recipe: "stub-with-vi-fn",
           example: "a-let",
           answers: [{ check: REBINDING_TEST_BODY, form: "a-let" }],
-          before: "let a = 1;\n",
+          before: { kind: "typescript", source: "let a = 1;\n" },
           after: [],
+          misnamedFiles: [],
         },
       ],
       refusals: [
@@ -175,6 +196,9 @@ describe("findExampleRefusals", () => {
       flags: {
         read: vi.fn<BlockFlagsPort["read"]>().mockResolvedValue({ outcome: "ok", value: [] }),
       },
+      configFlags: {
+        read: vi.fn<ConfigFlagsPort["read"]>().mockResolvedValue({ outcome: "ok", value: [] }),
+      },
       flaggedForms: {
         read: vi
           .fn<FlaggedFormsPort["read"]>()
@@ -183,6 +207,106 @@ describe("findExampleRefusals", () => {
     });
 
     expect(found).toEqual(refusals);
+  });
+
+  it("sends a config before block to the flagged forms and each config after block to the config flags, and none to the compiler", async () => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    const letBinding: CheckBinding = { ...LET_BINDING, edition: firstEdition.value };
+    const config = createRepoPath("tsconfig.json");
+    assert(config.outcome === "ok");
+    const before = { kind: "configs", files: [{ file: config.value, text: "{ }\n" }] } as const;
+    const after = { kind: "configs", files: [{ file: config.value, text: "{}\n" }] } as const;
+    const typeErrors = { read: vi.fn<TypeErrorsPort["read"]>().mockReturnValue([]) };
+    const configFlags = {
+      read: vi.fn<ConfigFlagsPort["read"]>().mockResolvedValue({ outcome: "ok", value: [] }),
+    };
+    const flaggedForms = {
+      read: vi
+        .fn<FlaggedFormsPort["read"]>()
+        .mockResolvedValue({ outcome: "ok", value: ["a-let"] }),
+    };
+
+    const refusals = await findExampleRefusals({
+      checks: [REBINDING_TEST_BODY],
+      pieces: [createLetPiece(firstEdition.value)],
+      bindings: [letBinding],
+      pages: [{ ...STUB_PAGE, before, after: [after] }],
+      typeErrors,
+      flags: {
+        read: vi.fn<BlockFlagsPort["read"]>().mockResolvedValue({ outcome: "ok", value: [] }),
+      },
+      configFlags,
+      flaggedForms,
+    });
+
+    expect(refusals).toEqual([]);
+    expect(typeErrors.read).toHaveBeenCalledExactlyOnceWith({ blocks: [] });
+    expect(configFlags.read).toHaveBeenCalledExactlyOnceWith({
+      blocks: [{ recipe: "stub-with-vi-fn", example: "a-let", position: 1, files: after.files }],
+      bindings: [letBinding],
+    });
+    expect(flaggedForms.read).toHaveBeenCalledExactlyOnceWith({
+      block: before,
+      check: "rebinding#test-body",
+      bindings: [letBinding],
+    });
+  });
+
+  it("refuses a block file whose name is not a repository path, and a config after block a check flags", async () => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    const config = createRepoPath("tsconfig.json");
+    assert(config.outcome === "ok");
+    const files = [
+      { file: config.value, text: '{ "compilerOptions": { "strict": false } }\n' },
+    ] as const;
+    const block = { recipe: "stub-with-vi-fn", example: "a-let", position: 1, files };
+
+    const refusals = await findExampleRefusals({
+      checks: [REBINDING_TEST_BODY],
+      pieces: [createLetPiece(firstEdition.value)],
+      bindings: [{ ...LET_BINDING, edition: firstEdition.value }],
+      pages: [
+        {
+          ...STUB_PAGE,
+          after: [{ kind: "configs", files }],
+          misnamedFiles: ["../tsconfig.json"],
+        },
+      ],
+      typeErrors: { read: vi.fn<TypeErrorsPort["read"]>().mockReturnValue([]) },
+      flags: {
+        read: vi.fn<BlockFlagsPort["read"]>().mockResolvedValue({ outcome: "ok", value: [] }),
+      },
+      configFlags: {
+        read: vi.fn<ConfigFlagsPort["read"]>().mockResolvedValue({
+          outcome: "ok",
+          value: [{ block, check: "strictness-weakened#strict", lines: [1] }],
+        }),
+      },
+      flaggedForms: {
+        read: vi
+          .fn<FlaggedFormsPort["read"]>()
+          .mockResolvedValue({ outcome: "ok", value: ["a-let"] }),
+      },
+    });
+
+    expect(refusals).toEqual([
+      {
+        kind: "block-file-misnamed",
+        recipe: "stub-with-vi-fn",
+        example: "a-let",
+        file: "../tsconfig.json",
+      },
+      {
+        kind: "after-block-flagged",
+        recipe: "stub-with-vi-fn",
+        example: "a-let",
+        position: 1,
+        check: "strictness-weakened#strict",
+        lines: [1],
+      },
+    ]);
   });
 
   it("refuses an after block that does not compile or that a check flags, a diagnostic outside the blocks, and a before block flagged with another form", async () => {
@@ -213,6 +337,9 @@ describe("findExampleRefusals", () => {
           outcome: "ok",
           value: [{ block, check: "loop-keyword#loop-statement", lines: [2] }],
         }),
+      },
+      configFlags: {
+        read: vi.fn<ConfigFlagsPort["read"]>().mockResolvedValue({ outcome: "ok", value: [] }),
       },
       flaggedForms: {
         read: vi
@@ -263,6 +390,9 @@ describe("findExampleRefusals", () => {
       flags: {
         read: vi.fn<BlockFlagsPort["read"]>().mockResolvedValue({ outcome: "ok", value: [] }),
       },
+      configFlags: {
+        read: vi.fn<ConfigFlagsPort["read"]>().mockResolvedValue({ outcome: "ok", value: [] }),
+      },
       flaggedForms: {
         read: vi
           .fn<FlaggedFormsPort["read"]>()
@@ -296,6 +426,9 @@ describe("findExampleRefusals", () => {
         read: vi
           .fn<BlockFlagsPort["read"]>()
           .mockResolvedValue({ outcome: "failed", error: "eslint did not load" }),
+      },
+      configFlags: {
+        read: vi.fn<ConfigFlagsPort["read"]>().mockResolvedValue({ outcome: "ok", value: [] }),
       },
       flaggedForms: {
         read: vi

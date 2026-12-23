@@ -11,6 +11,7 @@ const SPAN_SPECIFICS: {
   "outside-party": () => ({}),
   "target-type": () => ({}),
   "flagged-name": ({ name }) => ({ "flagged-name": name }),
+  "referenced-from": () => ({}),
 };
 
 export const createSpanSpecifics = (request: {

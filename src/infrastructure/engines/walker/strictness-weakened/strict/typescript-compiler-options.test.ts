@@ -2,6 +2,7 @@ import { assert, describe, expect, it } from "vitest";
 
 import type { RepoPath } from "../../../../../domain/repository/repo-path-types.ts";
 import { createRepoPath } from "../../../../../domain/repository/repo-path.ts";
+import type { ConfigDiagnostic } from "../../../../../domain/runner/runner-result-types.ts";
 import { textsDisk } from "../../runner/pieces/walker-disk.ts";
 import type { SyntaxApi } from "../../runner/toolchain/typescript-parse.ts";
 import {
@@ -76,6 +77,32 @@ const ALL_ON = {
   noPropertyAccessFromIndexSignature: "on",
   useUnknownInCatchVariables: "on",
 } as const;
+
+const ALL_OFF = {
+  strict: "off",
+  noUncheckedIndexedAccess: "off",
+  exactOptionalPropertyTypes: "off",
+  noImplicitOverride: "off",
+  noFallthroughCasesInSwitch: "off",
+  noPropertyAccessFromIndexSignature: "off",
+  useUnknownInCatchVariables: "off",
+} as const;
+
+const STRICT_BY_DEFAULT: ResolvedConfig = {
+  kind: "resolved",
+  effective: { ...ALL_OFF, strict: "on", useUnknownInCatchVariables: "on" },
+  bases: [],
+};
+
+const LOOSE_BY_DEFAULT: ResolvedConfig = { kind: "resolved", effective: ALL_OFF, bases: [] };
+
+const UNDER_A_STRICT_BASE: ResolvedConfig = {
+  kind: "resolved",
+  effective: { ...ALL_OFF, strict: "on", useUnknownInCatchVariables: "on" },
+  bases: [{ file: "tsconfig.base.json", settings: { ...UNSET, strict: "on" } }],
+};
+
+const COMPILES_NOTHING: ResolvedConfig = { kind: "compiles-nothing" };
 
 const createResolvedConfig = (request: {
   readonly syntaxApi: SyntaxApi;
@@ -280,9 +307,10 @@ describe("createTypeScriptCompilerOptionsResolution reading strict's defaults as
       },
     });
 
-    expect(resolved).toMatchObject({
+    expect(resolved).toEqual({
       kind: "resolved",
-      effective: { strict: "off", useUnknownInCatchVariables: "off" },
+      effective: ALL_OFF,
+      bases: [{ file: "tsconfig.base.json", settings: { ...UNSET, strict: "off" } }],
     });
   });
 });
@@ -291,19 +319,33 @@ const UNRESOLVABLE: readonly {
   readonly name: string;
   readonly extendsValue: string;
   readonly texts: Readonly<Record<string, string>>;
-  readonly detail: string;
+  readonly diagnostic: ConfigDiagnostic;
 }[] = [
   {
     name: "a base file that is missing",
     extendsValue: '"../../missing.json"',
     texts: {},
-    detail: "TS5083 Cannot read file 'missing.json'.",
+    diagnostic: {
+      code: 5083,
+      message: {
+        kind: "parser-text",
+        parser: "typescript",
+        text: "Cannot read file 'missing.json'.",
+      },
+    },
   },
   {
     name: "a base package that is not installed",
     extendsValue: '"@tsconfig/absent/tsconfig.json"',
     texts: {},
-    detail: "TS6053 File '@tsconfig/absent/tsconfig.json' not found.",
+    diagnostic: {
+      code: 6053,
+      message: {
+        kind: "parser-text",
+        parser: "typescript",
+        text: "File '@tsconfig/absent/tsconfig.json' not found.",
+      },
+    },
   },
   {
     name: "bases that extend each other",
@@ -312,21 +354,34 @@ const UNRESOLVABLE: readonly {
       "configs/one.json": '{ "extends": "./two.json" }',
       "configs/two.json": '{ "extends": "./one.json" }',
     },
-    detail:
-      "TS18000 Circularity detected while resolving configuration: packages/a/tsconfig.json -> configs/one.json -> configs/two.json -> configs/one.json",
+    diagnostic: {
+      code: 18000,
+      message: {
+        kind: "parser-text",
+        parser: "typescript",
+        text: "Circularity detected while resolving configuration: packages/a/tsconfig.json -> configs/one.json -> configs/two.json -> configs/one.json",
+      },
+    },
   },
   {
     name: "a configDir path in extends that TypeScript cannot find",
     extendsValue: `"\${configDir}/../../tsconfig.base.json"`,
     texts: { "tsconfig.base.json": STRICTEST_TEXT },
-    detail: `TS6053 File '\${configDir}/../../tsconfig.base.json' not found.`,
+    diagnostic: {
+      code: 6053,
+      message: {
+        kind: "parser-text",
+        parser: "typescript",
+        text: `File '\${configDir}/../../tsconfig.base.json' not found.`,
+      },
+    },
   },
 ];
 
 describe("createTypeScriptCompilerOptionsResolution reporting a configuration TypeScript cannot resolve", () => {
   it.each(UNRESOLVABLE)(
     "is unresolved, with TypeScript's diagnostic, for $name",
-    async ({ extendsValue, texts, detail }) => {
+    async ({ extendsValue, texts, diagnostic }) => {
       const leaf = createRepoPath(LEAF);
       assert(leaf.outcome === "ok");
       const loaded = await loadParsePort({ peers: CURRENT_PEERS });
@@ -339,7 +394,7 @@ describe("createTypeScriptCompilerOptionsResolution reporting a configuration Ty
         texts: { [LEAF]: `{ "extends": ${extendsValue} }`, ...texts },
       });
 
-      expect(resolved).toEqual({ kind: "unresolved", detail });
+      expect(resolved).toEqual({ kind: "unresolved", diagnostics: [diagnostic] });
     },
   );
 
@@ -361,7 +416,16 @@ describe("createTypeScriptCompilerOptionsResolution reporting a configuration Ty
 
     expect(resolved).toEqual({
       kind: "unresolved",
-      detail: "TS5024 Compiler option 'extends' requires a value of type string.",
+      diagnostics: [
+        {
+          code: 5024,
+          message: {
+            kind: "parser-text",
+            parser: "typescript",
+            text: "Compiler option 'extends' requires a value of type string.",
+          },
+        },
+      ],
     });
   });
 
@@ -378,12 +442,9 @@ describe("createTypeScriptCompilerOptionsResolution reporting a configuration Ty
       texts: { [LEAF]: '{ "include": ["src"], "compilerOptions": { "strict": true } }' },
     });
 
-    expect(resolved).toMatchObject({ kind: "resolved" });
+    expect(resolved).toEqual(STRICT_BY_DEFAULT);
   });
 });
-
-const VITE_ROOT =
-  '{ "files": [], "references": [{ "path": "./tsconfig.app.json" }, { "path": "./tsconfig.node.json" }] }';
 
 describe("createTypeScriptCompilerOptionsResolution telling a tsconfig.json that compiles no files", () => {
   it.each([
@@ -401,7 +462,10 @@ describe("createTypeScriptCompilerOptionsResolution telling a tsconfig.json that
       const resolved = createResolvedConfig({
         file: leaf.value,
         syntaxApi,
-        texts: { [LEAF]: VITE_ROOT },
+        texts: {
+          [LEAF]:
+            '{ "files": [], "references": [{ "path": "./tsconfig.app.json" }, { "path": "./tsconfig.node.json" }] }',
+        },
       });
 
       expect(resolved).toEqual({
@@ -444,9 +508,7 @@ describe("createTypeScriptCompilerOptionsResolution telling a tsconfig.json that
       },
     });
 
-    expect(resolved).toMatchObject({
-      kind: "resolved",
-    });
+    expect(resolved).toEqual(STRICT_BY_DEFAULT);
   });
 
   it("resolves a tsconfig.json with an empty files list beside an include", async () => {
@@ -462,58 +524,71 @@ describe("createTypeScriptCompilerOptionsResolution telling a tsconfig.json that
       texts: { [LEAF]: '{ "files": [], "include": ["src"] }' },
     });
 
-    expect(resolved).toMatchObject({ kind: "resolved" });
+    expect(resolved).toEqual(STRICT_BY_DEFAULT);
   });
 });
 
 const COMPILE_SHAPES: readonly {
   readonly shape: string;
   readonly config: string;
-  readonly kind: ResolvedConfig["kind"];
+  readonly current: ResolvedConfig;
+  readonly floor: ResolvedConfig;
 }[] = [
   {
     shape: "an include naming a file under a base",
     config: '{ "extends": "../../tsconfig.base.json", "include": ["src/index.ts"] }',
-    kind: "resolved",
+    current: UNDER_A_STRICT_BASE,
+    floor: UNDER_A_STRICT_BASE,
   },
   {
     shape: "an include naming a file at the root",
     config: '{ "include": ["vite.config.ts"] }',
-    kind: "resolved",
+    current: STRICT_BY_DEFAULT,
+    floor: LOOSE_BY_DEFAULT,
   },
   {
     shape: "an include naming the folder itself",
     config: '{ "include": ["."] }',
-    kind: "resolved",
+    current: STRICT_BY_DEFAULT,
+    floor: LOOSE_BY_DEFAULT,
   },
   {
     shape: "a solution root extending a base",
     config:
       '{ "extends": "../../tsconfig.base.json", "files": [], "references": [{ "path": "./app" }] }',
-    kind: "compiles-nothing",
+    current: COMPILES_NOTHING,
+    floor: COMPILES_NOTHING,
   },
   {
     shape: "an empty files list beside an include of a folder",
     config: '{ "files": [], "include": ["src"] }',
-    kind: "resolved",
+    current: STRICT_BY_DEFAULT,
+    floor: LOOSE_BY_DEFAULT,
   },
-  { shape: "an empty include", config: '{ "include": [] }', kind: "compiles-nothing" },
+  {
+    shape: "an empty include",
+    config: '{ "include": [] }',
+    current: COMPILES_NOTHING,
+    floor: COMPILES_NOTHING,
+  },
   {
     shape: "an exclude of every file",
     config: '{ "exclude": ["**/*"] }',
-    kind: "compiles-nothing",
+    current: COMPILES_NOTHING,
+    floor: COMPILES_NOTHING,
   },
   {
     shape: "a files entry naming a missing file",
     config: '{ "files": ["src/missing.ts"] }',
-    kind: "resolved",
+    current: STRICT_BY_DEFAULT,
+    floor: LOOSE_BY_DEFAULT,
   },
 ];
 
 describe("createTypeScriptCompilerOptionsResolution telling whether TypeScript would compile any file from a tsconfig.json", () => {
   it.each(COMPILE_SHAPES)(
-    "is $kind for $shape on the current TypeScript line",
-    async ({ config, kind }) => {
+    "resolves $shape as the current TypeScript line does",
+    async ({ config, current }) => {
       const leaf = createRepoPath(LEAF);
       assert(leaf.outcome === "ok");
       const loaded = await loadParsePort({ peers: CURRENT_PEERS });
@@ -529,13 +604,13 @@ describe("createTypeScriptCompilerOptionsResolution telling whether TypeScript w
         },
       });
 
-      expect(resolved).toMatchObject({ kind });
+      expect(resolved).toEqual(current);
     },
   );
 
   it.each(COMPILE_SHAPES)(
-    "is $kind for $shape on the floor TypeScript line",
-    async ({ config, kind }) => {
+    "resolves $shape as the floor TypeScript line does",
+    async ({ config, floor }) => {
       const leaf = createRepoPath(LEAF);
       assert(leaf.outcome === "ok");
       const loaded = await loadParsePort({ peers: FLOOR_PEERS });
@@ -551,7 +626,7 @@ describe("createTypeScriptCompilerOptionsResolution telling whether TypeScript w
         },
       });
 
-      expect(resolved).toMatchObject({ kind });
+      expect(resolved).toEqual(floor);
     },
   );
 });

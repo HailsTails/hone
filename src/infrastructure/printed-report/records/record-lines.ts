@@ -54,6 +54,7 @@ const BOUND_TEXTS: BoundTexts = {
   "outside-party": ({ bound }) => outsidePartyText({ party: bound }),
   "target-type": ({ bound }) => `target type ${bound}`,
   "flagged-name": ({ bound }) => `flagged names ${bound.join(", ")}`,
+  "referenced-from": ({ bound }) => `configs referenced from ${bound}`,
 };
 
 const mapSpecificToBoundText = <Bound extends Specific>(request: {
