@@ -660,11 +660,9 @@ describe("createToolPorts", () => {
       outcome: "failed",
       error: {
         kind: "launch-failed",
-        detail: "launch refused",
+        parserText: { kind: "parser-text", parser: "node", text: "launch refused" },
         stdout: "",
         stderr: "",
-        code: "ENOENT",
-        signal: undefined,
       },
     });
     const ports = createToolPorts({ ...node, settingsFile: settingsFile.value });

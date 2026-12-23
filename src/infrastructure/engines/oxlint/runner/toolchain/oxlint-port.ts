@@ -11,6 +11,7 @@ import {
 } from "../../../../node/file-system/file-system-port.ts";
 import { withFreshDirectory } from "../../../../node/file-system/temporary-directory-port.ts";
 import { createDefaultPathPort } from "../../../../node/path-port.ts";
+import { mapTemporaryDirectoryFailureToText } from "../../../../printed-report/temporary-directory-failure-text.ts";
 import type { SelectedOxlintRule } from "../selected-rule.ts";
 import { createMeasurementConfiguration } from "./measurement-configuration.ts";
 import { runOxlintProcess, mapDiagnosticsToSites, type OxlintSite } from "./oxlint-diagnostics.ts";
@@ -144,7 +145,7 @@ const conformInWorkspace = (
   if (ran.outcome === "ok") return ran;
   const { error } = ran;
   return error.kind === "temporary-directory-failed"
-    ? createToolFailure({ detail: error.detail })
+    ? createToolFailure({ detail: mapTemporaryDirectoryFailureToText({ failure: error.failure }) })
     : { outcome: "failed", error };
 };
 

@@ -128,16 +128,6 @@
     },
     {
       "answers": "part-of-a-value-asserted#test-body",
-      "file": "src/infrastructure/node/modules/package-location-port.test.ts",
-      "findings": 1
-    },
-    {
-      "answers": "part-of-a-value-asserted#test-body",
-      "file": "src/infrastructure/node/path-port.test.ts",
-      "findings": 1
-    },
-    {
-      "answers": "part-of-a-value-asserted#test-body",
       "file": "src/infrastructure/upgrade/version-one-rule-sets/held-discipline.test.ts",
       "findings": 1
     },
@@ -150,6 +140,16 @@
       "answers": "part-of-a-value-asserted#test-body",
       "file": "src/testing-named-checks.integration.test.ts",
       "findings": 2
+    },
+    {
+      "answers": "part-of-a-value-asserted#test-body",
+      "file": "src/infrastructure/node/modules/package-location-port.test.ts",
+      "findings": 1
+    },
+    {
+      "answers": "part-of-a-value-asserted#test-body",
+      "file": "src/infrastructure/node/path-port.test.ts",
+      "findings": 1
     }
   ]
 }

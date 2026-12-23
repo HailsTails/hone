@@ -6,6 +6,7 @@ import {
   type ExecutionPolicy,
   type ExecutionPort,
 } from "../../src/infrastructure/node/process/execution-port.ts";
+import { mapExecutionFailureToText } from "../../src/infrastructure/printed-report/execution-failure-text.ts";
 import type { StepRun } from "./install-proof-plan.ts";
 
 export const LARGEST_PROOF_OUTPUT_BYTES = 1024 * 1024;
@@ -37,7 +38,7 @@ export const createCommandRunPort = (options: {
       cwd: directory.data,
     });
     return ran.outcome === "failed"
-      ? { outcome: "not-exited", detail: ran.error.detail }
+      ? { outcome: "not-exited", detail: mapExecutionFailureToText({ failure: ran.error }) }
       : {
           outcome: "exited",
           exitCode: ran.value.status,

@@ -105,7 +105,7 @@ describe("createRepositoryLocated", () => {
       error: {
         kind: "install-root-unresolvable",
         url: "https://example.com/tool-command.js",
-        detail: expect.any(String),
+        cause: { kind: "entry-unresolved", detail: "the text is not a file: URL" },
       },
     });
   });

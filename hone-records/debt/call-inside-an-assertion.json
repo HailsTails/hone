@@ -223,11 +223,6 @@
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/infrastructure/node/modules/package-location-port.test.ts",
-      "findings": 2
-    },
-    {
-      "answers": "call-inside-an-assertion#test-body",
       "file": "src/infrastructure/printed-report/printed-text.test.ts",
       "findings": 3
     },
@@ -265,6 +260,11 @@
       "answers": "call-inside-an-assertion#test-body",
       "file": "src/infrastructure/node/process/process-port.test.ts",
       "findings": 1
+    },
+    {
+      "answers": "call-inside-an-assertion#test-body",
+      "file": "src/infrastructure/node/modules/package-location-port.test.ts",
+      "findings": 2
     }
   ]
 }

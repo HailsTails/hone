@@ -10,6 +10,7 @@ import {
   type ExecutionPolicy,
   type ExecutionPort,
 } from "../../../node/process/execution-port.ts";
+import { mapExecutionFailureToText } from "../../../printed-report/execution-failure-text.ts";
 import {
   createMeasurementArguments,
   createMeasurementInput,
@@ -60,7 +61,7 @@ const measureInChild = (
           context: "shared",
           failure: {
             kind: "unexpected-error",
-            detail: `the measurement process did not finish: ${executed.error.detail}`,
+            detail: `the measurement process did not finish: ${mapExecutionFailureToText({ failure: executed.error })}`,
           },
         },
       }

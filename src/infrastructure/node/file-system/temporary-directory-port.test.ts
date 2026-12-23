@@ -64,7 +64,10 @@ it("refuses a fresh directory under a parent that is not there", () => {
 
   expect(created).toEqual({
     outcome: "failed",
-    error: { kind: "temporary-directory-failed", detail: expect.any(String) },
+    error: {
+      kind: "temporary-directory-failed",
+      failure: { kind: "parser-text", parser: "node", text: expect.stringMatching(/\bENOENT\b/u) },
+    },
   });
 });
 
@@ -102,7 +105,7 @@ it("refuses a temporary directory inside the folder it must stay outside", () =>
     outcome: "failed",
     error: {
       kind: "temporary-directory-failed",
-      detail: "The system temporary directory must be outside the checked repository",
+      failure: { kind: "inside-repository" },
     },
   });
 });
@@ -155,7 +158,10 @@ it("gives a use that throws as a temporary directory failure and still removes t
 
   expect(temporary).toEqual({
     outcome: "failed",
-    error: { kind: "temporary-directory-failed", detail: "the use stopped" },
+    error: {
+      kind: "temporary-directory-failed",
+      failure: { kind: "use-threw", text: "the use stopped" },
+    },
   });
   expect(existence).toBe("absent");
 });
@@ -193,7 +199,14 @@ it.each([
     used: { outcome: "ok", value: "used" },
     expected: {
       outcome: "failed",
-      error: { kind: "temporary-directory-failed", detail: expect.any(String) },
+      error: {
+        kind: "temporary-directory-failed",
+        failure: {
+          kind: "unremoved",
+          path: expect.stringMatching(/hone-/u),
+          detail: expect.stringMatching(/hone-/u),
+        },
+      },
     },
   },
   {
@@ -236,7 +249,10 @@ it("gives back the failure to make a fresh directory under a parent that is not 
 
   expect(fresh).toEqual({
     outcome: "failed",
-    error: { kind: "temporary-directory-failed", detail: expect.any(String) },
+    error: {
+      kind: "temporary-directory-failed",
+      failure: { kind: "parser-text", parser: "node", text: expect.stringMatching(/\bENOENT\b/u) },
+    },
   });
   expect(use).not.toHaveBeenCalled();
 });
@@ -259,7 +275,7 @@ it("gives back the refused temporary root without using a directory", () => {
     outcome: "failed",
     error: {
       kind: "temporary-directory-failed",
-      detail: "The system temporary directory must be outside the checked repository",
+      failure: { kind: "inside-repository" },
     },
   });
   expect(use).not.toHaveBeenCalled();
