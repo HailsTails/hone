@@ -1,3 +1,4 @@
+import type { FieldRefused } from "../../../domain/report/field-refused.ts";
 import type { Result } from "../../../domain/result.ts";
 import type { ItemFileRefusal, ItemFiles } from "./item-identity.ts";
 import type { ItemTexts } from "./item-text.ts";
@@ -10,7 +11,7 @@ export type SplitRecipe = {
   readonly examples: readonly ExampleTexts[];
 };
 
-export type MapRecipeToSplit = (recipe: ItemTexts) => Result<SplitRecipe, string>;
+export type MapRecipeToSplit = (recipe: ItemTexts) => Result<SplitRecipe, readonly FieldRefused[]>;
 
 export type FoundItem = {
   readonly files: ItemFiles;
@@ -47,7 +48,13 @@ export const mapTextsToFoundItems = (request: {
   }
   const split = request.mapRecipeToSplit({ page, facts: facts.text });
   if (split.outcome === "failed") {
-    return { outcome: "failed", error: { path: files.facts, refusal: split.error } };
+    return {
+      outcome: "failed",
+      error: {
+        path: files.facts,
+        detail: { kind: "item", fault: { kind: "facts-refused", fields: split.error } },
+      },
+    };
   }
   const { examples, recipe } = split.value;
   return {

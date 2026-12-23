@@ -1,7 +1,7 @@
 import type { EngineBindingsRepository } from "../../../src/application/ports/engine-bindings-repository.ts";
 import type { EngineBindings } from "../../../src/domain/rule-set/engine-bindings.ts";
 import {
-  catalogueFileOf,
+  createCatalogueFile,
   readFormsOfCheckItems,
 } from "../../../src/infrastructure/content-files/item-folders/item-document.ts";
 import {
@@ -41,7 +41,13 @@ const RULES_FOLDER = "rules/";
 const NAMES_PATH = VERSION_ONE_NAMES_SEGMENTS.join("/");
 
 const mapRefusalToError = (request: ItemFileRefusal): string =>
-  `${RULES_FOLDER}${request.path} ${request.refusal}`;
+  mapLoadFailureToText({
+    failure: {
+      kind: "file-malformed",
+      path: `${RULES_FOLDER}${request.path}`,
+      detail: request.detail,
+    },
+  });
 
 const mapPlacedItemRefusalToError = (request: PlacedItemRefusal): string =>
   request.kind === "facts-in-page"
@@ -171,7 +177,7 @@ export const createCataloguePages = (request: {
   if (checkForms.outcome === "failed") {
     return { outcome: "failed", error: mapLoadFailureToText({ failure: checkForms.error }) };
   }
-  const file = catalogueFileOf({
+  const file = createCatalogueFile({
     items: placed,
     beside: {
       clauses: sights.value,
@@ -181,7 +187,10 @@ export const createCataloguePages = (request: {
     },
   });
   if (file.outcome === "failed") {
-    return file;
+    return {
+      outcome: "failed",
+      error: mapRefusalToError({ path: "", detail: { kind: "item", fault: file.error } }),
+    };
   }
   const bindings = bindingsOf({ file: file.value, engineBindings: request.engineBindings });
   if (bindings.outcome === "failed") {

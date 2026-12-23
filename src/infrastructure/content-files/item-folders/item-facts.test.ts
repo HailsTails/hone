@@ -1,8 +1,10 @@
 import { describe, expect, it } from "vitest";
 
+import { STANDINGS } from "../../../domain/language-layer/authored-item-types.ts";
 import { REVIEW_LENSES } from "../../../domain/language-layer/lensed-item-types.ts";
-import { itemFactsOf } from "./item-facts.ts";
-import type { ItemKind } from "./item-identity.ts";
+import type { FieldRefusal, FieldRefused } from "../../../domain/report/field-refused.ts";
+import { readItemFacts } from "./item-facts.ts";
+import type { ItemPlace } from "./item-identity.ts";
 
 const SYMPTOM_FACTS = {
   group: "The outside world reached directly",
@@ -23,30 +25,30 @@ const SYMPTOM_FACTS = {
   ],
 };
 
-describe("itemFactsOf", () => {
-  it.each<{ readonly kind: ItemKind; readonly facts: unknown }>([
-    { kind: "principle", facts: {} },
-    { kind: "rule", facts: { principle: "tests-are-ours", standing: "accepted" } },
+describe("readItemFacts", () => {
+  it.each<{ readonly place: ItemPlace; readonly facts: unknown }>([
+    { place: { kind: "principle" }, facts: {} },
+    { place: { kind: "rule" }, facts: { principle: "tests-are-ours", standing: "accepted" } },
     {
-      kind: "case",
+      place: { kind: "case" },
       facts: {
         standing: "accepted",
         owes: [{ rule: "written-out-answers" }, { principle: "tests-are-ours" }],
       },
     },
     {
-      kind: "recipe",
+      place: { kind: "recipe" },
       facts: {
         serves: [{ rule: "written-out-answers" }],
         standing: "proposed",
         reason: { text: "stub with vi.fn", standing: "accepted" },
       },
     },
-    { kind: "record-kind", facts: { phrase: "debt" } },
-    { kind: "symptom", facts: SYMPTOM_FACTS },
-    { kind: "check", facts: {} },
+    { place: { kind: "record-kind" }, facts: { phrase: "debt" } },
+    { place: { kind: "symptom" }, facts: SYMPTOM_FACTS },
+    { place: { kind: "check", within: "date-used-directly" }, facts: {} },
     {
-      kind: "check",
+      place: { kind: "check", within: "date-used-directly" },
       facts: {
         flagsBeyondTheSymptom: "`as const`.",
         misses: "casts in strings.",
@@ -54,7 +56,7 @@ describe("itemFactsOf", () => {
       },
     },
     {
-      kind: "symptom",
+      place: { kind: "symptom" },
       facts: {
         ...SYMPTOM_FACTS,
         howItIsSeen: "types.",
@@ -63,7 +65,7 @@ describe("itemFactsOf", () => {
       },
     },
     {
-      kind: "rule",
+      place: { kind: "rule" },
       facts: {
         principle: "outside-risk-is-carried-on-purpose",
         standing: "accepted",
@@ -71,23 +73,23 @@ describe("itemFactsOf", () => {
       },
     },
     {
-      kind: "rule",
+      place: { kind: "rule" },
       facts: {
         principle: "tests-are-ours",
         standing: "accepted",
         lenses: ["ports-handed-in", "test-structure"],
       },
     },
-    { kind: "principle", facts: { lenses: ["zod-boundary"] } },
-  ])("accepts the facts of a $kind as they are written", ({ kind, facts }) => {
-    const itemFacts = itemFactsOf({ kind, facts });
+    { place: { kind: "principle" }, facts: { lenses: ["zod-boundary"] } },
+  ])("accepts the facts of a $place.kind as they are written", ({ place, facts }) => {
+    const itemFacts = readItemFacts({ place, facts });
 
-    expect(itemFacts).toEqual({ outcome: "ok", value: { kind, facts } });
+    expect(itemFacts).toEqual({ outcome: "ok", value: { ...place, facts } });
   });
 
   it("reads each check an example answers into its symptom and its name", () => {
-    const exampleFacts = itemFactsOf({
-      kind: "example",
+    const exampleFacts = readItemFacts({
+      place: { kind: "example", within: "stub-with-vi-fn" },
       facts: { answers: [{ check: "rebinding#test-body", form: "a-let" }] },
     });
 
@@ -95,6 +97,7 @@ describe("itemFactsOf", () => {
       outcome: "ok",
       value: {
         kind: "example",
+        within: "stub-with-vi-fn",
         facts: {
           answers: [{ check: { symptom: "rebinding", check: "test-body" }, form: "a-let" }],
         },
@@ -102,21 +105,39 @@ describe("itemFactsOf", () => {
     });
   });
 
-  it.each<{ readonly name: string; readonly kind: ItemKind; readonly facts: unknown }>([
+  it.each<{
+    readonly name: string;
+    readonly place: ItemPlace;
+    readonly facts: unknown;
+    readonly path: FieldRefused["path"];
+    readonly refusal: FieldRefusal;
+  }>([
     {
+      path: ["name"],
+      refusal: { kind: "key-not-allowed" },
       name: "a name the file already gives",
-      kind: "rule",
+      place: { kind: "rule" },
       facts: { name: "x", principle: "tests-are-ours", standing: "accepted" },
     },
     {
+      path: ["title"],
+      refusal: { kind: "key-not-allowed" },
       name: "a title the heading already gives",
-      kind: "principle",
+      place: { kind: "principle" },
       facts: { title: "Tests are ours" },
     },
-    { name: "a symptom the folder already gives", kind: "check", facts: { symptom: "a" } },
     {
+      path: ["symptom"],
+      refusal: { kind: "key-not-allowed" },
+      name: "a symptom the folder already gives",
+      place: { kind: "check", within: "date-used-directly" },
+      facts: { symptom: "a" },
+    },
+    {
+      path: ["examples"],
+      refusal: { kind: "key-not-allowed" },
       name: "examples, which files of their own give",
-      kind: "recipe",
+      place: { kind: "recipe" },
       facts: {
         serves: [{ rule: "written-out-answers" }],
         standing: "accepted",
@@ -124,72 +145,124 @@ describe("itemFactsOf", () => {
         examples: [],
       },
     },
-    { name: "an example that answers no form", kind: "example", facts: { answers: [] } },
-    { name: "a missing fact", kind: "rule", facts: { principle: "tests-are-ours" } },
-    { name: "engines, which the pieces give", kind: "check", facts: { engines: ["walker"] } },
     {
+      path: ["answers"],
+      refusal: { kind: "list-too-short", minimum: 1 },
+      name: "an example that answers no form",
+      place: { kind: "example", within: "stub-with-vi-fn" },
+      facts: { answers: [] },
+    },
+    {
+      path: ["standing"],
+      refusal: { kind: "missing" },
+      name: "a missing fact",
+      place: { kind: "rule" },
+      facts: { principle: "tests-are-ours" },
+    },
+    {
+      path: ["engines"],
+      refusal: { kind: "key-not-allowed" },
+      name: "engines, which the pieces give",
+      place: { kind: "check", within: "date-used-directly" },
+      facts: { engines: ["walker"] },
+    },
+    {
+      path: ["todaysFormat"],
+      refusal: { kind: "key-not-allowed" },
       name: "a format of today, which the version 1 names give",
-      kind: "record-kind",
+      place: { kind: "record-kind" },
       facts: { phrase: "debt", todaysFormat: "file-carve-out" },
     },
     {
+      path: ["standing"],
+      refusal: { kind: "value-not-allowed", allowed: STANDINGS },
       name: "a standing that is neither accepted nor proposed",
-      kind: "rule",
+      place: { kind: "rule" },
       facts: { principle: "p", standing: "maybe" },
     },
     {
+      path: ["clause"],
+      refusal: { kind: "key-not-allowed" },
       name: "a clause, which the version 1 names give",
-      kind: "check",
+      place: { kind: "check", within: "date-used-directly" },
       facts: { clause: "CD-17#clock-sources" },
     },
     {
+      path: ["forms"],
+      refusal: { kind: "key-not-allowed" },
       name: "forms, which the pieces give",
-      kind: "check",
+      place: { kind: "check", within: "date-used-directly" },
       facts: { forms: ["a-let"] },
     },
     {
+      path: ["namedBans"],
+      refusal: { kind: "list-too-short", minimum: 1 },
       name: "a named ban list that is empty",
-      kind: "rule",
+      place: { kind: "rule" },
       facts: { principle: "p", standing: "accepted", namedBans: [] },
     },
-    { name: "facts that are no object", kind: "principle", facts: ["x"] },
     {
+      path: [],
+      refusal: { kind: "wrong-type", type: "object" },
+      name: "facts that are no object",
+      place: { kind: "principle" },
+      facts: ["x"],
+    },
+    {
+      path: ["lenses"],
+      refusal: { kind: "list-too-short", minimum: 1 },
       name: "a lens list that is empty",
-      kind: "rule",
+      place: { kind: "rule" },
       facts: { principle: "p", standing: "accepted", lenses: [] },
     },
     {
+      path: ["lenses", 0],
+      refusal: { kind: "value-not-allowed", allowed: REVIEW_LENSES },
       name: "a lens Hone has no method for",
-      kind: "principle",
+      place: { kind: "principle" },
       facts: { lenses: ["defended-on-intent"] },
     },
     {
+      path: ["lens"],
+      refusal: { kind: "key-not-allowed" },
       name: "a lens given alone rather than as a list",
-      kind: "rule",
+      place: { kind: "rule" },
       facts: { principle: "p", standing: "accepted", lens: "naming" },
     },
-  ])("refuses $name", ({ kind, facts }) => {
-    const itemFacts = itemFactsOf({ kind, facts });
+  ])("refuses $name", ({ place, facts, path, refusal }) => {
+    const itemFacts = readItemFacts({ place, facts });
 
-    expect(itemFacts).toEqual({ outcome: "failed", error: expect.any(String) });
+    expect(itemFacts).toEqual({
+      outcome: "failed",
+      error: [{ kind: "field-refused", path, refusal }],
+    });
   });
 
   it.each(REVIEW_LENSES)("takes the review lens %s on a rule", (lens) => {
     const facts = { principle: "p", standing: "accepted", lenses: [lens] };
 
-    const itemFacts = itemFactsOf({ kind: "rule", facts });
+    const itemFacts = readItemFacts({ place: { kind: "rule" }, facts });
 
     expect(itemFacts).toEqual({ outcome: "ok", value: { kind: "rule", facts } });
   });
 
-  it("refuses a lens by its version 1 name and lists the lenses it now takes", () => {
-    const facts = { principle: "p", standing: "accepted", lenses: ["di-discipline"] };
+  it("refuses an answer that is no check address, and says so", () => {
+    const facts = { answers: [{ check: "test-body", form: "a-let" }] };
 
-    const itemFacts = itemFactsOf({ kind: "rule", facts });
+    const itemFacts = readItemFacts({
+      place: { kind: "example", within: "stub-with-vi-fn" },
+      facts,
+    });
 
     expect(itemFacts).toEqual({
       outcome: "failed",
-      error: expect.stringContaining('"ports-handed-in"|"test-structure"'),
+      error: [
+        {
+          kind: "field-refused",
+          path: ["answers", 0, "check"],
+          refusal: { kind: "not-a-check-address" },
+        },
+      ],
     });
   });
 });
