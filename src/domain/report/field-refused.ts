@@ -89,7 +89,15 @@ export type FieldRefusal =
   | { readonly kind: "kind-unlike-default"; readonly expected: JsonKind }
   | { readonly kind: "default-not-a-choice" }
   | { readonly kind: "setting-reserved-for-editions" }
-  | { readonly kind: "setting-held-by-implementation" };
+  | { readonly kind: "setting-held-by-implementation" }
+  | { readonly kind: "value-repeated"; readonly first: number }
+  | { readonly kind: "differs-from-folder"; readonly folder: string }
+  | { readonly kind: "clause-undeclared"; readonly discipline: string }
+  | {
+      readonly kind: "case-edition-undeclared";
+      readonly edition: string;
+      readonly sourceCase: string;
+    };
 
 export type FieldPath = readonly (string | number)[];
 

@@ -67,9 +67,6 @@ export const readVersionOneJson = (request: {
   return read.outcome === "failed" ? read : { outcome: "ok", value: read.value.document };
 };
 
-export const mapEntriesToCount = (entries: readonly unknown[]): "empty" | "some" =>
-  entries.length > 0 ? "some" : "empty";
-
 const alongsideFileSchema = z.object({ fileName: repoPathSchema, source: z.string() });
 
 type AlongsideFiles = readonly [AlongsideFile, ...AlongsideFile[]];

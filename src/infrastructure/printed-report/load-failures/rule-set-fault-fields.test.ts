@@ -18,11 +18,6 @@ describe("RULE_SET_FAULT_FIELDS", () => {
     readonly carried: RegExp;
   }>([
     {
-      name: "words no typed case carries yet",
-      createFault: () => ({ kind: "unconverted", text: "two clauses share an id" }),
-      carried: /^two clauses share an id$/u,
-    },
-    {
       name: "each refused case of a clause, on a line of its own",
       createFault: () => ({
         kind: "clause-cases-refused",

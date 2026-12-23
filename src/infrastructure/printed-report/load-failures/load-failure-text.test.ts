@@ -349,15 +349,13 @@ describe("mapLoadFailureToDetail", () => {
   it("names the kind and its fields on one line, without the load failure prefix", () => {
     const failureDetail = mapLoadFailureToDetail({
       failure: {
-        kind: "rule-set-invalid",
+        kind: "file-malformed",
         path: "/repo/rules/ACME-2/discipline.json",
-        fault: { kind: "unconverted", text: "first\nsecond" },
+        detail: { kind: "unconverted", text: "first\nsecond" },
       },
     });
 
-    expect(failureDetail).toBe(
-      "rule-set-invalid /repo/rules/ACME-2/discipline.json first\\nsecond",
-    );
+    expect(failureDetail).toBe("file-malformed /repo/rules/ACME-2/discipline.json first\\nsecond");
   });
 
   it("puts each failure of a runner-failed on its own line, one failure reading as it would alone", () => {
