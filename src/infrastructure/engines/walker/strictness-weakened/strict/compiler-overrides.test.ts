@@ -1128,8 +1128,7 @@ describe("CD3 edition 2 naming where an option is left unset or turned off", () 
             anchor: FILE_ANCHOR,
             snippet: "compilerOptions.noUncheckedIndexedAccess",
             remedy: {
-              form: "unresolved-reference",
-              reason: { kind: "config-diagnostic", diagnostics: [diagnostic] },
+              unresolved: { kind: "config-diagnostic", diagnostics: [diagnostic] },
             },
           },
         ],
@@ -1396,8 +1395,7 @@ describe("CD3 edition 3 judging the configs a tsconfig.json references", () => {
     });
     assert(prepared.outcome === "ok");
     const remedy = {
-      form: "unresolved-reference",
-      reason: { kind: "reference-missing", reference: "tsconfig.node.json" },
+      unresolved: { kind: "reference-missing", reference: "tsconfig.node.json" },
     } as const;
 
     const root = prepared.value.createFileCheck({
@@ -1458,8 +1456,7 @@ describe("CD3 edition 3 judging the configs a tsconfig.json references", () => {
       anchor: FILE_ANCHOR,
       snippet: "compilerOptions.strict",
       remedy: {
-        form: "unresolved-reference",
-        reason: {
+        unresolved: {
           kind: "reference-cycle",
           chain: [tsconfigPath.value, tsconfigApp.value, tsconfigPath.value],
         },
