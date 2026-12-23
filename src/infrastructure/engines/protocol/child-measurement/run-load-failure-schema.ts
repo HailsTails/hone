@@ -56,16 +56,57 @@ const fieldRefusalSchema = z.discriminatedUnion("kind", [
     allowed: z.array(z.union([z.string(), z.number()])).readonly(),
   }),
   z.strictObject({ kind: z.literal("not-a-catalogue-name") }),
+  z.strictObject({ kind: z.literal("not-a-check-address") }),
   z.strictObject({ kind: z.literal("fits-no-form") }),
   z.strictObject({ kind: z.literal("key-not-allowed") }),
 ]);
 
-const versionOneNamesFaultSchema = z.discriminatedUnion("kind", [
+const fieldRefusedSchema = z.strictObject({
+  kind: z.literal("field-refused"),
+  path: z.array(z.union([z.string(), z.number()])).readonly(),
+  refusal: fieldRefusalSchema,
+});
+
+const parserTextSchema = z.strictObject({
+  kind: z.literal("parser-text"),
+  parser: z.literal("json"),
+  text: z.string(),
+});
+
+const itemFaultSchema = z.discriminatedUnion("kind", [
+  z.strictObject({ kind: z.literal("title-missing") }),
+  z.strictObject({ kind: z.literal("fence-unclosed") }),
+  z.strictObject({ kind: z.literal("facts-block-missing") }),
+  z.strictObject({ kind: z.literal("text-above-facts") }),
+  z.strictObject({ kind: z.literal("outside-item-folders") }),
+  z.strictObject({ kind: z.literal("item-name-malformed"), name: z.string() }),
+  z.strictObject({ kind: z.literal("record-kind-unknown"), name: z.string() }),
+  z.strictObject({ kind: z.literal("symptom-folder-malformed"), folder: z.string() }),
+  z.strictObject({ kind: z.literal("recipe-folder-malformed"), folder: z.string() }),
+  z.strictObject({ kind: z.literal("page-missing"), page: z.string() }),
+  z.strictObject({ kind: z.literal("facts-file-missing"), facts: z.string() }),
+  z.strictObject({ kind: z.literal("facts-in-both-files"), facts: z.string() }),
   z.strictObject({
-    kind: z.literal("field-refused"),
-    path: z.array(z.union([z.string(), z.number()])).readonly(),
-    refusal: fieldRefusalSchema,
+    kind: z.literal("facts-refused"),
+    fields: z.array(fieldRefusedSchema).readonly(),
   }),
+  z.strictObject({ kind: z.literal("check-unheld"), check: z.string() }),
+  z.strictObject({ kind: z.literal("recipe-unheld"), recipe: z.string(), example: z.string() }),
+  z.strictObject({ kind: z.literal("example-held-twice"), example: z.string() }),
+  z.strictObject({
+    kind: z.literal("example-page-differs"),
+    example: z.string(),
+    page: z.string(),
+  }),
+  z.strictObject({
+    kind: z.literal("example-heading-differs"),
+    example: z.string(),
+    heading: z.string(),
+  }),
+]);
+
+const versionOneNamesFaultSchema = z.discriminatedUnion("kind", [
+  fieldRefusedSchema,
   z.strictObject({ kind: z.literal("clause-address-malformed"), clause: z.string() }),
   z.strictObject({
     kind: z.literal("check-address-malformed"),
@@ -114,11 +155,7 @@ const checkSettingDeclarationRefusalSchema = z.discriminatedUnion("kind", [
 ]);
 
 const malformedDetailSchema = z.discriminatedUnion("kind", [
-  z.strictObject({
-    kind: z.literal("parser-text"),
-    parser: z.literal("json"),
-    text: z.string(),
-  }),
+  parserTextSchema,
   unconvertedTextSchema,
   z.strictObject({
     kind: z.literal("check-setting-refused"),
@@ -130,6 +167,7 @@ const malformedDetailSchema = z.discriminatedUnion("kind", [
     check: z.string(),
     refusal: checkSettingDeclarationRefusalSchema,
   }),
+  z.strictObject({ kind: z.literal("item"), fault: itemFaultSchema }),
   z.strictObject({
     kind: z.literal("version-one-names"),
     faults: z.array(versionOneNamesFaultSchema).readonly(),

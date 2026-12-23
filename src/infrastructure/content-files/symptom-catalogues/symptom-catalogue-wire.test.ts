@@ -20,7 +20,7 @@ import {
   recordKindNameSchema,
   seenBySchema,
   catalogueFileSchema,
-  catalogueContentFromFile,
+  mapCatalogueFileToContent,
   catalogueContentOf,
 } from "./symptom-catalogue-wire.ts";
 
@@ -1566,9 +1566,9 @@ describe("catalogueContentOf", () => {
   });
 });
 
-describe("catalogueContentFromFile", () => {
+describe("mapCatalogueFileToContent", () => {
   it("resolves a parsed file to the catalogue the document gives", () => {
-    const content = catalogueContentFromFile({
+    const content = mapCatalogueFileToContent({
       ruleSet: TOOL_RULE_SET,
       file: catalogueFileSchema.parse(DOCUMENT),
       inheritedRecordKinds: [],
@@ -1581,7 +1581,7 @@ describe("catalogueContentFromFile", () => {
     const acmeRuleSet = createRuleSetName("acme");
     assert(acmeRuleSet.outcome === "ok");
 
-    const content = catalogueContentFromFile({
+    const content = mapCatalogueFileToContent({
       ruleSet: { name: acmeRuleSet.value },
       file: catalogueFileSchema.parse({ ...EMPTY_DOCUMENT, recordKinds: [] }),
       inheritedRecordKinds: [AUTHORISED_LOCATION, DEBT],
@@ -1597,7 +1597,7 @@ describe("catalogueContentFromFile", () => {
     const acmeRuleSet = createRuleSetName("acme");
     assert(acmeRuleSet.outcome === "ok");
 
-    const content = catalogueContentFromFile({
+    const content = mapCatalogueFileToContent({
       ruleSet: { name: acmeRuleSet.value },
       file: catalogueFileSchema.parse({ ...EMPTY_DOCUMENT, recordKinds: [] }),
       inheritedRecordKinds: [AUTHORISED_LOCATION],
@@ -1605,7 +1605,10 @@ describe("catalogueContentFromFile", () => {
 
     expect(content).toEqual({
       outcome: "failed",
-      error: "✖ recordKinds holds no debt, which every symptom takes",
+      error: {
+        kind: "unconverted",
+        text: "✖ recordKinds holds no debt, which every symptom takes",
+      },
     });
   });
 
@@ -1615,7 +1618,7 @@ describe("catalogueContentFromFile", () => {
       principles: [PRINCIPLES_DOCUMENT[0], PRINCIPLES_DOCUMENT[0]],
     });
 
-    const content = catalogueContentFromFile({
+    const content = mapCatalogueFileToContent({
       ruleSet: TOOL_RULE_SET,
       file,
       inheritedRecordKinds: [],
@@ -1623,7 +1626,7 @@ describe("catalogueContentFromFile", () => {
 
     expect(content).toEqual({
       outcome: "failed",
-      error: "✖ principles holds no-hidden-effects more than once",
+      error: { kind: "unconverted", text: "✖ principles holds no-hidden-effects more than once" },
     });
   });
 
@@ -1635,7 +1638,7 @@ describe("catalogueContentFromFile", () => {
       ],
     });
 
-    const content = catalogueContentFromFile({
+    const content = mapCatalogueFileToContent({
       ruleSet: TOOL_RULE_SET,
       file,
       inheritedRecordKinds: [],
@@ -1643,7 +1646,7 @@ describe("catalogueContentFromFile", () => {
 
     expect(content).toEqual({
       outcome: "failed",
-      error: expect.stringMatching(/^✖ .*gone/),
+      error: { kind: "unconverted", text: expect.stringMatching(/^✖ .*gone/) },
     });
   });
 });
