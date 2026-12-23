@@ -37,6 +37,14 @@ describe("mapRunLoadFailureToLines, one failure", () => {
       },
       line: /^load failure: upgrade-needed disciplines\.json: .*\bnode \/work\/shop\/node_modules\/@hailstails\/hone\/src\/hone\.js upgrade --repo \/work\/shop\b/u,
     },
+    {
+      name: "a rule sets failure naming the upgrade command",
+      failure: {
+        context: "rule-sets",
+        failure: { kind: "rule-set-not-upgraded", path: "/work/shop/tools/acme" },
+      },
+      line: /^load failure: rule-set-not-upgraded \/work\/shop\/tools\/acme: .*\bnode \/work\/shop\/node_modules\/@hailstails\/hone\/src\/hone\.js upgrade --repo \/work\/shop\b/u,
+    },
   ])("prints $name", ({ failure, line }) => {
     const printed = mapRunLoadFailureToLines({ failure, upgradeCommand: UPGRADE_COMMAND });
 

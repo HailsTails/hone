@@ -513,21 +513,6 @@ describe("runLoadFailureSchema, a failure no context owns yet", () => {
     expect(parsed).toEqual({ success: true, data: failure });
   });
 
-  it("reads an invalid rule set back with its fault", () => {
-    const failure = {
-      context: "shared",
-      failure: {
-        kind: "rule-set-invalid",
-        path: "/repo/acme/names.json",
-        fault: { kind: "name-without-clause", name: "AC-9#gone", ruleSet: "acme" },
-      },
-    };
-
-    const parsed = runLoadFailureSchema.safeParse(failure);
-
-    expect(parsed).toEqual({ success: true, data: failure });
-  });
-
   it.each<ExceptionsFileFault>([
     { kind: "field-refused", path: ["exceptions", 0, "clause"], refusal: { kind: "missing" } },
     {
@@ -712,6 +697,50 @@ describe("runLoadFailureSchema, a failure a context owns", () => {
             detail: { kind: "parser-text", parser: "eslint", text: "eslint.config.mjs threw" },
           },
         ],
+      },
+    };
+
+    const parsed = runLoadFailureSchema.safeParse(failure);
+
+    expect(parsed).toEqual({ success: true, data: failure });
+  });
+
+  it("reads an invalid rule set back with its fault under the rule sets", () => {
+    const failure = {
+      context: "rule-sets",
+      failure: {
+        kind: "rule-set-invalid",
+        path: "/repo/acme/names.json",
+        fault: { kind: "name-without-clause", name: "AC-9#gone", ruleSet: "acme" },
+      },
+    };
+
+    const parsed = runLoadFailureSchema.safeParse(failure);
+
+    expect(parsed).toEqual({ success: true, data: failure });
+  });
+
+  it("refuses a rule set's failure under the shared context", () => {
+    const failure = {
+      context: "shared",
+      failure: { kind: "unknown-rule-set", name: "acme" },
+    };
+
+    const parsed = runLoadFailureSchema.safeParse(failure);
+
+    expect(parsed.success).toBe(false);
+  });
+
+  it("reads a catalogue unreadable because its rule set needs an upgrade back under the shared context", () => {
+    const failure = {
+      context: "shared",
+      failure: {
+        kind: "catalogue-not-read",
+        path: "node_modules/@hailstails/hone/rules/typescript",
+        reason: {
+          reason: "unreadable",
+          failure: { kind: "rule-set-not-upgraded", path: "node_modules/@hailstails/hone" },
+        },
       },
     };
 

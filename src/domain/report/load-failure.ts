@@ -1,8 +1,7 @@
-import type { SharedCheck } from "../language-layer/rule-sets-in-effect.ts";
 import type { RecordsSplitFault } from "../records/discipline-exceptions/exceptions-file-fault.ts";
 import type { RepoPath } from "../repository/repo-path-types.ts";
 import type { EngineId } from "../rule-set/identifier-types.ts";
-import type { RuleSetFault } from "../rule-set/rule-set-fault.ts";
+import type { RuleSetLayoutFailure, RuleSetsFailure } from "../rule-set/rule-sets-failure.ts";
 import type { RunnerFailures } from "../runner/runner-failure.ts";
 import type { RunnerModuleFault } from "../runner/runner-module-fault.ts";
 import type { ArgumentProblem } from "./argument-problem.ts";
@@ -30,13 +29,11 @@ export type LoadFailure =
   | { readonly kind: "unsupported-version"; readonly path: string; readonly found: unknown }
   | { readonly kind: "reserved-rule-set-name"; readonly name: string }
   | { readonly kind: "rule-set-name-collision"; readonly name: string; readonly other: string }
-  | SharedCheck
   | {
       readonly kind: "duplicate-clause";
       readonly address: string;
       readonly prefixedAddress: string;
     }
-  | { readonly kind: "unknown-rule-set"; readonly name: string }
   | { readonly kind: "unknown-discipline"; readonly address: string }
   | { readonly kind: "unknown-clause"; readonly address: string }
   | { readonly kind: "judgement-clause-selected"; readonly address: string }
@@ -53,14 +50,7 @@ export type LoadFailure =
       readonly fault: RunnerModuleFault;
     }
   | { readonly kind: "piece-missing"; readonly address: string; readonly mechanism: EngineId }
-  | { readonly kind: "rule-set-invalid"; readonly path: string; readonly fault: RuleSetFault }
-  | { readonly kind: "rule-set-not-upgraded"; readonly path: string }
   | { readonly kind: "item-facts-in-page"; readonly path: string }
-  | {
-      readonly kind: "rule-set-half-upgraded";
-      readonly path: string;
-      readonly files: readonly string[];
-    }
   | { readonly kind: "git-failed"; readonly detail: GitFailedDetail }
   | { readonly kind: "config-root-untracked"; readonly root: RepoPath }
   | { readonly kind: "selection-absent"; readonly repo: string }
@@ -69,20 +59,21 @@ export type LoadFailure =
       readonly kind: "runner-failed";
       readonly mechanism: EngineId;
       readonly failures: RunnerFailures;
-    };
+    }
+  | RuleSetsFailure;
 
-export type CatalogueReadFailure = Extract<
+export type CatalogueFileFailure = Extract<
   LoadFailure,
   {
     readonly kind:
       | "file-unreadable"
       | "file-malformed"
       | "unsupported-version"
-      | "item-facts-in-page"
-      | "rule-set-not-upgraded"
-      | "rule-set-invalid";
+      | "item-facts-in-page";
   }
 >;
+
+export type CatalogueReadFailure = CatalogueFileFailure | RuleSetLayoutFailure;
 
 type RemovedKind = "why-chains-required" | "records-in-both-layouts" | "records-unsplittable";
 
