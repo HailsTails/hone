@@ -5,7 +5,8 @@ import type { CommitRecord, GitHistoryPort } from "../../src/application/ports/g
 import type { PathPort } from "../../src/application/ports/host/path-port.ts";
 import type { ProcessPort } from "../../src/application/ports/host/process-port.ts";
 import { createPathPort } from "../../src/infrastructure/node/path-port.ts";
-import { runReleasePullRequest } from "./release-pull-request.ts";
+import { runReleasePullRequest, writeReleaseFiles } from "./release-pull-request.ts";
+import type { ReleaseChannel } from "./release-version.ts";
 
 const MODULE_URL = "file:///repo/delivery/release/release-pull-request-command.ts";
 
@@ -59,6 +60,60 @@ const runWith = (request: {
 }) =>
   runWithPorts({
     arguments: request.arguments,
+    fileText: {
+      read: vi
+        .fn<FileTextPort["read"]>()
+        .mockReturnValueOnce({ outcome: "ok", value: request.manifest })
+        .mockReturnValueOnce({ outcome: "ok", value: request.changelog }),
+      exists: vi.fn<FileTextPort["exists"]>(),
+      write: vi.fn<FileTextPort["write"]>().mockReturnValue({ outcome: "ok", value: undefined }),
+    },
+    history: {
+      mergedTags: vi
+        .fn<GitHistoryPort["mergedTags"]>()
+        .mockReturnValue({ outcome: "ok", value: request.tags }),
+      commitsAfter: vi
+        .fn<GitHistoryPort["commitsAfter"]>()
+        .mockReturnValueOnce({ outcome: "ok", value: request.commits })
+        .mockReturnValueOnce({ outcome: "ok", value: request.lineCommits }),
+    },
+  });
+
+const writeWithPorts = (request: {
+  readonly requestedChannel: ReleaseChannel | undefined;
+  readonly fileText: FileTextPort;
+  readonly history: GitHistoryPort;
+}) => {
+  const prepared = writeReleaseFiles({
+    process: {
+      arguments: [],
+      writeOut: vi.fn<ProcessPort["writeOut"]>(),
+      writeError: vi.fn<ProcessPort["writeError"]>(),
+      exitWith: vi.fn<ProcessPort["exitWith"]>(),
+    },
+    path: createPathPort({ flavour: "posix", workingDirectory: () => "/elsewhere" }),
+    fileText: request.fileText,
+    history: request.history,
+    moduleUrl: MODULE_URL,
+    requestedChannel: request.requestedChannel,
+  });
+  return {
+    prepared,
+    reads: vi.mocked(request.fileText.read).mock.calls,
+    fileWrites: vi.mocked(request.fileText.write).mock.calls,
+  };
+};
+
+const writeWith = (request: {
+  readonly requestedChannel: ReleaseChannel | undefined;
+  readonly changelog: string;
+  readonly manifest: string;
+  readonly tags: readonly string[];
+  readonly commits: readonly CommitRecord[];
+  readonly lineCommits: readonly CommitRecord[];
+}) =>
+  writeWithPorts({
+    requestedChannel: request.requestedChannel,
     fileText: {
       read: vi
         .fn<FileTextPort["read"]>()
@@ -402,8 +457,8 @@ describe("runReleasePullRequest finishing a pre-release line with sections in th
   });
 
   it("refuses a further pre-release when nothing is merged since the latest pre-release", () => {
-    const run = runWith({
-      arguments: ["pre-release"],
+    const written = writeWith({
+      requestedChannel: "pre-release",
       changelog:
         "# Changelog\n\n## 2.0.0-pre.2\n\n### Fixes\n\n- second (#2)\n\n## 2.0.0-pre.1\n\n### Breaking changes\n\n- first (#1)\n\n## 1.0.0\n\nOld.\n",
       manifest: manifestAt({ version: "2.0.0-pre.2" }),
@@ -412,24 +467,12 @@ describe("runReleasePullRequest finishing a pre-release line with sections in th
       lineCommits: [squashed("feat!: first (#1)"), squashed("fix: second (#2)")],
     });
 
-    expect({
-      fileWrites: run.fileWrites,
-      writes: run.writes,
-      errors: run.errors,
-      exits: run.exits,
-    }).toEqual({
+    expect({ fileWrites: written.fileWrites, prepared: written.prepared }).toEqual({
       fileWrites: [],
-      writes: [],
-      errors: [
-        [
-          {
-            text: expect.stringMatching(
-              /^release-pull-request: \D*\bv2\.0\.0-pre\.2\b[^\n]*\bpre-release\b/u,
-            ),
-          },
-        ],
-      ],
-      exits: [[{ code: 1 }]],
+      prepared: {
+        outcome: "failed",
+        error: { kind: "channel-unchanged", tag: "v2.0.0-pre.2", channel: "pre-release" },
+      },
     });
   });
 });
@@ -473,27 +516,24 @@ describe("runReleasePullRequest from the stable 1.0.0", () => {
     ]);
   });
 
-  it.each([[[]], [["pre-release"]]])(
-    "refuses with nothing merged since it, whatever the channel, for the arguments %j",
-    (releaseArguments) => {
-      const run = runFrom100({ arguments: releaseArguments, commits: [] });
+  it.each<{ readonly requestedChannel: ReleaseChannel | undefined }>([
+    { requestedChannel: undefined },
+    { requestedChannel: "pre-release" },
+  ])(
+    "refuses with nothing merged since it, whatever the channel, for the channel $requestedChannel",
+    ({ requestedChannel }) => {
+      const written = writeWith({
+        requestedChannel,
+        changelog: "# Changelog\n\n## 1.0.0\n\n### Fixes\n\n- an earlier fix\n",
+        manifest: manifestAt({ version: "1.0.0" }),
+        tags: ["v0.1.0-pre.7", "v1.0.0"],
+        commits: [],
+        lineCommits: [],
+      });
 
-      expect({
-        fileWrites: run.fileWrites,
-        writes: run.writes,
-        errors: run.errors,
-        exits: run.exits,
-      }).toEqual({
+      expect({ fileWrites: written.fileWrites, prepared: written.prepared }).toEqual({
         fileWrites: [],
-        writes: [],
-        errors: [
-          [
-            {
-              text: expect.stringMatching(/^release-pull-request: \D*\bv1\.0\.0\b/u),
-            },
-          ],
-        ],
-        exits: [[{ code: 1 }]],
+        prepared: { outcome: "failed", error: { kind: "line-unchanged", tag: "v1.0.0" } },
       });
     },
   );
@@ -538,10 +578,10 @@ describe("runReleasePullRequest on a pre-release line after 1.0.0", () => {
   });
 });
 
-describe("runReleasePullRequest refusing on the repository's state", () => {
+describe("writeReleaseFiles refusing on the repository's state", () => {
   it("refuses to prepare a release with no subjects since the tag on the tag's own channel", () => {
-    const run = runWith({
-      arguments: [],
+    const written = writeWith({
+      requestedChannel: undefined,
       changelog: CHANGELOG,
       manifest: MANIFEST,
       tags: TAGS,
@@ -549,30 +589,18 @@ describe("runReleasePullRequest refusing on the repository's state", () => {
       lineCommits: COMMITS,
     });
 
-    expect({
-      fileWrites: run.fileWrites,
-      writes: run.writes,
-      errors: run.errors,
-      exits: run.exits,
-    }).toEqual({
+    expect({ fileWrites: written.fileWrites, prepared: written.prepared }).toEqual({
       fileWrites: [],
-      writes: [],
-      errors: [
-        [
-          {
-            text: expect.stringMatching(
-              /^release-pull-request: \D*\bv0\.1\.0-pre\.3\b[^\n]*\bpre-release\b/u,
-            ),
-          },
-        ],
-      ],
-      exits: [[{ code: 1 }]],
+      prepared: {
+        outcome: "failed",
+        error: { kind: "channel-unchanged", tag: "v0.1.0-pre.3", channel: "pre-release" },
+      },
     });
   });
 
   it("refuses when package.json is not at the latest release's version", () => {
-    const run = runWith({
-      arguments: [],
+    const written = writeWith({
+      requestedChannel: undefined,
       changelog: CHANGELOG,
       manifest: '{ "version": "0.1.0-pre.4" }\n',
       tags: TAGS,
@@ -580,30 +608,23 @@ describe("runReleasePullRequest refusing on the repository's state", () => {
       lineCommits: COMMITS,
     });
 
-    expect({
-      fileWrites: run.fileWrites,
-      writes: run.writes,
-      errors: run.errors,
-      exits: run.exits,
-    }).toEqual({
+    expect({ fileWrites: written.fileWrites, prepared: written.prepared }).toEqual({
       fileWrites: [],
-      writes: [],
-      errors: [
-        [
-          {
-            text: expect.stringMatching(
-              /^release-pull-request: [^\n]*\bpackage\.json\b[^\n]*\b0\.1\.0-pre\.4\b[^\n]*\bv0\.1\.0-pre\.3\b[^\n]*\b0\.1\.0-pre\.3\b/u,
-            ),
-          },
-        ],
-      ],
-      exits: [[{ code: 1 }]],
+      prepared: {
+        outcome: "failed",
+        error: {
+          kind: "manifest-version-moved",
+          manifestVersion: "0.1.0-pre.4",
+          tag: "v0.1.0-pre.3",
+          releasedVersion: "0.1.0-pre.3",
+        },
+      },
     });
   });
 
   it("refuses when the changelog already has the next version", () => {
-    const run = runWith({
-      arguments: [],
+    const written = writeWith({
+      requestedChannel: undefined,
       changelog: `${CHANGELOG}\n## 0.1.0-pre.4\n`,
       manifest: MANIFEST,
       tags: TAGS,
@@ -611,30 +632,15 @@ describe("runReleasePullRequest refusing on the repository's state", () => {
       lineCommits: COMMITS,
     });
 
-    expect({
-      fileWrites: run.fileWrites,
-      writes: run.writes,
-      errors: run.errors,
-      exits: run.exits,
-    }).toEqual({
+    expect({ fileWrites: written.fileWrites, prepared: written.prepared }).toEqual({
       fileWrites: [],
-      writes: [],
-      errors: [
-        [
-          {
-            text: expect.stringMatching(
-              /^release-pull-request: [^\n]*\bCHANGELOG\.md\b[^\n]*\b0\.1\.0-pre\.4\b/u,
-            ),
-          },
-        ],
-      ],
-      exits: [[{ code: 1 }]],
+      prepared: { outcome: "failed", error: { kind: "section-present", version: "0.1.0-pre.4" } },
     });
   });
 
   it("refuses when no release tag is merged", () => {
-    const run = runWith({
-      arguments: [],
+    const written = writeWith({
+      requestedChannel: undefined,
       changelog: CHANGELOG,
       manifest: MANIFEST,
       tags: ["backup-pre1-before-rewrite"],
@@ -642,202 +648,208 @@ describe("runReleasePullRequest refusing on the repository's state", () => {
       lineCommits: COMMITS,
     });
 
-    expect({ fileWrites: run.fileWrites, errors: run.errors, exits: run.exits }).toEqual({
+    expect({ fileWrites: written.fileWrites, prepared: written.prepared }).toEqual({
       fileWrites: [],
-      errors: [[{ text: expect.stringMatching(/^release-pull-request: [^\n]+\n$/u) }]],
-      exits: [[{ code: 1 }]],
+      prepared: { outcome: "failed", error: { kind: "release-tag-missing" } },
     });
   });
-});
 
-describe("runReleasePullRequest refusing a history that is not linear", () => {
-  it("refuses, naming each merge commit, when the history since the tag is not linear", () => {
-    const run = runWith({
-      arguments: [],
+  it("refuses, naming each merge commit by its first line in order, when the history since the tag is not linear", () => {
+    const written = writeWith({
+      requestedChannel: undefined,
       changelog: CHANGELOG,
       manifest: MANIFEST,
       tags: TAGS,
       commits: [
         { parentCount: 1, message: "fix: one (#41)" },
-        { parentCount: 2, message: "Merge remote-tracking branch 'origin/main' into a-branch" },
-      ],
-      lineCommits: COMMITS,
-    });
-
-    expect({
-      fileWrites: run.fileWrites,
-      writes: run.writes,
-      errors: run.errors,
-      exits: run.exits,
-    }).toEqual({
-      fileWrites: [],
-      writes: [],
-      errors: [
-        [
-          {
-            text: expect.stringMatching(
-              /^release-pull-request: \D*\bv0\.1\.0-pre\.3\b[^\d\n]*"Merge remote-tracking branch 'origin\/main' into a-branch"/u,
-            ),
-          },
-        ],
-      ],
-      exits: [[{ code: 1 }]],
-    });
-  });
-});
-
-describe("runReleasePullRequest counting the merge commits it refuses", () => {
-  it("counts several merge commits and names each in order", () => {
-    const run = runWith({
-      arguments: [],
-      changelog: CHANGELOG,
-      manifest: MANIFEST,
-      tags: TAGS,
-      commits: [
-        { parentCount: 2, message: "Merge one" },
+        { parentCount: 2, message: "Merge one\n\nBody." },
         { parentCount: 2, message: "Merge two" },
       ],
       lineCommits: COMMITS,
     });
 
-    expect(run.errors).toEqual([
-      [
-        {
-          text: expect.stringMatching(
-            /^release-pull-request: \D*\bv0\.1\.0-pre\.3\b[^\d\n]*\b2\b[^\n]*"Merge one"[^\n]*"Merge two"/u,
-          ),
-        },
-      ],
-    ]);
+    expect({ fileWrites: written.fileWrites, prepared: written.prepared }).toEqual({
+      fileWrites: [],
+      prepared: {
+        outcome: "failed",
+        error: { kind: "history-merged", tag: "v0.1.0-pre.3", merges: ["Merge one", "Merge two"] },
+      },
+    });
   });
-});
 
-describe("runReleasePullRequest with nothing to release", () => {
-  it("tells a line with no change apart from a release with none that stays on its channel", () => {
-    const nothingSinceLatest = runWith({
-      arguments: [],
+  it("refuses a release with nothing merged since its latest tag that stays on that tag's channel", () => {
+    const nothingSinceLatest = writeWith({
+      requestedChannel: undefined,
       changelog: CHANGELOG,
       manifest: MANIFEST,
       tags: ["v1.0.0"],
       commits: [],
       lineCommits: COMMITS,
     });
-    const nothingInLine = runWith({
-      arguments: [],
+
+    expect(nothingSinceLatest.prepared).toEqual({
+      outcome: "failed",
+      error: { kind: "channel-unchanged", tag: "v1.0.0", channel: "stable" },
+    });
+  });
+
+  it("refuses with the tag the line is sized from when nothing is merged since it", () => {
+    const written = writeWith({
+      requestedChannel: "stable",
       changelog: CHANGELOG,
-      manifest: MANIFEST,
-      tags: ["v1.0.0"],
+      manifest: manifestAt({ version: "1.1.0-pre.1" }),
+      tags: ["v1.0.0", "v1.1.0-pre.1"],
       commits: [],
       lineCommits: [],
     });
 
-    expect(nothingSinceLatest.errors).not.toEqual(nothingInLine.errors);
+    expect(written.prepared).toEqual({
+      outcome: "failed",
+      error: { kind: "line-unchanged", tag: "v1.0.0" },
+    });
+  });
+
+  it("refuses a package.json that holds the version field more than once", () => {
+    const written = writeWith({
+      requestedChannel: undefined,
+      changelog: CHANGELOG,
+      manifest: '{\n  "version": "0.1.0-pre.3",\n  "config": { "version": "0.1.0-pre.3" }\n}\n',
+      tags: TAGS,
+      commits: COMMITS,
+      lineCommits: COMMITS,
+    });
+
+    expect({ fileWrites: written.fileWrites, prepared: written.prepared }).toEqual({
+      fileWrites: [],
+      prepared: {
+        outcome: "failed",
+        error: { kind: "version-field-not-once", version: "0.1.0-pre.3" },
+      },
+    });
+  });
+
+  it("refuses when package.json has no version it can read", () => {
+    const written = writeWith({
+      requestedChannel: undefined,
+      changelog: CHANGELOG,
+      manifest: '{ "private": true }\n',
+      tags: TAGS,
+      commits: COMMITS,
+      lineCommits: COMMITS,
+    });
+
+    expect(written.prepared).toEqual({
+      outcome: "failed",
+      error: {
+        kind: "manifest-version-unread",
+        failure: { kind: "manifest-invalid", detail: expect.any(String) },
+      },
+    });
   });
 });
 
-describe("runReleasePullRequest putting back what it wrote", () => {
+describe("writeReleaseFiles putting back what it wrote", () => {
   const WRITTEN: ReturnType<FileTextPort["write"]> = { outcome: "ok", value: undefined };
   const REFUSED: ReturnType<FileTextPort["write"]> = {
     outcome: "failed",
     error: { kind: "unwritable", path: "/repo/package.json", detail: "EACCES" },
   };
 
-  it("names the file it could not put back", () => {
-    const exists = vi.fn<FileTextPort["exists"]>();
-    const history = {
-      mergedTags: vi
-        .fn<GitHistoryPort["mergedTags"]>()
-        .mockReturnValue({ outcome: "ok", value: TAGS }),
-      commitsAfter: vi
-        .fn<GitHistoryPort["commitsAfter"]>()
-        .mockReturnValue({ outcome: "ok", value: COMMITS }),
-    };
-    const write = vi
-      .fn<FileTextPort["write"]>()
-      .mockReturnValueOnce(WRITTEN)
-      .mockReturnValueOnce(REFUSED)
-      .mockReturnValueOnce(REFUSED);
-
-    const run = runWithPorts({
-      arguments: [],
+  it.each([
+    {
+      write: vi.fn<FileTextPort["write"]>().mockReturnValueOnce(REFUSED),
+      restoration: { kind: "nothing-changed" },
+    },
+    {
+      write: vi
+        .fn<FileTextPort["write"]>()
+        .mockReturnValueOnce(WRITTEN)
+        .mockReturnValueOnce(REFUSED)
+        .mockReturnValueOnce(WRITTEN),
+      restoration: { kind: "restored" },
+    },
+    {
+      write: vi
+        .fn<FileTextPort["write"]>()
+        .mockReturnValueOnce(WRITTEN)
+        .mockReturnValueOnce(REFUSED)
+        .mockReturnValueOnce(REFUSED),
+      restoration: { kind: "unrestored", paths: ["/repo/CHANGELOG.md"] },
+    },
+  ])("refuses with the write's failure and says $restoration.kind", ({ write, restoration }) => {
+    const written = writeWithPorts({
+      requestedChannel: undefined,
       fileText: {
         read: vi
           .fn<FileTextPort["read"]>()
           .mockReturnValueOnce({ outcome: "ok", value: MANIFEST })
           .mockReturnValueOnce({ outcome: "ok", value: CHANGELOG }),
-        exists,
-        write: write,
+        exists: vi.fn<FileTextPort["exists"]>(),
+        write,
       },
-      history,
+      history: {
+        mergedTags: vi
+          .fn<GitHistoryPort["mergedTags"]>()
+          .mockReturnValue({ outcome: "ok", value: TAGS }),
+        commitsAfter: vi
+          .fn<GitHistoryPort["commitsAfter"]>()
+          .mockReturnValue({ outcome: "ok", value: COMMITS }),
+      },
     });
 
-    expect(run.errors).toEqual([
-      [
-        {
-          text: expect.stringMatching(
-            /^release-pull-request: [^\n]*\/repo\/package\.json\b[^\n]*\bEACCES\b[^\n]*\/repo\/CHANGELOG\.md\b/u,
-          ),
-        },
-      ],
-    ]);
+    expect(written.prepared).toEqual({
+      outcome: "failed",
+      error: { kind: "file-unwritten", path: "/repo/package.json", detail: "EACCES", restoration },
+    });
   });
 
-  it("says something different when nothing changed, when it restored and when it could not", () => {
-    const read = vi
-      .fn<FileTextPort["read"]>()
-      .mockReturnValueOnce({ outcome: "ok", value: MANIFEST })
-      .mockReturnValueOnce({ outcome: "ok", value: CHANGELOG })
-      .mockReturnValueOnce({ outcome: "ok", value: MANIFEST })
-      .mockReturnValueOnce({ outcome: "ok", value: CHANGELOG })
-      .mockReturnValueOnce({ outcome: "ok", value: MANIFEST })
-      .mockReturnValueOnce({ outcome: "ok", value: CHANGELOG });
-    const exists = vi.fn<FileTextPort["exists"]>();
-    const history = {
-      mergedTags: vi
-        .fn<GitHistoryPort["mergedTags"]>()
-        .mockReturnValue({ outcome: "ok", value: TAGS }),
-      commitsAfter: vi
-        .fn<GitHistoryPort["commitsAfter"]>()
-        .mockReturnValue({ outcome: "ok", value: COMMITS }),
-    };
-    const untouchedWrite = vi.fn<FileTextPort["write"]>().mockReturnValueOnce(REFUSED);
-    const restoredWrite = vi
-      .fn<FileTextPort["write"]>()
-      .mockReturnValueOnce(WRITTEN)
-      .mockReturnValueOnce(REFUSED)
-      .mockReturnValueOnce(WRITTEN);
-    const strandedWrite = vi
-      .fn<FileTextPort["write"]>()
-      .mockReturnValueOnce(WRITTEN)
-      .mockReturnValueOnce(REFUSED)
-      .mockReturnValueOnce(REFUSED);
-
-    const untouched = runWithPorts({
-      arguments: [],
-      fileText: { read, exists, write: untouchedWrite },
-      history,
-    });
-    const restored = runWithPorts({
-      arguments: [],
-      fileText: { read, exists, write: restoredWrite },
-      history,
-    });
-    const stranded = runWithPorts({
-      arguments: [],
-      fileText: { read, exists, write: strandedWrite },
-      history,
+  it("restores every file it wrote when a later write fails", () => {
+    const written = writeWithPorts({
+      requestedChannel: undefined,
+      fileText: {
+        read: vi
+          .fn<FileTextPort["read"]>()
+          .mockReturnValueOnce({ outcome: "ok", value: MANIFEST })
+          .mockReturnValueOnce({ outcome: "ok", value: CHANGELOG }),
+        exists: vi.fn<FileTextPort["exists"]>(),
+        write: vi
+          .fn<FileTextPort["write"]>()
+          .mockReturnValueOnce(WRITTEN)
+          .mockReturnValueOnce(REFUSED)
+          .mockReturnValueOnce(WRITTEN),
+      },
+      history: {
+        mergedTags: vi
+          .fn<GitHistoryPort["mergedTags"]>()
+          .mockReturnValue({ outcome: "ok", value: TAGS }),
+        commitsAfter: vi
+          .fn<GitHistoryPort["commitsAfter"]>()
+          .mockReturnValue({ outcome: "ok", value: COMMITS }),
+      },
     });
 
-    expect(untouched.errors).not.toEqual(restored.errors);
-    expect(untouched.errors).not.toEqual(stranded.errors);
-    expect(restored.errors).not.toEqual(stranded.errors);
+    expect(written.fileWrites).toEqual([
+      [
+        {
+          path: "/repo/CHANGELOG.md",
+          text: "# Changelog\n\nIntro.\n\n## 0.1.0-pre.4\n\n### Features\n\n- release: prepare release pull requests (#33)\n\n### Other changes\n\n- Keep versions out of the docs (#20)\n\n## 0.1.0-pre.3\n\n### Fixes\n\n- stage releases\n",
+        },
+      ],
+      [
+        {
+          path: "/repo/package.json",
+          text: '{\n  "version": "0.1.0-pre.4",\n  "private": true\n}\n',
+        },
+      ],
+      [{ path: "/repo/CHANGELOG.md", text: CHANGELOG }],
+    ]);
   });
 });
 
-describe("runReleasePullRequest refusing on failures and usage", () => {
-  it("refuses when git fails", () => {
-    const run = runWithPorts({
-      arguments: [],
+describe("writeReleaseFiles refusing on port failures", () => {
+  it("refuses with git's failure when git fails", () => {
+    const written = writeWithPorts({
+      requestedChannel: undefined,
       fileText: {
         read: vi.fn<FileTextPort["read"]>(),
         exists: vi.fn<FileTextPort["exists"]>(),
@@ -854,136 +866,21 @@ describe("runReleasePullRequest refusing on failures and usage", () => {
       },
     });
 
-    expect({ fileWrites: run.fileWrites, errors: run.errors, exits: run.exits }).toEqual({
+    expect({ fileWrites: written.fileWrites, prepared: written.prepared }).toEqual({
       fileWrites: [],
-      errors: [
-        [
-          {
-            text: expect.stringMatching(
-              /^release-pull-request: [^\n]*\bgit log\b[^\n]*\bfatal: bad revision\n$/u,
-            ),
-          },
-        ],
-      ],
-      exits: [[{ code: 1 }]],
-    });
-  });
-
-  it("refuses when package.json has no version it can read", () => {
-    const run = runWith({
-      arguments: [],
-      changelog: CHANGELOG,
-      manifest: '{ "private": true }\n',
-      tags: TAGS,
-      commits: COMMITS,
-      lineCommits: COMMITS,
-    });
-
-    expect({ errors: run.errors, exits: run.exits }).toEqual({
-      errors: [
-        [
-          {
-            text: expect.stringMatching(
-              /^release-pull-request: [^\n]*\bpackage\.json\b[^\n:]*: .*\bversion\b/su,
-            ),
-          },
-        ],
-      ],
-      exits: [[{ code: 1 }]],
-    });
-  });
-
-  it("restores every file it wrote when a later write fails", () => {
-    const run = runWithPorts({
-      arguments: [],
-      fileText: {
-        read: vi
-          .fn<FileTextPort["read"]>()
-          .mockReturnValueOnce({ outcome: "ok", value: MANIFEST })
-          .mockReturnValueOnce({ outcome: "ok", value: CHANGELOG }),
-        exists: vi.fn<FileTextPort["exists"]>(),
-        write: vi
-          .fn<FileTextPort["write"]>()
-          .mockReturnValueOnce({ outcome: "ok", value: undefined })
-          .mockReturnValueOnce({
-            outcome: "failed",
-            error: { kind: "unwritable", path: "/repo/package.json", detail: "EACCES" },
-          })
-          .mockReturnValueOnce({ outcome: "ok", value: undefined }),
-      },
-      history: {
-        mergedTags: vi
-          .fn<GitHistoryPort["mergedTags"]>()
-          .mockReturnValue({ outcome: "ok", value: TAGS }),
-        commitsAfter: vi
-          .fn<GitHistoryPort["commitsAfter"]>()
-          .mockReturnValue({ outcome: "ok", value: COMMITS }),
+      prepared: {
+        outcome: "failed",
+        error: {
+          kind: "git-failed",
+          failure: { kind: "git-failed", command: "git log", detail: "fatal: bad revision" },
+        },
       },
     });
-
-    expect({
-      fileWrites: run.fileWrites,
-      writes: run.writes,
-      errors: run.errors,
-      exits: run.exits,
-    }).toEqual({
-      fileWrites: [
-        [
-          {
-            path: "/repo/CHANGELOG.md",
-            text: "# Changelog\n\nIntro.\n\n## 0.1.0-pre.4\n\n### Features\n\n- release: prepare release pull requests (#33)\n\n### Other changes\n\n- Keep versions out of the docs (#20)\n\n## 0.1.0-pre.3\n\n### Fixes\n\n- stage releases\n",
-          },
-        ],
-        [
-          {
-            path: "/repo/package.json",
-            text: '{\n  "version": "0.1.0-pre.4",\n  "private": true\n}\n',
-          },
-        ],
-        [{ path: "/repo/CHANGELOG.md", text: CHANGELOG }],
-      ],
-      writes: [],
-      errors: [
-        [
-          {
-            text: expect.stringMatching(
-              /^release-pull-request: [^\n]*\/repo\/package\.json\b[^\n]*\bEACCES\b.+/u,
-            ),
-          },
-        ],
-      ],
-      exits: [[{ code: 1 }]],
-    });
   });
 
-  it("refuses a package.json that holds the version field more than once", () => {
-    const run = runWith({
-      arguments: [],
-      changelog: CHANGELOG,
-      manifest: '{\n  "version": "0.1.0-pre.3",\n  "config": { "version": "0.1.0-pre.3" }\n}\n',
-      tags: TAGS,
-      commits: COMMITS,
-      lineCommits: COMMITS,
-    });
-
-    expect({ fileWrites: run.fileWrites, errors: run.errors, exits: run.exits }).toEqual({
-      fileWrites: [],
-      errors: [
-        [
-          {
-            text: expect.stringMatching(
-              /^release-pull-request: [^\n]*\bpackage\.json\b[^\n]*"version": "0\.1\.0-pre\.3"/u,
-            ),
-          },
-        ],
-      ],
-      exits: [[{ code: 1 }]],
-    });
-  });
-
-  it("refuses when a file cannot be read", () => {
-    const run = runWithPorts({
-      arguments: [],
+  it("refuses with the file and its failure when a file cannot be read", () => {
+    const written = writeWithPorts({
+      requestedChannel: undefined,
       fileText: {
         read: vi
           .fn<FileTextPort["read"]>()
@@ -1005,23 +902,99 @@ describe("runReleasePullRequest refusing on failures and usage", () => {
       },
     });
 
+    expect(written).toEqual({
+      reads: [[{ path: "/repo/package.json" }], [{ path: "/repo/CHANGELOG.md" }]],
+      fileWrites: [],
+      prepared: {
+        outcome: "failed",
+        error: { kind: "file-unread", path: "/repo/CHANGELOG.md", detail: "ENOENT" },
+      },
+    });
+  });
+});
+
+describe("writeReleaseFiles unable to find the repository", () => {
+  const path = createPathPort({ flavour: "posix", workingDirectory: () => "/elsewhere" });
+
+  it.each([
+    {
+      failing: "the script cannot be located",
+      stubbed: {
+        ...path,
+        fromFileUrl: vi.fn<PathPort["fromFileUrl"]>().mockReturnValue({
+          outcome: "failed",
+          error: { kind: "not-a-file-url", url: MODULE_URL, detail: "no such module" },
+        }),
+      },
+      refusal: { kind: "script-unlocated", url: MODULE_URL, detail: "no such module" },
+    },
+    {
+      failing: "the repository root cannot be resolved",
+      stubbed: {
+        ...path,
+        resolve: vi.fn<PathPort["resolve"]>().mockReturnValue({
+          outcome: "failed",
+          error: { kind: "working-directory-unusable", path: "/unusable/root" },
+        }),
+      },
+      refusal: {
+        kind: "root-unresolved",
+        failure: { kind: "working-directory-unusable", path: "/unusable/root" },
+      },
+    },
+  ])("refuses with what failed when $failing, and reads nothing", ({ stubbed, refusal }) => {
+    const fileText: FileTextPort = {
+      read: vi.fn<FileTextPort["read"]>(),
+      exists: vi.fn<FileTextPort["exists"]>(),
+      write: vi.fn<FileTextPort["write"]>(),
+    };
+
+    const prepared = writeReleaseFiles({
+      process: {
+        arguments: [],
+        writeOut: vi.fn<ProcessPort["writeOut"]>(),
+        writeError: vi.fn<ProcessPort["writeError"]>(),
+        exitWith: vi.fn<ProcessPort["exitWith"]>(),
+      },
+      path: stubbed,
+      fileText,
+      history: {
+        mergedTags: vi.fn<GitHistoryPort["mergedTags"]>(),
+        commitsAfter: vi.fn<GitHistoryPort["commitsAfter"]>(),
+      },
+      moduleUrl: MODULE_URL,
+      requestedChannel: undefined,
+    });
+
+    const reads = vi.mocked(fileText.read).mock.calls;
+
+    expect({ reads, prepared }).toEqual({
+      reads: [],
+      prepared: { outcome: "failed", error: refusal },
+    });
+  });
+});
+
+describe("runReleasePullRequest refusing", () => {
+  it("prints the refusal, writes no file and exits 1", () => {
+    const run = runWith({
+      arguments: [],
+      changelog: CHANGELOG,
+      manifest: MANIFEST,
+      tags: ["backup-pre1-before-rewrite"],
+      commits: COMMITS,
+      lineCommits: COMMITS,
+    });
+
     expect({
-      reads: run.reads,
       fileWrites: run.fileWrites,
+      writes: run.writes,
       errors: run.errors,
       exits: run.exits,
     }).toEqual({
-      reads: [[{ path: "/repo/package.json" }], [{ path: "/repo/CHANGELOG.md" }]],
       fileWrites: [],
-      errors: [
-        [
-          {
-            text: expect.stringMatching(
-              /^release-pull-request: [^\n]*\/repo\/CHANGELOG\.md\b[^\n]*\bENOENT\b/u,
-            ),
-          },
-        ],
-      ],
+      writes: [],
+      errors: [[{ text: "release-pull-request: no release tag v<version> is merged into HEAD\n" }]],
       exits: [[{ code: 1 }]],
     });
   });
@@ -1045,68 +1018,4 @@ describe("runReleasePullRequest refusing on failures and usage", () => {
       });
     },
   );
-});
-
-describe("runReleasePullRequest unable to find the repository", () => {
-  const path = createPathPort({ flavour: "posix", workingDirectory: () => "/elsewhere" });
-
-  it.each([
-    {
-      failing: "the script cannot be located",
-      stubbed: {
-        ...path,
-        fromFileUrl: vi.fn<PathPort["fromFileUrl"]>().mockReturnValue({
-          outcome: "failed",
-          error: { kind: "not-a-file-url", url: MODULE_URL, detail: "no such module" },
-        }),
-      },
-      named: /^release-pull-request: [^\n]*\bno such module\b/u,
-    },
-    {
-      failing: "the repository root cannot be resolved",
-      stubbed: {
-        ...path,
-        resolve: vi.fn<PathPort["resolve"]>().mockReturnValue({
-          outcome: "failed",
-          error: { kind: "working-directory-unusable", path: "/unusable/root" },
-        }),
-      },
-      named: /^release-pull-request: [^\n]*\/unusable\/root\b/u,
-    },
-  ])("names what failed when $failing, and reads nothing", ({ stubbed, named }) => {
-    const processPort: ProcessPort = {
-      arguments: [],
-      writeOut: vi.fn<ProcessPort["writeOut"]>(),
-      writeError: vi.fn<ProcessPort["writeError"]>(),
-      exitWith: vi.fn<ProcessPort["exitWith"]>(),
-    };
-    const fileText: FileTextPort = {
-      read: vi.fn<FileTextPort["read"]>(),
-      exists: vi.fn<FileTextPort["exists"]>(),
-      write: vi.fn<FileTextPort["write"]>(),
-    };
-
-    runReleasePullRequest({
-      process: processPort,
-      path: stubbed,
-      fileText,
-      history: {
-        mergedTags: vi.fn<GitHistoryPort["mergedTags"]>(),
-        commitsAfter: vi.fn<GitHistoryPort["commitsAfter"]>(),
-      },
-      moduleUrl: MODULE_URL,
-    });
-
-    const run = {
-      reads: vi.mocked(fileText.read).mock.calls,
-      errors: vi.mocked(processPort.writeError).mock.calls,
-      exits: vi.mocked(processPort.exitWith).mock.calls,
-    };
-
-    expect(run).toEqual({
-      reads: [],
-      errors: [[{ text: expect.stringMatching(named) }]],
-      exits: [[{ code: 1 }]],
-    });
-  });
 });

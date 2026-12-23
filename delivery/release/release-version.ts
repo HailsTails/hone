@@ -23,6 +23,10 @@ export type Release = { readonly tag: string; readonly version: Version };
 
 export type ReleaseLine = { readonly latest: Release; readonly start: Release };
 
+export type VersionRefusal = { readonly kind: "version-unshaped"; readonly text: string };
+
+export type ReleaseLineRefusal = { readonly kind: "release-tag-missing" };
+
 export const RELEASE_TAG_PREFIX = "v";
 
 const VERSION_SHAPE =
@@ -32,13 +36,12 @@ const NEW_PRE_RELEASE_IDENTIFIER = "pre";
 
 const FIRST_PRE_RELEASE_NUMBER = 1;
 
-export const versionOf = (request: { readonly text: string }): Result<Version, string> => {
+export const createVersion = (request: {
+  readonly text: string;
+}): Result<Version, VersionRefusal> => {
   const groups = VERSION_SHAPE.exec(request.text)?.groups;
   if (groups?.major === undefined || groups.minor === undefined || groups.patch === undefined) {
-    return {
-      outcome: "failed",
-      error: `${request.text} is not a version this script prepares: major.minor.patch, optionally followed by -<identifier>.<number>`,
-    };
+    return { outcome: "failed", error: { kind: "version-unshaped", text: request.text } };
   }
   return {
     outcome: "ok",
@@ -86,7 +89,7 @@ const releaseOfTag = (request: { readonly tag: string }): readonly Release[] => 
   if (!request.tag.startsWith(RELEASE_TAG_PREFIX)) {
     return [];
   }
-  const version = versionOf({ text: request.tag.slice(RELEASE_TAG_PREFIX.length) });
+  const version = createVersion({ text: request.tag.slice(RELEASE_TAG_PREFIX.length) });
   return version.outcome === "ok" ? [{ tag: request.tag, version: version.value }] : [];
 };
 
@@ -99,17 +102,14 @@ export const mapTagsToRankedReleases = (request: {
 
 export const mapTagsToReleaseLine = (request: {
   readonly tags: readonly string[];
-}): Result<ReleaseLine, string> => {
+}): Result<ReleaseLine, ReleaseLineRefusal> => {
   const releases = mapTagsToRankedReleases({ tags: request.tags });
   const [latest] = releases;
   const start =
     releases.find((release) => channelOf({ version: release.version }) === "stable") ??
     releases.at(-1);
   return latest === undefined || start === undefined
-    ? {
-        outcome: "failed",
-        error: `no release tag ${RELEASE_TAG_PREFIX}<version> is merged into HEAD`,
-      }
+    ? { outcome: "failed", error: { kind: "release-tag-missing" } }
     : { outcome: "ok", value: { latest, start } };
 };
 

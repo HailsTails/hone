@@ -2,7 +2,8 @@ import { z } from "zod";
 
 import type { ProcessPort } from "../../src/application/ports/host/process-port.ts";
 import type { Result } from "../../src/domain/result.ts";
-import { remoteTagsOf } from "./release-state.ts";
+import { mapRemoteTagLinesToTags, type RemoteTagsRefusal } from "./release-state.ts";
+import { mapReleaseTagRefusalToText } from "./release-tag-refusal-text.ts";
 
 type ReleaseTagRequest = {
   readonly tag: string;
@@ -10,32 +11,41 @@ type ReleaseTagRequest = {
   readonly remoteTags: string;
 };
 
+export type ReleaseTagRefusal =
+  | RemoteTagsRefusal
+  | { readonly kind: "tag-absent"; readonly tag: string }
+  | {
+      readonly kind: "tag-names-other-commit";
+      readonly tag: string;
+      readonly tagCommit: string;
+      readonly commit: string;
+    };
+
 const COMMAND = "release-tag";
 
 const USAGE = `usage: ${COMMAND} <tag> <commit> <git ls-remote tags>\n`;
 
 const releaseTagArgumentsSchema = z.tuple([z.string().min(1), z.string().min(1), z.string()]);
 
-const confirmedTagOf = (request: ReleaseTagRequest): Result<string, string> => {
-  const remoteTags = remoteTagsOf({ remoteTags: request.remoteTags });
+export const readConfirmedTag = (request: ReleaseTagRequest): Result<string, ReleaseTagRefusal> => {
+  const remoteTags = mapRemoteTagLinesToTags({ remoteTags: request.remoteTags });
   if (remoteTags.outcome === "failed") {
     return remoteTags;
   }
   const existing = remoteTags.value.find((remoteTag) => remoteTag.name === request.tag);
   if (existing === undefined) {
-    return {
-      outcome: "failed",
-      error: `the remote has no tag ${request.tag} after the release was created, so nothing is staged on npm.`,
-    };
+    return { outcome: "failed", error: { kind: "tag-absent", tag: request.tag } };
   }
   return existing.commit === request.commit
-    ? {
-        outcome: "ok",
-        value: `the remote's tag ${request.tag} names this run's commit, so the release is recorded where it was built.`,
-      }
+    ? { outcome: "ok", value: request.tag }
     : {
         outcome: "failed",
-        error: `the remote's tag ${request.tag} names ${existing.commit}, not this run's commit ${request.commit}: the tag was made outside this workflow while it ran, and the GitHub release ${request.tag} now holds this run's tarball on it. Nothing is staged on npm. Delete the GitHub release ${request.tag}, then release a new version with a new release pull request rather than re-running this run.`,
+        error: {
+          kind: "tag-names-other-commit",
+          tag: request.tag,
+          tagCommit: existing.commit,
+          commit: request.commit,
+        },
       };
 };
 
@@ -47,9 +57,16 @@ export const runReleaseTag = (request: { readonly process: ProcessPort }): void 
     return;
   }
   const [tag, commit, remoteTags] = parsed.data;
-  const confirmed = confirmedTagOf({ tag, commit, remoteTags });
+  const confirmed = readConfirmedTag({ tag, commit, remoteTags });
+  if (confirmed.outcome === "failed") {
+    request.process.writeError({
+      text: `${COMMAND}: ${mapReleaseTagRefusalToText({ refusal: confirmed.error })}\n`,
+    });
+    request.process.exitWith({ code: 1 });
+    return;
+  }
   request.process.writeError({
-    text: `${COMMAND}: ${confirmed.outcome === "ok" ? confirmed.value : confirmed.error}\n`,
+    text: `${COMMAND}: the remote's tag ${confirmed.value} names this run's commit, so the release is recorded where it was built.\n`,
   });
-  request.process.exitWith({ code: confirmed.outcome === "ok" ? 0 : 1 });
+  request.process.exitWith({ code: 0 });
 };
