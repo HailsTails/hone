@@ -120,7 +120,10 @@ describe("checkedObservations", () => {
 
     expect(checked).toEqual({
       outcome: "failed",
-      error: { kind: "runner-invalid-output", detail: expect.stringContaining(BINDING.address) },
+      error: {
+        kind: "runner-invalid-output",
+        detail: { kind: "unconverted", text: expect.stringContaining(BINDING.address) },
+      },
     });
   });
 
@@ -145,8 +148,10 @@ describe("checkedObservations", () => {
       outcome: "failed",
       error: {
         kind: "runner-invalid-output",
-        detail:
-          "a measured pair names rebinding#test-body in other.ts, which the request did not hold",
+        detail: {
+          kind: "unconverted",
+          text: "a measured pair names rebinding#test-body in other.ts, which the request did not hold",
+        },
       },
     });
   });
@@ -170,8 +175,10 @@ describe("checkedObservations", () => {
       outcome: "failed",
       error: {
         kind: "runner-invalid-output",
-        detail:
-          "a native exception names branch-in-a-test#test-body, which the request did not hold",
+        detail: {
+          kind: "unconverted",
+          text: "a native exception names branch-in-a-test#test-body, which the request did not hold",
+        },
       },
     });
   });
@@ -200,8 +207,7 @@ it("refuses an applicability claim outside the requested files", () => {
     outcome: "failed",
     error: {
       kind: "runner-invalid-output",
-      detail:
-        "an inapplicable pair names rebinding#test-body in outside.ts, which the request did not hold",
+      detail: { kind: "unconverted", text: expect.stringContaining("outside.ts") },
     },
   });
 });

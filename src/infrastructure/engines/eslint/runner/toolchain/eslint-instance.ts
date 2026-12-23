@@ -1,14 +1,16 @@
 import type * as TypescriptParserModule from "@typescript-eslint/parser";
 import type { ESLint } from "eslint";
-import { z } from "zod";
 
+import type { ParserText } from "../../../../../domain/report/parser-text.ts";
 import type { AbsolutePath } from "../../../../../domain/repository/absolute-path-types.ts";
 import type { RepoPath } from "../../../../../domain/repository/repo-path-types.ts";
 import type { Result } from "../../../../../domain/result.ts";
 import type { SourceCase } from "../../../../../domain/rule-set/rule-set-types.ts";
 import { TOOL_IDENTITY } from "../../../../../domain/rule-set/tool-identity.ts";
 import type { RunnerFailure } from "../../../../../domain/runner/runner-failure.ts";
+import type { RunnerOutputFault } from "../../../../../domain/runner/runner-output-fault.ts";
 import type { CaseVerdict } from "../../../../../domain/runner/runner-result-types.ts";
+import { readDocumentFields } from "../../../../content-files/document-fields.ts";
 import type { RuleOptions } from "../../../protocol/plugin-settings/eslint-piece-settings-types.ts";
 import { parseInlineConfigComment } from "../native-exceptions/inline-config-parser.ts";
 import {
@@ -365,19 +367,22 @@ const createGovernanceOptions = (request: {
   }),
 });
 
-const thrownDetail = (thrown: unknown): string =>
-  thrown instanceof Error ? thrown.message : String(thrown);
+const mapThrownToEslintText = (thrown: unknown): ParserText<"eslint"> => ({
+  kind: "parser-text",
+  parser: "eslint",
+  text: thrown instanceof Error ? thrown.message : String(thrown),
+});
 
 const createToolFailure = (thrown: unknown): Result<never, RunnerFailure> => ({
   outcome: "failed",
-  error: { kind: "tool-failed", detail: { kind: "unconverted", text: thrownDetail(thrown) } },
+  error: { kind: "tool-failed", detail: mapThrownToEslintText(thrown) },
 });
 
-const queryFailed = (thrown: unknown): Result<never, RunnerFailure> => {
-  const detail = thrownDetail(thrown);
+const createQueryFailure = (thrown: unknown): Result<never, RunnerFailure> => {
+  const detail = mapThrownToEslintText(thrown);
   return {
     outcome: "failed",
-    error: detail.includes(PLUGIN_REDEFINITION_MESSAGE)
+    error: detail.text.includes(PLUGIN_REDEFINITION_MESSAGE)
       ? { kind: "plugin-conflict", detail }
       : { kind: "team-config-unloadable", detail },
   };
@@ -433,17 +438,27 @@ const ignoredStateOf = (request: {
 type FileConfig = Result<ResolvedConfig, RunnerFailure>;
 
 const mapResolvedToFileConfig = (request: {
+  readonly file: RepoPath;
   readonly resolved: Result<unknown, RunnerFailure>;
 }): FileConfig => {
   if (request.resolved.outcome === "failed") {
     return request.resolved;
   }
-  const parsed = resolvedConfigSchema.safeParse(request.resolved.value);
-  return parsed.success
-    ? { outcome: "ok", value: parsed.data }
+  if (request.resolved.value === undefined) {
+    return { outcome: "ok", value: undefined };
+  }
+  const config = readDocumentFields({
+    schema: resolvedConfigSchema,
+    document: request.resolved.value,
+  });
+  return config.outcome === "ok"
+    ? config
     : {
         outcome: "failed",
-        error: { kind: "runner-invalid-output", detail: z.prettifyError(parsed.error) },
+        error: {
+          kind: "runner-invalid-output",
+          detail: { kind: "file-config-refused", file: request.file, fields: config.error },
+        },
       };
 };
 
@@ -457,8 +472,8 @@ const createFileConfigReader = (request: {
     const config = onSurface({
       surface: request.surface,
       act: (eslint) => eslint.calculateConfigForFile({ filePath: file }),
-      onRejected: queryFailed,
-    }).then((resolved) => mapResolvedToFileConfig({ resolved }));
+      onRejected: createQueryFailure,
+    }).then((resolved) => mapResolvedToFileConfig({ file, resolved }));
     read.set(file, config);
     return config;
   };
@@ -473,7 +488,7 @@ const mapSurfaceToQuery = (request: {
       onSurface({
         surface: request.surface,
         act: (eslint) => ignoredStateOf({ eslint, file: query.file }),
-        onRejected: queryFailed,
+        onRejected: createQueryFailure,
       }),
     ruleState: (query) =>
       readFileConfig(query.file).then((config): Result<RuleState, RunnerFailure> =>
@@ -526,11 +541,13 @@ const ruleLessCaseOf = (request: {
     lintedCase.messages.some((message) => message.ruleId === null),
   );
 
-const ruleLessDetail = (request: { readonly lintedCase: LintedCase }): string =>
-  `case ${request.lintedCase.caseName} was not linted as a rule source: ${request.lintedCase.messages
+const mapLintedCaseToFault = (request: { readonly lintedCase: LintedCase }): RunnerOutputFault => ({
+  kind: "case-unlinted",
+  caseName: request.lintedCase.caseName,
+  messages: request.lintedCase.messages
     .filter((message) => message.ruleId === null)
-    .map((message) => message.message)
-    .join("; ")}`;
+    .map((message) => ({ kind: "parser-text", parser: "eslint", text: message.message })),
+});
 
 const caseVerdictOf = (request: {
   readonly lintedCase: LintedCase;
@@ -557,8 +574,8 @@ const mapLintedCasesToVerdicts = (request: {
       error: {
         kind: "tool-failed",
         detail: {
-          kind: "unconverted",
-          text: `inline configuration comments could not be read in case ${unreadableCase.caseName}`,
+          kind: "case-inline-config-unreadable",
+          caseName: unreadableCase.caseName,
         },
       },
     };
@@ -569,7 +586,7 @@ const mapLintedCasesToVerdicts = (request: {
       outcome: "failed",
       error: {
         kind: "runner-invalid-output",
-        detail: ruleLessDetail({ lintedCase: ruleLessCase }),
+        detail: mapLintedCaseToFault({ lintedCase: ruleLessCase }),
       },
     };
   }
@@ -652,7 +669,7 @@ export const createEslintPort = (options: {
         },
       }),
       act: (eslint) => ignoredStateOf({ eslint, file: request.path }),
-      onRejected: queryFailed,
+      onRejected: createQueryFailure,
     }),
   ignoredByPatterns: (request) =>
     onSurface({

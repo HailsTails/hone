@@ -46,10 +46,7 @@ export const createSelectedNamedChecks = (request: {
               outcome: "failed",
               error: {
                 kind: "tool-failed",
-                detail: {
-                  kind: "unconverted",
-                  text: `the rule ${projected.ruleId} names no check of the catalogue that runs on ESLint`,
-                },
+                detail: { kind: "rule-without-check", ruleId: projected.ruleId },
               },
             };
       },

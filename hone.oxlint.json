@@ -66,14 +66,6 @@
       }
     },
     {
-      "files": [
-        "./src/infrastructure/engines/eslint/runner/projection/projection-pair.integration.test.ts"
-      ],
-      "rules": {
-        "typescript/no-unsafe-assignment": "off"
-      }
-    },
-    {
       "files": ["./src/infrastructure/engines/protocol/plugin-rules/rule-sites.test.ts"],
       "rules": {
         "typescript/no-unsafe-assignment": "off"

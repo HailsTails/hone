@@ -58,7 +58,7 @@ import {
 import {
   configLookupDeclaring,
   folderConfigurationOf,
-  teamConfigLookupFor,
+  createConfigLookup,
 } from "../config-roots/config-lookup.ts";
 import { cachedGoverningIgnores } from "../config-roots/governing-config.ts";
 import { findLeftOverProjectionFiles } from "../config-roots/projection-removals.ts";
@@ -256,14 +256,14 @@ const createRunSlices = (request: {
     configuration: request.configuration,
   });
 
-const queryInstanceOf = (request: {
+const createRunQuery = (request: {
   readonly run: NamedEngineRunRequest;
   readonly platform: EslintPlatformPorts;
   readonly ports: ChecksRunnerPorts;
   readonly lookup: EslintConfigLookup;
   readonly settingsFile: string;
 }): Result<QueryInstance, RunnerFailure> => {
-  const lookup = teamConfigLookupFor({
+  const lookup = createConfigLookup({
     ...lookupRequestOf(request),
     lookup: request.lookup,
     settingsFile: request.settingsFile,
@@ -343,8 +343,9 @@ const mapProjectedToPluginSources = (request: {
   if (repeated !== undefined) {
     return createToolFault({
       fault: {
-        kind: "unconverted",
-        text: `several checks enable the ESLint rule ${repeated.namespace}/${repeated.rule}`,
+        kind: "rule-enabled-twice",
+        namespace: repeated.namespace,
+        rule: repeated.rule,
       },
     });
   }
@@ -539,8 +540,10 @@ const createSourceSpecifier = (
   if (imported.placement === "importable") return { outcome: "ok", value: [imported.specifier] };
   return createToolFault({
     fault: {
-      kind: "unconverted",
-      text: `the ${request.namespace} plugin source ${pluginOriginOf({ ports: request.ports, plugin: request.source })} cannot be imported from ${request.importingDirectory}`,
+      kind: "plugin-source-unimportable",
+      namespace: request.namespace,
+      source: pluginOriginOf({ ports: request.ports, plugin: request.source }),
+      importingDirectory: request.importingDirectory,
     },
   });
 };
@@ -602,18 +605,10 @@ const createExpectedChecks = (
   });
   if (plugins.outcome === "failed") return plugins;
   const pluginImport = checksPluginImportOf(importingRequest);
-  if (pluginImport.placement !== "importable") {
-    return createToolFault({
-      fault: { kind: "unconverted", text: `the Hone plugin cannot be imported from ${repoRoot}` },
-    });
-  }
   const namespacePluginImport = createNamespacePluginImport(importingRequest);
-  if (namespacePluginImport.placement !== "importable") {
+  if (pluginImport.placement !== "importable" || namespacePluginImport.placement !== "importable") {
     return createToolFault({
-      fault: {
-        kind: "unconverted",
-        text: `the namespace plugin cannot be imported from ${repoRoot}`,
-      },
+      fault: { kind: "hone-plugin-unimportable", importingDirectory: repoRoot },
     });
   }
   return {
@@ -1049,7 +1044,7 @@ const createJudgedReport = async (
 
 const createQueriedRun = async (request: QueriedRunRequest): Promise<MeasuredRun> => {
   const { settingsFile } = request.names;
-  const query = queryInstanceOf({ ...request, settingsFile });
+  const query = createRunQuery({ ...request, settingsFile });
   if (query.outcome === "failed") {
     return mapFailureToFailures(query);
   }

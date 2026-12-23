@@ -181,13 +181,12 @@ describe.each<EslintLineRow>([
     });
     assert(toolchain.outcome === "ok");
     const projectionFiles = createEslintProjectionFiles();
-    assert(projectionFiles.outcome === "ok");
     const keptFile = createRepoPath("kept.ts");
     assert(keptFile.outcome === "ok");
     const repo = absolutePathSchema.parse(`${SCRATCH}/${row.line}-re-enabled-answered`);
     const setup = createRunSetup({
       toolchain: toolchain.value,
-      projectionFiles: projectionFiles.value,
+      projectionFiles,
     });
     const written = writeRepo({ repo, declarationText: setup.declarationText });
 

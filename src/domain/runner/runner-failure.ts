@@ -12,11 +12,14 @@ export type {
   UnavailablePeers,
 } from "./runner-failure-types.ts";
 
-export const runnerInvalidOutput = (request: {
+export const createInvalidOutputFailure = (request: {
   readonly detail: string;
 }): { readonly outcome: "failed"; readonly error: RunnerFailure } => ({
   outcome: "failed",
-  error: { kind: "runner-invalid-output", detail: request.detail },
+  error: {
+    kind: "runner-invalid-output",
+    detail: { kind: "unconverted", text: request.detail },
+  },
 });
 
 export const createToolFailure = (request: {
@@ -32,7 +35,9 @@ const thrownMessage = (request: { readonly thrown: unknown }): string =>
 export const rejectedCall = (request: {
   readonly thrown: unknown;
 }): { readonly outcome: "failed"; readonly error: RunnerFailure } =>
-  runnerInvalidOutput({ detail: `the runner call threw or rejected: ${thrownMessage(request)}` });
+  createInvalidOutputFailure({
+    detail: `the runner call threw or rejected: ${thrownMessage(request)}`,
+  });
 
 export const mapFailureToFailures = <Value>(
   single: Result<Value, RunnerFailure>,

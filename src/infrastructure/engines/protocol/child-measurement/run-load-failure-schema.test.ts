@@ -663,7 +663,12 @@ describe("runLoadFailureSchema, a failure a context owns", () => {
       failure: {
         kind: "engine-failed",
         engine: "eslint",
-        failures: [{ kind: "team-config-unloadable", detail: "eslint.config.mjs threw" }],
+        failures: [
+          {
+            kind: "team-config-unloadable",
+            detail: { kind: "parser-text", parser: "eslint", text: "eslint.config.mjs threw" },
+          },
+        ],
       },
     };
 
