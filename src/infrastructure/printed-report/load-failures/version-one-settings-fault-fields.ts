@@ -4,10 +4,10 @@ import { clauseAddressText, TOOL_RULE_SET } from "../../../domain/rule-set/claus
 import { NOT_ADOPTED, NOT_RUN } from "../../../domain/rule-set/identifiers.ts";
 import { RULE_SET_SEPARATOR } from "../../../domain/rule-set/rule-set-facts.ts";
 import type { CheckSettingsListing } from "../../../domain/settings/check-choices.ts";
-import { JSON_KIND_NAMES } from "../../../domain/settings/json-values/json-kind.ts";
 import type { VersionOneSettingsFault } from "../../../domain/settings/selection/version-one-settings-fault.ts";
 import { mapFieldRefusedToFields } from "../field-refused-fields.ts";
-import type { FailureFieldsTable } from "./failure-fields-table.ts";
+import { CLAUSE_SETTING_FIELDS } from "./check-setting-refusal-fields.ts";
+import { type FailureFieldsTable, mapFailureToFields } from "./failure-fields-table.ts";
 
 const UNSETTABLE_LISTINGS: Readonly<Record<CheckSettingsListing, string>> = {
   unlisted: "clauses does not select it",
@@ -41,21 +41,11 @@ export const VERSION_ONE_SETTINGS_FAULT_FIELDS: FailureFieldsTable<
     "given twice, also as",
     `${TOOL_RULE_SET}${RULE_SET_SEPARATOR}${clauseAddressText({ address: failure.clause })}`,
   ],
-  "clause-takes-no-settings": ({ failure }) => [
+  "clause-setting-refused": ({ failure }) => [
     mapClauseToSettingsField(failure),
-    "its piece takes no settings",
-  ],
-  "setting-not-taken": ({ failure }) => [
-    mapClauseToSettingsField(failure),
-    `its piece takes no ${failure.setting}; it takes ${failure.taken.join(", ")}`,
-  ],
-  "setting-of-another-kind": ({ failure }) => [
-    mapClauseToSettingsField(failure),
-    `${failure.setting} must be ${JSON_KIND_NAMES[failure.expected]}, as its default is`,
-  ],
-  "setting-not-a-choice": ({ failure }) => [
-    mapClauseToSettingsField(failure),
-    `${failure.setting} must be one of`,
-    failure.choices.map((choice) => JSON.stringify(choice)).join(", "),
+    ...mapFailureToFields({
+      table: CLAUSE_SETTING_FIELDS,
+      wording: { failure: failure.refusal },
+    }),
   ],
 };

@@ -1,5 +1,7 @@
 import type { ParserText } from "../../report/parser-text.ts";
 import type { CheckSettingKind } from "../../rule-set/authored-rule-set-types.ts";
+import type { JsonKind } from "../json-values/json-kind.ts";
+import type { ReadonlyJsonValue } from "../json-values/json-value.ts";
 
 export type CheckSettingValueRefusal =
   | { readonly kind: "not-a-text-list"; readonly setting: string }
@@ -9,6 +11,33 @@ export type CheckSettingValueRefusal =
       readonly entry: string;
       readonly engine: ParserText<"regular-expression">;
     };
+
+export type EditionUndeclared = {
+  readonly kind: "edition-undeclared";
+  readonly declared: readonly string[];
+};
+
+export type GivenSettingRefusal =
+  | { readonly kind: "settings-not-taken" }
+  | {
+      readonly kind: "setting-not-taken";
+      readonly setting: string;
+      readonly taken: readonly string[];
+    }
+  | {
+      readonly kind: "setting-of-another-kind";
+      readonly setting: string;
+      readonly expected: JsonKind;
+    }
+  | {
+      readonly kind: "setting-not-a-choice";
+      readonly setting: string;
+      readonly choices: readonly ReadonlyJsonValue[];
+    };
+
+export type ClauseSettingRefusal = EditionUndeclared | GivenSettingRefusal;
+
+export type CheckSettingRefusal = CheckSettingValueRefusal | ClauseSettingRefusal;
 
 export type CheckSettingDeclarationRefusal =
   | {
@@ -27,7 +56,7 @@ export type CheckSettingDeclarationRefusal =
 export type CheckSettingRefused = {
   readonly kind: "check-setting-refused";
   readonly check: string;
-  readonly refusal: CheckSettingValueRefusal;
+  readonly refusal: CheckSettingRefusal;
 };
 
 export type SettingDeclarationRefused = {

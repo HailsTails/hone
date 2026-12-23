@@ -15,12 +15,12 @@ import type {
   ClauseSettingDeclarations,
   DisciplineFile,
 } from "../../../domain/rule-set/rule-set-types.ts";
+import type { ClauseSettingRefusal } from "../../../domain/settings/clause-settings/check-setting-refusal.ts";
 import { everyOk } from "../../../domain/settings/every-ok.ts";
 import type {
   ConsumerSelectionFile,
   GivenClauseSettings,
 } from "../../../domain/settings/selection/selection-file.ts";
-import type { ClauseSettingsFault } from "../../../domain/settings/selection/version-one-settings-fault.ts";
 import { clauseEditionsSchema } from "../../content-files/edition.ts";
 import type { HeldResult, RuleSetFiles } from "../../content-files/rule-sets/rule-set-files.ts";
 import { clauseIdSchema, disciplineIdSchema } from "../../hone-config-file/identifiers.ts";
@@ -1271,53 +1271,49 @@ describe("selectionFrom with clauseSettings", () => {
     readonly name: string;
     readonly address: "CD-14#class-syntax" | "CD-14#abstract-syntax";
     readonly settings: GivenClauseSettings["values"];
-    readonly createFault: (place: { readonly clause: ClauseAddress }) => ClauseSettingsFault;
+    readonly refusal: ClauseSettingRefusal;
   }>([
     {
       name: "a key the piece does not declare",
       address: "CD-14#class-syntax",
       settings: { module: "elsewhere.ts" },
-      createFault: (place) => ({
+      refusal: {
         kind: "setting-not-taken",
-        ...place,
         setting: "module",
         taken: ["allowedNames", "style"],
-      }),
+      },
     },
     {
       name: "a value of another JSON kind than the default",
       address: "CD-14#class-syntax",
       settings: { allowedNames: "Widget" },
-      createFault: (place) => ({
+      refusal: {
         kind: "setting-of-another-kind",
-        ...place,
         setting: "allowedNames",
         expected: "array",
-      }),
+      },
     },
     {
       name: "a value outside the declared choices",
       address: "CD-14#class-syntax",
       settings: { style: "loose" },
-      createFault: (place) => ({
+      refusal: {
         kind: "setting-not-a-choice",
-        ...place,
         setting: "style",
         choices: ["plain", "strict"],
-      }),
+      },
     },
     {
       name: "settings for a clause whose piece declares none",
       address: "CD-14#abstract-syntax",
       settings: { limit: 1 },
-      createFault: (place) => ({ kind: "clause-takes-no-settings", ...place }),
+      refusal: { kind: "settings-not-taken" },
     },
   ])(
     "is file-malformed for $name, naming the clause, the key and what is accepted",
-    ({ address, settings, createFault }) => {
+    ({ address, settings, refusal }) => {
       const listed = createClauseAddress(address);
       assert(listed.outcome === "ok");
-      const fault = createFault({ clause: listed.value });
       const addresses = everyOk({ entries: SYNTAX_ADDRESSES, resolve: createClauseAddress });
       assert(addresses.outcome === "ok");
       const [classSyntax, abstractSyntax] = addresses.value;
@@ -1354,7 +1350,10 @@ describe("selectionFrom with clauseSettings", () => {
         error: {
           kind: "file-malformed",
           path: SELECTION_PATH,
-          detail: { kind: "version-one-settings", faults: [fault] },
+          detail: {
+            kind: "version-one-settings",
+            faults: [{ kind: "clause-setting-refused", clause: listed.value, refusal }],
+          },
         },
       });
     },
@@ -1378,8 +1377,10 @@ describe("selectionFrom with clauseSettings", () => {
       id: "CD-6",
       clauses: [mechanical({ id: "naming-convention", mechanisms: ["eslint"], keyword: "class" })],
     });
-    const namingConvention = createClauseAddress("CD-6#naming-convention");
-    assert(namingConvention.outcome === "ok");
+    const listed = createClauseAddress("CD-6#naming-convention");
+    assert(listed.outcome === "ok");
+    const clause = listed.value;
+    const refusal: ClauseSettingRefusal = { kind: "settings-not-taken" };
     const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
     assert(roots.outcome === "ok");
     const [repoRoot, installRoot] = roots.value;
@@ -1392,12 +1393,10 @@ describe("selectionFrom with clauseSettings", () => {
       ...SELECTION_DEFAULTS,
       ruleSets: [],
       clauses: createMemberClauseIndex({
-        members: [
-          { clause: namingConvention.value, choice: { state: "run", mechanism: "eslint" } },
-        ],
+        members: [{ clause, choice: { state: "run", mechanism: "eslint" } }],
       }),
       clauseSettings: createMemberClauseIndex({
-        members: [{ clause: namingConvention.value, values: { convention: "snake_case" } }],
+        members: [{ clause, values: { style: "snake" } }],
       }),
     };
 
@@ -1418,7 +1417,7 @@ describe("selectionFrom with clauseSettings", () => {
         path: SELECTION_PATH,
         detail: {
           kind: "version-one-settings",
-          faults: [{ kind: "clause-takes-no-settings", clause: namingConvention.value }],
+          faults: [{ kind: "clause-setting-refused", clause, refusal }],
         },
       },
     });
@@ -1785,8 +1784,14 @@ describe("selectionFrom settling each clause's edition", () => {
         kind: "file-malformed",
         path: SELECTION_PATH,
         detail: {
-          kind: "unconverted",
-          text: 'clauseSettings for CD-14#class-syntax: edition must be one of "1", "2"',
+          kind: "version-one-settings",
+          faults: [
+            {
+              kind: "clause-setting-refused",
+              clause: classSyntax,
+              refusal: { kind: "edition-undeclared", declared: ["1", "2"] },
+            },
+          ],
         },
       },
     });
