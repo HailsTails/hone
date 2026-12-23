@@ -1,5 +1,3 @@
-import { z } from "zod";
-
 import type {
   DirectoryEntry,
   DirectoryPort,
@@ -13,15 +11,19 @@ import type {
   RecordsSplit,
 } from "../../application/ports/records/exception-repository.ts";
 import type {
+  ExceptionKind,
   PlacedEntry,
   StructuralExceptionEntry,
 } from "../../domain/records/discipline-exceptions/exception-entry.ts";
 import type { RecordPlace } from "../../domain/records/discipline-exceptions/exception-record.ts";
+import type {
+  ExceptionsFileFault,
+  RecordsSplitFault,
+} from "../../domain/records/discipline-exceptions/exceptions-file-fault.ts";
 import type { LoadFailure } from "../../domain/report/load-failure.ts";
 import type { AbsolutePath } from "../../domain/repository/absolute-path-types.ts";
 import type { RepoPath } from "../../domain/repository/repo-path-types.ts";
 import type { Result } from "../../domain/result.ts";
-import { TOOL_RULE_SET } from "../../domain/rule-set/clause-address.ts";
 import { createRuleSetFacts } from "../../domain/rule-set/rule-set-facts.ts";
 import { absolutePathSchema } from "../content-files/absolute-path.ts";
 import { readVersionOneJson } from "../content-files/rule-sets/rule-set-documents.ts";
@@ -29,7 +31,7 @@ import { repoPathSchema } from "../hone-records-folder/repo-path.ts";
 import { clauseAddressSchema } from "./clause-address.ts";
 import { sortInTextOrder, RECORDS_FILE_EXTENSION } from "./exception-layout-files.ts";
 import {
-  exceptionEntriesOfDocument,
+  mapDocumentToExceptionEntries,
   foreignKeysOfDocument,
   mapEntriesToSingleFilePlaces,
 } from "./exception-records.ts";
@@ -65,9 +67,7 @@ type Layout = "single-file" | "split" | "none";
 
 type PathListing = Result<readonly RepoPath[], LoadFailure>;
 
-type Placement =
-  | { readonly placed: "yes"; readonly file: RepoPath }
-  | { readonly placed: "no"; readonly detail: string };
+type Placement = { readonly placed: "yes"; readonly file: RepoPath } | { readonly placed: "no" };
 
 type RuleFileGroup = {
   readonly file: RepoPath;
@@ -79,7 +79,7 @@ type RecordsDocument = {
   readonly foreignKeys: readonly string[];
 };
 
-const KIND_FOLDER_OF: Readonly<Record<StructuralExceptionEntry["kind"], string>> = {
+const KIND_FOLDER_OF: Readonly<Record<ExceptionKind, string>> = {
   "authorised-location": "authorised-locations",
   "file-carve-out": "file-carve-outs",
   "clause-wide-carve-out": "clause-wide-carve-outs",
@@ -96,7 +96,7 @@ export const mapEntryToPlacement = (request: {
 }): Placement => {
   const clause = clauseAddressSchema.safeParse(request.entry.clause);
   if (!clause.success) {
-    return { placed: "no", detail: z.prettifyError(clause.error) };
+    return { placed: "no" };
   }
   const ruleFile = `${clause.data.discipline.toLowerCase()}${RECORDS_FILE_EXTENSION}`;
   const withinKind = [
@@ -149,17 +149,29 @@ const createJoinedListing = (request: {
   };
 };
 
-const createStrayFailure = (request: Pathed & { readonly file: string }): PathListing => ({
+const createExceptionsFileRefusal = (
+  request: Located & { readonly file: string; readonly faults: readonly ExceptionsFileFault[] },
+): Result<never, LoadFailure> => ({
   outcome: "failed",
   error: {
     kind: "file-malformed",
     path: mapFileToAbsolutePath(request),
-    detail: {
-      kind: "unconverted",
-      text: `is not a records file: ${request.exceptionsFolder} holds only the folders ${KIND_FOLDERS.join(", ")}, each holding one <discipline>${RECORDS_FILE_EXTENSION} for each discipline, inside a folder named for its rule set when that rule set is not ${TOOL_RULE_SET}`,
-    },
+    detail: { kind: "exceptions-file", faults: request.faults },
   },
 });
+
+const createStrayFailure = (request: Pathed & { readonly file: string }): PathListing =>
+  createExceptionsFileRefusal({
+    ...request,
+    faults: [
+      {
+        kind: "outside-record-folders",
+        exceptionsFolder: request.exceptionsFolder,
+        recordFolders: KIND_FOLDERS,
+        extension: RECORDS_FILE_EXTENSION,
+      },
+    ],
+  });
 
 const readFolderEntries = (
   request: Listing & { readonly folder: string },
@@ -232,16 +244,9 @@ const readRecordsDocument = (
   if (document.outcome === "failed") {
     return document;
   }
-  const entries = exceptionEntriesOfDocument({ document: document.value });
+  const entries = mapDocumentToExceptionEntries({ document: document.value });
   return entries.outcome === "failed"
-    ? {
-        outcome: "failed",
-        error: {
-          kind: "file-malformed",
-          path,
-          detail: { kind: "unconverted", text: entries.error.detail },
-        },
-      }
+    ? createExceptionsFileRefusal({ ...request, faults: entries.error })
     : {
         outcome: "ok",
         value: {
@@ -270,21 +275,25 @@ const placedIn = (request: {
     entry,
   }));
 
-const mapEntriesToMisplacedDetail = (request: {
+const mapEntriesToMisplacedFaults = (request: {
   readonly entries: readonly StructuralExceptionEntry[];
   readonly file: RepoPath;
   readonly exceptionsFolder: RepoPath;
-}): string | undefined =>
-  request.entries
-    .flatMap((entry, index) => {
-      const placement = mapEntryToPlacement({ entry, exceptionsFolder: request.exceptionsFolder });
-      return placement.placed === "yes" && placement.file !== request.file
-        ? [
-            `exceptions[${index}] is a ${entry.kind} on ${entry.clause}, which belongs in ${placement.file}`,
-          ]
-        : [];
-    })
-    .at(0);
+}): readonly ExceptionsFileFault[] =>
+  request.entries.flatMap((entry, index): readonly ExceptionsFileFault[] => {
+    const placement = mapEntryToPlacement({ entry, exceptionsFolder: request.exceptionsFolder });
+    return placement.placed === "yes" && placement.file !== request.file
+      ? [
+          {
+            kind: "record-misplaced",
+            index,
+            record: entry.kind,
+            clause: entry.clause,
+            belongsIn: placement.file,
+          },
+        ]
+      : [];
+  });
 
 const readSplitFileEntries = (
   request: DocumentReading & { readonly file: RepoPath },
@@ -293,23 +302,16 @@ const readSplitFileEntries = (
   if (entries.outcome === "failed") {
     return entries;
   }
-  const misplaced = mapEntriesToMisplacedDetail({
+  const faults = mapEntriesToMisplacedFaults({
     entries: entries.value,
     file: request.file,
     exceptionsFolder: request.exceptionsFolder,
   });
-  return misplaced === undefined
-    ? {
+  return faults.length > 0
+    ? createExceptionsFileRefusal({ ...request, faults })
+    : {
         outcome: "ok",
         value: placedIn({ entries: entries.value, layout: "split", file: request.file }),
-      }
-    : {
-        outcome: "failed",
-        error: {
-          kind: "file-malformed",
-          path: mapFileToAbsolutePath(request),
-          detail: { kind: "unconverted", text: misplaced },
-        },
       };
 };
 
@@ -414,21 +416,20 @@ const writeGroups = (
     { outcome: "ok", value: [] },
   );
 
-const createUnplaceableRefusal = (
-  request: Located & { readonly file: string; readonly detail: string },
+const createSplitRefusal = (
+  request: Located & { readonly file: RepoPath; readonly fault: RecordsSplitFault },
 ): Result<never, LoadFailure> => ({
   outcome: "failed",
   error: {
     kind: "records-unsplittable",
     path: mapFileToAbsolutePath(request),
-    detail: request.detail,
+    fault: request.fault,
   },
 });
 
 const createRuleFileGroups = (
   request: Pathed & {
     readonly entries: readonly StructuralExceptionEntry[];
-    readonly from: RepoPath;
   },
 ): Result<readonly RuleFileGroup[], LoadFailure> => {
   const placements = request.entries.map((entry, index) => ({
@@ -437,11 +438,15 @@ const createRuleFileGroups = (
     placement: mapEntryToPlacement({ entry, exceptionsFolder: request.exceptionsFolder }),
   }));
   const unplaced = placements.find(({ placement }) => placement.placed === "no");
-  if (unplaced !== undefined && unplaced.placement.placed === "no") {
-    return createUnplaceableRefusal({
+  if (unplaced !== undefined) {
+    return createSplitRefusal({
       ...request,
-      file: request.from,
-      detail: `exceptions[${unplaced.index}] has the clause ${JSON.stringify(unplaced.entry.clause)}, which names no discipline, so no rule's file can hold it: ${unplaced.placement.detail}; fix its clause or remove it, then split again`,
+      file: request.exceptionsFile,
+      fault: {
+        kind: "clause-without-discipline",
+        index: unplaced.index,
+        clause: unplaced.entry.clause,
+      },
     });
   }
   const placed = placements.flatMap(({ entry, placement }) =>
@@ -457,15 +462,6 @@ const createRuleFileGroups = (
   };
 };
 
-const createForeignKeysRefusal = (
-  request: Pathed & { readonly foreignKeys: readonly string[] },
-): Result<never, LoadFailure> =>
-  createUnplaceableRefusal({
-    ...request,
-    file: request.exceptionsFile,
-    detail: `holds the keys ${request.foreignKeys.map((key) => JSON.stringify(key)).join(", ")} beside version and exceptions, and the split layout has no file to keep them in; remove them or keep them elsewhere, then split again`,
-  });
-
 const createSingleFileSplit = (request: Splitting): Result<RecordsSplit, LoadFailure> => {
   const document = readRecordsDocument({ ...request, file: request.exceptionsFile });
   if (document.outcome === "failed") {
@@ -475,13 +471,13 @@ const createSingleFileSplit = (request: Splitting): Result<RecordsSplit, LoadFai
     return { outcome: "ok", value: { effect: "no-records", path: request.exceptionsFile } };
   }
   if (document.value.foreignKeys.length > 0) {
-    return createForeignKeysRefusal({ ...request, foreignKeys: document.value.foreignKeys });
+    return createSplitRefusal({
+      ...request,
+      file: request.exceptionsFile,
+      fault: { kind: "keys-without-place", keys: document.value.foreignKeys },
+    });
   }
-  const groups = createRuleFileGroups({
-    ...request,
-    entries: document.value.entries,
-    from: request.exceptionsFile,
-  });
+  const groups = createRuleFileGroups({ ...request, entries: document.value.entries });
   if (groups.outcome === "failed") {
     return groups;
   }
