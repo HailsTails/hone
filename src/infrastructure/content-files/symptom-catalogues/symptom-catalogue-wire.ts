@@ -822,7 +822,9 @@ const createSightedCheck = (request: {
         ],
       };
 
-const checkOf = (request: Checking & { readonly wire: CheckWire }): Resolution<CheckContent> => {
+const mapCheckWireToContent = (
+  request: Checking & { readonly wire: CheckWire },
+): Resolution<CheckContent> => {
   const { wire } = request;
   const symptom = mapped({
     resolution: heldEntryNamed({
@@ -898,7 +900,7 @@ const listReviewOnlyChecks = (request: {
 const resolveChecks = (
   request: Checking & { readonly wires: readonly CheckWire[] },
 ): Resolution<readonly CheckContent[]> =>
-  allResolved(request.wires.map((wire) => checkOf({ ...request, wire })));
+  allResolved(request.wires.map((wire) => mapCheckWireToContent({ ...request, wire })));
 
 const mapExampleFaultToText = (request: { readonly fault: ExampleFault }): string => {
   const { fault } = request;
