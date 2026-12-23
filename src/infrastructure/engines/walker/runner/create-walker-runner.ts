@@ -17,7 +17,7 @@ import {
   type RunnerFailure,
 } from "../../../../domain/runner/runner-failure.ts";
 import type { CaseVerdict } from "../../../../domain/runner/runner-result-types.ts";
-import { DEFAULT_CONVENTIONS } from "../../../../domain/settings/conventions.ts";
+import { USUAL_FIXTURE_FOLDERS } from "../../../../domain/settings/conventions.ts";
 import { DEFAULT_TEST_FILES } from "../../../../domain/settings/test-files.ts";
 import { checkHitSchema } from "../../protocol/checks/check-wire.ts";
 import type {
@@ -331,7 +331,7 @@ const createCaseVerdict = (request: {
       layers: request.sourceCase.layers ?? [],
       uncheckedFiles: [],
       generated: [],
-      fixtures: DEFAULT_CONVENTIONS.fixtures,
+      fixtures: USUAL_FIXTURE_FOLDERS,
     }),
   }).then((prepared) => {
     if (prepared.outcome === "failed") return prepared;

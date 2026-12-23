@@ -60,7 +60,7 @@ const SETTINGS_REFUSAL_FIELDS: FailureFieldsTable<SettingsRefusal, object> = {
     failure.kind,
     failure.address,
     `${failure.key}:`,
-    `the check reads ${failure.key}, which ${SETTINGS_FILE_NAME} does not declare; declare ${failure.key}, or list the check as not-adopted`,
+    `the check reads ${failure.key}, and ${SETTINGS_FILE_NAME} lists none; list at least one under ${failure.key}, or list the check as not-adopted`,
   ],
   "landing-revision-required": ({ failure }) => [
     failure.kind,

@@ -1255,7 +1255,7 @@ describe("createWalkerRunner conform", () => {
     ]);
   });
 
-  it("hands a case the default fixture folder names when its piece reads fixtures", async () => {
+  it("hands a case the usual fixture folder names when its piece reads fixtures", async () => {
     const configPath = createRepoPath(CONFIG);
     assert(configPath.outcome === "ok");
     const firstEdition = createEdition("1");
