@@ -71,7 +71,7 @@ const finishedHitsSchema = runnerResultSchema({ value: z.array(checkHitSchema).r
 const thrownDetail = (request: { readonly thrown: unknown }): string =>
   request.thrown instanceof Error ? request.thrown.message : String(request.thrown);
 
-const settledBinding = (request: {
+const createSettledBinding = (request: {
   readonly binding: CheckBinding;
   readonly path: PathPort;
 }): Outcome<readonly SettledBindings[]> => {
@@ -105,7 +105,9 @@ const settledBindings = (request: {
   readonly path: PathPort;
 }): Outcome<SettledBindings> => {
   const settled = gatheredOutcomes({
-    outcomes: request.bindings.map((binding) => settledBinding({ binding, path: request.path })),
+    outcomes: request.bindings.map((binding) =>
+      createSettledBinding({ binding, path: request.path }),
+    ),
   });
   if (settled.outcome === "failed") return settled;
   return {

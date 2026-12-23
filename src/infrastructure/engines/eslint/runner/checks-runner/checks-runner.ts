@@ -203,7 +203,7 @@ const toolChecksOf = (request: {
     ({ symptom }) => createRuleSetFacts(symptom).checks === "built-in",
   );
 
-const versionOneRuleIdsOf = (request: {
+const mapBindingsToVersionOneRuleIds = (request: {
   readonly eslintBindings: readonly EslintBinding[];
 }): readonly VersionOneRuleId[] => {
   const namesByOldRule = Map.groupBy(
@@ -1194,7 +1194,7 @@ const projectedRun = async (request: ProjectedRunRequest): Promise<MeasuredRun> 
     selected: selected.value,
     checkRuleIds,
     plugins: plugins.value,
-    versionOneRuleIds: versionOneRuleIdsOf({ eslintBindings: eslintBindings.value }),
+    versionOneRuleIds: mapBindingsToVersionOneRuleIds({ eslintBindings: eslintBindings.value }),
     status,
     lookup,
   });
