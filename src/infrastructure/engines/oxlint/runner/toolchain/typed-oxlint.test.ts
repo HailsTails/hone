@@ -173,7 +173,7 @@ describe("createRunTypedOxlint", () => {
   ] as const)("fails as the tool when $name", ({ error }) => {
     const file = createRepoPath("web/a.ts");
     assert(file.outcome === "ok");
-    vi.spyOn(temporaryDirectory, "withTemporaryDirectory").mockReturnValue({
+    vi.spyOn(temporaryDirectory, "runInTemporaryDirectory").mockReturnValue({
       outcome: "failed",
       error,
     });
