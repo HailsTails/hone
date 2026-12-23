@@ -27,8 +27,8 @@
     {
       "name": "snake_case variable and renamed destructured binding",
       "fileName": "src/count.ts",
-      "source": "let item_count = 0;\nconst { count: parsed_count, source_count } = provider;\nexport { item_count, parsed_count, source_count };\n",
-      "expectedLines": [1, 2]
+      "source": "let item_count = 0;\nconst {\n  count: parsed_count,\n  source_count,\n} = provider;\nexport { item_count, parsed_count, source_count };\n",
+      "expectedLines": [1, 3]
     },
     {
       "name": "snake_case default and namespace imports",
@@ -39,8 +39,8 @@
     {
       "name": "incorrectly cased interface, type parameter and members",
       "fileName": "src/profile.ts",
-      "source": "export interface profile<record_type> {\n  display_name: record_type;\n  load_record(): record_type;\n}\n",
-      "expectedLines": [1, 1, 2, 3]
+      "source": "export interface profile<\n  record_type,\n> {\n  display_name: record_type;\n  load_record(): record_type;\n}\n",
+      "expectedLines": [1, 2, 4, 5]
     },
     {
       "name": "snake_case class members and lower-case class",
