@@ -1,6 +1,12 @@
-import type { UnconvertedText } from "../../../src/domain/report/unconverted-text.ts";
 import type { Result } from "../../../src/domain/result.ts";
 import type { TypedExport } from "../published-manifest/published-manifest.ts";
+import type {
+  DeclarationDiagnostic,
+  DeclarationFailure,
+  DeclarationRefusal,
+  DeclarationsUnbuilt,
+  PublicationProblem,
+} from "./declaration-failure.ts";
 
 export type PublicTypeEntry = { readonly subpath: string; readonly source: string };
 
@@ -8,15 +14,13 @@ export type EmittedDeclaration = {
   readonly path: string;
   readonly text: string;
   readonly specifiers: readonly string[];
-  readonly refusals: readonly string[];
+  readonly refusals: readonly DeclarationRefusal[];
 };
 
 export type DeclarationEmit = {
   readonly declarations: readonly EmittedDeclaration[];
-  readonly diagnostics: readonly string[];
+  readonly diagnostics: readonly DeclarationDiagnostic[];
 };
-
-export type DeclarationFailure = { readonly kind: "declarations-failed"; readonly detail: string };
 
 export type DeclarationPort = {
   readonly emit: (request: {
@@ -115,51 +119,54 @@ export const reachableDeclarations = (request: {
     }),
   ].sort();
 
-const packageImportProblems = (request: {
+const listUnshippedImports = (request: {
   readonly declarations: ReadonlyMap<string, EmittedDeclaration>;
   readonly reached: readonly string[];
   readonly requiredPeers: readonly string[];
-}): readonly string[] =>
+}): readonly PublicationProblem[] =>
   request.reached.flatMap((path) =>
     specifiersOf({ declarations: request.declarations, path })
       .filter(
         (specifier) =>
           !RELATIVE_SPECIFIER.test(specifier) && !request.requiredPeers.includes(specifier),
       )
-      .map(
-        (specifier) => `${path} imports ${specifier}, which is neither shipped nor a required peer`,
-      ),
+      .map((specifier): PublicationProblem => ({ kind: "import-unshipped", path, specifier })),
   );
 
-const publicationProblems = (request: {
+const listPublicationProblems = (request: {
   readonly emit: DeclarationEmit;
   readonly declarations: ReadonlyMap<string, EmittedDeclaration>;
   readonly reached: readonly string[];
   readonly requiredPeers: readonly string[];
-}): readonly string[] => [
-  ...request.emit.diagnostics.map((diagnostic) => `declaration emit reported: ${diagnostic}`),
+}): readonly PublicationProblem[] => [
+  ...request.emit.diagnostics.map((diagnostic): PublicationProblem => ({
+    kind: "emit-diagnosed",
+    diagnostic,
+  })),
   ...request.reached.flatMap((path) =>
-    (request.declarations.get(path)?.refusals ?? []).map(
-      (refusal) => `declaration emit reported: ${refusal}`,
-    ),
+    (request.declarations.get(path)?.refusals ?? []).map((refusal): PublicationProblem => ({
+      kind: "statement-refused",
+      path,
+      refusal,
+    })),
   ),
   ...request.reached
     .filter((path) => !request.declarations.has(path))
-    .map((path) => `${path} is reached but was not emitted`),
-  ...packageImportProblems(request),
+    .map((path): PublicationProblem => ({ kind: "reached-unemitted", path })),
+  ...listUnshippedImports(request),
 ];
 
-export const publishedDeclarationsOf = (request: {
+export const selectPublishedDeclarations = (request: {
   readonly emit: DeclarationEmit;
   readonly entries: readonly PublicTypeEntry[];
   readonly requiredPeers: readonly string[];
-}): Result<readonly PublishedFile[], readonly string[]> => {
+}): Result<readonly PublishedFile[], readonly PublicationProblem[]> => {
   const declarations = declarationsByPath({ declarations: request.emit.declarations });
   const reached = reachableDeclarations({
     declarations: request.emit.declarations,
     roots: request.entries.map((entry) => declarationPathOf(entry)),
   });
-  const problems = publicationProblems({
+  const problems = listPublicationProblems({
     emit: request.emit,
     declarations,
     reached,
@@ -181,29 +188,20 @@ export const createDeclarationFiles = async (request: {
   readonly sourceRoot: string;
   readonly entries: readonly PublicTypeEntry[];
   readonly requiredPeers: readonly string[];
-}): Promise<Result<readonly PublishedFile[], UnconvertedText>> => {
+}): Promise<Result<readonly PublishedFile[], DeclarationsUnbuilt>> => {
   const emitted = await request.port.emit({
     sourceRoot: request.sourceRoot,
     entryPoints: request.entries.map((entry) => entry.source),
   });
   if (emitted.outcome === "failed") {
-    return {
-      outcome: "failed",
-      error: { kind: "unconverted", text: `emit declarations: ${emitted.error.detail}` },
-    };
+    return { outcome: "failed", error: { kind: "emit-failed", failure: emitted.error } };
   }
-  const published = publishedDeclarationsOf({
+  const published = selectPublishedDeclarations({
     emit: emitted.value,
     entries: request.entries,
     requiredPeers: request.requiredPeers,
   });
   return published.outcome === "failed"
-    ? {
-        outcome: "failed",
-        error: {
-          kind: "unconverted",
-          text: `publish declarations: ${published.error.join("; ")}`,
-        },
-      }
+    ? { outcome: "failed", error: { kind: "publication-refused", problems: published.error } }
     : published;
 };

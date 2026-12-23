@@ -971,12 +971,16 @@ describe("writePublishedPackage", () => {
     },
   );
 
-  it("fails carrying the declaration emit's detail, writing nothing", async () => {
+  it("fails carrying the declaration emit's failure, writing nothing", async () => {
     const ports = createPorts({
       declarations: {
         emit: vi.fn<DeclarationPort["emit"]>().mockResolvedValue({
           outcome: "failed",
-          error: { kind: "declarations-failed", detail: "tsconfig.json unreadable" },
+          error: {
+            kind: "project-config-unread",
+            path: "tsconfig.json",
+            message: { kind: "parser-text", parser: "typescript", text: "Cannot read file" },
+          },
         }),
       },
     });
@@ -995,7 +999,14 @@ describe("writePublishedPackage", () => {
         outcome: "failed",
         error: {
           kind: "declarations-unbuilt",
-          detail: { kind: "unconverted", text: "emit declarations: tsconfig.json unreadable" },
+          failure: {
+            kind: "emit-failed",
+            failure: {
+              kind: "project-config-unread",
+              path: "tsconfig.json",
+              message: { kind: "parser-text", parser: "typescript", text: "Cannot read file" },
+            },
+          },
         },
       },
       cleared: [],

@@ -1,8 +1,8 @@
 import type { ParserText } from "../../../src/domain/report/parser-text.ts";
-import type { UnconvertedText } from "../../../src/domain/report/unconverted-text.ts";
 import type { CataloguePageFailure } from "../catalogue-pages/catalogue-page-failure.ts";
 import type { LockFault } from "../published-manifest/pnpm-lock.ts";
 import type { ManifestFailure } from "../published-manifest/published-manifest.ts";
+import type { DeclarationsUnbuilt } from "../type-declarations/declaration-failure.ts";
 
 export type BuildFileStep =
   | "read"
@@ -62,4 +62,4 @@ export type BuildFailure =
   | { readonly kind: "package-code-bundled"; readonly roots: readonly string[] }
   | { readonly kind: "entries-misplaced"; readonly entries: readonly MisplacedEntry[] }
   | { readonly kind: "catalogue-pages-unrendered"; readonly failure: CataloguePageFailure }
-  | { readonly kind: "declarations-unbuilt"; readonly detail: UnconvertedText };
+  | { readonly kind: "declarations-unbuilt"; readonly failure: DeclarationsUnbuilt };

@@ -6,7 +6,7 @@ import {
   createDeclarationFiles,
   declarationReachedBy,
   PUBLIC_TYPE_ENTRIES,
-  publishedDeclarationsOf,
+  selectPublishedDeclarations,
   reachableDeclarations,
   typedExportOf,
 } from "./package-declarations.ts";
@@ -23,8 +23,7 @@ const declaration = (request: {
   refusals: [],
 });
 
-const REFUSAL =
-  "core/check/run-check.d.ts: a value import from zod; a shipped declaration may hold only type declarations, type-only imports and type-only exports";
+const REFUSAL = { kind: "value-imported", from: { kind: "specifier", specifier: "zod" } } as const;
 
 const EMITTED: DeclarationEmit = {
   diagnostics: [],
@@ -103,9 +102,9 @@ describe("reachableDeclarations", () => {
   });
 });
 
-describe("publishedDeclarationsOf", () => {
+describe("selectPublishedDeclarations", () => {
   it("ships the declarations the entries reach, leaving each entry's module to the bundle", () => {
-    const publishedDeclarations = publishedDeclarationsOf({
+    const publishedDeclarations = selectPublishedDeclarations({
       emit: EMITTED,
       entries: [ENTRY],
       requiredPeers: ["typescript"],
@@ -125,7 +124,7 @@ describe("publishedDeclarationsOf", () => {
   });
 
   it("refuses a reached declaration that imports a package the consumer is not sure to have", () => {
-    const publishedDeclarations = publishedDeclarationsOf({
+    const publishedDeclarations = selectPublishedDeclarations({
       emit: EMITTED,
       entries: [ENTRY],
       requiredPeers: [],
@@ -134,15 +133,19 @@ describe("publishedDeclarationsOf", () => {
     expect(publishedDeclarations).toEqual({
       outcome: "failed",
       error: [
-        "mechanisms/audit/runner/typescript-parse.d.ts imports typescript, which is neither shipped nor a required peer",
+        {
+          kind: "import-unshipped",
+          path: "mechanisms/audit/runner/typescript-parse.d.ts",
+          specifier: "typescript",
+        },
       ],
     });
   });
 });
 
-describe("publishedDeclarationsOf, judging what each declaration's emit refused", () => {
+describe("selectPublishedDeclarations, judging what each declaration's emit refused", () => {
   it("refuses a reached declaration holding what a shipped declaration may not", () => {
-    const publishedDeclarations = publishedDeclarationsOf({
+    const publishedDeclarations = selectPublishedDeclarations({
       emit: {
         diagnostics: [],
         declarations: [
@@ -159,14 +162,12 @@ describe("publishedDeclarationsOf, judging what each declaration's emit refused"
 
     expect(publishedDeclarations).toEqual({
       outcome: "failed",
-      error: [
-        "declaration emit reported: core/check/run-check.d.ts: a value import from zod; a shipped declaration may hold only type declarations, type-only imports and type-only exports",
-      ],
+      error: [{ kind: "statement-refused", path: "core/check/run-check.d.ts", refusal: REFUSAL }],
     });
   });
 
   it("ignores what a declaration nothing reaches would have been refused for, since it is not shipped", () => {
-    const publishedDeclarations = publishedDeclarationsOf({
+    const publishedDeclarations = selectPublishedDeclarations({
       emit: {
         diagnostics: [],
         declarations: [
@@ -188,22 +189,38 @@ describe("publishedDeclarationsOf, judging what each declaration's emit refused"
   });
 });
 
-describe("publishedDeclarationsOf, refusing an incomplete emit", () => {
+describe("selectPublishedDeclarations, refusing an incomplete emit", () => {
   it("refuses an emit that reported diagnostics", () => {
-    const publishedDeclarations = publishedDeclarationsOf({
-      emit: { ...EMITTED, diagnostics: ["api/audit.ts: Cannot find module"] },
+    const publishedDeclarations = selectPublishedDeclarations({
+      emit: {
+        ...EMITTED,
+        diagnostics: [
+          {
+            place: { kind: "file", path: "api/audit.ts" },
+            message: { kind: "parser-text", parser: "typescript", text: "Cannot find module" },
+          },
+        ],
+      },
       entries: [ENTRY],
       requiredPeers: ["typescript"],
     });
 
     expect(publishedDeclarations).toEqual({
       outcome: "failed",
-      error: ["declaration emit reported: api/audit.ts: Cannot find module"],
+      error: [
+        {
+          kind: "emit-diagnosed",
+          diagnostic: {
+            place: { kind: "file", path: "api/audit.ts" },
+            message: { kind: "parser-text", parser: "typescript", text: "Cannot find module" },
+          },
+        },
+      ],
     });
   });
 
   it("refuses an entry whose declaration was not emitted", () => {
-    const publishedDeclarations = publishedDeclarationsOf({
+    const publishedDeclarations = selectPublishedDeclarations({
       emit: EMITTED,
       entries: [{ subpath: "rule-set", source: "api/rule-set.ts" }],
       requiredPeers: ["typescript"],
@@ -211,12 +228,12 @@ describe("publishedDeclarationsOf, refusing an incomplete emit", () => {
 
     expect(publishedDeclarations).toEqual({
       outcome: "failed",
-      error: ["api/rule-set.d.ts is reached but was not emitted"],
+      error: [{ kind: "reached-unemitted", path: "api/rule-set.d.ts" }],
     });
   });
 
   it("refuses a reached specifier that names no emitted declaration", () => {
-    const publishedDeclarations = publishedDeclarationsOf({
+    const publishedDeclarations = selectPublishedDeclarations({
       emit: {
         diagnostics: [],
         declarations: [
@@ -229,7 +246,7 @@ describe("publishedDeclarationsOf, refusing an incomplete emit", () => {
 
     expect(publishedDeclarations).toEqual({
       outcome: "failed",
-      error: ["core/values/result.ts is reached but was not emitted"],
+      error: [{ kind: "reached-unemitted", path: "core/values/result.ts" }],
     });
   });
 });
@@ -267,7 +284,11 @@ describe("createDeclarationFiles", () => {
       port: portEmitting({
         emitted: {
           outcome: "failed",
-          error: { kind: "declarations-failed", detail: "no tsconfig.json" },
+          error: {
+            kind: "project-config-unread",
+            path: "tsconfig.json",
+            message: { kind: "parser-text", parser: "typescript", text: "Cannot read file" },
+          },
         },
       }),
       sourceRoot: "/repo",
@@ -277,7 +298,14 @@ describe("createDeclarationFiles", () => {
 
     await expect(declarationFiles).resolves.toEqual({
       outcome: "failed",
-      error: { kind: "unconverted", text: "emit declarations: no tsconfig.json" },
+      error: {
+        kind: "emit-failed",
+        failure: {
+          kind: "project-config-unread",
+          path: "tsconfig.json",
+          message: { kind: "parser-text", parser: "typescript", text: "Cannot read file" },
+        },
+      },
     });
   });
 
@@ -292,8 +320,14 @@ describe("createDeclarationFiles", () => {
     await expect(declarationFiles).resolves.toEqual({
       outcome: "failed",
       error: {
-        kind: "unconverted",
-        text: "publish declarations: mechanisms/audit/runner/typescript-parse.d.ts imports typescript, which is neither shipped nor a required peer",
+        kind: "publication-refused",
+        problems: [
+          {
+            kind: "import-unshipped",
+            path: "mechanisms/audit/runner/typescript-parse.d.ts",
+            specifier: "typescript",
+          },
+        ],
       },
     });
   });
