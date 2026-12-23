@@ -33,6 +33,7 @@ const writeSideRecords = (request: {
   const steps: readonly HoneCommandStep[] = [
     { subcommand: "project" },
     { subcommand: "record-debt", baseRevision: request.sample.baseRevision },
+    { subcommand: "project" },
     { subcommand: "prune-debt", baseRevision: request.sample.baseRevision },
     { subcommand: "project" },
   ];

@@ -13,12 +13,12 @@ import { writeSideTree } from "./write-side-tree.ts";
 const SAMPLE_SETTINGS = "delivery/speed-baseline/oxlint-sample-settings.json";
 
 describe("writeSideTree", () => {
-  it("writes the side's own settings, then projects, records debt and prunes stale debt against the target base, and projects again, so the side starts green", () => {
+  it("writes the side's own settings, then records debt and prunes stale debt against the target base, projecting before each and at the end, so the side starts green", () => {
     const settings = createRepoPath(SAMPLE_SETTINGS);
     assert(settings.outcome === "ok");
-    const sample = { baseRevision: "a4af1c897", settings: settings.value };
+    const sample = { baseRevision: "a4af", settings: settings.value };
     const roots = everyOk({
-      entries: ["/x", "/i", "/i/hone.js", "/b"] as const,
+      entries: ["/x", "/i", "/h", "/b"] as const,
       resolve: createAbsoluteRoot,
     });
     assert(roots.outcome === "ok");
@@ -58,22 +58,11 @@ describe("writeSideTree", () => {
     expect({ settings: settingsWrite.mock.calls, hone: honeRun.mock.calls }).toEqual({
       settings: [[{ honeRoot: "/b", copy: "/i", settings: settings.value }]],
       hone: [
-        [{ command: "/i/hone.js", repo: "/i", step: { subcommand: "project" } }],
-        [
-          {
-            command: "/i/hone.js",
-            repo: "/i",
-            step: { subcommand: "record-debt", baseRevision: "a4af1c897" },
-          },
-        ],
-        [
-          {
-            command: "/i/hone.js",
-            repo: "/i",
-            step: { subcommand: "prune-debt", baseRevision: "a4af1c897" },
-          },
-        ],
-        [{ command: "/i/hone.js", repo: "/i", step: { subcommand: "project" } }],
+        [{ command: "/h", repo: "/i", step: { subcommand: "project" } }],
+        [{ command: "/h", repo: "/i", step: { subcommand: "record-debt", baseRevision: "a4af" } }],
+        [{ command: "/h", repo: "/i", step: { subcommand: "project" } }],
+        [{ command: "/h", repo: "/i", step: { subcommand: "prune-debt", baseRevision: "a4af" } }],
+        [{ command: "/h", repo: "/i", step: { subcommand: "project" } }],
       ],
     });
   });
