@@ -45,6 +45,23 @@ describe("mapConventionReadersToSettingsOutcome", () => {
     });
   });
 
+  it("refuses a check that reads fixtures when none are declared", () => {
+    const readers = [
+      { address: "fixture-outside-a-test#fixture-imports", conventions: ["fixtures"] },
+    ] as const;
+
+    const notes = mapConventionReadersToSettingsOutcome({ declared: [], readers });
+
+    expect(notes).toEqual({
+      outcome: "failed",
+      error: {
+        kind: "convention-undeclared",
+        address: "fixture-outside-a-test#fixture-imports",
+        key: "fixtures",
+      },
+    });
+  });
+
   it("does not refuse a check that reads the generated files or the test files when neither is declared", () => {
     const readers = [
       { address: "shorthand-name#identifier-names", conventions: ["generated", "testFiles"] },

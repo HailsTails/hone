@@ -90,7 +90,7 @@ describe("createUnmatchedFixtures", () => {
     expect(unmatched).toEqual(["route-brackets", "samples"]);
   });
 
-  it("leaves out the default fixture folders, which every adopter declares", () => {
+  it("leaves out the usual fixture folders", () => {
     const unmatched = createUnmatchedFixtures({
       fixtures: ["fixtures", "__fixtures__", "test-fixtures"],
       files: [],

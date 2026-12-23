@@ -560,7 +560,7 @@ describe("createUpgradeBefore", () => {
       checks: expect.any(Array),
       declaredConfigRoots: [],
       files: [],
-      fixtures: ["fixtures", "__fixtures__", "test-fixtures"],
+      fixtures: [],
       generated: [],
       installRoot: INSTALL,
       layers: [],

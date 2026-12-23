@@ -41,16 +41,22 @@ export type ConventionKey = ConventionKeys[number];
 
 export const CONVENTION_KEYS: ConventionKeys = ["generated", "layers", "testFiles", "fixtures"];
 
-export const CONVENTIONS_READ_ONLY_WHEN_DECLARED: readonly ConventionKey[] = ["layers"];
+export const CONVENTIONS_READ_ONLY_WHEN_DECLARED: readonly ConventionKey[] = ["layers", "fixtures"];
 
 export type ConventionsReading = {
   readonly conventions: Conventions;
   readonly declared: readonly ConventionKey[];
 };
 
+export const USUAL_FIXTURE_FOLDERS: readonly string[] = [
+  "fixtures",
+  "__fixtures__",
+  "test-fixtures",
+];
+
 export const DEFAULT_CONVENTIONS: Conventions = {
   generated: [],
   layers: [],
   testFiles: DEFAULT_TEST_FILES,
-  fixtures: ["fixtures", "__fixtures__", "test-fixtures"],
+  fixtures: [],
 };

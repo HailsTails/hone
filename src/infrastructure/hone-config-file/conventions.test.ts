@@ -15,6 +15,13 @@ describe("mapDocumentToConventions", () => {
     });
   });
 
+  it("names no fixture folder when the file declares none", () => {
+    const read = mapDocumentToConventions({ document: {} });
+
+    assert(read.outcome === "ok");
+    expect(read.value.conventions.fixtures).toEqual([]);
+  });
+
   it("reads every declared key into typed values, in place of its default, and names each one declared", () => {
     const folders = everyOk({
       entries: ["src/domain", "src/application", "src/adapters", "web/adapters"] as const,

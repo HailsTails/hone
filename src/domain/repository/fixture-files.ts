@@ -1,4 +1,4 @@
-import { DEFAULT_CONVENTIONS } from "../settings/conventions.ts";
+import { USUAL_FIXTURE_FOLDERS } from "../settings/conventions.ts";
 import type { RepoPath } from "./repo-path-types.ts";
 import { isRepoPath } from "./repo-path.ts";
 
@@ -45,7 +45,7 @@ export const createUnmatchedFixtures = (request: {
 }): readonly string[] =>
   request.fixtures.filter(
     (name) =>
-      !DEFAULT_CONVENTIONS.fixtures.includes(name) &&
+      !USUAL_FIXTURE_FOLDERS.includes(name) &&
       request.files.every(
         (path) => mapPathToFixturePlace({ path, fixtures: [name] }) === "checked",
       ),
