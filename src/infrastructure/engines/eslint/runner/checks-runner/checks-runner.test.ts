@@ -4399,3 +4399,62 @@ describe("createRequestChecksRunner, over a test-scoped check and the run's test
     });
   });
 });
+
+describe("createRequestChecksRunner conform", () => {
+  it("lints the cases once for each binding it is given and names each verdict's check", async () => {
+    const edition = createEdition("1");
+    assert(edition.outcome === "ok");
+    const classFile = createRepoPath("cases/class.ts");
+    assert(classFile.outcome === "ok");
+    const projectionFiles = createEslintProjectionFiles();
+    assert(projectionFiles.outcome === "ok");
+    const lintSourceCases = vi
+      .fn<EslintPort["lintSourceCases"]>()
+      .mockResolvedValueOnce({ outcome: "ok", value: [{ caseName: "class", flaggedLines: [1] }] })
+      .mockResolvedValueOnce({ outcome: "ok", value: [{ caseName: "class", flaggedLines: [] }] });
+    const conformingModules: ModuleLoaderPort = {
+      load: vi.fn<ModuleLoaderPort["load"]>().mockResolvedValue({
+        outcome: "ok",
+        value: {
+          default: {
+            rules: {
+              "no-class-authoring": { meta: { type: "problem" }, create: () => ({}) },
+            },
+          },
+        },
+      }),
+    };
+    const conformingEslint: EslintPort = { ...eslint, lintSourceCases };
+    const runner = createRequestChecksRunner({
+      ...RUNNER_REQUEST,
+      ports: { ...RUNNER_REQUEST.ports, modules: conformingModules, eslint: conformingEslint },
+      projectionFiles: projectionFiles.value,
+    });
+
+    const verdicts = await runner.conform({
+      bindings: [
+        { ...CLASS_BINDING, edition: edition.value },
+        {
+          ...CLASS_BINDING,
+          address: "authored-class-or-this#static-members-only",
+          edition: edition.value,
+        },
+      ],
+      cases: [
+        { name: "class", source: "class A {}\n", expectedLines: [1], fileName: classFile.value },
+      ],
+    });
+
+    expect(verdicts).toEqual({
+      outcome: "ok",
+      value: [
+        { check: "authored-class-or-this#class-keyword", caseName: "class", flaggedLines: [1] },
+        {
+          check: "authored-class-or-this#static-members-only",
+          caseName: "class",
+          flaggedLines: [],
+        },
+      ],
+    });
+  });
+});

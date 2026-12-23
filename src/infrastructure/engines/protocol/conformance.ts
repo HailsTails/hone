@@ -3,9 +3,10 @@ import { z } from "zod";
 import type { Result } from "../../../domain/result.ts";
 import type { SourceCase } from "../../../domain/rule-set/rule-set-types.ts";
 import type { CheckBinding } from "../../../domain/runner/check-binding.ts";
+import { type ConformBatch, createConformBatches } from "../../../domain/runner/conform-batches.ts";
 import type {
-  CaseMismatch,
   CheckConformanceFailure,
+  CheckRunnerFailures,
 } from "../../../domain/runner/conformance-types.ts";
 import {
   mapFailureToFailures,
@@ -13,41 +14,66 @@ import {
   rejectedCall,
   runnerInvalidOutput,
 } from "../../../domain/runner/runner-failure.ts";
-import type { CaseVerdict } from "../../../domain/runner/runner-result-types.ts";
+import type { CheckCaseVerdict } from "../../../domain/runner/runner-result-types.ts";
 import {
   createGeneratedReaders,
   mapPairToGeneratedScope,
 } from "../../../domain/settings/generated.ts";
-import { caseVerdictSchema, runnerCallResultSchema } from "./runner-module/runner-result-schema.ts";
+import {
+  checkCaseVerdictSchema,
+  runnerCallResultSchema,
+} from "./runner-module/runner-result-schema.ts";
 
 const caseVerdictsResultSchema = runnerCallResultSchema({
-  value: z.array(caseVerdictSchema).readonly(),
+  value: z.array(checkCaseVerdictSchema).readonly(),
 });
 
 const lineSet = (request: { readonly lines: readonly number[] }): readonly number[] =>
   [...new Set(request.lines)].toSorted((left, right) => left - right);
 
-const verdictsNaming = (request: {
-  readonly verdicts: readonly CaseVerdict[];
-  readonly caseName: string;
-}): readonly CaseVerdict[] =>
-  request.verdicts.filter((verdict) => verdict.caseName === request.caseName);
+type VerdictGroups = ReadonlyMap<string, ReadonlyMap<string, readonly CheckCaseVerdict[]>>;
 
-const unmatchedVerdict = (request: {
-  readonly verdicts: readonly CaseVerdict[];
+const createVerdictGroups = (request: {
+  readonly verdicts: readonly CheckCaseVerdict[];
+}): VerdictGroups =>
+  new Map(
+    [...Map.groupBy(request.verdicts, (verdict) => verdict.check)].map(([check, verdicts]) => [
+      check,
+      Map.groupBy(verdicts, (verdict) => verdict.caseName),
+    ]),
+  );
+
+const listCaseVerdicts = (request: {
+  readonly groups: VerdictGroups;
+  readonly binding: CheckBinding;
+  readonly caseName: string;
+}): readonly CheckCaseVerdict[] =>
+  request.groups.get(request.binding.address)?.get(request.caseName) ?? [];
+
+const findUnmatchedVerdict = (request: {
+  readonly verdicts: readonly CheckCaseVerdict[];
+  readonly groups: VerdictGroups;
+  readonly bindings: readonly CheckBinding[];
   readonly cases: readonly SourceCase[];
 }): string | undefined => {
-  const missing = request.cases.find(
-    (sourceCase) =>
-      verdictsNaming({ verdicts: request.verdicts, caseName: sourceCase.name }).length !== 1,
-  );
+  const missing = request.bindings
+    .flatMap((binding) => request.cases.map((sourceCase) => ({ binding, sourceCase })))
+    .find(
+      ({ binding, sourceCase }) =>
+        listCaseVerdicts({ groups: request.groups, binding, caseName: sourceCase.name }).length !==
+        1,
+    );
   if (missing !== undefined) {
-    return `case ${missing.name} has no single verdict`;
+    return `case ${missing.sourceCase.name} has no single verdict for ${missing.binding.address}`;
   }
+  const caseNames = new Set(request.cases.map((sourceCase) => sourceCase.name));
+  const addresses = new Set(request.bindings.map((binding) => binding.address));
   const unknown = request.verdicts.find(
-    (verdict) => !request.cases.some((sourceCase) => sourceCase.name === verdict.caseName),
+    (verdict) => !caseNames.has(verdict.caseName) || !addresses.has(verdict.check),
   );
-  return unknown === undefined ? undefined : `a verdict names the unknown case ${unknown.caseName}`;
+  return unknown === undefined
+    ? undefined
+    : `a verdict names the unknown case ${unknown.caseName} of ${unknown.check}`;
 };
 
 const mapCaseToGeneratedScope = (request: {
@@ -65,32 +91,36 @@ const mapCaseToGeneratedScope = (request: {
       });
 };
 
-const caseConformance = (request: {
+const mapCaseToConformanceFailures = (request: {
   readonly sourceCase: SourceCase;
-  readonly verdicts: readonly CaseVerdict[];
+  readonly groups: VerdictGroups;
   readonly binding: CheckBinding;
-}): readonly CaseMismatch[] => {
+}): readonly CheckConformanceFailure[] => {
   const { sourceCase } = request;
   const expectedLines = lineSet({ lines: sourceCase.expectedLines });
   const flaggedLines =
     mapCaseToGeneratedScope(request) === "generated"
       ? []
       : lineSet({
-          lines: verdictsNaming({ verdicts: request.verdicts, caseName: sourceCase.name }).flatMap(
-            (verdict) => verdict.flaggedLines,
-          ),
+          lines: listCaseVerdicts({
+            groups: request.groups,
+            binding: request.binding,
+            caseName: sourceCase.name,
+          }).flatMap((verdict) => verdict.flaggedLines),
         });
   if (expectedLines.join(" ") === flaggedLines.join(" ")) {
     return [];
   }
-  return [{ caseName: sourceCase.name, expectedLines, flaggedLines }];
+  return [
+    { check: request.binding.address, caseName: sourceCase.name, expectedLines, flaggedLines },
+  ];
 };
 
-const conformanceOf = (request: {
+const mapReturnedToConformance = (request: {
   readonly returned: unknown;
   readonly cases: readonly SourceCase[];
-  readonly binding: CheckBinding;
-}): Result<readonly CaseMismatch[], RunnerFailures> => {
+  readonly bindings: readonly CheckBinding[];
+}): Result<readonly CheckConformanceFailure[], RunnerFailures> => {
   const parsed = caseVerdictsResultSchema.safeParse(request.returned);
   if (!parsed.success) {
     return mapFailureToFailures(runnerInvalidOutput({ detail: z.prettifyError(parsed.error) }));
@@ -99,48 +129,115 @@ const conformanceOf = (request: {
     return parsed.data;
   }
   const verdicts = parsed.data.value;
-  const unmatched = unmatchedVerdict({ verdicts, cases: request.cases });
+  const groups = createVerdictGroups({ verdicts });
+  const unmatched = findUnmatchedVerdict({
+    verdicts,
+    groups,
+    bindings: request.bindings,
+    cases: request.cases,
+  });
   if (unmatched !== undefined) {
     return mapFailureToFailures(runnerInvalidOutput({ detail: unmatched }));
   }
   return {
     outcome: "ok",
-    value: request.cases.flatMap((sourceCase) =>
-      caseConformance({ sourceCase, verdicts, binding: request.binding }),
+    value: request.bindings.flatMap((binding) =>
+      request.cases.flatMap((sourceCase) =>
+        mapCaseToConformanceFailures({ sourceCase, groups, binding }),
+      ),
     ),
   };
 };
 
-const compareCases = async (request: {
-  readonly act: () => Promise<unknown>;
+export type ConformingRunner = {
+  readonly conform: (request: {
+    readonly bindings: readonly CheckBinding[];
+    readonly cases: readonly SourceCase[];
+  }) => Promise<unknown>;
+};
+
+type ChecksConformance = Result<readonly CheckConformanceFailure[], readonly CheckRunnerFailures[]>;
+
+const runConformCall = (request: {
+  readonly bindings: readonly CheckBinding[];
   readonly cases: readonly SourceCase[];
-  readonly binding: CheckBinding;
-}): Promise<Result<readonly CaseMismatch[], RunnerFailures>> =>
+  readonly runner: ConformingRunner;
+}): Promise<Result<readonly CheckConformanceFailure[], RunnerFailures>> =>
   Promise.resolve()
-    .then(request.act)
+    .then(() => request.runner.conform({ bindings: request.bindings, cases: request.cases }))
     .then(
-      (returned) => conformanceOf({ returned, cases: request.cases, binding: request.binding }),
+      (returned) =>
+        mapReturnedToConformance({ returned, cases: request.cases, bindings: request.bindings }),
       (thrown: unknown) => mapFailureToFailures(rejectedCall({ thrown })),
     );
 
-export const namedCheckConformance = async (request: {
-  readonly binding: CheckBinding;
-  readonly cases: readonly SourceCase[];
-  readonly runner: {
-    readonly conform: (request: {
-      readonly binding: CheckBinding;
-      readonly cases: readonly SourceCase[];
-    }) => Promise<unknown>;
-  };
-}): Promise<Result<readonly CheckConformanceFailure[], RunnerFailures>> => {
-  const compared = await compareCases({
-    ...request,
-    act: () => request.runner.conform({ binding: request.binding, cases: request.cases }),
-  });
-  return compared.outcome === "failed"
-    ? compared
+const mapOutcomesToConformance = (outcomes: readonly ChecksConformance[]): ChecksConformance => {
+  const failures = outcomes.flatMap((outcome) =>
+    outcome.outcome === "failed" ? outcome.error : [],
+  );
+  return failures.length > 0
+    ? { outcome: "failed", error: failures }
     : {
         outcome: "ok",
-        value: compared.value.map((failure) => ({ ...failure, check: request.binding.address })),
+        value: outcomes.flatMap((outcome) => (outcome.outcome === "ok" ? outcome.value : [])),
       };
 };
+
+const runConformOnBinding = async (request: {
+  readonly binding: CheckBinding;
+  readonly cases: readonly SourceCase[];
+  readonly runner: ConformingRunner;
+}): Promise<ChecksConformance> => {
+  const conformed = await runConformCall({ ...request, bindings: [request.binding] });
+  return conformed.outcome === "failed"
+    ? {
+        outcome: "failed",
+        error: [{ checks: [request.binding.address], failures: conformed.error }],
+      }
+    : conformed;
+};
+
+const runConformOnGroup = async (request: {
+  readonly group: ConformBatch<CheckBinding>;
+  readonly cases: readonly SourceCase[];
+  readonly runner: ConformingRunner;
+}): Promise<ChecksConformance> => {
+  const [first, ...rest] = request.group;
+  if (rest.length === 0) return runConformOnBinding({ ...request, binding: first });
+  const conformed = await runConformCall({ ...request, bindings: request.group });
+  if (conformed.outcome === "ok") return conformed;
+  const alone = mapOutcomesToConformance(
+    await Promise.all(request.group.map((binding) => runConformOnBinding({ ...request, binding }))),
+  );
+  return alone.outcome === "failed"
+    ? alone
+    : {
+        outcome: "failed",
+        error: [
+          {
+            checks: [first.address, ...rest.map(({ address }) => address)],
+            failures: conformed.error,
+          },
+        ],
+      };
+};
+
+export const runChecksConformance = async (request: {
+  readonly bindings: readonly CheckBinding[];
+  readonly cases: readonly SourceCase[];
+  readonly runner: ConformingRunner;
+}): Promise<ChecksConformance> => {
+  const conformed = await Promise.all(
+    createConformBatches({ checks: request.bindings, key: ({ address }) => address }).map((group) =>
+      runConformOnGroup({ ...request, group }),
+    ),
+  );
+  return mapOutcomesToConformance(conformed);
+};
+
+export const runBindingConformance = (request: {
+  readonly binding: CheckBinding;
+  readonly cases: readonly SourceCase[];
+  readonly runner: ConformingRunner;
+}): Promise<Result<readonly CheckConformanceFailure[], RunnerFailures>> =>
+  runConformCall({ bindings: [request.binding], cases: request.cases, runner: request.runner });

@@ -15,7 +15,7 @@ import type {
 } from "../../../../domain/runner/check-observations.ts";
 import type { ProjectionEntry } from "../../../../domain/runner/checks-run-report.ts";
 import type { RunnerFailures } from "../../../../domain/runner/runner-failure.ts";
-import type { CaseVerdict } from "../../../../domain/runner/runner-result-types.ts";
+import type { CheckCaseVerdict } from "../../../../domain/runner/runner-result-types.ts";
 import type { SettingsFileName } from "../../../../domain/settings/settings-file.ts";
 
 export type ChecksRunProjection =
@@ -59,9 +59,9 @@ export type NamedConfigurationRun = (request: {
 export type NamedChecksRunner<Request extends NamedEngineRunRequest = NamedEngineRunRequest> = {
   readonly run: (request: Request) => Promise<Result<NamedChecksRunReport, RunnerFailures>>;
   readonly conform: (request: {
-    readonly binding: CheckBinding;
+    readonly bindings: readonly CheckBinding[];
     readonly cases: readonly SourceCase[];
-  }) => Promise<Result<readonly CaseVerdict[], RunnerFailures>>;
+  }) => Promise<Result<readonly CheckCaseVerdict[], RunnerFailures>>;
   readonly project: (
     request: Request,
   ) => Promise<Result<readonly ProjectionEntry[], RunnerFailures>>;

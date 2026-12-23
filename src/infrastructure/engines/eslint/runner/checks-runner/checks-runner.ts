@@ -66,7 +66,7 @@ import {
   createNestedConfigurationFolders,
   createUnprojectedFolders,
 } from "../config-roots/projection-slices.ts";
-import { conformedNamedCases, parsedPluginOf } from "../conformance/eslint-conform.ts";
+import { runConformOnChecks, parsedPluginOf } from "../conformance/eslint-conform.ts";
 import {
   CHECKS_PLUGIN_NAMESPACE,
   checkRuleIdOf,
@@ -1294,8 +1294,8 @@ export const createRequestChecksRunner = (request: ChecksRunnerRequest): EslintC
   project: (run) =>
     Promise.resolve(mapFailureToFailures(createProjectedFiles({ ...request, run }))),
   conform: (conform) =>
-    conformedNamedCases({
-      binding: conform.binding,
+    runConformOnChecks({
+      bindings: conform.bindings,
       cases: conform.cases,
       path: request.ports.path,
       eslint: request.ports.eslint,

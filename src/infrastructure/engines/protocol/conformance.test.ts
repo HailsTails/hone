@@ -8,7 +8,7 @@ import { createEdition } from "../../../domain/rule-set/create-edition.ts";
 import type { Edition } from "../../../domain/rule-set/edition-types.ts";
 import type { SourceCase } from "../../../domain/rule-set/rule-set-types.ts";
 import type { CheckBinding } from "../../../domain/runner/check-binding.ts";
-import { namedCheckConformance } from "./conformance.ts";
+import { runBindingConformance, runChecksConformance } from "./conformance.ts";
 
 const CLASS_BINDING = {
   address: "authored-class-or-this#class-keyword",
@@ -51,13 +51,13 @@ const createConformance = (
     readonly noClass: RepoPath;
   },
 ) =>
-  namedCheckConformance({
+  runBindingConformance({
     binding: { ...CLASS_BINDING, edition: request.edition },
     cases: createCases(request),
     runner: request.runner,
   });
 
-describe("namedCheckConformance", () => {
+describe("runBindingConformance", () => {
   it("has no failures when every case's flagged lines equal its expected lines", async () => {
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
@@ -73,8 +73,12 @@ describe("namedCheckConformance", () => {
       runner: conformingWith({
         outcome: "ok",
         value: [
-          { caseName: "two classes", flaggedLines: [1, 3] },
-          { caseName: "no class", flaggedLines: [] },
+          {
+            check: "authored-class-or-this#class-keyword",
+            caseName: "two classes",
+            flaggedLines: [1, 3],
+          },
+          { check: "authored-class-or-this#class-keyword", caseName: "no class", flaggedLines: [] },
         ],
       }),
     });
@@ -93,8 +97,12 @@ describe("namedCheckConformance", () => {
     const runner = conformingWith({
       outcome: "ok",
       value: [
-        { caseName: "two classes", flaggedLines: [1, 3] },
-        { caseName: "no class", flaggedLines: [] },
+        {
+          check: "authored-class-or-this#class-keyword",
+          caseName: "two classes",
+          flaggedLines: [1, 3],
+        },
+        { check: "authored-class-or-this#class-keyword", caseName: "no class", flaggedLines: [] },
       ],
     });
     const run = vi.fn();
@@ -114,7 +122,7 @@ describe("namedCheckConformance", () => {
       runCalls: run.mock.calls,
     }).toEqual({
       conformance: { outcome: "ok", value: [] },
-      conformCalls: [[{ binding: classBinding, cases }]],
+      conformCalls: [[{ bindings: [classBinding], cases }]],
       runCalls: [],
     });
   });
@@ -134,8 +142,12 @@ describe("namedCheckConformance", () => {
       runner: conformingWith({
         outcome: "ok",
         value: [
-          { caseName: "no class", flaggedLines: [] },
-          { caseName: "two classes", flaggedLines: [3, 1] },
+          { check: "authored-class-or-this#class-keyword", caseName: "no class", flaggedLines: [] },
+          {
+            check: "authored-class-or-this#class-keyword",
+            caseName: "two classes",
+            flaggedLines: [3, 1],
+          },
         ],
       }),
     });
@@ -158,8 +170,12 @@ describe("namedCheckConformance", () => {
       runner: conformingWith({
         outcome: "ok",
         value: [
-          { caseName: "two classes", flaggedLines: [1, 3, 3] },
-          { caseName: "no class", flaggedLines: [] },
+          {
+            check: "authored-class-or-this#class-keyword",
+            caseName: "two classes",
+            flaggedLines: [1, 3, 3],
+          },
+          { check: "authored-class-or-this#class-keyword", caseName: "no class", flaggedLines: [] },
         ],
       }),
     });
@@ -182,8 +198,12 @@ describe("namedCheckConformance", () => {
       runner: conformingWith({
         outcome: "ok",
         value: [
-          { caseName: "two classes", flaggedLines: [1] },
-          { caseName: "no class", flaggedLines: [] },
+          {
+            check: "authored-class-or-this#class-keyword",
+            caseName: "two classes",
+            flaggedLines: [1],
+          },
+          { check: "authored-class-or-this#class-keyword", caseName: "no class", flaggedLines: [] },
         ],
       }),
     });
@@ -216,8 +236,16 @@ describe("namedCheckConformance", () => {
       runner: conformingWith({
         outcome: "ok",
         value: [
-          { caseName: "two classes", flaggedLines: [1, 3] },
-          { caseName: "no class", flaggedLines: [1] },
+          {
+            check: "authored-class-or-this#class-keyword",
+            caseName: "two classes",
+            flaggedLines: [1, 3],
+          },
+          {
+            check: "authored-class-or-this#class-keyword",
+            caseName: "no class",
+            flaggedLines: [1],
+          },
         ],
       }),
     });
@@ -242,12 +270,18 @@ describe("namedCheckConformance", () => {
     assert(twoClasses.outcome === "ok");
     const classBinding: CheckBinding = { ...CLASS_BINDING, edition: firstEdition.value };
 
-    const conformance = await namedCheckConformance({
+    const conformance = await runBindingConformance({
       binding: classBinding,
       cases: [{ ...CLASS_ON_LINES_1_AND_3, fileName: twoClasses.value, expectedLines: [3, 1, 3] }],
       runner: conformingWith({
         outcome: "ok",
-        value: [{ caseName: "two classes", flaggedLines: [5, 1, 5, 2] }],
+        value: [
+          {
+            check: "authored-class-or-this#class-keyword",
+            caseName: "two classes",
+            flaggedLines: [5, 1, 5, 2],
+          },
+        ],
       }),
     });
 
@@ -297,10 +331,16 @@ describe("namedCheckConformance", () => {
     };
     const runner = conformingWith({
       outcome: "ok",
-      value: [{ caseName: "generated class", flaggedLines: [1] }],
+      value: [
+        {
+          check: "authored-class-or-this#class-keyword",
+          caseName: "generated class",
+          flaggedLines: [1],
+        },
+      ],
     });
 
-    const conformance = await namedCheckConformance({ binding, cases: [generatedCase], runner });
+    const conformance = await runBindingConformance({ binding, cases: [generatedCase], runner });
 
     expect(conformance).toEqual({ outcome: "ok", value: failures });
   });
@@ -319,7 +359,13 @@ describe("namedCheckConformance", () => {
       noClass: noClass.value,
       runner: conformingWith({
         outcome: "ok",
-        value: [{ caseName: "two classes", flaggedLines: [1, 3] }],
+        value: [
+          {
+            check: "authored-class-or-this#class-keyword",
+            caseName: "two classes",
+            flaggedLines: [1, 3],
+          },
+        ],
       }),
     });
 
@@ -349,9 +395,17 @@ describe("namedCheckConformance", () => {
       runner: conformingWith({
         outcome: "ok",
         value: [
-          { caseName: "two classes", flaggedLines: [1, 3] },
-          { caseName: "no class", flaggedLines: [] },
-          { caseName: "two classes", flaggedLines: [1, 3] },
+          {
+            check: "authored-class-or-this#class-keyword",
+            caseName: "two classes",
+            flaggedLines: [1, 3],
+          },
+          { check: "authored-class-or-this#class-keyword", caseName: "no class", flaggedLines: [] },
+          {
+            check: "authored-class-or-this#class-keyword",
+            caseName: "two classes",
+            flaggedLines: [1, 3],
+          },
         ],
       }),
     });
@@ -382,9 +436,17 @@ describe("namedCheckConformance", () => {
       runner: conformingWith({
         outcome: "ok",
         value: [
-          { caseName: "two classes", flaggedLines: [1, 3] },
-          { caseName: "no class", flaggedLines: [] },
-          { caseName: "three classes", flaggedLines: [1] },
+          {
+            check: "authored-class-or-this#class-keyword",
+            caseName: "two classes",
+            flaggedLines: [1, 3],
+          },
+          { check: "authored-class-or-this#class-keyword", caseName: "no class", flaggedLines: [] },
+          {
+            check: "authored-class-or-this#class-keyword",
+            caseName: "three classes",
+            flaggedLines: [1],
+          },
         ],
       }),
     });
@@ -415,8 +477,12 @@ describe("namedCheckConformance", () => {
       runner: conformingWith({
         outcome: "ok",
         value: [
-          { caseName: "two classes", flaggedLines: [0, 1, 3] },
-          { caseName: "no class", flaggedLines: [] },
+          {
+            check: "authored-class-or-this#class-keyword",
+            caseName: "two classes",
+            flaggedLines: [0, 1, 3],
+          },
+          { check: "authored-class-or-this#class-keyword", caseName: "no class", flaggedLines: [] },
         ],
       }),
     });
@@ -523,6 +589,288 @@ describe("namedCheckConformance", () => {
           kind: "piece-invalid",
           pieceRoot: "/install/walker/authored-class-or-this/class-keyword",
           detail: "no check export",
+        },
+      ],
+    });
+  });
+});
+
+describe("runChecksConformance", () => {
+  it("holds every check to every case in one call, naming the check of each mismatch", async () => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    const twoClasses = createRepoPath("src/two-classes.ts");
+    assert(twoClasses.outcome === "ok");
+    const classBinding: CheckBinding = { ...CLASS_BINDING, edition: firstEdition.value };
+    const staticBinding: CheckBinding = {
+      ...classBinding,
+      address: "authored-class-or-this#static-members-only",
+    };
+    const cases = [{ ...CLASS_ON_LINES_1_AND_3, fileName: twoClasses.value }];
+    const runner = conformingWith({
+      outcome: "ok",
+      value: [
+        {
+          check: "authored-class-or-this#class-keyword",
+          caseName: "two classes",
+          flaggedLines: [1, 3],
+        },
+        {
+          check: "authored-class-or-this#static-members-only",
+          caseName: "two classes",
+          flaggedLines: [3],
+        },
+      ],
+    });
+
+    const conformance = await runChecksConformance({
+      bindings: [classBinding, staticBinding],
+      cases,
+      runner,
+    });
+
+    expect(conformance).toEqual({
+      outcome: "ok",
+      value: [
+        {
+          check: "authored-class-or-this#static-members-only",
+          caseName: "two classes",
+          expectedLines: [1, 3],
+          flaggedLines: [3],
+        },
+      ],
+    });
+    expect(runner.conform.mock.calls).toEqual([
+      [{ bindings: [classBinding, staticBinding], cases }],
+    ]);
+  });
+
+  it.each([
+    {
+      name: "gives no verdict for one of the checks",
+      verdicts: [
+        {
+          check: "authored-class-or-this#class-keyword",
+          caseName: "two classes",
+          flaggedLines: [1, 3],
+        },
+      ],
+      error: [
+        {
+          checks: ["authored-class-or-this#static-members-only"],
+          failures: [{ kind: "runner-invalid-output", detail: expect.any(String) }],
+        },
+      ],
+    },
+    {
+      name: "gives a verdict for a check it was not asked about",
+      verdicts: [
+        {
+          check: "authored-class-or-this#class-keyword",
+          caseName: "two classes",
+          flaggedLines: [1, 3],
+        },
+        {
+          check: "authored-class-or-this#static-members-only",
+          caseName: "two classes",
+          flaggedLines: [],
+        },
+        {
+          check: "write-into-a-parameter#parameter-mutation",
+          caseName: "two classes",
+          flaggedLines: [],
+        },
+      ],
+      error: [
+        {
+          checks: ["authored-class-or-this#class-keyword"],
+          failures: [{ kind: "runner-invalid-output", detail: expect.any(String) }],
+        },
+        {
+          checks: ["authored-class-or-this#static-members-only"],
+          failures: [{ kind: "runner-invalid-output", detail: expect.any(String) }],
+        },
+      ],
+    },
+  ] as const)(
+    "is runner-invalid-output for each check its runner fails alone when the runner $name",
+    async ({ verdicts, error }) => {
+      const firstEdition = createEdition("1");
+      assert(firstEdition.outcome === "ok");
+      const twoClasses = createRepoPath("src/two-classes.ts");
+      assert(twoClasses.outcome === "ok");
+      const classBinding: CheckBinding = { ...CLASS_BINDING, edition: firstEdition.value };
+      const staticBinding: CheckBinding = {
+        ...classBinding,
+        address: "authored-class-or-this#static-members-only",
+      };
+
+      const conformance = await runChecksConformance({
+        bindings: [classBinding, staticBinding],
+        cases: [{ ...CLASS_ON_LINES_1_AND_3, fileName: twoClasses.value }],
+        runner: conformingWith({ outcome: "ok", value: verdicts }),
+      });
+
+      expect(conformance).toEqual({ outcome: "failed", error });
+    },
+  );
+
+  it("conforms each check of a failed call alone, and names only the check whose piece fails", async () => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    const twoClasses = createRepoPath("src/two-classes.ts");
+    assert(twoClasses.outcome === "ok");
+    const classBinding: CheckBinding = { ...CLASS_BINDING, edition: firstEdition.value };
+    const staticBinding: CheckBinding = {
+      ...classBinding,
+      address: "authored-class-or-this#static-members-only",
+      pieceRoot: "/install/walker/authored-class-or-this/static-members-only",
+    };
+    const cases = [{ ...CLASS_ON_LINES_1_AND_3, fileName: twoClasses.value }];
+    const pieceInvalid = {
+      kind: "piece-invalid",
+      pieceRoot: "/install/walker/authored-class-or-this/static-members-only",
+      detail: "no check export",
+    } as const;
+    const conform = vi
+      .fn<RunnerCall>()
+      .mockResolvedValueOnce({ outcome: "failed", error: [pieceInvalid] })
+      .mockResolvedValueOnce({
+        outcome: "ok",
+        value: [
+          {
+            check: "authored-class-or-this#class-keyword",
+            caseName: "two classes",
+            flaggedLines: [1, 3],
+          },
+        ],
+      })
+      .mockResolvedValueOnce({ outcome: "failed", error: [pieceInvalid] });
+
+    const conformance = await runChecksConformance({
+      bindings: [classBinding, staticBinding],
+      cases,
+      runner: { conform },
+    });
+
+    expect(conformance).toEqual({
+      outcome: "failed",
+      error: [{ checks: ["authored-class-or-this#static-members-only"], failures: [pieceInvalid] }],
+    });
+    expect(conform.mock.calls).toEqual([
+      [{ bindings: [classBinding, staticBinding], cases }],
+      [{ bindings: [classBinding], cases }],
+      [{ bindings: [staticBinding], cases }],
+    ]);
+  });
+
+  it("calls the runner apart for two editions of one check, so each gets its own verdicts", async () => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    const secondEdition = createEdition("2");
+    assert(secondEdition.outcome === "ok");
+    const twoClasses = createRepoPath("src/two-classes.ts");
+    assert(twoClasses.outcome === "ok");
+    const firstBinding: CheckBinding = { ...CLASS_BINDING, edition: firstEdition.value };
+    const secondBinding: CheckBinding = { ...CLASS_BINDING, edition: secondEdition.value };
+    const cases = [{ ...CLASS_ON_LINES_1_AND_3, fileName: twoClasses.value }];
+    const conform = vi
+      .fn<RunnerCall>()
+      .mockResolvedValueOnce({
+        outcome: "ok",
+        value: [
+          {
+            check: "authored-class-or-this#class-keyword",
+            caseName: "two classes",
+            flaggedLines: [1, 3],
+          },
+        ],
+      })
+      .mockResolvedValueOnce({
+        outcome: "ok",
+        value: [
+          {
+            check: "authored-class-or-this#class-keyword",
+            caseName: "two classes",
+            flaggedLines: [1],
+          },
+        ],
+      });
+
+    const conformance = await runChecksConformance({
+      bindings: [firstBinding, secondBinding],
+      cases,
+      runner: { conform },
+    });
+
+    expect(conformance).toEqual({
+      outcome: "ok",
+      value: [
+        {
+          check: "authored-class-or-this#class-keyword",
+          caseName: "two classes",
+          expectedLines: [1, 3],
+          flaggedLines: [1],
+        },
+      ],
+    });
+    expect(conform.mock.calls).toEqual([
+      [{ bindings: [firstBinding], cases }],
+      [{ bindings: [secondBinding], cases }],
+    ]);
+  });
+
+  it("fails under every check of a call whose failure clears when each check runs alone", async () => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    const twoClasses = createRepoPath("src/two-classes.ts");
+    assert(twoClasses.outcome === "ok");
+    const classBinding: CheckBinding = { ...CLASS_BINDING, edition: firstEdition.value };
+    const staticBinding: CheckBinding = {
+      ...classBinding,
+      address: "authored-class-or-this#static-members-only",
+    };
+    const cases = [{ ...CLASS_ON_LINES_1_AND_3, fileName: twoClasses.value }];
+    const toolFailed = { kind: "tool-failed", detail: "out of memory" } as const;
+    const conform = vi
+      .fn<RunnerCall>()
+      .mockResolvedValueOnce({ outcome: "failed", error: [toolFailed] })
+      .mockResolvedValueOnce({
+        outcome: "ok",
+        value: [
+          {
+            check: "authored-class-or-this#class-keyword",
+            caseName: "two classes",
+            flaggedLines: [1, 3],
+          },
+        ],
+      })
+      .mockResolvedValueOnce({
+        outcome: "ok",
+        value: [
+          {
+            check: "authored-class-or-this#static-members-only",
+            caseName: "two classes",
+            flaggedLines: [1, 3],
+          },
+        ],
+      });
+
+    const conformance = await runChecksConformance({
+      bindings: [classBinding, staticBinding],
+      cases,
+      runner: { conform },
+    });
+
+    expect(conformance).toEqual({
+      outcome: "failed",
+      error: [
+        {
+          checks: [
+            "authored-class-or-this#class-keyword",
+            "authored-class-or-this#static-members-only",
+          ],
+          failures: [toolFailed],
         },
       ],
     });

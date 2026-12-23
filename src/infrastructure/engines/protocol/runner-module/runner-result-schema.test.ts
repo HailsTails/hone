@@ -1,42 +1,57 @@
 import { describe, expect, it } from "vitest";
 
+import { PROJECTION_WRITE_EFFECTS } from "../../../../domain/runner/runner-result-types.ts";
 import {
-  type CaseVerdict,
-  PROJECTION_WRITE_EFFECTS,
-} from "../../../../domain/runner/runner-result-types.ts";
-import {
-  caseVerdictSchema,
+  checkCaseVerdictSchema,
   projectionWriteSchema,
   runnerCallResultSchema,
   runnerResultSchema,
 } from "./runner-result-schema.ts";
-import type { Equal } from "./type-equality.ts";
 
-describe("caseVerdictSchema", () => {
-  it("accepts a case name with its flagged lines", () => {
-    const parsed = caseVerdictSchema.safeParse({ caseName: "class", flaggedLines: [1, 4] });
+describe("checkCaseVerdictSchema", () => {
+  it("accepts a case's flagged lines under the check they belong to", () => {
+    const parsed = checkCaseVerdictSchema.safeParse({
+      check: "authored-class-or-this#class-keyword",
+      caseName: "class",
+      flaggedLines: [1],
+    });
 
     expect(parsed).toEqual({
       success: true,
-      data: { caseName: "class", flaggedLines: [1, 4] },
+      data: { check: "authored-class-or-this#class-keyword", caseName: "class", flaggedLines: [1] },
     });
   });
 
-  it("refuses flagged lines that are not numbers", () => {
-    const parsed = caseVerdictSchema.safeParse({ caseName: "class", flaggedLines: ["1"] });
+  it.each([
+    { name: "no check", verdict: { caseName: "class", flaggedLines: [1] } },
+    {
+      name: "a check that is not an address",
+      verdict: { check: "class-keyword", caseName: "class", flaggedLines: [] },
+    },
+    {
+      name: "a check that is only the separator",
+      verdict: { check: "#", caseName: "class", flaggedLines: [] },
+    },
+    {
+      name: "a check with two separators",
+      verdict: { check: "A B#x#y", caseName: "class", flaggedLines: [] },
+    },
+    {
+      name: "no case name",
+      verdict: { check: "authored-class-or-this#class-keyword", flaggedLines: [] },
+    },
+    {
+      name: "flagged lines that are not numbers",
+      verdict: {
+        check: "authored-class-or-this#class-keyword",
+        caseName: "class",
+        flaggedLines: ["1"],
+      },
+    },
+  ])("refuses a verdict with $name", ({ verdict }) => {
+    const parsed = checkCaseVerdictSchema.safeParse(verdict);
 
     expect(parsed.success).toBe(false);
-  });
-
-  it("refuses a verdict with no case name", () => {
-    const parsed = caseVerdictSchema.safeParse({ flaggedLines: [] });
-
-    expect(parsed.success).toBe(false);
-  });
-
-  it("infers flagged lines as a readonly array", () => {
-    const readonlyLines: Equal<CaseVerdict["flaggedLines"], readonly number[]> = true;
-    expect(readonlyLines).toBe(true);
   });
 });
 

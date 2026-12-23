@@ -68,16 +68,18 @@ describe("the class keyword check anchors at the class keyword's line in both th
       const anchored = {
         typescriptVersion: loadedParsePort.value.syntaxApi.version,
         audit: await walkerRunner.conform({
-          binding: {
-            address: "authored-class-or-this#class-keyword",
-            ruleSet: "hone",
-            engine: "walker",
-            anchor: { kind: "keyword", keyword: "class" },
-            pieceRoot: "/install/authored-class-or-this/class-keyword",
-            settingValues: {},
-            edition: firstEdition.value,
-            settings: { module: "class-syntax.ts" },
-          },
+          bindings: [
+            {
+              address: "authored-class-or-this#class-keyword",
+              ruleSet: "hone",
+              engine: "walker",
+              anchor: { kind: "keyword", keyword: "class" },
+              pieceRoot: "/install/authored-class-or-this/class-keyword",
+              settingValues: {},
+              edition: firstEdition.value,
+              settings: { module: "class-syntax.ts" },
+            },
+          ],
           cases: [{ ...sourceCase, fileName: path.value }],
         }),
       };
@@ -86,7 +88,13 @@ describe("the class keyword check anchors at the class keyword's line in both th
         typescriptVersion: expect.stringMatching(/^6\./),
         audit: {
           outcome: "ok",
-          value: [{ caseName: sourceCase.name, flaggedLines: sourceCase.expectedLines }],
+          value: [
+            {
+              check: "authored-class-or-this#class-keyword",
+              caseName: sourceCase.name,
+              flaggedLines: sourceCase.expectedLines,
+            },
+          ],
         },
       });
     },

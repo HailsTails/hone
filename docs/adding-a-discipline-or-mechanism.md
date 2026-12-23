@@ -135,7 +135,7 @@ Use Hone's platform ports for files, module loading and paths, and wrap the tool
 ### 2. The run, conform and project calls
 
 - `run` returns the hits for the bound checks, the native exceptions it found, `measured` (one `{ check, file }` pair for each check it measured on each file), and, for an engine that runs inside the team's own tool, the state of its projection. Hone applies the exception records itself.
-- `conform` runs one check's binding over its flag and allow cases without reading any repository file.
+- `conform` runs a list of check bindings over the same flag and allow cases at once, without reading any repository file, and returns one verdict per check and case, each naming its `check`.
 - `project` writes the projection files the team's own run of the tool loads, and returns each path with `written`, `unchanged`, `removed` or `left-in-place`. `hone project` calls it. An engine with nothing to project, such as the walker, writes nothing.
 
 ### 3. The runner's other files

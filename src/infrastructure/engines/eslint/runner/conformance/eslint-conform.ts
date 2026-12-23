@@ -5,6 +5,7 @@ import type {
   ModuleLoaderPort,
 } from "../../../../../application/ports/host/module-loader-port.ts";
 import type { PathPort } from "../../../../../application/ports/host/path-port.ts";
+import { gatheredOutcomes } from "../../../../../domain/gathered-outcomes.ts";
 import type { AbsolutePath } from "../../../../../domain/repository/absolute-path-types.ts";
 import type { Result } from "../../../../../domain/result.ts";
 import type { CheckScope } from "../../../../../domain/rule-set/authored-rule-set-types.ts";
@@ -15,7 +16,10 @@ import {
   type RunnerFailure,
   type RunnerFailures,
 } from "../../../../../domain/runner/runner-failure.ts";
-import type { CaseVerdict } from "../../../../../domain/runner/runner-result-types.ts";
+import type {
+  CaseVerdict,
+  CheckCaseVerdict,
+} from "../../../../../domain/runner/runner-result-types.ts";
 import { DEFAULT_TEST_FILES } from "../../../../../domain/settings/test-files.ts";
 import { absolutePathSchema } from "../../../../content-files/absolute-path.ts";
 import { mapFileToCheckReach } from "../../../protocol/check-scope/source-scope.ts";
@@ -92,13 +96,16 @@ const lintedSourceCases = async (request: {
   return { outcome: "ok", value: [...linted.value, ...outside] };
 };
 
-export const conformedNamedCases = async (request: {
-  readonly binding: CheckBinding;
+type EslintConformRequest = {
   readonly cases: readonly SourceCase[];
   readonly path: PathPort;
   readonly eslint: Pick<EslintPort, "lintSourceCases" | "reusedRuleSources">;
   readonly modules: ModuleLoaderPort;
-}): Promise<Result<readonly CaseVerdict[], RunnerFailures>> => {
+};
+
+export const runConformOnCheck = async (
+  request: EslintConformRequest & { readonly binding: CheckBinding },
+): Promise<Result<readonly CaseVerdict[], RunnerFailures>> => {
   const { binding } = request;
   if (binding.engine !== "eslint") {
     return mapFailureToFailures(
@@ -155,4 +162,23 @@ export const conformedNamedCases = async (request: {
     scope: binding.scope,
     eslint: request.eslint,
   }).then(mapFailureToFailures);
+};
+
+export const runConformOnChecks = async (
+  request: EslintConformRequest & { readonly bindings: readonly CheckBinding[] },
+): Promise<Result<readonly CheckCaseVerdict[], RunnerFailures>> => {
+  const conformed = await Promise.all(
+    request.bindings.map((binding) =>
+      runConformOnCheck({ ...request, binding }).then(
+        (verdicts): Result<readonly CheckCaseVerdict[], RunnerFailures> =>
+          verdicts.outcome === "failed"
+            ? verdicts
+            : {
+                outcome: "ok",
+                value: verdicts.value.map((verdict) => ({ ...verdict, check: binding.address })),
+              },
+      ),
+    ),
+  );
+  return gatheredOutcomes({ outcomes: conformed });
 };

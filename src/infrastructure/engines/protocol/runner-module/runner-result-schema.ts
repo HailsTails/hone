@@ -1,11 +1,12 @@
 import { z } from "zod";
 
 import {
-  type CaseVerdict,
+  type CheckCaseVerdict,
   PROJECTION_WRITE_EFFECTS,
   type ProjectionWrite,
 } from "../../../../domain/runner/runner-result-types.ts";
 import { repoPathSchema } from "../../../hone-records-folder/repo-path.ts";
+import { checkAddressSchema } from "./check-address-schema.ts";
 import { runnerFailureSchema, runnerFailuresSchema } from "./runner-failure-schema.ts";
 import type { DeepReadonly, Equal } from "./type-equality.ts";
 
@@ -27,16 +28,17 @@ export const remedySchema = z
   })
   .readonly();
 
-export const caseVerdictSchema = z
+export const checkCaseVerdictSchema = z
   .object({
+    check: checkAddressSchema,
     caseName: z.string(),
     flaggedLines: z.array(z.number().int().min(1)).readonly(),
   })
   .readonly();
 
-export const isCaseVerdictSchemaEqual: Equal<
-  DeepReadonly<z.output<typeof caseVerdictSchema>>,
-  CaseVerdict
+export const isCheckCaseVerdictSchemaEqual: Equal<
+  DeepReadonly<z.output<typeof checkCaseVerdictSchema>>,
+  CheckCaseVerdict
 > = true;
 
 export const projectionWriteSchema = z

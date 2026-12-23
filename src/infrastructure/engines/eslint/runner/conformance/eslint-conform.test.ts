@@ -16,7 +16,7 @@ import { createPathPort } from "../../../../node/path-port.ts";
 import type { PieceRule, ReusedRulePort } from "../pieces/reused-rule-port.ts";
 import type { ReusedRuleSourcesPort } from "../pieces/reused-rule-sources-port.ts";
 import type { EslintPort } from "../toolchain/eslint-instance.ts";
-import { conformedNamedCases, parsedPluginOf } from "./eslint-conform.ts";
+import { runConformOnChecks, runConformOnCheck, parsedPluginOf } from "./eslint-conform.ts";
 
 const PIECE_ROOT = "/install/mechanisms/eslint/CD-14";
 
@@ -97,7 +97,7 @@ describe("parsedPluginOf", () => {
   });
 });
 
-describe("conformedNamedCases", () => {
+describe("runConformOnCheck", () => {
   it("loads the named piece’s plugin and passes its rule, edition options and cases to the linter", async () => {
     const acmeRuleSet = createRuleSetName("acme");
     assert(acmeRuleSet.outcome === "ok");
@@ -120,7 +120,7 @@ describe("conformedNamedCases", () => {
       .fn<EslintPort["lintSourceCases"]>()
       .mockResolvedValue(CLASS_VERDICTS);
 
-    const verdicts = conformedNamedCases({
+    const verdicts = runConformOnCheck({
       binding: createAcmePieceBinding({
         address: "authored-class-or-this#class-keyword",
         ruleSetName: acmeRuleSet.value,
@@ -172,7 +172,7 @@ describe("conformedNamedCases", () => {
       value: { read: vi.fn<ReusedRulePort["read"]>() },
     });
 
-    await conformedNamedCases({
+    await runConformOnCheck({
       binding: createAcmePieceBinding({
         address: "authored-class-or-this#class-keyword",
         ruleSetName: acmeRuleSet.value,
@@ -222,7 +222,7 @@ describe("conformedNamedCases", () => {
       .fn<EslintPort["lintSourceCases"]>()
       .mockResolvedValue(CLASS_VERDICTS);
 
-    const verdicts = await conformedNamedCases({
+    const verdicts = await runConformOnCheck({
       binding: createAcmePieceBinding({
         address: "authored-class-or-this#static-members-only",
         ruleSetName: acmeRuleSet.value,
@@ -274,7 +274,7 @@ describe("conformedNamedCases", () => {
       .fn<EslintPort["lintSourceCases"]>()
       .mockResolvedValue(CLASS_VERDICTS);
 
-    await conformedNamedCases({
+    await runConformOnCheck({
       binding: createAcmePieceBinding({
         address: "authored-class-or-this#static-members-only",
         ruleSetName: acmeRuleSet.value,
@@ -328,7 +328,7 @@ describe("conformedNamedCases", () => {
       .fn<EslintPort["lintSourceCases"]>()
       .mockResolvedValue({ outcome: "ok", value: [{ caseName: "in a test", flaggedLines: [1] }] });
 
-    const verdicts = await conformedNamedCases({
+    const verdicts = await runConformOnCheck({
       binding: {
         ...createAcmePieceBinding({
           address: "authored-class-or-this#static-members-only",
@@ -394,7 +394,7 @@ describe("conformedNamedCases", () => {
     });
     const lintSourceCases = vi.fn<EslintPort["lintSourceCases"]>();
 
-    const verdicts = await conformedNamedCases({
+    const verdicts = await runConformOnCheck({
       binding: createAcmePieceBinding({
         address: "authored-class-or-this#class-keyword",
         ruleSetName: acmeRuleSet.value,
@@ -446,7 +446,7 @@ describe("conformedNamedCases", () => {
     assert(secondEdition.outcome === "ok");
     const lintSourceCases = vi.fn<EslintPort["lintSourceCases"]>();
 
-    const verdicts = await conformedNamedCases({
+    const verdicts = await runConformOnCheck({
       binding: createAcmePieceBinding({
         address: "authored-class-or-this#class-keyword",
         ruleSetName: acmeRuleSet.value,
@@ -514,7 +514,7 @@ describe("conformedNamedCases", () => {
     });
     const lintSourceCases = vi.fn<EslintPort["lintSourceCases"]>();
 
-    const verdicts = await conformedNamedCases({
+    const verdicts = await runConformOnCheck({
       binding: createAcmePieceBinding({
         address: "authored-class-or-this#static-members-only",
         ruleSetName: acmeRuleSet.value,
@@ -550,5 +550,68 @@ describe("conformedNamedCases", () => {
       ],
     });
     expect(lintSourceCases).not.toHaveBeenCalled();
+  });
+});
+
+describe("runConformOnChecks", () => {
+  it("lints the cases for each check it is given and names each verdict's check", async () => {
+    const acmeRuleSet = createRuleSetName("acme");
+    assert(acmeRuleSet.outcome === "ok");
+    const classFile = createRepoPath("cases/class.ts");
+    assert(classFile.outcome === "ok");
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    const classKeyword = createAcmePieceBinding({
+      address: "authored-class-or-this#class-keyword",
+      ruleSetName: acmeRuleSet.value,
+      edition: firstEdition.value,
+      settings: {
+        pluginNamespace: "acme",
+        pluginModule: "cd14/cd14.eslint-plugin.ts",
+        rule: "no-class-authoring",
+      },
+    });
+    const lintSourceCases = vi
+      .fn<EslintPort["lintSourceCases"]>()
+      .mockResolvedValueOnce({ outcome: "ok", value: [{ caseName: "class", flaggedLines: [1] }] })
+      .mockResolvedValueOnce({ outcome: "ok", value: [{ caseName: "class", flaggedLines: [] }] });
+
+    const verdicts = await runConformOnChecks({
+      bindings: [
+        classKeyword,
+        { ...classKeyword, address: "authored-class-or-this#static-members-only" },
+      ],
+      cases: [{ ...CLASS_CASE, fileName: classFile.value }],
+      path: POSIX_PATH,
+      modules: {
+        load: vi.fn<ModuleLoaderPort["load"]>().mockResolvedValue({
+          outcome: "ok",
+          value: { default: PLUGIN },
+        }),
+      },
+      eslint: {
+        lintSourceCases,
+        reusedRuleSources: {
+          readPeers: vi.fn<ReusedRuleSourcesPort["readPeers"]>(),
+          read: vi.fn<ReusedRuleSourcesPort["read"]>().mockResolvedValue({
+            outcome: "ok",
+            value: { read: vi.fn<ReusedRulePort["read"]>() },
+          }),
+        },
+      },
+    });
+
+    expect(verdicts).toEqual({
+      outcome: "ok",
+      value: [
+        { check: "authored-class-or-this#class-keyword", caseName: "class", flaggedLines: [1] },
+        {
+          check: "authored-class-or-this#static-members-only",
+          caseName: "class",
+          flaggedLines: [],
+        },
+      ],
+    });
+    expect(lintSourceCases).toHaveBeenCalledTimes(2);
   });
 });
