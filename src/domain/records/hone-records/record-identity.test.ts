@@ -297,6 +297,31 @@ describe("sameRecordIdentity, an authorised location bound to an outside party",
     },
   );
 
+  it.each([
+    { name: "the same config", right: "packages/web/tsconfig.json", sameness: "same" },
+    { name: "another config", right: "packages/api/tsconfig.json", sameness: "different" },
+  ] as const)(
+    "holds one bound to a referencing config and one bound to $name to be $sameness",
+    ({ right, sameness }) => {
+      const schemasFile = createRepoPath("src/adapters/schemas.ts");
+      assert(schemasFile.outcome === "ok");
+      const leftLocation: AuthorisedLocation = {
+        ...ZOD_LOCATION,
+        file: schemasFile.value,
+        holding: { ...ZOD_HOLDING, binding: { "referenced-from": "packages/web/tsconfig.json" } },
+      };
+      const rightLocation: AuthorisedLocation = {
+        ...ZOD_LOCATION,
+        file: schemasFile.value,
+        holding: { ...ZOD_HOLDING, binding: { "referenced-from": right } },
+      };
+
+      const held = sameRecordIdentity({ left: leftLocation, right: rightLocation });
+
+      expect(held).toBe(sameness);
+    },
+  );
+
   it("holds an authorised location different from debt on the same check and file", () => {
     const schemasFile = createRepoPath("src/adapters/schemas.ts");
     assert(schemasFile.outcome === "ok");
