@@ -739,6 +739,47 @@ describe("prepareWalkerPieces", () => {
     });
   });
 
+  it("names the pieces on version 2 member names first when others are on the old entry", async () => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    assert(loadedParsePort.outcome === "ok");
+    const load = vi
+      .fn<ModuleLoaderPort["load"]>()
+      .mockResolvedValueOnce({ outcome: "ok", value: { check: { createCheck: () => ({}) } } })
+      .mockResolvedValueOnce({ outcome: "ok", value: { check: { prepare: () => ({}) } } });
+
+    const preparation = await prepareWalkerPieces({
+      selected: [
+        { modulePath: FIRST_MODULE, binding: { ...FIRST_CLAUSE, edition: firstEdition.value } },
+        {
+          modulePath: "/team/banned-forms/index.ts",
+          binding: {
+            ...SECOND_CLAUSE,
+            pieceRoot: "/team/banned-forms",
+            edition: firstEdition.value,
+          },
+        },
+      ],
+      repository: { ...REPOSITORY, files: [] },
+      mapBindingsToConventions: () => ({}),
+      syntaxApi: loadedParsePort.value.syntaxApi,
+      modules: { load },
+    });
+
+    expect(preparation).toEqual({
+      outcome: "failed",
+      error: {
+        kind: "pieces-on-old-names",
+        pieces: [
+          {
+            pieceRoot: "/team/banned-forms",
+            renamed: [{ old: "prepare", current: "createPreparedCheck" }],
+          },
+        ],
+      },
+    });
+  });
+
   it("names an old member a prepared check holds beside its version 3 members", async () => {
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
