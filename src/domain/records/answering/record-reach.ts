@@ -119,7 +119,7 @@ const mapSiteToBanHolding = (request: Answerable & { readonly site: Site }): Hol
     : "holds";
 };
 
-const partyNamesSpecifier = (request: {
+const mapSpecifierToHolding = (request: {
   readonly party: OutsideParty;
   readonly specifier: string;
 }): Holding => {
@@ -143,7 +143,7 @@ type SpecificMatches = {
 
 const SPECIFIC_MATCHES: SpecificMatches = {
   "outside-party": ({ bound, reported }) =>
-    partyNamesSpecifier({ party: bound, specifier: reported }),
+    mapSpecifierToHolding({ party: bound, specifier: reported }),
   "target-type": ({ bound, reported }) => sameName({ left: bound, right: reported }),
   "flagged-name": ({ bound, reported }) => (bound.includes(reported) ? "holds" : "does-not-hold"),
   "referenced-from": ({ bound, reported }) => (bound === reported ? "holds" : "does-not-hold"),

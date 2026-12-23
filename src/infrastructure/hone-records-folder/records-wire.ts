@@ -51,7 +51,7 @@ export const recordsDocumentSchema = z.strictObject({
 
 export const carriedFormSchema = z.looseObject({ carried: z.json() });
 
-const addressFieldRetirement = (issue: z.core.$ZodRawIssue): string | undefined =>
+const mapIssueToRetiredField = (issue: z.core.$ZodRawIssue): string | undefined =>
   issue.code === "unrecognized_keys" && issue.keys.includes("symptom")
     ? "`symptom` is `answers` in version 2"
     : undefined;
@@ -65,7 +65,7 @@ export const debtWireSchema = z.strictObject(
     held: z.int().positive().optional(),
     carried: carriedEntrySchema.optional(),
   },
-  { error: addressFieldRetirement },
+  { error: mapIssueToRetiredField },
 );
 
 export const statedAuthorisedLocationWireSchema = z.strictObject(
@@ -80,7 +80,7 @@ export const statedAuthorisedLocationWireSchema = z.strictObject(
     owes: textSchema,
     whyChain: whyChainSchema,
   },
-  { error: addressFieldRetirement },
+  { error: mapIssueToRetiredField },
 );
 
 export const carriedAuthorisedLocationWireSchema = z.strictObject(
@@ -90,7 +90,7 @@ export const carriedAuthorisedLocationWireSchema = z.strictObject(
     outsideParty: outsidePartySchema.optional(),
     carried: carriedEntrySchema,
   },
-  { error: addressFieldRetirement },
+  { error: mapIssueToRetiredField },
 );
 
 type Assert<Condition extends true> = Condition;

@@ -50,7 +50,7 @@ const mapFindingToSpecificsText = (request: { readonly finding: CheckFinding }):
     .map(({ specific, reported }) => ` ${specific}: ${reported}`)
     .join("");
 
-const locatedText = (request: {
+const createLocatedText = (request: {
   readonly site: CheckSite;
   readonly finding: CheckFinding;
 }): string =>
@@ -145,7 +145,7 @@ export const mapFindingToLine = (request: {
     observation: request.finding,
     engines: request.engines,
   });
-  return `${locatedText({ site, finding: request.finding })}${mapCheckToSymptomNote({ ...request, check })}${mapCheckToFixNote({ ...request, check })}`;
+  return `${createLocatedText({ site, finding: request.finding })}${mapCheckToSymptomNote({ ...request, check })}${mapCheckToFixNote({ ...request, check })}`;
 };
 
 export const mapAnsweredToLine = (request: {
@@ -160,7 +160,7 @@ export const mapAnsweredToLine = (request: {
     mapPlacedRecordsToDebtHolding(by) === "holds-debt"
       ? mapCheckToFixNote({ ...request, check, finding })
       : "";
-  return `${locatedText({ site, finding })}${owedFix}${referencesText({ lead: "answered by", records: by })}`;
+  return `${createLocatedText({ site, finding })}${owedFix}${referencesText({ lead: "answered by", records: by })}`;
 };
 
 export const editionLine = (request: { readonly reading: CheckEdition }): string =>

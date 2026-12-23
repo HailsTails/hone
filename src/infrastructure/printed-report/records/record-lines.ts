@@ -33,7 +33,7 @@ export const recordsFileText = (request: { readonly file: RepoPath }): string =>
 export const recordPlaceText = (request: { readonly place: RecordPlace }): string =>
   `${recordsFileText(request.place)} records[${request.place.index}]`;
 
-export const outsidePartyText = (request: { readonly party: OutsideParty }): string => {
+export const mapOutsidePartyToText = (request: { readonly party: OutsideParty }): string => {
   switch (request.party.kind) {
     case "package":
       return request.party.dependency;
@@ -51,7 +51,7 @@ type BoundTexts = {
 };
 
 const BOUND_TEXTS: BoundTexts = {
-  "outside-party": ({ bound }) => outsidePartyText({ party: bound }),
+  "outside-party": ({ bound }) => mapOutsidePartyToText({ party: bound }),
   "target-type": ({ bound }) => `target type ${bound}`,
   "flagged-name": ({ bound }) => `flagged names ${bound.join(", ")}`,
   "referenced-from": ({ bound }) => `configs referenced from ${bound}`,

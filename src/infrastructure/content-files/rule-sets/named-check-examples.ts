@@ -79,7 +79,7 @@ const readExamplesDocument = (request: {
     : malformed({ path, detail: { kind: "unconverted", text: z.prettifyError(parsed.error) } });
 };
 
-const exampleChecksOf = (
+const listExampleChecks = (
   request: Lookup & { readonly piece: NamedPiece },
 ): Result<ReadonlySet<string>, VersionTwoLoadFailure> => {
   const owner = request.piece.exampleOwner;
@@ -187,7 +187,7 @@ const readExamples = (
   if (piece.outcome === "failed") {
     return piece;
   }
-  const checks = exampleChecksOf({ ...request, piece: piece.value });
+  const checks = listExampleChecks({ ...request, piece: piece.value });
   if (checks.outcome === "failed") {
     return checks;
   }
