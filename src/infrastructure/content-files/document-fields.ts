@@ -51,6 +51,34 @@ const mapMisformedTextToRefusal = (request: {
   return form === undefined ? { kind: "fits-no-form" } : { kind: "text-misformed", form };
 };
 
+const mapAllowedValuesToRefusal = (request: {
+  readonly values: z.core.$ZodIssueInvalidValue["values"];
+}): FieldRefusal => ({
+  kind: "value-not-allowed",
+  allowed: request.values.filter(
+    (allowed) => typeof allowed === "string" || typeof allowed === "number",
+  ),
+});
+
+const mapInputToKeys = (request: { readonly input: unknown }): readonly string[] =>
+  typeof request.input === "object" && request.input !== null ? Object.keys(request.input) : [];
+
+const mapUnmatchedUnionToRefusal = (request: {
+  readonly issue: z.core.$ZodIssueInvalidUnion;
+}): FieldRefusal => {
+  const { discriminator, input } = request.issue;
+  if (
+    discriminator === undefined ||
+    !("options" in request.issue) ||
+    request.issue.options === undefined
+  ) {
+    return { kind: "fits-no-form" };
+  }
+  return mapInputToKeys({ input }).includes(discriminator)
+    ? mapAllowedValuesToRefusal({ values: request.issue.options })
+    : { kind: "missing" };
+};
+
 const mapRefusedValueToRefusal = (request: { readonly issue: RefusedValue }): FieldRefusal => {
   const { issue } = request;
   if (issue.input === undefined) {
@@ -64,15 +92,11 @@ const mapRefusedValueToRefusal = (request: { readonly issue: RefusedValue }): Fi
     case "invalid_format":
       return mapMisformedTextToRefusal({ issue });
     case "invalid_value":
-      return {
-        kind: "value-not-allowed",
-        allowed: issue.values.filter(
-          (allowed) => typeof allowed === "string" || typeof allowed === "number",
-        ),
-      };
+      return mapAllowedValuesToRefusal({ values: issue.values });
     case "invalid_key":
       return { kind: "key-not-allowed" };
     case "invalid_union":
+      return mapUnmatchedUnionToRefusal({ issue });
     case "invalid_element":
     case "too_big":
     case "not_multiple_of":

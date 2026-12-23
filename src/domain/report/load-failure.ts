@@ -1,4 +1,5 @@
 import type { SharedCheck } from "../language-layer/rule-sets-in-effect.ts";
+import type { RecordsSplitFault } from "../records/discipline-exceptions/exceptions-file-fault.ts";
 import type { RepoPath } from "../repository/repo-path-types.ts";
 import type { EngineId } from "../rule-set/identifier-types.ts";
 import type { RunnerFailures } from "../runner/runner-failure.ts";
@@ -21,7 +22,11 @@ export type LoadFailure =
   | { readonly kind: "file-unwritable"; readonly path: string; readonly detail: string }
   | { readonly kind: "why-chains-required"; readonly path: string }
   | { readonly kind: "records-in-both-layouts"; readonly path: string; readonly folder: string }
-  | { readonly kind: "records-unsplittable"; readonly path: string; readonly detail: string }
+  | {
+      readonly kind: "records-unsplittable";
+      readonly path: string;
+      readonly fault: RecordsSplitFault;
+    }
   | { readonly kind: "unsupported-version"; readonly path: string; readonly found: unknown }
   | { readonly kind: "reserved-rule-set-name"; readonly name: string }
   | { readonly kind: "rule-set-name-collision"; readonly name: string; readonly other: string }
