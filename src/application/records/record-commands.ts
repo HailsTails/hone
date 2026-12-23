@@ -124,7 +124,7 @@ const mapUnresolvedBaseToCommanded = (request: {
     case "git-failed":
       return {
         outcome: "failed",
-        error: { kind: "git-failed", detail: { kind: "unconverted", text: base.gitMessage } },
+        error: { kind: "git-failed", detail: base.failure },
       };
     case "without-merge-base":
       return {

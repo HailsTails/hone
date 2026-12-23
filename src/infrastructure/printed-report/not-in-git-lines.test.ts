@@ -29,7 +29,7 @@ describe("mapFileNotInGitToLine", () => {
     const failure = {
       kind: "git-failed",
       command: "git ls-files --others",
-      detail: "no buffer",
+      fault: { kind: "parser-text", parser: "git", text: "no buffer" },
     } as const;
 
     const line = mapFileNotInGitToLine({ notInGit: { kind: "unlisted", failure } });

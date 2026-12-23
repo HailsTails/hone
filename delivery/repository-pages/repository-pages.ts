@@ -8,6 +8,7 @@ import {
   mapListedEntriesToUnheldNames,
 } from "../../src/domain/repository/listed-entry.ts";
 import type { Result } from "../../src/domain/result.ts";
+import { mapGitFaultToText } from "../../src/infrastructure/printed-report/git-fault-text.ts";
 import { quoted } from "../../src/infrastructure/printed-report/printed-text.ts";
 import type { ShippedText } from "../packaging/building/package-guards.ts";
 
@@ -40,7 +41,10 @@ const readPage = (
 export const readRepositoryPages = (request: PageReading): Result<RepositoryPages, string> => {
   const tracked = request.git.trackedEntries({ repoRoot: request.repoRoot });
   if (tracked.outcome === "failed") {
-    return { outcome: "failed", error: `${tracked.error.command}: ${tracked.error.detail}` };
+    return {
+      outcome: "failed",
+      error: `${tracked.error.command}: ${mapGitFaultToText(tracked.error)}`,
+    };
   }
   const [unheld] = mapListedEntriesToUnheldNames({ entries: tracked.value });
   if (unheld !== undefined) {

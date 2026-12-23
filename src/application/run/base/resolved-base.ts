@@ -9,10 +9,7 @@ import {
 } from "../../../domain/repository/base-request.ts";
 import type { BranchPointRefusal } from "../../../domain/repository/branch-point-refusal.ts";
 import type { Commit } from "../../../domain/repository/commit-types.ts";
-import {
-  createGitFailedAvailability,
-  mapGitFailureToFirstLine,
-} from "../../../domain/repository/git-failed-availability.ts";
+import { createGitFailedAvailability } from "../../../domain/repository/git-failed-availability.ts";
 import type { GitFailure } from "../../../domain/repository/git-failure.ts";
 import type { MergeBaseFailure } from "../../../domain/repository/merge-base-failure.ts";
 import type { MeasuredBase, ResolvedBase } from "../../../domain/repository/resolved-base.ts";
@@ -69,14 +66,14 @@ const createCommitBase = (
 type BranchPointFailure =
   | { readonly kind: "unreadable" }
   | { readonly kind: "without-merge-base" }
-  | { readonly kind: "git-failed"; readonly gitMessage: string };
+  | { readonly kind: "git-failed"; readonly failure: GitFailure };
 
 const mapRefusedToBranchPointFailure = (refused: MergeBaseRefused): BranchPointFailure => {
   if (refused.step === "commit") return { kind: "unreadable" };
   const { failure } = refused;
   return failure.kind === "no-merge-base"
     ? { kind: "without-merge-base" }
-    : { kind: "git-failed", gitMessage: mapGitFailureToFirstLine({ failure }) };
+    : { kind: "git-failed", failure };
 };
 
 const readBranchPoint = (
@@ -109,7 +106,7 @@ const mapTargetFailureToRefusal = (request: {
     case "without-merge-base":
       return { kind: "target-without-merge-base", target };
     case "git-failed":
-      return { kind: "target-git-failed", target, gitMessage: failure.gitMessage };
+      return { kind: "target-git-failed", target, failure: failure.failure };
   }
 };
 
@@ -124,7 +121,7 @@ const mapDefaultBranchFailureToRefusal = (request: {
     case "without-merge-base":
       return { kind: "default-branch-without-merge-base", remote };
     case "git-failed":
-      return { kind: "default-branch-git-failed", remote, gitMessage: failure.gitMessage };
+      return { kind: "default-branch-git-failed", remote, failure: failure.failure };
   }
 };
 

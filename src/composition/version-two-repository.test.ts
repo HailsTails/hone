@@ -218,7 +218,11 @@ describe("createRepositoryStages", () => {
     const [repoRoot, installRoot] = roots.value;
     const readCommit = vi.fn<GitCommitPort["readCommit"]>().mockReturnValue({
       outcome: "failed",
-      error: { kind: "git-failed", command: "git rev-parse", detail: "fatal: bad revision" },
+      error: {
+        kind: "git-failed",
+        command: "git rev-parse",
+        fault: { kind: "parser-text", parser: "git", text: "fatal: bad revision" },
+      },
     });
     const built = createRepositoryStages({
       ports: {
@@ -243,7 +247,15 @@ describe("createRepositoryStages", () => {
         outcome: "ok",
         value: {
           measured: "no",
-          base: { state: "git-failed", revision: "origin/main", gitMessage: "fatal: bad revision" },
+          base: {
+            state: "git-failed",
+            revision: "origin/main",
+            failure: {
+              kind: "git-failed",
+              command: "git rev-parse",
+              fault: { kind: "parser-text", parser: "git", text: "fatal: bad revision" },
+            },
+          },
         },
       },
       readCommit: [[{ repoRoot: "/repo", revision: "origin/main" }]],

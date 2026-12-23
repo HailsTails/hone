@@ -7,6 +7,7 @@ import type {
   RunUnmeasured,
 } from "../../domain/report/run-report.ts";
 import type { BaseRevisionAvailability } from "../../domain/repository/base-revision-availability.ts";
+import type { RecordsBaseAvailability } from "../../domain/repository/records-base-availability.ts";
 import { createRepoPath } from "../../domain/repository/repo-path.ts";
 import { createTeamRuleSet } from "../../domain/rule-set/rule-set-facts.ts";
 import { everyOk } from "../../domain/settings/every-ok.ts";
@@ -28,7 +29,19 @@ const PROJECT_COMMAND =
 const GIT_FAILED: BaseRevisionAvailability = {
   state: "git-failed",
   revision: "origin/main",
-  gitMessage: "fatal: bad revision",
+  failure: {
+    kind: "git-failed",
+    command: "git diff",
+    fault: { kind: "parser-text", parser: "git", text: "fatal: bad revision" },
+  },
+};
+
+const FOUND_TREE_UNREADABLE: RecordsBaseAvailability = {
+  state: "found-tree-unreadable",
+  failure: {
+    kind: "found-tree-records-unreadable",
+    failure: { kind: "file-unreadable", path: "discipline-exceptions.json", detail: "EACCES" },
+  },
 };
 
 const PROJECTION_FILE = "hone.eslint.mjs";
@@ -77,6 +90,11 @@ describe("createUnmeasuredLine", () => {
       name: "carried records when git could not read the base",
       unmeasured: { kind: "import-unmeasured", base: GIT_FAILED },
       line: /^import-unmeasured base-git-failed "origin\/main".*\bhone-records\b.*"fatal: bad revision".*\bhone-records\b/u,
+    },
+    {
+      name: "carried records when the tree before the upgrade could not be read",
+      unmeasured: { kind: "import-unmeasured", base: FOUND_TREE_UNREADABLE },
+      line: /^import-unmeasured found-tree-unreadable: .*"file-unreadable discipline-exceptions\.json EACCES", so /u,
     },
   ])("prints $name", ({ unmeasured, line }) => {
     const printed = createUnmeasuredLine({

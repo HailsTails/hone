@@ -1,6 +1,7 @@
 import { assert, describe, expect, it } from "vitest";
 
 import { createCommit } from "../../domain/repository/commit.ts";
+import type { GitFault } from "../../domain/repository/git-fault.ts";
 import { createRepoPath } from "../../domain/repository/repo-path.ts";
 import { mapLogToHistoryCommits } from "./history-listing.ts";
 
@@ -51,27 +52,40 @@ describe("mapLogToHistoryCommits", () => {
     });
   });
 
-  it("refuses a listing cut off inside an entry", () => {
-    const stdout = `commit ${NEWEST}\0\nM\0src/pack.ts`;
-
+  it.each<{ readonly listing: string; readonly stdout: string; readonly fault: GitFault }>([
+    {
+      listing: "cut off inside an entry",
+      stdout: `commit ${NEWEST}\0\nM\0src/pack.ts`,
+      fault: { kind: "history-listing-incomplete" },
+    },
+    {
+      listing: "with a path that is not a repo path",
+      stdout: `commit ${NEWEST}\0\nM\0../outside.ts\0`,
+      fault: { kind: "path-not-a-repo-path", path: "../outside.ts" },
+    },
+    {
+      listing: "with a rename from a path that is not a repo path",
+      stdout: `commit ${NEWEST}\0\nR087\0../before.ts\0src/pack.ts\0`,
+      fault: { kind: "path-not-a-repo-path", path: "../before.ts" },
+    },
+    {
+      listing: "with a rename to a path that is not a repo path",
+      stdout: `commit ${NEWEST}\0\nR087\0src/pack.ts\0../after.ts\0`,
+      fault: { kind: "path-not-a-repo-path", path: "../after.ts" },
+    },
+    {
+      listing: "with a commit that has no commit name",
+      stdout: "commit not-a-commit\0",
+      fault: { kind: "commit-name-refused", text: "not-a-commit" },
+    },
+    {
+      listing: "with a change before any commit",
+      stdout: `M\0src/pack.ts\0commit ${OLDEST}\0`,
+      fault: { kind: "change-before-commit" },
+    },
+  ])("refuses a listing $listing", ({ stdout, fault }) => {
     const commits = mapLogToHistoryCommits({ stdout });
 
-    expect(commits.outcome).toBe("failed");
-  });
-
-  it("refuses a path that is not a repo path", () => {
-    const stdout = `commit ${NEWEST}\0\nM\0../outside.ts\0`;
-
-    const commits = mapLogToHistoryCommits({ stdout });
-
-    expect(commits.outcome).toBe("failed");
-  });
-
-  it("refuses a change listed before any commit", () => {
-    const stdout = `M\0src/pack.ts\0commit ${OLDEST}\0`;
-
-    const commits = mapLogToHistoryCommits({ stdout });
-
-    expect(commits.outcome).toBe("failed");
+    expect(commits).toEqual({ outcome: "failed", error: fault });
   });
 });

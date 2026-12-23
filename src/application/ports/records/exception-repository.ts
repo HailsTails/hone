@@ -7,6 +7,7 @@ import type { FileCarveOutEntry } from "../../../domain/records/discipline-excep
 import type { LoadFailure } from "../../../domain/report/load-failure.ts";
 import type { AbsolutePath } from "../../../domain/repository/absolute-path-types.ts";
 import type { Commit } from "../../../domain/repository/commit-types.ts";
+import type { FoundTreeFailure } from "../../../domain/repository/found-tree-failure.ts";
 import type { GitFailure } from "../../../domain/repository/git-failure.ts";
 import type { RepoPath } from "../../../domain/repository/repo-path-types.ts";
 import type { Result } from "../../../domain/result.ts";
@@ -29,7 +30,7 @@ export type ExceptionRepository = {
 };
 
 export type FoundTreeExceptions = {
-  readonly readAt: () => Result<readonly StructuralExceptionEntry[], GitFailure>;
+  readonly readAt: () => Result<readonly StructuralExceptionEntry[], FoundTreeFailure>;
 };
 
 export type ExceptionRepositoryOf = (request: {

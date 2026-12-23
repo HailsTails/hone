@@ -94,12 +94,23 @@ describe("createRunLoadFailure, a failure no context owns yet", () => {
     },
     {
       name: "git-failed",
-      source: { kind: "git-failed", detail: { kind: "unconverted", text: "not a git repository" } },
+      source: {
+        kind: "git-failed",
+        detail: {
+          kind: "git-failed",
+          command: "git ls-files",
+          fault: { kind: "parser-text", parser: "git", text: "not a git repository" },
+        },
+      },
       failure: {
         context: "shared",
         failure: {
           kind: "git-failed",
-          detail: { kind: "unconverted", text: "not a git repository" },
+          detail: {
+            kind: "git-failed",
+            command: "git ls-files",
+            fault: { kind: "parser-text", parser: "git", text: "not a git repository" },
+          },
         },
       },
     },
@@ -239,25 +250,17 @@ describe("createRunLoadFailure, a check choice the settings refuse", () => {
 });
 
 describe("createRunLoadFailure, records that could not be read", () => {
-  it.each<TaggedRow>([
-    {
-      name: "git failing to read the records at the base",
-      source: {
-        kind: "records-folder",
-        failure: { kind: "git-failed", command: "git ls-tree", detail: "bad object origin/main" },
-      },
-      failure: {
-        context: "records",
-        failure: {
-          kind: "records-folder",
-          failure: { kind: "git-failed", command: "git ls-tree", detail: "bad object origin/main" },
-        },
-      },
-    },
-  ])("tags $name as the records'", ({ source, failure }) => {
+  it("tags a records folder that cannot be read as the records'", () => {
+    const folder = createRepoPath("hone-records/debt");
+    assert(folder.outcome === "ok");
+    const source: RunLoadFailureSource = {
+      kind: "records-folder",
+      failure: { kind: "records-folder-unreadable", folder: folder.value, detail: "EACCES" },
+    };
+
     const tagged = createRunLoadFailure({ source });
 
-    expect(tagged).toEqual(failure);
+    expect(tagged).toEqual({ context: "records", failure: source });
   });
 
   it("tags refused records documents as the records'", () => {

@@ -3,7 +3,6 @@ import { z } from "zod";
 import type { BaseFileText } from "../../../application/ports/git-port.ts";
 import type { StructuralExceptionEntry } from "../../../domain/records/discipline-exceptions/exception-entry.ts";
 import type { BaseSelection } from "../../../domain/records/upgrade/confined-at-base.ts";
-import type { GitFailure } from "../../../domain/repository/git-failure.ts";
 import type { RepoPath } from "../../../domain/repository/repo-path-types.ts";
 import type { Result } from "../../../domain/result.ts";
 import type { ReadonlyJsonValue } from "../../../domain/settings/json-values/json-value.ts";
@@ -17,14 +16,14 @@ export type BaseEntry = {
   readonly carried: VersionOneEntry;
 };
 
-export type VersionOneEntries = {
-  readonly atBase: () => Result<readonly BaseEntry[], GitFailure>;
-  readonly selectionAtBase: () => Result<BaseSelection, GitFailure>;
+export type VersionOneEntries<Failure> = {
+  readonly atBase: () => Result<readonly BaseEntry[], Failure>;
+  readonly selectionAtBase: () => Result<BaseSelection, Failure>;
 };
 
-export type VersionOneReads = {
-  readonly readEntries: () => Result<readonly StructuralExceptionEntry[], GitFailure>;
-  readonly readText: (request: { readonly file: RepoPath }) => Result<BaseFileText, GitFailure>;
+export type VersionOneReads<Failure> = {
+  readonly readEntries: () => Result<readonly StructuralExceptionEntry[], Failure>;
+  readonly readText: (request: { readonly file: RepoPath }) => Result<BaseFileText, Failure>;
 };
 
 const versionOneEntrySchema = z.record(z.string(), z.json());
@@ -43,9 +42,9 @@ const readSelectionText = (request: {
     : { presence: "unreadable-in-base" };
 };
 
-const readSelectionAtBase = (
-  request: VersionOneReads & { readonly selectionFile: RepoPath },
-): Result<BaseSelection, GitFailure> => {
+const readSelectionAtBase = <Failure>(
+  request: VersionOneReads<Failure> & { readonly selectionFile: RepoPath },
+): Result<BaseSelection, Failure> => {
   const text = request.readText({ file: request.selectionFile });
   if (text.outcome === "failed") {
     return text;
@@ -58,9 +57,9 @@ const readSelectionAtBase = (
       };
 };
 
-export const createVersionOneEntries = (
-  request: VersionOneReads & { readonly selectionFile: RepoPath },
-): VersionOneEntries => ({
+export const createVersionOneEntries = <Failure>(
+  request: VersionOneReads<Failure> & { readonly selectionFile: RepoPath },
+): VersionOneEntries<Failure> => ({
   atBase: () => {
     const read = request.readEntries();
     return read.outcome === "failed"

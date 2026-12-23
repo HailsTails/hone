@@ -43,14 +43,23 @@ describe("createBaseReads", () => {
     assert(repoRoot.outcome === "ok");
     const settingsFile = createRepoPath("hone.config.json");
     assert(settingsFile.outcome === "ok");
+    const unmeasured = {
+      measured: "no",
+      base: {
+        state: "git-failed",
+        revision: "nowhere",
+        failure: {
+          kind: "git-failed",
+          command: "git diff",
+          fault: { kind: "parser-text", parser: "git", text: "fatal: bad revision" },
+        },
+      },
+    } as const;
     const changedSince = vi.fn<GitPort["changedSince"]>();
     const renamedSince = vi.fn<GitPort["renamedSince"]>();
     const readAt = vi.fn<RecordsSource["readAt"]>();
     const reads = createBaseReads({
-      base: {
-        measured: "no",
-        base: { state: "git-failed", revision: "nowhere", gitMessage: "fatal: bad revision" },
-      },
+      base: unmeasured,
       repoRoot: repoRoot.value,
       settingsFile: settingsFile.value,
       git: { changedSince, renamedSince, textInBase: vi.fn<GitPort["textInBase"]>() },
@@ -71,25 +80,10 @@ describe("createBaseReads", () => {
       renamedSince: renamedSince.mock.calls,
     }).toEqual({
       read: {
-        records: {
-          outcome: "ok",
-          value: {
-            measured: "no",
-            base: { state: "git-failed", revision: "nowhere", gitMessage: "fatal: bad revision" },
-          },
-        },
-        renamed: {
-          measured: "no",
-          base: { state: "git-failed", revision: "nowhere", gitMessage: "fatal: bad revision" },
-        },
-        changedFiles: {
-          measured: "no",
-          base: { state: "git-failed", revision: "nowhere", gitMessage: "fatal: bad revision" },
-        },
-        changes: {
-          measured: "no",
-          base: { state: "git-failed", revision: "nowhere", gitMessage: "fatal: bad revision" },
-        },
+        records: { outcome: "ok", value: unmeasured },
+        renamed: unmeasured,
+        changedFiles: unmeasured,
+        changes: unmeasured,
       },
       readAt: [],
       changed: [],
@@ -210,7 +204,11 @@ describe("createBaseReads", () => {
       git: {
         changedSince: vi.fn<GitPort["changedSince"]>().mockReturnValue({
           outcome: "failed",
-          error: { kind: "git-failed", command: "git diff", detail: "fatal: bad object" },
+          error: {
+            kind: "git-failed",
+            command: "git diff",
+            fault: { kind: "parser-text", parser: "git", text: "fatal: bad object" },
+          },
         }),
         renamedSince: vi.fn<GitPort["renamedSince"]>(),
         textInBase: vi.fn<GitPort["textInBase"]>(),
@@ -225,7 +223,11 @@ describe("createBaseReads", () => {
       base: {
         state: "git-failed",
         revision: "ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e",
-        gitMessage: "fatal: bad object",
+        failure: {
+          kind: "git-failed",
+          command: "git diff",
+          fault: { kind: "parser-text", parser: "git", text: "fatal: bad object" },
+        },
       },
     });
   });
