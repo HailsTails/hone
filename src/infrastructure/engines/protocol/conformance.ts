@@ -31,17 +31,28 @@ const caseVerdictsResultSchema = runnerCallResultSchema({
 const lineSet = (request: { readonly lines: readonly number[] }): readonly number[] =>
   [...new Set(request.lines)].toSorted((left, right) => left - right);
 
-const listCaseVerdicts = (request: {
+type VerdictGroups = ReadonlyMap<string, ReadonlyMap<string, readonly CheckCaseVerdict[]>>;
+
+const createVerdictGroups = (request: {
   readonly verdicts: readonly CheckCaseVerdict[];
+}): VerdictGroups =>
+  new Map(
+    [...Map.groupBy(request.verdicts, (verdict) => verdict.check)].map(([check, verdicts]) => [
+      check,
+      Map.groupBy(verdicts, (verdict) => verdict.caseName),
+    ]),
+  );
+
+const listCaseVerdicts = (request: {
+  readonly groups: VerdictGroups;
   readonly binding: CheckBinding;
   readonly caseName: string;
 }): readonly CheckCaseVerdict[] =>
-  request.verdicts.filter(
-    (verdict) => verdict.check === request.binding.address && verdict.caseName === request.caseName,
-  );
+  request.groups.get(request.binding.address)?.get(request.caseName) ?? [];
 
 const findUnmatchedVerdict = (request: {
   readonly verdicts: readonly CheckCaseVerdict[];
+  readonly groups: VerdictGroups;
   readonly bindings: readonly CheckBinding[];
   readonly cases: readonly SourceCase[];
 }): string | undefined => {
@@ -49,16 +60,16 @@ const findUnmatchedVerdict = (request: {
     .flatMap((binding) => request.cases.map((sourceCase) => ({ binding, sourceCase })))
     .find(
       ({ binding, sourceCase }) =>
-        listCaseVerdicts({ verdicts: request.verdicts, binding, caseName: sourceCase.name })
-          .length !== 1,
+        listCaseVerdicts({ groups: request.groups, binding, caseName: sourceCase.name }).length !==
+        1,
     );
   if (missing !== undefined) {
     return `case ${missing.sourceCase.name} has no single verdict for ${missing.binding.address}`;
   }
+  const caseNames = new Set(request.cases.map((sourceCase) => sourceCase.name));
+  const addresses = new Set(request.bindings.map((binding) => binding.address));
   const unknown = request.verdicts.find(
-    (verdict) =>
-      !request.cases.some((sourceCase) => sourceCase.name === verdict.caseName) ||
-      !request.bindings.some((binding) => binding.address === verdict.check),
+    (verdict) => !caseNames.has(verdict.caseName) || !addresses.has(verdict.check),
   );
   return unknown === undefined
     ? undefined
@@ -82,7 +93,7 @@ const mapCaseToGeneratedScope = (request: {
 
 const mapCaseToConformanceFailures = (request: {
   readonly sourceCase: SourceCase;
-  readonly verdicts: readonly CheckCaseVerdict[];
+  readonly groups: VerdictGroups;
   readonly binding: CheckBinding;
 }): readonly CheckConformanceFailure[] => {
   const { sourceCase } = request;
@@ -92,7 +103,7 @@ const mapCaseToConformanceFailures = (request: {
       ? []
       : lineSet({
           lines: listCaseVerdicts({
-            verdicts: request.verdicts,
+            groups: request.groups,
             binding: request.binding,
             caseName: sourceCase.name,
           }).flatMap((verdict) => verdict.flaggedLines),
@@ -118,8 +129,10 @@ const mapReturnedToConformance = (request: {
     return parsed.data;
   }
   const verdicts = parsed.data.value;
+  const groups = createVerdictGroups({ verdicts });
   const unmatched = findUnmatchedVerdict({
     verdicts,
+    groups,
     bindings: request.bindings,
     cases: request.cases,
   });
@@ -130,7 +143,7 @@ const mapReturnedToConformance = (request: {
     outcome: "ok",
     value: request.bindings.flatMap((binding) =>
       request.cases.flatMap((sourceCase) =>
-        mapCaseToConformanceFailures({ sourceCase, verdicts, binding }),
+        mapCaseToConformanceFailures({ sourceCase, groups, binding }),
       ),
     ),
   };
