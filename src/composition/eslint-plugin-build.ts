@@ -3,7 +3,7 @@ import type { ModuleLoaderPort } from "../application/ports/host/module-loader-p
 import type { PathPort } from "../application/ports/host/path-port.ts";
 import type { BoundCatalogueOf } from "../application/ports/symptom-catalogue-repository.ts";
 import { mapToolCatalogueToEngineChecks } from "../application/run/engines/tool-engine-checks.ts";
-import type { EslintPluginFailure } from "../domain/report/eslint-plugin-failure.ts";
+import type { ApiLoadFailure } from "../domain/report/api-load-failure.ts";
 import type { Result } from "../domain/result.ts";
 import { mapEntryToInstallRoot } from "../infrastructure/node/modules/install-root.ts";
 import type { BuildPlugin } from "./build-plugin.ts";
@@ -15,7 +15,7 @@ export const createEslintPlugin = async <Plugin>(request: {
   readonly boundCatalogueOf: BoundCatalogueOf;
   readonly modules: ModuleLoaderPort;
   readonly buildPlugin: BuildPlugin<Plugin>;
-}): Promise<Result<Plugin, EslintPluginFailure>> => {
+}): Promise<Result<Plugin, ApiLoadFailure>> => {
   const installRoot = mapEntryToInstallRoot({
     path: request.path,
     moduleUrl: request.moduleUrl,
