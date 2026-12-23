@@ -2,6 +2,7 @@ import { createRequire } from "node:module";
 
 import type { PackageManifestPort } from "../../../application/ports/host/package-manifest-port.ts";
 import type { PathPort } from "../../../application/ports/host/path-port.ts";
+import { createNodeText } from "../node-text.ts";
 
 const RESOLVING_FILE = "package.json";
 
@@ -28,7 +29,7 @@ export const createPackageManifestPort = (options: {
         outcome: "failed",
         error: {
           kind: "package-manifest-unresolved",
-          detail: thrown instanceof Error ? thrown.message : String(thrown),
+          detail: createNodeText({ thrown }),
         },
       };
     }

@@ -1,5 +1,4 @@
 import type { CommandOption, Subcommand, ValueOption } from "../command-line/command-options.ts";
-import type { UnconvertedText } from "./unconverted-text.ts";
 
 export type ArgumentProblem =
   | { readonly kind: "command-missing" }
@@ -31,5 +30,4 @@ export type ArgumentProblem =
   | { readonly kind: "pre-push-with-base-revision" }
   | { readonly kind: "pre-push-outside-hook" }
   | { readonly kind: "whys-unpaired" }
-  | { readonly kind: "answers-unowned"; readonly given: string }
-  | UnconvertedText;
+  | { readonly kind: "answers-unowned"; readonly given: string };

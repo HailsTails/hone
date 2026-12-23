@@ -296,6 +296,10 @@ const malformedDetailSchema = z.discriminatedUnion("kind", [
     kind: z.literal("version-one-names"),
     faults: z.array(versionOneNamesFaultSchema).readonly(),
   }),
+  z.strictObject({
+    kind: z.literal("fields-refused"),
+    fields: z.array(fieldRefusedSchema).readonly(),
+  }),
 ]);
 
 const gitFailedDetailSchema = z.discriminatedUnion("kind", [

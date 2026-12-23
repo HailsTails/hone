@@ -79,7 +79,5 @@ export const mapArgumentProblemToText = (request: {
       return `${COMMAND} ${AUTHORISE_SUBCOMMAND} needs ${AUTHORISE_OPTIONS.why.name}, ${AUTHORISE_OPTIONS.because.name} and ${AUTHORISE_OPTIONS.evidence.name} the same number of times, one of each for every why`;
     case "answers-unowned":
       return `${COMMAND} ${AUTHORISE_SUBCOMMAND} takes a symptom or check address for ${AUTHORISE_OPTIONS.answers.name}, after its rule set and a slash when a team's rule set holds it, not ${JSON.stringify(problem.given)}`;
-    case "unconverted":
-      return problem.text;
   }
 };

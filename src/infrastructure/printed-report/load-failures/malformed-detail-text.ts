@@ -185,6 +185,9 @@ const MALFORMED_DETAIL_FIELDS: FailureFieldsTable<MalformedDetail, unknown> = {
       ),
     }),
   ],
+  "fields-refused": ({ failure }) => [
+    mapRefusedFieldsToLines({ fields: failure.fields, whole: WHOLE_FILE }),
+  ],
   "version-two-names": ({ failure: detail }) => [
     mapTextsToLines({
       texts: detail.faults.map((failure) =>

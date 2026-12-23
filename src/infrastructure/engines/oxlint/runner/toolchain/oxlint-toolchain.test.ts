@@ -11,7 +11,10 @@ describe("readOxlintToolchain", () => {
       .mockReturnValueOnce({ outcome: "ok", value: "/repo/oxlint/package.json" })
       .mockReturnValue({
         outcome: "failed",
-        error: { kind: "package-manifest-unresolved", detail: "Not installed" },
+        error: {
+          kind: "package-manifest-unresolved",
+          detail: { kind: "parser-text", parser: "node", text: "Not installed" },
+        },
       });
     const read = vi
       .fn<FileTextPort["read"]>()
@@ -68,7 +71,10 @@ describe("readOxlintToolchain", () => {
       })
       .mockReturnValueOnce({
         outcome: "failed",
-        error: { kind: "package-manifest-unresolved", detail: "Not installed" },
+        error: {
+          kind: "package-manifest-unresolved",
+          detail: { kind: "parser-text", parser: "node", text: "Not installed" },
+        },
       });
     const read = vi
       .fn<FileTextPort["read"]>()

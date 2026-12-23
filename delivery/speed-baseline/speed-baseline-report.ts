@@ -169,7 +169,7 @@ const mapSampleFailureToText = (request: {
   const { failure } = request;
   switch (failure.kind) {
     case "package-manifest-unresolved":
-      return `Hone could not be resolved from the sample: ${failure.detail}`;
+      return `Hone could not be resolved from the sample: ${failure.detail.text}`;
     case "hone-outside-install":
       return `Hone resolved to ${failure.resolved} from the sample, but to ${failure.installResolved} from the side's install ${failure.install}`;
     case "temporary-folder-unwritten":

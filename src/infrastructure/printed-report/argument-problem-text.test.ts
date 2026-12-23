@@ -95,10 +95,6 @@ describe("mapArgumentProblemToText for values and the repository folder", () => 
       problem: { kind: "answers-unowned", given: "Acme/loop-keyword" },
       text: /^hone authorise\b.*--answers\b.*"Acme\/loop-keyword"/u,
     },
-    {
-      problem: { kind: "unconverted", text: "the tree is not JSON" },
-      text: /^the tree is not JSON$/u,
-    },
   ] as const)("words $problem.kind for the person who typed the command", ({ problem, text }) => {
     const worded = mapArgumentProblemToText({ problem });
 

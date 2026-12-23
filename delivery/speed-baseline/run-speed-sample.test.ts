@@ -127,7 +127,10 @@ describe("runSpeedSample", () => {
           copy: firstSample,
           refusal: {
             side: "head",
-            failure: { kind: "package-manifest-unresolved", detail: "missing" },
+            failure: {
+              kind: "package-manifest-unresolved",
+              detail: { kind: "parser-text", parser: "node", text: "missing" },
+            },
           },
         }),
         removeSample,
@@ -146,7 +149,10 @@ describe("runSpeedSample", () => {
         kind: "unprepared",
         refusal: {
           side: "head",
-          failure: { kind: "package-manifest-unresolved", detail: "missing" },
+          failure: {
+            kind: "package-manifest-unresolved",
+            detail: { kind: "parser-text", parser: "node", text: "missing" },
+          },
         },
         leftovers: [],
       },
