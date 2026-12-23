@@ -239,7 +239,7 @@ describe("createVersionTwoProjection", () => {
     assert(paths.outcome === "ok");
     const [tracked, written] = paths.value;
     const settingsAbsent: RunLoadFailure = {
-      context: "shared",
+      context: "settings",
       failure: { kind: "config-absent", repo: "/repo" },
     };
     const stages = createStubStages({

@@ -26,7 +26,8 @@ type ContextFields = {
 
 const CONTEXT_FIELDS: ContextFields = {
   records: ({ failure }) => mapHoneRecordsFailureToFields({ failure: failure.failure }),
-  settings: ({ failure }) => mapSettingsRefusalToFields({ failure: failure.failure }),
+  settings: ({ failure, upgradeCommand }) =>
+    mapSettingsRefusalToFields({ failure: failure.failure, upgradeCommand }),
   engines: ({ failure }) => mapEngineFailureToFields({ failure: failure.failure }),
   change: ({ failure }) => mapBaseRefusalToFields({ failure: failure.failure }),
   "rule-sets": ({ failure, upgradeCommand }) =>

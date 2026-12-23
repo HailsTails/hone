@@ -140,7 +140,7 @@ describe("mapSettingsRefusalToFields", () => {
       ],
     },
   ])("words $failure.kind", ({ failure, fields }) => {
-    const worded = mapSettingsRefusalToFields({ failure });
+    const worded = mapSettingsRefusalToFields({ failure, upgradeCommand: undefined });
 
     expect(worded).toEqual(fields);
   });
@@ -153,11 +153,82 @@ describe("mapSettingsRefusalToFields", () => {
 
     const [, , , unlistedRepair] = mapSettingsRefusalToFields({
       failure: { kind, address, listing: "unlisted" },
+      upgradeCommand: undefined,
     });
     const [, , , notRunRepair] = mapSettingsRefusalToFields({
       failure: { kind, address, listing: "not-run" },
+      upgradeCommand: undefined,
     });
 
     expect(unlistedRepair).not.toBe(notRunRepair);
+  });
+});
+
+describe("mapSettingsRefusalToFields, the settings file's own failures", () => {
+  it.each<{ readonly failure: SettingsRefusal; readonly fields: readonly string[] }>([
+    {
+      failure: { kind: "reserved-rule-set-name", name: "hone" },
+      fields: ["reserved-rule-set-name", "hone"],
+    },
+    {
+      failure: { kind: "rule-set-name-collision", name: "acme", other: "Acme" },
+      fields: ["rule-set-name-collision", "acme", "Acme"],
+    },
+    {
+      failure: { kind: "config-absent", repo: "/work/shop" },
+      fields: [
+        "config-absent",
+        "/work/shop",
+        "holds no hone.config.json; give the folder that holds it, usually the repository root",
+      ],
+    },
+    {
+      failure: { kind: "settings-in-both-versions", repo: "/work/shop" },
+      fields: [
+        "settings-in-both-versions",
+        "/work/shop:",
+        "it holds both disciplines.json and hone.config.json; keep the one this repository runs on and remove the other",
+      ],
+    },
+    {
+      failure: { kind: "upgrade-needed", path: "disciplines.json", outdated: "version-one-file" },
+      fields: [
+        "upgrade-needed",
+        "disciplines.json:",
+        "this is a version 1 file; run node /work/shop/node_modules/@hailstails/hone/src/hone.js upgrade --repo /work/shop, which rewrites every version 1 file for this version, and commit what it writes",
+      ],
+    },
+    {
+      failure: { kind: "upgrade-needed", path: "hone.config.json", outdated: "layers-object-form" },
+      fields: [
+        "upgrade-needed",
+        "hone.config.json:",
+        "layers is in its earlier form, an object of three folder lists; run node /work/shop/node_modules/@hailstails/hone/src/hone.js upgrade --repo /work/shop, which rewrites it as an ordered list of named layers, and commit what it writes",
+      ],
+    },
+  ])("words $failure.kind", ({ failure, fields }) => {
+    const worded = mapSettingsRefusalToFields({
+      failure,
+      upgradeCommand:
+        "node /work/shop/node_modules/@hailstails/hone/src/hone.js upgrade --repo /work/shop",
+    });
+
+    expect(worded).toEqual(fields);
+  });
+
+  it("names plain hone upgrade when no command could be built", () => {
+    const failure: SettingsRefusal = {
+      kind: "upgrade-needed",
+      path: "disciplines.json",
+      outdated: "version-one-file",
+    };
+
+    const worded = mapSettingsRefusalToFields({ failure, upgradeCommand: undefined });
+
+    expect(worded).toEqual([
+      "upgrade-needed",
+      "disciplines.json:",
+      "this is a version 1 file; run hone upgrade, which rewrites every version 1 file for this version, and commit what it writes",
+    ]);
   });
 });

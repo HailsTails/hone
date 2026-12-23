@@ -12,7 +12,7 @@ import { DEFAULT_CONVENTIONS } from "../../domain/settings/conventions.ts";
 import { versionTwoProjectedOf } from "./version-two-project-command.ts";
 
 const SETTINGS_ABSENT: RunLoadFailure = {
-  context: "shared",
+  context: "settings",
   failure: { kind: "config-absent", repo: "/repo" },
 };
 

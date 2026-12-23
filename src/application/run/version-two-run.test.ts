@@ -1508,7 +1508,7 @@ describe("runVersionTwo", () => {
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const settingsAbsent: RunLoadFailure = {
-      context: "shared",
+      context: "settings",
       failure: { kind: "config-absent", repo: "/repo" },
     };
     const stages = createStubStages({

@@ -659,7 +659,7 @@ const createVersionOneRepository = (request: {
 
 const CONFIG_ABSENT = {
   kind: "run-failed",
-  failure: { context: "shared", failure: { kind: "config-absent", repo: "/repo" } },
+  failure: { context: "settings", failure: { kind: "config-absent", repo: "/repo" } },
 } as const;
 
 const NOTHING_PATCHED: EffectsApplied = { outcome: "all-applied", settled: [] };

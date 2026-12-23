@@ -92,7 +92,10 @@ describe("runPathOf", () => {
     expect(runPath).toEqual({
       result: {
         outcome: "failed",
-        error: { context: "shared", failure: { kind: "settings-in-both-versions", repo: "/repo" } },
+        error: {
+          context: "settings",
+          failure: { kind: "settings-in-both-versions", repo: "/repo" },
+        },
       },
       asked: [[VERSION_ONE_FILE], [VERSION_TWO_FILE]],
     });

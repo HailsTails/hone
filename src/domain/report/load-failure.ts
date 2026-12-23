@@ -4,6 +4,7 @@ import type { EngineId } from "../rule-set/identifier-types.ts";
 import type { RuleSetLayoutFailure, RuleSetsFailure } from "../rule-set/rule-sets-failure.ts";
 import type { RunnerFailures } from "../runner/runner-failure.ts";
 import type { RunnerModuleFault } from "../runner/runner-module-fault.ts";
+import type { RuleSetNameFailure } from "../settings/settings-file-failure.ts";
 import type { ArgumentProblem } from "./argument-problem.ts";
 import type { GitFailedDetail } from "./git-failed-detail.ts";
 import type { InstallRootCause } from "./install-root-cause.ts";
@@ -27,8 +28,6 @@ export type LoadFailure =
       readonly fault: RecordsSplitFault;
     }
   | { readonly kind: "unsupported-version"; readonly path: string; readonly found: unknown }
-  | { readonly kind: "reserved-rule-set-name"; readonly name: string }
-  | { readonly kind: "rule-set-name-collision"; readonly name: string; readonly other: string }
   | {
       readonly kind: "duplicate-clause";
       readonly address: string;
@@ -60,7 +59,8 @@ export type LoadFailure =
       readonly mechanism: EngineId;
       readonly failures: RunnerFailures;
     }
-  | RuleSetsFailure;
+  | RuleSetsFailure
+  | RuleSetNameFailure;
 
 type CatalogueFileFailure = Extract<
   LoadFailure,

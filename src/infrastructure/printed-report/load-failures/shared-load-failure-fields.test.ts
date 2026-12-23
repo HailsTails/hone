@@ -55,11 +55,6 @@ describe("mapSharedLoadFailureToFields, failures worded under their own kind", (
     readonly fields: readonly string[];
   }>([
     {
-      name: "config-absent",
-      failure: { kind: "config-absent", repo: "/work/shop" },
-      fields: ["config-absent", "/work/shop", expect.stringContaining("hone.config.json")],
-    },
-    {
       name: "arguments-invalid",
       failure: { kind: "arguments-invalid", problem: { kind: "command-unknown", given: "lint" } },
       fields: ["arguments-invalid", expect.stringContaining('"lint"')],
@@ -224,38 +219,6 @@ describe("mapSharedLoadFailureToFields, failures that name a repository path", (
 });
 
 describe("mapSharedLoadFailureToFields, a version 1 file that needs the upgrade", () => {
-  it("names the upgrade command it is given", () => {
-    const failure: SharedLoadFailure = {
-      kind: "upgrade-needed",
-      path: "disciplines.json",
-      outdated: "version-one-file",
-    };
-
-    const worded = mapSharedLoadFailureToFields({ failure, upgradeCommand: UPGRADE_COMMAND });
-
-    expect(worded).toEqual([
-      "upgrade-needed",
-      "disciplines.json:",
-      expect.stringContaining(UPGRADE_COMMAND),
-    ]);
-  });
-
-  it("names layers and the upgrade for layers in their earlier object form", () => {
-    const failure: SharedLoadFailure = {
-      kind: "upgrade-needed",
-      path: "hone.config.json",
-      outdated: "layers-object-form",
-    };
-
-    const worded = mapSharedLoadFailureToFields({ failure, upgradeCommand: undefined });
-
-    expect(worded).toEqual([
-      "upgrade-needed",
-      "hone.config.json:",
-      expect.stringMatching(/^layers\b.*\bhone upgrade\b/u),
-    ]);
-  });
-
   it("names the upgrade for an item whose facts sit in its page", () => {
     const failure: SharedLoadFailure = {
       kind: "item-facts-in-page",

@@ -1,8 +1,5 @@
-import type { OutdatedForm, SharedLoadFailure } from "../../../domain/report/run-load-failure.ts";
-import {
-  SETTINGS_FILE_NAME,
-  VERSION_ONE_SETTINGS_FILE_NAME,
-} from "../../../domain/settings/settings-file.ts";
+import type { SharedLoadFailure } from "../../../domain/report/run-load-failure.ts";
+import { SETTINGS_FILE_NAME } from "../../../domain/settings/settings-file.ts";
 import { mapArgumentProblemToText } from "../argument-problem-text.ts";
 import { projectionMissingLine, projectionProblemLine } from "../run-state-lines.ts";
 import { mapConfigRootUntrackedToFields } from "./config-root-untracked-fields.ts";
@@ -17,17 +14,6 @@ const ENGINE_NOT_ALLOWED = "engine-not-allowed";
 
 const CHECK_MISSING = "check-missing";
 
-const mapOutdatedFormToText = (
-  request: UpgradeWording & { readonly outdated: OutdatedForm },
-): string => {
-  switch (request.outdated) {
-    case "version-one-file":
-      return `this is a version 1 file; run ${mapUpgradeWordingToCommand(request)}, which rewrites every version 1 file for this version, and commit what it writes`;
-    case "layers-object-form":
-      return `layers is in its earlier form, an object of three folder lists; run ${mapUpgradeWordingToCommand(request)}, which rewrites it as an ordered list of named layers, and commit what it writes`;
-  }
-};
-
 const mapDetailToFields = (request: {
   readonly failure: { readonly kind: string; readonly detail: string };
 }): readonly string[] => [request.failure.kind, request.failure.detail];
@@ -35,10 +21,6 @@ const mapDetailToFields = (request: {
 const mapPathAndDetailToFields = (request: {
   readonly failure: { readonly kind: string; readonly path: string; readonly detail: string };
 }): readonly string[] => [request.failure.kind, request.failure.path, request.failure.detail];
-
-const mapNameToFields = (request: {
-  readonly failure: { readonly kind: string; readonly name: string };
-}): readonly string[] => [request.failure.kind, request.failure.name];
 
 const SHARED_LOAD_FAILURE_FIELDS: FailureFieldsTable<SharedLoadFailure, UpgradeWording> = {
   ...MEASUREMENT_FAULT_FIELDS,
@@ -68,8 +50,6 @@ const SHARED_LOAD_FAILURE_FIELDS: FailureFieldsTable<SharedLoadFailure, UpgradeW
     failure.path,
     String(JSON.stringify(failure.found)),
   ],
-  "reserved-rule-set-name": mapNameToFields,
-  "rule-set-name-collision": ({ failure }) => [failure.kind, failure.name, failure.other],
   "mechanism-not-allowed": ({ failure }) => [
     ENGINE_NOT_ALLOWED,
     failure.address,
@@ -81,16 +61,6 @@ const SHARED_LOAD_FAILURE_FIELDS: FailureFieldsTable<SharedLoadFailure, UpgradeW
     failure.kind,
     ...mapConfigRootUntrackedToFields(failure),
   ],
-  "config-absent": ({ failure }) => [
-    failure.kind,
-    failure.repo,
-    `holds no ${SETTINGS_FILE_NAME}; give the folder that holds it, usually the repository root`,
-  ],
-  "settings-in-both-versions": ({ failure }) => [
-    failure.kind,
-    `${failure.repo}:`,
-    `it holds both ${VERSION_ONE_SETTINGS_FILE_NAME} and ${SETTINGS_FILE_NAME}; keep the one this repository runs on and remove the other`,
-  ],
   "not-ready-yet": ({ failure }) => [
     failure.kind,
     `${failure.what.command}:`,
@@ -101,11 +71,6 @@ const SHARED_LOAD_FAILURE_FIELDS: FailureFieldsTable<SharedLoadFailure, UpgradeW
     "scope" in failure.problem
       ? projectionProblemLine({ ...failure, problem: failure.problem })
       : projectionMissingLine({ ...failure, unmeasured: failure.problem }),
-  ],
-  "upgrade-needed": (request) => [
-    request.failure.kind,
-    `${request.failure.path}:`,
-    mapOutdatedFormToText({ ...request, outdated: request.failure.outdated }),
   ],
   "item-facts-in-page": (request) => [
     request.failure.kind,
