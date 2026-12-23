@@ -2,7 +2,6 @@ import { assert, describe, expect, it } from "vitest";
 
 import type { SharedLoadFailure } from "../../../domain/report/run-load-failure.ts";
 import { createRepoPath } from "../../../domain/repository/repo-path.ts";
-import { createRuleSetName } from "../../../domain/rule-set/create-rule-set-name.ts";
 import { mapSharedLoadFailureToFields } from "./shared-load-failure-fields.ts";
 
 const UPGRADE_COMMAND =
@@ -105,41 +104,6 @@ describe("mapSharedLoadFailureToFields, failures worded under their own kind", (
       fields: ["unsupported-version", "rules/CD-1/discipline.json", "3"],
     },
     {
-      name: "an absent catalogue",
-      failure: {
-        kind: "catalogue-not-read",
-        path: "node_modules/@hailstails/hone/rules/typescript/symptoms.json",
-        reason: { reason: "absent" },
-      },
-      fields: [
-        "catalogue-not-read",
-        "node_modules/@hailstails/hone/rules/typescript/symptoms.json:",
-        expect.stringContaining("@hailstails/hone"),
-      ],
-    },
-    {
-      name: "an unreadable catalogue",
-      failure: {
-        kind: "catalogue-not-read",
-        path: "node_modules/@hailstails/hone/rules/typescript/symptoms.json",
-        reason: {
-          reason: "unreadable",
-          failure: {
-            kind: "file-unreadable",
-            path: "node_modules/@hailstails/hone/rules/typescript/symptoms/casts.json",
-            detail: "EACCES",
-          },
-        },
-      },
-      fields: [
-        "catalogue-not-read",
-        "node_modules/@hailstails/hone/rules/typescript/symptoms.json",
-        "file-unreadable",
-        "node_modules/@hailstails/hone/rules/typescript/symptoms/casts.json",
-        "EACCES",
-      ],
-    },
-    {
       name: "a malformed file whose reader found a fault",
       failure: {
         kind: "file-malformed",
@@ -155,62 +119,10 @@ describe("mapSharedLoadFailureToFields, failures worded under their own kind", (
         expect.stringContaining("loop-keyword#loops"),
       ],
     },
-    {
-      name: "a catalogue unreadable because its rule set needs an upgrade",
-      failure: {
-        kind: "catalogue-not-read",
-        path: "node_modules/@hailstails/hone/rules/typescript",
-        reason: {
-          reason: "unreadable",
-          failure: { kind: "rule-set-not-upgraded", path: "node_modules/@hailstails/hone" },
-        },
-      },
-      fields: [
-        "catalogue-not-read",
-        "node_modules/@hailstails/hone/rules/typescript",
-        "rule-set-not-upgraded",
-        "node_modules/@hailstails/hone:",
-        expect.stringContaining(UPGRADE_COMMAND),
-      ],
-    },
-    {
-      name: "a catalogue unreadable because an item holds its facts in its page",
-      failure: {
-        kind: "catalogue-not-read",
-        path: "node_modules/@hailstails/hone/rules/typescript",
-        reason: {
-          reason: "unreadable",
-          failure: {
-            kind: "item-facts-in-page",
-            path: "node_modules/@hailstails/hone/rules/typescript/symptoms/a.md",
-          },
-        },
-      },
-      fields: [
-        "catalogue-not-read",
-        "node_modules/@hailstails/hone/rules/typescript",
-        "item-facts-in-page",
-        "node_modules/@hailstails/hone/rules/typescript/symptoms/a.md:",
-        "this item holds its facts in a fenced json block, the layout before 3.0; run node /work/shop/node_modules/@hailstails/hone/src/hone.js upgrade --repo /work/shop, which moves them into a .json file beside the page, and commit what it writes",
-      ],
-    },
   ])("words $name", ({ failure, fields }) => {
     const worded = mapSharedLoadFailureToFields({ failure, upgradeCommand: UPGRADE_COMMAND });
 
     expect(worded).toEqual(fields);
-  });
-
-  it("words symptom-unheld", () => {
-    const acme = createRuleSetName("acme");
-    assert(acme.outcome === "ok");
-    const failure: SharedLoadFailure = {
-      kind: "symptom-unheld",
-      symptom: { ruleSet: { name: acme.value }, name: "console-output" },
-    };
-
-    const worded = mapSharedLoadFailureToFields({ failure, upgradeCommand: UPGRADE_COMMAND });
-
-    expect(worded).toEqual(["symptom-unheld", expect.stringMatching(/^acme\/console-output: /u)]);
   });
 });
 

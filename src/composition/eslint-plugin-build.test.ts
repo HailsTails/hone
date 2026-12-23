@@ -95,7 +95,7 @@ describe("createEslintPlugin", () => {
       error: {
         kind: "run-load-failed",
         failure: {
-          context: "shared",
+          context: "catalogue",
           failure: {
             kind: "catalogue-not-read",
             path: "/install/rules",
@@ -125,7 +125,7 @@ describe("createEslintPlugin", () => {
       error: {
         kind: "run-load-failed",
         failure: {
-          context: "shared",
+          context: "catalogue",
           failure: { kind: "symptom-unheld", symptom: { ruleSet: "hone", name: "loop-keyword" } },
         },
       },

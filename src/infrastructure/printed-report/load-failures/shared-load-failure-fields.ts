@@ -1,65 +1,21 @@
-import type { CatalogueReadFailure } from "../../../domain/report/load-failure.ts";
-import type {
-  CatalogueNotRead,
-  OutdatedForm,
-  SharedLoadFailure,
-} from "../../../domain/report/run-load-failure.ts";
-import { TOOL_IDENTITY } from "../../../domain/rule-set/tool-identity.ts";
+import type { OutdatedForm, SharedLoadFailure } from "../../../domain/report/run-load-failure.ts";
 import {
   SETTINGS_FILE_NAME,
   VERSION_ONE_SETTINGS_FILE_NAME,
 } from "../../../domain/settings/settings-file.ts";
 import { mapArgumentProblemToText } from "../argument-problem-text.ts";
 import { projectionMissingLine, projectionProblemLine } from "../run-state-lines.ts";
-import { mapSymptomUnheldToText } from "../symptoms/symptom-lines.ts";
 import { mapConfigRootUntrackedToFields } from "./config-root-untracked-fields.ts";
 import { type FailureFieldsTable, mapFailureToFields } from "./failure-fields-table.ts";
 import { mapGitFailedDetailToFields } from "./git-failed-fields.ts";
 import { mapInstallRootCauseToText } from "./install-root-cause-text.ts";
 import { mapMalformedDetailToText } from "./malformed-detail-text.ts";
 import { MEASUREMENT_FAULT_FIELDS } from "./measurement-fault-fields.ts";
-import { mapRuleSetsFailureToFields } from "./rule-sets-failure-fields.ts";
 import { mapUpgradeWordingToCommand, type UpgradeWording } from "./upgrade-wording.ts";
 
 const ENGINE_NOT_ALLOWED = "engine-not-allowed";
 
 const CHECK_MISSING = "check-missing";
-
-const mapCatalogueNotReadToFields = (
-  request: UpgradeWording & { readonly failure: CatalogueNotRead },
-): readonly string[] => {
-  const { failure } = request;
-  switch (failure.reason.reason) {
-    case "absent":
-      return [
-        failure.kind,
-        `${failure.path}:`,
-        `the symptom catalogue is missing from this install; reinstall ${TOOL_IDENTITY.packageName}`,
-      ];
-    case "unreadable":
-      return [
-        failure.kind,
-        failure.path,
-        ...mapCatalogueReadFailureToFields({ ...request, failure: failure.reason.failure }),
-      ];
-  }
-};
-
-const mapCatalogueReadFailureToFields = (
-  request: UpgradeWording & { readonly failure: CatalogueReadFailure },
-): readonly string[] => {
-  const { failure, upgradeCommand } = request;
-  switch (failure.kind) {
-    case "rule-set-invalid":
-    case "rule-set-not-upgraded":
-      return mapRuleSetsFailureToFields({ failure, upgradeCommand });
-    case "file-unreadable":
-    case "file-malformed":
-    case "unsupported-version":
-    case "item-facts-in-page":
-      return mapSharedLoadFailureToFields({ failure, upgradeCommand });
-  }
-};
 
 const mapOutdatedFormToText = (
   request: UpgradeWording & { readonly outdated: OutdatedForm },
@@ -146,7 +102,6 @@ const SHARED_LOAD_FAILURE_FIELDS: FailureFieldsTable<SharedLoadFailure, UpgradeW
       ? projectionProblemLine({ ...failure, problem: failure.problem })
       : projectionMissingLine({ ...failure, unmeasured: failure.problem }),
   ],
-  "catalogue-not-read": mapCatalogueNotReadToFields,
   "upgrade-needed": (request) => [
     request.failure.kind,
     `${request.failure.path}:`,
@@ -157,7 +112,6 @@ const SHARED_LOAD_FAILURE_FIELDS: FailureFieldsTable<SharedLoadFailure, UpgradeW
     `${request.failure.path}:`,
     `this item holds its facts in a fenced json block, the layout before 3.0; run ${mapUpgradeWordingToCommand(request)}, which moves them into a .json file beside the page, and commit what it writes`,
   ],
-  "symptom-unheld": ({ failure }) => [failure.kind, mapSymptomUnheldToText({ failure })],
 };
 
 export const mapSharedLoadFailureToFields = (request: {

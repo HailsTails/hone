@@ -23,7 +23,7 @@ import {
   readNamedSettings,
   type NamedSettingsReading,
 } from "../application/run/settings/read-settings.ts";
-import { toolCatalogueOf } from "../application/run/tool-catalogue.ts";
+import { readToolCatalogue } from "../application/run/tool-catalogue.ts";
 import { createTouchedSet } from "../application/run/touched-set/touched-set-of.ts";
 import type {
   ProjectionStageRequest,
@@ -187,7 +187,7 @@ export const createCatalogueStages = (
   request: CatalogueStagesRequest,
 ): Pick<VersionTwoStages, "catalogue" | "settings"> => ({
   catalogue: () =>
-    toolCatalogueOf({
+    readToolCatalogue({
       fileText: request.ports.fileText,
       path: request.ports.path,
       installRoot: request.locations.installRoot,
