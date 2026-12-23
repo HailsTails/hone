@@ -173,6 +173,27 @@ describe("mapSharedLoadFailureToFields, failures worded under their own kind", (
         expect.stringContaining(UPGRADE_COMMAND),
       ],
     },
+    {
+      name: "a catalogue unreadable because an item holds its facts in its page",
+      failure: {
+        kind: "catalogue-not-read",
+        path: "node_modules/@hailstails/hone/rules/typescript",
+        reason: {
+          reason: "unreadable",
+          failure: {
+            kind: "item-facts-in-page",
+            path: "node_modules/@hailstails/hone/rules/typescript/symptoms/a.md",
+          },
+        },
+      },
+      fields: [
+        "catalogue-not-read",
+        "node_modules/@hailstails/hone/rules/typescript",
+        "item-facts-in-page",
+        "node_modules/@hailstails/hone/rules/typescript/symptoms/a.md:",
+        "this item holds its facts in a fenced json block, the layout before 3.0; run node /work/shop/node_modules/@hailstails/hone/src/hone.js upgrade --repo /work/shop, which moves them into a .json file beside the page, and commit what it writes",
+      ],
+    },
   ])("words $name", ({ failure, fields }) => {
     const worded = mapSharedLoadFailureToFields({ failure, upgradeCommand: UPGRADE_COMMAND });
 
