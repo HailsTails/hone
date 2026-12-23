@@ -1799,7 +1799,7 @@ describe("createNamedRunReport, findings and records", () => {
     expect(report).toEqual({
       ...EMPTY_REPORT,
       refused: [refused],
-      stale: [{ kind: "record", record: { placed: carried, reason: "credited-nothing" } }],
+      unjudged: [{ placed: carried, cause: "check-not-run" }],
       "record-notes": [catalogueNote],
       carried: [
         {
@@ -1863,11 +1863,11 @@ describe("createNamedRunReport, what the run could not measure", () => {
           file: projectionFile.value,
         },
       ],
-      stale: [
-        { kind: "record", record: { placed: debt, reason: "credited-nothing" } },
-        { kind: "record", record: { placed: location, reason: "credited-nothing" } },
+      unjudged: [
+        { placed: location, cause: "base-not-measured" },
+        { placed: debt, cause: "check-not-run" },
+        { placed: location, cause: "check-not-run" },
       ],
-      unjudged: [{ placed: location, cause: "base-not-measured" }],
       carried: [
         {
           place: { file: locationFile.value, index: 1 },
@@ -1933,9 +1933,9 @@ describe("createNamedRunReport, what the run could not measure", () => {
 
     expect(report).toEqual({
       ...EMPTY_REPORT,
-      stale: [
-        { kind: "record", record: { placed: debtA, reason: "credited-nothing" } },
-        { kind: "record", record: { placed: debtB, reason: "credited-nothing" } },
+      unjudged: [
+        { placed: debtA, cause: "check-not-run" },
+        { placed: debtB, cause: "check-not-run" },
       ],
       assessment: [{ concern: "forfeiture", assessedBy: "elsewhere", debts: 2 }],
     });
@@ -1963,15 +1963,15 @@ describe("createNamedRunReport, what the run could not measure", () => {
       ...EMPTY_REPORT,
       unmeasured: [],
       forfeited: [],
-      stale: [
-        { kind: "record", record: { placed: debtA, reason: "credited-nothing" } },
-        { kind: "record", record: { placed: debtB, reason: "credited-nothing" } },
+      unjudged: [
+        { placed: debtA, cause: "check-not-run" },
+        { placed: debtB, cause: "check-not-run" },
       ],
       assessment: [{ concern: "forfeiture", assessedBy: "later-change", debts: 2 }],
     });
   });
 
-  it("counts the carried records left to another run when forfeiture is left elsewhere and no base was measured, listing each both unjudged for its base and stale", () => {
+  it("counts the carried records left to another run when forfeiture is left elsewhere and no base was measured, listing each unjudged for its base and for the check no run held", () => {
     const fileA = createRepoPath("src/a.ts");
     assert(fileA.outcome === "ok");
     const fileB = createRepoPath("src/b.ts");
@@ -1998,20 +1998,12 @@ describe("createNamedRunReport, what the run could not measure", () => {
 
     expect(report).toEqual({
       ...EMPTY_REPORT,
-      stale: [
-        {
-          kind: "record",
-          record: {
-            placed: carried,
-            reason: "credited-nothing",
-          },
-        },
-      ],
       unjudged: [
         {
           placed: carried,
           cause: "base-not-measured",
         },
+        { placed: carried, cause: "check-not-run" },
       ],
       assessment: [
         { concern: "forfeiture", assessedBy: "elsewhere", debts: 0 },
@@ -2064,8 +2056,10 @@ describe("createNamedRunReport, what the run could not measure", () => {
     expect(report).toEqual({
       ...EMPTY_REPORT,
       unmeasured: [{ kind: "import-unmeasured", base: gitFailed }],
-      stale: [{ kind: "record", record: { placed: carried, reason: "credited-nothing" } }],
-      unjudged: [{ placed: carried, cause: "base-not-measured" }],
+      unjudged: [
+        { placed: carried, cause: "base-not-measured" },
+        { placed: carried, cause: "check-not-run" },
+      ],
       carried: [
         {
           place: { file: locationFile.value, index: 0 },
@@ -2100,8 +2094,10 @@ describe("createNamedRunReport, what the run could not measure", () => {
 
     expect(report).toEqual({
       ...EMPTY_REPORT,
-      stale: [{ kind: "record", record: { placed: carried, reason: "credited-nothing" } }],
-      unjudged: [{ placed: carried, cause: "base-not-measured" }],
+      unjudged: [
+        { placed: carried, cause: "base-not-measured" },
+        { placed: carried, cause: "check-not-run" },
+      ],
       carried: [
         {
           place: { file: locationFile.value, index: 0 },

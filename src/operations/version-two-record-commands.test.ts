@@ -1260,7 +1260,7 @@ describe("runVersionTwoPruneDebt, an exclude entry matching no tracked file", ()
       value: {
         base: { measured: "no", base: { state: "not-given" } },
         debts: {
-          removed: [{ place: counted.place, debt: counted.record, reason: "credited-nothing" }],
+          removed: [{ place: counted.place, debt: counted.record, reason: "file-gone" }],
           recounted: [],
         },
         records: [],

@@ -16,6 +16,7 @@ const mapCauseToLines = (request: {
       ];
     case "base-entry-unmapped":
     case "file-not-measured":
+    case "check-not-run":
       return unjudged.map(({ placed }) => `${address} ${cause}: ${recordPlaceText(placed)}`);
   }
 };

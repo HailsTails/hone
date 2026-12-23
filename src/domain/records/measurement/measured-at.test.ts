@@ -4,8 +4,10 @@ import { createCheckEngines } from "../../language-layer/rule-content.ts";
 import type { Check, Symptom } from "../../language-layer/symptom-catalogue.ts";
 import type { RepoPath } from "../../repository/repo-path-types.ts";
 import { createRepoPath } from "../../repository/repo-path.ts";
+import { areRepoPaths } from "../../repository/repo-paths.ts";
 import type { ReachedPlace } from "../answering/record-reach.ts";
 import {
+  type Measurement,
   type MeasurementIndex,
   createMeasurementIndex,
   mapPlaceToMeasurement,
@@ -174,6 +176,42 @@ describe("mapPlaceToMeasurement", () => {
 
     expect(measurement).toBe("not-run");
   });
+
+  it.each<{
+    readonly expected: Measurement;
+    readonly createSetting: (folder: RepoPath) => Partial<RunMeasurements>;
+  }>([
+    { expected: "gone", createSetting: () => ({}) },
+    { expected: "excluded", createSetting: (folder) => ({ excluded: [folder] }) },
+    { expected: "fixture", createSetting: (folder) => ({ fixtures: [folder] }) },
+    {
+      expected: "nested-repository",
+      createSetting: (folder) => ({ nestedRepositories: [folder] }),
+    },
+  ])(
+    "says $expected, not not-run, when no run selected the check either",
+    ({ expected, createSetting }) => {
+      const paths = { file: FILE_A, folder: "src" };
+      assert(areRepoPaths(paths));
+      const { file, folder } = paths;
+      const measurements: RunMeasurements = {
+        runs: [],
+        tracked: [],
+        nestedRepositories: [],
+        generated: [],
+        excluded: [],
+        fixtures: [],
+        ...createSetting(folder),
+      };
+
+      const measurement = mapPlaceToMeasurement({
+        measurements: createMeasurementIndex({ measurements, engines: ENGINES }),
+        reached: { ...AT_FILE_A, file },
+      });
+
+      expect(measurement).toBe(expected);
+    },
+  );
 
   it("says gone when the run selected the check and the place is no longer in the tree", () => {
     const fileA = createRepoPath(FILE_A);
