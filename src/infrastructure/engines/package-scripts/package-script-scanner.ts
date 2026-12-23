@@ -15,7 +15,7 @@ import type {
   ScriptOptionCause,
   UnreadableScriptForm,
 } from "../../../domain/runner/runner-result-types.ts";
-import { parsedJson } from "../../content-files/parsed-json.ts";
+import { mapTextToJson } from "../../content-files/parsed-json.ts";
 
 export type CheckSubject = { readonly check: CheckAddressText };
 export type ScannedRule<Subject extends object> = {
@@ -852,15 +852,15 @@ export type PackageScripts = Readonly<Record<string, string>>;
 export const trackedPackagePaths = (paths: readonly RepoPath[]): readonly RepoPath[] =>
   paths.filter((path) => basename(path) === "package.json");
 
-export const packageScriptsOf = (request: {
+export const mapTextToPackageScripts = (request: {
   readonly path: RepoPath;
   readonly text: string;
 }): Result<PackageScripts, RunnerFailure> => {
-  const json = parsedJson({ text: request.text });
+  const json = mapTextToJson({ text: request.text });
   if (json.outcome === "failed") {
     return {
       outcome: "failed",
-      error: { kind: "tool-failed", detail: `${request.path}: ${json.error}` },
+      error: { kind: "tool-failed", detail: `${request.path}: ${json.error.text}` },
     };
   }
   const packageJson = packageJsonSchema.safeParse(json.value);
@@ -896,7 +896,7 @@ export const packageScriptsReaderOf =
         error: { kind: "file-unreadable", file: packagePath, detail: text.error.detail },
       };
     }
-    return packageScriptsOf({ path: packagePath, text: text.value });
+    return mapTextToPackageScripts({ path: packagePath, text: text.value });
   };
 
 export type PackageScriptScanRequest<Subject extends object> = {

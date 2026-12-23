@@ -1,7 +1,7 @@
 import type { FileTextPort } from "../../src/application/ports/file-system/file-text-port.ts";
 import type { PathPort } from "../../src/application/ports/host/path-port.ts";
 import { SETTINGS_FILE_NAME } from "../../src/domain/settings/settings-file.ts";
-import { parsedJson } from "../../src/infrastructure/content-files/parsed-json.ts";
+import { mapTextToJson } from "../../src/infrastructure/content-files/parsed-json.ts";
 import { mapDocumentToSettingsFile } from "../../src/infrastructure/hone-config-file/settings-file.ts";
 import type { SampleSettingsPort } from "./sample-settings-port.ts";
 
@@ -18,14 +18,14 @@ export const createSampleSettingsPort = (options: {
         error: { kind: "sample-settings-unread", path: source, detail: text.error.detail },
       };
     }
-    const document = parsedJson({ text: text.value });
+    const document = mapTextToJson({ text: text.value });
     if (document.outcome === "failed") {
       return {
         outcome: "failed",
         error: {
           kind: "sample-settings-refused",
           path: source,
-          fault: { kind: "malformed", detail: document.error },
+          fault: { kind: "malformed", detail: document.error.text },
         },
       };
     }

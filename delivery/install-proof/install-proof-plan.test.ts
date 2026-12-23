@@ -2,16 +2,16 @@ import { describe, expect, it } from "vitest";
 
 import {
   consumerSettingsOf,
-  installedVersionOf,
+  readInstalledVersion,
   judgedStep,
   mapOutputToPackagePages,
   mapUnavailablePeersToLines,
   minimumReleaseAgeOf,
-  packageManagerPinOf,
+  readPackageManagerPin,
   packagedConsumerManifest,
   packagedScriptsOf,
   type StepExpectation,
-  toolchainPinsOf,
+  readToolchainPins,
 } from "./install-proof-plan.ts";
 
 declare global {
@@ -279,9 +279,9 @@ describe("mapOutputToPackagePages", () => {
   });
 });
 
-describe("toolchainPinsOf, over this package's own package.json read as a build-time raw module", () => {
+describe("readToolchainPins, over this package's own package.json read as a build-time raw module", () => {
   it("pins only typescript, at its floor, for a TypeScript floor consumer", () => {
-    const toolchainPins = toolchainPinsOf({
+    const toolchainPins = readToolchainPins({
       developmentManifest: packageFiles["../../package.json"],
       toolchain: "typescript-floor",
     });
@@ -293,7 +293,7 @@ describe("toolchainPinsOf, over this package's own package.json read as a build-
   });
 
   it("pins every peer at the development version this package is built with for a current consumer", () => {
-    const toolchainPins = toolchainPinsOf({
+    const toolchainPins = readToolchainPins({
       developmentManifest: packageFiles["../../package.json"],
       toolchain: "current",
     });
@@ -310,7 +310,7 @@ describe("toolchainPinsOf, over this package's own package.json read as a build-
   });
 
   it("pins TypeScript and typescript-eslint at their floors, ESLint at the latest 9, for an ESLint 9 consumer", () => {
-    const toolchainPins = toolchainPinsOf({
+    const toolchainPins = readToolchainPins({
       developmentManifest: packageFiles["../../package.json"],
       toolchain: "eslint-9",
     });
@@ -327,7 +327,7 @@ describe("toolchainPinsOf, over this package's own package.json read as a build-
   });
 
   it("pins Oxlint and the typescript-eslint floor for an Oxlint floor consumer", () => {
-    const toolchainPins = toolchainPinsOf({
+    const toolchainPins = readToolchainPins({
       developmentManifest: packageFiles["../../package.json"],
       toolchain: "oxlint-floor",
     });
@@ -345,7 +345,7 @@ describe("toolchainPinsOf, over this package's own package.json read as a build-
   });
 
   it("pins every peer and the jiti config loader at the development versions for a TypeScript config consumer", () => {
-    const pins = toolchainPinsOf({
+    const pins = readToolchainPins({
       developmentManifest: packageFiles["../../package.json"],
       toolchain: "typescript-config",
     });
@@ -363,7 +363,7 @@ describe("toolchainPinsOf, over this package's own package.json read as a build-
   });
 
   it("pins every peer but the typescript-eslint plugin at the development versions for a consumer without that plugin", () => {
-    const pins = toolchainPinsOf({
+    const pins = readToolchainPins({
       developmentManifest: packageFiles["../../package.json"],
       toolchain: "without-typescript-eslint-plugin",
     });
@@ -375,7 +375,7 @@ describe("toolchainPinsOf, over this package's own package.json read as a build-
   });
 
   it("fails naming a config loader with no development pin", () => {
-    const pins = toolchainPinsOf({
+    const pins = readToolchainPins({
       developmentManifest:
         '{ "peerDependencies": { "typescript": ">=4.8.4 <7.0.0", "eslint": "^10.15.0", "@typescript-eslint/parser": "^8.73.0", "@typescript-eslint/eslint-plugin": "^8.73.0" }, "devDependencies": { "typescript": "6.0.3", "eslint": "10.15.0", "@typescript-eslint/parser": "8.73.0", "@typescript-eslint/eslint-plugin": "8.73.0" } }',
       toolchain: "typescript-config",
@@ -391,13 +391,13 @@ describe("toolchainPinsOf, over this package's own package.json read as a build-
   });
 
   it("fails on a manifest that is not JSON", () => {
-    const pins = toolchainPinsOf({ developmentManifest: "{", toolchain: "typescript-floor" });
+    const pins = readToolchainPins({ developmentManifest: "{", toolchain: "typescript-floor" });
 
     expect(pins.outcome).toBe("failed");
   });
 
   it("fails naming a peer whose floor has no development pin", () => {
-    const toolchainPins = toolchainPinsOf({
+    const toolchainPins = readToolchainPins({
       developmentManifest:
         '{ "peerDependencies": { "typescript": ">=4.8.4 <7.0.0" }, "devDependencies": {} }',
       toolchain: "typescript-floor",
@@ -413,7 +413,7 @@ describe("toolchainPinsOf, over this package's own package.json read as a build-
   });
 
   it("fails when a floor pin aliases a different package than the peer it stands for", () => {
-    const toolchainPins = toolchainPinsOf({
+    const toolchainPins = readToolchainPins({
       developmentManifest:
         '{ "peerDependencies": { "typescript": ">=4.8.4 <7.0.0" }, "devDependencies": { "typescript-floor": "npm:typescript-legacy@4.8.4" } }',
       toolchain: "typescript-floor",
@@ -431,7 +431,7 @@ describe("toolchainPinsOf, over this package's own package.json read as a build-
   });
 
   it("fails when a pinned package is not a declared peer", () => {
-    const toolchainPins = toolchainPinsOf({
+    const toolchainPins = readToolchainPins({
       developmentManifest:
         '{ "peerDependencies": {}, "devDependencies": { "typescript-floor": "npm:typescript@4.8.4" } }',
       toolchain: "typescript-floor",
@@ -489,7 +489,7 @@ describe("the proof cases", () => {
 
 describe("the pnpm a consumer installs with", () => {
   it("is the exact pnpm release this package pins", () => {
-    const packageManagerPin = packageManagerPinOf({
+    const packageManagerPin = readPackageManagerPin({
       developmentManifest: packageFiles["../../package.json"],
     });
 
@@ -501,7 +501,7 @@ describe("the pnpm a consumer installs with", () => {
   });
 
   it("fails naming a manifest that pins no package manager", () => {
-    const packageManagerPin = packageManagerPinOf({ developmentManifest: "{}" });
+    const packageManagerPin = readPackageManagerPin({ developmentManifest: "{}" });
 
     expect(packageManagerPin).toEqual({
       outcome: "failed",
@@ -547,9 +547,9 @@ describe("the pnpm a consumer installs with", () => {
   });
 });
 
-describe("installedVersionOf", () => {
+describe("readInstalledVersion", () => {
   it("reads the version an installed package's manifest names", () => {
-    const installedVersion = installedVersionOf({
+    const installedVersion = readInstalledVersion({
       manifestText: '{ "name": "zod", "version": "4.4.3" }',
     });
 
@@ -561,8 +561,8 @@ describe("installedVersionOf", () => {
 
   it("fails naming a manifest that names no version", () => {
     const refusedVersions = [
-      installedVersionOf({ manifestText: '{ "name": "zod" }' }),
-      installedVersionOf({ manifestText: "{" }),
+      readInstalledVersion({ manifestText: '{ "name": "zod" }' }),
+      readInstalledVersion({ manifestText: "{" }),
     ];
 
     expect(refusedVersions).toEqual([

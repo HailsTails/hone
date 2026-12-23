@@ -32,14 +32,13 @@ describe("runLoadFailureSchema, a failure no context owns yet", () => {
     expect(parsed).toEqual({ success: true, data: failure });
   });
 
-  it("reads a malformed file's detail back whole", () => {
+  it.each([
+    { kind: "parser-text", parser: "json", text: "Unexpected token }" },
+    { kind: "unconverted", text: "form a names unregistered check b#c" },
+  ])("reads a malformed file's $kind back whole", (detail) => {
     const failure = {
       context: "shared",
-      failure: {
-        kind: "file-malformed",
-        path: "/repo/hone.config.json",
-        detail: { kind: "unconverted", text: "form a names unregistered check b#c" },
-      },
+      failure: { kind: "file-malformed", path: "/repo/hone.config.json", detail },
     };
 
     const parsed = runLoadFailureSchema.safeParse(failure);

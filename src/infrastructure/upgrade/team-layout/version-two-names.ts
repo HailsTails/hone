@@ -14,7 +14,7 @@ import {
 import { findUnowedPointFaults } from "../../../domain/language-layer/owed-points.ts";
 import type { VersionTwoLoadFailure } from "../../../domain/report/load-failure.ts";
 import type { Result } from "../../../domain/result.ts";
-import { parsedJson } from "../../content-files/parsed-json.ts";
+import { mapTextToJson } from "../../content-files/parsed-json.ts";
 import {
   caseWireSchema,
   catalogueFileSchema,
@@ -180,16 +180,9 @@ export const readVersionTwoNames = (request: {
       error: { kind: "file-unreadable", path, detail: text.error.detail },
     };
   }
-  const document = parsedJson({ text: text.value });
+  const document = mapTextToJson({ text: text.value });
   if (document.outcome === "failed") {
-    return {
-      outcome: "failed",
-      error: {
-        kind: "file-malformed",
-        path,
-        detail: { kind: "unconverted", text: document.error },
-      },
-    };
+    return { outcome: "failed", error: { kind: "file-malformed", path, detail: document.error } };
   }
   const names = versionTwoNamesSchema.safeParse(document.value);
   return names.success

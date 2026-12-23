@@ -13,7 +13,6 @@ export default [...checks,
   name: "hone/answered/tangled-function#nested-ternary",
   files: [
     "delivery/bound-result/bound-result.ts",
-    "delivery/packaging/building/package-plan.ts",
     "src/application/upgrade/record-answers/record-answers.ts",
     "src/infrastructure/engines/walker/failure-shaped-as-success/empty-catch/empty-catch.ts",
   ],
