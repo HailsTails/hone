@@ -151,16 +151,30 @@ describe("observeProjection", () => {
     expect(configured).not.toHaveBeenCalled();
   });
 
-  it("carries the override that comes after the projection, with the scope's config, when the scope is not included", () => {
-    const override = { files: ["src/wide.ts"], rules: ["max-params"] };
-
+  it.each([
+    {
+      name: "the override that comes after the projection, with the scope's config",
+      overriding: { files: ["src/wide.ts"], rules: ["max-params"] },
+      cause: {
+        kind: "oxlint-override-after-projection",
+        config: "packages/app/.oxlintrc.json",
+        rules: ["max-params"],
+        files: ["src/wide.ts"],
+      },
+    },
+    {
+      name: "that nothing extends the projection when no override follows it",
+      overriding: undefined,
+      cause: { kind: "oxlint-projection-not-extended" },
+    },
+  ])("gives $name as why the scope is not included", ({ overriding, cause }) => {
     const observation = observeProjection({
       ...REQUEST,
       scope: { ...PACKAGE_SCOPE, files: [PACKAGE_VALUE] },
       rules: [{ binding: bindCheck(PARAMETER_COUNT_CHECK), rule: MAX_PARAMS }],
       configured: () => ({
         outcome: "ok",
-        value: { state: "not-included", overriding: override },
+        value: { state: "not-included", overriding },
       }),
     });
 
@@ -170,7 +184,7 @@ describe("observeProjection", () => {
         ...NOTHING_FOUND,
         state: "not-included",
         file: PACKAGE_PROJECTION,
-        overriding: { config: "packages/app/.oxlintrc.json", override },
+        cause,
       },
     });
   });

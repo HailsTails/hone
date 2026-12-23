@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
 
-import { COMMANDS_AFTERWARDS } from "../../../../domain/runner/checks-run-report.ts";
 import { STALE_PROJECTION_STATES } from "../../../../domain/runner/runner-result-types.ts";
 import { readDocumentFields } from "../../../content-files/document-fields.ts";
 import {
@@ -447,16 +446,12 @@ describe("namedChecksRunResultSchema", () => {
       ...REPORT,
       projection: "not-included",
       projectionFile: "hone.eslint.mjs",
-      recovery: { kind: "engine-instructions", detail: "include the projected rules last" },
+      cause: { kind: "eslint-file-outside-projection" },
       slices: [
         {
           file: "pkg/hone.eslint.mjs",
           state: "unconfigured",
-          recovery: {
-            kind: "engine-instructions",
-            detail: "add a configuration",
-            afterwards: "check",
-          },
+          cause: { kind: "eslint-config-absent" },
         },
       ],
       unprojectedFolders: [{ folder: "pkg/src", selectionFolder: "pkg" }],
@@ -509,16 +504,12 @@ describe("namedChecksRunResultSchema", () => {
         {
           file: "packages/c/hone.eslint.mjs",
           state: "unconfigured",
-          recovery: {
-            kind: "engine-instructions",
-            detail: "packages/c has no eslint configuration file on disk",
-            afterwards: "check",
-          },
+          cause: { kind: "eslint-config-absent" },
         },
         {
           file: "packages/d/hone.oxlint.json",
           state: "not-included",
-          recovery: { kind: "engine-instructions", detail: "extend ./hone.oxlint.json last" },
+          cause: { kind: "oxlint-projection-not-extended" },
         },
       ],
     };
@@ -532,12 +523,12 @@ describe("namedChecksRunResultSchema", () => {
   });
 });
 
-it("carries the engine's instructions on a projection not included", () => {
+it("carries why a projection is not included", () => {
   const report = {
     ...REPORT,
     projection: "not-included",
     projectionFile: "hone.eslint.mjs",
-    recovery: { kind: "engine-instructions", detail: "spread hone.eslint.mjs last" },
+    cause: { kind: "eslint-file-outside-projection" },
   };
 
   const parsed = namedChecksRunResultSchema.safeParse({ outcome: "ok", value: report });
@@ -545,38 +536,15 @@ it("carries the engine's instructions on a projection not included", () => {
   expect(parsed).toEqual({ success: true, data: { outcome: "ok", value: report } });
 });
 
-it("rejects a slice nothing loads whose instructions name a step other than project or check afterwards", () => {
-  const report = {
-    ...REPORT,
-    slices: [
-      {
-        file: "packages/c/hone.eslint.mjs",
-        state: "unconfigured",
-        recovery: {
-          kind: "engine-instructions",
-          detail: "packages/c has no configuration",
-          afterwards: "lint",
-        },
-      },
-    ],
-  };
-
-  const parsed = namedChecksRunResultSchema.safeParse({ outcome: "ok", value: report });
-
-  expect(parsed.success).toBe(false);
-});
-
-it("rejects a slice nothing loads whose instructions do not say what comes afterwards", () => {
-  const report = {
-    ...REPORT,
-    slices: [
-      {
-        file: "packages/c/hone.eslint.mjs",
-        state: "unconfigured",
-        recovery: { kind: "engine-instructions", detail: "packages/c has no configuration" },
-      },
-    ],
-  };
+it("rejects a slice nothing loads given a cause for one left out", () => {
+  const slices = [
+    {
+      file: "packages/c/hone.eslint.mjs",
+      state: "unconfigured",
+      cause: { kind: "eslint-file-outside-projection" },
+    },
+  ];
+  const report = { ...REPORT, slices };
 
   const parsed = namedChecksRunResultSchema.safeParse({ outcome: "ok", value: report });
 
@@ -607,23 +575,3 @@ it.each(STALE_PROJECTION_STATES)("accepts a report whose projection is %s", (pro
 
   expect(parsed).toEqual({ success: true, data: { outcome: "ok", value: report } });
 });
-
-it.each(COMMANDS_AFTERWARDS)(
-  "accepts a slice nothing loads whose instructions name %s afterwards",
-  (afterwards) => {
-    const report = {
-      ...REPORT,
-      slices: [
-        {
-          file: "packages/c/hone.eslint.mjs",
-          state: "unconfigured",
-          recovery: { kind: "engine-instructions", detail: "add a configuration", afterwards },
-        },
-      ],
-    };
-
-    const parsed = namedChecksRunResultSchema.safeParse({ outcome: "ok", value: report });
-
-    expect(parsed).toEqual({ success: true, data: { outcome: "ok", value: report } });
-  },
-);

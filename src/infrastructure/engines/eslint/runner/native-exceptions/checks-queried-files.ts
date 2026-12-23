@@ -10,6 +10,7 @@ import type { RepoPath } from "../../../../../domain/repository/repo-path-types.
 import { isRepoPath } from "../../../../../domain/repository/repo-path.ts";
 import type { Result } from "../../../../../domain/result.ts";
 import type { CheckNativeException } from "../../../../../domain/runner/check-observations.ts";
+import type { NotIncludedCause } from "../../../../../domain/runner/projection-cause.ts";
 import type { RunnerFailure } from "../../../../../domain/runner/runner-failure.ts";
 import type { TeamConfigFault } from "../../../../../domain/runner/team-config-fault.ts";
 import type { TestFiles } from "../../../../../domain/settings/test-files.ts";
@@ -31,7 +32,6 @@ import {
   mapCheckedFileToSetting,
   type ProjectionEffect,
 } from "./checks-rule-effects.ts";
-import type { ProjectionMiss } from "./projection-miss.ts";
 
 type Outcome<Value> = Result<Value, RunnerFailure>;
 
@@ -274,7 +274,7 @@ export type ProjectionRequest = {
   readonly testFiles: TestFiles;
 };
 
-const listUnconfiguredRules = (request: ProjectionRequest): readonly ProjectionMiss[] =>
+const listUnconfiguredRules = (request: ProjectionRequest): readonly NotIncludedCause[] =>
   request.selected
     .filter(
       (entry) =>
@@ -287,19 +287,24 @@ const listUnconfiguredRules = (request: ProjectionRequest): readonly ProjectionM
           ),
         }) === "not-in-effect",
     )
-    .map(({ ruleId }): ProjectionMiss => ({ reason: "rule-unconfigured", ruleId }));
+    .map(({ ruleId }): NotIncludedCause => ({ kind: "eslint-rule-unconfigured", ruleId }));
 
 const listUnappliedRecord = (request: {
   readonly checked: CheckedFile;
   readonly ruleId: string;
-}): readonly ProjectionMiss[] => {
-  const setting = mapCheckedFileToSetting(request);
-  return setting === "off"
-    ? []
-    : [{ reason: "record-unapplied", file: request.checked.file, ruleId: request.ruleId, setting }];
+}): readonly NotIncludedCause[] => {
+  const recorded = { recordedFile: request.checked.file, ruleId: request.ruleId };
+  switch (mapCheckedFileToSetting(request)) {
+    case "off":
+      return [];
+    case "on":
+      return [{ kind: "eslint-recorded-rule-on", ...recorded }];
+    case "unconfigured":
+      return [{ kind: "eslint-recorded-rule-unconfigured", ...recorded }];
+  }
 };
 
-const listUnappliedRecords = (request: ProjectionRequest): readonly ProjectionMiss[] =>
+const listUnappliedRecords = (request: ProjectionRequest): readonly NotIncludedCause[] =>
   request.queried.checked.flatMap((checked) =>
     mapFileToReachedChecks({
       selected: request.selected,
@@ -314,14 +319,14 @@ const listUnappliedRecords = (request: ProjectionRequest): readonly ProjectionMi
       .flatMap(({ ruleId }) => listUnappliedRecord({ checked, ruleId })),
   );
 
-export const listProjectionMisses = (request: ProjectionRequest): readonly ProjectionMiss[] => [
+export const listProjectionMisses = (request: ProjectionRequest): readonly NotIncludedCause[] => [
   ...listUnconfiguredRules(request),
   ...listUnappliedRecords(request),
 ];
 
 export const mapProjectionToJudgedMiss = (
   request: ProjectionRequest,
-): ProjectionMiss | undefined => {
+): NotIncludedCause | undefined => {
   const [judged] = listProjectionMisses(request);
   return judged;
 };
