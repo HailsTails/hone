@@ -6,7 +6,10 @@ import { baseRefusalSchema } from "../engines/protocol/child-measurement/base-re
 import { anchorSchema } from "../engines/protocol/runner-module/anchor-schema.ts";
 import { checkSettingsWireSchema } from "../hone-config-file/check-settings-wire.ts";
 import { readDocumentFields } from "./document-fields.ts";
-import { clauseSettingDeclarationsSchema } from "./rule-sets/rule-set-documents.ts";
+import {
+  allowCaseSchema,
+  clauseSettingDeclarationsSchema,
+} from "./rule-sets/rule-set-documents.ts";
 import {
   caseWireSchema,
   recipeExampleWireSchema,
@@ -160,6 +163,24 @@ describe("readDocumentFields", () => {
           kind: "field-refused",
           path: ["owes"],
           refusal: { kind: "list-too-short", minimum: 1 },
+        },
+      ],
+    });
+  });
+
+  it("gives the most a list may hold", () => {
+    const fields = readDocumentFields({
+      schema: allowCaseSchema,
+      document: { name: "kept", fileName: "a.ts", source: "", expectedLines: [4] },
+    });
+
+    expect(fields).toEqual({
+      outcome: "failed",
+      error: [
+        {
+          kind: "field-refused",
+          path: ["expectedLines"],
+          refusal: { kind: "list-too-long", maximum: 0 },
         },
       ],
     });
