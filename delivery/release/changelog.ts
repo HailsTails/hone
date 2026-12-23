@@ -1,8 +1,13 @@
 import type { Result } from "../../src/domain/result.ts";
 import type { ChangeEntry, ChangeType } from "../commit-subject/conventional-subject.ts";
-import { channelOf, type ReleaseChannel, versionOf } from "./release-version.ts";
+import { channelOf, createVersion, type ReleaseChannel } from "./release-version.ts";
 
 export const CHANGELOG_FILE = "CHANGELOG.md";
+
+export type ChangelogRefusal =
+  | { readonly kind: "section-present"; readonly version: string }
+  | { readonly kind: "group-unfoldable"; readonly heading: string; readonly group: string }
+  | { readonly kind: "line-unfoldable"; readonly heading: string; readonly line: string };
 
 const GROUPS_IN_ORDER = ["Breaking changes", "Features", "Fixes", "Other changes"] as const;
 
@@ -75,17 +80,14 @@ const sectionOfLines = (request: {
     ...GROUPS_IN_ORDER.flatMap((group) => groupBlock({ group, lines: request.lines })),
   ].join("\n");
 
-export const changelogWithSection = (request: {
+export const createSectionedChangelog = (request: {
   readonly changelog: string;
   readonly version: string;
   readonly section: string;
-}): Result<string, string> => {
+}): Result<string, ChangelogRefusal> => {
   const lines = request.changelog.split("\n");
   if (lines.includes(headingOf(request))) {
-    return {
-      outcome: "failed",
-      error: `${CHANGELOG_FILE} already has a section for ${request.version}`,
-    };
+    return { outcome: "failed", error: { kind: "section-present", version: request.version } };
   }
   const newest = lines.findIndex((line) => line.startsWith(SECTION_HEADING_PREFIX));
   if (newest === -1) {
@@ -122,14 +124,14 @@ const foldedLineOf = (request: {
   readonly heading: string;
   readonly state: FoldingState;
   readonly line: string;
-}): Result<FoldingState, string> => {
+}): Result<FoldingState, ChangelogRefusal> => {
   if (request.line.startsWith(GROUP_HEADING_PREFIX)) {
     const name = request.line.slice(GROUP_HEADING_PREFIX.length);
     const group = GROUPS_IN_ORDER.find((candidate) => candidate === name);
     return group === undefined
       ? {
           outcome: "failed",
-          error: `${request.heading} has a group, ${name}, that cannot be folded`,
+          error: { kind: "group-unfoldable", heading: request.heading, group: name },
         }
       : { outcome: "ok", value: { group, found: request.state.found } };
   }
@@ -146,18 +148,18 @@ const foldedLineOf = (request: {
     ? { outcome: "ok", value: request.state }
     : {
         outcome: "failed",
-        error: `${request.heading} has a line, ${JSON.stringify(request.line)}, that cannot be folded`,
+        error: { kind: "line-unfoldable", heading: request.heading, line: request.line },
       };
 };
 
 const changeLinesOfSection = (request: {
   readonly lines: readonly string[];
   readonly bounds: SectionBounds;
-}): Result<readonly ChangeLine[], string> => {
+}): Result<readonly ChangeLine[], ChangelogRefusal> => {
   const heading = request.lines[request.bounds.start] ?? "";
   const folded = request.lines
     .slice(request.bounds.start + 1, request.bounds.end)
-    .reduce<Result<FoldingState, string>>(
+    .reduce<Result<FoldingState, ChangelogRefusal>>(
       (soFar, line) =>
         soFar.outcome === "failed" ? soFar : foldedLineOf({ heading, state: soFar.value, line }),
       { outcome: "ok", value: { group: undefined, found: [] } },
@@ -168,7 +170,7 @@ const changeLinesOfSection = (request: {
 const mapHeadingToChannel = (request: {
   readonly line: string;
 }): ReleaseChannel | "not-a-release" => {
-  const version = versionOf({ text: request.line.slice(SECTION_HEADING_PREFIX.length) });
+  const version = createVersion({ text: request.line.slice(SECTION_HEADING_PREFIX.length) });
   return version.outcome === "ok" ? channelOf({ version: version.value }) : "not-a-release";
 };
 
@@ -203,16 +205,16 @@ const foldedOnce = (request: {
 
 export type FoldedChangelog = { readonly text: string; readonly folded: number };
 
-export const changelogWithFoldedSection = (request: {
+export const createFoldedChangelog = (request: {
   readonly changelog: string;
   readonly version: string;
   readonly channel: ReleaseChannel;
   readonly entries: readonly ChangeEntry[];
-}): Result<FoldedChangelog, string> => {
+}): Result<FoldedChangelog, ChangelogRefusal> => {
   const lines = request.changelog.split("\n");
   const folded =
     request.channel === "stable" ? sectionsSinceLastStable({ lines }).toReversed() : [];
-  const carried = folded.reduce<Result<readonly ChangeLine[], string>>(
+  const carried = folded.reduce<Result<readonly ChangeLine[], ChangelogRefusal>>(
     (soFar, bounds) => {
       if (soFar.outcome === "failed") {
         return soFar;
@@ -229,7 +231,7 @@ export const changelogWithFoldedSection = (request: {
   }
   const fresh = request.entries.map((entry) => changeLineOf({ entry }));
   const kept = foldedOnce({ carried: carried.value, fresh });
-  const written = changelogWithSection({
+  const written = createSectionedChangelog({
     changelog: lines
       .filter(
         (_line, index) => !folded.some((bounds) => index >= bounds.start && index < bounds.end),
