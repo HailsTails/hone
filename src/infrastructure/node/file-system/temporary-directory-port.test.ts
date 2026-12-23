@@ -5,7 +5,7 @@ import type { Result } from "../../../domain/result.ts";
 import { absolutePathSchema } from "../../content-files/absolute-path.ts";
 import { createDefaultPathPort } from "../path-port.ts";
 import { createDefaultDirectoryTreePort } from "./directory-tree-port.ts";
-import { createDefaultFileTextPort } from "./file-system-port.ts";
+import { createDefaultFileRemovalPort, createDefaultFileTextPort } from "./file-system-port.ts";
 import {
   createFreshDirectory,
   createTemporaryDirectoryOutside,
@@ -185,4 +185,82 @@ it("uses a fresh directory under the parent it is given and removes it after use
     path: expect.stringMatching(/^\.scratch-[^/\\]+$/),
   });
   expect(listed).toEqual({ outcome: "ok", value: [] });
+});
+
+it.each([
+  {
+    name: "succeeds",
+    used: { outcome: "ok", value: "used" },
+    expected: {
+      outcome: "failed",
+      error: { kind: "temporary-directory-failed", detail: expect.any(String) },
+    },
+  },
+  {
+    name: "fails",
+    used: { outcome: "failed", error: { kind: "tool-failed" } },
+    expected: { outcome: "failed", error: { kind: "tool-failed" } },
+  },
+] as const)(
+  "gives back the right failure when the directory cannot be removed after a use that $name",
+  ({ used, expected }) => {
+    const root = createDefaultPathPort({}).resolve({ path: import.meta.dirname });
+    assert(root.outcome === "ok");
+    const text = createDefaultFileTextPort({});
+    const directories = createDefaultDirectoryTreePort();
+    const files = createDefaultFileRemovalPort({});
+    const use = vi
+      .fn<(folder: AbsolutePath) => Result<"used", { readonly kind: "tool-failed" }>>()
+      .mockImplementationOnce((folder) => {
+        directories.remove({ path: folder });
+        text.write({ path: folder, text: "" });
+        onTestFinished(() => {
+          files.remove({ path: folder });
+        });
+        return used;
+      });
+
+    const temporary = withTemporaryDirectory({ outside: root.value, use });
+
+    expect(temporary).toEqual(expected);
+  },
+);
+
+it("gives back the failure to make a fresh directory under a parent that is not there, without using it", () => {
+  const root = createDefaultPathPort({}).resolve({ path: import.meta.dirname });
+  assert(root.outcome === "ok");
+  const parent = absolutePathSchema.parse(`${root.value}/absent-parent`);
+  const use = vi.fn<(folder: AbsolutePath) => Result<"used", { readonly kind: "tool-failed" }>>();
+
+  const fresh = withFreshDirectory({ parent, prefix: "x-", use });
+
+  expect(fresh).toEqual({
+    outcome: "failed",
+    error: { kind: "temporary-directory-failed", detail: expect.any(String) },
+  });
+  expect(use).not.toHaveBeenCalled();
+});
+
+it("gives back the refused temporary root without using a directory", () => {
+  const path = createDefaultPathPort({});
+  const root = path.resolve({ path: import.meta.dirname });
+  assert(root.outcome === "ok");
+  const allocated = createTemporaryDirectoryOutside({ outside: root.value });
+  assert(allocated.outcome === "ok");
+  onTestFinished(() => {
+    createDefaultDirectoryTreePort().remove({ path: allocated.value });
+  });
+  const temporaryRoot = absolutePathSchema.parse(path.directoryOf({ path: allocated.value }));
+  const use = vi.fn<(folder: AbsolutePath) => Result<"used", { readonly kind: "tool-failed" }>>();
+
+  const temporary = withTemporaryDirectory({ outside: temporaryRoot, use });
+
+  expect(temporary).toEqual({
+    outcome: "failed",
+    error: {
+      kind: "temporary-directory-failed",
+      detail: "The system temporary directory must be outside the checked repository",
+    },
+  });
+  expect(use).not.toHaveBeenCalled();
 });

@@ -321,10 +321,10 @@ describe("runConfiguredOxlint", () => {
       disableConfiguration: "disable-inspection.json",
       rules: ["typescript/no-explicit-any"],
       sources: [{ fileName: "src/__tests__/a.ts", source: "" }],
-      measurement: { kind: "raw", config: expect.stringMatching(/\/\.oxlintrc\.json$/u) },
+      measurement: { kind: "raw", config: expect.stringMatching(/[/\\]\.oxlintrc\.json$/u) },
       arguments: [
         "--config",
-        expect.stringMatching(/\/\.oxlintrc\.json$/u),
+        expect.stringMatching(/[/\\]\.oxlintrc\.json$/u),
         "--disable-nested-config",
         "--no-error-on-unmatched-pattern",
         "--no-ignore",
