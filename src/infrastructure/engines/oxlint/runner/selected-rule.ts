@@ -1,17 +1,21 @@
 import { z } from "zod";
 
-import { moduleFileForm } from "../../../../application/ports/host/module-extension.ts";
-import { isRepoPath } from "../../../../domain/repository/repo-path.ts";
 import type { Result } from "../../../../domain/result.ts";
 import {
   type HoneCheckOptions,
   nonNullAssertionMessage,
 } from "../../../../domain/rule-set/check-options.ts";
 import { createRuleSetFacts } from "../../../../domain/rule-set/rule-set-facts.ts";
-import type { CheckBinding } from "../../../../domain/runner/check-binding.ts";
+import type { CheckBinding, LintCheckBinding } from "../../../../domain/runner/check-binding.ts";
+import type { PieceFault } from "../../../../domain/runner/piece-fault.ts";
 import type { RunnerFailure } from "../../../../domain/runner/runner-failure.ts";
 import type { ReadonlyJsonValue } from "../../../../domain/settings/json-values/json-value.ts";
+import { readDocumentFields } from "../../../content-files/document-fields.ts";
 import { createDefaultPathPort } from "../../../node/path-port.ts";
+import {
+  pluginModulePathSchema,
+  pluginNamespaceSchema,
+} from "../../protocol/plugin-settings/plugin-source-schema.ts";
 import {
   optionsByEditionSchema,
   ruleOptionsOf,
@@ -58,31 +62,24 @@ const optionFields = {
   optionsByEdition: optionsByEditionSchema.optional(),
 };
 
-const settingsSchema = z.union([
-  z.strictObject({ rule: z.enum(OXLINT_RULES), ...optionFields }),
-  z.strictObject({
-    pluginNamespace: z.string().regex(/^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/),
-    rule: z.string().min(1),
-    module: z
-      .string()
-      .refine((module) => isRepoPath(module) && moduleFileForm({ text: module }) === "module-file"),
-    peer: z.literal("typescript-eslint").optional(),
-    ...optionFields,
-  }),
-]);
+const nativeSettingsSchema = z.strictObject({ rule: z.enum(OXLINT_RULES), ...optionFields });
+
+const pluginSettingsSchema = z.strictObject({
+  pluginNamespace: pluginNamespaceSchema,
+  rule: z.string().min(1),
+  module: pluginModulePathSchema,
+  peer: z.literal("typescript-eslint").optional(),
+  ...optionFields,
+});
 
 const path = createDefaultPathPort({});
 
 const createPieceFailure = (request: {
   readonly pieceRoot: string;
-  readonly detail: string;
+  readonly fault: PieceFault;
 }): Result<never, RunnerFailure> => ({
   outcome: "failed",
-  error: {
-    kind: "piece-invalid",
-    pieceRoot: request.pieceRoot,
-    detail: { kind: "unconverted", text: request.detail },
-  },
+  error: { kind: "piece-invalid", pieceRoot: request.pieceRoot, detail: request.fault },
 });
 
 export type SelectedOxlintRule =
@@ -105,42 +102,58 @@ export const listPeerFolders = (rules: readonly SelectedOxlintRule[]): readonly 
     rule.kind === "plugin" && rule.peerFolder !== undefined ? [rule.peerFolder] : [],
   );
 
-export const readRule = (request: {
-  readonly binding: CheckBinding;
+const mapBindingToOptions = (request: {
+  readonly binding: LintCheckBinding;
+  readonly settings: Parameters<typeof ruleOptionsOf>[0]["settings"];
+}): readonly ReadonlyJsonValue[] => {
+  const { checkOptions, edition } = request.binding;
+  return checkOptions.kind === "piece"
+    ? ruleOptionsOf({ settings: request.settings, edition })
+    : createArguments(checkOptions);
+};
+
+const readNativeRule = (request: {
+  readonly binding: LintCheckBinding;
 }): Result<SelectedOxlintRule, RunnerFailure> => {
   const { binding } = request;
-  if (binding.engine !== "oxlint") {
-    return createPieceFailure({ pieceRoot: binding.pieceRoot, detail: "Expected an Oxlint check" });
-  }
-  const parsed = settingsSchema.safeParse(binding.settings);
-  if (!parsed.success) {
+  const read = readDocumentFields({ schema: nativeSettingsSchema, document: binding.settings });
+  if (read.outcome === "failed") {
     return createPieceFailure({
       pieceRoot: binding.pieceRoot,
-      detail: z.prettifyError(parsed.error),
+      fault: { kind: "settings-refused", fields: read.error },
     });
   }
-  const settings = parsed.data;
-  const { checkOptions } = binding;
-  const options =
-    checkOptions.kind === "piece"
-      ? ruleOptionsOf({ settings, edition: binding.edition })
-      : createArguments(checkOptions);
-  if (!("pluginNamespace" in settings)) {
-    return { outcome: "ok", value: { kind: "native", id: settings.rule, options } };
+  const options = mapBindingToOptions({ binding, settings: read.value });
+  return { outcome: "ok", value: { kind: "native", id: read.value.rule, options } };
+};
+
+const readPluginRule = (request: {
+  readonly binding: LintCheckBinding;
+}): Result<SelectedOxlintRule, RunnerFailure> => {
+  const { binding } = request;
+  const { address, pieceRoot } = binding;
+  const read = readDocumentFields({ schema: pluginSettingsSchema, document: binding.settings });
+  if (read.outcome === "failed") {
+    return createPieceFailure({
+      pieceRoot,
+      fault: { kind: "settings-refused", fields: read.error },
+    });
   }
   if (createRuleSetFacts(binding).checks === "pieces") {
     return createPieceFailure({
-      pieceRoot: binding.pieceRoot,
-      detail: "Expected a built-in Hone check",
+      pieceRoot,
+      fault: { kind: "oxlint-plugin-on-team-check", address },
     });
   }
+  const settings = read.value;
+  const options = mapBindingToOptions({ binding, settings });
   if (
     settings.rule === "naming-convention" &&
     options.some((option) => typeof option === "object" && option !== null && "types" in option)
   ) {
     return createPieceFailure({
-      pieceRoot: binding.pieceRoot,
-      detail: "Oxlint naming rules require options without type filters",
+      pieceRoot,
+      fault: { kind: "oxlint-naming-options-typed", address },
     });
   }
   const namespace = settings.pluginNamespace;
@@ -150,9 +163,25 @@ export const readRule = (request: {
       kind: "plugin",
       namespace,
       id: `${namespace}/${settings.rule}`,
-      module: path.join({ segments: [binding.pieceRoot, settings.module] }),
-      ...(settings.peer === undefined ? {} : { peerFolder: binding.pieceRoot }),
+      module: path.join({ segments: [pieceRoot, settings.module] }),
+      ...(settings.peer === undefined ? {} : { peerFolder: pieceRoot }),
       options,
     },
   };
+};
+
+export const readRule = (request: {
+  readonly binding: CheckBinding;
+}): Result<SelectedOxlintRule, RunnerFailure> => {
+  const { binding } = request;
+  const { address, pieceRoot, settings } = binding;
+  if (binding.engine !== "oxlint") {
+    return createPieceFailure({
+      pieceRoot,
+      fault: { kind: "check-on-another-engine", address, engine: binding.engine, runner: "oxlint" },
+    });
+  }
+  return typeof settings === "object" && settings !== null && "pluginNamespace" in settings
+    ? readPluginRule({ binding })
+    : readNativeRule({ binding });
 };

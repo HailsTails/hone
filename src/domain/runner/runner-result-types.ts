@@ -128,6 +128,12 @@ export type StaleProjectionState = StaleProjectionStates[number];
 
 export const STALE_PROJECTION_STATES: StaleProjectionStates = ["missing", "out-of-date"];
 
+type OxlintOutputs = readonly ["diagnostics", "configuration"];
+
+export type OxlintOutput = OxlintOutputs[number];
+
+export const OXLINT_OUTPUTS: OxlintOutputs = ["diagnostics", "configuration"];
+
 export type CaseVerdict = {
   readonly caseName: string;
   readonly flaggedLines: readonly number[];

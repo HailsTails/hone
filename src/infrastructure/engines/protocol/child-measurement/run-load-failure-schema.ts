@@ -29,6 +29,7 @@ import {
 } from "./check-setting-refusal-schema.ts";
 import { fieldRefusedSchema } from "./field-refused-schema.ts";
 import { gitFailureSchema } from "./git-failure-schema.ts";
+import { installRootCauseSchema } from "./install-root-cause-schema.ts";
 import { jsonTextSchema, unconvertedTextSchema } from "./passed-on-text-schema.ts";
 import { recordsFailureSchema } from "./records-failure-schema.ts";
 import { ruleSetFaultSchema } from "./rule-set-fault-schema.ts";
@@ -337,13 +338,7 @@ const sharedLoadFailureSchema = z.discriminatedUnion("kind", [
   z.strictObject({
     kind: z.literal("install-root-unresolvable"),
     url: z.string(),
-    cause: z.discriminatedUnion("kind", [
-      z.strictObject({
-        kind: z.literal("entry-unresolved"),
-        detail: z.string(),
-      }),
-      z.strictObject({ kind: z.literal("root-not-absolute"), foldersAbove: z.number() }),
-    ]),
+    cause: installRootCauseSchema,
   }),
   z.strictObject({ kind: z.literal("file-unwritable"), path: z.string(), detail: z.string() }),
   z.strictObject({ kind: z.literal("file-unremovable"), file: repoPathSchema, detail: z.string() }),

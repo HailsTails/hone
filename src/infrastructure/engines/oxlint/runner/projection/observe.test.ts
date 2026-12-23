@@ -260,8 +260,8 @@ describe("observeProjection", () => {
       error: {
         kind: "tool-failed",
         detail: {
-          kind: "unconverted",
-          text: "Oxlint reported a disable in an unrequested file: src/other.ts",
+          kind: "oxlint-disable-unrequested",
+          files: ["src/other.ts"],
         },
       },
     });
@@ -540,4 +540,96 @@ describe("observeProjection", () => {
       });
     },
   );
+
+  it("says which source could not be read, and lints nothing", () => {
+    const repoRoot = createAbsoluteRoot("C:/repo");
+    assert(repoRoot.outcome === "ok");
+    const paths = everyOk({
+      entries: ["hone.oxlint.json", ".oxlintrc.json", "src/value.ts"] as const,
+      resolve: createRepoPath,
+    });
+    assert(paths.outcome === "ok");
+    const [projection, config, file] = paths.value;
+    const configured = vi.fn<typeof runConfiguredOxlint>();
+
+    const observation = observeProjection({
+      scope: {
+        directory: undefined,
+        file: projection,
+        config,
+        files: [file],
+        generated: { kind: "write", file: projection, text: "{}\n" },
+      },
+      repoRoot: repoRoot.value,
+      testFiles: DEFAULT_TEST_FILES,
+      rules: [],
+      fileText: {
+        read: vi
+          .fn<FileTextPort["read"]>()
+          .mockReturnValueOnce(PROJECTION_READ)
+          .mockReturnValueOnce({
+            outcome: "failed",
+            error: { kind: "unreadable", path: "C:/repo/src/value.ts", detail: "EACCES" },
+          }),
+        exists: () => "absent",
+      },
+      resolveCli: vi.fn(),
+      disableConfiguration: "/install/disable-inspection.json",
+      configured,
+    });
+
+    expect(observation).toEqual({
+      outcome: "failed",
+      error: { kind: "file-unreadable", file: "src/value.ts", detail: "EACCES" },
+    });
+    expect(configured).not.toHaveBeenCalled();
+  });
+
+  it("runs Oxlint in a package scope's own folder, and at the repository root for the root scope", () => {
+    const repoRoot = createAbsoluteRoot("C:/repo");
+    assert(repoRoot.outcome === "ok");
+    const paths = everyOk({
+      entries: [
+        "packages/app/hone.oxlint.json",
+        "packages/app/.oxlintrc.json",
+        "packages/app/src/value.ts",
+        "packages/app",
+      ] as const,
+      resolve: createRepoPath,
+    });
+    assert(paths.outcome === "ok");
+    const [projection, config, file, directory] = paths.value;
+    const configured = vi.fn<typeof runConfiguredOxlint>().mockReturnValue({
+      outcome: "ok",
+      value: { state: "not-included", overriding: undefined },
+    });
+    const scope = {
+      file: projection,
+      config,
+      files: [file],
+      generated: { kind: "write", file: projection, text: "{}\n" },
+    } as const;
+    const request = {
+      repoRoot: repoRoot.value,
+      testFiles: DEFAULT_TEST_FILES,
+      rules: [],
+      fileText: {
+        read: vi.fn<FileTextPort["read"]>().mockReturnValue(PROJECTION_READ),
+        exists: vi.fn<FileTextPort["exists"]>(),
+      },
+      resolveCli: vi
+        .fn<Parameters<typeof observeProjection>[0]["resolveCli"]>()
+        .mockReturnValue({ outcome: "ok", value: "/oxlint" }),
+      disableConfiguration: "/install/disable-inspection.json",
+      configured,
+    };
+
+    observeProjection({ ...request, scope: { ...scope, directory } });
+    observeProjection({ ...request, scope: { ...scope, directory: undefined } });
+
+    const [[inPackage], [atRoot]] = configured.mock.calls;
+
+    expect(inPackage.folder).toBe("C:/repo/packages/app");
+    expect(atRoot.folder).toBe("C:/repo");
+  });
 });
