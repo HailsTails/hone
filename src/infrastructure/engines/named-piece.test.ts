@@ -216,6 +216,61 @@ describe("readNamedPiece", () => {
     });
   });
 
+  it.each([
+    {
+      moduleScope: "piece" as const,
+      segments: [
+        "/install",
+        "src",
+        "infrastructure",
+        "engines",
+        "oxlint",
+        "claimed-type",
+        "non-null-assertions",
+      ],
+    },
+    {
+      moduleScope: "runner" as const,
+      segments: ["/install", "src", "infrastructure", "engines", "oxlint", "runner"],
+    },
+    {
+      moduleScope: "shared" as const,
+      segments: ["/install", "src", "infrastructure", "engines", "protocol", "plugin-rules"],
+    },
+  ])(
+    "finds the modules of an implementation another check points at, in $moduleScope scope",
+    ({ moduleScope, segments }) => {
+      const claimedType = createCatalogueName("claimed-type");
+      assert(claimedType.outcome === "ok");
+      const castExpressions = createCatalogueName("cast-expressions");
+      assert(castExpressions.outcome === "ok");
+      const join = vi.fn<PathPort["join"]>().mockReturnValue("/install/joined");
+      const read = vi
+        .fn<FileTextPort["read"]>()
+        .mockReturnValueOnce({
+          outcome: "ok",
+          value:
+            '{"version":2,"implementation":{"symptom":"claimed-type","check":"non-null-assertions"}}',
+        })
+        .mockReturnValueOnce({
+          outcome: "ok",
+          value: `{"version":2,"anchor":{"kind":"file"},"moduleScope":"${moduleScope}","settings":{"module":"assertions.ts"}}`,
+        });
+
+      const piece = readNamedPiece({
+        ...SUBJECT,
+        mechanism: "oxlint",
+        symptom: claimedType.value,
+        check: castExpressions.value,
+        path: { join },
+        fileText: { exists: () => "present", read },
+      });
+
+      expect(piece.outcome).toBe("ok");
+      expect(join).toHaveBeenLastCalledWith({ segments });
+    },
+  );
+
   it("reads the team's own settings for a check with a built-in name", () => {
     const positionalParameters = createCatalogueName("positional-parameters");
     assert(positionalParameters.outcome === "ok");
@@ -598,7 +653,7 @@ describe("readNamedPiece", () => {
     });
   });
 
-  it("names the check beside the JSON parser's own words when the declaration is not JSON", () => {
+  it("passes on the JSON parser's own words when the declaration is not JSON", () => {
     const ambientRandomness = createCatalogueName("ambient-randomness");
     assert(ambientRandomness.outcome === "ok");
     const directCall = createCatalogueName("direct-call");
@@ -619,10 +674,7 @@ describe("readNamedPiece", () => {
       error: {
         kind: "file-malformed",
         path: PIECE_PATH,
-        detail: {
-          kind: "unconverted",
-          text: expect.stringMatching(/^ambient-randomness#direct-call: .*no json/u),
-        },
+        detail: { kind: "parser-text", parser: "json", text: expect.stringContaining("no json") },
       },
     });
   });

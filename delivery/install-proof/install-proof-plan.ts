@@ -3,7 +3,7 @@ import { z } from "zod";
 import type { Result } from "../../src/domain/result.ts";
 import { TOOL_IDENTITY, type ToolIdentity } from "../../src/domain/rule-set/tool-identity.ts";
 import type { UnavailablePeer, UnavailablePeers } from "../../src/domain/runner/runner-failure.ts";
-import { parsedJson } from "../../src/infrastructure/content-files/parsed-json.ts";
+import { mapTextToJson } from "../../src/infrastructure/content-files/parsed-json.ts";
 import { mapRunLoadFailureToLines } from "../../src/infrastructure/printed-report/load-failures/load-failure-lines.ts";
 
 export type EntryKind = "folder" | "file";
@@ -1223,13 +1223,13 @@ const floorVersions = (request: {
     { outcome: "ok", value: {} },
   );
 
-export const toolchainPinsOf = (request: {
+export const readToolchainPins = (request: {
   readonly developmentManifest: string;
   readonly toolchain: ProofToolchain;
 }): Result<FloorPins, ManifestFailure> => {
-  const parsed = parsedJson({ text: request.developmentManifest });
+  const parsed = mapTextToJson({ text: request.developmentManifest });
   if (parsed.outcome === "failed") {
-    return manifestInvalid({ detail: parsed.error });
+    return manifestInvalid({ detail: parsed.error.text });
   }
   const manifest = toolchainManifestSchema.safeParse(parsed.value);
   return manifest.success
@@ -1239,12 +1239,12 @@ export const toolchainPinsOf = (request: {
 
 const packageManagerPinSchema = z.object({ packageManager: z.string().min(1) });
 
-export const packageManagerPinOf = (request: {
+export const readPackageManagerPin = (request: {
   readonly developmentManifest: string;
 }): Result<string, ManifestFailure> => {
-  const parsed = parsedJson({ text: request.developmentManifest });
+  const parsed = mapTextToJson({ text: request.developmentManifest });
   if (parsed.outcome === "failed") {
-    return manifestInvalid({ detail: parsed.error });
+    return manifestInvalid({ detail: parsed.error.text });
   }
   const manifest = packageManagerPinSchema.safeParse(parsed.value);
   return manifest.success
@@ -1269,12 +1269,12 @@ export const minimumReleaseAgeOf = (request: {
 
 const installedManifestSchema = z.object({ version: z.string().min(1) });
 
-export const installedVersionOf = (request: {
+export const readInstalledVersion = (request: {
   readonly manifestText: string;
 }): Result<string, ManifestFailure> => {
-  const parsed = parsedJson({ text: request.manifestText });
+  const parsed = mapTextToJson({ text: request.manifestText });
   if (parsed.outcome === "failed") {
-    return manifestInvalid({ detail: parsed.error });
+    return manifestInvalid({ detail: parsed.error.text });
   }
   const manifest = installedManifestSchema.safeParse(parsed.value);
   return manifest.success

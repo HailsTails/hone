@@ -198,7 +198,7 @@ describe("createNamedCheckExamplesRepository", () => {
     });
   });
 
-  it("is file-malformed when the examples are not JSON", () => {
+  it("passes on the JSON parser's own words when the examples are not JSON", () => {
     const installRoot = createAbsoluteRoot(INSTALL_ROOT);
     assert(installRoot.outcome === "ok");
     const fileText: FileTextPort = {
@@ -230,7 +230,7 @@ describe("createNamedCheckExamplesRepository", () => {
       error: {
         kind: "file-malformed",
         path: EXAMPLES_PATH,
-        detail: { kind: "unconverted", text: expect.stringContaining("no json") },
+        detail: { kind: "parser-text", parser: "json", text: expect.stringContaining("no json") },
       },
     });
   });

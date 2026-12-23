@@ -255,7 +255,7 @@ describe("readDisciplineFile", () => {
       error: {
         kind: "file-malformed",
         path: DISCIPLINE_PATH,
-        detail: { kind: "unconverted", text: expect.any(String) },
+        detail: { kind: "parser-text", parser: "json", text: expect.any(String) },
       },
     });
   });
@@ -594,7 +594,7 @@ describe("readSummarisedDisciplineFile", () => {
       error: {
         kind: "file-malformed",
         path: DISCIPLINE_PATH,
-        detail: { kind: "unconverted", text: expect.any(String) },
+        detail: { kind: "parser-text", parser: "json", text: expect.any(String) },
       },
     });
   });

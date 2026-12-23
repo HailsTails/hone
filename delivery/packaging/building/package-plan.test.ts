@@ -212,6 +212,47 @@ describe("packagePlanOf", () => {
     });
   });
 
+  it("finds the module of a check that points at another check's implementation in that check's folder", () => {
+    const declaration =
+      "src/infrastructure/engines/walker/test-switched-off/skipped-tests/piece.json";
+
+    const packagePlan = packagePlanOf({
+      sourcePaths: [declaration],
+      pieces: [
+        {
+          path: declaration,
+          text: '{"version":2,"settings":{"module":"switches.ts"},"implementation":{"symptom":"focused","check":"focused-tests"}}',
+        },
+      ],
+    });
+
+    expect(packagePlan).toEqual({
+      outcome: "ok",
+      value: {
+        entryPoints: [
+          "src/hone.ts",
+          "src/eslint-plugin.ts",
+          "src/namespace-plugin.ts",
+          "src/reused-eslint-rules.ts",
+          "src/reused-typescript-eslint-rules.ts",
+          "src/rule-set.ts",
+          "src/testing.ts",
+          "src/walker.ts",
+          "src/infrastructure/engines/walker/focused/focused-tests/switches.ts",
+        ],
+        command: "src/hone.js",
+        copied: [],
+        pieces: [
+          {
+            path: "src/infrastructure/engines/walker/test-switched-off/skipped-tests/piece.json",
+            text: '{\n  "version": 2,\n  "settings": {\n    "module": "switches.js"\n  },\n  "implementation": {\n    "symptom": "focused",\n    "check": "focused-tests"\n  }\n}\n',
+          },
+        ],
+        exported: [],
+      },
+    });
+  });
+
   it("builds the one command, each public entry, each runner and each piece module a shipped piece names, copies the documents and pages a check reads, rewrites each piece's module paths and exports the built plugin modules", () => {
     const eslintPiece = {
       path: "src/infrastructure/engines/eslint/CD-14/piece.json",
@@ -342,7 +383,7 @@ describe("packagePlanOf", () => {
   it("rewrites only the module keys of each clause's settings, leaving a rule option or top-level field of that name alone", () => {
     const piece = {
       path: "src/infrastructure/engines/eslint/CD-14/piece.json",
-      text: '{ "version": 1, "module": "top.ts", "clauses": [ { "clause": "class-syntax", "module": "clause.ts", "settings": { "pluginNamespace": "hone", "pluginModule": "cd14/cd14.eslint-plugin.ts", "rule": "no-class", "options": [ { "module": "option.ts" } ] } } ] }',
+      text: '{ "version": 1, "module": "top.ts", "settings": { "module": "top-setting.ts" }, "clauses": [ { "clause": "class-syntax", "module": "clause.ts", "settings": { "pluginNamespace": "hone", "pluginModule": "cd14/cd14.eslint-plugin.ts", "rule": "no-class", "options": [ { "module": "option.ts" } ] } } ] }',
     };
 
     const packagePlan = packagePlanOf({ sourcePaths: SOURCE_PATHS, pieces: [piece] });
@@ -385,7 +426,7 @@ describe("packagePlanOf", () => {
         pieces: [
           {
             path: "src/infrastructure/engines/eslint/CD-14/piece.json",
-            text: '{\n  "version": 1,\n  "module": "top.ts",\n  "clauses": [\n    {\n      "clause": "class-syntax",\n      "module": "clause.ts",\n      "settings": {\n        "pluginNamespace": "hone",\n        "pluginModule": "cd14/cd14.eslint-plugin.js",\n        "rule": "no-class",\n        "options": [\n          {\n            "module": "option.ts"\n          }\n        ]\n      }\n    }\n  ]\n}\n',
+            text: '{\n  "version": 1,\n  "module": "top.ts",\n  "settings": {\n    "module": "top-setting.ts"\n  },\n  "clauses": [\n    {\n      "clause": "class-syntax",\n      "module": "clause.ts",\n      "settings": {\n        "pluginNamespace": "hone",\n        "pluginModule": "cd14/cd14.eslint-plugin.js",\n        "rule": "no-class",\n        "options": [\n          {\n            "module": "option.ts"\n          }\n        ]\n      }\n    }\n  ]\n}\n',
           },
         ],
         exported: ["src/infrastructure/engines/eslint/CD-14/cd14/cd14.eslint-plugin.js"],
