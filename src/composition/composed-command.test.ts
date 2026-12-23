@@ -155,7 +155,7 @@ describe("commandOf", () => {
 
   it("prints a run failure the run gives, with no upgrade command when no repository was located", async () => {
     const failure: RunLoadFailure = {
-      context: "shared",
+      context: "command-line",
       failure: { kind: "not-ready-yet", what: { thing: "command", command: "split-records" } },
     };
     const expected = mapRunLoadFailureToOutcome({ failure, upgradeCommand: undefined });

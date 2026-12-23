@@ -558,7 +558,7 @@ describe("runRecordCommands", () => {
         failure: {
           kind: "run-failed",
           failure: {
-            context: "shared",
+            context: "command-line",
             failure: { kind: "unexpected-error", detail: "the run threw" },
           },
         },

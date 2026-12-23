@@ -19,7 +19,10 @@ const measureInProcess = async (request: {
   readonly measuring: Measuring;
 }): Promise<Result<readonly NamedEngineRun[], RunLoadFailure>> => {
   if (INSTALLED_PORTS.outcome === "failed") {
-    return { outcome: "failed", error: { context: "shared", failure: INSTALLED_PORTS.error } };
+    return {
+      outcome: "failed",
+      error: { context: "command-line", failure: INSTALLED_PORTS.error },
+    };
   }
   const { tree, ...locations } = request.measuring;
   const stages = {

@@ -108,7 +108,7 @@ const runCommand = async (request: {
       error: {
         kind: "run-failed",
         failure: {
-          context: "shared",
+          context: "command-line",
           failure: { kind: "unexpected-error", detail: failureDetailOf({ thrown }) },
         },
       },

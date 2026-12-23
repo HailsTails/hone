@@ -1,3 +1,4 @@
+import type { CommandLineFailure } from "../command-line/command-line-failure.ts";
 import type { RecordsSplitFault } from "../records/discipline-exceptions/exceptions-file-fault.ts";
 import type { RepositoryFailure } from "../repository/repository-failure.ts";
 import type { EngineId } from "../rule-set/identifier-types.ts";
@@ -5,17 +6,9 @@ import type { RuleSetLayoutFailure, RuleSetsFailure } from "../rule-set/rule-set
 import type { RunnerFailures } from "../runner/runner-failure.ts";
 import type { RunnerModuleFault } from "../runner/runner-module-fault.ts";
 import type { RuleSetNameFailure } from "../settings/settings-file-failure.ts";
-import type { ArgumentProblem } from "./argument-problem.ts";
-import type { InstallRootCause } from "./install-root-cause.ts";
 import type { MalformedDetail } from "./malformed-detail.ts";
 
 export type LoadFailure =
-  | { readonly kind: "arguments-invalid"; readonly problem: ArgumentProblem }
-  | {
-      readonly kind: "install-root-unresolvable";
-      readonly url: string;
-      readonly cause: InstallRootCause;
-    }
   | { readonly kind: "file-unreadable"; readonly path: string; readonly detail: string }
   | { readonly kind: "file-malformed"; readonly path: string; readonly detail: MalformedDetail }
   | { readonly kind: "file-unwritable"; readonly path: string; readonly detail: string }
@@ -50,7 +43,6 @@ export type LoadFailure =
   | { readonly kind: "piece-missing"; readonly address: string; readonly mechanism: EngineId }
   | { readonly kind: "item-facts-in-page"; readonly path: string }
   | { readonly kind: "selection-absent"; readonly repo: string }
-  | { readonly kind: "unexpected-error"; readonly detail: string }
   | {
       readonly kind: "runner-failed";
       readonly mechanism: EngineId;
@@ -58,7 +50,8 @@ export type LoadFailure =
     }
   | RuleSetsFailure
   | RuleSetNameFailure
-  | RepositoryFailure;
+  | RepositoryFailure
+  | Exclude<CommandLineFailure, { readonly kind: "not-ready-yet" }>;
 
 type CatalogueFileFailure = Extract<
   LoadFailure,
