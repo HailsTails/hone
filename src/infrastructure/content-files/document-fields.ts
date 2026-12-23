@@ -45,6 +45,11 @@ const mapTooSmallToRefusal = (request: {
   return origin === "number" ? { kind: "number-too-small", minimum } : { kind: "fits-no-form" };
 };
 
+const mapTooBigToRefusal = (request: { readonly issue: z.core.$ZodIssueTooBig }): FieldRefusal =>
+  request.issue.origin === "array"
+    ? { kind: "list-too-long", maximum: Number(request.issue.maximum) }
+    : { kind: "fits-no-form" };
+
 const mapMisformedTextToRefusal = (request: {
   readonly issue: z.core.$ZodIssueInvalidStringFormat;
 }): FieldRefusal => {
@@ -99,6 +104,8 @@ const mapRefusedValueToRefusal = (request: { readonly issue: RefusedValue }): Fi
       return mapWrongTypeToRefusal({ issue });
     case "too_small":
       return mapTooSmallToRefusal({ issue });
+    case "too_big":
+      return mapTooBigToRefusal({ issue });
     case "invalid_format":
       return mapMisformedTextToRefusal({ issue });
     case "invalid_value":
@@ -108,7 +115,6 @@ const mapRefusedValueToRefusal = (request: { readonly issue: RefusedValue }): Fi
     case "invalid_union":
       return mapUnmatchedUnionToRefusal({ issue });
     case "invalid_element":
-    case "too_big":
     case "not_multiple_of":
     case "custom":
       return { kind: "fits-no-form" };

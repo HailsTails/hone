@@ -9,6 +9,7 @@ describe("mapFieldRefusedToFields", () => {
     { refusal: { kind: "wrong-type", type: "integer" }, given: [expect.any(String), "integer"] },
     { refusal: { kind: "text-too-short", minimum: 7 }, given: [expect.stringMatching(/\b7\b/u)] },
     { refusal: { kind: "list-too-short", minimum: 7 }, given: [expect.stringMatching(/\b7\b/u)] },
+    { refusal: { kind: "list-too-long", maximum: 7 }, given: [expect.stringMatching(/\b7\b/u)] },
     { refusal: { kind: "number-too-small", minimum: 7 }, given: [expect.stringMatching(/\b7\b/u)] },
     {
       refusal: { kind: "value-not-allowed", allowed: [1, "2"] },
