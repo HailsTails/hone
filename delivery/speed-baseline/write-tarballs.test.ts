@@ -8,7 +8,7 @@ import type { HonePackagePort } from "./hone-package-port.ts";
 import { writeTarballs } from "./write-tarballs.ts";
 
 describe("writeTarballs", () => {
-  it("checks out and packs the baseline revision, then packs the head, naming each side's root", () => {
+  it("checks out and packs the baseline revision, then packs the head", () => {
     const roots = everyOk({
       entries: [
         "/work/baseline/b.tgz",
@@ -59,8 +59,8 @@ describe("writeTarballs", () => {
         tarballs: {
           outcome: "ok",
           value: {
-            baseline: { tarball: "/work/baseline/b.tgz", root: "/work/baseline" },
-            head: { tarball: "/work/hone/h.tgz", root: "/work/hone" },
+            baseline: "/work/baseline/b.tgz",
+            head: "/work/hone/h.tgz",
           },
         },
       },
@@ -69,7 +69,7 @@ describe("writeTarballs", () => {
     });
   });
 
-  it("gives the baseline's tarball and root to both sides, and packs nothing else, when calibrating", () => {
+  it("gives the baseline's tarball to both sides, and packs nothing else, when calibrating", () => {
     const roots = everyOk({
       entries: ["/work/baseline/b.tgz", "/work/baseline", "/work/hone"] as const,
       resolve: createAbsoluteRoot,
@@ -109,8 +109,8 @@ describe("writeTarballs", () => {
         tarballs: {
           outcome: "ok",
           value: {
-            baseline: { tarball: "/work/baseline/b.tgz", root: "/work/baseline" },
-            head: { tarball: "/work/baseline/b.tgz", root: "/work/baseline" },
+            baseline: "/work/baseline/b.tgz",
+            head: "/work/baseline/b.tgz",
           },
         },
       },

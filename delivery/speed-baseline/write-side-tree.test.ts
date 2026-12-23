@@ -51,7 +51,7 @@ describe("writeSideTree", () => {
         command: installedEntry,
         resolvedHone: "/i/node_modules/hone",
       },
-      root: baselineRoot,
+      settingsRoot: baselineRoot,
       sample,
     });
 
@@ -111,7 +111,7 @@ describe("writeSideTree", () => {
         command: installedEntry,
         resolvedHone: "/work/install/node_modules/hone",
       },
-      root: baselineRoot,
+      settingsRoot: baselineRoot,
       sample,
     });
 
@@ -169,7 +169,7 @@ describe("writeSideTree", () => {
         command: installedEntry,
         resolvedHone: "/work/install/node_modules/hone",
       },
-      root: honeRoot,
+      settingsRoot: honeRoot,
       sample,
     });
 
@@ -225,7 +225,7 @@ describe("writeSideTree", () => {
         command: installedEntry,
         resolvedHone: "/work/install/node_modules/hone",
       },
-      root: baselineRoot,
+      settingsRoot: baselineRoot,
       sample,
     });
 

@@ -74,7 +74,7 @@ describe("writeSample", () => {
     });
   });
 
-  it("writes the sample's temporary folder inside its copy", () => {
+  it("writes the sample's temporary folder outside its copy", () => {
     const roots = everyOk({
       entries: [
         "/work/head",
@@ -111,7 +111,7 @@ describe("writeSample", () => {
 
     expect(writeTemporaryFolder).toHaveBeenCalledWith({
       place: "sample",
-      copy: "/work/head/samples/2",
+      outside: "/work/head/samples/2",
     });
   });
 

@@ -9,7 +9,7 @@ import type { SideInstall } from "./write-side-install.ts";
 import type { SideInstalls } from "./write-side-installs.ts";
 import type { SideSample } from "./write-side-tree.ts";
 import type { SideTrees } from "./write-side-trees.ts";
-import type { PackedSide, Tarballs } from "./write-tarballs.ts";
+import type { Tarballs } from "./write-tarballs.ts";
 
 export type SpeedSidesMade = {
   readonly installs: readonly AbsolutePath[];
@@ -37,7 +37,7 @@ export type WriteSpeedSidesStages = {
   }) => SideInstalls;
   readonly writeSideTrees: (request: {
     readonly installs: Readonly<Record<SpeedSide, SideInstall>>;
-    readonly roots: Readonly<Record<SpeedSide, AbsolutePath>>;
+    readonly settingsRoot: AbsolutePath;
     readonly sample: SideSample;
   }) => SideTrees;
   readonly cleanUp: CleanUpPhase;
@@ -65,15 +65,14 @@ type WriteSpeedSidesRequest = {
 
 const writeRecordedSides = (
   request: WriteSpeedSidesRequest & {
-    readonly packed: Readonly<Record<SpeedSide, PackedSide>>;
     readonly made: SpeedSidesMade;
     readonly installs: Readonly<Record<SpeedSide, SideInstall>>;
   },
 ): SpeedSidesWrite => {
-  const { stages, repo, packed, made } = request;
+  const { stages, repo, made } = request;
   const recorded = stages.writeSideTrees({
     installs: request.installs,
-    roots: { baseline: packed.baseline.root, head: packed.head.root },
+    settingsRoot: request.headRoot,
     sample: request.sample,
   });
   return recorded.trees.outcome === "failed"
@@ -103,10 +102,9 @@ const writePackedSides = (
     const leftovers = stages.cleanUp({ repo, installs: [], checkouts: written.checkouts });
     return { written: { outcome: "failed", error: written.tarballs.error }, leftovers };
   }
-  const packed = written.tarballs.value;
   const installed = stages.writeSideInstalls({
     repo,
-    tarballs: { baseline: packed.baseline.tarball, head: packed.head.tarball },
+    tarballs: written.tarballs.value,
     tree: request.tree,
   });
   const made = { installs: installed.directories, checkouts: written.checkouts };
@@ -115,7 +113,11 @@ const writePackedSides = (
         written: { outcome: "failed", error: installed.installs.error },
         leftovers: stages.cleanUp({ repo, ...made }),
       }
-    : writeRecordedSides({ ...request, packed, made, installs: installed.installs.value });
+    : writeRecordedSides({
+        ...request,
+        made,
+        installs: installed.installs.value,
+      });
 };
 
 export const writeSpeedSides = (request: WriteSpeedSidesRequest): SpeedSidesWrite => {
