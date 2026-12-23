@@ -1,5 +1,6 @@
 import { moduleExtensionOf } from "../../../../application/ports/host/module-extension.ts";
 import type { Result } from "../../../../domain/result.ts";
+import type { CheckBinding } from "../../../../domain/runner/check-binding.ts";
 import type { RunnerFailures } from "../../../../domain/runner/runner-failure.ts";
 import { createDefaultEntryKindPort } from "../../../node/file-system/file-system-port.ts";
 import { createDefaultFileTextPort } from "../../../node/file-system/file-text-port.ts";
@@ -61,11 +62,11 @@ export const loadImportSpecifierSites = (): Promise<
       : { outcome: "ok", value: createImportSpecifierSites({ parse: parse.value }) },
   );
 
-export const loadLandingDirectives = (): Promise<
-  Result<(request: TypeLandingRequest) => TypeLanding, RunnerFailures>
-> =>
+export const loadLandingDirectives = (request: {
+  readonly bindings: readonly CheckBinding[];
+}): Promise<Result<(request: TypeLandingRequest) => TypeLanding, RunnerFailures>> =>
   parsePort.then((parse) =>
     parse.outcome === "failed"
       ? parse
-      : { outcome: "ok", value: createLandingDirectivesReader({ parse: parse.value }) },
+      : { outcome: "ok", value: createLandingDirectivesReader({ parse: parse.value, ...request }) },
   );

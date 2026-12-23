@@ -5,6 +5,7 @@ import type {
   RunnerLocation,
 } from "../../../../application/ports/engine/runner-location.ts";
 import type { Result } from "../../../../domain/result.ts";
+import type { CheckBinding } from "../../../../domain/runner/check-binding.ts";
 import type { CheckNativeException } from "../../../../domain/runner/check-observations.ts";
 import { checkNativeExceptionSchema } from "../checks/check-wire.ts";
 import { runnerModuleAt } from "../runner-module/runner-module-at.ts";
@@ -27,7 +28,9 @@ export type ReadLintLanding = (
 ) => Result<readonly CheckNativeException[], "unread">;
 
 export type LandingReaders = {
-  readonly loadWalker: () => Promise<Result<ReadTypeLanding, RunnerInvalid | RunnerFailed>>;
+  readonly loadWalker: (request: {
+    readonly bindings: readonly CheckBinding[];
+  }) => Promise<Result<ReadTypeLanding, RunnerInvalid | RunnerFailed>>;
   readonly loadEslint: () => Promise<Result<ReadLintLanding, RunnerInvalid | RunnerFailed>>;
 };
 
@@ -36,7 +39,7 @@ const UNREAD: Result<never, "unread"> = { outcome: "failed", error: "unread" };
 const anyCallSchema = z.function({ input: [z.unknown()], output: z.unknown() });
 
 const walkerModuleSchema = z.object({
-  loadLandingDirectives: z.function({ input: [], output: z.promise(z.unknown()) }),
+  loadLandingDirectives: z.function({ input: [z.unknown()], output: z.promise(z.unknown()) }),
 });
 
 const walkerLoadSchema = runnerCallResultSchema({ value: anyCallSchema });
@@ -57,9 +60,11 @@ const lintLandingSchema = z.union([
 
 type ReadersLocation = Omit<RunnerLocation, "mechanism">;
 
-const loadWalkerReader = async (
-  location: RunnerLocation,
-): Promise<Result<ReadTypeLanding, RunnerInvalid | RunnerFailed>> => {
+const loadWalkerReader = async (request: {
+  readonly location: RunnerLocation;
+  readonly bindings: readonly CheckBinding[];
+}): Promise<Result<ReadTypeLanding, RunnerInvalid | RunnerFailed>> => {
+  const { location } = request;
   const loaded = await loadRunnerModule({
     runnerModuleOf: runnerModuleAt,
     location,
@@ -68,7 +73,7 @@ const loadWalkerReader = async (
   if (loaded.outcome === "failed") return loaded;
   const reader = await runRunnerCall({
     mechanism: location.mechanism,
-    call: loaded.value.loadLandingDirectives,
+    call: () => loaded.value.loadLandingDirectives({ bindings: request.bindings }),
     schema: walkerLoadSchema,
   });
   if (reader.outcome === "failed") return reader;
@@ -104,6 +109,7 @@ const loadEslintReader = async (
 };
 
 export const createLandingReaders = (location: ReadersLocation): LandingReaders => ({
-  loadWalker: () => loadWalkerReader({ ...location, mechanism: "walker" }),
+  loadWalker: ({ bindings }) =>
+    loadWalkerReader({ location: { ...location, mechanism: "walker" }, bindings }),
   loadEslint: () => loadEslintReader({ ...location, mechanism: "eslint" }),
 });

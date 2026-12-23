@@ -32,6 +32,7 @@ import {
   runNamedConfiguration,
 } from "./checks-runner/checks-runner.ts";
 import { createProjectionSteps } from "./config-roots/projection-steps.ts";
+import { createEslintBindings } from "./pieces/eslint-binding.ts";
 import type { ReusedRuleSourcesPort } from "./pieces/reused-rule-sources-port.ts";
 import {
   createProjectedNamedChecks,
@@ -105,10 +106,14 @@ const mapToolchainFailureToRunFailure = async (request: {
   readonly run: NamedEngineRunRequest;
   readonly reusedRuleSources: ReusedRuleSourcesPort;
 }): Promise<Result<never, RunnerFailures>> => {
-  const projected = createProjectedNamedChecks({
-    checks: request.run.checks ?? [],
-    bindings: request.run.bindings,
-  });
+  const eslintBindings = createEslintBindings(request.run);
+  const projected =
+    eslintBindings.outcome === "failed"
+      ? eslintBindings
+      : createProjectedNamedChecks({
+          checks: request.run.checks ?? [],
+          eslintBindings: eslintBindings.value,
+        });
   if (projected.outcome === "failed") {
     return {
       outcome: "failed",

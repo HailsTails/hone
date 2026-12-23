@@ -5,18 +5,26 @@ import type { CheckAddressText } from "../../domain/language-layer/check-address
 import { createAbsoluteRoot } from "../../domain/repository/absolute-path.ts";
 import { createCommit } from "../../domain/repository/commit.ts";
 import { createRepoPath } from "../../domain/repository/repo-path.ts";
-import { createRuleSetName } from "../../domain/rule-set/create-rule-set-name.ts";
+import { createEdition } from "../../domain/rule-set/create-edition.ts";
 import { everyOk } from "../../domain/settings/every-ok.ts";
 import { createLandingDirectivesPort } from "./landing-directives.ts";
 import type { LandingReaders, ReadTypeLanding } from "./protocol/landing/landing-readers.ts";
+
+const WALKER_BINDING = {
+  address: "claimed-type#unlisted-cast-site",
+  ruleSet: "hone",
+  engine: "walker",
+  anchor: { kind: "file" },
+  pieceRoot: "/install/walker/claimed-type/unlisted-cast-site",
+  settings: { module: "piece.ts", escapingDirectives: ["@ts-nocheck"] },
+  settingValues: {},
+} as const;
 
 it("reads a pair's landing text through git at its landing path, and gives it file-wide where a directive there reaches the end of the file", async () => {
   const repoRoot = createAbsoluteRoot("/repo");
   assert(repoRoot.outcome === "ok");
   const commit = createCommit("1234567890abcdef1234567890abcdef12345678");
   assert(commit.outcome === "ok");
-  const acme = createRuleSetName("acme");
-  assert(acme.outcome === "ok");
   const files = everyOk({
     entries: ["src/order.ts", "src/old-order.ts"] as const,
     resolve: createRepoPath,
@@ -24,6 +32,9 @@ it("reads a pair's landing text through git at its landing path, and gives it fi
   assert(files.outcome === "ok");
   const [order, oldOrder] = files.value;
   const check: CheckAddressText = "claimed-type#unlisted-cast-site";
+  const firstEdition = createEdition("1");
+  assert(firstEdition.outcome === "ok");
+  const walkerBinding = { ...WALKER_BINDING, edition: firstEdition.value };
   const textInBase = vi.fn<GitPort["textInBase"]>().mockReturnValue({
     outcome: "ok",
     value: { presence: "present-in-base", text: "// landing text\n" },
@@ -41,35 +52,36 @@ it("reads a pair's landing text through git at its landing path, and gives it fi
     outcome: "ok",
     value: { comments: [{ text: "// landing text", line: 1, column: 1 }], exceptions: [directive] },
   });
-  const readers: LandingReaders = {
-    loadWalker: vi.fn().mockResolvedValue({ outcome: "ok", value: readWalker }),
-    loadEslint: vi.fn(),
-  };
-  const port = createLandingDirectivesPort({ git: { textInBase }, readers });
-  const ruleSet = { name: acme.value };
-  const pair = {
-    check,
-    file: directive.file,
-    landingFile: oldOrder,
-    ruleSet,
-  };
+  const loadWalker = vi
+    .fn<LandingReaders["loadWalker"]>()
+    .mockResolvedValue({ outcome: "ok", value: readWalker });
+  const port = createLandingDirectivesPort({
+    git: { textInBase },
+    readers: { loadWalker, loadEslint: vi.fn() },
+  });
 
   const landing = await port.read({
     repoRoot: repoRoot.value,
     commit: commit.value,
-    pairs: [pair],
-    bindings: [],
+    pairs: [{ check, file: order, landingFile: oldOrder, ruleSet: "hone" }],
+    bindings: [walkerBinding],
     checks: [],
   });
 
-  expect({ landing, asked: textInBase.mock.calls, read: readWalker.mock.calls }).toEqual({
-    landing: [{ check, file: "src/order.ts", ruleSet, landing: "file-wide" }],
+  expect({
+    landing,
+    asked: textInBase.mock.calls,
+    loaded: loadWalker.mock.calls,
+    read: readWalker.mock.calls,
+  }).toEqual({
+    landing: [{ check, file: "src/order.ts", ruleSet: "hone", landing: "file-wide" }],
     asked: [[{ repoRoot: "/repo", commit: commit.value, file: "src/old-order.ts" }]],
-    read: [[{ file: "src/order.ts", text: "// landing text\n", bindings: [] }]],
+    loaded: [[{ bindings: [walkerBinding] }]],
+    read: [[{ file: "src/order.ts", text: "// landing text\n" }]],
   });
 });
 
-it("gives a pair unread where git cannot read its landing, and nothing where the file is absent there, loading no reader", async () => {
+it("gives a pair unread where git cannot read its landing, and nothing where the file is absent there, loading no reader for its bindings", async () => {
   const repoRoot = createAbsoluteRoot("/repo");
   assert(repoRoot.outcome === "ok");
   const commit = createCommit("1234567890abcdef1234567890abcdef12345678");
@@ -80,6 +92,8 @@ it("gives a pair unread where git cannot read its landing, and nothing where the
   });
   assert(files.outcome === "ok");
   const [failed, created] = files.value;
+  const firstEdition = createEdition("1");
+  assert(firstEdition.outcome === "ok");
   const check: CheckAddressText = "claimed-type#unlisted-cast-site";
   const textInBase = vi
     .fn<GitPort["textInBase"]>()
@@ -88,8 +102,11 @@ it("gives a pair unread where git cannot read its landing, and nothing where the
       error: { kind: "git-failed", command: "git show", detail: "fatal" },
     })
     .mockReturnValueOnce({ outcome: "ok", value: { presence: "absent-from-base" } });
-  const readers: LandingReaders = { loadWalker: vi.fn(), loadEslint: vi.fn() };
-  const port = createLandingDirectivesPort({ git: { textInBase }, readers });
+  const loadWalker = vi.fn<LandingReaders["loadWalker"]>();
+  const port = createLandingDirectivesPort({
+    git: { textInBase },
+    readers: { loadWalker, loadEslint: vi.fn() },
+  });
   const pairs = [
     {
       check,
@@ -109,11 +126,11 @@ it("gives a pair unread where git cannot read its landing, and nothing where the
     repoRoot: repoRoot.value,
     commit: commit.value,
     pairs,
-    bindings: [],
+    bindings: [{ ...WALKER_BINDING, edition: firstEdition.value }],
     checks: [],
   });
 
-  expect({ landing, loaded: vi.mocked(readers.loadWalker).mock.calls }).toEqual({
+  expect({ landing, loaded: loadWalker.mock.calls }).toEqual({
     landing: [{ check, file: "src/failed.ts", ruleSet: "hone", landing: "unread" }],
     loaded: [],
   });

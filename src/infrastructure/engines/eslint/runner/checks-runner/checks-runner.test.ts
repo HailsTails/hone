@@ -26,6 +26,8 @@ import { createDefaultModuleLoaderPort } from "../../../../node/modules/module-l
 import { createDefaultPathPort } from "../../../../node/path-port.ts";
 import ESLINT_CD_14_PIECE from "../../authored-class-or-this/class-keyword/piece.json" with { type: "json" };
 import { honePluginFailureText } from "../hone-plugin/hone-plugin.ts";
+import { MISNAMED_DISABLE_RULE_ID } from "../lint-findings/misnamed-disable-rule.ts";
+import { createEslintPieceSettings } from "../pieces/eslint-piece-settings.ts";
 import type { PieceRule, ReusedRulePort } from "../pieces/reused-rule-port.ts";
 import type { ReusedRuleSourcesPort } from "../pieces/reused-rule-sources-port.ts";
 import { createChecksProjectionText } from "../projection/checks-projection.ts";
@@ -190,6 +192,87 @@ describe("createRequestChecksRunner", () => {
         projection: "current",
         slices: [],
       },
+    });
+  });
+});
+
+const WALKER_SHAPED_BINDING = {
+  address: "test-switched-off#skipped-tests",
+  ruleSet: TOOL_RULE_SET,
+  engine: "eslint",
+  anchor: { kind: "file" },
+  pieceRoot: "/install/eslint/test-switched-off/skipped-tests",
+  settings: { module: "skipped-tests.ts" },
+  checkOptions: { kind: "piece" },
+  settingValues: {},
+} satisfies Omit<LintCheckBinding, "edition">;
+
+describe("createRequestChecksRunner, an ESLint binding whose settings are not an ESLint piece's", () => {
+  it("refuses the run, naming the piece and why", async () => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    const refused = createEslintPieceSettings({ settings: WALKER_SHAPED_BINDING.settings });
+    assert(refused.outcome === "failed");
+    const projectionFiles = createEslintProjectionFiles();
+    assert(projectionFiles.outcome === "ok");
+    const roots = { repoRoot: REPO_ROOT, installRoot: INSTALL_ROOT } as const;
+    assert(isEveryValue(roots, isAbsolutePath));
+    const runner = createRequestChecksRunner({
+      ...RUNNER_REQUEST,
+      projectionFiles: projectionFiles.value,
+    });
+
+    const run = await runner.run({
+      ...REQUEST,
+      ...roots,
+      bindings: [{ ...WALKER_SHAPED_BINDING, edition: firstEdition.value }],
+      files: [],
+      trackedPaths: [],
+    });
+
+    expect(run).toEqual({
+      outcome: "failed",
+      error: [
+        {
+          kind: "piece-invalid",
+          pieceRoot: WALKER_SHAPED_BINDING.pieceRoot,
+          detail: refused.error,
+        },
+      ],
+    });
+  });
+
+  it("refuses to project, naming the piece and why", async () => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    const refused = createEslintPieceSettings({ settings: WALKER_SHAPED_BINDING.settings });
+    assert(refused.outcome === "failed");
+    const projectionFiles = createEslintProjectionFiles();
+    assert(projectionFiles.outcome === "ok");
+    const roots = { repoRoot: REPO_ROOT, installRoot: INSTALL_ROOT } as const;
+    assert(isEveryValue(roots, isAbsolutePath));
+    const runner = createRequestChecksRunner({
+      ...RUNNER_REQUEST,
+      projectionFiles: projectionFiles.value,
+    });
+
+    const projected = await runner.project({
+      ...REQUEST,
+      ...roots,
+      bindings: [{ ...WALKER_SHAPED_BINDING, edition: firstEdition.value }],
+      files: [],
+      trackedPaths: [],
+    });
+
+    expect(projected).toEqual({
+      outcome: "failed",
+      error: [
+        {
+          kind: "piece-invalid",
+          pieceRoot: WALKER_SHAPED_BINDING.pieceRoot,
+          detail: refused.error,
+        },
+      ],
     });
   });
 });
@@ -1074,6 +1157,66 @@ describe("createRequestChecksRunner, reporting the state of hone.eslint.mjs from
           },
         ],
         measured: [{ check: "authored-class-or-this#class-keyword", file: "kept.ts" }],
+        projection: "current",
+        slices: [],
+      },
+    });
+  });
+
+  it("names a disable that names a check's version 1 rule id, made from its piece's namespace and rule, as a version 1 id", async () => {
+    const projectionFiles = createEslintProjectionFiles();
+    assert(projectionFiles.outcome === "ok");
+    const { configuration: checksProjection, declaration: checksDeclaration } =
+      projectionFiles.value.checks.mjs;
+    const kept = createRepoPath("kept.ts");
+    assert(kept.outcome === "ok");
+    const paths = { checksProjection, checksDeclaration, kept: kept.value };
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    const lintFiles = vi.fn<GovernanceInstance["lintFiles"]>().mockResolvedValue({
+      outcome: "ok",
+      value: [
+        {
+          filePath: `${SCRATCH_REPO_ROOT}/kept.ts`,
+          messages: [
+            {
+              ruleId: MISNAMED_DISABLE_RULE_ID,
+              messageId: "misnamed",
+              line: 1,
+              column: 1,
+              message: "// eslint-disable-next-line hone/no-class-authoring",
+            },
+          ],
+        },
+      ],
+    });
+
+    const outcome = await createQueryRunner({
+      projectionFiles: projectionFiles.value,
+      currents: createRootProjections({ paths, current: PROJECTION_WRITTEN_AS_PROJECT_WOULD }),
+      fileText: createDefaultFileTextPort({}),
+      query: queryInstanceOver(CONFIGURED_ON),
+      governance: { lintFiles },
+    }).run({
+      ...createClassCheckRequest(paths),
+      bindings: [{ ...CLASS_BINDING, edition: firstEdition.value }],
+    });
+
+    expect(outcome).toEqual({
+      outcome: "ok",
+      value: {
+        ...NOTHING_FOUND,
+        measured: [{ check: "authored-class-or-this#class-keyword", file: "kept.ts" }],
+        misnamedRuleIds: [
+          {
+            kind: "version-1-id",
+            ruleId: "hone/no-class-authoring",
+            file: "kept.ts",
+            line: 1,
+            text: "// eslint-disable-next-line hone/no-class-authoring",
+            replacedBy: ["hone/authored-class-or-this#class-keyword"],
+          },
+        ],
         projection: "current",
         slices: [],
       },

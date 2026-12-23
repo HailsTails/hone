@@ -1,5 +1,3 @@
-import { z } from "zod";
-
 import type {
   NamespacePluginRequest,
   NamespacePluginsRequest,
@@ -17,10 +15,10 @@ import { createAbsolutePath } from "../../../../../domain/repository/create-abso
 import type { RepoPath } from "../../../../../domain/repository/repo-path-types.ts";
 import { TOOL_IDENTITY } from "../../../../../domain/rule-set/tool-identity.ts";
 import { mapFailureToFailures } from "../../../../../domain/runner/runner-failure.ts";
-import { eslintPieceSettingsSchema } from "../../../protocol/plugin-settings/eslint-piece-settings-schema.ts";
 import type { EslintPieceSettings } from "../../../protocol/plugin-settings/eslint-piece-settings-types.ts";
 import { type Outcome, pieceInvalid } from "../conformance/eslint-conform.ts";
 import { readEslintCheckOptions } from "../pieces/check-options.ts";
+import { createEslintPieceSettings } from "../pieces/eslint-piece-settings.ts";
 import {
   findRepeatedRule,
   type NamespacedRule,
@@ -48,17 +46,17 @@ type SelectedRule = {
 
 const parseRule = (request: { readonly input: ProjectionRuleInput }): Outcome<SelectedRule> => {
   const { input } = request;
-  const settings = eslintPieceSettingsSchema.safeParse(input.settings);
-  if (!settings.success) {
-    return pieceInvalid({ pieceRoot: input.pieceRoot, detail: z.prettifyError(settings.error) });
+  const settings = createEslintPieceSettings({ settings: input.settings });
+  if (settings.outcome === "failed") {
+    return pieceInvalid({ pieceRoot: input.pieceRoot, detail: settings.error });
   }
-  if (settings.data.pluginNamespace === reservedNamespace) {
+  if (settings.value.pluginNamespace === reservedNamespace) {
     return pieceInvalid({
       pieceRoot: input.pieceRoot,
       detail: `the plugin namespace ${reservedNamespace} is reserved for ${TOOL_IDENTITY.command}'s own rules`,
     });
   }
-  return { outcome: "ok", value: { input, settings: settings.data } };
+  return { outcome: "ok", value: { input, settings: settings.value } };
 };
 
 const createImportableRule = (request: {

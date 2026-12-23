@@ -12,7 +12,6 @@ export type LandingComment = {
 export type TypeLandingRequest = {
   readonly file: RepoPath;
   readonly text: string;
-  readonly bindings: readonly CheckBinding[];
 };
 
 export type TypeLanding = {

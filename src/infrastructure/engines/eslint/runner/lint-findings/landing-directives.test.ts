@@ -61,3 +61,36 @@ it.each([
     });
   },
 );
+
+it("refuses to attribute a landing's directives when an ESLint binding's settings are not an ESLint piece's", () => {
+  const firstEdition = createEdition("1");
+  assert(firstEdition.outcome === "ok");
+  const orderTest = createRepoPath("src/order.test.ts");
+  assert(orderTest.outcome === "ok");
+  const disable = "/* eslint-disable hone/test-switched-off#skipped-tests */";
+  const binding = {
+    checkOptions: { kind: "skipped-tests", coverage: "skips-and-fixmes" },
+    address: "test-switched-off#skipped-tests",
+    ruleSet: TOOL_RULE_SET,
+    engine: "eslint",
+    anchor: { kind: "file" },
+    pieceRoot: "/install/eslint/test-switched-off/skipped-tests",
+    settings: { module: "skipped-tests.ts" },
+    settingValues: {},
+    edition: firstEdition.value,
+  } as const;
+  const check = {
+    name: "skipped-tests",
+    symptom: { ruleSet: TOOL_RULE_SET, name: "test-switched-off", title: "Test switched off" },
+    engines: [{ name: "eslint" }],
+  } as const;
+
+  const read = mapLandingToEslintDirectives({
+    file: orderTest.value,
+    comments: [{ text: disable, line: 1, column: 1 }],
+    bindings: [binding],
+    checks: [check],
+  });
+
+  expect(read).toEqual({ outcome: "failed", error: "unattributed" });
+});

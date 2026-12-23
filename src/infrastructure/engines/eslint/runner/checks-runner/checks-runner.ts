@@ -47,7 +47,6 @@ import type {
   ProjectedRunMeasurement,
   ProjectedRunNames,
 } from "../../../protocol/checks/checks-runner-types.ts";
-import { eslintPieceSettingsSchema } from "../../../protocol/plugin-settings/eslint-piece-settings-schema.ts";
 import {
   answeredWithin,
   type ChecksSlice,
@@ -96,6 +95,7 @@ import {
 import { readTrackedNamedExceptions } from "../native-exceptions/checks-tracked-exceptions.ts";
 import type { ProjectionMiss } from "../native-exceptions/projection-miss.ts";
 import { scriptOptionJudge } from "../native-exceptions/script-option-effect.ts";
+import { createEslintBindings, type EslintBinding } from "../pieces/eslint-binding.ts";
 import {
   eslintPluginModuleSchema,
   type LoadedEslintPlugin,
@@ -203,15 +203,14 @@ const toolChecksOf = (request: {
     ({ symptom }) => createRuleSetFacts(symptom).checks === "built-in",
   );
 
-const versionOneRuleIdsOf = (
-  request: Pick<NamedEngineRunRequest, "bindings">,
-): readonly VersionOneRuleId[] => {
+const mapBindingsToVersionOneRuleIds = (request: {
+  readonly eslintBindings: readonly EslintBinding[];
+}): readonly VersionOneRuleId[] => {
   const namesByOldRule = Map.groupBy(
-    request.bindings.flatMap(({ address, settings }) => {
-      const parsed = eslintPieceSettingsSchema.safeParse(settings);
-      const names = mapTextToCheckNames({ text: address });
-      if (!parsed.success || names === undefined) return [];
-      const { pluginNamespace, rule } = parsed.data;
+    request.eslintBindings.flatMap(({ binding, settings }) => {
+      const names = mapTextToCheckNames({ text: binding.address });
+      if (names === undefined) return [];
+      const { pluginNamespace, rule } = settings;
       return [
         {
           ruleId: `${pluginNamespace}/${rule}`,
@@ -1148,7 +1147,14 @@ const loadPlugins = async (
 const projectedRun = async (request: ProjectedRunRequest): Promise<MeasuredRun> => {
   const { run } = request;
   const checks = run.checks ?? [];
-  const projected = createProjectedNamedChecks({ checks, bindings: run.bindings });
+  const eslintBindings = createEslintBindings(run);
+  if (eslintBindings.outcome === "failed") {
+    return {
+      outcome: "failed",
+      error: [mapProjectionFailureToRunnerFailure({ failure: eslintBindings.error })],
+    };
+  }
+  const projected = createProjectedNamedChecks({ checks, eslintBindings: eslintBindings.value });
   if (projected.outcome === "failed") {
     return {
       outcome: "failed",
@@ -1188,7 +1194,7 @@ const projectedRun = async (request: ProjectedRunRequest): Promise<MeasuredRun> 
     selected: selected.value,
     checkRuleIds,
     plugins: plugins.value,
-    versionOneRuleIds: versionOneRuleIdsOf(run),
+    versionOneRuleIds: mapBindingsToVersionOneRuleIds({ eslintBindings: eslintBindings.value }),
     status,
     lookup,
   });
@@ -1200,9 +1206,16 @@ const createProjectedFiles = (request: {
   readonly platform: EslintPlatformPorts;
   readonly projectionFiles: EslintProjectionFiles;
 }): Outcome<readonly ProjectionEntry[]> => {
+  const eslintBindings = createEslintBindings(request.run);
+  if (eslintBindings.outcome === "failed") {
+    return {
+      outcome: "failed",
+      error: mapProjectionFailureToRunnerFailure({ failure: eslintBindings.error }),
+    };
+  }
   const projected = createProjectedNamedChecks({
     checks: request.run.checks ?? [],
-    bindings: request.run.bindings,
+    eslintBindings: eslintBindings.value,
   });
   if (projected.outcome === "failed") {
     return {

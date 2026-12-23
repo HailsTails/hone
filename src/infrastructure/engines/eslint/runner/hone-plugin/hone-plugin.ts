@@ -1,5 +1,3 @@
-import { z } from "zod";
-
 import type { FileTextPort } from "../../../../../application/ports/file-system/file-text-port.ts";
 import { gatheredOutcomes, listedOutcome } from "../../../../../domain/gathered-outcomes.ts";
 import {
@@ -10,7 +8,7 @@ import type { AbsolutePath } from "../../../../../domain/repository/absolute-pat
 import type { Result } from "../../../../../domain/result.ts";
 import type { CheckSettingDeclarationRefusal } from "../../../../../domain/settings/clause-settings/check-setting-refusal.ts";
 import { namedPiecePathOf, readNamedPiece } from "../../../named-piece.ts";
-import { eslintPieceSettingsSchema } from "../../../protocol/plugin-settings/eslint-piece-settings-schema.ts";
+import { createEslintPieceSettings } from "../pieces/eslint-piece-settings.ts";
 import {
   type PiecePluginFailure,
   type PiecePluginSources,
@@ -85,24 +83,24 @@ const pieceSourceOf = async (
         };
     }
   }
-  const settings = eslintPieceSettingsSchema.safeParse(piece.value.settings);
-  if (!settings.success) {
+  const settings = createEslintPieceSettings({ settings: piece.value.settings });
+  if (settings.outcome === "failed") {
     return {
       outcome: "failed",
-      error: { kind: "piece-source-invalid", pieceFile, detail: z.prettifyError(settings.error) },
+      error: { kind: "piece-source-invalid", pieceFile, detail: settings.error },
     };
   }
   const plugin = await readPiecePlugin({
     ...request,
     reusedRules: request.reusedRulesFor(check),
-    settings: settings.data,
+    settings: settings.value,
     pieceRoot: piece.value.pieceRoot,
   });
   return plugin.outcome === "failed"
     ? { outcome: "failed", error: { ...plugin.error, pieceFile } }
     : {
         outcome: "ok",
-        value: { check, pieceFile, ruleName: settings.data.rule, plugin: plugin.value },
+        value: { check, pieceFile, ruleName: settings.value.rule, plugin: plugin.value },
       };
 };
 
