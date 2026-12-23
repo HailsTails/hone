@@ -6,6 +6,8 @@ export const UPGRADE_ISSUES_URL = `${TOOL_IDENTITY.repository}/issues`;
 
 export const FAULT_IN_HONE = `This is a fault in hone, not in your repository. Report it at ${UPGRADE_ISSUES_URL}, with this output.`;
 
+export const RERUN_UPGRADE = "then run the upgrade again.";
+
 export const mapMappingRefusalToLine = (request: { readonly refusal: UpgradeRefusal }): string => {
   const { refusal } = request;
   switch (refusal.kind) {
@@ -18,7 +20,7 @@ export const mapMappingRefusalToLine = (request: { readonly refusal: UpgradeRefu
     case "records-name-refused":
       return `${refusal.name} is not a name this version can file records under. ${FAULT_IN_HONE}`;
     case "confined-packages-unreadable":
-      return `confinedPackages for ${refusal.clause} in disciplines.json is not a list of package names. Correct it, then run the upgrade again.`;
+      return `confinedPackages for ${refusal.clause} in disciplines.json is not a list of package names. Correct it, ${RERUN_UPGRADE}`;
     case "symptom-unheld":
       return `${mapSymptomUnheldToText({ failure: refusal })}. ${FAULT_IN_HONE}`;
   }
