@@ -168,7 +168,15 @@ const CLASS_CHECK_ANSWER = {
 
 const PACKAGE_A_SLICE = `import checks from "../../hone.eslint.checks.mjs";
 export default [...checks,
-{ name: "hone/answered/authored-class-or-this#class-keyword", files: ["legacy.ts"], rules: { "hone/authored-class-or-this#class-keyword": "off" } }];
+{
+  name: "hone/answered/authored-class-or-this#class-keyword",
+  files: [
+    "legacy.ts",
+  ],
+  rules: {
+    "hone/authored-class-or-this#class-keyword": "off",
+  },
+}];
 `;
 
 const PACKAGE_B_SLICE = `import checks from "../../hone.eslint.checks.mjs";
@@ -464,7 +472,15 @@ describe.each<EslintLineRow>([
   it("does not report the projection's own off block over an answered file as an override", async () => {
     const answeredRootProjection = `import checks from "./hone.eslint.checks.mjs";
 export default [...checks,
-{ name: "hone/answered/authored-class-or-this#class-keyword", files: ["kept.ts"], rules: { "hone/authored-class-or-this#class-keyword": "off" } }];
+{
+  name: "hone/answered/authored-class-or-this#class-keyword",
+  files: [
+    "kept.ts",
+  ],
+  rules: {
+    "hone/authored-class-or-this#class-keyword": "off",
+  },
+}];
 `;
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
@@ -718,12 +734,28 @@ export default [{ files: ["**/*.ts"] }, ...hone];
 `;
     const answeredSubProjection = `import checks from "../hone.eslint.checks.mjs";
 export default [...checks,
-{ name: "hone/answered/authored-class-or-this#class-keyword", files: ["kept.ts"], rules: { "hone/authored-class-or-this#class-keyword": "off" } }];
+{
+  name: "hone/answered/authored-class-or-this#class-keyword",
+  files: [
+    "kept.ts",
+  ],
+  rules: {
+    "hone/authored-class-or-this#class-keyword": "off",
+  },
+}];
 `;
 
     const answeredPackageRootProjection = `import checks from "./hone.eslint.checks.mjs";
 export default [...checks,
-{ name: "hone/answered/authored-class-or-this#class-keyword", files: ["sub/kept.ts"], rules: { "hone/authored-class-or-this#class-keyword": "off" } }];
+{
+  name: "hone/answered/authored-class-or-this#class-keyword",
+  files: [
+    "sub/kept.ts",
+  ],
+  rules: {
+    "hone/authored-class-or-this#class-keyword": "off",
+  },
+}];
 `;
     const subChecksFile = `import hone from "../../../src/eslint-plugin.ts";
 export default [{ name: "hone/checks", files: ["**/*.{ts,tsx,mts,cts}"], ignores: ["hone.eslint.d.mts", "hone.eslint.checks.d.mts", "sub/hone.eslint.d.mts"], plugins: { hone }, rules: { "hone/authored-class-or-this#class-keyword": "error" } }];
@@ -823,7 +855,15 @@ export default [{ name: "hone/checks", files: ["**/*.{ts,tsx,mts,cts}"], ignores
           file: "hone.eslint.mjs",
           text: `import checks from "./hone.eslint.checks.mjs";
 export default [...checks,
-{ name: "hone/answered/authored-class-or-this#class-keyword", files: ["packages/a/legacy.ts"], rules: { "hone/authored-class-or-this#class-keyword": "off" } }];
+{
+  name: "hone/answered/authored-class-or-this#class-keyword",
+  files: [
+    "packages/a/legacy.ts",
+  ],
+  rules: {
+    "hone/authored-class-or-this#class-keyword": "off",
+  },
+}];
 `,
         },
         { kind: "write", file: "hone.eslint.checks.mjs", text: packagesChecksFile },

@@ -170,6 +170,45 @@ const answeredGroupsOf = (request: {
     );
 };
 
+type ProjectionBlock = {
+  readonly name: string;
+  readonly files: readonly string[];
+  readonly ignores?: readonly string[];
+  readonly rules: readonly RuleEntry[];
+};
+
+const BLOCK_INDENT = "  ";
+
+const ENTRY_INDENT = `${BLOCK_INDENT}${BLOCK_INDENT}`;
+
+const createEntryLinesText = (request: {
+  readonly open: string;
+  readonly close: string;
+  readonly entries: readonly string[];
+}): string =>
+  request.entries.length === 0
+    ? `${request.open}${request.close}`
+    : `${request.open}\n${request.entries.map((entry) => `${ENTRY_INDENT}${entry},\n`).join("")}${BLOCK_INDENT}${request.close}`;
+
+const createListLineText = (request: {
+  readonly key: string;
+  readonly texts: readonly string[];
+}): string =>
+  `${BLOCK_INDENT}${request.key}: ${createEntryLinesText({ open: "[", close: "]", entries: request.texts.map((text) => quoted({ text })) })},\n`;
+
+const createProjectionBlockText = (request: { readonly block: ProjectionBlock }): string => {
+  const rules = createEntryLinesText({
+    open: "{",
+    close: "}",
+    entries: request.block.rules.map((rule) => `${quoted({ text: rule.ruleId })}: ${rule.entry}`),
+  });
+  const ignores =
+    request.block.ignores === undefined
+      ? ""
+      : createListLineText({ key: "ignores", texts: request.block.ignores });
+  return `{\n${BLOCK_INDENT}name: ${quoted({ text: request.block.name })},\n${createListLineText({ key: "files", texts: request.block.files })}${ignores}${BLOCK_INDENT}rules: ${rules},\n}`;
+};
+
 const answeredBlock = (request: {
   readonly group: AnsweredGroup;
   readonly checks: readonly ProjectedCheck[];
@@ -180,10 +219,13 @@ const answeredBlock = (request: {
     )
     .map((check) => ({ ruleId: check.ruleId, entry: quoted({ text: "off" }) }))
     .toSorted((left, right) => codeUnitOrder({ left: left.ruleId, right: right.ruleId }));
-  const files = request.group.files
-    .map((file) => quoted({ text: escapedGlobPath({ path: file }) }))
-    .join(LIST_SEPARATOR);
-  return `{ name: ${quoted({ text: `${ANSWERED_BLOCK}/${request.group.reaches.join(LIST_SEPARATOR)}` })}, files: [${files}], rules: ${rulesText({ rules: offRules })} }`;
+  return createProjectionBlockText({
+    block: {
+      name: `${ANSWERED_BLOCK}/${request.group.reaches.join(LIST_SEPARATOR)}`,
+      files: request.group.files.map((file) => escapedGlobPath({ path: file })),
+      rules: offRules,
+    },
+  });
 };
 
 const CHECKS_IMPORT_NAME = "checks";
@@ -231,9 +273,6 @@ export const createChecksModuleText = (request: {
   return `import ${CHECKS_PLUGIN_NAMESPACE} from ${quoted({ text: request.pluginImport })};\n${imports.join("")}${createExportedListText({ kind: request.kind, name: CHECKS_IMPORT_NAME, entries: [block] })}`;
 };
 
-const createQuotedList = (request: { readonly texts: readonly string[] }): string =>
-  `[${request.texts.map((text) => quoted({ text })).join(LIST_SEPARATOR)}]`;
-
 const createScopedBlocks = (request: {
   readonly checks: readonly ProjectedCheck[];
   readonly typedFiles: readonly string[];
@@ -251,7 +290,14 @@ const createScopedBlocks = (request: {
       return [
         {
           scope,
-          text: `{ name: ${quoted({ text: `${CHECKS_BLOCK}/${scope}` })}, files: ${createQuotedList({ texts: patterns.files })}, ignores: ${createQuotedList({ texts: [...patterns.ignores, ...request.typedFiles] })}, rules: ${rulesText({ rules })} }`,
+          text: createProjectionBlockText({
+            block: {
+              name: `${CHECKS_BLOCK}/${scope}`,
+              files: patterns.files,
+              ignores: [...patterns.ignores, ...request.typedFiles],
+              rules,
+            },
+          }),
         },
       ];
     })

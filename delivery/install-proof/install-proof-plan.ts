@@ -436,7 +436,15 @@ const REUSING_WITHOUT_PLUGIN_ACTIONS: readonly ProofAction[] = [
 
 const WORKSPACE_SLICE = `import checks from "../../hone.eslint.checks.mjs";
 export default [...checks,
-{ name: "hone/answered/authored-class-or-this#class-keyword", files: ["src/legacy.ts"], rules: { "hone/authored-class-or-this#class-keyword": "off" } }];
+{
+  name: "hone/answered/authored-class-or-this#class-keyword",
+  files: [
+    "src/legacy.ts",
+  ],
+  rules: {
+    "hone/authored-class-or-this#class-keyword": "off",
+  },
+}];
 `;
 
 const WORKSPACE_REPORT: readonly ExpectedLine[] = [

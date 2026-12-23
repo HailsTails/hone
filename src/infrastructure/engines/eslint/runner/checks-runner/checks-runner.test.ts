@@ -2639,7 +2639,7 @@ describe("createRequestChecksRunner, giving the projection as project", () => {
         {
           kind: "write",
           file: paths.checksProjection,
-          text: 'import checks from "./hone.eslint.checks.mjs";\nexport default [...checks,\n{ name: "hone/checks/tests", files: ["**/__tests__/**/*.{ts,tsx}", "**/*.test.{ts,tsx}"], ignores: ["**/*.d.ts", "**/*.d.mts", "**/*.d.cts", "**/node_modules/**", "**/dist/**", "**/build/**", "**/coverage/**", "**/.git/**", "vendor/**", "hone.eslint.d.mts", "hone.eslint.checks.d.mts"], rules: { "hone/authored-class-or-this#class-keyword": "error" } }];\n',
+          text: 'import checks from "./hone.eslint.checks.mjs";\nexport default [...checks,\n{\n  name: "hone/checks/tests",\n  files: [\n    "**/__tests__/**/*.{ts,tsx}",\n    "**/*.test.{ts,tsx}",\n  ],\n  ignores: [\n    "**/*.d.ts",\n    "**/*.d.mts",\n    "**/*.d.cts",\n    "**/node_modules/**",\n    "**/dist/**",\n    "**/build/**",\n    "**/coverage/**",\n    "**/.git/**",\n    "vendor/**",\n    "hone.eslint.d.mts",\n    "hone.eslint.checks.d.mts",\n  ],\n  rules: {\n    "hone/authored-class-or-this#class-keyword": "error",\n  },\n}];\n',
         },
         {
           kind: "write",
@@ -3969,7 +3969,7 @@ const SCOPED_TEST_FILES = {
 } satisfies NamedEslintRunRequest["testFiles"];
 
 const SCOPED_PROJECTION_TEXT =
-  'import checks from "./hone.eslint.checks.mjs";\nexport default [...checks,\n{ name: "hone/checks/tests", files: ["**/__tests__/**/*.{ts,tsx}", "**/*.test.{ts,tsx}"], ignores: ["**/*.d.ts", "**/*.d.mts", "**/*.d.cts", "**/node_modules/**", "**/dist/**", "**/build/**", "**/coverage/**", "**/.git/**", "vendor/**", "hone.eslint.d.mts", "hone.eslint.checks.d.mts"], rules: { "hone/authored-class-or-this#class-keyword": "error" } }];\n';
+  'import checks from "./hone.eslint.checks.mjs";\nexport default [...checks,\n{\n  name: "hone/checks/tests",\n  files: [\n    "**/__tests__/**/*.{ts,tsx}",\n    "**/*.test.{ts,tsx}",\n  ],\n  ignores: [\n    "**/*.d.ts",\n    "**/*.d.mts",\n    "**/*.d.cts",\n    "**/node_modules/**",\n    "**/dist/**",\n    "**/build/**",\n    "**/coverage/**",\n    "**/.git/**",\n    "vendor/**",\n    "hone.eslint.d.mts",\n    "hone.eslint.checks.d.mts",\n  ],\n  rules: {\n    "hone/authored-class-or-this#class-keyword": "error",\n  },\n}];\n';
 
 const SCOPED_CHECKS_MODULE_TEXT =
   'import hone from "../../src/eslint-plugin.ts";\nexport default [{ name: "hone/checks", files: ["**/*.{ts,tsx,mts,cts}"], ignores: ["hone.eslint.d.mts", "hone.eslint.checks.d.mts"], plugins: { hone }, rules: { "hone/authored-class-or-this#class-keyword": "off" } }];\n';
@@ -4225,7 +4225,7 @@ describe("createRequestChecksRunner, over a test-scoped check and the run's test
             configuration,
             {
               presence: "present",
-              text: 'import checks from "./hone.eslint.checks.mjs";\nexport default [...checks,\n{ name: "hone/checks/tests", files: ["**/__tests__/**/*.{ts,tsx}", "**/*.test.{ts,tsx}"], ignores: ["**/*.d.ts", "**/*.d.mts", "**/*.d.cts", "**/node_modules/**", "**/dist/**", "**/build/**", "**/coverage/**", "**/.git/**", "vendor/**", "hone.eslint.d.mts", "hone.eslint.checks.d.mts", "packages/web/hone.eslint.d.mts"], rules: { "hone/authored-class-or-this#class-keyword": "error" } }];\n',
+              text: 'import checks from "./hone.eslint.checks.mjs";\nexport default [...checks,\n{\n  name: "hone/checks/tests",\n  files: [\n    "**/__tests__/**/*.{ts,tsx}",\n    "**/*.test.{ts,tsx}",\n  ],\n  ignores: [\n    "**/*.d.ts",\n    "**/*.d.mts",\n    "**/*.d.cts",\n    "**/node_modules/**",\n    "**/dist/**",\n    "**/build/**",\n    "**/coverage/**",\n    "**/.git/**",\n    "vendor/**",\n    "hone.eslint.d.mts",\n    "hone.eslint.checks.d.mts",\n    "packages/web/hone.eslint.d.mts",\n  ],\n  rules: {\n    "hone/authored-class-or-this#class-keyword": "error",\n  },\n}];\n',
             },
           ],
           [
@@ -4239,7 +4239,7 @@ describe("createRequestChecksRunner, over a test-scoped check and the run's test
             packageSlice,
             {
               presence: "present",
-              text: 'import checks from "../../hone.eslint.checks.mjs";\nexport default [...checks,\n{ name: "hone/checks/tests", files: ["**/__tests__/**/*.{ts,tsx}", "**/*.test.{ts,tsx}"], ignores: ["**/*.d.ts", "**/*.d.mts", "**/*.d.cts", "**/node_modules/**", "**/dist/**", "**/build/**", "**/coverage/**", "**/.git/**", "hone.eslint.d.mts", "hone.eslint.checks.d.mts", "packages/web/hone.eslint.d.mts"], rules: { "hone/authored-class-or-this#class-keyword": "error" } }];\n',
+              text: 'import checks from "../../hone.eslint.checks.mjs";\nexport default [...checks,\n{\n  name: "hone/checks/tests",\n  files: [\n    "**/__tests__/**/*.{ts,tsx}",\n    "**/*.test.{ts,tsx}",\n  ],\n  ignores: [\n    "**/*.d.ts",\n    "**/*.d.mts",\n    "**/*.d.cts",\n    "**/node_modules/**",\n    "**/dist/**",\n    "**/build/**",\n    "**/coverage/**",\n    "**/.git/**",\n    "hone.eslint.d.mts",\n    "hone.eslint.checks.d.mts",\n    "packages/web/hone.eslint.d.mts",\n  ],\n  rules: {\n    "hone/authored-class-or-this#class-keyword": "error",\n  },\n}];\n',
             },
           ],
           [packageDeclaration, DECLARATION_PRESENT],

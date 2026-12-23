@@ -89,7 +89,15 @@ export default [{ name: "hone/checks", files: ["**/*.{ts,tsx,mts,cts}"], ignores
 
 const ROUTE_PROJECTION = `import checks from "./hone.eslint.checks.mjs";
 export default [...checks,
-{ name: "hone/answered/${CLASS_CHECK}", files: ["route/\\\\[id\\\\].ts"], rules: { "hone/${CLASS_CHECK}": "off" } }];
+{
+  name: "hone/answered/${CLASS_CHECK}",
+  files: [
+    "route/\\\\[id\\\\].ts",
+  ],
+  rules: {
+    "hone/${CLASS_CHECK}": "off",
+  },
+}];
 `;
 
 const TEAM_CONFIG = `import hone from "./hone.eslint.mjs";

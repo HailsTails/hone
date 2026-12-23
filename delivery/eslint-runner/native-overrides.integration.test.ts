@@ -103,7 +103,7 @@ describe.each<EslintLineRow>([
     }),
     fileText.write({
       path: `${request.repo}/hone.eslint.mjs`,
-      text: 'import checks from "./hone.eslint.checks.mjs";\nexport default [...checks,\n{ name: "hone/answered/authored-class-or-this#class-keyword", files: ["kept.ts"], rules: { "hone/authored-class-or-this#class-keyword": "off" } }];\n',
+      text: 'import checks from "./hone.eslint.checks.mjs";\nexport default [...checks,\n{\n  name: "hone/answered/authored-class-or-this#class-keyword",\n  files: [\n    "kept.ts",\n  ],\n  rules: {\n    "hone/authored-class-or-this#class-keyword": "off",\n  },\n}];\n',
     }),
     fileText.write({
       path: `${request.repo}/hone.eslint.checks.mjs`,
