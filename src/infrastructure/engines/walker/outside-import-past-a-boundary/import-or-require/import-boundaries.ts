@@ -1,13 +1,15 @@
 import { gatheredOutcomes } from "../../../../../domain/gathered-outcomes.ts";
 import type { Result } from "../../../../../domain/result.ts";
 import { mapEditionToReach } from "../../../../../domain/rule-set/edition-reach.ts";
-import type { EditionReach, WrittenEdition } from "../../../../../domain/rule-set/edition-types.ts";
+import type { WrittenEdition } from "../../../../../domain/rule-set/edition-types.ts";
 import type { CheckBinding } from "../../../../../domain/runner/check-binding.ts";
 import type { PieceFailure } from "../../../../../domain/runner/piece-failure-types.ts";
+import type { WrittenImport } from "../../../../../domain/runner/written-import-types.ts";
+import { mapNodeToWrittenImports } from "../../runner/import-specifier-sites.ts";
 import { readCheckSetting } from "../../runner/pieces/check-setting.ts";
 import { mapFileToFolderScope } from "../../runner/pieces/source-scope.ts";
 import type { PieceHit, WalkerPiece } from "../../runner/pieces/walker-piece.ts";
-import type { SyntaxApi, SyntaxNode, SyntaxTree } from "../../runner/toolchain/typescript-parse.ts";
+import type { SyntaxTree } from "../../runner/toolchain/typescript-parse.ts";
 
 const sourceEligibility = (request: { readonly file: string }): "eligible" | "excluded" => {
   if (!request.file.endsWith(".ts") && !request.file.endsWith(".tsx")) return "excluded";
@@ -15,25 +17,17 @@ const sourceEligibility = (request: { readonly file: string }): "eligible" | "ex
   return "eligible";
 };
 
-type ConfinedPattern = { readonly pattern: RegExp };
+type SpecifierReading = "from-on-its-line" | "every-form";
 
 type ConfinedCheck = {
   readonly binding: CheckBinding;
   readonly packageNames: readonly string[];
-  readonly specifierReach: EditionReach;
-  readonly anywhere: RegExp | undefined;
-  readonly patterns: readonly ConfinedPattern[];
+  readonly reading: SpecifierReading;
 };
 
-const CONFINED_SPECIFIER_EDITION: WrittenEdition = "2";
+const EVERY_FORM_EDITION: WrittenEdition = "2";
 
-const escapedPackage = (request: { readonly packageName: string }): string =>
-  request.packageName.replace(/[.*+?^${}()|[\]\\/]/g, "\\$&");
-
-const confinedImportPattern = (request: { readonly packageNames: readonly string[] }): RegExp =>
-  new RegExp(
-    `from\\s+["']((?:${request.packageNames.map((packageName) => escapedPackage({ packageName })).join("|")})(?:/[^"']*)?)["']`,
-  );
+const NODE_SCHEME = "node:";
 
 const createConfinedCheck = (request: {
   readonly binding: CheckBinding;
@@ -41,36 +35,14 @@ const createConfinedCheck = (request: {
 }): ConfinedCheck => ({
   binding: request.binding,
   packageNames: request.packageNames,
-  specifierReach: mapEditionToReach({
-    edition: request.binding.edition,
-    introducedIn: CONFINED_SPECIFIER_EDITION,
-  }),
-  anywhere:
-    request.packageNames.length === 0
-      ? undefined
-      : confinedImportPattern({ packageNames: request.packageNames }),
-  patterns: request.packageNames.map((packageName) => ({
-    pattern: confinedImportPattern({ packageNames: [packageName] }),
-  })),
+  reading:
+    mapEditionToReach({
+      edition: request.binding.edition,
+      introducedIn: EVERY_FORM_EDITION,
+    }) === "reached"
+      ? "every-form"
+      : "from-on-its-line",
 });
-
-const readConfinedImports = (request: {
-  readonly text: string;
-  readonly confined: ConfinedCheck;
-}): readonly { readonly line: number; readonly specifier: string }[] => {
-  if (
-    request.confined.specifierReach === "reached" ||
-    request.confined.anywhere === undefined ||
-    !request.confined.anywhere.test(request.text)
-  )
-    return [];
-  return request.text.split("\n").flatMap((text, index) =>
-    request.confined.patterns.flatMap(({ pattern }) => {
-      const specifier = pattern.exec(text)?.[1];
-      return specifier === undefined ? [] : [{ line: index + 1, specifier }];
-    }),
-  );
-};
 
 const createConfinedImportHit = (request: {
   readonly confined: ConfinedCheck;
@@ -83,21 +55,24 @@ const createConfinedImportHit = (request: {
   specifics: { "outside-party": request.specifier },
 });
 
-const createConfinedImportHits = (request: {
-  readonly text: string;
-  readonly confined: readonly ConfinedCheck[];
-}): readonly PieceHit[] =>
-  request.confined.flatMap((confined) =>
-    readConfinedImports({ text: request.text, confined }).map(({ line, specifier }) =>
-      createConfinedImportHit({ confined, anchor: { line, column: 0 }, specifier }),
-    ),
-  );
+const mapImportToReading = (request: {
+  readonly tree: SyntaxTree;
+  readonly written: WrittenImport;
+}): SpecifierReading => {
+  const { form, position } = request.written;
+  if (form !== "import-from" && form !== "export-from") return "every-form";
+  const lineStart = request.tree.text.lastIndexOf("\n", position) + 1;
+  return request.tree.text.slice(lineStart, position).trim() === ""
+    ? "every-form"
+    : "from-on-its-line";
+};
 
 const mapSpecifierToConfinement = (request: {
   readonly confined: ConfinedCheck;
+  readonly reading: SpecifierReading;
   readonly specifier: string;
 }): "confined" | "free" =>
-  request.confined.specifierReach === "reached" &&
+  (request.confined.reading === "every-form" || request.reading === "from-on-its-line") &&
   request.confined.packageNames.some(
     (packageName) =>
       request.specifier === packageName || request.specifier.startsWith(`${packageName}/`),
@@ -105,52 +80,7 @@ const mapSpecifierToConfinement = (request: {
     ? "confined"
     : "free";
 
-const NODE_SCHEME = "node:";
-
-const loadCallSpecifierOf = (request: {
-  readonly node: SyntaxNode;
-  readonly syntaxApi: SyntaxApi;
-}): SyntaxNode | undefined => {
-  const { node, syntaxApi } = request;
-  if (!syntaxApi.isCallExpression(node)) return undefined;
-  const callee = node.expression;
-  const loads =
-    callee.kind === syntaxApi.SyntaxKind.ImportKeyword ||
-    (syntaxApi.isIdentifier(callee) && callee.text === "require");
-  return loads ? node.arguments[0] : undefined;
-};
-
-const moduleSpecifierOf = (request: {
-  readonly node: SyntaxNode;
-  readonly syntaxApi: SyntaxApi;
-}): SyntaxNode | undefined => {
-  const { node, syntaxApi } = request;
-  if (syntaxApi.isImportDeclaration(node) || syntaxApi.isExportDeclaration(node))
-    return node.moduleSpecifier;
-  if (syntaxApi.isImportTypeNode(node) && syntaxApi.isLiteralTypeNode(node.argument))
-    return node.argument.literal;
-  if (
-    syntaxApi.isImportEqualsDeclaration(node) &&
-    syntaxApi.isExternalModuleReference(node.moduleReference)
-  )
-    return node.moduleReference.expression;
-  return loadCallSpecifierOf(request);
-};
-
-type WrittenImport = { readonly specifier: string; readonly position: number };
-
-const readWrittenImport = (request: {
-  readonly node: SyntaxNode;
-  readonly syntaxApi: SyntaxApi;
-  readonly sourceFile: SyntaxTree;
-}): WrittenImport | undefined => {
-  const specifier = moduleSpecifierOf(request);
-  if (specifier === undefined || !request.syntaxApi.isStringLiteralLike(specifier))
-    return undefined;
-  return { specifier: specifier.text, position: specifier.getStart(request.sourceFile) };
-};
-
-const nodeSchemeHits = (request: {
+const createNodeSchemeHits = (request: {
   readonly bindings: readonly CheckBinding[];
   readonly anchor: PieceHit["anchor"];
   readonly specifier: string;
@@ -182,6 +112,29 @@ const readConfinedChecks = (request: {
     }),
   });
 
+const mapImportToHits = (request: {
+  readonly confined: readonly ConfinedCheck[];
+  readonly bindings: readonly CheckBinding[];
+  readonly tree: SyntaxTree;
+  readonly written: WrittenImport;
+  readonly createAnchor: (request: { readonly position: number }) => PieceHit["anchor"];
+}): readonly PieceHit[] => {
+  const { confined, bindings, written } = request;
+  if (written.form === "module-mock" || written.specifier.site === "computed") return [];
+  const specifier = written.specifier.text;
+  const reading = mapImportToReading(request);
+  const confining = confined.filter(
+    (check) => mapSpecifierToConfinement({ confined: check, reading, specifier }) === "confined",
+  );
+  const stdlib = specifier.startsWith(NODE_SCHEME);
+  if (confining.length === 0 && !stdlib) return [];
+  const anchor = request.createAnchor({ position: written.position });
+  return [
+    ...confining.map((check) => createConfinedImportHit({ confined: check, anchor, specifier })),
+    ...(stdlib ? createNodeSchemeHits({ bindings, anchor, specifier }) : []),
+  ];
+};
+
 export const check: WalkerPiece = {
   createPreparedCheck: ({ bindings, syntaxApi }) => {
     const settled = readConfinedChecks({ bindings });
@@ -198,28 +151,23 @@ export const check: WalkerPiece = {
             value: {
               kind: "syntax",
               createObservers: ({ sourceFile, createAnchor }) => {
-                const rawHits = createConfinedImportHits({ text: sourceFile.text, confined });
-                const nodeHits: PieceHit[] = [];
+                const hits: PieceHit[] = [];
                 return {
                   readNode: ({ node }) => {
-                    const imported = readWrittenImport({ node, syntaxApi, sourceFile });
-                    if (imported === undefined) return;
-                    const { specifier } = imported;
-                    const confining = confined.filter(
-                      (check) =>
-                        mapSpecifierToConfinement({ confined: check, specifier }) === "confined",
-                    );
-                    const stdlib = specifier.startsWith(NODE_SCHEME);
-                    if (confining.length === 0 && !stdlib) return;
-                    const anchor = createAnchor({ position: imported.position });
-                    nodeHits.push(
-                      ...confining.map((check) =>
-                        createConfinedImportHit({ confined: check, anchor, specifier }),
+                    hits.push(
+                      ...mapNodeToWrittenImports({ syntaxApi, tree: sourceFile, node }).flatMap(
+                        (written) =>
+                          mapImportToHits({
+                            confined,
+                            bindings,
+                            tree: sourceFile,
+                            written,
+                            createAnchor,
+                          }),
                       ),
-                      ...(stdlib ? nodeSchemeHits({ bindings, anchor, specifier }) : []),
                     );
                   },
-                  readHits: () => [...rawHits, ...nodeHits],
+                  readHits: () => hits,
                 };
               },
             },

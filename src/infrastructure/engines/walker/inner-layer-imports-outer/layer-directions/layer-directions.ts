@@ -4,7 +4,7 @@ import type { CheckBinding } from "../../../../../domain/runner/check-binding.ts
 import type { GeneratedFiles, Layer } from "../../../../../domain/settings/conventions.ts";
 import { mapFileToGeneratedFiles } from "../../../../../domain/settings/generated.ts";
 import { mapFileToLayer } from "../../../../../domain/settings/layers.ts";
-import { mapNodeToImportSpecifierSites } from "../../runner/import-specifier-sites.ts";
+import { mapNodeToWrittenImports } from "../../runner/import-specifier-sites.ts";
 import { mapFileToFolderScope } from "../../runner/pieces/source-scope.ts";
 import type { PieceHit, WalkerPiece } from "../../runner/pieces/walker-piece.ts";
 import type { SyntaxApi, SyntaxNode, SyntaxTree } from "../../runner/toolchain/typescript-parse.ts";
@@ -53,7 +53,7 @@ const mapNodeToHits = (
     readonly createAnchor: (request: { readonly position: number }) => PieceHit["anchor"];
   },
 ): readonly PieceHit[] =>
-  mapNodeToImportSpecifierSites(request).flatMap((site) => {
+  mapNodeToWrittenImports(request).flatMap(({ specifier: site }) => {
     if (site.site === "computed") return [];
     const wrongTarget = mapImportToWrongTarget({ ...request, specifier: site.text });
     if (wrongTarget === undefined) return [];
