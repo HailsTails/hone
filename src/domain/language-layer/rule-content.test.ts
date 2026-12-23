@@ -1005,6 +1005,54 @@ describe("examplesOfForm", () => {
   });
 });
 
+describe("formHome", () => {
+  it("answers the check that declares a form to any check of its owner that asks for it", () => {
+    const forOfLoops: Check = {
+      ...HONE_LOOPS,
+      forms: [{ name: "a-for-of", fix: "Map over the rows." }],
+    };
+    const loopBodies: Check = { ...HONE_LOOPS, name: "loop-bodies" };
+    const content = createRuleContent({
+      catalogues: [
+        {
+          ruleSet: TOOL_RULE_SET,
+          catalogue: { ...NO_CONTENT, checks: [loopBodies, forOfLoops] },
+        },
+      ],
+    });
+
+    const home = content.formHome({
+      check: { name: "loop-bodies", symptom: { ruleSet: TOOL_RULE_SET, name: "loop-keyword" } },
+      form: "a-for-of",
+    });
+
+    expect(home).toEqual(forOfLoops);
+  });
+
+  it("answers no check for a form no check declares, nor for one only another owner declares", () => {
+    const acmeName = createRuleSetName("acme");
+    assert(acmeName.outcome === "ok");
+    const { acme, acmeLoops } = createAcmeFixtures(acmeName.value);
+    const whileLoops: Check = {
+      ...acmeLoops,
+      forms: [{ name: "a-while", fix: "Map over the rows." }],
+    };
+    const content = createRuleContent({
+      catalogues: [
+        { ruleSet: TOOL_RULE_SET, catalogue: { ...NO_CONTENT, checks: [HONE_LOOPS] } },
+        { ruleSet: acme, catalogue: { ...NO_CONTENT, checks: [whileLoops] } },
+      ],
+    });
+    const check = { name: "loops", symptom: { ruleSet: TOOL_RULE_SET, name: "loop-keyword" } };
+
+    const undeclared = content.formHome({ check, form: "a-for-of" });
+    const otherOwner = content.formHome({ check, form: "a-while" });
+
+    expect(undeclared).toBeUndefined();
+    expect(otherOwner).toBeUndefined();
+  });
+});
+
 describe("createCheckEngines", () => {
   it("answers a team's check on an engine it is bound to, apart from Hone's of the same name", () => {
     const acmeName = createRuleSetName("acme");
