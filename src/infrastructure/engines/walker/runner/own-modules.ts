@@ -1,5 +1,9 @@
 import type { RepoPath } from "../../../../domain/repository/repo-path-types.ts";
 import {
+  mapSpecifierToModuleOrigin,
+  type ModuleOrigin,
+} from "../../../../domain/runner/module-origin.ts";
+import {
   createGoverningTsconfigReader,
   createTsconfigReaders,
   mapFilesToTsconfigs,
@@ -8,10 +12,8 @@ import {
 import { createConfigReach } from "./pieces/config-reach.ts";
 import { locatedPackageManifestOf } from "./pieces/dependency-files.ts";
 import type { WalkerRepository } from "./pieces/walker-piece.ts";
-import { resolveOwnModule } from "./toolchain/typescript-config.ts";
+import { readModuleFile } from "./toolchain/typescript-config.ts";
 import type { SyntaxApi } from "./toolchain/typescript-parse.ts";
-
-export type ModuleOrigin = "own" | "outside";
 
 export type ReadModuleOrigin = (request: { readonly specifier: string }) => ModuleOrigin;
 
@@ -83,34 +85,31 @@ export const createModuleOriginReader = (request: {
     aliasDeclarations.set("repository", declaration);
     return declaration;
   };
-  const aliasOrigins = new Map<string, ModuleOrigin>();
+  const aliasTargets = new Map<string, RepoPath | undefined>();
 
-  const readAliasOrigin = ({
+  const readAliasTarget = ({
     file,
     specifier,
   }: {
     readonly file: RepoPath;
     readonly specifier: string;
-  }): ModuleOrigin => {
-    if (readRepositoryAliasDeclaration() === "none") return "outside";
+  }): RepoPath | undefined => {
+    if (readRepositoryAliasDeclaration() === "none") return undefined;
     const config = readGoverningTsconfig({ file });
-    if (config === undefined) return "outside";
+    if (config === undefined) return undefined;
     const { options } = readTsconfigSettings({ config });
-    if (options.paths === undefined && options.baseUrl === undefined) return "outside";
+    if (options.paths === undefined && options.baseUrl === undefined) return undefined;
     const key = `${config}\n${specifier}`;
-    const known = aliasOrigins.get(key);
-    if (known !== undefined) return known;
-    const resolution = resolveOwnModule({ syntaxApi, disk, specifier, from: file, options });
-    const origin: ModuleOrigin = resolution.kind === "repository" ? "own" : "outside";
-    aliasOrigins.set(key, origin);
-    return origin;
+    if (aliasTargets.has(key)) return aliasTargets.get(key);
+    const target = readModuleFile({ syntaxApi, disk, specifier, from: file, options });
+    aliasTargets.set(key, target);
+    return target;
   };
 
-  return ({ file, specifier }) => {
-    if (specifier.startsWith(".") || specifier.startsWith("#")) return "own";
-    const ownPackage = ownPackageNames.some(
-      (name) => specifier === name || specifier.startsWith(`${name}/`),
-    );
-    return ownPackage ? "own" : readAliasOrigin({ file, specifier });
-  };
+  return ({ file, specifier }) =>
+    mapSpecifierToModuleOrigin({
+      specifier,
+      ownPackageNames,
+      readAliasTarget: () => readAliasTarget({ file, specifier }),
+    });
 };

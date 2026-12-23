@@ -3,6 +3,7 @@ import type { Result } from "../../../../../domain/result.ts";
 import { mapEditionToReach } from "../../../../../domain/rule-set/edition-reach.ts";
 import type { WrittenEdition } from "../../../../../domain/rule-set/edition-types.ts";
 import type { CheckBinding } from "../../../../../domain/runner/check-binding.ts";
+import { mapSpecifierToPackageListing } from "../../../../../domain/runner/package-listing.ts";
 import type { PieceFailure } from "../../../../../domain/runner/piece-failure-types.ts";
 import type { WrittenImport } from "../../../../../domain/runner/written-import-types.ts";
 import { mapNodeToWrittenImports } from "../../runner/import-specifier-sites.ts";
@@ -91,10 +92,10 @@ const mapSpecifierToConfinement = (request: {
   readonly specifier: string;
 }): "confined" | "free" =>
   (request.confined.reading === "every-form" || request.reading === "from-on-its-line") &&
-  request.confined.packageNames.some(
-    (packageName) =>
-      request.specifier === packageName || request.specifier.startsWith(`${packageName}/`),
-  )
+  mapSpecifierToPackageListing({
+    specifier: request.specifier,
+    packageNames: request.confined.packageNames,
+  }) === "listed"
     ? "confined"
     : "free";
 

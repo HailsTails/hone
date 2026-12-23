@@ -3,7 +3,7 @@ import { assert, describe, expect, it, vi } from "vitest";
 import { createRepoPath } from "../../../../../domain/repository/repo-path.ts";
 import { textsDisk } from "../pieces/walker-disk.ts";
 import type { WalkerDisk } from "../pieces/walker-piece.ts";
-import { createTsconfigReader, resolveOwnModule } from "./typescript-config.ts";
+import { createTsconfigReader, readModuleFile } from "./typescript-config.ts";
 import type { SyntaxApi } from "./typescript-parse.ts";
 import { defaultTypeScriptPeers, loadParsePort } from "./typescript-toolchain.ts";
 
@@ -153,20 +153,24 @@ describe("createTsconfigReader", () => {
   });
 });
 
-describe("resolveOwnModule", () => {
+describe("readModuleFile", () => {
   it.each([
     {
       name: "an alias to a repository file",
       specifier: "@app/b",
-      resolved: { kind: "repository", file: "src/b.ts" },
+      resolved: "src/b.ts",
     },
-    { name: "a package under node_modules", specifier: "lib", resolved: { kind: "outside" } },
+    {
+      name: "a package under node_modules",
+      specifier: "lib",
+      resolved: "node_modules/lib/index.d.ts",
+    },
     {
       name: "an alias into node_modules",
       specifier: "@vendor/index",
-      resolved: { kind: "outside" },
+      resolved: "node_modules/lib/index.d.ts",
     },
-    { name: "a specifier nothing resolves", specifier: "@app/gone", resolved: { kind: "outside" } },
+    { name: "a specifier nothing resolves", specifier: "@app/gone", resolved: undefined },
   ])("resolves $name", ({ specifier, resolved }) => {
     assert(loaded.outcome === "ok");
     const from = createRepoPath("src/a.ts");
@@ -181,7 +185,7 @@ describe("resolveOwnModule", () => {
       },
     });
 
-    const resolution = resolveOwnModule({
+    const file = readModuleFile({
       syntaxApi: loaded.value.syntaxApi,
       disk,
       specifier,
@@ -192,9 +196,9 @@ describe("resolveOwnModule", () => {
       },
     });
 
-    expect(resolution).toEqual(resolved);
+    expect(file).toBe(resolved);
   });
-  it("resolves an alias to a file outside the repository root as outside", () => {
+  it("gives an alias to a file outside the repository root no repository file", () => {
     assert(loaded.outcome === "ok");
     const from = createRepoPath("src/a.ts");
     assert(from.outcome === "ok");
@@ -203,7 +207,7 @@ describe("resolveOwnModule", () => {
       texts: { "repository/src/a.ts": "", "shared-libraries/b.ts": "" },
     });
 
-    const resolution = resolveOwnModule({
+    const file = readModuleFile({
       syntaxApi: loaded.value.syntaxApi,
       disk: { ...holding, root: "/workspace/repository" },
       specifier: "@shared/b",
@@ -214,6 +218,28 @@ describe("resolveOwnModule", () => {
       },
     });
 
-    expect(resolution).toEqual({ kind: "outside" });
+    expect(file).toBeUndefined();
+  });
+
+  it("gives an alias its file in a repository checked out below a node_modules folder", () => {
+    assert(loaded.outcome === "ok");
+    const from = createRepoPath("src/a.ts");
+    assert(from.outcome === "ok");
+
+    const file = readModuleFile({
+      syntaxApi: loaded.value.syntaxApi,
+      disk: textsDisk({
+        root: "/work/node_modules/repository",
+        texts: { "src/a.ts": "", "src/b.ts": "" },
+      }),
+      specifier: "@app/b",
+      from: from.value,
+      options: {
+        baseUrl: "/work/node_modules/repository",
+        paths: { "@app/*": ["src/*"] },
+      },
+    });
+
+    expect(file).toBe("src/b.ts");
   });
 });
