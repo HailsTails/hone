@@ -62,7 +62,7 @@ export type LoadFailure =
     }
   | RuleSetsFailure;
 
-export type CatalogueFileFailure = Extract<
+type CatalogueFileFailure = Extract<
   LoadFailure,
   {
     readonly kind:

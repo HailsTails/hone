@@ -28,7 +28,6 @@ const RULE_SETS_FAILURE_FIELDS: FailureFieldsTable<RuleSetsFailure, UpgradeWordi
   ],
 };
 
-export const mapRuleSetsFailureToFields = (request: {
-  readonly failure: RuleSetsFailure;
-  readonly upgradeCommand: string | undefined;
-}): readonly string[] => mapFailureToFields({ table: RULE_SETS_FAILURE_FIELDS, wording: request });
+export const mapRuleSetsFailureToFields = (
+  request: UpgradeWording & { readonly failure: RuleSetsFailure },
+): readonly string[] => mapFailureToFields({ table: RULE_SETS_FAILURE_FIELDS, wording: request });
