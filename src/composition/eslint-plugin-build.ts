@@ -3,10 +3,9 @@ import type { ModuleLoaderPort } from "../application/ports/host/module-loader-p
 import type { PathPort } from "../application/ports/host/path-port.ts";
 import type { BoundCatalogueOf } from "../application/ports/symptom-catalogue-repository.ts";
 import { mapToolCatalogueToEngineChecks } from "../application/run/engines/tool-engine-checks.ts";
+import type { EslintPluginFailure } from "../domain/report/eslint-plugin-failure.ts";
 import type { Result } from "../domain/result.ts";
 import { mapEntryToInstallRoot } from "../infrastructure/node/modules/install-root.ts";
-import { mapRunLoadFailureToLines } from "../infrastructure/printed-report/load-failures/load-failure-lines.ts";
-import { mapLoadFailureToText } from "../infrastructure/printed-report/load-failures/load-failure-text.ts";
 import type { BuildPlugin } from "./build-plugin.ts";
 
 export const createEslintPlugin = async <Plugin>(request: {
@@ -16,14 +15,14 @@ export const createEslintPlugin = async <Plugin>(request: {
   readonly boundCatalogueOf: BoundCatalogueOf;
   readonly modules: ModuleLoaderPort;
   readonly buildPlugin: BuildPlugin<Plugin>;
-}): Promise<Result<Plugin, string>> => {
+}): Promise<Result<Plugin, EslintPluginFailure>> => {
   const installRoot = mapEntryToInstallRoot({
     path: request.path,
     moduleUrl: request.moduleUrl,
     entry: "api",
   });
   if (installRoot.outcome === "failed") {
-    return { outcome: "failed", error: mapLoadFailureToText({ failure: installRoot.error }) };
+    return { outcome: "failed", error: { kind: "load-failed", failure: installRoot.error } };
   }
   const checks = mapToolCatalogueToEngineChecks({
     fileText: request.fileText,
@@ -32,12 +31,7 @@ export const createEslintPlugin = async <Plugin>(request: {
     boundCatalogueOf: request.boundCatalogueOf,
   });
   if (checks.outcome === "failed") {
-    return {
-      outcome: "failed",
-      error: mapRunLoadFailureToLines({ failure: checks.error, upgradeCommand: undefined }).join(
-        "\n",
-      ),
-    };
+    return { outcome: "failed", error: { kind: "run-load-failed", failure: checks.error } };
   }
   const plugin = await request.buildPlugin({
     checks: checks.value,
@@ -47,6 +41,6 @@ export const createEslintPlugin = async <Plugin>(request: {
     modules: request.modules,
   });
   return plugin.outcome === "failed"
-    ? { outcome: "failed", error: mapLoadFailureToText({ failure: plugin.error }) }
+    ? { outcome: "failed", error: { kind: "load-failed", failure: plugin.error } }
     : plugin;
 };
