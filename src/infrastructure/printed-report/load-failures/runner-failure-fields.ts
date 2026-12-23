@@ -70,7 +70,7 @@ export const mapRunnerFailureToFields = (request: {
           ({ pieceRoot, renamed }) =>
             `${pieceRoot} (${renamed.map(({ old, current }) => `${old} is ${current}`).join(", ")}):`,
         ),
-        `${counted({ count: failure.pieces.length, noun: "piece" })} on version 2 walker contract names; rename every member that ${mapDocPageToText({ page: DOC_PAGES.versionThree })} lists`,
+        `${counted({ count: failure.pieces.length, noun: "piece" })} on version 2 walker contract names; rename every member that ${mapDocPageToText({ page: DOC_PAGES.versionThree })} lists, and read each setting with readCheckSetting({ binding, name, kind }) in place of binding.checkSettings, as it describes`,
       ];
     case "file-unreadable":
     case "file-unparseable":
