@@ -1,10 +1,10 @@
-import { z } from "zod";
-
 import type { ProjectionRuleInput } from "../../../application/ports/engine/projection-steps.ts";
 import type { Result } from "../../../domain/result.ts";
 import { resolveCheckOptions } from "../../../domain/rule-set/check-options.ts";
+import type { PieceFault } from "../../../domain/runner/piece-fault.ts";
 import type { RunnerFailure } from "../../../domain/runner/runner-failure.ts";
 import type { RunnerClause } from "../../../domain/runner/runner-module-types.ts";
+import { readDocumentFields } from "../../content-files/document-fields.ts";
 import { eslintPieceSettingsSchema } from "../../engines/protocol/plugin-settings/eslint-piece-settings-schema.ts";
 import type { EslintPieceSettings } from "../../engines/protocol/plugin-settings/eslint-piece-settings-types.ts";
 import { createNamespaceOwnershipRefusal } from "./version-one-namespace-ownership.ts";
@@ -17,13 +17,13 @@ export type SelectedClause = {
 
 const createPieceInvalid = (request: {
   readonly clause: RunnerClause;
-  readonly detail: string;
+  readonly fault: PieceFault;
 }): Result<never, RunnerFailure> => ({
   outcome: "failed",
   error: {
     kind: "piece-invalid",
     pieceRoot: request.clause.pieceRoot,
-    detail: { kind: "unconverted", text: request.detail },
+    detail: request.fault,
   },
 });
 
@@ -47,22 +47,28 @@ const createRuleInput = (request: {
 export const selectClause = (request: {
   readonly clause: RunnerClause;
 }): Result<SelectedClause, RunnerFailure> => {
-  const settings = eslintPieceSettingsSchema.safeParse(request.clause.settings);
-  if (!settings.success) {
-    return createPieceInvalid({ ...request, detail: z.prettifyError(settings.error) });
+  const settings = readDocumentFields({
+    schema: eslintPieceSettingsSchema,
+    document: request.clause.settings,
+  });
+  if (settings.outcome === "failed") {
+    return createPieceInvalid({
+      ...request,
+      fault: { kind: "settings-refused", fields: settings.error },
+    });
   }
   const refusal = createNamespaceOwnershipRefusal({
     address: request.clause.address,
-    pluginNamespace: settings.data.pluginNamespace,
+    pluginNamespace: settings.value.pluginNamespace,
   });
   return refusal === undefined
     ? {
         outcome: "ok",
         value: {
           clause: request.clause,
-          ruleId: `${settings.data.pluginNamespace}/${settings.data.rule}`,
-          rule: createRuleInput({ clause: request.clause, settings: settings.data }),
+          ruleId: `${settings.value.pluginNamespace}/${settings.value.rule}`,
+          rule: createRuleInput({ clause: request.clause, settings: settings.value }),
         },
       }
-    : createPieceInvalid({ ...request, detail: refusal });
+    : createPieceInvalid({ ...request, fault: refusal });
 };

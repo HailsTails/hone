@@ -1,7 +1,7 @@
 import type { FieldRefused } from "../report/field-refused.ts";
 import type { ParserText } from "../report/parser-text.ts";
 import type { UnconvertedText } from "../report/unconverted-text.ts";
-import type { EngineId } from "../rule-set/identifier-types.ts";
+import type { EngineId, RuleSetName } from "../rule-set/identifier-types.ts";
 import type { SettingDeclarationRefused } from "../settings/clause-settings/check-setting-refusal.ts";
 
 export type PluginModuleFault =
@@ -17,6 +17,20 @@ export type PieceSettingsRefused = {
   readonly fields: readonly FieldRefused[];
 };
 
+export type NamespaceUnowned =
+  | {
+      readonly kind: "namespace-held-by-hone";
+      readonly namespace: string;
+      readonly ruleSet: RuleSetName;
+      readonly prefix: string;
+    }
+  | {
+      readonly kind: "namespace-not-owned";
+      readonly namespace: string;
+      readonly ruleSet: RuleSetName;
+      readonly prefix: string;
+    };
+
 export type PieceFault =
   | { readonly kind: "piece-text"; readonly text: string }
   | ParserText<"json">
@@ -24,6 +38,7 @@ export type PieceFault =
   | SettingDeclarationRefused
   | PluginModuleFault
   | PieceSettingsRefused
+  | NamespaceUnowned
   | {
       readonly kind: "check-on-another-engine";
       readonly address: string;

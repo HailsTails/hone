@@ -1,8 +1,8 @@
 import type { FileRemovalPort } from "../../../../../application/ports/file-system/file-removal-port.ts";
-import type { FileTextPort } from "../../../../../application/ports/file-system/file-text-port.ts";
+import type { ProjectedFileTextPort } from "../../../../../application/ports/file-system/file-text-port.ts";
 import type { PathPort } from "../../../../../application/ports/host/path-port.ts";
 import type { AbsolutePath } from "../../../../../domain/repository/absolute-path-types.ts";
-import { type LinesReader, linesReaderOf } from "../lint-findings/source-lines.ts";
+import { type LinesReader, createLinesReader } from "../lint-findings/source-lines.ts";
 import {
   type PackageScriptsReader,
   createPackageScriptsReader,
@@ -20,8 +20,8 @@ export type ChecksRepository = {
   readonly sourceLines: LinesReader;
 };
 
-export const checksRepositoryOver = (request: {
-  readonly fileText: FileTextPort;
+export const createChecksRepository = (request: {
+  readonly fileText: ProjectedFileTextPort;
   readonly fileRemoval: FileRemovalPort;
   readonly path: PathPort;
   readonly repoRoot: AbsolutePath;
@@ -29,5 +29,5 @@ export const checksRepositoryOver = (request: {
   projectionFiles: createProjectionFiles(request),
   packageScriptsAt: createPackageScriptsReader(request),
   suppressionsAt: createSuppressionsReader(request),
-  sourceLines: linesReaderOf(request),
+  sourceLines: createLinesReader(request),
 });

@@ -356,7 +356,7 @@ describe("rolledBackWrites", () => {
       {
         written: "file-created",
         path: debtFile.path,
-        detail: { kind: "unconverted", text: "EBUSY" },
+        detail: { kind: "undo-failed", detail: "EBUSY" },
       },
     ]);
 
@@ -369,7 +369,7 @@ describe("rolledBackWrites", () => {
       {
         written: "file-created",
         path: debtFile.path,
-        detail: { kind: "unconverted", text: "EBUSY" },
+        detail: { kind: "undo-failed", detail: "EBUSY" },
       },
     ]);
     expect(undo.mock.calls).toEqual([
@@ -397,7 +397,7 @@ describe("restoredAfterRefusal", () => {
       {
         written: "file-created",
         path: restoreFile.value,
-        detail: { kind: "unconverted", text: "EBUSY" },
+        detail: { kind: "undo-failed", detail: "EBUSY" },
       },
     ]);
 
@@ -419,7 +419,7 @@ describe("restoredAfterRefusal", () => {
         {
           written: "file-created",
           path: restoreFile.value,
-          detail: { kind: "unconverted", text: "EBUSY" },
+          detail: { kind: "undo-failed", detail: "EBUSY" },
         },
       ],
       removedByVersionOne: [],
@@ -441,13 +441,13 @@ describe("restoredAfterRefusal", () => {
       {
         written: "file-created",
         path: restoreFile,
-        detail: { kind: "unconverted", text: "EBUSY" },
+        detail: { kind: "undo-failed", detail: "EBUSY" },
       },
     ]);
     const earlier = {
       written: "file-replaced",
       path: debtFile.path,
-      detail: { kind: "unconverted", text: "EPERM" },
+      detail: { kind: "undo-failed", detail: "EPERM" },
     } satisfies Unrestored;
     const refusal = {
       kind: "record-command-failed",
@@ -473,7 +473,7 @@ describe("restoredAfterRefusal", () => {
         {
           written: "file-created",
           path: restoreFile,
-          detail: { kind: "unconverted", text: "EBUSY" },
+          detail: { kind: "undo-failed", detail: "EBUSY" },
         },
       ],
     });
@@ -584,7 +584,7 @@ describe("writtenProofFiles", () => {
       {
         written: "directory-created",
         path: debtFolder,
-        detail: { kind: "unconverted", text: "EBUSY" },
+        detail: { kind: "undo-failed", detail: "EBUSY" },
       },
     ]);
     const kindOf = vi
@@ -616,7 +616,7 @@ describe("writtenProofFiles", () => {
           {
             written: "directory-created",
             path: debtFolder,
-            detail: { kind: "unconverted", text: "EBUSY" },
+            detail: { kind: "undo-failed", detail: "EBUSY" },
           },
         ],
       },

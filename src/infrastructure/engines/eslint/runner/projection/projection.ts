@@ -1,8 +1,9 @@
 import type { FileRemovalPort } from "../../../../../application/ports/file-system/file-removal-port.ts";
-import type { FileTextPort } from "../../../../../application/ports/file-system/file-text-port.ts";
+import type { ProjectedFileTextPort } from "../../../../../application/ports/file-system/file-text-port.ts";
 import type { PathPort } from "../../../../../application/ports/host/path-port.ts";
 import { gatheredOutcomes, listedOutcome } from "../../../../../domain/gathered-outcomes.ts";
 import type { AbsolutePath } from "../../../../../domain/repository/absolute-path-types.ts";
+import { createAbsolutePath } from "../../../../../domain/repository/create-absolute-path.ts";
 import type { RepoPath } from "../../../../../domain/repository/repo-path-types.ts";
 import type { Result } from "../../../../../domain/result.ts";
 import type { RunnerFailure } from "../../../../../domain/runner/runner-failure.ts";
@@ -132,7 +133,7 @@ export const projectionState = (request: {
 };
 
 type ProjectionFile = {
-  readonly fileText: FileTextPort;
+  readonly fileText: ProjectedFileTextPort;
   readonly path: PathPort;
   readonly repoRoot: AbsolutePath;
   readonly file: RepoPath;
@@ -162,7 +163,7 @@ const writeProjectionText = (
   request: ProjectionFile & { readonly text: string },
 ): Result<ProjectionWrite, RunnerFailure> => {
   const written = request.fileText.write({
-    path: request.path.join({ segments: [request.repoRoot, request.file] }),
+    path: createAbsolutePath({ root: request.repoRoot, file: request.file }),
     text: request.text,
   });
   if (written.outcome === "failed") {
@@ -226,7 +227,7 @@ export type ProjectionFiles = {
 };
 
 export const createProjectionFiles = (request: {
-  readonly fileText: FileTextPort;
+  readonly fileText: ProjectedFileTextPort;
   readonly fileRemoval: FileRemovalPort;
   readonly path: PathPort;
   readonly repoRoot: AbsolutePath;

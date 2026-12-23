@@ -61,10 +61,7 @@ const findRequestedPlugin = (request: {
         outcome: "failed",
         error: {
           kind: "tool-failed",
-          detail: {
-            kind: "unconverted",
-            text: `the version 1 projection imports the ${found.namespace} rules, but the projection steps gave no plugin for them`,
-          },
+          detail: { kind: "version-one-plugin-missing", namespace: found.namespace },
         },
       }
     : { outcome: "ok", value: plugin };

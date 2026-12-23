@@ -130,7 +130,7 @@ import {
 import type { GovernedPlugin, QueryInstance } from "../toolchain/eslint-instance.ts";
 import type { EslintMajorBoundary } from "../toolchain/eslint-major-boundary.ts";
 import type { ChecksRunnerPorts, EslintPlatformPorts } from "./checks-ports.ts";
-import { checksRepositoryOver } from "./checks-repository.ts";
+import { createChecksRepository } from "./checks-repository.ts";
 import type { ChecksRunFailure, SelectedNamedCheck, VersionOneRuleId } from "./checks-run-types.ts";
 import { createSelectedNamedChecks } from "./checks-selection.ts";
 
@@ -1277,7 +1277,7 @@ export const createRequestChecksRunner = (request: ChecksRunnerRequest): EslintC
 });
 
 export const createChecksRunnerPorts = (platform: EslintPlatformPorts): ChecksRunnerPorts => ({
-  repositoryAt: ({ repoRoot }) => checksRepositoryOver({ ...platform, repoRoot }),
+  repositoryAt: ({ repoRoot }) => createChecksRepository({ ...platform, repoRoot }),
   coreInstall: ({ installRoot }) => readCoreInstall({ ...platform, installRoot }),
   modules: platform.modules,
   path: platform.path,

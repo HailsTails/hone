@@ -1,5 +1,6 @@
 import type { ClauseAddress } from "../../../domain/rule-set/clause-address-types.ts";
 import { TOOL_IDENTITY } from "../../../domain/rule-set/tool-identity.ts";
+import type { NamespaceUnowned } from "../../../domain/runner/piece-fault.ts";
 
 const NAMESPACE_SEPARATOR = "-";
 
@@ -17,22 +18,21 @@ const mapNamespaceToClaim = (request: {
 export const createNamespaceOwnershipRefusal = (request: {
   readonly address: ClauseAddress;
   readonly pluginNamespace: string;
-}): string | undefined => {
-  if (typeof request.address.ruleSet === "string") {
+}): NamespaceUnowned | undefined => {
+  const { address, pluginNamespace } = request;
+  if (typeof address.ruleSet === "string") {
     return undefined;
   }
-  const ruleSetName = request.address.ruleSet.name;
-  const permitted = `${ruleSetName} or ${ruleSetName}${NAMESPACE_SEPARATOR}<name>`;
-  if (
-    mapNamespaceToClaim({
-      owner: TOOL_IDENTITY.ownRuleSet,
-      pluginNamespace: request.pluginNamespace,
-    }) === "claimed"
-  ) {
-    return `the plugin namespace ${request.pluginNamespace} belongs to ${TOOL_IDENTITY.name}; the rule set ${ruleSetName} must use ${permitted}`;
+  const ruleSet = address.ruleSet.name;
+  const unowned = {
+    namespace: pluginNamespace,
+    ruleSet,
+    prefix: `${ruleSet}${NAMESPACE_SEPARATOR}`,
+  };
+  if (mapNamespaceToClaim({ owner: TOOL_IDENTITY.ownRuleSet, pluginNamespace }) === "claimed") {
+    return { kind: "namespace-held-by-hone", ...unowned };
   }
-  return mapNamespaceToClaim({ owner: ruleSetName, pluginNamespace: request.pluginNamespace }) ===
-    "claimed"
+  return mapNamespaceToClaim({ owner: ruleSet, pluginNamespace }) === "claimed"
     ? undefined
-    : `the plugin namespace ${request.pluginNamespace} is not owned by the rule set ${ruleSetName}; use ${permitted}`;
+    : { kind: "namespace-not-owned", ...unowned };
 };
