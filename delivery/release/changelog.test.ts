@@ -1,13 +1,13 @@
 import { describe, expect, it } from "vitest";
 
 import { changeEntryOf } from "../commit-subject/conventional-subject.ts";
-import { changelogWithFoldedSection, changelogWithSection } from "./changelog.ts";
+import { createFoldedChangelog, createSectionedChangelog } from "./changelog.ts";
 
-describe("changelogWithSection", () => {
+describe("createSectionedChangelog", () => {
   const INTRO = "# Changelog\n\nIntro.\n";
 
   it("puts the new section above the newest one", () => {
-    const changelog = changelogWithSection({
+    const changelog = createSectionedChangelog({
       changelog: `${INTRO}\n## 0.1.0\n\nOld.\n`,
       version: "0.1.1",
       section: "## 0.1.1\n\nNew.\n",
@@ -20,7 +20,7 @@ describe("changelogWithSection", () => {
   });
 
   it("appends the section to a changelog with no sections yet", () => {
-    const changelog = changelogWithSection({
+    const changelog = createSectionedChangelog({
       changelog: INTRO,
       version: "0.1.0",
       section: "## 0.1.0\n\nNew.\n",
@@ -33,7 +33,7 @@ describe("changelogWithSection", () => {
   });
 
   it("refuses a version the changelog already has", () => {
-    const changelog = changelogWithSection({
+    const changelog = createSectionedChangelog({
       changelog: `${INTRO}\n## 0.1.1\n\nOld.\n`,
       version: "0.1.1",
       section: "## 0.1.1\n",
@@ -41,19 +41,19 @@ describe("changelogWithSection", () => {
 
     expect(changelog).toEqual({
       outcome: "failed",
-      error: expect.stringMatching(/\bCHANGELOG\.md\b[^\n]*\b0\.1\.1\b/u),
+      error: { kind: "section-present", version: "0.1.1" },
     });
   });
 });
 
-describe("changelogWithFoldedSection", () => {
+describe("createFoldedChangelog", () => {
   const INTRO = "# Changelog\n\nIntro.\n";
 
   const PRE_RELEASES =
     "## 2.0.0-pre.2\n\n### Fixes\n\n- carry a carve-out (#352)\n- point imports (#353)\n\n### Other changes\n\n- trim pages (#347)\n\n## 2.0.0-pre.1\n\n### Breaking changes\n\n- move into layers (#318)\n\n### Features\n\n- one address (#206)\n\n### Fixes\n\n- an older fix (#300)\n";
 
   it("folds every pre-release section of the version into its one section, in the fixed group order, oldest first within a group", () => {
-    const changelog = changelogWithFoldedSection({
+    const changelog = createFoldedChangelog({
       changelog: `${INTRO}\n## 2.0.0-pre.3\n\n### Fixes\n\n- index once (#365)\n\n${PRE_RELEASES}\n## 1.0.0\n\nOld.\n`,
       version: "2.0.0",
       channel: "stable",
@@ -70,7 +70,7 @@ describe("changelogWithFoldedSection", () => {
   });
 
   it("lists a pull request once, by its number, when a pre-release section and the new entries both hold it", () => {
-    const changelog = changelogWithFoldedSection({
+    const changelog = createFoldedChangelog({
       changelog: `${INTRO}\n## 2.0.0-pre.1\n\n### Fixes\n\n- one (#1)\n- three (#3)\n`,
       version: "2.0.0",
       channel: "stable",
@@ -90,7 +90,7 @@ describe("changelogWithFoldedSection", () => {
   });
 
   it("lists a pull request once when two pre-release sections both hold it", () => {
-    const changelog = changelogWithFoldedSection({
+    const changelog = createFoldedChangelog({
       changelog: `${INTRO}\n## 2.0.0-pre.2\n\n### Fixes\n\n- one again (#1)\n\n## 2.0.0-pre.1\n\n### Fixes\n\n- one (#1)\n`,
       version: "2.0.0",
       channel: "stable",
@@ -109,7 +109,7 @@ describe("changelogWithFoldedSection", () => {
   it("keeps every new entry, repeated subjects included", () => {
     const same = changeEntryOf({ message: "chore: same" });
 
-    const changelog = changelogWithFoldedSection({
+    const changelog = createFoldedChangelog({
       changelog: `${INTRO}\n## 1.0.0\n\nOld.\n`,
       version: "1.0.1",
       channel: "stable",
@@ -126,7 +126,7 @@ describe("changelogWithFoldedSection", () => {
   });
 
   it("folds the pre-release sections of every version the line passed through", () => {
-    const changelog = changelogWithFoldedSection({
+    const changelog = createFoldedChangelog({
       changelog: `${INTRO}\n## 1.1.0-pre.1\n\n### Features\n\n- add (#2)\n\n## 1.0.1-pre.1\n\n### Fixes\n\n- mend (#1)\n\n## 1.0.0\n\nOld.\n`,
       version: "1.1.0",
       channel: "stable",
@@ -143,7 +143,7 @@ describe("changelogWithFoldedSection", () => {
   });
 
   it("leaves the pre-release sections below the newest stable section alone", () => {
-    const changelog = changelogWithFoldedSection({
+    const changelog = createFoldedChangelog({
       changelog: `${INTRO}\n## 1.0.0\n\nOld.\n\n## 0.1.0-pre.1\n\n### Fixes\n\n- kept (#1)\n`,
       version: "1.0.1",
       channel: "stable",
@@ -160,7 +160,7 @@ describe("changelogWithFoldedSection", () => {
   });
 
   it("leaves the pre-release sections below a heading that names no version alone", () => {
-    const changelog = changelogWithFoldedSection({
+    const changelog = createFoldedChangelog({
       changelog: `${INTRO}\n## Unreleased\n\nNotes.\n\n## 0.1.0-pre.1\n\n### Fixes\n\n- kept (#1)\n`,
       version: "1.0.1",
       channel: "stable",
@@ -177,7 +177,7 @@ describe("changelogWithFoldedSection", () => {
   });
 
   it("keeps every folded entry that names no pull request, repeated ones included", () => {
-    const changelog = changelogWithFoldedSection({
+    const changelog = createFoldedChangelog({
       changelog: `${INTRO}\n## 2.0.0-pre.2\n\n### Other changes\n\n- same\n\n## 2.0.0-pre.1\n\n### Other changes\n\n- same\n`,
       version: "2.0.0",
       channel: "stable",
@@ -194,7 +194,7 @@ describe("changelogWithFoldedSection", () => {
   });
 
   it("folds nothing into a pre-release", () => {
-    const changelog = changelogWithFoldedSection({
+    const changelog = createFoldedChangelog({
       changelog: `${INTRO}\n## 2.0.0-pre.1\n\n### Fixes\n\n- one (#1)\n`,
       version: "2.0.0-pre.2",
       channel: "pre-release",
@@ -211,7 +211,7 @@ describe("changelogWithFoldedSection", () => {
   });
 
   it("groups the new entries under fixed headings in a fixed order, keeping their order within each", () => {
-    const changelog = changelogWithFoldedSection({
+    const changelog = createFoldedChangelog({
       changelog: INTRO,
       version: "0.2.0-pre.1",
       channel: "pre-release",
@@ -255,7 +255,7 @@ describe("changelogWithFoldedSection", () => {
   });
 
   it("lists a new subject that is not conventional but carries a breaking footer under breaking changes", () => {
-    const changelog = changelogWithFoldedSection({
+    const changelog = createFoldedChangelog({
       changelog: INTRO,
       version: "2.0.0-pre.1",
       channel: "pre-release",
@@ -280,7 +280,7 @@ describe("changelogWithFoldedSection", () => {
   });
 
   it("leaves out headings with no new entries", () => {
-    const changelog = changelogWithFoldedSection({
+    const changelog = createFoldedChangelog({
       changelog: INTRO,
       version: "1.0.1-pre.1",
       channel: "pre-release",
@@ -303,7 +303,7 @@ describe("changelogWithFoldedSection", () => {
   });
 
   it("refuses a version the changelog already has", () => {
-    const changelog = changelogWithFoldedSection({
+    const changelog = createFoldedChangelog({
       changelog: `${INTRO}\n## 2.0.0\n\nOld.\n\n## 2.0.0-pre.1\n\n### Fixes\n\n- one (#1)\n`,
       version: "2.0.0",
       channel: "stable",
@@ -312,12 +312,12 @@ describe("changelogWithFoldedSection", () => {
 
     expect(changelog).toEqual({
       outcome: "failed",
-      error: expect.stringMatching(/\bCHANGELOG\.md\b[^\n]*\b2\.0\.0\b/u),
+      error: { kind: "section-present", version: "2.0.0" },
     });
   });
 
   it("refuses a pre-release section with a group it cannot place", () => {
-    const changelog = changelogWithFoldedSection({
+    const changelog = createFoldedChangelog({
       changelog: `${INTRO}\n## 2.0.0-pre.1\n\n### Notes\n\n- one (#1)\n`,
       version: "2.0.0",
       channel: "stable",
@@ -326,12 +326,12 @@ describe("changelogWithFoldedSection", () => {
 
     expect(changelog).toEqual({
       outcome: "failed",
-      error: expect.stringMatching(/## 2\.0\.0-pre\.1\b[^#"\n]*\bNotes\b/u),
+      error: { kind: "group-unfoldable", heading: "## 2.0.0-pre.1", group: "Notes" },
     });
   });
 
   it("refuses a pre-release section with a line that is neither a group nor an entry", () => {
-    const changelog = changelogWithFoldedSection({
+    const changelog = createFoldedChangelog({
       changelog: `${INTRO}\n## 2.0.0-pre.1\n\nProse.\n`,
       version: "2.0.0",
       channel: "stable",
@@ -340,12 +340,12 @@ describe("changelogWithFoldedSection", () => {
 
     expect(changelog).toEqual({
       outcome: "failed",
-      error: expect.stringMatching(/## 2\.0\.0-pre\.1\b[^\n]*"Prose\."/u),
+      error: { kind: "line-unfoldable", heading: "## 2.0.0-pre.1", line: "Prose." },
     });
   });
 
   it("refuses a pre-release section with an entry before any group heading", () => {
-    const changelog = changelogWithFoldedSection({
+    const changelog = createFoldedChangelog({
       changelog: `${INTRO}\n## 2.0.0-pre.1\n\n- one (#1)\n`,
       version: "2.0.0",
       channel: "stable",
@@ -354,7 +354,7 @@ describe("changelogWithFoldedSection", () => {
 
     expect(changelog).toEqual({
       outcome: "failed",
-      error: expect.stringMatching(/## 2\.0\.0-pre\.1\b[^\n]*"- one \(#1\)"/u),
+      error: { kind: "line-unfoldable", heading: "## 2.0.0-pre.1", line: "- one (#1)" },
     });
   });
 });

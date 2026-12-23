@@ -2,8 +2,12 @@ import { z } from "zod";
 
 import type { ProcessPort } from "../../src/application/ports/host/process-port.ts";
 import type { Result } from "../../src/domain/result.ts";
-import { packageVersionOf } from "../packaging/published-manifest/published-manifest.ts";
-import { RELEASE_TAG_PREFIX, versionOf } from "./release-version.ts";
+import {
+  type ManifestFailure,
+  packageVersionOf,
+} from "../packaging/published-manifest/published-manifest.ts";
+import { mapReleaseStateRefusalToText } from "./release-state-refusal-text.ts";
+import { createVersion, RELEASE_TAG_PREFIX } from "./release-version.ts";
 
 export type ReleaseStateName = "version-unchanged" | "already-released" | "unreleased";
 
@@ -20,6 +24,26 @@ type VersionChange = { readonly version: string; readonly previousVersion: strin
 
 export type RemoteTag = { readonly commit: string; readonly name: string };
 
+export type RemoteTagsRefusal = { readonly kind: "remote-tag-line-unread"; readonly line: string };
+
+export type ReleasedManifest = "pushed" | "previous";
+
+export type ReleaseStateRefusal =
+  | RemoteTagsRefusal
+  | {
+      readonly kind: "manifest-version-unread";
+      readonly manifest: ReleasedManifest;
+      readonly failure: ManifestFailure;
+    }
+  | { readonly kind: "version-unreleasable"; readonly version: string }
+  | {
+      readonly kind: "tag-names-other-commit";
+      readonly tag: string;
+      readonly tagCommit: string;
+      readonly commit: string;
+      readonly version: string;
+    };
+
 const COMMAND = "release-state";
 
 const USAGE = `usage: ${COMMAND} <commit> <package.json> <previous package.json> <git ls-remote tags>\n`;
@@ -33,23 +57,20 @@ const releaseStateArgumentsSchema = z.tuple([
 
 const REMOTE_TAG_LINE = /^(?<commit>[0-9a-f]+)\trefs\/tags\/(?<name>.+)$/;
 
-export const remoteTagsOf = (request: {
+export const mapRemoteTagLinesToTags = (request: {
   readonly remoteTags: string;
-}): Result<readonly RemoteTag[], string> =>
+}): Result<readonly RemoteTag[], RemoteTagsRefusal> =>
   request.remoteTags
     .split("\n")
     .filter((line) => line !== "")
-    .reduce<Result<readonly RemoteTag[], string>>(
+    .reduce<Result<readonly RemoteTag[], RemoteTagsRefusal>>(
       (soFar, line) => {
         if (soFar.outcome === "failed") {
           return soFar;
         }
         const groups = REMOTE_TAG_LINE.exec(line)?.groups;
         return groups?.commit === undefined || groups.name === undefined
-          ? {
-              outcome: "failed",
-              error: `cannot read the remote's tags: ${JSON.stringify(line)} is not a git ls-remote tag line`,
-            }
+          ? { outcome: "failed", error: { kind: "remote-tag-line-unread", line } }
           : {
               outcome: "ok",
               value: [...soFar.value, { commit: groups.commit, name: groups.name }],
@@ -58,24 +79,25 @@ export const remoteTagsOf = (request: {
       { outcome: "ok", value: [] },
     );
 
-const releasableVersionOf = (request: { readonly manifest: string }): Result<string, string> => {
+const mapManifestToReleasableVersion = (request: {
+  readonly manifest: string;
+}): Result<string, ReleaseStateRefusal> => {
   const version = packageVersionOf({ developmentManifest: request.manifest });
   if (version.outcome === "failed") {
     return {
       outcome: "failed",
-      error: `package.json has no readable version: ${version.error.detail}`,
+      error: { kind: "manifest-version-unread", manifest: "pushed", failure: version.error },
     };
   }
-  return versionOf({ text: version.value }).outcome === "failed"
-    ? {
-        outcome: "failed",
-        error: `package.json's version ${version.value} is not one this workflow releases: major.minor.patch, optionally followed by -<identifier>.<number>`,
-      }
+  return createVersion({ text: version.value }).outcome === "failed"
+    ? { outcome: "failed", error: { kind: "version-unreleasable", version: version.value } }
     : version;
 };
 
-const versionChangeOf = (request: ReleaseStateRequest): Result<VersionChange, string> => {
-  const version = releasableVersionOf({ manifest: request.manifest });
+const createVersionChange = (
+  request: ReleaseStateRequest,
+): Result<VersionChange, ReleaseStateRefusal> => {
+  const version = mapManifestToReleasableVersion({ manifest: request.manifest });
   if (version.outcome === "failed") {
     return version;
   }
@@ -83,18 +105,22 @@ const versionChangeOf = (request: ReleaseStateRequest): Result<VersionChange, st
   return previousVersion.outcome === "failed"
     ? {
         outcome: "failed",
-        error: `the previous package.json has no readable version: ${previousVersion.error.detail}`,
+        error: {
+          kind: "manifest-version-unread",
+          manifest: "previous",
+          failure: previousVersion.error,
+        },
       }
     : { outcome: "ok", value: { version: version.value, previousVersion: previousVersion.value } };
 };
 
-const changedVersionStateOf = (request: {
+const createChangedVersionState = (request: {
   readonly commit: string;
   readonly version: string;
   readonly tag: string;
   readonly remoteTags: string;
-}): Result<ReleaseState, string> => {
-  const remoteTags = remoteTagsOf({ remoteTags: request.remoteTags });
+}): Result<ReleaseState, ReleaseStateRefusal> => {
+  const remoteTags = mapRemoteTagLinesToTags({ remoteTags: request.remoteTags });
   if (remoteTags.outcome === "failed") {
     return remoteTags;
   }
@@ -106,19 +132,27 @@ const changedVersionStateOf = (request: {
     ? { outcome: "ok", value: { tag: request.tag, state: "already-released" } }
     : {
         outcome: "failed",
-        error: `the remote's tag ${request.tag} names ${existing.commit}, not this push's commit ${request.commit}, so this push cannot release ${request.version}: delete the tag if this workflow did not make it, or set package.json to a version with no tag.`,
+        error: {
+          kind: "tag-names-other-commit",
+          tag: request.tag,
+          tagCommit: existing.commit,
+          commit: request.commit,
+          version: request.version,
+        },
       };
 };
 
-export const releaseStateOf = (request: ReleaseStateRequest): Result<ReleaseState, string> => {
-  const change = versionChangeOf(request);
+export const createReleaseState = (
+  request: ReleaseStateRequest,
+): Result<ReleaseState, ReleaseStateRefusal> => {
+  const change = createVersionChange(request);
   if (change.outcome === "failed") {
     return change;
   }
   const tag = `${RELEASE_TAG_PREFIX}${change.value.version}`;
   return change.value.version === change.value.previousVersion
     ? { outcome: "ok", value: { tag, state: "version-unchanged" } }
-    : changedVersionStateOf({
+    : createChangedVersionState({
         commit: request.commit,
         version: change.value.version,
         tag,
@@ -149,9 +183,11 @@ export const runReleaseState = (request: { readonly process: ProcessPort }): voi
     return;
   }
   const [commit, manifest, previousManifest, remoteTags] = parsed.data;
-  const state = releaseStateOf({ commit, manifest, previousManifest, remoteTags });
+  const state = createReleaseState({ commit, manifest, previousManifest, remoteTags });
   if (state.outcome === "failed") {
-    request.process.writeError({ text: `${COMMAND}: ${state.error}\n` });
+    request.process.writeError({
+      text: `${COMMAND}: ${mapReleaseStateRefusalToText({ refusal: state.error })}\n`,
+    });
     request.process.exitWith({ code: 1 });
     return;
   }
