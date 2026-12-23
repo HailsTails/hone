@@ -128,12 +128,12 @@ describe("shownFailureOf", () => {
       failure: {
         kind: "rule-set-invalid",
         path: "C:\\work\\my repo\\team\\rules\\TM-1\\discipline.json",
-        fault: { kind: "unconverted", text: "x" },
+        fault: { kind: "path-not-in-repository", file: "x" },
       },
       shown: {
         kind: "rule-set-invalid",
         path: "team/rules/TM-1/discipline.json",
-        fault: { kind: "unconverted", text: "x" },
+        fault: { kind: "path-not-in-repository", file: "x" },
       },
     },
     {

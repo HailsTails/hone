@@ -28,6 +28,14 @@ const fieldRefusalSchema = z.discriminatedUnion("kind", [
   z.strictObject({ kind: z.literal("default-not-a-choice") }),
   z.strictObject({ kind: z.literal("setting-reserved-for-editions") }),
   z.strictObject({ kind: z.literal("setting-held-by-implementation") }),
+  z.strictObject({ kind: z.literal("value-repeated"), first: z.number() }),
+  z.strictObject({ kind: z.literal("differs-from-folder"), folder: z.string() }),
+  z.strictObject({ kind: z.literal("clause-undeclared"), discipline: z.string() }),
+  z.strictObject({
+    kind: z.literal("case-edition-undeclared"),
+    edition: z.string(),
+    sourceCase: z.string(),
+  }),
 ]);
 
 export const fieldRefusedSchema = z.strictObject({

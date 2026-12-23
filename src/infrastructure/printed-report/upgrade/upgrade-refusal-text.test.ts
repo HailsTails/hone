@@ -1599,10 +1599,7 @@ describe("upgradeFailureOutcomeOf", () => {
       failure: {
         kind: "rule-set-invalid",
         path: "/repo/acme/rules/typescript/symptoms/direct-console.md",
-        fault: {
-          kind: "unconverted",
-          text: "symptoms names gone, which the catalogue does not hold",
-        },
+        fault: { kind: "path-not-in-repository", file: "/elsewhere/direct-console.md" },
       },
       unrestored: [
         {
@@ -1622,7 +1619,7 @@ describe("upgradeFailureOutcomeOf", () => {
     expect(upgradeFailureOutcome).toEqual({
       code: 1,
       text: expect.stringMatching(
-        /^upgrade refused:\n[^\n]+\nload failure: rule-set-invalid \/repo\/acme\/rules\/typescript\/symptoms\/direct-console\.md symptoms names gone, which the catalogue does not hold\n[^\n]+\n[^\n]*\/repo\/acme\/rules\/typescript\/symptoms\/direct-console\.md\b[^\n]*\bEBUSY\b[^\n]*\n$/u,
+        /^upgrade refused:\n[^\n]+\nload failure: rule-set-invalid \/repo\/acme\/rules\/typescript\/symptoms\/direct-console\.md [^\n]*\/elsewhere\/direct-console\.md[^\n]*\n[^\n]+\n[^\n]*\/repo\/acme\/rules\/typescript\/symptoms\/direct-console\.md\b[^\n]*\bEBUSY\b[^\n]*\n$/u,
       ),
     });
   });

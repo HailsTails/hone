@@ -2,13 +2,15 @@ import { z } from "zod";
 
 import type { FileTextPort } from "../../../application/ports/file-system/file-text-port.ts";
 import type { PathPort } from "../../../application/ports/host/path-port.ts";
+import type { FieldPath, FieldRefused } from "../../../domain/report/field-refused.ts";
 import type { VersionTwoLoadFailure } from "../../../domain/report/load-failure.ts";
 import type { AbsolutePath } from "../../../domain/repository/absolute-path-types.ts";
 import type { Result } from "../../../domain/result.ts";
-import type {
-  ClauseId,
-  DisciplineId,
-  EngineId,
+import {
+  type ClauseId,
+  type DisciplineId,
+  type EngineId,
+  VERSION_ONE_ENGINE_IDS,
 } from "../../../domain/rule-set/identifier-types.ts";
 import type {
   ClauseDefinition,
@@ -16,39 +18,23 @@ import type {
   PieceFile,
 } from "../../../domain/rule-set/rule-set-types.ts";
 import type { SourceCaseFault } from "../../../domain/rule-set/source-case-fault.ts";
+import { readDocumentFields } from "../../content-files/document-fields.ts";
 import { clauseEditionsSchema, mapEditionsToRefusedFields } from "../../content-files/edition.ts";
 import {
   anchorKindSchema,
   clauseSettingDeclarationsSchema,
-  mapEntriesToCount,
   mapSettingDeclarationsToRefusedFields,
   readClauseCases,
   readVersionOneJson,
   SUPPORTED_VERSION,
 } from "../../content-files/rule-sets/rule-set-documents.ts";
 import type { DeepReadonly, Equal } from "../../engines/protocol/runner-module/type-equality.ts";
-import {
-  clauseIdSchema,
-  disciplineIdSchema,
-  engineIdSchema,
-} from "../../hone-config-file/identifiers.ts";
-import { versionOneEngineIdSchema } from "./version-one-engine-id.ts";
+import { clauseIdSchema, disciplineIdSchema } from "../../hone-config-file/identifiers.ts";
 import { createPieceFolderSegments } from "./version-one-piece-folder.ts";
 
-const textDistinctness = (texts: readonly string[]): "distinct" | "repeated" =>
-  new Set(texts).size === texts.length ? "distinct" : "repeated";
-
-const ruleSetMechanismSchema = z.string().transform((text, context): EngineId => {
-  const parsed = versionOneEngineIdSchema.safeParse(text);
-  if (parsed.success) {
-    return parsed.data;
-  }
-  context.addIssue({
-    code: "custom",
-    message: `not a mechanism: expected one of ${engineIdSchema.options.join(", ")}`,
-  });
-  return z.NEVER;
-});
+const ruleSetMechanismSchema = z
+  .enum([...VERSION_ONE_ENGINE_IDS, "audit"])
+  .transform((engine): EngineId => (engine === "audit" ? "walker" : engine));
 
 const clauseDefinitionSchema = z.discriminatedUnion("kind", [
   z
@@ -56,22 +42,21 @@ const clauseDefinitionSchema = z.discriminatedUnion("kind", [
       kind: z.literal("mechanical"),
       id: clauseIdSchema,
       summary: z.string(),
-      mechanisms: z
-        .array(ruleSetMechanismSchema)
-        .refine((entries) => mapEntriesToCount(entries) === "some", {
-          error: "a mechanical clause names no mechanism",
-        }),
+      mechanisms: z.array(ruleSetMechanismSchema).min(1),
       anchor: anchorKindSchema,
       exceptions: z.enum(["allowed", "refused"]).default("allowed"),
       cases: z.unknown(),
     })
     .transform((clause) => ({
-      kind: clause.kind,
-      id: clause.id,
-      mechanisms: clause.mechanisms,
-      anchor: clause.anchor,
-      exceptions: clause.exceptions,
-      cases: clause.cases,
+      summary: clause.summary,
+      definition: {
+        kind: clause.kind,
+        id: clause.id,
+        mechanisms: clause.mechanisms,
+        anchor: clause.anchor,
+        exceptions: clause.exceptions,
+        cases: clause.cases,
+      },
     })),
   z
     .object({
@@ -80,7 +65,10 @@ const clauseDefinitionSchema = z.discriminatedUnion("kind", [
       summary: z.string(),
       enforcedBy: z.literal("review"),
     })
-    .transform((clause) => ({ kind: clause.kind, id: clause.id, enforcedBy: clause.enforcedBy })),
+    .transform((clause) => ({
+      summary: clause.summary,
+      definition: { kind: clause.kind, id: clause.id, enforcedBy: clause.enforcedBy },
+    })),
 ]);
 
 type ClauseWire = z.output<typeof clauseDefinitionSchema>;
@@ -88,58 +76,71 @@ type ClauseWire = z.output<typeof clauseDefinitionSchema>;
 const disciplineFileSchema = z.object({
   version: z.literal(SUPPORTED_VERSION),
   id: disciplineIdSchema,
-  clauses: z
-    .array(clauseDefinitionSchema)
-    .refine((clauses) => textDistinctness(clauses.map((clause) => clause.id)) === "distinct", {
-      error: "two clauses share an id",
-    }),
+  clauses: z.array(clauseDefinitionSchema),
 });
 
 export const pieceFileSchema = z.object({
   version: z.literal(SUPPORTED_VERSION),
   discipline: disciplineIdSchema,
   mechanism: ruleSetMechanismSchema,
-  clauses: z
-    .array(
-      z.object({
-        clause: clauseIdSchema,
-        settings: z.unknown(),
-        clauseSettings: clauseSettingDeclarationsSchema,
-        editions: clauseEditionsSchema,
-      }),
-    )
-    .refine((entries) => textDistinctness(entries.map((entry) => entry.clause)) === "distinct", {
-      error: "two entries name the same clause",
+  clauses: z.array(
+    z.object({
+      clause: clauseIdSchema,
+      settings: z.unknown(),
+      clauseSettings: clauseSettingDeclarationsSchema,
+      editions: clauseEditionsSchema,
     }),
+  ),
 });
+
+type PieceWire = z.output<typeof pieceFileSchema>;
 
 export const isPieceFileSchemaEqual: Equal<
   DeepReadonly<z.output<typeof pieceFileSchema>>,
   PieceFile
 > = true;
 
-const isContentRefusal = (issue: z.core.$ZodIssue) =>
-  issue.code === "custom" || issue.code === "invalid_format";
+const mapRepeatedTextsToRefusedFields = (request: {
+  readonly texts: readonly string[];
+  readonly path: (index: number) => FieldPath;
+}): readonly FieldRefused[] =>
+  request.texts.flatMap((text, index) => {
+    const first = request.texts.indexOf(text);
+    return first === index
+      ? []
+      : [
+          {
+            kind: "field-refused",
+            path: request.path(index),
+            refusal: { kind: "value-repeated", first },
+          },
+        ];
+  });
 
-const mapSchemaErrorToFailure = (request: {
-  readonly path: string;
-  readonly error: z.ZodError;
-}): VersionTwoLoadFailure => {
-  const detail = z.prettifyError(request.error);
-  return request.error.issues.every(isContentRefusal)
-    ? { kind: "rule-set-invalid", path: request.path, fault: { kind: "unconverted", text: detail } }
-    : { kind: "file-malformed", path: request.path, detail: { kind: "unconverted", text: detail } };
-};
+const createDiffersFromFolder = (request: {
+  readonly field: string;
+  readonly value: string;
+  readonly folder: string;
+}): readonly FieldRefused[] =>
+  request.value === request.folder
+    ? []
+    : [
+        {
+          kind: "field-refused",
+          path: [request.field],
+          refusal: { kind: "differs-from-folder", folder: request.folder },
+        },
+      ];
 
 const createRuleSetInvalid = (request: {
   readonly path: string;
-  readonly detail: string;
+  readonly fields: readonly FieldRefused[];
 }): { readonly outcome: "failed"; readonly error: VersionTwoLoadFailure } => ({
   outcome: "failed",
   error: {
     kind: "rule-set-invalid",
     path: request.path,
-    fault: { kind: "unconverted", text: request.detail },
+    fault: { kind: "fields-refused", fields: request.fields },
   },
 });
 
@@ -161,10 +162,6 @@ export const pieceFilePath = (request: {
 }): string =>
   request.path.join({ segments: [...createPieceFolderSegments(request), "piece.json"] });
 
-const clauseSummariesSchema = z.object({
-  clauses: z.array(z.object({ id: clauseIdSchema, summary: z.string() })),
-});
-
 export type SummarisedDiscipline = {
   readonly file: DisciplineFile;
   readonly summaries: ReadonlyMap<ClauseId, string>;
@@ -180,18 +177,18 @@ const readClauseDefinition = (request: {
   readonly clause: ClauseWire;
   readonly index: number;
 }): Result<ClauseDefinition, readonly SourceCaseFault[]> => {
-  const { clause, index } = request;
-  if (clause.kind === "judgement") {
-    return { outcome: "ok", value: clause };
+  const { definition } = request.clause;
+  if (definition.kind === "judgement") {
+    return { outcome: "ok", value: definition };
   }
-  const cases = readClauseCases({ document: clause.cases });
+  const cases = readClauseCases({ document: definition.cases });
   return cases.outcome === "ok"
-    ? { outcome: "ok", value: { ...clause, cases: cases.value } }
+    ? { outcome: "ok", value: { ...definition, cases: cases.value } }
     : {
         outcome: "failed",
         error: cases.error.map((fault) =>
           fault.kind === "field-refused"
-            ? { ...fault, path: ["clauses", index, "cases", ...fault.path] }
+            ? { ...fault, path: ["clauses", request.index, "cases", ...fault.path] }
             : fault,
         ),
       };
@@ -212,92 +209,129 @@ const readClauseDefinitions = (request: {
 
 const mapDocumentToDiscipline = (
   request: DisciplineRequest & { readonly document: unknown },
-): Result<DisciplineFile, VersionTwoLoadFailure> => {
+): Result<SummarisedDiscipline, VersionTwoLoadFailure> => {
   const { path } = request;
-  const parsed = disciplineFileSchema.safeParse(request.document);
-  if (!parsed.success) {
-    return { outcome: "failed", error: mapSchemaErrorToFailure({ path, error: parsed.error }) };
+  const parsed = readDocumentFields({ schema: disciplineFileSchema, document: request.document });
+  if (parsed.outcome === "failed") {
+    return createRuleSetInvalid({ path, fields: parsed.error });
   }
-  if (parsed.data.id !== request.discipline) {
-    return createRuleSetInvalid({
-      path,
-      detail: `id ${parsed.data.id} differs from its folder name ${request.discipline}`,
-    });
+  const { id, clauses } = parsed.value;
+  const refused = [
+    ...createDiffersFromFolder({ field: "id", value: id, folder: request.discipline }),
+    ...mapRepeatedTextsToRefusedFields({
+      texts: clauses.map((clause) => clause.definition.id),
+      path: (index) => ["clauses", index, "id"],
+    }),
+  ];
+  if (refused.length > 0) {
+    return createRuleSetInvalid({ path, fields: refused });
   }
-  const clauses = readClauseDefinitions({ clauses: parsed.data.clauses });
-  return clauses.outcome === "failed"
+  const definitions = readClauseDefinitions({ clauses });
+  return definitions.outcome === "failed"
     ? {
         outcome: "failed",
         error: {
           kind: "rule-set-invalid",
           path,
-          fault: { kind: "clause-cases-refused", faults: clauses.error },
+          fault: { kind: "clause-cases-refused", faults: definitions.error },
         },
       }
-    : { outcome: "ok", value: { ...parsed.data, clauses: clauses.value } };
+    : {
+        outcome: "ok",
+        value: {
+          file: { version: parsed.value.version, id, clauses: definitions.value },
+          summaries: new Map(clauses.map((clause) => [clause.definition.id, clause.summary])),
+        },
+      };
 };
 
 export const readSummarisedDisciplineFile = (
   request: DisciplineRequest,
 ): Result<SummarisedDiscipline, VersionTwoLoadFailure> => {
   const document = readVersionOneJson(request);
-  if (document.outcome === "failed") {
-    return document;
-  }
-  const file = mapDocumentToDiscipline({ ...request, document: document.value });
-  if (file.outcome === "failed") {
-    return file;
-  }
-  const summaries = clauseSummariesSchema.safeParse(document.value);
-  return summaries.success
-    ? {
-        outcome: "ok",
-        value: {
-          file: file.value,
-          summaries: new Map(summaries.data.clauses.map(({ id, summary }) => [id, summary])),
-        },
-      }
-    : {
-        outcome: "failed",
-        error: mapSchemaErrorToFailure({ path: request.path, error: summaries.error }),
-      };
-};
-
-export const readDisciplineFile = (
-  request: DisciplineRequest,
-): Result<DisciplineFile, VersionTwoLoadFailure> => {
-  const document = readVersionOneJson(request);
   return document.outcome === "failed"
     ? document
     : mapDocumentToDiscipline({ ...request, document: document.value });
 };
 
-type MechanicalDefinition = Extract<
-  DisciplineFile["clauses"][number],
-  { readonly kind: "mechanical" }
->;
+export const readDisciplineFile = (
+  request: DisciplineRequest,
+): Result<DisciplineFile, VersionTwoLoadFailure> => {
+  const summarised = readSummarisedDisciplineFile(request);
+  return summarised.outcome === "failed"
+    ? summarised
+    : { outcome: "ok", value: summarised.value.file };
+};
 
-const undeclaredCaseEditionOf = (request: {
-  readonly piece: PieceFile;
+const mapEntryToRefusedFields = (request: {
+  readonly entry: PieceWire["clauses"][number];
+  readonly index: number;
   readonly discipline: DisciplineFile;
-}): string | undefined =>
-  request.piece.clauses
-    .flatMap((entry) => {
-      const definition = request.discipline.clauses.find(
-        (clause): clause is MechanicalDefinition =>
-          clause.id === entry.clause && clause.kind === "mechanical",
-      );
-      const cases =
-        definition === undefined ? [] : [...definition.cases.flag, ...definition.cases.allow];
-      return cases.flatMap((sourceCase) =>
-        sourceCase.edition === undefined || entry.editions.declared.includes(sourceCase.edition)
-          ? []
-          : [
-              `case ${sourceCase.name} of clause ${entry.clause} runs under edition ${sourceCase.edition}, which this piece does not declare; it declares ${entry.editions.declared.join(", ")}`,
-            ],
-      );
-    })
-    .at(0);
+}): readonly FieldRefused[] => {
+  const { entry, index } = request;
+  const definition = request.discipline.clauses.find((clause) => clause.id === entry.clause);
+  if (definition === undefined) {
+    return [
+      {
+        kind: "field-refused",
+        path: ["clauses", index, "clause"],
+        refusal: { kind: "clause-undeclared", discipline: request.discipline.id },
+      },
+    ];
+  }
+  const cases =
+    definition.kind === "mechanical" ? [...definition.cases.flag, ...definition.cases.allow] : [];
+  return cases.flatMap((sourceCase): readonly FieldRefused[] =>
+    sourceCase.edition === undefined || entry.editions.declared.includes(sourceCase.edition)
+      ? []
+      : [
+          {
+            kind: "field-refused",
+            path: ["clauses", index, "editions", "declared"],
+            refusal: {
+              kind: "case-edition-undeclared",
+              edition: sourceCase.edition,
+              sourceCase: sourceCase.name,
+            },
+          },
+        ],
+  );
+};
+
+const mapPieceToRefusedFields = (request: {
+  readonly piece: PieceWire;
+  readonly mechanism: EngineId;
+  readonly discipline: DisciplineFile;
+}): readonly FieldRefused[] => {
+  const { piece } = request;
+  return [
+    ...createDiffersFromFolder({
+      field: "discipline",
+      value: piece.discipline,
+      folder: request.discipline.id,
+    }),
+    ...createDiffersFromFolder({
+      field: "mechanism",
+      value: piece.mechanism,
+      folder: request.mechanism,
+    }),
+    ...mapRepeatedTextsToRefusedFields({
+      texts: piece.clauses.map((entry) => entry.clause),
+      path: (index) => ["clauses", index, "clause"],
+    }),
+    ...piece.clauses.flatMap((entry, index) => [
+      ...mapSettingDeclarationsToRefusedFields({
+        path: ["clauses", index, "clauseSettings"],
+        declarations: entry.clauseSettings,
+      }),
+      ...mapEditionsToRefusedFields({
+        editions: entry.editions,
+        path: ["clauses", index, "editions"],
+      }),
+      ...mapEntryToRefusedFields({ entry, index, discipline: request.discipline }),
+    ]),
+  ];
+};
 
 export const readPieceFile = (request: {
   readonly fileText: FileTextPort;
@@ -318,50 +352,14 @@ export const readPieceFile = (request: {
   if (document.outcome === "failed") {
     return document;
   }
-  const parsed = pieceFileSchema.safeParse(document.value);
-  if (!parsed.success) {
-    return { outcome: "failed", error: mapSchemaErrorToFailure({ path, error: parsed.error }) };
+  const parsed = readDocumentFields({ schema: pieceFileSchema, document: document.value });
+  if (parsed.outcome === "failed") {
+    return createRuleSetInvalid({ path, fields: parsed.error });
   }
-  const piece = parsed.data;
-  const refused = piece.clauses.flatMap((entry, index) => [
-    ...mapSettingDeclarationsToRefusedFields({
-      path: ["clauses", index, "clauseSettings"],
-      declarations: entry.clauseSettings,
-    }),
-    ...mapEditionsToRefusedFields({
-      editions: entry.editions,
-      path: ["clauses", index, "editions"],
-    }),
-  ]);
-  if (refused.length > 0) {
-    return {
-      outcome: "failed",
-      error: { kind: "rule-set-invalid", path, fault: { kind: "fields-refused", fields: refused } },
-    };
-  }
-  if (piece.discipline !== request.discipline.id) {
-    return createRuleSetInvalid({
-      path,
-      detail: `discipline ${piece.discipline} differs from its folder name ${request.discipline.id}`,
-    });
-  }
-  if (piece.mechanism !== request.mechanism) {
-    return createRuleSetInvalid({
-      path,
-      detail: `mechanism ${piece.mechanism} differs from its folder name ${request.mechanism}`,
-    });
-  }
-  const declared = request.discipline.clauses.map((clause) => clause.id);
-  const undeclared = piece.clauses.find((entry) => !declared.includes(entry.clause));
-  if (undeclared !== undefined) {
-    return createRuleSetInvalid({
-      path,
-      detail: `clause ${undeclared.clause} is not declared by discipline ${request.discipline.id}`,
-    });
-  }
-  const unsupported = undeclaredCaseEditionOf({ piece, discipline: request.discipline });
-  if (unsupported !== undefined) {
-    return createRuleSetInvalid({ path, detail: unsupported });
-  }
-  return { outcome: "ok", value: piece };
+  const refused = mapPieceToRefusedFields({
+    piece: parsed.value,
+    mechanism: request.mechanism,
+    discipline: request.discipline,
+  });
+  return refused.length > 0 ? createRuleSetInvalid({ path, fields: refused }) : parsed;
 };
