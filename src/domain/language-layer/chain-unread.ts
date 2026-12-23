@@ -1,3 +1,3 @@
-import type { ApiLoadFailure } from "../report/api-load-failure.ts";
+import type { EntryLoadFailure } from "../report/entry-load-failure.ts";
 
-export type ChainUnread = { readonly kind: "chain-not-read"; readonly failure: ApiLoadFailure };
+export type ChainUnread = { readonly kind: "chain-not-read"; readonly failure: EntryLoadFailure };
