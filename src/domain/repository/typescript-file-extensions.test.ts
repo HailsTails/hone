@@ -1,7 +1,7 @@
 import { assert, describe, expect, it } from "vitest";
 
-import { typescriptFilesOf } from "./checked-tree.ts";
 import { createRepoPath } from "./repo-path.ts";
+import { typescriptFilesOf } from "./typescript-file-extensions.ts";
 
 describe("typescriptFilesOf", () => {
   it("gives the tracked files with a TypeScript extension, and no other", () => {

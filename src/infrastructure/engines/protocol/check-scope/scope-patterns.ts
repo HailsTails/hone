@@ -1,15 +1,17 @@
 import type { RepoPath } from "../../../../domain/repository/repo-path-types.ts";
+import {
+  DECLARATION_EXTENSIONS,
+  TEST_EXTENSIONS,
+  TYPESCRIPT_EXTENSIONS,
+} from "../../../../domain/repository/typescript-file-extensions.ts";
 import type { CheckScope } from "../../../../domain/rule-set/authored-rule-set-types.ts";
 import type { TestFiles } from "../../../../domain/settings/test-files.ts";
 import { escapedGlobPath } from "./escaped-glob-path.ts";
 import {
-  DECLARATION_EXTENSIONS,
   GENERATED_FOLDER_NAMES,
   GENERATED_ROOT_FOLDER_NAMES,
   mapFoldersToFolderScope,
   mapFoldersToTestFolderRole,
-  TEST_EXTENSIONS,
-  TYPESCRIPT_EXTENSIONS,
 } from "./source-scope.ts";
 
 export type ScopePatterns =
