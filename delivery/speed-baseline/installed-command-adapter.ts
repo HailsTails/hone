@@ -3,7 +3,7 @@ import { z } from "zod";
 import type { FileTextPort } from "../../src/application/ports/file-system/file-text-port.ts";
 import type { PathPort } from "../../src/application/ports/host/path-port.ts";
 import { TOOL_IDENTITY } from "../../src/domain/rule-set/tool-identity.ts";
-import { parsedJson } from "../../src/infrastructure/content-files/parsed-json.ts";
+import { mapTextToJson } from "../../src/infrastructure/content-files/parsed-json.ts";
 import type { InstalledCommandPort } from "./installed-command-port.ts";
 
 const installedManifestSchema = z.object({
@@ -22,7 +22,7 @@ export const createInstalledCommandPort = (options: {
         error: { kind: "installed-manifest-unread", detail: text.error.detail },
       };
     }
-    const parsed = parsedJson({ text: text.value });
+    const parsed = mapTextToJson({ text: text.value });
     const declared = installedManifestSchema.safeParse(
       parsed.outcome === "ok" ? parsed.value : undefined,
     );

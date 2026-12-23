@@ -14,7 +14,7 @@ import type { Commit } from "../../../domain/repository/commit-types.ts";
 import { createAbsolutePath } from "../../../domain/repository/create-absolute-path.ts";
 import type { RepoPath } from "../../../domain/repository/repo-path-types.ts";
 import type { Result } from "../../../domain/result.ts";
-import { parsedJson } from "../../content-files/parsed-json.ts";
+import { mapTextToJson } from "../../content-files/parsed-json.ts";
 
 type FolderRequest = RecordsFolderPorts & {
   readonly repoRoot: AbsolutePath;
@@ -132,12 +132,15 @@ const readRecordsFolderFiles = (request: FolderRequest): Listed => {
       });
 };
 
-const listedDocument = (request: { readonly file: RepoPath; readonly text: string }): Documents => {
-  const parsed = parsedJson({ text: request.text });
+const mapFileToDocuments = (request: {
+  readonly file: RepoPath;
+  readonly text: string;
+}): Documents => {
+  const parsed = mapTextToJson({ text: request.text });
   return parsed.outcome === "failed"
     ? {
         outcome: "failed",
-        error: { kind: "records-file-not-json", file: request.file, detail: parsed.error },
+        error: { kind: "records-file-not-json", file: request.file, detail: parsed.error.text },
       }
     : { outcome: "ok", value: [{ file: request.file, document: parsed.value }] };
 };
@@ -171,7 +174,7 @@ const readWorkingDocument = (request: FolderRequest & { readonly file: RepoPath 
         outcome: "failed",
         error: { kind: "records-file-unreadable", file: request.file, detail: text.error.detail },
       }
-    : listedDocument({ file: request.file, text: text.value });
+    : mapFileToDocuments({ file: request.file, text: text.value });
 };
 
 const readWorkingDocuments = (request: FolderRequest): Documents => {
@@ -203,7 +206,7 @@ const readBaseDocumentsAt = (
     return text;
   }
   return text.value.presence === "present-in-base"
-    ? listedDocument({ file: request.file, text: text.value.text })
+    ? mapFileToDocuments({ file: request.file, text: text.value.text })
     : { outcome: "ok", value: [] };
 };
 

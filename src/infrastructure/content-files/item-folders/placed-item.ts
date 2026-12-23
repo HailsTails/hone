@@ -1,5 +1,5 @@
 import type { Result } from "../../../domain/result.ts";
-import { parsedJson } from "../parsed-json.ts";
+import { mapTextToJson } from "../parsed-json.ts";
 import type { PlacedItem } from "./item-document.ts";
 import { itemFactsOf } from "./item-facts.ts";
 import {
@@ -54,9 +54,9 @@ export const createPlacedItem = (request: {
   if (request.facts.file === "absent") {
     return createRefusal({ path: files.page, refusal: createAbsentFactsRefusal({ files }) });
   }
-  const document = parsedJson({ text: request.facts.text });
+  const document = mapTextToJson({ text: request.facts.text });
   if (document.outcome === "failed") {
-    return createRefusal({ path: files.facts, refusal: `is not JSON: ${document.error}` });
+    return createRefusal({ path: files.facts, refusal: `is not JSON: ${document.error.text}` });
   }
   const facts = itemFactsOf({ kind: files.identity.kind, facts: document.value });
   return facts.outcome === "failed"

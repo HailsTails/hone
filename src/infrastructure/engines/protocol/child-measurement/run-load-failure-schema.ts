@@ -113,6 +113,11 @@ const checkSettingDeclarationRefusalSchema = z.discriminatedUnion("kind", [
 ]);
 
 const malformedDetailSchema = z.discriminatedUnion("kind", [
+  z.strictObject({
+    kind: z.literal("parser-text"),
+    parser: z.literal("json"),
+    text: z.string(),
+  }),
   unconvertedTextSchema,
   z.strictObject({
     kind: z.literal("check-setting-refused"),

@@ -3,6 +3,7 @@ import type {
   CheckSettingDeclarationRefusal,
   CheckSettingValueRefusal,
 } from "../settings/clause-settings/check-setting-refusal.ts";
+import type { ParserText } from "./parser-text.ts";
 import type { UnconvertedText } from "./unconverted-text.ts";
 
 export type CheckSettingRefused = {
@@ -18,6 +19,7 @@ export type SettingDeclarationRefused = {
 };
 
 export type MalformedDetail =
+  | ParserText<"json">
   | UnconvertedText
   | CheckSettingRefused
   | SettingDeclarationRefused

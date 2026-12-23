@@ -7,14 +7,12 @@ import { absolutePathSchema } from "../../content-files/absolute-path.ts";
 import { createPathPort } from "../../node/path-port.ts";
 import {
   linkOver,
-  manifestReaderOver,
+  createManifestReader,
   type ManifestAt,
   type PackageManifest,
 } from "./package-link.ts";
 
 const MANIFEST: PackageManifest = { name: "@hailstails/hone", version: "1.0.0" };
-
-const OTHER_VERSION: PackageManifest = { name: "@hailstails/hone", version: "0.9.0" };
 
 const STORE_ROOT = "/repo/node_modules/.pnpm/@hailstails+hone@1.0.0/node_modules/@hailstails/hone";
 
@@ -36,13 +34,13 @@ const createLink = (request: {
     installRoot: absolutePathSchema.parse(request.installRoot),
   });
 
-describe("manifestReaderOver", () => {
+describe("createManifestReader", () => {
   it("reads the name and version from the package.json in the folder", () => {
     const read = vi.fn<FileTextPort["read"]>().mockReturnValue({
       outcome: "ok",
       value: '{ "name": "@hailstails/hone", "version": "1.0.0" }',
     });
-    const readManifest = manifestReaderOver({ path: posix, fileText: { read } });
+    const readManifest = createManifestReader({ path: posix, fileText: { read } });
 
     const manifest = readManifest({ root: "/repo/node_modules/@hailstails/hone" });
 
@@ -61,7 +59,7 @@ describe("manifestReaderOver", () => {
         detail: "ENOENT: no such file or directory",
       },
     });
-    const readManifest = manifestReaderOver({ path: posix, fileText: { read } });
+    const readManifest = createManifestReader({ path: posix, fileText: { read } });
 
     const manifest = readManifest({ root: "/repo/absent" });
 
@@ -73,7 +71,7 @@ describe("manifestReaderOver", () => {
     { name: "a name without a version", text: '{ "name": "@hailstails/hone" }' },
   ])("reads nothing from a package.json holding $name", ({ text }) => {
     const read = vi.fn<FileTextPort["read"]>().mockReturnValue({ outcome: "ok", value: text });
-    const readManifest = manifestReaderOver({ path: posix, fileText: { read } });
+    const readManifest = createManifestReader({ path: posix, fileText: { read } });
 
     const manifest = readManifest({ root: "/repo/node_modules/@hailstails/hone" });
 
@@ -142,7 +140,7 @@ describe("linkOver", () => {
     const manifestAt = vi
       .fn<ManifestAt>()
       .mockReturnValueOnce(MANIFEST)
-      .mockReturnValueOnce(OTHER_VERSION);
+      .mockReturnValueOnce({ name: "@hailstails/hone", version: "0.9.0" });
 
     const link = createLink({ manifestAt, installRoot: STORE_ROOT, repoRoot: repoRoot.value });
 
