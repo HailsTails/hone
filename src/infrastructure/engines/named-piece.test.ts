@@ -3,6 +3,7 @@ import { assert, describe, expect, it, vi } from "vitest";
 import type { FileTextPort } from "../../application/ports/file-system/file-text-port.ts";
 import type { PathPort } from "../../application/ports/host/path-port.ts";
 import { createCatalogueName } from "../../domain/language-layer/catalogue-name.ts";
+import { CHECK_SCOPES } from "../../domain/rule-set/authored-rule-set-types.ts";
 import { createEdition } from "../../domain/rule-set/create-edition.ts";
 import { mapNamedPieceToCheckPiece, readNamedPiece, type NamedPiece } from "./named-piece.ts";
 
@@ -496,10 +497,83 @@ describe("readNamedPiece", () => {
       error: {
         kind: "file-malformed",
         path: implementationPath,
-        detail: { kind: "unconverted", text: "referenced implementation is missing" },
+        detail: { kind: "implementation-missing" },
       },
     });
     expect(read).toHaveBeenCalledExactlyOnceWith({ path: PIECE_PATH });
+  });
+
+  it("refuses an implementation reference to a piece that itself refers elsewhere", () => {
+    const ambientRandomness = createCatalogueName("ambient-randomness");
+    assert(ambientRandomness.outcome === "ok");
+    const directCall = createCatalogueName("direct-call");
+    assert(directCall.outcome === "ok");
+    const implementationPath =
+      "/install/src/infrastructure/engines/walker/ambient-randomness/random-call/piece.json";
+    const join = vi
+      .fn<PathPort["join"]>()
+      .mockReturnValueOnce(PIECE_PATH)
+      .mockReturnValueOnce(implementationPath);
+    const read = vi
+      .fn<FileTextPort["read"]>()
+      .mockReturnValueOnce({
+        outcome: "ok",
+        value:
+          '{"version":2,"implementation":{"symptom":"ambient-randomness","check":"random-call"}}',
+      })
+      .mockReturnValueOnce({
+        outcome: "ok",
+        value:
+          '{"version":2,"implementation":{"symptom":"ambient-randomness","check":"other-call"}}',
+      });
+
+    const piece = readNamedPiece({
+      ...SUBJECT,
+      symptom: ambientRandomness.value,
+      check: directCall.value,
+      path: { join },
+      fileText: { exists: () => "present", read },
+    });
+
+    expect(piece).toEqual({
+      outcome: "failed",
+      error: {
+        kind: "file-malformed",
+        path: implementationPath,
+        detail: { kind: "implementation-held-elsewhere" },
+      },
+    });
+  });
+
+  it("refuses a team piece whose module lies outside its own piece folder", () => {
+    const ambientRandomness = createCatalogueName("ambient-randomness");
+    assert(ambientRandomness.outcome === "ok");
+    const directCall = createCatalogueName("direct-call");
+    assert(directCall.outcome === "ok");
+    const join = vi.fn<PathPort["join"]>().mockReturnValue(PIECE_PATH);
+    const read = vi.fn<FileTextPort["read"]>().mockReturnValue({
+      outcome: "ok",
+      value:
+        '{"version":2,"anchor":{"kind":"file"},"moduleScope":"shared","settings":{"pluginModule":"filename-case.ts"}}',
+    });
+
+    const piece = readNamedPiece({
+      ...SUBJECT,
+      ruleSetRoot: "/repository/rules",
+      symptom: ambientRandomness.value,
+      check: directCall.value,
+      path: { join },
+      fileText: { exists: () => "present", read },
+    });
+
+    expect(piece).toEqual({
+      outcome: "failed",
+      error: {
+        kind: "file-malformed",
+        path: PIECE_PATH,
+        detail: { kind: "team-module-shared" },
+      },
+    });
   });
 
   it("names the requested check when its declaration is absent", () => {
@@ -555,10 +629,15 @@ describe("readNamedPiece", () => {
         kind: "file-malformed",
         path: PIECE_PATH,
         detail: {
-          kind: "unconverted",
-          text: expect.stringContaining(
-            "implementation settings belong to the referenced declaration",
-          ),
+          kind: "piece-declaration-refused",
+          check: "ambient-randomness#direct-call",
+          fields: [
+            {
+              kind: "field-refused",
+              path: ["settings", "reuses"],
+              refusal: { kind: "setting-held-by-implementation" },
+            },
+          ],
         },
       },
     });
@@ -568,23 +647,59 @@ describe("readNamedPiece", () => {
     {
       name: "a scope Hone does not declare",
       declaration: '{"version":2,"anchor":{"kind":"file"},"scope":"fixtures","settings":{}}',
+      field: { path: ["scope"], refusal: { kind: "value-not-allowed", allowed: CHECK_SCOPES } },
     },
     {
       name: "a pointing declaration's own scope",
       declaration:
         '{"version":2,"implementation":{"symptom":"ambient-randomness","check":"random-call"},"scope":"tests"}',
+      field: { path: ["scope"], refusal: { kind: "key-not-allowed" } },
     },
     {
       name: "an edition for a specific Hone does not declare",
       declaration:
         '{"version":2,"anchor":{"kind":"file"},"settings":{},"findingSpecificsFrom":{"return-type":"2"}}',
+      field: {
+        path: ["findingSpecificsFrom", "return-type"],
+        refusal: { kind: "key-not-allowed" },
+      },
     },
     {
       name: "a specific's edition that is not a number",
       declaration:
         '{"version":2,"anchor":{"kind":"file"},"settings":{},"findingSpecificsFrom":{"target-type":"two"}}',
+      field: {
+        path: ["findingSpecificsFrom", "target-type"],
+        refusal: { kind: "text-misformed", form: "edition" },
+      },
     },
-  ])("refuses $name", ({ declaration }) => {
+    {
+      name: "editions out of order",
+      declaration: '{"version":2,"anchor":{"kind":"file"},"settings":{},"editions":["2","1"]}',
+      field: {
+        path: ["editions", 1],
+        refusal: { kind: "entry-out-of-order", previous: "2" },
+      },
+    },
+    {
+      name: "a setting declared under the editions' name",
+      declaration:
+        '{"version":2,"anchor":{"kind":"file"},"settings":{},"checkSettings":{"edition":{"default":"1"}}}',
+      field: {
+        path: ["checkSettings", "edition"],
+        refusal: { kind: "setting-reserved-for-editions" },
+      },
+    },
+    {
+      name: "a pointing declaration's editions out of order",
+      declaration:
+        '{"version":2,"implementation":{"symptom":"ambient-randomness","check":"random-call"},"editions":["1","1"]}',
+      field: {
+        path: ["editions", 1],
+        refusal: { kind: "entry-out-of-order", previous: "1" },
+      },
+    },
+  ])("refuses $name", ({ declaration, field }) => {
     const ambientRandomness = createCatalogueName("ambient-randomness");
     assert(ambientRandomness.outcome === "ok");
     const directCall = createCatalogueName("direct-call");
@@ -607,7 +722,11 @@ describe("readNamedPiece", () => {
       error: {
         kind: "file-malformed",
         path: PIECE_PATH,
-        detail: { kind: "unconverted", text: expect.any(String) },
+        detail: {
+          kind: "piece-declaration-refused",
+          check: "ambient-randomness#direct-call",
+          fields: [{ kind: "field-refused", ...field }],
+        },
       },
     });
   });
@@ -636,8 +755,15 @@ describe("readNamedPiece", () => {
         kind: "file-malformed",
         path: PIECE_PATH,
         detail: {
-          kind: "unconverted",
-          text: expect.stringContaining("ambient-randomness#direct-call"),
+          kind: "piece-declaration-refused",
+          check: "ambient-randomness#direct-call",
+          fields: expect.arrayContaining([
+            {
+              kind: "field-refused",
+              path: ["version"],
+              refusal: { kind: "value-not-allowed", allowed: [2] },
+            },
+          ]),
         },
       },
     });

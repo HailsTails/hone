@@ -16,6 +16,16 @@ describe("ruleSetFaultSchema", () => {
         },
       ],
     },
+    {
+      kind: "fields-refused",
+      fields: [
+        {
+          kind: "field-refused",
+          path: ["clauses", 0, "editions", 1],
+          refusal: { kind: "entry-out-of-order", previous: "2" },
+        },
+      ],
+    },
     { kind: "folder-unresolvable", ruleSet: "acme" },
     {
       kind: "clause-without-piece",

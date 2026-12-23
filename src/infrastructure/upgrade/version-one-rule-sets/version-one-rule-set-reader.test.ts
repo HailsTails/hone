@@ -768,8 +768,14 @@ describe("readPieceFile", () => {
       refusal: {
         kind: "rule-set-invalid",
         fault: {
-          kind: "unconverted",
-          text: "✖ editions must be listed in ascending order, each once\n  → at clauses[0].editions",
+          kind: "fields-refused",
+          fields: [
+            {
+              kind: "field-refused",
+              path: ["clauses", 0, "editions", 1],
+              refusal: { kind: "entry-out-of-order", previous: "2" },
+            },
+          ],
         },
       },
     },
@@ -841,8 +847,14 @@ describe("readPieceFile", () => {
         kind: "rule-set-invalid",
         path: PIECE_PATH,
         fault: {
-          kind: "unconverted",
-          text: "✖ edition is reserved for the clause's editions; declare them under editions\n  → at clauses[0].clauseSettings",
+          kind: "fields-refused",
+          fields: [
+            {
+              kind: "field-refused",
+              path: ["clauses", 0, "clauseSettings", "edition"],
+              refusal: { kind: "setting-reserved-for-editions" },
+            },
+          ],
         },
       },
     });
@@ -1025,7 +1037,7 @@ describe("readPieceFile", () => {
         kind: "file-malformed",
         detail: {
           kind: "unconverted",
-          text: "✖ Too small: expected array to have >=1 items\n  → at clauses[0].clauseSettings.convention.choices\n✖ the default must be one of the choices\n  → at clauses[0].clauseSettings.convention.default",
+          text: "✖ Too small: expected array to have >=1 items\n  → at clauses[0].clauseSettings.convention.choices",
         },
       },
     },
@@ -1046,8 +1058,14 @@ describe("readPieceFile", () => {
       refusal: {
         kind: "rule-set-invalid",
         fault: {
-          kind: "unconverted",
-          text: "✖ every choice must be a string, as the default is\n  → at clauses[0].clauseSettings.convention.choices",
+          kind: "fields-refused",
+          fields: [
+            {
+              kind: "field-refused",
+              path: ["clauses", 0, "clauseSettings", "convention", "choices", 1],
+              refusal: { kind: "kind-unlike-default", expected: "string" },
+            },
+          ],
         },
       },
     },
@@ -1057,8 +1075,14 @@ describe("readPieceFile", () => {
       refusal: {
         kind: "rule-set-invalid",
         fault: {
-          kind: "unconverted",
-          text: "✖ the default must be one of the choices\n  → at clauses[0].clauseSettings.convention.default",
+          kind: "fields-refused",
+          fields: [
+            {
+              kind: "field-refused",
+              path: ["clauses", 0, "clauseSettings", "convention", "default"],
+              refusal: { kind: "default-not-a-choice" },
+            },
+          ],
         },
       },
     },
@@ -1085,7 +1109,7 @@ describe("readPieceFile", () => {
     });
   });
 
-  it("names a choice's required kind with its article", () => {
+  it("refuses the settings and editions of every clause together", () => {
     const cd14 = createDisciplineId(CD_14);
     assert(cd14.outcome === "ok");
     const classSyntax = createClauseId("class-syntax");
@@ -1097,7 +1121,7 @@ describe("readPieceFile", () => {
     const piece = readPiece({
       cd14: cd14.value,
       classSyntax: classSyntax.value,
-      text: '{"version":1,"discipline":"CD-14","mechanism":"walker","clauses":[{"clause":"class-syntax","settings":{"module":"class-syntax.ts"},"clauseSettings":{"allowed":{"default":[],"choices":[[],"none"]}}}]}',
+      text: '{"version":1,"discipline":"CD-14","mechanism":"walker","clauses":[{"clause":"class-syntax","settings":{"module":"class-syntax.ts"},"clauseSettings":{"allowed":{"default":[],"choices":[[],"none"]}}},{"clause":"class-syntax-two","settings":{"module":"class-syntax.ts"},"editions":["1","1"]}]}',
       ruleSetRoot,
       installRoot,
     });
@@ -1108,8 +1132,19 @@ describe("readPieceFile", () => {
         kind: "rule-set-invalid",
         path: PIECE_PATH,
         fault: {
-          kind: "unconverted",
-          text: "✖ every choice must be an array, as the default is\n  → at clauses[0].clauseSettings.allowed.choices",
+          kind: "fields-refused",
+          fields: [
+            {
+              kind: "field-refused",
+              path: ["clauses", 0, "clauseSettings", "allowed", "choices", 1],
+              refusal: { kind: "kind-unlike-default", expected: "array" },
+            },
+            {
+              kind: "field-refused",
+              path: ["clauses", 1, "editions", 1],
+              refusal: { kind: "entry-out-of-order", previous: "1" },
+            },
+          ],
         },
       },
     });

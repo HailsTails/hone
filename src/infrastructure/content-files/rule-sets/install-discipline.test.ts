@@ -322,8 +322,19 @@ describe("readInstallDiscipline", () => {
         kind: "file-malformed",
         path: AUDIT_PIECE_PATH,
         detail: {
-          kind: "unconverted",
-          text: expect.stringContaining("authored-class-or-this#class-keyword"),
+          kind: "piece-declaration-refused",
+          check: "authored-class-or-this#class-keyword",
+          fields: [
+            {
+              kind: "field-refused",
+              path: ["version"],
+              refusal: { kind: "value-not-allowed", allowed: [2] },
+            },
+            { kind: "field-refused", path: ["anchor"], refusal: { kind: "missing" } },
+            { kind: "field-refused", path: ["settings"], refusal: { kind: "missing" } },
+            { kind: "field-refused", path: ["discipline"], refusal: { kind: "key-not-allowed" } },
+            { kind: "field-refused", path: ["mechanism"], refusal: { kind: "key-not-allowed" } },
+          ],
         },
       },
     });

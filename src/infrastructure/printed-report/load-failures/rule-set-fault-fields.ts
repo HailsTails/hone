@@ -2,11 +2,15 @@ import { clauseAddressText } from "../../../domain/rule-set/clause-address.ts";
 import type { RuleSetFault } from "../../../domain/rule-set/rule-set-fault.ts";
 import { TEXT_FORM_REFUSALS } from "../field-refused-fields.ts";
 import type { FailureFieldsTable } from "./failure-fields-table.ts";
+import { mapRefusedFieldsToLines, WHOLE_FILE } from "./refused-fields-text.ts";
 import { mapSourceCaseFaultsToLines } from "./source-case-fault-fields.ts";
 
 export const RULE_SET_FAULT_FIELDS: FailureFieldsTable<RuleSetFault, unknown> = {
   unconverted: ({ failure }) => [failure.text],
   "clause-cases-refused": ({ failure }) => [mapSourceCaseFaultsToLines(failure)],
+  "fields-refused": ({ failure }) => [
+    mapRefusedFieldsToLines({ fields: failure.fields, whole: WHOLE_FILE }),
+  ],
   "folder-unresolvable": ({ failure }) => [
     "the directory of rule set",
     failure.ruleSet,

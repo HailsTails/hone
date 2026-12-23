@@ -1,7 +1,7 @@
 import { assert, describe, expect, it } from "vitest";
 
 import { createEdition } from "./create-edition.ts";
-import { mapEditionsToOrder, mapEditionToReach, isEdition } from "./edition-reach.ts";
+import { mapEditionsToOrderBreaks, mapEditionToReach, isEdition } from "./edition-reach.ts";
 
 describe("mapEditionToReach", () => {
   it.each([
@@ -34,17 +34,17 @@ describe("mapEditionToReach", () => {
   });
 });
 
-describe("mapEditionsToOrder", () => {
-  it("is ascending for a single edition", () => {
+describe("mapEditionsToOrderBreaks", () => {
+  it("finds no break in a single edition", () => {
     const one = createEdition("1");
     assert(one.outcome === "ok");
 
-    const order = mapEditionsToOrder({ editions: [one.value] });
+    const breaks = mapEditionsToOrderBreaks({ editions: [one.value] });
 
-    expect(order).toBe("ascending");
+    expect(breaks).toEqual([]);
   });
 
-  it("is ascending for numerically ascending editions", () => {
+  it("finds no break in numerically ascending editions", () => {
     const one = createEdition("1");
     assert(one.outcome === "ok");
     const two = createEdition("2");
@@ -52,32 +52,32 @@ describe("mapEditionsToOrder", () => {
     const ten = createEdition("10");
     assert(ten.outcome === "ok");
 
-    const order = mapEditionsToOrder({ editions: [one.value, two.value, ten.value] });
+    const breaks = mapEditionsToOrderBreaks({ editions: [one.value, two.value, ten.value] });
 
-    expect(order).toBe("ascending");
+    expect(breaks).toEqual([]);
   });
 
-  it("is unordered for descending editions", () => {
+  it("names the edition a descending one follows", () => {
     const one = createEdition("1");
     assert(one.outcome === "ok");
     const two = createEdition("2");
     assert(two.outcome === "ok");
 
-    const order = mapEditionsToOrder({ editions: [two.value, one.value] });
+    const breaks = mapEditionsToOrderBreaks({ editions: [two.value, one.value] });
 
-    expect(order).toBe("unordered");
+    expect(breaks).toEqual([{ index: 1, previous: "2" }]);
   });
 
-  it("is unordered for a repeated edition", () => {
+  it("names the edition a repeated one follows", () => {
     const one = createEdition("1");
     assert(one.outcome === "ok");
 
-    const order = mapEditionsToOrder({ editions: [one.value, one.value] });
+    const breaks = mapEditionsToOrderBreaks({ editions: [one.value, one.value] });
 
-    expect(order).toBe("unordered");
+    expect(breaks).toEqual([{ index: 1, previous: "1" }]);
   });
 
-  it("is unordered for editions ordered as text but not as numbers", () => {
+  it("orders editions as numbers, not as text", () => {
     const one = createEdition("1");
     assert(one.outcome === "ok");
     const two = createEdition("2");
@@ -85,9 +85,27 @@ describe("mapEditionsToOrder", () => {
     const ten = createEdition("10");
     assert(ten.outcome === "ok");
 
-    const order = mapEditionsToOrder({ editions: [one.value, ten.value, two.value] });
+    const breaks = mapEditionsToOrderBreaks({ editions: [one.value, ten.value, two.value] });
 
-    expect(order).toBe("unordered");
+    expect(breaks).toEqual([{ index: 2, previous: "10" }]);
+  });
+
+  it("names each break once, against its own neighbour", () => {
+    const one = createEdition("1");
+    assert(one.outcome === "ok");
+    const two = createEdition("2");
+    assert(two.outcome === "ok");
+    const three = createEdition("3");
+    assert(three.outcome === "ok");
+
+    const breaks = mapEditionsToOrderBreaks({
+      editions: [three.value, one.value, two.value, two.value],
+    });
+
+    expect(breaks).toEqual([
+      { index: 1, previous: "3" },
+      { index: 3, previous: "2" },
+    ]);
   });
 });
 

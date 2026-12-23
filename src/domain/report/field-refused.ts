@@ -1,3 +1,5 @@
+import type { JsonKind } from "../settings/json-values/json-kind.ts";
+
 type FieldTypes = readonly ["string", "array", "object", "number", "integer", "function"];
 
 export type FieldType = FieldTypes[number];
@@ -82,7 +84,12 @@ export type FieldRefusal =
   | { readonly kind: "text-misformed"; readonly form: TextForm }
   | { readonly kind: "fits-no-form" }
   | { readonly kind: "key-not-allowed" }
-  | { readonly kind: "key-renamed"; readonly to: string };
+  | { readonly kind: "key-renamed"; readonly to: string }
+  | { readonly kind: "entry-out-of-order"; readonly previous: string }
+  | { readonly kind: "kind-unlike-default"; readonly expected: JsonKind }
+  | { readonly kind: "default-not-a-choice" }
+  | { readonly kind: "setting-reserved-for-editions" }
+  | { readonly kind: "setting-held-by-implementation" };
 
 export type FieldPath = readonly (string | number)[];
 
