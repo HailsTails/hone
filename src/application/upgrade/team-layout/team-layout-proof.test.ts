@@ -171,11 +171,13 @@ describe("provenWithTeamLayout", () => {
     });
     assert(paths.outcome === "ok");
     const [file, removed, folder] = paths.value;
-    const undo = vi
-      .fn<ProofEffects["undo"]>()
-      .mockReturnValueOnce([
-        { written: "file-created", path: written, detail: { kind: "unconverted", text: "EBUSY" } },
-      ]);
+    const undo = vi.fn<ProofEffects["undo"]>().mockReturnValueOnce([
+      {
+        written: "file-created",
+        path: written,
+        detail: { kind: "undo-failed", detail: "EBUSY" },
+      },
+    ]);
     const proofOf = vi.fn<TeamLayoutProofRequest["proofOf"]>();
     const loadFailure = { kind: "rule-set-not-upgraded", path: "/repo/acme" } as const;
 
@@ -202,7 +204,7 @@ describe("provenWithTeamLayout", () => {
             {
               written: "file-created",
               path: written,
-              detail: { kind: "unconverted", text: "EBUSY" },
+              detail: { kind: "undo-failed", detail: "EBUSY" },
             },
           ],
           removedByVersionOne: [],

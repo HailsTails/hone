@@ -106,36 +106,28 @@ describe("createRecordedFileText", () => {
     ]);
   });
 
-  it.each([
-    {
-      name: "a file it cannot read to put back",
-      path: FILE,
-      read: {
-        outcome: "failed",
-        error: { kind: "unreadable", path: FILE, detail: "EACCES" },
-      },
-      detail: "EACCES",
-    },
-    {
-      name: "a path that is not absolute",
-      path: "disciplines.eslint.mjs",
-      read: { outcome: "ok", value: "drifted" },
-      detail: "disciplines.eslint.mjs is not an absolute path",
-    },
-  ] as const)("refuses to write $name, writing and recording nothing", ({ path, read, detail }) => {
+  it("refuses to write a file it cannot read to put back, writing and recording nothing", () => {
+    const file = createAbsoluteRoot(FILE);
+    assert(file.outcome === "ok");
     const write = vi.fn<FileTextPort["write"]>();
     const recorded = createRecordedFileText({
       fileText: {
-        exists: vi.fn<FileTextPort["exists"]>().mockReturnValue("present"),
-        read: vi.fn<FileTextPort["read"]>().mockReturnValue(read),
+        exists: vi.fn<FileTextPort["exists"]>().mockReturnValueOnce("present"),
+        read: vi.fn<FileTextPort["read"]>().mockReturnValueOnce({
+          outcome: "failed",
+          error: { kind: "unreadable", path: FILE, detail: "EACCES" },
+        }),
         write,
       },
     });
 
-    const answered = recorded.fileText.write({ path, text: "regenerated" });
+    const answered = recorded.fileText.write({ path: file.value, text: "regenerated" });
     const recordedWrites = recorded.writes();
 
-    expect(answered).toEqual({ outcome: "failed", error: { kind: "unwritable", path, detail } });
+    expect(answered).toEqual({
+      outcome: "failed",
+      error: { kind: "unwritable", path: file.value, detail: "EACCES" },
+    });
     expect([recordedWrites, write.mock.calls]).toEqual([[], []]);
   });
 });

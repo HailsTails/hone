@@ -13,7 +13,7 @@ export type LinesReader = (request: { readonly file: RepoPath }) => Outcome<read
 
 export const createLinesReader =
   (request: {
-    readonly fileText: FileTextPort;
+    readonly fileText: Pick<FileTextPort, "read">;
     readonly path: PathPort;
     readonly repoRoot: AbsolutePath;
   }): LinesReader =>

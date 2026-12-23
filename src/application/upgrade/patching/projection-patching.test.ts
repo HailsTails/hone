@@ -419,7 +419,7 @@ describe("restoredOriginalProjections", () => {
       {
         written: "file-replaced",
         path: projectionPath,
-        detail: { kind: "unconverted", text: "EBUSY" },
+        detail: { kind: "undo-failed", detail: "EBUSY" },
       },
     ] satisfies readonly Unrestored[];
     const undo = vi.fn<ProofEffects["undo"]>().mockReturnValueOnce(unrestored);

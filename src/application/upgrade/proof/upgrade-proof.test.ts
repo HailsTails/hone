@@ -2838,7 +2838,7 @@ describe("upgradeProof", () => {
     const carveOut = createCarveOut({ loops, file: carveOutFile });
     const paths = WRITTEN_PATHS;
     assert(isEveryValue(paths, isAbsolutePath));
-    const detail = { kind: "unconverted", text: "EBUSY" } as const;
+    const detail = { kind: "undo-failed", detail: "EBUSY" } as const;
     const unrestored = [{ written: "file-created", path: paths.debtPath, detail }] as const;
     const undo = vi
       .fn<ProofEffects["undo"]>()

@@ -53,7 +53,11 @@ describe("upgradeFailureOutcomeOf", () => {
       failure: { kind: "check-without-projected-rule", check: "rebinding#parameter-reassignment" },
       removedByVersionOne: [],
       unrestored: [
-        { written: "file-replaced", path: oldFile, detail: { kind: "unconverted", text: "EBUSY" } },
+        {
+          written: "file-replaced",
+          path: oldFile,
+          detail: { kind: "undo-failed", detail: "EBUSY" },
+        },
       ],
     } satisfies UpgradeFailure;
 
@@ -97,7 +101,11 @@ describe("upgradeFailureOutcomeOf", () => {
       failure: { kind: "unexpected-error", detail: "disk full" },
       removedByVersionOne: [],
       unrestored: [
-        { written: "file-replaced", path: oldFile, detail: { kind: "unconverted", text: "EBUSY" } },
+        {
+          written: "file-replaced",
+          path: oldFile,
+          detail: { kind: "undo-failed", detail: "EBUSY" },
+        },
       ],
     } satisfies UpgradeFailure;
 
@@ -1372,7 +1380,11 @@ describe("upgradeFailureOutcomeOf", () => {
         },
       },
       unrestored: [
-        { written: "file-removed", path: settings, detail: { kind: "unconverted", text: "EPERM" } },
+        {
+          written: "file-removed",
+          path: settings,
+          detail: { kind: "undo-failed", detail: "EPERM" },
+        },
       ],
       removedByVersionOne: [],
     } satisfies UpgradeFailure;
@@ -1424,7 +1436,11 @@ describe("upgradeFailureOutcomeOf", () => {
       kind: "version-two-run-failed",
       failure: { kind: "run-failed", detail: "config unreadable" },
       unrestored: [
-        { written: "file-created", path: settings, detail: { kind: "unconverted", text: "EBUSY" } },
+        {
+          written: "file-created",
+          path: settings,
+          detail: { kind: "undo-failed", detail: "EBUSY" },
+        },
       ],
       removedByVersionOne: [oldProjection.value],
     } satisfies UpgradeFailure;
@@ -1501,14 +1517,26 @@ describe("upgradeFailureOutcomeOf", () => {
       kind: "version-two-run-failed",
       failure: { kind: "run-failed", detail: "config unreadable" },
       unrestored: [
-        { written: "file-created", path: settings, detail: { kind: "unconverted", text: "EBUSY" } },
+        {
+          written: "file-created",
+          path: settings,
+          detail: { kind: "undo-failed", detail: "EBUSY" },
+        },
         {
           written: "directory-created",
           path: recordsFolder,
-          detail: { kind: "unconverted", text: "EACCES" },
+          detail: { kind: "undo-failed", detail: "EACCES" },
         },
-        { written: "file-replaced", path: oldFile, detail: { kind: "unconverted", text: "EPERM" } },
-        { written: "file-removed", path: oldFile, detail: { kind: "unconverted", text: "EEXIST" } },
+        {
+          written: "file-replaced",
+          path: oldFile,
+          detail: { kind: "undo-failed", detail: "EPERM" },
+        },
+        {
+          written: "file-removed",
+          path: oldFile,
+          detail: { kind: "undo-failed", detail: "EEXIST" },
+        },
       ],
       removedByVersionOne: [],
     } satisfies UpgradeFailure;
@@ -1634,7 +1662,7 @@ describe("upgradeFailureOutcomeOf", () => {
         {
           written: "file-created",
           path: directConsole,
-          detail: { kind: "unconverted", text: "EBUSY" },
+          detail: { kind: "undo-failed", detail: "EBUSY" },
         },
       ],
       removedByVersionOne: [],
@@ -2217,7 +2245,7 @@ describe("upgradeFailureOutcomeOf", () => {
       failure: { kind: "run-failed", detail: "disk full" },
       removedByVersionOne: [],
     } as const;
-    const left = { path: settings, detail: { kind: "unconverted", text: "EBUSY" } } as const;
+    const left = { path: settings, detail: { kind: "undo-failed", detail: "EBUSY" } } as const;
 
     const created = upgradeFailureOutcomeOf({
       failure: { ...refused, unrestored: [{ written: "file-created", ...left }] },
