@@ -162,7 +162,7 @@ const createCommandRequest = (request: {
 
 const gitTreeStub = (): GitTreePort => ({ pathsAt: () => ({ outcome: "ok", value: [] }) });
 
-const authoriseArgumentsFor = (request: {
+const createAuthoriseArguments = (request: {
   readonly repo: string;
   readonly answers: string;
   readonly rootCause: string;
@@ -2604,7 +2604,7 @@ const ROOT_EVIDENCE =
 
 const OWNER = "capture 01a0b421";
 
-const ACCEPTED_ARGUMENTS = authoriseArgumentsFor({
+const ACCEPTED_ARGUMENTS = createAuthoriseArguments({
   repo: "/repo",
   answers: "claimed-type#cast-expressions",
   rootCause: ACCEPTED_ROOT_CAUSE,
@@ -2613,7 +2613,7 @@ const ACCEPTED_ARGUMENTS = authoriseArgumentsFor({
 });
 
 const REPOINTED_ARGUMENTS = [
-  ...authoriseArgumentsFor({
+  ...createAuthoriseArguments({
     repo: "/repo",
     answers: "claimed-type#cast-expressions",
     rootCause: ACCEPTED_ROOT_CAUSE,
@@ -2669,7 +2669,7 @@ describe("versionTwoAuthoriseCommandOf", () => {
     const ran = await runCommandHandler({
       recordsFolder,
       handler: versionTwoAuthoriseCommandOf,
-      arguments: authoriseArgumentsFor({
+      arguments: createAuthoriseArguments({
         repo: "/repo",
         answers: "acme/team-cast#casts",
         rootCause: ACCEPTED_ROOT_CAUSE,
@@ -2924,7 +2924,7 @@ describe("versionTwoAuthoriseCommandOf", () => {
       recordsFolder,
       handler: versionTwoAuthoriseCommandOf,
       arguments: [
-        ...authoriseArgumentsFor({
+        ...createAuthoriseArguments({
           repo: "/repo",
           answers: "claimed-type#cast-expressions",
           rootCause: ACCEPTED_ROOT_CAUSE,
@@ -2980,7 +2980,7 @@ describe("versionTwoAuthoriseCommandOf", () => {
     const ran = await runCommandHandler({
       recordsFolder,
       handler: versionTwoAuthoriseCommandOf,
-      arguments: authoriseArgumentsFor({
+      arguments: createAuthoriseArguments({
         repo: "/repo",
         answers: "claimed-type#cast-expressions",
         rootCause: "no",

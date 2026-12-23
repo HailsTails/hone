@@ -39,7 +39,7 @@ import { commandOf } from "./composed-command.ts";
 import type { VersionTwoRepositoryPorts } from "./version-two-repository.ts";
 import type { StagesOver } from "./version-two-stages.ts";
 
-const ranVersionTwoProject = (request: {
+const runVersionTwoProject = (request: {
   readonly ports: Omit<VersionTwoRepositoryPorts, keyof CommandRequest> & {
     readonly fileRemoval?: FileRemovalPort;
   };
@@ -433,7 +433,7 @@ const runCommand = async ({
 }) => {
   const processPort = processWith({ arguments: request.arguments });
   const { fileText } = request;
-  await ranVersionTwoProject({
+  await runVersionTwoProject({
     ports: {
       fileRemoval,
       namedEngine: { load: vi.fn() },
@@ -630,7 +630,7 @@ describe("versionTwoProjectCommandOf", () => {
     const readCommit = vi.fn<GitCommitPort["readCommit"]>();
     const processPort = processWith({ arguments: ["--repo", "/repo"] });
 
-    await ranVersionTwoProject({
+    await runVersionTwoProject({
       ports: {
         fileRemoval: { remove: vi.fn<FileRemovalPort["remove"]>() },
         namedEngine: { load: vi.fn() },
