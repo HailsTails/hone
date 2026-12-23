@@ -113,18 +113,8 @@
     },
     {
       "answers": "value-outside-its-test#test-body",
-      "file": "src/infrastructure/engines/eslint/runner/projection/core-install.test.ts",
-      "findings": 2
-    },
-    {
-      "answers": "value-outside-its-test#test-body",
       "file": "src/infrastructure/engines/eslint/runner/toolchain/eslint-config-schema.test.ts",
       "findings": 2
-    },
-    {
-      "answers": "value-outside-its-test#test-body",
-      "file": "src/infrastructure/engines/eslint/runner/toolchain/eslint-instance.integration.test.ts",
-      "findings": 4
     },
     {
       "answers": "value-outside-its-test#test-body",

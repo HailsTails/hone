@@ -11,7 +11,6 @@ import {
   type LintCheckBinding,
   listReportedSpecifics,
 } from "../../../../../domain/runner/check-binding.ts";
-import type { PieceFailure } from "../../../../../domain/runner/piece-failure-types.ts";
 import type { RunnerFailure } from "../../../../../domain/runner/runner-failure.ts";
 import type {
   EslintPieceSettings,
@@ -31,7 +30,7 @@ import type { CoreInstall } from "./core-install.ts";
 import { type PluginImport, pluginImportOf } from "./projection.ts";
 
 export type ProjectionFailure =
-  | Extract<PieceFailure, { readonly kind: "piece-invalid" }>
+  | Extract<RunnerFailure, { readonly kind: "piece-invalid" }>
   | { readonly kind: "check-unknown"; readonly address: string };
 
 const PLUGIN_EXPORT = "eslint-plugin";
@@ -97,7 +96,7 @@ const createProjectedCheck = (request: {
   });
   const { pluginNamespace, rule } = settings;
   const refusal = createNamespaceRegistrationRefusal({ ruleSet: binding.ruleSet, pluginNamespace });
-  if (refusal !== undefined) return createBindingFailure({ binding, detail: refusal });
+  if (refusal !== undefined) return createBindingFailure({ binding, fault: refusal });
   if (createRuleSetFacts(binding).checks === "built-in") {
     const sourceEdition = mapEditionToReachedEdition({
       byEdition: settings.reusesByEdition,
@@ -142,7 +141,10 @@ export const mapProjectionFailureToRunnerFailure = (request: {
     case "check-unknown":
       return {
         kind: "tool-failed",
-        detail: `${failure.address} names no check that runs on ESLint`,
+        detail: {
+          kind: "unconverted",
+          text: `${failure.address} names no check that runs on ESLint`,
+        },
       };
   }
 };

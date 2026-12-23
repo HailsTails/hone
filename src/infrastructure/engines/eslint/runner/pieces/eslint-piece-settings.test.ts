@@ -60,9 +60,20 @@ describe("createEslintPieceSettings", () => {
   });
 
   it.each([
-    { reusesByEdition: { "3": "typescript-eslint-wider" } },
-    { reusesByEdition: { third: "typescript-eslint-extended" } },
-  ])("refuses per-edition sources $reusesByEdition", ({ reusesByEdition }) => {
+    {
+      reusesByEdition: { "3": "typescript-eslint-wider" },
+      path: ["reusesByEdition", "3"],
+      refusal: {
+        kind: "value-not-allowed",
+        allowed: ["eslint", "typescript-eslint", "typescript-eslint-extended"],
+      },
+    },
+    {
+      reusesByEdition: { third: "typescript-eslint-extended" },
+      path: ["reusesByEdition", "third"],
+      refusal: { kind: "text-misformed", form: "edition" },
+    },
+  ])("refuses per-edition sources $reusesByEdition", ({ reusesByEdition, path, refusal }) => {
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const settings = {
@@ -74,7 +85,10 @@ describe("createEslintPieceSettings", () => {
 
     const created = createEslintPieceSettings({ settings, edition: firstEdition.value });
 
-    expect(created).toStrictEqual({ outcome: "failed", error: expect.any(String) });
+    expect(created).toStrictEqual({
+      outcome: "failed",
+      error: { kind: "settings-refused", fields: [{ kind: "field-refused", path, refusal }] },
+    });
   });
 
   it("refuses settings that name no rule", () => {
@@ -86,7 +100,10 @@ describe("createEslintPieceSettings", () => {
 
     expect(created).toStrictEqual({
       outcome: "failed",
-      error: expect.any(String),
+      error: {
+        kind: "settings-refused",
+        fields: [{ kind: "field-refused", path: ["rule"], refusal: { kind: "missing" } }],
+      },
     });
   });
 });

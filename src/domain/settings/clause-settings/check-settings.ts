@@ -1,5 +1,4 @@
 import { gatheredOutcomes } from "../../gathered-outcomes.ts";
-import type { CheckSettingRefused } from "../../report/malformed-detail.ts";
 import type { UnconvertedText } from "../../report/unconverted-text.ts";
 import type { Result } from "../../result.ts";
 import type { ClauseEditions, Edition } from "../../rule-set/edition-types.ts";
@@ -13,7 +12,7 @@ import {
   type CheckSettingDeclarations,
   createDefaultCheckSettings,
 } from "./check-setting-declarations.ts";
-import type { CheckSettingValueRefusal } from "./check-setting-refusal.ts";
+import type { CheckSettingRefused, CheckSettingValueRefusal } from "./check-setting-refusal.ts";
 import {
   type CheckSettingValue,
   type CheckSettingValues,

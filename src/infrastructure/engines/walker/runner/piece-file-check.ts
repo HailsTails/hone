@@ -5,7 +5,7 @@ import type { Anchor } from "../../../../domain/finding/anchor.ts";
 import type { Result } from "../../../../domain/result.ts";
 import type { RunnerFailure } from "../../../../domain/runner/runner-failure.ts";
 import { checkHitSchema } from "../../protocol/checks/check-wire.ts";
-import { runnerResultSchema } from "../../protocol/runner-module/runner-result-schema.ts";
+import { createPieceResultSchema } from "./piece-result-schema.ts";
 import type { PieceHit, WalkerFile } from "./pieces/walker-piece.ts";
 import { mapPieceToRoot, type PreparedWalkerPiece } from "./prepare-walker-pieces.ts";
 import type { SyntaxTree } from "./toolchain/typescript-parse.ts";
@@ -25,7 +25,7 @@ const fileCheckSchema = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("code-lines"), mapCodeLinesToHits: callSchema }),
   z.object({ kind: z.literal("typed"), mapTypesToHits: callSchema }),
 ]);
-const filePreparationSchema = runnerResultSchema({ value: fileCheckSchema });
+const filePreparationSchema = createPieceResultSchema({ value: fileCheckSchema });
 type LoadedFileCheck = z.infer<typeof fileCheckSchema>;
 
 export type FilePiece = {

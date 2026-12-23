@@ -68,7 +68,16 @@ describe("runner", () => {
         {
           kind: "piece-invalid",
           pieceRoot: "/install/checks/eslint/first-symptom/first-check",
-          detail: expect.any(String),
+          detail: {
+            kind: "settings-refused",
+            fields: [
+              {
+                kind: "field-refused",
+                path: ["pluginModule"],
+                refusal: { kind: "text-misformed", form: "piece-module" },
+              },
+            ],
+          },
         },
       ],
     });

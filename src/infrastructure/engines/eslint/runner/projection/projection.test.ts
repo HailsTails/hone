@@ -584,7 +584,7 @@ describe("writeProjection", () => {
 
     expect(written).toEqual({
       outcome: "failed",
-      error: { kind: "tool-failed", detail: "EROFS" },
+      error: { kind: "tool-failed", detail: { kind: "unconverted", text: "EROFS" } },
     });
   });
 });

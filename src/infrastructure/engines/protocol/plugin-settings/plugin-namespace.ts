@@ -1,6 +1,7 @@
 import type { RuleSetIdentity } from "../../../../domain/rule-set/clause-address-types.ts";
 import { createRuleSetFacts } from "../../../../domain/rule-set/rule-set-facts.ts";
 import { TOOL_IDENTITY } from "../../../../domain/rule-set/tool-identity.ts";
+import type { NamespaceReserved } from "../../../../domain/runner/piece-fault.ts";
 
 export const PLUGIN_NAMESPACE_SHAPE = /^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/;
 
@@ -46,8 +47,8 @@ export const createNamespaceOwnershipRefusal = (request: {
 export const createNamespaceRegistrationRefusal = (request: {
   readonly ruleSet: RuleSetIdentity;
   readonly pluginNamespace: string;
-}): string | undefined =>
+}): NamespaceReserved | undefined =>
   createRuleSetFacts(request).checks === "pieces" &&
   REGISTERED_NAMESPACES.includes(request.pluginNamespace)
-    ? `the plugin namespace ${request.pluginNamespace} is reserved for ${TOOL_IDENTITY.name}'s own rules`
+    ? { kind: "namespace-reserved", namespace: request.pluginNamespace }
     : undefined;

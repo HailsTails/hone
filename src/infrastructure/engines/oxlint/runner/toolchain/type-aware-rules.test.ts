@@ -29,7 +29,7 @@ describe("readTypeAwareRules", () => {
 
       expect(rules).toEqual({
         outcome: "failed",
-        error: { kind: "tool-failed", detail: expect.any(String) },
+        error: { kind: "tool-failed", detail: { kind: "unconverted", text: expect.any(String) } },
       });
     },
   );
@@ -37,7 +37,10 @@ describe("readTypeAwareRules", () => {
   it("passes on the failure of an Oxlint that cannot list its rules", () => {
     const failed = {
       outcome: "failed",
-      error: { kind: "tool-failed", detail: "Oxlint exited with status 2" },
+      error: {
+        kind: "tool-failed",
+        detail: { kind: "unconverted", text: "Oxlint exited with status 2" },
+      },
     } as const;
     vi.spyOn(command, "runOxlintCommand").mockReturnValue(failed);
 

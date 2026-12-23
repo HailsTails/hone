@@ -1,7 +1,7 @@
-import { z } from "zod";
-
 import type { Result } from "../../../../../domain/result.ts";
 import type { Edition } from "../../../../../domain/rule-set/edition-types.ts";
+import type { PieceSettingsRefused } from "../../../../../domain/runner/piece-fault.ts";
+import { readDocumentFields } from "../../../../content-files/document-fields.ts";
 import {
   type EslintPieceSettings,
   eslintPieceSettingsSchema,
@@ -21,12 +21,15 @@ const mapEditionToReuses = (request: {
 export const createEslintPieceSettings = (request: {
   readonly settings: unknown;
   readonly edition: Edition;
-}): Result<EslintPieceSettings, string> => {
-  const parsed = eslintPieceSettingsSchema.safeParse(request.settings);
-  return parsed.success
+}): Result<EslintPieceSettings, PieceSettingsRefused> => {
+  const read = readDocumentFields({
+    schema: eslintPieceSettingsSchema,
+    document: request.settings,
+  });
+  return read.outcome === "ok"
     ? {
         outcome: "ok",
-        value: mapEditionToReuses({ settings: parsed.data, edition: request.edition }),
+        value: mapEditionToReuses({ settings: read.value, edition: request.edition }),
       }
-    : { outcome: "failed", error: z.prettifyError(parsed.error) };
+    : { outcome: "failed", error: { kind: "settings-refused", fields: read.error } };
 };
