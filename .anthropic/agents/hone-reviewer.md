@@ -1,7 +1,7 @@
 ---
 name: Hone reviewer
 description: Reviews one Hone pull request against the AGENTS.md rules on main, without changing anything.
-model: claude-opus-5-5
+model: claude-opus-5-6
 tools:
   - type: agent_toolset_20260401
     configs:
