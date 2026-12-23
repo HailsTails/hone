@@ -14,4 +14,5 @@ Needs ESLint adopted through projection or Oxlint. Both use typescript-eslint's 
 - Consecutive capitals are allowed (`agentID`, `HTTPServer`).
 - Property and member names that need quotes, shorthand object destructuring, overriding class members and unused bindings whose name starts with `_` are ignored.
 - This check skips named imports with an unquoted, non-default imported name (such as `import { a as b }`), renamed exports, `export * as` aliases, TypeScript `namespace` and `module` names, and `catch` parameters.
+- Inside types, the check skips function type and method signature parameters, index signature keys, mapped type keys, and names introduced with `infer`.
 - Edition 2 reports the flagged name on both engines. Edition 1, the default, reports no name.

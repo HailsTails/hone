@@ -102,9 +102,9 @@
       }
     },
     {
-      "name": "named imports, exported aliases, namespaces, modules and catch parameters",
+      "name": "unchecked import and export names, namespaces, catch bindings, and names inside types",
       "fileName": "src/aliases.ts",
-      "source": "import { source as local_alias, named_import } from './source.js';\nexport { local_alias as exported_alias, named_import };\nexport * as namespace_alias from './source.js';\nexport namespace local_namespace {}\nexport module local_module {}\ntry {} catch (caught_error) { throw caught_error; }\n",
+      "source": "import { source as local_alias, named_import } from './source.js';\nexport { local_alias as exported_alias, named_import };\nexport * as namespace_alias from './source.js';\nexport namespace local_namespace {}\nexport module local_module {}\ntry {} catch (caught_error) { throw caught_error; }\nexport type Handler = (function_input: string) => void;\nexport interface Reader { read(method_input: string): void; }\nexport type Indexed = { [index_key: string]: string };\nexport type Mapped = { [mapped_key in 'name']: string };\nexport type Extracted<Value> = Value extends Array<infer item_type> ? item_type : never;\n",
       "expectedLines": []
     }
   ]
