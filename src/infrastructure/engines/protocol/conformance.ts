@@ -31,7 +31,7 @@ const caseVerdictsResultSchema = runnerCallResultSchema({
 const lineSet = (request: { readonly lines: readonly number[] }): readonly number[] =>
   [...new Set(request.lines)].toSorted((left, right) => left - right);
 
-const verdictsNaming = (request: {
+const listCaseVerdicts = (request: {
   readonly verdicts: readonly CheckCaseVerdict[];
   readonly binding: CheckBinding;
   readonly caseName: string;
@@ -40,7 +40,7 @@ const verdictsNaming = (request: {
     (verdict) => verdict.check === request.binding.address && verdict.caseName === request.caseName,
   );
 
-const unmatchedVerdict = (request: {
+const findUnmatchedVerdict = (request: {
   readonly verdicts: readonly CheckCaseVerdict[];
   readonly bindings: readonly CheckBinding[];
   readonly cases: readonly SourceCase[];
@@ -49,7 +49,7 @@ const unmatchedVerdict = (request: {
     .flatMap((binding) => request.cases.map((sourceCase) => ({ binding, sourceCase })))
     .find(
       ({ binding, sourceCase }) =>
-        verdictsNaming({ verdicts: request.verdicts, binding, caseName: sourceCase.name })
+        listCaseVerdicts({ verdicts: request.verdicts, binding, caseName: sourceCase.name })
           .length !== 1,
     );
   if (missing !== undefined) {
@@ -80,7 +80,7 @@ const mapCaseToGeneratedScope = (request: {
       });
 };
 
-const caseConformance = (request: {
+const mapCaseToConformanceFailures = (request: {
   readonly sourceCase: SourceCase;
   readonly verdicts: readonly CheckCaseVerdict[];
   readonly binding: CheckBinding;
@@ -91,7 +91,7 @@ const caseConformance = (request: {
     mapCaseToGeneratedScope(request) === "generated"
       ? []
       : lineSet({
-          lines: verdictsNaming({
+          lines: listCaseVerdicts({
             verdicts: request.verdicts,
             binding: request.binding,
             caseName: sourceCase.name,
@@ -105,7 +105,7 @@ const caseConformance = (request: {
   ];
 };
 
-const conformanceOf = (request: {
+const mapReturnedToConformance = (request: {
   readonly returned: unknown;
   readonly cases: readonly SourceCase[];
   readonly bindings: readonly CheckBinding[];
@@ -118,7 +118,7 @@ const conformanceOf = (request: {
     return parsed.data;
   }
   const verdicts = parsed.data.value;
-  const unmatched = unmatchedVerdict({
+  const unmatched = findUnmatchedVerdict({
     verdicts,
     bindings: request.bindings,
     cases: request.cases,
@@ -129,7 +129,9 @@ const conformanceOf = (request: {
   return {
     outcome: "ok",
     value: request.bindings.flatMap((binding) =>
-      request.cases.flatMap((sourceCase) => caseConformance({ sourceCase, verdicts, binding })),
+      request.cases.flatMap((sourceCase) =>
+        mapCaseToConformanceFailures({ sourceCase, verdicts, binding }),
+      ),
     ),
   };
 };
@@ -151,7 +153,8 @@ const runConformCall = (request: {
   Promise.resolve()
     .then(() => request.runner.conform({ bindings: request.bindings, cases: request.cases }))
     .then(
-      (returned) => conformanceOf({ returned, cases: request.cases, bindings: request.bindings }),
+      (returned) =>
+        mapReturnedToConformance({ returned, cases: request.cases, bindings: request.bindings }),
       (thrown: unknown) => mapFailureToFailures(rejectedCall({ thrown })),
     );
 
@@ -219,7 +222,7 @@ export const runChecksConformance = async (request: {
   return mapOutcomesToConformance(conformed);
 };
 
-export const namedCheckConformance = (request: {
+export const runBindingConformance = (request: {
   readonly binding: CheckBinding;
   readonly cases: readonly SourceCase[];
   readonly runner: ConformingRunner;

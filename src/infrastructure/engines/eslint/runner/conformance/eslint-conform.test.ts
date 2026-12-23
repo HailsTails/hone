@@ -16,7 +16,7 @@ import { createPathPort } from "../../../../node/path-port.ts";
 import type { PieceRule, ReusedRulePort } from "../pieces/reused-rule-port.ts";
 import type { ReusedRuleSourcesPort } from "../pieces/reused-rule-sources-port.ts";
 import type { EslintPort } from "../toolchain/eslint-instance.ts";
-import { runConformOnChecks, conformedNamedCases, parsedPluginOf } from "./eslint-conform.ts";
+import { runConformOnChecks, runConformOnCheck, parsedPluginOf } from "./eslint-conform.ts";
 
 const PIECE_ROOT = "/install/mechanisms/eslint/CD-14";
 
@@ -97,7 +97,7 @@ describe("parsedPluginOf", () => {
   });
 });
 
-describe("conformedNamedCases", () => {
+describe("runConformOnCheck", () => {
   it("loads the named piece’s plugin and passes its rule, edition options and cases to the linter", async () => {
     const acmeRuleSet = createRuleSetName("acme");
     assert(acmeRuleSet.outcome === "ok");
@@ -120,7 +120,7 @@ describe("conformedNamedCases", () => {
       .fn<EslintPort["lintSourceCases"]>()
       .mockResolvedValue(CLASS_VERDICTS);
 
-    const verdicts = conformedNamedCases({
+    const verdicts = runConformOnCheck({
       binding: createAcmePieceBinding({
         address: "authored-class-or-this#class-keyword",
         ruleSetName: acmeRuleSet.value,
@@ -172,7 +172,7 @@ describe("conformedNamedCases", () => {
       value: { read: vi.fn<ReusedRulePort["read"]>() },
     });
 
-    await conformedNamedCases({
+    await runConformOnCheck({
       binding: createAcmePieceBinding({
         address: "authored-class-or-this#class-keyword",
         ruleSetName: acmeRuleSet.value,
@@ -222,7 +222,7 @@ describe("conformedNamedCases", () => {
       .fn<EslintPort["lintSourceCases"]>()
       .mockResolvedValue(CLASS_VERDICTS);
 
-    const verdicts = await conformedNamedCases({
+    const verdicts = await runConformOnCheck({
       binding: createAcmePieceBinding({
         address: "authored-class-or-this#static-members-only",
         ruleSetName: acmeRuleSet.value,
@@ -274,7 +274,7 @@ describe("conformedNamedCases", () => {
       .fn<EslintPort["lintSourceCases"]>()
       .mockResolvedValue(CLASS_VERDICTS);
 
-    await conformedNamedCases({
+    await runConformOnCheck({
       binding: createAcmePieceBinding({
         address: "authored-class-or-this#static-members-only",
         ruleSetName: acmeRuleSet.value,
@@ -328,7 +328,7 @@ describe("conformedNamedCases", () => {
       .fn<EslintPort["lintSourceCases"]>()
       .mockResolvedValue({ outcome: "ok", value: [{ caseName: "in a test", flaggedLines: [1] }] });
 
-    const verdicts = await conformedNamedCases({
+    const verdicts = await runConformOnCheck({
       binding: {
         ...createAcmePieceBinding({
           address: "authored-class-or-this#static-members-only",
@@ -394,7 +394,7 @@ describe("conformedNamedCases", () => {
     });
     const lintSourceCases = vi.fn<EslintPort["lintSourceCases"]>();
 
-    const verdicts = await conformedNamedCases({
+    const verdicts = await runConformOnCheck({
       binding: createAcmePieceBinding({
         address: "authored-class-or-this#class-keyword",
         ruleSetName: acmeRuleSet.value,
@@ -446,7 +446,7 @@ describe("conformedNamedCases", () => {
     assert(secondEdition.outcome === "ok");
     const lintSourceCases = vi.fn<EslintPort["lintSourceCases"]>();
 
-    const verdicts = await conformedNamedCases({
+    const verdicts = await runConformOnCheck({
       binding: createAcmePieceBinding({
         address: "authored-class-or-this#class-keyword",
         ruleSetName: acmeRuleSet.value,
@@ -514,7 +514,7 @@ describe("conformedNamedCases", () => {
     });
     const lintSourceCases = vi.fn<EslintPort["lintSourceCases"]>();
 
-    const verdicts = await conformedNamedCases({
+    const verdicts = await runConformOnCheck({
       binding: createAcmePieceBinding({
         address: "authored-class-or-this#static-members-only",
         ruleSetName: acmeRuleSet.value,

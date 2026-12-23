@@ -8,7 +8,7 @@ import { createEdition } from "../../../domain/rule-set/create-edition.ts";
 import type { Edition } from "../../../domain/rule-set/edition-types.ts";
 import type { SourceCase } from "../../../domain/rule-set/rule-set-types.ts";
 import type { CheckBinding } from "../../../domain/runner/check-binding.ts";
-import { namedCheckConformance, runChecksConformance } from "./conformance.ts";
+import { runBindingConformance, runChecksConformance } from "./conformance.ts";
 
 const CLASS_BINDING = {
   address: "authored-class-or-this#class-keyword",
@@ -51,13 +51,13 @@ const createConformance = (
     readonly noClass: RepoPath;
   },
 ) =>
-  namedCheckConformance({
+  runBindingConformance({
     binding: { ...CLASS_BINDING, edition: request.edition },
     cases: createCases(request),
     runner: request.runner,
   });
 
-describe("namedCheckConformance", () => {
+describe("runBindingConformance", () => {
   it("has no failures when every case's flagged lines equal its expected lines", async () => {
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
@@ -270,7 +270,7 @@ describe("namedCheckConformance", () => {
     assert(twoClasses.outcome === "ok");
     const classBinding: CheckBinding = { ...CLASS_BINDING, edition: firstEdition.value };
 
-    const conformance = await namedCheckConformance({
+    const conformance = await runBindingConformance({
       binding: classBinding,
       cases: [{ ...CLASS_ON_LINES_1_AND_3, fileName: twoClasses.value, expectedLines: [3, 1, 3] }],
       runner: conformingWith({
@@ -340,7 +340,7 @@ describe("namedCheckConformance", () => {
       ],
     });
 
-    const conformance = await namedCheckConformance({ binding, cases: [generatedCase], runner });
+    const conformance = await runBindingConformance({ binding, cases: [generatedCase], runner });
 
     expect(conformance).toEqual({ outcome: "ok", value: failures });
   });

@@ -20,7 +20,7 @@ import {
 } from "../infrastructure/engines/eslint/runner/toolchain/eslint-toolchain.ts";
 import { createReusedRuleSourcesPort } from "../infrastructure/engines/eslint/runner/toolchain/reused-rule-sources.ts";
 import { namedChecksRunnerModuleSchema } from "../infrastructure/engines/protocol/checks/checks-runner-module-schema.ts";
-import { namedCheckConformance } from "../infrastructure/engines/protocol/conformance.ts";
+import { runBindingConformance } from "../infrastructure/engines/protocol/conformance.ts";
 import { createRunnerLoader } from "../infrastructure/engines/protocol/engine-run/engine-run.ts";
 import { runnerModuleAt } from "../infrastructure/engines/protocol/runner-module/runner-module-at.ts";
 import { toolchainBoundNamedChecksRunner } from "../infrastructure/engines/protocol/toolchain/toolchain-bound-runner.ts";
@@ -85,7 +85,7 @@ describe.each([
           mapLoadFailureToDetail,
           enginePort: {
             load: createRunnerLoader({ runnerModuleOf: runnerModuleAt }),
-            conform: namedCheckConformance,
+            conform: runBindingConformance,
           },
         });
 
@@ -154,7 +154,7 @@ describe("the ESLint checks runner on eslint-9, built as the shipped one is", ()
           load: vi
             .fn<NamedConformancePort["load"]>()
             .mockResolvedValue({ outcome: "ok", value: lineRunner }),
-          conform: namedCheckConformance,
+          conform: runBindingConformance,
         },
       });
 
