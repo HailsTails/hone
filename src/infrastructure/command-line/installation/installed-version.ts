@@ -4,6 +4,7 @@ import type { FileTextPort } from "../../../application/ports/file-system/file-t
 import type { PathPort } from "../../../application/ports/host/path-port.ts";
 import type { LoadFailure } from "../../../domain/report/load-failure.ts";
 import type { Result } from "../../../domain/result.ts";
+import { readDocumentFields } from "../../content-files/document-fields.ts";
 import { mapTextToJson } from "../../content-files/parsed-json.ts";
 import { mapEntryToInstallRoot } from "../../node/modules/install-root.ts";
 import { UNLINKED } from "./package-link.ts";
@@ -24,15 +25,15 @@ const readVersion = (request: {
       error: { kind: "file-malformed", path: request.path, detail: json.error },
     };
   }
-  const manifest = versionedManifestSchema.safeParse(json.value);
-  return manifest.success
-    ? { outcome: "ok", value: manifest.data.version }
+  const manifest = readDocumentFields({ schema: versionedManifestSchema, document: json.value });
+  return manifest.outcome === "ok"
+    ? { outcome: "ok", value: manifest.value.version }
     : {
         outcome: "failed",
         error: {
           kind: "file-malformed",
           path: request.path,
-          detail: { kind: "unconverted", text: `${PACKAGE_MANIFEST} holds no version` },
+          detail: { kind: "fields-refused", fields: manifest.error },
         },
       };
 };

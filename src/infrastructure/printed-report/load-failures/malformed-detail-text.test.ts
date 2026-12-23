@@ -169,6 +169,24 @@ describe("mapMalformedDetailToText", () => {
     );
   });
 
+  it("gives each refused field a line of its own, in order, naming the field", () => {
+    const text = mapMalformedDetailToText({
+      detail: {
+        kind: "fields-refused",
+        fields: [
+          { kind: "field-refused", path: ["version"], refusal: { kind: "missing" } },
+          {
+            kind: "field-refused",
+            path: ["name"],
+            refusal: { kind: "wrong-type", type: "string" },
+          },
+        ],
+      },
+    });
+
+    expect(text).toMatch(/^✖ version\b[^\n]*\n✖ name\b.* string$/u);
+  });
+
   it("says something for a refusal of the whole file, which has no field to name", () => {
     const text = mapMalformedDetailToText({
       detail: {
