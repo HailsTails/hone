@@ -17,7 +17,10 @@ const INCLUDED_CONFIGURATION =
 const ONE_CLEAN_FILE = '{"diagnostics":[],"number_of_files":1,"number_of_rules":1}';
 const LAUNCH_FAILURE = {
   outcome: "failed",
-  error: { kind: "tool-failed", detail: "Oxlint exited with status 2" },
+  error: {
+    kind: "tool-failed",
+    detail: { kind: "unconverted", text: "Oxlint exited with status 2" },
+  },
 } as const;
 
 type OverridingRow = {
@@ -27,9 +30,6 @@ type OverridingRow = {
   readonly plugin: readonly SelectedOxlintRule[];
   readonly expected: ConfiguredOxlintResult;
 };
-
-const SCOPED_EFFECTIVE =
-  '{"overrides":[{"files":["**/*.ts"],"rules":{"typescript/no-explicit-any":"off"}},{"files":["**/__tests__/**/*.ts"],"excludeFiles":["**/*.d.ts"],"rules":{"typescript/no-explicit-any":"error"}}]}';
 
 describe("runConfiguredOxlint", () => {
   it("splits a Windows batch when quoting takes it over the target", () => {
@@ -117,7 +117,10 @@ describe("runConfiguredOxlint", () => {
     vi.spyOn(command, "readOxlintLaunchPlatform").mockReturnValue("linux");
     const run = vi.spyOn(command, "runOxlintCommand").mockReturnValueOnce({
       outcome: "failed",
-      error: { kind: "tool-failed", detail: "Failed to parse configuration" },
+      error: {
+        kind: "tool-failed",
+        detail: { kind: "unconverted", text: "Failed to parse configuration" },
+      },
     });
 
     const observed = runConfiguredOxlint({
@@ -133,7 +136,10 @@ describe("runConfiguredOxlint", () => {
 
     expect(observed).toEqual({
       outcome: "failed",
-      error: { kind: "tool-failed", detail: "Failed to parse configuration" },
+      error: {
+        kind: "tool-failed",
+        detail: { kind: "unconverted", text: "Failed to parse configuration" },
+      },
     });
     expect(run).toHaveBeenCalledOnce();
   });
@@ -286,11 +292,13 @@ describe("runConfiguredOxlint", () => {
 
   it("measures a scoped projection raw, every selected rule on and nothing ignored, because its base override switches the scoped rule off", () => {
     const folder = absolutePathSchema.parse(import.meta.dirname);
+    const effective =
+      '{"overrides":[{"files":["**/*.ts"],"rules":{"typescript/no-explicit-any":"off"}},{"files":["**/__tests__/**/*.ts"],"excludeFiles":["**/*.d.ts"],"rules":{"typescript/no-explicit-any":"error"}}]}';
     vi.spyOn(command, "readOxlintLaunchPlatform").mockReturnValue("linux");
     const run = vi
       .spyOn(command, "runOxlintCommand")
-      .mockReturnValueOnce({ outcome: "ok", value: SCOPED_EFFECTIVE })
-      .mockReturnValueOnce({ outcome: "ok", value: SCOPED_EFFECTIVE })
+      .mockReturnValueOnce({ outcome: "ok", value: effective })
+      .mockReturnValueOnce({ outcome: "ok", value: effective })
       .mockReturnValueOnce({ outcome: "ok", value: "src/__tests__/a.ts\n" })
       .mockReturnValueOnce({
         outcome: "ok",
@@ -337,12 +345,14 @@ describe("runConfiguredOxlint", () => {
   });
 
   it("fails as the tool when it cannot make the folder a raw measurement runs in", () => {
+    const effective =
+      '{"overrides":[{"files":["**/*.ts"],"rules":{"typescript/no-explicit-any":"off"}},{"files":["**/__tests__/**/*.ts"],"excludeFiles":["**/*.d.ts"],"rules":{"typescript/no-explicit-any":"error"}}]}';
     const folder = absolutePathSchema.parse(import.meta.dirname);
     const repoRoot = absolutePathSchema.parse("/");
     vi.spyOn(command, "readOxlintLaunchPlatform").mockReturnValue("linux");
     vi.spyOn(command, "runOxlintCommand")
-      .mockReturnValueOnce({ outcome: "ok", value: SCOPED_EFFECTIVE })
-      .mockReturnValueOnce({ outcome: "ok", value: SCOPED_EFFECTIVE });
+      .mockReturnValueOnce({ outcome: "ok", value: effective })
+      .mockReturnValueOnce({ outcome: "ok", value: effective });
 
     const observed = runConfiguredOxlint({
       folder,
@@ -357,7 +367,10 @@ describe("runConfiguredOxlint", () => {
 
     expect(observed).toEqual({
       outcome: "failed",
-      error: { kind: "tool-failed", detail: expect.any(String) },
+      error: {
+        kind: "tool-failed",
+        detail: { kind: "unconverted", text: expect.stringMatching(/\S/u) },
+      },
     });
   });
 
@@ -389,7 +402,10 @@ describe("runConfiguredOxlint", () => {
       outcome: "failed",
       error: {
         kind: "tool-failed",
-        detail: 'Failed to open file a.ts with error "stream did not contain valid UTF-8"',
+        detail: {
+          kind: "unconverted",
+          text: 'Failed to open file a.ts with error "stream did not contain valid UTF-8"',
+        },
       },
     });
   });
@@ -417,7 +433,7 @@ describe("runConfiguredOxlint", () => {
 
     expect(observed).toEqual({
       outcome: "failed",
-      error: { kind: "tool-failed", detail: "other.ts" },
+      error: { kind: "tool-failed", detail: { kind: "unconverted", text: "other.ts" } },
     });
   });
 });
@@ -509,8 +525,10 @@ describe("readEffectiveChecks", () => {
       outcome: "failed",
       error: {
         kind: "tool-failed",
-        detail:
-          "typescript-eslint does not support TS 7.0.\nFailed to parse oxlint configuration file.",
+        detail: {
+          kind: "unconverted",
+          text: "typescript-eslint does not support TS 7.0.\nFailed to parse oxlint configuration file.",
+        },
       },
     });
   });
@@ -524,8 +542,10 @@ describe("readEffectiveChecks", () => {
       outcome: "failed",
       error: {
         kind: "tool-failed",
-        detail:
-          '[\n  {\n    "expected": "array",\n    "code": "invalid_type",\n    "path": [\n      "overrides",\n      0,\n      "files"\n    ],\n    "message": "Invalid input: expected array, received undefined"\n  }\n]',
+        detail: {
+          kind: "unconverted",
+          text: '[\n  {\n    "expected": "array",\n    "code": "invalid_type",\n    "path": [\n      "overrides",\n      0,\n      "files"\n    ],\n    "message": "Invalid input: expected array, received undefined"\n  }\n]',
+        },
       },
     });
   });
@@ -537,7 +557,10 @@ describe("readEffectiveChecks", () => {
 
     expect(config).toEqual({
       outcome: "failed",
-      error: { kind: "tool-failed", detail: "Oxlint printed no configuration" },
+      error: {
+        kind: "tool-failed",
+        detail: { kind: "unconverted", text: "Oxlint printed no configuration" },
+      },
     });
   });
 });

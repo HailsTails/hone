@@ -65,7 +65,7 @@ type BoundEslint = {
   readonly boundary: EslintMajorBoundary;
 };
 
-const boundEslintOf = async (request: {
+const loadBoundEslint = async (request: {
   readonly loaded: Result<EslintModule, RunnerFailure>;
 }): Promise<Result<BoundEslint, RunnerFailure>> => {
   if (request.loaded.outcome === "failed") {
@@ -78,7 +78,10 @@ const boundEslintOf = async (request: {
         outcome: "ok",
         value: { module, boundary: boundary.value },
       }
-    : { outcome: "failed", error: { kind: "tool-failed", detail: boundary.error } };
+    : {
+        outcome: "failed",
+        error: { kind: "tool-failed", detail: { kind: "unconverted", text: boundary.error } },
+      };
 };
 
 const mapLoadedToToolchain = (request: {
@@ -114,7 +117,7 @@ export const loadEslintToolchain = (request: {
     location: request.peers.location,
     load: request.peers.modules.eslint,
     versionOf: (module) => module.ESLint.version,
-  }).then((loaded) => boundEslintOf({ loaded }));
+  }).then((loaded) => loadBoundEslint({ loaded }));
   const typescriptParser = loadedPeer({
     requirement: TYPESCRIPT_ESLINT_PARSER_REQUIREMENT,
     location: request.peers.location,

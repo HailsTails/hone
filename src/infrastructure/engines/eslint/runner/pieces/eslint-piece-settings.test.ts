@@ -32,7 +32,10 @@ describe("createEslintPieceSettings", () => {
 
     expect(created).toStrictEqual({
       outcome: "failed",
-      error: expect.any(String),
+      error: {
+        kind: "settings-refused",
+        fields: [{ kind: "field-refused", path: ["rule"], refusal: { kind: "missing" } }],
+      },
     });
   });
 });

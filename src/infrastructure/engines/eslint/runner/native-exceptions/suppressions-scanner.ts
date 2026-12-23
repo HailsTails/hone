@@ -52,7 +52,10 @@ const createAppendedExceptions = (request: {
       outcome: "failed",
       error: {
         kind: "tool-failed",
-        detail: `${request.location}: key ${request.key} names no file inside the repository`,
+        detail: {
+          kind: "unconverted",
+          text: `${request.location}: key ${request.key} names no file inside the repository`,
+        },
       },
     };
   }
@@ -89,7 +92,10 @@ export const mapTextToSuppressionsFile = (request: {
   if (json.outcome === "failed") {
     return {
       outcome: "failed",
-      error: { kind: "tool-failed", detail: `${request.location}: ${json.error.text}` },
+      error: {
+        kind: "tool-failed",
+        detail: { kind: "unconverted", text: `${request.location}: ${json.error.text}` },
+      },
     };
   }
   const suppressions = suppressionsFileSchema.safeParse(json.value);
@@ -98,7 +104,10 @@ export const mapTextToSuppressionsFile = (request: {
       outcome: "failed",
       error: {
         kind: "tool-failed",
-        detail: `${request.location}: ${z.prettifyError(suppressions.error)}`,
+        detail: {
+          kind: "unconverted",
+          text: `${request.location}: ${z.prettifyError(suppressions.error)}`,
+        },
       },
     };
   }
@@ -128,7 +137,7 @@ export const mapSuppressionsToExceptions = (request: {
   );
 };
 
-export const suppressionsReaderOf =
+export const createSuppressionsReader =
   (request: {
     readonly fileText: FileTextPort;
     readonly path: PathPort;

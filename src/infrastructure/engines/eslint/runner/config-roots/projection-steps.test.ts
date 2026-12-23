@@ -369,7 +369,10 @@ export default [
         error: [
           {
             kind: "tool-failed",
-            detail: expect.stringContaining("/repo/node_modules/@hailstails/hone/package.json"),
+            detail: {
+              kind: "unconverted",
+              text: expect.stringContaining("/repo/node_modules/@hailstails/hone/package.json"),
+            },
           },
         ],
       },
@@ -413,7 +416,11 @@ describe("createProjectionSteps writing the selected pieces", () => {
           {
             kind: "piece-invalid",
             pieceRoot: PIECE_ROOT,
-            detail: expect.stringContaining("hone/no-class-authoring"),
+            detail: {
+              kind: "rule-selected-twice",
+              namespace: "hone",
+              rule: "no-class-authoring",
+            },
           },
         ],
       },
@@ -491,7 +498,7 @@ describe("createProjectionSteps writing the selected pieces", () => {
         {
           kind: "piece-invalid",
           pieceRoot: LOOPS_PIECE_ROOT,
-          detail: expect.stringContaining("hone/no-class-authoring"),
+          detail: { kind: "rule-selected-twice", namespace: "hone", rule: "no-class-authoring" },
         },
       ],
     });
@@ -531,11 +538,50 @@ describe("createProjectionSteps writing the selected pieces", () => {
           {
             kind: "piece-invalid",
             pieceRoot: "D:\\dc\\mechanisms\\eslint\\CD-14",
-            detail: expect.any(String),
+            detail: { kind: "on-another-root" },
           },
         ],
       },
       writes: [],
+    });
+  });
+
+  it("is piece-invalid for a piece whose settings hold no rule, naming the field", async () => {
+    assert(isEveryValue(ROOTS, isAbsolutePath));
+    const { repoRoot, installRoot } = ROOTS;
+    const built = createRepoPath("disciplines.eslint.mjs");
+    assert(built.outcome === "ok");
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    const steps = createStepsReading({ fileText: createFileText() });
+    const rulelessPiece = createRule({
+      pieceRoot: PIECE_ROOT,
+      edition: firstEdition.value,
+      settings: { pluginNamespace: "acme", pluginModule: "plugin.ts" },
+    });
+    const request = createRequest({
+      repoRoot,
+      installRoot,
+      projectionFile: built.value,
+      trackedPaths: [],
+      declaredConfigRoots: [],
+      rules: [rulelessPiece],
+    });
+
+    const written = await steps.write({ ...request, offBlocks: [] });
+
+    expect(written).toEqual({
+      outcome: "failed",
+      error: [
+        {
+          kind: "piece-invalid",
+          pieceRoot: PIECE_ROOT,
+          detail: {
+            kind: "settings-refused",
+            fields: [{ kind: "field-refused", path: ["rule"], refusal: { kind: "missing" } }],
+          },
+        },
+      ],
     });
   });
 });
@@ -877,7 +923,7 @@ describe("createProjectionSteps refusing the pieces before planning", () => {
         {
           kind: "piece-invalid",
           pieceRoot: "D:\\dc\\mechanisms\\eslint\\CD-14",
-          detail: expect.any(String),
+          detail: { kind: "on-another-root" },
         },
       ],
     });
@@ -1218,7 +1264,12 @@ describe("createProjectionSteps reading namespace plugins", () => {
 
     expect(plugins).toEqual({
       outcome: "failed",
-      error: [{ kind: "tool-failed", detail: expect.stringContaining("disciplines.eslint.mjs") }],
+      error: [
+        {
+          kind: "tool-failed",
+          detail: { kind: "unconverted", text: expect.stringContaining("disciplines.eslint.mjs") },
+        },
+      ],
     });
   });
 });

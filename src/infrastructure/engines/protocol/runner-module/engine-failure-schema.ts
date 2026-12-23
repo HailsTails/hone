@@ -3,7 +3,7 @@ import { z } from "zod";
 import type { EngineFailure } from "../../../../domain/runner/engine-failure.ts";
 import { engineIdSchema } from "../../../hone-config-file/identifiers.ts";
 import { runnerFailuresSchema } from "./runner-failure-schema.ts";
-import type { Equal } from "./type-equality.ts";
+import type { DeepReadonlyKeepingTuples, Equal } from "./type-equality.ts";
 
 export const engineFailureSchema = z.discriminatedUnion("kind", [
   z.strictObject({ kind: z.literal("engine-missing"), engine: engineIdSchema }).readonly(),
@@ -20,6 +20,6 @@ export const engineFailureSchema = z.discriminatedUnion("kind", [
 ]);
 
 export const isEngineFailureSchemaEqual: Equal<
-  z.output<typeof engineFailureSchema>,
+  DeepReadonlyKeepingTuples<z.output<typeof engineFailureSchema>>,
   EngineFailure
 > = true;

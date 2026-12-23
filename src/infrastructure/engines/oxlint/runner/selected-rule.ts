@@ -78,7 +78,11 @@ const createPieceFailure = (request: {
   readonly detail: string;
 }): Result<never, RunnerFailure> => ({
   outcome: "failed",
-  error: { kind: "piece-invalid", ...request },
+  error: {
+    kind: "piece-invalid",
+    pieceRoot: request.pieceRoot,
+    detail: { kind: "unconverted", text: request.detail },
+  },
 });
 
 export type SelectedOxlintRule =

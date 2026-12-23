@@ -1,8 +1,15 @@
-type FieldTypes = readonly ["string", "array", "object", "number", "integer"];
+type FieldTypes = readonly ["string", "array", "object", "number", "integer", "function"];
 
 export type FieldType = FieldTypes[number];
 
-export const FIELD_TYPES: FieldTypes = ["string", "array", "object", "number", "integer"];
+export const FIELD_TYPES: FieldTypes = [
+  "string",
+  "array",
+  "object",
+  "number",
+  "integer",
+  "function",
+];
 
 type TextForms = readonly [
   "catalogue-name",
@@ -29,6 +36,7 @@ type TextForms = readonly [
   "layer-name",
   "test-file-suffix",
   "folder-name",
+  "piece-module",
 ];
 
 export type TextForm = TextForms[number];
@@ -58,6 +66,7 @@ export const TEXT_FORMS: TextForms = [
   "layer-name",
   "test-file-suffix",
   "folder-name",
+  "piece-module",
 ];
 
 export type FieldRefusal =

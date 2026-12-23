@@ -15,7 +15,6 @@ export default [...checks,
     "delivery/bound-result/bound-result.ts",
     "src/application/upgrade/record-answers/record-answers.ts",
     "src/infrastructure/engines/walker/failure-shaped-as-success/empty-catch/empty-catch.ts",
-    "src/infrastructure/engines/walker/runner/observe-walker-file.ts",
   ],
   rules: {
     "hone/tangled-function#nested-ternary": "off",

@@ -6,15 +6,10 @@ import {
 } from "../../../../../domain/language-layer/check-address-text.ts";
 import type { AbsolutePath } from "../../../../../domain/repository/absolute-path-types.ts";
 import type { Result } from "../../../../../domain/result.ts";
-import type { CheckSettingDeclarationRefusal } from "../../../../../domain/settings/clause-settings/check-setting-refusal.ts";
+import type { HonePluginFault } from "../../../../../domain/runner/tool-fault.ts";
 import { namedPiecePathOf, readNamedPiece } from "../../../named-piece.ts";
 import { createEslintPieceSettings } from "../pieces/eslint-piece-settings.ts";
-import {
-  type PiecePluginFailure,
-  type PiecePluginSources,
-  readPiecePlugin,
-} from "../pieces/piece-plugin.ts";
-import { mapReusedRuleFailureToText } from "../pieces/reused-rule-failure-text.ts";
+import { type PiecePluginSources, readPiecePlugin } from "../pieces/piece-plugin.ts";
 import type { ReusedRulePort } from "../pieces/reused-rule-port.ts";
 import { createSourcelessRulePort } from "../pieces/rule-without-source.ts";
 import type { EslintMajorBoundary } from "../toolchain/eslint-major-boundary.ts";
@@ -24,12 +19,7 @@ import {
   type PluginCheck,
   mapCheckToEslintRun,
 } from "./check-rule-id.ts";
-import {
-  type ChecksPlugin,
-  type ChecksPluginFailure,
-  checksPluginOf,
-  type PieceSource,
-} from "./checks-plugin.ts";
+import { type ChecksPlugin, createChecksPlugin, type PieceSource } from "./checks-plugin.ts";
 
 export type HonePluginSources = Omit<PiecePluginSources, "reusedRules"> & {
   readonly checks: readonly PluginCheck[];
@@ -39,14 +29,9 @@ export type HonePluginSources = Omit<PiecePluginSources, "reusedRules"> & {
   readonly boundary: EslintMajorBoundary;
 };
 
-export type HonePluginFailure =
-  | ChecksPluginFailure
-  | { readonly kind: "piece-unreadable"; readonly pieceFile: string; readonly detail: string }
-  | (PiecePluginFailure & { readonly pieceFile: string });
+type Built<Value> = Result<Value, HonePluginFault>;
 
-type Built<Value> = Result<Value, HonePluginFailure>;
-
-const pieceSourceOf = async (
+const readPieceSource = async (
   request: HonePluginSources & { readonly check: PluginCheck },
 ): Promise<Built<PieceSource>> => {
   const { check, installRoot } = request;
@@ -66,10 +51,7 @@ const pieceSourceOf = async (
       case "file-malformed":
         return {
           outcome: "failed",
-          error:
-            error.detail.kind === "setting-declaration-refused"
-              ? { kind: "piece-settings-refused", pieceFile, refusal: error.detail.refusal }
-              : { kind: "piece-source-invalid", pieceFile, detail: error.detail.text },
+          error: { kind: "piece-unbuilt", pieceFile, fault: error.detail },
         };
       case "file-unreadable":
         return {
@@ -87,7 +69,11 @@ const pieceSourceOf = async (
   if (settings.outcome === "failed") {
     return {
       outcome: "failed",
-      error: { kind: "piece-source-invalid", pieceFile, detail: settings.error },
+      error: {
+        kind: "piece-unbuilt",
+        pieceFile,
+        fault: settings.error,
+      },
     };
   }
   const plugin = await readPiecePlugin({
@@ -97,7 +83,7 @@ const pieceSourceOf = async (
     pieceRoot: piece.value.pieceRoot,
   });
   return plugin.outcome === "failed"
-    ? { outcome: "failed", error: { ...plugin.error, pieceFile } }
+    ? { outcome: "failed", error: { kind: "piece-unbuilt", pieceFile, fault: plugin.error } }
     : {
         outcome: "ok",
         value: { check, pieceFile, ruleName: settings.value.rule, plugin: plugin.value },
@@ -113,46 +99,16 @@ export const mapSelectionToReusedRules = (request: {
     request.selectedRuleIds.has(checkRuleIdOf({ check })) ? request.reusedRules : unselectedRules;
 };
 
-export const honePluginAt = async (request: HonePluginSources): Promise<Built<ChecksPlugin>> => {
+export const buildHonePlugin = async (request: HonePluginSources): Promise<Built<ChecksPlugin>> => {
   const eslint = request.checks.filter((check) => mapCheckToEslintRun({ check }) === "eslint");
   const sources = gatheredOutcomes({
     outcomes: await Promise.all(
       eslint.map(async (check) =>
-        listedOutcome({ outcome: await pieceSourceOf({ ...request, check }) }),
+        listedOutcome({ outcome: await readPieceSource({ ...request, check }) }),
       ),
     ),
   });
   return sources.outcome === "failed"
     ? sources
-    : checksPluginOf({ sources: sources.value, boundary: request.boundary });
-};
-
-const mapDeclarationRefusalToSetting = (request: {
-  readonly refusal: CheckSettingDeclarationRefusal;
-}): string =>
-  request.refusal.kind === "default-refused"
-    ? request.refusal.refusal.setting
-    : request.refusal.setting;
-
-export const honePluginFailureText = (request: { readonly failure: HonePluginFailure }): string => {
-  const failure = request.failure;
-  switch (failure.kind) {
-    case "piece-unreadable":
-      return `the piece ${failure.pieceFile} cannot be read: ${failure.detail}`;
-    case "piece-source-invalid":
-      return `the piece ${failure.pieceFile} is not an ESLint piece: ${failure.detail}`;
-    case "piece-settings-refused":
-      return `the piece ${failure.pieceFile} declares its check setting ${mapDeclarationRefusalToSetting({ refusal: failure.refusal })} in a form Hone refuses: ${failure.refusal.kind}`;
-    case "plugin-unloadable":
-      return `the plugin module ${failure.path} cannot be loaded: ${failure.detail}`;
-    case "plugin-invalid":
-      return `the plugin module ${failure.pluginModule} of the piece ${failure.pieceFile} is not an ESLint plugin: ${failure.detail}`;
-    case "rule-missing":
-    case "source-unread":
-      return `the piece ${failure.pieceFile} cannot be built: ${mapReusedRuleFailureToText({ failure })}`;
-    case "piece-rule-missing":
-      return `the piece ${failure.pieceFile} runs the rule ${failure.rule}, which its plugin module does not hold`;
-    case "check-rule-missing":
-      return `the check ${failure.ruleId} runs on ESLint, but no piece of this install holds its rule`;
-  }
+    : createChecksPlugin({ sources: sources.value, boundary: request.boundary });
 };

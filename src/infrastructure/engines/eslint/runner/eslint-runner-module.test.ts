@@ -201,8 +201,16 @@ describe("createEslintRunnerModule", () => {
     const UNPARSEABLE_REUSES: RunnerFailure = {
       kind: "piece-invalid",
       pieceRoot: "/repo/rules/max-params",
-      detail:
-        "✖ Invalid discriminator value. Expected 'undefined' | 'eslint' | 'typescript-eslint'\n  → at reuses",
+      detail: {
+        kind: "settings-refused",
+        fields: [
+          {
+            kind: "field-refused",
+            path: ["reuses"],
+            refusal: { kind: "value-not-allowed", allowed: ["eslint", "typescript-eslint"] },
+          },
+        ],
+      },
     };
 
     const RUN = {
@@ -562,7 +570,10 @@ describe("createEslintRunnerModule", () => {
 
 const REFUSED_PROJECTION_FILES = {
   outcome: "failed",
-  error: { kind: "tool-failed", detail: "hone.eslint.mjs: not a repo-relative path" },
+  error: {
+    kind: "tool-failed",
+    detail: { kind: "unconverted", text: "hone.eslint.mjs: not a repo-relative path" },
+  },
 } as const;
 
 describe("createEslintRunnerModule, over the projection files it is handed", () => {

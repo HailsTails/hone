@@ -39,7 +39,13 @@ export const readSuppressions = (request: {
   } catch (thrown) {
     return {
       outcome: "failed",
-      error: { kind: "tool-failed", detail: `${request.location}: ${failureDetailOf({ thrown })}` },
+      error: {
+        kind: "tool-failed",
+        detail: {
+          kind: "unconverted",
+          text: `${request.location}: ${failureDetailOf({ thrown })}`,
+        },
+      },
     };
   }
 };

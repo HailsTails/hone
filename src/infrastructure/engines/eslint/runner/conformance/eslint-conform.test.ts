@@ -10,13 +10,14 @@ import type { Edition } from "../../../../../domain/rule-set/edition-types.ts";
 import type { RuleSetName } from "../../../../../domain/rule-set/identifier-types.ts";
 import type { SourceCase } from "../../../../../domain/rule-set/rule-set-types.ts";
 import type { LintCheckBinding } from "../../../../../domain/runner/check-binding.ts";
+import type { PieceFault } from "../../../../../domain/runner/piece-fault.ts";
 import type { RunnerFailure } from "../../../../../domain/runner/runner-failure.ts";
 import type { CaseVerdict } from "../../../../../domain/runner/runner-result-types.ts";
 import { createPathPort } from "../../../../node/path-port.ts";
 import type { PieceRule, ReusedRulePort } from "../pieces/reused-rule-port.ts";
 import type { ReusedRuleSourcesPort } from "../pieces/reused-rule-sources-port.ts";
 import type { EslintPort } from "../toolchain/eslint-instance.ts";
-import { runConformOnChecks, runConformOnCheck, parsedPluginOf } from "./eslint-conform.ts";
+import { runConformOnCheck, runConformOnChecks } from "./eslint-conform.ts";
 
 const PIECE_ROOT = "/install/mechanisms/eslint/CD-14";
 
@@ -61,41 +62,6 @@ const CLASS_VERDICTS: Result<readonly CaseVerdict[], RunnerFailure> = {
   outcome: "ok",
   value: [{ caseName: "class", flaggedLines: [1] }],
 };
-
-describe("parsedPluginOf", () => {
-  it("gives the plugin a loaded module exports as its default", () => {
-    const parsedPlugin = parsedPluginOf({ loaded: { outcome: "ok", value: { default: PLUGIN } } });
-
-    expect(parsedPlugin).toEqual({
-      outcome: "ok",
-      value: {
-        rules: {
-          "no-class-authoring": { meta: { type: "problem" }, create: expect.any(Function) },
-        },
-      },
-    });
-  });
-
-  it("gives the loader's detail when the module did not load", () => {
-    const parsedPlugin = parsedPluginOf({
-      loaded: {
-        outcome: "failed",
-        error: { kind: "module-unloadable", path: "/p.ts", detail: "Cannot find module" },
-      },
-    });
-
-    expect(parsedPlugin).toEqual({ outcome: "failed", error: { detail: "Cannot find module" } });
-  });
-
-  it("fails for a module that exports no plugin", () => {
-    const parsedPlugin = parsedPluginOf({ loaded: { outcome: "ok", value: {} } });
-
-    expect(parsedPlugin).toEqual({
-      outcome: "failed",
-      error: { detail: "✖ Invalid input: expected object, received undefined\n  → at default" },
-    });
-  });
-});
 
 describe("runConformOnCheck", () => {
   it("loads the named piece’s plugin and passes its rule, edition options and cases to the linter", async () => {
@@ -426,8 +392,11 @@ describe("runConformOnCheck", () => {
         {
           kind: "piece-invalid",
           pieceRoot: "/install/mechanisms/eslint/CD-14",
-          detail:
-            "the plugin module /install/mechanisms/eslint/CD-14/cd14/cd14.eslint-plugin.ts cannot be loaded: Cannot find module",
+          detail: {
+            kind: "plugin-unloadable",
+            path: "/install/mechanisms/eslint/CD-14/cd14/cd14.eslint-plugin.ts",
+            detail: "Cannot find module",
+          },
         },
       ],
     });
@@ -482,9 +451,83 @@ describe("runConformOnCheck", () => {
         {
           kind: "piece-invalid",
           pieceRoot: "/install/mechanisms/eslint/CD-14",
-          detail: "the plugin has no rule named no-class-declaration",
+          detail: {
+            kind: "piece-rule-missing",
+            rule: "no-class-declaration",
+          },
         },
       ],
+    });
+    expect(lintSourceCases).not.toHaveBeenCalled();
+  });
+
+  it.each<{
+    readonly given: string;
+    readonly refused: Partial<Pick<LintCheckBinding, "engine" | "pieceRoot" | "settings">>;
+    readonly pieceRoot: string;
+    readonly detail: PieceFault;
+  }>([
+    {
+      given: "its check runs on Oxlint",
+      refused: { engine: "oxlint" },
+      pieceRoot: "/install/mechanisms/eslint/CD-14",
+      detail: {
+        kind: "check-on-another-engine",
+        address: "authored-class-or-this#static-members-only",
+        engine: "oxlint",
+        runner: "eslint",
+      },
+    },
+    {
+      given: "its settings name no rule",
+      refused: { settings: { pluginNamespace: "acme", reuses: "typescript-eslint" } },
+      pieceRoot: "/install/mechanisms/eslint/CD-14",
+      detail: {
+        kind: "settings-refused",
+        fields: [{ kind: "field-refused", path: ["rule"], refusal: { kind: "missing" } }],
+      },
+    },
+    {
+      given: "its root is relative",
+      refused: { pieceRoot: "mechanisms/eslint/CD-14" },
+      pieceRoot: "mechanisms/eslint/CD-14",
+      detail: { kind: "root-not-absolute" },
+    },
+  ])("lints no case and is piece-invalid when $given", async ({ refused, pieceRoot, detail }) => {
+    const acmeRuleSet = createRuleSetName("acme");
+    assert(acmeRuleSet.outcome === "ok");
+    const classFile = createRepoPath("cases/class.ts");
+    assert(classFile.outcome === "ok");
+    const secondEdition = createEdition("2");
+    assert(secondEdition.outcome === "ok");
+    const lintSourceCases = vi.fn<EslintPort["lintSourceCases"]>();
+    const binding = {
+      ...createAcmePieceBinding({
+        address: "authored-class-or-this#static-members-only",
+        ruleSetName: acmeRuleSet.value,
+        edition: secondEdition.value,
+        settings: REUSED_EXTRANEOUS_CLASS,
+      }),
+      ...refused,
+    };
+
+    const verdicts = await runConformOnCheck({
+      binding,
+      cases: [{ ...CLASS_CASE, fileName: classFile.value }],
+      path: POSIX_PATH,
+      modules: { load: vi.fn<ModuleLoaderPort["load"]>() },
+      eslint: {
+        lintSourceCases,
+        reusedRuleSources: {
+          readPeers: vi.fn<ReusedRuleSourcesPort["readPeers"]>(),
+          read: vi.fn<ReusedRuleSourcesPort["read"]>(),
+        },
+      },
+    });
+
+    expect(verdicts).toEqual({
+      outcome: "failed",
+      error: [{ kind: "piece-invalid", pieceRoot, detail }],
     });
     expect(lintSourceCases).not.toHaveBeenCalled();
   });

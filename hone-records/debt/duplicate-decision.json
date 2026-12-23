@@ -58,22 +58,12 @@
     },
     {
       "answers": "duplicate-decision#regular-expression-restated",
-      "file": "src/infrastructure/engines/oxlint/runner/selected-rule.ts",
-      "findings": 1
-    },
-    {
-      "answers": "duplicate-decision#regular-expression-restated",
       "file": "src/infrastructure/engines/protocol/plugin-rules/class-authoring.ts",
       "findings": 1
     },
     {
       "answers": "duplicate-decision#regular-expression-restated",
       "file": "src/infrastructure/engines/protocol/plugin-rules/implicit-any-let.ts",
-      "findings": 1
-    },
-    {
-      "answers": "duplicate-decision#regular-expression-restated",
-      "file": "src/infrastructure/engines/protocol/plugin-settings/eslint-piece-settings-schema.ts",
       "findings": 1
     },
     {

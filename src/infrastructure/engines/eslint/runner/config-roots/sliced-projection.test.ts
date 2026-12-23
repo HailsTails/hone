@@ -263,8 +263,9 @@ export default [
       error: {
         kind: "piece-invalid",
         pieceRoot: "D:\\pieces\\CD-14",
-        detail:
-          "the piece is on a different root from the repository, so the committed projection cannot import it by a relative path",
+        detail: {
+          kind: "on-another-root",
+        },
       },
     });
   });
@@ -513,7 +514,7 @@ describe("slicedProjectionWrites when a stale slice cannot be removed", () => {
       }),
       removeAt: vi.fn<ProjectionFiles["removeAt"]>().mockReturnValue({
         outcome: "failed",
-        error: { kind: "tool-failed", detail: "EPERM" },
+        error: { kind: "tool-failed", detail: { kind: "unconverted", text: "EPERM" } },
       }),
     };
 
@@ -528,7 +529,10 @@ describe("slicedProjectionWrites when a stale slice cannot be removed", () => {
       trackedPaths: [oldSliceFile],
     });
 
-    expect(writes).toEqual({ outcome: "failed", error: { kind: "tool-failed", detail: "EPERM" } });
+    expect(writes).toEqual({
+      outcome: "failed",
+      error: { kind: "tool-failed", detail: { kind: "unconverted", text: "EPERM" } },
+    });
   });
 });
 

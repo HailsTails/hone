@@ -1,7 +1,7 @@
 import { gatheredOutcomes, listedOutcome } from "../../../../../domain/gathered-outcomes.ts";
 import type { Result } from "../../../../../domain/result.ts";
 import type { CheckBinding, LintCheckBinding } from "../../../../../domain/runner/check-binding.ts";
-import type { PieceFailure } from "../../../../../domain/runner/piece-failure-types.ts";
+import type { RunnerFailure } from "../../../../../domain/runner/runner-failure.ts";
 import type { EslintPieceSettings } from "../../../protocol/plugin-settings/eslint-piece-settings-types.ts";
 import { ESLINT_MECHANISM } from "../hone-plugin/check-rule-id.ts";
 import { createEslintPieceSettings } from "./eslint-piece-settings.ts";
@@ -11,7 +11,7 @@ export type EslintBinding = {
   readonly settings: EslintPieceSettings;
 };
 
-export type EslintBindingFailure = Extract<PieceFailure, { readonly kind: "piece-invalid" }>;
+export type EslintBindingFailure = Extract<RunnerFailure, { readonly kind: "piece-invalid" }>;
 
 const createEslintBinding = (request: {
   readonly binding: LintCheckBinding;

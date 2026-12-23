@@ -21,6 +21,7 @@ const EXPECTED_TYPES: ReadonlyMap<string, FieldType> = new Map([
   ["record", "object"],
   ["number", "number"],
   ["int", "integer"],
+  ["function", "function"],
 ]);
 
 const mapWrongTypeToRefusal = (request: {
