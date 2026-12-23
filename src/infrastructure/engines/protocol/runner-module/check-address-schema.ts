@@ -1,7 +1,10 @@
 import { z } from "zod";
 
 import { isCheckAddressText } from "../../../../domain/language-layer/check-address-text.ts";
+import { createBrandedTextSchema } from "../../../content-files/branded-schema.ts";
 
-export const checkAddressSchema = z
-  .string()
-  .refine(isCheckAddressText, { error: "expected a symptom and check address" });
+export const checkAddressSchema = createBrandedTextSchema({
+  text: z.string(),
+  isBranded: isCheckAddressText,
+  form: "check-address",
+});

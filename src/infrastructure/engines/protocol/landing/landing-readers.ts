@@ -14,7 +14,7 @@ import {
   type RunnerFailed,
   runRunnerCall,
 } from "../runner-module/runner-outcome.ts";
-import { runnerCallResultSchema } from "../runner-module/runner-result-schema.ts";
+import { createRunnerCallResultSchema } from "../runner-module/runner-result-schema.ts";
 import type {
   LintLandingRequest,
   TypeLanding,
@@ -42,7 +42,7 @@ const walkerModuleSchema = z.object({
   loadLandingDirectives: z.function({ input: [z.unknown()], output: z.promise(z.unknown()) }),
 });
 
-const walkerLoadSchema = runnerCallResultSchema({ value: anyCallSchema });
+const walkerLoadSchema = createRunnerCallResultSchema({ value: anyCallSchema });
 
 const typeLandingSchema = z.object({
   comments: z.array(
