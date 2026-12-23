@@ -185,7 +185,7 @@ describe("createProofRuns", () => {
     assert(file.outcome === "ok");
     const written = { written: [file.value] };
     const failure: RunLoadFailure = {
-      context: "shared",
+      context: "settings",
       failure: { kind: "config-absent", repo: "/repo" },
     };
     const runs = createProofRuns({

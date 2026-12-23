@@ -1,9 +1,9 @@
 import { assert, describe, expect, it } from "vitest";
 
 import { createRepoPath } from "../repository/repo-path.ts";
+import { OUTDATED_FORMS } from "../settings/settings-file-failure.ts";
 import {
   createRunLoadFailure,
-  OUTDATED_FORMS,
   type RunLoadFailure,
   type RunLoadFailureSource,
 } from "./run-load-failure.ts";
@@ -164,14 +164,6 @@ describe("createRunLoadFailure, a failure no context owns yet", () => {
         },
       },
     },
-    {
-      name: "upgrade-needed",
-      source: { kind: "upgrade-needed", path: "disciplines.json", outdated: "version-one-file" },
-      failure: {
-        context: "shared",
-        failure: { kind: "upgrade-needed", path: "disciplines.json", outdated: "version-one-file" },
-      },
-    },
   ])("tags $name as shared", ({ source, failure }) => {
     const tagged = createRunLoadFailure({ source });
 
@@ -309,7 +301,7 @@ describe("createRunLoadFailure, a failure named by the version 1 settings path",
     {
       name: "the absent settings file",
       source: { kind: "selection-absent", repo: "/work/shop" },
-      failure: { context: "shared", failure: { kind: "config-absent", repo: "/work/shop" } },
+      failure: { context: "settings", failure: { kind: "config-absent", repo: "/work/shop" } },
     },
     {
       name: "a runner that failed",
@@ -369,6 +361,36 @@ describe("createRunLoadFailure, a failure the catalogue owns", () => {
       },
     },
   ])("tags $name as the catalogue's", ({ source, failure }) => {
+    const tagged = createRunLoadFailure({ source });
+
+    expect(tagged).toEqual(failure);
+  });
+});
+
+describe("createRunLoadFailure, a failure the settings file owns", () => {
+  it.each<TaggedRow>([
+    {
+      name: "upgrade-needed",
+      source: { kind: "upgrade-needed", path: "disciplines.json", outdated: "version-one-file" },
+      failure: {
+        context: "settings",
+        failure: { kind: "upgrade-needed", path: "disciplines.json", outdated: "version-one-file" },
+      },
+    },
+    {
+      name: "reserved-rule-set-name",
+      source: { kind: "reserved-rule-set-name", name: "hone" },
+      failure: { context: "settings", failure: { kind: "reserved-rule-set-name", name: "hone" } },
+    },
+    {
+      name: "rule-set-name-collision",
+      source: { kind: "rule-set-name-collision", name: "acme", other: "Acme" },
+      failure: {
+        context: "settings",
+        failure: { kind: "rule-set-name-collision", name: "acme", other: "Acme" },
+      },
+    },
+  ])("tags $name as the settings'", ({ source, failure }) => {
     const tagged = createRunLoadFailure({ source });
 
     expect(tagged).toEqual(failure);

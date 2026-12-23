@@ -1,9 +1,8 @@
 import { z } from "zod";
 
-import {
-  OUTDATED_FORMS,
-  type RunLoadFailure,
-  type SharedLoadFailure,
+import type {
+  RunLoadFailure,
+  SharedLoadFailure,
 } from "../../../../domain/report/run-load-failure.ts";
 import type {
   MissingProjection,
@@ -17,12 +16,12 @@ import type { DeepReadonlyKeepingTuples, Equal } from "../runner-module/type-equ
 import { argumentProblemSchema } from "./argument-problem-schema.ts";
 import { baseRefusalSchema } from "./base-refusal-schema.ts";
 import { catalogueFailureSchema, catalogueFileFailureSchema } from "./catalogue-failure-schema.ts";
-import { checkChoiceRefusalSchema } from "./check-choice-refusal-schema.ts";
 import { gitFailureSchema } from "./git-failure-schema.ts";
 import { installRootCauseSchema } from "./install-root-cause-schema.ts";
 import { measurementFaultSchema } from "./measurement-fault-schema.ts";
 import { recordsFailureSchema } from "./records-failure-schema.ts";
 import { ruleSetsFailureSchema } from "./rule-sets-failure-schema.ts";
+import { settingsRefusalSchema } from "./settings-refusal-schema.ts";
 
 const engineSchema = z.strictObject({ name: engineIdSchema });
 
@@ -69,12 +68,6 @@ const sharedLoadFailureSchema = z.discriminatedUnion("kind", [
   }),
   z.strictObject({ kind: z.literal("file-unwritable"), path: z.string(), detail: z.string() }),
   z.strictObject({ kind: z.literal("file-unremovable"), file: repoPathSchema, detail: z.string() }),
-  z.strictObject({ kind: z.literal("reserved-rule-set-name"), name: z.string() }),
-  z.strictObject({
-    kind: z.literal("rule-set-name-collision"),
-    name: z.string(),
-    other: z.string(),
-  }),
   z.strictObject({
     kind: z.literal("mechanism-not-allowed"),
     address: z.string(),
@@ -88,8 +81,6 @@ const sharedLoadFailureSchema = z.discriminatedUnion("kind", [
   z.strictObject({ kind: z.literal("git-failed"), detail: gitFailedDetailSchema }),
   z.strictObject({ kind: z.literal("config-root-untracked"), root: repoPathSchema }),
   z.strictObject({ kind: z.literal("unexpected-error"), detail: z.string() }),
-  z.strictObject({ kind: z.literal("config-absent"), repo: z.string() }),
-  z.strictObject({ kind: z.literal("settings-in-both-versions"), repo: z.string() }),
   z.strictObject({
     kind: z.literal("not-ready-yet"),
     what: z.strictObject({ thing: z.literal("command"), command: z.string() }),
@@ -99,16 +90,6 @@ const sharedLoadFailureSchema = z.discriminatedUnion("kind", [
     problem: projectionProblemSchema,
     projectCommand: z.string(),
   }),
-  z.strictObject({
-    kind: z.literal("upgrade-needed"),
-    path: z.string(),
-    outdated: z.enum(OUTDATED_FORMS),
-  }),
-]);
-
-const settingsRefusalSchema = z.discriminatedUnion("kind", [
-  ...checkChoiceRefusalSchema.options,
-  z.strictObject({ kind: z.literal("landing-revision-required") }),
 ]);
 
 export const runLoadFailureSchema = z.discriminatedUnion("context", [

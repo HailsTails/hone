@@ -25,7 +25,7 @@ describe("createChildEnginesStage", () => {
           status: 0,
           stderr: "",
           reply:
-            '{"outcome":"not-loaded","failure":{"context":"shared","failure":{"kind":"config-absent","repo":"/repo"}}}',
+            '{"outcome":"not-loaded","failure":{"context":"settings","failure":{"kind":"config-absent","repo":"/repo"}}}',
         },
       }),
     };
@@ -47,7 +47,7 @@ describe("createChildEnginesStage", () => {
 
     expect(runs).toEqual({
       outcome: "failed",
-      error: { context: "shared", failure: { kind: "config-absent", repo: "/repo" } },
+      error: { context: "settings", failure: { kind: "config-absent", repo: "/repo" } },
     });
     expect(execution.run).toHaveBeenCalledExactlyOnceWith({
       arguments: ["/install/src/measure-engines.process.js", "/install", "/repo"],

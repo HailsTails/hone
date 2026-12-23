@@ -5,6 +5,7 @@ import type { RepoPath } from "../repository/repo-path-types.ts";
 import type { RuleSetsFailure } from "../rule-set/rule-sets-failure.ts";
 import type { EngineFailure } from "../runner/engine-failure.ts";
 import type { CheckChoiceRefusal } from "../settings/check-choices.ts";
+import type { UpgradeNeeded } from "../settings/settings-file-failure.ts";
 import type { SettingsRefusal } from "../settings/settings-refusal.ts";
 import type { LoadFailure, VersionTwoLoadFailure } from "./load-failure.ts";
 import type { MeasurementFault } from "./measurement-fault.ts";
@@ -18,8 +19,6 @@ type KeptKind =
   | "file-malformed"
   | "file-unwritable"
   | "unsupported-version"
-  | "reserved-rule-set-name"
-  | "rule-set-name-collision"
   | "item-facts-in-page"
   | "mechanism-not-allowed"
   | "piece-missing"
@@ -28,18 +27,6 @@ type KeptKind =
   | "unexpected-error";
 
 export type NotReadyYet = { readonly thing: "command"; readonly command: string };
-
-type OutdatedForms = readonly ["version-one-file", "layers-object-form"];
-
-export type OutdatedForm = OutdatedForms[number];
-
-export const OUTDATED_FORMS: OutdatedForms = ["version-one-file", "layers-object-form"];
-
-export type UpgradeNeeded = {
-  readonly kind: "upgrade-needed";
-  readonly path: string;
-  readonly outdated: OutdatedForm;
-};
 
 export type RunLoadFailureSource =
   | VersionTwoLoadFailure
@@ -51,8 +38,6 @@ export type RunLoadFailureSource =
 
 export type SharedLoadFailure =
   | Extract<LoadFailure, { readonly kind: KeptKind }>
-  | { readonly kind: "config-absent"; readonly repo: string }
-  | { readonly kind: "settings-in-both-versions"; readonly repo: string }
   | { readonly kind: "not-ready-yet"; readonly what: NotReadyYet }
   | {
       readonly kind: "file-unremovable";
@@ -64,7 +49,6 @@ export type SharedLoadFailure =
       readonly problem: RunProjectionProblem | MissingProjection;
       readonly projectCommand: string;
     }
-  | UpgradeNeeded
   | MeasurementFault;
 
 export type RunLoadFailure =
@@ -153,15 +137,15 @@ const RUN_LOAD_FAILURE_CREATORS: RunLoadFailureCreators = {
   "file-malformed": createSharedFailure,
   "file-unwritable": createSharedFailure,
   "unsupported-version": createSharedFailure,
-  "reserved-rule-set-name": createSharedFailure,
-  "rule-set-name-collision": createSharedFailure,
+  "reserved-rule-set-name": createSettingsFailure,
+  "rule-set-name-collision": createSettingsFailure,
   "item-facts-in-page": createSharedFailure,
   "mechanism-not-allowed": createSharedFailure,
   "piece-missing": createSharedFailure,
   "git-failed": createSharedFailure,
   "config-root-untracked": createSharedFailure,
   "unexpected-error": createSharedFailure,
-  "upgrade-needed": createSharedFailure,
+  "upgrade-needed": createSettingsFailure,
   "catalogue-not-read": createCatalogueFailure,
   "symptom-unheld": createCatalogueFailure,
 };

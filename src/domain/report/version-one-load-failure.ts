@@ -22,7 +22,7 @@ export const mapVersionOneSourceToFailure = (request: {
   const { source } = request;
   switch (source.kind) {
     case "selection-absent":
-      return { context: "shared", failure: { kind: "config-absent", repo: source.repo } };
+      return { context: "settings", failure: { kind: "config-absent", repo: source.repo } };
     case "unknown-discipline":
     case "unknown-clause":
       return { context: "settings", failure: { kind: "unknown-check", address: source.address } };

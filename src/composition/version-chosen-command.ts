@@ -88,7 +88,7 @@ export const createNamedSettingsCommand = (request: {
           arguments: command.process.arguments,
         }),
         failure: {
-          context: "shared",
+          context: "settings",
           failure: {
             kind: "upgrade-needed",
             path: VERSION_ONE_SETTINGS_FILE_NAME,
@@ -107,7 +107,7 @@ export const settingsRequiringCommandOf = (request: VersionChoice): CommandHandl
     noSettings: ({ command, repoRoot }) =>
       printRunLoadFailure({
         command,
-        failure: { context: "shared", failure: { kind: "config-absent", repo: repoRoot } },
+        failure: { context: "settings", failure: { kind: "config-absent", repo: repoRoot } },
         upgradeCommand: undefined,
       }),
   });

@@ -19,11 +19,12 @@ describe("runMeasurementProcess", () => {
       reply,
       moduleUrl: import.meta.resolve("../hone.ts"),
     });
+    const replies = vi.mocked(reply.write).mock.calls;
 
-    expect(vi.mocked(reply.write).mock.calls).toEqual([
+    expect(replies).toEqual([
       [
         {
-          text: '{"outcome":"not-loaded","failure":{"context":"shared","failure":{"kind":"config-absent","repo":"/absent-repository"}}}',
+          text: '{"outcome":"not-loaded","failure":{"context":"settings","failure":{"kind":"config-absent","repo":"/absent-repository"}}}',
         },
       ],
     ]);
