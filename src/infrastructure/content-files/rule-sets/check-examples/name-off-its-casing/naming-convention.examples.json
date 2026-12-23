@@ -25,16 +25,16 @@
       "expectedLines": [1]
     },
     {
-      "name": "snake_case let binding",
+      "name": "snake_case variable and renamed destructured binding",
       "fileName": "src/count.ts",
-      "source": "let item_count = 0;\nexport { item_count };\n",
-      "expectedLines": [1]
+      "source": "let item_count = 0;\nconst { count: parsed_count, source_count } = provider;\nexport { item_count, parsed_count, source_count };\n",
+      "expectedLines": [1, 2]
     },
     {
       "name": "snake_case default and namespace imports",
       "fileName": "src/client.ts",
-      "source": "import default_client from './client.js';\nimport * as client_tools from './tools.js';\nexport { default_client, client_tools };\n",
-      "expectedLines": [1, 2]
+      "source": "import default_client from './client.js';\nimport * as client_tools from './tools.js';\nimport { default as local_widget } from './widget.js';\nexport { default_client, client_tools, local_widget };\n",
+      "expectedLines": [1, 2, 3]
     },
     {
       "name": "incorrectly cased interface, type parameter and members",

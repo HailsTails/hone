@@ -10,8 +10,8 @@ Needs ESLint adopted through projection or Oxlint. Both use typescript-eslint's 
 - Object literal names are camelCase. Type properties are camelCase or PascalCase and type methods are camelCase.
 - Other variables, functions and parameters are camelCase or PascalCase. A leading or trailing `_` or `$` is allowed.
 - Type names are PascalCase. Class members are camelCase. Static properties and accessors may also be CONSTANT_CASE.
-- Default imports are camelCase, PascalCase or CONSTANT_CASE. Namespace imports are camelCase or PascalCase.
+- Default imports, including `import { default as name }`, are camelCase, PascalCase or CONSTANT_CASE. Namespace imports are camelCase or PascalCase.
 - Consecutive capitals are allowed (`agentID`, `HTTPServer`).
-- Names that need quotes, destructured bindings, overriding class members and unused bindings whose name starts with `_` are ignored.
-- This check skips named imports (including renamed local bindings), renamed exports, `export * as` aliases, TypeScript `namespace` and `module` names, and `catch` parameters.
+- Names that need quotes, shorthand object destructuring, overriding class members and unused bindings whose name starts with `_` are ignored.
+- This check skips named imports of non-default exports (including renamed local bindings), renamed exports, `export * as` aliases, TypeScript `namespace` and `module` names, and `catch` parameters.
 - Edition 2 reports the flagged name on both engines. Edition 1, the default, reports no name.
