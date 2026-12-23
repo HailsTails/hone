@@ -156,7 +156,7 @@ describe("createPlannedProjection", () => {
       error: {
         kind: "projection-failed",
         failure: {
-          context: "shared",
+          context: "catalogue",
           failure: {
             kind: "catalogue-not-read",
             path: "/install/rules",
@@ -215,7 +215,7 @@ describe("createPlannedProjection", () => {
       error: {
         kind: "projection-failed",
         failure: {
-          context: "shared",
+          context: "catalogue",
           failure: { kind: "symptom-unheld", symptom: { ruleSet: "hone", name: "loop-keyword" } },
         },
       },

@@ -9,20 +9,20 @@ import type {
   MissingProjection,
   RunProjectionProblem,
 } from "../../../../domain/report/run-report.ts";
-import { engineIdSchema, ruleSetIdentitySchema } from "../../../hone-config-file/identifiers.ts";
+import { engineIdSchema } from "../../../hone-config-file/identifiers.ts";
 import { repoPathSchema } from "../../../hone-records-folder/repo-path.ts";
 import { createChecksSliceProblemSchema } from "../checks/checks-runner-module-schema.ts";
 import { engineFailureSchema } from "../runner-module/engine-failure-schema.ts";
 import type { DeepReadonlyKeepingTuples, Equal } from "../runner-module/type-equality.ts";
 import { argumentProblemSchema } from "./argument-problem-schema.ts";
 import { baseRefusalSchema } from "./base-refusal-schema.ts";
+import { catalogueFailureSchema, catalogueFileFailureSchema } from "./catalogue-failure-schema.ts";
 import { checkChoiceRefusalSchema } from "./check-choice-refusal-schema.ts";
 import { gitFailureSchema } from "./git-failure-schema.ts";
 import { installRootCauseSchema } from "./install-root-cause-schema.ts";
-import { malformedDetailSchema } from "./malformed-detail-schema.ts";
 import { measurementFaultSchema } from "./measurement-fault-schema.ts";
 import { recordsFailureSchema } from "./records-failure-schema.ts";
-import { ruleSetLayoutFailureSchema, ruleSetsFailureSchema } from "./rule-sets-failure-schema.ts";
+import { ruleSetsFailureSchema } from "./rule-sets-failure-schema.ts";
 
 const engineSchema = z.strictObject({ name: engineIdSchema });
 
@@ -55,22 +55,6 @@ const gitFailedDetailSchema = z.discriminatedUnion("kind", [
   z.strictObject({ kind: z.literal("tracked-file-assumed-unchanged"), file: z.string() }),
   z.strictObject({ kind: z.literal("tracked-file-skipped"), file: z.string() }),
   z.strictObject({ kind: z.literal("tracked-files-changed") }),
-]);
-
-const catalogueFileFailureSchema = z.discriminatedUnion("kind", [
-  z.strictObject({ kind: z.literal("file-unreadable"), path: z.string(), detail: z.string() }),
-  z.strictObject({
-    kind: z.literal("file-malformed"),
-    path: z.string(),
-    detail: malformedDetailSchema,
-  }),
-  z.strictObject({ kind: z.literal("unsupported-version"), path: z.string(), found: z.unknown() }),
-  z.strictObject({ kind: z.literal("item-facts-in-page"), path: z.string() }),
-]);
-
-const catalogueReadFailureSchema = z.discriminatedUnion("kind", [
-  ...catalogueFileFailureSchema.options,
-  ...ruleSetLayoutFailureSchema.options,
 ]);
 
 const sharedLoadFailureSchema = z.discriminatedUnion("kind", [
@@ -115,21 +99,9 @@ const sharedLoadFailureSchema = z.discriminatedUnion("kind", [
     projectCommand: z.string(),
   }),
   z.strictObject({
-    kind: z.literal("catalogue-not-read"),
-    path: z.string(),
-    reason: z.discriminatedUnion("reason", [
-      z.strictObject({ reason: z.literal("absent") }),
-      z.strictObject({ reason: z.literal("unreadable"), failure: catalogueReadFailureSchema }),
-    ]),
-  }),
-  z.strictObject({
     kind: z.literal("upgrade-needed"),
     path: z.string(),
     outdated: z.enum(OUTDATED_FORMS),
-  }),
-  z.strictObject({
-    kind: z.literal("symptom-unheld"),
-    symptom: z.strictObject({ ruleSet: ruleSetIdentitySchema, name: z.string() }),
   }),
 ]);
 
@@ -144,6 +116,7 @@ export const runLoadFailureSchema = z.discriminatedUnion("context", [
   z.strictObject({ context: z.literal("engines"), failure: engineFailureSchema }),
   z.strictObject({ context: z.literal("change"), failure: baseRefusalSchema }),
   z.strictObject({ context: z.literal("rule-sets"), failure: ruleSetsFailureSchema }),
+  z.strictObject({ context: z.literal("catalogue"), failure: catalogueFailureSchema }),
   z.strictObject({ context: z.literal("shared"), failure: sharedLoadFailureSchema }),
 ]);
 

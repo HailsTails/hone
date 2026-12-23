@@ -1189,7 +1189,7 @@ describe("runVersionTwo", () => {
       run: {
         outcome: "failed",
         error: {
-          context: "shared",
+          context: "catalogue",
           failure: {
             kind: "symptom-unheld",
             symptom: { ruleSet: TOOL_RULE_SET, name: "date-used-directly" },
@@ -1287,7 +1287,7 @@ describe("runVersionTwo", () => {
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const catalogueUnread: RunLoadFailure = {
-      context: "shared",
+      context: "catalogue",
       failure: {
         kind: "catalogue-not-read",
         path: "/install/rules/typescript/symptoms.json",

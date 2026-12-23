@@ -89,31 +89,6 @@ describe("runLoadFailureSchema, a failure no context owns yet", () => {
     expect(parsed).toEqual({ success: true, data: failure });
   });
 
-  it("reads an unreadable catalogue back with the failure of the file behind it", () => {
-    const failure = {
-      context: "shared",
-      failure: {
-        kind: "catalogue-not-read",
-        path: "/install/rules/typescript",
-        reason: {
-          reason: "unreadable",
-          failure: {
-            kind: "file-malformed",
-            path: "/install/rules/version-one-names.json",
-            detail: {
-              kind: "version-one-names",
-              faults: [{ kind: "check-named-twice", check: "loop-keyword#loops" }],
-            },
-          },
-        },
-      },
-    };
-
-    const parsed = runLoadFailureSchema.safeParse(failure);
-
-    expect(parsed).toEqual({ success: true, data: failure });
-  });
-
   it("reads a stale projection back with the project command and the file", () => {
     const failure = {
       context: "shared",
@@ -178,20 +153,6 @@ describe("runLoadFailureSchema, a failure no context owns yet", () => {
     const failure = {
       context: "shared",
       failure: { kind: "piece-missing", address: "loop-keyword#loops", mechanism: "walker" },
-    };
-
-    const parsed = runLoadFailureSchema.safeParse(failure);
-
-    expect(parsed).toEqual({ success: true, data: failure });
-  });
-
-  it("reads a symptom no catalogue holds back with its address", () => {
-    const failure = {
-      context: "shared",
-      failure: {
-        kind: "symptom-unheld",
-        symptom: { ruleSet: TOOL_RULE_SET, name: "claimed-type" },
-      },
     };
 
     const parsed = runLoadFailureSchema.safeParse(failure);
@@ -277,9 +238,9 @@ describe("runLoadFailureSchema, a failure a context owns", () => {
     expect(parsed.success).toBe(false);
   });
 
-  it("reads a catalogue unreadable because its rule set needs an upgrade back under the shared context", () => {
+  it("reads a catalogue unreadable because its rule set needs an upgrade back under the catalogue", () => {
     const failure = {
-      context: "shared",
+      context: "catalogue",
       failure: {
         kind: "catalogue-not-read",
         path: "node_modules/@hailstails/hone/rules/typescript",
@@ -287,6 +248,56 @@ describe("runLoadFailureSchema, a failure a context owns", () => {
           reason: "unreadable",
           failure: { kind: "rule-set-not-upgraded", path: "node_modules/@hailstails/hone" },
         },
+      },
+    };
+
+    const parsed = runLoadFailureSchema.safeParse(failure);
+
+    expect(parsed).toEqual({ success: true, data: failure });
+  });
+
+  it("refuses a catalogue's failure under the shared context", () => {
+    const failure = {
+      context: "shared",
+      failure: { kind: "catalogue-not-read", path: "/install/rules", reason: { reason: "absent" } },
+    };
+
+    const parsed = runLoadFailureSchema.safeParse(failure);
+
+    expect(parsed.success).toBe(false);
+  });
+
+  it("reads an unreadable catalogue back with the failure of the file behind it", () => {
+    const failure = {
+      context: "catalogue",
+      failure: {
+        kind: "catalogue-not-read",
+        path: "/install/rules/typescript",
+        reason: {
+          reason: "unreadable",
+          failure: {
+            kind: "file-malformed",
+            path: "/install/rules/version-one-names.json",
+            detail: {
+              kind: "version-one-names",
+              faults: [{ kind: "check-named-twice", check: "loop-keyword#loops" }],
+            },
+          },
+        },
+      },
+    };
+
+    const parsed = runLoadFailureSchema.safeParse(failure);
+
+    expect(parsed).toEqual({ success: true, data: failure });
+  });
+
+  it("reads a symptom no catalogue holds back with its address", () => {
+    const failure = {
+      context: "catalogue",
+      failure: {
+        kind: "symptom-unheld",
+        symptom: { ruleSet: TOOL_RULE_SET, name: "claimed-type" },
       },
     };
 

@@ -609,7 +609,7 @@ describe("createVersionTwoStages", () => {
     expect(catalogue).toEqual({
       outcome: "failed",
       error: {
-        context: "shared",
+        context: "catalogue",
         failure: {
           kind: "catalogue-not-read",
           path: "/install/rules",

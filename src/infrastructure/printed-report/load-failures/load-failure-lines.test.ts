@@ -45,6 +45,21 @@ describe("mapRunLoadFailureToLines, one failure", () => {
       },
       line: /^load failure: rule-set-not-upgraded \/work\/shop\/tools\/acme: .*\bnode \/work\/shop\/node_modules\/@hailstails\/hone\/src\/hone\.js upgrade --repo \/work\/shop\b/u,
     },
+    {
+      name: "a catalogue failure naming the upgrade command",
+      failure: {
+        context: "catalogue",
+        failure: {
+          kind: "catalogue-not-read",
+          path: "/work/shop/node_modules/@hailstails/hone/rules/typescript",
+          reason: {
+            reason: "unreadable",
+            failure: { kind: "rule-set-not-upgraded", path: "/work/shop/tools/acme" },
+          },
+        },
+      },
+      line: /^load failure: catalogue-not-read \/work\/shop\/node_modules\/@hailstails\/hone\/rules\/typescript rule-set-not-upgraded .*\bnode \/work\/shop\/node_modules\/@hailstails\/hone\/src\/hone\.js upgrade --repo \/work\/shop\b/u,
+    },
   ])("prints $name", ({ failure, line }) => {
     const printed = mapRunLoadFailureToLines({ failure, upgradeCommand: UPGRADE_COMMAND });
 

@@ -266,7 +266,7 @@ describe("readChains", () => {
       catalogue: vi.fn<VersionTwoStages["catalogue"]>().mockReturnValue({
         outcome: "failed",
         error: {
-          context: "shared",
+          context: "catalogue",
           failure: {
             kind: "catalogue-not-read",
             path: "/install/rules",
@@ -370,7 +370,7 @@ describe("readCatalogueChains", () => {
       catalogue: vi.fn<VersionTwoStages["catalogue"]>().mockReturnValue({
         outcome: "failed",
         error: {
-          context: "shared",
+          context: "catalogue",
           failure: {
             kind: "catalogue-not-read",
             path: "/install/rules",
@@ -386,7 +386,7 @@ describe("readCatalogueChains", () => {
     expect(read).toEqual({
       outcome: "failed",
       error: {
-        context: "shared",
+        context: "catalogue",
         failure: {
           kind: "catalogue-not-read",
           path: "/install/rules",
