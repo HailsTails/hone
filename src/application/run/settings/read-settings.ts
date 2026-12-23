@@ -30,7 +30,7 @@ import { createSettledCheckSettings } from "../../../domain/settings/clause-sett
 import { mapConventionReadersToSettingsOutcome } from "../../../domain/settings/convention-readers.ts";
 import type { Conventions } from "../../../domain/settings/conventions.ts";
 import { everyOk } from "../../../domain/settings/every-ok.ts";
-import type { ListedAddress } from "../../../domain/settings/listed-address.ts";
+import { type ListedAddress, listedAddressText } from "../../../domain/settings/listed-address.ts";
 import type { VersionTwoReportOutput } from "../../../domain/settings/report-output.ts";
 import type { RunSettings } from "../../../domain/settings/run-settings.ts";
 import type {
@@ -95,18 +95,6 @@ const cataloguesHeld = (
   });
   return held.outcome === "failed" ? held : { outcome: "ok", value: held.value.flat() };
 };
-
-const createSettingsMalformed = (request: {
-  readonly path: string;
-  readonly text: string;
-}): Result<never, VersionTwoLoadFailure> => ({
-  outcome: "failed",
-  error: {
-    kind: "file-malformed",
-    path: request.path,
-    detail: { kind: "unconverted", text: request.text },
-  },
-});
 
 const readVersionTwoSettingsFile = (
   request: Pick<NamedSettingsRequest, "sources" | "settingsFormat">,
@@ -187,10 +175,10 @@ const createSelectedCheck = (
   const { mechanism, settings, forfeiture } = chosen.choice;
   const names = mapTextToCheckNames({ text: chosen.address.check });
   if (names === undefined) {
-    return createSettingsMalformed({
-      path: request.settingsPath,
-      text: `invalid check address ${chosen.address.check}`,
-    });
+    return {
+      outcome: "failed",
+      error: { kind: "unknown-check", address: listedAddressText({ address: chosen.address }) },
+    };
   }
   const ruleSetRoot = request.sources.ruleSetRoot({
     ruleSet: chosen.address.ruleSet,

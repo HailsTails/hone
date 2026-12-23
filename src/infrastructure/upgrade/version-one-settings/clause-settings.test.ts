@@ -1,10 +1,8 @@
-import { assert, describe, expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 
-import type { ClauseAddress } from "../../../domain/rule-set/clause-address-types.ts";
-import { createClauseAddress } from "../../../domain/rule-set/create-clause-address.ts";
 import type { ClauseSettingDeclarations } from "../../../domain/rule-set/rule-set-types.ts";
 import type { ClauseSettingValues } from "../../../domain/runner/runner-module-types.ts";
-import type { ClauseSettingsFault } from "../../../domain/settings/selection/version-one-settings-fault.ts";
+import type { GivenSettingRefusal } from "../../../domain/settings/clause-settings/check-setting-refusal.ts";
 import { readDocumentFields } from "../../content-files/document-fields.ts";
 import { clauseSettingsSchema, mapGivenToClauseSettings } from "./clause-settings.ts";
 
@@ -66,11 +64,7 @@ describe("clauseSettingsSchema", () => {
 
 describe("mapGivenToClauseSettings", () => {
   it("is the declared defaults when the repository gives none", () => {
-    const namingConvention = createClauseAddress("CD-6#naming-convention");
-    assert(namingConvention.outcome === "ok");
-
     const settled = mapGivenToClauseSettings({
-      address: namingConvention.value,
       declarations: DECLARATIONS,
       given: undefined,
     });
@@ -82,11 +76,7 @@ describe("mapGivenToClauseSettings", () => {
   });
 
   it("replaces only the keys the repository gives", () => {
-    const namingConvention = createClauseAddress("CD-6#naming-convention");
-    assert(namingConvention.outcome === "ok");
-
     const settled = mapGivenToClauseSettings({
-      address: namingConvention.value,
       declarations: DECLARATIONS,
       given: { convention: "snake_case" },
     });
@@ -101,83 +91,70 @@ describe("mapGivenToClauseSettings", () => {
     readonly name: string;
     readonly declarations: ClauseSettingDeclarations;
     readonly given: ClauseSettingValues;
-    readonly createFault: (place: { readonly clause: ClauseAddress }) => ClauseSettingsFault;
+    readonly refusal: GivenSettingRefusal;
   }>([
     {
       name: "a piece that declares no keys",
       declarations: {},
       given: { convention: "camelCase" },
-      createFault: (place) => ({ kind: "clause-takes-no-settings", ...place }),
+      refusal: { kind: "settings-not-taken" },
     },
     {
       name: "an undeclared key",
       declarations: DECLARATIONS,
       given: { naming: "camelCase" },
-      createFault: (place) => ({
+      refusal: {
         kind: "setting-not-taken",
-        ...place,
         setting: "naming",
         taken: ["confinedPackages", "convention"],
-      }),
+      },
     },
     {
       name: "an undeclared key that every object has",
       declarations: DECLARATIONS,
       given: { toString: "camelCase" },
-      createFault: (place) => ({
+      refusal: {
         kind: "setting-not-taken",
-        ...place,
         setting: "toString",
         taken: ["confinedPackages", "convention"],
-      }),
+      },
     },
     {
       name: "the first of two undeclared keys",
       declarations: DECLARATIONS,
       given: { naming: "camelCase", folders: [] },
-      createFault: (place) => ({
+      refusal: {
         kind: "setting-not-taken",
-        ...place,
         setting: "naming",
         taken: ["confinedPackages", "convention"],
-      }),
+      },
     },
     {
       name: "a value of another JSON kind than the default",
       declarations: DECLARATIONS,
       given: { confinedPackages: "eslint" },
-      createFault: (place) => ({
+      refusal: {
         kind: "setting-of-another-kind",
-        ...place,
         setting: "confinedPackages",
         expected: "array",
-      }),
+      },
     },
     {
       name: "a value outside the choices",
       declarations: DECLARATIONS,
       given: { convention: "kebab-case" },
-      createFault: (place) => ({
+      refusal: {
         kind: "setting-not-a-choice",
-        ...place,
         setting: "convention",
         choices: ["camelCase", "snake_case"],
-      }),
+      },
     },
-  ])(
-    "refuses $name, naming the clause, the key and what is accepted",
-    ({ declarations, given, createFault }) => {
-      const namingConvention = createClauseAddress("CD-6#naming-convention");
-      assert(namingConvention.outcome === "ok");
-      const fault = createFault({ clause: namingConvention.value });
+  ])("refuses $name, naming the key and what is accepted", ({ declarations, given, refusal }) => {
+    const settled = mapGivenToClauseSettings({
+      declarations,
+      given,
+    });
 
-      const settled = mapGivenToClauseSettings({
-        address: namingConvention.value,
-        declarations,
-        given,
-      });
-
-      expect(settled).toEqual({ outcome: "failed", error: fault });
-    },
-  );
+    expect(settled).toEqual({ outcome: "failed", error: refusal });
+  });
 });

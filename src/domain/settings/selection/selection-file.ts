@@ -4,7 +4,7 @@ import type { ClauseIndex } from "../../rule-set/clause-address.ts";
 import type { EngineId, RuleSetName } from "../../rule-set/identifier-types.ts";
 import type { ClauseSettingValues } from "../../runner/runner-module-types.ts";
 import type { Assessment, UnpinnedForfeitureAssessment } from "../assessment.ts";
-import type { CheckEditions } from "../clause-settings/clause-edition.ts";
+import type { CheckEditions } from "../clause-settings/settled-edition.ts";
 import type { EslintConfigLookup } from "../eslint-config-lookup.ts";
 import type { ReportOutput } from "../report-output.ts";
 import type { FileExceptionWhyChains } from "./file-exception-why-chains.ts";
