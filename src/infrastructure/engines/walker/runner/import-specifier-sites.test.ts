@@ -1,7 +1,11 @@
 import { assert, describe, expect, it } from "vitest";
 
 import { createRepoPath } from "../../../../domain/repository/repo-path.ts";
-import { createImportSpecifierSites, mapNodeToWrittenImports } from "./import-specifier-sites.ts";
+import {
+  createImportSpecifierSites,
+  createWrittenImportsReader,
+  mapNodeToWrittenImports,
+} from "./import-specifier-sites.ts";
 import { defaultTypeScriptModules } from "./toolchain/typescript-parse.ts";
 import { createParsePort } from "./toolchain/typescript-toolchain.ts";
 
@@ -114,14 +118,94 @@ describe("createImportSpecifierSites", () => {
   });
 });
 
+describe("createWrittenImportsReader", () => {
+  it("reads every written import of a script in source order, whatever its depth", () => {
+    const readWrittenImports = createWrittenImportsReader({
+      parse: createParsePort({ syntaxApi }),
+    });
+
+    const written = readWrittenImports({
+      file: "../rules/a.mts",
+      text: 'import type { A } from "./a.ts";\nconst text = `import b from "./b.ts";`;\nconst later = () => import("./c.ts");\n',
+    });
+
+    expect(written).toStrictEqual([
+      {
+        form: "import-from",
+        binding: "type-only",
+        position: 23,
+        specifier: { site: "literal", text: "./a.ts", start: 24, end: 30, line: 1 },
+      },
+      {
+        form: "import-call",
+        position: 100,
+        specifier: { site: "literal", text: "./c.ts", start: 101, end: 107, line: 3 },
+      },
+    ]);
+  });
+
+  it("reads no imports of a file that is not a script", () => {
+    const readWrittenImports = createWrittenImportsReader({
+      parse: createParsePort({ syntaxApi }),
+    });
+
+    const written = readWrittenImports({ file: "guide.md", text: 'import "./a.ts";\n' });
+
+    expect(written).toStrictEqual([]);
+  });
+});
+
 describe("mapNodeToWrittenImports", () => {
   it.each([
-    { source: 'import a from "x";', form: "import-from", position: 14 },
-    { source: 'import type { A } from "x";', form: "import-from", position: 23 },
-    { source: 'export * from "x";', form: "export-from", position: 14 },
-    { source: 'import "x";', form: "side-effect-import", position: 7 },
-    { source: 'import a = require("x");', form: "import-equals", position: 19 },
-  ] as const)("reads the statement $source as $form", ({ source, form, position }) => {
+    { source: 'import a from "x";', binding: "value", form: "import-from", position: 14 },
+    {
+      source: 'import type { A } from "x";',
+      binding: "type-only",
+      form: "import-from",
+      position: 23,
+    },
+    { source: 'import { type A } from "x";', binding: "value", form: "import-from", position: 23 },
+    { source: 'export * from "x";', binding: "value", form: "export-from", position: 14 },
+    {
+      source: 'export type { A } from "x";',
+      binding: "type-only",
+      form: "export-from",
+      position: 23,
+    },
+    { source: 'import a = require("x");', binding: "value", form: "import-equals", position: 19 },
+    {
+      source: 'import type a = require("x");',
+      binding: "type-only",
+      form: "import-equals",
+      position: 24,
+    },
+  ] as const)(
+    "reads the statement $source as a $binding $form",
+    ({ source, binding, form, position }) => {
+      const tree = syntaxApi.createSourceFile("a.ts", source, syntaxApi.ScriptTarget.Latest, true);
+      const node = tree.getChildAt(0, tree).getChildAt(0, tree);
+
+      const written = mapNodeToWrittenImports({ syntaxApi, tree, node });
+
+      expect(written).toStrictEqual([
+        {
+          form,
+          binding,
+          position,
+          specifier: {
+            site: "literal",
+            text: "x",
+            start: position + 1,
+            end: position + 2,
+            line: 1,
+          },
+        },
+      ]);
+    },
+  );
+
+  it("reads a side-effect import, which binds nothing", () => {
+    const source = 'import "x";';
     const tree = syntaxApi.createSourceFile("a.ts", source, syntaxApi.ScriptTarget.Latest, true);
     const node = tree.getChildAt(0, tree).getChildAt(0, tree);
 
@@ -129,9 +213,9 @@ describe("mapNodeToWrittenImports", () => {
 
     expect(written).toStrictEqual([
       {
-        form,
-        position,
-        specifier: { site: "literal", text: "x", start: position + 1, end: position + 2, line: 1 },
+        form: "side-effect-import",
+        position: 7,
+        specifier: { site: "literal", text: "x", start: 8, end: 9, line: 1 },
       },
     ]);
   });

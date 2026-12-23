@@ -4,6 +4,7 @@ import type { CheckNames } from "../../../domain/language-layer/check-address-te
 import type { Result } from "../../../domain/result.ts";
 import type { DisciplineId, EngineId } from "../../../domain/rule-set/identifier-types.ts";
 import { isDisciplineId } from "../../../domain/rule-set/identifiers.ts";
+import type { ImportBinding, WrittenImport } from "../../../domain/runner/written-import-types.ts";
 import { engineIdSchema } from "../../hone-config-file/identifiers.ts";
 import {
   createRunnerFolderSegments,
@@ -29,16 +30,23 @@ export type PieceLocation = {
   readonly mechanism: EngineId;
 } & ({ readonly discipline: DisciplineId } | CheckNames);
 
-export type PieceImportRefusal = {
-  readonly specifier: string;
-  readonly reason:
-    | "outside-piece-reach"
-    | "value-import-of-package"
-    | "package-not-listed"
-    | "dynamic-import";
-};
+export type PieceImportRefusal =
+  | {
+      readonly specifier: string;
+      readonly reason:
+        | "outside-piece-reach"
+        | "value-import-of-package"
+        | "package-not-listed"
+        | "dynamic-import";
+    }
+  | { readonly line: number; readonly reason: "computed-import" };
 
 export type FileImportRefusal = PieceImportRefusal & { readonly file: string };
+
+export type FileImports = {
+  readonly file: string;
+  readonly imports: readonly WrittenImport[];
+};
 
 export type PieceImportFindings = {
   readonly pieces: readonly PieceLocation[];
@@ -52,35 +60,6 @@ export type PieceImportFindingsFailure =
   | { readonly kind: "not-a-discipline"; readonly file: string; readonly folder: string }
   | { readonly kind: "unknown-engine"; readonly file: string; readonly engine: string }
   | { readonly kind: "not-a-named-piece"; readonly file: string; readonly folder: string };
-
-export type ImportForm = "type-only" | "value" | "dynamic";
-
-export type ModuleImport = { readonly specifier: string; readonly form: ImportForm };
-
-const IMPORT_STATEMENT =
-  /^\s*(?:import|export)\s+(type\s+)?(?:[^;"']*?\s+from\s+)?["']([^"']+)["']/gm;
-
-const DYNAMIC_MODULE_LOAD = /\b(?:import|require)\s*\(\s*([^)]*?)\s*\)/g;
-
-const QUOTED = /^(["'])(.*)\1$/;
-
-type PlacedImport = ModuleImport & { readonly position: number };
-
-export const importsIn = (request: { readonly text: string }): readonly ModuleImport[] =>
-  [
-    ...[...request.text.matchAll(IMPORT_STATEMENT)].map((match): PlacedImport => ({
-      specifier: match[2],
-      form: match[1] === undefined ? "value" : "type-only",
-      position: match.index,
-    })),
-    ...[...request.text.matchAll(DYNAMIC_MODULE_LOAD)].map((match): PlacedImport => ({
-      specifier: match[1].replace(QUOTED, "$2"),
-      form: "dynamic",
-      position: match.index,
-    })),
-  ]
-    .toSorted((first, second) => first.position - second.position)
-    .map((placed) => ({ specifier: placed.specifier, form: placed.form }));
 
 const normalisedOf = (request: { readonly text: string }): string =>
   request.text === "." ? "" : request.text.replace(/^(?:\.\/)+/, "");
@@ -301,54 +280,59 @@ const findRelativeRefusals = (request: {
     : [{ specifier: request.specifier, reason: "outside-piece-reach" }];
 };
 
-const packageRefusal = (request: {
-  readonly moduleImport: ModuleImport;
+type PieceReach = {
+  readonly path: PathPort;
+  readonly installRoot: string;
+  readonly piece: PieceLocation;
+  readonly typePackages: readonly string[];
+};
+
+const mapPackageImportToRefusals = (request: {
+  readonly specifier: string;
+  readonly binding: ImportBinding;
   readonly typePackages: readonly string[];
 }): readonly PieceImportRefusal[] => {
-  if (request.moduleImport.form === "value") {
-    return [{ specifier: request.moduleImport.specifier, reason: "value-import-of-package" }];
-  }
-  return request.typePackages.includes(request.moduleImport.specifier)
+  const { specifier } = request;
+  if (request.binding === "value") return [{ specifier, reason: "value-import-of-package" }];
+  return request.typePackages.includes(specifier)
     ? []
-    : [{ specifier: request.moduleImport.specifier, reason: "package-not-listed" }];
+    : [{ specifier, reason: "package-not-listed" }];
 };
 
-const dynamicRefusal = (request: { readonly specifier: string }): readonly PieceImportRefusal[] => [
-  { specifier: request.specifier, reason: "dynamic-import" },
-];
+const mapStaticImportToRefusals = (
+  request: PieceReach & { readonly specifier: string; readonly binding: ImportBinding },
+): readonly PieceImportRefusal[] =>
+  specifierKindOf({ specifier: request.specifier }) === "relative"
+    ? findRelativeRefusals(request)
+    : mapPackageImportToRefusals(request);
 
-const importRefusal = (request: {
-  readonly path: PathPort;
-  readonly installRoot: string;
-  readonly piece: PieceLocation;
-  readonly moduleImport: ModuleImport;
-  readonly typePackages: readonly string[];
-}): readonly PieceImportRefusal[] => {
-  const specifier = request.moduleImport.specifier;
-  if (request.moduleImport.form === "dynamic") {
-    return dynamicRefusal({ specifier });
+const mapWrittenImportToRefusals = (
+  request: PieceReach & { readonly written: WrittenImport },
+): readonly PieceImportRefusal[] => {
+  const { written } = request;
+  if (written.form === "module-mock") return [];
+  if (written.specifier.site === "computed") {
+    return [{ line: written.specifier.line, reason: "computed-import" }];
   }
-  if (specifierKindOf({ specifier }) === "relative") {
-    return findRelativeRefusals({
-      path: request.path,
-      installRoot: request.installRoot,
-      piece: request.piece,
-      specifier,
-    });
+  const specifier = written.specifier.text;
+  switch (written.form) {
+    case "import-from":
+    case "export-from":
+      return mapStaticImportToRefusals({ ...request, specifier, binding: written.binding });
+    case "side-effect-import":
+      return mapStaticImportToRefusals({ ...request, specifier, binding: "value" });
+    case "import-equals":
+    case "import-type":
+    case "import-call":
+    case "require-call":
+      return [{ specifier, reason: "dynamic-import" }];
   }
-  return packageRefusal({ moduleImport: request.moduleImport, typePackages: request.typePackages });
 };
 
-export const pieceImportRefusals = (request: {
-  readonly path: PathPort;
-  readonly installRoot: string;
-  readonly piece: PieceLocation;
-  readonly source: string;
-  readonly typePackages: readonly string[];
-}): readonly PieceImportRefusal[] =>
-  importsIn({ text: request.source }).flatMap((moduleImport) =>
-    importRefusal({ ...request, moduleImport }),
-  );
+export const mapImportsToPieceRefusals = (
+  request: PieceReach & { readonly imports: readonly WrittenImport[] },
+): readonly PieceImportRefusal[] =>
+  request.imports.flatMap((written) => mapWrittenImportToRefusals({ ...request, written }));
 
 type TypePackagesByMechanism = Readonly<Record<string, readonly string[]>>;
 
@@ -417,18 +401,18 @@ const withTypePackages = (request: {
   };
 };
 
-const refusalsIn = (request: {
-  readonly path: PathPort;
-  readonly installRoot: string;
-  readonly pieces: readonly PieceLocation[];
-  readonly file: string;
-  readonly source: string;
-  readonly packages: TypePackagesByMechanism;
-}): readonly FileImportRefusal[] =>
+const mapFileToImportRefusals = (
+  request: FileImports & {
+    readonly path: PathPort;
+    readonly installRoot: string;
+    readonly pieces: readonly PieceLocation[];
+    readonly packages: TypePackagesByMechanism;
+  },
+): readonly FileImportRefusal[] =>
   request.pieces
     .filter((piece) => piece.file === request.file)
     .flatMap((piece) =>
-      pieceImportRefusals({
+      mapImportsToPieceRefusals({
         ...request,
         piece,
         typePackages: request.packages[piece.mechanism],
@@ -438,15 +422,15 @@ const refusalsIn = (request: {
       })),
     );
 
-export const pieceImportFindings = (request: {
+export const mapImportsToPieceFindings = (request: {
   readonly path: PathPort;
   readonly installRoot: string;
   readonly ruleSetRoots: readonly string[];
-  readonly sources: Readonly<Record<string, string>>;
+  readonly files: readonly FileImports[];
   readonly typePackageTexts: Readonly<Record<string, string>>;
 }): Result<PieceImportFindings, PieceImportFindingsFailure> => {
   const located = pieceFilesOf({
-    trackedPaths: Object.keys(request.sources),
+    trackedPaths: request.files.map(({ file }) => file),
     ruleSetRoots: request.ruleSetRoots,
     installRoot: request.installRoot,
   });
@@ -462,8 +446,8 @@ export const pieceImportFindings = (request: {
     outcome: "ok",
     value: {
       pieces,
-      refusals: Object.entries(request.sources).flatMap(([file, source]) =>
-        refusalsIn({ ...request, pieces, file, source, packages: packages.value }),
+      refusals: request.files.flatMap((source) =>
+        mapFileToImportRefusals({ ...request, ...source, pieces, packages: packages.value }),
       ),
     },
   };
