@@ -36,22 +36,22 @@ const CLAUSE_WITH_NO_SETTINGS = {
   settingValues: {},
   settings: { module: "comments-directives.ts" },
 } satisfies Omit<CheckBinding, "edition">;
-const clauseWith = (request: { readonly settingValues: CheckSettingValues }) => ({
+const createClause = (request: { readonly settingValues: CheckSettingValues }) => ({
   ...CLAUSE_WITH_NO_SETTINGS,
   settingValues: request.settingValues,
 });
-const CLAUSE = clauseWith({
+const CLAUSE = createClause({
   settingValues: { trackerPatterns: { kind: "pattern-list", value: [/^\(\S+\)$/] } },
 });
-const SPEC_CLAUSE = clauseWith({
+const SPEC_CLAUSE = createClause({
   settingValues: { trackerPatterns: { kind: "pattern-list", value: [/^\(spec-\d+\)$/] } },
 });
-const SPEC_OR_ABC_CLAUSE = clauseWith({
+const SPEC_OR_ABC_CLAUSE = createClause({
   settingValues: {
     trackerPatterns: { kind: "pattern-list", value: [/^\(spec-\d+\)$/, /^\(ABC-\d+\)$/] },
   },
 });
-const ANY_TEXT_CLAUSE = clauseWith({
+const ANY_TEXT_CLAUSE = createClause({
   settingValues: { trackerPatterns: { kind: "pattern-list", value: [/.*/] } },
 });
 
@@ -860,7 +860,7 @@ describe("CD-5 configured tracker patterns", () => {
     { name: "no tracker patterns", clause: CLAUSE_WITH_NO_SETTINGS },
     {
       name: "tracker patterns of another kind",
-      clause: clauseWith({
+      clause: createClause({
         settingValues: { trackerPatterns: { kind: "text-list", value: ["(spec-"] } },
       }),
     },

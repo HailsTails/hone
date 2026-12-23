@@ -79,9 +79,7 @@ describe("readCheckSetting", () => {
 
     expect(read).toEqual({ outcome: "ok", value: ["TODO"] });
   });
-});
 
-describe("mapTextToCheckSettingKind", () => {
   it("refuses a kind outside the kinds, as a JavaScript piece may ask for one", () => {
     const edition = createEdition("1");
     assert(edition.outcome === "ok");
@@ -101,7 +99,9 @@ describe("mapTextToCheckSettingKind", () => {
       },
     });
   });
+});
 
+describe("mapTextToCheckSettingKind", () => {
   it("reads a kind from its own text", () => {
     const kind = mapTextToCheckSettingKind({ text: "pattern-list" });
 

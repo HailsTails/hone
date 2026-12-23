@@ -19,7 +19,7 @@ export type TrackedCheck = {
 
 export type Tracking = "tracked" | "untracked";
 
-const trackedCheckOf = (request: {
+const readTrackedCheck = (request: {
   readonly binding: CheckBinding;
 }): Result<readonly TrackedCheck[], PieceFailure> => {
   const trackers = readCheckSetting({
@@ -36,7 +36,7 @@ export const trackedChecksOf = (request: {
   readonly bindings: readonly CheckBinding[];
 }): Result<readonly TrackedCheck[], PieceFailure> =>
   gatheredOutcomes({
-    outcomes: request.bindings.map((binding) => trackedCheckOf({ binding })),
+    outcomes: request.bindings.map((binding) => readTrackedCheck({ binding })),
   });
 
 export const trackingReference = (request: {

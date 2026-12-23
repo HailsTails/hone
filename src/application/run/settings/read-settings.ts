@@ -26,7 +26,7 @@ import {
   type ChosenCheck,
   createNamedCheckChoices,
 } from "../../../domain/settings/check-choices.ts";
-import { settledCheckSettings } from "../../../domain/settings/clause-settings/check-settings.ts";
+import { createSettledCheckSettings } from "../../../domain/settings/clause-settings/check-settings.ts";
 import { mapConventionReadersToSettingsOutcome } from "../../../domain/settings/convention-readers.ts";
 import type { Conventions } from "../../../domain/settings/conventions.ts";
 import { everyOk } from "../../../domain/settings/every-ok.ts";
@@ -192,7 +192,7 @@ const createSelectedCheck = (
   if (ruleSetRoot.outcome === "failed") return ruleSetRoot;
   const piece = request.readPiece({ names, ruleSetRoot: ruleSetRoot.value, mechanism });
   if (piece.outcome === "failed") return piece;
-  const settled = settledCheckSettings({
+  const settled = createSettledCheckSettings({
     given: settings,
     declarations: piece.value.declarations,
     editions: piece.value.editions,

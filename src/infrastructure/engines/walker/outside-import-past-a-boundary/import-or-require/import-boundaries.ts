@@ -164,7 +164,7 @@ const nodeSchemeHits = (request: {
   }));
 };
 
-const confinedChecksOf = (request: {
+const readConfinedChecks = (request: {
   readonly bindings: readonly CheckBinding[];
 }): Result<readonly ConfinedCheck[], PieceFailure> =>
   gatheredOutcomes({
@@ -184,7 +184,7 @@ const confinedChecksOf = (request: {
 
 export const check: WalkerPiece = {
   createPreparedCheck: ({ bindings, syntaxApi }) => {
-    const settled = confinedChecksOf({ bindings });
+    const settled = readConfinedChecks({ bindings });
     if (settled.outcome === "failed") return settled;
     const confined = settled.value;
     return {

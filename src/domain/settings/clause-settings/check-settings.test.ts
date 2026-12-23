@@ -3,7 +3,7 @@ import { assert, describe, expect, it } from "vitest";
 import { createEdition } from "../../rule-set/create-edition.ts";
 import type { GivenCheckSettings } from "../settings-file.ts";
 import type { CheckSettingDeclarations } from "./check-setting-declarations.ts";
-import { type SettledCheckSettings, settledCheckSettings } from "./check-settings.ts";
+import { type SettledCheckSettings, createSettledCheckSettings } from "./check-settings.ts";
 
 const CONFINED: CheckSettingDeclarations = {
   confinedOutsideDependencies: {
@@ -33,7 +33,7 @@ const givenOn = (values: GivenCheckSettings["values"]): GivenCheckSettings => ({
   values,
 });
 
-describe("settledCheckSettings", () => {
+describe("createSettledCheckSettings", () => {
   it("gives the piece's defaults and its default edition when no settings are given", () => {
     const first = createEdition("1");
     assert(first.outcome === "ok");
@@ -45,7 +45,7 @@ describe("settledCheckSettings", () => {
       latest: second.value,
     };
 
-    const settled = settledCheckSettings({
+    const settled = createSettledCheckSettings({
       given: undefined,
       declarations: CONFINED,
       editions,
@@ -72,7 +72,7 @@ describe("settledCheckSettings", () => {
       latest: second.value,
     };
 
-    const settled = settledCheckSettings({
+    const settled = createSettledCheckSettings({
       given: undefined,
       declarations: {},
       editions,
@@ -96,7 +96,7 @@ describe("settledCheckSettings", () => {
       latest: second.value,
     };
 
-    const settled = settledCheckSettings({
+    const settled = createSettledCheckSettings({
       given: givenOn({ edition: "2" }),
       declarations: {},
       editions,
@@ -120,7 +120,7 @@ describe("settledCheckSettings", () => {
       latest: second.value,
     };
 
-    const settled = settledCheckSettings({
+    const settled = createSettledCheckSettings({
       given: givenOn({ confinedOutsideDependencies: ["uuid"] }),
       declarations: CONFINED,
       editions,
@@ -141,7 +141,7 @@ describe("settledCheckSettings", () => {
     assert(first.outcome === "ok");
     const editions = { declared: [first.value], default: first.value, latest: first.value };
 
-    const settled = settledCheckSettings({
+    const settled = createSettledCheckSettings({
       given: givenOn({ trackerPatterns: ["^\\(OPS-\\d+\\)$"] }),
       declarations: TRACKERS,
       editions,
@@ -162,7 +162,7 @@ describe("settledCheckSettings", () => {
     assert(first.outcome === "ok");
     const editions = { declared: [first.value], default: first.value, latest: first.value };
 
-    const settled = settledCheckSettings({
+    const settled = createSettledCheckSettings({
       given: givenOn({ mode: "loose" }),
       declarations: MODE,
       editions,
@@ -267,7 +267,7 @@ describe("settledCheckSettings", () => {
       latest: second.value,
     };
 
-    const settled = settledCheckSettings({
+    const settled = createSettledCheckSettings({
       given: givenOn(createGiven()),
       declarations,
       editions,

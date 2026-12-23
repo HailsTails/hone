@@ -50,11 +50,11 @@ const CLAUSE_WITH_NO_SETTINGS = {
   settingValues: {},
   settings: { module: "import-boundaries.ts" },
 } satisfies Omit<CheckBinding, "edition">;
-const clauseWith = (request: { readonly settingValues: CheckSettingValues }) => ({
+const createClause = (request: { readonly settingValues: CheckSettingValues }) => ({
   ...CLAUSE_WITH_NO_SETTINGS,
   settingValues: request.settingValues,
 });
-const CLAUSE = clauseWith({
+const CLAUSE = createClause({
   settingValues: { confinedOutsideDependencies: { kind: "text-list", value: CONFIGURED_PACKAGES } },
 });
 
@@ -446,7 +446,7 @@ describe("CD-19 confined packages come from the clause settings", () => {
     const prepared = prepareCheck({
       file: filePath.value,
       clause: {
-        ...clauseWith({
+        ...createClause({
           settingValues: { confinedOutsideDependencies: { kind: "text-list", value: [] } },
         }),
         edition: firstEdition.value,
@@ -483,7 +483,7 @@ describe("CD-19 confined packages come from the clause settings", () => {
     const prepared = prepareCheck({
       file: filePath.value,
       clause: {
-        ...clauseWith({
+        ...createClause({
           settingValues: {
             confinedOutsideDependencies: { kind: "text-list", value: ["@acme/payments"] },
           },
@@ -516,7 +516,7 @@ describe("CD-19 names, as data on each hit, the import that raised it", () => {
     const prepared = prepareCheck({
       file: filePath.value,
       clause: {
-        ...clauseWith({
+        ...createClause({
           settingValues: {
             confinedOutsideDependencies: { kind: "text-list", value: ["lodash", "@scope/pkg"] },
           },
@@ -566,7 +566,7 @@ describe("CD-19 package matching", () => {
     const prepared = prepareCheck({
       file: filePath.value,
       clause: {
-        ...clauseWith({
+        ...createClause({
           settingValues: {
             confinedOutsideDependencies: { kind: "text-list", value: [packageName] },
           },
@@ -620,7 +620,7 @@ describe("CD-19 package matching", () => {
     const prepared = prepareCheck({
       file: filePath.value,
       clause: {
-        ...clauseWith({
+        ...createClause({
           settingValues: {
             confinedOutsideDependencies: { kind: "text-list", value: [packageName] },
           },
@@ -653,7 +653,7 @@ describe("CD-19 confined package settings", () => {
     const prepared = prepareCheck({
       file: filePath.value,
       clause: {
-        ...clauseWith({
+        ...createClause({
           settingValues: { confinedOutsideDependencies: { kind: "text-list", value: ["lib(x)+"] } },
         }),
         edition: firstEdition.value,
@@ -677,7 +677,7 @@ describe("CD-19 confined package settings", () => {
     { name: "no confined list", clause: CLAUSE_WITH_NO_SETTINGS },
     {
       name: "a package list of another kind",
-      clause: clauseWith({
+      clause: createClause({
         settingValues: { confinedOutsideDependencies: { kind: "pattern-list", value: [] } },
       }),
     },
@@ -789,7 +789,7 @@ describe("edition 2 reads the written import, not the line", () => {
     const prepared = prepareCheck({
       file: filePath.value,
       clause: {
-        ...clauseWith({
+        ...createClause({
           settingValues: { confinedOutsideDependencies: { kind: "text-list", value: ["hono"] } },
         }),
         edition: secondEdition.value,
@@ -840,7 +840,7 @@ describe("edition 2 reads the written import, not the line", () => {
     const prepared = prepareCheck({
       file: filePath.value,
       clause: {
-        ...clauseWith({
+        ...createClause({
           settingValues: { confinedOutsideDependencies: { kind: "text-list", value: ["hono"] } },
         }),
         edition: secondEdition.value,

@@ -41,7 +41,7 @@ type SettingsRequest = {
 const listed = (request: { readonly values: readonly ReadonlyJsonValue[] }): string =>
   request.values.map((choice) => JSON.stringify(choice)).join(", ");
 
-const refused = (request: {
+const createSettingsRefusal = (request: {
   readonly given: GivenCheckSettings;
   readonly fault: SettingFault;
 }): Result<never, CheckSettingsFailure> => {
@@ -65,7 +65,7 @@ const unpinnedEditionOf = (request: {
   readonly checkEditions: CheckEditions;
 }): Edition => UNPINNED_EDITIONS[request.checkEditions](request.editions);
 
-const settledEditionOf = (
+const createSettledEdition = (
   request: SettingsRequest & {
     readonly given: GivenCheckSettings;
     readonly pin: ReadonlyJsonValue | undefined;
@@ -76,7 +76,7 @@ const settledEditionOf = (
   }
   const pinned = request.editions.declared.find((edition) => edition === request.pin);
   return pinned === undefined
-    ? refused({
+    ? createSettingsRefusal({
         given: request.given,
         fault: {
           kind: "unconverted",
@@ -146,7 +146,7 @@ const createSettledSetting = (request: {
     : { outcome: "ok", value: [[request.name, settled.value]] };
 };
 
-const pieceSettingsOf = (
+const createPieceSettings = (
   request: SettingsRequest & {
     readonly given: GivenCheckSettings;
     readonly rest: ClauseSettingValues | undefined;
@@ -157,7 +157,7 @@ const pieceSettingsOf = (
     return { outcome: "ok", value: defaults };
   }
   if (Object.keys(request.declarations).length === 0) {
-    return refused({
+    return createSettingsRefusal({
       given: request.given,
       fault: { kind: "unconverted", text: "its check takes no settings" },
     });
@@ -168,11 +168,11 @@ const pieceSettingsOf = (
     ),
   });
   return settled.outcome === "failed"
-    ? refused({ given: request.given, fault: settled.error })
+    ? createSettingsRefusal({ given: request.given, fault: settled.error })
     : { outcome: "ok", value: { ...defaults, ...Object.fromEntries(settled.value) } };
 };
 
-export const settledCheckSettings = (
+export const createSettledCheckSettings = (
   request: SettingsRequest,
 ): Result<SettledCheckSettings, CheckSettingsFailure> => {
   const given = request.given;
@@ -186,11 +186,11 @@ export const settledCheckSettings = (
     };
   }
   const { pin, rest } = editionPinOf({ given: given.values });
-  const edition = settledEditionOf({ ...request, given, pin });
+  const edition = createSettledEdition({ ...request, given, pin });
   if (edition.outcome === "failed") {
     return edition;
   }
-  const checkSettings = pieceSettingsOf({ ...request, given, rest });
+  const checkSettings = createPieceSettings({ ...request, given, rest });
   return checkSettings.outcome === "failed"
     ? checkSettings
     : { outcome: "ok", value: { checkSettings: checkSettings.value, edition: edition.value } };
