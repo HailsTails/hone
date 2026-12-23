@@ -257,6 +257,24 @@ describe("mapImportsToPieceRefusals", () => {
       reason: "value-import-of-package",
     },
     {
+      name: "a named import of only types from a package its runner lists",
+      form: { form: "import-from", binding: "named-types" },
+      text: "typescript",
+      reason: "value-import-of-package",
+    },
+    {
+      name: "a re-export of only named types from a package its runner lists",
+      form: { form: "export-from", binding: "named-types" },
+      text: "typescript",
+      reason: "value-import-of-package",
+    },
+    {
+      name: "a named import of only types from a package its runner does not list",
+      form: { form: "import-from", binding: "named-types" },
+      text: "acorn",
+      reason: "value-import-of-package",
+    },
+    {
       name: "a side-effect import of a package its runner lists",
       form: { form: "side-effect-import" },
       text: "typescript",

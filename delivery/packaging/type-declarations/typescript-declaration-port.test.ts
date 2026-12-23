@@ -371,6 +371,25 @@ describe("publishedDeclarationText, refusing what a shipped declaration may not 
     });
   });
 
+  it("refuses a side-effect import as a value import", () => {
+    assert(loadedParsePort.outcome === "ok");
+    const { syntaxApi } = loadedParsePort.value;
+
+    const declarationText = publishedDeclarationText({
+      syntaxApi,
+      path: "entry.d.ts",
+      role: "internal",
+      text: 'import "./other.js";\nexport type Answer = 1;\n',
+    });
+
+    expect(declarationText).toEqual({
+      text: "export type Answer = 1;\n",
+      refusals: [
+        "entry.d.ts: a value import from ./other.js; a shipped declaration may hold only type declarations, type-only imports and type-only exports",
+      ],
+    });
+  });
+
   it("keeps a type imported as a type and exported again", () => {
     assert(loadedParsePort.outcome === "ok");
     const { syntaxApi } = loadedParsePort.value;

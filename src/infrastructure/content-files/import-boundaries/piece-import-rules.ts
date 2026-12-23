@@ -293,7 +293,7 @@ const mapPackageImportToRefusals = (request: {
   readonly typePackages: readonly string[];
 }): readonly PieceImportRefusal[] => {
   const { specifier } = request;
-  if (request.binding === "value") return [{ specifier, reason: "value-import-of-package" }];
+  if (request.binding !== "type-only") return [{ specifier, reason: "value-import-of-package" }];
   return request.typePackages.includes(specifier)
     ? []
     : [{ specifier, reason: "package-not-listed" }];

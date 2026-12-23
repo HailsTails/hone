@@ -81,10 +81,12 @@ export const createRepositoryImportsReader =
         });
   };
 
-const createModuleImportsReader =
-  (options: { readonly parse: TypeScriptParsePort }): ReadImports<ModuleImport> =>
-  (request) =>
-    createWrittenImportsReader(options)(request).map(mapWrittenImportToModuleImport);
+const createModuleImportsReader = (options: {
+  readonly parse: TypeScriptParsePort;
+}): ReadImports<ModuleImport> => {
+  const readWrittenImports = createWrittenImportsReader(options);
+  return (request) => readWrittenImports(request).map(mapWrittenImportToModuleImport);
+};
 
 export const readRepositoryImports = createRepositoryImportsReader({
   load: loadParsePort,
