@@ -35,7 +35,7 @@ const mapSettingsFaultToStop = (request: {
       return createStop({
         kind: "file-malformed",
         path,
-        detail: { kind: "unconverted", text: fault.detail },
+        detail: { kind: "settings-file", faults: fault.faults },
       });
     case "reserved-rule-set-name":
     case "rule-set-name-collision":

@@ -1,14 +1,20 @@
 import { z } from "zod";
 
+import type { TextForm } from "../../domain/report/field-refused.ts";
 import { mapEditionsToOrder, isEdition } from "../../domain/rule-set/edition-reach.ts";
 import type { ClauseEditions, Edition } from "../../domain/rule-set/edition-types.ts";
 import type { Equal } from "../engines/protocol/runner-module/type-equality.ts";
-import { brandedTextSchema } from "./branded-schema.ts";
+import { createBrandedTextSchema } from "./branded-schema.ts";
 
-export const editionSchema = brandedTextSchema({
-  text: z.string(),
+export const editionSchema = createBrandedTextSchema({
+  text: z.string().check(
+    z.stringFormat<TextForm>("edition", isEdition, {
+      error: "not an edition: a whole number from 1, written as text",
+      abort: true,
+    }),
+  ),
   isBranded: isEdition,
-  refusal: "not an edition: a whole number from 1, written as text",
+  form: "edition",
 });
 
 export const FIRST_EDITION: Edition = editionSchema.parse("1");

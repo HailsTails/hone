@@ -263,6 +263,28 @@ const versionTwoNamesFaultSchema = z.discriminatedUnion("kind", [
   z.strictObject({ kind: z.literal("check-named-twice"), check: checkAddressTextSchema }),
 ]);
 
+const settingsFaultSchema = z.discriminatedUnion("kind", [
+  fieldRefusedSchema,
+  z.strictObject({ kind: z.literal("layer-named-twice"), layer: z.string() }),
+  z.strictObject({ kind: z.literal("layer-folder-listed-twice"), folder: z.string() }),
+  z.strictObject({
+    kind: z.literal("later-layer-reached"),
+    layer: z.string(),
+    reached: z.string(),
+  }),
+  z.strictObject({
+    kind: z.literal("layer-reached-twice"),
+    layer: z.string(),
+    reached: z.string(),
+  }),
+  z.strictObject({ kind: z.literal("suffix-in-two-roles"), suffix: z.string() }),
+  z.strictObject({ kind: z.literal("folder-in-two-roles"), folder: z.string() }),
+  z.strictObject({
+    kind: z.literal("settings-unknown"),
+    settings: z.array(z.string()).readonly(),
+  }),
+]);
+
 const malformedDetailSchema = z.discriminatedUnion("kind", [
   parserTextSchema,
   unconvertedTextSchema,
@@ -284,6 +306,10 @@ const malformedDetailSchema = z.discriminatedUnion("kind", [
   z.strictObject({
     kind: z.literal("version-two-names"),
     faults: z.array(versionTwoNamesFaultSchema).readonly(),
+  }),
+  z.strictObject({
+    kind: z.literal("settings-file"),
+    faults: z.array(settingsFaultSchema).readonly(),
   }),
   z.strictObject({
     kind: z.literal("exceptions-file"),

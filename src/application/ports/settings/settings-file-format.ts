@@ -1,4 +1,5 @@
 import type { LayersObjectForm } from "../../../domain/records/upgrade/layers-mapping.ts";
+import type { FieldRefused } from "../../../domain/report/field-refused.ts";
 import type { Result } from "../../../domain/result.ts";
 import type { DeclaredLayer } from "../../../domain/settings/conventions.ts";
 import type { SettingsFile, SettingsFileFault } from "../../../domain/settings/settings-file.ts";
@@ -26,7 +27,7 @@ export type StatedSetting =
 
 export type LayersObjectFormReading =
   | { readonly kind: "not-object-form" }
-  | { readonly kind: "malformed"; readonly detail: string }
+  | { readonly kind: "malformed"; readonly fields: readonly FieldRefused[] }
   | { readonly kind: "object-form"; readonly layers: LayersObjectForm };
 
 export type SettingsFileFormat = {

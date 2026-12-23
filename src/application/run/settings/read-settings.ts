@@ -108,7 +108,7 @@ const createSettingsMalformed = (request: {
   },
 });
 
-const parsedSettingsFile = (
+const readVersionTwoSettingsFile = (
   request: Pick<NamedSettingsRequest, "sources" | "settingsFormat">,
 ): Result<
   SettingsDocument & { readonly file: VersionTwoSettingsFile },
@@ -128,7 +128,14 @@ const parsedSettingsFile = (
       error: { kind: "upgrade-needed", path: document.value.path, outdated: "layers-object-form" },
     };
   return file.error.kind === "malformed"
-    ? createSettingsMalformed({ path: document.value.path, text: file.error.detail })
+    ? {
+        outcome: "failed",
+        error: {
+          kind: "file-malformed",
+          path: document.value.path,
+          detail: { kind: "settings-file", faults: file.error.faults },
+        },
+      }
     : { outcome: "failed", error: file.error };
 };
 
@@ -306,7 +313,7 @@ export const readNamedSettingsFile = (request: {
 export const readNamedSettings = (
   request: NamedSettingsRequest,
 ): Result<NamedSettingsReading, SettingsFailure> => {
-  const parsed = parsedSettingsFile(request);
+  const parsed = readVersionTwoSettingsFile(request);
   return parsed.outcome === "failed"
     ? parsed
     : readNamedSettingsFile({ ...request, file: parsed.value.file, path: parsed.value.path });

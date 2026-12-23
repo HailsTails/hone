@@ -1,20 +1,16 @@
 import { z } from "zod";
 
+import type { TextForm } from "../../domain/report/field-refused.ts";
 import { type DeclaredLayer, LAYER_ROLES, type Layer } from "../../domain/settings/conventions.ts";
-import { brandedRepoPathSchema, repoPathTextSchema } from "../hone-records-folder/repo-path.ts";
+import type { LayersFault } from "../../domain/settings/settings-fault.ts";
+import { literalRepoPathSchema } from "../hone-records-folder/repo-path.ts";
 
 const LAYER_NAME = /^[\w-]+$/;
 
-const layerFolderSchema = brandedRepoPathSchema({
-  text: repoPathTextSchema.refine((folder) => !folder.includes("*"), {
-    error: "a layer lists folders git tracks, not globs",
-  }),
-});
-
 const layerWireSchema = z.strictObject({
-  name: z.string().regex(LAYER_NAME, { error: "a layer name is one name part, such as domain" }),
+  name: z.stringFormat<TextForm>("layer-name", LAYER_NAME),
   role: z.enum(LAYER_ROLES),
-  folders: z.array(layerFolderSchema).min(1),
+  folders: z.array(literalRepoPathSchema).min(1),
   reaches: z.array(z.string()).optional(),
 });
 
@@ -26,35 +22,36 @@ const mapValuesToRepeated = (values: readonly string[]): readonly string[] =>
       values.indexOf(listed) === position && values.lastIndexOf(listed) !== position,
   );
 
-const mapLayerToReachRefusals = (request: {
-  readonly layer: LayerWire;
+const mapLayerToReachFaults = (request: {
+  readonly layer: Layer;
   readonly earlier: readonly string[];
-}): readonly string[] => {
-  const reaches = request.layer.reaches ?? [];
+}): readonly LayersFault[] => {
+  const { name: layer, reaches } = request.layer;
   return [
     ...reaches
       .filter((reached) => !request.earlier.includes(reached))
-      .map(
-        (reached) =>
-          `${request.layer.name} reaches ${reached}, which is not listed before it; a layer reaches only earlier layers`,
-      ),
-    ...mapValuesToRepeated(reaches).map(
-      (reached) => `${request.layer.name} reaches ${reached} more than once`,
-    ),
+      .map((reached): LayersFault => ({ kind: "later-layer-reached", layer, reached })),
+    ...mapValuesToRepeated(reaches).map((reached): LayersFault => ({
+      kind: "layer-reached-twice",
+      layer,
+      reached,
+    })),
   ];
 };
 
-const mapLayersToRefusals = (layers: readonly LayerWire[]): readonly string[] => {
+export const mapLayersToFaults = (layers: readonly Layer[]): readonly LayersFault[] => {
   const names = layers.map(({ name }) => name);
   return [
-    ...mapValuesToRepeated(names).map(
-      (name) => `${name} names more than one layer; a layer name is used once`,
-    ),
-    ...mapValuesToRepeated(layers.flatMap(({ folders }) => folders)).map(
-      (folder) => `${folder} is listed more than once; a folder belongs to one layer, once`,
-    ),
+    ...mapValuesToRepeated(names).map((layer): LayersFault => ({
+      kind: "layer-named-twice",
+      layer,
+    })),
+    ...mapValuesToRepeated(layers.flatMap(({ folders }) => folders)).map((folder): LayersFault => ({
+      kind: "layer-folder-listed-twice",
+      folder,
+    })),
     ...layers.flatMap((layer, index) =>
-      mapLayerToReachRefusals({ layer, earlier: names.slice(0, index) }),
+      mapLayerToReachFaults({ layer, earlier: names.slice(0, index) }),
     ),
   ];
 };
@@ -71,12 +68,7 @@ const mapLayerWireToLayer = (request: {
 
 export const layersWireSchema = z
   .array(layerWireSchema)
-  .min(1, { error: "layers lists at least one layer" })
-  .superRefine((layers, context) => {
-    mapLayersToRefusals(layers).forEach((message) => {
-      context.addIssue({ code: "custom", message });
-    });
-  })
+  .min(1)
   .transform((layers): readonly Layer[] =>
     layers.map((layer, index) =>
       mapLayerWireToLayer({

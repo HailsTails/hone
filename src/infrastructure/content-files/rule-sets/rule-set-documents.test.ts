@@ -245,6 +245,75 @@ describe("clauseCasesSchema", () => {
   });
 });
 
+describe("clauseCasesSchema layers", () => {
+  it("reads the layers a case declares", () => {
+    const cases = {
+      flag: [{ name: "flagged", fileName: "a.ts", source: "", expectedLines: [1] }],
+      allow: [
+        {
+          name: "allowed",
+          fileName: "b.ts",
+          source: "",
+          expectedLines: [],
+          layers: [{ name: "domain", role: "domain", folders: ["src/domain"], reaches: [] }],
+        },
+      ],
+    };
+
+    const parsed = clauseCasesSchema.safeParse(cases);
+
+    expect(parsed).toEqual({ success: true, data: cases });
+  });
+
+  it.each([
+    {
+      layers: [
+        { name: "domain", role: "domain", folders: ["src/domain"] },
+        { name: "domain", role: "domain", folders: ["src/model"] },
+      ],
+      fault: { kind: "layer-named-twice", layer: "domain" },
+    },
+    {
+      layers: [
+        { name: "domain", role: "domain", folders: ["src/shared"] },
+        { name: "app", role: "application", folders: ["src/shared"] },
+      ],
+      fault: { kind: "layer-folder-listed-twice", folder: "src/shared" },
+    },
+    {
+      layers: [
+        { name: "domain", role: "domain", folders: ["src/domain"], reaches: ["app"] },
+        { name: "app", role: "application", folders: ["src/app"] },
+      ],
+      fault: { kind: "later-layer-reached", layer: "domain", reached: "app" },
+    },
+    {
+      layers: [
+        { name: "domain", role: "domain", folders: ["src/domain"] },
+        { name: "app", role: "application", folders: ["src/app"], reaches: ["domain", "domain"] },
+      ],
+      fault: { kind: "layer-reached-twice", layer: "app", reached: "domain" },
+    },
+  ])("refuses a case whose layers hold the fault $fault.kind", ({ layers, fault }) => {
+    const cases = {
+      flag: [{ name: "flagged", fileName: "a.ts", source: "", expectedLines: [1], layers }],
+      allow: [{ name: "allowed", fileName: "b.ts", source: "", expectedLines: [] }],
+    };
+
+    const parsed = clauseCasesSchema.safeParse(cases);
+
+    assert(!parsed.success);
+    expect(parsed.error.issues).toEqual([
+      {
+        code: "custom",
+        path: ["flag", 0, "layers"],
+        message: expect.any(String),
+        params: fault,
+      },
+    ]);
+  });
+});
+
 describe("clauseSettingDeclarationsSchema", () => {
   it("reads each declared setting with its default and choices", () => {
     const declared = { severity: { default: "error", choices: ["error", "warn"] } };

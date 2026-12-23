@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
-import { repoPathSchema } from "./repo-path.ts";
+import { readDocumentFields } from "../content-files/document-fields.ts";
+import { literalRepoPathSchema, repoPathSchema } from "./repo-path.ts";
 
 const ACCEPTED = [
   "a.ts",
@@ -54,5 +55,45 @@ describe("repoPathSchema", () => {
     const parsed = repoPathSchema.safeParse("src/é.ts");
 
     expect(parsed).toEqual({ success: true, data: "src/é.ts" });
+  });
+
+  it("names the form that text of another shape breaks", () => {
+    const read = readDocumentFields({ schema: repoPathSchema, document: "/src" });
+
+    expect(read).toEqual({
+      outcome: "failed",
+      error: [
+        { kind: "field-refused", path: [], refusal: { kind: "text-misformed", form: "repo-path" } },
+      ],
+    });
+  });
+});
+
+describe("literalRepoPathSchema", () => {
+  it("keeps a path that names one place", () => {
+    const parsed = literalRepoPathSchema.safeParse("src/é.ts");
+
+    expect(parsed).toEqual({ success: true, data: "src/é.ts" });
+  });
+
+  it.each(["src/*.ts", "src/**", "/src"])("refuses %j", (text) => {
+    const parsed = literalRepoPathSchema.safeParse(text);
+
+    expect(parsed.success).toBe(false);
+  });
+
+  it("names the form that text of another shape breaks", () => {
+    const read = readDocumentFields({ schema: literalRepoPathSchema, document: "src/*.ts" });
+
+    expect(read).toEqual({
+      outcome: "failed",
+      error: [
+        {
+          kind: "field-refused",
+          path: [],
+          refusal: { kind: "text-misformed", form: "repo-path-without-wildcards" },
+        },
+      ],
+    });
   });
 });

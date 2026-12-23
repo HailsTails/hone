@@ -1,14 +1,30 @@
 import { describe, expect, it } from "vitest";
 
+import { readDocumentFields } from "./document-fields.ts";
 import { clauseEditionsSchema, editionSchema, FIRST_EDITION } from "./edition.ts";
 
 describe("editionSchema", () => {
   it.each(["1", "2", "10"])("accepts %j", (text) => {
-    expect(editionSchema.safeParse(text)).toEqual({ success: true, data: text });
+    const parsed = editionSchema.safeParse(text);
+
+    expect(parsed).toEqual({ success: true, data: text });
   });
 
   it.each(["", "0", "01", "1.0", "v2", "latest", 2])("refuses %j", (text) => {
-    expect(editionSchema.safeParse(text).success).toBe(false);
+    const parsed = editionSchema.safeParse(text);
+
+    expect(parsed.success).toBe(false);
+  });
+
+  it("names the form that text of another shape breaks", () => {
+    const read = readDocumentFields({ schema: editionSchema, document: "v2" });
+
+    expect(read).toEqual({
+      outcome: "failed",
+      error: [
+        { kind: "field-refused", path: [], refusal: { kind: "text-misformed", form: "edition" } },
+      ],
+    });
   });
 });
 
@@ -20,7 +36,9 @@ describe("FIRST_EDITION", () => {
 
 describe("clauseEditionsSchema", () => {
   it("is the first edition alone when a piece declares none", () => {
-    expect(clauseEditionsSchema.parse(undefined)).toEqual({
+    const editions = clauseEditionsSchema.parse(undefined);
+
+    expect(editions).toEqual({
       declared: ["1"],
       default: "1",
       latest: "1",
@@ -28,7 +46,9 @@ describe("clauseEditionsSchema", () => {
   });
 
   it("defaults to the first declared edition and reaches the last", () => {
-    expect(clauseEditionsSchema.parse(["1", "2", "3"])).toEqual({
+    const editions = clauseEditionsSchema.parse(["1", "2", "3"]);
+
+    expect(editions).toEqual({
       declared: ["1", "2", "3"],
       default: "1",
       latest: "3",
@@ -36,7 +56,9 @@ describe("clauseEditionsSchema", () => {
   });
 
   it("keeps a single declared edition as both default and latest", () => {
-    expect(clauseEditionsSchema.parse(["2"])).toEqual({
+    const editions = clauseEditionsSchema.parse(["2"]);
+
+    expect(editions).toEqual({
       declared: ["2"],
       default: "2",
       latest: "2",
@@ -50,6 +72,23 @@ describe("clauseEditionsSchema", () => {
     { name: "numerically unordered", editions: ["2", "10", "3"] },
     { name: "malformed", editions: ["1", "two"] },
   ])("refuses a $name list", ({ editions }) => {
-    expect(clauseEditionsSchema.safeParse(editions).success).toBe(false);
+    const parsed = clauseEditionsSchema.safeParse(editions);
+
+    expect(parsed.success).toBe(false);
+  });
+
+  it("says nothing of the order of a list holding text that is no edition", () => {
+    const read = readDocumentFields({ schema: clauseEditionsSchema, document: ["2", "one"] });
+
+    expect(read).toEqual({
+      outcome: "failed",
+      error: [
+        {
+          kind: "field-refused",
+          path: [1],
+          refusal: { kind: "text-misformed", form: "edition" },
+        },
+      ],
+    });
   });
 });

@@ -1,10 +1,12 @@
 import {
+  CHECK_ADDRESS_FORM,
   CHECK_ADDRESS_SEPARATOR,
   type CheckAddressText,
   isCheckAddressText,
 } from "../language-layer/check-address-text.ts";
 import type { CheckAddress } from "../language-layer/symptom-catalogue.ts";
 import type { ClauseAddress } from "../rule-set/clause-address-types.ts";
+import { RULE_SET_SEPARATOR } from "../rule-set/rule-set-facts.ts";
 import {
   type OwnedName,
   ownedNameOf,
@@ -16,6 +18,8 @@ export type ListedAddress = {
   readonly ruleSet: ClauseAddress["ruleSet"];
   readonly check: CheckAddressText;
 };
+
+export const LISTED_ADDRESS_FORM = `[<ruleSet>${RULE_SET_SEPARATOR}]${CHECK_ADDRESS_FORM}`;
 
 export const listedAddressOf = (request: { readonly text: string }): ListedAddress | undefined => {
   const owned = ownedNameOf({ text: request.text });

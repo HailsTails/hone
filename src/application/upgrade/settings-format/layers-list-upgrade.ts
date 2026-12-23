@@ -19,7 +19,7 @@ export const runLayersListUpgrade = (request: {
   const reading = settingsFormat.readLayersObjectForm({ document: request.document });
   if (reading.kind === "not-object-form") return { outcome: "ok", value: { kind: "unchanged" } };
   if (reading.kind === "malformed")
-    return { outcome: "failed", error: { kind: "malformed", detail: reading.detail } };
+    return { outcome: "failed", error: { kind: "malformed", faults: reading.fields } };
   const document = settingsFormat.mapLayersToDocument({
     document: request.document,
     layers: mapLayerFoldersToLayers(reading.layers),

@@ -365,7 +365,16 @@ describe("runVersionTwoUpgrade", () => {
       settingsFormat: {
         fileOf: (): ReturnType<SettingsFileFormat["fileOf"]> => ({
           outcome: "failed",
-          error: { kind: "malformed", detail: "layers hold no list" },
+          error: {
+            kind: "malformed",
+            faults: [
+              {
+                kind: "field-refused",
+                path: ["layers"],
+                refusal: { kind: "wrong-type", type: "array" },
+              },
+            ],
+          },
         }),
         mapSettingsToDocument: vi.fn<SettingsFileFormat["mapSettingsToDocument"]>(),
         mapDocumentToText: vi.fn<SettingsFileFormat["mapDocumentToText"]>(),
@@ -386,7 +395,16 @@ describe("runVersionTwoUpgrade", () => {
       error: {
         kind: "file-malformed",
         path: "/repo/team.json",
-        detail: { kind: "unconverted", text: "layers hold no list" },
+        detail: {
+          kind: "settings-file",
+          faults: [
+            {
+              kind: "field-refused",
+              path: ["layers"],
+              refusal: { kind: "wrong-type", type: "array" },
+            },
+          ],
+        },
       },
     });
   });
@@ -441,11 +459,29 @@ describe("runVersionTwoUpgrade", () => {
   });
   it.each([
     {
-      fault: { kind: "malformed", detail: "checks must be an object" },
+      fault: {
+        kind: "malformed",
+        faults: [
+          {
+            kind: "field-refused",
+            path: ["checks"],
+            refusal: { kind: "wrong-type", type: "object" },
+          },
+        ],
+      },
       stop: {
         kind: "file-malformed",
         path: "/repo/second.json",
-        detail: { kind: "unconverted", text: "checks must be an object" },
+        detail: {
+          kind: "settings-file",
+          faults: [
+            {
+              kind: "field-refused",
+              path: ["checks"],
+              refusal: { kind: "wrong-type", type: "object" },
+            },
+          ],
+        },
       },
     },
     {
