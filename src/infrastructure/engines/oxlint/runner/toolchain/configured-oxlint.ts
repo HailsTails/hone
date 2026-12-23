@@ -13,6 +13,7 @@ import type { ReadonlyJsonValue } from "../../../../../domain/settings/json-valu
 import { createDefaultFileTextPort } from "../../../../node/file-system/file-system-port.ts";
 import { withTemporaryDirectory } from "../../../../node/file-system/temporary-directory-port.ts";
 import { createDefaultPathPort } from "../../../../node/path-port.ts";
+import { mapTemporaryDirectoryFailureToText } from "../../../../printed-report/temporary-directory-failure-text.ts";
 import { createSlashedPath } from "../../../protocol/toolchain/slashed-path.ts";
 import { listUntypedRules, mapToShortRuleId, type SelectedOxlintRule } from "../selected-rule.ts";
 import { createMeasurementConfiguration } from "./measurement-configuration.ts";
@@ -447,7 +448,9 @@ export const runConfiguredOxlint = (
           });
     if (observed.outcome === "failed")
       return observed.error.kind === "temporary-directory-failed"
-        ? createToolFailure({ detail: observed.error.detail })
+        ? createToolFailure({
+            detail: mapTemporaryDirectoryFailureToText({ failure: observed.error.failure }),
+          })
         : { outcome: "failed", error: observed.error };
     return { outcome: "ok", value: { state: "included", ...observed.value } };
   } catch (thrown) {
