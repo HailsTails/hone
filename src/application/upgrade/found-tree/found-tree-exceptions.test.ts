@@ -23,8 +23,6 @@ const createReadingRepository = (request: {
   readonly read: ReturnType<ExceptionRepository["read"]>;
 }): ExceptionRepository => ({
   read: vi.fn<ExceptionRepository["read"]>().mockReturnValue(request.read),
-  add: vi.fn<ExceptionRepository["add"]>(),
-  remove: vi.fn<ExceptionRepository["remove"]>(),
   moveToSplitLayout: vi.fn<ExceptionRepository["moveToSplitLayout"]>(),
 });
 
