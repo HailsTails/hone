@@ -10,7 +10,7 @@ describe("VENDOR_BOUNDARIES", () => {
       sources: [
         {
           file: "src/infrastructure/engines/walker/runner/pieces/dependency-files.ts",
-          imports: [{ specifier: "yaml", kind: "import", form: "value", names: ["parseDocument"] }],
+          imports: [{ specifier: "yaml", form: "value" }],
         },
       ],
       boundaries: VENDOR_BOUNDARIES,
@@ -165,12 +165,12 @@ describe("VENDOR_BOUNDARIES", () => {
     "refuses, for $boundary, a $form import of $specifier in $file",
     ({ boundary, file, specifier, form }) => {
       const outside = findImportsOutside({
-        sources: [{ file, imports: [{ specifier, kind: "import", form, names: [] }] }],
+        sources: [{ file, imports: [{ specifier, form }] }],
         boundaries: VENDOR_BOUNDARIES,
         path: createPathPort({ flavour: "posix", workingDirectory: () => "/" }),
       });
 
-      expect(outside).toEqual([{ boundary, file, specifier, kind: "import", form, names: [] }]);
+      expect(outside).toEqual([{ boundary, file, specifier, form }]);
     },
   );
 });

@@ -91,17 +91,32 @@ describe("createImportSpecifierSites", () => {
   });
 
   it.each([
-    { name: "a computed dynamic import", text: "const module = await import(name);\n", line: 1 },
-    { name: "a computed require", text: "\nconst names = require(name);\n", line: 2 },
-    { name: "a mock path with a substitution", text: "vi.mock(`./${name}`);\n", line: 1 },
-  ])("names the line of $name as a computed site", ({ text, line }) => {
+    {
+      name: "a computed dynamic import",
+      text: "const module = await import(name);\n",
+      written: "name",
+      line: 1,
+    },
+    {
+      name: "a computed require",
+      text: "\nconst names = require(name);\n",
+      written: "name",
+      line: 2,
+    },
+    {
+      name: "a mock path with a substitution",
+      text: "vi.mock(`./${name}`);\n",
+      written: "`./${name}`",
+      line: 1,
+    },
+  ])("names the line and source text of $name as a computed site", ({ text, written, line }) => {
     const script = createRepoPath(SCRIPT);
     assert(script.outcome === "ok");
     const readSites = createImportSpecifierSites({ parse: createParsePort({ syntaxApi }) });
 
     const found = readSites({ file: script.value, text });
 
-    expect(found).toStrictEqual([{ site: "computed", line }]);
+    expect(found).toStrictEqual([{ site: "computed", text: written, line }]);
   });
 
   it("finds no sites in a file that is not a script", () => {
@@ -164,7 +179,48 @@ describe("mapNodeToWrittenImports", () => {
       form: "import-from",
       position: 23,
     },
-    { source: 'import { type A } from "x";', binding: "value", form: "import-from", position: 23 },
+    {
+      source: 'import { type A } from "x";',
+      binding: "named-types",
+      form: "import-from",
+      position: 23,
+    },
+    {
+      source: 'import { type A, B } from "x";',
+      binding: "value",
+      form: "import-from",
+      position: 26,
+    },
+    {
+      source: 'import a, { type B } from "x";',
+      binding: "value",
+      form: "import-from",
+      position: 26,
+    },
+    {
+      source: 'import {} from "x";',
+      binding: "named-types",
+      form: "import-from",
+      position: 15,
+    },
+    {
+      source: 'import * as a from "x";',
+      binding: "value",
+      form: "import-from",
+      position: 19,
+    },
+    {
+      source: 'export { type A } from "x";',
+      binding: "named-types",
+      form: "export-from",
+      position: 23,
+    },
+    {
+      source: 'export { type A, B } from "x";',
+      binding: "value",
+      form: "export-from",
+      position: 26,
+    },
     { source: 'export * from "x";', binding: "value", form: "export-from", position: 14 },
     {
       source: 'export type { A } from "x";',
@@ -257,7 +313,13 @@ describe("mapNodeToWrittenImports", () => {
           specifier: { site: "literal", text: "x", start: 17, end: 18, line: 1 },
         },
       ],
-      [{ form: "import-call", position: 31, specifier: { site: "computed", line: 2 } }],
+      [
+        {
+          form: "import-call",
+          position: 31,
+          specifier: { site: "computed", text: "name", line: 2 },
+        },
+      ],
     ]);
   });
 });

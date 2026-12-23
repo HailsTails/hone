@@ -33,7 +33,7 @@ const importSpecifierSiteSchema = z.discriminatedUnion("site", [
       line: lineSchema,
     })
     .readonly(),
-  z.object({ site: z.literal("computed"), line: lineSchema }).readonly(),
+  z.object({ site: z.literal("computed"), text: z.string(), line: lineSchema }).readonly(),
 ]);
 
 export const isImportSpecifierSiteSchemaEqual: Equal<

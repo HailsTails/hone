@@ -8,6 +8,9 @@ import type {
 import { MODULE_MOCK_RECEIVERS } from "./pieces/module-mock-call.ts";
 import type {
   ExportDeclaration,
+  ExportSpecifier,
+  ImportDeclaration,
+  ImportSpecifier,
   SyntaxApi,
   SyntaxNode,
   SyntaxTree,
@@ -45,9 +48,35 @@ type WrittenSpecifier = ImportForm & { readonly expression: SyntaxNode };
 
 type CallForm = Extract<WrittenImport["form"], "import-call" | "require-call" | "module-mock">;
 
-const mapDeclarationToBinding = (
-  declaration: Pick<ExportDeclaration, "isTypeOnly">,
-): ImportBinding => (declaration.isTypeOnly ? "type-only" : "value");
+const mapElementsToBinding = (
+  elements: readonly (ImportSpecifier | ExportSpecifier)[],
+): ImportBinding => (elements.every(({ isTypeOnly }) => isTypeOnly) ? "named-types" : "value");
+
+export const mapImportDeclarationToBinding = (request: {
+  readonly syntaxApi: SyntaxApi;
+  readonly declaration: ImportDeclaration;
+}): ImportBinding => {
+  const clause = request.declaration.importClause;
+  if (clause === undefined) return "value";
+  if (clause.isTypeOnly) return "type-only";
+  const bindings = clause.namedBindings;
+  return clause.name === undefined &&
+    bindings !== undefined &&
+    request.syntaxApi.isNamedImports(bindings)
+    ? mapElementsToBinding(bindings.elements)
+    : "value";
+};
+
+const mapExportDeclarationToBinding = (request: {
+  readonly syntaxApi: SyntaxApi;
+  readonly declaration: ExportDeclaration;
+}): ImportBinding => {
+  const { exportClause, isTypeOnly } = request.declaration;
+  if (isTypeOnly) return "type-only";
+  return exportClause !== undefined && request.syntaxApi.isNamedExports(exportClause)
+    ? mapElementsToBinding(exportClause.elements)
+    : "value";
+};
 
 const mapCallToForm = (request: {
   readonly syntaxApi: SyntaxApi;
@@ -91,7 +120,7 @@ const mapNodeToSpecifier = (request: {
       ? { form: "side-effect-import", expression: moduleSpecifier }
       : {
           form: "import-from",
-          binding: mapDeclarationToBinding(importClause),
+          binding: mapImportDeclarationToBinding({ syntaxApi, declaration: node }),
           expression: moduleSpecifier,
         };
   }
@@ -100,7 +129,7 @@ const mapNodeToSpecifier = (request: {
       ? undefined
       : {
           form: "export-from",
-          binding: mapDeclarationToBinding(node),
+          binding: mapExportDeclarationToBinding({ syntaxApi, declaration: node }),
           expression: node.moduleSpecifier,
         };
   }
@@ -110,7 +139,7 @@ const mapNodeToSpecifier = (request: {
   ) {
     return {
       form: "import-equals",
-      binding: mapDeclarationToBinding(node),
+      binding: node.isTypeOnly ? "type-only" : "value",
       expression: node.moduleReference.expression,
     };
   }
@@ -140,7 +169,7 @@ const mapExpressionToSite = (request: {
         end: expression.getEnd() - QUOTE_LENGTH,
         line,
       }
-    : { site: "computed", line };
+    : { site: "computed", text: expression.getText(tree), line };
 };
 
 export const mapNodeToWrittenImports = (request: {

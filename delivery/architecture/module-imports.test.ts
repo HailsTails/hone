@@ -1,103 +1,131 @@
-import { assert, describe, expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 
-import {
-  defaultTypeScriptPeers,
-  loadParsePort,
-} from "../../src/infrastructure/engines/walker/runner/toolchain/typescript-toolchain.ts";
-import { createModuleImportsReader } from "./module-imports.ts";
+import type { WrittenImport } from "../../src/domain/runner/written-import-types.ts";
+import { mapWrittenImportToModuleImport } from "./module-imports.ts";
 
-describe("createModuleImportsReader", () => {
-  it.each([
+describe("mapWrittenImportToModuleImport", () => {
+  it.each<{ readonly written: WrittenImport; readonly expected: string }>([
     {
-      form: "a default and a named value import, by the name the package exports",
-      text: 'import loaded, { parse as read } from "zod";\n',
-      expected: [{ specifier: "zod", kind: "import", form: "value", names: ["loaded", "parse"] }],
+      written: {
+        form: "import-from",
+        binding: "value",
+        position: 0,
+        specifier: { site: "literal", text: "zod", start: 1, end: 4, line: 1 },
+      },
+      expected: "value",
     },
     {
-      form: "a type-only namespace import",
-      text: 'import type * as zod from "zod";\n',
-      expected: [{ specifier: "zod", kind: "import", form: "type-only", names: ["* as zod"] }],
+      written: {
+        form: "import-from",
+        binding: "type-only",
+        position: 0,
+        specifier: { site: "literal", text: "zod", start: 1, end: 4, line: 1 },
+      },
+      expected: "type-only",
     },
     {
-      form: "an import that binds nothing",
-      text: 'import "zod/side-effect";\n',
-      expected: [{ specifier: "zod/side-effect", kind: "import", form: "value", names: [] }],
+      written: {
+        form: "import-from",
+        binding: "named-types",
+        position: 0,
+        specifier: { site: "literal", text: "zod", start: 1, end: 4, line: 1 },
+      },
+      expected: "value",
     },
     {
-      form: "a named re-export, by the name the package exports",
-      text: 'export { parse as read } from "zod";\n',
-      expected: [{ specifier: "zod", kind: "re-export", form: "value", names: ["parse"] }],
+      written: {
+        form: "export-from",
+        binding: "type-only",
+        position: 0,
+        specifier: { site: "literal", text: "zod", start: 1, end: 4, line: 1 },
+      },
+      expected: "type-only",
     },
     {
-      form: "a type-only re-export of everything",
-      text: 'export type * from "zod";\n',
-      expected: [{ specifier: "zod", kind: "re-export", form: "type-only", names: ["*"] }],
+      written: {
+        form: "export-from",
+        binding: "named-types",
+        position: 0,
+        specifier: { site: "literal", text: "zod", start: 1, end: 4, line: 1 },
+      },
+      expected: "value",
     },
     {
-      form: "a namespace re-export",
-      text: 'export * as zod from "zod";\n',
-      expected: [{ specifier: "zod", kind: "re-export", form: "value", names: ["* as zod"] }],
+      written: {
+        form: "import-equals",
+        binding: "type-only",
+        position: 0,
+        specifier: { site: "literal", text: "zod", start: 1, end: 4, line: 1 },
+      },
+      expected: "type-only",
     },
     {
-      form: "an import-equals declaration",
-      text: 'import zod = require("zod");\n',
-      expected: [{ specifier: "zod", kind: "import-equals", form: "value", names: ["zod"] }],
+      written: {
+        form: "import-equals",
+        binding: "value",
+        position: 0,
+        specifier: { site: "literal", text: "zod", start: 1, end: 4, line: 1 },
+      },
+      expected: "value",
     },
     {
-      form: "a type-only import-equals declaration",
-      text: 'import type zod = require("zod");\n',
-      expected: [{ specifier: "zod", kind: "import-equals", form: "type-only", names: ["zod"] }],
+      written: {
+        form: "import-type",
+        position: 0,
+        specifier: { site: "literal", text: "zod", start: 1, end: 4, line: 1 },
+      },
+      expected: "type-only",
     },
     {
-      form: "an import type",
-      text: 'type Schema = import("zod").ZodType;\n',
-      expected: [{ specifier: "zod", kind: "import-type", form: "type-only", names: [] }],
+      written: {
+        form: "side-effect-import",
+        position: 0,
+        specifier: { site: "literal", text: "zod", start: 1, end: 4, line: 1 },
+      },
+      expected: "value",
     },
     {
-      form: "a dynamic import inside a function",
-      text: 'const load = () => import("zod");\n',
-      expected: [{ specifier: "zod", kind: "load", form: "dynamic", names: [] }],
+      written: {
+        form: "import-call",
+        position: 0,
+        specifier: { site: "literal", text: "zod", start: 1, end: 4, line: 1 },
+      },
+      expected: "dynamic",
     },
     {
-      form: "a require call",
-      text: 'const zod = require("zod");\n',
-      expected: [{ specifier: "zod", kind: "load", form: "dynamic", names: [] }],
+      written: {
+        form: "require-call",
+        position: 0,
+        specifier: { site: "literal", text: "zod", start: 1, end: 4, line: 1 },
+      },
+      expected: "dynamic",
     },
     {
-      form: "a computed load, by its source text",
-      text: "const load = (name: string) => import(`./${name}.ts`);\n",
-      expected: [{ specifier: "`./${name}.ts`", kind: "load", form: "dynamic", names: [] }],
+      written: {
+        form: "module-mock",
+        position: 0,
+        specifier: { site: "literal", text: "zod", start: 1, end: 4, line: 1 },
+      },
+      expected: "dynamic",
     },
-    {
-      form: "an import inside a module declaration",
-      text: 'declare module "outer" {\n  import type { Schema } from "zod";\n}\n',
-      expected: [{ specifier: "zod", kind: "import", form: "type-only", names: ["Schema"] }],
-    },
-    {
-      form: "several imports, in source order",
-      text: 'import { z } from "zod";\nexport type { Padding } from "left-pad";\n',
-      expected: [
-        { specifier: "zod", kind: "import", form: "value", names: ["z"] },
-        { specifier: "left-pad", kind: "re-export", form: "type-only", names: ["Padding"] },
-      ],
-    },
-    {
-      form: "nothing from an export of its own and an ordinary call",
-      text: 'export { own };\nconst own = read("zod");\n',
-      expected: [],
-    },
-  ])("reads $form", async ({ text, expected }) => {
-    const parse = await loadParsePort({
-      peers: defaultTypeScriptPeers({
-        installRoot: `${import.meta.dirname}/../..`,
-        installForm: "source",
-      }),
-    });
-    assert(parse.outcome === "ok", "the typescript line loads from the development install");
-    const readModuleImports = createModuleImportsReader({ parse: parse.value });
+  ])(
+    "gives a $written.form with binding $written.binding the form $expected",
+    ({ written, expected }) => {
+      const moduleImport = mapWrittenImportToModuleImport(written);
 
-    const imports = readModuleImports({ file: "a.ts", text });
+      expect(moduleImport).toEqual({ specifier: "zod", form: expected });
+    },
+  );
 
-    expect(imports).toEqual(expected);
+  it("gives a computed specifier its source text", () => {
+    const written: WrittenImport = {
+      form: "import-call",
+      position: 0,
+      specifier: { site: "computed", text: "`./${name}.ts`", line: 3 },
+    };
+
+    const moduleImport = mapWrittenImportToModuleImport(written);
+
+    expect(moduleImport).toEqual({ specifier: "`./${name}.ts`", form: "dynamic" });
   });
 });

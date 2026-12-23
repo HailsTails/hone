@@ -10,17 +10,17 @@ describe("findImportsOutside", () => {
         {
           file: "src/a.ts",
           imports: [
-            { specifier: "zod", kind: "import", form: "value", names: ["z"] },
-            { specifier: "typescript", kind: "import", form: "value", names: ["ts"] },
+            { specifier: "zod", form: "value" },
+            { specifier: "typescript", form: "value" },
           ],
         },
         {
           file: "src/b.test.ts",
-          imports: [{ specifier: "vitest", kind: "import", form: "value", names: ["it"] }],
+          imports: [{ specifier: "vitest", form: "value" }],
         },
         {
           file: "docs/c.ts",
-          imports: [{ specifier: "left-pad", kind: "re-export", form: "type-only", names: ["*"] }],
+          imports: [{ specifier: "left-pad", form: "type-only" }],
         },
       ],
       boundaries: [
@@ -40,25 +40,19 @@ describe("findImportsOutside", () => {
         boundary: "sources",
         file: "src/a.ts",
         specifier: "typescript",
-        kind: "import",
         form: "value",
-        names: ["ts"],
       },
       {
         boundary: "sources",
         file: "docs/c.ts",
         specifier: "left-pad",
-        kind: "re-export",
         form: "type-only",
-        names: ["*"],
       },
       {
         boundary: "tests",
         file: "src/b.test.ts",
         specifier: "vitest",
-        kind: "import",
         form: "value",
-        names: ["it"],
       },
     ]);
   });
