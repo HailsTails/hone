@@ -38,6 +38,72 @@ describe("createRunLoadFailure, a base the change refuses", () => {
   });
 });
 
+describe("createRunLoadFailure, a failure the rule sets own", () => {
+  it.each<TaggedRow>([
+    {
+      name: "rule-sets-share-a-check",
+      source: {
+        kind: "rule-sets-share-a-check",
+        check: "loop-keyword#loops",
+        ruleSets: ["hone", "acme"],
+      },
+      failure: {
+        context: "rule-sets",
+        failure: {
+          kind: "rule-sets-share-a-check",
+          check: "loop-keyword#loops",
+          ruleSets: ["hone", "acme"],
+        },
+      },
+    },
+    {
+      name: "unknown-rule-set",
+      source: { kind: "unknown-rule-set", name: "acme" },
+      failure: { context: "rule-sets", failure: { kind: "unknown-rule-set", name: "acme" } },
+    },
+    {
+      name: "rule-set-invalid",
+      source: {
+        kind: "rule-set-invalid",
+        path: "/repo/acme/names.json",
+        fault: { kind: "path-not-in-repository", file: "/elsewhere/names.json" },
+      },
+      failure: {
+        context: "rule-sets",
+        failure: {
+          kind: "rule-set-invalid",
+          path: "/repo/acme/names.json",
+          fault: { kind: "path-not-in-repository", file: "/elsewhere/names.json" },
+        },
+      },
+    },
+    {
+      name: "rule-set-not-upgraded",
+      source: { kind: "rule-set-not-upgraded", path: "/repo/acme" },
+      failure: {
+        context: "rule-sets",
+        failure: { kind: "rule-set-not-upgraded", path: "/repo/acme" },
+      },
+    },
+    {
+      name: "rule-set-half-upgraded",
+      source: { kind: "rule-set-half-upgraded", path: "/repo/acme", files: ["/repo/acme/a.json"] },
+      failure: {
+        context: "rule-sets",
+        failure: {
+          kind: "rule-set-half-upgraded",
+          path: "/repo/acme",
+          files: ["/repo/acme/a.json"],
+        },
+      },
+    },
+  ])("tags $name as the rule sets'", ({ source, failure }) => {
+    const tagged = createRunLoadFailure({ source });
+
+    expect(tagged).toEqual(failure);
+  });
+});
+
 describe("createRunLoadFailure, a failure no context owns yet", () => {
   it.each<TaggedRow>([
     {
@@ -54,22 +120,6 @@ describe("createRunLoadFailure, a failure no context owns yet", () => {
       failure: {
         context: "shared",
         failure: { kind: "file-unreadable", path: "hone.config.json", detail: "EACCES" },
-      },
-    },
-    {
-      name: "rule-sets-share-a-check",
-      source: {
-        kind: "rule-sets-share-a-check",
-        check: "loop-keyword#loops",
-        ruleSets: ["hone", "acme"],
-      },
-      failure: {
-        context: "shared",
-        failure: {
-          kind: "rule-sets-share-a-check",
-          check: "loop-keyword#loops",
-          ruleSets: ["hone", "acme"],
-        },
       },
     },
     {
