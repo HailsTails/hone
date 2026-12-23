@@ -15,7 +15,7 @@ import { createEdition } from "../../../../domain/rule-set/create-edition.ts";
 import type { Edition } from "../../../../domain/rule-set/edition-types.ts";
 import type { CheckBinding } from "../../../../domain/runner/check-binding.ts";
 import type { PieceFailure } from "../../../../domain/runner/piece-failure-types.ts";
-import type { Layer } from "../../../../domain/settings/conventions.ts";
+import type { Context, Layer } from "../../../../domain/settings/conventions.ts";
 import { everyOk } from "../../../../domain/settings/every-ok.ts";
 import type { TestFiles } from "../../../../domain/settings/test-files.ts";
 import { createPathPort } from "../../../node/path-port.ts";
@@ -66,6 +66,7 @@ const RUN = {
   declaredConfigLookup: undefined,
   testFiles: { suffixes: ["test", "spec"], folders: [], integrationSuffixes: ["integration"] },
   layers: [],
+  contexts: [],
   generated: [],
   fixtures: [],
   uncheckedPaths: [],
@@ -593,6 +594,45 @@ describe("createWalkerRunner run", () => {
     expect(report.outcome).toBe("ok");
     expect(createPreparedCheck.mock.calls).toEqual([
       [{ ...ALPHA_PREPARATION, bindings: [reading], layers, uncheckedFiles: [proof], generated }],
+      [{ ...ALPHA_PREPARATION, bindings: [other] }],
+    ]);
+  });
+
+  it("hands the run's declared contexts to a piece whose check reads them, and none to one that does not", async () => {
+    const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
+    assert(roots.outcome === "ok");
+    const [repoRoot, installRoot] = roots.value;
+    const paths = everyOk({ entries: [ALPHA, "src/walker"] as const, resolve: createRepoPath });
+    assert(paths.outcome === "ok");
+    const [alpha, walkerFolder] = paths.value;
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    const contexts: readonly Context[] = [
+      { name: "walker", folders: [walkerFolder], reaches: ["engines"] },
+    ];
+    const reading = {
+      ...clauseFor({ address: FIRST, module: "reading.ts", edition: firstEdition.value }),
+      conventions: ["contexts"],
+    } satisfies CheckBinding;
+    const other = clauseFor({ address: SECOND, module: "other.ts", edition: firstEdition.value });
+    const createPreparedCheck = createSkippingCheck();
+
+    const report = await runnerWith({
+      fileText: fileTextOf({ read: vi.fn() }),
+      modules: modulesOf({ check: { createPreparedCheck } }),
+    }).run({
+      ...RUN,
+      repoRoot,
+      installRoot,
+      files: [alpha],
+      trackedPaths: [alpha],
+      contexts,
+      bindings: [reading, other],
+    });
+
+    expect(report.outcome).toBe("ok");
+    expect(createPreparedCheck.mock.calls).toEqual([
+      [{ ...ALPHA_PREPARATION, bindings: [reading], contexts, uncheckedFiles: [] }],
       [{ ...ALPHA_PREPARATION, bindings: [other] }],
     ]);
   });

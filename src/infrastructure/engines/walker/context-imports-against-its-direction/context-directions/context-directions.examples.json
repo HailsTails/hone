@@ -1,0 +1,262 @@
+{
+  "flag": [
+    {
+      "name": "an upstream context importing a downstream one",
+      "fileName": "src/catalogue/price-list.ts",
+      "source": "import { placeOrder } from \"../ordering/place-order.ts\";\n\nexport const order = placeOrder;\n",
+      "expectedLines": [1],
+      "contexts": [
+        {
+          "name": "catalogue",
+          "folders": ["src/catalogue"],
+          "reaches": []
+        },
+        {
+          "name": "ordering",
+          "folders": ["src/ordering"],
+          "reaches": ["catalogue"]
+        },
+        {
+          "name": "billing",
+          "folders": ["src/billing"],
+          "reaches": ["catalogue"]
+        }
+      ]
+    },
+    {
+      "name": "a test file importing a context its own context does not reach",
+      "fileName": "src/catalogue/price-list.test.ts",
+      "source": "import { placeOrder } from \"../ordering/place-order.ts\";\n\nexport const ordered = placeOrder;\n",
+      "expectedLines": [1],
+      "contexts": [
+        {
+          "name": "catalogue",
+          "folders": ["src/catalogue"],
+          "reaches": []
+        },
+        {
+          "name": "ordering",
+          "folders": ["src/ordering"],
+          "reaches": ["catalogue"]
+        },
+        {
+          "name": "billing",
+          "folders": ["src/billing"],
+          "reaches": ["catalogue"]
+        }
+      ]
+    },
+    {
+      "name": "a type-only import of a context it does not reach",
+      "fileName": "src/catalogue/price-list.ts",
+      "source": "import type { Order } from \"../ordering/order.ts\";\n\nexport type Priced = Order;\n",
+      "expectedLines": [1],
+      "contexts": [
+        {
+          "name": "catalogue",
+          "folders": ["src/catalogue"],
+          "reaches": []
+        },
+        {
+          "name": "ordering",
+          "folders": ["src/ordering"],
+          "reaches": ["catalogue"]
+        },
+        {
+          "name": "billing",
+          "folders": ["src/billing"],
+          "reaches": ["catalogue"]
+        }
+      ]
+    },
+    {
+      "name": "a context importing a sibling it does not reach",
+      "fileName": "src/billing/invoice.ts",
+      "source": "export { placeOrder } from \"../ordering/place-order.ts\";\n",
+      "expectedLines": [1],
+      "contexts": [
+        {
+          "name": "catalogue",
+          "folders": ["src/catalogue"],
+          "reaches": []
+        },
+        {
+          "name": "ordering",
+          "folders": ["src/ordering"],
+          "reaches": ["catalogue"]
+        },
+        {
+          "name": "billing",
+          "folders": ["src/billing"],
+          "reaches": ["catalogue"]
+        }
+      ]
+    },
+    {
+      "name": "dynamic import and require of a context it does not reach",
+      "fileName": "src/catalogue/price-list.ts",
+      "source": "export const load = () => import(\"../billing/invoice.ts\");\n\nexport const read = () => require(\"../ordering/place-order.ts\");\n",
+      "expectedLines": [1, 3],
+      "contexts": [
+        {
+          "name": "catalogue",
+          "folders": ["src/catalogue"],
+          "reaches": []
+        },
+        {
+          "name": "ordering",
+          "folders": ["src/ordering"],
+          "reaches": ["catalogue"]
+        },
+        {
+          "name": "billing",
+          "folders": ["src/billing"],
+          "reaches": ["catalogue"]
+        }
+      ]
+    }
+  ],
+  "allow": [
+    {
+      "name": "a downstream context importing one it reaches",
+      "fileName": "src/ordering/place-order.ts",
+      "source": "import { readPrices } from \"../catalogue/price-list.ts\";\n\nexport const prices = readPrices;\n",
+      "expectedLines": [],
+      "contexts": [
+        {
+          "name": "catalogue",
+          "folders": ["src/catalogue"],
+          "reaches": []
+        },
+        {
+          "name": "ordering",
+          "folders": ["src/ordering"],
+          "reaches": ["catalogue"]
+        },
+        {
+          "name": "billing",
+          "folders": ["src/billing"],
+          "reaches": ["catalogue"]
+        }
+      ]
+    },
+    {
+      "name": "an import within one context",
+      "fileName": "src/ordering/place-order.ts",
+      "source": "import { createLine } from \"./line.ts\";\n\nexport const line = createLine;\n",
+      "expectedLines": [],
+      "contexts": [
+        {
+          "name": "catalogue",
+          "folders": ["src/catalogue"],
+          "reaches": []
+        },
+        {
+          "name": "ordering",
+          "folders": ["src/ordering"],
+          "reaches": ["catalogue"]
+        },
+        {
+          "name": "billing",
+          "folders": ["src/billing"],
+          "reaches": ["catalogue"]
+        }
+      ]
+    },
+    {
+      "name": "an outside package import",
+      "fileName": "src/catalogue/price-list.ts",
+      "source": "import { z } from \"zod\";\n\nexport const price = z.number();\n",
+      "expectedLines": [],
+      "contexts": [
+        {
+          "name": "catalogue",
+          "folders": ["src/catalogue"],
+          "reaches": []
+        },
+        {
+          "name": "ordering",
+          "folders": ["src/ordering"],
+          "reaches": ["catalogue"]
+        },
+        {
+          "name": "billing",
+          "folders": ["src/billing"],
+          "reaches": ["catalogue"]
+        }
+      ]
+    },
+    {
+      "name": "a file in no context",
+      "fileName": "scripts/seed.ts",
+      "source": "import { placeOrder } from \"../src/ordering/place-order.ts\";\n\nexport const seed = placeOrder;\n",
+      "expectedLines": [],
+      "contexts": [
+        {
+          "name": "catalogue",
+          "folders": ["src/catalogue"],
+          "reaches": []
+        },
+        {
+          "name": "ordering",
+          "folders": ["src/ordering"],
+          "reaches": ["catalogue"]
+        },
+        {
+          "name": "billing",
+          "folders": ["src/billing"],
+          "reaches": ["catalogue"]
+        }
+      ]
+    },
+    {
+      "name": "an import of a file in no context",
+      "fileName": "src/catalogue/price-list.ts",
+      "source": "import { round } from \"../shared/round.ts\";\n\nexport const rounded = round;\n",
+      "expectedLines": [],
+      "contexts": [
+        {
+          "name": "catalogue",
+          "folders": ["src/catalogue"],
+          "reaches": []
+        },
+        {
+          "name": "ordering",
+          "folders": ["src/ordering"],
+          "reaches": ["catalogue"]
+        },
+        {
+          "name": "billing",
+          "folders": ["src/billing"],
+          "reaches": ["catalogue"]
+        }
+      ]
+    },
+    {
+      "name": "an upstream context importing a downstream one in a generated file",
+      "fileName": "src/catalogue/price-list.ts",
+      "source": "import { placeOrder } from \"../ordering/place-order.ts\";\n\nexport const order = placeOrder;\n",
+      "expectedLines": [],
+      "contexts": [
+        {
+          "name": "catalogue",
+          "folders": ["src/catalogue"],
+          "reaches": []
+        },
+        {
+          "name": "ordering",
+          "folders": ["src/ordering"],
+          "reaches": ["catalogue"]
+        },
+        {
+          "name": "billing",
+          "folders": ["src/billing"],
+          "reaches": ["catalogue"]
+        }
+      ],
+      "generated": {
+        "outsideParty": "openapi-generator"
+      }
+    }
+  ]
+}

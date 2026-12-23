@@ -1,0 +1,10 @@
+{
+  "version": 2,
+  "anchor": {
+    "kind": "file"
+  },
+  "conventions": ["generated", "contexts"],
+  "settings": {
+    "module": "context-directions.ts"
+  }
+}

@@ -6,7 +6,7 @@ import { createRepoPath } from "../../../domain/repository/repo-path.ts";
 import { TOOL_RULE_SET } from "../../../domain/rule-set/clause-address.ts";
 import { createEdition } from "../../../domain/rule-set/create-edition.ts";
 import type { CheckBinding, LintCheckBinding } from "../../../domain/runner/check-binding.ts";
-import type { Layer } from "../../../domain/settings/conventions.ts";
+import type { Context, Layer } from "../../../domain/settings/conventions.ts";
 import { everyOk } from "../../../domain/settings/every-ok.ts";
 import type { TestFiles } from "../../../domain/settings/test-files.ts";
 import type { LoadedEngine, NamedEnginePort } from "../../ports/engine/engine-port.ts";
@@ -97,6 +97,7 @@ const UNDECLARED_RUN_FIELDS = {
   declaredConfigLookup: undefined,
   testFiles: TEST_SUFFIX_FILES,
   layers: [],
+  contexts: [],
   generated: [],
   fixtures: [],
   readChangedFiles: READ_CHANGED_FILES,
@@ -145,6 +146,7 @@ describe("mapEnginesRequestToRunRequest", () => {
       declaredConfigLookup: undefined,
       testFiles: { suffixes: ["test"], folders: [], integrationSuffixes: ["integration"] },
       layers: [],
+      contexts: [],
       generated: [],
       fixtures: [],
     });
@@ -189,6 +191,7 @@ describe("mapEnginesRequestToRunRequest", () => {
       declaredConfigLookup: "nearest-to-file",
       testFiles: { suffixes: ["test"], folders: [], integrationSuffixes: ["integration"] },
       layers: [],
+      contexts: [],
       generated: [],
       fixtures: [],
     });
@@ -239,6 +242,7 @@ describe("mapEnginesRequestToRunRequest", () => {
       declaredConfigLookup: undefined,
       testFiles: TEST_SUFFIX_FILES,
       layers: [],
+      contexts: [],
       generated: [],
       fixtures: [],
     });
@@ -293,12 +297,13 @@ describe("mapEnginesRequestToRunRequest", () => {
       declaredConfigLookup: undefined,
       testFiles,
       layers: [],
+      contexts: [],
       generated: [],
       fixtures: [],
     });
   });
 
-  it("passes on the declared layers and generated files", () => {
+  it("passes on the declared layers, contexts and generated files", () => {
     const roots = everyOk({ entries: [REPO, INSTALL] as const, resolve: createAbsoluteRoot });
     assert(roots.outcome === "ok");
     const [repo, install] = roots.value;
@@ -310,6 +315,7 @@ describe("mapEnginesRequestToRunRequest", () => {
       folders: [domainFolder.value],
       reaches: [],
     };
+    const ordering: Context = { name: "ordering", folders: [domainFolder.value], reaches: [] };
     const generated = [{ files: ["src/generated/**"], outsideParty: "openapi" }];
 
     const mapped = mapEnginesRequestToRunRequest({
@@ -320,7 +326,7 @@ describe("mapEnginesRequestToRunRequest", () => {
         selection: { selected: [] },
         eslintConfigLookup: { lookup: "detected" },
         conventions: {
-          contexts: [],
+          contexts: [ordering],
           testFiles: TEST_SUFFIX_FILES,
           layers: [domain],
           generated,
@@ -346,6 +352,7 @@ describe("mapEnginesRequestToRunRequest", () => {
       declaredConfigLookup: undefined,
       testFiles: TEST_SUFFIX_FILES,
       layers: [domain],
+      contexts: [ordering],
       generated,
       fixtures: ["testdata"],
     });
@@ -728,6 +735,7 @@ describe("runProjectedEngines", () => {
         declaredConfigLookup: undefined,
         testFiles: TEST_SUFFIX_FILES,
         layers: [],
+        contexts: [],
         generated: [],
         fixtures: [],
       },

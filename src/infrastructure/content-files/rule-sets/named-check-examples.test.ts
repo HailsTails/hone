@@ -99,6 +99,12 @@ describe("createNamedCheckExamplesRepository", () => {
       detail: "example branch declares layers its check does not read",
     },
     {
+      name: "an example declaring contexts its check does not read",
+      document:
+        '{"flag":[{"check":"branch-in-a-test#test-body","name":"branch","fileName":"src/test.test.ts","source":"if (value) f();","expectedLines":[1],"contexts":[{"name":"ordering","folders":["src"],"reaches":[]}]}],"allow":[{"check":"branch-in-a-test#test-body","name":"plain","fileName":"src/test.test.ts","source":"f();","expectedLines":[]}]}',
+      detail: expect.stringMatching(/\bbranch\b[^\n]*\bcontexts\b/u),
+    },
+    {
       name: "an example declaring its file generated when its check does not read generated",
       document:
         '{"flag":[{"check":"branch-in-a-test#test-body","name":"branch","fileName":"src/test.test.ts","source":"if (value) f();","expectedLines":[1]}],"allow":[{"check":"branch-in-a-test#test-body","name":"codegen-output","fileName":"src/test.test.ts","source":"if (value) f();","expectedLines":[],"generated":{"outsideParty":"graphql-codegen"}}]}',

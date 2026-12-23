@@ -1,0 +1,30 @@
+{
+  "group": "Layers and wiring",
+  "seen": "A file in one declared context that imports a file in a context its reaches leaves out.",
+  "mayIndicate": [
+    {
+      "case": "puts-code-in-a-file-or-folder",
+      "points": [
+        {
+          "principle": "our-code-reads-in-the-common-language"
+        },
+        {
+          "rule": "one-reason-per-module"
+        }
+      ]
+    },
+    {
+      "case": "reuses-behaviour-from-another-unit-or-type",
+      "points": [
+        {
+          "principle": "one-place-decides"
+        }
+      ]
+    }
+  ],
+  "breachUsuallySits": "in the imported code, which sits in the wrong context, or in the importer, which works on another context's terms",
+  "seenBy": ["graph"],
+  "reports": "seen",
+  "recipes": ["screaming-folders"],
+  "correctUses": []
+}

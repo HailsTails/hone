@@ -73,6 +73,7 @@ const PLAIN_RUN_REQUEST = {
   declaredConfigLookup: undefined,
   testFiles: DEFAULT_TEST_FILES,
   layers: [],
+  contexts: [],
   generated: [],
   fixtures: [],
   readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,

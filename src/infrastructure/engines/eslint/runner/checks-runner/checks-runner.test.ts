@@ -107,6 +107,7 @@ const REQUEST = {
   projectionKind: "mjs",
   testFiles: { suffixes: ["test", "spec"], folders: [], integrationSuffixes: ["integration"] },
   layers: [],
+  contexts: [],
   generated: [],
   fixtures: [],
   uncheckedPaths: [],
@@ -337,6 +338,7 @@ const SELECTING_THE_CLASS_CHECK = {
   projectionKind: "mjs",
   testFiles: { suffixes: ["test", "spec"], folders: [], integrationSuffixes: ["integration"] },
   layers: [],
+  contexts: [],
   generated: [],
   fixtures: [],
   uncheckedPaths: [],
@@ -3099,6 +3101,7 @@ describe("createRequestChecksRunner, giving the projection as project", () => {
       projectionKind: "mjs",
       testFiles: { suffixes: ["test", "spec"], folders: [], integrationSuffixes: ["integration"] },
       layers: [],
+      contexts: [],
       generated: [],
       fixtures: [],
     });

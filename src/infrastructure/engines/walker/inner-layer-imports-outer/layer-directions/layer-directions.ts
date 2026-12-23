@@ -1,25 +1,28 @@
-import { LAYER_ROLES } from "../../../../../domain/settings/conventions.ts";
+import { LAYER_ROLES, type Layer } from "../../../../../domain/settings/conventions.ts";
+import { mapHoldersToReach } from "../../../../../domain/settings/folder-holders.ts";
 import { mapFileToGeneratedFiles } from "../../../../../domain/settings/generated.ts";
-import { mapLayersToReach } from "../../../../../domain/settings/layers.ts";
 import {
-  createLayeredImportCheck,
-  type LayeredImport,
-} from "../../runner/pieces/layered-import-check.ts";
+  createLayerRoleJudge,
+  createListedHolderImportCheck,
+  type ListedHolderImport,
+  readDeclaredLayers,
+} from "../../runner/pieces/listed-holder-import-check.ts";
 
-const mapImportToWrongTarget = (sight: LayeredImport): string | undefined => {
-  if (sight.targetLayer === undefined) {
+const mapImportToWrongTarget = (sight: ListedHolderImport<Layer>): string | undefined => {
+  if (sight.targetHolder === undefined) {
     return sight.files.has(sight.target) &&
       mapFileToGeneratedFiles({ generated: sight.generated, file: sight.target }) === undefined
       ? "a file in no layer"
       : undefined;
   }
-  return mapLayersToReach({ importer: sight.layer, target: sight.targetLayer }) === "reached"
+  return mapHoldersToReach({ importer: sight.holder, target: sight.targetHolder }) === "reached"
     ? undefined
-    : `${sight.targetLayer.name}, which it does not reach`;
+    : `${sight.targetHolder.name}, which it does not reach`;
 };
 
-export const check = createLayeredImportCheck({
-  judgedRoles: new Set(LAYER_ROLES),
+export const check = createListedHolderImportCheck({
+  readHolders: readDeclaredLayers,
+  judgeHolder: createLayerRoleJudge(new Set(LAYER_ROLES)),
   judgedFiles: "every file",
   found: mapImportToWrongTarget,
 });

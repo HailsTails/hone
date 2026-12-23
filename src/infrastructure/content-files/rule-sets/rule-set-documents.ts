@@ -12,6 +12,7 @@ import {
   sameJsonValue,
 } from "../../../domain/settings/json-values/json-kind.ts";
 import type { DeepReadonly, Equal } from "../../engines/protocol/runner-module/type-equality.ts";
+import { contextsWireSchema, mapContextsToFaults } from "../../hone-config-file/contexts.ts";
 import { layersWireSchema, mapLayersToFaults } from "../../hone-config-file/layers.ts";
 import { repoPathSchema } from "../../hone-records-folder/repo-path.ts";
 import { mapFailureToText } from "../../printed-report/load-failures/failure-fields-table.ts";
@@ -83,6 +84,19 @@ const caseLayersSchema = layersWireSchema.superRefine((layers, context) => {
   });
 });
 
+const caseContextsSchema = contextsWireSchema.superRefine((contexts, context) => {
+  mapContextsToFaults(contexts).forEach((failure) => {
+    context.addIssue({
+      code: "custom",
+      message: mapFailureToText({
+        table: SETTINGS_FAULT_FIELDS,
+        wording: { failure, whole: "contexts" },
+      }),
+      params: failure,
+    });
+  });
+});
+
 export const sourceCaseSchema = z.object({
   name: z.string(),
   fileName: repoPathSchema,
@@ -90,6 +104,7 @@ export const sourceCaseSchema = z.object({
   expectedLines: z.array(z.number()),
   edition: editionSchema.optional(),
   layers: caseLayersSchema.optional(),
+  contexts: caseContextsSchema.optional(),
   generated: z.strictObject({ outsideParty: z.string().min(1) }).optional(),
 });
 

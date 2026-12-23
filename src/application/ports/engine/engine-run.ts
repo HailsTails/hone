@@ -17,7 +17,7 @@ import type {
 import type { UnprojectedFolderReport } from "../../../domain/runner/mechanism-run.ts";
 import type { NotIncludedCause } from "../../../domain/runner/projection-cause.ts";
 import type { StaleProjectionState } from "../../../domain/runner/runner-result-types.ts";
-import type { GeneratedFiles, Layer } from "../../../domain/settings/conventions.ts";
+import type { Context, GeneratedFiles, Layer } from "../../../domain/settings/conventions.ts";
 import type { EslintConfigLookup } from "../../../domain/settings/eslint-config-lookup.ts";
 import type { TestFiles } from "../../../domain/settings/test-files.ts";
 import type { ProjectionKind } from "../settings/settings-file-format.ts";
@@ -39,6 +39,7 @@ export type NamedEngineRunRequest = {
   readonly declaredConfigLookup: EslintConfigLookup | undefined;
   readonly testFiles: TestFiles;
   readonly layers: readonly Layer[];
+  readonly contexts: readonly Context[];
   readonly generated: readonly GeneratedFiles[];
   readonly fixtures: readonly string[];
   readonly readChangedFiles: () => ChangedFiles;

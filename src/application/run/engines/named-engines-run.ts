@@ -66,6 +66,7 @@ export const mapEnginesRequestToRunRequest = (
       : undefined,
   testFiles: request.settings.conventions.testFiles,
   layers: request.settings.conventions.layers,
+  contexts: request.settings.conventions.contexts,
   generated: request.settings.conventions.generated,
   fixtures: request.settings.conventions.fixtures,
   readChangedFiles: request.readChangedFiles,

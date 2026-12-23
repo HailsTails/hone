@@ -17,6 +17,7 @@ const UNCONFIGURED_REQUEST = {
   declaredConfigRoots: [],
   declaredConfigLookup: undefined,
   layers: [],
+  contexts: [],
   generated: [],
   fixtures: [],
   readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,

@@ -9,7 +9,7 @@ import type { Result } from "../../../../domain/result.ts";
 import type { CheckScope } from "../../../../domain/rule-set/authored-rule-set-types.ts";
 import type { CheckBinding } from "../../../../domain/runner/check-binding.ts";
 import type { RunnerFailure } from "../../../../domain/runner/runner-failure.ts";
-import type { GeneratedFiles, Layer } from "../../../../domain/settings/conventions.ts";
+import type { Context, GeneratedFiles, Layer } from "../../../../domain/settings/conventions.ts";
 import type { TestFiles } from "../../../../domain/settings/test-files.ts";
 import { mapFileToCheckScopes } from "../../protocol/check-scope/source-scope.ts";
 import { createPieceResultSchema } from "./piece-result-schema.ts";
@@ -39,6 +39,7 @@ export type PreparedWalkerPiece = {
 
 export type PieceConventions = {
   readonly layers?: readonly Layer[];
+  readonly contexts?: readonly Context[];
   readonly uncheckedFiles?: readonly RepoPath[];
   readonly generated?: readonly GeneratedFiles[];
   readonly fixtures?: readonly string[];
@@ -112,6 +113,7 @@ const createImplementationGroups = (request: {
 export const createConventionsByReaders =
   (options: {
     readonly layers: readonly Layer[];
+    readonly contexts: readonly Context[];
     readonly uncheckedFiles: readonly RepoPath[];
     readonly generated: readonly GeneratedFiles[];
     readonly fixtures: readonly string[];
@@ -121,6 +123,9 @@ export const createConventionsByReaders =
     return {
       ...(read.has("layers")
         ? { layers: options.layers, uncheckedFiles: options.uncheckedFiles }
+        : {}),
+      ...(read.has("contexts")
+        ? { contexts: options.contexts, uncheckedFiles: options.uncheckedFiles }
         : {}),
       ...(read.has("generated") ? { generated: options.generated } : {}),
       ...(read.has("fixtures")

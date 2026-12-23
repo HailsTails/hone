@@ -7,7 +7,7 @@ import type { Result } from "../../../../domain/result.ts";
 import { createEdition } from "../../../../domain/rule-set/create-edition.ts";
 import type { CheckBinding } from "../../../../domain/runner/check-binding.ts";
 import type { PieceFailure } from "../../../../domain/runner/piece-failure-types.ts";
-import type { Layer } from "../../../../domain/settings/conventions.ts";
+import type { Context, Layer } from "../../../../domain/settings/conventions.ts";
 import { everyOk } from "../../../../domain/settings/every-ok.ts";
 import { textsDisk } from "./pieces/walker-disk.ts";
 import type {
@@ -988,6 +988,7 @@ describe("createConventionsByReaders", () => {
     ];
     const mapBindingsToConventions = createConventionsByReaders({
       layers,
+      contexts: [],
       uncheckedFiles: [proof],
       generated: [{ files: ["src/generated/**"], outsideParty: "openapi" }],
       fixtures: ["fixtures"],
@@ -1000,12 +1001,38 @@ describe("createConventionsByReaders", () => {
     expect(pieceConventions).toEqual({ layers, uncheckedFiles: [proof] });
   });
 
+  it("gives the declared contexts and the excluded files for bindings that read contexts, and nothing they do not read", () => {
+    const paths = everyOk({
+      entries: ["src/domain/run", "delivery/proof.ts"] as const,
+      resolve: createRepoPath,
+    });
+    assert(paths.outcome === "ok");
+    const [runFolder, proof] = paths.value;
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    const contexts: readonly Context[] = [{ name: "run", folders: [runFolder], reaches: [] }];
+    const mapBindingsToConventions = createConventionsByReaders({
+      layers: [],
+      contexts,
+      uncheckedFiles: [proof],
+      generated: [{ files: ["src/generated/**"], outsideParty: "openapi" }],
+      fixtures: ["fixtures"],
+    });
+
+    const pieceConventions = mapBindingsToConventions({
+      bindings: [{ ...FIRST_CLAUSE, conventions: ["contexts"], edition: firstEdition.value }],
+    });
+
+    expect(pieceConventions).toEqual({ contexts, uncheckedFiles: [proof] });
+  });
+
   it("gives the declared generated files for bindings that read them", () => {
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const generated = [{ files: ["src/generated/**"], outsideParty: "openapi" }];
     const mapBindingsToConventions = createConventionsByReaders({
       layers: [],
+      contexts: [],
       uncheckedFiles: [],
       generated,
       fixtures: ["fixtures"],
@@ -1026,6 +1053,7 @@ describe("createConventionsByReaders", () => {
     assert(firstEdition.outcome === "ok");
     const mapBindingsToConventions = createConventionsByReaders({
       layers: [],
+      contexts: [],
       uncheckedFiles: [],
       generated: [{ files: ["src/generated/**"], outsideParty: "openapi" }],
       fixtures: ["fixtures"],
@@ -1045,6 +1073,7 @@ describe("createConventionsByReaders", () => {
     assert(firstEdition.outcome === "ok");
     const mapBindingsToConventions = createConventionsByReaders({
       layers: [],
+      contexts: [],
       uncheckedFiles: [orderFixture.value],
       generated: [{ files: ["src/generated/**"], outsideParty: "openapi" }],
       fixtures: ["testdata"],

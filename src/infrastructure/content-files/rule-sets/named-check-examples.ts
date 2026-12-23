@@ -24,7 +24,11 @@ import type { DeepReadonly, Equal } from "../../engines/protocol/runner-module/t
 import { mapTextToJson } from "../parsed-json.ts";
 import { clauseCasesSchema, sourceCaseSchema } from "./rule-set-documents.ts";
 
-const EXAMPLE_CONVENTIONS = ["layers", "generated"] as const satisfies readonly ConventionKey[];
+const EXAMPLE_CONVENTIONS = [
+  "layers",
+  "contexts",
+  "generated",
+] as const satisfies readonly ConventionKey[];
 
 type FilePorts = { readonly fileText: FileTextPort; readonly path: Pick<PathPort, "join"> };
 

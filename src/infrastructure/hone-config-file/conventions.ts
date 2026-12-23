@@ -14,8 +14,8 @@ import {
 import type { ConventionsFault } from "../../domain/settings/settings-fault.ts";
 import type { TestFiles } from "../../domain/settings/test-files.ts";
 import { readDocumentFields } from "../content-files/document-fields.ts";
-import { readLayersObjectForm } from "./layers-object-form.ts";
 import { contextsWireSchema, mapContextsToFaults } from "./contexts.ts";
+import { readLayersObjectForm } from "./layers-object-form.ts";
 import { layersWireSchema, mapLayersToFaults, mapLayersToWire } from "./layers.ts";
 
 const UNDER_A_NAMED_FOLDER = /^(?!\.\.?\/)[^*?[\]{}!/]+\//;

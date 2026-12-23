@@ -79,6 +79,7 @@ const readFlaggedForms = async (
     declaredConfigLookup: undefined,
     testFiles: { suffixes: ["test", "spec"], folders: [], integrationSuffixes: ["integration"] },
     layers: [],
+    contexts: [],
     generated: [],
     fixtures: [],
     readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,

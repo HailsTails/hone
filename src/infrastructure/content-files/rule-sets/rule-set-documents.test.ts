@@ -314,6 +314,68 @@ describe("clauseCasesSchema layers", () => {
   });
 });
 
+describe("clauseCasesSchema contexts", () => {
+  it("reads the contexts a case declares", () => {
+    const cases = {
+      flag: [{ name: "flagged", fileName: "a.ts", source: "", expectedLines: [1] }],
+      allow: [
+        {
+          name: "allowed",
+          fileName: "b.ts",
+          source: "",
+          expectedLines: [],
+          contexts: [{ name: "ordering", folders: ["src/ordering"], reaches: [] }],
+        },
+      ],
+    };
+
+    const parsed = clauseCasesSchema.safeParse(cases);
+
+    expect(parsed).toEqual({ success: true, data: cases });
+  });
+
+  it.each([
+    {
+      contexts: [
+        { name: "ordering", folders: ["src/ordering"], reaches: [] },
+        { name: "ordering", folders: ["src/orders"], reaches: [] },
+      ],
+      fault: { kind: "context-named-twice", context: "ordering" },
+    },
+    {
+      contexts: [
+        { name: "catalogue", folders: ["src/shared"], reaches: [] },
+        { name: "ordering", folders: ["src/shared"], reaches: [] },
+      ],
+      fault: { kind: "context-folder-listed-twice", folder: "src/shared" },
+    },
+    {
+      contexts: [
+        { name: "catalogue", folders: ["src/catalogue"], reaches: ["ordering"] },
+        { name: "ordering", folders: ["src/ordering"], reaches: [] },
+      ],
+      fault: { kind: "later-context-reached", context: "catalogue", reached: "ordering" },
+    },
+  ])("refuses a case whose contexts hold the fault $fault.kind", ({ contexts, fault }) => {
+    const cases = {
+      flag: [{ name: "flagged", fileName: "a.ts", source: "", expectedLines: [1], contexts }],
+      allow: [{ name: "allowed", fileName: "b.ts", source: "", expectedLines: [] }],
+    };
+
+    const parsed = clauseCasesSchema.safeParse(cases);
+
+    assert(!parsed.success);
+    expect(parsed.error.issues).toEqual([
+      {
+        code: "custom",
+        path: ["flag", 0, "contexts"],
+        message: expect.any(String),
+        params: fault,
+      },
+    ]);
+  });
+});
+
 describe("clauseSettingDeclarationsSchema", () => {
   it("reads each declared setting with its default and choices", () => {
     const declared = { severity: { default: "error", choices: ["error", "warn"] } };

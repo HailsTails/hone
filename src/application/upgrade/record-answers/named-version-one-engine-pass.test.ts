@@ -297,6 +297,7 @@ const EMPTY_TREE_RUN = {
   declaredConfigLookup: undefined,
   testFiles: DEFAULT_TEST_FILES,
   layers: [],
+  contexts: [],
   generated: [],
   fixtures: DEFAULT_CONVENTIONS.fixtures,
   readChangedFiles: expect.any(Function),

@@ -4,16 +4,19 @@ import type { Anchor } from "../../../../../domain/finding/anchor.ts";
 import { CHANGED_FILES_WITHOUT_BASE } from "../../../../../domain/repository/changed-files.ts";
 import { createRepoPath } from "../../../../../domain/repository/repo-path.ts";
 import type { CheckBinding } from "../../../../../domain/runner/check-binding.ts";
+import type { Layer } from "../../../../../domain/settings/conventions.ts";
 import { everyOk } from "../../../../../domain/settings/every-ok.ts";
 import { DEFAULT_TEST_FILES } from "../../../../../domain/settings/test-files.ts";
 import { FIRST_EDITION } from "../../../../content-files/edition.ts";
 import { repoPathSchema } from "../../../../hone-records-folder/repo-path.ts";
 import { defaultTypeScriptModules } from "../toolchain/typescript-parse.ts";
 import {
-  createLayeredImportCheck,
-  type LayeredImport,
-  mapSiteToImportTarget,
-} from "./layered-import-check.ts";
+  createLayerRoleJudge,
+  createListedHolderImportCheck,
+  type ListedHolderImport,
+  mapSiteToHolderTarget,
+  readDeclaredLayers,
+} from "./listed-holder-import-check.ts";
 import { textsDisk } from "./walker-disk.ts";
 import type { WalkerRepository } from "./walker-piece.ts";
 
@@ -53,13 +56,14 @@ const APPLICATION_LAYER = {
   reaches: ["domain"],
 } as const;
 
-describe("createLayeredImportCheck", () => {
+describe("createListedHolderImportCheck", () => {
   it("leaves a test file unjudged when the check judges source files only", () => {
     const file = repoPathSchema.parse("src/application/a.test.ts");
-    const prepared = createLayeredImportCheck({
-      judgedRoles: new Set(["application"]),
+    const prepared = createListedHolderImportCheck({
+      readHolders: readDeclaredLayers,
+      judgeHolder: createLayerRoleJudge(new Set(["application"])),
       judgedFiles: "source files",
-      found: vi.fn<(sight: LayeredImport) => string | undefined>(),
+      found: vi.fn<(sight: ListedHolderImport<Layer>) => string | undefined>(),
     }).createPreparedCheck({
       bindings: [{ ...BINDING, conventions: ["layers"] }],
       repository: { ...REPOSITORY, files: [file] },
@@ -78,10 +82,11 @@ describe("createLayeredImportCheck", () => {
 
   it("judges a test file when the check judges every file", () => {
     const file = repoPathSchema.parse("src/application/a.test.ts");
-    const prepared = createLayeredImportCheck({
-      judgedRoles: new Set(["application"]),
+    const prepared = createListedHolderImportCheck({
+      readHolders: readDeclaredLayers,
+      judgeHolder: createLayerRoleJudge(new Set(["application"])),
       judgedFiles: "every file",
-      found: vi.fn<(sight: LayeredImport) => string | undefined>(),
+      found: vi.fn<(sight: ListedHolderImport<Layer>) => string | undefined>(),
     }).createPreparedCheck({
       bindings: [{ ...BINDING, conventions: ["layers"] }],
       repository: { ...REPOSITORY, files: [file] },
@@ -101,12 +106,15 @@ describe("createLayeredImportCheck", () => {
     });
   });
 
-  it("hands a relative import's layer, target and target layer to the check, and words its sight", () => {
+  it("words a relative import's sight as a hit at the specifier", () => {
     const target = repoPathSchema.parse("src/domain/b.ts");
     const source = 'import { b } from "../domain/b.ts";\n';
-    const found = vi.fn<(sight: LayeredImport) => string | undefined>().mockReturnValue("found");
-    const prepared = createLayeredImportCheck({
-      judgedRoles: new Set(["application"]),
+    const found = vi
+      .fn<(sight: ListedHolderImport<Layer>) => string | undefined>()
+      .mockReturnValue("found");
+    const prepared = createListedHolderImportCheck({
+      readHolders: readDeclaredLayers,
+      judgeHolder: createLayerRoleJudge(new Set(["application"])),
       judgedFiles: "every file",
       found,
     }).createPreparedCheck({
@@ -148,25 +156,66 @@ describe("createLayeredImportCheck", () => {
         snippet: "application imports found: ../domain/b.ts",
       },
     ]);
+    expect(createAnchor).toHaveBeenCalledExactlyOnceWith({ position: 19 });
+  });
+
+  it("hands a relative import's holder, target and target holder to the check", () => {
+    const target = repoPathSchema.parse("src/domain/b.ts");
+    const source = 'import { b } from "../domain/b.ts";\n';
+    const found = vi
+      .fn<(sight: ListedHolderImport<Layer>) => string | undefined>()
+      .mockReturnValue("found");
+    const prepared = createListedHolderImportCheck({
+      readHolders: readDeclaredLayers,
+      judgeHolder: createLayerRoleJudge(new Set(["application"])),
+      judgedFiles: "every file",
+      found,
+    }).createPreparedCheck({
+      bindings: [{ ...BINDING, conventions: ["layers"] }],
+      repository: { ...REPOSITORY, files: [FILE, target] },
+      syntaxApi: SYNTAX_API,
+      layers: [DOMAIN_LAYER, APPLICATION_LAYER],
+    });
+    assert(prepared.outcome === "ok");
+    const fileCheck = prepared.value.createFileCheck({
+      file: FILE,
+      readText: () => ({ outcome: "ok", value: source }),
+    });
+    assert(fileCheck.outcome === "ok");
+    assert(fileCheck.value.kind === "syntax");
+    const sourceFile = SYNTAX_API.createSourceFile(
+      FILE,
+      source,
+      SYNTAX_API.ScriptTarget.Latest,
+      true,
+    );
+    const observers = fileCheck.value.createObservers({ sourceFile, createAnchor: vi.fn() });
+    const { readNode } = observers;
+    assert(readNode !== undefined);
+    const [statement] = sourceFile.statements;
+    assert(statement !== undefined);
+
+    readNode({ node: statement });
+
     expect(found).toHaveBeenCalledExactlyOnceWith({
       syntaxApi: SYNTAX_API,
       node: statement,
-      layer: APPLICATION_LAYER,
+      holder: APPLICATION_LAYER,
       target,
-      targetLayer: DOMAIN_LAYER,
+      targetHolder: DOMAIN_LAYER,
       files: new Set([FILE, target]),
       generated: [],
     });
-    expect(createAnchor).toHaveBeenCalledExactlyOnceWith({ position: 19 });
   });
 
   it.each([
     { name: "an outside package", source: 'import { z } from "zod";\n' },
     { name: "a computed specifier", source: "const later = import(name);\n" },
   ] as const)("hands no import of $name to the check", ({ source }) => {
-    const found = vi.fn<(sight: LayeredImport) => string | undefined>();
-    const prepared = createLayeredImportCheck({
-      judgedRoles: new Set(["application"]),
+    const found = vi.fn<(sight: ListedHolderImport<Layer>) => string | undefined>();
+    const prepared = createListedHolderImportCheck({
+      readHolders: readDeclaredLayers,
+      judgeHolder: createLayerRoleJudge(new Set(["application"])),
       judgedFiles: "every file",
       found,
     }).createPreparedCheck({
@@ -214,9 +263,10 @@ describe("createLayeredImportCheck", () => {
     });
     assert(paths.outcome === "ok");
     const [domain, application, client, filePath] = paths.value;
-    const found = vi.fn<(sight: LayeredImport) => string | undefined>();
-    const prepared = createLayeredImportCheck({
-      judgedRoles: new Set(["application"]),
+    const found = vi.fn<(sight: ListedHolderImport<Layer>) => string | undefined>();
+    const prepared = createListedHolderImportCheck({
+      readHolders: readDeclaredLayers,
+      judgeHolder: createLayerRoleJudge(new Set(["application"])),
       judgedFiles: "every file",
       found,
     }).createPreparedCheck({
@@ -240,20 +290,20 @@ describe("createLayeredImportCheck", () => {
   });
 });
 
-describe("mapSiteToImportTarget", () => {
-  it("gives a relative specifier's tracked target and the target's layer", () => {
+describe("mapSiteToHolderTarget", () => {
+  it("gives a relative specifier's tracked target and the holder it sits in", () => {
     const target = repoPathSchema.parse("src/domain/b.ts");
 
-    const read = mapSiteToImportTarget({
+    const read = mapSiteToHolderTarget({
       site: { site: "literal", text: "../domain/b.ts", start: 19, end: 33, line: 1 },
       file: FILE,
       files: new Set([FILE, target]),
-      layers: [DOMAIN_LAYER, APPLICATION_LAYER],
+      holders: [DOMAIN_LAYER, APPLICATION_LAYER],
     });
 
     expect(read).toEqual({
       target,
-      targetLayer: DOMAIN_LAYER,
+      targetHolder: DOMAIN_LAYER,
       specifier: "../domain/b.ts",
       start: 19,
     });
@@ -267,11 +317,11 @@ describe("mapSiteToImportTarget", () => {
     },
     { name: "a package", site: { site: "literal", text: "zod", start: 19, end: 22, line: 1 } },
   ] as const)("gives no target for $name", ({ site }) => {
-    const read = mapSiteToImportTarget({
+    const read = mapSiteToHolderTarget({
       site,
       file: FILE,
       files: new Set([FILE]),
-      layers: [DOMAIN_LAYER, APPLICATION_LAYER],
+      holders: [DOMAIN_LAYER, APPLICATION_LAYER],
     });
 
     expect(read).toBeUndefined();

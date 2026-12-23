@@ -560,6 +560,7 @@ describe("createUpgradeBefore", () => {
       answered: [],
       bindings: expect.any(Array),
       checks: expect.any(Array),
+      contexts: [],
       declaredConfigRoots: [],
       files: [],
       fixtures: ["fixtures", "__fixtures__", "test-fixtures"],

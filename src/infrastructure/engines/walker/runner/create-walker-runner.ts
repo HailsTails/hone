@@ -286,6 +286,7 @@ const runOverRepository = (request: {
     repository,
     mapBindingsToConventions: createConventionsByReaders({
       layers: request.run.layers,
+      contexts: request.run.contexts,
       uncheckedFiles: request.run.uncheckedPaths,
       generated: request.run.generated,
       fixtures: request.run.fixtures,
@@ -329,6 +330,7 @@ const createCaseVerdicts = (request: {
     repository,
     mapBindingsToConventions: createConventionsByReaders({
       layers: request.sourceCase.layers ?? [],
+      contexts: request.sourceCase.contexts ?? [],
       uncheckedFiles: [],
       generated: [],
       fixtures: DEFAULT_CONVENTIONS.fixtures,

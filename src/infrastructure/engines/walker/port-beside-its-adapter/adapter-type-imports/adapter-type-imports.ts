@@ -1,17 +1,19 @@
-import type { LayerRole } from "../../../../../domain/settings/conventions.ts";
-import { mapLayersToReach } from "../../../../../domain/settings/layers.ts";
+import type { Layer, LayerRole } from "../../../../../domain/settings/conventions.ts";
+import { mapHoldersToReach } from "../../../../../domain/settings/folder-holders.ts";
 import { mapNodeToImportedNames } from "../../runner/import-specifier-sites.ts";
 import {
-  createLayeredImportCheck,
-  type LayeredImport,
-} from "../../runner/pieces/layered-import-check.ts";
+  createLayerRoleJudge,
+  createListedHolderImportCheck,
+  type ListedHolderImport,
+  readDeclaredLayers,
+} from "../../runner/pieces/listed-holder-import-check.ts";
 
 const JUDGED_ROLES: ReadonlySet<LayerRole> = new Set(["domain", "application"]);
 
-const mapImportToAdapterTypes = (sight: LayeredImport): string | undefined => {
-  const adapters = sight.targetLayer;
+const mapImportToAdapterTypes = (sight: ListedHolderImport<Layer>): string | undefined => {
+  const adapters = sight.targetHolder;
   if (adapters === undefined || adapters.role !== "adapters") return undefined;
-  if (mapLayersToReach({ importer: sight.layer, target: adapters }) === "unreached") {
+  if (mapHoldersToReach({ importer: sight.holder, target: adapters }) === "unreached") {
     return undefined;
   }
   const names = mapNodeToImportedNames({
@@ -22,8 +24,9 @@ const mapImportToAdapterTypes = (sight: LayeredImport): string | undefined => {
   return names.length === 0 ? undefined : `types ${names.join(", ")} from ${adapters.name}`;
 };
 
-export const check = createLayeredImportCheck({
-  judgedRoles: JUDGED_ROLES,
+export const check = createListedHolderImportCheck({
+  readHolders: readDeclaredLayers,
+  judgeHolder: createLayerRoleJudge(JUDGED_ROLES),
   judgedFiles: "source files",
   found: mapImportToAdapterTypes,
 });

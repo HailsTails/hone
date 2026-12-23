@@ -96,6 +96,7 @@ const MJS_RUN = {
   projectionKind: "mjs",
   testFiles: { suffixes: ["test", "spec"], folders: [], integrationSuffixes: ["integration"] },
   layers: [],
+  contexts: [],
   generated: [],
   fixtures: [],
   answered: [],

@@ -23,6 +23,12 @@ export type DeclaredLayer = {
   readonly reaches?: readonly string[];
 };
 
+export type DeclaredContext = {
+  readonly name: string;
+  readonly folders: readonly string[];
+  readonly reaches: readonly string[];
+};
+
 export type Context = {
   readonly name: string;
   readonly folders: readonly RepoPath[];

@@ -140,6 +140,7 @@ describe.each<EslintLineRow>([
     projectionKind: "mjs",
     testFiles: { suffixes: ["test", "spec"], folders: [], integrationSuffixes: ["integration"] },
     layers: [],
+    contexts: [],
     generated: [],
     fixtures: [],
     repoRoot: request.repo,

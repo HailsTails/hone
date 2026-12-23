@@ -164,6 +164,7 @@ const ESLINT_RUN_REQUEST = {
   declaredConfigLookup: undefined,
   testFiles: { suffixes: ["test", "spec"], folders: [], integrationSuffixes: ["integration"] },
   layers: [],
+  contexts: [],
   generated: [],
   fixtures: DEFAULT_CONVENTIONS.fixtures,
   readChangedFiles: READ_CHANGED_FILES,

@@ -49,6 +49,7 @@ const WALKER_CHECKS: readonly CheckAddressText[] = [
   "claimed-type#unlisted-cast-site",
   "code-or-prose-read-as-text-in-a-test#raw-read",
   "computed-value-in-a-test#test-body",
+  "context-imports-against-its-direction#context-directions",
   "date-used-directly#clock-sources",
   "default-on-a-closed-union#default-arm",
   "double-with-a-body#logic-in-a-passed-function",

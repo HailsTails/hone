@@ -1,14 +1,15 @@
 import type { RepoPath } from "../../../../../domain/repository/repo-path-types.ts";
 import type { Layer, LayerRole } from "../../../../../domain/settings/conventions.ts";
-import { mapLayersToReach } from "../../../../../domain/settings/layers.ts";
+import { mapHoldersToReach } from "../../../../../domain/settings/folder-holders.ts";
 import {
   mapNodeToImportedNames,
   mapNodeToImportSpecifierSites,
 } from "../../runner/import-specifier-sites.ts";
 import {
-  mapFileToJudgedLayer,
-  mapSiteToImportTarget,
-} from "../../runner/pieces/layered-import-check.ts";
+  createLayerRoleJudge,
+  mapFileToJudgedHolder,
+  mapSiteToHolderTarget,
+} from "../../runner/pieces/listed-holder-import-check.ts";
 import { fileRoleOf } from "../../runner/pieces/source-scope.ts";
 import type { PieceHit, WalkerPiece } from "../../runner/pieces/walker-piece.ts";
 import type {
@@ -39,12 +40,12 @@ const mapNodeToAdapterImports = (request: {
 }): readonly AdapterImport[] => {
   const names = mapNodeToImportedNames({ ...request, form: "value" });
   return mapNodeToImportSpecifierSites(request).flatMap((site): readonly AdapterImport[] => {
-    const imported = mapSiteToImportTarget({ ...request, site });
-    const adapters = imported?.targetLayer;
+    const imported = mapSiteToHolderTarget({ ...request, holders: request.layers, site });
+    const adapters = imported?.targetHolder;
     if (imported === undefined || adapters === undefined || adapters.role !== "adapters") {
       return [];
     }
-    return mapLayersToReach({ importer: request.layer, target: adapters }) === "reached"
+    return mapHoldersToReach({ importer: request.layer, target: adapters }) === "reached"
       ? [{ names, adapters, specifier: imported.specifier }]
       : [];
   });
@@ -92,9 +93,9 @@ export const check: WalkerPiece = {
       outcome: "ok",
       value: {
         createFileCheck: ({ file }) => {
-          const layer = mapFileToJudgedLayer({
-            judgedRoles: JUDGED_ROLES,
-            layers,
+          const layer = mapFileToJudgedHolder({
+            judgeHolder: createLayerRoleJudge(JUDGED_ROLES),
+            holders: layers,
             generated,
             file,
           });
