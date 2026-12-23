@@ -23,21 +23,19 @@ import type {
 import type { UpgradeFailure } from "../../../application/ports/upgrade/upgrade-stop.ts";
 import type { TeamDefinitionKind } from "../../../application/ports/upgrade/version-one-team-layout.ts";
 import { mapCheckNamesToAddressText } from "../../../domain/language-layer/check-address-text.ts";
-import type { InvalidRecord } from "../../../domain/records/discipline-exceptions/exception-record.ts";
 import type { ClauseNameRefusal } from "../../../domain/records/upgrade/upgrade-refusal.ts";
 import { createRunLoadFailure } from "../../../domain/report/run-load-failure.ts";
 import type { AbsolutePath } from "../../../domain/repository/absolute-path-types.ts";
 import type { RepoPath } from "../../../domain/repository/repo-path-types.ts";
 import type { ClauseAddress } from "../../../domain/rule-set/clause-address-types.ts";
 import { clauseAddressText } from "../../../domain/rule-set/clause-address.ts";
-import { TOOL_IDENTITY } from "../../../domain/rule-set/tool-identity.ts";
 import type { MisnamedRuleId } from "../../../domain/runner/checks-run-report.ts";
 import { SETTINGS_FILE_NAME } from "../../../domain/settings/settings-file.ts";
 import { mapRunLoadFailureToLines } from "../load-failures/load-failure-lines.ts";
 import { mapLoadFailureToLines } from "../load-failures/load-failure-text.ts";
 import { replacementText } from "../misnamed-lines.ts";
-import { mapFaultsToText } from "../records/record-fault-fields.ts";
 import { createUnmeasuredLine } from "../run-state-lines.ts";
+import { mapInvalidRecordToLine } from "./invalid-record-text.ts";
 import {
   FAULT_IN_HONE,
   mapMappingRefusalToLine,
@@ -330,27 +328,7 @@ const writeLineOf = (request: { readonly failure: ProofWriteFailure }): string =
   }
 };
 
-const NEW_OR_EDITED_CHAIN = `a new or edited entry's whyChain follows the causal contract (docs/why-chain-contract.md in the ${TOOL_IDENTITY.packageName} package); a chain without rootCheck and readback is accepted only while --base-revision holds its entry unchanged`;
-
-const mapProblemToText = (request: { readonly problem: InvalidRecord["problem"] }): string => {
-  const { problem } = request;
-  if (problem.kind !== "why-chain-refused") {
-    return problem.kind;
-  }
-  const faults = mapFaultsToText({ faults: problem.faults, rootEvidence: "rootCheck" });
-  return problem.judged === "as-stated"
-    ? `${problem.kind}. ${faults}`
-    : `${problem.kind}. ${NEW_OR_EDITED_CHAIN}. ${faults}`;
-};
-
-const mapInvalidRecordsToLines = (request: {
-  readonly invalid: readonly InvalidRecord[];
-}): readonly string[] =>
-  request.invalid.map(
-    ({ place, problem }) => `${place.file} entry ${place.index}: ${mapProblemToText({ problem })}`,
-  );
-
-const readFailureLinesOf = (request: {
+const mapReadFailureToLines = (request: {
   readonly failure: VersionOneReadFailure;
 }): readonly string[] => {
   const { failure } = request;
@@ -364,7 +342,7 @@ const readFailureLinesOf = (request: {
       return failure.refusal.kind === "invalid-records"
         ? [
             "the version 1 records are invalid; fix them first:",
-            ...mapInvalidRecordsToLines({ invalid: failure.refusal.invalid }),
+            ...failure.refusal.invalid.map((invalid) => mapInvalidRecordToLine({ invalid })),
           ]
         : [`a version 1 record in ${failure.refusal.place.file} is not JSON. Fix it first.`];
   }
@@ -639,7 +617,7 @@ export const upgradeFailureOutcomeOf = (request: {
   if (failure.kind === "version-one-unreadable" || failure.kind === "records-refused") {
     return {
       code: 1,
-      text: `${["upgrade refused:", ...readFailureLinesOf({ failure }), NOTHING_CHANGED].join("\n")}\n`,
+      text: `${["upgrade refused:", ...mapReadFailureToLines({ failure }), NOTHING_CHANGED].join("\n")}\n`,
     };
   }
   const proof = mapProofRefusalToLines({ failure, placement });
