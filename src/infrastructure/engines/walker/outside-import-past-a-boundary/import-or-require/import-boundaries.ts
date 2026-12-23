@@ -7,25 +7,26 @@ import type { PieceFailure } from "../../../../../domain/runner/piece-failure-ty
 import type { WrittenImport } from "../../../../../domain/runner/written-import-types.ts";
 import { mapNodeToWrittenImports } from "../../runner/import-specifier-sites.ts";
 import { readCheckSetting } from "../../runner/pieces/check-setting.ts";
-import { mapFileToFolderScope } from "../../runner/pieces/source-scope.ts";
+import { mapFileToScriptEligibility } from "../../runner/pieces/source-scope.ts";
 import type { PieceHit, WalkerPiece } from "../../runner/pieces/walker-piece.ts";
 import type { SyntaxTree } from "../../runner/toolchain/typescript-parse.ts";
 
-const sourceEligibility = (request: { readonly file: string }): "eligible" | "excluded" => {
-  if (!request.file.endsWith(".ts") && !request.file.endsWith(".tsx")) return "excluded";
-  if (mapFileToFolderScope({ file: request.file }) === "generated") return "excluded";
-  return "eligible";
-};
-
 type SpecifierReading = "from-on-its-line" | "every-form";
+
+type FileReading = "ts-and-tsx" | "every-script";
 
 type ConfinedCheck = {
   readonly binding: CheckBinding;
   readonly packageNames: readonly string[];
   readonly reading: SpecifierReading;
+  readonly files: FileReading;
 };
 
 const EVERY_FORM_EDITION: WrittenEdition = "2";
+
+const EVERY_SCRIPT_EDITION: WrittenEdition = "3";
+
+const TS_OR_TSX_FILE = /\.tsx?$/;
 
 const NODE_SCHEME = "node:";
 
@@ -42,7 +43,24 @@ const createConfinedCheck = (request: {
     }) === "reached"
       ? "every-form"
       : "from-on-its-line",
+  files:
+    mapEditionToReach({
+      edition: request.binding.edition,
+      introducedIn: EVERY_SCRIPT_EDITION,
+    }) === "reached"
+      ? "every-script"
+      : "ts-and-tsx",
 });
+
+const mapFileToJudgingChecks = (request: {
+  readonly file: string;
+  readonly confined: readonly ConfinedCheck[];
+}): readonly ConfinedCheck[] => {
+  if (mapFileToScriptEligibility({ file: request.file }) === "skipped") return [];
+  return TS_OR_TSX_FILE.test(request.file)
+    ? request.confined
+    : request.confined.filter(({ files }) => files === "every-script");
+};
 
 const createConfinedImportHit = (request: {
   readonly confined: ConfinedCheck;
@@ -81,12 +99,12 @@ const mapSpecifierToConfinement = (request: {
     : "free";
 
 const createNodeSchemeHits = (request: {
-  readonly bindings: readonly CheckBinding[];
+  readonly confined: readonly ConfinedCheck[];
   readonly anchor: PieceHit["anchor"];
   readonly specifier: string;
 }): readonly PieceHit[] => {
   const snippet = `bare node: stdlib import - confined; only a wrapping file this repository records as an authorised location may import it: ${request.specifier}`;
-  return request.bindings.map((binding) => ({
+  return request.confined.map(({ binding }) => ({
     check: binding.address,
     anchor: request.anchor,
     snippet,
@@ -114,12 +132,11 @@ const readConfinedChecks = (request: {
 
 const mapImportToHits = (request: {
   readonly confined: readonly ConfinedCheck[];
-  readonly bindings: readonly CheckBinding[];
   readonly tree: SyntaxTree;
   readonly written: WrittenImport;
   readonly createAnchor: (request: { readonly position: number }) => PieceHit["anchor"];
 }): readonly PieceHit[] => {
-  const { confined, bindings, written } = request;
+  const { confined, written } = request;
   if (written.form === "module-mock" || written.specifier.site === "computed") return [];
   const specifier = written.specifier.text;
   const reading = mapImportToReading(request);
@@ -131,7 +148,7 @@ const mapImportToHits = (request: {
   const anchor = request.createAnchor({ position: written.position });
   return [
     ...confining.map((check) => createConfinedImportHit({ confined: check, anchor, specifier })),
-    ...(stdlib ? createNodeSchemeHits({ bindings, anchor, specifier }) : []),
+    ...(stdlib ? createNodeSchemeHits({ confined, anchor, specifier }) : []),
   ];
 };
 
@@ -144,8 +161,8 @@ export const check: WalkerPiece = {
       outcome: "ok",
       value: {
         createFileCheck: ({ file }) => {
-          if (sourceEligibility({ file }) === "excluded")
-            return { outcome: "ok", value: { kind: "skipped" } };
+          const judging = mapFileToJudgingChecks({ file, confined });
+          if (judging.length === 0) return { outcome: "ok", value: { kind: "skipped" } };
           return {
             outcome: "ok",
             value: {
@@ -158,8 +175,7 @@ export const check: WalkerPiece = {
                       ...mapNodeToWrittenImports({ syntaxApi, tree: sourceFile, node }).flatMap(
                         (written) =>
                           mapImportToHits({
-                            confined,
-                            bindings,
+                            confined: judging,
                             tree: sourceFile,
                             written,
                             createAnchor,

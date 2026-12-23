@@ -100,7 +100,7 @@
     },
     "outside-import-past-a-boundary#import-or-require": {
       "confinedOutsideDependencies": ["eslint", "lodash"],
-      "edition": "2"
+      "edition": "3"
     },
     "process-global-used-in-place#direct-global-use": {
       "edition": "2"
