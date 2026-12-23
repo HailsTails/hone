@@ -113,11 +113,6 @@
     },
     {
       "answers": "value-outside-its-test#test-body",
-      "file": "src/domain/records/measurement/measured-at.test.ts",
-      "findings": 1
-    },
-    {
-      "answers": "value-outside-its-test#test-body",
       "file": "src/domain/repository/changed-paths.test.ts",
       "findings": 2
     },

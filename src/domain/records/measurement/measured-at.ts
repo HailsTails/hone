@@ -98,9 +98,6 @@ export const mapPlaceToMeasurement = (request: {
         mechanism: run.mechanism,
       }).outcome === "ok",
   );
-  if (running.length === 0) {
-    return "not-run";
-  }
   if (exclusionOf({ path: file, excluded: measurements.excluded }) === "excluded") {
     return "excluded";
   }
@@ -112,6 +109,9 @@ export const mapPlaceToMeasurement = (request: {
   }
   if (!measurements.tracked.has(file)) {
     return "gone";
+  }
+  if (running.length === 0) {
+    return "not-run";
   }
   if (
     running.some(

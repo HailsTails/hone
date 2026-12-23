@@ -354,6 +354,9 @@ const createStaleJudgement = (
   if (measurements.includes("not-measured")) {
     return { judgement: "unjudged", cause: "file-not-measured" };
   }
+  if (measurements.includes("not-run")) {
+    return { judgement: "unjudged", cause: "check-not-run" };
+  }
   if (measurements.includes("excluded")) {
     return { judgement: "stale", reason: "file-excluded" };
   }

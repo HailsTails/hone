@@ -75,6 +75,33 @@ describe("mapUnjudgedToLines", () => {
     ]);
   });
 
+  it("names the place of each record whose check did not run", () => {
+    const paths = everyOk({
+      entries: ["hone-records/debt/claimed-type.json", "src/adapters/stripe-webhook.ts"] as const,
+      resolve: createRepoPath,
+    });
+    assert(paths.outcome === "ok");
+    const [castFile, webhookFile] = paths.value;
+    const record: PlacedRecord["record"] = {
+      kind: "debt",
+      symptom: { ruleSet: "hone", name: "claimed-type" },
+      reach: { reaches: "whole-symptom" },
+      holding: { held: "stated" },
+      file: webhookFile,
+    };
+    const unjudged: readonly UnjudgedRecord[] = [
+      { placed: { place: { file: castFile, index: 4 }, record }, cause: "check-not-run" },
+      { placed: { place: { file: castFile, index: 7 }, record }, cause: "check-not-run" },
+    ];
+
+    const lines = mapUnjudgedToLines({ unjudged });
+
+    expect(lines).toEqual([
+      "claimed-type check-not-run: hone-records/debt/claimed-type.json records[4]",
+      "claimed-type check-not-run: hone-records/debt/claimed-type.json records[7]",
+    ]);
+  });
+
   it("gives no lines when nothing is unjudged", () => {
     const unjudged: readonly UnjudgedRecord[] = [];
 

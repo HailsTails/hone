@@ -4,6 +4,7 @@ import { createCheckEngines } from "../../language-layer/rule-content.ts";
 import type { Check, Symptom } from "../../language-layer/symptom-catalogue.ts";
 import type { RepoPath } from "../../repository/repo-path-types.ts";
 import { createRepoPath } from "../../repository/repo-path.ts";
+import { everyOk } from "../../settings/every-ok.ts";
 import type { ReachedPlace } from "../answering/record-reach.ts";
 import {
   type MeasurementIndex,
@@ -12,8 +13,6 @@ import {
   type RunMeasurement,
   type RunMeasurements,
 } from "./measured-at.ts";
-
-const WALKER = "walker" as const;
 
 const ESLINT = "eslint" as const;
 
@@ -145,7 +144,7 @@ describe("mapPlaceToMeasurement", () => {
         tracked: [fileA.value, fileB.value],
         runs: [
           createEslintRun({ selected: [OTHER_CHECK], measured: [] }),
-          { mechanism: WALKER, selected: [CAST], generatedReaders: [], measured: [] },
+          { mechanism: "walker", selected: [CAST], generatedReaders: [], measured: [] },
         ],
       }),
       reached: { ...AT_FILE_A, file: fileA.value },
@@ -153,6 +152,38 @@ describe("mapPlaceToMeasurement", () => {
 
     expect(measurement).toBe("not-run");
   });
+
+  it.each([
+    { expected: "gone", excluded: [], fixtures: [], nested: [] },
+    { expected: "excluded", excluded: ["src"], fixtures: [], nested: [] },
+    { expected: "fixture", excluded: [], fixtures: ["src"], nested: [] },
+    { expected: "nested-repository", excluded: [], fixtures: [], nested: ["src"] },
+  ] as const)(
+    "says $expected, not not-run, when no run selected the check either",
+    ({ expected, excluded, fixtures, nested }) => {
+      const fileA = createRepoPath(FILE_A);
+      assert(fileA.outcome === "ok");
+      const excludedPaths = everyOk({ entries: excluded, resolve: createRepoPath });
+      assert(excludedPaths.outcome === "ok");
+      const nestedPaths = everyOk({ entries: nested, resolve: createRepoPath });
+      assert(nestedPaths.outcome === "ok");
+      const measurements: RunMeasurements = {
+        runs: [],
+        tracked: [],
+        nestedRepositories: nestedPaths.value,
+        generated: [],
+        excluded: excludedPaths.value,
+        fixtures,
+      };
+
+      const measurement = mapPlaceToMeasurement({
+        measurements: createMeasurementIndex({ measurements, engines: ENGINES }),
+        reached: { ...AT_FILE_A, file: fileA.value },
+      });
+
+      expect(measurement).toBe(expected);
+    },
+  );
 
   it("says gone when the run selected the check and the place is no longer in the tree", () => {
     const fileA = createRepoPath(FILE_A);

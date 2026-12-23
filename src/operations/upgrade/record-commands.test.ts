@@ -17,6 +17,7 @@ import type {
 } from "../../domain/language-layer/symptom-catalogue.ts";
 import type { PlacedRecord } from "../../domain/records/hone-records/hone-record.ts";
 import { createAbsoluteRoot } from "../../domain/repository/absolute-path.ts";
+import type { RepoPath } from "../../domain/repository/repo-path-types.ts";
 import { createRepoPath } from "../../domain/repository/repo-path.ts";
 import { TOOL_RULE_SET } from "../../domain/rule-set/clause-address.ts";
 import { createEdition } from "../../domain/rule-set/create-edition.ts";
@@ -99,6 +100,26 @@ const CURRENT_ESLINT_RUN: NamedEngineRun = {
   unprojectedFolders: [],
   misnamedRuleIds: [],
 };
+
+const createCarriedLoopLocation = (request: {
+  readonly recordsFile: RepoPath;
+  readonly file: RepoPath;
+}): PlacedRecord => ({
+  place: { file: request.recordsFile, index: 0 },
+  record: {
+    kind: "authorised-location",
+    symptom: LOOP_KEYWORD,
+    reach: { reaches: "one-check", check: { symptom: LOOP_KEYWORD, name: "for-statements" } },
+    file: request.file,
+    holding: {
+      held: "carried",
+      entry: {},
+      lacks: ["case"],
+      standing: { judgement: "unjudged", cause: "base-not-measured" },
+      binding: {},
+    },
+  },
+});
 
 const UNEDITED_SETTINGS = {
   settingsText: { read: vi.fn<SettingsText["read"]>(), write: vi.fn<SettingsText["write"]>() },
@@ -289,22 +310,7 @@ describe("createRecordCommands", () => {
     });
     assert(paths.outcome === "ok");
     const [recordsFolder, settingsFile, recordsFile, source] = paths.value;
-    const carried: PlacedRecord = {
-      place: { file: recordsFile, index: 0 },
-      record: {
-        kind: "authorised-location",
-        symptom: LOOP_KEYWORD,
-        reach: { reaches: "one-check", check: { symptom: LOOP_KEYWORD, name: "loops" } },
-        file: source,
-        holding: {
-          held: "carried",
-          entry: {},
-          lacks: ["case"],
-          standing: { judgement: "unjudged", cause: "base-not-measured" },
-          binding: {},
-        },
-      },
-    };
+    const carried = createCarriedLoopLocation({ recordsFile, file: source });
     const documents = [{ file: recordsFile, document: { version: 2, records: [{}] } }];
     const documentsWithRemoved = vi.fn<RecordsEditor["documentsWithRemoved"]>().mockReturnValue({
       outcome: "ok",
@@ -340,6 +346,56 @@ describe("createRecordCommands", () => {
         },
       },
       removedPlaces: [[{ documents, places: [carried.place] }]],
+    });
+  });
+
+  it("keeps a carried authorised location in a tracked file when the settings do not run its check", async () => {
+    const repoRoot = createAbsoluteRoot("/repo");
+    assert(repoRoot.outcome === "ok");
+    const paths = everyOk({
+      entries: ["hone-records", "hone.config.json", "hone-records/held.json", "src/a.ts"] as const,
+      resolve: createRepoPath,
+    });
+    assert(paths.outcome === "ok");
+    const [recordsFolder, settingsFile, recordsFile, source] = paths.value;
+    const carried = createCarriedLoopLocation({ recordsFile, file: source });
+    const settings = vi.fn<VersionTwoStages["settings"]>().mockReturnValue({
+      outcome: "ok",
+      value: { ...SETTINGS, content: LOOP_CONTENT },
+    });
+    const tree = vi.fn<VersionTwoStages["tree"]>().mockReturnValue({
+      outcome: "ok",
+      value: {
+        tree: { tracked: [source], unchecked: [], declaredConfigRoots: [] },
+        nestedRepositories: [],
+        unmatchedExcludes: [],
+        unmatchedFixtures: [],
+        fixtureFiles: [],
+      },
+    });
+    const commands = createRecordCommands({
+      reach: () => ({
+        stages: {
+          ...createHoldingStages({ records: [carried], run: CURRENT_ESLINT_RUN }),
+          settings,
+          tree,
+        },
+        recordsSourceFor: vi.fn(),
+      }),
+      repoRoot: repoRoot.value,
+      recordsFolder,
+      recordsReader: { recordsReadingOf: vi.fn() },
+      recordsEditor: UNUSED_RECORDS_EDITOR,
+      ...UNEDITED_SETTINGS,
+      settingsFile,
+      projectCommand: PROJECT_COMMAND,
+    });
+
+    const removed = await commands.removeCarried({ written: [recordsFile] });
+
+    expect(removed).toEqual({
+      outcome: "ok",
+      value: { changes: { write: [], remove: [] }, done: [] },
     });
   });
 
