@@ -27,7 +27,9 @@ const USAGE = `usage: ${COMMAND} <tag> <commit> <git ls-remote tags>\n`;
 
 const releaseTagArgumentsSchema = z.tuple([z.string().min(1), z.string().min(1), z.string()]);
 
-export const readConfirmedTag = (request: ReleaseTagRequest): Result<string, ReleaseTagRefusal> => {
+export const createConfirmedTag = (
+  request: ReleaseTagRequest,
+): Result<string, ReleaseTagRefusal> => {
   const remoteTags = mapRemoteTagLinesToTags({ remoteTags: request.remoteTags });
   if (remoteTags.outcome === "failed") {
     return remoteTags;
@@ -57,7 +59,7 @@ export const runReleaseTag = (request: { readonly process: ProcessPort }): void 
     return;
   }
   const [tag, commit, remoteTags] = parsed.data;
-  const confirmed = readConfirmedTag({ tag, commit, remoteTags });
+  const confirmed = createConfirmedTag({ tag, commit, remoteTags });
   if (confirmed.outcome === "failed") {
     request.process.writeError({
       text: `${COMMAND}: ${mapReleaseTagRefusalToText({ refusal: confirmed.error })}\n`,

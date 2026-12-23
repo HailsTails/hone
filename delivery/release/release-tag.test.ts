@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 
 import type { ProcessPort } from "../../src/application/ports/host/process-port.ts";
-import { readConfirmedTag, runReleaseTag } from "./release-tag.ts";
+import { createConfirmedTag, runReleaseTag } from "./release-tag.ts";
 
 const COMMIT = "d32d2530312c64d2938aeab5753737e89f972e48";
 
@@ -22,9 +22,9 @@ const runWith = (request: { readonly arguments: readonly string[] }) => {
   };
 };
 
-describe("readConfirmedTag", () => {
+describe("createConfirmedTag", () => {
   it("confirms the tag when the remote's tag names this run's commit", () => {
-    const confirmed = readConfirmedTag({
+    const confirmed = createConfirmedTag({
       tag: "v0.1.0-pre.7",
       commit: COMMIT,
       remoteTags: `${COMMIT}\trefs/tags/v0.1.0-pre.7`,
@@ -36,7 +36,7 @@ describe("readConfirmedTag", () => {
   it("refuses with the tag and both commits when the remote's tag names another commit", () => {
     const otherCommit = "5c9edb1f0e0b2f5a0d6f3c1e9a8b7c6d5e4f3a2b";
 
-    const confirmed = readConfirmedTag({
+    const confirmed = createConfirmedTag({
       tag: "v0.1.0-pre.7",
       commit: COMMIT,
       remoteTags: `${otherCommit}\trefs/tags/v0.1.0-pre.7`,
@@ -54,7 +54,7 @@ describe("readConfirmedTag", () => {
   });
 
   it("refuses with the tag when the remote has no such tag", () => {
-    const confirmed = readConfirmedTag({
+    const confirmed = createConfirmedTag({
       tag: "v0.1.0-pre.7",
       commit: COMMIT,
       remoteTags: `${COMMIT}\trefs/tags/v0.1.0-pre.6`,
@@ -67,7 +67,7 @@ describe("readConfirmedTag", () => {
   });
 
   it("refuses with the line when it cannot read the remote's tags", () => {
-    const confirmed = readConfirmedTag({
+    const confirmed = createConfirmedTag({
       tag: "v0.1.0-pre.7",
       commit: COMMIT,
       remoteTags: "v0.1.0-pre.7",
