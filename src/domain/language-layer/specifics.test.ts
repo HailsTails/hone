@@ -7,6 +7,7 @@ describe("mapSpecificsToReported", () => {
     const listed = mapSpecificsToReported({
       specifics: {
         pattern: "/^\\d+$/u",
+        "referenced-from": "tsconfig.json",
         "flagged-name": "git_dir",
         "target-type": "RowShape",
         "outside-party": "zod",
@@ -18,6 +19,7 @@ describe("mapSpecificsToReported", () => {
       { specific: "target-type", reported: "RowShape" },
       { specific: "flagged-name", reported: "git_dir" },
       { specific: "pattern", reported: "/^\\d+$/u" },
+      { specific: "referenced-from", reported: "tsconfig.json" },
     ]);
   });
 

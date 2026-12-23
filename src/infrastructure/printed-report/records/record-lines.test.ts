@@ -386,6 +386,20 @@ describe("recordSubjectText", () => {
       ),
     },
     {
+      name: "an authorised location bound to the config a finding was referenced from",
+      record: {
+        ...CARRIED_LOCATION,
+        holding: {
+          ...CARRIED_LOCATION.holding,
+          binding: { "referenced-from": "packages/web/tsconfig.json" },
+        },
+      },
+      file: WEBHOOK_FILE,
+      text: expect.stringMatching(
+        /^claimed-type#cast-expressions authorised-location src\/adapters\/stripe-webhook\.ts .*\bpackages\/web\/tsconfig\.json carried$/u,
+      ),
+    },
+    {
       name: "a carried authorised location bound to a module of a scheme",
       record: {
         kind: "authorised-location",
