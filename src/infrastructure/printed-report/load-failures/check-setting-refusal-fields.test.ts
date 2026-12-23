@@ -2,12 +2,15 @@ import { describe, expect, it } from "vitest";
 
 import type {
   CheckSettingRefused,
+  ClauseSettingRefusal,
   SettingDeclarationRefused,
 } from "../../../domain/settings/clause-settings/check-setting-refusal.ts";
 import {
+  CLAUSE_SETTING_FIELDS,
   mapCheckSettingRefusedToFields,
   mapSettingDeclarationRefusedToFields,
 } from "./check-setting-refusal-fields.ts";
+import { mapFailureToText } from "./failure-fields-table.ts";
 
 describe("mapCheckSettingRefusedToFields", () => {
   it("gives the check, the setting, the refused entry and the engine's own text", () => {
@@ -32,6 +35,52 @@ describe("mapCheckSettingRefusedToFields", () => {
       expect.any(String),
       "unterminated group",
     ]);
+  });
+
+  it("gives the check an edition was refused on, with the editions its piece declares", () => {
+    const refused: CheckSettingRefused = {
+      kind: "check-setting-refused",
+      check: "loop-keyword#loops",
+      refusal: { kind: "edition-undeclared", declared: ["4", "7"] },
+    };
+
+    const fields = mapCheckSettingRefusedToFields({ refused });
+
+    expect(fields).toEqual([
+      expect.stringContaining("loop-keyword#loops"),
+      "edition",
+      expect.any(String),
+      '"4", "7"',
+    ]);
+  });
+});
+
+describe("CLAUSE_SETTING_FIELDS", () => {
+  it.each<{ readonly refusal: ClauseSettingRefusal; readonly carried: RegExp }>([
+    {
+      refusal: { kind: "edition-undeclared", declared: ["4", "7"] },
+      carried: /^edition .*"4", "7"$/u,
+    },
+    { refusal: { kind: "settings-not-taken" }, carried: /./u },
+    {
+      refusal: { kind: "setting-not-taken", setting: "module", taken: ["allowedNames", "style"] },
+      carried: /\bmodule\b.*\ballowedNames, style$/u,
+    },
+    {
+      refusal: { kind: "setting-of-another-kind", setting: "allowedNames", expected: "array" },
+      carried: /^allowedNames\b.*\ban array\b/u,
+    },
+    {
+      refusal: { kind: "setting-not-a-choice", setting: "style", choices: ["plain", 4] },
+      carried: /^style\b.*"plain", 4$/u,
+    },
+  ])("gives a $refusal.kind refusal with the data it carries", ({ refusal, carried }) => {
+    const text = mapFailureToText({
+      table: CLAUSE_SETTING_FIELDS,
+      wording: { failure: refusal },
+    });
+
+    expect(text).toMatch(carried);
   });
 });
 

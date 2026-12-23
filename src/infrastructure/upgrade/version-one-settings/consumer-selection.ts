@@ -22,9 +22,10 @@ import type {
   DisciplineFile,
 } from "../../../domain/rule-set/rule-set-types.ts";
 import type { ClauseSettingValues } from "../../../domain/runner/runner-module-types.ts";
-import { settledClauseEdition } from "../../../domain/settings/clause-settings/clause-edition.ts";
+import type { ClauseSettingRefusal } from "../../../domain/settings/clause-settings/check-setting-refusal.ts";
 import { defaultClauseSettings } from "../../../domain/settings/clause-settings/default-clause-settings.ts";
 import { editionPinOf } from "../../../domain/settings/clause-settings/edition-pin.ts";
+import { createSettledEdition } from "../../../domain/settings/clause-settings/settled-edition.ts";
 import type {
   ConsumerSelectionFile,
   ListedClause,
@@ -464,6 +465,22 @@ const currentClauseSettingNames = (request: {
     }),
   );
 
+const createClauseSettingRefusal = (request: {
+  readonly path: string;
+  readonly clause: ClauseAddress;
+  readonly refusal: ClauseSettingRefusal;
+}): Result<never, LoadFailure> => {
+  const { clause, refusal } = request;
+  return failed({
+    kind: "file-malformed",
+    path: request.path,
+    detail: {
+      kind: "version-one-settings",
+      faults: [{ kind: "clause-setting-refused", clause, refusal }],
+    },
+  });
+};
+
 const createSettledClause = (request: {
   readonly clause: ResolvedClause;
   readonly file: ConsumerSelectionFile;
@@ -473,21 +490,19 @@ const createSettledClause = (request: {
   const { pin, rest } = editionPinOf({
     given: createGivenClauseSettings({ file: request.file, address }),
   });
-  const edition = settledClauseEdition({
-    address,
+  const edition = createSettledEdition({
     editions: request.clause.editions,
     pin,
     checkEditions: request.file.checkEditions,
   });
   if (edition.outcome === "failed") {
-    return failed({
-      kind: "file-malformed",
+    return createClauseSettingRefusal({
       path: request.path,
-      detail: { kind: "unconverted", text: edition.error },
+      clause: address,
+      refusal: edition.error,
     });
   }
   const clauseSettings = mapGivenToClauseSettings({
-    address,
     declarations: request.clause.declarations,
     given:
       rest === undefined
@@ -495,10 +510,10 @@ const createSettledClause = (request: {
         : currentClauseSettingNames({ given: rest, declarations: request.clause.declarations }),
   });
   if (clauseSettings.outcome === "failed") {
-    return failed({
-      kind: "file-malformed",
+    return createClauseSettingRefusal({
       path: request.path,
-      detail: { kind: "version-one-settings", faults: [clauseSettings.error] },
+      clause: address,
+      refusal: clauseSettings.error,
     });
   }
   const { binding } = request.clause;
