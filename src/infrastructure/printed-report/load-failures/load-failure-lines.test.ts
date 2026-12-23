@@ -22,6 +22,21 @@ describe("mapRunLoadFailureToLines, one failure", () => {
       line: /^load failure: default-branch-unreadable refs\/remotes\/origin\/HEAD .*\bgit remote set-head origin --auto\b/u,
     },
     {
+      name: "a repository failure",
+      failure: {
+        context: "repository",
+        failure: {
+          kind: "git-failed",
+          detail: {
+            kind: "git-failed",
+            command: "git ls-files",
+            fault: { kind: "parser-text", parser: "git", text: "not a git repository" },
+          },
+        },
+      },
+      line: /^load failure: git-failed git ls-files: not a git repository$/u,
+    },
+    {
       name: "a settings failure",
       failure: {
         context: "settings",

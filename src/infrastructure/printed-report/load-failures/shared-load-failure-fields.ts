@@ -2,9 +2,7 @@ import type { SharedLoadFailure } from "../../../domain/report/run-load-failure.
 import { SETTINGS_FILE_NAME } from "../../../domain/settings/settings-file.ts";
 import { mapArgumentProblemToText } from "../argument-problem-text.ts";
 import { projectionMissingLine, projectionProblemLine } from "../run-state-lines.ts";
-import { mapConfigRootUntrackedToFields } from "./config-root-untracked-fields.ts";
 import { type FailureFieldsTable, mapFailureToFields } from "./failure-fields-table.ts";
-import { mapGitFailedDetailToFields } from "./git-failed-fields.ts";
 import { mapInstallRootCauseToText } from "./install-root-cause-text.ts";
 import { mapMalformedDetailToText } from "./malformed-detail-text.ts";
 import { MEASUREMENT_FAULT_FIELDS } from "./measurement-fault-fields.ts";
@@ -25,7 +23,6 @@ const mapPathAndDetailToFields = (request: {
 const SHARED_LOAD_FAILURE_FIELDS: FailureFieldsTable<SharedLoadFailure, UpgradeWording> = {
   ...MEASUREMENT_FAULT_FIELDS,
   "arguments-invalid": ({ failure }) => [failure.kind, mapArgumentProblemToText(failure)],
-  "git-failed": ({ failure }) => [failure.kind, ...mapGitFailedDetailToFields(failure)],
   "unexpected-error": mapDetailToFields,
   "install-root-unresolvable": ({ failure }) => [
     failure.kind,
@@ -57,10 +54,6 @@ const SHARED_LOAD_FAILURE_FIELDS: FailureFieldsTable<SharedLoadFailure, UpgradeW
     "the rule set does not run that check on that engine, though its catalogue says it does; list the check with an engine its rule set runs it on, or correct the rule set",
   ],
   "piece-missing": ({ failure }) => [CHECK_MISSING, failure.address, failure.mechanism],
-  "config-root-untracked": ({ failure }) => [
-    failure.kind,
-    ...mapConfigRootUntrackedToFields(failure),
-  ],
   "not-ready-yet": ({ failure }) => [
     failure.kind,
     `${failure.what.command}:`,

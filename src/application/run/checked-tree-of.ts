@@ -1,4 +1,3 @@
-import type { LoadFailure } from "../../domain/report/load-failure.ts";
 import type { AbsolutePath } from "../../domain/repository/absolute-path-types.ts";
 import type { CheckedTreeReading } from "../../domain/repository/checked-tree.ts";
 import {
@@ -17,17 +16,13 @@ import {
   mapListedEntriesToUnheldNames,
 } from "../../domain/repository/listed-entry.ts";
 import type { RepoPath } from "../../domain/repository/repo-path-types.ts";
+import type { RepositoryFailure } from "../../domain/repository/repository-failure.ts";
 import type { Result } from "../../domain/result.ts";
 import { createNestedRepositories } from "../../domain/settings/nested-repositories.ts";
 import { SETTINGS_FILE_NAME } from "../../domain/settings/settings-file.ts";
 import type { FileTextPort } from "../ports/file-system/file-text-port.ts";
 import type { GitPort } from "../ports/git-port.ts";
 import type { PathPort } from "../ports/host/path-port.ts";
-
-export type TreeFailure = Extract<
-  LoadFailure,
-  { readonly kind: "git-failed" } | { readonly kind: "config-root-untracked" }
->;
 
 type TreeRequest = {
   readonly git: Pick<GitPort, "trackedEntries">;
@@ -69,7 +64,7 @@ const createUncheckedPaths = (request: {
 
 const createUnlistedTree = (request: {
   readonly failure: GitFailure;
-}): { readonly outcome: "failed"; readonly error: TreeFailure } => ({
+}): { readonly outcome: "failed"; readonly error: RepositoryFailure } => ({
   outcome: "failed",
   error: {
     kind: "git-failed",
@@ -84,7 +79,7 @@ const readHeldTree = (
     readonly included: readonly RepoPath[];
     readonly nestedRepositories: readonly RepoPath[];
   },
-): Result<CheckedTreeReading, TreeFailure> => {
+): Result<CheckedTreeReading, RepositoryFailure> => {
   const { listed, included, nestedRepositories } = request;
   const present = included
     .filter(
@@ -133,7 +128,9 @@ const readHeldTree = (
     : { outcome: "failed", error: { kind: "config-root-untracked", root: untracked } };
 };
 
-export const readCheckedTree = (request: TreeRequest): Result<CheckedTreeReading, TreeFailure> => {
+export const readCheckedTree = (
+  request: TreeRequest,
+): Result<CheckedTreeReading, RepositoryFailure> => {
   const entries = request.git.trackedEntries({ repoRoot: request.repoRoot });
   if (entries.outcome === "failed") {
     return createUnlistedTree({ failure: entries.error });

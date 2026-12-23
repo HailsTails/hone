@@ -73,18 +73,6 @@ describe("mapSharedLoadFailureToFields, failures worded under their own kind", (
       ],
     },
     {
-      name: "git-failed",
-      failure: {
-        kind: "git-failed",
-        detail: {
-          kind: "git-failed",
-          command: "git ls-files",
-          fault: { kind: "parser-text", parser: "git", text: "not a git repository" },
-        },
-      },
-      fields: ["git-failed", "git ls-files: not a git repository"],
-    },
-    {
       name: "file-malformed",
       failure: {
         kind: "file-malformed",
@@ -122,20 +110,6 @@ describe("mapSharedLoadFailureToFields, failures worded under their own kind", (
 });
 
 describe("mapSharedLoadFailureToFields, failures that name a repository path", () => {
-  it("words config-root-untracked", () => {
-    const root = createRepoPath("packages/gone");
-    assert(root.outcome === "ok");
-    const failure: SharedLoadFailure = { kind: "config-root-untracked", root: root.value };
-
-    const worded = mapSharedLoadFailureToFields({ failure, upgradeCommand: UPGRADE_COMMAND });
-
-    expect(worded).toEqual([
-      "config-root-untracked",
-      "packages/gone:",
-      expect.stringMatching(/\beslintConfigRoots\b.*\bhone\.config\.json\b/u),
-    ]);
-  });
-
   it("words file-unremovable", () => {
     const file = createRepoPath("hone.eslint.ts");
     assert(file.outcome === "ok");

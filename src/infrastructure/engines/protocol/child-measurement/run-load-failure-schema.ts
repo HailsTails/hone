@@ -16,10 +16,10 @@ import type { DeepReadonlyKeepingTuples, Equal } from "../runner-module/type-equ
 import { argumentProblemSchema } from "./argument-problem-schema.ts";
 import { baseRefusalSchema } from "./base-refusal-schema.ts";
 import { catalogueFailureSchema, catalogueFileFailureSchema } from "./catalogue-failure-schema.ts";
-import { gitFailureSchema } from "./git-failure-schema.ts";
 import { installRootCauseSchema } from "./install-root-cause-schema.ts";
 import { measurementFaultSchema } from "./measurement-fault-schema.ts";
 import { recordsFailureSchema } from "./records-failure-schema.ts";
+import { repositoryFailureSchema } from "./repository-failure-schema.ts";
 import { ruleSetsFailureSchema } from "./rule-sets-failure-schema.ts";
 import { settingsRefusalSchema } from "./settings-refusal-schema.ts";
 
@@ -47,16 +47,6 @@ const projectionProblemSchema = z.union([
   }),
 ]);
 
-const gitFailedDetailSchema = z.discriminatedUnion("kind", [
-  gitFailureSchema,
-  z.strictObject({ kind: z.literal("pushed-refs-unreadable") }),
-  z.strictObject({ kind: z.literal("pushed-ref-not-checked-out"), ref: z.string() }),
-  z.strictObject({ kind: z.literal("tracked-file-assumed-unchanged"), file: z.string() }),
-  z.strictObject({ kind: z.literal("tracked-file-skipped"), file: z.string() }),
-  z.strictObject({ kind: z.literal("tracked-files-changed") }),
-  z.strictObject({ kind: z.literal("tracked-name-unheld"), name: z.string() }),
-]);
-
 const sharedLoadFailureSchema = z.discriminatedUnion("kind", [
   ...catalogueFileFailureSchema.options,
   ...measurementFaultSchema.options,
@@ -78,8 +68,6 @@ const sharedLoadFailureSchema = z.discriminatedUnion("kind", [
     address: z.string(),
     mechanism: engineIdSchema,
   }),
-  z.strictObject({ kind: z.literal("git-failed"), detail: gitFailedDetailSchema }),
-  z.strictObject({ kind: z.literal("config-root-untracked"), root: repoPathSchema }),
   z.strictObject({ kind: z.literal("unexpected-error"), detail: z.string() }),
   z.strictObject({
     kind: z.literal("not-ready-yet"),
@@ -97,6 +85,7 @@ export const runLoadFailureSchema = z.discriminatedUnion("context", [
   z.strictObject({ context: z.literal("settings"), failure: settingsRefusalSchema }),
   z.strictObject({ context: z.literal("engines"), failure: engineFailureSchema }),
   z.strictObject({ context: z.literal("change"), failure: baseRefusalSchema }),
+  z.strictObject({ context: z.literal("repository"), failure: repositoryFailureSchema }),
   z.strictObject({ context: z.literal("rule-sets"), failure: ruleSetsFailureSchema }),
   z.strictObject({ context: z.literal("catalogue"), failure: catalogueFailureSchema }),
   z.strictObject({ context: z.literal("shared"), failure: sharedLoadFailureSchema }),

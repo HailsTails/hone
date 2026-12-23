@@ -1,12 +1,11 @@
 import type { RecordsSplitFault } from "../records/discipline-exceptions/exceptions-file-fault.ts";
-import type { RepoPath } from "../repository/repo-path-types.ts";
+import type { RepositoryFailure } from "../repository/repository-failure.ts";
 import type { EngineId } from "../rule-set/identifier-types.ts";
 import type { RuleSetLayoutFailure, RuleSetsFailure } from "../rule-set/rule-sets-failure.ts";
 import type { RunnerFailures } from "../runner/runner-failure.ts";
 import type { RunnerModuleFault } from "../runner/runner-module-fault.ts";
 import type { RuleSetNameFailure } from "../settings/settings-file-failure.ts";
 import type { ArgumentProblem } from "./argument-problem.ts";
-import type { GitFailedDetail } from "./git-failed-detail.ts";
 import type { InstallRootCause } from "./install-root-cause.ts";
 import type { MalformedDetail } from "./malformed-detail.ts";
 
@@ -50,8 +49,6 @@ export type LoadFailure =
     }
   | { readonly kind: "piece-missing"; readonly address: string; readonly mechanism: EngineId }
   | { readonly kind: "item-facts-in-page"; readonly path: string }
-  | { readonly kind: "git-failed"; readonly detail: GitFailedDetail }
-  | { readonly kind: "config-root-untracked"; readonly root: RepoPath }
   | { readonly kind: "selection-absent"; readonly repo: string }
   | { readonly kind: "unexpected-error"; readonly detail: string }
   | {
@@ -60,7 +57,8 @@ export type LoadFailure =
       readonly failures: RunnerFailures;
     }
   | RuleSetsFailure
-  | RuleSetNameFailure;
+  | RuleSetNameFailure
+  | RepositoryFailure;
 
 type CatalogueFileFailure = Extract<
   LoadFailure,
