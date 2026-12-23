@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { assert, describe, expect, it } from "vitest";
 
 import { PROJECTION_WRITE_EFFECTS } from "../../../../domain/runner/runner-result-types.ts";
 import {
@@ -81,10 +81,13 @@ describe("remedySchema, the unresolved-reference form", () => {
         unresolved: { kind: "reference-missing", reference: "./tsconfig.node.json" },
       },
     },
-  ])("refuses $name", ({ remedy }) => {
+  ])("refuses $name, naming the form", ({ remedy }) => {
     const parsed = remedySchema.safeParse(remedy);
 
-    expect(parsed.success).toBe(false);
+    assert(!parsed.success);
+    expect(parsed.error.issues).toStrictEqual([
+      { code: "custom", path: ["form"], message: expect.any(String) },
+    ]);
   });
 });
 
