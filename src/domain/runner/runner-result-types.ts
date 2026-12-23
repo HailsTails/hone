@@ -25,10 +25,7 @@ export type UnresolvedReference =
 
 export type ReferenceFault = Exclude<UnresolvedReference, { readonly kind: "config-diagnostic" }>;
 
-export type Remedy = {
-  readonly form: string;
-  readonly reason?: UnresolvedReference;
-};
+export type Remedy = { readonly form: string } | { readonly unresolved: UnresolvedReference };
 
 export type MeasuredPair = {
   readonly clause: ClauseAddress;

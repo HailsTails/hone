@@ -10,6 +10,7 @@ import type { Result } from "../../../src/domain/result.ts";
 import { mapEditionToReach } from "../../../src/domain/rule-set/edition-reach.ts";
 import type { CheckBinding } from "../../../src/domain/runner/check-binding.ts";
 import type { CheckHit } from "../../../src/domain/runner/check-observations.ts";
+import { mapRemedyToForm } from "../../../src/domain/runner/remedy-form.ts";
 import type { NamedChecksRunner } from "../../../src/infrastructure/engines/protocol/checks/checks-runner-types.ts";
 import { createWalkerRunner } from "../../../src/infrastructure/engines/walker/runner/create-walker-runner.ts";
 import type { TypeScriptParsePort } from "../../../src/infrastructure/engines/walker/runner/toolchain/typescript-parse.ts";
@@ -43,7 +44,6 @@ const createBlockFileText = (request: {
       const text = texts.get(reading.path);
       return text === undefined ? request.fileText.read(reading) : { outcome: "ok", value: text };
     },
-    exists: (probing) => (texts.has(probing.path) ? "present" : request.fileText.exists(probing)),
   };
 };
 
@@ -130,7 +130,9 @@ const readFlaggedForms = async (
     ? hits
     : {
         outcome: "ok",
-        value: hits.value.flatMap(({ remedy }) => (remedy === undefined ? [] : [remedy.form])),
+        value: hits.value.flatMap(({ remedy }) =>
+          remedy === undefined ? [] : [mapRemedyToForm(remedy)],
+        ),
       };
 };
 

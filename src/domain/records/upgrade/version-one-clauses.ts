@@ -31,6 +31,7 @@ import {
   readClauseEntries,
   readClauseEntry,
 } from "../../rule-set/clause-address.ts";
+import { mapRemedyToForm } from "../../runner/remedy-form.ts";
 import type { Remedy } from "../../runner/runner-result-types.ts";
 import type { ClauseChecks } from "./clause-checks.ts";
 
@@ -136,7 +137,8 @@ const mapFormsToSymptomReading = (request: {
   readonly forms: readonly VersionOneFormSight[];
   readonly remedy: Remedy | undefined;
 }): SymptomReading => {
-  const form = request.forms.find((candidate) => candidate.form === request.remedy?.form);
+  const named = request.remedy === undefined ? undefined : mapRemedyToForm(request.remedy);
+  const form = request.forms.find((candidate) => candidate.form === named);
   return form === undefined ? NOT_IN_CATALOGUE : { reading: "named", symptom: form.symptom };
 };
 

@@ -1423,8 +1423,7 @@ describe("mapFindingToLine, a finding in a form another check declares", () => {
       snippet: "compilerOptions.noUncheckedIndexedAccess",
       specifics: { "referenced-from": rootConfig.value },
       remedy: {
-        form: "unresolved-reference",
-        reason: { kind: "reference-missing", reference: libConfig.value },
+        unresolved: { kind: "reference-missing", reference: libConfig.value },
       },
     };
 
@@ -1497,7 +1496,7 @@ describe("mapFindingToLine, a finding in a form another check declares", () => {
       file: appConfig.value,
       anchor: { line: 1, column: 0 },
       snippet: "compilerOptions.strict",
-      remedy: { form: "unresolved-reference", reason },
+      remedy: { unresolved: reason },
     };
 
     const line = mapFindingToLine({
@@ -1547,8 +1546,7 @@ describe("mapFindingToLine, a finding in a form another check declares", () => {
       finding: {
         ...finding,
         remedy: {
-          form: "unresolved-reference",
-          reason: { kind: "reference-ambiguous", reference: spelt, matches: [lower, upper] },
+          unresolved: { kind: "reference-ambiguous", reference: spelt, matches: [lower, upper] },
         },
       },
       showPage: ({ target }) => target,
@@ -1559,8 +1557,7 @@ describe("mapFindingToLine, a finding in a form another check declares", () => {
       finding: {
         ...finding,
         remedy: {
-          form: "unresolved-reference",
-          reason: { kind: "reference-cycle", chain: [rootConfig, lower, rootConfig] },
+          unresolved: { kind: "reference-cycle", chain: [rootConfig, lower, rootConfig] },
         },
       },
       showPage: ({ target }) => target,
