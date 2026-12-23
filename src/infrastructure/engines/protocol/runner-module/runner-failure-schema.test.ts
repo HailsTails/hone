@@ -12,6 +12,27 @@ describe("runnerFailureSchema", () => {
     { kind: "team-config-unloadable", detail: "eslint.config.js threw" },
     { kind: "runner-invalid-output", detail: "hit has no snippet" },
     { kind: "file-unparseable", file: "src/a.ts", detail: "unexpected token" },
+    {
+      kind: "setting-undeclared",
+      pieceRoot: "rules/banned-forms",
+      check: "banned-forms#banned-import",
+      settingKind: "text-list",
+      setting: "packages",
+    },
+    {
+      kind: "setting-kind-undeclared",
+      pieceRoot: "rules/banned-forms",
+      check: "banned-forms#banned-import",
+      settingKind: "pattern-list",
+      setting: "packages",
+    },
+    {
+      kind: "setting-kind-unknown",
+      pieceRoot: "rules/banned-forms",
+      check: "banned-forms#banned-import",
+      setting: "packages",
+    },
+    { kind: "pieces-on-old-entry", pieceRoots: ["rules/banned-forms", "rules/scratch"] },
   ])("accepts a $kind failure", (failure) => {
     const parsed = runnerFailureSchema.safeParse(failure);
 
@@ -51,6 +72,17 @@ describe("runnerFailureSchema", () => {
 
   it("refuses an unknown failure kind", () => {
     const parsed = runnerFailureSchema.safeParse({ kind: "disk-full", detail: "no space" });
+
+    expect(parsed.success).toBe(false);
+  });
+
+  it("refuses a setting failure whose check is not a symptom and check address", () => {
+    const parsed = runnerFailureSchema.safeParse({
+      kind: "setting-kind-unknown",
+      pieceRoot: "rules/banned-forms",
+      check: "banned-forms",
+      setting: "packages",
+    });
 
     expect(parsed.success).toBe(false);
   });

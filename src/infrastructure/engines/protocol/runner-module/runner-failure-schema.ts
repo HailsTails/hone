@@ -52,7 +52,9 @@ export const runnerFailureSchema = z.discriminatedUnion("kind", [
       setting: z.string(),
     })
     .readonly(),
-  z.object({ kind: z.literal("piece-on-old-entry"), pieceRoot: z.string() }).readonly(),
+  z
+    .object({ kind: z.literal("pieces-on-old-entry"), pieceRoots: z.array(z.string()).readonly() })
+    .readonly(),
   z
     .object({
       kind: z.literal("pieces-on-old-names"),

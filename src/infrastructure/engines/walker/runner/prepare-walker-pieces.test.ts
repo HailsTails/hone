@@ -698,9 +698,41 @@ describe("prepareWalkerPieces", () => {
 
     expect(preparation).toEqual({
       outcome: "failed",
-      error: { kind: "piece-on-old-entry", pieceRoot: PIECE_ROOT },
+      error: { kind: "pieces-on-old-entry", pieceRoots: [PIECE_ROOT] },
     });
     expect(createCheck).not.toHaveBeenCalled();
+  });
+
+  it("names every piece still on the old entry in one failure", async () => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    assert(loadedParsePort.outcome === "ok");
+    const load = vi
+      .fn<ModuleLoaderPort["load"]>()
+      .mockResolvedValue({ outcome: "ok", value: { check: { createCheck: () => ({}) } } });
+
+    const preparation = await prepareWalkerPieces({
+      selected: [
+        { modulePath: FIRST_MODULE, binding: { ...FIRST_CLAUSE, edition: firstEdition.value } },
+        {
+          modulePath: "/team/banned-forms/index.ts",
+          binding: {
+            ...SECOND_CLAUSE,
+            pieceRoot: "/team/banned-forms",
+            edition: firstEdition.value,
+          },
+        },
+      ],
+      repository: { ...REPOSITORY, files: [] },
+      mapBindingsToConventions: () => ({}),
+      syntaxApi: loadedParsePort.value.syntaxApi,
+      modules: { load },
+    });
+
+    expect(preparation).toEqual({
+      outcome: "failed",
+      error: { kind: "pieces-on-old-entry", pieceRoots: [PIECE_ROOT, "/team/banned-forms"] },
+    });
   });
 
   it("names an old member a prepared check holds beside its version 3 members", async () => {

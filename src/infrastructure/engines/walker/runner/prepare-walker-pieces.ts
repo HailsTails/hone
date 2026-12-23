@@ -198,7 +198,7 @@ const mapLoadedModuleToPreparedPiece = (request: {
   }
   const pieceRoot = request.selected.binding.pieceRoot;
   if (oldEntryModuleSchema.safeParse(request.loaded.value).success) {
-    return { outcome: "failed", error: { kind: "piece-on-old-entry", pieceRoot } };
+    return { outcome: "failed", error: { kind: "pieces-on-old-entry", pieceRoots: [pieceRoot] } };
   }
   const loaded = moduleMembersSchema.safeParse(request.loaded.value);
   const [onOldNames] = createOldNamesFailures({
@@ -257,6 +257,14 @@ const collectPreparations = (request: {
       : [],
   );
   if (pieces.length > 0) return createPiecesOnOldNamesFailure({ pieces });
+  const pieceRoots = request.preparations.flatMap((preparation) =>
+    preparation.outcome === "failed" && preparation.error.kind === "pieces-on-old-entry"
+      ? preparation.error.pieceRoots
+      : [],
+  );
+  if (pieceRoots.length > 0) {
+    return { outcome: "failed", error: { kind: "pieces-on-old-entry", pieceRoots } };
+  }
   return request.preparations.reduce<PrepareWalkerPiecesResult>(
     (gathered, next) => {
       if (gathered.outcome === "failed") return gathered;

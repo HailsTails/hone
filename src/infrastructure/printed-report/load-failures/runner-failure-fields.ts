@@ -57,11 +57,11 @@ export const mapRunnerFailureToFields = (request: {
     case "setting-kind-undeclared":
     case "setting-kind-unknown":
       return [failure.kind, failure.pieceRoot, mapSettingFailureToText({ failure })];
-    case "piece-on-old-entry":
+    case "pieces-on-old-entry":
       return [
         failure.kind,
-        failure.pieceRoot,
-        'exports check.createCheck: rename it to check.createPreparedCheck; read each setting with readCheckSetting({ binding, name, kind }) from @hailstails/hone/walker in place of binding.checkSettings, where kind is value, text-list or pattern-list; and give each list setting its kind under checkSettings in piece.json, such as "kind": "text-list"',
+        ...failure.pieceRoots.map((pieceRoot) => `${pieceRoot}:`),
+        `${counted({ count: failure.pieceRoots.length, noun: "piece" })} on the old walker entry: rename check.createCheck to check.createPreparedCheck; read each setting with readCheckSetting({ binding, name, kind }) from @hailstails/hone/walker in place of binding.checkSettings, where kind is value, text-list or pattern-list; and give each list setting its kind under checkSettings in piece.json, such as "kind": "text-list"`,
       ];
     case "pieces-on-old-names":
       return [

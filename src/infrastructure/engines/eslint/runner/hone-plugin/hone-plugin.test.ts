@@ -400,6 +400,25 @@ describe("honePluginFailureText", () => {
       text: "the plugin module eslint-plugin.ts of the piece /install/src/infrastructure/engines/eslint/test-switched-off/skipped-tests/piece.json is not an ESLint plugin: rules: expected record",
     },
     {
+      failure: {
+        kind: "piece-settings-refused",
+        pieceFile: PIECE_FILE,
+        refusal: { kind: "choices-on-a-list", setting: "names", settingKind: "text-list" },
+      },
+      text: "the piece /install/src/infrastructure/engines/eslint/test-switched-off/skipped-tests/piece.json declares its check setting names in a form Hone refuses: choices-on-a-list",
+    },
+    {
+      failure: {
+        kind: "piece-settings-refused",
+        pieceFile: PIECE_FILE,
+        refusal: {
+          kind: "default-refused",
+          refusal: { kind: "not-a-text-list", setting: "markers" },
+        },
+      },
+      text: "the piece /install/src/infrastructure/engines/eslint/test-switched-off/skipped-tests/piece.json declares its check setting markers in a form Hone refuses: default-refused",
+    },
+    {
       failure: { kind: "piece-rule-missing", pieceFile: PIECE_FILE, rule: "skipped-tests" },
       text: "the piece /install/src/infrastructure/engines/eslint/test-switched-off/skipped-tests/piece.json runs the rule skipped-tests, which its plugin module does not hold",
     },

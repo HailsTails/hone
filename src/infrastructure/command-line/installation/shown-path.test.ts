@@ -336,7 +336,6 @@ describe("shownFailureOf", () => {
         setting: "packages",
       },
     },
-    { failure: { kind: "piece-on-old-entry" } },
   ] as const)(
     "shows the piece folder of a $failure.kind failure relative to the repository",
     ({ failure }) => {
@@ -361,6 +360,38 @@ describe("shownFailureOf", () => {
       });
     },
   );
+
+  it("shows each piece folder on the old entry relative to the repository", () => {
+    const repoRoot = createAbsoluteRoot(REPO_ROOT);
+    assert(repoRoot.outcome === "ok");
+
+    const shownFailure = shownFailureOf({
+      failure: {
+        kind: "runner-failed",
+        mechanism: "walker",
+        failures: [
+          {
+            kind: "pieces-on-old-entry",
+            pieceRoots: [
+              "C:\\work\\my repo\\rules\\banned-forms",
+              "C:\\work\\my repo\\rules\\scratch",
+            ],
+          },
+        ],
+      },
+      path: WINDOWS,
+      repoRoot: repoRoot.value,
+      link: UNLINKED,
+    });
+
+    expect(shownFailure).toEqual({
+      kind: "runner-failed",
+      mechanism: "walker",
+      failures: [
+        { kind: "pieces-on-old-entry", pieceRoots: ["rules/banned-forms", "rules/scratch"] },
+      ],
+    });
+  });
 
   it("leaves a runner failure's repository path as it is", () => {
     const repoRoot = createAbsoluteRoot(REPO_ROOT);

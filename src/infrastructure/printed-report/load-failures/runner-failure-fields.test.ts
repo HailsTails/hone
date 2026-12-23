@@ -36,18 +36,19 @@ describe("mapRunnerFailureToFields", () => {
     ]);
   });
 
-  it("tells a piece on the old entry the one change that loads it", () => {
+  it("names each piece on the old entry, then the count and the change that loads them", () => {
     const failure: RunnerFailure = {
-      kind: "piece-on-old-entry",
-      pieceRoot: "/repo/pieces/scratch",
+      kind: "pieces-on-old-entry",
+      pieceRoots: ["/repo/pieces/scratch", "/repo/pieces/markers"],
     };
 
     const fields = mapRunnerFailureToFields({ failure });
 
     expect(fields).toStrictEqual([
-      "piece-on-old-entry",
-      "/repo/pieces/scratch",
-      'exports check.createCheck: rename it to check.createPreparedCheck; read each setting with readCheckSetting({ binding, name, kind }) from @hailstails/hone/walker in place of binding.checkSettings, where kind is value, text-list or pattern-list; and give each list setting its kind under checkSettings in piece.json, such as "kind": "text-list"',
+      "pieces-on-old-entry",
+      "/repo/pieces/scratch:",
+      "/repo/pieces/markers:",
+      '2 pieces on the old walker entry: rename check.createCheck to check.createPreparedCheck; read each setting with readCheckSetting({ binding, name, kind }) from @hailstails/hone/walker in place of binding.checkSettings, where kind is value, text-list or pattern-list; and give each list setting its kind under checkSettings in piece.json, such as "kind": "text-list"',
     ]);
   });
 
