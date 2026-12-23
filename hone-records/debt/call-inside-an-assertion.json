@@ -83,11 +83,6 @@
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/infrastructure/discipline-exceptions-folder/exceptions-text.test.ts",
-      "findings": 16
-    },
-    {
-      "answers": "call-inside-an-assertion#test-body",
       "file": "src/infrastructure/engines/eslint/runner/checks-outcomes.test.ts",
       "findings": 2
     },
