@@ -4,13 +4,14 @@ import {
   answeredAt,
   type AnsweredByPlace,
 } from "../../../../../domain/records/answering/records-by-place.ts";
-import { DOC_PAGES, mapDocPageToText } from "../../../../../domain/report/doc-page.ts";
+import type { ParserText } from "../../../../../domain/report/parser-text.ts";
 import type { AbsolutePath } from "../../../../../domain/repository/absolute-path-types.ts";
 import type { RepoPath } from "../../../../../domain/repository/repo-path-types.ts";
-import { isRepoPathText } from "../../../../../domain/repository/repo-path.ts";
+import { isRepoPath } from "../../../../../domain/repository/repo-path.ts";
 import type { Result } from "../../../../../domain/result.ts";
 import type { CheckNativeException } from "../../../../../domain/runner/check-observations.ts";
 import type { RunnerFailure } from "../../../../../domain/runner/runner-failure.ts";
+import type { TeamConfigFault } from "../../../../../domain/runner/team-config-fault.ts";
 import type { TestFiles } from "../../../../../domain/settings/test-files.ts";
 import { mapFileToCheckReach } from "../../../protocol/check-scope/source-scope.ts";
 import { mappedOutcome } from "../checks-outcomes.ts";
@@ -97,79 +98,68 @@ const queriedFileOf = (request: {
   return checkedQueriedFile({ query: request.query, file: request.file, ruleIds: request.ruleIds });
 };
 
-const FULL_STOP = ".";
-
-const sentenceOf = (request: { readonly text: string }): string =>
-  request.text.endsWith(FULL_STOP) ? request.text : `${request.text}${FULL_STOP}`;
-
-const configRepair = (request: {
+type UnloadableConfig = {
+  readonly file: RepoPath;
+  readonly thrown: ParserText<"eslint">;
   readonly configFile: string;
   readonly location: ConfigLocation;
-}): string => {
-  const folder = request.location.path.repositoryDirectoryOf({ path: request.configFile });
+};
+
+const createFoundConfigFault = (request: UnloadableConfig): TeamConfigFault => {
+  const { configFile, file, location, thrown } = request;
+  const placed = location.path.relative({ from: location.repoRoot, to: configFile });
+  if (placed.relation === "different-root" || !isRepoPath(placed.path)) {
+    return { kind: "file-config-unloadable", file, configFile, thrown };
+  }
+  const folder = location.path.repositoryDirectoryOf({ path: placed.path });
   return folder === "." || folder === ""
-    ? "Fix that config."
-    : `Fix that config. Only if ${folder} holds nothing Hone should check, add it to exclude in ${request.location.names.settingsFile} instead.`;
+    ? { kind: "file-config-unloadable", file, configFile: placed.path, thrown }
+    : {
+        kind: "folder-config-unloadable",
+        file,
+        configFile: placed.path,
+        thrown,
+        folder,
+        settingsFile: location.names.settingsFile,
+      };
 };
 
-const foundConfigDetail = (request: {
-  readonly file: RepoPath;
-  readonly message: string;
-  readonly configFile: string;
-  readonly location: ConfigLocation;
-}): string => {
-  const placed = request.location.path.relative({
-    from: request.location.repoRoot,
-    to: request.configFile,
-  });
-  return placed.relation === "within-root" && isRepoPathText({ text: placed.path }) === "repo-path"
-    ? `${placed.path}, the ESLint config for ${request.file}, failed to load: ${request.message} ${configRepair({ configFile: placed.path, location: request.location })}`
-    : `${request.configFile}, the ESLint config for ${request.file}, failed to load: ${request.message} Fix that config.`;
-};
-
-const unloadableConfigDetail = (request: {
-  readonly file: RepoPath;
-  readonly detail: string;
-  readonly search: ConfigFileSearch;
-  readonly location: ConfigLocation;
-}): string => {
-  const message = sentenceOf({ text: request.detail });
-  switch (request.search.kind) {
+const mapSearchToConfigFault = (
+  request: Omit<UnloadableConfig, "configFile"> & { readonly search: ConfigFileSearch },
+): TeamConfigFault => {
+  const { file, search, thrown } = request;
+  switch (search.kind) {
     case "found":
-      return foundConfigDetail({
-        file: request.file,
-        message,
-        configFile: request.search.path,
-        location: request.location,
-      });
+      return createFoundConfigFault({ ...request, configFile: search.path });
     case "none":
-      return `no eslint.config.* applies to ${request.file}. Create one at the repository root that spreads ${request.location.names.projectionFile} last, as ${mapDocPageToText({ page: DOC_PAGES.eslintChecks })} shows.`;
+      return {
+        kind: "file-config-missing",
+        file,
+        projectionFile: request.location.names.projectionFile,
+      };
     case "unknown":
-      return `the ESLint config for ${request.file} failed to load: ${message} Fix that config.`;
+      return { kind: "file-config-unlocated", file, thrown };
   }
 };
 
-const unloadableConfigFailure = (request: {
-  readonly file: RepoPath;
-  readonly detail: string;
-  readonly search: ConfigFileSearch;
-  readonly location: ConfigLocation;
-}): Outcome<readonly QueriedFile[]> => ({
+const createUnloadableConfigFailure = (
+  request: Omit<UnloadableConfig, "configFile"> & { readonly search: ConfigFileSearch },
+): Outcome<readonly QueriedFile[]> => ({
   outcome: "failed",
-  error: { kind: "team-config-unloadable", detail: unloadableConfigDetail(request) },
+  error: { kind: "team-config-unloadable", detail: mapSearchToConfigFault(request) },
 });
 
 const IGNORED_BY_GOVERNING_CONFIG = "ignored-by-governing-config";
 
-const searchedQueryFailure = (request: {
+const mapSearchToQueriedFiles = (request: {
   readonly query: QueryInstance;
   readonly file: RepoPath;
   readonly location: ConfigLocation;
-  readonly detail: string;
+  readonly thrown: ParserText<"eslint">;
   readonly search: ConfigFileSearch;
 }): Promise<Outcome<readonly QueriedFile[]>> => {
   if (request.search.kind !== "found") {
-    return Promise.resolve(unloadableConfigFailure(request));
+    return Promise.resolve(createUnloadableConfigFailure(request));
   }
   return brokenConfigVerdict({
     lookup: {
@@ -183,33 +173,37 @@ const searchedQueryFailure = (request: {
   }).then((verdict): Outcome<readonly QueriedFile[]> =>
     verdict === IGNORED_BY_GOVERNING_CONFIG
       ? { outcome: "ok", value: [{ file: request.file, ignored: "ignored" }] }
-      : unloadableConfigFailure(request),
+      : createUnloadableConfigFailure(request),
   );
 };
 
-const explainedQueryFailure = (request: {
+const mapFailureToQueriedFiles = (request: {
   readonly query: QueryInstance;
   readonly file: RepoPath;
   readonly location: ConfigLocation;
   readonly queried: Outcome<readonly QueriedFile[]>;
 }): Promise<Outcome<readonly QueriedFile[]>> => {
   const queried = request.queried;
-  if (queried.outcome === "ok" || queried.error.kind !== "team-config-unloadable") {
+  if (
+    queried.outcome === "ok" ||
+    queried.error.kind !== "team-config-unloadable" ||
+    queried.error.detail.kind !== "parser-text"
+  ) {
     return Promise.resolve(queried);
   }
-  const detail = queried.error.detail;
+  const thrown = queried.error.detail;
   return request.query.configFileOf({ file: request.file }).then((search) =>
-    searchedQueryFailure({
+    mapSearchToQueriedFiles({
       query: request.query,
       file: request.file,
       location: request.location,
-      detail,
+      thrown,
       search,
     }),
   );
 };
 
-const queriedFile = (request: {
+const readQueriedFiles = (request: {
   readonly query: QueryInstance;
   readonly file: RepoPath;
   readonly ruleIds: readonly string[];
@@ -219,7 +213,7 @@ const queriedFile = (request: {
     .ignoredState({ file: request.file })
     .then((ignoredState) => queriedFileOf({ ...request, ignoredState }))
     .then((queried) =>
-      explainedQueryFailure({
+      mapFailureToQueriedFiles({
         query: request.query,
         file: request.file,
         location: request.location,
@@ -247,7 +241,7 @@ export const queriedFiles = (request: {
 }): Promise<Outcome<QueriedFiles>> =>
   Promise.all(
     request.files.map((file) =>
-      queriedFile({
+      readQueriedFiles({
         query: request.query,
         file,
         ruleIds: request.ruleIds,

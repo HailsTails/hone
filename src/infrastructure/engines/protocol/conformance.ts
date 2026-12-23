@@ -12,7 +12,7 @@ import {
   mapFailureToFailures,
   type RunnerFailures,
   rejectedCall,
-  runnerInvalidOutput,
+  createInvalidOutputFailure,
 } from "../../../domain/runner/runner-failure.ts";
 import type { CheckCaseVerdict } from "../../../domain/runner/runner-result-types.ts";
 import {
@@ -123,7 +123,9 @@ const mapReturnedToConformance = (request: {
 }): Result<readonly CheckConformanceFailure[], RunnerFailures> => {
   const parsed = caseVerdictsResultSchema.safeParse(request.returned);
   if (!parsed.success) {
-    return mapFailureToFailures(runnerInvalidOutput({ detail: z.prettifyError(parsed.error) }));
+    return mapFailureToFailures(
+      createInvalidOutputFailure({ detail: z.prettifyError(parsed.error) }),
+    );
   }
   if (parsed.data.outcome === "failed") {
     return parsed.data;
@@ -137,7 +139,7 @@ const mapReturnedToConformance = (request: {
     cases: request.cases,
   });
   if (unmatched !== undefined) {
-    return mapFailureToFailures(runnerInvalidOutput({ detail: unmatched }));
+    return mapFailureToFailures(createInvalidOutputFailure({ detail: unmatched }));
   }
   return {
     outcome: "ok",

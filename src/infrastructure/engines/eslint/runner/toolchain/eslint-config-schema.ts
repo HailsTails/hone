@@ -1,22 +1,14 @@
 import { z } from "zod";
 
-export const resolvedConfigSchema = z.union([
-  z.undefined(),
-  z.looseObject({
-    rules: z
-      .record(
-        z.string(),
-        z.tuple([z.union([z.literal(0), z.literal(1), z.literal(2)])], z.unknown()),
-      )
-      .optional(),
-    plugins: z.record(z.string(), z.unknown()).optional(),
-    language: z.unknown().optional(),
-    processor: z.unknown().optional(),
-    languageOptions: z.looseObject({ parser: z.unknown().optional() }).optional(),
-  }),
-]);
+export const resolvedConfigSchema = z.looseObject({
+  rules: z.record(z.string(), z.tuple([z.literal([0, 1, 2])], z.unknown())).optional(),
+  plugins: z.record(z.string(), z.unknown()).optional(),
+  language: z.unknown().optional(),
+  processor: z.unknown().optional(),
+  languageOptions: z.looseObject({ parser: z.unknown().optional() }).optional(),
+});
 
-export type ResolvedConfig = z.output<typeof resolvedConfigSchema>;
+export type ResolvedConfig = z.output<typeof resolvedConfigSchema> | undefined;
 
 export type RuleState =
   | { readonly state: "file-ignored" }

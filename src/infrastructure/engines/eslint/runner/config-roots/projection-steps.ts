@@ -10,7 +10,6 @@ import type {
 import type { PathPort } from "../../../../../application/ports/host/path-port.ts";
 import { gatheredOutcomes, listedOutcome } from "../../../../../domain/gathered-outcomes.ts";
 import type { AbsolutePath } from "../../../../../domain/repository/absolute-path-types.ts";
-import { isAbsolutePath } from "../../../../../domain/repository/absolute-path.ts";
 import { createAbsolutePath } from "../../../../../domain/repository/create-absolute-path.ts";
 import type { RepoPath } from "../../../../../domain/repository/repo-path-types.ts";
 import { mapFailureToFailures } from "../../../../../domain/runner/runner-failure.ts";
@@ -26,6 +25,7 @@ import {
 import { type CoreInstall, readCoreInstall } from "../projection/core-install.ts";
 import { createNamespacePluginText } from "../projection/namespace-plugin-text.ts";
 import { pluginImportOf } from "../projection/projection.ts";
+import { repositoryDirectoryOf } from "./checks-paths.ts";
 import { createEslintRepository } from "./eslint-repository.ts";
 import { createConfigRoots, mapRootToSlicePath } from "./projection-slices.ts";
 import {
@@ -226,6 +226,16 @@ export const createNamespacePluginStatements = (request: {
     };
   });
 
+const createFileDirectory = (request: {
+  readonly repoRoot: AbsolutePath;
+  readonly file: RepoPath;
+}): AbsolutePath => {
+  const directory = repositoryDirectoryOf({ path: request.file });
+  return directory === "repo-root"
+    ? request.repoRoot
+    : createAbsolutePath({ root: request.repoRoot, file: directory });
+};
+
 const readNamespacePlugins = (request: {
   readonly request: NamespacePluginsRequest;
   readonly ports: StepPorts;
@@ -234,21 +244,7 @@ const readNamespacePlugins = (request: {
   if (plan.outcome === "failed") {
     return plan;
   }
-  const importingDirectory = request.ports.path.directoryOf({
-    path: createAbsolutePath({ root: request.request.repoRoot, file: request.request.file }),
-  });
-  if (!isAbsolutePath(importingDirectory)) {
-    return {
-      outcome: "failed",
-      error: {
-        kind: "tool-failed",
-        detail: {
-          kind: "unconverted",
-          text: `the folder of ${request.request.file} is not an absolute path`,
-        },
-      },
-    };
-  }
+  const importingDirectory = createFileDirectory(request.request);
   const namespaces = createNamespaceImports({
     rules: plan.value.rules,
     importingDirectory,

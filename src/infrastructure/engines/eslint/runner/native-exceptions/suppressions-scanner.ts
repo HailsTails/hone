@@ -1,4 +1,4 @@
-import { z } from "zod";
+import type { z } from "zod";
 
 import type { FileTextPort } from "../../../../../application/ports/file-system/file-text-port.ts";
 import type { PathPort } from "../../../../../application/ports/host/path-port.ts";
@@ -6,6 +6,7 @@ import type { AbsolutePath } from "../../../../../domain/repository/absolute-pat
 import type { RepoPath } from "../../../../../domain/repository/repo-path-types.ts";
 import type { Result } from "../../../../../domain/result.ts";
 import type { RunnerFailure } from "../../../../../domain/runner/runner-failure.ts";
+import { readDocumentFields } from "../../../../content-files/document-fields.ts";
 import { mapTextToJson } from "../../../../content-files/parsed-json.ts";
 import { suppressionsFileSchema } from "./eslint-file-schemas.ts";
 import { type CheckSubject, repoPathResolved, type ScannedRule } from "./package-script-scanner.ts";
@@ -53,8 +54,9 @@ const createAppendedExceptions = (request: {
       error: {
         kind: "tool-failed",
         detail: {
-          kind: "unconverted",
-          text: `${request.location}: key ${request.key} names no file inside the repository`,
+          kind: "suppression-outside-repository",
+          location: request.location,
+          key: request.key,
         },
       },
     };
@@ -94,24 +96,32 @@ export const mapTextToSuppressionsFile = (request: {
       outcome: "failed",
       error: {
         kind: "tool-failed",
-        detail: { kind: "unconverted", text: `${request.location}: ${json.error.text}` },
+        detail: {
+          kind: "suppressions-unparseable",
+          location: request.location,
+          detail: json.error,
+        },
       },
     };
   }
-  const suppressions = suppressionsFileSchema.safeParse(json.value);
-  if (!suppressions.success) {
+  const suppressions = readDocumentFields({
+    schema: suppressionsFileSchema,
+    document: json.value,
+  });
+  if (suppressions.outcome === "failed") {
     return {
       outcome: "failed",
       error: {
         kind: "tool-failed",
         detail: {
-          kind: "unconverted",
-          text: `${request.location}: ${z.prettifyError(suppressions.error)}`,
+          kind: "suppressions-refused",
+          location: request.location,
+          fields: suppressions.error,
         },
       },
     };
   }
-  return { outcome: "ok", value: suppressions.data };
+  return suppressions;
 };
 
 export const mapSuppressionsToExceptions = (request: {

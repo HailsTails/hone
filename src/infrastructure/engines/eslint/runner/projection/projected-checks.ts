@@ -143,10 +143,7 @@ export const mapProjectionFailureToRunnerFailure = (request: {
     case "check-unknown":
       return {
         kind: "tool-failed",
-        detail: {
-          kind: "unconverted",
-          text: `${failure.address} names no check that runs on ESLint`,
-        },
+        detail: { kind: "check-not-on-eslint", address: failure.address },
       };
   }
 };

@@ -725,10 +725,7 @@ describe("mapProjectionFailureToRunnerFailure", () => {
 
     expect(runnerFailure).toEqual({
       kind: "tool-failed",
-      detail: {
-        kind: "unconverted",
-        text: "team-only#max-params names no check that runs on ESLint",
-      },
+      detail: { kind: "check-not-on-eslint", address: "team-only#max-params" },
     });
   });
 });
