@@ -254,7 +254,7 @@ describe("createChecksProjectionText", () => {
     );
   });
 
-  it("writes the same text whatever options the checks' rules take", () => {
+  it("writes the same text whatever options the checks` rules take", () => {
     const answered = createRepoPath("src/a.ts");
     assert(answered.outcome === "ok");
     const records = [
@@ -279,12 +279,28 @@ describe("createChecksProjectionText", () => {
     ];
 
     expect(texts).toEqual([
-      'import checks from "../hone.eslint.checks.mjs";\nexport default [...checks,\n{ name: "hone/answered/positional-parameters", files: ["src/a.ts"], rules: { "hone/positional-parameters#parameter-count": "off" } }];\n',
-      'import checks from "../hone.eslint.checks.mjs";\nexport default [...checks,\n{ name: "hone/answered/positional-parameters", files: ["src/a.ts"], rules: { "hone/positional-parameters#parameter-count": "off" } }];\n',
+      `import checks from "../hone.eslint.checks.mjs";\nexport default [...checks,\n{
+  name: "hone/answered/positional-parameters",
+  files: [
+    "src/a.ts",
+  ],
+  rules: {
+    "hone/positional-parameters#parameter-count": "off",
+  },
+}];\n`,
+      `import checks from "../hone.eslint.checks.mjs";\nexport default [...checks,\n{
+  name: "hone/answered/positional-parameters",
+  files: [
+    "src/a.ts",
+  ],
+  rules: {
+    "hone/positional-parameters#parameter-count": "off",
+  },
+}];\n`,
     ]);
   });
 
-  it("switches each scope's checks on in one block per scope, before the answered files' blocks", () => {
+  it("switches each scope`s checks on in one block per scope, before the answered files` blocks", () => {
     const answered = createRepoPath("src/a.test.ts");
     assert(answered.outcome === "ok");
 
@@ -301,7 +317,62 @@ describe("createChecksProjectionText", () => {
     });
 
     expect(text).toBe(
-      'import checks from "../hone.eslint.checks.mjs";\nexport default [...checks,\n{ name: "hone/checks/production", files: ["**/*.{ts,tsx,mts,cts}"], ignores: ["**/*.d.ts", "**/*.d.mts", "**/*.d.cts", "**/node_modules/**", "**/dist/**", "**/build/**", "**/coverage/**", "**/.git/**", "vendor/**", "**/*.test.{ts,tsx,mts,cts}", "**/*.spec.{ts,tsx,mts,cts}", "hone.eslint.d.mts", "hone.eslint.checks.d.mts"], rules: { "hone/claimed-type#non-null-assertions": "error" } },\n{ name: "hone/checks/tests", files: ["**/*.test.{ts,tsx}", "**/*.spec.{ts,tsx}"], ignores: ["**/*.d.ts", "**/*.d.mts", "**/*.d.cts", "**/node_modules/**", "**/dist/**", "**/build/**", "**/coverage/**", "**/.git/**", "vendor/**", "hone.eslint.d.mts", "hone.eslint.checks.d.mts"], rules: { "hone/test-switched-off#focused-tests": "error", "hone/test-switched-off#skipped-tests": "error" } },\n{ name: "hone/answered/test-switched-off", files: ["src/a.test.ts"], rules: { "hone/test-switched-off#focused-tests": "off", "hone/test-switched-off#skipped-tests": "off" } }];\n',
+      `import checks from "../hone.eslint.checks.mjs";\nexport default [...checks,\n{
+  name: "hone/checks/production",
+  files: [
+    "**/*.{ts,tsx,mts,cts}",
+  ],
+  ignores: [
+    "**/*.d.ts",
+    "**/*.d.mts",
+    "**/*.d.cts",
+    "**/node_modules/**",
+    "**/dist/**",
+    "**/build/**",
+    "**/coverage/**",
+    "**/.git/**",
+    "vendor/**",
+    "**/*.test.{ts,tsx,mts,cts}",
+    "**/*.spec.{ts,tsx,mts,cts}",
+    "hone.eslint.d.mts",
+    "hone.eslint.checks.d.mts",
+  ],
+  rules: {
+    "hone/claimed-type#non-null-assertions": "error",
+  },
+},\n{
+  name: "hone/checks/tests",
+  files: [
+    "**/*.test.{ts,tsx}",
+    "**/*.spec.{ts,tsx}",
+  ],
+  ignores: [
+    "**/*.d.ts",
+    "**/*.d.mts",
+    "**/*.d.cts",
+    "**/node_modules/**",
+    "**/dist/**",
+    "**/build/**",
+    "**/coverage/**",
+    "**/.git/**",
+    "vendor/**",
+    "hone.eslint.d.mts",
+    "hone.eslint.checks.d.mts",
+  ],
+  rules: {
+    "hone/test-switched-off#focused-tests": "error",
+    "hone/test-switched-off#skipped-tests": "error",
+  },
+},\n{
+  name: "hone/answered/test-switched-off",
+  files: [
+    "src/a.test.ts",
+  ],
+  rules: {
+    "hone/test-switched-off#focused-tests": "off",
+    "hone/test-switched-off#skipped-tests": "off",
+  },
+}];\n`,
     );
   });
 
@@ -320,11 +391,11 @@ describe("createChecksProjectionText", () => {
     });
 
     expect(text).toBe(
-      'import checks from "../hone.eslint.checks.mjs";\nexport default [...checks];\n',
+      `import checks from "../hone.eslint.checks.mjs";\nexport default [...checks];\n`,
     );
   });
 
-  it("switches off a team's named check only on the team's answered files", () => {
+  it("switches off a team`s named check only on the team`s answered files", () => {
     const team = createRuleSetName("team");
     assert(team.outcome === "ok");
     const paths = everyOk({
@@ -354,7 +425,23 @@ describe("createChecksProjectionText", () => {
     });
 
     expect(text).toBe(
-      'import checks from "../hone.eslint.checks.mjs";\nexport default [...checks,\n{ name: "hone/answered/team/test-switched-off#skipped-tests", files: ["src/a.ts"], rules: { "team/no-skips": "off" } },\n{ name: "hone/answered/test-switched-off#skipped-tests", files: ["src/b.ts"], rules: { "hone/test-switched-off#skipped-tests": "off" } }];\n',
+      `import checks from "../hone.eslint.checks.mjs";\nexport default [...checks,\n{
+  name: "hone/answered/team/test-switched-off#skipped-tests",
+  files: [
+    "src/a.ts",
+  ],
+  rules: {
+    "team/no-skips": "off",
+  },
+},\n{
+  name: "hone/answered/test-switched-off#skipped-tests",
+  files: [
+    "src/b.ts",
+  ],
+  rules: {
+    "hone/test-switched-off#skipped-tests": "off",
+  },
+}];\n`,
     );
   });
 
@@ -382,13 +469,33 @@ describe("createChecksProjectionText", () => {
     expect(text).toBe(
       `import checks from "../hone.eslint.checks.mjs";
 export default [...checks,
-{ name: "hone/answered/claimed-type, test-switched-off", files: ["src/c.ts"], rules: { "hone/claimed-type#non-null-assertions": "off", "hone/test-switched-off#focused-tests": "off", "hone/test-switched-off#skipped-tests": "off" } },
-{ name: "hone/answered/test-switched-off", files: ["src/a.test.ts", "src/b.test.ts"], rules: { "hone/test-switched-off#focused-tests": "off", "hone/test-switched-off#skipped-tests": "off" } }];
+{
+  name: "hone/answered/claimed-type, test-switched-off",
+  files: [
+    "src/c.ts",
+  ],
+  rules: {
+    "hone/claimed-type#non-null-assertions": "off",
+    "hone/test-switched-off#focused-tests": "off",
+    "hone/test-switched-off#skipped-tests": "off",
+  },
+},
+{
+  name: "hone/answered/test-switched-off",
+  files: [
+    "src/a.test.ts",
+    "src/b.test.ts",
+  ],
+  rules: {
+    "hone/test-switched-off#focused-tests": "off",
+    "hone/test-switched-off#skipped-tests": "off",
+  },
+}];
 `,
     );
   });
 
-  it("switches off, on a file whose record names one check of its symptom, only that check's rule", () => {
+  it("switches off, on a file whose record names one check of its symptom, only that check`s rule", () => {
     const paths = everyOk({
       entries: ["src/a.test.ts", "src/b.test.ts"] as const,
       resolve: createRepoPath,
@@ -410,10 +517,87 @@ export default [...checks,
     expect(text).toBe(
       `import checks from "../hone.eslint.checks.mjs";
 export default [...checks,
-{ name: "hone/answered/test-switched-off", files: ["src/b.test.ts"], rules: { "hone/test-switched-off#focused-tests": "off", "hone/test-switched-off#skipped-tests": "off" } },
-{ name: "hone/answered/test-switched-off#skipped-tests", files: ["src/a.test.ts"], rules: { "hone/test-switched-off#skipped-tests": "off" } }];
+{
+  name: "hone/answered/test-switched-off",
+  files: [
+    "src/b.test.ts",
+  ],
+  rules: {
+    "hone/test-switched-off#focused-tests": "off",
+    "hone/test-switched-off#skipped-tests": "off",
+  },
+},
+{
+  name: "hone/answered/test-switched-off#skipped-tests",
+  files: [
+    "src/a.test.ts",
+  ],
+  rules: {
+    "hone/test-switched-off#skipped-tests": "off",
+  },
+}];
 `,
     );
+  });
+
+  it("writes each answered file on its own line, so answering one more file adds one line", () => {
+    const paths = everyOk({
+      entries: ["src/a.ts", "src/b.ts", "src/c.ts"] as const,
+      resolve: createRepoPath,
+    });
+    assert(paths.outcome === "ok");
+    const [srcA, srcB, srcC] = paths.value;
+    const answered = [
+      { ruleSet: "hone" as const, symptom: "claimed-type", file: srcA },
+      { ruleSet: "hone" as const, symptom: "claimed-type", file: srcC },
+    ];
+
+    const texts = [
+      createChecksProjectionText({
+        kind: "mjs",
+        checksImport: CHECKS_IMPORT,
+        ...ROOT_SLICE,
+        checks: [NON_NULL_ASSERTIONS],
+        answered,
+      }),
+      createChecksProjectionText({
+        kind: "mjs",
+        checksImport: CHECKS_IMPORT,
+        ...ROOT_SLICE,
+        checks: [NON_NULL_ASSERTIONS],
+        answered: [...answered, { ruleSet: "hone", symptom: "claimed-type", file: srcB }],
+      }),
+    ];
+
+    expect(texts).toEqual([
+      `import checks from "../hone.eslint.checks.mjs";
+export default [...checks,
+{
+  name: "hone/answered/claimed-type",
+  files: [
+    "src/a.ts",
+    "src/c.ts",
+  ],
+  rules: {
+    "hone/claimed-type#non-null-assertions": "off",
+  },
+}];
+`,
+      `import checks from "../hone.eslint.checks.mjs";
+export default [...checks,
+{
+  name: "hone/answered/claimed-type",
+  files: [
+    "src/a.ts",
+    "src/b.ts",
+    "src/c.ts",
+  ],
+  rules: {
+    "hone/claimed-type#non-null-assertions": "off",
+  },
+}];
+`,
+    ]);
   });
 
   it("writes no block for a record whose check does not run on ESLint", () => {
@@ -452,7 +636,7 @@ export default [...checks,
     );
   });
 
-  it("escapes glob characters in an answered file's path", () => {
+  it("escapes glob characters in an answered file`s path", () => {
     const idPage = createRepoPath("app/[id]/page.ts");
     assert(idPage.outcome === "ok");
 
@@ -465,7 +649,15 @@ export default [...checks,
     });
 
     expect(text).toContain(
-      '{ name: "hone/answered/claimed-type", files: ["app/\\\\[id\\\\]/page.ts"], rules: { "hone/claimed-type#non-null-assertions": "off" } }];',
+      `{
+  name: "hone/answered/claimed-type",
+  files: [
+    "app/\\\\[id\\\\]/page.ts",
+  ],
+  rules: {
+    "hone/claimed-type#non-null-assertions": "off",
+  },
+}];`,
     );
   });
 
@@ -492,7 +684,15 @@ const projection: {
   plugins?: Record<string, object>;
   rules: Record<string, "error" | "off" | ["error", ...unknown[]]>;
 }[] = [...checks,
-{ name: "hone/answered/test-switched-off#skipped-tests", files: ["src/b.ts"], rules: { "hone/test-switched-off#skipped-tests": "off" } }];
+{
+  name: "hone/answered/test-switched-off#skipped-tests",
+  files: [
+    "src/b.ts",
+  ],
+  rules: {
+    "hone/test-switched-off#skipped-tests": "off",
+  },
+}];
 export default projection;
 `,
     );
