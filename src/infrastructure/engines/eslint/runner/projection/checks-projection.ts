@@ -186,9 +186,7 @@ const createEntryLinesText = (request: {
   readonly close: string;
   readonly entries: readonly string[];
 }): string =>
-  request.entries.length === 0
-    ? `${request.open}${request.close}`
-    : `${request.open}\n${request.entries.map((entry) => `${ENTRY_INDENT}${entry},\n`).join("")}${BLOCK_INDENT}${request.close}`;
+  `${request.open}\n${request.entries.map((entry) => `${ENTRY_INDENT}${entry},\n`).join("")}${BLOCK_INDENT}${request.close}`;
 
 const createListLineText = (request: {
   readonly key: string;
