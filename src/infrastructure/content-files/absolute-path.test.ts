@@ -1,17 +1,39 @@
 import { describe, expect, it } from "vitest";
 
 import { absolutePathSchema } from "./absolute-path.ts";
+import { readDocumentFields } from "./document-fields.ts";
 
 describe("absolutePathSchema", () => {
   it.each(["/x/y", "/home/user/repo", "C:\\x", "C:/x", "D:\\repo\\a.ts"])("accepts %j", (text) => {
-    expect(absolutePathSchema.safeParse(text).success).toBe(true);
+    const parsed = absolutePathSchema.safeParse(text);
+
+    expect(parsed.success).toBe(true);
   });
 
   it("keeps a drive path as given", () => {
-    expect(absolutePathSchema.parse("D:\\repo\\a.ts")).toBe("D:\\repo\\a.ts");
+    const parsed = absolutePathSchema.parse("D:\\repo\\a.ts");
+
+    expect(parsed).toBe("D:\\repo\\a.ts");
   });
 
   it.each(["", "x/y", "./x", "../x", "repo", "x\\y"])("refuses %j", (text) => {
-    expect(absolutePathSchema.safeParse(text).success).toBe(false);
+    const parsed = absolutePathSchema.safeParse(text);
+
+    expect(parsed.success).toBe(false);
+  });
+
+  it("names the form that text of another shape breaks", () => {
+    const read = readDocumentFields({ schema: absolutePathSchema, document: "x/y" });
+
+    expect(read).toEqual({
+      outcome: "failed",
+      error: [
+        {
+          kind: "field-refused",
+          path: [],
+          refusal: { kind: "text-misformed", form: "absolute-path" },
+        },
+      ],
+    });
   });
 });

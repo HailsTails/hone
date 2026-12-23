@@ -5,6 +5,7 @@ import { CATALOGUE_LISTINGS } from "../../../../domain/language-layer/catalogue-
 import type { ExceptionsFileFault } from "../../../../domain/records/discipline-exceptions/exceptions-file-fault.ts";
 import { OUTDATED_FORMS } from "../../../../domain/report/run-load-failure.ts";
 import { TOOL_RULE_SET } from "../../../../domain/rule-set/clause-address.ts";
+import type { SettingsFault } from "../../../../domain/settings/settings-fault.ts";
 import { runLoadFailureSchema } from "./run-load-failure-schema.ts";
 
 describe("runLoadFailureSchema, a no-new-findings run that lacks a landing commit", () => {
@@ -416,6 +417,30 @@ describe("runLoadFailureSchema, a failure no context owns yet", () => {
         kind: "file-malformed",
         path: "/repo/rules/typescript/recipes/guard-clauses.md",
         detail: { kind: "item", fault },
+      },
+    };
+
+    const parsed = runLoadFailureSchema.safeParse(failure);
+
+    expect(parsed).toEqual({ success: true, data: failure });
+  });
+
+  it.each<SettingsFault>([
+    { kind: "field-refused", path: ["checks"], refusal: { kind: "missing" } },
+    { kind: "settings-unknown", settings: ["clauses", "assessment"] },
+    { kind: "layer-named-twice", layer: "core" },
+    { kind: "layer-folder-listed-twice", folder: "src/core" },
+    { kind: "later-layer-reached", layer: "domain", reached: "adapters" },
+    { kind: "layer-reached-twice", layer: "adapters", reached: "domain" },
+    { kind: "suffix-in-two-roles", suffix: "it" },
+    { kind: "folder-in-two-roles", folder: "__tests__" },
+  ])("reads the settings file fault $kind back whole", (fault) => {
+    const failure = {
+      context: "shared",
+      failure: {
+        kind: "file-malformed",
+        path: "/repo/hone.config.json",
+        detail: { kind: "settings-file", faults: [fault] },
       },
     };
 
