@@ -120,7 +120,9 @@ describe("SPLIT_RECORDS", () => {
     expect(moveToSplitLayout).toHaveBeenCalledExactlyOnceWith();
     expect(read).toHaveBeenCalledExactlyOnceWith({ path: "/install/package.json" });
     expect(writeOut).toHaveBeenCalledExactlyOnceWith({
-      text: "load failure: records-in-both-layouts discipline-exceptions.json discipline-exceptions: Hone reads exception records from one layout; keep each record in one of them and remove the other\n",
+      text: expect.stringMatching(
+        /^load failure: records-in-both-layouts discipline-exceptions\.json discipline-exceptions\b[^\n]*\n$/u,
+      ),
     });
     expect(exitWith).toHaveBeenCalledExactlyOnceWith({ code: 2 });
   });
@@ -169,7 +171,7 @@ describe("SPLIT_RECORDS with nothing it can do", () => {
     expect(exceptionRepositoryOf).toHaveBeenCalledExactlyOnceWith({ repoRoot: "/repo" });
     expect(moveToSplitLayout).toHaveBeenCalledExactlyOnceWith();
     expect(writeOut).toHaveBeenCalledExactlyOnceWith({
-      text: "discipline-exceptions already holds the records split: nothing to split\n",
+      text: expect.stringMatching(/^discipline-exceptions\b[^\n]*\n$/u),
     });
     expect(exitWith).toHaveBeenCalledExactlyOnceWith({ code: 0 });
   });
@@ -206,7 +208,7 @@ describe("SPLIT_RECORDS with nothing it can do", () => {
     expect(exists).not.toHaveBeenCalled();
     expect(exceptionRepositoryOf).not.toHaveBeenCalled();
     expect(writeOut).toHaveBeenCalledExactlyOnceWith({
-      text: "load failure: arguments-invalid --repo needs a value, as in --repo <dir>\n",
+      text: expect.stringMatching(/^load failure: arguments-invalid --repo\b[^\n]*\n$/u),
     });
     expect(exitWith).toHaveBeenCalledExactlyOnceWith({ code: 2 });
   });

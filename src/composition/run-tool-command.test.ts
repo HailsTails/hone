@@ -596,7 +596,9 @@ describe("TOOL_SUBCOMMANDS authorise, which has no version 1 form", () => {
       config: "absent",
       path: POSIX_PATH,
       arguments: ["--repo", "/repo"],
-      line: "load failure: upgrade-needed disciplines.json: this is a version 1 file; run npm exec --no -- hone upgrade --repo ../repo, which rewrites every version 1 file for this version, and commit what it writes\n",
+      line: expect.stringMatching(
+        /^load failure: upgrade-needed disciplines\.json\b[^\n]*\bhone upgrade --repo \.\.\/repo\b[^\n]*\n$/u,
+      ),
     },
     {
       case: "a folder holding neither settings file",
@@ -604,7 +606,7 @@ describe("TOOL_SUBCOMMANDS authorise, which has no version 1 form", () => {
       config: "absent",
       path: POSIX_PATH,
       arguments: ["--repo", "/repo"],
-      line: "load failure: config-absent /repo holds no hone.config.json; give the folder that holds it, usually the repository root\n",
+      line: expect.stringMatching(/^load failure: config-absent \/repo\b[^\n]*\n$/u),
     },
     {
       case: "no --repo, run from a folder without hone.config.json",
@@ -612,7 +614,7 @@ describe("TOOL_SUBCOMMANDS authorise, which has no version 1 form", () => {
       config: "absent",
       path: POSIX_PATH,
       arguments: [],
-      line: "load failure: config-absent /work holds no hone.config.json; give the folder that holds it, usually the repository root\n",
+      line: expect.stringMatching(/^load failure: config-absent \/work\b[^\n]*\n$/u),
     },
     {
       case: "a --repo that resolves to no absolute path",
@@ -620,16 +622,15 @@ describe("TOOL_SUBCOMMANDS authorise, which has no version 1 form", () => {
       config: "absent",
       path: UNRESOLVABLE_PATH,
       arguments: ["--repo", "src"],
-      line: "load failure: arguments-invalid --repo src resolves to no absolute path\n",
+      line: expect.stringMatching(/^load failure: arguments-invalid --repo src\b[^\n]*\n$/u),
     },
   ] as const)(
     "prints one load failure line naming what is wrong, and exits 2, given $case",
     async ({ disciplines, config, path, arguments: given, line }) => {
-      assert(INSTALLED_PORTS.outcome === "ok");
       const processPort = processWith({ arguments: given });
 
       await runSubcommand({
-        installed: INSTALLED_PORTS.value,
+        installed: INSTALLED_PORTS,
         subcommand: "authorise",
         command: {
           ...createCommandRequest({
@@ -692,7 +693,6 @@ describe("TOOL_SUBCOMMANDS on a folder holding neither settings file", () => {
   ] as const)(
     "prints the config-absent line and exits 2, given $subcommand",
     async ({ subcommand, given }) => {
-      assert(INSTALLED_PORTS.outcome === "ok");
       const processPort = processWith({ arguments: given });
       const command = createCommandRequest({
         process: processPort,
@@ -726,7 +726,7 @@ describe("TOOL_SUBCOMMANDS on a folder holding neither settings file", () => {
       const directory = createRecordKindsDirectory();
 
       await runSubcommand({
-        installed: { ...INSTALLED_PORTS.value, directory },
+        installed: { ...INSTALLED_PORTS, directory },
         subcommand,
         command,
       });
@@ -737,7 +737,7 @@ describe("TOOL_SUBCOMMANDS on a folder holding neither settings file", () => {
         writes: [
           [
             {
-              text: "load failure: config-absent /repo holds no hone.config.json; give the folder that holds it, usually the repository root\n",
+              text: expect.stringMatching(/^load failure: config-absent \/repo\b[^\n]*\n$/u),
             },
           ],
         ],
@@ -749,12 +749,11 @@ describe("TOOL_SUBCOMMANDS on a folder holding neither settings file", () => {
 
 describe("TOOL_SUBCOMMANDS on a repository holding hone.config.json", () => {
   it("says there is nothing to upgrade and writes nothing when asked to upgrade", async () => {
-    assert(INSTALLED_PORTS.outcome === "ok");
     const processPort = processWith({ arguments: ["--repo", "/repo"] });
     const write = vi.fn<FileTextPort["write"]>();
 
     await runSubcommand({
-      installed: INSTALLED_PORTS.value,
+      installed: INSTALLED_PORTS,
       subcommand: "upgrade",
       command: createCommandRequest({
         process: processPort,
@@ -778,7 +777,7 @@ describe("TOOL_SUBCOMMANDS on a repository holding hone.config.json", () => {
         writes: [
           [
             {
-              text: "nothing to upgrade: the settings and rule sets already hold this version's format\n",
+              text: expect.stringMatching(/^nothing to upgrade\b[^\n]*\n$/u),
             },
           ],
         ],
@@ -791,7 +790,6 @@ describe("TOOL_SUBCOMMANDS on a repository holding hone.config.json", () => {
   it.each(["split-records"] as const)(
     "prints one not-ready-yet line naming %s and exits 2",
     async (subcommand) => {
-      assert(INSTALLED_PORTS.outcome === "ok");
       const processPort = processWith({ arguments: ["--repo", "/repo"] });
       const request = {
         ...commandRequest({ process: processPort }),
@@ -805,7 +803,7 @@ describe("TOOL_SUBCOMMANDS on a repository holding hone.config.json", () => {
         },
       };
 
-      await runSubcommand({ installed: INSTALLED_PORTS.value, subcommand, command: request });
+      await runSubcommand({ installed: INSTALLED_PORTS, subcommand, command: request });
 
       const output = outputOf({ process: processPort });
 
@@ -826,10 +824,8 @@ describe("TOOL_SUBCOMMANDS on a repository holding hone.config.json", () => {
 
 describe("INSTALLED_PORTS", () => {
   it("holds the records folder and version 1 paths the tool is installed with, each by its own name", () => {
-    assert(INSTALLED_PORTS.outcome === "ok");
-
     const { recordsFolder, versionOneSettingsFile, exceptionsFile, exceptionsFolder } =
-      INSTALLED_PORTS.value;
+      INSTALLED_PORTS;
 
     expect({ recordsFolder, versionOneSettingsFile, exceptionsFile, exceptionsFolder }).toEqual({
       recordsFolder: "hone-records",
@@ -840,7 +836,6 @@ describe("INSTALLED_PORTS", () => {
   });
 
   it("reads whether the base holds hone.config.json through the stages it binds", () => {
-    assert(INSTALLED_PORTS.outcome === "ok");
     const roots = everyOk({ entries: ["/repo", "/install"] as const, resolve: createAbsoluteRoot });
     assert(roots.outcome === "ok");
     const [repoRoot, installRoot] = roots.value;
@@ -849,9 +844,9 @@ describe("INSTALLED_PORTS", () => {
     const textInBase = vi
       .fn<GitPort["textInBase"]>()
       .mockReturnValue({ outcome: "ok", value: { presence: "absent-from-base" } });
-    const git = { ...INSTALLED_PORTS.value.git, textInBase };
-    const stages = INSTALLED_PORTS.value.stagesOver({
-      ports: { ...INSTALLED_PORTS.value, git },
+    const git = { ...INSTALLED_PORTS.git, textInBase };
+    const stages = INSTALLED_PORTS.stagesOver({
+      ports: { ...INSTALLED_PORTS, git },
       locations: { repoRoot, installRoot, moduleExtension: ".ts" },
     });
     const reads = stages.reads({

@@ -1,7 +1,4 @@
 import { RECORDS_FOLDER } from "../domain/records/hone-records/records-layout.ts";
-import { isRepoPath } from "../domain/repository/repo-path.ts";
-import type { Result } from "../domain/result.ts";
-import { isEveryValue } from "../domain/settings/every-value.ts";
 import {
   SETTINGS_FILE_NAME,
   VERSION_ONE_EXCEPTIONS_FILE_NAME,
@@ -14,6 +11,7 @@ import {
   createDefaultGitPort,
   createDefaultGitTreePort,
 } from "../infrastructure/git/git-port.ts";
+import { repoPathSchema } from "../infrastructure/hone-records-folder/repo-path.ts";
 import { createDefaultDirectoryRemovalPort } from "../infrastructure/node/file-system/directory-removal-port.ts";
 import { createDefaultFileCreationPort } from "../infrastructure/node/file-system/file-creation-port.ts";
 import { createDefaultFileRemovalPort } from "../infrastructure/node/file-system/file-removal-port.ts";
@@ -36,7 +34,6 @@ import {
 import {
   type ToolEntry,
   commandOf,
-  createStartUpFailedCommand,
   type Subcommands,
   createToolCommand,
 } from "./composed-command.ts";
@@ -49,7 +46,6 @@ import {
   settingsRequiringCommandOf,
   createNamedSettingsCommand,
 } from "./version-chosen-command.ts";
-import { createWrittenRepoPathsRefused, type WrittenRepoPathRefused } from "./written-repo-path.ts";
 
 const NODE_PORTS: NodePorts = {
   path: createDefaultPathPort({}),
@@ -67,21 +63,14 @@ const NODE_PORTS: NodePorts = {
 };
 
 const TOOL_PATHS = {
-  settingsFile: SETTINGS_FILE_NAME,
-  recordsFolder: RECORDS_FOLDER,
-  versionOneSettingsFile: VERSION_ONE_SETTINGS_FILE_NAME,
-  exceptionsFile: VERSION_ONE_EXCEPTIONS_FILE_NAME,
-  exceptionsFolder: VERSION_ONE_EXCEPTIONS_FOLDER_NAME,
-} as const;
-
-const createInstalledPorts = (): Result<ToolPorts, WrittenRepoPathRefused> => {
-  if (!isEveryValue(TOOL_PATHS, isRepoPath)) {
-    return createWrittenRepoPathsRefused({ texts: TOOL_PATHS });
-  }
-  return { outcome: "ok", value: createToolPorts({ ...NODE_PORTS, ...TOOL_PATHS }) };
+  settingsFile: repoPathSchema.parse(SETTINGS_FILE_NAME),
+  recordsFolder: repoPathSchema.parse(RECORDS_FOLDER),
+  versionOneSettingsFile: repoPathSchema.parse(VERSION_ONE_SETTINGS_FILE_NAME),
+  exceptionsFile: repoPathSchema.parse(VERSION_ONE_EXCEPTIONS_FILE_NAME),
+  exceptionsFolder: repoPathSchema.parse(VERSION_ONE_EXCEPTIONS_FOLDER_NAME),
 };
 
-export const INSTALLED_PORTS: Result<ToolPorts, WrittenRepoPathRefused> = createInstalledPorts();
+export const INSTALLED_PORTS: ToolPorts = createToolPorts({ ...NODE_PORTS, ...TOOL_PATHS });
 
 export const createToolSubcommands = (ports: ToolPorts): Subcommands => ({
   check: createNamedSettingsCommand({ ports, run: commandOf({ tool: CHECK_COMMAND, ports }) }),
@@ -122,7 +111,4 @@ export const createInstalledToolCommand = (ports: ToolPorts): ToolEntry =>
     remedyInvocation: "installed-hone",
   });
 
-export const runToolCommand: ToolEntry =
-  INSTALLED_PORTS.outcome === "ok"
-    ? createInstalledToolCommand(INSTALLED_PORTS.value)
-    : createStartUpFailedCommand({ failure: INSTALLED_PORTS.error });
+export const runToolCommand: ToolEntry = createInstalledToolCommand(INSTALLED_PORTS);
