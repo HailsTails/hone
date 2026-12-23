@@ -1,0 +1,75 @@
+import { assert, describe, expect, it } from "vitest";
+
+import type { ClauseAddress } from "../../../domain/rule-set/clause-address-types.ts";
+import { createClauseAddress } from "../../../domain/rule-set/create-clause-address.ts";
+import { createRuleSetName } from "../../../domain/rule-set/create-rule-set-name.ts";
+import type { RuleSetName } from "../../../domain/rule-set/identifier-types.ts";
+import type { RuleSetFault } from "../../../domain/rule-set/rule-set-fault.ts";
+import { mapFailureToText } from "./failure-fields-table.ts";
+import { RULE_SET_FAULT_FIELDS } from "./rule-set-fault-fields.ts";
+
+describe("RULE_SET_FAULT_FIELDS", () => {
+  it.each<{
+    readonly name: string;
+    readonly createFault: (names: {
+      readonly clause: ClauseAddress;
+      readonly ruleSet: RuleSetName;
+    }) => RuleSetFault;
+    readonly carried: RegExp;
+  }>([
+    {
+      name: "words no typed case carries yet",
+      createFault: () => ({ kind: "unconverted", text: "two clauses share an id" }),
+      carried: /^two clauses share an id$/u,
+    },
+    {
+      name: "a folder that resolves to no path",
+      createFault: ({ ruleSet }) => ({ kind: "folder-unresolvable", ruleSet }),
+      carried: /\bacme\b/u,
+    },
+    {
+      name: "a clause no piece runs",
+      createFault: ({ clause }) => ({ kind: "clause-without-piece", clause }),
+      carried: /\bacme\/AC-7#drafts\b/u,
+    },
+    {
+      name: "a clause with no examples",
+      createFault: ({ clause }) => ({ kind: "clause-without-examples", clause }),
+      carried: /\bacme\/AC-7#drafts\b/u,
+    },
+    {
+      name: "a clause with no forms",
+      createFault: ({ clause }) => ({ kind: "clause-without-forms", clause }),
+      carried: /\bacme\/AC-7#drafts\b/u,
+    },
+    {
+      name: "a path outside the repository",
+      createFault: () => ({ kind: "path-not-in-repository", file: "helpers/a\\b.ts" }),
+      carried: /^helpers\/a\\b\.ts /u,
+    },
+    {
+      name: "a clause whose settings name no module",
+      createFault: ({ clause }) => ({ kind: "piece-module-missing", clause: clause.clause }),
+      carried: /\bdrafts\b/u,
+    },
+    {
+      name: "a name given to no clause",
+      createFault: ({ ruleSet }) => ({
+        kind: "name-without-clause",
+        name: "AC-9#gone",
+        ruleSet,
+      }),
+      carried: /^AC-9#gone\b.*\bacme\b/u,
+    },
+  ])("gives $name with the data it carries", ({ createFault, carried }) => {
+    const clause = createClauseAddress("acme/AC-7#drafts");
+    assert(clause.outcome === "ok");
+    const ruleSet = createRuleSetName("acme");
+    assert(ruleSet.outcome === "ok");
+    const fault = createFault({ clause: clause.value, ruleSet: ruleSet.value });
+
+    const text = mapFailureToText({ table: RULE_SET_FAULT_FIELDS, wording: { failure: fault } });
+
+    expect(text).toMatch(carried);
+  });
+});
