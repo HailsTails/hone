@@ -1,9 +1,6 @@
 import type { SharedLoadFailure } from "../../../domain/report/run-load-failure.ts";
-import { SETTINGS_FILE_NAME } from "../../../domain/settings/settings-file.ts";
-import { mapArgumentProblemToText } from "../argument-problem-text.ts";
 import { projectionMissingLine, projectionProblemLine } from "../run-state-lines.ts";
 import { type FailureFieldsTable, mapFailureToFields } from "./failure-fields-table.ts";
-import { mapInstallRootCauseToText } from "./install-root-cause-text.ts";
 import { mapMalformedDetailToText } from "./malformed-detail-text.ts";
 import { MEASUREMENT_FAULT_FIELDS } from "./measurement-fault-fields.ts";
 import { mapUpgradeWordingToCommand, type UpgradeWording } from "./upgrade-wording.ts";
@@ -12,23 +9,12 @@ const ENGINE_NOT_ALLOWED = "engine-not-allowed";
 
 const CHECK_MISSING = "check-missing";
 
-const mapDetailToFields = (request: {
-  readonly failure: { readonly kind: string; readonly detail: string };
-}): readonly string[] => [request.failure.kind, request.failure.detail];
-
 const mapPathAndDetailToFields = (request: {
   readonly failure: { readonly kind: string; readonly path: string; readonly detail: string };
 }): readonly string[] => [request.failure.kind, request.failure.path, request.failure.detail];
 
 const SHARED_LOAD_FAILURE_FIELDS: FailureFieldsTable<SharedLoadFailure, UpgradeWording> = {
   ...MEASUREMENT_FAULT_FIELDS,
-  "arguments-invalid": ({ failure }) => [failure.kind, mapArgumentProblemToText(failure)],
-  "unexpected-error": mapDetailToFields,
-  "install-root-unresolvable": ({ failure }) => [
-    failure.kind,
-    failure.url,
-    mapInstallRootCauseToText(failure),
-  ],
   "file-unreadable": mapPathAndDetailToFields,
   "file-malformed": ({ failure }) => [
     failure.kind,
@@ -54,11 +40,6 @@ const SHARED_LOAD_FAILURE_FIELDS: FailureFieldsTable<SharedLoadFailure, UpgradeW
     "the rule set does not run that check on that engine, though its catalogue says it does; list the check with an engine its rule set runs it on, or correct the rule set",
   ],
   "piece-missing": ({ failure }) => [CHECK_MISSING, failure.address, failure.mechanism],
-  "not-ready-yet": ({ failure }) => [
-    failure.kind,
-    `${failure.what.command}:`,
-    `this release runs ${failure.what.command} on version 1 files only, and this repository holds ${SETTINGS_FILE_NAME}`,
-  ],
   "projection-stale": ({ failure }) => [
     failure.kind,
     "scope" in failure.problem

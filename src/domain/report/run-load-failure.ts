@@ -1,3 +1,4 @@
+import type { CommandLineFailure } from "../command-line/command-line-failure.ts";
 import type { CatalogueFailure } from "../language-layer/catalogue-failure.ts";
 import type { HoneRecordsFailure } from "../records/hone-records-failure.ts";
 import type { BaseRefusal, RevisionWithoutMergeBase } from "../repository/base-refusal.ts";
@@ -14,18 +15,13 @@ import type { MissingProjection, RunProjectionProblem } from "./run-report.ts";
 import { mapVersionOneSourceToFailure } from "./version-one-load-failure.ts";
 
 type KeptKind =
-  | "arguments-invalid"
-  | "install-root-unresolvable"
   | "file-unreadable"
   | "file-malformed"
   | "file-unwritable"
   | "unsupported-version"
   | "item-facts-in-page"
   | "mechanism-not-allowed"
-  | "piece-missing"
-  | "unexpected-error";
-
-export type NotReadyYet = { readonly thing: "command"; readonly command: string };
+  | "piece-missing";
 
 export type RunLoadFailureSource =
   | VersionTwoLoadFailure
@@ -37,7 +33,6 @@ export type RunLoadFailureSource =
 
 export type SharedLoadFailure =
   | Extract<LoadFailure, { readonly kind: KeptKind }>
-  | { readonly kind: "not-ready-yet"; readonly what: NotReadyYet }
   | {
       readonly kind: "file-unremovable";
       readonly file: RepoPath;
@@ -56,6 +51,7 @@ export type RunLoadFailure =
   | { readonly context: "engines"; readonly failure: EngineFailure }
   | { readonly context: "change"; readonly failure: BaseRefusal }
   | { readonly context: "repository"; readonly failure: RepositoryFailure }
+  | { readonly context: "command-line"; readonly failure: CommandLineFailure }
   | { readonly context: "rule-sets"; readonly failure: RuleSetsFailure }
   | { readonly context: "catalogue"; readonly failure: CatalogueFailure }
   | { readonly context: "shared"; readonly failure: SharedLoadFailure };
@@ -79,6 +75,13 @@ const createRepositoryFailure = (request: {
   readonly source: RepositoryFailure;
 }): RunLoadFailure => ({
   context: "repository",
+  failure: request.source,
+});
+
+const createCommandLineFailure = (request: {
+  readonly source: CommandLineFailure;
+}): RunLoadFailure => ({
+  context: "command-line",
   failure: request.source,
 });
 
@@ -138,8 +141,8 @@ const RUN_LOAD_FAILURE_CREATORS: RunLoadFailureCreators = {
   "rule-set-invalid": createRuleSetsFailure,
   "rule-set-not-upgraded": createRuleSetsFailure,
   "rule-set-half-upgraded": createRuleSetsFailure,
-  "arguments-invalid": createSharedFailure,
-  "install-root-unresolvable": createSharedFailure,
+  "arguments-invalid": createCommandLineFailure,
+  "install-root-unresolvable": createCommandLineFailure,
   "file-unreadable": createSharedFailure,
   "file-malformed": createSharedFailure,
   "file-unwritable": createSharedFailure,
@@ -151,7 +154,7 @@ const RUN_LOAD_FAILURE_CREATORS: RunLoadFailureCreators = {
   "piece-missing": createSharedFailure,
   "git-failed": createRepositoryFailure,
   "config-root-untracked": createRepositoryFailure,
-  "unexpected-error": createSharedFailure,
+  "unexpected-error": createCommandLineFailure,
   "upgrade-needed": createSettingsFailure,
   "catalogue-not-read": createCatalogueFailure,
   "symptom-unheld": createCatalogueFailure,
