@@ -55,24 +55,6 @@ describe("mapSharedLoadFailureToFields, failures worded under their own kind", (
     readonly fields: readonly string[];
   }>([
     {
-      name: "arguments-invalid",
-      failure: { kind: "arguments-invalid", problem: { kind: "command-unknown", given: "lint" } },
-      fields: ["arguments-invalid", expect.stringContaining('"lint"')],
-    },
-    {
-      name: "install-root-unresolvable",
-      failure: {
-        kind: "install-root-unresolvable",
-        url: "file:///hone/src/hone.ts",
-        cause: { kind: "root-not-absolute", foldersAbove: 2 },
-      },
-      fields: [
-        "install-root-unresolvable",
-        "file:///hone/src/hone.ts",
-        expect.stringMatching(/\b2\b/u),
-      ],
-    },
-    {
       name: "file-malformed",
       failure: {
         kind: "file-malformed",

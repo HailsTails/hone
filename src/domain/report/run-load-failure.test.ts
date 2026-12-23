@@ -107,14 +107,6 @@ describe("createRunLoadFailure, a failure the rule sets own", () => {
 describe("createRunLoadFailure, a failure no context owns yet", () => {
   it.each<TaggedRow>([
     {
-      name: "arguments-invalid",
-      source: { kind: "arguments-invalid", problem: { kind: "command-unknown", given: "lint" } },
-      failure: {
-        context: "shared",
-        failure: { kind: "arguments-invalid", problem: { kind: "command-unknown", given: "lint" } },
-      },
-    },
-    {
       name: "file-unreadable",
       source: { kind: "file-unreadable", path: "hone.config.json", detail: "EACCES" },
       failure: {
@@ -143,6 +135,47 @@ describe("createRunLoadFailure, a failure no context owns yet", () => {
       },
     },
   ])("tags $name as shared", ({ source, failure }) => {
+    const tagged = createRunLoadFailure({ source });
+
+    expect(tagged).toEqual(failure);
+  });
+});
+
+describe("createRunLoadFailure, a failure the command line owns", () => {
+  it.each<TaggedRow>([
+    {
+      name: "invalid arguments",
+      source: { kind: "arguments-invalid", problem: { kind: "command-unknown", given: "lint" } },
+      failure: {
+        context: "command-line",
+        failure: { kind: "arguments-invalid", problem: { kind: "command-unknown", given: "lint" } },
+      },
+    },
+    {
+      name: "an install root that does not resolve",
+      source: {
+        kind: "install-root-unresolvable",
+        url: "file:///hone/src/hone.ts",
+        cause: { kind: "root-not-absolute", foldersAbove: 2 },
+      },
+      failure: {
+        context: "command-line",
+        failure: {
+          kind: "install-root-unresolvable",
+          url: "file:///hone/src/hone.ts",
+          cause: { kind: "root-not-absolute", foldersAbove: 2 },
+        },
+      },
+    },
+    {
+      name: "an unexpected error",
+      source: { kind: "unexpected-error", detail: "the measurement child stopped" },
+      failure: {
+        context: "command-line",
+        failure: { kind: "unexpected-error", detail: "the measurement child stopped" },
+      },
+    },
+  ])("tags $name as the command line's", ({ source, failure }) => {
     const tagged = createRunLoadFailure({ source });
 
     expect(tagged).toEqual(failure);

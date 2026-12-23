@@ -2,6 +2,7 @@ import type { RunLoadFailure } from "../../../domain/report/run-load-failure.ts"
 import { onOneLine } from "../printed-text.ts";
 import { mapBaseRefusalToFields } from "./base-refusal-fields.ts";
 import { mapCatalogueFailureToFields } from "./catalogue-failure-fields.ts";
+import { mapCommandLineFailureToFields } from "./command-line-failure-fields.ts";
 import { type EachEngineFailure, mapEngineFailureToFields } from "./engine-failure-fields.ts";
 import { mapDetailToLoadFailureLine } from "./load-failure-text.ts";
 import { mapHoneRecordsFailureToFields } from "./records-failure-fields.ts";
@@ -32,6 +33,7 @@ const CONTEXT_FIELDS: ContextFields = {
   engines: ({ failure }) => mapEngineFailureToFields({ failure: failure.failure }),
   change: ({ failure }) => mapBaseRefusalToFields({ failure: failure.failure }),
   repository: ({ failure }) => mapRepositoryFailureToFields({ failure: failure.failure }),
+  "command-line": ({ failure }) => mapCommandLineFailureToFields({ failure: failure.failure }),
   "rule-sets": ({ failure, upgradeCommand }) =>
     mapRuleSetsFailureToFields({ failure: failure.failure, upgradeCommand }),
   catalogue: ({ failure, upgradeCommand }) =>

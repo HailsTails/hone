@@ -119,7 +119,7 @@ export const createNotReadyCommand =
       command,
       upgradeCommand: undefined,
       failure: {
-        context: "shared",
+        context: "command-line",
         failure: { kind: "not-ready-yet", what: { thing: "command", command: request.command } },
       },
     });
