@@ -1,22 +1,36 @@
 import { describe, expect, it } from "vitest";
 
 import { createPathPort } from "../../../node/path-port.ts";
-import { pieceImportFindings } from "../../import-boundaries/piece-import-rules.ts";
-
-const PROBE_ROOT = "./src/infrastructure/content-files/rule-sets/probe-rule-set";
-const PROBE_PIECE = `${PROBE_ROOT}/mechanisms/audit/PD-1/no-tmp-files.ts`;
-const WALKER_TYPE_PACKAGES = "./src/infrastructure/engines/walker/runner/piece-type-packages.json";
+import { mapImportsToPieceFindings } from "../../import-boundaries/piece-import-rules.ts";
 
 describe("FR-8 piece imports over a probe rule set piece", () => {
   it("finds the probe rule set's PD-1 audit piece among the pieces it checks", () => {
-    const outcome = pieceImportFindings({
+    const outcome = mapImportsToPieceFindings({
       path: createPathPort({ flavour: "posix", workingDirectory: () => "/" }),
       installRoot: ".",
-      ruleSetRoots: [PROBE_ROOT],
-      sources: {
-        [PROBE_PIECE]: `import type { WalkerPiece } from "../../../../../../engines/walker/runner/pieces/walker-piece.ts";`,
+      ruleSetRoots: ["./src/infrastructure/content-files/rule-sets/probe-rule-set"],
+      files: [
+        {
+          file: "./src/infrastructure/content-files/rule-sets/probe-rule-set/mechanisms/audit/PD-1/no-tmp-files.ts",
+          imports: [
+            {
+              form: "import-from",
+              binding: "type-only",
+              position: 0,
+              specifier: {
+                site: "literal",
+                text: "../../../../../../engines/walker/runner/pieces/walker-piece.ts",
+                start: 1,
+                end: 2,
+                line: 1,
+              },
+            },
+          ],
+        },
+      ],
+      typePackageTexts: {
+        "./src/infrastructure/engines/walker/runner/piece-type-packages.json": '["typescript"]',
       },
-      typePackageTexts: { [WALKER_TYPE_PACKAGES]: '["typescript"]' },
     });
 
     expect(outcome).toEqual({
@@ -24,8 +38,8 @@ describe("FR-8 piece imports over a probe rule set piece", () => {
       value: {
         pieces: [
           {
-            file: PROBE_PIECE,
-            ruleSetRoot: PROBE_ROOT,
+            file: "./src/infrastructure/content-files/rule-sets/probe-rule-set/mechanisms/audit/PD-1/no-tmp-files.ts",
+            ruleSetRoot: "./src/infrastructure/content-files/rule-sets/probe-rule-set",
             mechanism: "walker",
             discipline: "PD-1",
           },

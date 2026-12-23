@@ -1,16 +1,23 @@
 import type { RepoPath } from "../../../../domain/repository/repo-path-types.ts";
 import type {
+  ImportBinding,
   ImportForm,
   ImportSpecifierSite,
   WrittenImport,
 } from "../../../../domain/runner/written-import-types.ts";
 import { MODULE_MOCK_RECEIVERS } from "./pieces/module-mock-call.ts";
 import type {
+  ExportDeclaration,
   SyntaxApi,
   SyntaxNode,
   SyntaxTree,
   TypeScriptParsePort,
 } from "./toolchain/typescript-parse.ts";
+
+export type ReadWrittenImports = (request: {
+  readonly file: string;
+  readonly text: string;
+}) => readonly WrittenImport[];
 
 export type ParseImportSpecifierSites = (request: {
   readonly file: RepoPath;
@@ -34,12 +41,18 @@ const REQUIRE = "require";
 
 const QUOTE_LENGTH = 1;
 
-type WrittenSpecifier = { readonly form: ImportForm; readonly expression: SyntaxNode };
+type WrittenSpecifier = ImportForm & { readonly expression: SyntaxNode };
+
+type CallForm = Extract<WrittenImport["form"], "import-call" | "require-call" | "module-mock">;
+
+const mapDeclarationToBinding = (
+  declaration: Pick<ExportDeclaration, "isTypeOnly">,
+): ImportBinding => (declaration.isTypeOnly ? "type-only" : "value");
 
 const mapCallToForm = (request: {
   readonly syntaxApi: SyntaxApi;
   readonly callee: SyntaxNode;
-}): ImportForm | undefined => {
+}): CallForm | undefined => {
   const { syntaxApi, callee } = request;
   if (callee.kind === syntaxApi.SyntaxKind.ImportKeyword) return "import-call";
   if (syntaxApi.isIdentifier(callee)) return callee.text === REQUIRE ? "require-call" : undefined;
@@ -73,21 +86,33 @@ const mapNodeToSpecifier = (request: {
 }): WrittenSpecifier | undefined => {
   const { syntaxApi, node } = request;
   if (syntaxApi.isImportDeclaration(node)) {
-    return {
-      form: node.importClause === undefined ? "side-effect-import" : "import-from",
-      expression: node.moduleSpecifier,
-    };
+    const { importClause, moduleSpecifier } = node;
+    return importClause === undefined
+      ? { form: "side-effect-import", expression: moduleSpecifier }
+      : {
+          form: "import-from",
+          binding: mapDeclarationToBinding(importClause),
+          expression: moduleSpecifier,
+        };
   }
   if (syntaxApi.isExportDeclaration(node)) {
     return node.moduleSpecifier === undefined
       ? undefined
-      : { form: "export-from", expression: node.moduleSpecifier };
+      : {
+          form: "export-from",
+          binding: mapDeclarationToBinding(node),
+          expression: node.moduleSpecifier,
+        };
   }
   if (
     syntaxApi.isImportEqualsDeclaration(node) &&
     syntaxApi.isExternalModuleReference(node.moduleReference)
   ) {
-    return { form: "import-equals", expression: node.moduleReference.expression };
+    return {
+      form: "import-equals",
+      binding: mapDeclarationToBinding(node),
+      expression: node.moduleReference.expression,
+    };
   }
   if (syntaxApi.isImportTypeNode(node)) {
     return {
@@ -126,35 +151,42 @@ export const mapNodeToWrittenImports = (request: {
   const { syntaxApi, tree } = request;
   const written = mapNodeToSpecifier(request);
   if (written === undefined) return [];
-  const { form, expression } = written;
+  const { expression, ...form } = written;
   return [
     {
-      form,
+      ...form,
       position: expression.getStart(tree),
       specifier: mapExpressionToSite({ syntaxApi, tree, expression }),
     },
   ];
 };
 
-const mapTreeToSites = (request: {
+const mapTreeToWrittenImports = (request: {
   readonly parse: TypeScriptParsePort;
   readonly tree: SyntaxTree;
   readonly node: SyntaxNode;
-}): readonly ImportSpecifierSite[] => [
+}): readonly WrittenImport[] => [
   ...mapNodeToWrittenImports({
     syntaxApi: request.parse.syntaxApi,
     tree: request.tree,
     node: request.node,
-  }).map(({ specifier }) => specifier),
+  }),
   ...request.parse
     .children({ node: request.node })
-    .flatMap((child) => mapTreeToSites({ ...request, node: child })),
+    .flatMap((child) => mapTreeToWrittenImports({ ...request, node: child })),
 ];
 
-export const createImportSpecifierSites =
-  (options: { readonly parse: TypeScriptParsePort }): ParseImportSpecifierSites =>
+export const createWrittenImportsReader =
+  (options: { readonly parse: TypeScriptParsePort }): ReadWrittenImports =>
   ({ file, text }) => {
     if (!SCRIPT_FILE.test(file)) return [];
     const tree = options.parse.parse({ fileName: file, source: text });
-    return mapTreeToSites({ parse: options.parse, tree, node: tree });
+    return mapTreeToWrittenImports({ parse: options.parse, tree, node: tree });
   };
+
+export const createImportSpecifierSites = (options: {
+  readonly parse: TypeScriptParsePort;
+}): ParseImportSpecifierSites => {
+  const readWrittenImports = createWrittenImportsReader(options);
+  return (request) => readWrittenImports(request).map(({ specifier }) => specifier);
+};

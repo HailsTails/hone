@@ -8,11 +8,6 @@
     },
     {
       "answers": "test-steps-run-together#test-body",
-      "file": "src/infrastructure/content-files/import-boundaries/piece-import-rules.test.ts",
-      "findings": 1
-    },
-    {
-      "answers": "test-steps-run-together#test-body",
       "file": "src/infrastructure/engines/eslint/authored-class-or-this/class-keyword/piece.test.ts",
       "findings": 1
     },
