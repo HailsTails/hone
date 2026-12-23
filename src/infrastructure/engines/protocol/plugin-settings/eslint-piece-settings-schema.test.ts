@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 
+import { readDocumentFields } from "../../../content-files/document-fields.ts";
 import { eslintPieceSettingsSchema } from "./eslint-piece-settings-schema.ts";
 import { REUSED_RULE_SOURCES } from "./eslint-piece-settings-types.ts";
 
@@ -35,15 +36,21 @@ describe("eslintPieceSettingsSchema", () => {
     "C:/install/x.ts",
     "cd14\\x.ts",
   ])("refuses the plugin module %s at the pluginModule key", (pluginModule) => {
-    const parsed = eslintPieceSettingsSchema.safeParse({ ...settings, pluginModule });
+    const read = readDocumentFields({
+      schema: eslintPieceSettingsSchema,
+      document: { ...settings, pluginModule },
+    });
 
-    expect(parsed.error).toHaveProperty("issues", [
-      {
-        code: "custom",
-        message: "not a path inside the piece folder ending in .ts, or .js in a built install",
-        path: ["pluginModule"],
-      },
-    ]);
+    expect(read).toEqual({
+      outcome: "failed",
+      error: [
+        {
+          kind: "field-refused",
+          path: ["pluginModule"],
+          refusal: { kind: "text-misformed", form: "piece-module" },
+        },
+      ],
+    });
   });
 
   it.each(REUSED_RULE_SOURCES)("accepts settings reusing the %s rule source", (reuses) => {
@@ -74,30 +81,30 @@ describe("eslintPieceSettingsSchema", () => {
     {
       name: "a source no reuse names",
       reusesByEdition: { "3": "typescript-eslint-wider" },
-      issue: {
-        code: "invalid_value",
-        message:
-          'Invalid option: expected one of "eslint"|"typescript-eslint"|"typescript-eslint-extended"',
-        path: ["reusesByEdition", "3"],
-        values: ["eslint", "typescript-eslint", "typescript-eslint-extended"],
+      path: ["reusesByEdition", "3"],
+      refusal: {
+        kind: "value-not-allowed",
+        allowed: ["eslint", "typescript-eslint", "typescript-eslint-extended"],
       },
     },
     {
       name: "a key that is not an edition",
       reusesByEdition: { third: "typescript-eslint" },
-      issue: {
-        code: "invalid_format",
-        format: "edition",
-        message: "not an edition: a whole number from 1, written as text",
-        path: ["reusesByEdition", "third"],
-      },
+      path: ["reusesByEdition", "third"],
+      refusal: { kind: "text-misformed", form: "edition" },
     },
-  ])("refuses sources by edition naming $name", ({ reusesByEdition, issue }) => {
+  ])("refuses sources by edition naming $name", ({ reusesByEdition, path, refusal }) => {
     const reusing = { pluginNamespace: "hone", rule: "naming-convention", reuses: "eslint" };
 
-    const parsed = eslintPieceSettingsSchema.safeParse({ ...reusing, reusesByEdition });
+    const read = readDocumentFields({
+      schema: eslintPieceSettingsSchema,
+      document: { ...reusing, reusesByEdition },
+    });
 
-    expect(parsed.error).toHaveProperty("issues", [issue]);
+    expect(read).toEqual({
+      outcome: "failed",
+      error: [{ kind: "field-refused", path, refusal }],
+    });
   });
 
   it("refuses sources by edition on a piece that loads its own plugin module", () => {
@@ -130,72 +137,81 @@ describe("eslintPieceSettingsSchema", () => {
   it.each(["cd14/cd14.eslint-plugin.mjs", "cd14/cd14.eslint-plugin.cjs", "cd14/plugin"])(
     "refuses the plugin module %s, which ends in neither .ts nor .js, at the pluginModule key",
     (pluginModule) => {
-      const parsed = eslintPieceSettingsSchema.safeParse({ ...settings, pluginModule });
+      const read = readDocumentFields({
+        schema: eslintPieceSettingsSchema,
+        document: { ...settings, pluginModule },
+      });
 
-      expect(parsed.error).toHaveProperty("issues", [
-        {
-          code: "custom",
-          message: "not a path inside the piece folder ending in .ts, or .js in a built install",
-          path: ["pluginModule"],
-        },
-      ]);
+      expect(read).toEqual({
+        outcome: "failed",
+        error: [
+          {
+            kind: "field-refused",
+            path: ["pluginModule"],
+            refusal: { kind: "text-misformed", form: "piece-module" },
+          },
+        ],
+      });
     },
   );
 
   it("refuses a audit piece's module key as an unknown key", () => {
-    const parsed = eslintPieceSettingsSchema.safeParse({ ...settings, module: "class-syntax.ts" });
+    const read = readDocumentFields({
+      schema: eslintPieceSettingsSchema,
+      document: { ...settings, module: "class-syntax.ts" },
+    });
 
-    expect(parsed.error).toHaveProperty("issues", [
-      {
-        code: "unrecognized_keys",
-        keys: ["module"],
-        path: [],
-        message: 'Unrecognized key: "module"',
-      },
-    ]);
+    expect(read).toEqual({
+      outcome: "failed",
+      error: [{ kind: "field-refused", path: ["module"], refusal: { kind: "key-not-allowed" } }],
+    });
   });
 
   it("refuses settings with no rule, at the rule key", () => {
-    const parsed = eslintPieceSettingsSchema.safeParse({
-      pluginNamespace: "hone",
-      pluginModule: "cd14/cd14.eslint-plugin.ts",
+    const read = readDocumentFields({
+      schema: eslintPieceSettingsSchema,
+      document: {
+        pluginNamespace: "hone",
+        pluginModule: "cd14/cd14.eslint-plugin.ts",
+      },
     });
 
-    expect(parsed.error).toHaveProperty("issues", [
-      {
-        expected: "string",
-        code: "invalid_type",
-        path: ["rule"],
-        message: "Invalid input: expected string, received undefined",
-      },
-    ]);
+    expect(read).toEqual({
+      outcome: "failed",
+      error: [{ kind: "field-refused", path: ["rule"], refusal: { kind: "missing" } }],
+    });
+  });
+
+  it.each([
+    { field: "pluginNamespace", text: "Hone", form: "catalogue-name" },
+    { field: "authoredCheck", text: "class-keyword", form: "check-address" },
+  ])("refuses the $field $text, as not a $form", ({ field, text, form }) => {
+    const read = readDocumentFields({
+      schema: eslintPieceSettingsSchema,
+      document: { ...settings, [field]: text },
+    });
+
+    expect(read).toEqual({
+      outcome: "failed",
+      error: [{ kind: "field-refused", path: [field], refusal: { kind: "text-misformed", form } }],
+    });
   });
 
   it("refuses a plugin namespace that is not a string, at the pluginNamespace key", () => {
-    const parsed = eslintPieceSettingsSchema.safeParse({ ...settings, pluginNamespace: 14 });
+    const read = readDocumentFields({
+      schema: eslintPieceSettingsSchema,
+      document: { ...settings, pluginNamespace: 14 },
+    });
 
-    expect(parsed.error).toHaveProperty("issues", [
-      {
-        expected: "string",
-        code: "invalid_type",
-        path: ["pluginNamespace"],
-        message: "Invalid input: expected string, received number",
-      },
-    ]);
-  });
-
-  it("refuses a plugin namespace off the namespace shape, at the pluginNamespace key", () => {
-    const parsed = eslintPieceSettingsSchema.safeParse({ ...settings, pluginNamespace: "Acme" });
-
-    expect(parsed.error).toHaveProperty("issues", [
-      {
-        origin: "string",
-        code: "invalid_format",
-        format: "regex",
-        pattern: "/^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/",
-        path: ["pluginNamespace"],
-        message: "Invalid string: must match pattern /^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/",
-      },
-    ]);
+    expect(read).toEqual({
+      outcome: "failed",
+      error: [
+        {
+          kind: "field-refused",
+          path: ["pluginNamespace"],
+          refusal: { kind: "wrong-type", type: "string" },
+        },
+      ],
+    });
   });
 });

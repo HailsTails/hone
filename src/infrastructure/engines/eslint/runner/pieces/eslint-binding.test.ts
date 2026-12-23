@@ -120,7 +120,11 @@ describe("createEslintBindings", () => {
       error: {
         kind: "piece-invalid",
         pieceRoot: "/repo/rules/names",
-        detail: expect.stringMatching(/\bnaming-convention\b/u),
+        detail: {
+          kind: "rule-needs-types",
+          reuses: "typescript-eslint",
+          rule: "naming-convention",
+        },
       },
     });
   });
@@ -145,7 +149,11 @@ describe("createEslintBindings", () => {
       error: {
         kind: "piece-invalid",
         pieceRoot: "/repo/rules/names",
-        detail: expect.stringMatching(/\bnaming-convention\b/u),
+        detail: {
+          kind: "rule-needs-types",
+          reuses: "typescript-eslint",
+          rule: "naming-convention",
+        },
       },
     });
   });
@@ -171,7 +179,11 @@ describe("createEslintBindings", () => {
       error: {
         kind: "piece-invalid",
         pieceRoot: "/repo/rules/names",
-        detail: expect.stringMatching(/\bnaming-convention\b/u),
+        detail: {
+          kind: "rule-needs-types",
+          reuses: "typescript-eslint-extended",
+          rule: "naming-convention",
+        },
       },
     });
   });

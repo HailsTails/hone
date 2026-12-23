@@ -168,7 +168,10 @@ describe("createRunTypedOxlint", () => {
     },
     {
       name: "its configuration can't be written there",
-      error: { kind: "tool-failed", detail: "no space left on device" },
+      error: {
+        kind: "tool-failed",
+        detail: { kind: "unconverted", text: "no space left on device" },
+      },
     },
   ] as const)("fails as the tool when $name", ({ error }) => {
     const file = createRepoPath("web/a.ts");
@@ -189,7 +192,10 @@ describe("createRunTypedOxlint", () => {
 
     expect(observed).toEqual({
       outcome: "failed",
-      error: { kind: "tool-failed", detail: "no space left on device" },
+      error: {
+        kind: "tool-failed",
+        detail: { kind: "unconverted", text: "no space left on device" },
+      },
     });
   });
 
@@ -496,7 +502,10 @@ describe("createRunTypedOxlint", () => {
 
     expect(observed).toEqual({
       outcome: "failed",
-      error: { kind: "tool-failed", detail: expect.stringMatching(/^Oxlint\b/u) },
+      error: {
+        kind: "tool-failed",
+        detail: { kind: "unconverted", text: expect.stringMatching(/^Oxlint\b/u) },
+      },
     });
   });
 
@@ -516,7 +525,7 @@ describe("createRunTypedOxlint", () => {
 
     expect(observed).toEqual({
       outcome: "failed",
-      error: { kind: "tool-failed", detail: "unreadable config" },
+      error: { kind: "tool-failed", detail: { kind: "unconverted", text: "unreadable config" } },
     });
   });
 
@@ -568,7 +577,7 @@ describe("createRunTypedOxlint", () => {
 
     expect(observed).toEqual({
       outcome: "failed",
-      error: { kind: "tool-failed", detail: '{"diagnostics":[' },
+      error: { kind: "tool-failed", detail: { kind: "unconverted", text: '{"diagnostics":[' } },
     });
   });
 

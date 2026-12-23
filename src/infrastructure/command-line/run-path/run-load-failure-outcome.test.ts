@@ -47,7 +47,7 @@ describe("mapRunLoadFailureToOutcome", () => {
           kind: "engine-failed",
           engine: "oxlint",
           failures: [
-            { kind: "tool-failed", detail: "oxlint crashed" },
+            { kind: "tool-failed", detail: { kind: "unconverted", text: "oxlint crashed" } },
             { kind: "plugin-conflict", detail: "two plugins named acme" },
           ],
         },

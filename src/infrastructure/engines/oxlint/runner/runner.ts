@@ -147,7 +147,10 @@ const createUntrackedConfigFailure = (config: string): Result<never, RunnerFailu
   outcome: "failed",
   error: {
     kind: "tool-failed",
-    detail: `Track the Oxlint configuration at ${config} before running Hone`,
+    detail: {
+      kind: "unconverted",
+      text: `Track the Oxlint configuration at ${config} before running Hone`,
+    },
   },
 });
 
@@ -278,7 +281,10 @@ const createConform =
     if (workingDirectory.outcome === "failed") {
       return {
         outcome: "failed",
-        error: { kind: "tool-failed", detail: "Hone cannot resolve the working directory" },
+        error: {
+          kind: "tool-failed",
+          detail: { kind: "unconverted", text: "Hone cannot resolve the working directory" },
+        },
       };
     }
     const linted = await Promise.all(

@@ -10,7 +10,7 @@ describe("mapRunnerFailureToFields", () => {
     const failure: RunnerFailure = {
       kind: "piece-invalid",
       pieceRoot: "/repo/pieces/loops",
-      detail: "no runner.mjs",
+      detail: { kind: "unconverted", text: "no runner.mjs" },
     };
 
     const fields = mapRunnerFailureToFields({ failure });
@@ -151,7 +151,10 @@ describe("mapRunnerFailureToFields", () => {
   });
 
   it("gives a tool failure's kind and detail", () => {
-    const failure: RunnerFailure = { kind: "tool-failed", detail: "ESLint exited 2" };
+    const failure: RunnerFailure = {
+      kind: "tool-failed",
+      detail: { kind: "unconverted", text: "ESLint exited 2" },
+    };
 
     const fields = mapRunnerFailureToFields({ failure });
 

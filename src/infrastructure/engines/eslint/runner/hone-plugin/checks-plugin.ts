@@ -1,7 +1,7 @@
 import { mapCheckToAddressText } from "../../../../../domain/language-layer/check-address-text.ts";
 import type { Result } from "../../../../../domain/result.ts";
 import { TOOL_IDENTITY } from "../../../../../domain/rule-set/tool-identity.ts";
-import type { CheckSettingDeclarationRefusal } from "../../../../../domain/settings/clause-settings/check-setting-refusal.ts";
+import type { HonePluginFault } from "../../../../../domain/runner/tool-fault.ts";
 import { everyOk } from "../../../../../domain/settings/every-ok.ts";
 import type { LoadedEslintPlugin } from "../pieces/eslint-plugin-schema.ts";
 import type { Rule } from "../toolchain/eslint-instance.ts";
@@ -26,19 +26,11 @@ export type EditionedChecksPlugin = ChecksPlugin & {
   readonly editions: Readonly<Record<string, EditionRules>>;
 };
 
-export type ChecksPluginFailure =
-  | { readonly kind: "piece-source-invalid"; readonly pieceFile: string; readonly detail: string }
-  | {
-      readonly kind: "piece-settings-refused";
-      readonly pieceFile: string;
-      readonly refusal: CheckSettingDeclarationRefusal;
-    }
-  | { readonly kind: "piece-rule-missing"; readonly pieceFile: string; readonly rule: string }
-  | { readonly kind: "check-rule-missing"; readonly ruleId: string };
-
 type PieceRule = LoadedEslintPlugin["rules"][string];
 
-type Built<Value> = Result<Value, ChecksPluginFailure>;
+type PieceUnbuilt = Extract<HonePluginFault, { readonly kind: "piece-unbuilt" }>;
+
+type Built<Value> = Result<Value, PieceUnbuilt>;
 
 const PLUGIN_META = { name: `${TOOL_IDENTITY.packageName}/eslint-plugin`, version: "0.0.0-local" };
 
@@ -108,7 +100,7 @@ const checkRuleOf = (request: {
     request.rule.create(contextInSymptomWords({ context, boundary: request.boundary })),
 });
 
-const namedRuleOf = (request: {
+const createNamedRule = (request: {
   readonly source: PieceSource;
   readonly boundary: EslintMajorBoundary;
 }): Built<readonly [string, Rule.RuleModule]> => {
@@ -116,7 +108,14 @@ const namedRuleOf = (request: {
   const { rules } = request.source.plugin;
   const rule = Object.hasOwn(rules, ruleName) ? rules[ruleName] : undefined;
   return rule === undefined
-    ? { outcome: "failed", error: { kind: "piece-rule-missing", pieceFile, rule: ruleName } }
+    ? {
+        outcome: "failed",
+        error: {
+          kind: "piece-unbuilt",
+          pieceFile,
+          fault: { kind: "piece-rule-missing", rule: ruleName },
+        },
+      }
     : {
         outcome: "ok",
         value: [
@@ -126,13 +125,13 @@ const namedRuleOf = (request: {
       };
 };
 
-export const checksPluginOf = (request: {
+export const createChecksPlugin = (request: {
   readonly sources: readonly PieceSource[];
   readonly boundary: EslintMajorBoundary;
 }): Built<ChecksPlugin> => {
   const rules = everyOk({
     entries: request.sources,
-    resolve: (source) => namedRuleOf({ source, boundary: request.boundary }),
+    resolve: (source) => createNamedRule({ source, boundary: request.boundary }),
   });
   return rules.outcome === "failed"
     ? rules

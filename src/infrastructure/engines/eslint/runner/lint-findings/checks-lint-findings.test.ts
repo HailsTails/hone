@@ -320,7 +320,10 @@ describe("createNamedLintedFindings", () => {
       outcome: "failed",
       error: {
         kind: "tool-failed",
-        detail: "ESLint linted /elsewhere/a.ts, which is outside the repository",
+        detail: {
+          kind: "unconverted",
+          text: "ESLint linted /elsewhere/a.ts, which is outside the repository",
+        },
       },
     });
   });

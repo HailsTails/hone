@@ -11,7 +11,7 @@ import { createDefaultPathPort } from "../../../node/path-port.ts";
 import {
   type CheckSubject,
   type PackageScriptsReader,
-  packageScriptsReaderOf,
+  createPackageScriptsReader,
   repoPathResolved,
   scannedScriptsFor,
   type ScriptOption,
@@ -176,7 +176,7 @@ export const readOxlintScriptExceptions = (
       readonly rules: readonly ProjectionRule[];
     },
 ): Result<readonly CheckNativeException[], RunnerFailure> => {
-  const read = packageScriptsReaderOf({ ...request, path });
+  const read = createPackageScriptsReader({ ...request, path });
   return gatheredOutcomes({
     outcomes: trackedPackagePaths(request.trackedPaths).map((packagePath) =>
       readScriptExceptions({ ...request, read, packagePath }),

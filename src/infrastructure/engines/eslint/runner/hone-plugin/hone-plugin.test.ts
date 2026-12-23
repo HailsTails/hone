@@ -18,10 +18,9 @@ import type { EslintMajorBoundary } from "../toolchain/eslint-major-boundary.ts"
 import type { PluginCheck } from "./check-rule-id.ts";
 import {
   type HonePluginSources,
-  honePluginAt,
-  honePluginWithEditionsAt,
+  buildHonePlugin,
+  buildHonePluginWithEditions,
   mapBindingsToEditionFor,
-  honePluginFailureText,
   mapSelectionToReusedRules,
 } from "./hone-plugin.ts";
 
@@ -69,7 +68,7 @@ const createPlugin = (request: {
     .mockReturnValueOnce(request.read)
     .mockReturnValueOnce({ outcome: "ok", value: SHARED_PIECE_TEXT });
   const load = vi.fn<ModuleLoaderPort["load"]>().mockResolvedValue(request.load);
-  const built = honePluginAt({
+  const built = buildHonePlugin({
     checks: [SKIPPED_TESTS_CHECK],
     installRoot: request.installRoot,
     fileText: {
@@ -86,7 +85,7 @@ const createPlugin = (request: {
   return { built, read, load };
 };
 
-describe("honePluginAt", () => {
+describe("buildHonePlugin", () => {
   it("builds the plugin from the piece of each ESLint check and the plugin module that piece names", async () => {
     const installRoot = createAbsoluteRoot(INSTALL_ROOT);
     assert(installRoot.outcome === "ok");
@@ -170,9 +169,9 @@ describe("honePluginAt", () => {
     expect(built).toEqual({
       outcome: "failed",
       error: {
-        kind: "piece-source-invalid",
+        kind: "piece-unbuilt",
         pieceFile: PIECE_FILE,
-        detail: expect.stringContaining("not json"),
+        fault: { kind: "parser-text", parser: "json", text: expect.any(String) },
       },
     });
   });
@@ -194,9 +193,13 @@ describe("honePluginAt", () => {
     expect(built).toEqual({
       outcome: "failed",
       error: {
-        kind: "piece-settings-refused",
+        kind: "piece-unbuilt",
         pieceFile: PIECE_FILE,
-        refusal: { kind: "choices-on-a-list", setting: "names", settingKind: "text-list" },
+        fault: {
+          kind: "setting-declaration-refused",
+          check: "test-switched-off#skipped-tests",
+          refusal: { kind: "choices-on-a-list", setting: "names", settingKind: "text-list" },
+        },
       },
     });
   });
@@ -213,7 +216,18 @@ describe("honePluginAt", () => {
 
     expect(built).toEqual({
       outcome: "failed",
-      error: { kind: "piece-source-invalid", pieceFile: PIECE_FILE, detail: expect.any(String) },
+      error: {
+        kind: "piece-unbuilt",
+        pieceFile: PIECE_FILE,
+        fault: {
+          kind: "settings-refused",
+          fields: [
+            { kind: "field-refused", path: ["pluginNamespace"], refusal: { kind: "missing" } },
+            { kind: "field-refused", path: ["rule"], refusal: { kind: "missing" } },
+            { kind: "field-refused", path: ["pluginModule"], refusal: { kind: "missing" } },
+          ],
+        },
+      },
     });
   });
 
@@ -233,10 +247,9 @@ describe("honePluginAt", () => {
     expect(built).toEqual({
       outcome: "failed",
       error: {
-        kind: "plugin-unloadable",
+        kind: "piece-unbuilt",
         pieceFile: PIECE_FILE,
-        path: PLUGIN_MODULE_PATH,
-        detail: "SyntaxError",
+        fault: { kind: "plugin-unloadable", path: PLUGIN_MODULE_PATH, detail: "SyntaxError" },
       },
     });
   });
@@ -254,10 +267,15 @@ describe("honePluginAt", () => {
     expect(built).toEqual({
       outcome: "failed",
       error: {
-        kind: "plugin-invalid",
+        kind: "piece-unbuilt",
         pieceFile: PIECE_FILE,
-        pluginModule: "eslint-plugin.ts",
-        detail: expect.any(String),
+        fault: {
+          kind: "plugin-invalid",
+          path: PLUGIN_MODULE_PATH,
+          fields: [
+            { kind: "field-refused", path: [], refusal: { kind: "wrong-type", type: "object" } },
+          ],
+        },
       },
     });
   });
@@ -275,16 +293,25 @@ describe("honePluginAt", () => {
     expect(built).toEqual({
       outcome: "failed",
       error: {
-        kind: "plugin-invalid",
+        kind: "piece-unbuilt",
         pieceFile: PIECE_FILE,
-        pluginModule: "eslint-plugin.ts",
-        detail: expect.any(String),
+        fault: {
+          kind: "plugin-invalid",
+          path: PLUGIN_MODULE_PATH,
+          fields: [
+            {
+              kind: "field-refused",
+              path: ["default", "rules"],
+              refusal: { kind: "wrong-type", type: "object" },
+            },
+          ],
+        },
       },
     });
   });
 });
 
-describe("honePluginAt for a piece that reuses an outside rule", () => {
+describe("buildHonePlugin for a piece that reuses an outside rule", () => {
   it("takes the rule the piece reuses from the loaded toolchain", async () => {
     const installRoot = createAbsoluteRoot("/install");
     assert(installRoot.outcome === "ok");
@@ -307,7 +334,7 @@ describe("honePluginAt for a piece that reuses an outside rule", () => {
       .fn<HonePluginSources["reusedRulesFor"]>()
       .mockReturnValue({ read: reusedRead });
 
-    const built = await honePluginAt({
+    const built = await buildHonePlugin({
       checks: [parameterCount],
       installRoot: installRoot.value,
       fileText: {
@@ -366,7 +393,7 @@ describe("honePluginAt for a piece that reuses an outside rule", () => {
         engines: [{ name: "eslint" }],
       };
 
-      await honePluginAt({
+      await buildHonePlugin({
         checks: [namingConvention],
         installRoot: installRoot.value,
         fileText: {
@@ -415,7 +442,7 @@ const EXTENDED_NAMING_WORDING = {
   create: expect.any(Function),
 };
 
-describe("honePluginWithEditionsAt", () => {
+describe("buildHonePluginWithEditions", () => {
   it("builds each check at the first edition, and again in symptom words at each edition its piece changes source", async () => {
     const installRoot = createAbsoluteRoot("/install");
     assert(installRoot.outcome === "ok");
@@ -440,7 +467,7 @@ describe("honePluginWithEditionsAt", () => {
       engines: [{ name: "eslint" }],
     };
 
-    const built = await honePluginWithEditionsAt({
+    const built = await buildHonePluginWithEditions({
       checks: [NAMING_CONVENTION_CHECK, parameterCount],
       installRoot: installRoot.value,
       fileText: {
@@ -480,7 +507,7 @@ describe("honePluginWithEditionsAt", () => {
   });
 });
 
-describe("honePluginAt and honePluginWithEditionsAt at edition 3", () => {
+describe("buildHonePlugin and buildHonePluginWithEditions at edition 3", () => {
   it("give a check bound at edition 3 the same rule wording, embedded and published", async () => {
     const installRoot = createAbsoluteRoot("/install");
     assert(installRoot.outcome === "ok");
@@ -502,7 +529,7 @@ describe("honePluginAt and honePluginWithEditionsAt at edition 3", () => {
     const path = createPathPort({ flavour: "posix", workingDirectory: () => "/repo" });
     const modules = { load: vi.fn<ModuleLoaderPort["load"]>() };
 
-    const embedded = await honePluginAt({
+    const embedded = await buildHonePlugin({
       checks: [NAMING_CONVENTION_CHECK],
       installRoot: installRoot.value,
       fileText,
@@ -512,7 +539,7 @@ describe("honePluginAt and honePluginWithEditionsAt at edition 3", () => {
       reusedRulesFor: () => ({ read: reusedRead }),
       editionFor: () => third.value,
     });
-    const published = await honePluginWithEditionsAt({
+    const published = await buildHonePluginWithEditions({
       checks: [NAMING_CONVENTION_CHECK],
       installRoot: installRoot.value,
       fileText,
@@ -619,98 +646,5 @@ describe("mapSelectionToReusedRules", () => {
     });
 
     expect(read).toEqual({ outcome: "ok", value: RULE_WITHOUT_SOURCE });
-  });
-});
-
-describe("honePluginFailureText", () => {
-  it.each([
-    {
-      failure: { kind: "piece-unreadable", pieceFile: PIECE_FILE, detail: "ENOENT" },
-      text: "the piece /install/src/infrastructure/engines/eslint/test-switched-off/skipped-tests/piece.json cannot be read: ENOENT",
-    },
-    {
-      failure: {
-        kind: "piece-source-invalid",
-        pieceFile: PIECE_FILE,
-        detail: "clauses: expected array",
-      },
-      text: "the piece /install/src/infrastructure/engines/eslint/test-switched-off/skipped-tests/piece.json is not an ESLint piece: clauses: expected array",
-    },
-    {
-      failure: {
-        kind: "plugin-unloadable",
-        pieceFile: PIECE_FILE,
-        path: PLUGIN_MODULE_PATH,
-        detail: "SyntaxError",
-      },
-      text: "the plugin module /install/src/infrastructure/engines/eslint/test-switched-off/focused-tests/eslint-plugin.ts cannot be loaded: SyntaxError",
-    },
-    {
-      failure: {
-        kind: "plugin-invalid",
-        pieceFile: PIECE_FILE,
-        pluginModule: "eslint-plugin.ts",
-        detail: "rules: expected record",
-      },
-      text: "the plugin module eslint-plugin.ts of the piece /install/src/infrastructure/engines/eslint/test-switched-off/skipped-tests/piece.json is not an ESLint plugin: rules: expected record",
-    },
-    {
-      failure: {
-        kind: "piece-settings-refused",
-        pieceFile: PIECE_FILE,
-        refusal: { kind: "choices-on-a-list", setting: "names", settingKind: "text-list" },
-      },
-      text: "the piece /install/src/infrastructure/engines/eslint/test-switched-off/skipped-tests/piece.json declares its check setting names in a form Hone refuses: choices-on-a-list",
-    },
-    {
-      failure: {
-        kind: "piece-settings-refused",
-        pieceFile: PIECE_FILE,
-        refusal: {
-          kind: "default-refused",
-          refusal: { kind: "not-a-text-list", setting: "markers" },
-        },
-      },
-      text: "the piece /install/src/infrastructure/engines/eslint/test-switched-off/skipped-tests/piece.json declares its check setting markers in a form Hone refuses: default-refused",
-    },
-    {
-      failure: { kind: "piece-rule-missing", pieceFile: PIECE_FILE, rule: "skipped-tests" },
-      text: "the piece /install/src/infrastructure/engines/eslint/test-switched-off/skipped-tests/piece.json runs the rule skipped-tests, which its plugin module does not hold",
-    },
-    {
-      failure: {
-        kind: "rule-missing",
-        pieceFile: PIECE_FILE,
-        reuses: "typescript-eslint",
-        rule: "no-such-rule",
-      },
-      text: "the piece /install/src/infrastructure/engines/eslint/test-switched-off/skipped-tests/piece.json cannot be built: the reused rule no-such-rule is not one typescript-eslint holds",
-    },
-    {
-      failure: {
-        kind: "source-unread",
-        pieceFile: PIECE_FILE,
-        reuses: "typescript-eslint",
-        rule: "max-params",
-      },
-      text: "the piece /install/src/infrastructure/engines/eslint/test-switched-off/skipped-tests/piece.json cannot be built: the reused rule max-params needs typescript-eslint, which this run did not read",
-    },
-    {
-      failure: {
-        kind: "rule-needs-types",
-        pieceFile: PIECE_FILE,
-        reuses: "typescript-eslint",
-        rule: "await-thenable",
-      },
-      text: "the piece /install/src/infrastructure/engines/eslint/test-switched-off/skipped-tests/piece.json cannot be built: the reused rule await-thenable needs type information, which the eslint engine does not give a rule; if Oxlint has the rule, run the check on the oxlint engine",
-    },
-    {
-      failure: { kind: "check-rule-missing", ruleId: "hone/test-switched-off#skipped-tests" },
-      text: "the check hone/test-switched-off#skipped-tests runs on ESLint, but no piece of this install holds its rule",
-    },
-  ] as const)("says $failure.kind as $text", ({ failure, text }) => {
-    const failureText = honePluginFailureText({ failure });
-
-    expect(failureText).toBe(text);
   });
 });

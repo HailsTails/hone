@@ -1,9 +1,11 @@
-import { expect, it } from "vitest";
+import { assert, expect, it } from "vitest";
 
+import { createRepoPath } from "../../../../domain/repository/repo-path.ts";
 import {
   createOldNamesFailures,
   createPieceInvalidFailure,
   createPiecesOnOldNamesFailure,
+  mapPieceFailureToRunnerFailure,
 } from "./walker-piece-failure.ts";
 
 it("is piece-invalid for the piece root with the detail", () => {
@@ -13,8 +15,36 @@ it("is piece-invalid for the piece root with the detail", () => {
 
   expect(failure).toEqual({
     outcome: "failed",
-    error: { kind: "piece-invalid", pieceRoot: "/team/no-let", detail: "broke" },
+    error: {
+      kind: "piece-invalid",
+      pieceRoot: "/team/no-let",
+      detail: { kind: "unconverted", text: "broke" },
+    },
   });
+});
+
+it("passes on what a piece says is wrong with it as the piece's own text", () => {
+  const failure = mapPieceFailureToRunnerFailure({
+    kind: "piece-invalid",
+    pieceRoot: "/team/no-let",
+    detail: "the banned list is empty",
+  });
+
+  expect(failure).toEqual({
+    kind: "piece-invalid",
+    pieceRoot: "/team/no-let",
+    detail: { kind: "piece-text", text: "the banned list is empty" },
+  });
+});
+
+it("passes on a file a piece could not read unchanged", () => {
+  const file = createRepoPath("src/alpha.ts");
+  assert(file.outcome === "ok");
+  const unreadable = { kind: "file-unreadable", file: file.value, detail: "EACCES" } as const;
+
+  const failure = mapPieceFailureToRunnerFailure(unreadable);
+
+  expect(failure).toBe(unreadable);
 });
 
 it("names each piece root once, in first-seen order, with its renamed members unioned", () => {

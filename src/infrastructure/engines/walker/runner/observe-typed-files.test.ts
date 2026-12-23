@@ -231,7 +231,11 @@ describe("observeTypedFiles", () => {
 
     expect(observed).toEqual({
       outcome: "failed",
-      error: { kind: "piece-invalid", pieceRoot: "/install/piece", detail: expect.any(String) },
+      error: {
+        kind: "piece-invalid",
+        pieceRoot: "/install/piece",
+        detail: { kind: "unconverted", text: expect.any(String) },
+      },
     });
   });
 
@@ -265,7 +269,7 @@ describe("observeTypedFiles", () => {
 
     expect(observed).toEqual({
       outcome: "failed",
-      error: { kind: "tool-failed", detail: "no compiler" },
+      error: { kind: "tool-failed", detail: { kind: "unconverted", text: "no compiler" } },
     });
   });
 
@@ -293,7 +297,10 @@ describe("observeTypedFiles", () => {
 
     expect(observed).toEqual({
       outcome: "failed",
-      error: { kind: "tool-failed", detail: expect.stringContaining(FILE) },
+      error: {
+        kind: "tool-failed",
+        detail: { kind: "unconverted", text: expect.stringContaining(FILE) },
+      },
     });
   });
 });

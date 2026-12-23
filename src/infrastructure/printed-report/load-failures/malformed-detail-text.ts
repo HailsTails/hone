@@ -12,13 +12,11 @@ import {
   mapSettingDeclarationRefusedToFields,
 } from "./check-setting-refusal-fields.ts";
 import { type FailureFieldsTable, mapFailureToText } from "./failure-fields-table.ts";
+import { mapRefusedFieldsToLines, mapTextsToLines } from "./refused-fields-text.ts";
 import { SETTINGS_FAULT_FIELDS } from "./settings-fault-fields.ts";
 import { VERSION_ONE_SETTINGS_FAULT_FIELDS } from "./version-one-settings-fault-fields.ts";
 
 const WHOLE_FILE = "the whole file";
-
-const mapTextsToLines = (request: { readonly texts: readonly string[] }): string =>
-  request.texts.map((text) => `✖ ${text}`).join("\n");
 
 const ITEM_FAULT_FIELDS: FailureFieldsTable<ItemFault, unknown> = {
   "title-missing": () => ["does not start with a title line, # <title>"],
@@ -48,11 +46,7 @@ const ITEM_FAULT_FIELDS: FailureFieldsTable<ItemFault, unknown> = {
     "beside it",
   ],
   "facts-refused": ({ failure }) => [
-    mapTextsToLines({
-      texts: failure.fields.map((field) =>
-        mapFieldRefusedToFields({ field, whole: WHOLE_FILE }).join(" "),
-      ),
-    }),
+    mapRefusedFieldsToLines({ fields: failure.fields, whole: WHOLE_FILE }),
   ],
   "check-unheld": ({ failure }) => [
     `the version 1 names give ${failure.check}, which no item holds`,
