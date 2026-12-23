@@ -184,7 +184,7 @@ describe("createReleaseState refusing what it cannot decide", () => {
       error: {
         kind: "manifest-version-unread",
         manifest: "pushed",
-        failure: { kind: "manifest-invalid", detail: expect.any(String) },
+        failure: { kind: "manifest-invalid", detail: expect.stringContaining("version") },
       },
     });
   });
@@ -202,7 +202,7 @@ describe("createReleaseState refusing what it cannot decide", () => {
       error: {
         kind: "manifest-version-unread",
         manifest: "previous",
-        failure: { kind: "manifest-invalid", detail: expect.any(String) },
+        failure: { kind: "manifest-invalid", detail: expect.stringContaining("not json") },
       },
     });
   });
@@ -213,6 +213,21 @@ describe("createReleaseState refusing what it cannot decide", () => {
       manifest: createManifest("0.1.0-pre.7"),
       previousManifest: createManifest("0.1.0-pre.6"),
       remoteTags: "v0.1.0-pre.6",
+    });
+
+    expect(releaseState).toEqual({
+      outcome: "failed",
+      error: { kind: "remote-tag-line-unread", line: "v0.1.0-pre.6" },
+    });
+  });
+
+  it("refuses the one remote tag line it cannot read among lines it can, naming only that line", () => {
+    const releaseState = createReleaseState({
+      commit: COMMIT,
+      manifest: createManifest("0.1.0-pre.7"),
+      previousManifest: createManifest("0.1.0-pre.6"),
+      remoteTags:
+        "d32d2530312c64d2938aeab5753737e89f972e48\trefs/tags/v0.1.0-pre.5\nv0.1.0-pre.6\nd32d2530312c64d2938aeab5753737e89f972e48\trefs/tags/v0.1.0-pre.6",
     });
 
     expect(releaseState).toEqual({
