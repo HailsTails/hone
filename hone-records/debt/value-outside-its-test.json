@@ -208,11 +208,6 @@
     },
     {
       "answers": "value-outside-its-test#test-body",
-      "file": "src/infrastructure/engines/walker/strictness-weakened/strict/typescript-compiler-options.test.ts",
-      "findings": 1
-    },
-    {
-      "answers": "value-outside-its-test#test-body",
       "file": "src/infrastructure/hone-config-file/rule-set-root.test.ts",
       "findings": 2
     },

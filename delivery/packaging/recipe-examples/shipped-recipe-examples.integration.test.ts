@@ -18,7 +18,11 @@ import { createDefaultTypeErrorsPort } from "./block-type-errors.ts";
 import { readCheckBindings } from "./check-bindings.ts";
 import { readExamplePages } from "./example-pages.ts";
 import { findExampleRefusals } from "./example-refusals.ts";
-import { createDefaultFlaggedFormsPort } from "./flagged-forms.ts";
+import {
+  createConfigFlagsPort,
+  createDefaultFlaggedFormsSource,
+  createFlaggedFormsPort,
+} from "./flagged-forms.ts";
 import { readListedPieces } from "./piece-listing.ts";
 
 describe("the examples on this repository's recipe pages", () => {
@@ -53,6 +57,14 @@ describe("the examples on this repository's recipe pages", () => {
     const blockFile = createRepoPath("recipe-example.test.ts");
     assert(blockFile.outcome === "ok");
 
+    const flaggedSource = createDefaultFlaggedFormsSource({
+      parse: parse.value,
+      blockFile: blockFile.value,
+      repoRoot,
+      fileText,
+      path,
+    });
+
     const refusals = await findExampleRefusals({
       checks,
       pieces: pieces.value,
@@ -63,13 +75,8 @@ describe("the examples on this repository's recipe pages", () => {
         runners: { walker: walkerRunner, eslint: eslintRunner, oxlint: oxlintRunner },
         blockFile: blockFile.value,
       }),
-      flaggedForms: createDefaultFlaggedFormsPort({
-        parse: parse.value,
-        blockFile: blockFile.value,
-        repoRoot,
-        fileText,
-        path,
-      }),
+      configFlags: createConfigFlagsPort(flaggedSource),
+      flaggedForms: createFlaggedFormsPort(flaggedSource),
     });
 
     expect(refusals).toEqual([]);

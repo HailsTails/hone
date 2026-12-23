@@ -1,11 +1,33 @@
 import type { Anchor } from "../finding/anchor.ts";
 import type { CheckAddressText } from "../language-layer/check-address-text.ts";
 import type { ReportedSpecifics } from "../language-layer/specifics.ts";
+import type { ParserText } from "../report/parser-text.ts";
 import type { RepoPath } from "../repository/repo-path-types.ts";
 import type { ClauseAddress } from "../rule-set/clause-address-types.ts";
 
+export type ConfigDiagnostic = {
+  readonly code: number;
+  readonly message: ParserText<"typescript">;
+};
+
+export type UnresolvedReference =
+  | { readonly kind: "reference-missing"; readonly reference: string }
+  | {
+      readonly kind: "reference-ambiguous";
+      readonly reference: RepoPath;
+      readonly matches: readonly [RepoPath, ...RepoPath[]];
+    }
+  | { readonly kind: "reference-cycle"; readonly chain: readonly [RepoPath, ...RepoPath[]] }
+  | {
+      readonly kind: "config-diagnostic";
+      readonly diagnostics: readonly [ConfigDiagnostic, ...ConfigDiagnostic[]];
+    };
+
+export type ReferenceFault = Exclude<UnresolvedReference, { readonly kind: "config-diagnostic" }>;
+
 export type Remedy = {
   readonly form: string;
+  readonly reason?: UnresolvedReference;
 };
 
 export type MeasuredPair = {
