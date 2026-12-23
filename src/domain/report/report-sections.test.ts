@@ -133,12 +133,12 @@ describe("RUN_SECTION_NAMES", () => {
       "paid",
       "refused",
       "unmeasured",
-      "projection-problems",
       "assessment",
       "settings-notes",
       "record-notes",
       "carried",
       "symptoms",
+      "projection-problems",
     ]);
   });
 });
