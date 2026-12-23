@@ -1,4 +1,4 @@
-import type { ApiLoadFailure } from "../report/api-load-failure.ts";
+import type { EntryLoadFailure } from "../report/entry-load-failure.ts";
 import type { Result } from "../result.ts";
 import { ownedNameText } from "../rule-set/rule-set-identity.ts";
 import { qualifiedCheckAddressOf } from "./check-address.ts";
@@ -56,7 +56,7 @@ export type ChainUnheld = {
 
 export type ChainNotRead = { readonly kind: "chain-not-read"; readonly detail: string };
 
-export type ChainUnread = { readonly kind: "chain-not-read"; readonly failure: ApiLoadFailure };
+export type ChainUnread = { readonly kind: "chain-not-read"; readonly failure: EntryLoadFailure };
 
 export type ChainReadingFailure = ChainUnheld | ChainNotRead;
 

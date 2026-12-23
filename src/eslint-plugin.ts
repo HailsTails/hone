@@ -1,12 +1,11 @@
 import { createEslintPlugin } from "./composition/eslint-plugin-build.ts";
-import { TOOL_IDENTITY } from "./domain/rule-set/tool-identity.ts";
 import { createBoundCatalogueOf } from "./infrastructure/content-files/symptom-catalogues/bound-catalogue.ts";
 import { createPluginAt } from "./infrastructure/engines/eslint/runner/hone-plugin/plugin-build.ts";
 import { createDefaultDirectoryPort } from "./infrastructure/node/file-system/file-system-port.ts";
 import { createDefaultFileTextPort } from "./infrastructure/node/file-system/file-text-port.ts";
 import { createDefaultModuleLoaderPort } from "./infrastructure/node/modules/module-loader-port.ts";
 import { createDefaultPathPort } from "./infrastructure/node/path-port.ts";
-import { mapApiLoadFailureToDetail } from "./infrastructure/printed-report/load-failures/api-load-failure-text.ts";
+import { mapPluginBuildFailureToMessage } from "./infrastructure/printed-report/load-failures/entry-load-failure-text.ts";
 
 export type HoneNodeVisit = { visit(...nodes: unknown[]): void }["visit"];
 
@@ -29,9 +28,7 @@ const built = await createEslintPlugin({
 });
 
 if (built.outcome === "failed") {
-  throw new Error(
-    `${TOOL_IDENTITY.packageName}/eslint-plugin cannot be built: ${mapApiLoadFailureToDetail({ failure: built.error })}`,
-  );
+  throw new Error(mapPluginBuildFailureToMessage({ failure: built.error }));
 }
 
 const plugin: HonePlugin = built.value;

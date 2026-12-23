@@ -3,7 +3,7 @@ import type {
   ChainUnheld,
   ChainUnread,
 } from "../../../domain/language-layer/rule-chain.ts";
-import { mapApiLoadFailureToDetail } from "../load-failures/api-load-failure-text.ts";
+import { mapEntryLoadFailureToDetail } from "../load-failures/entry-load-failure-text.ts";
 
 export const mapChainFailureToReadingFailure = (request: {
   readonly failure: ChainUnheld | ChainUnread;
@@ -14,7 +14,7 @@ export const mapChainFailureToReadingFailure = (request: {
     case "chain-not-read":
       return {
         kind: "chain-not-read",
-        detail: mapApiLoadFailureToDetail({ failure: request.failure.failure }),
+        detail: mapEntryLoadFailureToDetail({ failure: request.failure.failure }),
       };
   }
 };
