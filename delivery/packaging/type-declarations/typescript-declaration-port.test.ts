@@ -388,6 +388,23 @@ describe("publishedDeclarationText, refusing what a shipped declaration may not 
     });
   });
 
+  it("keeps an import whose every name is a type, and exports its names again", () => {
+    assert(loadedParsePort.outcome === "ok");
+    const { syntaxApi } = loadedParsePort.value;
+
+    const declarationText = publishedDeclarationText({
+      syntaxApi,
+      path: "entry.d.ts",
+      role: "internal",
+      text: 'import { type Answer, type Ask } from "./other.js";\nexport { Answer, Ask };\n',
+    });
+
+    expect(declarationText).toEqual({
+      text: 'import { type Answer, type Ask } from "./other.js";\nexport { Answer, Ask };\n',
+      refusals: [],
+    });
+  });
+
   it("refuses namespaces, global and module augmentations, an exported import-equals and a global namespace export, exported or not", () => {
     assert(loadedParsePort.outcome === "ok");
     const { syntaxApi } = loadedParsePort.value;

@@ -6,57 +6,6 @@ import { ESLINT_MAJOR_BOUNDARIES } from "./eslint-major-boundaries.ts";
 import { findImportsOutside, listBoundaryFiles } from "./import-confinement.ts";
 import { readRepositoryImports } from "./source-imports.ts";
 
-const ESLINT_MAJOR_IMPORTS = [
-  {
-    boundary: "no ESLint major",
-    file: "src/infrastructure/engines/eslint/runner/toolchain/eslint-9/eslint-9-engine.ts",
-    specifier: "eslint-9",
-    kind: "import",
-    form: "value",
-    names: ["* as eslint9"],
-  },
-  {
-    boundary: "no ESLint major",
-    file: "src/infrastructure/engines/eslint/runner/toolchain/eslint-9/eslint-9-engine.ts",
-    specifier: "eslint-9/use-at-your-own-risk",
-    kind: "import",
-    form: "value",
-    names: ["builtinRules"],
-  },
-  {
-    boundary: "no ESLint major",
-    file: "src/infrastructure/engines/eslint/runner/toolchain/eslint-instance.ts",
-    specifier: "eslint",
-    kind: "import",
-    form: "type-only",
-    names: ["ESLint"],
-  },
-  {
-    boundary: "no ESLint major",
-    file: "src/infrastructure/engines/eslint/runner/toolchain/eslint-instance.ts",
-    specifier: "eslint",
-    kind: "re-export",
-    form: "type-only",
-    names: ["AST", "Rule", "SourceCode"],
-  },
-  {
-    boundary: "no ESLint major",
-    file: "src/infrastructure/engines/eslint/runner/toolchain/installed-eslint.ts",
-    specifier: "eslint",
-    kind: "import",
-    form: "value",
-    names: ["* as eslint"],
-  },
-  {
-    boundary: "no ESLint major",
-    file: "src/infrastructure/engines/eslint/runner/toolchain/reused-eslint-rules.ts",
-    specifier: "eslint/use-at-your-own-risk",
-    kind: "import",
-    form: "value",
-    names: ["builtinRules"],
-  },
-];
-
 describe("where this repository's source files import an ESLint major", () => {
   it("is looked for in the known files, the boundary of each major included", async () => {
     const path = createDefaultPathPort({});
@@ -97,6 +46,43 @@ describe("where this repository's source files import an ESLint major", () => {
       path,
     });
 
-    expect(outside).toEqual(ESLINT_MAJOR_IMPORTS);
+    expect(outside).toEqual([
+      {
+        boundary: "no ESLint major",
+        file: "src/infrastructure/engines/eslint/runner/toolchain/eslint-9/eslint-9-engine.ts",
+        specifier: "eslint-9",
+        form: "value",
+      },
+      {
+        boundary: "no ESLint major",
+        file: "src/infrastructure/engines/eslint/runner/toolchain/eslint-9/eslint-9-engine.ts",
+        specifier: "eslint-9/use-at-your-own-risk",
+        form: "value",
+      },
+      {
+        boundary: "no ESLint major",
+        file: "src/infrastructure/engines/eslint/runner/toolchain/eslint-instance.ts",
+        specifier: "eslint",
+        form: "type-only",
+      },
+      {
+        boundary: "no ESLint major",
+        file: "src/infrastructure/engines/eslint/runner/toolchain/eslint-instance.ts",
+        specifier: "eslint",
+        form: "type-only",
+      },
+      {
+        boundary: "no ESLint major",
+        file: "src/infrastructure/engines/eslint/runner/toolchain/installed-eslint.ts",
+        specifier: "eslint",
+        form: "value",
+      },
+      {
+        boundary: "no ESLint major",
+        file: "src/infrastructure/engines/eslint/runner/toolchain/reused-eslint-rules.ts",
+        specifier: "eslint/use-at-your-own-risk",
+        form: "value",
+      },
+    ]);
   });
 });

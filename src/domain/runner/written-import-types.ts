@@ -1,4 +1,4 @@
-export type ImportBinding = "type-only" | "value";
+export type ImportBinding = "type-only" | "named-types" | "value";
 
 export type ImportForm =
   | {
@@ -22,7 +22,7 @@ export type ImportSpecifierSite =
       readonly end: number;
       readonly line: number;
     }
-  | { readonly site: "computed"; readonly line: number };
+  | { readonly site: "computed"; readonly text: string; readonly line: number };
 
 export type WrittenImport = ImportForm & {
   readonly position: number;

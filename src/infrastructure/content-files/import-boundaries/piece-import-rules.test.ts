@@ -327,7 +327,13 @@ describe("mapImportsToPieceRefusals", () => {
         mechanism: "walker",
         discipline: classDiscipline.value,
       },
-      imports: [{ form: "module-mock", position: 0, specifier: { site: "computed", line: 7 } }],
+      imports: [
+        {
+          form: "module-mock",
+          position: 0,
+          specifier: { site: "computed", text: "name", line: 7 },
+        },
+      ],
       typePackages: ["typescript"],
     });
 
@@ -347,7 +353,13 @@ describe("mapImportsToPieceRefusals", () => {
         mechanism: "walker",
         discipline: classDiscipline.value,
       },
-      imports: [{ form: "import-call", position: 0, specifier: { site: "computed", line: 7 } }],
+      imports: [
+        {
+          form: "import-call",
+          position: 0,
+          specifier: { site: "computed", text: "name", line: 7 },
+        },
+      ],
       typePackages: ["typescript"],
     });
 
@@ -476,13 +488,27 @@ describe("mapImportsToPieceFindings", () => {
         {
           file: "../../src/infrastructure/engines/walker/CD-14/class-syntax.ts",
           imports: [
-            { form: "import-call", position: 0, specifier: { site: "computed", line: 1 } },
-            { form: "require-call", position: 9, specifier: { site: "computed", line: 2 } },
+            {
+              form: "import-call",
+              position: 0,
+              specifier: { site: "computed", text: "name", line: 1 },
+            },
+            {
+              form: "require-call",
+              position: 9,
+              specifier: { site: "computed", text: "name", line: 2 },
+            },
           ],
         },
         {
           file: "../../src/infrastructure/engines/walker/CD-14/helper.ts",
-          imports: [{ form: "import-call", position: 0, specifier: { site: "computed", line: 3 } }],
+          imports: [
+            {
+              form: "import-call",
+              position: 0,
+              specifier: { site: "computed", text: "name", line: 3 },
+            },
+          ],
         },
       ],
       typePackageTexts: {

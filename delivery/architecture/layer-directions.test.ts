@@ -28,12 +28,12 @@ describe("LAYER_BOUNDARIES", () => {
     "refuses, for $boundary, a $form import of $specifier in $file",
     ({ boundary, file, specifier, form }) => {
       const outside = findImportsOutside({
-        sources: [{ file, imports: [{ specifier, kind: "import", form, names: [] }] }],
+        sources: [{ file, imports: [{ specifier, form }] }],
         boundaries: LAYER_BOUNDARIES,
         path: createPathPort({ flavour: "posix", workingDirectory: () => "/" }),
       });
 
-      expect(outside).toEqual([{ boundary, file, specifier, kind: "import", form, names: [] }]);
+      expect(outside).toEqual([{ boundary, file, specifier, form }]);
     },
   );
 
@@ -88,7 +88,7 @@ describe("LAYER_BOUNDARIES", () => {
     { file: "src/domain/model.test.ts", specifier: "./model.ts", form: "value" },
   ] as const)("allows a $form import of $specifier in $file", ({ file, specifier, form }) => {
     const outside = findImportsOutside({
-      sources: [{ file, imports: [{ specifier, kind: "import", form, names: [] }] }],
+      sources: [{ file, imports: [{ specifier, form }] }],
       boundaries: LAYER_BOUNDARIES,
       path: createPathPort({ flavour: "posix", workingDirectory: () => "/" }),
     });

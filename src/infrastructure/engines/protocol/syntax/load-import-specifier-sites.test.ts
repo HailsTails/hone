@@ -12,15 +12,16 @@ const SCRATCH_TEXT = 'import "./a.ts";\n';
 const POSIX_PATH = createPathPort({ flavour: "posix", workingDirectory: () => "/" });
 
 describe("createImportSpecifierSitesLoader", () => {
-  it("loads the walker runner module at the install root and hands back the sites its reader reads", async () => {
+  it("loads the walker runner module at the install root and hands back the literal and computed sites its reader reads", async () => {
     const installRoot = createAbsoluteRoot("/install");
     assert(installRoot.outcome === "ok");
     const scratch = createRepoPath("acme/scratch.ts");
     assert(scratch.outcome === "ok");
     const modules: ModuleLoaderPort = { load: vi.fn<ModuleLoaderPort["load"]>() };
-    const readSites = vi
-      .fn()
-      .mockReturnValue([{ site: "literal", text: "./a.ts", start: 8, end: 14, line: 1 }]);
+    const readSites = vi.fn().mockReturnValue([
+      { site: "literal", text: "./a.ts", start: 8, end: 14, line: 1 },
+      { site: "computed", text: "name", line: 2 },
+    ]);
     const runnerModuleOf = vi.fn<RunnerModuleOf>().mockResolvedValue({
       outcome: "ok",
       value: {
@@ -44,7 +45,10 @@ describe("createImportSpecifierSitesLoader", () => {
 
     expect(sites).toStrictEqual({
       outcome: "ok",
-      value: [{ site: "literal", text: "./a.ts", start: 8, end: 14, line: 1 }],
+      value: [
+        { site: "literal", text: "./a.ts", start: 8, end: 14, line: 1 },
+        { site: "computed", text: "name", line: 2 },
+      ],
     });
     expect(runnerModuleOf).toHaveBeenCalledExactlyOnceWith({
       modules,
