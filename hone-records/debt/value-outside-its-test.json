@@ -188,16 +188,6 @@
     },
     {
       "answers": "value-outside-its-test#test-body",
-      "file": "src/infrastructure/hone-records-folder/why-chain-causal.test.ts",
-      "findings": 4
-    },
-    {
-      "answers": "value-outside-its-test#test-body",
-      "file": "src/infrastructure/hone-records-folder/why-chain.test.ts",
-      "findings": 5
-    },
-    {
-      "answers": "value-outside-its-test#test-body",
       "file": "src/infrastructure/node/file-system/file-text-port.test.ts",
       "findings": 2
     },

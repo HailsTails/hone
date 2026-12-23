@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { STANDINGS } from "../../domain/language-layer/authored-item-types.ts";
+import { pieceRuleSchema } from "../engines/eslint/runner/pieces/eslint-plugin-schema.ts";
 import { anchorSchema } from "../engines/protocol/runner-module/anchor-schema.ts";
 import { readDocumentFields } from "./document-fields.ts";
 import { clauseSettingDeclarationsSchema } from "./rule-sets/rule-set-documents.ts";
@@ -37,7 +38,11 @@ describe("readDocumentFields", () => {
     expect(fields).toEqual({
       outcome: "failed",
       error: [
-        { kind: "field-refused", path: ["name"], refusal: { kind: "not-a-catalogue-name" } },
+        {
+          kind: "field-refused",
+          path: ["name"],
+          refusal: { kind: "text-misformed", form: "catalogue-name" },
+        },
         { kind: "field-refused", path: ["title"], refusal: { kind: "text-too-short", minimum: 1 } },
         {
           kind: "field-refused",
@@ -122,18 +127,52 @@ describe("readDocumentFields", () => {
     });
   });
 
-  it("claims no more than a misfit for a type or a limit it has no kind for", () => {
+  it("gives the least a number may be, and the type a number must be", () => {
     const fields = readDocumentFields({
       schema: anchorSchema,
-      document: { line: "first", column: -1 },
+      document: { line: 0, column: "first" },
     });
 
     expect(fields).toEqual({
       outcome: "failed",
       error: [
-        { kind: "field-refused", path: ["line"], refusal: { kind: "fits-no-form" } },
-        { kind: "field-refused", path: ["column"], refusal: { kind: "fits-no-form" } },
+        {
+          kind: "field-refused",
+          path: ["line"],
+          refusal: { kind: "number-too-small", minimum: 1 },
+        },
+        {
+          kind: "field-refused",
+          path: ["column"],
+          refusal: { kind: "wrong-type", type: "number" },
+        },
       ],
+    });
+  });
+
+  it("asks for a whole number where a fraction is given", () => {
+    const fields = readDocumentFields({
+      schema: anchorSchema,
+      document: { line: 1.5, column: 0 },
+    });
+
+    expect(fields).toEqual({
+      outcome: "failed",
+      error: [
+        { kind: "field-refused", path: ["line"], refusal: { kind: "wrong-type", type: "integer" } },
+      ],
+    });
+  });
+
+  it("claims no more than a misfit for a type it has no name for", () => {
+    const fields = readDocumentFields({
+      schema: pieceRuleSchema,
+      document: { meta: { type: "problem" }, create: "a function" },
+    });
+
+    expect(fields).toEqual({
+      outcome: "failed",
+      error: [{ kind: "field-refused", path: ["create"], refusal: { kind: "fits-no-form" } }],
     });
   });
 
@@ -149,7 +188,7 @@ describe("readDocumentFields", () => {
         {
           kind: "field-refused",
           path: ["answers", 0, "check"],
-          refusal: { kind: "not-a-check-address" },
+          refusal: { kind: "text-misformed", form: "check-address" },
         },
       ],
     });

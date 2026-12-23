@@ -21,7 +21,7 @@ import {
   recordPlaceText,
   recordsFileText,
   recordSubjectText,
-  refusalText,
+  mapRefusalToText,
 } from "./record-lines.ts";
 import { scriptOptionAdviceOf } from "./script-option-advice.ts";
 
@@ -138,7 +138,7 @@ const authorisingLines = (request: {
       ];
     case "refused":
       return authorising.refusals.map(
-        (refusal) => `${address} refused ${file}: ${refusalText({ refusal })}`,
+        (refusal) => `${address} refused ${file}: ${mapRefusalToText({ refusal })}`,
       );
   }
 };
@@ -164,7 +164,7 @@ const evidenceRepointingLines = (request: {
       );
     case "refused":
       return repointing.refusals.map(
-        (refusal) => `${address} refused ${file}: ${refusalText({ refusal })}`,
+        (refusal) => `${address} refused ${file}: ${mapRefusalToText({ refusal })}`,
       );
   }
 };
