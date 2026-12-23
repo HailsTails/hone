@@ -31,7 +31,7 @@ import {
   type NamedSettingsReading,
   readNamedSettingsFile,
 } from "../../run/settings/read-settings.ts";
-import { toolCatalogueOf } from "../../run/tool-catalogue.ts";
+import { readToolCatalogue } from "../../run/tool-catalogue.ts";
 import type { PlannedProjection, ProjectionFilesOf } from "../proof/upgrade-plan.ts";
 
 const BASE_NOT_GIVEN: RecordsAtBase = { measured: "no", base: { state: "not-given" } };
@@ -139,7 +139,7 @@ export const createPlannedProjection =
   (context: Context): ProjectionFilesOf =>
   async ({ settings, documents }) => {
     const { command, repoRoot, installRoot } = context;
-    const catalogue = toolCatalogueOf({
+    const catalogue = readToolCatalogue({
       fileText: command.fileText,
       path: command.path,
       installRoot,
@@ -154,7 +154,7 @@ export const createPlannedProjection =
     }
     const checks = mapContentToEngineChecks({ content: planned.value.content });
     if (checks.outcome === "failed") {
-      return refusedBy({ failure: { context: "shared", failure: checks.error } });
+      return refusedBy({ failure: { context: "catalogue", failure: checks.error } });
     }
     const records = recordsReadingFor({
       recordsReader: context.recordsReader,
