@@ -1,6 +1,6 @@
 import type { PackageManifestUnresolved } from "../../src/application/ports/host/package-manifest-port.ts";
 import type { ExitCode } from "../../src/application/ports/host/process-port.ts";
-import type { SettingsFileFault } from "../../src/domain/settings/settings-file.ts";
+import { mapMalformedDetailToText } from "../../src/infrastructure/printed-report/load-failures/malformed-detail-text.ts";
 import type { BaselineCheckoutFailure, BaselineRemovalFailure } from "./baseline-checkout-port.ts";
 import type { CommandFailure } from "./command-failure.ts";
 import type { DirectoryRemovalFailure } from "./directory-removal-port.ts";
@@ -159,11 +159,20 @@ const mapSampleFailureToText = (request: {
   }
 };
 
-const mapSettingsFaultToText = (request: { readonly fault: SettingsFileFault }): string => {
+const mapSettingsFaultToText = (
+  request: Pick<
+    Extract<SampleSettingsFailure, { readonly kind: "sample-settings-refused" }>,
+    "fault"
+  >,
+): string => {
   const { fault } = request;
   switch (fault.kind) {
+    case "parser-text":
+      return fault.text;
     case "malformed":
-      return fault.detail;
+      return mapMalformedDetailToText({
+        detail: { kind: "settings-file", faults: fault.faults },
+      });
     case "reserved-rule-set-name":
       return `it names the reserved rule set ${fault.name}`;
     case "rule-set-name-collision":

@@ -103,11 +103,6 @@
     },
     {
       "answers": "part-of-a-value-asserted#test-body",
-      "file": "src/infrastructure/hone-config-file/layers.test.ts",
-      "findings": 2
-    },
-    {
-      "answers": "part-of-a-value-asserted#test-body",
       "file": "src/infrastructure/upgrade/version-one-rule-sets/held-discipline.test.ts",
       "findings": 1
     },

@@ -700,8 +700,7 @@ describe("readNamedSettings and the settings document", () => {
         outcome: "failed",
         error: {
           kind: "malformed",
-          detail:
-            '✖ removed: "fileExceptionWhyChains"; every record shows its why-chain in version 2\n  → at fileExceptionWhyChains',
+          faults: [{ kind: "layer-named-twice", layer: "domain" }],
         },
       }),
       sources: createSettingsSources({ installRoot: installRoot.value, settingsCatalogue }),
@@ -717,8 +716,8 @@ describe("readNamedSettings and the settings document", () => {
         kind: "file-malformed",
         path: SETTINGS_PATH,
         detail: {
-          kind: "unconverted",
-          text: '✖ removed: "fileExceptionWhyChains"; every record shows its why-chain in version 2\n  → at fileExceptionWhyChains',
+          kind: "settings-file",
+          faults: [{ kind: "layer-named-twice", layer: "domain" }],
         },
       },
     });
