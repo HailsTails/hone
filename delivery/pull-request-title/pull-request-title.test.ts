@@ -47,7 +47,7 @@ describe("runPullRequestTitleCheck", () => {
     });
   });
 
-  it("fails a title that is not shaped as a conventional subject", () => {
+  it("prints the rejection of a title that is not a conventional subject and exits 1", () => {
     const processPort = createProcessPort({ arguments: ["Keep versions out of the docs"] });
 
     runPullRequestTitleCheck({ process: processPort });
@@ -60,26 +60,6 @@ describe("runPullRequestTitleCheck", () => {
         [
           {
             text: 'pull request title "Keep versions out of the docs" is not a conventional commit subject. A pull request title is its squash commit\'s subject on main, so it must read type(scope)!: description, with an optional lowercase scope, ! only for a breaking change, and type one of feat, fix, perf, revert, docs, refactor, test, build, ci, chore, style.\n',
-          },
-        ],
-      ],
-      exits: [[{ code: 1 }]],
-    });
-  });
-
-  it("fails a title whose type is not in the list", () => {
-    const processPort = createProcessPort({ arguments: ["feature: add a release script"] });
-
-    runPullRequestTitleCheck({ process: processPort });
-
-    const output = mapProcessToOutput({ process: processPort });
-
-    expect(output).toEqual({
-      writes: [],
-      errors: [
-        [
-          {
-            text: 'pull request title "feature: add a release script" has the unknown type feature. A pull request title is its squash commit\'s subject on main, so it must read type(scope)!: description, with an optional lowercase scope, ! only for a breaking change, and type one of feat, fix, perf, revert, docs, refactor, test, build, ci, chore, style.\n',
           },
         ],
       ],

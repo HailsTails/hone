@@ -3,11 +3,6 @@
   "records": [
     {
       "answers": "untyped-value#assigned-any",
-      "file": "delivery/release/release-version.test.ts",
-      "findings": 1
-    },
-    {
-      "answers": "untyped-value#assigned-any",
       "file": "delivery/speed-baseline/git-adapter.integration.test.ts",
       "findings": 2
     },
