@@ -21,7 +21,6 @@ import type {
   NamedChecksRunReport,
 } from "../../protocol/checks/checks-runner-types.ts";
 import { refuseAlongsideCases } from "../../protocol/checks/single-file-cases.ts";
-import { createIncludeProjectionInstructions } from "./include-projection-instructions.ts";
 import { observeProjection, type ScopeObservation } from "./projection/observe.ts";
 import type { ProjectionRule } from "./projection/oxlint-projection.ts";
 import { createProjectionPlan, readProjectedRule } from "./projection/project.ts";
@@ -35,22 +34,13 @@ import { readOxlintToolchain, type OxlintToolchain } from "./toolchain/oxlint-to
 
 const path = createDefaultPathPort({});
 
-const instructionsForMissingConfiguration = (file: ScopeObservation["file"]): string => {
-  const separator = file.lastIndexOf("/");
-  const folder = separator === -1 ? "the repository root" : file.slice(0, separator);
-  return `${folder} has no tracked Oxlint config; add and track one, or exclude files outside your intended scope and remove any obsolete projection`;
-};
-
 const createRootProjection = (root: ScopeObservation | undefined): ChecksRunProjection => {
   if (root === undefined || root.state === "unconfigured") return { projection: "none" };
   return root.state === "not-included"
     ? {
         projection: root.state,
         projectionFile: root.file,
-        recovery: {
-          kind: "engine-instructions",
-          detail: createIncludeProjectionInstructions(root),
-        },
+        cause: root.cause,
       }
     : { projection: root.state, projectionFile: root.file };
 };
@@ -69,11 +59,7 @@ const createReport = (request: {
           {
             file,
             state: observation.state,
-            recovery: {
-              kind: "engine-instructions",
-              detail: instructionsForMissingConfiguration(file),
-              afterwards: "project",
-            },
+            cause: { kind: "oxlint-config-untracked" },
           },
         ];
       }
@@ -83,10 +69,7 @@ const createReport = (request: {
           {
             file,
             state: observation.state,
-            recovery: {
-              kind: "engine-instructions",
-              detail: createIncludeProjectionInstructions(observation),
-            },
+            cause: observation.cause,
           },
         ];
       }

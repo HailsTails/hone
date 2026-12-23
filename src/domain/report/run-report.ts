@@ -25,11 +25,8 @@ import type { GitFailure } from "../repository/git-failure.ts";
 import type { RepoPath } from "../repository/repo-path-types.ts";
 import type { BaseJudgement } from "../repository/touched-set.ts";
 import type { Edition } from "../rule-set/edition-types.ts";
-import type {
-  ChecksSliceProblem,
-  MisnamedRuleId,
-  EngineInstructions,
-} from "../runner/checks-run-report.ts";
+import type { ChecksSliceProblem, MisnamedRuleId } from "../runner/checks-run-report.ts";
+import type { NotIncludedCause } from "../runner/projection-cause.ts";
 import type { ForfeitureAssessment, OverrideForfeiture } from "../settings/assessment.ts";
 import type { SettingsNote } from "../settings/settings-note.ts";
 
@@ -62,7 +59,7 @@ export type EngineNotRun =
       readonly engine: Engine;
       readonly projection: "not-included";
       readonly file: RepoPath;
-      readonly recovery: EngineInstructions;
+      readonly cause: NotIncludedCause;
     }
   | {
       readonly kind: "engine-not-run";

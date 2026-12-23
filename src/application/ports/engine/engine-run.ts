@@ -13,9 +13,9 @@ import type {
   AnsweredFile,
   ChecksProjectionProblem,
   MisnamedRuleId,
-  EngineInstructions,
 } from "../../../domain/runner/checks-run-report.ts";
 import type { UnprojectedFolderReport } from "../../../domain/runner/mechanism-run.ts";
+import type { NotIncludedCause } from "../../../domain/runner/projection-cause.ts";
 import type { StaleProjectionState } from "../../../domain/runner/runner-result-types.ts";
 import type { GeneratedFiles, Layer } from "../../../domain/settings/conventions.ts";
 import type { EslintConfigLookup } from "../../../domain/settings/eslint-config-lookup.ts";
@@ -61,7 +61,7 @@ export type NamedEngineProjection =
   | {
       readonly projection: "not-included";
       readonly projectionFile: RepoPath;
-      readonly recovery: EngineInstructions;
+      readonly cause: NotIncludedCause;
     };
 
 type EngineCoverage =
