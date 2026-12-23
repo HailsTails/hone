@@ -1,4 +1,5 @@
 import type { ExitCode } from "../../../application/ports/host/process-port.ts";
+import { SPECIFICS } from "../../../domain/language-layer/specifics.ts";
 import { FORFEITURE_ASSESSMENTS } from "../../../domain/settings/assessment.ts";
 import { REPORT_OUTPUTS } from "../../../domain/settings/report-output.ts";
 import { SETTINGS_FILE_NAME } from "../../../domain/settings/settings-file.ts";
@@ -278,8 +279,7 @@ export const AUTHORISE_COMMAND_OPTIONS: readonly CommandOption[] = [
 export const REPOINT_OPTION: SwitchOption = {
   takes: "nothing",
   name: "--repoint",
-  summary:
-    "replace the held location with the same answers, file, outside party, case, owes and why chain, changing only --evidence and --root-evidence",
+  summary: `replace the held location with the same answers, file, binding ${choiceValue({ choices: SPECIFICS })}, case, owes and why chain, changing only --evidence and --root-evidence`,
 };
 
 export const NAME_OPTION: ValueOption = onceRequired({
