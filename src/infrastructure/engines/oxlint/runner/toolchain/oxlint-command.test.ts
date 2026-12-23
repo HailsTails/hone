@@ -56,6 +56,24 @@ describe("runOxlintCommand", () => {
     });
   });
 
+  it("fails as the tool with the signal and the error output of a process that is killed", () => {
+    const folder = absolutePathSchema.parse(import.meta.dirname);
+
+    const ran = runOxlintCommand({
+      cli: "--eval",
+      folder,
+      arguments: ['process.stderr.write("half a config"); process.kill(process.pid, "SIGKILL");'],
+    });
+
+    expect(ran).toEqual({
+      outcome: "failed",
+      error: {
+        kind: "tool-failed",
+        detail: expect.stringMatching(/\bSIGKILL\n.*half a config$/su),
+      },
+    });
+  });
+
   it("fails as the tool with the launch error when the process cannot start", () => {
     const folder = absolutePathSchema.parse("/absent-folder-for-an-oxlint-launch");
 

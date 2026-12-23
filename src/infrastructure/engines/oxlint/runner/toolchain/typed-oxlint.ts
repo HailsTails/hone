@@ -11,6 +11,7 @@ import {
 import { createDefaultFileTextPort } from "../../../../node/file-system/file-system-port.ts";
 import { withTemporaryDirectory } from "../../../../node/file-system/temporary-directory-port.ts";
 import { createDefaultPathPort } from "../../../../node/path-port.ts";
+import { mapTemporaryDirectoryFailureToText } from "../../../../printed-report/temporary-directory-failure-text.ts";
 import { createSlashedPath } from "../../../protocol/toolchain/slashed-path.ts";
 import {
   type CoveringTsconfig,
@@ -247,7 +248,9 @@ const runInTemporaryFolder = (
   });
   if (ran.outcome === "ok") return ran;
   return ran.error.kind === "temporary-directory-failed"
-    ? createToolFailure({ detail: ran.error.detail })
+    ? createToolFailure({
+        detail: mapTemporaryDirectoryFailureToText({ failure: ran.error.failure }),
+      })
     : { outcome: "failed", error: ran.error };
 };
 

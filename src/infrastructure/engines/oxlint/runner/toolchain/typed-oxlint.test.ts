@@ -159,14 +159,23 @@ describe("createRunTypedOxlint", () => {
   });
 
   it.each([
-    { name: "the temporary folder can't be made", kind: "temporary-directory-failed" },
-    { name: "its configuration can't be written there", kind: "tool-failed" },
-  ] as const)("fails as the tool when $name", ({ kind }) => {
+    {
+      name: "the temporary folder can't be made",
+      error: {
+        kind: "temporary-directory-failed",
+        failure: { kind: "parser-text", parser: "node", text: "no space left on device" },
+      },
+    },
+    {
+      name: "its configuration can't be written there",
+      error: { kind: "tool-failed", detail: "no space left on device" },
+    },
+  ] as const)("fails as the tool when $name", ({ error }) => {
     const file = createRepoPath("web/a.ts");
     assert(file.outcome === "ok");
     vi.spyOn(temporaryDirectory, "withTemporaryDirectory").mockReturnValue({
       outcome: "failed",
-      error: { kind, detail: "no space left on device" },
+      error,
     });
     const runTyped = createRunTypedOxlint({ readTsconfig: COVERS_EVERY_FILE });
 

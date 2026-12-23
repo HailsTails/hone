@@ -5,9 +5,17 @@ import type { RunnerFailures } from "../runner/runner-failure.ts";
 import type { GitFailedDetail } from "./git-failed-detail.ts";
 import type { MalformedDetail } from "./malformed-detail.ts";
 
+export type InstallRootCause =
+  | { readonly kind: "entry-unresolved"; readonly detail: string }
+  | { readonly kind: "root-not-absolute"; readonly foldersAbove: number };
+
 export type LoadFailure =
   | { readonly kind: "arguments-invalid"; readonly detail: string }
-  | { readonly kind: "install-root-unresolvable"; readonly url: string; readonly detail: string }
+  | {
+      readonly kind: "install-root-unresolvable";
+      readonly url: string;
+      readonly cause: InstallRootCause;
+    }
   | { readonly kind: "file-unreadable"; readonly path: string; readonly detail: string }
   | { readonly kind: "file-malformed"; readonly path: string; readonly detail: MalformedDetail }
   | { readonly kind: "file-unwritable"; readonly path: string; readonly detail: string }

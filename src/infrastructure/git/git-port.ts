@@ -37,7 +37,6 @@ import {
 } from "../node/process/execution-port.ts";
 import { mapPatchToAddedLines } from "./added-lines.ts";
 import { commitSchema } from "./commit.ts";
-import { mapExecutionFailureToFault } from "./git-execution-fault.ts";
 import { RENAME_STATUS, mapLogToHistoryCommits } from "./history-listing.ts";
 
 export type GitEnvironment = Readonly<Record<string, string | undefined>>;
@@ -724,7 +723,7 @@ const createDefaultGitSpawn = (): GitSpawn => {
     if (executed.outcome === "failed") {
       return {
         outcome: "errored",
-        fault: mapExecutionFailureToFault({ failure: executed.error }),
+        fault: { kind: "run-failed", failure: executed.error },
       };
     }
     const { status, stdout, stderr } = executed.value;
