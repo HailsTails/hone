@@ -1,17 +1,17 @@
 import { gatheredOutcomes } from "../../domain/gathered-outcomes.ts";
 import { mapTextToCheckNames } from "../../domain/language-layer/check-address-text.ts";
 import type { AbsolutePath } from "../../domain/repository/absolute-path-types.ts";
+import type { RepoPath } from "../../domain/repository/repo-path-types.ts";
 import { isRepoPath } from "../../domain/repository/repo-path.ts";
 import type { Result } from "../../domain/result.ts";
 import type { RuleSetIdentity } from "../../domain/rule-set/clause-address-types.ts";
 import { createTeamRuleSet } from "../../domain/rule-set/rule-set-facts.ts";
 import type { TeamRuleSetFault } from "../../domain/rule-set/team-rule-set-fault.ts";
+import type { ConformanceSetupProblem } from "../../domain/runner/conformance-setup-problem-types.ts";
 import { casesByEdition } from "../../domain/runner/edition-runs.ts";
 import type { NamedConformancePort } from "../ports/engine/engine-port.ts";
 import type { RunnerLocation } from "../ports/engine/runner-location.ts";
 import type { PathPort } from "../ports/host/path-port.ts";
-import type { LoadFailureDetail } from "../ports/report/load-failure-detail.ts";
-import type { MapTeamRuleSetFaultToText } from "../ports/report/team-rule-set-fault-text.ts";
 import type {
   NamedCheckExamples,
   NamedCheckExamplesRepository,
@@ -20,8 +20,6 @@ import type {
   CheckConformanceFailure,
   CheckRequest,
   CheckUnderTest,
-  ConformanceSetupFailure,
-  CreateRepoPath,
   TeamRuleSetUnderTest,
 } from "./conformance-testing-types.ts";
 import { createCaseUnderTest } from "./create-case-under-test.ts";
@@ -31,8 +29,6 @@ type ExamplesRequest = CheckRequest & {
   readonly installRoot: RunnerLocation["installRoot"];
   readonly path: Pick<PathPort, "resolve">;
   readonly examples: NamedCheckExamplesRepository;
-  readonly mapLoadFailureToDetail: LoadFailureDetail;
-  readonly mapTeamRuleSetFaultToText: MapTeamRuleSetFaultToText;
 };
 
 type PlacedRuleSet = { readonly identity: RuleSetIdentity; readonly root: AbsolutePath };
@@ -59,7 +55,7 @@ const mapTeamRuleSetToPlacedRuleSet = (request: {
 
 const mapRuleSetToPlacedRuleSet = (
   request: ExamplesRequest,
-): Result<PlacedRuleSet, ConformanceSetupFailure> => {
+): Result<PlacedRuleSet, ConformanceSetupProblem> => {
   if (typeof request.ruleSet !== "object") {
     return { outcome: "ok", value: { identity: request.ruleSet, root: request.installRoot } };
   }
@@ -68,16 +64,13 @@ const mapRuleSetToPlacedRuleSet = (
     ? placed
     : {
         outcome: "failed",
-        error: {
-          kind: "rule-set-invalid",
-          detail: request.mapTeamRuleSetFaultToText({ fault: placed.error }),
-        },
+        error: { kind: "rule-set-invalid", fault: placed.error },
       };
 };
 
-const readExamples = (request: ExamplesRequest): Result<ExamplesRead, ConformanceSetupFailure> => {
+const readExamples = (request: ExamplesRequest): Result<ExamplesRead, ConformanceSetupProblem> => {
   if (mapTextToCheckNames({ text: request.check }) === undefined) {
-    return { outcome: "failed", error: { kind: "address-invalid", detail: request.check } };
+    return { outcome: "failed", error: { kind: "address-invalid", check: request.check } };
   }
   const placed = mapRuleSetToPlacedRuleSet(request);
   if (placed.outcome === "failed") return placed;
@@ -92,16 +85,16 @@ const readExamples = (request: ExamplesRequest): Result<ExamplesRead, Conformanc
   }
   return {
     outcome: "failed",
-    error: {
-      kind: read.error.kind === "piece-missing" ? "check-missing" : "rule-set-unloadable",
-      detail: request.mapLoadFailureToDetail({ failure: read.error }),
-    },
+    error:
+      read.error.kind === "piece-missing"
+        ? { kind: "check-missing", failure: read.error }
+        : { kind: "rule-set-unloadable", failure: read.error },
   };
 };
 
 export const readCheckUnderTest = (
   request: ExamplesRequest,
-): Result<CheckUnderTest, ConformanceSetupFailure> => {
+): Result<CheckUnderTest, ConformanceSetupProblem> => {
   const read = readExamples(request);
   if (read.outcome === "failed") {
     return read;
@@ -135,7 +128,7 @@ export const runCheckConformance = async (
       readonly path: Pick<PathPort, "join" | "resolve">;
       readonly enginePort: NamedConformancePort;
     },
-): Promise<Result<readonly CheckConformanceFailure[], ConformanceSetupFailure>> => {
+): Promise<Result<readonly CheckConformanceFailure[], ConformanceSetupProblem>> => {
   const read = readExamples(request);
   if (read.outcome === "failed") return read;
 
@@ -144,10 +137,7 @@ export const runCheckConformance = async (
   if (runner.outcome === "failed") {
     return {
       outcome: "failed",
-      error: {
-        kind: "runner-unloadable",
-        detail: request.mapLoadFailureToDetail({ failure: runner.error }),
-      },
+      error: { kind: "runner-unloadable", failure: runner.error },
     };
   }
   const { piece, examples, ruleSet } = read.value;
@@ -173,16 +163,13 @@ export const runCheckConformance = async (
     ? conformed
     : {
         outcome: "failed",
-        error: {
-          kind: "runner-refused",
-          detail: request.mapLoadFailureToDetail({
-            failure: { kind: "runner-failed", mechanism, failures: conformed.error },
-          }),
-        },
+        error: { kind: "runner-refused", engine: mechanism, failures: conformed.error },
       };
 };
 
-export const createRepoPath: CreateRepoPath = ({ file }) =>
-  isRepoPath(file)
-    ? { outcome: "ok", value: file }
-    : { outcome: "failed", error: { kind: "file-invalid", detail: file } };
+export const createRepoPath = (request: {
+  readonly file: string;
+}): Result<RepoPath, ConformanceSetupProblem> =>
+  isRepoPath(request.file)
+    ? { outcome: "ok", value: request.file }
+    : { outcome: "failed", error: { kind: "file-invalid", file: request.file } };
