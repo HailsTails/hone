@@ -103,7 +103,7 @@ type EslintConformRequest = {
   readonly modules: ModuleLoaderPort;
 };
 
-export const conformedNamedCases = async (
+export const runConformOnCheck = async (
   request: EslintConformRequest & { readonly binding: CheckBinding },
 ): Promise<Result<readonly CaseVerdict[], RunnerFailures>> => {
   const { binding } = request;
@@ -169,7 +169,7 @@ export const runConformOnChecks = async (
 ): Promise<Result<readonly CheckCaseVerdict[], RunnerFailures>> => {
   const conformed = await Promise.all(
     request.bindings.map((binding) =>
-      conformedNamedCases({ ...request, binding }).then(
+      runConformOnCheck({ ...request, binding }).then(
         (verdicts): Result<readonly CheckCaseVerdict[], RunnerFailures> =>
           verdicts.outcome === "failed"
             ? verdicts

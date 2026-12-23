@@ -9,7 +9,7 @@ import { absolutePathSchema } from "../infrastructure/content-files/absolute-pat
 import { createNamedCheckExamplesRepository } from "../infrastructure/content-files/rule-sets/named-check-examples.ts";
 import { readBoundCatalogue } from "../infrastructure/content-files/symptom-catalogues/bound-catalogue.ts";
 import { namedChecksRunnerModuleSchema } from "../infrastructure/engines/protocol/checks/checks-runner-module-schema.ts";
-import { namedCheckConformance } from "../infrastructure/engines/protocol/conformance.ts";
+import { runBindingConformance } from "../infrastructure/engines/protocol/conformance.ts";
 import { toolchainBoundNamedChecksRunner } from "../infrastructure/engines/protocol/toolchain/toolchain-bound-runner.ts";
 import { createWalkerRunner } from "../infrastructure/engines/walker/runner/create-walker-runner.ts";
 import { namedChecksRunner } from "../infrastructure/engines/walker/runner/runner.ts";
@@ -148,7 +148,7 @@ describe("the shipped walker runner conforms to its named examples", () => {
           load: vi
             .fn<NamedConformancePort["load"]>()
             .mockResolvedValue({ outcome: "ok", value: walkerRunner }),
-          conform: namedCheckConformance,
+          conform: runBindingConformance,
         },
       });
 
@@ -195,7 +195,7 @@ describe("the shipped walker runner conforms to its named examples on TypeScript
           load: vi
             .fn<NamedConformancePort["load"]>()
             .mockResolvedValue({ outcome: "ok", value: floorRunner }),
-          conform: namedCheckConformance,
+          conform: runBindingConformance,
         },
       });
 

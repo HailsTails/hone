@@ -6,7 +6,7 @@ import type {
 } from "./application/conformance/conformance-testing-types.ts";
 import { moduleExtensionOf } from "./application/ports/host/module-extension.ts";
 import { createNamedCheckExamplesRepository } from "./infrastructure/content-files/rule-sets/named-check-examples.ts";
-import { namedCheckConformance } from "./infrastructure/engines/protocol/conformance.ts";
+import { runBindingConformance } from "./infrastructure/engines/protocol/conformance.ts";
 import { createRunnerLoader } from "./infrastructure/engines/protocol/engine-run/engine-run.ts";
 import { runnerModuleAt } from "./infrastructure/engines/protocol/runner-module/runner-module-at.ts";
 import { createDefaultFileTextPort } from "./infrastructure/node/file-system/file-text-port.ts";
@@ -73,6 +73,6 @@ export const runCheckConformance: RunCheckConformance = (request) =>
         mapLoadFailureToDetail,
         path,
         modules,
-        enginePort: { load, conform: namedCheckConformance },
+        enginePort: { load, conform: runBindingConformance },
         moduleExtension: moduleExtensionOf({ moduleUrl }),
       });

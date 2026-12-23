@@ -27,7 +27,7 @@ import {
 } from "../../src/infrastructure/engines/eslint/runner/toolchain/eslint-toolchain.ts";
 import { createReusedRuleSourcesPort } from "../../src/infrastructure/engines/eslint/runner/toolchain/reused-rule-sources.ts";
 import { namedChecksRunnerModuleSchema } from "../../src/infrastructure/engines/protocol/checks/checks-runner-module-schema.ts";
-import { namedCheckConformance } from "../../src/infrastructure/engines/protocol/conformance.ts";
+import { runBindingConformance } from "../../src/infrastructure/engines/protocol/conformance.ts";
 import { toolchainBoundNamedChecksRunner } from "../../src/infrastructure/engines/protocol/toolchain/toolchain-bound-runner.ts";
 import { createDefaultFileRemovalPort } from "../../src/infrastructure/node/file-system/file-removal-port.ts";
 import { createDefaultFileTextPort } from "../../src/infrastructure/node/file-system/file-text-port.ts";
@@ -101,7 +101,7 @@ const runShippedConformance = (request: {
       load: vi
         .fn<NamedConformancePort["load"]>()
         .mockResolvedValue({ outcome: "ok", value: createShippedRunner(request) }),
-      conform: namedCheckConformance,
+      conform: runBindingConformance,
     },
   });
 
