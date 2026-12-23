@@ -11,12 +11,18 @@ export const mapTitleToCaseName = (request: { readonly title: string }): string 
     .replace(NOT_A_NAME_CHARACTER, "-")
     .replace(EDGE_HYPHEN, "");
 
+export type CaseNameFault = {
+  readonly kind: "case-misnamed";
+  readonly name: string;
+  readonly title: string;
+  readonly titled: string;
+};
+
 export const findCaseNameFaults = (request: {
   readonly name: string;
   readonly title: string;
-}): readonly string[] => {
-  const titled = mapTitleToCaseName(request);
-  return request.name === titled
-    ? []
-    : [`cases names ${request.name}, which its title ${request.title} names ${titled}`];
+}): readonly CaseNameFault[] => {
+  const { name, title } = request;
+  const titled = mapTitleToCaseName({ title });
+  return name === titled ? [] : [{ kind: "case-misnamed", name, title, titled }];
 };
