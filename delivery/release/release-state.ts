@@ -6,6 +6,7 @@ import {
   type ManifestFailure,
   packageVersionOf,
 } from "../packaging/published-manifest/published-manifest.ts";
+import { MANIFEST_FILE } from "./release-files.ts";
 import { mapReleaseStateRefusalToText } from "./release-state-refusal-text.ts";
 import { createVersion, RELEASE_TAG_PREFIX } from "./release-version.ts";
 
@@ -46,7 +47,7 @@ export type ReleaseStateRefusal =
 
 const COMMAND = "release-state";
 
-const USAGE = `usage: ${COMMAND} <commit> <package.json> <previous package.json> <git ls-remote tags>\n`;
+const USAGE = `usage: ${COMMAND} <commit> <${MANIFEST_FILE}> <previous ${MANIFEST_FILE}> <git ls-remote tags>\n`;
 
 const releaseStateArgumentsSchema = z.tuple([
   z.string().min(1),

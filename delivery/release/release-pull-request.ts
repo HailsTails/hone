@@ -18,7 +18,7 @@ import {
   changelogGroupOf,
   createFoldedChangelog,
 } from "./changelog.ts";
-import { MANIFEST_FILE } from "./release-files.ts";
+import { MANIFEST_FILE, mapVersionToManifestField } from "./release-files.ts";
 import { mapReleasePullRequestRefusalToText } from "./release-pull-request-refusal-text.ts";
 import {
   changeSizeOf,
@@ -303,10 +303,10 @@ const createVersionedManifest = (request: {
   readonly from: string;
   readonly to: string;
 }): Prepared<string> => {
-  const field = `"version": ${JSON.stringify(request.from)}`;
+  const field = mapVersionToManifestField({ version: request.from });
   const pieces = request.manifest.split(field);
   return pieces.length === 2
-    ? { outcome: "ok", value: pieces.join(`"version": ${JSON.stringify(request.to)}`) }
+    ? { outcome: "ok", value: pieces.join(mapVersionToManifestField({ version: request.to })) }
     : { outcome: "failed", error: { kind: "version-field-not-once", version: request.from } };
 };
 
