@@ -923,6 +923,48 @@ describe("catalogueContentOf", () => {
         "✖ checks holds work-inside-a-condition#useless-else more than once\n✖ the checks of work-inside-a-condition holds CD-42#useless-else more than once",
     },
     {
+      name: "one form declared by two checks",
+      document: {
+        ...SYMPTOM_HOLDING_DOCUMENT,
+        checks: [
+          {
+            symptom: "work-inside-a-condition",
+            name: "useless-else",
+            forms: ["an-else-after-a-return"],
+            fixes: { "an-else-after-a-return": "Drop the else." },
+          },
+          {
+            symptom: "work-inside-a-condition",
+            name: "else-after-an-exit",
+            forms: ["an-else-after-a-return"],
+            fixes: { "an-else-after-a-return": "Return early." },
+          },
+        ],
+      },
+      refusal: "✖ the forms of checks holds an-else-after-a-return more than once",
+    },
+    {
+      name: "one fix sentence declared by two checks",
+      document: {
+        ...SYMPTOM_HOLDING_DOCUMENT,
+        checks: [
+          {
+            symptom: "work-inside-a-condition",
+            name: "useless-else",
+            forms: ["an-else-after-a-return"],
+            fixes: { "an-else-after-a-return": "Drop the else." },
+          },
+          {
+            symptom: "work-inside-a-condition",
+            name: "else-after-an-exit",
+            forms: ["an-else-after-a-throw"],
+            fixes: { "an-else-after-a-throw": "Drop the else." },
+          },
+        ],
+      },
+      refusal: "✖ the fixes of checks holds Drop the else. more than once",
+    },
+    {
       name: "two checks of one symptom on one clause",
       document: {
         ...SYMPTOM_HOLDING_DOCUMENT,

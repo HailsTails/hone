@@ -6,5 +6,11 @@
   "settings": {
     "module": "compiler-overrides.ts"
   },
-  "editions": ["1", "2", "3"]
+  "editions": ["1", "2", "3"],
+  "forms": {
+    "unresolved-reference": {
+      "symptom": "strictness-weakened",
+      "check": "strict"
+    }
+  }
 }

@@ -1,9 +1,10 @@
 import type { RepoPath } from "../../../../../domain/repository/repo-path-types.ts";
+import type { ReferenceFault } from "../../../../../domain/runner/runner-result-types.ts";
 import type { ConfigReference, ReadConfigReferences } from "../toolchain/config-references.ts";
 
 export type ConfigReach = {
   readonly rootsReaching: ReadonlyMap<RepoPath, RepoPath>;
-  readonly unresolvedReferences: ReadonlyMap<RepoPath, readonly string[]>;
+  readonly unresolvedReferences: ReadonlyMap<RepoPath, readonly ReferenceFault[]>;
 };
 
 type Walk = ConfigReach & { readonly explored: ReadonlySet<RepoPath> };
@@ -18,7 +19,7 @@ type Step = Graph & {
   readonly walk: Walk;
   readonly root: RepoPath;
   readonly config: RepoPath;
-  readonly chain: readonly RepoPath[];
+  readonly chain: readonly [RepoPath, ...RepoPath[]];
 };
 
 const EMPTY_WALK: Walk = {
@@ -30,14 +31,14 @@ const EMPTY_WALK: Walk = {
 const addUnresolvedReference = (request: {
   readonly walk: Walk;
   readonly config: RepoPath;
-  readonly detail: string;
+  readonly fault: ReferenceFault;
 }): Walk => ({
   ...request.walk,
   unresolvedReferences: new Map([
     ...request.walk.unresolvedReferences,
     [
       request.config,
-      [...(request.walk.unresolvedReferences.get(request.config) ?? []), request.detail],
+      [...(request.walk.unresolvedReferences.get(request.config) ?? []), request.fault],
     ],
   ]),
 });
@@ -45,7 +46,7 @@ const addUnresolvedReference = (request: {
 type ReferenceTarget =
   | { readonly kind: "checked"; readonly file: RepoPath }
   | { readonly kind: "unchecked" }
-  | { readonly kind: "ambiguous"; readonly files: readonly RepoPath[] };
+  | { readonly kind: "ambiguous"; readonly files: readonly [RepoPath, ...RepoPath[]] };
 
 const findReferenceTarget = (request: {
   readonly checked: ReadonlySet<RepoPath>;
@@ -56,7 +57,10 @@ const findReferenceTarget = (request: {
   const files = [...request.checked].filter((file) => file.toLowerCase() === folded);
   const [only, ...others] = files;
   if (only === undefined) return { kind: "unchecked" };
-  return others.length === 0 ? { kind: "checked", file: only } : { kind: "ambiguous", files };
+  const [second, ...rest] = others;
+  return second === undefined
+    ? { kind: "checked", file: only }
+    : { kind: "ambiguous", files: [only, second, ...rest] };
 };
 
 const followReference = (request: Step & { readonly reference: ConfigReference }): Walk => {
@@ -65,7 +69,7 @@ const followReference = (request: Step & { readonly reference: ConfigReference }
     return addUnresolvedReference({
       walk,
       config,
-      detail: `reference ${reference.path} is missing`,
+      fault: { kind: "reference-missing", reference: reference.path },
     });
   if (reference.kind === "outside") return walk;
   const found = findReferenceTarget({ checked: request.checked, file: reference.file });
@@ -74,14 +78,14 @@ const followReference = (request: Step & { readonly reference: ConfigReference }
     return addUnresolvedReference({
       walk,
       config,
-      detail: `reference ${reference.file} matches ${found.files.join(", ")} by case`,
+      fault: { kind: "reference-ambiguous", reference: reference.file, matches: found.files },
     });
   const target = found.file;
   if (chain.includes(target))
     return addUnresolvedReference({
       walk,
       config,
-      detail: `reference ${target} forms a cycle: ${[...chain, target].join(", ")}`,
+      fault: { kind: "reference-cycle", chain: [...chain, target] },
     });
   if (walk.explored.has(target)) return walk;
   const reached: Walk = request.roots.has(target)
