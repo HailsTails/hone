@@ -739,7 +739,7 @@ const createUnmeasuredStages = ({
 const GIT_REVISION_FAILED = {
   kind: "git-failed",
   command: "git rev-parse",
-  detail: "fatal: bad revision",
+  fault: { kind: "parser-text", parser: "git", text: "fatal: bad revision" },
 } as const;
 
 const runCommandHandler = async (request: {
@@ -1210,7 +1210,15 @@ describe("versionTwoRecordDebtCommandOf", () => {
     expect(stages.reads).toHaveBeenNthCalledWith(1, {
       base: {
         measured: "no",
-        base: { state: "git-failed", revision: "origin/main", gitMessage: "fatal: bad revision" },
+        base: {
+          state: "git-failed",
+          revision: "origin/main",
+          failure: {
+            kind: "git-failed",
+            command: "git rev-parse",
+            fault: { kind: "parser-text", parser: "git", text: "fatal: bad revision" },
+          },
+        },
       },
     });
     expect(ran.writes).toEqual([

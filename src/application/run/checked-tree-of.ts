@@ -64,7 +64,7 @@ const createUnlistedTree = (request: {
   outcome: "failed",
   error: {
     kind: "git-failed",
-    detail: { kind: "unconverted", text: `${request.failure.command}: ${request.failure.detail}` },
+    detail: request.failure,
   },
 });
 

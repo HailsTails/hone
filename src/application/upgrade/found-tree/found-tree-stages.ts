@@ -1,10 +1,22 @@
+import type {
+  RecordsAtBase,
+  RecordsAtRevision,
+} from "../../../domain/records/hone-records/hone-record.ts";
 import { createRunFailure } from "../../../domain/report/run-failure.ts";
+import type { FoundTreeFailure } from "../../../domain/repository/found-tree-failure.ts";
+import type { Result } from "../../../domain/result.ts";
 import type { RecordsReader } from "../../ports/records/records-reader.ts";
 import type { RecordsFolderContent } from "../../ports/records/records-source-of.ts";
 import type { FoundTreeRecordsSource } from "../../ports/records/records-source.ts";
-import { createRecordsAtBase, readHoneRecords } from "../../records/read-hone-records.ts";
+import { readHoneRecords } from "../../records/read-hone-records.ts";
 import type { VersionTwoStages } from "../../run/version-two-run.ts";
-import { FOUND_TREE_REVISION } from "./found-tree-reach.ts";
+
+const mapFoundTreeReadToRecordsAtBase = (request: {
+  readonly read: Result<RecordsAtRevision, FoundTreeFailure>;
+}): RecordsAtBase =>
+  request.read.outcome === "ok"
+    ? { measured: "yes", ...request.read.value }
+    : { measured: "no", base: { state: "found-tree-unreadable", failure: request.read.error } };
 
 export const createFoundTreeStages = (request: {
   readonly sourceFor: (request: {
@@ -16,8 +28,10 @@ export const createFoundTreeStages = (request: {
     const source = request.sourceFor({ content });
     const read = readHoneRecords({
       source,
-      readAtBase: () =>
-        createRecordsAtBase({ read: source.readAt(), revision: FOUND_TREE_REVISION }),
+      readAtBase: () => ({
+        outcome: "ok",
+        value: mapFoundTreeReadToRecordsAtBase({ read: source.readAt() }),
+      }),
       recordsReader: request.recordsReader,
       content,
     });

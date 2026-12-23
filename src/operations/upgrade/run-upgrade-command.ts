@@ -13,7 +13,6 @@ import type {
   VersionOneRead,
   VersionOneReadOf,
 } from "../../application/ports/records/version-one-reading.ts";
-import type { LoadFailureDetail } from "../../application/ports/report/load-failure-detail.ts";
 import type { RunSettingsOf } from "../../application/ports/selection/selection-repository.ts";
 import type { SettingsListEditor } from "../../application/ports/settings/settings-list-editor.ts";
 import type { SettingsText } from "../../application/ports/settings/settings-text.ts";
@@ -96,7 +95,6 @@ export type UpgradePorts = PlannedProjectionPorts & {
   readonly fileRemoval: FileRemovalPort;
   readonly directoryRemoval: DirectoryRemovalPort;
   readonly entryKind: EntryKindPort;
-  readonly mapLoadFailureToDetail: LoadFailureDetail;
   readonly versionOneProjectionOf: VersionOneProjectionPortOf;
   readonly recordsReader: RecordsReader;
   readonly recordsEditor: RecordsEditor;
@@ -175,7 +173,7 @@ const createCheckRequest = (request: UpgradeInput): Result<VersionOneCheckInput,
   };
 };
 
-const preparedOf = (request: UpgradeInput): Result<Prepared, UpgradeStop> => {
+const createPrepared = (request: UpgradeInput): Result<Prepared, UpgradeStop> => {
   const { command, located } = request;
   const check = createCheckRequest(request);
   if (check.outcome === "failed") {
@@ -186,7 +184,7 @@ const preparedOf = (request: UpgradeInput): Result<Prepared, UpgradeStop> => {
     return stoppedByLoad({
       failure: {
         kind: "git-failed",
-        detail: { kind: "unconverted", text: `${tracked.error.command}: ${tracked.error.detail}` },
+        detail: tracked.error,
       },
     });
   }
@@ -330,7 +328,6 @@ export const createUpgradeBeforeInput = (
       modules: command.modules,
       projectionFile: request.versionOneProjectionFile,
     }),
-    mapLoadFailureToDetail: ports.mapLoadFailureToDetail,
     projectionFile: request.versionOneProjectionFile,
   };
 };
@@ -470,7 +467,7 @@ const createTeamLayoutPlan = async (
 export const runUpgrade = async (
   request: UpgradeInput,
 ): Promise<Result<UpgradeCarriedOver, UpgradeStop>> => {
-  const prepared = preparedOf(request);
+  const prepared = createPrepared(request);
   if (prepared.outcome === "failed") {
     return prepared;
   }

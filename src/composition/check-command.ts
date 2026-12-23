@@ -203,10 +203,7 @@ export const createVersionTwoCheck = (
       return loadFailed({
         failure: {
           kind: "git-failed",
-          detail:
-            basis.error.kind === "git-failed"
-              ? { kind: "unconverted", text: basis.error.detail }
-              : basis.error,
+          detail: basis.error,
         },
       });
     }

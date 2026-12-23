@@ -69,7 +69,7 @@ describe("readDiffSinceCommit", () => {
           error: {
             kind: "git-failed",
             command: "git diff --name-only -z HEAD",
-            detail: "fatal: bad revision",
+            fault: { kind: "parser-text", parser: "git", text: "fatal: bad revision" },
           },
         }),
       },
@@ -80,7 +80,11 @@ describe("readDiffSinceCommit", () => {
       base: {
         state: "git-failed",
         revision: "ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e",
-        gitMessage: "fatal: bad revision",
+        failure: {
+          kind: "git-failed",
+          command: "git diff --name-only -z HEAD",
+          fault: { kind: "parser-text", parser: "git", text: "fatal: bad revision" },
+        },
       },
     });
   });
