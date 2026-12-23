@@ -238,8 +238,15 @@ describe("createNamedConfigurationRunLoader", () => {
           {
             kind: "runner-invalid-output",
             detail: {
-              kind: "unconverted",
-              text: expect.stringMatching(/ value\.report\n.* value\.unappliedSlices$/su),
+              kind: "output-refused",
+              fields: [
+                { kind: "field-refused", path: ["value", "report"], refusal: { kind: "missing" } },
+                {
+                  kind: "field-refused",
+                  path: ["value", "unappliedSlices"],
+                  refusal: { kind: "missing" },
+                },
+              ],
             },
           },
         ],
@@ -266,8 +273,16 @@ describe("createNamedConfigurationRunLoader", () => {
       error: {
         kind: "runner-invalid",
         mechanism: "eslint",
-        detail:
-          "✖ Invalid input: expected function, received undefined\n  → at namedConfigurationRun",
+        fault: {
+          kind: "module-refused",
+          fields: [
+            {
+              kind: "field-refused",
+              path: ["namedConfigurationRun"],
+              refusal: { kind: "missing" },
+            },
+          ],
+        },
       },
     });
   });
@@ -307,7 +322,7 @@ describe("createNamedConfigurationRunLoader", () => {
         failures: [
           {
             kind: "runner-invalid-output",
-            detail: { kind: "unconverted", text: "the runner call threw or rejected: gone" },
+            detail: { kind: "call-threw", detail: "gone" },
           },
         ],
       },
@@ -334,7 +349,15 @@ describe("createNamedConfigurationRunLoader", () => {
 
     expect(loaded).toStrictEqual({
       outcome: "failed",
-      error: { kind: "runner-invalid", mechanism: "oxlint", detail: "no such file" },
+      error: {
+        kind: "runner-invalid",
+        mechanism: "oxlint",
+        fault: {
+          kind: "module-unloadable",
+          path: "/install/src/infrastructure/engines/eslint/runner/runner.ts",
+          detail: "no such file",
+        },
+      },
     });
   });
 });

@@ -47,7 +47,7 @@ export const mapVersionOneSourceToFailure = (request: {
     case "runner-invalid":
       return {
         context: "engines",
-        failure: { kind: "engine-invalid", engine: source.mechanism, detail: source.detail },
+        failure: { kind: "engine-invalid", engine: source.mechanism, fault: source.fault },
       };
     case "runner-failed":
       return {

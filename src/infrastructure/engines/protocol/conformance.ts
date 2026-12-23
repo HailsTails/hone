@@ -9,22 +9,24 @@ import type {
   CheckRunnerFailures,
 } from "../../../domain/runner/conformance-types.ts";
 import {
+  createInvalidOutputFailure,
+  createRejectedCallFailure,
   mapFailureToFailures,
   type RunnerFailures,
-  rejectedCall,
-  createInvalidOutputFailure,
 } from "../../../domain/runner/runner-failure.ts";
+import type { RunnerOutputFault } from "../../../domain/runner/runner-output-fault.ts";
 import type { CheckCaseVerdict } from "../../../domain/runner/runner-result-types.ts";
 import {
   createGeneratedReaders,
   mapPairToGeneratedScope,
 } from "../../../domain/settings/generated.ts";
+import { readDocumentFields } from "../../content-files/document-fields.ts";
 import {
   checkCaseVerdictSchema,
-  runnerCallResultSchema,
+  createRunnerCallResultSchema,
 } from "./runner-module/runner-result-schema.ts";
 
-const caseVerdictsResultSchema = runnerCallResultSchema({
+const caseVerdictsResultSchema = createRunnerCallResultSchema({
   value: z.array(checkCaseVerdictSchema).readonly(),
 });
 
@@ -50,12 +52,12 @@ const listCaseVerdicts = (request: {
 }): readonly CheckCaseVerdict[] =>
   request.groups.get(request.binding.address)?.get(request.caseName) ?? [];
 
-const findUnmatchedVerdict = (request: {
+const findVerdictFault = (request: {
   readonly verdicts: readonly CheckCaseVerdict[];
   readonly groups: VerdictGroups;
   readonly bindings: readonly CheckBinding[];
   readonly cases: readonly SourceCase[];
-}): string | undefined => {
+}): RunnerOutputFault | undefined => {
   const missing = request.bindings
     .flatMap((binding) => request.cases.map((sourceCase) => ({ binding, sourceCase })))
     .find(
@@ -64,7 +66,11 @@ const findUnmatchedVerdict = (request: {
         1,
     );
   if (missing !== undefined) {
-    return `case ${missing.sourceCase.name} has no single verdict for ${missing.binding.address}`;
+    return {
+      kind: "case-without-one-verdict",
+      check: missing.binding.address,
+      caseName: missing.sourceCase.name,
+    };
   }
   const caseNames = new Set(request.cases.map((sourceCase) => sourceCase.name));
   const addresses = new Set(request.bindings.map((binding) => binding.address));
@@ -73,7 +79,7 @@ const findUnmatchedVerdict = (request: {
   );
   return unknown === undefined
     ? undefined
-    : `a verdict names the unknown case ${unknown.caseName} of ${unknown.check}`;
+    : { kind: "verdict-on-unknown-case", check: unknown.check, caseName: unknown.caseName };
 };
 
 const mapCaseToGeneratedScope = (request: {
@@ -121,25 +127,25 @@ const mapReturnedToConformance = (request: {
   readonly cases: readonly SourceCase[];
   readonly bindings: readonly CheckBinding[];
 }): Result<readonly CheckConformanceFailure[], RunnerFailures> => {
-  const parsed = caseVerdictsResultSchema.safeParse(request.returned);
-  if (!parsed.success) {
+  const read = readDocumentFields({ schema: caseVerdictsResultSchema, document: request.returned });
+  if (read.outcome === "failed") {
     return mapFailureToFailures(
-      createInvalidOutputFailure({ detail: z.prettifyError(parsed.error) }),
+      createInvalidOutputFailure({ fault: { kind: "output-refused", fields: read.error } }),
     );
   }
-  if (parsed.data.outcome === "failed") {
-    return parsed.data;
+  if (read.value.outcome === "failed") {
+    return read.value;
   }
-  const verdicts = parsed.data.value;
+  const verdicts = read.value.value;
   const groups = createVerdictGroups({ verdicts });
-  const unmatched = findUnmatchedVerdict({
+  const fault = findVerdictFault({
     verdicts,
     groups,
     bindings: request.bindings,
     cases: request.cases,
   });
-  if (unmatched !== undefined) {
-    return mapFailureToFailures(createInvalidOutputFailure({ detail: unmatched }));
+  if (fault !== undefined) {
+    return mapFailureToFailures(createInvalidOutputFailure({ fault }));
   }
   return {
     outcome: "ok",
@@ -170,7 +176,7 @@ const runConformCall = (request: {
     .then(
       (returned) =>
         mapReturnedToConformance({ returned, cases: request.cases, bindings: request.bindings }),
-      (thrown: unknown) => mapFailureToFailures(rejectedCall({ thrown })),
+      (thrown: unknown) => mapFailureToFailures(createRejectedCallFailure({ thrown })),
     );
 
 const mapOutcomesToConformance = (outcomes: readonly ChecksConformance[]): ChecksConformance => {

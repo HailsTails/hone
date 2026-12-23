@@ -11,16 +11,18 @@ import type {
 import type { RunnerModuleOf } from "../../../../application/ports/engine/runner-location.ts";
 import type { Result } from "../../../../domain/result.ts";
 import {
-  mapFailureToFailures,
-  rejectedCall,
-  type RunnerFailures,
   createInvalidOutputFailure,
+  createRejectedCallFailure,
+  mapFailureToFailures,
+  type RunnerFailures,
 } from "../../../../domain/runner/runner-failure.ts";
+import { readDocumentFields } from "../../../content-files/document-fields.ts";
 import { repoPathSchema } from "../../../hone-records-folder/repo-path.ts";
 import { runnerCallSchema } from "../runner-module/runner-module-schema.ts";
+import { loadRunnerModule } from "../runner-module/runner-outcome.ts";
 import {
   projectionWriteSchema,
-  runnerCallResultSchema,
+  createRunnerCallResultSchema,
 } from "../runner-module/runner-result-schema.ts";
 
 const stepsSchema = z.object({
@@ -30,14 +32,18 @@ const stepsSchema = z.object({
 });
 
 const stepsModuleSchema = z.object({
-  projectionSteps: z.function({ input: [z.unknown()], output: stepsSchema }),
+  projectionSteps: z.function({ input: [z.unknown()], output: z.unknown() }),
 });
 
-const plannedFilesResult = runnerCallResultSchema({ value: z.array(repoPathSchema).readonly() });
+const plannedFilesResult = createRunnerCallResultSchema({
+  value: z.array(repoPathSchema).readonly(),
+});
 
-const writesResult = runnerCallResultSchema({ value: z.array(projectionWriteSchema).readonly() });
+const writesResult = createRunnerCallResultSchema({
+  value: z.array(projectionWriteSchema).readonly(),
+});
 
-const namespacePluginsResult = runnerCallResultSchema({
+const namespacePluginsResult = createRunnerCallResultSchema({
   value: z
     .array(
       z
@@ -57,31 +63,35 @@ type Steps = z.output<typeof stepsSchema>;
 
 type RunnerModulePorts = { readonly runnerModuleOf: RunnerModuleOf };
 
+const readOutput = <Output>(request: {
+  readonly schema: z.ZodType<Output>;
+  readonly output: unknown;
+}): Result<Output, RunnerFailures> => {
+  const read = readDocumentFields({ schema: request.schema, document: request.output });
+  return read.outcome === "ok"
+    ? read
+    : mapFailureToFailures(
+        createInvalidOutputFailure({ fault: { kind: "output-refused", fields: read.error } }),
+      );
+};
+
 const loadSteps = async (request: {
   readonly ports: RunnerModulePorts;
   readonly options: ProjectionStepsOptions;
 }): Promise<Result<Steps, RunnerFailures>> => {
   const { modules, installRoot, moduleExtension, path, fileText, fileRemoval } = request.options;
-  const loaded = await request.ports.runnerModuleOf({
-    modules,
-    installRoot,
-    moduleExtension,
-    path,
-    mechanism: "eslint",
+  const loaded = await loadRunnerModule({
+    ...request.ports,
+    location: { modules, installRoot, moduleExtension, path, mechanism: "eslint" },
+    schema: stepsModuleSchema,
   });
   if (loaded.outcome === "failed") {
     return loaded.error.kind === "runner-failed"
       ? { outcome: "failed", error: loaded.error.failures }
-      : mapFailureToFailures(createInvalidOutputFailure({ detail: loaded.error.detail }));
-  }
-  const parsed = stepsModuleSchema.safeParse(loaded.value);
-  if (!parsed.success) {
-    return mapFailureToFailures(
-      createInvalidOutputFailure({ detail: z.prettifyError(parsed.error) }),
-    );
+      : mapFailureToFailures(createInvalidOutputFailure({ fault: loaded.error.fault }));
   }
   const platform: ProjectionStepsPlatform = { path, fileText, fileRemoval, moduleExtension };
-  return { outcome: "ok", value: parsed.data.projectionSteps(platform) };
+  return readOutput({ schema: stepsSchema, output: loaded.value.projectionSteps(platform) });
 };
 
 const runStep = async <Value>(request: {
@@ -94,12 +104,10 @@ const runStep = async <Value>(request: {
     const loaded = await request.steps();
     if (loaded.outcome === "failed") return loaded;
     const returned = await loaded.value[request.step](request.input);
-    const parsed = request.output.safeParse(returned);
-    return parsed.success
-      ? parsed.data
-      : mapFailureToFailures(createInvalidOutputFailure({ detail: z.prettifyError(parsed.error) }));
+    const read = readOutput({ schema: request.output, output: returned });
+    return read.outcome === "ok" ? read.value : read;
   } catch (thrown) {
-    return mapFailureToFailures(rejectedCall({ thrown }));
+    return mapFailureToFailures(createRejectedCallFailure({ thrown }));
   }
 };
 

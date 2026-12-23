@@ -35,7 +35,7 @@ describe("createRunnerEngines", () => {
 
     expect(loaded).toEqual({
       outcome: "failed",
-      error: { kind: "runner-invalid", mechanism: "eslint", detail: "missing" },
+      error: { kind: "runner-invalid", mechanism: "eslint", fault: UNLOADABLE.error },
     });
     expect(runnerModuleOf).toHaveBeenCalledExactlyOnceWith(location);
   });
@@ -77,7 +77,7 @@ describe("createRunnerEngines", () => {
 
     expect(inspected).toEqual({
       outcome: "failed",
-      error: [{ kind: "runner-invalid-output", detail: { kind: "unconverted", text: "missing" } }],
+      error: [{ kind: "runner-invalid-output", detail: UNLOADABLE.error }],
     });
     expect(runnerModuleOf).toHaveBeenCalledExactlyOnceWith({
       installRoot,

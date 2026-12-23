@@ -375,8 +375,9 @@ describe("runBindingConformance", () => {
         {
           kind: "runner-invalid-output",
           detail: {
-            kind: "unconverted",
-            text: expect.stringContaining("case no class has no single verdict"),
+            kind: "case-without-one-verdict",
+            check: "authored-class-or-this#class-keyword",
+            caseName: "no class",
           },
         },
       ],
@@ -419,8 +420,9 @@ describe("runBindingConformance", () => {
         {
           kind: "runner-invalid-output",
           detail: {
-            kind: "unconverted",
-            text: expect.stringContaining("case two classes has no single verdict"),
+            kind: "case-without-one-verdict",
+            check: "authored-class-or-this#class-keyword",
+            caseName: "two classes",
           },
         },
       ],
@@ -463,8 +465,9 @@ describe("runBindingConformance", () => {
         {
           kind: "runner-invalid-output",
           detail: {
-            kind: "unconverted",
-            text: expect.stringContaining("a verdict names the unknown case three classes"),
+            kind: "verdict-on-unknown-case",
+            check: "authored-class-or-this#class-keyword",
+            caseName: "three classes",
           },
         },
       ],
@@ -502,8 +505,14 @@ describe("runBindingConformance", () => {
         {
           kind: "runner-invalid-output",
           detail: {
-            kind: "unconverted",
-            text: expect.stringContaining("→ at value[0].flaggedLines[0]"),
+            kind: "output-refused",
+            fields: [
+              {
+                kind: "field-refused",
+                path: ["value", 0, "flaggedLines", 0],
+                refusal: { kind: "number-too-small", minimum: 1 },
+              },
+            ],
           },
         },
       ],
@@ -534,10 +543,7 @@ describe("runBindingConformance", () => {
       error: [
         {
           kind: "runner-invalid-output",
-          detail: {
-            kind: "unconverted",
-            text: expect.stringContaining("the runner call threw or rejected: the runner threw"),
-          },
+          detail: { kind: "call-threw", detail: "the runner threw" },
         },
       ],
     });
@@ -567,10 +573,7 @@ describe("runBindingConformance", () => {
       error: [
         {
           kind: "runner-invalid-output",
-          detail: {
-            kind: "unconverted",
-            text: expect.stringContaining("the runner call threw or rejected: the runner rejected"),
-          },
+          detail: { kind: "call-threw", detail: "the runner rejected" },
         },
       ],
     });
@@ -679,7 +682,11 @@ describe("runChecksConformance", () => {
           failures: [
             {
               kind: "runner-invalid-output",
-              detail: { kind: "unconverted", text: expect.stringContaining("two classes") },
+              detail: {
+                kind: "case-without-one-verdict",
+                check: "authored-class-or-this#static-members-only",
+                caseName: "two classes",
+              },
             },
           ],
         },
@@ -710,7 +717,11 @@ describe("runChecksConformance", () => {
           failures: [
             {
               kind: "runner-invalid-output",
-              detail: { kind: "unconverted", text: expect.stringContaining("two classes") },
+              detail: {
+                kind: "verdict-on-unknown-case",
+                check: "authored-class-or-this#static-members-only",
+                caseName: "two classes",
+              },
             },
           ],
         },
@@ -719,7 +730,11 @@ describe("runChecksConformance", () => {
           failures: [
             {
               kind: "runner-invalid-output",
-              detail: { kind: "unconverted", text: expect.stringContaining("two classes") },
+              detail: {
+                kind: "verdict-on-unknown-case",
+                check: "authored-class-or-this#class-keyword",
+                caseName: "two classes",
+              },
             },
           ],
         },

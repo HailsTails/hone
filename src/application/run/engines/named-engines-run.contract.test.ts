@@ -174,7 +174,11 @@ const ESLINT_RUN_REQUEST = {
 
 const RUNNER_INVALID: Result<LoadedEngine, RunnerInvalid> = {
   outcome: "failed",
-  error: { kind: "runner-invalid", mechanism: ESLINT, detail: "Cannot find module" },
+  error: {
+    kind: "runner-invalid",
+    mechanism: ESLINT,
+    fault: { kind: "module-unloadable", path: "/install/runner.ts", detail: "Cannot find module" },
+  },
 };
 
 describe("runNamedEngines", () => {
@@ -471,7 +475,11 @@ describe("runNamedEngines", () => {
       error: {
         kind: "runner-invalid",
         mechanism: ESLINT,
-        detail: "Cannot find module",
+        fault: {
+          kind: "module-unloadable",
+          path: "/install/runner.ts",
+          detail: "Cannot find module",
+        },
       },
     });
   });
@@ -646,7 +654,11 @@ describe("projectNamedEngines", () => {
       error: {
         kind: "runner-invalid",
         mechanism: ESLINT,
-        detail: "Cannot find module",
+        fault: {
+          kind: "module-unloadable",
+          path: "/install/runner.ts",
+          detail: "Cannot find module",
+        },
       },
     });
   });

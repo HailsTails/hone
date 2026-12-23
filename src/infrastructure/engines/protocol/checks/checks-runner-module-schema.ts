@@ -113,7 +113,7 @@ export const checksSliceProblemSchema = createChecksSliceProblemSchema({});
 const checksReportSchema = z.strictObject({
   slices: z
     .array(
-      z.union([
+      z.discriminatedUnion("state", [
         checksSliceProblemSchema,
         z.strictObject({ state: z.literal("left-over"), file: repoPathSchema }).readonly(),
       ]),
@@ -215,7 +215,7 @@ const projectionEntrySchema = z.discriminatedUnion("kind", [
   z.strictObject({ kind: z.literal("remove"), file: repoPathSchema }).readonly(),
 ]);
 
-export const checksProjectResultSchema = z.union([
+export const checksProjectResultSchema = z.discriminatedUnion("outcome", [
   z
     .object({ outcome: z.literal("ok"), value: z.array(projectionEntrySchema).readonly() })
     .readonly(),

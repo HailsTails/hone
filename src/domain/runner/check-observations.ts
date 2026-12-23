@@ -17,6 +17,12 @@ export type CheckHit = CheckMeasurement & {
   readonly specifics?: ReportedSpecifics;
 };
 
+type ObservedPairs = readonly ["hit", "measured", "inapplicable"];
+
+export type ObservedPair = ObservedPairs[number];
+
+export const OBSERVED_PAIRS: ObservedPairs = ["hit", "measured", "inapplicable"];
+
 type DirectiveExtents = readonly ["lines", "to-end-of-file"];
 
 export type DirectiveExtent = DirectiveExtents[number];

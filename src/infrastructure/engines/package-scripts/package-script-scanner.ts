@@ -13,6 +13,7 @@ import type {
   ScriptOptionCause,
   UnreadableScriptForm,
 } from "../../../domain/runner/runner-result-types.ts";
+import { readDocumentFields } from "../../content-files/document-fields.ts";
 import { mapTextToJson } from "../../content-files/parsed-json.ts";
 
 export type CheckSubject = { readonly check: CheckAddressText };
@@ -690,8 +691,10 @@ const createLocatedScan = <Subject extends object>(request: {
       error: {
         kind: "tool-failed",
         detail: {
-          kind: "unconverted",
-          text: `script "${request.script}" in ${request.path} names --suppressions-location ${request.locationText}, which is not a repo path`,
+          kind: "suppressions-location-outside-repository",
+          file: request.path,
+          script: request.script,
+          location: request.locationText,
         },
       },
     };
@@ -863,24 +866,25 @@ export const mapTextToPackageScripts = (request: {
       outcome: "failed",
       error: {
         kind: "tool-failed",
-        detail: { kind: "unconverted", text: `${request.path}: ${json.error.text}` },
+        detail: { kind: "package-manifest-unparseable", file: request.path, detail: json.error },
       },
     };
   }
-  const packageJson = packageJsonSchema.safeParse(json.value);
-  if (!packageJson.success) {
+  const packageJson = readDocumentFields({ schema: packageJsonSchema, document: json.value });
+  if (packageJson.outcome === "failed") {
     return {
       outcome: "failed",
       error: {
         kind: "tool-failed",
         detail: {
-          kind: "unconverted",
-          text: `${request.path}: ${z.prettifyError(packageJson.error)}`,
+          kind: "package-manifest-refused",
+          file: request.path,
+          fields: packageJson.error,
         },
       },
     };
   }
-  return { outcome: "ok", value: packageJson.data.scripts ?? {} };
+  return { outcome: "ok", value: packageJson.value.scripts ?? {} };
 };
 
 export type PackageScriptsReader = (request: {

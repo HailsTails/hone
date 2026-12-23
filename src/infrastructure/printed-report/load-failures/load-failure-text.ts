@@ -11,6 +11,7 @@ import { mapMalformedDetailToText } from "./malformed-detail-text.ts";
 import { RECORDS_SPLIT_FAULT_FIELDS } from "./records-split-fault-fields.ts";
 import { RULE_SET_FAULT_FIELDS } from "./rule-set-fault-fields.ts";
 import { mapRunnerFailureToFields } from "./runner-failure-fields.ts";
+import { RUNNER_MODULE_FAULT_FIELDS } from "./runner-module-fault-fields.ts";
 
 type RunnerFailedLoad = Extract<LoadFailure, { readonly kind: "runner-failed" }>;
 
@@ -110,7 +111,13 @@ const LOAD_FAILURE_FIELDS: LoadFailureFields = {
   "mechanism-not-allowed": mapAddressAndMechanismToFields,
   "piece-missing": mapAddressAndMechanismToFields,
   "runner-missing": ({ failure }) => [failure.mechanism],
-  "runner-invalid": ({ failure }) => [failure.mechanism, failure.detail],
+  "runner-invalid": ({ failure }) => [
+    failure.mechanism,
+    ...mapFailureToFields({
+      table: RUNNER_MODULE_FAULT_FIELDS,
+      wording: { failure: failure.fault },
+    }),
+  ],
   "runner-failed": ({ failure }) => [
     failure.mechanism,
     ...mapRunnerFailureToFields({ failure: failure.failure }),
