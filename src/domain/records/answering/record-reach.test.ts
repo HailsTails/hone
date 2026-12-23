@@ -1240,6 +1240,50 @@ describe("holdsAt, an authorised location bound to flagged names", () => {
   );
 });
 
+describe("holdsAt, an authorised location bound to the config a finding was referenced from", () => {
+  it.each([
+    { reportedRoot: "packages/web/tsconfig.json", holding: "holds" },
+    { reportedRoot: "packages/api/tsconfig.json", holding: "does-not-hold" },
+  ] as const)(
+    "bound to packages/web/tsconfig.json, answers a site referenced from $reportedRoot as: $holding",
+    ({ reportedRoot, holding }) => {
+      const adapter = createRepoPath(ADAPTER);
+      assert(adapter.outcome === "ok");
+      const referencedSymptom: Symptom = {
+        ...CLAIMED_TYPE_SYMPTOM,
+        correctUses: [
+          { situation: "the adapter", kind: AUTHORISED_LOCATION_KIND, binds: ["referenced-from"] },
+        ],
+      };
+      const content = createRuleContent({
+        catalogues: [
+          {
+            ruleSet: TOOL_RULE_SET,
+            catalogue: { ...CATALOGUE, symptoms: [referencedSymptom] },
+          },
+        ],
+      });
+      const record: AuthorisedLocation = {
+        ...createCastLocation({ adapter: adapter.value }),
+        holding: {
+          ...CARRIED_HOLDING,
+          binding: { "referenced-from": "packages/web/tsconfig.json" },
+        },
+      };
+      const site = {
+        check: CAST_CHECK,
+        file: adapter.value,
+        specifics: { "referenced-from": reportedRoot },
+        recipes: [],
+      };
+
+      const held = holdsAt({ record, site, content });
+
+      expect(held).toBe(holding);
+    },
+  );
+});
+
 describe("mapSiteToUnreportedSpecifics", () => {
   it.each([
     {

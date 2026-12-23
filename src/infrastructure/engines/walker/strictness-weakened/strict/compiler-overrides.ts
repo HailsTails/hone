@@ -184,7 +184,7 @@ const createUnresolvedHit = (request: {
   readonly reason: UnresolvedReference;
 }): JudgedHit => ({
   snippet: `compilerOptions.${request.option}`,
-  remedy: { form: "unresolved-reference", reason: request.reason },
+  remedy: { unresolved: request.reason },
 });
 
 const createJudgedHit = (request: {

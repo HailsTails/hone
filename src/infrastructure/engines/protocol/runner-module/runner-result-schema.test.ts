@@ -39,8 +39,8 @@ describe("remedySchema", () => {
         },
       ],
     },
-  ])("reads an unresolved reference's $kind reason beside its form", (reason) => {
-    const remedy = { form: "unresolved-reference", reason };
+  ])("reads an unresolved reference with its $kind reason", (reason) => {
+    const remedy = { unresolved: reason };
 
     const parsed = remedySchema.safeParse(remedy);
 
@@ -62,8 +62,26 @@ describe("remedySchema", () => {
       },
     },
   ])("refuses $name", ({ reason }) => {
-    const remedy = { form: "unresolved-reference", reason };
+    const remedy = { unresolved: reason };
 
+    const parsed = remedySchema.safeParse(remedy);
+
+    expect(parsed.success).toBe(false);
+  });
+});
+
+describe("remedySchema, the unresolved-reference form", () => {
+  it.each([
+    { name: "named as a plain form, with no reason", remedy: { form: "unresolved-reference" } },
+    { name: "neither a form nor a reason", remedy: {} },
+    {
+      name: "a reason beside another form",
+      remedy: {
+        form: "a-ternary",
+        unresolved: { kind: "reference-missing", reference: "./tsconfig.node.json" },
+      },
+    },
+  ])("refuses $name", ({ remedy }) => {
     const parsed = remedySchema.safeParse(remedy);
 
     expect(parsed.success).toBe(false);

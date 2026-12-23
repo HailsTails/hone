@@ -34,6 +34,7 @@ import type {
 import type { Result } from "../../../domain/result.ts";
 import { ownedNameText } from "../../../domain/rule-set/rule-set-identity.ts";
 import type { CheckInlineReach } from "../../../domain/runner/check-observations.ts";
+import { mapRemedyToForm } from "../../../domain/runner/remedy-form.ts";
 import type {
   Remedy,
   ScriptOptionCause,
@@ -110,9 +111,9 @@ const mapUnresolvedReferenceToText = (request: {
 };
 
 const mapReasonToText = (request: { readonly remedy: Remedy }): string =>
-  request.remedy.reason === undefined
-    ? ""
-    : ` reason: ${mapUnresolvedReferenceToText({ reason: request.remedy.reason })}`;
+  "unresolved" in request.remedy
+    ? ` reason: ${mapUnresolvedReferenceToText({ reason: request.remedy.unresolved })}`
+    : "";
 
 const mapCheckToFixNote = (request: {
   readonly check: Result<Check, ObservedCheckMiss>;
@@ -126,11 +127,12 @@ const mapCheckToFixNote = (request: {
     finding: { remedy },
   } = request;
   if (check.outcome === "failed" || remedy === undefined) return "";
-  const home = content.formHome({ check: check.value, form: remedy.form }) ?? check.value;
-  const examples = content.examplesOfForm({ check: home, form: remedy.form });
-  const declared = home.forms.find(({ name }) => name === remedy.form);
+  const form = mapRemedyToForm(remedy);
+  const home = content.formHome({ check: check.value, form }) ?? check.value;
+  const examples = content.examplesOfForm({ check: home, form });
+  const declared = home.forms.find(({ name }) => name === form);
   const fix = declared === undefined ? "" : ` fix: ${onOneLine({ text: declared.fix })}`;
-  return ` form: ${remedy.form} (${request.showPage({ target: home.page })}#${remedy.form})${fix}${mapReasonToText({ remedy })}${mapExamplesToText({ examples, showPage: request.showPage })}`;
+  return ` form: ${form} (${request.showPage({ target: home.page })}#${form})${fix}${mapReasonToText({ remedy })}${mapExamplesToText({ examples, showPage: request.showPage })}`;
 };
 
 export const mapFindingToLine = (request: {

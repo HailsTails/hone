@@ -1,9 +1,11 @@
 import { z } from "zod";
 
+import { UNRESOLVED_REFERENCE_FORM } from "../../../../domain/runner/remedy-form.ts";
 import {
   type CheckCaseVerdict,
   PROJECTION_WRITE_EFFECTS,
   type ProjectionWrite,
+  type Remedy,
 } from "../../../../domain/runner/runner-result-types.ts";
 import { repoPathSchema } from "../../../hone-records-folder/repo-path.ts";
 import { checkAddressSchema } from "./check-address-schema.ts";
@@ -56,10 +58,23 @@ const unresolvedReferenceSchema = z.discriminatedUnion("kind", [
 
 export const remedySchema = z
   .object({
-    form: z.string().regex(FORM_NAME),
-    reason: unresolvedReferenceSchema.optional(),
+    form: z
+      .string()
+      .regex(FORM_NAME)
+      .refine((form) => form !== UNRESOLVED_REFERENCE_FORM)
+      .optional(),
+    unresolved: unresolvedReferenceSchema.optional(),
   })
-  .readonly();
+  .transform((wire, context): Remedy => {
+    if (wire.unresolved === undefined && wire.form !== undefined) {
+      return { form: wire.form };
+    }
+    if (wire.unresolved !== undefined && wire.form === undefined) {
+      return { unresolved: wire.unresolved };
+    }
+    context.addIssue({ code: "custom", path: ["form"], input: wire.form });
+    return z.NEVER;
+  });
 
 export const checkCaseVerdictSchema = z
   .object({
