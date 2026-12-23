@@ -1,4 +1,5 @@
 import { DOC_PAGES, mapDocPageToText } from "../../../domain/report/doc-page.ts";
+import { CHECK_SETTING_KINDS } from "../../../domain/rule-set/authored-rule-set-types.ts";
 import type {
   FoundPeer,
   RunnerFailure,
@@ -51,11 +52,11 @@ const RUNNER_FAILURE_FIELDS: FailureFieldsTable<RunnerFailure, unknown> = {
   ],
   "setting-kind-unknown": ({ failure }) => [
     failure.pieceRoot,
-    `${failure.check} reads ${failure.setting} with no known kind: pass readCheckSetting a kind of value, text-list or pattern-list`,
+    `${failure.check} reads ${failure.setting} with no known kind: pass readCheckSetting a kind that is one of ${CHECK_SETTING_KINDS.join(", ")}`,
   ],
   "pieces-on-old-entry": ({ failure }) => [
     ...failure.pieceRoots.map((pieceRoot) => `${pieceRoot}:`),
-    `${counted({ count: failure.pieceRoots.length, noun: "piece" })} on the old walker entry: rename check.createCheck to check.createPreparedCheck; read each setting with readCheckSetting({ binding, name, kind }) from @hailstails/hone/walker in place of binding.checkSettings, where kind is value, text-list or pattern-list; and give each list setting its kind under checkSettings in piece.json, such as "kind": "text-list"`,
+    `${counted({ count: failure.pieceRoots.length, noun: "piece" })} on the old walker entry: rename check.createCheck to check.createPreparedCheck; read each setting with readCheckSetting({ binding, name, kind }) from @hailstails/hone/walker in place of binding.checkSettings, where kind is one of ${CHECK_SETTING_KINDS.join(", ")}; and give each list setting its kind under checkSettings in piece.json, such as "kind": "text-list"`,
   ],
   "pieces-on-old-names": ({ failure }) => [
     ...failure.pieces.map(
