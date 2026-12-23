@@ -60,14 +60,14 @@ const mapLandingToTypeDirectives = (
     },
   });
 
-export const createLandingDirectivesReader = (ports: {
+export const createLandingDirectivesReader = (reading: {
   readonly parse: TypeScriptParsePort;
   readonly bindings: readonly CheckBinding[];
 }): ((request: TypeLandingRequest) => TypeLanding) => {
-  const escapes = ports.bindings.flatMap(mapBindingToEscapes);
+  const escapes = reading.bindings.flatMap(mapBindingToEscapes);
   return (request) => {
-    const { syntaxApi } = ports.parse;
-    const tree = ports.parse.parse({ fileName: request.file, source: request.text });
+    const { syntaxApi } = reading.parse;
+    const tree = reading.parse.parse({ fileName: request.file, source: request.text });
     const ranges = mapTreeToCommentRanges({ tree, syntaxApi });
     return {
       comments: ranges.map((range) => {
