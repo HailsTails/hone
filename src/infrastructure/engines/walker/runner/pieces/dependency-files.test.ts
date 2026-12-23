@@ -182,6 +182,7 @@ describe("readPnpmCatalogSpecifiers", () => {
     });
 
     assert(catalog.outcome === "failed");
+    assert(catalog.error.kind === "file-unparseable");
     const { detail } = catalog.error;
     expect(detail.length).toBeGreaterThan(0);
     expect(catalog).toEqual({
