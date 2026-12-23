@@ -5,7 +5,7 @@ import type { ClauseAddress } from "../../../domain/rule-set/clause-address-type
 import { createClauseAddress } from "../../../domain/rule-set/create-clause-address.ts";
 import type { CatalogueFile } from "../symptom-catalogues/symptom-catalogue-wire.ts";
 import {
-  catalogueFileOf,
+  createCatalogueFile,
   type HeldBesideItems,
   type PlacedItem,
   type ReadCheckForms,
@@ -14,30 +14,26 @@ import {
 
 const PRINCIPLE: PlacedItem = {
   name: "tests-are-ours",
-  within: undefined,
   title: "Tests are ours",
   item: { kind: "principle", facts: {} },
 };
 
 const RULE: PlacedItem = {
   name: "written-out-answers",
-  within: undefined,
   title: "Written-out answers",
   item: { kind: "rule", facts: { principle: "tests-are-ours", standing: "accepted" } },
 };
 
 const DEBT: PlacedItem = {
   name: "debt",
-  within: undefined,
   title: "Debt",
   item: { kind: "record-kind", facts: { phrase: "debt" } },
 };
 
 const CHECK: PlacedItem = {
   name: "clock-sources",
-  within: "date-used-directly",
   title: "Clock sources",
-  item: { kind: "check", facts: {} },
+  item: { kind: "check", within: "date-used-directly", facts: {} },
 };
 
 const createBeside = (request: { readonly clockSources: ClauseAddress }): HeldBesideItems => ({
@@ -69,13 +65,13 @@ const NOTHING_BESIDE: HeldBesideItems = {
   formatsOfToday: {},
 };
 
-describe("catalogueFileOf", () => {
+describe("createCatalogueFile", () => {
   it("gathers each kind into its list, naming each item from its place and titling it from its heading, beside what no item holds", () => {
     const clockSources = createClauseAddress("CD-17#clock-sources");
     assert(clockSources.outcome === "ok");
     const beside = createBeside({ clockSources: clockSources.value });
 
-    const assembled = catalogueFileOf({ items: [CHECK, DEBT, RULE, PRINCIPLE], beside });
+    const assembled = createCatalogueFile({ items: [CHECK, DEBT, RULE, PRINCIPLE], beside });
 
     expect(assembled).toEqual({
       outcome: "ok",
@@ -113,7 +109,6 @@ describe("catalogueFileOf", () => {
   it("gives the named bans the rules hold, and keeps them off the rules", () => {
     const banningRule: PlacedItem = {
       name: "outside-dependencies-justified",
-      within: undefined,
       title: "Outside dependencies justified",
       item: {
         kind: "rule",
@@ -125,7 +120,7 @@ describe("catalogueFileOf", () => {
       },
     };
 
-    const assembled = catalogueFileOf({ items: [banningRule], beside: NOTHING_BESIDE });
+    const assembled = createCatalogueFile({ items: [banningRule], beside: NOTHING_BESIDE });
 
     expect(assembled).toEqual({
       outcome: "ok",
@@ -157,7 +152,7 @@ describe("catalogueFileOf", () => {
       },
     };
 
-    const assembled = catalogueFileOf({ items: [principle, rule], beside: NOTHING_BESIDE });
+    const assembled = createCatalogueFile({ items: [principle, rule], beside: NOTHING_BESIDE });
 
     expect(assembled).toEqual({
       outcome: "ok",
@@ -183,7 +178,7 @@ describe("catalogueFileOf", () => {
       title: "One place decides",
     };
 
-    const assembled = catalogueFileOf({ items: [second, PRINCIPLE], beside: NOTHING_BESIDE });
+    const assembled = createCatalogueFile({ items: [second, PRINCIPLE], beside: NOTHING_BESIDE });
 
     expect(assembled).toEqual({
       outcome: "ok",
@@ -207,24 +202,25 @@ describe("catalogueFileOf", () => {
     };
     const stub: PlacedItem = {
       name: "stub-with-vi-fn",
-      within: undefined,
       title: "Stub with vi.fn",
       item: { kind: "recipe", facts },
     };
     const guard: PlacedItem = {
       name: "guard-clauses",
-      within: undefined,
       title: "Guard clauses",
       item: { kind: "recipe", facts },
     };
     const aLet: PlacedItem = {
       name: "a-let",
-      within: "stub-with-vi-fn",
       title: "A let",
-      item: { kind: "example", facts: { answers: [{ check, form: "a-let" }] } },
+      item: {
+        kind: "example",
+        within: "stub-with-vi-fn",
+        facts: { answers: [{ check, form: "a-let" }] },
+      },
     };
 
-    const assembled = catalogueFileOf({ items: [aLet, guard, stub], beside: NOTHING_BESIDE });
+    const assembled = createCatalogueFile({ items: [aLet, guard, stub], beside: NOTHING_BESIDE });
 
     expect(assembled).toStrictEqual({
       outcome: "ok",
@@ -246,21 +242,20 @@ describe("catalogueFileOf", () => {
   it("refuses an example in the folder of a recipe no item holds", () => {
     const stray: PlacedItem = {
       name: "a-let",
-      within: "stub-with-vi-fn",
       title: "A let",
-      item: { kind: "example", facts: { answers: [] } },
+      item: { kind: "example", within: "stub-with-vi-fn", facts: { answers: [] } },
     };
 
-    const assembled = catalogueFileOf({ items: [stray], beside: NOTHING_BESIDE });
+    const assembled = createCatalogueFile({ items: [stray], beside: NOTHING_BESIDE });
 
     expect(assembled).toEqual({
       outcome: "failed",
-      error: "the example a-let sits in the folder of stub-with-vi-fn, which no item holds",
+      error: { kind: "recipe-unheld", recipe: "stub-with-vi-fn", example: "a-let" },
     });
   });
 
   it("gives a record kind the version 1 names leave out no format of today", () => {
-    const assembled = catalogueFileOf({ items: [DEBT], beside: NOTHING_BESIDE });
+    const assembled = createCatalogueFile({ items: [DEBT], beside: NOTHING_BESIDE });
 
     expect(assembled).toEqual({
       outcome: "ok",
@@ -272,19 +267,19 @@ describe("catalogueFileOf", () => {
   });
 
   it("refuses a record kind whose name is no record kind", () => {
-    const assembled = catalogueFileOf({
+    const assembled = createCatalogueFile({
       items: [{ ...DEBT, name: "lien" }],
       beside: NOTHING_BESIDE,
     });
 
     expect(assembled).toEqual({
       outcome: "failed",
-      error: "lien is not the name of a record kind",
+      error: { kind: "record-kind-unknown", name: "lien" },
     });
   });
 
   it("registers a named check without a version one clause", () => {
-    const assembled = catalogueFileOf({ items: [CHECK], beside: NOTHING_BESIDE });
+    const assembled = createCatalogueFile({ items: [CHECK], beside: NOTHING_BESIDE });
 
     expect(assembled).toEqual({
       outcome: "ok",
@@ -298,9 +293,8 @@ describe("catalogueFileOf", () => {
   it("gives a check the forms its piece names it for, with or without a version one clause", () => {
     const pointed: PlacedItem = {
       name: "test-body",
-      within: "call-inside-an-assertion",
       title: "test-body",
-      item: { kind: "check", facts: {} },
+      item: { kind: "check", within: "call-inside-an-assertion", facts: {} },
     };
     const beside: HeldBesideItems = {
       clauses: [],
@@ -309,7 +303,7 @@ describe("catalogueFileOf", () => {
       formatsOfToday: {},
     };
 
-    const assembled = catalogueFileOf({ items: [pointed, CHECK], beside });
+    const assembled = createCatalogueFile({ items: [pointed, CHECK], beside });
 
     expect(assembled).toEqual({
       outcome: "ok",
@@ -340,11 +334,11 @@ describe("catalogueFileOf", () => {
     assert(clockSources.outcome === "ok");
     const beside = createBeside({ clockSources: clockSources.value });
 
-    const assembled = catalogueFileOf({ items: [], beside });
+    const assembled = createCatalogueFile({ items: [], beside });
 
     expect(assembled).toEqual({
       outcome: "failed",
-      error: "the version 1 names give date-used-directly#clock-sources, which no item holds",
+      error: { kind: "check-unheld", check: "date-used-directly#clock-sources" },
     });
   });
 });
@@ -353,9 +347,8 @@ describe("readFormsOfCheckItems", () => {
   it("asks for the forms of each check item only, and keeps the checks that have some", () => {
     const pointed: PlacedItem = {
       name: "test-body",
-      within: "call-inside-an-assertion",
       title: "test-body",
-      item: { kind: "check", facts: {} },
+      item: { kind: "check", within: "call-inside-an-assertion", facts: {} },
     };
     const readCheckForms = vi
       .fn<ReadCheckForms>()
@@ -380,7 +373,7 @@ describe("readFormsOfCheckItems", () => {
       error: {
         kind: "file-malformed",
         path: "/install/piece.json",
-        detail: { kind: "unconverted", text: "not JSON" },
+        detail: { kind: "parser-text", parser: "json", text: "not JSON" },
       },
     });
 
@@ -391,7 +384,7 @@ describe("readFormsOfCheckItems", () => {
       error: {
         kind: "file-malformed",
         path: "/install/piece.json",
-        detail: { kind: "unconverted", text: "not JSON" },
+        detail: { kind: "parser-text", parser: "json", text: "not JSON" },
       },
     });
   });

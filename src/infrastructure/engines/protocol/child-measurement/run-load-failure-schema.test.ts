@@ -238,6 +238,49 @@ describe("runLoadFailureSchema, a failure no context owns yet", () => {
     expect(parsed).toEqual({ success: true, data: failure });
   });
 
+  it.each([
+    { kind: "title-missing" },
+    { kind: "fence-unclosed" },
+    { kind: "facts-block-missing" },
+    { kind: "text-above-facts" },
+    { kind: "outside-item-folders" },
+    { kind: "item-name-malformed", name: "Bad Name" },
+    { kind: "record-kind-unknown", name: "lien" },
+    { kind: "symptom-folder-malformed", folder: "Bad Symptom" },
+    { kind: "recipe-folder-malformed", folder: "Bad Recipe" },
+    { kind: "page-missing", page: "does-one-job.md" },
+    { kind: "facts-file-missing", facts: "does-one-job.json" },
+    { kind: "facts-in-both-files", facts: "does-one-job.json" },
+    {
+      kind: "facts-refused",
+      fields: [
+        {
+          kind: "field-refused",
+          path: ["answers", 0, "check"],
+          refusal: { kind: "not-a-check-address" },
+        },
+      ],
+    },
+    { kind: "check-unheld", check: "loop-keyword#loops" },
+    { kind: "recipe-unheld", recipe: "guard-clauses", example: "an-else" },
+    { kind: "example-held-twice", example: "an-else" },
+    { kind: "example-page-differs", example: "an-else", page: "guard-clauses/an-else.md" },
+    { kind: "example-heading-differs", example: "an-else", heading: "An else (edited)" },
+  ])("reads the item fault $kind back with its data", (fault) => {
+    const failure = {
+      context: "shared",
+      failure: {
+        kind: "file-malformed",
+        path: "/repo/rules/typescript/recipes/guard-clauses.md",
+        detail: { kind: "item", fault },
+      },
+    };
+
+    const parsed = runLoadFailureSchema.safeParse(failure);
+
+    expect(parsed).toEqual({ success: true, data: failure });
+  });
+
   it.each(FIELD_TYPES)("reads back a field that must be of type %s", (type) => {
     const failure = {
       context: "shared",
