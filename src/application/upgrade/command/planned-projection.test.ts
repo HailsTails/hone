@@ -283,7 +283,7 @@ describe("createPlannedProjection", () => {
       error: {
         kind: "projection-failed",
         failure: {
-          context: "shared",
+          context: "repository",
           failure: { kind: "config-root-untracked", root: testdataFolder },
         },
       },

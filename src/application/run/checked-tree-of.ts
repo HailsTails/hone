@@ -1,4 +1,3 @@
-import type { LoadFailure } from "../../domain/report/load-failure.ts";
 import type { AbsolutePath } from "../../domain/repository/absolute-path-types.ts";
 import type { CheckedTreeReading } from "../../domain/repository/checked-tree.ts";
 import { createUnmatchedExcludes, exclusionOf } from "../../domain/repository/exclusion.ts";
@@ -8,17 +7,13 @@ import {
 } from "../../domain/repository/fixture-files.ts";
 import type { GitFailure } from "../../domain/repository/git-failure.ts";
 import type { RepoPath } from "../../domain/repository/repo-path-types.ts";
+import type { RepositoryFailure } from "../../domain/repository/repository-failure.ts";
 import type { Result } from "../../domain/result.ts";
 import { createNestedRepositories } from "../../domain/settings/nested-repositories.ts";
 import { SETTINGS_FILE_NAME } from "../../domain/settings/settings-file.ts";
 import type { FileTextPort } from "../ports/file-system/file-text-port.ts";
 import type { GitPort } from "../ports/git-port.ts";
 import type { PathPort } from "../ports/host/path-port.ts";
-
-export type TreeFailure = Extract<
-  LoadFailure,
-  { readonly kind: "git-failed" } | { readonly kind: "config-root-untracked" }
->;
 
 type TreeRequest = {
   readonly git: Pick<GitPort, "trackedPaths">;
@@ -60,7 +55,7 @@ const createUncheckedPaths = (request: {
 
 const createUnlistedTree = (request: {
   readonly failure: GitFailure;
-}): { readonly outcome: "failed"; readonly error: TreeFailure } => ({
+}): { readonly outcome: "failed"; readonly error: RepositoryFailure } => ({
   outcome: "failed",
   error: {
     kind: "git-failed",
@@ -68,7 +63,9 @@ const createUnlistedTree = (request: {
   },
 });
 
-export const readCheckedTree = (request: TreeRequest): Result<CheckedTreeReading, TreeFailure> => {
+export const readCheckedTree = (
+  request: TreeRequest,
+): Result<CheckedTreeReading, RepositoryFailure> => {
   const listed = request.git.trackedPaths({ repoRoot: request.repoRoot });
   if (listed.outcome === "failed") {
     return createUnlistedTree({ failure: listed.error });

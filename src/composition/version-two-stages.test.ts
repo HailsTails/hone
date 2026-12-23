@@ -840,7 +840,7 @@ describe("createVersionTwoStages", () => {
     expect(tree).toEqual({
       outcome: "failed",
       error: {
-        context: "shared",
+        context: "repository",
         failure: {
           kind: "git-failed",
           detail: {

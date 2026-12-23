@@ -1,4 +1,4 @@
-import type { GitFailedDetail } from "../../../domain/report/git-failed-detail.ts";
+import type { GitFailedDetail } from "../../../domain/repository/repository-failure.ts";
 import { mapGitFaultToText } from "../git-fault-text.ts";
 import { type FailureFieldsTable, mapFailureToFields } from "./failure-fields-table.ts";
 

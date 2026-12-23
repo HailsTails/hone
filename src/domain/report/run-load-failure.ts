@@ -2,6 +2,7 @@ import type { CatalogueFailure } from "../language-layer/catalogue-failure.ts";
 import type { HoneRecordsFailure } from "../records/hone-records-failure.ts";
 import type { BaseRefusal, RevisionWithoutMergeBase } from "../repository/base-refusal.ts";
 import type { RepoPath } from "../repository/repo-path-types.ts";
+import type { RepositoryFailure } from "../repository/repository-failure.ts";
 import type { RuleSetsFailure } from "../rule-set/rule-sets-failure.ts";
 import type { EngineFailure } from "../runner/engine-failure.ts";
 import type { CheckChoiceRefusal } from "../settings/check-choices.ts";
@@ -22,8 +23,6 @@ type KeptKind =
   | "item-facts-in-page"
   | "mechanism-not-allowed"
   | "piece-missing"
-  | "git-failed"
-  | "config-root-untracked"
   | "unexpected-error";
 
 export type NotReadyYet = { readonly thing: "command"; readonly command: string };
@@ -56,6 +55,7 @@ export type RunLoadFailure =
   | { readonly context: "settings"; readonly failure: SettingsRefusal }
   | { readonly context: "engines"; readonly failure: EngineFailure }
   | { readonly context: "change"; readonly failure: BaseRefusal }
+  | { readonly context: "repository"; readonly failure: RepositoryFailure }
   | { readonly context: "rule-sets"; readonly failure: RuleSetsFailure }
   | { readonly context: "catalogue"; readonly failure: CatalogueFailure }
   | { readonly context: "shared"; readonly failure: SharedLoadFailure };
@@ -72,6 +72,13 @@ type RunLoadFailureCreators = {
 
 const createChangeFailure = (request: { readonly source: BaseRefusal }): RunLoadFailure => ({
   context: "change",
+  failure: request.source,
+});
+
+const createRepositoryFailure = (request: {
+  readonly source: RepositoryFailure;
+}): RunLoadFailure => ({
+  context: "repository",
   failure: request.source,
 });
 
@@ -142,8 +149,8 @@ const RUN_LOAD_FAILURE_CREATORS: RunLoadFailureCreators = {
   "item-facts-in-page": createSharedFailure,
   "mechanism-not-allowed": createSharedFailure,
   "piece-missing": createSharedFailure,
-  "git-failed": createSharedFailure,
-  "config-root-untracked": createSharedFailure,
+  "git-failed": createRepositoryFailure,
+  "config-root-untracked": createRepositoryFailure,
   "unexpected-error": createSharedFailure,
   "upgrade-needed": createSettingsFailure,
   "catalogue-not-read": createCatalogueFailure,

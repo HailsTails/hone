@@ -62,25 +62,6 @@ describe("runLoadFailureSchema, a failure no context owns yet", () => {
     expect(parsed).toEqual({ success: true, data: failure });
   });
 
-  it.each([
-    {
-      kind: "git-failed",
-      command: "git ls-files",
-      fault: { kind: "parser-text", parser: "git", text: "not a git repository" },
-    },
-    { kind: "pushed-refs-unreadable" },
-    { kind: "pushed-ref-not-checked-out", ref: "refs/heads/topic" },
-    { kind: "tracked-file-skipped", file: "src/hidden.ts" },
-    { kind: "tracked-file-assumed-unchanged", file: "src/hidden.ts" },
-    { kind: "tracked-files-changed" },
-  ])("reads a git failure's $kind back whole", (detail) => {
-    const failure = { context: "shared", failure: { kind: "git-failed", detail } };
-
-    const parsed = runLoadFailureSchema.safeParse(failure);
-
-    expect(parsed).toEqual({ success: true, data: failure });
-  });
-
   it("reads a stale projection back with the project command and the file", () => {
     const failure = {
       context: "shared",
@@ -285,6 +266,33 @@ describe("runLoadFailureSchema, a failure a context owns", () => {
     const parsed = runLoadFailureSchema.safeParse(failure);
 
     expect(parsed).toEqual({ success: true, data: failure });
+  });
+
+  it("reads a failed git command back under the repository", () => {
+    const failure = {
+      context: "repository",
+      failure: {
+        kind: "git-failed",
+        detail: {
+          kind: "git-failed",
+          command: "git ls-files",
+          fault: { kind: "parser-text", parser: "git", text: "not a git repository" },
+        },
+      },
+    };
+
+    const parsed = runLoadFailureSchema.safeParse(failure);
+
+    expect(parsed).toEqual({ success: true, data: failure });
+  });
+
+  it("refuses a repository's failure under the shared context", () => {
+    const parsed = runLoadFailureSchema.safeParse({
+      context: "shared",
+      failure: { kind: "config-root-untracked", root: "packages/gone" },
+    });
+
+    expect(parsed.success).toBe(false);
   });
 
   it.each(OUTDATED_FORMS)(
