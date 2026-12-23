@@ -1,7 +1,7 @@
 import { z } from "zod";
 
 import type { PieceFault } from "../../../../domain/runner/piece-fault.ts";
-import { engineIdSchema } from "../../../hone-config-file/identifiers.ts";
+import { engineIdSchema, ruleSetNameSchema } from "../../../hone-config-file/identifiers.ts";
 import { settingDeclarationRefusedSchema } from "../child-measurement/check-setting-refusal-schema.ts";
 import { fieldRefusedSchema } from "../child-measurement/field-refused-schema.ts";
 import {
@@ -9,6 +9,12 @@ import {
   unconvertedTextSchema,
 } from "../child-measurement/passed-on-text-schema.ts";
 import type { DeepReadonlyKeepingTuples, Equal } from "./type-equality.ts";
+
+const unownedNamespace = {
+  namespace: z.string(),
+  ruleSet: ruleSetNameSchema,
+  prefix: z.string(),
+};
 
 const reusedRule = { reuses: z.string(), rule: z.string() };
 
@@ -35,6 +41,8 @@ export const pieceFaultSchema = z.discriminatedUnion("kind", [
   }),
   z.strictObject({ kind: z.literal("root-not-absolute") }),
   z.strictObject({ kind: z.literal("on-another-root") }),
+  z.strictObject({ kind: z.literal("namespace-held-by-hone"), ...unownedNamespace }),
+  z.strictObject({ kind: z.literal("namespace-not-owned"), ...unownedNamespace }),
   z.strictObject({ kind: z.literal("namespace-reserved"), namespace: z.string() }),
   z.strictObject({
     kind: z.literal("rule-selected-twice"),

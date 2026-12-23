@@ -4,7 +4,7 @@ import type { DirectoryRemovalPort } from "../../application/ports/file-system/d
 import type { EntryKindPort } from "../../application/ports/file-system/entry-kind-port.ts";
 import type { FileCreationPort } from "../../application/ports/file-system/file-creation-port.ts";
 import type { FileRemovalPort } from "../../application/ports/file-system/file-removal-port.ts";
-import type { FileTextPort } from "../../application/ports/file-system/file-text-port.ts";
+import type { ProjectedFileTextPort } from "../../application/ports/file-system/file-text-port.ts";
 import { moduleExtensionOf } from "../../application/ports/host/module-extension.ts";
 import type { RecordsEditor } from "../../application/ports/records/records-editor.ts";
 import type { RecordsReader } from "../../application/ports/records/records-reader.ts";
@@ -297,7 +297,7 @@ type PreparedInput = Pick<UpgradeInput, "command" | "ports" | "located"> & {
 
 type VersionOneBeforeRequest = PreparedInput &
   Pick<UpgradeInput, "measureVersionOne" | "versionOneProjectionFile"> & {
-    readonly projectionFileText: FileTextPort;
+    readonly projectionFileText: ProjectedFileTextPort;
   };
 
 export const createUpgradeBeforeInput = (

@@ -83,6 +83,10 @@ describe("TOOL_FAULT_FIELDS", () => {
       carried: /\/install\/package\.json\b/u,
     },
     {
+      fault: { kind: "version-one-plugin-missing", namespace: "hone-cd2" },
+      carried: /\bhone-cd2\b/u,
+    },
+    {
       fault: { kind: "rule-enabled-twice", namespace: "acme", rule: "no-loops" },
       carried: /\bacme\/no-loops$/u,
     },
