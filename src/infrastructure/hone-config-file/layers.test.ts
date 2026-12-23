@@ -3,7 +3,8 @@ import { assert, describe, expect, it } from "vitest";
 import { createRepoPath } from "../../domain/repository/repo-path.ts";
 import type { Layer } from "../../domain/settings/conventions.ts";
 import { everyOk } from "../../domain/settings/every-ok.ts";
-import { layersWireSchema, mapLayersToWire } from "./layers.ts";
+import { readDocumentFields } from "../content-files/document-fields.ts";
+import { layersWireSchema, mapLayersToFaults, mapLayersToWire } from "./layers.ts";
 
 describe("layersWireSchema", () => {
   it("gives a layer with no reaches every earlier layer, and keeps a declared reaches as written", () => {
@@ -33,33 +34,80 @@ describe("layersWireSchema", () => {
 describe("layersWireSchema refusals", () => {
   it.each([
     {
+      name: "no layers",
+      wire: [],
+      path: [],
+      refusal: { kind: "list-too-short", minimum: 1 },
+    },
+    {
+      name: "a layer with no folders",
+      wire: [{ name: "domain", role: "domain", folders: [] }],
+      path: [0, "folders"],
+      refusal: { kind: "list-too-short", minimum: 1 },
+    },
+    {
+      name: "a role the model does not name",
+      wire: [{ name: "infrastructure", role: "ports", folders: ["src/ports"] }],
+      path: [0, "role"],
+      refusal: {
+        kind: "value-not-allowed",
+        allowed: ["domain", "application", "adapters", "root"],
+      },
+    },
+    {
+      name: "a layer name that is a path",
+      wire: [{ name: "src/domain", role: "domain", folders: ["src/domain"] }],
+      path: [0, "name"],
+      refusal: { kind: "text-misformed", form: "layer-name" },
+    },
+    {
+      name: "a layer folder that is a glob",
+      wire: [{ name: "domain", role: "domain", folders: ["src/*/domain"] }],
+      path: [0, "folders", 0],
+      refusal: { kind: "text-misformed", form: "repo-path-without-wildcards" },
+    },
+  ])("refuses $name", ({ wire, path, refusal }) => {
+    const read = readDocumentFields({ schema: layersWireSchema, document: wire });
+
+    expect(read).toEqual({
+      outcome: "failed",
+      error: [{ kind: "field-refused", path, refusal }],
+    });
+  });
+});
+
+describe("mapLayersToFaults", () => {
+  it("finds none in layers that each reach only earlier ones", () => {
+    const layers = layersWireSchema.parse([
+      { name: "domain", role: "domain", folders: ["src/domain"] },
+      { name: "adapters", role: "adapters", folders: ["src/adapters"], reaches: ["domain"] },
+    ]);
+
+    const faults = mapLayersToFaults(layers);
+
+    expect(faults).toEqual([]);
+  });
+
+  it.each([
+    {
       name: "one folder in two layers",
       wire: [
         { name: "domain", role: "domain", folders: ["src/core"] },
         { name: "adapters", role: "adapters", folders: ["src/core"] },
       ],
-      issue: {
-        message: "src/core is listed more than once; a folder belongs to one layer, once",
-        path: [],
-      },
+      faults: [{ kind: "layer-folder-listed-twice", folder: "src/core" }],
     },
     {
       name: "one folder listed twice within a layer",
       wire: [{ name: "domain", role: "domain", folders: ["src/domain", "src/domain"] }],
-      issue: {
-        message: "src/domain is listed more than once; a folder belongs to one layer, once",
-        path: [],
-      },
+      faults: [{ kind: "layer-folder-listed-twice", folder: "src/domain" }],
     },
     {
       name: "one folder listed three times within a layer",
       wire: [
         { name: "domain", role: "domain", folders: ["src/domain", "src/domain", "src/domain"] },
       ],
-      issue: {
-        message: "src/domain is listed more than once; a folder belongs to one layer, once",
-        path: [],
-      },
+      faults: [{ kind: "layer-folder-listed-twice", folder: "src/domain" }],
     },
     {
       name: "two layers of one name",
@@ -67,7 +115,7 @@ describe("layersWireSchema refusals", () => {
         { name: "core", role: "domain", folders: ["src/domain"] },
         { name: "core", role: "adapters", folders: ["src/adapters"] },
       ],
-      issue: { message: "core names more than one layer; a layer name is used once", path: [] },
+      faults: [{ kind: "layer-named-twice", layer: "core" }],
     },
     {
       name: "a layer reaching a later layer",
@@ -75,20 +123,12 @@ describe("layersWireSchema refusals", () => {
         { name: "domain", role: "domain", folders: ["src/domain"], reaches: ["adapters"] },
         { name: "adapters", role: "adapters", folders: ["src/adapters"] },
       ],
-      issue: {
-        message:
-          "domain reaches adapters, which is not listed before it; a layer reaches only earlier layers",
-        path: [],
-      },
+      faults: [{ kind: "later-layer-reached", layer: "domain", reached: "adapters" }],
     },
     {
       name: "a layer reaching itself",
       wire: [{ name: "domain", role: "domain", folders: ["src/domain"], reaches: ["domain"] }],
-      issue: {
-        message:
-          "domain reaches domain, which is not listed before it; a layer reaches only earlier layers",
-        path: [],
-      },
+      faults: [{ kind: "later-layer-reached", layer: "domain", reached: "domain" }],
     },
     {
       name: "a layer reaching an unknown layer",
@@ -96,11 +136,7 @@ describe("layersWireSchema refusals", () => {
         { name: "domain", role: "domain", folders: ["src/domain"] },
         { name: "adapters", role: "adapters", folders: ["src/adapters"], reaches: ["core"] },
       ],
-      issue: {
-        message:
-          "adapters reaches core, which is not listed before it; a layer reaches only earlier layers",
-        path: [],
-      },
+      faults: [{ kind: "later-layer-reached", layer: "adapters", reached: "core" }],
     },
     {
       name: "a layer reaching one layer twice",
@@ -113,7 +149,7 @@ describe("layersWireSchema refusals", () => {
           reaches: ["domain", "domain"],
         },
       ],
-      issue: { message: "adapters reaches domain more than once", path: [] },
+      faults: [{ kind: "layer-reached-twice", layer: "adapters", reached: "domain" }],
     },
     {
       name: "a layer reaching one layer three times",
@@ -126,64 +162,27 @@ describe("layersWireSchema refusals", () => {
           reaches: ["domain", "domain", "domain"],
         },
       ],
-      issue: { message: "adapters reaches domain more than once", path: [] },
+      faults: [{ kind: "layer-reached-twice", layer: "adapters", reached: "domain" }],
     },
-    {
-      name: "no layers",
-      wire: [],
-      issue: { message: "layers lists at least one layer", path: [] },
-    },
-    {
-      name: "a layer with no folders",
-      wire: [{ name: "domain", role: "domain", folders: [] }],
-      issue: { message: "Too small: expected array to have >=1 items", path: [0, "folders"] },
-    },
-    {
-      name: "a role the model does not name",
-      wire: [{ name: "infrastructure", role: "ports", folders: ["src/ports"] }],
-      issue: {
-        message: 'Invalid option: expected one of "domain"|"application"|"adapters"|"root"',
-        path: [0, "role"],
-      },
-    },
-    {
-      name: "a layer name that is a path",
-      wire: [{ name: "src/domain", role: "domain", folders: ["src/domain"] }],
-      issue: { message: "a layer name is one name part, such as domain", path: [0, "name"] },
-    },
-    {
-      name: "a layer folder that is a glob",
-      wire: [{ name: "domain", role: "domain", folders: ["src/*/domain"] }],
-      issue: { message: "a layer lists folders git tracks, not globs", path: [0, "folders", 0] },
-    },
-  ])("refuses $name", ({ wire, issue }) => {
-    const parsed = layersWireSchema.safeParse(wire);
+  ])("finds $name", ({ wire, faults }) => {
+    const layers = layersWireSchema.parse(wire);
 
-    expect(parsed).toMatchObject({ success: false, error: { issues: [issue] } });
+    const found = mapLayersToFaults(layers);
+
+    expect(found).toEqual(faults);
   });
 
-  it("refuses repeated folders in the order each was first listed", () => {
-    const wire = [
+  it("gives repeated folders in the order each was first listed", () => {
+    const layers = layersWireSchema.parse([
       { name: "domain", role: "domain", folders: ["src/a", "src/b", "src/b", "src/a"] },
-    ];
+    ]);
 
-    const parsed = layersWireSchema.safeParse(wire);
+    const faults = mapLayersToFaults(layers);
 
-    expect(parsed).toMatchObject({
-      success: false,
-      error: {
-        issues: [
-          {
-            message: "src/a is listed more than once; a folder belongs to one layer, once",
-            path: [],
-          },
-          {
-            message: "src/b is listed more than once; a folder belongs to one layer, once",
-            path: [],
-          },
-        ],
-      },
-    });
+    expect(faults).toEqual([
+      { kind: "layer-folder-listed-twice", folder: "src/a" },
+      { kind: "layer-folder-listed-twice", folder: "src/b" },
+    ]);
   });
 });
 

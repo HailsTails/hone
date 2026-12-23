@@ -1,6 +1,8 @@
 import { CHECK_ADDRESS_FORM } from "../../domain/language-layer/check-address-text.ts";
 import type { FieldRefusal, FieldRefused, TextForm } from "../../domain/report/field-refused.ts";
 import { CLAUSE_ADDRESS_FORM } from "../../domain/rule-set/clause-address.ts";
+import { NOT_ADOPTED, NOT_RUN } from "../../domain/rule-set/identifiers.ts";
+import { LISTED_ADDRESS_FORM } from "../../domain/settings/listed-address.ts";
 import {
   type FailureFieldsTable,
   mapFailureToFields,
@@ -15,6 +17,24 @@ export const TEXT_FORM_REFUSALS: { readonly [Form in TextForm]: string } = {
   "outside-party": "is not a package's name, a module such as node:fs, or a scheme such as node:",
   "clause-address": `is not a clause address of the form ${CLAUSE_ADDRESS_FORM}`,
   "recorded-text": "is blank",
+  "repo-path-without-wildcards": "is a glob, and only a repo-relative path is read here",
+  "listed-address": `is not a check address of the form ${LISTED_ADDRESS_FORM}`,
+  "rule-set-name":
+    "is not a rule set's name: a lower-case letter, then lower-case letters, digits and hyphens",
+  "discipline-id": "is not a discipline's id, such as CD-14",
+  "clause-id":
+    "is not a clause's name: a lower-case letter, then lower-case letters, digits and hyphens",
+  edition: "is not an edition: a whole number from 1, written as text",
+  commit: "is not a complete lower-case commit name",
+  "absolute-path": "is not an absolute path",
+  "rule-set-location": "is neither . nor a repo-relative path to the rule set's folder",
+  "check-state": `is not an engine's name, ${NOT_RUN} or ${NOT_ADOPTED}`,
+  "generated-folder": "names no files under a named folder, such as src/generated/**",
+  "generated-wildcards": "uses a wildcard other than *, ** and ?",
+  "generated-ending": "ends with /; name the folder without it",
+  "layer-name": "is not one name part, such as domain",
+  "test-file-suffix": "is not the name part before the extension, such as test",
+  "folder-name": "is not one folder name of letters, digits, _ and -",
 };
 
 const FIELD_REFUSAL_FIELDS: FailureFieldsTable<FieldRefusal, unknown> = {

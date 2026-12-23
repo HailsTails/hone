@@ -38,7 +38,7 @@ import {
 } from "../../hone-config-file/identifiers.ts";
 import { reportOutputSchema } from "../../hone-config-file/report-output.ts";
 import {
-  brandedRepoPathSchema,
+  createBrandedRepoPathSchema,
   repoPathSchema,
   repoPathTextSchema,
 } from "../../hone-records-folder/repo-path.ts";
@@ -95,7 +95,7 @@ const selectionWireSchema = z.strictObject({
     .pipe(z.array(z.tuple([clauseAddressSchema, clauseChoiceSchema]))),
   exclude: z
     .array(
-      brandedRepoPathSchema({
+      createBrandedRepoPathSchema({
         text: repoPathTextSchema.refine((excludedPath) => !excludedPath.includes("*"), {
           error: "an exclude entry is a repository path, not a glob",
         }),
@@ -105,7 +105,7 @@ const selectionWireSchema = z.strictObject({
   eslintConfigLookup: eslintConfigLookupSchema.optional(),
   eslintConfigRoots: z
     .array(
-      brandedRepoPathSchema({
+      createBrandedRepoPathSchema({
         text: repoPathTextSchema.refine((rootPath) => !rootPath.includes("*"), {
           error: "an eslintConfigRoots entry is a repository folder, not a glob",
         }),
