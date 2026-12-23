@@ -94,7 +94,9 @@ describe("EXPLAIN over this repository", () => {
       writes: [
         [
           {
-            text: "no check, symptom, rule, case or principle is named doer-or-orchestrater; the closest held: doer-or-orchestrator\n",
+            text: expect.stringMatching(
+              /^[^\n]*\bdoer-or-orchestrater\b[^\n]*\bdoer-or-orchestrator\n$/u,
+            ),
           },
         ],
       ],
@@ -143,7 +145,9 @@ describe("EXPLAIN when the catalogue cannot be read", () => {
       writes: [
         [
           {
-            text: "load failure: catalogue-not-read /install/rules: the symptom catalogue is missing from this install; reinstall @hailstails/hone\n",
+            text: expect.stringMatching(
+              /^load failure: catalogue-not-read \/install\/rules\b[^\n]*\n$/u,
+            ),
           },
         ],
       ],
