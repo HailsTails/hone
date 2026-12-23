@@ -716,25 +716,25 @@ describe("renderRunReportText", () => {
     {
       output: "full",
       expected: expect.stringMatching(
-        /^excluded \(1\)\ndist\nnested-repositories \(1\)\npackages\/web.+\nnot-adopted \(1\)\nclaimed-type#cast-expressions\nnot-run \(1\)\nbranch-in-a-test#test-body.+\neditions \(1\)\ndate-used-directly#clock-sources walker.+\nforfeitures \(1\)\ndate-used-directly#clock-sources forfeiture no-new-findings\nfindings \(1\)\ndate-used-directly#clock-sources walker src\/orders\/charge-order\.ts:14:0 clock\.now\(\) .+\nanswered \(1\)\nclaimed-type#cast-expressions eslint src\/adapters\/stripe-webhook\.ts:4:9 body as Event .+\nheld \(1\)\nclaimed-type#cast-expressions eslint inline-disable src\/adapters\/stripe-webhook\.ts:8 \/\/ eslint-disable-next-line @typescript-eslint\/consistent-type-assertions .+\navailable \(1\)\ndate-used-directly#clock-sources\nstale \(1\)\nclaimed-type#cast-expressions authorised-location src\/adapters\/stripe-webhook\.ts.+\nunjudged \(1\)\nclaimed-type#cast-expressions file-not-measured: hone-records\/authorised-locations\/claimed-type\.json records\[0\]\nforfeited \(1\)\nclaimed-type debt src\/adapters\/stripe-webhook\.ts.+\nunrecorded \(1\)\nclaimed-type#cast-expressions eslint ignore src\/adapters\/stripe-webhook\.ts\nmisnamed \(1\)\nsrc\/adapters\/stripe-webhook\.ts:3 version-1-id hone\/no-class-authoring .+\npaid \(1\)\nclaimed-type debt src\/adapters\/stripe-webhook\.ts .+\nrefused \(1\)\nhone-records\/authorised-locations\/claimed-type\.json records\[1\] carried-changed-since-base\nunmeasured \(1\)\nforfeiture-unmeasured no-base-revision.+\nprojection-problems \(1\)\neslint out-of-date: hone\.eslint\.mjs.+\nassessment \(1\)\nforfeiture elsewhere: 2 debt records.+\nsettings-notes \(1\)\nlayers.+\nrecord-notes \(1\)\nhone-records\/authorised-locations\/claimed-type\.json records\[0\] owes-not-owed.+\ncarried \(1\)\nhone-records\/authorised-locations\/claimed-type\.json records\[2\] established lacks case\nsymptoms \(1\)\ndate-used-directly: Date used directly.+\nfindings for date-used-directly#clock-sources: 1\nverdict: fail \(partial assessment\)\n$/u,
+        /^excluded \(1\)\ndist\nnested-repositories \(1\)\npackages\/web.+\nnot-adopted \(1\)\nclaimed-type#cast-expressions\nnot-run \(1\)\nbranch-in-a-test#test-body.+\neditions \(1\)\ndate-used-directly#clock-sources walker.+\nforfeitures \(1\)\ndate-used-directly#clock-sources forfeiture no-new-findings\nfindings \(1\)\ndate-used-directly#clock-sources walker src\/orders\/charge-order\.ts:14:0 clock\.now\(\) .+\nanswered \(1\)\nclaimed-type#cast-expressions eslint src\/adapters\/stripe-webhook\.ts:4:9 body as Event .+\nheld \(1\)\nclaimed-type#cast-expressions eslint inline-disable src\/adapters\/stripe-webhook\.ts:8 \/\/ eslint-disable-next-line @typescript-eslint\/consistent-type-assertions .+\navailable \(1\)\ndate-used-directly#clock-sources\nstale \(1\)\nclaimed-type#cast-expressions authorised-location src\/adapters\/stripe-webhook\.ts.+\nunjudged \(1\)\nclaimed-type#cast-expressions file-not-measured: hone-records\/authorised-locations\/claimed-type\.json records\[0\]\nforfeited \(1\)\nclaimed-type debt src\/adapters\/stripe-webhook\.ts.+\nunrecorded \(1\)\nclaimed-type#cast-expressions eslint ignore src\/adapters\/stripe-webhook\.ts\nmisnamed \(1\)\nsrc\/adapters\/stripe-webhook\.ts:3 version-1-id hone\/no-class-authoring .+\npaid \(1\)\nclaimed-type debt src\/adapters\/stripe-webhook\.ts .+\nrefused \(1\)\nhone-records\/authorised-locations\/claimed-type\.json records\[1\] carried-changed-since-base\nunmeasured \(1\)\nforfeiture-unmeasured no-base-revision.+\nprojection-problems \(1\)\neslint out-of-date: hone\.eslint\.mjs.+\nassessment \(1\)\nforfeiture elsewhere: 2 debt records.+\nsettings-notes \(1\)\nlayers.+\nrecord-notes \(1\)\nhone-records\/authorised-locations\/claimed-type\.json records\[0\] owes-not-owed.+\ncarried \(1\)\nhone-records\/authorised-locations\/claimed-type\.json records\[2\] established lacks case\nsymptoms \(1\)\ndate-used-directly: Date used directly.+\nfindings for date-used-directly#clock-sources: 1\nforfeiture elsewhere: 2 debt records .+\nverdict: fail \(partial assessment\)\n$/u,
       ),
     },
     {
       output: "actionable",
       expected: expect.stringMatching(
-        /^findings \(1\)\ndate-used-directly#clock-sources walker src\/orders\/charge-order\.ts:14:0 clock\.now\(\) .+\nstale \(1\)\nclaimed-type#cast-expressions authorised-location src\/adapters\/stripe-webhook\.ts.+\nforfeited \(1\)\nclaimed-type debt src\/adapters\/stripe-webhook\.ts.+\nunrecorded \(1\)\nclaimed-type#cast-expressions eslint ignore src\/adapters\/stripe-webhook\.ts\nmisnamed \(1\)\nsrc\/adapters\/stripe-webhook\.ts:3 version-1-id hone\/no-class-authoring .+\npaid \(1\)\nclaimed-type debt src\/adapters\/stripe-webhook\.ts .+\nrefused \(1\)\nhone-records\/authorised-locations\/claimed-type\.json records\[1\] carried-changed-since-base\nunmeasured \(1\)\nforfeiture-unmeasured no-base-revision.+\nprojection-problems \(1\)\neslint out-of-date: hone\.eslint\.mjs.+\nsymptoms \(1\)\ndate-used-directly: Date used directly.+\nfindings for date-used-directly#clock-sources: 1\nverdict: fail \(partial assessment\)\n$/u,
+        /^findings \(1\)\ndate-used-directly#clock-sources walker src\/orders\/charge-order\.ts:14:0 clock\.now\(\) .+\nstale \(1\)\nclaimed-type#cast-expressions authorised-location src\/adapters\/stripe-webhook\.ts.+\nforfeited \(1\)\nclaimed-type debt src\/adapters\/stripe-webhook\.ts.+\nunrecorded \(1\)\nclaimed-type#cast-expressions eslint ignore src\/adapters\/stripe-webhook\.ts\nmisnamed \(1\)\nsrc\/adapters\/stripe-webhook\.ts:3 version-1-id hone\/no-class-authoring .+\npaid \(1\)\nclaimed-type debt src\/adapters\/stripe-webhook\.ts .+\nrefused \(1\)\nhone-records\/authorised-locations\/claimed-type\.json records\[1\] carried-changed-since-base\nunmeasured \(1\)\nforfeiture-unmeasured no-base-revision.+\nprojection-problems \(1\)\neslint out-of-date: hone\.eslint\.mjs.+\nsymptoms \(1\)\ndate-used-directly: Date used directly.+\nfindings for date-used-directly#clock-sources: 1\nforfeiture elsewhere: 2 debt records .+\nverdict: fail \(partial assessment\)\n$/u,
       ),
     },
     {
       output: "counts",
       expected: expect.stringMatching(
-        /^excluded \(1\) informational\nnested-repositories \(1\) informational\nnot-adopted \(1\) informational\nnot-run \(1\) informational\neditions \(1\) informational\nforfeitures \(1\) informational\nfindings \(1\)\nanswered \(1\) informational\nheld \(1\) informational\navailable \(1\) informational\nstale \(1\)\nunjudged \(1\) informational\nforfeited \(1\)\nunrecorded \(1\)\nmisnamed \(1\)\npaid \(1\) next-step\nrefused \(1\)\nunmeasured \(1\)\nprojection-problems \(1\)\nassessment \(1\) informational\nsettings-notes \(1\) informational\nrecord-notes \(1\) informational\ncarried \(1\) informational\nsymptoms \(1\) guidance\nfindings for date-used-directly#clock-sources: 1\nverdict: fail \(partial assessment\)\n$/u,
+        /^excluded \(1\) informational\nnested-repositories \(1\) informational\nnot-adopted \(1\) informational\nnot-run \(1\) informational\neditions \(1\) informational\nforfeitures \(1\) informational\nfindings \(1\)\nanswered \(1\) informational\nheld \(1\) informational\navailable \(1\) informational\nstale \(1\)\nunjudged \(1\) informational\nforfeited \(1\)\nunrecorded \(1\)\nmisnamed \(1\)\npaid \(1\) next-step\nrefused \(1\)\nunmeasured \(1\)\nprojection-problems \(1\)\nassessment \(1\) informational\nsettings-notes \(1\) informational\nrecord-notes \(1\) informational\ncarried \(1\) informational\nsymptoms \(1\) guidance\nfindings for date-used-directly#clock-sources: 1\nforfeiture elsewhere: 2 debt records .+\nverdict: fail \(partial assessment\)\n$/u,
       ),
     },
     {
       output: "verdict-only",
       expected: expect.stringMatching(
-        /^findings for date-used-directly#clock-sources: 1\nverdict: fail \(partial assessment\)\n$/u,
+        /^findings for date-used-directly#clock-sources: 1\nforfeiture elsewhere: 2 debt records .+\nverdict: fail \(partial assessment\)\n$/u,
       ),
     },
   ] as const)("prints every section of the report as $output output", ({ output, expected }) => {
@@ -845,13 +845,49 @@ describe("renderRunReportText", () => {
     );
   });
 
-  it("passes a run with a partial assessment and says so", () => {
+  it.each([
+    {
+      partial: { concern: "forfeiture", assessedBy: "elsewhere", debts: 2 },
+      expected:
+        /^forfeiture elsewhere: 2 debt records .+\nverdict: pass \(partial assessment\)\n$/u,
+    },
+    {
+      partial: { concern: "forfeiture", assessedBy: "later-change", debts: 3 },
+      expected:
+        /^forfeiture later-change: 3 debt records .+\nverdict: pass \(partial assessment\)\n$/u,
+    },
+    {
+      partial: { concern: "carried-standing", assessedBy: "elsewhere", carried: 4 },
+      expected:
+        /^carried standing elsewhere: 4 carried records .+\nverdict: pass \(partial assessment\)\n$/u,
+    },
+  ] as const)(
+    "names $partial.concern left to $partial.assessedBy just above a partial verdict",
+    ({ partial, expected }) => {
+      const text = renderReport({
+        report: { ...EMPTY_REPORT, assessment: [partial] },
+        output: "verdict-only",
+      });
+
+      expect(text).toMatch(expected);
+    },
+  );
+
+  it("names each part left to another run, in the report's order, above one verdict", () => {
     const text = renderReport({
-      report: { ...EMPTY_REPORT, assessment: TEXT_SECTIONS.assessment },
-      output: "verdict-only",
+      report: {
+        ...EMPTY_REPORT,
+        assessment: [
+          { concern: "forfeiture", assessedBy: "elsewhere", debts: 2 },
+          { concern: "carried-standing", assessedBy: "elsewhere", carried: 4 },
+        ],
+      },
+      output: "actionable",
     });
 
-    expect(text).toBe("verdict: pass (partial assessment)\n");
+    expect(text).toMatch(
+      /^forfeiture elsewhere: 2 debt records .+\ncarried standing elsewhere: 4 carried records .+\nverdict: pass \(partial assessment\)\n$/u,
+    );
   });
 
   it.each([

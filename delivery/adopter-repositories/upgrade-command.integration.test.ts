@@ -204,7 +204,7 @@ describe("hone upgrade over a real repository, through the real ports", () => {
     const upgradedText =
       /^[^\n]+\nwrote hone\.config\.json\nwrote hone-records\/debt\/authored-class-or-this\.json\nwrote hone\.eslint\.mjs\nwrote hone\.eslint\.checks\.mjs\nwrote hone\.eslint\.d\.mts\nwrote hone\.eslint\.checks\.d\.mts\nrewrote eslint\.config\.mjs\nremoved discipline-exceptions\.json\nremoved disciplines\.eslint\.mjs\nremoved disciplines\.json\nfile-carve-out CD-14#class-syntax src\/kept\.ts -> debt authored-class-or-this#class-keyword\nauthored-class-or-this#class-keyword counted src\/kept\.ts: 1 finding\nupgrade: \D*\b1\b\D*\b0\b\D*\b0\b\D*\b0\b\D*\b1\b[^\n]*\n$/u;
     const checkedText =
-      /^answered \(1\)\nauthored-class-or-this#class-keyword eslint src\/kept\.ts:1:7 export class Kept \{\} answered by debt\nassessment \(1\)\nforfeiture elsewhere: 1\b[^\n]+\nverdict: pass \(partial assessment\)\n$/u;
+      /^answered \(1\)\nauthored-class-or-this#class-keyword eslint src\/kept\.ts:1:7 export class Kept \{\} answered by debt\nassessment \(1\)\nforfeiture elsewhere: 1\b[^\n]+\nforfeiture elsewhere: 1\b[^\n]+\nverdict: pass \(partial assessment\)\n$/u;
     const made = [
       ...writeVersionOneRepository({
         repo,
@@ -308,7 +308,7 @@ describe.each(ESLINT_LINES)(
       const upgradedText =
         /^[^\n]+\nwrote hone\.config\.json\nwrote hone-records\/debt\/authored-class-or-this\.json\nwrote hone\.eslint\.mjs\nwrote hone\.eslint\.checks\.mjs\nwrote packages\/a\/hone\.eslint\.mjs\nwrote hone\.eslint\.d\.mts\nwrote hone\.eslint\.checks\.d\.mts\nwrote packages\/a\/hone\.eslint\.d\.mts\nrewrote eslint\.config\.mjs\nrewrote packages\/a\/eslint\.config\.mjs\nremoved discipline-exceptions\.json\nremoved disciplines\.eslint\.mjs\nremoved packages\/a\/disciplines\.eslint\.mjs\nremoved disciplines\.json\nfile-carve-out CD-14#class-syntax packages\/a\/kept\.ts -> debt authored-class-or-this#class-keyword\nauthored-class-or-this#class-keyword counted packages\/a\/kept\.ts: 1 finding\nupgrade: \D*\b1\b\D*\b0\b\D*\b0\b\D*\b0\b\D*\b1\b[^\n]*\n$/u;
       const checkedText =
-        /^answered \(1\)\nauthored-class-or-this#class-keyword eslint packages\/a\/kept\.ts:1:7 export class Kept \{\} answered by debt\nassessment \(1\)\nforfeiture elsewhere: 1\b[^\n]+\nverdict: pass \(partial assessment\)\n$/u;
+        /^answered \(1\)\nauthored-class-or-this#class-keyword eslint packages\/a\/kept\.ts:1:7 export class Kept \{\} answered by debt\nassessment \(1\)\nforfeiture elsewhere: 1\b[^\n]+\nforfeiture elsewhere: 1\b[^\n]+\nverdict: pass \(partial assessment\)\n$/u;
       const trackedText =
         "eslint.config.mjs\nhone-records/debt/authored-class-or-this.json\nhone.config.json\nhone.eslint.checks.d.mts\nhone.eslint.checks.mjs\nhone.eslint.d.mts\nhone.eslint.mjs\npackages/a/eslint.config.mjs\npackages/a/hone.eslint.d.mts\npackages/a/hone.eslint.mjs\npackages/a/kept.ts\n";
       const made = [
