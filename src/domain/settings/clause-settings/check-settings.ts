@@ -86,7 +86,7 @@ const settledEditionOf = (
     : { outcome: "ok", value: pinned };
 };
 
-const settledValueOf = (request: {
+const createSettledValue = (request: {
   readonly name: string;
   readonly given: ReadonlyJsonValue;
   readonly declaration: CheckSettingDeclaration;
@@ -122,7 +122,7 @@ const settledValueOf = (request: {
       };
 };
 
-const settledSettingOf = (request: {
+const createSettledSetting = (request: {
   readonly name: string;
   readonly given: ReadonlyJsonValue;
   readonly declarations: CheckSettingDeclarations;
@@ -140,7 +140,7 @@ const settledSettingOf = (request: {
       },
     };
   }
-  const settled = settledValueOf({ ...request, declaration });
+  const settled = createSettledValue({ ...request, declaration });
   return settled.outcome === "failed"
     ? settled
     : { outcome: "ok", value: [[request.name, settled.value]] };
@@ -164,7 +164,7 @@ const pieceSettingsOf = (
   }
   const settled = gatheredOutcomes({
     outcomes: Object.entries(request.rest).map(([name, given]) =>
-      settledSettingOf({ name, given, declarations: request.declarations }),
+      createSettledSetting({ name, given, declarations: request.declarations }),
     ),
   });
   return settled.outcome === "failed"

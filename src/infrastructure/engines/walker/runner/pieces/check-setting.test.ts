@@ -82,6 +82,26 @@ describe("readCheckSetting", () => {
 });
 
 describe("mapTextToCheckSettingKind", () => {
+  it("refuses a kind outside the kinds, as a JavaScript piece may ask for one", () => {
+    const edition = createEdition("1");
+    assert(edition.outcome === "ok");
+    const binding = { ...BINDING, edition: edition.value };
+
+    const read: unknown = Reflect.apply(readCheckSetting, undefined, [
+      { binding, name: "machinePackages", kind: "regex-list" },
+    ]);
+
+    expect(read).toEqual({
+      outcome: "failed",
+      error: {
+        kind: "setting-kind-unknown",
+        pieceRoot: "/install/walker/machine-module-or-global",
+        check: "machine-touched-in-a-unit-test#machine-module-or-global",
+        setting: "machinePackages",
+      },
+    });
+  });
+
   it("reads a kind from its own text", () => {
     const kind = mapTextToCheckSettingKind({ text: "pattern-list" });
 
