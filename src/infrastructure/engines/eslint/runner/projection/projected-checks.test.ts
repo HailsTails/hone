@@ -352,6 +352,40 @@ describe("createProjectedNamedChecks", () => {
     },
   );
 
+  it.each(["hone", "hone-core"])(
+    "projects Hone's own piece in the plugin namespace %s it registers",
+    (pluginNamespace) => {
+      const firstEdition = createEdition("1");
+      assert(firstEdition.outcome === "ok");
+      const skippedTestsBinding: CheckBinding = {
+        ...SKIPPED_TESTS_BINDING,
+        settings: { ...SKIPPED_TESTS_BINDING.settings, pluginNamespace },
+        edition: firstEdition.value,
+      };
+      const eslintBindings = createEslintBindings({ bindings: [skippedTestsBinding] });
+      assert(eslintBindings.outcome === "ok");
+
+      const projectedNamedChecks = createProjectedNamedChecks({
+        checks: PLUGIN_CHECKS,
+        eslintBindings: eslintBindings.value,
+      });
+
+      expect(projectedNamedChecks).toEqual({
+        outcome: "ok",
+        value: [
+          {
+            ruleSet: TOOL_RULE_SET,
+            reported: [],
+            symptom: "test-switched-off",
+            check: "skipped-tests",
+            ruleId: "hone/test-switched-off#skipped-tests",
+            options: [],
+          },
+        ],
+      });
+    },
+  );
+
   it("projects a team's check and Hone's check that share an address, each from its own rule set", () => {
     const team = createRuleSetName("team");
     assert(team.outcome === "ok");

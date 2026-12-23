@@ -57,6 +57,11 @@ it.each([
       "the plugin namespace honest is not owned by the rule set acme; use acme or acme-<name>",
   },
   {
+    pluginNamespace: "other",
+    refusal:
+      "the plugin namespace other is not owned by the rule set acme; use acme or acme-<name>",
+  },
+  {
     pluginNamespace: "acmeco",
     refusal:
       "the plugin namespace acmeco is not owned by the rule set acme; use acme or acme-<name>",

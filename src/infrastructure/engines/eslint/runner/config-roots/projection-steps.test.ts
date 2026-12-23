@@ -538,7 +538,9 @@ describe("createProjectionSteps writing the selected pieces", () => {
       writes: [],
     });
   });
+});
 
+describe("createProjectionSteps writing package projection slices", () => {
   it("projects the root projection and each package's slice, the package's off blocks relative to its folder", async () => {
     assert(isEveryValue(ROOTS, isAbsolutePath));
     const { repoRoot, installRoot } = ROOTS;
