@@ -4,6 +4,7 @@ import { mapBaseRefusalToFields } from "./base-refusal-fields.ts";
 import { type EachEngineFailure, mapEngineFailureToFields } from "./engine-failure-fields.ts";
 import { mapDetailToLoadFailureLine } from "./load-failure-text.ts";
 import { mapHoneRecordsFailureToFields } from "./records-failure-fields.ts";
+import { mapRuleSetsFailureToFields } from "./rule-sets-failure-fields.ts";
 import { mapSettingsRefusalToFields } from "./settings-refusal-fields.ts";
 import { mapSharedLoadFailureToFields } from "./shared-load-failure-fields.ts";
 
@@ -27,6 +28,8 @@ const CONTEXT_FIELDS: ContextFields = {
   settings: ({ failure }) => mapSettingsRefusalToFields({ failure: failure.failure }),
   engines: ({ failure }) => mapEngineFailureToFields({ failure: failure.failure }),
   change: ({ failure }) => mapBaseRefusalToFields({ failure: failure.failure }),
+  "rule-sets": ({ failure, upgradeCommand }) =>
+    mapRuleSetsFailureToFields({ failure: failure.failure, upgradeCommand }),
   shared: ({ failure, upgradeCommand }) =>
     mapSharedLoadFailureToFields({ failure: failure.failure, upgradeCommand }),
 };

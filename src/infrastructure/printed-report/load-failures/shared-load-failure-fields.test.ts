@@ -100,20 +100,6 @@ describe("mapSharedLoadFailureToFields, failures worded under their own kind", (
       fields: ["file-malformed", "hone.config.json", "checks: expected an array"],
     },
     {
-      name: "rule-set-invalid",
-      failure: {
-        kind: "rule-set-invalid",
-        path: "/repo/acme/names.json",
-        fault: { kind: "path-not-in-repository", file: "/elsewhere/names.json" },
-      },
-      fields: [
-        "rule-set-invalid",
-        "/repo/acme/names.json",
-        "/elsewhere/names.json",
-        expect.any(String),
-      ],
-    },
-    {
       name: "unsupported-version",
       failure: { kind: "unsupported-version", path: "rules/CD-1/discipline.json", found: 3 },
       fields: ["unsupported-version", "rules/CD-1/discipline.json", "3"],
@@ -185,33 +171,6 @@ describe("mapSharedLoadFailureToFields, failures worded under their own kind", (
         "rule-set-not-upgraded",
         "node_modules/@hailstails/hone:",
         expect.stringContaining(UPGRADE_COMMAND),
-      ],
-    },
-    {
-      name: "rule-sets-share-a-check",
-      failure: {
-        kind: "rule-sets-share-a-check",
-        check: "loop-keyword#loops",
-        ruleSets: ["hone", "acme"],
-      },
-      fields: [
-        "rule-sets-share-a-check",
-        "loop-keyword#loops:",
-        expect.stringMatching(/\bhone\b.*\bacme\b/u),
-      ],
-    },
-    {
-      name: "rule-set-half-upgraded",
-      failure: {
-        kind: "rule-set-half-upgraded",
-        path: "/work/shop/tools/acme",
-        files: ["/work/shop/tools/acme/rules/ACME-1/discipline.json"],
-      },
-      fields: [
-        "rule-set-half-upgraded",
-        "/work/shop/tools/acme:",
-        expect.any(String),
-        "/work/shop/tools/acme/rules/ACME-1/discipline.json",
       ],
     },
   ])("words $name", ({ failure, fields }) => {
@@ -361,21 +320,6 @@ describe("mapSharedLoadFailureToFields, a version 1 file that needs the upgrade"
       "upgrade-needed",
       "hone.config.json:",
       expect.stringMatching(/^layers\b.*\bhone upgrade\b/u),
-    ]);
-  });
-
-  it("names plain hone upgrade when no command could be built", () => {
-    const failure: SharedLoadFailure = {
-      kind: "rule-set-not-upgraded",
-      path: "/work/shop/tools/acme",
-    };
-
-    const worded = mapSharedLoadFailureToFields({ failure, upgradeCommand: undefined });
-
-    expect(worded).toEqual([
-      "rule-set-not-upgraded",
-      "/work/shop/tools/acme:",
-      expect.stringContaining("hone upgrade"),
     ]);
   });
 
