@@ -127,7 +127,6 @@ type OracleRunRefusal = Extract<
       | "version-one-settings-refused"
       | "version-one-names-refused"
       | "version-one-unloaded"
-      | "tool-catalogue-missing"
       | "version-one-bindings-unread"
       | "check-without-version-one-clause"
       | "check-without-projected-rule";
@@ -142,8 +141,6 @@ export const mapOracleRunRefusalToHeading = (failure: OracleRunRefusal): string 
       return `version 1's own run could not be made, because its clauses do not each map to one check of this version. ${FIX_EACH_LINE_BELOW}`;
     case "version-one-unloaded":
       return `version 1's own run could not be made. ${FIX_EACH_LOAD_FAILURE}`;
-    case "tool-catalogue-missing":
-      return `version 1's own run could not be made, because Hone's own catalogue is not among the upgrade's catalogues. ${FAULT_IN_HONE}`;
     case "version-one-bindings-unread":
       return `version 1's own run could not be made, because its check bindings could not be read. ${FIX_EACH_LOAD_FAILURE}`;
     case "check-without-version-one-clause":
@@ -166,7 +163,6 @@ const mapOracleRunRefusalToLines = (failure: OracleRunRefusal): readonly string[
         failure: createRunLoadFailure({ source: failure.failure }),
         upgradeCommand: undefined,
       });
-    case "tool-catalogue-missing":
     case "check-without-version-one-clause":
     case "check-without-projected-rule":
       return [];
@@ -181,7 +177,6 @@ const mapOracleFailureToLines = (request: {
     case "version-one-settings-refused":
     case "version-one-names-refused":
     case "version-one-unloaded":
-    case "tool-catalogue-missing":
     case "version-one-bindings-unread":
     case "check-without-version-one-clause":
     case "check-without-projected-rule":

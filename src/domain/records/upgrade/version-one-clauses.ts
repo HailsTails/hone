@@ -1,25 +1,33 @@
 import type { Finding } from "../../finding/governance.ts";
 import {
+  type CheckAddressText,
+  mapCheckToAddressText,
+} from "../../language-layer/check-address-text.ts";
+import {
   createHeldCheckContent,
-  createRuleContent,
   type HeldCheck,
   mapChecksToHeldChecks,
   type RuleContent,
   type SymptomUnheld,
 } from "../../language-layer/rule-content.ts";
-import type { RuleSetCatalogue } from "../../language-layer/rule-sets-in-effect.ts";
+import {
+  createContentInEffect,
+  type RuleSetCatalogue,
+} from "../../language-layer/rule-sets-in-effect.ts";
 import type {
   Check,
   CheckAddress,
   CheckContent,
   Symptom,
   SymptomAddress,
+  SymptomCatalogue,
 } from "../../language-layer/symptom-catalogue.ts";
 import type { Result } from "../../result.ts";
 import type { ClauseAddress } from "../../rule-set/clause-address-types.ts";
 import {
   type ClauseIndex,
   createClauseIndex,
+  createMemberClauseIndex,
   readClauseEntries,
   readClauseEntry,
 } from "../../rule-set/clause-address.ts";
@@ -43,13 +51,16 @@ export type UpgradeCatalogue = RuleSetCatalogue & {
   readonly versionOneClauses: ClauseIndex<VersionOneClause>;
 };
 
+export type ToolUpgradeCatalogue = Omit<UpgradeCatalogue, "ruleSet">;
+
 export type HeldVersionOneContent<Field extends keyof Symptom = keyof Symptom> = {
   readonly checks: readonly HeldCheck<Field>[];
   readonly clauseChecks: ClauseChecks<HeldCheck<Field>>;
 };
 
 export type VersionOneContent = {
-  readonly catalogues: readonly UpgradeCatalogue[];
+  readonly toolCatalogue: SymptomCatalogue;
+  readonly clauses: ClauseIndex<VersionOneClause>;
   readonly clauseChecks: ClauseChecks;
   readonly held: Result<HeldVersionOneContent, SymptomUnheld>;
 };
@@ -91,17 +102,26 @@ export const createHeldVersionOneContent = (request: {
 };
 
 export const createVersionOneContent = (request: {
-  readonly catalogues: readonly UpgradeCatalogue[];
+  readonly tool: ToolUpgradeCatalogue;
+  readonly teams: readonly UpgradeCatalogue[];
 }): VersionOneContent => {
-  const { catalogues } = request;
-  const content = createRuleContent({ catalogues });
-  const versionOneClauses = catalogues.map((catalogue) => catalogue.versionOneClauses);
+  const { tool, teams } = request;
+  const content = createContentInEffect({ tool: tool.catalogue, teams });
+  const versionOneClauses = [tool, ...teams].map((catalogue) => catalogue.versionOneClauses);
   return {
-    catalogues,
+    toolCatalogue: tool.catalogue,
+    clauses: createMemberClauseIndex({
+      members: versionOneClauses.flatMap((index) => readClauseEntries({ index })),
+    }),
     clauseChecks: createClauseChecks({ versionOneClauses, content }),
     held: createHeldVersionOneContent({ content, versionOneClauses }),
   };
 };
+
+export const listToolCheckAddresses = (request: {
+  readonly tool: Pick<ToolUpgradeCatalogue, "catalogue">;
+}): readonly CheckAddressText[] =>
+  request.tool.catalogue.checks.map((check) => mapCheckToAddressText({ check }));
 
 export type SymptomReading =
   | { readonly reading: "named"; readonly symptom: SymptomAddress }

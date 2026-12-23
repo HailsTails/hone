@@ -15,7 +15,7 @@ import type { HeadRecord } from "../../../domain/records/upgrade/head-records.ts
 import type { RecordInput } from "../../../domain/records/upgrade/records-mapping.ts";
 import {
   createVersionOneContent,
-  type UpgradeCatalogue,
+  type ToolUpgradeCatalogue,
   type VersionOneClause,
 } from "../../../domain/records/upgrade/version-one-clauses.ts";
 import type { RepoPath } from "../../../domain/repository/repo-path-types.ts";
@@ -283,15 +283,12 @@ const createSettingsCatalogue = (request: {
     ],
   });
 
-  const catalogues: readonly UpgradeCatalogue[] = [
-    {
-      ruleSet: TOOL_RULE_SET,
-      catalogue: { ...settingsCatalogue, checks: [LOOP_KEYWORD_LOOPS] },
-      versionOneClauses,
-    },
-  ];
+  const tool: ToolUpgradeCatalogue = {
+    catalogue: { ...settingsCatalogue, checks: [LOOP_KEYWORD_LOOPS] },
+    versionOneClauses,
+  };
 
-  return { settingsCatalogue, versionOneClauses, catalogues };
+  return { settingsCatalogue, versionOneClauses, tool };
 };
 
 const createImportFixtures = (request: {
@@ -311,28 +308,25 @@ const createImportFixtures = (request: {
     findingSpecifics: ["outside-party"],
   };
 
-  const importCatalogues: readonly UpgradeCatalogue[] = [
-    {
-      ruleSet: TOOL_RULE_SET,
-      catalogue: {
-        ...settings.settingsCatalogue,
-        symptoms: [OUTSIDE_IMPORT],
-        reviewOnlyChecks: [],
-        checks: [importOrRequire],
-      },
-      versionOneClauses: createMemberClauseIndex({
-        members: [
-          {
-            clause: request.imports,
-            sight: { kind: "one-symptom", symptom: OUTSIDE_IMPORT_ADDRESS },
-            checks: [importOrRequire],
-          },
-        ],
-      }),
+  const importTool: ToolUpgradeCatalogue = {
+    catalogue: {
+      ...settings.settingsCatalogue,
+      symptoms: [OUTSIDE_IMPORT],
+      reviewOnlyChecks: [],
+      checks: [importOrRequire],
     },
-  ];
+    versionOneClauses: createMemberClauseIndex({
+      members: [
+        {
+          clause: request.imports,
+          sight: { kind: "one-symptom", symptom: OUTSIDE_IMPORT_ADDRESS },
+          checks: [importOrRequire],
+        },
+      ],
+    }),
+  };
 
-  return { ...settings, importCatalogues };
+  return { ...settings, importTool };
 };
 
 const createIdsLocation = (request: {
@@ -400,7 +394,7 @@ const createReadingFixtures = (request: {
   const planDefaults = {
     reading: reading,
     answered: [findingsOnLoops],
-    versionOne: createVersionOneContent({ catalogues: settings.catalogues }),
+    versionOne: createVersionOneContent({ tool: settings.tool, teams: [] }),
   };
 
   return { ...settings, selection, carveOutHead, reading, planDefaults };
@@ -678,13 +672,11 @@ describe("createUpgradePlan", () => {
         projectionFilesOf,
         settingsFormat,
         versionOne: createVersionOneContent({
-          catalogues: [
-            {
-              ruleSet: TOOL_RULE_SET,
-              catalogue: fixtures.settingsCatalogue,
-              versionOneClauses: fixtures.versionOneClauses,
-            },
-          ],
+          teams: [],
+          tool: {
+            catalogue: fixtures.settingsCatalogue,
+            versionOneClauses: fixtures.versionOneClauses,
+          },
         }),
       }),
     );
@@ -835,7 +827,7 @@ describe("createUpgradePlan", () => {
         settingsFile,
         recordsFolder,
         projectionFilesOf,
-        versionOne: createVersionOneContent({ catalogues: fixtures.importCatalogues }),
+        versionOne: createVersionOneContent({ tool: fixtures.importTool, teams: [] }),
         reading: createReading({
           selection: {
             ...fixtures.selection,
@@ -893,7 +885,7 @@ describe("createUpgradePlan", () => {
       settingsFile,
       recordsFolder,
       projectionFilesOf: projecting(NO_PROJECTION),
-      versionOne: createVersionOneContent({ catalogues: fixtures.importCatalogues }),
+      versionOne: createVersionOneContent({ tool: fixtures.importTool, teams: [] }),
       reading: createReading({
         selection: {
           ...fixtures.selection,
@@ -1095,17 +1087,14 @@ describe("createUpgradePlan", () => {
         reason: "kept",
       },
     };
-    const symptomUnheldCatalogues: readonly UpgradeCatalogue[] = [
-      {
-        ruleSet: TOOL_RULE_SET,
-        catalogue: {
-          ...fixtures.settingsCatalogue,
-          symptoms: [REBINDING],
-          checks: [LOOP_KEYWORD_LOOPS],
-        },
-        versionOneClauses: fixtures.versionOneClauses,
+    const symptomUnheldTool: ToolUpgradeCatalogue = {
+      catalogue: {
+        ...fixtures.settingsCatalogue,
+        symptoms: [REBINDING],
+        checks: [LOOP_KEYWORD_LOOPS],
       },
-    ];
+      versionOneClauses: fixtures.versionOneClauses,
+    };
 
     const planned = await createUpgradePlan(
       createPlanRequest({
@@ -1113,7 +1102,7 @@ describe("createUpgradePlan", () => {
         settingsFile,
         recordsFolder,
         projectionFilesOf: projecting(NO_PROJECTION),
-        versionOne: createVersionOneContent({ catalogues: symptomUnheldCatalogues }),
+        versionOne: createVersionOneContent({ tool: symptomUnheldTool, teams: [] }),
         reading: { ...fixtures.reading, heads: [head] },
         answered: [
           { kind: "authorised-location", record: location, answer: { reach: "whole-clause" } },
@@ -1148,13 +1137,11 @@ describe("createUpgradePlan", () => {
       recordsFolder,
       projectionFilesOf: projecting(NO_PROJECTION),
       versionOne: createVersionOneContent({
-        catalogues: [
-          {
-            ruleSet: TOOL_RULE_SET,
-            catalogue: { ...fixtures.settingsCatalogue, checks: [LOOP_KEYWORD_LOOPS] },
-            versionOneClauses: fixtures.versionOneClauses,
-          },
-        ],
+        teams: [],
+        tool: {
+          catalogue: { ...fixtures.settingsCatalogue, checks: [LOOP_KEYWORD_LOOPS] },
+          versionOneClauses: fixtures.versionOneClauses,
+        },
       }),
       reading: createReading({
         selection: {
@@ -1241,7 +1228,13 @@ describe("createUpgradePlan", () => {
         answered: [
           { kind: "authorised-location", record: location, answer: { reach: "whole-clause" } },
         ],
-        versionOne: createVersionOneContent({ catalogues: [] }),
+        versionOne: createVersionOneContent({
+          tool: {
+            catalogue: fixtures.settingsCatalogue,
+            versionOneClauses: createMemberClauseIndex({ members: [] }),
+          },
+          teams: [],
+        }),
       }),
     );
 

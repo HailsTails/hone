@@ -3,11 +3,11 @@ import { assert, describe, expect, it, vi } from "vitest";
 import type { DirectoryPort } from "../../../application/ports/file-system/directory-port.ts";
 import type { FileTextPort } from "../../../application/ports/file-system/file-text-port.ts";
 import { createAbsoluteRoot } from "../../../domain/repository/absolute-path.ts";
-import { TOOL_RULE_SET, createMemberClauseIndex } from "../../../domain/rule-set/clause-address.ts";
+import { createMemberClauseIndex } from "../../../domain/rule-set/clause-address.ts";
 import { createClauseAddress } from "../../../domain/rule-set/create-clause-address.ts";
 import { everyOk } from "../../../domain/settings/every-ok.ts";
 import { createPathPort } from "../../node/path-port.ts";
-import { readShippedCatalogues } from "./shipped-catalogues.ts";
+import { readShippedCatalogue } from "./shipped-catalogue.ts";
 
 const INSTALL_ROOT = "/install";
 
@@ -52,7 +52,7 @@ const createInstallPorts = (request: {
   },
 });
 
-describe("readShippedCatalogues", () => {
+describe("readShippedCatalogue", () => {
   it("reads the install's catalogue and version 1 clauses as Hone's own", () => {
     const installRoot = createAbsoluteRoot(INSTALL_ROOT);
     const loops = createClauseAddress("CD-15#loops");
@@ -65,40 +65,37 @@ describe("readShippedCatalogues", () => {
       members: [{ clause: loops.value, sight: { kind: "sees-no-symptom" }, checks: [] }],
     });
 
-    const shippedCatalogues = readShippedCatalogues({
+    const shippedCatalogue = readShippedCatalogue({
       fileText,
       directory,
       path: PATH,
       installRoot: installRoot.value,
     });
 
-    expect(shippedCatalogues).toEqual({
+    expect(shippedCatalogue).toEqual({
       outcome: "ok",
-      value: [
-        {
-          ruleSet: TOOL_RULE_SET,
-          catalogue: {
-            principles: [],
-            rules: [],
-            cases: [],
-            recipes: [],
-            recordKinds: [
-              {
-                name: "authorised-location",
-                title: "Authorised location",
-                phrase: "an authorised location",
-                todaysFormat: "authorised-location",
-              },
-              { name: "debt", title: "Debt", phrase: "debt", todaysFormat: "file-carve-out" },
-            ],
-            symptoms: [],
-            reviewOnlyChecks: [],
-            checks: [],
-            namedBans: [],
-          },
-          versionOneClauses,
+      value: {
+        catalogue: {
+          principles: [],
+          rules: [],
+          cases: [],
+          recipes: [],
+          recordKinds: [
+            {
+              name: "authorised-location",
+              title: "Authorised location",
+              phrase: "an authorised location",
+              todaysFormat: "authorised-location",
+            },
+            { name: "debt", title: "Debt", phrase: "debt", todaysFormat: "file-carve-out" },
+          ],
+          symptoms: [],
+          reviewOnlyChecks: [],
+          checks: [],
+          namedBans: [],
         },
-      ],
+        versionOneClauses,
+      },
     });
   });
 
@@ -116,14 +113,14 @@ describe("readShippedCatalogues", () => {
       },
     });
 
-    const shippedCatalogues = readShippedCatalogues({
+    const shippedCatalogue = readShippedCatalogue({
       fileText,
       directory,
       path: PATH,
       installRoot: installRoot.value,
     });
 
-    expect(shippedCatalogues).toEqual({
+    expect(shippedCatalogue).toEqual({
       outcome: "failed",
       error: {
         kind: "file-unreadable",
@@ -145,14 +142,14 @@ describe("readShippedCatalogues", () => {
       write: vi.fn<FileTextPort["write"]>(),
     };
 
-    const shippedCatalogues = readShippedCatalogues({
+    const shippedCatalogue = readShippedCatalogue({
       fileText,
       directory: UNLISTED,
       path: PATH,
       installRoot: installRoot.value,
     });
 
-    expect(shippedCatalogues).toEqual({
+    expect(shippedCatalogue).toEqual({
       outcome: "failed",
       error: {
         kind: "file-unreadable",
@@ -189,14 +186,14 @@ describe("readShippedCatalogues", () => {
       create: vi.fn<DirectoryPort["create"]>(),
     };
 
-    const shippedCatalogues = readShippedCatalogues({
+    const shippedCatalogue = readShippedCatalogue({
       fileText,
       directory,
       path: PATH,
       installRoot: installRoot,
     });
 
-    expect(shippedCatalogues).toEqual({
+    expect(shippedCatalogue).toEqual({
       outcome: "failed",
       error: { kind: "file-unreadable", path: "/install/rules", detail: "EACCES" },
     });
@@ -218,14 +215,14 @@ describe("readShippedCatalogues", () => {
       write: vi.fn<FileTextPort["write"]>(),
     };
 
-    const shippedCatalogues = readShippedCatalogues({
+    const shippedCatalogue = readShippedCatalogue({
       fileText,
       directory: UNLISTED,
       path: PATH,
       installRoot: installRoot.value,
     });
 
-    expect(shippedCatalogues).toEqual({
+    expect(shippedCatalogue).toEqual({
       outcome: "failed",
       error: {
         kind: "file-unreadable",

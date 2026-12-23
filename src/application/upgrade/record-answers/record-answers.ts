@@ -18,7 +18,6 @@ import {
   compareClauseAddresses,
 } from "../../../domain/rule-set/clause-address.ts";
 import type { EngineId } from "../../../domain/rule-set/identifier-types.ts";
-import { compareRuleSets } from "../../../domain/rule-set/rule-set-facts.ts";
 import type {
   AuthorisedLocationRecord,
   CarveOutAnswered,
@@ -32,10 +31,8 @@ export type RecordAnswersRequest = {
   readonly records: readonly ExceptionRecord[];
   readonly governed: GovernanceResult;
   readonly runs: readonly GovernedRun[];
-  readonly versionOne: Catalogued;
+  readonly versionOne: Pick<VersionOneContent, "clauses" | "clauseChecks">;
 };
-
-type Catalogued = Pick<VersionOneContent, "catalogues" | "clauseChecks">;
 
 const attributionFailureOf = (request: { readonly finding: Finding }): OracleFailure => ({
   kind: "finding-not-attributable",
@@ -68,10 +65,6 @@ const mapFindingToChecks = (
   request: Pick<RecordAnswersRequest, "versionOne"> & { readonly finding: Finding },
 ): readonly Check[] => {
   const { finding } = request;
-  const held = request.versionOne.catalogues.find(
-    ({ ruleSet }) => compareRuleSets({ left: ruleSet, right: finding.clause.ruleSet }) === "same",
-  );
-  if (held === undefined) return [];
   const measured = mapClauseToMeasuredChecks({
     versionOne: request.versionOne,
     clause: finding.clause,
@@ -79,7 +72,7 @@ const mapFindingToChecks = (
     mechanism: finding.mechanism,
   });
   if (finding.check !== undefined) return measured;
-  const reading = mapFindingToSymptomReading({ clauses: held.versionOneClauses, finding });
+  const reading = mapFindingToSymptomReading({ clauses: request.versionOne.clauses, finding });
   if (reading.reading !== "named") return [];
   const matches = measured.filter(({ symptom }) => symptom.name === reading.symptom.name);
   return matches.length === 1 ? matches : [];

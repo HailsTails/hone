@@ -197,7 +197,7 @@ const createInputFixtures = (request: { readonly loops: ClauseAddress }) => {
       clauseSettings: createMemberClauseIndex({ members: [] }),
       checkEditions: "pinned",
     },
-    versionOne: createVersionOneContent({ catalogues: [] }),
+    versionOne: createVersionOneContent({ tool: fixtures.upgradeCatalogue, teams: [] }),
     moduleExtension: ".ts",
     path: { join: vi.fn() },
     modules: { load: vi.fn() },
@@ -230,7 +230,7 @@ const createPassFixtures = (request: { readonly loops: ClauseAddress }) => {
         members: [{ clause: request.loops, choice: { state: "run", mechanism: "eslint" } }],
       }),
     },
-    versionOne: createVersionOneContent({ catalogues: [fixtures.eslintUpgradeCatalogue] }),
+    versionOne: createVersionOneContent({ tool: fixtures.eslintUpgradeCatalogue, teams: [] }),
     sources: {
       ...fixtures.input.sources,
       ruleSetRoot: vi.fn().mockReturnValue({ outcome: "ok", value: INSTALL }),
@@ -317,11 +317,19 @@ describe("createNamedVersionOneEnginePass", () => {
   it("refuses a legacy selection whose clause cannot be matched to a named check", async () => {
     const loops = createClauseAddress("CD-15#loops");
     assert(loops.outcome === "ok");
-    const { input } = createPassFixtures({ loops: loops.value });
+    const { input, upgradeCatalogue } = createPassFixtures({ loops: loops.value });
     const roots = everyOk({ entries: [REPO, INSTALL] as const, resolve: createAbsoluteRoot });
     assert(roots.outcome === "ok");
     const [repoRoot, installRoot] = roots.value;
-    const pass = createNamedVersionOneEnginePass({ ...input, repoRoot, installRoot });
+    const pass = createNamedVersionOneEnginePass({
+      ...input,
+      repoRoot,
+      installRoot,
+      versionOne: createVersionOneContent({
+        tool: { ...upgradeCatalogue, versionOneClauses: createMemberClauseIndex({ members: [] }) },
+        teams: [],
+      }),
+    });
 
     const found = await pass.findingsFor({ records: [] });
 
@@ -361,7 +369,7 @@ describe("createNamedVersionOneEnginePass", () => {
       ...fixtures.input,
       repoRoot,
       installRoot,
-      versionOne: createVersionOneContent({ catalogues: [fixtures.upgradeCatalogue] }),
+      versionOne: createVersionOneContent({ tool: fixtures.upgradeCatalogue, teams: [] }),
       sources: {
         ...fixtures.input.sources,
         ruleSetRoot: vi.fn().mockReturnValue({ outcome: "ok", value: installRoot }),
@@ -419,7 +427,7 @@ describe("createNamedVersionOneEnginePass", () => {
       ...input,
       repoRoot,
       installRoot,
-      versionOne: createVersionOneContent({ catalogues: [upgradeCatalogue] }),
+      versionOne: createVersionOneContent({ tool: upgradeCatalogue, teams: [] }),
       sources: {
         ...input.sources,
         ruleSetRoot: vi.fn().mockReturnValue({ outcome: "ok", value: installRoot }),
@@ -470,7 +478,7 @@ describe("createNamedVersionOneEnginePass", () => {
       repoRoot,
       installRoot,
       tree: { unchecked: [], tracked: [source, declaration], declaredConfigRoots: [] },
-      versionOne: createVersionOneContent({ catalogues: [upgradeCatalogue] }),
+      versionOne: createVersionOneContent({ tool: upgradeCatalogue, teams: [] }),
       sources: {
         ...input.sources,
         ruleSetRoot: vi.fn().mockReturnValue({ outcome: "ok", value: installRoot }),
@@ -496,7 +504,7 @@ describe("createNamedVersionOneEnginePass", () => {
     });
   });
 
-  it("runs a team rule set's checks with their own rule set, though its catalogue is listed before Hone's", async () => {
+  it("runs a team rule set's checks with their own rule set", async () => {
     const loops = createClauseAddress("CD-15#loops");
     assert(loops.outcome === "ok");
     const { input, createTeamCatalogue, catalogueHeld, upgradeCatalogue } = createPassFixtures({
@@ -522,7 +530,7 @@ describe("createNamedVersionOneEnginePass", () => {
       ...input,
       repoRoot,
       installRoot,
-      versionOne: createVersionOneContent({ catalogues: [teamCatalogue, upgradeCatalogue] }),
+      versionOne: createVersionOneContent({ tool: upgradeCatalogue, teams: [teamCatalogue] }),
       sources: {
         ...input.sources,
         ruleSetRoot: vi.fn().mockReturnValue({ outcome: "ok", value: installRoot }),
@@ -663,30 +671,6 @@ describe("createNamedVersionOneEnginePass", () => {
     });
   });
 
-  it("refuses when Hone's own catalogue is not among the upgrade's catalogues", async () => {
-    const loops = createClauseAddress("CD-15#loops");
-    assert(loops.outcome === "ok");
-    const fixtures = createPassFixtures({ loops: loops.value });
-    const roots = everyOk({ entries: [REPO, INSTALL] as const, resolve: createAbsoluteRoot });
-    assert(roots.outcome === "ok");
-    const [repoRoot, installRoot] = roots.value;
-    const acmeName = createRuleSetName("acme");
-    assert(acmeName.outcome === "ok");
-    const pass = createNamedVersionOneEnginePass({
-      ...fixtures.input,
-      repoRoot,
-      installRoot,
-      versionOne: createVersionOneContent({
-        catalogues: [{ ...fixtures.upgradeCatalogue, ruleSet: { name: acmeName.value } }],
-      }),
-    });
-
-    const found = await pass.findingsFor({ records: [] });
-
-    expect(found).toEqual({ outcome: "failed", error: { kind: "tool-catalogue-missing" } });
-    expect(fixtures.input.checkProjection).not.toHaveBeenCalled();
-  });
-
   it("refuses with the settings failure when version 1's check bindings cannot be read", async () => {
     const loops = createClauseAddress("CD-15#loops");
     assert(loops.outcome === "ok");
@@ -698,7 +682,7 @@ describe("createNamedVersionOneEnginePass", () => {
       ...fixtures.input,
       repoRoot,
       installRoot,
-      versionOne: createVersionOneContent({ catalogues: [fixtures.upgradeCatalogue] }),
+      versionOne: createVersionOneContent({ tool: fixtures.upgradeCatalogue, teams: [] }),
       sources: {
         ...fixtures.input.sources,
         ruleSetRoot: vi.fn().mockReturnValue({
@@ -741,7 +725,7 @@ describe("createNamedVersionOneEnginePass", () => {
       ...fixtures.input,
       repoRoot,
       installRoot,
-      versionOne: createVersionOneContent({ catalogues: [fixtures.upgradeCatalogue] }),
+      versionOne: createVersionOneContent({ tool: fixtures.upgradeCatalogue, teams: [] }),
       sources: {
         ...fixtures.input.sources,
         ruleSetRoot: vi.fn().mockReturnValue({ outcome: "ok", value: installRoot }),
@@ -783,12 +767,11 @@ describe("createNamedVersionOneEnginePass", () => {
       repoRoot,
       installRoot,
       versionOne: createVersionOneContent({
-        catalogues: [
-          {
-            ...fixtures.upgradeCatalogue,
-            catalogue: { ...fixtures.catalogue, symptoms: [] },
-          },
-        ],
+        tool: {
+          ...fixtures.upgradeCatalogue,
+          catalogue: { ...fixtures.catalogue, symptoms: [] },
+        },
+        teams: [],
       }),
       sources: {
         ...fixtures.input.sources,

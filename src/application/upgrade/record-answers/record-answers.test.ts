@@ -14,7 +14,7 @@ import type { ExceptionRecord } from "../../../domain/records/discipline-excepti
 import type { GovernanceResult } from "../../../domain/records/discipline-exceptions/governance.ts";
 import {
   createVersionOneContent,
-  type UpgradeCatalogue,
+  type ToolUpgradeCatalogue,
 } from "../../../domain/records/upgrade/version-one-clauses.ts";
 import type { RepoPath } from "../../../domain/repository/repo-path-types.ts";
 import { createRepoPath } from "../../../domain/repository/repo-path.ts";
@@ -129,42 +129,39 @@ const createSettingsCatalogue = (request: {
     namedBans: [],
   };
 
-  const catalogues: readonly UpgradeCatalogue[] = [
-    {
-      ruleSet: TOOL_RULE_SET,
-      catalogue: settingsCatalogue,
-      versionOneClauses: createMemberClauseIndex({
-        members: [
-          {
-            clause: request.loops,
-            sight: {
-              kind: "one-symptom",
-              symptom: { ruleSet: TOOL_RULE_SET, name: "loop-keyword" },
-            },
-            checks: [LOOP_KEYWORD_LOOPS],
+  const tool: ToolUpgradeCatalogue = {
+    catalogue: settingsCatalogue,
+    versionOneClauses: createMemberClauseIndex({
+      members: [
+        {
+          clause: request.loops,
+          sight: {
+            kind: "one-symptom",
+            symptom: { ruleSet: TOOL_RULE_SET, name: "loop-keyword" },
           },
-          {
-            clause: request.testBody,
-            sight: {
-              kind: "symptom-by-form",
-              forms: [
-                { form: "a-for-loop", symptom: { ruleSet: TOOL_RULE_SET, name: "loop-keyword" } },
-                { form: "a-let", symptom: { ruleSet: TOOL_RULE_SET, name: "rebinding" } },
-              ],
-            },
-            checks: [LOOP_KEYWORD_TEST_BODY, REBINDING_TEST_BODY],
+          checks: [LOOP_KEYWORD_LOOPS],
+        },
+        {
+          clause: request.testBody,
+          sight: {
+            kind: "symptom-by-form",
+            forms: [
+              { form: "a-for-loop", symptom: { ruleSet: TOOL_RULE_SET, name: "loop-keyword" } },
+              { form: "a-let", symptom: { ruleSet: TOOL_RULE_SET, name: "rebinding" } },
+            ],
           },
-          {
-            clause: request.layering,
-            sight: { kind: "one-symptom", symptom: { ruleSet: TOOL_RULE_SET, name: "rebinding" } },
-            checks: [],
-          },
-        ],
-      }),
-    },
-  ];
+          checks: [LOOP_KEYWORD_TEST_BODY, REBINDING_TEST_BODY],
+        },
+        {
+          clause: request.layering,
+          sight: { kind: "one-symptom", symptom: { ruleSet: TOOL_RULE_SET, name: "rebinding" } },
+          checks: [],
+        },
+      ],
+    }),
+  };
 
-  return { catalogues };
+  return { tool };
 };
 
 const createFileFixtures = (request: {
@@ -228,7 +225,7 @@ describe("createRecordAnswers crediting a file carve-out with the findings it ex
         exempted: [{ finding: files.loopFinding, by: [files.carveOut] }],
       },
       runs: [],
-      versionOne: createVersionOneContent({ catalogues: fixtures.catalogues }),
+      versionOne: createVersionOneContent({ tool: fixtures.tool, teams: [] }),
     });
 
     expect(recordAnswers).toEqual({
@@ -274,7 +271,7 @@ describe("createRecordAnswers crediting a file carve-out with the findings it ex
         ],
       },
       runs: [],
-      versionOne: createVersionOneContent({ catalogues: fixtures.catalogues }),
+      versionOne: createVersionOneContent({ tool: fixtures.tool, teams: [] }),
     });
 
     expect(recordAnswers).toEqual({
@@ -313,7 +310,7 @@ describe("createRecordAnswers crediting a file carve-out with the findings it ex
         ],
       },
       runs: [],
-      versionOne: createVersionOneContent({ catalogues: fixtures.catalogues }),
+      versionOne: createVersionOneContent({ tool: fixtures.tool, teams: [] }),
     });
 
     expect(recordAnswers).toEqual({
@@ -351,7 +348,7 @@ describe("createRecordAnswers crediting a file carve-out with the findings it ex
         ],
       },
       runs: [],
-      versionOne: createVersionOneContent({ catalogues: fixtures.catalogues }),
+      versionOne: createVersionOneContent({ tool: fixtures.tool, teams: [] }),
     });
 
     expect(recordAnswers).toEqual({
@@ -386,7 +383,7 @@ describe("createRecordAnswers crediting a file carve-out with the findings it ex
       records: [carveOut],
       governed: { ...NOTHING_GOVERNED, exempted: [{ finding: letFinding, by: [carveOut] }] },
       runs: [],
-      versionOne: createVersionOneContent({ catalogues: fixtures.catalogues }),
+      versionOne: createVersionOneContent({ tool: fixtures.tool, teams: [] }),
     });
 
     expect(recordAnswers).toEqual({
@@ -422,7 +419,7 @@ describe("createRecordAnswers crediting a file carve-out with the findings it ex
       records: [carveOut],
       governed: { ...NOTHING_GOVERNED, exempted: [{ finding: eslintFinding, by: [carveOut] }] },
       runs: [],
-      versionOne: createVersionOneContent({ catalogues: fixtures.catalogues }),
+      versionOne: createVersionOneContent({ tool: fixtures.tool, teams: [] }),
     });
 
     expect(recordAnswers).toEqual({
@@ -436,7 +433,39 @@ describe("createRecordAnswers crediting a file carve-out with the findings it ex
     });
   });
 
-  it("fails when a finding's clause belongs to a rule set with no catalogue", () => {
+  it("fails when a finding's clause belongs to a team's rule set that isn't there", () => {
+    const addresses = everyOk({ entries: SETTINGS_ADDRESSES, resolve: createClauseAddress });
+    assert(addresses.outcome === "ok");
+    const [loops, testBody, layering] = addresses.value;
+    const fixtures = createSettingsCatalogue({ loops, testBody, layering });
+    const srcA = createRepoPath("src/a.ts");
+    assert(srcA.outcome === "ok");
+    const files = createFileFixtures({ loops, testBody, file: srcA.value });
+    const teamLoops = createClauseAddress("acme/CD-15#loops");
+    assert(teamLoops.outcome === "ok");
+
+    const carveOut: ExceptionRecord = { ...files.carveOut, clause: teamLoops.value };
+    const finding: Finding = { ...files.loopFinding, clause: teamLoops.value };
+
+    const recordAnswers = createRecordAnswers({
+      records: [carveOut],
+      governed: { ...NOTHING_GOVERNED, exempted: [{ finding, by: [carveOut] }] },
+      runs: [],
+      versionOne: createVersionOneContent({ tool: fixtures.tool, teams: [] }),
+    });
+
+    expect(recordAnswers).toEqual({
+      outcome: "failed",
+      error: {
+        kind: "finding-not-attributable",
+        clause: "acme/CD-15#loops",
+        file: "src/a.ts",
+        check: "loop-keyword#loops",
+      },
+    });
+  });
+
+  it("fails when a finding's clause isn't one of Hone's version 1 clauses", () => {
     const addresses = everyOk({ entries: SETTINGS_ADDRESSES, resolve: createClauseAddress });
     assert(addresses.outcome === "ok");
     const [loops, testBody] = addresses.value;
@@ -451,7 +480,23 @@ describe("createRecordAnswers crediting a file carve-out with the findings it ex
         exempted: [{ finding: files.loopFinding, by: [files.carveOut] }],
       },
       runs: [],
-      versionOne: createVersionOneContent({ catalogues: [] }),
+      versionOne: createVersionOneContent({
+        tool: {
+          catalogue: {
+            principles: [],
+            rules: [],
+            cases: [],
+            recipes: [],
+            recordKinds: [],
+            symptoms: [],
+            reviewOnlyChecks: [],
+            checks: [],
+            namedBans: [],
+          },
+          versionOneClauses: createMemberClauseIndex({ members: [] }),
+        },
+        teams: [],
+      }),
     });
 
     expect(recordAnswers).toEqual({
@@ -486,7 +531,7 @@ describe("createRecordAnswers crediting a file carve-out with the findings it ex
         ],
       },
       runs: [],
-      versionOne: createVersionOneContent({ catalogues: fixtures.catalogues }),
+      versionOne: createVersionOneContent({ tool: fixtures.tool, teams: [] }),
     });
 
     expect(recordAnswers).toEqual({
@@ -515,7 +560,7 @@ describe("createRecordAnswers answering a file carve-out that exempted no findin
       records: [files.carveOut],
       governed: { ...NOTHING_GOVERNED, stale: [files.carveOut] },
       runs: [],
-      versionOne: createVersionOneContent({ catalogues: fixtures.catalogues }),
+      versionOne: createVersionOneContent({ tool: fixtures.tool, teams: [] }),
     });
 
     expect(recordAnswers).toEqual({
@@ -543,7 +588,7 @@ describe("createRecordAnswers answering a file carve-out that exempted no findin
           coverableKinds: ["inline-disable"],
         },
       ],
-      versionOne: createVersionOneContent({ catalogues: fixtures.catalogues }),
+      versionOne: createVersionOneContent({ tool: fixtures.tool, teams: [] }),
     });
 
     expect(recordAnswers).toEqual({
@@ -571,7 +616,7 @@ describe("createRecordAnswers answering a file carve-out that exempted no findin
       records: [files.carveOut],
       governed: NOTHING_GOVERNED,
       runs: [],
-      versionOne: createVersionOneContent({ catalogues: fixtures.catalogues }),
+      versionOne: createVersionOneContent({ tool: fixtures.tool, teams: [] }),
     });
 
     expect(recordAnswers).toEqual({
@@ -604,7 +649,7 @@ describe("createRecordAnswers answering a file carve-out that exempted no findin
       runs: [
         { mechanism: AUDIT, nativeExceptions: [elsewhere], coverableKinds: ["inline-disable"] },
       ],
-      versionOne: createVersionOneContent({ catalogues: fixtures.catalogues }),
+      versionOne: createVersionOneContent({ tool: fixtures.tool, teams: [] }),
     });
 
     expect(recordAnswers).toEqual({
@@ -635,7 +680,7 @@ describe("createRecordAnswers answering a file carve-out that exempted no findin
         doublyHeld: [{ clause: loops, file: srcA.value, mechanism: AUDIT }],
       },
       runs: [],
-      versionOne: createVersionOneContent({ catalogues: fixtures.catalogues }),
+      versionOne: createVersionOneContent({ tool: fixtures.tool, teams: [] }),
     });
 
     expect(recordAnswers).toEqual({
@@ -662,7 +707,7 @@ describe("createRecordAnswers crediting an authorised location with the findings
         exempted: [{ finding: files.loopFinding, by: [files.authorisedOnLoops] }],
       },
       runs: [],
-      versionOne: createVersionOneContent({ catalogues: fixtures.catalogues }),
+      versionOne: createVersionOneContent({ tool: fixtures.tool, teams: [] }),
     });
 
     expect(recordAnswers).toEqual({
@@ -707,7 +752,7 @@ describe("createRecordAnswers crediting an authorised location with the findings
         ],
       },
       runs: [],
-      versionOne: createVersionOneContent({ catalogues: fixtures.catalogues }),
+      versionOne: createVersionOneContent({ tool: fixtures.tool, teams: [] }),
     });
 
     expect(recordAnswers).toEqual({
@@ -738,13 +783,13 @@ describe("createRecordAnswers crediting an authorised location with the findings
       records: [files.authorised],
       governed: { ...NOTHING_GOVERNED, stale: [files.authorised] },
       runs: [],
-      versionOne: createVersionOneContent({ catalogues: fixtures.catalogues }),
+      versionOne: createVersionOneContent({ tool: fixtures.tool, teams: [] }),
     });
     const unusedAnswers = createRecordAnswers({
       records: [files.authorised],
       governed: NOTHING_GOVERNED,
       runs: [],
-      versionOne: createVersionOneContent({ catalogues: fixtures.catalogues }),
+      versionOne: createVersionOneContent({ tool: fixtures.tool, teams: [] }),
     });
 
     expect(staleAnswers).toEqual({
@@ -790,7 +835,7 @@ describe("createRecordAnswers crediting an authorised location with the findings
         ],
       },
       runs: [],
-      versionOne: createVersionOneContent({ catalogues: fixtures.catalogues }),
+      versionOne: createVersionOneContent({ tool: fixtures.tool, teams: [] }),
     });
 
     expect(recordAnswers).toEqual({
@@ -824,7 +869,7 @@ describe("createRecordAnswers over every record of the file", () => {
       records: [files.authorised, files.carveOut, second],
       governed: { ...NOTHING_GOVERNED, stale: [files.carveOut, second] },
       runs: [],
-      versionOne: createVersionOneContent({ catalogues: fixtures.catalogues }),
+      versionOne: createVersionOneContent({ tool: fixtures.tool, teams: [] }),
     });
 
     expect(recordAnswers).toEqual({
@@ -873,7 +918,7 @@ describe("createRecordAnswers over every record of the file", () => {
       records: [clauseWide, files.authorised],
       governed: NOTHING_GOVERNED,
       runs: [],
-      versionOne: createVersionOneContent({ catalogues: fixtures.catalogues }),
+      versionOne: createVersionOneContent({ tool: fixtures.tool, teams: [] }),
     });
 
     expect(recordAnswers).toEqual({
