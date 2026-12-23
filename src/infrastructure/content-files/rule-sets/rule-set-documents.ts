@@ -1,17 +1,14 @@
 import { z } from "zod";
 
 import type { FileTextPort } from "../../../application/ports/file-system/file-text-port.ts";
+import type { FieldPath, FieldRefused } from "../../../domain/report/field-refused.ts";
 import type { CatalogueReadFailure } from "../../../domain/report/load-failure.ts";
 import type { Result } from "../../../domain/result.ts";
 import { CHECK_SETTING_KINDS } from "../../../domain/rule-set/authored-rule-set-types.ts";
 import type { AlongsideFile, SourceCase } from "../../../domain/rule-set/rule-set-types.ts";
 import type { SourceCaseFault } from "../../../domain/rule-set/source-case-fault.ts";
 import { RESERVED_EDITION_SETTING } from "../../../domain/settings/clause-settings/edition-pin.ts";
-import {
-  JSON_KIND_NAMES,
-  jsonKindOf,
-  sameJsonValue,
-} from "../../../domain/settings/json-values/json-kind.ts";
+import { jsonKindOf, sameJsonValue } from "../../../domain/settings/json-values/json-kind.ts";
 import type {
   DeepReadonlyKeepingTuples,
   Equal,
@@ -154,38 +151,70 @@ export const isSourceCaseSchemaEqual: Equal<
   SourceCase
 > = true;
 
-const clauseSettingDeclarationSchema = z
-  .strictObject({
-    kind: z.enum(CHECK_SETTING_KINDS).optional(),
-    default: z.json(),
-    choices: z.array(z.json()).min(1).optional(),
-  })
-  .superRefine((declaration, context) => {
-    if (declaration.choices === undefined) return;
-    const defaultKind = jsonKindOf({ value: declaration.default });
-    if (declaration.choices.some((choice) => jsonKindOf({ value: choice }) !== defaultKind)) {
-      context.addIssue({
-        code: "custom",
-        path: ["choices"],
-        message: `every choice must be ${JSON_KIND_NAMES[defaultKind]}, as the default is`,
-      });
-    }
-    if (
-      !declaration.choices.some(
-        (choice) => sameJsonValue({ left: choice, right: declaration.default }) === "same",
-      )
-    ) {
-      context.addIssue({
-        code: "custom",
-        path: ["default"],
-        message: "the default must be one of the choices",
-      });
-    }
-  });
+const clauseSettingDeclarationSchema = z.strictObject({
+  kind: z.enum(CHECK_SETTING_KINDS).optional(),
+  default: z.json(),
+  choices: z.array(z.json()).min(1).optional(),
+});
 
 export const clauseSettingDeclarationsSchema = z
   .record(z.string().min(1), clauseSettingDeclarationSchema)
-  .default({})
-  .refine((declarations) => !Object.hasOwn(declarations, RESERVED_EDITION_SETTING), {
-    error: `${RESERVED_EDITION_SETTING} is reserved for the clause's editions; declare them under editions`,
-  });
+  .default({});
+
+type ClauseSettingDeclarationWire = z.output<typeof clauseSettingDeclarationSchema>;
+
+const mapDeclarationToRefusedFields = (request: {
+  readonly path: FieldPath;
+  readonly declaration: ClauseSettingDeclarationWire;
+}): readonly FieldRefused[] => {
+  const { choices, default: declared } = request.declaration;
+  if (choices === undefined) {
+    return [];
+  }
+  const expected = jsonKindOf({ value: declared });
+  const unlike = choices.flatMap((choice, index): readonly FieldRefused[] =>
+    jsonKindOf({ value: choice }) === expected
+      ? []
+      : [
+          {
+            kind: "field-refused",
+            path: [...request.path, "choices", index],
+            refusal: { kind: "kind-unlike-default", expected },
+          },
+        ],
+  );
+  return choices.some((choice) => sameJsonValue({ left: choice, right: declared }) === "same")
+    ? unlike
+    : [
+        ...unlike,
+        {
+          kind: "field-refused",
+          path: [...request.path, "default"],
+          refusal: { kind: "default-not-a-choice" },
+        },
+      ];
+};
+
+export const mapSettingDeclarationsToRefusedFields = (request: {
+  readonly path: FieldPath;
+  readonly declarations: z.output<typeof clauseSettingDeclarationsSchema>;
+}): readonly FieldRefused[] => {
+  const reserved: readonly FieldRefused[] = Object.hasOwn(
+    request.declarations,
+    RESERVED_EDITION_SETTING,
+  )
+    ? [
+        {
+          kind: "field-refused",
+          path: [...request.path, RESERVED_EDITION_SETTING],
+          refusal: { kind: "setting-reserved-for-editions" },
+        },
+      ]
+    : [];
+  return [
+    ...reserved,
+    ...Object.entries(request.declarations).flatMap(([name, declaration]) =>
+      mapDeclarationToRefusedFields({ path: [...request.path, name], declaration }),
+    ),
+  ];
+};

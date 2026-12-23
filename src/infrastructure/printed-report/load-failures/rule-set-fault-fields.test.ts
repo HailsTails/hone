@@ -38,6 +38,21 @@ describe("RULE_SET_FAULT_FIELDS", () => {
       carried: /^✖ flag\.3\b[^\n]*\n✖ [^\n]*\btwo-cores\b[^\n]*\bcore\b[^\n]*$/u,
     },
     {
+      name: "each refused field of a piece file, on a line of its own",
+      createFault: () => ({
+        kind: "fields-refused",
+        fields: [
+          {
+            kind: "field-refused",
+            path: ["clauses", 0, "editions", 1],
+            refusal: { kind: "entry-out-of-order", previous: "2" },
+          },
+          { kind: "field-refused", path: [], refusal: { kind: "missing" } },
+        ],
+      }),
+      carried: /^✖ clauses\.0\.editions\.1 [^\n]*\b2\b[^\n]*\n✖ the whole file\b/u,
+    },
+    {
       name: "a folder that resolves to no path",
       createFault: ({ ruleSet }) => ({ kind: "folder-unresolvable", ruleSet }),
       carried: /\bacme\b/u,
