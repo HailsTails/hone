@@ -26,6 +26,8 @@ import { checkChoiceRefusalSchema } from "./check-choice-refusal-schema.ts";
 import { fieldRefusedSchema } from "./field-refused-schema.ts";
 import { gitFailureSchema } from "./git-failure-schema.ts";
 import { recordsFailureSchema } from "./records-failure-schema.ts";
+import { ruleSetFaultSchema } from "./rule-set-fault-schema.ts";
+import { versionOneSettingsFaultSchema } from "./version-one-settings-fault-schema.ts";
 
 const engineSchema = z.strictObject({ name: engineIdSchema });
 
@@ -324,6 +326,10 @@ const malformedDetailSchema = z.discriminatedUnion("kind", [
     faults: z.array(settingsFaultSchema).readonly(),
   }),
   z.strictObject({
+    kind: z.literal("version-one-settings"),
+    faults: z.array(versionOneSettingsFaultSchema).readonly(),
+  }),
+  z.strictObject({
     kind: z.literal("exceptions-file"),
     faults: z.array(exceptionsFileFaultSchema).readonly(),
   }),
@@ -350,7 +356,11 @@ const catalogueReadFailureSchema = z.discriminatedUnion("kind", [
     detail: malformedDetailSchema,
   }),
   z.strictObject({ kind: z.literal("unsupported-version"), path: z.string(), found: z.unknown() }),
-  z.strictObject({ kind: z.literal("rule-set-invalid"), path: z.string(), detail: z.string() }),
+  z.strictObject({
+    kind: z.literal("rule-set-invalid"),
+    path: z.string(),
+    fault: ruleSetFaultSchema,
+  }),
   z.strictObject({ kind: z.literal("rule-set-not-upgraded"), path: z.string() }),
   z.strictObject({ kind: z.literal("item-facts-in-page"), path: z.string() }),
 ]);

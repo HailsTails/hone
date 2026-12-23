@@ -1,10 +1,7 @@
-import { z } from "zod";
-
 import type { DirectoryPort } from "../../../application/ports/file-system/directory-port.ts";
 import type { FileTextPort } from "../../../application/ports/file-system/file-text-port.ts";
 import type { PathPort } from "../../../application/ports/host/path-port.ts";
 import type { FactsBlockFault } from "../../../domain/language-layer/item-fault.ts";
-import { SYMPTOM_CATALOGUE_SEGMENTS } from "../../../domain/language-layer/symptom-catalogue-location.ts";
 import type { VersionTwoLoadFailure } from "../../../domain/report/load-failure.ts";
 import type { AbsolutePath } from "../../../domain/repository/absolute-path-types.ts";
 import type { Result } from "../../../domain/result.ts";
@@ -17,6 +14,7 @@ import {
   mapPathsToItemFiles,
 } from "../../content-files/item-folders/item-identity.ts";
 import { filesUnder } from "../../content-files/item-folders/item-listing.ts";
+import { createItemRoot } from "../../content-files/item-folders/item-root.ts";
 import {
   type ItemTexts,
   mapFactsPageToItemTexts,
@@ -36,8 +34,6 @@ export type MovedFile = {
   readonly folder: AbsolutePath;
   readonly text: string;
 };
-
-const placeSchema = z.strictObject({ path: absolutePathSchema, folder: absolutePathSchema });
 
 type ItemsSource = {
   readonly fileText: FileTextPort;
@@ -105,24 +101,18 @@ const readHeldFiles = (
 
 const mapFileToMove = (
   request: PlacedFiles & { readonly file: ItemFile; readonly lineBreaks: LineBreaks },
-): Result<MovedFile, VersionTwoLoadFailure> => {
+): MovedFile => {
   const { file, lineBreaks } = request;
-  const joined = request.path.join({ segments: [request.itemRoot, file.path] });
+  const path = absolutePathSchema.parse(
+    request.path.join({ segments: [request.itemRoot, file.path] }),
+  );
   const role = mapPathToFileRole({ path: file.path });
   const lineBreak = role === "page" ? lineBreaks.page : lineBreaks.facts;
-  const placed = placeSchema.safeParse({
-    path: joined,
-    folder: request.path.directoryOf({ path: joined }),
-  });
-  return placed.success
-    ? {
-        outcome: "ok",
-        value: { ...placed.data, text: mapBrokenToFileText({ text: file.text, lineBreak }) },
-      }
-    : {
-        outcome: "failed",
-        error: { kind: "file-unwritable", path: joined, detail: "is not an absolute path" },
-      };
+  return {
+    path,
+    folder: absolutePathSchema.parse(request.path.directoryOf({ path })),
+    text: mapBrokenToFileText({ text: file.text, lineBreak }),
+  };
 };
 
 const mapFilesToMoves = (
@@ -133,10 +123,10 @@ const mapFilesToMoves = (
 ): Moves =>
   request.itemFiles.outcome === "failed"
     ? createMalformed({ ...request, refused: request.itemFiles.error })
-    : everyOk({
-        entries: request.itemFiles.value,
-        resolve: (file) => mapFileToMove({ ...request, file }),
-      });
+    : {
+        outcome: "ok",
+        value: request.itemFiles.value.map((file) => mapFileToMove({ ...request, file })),
+      };
 
 const mapFactsPageToFiles = (
   request: ItemMoveRequest & { readonly texts: FactsBlockTexts },
@@ -218,20 +208,11 @@ const readMovesOfItem = (request: PlacedFiles & { readonly paths: readonly strin
 };
 
 export const readItemMoves = (request: ItemsSource): Moves => {
-  const joined = request.path.join({
-    segments: [request.ruleSetRoot, ...SYMPTOM_CATALOGUE_SEGMENTS],
-  });
-  const itemRoot = absolutePathSchema.safeParse(joined);
-  if (!itemRoot.success) {
-    return {
-      outcome: "failed",
-      error: { kind: "file-unreadable", path: joined, detail: "is not an absolute path" },
-    };
-  }
-  if (request.fileText.exists({ path: itemRoot.data }) === "absent") {
+  const itemRoot = createItemRoot(request);
+  if (request.fileText.exists({ path: itemRoot }) === "absent") {
     return { outcome: "ok", value: [] };
   }
-  const listed = filesUnder({ ...request, root: itemRoot.data });
+  const listed = filesUnder({ ...request, root: itemRoot });
   if (listed.outcome === "failed") {
     return {
       outcome: "failed",
@@ -240,12 +221,11 @@ export const readItemMoves = (request: ItemsSource): Moves => {
   }
   const paired = mapPathsToItemFiles({ paths: listed.value });
   if (paired.outcome === "failed") {
-    return createMalformed({ ...request, itemRoot: itemRoot.data, refused: paired.error });
+    return createMalformed({ ...request, itemRoot, refused: paired.error });
   }
   const moves = everyOk({
     entries: paired.value,
-    resolve: (files) =>
-      readMovesOfItem({ ...request, itemRoot: itemRoot.data, files, paths: listed.value }),
+    resolve: (files) => readMovesOfItem({ ...request, itemRoot, files, paths: listed.value }),
   });
   return moves.outcome === "failed" ? moves : { outcome: "ok", value: moves.value.flat() };
 };

@@ -839,23 +839,23 @@ describe("runUpgrade", () => {
           { kind: "create-directory", path: folder },
           { kind: "create-file", path: file, text: "settings" },
           { kind: "replace-file", path: file, text: "new", original: "old" },
+          { kind: "remove-restorable-file", path: file, original: "old" },
+        ],
+      });
+      proofRequest.effects.remove({
+        effects: [
           { kind: "remove-file", path: file },
           { kind: "remove-directory-if-empty", path: folder },
         ],
       });
 
-      expect([
-        create.mock.calls,
-        createNew.mock.calls,
-        write.mock.calls,
-        remove.mock.calls,
-        list.mock.calls,
-        removeEmpty.mock.calls,
-      ]).toEqual([
+      expect([create.mock.calls, createNew.mock.calls, write.mock.calls]).toEqual([
         [[{ path: folder }]],
         [[{ path: file, text: "settings" }]],
         [[{ path: file, text: "new" }]],
-        [[{ path: file }]],
+      ]);
+      expect([remove.mock.calls, list.mock.calls, removeEmpty.mock.calls]).toEqual([
+        [[{ path: file }], [{ path: file }]],
         [[{ path: folder }]],
         [[{ path: folder }]],
       ]);
