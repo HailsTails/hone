@@ -187,7 +187,10 @@ describe("runSpeedPairs", () => {
       kind: "unprepared",
       refusal: {
         side: "baseline",
-        failure: { kind: "package-manifest-unresolved", detail: "missing" },
+        failure: {
+          kind: "package-manifest-unresolved",
+          detail: { kind: "parser-text", parser: "node", text: "missing" },
+        },
       },
       leftovers: [],
     });
@@ -205,7 +208,10 @@ describe("runSpeedPairs", () => {
           kind: "unprepared",
           refusal: {
             side: "baseline",
-            failure: { kind: "package-manifest-unresolved", detail: "missing" },
+            failure: {
+              kind: "package-manifest-unresolved",
+              detail: { kind: "parser-text", parser: "node", text: "missing" },
+            },
           },
           leftovers: [],
         },

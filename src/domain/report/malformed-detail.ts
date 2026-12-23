@@ -12,6 +12,7 @@ import type {
 } from "../settings/clause-settings/check-setting-refusal.ts";
 import type { VersionOneSettingsFault } from "../settings/selection/version-one-settings-fault.ts";
 import type { SettingsFault } from "../settings/settings-fault.ts";
+import type { FieldRefused } from "./field-refused.ts";
 import type { ParserText } from "./parser-text.ts";
 import type { UnconvertedText } from "./unconverted-text.ts";
 
@@ -48,4 +49,5 @@ export type MalformedDetail =
       readonly faults: readonly VersionOneSettingsFault[];
     }
   | { readonly kind: "exceptions-file"; readonly faults: readonly ExceptionsFileFault[] }
-  | { readonly kind: "version-one-names"; readonly faults: readonly VersionOneNamesFault[] };
+  | { readonly kind: "version-one-names"; readonly faults: readonly VersionOneNamesFault[] }
+  | { readonly kind: "fields-refused"; readonly fields: readonly FieldRefused[] };
