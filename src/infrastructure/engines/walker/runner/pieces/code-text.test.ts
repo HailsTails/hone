@@ -132,4 +132,22 @@ describe("code lines", () => {
       { source: "", code: "" },
     ]);
   });
+
+  it("blanks a documentation comment that ends the file", () => {
+    const source = "const value = 1;\n/** for (x) */\n";
+    const sourceFile = SYNTAX_API.createSourceFile(
+      "src/text.ts",
+      source,
+      SYNTAX_API.ScriptTarget.Latest,
+      true,
+    );
+
+    const codeLines = createCodeLines({ sourceFile, syntaxApi: SYNTAX_API });
+
+    expect(codeLines).toEqual([
+      { source: "const value = 1;", code: "const value = 1;" },
+      { source: "/** for (x) */", code: "              " },
+      { source: "", code: "" },
+    ]);
+  });
 });

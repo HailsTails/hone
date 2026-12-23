@@ -37,21 +37,6 @@ const mapTokenToDelimiters = (
   return { open: 1, close: text.length - text.lastIndexOf("/") };
 };
 
-const mapNodeToLeaves = (
-  request: WalkContext & { readonly node: SyntaxNode },
-): readonly SyntaxNode[] => {
-  const { node, tree, syntaxApi } = request;
-  if (
-    node.kind >= syntaxApi.SyntaxKind.FirstJSDocNode &&
-    node.kind <= syntaxApi.SyntaxKind.LastJSDocNode
-  )
-    return [];
-  const children = node.getChildren(tree);
-  return children.length === 0
-    ? [node]
-    : children.flatMap((child) => mapNodeToLeaves({ ...request, node: child }));
-};
-
 const createGapSpans = (request: {
   readonly text: string;
   readonly start: number;
@@ -61,20 +46,29 @@ const createGapSpans = (request: {
     ? []
     : [{ start: request.start, end: request.end }];
 
+const mapTokenToSpans = (
+  request: WalkContext & { readonly token: SyntaxNode },
+): readonly TextSpan[] => {
+  const { token, tree } = request;
+  const start = token.getStart(tree);
+  const gap = createGapSpans({ text: tree.text, start: token.pos, end: start });
+  const delimiters = mapTokenToDelimiters(request);
+  return delimiters === undefined
+    ? gap
+    : [...gap, { start: start + delimiters.open, end: token.end - delimiters.close }];
+};
+
 const createBlankSpans = (context: WalkContext): readonly TextSpan[] => {
-  const { tree } = context;
-  const text = tree.text;
-  const leaves = mapNodeToLeaves({ ...context, node: tree });
-  return leaves.flatMap((token, index) => {
-    const start = token.getStart(tree);
-    const delimiters = mapTokenToDelimiters({ ...context, token });
-    return [
-      ...createGapSpans({ text, start: leaves[index - 1]?.end ?? 0, end: start }),
-      ...(delimiters === undefined
-        ? []
-        : [{ start: start + delimiters.open, end: token.end - delimiters.close }]),
-    ];
-  });
+  const { tree, syntaxApi } = context;
+  const { FirstJSDocNode, LastJSDocNode } = syntaxApi.SyntaxKind;
+  const mapNodeToSpans = (node: SyntaxNode): readonly TextSpan[] => {
+    if (node.kind >= FirstJSDocNode && node.kind <= LastJSDocNode) return [];
+    const children = node.getChildren(tree);
+    return children.every(({ kind }) => kind >= FirstJSDocNode && kind <= LastJSDocNode)
+      ? mapTokenToSpans({ ...context, token: node })
+      : children.flatMap(mapNodeToSpans);
+  };
+  return mapNodeToSpans(tree);
 };
 
 const mapTextToBlank = (text: string): string => text.replace(NON_SPACE, " ");

@@ -9,7 +9,7 @@ type Reader =
   | { readonly kind: "a-test"; readonly testBody: SyntaxNode }
   | { readonly kind: "elsewhere" };
 
-type ReadConstantReaders = (name: Identifier) => readonly Reader[];
+export type ReadConstantReaders = (name: Identifier) => readonly Reader[];
 
 export const ONE_TEST_CONSTANT: TestBodyForm = {
   introducedIn: "1",
