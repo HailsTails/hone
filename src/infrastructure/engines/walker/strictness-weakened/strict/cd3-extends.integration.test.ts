@@ -39,8 +39,7 @@ const CATCH: CheckAddressText = "strictness-weakened#use-unknown-in-catch-variab
 const AT_FILE = { line: 1, column: 0 } as const;
 
 const MISSING_BASE = {
-  form: "unresolved-reference",
-  reason: {
+  unresolved: {
     kind: "config-diagnostic",
     diagnostics: [
       {
@@ -108,8 +107,7 @@ const SHARED_HITS = [
 ] as const;
 
 const SINGLE_BASE_ONLY = {
-  form: "unresolved-reference",
-  reason: {
+  unresolved: {
     kind: "config-diagnostic",
     diagnostics: [
       {
