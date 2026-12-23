@@ -54,6 +54,14 @@ export const TOOL_FAULT_FIELDS: FailureFieldsTable<ToolFault, unknown> = {
     `${failure.location}:`,
     `key ${failure.key} names no file inside the repository`,
   ],
+  "package-manifest-unparseable": ({ failure }) => [`${failure.file}:`, failure.detail.text],
+  "package-manifest-refused": ({ failure }) => [
+    `${failure.file}:`,
+    mapRefusedFieldsToLines({ fields: failure.fields, whole: "the package manifest" }),
+  ],
+  "suppressions-location-outside-repository": ({ failure }) => [
+    `script "${failure.script}" in ${failure.file} names --suppressions-location ${failure.location}, which is not a repo path`,
+  ],
   "projection-unread": ({ failure }) => [`the projection at ${failure.file} was not read`],
   "projection-unwritten": ({ failure }) => [
     `the projection at ${failure.file} cannot be written:`,

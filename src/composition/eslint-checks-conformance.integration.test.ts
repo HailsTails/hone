@@ -29,6 +29,7 @@ import { createDefaultFileTextPort } from "../infrastructure/node/file-system/fi
 import { createDefaultModuleLoaderPort } from "../infrastructure/node/modules/module-loader-port.ts";
 import { createDefaultPathPort } from "../infrastructure/node/path-port.ts";
 import { mapLoadFailureToDetail } from "../infrastructure/printed-report/load-failures/load-failure-text.ts";
+import { mapTeamRuleSetFaultToText } from "../infrastructure/printed-report/team-rule-set-fault-text.ts";
 
 const INSTALL_ROOT = absolutePathSchema.parse(`${import.meta.dirname}/../..`);
 
@@ -84,6 +85,7 @@ describe.each([
             path,
           }),
           mapLoadFailureToDetail,
+          mapTeamRuleSetFaultToText,
           enginePort: {
             load: createRunnerLoader({ runnerModuleOf: runnerModuleAt }),
             conform: runBindingConformance,
@@ -150,6 +152,7 @@ describe("the ESLint checks runner on eslint-9, built as the shipped one is", ()
           path,
         }),
         mapLoadFailureToDetail,
+        mapTeamRuleSetFaultToText,
         enginePort: {
           load: vi
             .fn<NamedConformancePort["load"]>()

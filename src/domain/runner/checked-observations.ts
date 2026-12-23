@@ -10,8 +10,9 @@ import type {
   CheckHit,
   CheckMeasurement,
   CheckNativeException,
+  ObservedPair,
 } from "./check-observations.ts";
-import { type RunnerFailure, createInvalidOutputFailure } from "./runner-failure.ts";
+import { createInvalidOutputFailure, type RunnerFailure } from "./runner-failure.ts";
 
 type CheckObservations = {
   readonly hits: readonly CheckHit[];
@@ -39,7 +40,7 @@ type BoundObservations = {
 
 const bindFileObservations = <Observation extends CheckMeasurement>(
   request: RequestedChecks & {
-    readonly kind: "a hit" | "a measured pair" | "an inapplicable pair";
+    readonly observed: ObservedPair;
     readonly observations: readonly Observation[];
   },
 ): Result<readonly (Observation & Pick<CheckBinding, "ruleSet">)[], RunnerFailure> =>
@@ -49,7 +50,7 @@ const bindFileObservations = <Observation extends CheckMeasurement>(
       const binding = request.checks.get(check);
       return binding === undefined || !request.files.has(file)
         ? createInvalidOutputFailure({
-            detail: `${request.kind} names ${check} in ${file}, which the request did not hold`,
+            fault: { kind: "pair-not-requested", observed: request.observed, check, file },
           })
         : { outcome: "ok", value: [{ ...observation, ruleSet: binding.ruleSet }] };
     }),
@@ -62,29 +63,29 @@ const bindException = (
   const binding = request.checks.get(exception.check);
   return binding === undefined
     ? createInvalidOutputFailure({
-        detail: `a native exception names ${exception.check}, which the request did not hold`,
+        fault: { kind: "exception-not-requested", check: exception.check },
       })
     : { outcome: "ok", value: { ...exception, ruleSet: binding.ruleSet } };
 };
 
-export const checkedObservations = (request: {
+export const createBoundObservations = (request: {
   readonly requested: ObservationRequest;
   readonly report: CheckObservations;
 }): Result<BoundObservations, RunnerFailure> => {
   const { requested, report } = request;
   const checks = new Map(requested.bindings.map((binding) => [binding.address, binding]));
   const files = new Set(requested.files);
-  const hits = bindFileObservations({ kind: "a hit", observations: report.hits, checks, files });
+  const hits = bindFileObservations({ observed: "hit", observations: report.hits, checks, files });
   if (hits.outcome === "failed") return hits;
   const measured = bindFileObservations({
-    kind: "a measured pair",
+    observed: "measured",
     observations: report.measured,
     checks,
     files,
   });
   if (measured.outcome === "failed") return measured;
   const inapplicable = bindFileObservations({
-    kind: "an inapplicable pair",
+    observed: "inapplicable",
     observations: report.inapplicable,
     checks,
     files,

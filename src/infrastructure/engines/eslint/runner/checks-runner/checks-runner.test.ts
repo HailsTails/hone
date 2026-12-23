@@ -1257,7 +1257,7 @@ describe("createRequestChecksRunner, reporting the state of hone.eslint.mjs from
     {
       failure: {
         kind: "runner-invalid-output",
-        detail: { kind: "unconverted", text: "rules: expected array" },
+        detail: { kind: "case-without-one-verdict", check: "loops#counted", caseName: "class" },
       },
     },
   ] as const)(

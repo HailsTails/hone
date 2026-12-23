@@ -223,7 +223,14 @@ describe("mapRunnerModuleToProjectionSteps", () => {
     expect(planned).toEqual({
       outcome: "failed",
       error: [
-        { kind: "runner-invalid-output", detail: { kind: "unconverted", text: "cannot be read" } },
+        {
+          kind: "runner-invalid-output",
+          detail: {
+            kind: "module-unloadable",
+            path: "/install/runner.js",
+            detail: "cannot be read",
+          },
+        },
       ],
     });
   });
@@ -248,7 +255,44 @@ describe("mapRunnerModuleToProjectionSteps", () => {
       error: [
         {
           kind: "runner-invalid-output",
-          detail: { kind: "unconverted", text: expect.stringContaining("projectionSteps") },
+          detail: {
+            kind: "module-refused",
+            fields: [
+              { kind: "field-refused", path: ["projectionSteps"], refusal: { kind: "missing" } },
+            ],
+          },
+        },
+      ],
+    });
+  });
+
+  it("rejects projection steps that offer no write at the engine boundary", async () => {
+    const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
+    assert(roots.outcome === "ok");
+    const [installRoot, repoRoot] = roots.value;
+    const projectionPath = createRepoPath(PROJECTION);
+    assert(projectionPath.outcome === "ok");
+    const request = createRequest({ repoRoot, installRoot, projectionFile: projectionPath.value });
+    const projectionSteps = vi
+      .fn()
+      .mockReturnValue({ readPlannedFiles: vi.fn(), readNamespacePlugins: vi.fn() });
+    const runnerModuleOf = vi
+      .fn<RunnerModuleOf>()
+      .mockResolvedValue({ outcome: "ok", value: { projectionSteps } });
+    const stepsOver = mapRunnerModuleToProjectionSteps({ runnerModuleOf });
+    const steps = stepsOver(createOptions({ installRoot }));
+
+    const planned = await steps.readPlannedFiles(request);
+
+    expect(planned).toEqual({
+      outcome: "failed",
+      error: [
+        {
+          kind: "runner-invalid-output",
+          detail: {
+            kind: "output-refused",
+            fields: [{ kind: "field-refused", path: ["write"], refusal: { kind: "missing" } }],
+          },
         },
       ],
     });
@@ -280,7 +324,16 @@ describe("mapRunnerModuleToProjectionSteps", () => {
       error: [
         {
           kind: "runner-invalid-output",
-          detail: { kind: "unconverted", text: expect.any(String) },
+          detail: {
+            kind: "output-refused",
+            fields: [
+              {
+                kind: "field-refused",
+                path: ["value"],
+                refusal: { kind: "wrong-type", type: "array" },
+              },
+            ],
+          },
         },
       ],
     });
@@ -314,7 +367,16 @@ describe("mapRunnerModuleToProjectionSteps", () => {
       error: [
         {
           kind: "runner-invalid-output",
-          detail: { kind: "unconverted", text: expect.any(String) },
+          detail: {
+            kind: "output-refused",
+            fields: [
+              {
+                kind: "field-refused",
+                path: ["value"],
+                refusal: { kind: "wrong-type", type: "array" },
+              },
+            ],
+          },
         },
       ],
     });
@@ -352,7 +414,16 @@ describe("mapRunnerModuleToProjectionSteps", () => {
       error: [
         {
           kind: "runner-invalid-output",
-          detail: { kind: "unconverted", text: expect.any(String) },
+          detail: {
+            kind: "output-refused",
+            fields: [
+              {
+                kind: "field-refused",
+                path: ["value"],
+                refusal: { kind: "wrong-type", type: "array" },
+              },
+            ],
+          },
         },
       ],
     });
@@ -384,7 +455,7 @@ describe("mapRunnerModuleToProjectionSteps", () => {
       error: [
         {
           kind: "runner-invalid-output",
-          detail: { kind: "unconverted", text: expect.stringContaining("the plan fell over") },
+          detail: { kind: "call-threw", detail: "the plan fell over" },
         },
       ],
     });

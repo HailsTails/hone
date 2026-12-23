@@ -10,8 +10,12 @@ describe("mapEngineFailureToFields", () => {
       fields: ["engine-missing", "eslint"],
     },
     {
-      failure: { kind: "engine-invalid", engine: "walker", detail: "no runner export" },
-      fields: ["engine-invalid", "walker", "no runner export"],
+      failure: {
+        kind: "engine-invalid",
+        engine: "walker",
+        fault: { kind: "module-unloadable", path: "/install/runner.ts", detail: "ENOENT" },
+      },
+      fields: ["engine-invalid", "walker", expect.stringContaining("/install/runner.ts"), "ENOENT"],
     },
     {
       failure: {

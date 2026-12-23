@@ -2,15 +2,14 @@ import { z } from "zod";
 
 import { moduleFileForm } from "../../../../application/ports/host/module-extension.ts";
 import { isCatalogueName } from "../../../../domain/language-layer/catalogue-name.ts";
-import { isCheckAddressText } from "../../../../domain/language-layer/check-address-text.ts";
 import type { TextForm } from "../../../../domain/report/field-refused.ts";
 import { isRepoPathText } from "../../../../domain/repository/repo-path.ts";
-import { createBrandedTextSchema } from "../../../content-files/branded-schema.ts";
 import type { Equal } from "../runner-module/type-equality.ts";
 import { type EslintPieceSettings, REUSED_RULE_SOURCES } from "./eslint-piece-settings-types.ts";
 import { optionsByEditionSchema, ruleOptionsSchema } from "./rule-options.ts";
 
 export type { EslintPieceSettings } from "./eslint-piece-settings-types.ts";
+import { checkAddressSchema } from "../runner-module/check-address-schema.ts";
 
 const pieceModulePathSchema = z.stringFormat<TextForm>(
   "piece-module",
@@ -18,15 +17,10 @@ const pieceModulePathSchema = z.stringFormat<TextForm>(
     isRepoPathText({ text }) === "repo-path" && moduleFileForm({ text }) !== "not-module-file",
 );
 
-const checkAddressTextSchema = createBrandedTextSchema({
-  text: z.string(),
-  isBranded: isCheckAddressText,
-  form: "check-address",
-});
 const sharedSettings = {
   pluginNamespace: z.stringFormat<TextForm>("catalogue-name", isCatalogueName),
   rule: z.string(),
-  authoredCheck: checkAddressTextSchema.optional(),
+  authoredCheck: checkAddressSchema.optional(),
   options: ruleOptionsSchema.optional(),
   optionsByEdition: optionsByEditionSchema.optional(),
 };
