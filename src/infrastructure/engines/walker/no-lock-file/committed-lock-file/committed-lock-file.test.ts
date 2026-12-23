@@ -21,7 +21,7 @@ const BINDING: CheckBinding = {
   engine: "walker",
   anchor: { kind: "file" },
   pieceRoot: "/install/walker/no-lock-file/committed-lock-file",
-  checkSettings: {},
+  settingValues: {},
   edition: FIRST_EDITION,
   settings: { module: "committed-lock-file.ts" },
 };
@@ -38,7 +38,7 @@ describe("committed-lock-file", () => {
     const source =
       '{\n  "private": true,\n  "dependencies": { "some-tool": "^1.2.3", "other-tool": "latest" }\n}';
     assert(loadedParse.outcome === "ok");
-    const prepared = check.createCheck({
+    const prepared = check.createPreparedCheck({
       bindings: [BINDING],
       repository: {
         files: [MANIFEST],
@@ -83,7 +83,7 @@ describe("committed-lock-file", () => {
     const source =
       '{ "private": true, "dependencies": { "some-tool": "1.2.3", "other-tool": "npm:@scope/tool@4.5.6" }, "scripts": { "check": "pnpm run lint" } }';
     assert(loadedParse.outcome === "ok");
-    const prepared = check.createCheck({
+    const prepared = check.createPreparedCheck({
       bindings: [BINDING],
       repository: {
         files: [MANIFEST, repoPathSchema.parse("pnpm-lock.yaml")],
@@ -120,7 +120,7 @@ describe("committed-lock-file", () => {
   it("anchors a missing lock to non-empty dev dependencies when dependencies is empty", () => {
     const source = '{\n  "dependencies": {},\n  "devDependencies": { "some-tool": "1.2.3" }\n}';
     assert(loadedParse.outcome === "ok");
-    const prepared = check.createCheck({
+    const prepared = check.createPreparedCheck({
       bindings: [BINDING],
       repository: {
         files: [MANIFEST],
@@ -166,7 +166,7 @@ describe("committed-lock-file", () => {
     (section) => {
       const source = `{ "${section}": { "some-tool": "1.2.3" } }`;
       assert(loadedParse.outcome === "ok");
-      const prepared = check.createCheck({
+      const prepared = check.createPreparedCheck({
         bindings: [BINDING],
         repository: {
           files: [MANIFEST],
@@ -204,7 +204,7 @@ describe("committed-lock-file", () => {
   it("passes peer ranges without requiring a lock", () => {
     const source = '{ "peerDependencies": { "react": "^19.0.0" } }';
     assert(loadedParse.outcome === "ok");
-    const prepared = check.createCheck({
+    const prepared = check.createPreparedCheck({
       bindings: [BINDING],
       repository: {
         files: [MANIFEST],
@@ -249,7 +249,7 @@ describe("committed-lock-file", () => {
   ])("applies ancestry for a lock at $path", ({ path, expected }) => {
     const source = '{ "dependencies": { "some-tool": "1.2.3" } }';
     assert(loadedParse.outcome === "ok");
-    const prepared = check.createCheck({
+    const prepared = check.createPreparedCheck({
       bindings: [BINDING],
       repository: {
         files: [MANIFEST, repoPathSchema.parse(path)],
@@ -286,7 +286,7 @@ describe("committed-lock-file", () => {
   it("passes a published dependency range when a lock is tracked", () => {
     const source = '{ "dependencies": { "react": "^19.0.0" } }';
     assert(loadedParse.outcome === "ok");
-    const prepared = check.createCheck({
+    const prepared = check.createPreparedCheck({
       bindings: [BINDING],
       repository: {
         files: [MANIFEST, repoPathSchema.parse("pnpm-lock.yaml")],

@@ -52,7 +52,9 @@ describe("readNamedPiece", () => {
         anchor: { kind: "file" },
         exceptions: "allowed",
         settings: { module: "ambient-randomness.ts" },
-        declarations: { limit: { default: 3 } },
+        declarations: {
+          limit: { declared: { default: 3 }, default: { kind: "value", value: 3 } },
+        },
         editions: {
           declared: [firstEdition.value, secondEdition.value],
           default: firstEdition.value,
@@ -303,15 +305,17 @@ describe("readNamedPiece", () => {
         value: {
           pieceRoot: implementationRoot,
           anchor: { kind: "keyword", keyword: "new" },
+          exceptions: "allowed",
           scope: "tests",
           findingSpecificsFrom: { "target-type": "2" },
           settings: { module: "random-call.ts", operation: "ambient" },
           editions: { declared, default: "1", latest },
-          declarations: { limit: { default: 3 } },
-          implementation: { symptom: "ambient-randomness", check: "random-call" },
-          exceptions: "allowed",
+          declarations: {
+            limit: { declared: { default: 3 }, default: { kind: "value", value: 3 } },
+          },
           declarationPath: PIECE_PATH,
           examplesPath: EXAMPLES_PATH,
+          implementation: { symptom: "ambient-randomness", check: "random-call" },
           exampleOwner: { symptom: "ambient-randomness", check: "direct-call" },
           forms: {},
           conventions: [],
@@ -320,6 +324,98 @@ describe("readNamedPiece", () => {
       expect(read).toHaveBeenNthCalledWith(2, { path: implementationPath });
     },
   );
+
+  it("takes the kind of a setting its implementation declares", () => {
+    const untrackedEscape = createCatalogueName("untracked-escape");
+    assert(untrackedEscape.outcome === "ok");
+    const teamPointers = createCatalogueName("team-pointers");
+    assert(teamPointers.outcome === "ok");
+    const join = vi
+      .fn<PathPort["join"]>()
+      .mockReturnValueOnce(PIECE_PATH)
+      .mockReturnValueOnce("/install/walker/untracked-escape/directive-pointers/piece.json")
+      .mockReturnValueOnce(EXAMPLES_PATH)
+      .mockReturnValueOnce("/install/walker/untracked-escape/directive-pointers");
+    const read = vi
+      .fn<FileTextPort["read"]>()
+      .mockReturnValueOnce({
+        outcome: "ok",
+        value:
+          '{"version":2,"implementation":{"symptom":"untracked-escape","check":"directive-pointers"},"checkSettings":{"trackerPatterns":{"default":["^\\\\(TEAM-\\\\d+\\\\)$"]}}}',
+      })
+      .mockReturnValueOnce({
+        outcome: "ok",
+        value:
+          '{"version":2,"anchor":{"kind":"file"},"settings":{"module":"comments-directives.ts"},"checkSettings":{"trackerPatterns":{"kind":"pattern-list","default":[]}}}',
+      });
+
+    const piece = readNamedPiece({
+      ...SUBJECT,
+      symptom: untrackedEscape.value,
+      check: teamPointers.value,
+      path: { join },
+      fileText: { exists: () => "present", read },
+    });
+    assert(piece.outcome === "ok");
+
+    expect(piece.value.declarations).toEqual({
+      trackerPatterns: {
+        declared: { default: ["^\\(TEAM-\\d+\\)$"] },
+        default: { kind: "pattern-list", value: [/^\(TEAM-\d+\)$/] },
+      },
+    });
+  });
+
+  it("refuses a setting declared as another kind than its implementation declares", () => {
+    const untrackedEscape = createCatalogueName("untracked-escape");
+    assert(untrackedEscape.outcome === "ok");
+    const teamPointers = createCatalogueName("team-pointers");
+    assert(teamPointers.outcome === "ok");
+    const join = vi
+      .fn<PathPort["join"]>()
+      .mockReturnValueOnce(PIECE_PATH)
+      .mockReturnValueOnce("/install/walker/untracked-escape/directive-pointers/piece.json")
+      .mockReturnValueOnce(EXAMPLES_PATH)
+      .mockReturnValueOnce("/install/walker/untracked-escape/directive-pointers");
+    const read = vi
+      .fn<FileTextPort["read"]>()
+      .mockReturnValueOnce({
+        outcome: "ok",
+        value:
+          '{"version":2,"implementation":{"symptom":"untracked-escape","check":"directive-pointers"},"checkSettings":{"trackerPatterns":{"kind":"text-list","default":[]}}}',
+      })
+      .mockReturnValueOnce({
+        outcome: "ok",
+        value:
+          '{"version":2,"anchor":{"kind":"file"},"settings":{"module":"comments-directives.ts"},"checkSettings":{"trackerPatterns":{"kind":"pattern-list","default":[]}}}',
+      });
+
+    const piece = readNamedPiece({
+      ...SUBJECT,
+      symptom: untrackedEscape.value,
+      check: teamPointers.value,
+      path: { join },
+      fileText: { exists: () => "present", read },
+    });
+
+    expect(piece).toEqual({
+      outcome: "failed",
+      error: {
+        kind: "file-malformed",
+        path: PIECE_PATH,
+        detail: {
+          kind: "setting-declaration-refused",
+          check: "untracked-escape#team-pointers",
+          refusal: {
+            kind: "kind-disagrees",
+            setting: "trackerPatterns",
+            declared: "text-list",
+            implementation: "pattern-list",
+          },
+        },
+      },
+    });
+  });
 
   it("reports a missing implementation at the target declaration path", () => {
     const ambientRandomness = createCatalogueName("ambient-randomness");

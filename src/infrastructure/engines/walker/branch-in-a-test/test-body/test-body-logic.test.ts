@@ -61,7 +61,7 @@ const CLAUSE = {
   },
   anchor: { kind: "file" },
   pieceRoot: "/install/mechanisms/audit/CD-27",
-  checkSettings: {},
+  settingValues: {},
   settings: { module: "test-body-logic.ts" },
 } satisfies Omit<CheckBinding, "edition">;
 
@@ -117,7 +117,7 @@ describe("CD-27 existing whole-test-file logic observations", () => {
     assert(loaded.outcome === "ok");
     const { syntaxApi } = loaded.value;
     const file = repoPathSchema.parse(fileName);
-    const prepared = check.createCheck({
+    const prepared = check.createPreparedCheck({
       bindings: [{ ...CLAUSE, edition: firstEdition.value }],
       repository: { ...REPOSITORY, files: [file] },
       syntaxApi,
@@ -160,7 +160,7 @@ describe("CD-27 existing whole-test-file logic observations", () => {
     });
     assert(loaded.outcome === "ok");
     const { syntaxApi } = loaded.value;
-    const prepared = check.createCheck({
+    const prepared = check.createPreparedCheck({
       bindings: [{ ...CLAUSE, edition: firstEdition.value }],
       repository: { ...REPOSITORY, files: [filePath.value] },
       syntaxApi,
@@ -230,7 +230,7 @@ describe("CD-27 existing whole-test-file logic observations", () => {
     });
     assert(loaded.outcome === "ok");
     const { syntaxApi } = loaded.value;
-    const prepared = check.createCheck({
+    const prepared = check.createPreparedCheck({
       bindings: [{ ...CLAUSE, edition: firstEdition.value }],
       repository: { ...REPOSITORY, files: [filePath.value] },
       syntaxApi,
@@ -276,7 +276,7 @@ describe("CD-27 existing whole-test-file logic observations", () => {
     });
     assert(loaded.outcome === "ok");
     const { syntaxApi } = loaded.value;
-    const prepared = check.createCheck({
+    const prepared = check.createPreparedCheck({
       bindings: [{ ...CLAUSE, edition: firstEdition.value }],
       repository: { ...REPOSITORY, files: [filePath.value] },
       syntaxApi,
@@ -333,7 +333,7 @@ describe("CD-27 existing whole-test-file logic observations", () => {
     });
     assert(loaded.outcome === "ok");
     const { syntaxApi } = loaded.value;
-    const prepared = check.createCheck({
+    const prepared = check.createPreparedCheck({
       bindings: [{ ...CLAUSE, edition: firstEdition.value }],
       repository: { ...REPOSITORY, files: [filePath.value] },
       syntaxApi,
@@ -389,7 +389,7 @@ describe("CD-27 existing whole-test-file logic observations", () => {
       peers: defaultTypeScriptPeers({ installRoot: INSTALL_ROOT, installForm: "source" }),
     });
     assert(loaded.outcome === "ok");
-    const prepared = check.createCheck({
+    const prepared = check.createPreparedCheck({
       bindings: [binding],
       repository: { ...REPOSITORY, files: [filePath.value] },
       syntaxApi: loaded.value.syntaxApi,
@@ -452,7 +452,7 @@ describe("CD-27 existing whole-test-file logic observations", () => {
       peers: defaultTypeScriptPeers({ installRoot: INSTALL_ROOT, installForm: "source" }),
     });
     assert(loaded.outcome === "ok");
-    const prepared = check.createCheck({
+    const prepared = check.createPreparedCheck({
       bindings: [binding],
       repository: { ...REPOSITORY, files: [filePath.value] },
       syntaxApi: loaded.value.syntaxApi,
@@ -505,7 +505,7 @@ describe("CD-27 existing whole-test-file logic observations", () => {
       peers: defaultTypeScriptPeers({ installRoot: INSTALL_ROOT, installForm: "source" }),
     });
     assert(loaded.outcome === "ok");
-    const prepared = check.createCheck({
+    const prepared = check.createPreparedCheck({
       bindings: [binding],
       repository: { ...REPOSITORY, files: [filePath.value] },
       syntaxApi: loaded.value.syntaxApi,
@@ -557,7 +557,7 @@ describe("CD-27 existing whole-test-file logic observations", () => {
       peers: defaultTypeScriptPeers({ installRoot: INSTALL_ROOT, installForm: "source" }),
     });
     assert(loaded.outcome === "ok");
-    const prepared = check.createCheck({
+    const prepared = check.createPreparedCheck({
       bindings: [binding],
       repository: { ...REPOSITORY, files: [filePath.value] },
       syntaxApi: loaded.value.syntaxApi,
@@ -608,7 +608,7 @@ describe("CD-27 existing whole-test-file logic observations", () => {
       peers: defaultTypeScriptPeers({ installRoot: INSTALL_ROOT, installForm: "source" }),
     });
     assert(loaded.outcome === "ok");
-    const prepared = check.createCheck({
+    const prepared = check.createPreparedCheck({
       bindings: [{ ...CLAUSE, edition: firstEdition.value }],
       repository: { ...REPOSITORY, files: [file.value] },
       syntaxApi: loaded.value.syntaxApi,
@@ -631,7 +631,7 @@ describe("CD-27 existing whole-test-file logic observations", () => {
     });
     assert(loaded.outcome === "ok");
     const { syntaxApi } = loaded.value;
-    const prepared = check.createCheck({
+    const prepared = check.createPreparedCheck({
       bindings: [{ ...CLAUSE, edition: firstEdition.value }],
       repository: { ...REPOSITORY, files: [filePath.value] },
       syntaxApi,
@@ -687,7 +687,7 @@ describe("CD-27 existing whole-test-file logic observations", () => {
     });
     assert(loaded.outcome === "ok");
     const { syntaxApi } = loaded.value;
-    const prepared = check.createCheck({
+    const prepared = check.createPreparedCheck({
       bindings: [{ ...CLAUSE, edition: firstEdition.value }],
       repository: { ...REPOSITORY, files: [filePath.value] },
       syntaxApi,
@@ -736,7 +736,7 @@ describe("CD-27 existing whole-test-file logic observations", () => {
     });
     assert(loaded.outcome === "ok");
     const { syntaxApi } = loaded.value;
-    const prepared = check.createCheck({
+    const prepared = check.createPreparedCheck({
       bindings: [{ ...CLAUSE, edition: firstEdition.value }],
       repository: { ...REPOSITORY, files: [filePath.value] },
       syntaxApi,
@@ -782,7 +782,7 @@ describe("CD-27 existing whole-test-file logic observations", () => {
     });
     assert(loaded.outcome === "ok");
     const { syntaxApi } = loaded.value;
-    const prepared = check.createCheck({
+    const prepared = check.createPreparedCheck({
       bindings: [{ ...CLAUSE, edition: firstEdition.value }],
       repository: { ...REPOSITORY, files: [filePath.value] },
       syntaxApi,
@@ -829,7 +829,7 @@ describe("CD-27 existing whole-test-file logic observations", () => {
     });
     assert(loaded.outcome === "ok");
     const { syntaxApi } = loaded.value;
-    const prepared = check.createCheck({
+    const prepared = check.createPreparedCheck({
       bindings: [{ ...CLAUSE, edition: firstEdition.value }],
       repository: { ...REPOSITORY, files: [filePath.value] },
       syntaxApi,
@@ -998,7 +998,7 @@ describe("CD-27 second-edition logic observations", () => {
       });
       assert(loaded.outcome === "ok");
       const { syntaxApi } = loaded.value;
-      const prepared = check.createCheck({
+      const prepared = check.createPreparedCheck({
         bindings: [{ ...CLAUSE, edition: secondEdition.value }],
         repository: { ...REPOSITORY, files: [filePath.value] },
         syntaxApi,
@@ -1047,7 +1047,7 @@ describe("CD-27 second-edition logic observations", () => {
       });
       assert(loaded.outcome === "ok");
       const { syntaxApi } = loaded.value;
-      const prepared = check.createCheck({
+      const prepared = check.createPreparedCheck({
         bindings: [{ ...CLAUSE, edition: firstEdition.value }],
         repository: { ...REPOSITORY, files: [filePath.value] },
         syntaxApi,
@@ -1086,7 +1086,7 @@ describe("CD-27 second-edition logic observations", () => {
     });
     assert(loaded.outcome === "ok");
     const { syntaxApi } = loaded.value;
-    const prepared = check.createCheck({
+    const prepared = check.createPreparedCheck({
       bindings: [{ ...CLAUSE, edition: secondEdition.value }],
       repository: { ...REPOSITORY, files: [filePath.value] },
       syntaxApi,
@@ -1134,7 +1134,7 @@ describe("CD-27 second-edition logic observations", () => {
     });
     assert(loaded.outcome === "ok");
     const { syntaxApi } = loaded.value;
-    const prepared = check.createCheck({
+    const prepared = check.createPreparedCheck({
       bindings: [{ ...CLAUSE, edition: firstEdition.value }],
       repository: { ...REPOSITORY, files: [filePath.value] },
       syntaxApi,
@@ -1172,7 +1172,7 @@ describe("CD-27 second-edition logic observations", () => {
     });
     assert(loaded.outcome === "ok");
     const { syntaxApi } = loaded.value;
-    const prepared = check.createCheck({
+    const prepared = check.createPreparedCheck({
       bindings: [{ ...CLAUSE, edition: secondEdition.value }],
       repository: { ...REPOSITORY, files: [filePath.value] },
       syntaxApi,
@@ -1227,7 +1227,7 @@ describe("CD-27 second-edition logic observations", () => {
     });
     assert(loaded.outcome === "ok");
     const { syntaxApi } = loaded.value;
-    const prepared = check.createCheck({
+    const prepared = check.createPreparedCheck({
       bindings: [{ ...CLAUSE, edition: firstEdition.value }, teamSecondEditionClause],
       repository: { ...REPOSITORY, files: [filePath.value] },
       syntaxApi,
@@ -1287,7 +1287,7 @@ describe("CD-27 second-edition logic observations", () => {
     });
     assert(loaded.outcome === "ok");
     const { syntaxApi } = loaded.value;
-    const prepared = check.createCheck({
+    const prepared = check.createPreparedCheck({
       bindings: [{ ...CLAUSE, edition: secondEdition.value }],
       repository: { ...REPOSITORY, files: [filePath.value] },
       syntaxApi,
@@ -1329,7 +1329,7 @@ describe("own API imported through a package of the repository", () => {
     assert(loaded.outcome === "ok");
     const { syntaxApi } = loaded.value;
     const source = 'import { paths } from "@app/paths";\npaths.join({ segments: ["a"] });';
-    const prepared = check.createCheck({
+    const prepared = check.createPreparedCheck({
       bindings: [{ ...CLAUSE, edition: firstEdition.value }],
       repository: {
         files: [packageManifest, pathsPackageManifest, filePath],
@@ -1387,7 +1387,7 @@ describe("own API imported through a package of the repository", () => {
     assert(loaded.outcome === "ok");
     const { syntaxApi } = loaded.value;
     const source = 'import { paths } from "#src/paths";\npaths.join({ segments: ["a"] });';
-    const prepared = check.createCheck({
+    const prepared = check.createPreparedCheck({
       bindings: [{ ...CLAUSE, edition: firstEdition.value }],
       repository: {
         files: [packageManifest, filePath],
@@ -1451,7 +1451,7 @@ it("vendor", () => { kit.join({ segments: ["vendor"] }); });`;
         "node_modules/vendor/paths.ts": "",
       },
     });
-    const prepared = check.createCheck({
+    const prepared = check.createPreparedCheck({
       bindings: [clause],
       repository: { ...REPOSITORY, files: [tsconfigPath, srcPaths, filePath], disk },
       syntaxApi: {
@@ -1516,7 +1516,7 @@ it("supplied port", (paths) => {
 it("package receiver", () => {
   paths.join({ segments: ["package"] });
 });`;
-    const prepared = check.createCheck({
+    const prepared = check.createPreparedCheck({
       bindings: [clause],
       repository: {
         files: [packageManifest, pathsPackageManifest, filePath],
@@ -1747,7 +1747,7 @@ describe("an expected value built from a template", () => {
       forms: { "building-an-expected-value-from-a-template": TEMPLATE_ADDRESS },
       edition: pinned.value,
     };
-    const prepared = check.createCheck({
+    const prepared = check.createPreparedCheck({
       bindings: [binding],
       repository: { ...REPOSITORY, files: [filePath.value] },
       syntaxApi: loaded.value.syntaxApi,
@@ -1836,7 +1836,7 @@ describe("an expected value built from a template", () => {
       forms: { "building-an-expected-value-from-a-template": TEMPLATE_ADDRESS },
       edition: thirdEdition.value,
     };
-    const prepared = check.createCheck({
+    const prepared = check.createPreparedCheck({
       bindings: [binding],
       repository: { ...REPOSITORY, files: [filePath.value] },
       syntaxApi: loaded.value.syntaxApi,
@@ -1880,7 +1880,7 @@ describe("an expected value built from a template", () => {
       forms: { "building-an-expected-value-from-a-template": TEMPLATE_ADDRESS },
       edition: secondEdition.value,
     };
-    const prepared = check.createCheck({
+    const prepared = check.createPreparedCheck({
       bindings: [binding],
       repository: { ...REPOSITORY, files: [filePath.value] },
       syntaxApi: loaded.value.syntaxApi,
@@ -1930,7 +1930,7 @@ describe("an expected value built from a template", () => {
       forms: { "building-an-expected-value-from-a-template": TEMPLATE_ADDRESS },
       edition: thirdEdition.value,
     };
-    const prepared = check.createCheck({
+    const prepared = check.createPreparedCheck({
       bindings: [binding],
       repository: { ...REPOSITORY, files: [filePath.value] },
       syntaxApi: loaded.value.syntaxApi,
@@ -1973,7 +1973,7 @@ describe("a receiver read through satisfies", () => {
     });
     assert(loaded.outcome === "ok");
     const binding: CheckBinding = { ...CLAUSE, edition: firstEdition.value };
-    const prepared = check.createCheck({
+    const prepared = check.createPreparedCheck({
       bindings: [binding],
       repository: { ...REPOSITORY, files: [filePath.value] },
       syntaxApi: loaded.value.syntaxApi,
@@ -2028,7 +2028,7 @@ describe("a receiver read through satisfies", () => {
       });
       assert(loaded.outcome === "ok");
       const binding: CheckBinding = { ...CLAUSE, edition: firstEdition.value };
-      const prepared = check.createCheck({
+      const prepared = check.createPreparedCheck({
         bindings: [binding],
         repository: { ...REPOSITORY, files: [filePath.value] },
         syntaxApi: loaded.value.syntaxApi,

@@ -18,7 +18,7 @@ it("reads each landing comment's disable against the oxlint bindings, leaving ot
     pieceRoot: "/install/explicit-any",
     anchor: { kind: "keyword", keyword: "any" },
     settings: { rule: "typescript/no-explicit-any" },
-    checkSettings: {},
+    settingValues: {},
     edition: firstEdition.value,
   } as const;
   const walker = { ...binding, engine: "walker", address: "loop-keyword#loop-statement" } as const;

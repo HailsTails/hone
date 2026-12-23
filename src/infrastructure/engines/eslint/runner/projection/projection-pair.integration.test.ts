@@ -90,7 +90,7 @@ const bindPiece = (request: {
     anchor: request.piece.anchor,
     pieceRoot: request.piece.pieceRoot,
     settings: request.piece.settings,
-    checkSettings: {},
+    settingValues: {},
     edition: request.piece.editions.default,
   });
 

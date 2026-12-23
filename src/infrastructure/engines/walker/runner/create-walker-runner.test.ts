@@ -54,7 +54,7 @@ const clauseFor = (request: {
   engine: "walker",
   anchor: { kind: "file" },
   pieceRoot: PIECE_ROOT,
-  checkSettings: {},
+  settingValues: {},
   edition: request.edition,
   settings: { module: request.module },
 });
@@ -112,7 +112,7 @@ const SKIPPED_FILE: Result<PreparedFileCheck, PieceFailure> = {
 };
 
 const createLetKeywordPiece = (config: RepoPath): WalkerPiece => ({
-  createCheck: () => ({
+  createPreparedCheck: () => ({
     outcome: "ok",
     value: {
       createFileCheck: vi
@@ -175,7 +175,7 @@ const runnerWith = (request: {
   });
 
 const createSkippingCheck = () =>
-  vi.fn<WalkerPiece["createCheck"]>().mockReturnValue({
+  vi.fn<WalkerPiece["createPreparedCheck"]>().mockReturnValue({
     outcome: "ok",
     value: {
       createFileCheck: vi
@@ -298,7 +298,7 @@ describe("createWalkerRunner run", () => {
 
     const runOutcome = await runnerWith({
       fileText: fileTextOf({ read: vi.fn() }),
-      modules: modulesOf({ check: { createCheck: createSkippingCheck() } }),
+      modules: modulesOf({ check: { createPreparedCheck: createSkippingCheck() } }),
     }).run({
       ...RUN,
       repoRoot,
@@ -391,8 +391,8 @@ describe("createWalkerRunner run", () => {
       module: "shared.ts",
       edition: firstEdition.value,
     });
-    const createCheck = createSkippingCheck();
-    const modules = modulesOf({ check: { createCheck } });
+    const createPreparedCheck = createSkippingCheck();
+    const modules = modulesOf({ check: { createPreparedCheck } });
 
     await runnerWith({ fileText: fileTextOf({ read: vi.fn() }), modules }).run({
       ...RUN,
@@ -407,7 +407,7 @@ describe("createWalkerRunner run", () => {
     expect(modules.load).toHaveBeenCalledExactlyOnceWith({
       path: "/install/mechanisms/audit/XX-1/shared.ts",
     });
-    expect(createCheck.mock.calls).toEqual([
+    expect(createPreparedCheck.mock.calls).toEqual([
       [
         {
           bindings: [firstClause, secondClause],
@@ -440,11 +440,11 @@ describe("createWalkerRunner run", () => {
       module: "shared.ts",
       edition: firstEdition.value,
     });
-    const createCheck = createSkippingCheck();
+    const createPreparedCheck = createSkippingCheck();
 
     await runnerWith({
       fileText: fileTextOf({ read: vi.fn() }),
-      modules: modulesOf({ check: { createCheck } }),
+      modules: modulesOf({ check: { createPreparedCheck } }),
     }).run({
       ...RUN,
       repoRoot,
@@ -455,7 +455,7 @@ describe("createWalkerRunner run", () => {
       bindings: [firstClause, secondClause],
     });
 
-    expect(createCheck.mock.calls).toEqual([
+    expect(createPreparedCheck.mock.calls).toEqual([
       [
         {
           bindings: [firstClause, secondClause],
@@ -479,7 +479,7 @@ describe("createWalkerRunner run", () => {
       module: "shared.ts",
       edition: firstEdition.value,
     });
-    const createCheck = createSkippingCheck();
+    const createPreparedCheck = createSkippingCheck();
     const testFiles: TestFiles = {
       suffixes: ["spec"],
       folders: ["__tests__"],
@@ -488,7 +488,7 @@ describe("createWalkerRunner run", () => {
 
     await runnerWith({
       fileText: fileTextOf({ read: vi.fn() }),
-      modules: modulesOf({ check: { createCheck } }),
+      modules: modulesOf({ check: { createPreparedCheck } }),
     }).run({
       ...RUN,
       repoRoot,
@@ -499,7 +499,7 @@ describe("createWalkerRunner run", () => {
       bindings: [firstClause],
     });
 
-    expect(createCheck.mock.calls).toEqual([
+    expect(createPreparedCheck.mock.calls).toEqual([
       [
         {
           bindings: [firstClause],
@@ -523,12 +523,12 @@ describe("createWalkerRunner run", () => {
       module: "shared.ts",
       edition: firstEdition.value,
     });
-    const createCheck = createSkippingCheck();
+    const createPreparedCheck = createSkippingCheck();
     const readChangedFiles = vi.fn<NamedEngineRunRequest["readChangedFiles"]>();
 
     await runnerWith({
       fileText: fileTextOf({ read: vi.fn() }),
-      modules: modulesOf({ check: { createCheck } }),
+      modules: modulesOf({ check: { createPreparedCheck } }),
     }).run({
       ...RUN,
       repoRoot,
@@ -539,7 +539,7 @@ describe("createWalkerRunner run", () => {
       bindings: [firstClause],
     });
 
-    expect(createCheck.mock.calls).toEqual([
+    expect(createPreparedCheck.mock.calls).toEqual([
       [
         {
           bindings: [firstClause],
@@ -572,11 +572,11 @@ describe("createWalkerRunner run", () => {
       conventions: ["generated", "layers"],
     } satisfies CheckBinding;
     const other = clauseFor({ address: SECOND, module: "other.ts", edition: firstEdition.value });
-    const createCheck = createSkippingCheck();
+    const createPreparedCheck = createSkippingCheck();
 
     const report = await runnerWith({
       fileText: fileTextOf({ read: vi.fn() }),
-      modules: modulesOf({ check: { createCheck } }),
+      modules: modulesOf({ check: { createPreparedCheck } }),
     }).run({
       ...RUN,
       repoRoot,
@@ -590,7 +590,7 @@ describe("createWalkerRunner run", () => {
     });
 
     expect(report.outcome).toBe("ok");
-    expect(createCheck.mock.calls).toEqual([
+    expect(createPreparedCheck.mock.calls).toEqual([
       [{ ...ALPHA_PREPARATION, bindings: [reading], layers, uncheckedFiles: [proof], generated }],
       [{ ...ALPHA_PREPARATION, bindings: [other] }],
     ]);
@@ -613,11 +613,11 @@ describe("createWalkerRunner run", () => {
       conventions: ["fixtures"],
     } satisfies CheckBinding;
     const other = clauseFor({ address: SECOND, module: "other.ts", edition: firstEdition.value });
-    const createCheck = createSkippingCheck();
+    const createPreparedCheck = createSkippingCheck();
 
     const report = await runnerWith({
       fileText: fileTextOf({ read: vi.fn() }),
-      modules: modulesOf({ check: { createCheck } }),
+      modules: modulesOf({ check: { createPreparedCheck } }),
     }).run({
       ...RUN,
       repoRoot,
@@ -630,7 +630,7 @@ describe("createWalkerRunner run", () => {
     });
 
     expect(report.outcome).toBe("ok");
-    expect(createCheck.mock.calls).toEqual([
+    expect(createPreparedCheck.mock.calls).toEqual([
       [
         {
           ...ALPHA_PREPARATION,
@@ -745,7 +745,7 @@ describe("createWalkerRunner run", () => {
       edition: firstEdition.value,
     });
     const throwingPiece: WalkerPiece = {
-      createCheck: () => ({
+      createPreparedCheck: () => ({
         outcome: "ok",
         value: {
           createFileCheck: () => ({ outcome: "ok", value: { kind: "skipped" } }),
@@ -783,7 +783,7 @@ describe("createWalkerRunner run", () => {
     assert(firstEdition.outcome === "ok");
     const oldFileCheck = { outcome: "ok", value: { kind: "code-lines", finish: () => [] } };
     const createPiece = (createFileCheck: () => unknown) => ({
-      createCheck: () => ({
+      createPreparedCheck: () => ({
         outcome: "ok",
         value: { createFileCheck, readHits: () => ({ outcome: "ok", value: [] }) },
       }),
@@ -840,7 +840,7 @@ const SYNTAX_FILE: Result<PreparedFileCheck, PieceFailure> = {
 };
 
 const pieceReadingAlphaThenBeta = (): WalkerPiece => ({
-  createCheck: vi.fn<WalkerPiece["createCheck"]>().mockReturnValue({
+  createPreparedCheck: vi.fn<WalkerPiece["createPreparedCheck"]>().mockReturnValue({
     outcome: "ok",
     value: {
       createFileCheck: vi
@@ -1130,7 +1130,7 @@ describe("createWalkerRunner conform", () => {
       edition: firstEdition.value,
     });
     const read = vi.fn<FileTextPort["read"]>();
-    const createCheck: WalkerPiece["createCheck"] = () => ({
+    const createPreparedCheck: WalkerPiece["createPreparedCheck"] = () => ({
       outcome: "ok",
       value: {
         createFileCheck: () => ({
@@ -1164,7 +1164,7 @@ describe("createWalkerRunner conform", () => {
     });
     const runner = runnerWith({
       fileText: fileTextOf({ read }),
-      modules: modulesOf({ check: { createCheck } }),
+      modules: modulesOf({ check: { createPreparedCheck } }),
     });
 
     const conformance = await runner.conform({
@@ -1200,17 +1200,17 @@ describe("createWalkerRunner conform", () => {
       module: "shared.ts",
       edition: firstEdition.value,
     });
-    const createCheck = createSkippingCheck();
+    const createPreparedCheck = createSkippingCheck();
 
     await runnerWith({
       fileText: fileTextOf({ read: vi.fn() }),
-      modules: modulesOf({ check: { createCheck } }),
+      modules: modulesOf({ check: { createPreparedCheck } }),
     }).conform({
       binding: firstClause,
       cases: [{ name: "config", fileName: configPath.value, source: "{}", expectedLines: [] }],
     });
 
-    expect(createCheck.mock.calls).toEqual([
+    expect(createPreparedCheck.mock.calls).toEqual([
       [{ bindings: [firstClause], repository: CASE_REPOSITORY, syntaxApi }],
     ]);
   });
@@ -1230,13 +1230,13 @@ describe("createWalkerRunner conform", () => {
     const layers: readonly Layer[] = [
       { name: "domain", role: "domain", folders: [domainFolder.value], reaches: [] },
     ];
-    const createCheck = createSkippingCheck();
+    const createPreparedCheck = createSkippingCheck();
 
     const binding: CheckBinding = { ...firstClause, conventions: ["layers"] };
 
     await runnerWith({
       fileText: fileTextOf({ read: vi.fn() }),
-      modules: modulesOf({ check: { createCheck } }),
+      modules: modulesOf({ check: { createPreparedCheck } }),
     }).conform({
       binding,
       cases: [
@@ -1244,7 +1244,7 @@ describe("createWalkerRunner conform", () => {
       ],
     });
 
-    expect(createCheck.mock.calls).toEqual([
+    expect(createPreparedCheck.mock.calls).toEqual([
       [{ bindings: [binding], repository: CASE_REPOSITORY, syntaxApi, layers, uncheckedFiles: [] }],
     ]);
   });
@@ -1259,19 +1259,19 @@ describe("createWalkerRunner conform", () => {
       module: "shared.ts",
       edition: firstEdition.value,
     });
-    const createCheck = createSkippingCheck();
+    const createPreparedCheck = createSkippingCheck();
 
     const binding: CheckBinding = { ...firstClause, conventions: ["fixtures"] };
 
     await runnerWith({
       fileText: fileTextOf({ read: vi.fn() }),
-      modules: modulesOf({ check: { createCheck } }),
+      modules: modulesOf({ check: { createPreparedCheck } }),
     }).conform({
       binding,
       cases: [{ name: "config", fileName: configPath.value, source: "{}", expectedLines: [] }],
     });
 
-    expect(createCheck.mock.calls).toEqual([
+    expect(createPreparedCheck.mock.calls).toEqual([
       [
         {
           bindings: [binding],
@@ -1294,17 +1294,17 @@ describe("createWalkerRunner conform", () => {
       module: "shared.ts",
       edition: firstEdition.value,
     });
-    const createCheck = createSkippingCheck();
+    const createPreparedCheck = createSkippingCheck();
 
     await runnerWith({
       fileText: fileTextOf({ read: vi.fn() }),
-      modules: modulesOf({ check: { createCheck } }),
+      modules: modulesOf({ check: { createPreparedCheck } }),
     }).conform({
       binding: firstClause,
       cases: [{ name: "config", fileName: configPath.value, source: "{}", expectedLines: [] }],
     });
 
-    expect(createCheck.mock.calls).toEqual([
+    expect(createPreparedCheck.mock.calls).toEqual([
       [
         {
           bindings: [firstClause],
@@ -1332,16 +1332,16 @@ describe("createWalkerRunner conform", () => {
       module: "shared.ts",
       edition: firstEdition.value,
     });
-    const createCheck = createSkippingCheck();
+    const createPreparedCheck = createSkippingCheck();
 
     await runnerWith({
       fileText: fileTextOf({ read: vi.fn() }),
-      modules: modulesOf({ check: { createCheck } }),
+      modules: modulesOf({ check: { createPreparedCheck } }),
     }).conform({
       binding: firstClause,
       cases: [{ name: "config", fileName: configPath.value, source: "{}", expectedLines: [] }],
     });
-    const [[{ repository }]] = createCheck.mock.calls;
+    const [[{ repository }]] = createPreparedCheck.mock.calls;
     const changed = repository.readChangedFiles();
 
     expect(changed).toEqual({ measured: "no", base: { state: "not-given" } });
@@ -1357,17 +1357,17 @@ describe("createWalkerRunner conform", () => {
       module: "shared.ts",
       edition: firstEdition.value,
     });
-    const createCheck = createSkippingCheck();
+    const createPreparedCheck = createSkippingCheck();
 
     await runnerWith({
       fileText: fileTextOf({ read: vi.fn() }),
-      modules: modulesOf({ check: { createCheck } }),
+      modules: modulesOf({ check: { createPreparedCheck } }),
     }).conform({
       binding: firstClause,
       cases: [{ name: "config", fileName: configPath.value, source: "{}", expectedLines: [] }],
     });
 
-    expect(createCheck.mock.calls).toEqual([
+    expect(createPreparedCheck.mock.calls).toEqual([
       [{ bindings: [firstClause], repository: CASE_REPOSITORY, syntaxApi }],
     ]);
   });

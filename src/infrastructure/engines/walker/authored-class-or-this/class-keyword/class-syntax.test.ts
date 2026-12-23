@@ -34,7 +34,7 @@ const CLAUSE = {
   engine: "walker",
   anchor: { kind: "keyword", keyword: "class" },
   pieceRoot: "/install/mechanisms/audit/CD-14",
-  checkSettings: {},
+  settingValues: {},
   settings: { module: "class-syntax.ts" },
 } satisfies Omit<CheckBinding, "edition">;
 

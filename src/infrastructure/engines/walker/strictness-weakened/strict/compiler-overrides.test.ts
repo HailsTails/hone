@@ -54,7 +54,7 @@ const STRICT_CLAUSE = {
   engine: "walker",
   anchor: { kind: "file" },
   pieceRoot: "/install/mechanisms/audit/CD-3",
-  checkSettings: {},
+  settingValues: {},
   settings: { module: "compiler-overrides.ts" },
 } satisfies Omit<CheckBinding, "edition">;
 const UNCHECKED_CLAUSE = {
@@ -63,7 +63,7 @@ const UNCHECKED_CLAUSE = {
   engine: "walker",
   anchor: { kind: "file" },
   pieceRoot: "/install/mechanisms/audit/CD-3",
-  checkSettings: {},
+  settingValues: {},
   settings: { module: "compiler-overrides.ts" },
 } satisfies Omit<CheckBinding, "edition">;
 const EXACT_CLAUSE = {
@@ -72,7 +72,7 @@ const EXACT_CLAUSE = {
   engine: "walker",
   anchor: { kind: "file" },
   pieceRoot: "/install/mechanisms/audit/CD-3",
-  checkSettings: {},
+  settingValues: {},
   settings: { module: "compiler-overrides.ts" },
 } satisfies Omit<CheckBinding, "edition">;
 const OVERRIDE_CLAUSE = {
@@ -81,7 +81,7 @@ const OVERRIDE_CLAUSE = {
   engine: "walker",
   anchor: { kind: "file" },
   pieceRoot: "/install/mechanisms/audit/CD-3",
-  checkSettings: {},
+  settingValues: {},
   settings: { module: "compiler-overrides.ts" },
 } satisfies Omit<CheckBinding, "edition">;
 const FALLTHROUGH_CLAUSE = {
@@ -90,7 +90,7 @@ const FALLTHROUGH_CLAUSE = {
   engine: "walker",
   anchor: { kind: "file" },
   pieceRoot: "/install/mechanisms/audit/CD-3",
-  checkSettings: {},
+  settingValues: {},
   settings: { module: "compiler-overrides.ts" },
 } satisfies Omit<CheckBinding, "edition">;
 const PROPERTY_CLAUSE = {
@@ -99,7 +99,7 @@ const PROPERTY_CLAUSE = {
   engine: "walker",
   anchor: { kind: "file" },
   pieceRoot: "/install/mechanisms/audit/CD-3",
-  checkSettings: {},
+  settingValues: {},
   settings: { module: "compiler-overrides.ts" },
 } satisfies Omit<CheckBinding, "edition">;
 const CATCH_CLAUSE = {
@@ -108,7 +108,7 @@ const CATCH_CLAUSE = {
   engine: "walker",
   anchor: { kind: "file" },
   pieceRoot: "/install/mechanisms/audit/CD-3",
-  checkSettings: {},
+  settingValues: {},
   settings: { module: "compiler-overrides.ts" },
 } satisfies Omit<CheckBinding, "edition">;
 const createClauses = (edition: Edition): readonly CheckBinding[] => [
@@ -127,7 +127,7 @@ const prepareCheck = (request: {
   readonly file: WalkerFile["file"];
   readonly resolutionOf: CompilerOptionsResolutionOf;
   readonly syntaxApi: SyntaxApi;
-}): ReturnType<WalkerPiece["createCheck"]> => {
+}): ReturnType<WalkerPiece["createPreparedCheck"]> => {
   const repository: WalkerRepository = {
     files: [request.file],
     readPresence: vi.fn<WalkerRepository["readPresence"]>().mockReturnValue("present"),
@@ -138,7 +138,7 @@ const prepareCheck = (request: {
   return createCompilerOverridesCheck({
     jsonc: request.jsonc,
     resolutionOf: request.resolutionOf,
-  }).createCheck({
+  }).createPreparedCheck({
     bindings: request.bindings,
     repository,
     syntaxApi: request.syntaxApi,
@@ -634,9 +634,6 @@ const createWalkerFile = (request: {
 const EXTENDING_SOURCE =
   '{ "extends": "./tsconfig.base.json", "compilerOptions": { "outDir": "dist" } }';
 
-const EVERY_OPTION_SOURCE =
-  '{ "compilerOptions": { "strict": true, "noUncheckedIndexedAccess": false, "exactOptionalPropertyTypes": true, "noImplicitOverride": true, "noFallthroughCasesInSwitch": true, "noPropertyAccessFromIndexSignature": true, "useUnknownInCatchVariables": true } }';
-
 describe("CD3 in either edition", () => {
   it.each([{ edition: "1" }, { edition: "2" }] as const)(
     "flags each selected option a tsconfig.json sets itself under edition $edition",
@@ -645,6 +642,8 @@ describe("CD3 in either edition", () => {
       assert(filePath.outcome === "ok");
       const rowEdition = createEdition(edition);
       assert(rowEdition.outcome === "ok");
+      const everyOptionSource =
+        '{ "compilerOptions": { "strict": true, "noUncheckedIndexedAccess": false, "exactOptionalPropertyTypes": true, "noImplicitOverride": true, "noFallthroughCasesInSwitch": true, "noPropertyAccessFromIndexSignature": true, "useUnknownInCatchVariables": true } }';
       const resolve = vi
         .fn<CompilerOptionsResolution["resolve"]>()
         .mockReturnValue({ kind: "resolved", effective: ALL_ON, bases: [] });
@@ -663,7 +662,7 @@ describe("CD3 in either edition", () => {
       assert(prepared.outcome === "ok");
 
       const preparedFile = prepared.value.createFileCheck(
-        createWalkerFile({ file: filePath.value, source: EVERY_OPTION_SOURCE }),
+        createWalkerFile({ file: filePath.value, source: everyOptionSource }),
       );
 
       expect(preparedFile).toEqual({
@@ -1280,7 +1279,7 @@ describe("CD3 edition 3 judging the configs a tsconfig.json references", () => {
       resolutionOf: vi
         .fn<CompilerOptionsResolutionOf>()
         .mockReturnValue({ resolve, readReferences }),
-    }).createCheck({
+    }).createPreparedCheck({
       bindings: [{ ...STRICT_CLAUSE, edition: thirdEdition.value }],
       repository: {
         files: [tsconfigPath, tsconfigApp],
@@ -1343,7 +1342,7 @@ describe("CD3 edition 3 judging the configs a tsconfig.json references", () => {
           .mockReturnValueOnce([{ kind: "repository", file: tsconfigApp }])
           .mockReturnValueOnce([]),
       }),
-    }).createCheck({
+    }).createPreparedCheck({
       bindings: [{ ...STRICT_CLAUSE, edition: thirdEdition.value }],
       repository: {
         files: [tsconfigPath, tsconfigApp],
@@ -1385,7 +1384,7 @@ describe("CD3 edition 3 judging the configs a tsconfig.json references", () => {
           .fn<CompilerOptionsResolution["readReferences"]>()
           .mockReturnValueOnce([{ kind: "missing", path: "tsconfig.node.json" }]),
       }),
-    }).createCheck({
+    }).createPreparedCheck({
       bindings: [
         { ...STRICT_CLAUSE, edition: thirdEdition.value },
         { ...UNCHECKED_CLAUSE, edition: thirdEdition.value },
@@ -1453,7 +1452,7 @@ describe("CD3 edition 3 judging the configs a tsconfig.json references", () => {
           .mockReturnValueOnce([{ kind: "repository", file: tsconfigApp }])
           .mockReturnValueOnce([{ kind: "repository", file: tsconfigPath }]),
       }),
-    }).createCheck({
+    }).createPreparedCheck({
       bindings: [{ ...STRICT_CLAUSE, edition: thirdEdition.value }],
       repository: {
         files: [tsconfigPath, tsconfigApp],
@@ -1516,7 +1515,7 @@ describe("CD3 edition 3 judging the configs a tsconfig.json references", () => {
           .mockReturnValue({ kind: "compiles-nothing" }),
         readReferences,
       }),
-    }).createCheck({
+    }).createPreparedCheck({
       bindings: [{ ...STRICT_CLAUSE, edition: thirdEdition.value }],
       repository: {
         files: [tsconfigPath],
@@ -1568,7 +1567,7 @@ describe("CD3 edition 3 judging the configs a tsconfig.json references", () => {
         resolve: vi.fn<CompilerOptionsResolution["resolve"]>(),
         readReferences,
       }),
-    }).createCheck({
+    }).createPreparedCheck({
       bindings: [{ ...STRICT_CLAUSE, edition: secondEdition.value }],
       repository: {
         files: [tsconfigPath, tsconfigApp],

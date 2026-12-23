@@ -5,7 +5,7 @@ import type { RenamedMember } from "../../../../domain/runner/runner-failure.ts"
 export type WalkerContractMember = "module-check" | "prepared-check" | "file-check" | "observers";
 
 const WALKER_CONTRACT_RENAMES: Readonly<Record<WalkerContractMember, readonly RenamedMember[]>> = {
-  "module-check": [{ old: "prepare", current: "createCheck" }],
+  "module-check": [{ old: "prepare", current: "createPreparedCheck" }],
   "prepared-check": [
     { old: "prepareFile", current: "createFileCheck" },
     { old: "finish", current: "readHits" },

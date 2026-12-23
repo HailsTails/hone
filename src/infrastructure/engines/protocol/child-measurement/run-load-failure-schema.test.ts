@@ -62,6 +62,114 @@ describe("runLoadFailureSchema, a failure no context owns yet", () => {
     expect(parsed).toEqual({ success: true, data: failure });
   });
 
+  it("reads a pattern refusal back with the regular-expression parser's words", () => {
+    const failure = {
+      context: "shared",
+      failure: {
+        kind: "file-malformed",
+        path: "/repo/hone.config.json",
+        detail: {
+          kind: "check-setting-refused",
+          check: "loop-keyword#loops",
+          refusal: {
+            kind: "not-a-pattern",
+            setting: "trackerPatterns",
+            entry: "(",
+            engine: {
+              kind: "parser-text",
+              parser: "regular-expression",
+              text: "unterminated group",
+            },
+          },
+        },
+      },
+    };
+
+    const parsed = runLoadFailureSchema.safeParse(failure);
+
+    expect(parsed).toEqual({ success: true, data: failure });
+  });
+
+  it("refuses a pattern refusal whose words name no parser", () => {
+    const failure = {
+      context: "shared",
+      failure: {
+        kind: "file-malformed",
+        path: "/repo/hone.config.json",
+        detail: {
+          kind: "check-setting-refused",
+          check: "loop-keyword#loops",
+          refusal: {
+            kind: "not-a-pattern",
+            setting: "trackerPatterns",
+            entry: "(",
+            engine: { kind: "unconverted", text: "unterminated group" },
+          },
+        },
+      },
+    };
+
+    const parsed = runLoadFailureSchema.safeParse(failure);
+
+    expect(parsed.success).toBe(false);
+  });
+
+  it.each([
+    {
+      kind: "check-setting-refused",
+      check: "loop-keyword#loops",
+      refusal: { kind: "not-a-text-list", setting: "names" },
+    },
+    {
+      kind: "setting-declaration-refused",
+      check: "banned-forms",
+      refusal: {
+        kind: "kind-disagrees",
+        setting: "names",
+        declared: "pattern-list",
+        implementation: "text-list",
+      },
+    },
+    {
+      kind: "setting-declaration-refused",
+      check: "banned-forms",
+      refusal: { kind: "choices-on-a-list", setting: "names", settingKind: "text-list" },
+    },
+    {
+      kind: "setting-declaration-refused",
+      check: "banned-forms",
+      refusal: { kind: "default-refused", refusal: { kind: "not-a-text-list", setting: "names" } },
+    },
+  ])("reads a setting refusal $refusal.kind back whole", (detail) => {
+    const failure = {
+      context: "shared",
+      failure: { kind: "file-malformed", path: "/repo/rules/banned-forms/piece.json", detail },
+    };
+
+    const parsed = runLoadFailureSchema.safeParse(failure);
+
+    expect(parsed).toEqual({ success: true, data: failure });
+  });
+
+  it("refuses choices on a setting that holds one value", () => {
+    const failure = {
+      context: "shared",
+      failure: {
+        kind: "file-malformed",
+        path: "/repo/rules/banned-forms/piece.json",
+        detail: {
+          kind: "setting-declaration-refused",
+          check: "banned-forms",
+          refusal: { kind: "choices-on-a-list", setting: "mode", settingKind: "value" },
+        },
+      },
+    };
+
+    const parsed = runLoadFailureSchema.safeParse(failure);
+
+    expect(parsed.success).toBe(false);
+  });
+
   it("refuses a malformed file's detail that says where no words came from", () => {
     const failure = {
       context: "shared",

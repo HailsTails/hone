@@ -66,6 +66,10 @@ const preparationCallSchema = z.function({
 });
 
 const registeredWalkerPieceModuleSchema = z.object({
+  check: z.object({ createPreparedCheck: preparationCallSchema }),
+});
+
+const oldEntryModuleSchema = z.object({
   check: z.object({ createCheck: preparationCallSchema }),
 });
 
@@ -193,6 +197,9 @@ const mapLoadedModuleToPreparedPiece = (request: {
     });
   }
   const pieceRoot = request.selected.binding.pieceRoot;
+  if (oldEntryModuleSchema.safeParse(request.loaded.value).success) {
+    return { outcome: "failed", error: { kind: "pieces-on-old-entry", pieceRoots: [pieceRoot] } };
+  }
   const loaded = moduleMembersSchema.safeParse(request.loaded.value);
   const [onOldNames] = createOldNamesFailures({
     pieceRoot,
@@ -206,7 +213,7 @@ const mapLoadedModuleToPreparedPiece = (request: {
   }
   try {
     return mapReturnedToPreparedPiece({
-      returned: parsed.data.check.createCheck({
+      returned: parsed.data.check.createPreparedCheck({
         bindings: request.bindings,
         repository: request.repository,
         syntaxApi: request.syntaxApi,
@@ -250,6 +257,14 @@ const collectPreparations = (request: {
       : [],
   );
   if (pieces.length > 0) return createPiecesOnOldNamesFailure({ pieces });
+  const pieceRoots = request.preparations.flatMap((preparation) =>
+    preparation.outcome === "failed" && preparation.error.kind === "pieces-on-old-entry"
+      ? preparation.error.pieceRoots
+      : [],
+  );
+  if (pieceRoots.length > 0) {
+    return { outcome: "failed", error: { kind: "pieces-on-old-entry", pieceRoots } };
+  }
   return request.preparations.reduce<PrepareWalkerPiecesResult>(
     (gathered, next) => {
       if (gathered.outcome === "failed") return gathered;

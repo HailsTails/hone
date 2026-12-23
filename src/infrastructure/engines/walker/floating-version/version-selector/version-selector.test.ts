@@ -22,7 +22,7 @@ const BINDING: CheckBinding = {
   engine: "walker",
   anchor: { kind: "file" },
   pieceRoot: "/install/walker/floating-version/version-selector",
-  checkSettings: {},
+  settingValues: {},
   edition: FIRST_EDITION,
   settings: { module: "version-selector.ts" },
 };
@@ -129,7 +129,7 @@ describe("version-selector", () => {
     },
   ])("$name", ({ file, source, expected }) => {
     assert(loadedParse.outcome === "ok");
-    const prepared = check.createCheck({
+    const prepared = check.createPreparedCheck({
       bindings: [BINDING],
       repository: {
         files: [file],
@@ -168,7 +168,7 @@ describe("version-selector", () => {
     (section) => {
       const source = `{\n  "private": true,\n  "${section}": {\n    "some-tool": "^1.2.3"\n  }\n}`;
       assert(loadedParse.outcome === "ok");
-      const prepared = check.createCheck({
+      const prepared = check.createPreparedCheck({
         bindings: [BINDING],
         repository: {
           files: [MANIFEST],

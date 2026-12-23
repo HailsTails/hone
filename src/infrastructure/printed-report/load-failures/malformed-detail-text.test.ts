@@ -130,4 +130,86 @@ describe("mapMalformedDetailToText", () => {
 
     expect(text).toContain(CHECK_ADDRESS_FORM);
   });
+
+  it("gives a pattern refusal's setting, entry and the regular-expression parser's words", () => {
+    const text = mapMalformedDetailToText({
+      detail: {
+        kind: "check-setting-refused",
+        check: "loop-keyword#loops",
+        refusal: {
+          kind: "not-a-pattern",
+          setting: "trackerPatterns",
+          entry: "(",
+          engine: { kind: "parser-text", parser: "regular-expression", text: "unterminated group" },
+        },
+      },
+    });
+
+    expect(text).toMatch(/trackerPatterns.*"\(".*unterminated group/u);
+  });
+
+  it("gives a text list refusal's check and setting", () => {
+    const text = mapMalformedDetailToText({
+      detail: {
+        kind: "check-setting-refused",
+        check: "loop-keyword#loops",
+        refusal: { kind: "not-a-text-list", setting: "markers" },
+      },
+    });
+
+    expect(text).toMatch(/\bloop-keyword#loops\b.*\bmarkers\b/u);
+  });
+
+  it("gives a declaration whose kind disagrees with its implementation's, with both kinds", () => {
+    const text = mapMalformedDetailToText({
+      detail: {
+        kind: "setting-declaration-refused",
+        check: "loop-keyword#loops",
+        refusal: {
+          kind: "kind-disagrees",
+          setting: "markers",
+          declared: "text-list",
+          implementation: "pattern-list",
+        },
+      },
+    });
+
+    expect(text).toMatch(/\bloop-keyword#loops\b.*\bmarkers\b.*\btext-list\b.*\bpattern-list\b/u);
+  });
+
+  it("gives a list declaration that lists choices, with its kind", () => {
+    const text = mapMalformedDetailToText({
+      detail: {
+        kind: "setting-declaration-refused",
+        check: "loop-keyword#loops",
+        refusal: { kind: "choices-on-a-list", setting: "markers", settingKind: "pattern-list" },
+      },
+    });
+
+    expect(text).toMatch(/\bloop-keyword#loops\b.*\bmarkers\b.*\bpattern-list\b/u);
+  });
+
+  it("gives a refused default with the refusal of its value", () => {
+    const text = mapMalformedDetailToText({
+      detail: {
+        kind: "setting-declaration-refused",
+        check: "loop-keyword#loops",
+        refusal: {
+          kind: "default-refused",
+          refusal: {
+            kind: "not-a-pattern",
+            setting: "trackerPatterns",
+            entry: "(",
+            engine: {
+              kind: "parser-text",
+              parser: "regular-expression",
+              text: "unterminated group",
+            },
+          },
+        },
+      },
+    });
+
+    expect(text).toMatch(/\bloop-keyword#loops\b.*\btrackerPatterns\b.*"\(".*unterminated group/u);
+  });
 });

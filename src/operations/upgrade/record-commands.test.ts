@@ -211,7 +211,7 @@ const createLoopSettings = (request: {
           checkOptions: { kind: "piece" },
           pieceRoot: "/install/loop",
           settings: {},
-          checkSettings: {},
+          settingValues: {},
           anchor: { kind: "file" },
           edition: request.edition,
         },

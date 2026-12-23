@@ -21,7 +21,7 @@ const BRANCH_BINDING = {
   settings: {},
   pieceRoot: "/repo/branch-in-a-test/test-body",
   anchor: { kind: "file" },
-  checkSettings: {},
+  settingValues: {},
 } satisfies Omit<CheckBinding, "edition">;
 
 describe("createFlaggedFormsPort", () => {

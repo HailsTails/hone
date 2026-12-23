@@ -8,6 +8,7 @@
   },
   "checkSettings": {
     "trackerPatterns": {
+      "kind": "pattern-list",
       "default": ["^\\(\\S+\\)$"]
     }
   }

@@ -31,7 +31,7 @@ const CLAUSE = {
   engine: "walker",
   anchor: { kind: "file" },
   pieceRoot: "/install/mechanisms/audit/CD-1",
-  checkSettings: {},
+  settingValues: {},
   settings: { module: "any-cast.ts" },
 } satisfies Omit<CheckBinding, "edition">;
 
@@ -48,21 +48,16 @@ describe("CD-1 existing any-cast capability", () => {
     {
       name: "all-depth excluded directory",
       fileName: "src/node_modules/example.ts",
-      kind: "skipped",
     },
-    { name: "root-only excluded directory", fileName: "vendor/example.ts", kind: "skipped" },
-    { name: "nested root-only directory", fileName: "src/vendor/example.ts", kind: "syntax" },
-    { name: "TSX source", fileName: "src/example.tsx", kind: "syntax" },
-    { name: "test source", fileName: "src/example.test.ts", kind: "syntax" },
-    { name: "test helper source", fileName: "tests/test-support.ts", kind: "syntax" },
-    { name: "proof script source", fileName: "scripts/install-proof-plan.ts", kind: "syntax" },
-    { name: "non-TypeScript union candidate", fileName: "src/example.test.js", kind: "skipped" },
-  ])("preserves source-family eligibility for $name", ({ fileName, kind }) => {
+    { name: "root-only excluded directory", fileName: "vendor/example.ts" },
+    { name: "non-TypeScript union candidate", fileName: "src/example.test.js" },
+  ])("skips $name", ({ fileName }) => {
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const file = repoPathSchema.parse(fileName);
     assert(parsed.outcome === "ok");
-    const prepared = check.createCheck({
+
+    const prepared = check.createPreparedCheck({
       bindings: [{ ...CLAUSE, edition: firstEdition.value }],
       repository: {
         files: [file],
@@ -85,7 +80,49 @@ describe("CD-1 existing any-cast capability", () => {
 
     const selected = prepared.value.createFileCheck({ file, readText });
 
-    expect(selected).toMatchObject({ outcome: "ok", value: { kind } });
+    expect(selected).toEqual({ outcome: "ok", value: { kind: "skipped" } });
+    expect(readText).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    { name: "nested root-only directory", fileName: "src/vendor/example.ts" },
+    { name: "TSX source", fileName: "src/example.tsx" },
+    { name: "test source", fileName: "src/example.test.ts" },
+    { name: "test helper source", fileName: "tests/test-support.ts" },
+    { name: "proof script source", fileName: "scripts/install-proof-plan.ts" },
+  ])("preserves source-family eligibility for $name", ({ fileName }) => {
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    const file = repoPathSchema.parse(fileName);
+    assert(parsed.outcome === "ok");
+
+    const prepared = check.createPreparedCheck({
+      bindings: [{ ...CLAUSE, edition: firstEdition.value }],
+      repository: {
+        files: [file],
+        readPresence: vi.fn().mockReturnValue("present"),
+        disk: EMPTY_DISK,
+        testFiles: {
+          suffixes: ["test", "spec"],
+          folders: [],
+          integrationSuffixes: ["integration"],
+        },
+        readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
+      },
+      syntaxApi: parsed.value.syntaxApi,
+    });
+    assert(prepared.outcome === "ok");
+    const readText = vi.fn().mockReturnValue({
+      outcome: "failed",
+      error: { kind: "file-unreadable", file, detail: "unexpected read" },
+    });
+
+    const selected = prepared.value.createFileCheck({ file, readText });
+    assert(selected.outcome === "ok");
+    assert(selected.value.kind === "syntax");
+    const { createObservers } = selected.value;
+
+    expect(selected).toEqual({ outcome: "ok", value: { kind: "syntax", createObservers } });
     expect(readText).not.toHaveBeenCalled();
   });
 
@@ -98,7 +135,8 @@ describe("CD-1 existing any-cast capability", () => {
       "candidate as any;\nconst description = 'abcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyz';\n";
     assert(parsed.outcome === "ok");
     const { syntaxApi } = parsed.value;
-    const prepared = check.createCheck({
+
+    const prepared = check.createPreparedCheck({
       bindings: [{ ...CLAUSE, edition: firstEdition.value }],
       repository: {
         files: [filePath.value],
@@ -132,6 +170,8 @@ describe("CD-1 existing any-cast capability", () => {
 
     const finishedObservations = observers.readHits();
 
+    const finished = prepared.value.readHits();
+
     expect(finishedObservations).toEqual([
       {
         check: ADDRESS,
@@ -141,8 +181,6 @@ describe("CD-1 existing any-cast capability", () => {
       },
     ]);
     expect(createAnchor).toHaveBeenCalledExactlyOnceWith({ position: 0 });
-
-    const finished = prepared.value.readHits();
 
     expect(finished).toEqual({ outcome: "ok", value: [] });
   });
@@ -155,7 +193,8 @@ describe("CD-1 existing any-cast capability", () => {
     const source = "candidate as any;\n<any>other;\n";
     assert(parsed.outcome === "ok");
     const { syntaxApi } = parsed.value;
-    const prepared = check.createCheck({
+
+    const prepared = check.createPreparedCheck({
       bindings: [{ ...CLAUSE, edition: firstEdition.value }],
       repository: {
         files: [filePath.value],
@@ -207,7 +246,8 @@ describe("CD-1 existing any-cast capability", () => {
     const source = "candidate as unknown;\ncandidate as Map<string, any>;\n";
     assert(parsed.outcome === "ok");
     const { syntaxApi } = parsed.value;
-    const prepared = check.createCheck({
+
+    const prepared = check.createPreparedCheck({
       bindings: [{ ...CLAUSE, edition: firstEdition.value }],
       repository: {
         files: [filePath.value],
@@ -261,7 +301,8 @@ describe("CD-1 existing any-cast capability", () => {
     const source = "let value: any;\n";
     assert(parsed.outcome === "ok");
     const { syntaxApi } = parsed.value;
-    const prepared = check.createCheck({
+
+    const prepared = check.createPreparedCheck({
       bindings: [{ ...CLAUSE, edition: firstEdition.value }],
       repository: {
         files: [filePath.value],
@@ -313,7 +354,8 @@ describe("CD-1 existing any-cast capability", () => {
     const source = "candidate as Profile;\nconst value: any = candidate;\nMODES as const;\n";
     assert(parsed.outcome === "ok");
     const { syntaxApi } = parsed.value;
-    const prepared = check.createCheck({
+
+    const prepared = check.createPreparedCheck({
       bindings: [{ ...CLAUSE, edition: firstEdition.value }],
       repository: {
         files: [filePath.value],
@@ -380,7 +422,8 @@ describe("CD-1 existing any-cast capability", () => {
     assert(firstEdition.outcome === "ok");
     assert(parsed.outcome === "ok");
     const { syntaxApi } = parsed.value;
-    const prepared = check.createCheck({
+
+    const prepared = check.createPreparedCheck({
       bindings: [{ ...CLAUSE, edition: firstEdition.value }],
       repository: {
         files: [filePath.value],

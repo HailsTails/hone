@@ -254,6 +254,30 @@ describe("clauseSettingDeclarationsSchema", () => {
     expect(parsed).toEqual({ success: true, data: declared });
   });
 
+  it.each(["text-list", "pattern-list", "value"])("reads a setting declared as a %s", (kind) => {
+    const declared = { owners: { kind, default: [] } };
+
+    const parsed = clauseSettingDeclarationsSchema.safeParse(declared);
+
+    expect(parsed).toEqual({ success: true, data: declared });
+  });
+
+  it("refuses a setting declared as a kind Hone does not name", () => {
+    const declared = { owners: { kind: "number-list", default: [] } };
+
+    const parsed = clauseSettingDeclarationsSchema.safeParse(declared);
+
+    assert(!parsed.success);
+    expect(parsed.error.issues).toEqual([
+      {
+        code: "invalid_value",
+        values: ["text-list", "pattern-list", "value"],
+        path: ["owners", "kind"],
+        message: 'Invalid option: expected one of "text-list"|"pattern-list"|"value"',
+      },
+    ]);
+  });
+
   it("reads no settings as none declared", () => {
     const declared = undefined;
 

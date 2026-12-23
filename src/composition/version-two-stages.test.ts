@@ -535,7 +535,7 @@ describe("createVersionTwoStages", () => {
       ruleSet: TOOL_RULE_SET,
       anchor: { kind: "file" },
       pieceRoot: "/install/pieces",
-      checkSettings: {},
+      settingValues: {},
       settings: {},
     } satisfies Omit<CheckBinding, "edition">;
     const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });

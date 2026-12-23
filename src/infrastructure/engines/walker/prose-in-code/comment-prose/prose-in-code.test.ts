@@ -19,10 +19,11 @@ const BINDING: CheckBinding = {
   engine: "walker",
   anchor: { kind: "file" },
   pieceRoot: "/install/walker/prose-in-code/comment-prose",
-  checkSettings: {
-    trackerPatterns: [
-      "^\\((?:#[1-9]\\d*|[A-Za-z][\\w-]*-[1-9]\\d*|[Hh][Tt][Tt][Pp][Ss]?://\\S+)\\)$",
-    ],
+  settingValues: {
+    trackerPatterns: {
+      kind: "pattern-list",
+      value: [/^\((?:#[1-9]\d*|[A-Za-z][\w-]*-[1-9]\d*|[Hh][Tt][Tt][Pp][Ss]?:\/\/\S+)\)$/],
+    },
   },
   edition: FIRST_EDITION,
   settings: { module: "prose-in-code.ts" },
@@ -36,11 +37,13 @@ const parsePort = await loadParsePort({
 });
 
 describe("prose in code", () => {
-  it("fails preparation when a tracker pattern is invalid", () => {
+  it("fails preparation when the binding holds no pattern-list trackerPatterns", () => {
     assert(parsePort.outcome === "ok");
 
-    const prepared = check.createCheck({
-      bindings: [{ ...BINDING, checkSettings: { trackerPatterns: ["("] } }],
+    const prepared = check.createPreparedCheck({
+      bindings: [
+        { ...BINDING, settingValues: { trackerPatterns: { kind: "text-list", value: ["("] } } },
+      ],
       repository: {
         files: [SOURCE_FILE],
         readPresence: () => "present",
@@ -55,11 +58,14 @@ describe("prose in code", () => {
       syntaxApi: parsePort.value.syntaxApi,
     });
 
-    expect(prepared).toMatchObject({
+    expect(prepared).toEqual({
       outcome: "failed",
       error: {
-        kind: "piece-invalid",
-        pieceRoot: BINDING.pieceRoot,
+        kind: "setting-undeclared",
+        pieceRoot: "/install/walker/prose-in-code/comment-prose",
+        check: "prose-in-code#comment-prose",
+        settingKind: "pattern-list",
+        setting: "trackerPatterns",
       },
     });
   });
@@ -144,7 +150,12 @@ describe("prose in code", () => {
     },
     {
       name: "reports extra parenthesised TODO text and prose that resembles a licence notice",
-      bindings: [{ ...BINDING, checkSettings: { trackerPatterns: [".*"] } }],
+      bindings: [
+        {
+          ...BINDING,
+          settingValues: { trackerPatterns: { kind: "pattern-list", value: [/.*/] } },
+        } satisfies CheckBinding,
+      ],
       file: SOURCE_FILE,
       source:
         "// TODO(https://example.test/1)(becauseTheSourceChanged)\n/* TODO(https://example.test/issues) */\n/* TODO(legacy) */\n/*! license: the fallback handles this */\n/*! license the fallback handles this */\n/* @__PURE__ explains why */",
@@ -183,7 +194,12 @@ describe("prose in code", () => {
     },
     {
       name: "uses the configured tracker and reports any words following a valid pointer",
-      bindings: [{ ...BINDING, checkSettings: { trackerPatterns: ["^\\(OPS-\\d+\\)$"] } }],
+      bindings: [
+        {
+          ...BINDING,
+          settingValues: { trackerPatterns: { kind: "pattern-list", value: [/^\(OPS-\d+\)$/] } },
+        } satisfies CheckBinding,
+      ],
       file: SOURCE_FILE,
       source: "// TODO(OPS-18)\n// TODO(OTHER-18)\n// TODO(OPS-18) because retry may fail",
       expected: [
@@ -238,7 +254,7 @@ describe("prose in code", () => {
         {
           ...BINDING,
           address: "prose-in-code#other-comment",
-          checkSettings: { trackerPatterns: ["^\\(TEAM-\\d+\\)$"] },
+          settingValues: { trackerPatterns: { kind: "pattern-list", value: [/^\(TEAM-\d+\)$/] } },
         } satisfies CheckBinding,
       ],
       file: SOURCE_FILE,
@@ -275,7 +291,7 @@ describe("prose in code", () => {
     },
   ])("$name", ({ bindings, file, source, expected }) => {
     assert(parsePort.outcome === "ok");
-    const prepared = check.createCheck({
+    const prepared = check.createPreparedCheck({
       bindings,
       repository: {
         files: [file],

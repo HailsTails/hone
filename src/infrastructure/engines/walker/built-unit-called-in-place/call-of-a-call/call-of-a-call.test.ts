@@ -20,7 +20,7 @@ const BINDING: CheckBinding = {
   engine: "walker",
   anchor: { kind: "file" },
   pieceRoot: "/install/walker/built-unit-called-in-place/call-of-a-call",
-  checkSettings: {},
+  settingValues: {},
   edition: FIRST_EDITION,
   settings: { module: "call-of-a-call.ts" },
 };
@@ -36,7 +36,8 @@ describe("call of a call", () => {
   it("flags immediate calls after construction with an object literal", () => {
     const source = "checkoutOf({ clock })({ order });\n(anotherOf(1, ({ clock })))(order);";
     assert(loadedParse.outcome === "ok");
-    const prepared = check.createCheck({
+
+    const prepared = check.createPreparedCheck({
       bindings: [BINDING],
       repository: {
         files: [TEST_FILE],
@@ -76,7 +77,8 @@ describe("call of a call", () => {
     const source =
       'const checkout = checkoutOf({ clock });\ncheckout(order);\ncheckoutOf(ports)(order);\nit.each([1])("order", () => {});\n(() => run())();';
     assert(loadedParse.outcome === "ok");
-    const prepared = check.createCheck({
+
+    const prepared = check.createPreparedCheck({
       bindings: [BINDING],
       repository: {
         files: [TEST_FILE],
@@ -102,7 +104,8 @@ describe("call of a call", () => {
   it("reports the innermost immediate construction once in a chain", () => {
     const source = "checkoutOf({ clock })({ order })(item);";
     assert(loadedParse.outcome === "ok");
-    const prepared = check.createCheck({
+
+    const prepared = check.createPreparedCheck({
       bindings: [BINDING],
       repository: {
         files: [TEST_FILE],
@@ -136,7 +139,8 @@ describe("call of a call", () => {
     const file = repoPathSchema.parse("src/orders.ts");
     const source = "checkoutOf({ clock })(order);";
     assert(loadedParse.outcome === "ok");
-    const prepared = check.createCheck({
+
+    const prepared = check.createPreparedCheck({
       bindings: [BINDING],
       repository: {
         files: [file],
@@ -165,7 +169,8 @@ describe("call of a call", () => {
     const file = repoPathSchema.parse(name);
     const source = "checkoutOf({ clock })(order);";
     assert(loadedParse.outcome === "ok");
-    const prepared = check.createCheck({
+
+    const prepared = check.createPreparedCheck({
       bindings: [BINDING],
       repository: {
         files: [file],

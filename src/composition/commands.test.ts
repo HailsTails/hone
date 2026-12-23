@@ -511,7 +511,7 @@ const createSettingsReading = (request: {
           checkOptions: { kind: "piece" },
           pieceRoot: "/install/cast",
           settings: {},
-          checkSettings: {},
+          settingValues: {},
           anchor: { kind: "file" },
           edition: request.edition,
         },

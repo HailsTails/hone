@@ -21,7 +21,7 @@ describe("the TypeScript declaration port, emitting in memory with the repositor
   it("emits a declaration per source module the entries import, and nothing else, with .js specifiers, values, type aliases and private unique symbols kept", async () => {
     const entriesEmit = await emitted({
       entryPoints: [
-        "src/domain/runner/piece-failure-types.ts",
+        "src/domain/repository/exclusion.ts",
         "src/domain/repository/repo-path-types.ts",
         "src/infrastructure/engines/walker/runner/toolchain/typescript-parse.ts",
         "src/domain/repository/branded.ts",
@@ -40,16 +40,16 @@ describe("the TypeScript declaration port, emitting in memory with the repositor
             text: expect.stringContaining("declare const brandName: unique symbol;"),
           },
           {
+            path: "src/domain/repository/exclusion.d.ts",
+            specifiers: ["./repo-path-types.js"],
+            refusals: [],
+            text: expect.stringContaining('from "./repo-path-types.js"'),
+          },
+          {
             path: "src/domain/repository/repo-path-types.d.ts",
             specifiers: ["./branded.js"],
             refusals: [],
             text: expect.stringContaining('from "./branded.js"'),
-          },
-          {
-            path: "src/domain/runner/piece-failure-types.d.ts",
-            specifiers: ["../repository/repo-path-types.js"],
-            refusals: [],
-            text: expect.stringContaining('from "../repository/repo-path-types.js"'),
           },
           {
             path: "src/infrastructure/engines/walker/runner/toolchain/typescript-parse.d.ts",

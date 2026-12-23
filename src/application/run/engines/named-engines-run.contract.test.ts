@@ -55,7 +55,7 @@ const WALKER_BINDING = {
   ruleSet: "hone",
   anchor: { kind: "file" },
   pieceRoot: "/install/pieces",
-  checkSettings: {},
+  settingValues: {},
   settings: {},
 } satisfies Omit<CheckBinding, "edition">;
 

@@ -68,7 +68,7 @@ describe("runner", () => {
         engine: "walker",
         anchor: { kind: "file" },
         pieceRoot: "/install/mechanisms/audit/XX-1",
-        checkSettings: {},
+        settingValues: {},
         edition: firstEdition.value,
         settings: { module: "../x.ts" },
       },

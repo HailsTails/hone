@@ -1,7 +1,7 @@
 import type { WalkerPiece } from "../../../../../../engines/walker/runner/pieces/walker-piece.ts";
 
 export const check: WalkerPiece = {
-  createCheck: ({ bindings }) => ({
+  createPreparedCheck: ({ bindings }) => ({
     outcome: "ok",
     value: {
       createFileCheck: ({ file }) => ({

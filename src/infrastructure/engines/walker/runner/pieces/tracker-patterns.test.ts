@@ -17,7 +17,7 @@ const BINDING = {
   anchor: { kind: "file" },
   pieceRoot: "/repo/pieces/directive-pointers",
   settings: { module: "comments-directives.ts" },
-  checkSettings: { trackerPatterns: ["^\\(OPS-\\d+\\)$"] },
+  settingValues: { trackerPatterns: { kind: "pattern-list", value: [/^\(OPS-\d+\)$/] } },
 } satisfies Omit<CheckBinding, "edition">;
 
 describe("tracker patterns", () => {
@@ -86,7 +86,11 @@ describe("tracker patterns", () => {
       assert(firstEdition.outcome === "ok");
       const trackedChecks = trackedChecksOf({
         bindings: [
-          { ...BINDING, edition: firstEdition.value, checkSettings: { trackerPatterns: [".*"] } },
+          {
+            ...BINDING,
+            edition: firstEdition.value,
+            settingValues: { trackerPatterns: { kind: "pattern-list", value: [/.*/] } },
+          },
         ],
       });
       assert(trackedChecks.outcome === "ok");
@@ -99,18 +103,28 @@ describe("tracker patterns", () => {
     },
   );
 
-  it("reports an invalid adopter pattern as a piece failure", () => {
+  it("refuses a binding whose trackerPatterns is not a pattern list", () => {
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
-    const bindings = [
-      { ...BINDING, edition: firstEdition.value, checkSettings: { trackerPatterns: ["("] } },
+    const bindings: readonly CheckBinding[] = [
+      {
+        ...BINDING,
+        edition: firstEdition.value,
+        settingValues: { trackerPatterns: { kind: "text-list", value: ["("] } },
+      },
     ];
 
     const trackedChecks = trackedChecksOf({ bindings });
 
-    expect(trackedChecks).toMatchObject({
+    expect(trackedChecks).toEqual({
       outcome: "failed",
-      error: { kind: "piece-invalid", pieceRoot: "/repo/pieces/directive-pointers" },
+      error: {
+        kind: "setting-undeclared",
+        pieceRoot: "/repo/pieces/directive-pointers",
+        check: "untracked-escape#directive-pointers",
+        settingKind: "pattern-list",
+        setting: "trackerPatterns",
+      },
     });
   });
 });

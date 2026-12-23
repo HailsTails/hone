@@ -11,7 +11,7 @@ import type { Result } from "../../../src/domain/result.ts";
 import { TOOL_RULE_SET } from "../../../src/domain/rule-set/clause-address.ts";
 import type { EngineId } from "../../../src/domain/rule-set/identifier-types.ts";
 import { bindCheck, type CheckBinding } from "../../../src/domain/runner/check-binding.ts";
-import { defaultClauseSettings } from "../../../src/domain/settings/clause-settings/default-clause-settings.ts";
+import { createDefaultCheckSettings } from "../../../src/domain/settings/clause-settings/check-setting-declarations.ts";
 import { everyOk } from "../../../src/domain/settings/every-ok.ts";
 import { readNamedPiece } from "../../../src/infrastructure/engines/named-piece.ts";
 
@@ -56,7 +56,7 @@ const readEditionBindings = (
         pieceRoot,
         anchor,
         scope,
-        checkSettings: defaultClauseSettings({ declarations }),
+        settingValues: createDefaultCheckSettings({ declarations }),
         forms: Object.fromEntries(
           Object.entries(forms).map(([form, name]) => [form, mapCheckNamesToAddressText(name)]),
         ),

@@ -409,7 +409,7 @@ const CAST_WALKER_BINDING = {
   engine: "walker",
   pieceRoot: "/install/cast",
   settings: {},
-  checkSettings: {},
+  settingValues: {},
   anchor: { kind: "file" },
 } satisfies Omit<CheckBinding, "edition">;
 

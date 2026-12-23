@@ -139,7 +139,7 @@ describe("toolchainBoundNamedChecksRunner", () => {
       checkOptions: { kind: "piece" },
       anchor: { kind: "keyword", keyword: "class" },
       pieceRoot: "/install/eslint/authored-class-or-this/class-syntax",
-      checkSettings: {},
+      settingValues: {},
       edition: firstEdition.value,
       settings: {},
     };

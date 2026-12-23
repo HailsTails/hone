@@ -10,6 +10,7 @@ import type {
   MissingProjection,
   RunProjectionProblem,
 } from "../../../../domain/report/run-report.ts";
+import { CHECK_SETTING_KINDS } from "../../../../domain/rule-set/authored-rule-set-types.ts";
 import { clauseAddressObjectSchema } from "../../../discipline-exceptions-folder/clause-address.ts";
 import { engineIdSchema, ruleSetIdentitySchema } from "../../../hone-config-file/identifiers.ts";
 import { repoPathSchema } from "../../../hone-records-folder/repo-path.ts";
@@ -80,8 +81,49 @@ const versionOneNamesFaultSchema = z.discriminatedUnion("kind", [
   }),
 ]);
 
+const unconvertedTextSchema = z.strictObject({ kind: z.literal("unconverted"), text: z.string() });
+
+const checkSettingValueRefusalSchema = z.discriminatedUnion("kind", [
+  z.strictObject({ kind: z.literal("not-a-text-list"), setting: z.string() }),
+  z.strictObject({
+    kind: z.literal("not-a-pattern"),
+    setting: z.string(),
+    entry: z.string(),
+    engine: z.strictObject({
+      kind: z.literal("parser-text"),
+      parser: z.literal("regular-expression"),
+      text: z.string(),
+    }),
+  }),
+]);
+
+const checkSettingDeclarationRefusalSchema = z.discriminatedUnion("kind", [
+  z.strictObject({
+    kind: z.literal("kind-disagrees"),
+    setting: z.string(),
+    declared: z.enum(CHECK_SETTING_KINDS),
+    implementation: z.enum(CHECK_SETTING_KINDS),
+  }),
+  z.strictObject({
+    kind: z.literal("choices-on-a-list"),
+    setting: z.string(),
+    settingKind: z.enum(CHECK_SETTING_KINDS).exclude(["value"]),
+  }),
+  z.strictObject({ kind: z.literal("default-refused"), refusal: checkSettingValueRefusalSchema }),
+]);
+
 const malformedDetailSchema = z.discriminatedUnion("kind", [
-  z.strictObject({ kind: z.literal("unconverted"), text: z.string() }),
+  unconvertedTextSchema,
+  z.strictObject({
+    kind: z.literal("check-setting-refused"),
+    check: z.string(),
+    refusal: checkSettingValueRefusalSchema,
+  }),
+  z.strictObject({
+    kind: z.literal("setting-declaration-refused"),
+    check: z.string(),
+    refusal: checkSettingDeclarationRefusalSchema,
+  }),
   z.strictObject({
     kind: z.literal("version-one-names"),
     faults: z.array(versionOneNamesFaultSchema).readonly(),

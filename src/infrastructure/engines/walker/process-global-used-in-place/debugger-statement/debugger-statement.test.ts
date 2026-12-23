@@ -20,7 +20,7 @@ const BINDING: CheckBinding = {
   engine: "walker",
   anchor: { kind: "file" },
   pieceRoot: "/install/walker/process-global-used-in-place/debugger-statement",
-  checkSettings: {},
+  settingValues: {},
   edition: FIRST_EDITION,
   settings: { module: "debugger-statement.ts" },
 };
@@ -36,7 +36,8 @@ describe("the debugger statement check", () => {
   it("anchors each debugger statement at its keyword", () => {
     const source = "debugger;\nfunction run() {\n  debugger;\n}";
     assert(loadedParse.outcome === "ok");
-    const prepared = check.createCheck({
+
+    const prepared = check.createPreparedCheck({
       bindings: [BINDING],
       repository: {
         files: [SOURCE_FILE],
@@ -75,7 +76,8 @@ describe("the debugger statement check", () => {
   it("passes property names and quoted text that do not pause execution", () => {
     const source = 'const settings = { debugger: false };\nconst label = "debugger";';
     assert(loadedParse.outcome === "ok");
-    const prepared = check.createCheck({
+
+    const prepared = check.createPreparedCheck({
       bindings: [BINDING],
       repository: {
         files: [SOURCE_FILE],
@@ -102,7 +104,8 @@ describe("the debugger statement check", () => {
     const file = repoPathSchema.parse("src/orders.test.mts");
     const source = "debugger;";
     assert(loadedParse.outcome === "ok");
-    const prepared = check.createCheck({
+
+    const prepared = check.createPreparedCheck({
       bindings: [BINDING],
       repository: {
         files: [file],
@@ -131,7 +134,8 @@ describe("the debugger statement check", () => {
     const file = repoPathSchema.parse("dist/orders.ts");
     const source = "debugger;";
     assert(loadedParse.outcome === "ok");
-    const prepared = check.createCheck({
+
+    const prepared = check.createPreparedCheck({
       bindings: [BINDING],
       repository: {
         files: [file],
@@ -158,7 +162,8 @@ describe("the debugger statement check", () => {
     const file = repoPathSchema.parse("src/orders.d.cts");
     const source = "debugger;";
     assert(loadedParse.outcome === "ok");
-    const prepared = check.createCheck({
+
+    const prepared = check.createPreparedCheck({
       bindings: [BINDING],
       repository: {
         files: [file],

@@ -54,7 +54,7 @@ const CLAUSE = {
   },
   anchor: { kind: "file" },
   pieceRoot: PIECE_ROOT,
-  checkSettings: {},
+  settingValues: {},
   settings: { module: "test-body-logic.ts" },
 } satisfies Omit<CheckBinding, "edition">;
 
@@ -918,7 +918,7 @@ describe("the walker inside a function the test passes on", () => {
         }),
       });
       assert(loaded.outcome === "ok");
-      const prepared = check.createCheck({
+      const prepared = check.createPreparedCheck({
         bindings: [firstEditionBinding],
         repository: {
           ...REPOSITORY,
@@ -981,7 +981,7 @@ describe("the walker inside a function the test passes on", () => {
         }),
       });
       assert(loaded.outcome === "ok");
-      const prepared = check.createCheck({
+      const prepared = check.createPreparedCheck({
         bindings: [secondEditionBinding],
         repository: {
           ...REPOSITORY,
@@ -1044,7 +1044,7 @@ describe("the walker inside a function the test passes on", () => {
         }),
       });
       assert(loaded.outcome === "ok");
-      const prepared = check.createCheck({
+      const prepared = check.createPreparedCheck({
         bindings: [firstEditionBinding],
         repository: {
           ...REPOSITORY,
@@ -1094,7 +1094,7 @@ describe("the walker inside a function the test passes on", () => {
         }),
       });
       assert(loaded.outcome === "ok");
-      const prepared = check.createCheck({
+      const prepared = check.createPreparedCheck({
         bindings: [secondEditionBinding],
         repository: {
           ...REPOSITORY,
@@ -1463,7 +1463,7 @@ describe("the walker on a listed method name that is the adopter's own API", () 
       }),
     });
     assert(loaded.outcome === "ok");
-    const prepared = check.createCheck({
+    const prepared = check.createPreparedCheck({
       bindings: [secondEditionBinding],
       repository: {
         ...REPOSITORY,
@@ -1508,7 +1508,7 @@ describe("the walker on a listed method name that is the adopter's own API", () 
         }),
       });
       assert(loaded.outcome === "ok");
-      const prepared = check.createCheck({
+      const prepared = check.createPreparedCheck({
         bindings: [firstEditionBinding],
         repository: {
           ...REPOSITORY,
@@ -1638,7 +1638,7 @@ describe("the walker on a call passed to expect", () => {
           forms: ASSERTION_FORMS,
         },
       ];
-      const prepared = check.createCheck({
+      const prepared = check.createPreparedCheck({
         bindings,
         repository: { ...REPOSITORY, files: paths.value },
         syntaxApi: loaded.value.syntaxApi,
@@ -1705,7 +1705,7 @@ describe("the walker on a call passed to expect", () => {
         forms: ASSERTION_FORMS,
       },
     ];
-    const prepared = check.createCheck({
+    const prepared = check.createPreparedCheck({
       bindings,
       repository: {
         ...REPOSITORY,
@@ -1806,7 +1806,7 @@ describe("the walker on a call inside a literal passed to expect", () => {
         edition: bindingEdition.value,
       },
     ];
-    const prepared = check.createCheck({
+    const prepared = check.createPreparedCheck({
       bindings,
       repository: { ...REPOSITORY, files: paths.value },
       syntaxApi: loaded.value.syntaxApi,

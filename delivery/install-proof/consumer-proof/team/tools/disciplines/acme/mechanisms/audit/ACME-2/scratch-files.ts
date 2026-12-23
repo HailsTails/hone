@@ -16,7 +16,7 @@ const mapFileToScratchHits = (request: { readonly bindings: readonly CheckBindin
     .map((binding) => ({ check: binding.address, anchor: { line: 1, column: 0 }, snippet: request.file, specifics: NO_SPECIFICS }));
 
 export const check: WalkerPiece = {
-  createCheck: ({ bindings }) => ({
+  createPreparedCheck: ({ bindings }) => ({
     outcome: "ok",
     value: {
       createFileCheck: ({ file }) => ({ outcome: "ok", value: { kind: "complete", hits: mapFileToScratchHits({ bindings, file }) } }),

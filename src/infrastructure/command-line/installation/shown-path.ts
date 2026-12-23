@@ -57,7 +57,17 @@ const mapRunnerFailureToShown = (
   const { failure } = request;
   switch (failure.kind) {
     case "piece-invalid":
+    case "setting-undeclared":
+    case "setting-kind-undeclared":
+    case "setting-kind-unknown":
       return { ...failure, pieceRoot: shownPathOf({ ...request, target: failure.pieceRoot }) };
+    case "pieces-on-old-entry":
+      return {
+        ...failure,
+        pieceRoots: failure.pieceRoots.map((pieceRoot) =>
+          shownPathOf({ ...request, target: pieceRoot }),
+        ),
+      };
     case "pieces-on-old-names":
       return {
         ...failure,

@@ -16,7 +16,7 @@ const EXPLICIT_ANY_BINDING = {
   pieceRoot: "/install/explicit-any",
   anchor: { kind: "keyword", keyword: "any" },
   settings: { rule: "typescript/no-explicit-any" },
-  checkSettings: {},
+  settingValues: {},
 } as const;
 
 const PARAMETER_COUNT_BINDING = {
@@ -27,7 +27,7 @@ const PARAMETER_COUNT_BINDING = {
   pieceRoot: "/install/parameter-count",
   anchor: { kind: "keyword", keyword: "function" },
   settings: { rule: "eslint/max-params" },
-  checkSettings: {},
+  settingValues: {},
 } as const;
 
 const PARAMETER_REASSIGNMENT_BINDING = {
@@ -38,7 +38,7 @@ const PARAMETER_REASSIGNMENT_BINDING = {
   pieceRoot: "/install/parameter-reassignment",
   anchor: { kind: "keyword", keyword: "function" },
   settings: { rule: "eslint/no-param-reassign" },
-  checkSettings: {},
+  settingValues: {},
 } as const;
 
 describe("createOxlintProjection", () => {
@@ -144,7 +144,7 @@ describe("createOxlintProjection", () => {
             pieceRoot: "/install/explicit-any",
             anchor: { kind: "keyword", keyword: "any" },
             settings: { rule: "typescript/no-explicit-any" },
-            checkSettings: {},
+            settingValues: {},
             edition: firstEdition.value,
           },
         },

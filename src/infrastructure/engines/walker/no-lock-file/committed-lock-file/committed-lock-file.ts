@@ -10,7 +10,7 @@ const LOCK_FILE =
 const directoryOf = (file: string): string => file.slice(0, file.lastIndexOf("/") + 1);
 
 export const check: WalkerPiece = {
-  createCheck: ({ bindings, repository }) => {
+  createPreparedCheck: ({ bindings, repository }) => {
     const lockDirectories = repository.files
       .filter((file) => LOCK_FILE.test(file))
       .map(directoryOf);

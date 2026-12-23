@@ -19,7 +19,7 @@ describe("readRule", () => {
         pieceRoot: "/hone/parameter-count",
         settings: { rule: "eslint/max-params" },
         checkOptions: { kind: "parameter-count", maximumSlots: 2, voidReceiver: "count" },
-        checkSettings: {},
+        settingValues: {},
         edition: firstEdition.value,
       },
     });
@@ -51,7 +51,7 @@ describe("readRule", () => {
           pluginNamespace: "hone-test-switched-off-focused-tests",
           module: "oxlint-plugin.ts",
         },
-        checkSettings: {},
+        settingValues: {},
         edition: secondEdition.value,
       },
     });
@@ -87,7 +87,7 @@ describe("readRule", () => {
           pluginNamespace: "hone-test-switched-off-focused-tests",
           module: "oxlint-plugin.ts",
         },
-        checkSettings: {},
+        settingValues: {},
         edition: firstEdition.value,
       },
     });

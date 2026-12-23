@@ -18,11 +18,83 @@ describe("mapRunnerFailureToFields", () => {
     expect(fields).toStrictEqual(["piece-invalid", "/repo/pieces/loops", "no runner.mjs"]);
   });
 
+  it("names the check, the kind and the setting a piece read without its declaration", () => {
+    const failure: RunnerFailure = {
+      kind: "setting-undeclared",
+      pieceRoot: "/repo/pieces/reach",
+      check: "machine-touched-in-a-unit-test#machine-module-or-global",
+      settingKind: "pattern-list",
+      setting: "machinePackages",
+    };
+
+    const fields = mapRunnerFailureToFields({ failure });
+
+    expect(fields).toStrictEqual([
+      "setting-undeclared",
+      "/repo/pieces/reach",
+      "machine-touched-in-a-unit-test#machine-module-or-global declares no pattern-list setting machinePackages",
+    ]);
+  });
+
+  it("names each piece on the old entry, then the count and the change that loads them", () => {
+    const failure: RunnerFailure = {
+      kind: "pieces-on-old-entry",
+      pieceRoots: ["/repo/pieces/scratch", "/repo/pieces/markers"],
+    };
+
+    const fields = mapRunnerFailureToFields({ failure });
+
+    expect(fields).toStrictEqual([
+      "pieces-on-old-entry",
+      "/repo/pieces/scratch:",
+      "/repo/pieces/markers:",
+      '2 pieces on the old walker entry: rename check.createCheck to check.createPreparedCheck; read each setting with readCheckSetting({ binding, name, kind }) from @hailstails/hone/walker in place of binding.checkSettings, where kind is value, text-list or pattern-list; and give each list setting its kind under checkSettings in piece.json, such as "kind": "text-list"',
+    ]);
+  });
+
+  it("tells a piece reading a list from a setting declared without a kind which kind to declare", () => {
+    const failure: RunnerFailure = {
+      kind: "setting-kind-undeclared",
+      pieceRoot: "/repo/pieces/markers",
+      check: "prose-in-code#comment-prose",
+      settingKind: "text-list",
+      setting: "markers",
+    };
+
+    const fields = mapRunnerFailureToFields({ failure });
+
+    expect(fields).toStrictEqual([
+      "setting-kind-undeclared",
+      "/repo/pieces/markers",
+      'prose-in-code#comment-prose reads markers as a text-list: give markers "kind": "text-list" under checkSettings in piece.json',
+    ]);
+  });
+
+  it("tells a piece reading a setting with no known kind the kinds it may pass", () => {
+    const failure: RunnerFailure = {
+      kind: "setting-kind-unknown",
+      pieceRoot: "/repo/pieces/markers",
+      check: "prose-in-code#comment-prose",
+      setting: "markers",
+    };
+
+    const fields = mapRunnerFailureToFields({ failure });
+
+    expect(fields).toStrictEqual([
+      "setting-kind-unknown",
+      "/repo/pieces/markers",
+      "prose-in-code#comment-prose reads markers with no known kind: pass readCheckSetting a kind of value, text-list or pattern-list",
+    ]);
+  });
+
   it("names each piece on version 2 walker contract names with its old members, then the count and the migration step", () => {
     const failure: RunnerFailure = {
       kind: "pieces-on-old-names",
       pieces: [
-        { pieceRoot: "rules/banned-forms", renamed: [{ old: "prepare", current: "createCheck" }] },
+        {
+          pieceRoot: "rules/banned-forms",
+          renamed: [{ old: "prepare", current: "createPreparedCheck" }],
+        },
         {
           pieceRoot: "rules/decision-record",
           renamed: [
@@ -37,13 +109,13 @@ describe("mapRunnerFailureToFields", () => {
 
     expect(fields).toStrictEqual([
       "pieces-on-old-names",
-      "rules/banned-forms (prepare is createCheck):",
+      "rules/banned-forms (prepare is createPreparedCheck):",
       "rules/decision-record (enter is readNode, finish is readHits):",
       expect.stringMatching(/^2 /),
     ]);
     expect(fields).toStrictEqual([
       "pieces-on-old-names",
-      "rules/banned-forms (prepare is createCheck):",
+      "rules/banned-forms (prepare is createPreparedCheck):",
       "rules/decision-record (enter is readNode, finish is readHits):",
       expect.stringContaining(DOC_PAGES.versionThree),
     ]);

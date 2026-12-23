@@ -19,17 +19,10 @@ const BINDING: CheckBinding = {
   engine: "walker",
   anchor: { kind: "file" },
   pieceRoot: "/install/walker/answer-set-in-a-hook/hook-answer",
-  checkSettings: {},
+  settingValues: {},
   edition: FIRST_EDITION,
   settings: { module: "hook-answers.ts" },
 };
-
-const parsePort = await loadParsePort({
-  peers: defaultTypeScriptPeers({
-    installRoot: `${import.meta.dirname}/../../../../../..`,
-    installForm: "source",
-  }),
-});
 
 describe("answers set in a hook", () => {
   it.each([
@@ -113,9 +106,15 @@ describe("answers set in a hook", () => {
       source: "const prepare = () => stub.mockReturnValue('order');\nbeforeEach(prepare);",
       expected: [],
     },
-  ])("$name", ({ file, source, expected }) => {
+  ])("$name", async ({ file, source, expected }) => {
+    const parsePort = await loadParsePort({
+      peers: defaultTypeScriptPeers({
+        installRoot: `${import.meta.dirname}/../../../../../..`,
+        installForm: "source",
+      }),
+    });
     assert(parsePort.outcome === "ok");
-    const prepared = check.createCheck({
+    const prepared = check.createPreparedCheck({
       bindings: [BINDING],
       repository: {
         files: [file],

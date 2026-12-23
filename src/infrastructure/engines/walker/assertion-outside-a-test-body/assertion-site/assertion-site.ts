@@ -174,7 +174,7 @@ const mapTargetToImportedSite = (
 };
 
 export const check: WalkerPiece = {
-  createCheck: (request) => {
+  createPreparedCheck: (request) => {
     const sourceImports = new WeakMap<SyntaxTree, VitestAssertions>();
     const fileBindingsOf = sourceBindingsPerFile();
     const mapVisitToVitestAssertions = ({
@@ -205,6 +205,6 @@ export const check: WalkerPiece = {
         if (globalSite !== "not-global") return globalSite;
         return mapTargetToImportedSite({ ...context, imports: mapVisitToVitestAssertions(visit) });
       },
-    }).createCheck(request);
+    }).createPreparedCheck(request);
   },
 };
