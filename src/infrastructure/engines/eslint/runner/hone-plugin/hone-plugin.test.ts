@@ -171,6 +171,30 @@ describe("honePluginAt", () => {
     });
   });
 
+  it("fails naming a piece whose check settings declaration Hone refuses", async () => {
+    const installRoot = createAbsoluteRoot(INSTALL_ROOT);
+    assert(installRoot.outcome === "ok");
+
+    const built = await createPlugin({
+      read: {
+        outcome: "ok",
+        value:
+          '{"version":2,"anchor":{"kind":"file"},"implementation":{"symptom":"test-switched-off","check":"focused-tests"},"settings":{"rule":"skipped-tests"},"checkSettings":{"names":{"default":["a"],"kind":"text-list","choices":[["a"]]}}}',
+      },
+      load: PLUGIN_LOADED,
+      installRoot: installRoot.value,
+    }).built;
+
+    expect(built).toEqual({
+      outcome: "failed",
+      error: {
+        kind: "piece-settings-refused",
+        pieceFile: PIECE_FILE,
+        refusal: { kind: "choices-on-a-list", setting: "names", settingKind: "text-list" },
+      },
+    });
+  });
+
   it("fails naming a piece that names no plugin module", async () => {
     const installRoot = createAbsoluteRoot(INSTALL_ROOT);
     assert(installRoot.outcome === "ok");

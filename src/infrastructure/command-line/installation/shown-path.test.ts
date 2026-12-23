@@ -312,6 +312,56 @@ describe("shownFailureOf", () => {
     });
   });
 
+  it.each([
+    {
+      failure: {
+        kind: "setting-undeclared",
+        check: "banned-forms#banned-import",
+        settingKind: "text-list",
+        setting: "packages",
+      },
+    },
+    {
+      failure: {
+        kind: "setting-kind-undeclared",
+        check: "banned-forms#banned-import",
+        settingKind: "pattern-list",
+        setting: "packages",
+      },
+    },
+    {
+      failure: {
+        kind: "setting-kind-unknown",
+        check: "banned-forms#banned-import",
+        setting: "packages",
+      },
+    },
+    { failure: { kind: "piece-on-old-entry" } },
+  ] as const)(
+    "shows the piece folder of a $failure.kind failure relative to the repository",
+    ({ failure }) => {
+      const repoRoot = createAbsoluteRoot(REPO_ROOT);
+      assert(repoRoot.outcome === "ok");
+
+      const shownFailure = shownFailureOf({
+        failure: {
+          kind: "runner-failed",
+          mechanism: "walker",
+          failures: [{ ...failure, pieceRoot: "C:\\work\\my repo\\rules\\banned-forms" }],
+        },
+        path: WINDOWS,
+        repoRoot: repoRoot.value,
+        link: UNLINKED,
+      });
+
+      expect(shownFailure).toEqual({
+        kind: "runner-failed",
+        mechanism: "walker",
+        failures: [{ ...failure, pieceRoot: "rules/banned-forms" }],
+      });
+    },
+  );
+
   it("leaves a runner failure's repository path as it is", () => {
     const repoRoot = createAbsoluteRoot(REPO_ROOT);
     assert(repoRoot.outcome === "ok");
