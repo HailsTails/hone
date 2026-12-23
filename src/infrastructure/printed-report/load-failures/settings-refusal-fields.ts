@@ -1,8 +1,13 @@
-import { SETTINGS_FILE_NAME } from "../../../domain/settings/settings-file.ts";
+import type { OutdatedForm } from "../../../domain/settings/settings-file-failure.ts";
+import {
+  SETTINGS_FILE_NAME,
+  VERSION_ONE_SETTINGS_FILE_NAME,
+} from "../../../domain/settings/settings-file.ts";
 import type { SettingsRefusal } from "../../../domain/settings/settings-refusal.ts";
 import { BASE_REVISION_OPTION, TARGET_OPTION } from "../../command-line/arguments/command-line.ts";
 import { type FailureFieldsTable, mapFailureToFields } from "./failure-fields-table.ts";
 import { type ListingRepair, mapListingToRepair } from "./listing-repair.ts";
+import { mapUpgradeWordingToCommand, type UpgradeWording } from "./upgrade-wording.ts";
 
 const ONE_RULE_TODAY = "these checks are one rule today, so they";
 
@@ -13,7 +18,35 @@ const REPAIR_TEXT: { readonly [Repair in ListingRepair]: string } = {
   "run-the-check": "run it",
 };
 
-const SETTINGS_REFUSAL_FIELDS: FailureFieldsTable<SettingsRefusal, object> = {
+const mapOutdatedFormToText = (
+  request: UpgradeWording & { readonly outdated: OutdatedForm },
+): string => {
+  switch (request.outdated) {
+    case "version-one-file":
+      return `this is a version 1 file; run ${mapUpgradeWordingToCommand(request)}, which rewrites every version 1 file for this version, and commit what it writes`;
+    case "layers-object-form":
+      return `layers is in its earlier form, an object of three folder lists; run ${mapUpgradeWordingToCommand(request)}, which rewrites it as an ordered list of named layers, and commit what it writes`;
+  }
+};
+
+const SETTINGS_REFUSAL_FIELDS: FailureFieldsTable<SettingsRefusal, UpgradeWording> = {
+  "reserved-rule-set-name": ({ failure }) => [failure.kind, failure.name],
+  "rule-set-name-collision": ({ failure }) => [failure.kind, failure.name, failure.other],
+  "config-absent": ({ failure }) => [
+    failure.kind,
+    failure.repo,
+    `holds no ${SETTINGS_FILE_NAME}; give the folder that holds it, usually the repository root`,
+  ],
+  "settings-in-both-versions": ({ failure }) => [
+    failure.kind,
+    `${failure.repo}:`,
+    `it holds both ${VERSION_ONE_SETTINGS_FILE_NAME} and ${SETTINGS_FILE_NAME}; keep the one this repository runs on and remove the other`,
+  ],
+  "upgrade-needed": (request) => [
+    request.failure.kind,
+    `${request.failure.path}:`,
+    mapOutdatedFormToText({ ...request, outdated: request.failure.outdated }),
+  ],
   "unknown-check": ({ failure }) => [failure.kind, failure.address],
   "review-only-listed": ({ failure }) => [
     failure.kind,
@@ -70,4 +103,5 @@ const SETTINGS_REFUSAL_FIELDS: FailureFieldsTable<SettingsRefusal, object> = {
 
 export const mapSettingsRefusalToFields = (request: {
   readonly failure: SettingsRefusal;
+  readonly upgradeCommand: string | undefined;
 }): readonly string[] => mapFailureToFields({ table: SETTINGS_REFUSAL_FIELDS, wording: request });

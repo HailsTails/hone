@@ -60,7 +60,7 @@ const AUTHORISING = {
 const PROJECT_COMMAND = "node /tool/hone.js project --repo /repo";
 
 const SETTINGS_ABSENT: RunLoadFailure = {
-  context: "shared",
+  context: "settings",
   failure: { kind: "config-absent", repo: "/repo" },
 };
 

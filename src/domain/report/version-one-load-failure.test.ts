@@ -17,7 +17,7 @@ describe("mapVersionOneSourceToFailure, a failure the version 1 settings path na
     {
       name: "the absent settings file",
       source: { kind: "selection-absent", repo: "/work/shop" },
-      failure: { context: "shared", failure: { kind: "config-absent", repo: "/work/shop" } },
+      failure: { context: "settings", failure: { kind: "config-absent", repo: "/work/shop" } },
     },
     {
       name: "an unknown discipline",

@@ -193,11 +193,6 @@
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/composition/engines-measurement.test.ts",
-      "findings": 1
-    },
-    {
-      "answers": "call-inside-an-assertion#test-body",
       "file": "src/infrastructure/command-line/outcomes/print-outcome.test.ts",
       "findings": 1
     },

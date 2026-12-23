@@ -243,14 +243,14 @@ export const VERSION_TWO_NEEDED: ToolCommand<
       createCommandRunFailure({
         failure: versionOnePresent
           ? {
-              context: "shared",
+              context: "settings",
               failure: {
                 kind: "upgrade-needed",
                 path: VERSION_ONE_SETTINGS_FILE_NAME,
                 outdated: "version-one-file",
               },
             }
-          : { context: "shared", failure: { kind: "config-absent", repo: repoRoot.value } },
+          : { context: "settings", failure: { kind: "config-absent", repo: repoRoot.value } },
       }),
     );
   },

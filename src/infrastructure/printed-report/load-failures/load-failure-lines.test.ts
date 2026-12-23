@@ -30,9 +30,9 @@ describe("mapRunLoadFailureToLines, one failure", () => {
       line: /^load failure: unknown-check claimed-type#casts$/u,
     },
     {
-      name: "a shared failure naming the upgrade command",
+      name: "a settings failure naming the upgrade command",
       failure: {
-        context: "shared",
+        context: "settings",
         failure: { kind: "upgrade-needed", path: "disciplines.json", outdated: "version-one-file" },
       },
       line: /^load failure: upgrade-needed disciplines\.json: .*\bnode \/work\/shop\/node_modules\/@hailstails\/hone\/src\/hone\.js upgrade --repo \/work\/shop\b/u,

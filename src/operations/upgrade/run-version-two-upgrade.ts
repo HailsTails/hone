@@ -7,9 +7,9 @@ import {
   runLayersListUpgrade,
 } from "../../application/upgrade/settings-format/layers-list-upgrade.ts";
 import type { VersionTwoLoadFailure } from "../../domain/report/load-failure.ts";
-import type { UpgradeNeeded } from "../../domain/report/run-load-failure.ts";
 import type { AbsolutePath } from "../../domain/repository/absolute-path-types.ts";
 import type { Result } from "../../domain/result.ts";
+import type { UpgradeNeeded } from "../../domain/settings/settings-file-failure.ts";
 import type { SettingsFileFault } from "../../domain/settings/settings-file.ts";
 
 export type VersionTwoUpgrade = {

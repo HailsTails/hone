@@ -782,7 +782,7 @@ const runCommandHandler = async (request: {
 };
 
 const CONFIG_ABSENT: RunLoadFailure = {
-  context: "shared",
+  context: "settings",
   failure: { kind: "config-absent", repo: "/repo" },
 };
 

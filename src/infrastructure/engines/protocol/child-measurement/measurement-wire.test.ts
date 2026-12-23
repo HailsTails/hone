@@ -397,13 +397,13 @@ describe("decodeMeasuredRuns", () => {
       status: 2,
       stderr: "warning: slow disk",
       reply:
-        '{"outcome":"not-loaded","failure":{"context":"shared","failure":{"kind":"upgrade-needed","path":"disciplines.json","outdated":"version-one-file"}}}',
+        '{"outcome":"not-loaded","failure":{"context":"settings","failure":{"kind":"upgrade-needed","path":"disciplines.json","outdated":"version-one-file"}}}',
     });
 
     expect(runs).toEqual({
       outcome: "failed",
       error: {
-        context: "shared",
+        context: "settings",
         failure: { kind: "upgrade-needed", path: "disciplines.json", outdated: "version-one-file" },
       },
     });

@@ -192,7 +192,7 @@ const CONFIG_ABSENT_REACH = {
   stages: {
     catalogue: () => ({
       outcome: "failed",
-      error: { context: "shared", failure: { kind: "config-absent", repo: "/repo" } },
+      error: { context: "settings", failure: { kind: "config-absent", repo: "/repo" } },
     }),
     settings: vi.fn(),
     base: vi.fn(),
@@ -1084,7 +1084,7 @@ describe("runUpgrade", () => {
 
     expect(run).toEqual({
       outcome: "failed",
-      error: { context: "shared", failure: { kind: "config-absent", repo: "/repo" } },
+      error: { context: "settings", failure: { kind: "config-absent", repo: "/repo" } },
     });
   });
 
@@ -1304,7 +1304,7 @@ describe("runUpgrade", () => {
       outcome: "failed",
       error: {
         kind: "run-failed",
-        failure: { context: "shared", failure: { kind: "config-absent", repo: "/repo" } },
+        failure: { context: "settings", failure: { kind: "config-absent", repo: "/repo" } },
       },
     });
   });

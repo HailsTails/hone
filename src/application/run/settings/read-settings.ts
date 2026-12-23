@@ -9,7 +9,6 @@ import type {
   SymptomCatalogue,
 } from "../../../domain/language-layer/symptom-catalogue.ts";
 import type { VersionTwoLoadFailure } from "../../../domain/report/load-failure.ts";
-import type { UpgradeNeeded } from "../../../domain/report/run-load-failure.ts";
 import type { Result } from "../../../domain/result.ts";
 import type { ClauseAddress } from "../../../domain/rule-set/clause-address-types.ts";
 import type { ClauseEditions } from "../../../domain/rule-set/edition-types.ts";
@@ -33,6 +32,7 @@ import { everyOk } from "../../../domain/settings/every-ok.ts";
 import { type ListedAddress, listedAddressText } from "../../../domain/settings/listed-address.ts";
 import type { VersionTwoReportOutput } from "../../../domain/settings/report-output.ts";
 import type { RunSettings } from "../../../domain/settings/run-settings.ts";
+import type { UpgradeNeeded } from "../../../domain/settings/settings-file-failure.ts";
 import type {
   EslintConfigLookupChoice,
   SettingsFile,

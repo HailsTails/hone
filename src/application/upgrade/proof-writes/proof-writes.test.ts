@@ -454,7 +454,7 @@ describe("restoredAfterRefusal", () => {
       command: "prune-debt",
       failure: {
         kind: "run-failed",
-        failure: { context: "shared", failure: { kind: "config-absent", repo: "/repo" } },
+        failure: { context: "settings", failure: { kind: "config-absent", repo: "/repo" } },
       },
       unrestored: [earlier],
       removedByVersionOne: [],

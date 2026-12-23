@@ -10,11 +10,11 @@ import type {
   UpgradeRefusals,
 } from "../../../domain/records/upgrade/upgrade-refusal.ts";
 import type { LoadFailure, VersionTwoLoadFailure } from "../../../domain/report/load-failure.ts";
-import type { UpgradeNeeded } from "../../../domain/report/run-load-failure.ts";
 import type { RepoPath } from "../../../domain/repository/repo-path-types.ts";
 import type { Result } from "../../../domain/result.ts";
 import type { EngineId } from "../../../domain/rule-set/identifier-types.ts";
 import type { CheckChoiceRefusal } from "../../../domain/settings/check-choices.ts";
+import type { UpgradeNeeded } from "../../../domain/settings/settings-file-failure.ts";
 
 export type FileCarveOutRecord = Extract<ExceptionRecord, { readonly kind: "file-carve-out" }>;
 
