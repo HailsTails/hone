@@ -16,11 +16,12 @@ import type {
   PieceFile,
 } from "../../../domain/rule-set/rule-set-types.ts";
 import type { SourceCaseFault } from "../../../domain/rule-set/source-case-fault.ts";
-import { clauseEditionsSchema } from "../../content-files/edition.ts";
+import { clauseEditionsSchema, mapEditionsToRefusedFields } from "../../content-files/edition.ts";
 import {
   anchorKindSchema,
   clauseSettingDeclarationsSchema,
   mapEntriesToCount,
+  mapSettingDeclarationsToRefusedFields,
   readClauseCases,
   readVersionOneJson,
   SUPPORTED_VERSION,
@@ -322,6 +323,22 @@ export const readPieceFile = (request: {
     return { outcome: "failed", error: mapSchemaErrorToFailure({ path, error: parsed.error }) };
   }
   const piece = parsed.data;
+  const refused = piece.clauses.flatMap((entry, index) => [
+    ...mapSettingDeclarationsToRefusedFields({
+      path: ["clauses", index, "clauseSettings"],
+      declarations: entry.clauseSettings,
+    }),
+    ...mapEditionsToRefusedFields({
+      editions: entry.editions,
+      path: ["clauses", index, "editions"],
+    }),
+  ]);
+  if (refused.length > 0) {
+    return {
+      outcome: "failed",
+      error: { kind: "rule-set-invalid", path, fault: { kind: "fields-refused", fields: refused } },
+    };
+  }
   if (piece.discipline !== request.discipline.id) {
     return createRuleSetInvalid({
       path,

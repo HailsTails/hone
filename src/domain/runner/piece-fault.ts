@@ -2,6 +2,7 @@ import type { FieldRefused } from "../report/field-refused.ts";
 import type { ParserText } from "../report/parser-text.ts";
 import type { UnconvertedText } from "../report/unconverted-text.ts";
 import type { EngineId, RuleSetName } from "../rule-set/identifier-types.ts";
+import type { PieceDeclarationFault } from "../rule-set/piece-declaration-fault.ts";
 import type { SettingDeclarationRefused } from "../settings/clause-settings/check-setting-refusal.ts";
 
 export type PluginModuleFault =
@@ -32,6 +33,7 @@ export type NamespaceUnowned =
     };
 
 export type PieceFault =
+  | PieceDeclarationFault
   | { readonly kind: "piece-text"; readonly text: string }
   | ParserText<"json">
   | UnconvertedText

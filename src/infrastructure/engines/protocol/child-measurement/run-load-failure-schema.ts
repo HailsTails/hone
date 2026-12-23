@@ -32,6 +32,7 @@ import { gitFailureSchema } from "./git-failure-schema.ts";
 import { installRootCauseSchema } from "./install-root-cause-schema.ts";
 import { measurementFaultSchema } from "./measurement-fault-schema.ts";
 import { jsonTextSchema, unconvertedTextSchema } from "./passed-on-text-schema.ts";
+import { pieceDeclarationFaultSchema } from "./piece-declaration-fault-schema.ts";
 import { recordsFailureSchema } from "./records-failure-schema.ts";
 import { ruleSetFaultSchema } from "./rule-set-fault-schema.ts";
 import { layersFaultSchema } from "./source-case-fault-schema.ts";
@@ -246,6 +247,7 @@ const settingsFaultSchema = z.discriminatedUnion("kind", [
 ]);
 
 const malformedDetailSchema = z.discriminatedUnion("kind", [
+  ...pieceDeclarationFaultSchema.options,
   jsonTextSchema,
   unconvertedTextSchema,
   checkSettingRefusedSchema,

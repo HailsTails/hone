@@ -3,9 +3,11 @@ import type { PieceFault } from "../../../domain/runner/piece-fault.ts";
 import { TEXT_FORM_REFUSALS } from "../field-refused-fields.ts";
 import { mapSettingDeclarationRefusedToFields } from "./check-setting-refusal-fields.ts";
 import type { FailureFieldsTable } from "./failure-fields-table.ts";
+import { PIECE_DECLARATION_FAULT_FIELDS } from "./piece-declaration-fault-fields.ts";
 import { mapRefusedFieldsToLines } from "./refused-fields-text.ts";
 
 export const PIECE_FAULT_FIELDS: FailureFieldsTable<PieceFault, unknown> = {
+  ...PIECE_DECLARATION_FAULT_FIELDS,
   "piece-text": ({ failure }) => [failure.text],
   "parser-text": ({ failure }) => [failure.text],
   unconverted: ({ failure }) => [failure.text],

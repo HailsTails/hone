@@ -6,6 +6,7 @@ import {
   clauseSettingDeclarationsSchema,
   mapDocumentToLayersFaults,
   mapEntriesToCount,
+  mapSettingDeclarationsToRefusedFields,
   readClauseCases,
   readVersionOneJson,
   readVersionOneJsonText,
@@ -414,27 +415,110 @@ describe("clauseSettingDeclarationsSchema", () => {
 
     expect(parsed).toEqual({ success: true, data: {} });
   });
+});
 
-  it.each([
-    {
-      refusal: "edition is reserved for the clause's editions; declare them under editions",
-      path: [],
-      declared: { edition: { default: "1" } },
-    },
-    {
-      refusal: "every choice must be a string, as the default is",
-      path: ["severity", "choices"],
-      declared: { severity: { default: "error", choices: ["error", 2] } },
-    },
-    {
-      refusal: "the default must be one of the choices",
-      path: ["severity", "default"],
-      declared: { severity: { default: "error", choices: ["warn"] } },
-    },
-  ])("refuses settings where $refusal", ({ refusal, path, declared }) => {
-    const parsed = clauseSettingDeclarationsSchema.safeParse(declared);
+describe("mapSettingDeclarationsToRefusedFields", () => {
+  it("refuses nothing in declarations whose defaults are among their choices", () => {
+    const declarations = clauseSettingDeclarationsSchema.parse({
+      severity: { default: "error", choices: ["error", "warn"] },
+      owners: { kind: "text-list", default: [] },
+    });
 
-    assert(!parsed.success);
-    expect(parsed.error.issues).toEqual([{ code: "custom", path, message: refusal }]);
+    const refused = mapSettingDeclarationsToRefusedFields({
+      path: ["checkSettings"],
+      declarations,
+    });
+
+    expect(refused).toEqual([]);
+  });
+
+  it("refuses a setting named for the clause's editions", () => {
+    const declarations = clauseSettingDeclarationsSchema.parse({ edition: { default: "1" } });
+
+    const refused = mapSettingDeclarationsToRefusedFields({
+      path: ["checkSettings"],
+      declarations,
+    });
+
+    expect(refused).toEqual([
+      {
+        kind: "field-refused",
+        path: ["checkSettings", "edition"],
+        refusal: { kind: "setting-reserved-for-editions" },
+      },
+    ]);
+  });
+
+  it("refuses each choice unlike its default's kind, at its own place", () => {
+    const declarations = clauseSettingDeclarationsSchema.parse({
+      severity: { default: "error", choices: ["error", 2, true] },
+    });
+
+    const refused = mapSettingDeclarationsToRefusedFields({
+      path: ["clauses", 1, "clauseSettings"],
+      declarations,
+    });
+
+    expect(refused).toEqual([
+      {
+        kind: "field-refused",
+        path: ["clauses", 1, "clauseSettings", "severity", "choices", 1],
+        refusal: { kind: "kind-unlike-default", expected: "string" },
+      },
+      {
+        kind: "field-refused",
+        path: ["clauses", 1, "clauseSettings", "severity", "choices", 2],
+        refusal: { kind: "kind-unlike-default", expected: "string" },
+      },
+    ]);
+  });
+
+  it("refuses a default that is none of its choices", () => {
+    const declarations = clauseSettingDeclarationsSchema.parse({
+      severity: { default: "error", choices: ["warn"] },
+    });
+
+    const refused = mapSettingDeclarationsToRefusedFields({
+      path: ["checkSettings"],
+      declarations,
+    });
+
+    expect(refused).toEqual([
+      {
+        kind: "field-refused",
+        path: ["checkSettings", "severity", "default"],
+        refusal: { kind: "default-not-a-choice" },
+      },
+    ]);
+  });
+
+  it("refuses the reserved name, an unlike choice and an unchosen default together", () => {
+    const declarations = clauseSettingDeclarationsSchema.parse({
+      edition: { default: "1" },
+      severity: { default: "error", choices: [2] },
+    });
+
+    const refused = mapSettingDeclarationsToRefusedFields({
+      path: ["checkSettings"],
+      declarations,
+    });
+
+    expect(refused).toEqual([
+      {
+        kind: "field-refused",
+        path: ["checkSettings", "edition"],
+        refusal: { kind: "setting-reserved-for-editions" },
+      },
+      {
+        kind: "field-refused",
+        path: ["checkSettings", "severity", "choices", 0],
+        refusal: { kind: "kind-unlike-default", expected: "string" },
+      },
+      {
+        kind: "field-refused",
+        path: ["checkSettings", "severity", "default"],
+        refusal: { kind: "default-not-a-choice" },
+      },
+    ]);
   });
 });
