@@ -6,6 +6,7 @@ import {
   dependencySourceOf,
   locatedPackageManifestOf,
   PACKAGE_MANIFEST,
+  readPnpmCatalogSpecifiers,
   WORKFLOW,
 } from "./dependency-files.ts";
 import type { WalkerFile } from "./walker-piece.ts";
@@ -138,5 +139,54 @@ describe("locatedPackageManifestOf", () => {
     });
 
     expect(manifest).toEqual({ outcome: "ok", value: new Map() });
+  });
+});
+
+describe("readPnpmCatalogSpecifiers", () => {
+  it("locates nested default and named entries without repeating an aliased catalog", () => {
+    const readText = vi.fn<WalkerFile["readText"]>().mockReturnValue({
+      outcome: "ok",
+      value:
+        'catalog:\r\n  mode: prefer\r\n  entries: &shared\r\n    "@scope/tool": "^1.2.3" # current\r\ncatalogs:\r\n  shared: *shared\r\n  tools: { other: 4.5.6 }\r\n',
+    });
+
+    const catalog = readPnpmCatalogSpecifiers({
+      file: repoPathSchema.parse("packages/example/pnpm-workspace.yaml"),
+      readText,
+    });
+
+    expect(readText).toHaveBeenCalledOnce();
+    expect(catalog).toEqual({
+      outcome: "ok",
+      value: [
+        {
+          specifier: "^1.2.3",
+          anchor: { line: 4, column: 4 },
+          snippet: '"@scope/tool": "^1.2.3"',
+        },
+        {
+          specifier: "4.5.6",
+          anchor: { line: 7, column: 11 },
+          snippet: "other: 4.5.6",
+        },
+      ],
+    });
+  });
+
+  it("reports a malformed workspace file as unparseable", () => {
+    const file = repoPathSchema.parse("pnpm-workspace.yaml");
+
+    const catalog = readPnpmCatalogSpecifiers({
+      file,
+      readText: () => ({ outcome: "ok", value: "catalog: { dependency: ^1.2.3" }),
+    });
+
+    assert(catalog.outcome === "failed");
+    const { detail } = catalog.error;
+    expect(detail.length).toBeGreaterThan(0);
+    expect(catalog).toEqual({
+      outcome: "failed",
+      error: { kind: "file-unparseable", file, detail },
+    });
   });
 });

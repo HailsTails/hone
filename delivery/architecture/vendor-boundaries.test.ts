@@ -5,6 +5,21 @@ import { findImportsOutside } from "./import-confinement.ts";
 import { VENDOR_BOUNDARIES } from "./vendor-boundaries.ts";
 
 describe("VENDOR_BOUNDARIES", () => {
+  it("permits YAML imports in the Walker dependency reader", () => {
+    const outside = findImportsOutside({
+      sources: [
+        {
+          file: "src/infrastructure/engines/walker/runner/pieces/dependency-files.ts",
+          imports: [{ specifier: "yaml", kind: "import", form: "value", names: ["parseDocument"] }],
+        },
+      ],
+      boundaries: VENDOR_BOUNDARIES,
+      path: createPathPort({ flavour: "posix", workingDirectory: () => "/" }),
+    });
+
+    expect(outside).toEqual([]);
+  });
+
   it.each([
     {
       boundary: "core",
@@ -41,6 +56,12 @@ describe("VENDOR_BOUNDARIES", () => {
       boundary: "unlisted mechanisms",
       file: "src/infrastructure/engines/walker/stray.ts",
       specifier: "zod",
+      form: "value",
+    },
+    {
+      boundary: "runners",
+      file: "src/infrastructure/engines/walker/runner/pieces/source-scope.ts",
+      specifier: "yaml",
       form: "value",
     },
     {

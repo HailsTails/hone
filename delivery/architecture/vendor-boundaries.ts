@@ -33,6 +33,9 @@ const TYPESCRIPT_PARSE =
 
 const JSONC_PARSE = /^src\/infrastructure\/content-files\/jsonc-parse\.ts$/;
 
+const WALKER_DEPENDENCY_FILES =
+  /^src\/infrastructure\/engines\/walker\/runner\/pieces\/dependency-files\.ts$/;
+
 const ESLINT_TOOLCHAIN =
   /^src\/infrastructure\/engines\/eslint\/runner\/toolchain\/eslint-toolchain\.ts$/;
 
@@ -129,6 +132,7 @@ export const VENDOR_BOUNDARIES: readonly ImportBoundary[] = [
       /^src\/infrastructure\/engines\/eslint\/runner\/projection\/projection-pair\//,
       /^src\/infrastructure\/engines\/eslint\/runner\/toolchain\/eslint-9\/eslint-9-engine\.ts$/,
       TYPESCRIPT_PARSE,
+      WALKER_DEPENDENCY_FILES,
       ESLINT_INSTANCE,
       ESLINT_TOOLCHAIN,
       ESLINT_BOUNDARY_LOAD,
@@ -292,5 +296,15 @@ export const VENDOR_BOUNDARIES: readonly ImportBoundary[] = [
     holds: [TEST_FILE],
     leavesOut: [CONSUMER_PROOF],
     allowed: [RELATIVE_IMPORT_OF_ANY_FORM, VITEST_IMPORT],
+  },
+  {
+    name: "Walker dependency files",
+    holds: [WALKER_DEPENDENCY_FILES],
+    leavesOut: [],
+    allowed: [
+      RELATIVE_IMPORT,
+      ZOD_IMPORT,
+      { kind: "specifier", specifier: /^yaml$/, forms: STATIC_FORMS },
+    ],
   },
 ];

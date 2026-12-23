@@ -110,7 +110,16 @@ describe("what this repository's source files import", () => {
 
     const files = listBoundaryFiles({ sources: sources.value, boundaries: VENDOR_BOUNDARIES });
 
-    expect([files[14], files[15], files[16], files[17], files[18], files[19], files[20]]).toEqual([
+    expect([
+      files[14],
+      files[15],
+      files[16],
+      files[17],
+      files[18],
+      files[19],
+      files[20],
+      files[21],
+    ]).toEqual([
       {
         boundary: "installed ESLint",
         files: ["src/infrastructure/engines/eslint/runner/toolchain/installed-eslint.ts"],
@@ -152,8 +161,12 @@ describe("what this repository's source files import", () => {
           "src/infrastructure/content-files/rule-sets/probe-rule-set/mechanisms/audit/PD-1/no-tmp-files.test.ts",
         ]),
       },
+      {
+        boundary: "Walker dependency files",
+        files: ["src/infrastructure/engines/walker/runner/pieces/dependency-files.ts"],
+      },
     ]);
-    expect(files).toHaveLength(21);
+    expect(files).toHaveLength(22);
   });
 
   it("stays within every vendor boundary", async () => {

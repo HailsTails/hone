@@ -15,6 +15,7 @@ import { check } from "./version-selector.ts";
 
 const MANIFEST = repoPathSchema.parse("packages/orders/package.json");
 const WORKFLOW = repoPathSchema.parse(".github/workflows/ci.yml");
+const WORKSPACE = repoPathSchema.parse("pnpm-workspace.yaml");
 const ADDRESS = "floating-version#version-selector";
 const BINDING: CheckBinding = {
   address: ADDRESS,
@@ -69,6 +70,33 @@ describe("version-selector", () => {
       source:
         '{"devDependencies":{"local":"file:../local","link":"link:../tool","workspace":"workspace:*","git":"git+https://example.test/tool#0123456789abcdef0123456789abcdef01234567","preview":"v1.2.3-rc.1+build","equal":"=1.2.3"}}',
       expected: [],
+    },
+    {
+      name: "passes default and named catalog references in package manifests",
+      file: MANIFEST,
+      source:
+        '{"private":true,"dependencies":{"default-tool":"catalog:","named-tool":"catalog:tools"}}',
+      expected: [],
+    },
+    {
+      name: "reports floating catalog declarations in both catalog forms",
+      file: WORKSPACE,
+      source:
+        "catalog:\n  fixed: 1.2.3\n  moving: ^1.2.3\ncatalogs:\n  tools:\n    fixed: 4.5.6\n    moving: latest\n",
+      expected: [
+        {
+          file: WORKSPACE,
+          check: ADDRESS,
+          anchor: { line: 3, column: 2 },
+          snippet: "moving: ^1.2.3",
+        },
+        {
+          file: WORKSPACE,
+          check: ADDRESS,
+          anchor: { line: 7, column: 4 },
+          snippet: "moving: latest",
+        },
+      ],
     },
     {
       name: "passes peer ranges",
