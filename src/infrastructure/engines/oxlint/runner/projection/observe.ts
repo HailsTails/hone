@@ -12,6 +12,7 @@ import type {
   CheckNativeException,
 } from "../../../../../domain/runner/check-observations.ts";
 import type { FilesWithoutTypes } from "../../../../../domain/runner/checks-run-report.ts";
+import type { NotIncludedCause } from "../../../../../domain/runner/projection-cause.ts";
 import { mapCommittedToCurrency } from "../../../../../domain/runner/projection-currency.ts";
 import type { RunnerFailure } from "../../../../../domain/runner/runner-failure.ts";
 import { mapSourceToLines } from "../../../../../domain/source-lines.ts";
@@ -41,8 +42,6 @@ const path = createDefaultPathPort({});
 
 type ScopeState = "current" | "missing" | "out-of-date" | "not-included" | "unconfigured";
 
-export type ScopeOverriding = { readonly config: RepoPath; readonly override: OxlintOverride };
-
 type ObservedScope = {
   readonly file: RepoPath;
   readonly hits: readonly CheckHit[];
@@ -58,7 +57,7 @@ export type ScopeObservation =
   | (ObservedScope & { readonly state: EmptyState })
   | (ObservedScope & {
       readonly state: "not-included";
-      readonly overriding: ScopeOverriding | undefined;
+      readonly cause: NotIncludedCause;
     });
 
 type ScopeRequest = Pick<NamedEngineRunRequest, "repoRoot" | "testFiles" | "generated"> & {
@@ -323,6 +322,19 @@ const mapScopeObservations = (
   };
 };
 
+const mapOverrideToCause = (request: {
+  readonly config: RepoPath;
+  readonly override: OxlintOverride | undefined;
+}): NotIncludedCause =>
+  request.override === undefined
+    ? { kind: "oxlint-projection-not-extended" }
+    : {
+        kind: "oxlint-override-after-projection",
+        config: request.config,
+        rules: request.override.rules,
+        files: request.override.files,
+      };
+
 const createNotIncludedObservation = (request: {
   readonly file: RepoPath;
   readonly config: RepoPath;
@@ -335,7 +347,7 @@ const createNotIncludedObservation = (request: {
       ...NOTHING_OBSERVED,
       state: "not-included",
       file,
-      overriding: override === undefined ? undefined : { config, override },
+      cause: mapOverrideToCause({ config, override }),
     },
   };
 };
