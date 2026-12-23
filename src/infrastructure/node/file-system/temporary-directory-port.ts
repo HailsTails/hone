@@ -78,7 +78,7 @@ const createFolderFailure = (
   error: { kind: "temporary-directory-failed", failure },
 });
 
-export const withTemporaryDirectory = <Value, Failure>(request: {
+export const runInTemporaryDirectory = <Value, Failure>(request: {
   readonly outside: AbsolutePath;
   readonly use: (folder: AbsolutePath) => Result<Value, Failure>;
 }): Result<Value, Failure | TemporaryFolderFailure> => {

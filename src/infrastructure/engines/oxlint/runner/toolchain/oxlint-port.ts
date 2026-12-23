@@ -147,7 +147,7 @@ const runCaught = (
   }
 };
 
-const conformInWorkspace = (
+const runInFreshDirectory = (
   request: OxlintRequest,
 ): Result<readonly OxlintSite[], RunnerFailure> => {
   const fresh = createFreshDirectory({ parent: request.resolveFrom, prefix: ".hone-oxlint-" });
@@ -165,4 +165,4 @@ const conformInWorkspace = (
 export const runOxlint: RunOxlint = async (request) =>
   request.sources.length === 0 || request.rules.length === 0
     ? { outcome: "ok", value: [] }
-    : conformInWorkspace(request);
+    : runInFreshDirectory(request);

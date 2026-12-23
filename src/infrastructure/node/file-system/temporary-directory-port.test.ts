@@ -9,7 +9,7 @@ import { createDefaultFileTextPort } from "./file-system-port.ts";
 import {
   createFreshDirectory,
   createTemporaryDirectoryOutside,
-  withTemporaryDirectory,
+  runInTemporaryDirectory,
 } from "./temporary-directory-port.ts";
 
 it("creates a fresh directory under its parent, named by its prefix", () => {
@@ -111,7 +111,7 @@ it("gives back what its use gives back and removes the temporary directory after
     .fn<(folder: AbsolutePath) => Result<"used", { readonly kind: "tool-failed" }>>()
     .mockReturnValueOnce({ outcome: "ok", value: "used" });
 
-  const temporary = withTemporaryDirectory({ outside: root.value, use });
+  const temporary = runInTemporaryDirectory({ outside: root.value, use });
   const call = use.mock.lastCall;
   assert.isDefined(call);
   const existence = text.exists({ path: call[0] });
@@ -128,7 +128,7 @@ it("gives back the failure its use gives back and still removes the temporary di
     .fn<(folder: AbsolutePath) => Result<"used", { readonly kind: "tool-failed" }>>()
     .mockReturnValueOnce({ outcome: "failed", error: { kind: "tool-failed" } });
 
-  const temporary = withTemporaryDirectory({ outside: root.value, use });
+  const temporary = runInTemporaryDirectory({ outside: root.value, use });
   const call = use.mock.lastCall;
   assert.isDefined(call);
   const existence = text.exists({ path: call[0] });
@@ -146,7 +146,7 @@ it("still removes the temporary directory when its use throws, and lets the thro
     .mockImplementationOnce(JSON.parse);
 
   const thrown: unknown = await Promise.resolve()
-    .then(() => withTemporaryDirectory({ outside: root.value, use }))
+    .then(() => runInTemporaryDirectory({ outside: root.value, use }))
     .then(
       () => "returned",
       (error: unknown) => error,

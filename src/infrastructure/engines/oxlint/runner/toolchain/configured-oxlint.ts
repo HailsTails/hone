@@ -9,7 +9,7 @@ import {
 } from "../../../../../domain/runner/runner-failure.ts";
 import type { ReadonlyJsonValue } from "../../../../../domain/settings/json-values/json-value.ts";
 import { createDefaultFileTextPort } from "../../../../node/file-system/file-system-port.ts";
-import { withTemporaryDirectory } from "../../../../node/file-system/temporary-directory-port.ts";
+import { runInTemporaryDirectory } from "../../../../node/file-system/temporary-directory-port.ts";
 import { createDefaultPathPort } from "../../../../node/path-port.ts";
 import { mapTemporaryDirectoryFailureToText } from "../../../../printed-report/temporary-directory-failure-text.ts";
 import { mapToShortRuleId, type SelectedOxlintRule } from "../selected-rule.ts";
@@ -482,7 +482,7 @@ export const runConfiguredOxlint = (
     const observed =
       projection.value.state === "included"
         ? runBatches({ ...batch, measurement: { kind: "adopted" } })
-        : withTemporaryDirectory({
+        : runInTemporaryDirectory({
             outside: request.repoRoot,
             use: (folder): Result<BatchObservation, RunnerFailure> => {
               const measurementConfig = path.join({ segments: [folder, ".oxlintrc.json"] });
