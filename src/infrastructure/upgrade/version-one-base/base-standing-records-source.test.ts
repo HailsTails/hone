@@ -24,6 +24,7 @@ import type { RecordsDocument } from "../../../domain/records/hone-records/hone-
 import type { AbsolutePath } from "../../../domain/repository/absolute-path-types.ts";
 import { createAbsoluteRoot } from "../../../domain/repository/absolute-path.ts";
 import { createCommit } from "../../../domain/repository/commit.ts";
+import type { GitFailure } from "../../../domain/repository/git-failure.ts";
 import type { RepoPath } from "../../../domain/repository/repo-path-types.ts";
 import { createRepoPath } from "../../../domain/repository/repo-path.ts";
 import type { TeamRuleSet, ClauseAddress } from "../../../domain/rule-set/clause-address-types.ts";
@@ -155,12 +156,12 @@ const LOOPS_DOCUMENT = {
 
 const NO_DOCUMENTS = { outcome: "ok", value: { documents: [], unmapped: [] } } as const;
 
-const entriesAtBase = (request: {
-  readonly read: ReturnType<VersionOneEntries["atBase"]>;
-}): VersionOneEntries => ({
-  atBase: vi.fn<VersionOneEntries["atBase"]>().mockReturnValue(request.read),
+const createEntriesAtBase = (request: {
+  readonly read: ReturnType<VersionOneEntries<GitFailure>["atBase"]>;
+}): VersionOneEntries<GitFailure> => ({
+  atBase: vi.fn<VersionOneEntries<GitFailure>["atBase"]>().mockReturnValue(request.read),
   selectionAtBase: vi
-    .fn<VersionOneEntries["selectionAtBase"]>()
+    .fn<VersionOneEntries<GitFailure>["selectionAtBase"]>()
     .mockReturnValue({ outcome: "ok", value: { presence: "absent-from-base" } }),
 });
 
@@ -207,13 +208,13 @@ const readAtBaseHolding = (request: {
   readonly installRoot: AbsolutePath;
   readonly repoRoot: AbsolutePath;
   readonly recordsFolder: RepoPath;
-  readonly entries: ReturnType<VersionOneEntries["atBase"]>;
+  readonly entries: ReturnType<VersionOneEntries<GitFailure>["atBase"]>;
   readonly base: ReturnType<RecordsSource["readAt"]>;
 }) =>
   createBaseStandingDocuments({
     recordsFolder: request.recordsFolder,
     base: request.base,
-    entries: entriesAtBase({ read: request.entries }),
+    entries: createEntriesAtBase({ read: request.entries }),
     folder: createToolFolder({
       installRoot: request.installRoot,
       repoRoot: request.repoRoot,
@@ -225,7 +226,7 @@ const readAtEmptyBase = (request: {
   readonly installRoot: AbsolutePath;
   readonly repoRoot: AbsolutePath;
   readonly recordsFolder: RepoPath;
-  readonly entries: ReturnType<VersionOneEntries["atBase"]>;
+  readonly entries: ReturnType<VersionOneEntries<GitFailure>["atBase"]>;
 }) =>
   readAtBaseHolding({
     installRoot: request.installRoot,
@@ -243,7 +244,7 @@ describe("createBaseStandingDocuments writing the records the base's version 1 e
     const recordsFolder = createRepoPath("config/records");
     assert(recordsFolder.outcome === "ok");
     const carveOut = { ...LOOPS_ENTRY, kind: "file-carve-out" } as const;
-    const entries = entriesAtBase({
+    const entries = createEntriesAtBase({
       read: {
         outcome: "ok",
         value: [
@@ -584,7 +585,7 @@ describe("createBaseStandingDocuments writing the records the base's version 1 e
     const read = createBaseStandingDocuments({
       recordsFolder: honeRecords.value,
       base: NO_DOCUMENTS,
-      entries: entriesAtBase({
+      entries: createEntriesAtBase({
         read: { outcome: "ok", value: [{ entry: LOOPS_ENTRY, carried: LOOPS_ENTRY }] },
       }),
       folder: createToolFolder({ installRoot, repoRoot, catalogue: symptomUnheldCatalogue }),
@@ -751,13 +752,21 @@ describe("createBaseStandingDocuments beside the records the base already holds"
       entries: { outcome: "ok", value: [{ entry: LOOPS_ENTRY, carried: LOOPS_ENTRY }] },
       base: {
         outcome: "failed",
-        error: { kind: "git-failed", command: "git ls-tree", detail: "unknown revision" },
+        error: {
+          kind: "git-failed",
+          command: "git ls-tree",
+          fault: { kind: "parser-text", parser: "git", text: "unknown revision" },
+        },
       },
     });
 
     expect(records).toEqual({
       outcome: "failed",
-      error: { kind: "git-failed", command: "git ls-tree", detail: "unknown revision" },
+      error: {
+        kind: "git-failed",
+        command: "git ls-tree",
+        fault: { kind: "parser-text", parser: "git", text: "unknown revision" },
+      },
     });
   });
 
@@ -774,13 +783,21 @@ describe("createBaseStandingDocuments beside the records the base already holds"
       recordsFolder: honeRecords.value,
       entries: {
         outcome: "failed",
-        error: { kind: "git-failed", command: "git show", detail: "bad object" },
+        error: {
+          kind: "git-failed",
+          command: "git show",
+          fault: { kind: "parser-text", parser: "git", text: "bad object" },
+        },
       },
     });
 
     expect(records).toEqual({
       outcome: "failed",
-      error: { kind: "git-failed", command: "git show", detail: "bad object" },
+      error: {
+        kind: "git-failed",
+        command: "git show",
+        fault: { kind: "parser-text", parser: "git", text: "bad object" },
+      },
     });
   });
 });
@@ -1058,7 +1075,7 @@ describe("createBaseStandingDocuments reading Hone's own version 1 names", () =>
     const read = createBaseStandingDocuments({
       recordsFolder: honeRecords.value,
       base: NO_DOCUMENTS,
-      entries: entriesAtBase({
+      entries: createEntriesAtBase({
         read: { outcome: "ok", value: [{ entry: LOOPS_ENTRY, carried: LOOPS_ENTRY }] },
       }),
       folder: createFolderReading({
@@ -1203,11 +1220,11 @@ describe("createBaseStandingDocuments carrying the outside parties the base's ve
       recordsFolder: honeRecords.value,
       base: NO_DOCUMENTS,
       entries: {
-        atBase: vi.fn<VersionOneEntries["atBase"]>().mockReturnValue({
+        atBase: vi.fn<VersionOneEntries<GitFailure>["atBase"]>().mockReturnValue({
           outcome: "ok",
           value: [{ entry: LOOPS_ENTRY, carried: LOOPS_ENTRY }],
         }),
-        selectionAtBase: vi.fn<VersionOneEntries["selectionAtBase"]>().mockReturnValue({
+        selectionAtBase: vi.fn<VersionOneEntries<GitFailure>["selectionAtBase"]>().mockReturnValue({
           outcome: "ok",
           value: {
             presence: "present-in-base",
@@ -1316,9 +1333,9 @@ describe("createBaseStandingDocuments carrying the outside parties the base's ve
       recordsFolder: honeRecords.value,
       base: NO_DOCUMENTS,
       entries: {
-        ...entriesAtBase({ read: { outcome: "ok", value: [{ entry, carried: entry }] } }),
+        ...createEntriesAtBase({ read: { outcome: "ok", value: [{ entry, carried: entry }] } }),
         selectionAtBase: vi
-          .fn<VersionOneEntries["selectionAtBase"]>()
+          .fn<VersionOneEntries<GitFailure>["selectionAtBase"]>()
           .mockReturnValue({ outcome: "ok", value: { presence: "unreadable-in-base" } }),
       },
       folder: createToolFolder({
@@ -1426,12 +1443,12 @@ describe("createBaseStandingDocuments over a catalogue that holds a team's claus
     checkEditions: "pinned",
   });
 
-  const entriesUsingAcme = (request: {
-    readonly read: ReturnType<VersionOneEntries["atBase"]>;
+  const createEntriesUsingAcme = (request: {
+    readonly read: ReturnType<VersionOneEntries<GitFailure>["atBase"]>;
     readonly selection: ConsumerSelectionFile;
-  }): VersionOneEntries => ({
-    atBase: vi.fn<VersionOneEntries["atBase"]>().mockReturnValue(request.read),
-    selectionAtBase: vi.fn<VersionOneEntries["selectionAtBase"]>().mockReturnValue({
+  }): VersionOneEntries<GitFailure> => ({
+    atBase: vi.fn<VersionOneEntries<GitFailure>["atBase"]>().mockReturnValue(request.read),
+    selectionAtBase: vi.fn<VersionOneEntries<GitFailure>["selectionAtBase"]>().mockReturnValue({
       outcome: "ok",
       value: { presence: "present-in-base", selection: request.selection },
     }),
@@ -1482,7 +1499,7 @@ describe("createBaseStandingDocuments over a catalogue that holds a team's claus
     const read = createBaseStandingDocuments({
       recordsFolder: honeRecords.value,
       base: NO_DOCUMENTS,
-      entries: entriesUsingAcme({
+      entries: createEntriesUsingAcme({
         read: {
           outcome: "ok",
           value: [
@@ -1547,7 +1564,7 @@ describe("createBaseStandingDocuments over a catalogue that holds a team's claus
     const read = createBaseStandingDocuments({
       recordsFolder: honeRecords.value,
       base: NO_DOCUMENTS,
-      entries: entriesUsingAcme({
+      entries: createEntriesUsingAcme({
         read: {
           outcome: "ok",
           value: [
@@ -1617,7 +1634,7 @@ describe("createBaseStandingDocuments over a catalogue that holds a team's claus
     const read = createBaseStandingDocuments({
       recordsFolder: honeRecords.value,
       base: NO_DOCUMENTS,
-      entries: entriesAtBase({
+      entries: createEntriesAtBase({
         read: {
           outcome: "ok",
           value: [
@@ -1657,7 +1674,7 @@ describe("createBaseStandingDocuments over a catalogue that holds a team's claus
     const read = createBaseStandingDocuments({
       recordsFolder: honeRecords.value,
       base: NO_DOCUMENTS,
-      entries: entriesUsingAcme({
+      entries: createEntriesUsingAcme({
         read: {
           outcome: "ok",
           value: [
@@ -1741,7 +1758,7 @@ describe("createBaseStandingDocuments over a catalogue that holds a team's claus
     const base = createBaseStandingDocuments({
       recordsFolder: honeRecords,
       base: NO_DOCUMENTS,
-      entries: entriesUsingAcme({
+      entries: createEntriesUsingAcme({
         read: {
           outcome: "ok",
           value: [

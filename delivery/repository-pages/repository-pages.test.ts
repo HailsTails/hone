@@ -103,7 +103,11 @@ describe("readRepositoryPages", () => {
     assert(repoRoot.outcome === "ok");
     const trackedEntries = vi.fn<GitPort["trackedEntries"]>().mockReturnValue({
       outcome: "failed",
-      error: { kind: "git-failed", command: "git ls-files -z", detail: "not a git repository" },
+      error: {
+        kind: "git-failed",
+        command: "git ls-files -z",
+        fault: { kind: "parser-text", parser: "git", text: "not a git repository" },
+      },
     });
     const read = vi.fn<FileTextPort["read"]>();
 

@@ -27,7 +27,6 @@ const recordsFolderFailureSchema = z.discriminatedUnion("kind", [
     folder: repoPathSchema,
     name: z.string(),
   }),
-  z.strictObject({ kind: z.literal("git-failed"), command: z.string(), detail: z.string() }),
 ]);
 
 const recordsRefusalSchema = z.discriminatedUnion("kind", [

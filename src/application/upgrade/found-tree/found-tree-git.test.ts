@@ -83,7 +83,7 @@ describe("createFoundTreeText, the text of a file in the tree the upgrade found"
     expect(text).toEqual({ outcome: "ok", value: { presence: "absent-from-tree" } });
   });
 
-  it("fails, naming the tree, when a file the working tree holds cannot be read, rather than calling it absent", () => {
+  it("fails, naming the file, when a file the working tree holds cannot be read, rather than calling it absent", () => {
     const repoRoot = createAbsoluteRoot(REPO_ROOT);
     assert(repoRoot.outcome === "ok");
     const file = createRepoPath(FILE);
@@ -101,7 +101,11 @@ describe("createFoundTreeText, the text of a file in the tree the upgrade found"
 
     expect(text).toEqual({
       outcome: "failed",
-      error: { kind: "git-failed", command: "read the tree the upgrade found", detail: "EACCES" },
+      error: {
+        kind: "found-tree-file-unreadable",
+        file: file.value,
+        detail: "EACCES",
+      },
     });
   });
 });
@@ -189,7 +193,11 @@ describe("createFoundTreeGit, the files tracked once the upgrade is committed", 
     });
     const failure = {
       outcome: "failed",
-      error: { kind: "git-failed", command: "git ls-files", detail: "not a repository" },
+      error: {
+        kind: "git-failed",
+        command: "git ls-files",
+        fault: { kind: "parser-text", parser: "git", text: "not a repository" },
+      },
     } as const;
     vi.mocked(git.trackedEntries).mockReturnValue(failure);
 

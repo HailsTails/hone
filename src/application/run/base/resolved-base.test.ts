@@ -114,7 +114,11 @@ describe("createResolvedBase", () => {
           error: {
             kind: "git-failed",
             command: "git rev-parse",
-            detail: "fatal: Needed a single revision\nmore",
+            fault: {
+              kind: "parser-text",
+              parser: "git",
+              text: "fatal: Needed a single revision\nmore",
+            },
           },
         }),
         readMergeBase: vi.fn<GitCommitPort["readMergeBase"]>(),
@@ -129,7 +133,15 @@ describe("createResolvedBase", () => {
         base: {
           state: "git-failed",
           revision: "origin/gone",
-          gitMessage: "fatal: Needed a single revision",
+          failure: {
+            kind: "git-failed",
+            command: "git rev-parse",
+            fault: {
+              kind: "parser-text",
+              parser: "git",
+              text: "fatal: Needed a single revision\nmore",
+            },
+          },
         },
       },
     });
@@ -150,7 +162,11 @@ describe("createResolvedBase", () => {
         }),
         readMergeBase: () => ({
           outcome: "failed",
-          error: { kind: "git-failed", command: "git merge-base", detail: "exit 1" },
+          error: {
+            kind: "git-failed",
+            command: "git merge-base",
+            fault: { kind: "parser-text", parser: "git", text: "exit 1" },
+          },
         }),
       },
       repoRoot: shop.value,
@@ -160,7 +176,15 @@ describe("createResolvedBase", () => {
       outcome: "ok",
       value: {
         measured: "no",
-        base: { state: "git-failed", revision: "origin/main", gitMessage: "exit 1" },
+        base: {
+          state: "git-failed",
+          revision: "origin/main",
+          failure: {
+            kind: "git-failed",
+            command: "git merge-base",
+            fault: { kind: "parser-text", parser: "git", text: "exit 1" },
+          },
+        },
       },
     });
   });
@@ -257,7 +281,11 @@ describe("createResolvedBase, at a branch point", () => {
       git: {
         readCommit: () => ({
           outcome: "failed",
-          error: { kind: "git-failed", command: "git rev-parse", detail: "fatal: bad revision" },
+          error: {
+            kind: "git-failed",
+            command: "git rev-parse",
+            fault: { kind: "parser-text", parser: "git", text: "fatal: bad revision" },
+          },
         }),
         readMergeBase: vi.fn<GitCommitPort["readMergeBase"]>(),
       },
@@ -282,7 +310,11 @@ describe("createResolvedBase, at a branch point", () => {
         readCommit: () => ({ outcome: "ok", value: givenCommit.value }),
         readMergeBase: () => ({
           outcome: "failed",
-          error: { kind: "git-failed", command: "git merge-base", detail: "fatal: bad object" },
+          error: {
+            kind: "git-failed",
+            command: "git merge-base",
+            fault: { kind: "parser-text", parser: "git", text: "fatal: bad object" },
+          },
         }),
       },
       repoRoot: shop.value,
@@ -290,7 +322,15 @@ describe("createResolvedBase, at a branch point", () => {
 
     expect(resolved).toEqual({
       outcome: "failed",
-      error: { kind: "target-git-failed", target: "origin/main", gitMessage: "fatal: bad object" },
+      error: {
+        kind: "target-git-failed",
+        target: "origin/main",
+        failure: {
+          kind: "git-failed",
+          command: "git merge-base",
+          fault: { kind: "parser-text", parser: "git", text: "fatal: bad object" },
+        },
+      },
     });
   });
 
@@ -338,7 +378,11 @@ describe("createResolvedBase, at a branch point", () => {
       git: {
         readCommit: () => ({
           outcome: "failed",
-          error: { kind: "git-failed", command: "git rev-parse", detail: "fatal: bad revision" },
+          error: {
+            kind: "git-failed",
+            command: "git rev-parse",
+            fault: { kind: "parser-text", parser: "git", text: "fatal: bad revision" },
+          },
         }),
         readMergeBase: vi.fn<GitCommitPort["readMergeBase"]>(),
       },
@@ -387,7 +431,11 @@ describe("createResolvedBase, at a branch point", () => {
           error: {
             kind: "git-failed",
             command: "git merge-base",
-            detail: "fatal: unable to read tree 1234567\n",
+            fault: {
+              kind: "parser-text",
+              parser: "git",
+              text: "fatal: unable to read tree 1234567\n",
+            },
           },
         }),
       },
@@ -399,7 +447,15 @@ describe("createResolvedBase, at a branch point", () => {
       error: {
         kind: "default-branch-git-failed",
         remote: "upstream",
-        gitMessage: "fatal: unable to read tree 1234567",
+        failure: {
+          kind: "git-failed",
+          command: "git merge-base",
+          fault: {
+            kind: "parser-text",
+            parser: "git",
+            text: "fatal: unable to read tree 1234567\n",
+          },
+        },
       },
     });
   });

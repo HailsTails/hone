@@ -1,3 +1,4 @@
+import type { GitFault } from "../../domain/repository/git-fault.ts";
 import type { HistoryCommit, HistoryPathChange } from "../../domain/repository/history-commit.ts";
 import type { Result } from "../../domain/result.ts";
 import { repoPathSchema } from "../hone-records-folder/repo-path.ts";
@@ -10,31 +11,31 @@ export const RENAME_STATUS = /^R/;
 
 type ListedEntry =
   | { readonly kind: "commit"; readonly text: string }
-  | { readonly kind: "change"; readonly change: Result<HistoryPathChange, string> };
+  | { readonly kind: "change"; readonly change: Result<HistoryPathChange, GitFault> };
 
-const mapPathToChange = (text: string): Result<HistoryPathChange, string> => {
+const mapPathToChange = (text: string): Result<HistoryPathChange, GitFault> => {
   const path = repoPathSchema.safeParse(text);
   return path.success
     ? { outcome: "ok", value: { kind: "changed", path: path.data } }
-    : { outcome: "failed", error: text };
+    : { outcome: "failed", error: { kind: "path-not-a-repo-path", path: text } };
 };
 
 const mapPairToChange = (request: {
   readonly status: string;
   readonly from: string;
   readonly to: string;
-}): Result<HistoryPathChange, string> => {
+}): Result<HistoryPathChange, GitFault> => {
   if (!RENAME_STATUS.test(request.status)) {
     return mapPathToChange(request.to);
   }
   const from = repoPathSchema.safeParse(request.from);
   const to = repoPathSchema.safeParse(request.to);
   if (!from.success) {
-    return { outcome: "failed", error: request.from };
+    return { outcome: "failed", error: { kind: "path-not-a-repo-path", path: request.from } };
   }
   return to.success
     ? { outcome: "ok", value: { kind: "renamed", from: from.data, to: to.data } }
-    : { outcome: "failed", error: request.to };
+    : { outcome: "failed", error: { kind: "path-not-a-repo-path", path: request.to } };
 };
 
 const mapMatchToEntry = (groups: Partial<Record<string, string>>): ListedEntry => {
@@ -48,19 +49,22 @@ const mapMatchToEntry = (groups: Partial<Record<string, string>>): ListedEntry =
     };
   }
   return groups.path === undefined
-    ? { kind: "change", change: { outcome: "failed", error: "an entry with no path" } }
+    ? {
+        kind: "change",
+        change: { outcome: "failed", error: { kind: "history-listing-incomplete" } },
+      }
     : { kind: "change", change: mapPathToChange(groups.path) };
 };
 
 const mapListedToCommit = (request: {
   readonly text: string;
   readonly changes: readonly ListedEntry[];
-}): Result<HistoryCommit, string> => {
+}): Result<HistoryCommit, GitFault> => {
   const commit = commitSchema.safeParse(request.text);
   if (!commit.success) {
     return {
       outcome: "failed",
-      error: `git listed a commit that is not a commit name: ${request.text}`,
+      error: { kind: "commit-name-refused", text: request.text },
     };
   }
   const changes = request.changes.flatMap((entry) =>
@@ -68,10 +72,7 @@ const mapListedToCommit = (request: {
   );
   const refused = changes.find((change) => change.outcome === "failed");
   if (refused !== undefined && refused.outcome === "failed") {
-    return {
-      outcome: "failed",
-      error: `git listed a path that is not a repo path: ${refused.error}`,
-    };
+    return refused;
   }
   return {
     outcome: "ok",
@@ -84,10 +85,10 @@ const mapListedToCommit = (request: {
 
 const mapEntriesToCommits = (
   entries: readonly ListedEntry[],
-): Result<readonly HistoryCommit[], string> => {
+): Result<readonly HistoryCommit[], GitFault> => {
   const [first] = entries;
   if (first !== undefined && first.kind !== "commit") {
-    return { outcome: "failed", error: "git listed a change before any commit" };
+    return { outcome: "failed", error: { kind: "change-before-commit" } };
   }
   const starts = entries.flatMap((entry, index) =>
     entry.kind === "commit" ? [{ index, text: entry.text }] : [],
@@ -110,13 +111,13 @@ const mapEntriesToCommits = (
 
 export const mapLogToHistoryCommits = (request: {
   readonly stdout: string;
-}): Result<readonly HistoryCommit[], string> => {
+}): Result<readonly HistoryCommit[], GitFault> => {
   const matches = [...request.stdout.matchAll(HISTORY_ENTRY)];
   const consumed = matches.reduce((length, match) => length + match[0].length, 0);
   if (consumed !== request.stdout.length) {
     return {
       outcome: "failed",
-      error: "git log did not return a complete NUL-separated name-status listing",
+      error: { kind: "history-listing-incomplete" },
     };
   }
   return mapEntriesToCommits(matches.map(({ groups }) => mapMatchToEntry(groups ?? {})));

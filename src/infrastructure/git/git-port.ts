@@ -17,6 +17,7 @@ import { LINE_BREAK } from "../../domain/line-break.ts";
 import type { AbsolutePath } from "../../domain/repository/absolute-path-types.ts";
 import type { Commit } from "../../domain/repository/commit-types.ts";
 import type { GitFailure } from "../../domain/repository/git-failure.ts";
+import type { GitFault } from "../../domain/repository/git-fault.ts";
 import type {
   AddedLine,
   HistoryCommit,
@@ -36,8 +37,8 @@ import {
 } from "../node/process/execution-port.ts";
 import { mapPatchToAddedLines } from "./added-lines.ts";
 import { commitSchema } from "./commit.ts";
-import { RENAME_STATUS } from "./history-listing.ts";
-import { mapLogToHistoryCommits } from "./history-listing.ts";
+import { mapExecutionFailureToFault } from "./git-execution-fault.ts";
+import { RENAME_STATUS, mapLogToHistoryCommits } from "./history-listing.ts";
 
 export type GitEnvironment = Readonly<Record<string, string | undefined>>;
 
@@ -48,7 +49,7 @@ export type GitRun =
       readonly stdout: string;
       readonly stderr: string;
     }
-  | { readonly outcome: "errored"; readonly detail: string };
+  | { readonly outcome: "errored"; readonly fault: GitFault };
 
 export type GitSpawnRequest = {
   readonly file: string;
@@ -154,13 +155,17 @@ const mapRanToOutput = (request: GitRan): GitOutput => {
   if (run.outcome === "errored") {
     return {
       outcome: "failed",
-      error: { kind: "git-failed", command, detail: run.detail },
+      error: { kind: "git-failed", command, fault: run.fault },
     };
   }
   if (run.status !== SUCCESSFUL_EXIT_STATUS) {
     return {
       outcome: "failed",
-      error: { kind: "git-failed", command, detail: run.stderr },
+      error: {
+        kind: "git-failed",
+        command,
+        fault: { kind: "parser-text", parser: "git", text: run.stderr },
+      },
     };
   }
   return { outcome: "ok", value: { command, stdout: run.stdout } };
@@ -254,7 +259,7 @@ const mapOutputToCommit = (output: GitOutput): Result<Commit, GitFailure> => {
         error: {
           kind: "git-failed",
           command: output.value.command,
-          detail: "git did not return one complete lowercase commit name",
+          fault: { kind: "commit-name-incomplete" },
         },
       };
 };
@@ -446,7 +451,7 @@ const readRenamedPaths = (
       error: {
         kind: "git-failed",
         command,
-        detail: "git diff did not return a complete NUL-separated name-status listing",
+        fault: { kind: "rename-listing-incomplete" },
       },
     };
   }
@@ -633,7 +638,7 @@ const readHistoryDepth = (request: GitContext): Result<HistoryDepth, GitFailure>
         error: {
           kind: "git-failed",
           command: output.value.command,
-          detail: `git did not answer whether the repository is shallow: ${answer}`,
+          fault: { kind: "shallow-answer-unknown", answer },
         },
       };
 };
@@ -660,7 +665,7 @@ const readHistoryCommits = (request: GitContext): Result<readonly HistoryCommit[
     ? commits
     : {
         outcome: "failed",
-        error: { kind: "git-failed", command: output.value.command, detail: commits.error },
+        error: { kind: "git-failed", command: output.value.command, fault: commits.error },
       };
 };
 
@@ -712,17 +717,14 @@ export const createGitChangeHistoryPort = (options: {
   };
 };
 
-const defaultGitSpawn = (): GitSpawn => {
+const createDefaultGitSpawn = (): GitSpawn => {
   const execution = createDefaultExecutionPort({ policy: GIT_EXECUTION_POLICY });
   return (request) => {
     const executed = execution.run({ arguments: request.arguments });
     if (executed.outcome === "failed") {
       return {
         outcome: "errored",
-        detail:
-          executed.error.kind === "terminated"
-            ? `git was ended by signal ${executed.error.signal}`
-            : executed.error.detail,
+        fault: mapExecutionFailureToFault({ failure: executed.error }),
       };
     }
     const { status, stdout, stderr } = executed.value;
@@ -731,19 +733,19 @@ const defaultGitSpawn = (): GitSpawn => {
 };
 
 export const createDefaultGitPort = (): GitPort =>
-  createGitPort({ spawn: defaultGitSpawn(), ambientEnvironment: {} });
+  createGitPort({ spawn: createDefaultGitSpawn(), ambientEnvironment: {} });
 
 export const createDefaultGitCommitPort = (): GitCommitPort =>
-  createGitCommitPort({ spawn: defaultGitSpawn(), ambientEnvironment: {} });
+  createGitCommitPort({ spawn: createDefaultGitSpawn(), ambientEnvironment: {} });
 
 export const createDefaultGitPrePushPort = (): GitPrePushPort =>
-  createGitPrePushPort({ spawn: defaultGitSpawn(), ambientEnvironment: {} });
+  createGitPrePushPort({ spawn: createDefaultGitSpawn(), ambientEnvironment: {} });
 
 export const createDefaultGitTreePort = (): GitTreePort =>
-  createGitTreePort({ spawn: defaultGitSpawn(), ambientEnvironment: {} });
+  createGitTreePort({ spawn: createDefaultGitSpawn(), ambientEnvironment: {} });
 
 export const createDefaultGitHistoryPort = (): GitHistoryPort =>
-  createGitHistoryPort({ spawn: defaultGitSpawn(), ambientEnvironment: {} });
+  createGitHistoryPort({ spawn: createDefaultGitSpawn(), ambientEnvironment: {} });
 
 export const createDefaultGitChangeHistoryPort = (): GitChangeHistoryPort =>
-  createGitChangeHistoryPort({ spawn: defaultGitSpawn(), ambientEnvironment: {} });
+  createGitChangeHistoryPort({ spawn: createDefaultGitSpawn(), ambientEnvironment: {} });

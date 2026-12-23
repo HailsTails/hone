@@ -12,13 +12,14 @@ import {
 import type { RecordsFolderFailure } from "../../domain/records/records-folder-failure.ts";
 import type { Commit } from "../../domain/repository/commit-types.ts";
 import { createGitFailedAvailability } from "../../domain/repository/git-failed-availability.ts";
+import type { GitFailure } from "../../domain/repository/git-failure.ts";
 import type { RenamedSinceBase } from "../../domain/repository/renamed-path.ts";
 import type { Result } from "../../domain/result.ts";
 import type { RecordsContent, RecordsReader } from "../ports/records/records-reader.ts";
 import type { RecordsSource } from "../ports/records/records-source.ts";
 
 export const createRecordsAtBase = (request: {
-  readonly read: Result<RecordsAtRevision, RecordsFolderFailure>;
+  readonly read: Result<RecordsAtRevision, RecordsFolderFailure | GitFailure>;
   readonly revision: string;
 }): Result<RecordsAtBase, HoneRecordsFailure> => {
   const { read } = request;
