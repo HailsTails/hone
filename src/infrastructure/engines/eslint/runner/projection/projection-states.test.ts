@@ -31,10 +31,7 @@ describe("readProjectionState", () => {
       outcome: "failed",
       error: {
         kind: "tool-failed",
-        detail: {
-          kind: "unconverted",
-          text: "the projection at packages/a/disciplines.eslint.mjs was not read",
-        },
+        detail: { kind: "projection-unread", file: "packages/a/disciplines.eslint.mjs" },
       },
     });
   });

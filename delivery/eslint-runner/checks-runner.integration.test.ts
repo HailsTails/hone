@@ -448,8 +448,7 @@ describe.each<EslintLineRow>([
       fileText.write({ path: `${repo}/kept.ts`, text: source }),
     ];
     const projectionFiles = createEslintProjectionFiles();
-    assert(projectionFiles.outcome === "ok");
-    const runner = createRunner({ eslint, projectionFiles: projectionFiles.value });
+    const runner = createRunner({ eslint, projectionFiles });
     const keptFile = createRepoPath("kept.ts");
     assert(keptFile.outcome === "ok");
 
@@ -500,8 +499,7 @@ export default [...checks,
       fileText.write({ path: `${repo}/kept.ts`, text: ONE_CLASS }),
     ];
     const projectionFiles = createEslintProjectionFiles();
-    assert(projectionFiles.outcome === "ok");
-    const runner = createRunner({ eslint, projectionFiles: projectionFiles.value });
+    const runner = createRunner({ eslint, projectionFiles });
     const keptFile = createRepoPath("kept.ts");
     assert(keptFile.outcome === "ok");
 
@@ -606,8 +604,7 @@ export default [...checks,
       fileText.write({ path: `${repo}/dist/x.d.ts`, text: ONE_CLASS }),
     ];
     const projectionFiles = createEslintProjectionFiles();
-    assert(projectionFiles.outcome === "ok");
-    const runner = createRunner({ eslint, projectionFiles: projectionFiles.value });
+    const runner = createRunner({ eslint, projectionFiles });
 
     const outcome = await runner.run({
       ...MJS_RUN,
@@ -707,8 +704,7 @@ export default [...checks,
       fileText.write({ path: `${repo}/sub/kept.ts`, text: ONE_CLASS }),
     ];
     const projectionFiles = createEslintProjectionFiles();
-    assert(projectionFiles.outcome === "ok");
-    const runner = createRunner({ eslint, projectionFiles: projectionFiles.value });
+    const runner = createRunner({ eslint, projectionFiles });
     const subKept = createRepoPath("sub/kept.ts");
     assert(subKept.outcome === "ok");
 
@@ -782,8 +778,7 @@ export default [{ name: "hone/checks", files: ["**/*.{ts,tsx,mts,cts}"], ignores
       fileText.write({ path: `${repo}/sub/kept.ts`, text: ONE_CLASS }),
     ];
     const projectionFiles = createEslintProjectionFiles();
-    assert(projectionFiles.outcome === "ok");
-    const runner = createRunner({ eslint, projectionFiles: projectionFiles.value });
+    const runner = createRunner({ eslint, projectionFiles });
     const tracked = everyOk({
       entries: ["eslint.config.mjs", "sub/eslint.config.mjs", "sub/kept.ts"] as const,
       resolve: createRepoPath,
@@ -822,8 +817,7 @@ export default [{ name: "hone/checks", files: ["**/*.{ts,tsx,mts,cts}"], ignores
     const eslint = createEslintPort({ toolchain: toolchain.value, reusedRuleSources });
     const declaration = eslint.boundary.declarationText;
     const projectionFiles = createEslintProjectionFiles();
-    assert(projectionFiles.outcome === "ok");
-    const runner = createRunner({ eslint, projectionFiles: projectionFiles.value });
+    const runner = createRunner({ eslint, projectionFiles });
 
     const tracked = everyOk({
       entries: [
@@ -884,9 +878,8 @@ export default [...checks,
     const toolchain = await loadEslintToolchain({ peers });
     assert(toolchain.outcome === "ok", `the ${row.line} toolchain loads`);
     const projectionFiles = createEslintProjectionFiles();
-    assert(projectionFiles.outcome === "ok");
     const eslint = createEslintPort({ toolchain: toolchain.value, reusedRuleSources });
-    const runner = createRunner({ eslint, projectionFiles: projectionFiles.value });
+    const runner = createRunner({ eslint, projectionFiles });
     const written = [
       scratch.removeTree({ path: repo }),
       scratch.makeDirectory({ path: `${repo}/packages/a` }),

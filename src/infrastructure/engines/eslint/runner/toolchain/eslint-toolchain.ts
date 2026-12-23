@@ -13,7 +13,7 @@ import {
   loadedPeer,
   type PeerToolchain,
 } from "../../../protocol/toolchain/toolchain-requirement.ts";
-import { eslintBoundaryFor } from "./eslint-boundary-load.ts";
+import { loadEslintBoundary } from "./eslint-boundary-load.ts";
 import {
   createEslintOn,
   type EslintModule,
@@ -72,7 +72,7 @@ const loadBoundEslint = async (request: {
     return request.loaded;
   }
   const module = request.loaded.value;
-  const boundary = await eslintBoundaryFor({ version: module.ESLint.version });
+  const boundary = await loadEslintBoundary({ version: module.ESLint.version });
   return boundary.outcome === "ok"
     ? {
         outcome: "ok",
@@ -80,7 +80,7 @@ const loadBoundEslint = async (request: {
       }
     : {
         outcome: "failed",
-        error: { kind: "tool-failed", detail: { kind: "unconverted", text: boundary.error } },
+        error: { kind: "tool-failed", detail: boundary.error },
       };
 };
 

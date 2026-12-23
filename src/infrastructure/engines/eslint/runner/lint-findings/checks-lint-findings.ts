@@ -39,10 +39,7 @@ const createOutsideFailure = (request: { readonly linted: LintedFile }): Outcome
   outcome: "failed",
   error: {
     kind: "tool-failed",
-    detail: {
-      kind: "unconverted",
-      text: `ESLint linted ${request.linted.filePath}, which is outside the repository`,
-    },
+    detail: { kind: "linted-outside-repository", path: request.linted.filePath },
   },
 });
 

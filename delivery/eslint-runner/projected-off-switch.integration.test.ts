@@ -231,8 +231,7 @@ describe.each([
       declarationText: eslint.boundary.declarationText,
     });
     const projectionFiles = createEslintProjectionFiles();
-    assert(projectionFiles.outcome === "ok");
-    const routeRunner = createRouteRunner({ eslint, projectionFiles: projectionFiles.value });
+    const routeRunner = createRouteRunner({ eslint, projectionFiles });
     const bindings = createClassBindings(firstEdition.value);
     const paths = everyOk({ entries: ROUTE_PATHS, resolve: createRepoPath });
     assert(paths.outcome === "ok");
@@ -276,8 +275,7 @@ describe.each([
       declarationText: eslint.boundary.declarationText,
     });
     const projectionFiles = createEslintProjectionFiles();
-    assert(projectionFiles.outcome === "ok");
-    const routeRunner = createRouteRunner({ eslint, projectionFiles: projectionFiles.value });
+    const routeRunner = createRouteRunner({ eslint, projectionFiles });
     const bindings = createClassBindings(firstEdition.value);
     const paths = everyOk({ entries: ROUTE_PATHS, resolve: createRepoPath });
     assert(paths.outcome === "ok");

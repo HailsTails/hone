@@ -174,7 +174,7 @@ const mapMessageToInlineRules = <Identity>(request: {
       outcome: "failed",
       error: {
         kind: "tool-failed",
-        detail: { kind: "unconverted", text: `${request.file}: ${message.message}` },
+        detail: { kind: "inline-config-unreadable", file: request.file },
       },
     };
   }

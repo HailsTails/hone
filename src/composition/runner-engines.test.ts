@@ -77,7 +77,7 @@ describe("createRunnerEngines", () => {
 
     expect(inspected).toEqual({
       outcome: "failed",
-      error: [{ kind: "runner-invalid-output", detail: "missing" }],
+      error: [{ kind: "runner-invalid-output", detail: { kind: "unconverted", text: "missing" } }],
     });
     expect(runnerModuleOf).toHaveBeenCalledExactlyOnceWith({
       installRoot,

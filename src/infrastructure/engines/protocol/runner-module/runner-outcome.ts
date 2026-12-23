@@ -11,7 +11,7 @@ import type { EngineId } from "../../../../domain/rule-set/identifier-types.ts";
 import {
   rejectedCall,
   type RunnerFailures,
-  runnerInvalidOutput,
+  createInvalidOutputFailure,
 } from "../../../../domain/runner/runner-failure.ts";
 
 export type RunnerFailed = Extract<NamedEngineFailure, { readonly kind: "runner-failed" }>;
@@ -61,7 +61,7 @@ export const runRunnerCall = async <Value>(request: {
     .catch((thrown: unknown) => ({ outcome: "failed", error: [rejectedCall({ thrown }).error] }));
   const parsed = request.schema.safeParse(returned);
   if (!parsed.success) {
-    const failure = runnerInvalidOutput({ detail: z.prettifyError(parsed.error) }).error;
+    const failure = createInvalidOutputFailure({ detail: z.prettifyError(parsed.error) }).error;
     return createRunnerFailed({ mechanism, failures: [failure] });
   }
   return parsed.data.outcome === "failed"
