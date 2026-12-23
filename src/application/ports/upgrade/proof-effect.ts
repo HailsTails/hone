@@ -10,31 +10,55 @@ export type ProofEffect =
       readonly text: string;
       readonly original: string;
     }
-  | { readonly kind: "remove-file"; readonly path: AbsolutePath }
   | {
       readonly kind: "remove-restorable-file";
       readonly path: AbsolutePath;
       readonly original: string;
-    }
+    };
+
+export type RemovalEffect =
+  | { readonly kind: "remove-file"; readonly path: AbsolutePath }
   | { readonly kind: "remove-directory-if-empty"; readonly path: AbsolutePath };
 
-export type SettledEffect =
-  | { readonly effect: ProofEffect; readonly outcome: "applied" }
-  | { readonly effect: ProofEffect; readonly outcome: "kept" };
+export type AppliedEffect<Effect> = { readonly effect: Effect; readonly outcome: "applied" };
+
+export type FailedEffect<Effect> = {
+  readonly effect: Effect;
+  readonly outcome: "failed";
+  readonly detail: string;
+};
 
 export type StoppedEffect =
-  | { readonly effect: ProofEffect; readonly outcome: "already-exists"; readonly detail: string }
-  | { readonly effect: ProofEffect; readonly outcome: "failed"; readonly detail: string };
+  | {
+      readonly effect: Extract<ProofEffect, { readonly kind: "create-file" }>;
+      readonly outcome: "already-exists";
+    }
+  | FailedEffect<ProofEffect>;
 
-export type EffectsApplied =
-  | { readonly outcome: "all-applied"; readonly settled: readonly SettledEffect[] }
+export type SettledRemoval =
+  | AppliedEffect<RemovalEffect>
+  | {
+      readonly effect: Extract<RemovalEffect, { readonly kind: "remove-directory-if-empty" }>;
+      readonly outcome: "kept";
+    };
+
+export type AppliedInOrder<Settled, Stopped> =
+  | { readonly outcome: "all-applied"; readonly settled: readonly Settled[] }
   | {
       readonly outcome: "stopped";
-      readonly settled: readonly SettledEffect[];
-      readonly stopped: StoppedEffect;
+      readonly settled: readonly Settled[];
+      readonly stopped: Stopped;
     };
+
+export type EffectsApplied = AppliedInOrder<AppliedEffect<ProofEffect>, StoppedEffect>;
+
+export type RemovalsApplied = AppliedInOrder<SettledRemoval, FailedEffect<RemovalEffect>>;
 
 export type ProofEffects = {
   readonly apply: (request: { readonly effects: readonly ProofEffect[] }) => EffectsApplied;
   readonly undo: (request: { readonly writes: readonly ProofWrite[] }) => readonly Unrestored[];
+};
+
+export type RemovalEffects = {
+  readonly remove: (request: { readonly effects: readonly RemovalEffect[] }) => RemovalsApplied;
 };

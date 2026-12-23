@@ -446,7 +446,9 @@ describe("runRecordCommands", () => {
     });
     const originalSettings = { kind: "file-created", path: configJson } as const;
     const recordsDirectory = { kind: "directory-created", path: records } as const;
-    const unrestored = [{ written: "file-created", path: configJson, detail: "EBUSY" }] as const;
+    const unrestored = [
+      { written: "file-created", path: configJson, detail: { kind: "unconverted", text: "EBUSY" } },
+    ] as const;
     const undo = vi.fn<ProofEffects["undo"]>().mockReturnValueOnce(unrestored);
 
     const commandsDone = await runRecordCommands({
@@ -577,7 +579,7 @@ describe("runRecordCommands", () => {
     const [settings, file] = paths.value;
     const written = configJson;
     const unrestored = [
-      { written: "file-created", path: written, detail: "EBUSY" },
+      { written: "file-created", path: written, detail: { kind: "unconverted", text: "EBUSY" } },
     ] satisfies readonly Unrestored[];
     const undo = vi.fn<ProofEffects["undo"]>().mockReturnValueOnce(unrestored);
     const apply = vi.fn<ProofEffects["apply"]>();

@@ -118,22 +118,26 @@ export const isPieceFileSchemaEqual: Equal<
 const isContentRefusal = (issue: z.core.$ZodIssue) =>
   issue.code === "custom" || issue.code === "invalid_format";
 
-const schemaRefusal = (request: {
+const mapSchemaErrorToFailure = (request: {
   readonly path: string;
   readonly error: z.ZodError;
 }): VersionTwoLoadFailure => {
   const detail = z.prettifyError(request.error);
   return request.error.issues.every(isContentRefusal)
-    ? { kind: "rule-set-invalid", path: request.path, detail }
+    ? { kind: "rule-set-invalid", path: request.path, fault: { kind: "unconverted", text: detail } }
     : { kind: "file-malformed", path: request.path, detail: { kind: "unconverted", text: detail } };
 };
 
-const ruleSetInvalid = (request: {
+const createRuleSetInvalid = (request: {
   readonly path: string;
   readonly detail: string;
 }): { readonly outcome: "failed"; readonly error: VersionTwoLoadFailure } => ({
   outcome: "failed",
-  error: { kind: "rule-set-invalid", path: request.path, detail: request.detail },
+  error: {
+    kind: "rule-set-invalid",
+    path: request.path,
+    fault: { kind: "unconverted", text: request.detail },
+  },
 });
 
 export const disciplineFilePath = (request: {
@@ -169,16 +173,16 @@ type DisciplineRequest = {
   readonly discipline: DisciplineId;
 };
 
-const disciplineOfDocument = (
+const mapDocumentToDiscipline = (
   request: DisciplineRequest & { readonly document: unknown },
 ): Result<DisciplineFile, VersionTwoLoadFailure> => {
   const { path } = request;
   const parsed = disciplineFileSchema.safeParse(request.document);
   if (!parsed.success) {
-    return { outcome: "failed", error: schemaRefusal({ path, error: parsed.error }) };
+    return { outcome: "failed", error: mapSchemaErrorToFailure({ path, error: parsed.error }) };
   }
   if (parsed.data.id !== request.discipline) {
-    return ruleSetInvalid({
+    return createRuleSetInvalid({
       path,
       detail: `id ${parsed.data.id} differs from its folder name ${request.discipline}`,
     });
@@ -193,7 +197,7 @@ export const readSummarisedDisciplineFile = (
   if (document.outcome === "failed") {
     return document;
   }
-  const file = disciplineOfDocument({ ...request, document: document.value });
+  const file = mapDocumentToDiscipline({ ...request, document: document.value });
   if (file.outcome === "failed") {
     return file;
   }
@@ -206,7 +210,10 @@ export const readSummarisedDisciplineFile = (
           summaries: new Map(summaries.data.clauses.map(({ id, summary }) => [id, summary])),
         },
       }
-    : { outcome: "failed", error: schemaRefusal({ path: request.path, error: summaries.error }) };
+    : {
+        outcome: "failed",
+        error: mapSchemaErrorToFailure({ path: request.path, error: summaries.error }),
+      };
 };
 
 export const readDisciplineFile = (
@@ -215,7 +222,7 @@ export const readDisciplineFile = (
   const document = readVersionOneJson(request);
   return document.outcome === "failed"
     ? document
-    : disciplineOfDocument({ ...request, document: document.value });
+    : mapDocumentToDiscipline({ ...request, document: document.value });
 };
 
 type MechanicalDefinition = Extract<
@@ -266,17 +273,17 @@ export const readPieceFile = (request: {
   }
   const parsed = pieceFileSchema.safeParse(document.value);
   if (!parsed.success) {
-    return { outcome: "failed", error: schemaRefusal({ path, error: parsed.error }) };
+    return { outcome: "failed", error: mapSchemaErrorToFailure({ path, error: parsed.error }) };
   }
   const piece = parsed.data;
   if (piece.discipline !== request.discipline.id) {
-    return ruleSetInvalid({
+    return createRuleSetInvalid({
       path,
       detail: `discipline ${piece.discipline} differs from its folder name ${request.discipline.id}`,
     });
   }
   if (piece.mechanism !== request.mechanism) {
-    return ruleSetInvalid({
+    return createRuleSetInvalid({
       path,
       detail: `mechanism ${piece.mechanism} differs from its folder name ${request.mechanism}`,
     });
@@ -284,14 +291,14 @@ export const readPieceFile = (request: {
   const declared = request.discipline.clauses.map((clause) => clause.id);
   const undeclared = piece.clauses.find((entry) => !declared.includes(entry.clause));
   if (undeclared !== undefined) {
-    return ruleSetInvalid({
+    return createRuleSetInvalid({
       path,
       detail: `clause ${undeclared.clause} is not declared by discipline ${request.discipline.id}`,
     });
   }
   const unsupported = undeclaredCaseEditionOf({ piece, discipline: request.discipline });
   if (unsupported !== undefined) {
-    return ruleSetInvalid({ path, detail: unsupported });
+    return createRuleSetInvalid({ path, detail: unsupported });
   }
   return { outcome: "ok", value: piece };
 };

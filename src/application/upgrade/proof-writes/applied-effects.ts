@@ -6,13 +6,23 @@ import type { FileCreationPort } from "../../ports/file-system/file-creation-por
 import type { FileRemovalPort } from "../../ports/file-system/file-removal-port.ts";
 import type { FileTextPort } from "../../ports/file-system/file-text-port.ts";
 import type {
+  AppliedEffect,
+  AppliedInOrder,
   EffectsApplied,
+  FailedEffect,
   ProofEffect,
   ProofEffects,
-  SettledEffect,
+  RemovalEffect,
+  RemovalEffects,
+  RemovalsApplied,
+  SettledRemoval,
   StoppedEffect,
 } from "../../ports/upgrade/proof-effect.ts";
-import type { ProofWrite, Unrestored } from "../../ports/upgrade/proof-outcome.ts";
+import type {
+  ProofWrite,
+  Unrestored,
+  UnrestoredDetail,
+} from "../../ports/upgrade/proof-outcome.ts";
 
 export type EffectPorts = {
   readonly fileText: Pick<FileTextPort, "write">;
@@ -24,149 +34,198 @@ export type EffectPorts = {
 
 type PortAnswer = Result<unknown, { readonly detail: string }>;
 
-const settledOf = (request: {
-  readonly effect: ProofEffect;
+type EffectAnswer<Effect> = Result<AppliedEffect<Effect>, FailedEffect<Effect>>;
+
+const mapAnswerToEffect = <Effect>(request: {
+  readonly effect: Effect;
   readonly answer: PortAnswer;
-}): SettledEffect | StoppedEffect =>
+}): EffectAnswer<Effect> =>
   request.answer.outcome === "ok"
-    ? { effect: request.effect, outcome: "applied" }
-    : { effect: request.effect, outcome: "failed", detail: request.answer.error.detail };
+    ? { outcome: "ok", value: { effect: request.effect, outcome: "applied" } }
+    : {
+        outcome: "failed",
+        error: { effect: request.effect, outcome: "failed", detail: request.answer.error.detail },
+      };
 
-const removedIfEmpty = (request: {
-  readonly ports: EffectPorts;
-  readonly effect: Extract<ProofEffect, { readonly kind: "remove-directory-if-empty" }>;
-}): SettledEffect | StoppedEffect => {
-  const { ports, effect } = request;
-  const listing = ports.directory.list({ path: effect.path });
-  if (listing.outcome === "failed") {
-    return settledOf({ effect, answer: listing });
-  }
-  return listing.value.length > 0
-    ? { effect, outcome: "kept" }
-    : settledOf({ effect, answer: ports.directoryRemoval.removeEmpty({ path: effect.path }) });
-};
-
-const createdFile = (request: {
+const createFile = (request: {
   readonly ports: EffectPorts;
   readonly effect: Extract<ProofEffect, { readonly kind: "create-file" }>;
-}): SettledEffect | StoppedEffect => {
+}): Result<AppliedEffect<ProofEffect>, StoppedEffect> => {
   const { ports, effect } = request;
   const created = ports.fileCreation.createNew({ path: effect.path, text: effect.text });
   if (created.outcome === "ok") {
-    return { effect, outcome: "applied" };
+    return { outcome: "ok", value: { effect, outcome: "applied" } };
   }
   return created.error.kind === "already-exists"
-    ? { effect, outcome: "already-exists", detail: `${effect.path} already exists` }
-    : { effect, outcome: "failed", detail: created.error.detail };
+    ? { outcome: "failed", error: { effect, outcome: "already-exists" } }
+    : { outcome: "failed", error: { effect, outcome: "failed", detail: created.error.detail } };
 };
 
-const outcomeOf = (request: {
+const applyWrite = (request: {
   readonly ports: EffectPorts;
   readonly effect: ProofEffect;
-}): SettledEffect | StoppedEffect => {
+}): Result<AppliedEffect<ProofEffect>, StoppedEffect> => {
   const { ports, effect } = request;
   switch (effect.kind) {
     case "create-directory":
-      return settledOf({ effect, answer: ports.directory.create({ path: effect.path }) });
+      return mapAnswerToEffect({ effect, answer: ports.directory.create({ path: effect.path }) });
     case "create-file":
-      return createdFile({ ports, effect });
+      return createFile({ ports, effect });
     case "replace-file":
-      return settledOf({
+      return mapAnswerToEffect({
         effect,
         answer: ports.fileText.write({ path: effect.path, text: effect.text }),
       });
-    case "remove-file":
     case "remove-restorable-file":
-      return settledOf({ effect, answer: ports.fileRemoval.remove({ path: effect.path }) });
+      return mapAnswerToEffect({ effect, answer: ports.fileRemoval.remove({ path: effect.path }) });
+  }
+};
+
+const removeIfEmpty = (request: {
+  readonly ports: EffectPorts;
+  readonly effect: Extract<RemovalEffect, { readonly kind: "remove-directory-if-empty" }>;
+}): Result<SettledRemoval, FailedEffect<RemovalEffect>> => {
+  const { ports, effect } = request;
+  const listing = ports.directory.list({ path: effect.path });
+  if (listing.outcome === "failed") {
+    return {
+      outcome: "failed",
+      error: { effect, outcome: "failed", detail: listing.error.detail },
+    };
+  }
+  return listing.value.length > 0
+    ? { outcome: "ok", value: { effect, outcome: "kept" } }
+    : mapAnswerToEffect({
+        effect,
+        answer: ports.directoryRemoval.removeEmpty({ path: effect.path }),
+      });
+};
+
+const applyRemoval = (request: {
+  readonly ports: EffectPorts;
+  readonly effect: RemovalEffect;
+}): Result<SettledRemoval, FailedEffect<RemovalEffect>> => {
+  const { ports, effect } = request;
+  switch (effect.kind) {
+    case "remove-file":
+      return mapAnswerToEffect({ effect, answer: ports.fileRemoval.remove({ path: effect.path }) });
     case "remove-directory-if-empty":
-      return removedIfEmpty({ ports, effect });
+      return removeIfEmpty({ ports, effect });
   }
 };
 
-const attemptedEffect = (request: {
+type EffectAttempt<Effect, Settled, Stopped> = {
   readonly ports: EffectPorts;
-  readonly effect: ProofEffect;
-}): SettledEffect | StoppedEffect => {
+  readonly attempt: (request: {
+    readonly ports: EffectPorts;
+    readonly effect: Effect;
+  }) => Result<Settled, Stopped>;
+};
+
+const attemptEffect = <Effect, Settled, Stopped>(
+  request: EffectAttempt<Effect, Settled, Stopped> & { readonly effect: Effect },
+): Result<Settled, Stopped | FailedEffect<Effect>> => {
+  const { ports, attempt, effect } = request;
   try {
-    return outcomeOf(request);
+    return attempt({ ports, effect });
   } catch (thrown: unknown) {
-    return { effect: request.effect, outcome: "failed", detail: failureDetailOf({ thrown }) };
+    return {
+      outcome: "failed",
+      error: { effect, outcome: "failed", detail: failureDetailOf({ thrown }) },
+    };
   }
 };
 
-const appliedAfter = (request: {
-  readonly ports: EffectPorts;
-  readonly effects: readonly ProofEffect[];
-  readonly settled: readonly SettledEffect[];
-}): EffectsApplied => {
+const applyInOrder = <Effect, Settled, Stopped>(
+  request: EffectAttempt<Effect, Settled, Stopped> & {
+    readonly effects: readonly Effect[];
+    readonly settled: readonly Settled[];
+  },
+): AppliedInOrder<Settled, Stopped | FailedEffect<Effect>> => {
   const [effect, ...rest] = request.effects;
   if (effect === undefined) {
     return { outcome: "all-applied", settled: request.settled };
   }
-  const outcome = attemptedEffect({ ports: request.ports, effect });
-  return outcome.outcome === "applied" || outcome.outcome === "kept"
-    ? appliedAfter({ ...request, effects: rest, settled: [...request.settled, outcome] })
-    : { outcome: "stopped", settled: request.settled, stopped: outcome };
+  const answer = attemptEffect({ ...request, effect });
+  return answer.outcome === "ok"
+    ? applyInOrder({ ...request, effects: rest, settled: [...request.settled, answer.value] })
+    : { outcome: "stopped", settled: request.settled, stopped: answer.error };
 };
 
-export const appliedEffects = (request: {
+export const applyEffects = (request: {
   readonly ports: EffectPorts;
   readonly effects: readonly ProofEffect[];
-}): EffectsApplied => appliedAfter({ ...request, settled: [] });
+}): EffectsApplied => applyInOrder({ ...request, attempt: applyWrite, settled: [] });
+
+export const applyRemovals = (request: {
+  readonly ports: EffectPorts;
+  readonly effects: readonly RemovalEffect[];
+}): RemovalsApplied => applyInOrder({ ...request, attempt: applyRemoval, settled: [] });
+
+const mapAnswerToDetail = (request: {
+  readonly answer: PortAnswer;
+}): UnrestoredDetail | undefined =>
+  request.answer.outcome === "ok"
+    ? undefined
+    : { kind: "unconverted", text: request.answer.error.detail };
 
 const restoreRemovedFile = (request: {
   readonly ports: EffectPorts;
   readonly write: Extract<ProofWrite, { readonly kind: "file-removed" }>;
-}): PortAnswer => {
+}): UnrestoredDetail | undefined => {
   const { ports, write } = request;
   const created = ports.fileCreation.createNew({ path: write.path, text: write.original });
   if (created.outcome === "ok") {
-    return created;
+    return undefined;
   }
-  const detail =
-    created.error.kind === "uncreatable" ? created.error.detail : `${write.path} already exists`;
-  return { outcome: "failed", error: { detail } };
+  return created.error.kind === "already-exists"
+    ? { kind: "path-exists" }
+    : { kind: "unconverted", text: created.error.detail };
 };
 
-const undoAnswerOf = (request: {
+const undoWrite = (request: {
   readonly ports: EffectPorts;
   readonly write: ProofWrite;
-}): PortAnswer => {
+}): UnrestoredDetail | undefined => {
   const { ports, write } = request;
   switch (write.kind) {
     case "directory-created":
-      return ports.directoryRemoval.removeEmpty({ path: write.path });
+      return mapAnswerToDetail({
+        answer: ports.directoryRemoval.removeEmpty({ path: write.path }),
+      });
     case "file-created":
-      return ports.fileRemoval.remove({ path: write.path });
+      return mapAnswerToDetail({ answer: ports.fileRemoval.remove({ path: write.path }) });
     case "file-replaced":
-      return ports.fileText.write({ path: write.path, text: write.original });
+      return mapAnswerToDetail({
+        answer: ports.fileText.write({ path: write.path, text: write.original }),
+      });
     case "file-removed":
       return restoreRemovedFile({ ports, write });
   }
 };
 
-const undoDetailOf = (request: {
+const attemptUndo = (request: {
   readonly ports: EffectPorts;
   readonly write: ProofWrite;
-}): string | undefined => {
+}): UnrestoredDetail | undefined => {
   try {
-    const answer = undoAnswerOf(request);
-    return answer.outcome === "ok" ? undefined : answer.error.detail;
+    return undoWrite(request);
   } catch (thrown: unknown) {
-    return failureDetailOf({ thrown });
+    return { kind: "unconverted", text: failureDetailOf({ thrown }) };
   }
 };
 
-export const undoneWrites = (request: {
+export const undoWrites = (request: {
   readonly ports: EffectPorts;
   readonly writes: readonly ProofWrite[];
 }): readonly Unrestored[] =>
   request.writes.flatMap((write) => {
-    const detail = undoDetailOf({ ports: request.ports, write });
+    const detail = attemptUndo({ ports: request.ports, write });
     return detail === undefined ? [] : [{ written: write.kind, path: write.path, detail }];
   });
 
-export const proofEffectsOver = (ports: EffectPorts): ProofEffects => ({
-  apply: ({ effects }) => appliedEffects({ ports, effects }),
-  undo: ({ writes }) => undoneWrites({ ports, writes }),
+export const createProofEffects = (ports: EffectPorts): ProofEffects & RemovalEffects => ({
+  apply: ({ effects }) => applyEffects({ ports, effects }),
+  remove: ({ effects }) => applyRemovals({ ports, effects }),
+  undo: ({ writes }) => undoWrites({ ports, writes }),
 });

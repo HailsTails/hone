@@ -1,6 +1,7 @@
 import { z } from "zod";
 
 import type { StatedSetting } from "../../../application/ports/settings/settings-file-format.ts";
+import type { FieldRefused, TextForm } from "../../../domain/report/field-refused.ts";
 import type { LoadFailure } from "../../../domain/report/load-failure.ts";
 import type { Result } from "../../../domain/result.ts";
 import type { ClauseAddress } from "../../../domain/rule-set/clause-address-types.ts";
@@ -22,9 +23,13 @@ import type { RunSettings } from "../../../domain/settings/run-settings.ts";
 import type {
   ClauseChoice,
   ConsumerSelectionFile,
-  RuleSetLocation,
 } from "../../../domain/settings/selection/selection-file.ts";
-import { clauseAddressSchema } from "../../discipline-exceptions-folder/clause-address.ts";
+import type { VersionOneSettingsFault } from "../../../domain/settings/selection/version-one-settings-fault.ts";
+import { readDocumentFields } from "../../content-files/document-fields.ts";
+import {
+  clauseAddressSchema,
+  clauseAddressTextSchema,
+} from "../../discipline-exceptions-folder/clause-address.ts";
 import { eslintConfigLookupSchema } from "../../engines/eslint/eslint-config-lookup.ts";
 import type {
   DeepReadonlyKeepingTuples,
@@ -38,80 +43,40 @@ import {
 } from "../../hone-config-file/identifiers.ts";
 import { reportOutputSchema } from "../../hone-config-file/report-output.ts";
 import {
-  createBrandedRepoPathSchema,
-  repoPathSchema,
-  repoPathTextSchema,
-} from "../../hone-records-folder/repo-path.ts";
-import { TEXT_FORM_REFUSALS } from "../../printed-report/field-refused-fields.ts";
+  ruleSetLocationSchema,
+  ruleSetLocationTextSchema,
+} from "../../hone-config-file/rule-set-location.ts";
+import { literalRepoPathSchema } from "../../hone-records-folder/repo-path.ts";
 import { versionOneEngineIdSchema } from "../version-one-rule-sets/version-one-engine-id.ts";
-import { assessmentSchema, DEFAULT_ASSESSMENT } from "./assessment.ts";
+import { assessmentSchema, DEFAULT_ASSESSMENT, mapConcernToFault } from "./assessment.ts";
 import { clauseSettingsSchema } from "./clause-settings.ts";
 
 const CLAUSE_ADDRESS_RULE_SET_SEPARATOR = "/";
 
-const LEADING_CURRENT_DIRECTORY = "./";
-
-const clauseChoiceSchema = z.union(
-  [
-    z.literal(NOT_RUN).transform((): ClauseChoice => ({ state: "not-run" })),
-    z.literal(NOT_ADOPTED).transform((): ClauseChoice => ({ state: "not-adopted" })),
-    versionOneEngineIdSchema.transform((mechanism): ClauseChoice => ({ state: "run", mechanism })),
-  ],
-  { error: `a clause takes a mechanism id, "${NOT_RUN}" or "${NOT_ADOPTED}"` },
-);
-
-type ClauseListing = ClauseChoice["state"] | "unlisted";
-
-const UNSETTABLE_LISTING_REFUSALS: Readonly<Record<Exclude<ClauseListing, "run">, string>> = {
-  unlisted: "clauses does not select it",
-  "not-run": "clauses runs no mechanism for it, so remove its settings",
-  "not-adopted": "clauses does not adopt it, so remove its settings",
-};
-
-const ruleSetLocationSchema = z.union([
-  z
-    .enum([".", LEADING_CURRENT_DIRECTORY])
-    .transform((): RuleSetLocation => ({ location: "repo-root" })),
-  z
-    .string()
-    .transform((text) =>
-      text.startsWith(LEADING_CURRENT_DIRECTORY)
-        ? text.slice(LEADING_CURRENT_DIRECTORY.length)
-        : text,
-    )
-    .pipe(repoPathSchema)
-    .transform((path): RuleSetLocation => ({ location: "folder", path })),
+const clauseChoiceSchema = z.union([
+  z.literal(NOT_RUN).transform((): ClauseChoice => ({ state: "not-run" })),
+  z.literal(NOT_ADOPTED).transform((): ClauseChoice => ({ state: "not-adopted" })),
+  versionOneEngineIdSchema.transform((mechanism): ClauseChoice => ({ state: "run", mechanism })),
 ]);
+
+const clauseChoiceTextSchema = z.stringFormat<TextForm>(
+  "check-state",
+  (text) => clauseChoiceSchema.safeParse(text).success,
+);
 
 const selectionWireSchema = z.strictObject({
   version: z.literal(1),
   ruleSets: z
-    .record(ruleSetNameSchema, z.string())
+    .record(ruleSetNameSchema, ruleSetLocationTextSchema)
     .transform((ruleSets) => Object.entries(ruleSets))
     .pipe(z.array(z.tuple([ruleSetNameSchema, ruleSetLocationSchema]))),
   clauses: z
-    .record(z.string(), z.string())
+    .record(clauseAddressTextSchema, clauseChoiceTextSchema)
     .transform((clauses) => Object.entries(clauses))
     .pipe(z.array(z.tuple([clauseAddressSchema, clauseChoiceSchema]))),
-  exclude: z
-    .array(
-      createBrandedRepoPathSchema({
-        text: repoPathTextSchema.refine((excludedPath) => !excludedPath.includes("*"), {
-          error: "an exclude entry is a repository path, not a glob",
-        }),
-      }),
-    )
-    .default([]),
+  exclude: z.array(literalRepoPathSchema).default([]),
   eslintConfigLookup: eslintConfigLookupSchema.optional(),
-  eslintConfigRoots: z
-    .array(
-      createBrandedRepoPathSchema({
-        text: repoPathTextSchema.refine((rootPath) => !rootPath.includes("*"), {
-          error: "an eslintConfigRoots entry is a repository folder, not a glob",
-        }),
-      }),
-    )
-    .default([]),
+  eslintConfigRoots: z.array(literalRepoPathSchema).default([]),
   fileExceptionWhyChains: fileExceptionWhyChainsSchema.default("required"),
   reportOutput: reportOutputSchema.default("full"),
   assessment: assessmentSchema.default(DEFAULT_ASSESSMENT),
@@ -128,69 +93,52 @@ export const isConsumerSelectionFileEqual: Equal<
   Omit<ConsumerSelectionFile, TranslatedFields>
 > = true;
 
-type SelectionTranslation = {
-  readonly file: ConsumerSelectionFile;
-  readonly repeatedClauses: readonly ClauseAddress[];
-};
-
-const refuseUnsettableClauses = (request: {
+const mapSettingsToUnrunFaults = (request: {
   readonly clauses: ConsumerSelectionFile["clauses"];
-  readonly settingsAddresses: readonly ClauseAddress[];
-  readonly context: z.RefinementCtx;
-}): void => {
-  request.settingsAddresses
-    .flatMap((address) => {
-      const listing: ClauseListing =
-        readClauseEntry({ index: request.clauses, clause: address })?.choice.state ?? "unlisted";
-      return listing === "run" ? [] : [{ address, listing }];
-    })
-    .forEach(({ address, listing }) => {
-      const text = clauseAddressText({ address });
-      request.context.addIssue({
-        code: "custom",
-        path: ["clauseSettings", text],
-        message: `clauseSettings for ${text}: ${UNSETTABLE_LISTING_REFUSALS[listing]}`,
-      });
-    });
-};
-
-const refuseRepeatedSettings = (request: {
-  readonly settingsAddresses: readonly ClauseAddress[];
-  readonly context: z.RefinementCtx;
-}): void => {
-  findRepeatedClauses({ clauses: request.settingsAddresses }).forEach((address) => {
-    const text = clauseAddressText({ address });
-    request.context.addIssue({
-      code: "custom",
-      path: ["clauseSettings", text],
-      message: `clauseSettings for ${text}: given twice, also as ${TOOL_RULE_SET}${CLAUSE_ADDRESS_RULE_SET_SEPARATOR}${text}`,
-    });
+  readonly settingsClauses: readonly ClauseAddress[];
+}): readonly VersionOneSettingsFault[] =>
+  request.settingsClauses.flatMap((clause): readonly VersionOneSettingsFault[] => {
+    const listing = readClauseEntry({ index: request.clauses, clause })?.choice.state ?? "unlisted";
+    return listing === "run" ? [] : [{ kind: "settings-of-unrun-clause", clause, listing }];
   });
-};
 
-const mapWireToSelectionTranslation = (
-  wire: SelectionWire,
-  context: z.RefinementCtx,
-): SelectionTranslation => {
+const mapWireToSelectionFile = (request: {
+  readonly wire: SelectionWire;
+}): Result<ConsumerSelectionFile, readonly VersionOneSettingsFault[]> => {
+  const { wire } = request;
   const clauses = createMemberClauseIndex({
     members: wire.clauses.map(([clause, choice]) => ({ clause, choice })),
   });
-  const settingsAddresses = wire.clauseSettings.map(([address]) => address);
-  refuseUnsettableClauses({ clauses, settingsAddresses, context });
-  refuseRepeatedSettings({ settingsAddresses, context });
-  return {
-    file: {
-      ...wire,
-      clauses,
-      clauseSettings: createMemberClauseIndex({
-        members: wire.clauseSettings.map(([clause, values]) => ({ clause, values })),
-      }),
-    },
-    repeatedClauses: findRepeatedClauses({ clauses: wire.clauses.map(([address]) => address) }),
-  };
+  const settingsClauses = wire.clauseSettings.map(([clause]) => clause);
+  const faults = [
+    ...mapSettingsToUnrunFaults({ clauses, settingsClauses }),
+    ...findRepeatedClauses({ clauses: settingsClauses }).map((clause): VersionOneSettingsFault => ({
+      kind: "clause-settings-given-twice",
+      clause,
+    })),
+  ];
+  return faults.length > 0
+    ? { outcome: "failed", error: faults }
+    : {
+        outcome: "ok",
+        value: {
+          ...wire,
+          clauses,
+          clauseSettings: createMemberClauseIndex({
+            members: wire.clauseSettings.map(([clause, values]) => ({ clause, values })),
+          }),
+        },
+      };
 };
 
-const consumerSelectionFileSchema = selectionWireSchema.transform(mapWireToSelectionTranslation);
+const mapRefusedFieldToFault = (field: FieldRefused): VersionOneSettingsFault => {
+  const [setting, concern] = field.path;
+  return setting === "assessment" &&
+    concern !== undefined &&
+    field.refusal.kind === "key-not-allowed"
+    ? mapConcernToFault({ concern: String(concern) })
+    : field;
+};
 
 const mapDocumentToReservedNameRefusal = (request: {
   readonly document: unknown;
@@ -201,19 +149,21 @@ const mapDocumentToReservedNameRefusal = (request: {
   return name === undefined ? undefined : { kind: "reserved-rule-set-name", name };
 };
 
-const ruleSetNameCollisionRefusalOf = (request: {
-  readonly file: ConsumerSelectionFile;
+const mapWireToNameCollision = (request: {
+  readonly wire: SelectionWire;
 }): LoadFailure | undefined => {
   const collision = findRuleSetNameCollision({
-    names: request.file.ruleSets.map(([name]) => name),
+    names: request.wire.ruleSets.map(([name]) => name),
   });
   return collision === undefined ? undefined : { kind: "rule-set-name-collision", ...collision };
 };
 
-const createDuplicateClauseRefusal = (request: {
-  readonly repeatedClauses: readonly ClauseAddress[];
+const mapWireToDuplicateClause = (request: {
+  readonly wire: SelectionWire;
 }): LoadFailure | undefined => {
-  const [repeated] = request.repeatedClauses;
+  const [repeated] = findRepeatedClauses({
+    clauses: request.wire.clauses.map(([clause]) => clause),
+  });
   if (repeated === undefined) {
     return undefined;
   }
@@ -225,35 +175,36 @@ const createDuplicateClauseRefusal = (request: {
   };
 };
 
-const createSelectionFileRefusal = (request: SelectionTranslation): LoadFailure | undefined =>
-  ruleSetNameCollisionRefusalOf(request) ?? createDuplicateClauseRefusal(request);
+const createMalformed = (request: {
+  readonly path: string;
+  readonly faults: readonly VersionOneSettingsFault[];
+}): Result<never, LoadFailure> => ({
+  outcome: "failed",
+  error: {
+    kind: "file-malformed",
+    path: request.path,
+    detail: { kind: "version-one-settings", faults: request.faults },
+  },
+});
 
 export const createSelectionFile = (request: {
   readonly document: unknown;
   readonly path: string;
 }): Result<ConsumerSelectionFile, LoadFailure> => {
+  const { path } = request;
   const reserved = mapDocumentToReservedNameRefusal(request);
   if (reserved !== undefined) return { outcome: "failed", error: reserved };
-  const parsed = consumerSelectionFileSchema.safeParse(request.document, {
-    error: (issue) =>
-      issue.code === "invalid_format" && issue.format === "clause-address"
-        ? TEXT_FORM_REFUSALS["clause-address"]
-        : undefined,
-  });
-  if (!parsed.success) {
-    return {
-      outcome: "failed",
-      error: {
-        kind: "file-malformed",
-        path: request.path,
-        detail: { kind: "unconverted", text: z.prettifyError(parsed.error) },
-      },
-    };
+  const wire = readDocumentFields({ schema: selectionWireSchema, document: request.document });
+  if (wire.outcome === "failed") {
+    return createMalformed({ path, faults: wire.error.map(mapRefusedFieldToFault) });
   }
-  const refusal = createSelectionFileRefusal(parsed.data);
-  return refusal === undefined
-    ? { outcome: "ok", value: parsed.data.file }
-    : { outcome: "failed", error: refusal };
+  const file = mapWireToSelectionFile({ wire: wire.value });
+  if (file.outcome === "failed") {
+    return createMalformed({ path, faults: file.error });
+  }
+  const refusal =
+    mapWireToNameCollision({ wire: wire.value }) ?? mapWireToDuplicateClause({ wire: wire.value });
+  return refusal === undefined ? file : { outcome: "failed", error: refusal };
 };
 
 type VersionOneKey = keyof z.input<typeof selectionWireSchema>;

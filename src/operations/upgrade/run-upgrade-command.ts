@@ -16,7 +16,7 @@ import type {
 import type { RunSettingsOf } from "../../application/ports/selection/selection-repository.ts";
 import type { SettingsListEditor } from "../../application/ports/settings/settings-list-editor.ts";
 import type { SettingsText } from "../../application/ports/settings/settings-text.ts";
-import type { ProofEffects } from "../../application/ports/upgrade/proof-effect.ts";
+import type { ProofEffects, RemovalEffects } from "../../application/ports/upgrade/proof-effect.ts";
 import type {
   ProofCarriedOver,
   ProofRefusal,
@@ -48,7 +48,7 @@ import { createRepositoryVersionOneProjections } from "../../application/upgrade
 import type { FoundTreeChanges } from "../../application/upgrade/found-tree/found-tree-git.ts";
 import { versionOneMentionsOf } from "../../application/upgrade/mentions/version-one-mentions.ts";
 import type { VersionOneImportsMapping } from "../../application/upgrade/patching/projection-patching.ts";
-import { proofEffectsOver } from "../../application/upgrade/proof-writes/applied-effects.ts";
+import { createProofEffects } from "../../application/upgrade/proof-writes/applied-effects.ts";
 import type { ProofQueries } from "../../application/upgrade/proof-writes/proof-writes.ts";
 import {
   createRecordedFileText,
@@ -222,8 +222,8 @@ const proofQueriesOf = (request: UpgradeInput): ProofQueries => ({
   path: request.command.path,
 });
 
-const proofEffectsOf = (request: UpgradeInput): ProofEffects =>
-  proofEffectsOver({
+const createUpgradeEffects = (request: UpgradeInput): ProofEffects & RemovalEffects =>
+  createProofEffects({
     fileText: request.command.fileText,
     fileCreation: request.ports.fileCreation,
     fileRemoval: request.ports.fileRemoval,
@@ -377,7 +377,7 @@ const createProofRequest = (
   const before = createVersionOneBefore({ ...request, projectionFileText: recorded.fileText });
   return {
     queries: proofQueriesOf(request),
-    effects: proofEffectsOf(request),
+    effects: createUpgradeEffects(request),
     oracle: createAnsweringOracle({
       enginePass: before.enginePass,
       versionOne,
@@ -479,7 +479,7 @@ export const runUpgrade = async (
   const { selection } = prepared.value.read.reading;
   const carried = await provenWithTeamLayout({
     queries: proofQueriesOf(request),
-    effects: proofEffectsOf(request),
+    effects: createUpgradeEffects(request),
     repoRoot: request.located.repoRoot,
     plan: plan.value,
     readTeamsAfterWriting: () =>

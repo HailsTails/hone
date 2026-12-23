@@ -126,38 +126,75 @@ describe("createSelectionFile refusing a malformed selection", () => {
         clauses: { "CD-14#class-syntax": "walker" },
         mechanisms: {},
       },
-      detail: '✖ Unrecognized key: "mechanisms"',
+      faults: [
+        { kind: "field-refused", path: ["mechanisms"], refusal: { kind: "key-not-allowed" } },
+      ],
     },
     {
       name: "a clauses key that is not a clause address",
       document: { version: 1, ruleSets: {}, clauses: { "CD-14 class-syntax": "walker" } },
-      detail:
-        "✖ is not a clause address of the form [<ruleSet>/]<discipline>#<clause>\n  → at clauses[0][0]",
+      faults: [
+        {
+          kind: "field-refused",
+          path: ["clauses", "CD-14 class-syntax"],
+          refusal: { kind: "text-misformed", form: "clause-address" },
+        },
+      ],
     },
     {
       name: "a ruleSets key the rule-set name schema refuses",
       document: { version: 1, ruleSets: { "team rules": "team-rules" }, clauses: {} },
-      detail: '✖ Invalid key in record\n  → at ruleSets["team rules"]',
+      faults: [
+        {
+          kind: "field-refused",
+          path: ["ruleSets", "team rules"],
+          refusal: { kind: "text-misformed", form: "rule-set-name" },
+        },
+      ],
     },
     {
       name: "a ruleSets value that is not a string",
       document: { version: 1, ruleSets: { team: 7 }, clauses: {} },
-      detail: "✖ Invalid input: expected string, received number\n  → at ruleSets.team",
+      faults: [
+        {
+          kind: "field-refused",
+          path: ["ruleSets", "team"],
+          refusal: { kind: "wrong-type", type: "string" },
+        },
+      ],
     },
     {
       name: "a ruleSets value written with a backslash",
       document: { version: 1, ruleSets: { team: "tools\\disciplines" }, clauses: {} },
-      detail: "✖ Invalid input\n  → at ruleSets[0][1]",
+      faults: [
+        {
+          kind: "field-refused",
+          path: ["ruleSets", "team"],
+          refusal: { kind: "text-misformed", form: "rule-set-location" },
+        },
+      ],
     },
     {
       name: "an absolute ruleSets value",
       document: { version: 1, ruleSets: { team: "/abs" }, clauses: {} },
-      detail: "✖ Invalid input\n  → at ruleSets[0][1]",
+      faults: [
+        {
+          kind: "field-refused",
+          path: ["ruleSets", "team"],
+          refusal: { kind: "text-misformed", form: "rule-set-location" },
+        },
+      ],
     },
     {
       name: "a clauses value that is neither a mechanism id nor a clause state",
       document: { version: 1, ruleSets: {}, clauses: { "CD-14#class-syntax": "Walker" } },
-      detail: '✖ a clause takes a mechanism id, "not-run" or "not-adopted"\n  → at clauses[0][1]',
+      faults: [
+        {
+          kind: "field-refused",
+          path: ["clauses", "CD-14#class-syntax"],
+          refusal: { kind: "text-misformed", form: "check-state" },
+        },
+      ],
     },
     {
       name: "file exception why-chains other than required or optional",
@@ -167,8 +204,13 @@ describe("createSelectionFile refusing a malformed selection", () => {
         clauses: { "CD-14#class-syntax": "walker" },
         fileExceptionWhyChains: "off",
       },
-      detail:
-        '✖ Invalid option: expected one of "required"|"optional"\n  → at fileExceptionWhyChains',
+      faults: [
+        {
+          kind: "field-refused",
+          path: ["fileExceptionWhyChains"],
+          refusal: { kind: "value-not-allowed", allowed: ["required", "optional"] },
+        },
+      ],
     },
     {
       name: "an ESLint config root that is not a repository path",
@@ -178,7 +220,13 @@ describe("createSelectionFile refusing a malformed selection", () => {
         clauses: { "CD-14#class-syntax": "walker" },
         eslintConfigRoots: ["../outside"],
       },
-      detail: "✖ not a repo-relative path\n  → at eslintConfigRoots[0]",
+      faults: [
+        {
+          kind: "field-refused",
+          path: ["eslintConfigRoots", 0],
+          refusal: { kind: "text-misformed", form: "repo-path" },
+        },
+      ],
     },
     {
       name: "an excluded path that is not a repository path",
@@ -188,7 +236,13 @@ describe("createSelectionFile refusing a malformed selection", () => {
         clauses: { "CD-14#class-syntax": "walker" },
         exclude: ["../outside"],
       },
-      detail: "✖ not a repo-relative path\n  → at exclude[0]",
+      faults: [
+        {
+          kind: "field-refused",
+          path: ["exclude", 0],
+          refusal: { kind: "text-misformed", form: "repo-path" },
+        },
+      ],
     },
     {
       name: "an excluded glob",
@@ -198,7 +252,13 @@ describe("createSelectionFile refusing a malformed selection", () => {
         clauses: { "CD-14#class-syntax": "walker" },
         exclude: ["src/**/generated"],
       },
-      detail: "✖ an exclude entry is a repository path, not a glob\n  → at exclude[0]",
+      faults: [
+        {
+          kind: "field-refused",
+          path: ["exclude", 0],
+          refusal: { kind: "text-misformed", form: "repo-path-without-wildcards" },
+        },
+      ],
     },
     {
       name: "a checkEditions value it does not know",
@@ -208,7 +268,13 @@ describe("createSelectionFile refusing a malformed selection", () => {
         clauses: { "CD-14#class-syntax": "walker" },
         checkEditions: "newest",
       },
-      detail: '✖ Invalid option: expected one of "pinned"|"latest"\n  → at checkEditions',
+      faults: [
+        {
+          kind: "field-refused",
+          path: ["checkEditions"],
+          refusal: { kind: "value-not-allowed", allowed: ["pinned", "latest"] },
+        },
+      ],
     },
     {
       name: "an ESLint config root that is a glob",
@@ -218,8 +284,13 @@ describe("createSelectionFile refusing a malformed selection", () => {
         clauses: { "CD-14#class-syntax": "walker" },
         eslintConfigRoots: ["packages/*"],
       },
-      detail:
-        "✖ an eslintConfigRoots entry is a repository folder, not a glob\n  → at eslintConfigRoots[0]",
+      faults: [
+        {
+          kind: "field-refused",
+          path: ["eslintConfigRoots", 0],
+          refusal: { kind: "text-misformed", form: "repo-path-without-wildcards" },
+        },
+      ],
     },
     {
       name: "an excluded absolute glob, refused as a repository path and as a glob",
@@ -229,8 +300,18 @@ describe("createSelectionFile refusing a malformed selection", () => {
         clauses: { "CD-14#class-syntax": "walker" },
         exclude: ["/a*"],
       },
-      detail:
-        "✖ not a repo-relative path\n  → at exclude[0]\n✖ an exclude entry is a repository path, not a glob\n  → at exclude[0]",
+      faults: [
+        {
+          kind: "field-refused",
+          path: ["exclude", 0],
+          refusal: { kind: "text-misformed", form: "repo-path" },
+        },
+        {
+          kind: "field-refused",
+          path: ["exclude", 0],
+          refusal: { kind: "text-misformed", form: "repo-path-without-wildcards" },
+        },
+      ],
     },
     {
       name: "one clause given settings twice, bare and hone-prefixed",
@@ -243,8 +324,12 @@ describe("createSelectionFile refusing a malformed selection", () => {
           "hone/CD-14#class-syntax": { style: "strict" },
         },
       },
-      detail:
-        '✖ clauseSettings for CD-14#class-syntax: given twice, also as hone/CD-14#class-syntax\n  → at clauseSettings["CD-14#class-syntax"]',
+      faults: [
+        {
+          kind: "clause-settings-given-twice",
+          clause: { ruleSet: "hone", discipline: "CD-14", clause: "class-syntax" },
+        },
+      ],
     },
     {
       name: "clauseSettings keyed by no clause address",
@@ -254,8 +339,13 @@ describe("createSelectionFile refusing a malformed selection", () => {
         clauses: { "CD-14#class-syntax": "walker" },
         clauseSettings: { "CD-14 class-syntax": { limit: 1 } },
       },
-      detail:
-        '✖ clauseSettings for CD-14 class-syntax: not a clause address\n  → at clauseSettings["CD-14 class-syntax"]',
+      faults: [
+        {
+          kind: "field-refused",
+          path: ["clauseSettings", "CD-14 class-syntax"],
+          refusal: { kind: "text-misformed", form: "clause-address" },
+        },
+      ],
     },
     {
       name: "clauseSettings for a clause the file does not select",
@@ -265,8 +355,13 @@ describe("createSelectionFile refusing a malformed selection", () => {
         clauses: { "CD-14#class-syntax": "walker" },
         clauseSettings: { "CD-14#decorator-syntax": { limit: 1 } },
       },
-      detail:
-        '✖ clauseSettings for CD-14#decorator-syntax: clauses does not select it\n  → at clauseSettings["CD-14#decorator-syntax"]',
+      faults: [
+        {
+          kind: "settings-of-unrun-clause",
+          clause: { ruleSet: "hone", discipline: "CD-14", clause: "decorator-syntax" },
+          listing: "unlisted",
+        },
+      ],
     },
     {
       name: "settings that are not an object",
@@ -276,8 +371,13 @@ describe("createSelectionFile refusing a malformed selection", () => {
         clauses: { "CD-14#class-syntax": "walker" },
         clauseSettings: { "CD-14#class-syntax": ["Widget"] },
       },
-      detail:
-        '✖ Invalid input: expected record, received array\n  → at clauseSettings["CD-14#class-syntax"]',
+      faults: [
+        {
+          kind: "field-refused",
+          path: ["clauseSettings", "CD-14#class-syntax"],
+          refusal: { kind: "wrong-type", type: "object" },
+        },
+      ],
     },
     {
       name: "clauseSettings for a not-adopted clause",
@@ -287,8 +387,13 @@ describe("createSelectionFile refusing a malformed selection", () => {
         clauses: { "CD-14#class-syntax": "not-adopted", "CD-14#abstract-syntax": "walker" },
         clauseSettings: { "CD-14#class-syntax": { style: "strict" } },
       },
-      detail:
-        '✖ clauseSettings for CD-14#class-syntax: clauses does not adopt it, so remove its settings\n  → at clauseSettings["CD-14#class-syntax"]',
+      faults: [
+        {
+          kind: "settings-of-unrun-clause",
+          clause: { ruleSet: "hone", discipline: "CD-14", clause: "class-syntax" },
+          listing: "not-adopted",
+        },
+      ],
     },
     {
       name: "clauseSettings for a not-run clause",
@@ -298,8 +403,13 @@ describe("createSelectionFile refusing a malformed selection", () => {
         clauses: { "CD-14#class-syntax": "not-run", "CD-14#abstract-syntax": "walker" },
         clauseSettings: { "CD-14#class-syntax": { style: "strict" } },
       },
-      detail:
-        '✖ clauseSettings for CD-14#class-syntax: clauses runs no mechanism for it, so remove its settings\n  → at clauseSettings["CD-14#class-syntax"]',
+      faults: [
+        {
+          kind: "settings-of-unrun-clause",
+          clause: { ruleSet: "hone", discipline: "CD-14", clause: "class-syntax" },
+          listing: "not-run",
+        },
+      ],
     },
     {
       name: "a report output that is not one of the four",
@@ -309,8 +419,16 @@ describe("createSelectionFile refusing a malformed selection", () => {
         clauses: { "CD-14#class-syntax": "walker" },
         reportOutput: "summary",
       },
-      detail:
-        '✖ Invalid option: expected one of "full"|"failures-only"|"counts"|"verdict-only"\n  → at reportOutput',
+      faults: [
+        {
+          kind: "field-refused",
+          path: ["reportOutput"],
+          refusal: {
+            kind: "value-not-allowed",
+            allowed: ["full", "failures-only", "counts", "verdict-only"],
+          },
+        },
+      ],
     },
     {
       name: "a report output of null",
@@ -320,8 +438,16 @@ describe("createSelectionFile refusing a malformed selection", () => {
         clauses: { "CD-14#class-syntax": "walker" },
         reportOutput: null,
       },
-      detail:
-        '✖ Invalid option: expected one of "full"|"failures-only"|"counts"|"verdict-only"\n  → at reportOutput',
+      faults: [
+        {
+          kind: "field-refused",
+          path: ["reportOutput"],
+          refusal: {
+            kind: "value-not-allowed",
+            allowed: ["full", "failures-only", "counts", "verdict-only"],
+          },
+        },
+      ],
     },
     {
       name: "a report output that is a number",
@@ -331,8 +457,16 @@ describe("createSelectionFile refusing a malformed selection", () => {
         clauses: { "CD-14#class-syntax": "walker" },
         reportOutput: 3,
       },
-      detail:
-        '✖ Invalid option: expected one of "full"|"failures-only"|"counts"|"verdict-only"\n  → at reportOutput',
+      faults: [
+        {
+          kind: "field-refused",
+          path: ["reportOutput"],
+          refusal: {
+            kind: "value-not-allowed",
+            allowed: ["full", "failures-only", "counts", "verdict-only"],
+          },
+        },
+      ],
     },
     {
       name: "a report output that is a list",
@@ -342,8 +476,16 @@ describe("createSelectionFile refusing a malformed selection", () => {
         clauses: { "CD-14#class-syntax": "walker" },
         reportOutput: ["full"],
       },
-      detail:
-        '✖ Invalid option: expected one of "full"|"failures-only"|"counts"|"verdict-only"\n  → at reportOutput',
+      faults: [
+        {
+          kind: "field-refused",
+          path: ["reportOutput"],
+          refusal: {
+            kind: "value-not-allowed",
+            allowed: ["full", "failures-only", "counts", "verdict-only"],
+          },
+        },
+      ],
     },
     {
       name: "an eslint assessment, which is not built",
@@ -353,8 +495,7 @@ describe("createSelectionFile refusing a malformed selection", () => {
         clauses: { "CD-14#class-syntax": "walker" },
         assessment: { eslint: { evidence: "results-file", paths: ["reports/eslint.json"] } },
       },
-      detail:
-        '✖ not available in this version: "eslint"; assessment takes "forfeiture" only\n  → at assessment',
+      faults: [{ kind: "assessment-unknown", concern: "eslint", taken: ["forfeiture"] }],
     },
     {
       name: "the removed waivedClauses assessment",
@@ -364,9 +505,7 @@ describe("createSelectionFile refusing a malformed selection", () => {
         clauses: { "CD-14#class-syntax": "walker" },
         assessment: { waivedClauses: "not-run" },
       },
-      detail: expect.stringMatching(
-        /"waivedClauses".*"not-run".*"not-adopted".*\n.*→ at assessment$/,
-      ),
+      faults: [{ kind: "waived-clauses-removed" }],
     },
     {
       name: "a forfeiture that is not one of the two",
@@ -376,8 +515,13 @@ describe("createSelectionFile refusing a malformed selection", () => {
         clauses: { "CD-14#class-syntax": "walker" },
         assessment: { forfeiture: "reported" },
       },
-      detail:
-        '✖ Invalid option: expected one of "this-run"|"elsewhere"\n  → at assessment.forfeiture',
+      faults: [
+        {
+          kind: "field-refused",
+          path: ["assessment", "forfeiture"],
+          refusal: { kind: "value-not-allowed", allowed: ["this-run", "elsewhere"] },
+        },
+      ],
     },
     {
       name: "an assessment that is a list",
@@ -387,9 +531,15 @@ describe("createSelectionFile refusing a malformed selection", () => {
         clauses: { "CD-14#class-syntax": "walker" },
         assessment: ["elsewhere"],
       },
-      detail: "✖ Invalid input: expected object, received array\n  → at assessment",
+      faults: [
+        {
+          kind: "field-refused",
+          path: ["assessment"],
+          refusal: { kind: "wrong-type", type: "object" },
+        },
+      ],
     },
-  ])("is file-malformed, naming why, for $name", ({ document, detail }) => {
+  ])("is file-malformed, naming why, for $name", ({ document, faults }) => {
     const file = createSelectionFile({ document, path: "/repo/disciplines.json" });
 
     expect(file).toEqual({
@@ -397,12 +547,12 @@ describe("createSelectionFile refusing a malformed selection", () => {
       error: {
         kind: "file-malformed",
         path: "/repo/disciplines.json",
-        detail: { kind: "unconverted", text: detail },
+        detail: { kind: "version-one-settings", faults },
       },
     });
   });
 
-  it("names the removed waivedClauses with the clause states that replace it, then each unbuilt key", () => {
+  it("names each unbuilt assessment key, then the removed waivedClauses", () => {
     const document = {
       version: 1,
       ruleSets: {},
@@ -418,10 +568,11 @@ describe("createSelectionFile refusing a malformed selection", () => {
         kind: "file-malformed",
         path: "/repo/disciplines.json",
         detail: {
-          kind: "unconverted",
-          text: expect.stringMatching(
-            /"waivedClauses".*"eslint".*"forfeiture".*\n.*→ at assessment$/,
-          ),
+          kind: "version-one-settings",
+          faults: [
+            { kind: "assessment-unknown", concern: "eslint", taken: ["forfeiture"] },
+            { kind: "waived-clauses-removed" },
+          ],
         },
       },
     });

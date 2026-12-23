@@ -335,7 +335,7 @@ describe("mapLoadFailureToDetail", () => {
       failure: {
         kind: "rule-set-invalid",
         path: "/repo/rules/ACME-2/discipline.json",
-        detail: "first\nsecond",
+        fault: { kind: "unconverted", text: "first\nsecond" },
       },
     });
 

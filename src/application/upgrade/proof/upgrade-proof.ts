@@ -6,7 +6,7 @@ import { isAbsolutePath } from "../../../domain/repository/absolute-path.ts";
 import type { RepoPath } from "../../../domain/repository/repo-path-types.ts";
 import type { Result } from "../../../domain/result.ts";
 import type { SettingsFileFormat } from "../../ports/settings/settings-file-format.ts";
-import type { ProofEffects } from "../../ports/upgrade/proof-effect.ts";
+import type { ProofEffects, RemovalEffects } from "../../ports/upgrade/proof-effect.ts";
 import type {
   AfterWriting,
   ProofCarriedOver,
@@ -37,7 +37,7 @@ import {
   filesStillPresentOf,
   projectionDeclarationsOf,
   recordsOutsideRoot,
-  removedVersionOneFiles,
+  removeVersionOneFiles,
   type VersionOneRemoval,
 } from "../proof-writes/version-one-removal.ts";
 import { mapChangesToEffects } from "../record-commands/record-command-effects.ts";
@@ -57,7 +57,7 @@ import type {
 
 export type UpgradeProofRequest = {
   readonly queries: ProofQueries;
-  readonly effects: ProofEffects;
+  readonly effects: ProofEffects & RemovalEffects;
   readonly oracle: RecordAnswerOracle;
   readonly runs: ProofRuns;
   readonly recordCommands: RecordCommands;
@@ -358,14 +358,14 @@ const runRecordCommandsAndCheck = async (
     : runCheckAfterCommands({ ...request, state: commandsDone.value });
 };
 
-const removedAfterPassing = (
+const removeAfterPassing = (
   request: UpgradeProofRequest & Written & { readonly passing: CheckPasses },
 ): Result<ProofCarriedOver, ProofRefusal> => {
   const carried: AfterWriting = {
     written: request.passing.written,
     replaced: request.placed.replaced,
   };
-  const removed = removedVersionOneFiles({
+  const removed = removeVersionOneFiles({
     path: request.queries.path,
     effects: request.effects,
     removal: request.placed.removal,
@@ -434,7 +434,7 @@ const writtenAndChecked = async (
   const passing = await runRecordCommandsAndCheck(written);
   return passing.outcome === "failed"
     ? passing
-    : removedAfterPassing({ ...written, passing: passing.value });
+    : removeAfterPassing({ ...written, passing: passing.value });
 };
 
 type Projected = {

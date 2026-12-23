@@ -41,7 +41,9 @@ describe("upgradeFailureOutcomeOf", () => {
       kind: "oracle-failed",
       failure: { kind: "check-without-projected-rule", check: "rebinding#parameter-reassignment" },
       removedByVersionOne: [],
-      unrestored: [{ written: "file-replaced", path: oldFile, detail: "EBUSY" }],
+      unrestored: [
+        { written: "file-replaced", path: oldFile, detail: { kind: "unconverted", text: "EBUSY" } },
+      ],
     } satisfies UpgradeFailure;
 
     const outcome = upgradeFailureOutcomeOf({ failure, placement: { repoRoot, path: POSIX } });
@@ -54,6 +56,27 @@ describe("upgradeFailureOutcomeOf", () => {
     });
   });
 
+  it("names once a file that another took the place of before it was put back", () => {
+    const roots = everyOk({ entries: [REPO_ROOT, OLD_FILE] as const, resolve: createAbsoluteRoot });
+    assert(roots.outcome === "ok");
+    const [repoRoot, oldFile] = roots.value;
+    const failure = {
+      kind: "oracle-failed",
+      failure: { kind: "check-without-projected-rule", check: "rebinding#parameter-reassignment" },
+      removedByVersionOne: [],
+      unrestored: [{ written: "file-removed", path: oldFile, detail: { kind: "path-exists" } }],
+    } satisfies UpgradeFailure;
+
+    const outcome = upgradeFailureOutcomeOf({ failure, placement: { repoRoot, path: POSIX } });
+
+    expect(outcome).toEqual({
+      code: 1,
+      text: expect.stringMatching(
+        /\n[^\n]*\/repo\/disciplines\.eslint\.mjs (?![^\n]*(?:\/repo|\[object))[^\n]*\([^\n)]+\)\n$/u,
+      ),
+    });
+  });
+
   it("reports a known failed restoration when the v1 project also fails", () => {
     const roots = everyOk({ entries: [REPO_ROOT, OLD_FILE] as const, resolve: createAbsoluteRoot });
     assert(roots.outcome === "ok");
@@ -62,7 +85,9 @@ describe("upgradeFailureOutcomeOf", () => {
       kind: "version-one-project-failed",
       failure: { kind: "unexpected-error", detail: "disk full" },
       removedByVersionOne: [],
-      unrestored: [{ written: "file-replaced", path: oldFile, detail: "EBUSY" }],
+      unrestored: [
+        { written: "file-replaced", path: oldFile, detail: { kind: "unconverted", text: "EBUSY" } },
+      ],
     } satisfies UpgradeFailure;
 
     const outcome = upgradeFailureOutcomeOf({ failure, placement: { repoRoot, path: POSIX } });
@@ -1313,7 +1338,9 @@ describe("upgradeFailureOutcomeOf", () => {
           },
         },
       },
-      unrestored: [{ written: "file-removed", path: settings, detail: "EPERM" }],
+      unrestored: [
+        { written: "file-removed", path: settings, detail: { kind: "unconverted", text: "EPERM" } },
+      ],
       removedByVersionOne: [],
     } satisfies UpgradeFailure;
 
@@ -1363,7 +1390,9 @@ describe("upgradeFailureOutcomeOf", () => {
     const failure = {
       kind: "version-two-run-failed",
       failure: { kind: "run-failed", detail: "config unreadable" },
-      unrestored: [{ written: "file-created", path: settings, detail: "EBUSY" }],
+      unrestored: [
+        { written: "file-created", path: settings, detail: { kind: "unconverted", text: "EBUSY" } },
+      ],
       removedByVersionOne: [oldProjection.value],
     } satisfies UpgradeFailure;
 
@@ -1439,10 +1468,14 @@ describe("upgradeFailureOutcomeOf", () => {
       kind: "version-two-run-failed",
       failure: { kind: "run-failed", detail: "config unreadable" },
       unrestored: [
-        { written: "file-created", path: settings, detail: "EBUSY" },
-        { written: "directory-created", path: recordsFolder, detail: "EACCES" },
-        { written: "file-replaced", path: oldFile, detail: "EPERM" },
-        { written: "file-removed", path: oldFile, detail: "EEXIST" },
+        { written: "file-created", path: settings, detail: { kind: "unconverted", text: "EBUSY" } },
+        {
+          written: "directory-created",
+          path: recordsFolder,
+          detail: { kind: "unconverted", text: "EACCES" },
+        },
+        { written: "file-replaced", path: oldFile, detail: { kind: "unconverted", text: "EPERM" } },
+        { written: "file-removed", path: oldFile, detail: { kind: "unconverted", text: "EEXIST" } },
       ],
       removedByVersionOne: [],
     } satisfies UpgradeFailure;
@@ -1516,13 +1549,16 @@ describe("upgradeFailureOutcomeOf", () => {
       failure: {
         kind: "rule-set-invalid",
         path: "/repo/acme/rules/typescript/symptoms/direct-console.md",
-        detail: "symptoms names gone, which the catalogue does not hold",
+        fault: {
+          kind: "unconverted",
+          text: "symptoms names gone, which the catalogue does not hold",
+        },
       },
       unrestored: [
         {
           written: "file-created",
           path: directConsole,
-          detail: "EBUSY",
+          detail: { kind: "unconverted", text: "EBUSY" },
         },
       ],
       removedByVersionOne: [],
@@ -2102,7 +2138,7 @@ describe("upgradeFailureOutcomeOf", () => {
       failure: { kind: "run-failed", detail: "disk full" },
       removedByVersionOne: [],
     } as const;
-    const left = { path: settings, detail: "EBUSY" };
+    const left = { path: settings, detail: { kind: "unconverted", text: "EBUSY" } } as const;
 
     const created = upgradeFailureOutcomeOf({
       failure: { ...refused, unrestored: [{ written: "file-created", ...left }] },
