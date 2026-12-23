@@ -77,8 +77,6 @@ const createExceptions = (request: { readonly file: RepoPath }): ExceptionReposi
     outcome: "ok",
     value: [{ place: { layout: "single-file", file: request.file, index: 0 }, entry: ENTRY }],
   }),
-  add: vi.fn<ExceptionRepository["add"]>(),
-  remove: vi.fn<ExceptionRepository["remove"]>(),
   moveToSplitLayout: vi.fn<ExceptionRepository["moveToSplitLayout"]>(),
 });
 

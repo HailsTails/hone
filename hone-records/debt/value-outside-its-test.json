@@ -93,11 +93,6 @@
     },
     {
       "answers": "value-outside-its-test#test-body",
-      "file": "src/infrastructure/discipline-exceptions-folder/exceptions-text.test.ts",
-      "findings": 6
-    },
-    {
-      "answers": "value-outside-its-test#test-body",
       "file": "src/infrastructure/discipline-exceptions-folder/head-records.test.ts",
       "findings": 1
     },
