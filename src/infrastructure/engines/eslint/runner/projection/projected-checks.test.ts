@@ -335,7 +335,10 @@ describe("createProjectedNamedChecks", () => {
       error: {
         kind: "piece-invalid",
         pieceRoot: SKIPPED_TESTS_BINDING.pieceRoot,
-        detail: "the plugin namespace hone is reserved for Hone's own rules",
+        detail: {
+          kind: "namespace-reserved",
+          namespace: "hone",
+        },
       },
     });
   });
@@ -661,14 +664,18 @@ describe("mapProjectedChecksToReusedSources", () => {
 
 describe("mapProjectionFailureToRunnerFailure", () => {
   it("keeps a piece the projection refused as that piece's failure", () => {
-    const failure = { kind: "piece-invalid", pieceRoot: "/repo/team", detail: "no rule" } as const;
+    const failure = {
+      kind: "piece-invalid",
+      pieceRoot: "/repo/team",
+      detail: { kind: "unconverted", text: "no rule" },
+    } as const;
 
     const runnerFailure = mapProjectionFailureToRunnerFailure({ failure });
 
     expect(runnerFailure).toEqual({
       kind: "piece-invalid",
       pieceRoot: "/repo/team",
-      detail: "no rule",
+      detail: { kind: "unconverted", text: "no rule" },
     });
   });
 
@@ -679,7 +686,10 @@ describe("mapProjectionFailureToRunnerFailure", () => {
 
     expect(runnerFailure).toEqual({
       kind: "tool-failed",
-      detail: "team-only#max-params names no check that runs on ESLint",
+      detail: {
+        kind: "unconverted",
+        text: "team-only#max-params names no check that runs on ESLint",
+      },
     });
   });
 });

@@ -73,11 +73,6 @@
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/infrastructure/engines/eslint/runner/checks-outcomes.test.ts",
-      "findings": 2
-    },
-    {
-      "answers": "call-inside-an-assertion#test-body",
       "file": "src/infrastructure/engines/eslint/runner/lint-findings/checks-comment-value.test.ts",
       "findings": 4
     },
@@ -220,11 +215,6 @@
       "answers": "call-inside-an-assertion#test-body",
       "file": "src/infrastructure/command-line/outcomes/print-outcome.test.ts",
       "findings": 1
-    },
-    {
-      "answers": "call-inside-an-assertion#test-body",
-      "file": "src/infrastructure/engines/eslint/runner/projection/core-install.test.ts",
-      "findings": 2
     },
     {
       "answers": "call-inside-an-assertion#test-body",

@@ -189,7 +189,10 @@ describe("upgradeFailureOutcomeOf", () => {
               kind: "engine-failed",
               engine: "eslint",
               failures: [
-                { kind: "tool-failed", detail: "the parser crashed" },
+                {
+                  kind: "tool-failed",
+                  detail: { kind: "unconverted", text: "the parser crashed" },
+                },
                 { kind: "plugin-conflict", detail: "two plugins named acme" },
               ],
             },
@@ -263,7 +266,7 @@ describe("upgradeFailureOutcomeOf", () => {
             kind: "runner-failed",
             mechanism: "eslint",
             failures: [
-              { kind: "tool-failed", detail: "the parser crashed" },
+              { kind: "tool-failed", detail: { kind: "unconverted", text: "the parser crashed" } },
               { kind: "plugin-conflict", detail: "two plugins named acme" },
             ],
           },
@@ -290,7 +293,10 @@ describe("upgradeFailureOutcomeOf", () => {
               kind: "engine-failed",
               engine: "walker",
               failures: [
-                { kind: "tool-failed", detail: "the parser crashed" },
+                {
+                  kind: "tool-failed",
+                  detail: { kind: "unconverted", text: "the parser crashed" },
+                },
                 { kind: "plugin-conflict", detail: "two plugins named acme" },
               ],
             },
@@ -316,7 +322,7 @@ describe("upgradeFailureOutcomeOf", () => {
             kind: "runner-failed",
             mechanism: "walker",
             failures: [
-              { kind: "tool-failed", detail: "the parser crashed" },
+              { kind: "tool-failed", detail: { kind: "unconverted", text: "the parser crashed" } },
               { kind: "plugin-conflict", detail: "two plugins named acme" },
             ],
           },

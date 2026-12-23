@@ -1,6 +1,6 @@
-import { z } from "zod";
-
 import type { Result } from "../../../../../domain/result.ts";
+import type { PieceSettingsRefused } from "../../../../../domain/runner/piece-fault.ts";
+import { readDocumentFields } from "../../../../content-files/document-fields.ts";
 import {
   type EslintPieceSettings,
   eslintPieceSettingsSchema,
@@ -8,9 +8,12 @@ import {
 
 export const createEslintPieceSettings = (request: {
   readonly settings: unknown;
-}): Result<EslintPieceSettings, string> => {
-  const parsed = eslintPieceSettingsSchema.safeParse(request.settings);
-  return parsed.success
-    ? { outcome: "ok", value: parsed.data }
-    : { outcome: "failed", error: z.prettifyError(parsed.error) };
+}): Result<EslintPieceSettings, PieceSettingsRefused> => {
+  const read = readDocumentFields({
+    schema: eslintPieceSettingsSchema,
+    document: request.settings,
+  });
+  return read.outcome === "ok"
+    ? read
+    : { outcome: "failed", error: { kind: "settings-refused", fields: read.error } };
 };

@@ -151,7 +151,10 @@ describe("runOxlint", () => {
 
     expect(sites).toEqual({
       outcome: "failed",
-      error: { kind: "tool-failed", detail: "src/value.ts: Unexpected token" },
+      error: {
+        kind: "tool-failed",
+        detail: { kind: "unconverted", text: "src/value.ts: Unexpected token" },
+      },
     });
   });
 
@@ -167,7 +170,10 @@ describe("runOxlint", () => {
 
     expect(sites).toEqual({
       outcome: "failed",
-      error: { kind: "tool-failed", detail: expect.stringContaining("absent-folder") },
+      error: {
+        kind: "tool-failed",
+        detail: { kind: "unconverted", text: expect.stringContaining("absent-folder") },
+      },
     });
   });
 });

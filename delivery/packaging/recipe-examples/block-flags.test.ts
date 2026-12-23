@@ -145,7 +145,7 @@ describe("createBlockFlagsPort", () => {
       conform: vi.fn<ConformingRunner["conform"]>().mockResolvedValue({
         outcome: "failed",
         error: [
-          { kind: "tool-failed", detail: "the parser crashed" },
+          { kind: "tool-failed", detail: { kind: "unconverted", text: "the parser crashed" } },
           { kind: "plugin-conflict", detail: "two plugins named acme" },
         ],
       }),
@@ -201,7 +201,10 @@ describe("createBlockFlagsPort", () => {
     assert(blockFile.outcome === "ok");
     const any: CheckBinding = { ...ANY, edition: firstEdition.value };
     const casts: CheckBinding = { ...any, address: "claimed-type#unlisted-cast-site" };
-    const toolFailed = { outcome: "failed", error: [{ kind: "tool-failed", detail: "crashed" }] };
+    const toolFailed = {
+      outcome: "failed",
+      error: [{ kind: "tool-failed", detail: { kind: "unconverted", text: "crashed" } }],
+    };
     const eslint = {
       conform: vi
         .fn<ConformingRunner["conform"]>()
@@ -240,7 +243,7 @@ describe("createBlockFlagsPort", () => {
         .fn<ConformingRunner["conform"]>()
         .mockResolvedValueOnce({
           outcome: "failed",
-          error: [{ kind: "tool-failed", detail: "crashed" }],
+          error: [{ kind: "tool-failed", detail: { kind: "unconverted", text: "crashed" } }],
         })
         .mockResolvedValueOnce({
           outcome: "ok",

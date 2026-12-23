@@ -265,7 +265,13 @@ describe("mapProjectionStepsToVersionOnePort", () => {
     expect(plannedCalls).toEqual([]);
     expect(inspection).toEqual({
       outcome: "failed",
-      error: [{ kind: "piece-invalid", pieceRoot: PIECE_ROOT, detail: expect.any(String) }],
+      error: [
+        {
+          kind: "piece-invalid",
+          pieceRoot: PIECE_ROOT,
+          detail: { kind: "unconverted", text: expect.any(String) },
+        },
+      ],
     });
   });
 
@@ -299,7 +305,13 @@ describe("mapProjectionStepsToVersionOnePort", () => {
     expect(plannedCalls).toEqual([]);
     expect(inspection).toEqual({
       outcome: "failed",
-      error: [{ kind: "piece-invalid", pieceRoot: PIECE_ROOT, detail: expect.any(String) }],
+      error: [
+        {
+          kind: "piece-invalid",
+          pieceRoot: PIECE_ROOT,
+          detail: { kind: "unconverted", text: expect.any(String) },
+        },
+      ],
     });
   });
 
@@ -333,7 +345,13 @@ describe("mapProjectionStepsToVersionOnePort", () => {
     expect(writeCalls).toEqual([]);
     expect(prepared).toEqual({
       outcome: "failed",
-      error: [{ kind: "piece-invalid", pieceRoot: PIECE_ROOT, detail: expect.any(String) }],
+      error: [
+        {
+          kind: "piece-invalid",
+          pieceRoot: PIECE_ROOT,
+          detail: { kind: "unconverted", text: expect.any(String) },
+        },
+      ],
     });
   });
 
@@ -349,7 +367,9 @@ describe("mapProjectionStepsToVersionOnePort", () => {
     const steps = createSteps();
     steps.readPlannedFiles.mockResolvedValue({
       outcome: "failed",
-      error: [{ kind: "tool-failed", detail: "the roots cannot be read" }],
+      error: [
+        { kind: "tool-failed", detail: { kind: "unconverted", text: "the roots cannot be read" } },
+      ],
     });
     const options = createOptions({ installRoot, projectionFile: projectionFile.value });
     const request = createProjectionRequest({
@@ -371,7 +391,9 @@ describe("mapProjectionStepsToVersionOnePort", () => {
     expect(stepsCalls).toEqual([[options]]);
     expect(inspection).toEqual({
       outcome: "failed",
-      error: [{ kind: "tool-failed", detail: "the roots cannot be read" }],
+      error: [
+        { kind: "tool-failed", detail: { kind: "unconverted", text: "the roots cannot be read" } },
+      ],
     });
   });
 

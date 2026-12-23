@@ -92,7 +92,7 @@ describe("createFlaggedFormsPort", () => {
     const newest: CheckBinding = { ...BRANCH_BINDING, edition: tenthEdition };
     const run = vi.fn<NamedChecksRunner["run"]>().mockResolvedValue({
       outcome: "failed",
-      error: [{ kind: "tool-failed", detail: "broken" }],
+      error: [{ kind: "tool-failed", detail: { kind: "unconverted", text: "broken" } }],
     });
     const path = { join: () => "/repo/recipe-example.test.ts" };
 
@@ -138,7 +138,7 @@ describe("createFlaggedFormsPort", () => {
     const binding: CheckBinding = { ...BRANCH_BINDING, edition: tenthEdition.value };
     const run = vi.fn<NamedChecksRunner["run"]>().mockResolvedValue({
       outcome: "failed",
-      error: [{ kind: "tool-failed", detail: "broken" }],
+      error: [{ kind: "tool-failed", detail: { kind: "unconverted", text: "broken" } }],
     });
     const path = {
       join: vi.fn<PathPort["join"]>().mockReturnValue("/repo/recipe-example.test.ts"),
@@ -189,7 +189,7 @@ describe("createFlaggedFormsPort", () => {
     const binding: CheckBinding = { ...BRANCH_BINDING, edition: tenthEdition.value };
     const run = vi.fn<NamedChecksRunner["run"]>().mockResolvedValue({
       outcome: "failed",
-      error: [{ kind: "tool-failed", detail: "broken" }],
+      error: [{ kind: "tool-failed", detail: { kind: "unconverted", text: "broken" } }],
     });
     const path = { join: () => "/repo/recipe-example.test.ts" };
 
@@ -217,7 +217,7 @@ describe("createFlaggedFormsPort", () => {
     const run = vi.fn<NamedChecksRunner["run"]>().mockResolvedValue({
       outcome: "failed",
       error: [
-        { kind: "tool-failed", detail: "broken" },
+        { kind: "tool-failed", detail: { kind: "unconverted", text: "broken" } },
         { kind: "plugin-conflict", detail: "two plugins named acme" },
       ],
     });

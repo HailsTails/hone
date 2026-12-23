@@ -25,9 +25,9 @@ import { createDefaultFileTextPort } from "../../../../node/file-system/file-tex
 import { createDefaultModuleLoaderPort } from "../../../../node/modules/module-loader-port.ts";
 import { createDefaultPathPort } from "../../../../node/path-port.ts";
 import ESLINT_CD_14_PIECE from "../../authored-class-or-this/class-keyword/piece.json" with { type: "json" };
-import { honePluginFailureText } from "../hone-plugin/hone-plugin.ts";
 import { MISNAMED_DISABLE_RULE_ID } from "../lint-findings/misnamed-disable-rule.ts";
 import { createEslintPieceSettings } from "../pieces/eslint-piece-settings.ts";
+import { eslintPluginModuleSchema } from "../pieces/eslint-plugin-schema.ts";
 import type { PieceRule, ReusedRulePort } from "../pieces/reused-rule-port.ts";
 import type { ReusedRuleSourcesPort } from "../pieces/reused-rule-sources-port.ts";
 import { createChecksProjectionText } from "../projection/checks-projection.ts";
@@ -37,10 +37,13 @@ import {
 } from "../projection/projection-kinds.ts";
 import type { CurrentProjection, ProjectionFiles } from "../projection/projection.ts";
 import type { RuleState } from "../toolchain/eslint-config-schema.ts";
-import type {
-  EslintPort,
-  GovernanceInstance,
-  QueryInstance,
+import {
+  type EslintPort,
+  type GovernanceInstance,
+  type QueryInstance,
+  type Rule,
+  type SourceCode,
+  WHOLE_FILE_LISTENER,
 } from "../toolchain/eslint-instance.ts";
 import type { EslintMajorBoundary } from "../toolchain/eslint-major-boundary.ts";
 import type { ChecksRunnerPorts } from "./checks-ports.ts";
@@ -1235,7 +1238,10 @@ describe("createRequestChecksRunner, reporting the state of hone.eslint.mjs from
     assert(firstEdition.outcome === "ok");
     const lintFiles = vi.fn<GovernanceInstance["lintFiles"]>().mockResolvedValue({
       outcome: "failed",
-      error: { kind: "tool-failed", detail: "ESLint crashed linting kept.ts" },
+      error: {
+        kind: "tool-failed",
+        detail: { kind: "unconverted", text: "ESLint crashed linting kept.ts" },
+      },
     });
 
     const outcome = await createQueryRunner({
@@ -1251,7 +1257,12 @@ describe("createRequestChecksRunner, reporting the state of hone.eslint.mjs from
 
     expect(outcome).toEqual({
       outcome: "failed",
-      error: [{ kind: "tool-failed", detail: "ESLint crashed linting kept.ts" }],
+      error: [
+        {
+          kind: "tool-failed",
+          detail: { kind: "unconverted", text: "ESLint crashed linting kept.ts" },
+        },
+      ],
     });
   });
 
@@ -2718,7 +2729,7 @@ describe("createRequestChecksRunner, giving the projection as project", () => {
 
       expect(projected).toEqual({
         outcome: "failed",
-        error: [{ kind: "tool-failed", detail: SEVERAL_ENABLE }],
+        error: [{ kind: "tool-failed", detail: { kind: "unconverted", text: SEVERAL_ENABLE } }],
       });
     },
   );
@@ -3400,6 +3411,65 @@ describe("createRequestChecksRunner, over a team's check whose piece reuses an o
     });
   });
 
+  it("governs with each of Hone's own rules, and a misnamed-disable rule that knows every check's rule id", async () => {
+    const projectionFiles = createEslintProjectionFiles();
+    assert(projectionFiles.outcome === "ok");
+    const { configuration: checksProjection, declaration: checksDeclaration } =
+      projectionFiles.value.checks.mjs;
+    const built = createRepoPath("kept.ts");
+    assert(built.outcome === "ok");
+    const paths = { checksProjection, checksDeclaration, kept: built.value };
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    const createGovernanceInstance = vi
+      .fn<EslintPort["createGovernanceInstance"]>()
+      .mockReturnValue(lintingNothing());
+    const load = vi.fn<ModuleLoaderPort["load"]>().mockResolvedValue({
+      outcome: "ok",
+      value: { default: { rules: { "no-class-authoring": reusedRule } } },
+    });
+    const runner = createRepositoryRunner({
+      projectionFiles: projectionFiles.value,
+      repository: createRepositoryHolding({
+        currents: createRootProjections({ paths, current: PROJECTION_THAT_DIFFERS }),
+        projectionFiles: projectionFiles.value,
+      }),
+      eslint: {
+        ...eslint,
+        createQueryInstance: () => queryInstanceOver(CONFIGURED_ON),
+        createGovernanceInstance,
+      },
+      modules: { load },
+    });
+    const loc = { start: { line: 2, column: 0 }, end: { line: 2, column: 40 } };
+    const getAllComments = vi.fn<SourceCode["getAllComments"]>().mockReturnValue([
+      {
+        type: "Line",
+        value: " eslint-disable-line hone/authored-class-or-this#class-keyword",
+        loc,
+      },
+      { type: "Line", value: " eslint-disable-line hone/authored-class-or-this#gone", loc },
+    ]);
+    const report = vi.fn<Rule.RuleContext["report"]>();
+
+    await runner.run({
+      ...createClassCheckRequest(paths),
+      bindings: [{ ...CLASS_BINDING, edition: firstEdition.value }],
+    });
+    const [[{ plugins }]] = createGovernanceInstance.mock.calls;
+    const loaded = eslintPluginModuleSchema.parse({ default: plugins["hone"] });
+    const { "misnamed-disable": misnamedDisable, ...checkRules } = loaded.default.rules;
+    const listeners = misnamedDisable.create({ report, sourceCode: { getAllComments } });
+    listeners[WHOLE_FILE_LISTENER]();
+
+    expect(checkRules).toEqual({ "authored-class-or-this#class-keyword": expect.any(Object) });
+    expect(report).toHaveBeenCalledExactlyOnceWith({
+      loc,
+      messageId: "misnamed",
+      data: { text: "// eslint-disable-line hone/authored-class-or-this#gone" },
+    });
+  });
+
   it("fails naming a team plugin module that cannot load, and lints nothing", async () => {
     const acme = createRuleSetName("acme");
     assert(acme.outcome === "ok");
@@ -3451,7 +3521,15 @@ describe("createRequestChecksRunner, over a team's check whose piece reuses an o
       error: [
         {
           kind: "tool-failed",
-          detail: expect.stringContaining(ACME_MODULE_PATH),
+          detail: {
+            kind: "namespace-plugin-unbuilt",
+            namespace: "acme",
+            fault: {
+              kind: "plugin-unloadable",
+              path: ACME_MODULE_PATH,
+              detail: "Cannot find module",
+            },
+          },
         },
       ],
     });
@@ -3653,8 +3731,11 @@ describe("createRequestChecksRunner, over a team's check whose piece reuses an o
       error: [
         {
           kind: "tool-failed",
-          detail:
-            "the acme plugin cannot be built: the reused rule no-param-reassign is not one eslint holds",
+          detail: {
+            kind: "namespace-plugin-unbuilt",
+            namespace: "acme",
+            fault: { kind: "rule-missing", reuses: "eslint", rule: "no-param-reassign" },
+          },
         },
       ],
     });
@@ -3765,18 +3846,11 @@ describe("createRequestChecksRunner, over a team's check whose piece reuses an o
       kept: built.value,
       reusedRules: READING_NO_SOURCE,
     });
-    const unbuilt = honePluginFailureText({
-      failure: {
-        kind: "source-unread",
-        pieceFile: path.join({
-          segments: [
-            REAL_INSTALL_ROOT,
-            "src/infrastructure/engines/eslint/authored-class-or-this/static-members-only/piece.json",
-          ],
-        }),
-        rule: "no-extraneous-class",
-        reuses: "typescript-eslint",
-      },
+    const pieceFile = path.join({
+      segments: [
+        REAL_INSTALL_ROOT,
+        "src/infrastructure/engines/eslint/authored-class-or-this/static-members-only/piece.json",
+      ],
     });
 
     const outcome = await runner.run({
@@ -3798,7 +3872,20 @@ describe("createRequestChecksRunner, over a team's check whose piece reuses an o
 
     expect(outcome).toEqual({
       outcome: "failed",
-      error: [{ kind: "tool-failed", detail: unbuilt }],
+      error: [
+        {
+          kind: "tool-failed",
+          detail: {
+            kind: "piece-unbuilt",
+            pieceFile,
+            fault: {
+              kind: "source-unread",
+              reuses: "typescript-eslint",
+              rule: "no-extraneous-class",
+            },
+          },
+        },
+      ],
     });
   });
 

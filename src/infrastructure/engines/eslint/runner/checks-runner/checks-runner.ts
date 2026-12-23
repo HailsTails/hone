@@ -1,5 +1,3 @@
-import { z } from "zod";
-
 import type {
   EngineCheck,
   NamedEngineRunRequest,
@@ -33,6 +31,7 @@ import {
   type RunnerFailures,
 } from "../../../../../domain/runner/runner-failure.ts";
 import type { ProjectionState } from "../../../../../domain/runner/runner-result-types.ts";
+import type { ToolFault } from "../../../../../domain/runner/tool-fault.ts";
 import type { EslintConfigLookup } from "../../../../../domain/settings/eslint-config-lookup.ts";
 import { everyOk } from "../../../../../domain/settings/every-ok.ts";
 import {
@@ -66,18 +65,14 @@ import {
   createNestedConfigurationFolders,
   createUnprojectedFolders,
 } from "../config-roots/projection-slices.ts";
-import { runConformOnChecks, parsedPluginOf } from "../conformance/eslint-conform.ts";
+import { runConformOnChecks } from "../conformance/eslint-conform.ts";
 import {
   CHECKS_PLUGIN_NAMESPACE,
   checkRuleIdOf,
   eslintRuleIdsOf,
 } from "../hone-plugin/check-rule-id.ts";
 import type { ChecksPlugin } from "../hone-plugin/checks-plugin.ts";
-import {
-  honePluginAt,
-  honePluginFailureText,
-  mapSelectionToReusedRules,
-} from "../hone-plugin/hone-plugin.ts";
+import { buildHonePlugin, mapSelectionToReusedRules } from "../hone-plugin/hone-plugin.ts";
 import { createNamedLintedFindings } from "../lint-findings/checks-lint-findings.ts";
 import {
   MISNAMED_DISABLE_RULE,
@@ -96,17 +91,14 @@ import { readTrackedNamedExceptions } from "../native-exceptions/checks-tracked-
 import type { ProjectionMiss } from "../native-exceptions/projection-miss.ts";
 import { scriptOptionJudge } from "../native-exceptions/script-option-effect.ts";
 import { createEslintBindings, type EslintBinding } from "../pieces/eslint-binding.ts";
-import {
-  eslintPluginModuleSchema,
-  type LoadedEslintPlugin,
-} from "../pieces/eslint-plugin-schema.ts";
+import { type LoadedEslintPlugin } from "../pieces/eslint-plugin-schema.ts";
 import { mergeNamespacePlugins } from "../pieces/namespace-plugin.ts";
 import {
   findRepeatedRule,
   mapRulesToNamespaceSources,
   type NamespaceSources,
 } from "../pieces/namespace-sources.ts";
-import { mapReusedRuleFailureToText } from "../pieces/reused-rule-failure-text.ts";
+import { readPluginModule } from "../pieces/piece-plugin.ts";
 import type { PieceRule, ReusedRulePort } from "../pieces/reused-rule-port.ts";
 import {
   createChecksModuleText,
@@ -115,7 +107,7 @@ import {
   type ProjectedCheck,
   type ProjectedPlugin,
 } from "../projection/checks-projection.ts";
-import { type CoreInstall, coreInstallOf } from "../projection/core-install.ts";
+import { type CoreInstall, readCoreInstall } from "../projection/core-install.ts";
 import {
   checksPluginImportOf,
   createProjectedNamedChecks,
@@ -127,7 +119,7 @@ import {
   type EslintProjectionFiles,
   mapKindToChecksProjectionOutputs,
 } from "../projection/projection-kinds.ts";
-import { type ProjectionStates, projectionStateAt } from "../projection/projection-states.ts";
+import { type ProjectionStates, readProjectionState } from "../projection/projection-states.ts";
 import {
   type GeneratedProjectionState as GeneratedState,
   createNamespacePluginImport,
@@ -136,7 +128,7 @@ import {
   pluginImportOf,
   projectionState,
 } from "../projection/projection.ts";
-import type { QueryInstance } from "../toolchain/eslint-instance.ts";
+import type { GovernedPlugin, QueryInstance } from "../toolchain/eslint-instance.ts";
 import type { EslintMajorBoundary } from "../toolchain/eslint-major-boundary.ts";
 import type { ChecksRunnerPorts, EslintPlatformPorts } from "./checks-ports.ts";
 import { checksRepositoryOver } from "./checks-repository.ts";
@@ -189,11 +181,11 @@ const reportAs = (request: {
   },
 });
 
-const toolFailed = (request: {
-  readonly detail: string;
+const createToolFault = (request: {
+  readonly fault: ToolFault;
 }): { readonly outcome: "failed"; readonly error: RunnerFailure } => ({
   outcome: "failed",
-  error: { kind: "tool-failed", detail: request.detail },
+  error: { kind: "tool-failed", detail: request.fault },
 });
 
 const toolChecksOf = (request: {
@@ -284,35 +276,26 @@ const queryInstanceOf = (request: {
   };
 };
 
-const loadedPlugin = (request: {
+const createGovernancePlugin = (request: {
   readonly plugin: ChecksPlugin;
   readonly checkRuleIds: readonly string[];
-}): Result<LoadedEslintPlugin, RunnerFailure> => {
-  const loaded = eslintPluginModuleSchema.safeParse({
-    default: {
-      ...request.plugin,
-      rules: {
-        ...request.plugin.rules,
-        [MISNAMED_DISABLE_RULE]: createMisnamedDisableRule({ checkRuleIds: request.checkRuleIds }),
-      },
-    },
-  });
-  return loaded.success
-    ? { outcome: "ok", value: loaded.data.default }
-    : toolFailed({
-        detail: `the Hone plugin is not an ESLint plugin: ${z.prettifyError(loaded.error)}`,
-      });
-};
+}): ChecksPlugin => ({
+  ...request.plugin,
+  rules: {
+    ...request.plugin.rules,
+    [MISNAMED_DISABLE_RULE]: createMisnamedDisableRule({ checkRuleIds: request.checkRuleIds }),
+  },
+});
 
-const builtPlugin = async (request: {
+const buildGovernancePlugin = async (request: {
   readonly run: NamedEngineRunRequest;
   readonly projected: readonly ProjectedCheck[];
   readonly checkRuleIds: readonly string[];
   readonly ports: ChecksRunnerPorts;
   readonly platform: EslintPlatformPorts;
   readonly reusedRules: ReusedRulePort;
-}): Promise<Result<LoadedEslintPlugin, RunnerFailure>> => {
-  const plugin = await honePluginAt({
+}): Promise<Result<ChecksPlugin, RunnerFailure>> => {
+  const plugin = await buildHonePlugin({
     checks: toolChecksOf({ run: request.run }),
     installRoot: request.run.installRoot,
     fileText: request.platform.fileText,
@@ -325,8 +308,14 @@ const builtPlugin = async (request: {
     }),
   });
   return plugin.outcome === "failed"
-    ? toolFailed({ detail: honePluginFailureText({ failure: plugin.error }) })
-    : loadedPlugin({ plugin: plugin.value, checkRuleIds: request.checkRuleIds });
+    ? createToolFault({ fault: plugin.error })
+    : {
+        outcome: "ok",
+        value: createGovernancePlugin({
+          plugin: plugin.value,
+          checkRuleIds: request.checkRuleIds,
+        }),
+      };
 };
 
 type PluginSource = NonNullable<ProjectedCheck["plugin"]>;
@@ -335,7 +324,7 @@ type ModuleSource = Extract<PluginSource, { readonly module: string }>;
 
 type ReusedSource = Extract<PluginSource, { readonly reuses: unknown }>;
 
-const pluginSourcesOf = (request: {
+const mapProjectedToPluginSources = (request: {
   readonly projected: readonly ProjectedCheck[];
   readonly ports: Pick<ChecksRunnerPorts, "path">;
 }): Result<readonly NamespaceSources<PluginSource>[], RunnerFailure> => {
@@ -346,8 +335,11 @@ const pluginSourcesOf = (request: {
   );
   const repeated = findRepeatedRule(rules);
   if (repeated !== undefined) {
-    return toolFailed({
-      detail: `several checks enable the ESLint rule ${repeated.namespace}/${repeated.rule}`,
+    return createToolFault({
+      fault: {
+        kind: "unconverted",
+        text: `several checks enable the ESLint rule ${repeated.namespace}/${repeated.rule}`,
+      },
     });
   }
   return {
@@ -384,8 +376,12 @@ const createReusedPlugin = (request: {
     resolve: (rule): Result<readonly [string, PieceRule], RunnerFailure> => {
       const reused = request.reusedRules.read({ reuses: plugin.reuses, rule });
       return reused.outcome === "failed"
-        ? toolFailed({
-            detail: `the ${plugin.namespace} plugin cannot be built: ${mapReusedRuleFailureToText({ failure: reused.error })}`,
+        ? createToolFault({
+            fault: {
+              kind: "namespace-plugin-unbuilt",
+              namespace: plugin.namespace,
+              fault: reused.error,
+            },
           })
         : { outcome: "ok", value: [rule, reused.value] };
     },
@@ -406,22 +402,28 @@ const loadPluginSource = async (request: {
   if ("reuses" in plugin) {
     return createReusedPlugin({ plugin, rules: request.rules, reusedRules: request.reusedRules });
   }
-  const path = modulePathOf({ ...request, plugin });
-  const parsed = parsedPluginOf({ loaded: await request.platform.modules.load({ path }) });
+  const parsed = await readPluginModule({
+    modules: request.platform.modules,
+    path: modulePathOf({ ...request, plugin }),
+  });
   return parsed.outcome === "failed"
-    ? toolFailed({
-        detail: `the plugin module ${path} could not be loaded: ${parsed.error.detail}`,
+    ? createToolFault({
+        fault: {
+          kind: "namespace-plugin-unbuilt",
+          namespace: plugin.namespace,
+          fault: parsed.error,
+        },
       })
     : { outcome: "ok", value: [parsed.value] };
 };
 
-const externalPluginsOf = async (request: {
+const readExternalPlugins = async (request: {
   readonly projected: readonly ProjectedCheck[];
   readonly platform: EslintPlatformPorts;
   readonly ports: ChecksRunnerPorts;
   readonly reusedRules: ReusedRulePort;
 }): Promise<Result<readonly (readonly [string, LoadedEslintPlugin])[], RunnerFailure>> => {
-  const sources = pluginSourcesOf(request);
+  const sources = mapProjectedToPluginSources(request);
   if (sources.outcome === "failed") return sources;
   return gatheredOutcomes({
     outcomes: await Promise.all(
@@ -529,8 +531,11 @@ const createSourceSpecifier = (
 ): Result<readonly string[], RunnerFailure> => {
   const imported = createSourceImport(request);
   if (imported.placement === "importable") return { outcome: "ok", value: [imported.specifier] };
-  return toolFailed({
-    detail: `the ${request.namespace} plugin source ${pluginOriginOf({ ports: request.ports, plugin: request.source })} cannot be imported from ${request.importingDirectory}`,
+  return createToolFault({
+    fault: {
+      kind: "unconverted",
+      text: `the ${request.namespace} plugin source ${pluginOriginOf({ ports: request.ports, plugin: request.source })} cannot be imported from ${request.importingDirectory}`,
+    },
   });
 };
 
@@ -548,7 +553,7 @@ const createProjectedPlugin = (
 const createProjectedPlugins = (
   request: SliceImporting & { readonly projected: readonly ProjectedCheck[] },
 ): Result<readonly ProjectedPlugin[], RunnerFailure> => {
-  const sources = pluginSourcesOf(request);
+  const sources = mapProjectedToPluginSources(request);
   if (sources.outcome === "failed") return sources;
   return gatheredOutcomes({
     outcomes: sources.value.map((plugin) => createProjectedPlugin({ ...request, plugin })),
@@ -589,11 +594,18 @@ const createExpectedChecks = (
   if (plugins.outcome === "failed") return plugins;
   const pluginImport = checksPluginImportOf(importingRequest);
   if (pluginImport.placement !== "importable") {
-    return toolFailed({ detail: `the Hone plugin cannot be imported from ${repoRoot}` });
+    return createToolFault({
+      fault: { kind: "unconverted", text: `the Hone plugin cannot be imported from ${repoRoot}` },
+    });
   }
   const namespacePluginImport = createNamespacePluginImport(importingRequest);
   if (namespacePluginImport.placement !== "importable") {
-    return toolFailed({ detail: `the namespace plugin cannot be imported from ${repoRoot}` });
+    return createToolFault({
+      fault: {
+        kind: "unconverted",
+        text: `the namespace plugin cannot be imported from ${repoRoot}`,
+      },
+    });
   }
   return {
     outcome: "ok",
@@ -682,11 +694,11 @@ const createExpectedFiles = (request: SliceRequest): Result<ExpectedFiles, Runne
       };
 };
 
-const sliceStateOf = (request: {
+const readSliceState = (request: {
   readonly states: ProjectionStates;
   readonly expected: ProjectedFile;
 }): Result<GeneratedState, RunnerFailure> => {
-  const current = projectionStateAt({ states: request.states, file: request.expected.file });
+  const current = readProjectionState({ states: request.states, file: request.expected.file });
   return current.outcome === "failed"
     ? current
     : {
@@ -699,7 +711,7 @@ const packageProblemOf = (request: {
   readonly states: ProjectionStates;
   readonly expected: ProjectedFile;
 }): Result<readonly ChecksSliceProblem[], RunnerFailure> => {
-  const state = sliceStateOf(request);
+  const state = readSliceState(request);
   if (state.outcome === "failed") {
     return state;
   }
@@ -726,7 +738,7 @@ const readCurrentProjectionStatus = (
   if (states.outcome === "failed") {
     return states;
   }
-  const rootState = sliceStateOf({ states: states.value, expected: root });
+  const rootState = readSliceState({ states: states.value, expected: root });
   if (rootState.outcome === "failed") {
     return rootState;
   }
@@ -789,7 +801,7 @@ type LintRequest = {
   readonly selected: readonly SelectedNamedCheck[];
   readonly checkRuleIds: readonly string[];
   readonly projectionSelected: readonly SelectedNamedCheck[];
-  readonly plugins: Readonly<Record<string, LoadedEslintPlugin>>;
+  readonly plugins: Readonly<Record<string, GovernedPlugin>>;
   readonly queried: QueriedFiles;
   readonly query: QueryInstance;
   readonly ports: ChecksRunnerPorts;
@@ -1130,9 +1142,9 @@ const loadPlugins = async (
     sources: mapProjectedChecksToReusedSources({ projected: request.projected }),
   });
   if (reusedRules.outcome === "failed") return reusedRules;
-  const plugin = await builtPlugin({ ...request, reusedRules: reusedRules.value });
+  const plugin = await buildGovernancePlugin({ ...request, reusedRules: reusedRules.value });
   if (plugin.outcome === "failed") return mapFailureToFailures(plugin);
-  const external = await externalPluginsOf({ ...request, reusedRules: reusedRules.value });
+  const external = await readExternalPlugins({ ...request, reusedRules: reusedRules.value });
   return external.outcome === "failed"
     ? mapFailureToFailures(external)
     : {
@@ -1305,7 +1317,7 @@ export const createRequestChecksRunner = (request: ChecksRunnerRequest): EslintC
 
 export const createChecksRunnerPorts = (platform: EslintPlatformPorts): ChecksRunnerPorts => ({
   repositoryAt: ({ repoRoot }) => checksRepositoryOver({ ...platform, repoRoot }),
-  coreInstall: ({ installRoot }) => coreInstallOf({ ...platform, installRoot }),
+  coreInstall: ({ installRoot }) => readCoreInstall({ ...platform, installRoot }),
   modules: platform.modules,
   path: platform.path,
   eslint: platform.eslint,

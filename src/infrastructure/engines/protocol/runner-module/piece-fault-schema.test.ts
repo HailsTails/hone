@@ -1,0 +1,62 @@
+import { describe, expect, it } from "vitest";
+
+import { pieceFaultSchema } from "./piece-fault-schema.ts";
+
+describe("pieceFaultSchema", () => {
+  it.each([
+    { kind: "piece-text", text: "the banned list is empty" },
+    { kind: "parser-text", parser: "json", text: "Unexpected token }" },
+    { kind: "unconverted", text: "the observer is not a function" },
+    {
+      kind: "setting-declaration-refused",
+      check: "team-let#let",
+      refusal: { kind: "choices-on-a-list", setting: "banned", settingKind: "text-list" },
+    },
+    { kind: "plugin-unloadable", path: "/install/plugin.ts", detail: "SyntaxError" },
+    {
+      kind: "plugin-invalid",
+      path: "/install/plugin.ts",
+      fields: [
+        {
+          kind: "field-refused",
+          path: ["default", "rules"],
+          refusal: { kind: "wrong-type", type: "object" },
+        },
+      ],
+    },
+    {
+      kind: "settings-refused",
+      fields: [{ kind: "field-refused", path: ["rule"], refusal: { kind: "missing" } }],
+    },
+    {
+      kind: "check-on-another-engine",
+      address: "symptom-a#check-b",
+      engine: "oxlint",
+      runner: "eslint",
+    },
+    { kind: "root-not-absolute" },
+    { kind: "on-another-root" },
+    { kind: "namespace-reserved", namespace: "hone" },
+    { kind: "rule-selected-twice", namespace: "acme", rule: "no-loops" },
+    { kind: "piece-rule-missing", rule: "no-loops" },
+    { kind: "rule-missing", reuses: "eslint", rule: "no-loops" },
+    { kind: "source-unread", reuses: "typescript-eslint", rule: "no-loops" },
+  ])("reads a piece fault of $kind back with its data", (fault) => {
+    const parsed = pieceFaultSchema.safeParse(fault);
+
+    expect(parsed).toEqual({ success: true, data: fault });
+  });
+
+  it("refuses an engine Hone doesn't run", () => {
+    const fault = {
+      kind: "check-on-another-engine",
+      address: "symptom-a#check-b",
+      engine: "stylelint",
+      runner: "eslint",
+    };
+
+    const parsed = pieceFaultSchema.safeParse(fault);
+
+    expect(parsed.success).toBe(false);
+  });
+});

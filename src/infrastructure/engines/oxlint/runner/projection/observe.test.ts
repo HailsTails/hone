@@ -247,7 +247,10 @@ describe("observeProjection", () => {
       outcome: "failed",
       error: {
         kind: "tool-failed",
-        detail: "Oxlint reported a disable in an unrequested file: src/other.ts",
+        detail: {
+          kind: "unconverted",
+          text: "Oxlint reported a disable in an unrequested file: src/other.ts",
+        },
       },
     });
   });

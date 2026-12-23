@@ -226,7 +226,10 @@ describe("checksProjectResultSchema", () => {
   });
 
   it("accepts a runner failure", () => {
-    const failed = { outcome: "failed", error: [{ kind: "tool-failed", detail: "disk full" }] };
+    const failed = {
+      outcome: "failed",
+      error: [{ kind: "tool-failed", detail: { kind: "unconverted", text: "disk full" } }],
+    };
 
     const parsed = checksProjectResultSchema.safeParse(failed);
 
@@ -271,7 +274,7 @@ describe("namedChecksRunResultSchema", () => {
   it("accepts a runner failure", () => {
     const failed = {
       outcome: "failed",
-      error: [{ kind: "tool-failed", detail: "ESLint stopped" }],
+      error: [{ kind: "tool-failed", detail: { kind: "unconverted", text: "ESLint stopped" } }],
     };
 
     const parsed = namedChecksRunResultSchema.safeParse(failed);

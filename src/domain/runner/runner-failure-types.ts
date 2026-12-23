@@ -1,4 +1,6 @@
 import type { PieceFailure } from "./piece-failure-types.ts";
+import type { PieceFault } from "./piece-fault.ts";
+import type { ToolFault } from "./tool-fault.ts";
 
 type PeerKinds = readonly ["required", "optional"];
 
@@ -28,10 +30,11 @@ export type PieceOnOldNames = {
 };
 
 export type RunnerFailure =
-  | PieceFailure
+  | Exclude<PieceFailure, { readonly kind: "piece-invalid" }>
+  | { readonly kind: "piece-invalid"; readonly pieceRoot: string; readonly detail: PieceFault }
   | { readonly kind: "pieces-on-old-names"; readonly pieces: readonly PieceOnOldNames[] }
   | { readonly kind: "pieces-on-old-entry"; readonly pieceRoots: readonly string[] }
-  | { readonly kind: "tool-failed"; readonly detail: string }
+  | { readonly kind: "tool-failed"; readonly detail: ToolFault }
   | { readonly kind: "plugin-conflict"; readonly detail: string }
   | { readonly kind: "team-config-unloadable"; readonly detail: string }
   | { readonly kind: "runner-invalid-output"; readonly detail: string }

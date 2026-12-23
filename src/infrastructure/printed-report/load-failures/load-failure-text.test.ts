@@ -175,7 +175,7 @@ describe("mapLoadFailureToText", () => {
         kind: "runner-failed",
         mechanism: WALKER,
         failures: [
-          { kind: "tool-failed", detail: "the parser crashed" },
+          { kind: "tool-failed", detail: { kind: "unconverted", text: "the parser crashed" } },
           { kind: "file-unparseable", file: file.value, detail: "unexpected token" },
         ],
       },
@@ -240,7 +240,9 @@ describe("mapLoadFailureToText", () => {
       failure: {
         kind: "runner-failed",
         mechanism: WALKER,
-        failures: [{ kind: "tool-failed", detail: "crashed\nverdict: pass" }],
+        failures: [
+          { kind: "tool-failed", detail: { kind: "unconverted", text: "crashed\nverdict: pass" } },
+        ],
       },
     });
 
@@ -350,7 +352,7 @@ describe("mapLoadFailureToDetail", () => {
         kind: "runner-failed",
         mechanism: WALKER,
         failures: [
-          { kind: "tool-failed", detail: "the parser crashed" },
+          { kind: "tool-failed", detail: { kind: "unconverted", text: "the parser crashed" } },
           { kind: "plugin-conflict", detail: "two plugins named acme" },
         ],
       },
@@ -383,8 +385,8 @@ describe("mapLoadFailureToLines", () => {
         kind: "runner-failed",
         mechanism: "eslint",
         failures: [
-          { kind: "tool-failed", detail: "first" },
-          { kind: "tool-failed", detail: "second" },
+          { kind: "tool-failed", detail: { kind: "unconverted", text: "first" } },
+          { kind: "tool-failed", detail: { kind: "unconverted", text: "second" } },
         ],
       },
     });

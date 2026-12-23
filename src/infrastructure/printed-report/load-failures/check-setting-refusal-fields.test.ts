@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import type {
   CheckSettingRefused,
   SettingDeclarationRefused,
-} from "../../../domain/report/malformed-detail.ts";
+} from "../../../domain/settings/clause-settings/check-setting-refusal.ts";
 import {
   mapCheckSettingRefusedToFields,
   mapSettingDeclarationRefusedToFields,

@@ -6,7 +6,7 @@ import { isRepoPath } from "../../../domain/repository/repo-path.ts";
 import { isEveryValue } from "../../../domain/settings/every-value.ts";
 import { createPathPort } from "../../node/path-port.ts";
 import {
-  packageScriptsReaderOf,
+  createPackageScriptsReader,
   scriptCommandsOf,
   trackedPackagePaths,
 } from "./package-script-scanner.ts";
@@ -104,7 +104,7 @@ describe("trackedPackagePaths", () => {
   });
 });
 
-describe("packageScriptsReaderOf", () => {
+describe("createPackageScriptsReader", () => {
   it("reads the scripts of the package.json at the repository path, joined to the repository root", () => {
     const repoRoot = createAbsoluteRoot("/repo");
     assert(repoRoot.outcome === "ok");
@@ -114,7 +114,7 @@ describe("packageScriptsReaderOf", () => {
       outcome: "ok",
       value: '{ "name": "web", "scripts": { "lint": "eslint ." } }',
     });
-    const readPackageScripts = packageScriptsReaderOf({
+    const readPackageScripts = createPackageScriptsReader({
       fileText: { read },
       path: createPathPort({ flavour: "posix", workingDirectory: () => "/repo" }),
       repoRoot: repoRoot.value,
@@ -131,7 +131,7 @@ describe("packageScriptsReaderOf", () => {
     assert(repoRoot.outcome === "ok");
     const packagePath = "package.json";
     assert(isRepoPath(packagePath));
-    const readPackageScripts = packageScriptsReaderOf({
+    const readPackageScripts = createPackageScriptsReader({
       fileText: {
         read: vi
           .fn<FileTextPort["read"]>()
@@ -151,7 +151,7 @@ describe("packageScriptsReaderOf", () => {
     assert(repoRoot.outcome === "ok");
     const packagePath = "package.json";
     assert(isRepoPath(packagePath));
-    const readPackageScripts = packageScriptsReaderOf({
+    const readPackageScripts = createPackageScriptsReader({
       fileText: {
         read: vi.fn<FileTextPort["read"]>().mockReturnValue({
           outcome: "failed",
@@ -175,7 +175,7 @@ describe("packageScriptsReaderOf", () => {
     assert(repoRoot.outcome === "ok");
     const packagePath = "package.json";
     assert(isRepoPath(packagePath));
-    const readPackageScripts = packageScriptsReaderOf({
+    const readPackageScripts = createPackageScriptsReader({
       fileText: {
         read: vi.fn<FileTextPort["read"]>().mockReturnValue({ outcome: "ok", value: "{ name" }),
       },
@@ -189,8 +189,10 @@ describe("packageScriptsReaderOf", () => {
       outcome: "failed",
       error: {
         kind: "tool-failed",
-        detail:
-          "package.json: Expected property name or '}' in JSON at position 2 (line 1 column 3)",
+        detail: {
+          kind: "unconverted",
+          text: "package.json: Expected property name or '}' in JSON at position 2 (line 1 column 3)",
+        },
       },
     });
   });

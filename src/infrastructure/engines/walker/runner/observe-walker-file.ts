@@ -10,7 +10,7 @@ import type {
 import type { PieceFailure } from "../../../../domain/runner/piece-failure-types.ts";
 import type { PieceOnOldNames, RunnerFailure } from "../../../../domain/runner/runner-failure.ts";
 import { checkHitSchema } from "../../protocol/checks/check-wire.ts";
-import { runnerResultSchema } from "../../protocol/runner-module/runner-result-schema.ts";
+import { createPieceResultSchema } from "./piece-result-schema.ts";
 import { type CodeLine, createCodeLines } from "./pieces/code-text.ts";
 import {
   type DirectiveEscape,
@@ -29,6 +29,7 @@ import {
   createOldNamesFailures,
   createPieceInvalidFailure,
   createPiecesOnOldNamesFailure,
+  mapPieceFailureToRunnerFailure,
 } from "./walker-piece-failure.ts";
 
 type WalkerDirectiveException = Extract<CheckNativeException, { readonly kind: "inline-disable" }>;
@@ -68,7 +69,7 @@ const fileCheckSchema = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("syntax"), createObservers: callSchema }),
   z.object({ kind: z.literal("code-lines"), mapCodeLinesToHits: callSchema }),
 ]);
-const filePreparationSchema = runnerResultSchema({ value: fileCheckSchema });
+const filePreparationSchema = createPieceResultSchema({ value: fileCheckSchema });
 const sourceObserversSchema = z.object({
   readNode: functionSchema<PieceCall>().optional(),
   readNodeEnd: functionSchema<PieceCall>().optional(),
@@ -165,7 +166,7 @@ const mapOnOldNamesToObserved = (request: {
     : createPiecesOnOldNamesFailure({ pieces: request.onOldNames });
 };
 
-const cachedFile = (request: { readonly file: WalkerFile }): FileTextCache => {
+const createFileTextCache = (request: { readonly file: WalkerFile }): FileTextCache => {
   let text: Result<string, PieceFailure> | undefined;
   return {
     file: {
@@ -175,7 +176,8 @@ const cachedFile = (request: { readonly file: WalkerFile }): FileTextCache => {
         return text;
       },
     },
-    failure: () => (text?.outcome === "failed" ? text.error : undefined),
+    failure: () =>
+      text?.outcome === "failed" ? mapPieceFailureToRunnerFailure(text.error) : undefined,
   };
 };
 
@@ -206,12 +208,13 @@ const prepareFile = (request: {
   }
 };
 
-const parsedSource = (request: {
+const parseSource = (request: {
   readonly file: WalkerFile;
   readonly parse: TypeScriptParsePort;
 }): Outcome<SyntaxTree> => {
   const source = request.file.readText();
-  if (source.outcome === "failed") return source;
+  if (source.outcome === "failed")
+    return { outcome: "failed", error: mapPieceFailureToRunnerFailure(source.error) };
   try {
     return {
       outcome: "ok",
@@ -540,7 +543,7 @@ const observeParsedFile = (request: {
 };
 
 export const observeWalkerFile = (request: ObserveWalkerFileRequest): ObserveWalkerFileResult => {
-  const cache = cachedFile(request);
+  const cache = createFileTextCache(request);
   const file = cache.file;
   const prepared = mapOutcomesToGathered({
     outcomes: request.pieces.map((piece) => prepareFile({ piece, file })),
@@ -567,7 +570,7 @@ export const observeWalkerFile = (request: ObserveWalkerFileRequest): ObserveWal
       }),
     });
   }
-  const parsed = parsedSource({ file, parse: request.parse });
+  const parsed = parseSource({ file, parse: request.parse });
   if (parsed.outcome === "failed") {
     return createOnOldNamesFailure({
       onOldNames: prepared.value.onOldNames,

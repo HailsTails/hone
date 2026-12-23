@@ -23,3 +23,15 @@ export type CheckSettingDeclarationRefusal =
       readonly settingKind: Exclude<CheckSettingKind, "value">;
     }
   | { readonly kind: "default-refused"; readonly refusal: CheckSettingValueRefusal };
+
+export type CheckSettingRefused = {
+  readonly kind: "check-setting-refused";
+  readonly check: string;
+  readonly refusal: CheckSettingValueRefusal;
+};
+
+export type SettingDeclarationRefused = {
+  readonly kind: "setting-declaration-refused";
+  readonly check: string;
+  readonly refusal: CheckSettingDeclarationRefusal;
+};

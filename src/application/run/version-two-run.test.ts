@@ -1533,7 +1533,12 @@ describe("runVersionTwo", () => {
       failure: {
         kind: "engine-failed",
         engine: "eslint",
-        failures: [{ kind: "tool-failed", detail: "ESLint could not check the file" }],
+        failures: [
+          {
+            kind: "tool-failed",
+            detail: { kind: "unconverted", text: "ESLint could not check the file" },
+          },
+        ],
       },
     };
     const stages = createStubStages({

@@ -5,13 +5,13 @@ import type { AbsolutePath } from "../../../../../domain/repository/absolute-pat
 import { type LinesReader, linesReaderOf } from "../lint-findings/source-lines.ts";
 import {
   type PackageScriptsReader,
-  packageScriptsReaderOf,
+  createPackageScriptsReader,
 } from "../native-exceptions/package-script-scanner.ts";
 import {
   type SuppressionsReader,
-  suppressionsReaderOf,
+  createSuppressionsReader,
 } from "../native-exceptions/suppressions-scanner.ts";
-import { type ProjectionFiles, projectionFilesOver } from "../projection/projection.ts";
+import { type ProjectionFiles, createProjectionFiles } from "../projection/projection.ts";
 
 export type ChecksRepository = {
   readonly projectionFiles: ProjectionFiles;
@@ -26,8 +26,8 @@ export const checksRepositoryOver = (request: {
   readonly path: PathPort;
   readonly repoRoot: AbsolutePath;
 }): ChecksRepository => ({
-  projectionFiles: projectionFilesOver(request),
-  packageScriptsAt: packageScriptsReaderOf(request),
-  suppressionsAt: suppressionsReaderOf(request),
+  projectionFiles: createProjectionFiles(request),
+  packageScriptsAt: createPackageScriptsReader(request),
+  suppressionsAt: createSuppressionsReader(request),
   sourceLines: linesReaderOf(request),
 });

@@ -91,7 +91,7 @@ describe("mapRunLoadFailureToLines", () => {
         kind: "engine-failed",
         engine: "eslint",
         failures: [
-          { kind: "tool-failed", detail: "the parser crashed" },
+          { kind: "tool-failed", detail: { kind: "unconverted", text: "the parser crashed" } },
           { kind: "file-unparseable", file: file.value, detail: "unexpected token" },
         ],
       },

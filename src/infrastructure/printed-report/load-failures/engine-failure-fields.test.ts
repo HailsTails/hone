@@ -17,7 +17,7 @@ describe("mapEngineFailureToFields", () => {
       failure: {
         kind: "engine-failed",
         engine: "eslint",
-        failure: { kind: "tool-failed", detail: "ESLint exited 2" },
+        failure: { kind: "tool-failed", detail: { kind: "unconverted", text: "ESLint exited 2" } },
       },
       fields: ["engine-failed", "eslint", "tool-failed", "ESLint exited 2"],
     },

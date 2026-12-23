@@ -547,7 +547,7 @@ describe("createVersionTwoStages", () => {
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const check = { name: "clock-sources", symptom: DATE_USED_DIRECTLY, engines: [WALKER] };
-    const toolFailed = { kind: "tool-failed", detail: "stopped" } as const;
+    const toolFailed = { kind: "runner-invalid-output", detail: "stopped" } as const;
     const run = vi.fn<LoadedEngine["run"]>().mockResolvedValue({
       outcome: "failed",
       error: { kind: "runner-failed", mechanism: "walker", failures: [toolFailed] },

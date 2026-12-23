@@ -53,7 +53,10 @@ describe("createProjectionScopes", () => {
 
     expect(scopes).toEqual({
       outcome: "failed",
-      error: { kind: "tool-failed", detail: "More than one Oxlint config governs packages/app" },
+      error: {
+        kind: "tool-failed",
+        detail: { kind: "unconverted", text: "More than one Oxlint config governs packages/app" },
+      },
     });
   });
 });
@@ -79,7 +82,10 @@ describe("createScopeFilePath", () => {
 
     expect(file).toEqual({
       outcome: "failed",
-      error: { kind: "tool-failed", detail: "Invalid Oxlint scope file path ../hone.oxlint.json" },
+      error: {
+        kind: "tool-failed",
+        detail: { kind: "unconverted", text: "Invalid Oxlint scope file path ../hone.oxlint.json" },
+      },
     });
   });
 });

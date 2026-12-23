@@ -51,7 +51,7 @@ describe("runOxlintCommand", () => {
 
     expect(ran).toEqual({
       outcome: "failed",
-      error: { kind: "tool-failed", detail: "broken config" },
+      error: { kind: "tool-failed", detail: { kind: "unconverted", text: "broken config" } },
     });
   });
 
@@ -68,7 +68,10 @@ describe("runOxlintCommand", () => {
       outcome: "failed",
       error: {
         kind: "tool-failed",
-        detail: expect.stringMatching(/\bSIGKILL\n.*half a config$/su),
+        detail: {
+          kind: "unconverted",
+          text: expect.stringMatching(/\bSIGKILL\n.*half a config$/su),
+        },
       },
     });
   });
@@ -80,7 +83,10 @@ describe("runOxlintCommand", () => {
 
     expect(ran).toEqual({
       outcome: "failed",
-      error: { kind: "tool-failed", detail: expect.stringMatching(/ENOENT$/) },
+      error: {
+        kind: "tool-failed",
+        detail: { kind: "unconverted", text: expect.stringMatching(/ENOENT$/) },
+      },
     });
   });
 });

@@ -375,7 +375,7 @@ describe("createUpgradeBefore", () => {
     const loops = createClauseAddress("CD-15#loops");
     assert(loops.outcome === "ok");
     const failures: RunnerFailures = [
-      { kind: "tool-failed", detail: "the parser crashed" },
+      { kind: "tool-failed", detail: { kind: "unconverted", text: "the parser crashed" } },
       { kind: "plugin-conflict", detail: "two plugins named acme" },
     ];
     const { before, measureVersionOne } = createEslintMeasuredBefore({
@@ -713,7 +713,10 @@ describe("createUpgradeBefore", () => {
     });
     const failure = {
       kind: "tool-failed",
-      detail: "the folder of disciplines.eslint.mjs is not an absolute path",
+      detail: {
+        kind: "unconverted",
+        text: "the folder of disciplines.eslint.mjs is not an absolute path",
+      },
     } as const;
     const before = createUpgradeBefore({
       ...input,
@@ -816,7 +819,10 @@ describe("createUpgradeBefore", () => {
       installRoot,
       projectionFile: projection.value,
     });
-    const failure = { kind: "tool-failed", detail: "the projection could not be written" } as const;
+    const failure = {
+      kind: "tool-failed",
+      detail: { kind: "unconverted", text: "the projection could not be written" },
+    } as const;
     const before = createUpgradeBefore({
       ...input,
       projection: {

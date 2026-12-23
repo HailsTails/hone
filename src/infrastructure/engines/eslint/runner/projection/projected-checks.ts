@@ -11,7 +11,7 @@ import {
   type LintCheckBinding,
   listReportedSpecifics,
 } from "../../../../../domain/runner/check-binding.ts";
-import type { PieceFailure } from "../../../../../domain/runner/piece-failure-types.ts";
+import type { PieceFault } from "../../../../../domain/runner/piece-fault.ts";
 import type { RunnerFailure } from "../../../../../domain/runner/runner-failure.ts";
 import type {
   EslintPieceSettings,
@@ -30,7 +30,7 @@ import type { CoreInstall } from "./core-install.ts";
 import { type PluginImport, pluginImportOf } from "./projection.ts";
 
 export type ProjectionFailure =
-  | Extract<PieceFailure, { readonly kind: "piece-invalid" }>
+  | Extract<RunnerFailure, { readonly kind: "piece-invalid" }>
   | { readonly kind: "check-unknown"; readonly address: string };
 
 const PLUGIN_EXPORT = "eslint-plugin";
@@ -61,10 +61,10 @@ const createProjectedRule = (request: {
 
 const createPieceInvalid = (request: {
   readonly binding: LintCheckBinding;
-  readonly detail: string;
+  readonly fault: PieceFault;
 }): Result<never, ProjectionFailure> => ({
   outcome: "failed",
-  error: { kind: "piece-invalid", pieceRoot: request.binding.pieceRoot, detail: request.detail },
+  error: { kind: "piece-invalid", pieceRoot: request.binding.pieceRoot, detail: request.fault },
 });
 
 const createPluginSource = (request: {
@@ -110,7 +110,7 @@ const createProjectedCheck = (request: {
   if (pluginNamespace === CHECKS_PLUGIN_NAMESPACE) {
     return createPieceInvalid({
       binding,
-      detail: `the plugin namespace ${pluginNamespace} is reserved for Hone's own rules`,
+      fault: { kind: "namespace-reserved", namespace: pluginNamespace },
     });
   }
   return {
@@ -147,7 +147,10 @@ export const mapProjectionFailureToRunnerFailure = (request: {
     case "check-unknown":
       return {
         kind: "tool-failed",
-        detail: `${failure.address} names no check that runs on ESLint`,
+        detail: {
+          kind: "unconverted",
+          text: `${failure.address} names no check that runs on ESLint`,
+        },
       };
   }
 };

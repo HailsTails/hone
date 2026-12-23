@@ -14,7 +14,6 @@ import type {
   MissingProjection,
   RunProjectionProblem,
 } from "../../../../domain/report/run-report.ts";
-import { CHECK_SETTING_KINDS } from "../../../../domain/rule-set/authored-rule-set-types.ts";
 import { clauseAddressObjectSchema } from "../../../discipline-exceptions-folder/clause-address.ts";
 import { engineIdSchema, ruleSetIdentitySchema } from "../../../hone-config-file/identifiers.ts";
 import { repoPathSchema } from "../../../hone-records-folder/repo-path.ts";
@@ -23,8 +22,13 @@ import { engineFailureSchema } from "../runner-module/engine-failure-schema.ts";
 import type { DeepReadonlyKeepingTuples, Equal } from "../runner-module/type-equality.ts";
 import { baseRefusalSchema } from "./base-refusal-schema.ts";
 import { checkChoiceRefusalSchema } from "./check-choice-refusal-schema.ts";
+import {
+  checkSettingRefusedSchema,
+  settingDeclarationRefusedSchema,
+} from "./check-setting-refusal-schema.ts";
 import { fieldRefusedSchema } from "./field-refused-schema.ts";
 import { gitFailureSchema } from "./git-failure-schema.ts";
+import { parserTextSchema, unconvertedTextSchema } from "./passed-on-text-schema.ts";
 import { recordsFailureSchema } from "./records-failure-schema.ts";
 import { ruleSetFaultSchema } from "./rule-set-fault-schema.ts";
 import { versionOneSettingsFaultSchema } from "./version-one-settings-fault-schema.ts";
@@ -52,12 +56,6 @@ const projectionProblemSchema = z.union([
     file: repoPathSchema,
   }),
 ]);
-
-const parserTextSchema = z.strictObject({
-  kind: z.literal("parser-text"),
-  parser: z.literal("json"),
-  text: z.string(),
-});
 
 const itemFaultSchema = z.discriminatedUnion("kind", [
   z.strictObject({ kind: z.literal("title-missing") }),
@@ -107,37 +105,6 @@ const versionOneNamesFaultSchema = z.discriminatedUnion("kind", [
     kind: z.literal("clause-of-another-rule-set"),
     clause: clauseAddressObjectSchema,
   }),
-]);
-
-const unconvertedTextSchema = z.strictObject({ kind: z.literal("unconverted"), text: z.string() });
-
-const checkSettingValueRefusalSchema = z.discriminatedUnion("kind", [
-  z.strictObject({ kind: z.literal("not-a-text-list"), setting: z.string() }),
-  z.strictObject({
-    kind: z.literal("not-a-pattern"),
-    setting: z.string(),
-    entry: z.string(),
-    engine: z.strictObject({
-      kind: z.literal("parser-text"),
-      parser: z.literal("regular-expression"),
-      text: z.string(),
-    }),
-  }),
-]);
-
-const checkSettingDeclarationRefusalSchema = z.discriminatedUnion("kind", [
-  z.strictObject({
-    kind: z.literal("kind-disagrees"),
-    setting: z.string(),
-    declared: z.enum(CHECK_SETTING_KINDS),
-    implementation: z.enum(CHECK_SETTING_KINDS),
-  }),
-  z.strictObject({
-    kind: z.literal("choices-on-a-list"),
-    setting: z.string(),
-    settingKind: z.enum(CHECK_SETTING_KINDS).exclude(["value"]),
-  }),
-  z.strictObject({ kind: z.literal("default-refused"), refusal: checkSettingValueRefusalSchema }),
 ]);
 
 const exceptionsFileFaultSchema = z.discriminatedUnion("kind", [
@@ -290,16 +257,8 @@ const settingsFaultSchema = z.discriminatedUnion("kind", [
 const malformedDetailSchema = z.discriminatedUnion("kind", [
   parserTextSchema,
   unconvertedTextSchema,
-  z.strictObject({
-    kind: z.literal("check-setting-refused"),
-    check: z.string(),
-    refusal: checkSettingValueRefusalSchema,
-  }),
-  z.strictObject({
-    kind: z.literal("setting-declaration-refused"),
-    check: z.string(),
-    refusal: checkSettingDeclarationRefusalSchema,
-  }),
+  checkSettingRefusedSchema,
+  settingDeclarationRefusedSchema,
   z.strictObject({ kind: z.literal("item"), fault: itemFaultSchema }),
   z.strictObject({
     kind: z.literal("catalogue"),

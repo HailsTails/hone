@@ -84,7 +84,10 @@ const readSource = (
   return read.outcome === "failed"
     ? {
         outcome: "failed",
-        error: { kind: "tool-failed", detail: `${request.file}: ${read.error.detail}` },
+        error: {
+          kind: "tool-failed",
+          detail: { kind: "unconverted", text: `${request.file}: ${read.error.detail}` },
+        },
       }
     : {
         outcome: "ok",
@@ -168,7 +171,10 @@ const mapScopeObservations = (
       outcome: "failed",
       error: {
         kind: "tool-failed",
-        detail: `Oxlint reported a disable in an unrequested file: ${unrequested.join(", ")}`,
+        detail: {
+          kind: "unconverted",
+          text: `Oxlint reported a disable in an unrequested file: ${unrequested.join(", ")}`,
+        },
       },
     };
   }
@@ -225,7 +231,10 @@ const observeIncluded = (
   if (!isAbsolutePath(folder)) {
     return {
       outcome: "failed",
-      error: { kind: "tool-failed", detail: `Expected an absolute path: ${folder}` },
+      error: {
+        kind: "tool-failed",
+        detail: { kind: "unconverted", text: `Expected an absolute path: ${folder}` },
+      },
     };
   }
   const observed = request.configured({

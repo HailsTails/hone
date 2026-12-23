@@ -99,12 +99,15 @@ describe("runnerResultSchema", () => {
   it("parses a failed envelope carrying a runner failure", () => {
     const parsed = runnerResultSchema({ value: projectionWriteSchema }).safeParse({
       outcome: "failed",
-      error: { kind: "tool-failed", detail: "eslint exited 2" },
+      error: { kind: "tool-failed", detail: { kind: "unconverted", text: "eslint exited 2" } },
     });
 
     expect(parsed).toEqual({
       success: true,
-      data: { outcome: "failed", error: { kind: "tool-failed", detail: "eslint exited 2" } },
+      data: {
+        outcome: "failed",
+        error: { kind: "tool-failed", detail: { kind: "unconverted", text: "eslint exited 2" } },
+      },
     });
   });
 
@@ -132,7 +135,7 @@ describe("runnerCallResultSchema", () => {
     const failed = {
       outcome: "failed",
       error: [
-        { kind: "tool-failed", detail: "crashed" },
+        { kind: "tool-failed", detail: { kind: "unconverted", text: "crashed" } },
         { kind: "plugin-conflict", detail: "two plugins named acme" },
       ],
     } as const;
@@ -145,7 +148,7 @@ describe("runnerCallResultSchema", () => {
   it("refuses a failed envelope carrying one runner failure that is not in a list", () => {
     const parsed = runnerCallResultSchema({ value: projectionWriteSchema }).safeParse({
       outcome: "failed",
-      error: { kind: "tool-failed", detail: "crashed" },
+      error: { kind: "tool-failed", detail: { kind: "unconverted", text: "crashed" } },
     });
 
     expect(parsed.success).toBe(false);
