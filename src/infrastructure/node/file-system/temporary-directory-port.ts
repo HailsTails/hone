@@ -22,6 +22,7 @@ const createDirectoryFailure = (
 
 const path = createDefaultPathPort({});
 const tree = createDefaultDirectoryTreePort();
+const TEMPORARY_PREFIX = "hone-";
 
 export const createFreshDirectory = (request: {
   readonly parent: AbsolutePath;
@@ -64,7 +65,7 @@ export const createTemporaryDirectoryOutside = (request: {
 }): Result<AbsolutePath, TemporaryDirectoryFailure> => {
   const temporaryRoot = readTemporaryRoot(request);
   if (temporaryRoot.outcome === "failed") return temporaryRoot;
-  return createFreshDirectory({ parent: temporaryRoot.value, prefix: "hone-" });
+  return createFreshDirectory({ parent: temporaryRoot.value, prefix: TEMPORARY_PREFIX });
 };
 
 const useFolder = <Value, Failure>(request: {
@@ -78,15 +79,29 @@ const useFolder = <Value, Failure>(request: {
   }
 };
 
-export const withTemporaryDirectory = <Value, Failure>(request: {
-  readonly outside: AbsolutePath;
+export const withFreshDirectory = <Value, Failure>(request: {
+  readonly parent: AbsolutePath;
+  readonly prefix: string;
   readonly use: (folder: AbsolutePath) => Result<Value, Failure>;
 }): Result<Value, Failure | TemporaryDirectoryFailure> => {
-  const created = createTemporaryDirectoryOutside(request);
+  const created = createFreshDirectory(request);
   if (created.outcome === "failed") return created;
   const folder = created.value;
   const used = useFolder({ use: request.use, folder });
   const removed = tree.remove({ path: folder });
   if (used.outcome === "failed") return used;
   return removed.outcome === "failed" ? createDirectoryFailure(removed.error.detail) : used;
+};
+
+export const withTemporaryDirectory = <Value, Failure>(request: {
+  readonly outside: AbsolutePath;
+  readonly use: (folder: AbsolutePath) => Result<Value, Failure>;
+}): Result<Value, Failure | TemporaryDirectoryFailure> => {
+  const temporaryRoot = readTemporaryRoot(request);
+  if (temporaryRoot.outcome === "failed") return temporaryRoot;
+  return withFreshDirectory({
+    parent: temporaryRoot.value,
+    prefix: TEMPORARY_PREFIX,
+    use: request.use,
+  });
 };

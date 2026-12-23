@@ -9,6 +9,7 @@ import { createDefaultFileTextPort } from "./file-system-port.ts";
 import {
   createFreshDirectory,
   createTemporaryDirectoryOutside,
+  withFreshDirectory,
   withTemporaryDirectory,
 } from "./temporary-directory-port.ts";
 
@@ -157,4 +158,31 @@ it("gives a use that throws as a temporary directory failure and still removes t
     error: { kind: "temporary-directory-failed", detail: "the use stopped" },
   });
   expect(existence).toBe("absent");
+});
+
+it("uses a fresh directory under the parent it is given and removes it after use", () => {
+  const path = createDefaultPathPort({});
+  const root = path.resolve({ path: import.meta.dirname });
+  assert(root.outcome === "ok");
+  const parent = createTemporaryDirectoryOutside({ outside: root.value });
+  assert(parent.outcome === "ok");
+  const directories = createDefaultDirectoryTreePort();
+  onTestFinished(() => {
+    directories.remove({ path: parent.value });
+  });
+  const use = vi
+    .fn<(folder: AbsolutePath) => Result<"used", { readonly kind: "tool-failed" }>>()
+    .mockReturnValueOnce({ outcome: "ok", value: "used" });
+
+  const fresh = withFreshDirectory({ parent: parent.value, prefix: ".scratch-", use });
+  const [[folder]] = use.mock.calls;
+  const place = path.relative({ from: parent.value, to: folder });
+  const listed = directories.list({ path: parent.value });
+
+  expect(fresh).toEqual({ outcome: "ok", value: "used" });
+  expect(place).toEqual({
+    relation: "within-root",
+    path: expect.stringMatching(/^\.scratch-[^/\\]+$/),
+  });
+  expect(listed).toEqual({ outcome: "ok", value: [] });
 });

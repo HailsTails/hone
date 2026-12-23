@@ -1,4 +1,3 @@
-import { failureDetailOf } from "../../../../../domain/failure-detail.ts";
 import type { AbsolutePath } from "../../../../../domain/repository/absolute-path-types.ts";
 import { isAbsolutePath } from "../../../../../domain/repository/absolute-path.ts";
 import type { Result } from "../../../../../domain/result.ts";
@@ -6,12 +5,11 @@ import {
   createToolFailure,
   type RunnerFailure,
 } from "../../../../../domain/runner/runner-failure.ts";
-import { createDefaultDirectoryTreePort } from "../../../../node/file-system/directory-tree-port.ts";
 import {
   createDefaultDirectoryPort,
   createDefaultFileTextPort,
 } from "../../../../node/file-system/file-system-port.ts";
-import { createFreshDirectory } from "../../../../node/file-system/temporary-directory-port.ts";
+import { withFreshDirectory } from "../../../../node/file-system/temporary-directory-port.ts";
 import { createDefaultPathPort } from "../../../../node/path-port.ts";
 import type { SelectedOxlintRule } from "../selected-rule.ts";
 import { createMeasurementConfiguration } from "./measurement-configuration.ts";
@@ -20,7 +18,6 @@ import { disableInspection } from "./oxlint-directives.ts";
 
 const path = createDefaultPathPort({});
 const directories = createDefaultDirectoryPort({});
-const tree = createDefaultDirectoryTreePort();
 const text = createDefaultFileTextPort({});
 const CONFIGURATION = ".oxlintrc.json";
 const CATEGORIES = { correctness: "off" };
@@ -136,25 +133,19 @@ const runInWorkspace = (
     : mapDiagnosticsToSites({ ...request, diagnostics: diagnostics.value, files, rules: selected });
 };
 
-const runCaught = (
-  request: OxlintRequest & { readonly folder: AbsolutePath },
-): Result<readonly OxlintSite[], RunnerFailure> => {
-  try {
-    return runInWorkspace(request);
-  } catch (thrown) {
-    return createToolFailure({ detail: failureDetailOf({ thrown }) });
-  }
-};
-
 const conformInWorkspace = (
   request: OxlintRequest,
 ): Result<readonly OxlintSite[], RunnerFailure> => {
-  const fresh = createFreshDirectory({ parent: request.resolveFrom, prefix: ".hone-oxlint-" });
-  if (fresh.outcome === "failed") return createToolFailure({ detail: fresh.error.detail });
-  const ran = runCaught({ ...request, folder: fresh.value });
-  const removed = tree.remove({ path: fresh.value });
-  if (ran.outcome === "failed") return ran;
-  return removed.outcome === "failed" ? createToolFailure({ detail: removed.error.detail }) : ran;
+  const ran = withFreshDirectory({
+    parent: request.resolveFrom,
+    prefix: ".hone-oxlint-",
+    use: (folder) => runInWorkspace({ ...request, folder }),
+  });
+  if (ran.outcome === "ok") return ran;
+  const { error } = ran;
+  return error.kind === "temporary-directory-failed"
+    ? createToolFailure({ detail: error.detail })
+    : { outcome: "failed", error };
 };
 
 export const runOxlint: RunOxlint = async (request) =>
