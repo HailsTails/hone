@@ -167,7 +167,7 @@ describe("parseCheckArguments over the version 2 report outputs", () => {
     expect(parsed).toEqual(
       invalid({
         detail:
-          '--report-output takes full, actionable, counts or verdict-only, not "failures-only"',
+          '--report-output takes full, actionable, actionable-with-counts, counts or verdict-only, not "failures-only"',
       }),
     );
   });

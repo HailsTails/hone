@@ -208,11 +208,6 @@
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/infrastructure/hone-config-file/report-output.test.ts",
-      "findings": 4
-    },
-    {
-      "answers": "call-inside-an-assertion#test-body",
       "file": "src/infrastructure/hone-records-folder/why-chain-causal.test.ts",
       "findings": 22
     },

@@ -519,7 +519,7 @@ describe("mapDocumentToSettingsFile", () => {
       fault: {
         kind: "malformed",
         detail:
-          '✖ Invalid option: expected one of "full"|"actionable"|"counts"|"verdict-only"\n  → at reportOutput',
+          '✖ Invalid option: expected one of "full"|"actionable"|"actionable-with-counts"|"counts"|"verdict-only"\n  → at reportOutput',
       },
     },
     {

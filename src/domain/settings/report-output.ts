@@ -2,7 +2,13 @@ export const REPORT_OUTPUTS = ["full", "failures-only", "counts", "verdict-only"
 
 export type ReportOutput = (typeof REPORT_OUTPUTS)[number];
 
-export const VERSION_TWO_REPORT_OUTPUTS = ["full", "actionable", "counts", "verdict-only"] as const;
+export const VERSION_TWO_REPORT_OUTPUTS = [
+  "full",
+  "actionable",
+  "actionable-with-counts",
+  "counts",
+  "verdict-only",
+] as const;
 
 export type VersionTwoReportOutput = (typeof VERSION_TWO_REPORT_OUTPUTS)[number];
 

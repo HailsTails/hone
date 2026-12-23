@@ -732,6 +732,12 @@ describe("renderRunReportText", () => {
       ),
     },
     {
+      output: "actionable-with-counts",
+      expected: expect.stringMatching(
+        /^excluded \(1\) informational\nnested-repositories \(1\) informational\nnot-adopted \(1\) informational\nnot-run \(1\) informational\neditions \(1\) informational\nforfeitures \(1\) informational\nfindings \(1\)\ndate-used-directly#clock-sources walker src\/orders\/charge-order\.ts:14:0 clock\.now\(\) .+\nanswered \(1\) informational\nheld \(1\) informational\navailable \(1\) informational\nstale \(1\)\nclaimed-type#cast-expressions authorised-location src\/adapters\/stripe-webhook\.ts.+\nunjudged \(1\) informational\nforfeited \(1\)\nclaimed-type debt src\/adapters\/stripe-webhook\.ts.+\nunrecorded \(1\)\nclaimed-type#cast-expressions eslint ignore src\/adapters\/stripe-webhook\.ts\nmisnamed \(1\)\nsrc\/adapters\/stripe-webhook\.ts:3 version-1-id hone\/no-class-authoring .+\npaid \(1\)\nclaimed-type debt src\/adapters\/stripe-webhook\.ts .+\nrefused \(1\)\nhone-records\/authorised-locations\/claimed-type\.json records\[1\] carried-changed-since-base\nunmeasured \(1\)\nforfeiture-unmeasured no-base-revision.+\nprojection-problems \(1\)\neslint out-of-date: hone\.eslint\.mjs.+\nassessment \(1\) informational\nsettings-notes \(1\) informational\nrecord-notes \(1\) informational\ncarried \(1\) informational\nsymptoms \(1\)\ndate-used-directly: Date used directly.+\nfindings for date-used-directly#clock-sources: 1\nforfeiture elsewhere: 2 debt records .+\nverdict: fail \(partial assessment\)\n$/u,
+      ),
+    },
+    {
       output: "verdict-only",
       expected: expect.stringMatching(
         /^findings for date-used-directly#clock-sources: 1\nforfeiture elsewhere: 2 debt records .+\nverdict: fail \(partial assessment\)\n$/u,
@@ -793,6 +799,42 @@ describe("renderRunReportText", () => {
     });
 
     expect(text).toBe("verdict: pass\n");
+  });
+
+  it("passes a run that holds debt and carried records as actionable-with-counts, with one line for each", () => {
+    const files = everyOk({
+      entries: [WEBHOOK_FILE, DEBT_FILE] as const,
+      resolve: createRepoPath,
+    });
+    assert(files.outcome === "ok");
+    const [webhook, debt] = files.value;
+    const heldDebt: PlacedRecord = {
+      place: { file: debt, index: 0 },
+      record: { ...DEBT_RECORD, file: webhook },
+    };
+    const report = {
+      ...EMPTY_REPORT,
+      answered: [{ finding: { ...CAST_FINDING, file: webhook }, by: [heldDebt] }],
+      held: [{ exception: { ...HELD_DISABLE, file: webhook }, by: [heldDebt] }],
+      carried: [
+        {
+          place: { file: debt, index: 1 },
+          lacks: ["case"],
+          standing: { judgement: "established" },
+        },
+        {
+          place: { file: debt, index: 2 },
+          lacks: ["case"],
+          standing: { judgement: "established" },
+        },
+      ],
+    } satisfies RunReport;
+
+    const text = renderReport({ report, output: "actionable-with-counts" });
+
+    expect(text).toBe(
+      "answered (1) informational\nheld (1) informational\ncarried (2) informational\nverdict: pass\n",
+    );
   });
 
   it("prints a record's catalogue note under record-notes though the record answers no finding, and passes the run", () => {

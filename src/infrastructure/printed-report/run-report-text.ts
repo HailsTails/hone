@@ -207,6 +207,10 @@ const printedLines = (request: {
       return headed;
     case "actionable":
       return runSectionRoleOf({ section: request.section.name }) === "informational" ? [] : headed;
+    case "actionable-with-counts":
+      return runSectionRoleOf({ section: request.section.name }) === "informational"
+        ? [countLine(request)]
+        : headed;
     case "counts":
       return [countLine(request)];
     case "verdict-only":
