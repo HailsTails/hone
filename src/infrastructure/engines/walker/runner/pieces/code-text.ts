@@ -62,7 +62,6 @@ const createBlankSpans = (context: WalkContext): readonly TextSpan[] => {
   const { tree, syntaxApi } = context;
   const { FirstJSDocNode, LastJSDocNode } = syntaxApi.SyntaxKind;
   const mapNodeToSpans = (node: SyntaxNode): readonly TextSpan[] => {
-    if (node.kind >= FirstJSDocNode && node.kind <= LastJSDocNode) return [];
     const children = node.getChildren(tree);
     return children.every(({ kind }) => kind >= FirstJSDocNode && kind <= LastJSDocNode)
       ? mapTokenToSpans({ ...context, token: node })

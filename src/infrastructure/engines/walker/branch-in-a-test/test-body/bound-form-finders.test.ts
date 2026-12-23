@@ -3,6 +3,7 @@ import { assert, describe, expect, it } from "vitest";
 import { createEdition } from "../../../../../domain/rule-set/create-edition.ts";
 import type { CheckBinding } from "../../../../../domain/runner/check-binding.ts";
 import { findFormBinding, listBoundFormFinders } from "./bound-form-finders.ts";
+import { findOneTestConstantForm } from "./one-test-constant.ts";
 import { findPartialMatchForm } from "./partial-match.ts";
 import type { TestBodyForm } from "./test-body-logic.ts";
 import { findTestStepForm } from "./test-steps.ts";
@@ -89,5 +90,25 @@ describe("listBoundFormFinders", () => {
     });
 
     expect(finders).toEqual([findTestStepForm, findPartialMatchForm]);
+  });
+
+  it("lists only the one-test constant finder when a binding owns only its form", () => {
+    const edition = createEdition("1");
+    assert(edition.outcome === "ok");
+    const binding: CheckBinding = {
+      address: "value-outside-its-test#test-body",
+      ruleSet: "hone",
+      engine: "walker",
+      edition: edition.value,
+      forms: { "a-module-constant-one-test-reads": "value-outside-its-test#test-body" },
+      anchor: { kind: "file" },
+      pieceRoot: "/install/test-body",
+      settingValues: {},
+      settings: { module: "test-body-logic.ts" },
+    };
+
+    const finders = listBoundFormFinders({ bindings: [binding] });
+
+    expect(finders).toEqual([findOneTestConstantForm]);
   });
 });
