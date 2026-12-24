@@ -11,7 +11,7 @@ import {
 } from "../../../../node/file-system/file-system-port.ts";
 import { withFreshDirectory } from "../../../../node/file-system/temporary-directory-port.ts";
 import { createDefaultPathPort } from "../../../../node/path-port.ts";
-import type { SelectedOxlintRule } from "../selected-rule.ts";
+import { mapRulesToTypeNeed, type SelectedOxlintRule } from "../selected-rule.ts";
 import { createMeasurementConfiguration } from "./measurement-configuration.ts";
 import { runOxlintProcess, mapDiagnosticsToSites, type OxlintSite } from "./oxlint-diagnostics.ts";
 import { disableInspection } from "./oxlint-directives.ts";
@@ -20,6 +20,10 @@ const path = createDefaultPathPort({});
 const directories = createDefaultDirectoryPort({});
 const text = createDefaultFileTextPort({});
 const CONFIGURATION = ".oxlintrc.json";
+const EXAMPLE_TSCONFIG = {
+  compilerOptions: { strict: true, module: "preserve", moduleDetection: "force", types: [] },
+  include: ["sources"],
+};
 const CATEGORIES = { correctness: "off" };
 const NO_FAILURE: Result<null, RunnerFailure> = { outcome: "ok", value: null };
 
@@ -121,11 +125,20 @@ const runInWorkspace = (
     contents: JSON.stringify(measurement),
   });
   if (measurementWritten.outcome === "failed") return measurementWritten;
+  const typeNeed = mapRulesToTypeNeed(request.rules);
+  if (typeNeed === "needs-types") {
+    const tsconfigWritten = write({
+      folder: request.folder,
+      file: "tsconfig.json",
+      contents: JSON.stringify(EXAMPLE_TSCONFIG),
+    });
+    if (tsconfigWritten.outcome === "failed") return tsconfigWritten;
+  }
   const selected = Object.keys(measurement.rules);
   const diagnostics = runOxlintProcess({
     ...invocation,
     purpose: "lint",
-    options: [],
+    options: typeNeed === "needs-types" ? ["--type-aware"] : [],
     rules: selected.length,
   });
   return diagnostics.outcome === "failed"

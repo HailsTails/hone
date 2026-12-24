@@ -8,6 +8,7 @@ import {
   type RunnerFailure,
 } from "../../../../../domain/runner/runner-failure.ts";
 import { createOxlintProcessPrefix, runOxlintCommand } from "./oxlint-command.ts";
+import { createSlashedPath } from "./slashed-path.ts";
 
 const spanSchema = z.object({
   offset: z.number().int().nonnegative(),
@@ -19,6 +20,7 @@ const diagnosticSchema = z.object({
   filename: z.string(),
   message: z.string(),
   code: z.string().optional(),
+  help: z.string().optional(),
   labels: z.array(z.object({ span: spanSchema })),
 });
 
@@ -127,7 +129,7 @@ export const mapDiagnosticsToSites = (request: {
   return gatheredOutcomes({
     outcomes: request.diagnostics.map(
       (diagnostic): Result<readonly OxlintSite[], RunnerFailure> => {
-        const indexed = sources.get(diagnostic.filename.replaceAll("\\", "/"));
+        const indexed = sources.get(createSlashedPath([diagnostic.filename]));
         const rule = request.rules.find((name) => diagnostic.code === name.replace("/", "(") + ")");
         const span = diagnostic.labels[0]?.span;
         if (rule === undefined || indexed === undefined || span === undefined) {

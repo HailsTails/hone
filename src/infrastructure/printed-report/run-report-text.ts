@@ -47,7 +47,7 @@ import {
   createAssessmentLine,
   projectionProblemLine,
   settingsNoteLine,
-  unmeasuredLine,
+  createUnmeasuredLine,
 } from "./run-state-lines.ts";
 import { mapStaleExcludeToLine } from "./settings/exclude-lines.ts";
 import { mapSymptomToLine } from "./symptoms/symptom-lines.ts";
@@ -136,7 +136,7 @@ const SECTION_LINES: Readonly<Record<RunSectionName, SectionLines>> = {
   refused: (request) => request.report.refused.flatMap((refused) => refusedLines({ refused })),
   unmeasured: (request) =>
     request.report.unmeasured.map((unmeasured) =>
-      unmeasuredLine({
+      createUnmeasuredLine({
         projectCommand: request.projectCommand,
         unmeasured,
         problems: request.report["projection-problems"],

@@ -7,6 +7,7 @@ import {
   namedChecksRunnerModuleSchema,
   namedChecksRunResultSchema,
   isChecksSliceProblemSchemaEqual,
+  isFilesWithoutTypesSchemaEqual,
   isMisnamedRuleIdSchemaEqual,
   isProjectedFileSchemaEqual,
   misnamedRuleIdSchema,
@@ -56,12 +57,13 @@ describe("the checks runner's ties to its module schema", () => {
     });
   });
 
-  it("holds the same slice problem, misnamed rule id and projected file as the types", () => {
+  it("holds the same slice problem, files without types, misnamed rule id and projected file as the types", () => {
     expect([
       isChecksSliceProblemSchemaEqual,
+      isFilesWithoutTypesSchemaEqual,
       isMisnamedRuleIdSchemaEqual,
       isProjectedFileSchemaEqual,
-    ]).toEqual([true, true, true]);
+    ]).toEqual([true, true, true, true]);
   });
 });
 
@@ -299,6 +301,34 @@ describe("namedChecksRunResultSchema", () => {
     };
 
     const parsed = namedChecksRunResultSchema.safeParse(failed);
+
+    expect(parsed.success).toBe(false);
+  });
+
+  it("accepts a report naming the files whose types were not read, for each reason", () => {
+    const report = {
+      ...REPORT,
+      withoutTypes: [
+        { reason: "no-tsconfig", file: "tools/build.ts" },
+        { reason: "tsconfig-invalid", tsconfig: "tsconfig.json", detail: "TS5102", files: 3 },
+        { reason: "program-failed", detail: "out of memory", files: 2 },
+      ],
+    };
+
+    const parsed = namedChecksRunResultSchema.safeParse({ outcome: "ok", value: report });
+
+    expect(parsed).toEqual({ success: true, data: { outcome: "ok", value: report } });
+  });
+
+  it("rejects a tsconfig that left no file without types", () => {
+    const report = {
+      ...REPORT,
+      withoutTypes: [
+        { reason: "tsconfig-invalid", tsconfig: "tsconfig.json", detail: "TS5102", files: 0 },
+      ],
+    };
+
+    const parsed = namedChecksRunResultSchema.safeParse({ outcome: "ok", value: report });
 
     expect(parsed.success).toBe(false);
   });

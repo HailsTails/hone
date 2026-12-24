@@ -46,7 +46,7 @@ import type { SettingsNote } from "../../domain/settings/settings-note.ts";
 import type { NamedEngineRun } from "../ports/engine/engine-run.ts";
 import {
   engineProblemsOf,
-  engineUnmeasuredOf,
+  listUnmeasuredEngines,
   createRunMeasurements,
   type SelectedEngineCheck,
 } from "./engines/engine-states.ts";
@@ -320,7 +320,7 @@ export const createNamedRunReport = (request: RunReportRequest): RunReport => {
       base: records.base,
       touched: request.touched,
     }),
-    ...engineUnmeasuredOf({ runs, selected, tracked: request.tracked }),
+    ...listUnmeasuredEngines({ runs, selected, tracked: request.tracked }),
   ];
   const answering = request.answer({
     ...request,

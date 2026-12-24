@@ -5,6 +5,7 @@ import {
   type RunnerFailure,
 } from "../../../../../domain/runner/runner-failure.ts";
 import { runOxlintProcess, type Diagnostic, type OxlintInvocation } from "./oxlint-diagnostics.ts";
+import { createSlashedPath } from "./slashed-path.ts";
 
 const disableMarker = /(?:oxlint|eslint)-disable/u;
 export const OXLINT_DIRECTIVE_OPTIONS = ["--report-unused-disable-directives"];
@@ -26,7 +27,7 @@ const mapDiagnosticToDirective = (request: {
   readonly sources: ReadonlyMap<string, Buffer>;
 }): Result<DirectiveRange, RunnerFailure> => {
   const { diagnostic } = request;
-  const filename = diagnostic.filename.replaceAll("\\", "/");
+  const filename = createSlashedPath([diagnostic.filename]);
   const source = request.sources.get(filename);
   const span = diagnostic.labels[0]?.span;
   if (

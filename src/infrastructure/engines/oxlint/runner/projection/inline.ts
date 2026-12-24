@@ -26,7 +26,7 @@ export const mapDisabledChecks = (request: {
       return (
         spelling === rule.id ||
         `eslint/${spelling}` === rule.id ||
-        (rule.kind === "native" && rule.id.endsWith(`/${spelling}`))
+        (rule.kind !== "plugin" && rule.id.endsWith(`/${spelling}`))
       );
     });
     return selectors.length === 0 || matcher

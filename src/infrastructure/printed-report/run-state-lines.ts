@@ -7,6 +7,7 @@ import type {
   RunAssessment,
   RunProjectionProblem,
   RunUnmeasured,
+  TypesNotRead,
 } from "../../domain/report/run-report.ts";
 import { SETTINGS_FILE_NAME } from "../../domain/settings/settings-file.ts";
 import type { SettingsNote, UnreadConventionKey } from "../../domain/settings/settings-note.ts";
@@ -95,7 +96,20 @@ const mapEngineNotRunToLine = (
   }
 };
 
-export const unmeasuredLine = (
+const mapTypesNotReadToLine = (request: { readonly unmeasured: TypesNotRead }): string => {
+  const { unmeasured } = request;
+  const { kind, engine, reason } = unmeasured;
+  switch (unmeasured.reason) {
+    case "no-tsconfig":
+      return `${kind} ${engine.name} ${reason} ${unmeasured.file}: no tsconfig.json covers this file, so the checks that need types did not run on it; include it in a tsconfig.json, or exclude it in ${SETTINGS_FILE_NAME}`;
+    case "tsconfig-invalid":
+      return `${kind} ${engine.name} ${reason} ${unmeasured.tsconfig}: the type checker refused this file and said ${quoted({ text: unmeasured.detail })}, so the checks that need types did not run on the ${counted({ count: unmeasured.files, noun: "file" })} it covers`;
+    case "program-failed":
+      return `${kind} ${engine.name} ${reason}: the type checker stopped and said ${quoted({ text: unmeasured.detail })}, so the checks that need types did not run on ${counted({ count: unmeasured.files, noun: "file" })}`;
+  }
+};
+
+export const createUnmeasuredLine = (
   request: EngineRequest & { readonly unmeasured: RunUnmeasured },
 ): string => {
   const { unmeasured } = request;
@@ -105,6 +119,8 @@ export const unmeasuredLine = (
       return createRecordsUnmeasuredLine({ unmeasured });
     case "engine-not-run":
       return mapEngineNotRunToLine({ ...request, unmeasured });
+    case "types-not-read":
+      return mapTypesNotReadToLine({ unmeasured });
   }
 };
 

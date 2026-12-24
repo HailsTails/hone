@@ -23,24 +23,33 @@ const versionModuleSchema = z.object({ default: z.object({ version: z.string() }
 
 export type TypescriptVersionModule = z.output<typeof versionModuleSchema>;
 
-export const createTypescriptLoader =
-  (ports: {
-    readonly locate: PackageLocationPort["locate"];
-    readonly modules: ModuleLoaderPort;
-  }): (() => Promise<TypescriptVersionModule>) =>
+type TypescriptPorts = {
+  readonly locate: PackageLocationPort["locate"];
+  readonly modules: ModuleLoaderPort;
+};
+
+export const createTypescriptModuleLoader =
+  <Module>(
+    request: TypescriptPorts & { readonly schema: z.ZodType<Module> },
+  ): (() => Promise<Module>) =>
   () =>
     Promise.resolve()
-      .then(() => ports.locate({ packageName: TYPESCRIPT_REQUIREMENT.packageName }))
+      .then(() => request.locate({ packageName: TYPESCRIPT_REQUIREMENT.packageName }))
       .then((located) =>
         located.outcome === "failed"
           ? Promise.reject(new Error(located.error.detail))
-          : ports.modules.load({ path: located.value }),
+          : request.modules.load({ path: located.value }),
       )
       .then((loaded) =>
         loaded.outcome === "failed"
           ? Promise.reject(new Error(loaded.error.detail))
-          : versionModuleSchema.parse(loaded.value),
+          : request.schema.parse(loaded.value),
       );
+
+export const createTypescriptLoader = (
+  ports: TypescriptPorts,
+): (() => Promise<TypescriptVersionModule>) =>
+  createTypescriptModuleLoader({ ...ports, schema: versionModuleSchema });
 
 export const loadInstalledTypescript = createTypescriptLoader({
   locate: locateInstalledPackage,

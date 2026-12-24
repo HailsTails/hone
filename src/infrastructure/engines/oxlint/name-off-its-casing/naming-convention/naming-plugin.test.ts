@@ -16,7 +16,11 @@ describe("Oxlint naming convention adapter", () => {
   });
 
   it("executes syntax-only naming selectors without TypeScript parser services", async () => {
-    const toolchain = readOxlintToolchain({ folder: import.meta.dirname, peerFolders: [] });
+    const toolchain = readOxlintToolchain({
+      folder: import.meta.dirname,
+      peerFolders: [],
+      typeNeed: "needs-no-types",
+    });
     assert(toolchain.outcome === "ok");
 
     const sites = await runOxlint({

@@ -137,18 +137,21 @@ const createScratch = () => {
 const EXPLICIT_ANY = {
   code: "typescript(no-explicit-any)",
   message: expect.any(String),
+  help: expect.any(String),
   labels: expect.any(Array),
 };
 
 const MAX_PARAMS = {
   code: "eslint(max-params)",
   message: expect.any(String),
+  help: expect.any(String),
   labels: expect.any(Array),
 };
 
 const PARAM_REASSIGN = {
   code: "eslint(no-param-reassign)",
   message: expect.any(String),
+  help: expect.any(String),
   labels: expect.any(Array),
 };
 
@@ -196,7 +199,11 @@ describe("the Oxlint projection's scoped overrides, under real Oxlint", () => {
       const removed = directoryTree.remove({ path: scratch });
       expect(removed).toEqual({ outcome: "ok", value: undefined });
     });
-    const cli = readOxlintToolchain({ folder: INSTALL_ROOT, peerFolders: [] });
+    const cli = readOxlintToolchain({
+      folder: INSTALL_ROOT,
+      peerFolders: [],
+      typeNeed: "needs-no-types",
+    });
     assert(cli.outcome === "ok");
     const written = writeProjectedScratch({ scratch, file });
 
@@ -230,7 +237,11 @@ describe("the Oxlint projection's scoped overrides, under real Oxlint", () => {
         const removed = directoryTree.remove({ path: scratch });
         expect(removed).toEqual({ outcome: "ok", value: undefined });
       });
-      const cli = readOxlintToolchain({ folder: INSTALL_ROOT, peerFolders: [] });
+      const cli = readOxlintToolchain({
+        folder: INSTALL_ROOT,
+        peerFolders: [],
+        typeNeed: "needs-no-types",
+      });
       assert(cli.outcome === "ok");
       const written = writeProjectedScratch({ scratch, file });
 

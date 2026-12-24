@@ -1,0 +1,479 @@
+import { afterEach, assert, describe, expect, it, vi } from "vitest";
+
+import { createRepoPath } from "../../../../../domain/repository/repo-path.ts";
+import { everyOk } from "../../../../../domain/settings/every-ok.ts";
+import { absolutePathSchema } from "../../../../content-files/absolute-path.ts";
+import * as temporaryDirectory from "../../../../node/file-system/temporary-directory-port.ts";
+import type { TypedOxlintRule } from "../selected-rule.ts";
+import * as batches from "./oxlint-batches.ts";
+import * as command from "./oxlint-command.ts";
+import { createSlashedPath } from "./slashed-path.ts";
+import { createRunTypedOxlint } from "./typed-oxlint.ts";
+import type { ReadTsconfig } from "./typescript-compiler.ts";
+
+afterEach(() => vi.restoreAllMocks());
+
+const REPO_ROOT = absolutePathSchema.parse(import.meta.dirname);
+
+const SLASHED_ROOT = createSlashedPath([REPO_ROOT]);
+
+const FLOATING: TypedOxlintRule = {
+  kind: "typed",
+  id: "typescript/no-floating-promises",
+  options: [],
+};
+
+const COVERS_EVERY_FILE: ReadTsconfig = () => ({
+  files: new Set([
+    `${SLASHED_ROOT}/api/a.ts`,
+    `${SLASHED_ROOT}/web/a.ts`,
+    `${SLASHED_ROOT}/web/b.ts`,
+  ]),
+  references: [],
+});
+
+describe("createRunTypedOxlint", () => {
+  it("gives each finding's file, rule and place", () => {
+    const folder = absolutePathSchema.parse(`${REPO_ROOT}/web`);
+    const file = createRepoPath("web/a.ts");
+    assert(file.outcome === "ok");
+    const run = vi.spyOn(command, "runTypedOxlintCommand").mockReturnValue({
+      outcome: "ok",
+      value:
+        '{"diagnostics":[{"filename":"a.ts","code":"typescript(no-floating-promises)","message":"Unhandled","labels":[{"span":{"offset":1,"line":2,"length":7}}]}],"number_of_files":1,"number_of_rules":1}',
+    });
+    const runTyped = createRunTypedOxlint({ readTsconfig: COVERS_EVERY_FILE });
+
+    const observed = runTyped({
+      cli: "/oxlint",
+      folder,
+      repoRoot: REPO_ROOT,
+      rules: [FLOATING],
+      sources: [{ file: file.value, fileName: "a.ts", source: "\nstart();" }],
+    });
+
+    expect(observed).toEqual({
+      outcome: "ok",
+      value: {
+        sites: [
+          {
+            file: file.value,
+            rule: "typescript/no-floating-promises",
+            line: 2,
+            column: 1,
+            spanText: "start()",
+          },
+        ],
+        unread: [],
+        withoutTypes: [],
+      },
+    });
+    expect(run).toHaveBeenCalledExactlyOnceWith({
+      cli: "/oxlint",
+      folder,
+      arguments: expect.arrayContaining(["--type-aware", "--no-ignore", "a.ts"]),
+    });
+  });
+
+  it("places a finding in a file with a byte order mark, which the type checker doesn't count", () => {
+    const file = createRepoPath("web/a.ts");
+    assert(file.outcome === "ok");
+    vi.spyOn(command, "runTypedOxlintCommand").mockReturnValue({
+      outcome: "ok",
+      value:
+        '{"diagnostics":[{"filename":"web/a.ts","code":"typescript(no-floating-promises)","message":"Unhandled","labels":[{"span":{"offset":0,"line":1,"length":7}}]}],"number_of_files":1,"number_of_rules":1}',
+    });
+    const runTyped = createRunTypedOxlint({ readTsconfig: COVERS_EVERY_FILE });
+
+    const observed = runTyped({
+      cli: "/oxlint",
+      folder: REPO_ROOT,
+      repoRoot: REPO_ROOT,
+      rules: [FLOATING],
+      sources: [{ file: file.value, fileName: "web/a.ts", source: "\uFEFFstart();" }],
+    });
+
+    const place = { line: 1, column: 1, spanText: "start()" };
+    expect(observed).toEqual({
+      outcome: "ok",
+      value: {
+        sites: [{ file: file.value, rule: FLOATING.id, ...place }],
+        unread: [],
+        withoutTypes: [],
+      },
+    });
+  });
+
+  it("runs every batch and joins what each one found", () => {
+    const paths = everyOk({
+      entries: ["web/a.ts", "web/b.ts"] as const,
+      resolve: createRepoPath,
+    });
+    assert(paths.outcome === "ok");
+    const [first, second] = paths.value;
+    vi.spyOn(batches, "createBatchBudget").mockReturnValue({
+      initialCost: 0,
+      limit: 1,
+      measureOperand: () => 1,
+    });
+    vi.spyOn(command, "runTypedOxlintCommand")
+      .mockReturnValueOnce({
+        outcome: "ok",
+        value:
+          '{"diagnostics":[{"filename":"web/a.ts","code":"typescript(no-floating-promises)","message":"Unhandled","labels":[{"span":{"offset":0,"line":1,"length":3}}]}],"number_of_files":1,"number_of_rules":1}',
+      })
+      .mockReturnValueOnce({
+        outcome: "ok",
+        value:
+          '{"diagnostics":[{"filename":"web/b.ts","code":"typescript(no-floating-promises)","message":"Unhandled","labels":[{"span":{"offset":0,"line":1,"length":3}}]}],"number_of_files":1,"number_of_rules":1}',
+      });
+    const runTyped = createRunTypedOxlint({ readTsconfig: COVERS_EVERY_FILE });
+
+    const observed = runTyped({
+      cli: "/oxlint",
+      folder: REPO_ROOT,
+      repoRoot: REPO_ROOT,
+      rules: [FLOATING],
+      sources: [
+        { file: first, fileName: "web/a.ts", source: "a()" },
+        { file: second, fileName: "web/b.ts", source: "b()" },
+      ],
+    });
+
+    const place = { rule: FLOATING.id, line: 1, column: 1 };
+    expect(observed).toEqual({
+      outcome: "ok",
+      value: {
+        sites: [
+          { ...place, file: first, spanText: "a()" },
+          { ...place, file: second, spanText: "b()" },
+        ],
+        unread: [],
+        withoutTypes: [],
+      },
+    });
+  });
+
+  it.each([
+    { name: "the temporary folder can't be made", kind: "temporary-directory-failed" },
+    { name: "its configuration can't be written there", kind: "tool-failed" },
+  ] as const)("fails as the tool when $name", ({ kind }) => {
+    const file = createRepoPath("web/a.ts");
+    assert(file.outcome === "ok");
+    vi.spyOn(temporaryDirectory, "withTemporaryDirectory").mockReturnValue({
+      outcome: "failed",
+      error: { kind, detail: "no space left on device" },
+    });
+    const runTyped = createRunTypedOxlint({ readTsconfig: COVERS_EVERY_FILE });
+
+    const observed = runTyped({
+      cli: "/oxlint",
+      folder: REPO_ROOT,
+      repoRoot: REPO_ROOT,
+      rules: [FLOATING],
+      sources: [{ file: file.value, fileName: "web/a.ts", source: "" }],
+    });
+
+    expect(observed).toEqual({
+      outcome: "failed",
+      error: { kind: "tool-failed", detail: "no space left on device" },
+    });
+  });
+
+  it("leaves a file no tsconfig covers unread, and starts no Oxlint for it", () => {
+    const file = createRepoPath("tools/build.ts");
+    assert(file.outcome === "ok");
+    const run = vi.spyOn(command, "runTypedOxlintCommand");
+    const runTyped = createRunTypedOxlint({ readTsconfig: () => undefined });
+
+    const observed = runTyped({
+      cli: "/oxlint",
+      folder: REPO_ROOT,
+      repoRoot: REPO_ROOT,
+      rules: [FLOATING],
+      sources: [{ file: file.value, fileName: "tools/build.ts", source: "start();" }],
+    });
+
+    expect(observed).toEqual({
+      outcome: "ok",
+      value: {
+        sites: [],
+        unread: [file.value],
+        withoutTypes: [{ reason: "no-tsconfig", file: file.value }],
+      },
+    });
+    expect(run).not.toHaveBeenCalled();
+  });
+
+  it("leaves unread only the files of the tsconfig the type checker refused, keeping the findings in the others", () => {
+    const paths = everyOk({
+      entries: ["api/a.ts", "web/a.ts", "web/b.ts"] as const,
+      resolve: createRepoPath,
+    });
+    assert(paths.outcome === "ok");
+    const [api, web, secondWeb] = paths.value;
+    vi.spyOn(command, "runTypedOxlintCommand").mockReturnValue({
+      outcome: "ok",
+      value:
+        '{"diagnostics":[{"filename":"web/tsconfig.json","code":"typescript(tsconfig-error)","message":"Invalid tsconfig","help":"Option baseUrl is removed","labels":[]},{"filename":"api/a.ts","code":"typescript(no-floating-promises)","message":"Unhandled","labels":[{"span":{"offset":0,"line":1,"length":3}}]}],"number_of_files":3,"number_of_rules":1}',
+    });
+    const runTyped = createRunTypedOxlint({ readTsconfig: COVERS_EVERY_FILE });
+
+    const observed = runTyped({
+      cli: "/oxlint",
+      folder: REPO_ROOT,
+      repoRoot: REPO_ROOT,
+      rules: [FLOATING],
+      sources: [
+        { file: api, fileName: "api/a.ts", source: "a()" },
+        { file: web, fileName: "web/a.ts", source: "" },
+        { file: secondWeb, fileName: "web/b.ts", source: "" },
+      ],
+    });
+
+    expect(observed).toEqual({
+      outcome: "ok",
+      value: {
+        sites: [{ file: api, rule: FLOATING.id, line: 1, column: 1, spanText: "a()" }],
+        unread: [web, secondWeb],
+        withoutTypes: [
+          {
+            reason: "tsconfig-invalid",
+            tsconfig: "web/tsconfig.json",
+            detail: "Option baseUrl is removed",
+            files: 2,
+          },
+        ],
+      },
+    });
+  });
+
+  it("leaves every file unread when the type checker refused a config that covers none of them", () => {
+    const file = createRepoPath("web/a.ts");
+    assert(file.outcome === "ok");
+    vi.spyOn(command, "runTypedOxlintCommand").mockReturnValue({
+      outcome: "ok",
+      value:
+        '{"diagnostics":[{"filename":"/elsewhere/tsconfig.json","code":"typescript(tsconfig-error)","message":"Invalid tsconfig","labels":[]}],"number_of_files":1,"number_of_rules":1}',
+    });
+    const runTyped = createRunTypedOxlint({ readTsconfig: COVERS_EVERY_FILE });
+
+    const observed = runTyped({
+      cli: "/oxlint",
+      folder: REPO_ROOT,
+      repoRoot: REPO_ROOT,
+      rules: [FLOATING],
+      sources: [{ file: file.value, fileName: "web/a.ts", source: "" }],
+    });
+
+    expect(observed).toEqual({
+      outcome: "ok",
+      value: {
+        sites: [],
+        unread: [file.value],
+        withoutTypes: [
+          {
+            reason: "program-failed",
+            detail: "/elsewhere/tsconfig.json: Invalid tsconfig",
+            files: 1,
+          },
+        ],
+      },
+    });
+  });
+
+  it("leaves every file unread when the type checker stopped", () => {
+    const file = createRepoPath("web/a.ts");
+    assert(file.outcome === "ok");
+    vi.spyOn(command, "runTypedOxlintCommand").mockReturnValue({
+      outcome: "failed",
+      error: { kind: "stopped", detail: "out of memory" },
+    });
+    const runTyped = createRunTypedOxlint({ readTsconfig: COVERS_EVERY_FILE });
+
+    const observed = runTyped({
+      cli: "/oxlint",
+      folder: REPO_ROOT,
+      repoRoot: REPO_ROOT,
+      rules: [FLOATING],
+      sources: [{ file: file.value, fileName: "web/a.ts", source: "" }],
+    });
+
+    expect(observed).toEqual({
+      outcome: "ok",
+      value: {
+        sites: [],
+        unread: [file.value],
+        withoutTypes: [{ reason: "program-failed", detail: "out of memory", files: 1 }],
+      },
+    });
+  });
+
+  it.each([
+    { name: "files", output: '{"diagnostics":[],"number_of_files":0,"number_of_rules":1}' },
+    { name: "rules", output: '{"diagnostics":[],"number_of_files":1,"number_of_rules":0}' },
+  ])("fails as the tool when Oxlint measured fewer $name than asked", ({ output }) => {
+    const file = createRepoPath("web/a.ts");
+    assert(file.outcome === "ok");
+    vi.spyOn(command, "runTypedOxlintCommand").mockReturnValue({ outcome: "ok", value: output });
+    const runTyped = createRunTypedOxlint({ readTsconfig: COVERS_EVERY_FILE });
+
+    const observed = runTyped({
+      cli: "/oxlint",
+      folder: REPO_ROOT,
+      repoRoot: REPO_ROOT,
+      rules: [FLOATING],
+      sources: [{ file: file.value, fileName: "web/a.ts", source: "" }],
+    });
+
+    expect(observed).toEqual({
+      outcome: "failed",
+      error: { kind: "tool-failed", detail: expect.stringMatching(/^Oxlint\b/u) },
+    });
+  });
+
+  it("fails as the tool when TypeScript throws while reading a tsconfig", () => {
+    const file = createRepoPath("web/a.ts");
+    assert(file.outcome === "ok");
+    const readTsconfig = vi.fn<ReadTsconfig>().mockThrow(new Error("unreadable config"));
+    const runTyped = createRunTypedOxlint({ readTsconfig });
+
+    const observed = runTyped({
+      cli: "/oxlint",
+      folder: REPO_ROOT,
+      repoRoot: REPO_ROOT,
+      rules: [FLOATING],
+      sources: [{ file: file.value, fileName: "web/a.ts", source: "" }],
+    });
+
+    expect(observed).toEqual({
+      outcome: "failed",
+      error: { kind: "tool-failed", detail: "unreadable config" },
+    });
+  });
+
+  it("gives a finding to the file it names among several", () => {
+    const paths = everyOk({ entries: ["web/a.ts", "web/b.ts"] as const, resolve: createRepoPath });
+    assert(paths.outcome === "ok");
+    const [first, second] = paths.value;
+    vi.spyOn(command, "runTypedOxlintCommand").mockReturnValue({
+      outcome: "ok",
+      value:
+        '{"diagnostics":[{"filename":"web/b.ts","code":"typescript(no-floating-promises)","message":"Unhandled","labels":[{"span":{"offset":0,"line":1,"length":7}}]}],"number_of_files":2,"number_of_rules":1}',
+    });
+    const runTyped = createRunTypedOxlint({ readTsconfig: COVERS_EVERY_FILE });
+
+    const observed = runTyped({
+      cli: "/oxlint",
+      folder: REPO_ROOT,
+      repoRoot: REPO_ROOT,
+      rules: [FLOATING],
+      sources: [
+        { file: first, fileName: "web/a.ts", source: "start();" },
+        { file: second, fileName: "web/b.ts", source: "start();" },
+      ],
+    });
+
+    const site = { rule: FLOATING.id, line: 1, column: 1, spanText: "start()" };
+    expect(observed).toEqual({
+      outcome: "ok",
+      value: { sites: [{ ...site, file: second }], unread: [], withoutTypes: [] },
+    });
+  });
+
+  it("fails as the tool when Oxlint's output cannot be read", () => {
+    const file = createRepoPath("web/a.ts");
+    assert(file.outcome === "ok");
+    vi.spyOn(command, "runTypedOxlintCommand").mockReturnValue({
+      outcome: "ok",
+      value: '{"diagnostics":[',
+    });
+    const runTyped = createRunTypedOxlint({ readTsconfig: COVERS_EVERY_FILE });
+
+    const observed = runTyped({
+      cli: "/oxlint",
+      folder: REPO_ROOT,
+      repoRoot: REPO_ROOT,
+      rules: [FLOATING],
+      sources: [{ file: file.value, fileName: "web/a.ts", source: "" }],
+    });
+
+    expect(observed).toEqual({
+      outcome: "failed",
+      error: { kind: "tool-failed", detail: '{"diagnostics":[' },
+    });
+  });
+
+  it("names a refused tsconfig that the type checker names by its whole path", () => {
+    const file = createRepoPath("web/a.ts");
+    assert(file.outcome === "ok");
+    vi.spyOn(command, "runTypedOxlintCommand").mockReturnValue({
+      outcome: "ok",
+      value: `{"diagnostics":[{"filename":"${SLASHED_ROOT}/web/tsconfig.json","code":"typescript(tsconfig-error)","message":"Invalid tsconfig","labels":[]}],"number_of_files":1,"number_of_rules":1}`,
+    });
+    const runTyped = createRunTypedOxlint({ readTsconfig: COVERS_EVERY_FILE });
+
+    const observed = runTyped({
+      cli: "/oxlint",
+      folder: REPO_ROOT,
+      repoRoot: REPO_ROOT,
+      rules: [FLOATING],
+      sources: [{ file: file.value, fileName: "web/a.ts", source: "" }],
+    });
+
+    const detail = "Invalid tsconfig";
+    const tsconfig = "web/tsconfig.json";
+    expect(observed).toEqual({
+      outcome: "ok",
+      value: {
+        sites: [],
+        unread: [file.value],
+        withoutTypes: [{ reason: "tsconfig-invalid", tsconfig, detail, files: 1 }],
+      },
+    });
+  });
+
+  it("keeps the files of one tsconfig together, so batches rebuild as few programs as they can", () => {
+    const paths = everyOk({
+      entries: ["web/a.ts", "api/a.ts", "web/b.ts"] as const,
+      resolve: createRepoPath,
+    });
+    assert(paths.outcome === "ok");
+    const [web, api, secondWeb] = paths.value;
+    const run = vi.spyOn(command, "runTypedOxlintCommand").mockReturnValue({
+      outcome: "ok",
+      value: '{"diagnostics":[],"number_of_files":3,"number_of_rules":1}',
+    });
+    const runTyped = createRunTypedOxlint({ readTsconfig: COVERS_EVERY_FILE });
+
+    runTyped({
+      cli: "/oxlint",
+      folder: REPO_ROOT,
+      repoRoot: REPO_ROOT,
+      rules: [FLOATING],
+      sources: [
+        { file: web, fileName: "web/a.ts", source: "" },
+        { file: api, fileName: "api/a.ts", source: "" },
+        { file: secondWeb, fileName: "web/b.ts", source: "" },
+      ],
+    });
+
+    expect(run).toHaveBeenCalledExactlyOnceWith({
+      cli: "/oxlint",
+      folder: REPO_ROOT,
+      arguments: [
+        "--config",
+        expect.stringMatching(/\.oxlintrc\.json$/u),
+        "--disable-nested-config",
+        "--no-error-on-unmatched-pattern",
+        "--no-ignore",
+        "--type-aware",
+        "--format=json",
+        "--",
+        "web/a.ts",
+        "web/b.ts",
+        "api/a.ts",
+      ],
+    });
+  });
+});

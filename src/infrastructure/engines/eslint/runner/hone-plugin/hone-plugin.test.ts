@@ -447,7 +447,7 @@ describe("honePluginFailureText", () => {
         reuses: "typescript-eslint",
         rule: "await-thenable",
       },
-      text: "the piece /install/src/infrastructure/engines/eslint/test-switched-off/skipped-tests/piece.json cannot be built: the reused rule await-thenable needs type information, which the eslint engine does not give a rule",
+      text: "the piece /install/src/infrastructure/engines/eslint/test-switched-off/skipped-tests/piece.json cannot be built: the reused rule await-thenable needs type information, which the eslint engine does not give a rule; if Oxlint has the rule, run the check on the oxlint engine",
     },
     {
       failure: { kind: "check-rule-missing", ruleId: "hone/test-switched-off#skipped-tests" },

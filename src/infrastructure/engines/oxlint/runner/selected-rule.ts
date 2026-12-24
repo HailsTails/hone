@@ -12,7 +12,10 @@ import type { CheckBinding } from "../../../../domain/runner/check-binding.ts";
 import type { RunnerFailure } from "../../../../domain/runner/runner-failure.ts";
 import type { ReadonlyJsonValue } from "../../../../domain/settings/json-values/json-value.ts";
 import { createDefaultPathPort } from "../../../node/path-port.ts";
-import { mapRuleOptionsToTypeNeed } from "../../protocol/plugin-settings/naming-type-filter.ts";
+import {
+  mapRuleOptionsToTypeNeed,
+  type TypeNeed,
+} from "../../protocol/plugin-settings/naming-type-filter.ts";
 import {
   optionsByEditionSchema,
   ruleOptionsOf,
@@ -22,6 +25,7 @@ import {
   typescriptEslintClassOptions,
   typescriptEslintNamingOptions,
 } from "../../protocol/plugin-settings/typescript-eslint-options.ts";
+import { REPORT_FILTERS, type ReportFilter } from "./report-filter.ts";
 
 const createArguments = (options: HoneCheckOptions): readonly ReadonlyJsonValue[] => {
   switch (options.kind) {
@@ -43,14 +47,12 @@ const createArguments = (options: HoneCheckOptions): readonly ReadonlyJsonValue[
   }
 };
 
-const OXLINT_RULES = [
+export const UNTYPED_RULES = [
   "typescript/no-explicit-any",
   "eslint/max-params",
   "eslint/no-param-reassign",
   "eslint/no-nested-ternary",
 ] as const;
-
-type OxlintRule = (typeof OXLINT_RULES)[number];
 
 export const mapToShortRuleId = (id: string): string => id.replace(/^eslint\//u, "");
 
@@ -60,7 +62,11 @@ const optionFields = {
 };
 
 const settingsSchema = z.union([
-  z.strictObject({ rule: z.enum(OXLINT_RULES), ...optionFields }),
+  z.strictObject({
+    rule: z.string().regex(/^[a-z][a-z0-9-]*\/[a-z0-9-]+$/u),
+    leavesOut: z.enum(REPORT_FILTERS).optional(),
+    ...optionFields,
+  }),
   z.strictObject({
     pluginNamespace: z.string().regex(/^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/),
     rule: z.string().min(1),
@@ -74,7 +80,7 @@ const settingsSchema = z.union([
 
 const path = createDefaultPathPort({});
 
-const createPieceFailure = (request: {
+export const createPieceFailure = (request: {
   readonly pieceRoot: string;
   readonly detail: string;
 }): Result<never, RunnerFailure> => ({
@@ -85,17 +91,37 @@ const createPieceFailure = (request: {
 export type SelectedOxlintRule =
   | {
       readonly kind: "native";
-      readonly id: OxlintRule;
+      readonly id: string;
+      readonly leavesOut?: ReportFilter;
+      readonly options: readonly ReadonlyJsonValue[];
+    }
+  | {
+      readonly kind: "typed";
+      readonly id: string;
+      readonly leavesOut?: ReportFilter;
       readonly options: readonly ReadonlyJsonValue[];
     }
   | {
       readonly kind: "plugin";
+      readonly leavesOut?: undefined;
       readonly namespace: string;
       readonly peerFolder?: string;
       readonly id: string;
       readonly module: string;
       readonly options: readonly ReadonlyJsonValue[];
     };
+
+export type TypedOxlintRule = Extract<SelectedOxlintRule, { readonly kind: "typed" }>;
+
+export const listTypedRules = (rules: readonly SelectedOxlintRule[]): readonly TypedOxlintRule[] =>
+  rules.filter((rule) => rule.kind === "typed");
+
+export const listUntypedRules = (
+  rules: readonly SelectedOxlintRule[],
+): readonly SelectedOxlintRule[] => rules.filter((rule) => rule.kind !== "typed");
+
+export const mapRulesToTypeNeed = (rules: readonly SelectedOxlintRule[]): TypeNeed =>
+  listTypedRules(rules).length === 0 ? "needs-no-types" : "needs-types";
 
 export const listPeerFolders = (rules: readonly SelectedOxlintRule[]): readonly string[] =>
   rules.flatMap((rule) =>
@@ -123,7 +149,14 @@ export const readRule = (request: {
       ? ruleOptionsOf({ settings, edition: binding.edition })
       : createArguments(checkOptions);
   if (!("pluginNamespace" in settings)) {
-    return { outcome: "ok", value: { kind: "native", id: settings.rule, options } };
+    const { rule: id, leavesOut } = settings;
+    const native = { id, options, ...(leavesOut === undefined ? {} : { leavesOut }) };
+    return {
+      outcome: "ok",
+      value: UNTYPED_RULES.some((rule) => rule === id)
+        ? { kind: "native", ...native }
+        : { kind: "typed", ...native },
+    };
   }
   if (createRuleSetFacts(binding).checks === "pieces") {
     return createPieceFailure({
