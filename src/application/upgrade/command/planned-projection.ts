@@ -9,6 +9,7 @@ import { createRunLoadFailure } from "../../../domain/report/run-load-failure.ts
 import type { RunLoadFailure } from "../../../domain/report/run-load-failure.ts";
 import type { AbsolutePath } from "../../../domain/repository/absolute-path-types.ts";
 import type { CheckedTree } from "../../../domain/repository/checked-tree.ts";
+import type { RepoPath } from "../../../domain/repository/repo-path-types.ts";
 import type { Result } from "../../../domain/result.ts";
 import type { ProjectionEntry } from "../../../domain/runner/checks-run-report.ts";
 import { SETTINGS_FILE_NAME } from "../../../domain/settings/settings-file.ts";
@@ -50,6 +51,7 @@ type Context = PlannedProjectionPorts & {
   readonly command: Pick<CommandRequest, "fileText" | "git" | "moduleUrl" | "modules" | "path">;
   readonly repoRoot: AbsolutePath;
   readonly installRoot: AbsolutePath;
+  readonly settingsFile: RepoPath;
 };
 
 const refusedBy = (request: {
@@ -121,6 +123,7 @@ const readPlannedTree = (
     excluded: settings.selection.excluded,
     fixtures: settings.conventions.fixtures,
     eslintConfigRoots: settings.selection.eslintConfigRoots,
+    settingsFile: request.settingsFile,
   });
   return tree.outcome === "failed"
     ? refusedBy({ failure: createRunLoadFailure({ source: tree.error }) })

@@ -1,9 +1,10 @@
-import { describe, expect, it, vi } from "vitest";
+import { assert, describe, expect, it, vi } from "vitest";
 
 import type { PathPort } from "../application/ports/host/path-port.ts";
 import type { ProcessPort } from "../application/ports/host/process-port.ts";
 import type { LoadFailure } from "../domain/command-line/load-failure.ts";
 import type { RunLoadFailure } from "../domain/report/run-load-failure.ts";
+import { createRepoPath } from "../domain/repository/repo-path.ts";
 import { loadFailureOutcome } from "../infrastructure/command-line/outcomes/command-outcome.ts";
 import { mapRunLoadFailureToOutcome } from "../infrastructure/command-line/run-path/run-load-failure-outcome.ts";
 import {
@@ -154,9 +155,15 @@ describe("commandOf", () => {
   });
 
   it("prints a run failure the run gives, with no upgrade command when no repository was located", async () => {
+    const settingsFile = createRepoPath("hone.config.json");
+    assert(settingsFile.outcome === "ok");
     const failure: RunLoadFailure = {
       context: "command-line",
-      failure: { kind: "not-ready-yet", what: { thing: "command", command: "split-records" } },
+      failure: {
+        kind: "not-ready-yet",
+        what: { thing: "command", command: "split-records" },
+        settingsFile: settingsFile.value,
+      },
     };
     const expected = mapRunLoadFailureToOutcome({ failure, upgradeCommand: undefined });
 

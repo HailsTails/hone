@@ -9,7 +9,6 @@ import {
 import type { RecordsFolderFailure } from "../../../domain/records/records-folder-failure.ts";
 import type { FieldRefused } from "../../../domain/report/field-refused.ts";
 import type { RepoPath } from "../../../domain/repository/repo-path-types.ts";
-import { SETTINGS_FILE_NAME } from "../../../domain/settings/settings-file.ts";
 import { mapFieldRefusedToFields } from "../field-refused-fields.ts";
 import { onOneLine, quoted } from "../printed-text.ts";
 import { recordsFileText } from "../records/record-lines.ts";
@@ -33,7 +32,7 @@ const mapDocumentRefusalToText = (request: {
     case "not-a-records-file":
       return lead;
     case "unknown-rule-set":
-      return `${lead} ${refusal.ruleSet}: no check this run reads comes from that rule set; declare it in ${SETTINGS_FILE_NAME} and list its checks, or remove its records`;
+      return `${lead} ${refusal.ruleSet}: no check this run reads comes from that rule set; declare it in ${refusal.settingsFile} and list its checks, or remove its records`;
     case "document-refused":
       return `${lead} ${onOneLine({ text: refusal.fields.map((field) => mapFieldToText({ field })).join(", ") })}`;
   }

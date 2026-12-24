@@ -231,7 +231,7 @@ const createUpgradeEffects = (request: UpgradeInput): ProofEffects & RemovalEffe
     directoryRemoval: request.ports.directoryRemoval,
   });
 
-const projectionFilesFor = (request: UpgradeInput): ProjectionFilesOf =>
+const createProjectionFiles = (request: UpgradeInput): ProjectionFilesOf =>
   createPlannedProjection({
     command: request.command,
     repoRoot: request.located.repoRoot,
@@ -243,6 +243,7 @@ const projectionFilesFor = (request: UpgradeInput): ProjectionFilesOf =>
     settingsSourcesOf: request.ports.settingsSourcesOf,
     checkPieceSourceOf: request.ports.checkPieceSourceOf,
     namedEngine: request.ports.namedEngine,
+    settingsFile: request.settingsFile,
   });
 
 const runFoundTreeVersionTwo = async (request: {
@@ -296,7 +297,7 @@ type PreparedInput = Pick<UpgradeInput, "command" | "ports" | "located"> & {
 };
 
 type VersionOneBeforeRequest = PreparedInput &
-  Pick<UpgradeInput, "measureVersionOne" | "versionOneProjectionFile"> & {
+  Pick<UpgradeInput, "measureVersionOne" | "versionOneProjectionFile" | "settingsFile"> & {
     readonly projectionFileText: ProjectedFileTextPort;
   };
 
@@ -329,6 +330,7 @@ export const createUpgradeBeforeInput = (
       projectionFile: request.versionOneProjectionFile,
     }),
     projectionFile: request.versionOneProjectionFile,
+    settingsFile: request.settingsFile,
   };
 };
 
@@ -394,7 +396,7 @@ const createProofRequest = (
     versionOne,
     repoRoot: located.repoRoot,
     trackedPaths: prepared.trackedPaths,
-    projectionFilesOf: projectionFilesFor(request),
+    projectionFilesOf: createProjectionFiles(request),
     settingsFormat: ports.settingsFormat,
     settingsFile: request.settingsFile,
     recordsFolder: request.recordsFolder,

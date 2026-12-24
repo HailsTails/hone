@@ -132,14 +132,23 @@ describe("mapHoneRecordsFailureToFields, records documents refused", () => {
     ]);
   });
 
-  it("words records of a rule set no check comes from", () => {
+  it("words records of a rule set no check comes from, naming the settings file the run read", () => {
     const file = createRepoPath("hone-records/acme/debt/console-output.json");
     assert(file.outcome === "ok");
     const acme = createRuleSetName("acme");
     assert(acme.outcome === "ok");
+    const settingsFile = createRepoPath("config/hone.config.json");
+    assert(settingsFile.outcome === "ok");
     const failure: HoneRecordsFailure = {
       kind: "records-documents",
-      refusals: [{ kind: "unknown-rule-set", file: file.value, ruleSet: acme.value }],
+      refusals: [
+        {
+          kind: "unknown-rule-set",
+          file: file.value,
+          ruleSet: acme.value,
+          settingsFile: settingsFile.value,
+        },
+      ],
     };
 
     const worded = mapHoneRecordsFailureToFields({ failure });
@@ -147,7 +156,7 @@ describe("mapHoneRecordsFailureToFields, records documents refused", () => {
     expect(worded).toEqual([
       "records-refused",
       expect.stringMatching(
-        /^hone-records\/acme\/debt\/console-output\.json unknown-rule-set acme: .*\bhone\.config\.json\b/u,
+        /^hone-records\/acme\/debt\/console-output\.json unknown-rule-set acme: .*; declare it in config\/hone\.config\.json and\b/u,
       ),
     ]);
   });

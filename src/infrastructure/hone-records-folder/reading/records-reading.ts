@@ -39,7 +39,8 @@ type Judged =
   | { readonly placed: "record"; readonly record: PlacedRecord }
   | { readonly placed: "refused"; readonly refused: RefusedRecord };
 
-type ReadingLookups = RecordLookups & Pick<SymptomCatalogue, "symptoms">;
+type ReadingLookups = RecordLookups &
+  Pick<SymptomCatalogue, "symptoms"> & { readonly settingsFile: RepoPath };
 
 const mapSymptomsToReadOwners = (request: {
   readonly symptoms: readonly Symptom[];
@@ -48,6 +49,7 @@ const mapSymptomsToReadOwners = (request: {
 
 const mapDocumentToEntries = (request: {
   readonly recordsFolder: RepoPath;
+  readonly settingsFile: RepoPath;
   readonly document: RecordsDocument;
   readonly ruleSetsRead: ReadonlySet<RuleSetFacts["owner"]>;
 }): Result<readonly PlacedEntry[], RecordsDocumentRefusal> => {
@@ -59,7 +61,15 @@ const mapDocumentToEntries = (request: {
   const facts =
     standing.standing === "named" ? createRuleSetFacts({ ruleSet: standing.ruleSet }) : undefined;
   if (facts?.read === "with-its-checks" && !request.ruleSetsRead.has(facts.owner)) {
-    return { outcome: "failed", error: { kind: "unknown-rule-set", file, ruleSet: facts.owner } };
+    return {
+      outcome: "failed",
+      error: {
+        kind: "unknown-rule-set",
+        file,
+        ruleSet: facts.owner,
+        settingsFile: request.settingsFile,
+      },
+    };
   }
   const entries = readEntries(request);
   if (entries.outcome === "failed") {
@@ -188,7 +198,12 @@ const createBaseMeasurement = (request: {
   if (base.measured === "no") return { measured: "no", base: base.base };
   const ruleSetsRead = mapSymptomsToReadOwners(lookups);
   const listed = base.documents.map((document) =>
-    mapDocumentToEntries({ recordsFolder: lookups.recordsFolder, document, ruleSetsRead }),
+    mapDocumentToEntries({
+      recordsFolder: lookups.recordsFolder,
+      settingsFile: lookups.settingsFile,
+      document,
+      ruleSetsRead,
+    }),
   );
   const judged = listed.flatMap((entries) =>
     entries.outcome === "ok"
@@ -239,7 +254,12 @@ export const readRecords = (
   const { documents, base, ...lookups } = request;
   const ruleSetsRead = mapSymptomsToReadOwners(lookups);
   const entries = documents.map((document) =>
-    mapDocumentToEntries({ recordsFolder: lookups.recordsFolder, document, ruleSetsRead }),
+    mapDocumentToEntries({
+      recordsFolder: lookups.recordsFolder,
+      settingsFile: lookups.settingsFile,
+      document,
+      ruleSetsRead,
+    }),
   );
   const refusals = entries.flatMap((listed) => (listed.outcome === "failed" ? [listed.error] : []));
   if (refusals.length > 0) {
@@ -261,10 +281,12 @@ export const readRecords = (
 
 export const createRecordsReader = (request: {
   readonly recordsFolder: RepoPath;
+  readonly settingsFile: RepoPath;
 }): RecordsReader => ({
   recordsReadingOf: ({ documents, content, base }) =>
     readRecords({
       recordsFolder: request.recordsFolder,
+      settingsFile: request.settingsFile,
       documents,
       base,
       content,

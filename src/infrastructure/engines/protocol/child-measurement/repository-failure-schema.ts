@@ -19,7 +19,11 @@ const gitFailedDetailSchema = z.discriminatedUnion("kind", [
 
 export const repositoryFailureSchema = z.discriminatedUnion("kind", [
   z.strictObject({ kind: z.literal("git-failed"), detail: gitFailedDetailSchema }),
-  z.strictObject({ kind: z.literal("config-root-untracked"), root: repoPathSchema }),
+  z.strictObject({
+    kind: z.literal("config-root-untracked"),
+    root: repoPathSchema,
+    settingsFile: repoPathSchema,
+  }),
 ]);
 
 export const isGitFailedDetailSchemaEqual: Equal<

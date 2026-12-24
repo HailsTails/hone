@@ -73,6 +73,14 @@ const DEFAULT_FILES = [
   "disciplines.json",
 ] as const;
 
+const MOVED_SETTINGS_FILES = [
+  "hone-records",
+  "config/hone.config.json",
+  "packages/a/disciplines.eslint.mjs",
+  "vendor",
+  "disciplines.json",
+] as const;
+
 const TEAM_FILES = [
   "acme",
   "acme/version-two-names.json",
@@ -124,8 +132,16 @@ const commandOver = (request: {
 });
 
 const PORTS: UpgradePorts = {
-  recordsReader: { recordsReadingOf: vi.fn() },
-  boundCatalogueOf: vi.fn(),
+  recordsReader: {
+    recordsReadingOf: () => ({
+      outcome: "ok",
+      value: { records: [], refused: [], notes: [], base: { measured: "yes", placements: [] } },
+    }),
+  },
+  boundCatalogueOf: () => ({
+    outcome: "ok",
+    value: { held: "catalogue", catalogue: TOOL_CATALOGUE.catalogue },
+  }),
   settingsFormat: {
     fileOf: vi.fn(),
     mapSettingsToDocument: vi.fn(),
@@ -133,7 +149,7 @@ const PORTS: UpgradePorts = {
     readLayersObjectForm: vi.fn(),
     mapLayersToDocument: vi.fn(),
   },
-  settingsSourcesOf: vi.fn(),
+  settingsSourcesOf: () => ({ settingsFile: vi.fn(), ruleSetRoot: vi.fn(), catalogue: vi.fn() }),
   checkPieceSourceOf: vi.fn(),
   namedEngine: { load: vi.fn() },
   versionOneProjectionOf: vi.fn(),
@@ -1371,16 +1387,7 @@ describe("runUpgrade", () => {
     const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
     assert(roots.outcome === "ok");
     const [repoRoot, installRoot] = roots.value;
-    const files = everyOk({
-      entries: [
-        "hone-records",
-        "config/hone.config.json",
-        "packages/a/disciplines.eslint.mjs",
-        "vendor",
-        "disciplines.json",
-      ] as const,
-      resolve: createRepoPath,
-    });
+    const files = everyOk({ entries: MOVED_SETTINGS_FILES, resolve: createRepoPath });
     assert(files.outcome === "ok");
     const [recordsFolder, settingsFile, projectionFile, vendor, versionOneSettings] = files.value;
     const proofOf = vi.fn<UpgradeInput["proofOf"]>().mockResolvedValue(PROOF_CARRIED);
@@ -1394,6 +1401,56 @@ describe("runUpgrade", () => {
     const [[proof]] = proofOf.mock.calls;
 
     expect(proof.settingsFile).toBe(settingsFile);
+  });
+
+  it("hands the planned projection the settings file it was given, for an untracked config root to name", async () => {
+    const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
+    assert(roots.outcome === "ok");
+    const [repoRoot, installRoot] = roots.value;
+    const files = everyOk({ entries: MOVED_SETTINGS_FILES, resolve: createRepoPath });
+    assert(files.outcome === "ok");
+    const [recordsFolder, settingsFile, projectionFile, vendor, versionOneSettings] = files.value;
+    const gone = createRepoPath("packages/gone");
+    assert(gone.outcome === "ok");
+    const proofOf = vi.fn<UpgradeInput["proofOf"]>().mockResolvedValue(PROOF_CARRIED);
+    const input = createUpgradeInput({
+      located: { repoRoot, installRoot },
+      paths: { recordsFolder, settingsFile, projectionFile, vendor, versionOneSettings },
+      path: { join: () => "/install/rules" },
+      proofOf,
+    });
+    await runUpgrade(input);
+    const [[proof]] = proofOf.mock.calls;
+
+    const projected = await proof.projectionFilesOf({
+      settings: {
+        exclude: [],
+        ruleSets: [],
+        checks: [],
+        checkSettings: [],
+        forfeiture: "this-run",
+        forfeitureOverrides: [],
+        reportOutput: "full",
+        checkEditions: "pinned",
+        eslintConfigLookup: { lookup: "detected" },
+        eslintConfigRoots: [gone.value],
+        eslintProjectionKind: "mjs",
+        target: undefined,
+        conventions: { conventions: DEFAULT_CONVENTIONS, declared: [] },
+      },
+      documents: [],
+    });
+
+    expect(projected).toEqual({
+      outcome: "failed",
+      error: {
+        kind: "projection-failed",
+        failure: {
+          context: "repository",
+          failure: { kind: "config-root-untracked", root: gone.value, settingsFile },
+        },
+      },
+    });
   });
 
   it("writes the settings edit prune-debt makes to the settings file it was given, apart from the version 1 projection file", async () => {
@@ -1468,20 +1525,11 @@ describe("runUpgrade", () => {
     ]);
   });
 
-  it("hands the version 1 check the projection file it was given, apart from the settings file", () => {
+  it("hands the version 1 check the projection file and the settings file it was given, each apart", () => {
     const roots = everyOk({ entries: ROOTS, resolve: createAbsoluteRoot });
     assert(roots.outcome === "ok");
     const [repoRoot, installRoot] = roots.value;
-    const files = everyOk({
-      entries: [
-        "hone-records",
-        "config/hone.config.json",
-        "packages/a/disciplines.eslint.mjs",
-        "vendor",
-        "disciplines.json",
-      ] as const,
-      resolve: createRepoPath,
-    });
+    const files = everyOk({ entries: MOVED_SETTINGS_FILES, resolve: createRepoPath });
     assert(files.outcome === "ok");
     const [recordsFolder, settingsFile, projectionFile, vendor, versionOneSettings] = files.value;
     const command = commandOver({ git: createListingGit({ tracked: TRACKED }) });
@@ -1510,7 +1558,10 @@ describe("runUpgrade", () => {
       versionOne: createVersionOneContent({ tool: TOOL_CATALOGUE, teams: [] }),
     });
 
-    expect(beforeInput.projectionFile).toBe(projectionFile);
+    expect([beforeInput.projectionFile, beforeInput.settingsFile]).toEqual([
+      projectionFile,
+      settingsFile,
+    ]);
   });
 
   it("hands the version 1 check the upgrade content, and its settings sources the record kinds Hone's catalogue in it gives", () => {

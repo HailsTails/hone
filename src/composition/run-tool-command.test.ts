@@ -14,6 +14,7 @@ import type { VersionOneCommandRequest } from "../application/ports/version-one-
 import type { Subcommand } from "../domain/command-line/command-options.ts";
 import { createAbsoluteRoot } from "../domain/repository/absolute-path.ts";
 import { createCommit } from "../domain/repository/commit.ts";
+import { createRepoPath } from "../domain/repository/repo-path.ts";
 import { everyOk } from "../domain/settings/every-ok.ts";
 import type { HelpTopic } from "../infrastructure/command-line/arguments/command-line.ts";
 import { runHelpText } from "../infrastructure/command-line/arguments/run-help.ts";
@@ -785,9 +786,12 @@ describe("TOOL_SUBCOMMANDS on a repository holding hone.config.json", () => {
   });
 
   it.each(["split-records"] as const)(
-    "prints one not-ready-yet line naming %s and exits 2",
+    "prints one not-ready-yet line naming %s and the settings file the ports name, and exits 2",
     async (subcommand) => {
       assert(INSTALLED_PORTS.outcome === "ok");
+      const settingsFile = createRepoPath("config/hone.config.json");
+      assert(settingsFile.outcome === "ok");
+      const installed = { ...INSTALLED_PORTS.value, settingsFile: settingsFile.value };
       const processPort = processWith({ arguments: ["--repo", "/repo"] });
       const request = {
         ...commandRequest({ process: processPort }),
@@ -801,7 +805,7 @@ describe("TOOL_SUBCOMMANDS on a repository holding hone.config.json", () => {
         },
       };
 
-      await runSubcommand({ installed: INSTALLED_PORTS.value, subcommand, command: request });
+      await runSubcommand({ installed, subcommand, command: request });
 
       const output = outputOf({ process: processPort });
 
@@ -809,7 +813,7 @@ describe("TOOL_SUBCOMMANDS on a repository holding hone.config.json", () => {
         writes: [
           [
             {
-              text: `load failure: not-ready-yet split-records: this release runs split-records on version 1 files only, and this repository holds hone.config.json
+              text: `load failure: not-ready-yet split-records: this release runs split-records on version 1 files only, and this repository holds config/hone.config.json
 `,
             },
           ],

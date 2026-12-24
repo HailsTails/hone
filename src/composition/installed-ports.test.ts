@@ -238,6 +238,34 @@ describe("createToolPorts", () => {
     });
   });
 
+  it("names the settings file it is given, and hands it to the records reader's refusals", () => {
+    const paths = everyOk({
+      entries: ["config/hone.config.json", "hone-records/acme/debt/loop-keyword.json"] as const,
+      resolve: createRepoPath,
+    });
+    assert(paths.outcome === "ok");
+    const [settingsFile, file] = paths.value;
+    const defaults = everyOk({ entries: TOOL_PATH_TEXTS, resolve: createRepoPath });
+    assert(defaults.outcome === "ok");
+    const ports = createToolPorts({ ...createNodePorts(defaults.value), settingsFile });
+
+    const reading = ports.recordsReader.recordsReadingOf({
+      documents: [{ file, document: { version: 2, records: [] } }],
+      content: createRuleContent({
+        catalogues: [{ ruleSet: TOOL_RULE_SET, catalogue: EMPTY_CATALOGUE }],
+      }),
+      base: { measured: "no", base: { state: "not-given" } },
+    });
+
+    expect([ports.settingsFile, reading]).toEqual([
+      settingsFile,
+      {
+        outcome: "failed",
+        error: [{ kind: "unknown-rule-set", file, ruleSet: "acme", settingsFile }],
+      },
+    ]);
+  });
+
   it("hands on the version 1 paths it is given as the tool's own", () => {
     const movedPaths = [
       "config/disciplines.json",

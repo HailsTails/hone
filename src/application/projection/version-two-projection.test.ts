@@ -297,9 +297,11 @@ describe("createVersionTwoProjection", () => {
   it("fails with the tree's failure and projects nothing when a declared config root holds no tracked file", async () => {
     const web = createRepoPath("packages/web");
     assert(web.outcome === "ok");
+    const settingsFile = createRepoPath("hone.config.json");
+    assert(settingsFile.outcome === "ok");
     const untracked: RunLoadFailure = {
       context: "repository",
-      failure: { kind: "config-root-untracked", root: web.value },
+      failure: { kind: "config-root-untracked", root: web.value, settingsFile: settingsFile.value },
     };
     const paths = everyOk({ entries: [FILE_A, WRITTEN_FILE] as const, resolve: createRepoPath });
     assert(paths.outcome === "ok");

@@ -6,4 +6,8 @@ export type GitFailedDetail = GitFailure | PushRefusal;
 
 export type RepositoryFailure =
   | { readonly kind: "git-failed"; readonly detail: GitFailedDetail }
-  | { readonly kind: "config-root-untracked"; readonly root: RepoPath };
+  | {
+      readonly kind: "config-root-untracked";
+      readonly root: RepoPath;
+      readonly settingsFile: RepoPath;
+    };

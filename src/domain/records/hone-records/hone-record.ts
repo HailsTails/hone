@@ -191,7 +191,12 @@ export type RecordsReading = {
 
 export type RecordsDocumentRefusal =
   | { readonly kind: "not-a-records-file"; readonly file: RepoPath }
-  | { readonly kind: "unknown-rule-set"; readonly file: RepoPath; readonly ruleSet: RuleSetName }
+  | {
+      readonly kind: "unknown-rule-set";
+      readonly file: RepoPath;
+      readonly ruleSet: RuleSetName;
+      readonly settingsFile: RepoPath;
+    }
   | {
       readonly kind: "document-refused";
       readonly file: RepoPath;

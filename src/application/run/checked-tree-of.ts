@@ -23,6 +23,7 @@ type TreeRequest = {
   readonly excluded: readonly RepoPath[];
   readonly fixtures: readonly string[];
   readonly eslintConfigRoots: readonly RepoPath[];
+  readonly settingsFile: RepoPath;
 };
 
 const presenceOf = (
@@ -61,6 +62,14 @@ const createUnlistedTree = (request: {
     kind: "git-failed",
     detail: request.failure,
   },
+});
+
+const createUntrackedRoot = (request: {
+  readonly root: RepoPath;
+  readonly settingsFile: RepoPath;
+}): { readonly outcome: "failed"; readonly error: RepositoryFailure } => ({
+  outcome: "failed",
+  error: { kind: "config-root-untracked", ...request },
 });
 
 export const readCheckedTree = (
@@ -121,5 +130,5 @@ export const readCheckedTree = (
           fixtureFiles,
         },
       }
-    : { outcome: "failed", error: { kind: "config-root-untracked", root: untracked } };
+    : createUntrackedRoot({ root: untracked, settingsFile: request.settingsFile });
 };
