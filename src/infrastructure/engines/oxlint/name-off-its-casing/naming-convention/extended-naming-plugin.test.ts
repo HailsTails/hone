@@ -16,7 +16,11 @@ describe("Oxlint extended naming convention adapter", () => {
   });
 
   it("flags the names typescript-eslint skips beside the ones it checks", async () => {
-    const toolchain = readOxlintToolchain({ folder: import.meta.dirname, peerFolders: [] });
+    const toolchain = readOxlintToolchain({
+      folder: import.meta.dirname,
+      peerFolders: [],
+      typeNeed: "needs-no-types",
+    });
     assert(toolchain.outcome === "ok");
     const rule = "hone-naming/naming-convention";
     const source =

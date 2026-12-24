@@ -35,7 +35,7 @@ import { SETTINGS_FILE_NAME } from "../../../domain/settings/settings-file.ts";
 import { mapRunLoadFailureToLines } from "../load-failures/load-failure-lines.ts";
 import { mapLoadFailureToLines } from "../load-failures/load-failure-text.ts";
 import { replacementText } from "../misnamed-lines.ts";
-import { unmeasuredLine } from "../run-state-lines.ts";
+import { createUnmeasuredLine } from "../run-state-lines.ts";
 import {
   FAULT_IN_HONE,
   mapMappingRefusalToLine,
@@ -431,7 +431,7 @@ const mapCommandRunFailureToLines = (request: {
         `the upgrade's ${command} step could not judge which carried records answer nothing, because this version left this unmeasured:`,
         ...failure.unmeasured.map(
           (unmeasured) =>
-            `  ${unmeasuredLine({ unmeasured, problems: [], projectCommand: PROJECT_COMMAND })}`,
+            `  ${createUnmeasuredLine({ unmeasured, problems: [], projectCommand: PROJECT_COMMAND })}`,
         ),
         FIX_WHAT_IT_NAMES,
       ];

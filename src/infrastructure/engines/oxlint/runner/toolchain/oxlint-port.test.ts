@@ -141,6 +141,31 @@ describe("runOxlint", () => {
     });
   });
 
+  it("gives a rule that needs types the types of the source it lints", async () => {
+    const sites = await runOxlint({
+      cli,
+      resolveFrom: absolutePathSchema.parse(import.meta.dirname),
+      rules: [{ kind: "typed", id: "typescript/no-unsafe-assignment", options: [] }],
+      sources: [
+        { fileName: "src/value.ts", source: 'const value = JSON.parse("1");' },
+        { fileName: "src/safe.ts", source: 'const value: unknown = JSON.parse("1");' },
+      ],
+    });
+
+    expect(sites).toEqual({
+      outcome: "ok",
+      value: [
+        {
+          rule: "typescript/no-unsafe-assignment",
+          index: 0,
+          line: 1,
+          column: 7,
+          spanText: 'value = JSON.parse("1")',
+        },
+      ],
+    });
+  });
+
   it("refuses parser diagnostics", async () => {
     const sites = await runOxlint({
       cli,

@@ -21,7 +21,11 @@ describe("readOxlintToolchain", () => {
       manifests: { read: readManifest },
     });
 
-    const toolchain = readToolchain({ folder: "/repo", peerFolders: ["/install/piece"] });
+    const toolchain = readToolchain({
+      folder: "/repo",
+      peerFolders: ["/install/piece"],
+      typeNeed: "needs-no-types",
+    });
 
     expect(toolchain).toEqual({
       outcome: "failed",
@@ -80,7 +84,11 @@ describe("readOxlintToolchain", () => {
       manifests: { read: readManifest },
     });
 
-    const toolchain = readToolchain({ folder: "/repo", peerFolders: ["/piece"] });
+    const toolchain = readToolchain({
+      folder: "/repo",
+      peerFolders: ["/piece"],
+      typeNeed: "needs-no-types",
+    });
 
     expect({ toolchain, manifests: readManifest.mock.calls }).toEqual({
       toolchain: {
@@ -123,7 +131,11 @@ describe("readOxlintToolchain", () => {
         manifests: { read: readManifest },
       });
 
-      const toolchain = readToolchain({ folder: "/repo", peerFolders: [] });
+      const toolchain = readToolchain({
+        folder: "/repo",
+        peerFolders: [],
+        typeNeed: "needs-no-types",
+      });
 
       expect(toolchain).toEqual({
         outcome: "failed",
@@ -159,7 +171,11 @@ describe("readOxlintToolchain", () => {
       manifests: { read: readManifest },
     });
 
-    const toolchain = readToolchain({ folder: "/repo", peerFolders: [] });
+    const toolchain = readToolchain({
+      folder: "/repo",
+      peerFolders: [],
+      typeNeed: "needs-no-types",
+    });
 
     expect(toolchain).toEqual({
       outcome: "failed",
@@ -174,6 +190,65 @@ describe("readOxlintToolchain", () => {
           },
         ],
       },
+    });
+  });
+
+  it("names the missing tsgolint, read from the repository, when a check needs types", () => {
+    const readManifest = vi
+      .fn<PackageManifestPort["read"]>()
+      .mockReturnValueOnce({ outcome: "ok", value: "/repo/node_modules/oxlint/package.json" })
+      .mockReturnValueOnce({
+        outcome: "failed",
+        error: { kind: "package-manifest-unresolved", detail: "Not installed" },
+      });
+    const read = vi
+      .fn<FileTextPort["read"]>()
+      .mockReturnValue({ outcome: "ok", value: '{"version":"1.95.0"}' });
+    const readToolchain = createReadOxlintToolchain({
+      text: { read },
+      manifests: { read: readManifest },
+    });
+
+    const toolchain = readToolchain({ folder: "/repo", peerFolders: [], typeNeed: "needs-types" });
+
+    expect(toolchain).toEqual({
+      outcome: "failed",
+      error: {
+        kind: "toolchain-unavailable",
+        peers: [
+          {
+            packageName: "oxlint-tsgolint",
+            peer: "optional",
+            supported: "^7.0.2008",
+            found: { state: "not-installed" },
+          },
+        ],
+      },
+    });
+  });
+
+  it("gives Oxlint's path when a check needs types and tsgolint is supported", () => {
+    const readManifest = vi
+      .fn<PackageManifestPort["read"]>()
+      .mockReturnValueOnce({ outcome: "ok", value: "/repo/node_modules/oxlint/package.json" })
+      .mockReturnValueOnce({
+        outcome: "ok",
+        value: "/repo/node_modules/oxlint-tsgolint/package.json",
+      });
+    const read = vi
+      .fn<FileTextPort["read"]>()
+      .mockReturnValueOnce({ outcome: "ok", value: '{"version":"1.95.0"}' })
+      .mockReturnValueOnce({ outcome: "ok", value: '{"version":"7.0.2008"}' });
+    const readToolchain = createReadOxlintToolchain({
+      text: { read },
+      manifests: { read: readManifest },
+    });
+
+    const toolchain = readToolchain({ folder: "/repo", peerFolders: [], typeNeed: "needs-types" });
+
+    expect(toolchain).toEqual({
+      outcome: "ok",
+      value: expect.stringMatching(/node_modules[/\\]oxlint[/\\]bin[/\\]oxlint$/u),
     });
   });
 });

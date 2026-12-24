@@ -186,6 +186,8 @@ Oxlint must resolve from the repository root, at a version inside the `oxlint` r
 
 A known limit: Oxlint does not carry a configuration's `settings` through `extends`, so an Oxlint plugin in your own rule set cannot read settings from `hone.oxlint.json`.
 
+Some checks read types, such as `untyped-value#assigned-any`; so does a check of your own that names one of Oxlint's type-aware rules. They need `oxlint-tsgolint` at the repository root, inside the range in `peerDependencies`: `pnpm add -D oxlint-tsgolint`. Hone starts the type checker only when a selected check needs it. Each file is read through the nearest `tsconfig.json` or `jsconfig.json` that covers it. A file none covers, or a `tsconfig.json` the type checker refuses, is listed as `types-not-read` under `unmeasured` and fails the run. Cover the file with a `tsconfig.json`, or list it in `exclude`, which leaves it out of every check. The type checker is TypeScript 7's, which refuses options that TypeScript 7 removed, such as `baseUrl`.
+
 Run `hone project` and commit every `hone.oxlint.json` it writes. Add `"./hone.oxlint.json"` to `extends` in the existing JSON or JSONC Oxlint configuration beside each projection. In an auto-discovered `oxlint.config.ts` or `oxlint.config.mts`, import the projection as JSON and include the resulting object in `extends`. Hone uses Oxlint’s standard config filenames for discovery. Keep using your existing Oxlint commands.
 
 Hone projects its selected TypeScript checks and recorded exceptions into the root and package configurations. `hone check` uses Oxlint with those configurations and reports missing, stale, or ineffective projections. Track each configuration that governs the selected files and rerun `hone project` when the selection or records change.
