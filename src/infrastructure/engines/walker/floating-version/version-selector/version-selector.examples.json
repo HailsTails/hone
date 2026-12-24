@@ -17,6 +17,12 @@
       "fileName": "package.json",
       "source": "{\n  \"packageManager\": \"pnpm@10\"\n}",
       "expectedLines": [2]
+    },
+    {
+      "name": "floating workspace catalog entry",
+      "fileName": "pnpm-workspace.yaml",
+      "source": "catalog:\n  exact-tool: 1.2.3\ncatalogs:\n  tools:\n    exact-tool: 4.5.6\n    moving-tool: ^2.0.0\n",
+      "expectedLines": [6]
     }
   ],
   "allow": [
@@ -48,6 +54,12 @@
       "name": "compatibility ranges offered by a published package",
       "fileName": "package.json",
       "source": "{\"dependencies\":{\"react\":\"^19.0.0\"},\"peerDependencies\":{\"react-dom\":\"^19.0.0\"}}",
+      "expectedLines": []
+    },
+    {
+      "name": "default and named catalog references",
+      "fileName": "package.json",
+      "source": "{\"devDependencies\":{\"default-tool\":\"catalog:\",\"named-tool\":\"catalog:tools\"}}",
       "expectedLines": []
     }
   ]
