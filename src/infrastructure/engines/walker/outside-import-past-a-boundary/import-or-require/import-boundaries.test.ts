@@ -7,10 +7,9 @@ import type { RepoPath } from "../../../../../domain/repository/repo-path-types.
 import { createRepoPath } from "../../../../../domain/repository/repo-path.ts";
 import { createEdition } from "../../../../../domain/rule-set/create-edition.ts";
 import type { CheckBinding } from "../../../../../domain/runner/check-binding.ts";
-import type { CheckSettingValues } from "../../../../../domain/settings/clause-settings/check-setting-values.ts";
 import { repoPathSchema } from "../../../../hone-records-folder/repo-path.ts";
 import { textsDisk } from "../../runner/pieces/walker-disk.ts";
-import type { WalkerFile } from "../../runner/pieces/walker-piece.ts";
+import type { WalkerFile, WalkerRepository } from "../../runner/pieces/walker-piece.ts";
 import {
   defaultTypeScriptModules,
   type SyntaxNode,
@@ -19,6 +18,11 @@ import {
 import { check } from "./import-boundaries.ts";
 
 const EMPTY_DISK = textsDisk({ root: "/repo", texts: {} });
+const TEST_FILES: WalkerRepository["testFiles"] = {
+  suffixes: ["test", "spec"],
+  folders: [],
+  integrationSuffixes: ["integration"],
+};
 
 const FILE = "src/import-source.ts";
 const ADDRESS: CheckAddressText = "outside-import-past-a-boundary#import-or-require";
@@ -34,13 +38,10 @@ const CLAUSE_WITH_NO_SETTINGS = {
   settingValues: {},
   settings: { module: "import-boundaries.ts" },
 } satisfies Omit<CheckBinding, "edition">;
-const createClause = (request: { readonly settingValues: CheckSettingValues }) => ({
+const CLAUSE = {
   ...CLAUSE_WITH_NO_SETTINGS,
-  settingValues: request.settingValues,
-});
-const CLAUSE = createClause({
   settingValues: { confinedOutsideDependencies: { kind: "text-list", value: CONFIGURED_PACKAGES } },
-});
+} satisfies Omit<CheckBinding, "edition">;
 
 const bannedHit = (request: { readonly line: number; readonly specifier: string }) => ({
   check: ADDRESS,
@@ -59,25 +60,6 @@ const confinedStdlibHit = (request: {
   snippet: `bare node: stdlib import - confined; only a wrapping file this repository records as an authorised location may import it: ${request.specifier}`,
   specifics: { "outside-party": request.specifier },
 });
-
-const prepareCheck = ({
-  file,
-  clause,
-}: {
-  readonly file: RepoPath;
-  readonly clause: CheckBinding;
-}) =>
-  check.createPreparedCheck({
-    bindings: [clause],
-    repository: {
-      files: [file],
-      readPresence: vi.fn().mockReturnValue("present"),
-      disk: EMPTY_DISK,
-      testFiles: { suffixes: ["test", "spec"], folders: [], integrationSuffixes: ["integration"] },
-      readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
-    },
-    syntaxApi: SYNTAX_API,
-  });
 
 const createUnreadableText = (file: RepoPath) =>
   vi.fn<WalkerFile["readText"]>().mockReturnValue({
@@ -149,9 +131,16 @@ describe("edition 1 reads an import or export whose from is on the specifier's l
     assert(filePath.outcome === "ok");
     const edition = createEdition("1");
     assert(edition.outcome === "ok");
-    const prepared = prepareCheck({
-      file: filePath.value,
-      clause: { ...CLAUSE, edition: edition.value },
+    const prepared = check.createPreparedCheck({
+      bindings: [{ ...CLAUSE, edition: edition.value }],
+      repository: {
+        files: [filePath.value],
+        readPresence: vi.fn().mockReturnValue("present"),
+        disk: EMPTY_DISK,
+        testFiles: TEST_FILES,
+        readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
+      },
+      syntaxApi: SYNTAX_API,
     });
     assert(prepared.outcome === "ok");
     const readText = createUnreadableText(filePath.value);
@@ -194,9 +183,16 @@ describe("edition 1 reads an import or export whose from is on the specifier's l
     assert(filePath.outcome === "ok");
     const edition = createEdition("1");
     assert(edition.outcome === "ok");
-    const prepared = prepareCheck({
-      file: filePath.value,
-      clause: { ...CLAUSE, edition: edition.value },
+    const prepared = check.createPreparedCheck({
+      bindings: [{ ...CLAUSE, edition: edition.value }],
+      repository: {
+        files: [filePath.value],
+        readPresence: vi.fn().mockReturnValue("present"),
+        disk: EMPTY_DISK,
+        testFiles: TEST_FILES,
+        readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
+      },
+      syntaxApi: SYNTAX_API,
     });
     assert(prepared.outcome === "ok");
     const readText = createUnreadableText(filePath.value);
@@ -224,9 +220,16 @@ describe("edition 1 reads an import or export whose from is on the specifier's l
     assert(filePath.outcome === "ok");
     const edition = createEdition("1");
     assert(edition.outcome === "ok");
-    const prepared = prepareCheck({
-      file: filePath.value,
-      clause: { ...CLAUSE, edition: edition.value },
+    const prepared = check.createPreparedCheck({
+      bindings: [{ ...CLAUSE, edition: edition.value }],
+      repository: {
+        files: [filePath.value],
+        readPresence: vi.fn().mockReturnValue("present"),
+        disk: EMPTY_DISK,
+        testFiles: TEST_FILES,
+        readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
+      },
+      syntaxApi: SYNTAX_API,
     });
     assert(prepared.outcome === "ok");
     const readText = createUnreadableText(filePath.value);
@@ -254,9 +257,16 @@ describe("the node: imports it finds beside confined packages", () => {
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const source = `import fs from "node:fs";\r\nimport logger from "winston";\r\nexport * from "node:path";\r\n`;
-    const prepared = prepareCheck({
-      file: filePath.value,
-      clause: { ...CLAUSE, edition: firstEdition.value },
+    const prepared = check.createPreparedCheck({
+      bindings: [{ ...CLAUSE, edition: firstEdition.value }],
+      repository: {
+        files: [filePath.value],
+        readPresence: vi.fn().mockReturnValue("present"),
+        disk: EMPTY_DISK,
+        testFiles: TEST_FILES,
+        readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
+      },
+      syntaxApi: SYNTAX_API,
     });
     assert(prepared.outcome === "ok");
     const readText = createUnreadableText(filePath.value);
@@ -303,9 +313,16 @@ describe("the node: imports it finds beside confined packages", () => {
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const source = `type Stats = import("node:fs").Stats;\nimport path = require("node:path");\nimport("node:url");\nrequire("node:crypto");\n`;
-    const prepared = prepareCheck({
-      file: filePath.value,
-      clause: { ...CLAUSE, edition: firstEdition.value },
+    const prepared = check.createPreparedCheck({
+      bindings: [{ ...CLAUSE, edition: firstEdition.value }],
+      repository: {
+        files: [filePath.value],
+        readPresence: vi.fn().mockReturnValue("present"),
+        disk: EMPTY_DISK,
+        testFiles: TEST_FILES,
+        readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
+      },
+      syntaxApi: SYNTAX_API,
     });
     assert(prepared.outcome === "ok");
     const readText = createUnreadableText(filePath.value);
@@ -317,20 +334,16 @@ describe("the node: imports it finds beside confined packages", () => {
     const observers = file.value.createObservers({ sourceFile: tree, createAnchor });
     const { readNode } = observers;
     assert.isDefined(readNode);
-    const importType = tree.getChildAt(0, tree).getChildAt(0, tree).getChildAt(3, tree);
-    const importEquals = statementAt({ tree, index: 1 });
-    const dynamicImport = expressionAt({ tree, index: 2 });
-    const required = expressionAt({ tree, index: 3 });
     createAnchor
       .mockReturnValueOnce({ line: 1, column: 20 })
       .mockReturnValueOnce({ line: 2, column: 22 })
       .mockReturnValueOnce({ line: 3, column: 7 })
       .mockReturnValueOnce({ line: 4, column: 8 });
 
-    readNode({ node: importType });
-    readNode({ node: importEquals });
-    readNode({ node: dynamicImport });
-    readNode({ node: required });
+    readNode({ node: tree.getChildAt(0, tree).getChildAt(0, tree).getChildAt(3, tree) });
+    readNode({ node: statementAt({ tree, index: 1 }) });
+    readNode({ node: expressionAt({ tree, index: 2 }) });
+    readNode({ node: expressionAt({ tree, index: 3 }) });
 
     const finishedObservations = observers.readHits();
 
@@ -354,9 +367,16 @@ describe("the node: imports it finds beside confined packages", () => {
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const source = `const require = loader;\nrequire("node:fs", "ignored");\nloader.require("node:path");\nrequire(name);\nrequire("fs");\nimport(\`node:\${name}\`);\n`;
-    const prepared = prepareCheck({
-      file: filePath.value,
-      clause: { ...CLAUSE, edition: firstEdition.value },
+    const prepared = check.createPreparedCheck({
+      bindings: [{ ...CLAUSE, edition: firstEdition.value }],
+      repository: {
+        files: [filePath.value],
+        readPresence: vi.fn().mockReturnValue("present"),
+        disk: EMPTY_DISK,
+        testFiles: TEST_FILES,
+        readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
+      },
+      syntaxApi: SYNTAX_API,
     });
     assert(prepared.outcome === "ok");
     const readText = createUnreadableText(filePath.value);
@@ -414,7 +434,17 @@ describe("the node: imports it finds beside confined packages", () => {
         error: { kind: "file-unreadable", file, detail: "unexpected piece read" },
       });
 
-      const prepared = prepareCheck({ file, clause: { ...CLAUSE, edition: edition.value } });
+      const prepared = check.createPreparedCheck({
+        bindings: [{ ...CLAUSE, edition: edition.value }],
+        repository: {
+          files: [file],
+          readPresence: vi.fn().mockReturnValue("present"),
+          disk: EMPTY_DISK,
+          testFiles: TEST_FILES,
+          readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
+        },
+        syntaxApi: SYNTAX_API,
+      });
       assert(prepared.outcome === "ok");
 
       const selected = prepared.value.createFileCheck({ file, readText });
@@ -480,14 +510,24 @@ describe("with no package confined", () => {
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const source = `import a from "eslint";\nimport b from "winston";\nimport fs from "node:fs";\n`;
-    const prepared = prepareCheck({
-      file: filePath.value,
-      clause: {
-        ...createClause({
-          settingValues: { confinedOutsideDependencies: { kind: "text-list", value: [] } },
-        }),
-        edition: firstEdition.value,
+    const prepared = check.createPreparedCheck({
+      bindings: [
+        {
+          ...{
+            ...CLAUSE_WITH_NO_SETTINGS,
+            settingValues: { confinedOutsideDependencies: { kind: "text-list", value: [] } },
+          },
+          edition: firstEdition.value,
+        },
+      ],
+      repository: {
+        files: [filePath.value],
+        readPresence: vi.fn().mockReturnValue("present"),
+        disk: EMPTY_DISK,
+        testFiles: TEST_FILES,
+        readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
       },
+      syntaxApi: SYNTAX_API,
     });
     assert(prepared.outcome === "ok");
     const readText = createUnreadableText(filePath.value);
@@ -519,9 +559,10 @@ describe("the confined package setting", () => {
     { name: "no confined list", clause: CLAUSE_WITH_NO_SETTINGS },
     {
       name: "a package list of another kind",
-      clause: createClause({
+      clause: {
+        ...CLAUSE_WITH_NO_SETTINGS,
         settingValues: { confinedOutsideDependencies: { kind: "pattern-list", value: [] } },
-      }),
+      } satisfies Omit<CheckBinding, "edition">,
     },
   ])("refuses to prepare with $name, naming the clause", ({ clause }) => {
     const file = createRepoPath(FILE);
@@ -535,11 +576,7 @@ describe("the confined package setting", () => {
         files: [file.value],
         readPresence: vi.fn().mockReturnValue("present"),
         disk: EMPTY_DISK,
-        testFiles: {
-          suffixes: ["test", "spec"],
-          folders: [],
-          integrationSuffixes: ["integration"],
-        },
+        testFiles: TEST_FILES,
         readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
       },
       syntaxApi: SYNTAX_API,
@@ -565,9 +602,16 @@ describe("edition 2 reads every form of import", () => {
     const secondEdition = createEdition("2");
     assert(secondEdition.outcome === "ok");
     const source = `" from 'hono' ";\n// from "uuid"\n\`from "eslint"\`;\n`;
-    const prepared = prepareCheck({
-      file: filePath.value,
-      clause: { ...CLAUSE, edition: secondEdition.value },
+    const prepared = check.createPreparedCheck({
+      bindings: [{ ...CLAUSE, edition: secondEdition.value }],
+      repository: {
+        files: [filePath.value],
+        readPresence: vi.fn().mockReturnValue("present"),
+        disk: EMPTY_DISK,
+        testFiles: TEST_FILES,
+        readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
+      },
+      syntaxApi: SYNTAX_API,
     });
     assert(prepared.outcome === "ok");
     const readText = createUnreadableText(filePath.value);
@@ -596,14 +640,24 @@ describe("edition 2 reads every form of import", () => {
     const secondEdition = createEdition("2");
     assert(secondEdition.outcome === "ok");
     const source = `import { Hono } from "hono";\nimport "hono/cors";\nexport { client } from "hono/client";\nimport extra from "hono-extra";\n`;
-    const prepared = prepareCheck({
-      file: filePath.value,
-      clause: {
-        ...createClause({
-          settingValues: { confinedOutsideDependencies: { kind: "text-list", value: ["hono"] } },
-        }),
-        edition: secondEdition.value,
+    const prepared = check.createPreparedCheck({
+      bindings: [
+        {
+          ...{
+            ...CLAUSE_WITH_NO_SETTINGS,
+            settingValues: { confinedOutsideDependencies: { kind: "text-list", value: ["hono"] } },
+          },
+          edition: secondEdition.value,
+        },
+      ],
+      repository: {
+        files: [filePath.value],
+        readPresence: vi.fn().mockReturnValue("present"),
+        disk: EMPTY_DISK,
+        testFiles: TEST_FILES,
+        readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
       },
+      syntaxApi: SYNTAX_API,
     });
     assert(prepared.outcome === "ok");
     const readText = createUnreadableText(filePath.value);
@@ -647,14 +701,24 @@ describe("edition 2 reads every form of import", () => {
     const secondEdition = createEdition("2");
     assert(secondEdition.outcome === "ok");
     const source = `import shape from\n"hono";\nrequire("hono");\nimport fs from "node:fs";\n`;
-    const prepared = prepareCheck({
-      file: filePath.value,
-      clause: {
-        ...createClause({
-          settingValues: { confinedOutsideDependencies: { kind: "text-list", value: ["hono"] } },
-        }),
-        edition: secondEdition.value,
+    const prepared = check.createPreparedCheck({
+      bindings: [
+        {
+          ...{
+            ...CLAUSE_WITH_NO_SETTINGS,
+            settingValues: { confinedOutsideDependencies: { kind: "text-list", value: ["hono"] } },
+          },
+          edition: secondEdition.value,
+        },
+      ],
+      repository: {
+        files: [filePath.value],
+        readPresence: vi.fn().mockReturnValue("present"),
+        disk: EMPTY_DISK,
+        testFiles: TEST_FILES,
+        readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
       },
+      syntaxApi: SYNTAX_API,
     });
     assert(prepared.outcome === "ok");
     const readText = createUnreadableText(filePath.value);
@@ -699,9 +763,16 @@ describe("edition 2 reads every form of import", () => {
     assert(filePath.outcome === "ok");
     const edition = createEdition("2");
     assert(edition.outcome === "ok");
-    const prepared = prepareCheck({
-      file: filePath.value,
-      clause: { ...CLAUSE, edition: edition.value },
+    const prepared = check.createPreparedCheck({
+      bindings: [{ ...CLAUSE, edition: edition.value }],
+      repository: {
+        files: [filePath.value],
+        readPresence: vi.fn().mockReturnValue("present"),
+        disk: EMPTY_DISK,
+        testFiles: TEST_FILES,
+        readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
+      },
+      syntaxApi: SYNTAX_API,
     });
     assert(prepared.outcome === "ok");
     const readText = createUnreadableText(filePath.value);
@@ -734,9 +805,16 @@ describe("edition 2 reads every form of import", () => {
     assert(filePath.outcome === "ok");
     const edition = createEdition("2");
     assert(edition.outcome === "ok");
-    const prepared = prepareCheck({
-      file: filePath.value,
-      clause: { ...CLAUSE, edition: edition.value },
+    const prepared = check.createPreparedCheck({
+      bindings: [{ ...CLAUSE, edition: edition.value }],
+      repository: {
+        files: [filePath.value],
+        readPresence: vi.fn().mockReturnValue("present"),
+        disk: EMPTY_DISK,
+        testFiles: TEST_FILES,
+        readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
+      },
+      syntaxApi: SYNTAX_API,
     });
     assert(prepared.outcome === "ok");
     const readText = createUnreadableText(filePath.value);

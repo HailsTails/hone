@@ -11,11 +11,20 @@ import { everyOk } from "../../../../../domain/settings/every-ok.ts";
 import { repoPathSchema } from "../../../../hone-records-folder/repo-path.ts";
 import type { CodeLine } from "../../runner/pieces/code-text.ts";
 import { textsDisk } from "../../runner/pieces/walker-disk.ts";
-import type { PreparedFileCheck, WalkerFile } from "../../runner/pieces/walker-piece.ts";
+import type {
+  PreparedFileCheck,
+  WalkerFile,
+  WalkerRepository,
+} from "../../runner/pieces/walker-piece.ts";
 import { defaultTypeScriptModules } from "../../runner/toolchain/typescript-parse.ts";
 import { check } from "./clock-sources.ts";
 
 const EMPTY_DISK = textsDisk({ root: "/repo", texts: {} });
+const TEST_FILES: WalkerRepository["testFiles"] = {
+  suffixes: ["test", "spec"],
+  folders: [],
+  integrationSuffixes: ["integration"],
+};
 
 const FILE = "src/clock-source.ts";
 const ADDRESS: CheckAddressText = "date-used-directly#clock-sources";
@@ -29,22 +38,6 @@ const CLAUSE = {
   settingValues: {},
   settings: { module: "clock-sources.ts" },
 } satisfies Omit<CheckBinding, "edition">;
-
-const prepareCheck = (request: {
-  readonly file: WalkerFile["file"];
-  readonly binding: CheckBinding;
-}) =>
-  check.createPreparedCheck({
-    bindings: [request.binding],
-    repository: {
-      files: [request.file],
-      readPresence: vi.fn().mockReturnValue("present"),
-      disk: EMPTY_DISK,
-      testFiles: { suffixes: ["test", "spec"], folders: [], integrationSuffixes: ["integration"] },
-      readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
-    },
-    syntaxApi: SYNTAX_API,
-  });
 
 type MembershipRow = {
   readonly name: string;
@@ -70,9 +63,16 @@ describe("CD-17 clock observations on code text", () => {
         code: '  const description = "                                                                              ";   Date.now();  ',
       },
     ];
-    const prepared = prepareCheck({
-      file: filePath.value,
-      binding: { ...CLAUSE, edition: firstEdition.value },
+    const prepared = check.createPreparedCheck({
+      bindings: [{ ...CLAUSE, edition: firstEdition.value }],
+      repository: {
+        files: [filePath.value],
+        readPresence: vi.fn().mockReturnValue("present"),
+        disk: EMPTY_DISK,
+        testFiles: TEST_FILES,
+        readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
+      },
+      syntaxApi: SYNTAX_API,
     });
     assert(prepared.outcome === "ok");
     const selected = prepared.value.createFileCheck({ file: filePath.value, readText: vi.fn() });
@@ -112,9 +112,16 @@ describe("CD-17 clock observations on code text", () => {
       { source: "const constructor = new Date;", code: "const constructor = new Date;" },
       { source: "/* Date.now() */", code: "                " },
     ];
-    const prepared = prepareCheck({
-      file: filePath.value,
-      binding: { ...CLAUSE, edition: firstEdition.value },
+    const prepared = check.createPreparedCheck({
+      bindings: [{ ...CLAUSE, edition: firstEdition.value }],
+      repository: {
+        files: [filePath.value],
+        readPresence: vi.fn().mockReturnValue("present"),
+        disk: EMPTY_DISK,
+        testFiles: TEST_FILES,
+        readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
+      },
+      syntaxApi: SYNTAX_API,
     });
     assert(prepared.outcome === "ok");
     const selected = prepared.value.createFileCheck({ file: filePath.value, readText: vi.fn() });
@@ -141,9 +148,16 @@ describe("CD-17 clock observations on code text", () => {
       { source: 'const note = "Date.now()";', code: 'const note = "          ";' },
       { source: "const quoted = 'new Date()';", code: "const quoted = '          ';" },
     ];
-    const prepared = prepareCheck({
-      file: filePath.value,
-      binding: { ...CLAUSE, edition: firstEdition.value },
+    const prepared = check.createPreparedCheck({
+      bindings: [{ ...CLAUSE, edition: firstEdition.value }],
+      repository: {
+        files: [filePath.value],
+        readPresence: vi.fn().mockReturnValue("present"),
+        disk: EMPTY_DISK,
+        testFiles: TEST_FILES,
+        readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
+      },
+      syntaxApi: SYNTAX_API,
     });
     assert(prepared.outcome === "ok");
     const selected = prepared.value.createFileCheck({ file: filePath.value, readText: vi.fn() });
@@ -167,9 +181,16 @@ describe("CD-17 clock observations on code text", () => {
         code: `const around = \`   \${label}                \`;`,
       },
     ];
-    const prepared = prepareCheck({
-      file: filePath.value,
-      binding: { ...CLAUSE, edition: firstEdition.value },
+    const prepared = check.createPreparedCheck({
+      bindings: [{ ...CLAUSE, edition: firstEdition.value }],
+      repository: {
+        files: [filePath.value],
+        readPresence: vi.fn().mockReturnValue("present"),
+        disk: EMPTY_DISK,
+        testFiles: TEST_FILES,
+        readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
+      },
+      syntaxApi: SYNTAX_API,
     });
     assert(prepared.outcome === "ok");
     const selected = prepared.value.createFileCheck({ file: filePath.value, readText: vi.fn() });
@@ -192,9 +213,16 @@ describe("CD-17 clock observations on code text", () => {
         code: `const stamped = \`   \${Date.now()}     \`;`,
       },
     ];
-    const prepared = prepareCheck({
-      file: filePath.value,
-      binding: { ...CLAUSE, edition: firstEdition.value },
+    const prepared = check.createPreparedCheck({
+      bindings: [{ ...CLAUSE, edition: firstEdition.value }],
+      repository: {
+        files: [filePath.value],
+        readPresence: vi.fn().mockReturnValue("present"),
+        disk: EMPTY_DISK,
+        testFiles: TEST_FILES,
+        readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
+      },
+      syntaxApi: SYNTAX_API,
     });
     assert(prepared.outcome === "ok");
     const selected = prepared.value.createFileCheck({ file: filePath.value, readText: vi.fn() });
@@ -224,9 +252,16 @@ describe("CD-17 clock observations on code text", () => {
       { source: "performance.now();", code: "performance.now();" },
       { source: "clock.now();", code: "clock.now();" },
     ];
-    const prepared = prepareCheck({
-      file: filePath.value,
-      binding: { ...CLAUSE, edition: firstEdition.value },
+    const prepared = check.createPreparedCheck({
+      bindings: [{ ...CLAUSE, edition: firstEdition.value }],
+      repository: {
+        files: [filePath.value],
+        readPresence: vi.fn().mockReturnValue("present"),
+        disk: EMPTY_DISK,
+        testFiles: TEST_FILES,
+        readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
+      },
+      syntaxApi: SYNTAX_API,
     });
     assert(prepared.outcome === "ok");
     const selected = prepared.value.createFileCheck({ file: filePath.value, readText: vi.fn() });
@@ -262,7 +297,17 @@ describe("CD-17 clock observations on code text", () => {
       { source: "const stampedAt = new Date();", code: "const stampedAt = new Date();" },
       { source: "const bare = new Date;", code: "const bare = new Date;" },
     ];
-    const prepared = prepareCheck({ file: filePath.value, binding: editionTwoClause });
+    const prepared = check.createPreparedCheck({
+      bindings: [editionTwoClause],
+      repository: {
+        files: [filePath.value],
+        readPresence: vi.fn().mockReturnValue("present"),
+        disk: EMPTY_DISK,
+        testFiles: TEST_FILES,
+        readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
+      },
+      syntaxApi: SYNTAX_API,
+    });
     assert(prepared.outcome === "ok");
     const selected = prepared.value.createFileCheck({ file: filePath.value, readText: vi.fn() });
     assert(selected.outcome === "ok");
@@ -315,7 +360,17 @@ describe("CD-17 clock observations on code text", () => {
       },
       { source: "socket.setTimeout(1000);", code: "socket.setTimeout(1000);" },
     ];
-    const prepared = prepareCheck({ file: filePath.value, binding: editionTwoClause });
+    const prepared = check.createPreparedCheck({
+      bindings: [editionTwoClause],
+      repository: {
+        files: [filePath.value],
+        readPresence: vi.fn().mockReturnValue("present"),
+        disk: EMPTY_DISK,
+        testFiles: TEST_FILES,
+        readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
+      },
+      syntaxApi: SYNTAX_API,
+    });
     assert(prepared.outcome === "ok");
     const selected = prepared.value.createFileCheck({ file: filePath.value, readText: vi.fn() });
     assert(selected.outcome === "ok");
@@ -346,7 +401,17 @@ describe("CD-17 clock observations on code text", () => {
         code: "  setImmediate: (run) => queue.push(run),",
       },
     ];
-    const prepared = prepareCheck({ file: filePath.value, binding: editionTwoClause });
+    const prepared = check.createPreparedCheck({
+      bindings: [editionTwoClause],
+      repository: {
+        files: [filePath.value],
+        readPresence: vi.fn().mockReturnValue("present"),
+        disk: EMPTY_DISK,
+        testFiles: TEST_FILES,
+        readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
+      },
+      syntaxApi: SYNTAX_API,
+    });
     assert(prepared.outcome === "ok");
     const selected = prepared.value.createFileCheck({ file: filePath.value, readText: vi.fn() });
     assert(selected.outcome === "ok");
@@ -379,7 +444,17 @@ describe("CD-17 clock observations on code text", () => {
         code: "const other = ready ? skip : setTimeout;",
       },
     ];
-    const prepared = prepareCheck({ file: filePath.value, binding: editionTwoClause });
+    const prepared = check.createPreparedCheck({
+      bindings: [editionTwoClause],
+      repository: {
+        files: [filePath.value],
+        readPresence: vi.fn().mockReturnValue("present"),
+        disk: EMPTY_DISK,
+        testFiles: TEST_FILES,
+        readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
+      },
+      syntaxApi: SYNTAX_API,
+    });
     assert(prepared.outcome === "ok");
     const selected = prepared.value.createFileCheck({ file: filePath.value, readText: vi.fn() });
     assert(selected.outcome === "ok");
@@ -423,7 +498,17 @@ describe("CD-17 clock observations on code text", () => {
       { source: "  request.text,", code: "  request.text," },
       { source: ");", code: ");" },
     ];
-    const prepared = prepareCheck({ file: filePath.value, binding: editionTwoClause });
+    const prepared = check.createPreparedCheck({
+      bindings: [editionTwoClause],
+      repository: {
+        files: [filePath.value],
+        readPresence: vi.fn().mockReturnValue("present"),
+        disk: EMPTY_DISK,
+        testFiles: TEST_FILES,
+        readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
+      },
+      syntaxApi: SYNTAX_API,
+    });
     assert(prepared.outcome === "ok");
     const selected = prepared.value.createFileCheck({ file: filePath.value, readText: vi.fn() });
     assert(selected.outcome === "ok");
@@ -456,11 +541,7 @@ describe("CD-17 clock observations on code text", () => {
         files: [filePath.value],
         readPresence: vi.fn().mockReturnValue("present"),
         disk: EMPTY_DISK,
-        testFiles: {
-          suffixes: ["test", "spec"],
-          folders: [],
-          integrationSuffixes: ["integration"],
-        },
+        testFiles: TEST_FILES,
         readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
       },
       syntaxApi: SYNTAX_API,
@@ -498,9 +579,16 @@ describe("CD-17 clock observations on code text", () => {
       },
       { source: "setTimeout(done, 10);", code: "setTimeout(done, 10);" },
     ];
-    const prepared = prepareCheck({
-      file: filePath.value,
-      binding: { ...CLAUSE, edition: firstEdition.value },
+    const prepared = check.createPreparedCheck({
+      bindings: [{ ...CLAUSE, edition: firstEdition.value }],
+      repository: {
+        files: [filePath.value],
+        readPresence: vi.fn().mockReturnValue("present"),
+        disk: EMPTY_DISK,
+        testFiles: TEST_FILES,
+        readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
+      },
+      syntaxApi: SYNTAX_API,
     });
     assert(prepared.outcome === "ok");
     const selected = prepared.value.createFileCheck({ file: filePath.value, readText: vi.fn() });
@@ -523,9 +611,16 @@ describe("CD-17 clock observations on code text", () => {
     assert(filePath.outcome === "ok");
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
-    const prepared = prepareCheck({
-      file: filePath.value,
-      binding: { ...CLAUSE, edition: firstEdition.value },
+    const prepared = check.createPreparedCheck({
+      bindings: [{ ...CLAUSE, edition: firstEdition.value }],
+      repository: {
+        files: [filePath.value],
+        readPresence: vi.fn().mockReturnValue("present"),
+        disk: EMPTY_DISK,
+        testFiles: TEST_FILES,
+        readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
+      },
+      syntaxApi: SYNTAX_API,
     });
     assert(prepared.outcome === "ok");
     const readText = vi.fn<WalkerFile["readText"]>();
@@ -599,7 +694,17 @@ describe("CD-17 clock observations on code text", () => {
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const file = repoPathSchema.parse(fileName);
-    const prepared = prepareCheck({ file, binding: { ...CLAUSE, edition: firstEdition.value } });
+    const prepared = check.createPreparedCheck({
+      bindings: [{ ...CLAUSE, edition: firstEdition.value }],
+      repository: {
+        files: [file],
+        readPresence: vi.fn().mockReturnValue("present"),
+        disk: EMPTY_DISK,
+        testFiles: TEST_FILES,
+        readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
+      },
+      syntaxApi: SYNTAX_API,
+    });
     assert(prepared.outcome === "ok");
     const readText = vi.fn<WalkerFile["readText"]>();
 

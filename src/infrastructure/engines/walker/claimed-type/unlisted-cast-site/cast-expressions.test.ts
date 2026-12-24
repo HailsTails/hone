@@ -18,6 +18,11 @@ import {
 import { check } from "./cast-expressions.ts";
 
 const EMPTY_DISK = textsDisk({ root: "/repo", texts: {} });
+const TEST_FILES: WalkerRepository["testFiles"] = {
+  suffixes: ["test", "spec"],
+  folders: [],
+  integrationSuffixes: ["integration"],
+};
 
 const FILE = "src/casts.ts";
 const ADDRESS: CheckAddressText = "claimed-type#unlisted-cast-site";
@@ -40,24 +45,6 @@ const statementCast = (request: {
     .getChildAt(0, request.tree)
     .getChildAt(request.index, request.tree)
     .getChildAt(0, request.tree);
-
-const createRepository = (file: RepoPath): WalkerRepository => ({
-  files: [file],
-  readPresence: vi.fn().mockReturnValue("present"),
-  disk: EMPTY_DISK,
-  testFiles: { suffixes: ["test", "spec"], folders: [], integrationSuffixes: ["integration"] },
-  readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
-});
-
-const prepareCheck = (request: {
-  readonly file: RepoPath;
-  readonly bindings: readonly CheckBinding[];
-}) =>
-  check.createPreparedCheck({
-    bindings: request.bindings,
-    repository: createRepository(request.file),
-    syntaxApi: SYNTAX_API,
-  });
 
 const prepareSourceFile = (request: {
   readonly file: RepoPath;
@@ -95,11 +82,7 @@ describe("CD-2 existing cast capability", () => {
         files: [file],
         readPresence: vi.fn().mockReturnValue("present"),
         disk: EMPTY_DISK,
-        testFiles: {
-          suffixes: ["test", "spec"],
-          folders: [],
-          integrationSuffixes: ["integration"],
-        },
+        testFiles: TEST_FILES,
         readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
       },
       syntaxApi: SYNTAX_API,
@@ -132,11 +115,7 @@ describe("CD-2 existing cast capability", () => {
         files: [file],
         readPresence: vi.fn().mockReturnValue("present"),
         disk: EMPTY_DISK,
-        testFiles: {
-          suffixes: ["test", "spec"],
-          folders: [],
-          integrationSuffixes: ["integration"],
-        },
+        testFiles: TEST_FILES,
         readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
       },
       syntaxApi: SYNTAX_API,
@@ -163,9 +142,16 @@ describe("CD-2 existing cast capability", () => {
     assert(firstEdition.outcome === "ok");
     const source =
       "rawText as Category;\nconst description = 'abcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyz';\n";
-    const prepared = prepareCheck({
-      file: filePath.value,
+    const prepared = check.createPreparedCheck({
       bindings: [{ ...CLAUSE, edition: firstEdition.value }],
+      repository: {
+        files: [filePath.value],
+        readPresence: vi.fn().mockReturnValue("present"),
+        disk: EMPTY_DISK,
+        testFiles: TEST_FILES,
+        readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
+      },
+      syntaxApi: SYNTAX_API,
     });
     assert(prepared.outcome === "ok");
     const file = prepareSourceFile({ file: filePath.value, prepared: prepared.value, source });
@@ -198,9 +184,16 @@ describe("CD-2 existing cast capability", () => {
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const source = "rawText as Category;\n<Category>other;\n";
-    const prepared = prepareCheck({
-      file: filePath.value,
+    const prepared = check.createPreparedCheck({
       bindings: [{ ...CLAUSE, edition: firstEdition.value }],
+      repository: {
+        files: [filePath.value],
+        readPresence: vi.fn().mockReturnValue("present"),
+        disk: EMPTY_DISK,
+        testFiles: TEST_FILES,
+        readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
+      },
+      syntaxApi: SYNTAX_API,
     });
     assert(prepared.outcome === "ok");
     const file = prepareSourceFile({ file: filePath.value, prepared: prepared.value, source });
@@ -238,9 +231,16 @@ describe("CD-2 existing cast capability", () => {
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const source = "<Category>rawText;\n";
-    const prepared = prepareCheck({
-      file: filePath.value,
+    const prepared = check.createPreparedCheck({
       bindings: [{ ...CLAUSE, edition: firstEdition.value }],
+      repository: {
+        files: [filePath.value],
+        readPresence: vi.fn().mockReturnValue("present"),
+        disk: EMPTY_DISK,
+        testFiles: TEST_FILES,
+        readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
+      },
+      syntaxApi: SYNTAX_API,
     });
     assert(prepared.outcome === "ok");
     const file = prepareSourceFile({ file: filePath.value, prepared: prepared.value, source });
@@ -268,9 +268,16 @@ describe("CD-2 existing cast capability", () => {
     assert(firstEdition.outcome === "ok");
     const source =
       "candidate as unknown;\n'permitted' as const;\nschema as Schema;\njsonSchema as Tool['inputSchema'];\nallResult.value as ReadonlyArray<RowShape>;\nimport type { ZodObject as Schema } from 'zod/v4';\n";
-    const prepared = prepareCheck({
-      file: filePath.value,
+    const prepared = check.createPreparedCheck({
       bindings: [{ ...CLAUSE, edition: firstEdition.value }],
+      repository: {
+        files: [filePath.value],
+        readPresence: vi.fn().mockReturnValue("present"),
+        disk: EMPTY_DISK,
+        testFiles: TEST_FILES,
+        readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
+      },
+      syntaxApi: SYNTAX_API,
     });
     assert(prepared.outcome === "ok");
     const file = prepareSourceFile({ file: filePath.value, prepared: prepared.value, source });
@@ -306,9 +313,16 @@ describe("CD-2 existing cast capability", () => {
     assert(filePath.outcome === "ok");
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
-    const prepared = prepareCheck({
-      file: filePath.value,
+    const prepared = check.createPreparedCheck({
       bindings: [{ ...CLAUSE, edition: firstEdition.value }],
+      repository: {
+        files: [filePath.value],
+        readPresence: vi.fn().mockReturnValue("present"),
+        disk: EMPTY_DISK,
+        testFiles: TEST_FILES,
+        readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
+      },
+      syntaxApi: SYNTAX_API,
     });
     assert(prepared.outcome === "ok");
     const file = prepareSourceFile({ file: filePath.value, prepared: prepared.value, source });
@@ -342,9 +356,16 @@ describe("CD-2 existing cast capability", () => {
     assert(filePath.outcome === "ok");
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
-    const prepared = prepareCheck({
-      file: filePath.value,
+    const prepared = check.createPreparedCheck({
       bindings: [{ ...CLAUSE, edition: firstEdition.value }],
+      repository: {
+        files: [filePath.value],
+        readPresence: vi.fn().mockReturnValue("present"),
+        disk: EMPTY_DISK,
+        testFiles: TEST_FILES,
+        readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
+      },
+      syntaxApi: SYNTAX_API,
     });
     assert(prepared.outcome === "ok");
     const file = prepareSourceFile({ file: filePath.value, prepared: prepared.value, source });
@@ -368,9 +389,16 @@ describe("CD-2 existing cast capability", () => {
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const source = "rows as unknown as ReadonlyArray<RowShape>;\n";
-    const prepared = prepareCheck({
-      file: filePath.value,
+    const prepared = check.createPreparedCheck({
       bindings: [{ ...CLAUSE, edition: firstEdition.value }],
+      repository: {
+        files: [filePath.value],
+        readPresence: vi.fn().mockReturnValue("present"),
+        disk: EMPTY_DISK,
+        testFiles: TEST_FILES,
+        readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
+      },
+      syntaxApi: SYNTAX_API,
     });
     assert(prepared.outcome === "ok");
     const file = prepareSourceFile({ file: filePath.value, prepared: prepared.value, source });
@@ -408,9 +436,16 @@ describe("CD-2 existing cast capability", () => {
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const source = "candidate as any;\ncandidate as Map<string, any>;\n";
-    const prepared = prepareCheck({
-      file: filePath.value,
+    const prepared = check.createPreparedCheck({
       bindings: [{ ...CLAUSE, edition: firstEdition.value }],
+      repository: {
+        files: [filePath.value],
+        readPresence: vi.fn().mockReturnValue("present"),
+        disk: EMPTY_DISK,
+        testFiles: TEST_FILES,
+        readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
+      },
+      syntaxApi: SYNTAX_API,
     });
     assert(prepared.outcome === "ok");
     const file = prepareSourceFile({ file: filePath.value, prepared: prepared.value, source });
@@ -440,8 +475,7 @@ describe("unlisted-cast-site edition 2", () => {
     const secondEdition = createEdition("2");
     assert(secondEdition.outcome === "ok");
     const source = "rows as ReadonlyArray< RowShape >;\n";
-    const prepared = prepareCheck({
-      file: filePath.value,
+    const prepared = check.createPreparedCheck({
       bindings: [
         {
           ...CLAUSE,
@@ -449,6 +483,14 @@ describe("unlisted-cast-site edition 2", () => {
           findingSpecificsFrom: { "target-type": secondEdition.value },
         },
       ],
+      repository: {
+        files: [filePath.value],
+        readPresence: vi.fn().mockReturnValue("present"),
+        disk: EMPTY_DISK,
+        testFiles: TEST_FILES,
+        readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
+      },
+      syntaxApi: SYNTAX_API,
     });
     assert(prepared.outcome === "ok");
     const file = prepareSourceFile({ file: filePath.value, prepared: prepared.value, source });
@@ -479,9 +521,16 @@ describe("unlisted-cast-site edition 2", () => {
     const secondEdition = createEdition("2");
     assert(secondEdition.outcome === "ok");
     const source = "rows as RowShape;\n";
-    const prepared = prepareCheck({
-      file: filePath.value,
+    const prepared = check.createPreparedCheck({
       bindings: [{ ...CLAUSE, edition: secondEdition.value }],
+      repository: {
+        files: [filePath.value],
+        readPresence: vi.fn().mockReturnValue("present"),
+        disk: EMPTY_DISK,
+        testFiles: TEST_FILES,
+        readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
+      },
+      syntaxApi: SYNTAX_API,
     });
     assert(prepared.outcome === "ok");
     const file = prepareSourceFile({ file: filePath.value, prepared: prepared.value, source });
@@ -507,8 +556,7 @@ describe("unlisted-cast-site edition 2", () => {
     const secondEdition = createEdition("2");
     assert(secondEdition.outcome === "ok");
     const source = "rows as unknown as ReadonlyArray<RowShape>;\n";
-    const prepared = prepareCheck({
-      file: filePath.value,
+    const prepared = check.createPreparedCheck({
       bindings: [
         {
           ...CLAUSE,
@@ -516,6 +564,14 @@ describe("unlisted-cast-site edition 2", () => {
           findingSpecificsFrom: { "target-type": secondEdition.value },
         },
       ],
+      repository: {
+        files: [filePath.value],
+        readPresence: vi.fn().mockReturnValue("present"),
+        disk: EMPTY_DISK,
+        testFiles: TEST_FILES,
+        readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
+      },
+      syntaxApi: SYNTAX_API,
     });
     assert(prepared.outcome === "ok");
     const file = prepareSourceFile({ file: filePath.value, prepared: prepared.value, source });
@@ -549,8 +605,7 @@ describe("unlisted-cast-site edition 2", () => {
     const secondEdition = createEdition("2");
     assert(secondEdition.outcome === "ok");
     const source = "rows as unknown as any;\n";
-    const prepared = prepareCheck({
-      file: filePath.value,
+    const prepared = check.createPreparedCheck({
       bindings: [
         {
           ...CLAUSE,
@@ -558,6 +613,14 @@ describe("unlisted-cast-site edition 2", () => {
           findingSpecificsFrom: { "target-type": secondEdition.value },
         },
       ],
+      repository: {
+        files: [filePath.value],
+        readPresence: vi.fn().mockReturnValue("present"),
+        disk: EMPTY_DISK,
+        testFiles: TEST_FILES,
+        readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
+      },
+      syntaxApi: SYNTAX_API,
     });
     assert(prepared.outcome === "ok");
     const file = prepareSourceFile({ file: filePath.value, prepared: prepared.value, source });
@@ -582,8 +645,7 @@ describe("unlisted-cast-site edition 2", () => {
     const secondEdition = createEdition("2");
     assert(secondEdition.outcome === "ok");
     const source = "candidate as unknown;\n";
-    const prepared = prepareCheck({
-      file: filePath.value,
+    const prepared = check.createPreparedCheck({
       bindings: [
         {
           ...CLAUSE,
@@ -591,6 +653,14 @@ describe("unlisted-cast-site edition 2", () => {
           findingSpecificsFrom: { "target-type": secondEdition.value },
         },
       ],
+      repository: {
+        files: [filePath.value],
+        readPresence: vi.fn().mockReturnValue("present"),
+        disk: EMPTY_DISK,
+        testFiles: TEST_FILES,
+        readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
+      },
+      syntaxApi: SYNTAX_API,
     });
     assert(prepared.outcome === "ok");
     const file = prepareSourceFile({ file: filePath.value, prepared: prepared.value, source });
@@ -623,8 +693,7 @@ describe("unlisted-cast-site edition 2", () => {
     const secondEdition = createEdition("2");
     assert(secondEdition.outcome === "ok");
     const source = "rawText as Category;\n";
-    const prepared = prepareCheck({
-      file: filePath.value,
+    const prepared = check.createPreparedCheck({
       bindings: [
         {
           ...CLAUSE,
@@ -637,6 +706,14 @@ describe("unlisted-cast-site edition 2", () => {
           findingSpecificsFrom: { "target-type": secondEdition.value },
         },
       ],
+      repository: {
+        files: [filePath.value],
+        readPresence: vi.fn().mockReturnValue("present"),
+        disk: EMPTY_DISK,
+        testFiles: TEST_FILES,
+        readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
+      },
+      syntaxApi: SYNTAX_API,
     });
     assert(prepared.outcome === "ok");
     const file = prepareSourceFile({ file: filePath.value, prepared: prepared.value, source });
