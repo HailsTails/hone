@@ -1,9 +1,11 @@
 import { assert, describe, expect, it } from "vitest";
 
 import { createRepoPath } from "../../../domain/repository/repo-path.ts";
+import type { CommandOutcome } from "./command-outcome.ts";
 import {
   mapLinesToOutcome,
   mapRecordCommandToOutcome,
+  mapSettingsFileWriteToOutcome,
   splitRecordsCommandOutcome,
 } from "./record-command-outcomes.ts";
 
@@ -167,6 +169,46 @@ describe("mapRecordCommandToOutcome", () => {
       code: 2,
       text: expect.stringMatching(
         /^claimed-type#cast-expressions recorded src\/a\.ts\n.*\bhone project --repo \..*\nload failure: config-absent \/repo\b.*\bhone\.config\.json\b.*\n$/u,
+      ),
+    });
+  });
+});
+
+describe("mapSettingsFileWriteToOutcome", () => {
+  it("keeps the command's outcome when the settings file was written", () => {
+    const outcome: CommandOutcome = {
+      code: 0,
+      text: "claimed-type#cast-expressions pruned src/a.ts\n",
+    };
+
+    const printed = mapSettingsFileWriteToOutcome({
+      outcome,
+      settingsFile: { written: "written" },
+      upgradeCommand: undefined,
+    });
+
+    expect(printed).toEqual({ code: 0, text: "claimed-type#cast-expressions pruned src/a.ts\n" });
+  });
+
+  it("prints the command's lines, then the settings file's write failure, and exits 2", () => {
+    const outcome: CommandOutcome = {
+      code: 0,
+      text: "claimed-type#cast-expressions pruned src/a.ts\n",
+    };
+
+    const printed = mapSettingsFileWriteToOutcome({
+      outcome,
+      settingsFile: {
+        written: "failed",
+        failure: { kind: "file-unwritable", path: "/repo/hone.config.json", detail: "EACCES" },
+      },
+      upgradeCommand: undefined,
+    });
+
+    expect(printed).toEqual({
+      code: 2,
+      text: expect.stringMatching(
+        /^claimed-type#cast-expressions pruned src\/a\.ts\nload failure: file-unwritable \/repo\/hone\.config\.json\b.*\bEACCES\b.*\n$/su,
       ),
     });
   });

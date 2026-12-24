@@ -1,9 +1,11 @@
 import { assert, describe, expect, it } from "vitest";
 
+import type { RecordCommandsDone } from "../../../application/ports/upgrade/proof-outcome.ts";
 import type { UpgradeFailure } from "../../../application/ports/upgrade/upgrade-stop.ts";
 import { createCatalogueName } from "../../../domain/language-layer/catalogue-name.ts";
 import { createAbsoluteRoot } from "../../../domain/repository/absolute-path.ts";
 import { createRepoPath } from "../../../domain/repository/repo-path.ts";
+import { areRepoPaths } from "../../../domain/repository/repo-paths.ts";
 import { createClauseAddress } from "../../../domain/rule-set/create-clause-address.ts";
 import { createClauseId } from "../../../domain/rule-set/create-clause-id.ts";
 import { createDisciplineId } from "../../../domain/rule-set/create-discipline-id.ts";
@@ -23,6 +25,16 @@ const SETTINGS = "/repo/hone.config.json";
 const OLD_FILE = "/repo/disciplines.eslint.mjs";
 
 const REPO_ROOT = "/repo";
+
+const NO_COMMANDS_DONE: RecordCommandsDone = {
+  removedCarried: [],
+  recordedDebt: [],
+  prunedDebt: [],
+  prunedRecords: [],
+  recountedDebt: [],
+  prunedExcludes: [],
+  projected: [],
+};
 
 const POSIX = createPathPort({ flavour: "posix", workingDirectory: () => "/repo" });
 
@@ -1478,6 +1490,9 @@ describe("upgradeFailureOutcomeOf", () => {
       },
       written: [honeConfig.value, honeProjection.value],
       replaced: [rootEslintConfig.value, packageEslintConfig.value],
+      records: [],
+      drops: [],
+      commandsDone: NO_COMMANDS_DONE,
       remaining: [oldFile.value, oldSettings.value],
     } satisfies UpgradeFailure;
 
@@ -1489,7 +1504,44 @@ describe("upgradeFailureOutcomeOf", () => {
     expect(upgradeFailureOutcome).toEqual({
       code: 3,
       text: expect.stringMatching(
-        /^upgrade incomplete:\n[^\n]*\bhone\.config\.json, hone\.eslint\.mjs\b[^\n]*\beslint\.config\.mjs, packages\/a\/eslint\.config\.mjs\b[^\n]*\/repo\/disciplines\.eslint\.mjs\b[^\n]*\bEBUSY\b[^\n]*\n[^\n]+\n  \/repo\/disciplines\.eslint\.mjs\n  \/repo\/disciplines\.json\n$/u,
+        /^upgrade incomplete:\n[^\n]*\bhone\.config\.json, hone\.eslint\.mjs\b[^\n]*\beslint\.config\.mjs, packages\/a\/eslint\.config\.mjs\b[^\n]*\/repo\/disciplines\.eslint\.mjs\b[^\n]*\bEBUSY\b[^\n]*\n[^\n]+\n  \/repo\/disciplines\.eslint\.mjs\n  \/repo\/disciplines\.json\nupgrade: [^\n]*\n$/u,
+      ),
+    });
+  });
+
+  it("names the setting it dropped and the exclude entries it removed when it cannot delete the version 1 files", () => {
+    const repoRoot = createAbsoluteRoot(REPO_ROOT);
+    assert(repoRoot.outcome === "ok");
+    const oldFile = createAbsoluteRoot(OLD_FILE);
+    assert(oldFile.outcome === "ok");
+    const paths = { honeConfig: "hone.config.json", removedExclude: "generated/old" };
+    assert(areRepoPaths(paths));
+    const { honeConfig, removedExclude } = paths;
+    const failure: UpgradeFailure = {
+      kind: "removal-failed",
+      failure: {
+        kind: "unremovable",
+        path: oldFile.value,
+        detail: "EBUSY",
+        removed: { files: [], folders: [] },
+      },
+      written: [honeConfig],
+      replaced: [],
+      records: [],
+      drops: [{ kind: "file-exception-why-chains", value: "optional" }],
+      commandsDone: { ...NO_COMMANDS_DONE, prunedExcludes: [removedExclude] },
+      remaining: [oldFile.value],
+    };
+
+    const upgradeFailureOutcome = upgradeFailureOutcomeOf({
+      failure,
+      placement: { repoRoot: repoRoot.value, path: POSIX },
+    });
+
+    expect(upgradeFailureOutcome).toEqual({
+      code: 3,
+      text: expect.stringMatching(
+        /^upgrade incomplete:\n[^\n]+\n[^\n]+\n  \/repo\/disciplines\.eslint\.mjs\n[^\n]*\bfileExceptionWhyChains "optional"[^\n]*\n[^\n]*\bexclude generated\/old\b[^\n]*\nupgrade: [^\n]*\n$/u,
       ),
     });
   });
@@ -1917,6 +1969,9 @@ describe("upgradeFailureOutcomeOf", () => {
       failure: { kind: "records-file-outside-root", path: outside.value, root: repoRoot.value },
       written: [config.value],
       replaced: [],
+      records: [],
+      drops: [],
+      commandsDone: NO_COMMANDS_DONE,
       remaining: [outside.value],
     };
 
@@ -1928,7 +1983,7 @@ describe("upgradeFailureOutcomeOf", () => {
     expect(upgradeFailureOutcome).toEqual({
       code: 3,
       text: expect.stringMatching(
-        /^upgrade incomplete:\n[^;\n]*\beslint\.config\.mjs\b[^;\n]*\/elsewhere\/disciplines\.json\b[^;\n]*\/repo\b[^;\n]*\n[^\n]+\n  \/elsewhere\/disciplines\.json\n$/u,
+        /^upgrade incomplete:\n[^;\n]*\beslint\.config\.mjs\b[^;\n]*\/elsewhere\/disciplines\.json\b[^;\n]*\/repo\b[^;\n]*\n[^\n]+\n  \/elsewhere\/disciplines\.json\nupgrade: [^\n]*\n$/u,
       ),
     });
   });

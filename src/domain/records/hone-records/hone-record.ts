@@ -1,4 +1,4 @@
-import type { Specific } from "../../language-layer/authored-item-types.ts";
+import type { Specific } from "../../language-layer/specifics.ts";
 import type {
   CheckAddress,
   PointAddress,

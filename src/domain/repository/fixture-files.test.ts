@@ -89,6 +89,12 @@ describe("createUnmatchedFixtures", () => {
     expect(unmatched).toEqual(["route-brackets", "samples"]);
   });
 
+  it("names a fixture folder listed twice once", () => {
+    const unmatched = createUnmatchedFixtures({ fixtures: ["samples", "samples"], files: [] });
+
+    expect(unmatched).toEqual(["samples"]);
+  });
+
   it("leaves out the usual fixture folders", () => {
     const unmatched = createUnmatchedFixtures({
       fixtures: ["fixtures", "__fixtures__", "test-fixtures"],

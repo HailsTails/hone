@@ -731,13 +731,9 @@ const REFUSAL_PATHS = {
   createdSlice: CREATED_SLICE,
 } as const;
 
-const createCarriedOver = (addresses: { readonly loops: ClauseAddress }) => ({
+const createAfterWriting = (addresses: { readonly loops: ClauseAddress }) => ({
   written: WRITTEN_FILES,
   replaced: ["eslint.config.mjs"],
-  removed: {
-    files: [CARVE_OUT_FILE, VERSION_ONE_PROJECTION, VERSION_ONE_SETTINGS],
-    folders: [VERSION_ONE_RECORDS_FOLDER],
-  },
   records: [
     {
       recordKind: "file-carve-out",
@@ -748,13 +744,23 @@ const createCarriedOver = (addresses: { readonly loops: ClauseAddress }) => ({
       holding: "stated",
     },
   ],
+  drops: [],
   commandsDone: {
     removedCarried: [],
     recordedDebt: [],
     prunedDebt: [],
     prunedRecords: [],
     recountedDebt: [],
+    prunedExcludes: [],
     projected: [],
+  },
+});
+
+const createCarriedOver = (addresses: { readonly loops: ClauseAddress }) => ({
+  ...createAfterWriting(addresses),
+  removed: {
+    files: [CARVE_OUT_FILE, VERSION_ONE_PROJECTION, VERSION_ONE_SETTINGS],
+    folders: [VERSION_ONE_RECORDS_FOLDER],
   },
 });
 
@@ -1171,6 +1177,57 @@ const UPGRADE_FILES = {
 };
 
 describe("upgradeProof", () => {
+  it("carries the settings the plan dropped into what it reports", async () => {
+    const loops = createClauseAddress("CD-15#loops");
+    const testBodyAddress = createClauseAddress("CD-27#test-body-logic");
+    assert(loops.outcome === "ok");
+    assert(testBodyAddress.outcome === "ok");
+    const testBody = testBodyAddress.value;
+    const layeringAddress = createClauseAddress("CD-13#layering");
+    assert(layeringAddress.outcome === "ok");
+    const layering = layeringAddress.value;
+    const files = UPGRADE_FILES;
+    assert(areRepoPaths(files));
+    const { carveOutFile, projection, versionTwoProjection, teamConfig } = files;
+    const carveOut = createCarveOut({ loops: loops.value, file: carveOutFile });
+    const answered = createAnswered({ carveOut });
+    const paths = REMOVAL_PATHS;
+    assert(areAbsolutePaths(paths));
+    const apply = vi.fn<ProofEffects["apply"]>().mockReturnValueOnce(NOTHING_PATCHED);
+    apply.mockReturnValueOnce(createAllWritten(paths));
+    apply.mockReturnValueOnce(createVersionOneRemoved(paths));
+    const repository = createVersionOneRepository({
+      repoRoot: paths.repo,
+      carveOut,
+      testBody,
+      layering,
+      files,
+    });
+    const reading = createReading({ carveOut });
+
+    const proof = await upgradeProof({
+      ...repository,
+      reading: {
+        ...reading,
+        selection: { ...reading.selection, fileExceptionWhyChains: "optional" },
+      },
+      queries: {
+        fileText: { read: () => CONFIG_READ, exists: vi.fn<FileTextPort["exists"]>() },
+        entryKind: { kindOf: kindsOfEveryPlannedFileNew() },
+        path: recordsFolderPath(),
+      },
+      effects: { apply, undo: vi.fn<ProofEffects["undo"]>() },
+      oracle: { answer: vi.fn<RecordAnswerOracle["answer"]>().mockResolvedValue(answered) },
+      runs: { versionOne: async () => VERSION_ONE_PASSING, versionTwo: async () => AFTER_RUN },
+      projectionFilesOf: async () => createRootProjectionFiles({ file: versionTwoProjection }),
+      versionOneProjectionsOf: async () => createFoundProjections({ projection, teamConfig }),
+    });
+    assert(proof.outcome === "ok");
+    const { drops } = proof.value;
+
+    expect(drops).toEqual([{ kind: "file-exception-why-chains", value: "optional" }]);
+  });
+
   it("writes the version 2 files, runs the record commands over them, finds this version's check passes over what it wrote and removes the version 1 files", async () => {
     const loops = createClauseAddress("CD-15#loops");
     const testBodyAddress = createClauseAddress("CD-27#test-body-logic");
@@ -2468,6 +2525,7 @@ describe("upgradeProof", () => {
       const answered = createAnswered({ carveOut });
       const paths = REMOVAL_PATHS;
       assert(areAbsolutePaths(paths));
+      const afterWriting = createAfterWriting({ loops: loops.value });
       const undo = vi.fn<ProofEffects["undo"]>();
 
       const proof = upgradeProof({
@@ -2505,8 +2563,7 @@ describe("upgradeProof", () => {
           kind: "removal-failed",
           failure,
           remaining,
-          written: WRITTEN_FILES,
-          replaced: ["eslint.config.mjs"],
+          ...afterWriting,
         },
       });
       expect(undo).not.toHaveBeenCalled();

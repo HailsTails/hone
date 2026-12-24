@@ -8,8 +8,15 @@ import type { RecordsReader } from "../application/ports/records/records-reader.
 import type { RecordsFolderContent } from "../application/ports/records/records-source-of.ts";
 import type { RecordsSource } from "../application/ports/records/records-source.ts";
 import type { RecordsStoreOf } from "../application/ports/records/records-store.ts";
-import type { SettingsListEditor } from "../application/ports/settings/settings-list-editor.ts";
-import type { SettingsText } from "../application/ports/settings/settings-text.ts";
+import type {
+  SettingsListEditor,
+  SettingsListRemovals,
+} from "../application/ports/settings/settings-list-editor.ts";
+import type {
+  SettingsFileWrite,
+  SettingsText,
+  SettingsTextFailure,
+} from "../application/ports/settings/settings-text.ts";
 import {
   authorise,
   pruneDebt,
@@ -27,13 +34,17 @@ import {
   type VersionTwoStages,
   runVersionTwo,
 } from "../application/run/version-two-run.ts";
-import { removeSettingsListEntries } from "../application/settings/remove-settings-list-entries.ts";
+import {
+  createSettingsListEdit,
+  writeSettingsListEdit,
+} from "../application/settings/remove-settings-list-entries.ts";
 import type { IncreasedTotal } from "../domain/records/answering/check-totals.ts";
 import type { DebtOutcome } from "../domain/records/debt/debt-effects.ts";
 import type { PruneOutcome } from "../domain/records/debt/prune-outcome.ts";
 import type { RecountedDebt, UnraisedDebt } from "../domain/records/debt/recounted-debt.ts";
 import type { RecordRepointing } from "../domain/records/hone-records/records-edit.ts";
 import { type RunLoadFailure, createRunLoadFailure } from "../domain/report/run-load-failure.ts";
+import type { RunReportSections } from "../domain/report/run-report.ts";
 import type { AbsolutePath } from "../domain/repository/absolute-path-types.ts";
 import type { RequestedBase } from "../domain/repository/base-request.ts";
 import type { RepoPath } from "../domain/repository/repo-path-types.ts";
@@ -58,7 +69,10 @@ export type RecordedDebt = {
   readonly base: ResolvedBase;
 };
 
-export type PrunedDebtRun = PruneOutcome & { readonly base: ResolvedBase };
+export type PrunedDebtRun = PruneOutcome & {
+  readonly base: ResolvedBase;
+  readonly settingsFile: SettingsFileWrite;
+};
 
 const UNASSESSED: Assessment = { forfeiture: "elsewhere" };
 
@@ -167,6 +181,38 @@ export const runVersionTwoRecordDebt = async (
     : { outcome: "ok", value: { ...recorded.value, moved, base: run.value.base } };
 };
 
+const createUnmatchedSettingsRemovals = (
+  report: Pick<RunReportSections, "stale" | "settings-notes">,
+): SettingsListRemovals => ({
+  exclude: report.stale.flatMap((stale) => (stale.kind === "exclude" ? [stale.exclude] : [])),
+  fixtures: report["settings-notes"].flatMap((note) =>
+    note.kind === "unmatched-fixture" ? [note.name] : [],
+  ),
+});
+
+const createPrunedDebtRun = (request: {
+  readonly pruned: Pick<PruneOutcome, "debts" | "records">;
+  readonly base: ResolvedBase;
+  readonly written: Result<SettingsListRemovals, SettingsTextFailure>;
+}): PrunedDebtRun => {
+  const { pruned, base, written } = request;
+  return written.outcome === "failed"
+    ? {
+        ...pruned,
+        excludes: [],
+        fixtures: [],
+        base,
+        settingsFile: { written: "failed", failure: written.error },
+      }
+    : {
+        ...pruned,
+        excludes: written.value.exclude,
+        fixtures: written.value.fixtures,
+        base,
+        settingsFile: { written: "written" },
+      };
+};
+
 export const runVersionTwoPruneDebt = async (
   request: VersionTwoRecordInput &
     ProjectCommand & {
@@ -198,6 +244,14 @@ export const runVersionTwoPruneDebt = async (
   if (run.outcome === "failed") {
     return run;
   }
+  const edit = createSettingsListEdit({
+    settingsText: request.settingsText,
+    editor: request.settingsListEditor,
+    removals: createUnmatchedSettingsRemovals(run.value.report),
+  });
+  if (edit.outcome === "failed") {
+    return { outcome: "failed", error: createRunLoadFailure({ source: edit.error }) };
+  }
   const pruned = recordFailureOf({
     recorded: pruneDebt({
       ports: {
@@ -213,29 +267,14 @@ export const runVersionTwoPruneDebt = async (
   if (pruned.outcome === "failed") {
     return pruned;
   }
-  const removed = removeSettingsListEntries({
-    settingsText: request.settingsText,
-    editor: request.settingsListEditor,
-    removals: {
-      exclude: run.value.report.stale.flatMap((stale) =>
-        stale.kind === "exclude" ? [stale.exclude] : [],
-      ),
-      fixtures: run.value.report["settings-notes"].flatMap((note) =>
-        note.kind === "unmatched-fixture" ? [note.name] : [],
-      ),
-    },
-  });
-  return removed.outcome === "failed"
-    ? { outcome: "failed", error: createRunLoadFailure({ source: removed.error }) }
-    : {
-        outcome: "ok",
-        value: {
-          ...pruned.value,
-          excludes: removed.value.exclude,
-          fixtures: removed.value.fixtures,
-          base: run.value.base,
-        },
-      };
+  return {
+    outcome: "ok",
+    value: createPrunedDebtRun({
+      pruned: pruned.value,
+      base: run.value.base,
+      written: writeSettingsListEdit({ settingsText: request.settingsText, edit: edit.value }),
+    }),
+  };
 };
 
 export const runVersionTwoAuthorise = (

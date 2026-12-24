@@ -337,7 +337,7 @@ describe("selectClause", () => {
     },
   );
 
-  it("leaves the reserved namespace to the runner on Hone's own rule set", () => {
+  it("selects Hone's own piece in the namespace hone-core", () => {
     const address = createClauseAddress("CD-14#class-syntax");
     assert(address.outcome === "ok");
     const firstEdition = createEdition("1");

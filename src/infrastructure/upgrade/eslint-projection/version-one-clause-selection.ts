@@ -7,7 +7,7 @@ import type { RunnerFailure } from "../../../domain/runner/runner-failure.ts";
 import type { RunnerClause } from "../../../domain/runner/runner-module-types.ts";
 import { eslintPieceSettingsSchema } from "../../engines/protocol/plugin-settings/eslint-piece-settings-schema.ts";
 import type { EslintPieceSettings } from "../../engines/protocol/plugin-settings/eslint-piece-settings-types.ts";
-import { createNamespaceOwnershipRefusal } from "./version-one-namespace-ownership.ts";
+import { createNamespaceOwnershipRefusal } from "../../engines/protocol/plugin-settings/plugin-namespace.ts";
 
 export type SelectedClause = {
   readonly clause: RunnerClause;
@@ -48,7 +48,7 @@ export const selectClause = (request: {
     return createPieceInvalid({ ...request, detail: z.prettifyError(settings.error) });
   }
   const refusal = createNamespaceOwnershipRefusal({
-    address: request.clause.address,
+    ruleSet: request.clause.address.ruleSet,
     pluginNamespace: settings.data.pluginNamespace,
   });
   return refusal === undefined

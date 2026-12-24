@@ -4,6 +4,7 @@ import type { PrunableDebt } from "../../../domain/records/debt/prunable-debt.ts
 import type { RecountedDebt } from "../../../domain/records/debt/recounted-debt.ts";
 import type { PlacedRecord } from "../../../domain/records/hone-records/hone-record.ts";
 import type { RecordLine } from "../../../domain/records/upgrade/records-mapping.ts";
+import type { UpgradeDrop } from "../../../domain/records/upgrade/upgrade-refusal.ts";
 import type { LoadFailure } from "../../../domain/report/load-failure.ts";
 import type { AbsolutePath } from "../../../domain/repository/absolute-path-types.ts";
 import type { RepoPath } from "../../../domain/repository/repo-path-types.ts";
@@ -73,21 +74,19 @@ export type RecordCommandsDone = {
   readonly prunedDebt: readonly PrunableDebt[];
   readonly prunedRecords: readonly UnansweringRecord[];
   readonly recountedDebt: readonly RecountedDebt[];
+  readonly prunedExcludes: readonly RepoPath[];
   readonly projected: readonly RepoPath[];
-};
-
-export type ProofCarriedOver = {
-  readonly written: readonly RepoPath[];
-  readonly replaced: readonly RepoPath[];
-  readonly removed: Removed;
-  readonly records: readonly RecordLine[];
-  readonly commandsDone: RecordCommandsDone;
 };
 
 export type AfterWriting = {
   readonly written: readonly RepoPath[];
   readonly replaced: readonly RepoPath[];
+  readonly records: readonly RecordLine[];
+  readonly drops: readonly UpgradeDrop[];
+  readonly commandsDone: RecordCommandsDone;
 };
+
+export type ProofCarriedOver = AfterWriting & { readonly removed: Removed };
 
 export type ProofRefusalBeforeRemoval = (
   | { readonly kind: "oracle-failed"; readonly failure: OracleFailure }

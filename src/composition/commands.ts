@@ -48,6 +48,7 @@ import {
 import { projectCommandOutcome } from "../infrastructure/command-line/outcomes/command-outcome.ts";
 import {
   mapRecordCommandToOutcome,
+  mapSettingsFileWriteToOutcome,
   splitRecordsCommandOutcome,
 } from "../infrastructure/command-line/outcomes/record-command-outcomes.ts";
 import { settingsListEditor } from "../infrastructure/hone-config-file/settings-list-editor.ts";
@@ -427,18 +428,22 @@ export const VERSION_TWO_PRUNE_DEBT: ToolCommand<
     return { outcome: "ok", value: { ...pruned.value, projectCommand, projection } };
   },
   print: ({ command, ports, produced }) =>
-    mapRecordCommandToOutcome({
-      lines: [
-        ...mapResolvedBaseToLines(produced),
-        ...produced.debts.removed.map((debt) => prunedDebtLine({ pruned: debt })),
-        ...produced.records.map((stale) => prunedRecordLine({ stale })),
-        ...produced.debts.recounted.map((debt) => mapRecountedToLine({ recounted: debt })),
-        ...produced.debts.unraised.map((debt) => mapUnraisedToLine({ unraised: debt })),
-        ...produced.excludes.map((exclude) => mapRemovedExcludeToLine({ exclude })),
-        ...produced.fixtures.map((fixture) => mapRemovedFixtureToLine({ fixture })),
-      ],
-      projection: produced.projection,
-      projectCommand: produced.projectCommand,
+    mapSettingsFileWriteToOutcome({
+      outcome: mapRecordCommandToOutcome({
+        lines: [
+          ...mapResolvedBaseToLines(produced),
+          ...produced.debts.removed.map((debt) => prunedDebtLine({ pruned: debt })),
+          ...produced.records.map((stale) => prunedRecordLine({ stale })),
+          ...produced.debts.recounted.map((debt) => mapRecountedToLine({ recounted: debt })),
+          ...produced.debts.unraised.map((debt) => mapUnraisedToLine({ unraised: debt })),
+          ...produced.excludes.map((exclude) => mapRemovedExcludeToLine({ exclude })),
+          ...produced.fixtures.map((fixture) => mapRemovedFixtureToLine({ fixture })),
+        ],
+        projection: produced.projection,
+        projectCommand: produced.projectCommand,
+        upgradeCommand: mapCommandToUpgradeRemedy({ command, ports }),
+      }),
+      settingsFile: produced.settingsFile,
       upgradeCommand: mapCommandToUpgradeRemedy({ command, ports }),
     }),
 };

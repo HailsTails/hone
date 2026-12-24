@@ -42,6 +42,7 @@ import {
   UPGRADE_ISSUES_URL,
 } from "./mapping-refusal-text.ts";
 import { mapUnrestoredToRepair } from "./unrestored-repair.ts";
+import { mapCommandsDoneToLines, mapDropToLine } from "./upgrade-success-text.ts";
 
 export type UpgradeFailureCode = 1 | 2 | 3;
 
@@ -608,6 +609,8 @@ const mapProofRefusalToLines = (request: {
           `this version is in place (written: ${failure.written.join(", ")}${failure.replaced.length === 0 ? "" : `; replaced: ${failure.replaced.join(", ")}`}), but ${removalLineOf({ failure: failure.failure })}.`,
           "Delete these version 1 files by hand, then commit:",
           ...failure.remaining.map((remaining) => `  ${remaining}`),
+          ...failure.drops.map((drop) => mapDropToLine({ drop })),
+          ...mapCommandsDoneToLines(failure),
         ],
       }
     : { code: 1, lines: mapPreRemovalRefusalToLines({ failure, placement: request.placement }) };

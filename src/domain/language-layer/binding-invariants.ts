@@ -1,5 +1,5 @@
-import type { Specific } from "./authored-item-types.ts";
 import type { RuleContent } from "./rule-content.ts";
+import type { Specific } from "./specifics.ts";
 import {
   type CorrectUse,
   mapSymptomToAuthorisation,

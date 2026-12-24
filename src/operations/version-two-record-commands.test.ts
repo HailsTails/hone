@@ -702,6 +702,7 @@ describe("runVersionTwoPruneDebt, debt the run answers fewer findings with", () 
         records: [],
         excludes: [],
         fixtures: [],
+        settingsFile: { written: "written" },
       },
     });
   });
@@ -1165,9 +1166,113 @@ describe("runVersionTwoPruneDebt, an exclude entry matching no tracked file", ()
         excludes: ["dist"],
         fixtures: [],
         base: { measured: "no", base: { state: "not-given" } },
+        settingsFile: { written: "written" },
       },
     });
     expect(settingsWrites).toEqual([[{ text: '{ "exclude": [] }' }]]);
+  });
+
+  it("prunes nothing when the settings file cannot be read", async () => {
+    const repoRoot = createAbsoluteRoot(REPO_ROOT);
+    assert(repoRoot.outcome === "ok");
+    const recordsFolder = createRepoPath("hone-records");
+    assert(recordsFolder.outcome === "ok");
+    const paths = { projectionFile: PROJECTION_FILE, dist: "dist" };
+    assert(areRepoPaths(paths));
+    const { projectionFile, dist } = paths;
+    const input = createCheckedTreeInput({
+      input: createOutOfDateProjectionInput({
+        repoRoot: repoRoot.value,
+        recordsFolder: recordsFolder.value,
+        projectionFile,
+      }),
+      projectionFile,
+      checked: { unmatchedExcludes: [dist], unmatchedFixtures: [], fixtureFiles: [] },
+    });
+    const settingsText: SettingsText = {
+      read: vi.fn<SettingsText["read"]>().mockReturnValue({
+        outcome: "failed",
+        error: { kind: "file-unreadable", path: "/repo/hone.config.json", detail: "EACCES" },
+      }),
+      write: vi.fn<SettingsText["write"]>(),
+    };
+
+    const pruned = await runVersionTwoPruneDebt({
+      ...input,
+      forfeiture: undefined,
+      projectCommand: PROJECT_COMMAND,
+      settingsText,
+      settingsListEditor: { remove: vi.fn<SettingsListEditor["remove"]>() },
+    });
+
+    expect(pruned).toEqual({
+      outcome: "failed",
+      error: {
+        context: "shared",
+        failure: { kind: "file-unreadable", path: "/repo/hone.config.json", detail: "EACCES" },
+      },
+    });
+    expect(input.recordsStoreOf).not.toHaveBeenCalled();
+    expect(settingsText.write).not.toHaveBeenCalled();
+  });
+
+  it("gives back the debt it already pruned beside the failure when the settings file cannot be written", async () => {
+    const repoRoot = createAbsoluteRoot(REPO_ROOT);
+    assert(repoRoot.outcome === "ok");
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    const files = { ...RENAME_PATHS, dist: "dist" };
+    assert(areRepoPaths(files));
+    const { dist, ...paths } = files;
+    const { projectionFile, debtFile, movedBasket } = paths;
+    const edition = firstEdition.value;
+    const input = createCheckedTreeInput({
+      input: createRenameAnsweringInput({ edition, repoRoot: repoRoot.value, paths }),
+      projectionFile,
+      checked: { unmatchedExcludes: [dist], unmatchedFixtures: [], fixtureFiles: [] },
+    });
+    const counted = createCountedDebt({ debtFile, site: movedBasket, findings: 3 });
+    const failure = {
+      kind: "file-unwritable",
+      path: "/repo/hone.config.json",
+      detail: "EACCES",
+    } as const;
+
+    const pruned = await runVersionTwoPruneDebt({
+      ...input,
+      stages: {
+        ...input.stages,
+        records: () => ({ outcome: "ok", value: { ...NO_RECORDS_READING, records: [counted] } }),
+        renamed: () => ({ measured: "yes", renamed: new Map() }),
+      },
+      recordsEditor: {
+        ...input.recordsEditor,
+        documentsWithRemoved: () => ({ outcome: "ok", value: { write: [], remove: [] } }),
+      },
+      forfeiture: undefined,
+      projectCommand: PROJECT_COMMAND,
+      settingsText: {
+        read: () => ({ outcome: "ok", value: '{ "exclude": ["dist"] }' }),
+        write: () => ({ outcome: "failed", error: failure }),
+      },
+      settingsListEditor: { remove: () => '{ "exclude": [] }' },
+    });
+
+    expect(pruned).toEqual({
+      outcome: "ok",
+      value: {
+        base: { measured: "no", base: { state: "not-given" } },
+        debts: {
+          removed: [{ place: counted.place, debt: counted.record, reason: "credited-nothing" }],
+          recounted: [],
+          unraised: [],
+        },
+        records: [],
+        excludes: [],
+        fixtures: [],
+        settingsFile: { written: "failed", failure },
+      },
+    });
   });
 });
 
@@ -1665,6 +1770,7 @@ describe("runVersionTwoPruneDebt, a fixtures entry matching no folder the run ch
         excludes: [],
         fixtures: ["test-data"],
         base: { measured: "no", base: { state: "not-given" } },
+        settingsFile: { written: "written" },
       },
     });
     expect(removeCalls).toEqual([

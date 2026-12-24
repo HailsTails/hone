@@ -3,80 +3,92 @@ import { assert, describe, expect, it, vi } from "vitest";
 import { createRepoPath } from "../../domain/repository/repo-path.ts";
 import type { SettingsListEditor } from "../ports/settings/settings-list-editor.ts";
 import type { SettingsText } from "../ports/settings/settings-text.ts";
-import { removeSettingsListEntries } from "./remove-settings-list-entries.ts";
+import { createSettingsListEdit, writeSettingsListEdit } from "./remove-settings-list-entries.ts";
 
-describe("removeSettingsListEntries", () => {
-  it("writes the settings text with the entries removed and gives the entries back", () => {
+describe("createSettingsListEdit", () => {
+  it("builds the settings text with the entries removed and writes nothing", () => {
     const dist = createRepoPath("dist");
     assert(dist.outcome === "ok");
     const settingsText: SettingsText = {
       read: vi
         .fn<SettingsText["read"]>()
         .mockReturnValue({ outcome: "ok", value: '{ "exclude": ["dist"] }' }),
-      write: vi.fn<SettingsText["write"]>().mockReturnValue({ outcome: "ok", value: undefined }),
+      write: vi.fn<SettingsText["write"]>(),
     };
     const editor: SettingsListEditor = {
       remove: vi.fn<SettingsListEditor["remove"]>().mockReturnValue('{ "exclude": [] }'),
     };
 
-    const removed = removeSettingsListEntries({
+    const edit = createSettingsListEdit({
       settingsText,
       editor,
       removals: { exclude: [dist.value], fixtures: [] },
     });
 
     const removeCalls = vi.mocked(editor.remove).mock.calls;
-    const writeCalls = vi.mocked(settingsText.write).mock.calls;
 
-    expect(removed).toEqual({ outcome: "ok", value: { exclude: ["dist"], fixtures: [] } });
+    expect(edit).toEqual({
+      outcome: "ok",
+      value: {
+        change: "edited",
+        removals: { exclude: ["dist"], fixtures: [] },
+        text: '{ "exclude": [] }',
+      },
+    });
     expect(removeCalls).toEqual([
       [{ text: '{ "exclude": ["dist"] }', removals: { exclude: ["dist"], fixtures: [] } }],
     ]);
-    expect(writeCalls).toEqual([[{ text: '{ "exclude": [] }' }]]);
+    expect(settingsText.write).not.toHaveBeenCalled();
   });
 
-  it("writes the settings text when only fixtures entries are removed", () => {
+  it("builds the settings text when only fixtures entries are removed", () => {
     const settingsText: SettingsText = {
       read: vi
         .fn<SettingsText["read"]>()
         .mockReturnValue({ outcome: "ok", value: '{ "fixtures": ["test-data"] }' }),
-      write: vi.fn<SettingsText["write"]>().mockReturnValue({ outcome: "ok", value: undefined }),
+      write: vi.fn<SettingsText["write"]>(),
     };
     const editor: SettingsListEditor = {
       remove: vi.fn<SettingsListEditor["remove"]>().mockReturnValue('{ "fixtures": [] }'),
     };
 
-    const removed = removeSettingsListEntries({
+    const edit = createSettingsListEdit({
       settingsText,
       editor,
       removals: { exclude: [], fixtures: ["test-data"] },
     });
 
-    const writeCalls = vi.mocked(settingsText.write).mock.calls;
-
-    expect(removed).toEqual({ outcome: "ok", value: { exclude: [], fixtures: ["test-data"] } });
-    expect(writeCalls).toEqual([[{ text: '{ "fixtures": [] }' }]]);
+    expect(edit).toEqual({
+      outcome: "ok",
+      value: {
+        change: "edited",
+        removals: { exclude: [], fixtures: ["test-data"] },
+        text: '{ "fixtures": [] }',
+      },
+    });
   });
 
-  it("neither reads nor writes the settings when there is nothing to remove", () => {
+  it("reads nothing when there is nothing to remove", () => {
     const settingsText: SettingsText = {
       read: vi.fn<SettingsText["read"]>(),
       write: vi.fn<SettingsText["write"]>(),
     };
     const editor: SettingsListEditor = { remove: vi.fn<SettingsListEditor["remove"]>() };
 
-    const removed = removeSettingsListEntries({
+    const edit = createSettingsListEdit({
       settingsText,
       editor,
       removals: { exclude: [], fixtures: [] },
     });
 
-    expect(removed).toEqual({ outcome: "ok", value: { exclude: [], fixtures: [] } });
+    expect(edit).toEqual({
+      outcome: "ok",
+      value: { change: "none", removals: { exclude: [], fixtures: [] } },
+    });
     expect(settingsText.read).not.toHaveBeenCalled();
-    expect(settingsText.write).not.toHaveBeenCalled();
   });
 
-  it("gives the read failure and writes nothing when the settings cannot be read", () => {
+  it("gives the read failure when the settings cannot be read", () => {
     const dist = createRepoPath("dist");
     assert(dist.outcome === "ok");
     const settingsText: SettingsText = {
@@ -88,16 +100,56 @@ describe("removeSettingsListEntries", () => {
     };
     const editor: SettingsListEditor = { remove: vi.fn<SettingsListEditor["remove"]>() };
 
-    const removed = removeSettingsListEntries({
+    const edit = createSettingsListEdit({
       settingsText,
       editor,
       removals: { exclude: [dist.value], fixtures: [] },
     });
 
-    expect(removed).toEqual({
+    expect(edit).toEqual({
       outcome: "failed",
       error: { kind: "file-unreadable", path: "/repo/hone.config.json", detail: "ENOENT" },
     });
+    expect(editor.remove).not.toHaveBeenCalled();
+  });
+});
+
+describe("writeSettingsListEdit", () => {
+  it("writes the edited settings text and gives the removed entries back", () => {
+    const dist = createRepoPath("dist");
+    assert(dist.outcome === "ok");
+    const settingsText: SettingsText = {
+      read: vi.fn<SettingsText["read"]>(),
+      write: vi.fn<SettingsText["write"]>().mockReturnValue({ outcome: "ok", value: undefined }),
+    };
+
+    const written = writeSettingsListEdit({
+      settingsText,
+      edit: {
+        change: "edited",
+        removals: { exclude: [dist.value], fixtures: [] },
+        text: '{ "exclude": [] }',
+      },
+    });
+
+    const writeCalls = vi.mocked(settingsText.write).mock.calls;
+
+    expect(written).toEqual({ outcome: "ok", value: { exclude: ["dist"], fixtures: [] } });
+    expect(writeCalls).toEqual([[{ text: '{ "exclude": [] }' }]]);
+  });
+
+  it("writes nothing when the edit changes nothing", () => {
+    const settingsText: SettingsText = {
+      read: vi.fn<SettingsText["read"]>(),
+      write: vi.fn<SettingsText["write"]>(),
+    };
+
+    const written = writeSettingsListEdit({
+      settingsText,
+      edit: { change: "none", removals: { exclude: [], fixtures: [] } },
+    });
+
+    expect(written).toEqual({ outcome: "ok", value: { exclude: [], fixtures: [] } });
     expect(settingsText.write).not.toHaveBeenCalled();
   });
 
@@ -105,25 +157,23 @@ describe("removeSettingsListEntries", () => {
     const dist = createRepoPath("dist");
     assert(dist.outcome === "ok");
     const settingsText: SettingsText = {
-      read: vi
-        .fn<SettingsText["read"]>()
-        .mockReturnValue({ outcome: "ok", value: '{ "exclude": ["dist"] }' }),
+      read: vi.fn<SettingsText["read"]>(),
       write: vi.fn<SettingsText["write"]>().mockReturnValue({
         outcome: "failed",
         error: { kind: "file-unwritable", path: "/repo/hone.config.json", detail: "EACCES" },
       }),
     };
-    const editor: SettingsListEditor = {
-      remove: vi.fn<SettingsListEditor["remove"]>().mockReturnValue('{ "exclude": [] }'),
-    };
 
-    const removed = removeSettingsListEntries({
+    const written = writeSettingsListEdit({
       settingsText,
-      editor,
-      removals: { exclude: [dist.value], fixtures: [] },
+      edit: {
+        change: "edited",
+        removals: { exclude: [dist.value], fixtures: [] },
+        text: '{ "exclude": [] }',
+      },
     });
 
-    expect(removed).toEqual({
+    expect(written).toEqual({
       outcome: "failed",
       error: { kind: "file-unwritable", path: "/repo/hone.config.json", detail: "EACCES" },
     });

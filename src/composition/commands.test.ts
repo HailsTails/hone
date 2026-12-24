@@ -2550,6 +2550,62 @@ describe("versionTwoPruneDebtCommandOf", () => {
     });
   });
 
+  it("names no exclude entry as removed, prints the settings file's write failure, and exits 2, when the settings file cannot be written", async () => {
+    const paths = { fileA: FILE_A, recordsFolder: RECORDS_FOLDER };
+    assert(areRepoPaths(paths));
+    const { fileA, recordsFolder } = paths;
+    const dist = createRepoPath("dist");
+    assert(dist.outcome === "ok");
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    const stages = createStubStages({
+      fileA,
+      reportParts: createReport(),
+      edition: firstEdition.value,
+      tree: vi.fn<VersionTwoStages["tree"]>().mockReturnValue({
+        outcome: "ok",
+        value: {
+          tree: { tracked: [fileA], unchecked: [], declaredConfigRoots: [] },
+          nestedRepositories: [],
+          unmatchedExcludes: [dist.value],
+          unmatchedFixtures: [],
+          fixtureFiles: [],
+        },
+      }),
+    });
+    const held = recordsFolderPorts({
+      exists: "absent",
+      folders: [],
+      files: [],
+      text: '{ "version": 2, "exclude": ["dist"] }',
+    });
+    vi.mocked(held.fileText.write).mockReturnValue({
+      outcome: "failed",
+      error: { kind: "unwritable", path: "/repo/hone.config.json", detail: "EACCES" },
+    });
+
+    const ran = await runCommandHandler({
+      recordsFolder,
+      handler: versionTwoPruneDebtCommandOf,
+      arguments: ["--repo", "/repo"],
+      stages,
+      held,
+    });
+
+    expect({ writes: ran.writes, exits: ran.exits }).toEqual({
+      writes: [
+        [
+          {
+            text: expect.stringMatching(
+              /^load failure: file-unwritable \/repo\/hone\.config\.json\b.*\bEACCES\b/su,
+            ),
+          },
+        ],
+      ],
+      exits: [[{ code: 2 }]],
+    });
+  });
+
   it("removes each fixtures entry that matches no folder the run checks from the settings file, printing each entry removed", async () => {
     const fileA = createRepoPath(FILE_A);
     assert(fileA.outcome === "ok");

@@ -17,8 +17,6 @@ export const RECORD_KIND_NAMES: RecordKindNames = [
   "dependency-record",
 ];
 
-export type { Specific } from "./specifics.ts";
-
 type SeenByKinds = readonly ["syntax", "types", "graph", "app", "files", "history", "person"];
 
 export type SeenBy = SeenByKinds[number];

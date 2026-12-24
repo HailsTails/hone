@@ -151,6 +151,12 @@ const PLANNED_DEBT = {
   text: '{\n  "version": 2,\n  "records": [\n    {\n      "answers": "loop-keyword#loops",\n      "file": "src/a.ts",\n      "note": "legacy loop"\n    }\n  ]\n}\n',
 };
 
+const LOOP_DEBT_DOCUMENT = {
+  file: "hone-records/debt/loop-keyword.json",
+  version: 2,
+  records: [{ answers: "loop-keyword#loops", file: "src/a.ts", note: "legacy loop" }],
+};
+
 const LOOPS_SETTINGS = {
   exclude: [],
   ruleSets: [],
@@ -465,9 +471,8 @@ describe("createUpgradePlan", () => {
     assert(layering.outcome === "ok");
     const imports = createClauseAddress("CD-19#import-boundaries");
     assert(imports.outcome === "ok");
-    const repoPaths = PROJECTED_FILES;
-    assert(areRepoPaths(repoPaths));
-    const { settingsFile, recordsFolder, projectionFile, srcA } = repoPaths;
+    assert(areRepoPaths(PROJECTED_FILES));
+    const { projectionFile, srcA, ...destinations } = PROJECTED_FILES;
     const fixtures = createSettingsFixtures({
       loops: loops.value,
       testBody: testBody.value,
@@ -481,8 +486,7 @@ describe("createUpgradePlan", () => {
     const planned = await createUpgradePlan(
       createPlanRequest({
         ...fixtures.planDefaults,
-        settingsFile,
-        recordsFolder,
+        ...destinations,
         projectionFilesOf,
         settingsFormat,
         reading: createReading({
@@ -514,6 +518,7 @@ describe("createUpgradePlan", () => {
         files: [PLANNED_SETTINGS, PLANNED_DEBT],
         projected: [PLANNED_PROJECTION],
         projectionEntries: [{ ...PLANNED_PROJECTION, kind: "write" }],
+        drops: [],
       },
     });
   });
@@ -630,6 +635,7 @@ describe("createUpgradePlan", () => {
           ],
           projected: [PLANNED_PROJECTION],
           projectionEntries: [{ ...PLANNED_PROJECTION, kind: "write" }],
+          drops: [],
         },
       },
       written: [[{ stated: [], settings: LOOPS_SETTINGS }]],
@@ -736,6 +742,7 @@ describe("createUpgradePlan", () => {
           files: [PLANNED_SETTINGS, PLANNED_DEBT],
           projected: [PLANNED_PROJECTION],
           projectionEntries: [{ ...PLANNED_PROJECTION, kind: "write" }],
+          drops: [],
         },
       },
       written: [[{ stated: [], settings: LOOPS_SETTINGS }]],
@@ -788,19 +795,14 @@ describe("createUpgradePlan", () => {
           files: [PLANNED_SETTINGS, PLANNED_DEBT],
           projected: [PLANNED_PROJECTION],
           projectionEntries: [{ ...PLANNED_PROJECTION, kind: "write" }],
+          drops: [],
         },
       },
       written: [[{ stated: [], settings }]],
     });
     expect(projectionFilesOf).toHaveBeenCalledExactlyOnceWith({
       settings,
-      documents: [
-        {
-          file: "hone-records/debt/loop-keyword.json",
-          version: 2,
-          records: [{ answers: "loop-keyword#loops", file: "src/a.ts", note: "legacy loop" }],
-        },
-      ],
+      documents: [LOOP_DEBT_DOCUMENT],
     });
   });
 
@@ -842,13 +844,7 @@ describe("createUpgradePlan", () => {
 
     expect(projectionFilesOf).toHaveBeenCalledExactlyOnceWith({
       settings: LOOPS_SETTINGS,
-      documents: [
-        {
-          file: "hone-records/debt/loop-keyword.json",
-          version: 2,
-          records: [{ answers: "loop-keyword#loops", file: "src/a.ts", note: "legacy loop" }],
-        },
-      ],
+      documents: [LOOP_DEBT_DOCUMENT],
     });
   });
 
@@ -1016,8 +1012,47 @@ describe("createUpgradePlan", () => {
         files: [PLANNED_SETTINGS, PLANNED_DEBT],
         projected: [],
         projectionEntries: [],
+        drops: [],
       },
     });
+  });
+
+  it("plans the optional file exception why chains as a drop, since version 2 has no setting for them", async () => {
+    const loops = createClauseAddress("CD-15#loops");
+    assert(loops.outcome === "ok");
+    const testBody = createClauseAddress("CD-27#test-body-logic");
+    assert(testBody.outcome === "ok");
+    const layering = createClauseAddress("CD-13#layering");
+    assert(layering.outcome === "ok");
+    const imports = createClauseAddress("CD-19#import-boundaries");
+    assert(imports.outcome === "ok");
+    const repoPaths = PLAN_FILES;
+    assert(areRepoPaths(repoPaths));
+    const { settingsFile, recordsFolder, srcA } = repoPaths;
+    const fixtures = createSettingsFixtures({
+      loops: loops.value,
+      testBody: testBody.value,
+      layering: layering.value,
+      imports: imports.value,
+      file: srcA,
+    });
+
+    const plan = await createUpgradePlan(
+      createPlanRequest({
+        ...fixtures.planDefaults,
+        settingsFile,
+        recordsFolder,
+        projectionFilesOf: projecting(NO_PROJECTION),
+        reading: createReading({
+          selection: { ...fixtures.selection, fileExceptionWhyChains: "optional" },
+          heads: [fixtures.carveOutHead],
+        }),
+      }),
+    );
+    assert(plan.outcome === "ok");
+    const { drops } = plan.value;
+
+    expect(drops).toEqual([{ kind: "file-exception-why-chains", value: "optional" }]);
   });
 
   it("refuses when the projection could not be made", async () => {

@@ -50,6 +50,20 @@ describe("exclusionOf", () => {
 });
 
 describe("createUnmatchedExcludes", () => {
+  it("names an entry listed twice once", () => {
+    const distFolder = createRepoPath("dist");
+    assert(distFolder.outcome === "ok");
+    const basketFile = createRepoPath("src/basket.ts");
+    assert(basketFile.outcome === "ok");
+
+    const unmatched = createUnmatchedExcludes({
+      excluded: [distFolder.value, distFolder.value],
+      tracked: [basketFile.value],
+    });
+
+    expect(unmatched).toEqual([distFolder.value]);
+  });
+
   it("keeps, in settings order, each entry that matches no tracked path", () => {
     const distFolder = createRepoPath("dist");
     assert(distFolder.outcome === "ok");
