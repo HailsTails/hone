@@ -542,6 +542,7 @@ describe("TEST_BODY_FORMS", () => {
       "a-step-after-the-first-assertion",
       "a-call-repeated-with-the-same-arguments",
       "a-partial-object-match",
+      "a-type-only-match",
       "a-module-constant-one-test-reads",
     ]);
   });
@@ -739,6 +740,13 @@ describe("TEST_BODY_REMEDIES", () => {
     },
     {
       index: 27,
+      remedy: {
+        fix: "A type match passes whatever value of that type the unit gives back. Write the value out, taking what only the run knows from the fake that supplies it. For a function, assert the very function the unit should pass on, or call it and assert what it does.",
+        form: "a-type-only-match",
+      },
+    },
+    {
+      index: 28,
       remedy: {
         fix: "Only one test reads this module constant, so that test's input sits away from it. Write the value in the test that reads it, and keep module constants for values several tests share.",
         form: "a-module-constant-one-test-reads",
