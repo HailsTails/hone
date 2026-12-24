@@ -350,6 +350,99 @@ describe("layer-directions", () => {
     ]);
   });
 
+  it.each<{
+    readonly name: string;
+    readonly source: string;
+    readonly declaredFiles: readonly (
+      | "tsconfig.json"
+      | "src/infrastructure/orders-file.ts"
+      | "src/infrastructure/package.json"
+    )[];
+    readonly texts: Readonly<Record<string, string>>;
+    readonly snippet: string;
+  }>([
+    {
+      name: "an alias the governing tsconfig declares",
+      source: 'import { readOrders } from "#infrastructure/orders-file.ts";\n',
+      declaredFiles: ["tsconfig.json", "src/infrastructure/orders-file.ts"],
+      texts: {
+        "src/domain/order.ts": 'import { readOrders } from "#infrastructure/orders-file.ts";\n',
+        "tsconfig.json":
+          '{ "compilerOptions": { "module": "nodenext", "allowImportingTsExtensions": true, "paths": { "#infrastructure/*": ["./src/infrastructure/*"] } } }',
+        "src/infrastructure/orders-file.ts": "export const readOrders = 1;\n",
+      },
+      snippet:
+        "domain imports infrastructure, which it does not reach: #infrastructure/orders-file.ts",
+    },
+    {
+      name: "a workspace package whose manifest sits in an outer layer",
+      source: 'import { readOrders } from "@acme/orders-file";\n',
+      declaredFiles: ["src/infrastructure/package.json"],
+      texts: {
+        "src/domain/order.ts": 'import { readOrders } from "@acme/orders-file";\n',
+        "src/infrastructure/package.json": '{ "name": "@acme/orders-file" }',
+      },
+      snippet: "domain imports infrastructure, which it does not reach: @acme/orders-file",
+    },
+  ])(
+    "finds $name from its second edition, and passes it on its first",
+    ({ source, declaredFiles, texts, snippet }) => {
+      const editions = everyOk({ entries: ["1", "2"] as const, resolve: createEdition });
+      assert(editions.outcome === "ok");
+      const [firstEdition, secondEdition] = editions.value;
+      const paths = everyOk({
+        entries: ["src/domain", "src/infrastructure", "src/domain/order.ts"] as const,
+        resolve: createRepoPath,
+      });
+      assert(paths.outcome === "ok");
+      const [domainFolder, infrastructureFolder, order] = paths.value;
+      const declared = everyOk({ entries: declaredFiles, resolve: createRepoPath });
+      assert(declared.outcome === "ok");
+      const prepared = check.createPreparedCheck({
+        bindings: [
+          { ...BINDING, address: "team#layer-directions", edition: firstEdition },
+          { ...BINDING, edition: secondEdition },
+        ],
+        repository: {
+          files: [order, ...declared.value],
+          readPresence: () => "present",
+          disk: textsDisk({ root: "/repo", texts }),
+          testFiles: TEST_FILES,
+          readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
+        },
+        syntaxApi: SYNTAX_API,
+        layers: [
+          { name: "domain", role: "domain", folders: [domainFolder], reaches: [] },
+          {
+            name: "infrastructure",
+            role: "adapters",
+            folders: [infrastructureFolder],
+            reaches: [],
+          },
+        ],
+      });
+      assert(prepared.outcome === "ok");
+      const fileCheck = prepared.value.createFileCheck({
+        file: order,
+        readText: () => ({ outcome: "ok", value: source }),
+      });
+      assert(fileCheck.outcome === "ok");
+      assert(fileCheck.value.kind === "syntax");
+      const sourceFile = parseSource({ file: "src/domain/order.ts", source });
+      const anchor: Anchor = { line: 1, column: 27 };
+      const observers = fileCheck.value.createObservers({ sourceFile, createAnchor: () => anchor });
+      const [statement] = sourceFile.statements;
+      assert(statement !== undefined);
+      const { readNode } = observers;
+      assert(readNode !== undefined);
+
+      readNode({ node: statement });
+      const hits = observers.readHits();
+
+      expect(hits).toEqual([{ check: BINDING.address, anchor, snippet }]);
+    },
+  );
+
   it("passes an import of a generated file in no layer, and skips a generated file in a layer", () => {
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
