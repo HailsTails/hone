@@ -19,6 +19,12 @@ describe("mapFileNotInGitToLine", () => {
     expect(line).toBe(`"Icon\\r", a name Hone can't hold as a repository path`);
   });
 
+  it("prints a byte of a name that was not UTF-8 as \\x and its hex", () => {
+    const line = mapFileNotInGitToLine({ notInGit: { kind: "unheld", name: "src/z\uDCFF.ts" } });
+
+    expect(line).toBe(`"src/z\\xff.ts", a name Hone can't hold as a repository path`);
+  });
+
   it("names the command and git's own words when git could not list the files", () => {
     const failure = {
       kind: "git-failed",

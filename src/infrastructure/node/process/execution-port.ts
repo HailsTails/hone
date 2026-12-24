@@ -1,4 +1,5 @@
 import {
+  type SpawnSyncOptionsWithBufferEncoding,
   type SpawnSyncOptionsWithStringEncoding,
   type SpawnSyncReturns,
   type StdioOptions,
@@ -10,6 +11,7 @@ import { z } from "zod";
 import type { AbsolutePath } from "../../../domain/repository/absolute-path-types.ts";
 import type { Result } from "../../../domain/result.ts";
 import { type CommandShimLaunch, createCommandShimLaunch } from "./command-shim-launch.ts";
+import { mapBytesToText } from "./lossless-text.ts";
 import { openReplyPipe, readReplyPipe } from "./reply-pipe.ts";
 
 export type ExecutionEnvironment = Readonly<Record<string, string | undefined>>;
@@ -337,6 +339,46 @@ const bindPolicy = <Stdout extends ExecutionStdout, ReplyPipe extends ExecutionR
   }
 };
 
+type SpawnedBytes = Omit<SpawnSyncReturns<Uint8Array>, "stdout" | "stderr" | "output"> & {
+  readonly stdout: Uint8Array | null | undefined;
+  readonly stderr: Uint8Array | null | undefined;
+  readonly output: ReadonlyArray<Uint8Array | null> | null;
+};
+
+const mapChannelToText = (request: { readonly channel: Uint8Array | null | undefined }): string =>
+  request.channel === null || request.channel === undefined
+    ? ""
+    : mapBytesToText({ bytes: request.channel });
+
+const INPUT_ENCODER = new TextEncoder();
+
+export const mapTextOptionsToByteOptions = (request: {
+  readonly options: SpawnSyncOptionsWithStringEncoding;
+}): SpawnSyncOptionsWithBufferEncoding => {
+  const { input, ...options } = request.options;
+  return {
+    ...options,
+    ...(input === undefined
+      ? {}
+      : { input: typeof input === "string" ? INPUT_ENCODER.encode(input) : input }),
+    encoding: "buffer",
+  };
+};
+
+export const mapSpawnedBytesToText = (request: {
+  readonly spawned: SpawnedBytes;
+}): SpawnSyncReturns<string> => {
+  const { spawned } = request;
+  return {
+    ...spawned,
+    stdout: mapChannelToText({ channel: spawned.stdout }),
+    stderr: mapChannelToText({ channel: spawned.stderr }),
+    output: (spawned.output ?? []).map((channel) =>
+      channel === null ? null : mapBytesToText({ bytes: channel }),
+    ),
+  };
+};
+
 export const createExecutionPort = <
   Stdout extends ExecutionStdout,
   ReplyPipe extends ExecutionReplyPipe,
@@ -371,7 +413,13 @@ export const createHostExecutionPort = <
   createExecutionPort({
     spawn: createExecutionSpawn({
       spawnProvider: (request) =>
-        spawnSync(request.command, [...request.commandArguments], request.options),
+        mapSpawnedBytesToText({
+          spawned: spawnSync(
+            request.command,
+            [...request.commandArguments],
+            mapTextOptionsToByteOptions({ options: request.options }),
+          ),
+        }),
       platform: process.platform,
     }),
     policy: options.policy,
