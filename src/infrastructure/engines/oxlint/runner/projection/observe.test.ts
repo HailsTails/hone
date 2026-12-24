@@ -91,6 +91,21 @@ const NOTHING_FOUND = {
 };
 
 describe("observeProjection", () => {
+  it("takes a projection a formatter has laid out differently as current", () => {
+    const observation = observeProjection({
+      ...REQUEST,
+      scope: { ...ROOT_SCOPE, files: [] },
+      rules: [],
+      fileText: { exists: () => "present", read: () => ({ outcome: "ok", value: "{\r\n}" }) },
+      configured: vi.fn<typeof runConfiguredOxlint>(),
+    });
+
+    expect(observation).toStrictEqual({
+      outcome: "ok",
+      value: { ...NOTHING_FOUND, state: "current", file: PROJECTION },
+    });
+  });
+
   it("refuses a stale package projection even when the package has no checked files", () => {
     const configured = vi.fn<typeof runConfiguredOxlint>();
 
@@ -98,7 +113,10 @@ describe("observeProjection", () => {
       ...REQUEST,
       scope: { ...PACKAGE_SCOPE, files: [] },
       rules: [],
-      fileText: { exists: () => "present", read: () => ({ outcome: "ok", value: "{}" }) },
+      fileText: {
+        exists: () => "present",
+        read: () => ({ outcome: "ok", value: '{ "rules": {} }' }),
+      },
       configured,
     });
 

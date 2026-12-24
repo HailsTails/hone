@@ -65,7 +65,11 @@ describe("loadTypedOxlint, under real Oxlint and tsgolint", () => {
     });
     const covered = repoPathSchema.parse("app/a.ts");
     const uncovered = repoPathSchema.parse("loose/a.ts");
-    const loaded = await loadTypedOxlint({ installRoot: INSTALL_ROOT, typeNeed: "needs-types" });
+    const loaded = await loadTypedOxlint({
+      installRoot: INSTALL_ROOT,
+      typeNeed: "needs-types",
+      typedChecks: undefined,
+    });
     assert(loaded.outcome === "ok");
 
     const observed = loaded.value({
@@ -101,7 +105,11 @@ describe("loadTypedOxlint, under real Oxlint and tsgolint", () => {
     const folder = absolutePathSchema.parse(`${repoRoot}/app`);
     const file = repoPathSchema.parse("app/a.ts");
     const app = writeFolder({ folder, tsconfig: '{"compilerOptions":{"baseUrl":"."}}' });
-    const loaded = await loadTypedOxlint({ installRoot: INSTALL_ROOT, typeNeed: "needs-types" });
+    const loaded = await loadTypedOxlint({
+      installRoot: INSTALL_ROOT,
+      typeNeed: "needs-types",
+      typedChecks: undefined,
+    });
     assert(loaded.outcome === "ok");
 
     const observed = loaded.value({

@@ -11,7 +11,8 @@ import type {
 } from "../../domain/report/run-report.ts";
 import { SETTINGS_FILE_NAME } from "../../domain/settings/settings-file.ts";
 import type { SettingsNote, UnreadConventionKey } from "../../domain/settings/settings-note.ts";
-import { TARGET_OPTION } from "../command-line/arguments/command-line.ts";
+import { TARGET_OPTION, TYPED_CHECKS_OPTION } from "../command-line/arguments/command-line.ts";
+import { mapCheckToLine } from "./findings/finding-lines.ts";
 import { counted, quoted } from "./printed-text.ts";
 
 export type ProjectCommand = { readonly projectCommand: string };
@@ -177,6 +178,8 @@ export const createAssessmentLine = (request: { readonly partial: RunAssessment 
       return createForfeitureAssessmentLine({ partial });
     case "carried-standing":
       return `carried standing ${partial.assessedBy}: ${counted({ count: partial.carried, noun: "carried record" })} not checked against the base in this run; a run given a base revision checks them`;
+    case "typed-checks":
+      return `typed-checks ${partial.assessedBy}: ${counted({ count: partial.checks.length, noun: "check" })} that read types not run in this run: ${partial.checks.map((check) => mapCheckToLine({ check })).join(", ")}; a run without ${TYPED_CHECKS_OPTION.name} ${partial.assessedBy} runs them`;
   }
 };
 

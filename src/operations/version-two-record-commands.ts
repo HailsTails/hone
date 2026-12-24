@@ -156,6 +156,7 @@ export const runVersionTwoRecordDebt = async (
       assessment: mapAssessmentToRecording(planned.value),
       reportOutput: configured.reportOutput,
       measuring: "always",
+      typedChecks: undefined,
     },
   });
   if (run.outcome === "failed") {
@@ -245,6 +246,7 @@ export const runVersionTwoPruneDebt = async (
       assessment: planned.value,
       reportOutput: configured.reportOutput,
       measuring: "when-debt-held",
+      typedChecks: undefined,
     },
   });
   if (run.outcome === "failed") {

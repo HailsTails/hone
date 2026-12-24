@@ -3,6 +3,7 @@ import type { RunLoadFailure } from "../../domain/report/run-load-failure.ts";
 import type { AbsolutePath } from "../../domain/repository/absolute-path-types.ts";
 import type { Result } from "../../domain/result.ts";
 import type { ProjectedFile, ProjectionEntry } from "../../domain/runner/checks-run-report.ts";
+import { mapCommittedToCurrency } from "../../domain/runner/projection-currency.ts";
 import type { ProjectionWrite } from "../../domain/runner/runner-result-types.ts";
 import type { FileRemovalPort } from "../ports/file-system/file-removal-port.ts";
 import type { FileTextPort } from "../ports/file-system/file-text-port.ts";
@@ -15,7 +16,7 @@ type FileWrite = {
   readonly projected: ProjectedFile;
 };
 
-const existingTextOf = (request: {
+const readExistingText = (request: {
   readonly fileText: FileTextPort;
   readonly location: string;
 }): Result<string | undefined, RunLoadFailure> => {
@@ -31,17 +32,21 @@ const existingTextOf = (request: {
           failure: { kind: "file-unreadable", path: request.location, detail: read.error.detail },
         },
       }
-    : { outcome: "ok", value: read.value.replaceAll("\r\n", "\n") };
+    : read;
 };
 
-const writtenFileOf = (request: FileWrite): Result<ProjectionWrite, RunLoadFailure> => {
+const writeFile = (request: FileWrite): Result<ProjectionWrite, RunLoadFailure> => {
   const { projected } = request;
   const location = request.path.join({ segments: [request.repoRoot, projected.file] });
-  const existing = existingTextOf({ fileText: request.fileText, location });
+  const existing = readExistingText({ fileText: request.fileText, location });
   if (existing.outcome === "failed") {
     return existing;
   }
-  if (existing.value === projected.text) {
+  const currency =
+    existing.value === undefined
+      ? "out-of-date"
+      : mapCommittedToCurrency({ projected, committed: existing.value });
+  if (currency === "current") {
     return { outcome: "ok", value: { path: projected.file, effect: "unchanged" } };
   }
   const written = request.fileText.write({ path: location, text: projected.text });
@@ -86,7 +91,7 @@ export const applyProjectionEntries = (request: {
   const written = gatheredOutcomes({
     outcomes: request.files
       .filter((projected) => projected.kind === "write")
-      .map((projected) => listedOutcome({ outcome: writtenFileOf({ ...request, projected }) })),
+      .map((projected) => listedOutcome({ outcome: writeFile({ ...request, projected }) })),
   });
   if (written.outcome === "failed") return written;
 

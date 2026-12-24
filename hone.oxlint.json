@@ -1,0 +1,61 @@
+{
+  "jsPlugins": [],
+  "overrides": [
+    {
+      "files": ["**/*.{ts,tsx,mts,cts}"],
+      "rules": {
+        "typescript/no-unsafe-assignment": ["error"]
+      }
+    },
+    {
+      "files": ["./delivery/packaging/published-manifest/published-manifest.ts"],
+      "rules": {
+        "typescript/no-unsafe-assignment": "off"
+      }
+    },
+    {
+      "files": ["./delivery/release/release-version.test.ts"],
+      "rules": {
+        "typescript/no-unsafe-assignment": "off"
+      }
+    },
+    {
+      "files": ["./delivery/speed-baseline/git-adapter.integration.test.ts"],
+      "rules": {
+        "typescript/no-unsafe-assignment": "off"
+      }
+    },
+    {
+      "files": ["./src/application/upgrade/record-answers/upgrade-before.test.ts"],
+      "rules": {
+        "typescript/no-unsafe-assignment": "off"
+      }
+    },
+    {
+      "files": ["./src/infrastructure/content-files/rule-sets/named-check-examples.test.ts"],
+      "rules": {
+        "typescript/no-unsafe-assignment": "off"
+      }
+    },
+    {
+      "files": [
+        "./src/infrastructure/engines/eslint/runner/projection/projection-pair.integration.test.ts"
+      ],
+      "rules": {
+        "typescript/no-unsafe-assignment": "off"
+      }
+    },
+    {
+      "files": ["./src/infrastructure/engines/protocol/plugin-rules/rule-sites.test.ts"],
+      "rules": {
+        "typescript/no-unsafe-assignment": "off"
+      }
+    },
+    {
+      "files": ["./src/infrastructure/upgrade/version-one-settings/selection-file.test.ts"],
+      "rules": {
+        "typescript/no-unsafe-assignment": "off"
+      }
+    }
+  ]
+}

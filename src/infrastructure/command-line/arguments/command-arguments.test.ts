@@ -120,6 +120,10 @@ describe("parseCheckArguments", () => {
       expected: { repo: "/work/repo", forfeiture: "elsewhere" },
     },
     {
+      given: ["--repo", "/work/repo", "--typed-checks", "elsewhere"],
+      expected: { repo: "/work/repo", typedChecks: "elsewhere" },
+    },
+    {
       given: ["--repo", "/work/repo", "--", "--base-revision", "origin/main"],
       expected: { repo: "/work/repo", baseRevision: "origin/main" },
     },
@@ -156,6 +160,17 @@ describe("parseCheckArguments over the version 2 report outputs", () => {
         forfeiture: undefined,
       },
     });
+  });
+
+  it("refuses a run that is neither this one nor another for the typed checks", () => {
+    const parsed = parseCheckArguments({
+      arguments: ["--repo", "/work/repo", "--typed-checks", "never"],
+      reportOutputs: VERSION_TWO_REPORT_OUTPUTS,
+    });
+
+    expect(parsed).toEqual(
+      invalid({ detail: '--typed-checks takes this-run or elsewhere, not "never"' }),
+    );
   });
 
   it("refuses failures-only, which version 2 does not know", () => {

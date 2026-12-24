@@ -75,6 +75,7 @@ type ComparisonCoverage =
 
 export type DebtComparisonEvidence = Pick<RecordsReading, "base"> & {
   readonly checks: readonly CheckAddressText[];
+  readonly leftElsewhere?: readonly CheckAddressText[];
   readonly coverage: ComparisonCoverage;
   readonly measured: readonly BoundCheckMeasurement[];
   readonly exceptions: readonly BoundCheckException[];
@@ -311,6 +312,14 @@ const listChangedPairs = (
   ).values(),
 ];
 
+const filterPlacesRunHere = <Place extends BoundCheckMeasurement>(request: {
+  readonly places: readonly Place[];
+  readonly leftElsewhere?: Comparing["leftElsewhere"];
+}): readonly Place[] =>
+  request.places.filter(
+    (place) => !(request.leftElsewhere ?? []).includes(mapOwnedCheckToAddress(place)),
+  );
+
 const compareMeasuredDebt = (request: MeasuredComparing): readonly DebtComparisonIssue[] => {
   const baseDebts = mapPlacedRecordsToDebts(request.base.placements).map(({ debt }) => debt);
   const currentDebts = mapPlacedRecordsToDebts(request.records).map(({ debt }) => debt);
@@ -326,10 +335,13 @@ const compareMeasuredDebt = (request: MeasuredComparing): readonly DebtCompariso
       touched: request.touchedPaths,
       renamed: request.renamed,
     }),
-    ...headPlaces.flatMap((place) => compareHeadCount({ place, reading })),
-    ...listChangedPairs({ ...request, places: [...basePlaces, ...headPlaces] }).flatMap((pair) =>
-      compareChangedPair({ pair, reading }),
+    ...filterPlacesRunHere({ ...request, places: headPlaces }).flatMap((place) =>
+      compareHeadCount({ place, reading }),
     ),
+    ...filterPlacesRunHere({
+      ...request,
+      places: listChangedPairs({ ...request, places: [...basePlaces, ...headPlaces] }),
+    }).flatMap((pair) => compareChangedPair({ pair, reading })),
     ...mapTotalsToIncreased(request.totals).map((increased): DebtComparisonIssue => ({
       kind: "increased",
       ...increased,
