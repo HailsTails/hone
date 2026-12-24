@@ -375,6 +375,17 @@ describe("recordSubjectText", () => {
       ),
     },
     {
+      name: "an authorised location bound to a pattern",
+      record: {
+        ...CARRIED_LOCATION,
+        holding: { ...CARRIED_LOCATION.holding, binding: { pattern: "/^\\d+$/u" } },
+      },
+      file: WEBHOOK_FILE,
+      text: expect.stringMatching(
+        /^claimed-type#cast-expressions authorised-location src\/adapters\/stripe-webhook\.ts .*\bpattern \/\^\\d\+\$\/u carried$/u,
+      ),
+    },
+    {
       name: "a carried authorised location bound to a module of a scheme",
       record: {
         kind: "authorised-location",

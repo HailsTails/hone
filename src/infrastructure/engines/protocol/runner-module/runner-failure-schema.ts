@@ -79,6 +79,7 @@ export const runnerFailureSchema = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("plugin-conflict"), detail: z.string() }).readonly(),
   z.object({ kind: z.literal("team-config-unloadable"), detail: z.string() }).readonly(),
   z.object({ kind: z.literal("runner-invalid-output"), detail: z.string() }).readonly(),
+  z.object({ kind: z.literal("case-alongside-unsupported"), caseName: z.string() }).readonly(),
   z
     .object({ kind: z.literal("file-unparseable"), file: repoPathSchema, detail: z.string() })
     .readonly(),

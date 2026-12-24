@@ -23,6 +23,7 @@ import type {
 import { DEFAULT_TEST_FILES } from "../../../../../domain/settings/test-files.ts";
 import { absolutePathSchema } from "../../../../content-files/absolute-path.ts";
 import { mapFileToCheckReach } from "../../../protocol/check-scope/source-scope.ts";
+import { refuseAlongsideCases } from "../../../protocol/checks/single-file-cases.ts";
 import type {
   EslintPieceSettings,
   RuleOptions,
@@ -107,6 +108,8 @@ export const runConformOnCheck = async (
   request: EslintConformRequest & { readonly binding: CheckBinding },
 ): Promise<Result<readonly CaseVerdict[], RunnerFailures>> => {
   const { binding } = request;
+  const cases = refuseAlongsideCases(request);
+  if (cases.outcome === "failed") return mapFailureToFailures(cases);
   if (binding.engine !== "eslint") {
     return mapFailureToFailures(
       pieceInvalid({ pieceRoot: binding.pieceRoot, detail: "Expected an ESLint check" }),

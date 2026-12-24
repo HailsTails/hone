@@ -45,11 +45,16 @@ const mapFindingToSpecificsText = (request: { readonly finding: CheckFinding }):
     .map(({ specific, reported }) => ` ${specific}: ${reported}`)
     .join("");
 
+const mapFindingToAlsoWrittenInText = (request: { readonly finding: CheckFinding }): string =>
+  request.finding.alsoWrittenIn === undefined
+    ? ""
+    : ` also written in: ${request.finding.alsoWrittenIn.join(", ")}`;
+
 const locatedText = (request: {
   readonly site: CheckSite;
   readonly finding: CheckFinding;
 }): string =>
-  `${checkSiteText(request)} ${request.finding.file}:${request.finding.anchor.line}:${request.finding.anchor.column} ${onOneLine({ text: request.finding.snippet })}${mapFindingToSpecificsText(request)}`;
+  `${checkSiteText(request)} ${request.finding.file}:${request.finding.anchor.line}:${request.finding.anchor.column} ${onOneLine({ text: request.finding.snippet })}${mapFindingToSpecificsText(request)}${mapFindingToAlsoWrittenInText(request)}`;
 
 type NotedCheck = HeldCheck<"ruleSet" | "name" | "sourceFile" | "mayIndicate" | "correctUses">;
 

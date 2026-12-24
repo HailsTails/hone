@@ -35,6 +35,36 @@ describe("named runner messages", () => {
     expect(parsed).toEqual({ success: true, data: finding });
   });
 
+  it("holds the other files a finding names as also writing it", () => {
+    const finding = {
+      check: "duplicate-decision#regular-expression-restated",
+      file: "src/import/rows.ts",
+      anchor: { line: 1, column: 15 },
+      snippet: "/^\\d+$/u",
+      specifics: { pattern: "/^\\d+$/u" },
+      alsoWrittenIn: ["src/export/rows.ts", "src/sync/rows.ts"],
+    };
+
+    const parsed = checkHitSchema.safeParse(finding);
+
+    expect(parsed).toEqual({ success: true, data: finding });
+  });
+
+  it("refuses an empty list of other files", () => {
+    const finding = {
+      check: "duplicate-decision#regular-expression-restated",
+      file: "src/import/rows.ts",
+      anchor: { line: 1, column: 15 },
+      snippet: "/^\\d+$/u",
+      specifics: { pattern: "/^\\d+$/u" },
+      alsoWrittenIn: [],
+    };
+
+    const parsed = checkHitSchema.safeParse(finding);
+
+    expect(parsed.success).toBe(false);
+  });
+
   it("refuses a legacy clause address on a named finding", () => {
     const finding = {
       check: "rebinding#test-body",

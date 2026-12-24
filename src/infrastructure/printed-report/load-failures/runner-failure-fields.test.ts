@@ -135,6 +135,21 @@ describe("mapRunnerFailureToFields", () => {
     expect(fields).toStrictEqual(["file-unparseable", "src/a.ts", "unexpected token"]);
   });
 
+  it("names the case that brought files alongside to an engine that runs one file", () => {
+    const failure: RunnerFailure = {
+      kind: "case-alongside-unsupported",
+      caseName: "a copy in another file",
+    };
+
+    const fields = mapRunnerFailureToFields({ failure });
+
+    expect(fields).toStrictEqual([
+      "case-alongside-unsupported",
+      "a copy in another file",
+      expect.any(String),
+    ]);
+  });
+
   it("gives a tool failure's kind and detail", () => {
     const failure: RunnerFailure = { kind: "tool-failed", detail: "ESLint exited 2" };
 

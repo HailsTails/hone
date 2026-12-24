@@ -1204,6 +1204,44 @@ describe("holdsAt, an authorised location bound to flagged names", () => {
   );
 });
 
+describe("holdsAt, an authorised location bound to a pattern", () => {
+  it.each([
+    { reportedPattern: "/^\\d+$/u", holding: "holds" },
+    { reportedPattern: "/^\\d+$/", holding: "does-not-hold" },
+  ] as const)(
+    "bound to /^\\d+$/u, answers a site reporting $reportedPattern as: $holding",
+    ({ reportedPattern, holding }) => {
+      const adapter = createRepoPath(ADAPTER);
+      assert(adapter.outcome === "ok");
+      const patternSymptom: Symptom = {
+        ...CLAIMED_TYPE_SYMPTOM,
+        correctUses: [
+          { situation: "the adapter", kind: AUTHORISED_LOCATION_KIND, binds: ["pattern"] },
+        ],
+      };
+      const content = createRuleContent({
+        catalogues: [
+          { ruleSet: TOOL_RULE_SET, catalogue: { ...CATALOGUE, symptoms: [patternSymptom] } },
+        ],
+      });
+      const record: AuthorisedLocation = {
+        ...createCastLocation({ adapter: adapter.value }),
+        holding: { ...CARRIED_HOLDING, binding: { pattern: "/^\\d+$/u" } },
+      };
+      const site = {
+        check: CAST_CHECK,
+        file: adapter.value,
+        specifics: { pattern: reportedPattern },
+        recipes: [],
+      };
+
+      const held = holdsAt({ record, site, content });
+
+      expect(held).toBe(holding);
+    },
+  );
+});
+
 describe("mapSiteToUnreportedSpecifics", () => {
   it.each([
     {

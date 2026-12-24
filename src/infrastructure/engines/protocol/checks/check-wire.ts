@@ -26,6 +26,7 @@ const checkHitWith = <Shape extends z.ZodRawShape>(identity: Shape) =>
       snippet: snippetSchema,
       remedy: remedySchema.optional(),
       specifics: reportedSpecificsSchema.optional(),
+      alsoWrittenIn: z.tuple([repoPathSchema], repoPathSchema).readonly().optional(),
     })
     .readonly();
 
