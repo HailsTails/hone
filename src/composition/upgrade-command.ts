@@ -22,7 +22,7 @@ import { createRemedyLocation } from "../infrastructure/command-line/arguments/t
 import { createProofRuns } from "../infrastructure/command-line/proof-runs.ts";
 import { createItemFileTexts } from "../infrastructure/content-files/item-folders/item-text.ts";
 import { readShippedCatalogue } from "../infrastructure/content-files/symptom-catalogues/shipped-catalogue.ts";
-import { upgradeRuleSetCataloguesOf } from "../infrastructure/content-files/symptom-catalogues/upgrade-rule-set-catalogues.ts";
+import { readUpgradeRuleSetCatalogues } from "../infrastructure/content-files/symptom-catalogues/upgrade-rule-set-catalogues.ts";
 import { readRecordsOnDisk } from "../infrastructure/discipline-exceptions-folder/version-one-records-on-disk.ts";
 import { createNamedConfigurationRunLoader } from "../infrastructure/engines/protocol/checks/load-named-configuration-run.ts";
 import { runnerModuleAt } from "../infrastructure/engines/protocol/runner-module/runner-module-at.ts";
@@ -217,7 +217,7 @@ export const createUpgradeInput = (
         installRoot: located.installRoot,
       }),
     readTeamCatalogues: (teamRuleSets) =>
-      upgradeRuleSetCataloguesOf({
+      readUpgradeRuleSetCatalogues({
         ...located,
         ...teamRuleSets,
         fileText,
