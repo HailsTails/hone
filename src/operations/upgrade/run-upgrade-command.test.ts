@@ -87,9 +87,9 @@ const SETTINGS_READ: ReturnType<RunSettingsOf> = {
 };
 
 const createListingGit = (request: {
-  readonly tracked: ReturnType<GitPort["trackedPaths"]>;
+  readonly tracked: ReturnType<GitPort["trackedEntries"]>;
 }): GitPort => ({
-  trackedPaths: vi.fn<GitPort["trackedPaths"]>().mockReturnValue(request.tracked),
+  trackedEntries: vi.fn<GitPort["trackedEntries"]>().mockReturnValue(request.tracked),
   entriesNotInGit: vi.fn().mockReturnValue({ outcome: "ok", value: [] }),
   changedSince: vi.fn(),
   textInBase: vi.fn(),
@@ -154,7 +154,7 @@ const PORTS: UpgradePorts = {
   },
 };
 
-const TRACKED: ReturnType<GitPort["trackedPaths"]> = { outcome: "ok", value: [] };
+const TRACKED: ReturnType<GitPort["trackedEntries"]> = { outcome: "ok", value: [] };
 
 const createVersionOneRead = (request: {
   readonly exclude: RepoPath;
@@ -436,7 +436,7 @@ describe("runUpgrade", () => {
       outcome: "failed",
       error: { stopped: "load-failed", failure: SELECTION_ABSENT },
     });
-    expect(git.trackedPaths).not.toHaveBeenCalled();
+    expect(git.trackedEntries).not.toHaveBeenCalled();
   });
 
   it("stops on a git failure when the tracked files cannot be listed", async () => {
@@ -689,7 +689,17 @@ describe("runUpgrade", () => {
         resolve: createRepoPath,
       });
       assert(tracked.outcome === "ok");
-      const git = createListingGit({ tracked });
+      const [packageJson, vendorPage] = tracked.value;
+      const git = createListingGit({
+        tracked: {
+          outcome: "ok",
+          value: [
+            { kind: "file", path: packageJson },
+            { kind: "unheld", name: "docs/z\uDCFF.md" },
+            { kind: "file", path: vendorPage },
+          ],
+        },
+      });
       const read = vi
         .fn<FileTextPort["read"]>()
         .mockReturnValueOnce({ outcome: "ok", value: '"lint": "cat disciplines.json"' })
@@ -737,7 +747,9 @@ describe("runUpgrade", () => {
       const [recordsFolder, settingsFile, projectionFile, vendor, versionOneSettings] = files.value;
       const packageJson = createRepoPath("package.json");
       assert(packageJson.outcome === "ok");
-      const git = createListingGit({ tracked: { outcome: "ok", value: [packageJson.value] } });
+      const git = createListingGit({
+        tracked: { outcome: "ok", value: [{ kind: "file", path: packageJson.value }] },
+      });
       const read = vi.fn<FileTextPort["read"]>();
       const proofOf = vi.fn().mockResolvedValue({
         outcome: "failed",
