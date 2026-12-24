@@ -1,11 +1,13 @@
 import { describe, expect, it } from "vitest";
 
+import { SPECIFICS } from "../../../domain/language-layer/specifics.ts";
 import {
   ADOPTION_BASE_REVISION_OPTION,
   AUTHORISE_COMMAND_OPTIONS,
   BASE_REVISION_OPTION,
   COMMANDS,
   REPO_OPTION,
+  REPOINT_OPTION,
   TARGET_OPTION,
   VERSION_ONE_REPO_OPTION,
   subcommandOf,
@@ -135,6 +137,12 @@ describe("COMMANDS", () => {
       takes: "nothing",
       summary: expect.stringMatching(/\S/),
     });
+  });
+
+  it.each(SPECIFICS)("names the %s binding among the answers --repoint keeps", (specific) => {
+    const { summary } = REPOINT_OPTION;
+
+    expect(summary).toContain(specific);
   });
 
   it("gives explain --repo once, --name once and always, and --json taking no value", () => {
