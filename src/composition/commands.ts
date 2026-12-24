@@ -20,7 +20,7 @@ import {
   mapPruneOutcomeToRecordsChange,
   mapRecordedDebtToRecordsChange,
 } from "../domain/records/debt/records-change.ts";
-import type { RecountedDebt, UnraisedDebt } from "../domain/records/debt/recounted-debt.ts";
+import type { RecountedDebt } from "../domain/records/debt/recounted-debt.ts";
 import type { RecordRepointing } from "../domain/records/hone-records/records-edit.ts";
 import type { LoadFailure } from "../domain/report/load-failure.ts";
 import type { ResolvedBase } from "../domain/repository/resolved-base.ts";
@@ -65,7 +65,6 @@ import {
   prunedRecordLine,
   mapIncreasedToRecordDebtLine,
   mapRecountedToLine,
-  mapUnraisedToLine,
 } from "../infrastructure/printed-report/records/record-command-lines.ts";
 import { mapRemovedExcludeToLine } from "../infrastructure/printed-report/settings/exclude-lines.ts";
 import { mapRemovedFixtureToLine } from "../infrastructure/printed-report/settings/fixture-lines.ts";
@@ -108,7 +107,6 @@ type RecordedDebt = {
   readonly outcomes: readonly DebtOutcome[];
   readonly moved: readonly RecordRepointing[];
   readonly recounted: readonly RecountedDebt[];
-  readonly unraised: readonly UnraisedDebt[];
   readonly increased: readonly IncreasedTotal[];
   readonly projectCommand: string;
   readonly projection: ProjectionStep;
@@ -344,7 +342,6 @@ export const VERSION_TWO_RECORD_DEBT: ToolCommand<
         outcomes: recorded.value.outcomes,
         moved: recorded.value.moved,
         recounted: recorded.value.recounted,
-        unraised: recorded.value.unraised,
         increased: recorded.value.increased,
         base: recorded.value.base,
         projectCommand,
@@ -359,7 +356,6 @@ export const VERSION_TWO_RECORD_DEBT: ToolCommand<
         ...produced.moved.map((moved) => movedRecordLine({ moved })),
         ...produced.outcomes.map((outcome) => debtOutcomeLine({ outcome })),
         ...produced.recounted.map((debt) => mapRecountedToLine({ recounted: debt })),
-        ...produced.unraised.map((debt) => mapUnraisedToLine({ unraised: debt })),
         ...produced.increased.map((increased) => mapIncreasedToRecordDebtLine({ increased })),
       ],
       projection: produced.projection,
@@ -435,7 +431,6 @@ export const VERSION_TWO_PRUNE_DEBT: ToolCommand<
           ...produced.debts.removed.map((debt) => prunedDebtLine({ pruned: debt })),
           ...produced.records.map((stale) => prunedRecordLine({ stale })),
           ...produced.debts.recounted.map((debt) => mapRecountedToLine({ recounted: debt })),
-          ...produced.debts.unraised.map((debt) => mapUnraisedToLine({ unraised: debt })),
           ...produced.excludes.map((exclude) => mapRemovedExcludeToLine({ exclude })),
           ...produced.fixtures.map((fixture) => mapRemovedFixtureToLine({ fixture })),
         ],

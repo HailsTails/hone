@@ -7,7 +7,7 @@ export const mapReportToPrunableRecords = (request: {
 }): readonly UnansweringRecord[] =>
   request.report.stale.flatMap((stale) =>
     stale.kind === "record" &&
-    stale.record.reason !== "over-counted" &&
+    stale.record.reason !== "miscounted" &&
     mapPlacedRecordToDebt(stale.record.placed) === undefined
       ? [stale.record]
       : [],

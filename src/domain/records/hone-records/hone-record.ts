@@ -182,6 +182,11 @@ export type BaseMeasurement =
 
 export type RecordNote = { readonly place: RecordPlace; readonly note: CatalogueNote };
 
+export type CountNote = {
+  readonly place: RecordPlace;
+  readonly note: { readonly kind: "count-missing"; readonly debt: Debt };
+};
+
 export type RecordsReading = {
   readonly records: readonly PlacedRecord[];
   readonly refused: readonly RefusedRecord[];

@@ -10,7 +10,7 @@ import { exclusionOf } from "../../repository/exclusion.ts";
 import type { RepoPath } from "../../repository/repo-path-types.ts";
 import type { TouchedSet } from "../../repository/touched-set.ts";
 import type { EngineId } from "../../rule-set/identifier-types.ts";
-import type { BoundCheckException, CheckMeasurement } from "../../runner/check-observations.ts";
+import type { BoundCheckException } from "../../runner/check-observations.ts";
 import type { HoneRecord, PlacedRecord } from "../hone-records/hone-record.ts";
 import { mapPlacedRecordToDebt, mapPlacedRecordsToDebts } from "../hone-records/placed-debt.ts";
 import type { Unjudged, UnjudgedCause } from "../hone-records/unjudged.ts";
@@ -39,8 +39,8 @@ import {
 import {
   createDebtCounts,
   type DebtCount,
-  mapDebtCountsToOverCounted,
-  type OverCountedDebt,
+  mapDebtCountsToMiscounted,
+  type MiscountedDebt,
 } from "./debt-counts.ts";
 import { mapTouchedSetToDebtForfeiture } from "./debt-forfeiture.ts";
 import {
@@ -92,7 +92,7 @@ export type StaleReason =
 
 export type UnansweringRecord = { readonly placed: PlacedRecord; readonly reason: StaleReason };
 
-export type StaleRecord = UnansweringRecord | OverCountedDebt;
+export type StaleRecord = UnansweringRecord | MiscountedDebt;
 
 export type LackingBinding = {
   readonly placed: PlacedRecord;
@@ -150,14 +150,13 @@ type CountedAnswering = FindingAnswers & {
   readonly unmeasured: readonly RecordsUnmeasured[];
   readonly debtComparison: DebtComparison;
   readonly checkTotals: readonly CheckTotal[];
-  readonly baselined: readonly CheckMeasurement[];
 };
 
 export type Answering = TouchedFileAnswering | CountedAnswering;
 
 export type ForfeitureJudgement =
   | Pick<TouchedFileAnswering, "judged">
-  | Pick<CountedAnswering, "judged" | "debtComparison" | "checkTotals" | "baselined">;
+  | Pick<CountedAnswering, "judged" | "debtComparison" | "checkTotals">;
 
 type Holders = {
   readonly holders: readonly PlacedRecord[];
@@ -365,6 +364,9 @@ const createStaleJudgement = (
   }
   if (measurements.includes("nested-repository")) {
     return { judgement: "stale", reason: "file-in-nested-repository" };
+  }
+  if (measurements.includes("inapplicable") && !measurements.includes("measured")) {
+    return { judgement: "unjudged", cause: "file-not-measured" };
   }
   return {
     judgement: "stale",
@@ -644,7 +646,7 @@ const createRecordStanding = (
   });
   return {
     paid,
-    stale: [...staleness.stale, ...mapDebtCountsToOverCounted({ counts: debtCounts })],
+    stale: [...staleness.stale, ...mapDebtCountsToMiscounted({ counts: debtCounts })],
     lacking: staleness.lacking,
     unreported: staleness.unreported,
     unjudged: [...createStandingUnjudged({ inForce }), ...staleness.unjudged],
@@ -720,7 +722,6 @@ const countFindings = (
     judged: "counted-debt",
     unmeasured: [],
     checkTotals,
-    baselined: baselined.map(({ check, file }) => ({ check, file })),
     debtComparison: compareDebt({
       ...comparison,
       records: request.records,
@@ -728,7 +729,6 @@ const countFindings = (
       findings: request.findings,
       answered: judged.debtFindingCounts,
       totals: checkTotals,
-      baselined,
     }),
   };
 };

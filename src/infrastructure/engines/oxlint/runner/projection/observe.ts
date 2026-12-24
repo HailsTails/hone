@@ -41,6 +41,7 @@ type ObservedScope = {
   readonly file: RepoPath;
   readonly hits: readonly CheckHit[];
   readonly measured: readonly CheckMeasurement[];
+  readonly inapplicable: readonly CheckMeasurement[];
   readonly nativeExceptions: readonly CheckNativeException[];
 };
 
@@ -67,7 +68,14 @@ const createEmptyObservation = (
   state: EmptyState,
 ): Result<ScopeObservation, RunnerFailure> => ({
   outcome: "ok",
-  value: { state, file: request.scope.file, hits: [], measured: [], nativeExceptions: [] },
+  value: {
+    state,
+    file: request.scope.file,
+    hits: [],
+    measured: [],
+    inapplicable: [],
+    nativeExceptions: [],
+  },
 });
 
 type ScopeSource = {
@@ -113,6 +121,18 @@ const mapFileToReachedRules = (request: {
         scope: binding.scope,
       }) === "reached",
   );
+
+const createOutsidePairs = (request: {
+  readonly rules: readonly ProjectionRule[];
+  readonly files: readonly RepoPath[];
+  readonly reachedRules: (file: RepoPath) => readonly ProjectionRule[];
+}): readonly CheckMeasurement[] => {
+  const checks = new Set(request.rules.map(({ binding }) => binding.address));
+  return request.files.flatMap((file) => {
+    const reached = new Set(request.reachedRules(file).map(({ binding }) => binding.address));
+    return [...checks.difference(reached)].map((check) => ({ file, check }));
+  });
+};
 
 type SourceObservations = {
   readonly measured: readonly CheckMeasurement[];
@@ -200,6 +220,7 @@ const mapScopeObservations = (
           }));
       }),
       measured,
+      inapplicable: createOutsidePairs({ rules, files: scope.files, reachedRules }),
       nativeExceptions: [
         ...disables.flatMap(({ file, line, text }) =>
           mapDisabledChecks({ file, line, text, rules: reachedRules(file) }),
@@ -249,6 +270,7 @@ const observeIncluded = (
         file: scope.file,
         hits: [],
         measured: [],
+        inapplicable: [],
         nativeExceptions: [],
         overriding:
           overriding === undefined ? undefined : { config: request.config, override: overriding },
