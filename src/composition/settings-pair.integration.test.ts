@@ -253,7 +253,7 @@ const ONE_EDITION = { declared: ["1"], default: "1", latest: "1" };
 
 const TWO_EDITIONS = { declared: ["1", "2"], default: "1", latest: "2" };
 
-const TEST_BODY_EDITIONS = { declared: ["1", "2", "3", "4"], default: "1", latest: "4" };
+const TEST_BODY_EDITIONS = { declared: ["1", "2", "3", "4", "5"], default: "1", latest: "5" };
 
 const VERSION_TWO_SELECTED = [
   {
@@ -585,7 +585,7 @@ describe("the plan's version 1 and version 2 files through the settings pipeline
         { address: CLOCK_SOURCES, mechanism: "walker", edition: "1", latest: "2" },
         { address: CAST_EXPRESSIONS, mechanism: "walker", edition: "1", latest: "2" },
         { address: IMPORT_BOUNDARIES, mechanism: "walker", edition: "1", latest: "2" },
-        { address: TEST_BODY_LOGIC, mechanism: "walker", edition: "2", latest: "4" },
+        { address: TEST_BODY_LOGIC, mechanism: "walker", edition: "2", latest: "5" },
       ],
     });
   });

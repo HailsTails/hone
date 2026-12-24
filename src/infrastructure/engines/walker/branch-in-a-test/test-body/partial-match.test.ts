@@ -16,6 +16,8 @@ const PARTIAL_OBJECT_MATCH: TestBodyForm = {
   },
 };
 
+const TYPE_ONLY_MATCH: TestBodyForm = { ...PARTIAL_OBJECT_MATCH, introducedIn: "5" };
+
 const MATCH_ROWS = [
   {
     name: "toMatchObject on an expect",
@@ -42,6 +44,16 @@ const MATCH_ROWS = [
     source: "expect.not.objectContaining({ id: 1 });",
     form: PARTIAL_OBJECT_MATCH,
   },
+  {
+    name: "expect.any with Function",
+    source: "expect.any(Function);",
+    form: TYPE_ONLY_MATCH,
+  },
+  {
+    name: "expect.any with a class of the test's own",
+    source: "expect.any(OrderSaved);",
+    form: TYPE_ONLY_MATCH,
+  },
   { name: "toEqual on an expect", source: "expect(order).toEqual({ total: 5 });", form: undefined },
   { name: "expect.arrayContaining", source: "expect.arrayContaining([1]);", form: undefined },
   {
@@ -54,6 +66,8 @@ const MATCH_ROWS = [
     source: '"expect".toMatchObject({ total: 5 });',
     form: undefined,
   },
+  { name: "any on a value that isn't an expect", source: "orders.any(String);", form: undefined },
+  { name: "a bare any call", source: "any(String);", form: undefined },
   { name: "a bare toMatchObject call", source: "toMatchObject({ total: 5 });", form: undefined },
   {
     name: "a member read off objectContaining",

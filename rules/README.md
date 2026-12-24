@@ -249,7 +249,7 @@ Select each test-body check independently under `checks` in `hone.config.json`. 
 - None flags loops, which [loop-statement](typescript/symptoms/loop-keyword/loop-statement.md) covers, or `throw`, which [throw-statement](typescript/symptoms/throw-or-catch-in-a-test/throw-statement.md) covers.
 - None flags element access such as `calls[0]`, calls to free functions (except value-built-twice#test-body, which reads a repeated one), or a call spelt through a computed key, `.call` or `globalThis` (`rows["map"](f)`, `Array.prototype.map.call(rows, f)`, `globalThis.JSON.parse(text)`).
 
-The checks have four editions. Edition 1 runs by default. Editions 2, 3 and 4 add what each check lists on its page. In `hone.config.json`, use `checkSettings` to pin an edition for each check you want to change. Setting `checkEditions` to `"latest"` runs the latest edition of every listed check without its own pin.
+The checks have five editions. Edition 1 runs by default. Editions 2, 3, 4 and 5 add what each check lists on its page. In `hone.config.json`, use `checkSettings` to pin an edition for each check you want to change. Setting `checkEditions` to `"latest"` runs the latest edition of every listed check without its own pin.
 
 ```jsonc
 "checkSettings": {
