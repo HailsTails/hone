@@ -20,6 +20,12 @@ export type ChecksPlugin = {
   readonly rules: Readonly<Record<string, Rule.RuleModule>>;
 };
 
+export type EditionRules = Pick<ChecksPlugin, "rules">;
+
+export type EditionedChecksPlugin = ChecksPlugin & {
+  readonly editions: Readonly<Record<string, EditionRules>>;
+};
+
 export type ChecksPluginFailure =
   | { readonly kind: "piece-source-invalid"; readonly pieceFile: string; readonly detail: string }
   | {

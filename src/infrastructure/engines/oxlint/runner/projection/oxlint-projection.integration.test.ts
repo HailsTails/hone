@@ -6,14 +6,16 @@ import type { CheckScope } from "../../../../../domain/rule-set/authored-rule-se
 import { TOOL_RULE_SET } from "../../../../../domain/rule-set/clause-address.ts";
 import { bindCheck } from "../../../../../domain/runner/check-binding.ts";
 import { absolutePathSchema } from "../../../../content-files/absolute-path.ts";
-import { FIRST_EDITION } from "../../../../content-files/edition.ts";
+import { editionSchema, FIRST_EDITION } from "../../../../content-files/edition.ts";
 import { repoPathSchema } from "../../../../hone-records-folder/repo-path.ts";
 import { createDefaultDirectoryTreePort } from "../../../../node/file-system/directory-tree-port.ts";
 import { createDefaultDirectoryPort } from "../../../../node/file-system/file-system-port.ts";
 import { createDefaultFileTextPort } from "../../../../node/file-system/file-text-port.ts";
 import { createFreshDirectory } from "../../../../node/file-system/temporary-directory-port.ts";
 import { createDefaultPathPort } from "../../../../node/path-port.ts";
-import type { SelectedOxlintRule } from "../selected-rule.ts";
+import { readRule, type SelectedOxlintRule } from "../selected-rule.ts";
+import { mapPrintedTextToConfig, readEffectiveChecks } from "../toolchain/configured-oxlint.ts";
+import { runOxlintCommand } from "../toolchain/oxlint-command.ts";
 import { runOxlintProcess } from "../toolchain/oxlint-diagnostics.ts";
 import { readOxlintToolchain } from "../toolchain/oxlint-toolchain.ts";
 import { createOxlintProjection, type ProjectionRule } from "./oxlint-projection.ts";
@@ -254,4 +256,123 @@ describe("the Oxlint projection's scoped overrides, under real Oxlint", () => {
       expect(linted).toEqual({ outcome: "ok", value: [] });
     },
   );
+});
+
+const NAMING_NAMESPACE = "hone-name-off-its-casing-naming-convention";
+
+const THIRD_EDITION_NAMING_BINDING = bindCheck({
+  ruleSet: TOOL_RULE_SET,
+  engine: "oxlint",
+  address: "name-off-its-casing#naming-convention",
+  anchor: { kind: "keyword", keyword: "identifier" },
+  pieceRoot: path.join({
+    segments: [import.meta.dirname, "..", "..", "name-off-its-casing", "naming-convention"],
+  }),
+  settings: {
+    rule: "naming-convention",
+    module: "naming-plugin.ts",
+    moduleByEdition: { "3": "extended-naming-plugin.ts" },
+    pluginNamespace: NAMING_NAMESPACE,
+    peer: "typescript-eslint",
+  },
+  settingValues: {},
+  edition: editionSchema.parse("3"),
+});
+
+describe("the Oxlint projection's per-edition plugin module, under real Oxlint", () => {
+  it("loads the edition 3 module from the projection's own configuration", () => {
+    const created = createScratch();
+    assert(created.outcome === "ok", "the scratch folder is made");
+    const scratch = created.value;
+    onTestFinished(() => {
+      const removed = directoryTree.remove({ path: scratch });
+      expect(removed).toEqual({ outcome: "ok", value: undefined });
+    });
+    const cli = readOxlintToolchain({ folder: INSTALL_ROOT, peerFolders: [] });
+    assert(cli.outcome === "ok");
+    const rule = readRule({ binding: THIRD_EDITION_NAMING_BINDING });
+    assert(rule.outcome === "ok");
+    const projection = createOxlintProjection({
+      path,
+      root: scratch,
+      installRoot: INSTALL_ROOT,
+      scope: {
+        directory: undefined,
+        config: repoPathSchema.parse(".oxlintrc.json"),
+        file: repoPathSchema.parse("hone.oxlint.json"),
+        files: [],
+      },
+      rules: [{ binding: THIRD_EDITION_NAMING_BINDING, rule: rule.value }],
+      answers: [],
+      testFiles: TEST_FILES,
+    });
+    writeScratch({ scratch, projectionText: projection.file.text, file: "src/a.ts" });
+
+    const printed = runOxlintCommand({
+      cli: cli.value,
+      folder: scratch,
+      arguments: ["--config", "hone.oxlint.json", "--print-config", "src/a.ts"],
+    });
+
+    assert(printed.outcome === "ok");
+    const config = mapPrintedTextToConfig({ printed: printed.value });
+    assert(config.outcome === "ok");
+    const effective = readEffectiveChecks({
+      ids: new Set([`${NAMING_NAMESPACE}/naming-convention`]),
+      namespaces: new Set([NAMING_NAMESPACE]),
+      config: config.value,
+    });
+
+    expect(effective.plugins).toEqual([
+      { name: NAMING_NAMESPACE, specifier: expect.stringMatching(/extended-naming-plugin\.ts$/u) },
+    ]);
+  });
+
+  it("keeps the edition 3 module in an adopter configuration that extends the projection", () => {
+    const created = createScratch();
+    assert(created.outcome === "ok", "the scratch folder is made");
+    const scratch = created.value;
+    onTestFinished(() => {
+      const removed = directoryTree.remove({ path: scratch });
+      expect(removed).toEqual({ outcome: "ok", value: undefined });
+    });
+    const cli = readOxlintToolchain({ folder: INSTALL_ROOT, peerFolders: [] });
+    assert(cli.outcome === "ok");
+    const rule = readRule({ binding: THIRD_EDITION_NAMING_BINDING });
+    assert(rule.outcome === "ok");
+    const projection = createOxlintProjection({
+      path,
+      root: scratch,
+      installRoot: INSTALL_ROOT,
+      scope: {
+        directory: undefined,
+        config: repoPathSchema.parse(".oxlintrc.json"),
+        file: repoPathSchema.parse("hone.oxlint.json"),
+        files: [],
+      },
+      rules: [{ binding: THIRD_EDITION_NAMING_BINDING, rule: rule.value }],
+      answers: [],
+      testFiles: TEST_FILES,
+    });
+    writeScratch({ scratch, projectionText: projection.file.text, file: "src/a.ts" });
+
+    const printed = runOxlintCommand({
+      cli: cli.value,
+      folder: scratch,
+      arguments: ["--config", ".oxlintrc.json", "--print-config", "src/a.ts"],
+    });
+
+    assert(printed.outcome === "ok");
+    const config = mapPrintedTextToConfig({ printed: printed.value });
+    assert(config.outcome === "ok");
+    const effective = readEffectiveChecks({
+      ids: new Set([`${NAMING_NAMESPACE}/naming-convention`]),
+      namespaces: new Set([NAMING_NAMESPACE]),
+      config: config.value,
+    });
+
+    expect(effective.plugins).toEqual([
+      { name: NAMING_NAMESPACE, specifier: expect.stringMatching(/extended-naming-plugin\.ts$/u) },
+    ]);
+  });
 });

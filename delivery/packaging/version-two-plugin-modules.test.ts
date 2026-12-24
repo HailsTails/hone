@@ -44,11 +44,12 @@ const NON_NULL_ASSERTIONS_SETTINGS: EslintReusePieceSettings = {
   rule: "no-restricted-syntax",
 };
 
-const NAMING_CONVENTION_SETTINGS: EslintReusePieceSettings = {
+const NAMING_CONVENTION_SETTINGS = {
   pluginNamespace: "hone-cd6",
   reuses: "typescript-eslint",
+  reusesByEdition: { "3": "typescript-eslint-extended" },
   rule: "naming-convention",
-};
+} as const;
 
 const FILENAME_CASE_SETTINGS: EslintModulePieceSettings = {
   pluginNamespace: "hone-cd7",
@@ -170,7 +171,7 @@ describe("the ESLint pieces that stand in for the version 1 plugin modules", () 
       settings: NAMING_CONVENTION_SETTINGS,
       anchor: { kind: "keyword", keyword: "identifier" },
       conventions: ["generated"],
-      editions: { declared: ["1", "2"], default: "1", latest: "2" },
+      editions: { declared: ["1", "2", "3"], default: "1", latest: "3" },
       implementation: { symptom: "name-off-its-casing", check: "naming-convention" },
       reported: { findingSpecificsFrom: { "flagged-name": "2" } },
     },
@@ -464,6 +465,10 @@ describe("the ESLint pieces that stand in for the version 1 plugin modules", () 
       {
         subpath: "reused-rules/typescript-eslint",
         source: "src/reused-typescript-eslint-rules.ts",
+      },
+      {
+        subpath: "reused-rules/typescript-eslint-extended",
+        source: "src/reused-typescript-eslint-extended-rules.ts",
       },
       { subpath: "rule-set", source: "src/rule-set.ts" },
       { subpath: "testing", source: "src/testing.ts" },
