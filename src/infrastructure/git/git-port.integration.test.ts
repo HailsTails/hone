@@ -170,11 +170,12 @@ describe("createDefaultGitPort over a package folder below the git root", () => 
 
     fileText.write({
       path: `${root}/pkg/moved.ts`,
-      text: "export const old = 1;\nexport const added = 4;\nexport const stays = 2;\nexport const same = 3;\n",
+      text: "export const old = 1;\nexport const added = 4;\nexport const stays = 2;\nexport const same = 3;\nexport const last = 5;\n",
     });
     git.run({ arguments: ["-C", root, "add", "-A"] });
     git.run({ arguments: ["-C", root, ...IDENTITY, "commit", "-q", "-m", "move and edit"] });
     const repoRoot = absolutePathSchema.parse(`${root}/pkg`);
+    git.run({ arguments: ["-C", root, "config", "diff.interHunkContext", "10"] });
     const history = createDefaultGitChangeHistoryPort();
 
     const commits = history.readCommits({ repoRoot });
@@ -195,7 +196,10 @@ describe("createDefaultGitPort over a package folder below the git root", () => 
     expect(move.changes).toEqual([{ kind: "renamed", from: "old.ts", to: "moved.ts" }]);
     expect(added).toEqual({
       outcome: "ok",
-      value: [{ line: 2, text: "export const added = 4;" }],
+      value: [
+        { line: 2, text: "export const added = 4;" },
+        { line: 5, text: "export const last = 5;" },
+      ],
     });
   });
 });

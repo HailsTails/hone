@@ -709,6 +709,7 @@ const readChangeAddedLines = (
       "--no-color",
       "--no-ext-diff",
       "--unified=0",
+      "--inter-hunk-context=0",
       "-M",
       "--relative",
       "--end-of-options",

@@ -1338,6 +1338,7 @@ describe("createGitChangeHistoryPort readAddedLines", () => {
         "--no-color",
         "--no-ext-diff",
         "--unified=0",
+        "--inter-hunk-context=0",
         "-M",
         "--relative",
         "--end-of-options",
@@ -1377,6 +1378,7 @@ describe("createGitChangeHistoryPort readAddedLines", () => {
         "--no-color",
         "--no-ext-diff",
         "--unified=0",
+        "--inter-hunk-context=0",
         "-M",
         "--relative",
         "--end-of-options",
@@ -1409,7 +1411,7 @@ describe("createGitChangeHistoryPort readAddedLines", () => {
       error: {
         kind: "git-failed",
         command:
-          "git -C /repo show --format= --no-color --no-ext-diff --unified=0 -M --relative --end-of-options cccccccccccccccccccccccccccccccccccccccc -- :(literal)src/pack.ts",
+          "git -C /repo show --format= --no-color --no-ext-diff --unified=0 --inter-hunk-context=0 -M --relative --end-of-options cccccccccccccccccccccccccccccccccccccccc -- :(literal)src/pack.ts",
         detail: "fatal: not a git repository",
       },
     });
