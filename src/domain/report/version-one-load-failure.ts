@@ -36,6 +36,11 @@ export type VersionOneLoadFailure =
     }
   | VersionOneSelectionFailure;
 
+export type VersionOneRunFailure = Exclude<
+  VersionOneLoadFailure,
+  { readonly kind: "records-in-both-layouts" | "records-unsplittable" }
+>;
+
 export type VersionOneFailureSource = Extract<
   RunLoadFailureSource,
   {
