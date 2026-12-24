@@ -2,7 +2,7 @@ import type { ProjectionFailure } from "../../../domain/report/projection-failur
 import { projectionMissingLine, projectionProblemLine } from "../projection-lines.ts";
 import { type FailureFieldsTable, mapFailureToFields } from "./failure-fields-table.ts";
 
-const PROJECTION_FAILURE_FIELDS: FailureFieldsTable<ProjectionFailure, object> = {
+const PROJECTION_FAILURE_FIELDS: FailureFieldsTable<ProjectionFailure> = {
   "file-unremovable": ({ failure }) => [
     failure.kind,
     failure.file,

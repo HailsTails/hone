@@ -47,7 +47,7 @@ const mapRecordsFileAndDetailToFields = (request: {
   request.failure.detail,
 ];
 
-const RECORDS_FOLDER_FAILURE_FIELDS: FailureFieldsTable<RecordsFolderFailure, object> = {
+const RECORDS_FOLDER_FAILURE_FIELDS: FailureFieldsTable<RecordsFolderFailure> = {
   "records-folder-unreadable": ({ failure }) => [
     failure.kind,
     recordsFileText({ file: failure.folder }),
@@ -68,7 +68,7 @@ const RECORDS_FOLDER_FAILURE_FIELDS: FailureFieldsTable<RecordsFolderFailure, ob
   ],
 };
 
-const HONE_RECORDS_FAILURE_FIELDS: FailureFieldsTable<HoneRecordsFailure, object> = {
+const HONE_RECORDS_FAILURE_FIELDS: FailureFieldsTable<HoneRecordsFailure> = {
   "records-folder": ({ failure }) =>
     mapFailureToFields({
       table: RECORDS_FOLDER_FAILURE_FIELDS,

@@ -10,7 +10,7 @@ export type EachEngineFailure =
   | Exclude<EngineFailure, EngineFailedLoad>
   | (Omit<EngineFailedLoad, "failures"> & { readonly failure: RunnerFailure });
 
-const ENGINE_FAILURE_FIELDS: FailureFieldsTable<EachEngineFailure, object> = {
+const ENGINE_FAILURE_FIELDS: FailureFieldsTable<EachEngineFailure> = {
   "engine-missing": ({ failure }) => [failure.kind, failure.engine],
   "check-missing": ({ failure }) => [failure.kind, failure.address, failure.engine],
   "engine-invalid": ({ failure }) => [
