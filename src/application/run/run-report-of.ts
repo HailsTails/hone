@@ -14,6 +14,7 @@ import type { LandingEscape } from "../../domain/records/answering/landing-escap
 import { mapUnreportedToEditioned } from "../../domain/records/answering/unreported-editions.ts";
 import { mapPlacedRecordsToCarriedListings } from "../../domain/records/hone-records/carried-listings.ts";
 import type { RecordsReading } from "../../domain/records/hone-records/hone-record.ts";
+import { isPackageName } from "../../domain/records/hone-records/package-name.ts";
 import { mapPlacedRecordsToDebts } from "../../domain/records/hone-records/placed-debt.ts";
 import {
   createCarriedJudgement,
@@ -35,6 +36,7 @@ import {
   mapTouchedSetToBaseJudgement,
   type TouchedSet,
 } from "../../domain/repository/touched-set.ts";
+import { TOOL_RULE_SET } from "../../domain/rule-set/clause-address.ts";
 import { ownedNameText } from "../../domain/rule-set/rule-set-identity.ts";
 import type { CheckBinding } from "../../domain/runner/check-binding.ts";
 import type { GeneratedFiles } from "../../domain/settings/conventions.ts";
@@ -114,6 +116,20 @@ type ReportStatus = Pick<
   "not-adopted" | "not-run" | "editions" | "forfeitures" | "projection-problems"
 >;
 
+const mapBindingToConfinedPackageNotes = (binding: CheckBinding): readonly SettingsNote[] => {
+  if (
+    binding.ruleSet !== TOOL_RULE_SET ||
+    binding.address !== "outside-import-past-a-boundary#import-or-require"
+  ) {
+    return [];
+  }
+  const packages = binding.settingValues["confinedOutsideDependencies"];
+  if (packages === undefined || packages.kind !== "text-list") return [];
+  return packages.value
+    .filter((name) => !isPackageName(name))
+    .map((name) => ({ kind: "invalid-confined-package", name }));
+};
+
 const createRunReport = (
   request: ReportInputs & {
     readonly answering: Answering;
@@ -162,6 +178,7 @@ const createRunReport = (
     assessment: createRunAssessments(request),
     "settings-notes": [
       ...request.notes,
+      ...request.bindings.flatMap(mapBindingToConfinedPackageNotes),
       ...request.unmatchedFixtures.map((name): SettingsNote => ({
         kind: "unmatched-fixture",
         name,
