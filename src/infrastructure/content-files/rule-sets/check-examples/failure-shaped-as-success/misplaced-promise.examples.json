@@ -1,0 +1,57 @@
+{
+  "flag": [
+    {
+      "name": "promise used as a condition",
+      "fileName": "src/ready.ts",
+      "source": "declare const isReady: () => Promise<boolean>;\nexport const run = (): string => {\n  if (isReady()) return \"ready\";\n  return \"waiting\";\n};\n",
+      "expectedLines": [3]
+    },
+    {
+      "name": "async function given to forEach",
+      "fileName": "src/each.ts",
+      "source": "declare const save: (name: string) => Promise<void>;\nexport const run = (names: readonly string[]): void => {\n  names.forEach(async (name) => {\n    await save(name);\n  });\n};\n",
+      "expectedLines": [3]
+    },
+    {
+      "name": "async function given as a handler that returns nothing",
+      "fileName": "src/handler.ts",
+      "source": "declare const save: () => Promise<void>;\nexport const handlers: { readonly onSave: () => void } = {\n  onSave: async () => {\n    await save();\n  },\n};\n",
+      "expectedLines": [3]
+    },
+    {
+      "name": "promise spread into an object",
+      "fileName": "src/spread.ts",
+      "source": "declare const load: () => Promise<{ readonly name: string }>;\nexport const user = { ...load() };\n",
+      "expectedLines": [2]
+    }
+  ],
+  "allow": [
+    {
+      "name": "awaited condition",
+      "fileName": "src/ready.ts",
+      "source": "declare const isReady: () => Promise<boolean>;\nexport const run = async (): Promise<string> => {\n  if (await isReady()) return \"ready\";\n  return \"waiting\";\n};\n",
+      "expectedLines": []
+    },
+    {
+      "name": "async function given to map",
+      "fileName": "src/each.ts",
+      "source": "declare const save: (name: string) => Promise<void>;\nexport const run = async (names: readonly string[]): Promise<void> => {\n  await Promise.all(names.map(async (name) => save(name)));\n};\n",
+      "expectedLines": []
+    },
+    {
+      "name": "async function given where a promise is accepted",
+      "fileName": "src/handler.ts",
+      "source": "declare const save: () => Promise<void>;\nexport const handlers: { readonly onSave: () => Promise<void> } = {\n  onSave: async () => {\n    await save();\n  },\n};\n",
+      "expectedLines": []
+    },
+    {
+      "name": "promise used as a condition in a generated file",
+      "fileName": "src/client.ts",
+      "source": "declare const isReady: () => Promise<boolean>;\nexport const run = (): string => (isReady() ? \"ready\" : \"waiting\");\n",
+      "expectedLines": [],
+      "generated": {
+        "outsideParty": "openapi-generator"
+      }
+    }
+  ]
+}

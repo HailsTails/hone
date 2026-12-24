@@ -1,0 +1,81 @@
+{
+  "flag": [
+    {
+      "name": "promise called and left",
+      "fileName": "src/save.ts",
+      "source": "declare const save: () => Promise<void>;\nexport const run = (): void => {\n  save();\n};\n",
+      "expectedLines": [3]
+    },
+    {
+      "name": "then with no rejection handler",
+      "fileName": "src/shown.ts",
+      "source": "declare const save: () => Promise<void>;\ndeclare const show: () => void;\nexport const run = (): void => {\n  save().then(show);\n};\n",
+      "expectedLines": [4]
+    },
+    {
+      "name": "several promises combined and left",
+      "fileName": "src/several.ts",
+      "source": "declare const save: () => Promise<void>;\nexport const run = (): void => {\n  Promise.all([save(), save()]);\n};\n",
+      "expectedLines": [3]
+    },
+    {
+      "name": "promise left in a test",
+      "fileName": "src/save.test.ts",
+      "source": "declare const save: () => Promise<void>;\nexport const prepare = (): void => {\n  save();\n};\n",
+      "expectedLines": [3]
+    },
+    {
+      "name": "promise left inside a test registered with node:test",
+      "fileName": "src/save.test.ts",
+      "source": "import type {} from \"node\";\nimport { it } from \"node:test\";\ndeclare const save: () => Promise<void>;\nit(\"saves\", () => {\n  save();\n});\n",
+      "expectedLines": [5]
+    },
+    {
+      "name": "promise from the project's own function named test",
+      "fileName": "src/own.ts",
+      "source": "declare const test: (name: string) => Promise<void>;\nexport const run = (): void => {\n  test(\"saves\");\n};\n",
+      "expectedLines": [3]
+    }
+  ],
+  "allow": [
+    {
+      "name": "awaited promise",
+      "fileName": "src/save.ts",
+      "source": "declare const save: () => Promise<void>;\nexport const run = async (): Promise<void> => {\n  await save();\n};\n",
+      "expectedLines": []
+    },
+    {
+      "name": "returned promise",
+      "fileName": "src/returned.ts",
+      "source": "declare const save: () => Promise<void>;\nexport const run = (): Promise<void> => save();\n",
+      "expectedLines": []
+    },
+    {
+      "name": "handled rejection",
+      "fileName": "src/handled.ts",
+      "source": "declare const save: () => Promise<void>;\ndeclare const report: (failure: unknown) => void;\nexport const run = (): void => {\n  save().catch(report);\n};\n",
+      "expectedLines": []
+    },
+    {
+      "name": "promise dropped on purpose",
+      "fileName": "src/dropped.ts",
+      "source": "declare const save: () => Promise<void>;\nexport const run = (): void => {\n  void save();\n};\n",
+      "expectedLines": []
+    },
+    {
+      "name": "test registered with node:test",
+      "fileName": "src/save.test.ts",
+      "source": "import type {} from \"node\";\nimport { describe, it } from \"node:test\";\ndescribe(\"save\", () => {\n  it(\"saves\", async () => {\n    await Promise.resolve();\n  });\n  it.skip(\"saves twice\", async () => {\n    await Promise.resolve();\n  });\n  it.todo(\"saves later\");\n});\n",
+      "expectedLines": []
+    },
+    {
+      "name": "promise left in a generated file",
+      "fileName": "src/client.ts",
+      "source": "declare const save: () => Promise<void>;\nexport const run = (): void => {\n  save();\n};\n",
+      "expectedLines": [],
+      "generated": {
+        "outsideParty": "openapi-generator"
+      }
+    }
+  ]
+}
