@@ -1,0 +1,48 @@
+{
+  "flag": [
+    {
+      "name": "a test that calls its unit and asserts nothing",
+      "fileName": "src/order.test.ts",
+      "source": "it(\"totals an order\", () => {\n  const total = sumOrder([2, 3]);\n\n  console.log(total);\n});\n",
+      "expectedLines": [1]
+    },
+    {
+      "name": "a test.each row body and an async test with no assertion",
+      "fileName": "src/order.test.ts",
+      "source": "test.each([[1], [2]])(\"reads %i\", (count) => {\n  readCount(count);\n});\nit(\"saves\", async () => {\n  await save();\n});\n",
+      "expectedLines": [1, 4]
+    },
+    {
+      "name": "a test whose assertion sits in a helper it calls",
+      "fileName": "src/order.test.ts",
+      "source": "it(\"totals an order\", () => {\n  checkTotal(sumOrder([2, 3]));\n});\n",
+      "expectedLines": [1]
+    }
+  ],
+  "allow": [
+    {
+      "name": "a test with expect",
+      "fileName": "src/order.test.ts",
+      "source": "it(\"totals an order\", () => {\n  const total = sumOrder([2, 3]);\n\n  expect(total).toBe(5);\n});\n",
+      "expectedLines": []
+    },
+    {
+      "name": "tests with assert, expect.soft, expectTypeOf and an awaited expect",
+      "fileName": "src/order.test.ts",
+      "source": "test(\"checks\", () => {\n  assert.equal(sumOrder([1]), 1);\n});\nit(\"soft\", () => {\n  expect.soft(sumOrder([1])).toBe(1);\n});\nit(\"types\", () => {\n  expectTypeOf(sumOrder).toBeFunction();\n});\nit(\"rejects\", async () => {\n  await expect(load()).rejects.toThrow();\n});\n",
+      "expectedLines": []
+    },
+    {
+      "name": "an assertion inside a callback in the test",
+      "fileName": "src/order.test.ts",
+      "source": "it(\"totals each order\", () => {\n  [[2, 3]].forEach((order) => {\n    expect(sumOrder(order)).toBe(5);\n  });\n});\n",
+      "expectedLines": []
+    },
+    {
+      "name": "skipped tests and a skipped suite, which skipped-tests covers",
+      "fileName": "src/order.test.ts",
+      "source": "it.skip(\"later\", () => {\n  sumOrder([1]);\n});\ntest.todo(\"someday\");\nit.skipIf(true)(\"sometimes\", () => {\n  sumOrder([1]);\n});\ndescribe.skip(\"orders\", () => {\n  it(\"totals\", () => {\n    sumOrder([1]);\n  });\n});\n",
+      "expectedLines": []
+    }
+  ]
+}

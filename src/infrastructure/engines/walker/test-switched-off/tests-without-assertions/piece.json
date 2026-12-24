@@ -1,0 +1,16 @@
+{
+  "version": 2,
+  "anchor": {
+    "kind": "file"
+  },
+  "scope": "tests",
+  "settings": {
+    "module": "unasserted-tests.ts"
+  },
+  "checkSettings": {
+    "assertionNames": {
+      "kind": "text-list",
+      "default": []
+    }
+  }
+}

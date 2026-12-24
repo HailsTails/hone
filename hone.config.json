@@ -56,6 +56,7 @@
     "tangled-function#nested-ternary": "eslint",
     "test-switched-off#focused-tests": "eslint",
     "test-switched-off#skipped-tests": "eslint",
+    "test-switched-off#tests-without-assertions": "walker",
     "test-steps-run-together#test-body": "walker",
     "text-past-its-reader#test-body": "walker",
     "throw-between-our-units#throw-statement": "walker",
