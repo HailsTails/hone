@@ -1,5 +1,18 @@
+import { mapSpecifierToPackageListing } from "../runner/package-listing.ts";
 import type { RepoPath } from "./repo-path-types.ts";
 import { isRepoPath } from "./repo-path.ts";
+
+export type OwnPackage = { readonly name: string; readonly manifest: RepoPath };
+
+export type ImportReach =
+  | { readonly reach: "relative" }
+  | {
+      readonly reach: "declared";
+      readonly ownPackages: readonly OwnPackage[];
+      readonly readResolvedFile: () => RepoPath | undefined;
+    };
+
+const INSTALLED_PACKAGES_FOLDER = "node_modules";
 
 const RELATIVE_SPECIFIER = /^\.\.?(\/|$)/;
 
@@ -35,12 +48,11 @@ const mapJoinedToCandidates = (joined: string): readonly string[] => {
   ];
 };
 
-export const mapImportToRepoPath = (request: {
+const mapRelativeImportToRepoPath = (request: {
   readonly importer: RepoPath;
   readonly specifier: string;
   readonly files: ReadonlySet<string>;
 }): RepoPath | undefined => {
-  if (!RELATIVE_SPECIFIER.test(request.specifier)) return undefined;
   const walked = mapSegmentsToPath([
     ...request.importer.split("/").slice(0, -1),
     ...request.specifier.split("/"),
@@ -50,4 +62,37 @@ export const mapImportToRepoPath = (request: {
   const present = mapJoinedToCandidates(joined).find((candidate) => request.files.has(candidate));
   const target = present ?? joined;
   return isRepoPath(target) ? target : undefined;
+};
+
+const mapDeclaredImportToRepoPath = (request: {
+  readonly specifier: string;
+  readonly files: ReadonlySet<string>;
+  readonly ownPackages: readonly OwnPackage[];
+  readonly readResolvedFile: () => RepoPath | undefined;
+}): RepoPath | undefined => {
+  const resolved = request.readResolvedFile();
+  if (
+    resolved !== undefined &&
+    request.files.has(resolved) &&
+    !resolved.split("/").includes(INSTALLED_PACKAGES_FOLDER)
+  ) {
+    return resolved;
+  }
+  return request.ownPackages.find(
+    ({ name }) =>
+      mapSpecifierToPackageListing({ specifier: request.specifier, packageNames: [name] }) ===
+      "listed",
+  )?.manifest;
+};
+
+export const mapImportToRepoPath = (request: {
+  readonly importer: RepoPath;
+  readonly specifier: string;
+  readonly files: ReadonlySet<string>;
+  readonly reach: ImportReach;
+}): RepoPath | undefined => {
+  if (RELATIVE_SPECIFIER.test(request.specifier)) return mapRelativeImportToRepoPath(request);
+  return request.reach.reach === "relative"
+    ? undefined
+    : mapDeclaredImportToRepoPath({ ...request, ...request.reach });
 };

@@ -22,6 +22,7 @@ const mapNodeToHits = (request: {
       importer: request.file,
       specifier: site.text,
       files: request.files,
+      reach: { reach: "relative" },
     });
     if (
       target === undefined ||

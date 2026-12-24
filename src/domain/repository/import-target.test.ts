@@ -1,5 +1,6 @@
 import { assert, describe, expect, it } from "vitest";
 
+import { everyOk } from "../settings/every-ok.ts";
 import { mapImportToRepoPath } from "./import-target.ts";
 import { createRepoPath } from "./repo-path.ts";
 
@@ -66,6 +67,7 @@ describe("mapImportToRepoPath", () => {
       importer: importer.value,
       specifier,
       files: new Set(files),
+      reach: { reach: "relative" },
     });
 
     expect(named).toBe(target);
@@ -77,9 +79,130 @@ describe("mapImportToRepoPath", () => {
       const importer = createRepoPath("src/domain/order.ts");
       assert(importer.outcome === "ok");
 
-      const named = mapImportToRepoPath({ importer: importer.value, specifier, files: new Set() });
+      const named = mapImportToRepoPath({
+        importer: importer.value,
+        specifier,
+        files: new Set(),
+        reach: { reach: "relative" },
+      });
 
       expect(named).toBeUndefined();
     },
   );
+
+  it.each([
+    {
+      name: "a # import, at the file TypeScript resolves it to",
+      specifier: "#orders",
+      files: ["src/orders/orders.ts"],
+      resolved: "src/orders/orders.ts",
+      target: "src/orders/orders.ts",
+    },
+    {
+      name: "a tsconfig paths alias, at the file TypeScript resolves it to",
+      specifier: "@app/orders",
+      files: ["src/orders/orders.ts"],
+      resolved: "src/orders/orders.ts",
+      target: "src/orders/orders.ts",
+    },
+    {
+      name: "a workspace package, at the source file TypeScript resolves it to",
+      specifier: "@acme/core/orders",
+      files: ["packages/core/package.json", "packages/core/src/orders.ts"],
+      resolved: "packages/core/src/orders.ts",
+      target: "packages/core/src/orders.ts",
+    },
+    {
+      name: "a workspace package resolved to an untracked build, at its package.json",
+      specifier: "@acme/core",
+      files: ["packages/core/package.json"],
+      resolved: "packages/core/dist/index.d.ts",
+      target: "packages/core/package.json",
+    },
+    {
+      name: "a tracked file under node_modules, at no file",
+      specifier: "vendored",
+      files: ["node_modules/vendored/index.ts"],
+      resolved: "node_modules/vendored/index.ts",
+      target: undefined,
+    },
+  ] as const)("names, at the declared reach, $name", ({ specifier, files, resolved, target }) => {
+    const paths = everyOk({
+      entries: ["src/domain/order.ts", "packages/core/package.json", resolved] as const,
+      resolve: createRepoPath,
+    });
+    assert(paths.outcome === "ok");
+    const [importer, coreManifest, resolvedFile] = paths.value;
+
+    const named = mapImportToRepoPath({
+      importer,
+      specifier,
+      files: new Set(files),
+      reach: {
+        reach: "declared",
+        ownPackages: [{ name: "@acme/core", manifest: coreManifest }],
+        readResolvedFile: () => resolvedFile,
+      },
+    });
+
+    expect(named).toBe(target);
+  });
+
+  it.each([
+    {
+      name: "a relative import, as the relative reach resolves it",
+      specifier: "../infrastructure/git.js",
+      files: ["src/infrastructure/git.ts"],
+      target: "src/infrastructure/git.ts",
+    },
+    {
+      name: "a workspace package TypeScript cannot resolve, at its package.json",
+      specifier: "@acme/core",
+      files: ["packages/core/package.json"],
+      target: "packages/core/package.json",
+    },
+    {
+      name: "an installed package, at no file",
+      specifier: "zod",
+      files: ["packages/core/package.json"],
+      target: undefined,
+    },
+  ] as const)(
+    "names, at the declared reach with nothing resolved, $name",
+    ({ specifier, files, target }) => {
+      const paths = everyOk({
+        entries: ["src/domain/order.ts", "packages/core/package.json"] as const,
+        resolve: createRepoPath,
+      });
+      assert(paths.outcome === "ok");
+      const [importer, coreManifest] = paths.value;
+
+      const named = mapImportToRepoPath({
+        importer,
+        specifier,
+        files: new Set(files),
+        reach: {
+          reach: "declared",
+          ownPackages: [{ name: "@acme/core", manifest: coreManifest }],
+          readResolvedFile: () => undefined,
+        },
+      });
+
+      expect(named).toBe(target);
+    },
+  );
+
+  it("names no file for a workspace package at the relative reach", () => {
+    const importer = createRepoPath("src/domain/order.ts");
+    assert(importer.outcome === "ok");
+
+    const named = mapImportToRepoPath({
+      importer: importer.value,
+      specifier: "@acme/core",
+      files: new Set(["packages/core/package.json"]),
+      reach: { reach: "relative" },
+    });
+
+    expect(named).toBeUndefined();
+  });
 });
