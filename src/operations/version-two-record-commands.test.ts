@@ -916,7 +916,7 @@ describe("runVersionTwoRecordDebt, an out-of-date projection", () => {
     expect(recorded).toEqual({
       outcome: "failed",
       error: {
-        context: "shared",
+        context: "projection",
         failure: {
           kind: "projection-stale",
           problem: {
@@ -992,7 +992,7 @@ describe("runVersionTwoPruneDebt, an out-of-date projection", () => {
       pruned: {
         outcome: "failed",
         error: {
-          context: "shared",
+          context: "projection",
           failure: {
             kind: "projection-stale",
             problem: {

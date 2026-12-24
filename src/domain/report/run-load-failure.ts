@@ -3,7 +3,6 @@ import type { ContentFileFailure } from "../content-files/content-file-failure.t
 import type { CatalogueFailure } from "../language-layer/catalogue-failure.ts";
 import type { HoneRecordsFailure } from "../records/hone-records-failure.ts";
 import type { BaseRefusal, RevisionWithoutMergeBase } from "../repository/base-refusal.ts";
-import type { RepoPath } from "../repository/repo-path-types.ts";
 import type { RepositoryFailure } from "../repository/repository-failure.ts";
 import type { RuleSetsFailure } from "../rule-set/rule-sets-failure.ts";
 import type { EngineFailure } from "../runner/engine-failure.ts";
@@ -12,7 +11,7 @@ import type { UpgradeNeeded } from "../settings/settings-file-failure.ts";
 import type { SettingsRefusal } from "../settings/settings-refusal.ts";
 import type { LoadFailure, VersionTwoLoadFailure } from "./load-failure.ts";
 import type { MeasurementFault } from "./measurement-fault.ts";
-import type { MissingProjection, RunProjectionProblem } from "./run-report.ts";
+import type { ProjectionFailure } from "./projection-failure.ts";
 import { mapVersionOneSourceToFailure } from "./version-one-load-failure.ts";
 
 type KeptKind = "mechanism-not-allowed" | "piece-missing";
@@ -27,16 +26,6 @@ export type RunLoadFailureSource =
 
 export type SharedLoadFailure =
   | Extract<LoadFailure, { readonly kind: KeptKind }>
-  | {
-      readonly kind: "file-unremovable";
-      readonly file: RepoPath;
-      readonly detail: string;
-    }
-  | {
-      readonly kind: "projection-stale";
-      readonly problem: RunProjectionProblem | MissingProjection;
-      readonly projectCommand: string;
-    }
   | MeasurementFault;
 
 export type RunLoadFailure =
@@ -47,6 +36,7 @@ export type RunLoadFailure =
   | { readonly context: "repository"; readonly failure: RepositoryFailure }
   | { readonly context: "command-line"; readonly failure: CommandLineFailure }
   | { readonly context: "files"; readonly failure: ContentFileFailure }
+  | { readonly context: "projection"; readonly failure: ProjectionFailure }
   | { readonly context: "rule-sets"; readonly failure: RuleSetsFailure }
   | { readonly context: "catalogue"; readonly failure: CatalogueFailure }
   | { readonly context: "shared"; readonly failure: SharedLoadFailure };

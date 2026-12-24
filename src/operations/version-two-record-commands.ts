@@ -123,7 +123,7 @@ const runOverCurrentProjection = async (
     : {
         outcome: "failed",
         error: {
-          context: "shared",
+          context: "projection",
           failure: {
             kind: "projection-stale",
             problem: stale,
