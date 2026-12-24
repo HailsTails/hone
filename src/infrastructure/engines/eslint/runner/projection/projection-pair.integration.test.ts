@@ -6,7 +6,7 @@ import {
   mapTextToCheckNames,
 } from "../../../../../domain/language-layer/check-address-text.ts";
 import type { AbsolutePath } from "../../../../../domain/repository/absolute-path-types.ts";
-import { createRepoPath } from "../../../../../domain/repository/repo-path.ts";
+import { areRepoPaths } from "../../../../../domain/repository/repo-paths.ts";
 import type { CheckScope } from "../../../../../domain/rule-set/authored-rule-set-types.ts";
 import { bindCheck, type CheckBinding } from "../../../../../domain/runner/check-binding.ts";
 import type { AnsweredFile } from "../../../../../domain/runner/checks-run-report.ts";
@@ -22,9 +22,10 @@ import { createDefaultPathPort } from "../../../../node/path-port.ts";
 import { createEslintBindings } from "../pieces/eslint-binding.ts";
 import { eslint9ToolchainModules } from "../toolchain/eslint-9/eslint-9-engine.ts";
 import { resolvedConfigSchema } from "../toolchain/eslint-config-schema.ts";
-import { type EslintClass, lintedFileOf } from "../toolchain/eslint-instance.ts";
+import type { EslintToolchain } from "../toolchain/eslint-instance.ts";
 import {
   defaultEslintToolchainPeers,
+  loadEslintToolchain,
   type EslintToolchainModules,
 } from "../toolchain/eslint-toolchain.ts";
 import {
@@ -45,11 +46,6 @@ const ESLINT_MODULES: Readonly<Record<(typeof ESLINT_LINES)[number], EslintToolc
   "eslint-10": DEVELOPMENT_PEERS.modules,
   "eslint-9": eslint9ToolchainModules,
 };
-
-const eslintClassOn = (request: {
-  readonly line: (typeof ESLINT_LINES)[number];
-}): Promise<EslintClass> =>
-  ESLINT_MODULES[request.line].eslint().then((eslintModule) => eslintModule.ESLint);
 
 const path = createDefaultPathPort({});
 
@@ -98,6 +94,19 @@ const directory = createDefaultDirectoryPort({});
 
 const directoryTree = createDefaultDirectoryTreePort();
 
+const ARTEFACTS = absolutePathSchema.parse(path.join({ segments: [INSTALL_ROOT, "artefacts"] }));
+
+const loadToolchain = (line: (typeof ESLINT_LINES)[number]) =>
+  loadEslintToolchain({
+    peers: { location: DEVELOPMENT_PEERS.location, modules: ESLINT_MODULES[line] },
+  });
+
+const WRITTEN_CONFIGURATIONS = [
+  { outcome: "ok", value: undefined },
+  { outcome: "ok", value: undefined },
+  { outcome: "ok", value: undefined },
+];
+
 const writeConfigurations = (request: {
   readonly scratch: AbsolutePath;
   readonly checks: readonly ProjectedCheck[];
@@ -136,32 +145,38 @@ const LINTED_SOURCE =
   'it.skip("a", () => {});\nexport const a = (b: string | undefined): string => b!;\nexport const c = (d: string, e: string, f: string): string => d + e + f;\n';
 
 const resolveRules = async (request: {
-  readonly line: (typeof ESLINT_LINES)[number];
+  readonly createEslint: EslintToolchain["createEslint"];
   readonly scratch: AbsolutePath;
   readonly file: string;
 }) => {
-  const Eslint = await eslintClassOn({ line: request.line });
-  const resolved = await new Eslint({
-    cwd: request.scratch,
-    overrideConfigFile: path.join({ segments: [request.scratch, "version-two.eslint.mjs"] }),
-  }).calculateConfigForFile(path.join({ segments: [request.scratch, request.file] }));
+  const eslint = request.createEslint({
+    options: {
+      cwd: request.scratch,
+      overrideConfigFile: path.join({ segments: [request.scratch, "version-two.eslint.mjs"] }),
+    },
+  });
+  const resolved = await eslint.calculateConfigForFile({
+    filePath: path.join({ segments: [request.scratch, request.file] }),
+  });
   const { rules } = resolvedConfigSchema.options[1].pick({ rules: true }).strip().parse(resolved);
   return rules;
 };
 
-const lintSource = async (request: {
-  readonly line: (typeof ESLINT_LINES)[number];
+const lintSource = (request: {
+  readonly createEslint: EslintToolchain["createEslint"];
   readonly scratch: AbsolutePath;
   readonly file: string;
 }) => {
-  const Eslint = await eslintClassOn({ line: request.line });
-  const linted = await new Eslint({
-    cwd: request.scratch,
-    overrideConfigFile: path.join({ segments: [request.scratch, "adopter.eslint.mjs"] }),
-  }).lintText(LINTED_SOURCE, {
+  const eslint = request.createEslint({
+    options: {
+      cwd: request.scratch,
+      overrideConfigFile: path.join({ segments: [request.scratch, "adopter.eslint.mjs"] }),
+    },
+  });
+  return eslint.lintText({
+    code: LINTED_SOURCE,
     filePath: path.join({ segments: [request.scratch, request.file] }),
   });
-  return linted.map(lintedFileOf);
 };
 
 describe.each(ESLINT_LINES)("the version 2 projection on %s", (line) => {
@@ -239,11 +254,8 @@ describe.each(ESLINT_LINES)("the version 2 projection on %s", (line) => {
       ],
     },
   ])("$name", async ({ file, act, expected }) => {
-    const artefacts = absolutePathSchema.parse(
-      path.join({ segments: [INSTALL_ROOT, "artefacts"] }),
-    );
-    assert(directory.create({ path: artefacts }).outcome === "ok", "the artefacts folder is made");
-    const created = createFreshDirectory({ parent: artefacts, prefix: "projection-pair-" });
+    assert(directory.create({ path: ARTEFACTS }).outcome === "ok");
+    const created = createFreshDirectory({ parent: ARTEFACTS, prefix: "projection-pair-" });
     assert(created.outcome === "ok", "the scratch folder is made");
     const scratch = created.value;
     onTestFinished(() => {
@@ -260,15 +272,13 @@ describe.each(ESLINT_LINES)("the version 2 projection on %s", (line) => {
       assert(piece.outcome === "ok");
       return bindPiece({ address, piece: piece.value });
     };
-    const legacyPath = createRepoPath("src/legacy.ts");
-    assert(legacyPath.outcome === "ok");
-    const legacy = legacyPath.value;
-    const widePath = createRepoPath("src/wide.ts");
-    assert(widePath.outcome === "ok");
-    const wide = widePath.value;
-    const skippingPath = createRepoPath("src/skipping.test.ts");
-    assert(skippingPath.outcome === "ok");
-    const skipping = skippingPath.value;
+    const files = {
+      legacy: "src/legacy.ts",
+      wide: "src/wide.ts",
+      skipping: "src/skipping.test.ts",
+    };
+    assert(areRepoPaths(files));
+    const { legacy, wide, skipping } = files;
     const eslintBindings = createEslintBindings({
       bindings: [
         bind("claimed-type#non-null-assertions"),
@@ -296,13 +306,12 @@ describe.each(ESLINT_LINES)("the version 2 projection on %s", (line) => {
       testFiles: DEFAULT_TEST_FILES,
     });
 
-    const reported = await act({ line, scratch, file });
+    const loaded = await loadToolchain(line);
+    assert(loaded.outcome === "ok");
 
-    expect(written).toEqual([
-      { outcome: "ok", value: undefined },
-      { outcome: "ok", value: undefined },
-      { outcome: "ok", value: undefined },
-    ]);
+    const reported = await act({ createEslint: loaded.value.createEslint, scratch, file });
+
+    expect(written).toEqual(WRITTEN_CONFIGURATIONS);
     expect(reported).toEqual(expected);
   });
 });
@@ -323,14 +332,8 @@ describe.each(ESLINT_LINES)("a scoped check's block on %s", (line) => {
   ])(
     "sets each scope's rule on $file as the walker classifies it",
     async ({ file, tests, unitTests, production }) => {
-      const artefacts = absolutePathSchema.parse(
-        path.join({ segments: [INSTALL_ROOT, "artefacts"] }),
-      );
-      assert(
-        directory.create({ path: artefacts }).outcome === "ok",
-        "the artefacts folder is made",
-      );
-      const created = createFreshDirectory({ parent: artefacts, prefix: "scoped-block-" });
+      assert(directory.create({ path: ARTEFACTS }).outcome === "ok");
+      const created = createFreshDirectory({ parent: ARTEFACTS, prefix: "scoped-block-" });
       assert(created.outcome === "ok", "the scratch folder is made");
       const scratch = created.value;
       onTestFinished(() => {
@@ -371,13 +374,16 @@ describe.each(ESLINT_LINES)("a scoped check's block on %s", (line) => {
         },
       });
 
-      const resolved = await resolveRules({ line, scratch, file });
+      const loaded = await loadToolchain(line);
+      assert(loaded.outcome === "ok");
 
-      expect(written).toEqual([
-        { outcome: "ok", value: undefined },
-        { outcome: "ok", value: undefined },
-        { outcome: "ok", value: undefined },
-      ]);
+      const resolved = await resolveRules({
+        createEslint: loaded.value.createEslint,
+        scratch,
+        file,
+      });
+
+      expect(written).toEqual(WRITTEN_CONFIGURATIONS);
       expect(resolved).toEqual({
         "hone/test-switched-off#skipped-tests": tests,
         "hone/test-switched-off#focused-tests": unitTests,

@@ -833,7 +833,7 @@ export default [{ name: "hone/checks", files: ["**/*.{ts,tsx,mts,cts}"], ignores
         "eslint.config.mjs",
         "packages/a/eslint.config.mjs",
         "packages/b/eslint.config.mjs",
-      ],
+      ] as const,
       resolve: createRepoPath,
     });
     assert(configs.outcome === "ok");

@@ -25,8 +25,6 @@ const DEBT_RECORDS_FILE = "hone-records/debt/claimed-type.json";
 
 const FILE_A = "src/a.ts";
 
-const FILE_B = "src/b.ts";
-
 const createPlacedRecord = (request: {
   readonly recordsFile: RepoPath;
   readonly record: PlacedRecord["record"];
@@ -42,7 +40,7 @@ describe("answeredFilesOf", () => {
     assert(debtRecordsFile.outcome === "ok");
     const fileA = createRepoPath(FILE_A);
     assert(fileA.outcome === "ok");
-    const fileB = createRepoPath(FILE_B);
+    const fileB = createRepoPath("src/b.ts");
     assert(fileB.outcome === "ok");
 
     const answered = answeredFilesOf({

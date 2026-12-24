@@ -28,24 +28,6 @@ const createUnderlyingGit = (tracked: readonly RepoPath[]): Pick<GitPort, "track
   trackedPaths: vi.fn<GitPort["trackedPaths"]>().mockReturnValue({ outcome: "ok", value: tracked }),
 });
 
-const treeHolding = (request: { readonly text: string }) => ({
-  read: vi.fn<FileTextPort["read"]>().mockReturnValue({ outcome: "ok", value: request.text }),
-  exists: vi.fn<FileTextPort["exists"]>().mockReturnValue("present"),
-});
-
-const treeLacking = () => ({
-  read: vi.fn<FileTextPort["read"]>(),
-  exists: vi.fn<FileTextPort["exists"]>().mockReturnValue("absent"),
-});
-
-const treeUnreadable = () => ({
-  read: vi.fn<FileTextPort["read"]>().mockReturnValue({
-    outcome: "failed",
-    error: { kind: "unreadable", path: "/repo/src/a.ts", detail: "EACCES" },
-  }),
-  exists: vi.fn<FileTextPort["exists"]>().mockReturnValue("present"),
-});
-
 const createFoundTree = (request: {
   readonly tracked: readonly RepoPath[];
   readonly written: readonly RepoPath[];
@@ -64,12 +46,17 @@ describe("createFoundTreeText, the text of a file in the tree the upgrade found"
     assert(repoRoot.outcome === "ok");
     const file = createRepoPath(FILE);
     assert(file.outcome === "ok");
-    const fileText = treeHolding({ text: "export const a = 1;\n" });
+    const fileText = {
+      read: vi
+        .fn<FileTextPort["read"]>()
+        .mockReturnValue({ outcome: "ok", value: "export const a = 1;\n" }),
+      exists: vi.fn<FileTextPort["exists"]>().mockReturnValue("present"),
+    };
     const found = createFoundTreeText({ fileText, path: PATH });
 
     const text = found.readText({ file: file.value, repoRoot: repoRoot.value });
 
-    expect({ text, read: vi.mocked(fileText.read).mock.calls }).toEqual({
+    expect({ text, read: fileText.read.mock.calls }).toEqual({
       text: {
         outcome: "ok",
         value: { presence: "present-in-tree", text: "export const a = 1;\n" },
@@ -83,7 +70,11 @@ describe("createFoundTreeText, the text of a file in the tree the upgrade found"
     assert(repoRoot.outcome === "ok");
     const file = createRepoPath(FILE);
     assert(file.outcome === "ok");
-    const found = createFoundTreeText({ fileText: treeLacking(), path: PATH });
+    const fileText = {
+      read: vi.fn<FileTextPort["read"]>(),
+      exists: vi.fn<FileTextPort["exists"]>().mockReturnValue("absent"),
+    };
+    const found = createFoundTreeText({ fileText, path: PATH });
 
     const text = found.readText({ file: file.value, repoRoot: repoRoot.value });
 
@@ -95,7 +86,14 @@ describe("createFoundTreeText, the text of a file in the tree the upgrade found"
     assert(repoRoot.outcome === "ok");
     const file = createRepoPath(FILE);
     assert(file.outcome === "ok");
-    const found = createFoundTreeText({ fileText: treeUnreadable(), path: PATH });
+    const fileText = {
+      read: vi.fn<FileTextPort["read"]>().mockReturnValue({
+        outcome: "failed",
+        error: { kind: "unreadable", path: "/repo/src/a.ts", detail: "EACCES" },
+      }),
+      exists: vi.fn<FileTextPort["exists"]>().mockReturnValue("present"),
+    };
+    const found = createFoundTreeText({ fileText, path: PATH });
 
     const text = found.readText({ file: file.value, repoRoot: repoRoot.value });
 

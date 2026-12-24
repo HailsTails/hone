@@ -3,6 +3,7 @@ import { assert, describe, expect, it, vi } from "vitest";
 import type { Anchor } from "../../../../../domain/finding/anchor.ts";
 import { CHANGED_FILES_WITHOUT_BASE } from "../../../../../domain/repository/changed-files.ts";
 import { createRepoPath } from "../../../../../domain/repository/repo-path.ts";
+import { areRepoPaths } from "../../../../../domain/repository/repo-paths.ts";
 import { createEdition } from "../../../../../domain/rule-set/create-edition.ts";
 import type { CheckBinding } from "../../../../../domain/runner/check-binding.ts";
 import type { Layer } from "../../../../../domain/settings/conventions.ts";
@@ -93,35 +94,33 @@ describe("layer-directions", () => {
   ] as const)("finds $name", ({ file, source, target, position, snippet }) => {
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
-    const domain = createRepoPath("src/domain");
-    assert(domain.outcome === "ok");
-    const application = createRepoPath("src/application");
-    assert(application.outcome === "ok");
-    const infrastructure = createRepoPath("src/infrastructure");
-    assert(infrastructure.outcome === "ok");
-    const filePath = createRepoPath(file);
-    assert(filePath.outcome === "ok");
-    const targetPath = createRepoPath(target);
-    assert(targetPath.outcome === "ok");
+    const folders = {
+      domain: "src/domain",
+      application: "src/application",
+      infrastructure: "src/infrastructure",
+    };
+    assert(areRepoPaths(folders));
+    const files = { file, target };
+    assert(areRepoPaths(files));
     const layers: readonly Layer[] = [
-      { name: "domain", role: "domain", folders: [domain.value], reaches: [] },
+      { name: "domain", role: "domain", folders: [folders.domain], reaches: [] },
       {
         name: "application",
         role: "application",
-        folders: [application.value],
+        folders: [folders.application],
         reaches: ["domain"],
       },
       {
         name: "infrastructure",
         role: "adapters",
-        folders: [infrastructure.value],
+        folders: [folders.infrastructure],
         reaches: ["domain"],
       },
     ];
     const prepared = check.createPreparedCheck({
       bindings: [{ ...BINDING, edition: firstEdition.value }],
       repository: {
-        files: [filePath.value, targetPath.value],
+        files: [files.file, files.target],
         readPresence: () => "present",
         disk: textsDisk({ root: "/repo", texts: {} }),
         testFiles: TEST_FILES,
@@ -132,7 +131,7 @@ describe("layer-directions", () => {
     });
     assert(prepared.outcome === "ok");
     const fileCheck = prepared.value.createFileCheck({
-      file: filePath.value,
+      file: files.file,
       readText: () => ({ outcome: "ok", value: source }),
     });
     assert(fileCheck.outcome === "ok");
@@ -145,10 +144,9 @@ describe("layer-directions", () => {
     const observers = fileCheck.value.createObservers({ sourceFile, createAnchor });
     const [statement] = sourceFile.statements;
     assert(statement !== undefined);
-    const { readNode } = observers;
-    assert(readNode !== undefined);
+    assert.isDefined(observers.readNode);
 
-    readNode({ node: statement });
+    observers.readNode({ node: statement });
     const hits = observers.readHits();
 
     expect(hits).toEqual([{ check: BINDING.address, anchor, snippet }]);
@@ -303,10 +301,8 @@ describe("layer-directions", () => {
     assert(firstEdition.outcome === "ok");
     const secondEdition = createEdition("2");
     assert(secondEdition.outcome === "ok");
-    const domainFolder = createRepoPath("src/domain");
-    assert(domainFolder.outcome === "ok");
-    const infrastructureFolder = createRepoPath("src/infrastructure");
-    assert(infrastructureFolder.outcome === "ok");
+    const folders = { domain: "src/domain", infrastructure: "src/infrastructure" };
+    assert(areRepoPaths(folders));
     const order = createRepoPath("src/domain/order.ts");
     assert(order.outcome === "ok");
     const source = 'import "../infrastructure/orders-file.ts";\n';
@@ -324,11 +320,11 @@ describe("layer-directions", () => {
       },
       syntaxApi: SYNTAX_API,
       layers: [
-        { name: "domain", role: "domain", folders: [domainFolder.value], reaches: [] },
+        { name: "domain", role: "domain", folders: [folders.domain], reaches: [] },
         {
           name: "infrastructure",
           role: "adapters",
-          folders: [infrastructureFolder.value],
+          folders: [folders.infrastructure],
           reaches: [],
         },
       ],
@@ -351,19 +347,11 @@ describe("layer-directions", () => {
     readNode({ node: statement });
     const hits = observers.readHits();
 
+    const snippet =
+      "domain imports infrastructure, which it does not reach: ../infrastructure/orders-file.ts";
     expect(hits).toEqual([
-      {
-        check: BINDING.address,
-        anchor,
-        snippet:
-          "domain imports infrastructure, which it does not reach: ../infrastructure/orders-file.ts",
-      },
-      {
-        check: "team#layer-directions",
-        anchor,
-        snippet:
-          "domain imports infrastructure, which it does not reach: ../infrastructure/orders-file.ts",
-      },
+      { check: BINDING.address, anchor, snippet },
+      { check: "team#layer-directions", anchor, snippet },
     ]);
   });
 

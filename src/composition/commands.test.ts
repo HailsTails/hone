@@ -38,6 +38,7 @@ import type { RunLoadFailure } from "../domain/report/run-load-failure.ts";
 import { createCommit } from "../domain/repository/commit.ts";
 import type { RepoPath } from "../domain/repository/repo-path-types.ts";
 import { createRepoPath } from "../domain/repository/repo-path.ts";
+import { areRepoPaths } from "../domain/repository/repo-paths.ts";
 import type { TouchedSet } from "../domain/repository/touched-set.ts";
 import { TOOL_RULE_SET } from "../domain/rule-set/clause-address.ts";
 import { createEdition } from "../domain/rule-set/create-edition.ts";
@@ -797,6 +798,8 @@ const DEBT_DOCUMENT =
 const ONE_FINDING_DEBT_DOCUMENT =
   '{\n  "version": 2,\n  "records": [\n    {\n      "answers": "claimed-type#cast-expressions",\n      "file": "src/a.ts",\n      "findings": 1\n    }\n  ]\n}\n';
 
+const DEBT_PATHS = { fileA: FILE_A, recordsFolder: RECORDS_FOLDER, debtFile: DEBT_RECORD_FILE };
+
 describe("versionTwoRecordDebtCommandOf", () => {
   it("builds the stages over the repository, the install and the base revision given, and measures the change whether or not debt is held", async () => {
     const fileA = createRepoPath(FILE_A);
@@ -1089,26 +1092,21 @@ describe("versionTwoRecordDebtCommandOf", () => {
   });
 
   it("repoints a record held at a path git moved, prints the repoint, and records nothing", async () => {
-    const fileA = createRepoPath(FILE_A);
-    assert(fileA.outcome === "ok");
-    const recordsFolder = createRepoPath(RECORDS_FOLDER);
-    assert(recordsFolder.outcome === "ok");
-    const debtFile = createRepoPath(DEBT_RECORD_FILE);
-    assert(debtFile.outcome === "ok");
-    const heldDebt = createHeldDebt({ fileA: fileA.value, debtFile: debtFile.value });
-    const cast = createCast({ fileA: fileA.value });
+    const paths = { ...DEBT_PATHS, cart: "src/cart.ts" };
+    assert(areRepoPaths(paths));
+    const { fileA, recordsFolder, debtFile, cart } = paths;
+    const heldDebt = createHeldDebt({ fileA, debtFile });
+    const cast = createCast({ fileA });
     const reportParts = createReport();
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
-    const cart = createRepoPath("src/cart.ts");
-    assert(cart.outcome === "ok");
 
     const ran = await runCommandHandler({
-      recordsFolder: recordsFolder.value,
+      recordsFolder,
       handler: versionTwoRecordDebtCommandOf,
       arguments: RECORD_ARGUMENTS,
       stages: createStubStages({
-        fileA: fileA.value,
+        fileA,
         reportParts,
         edition: firstEdition.value,
         records: vi.fn<VersionTwoStages["records"]>().mockReturnValue({
@@ -1121,14 +1119,14 @@ describe("versionTwoRecordDebtCommandOf", () => {
         }),
         renamed: vi.fn<VersionTwoStages["renamed"]>().mockReturnValue({
           measured: "yes",
-          renamed: new Map([[cart.value, { basePath: fileA.value, content: "unchanged" }]]),
+          renamed: new Map([[cart, { basePath: fileA, content: "unchanged" }]]),
         }),
         engines: vi.fn<VersionTwoStages["engines"]>().mockResolvedValue({
           outcome: "ok",
           value: [
             {
-              ...runOf({ fileA: fileA.value, hits: [{ ...cast, file: cart.value }] }),
-              coverage: { kind: "scoped", candidateFiles: [cart.value], inapplicable: [] },
+              ...runOf({ fileA, hits: [{ ...cast, file: cart }] }),
+              coverage: { kind: "scoped", candidateFiles: [cart], inapplicable: [] },
             },
           ],
         }),
@@ -1726,13 +1724,9 @@ claimed-type#cast-expressions unrecordable src/a.ts: an entry in the suppression
   });
 
   it("names a check whose total across the changed files grew past landing under no-new-findings, and the count it leaves on the touched file, writing nothing", async () => {
-    const fileA = createRepoPath(FILE_A);
-    assert(fileA.outcome === "ok");
-    const recordsFolder = createRepoPath(RECORDS_FOLDER);
-    assert(recordsFolder.outcome === "ok");
-    const debtFile = createRepoPath(DEBT_RECORD_FILE);
-    assert(debtFile.outcome === "ok");
-    const cast = createCast({ fileA: fileA.value });
+    assert(areRepoPaths(DEBT_PATHS));
+    const { fileA, recordsFolder, debtFile } = DEBT_PATHS;
+    const cast = createCast({ fileA });
     const reportParts = createReport();
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
@@ -1741,18 +1735,18 @@ claimed-type#cast-expressions unrecordable src/a.ts: an entry in the suppression
     const printed =
       "claimed-type#cast-expressions left src/a.ts: counts 1, this run answers 2 with it; this change touches the file, so its findings are held to the landing count\nclaimed-type#cast-expressions in src/a.ts: landing 1, observed 2; remove 1; under no-new-findings no debt is recorded past the landing total\n";
     const debt: PlacedRecord = {
-      place: { file: debtFile.value, index: 0 },
+      place: { file: debtFile, index: 0 },
       record: {
         kind: "debt",
         symptom: CLAIMED_TYPE,
         reach: { reaches: "one-check", check: CAST_CHECK },
-        file: fileA.value,
+        file: fileA,
         holding: { held: "stated" },
         findings: 1,
       },
     };
     const stages = createStubStages({
-      fileA: fileA.value,
+      fileA,
       reportParts,
       edition: firstEdition.value,
       settings: createSettingsStage({
@@ -1766,19 +1760,17 @@ claimed-type#cast-expressions unrecordable src/a.ts: an entry in the suppression
       }),
       engines: vi.fn<VersionTwoStages["engines"]>().mockResolvedValue({
         outcome: "ok",
-        value: [
-          runOf({ fileA: fileA.value, hits: [cast, { ...cast, anchor: { line: 9, column: 2 } }] }),
-        ],
+        value: [runOf({ fileA, hits: [cast, { ...cast, anchor: { line: 9, column: 2 } }] })],
       }),
       touched: vi.fn<VersionTwoStages["touched"]>().mockReturnValue({
         measured: "pinned-ancestor",
-        paths: new Set([fileA.value]),
+        paths: new Set([fileA]),
         landingRevision: landing.value,
       }),
     });
 
     const ran = await runCommandHandler({
-      recordsFolder: recordsFolder.value,
+      recordsFolder,
       handler: versionTwoRecordDebtCommandOf,
       arguments: ["--repo", "/repo", "--base-revision", landing.value],
       stages,

@@ -9,12 +9,6 @@ import type { VersionOneProjection } from "./team-config-finder.ts";
 const importing = (specifier: string): string =>
   `import disciplines from "${specifier}";\nexport default [...disciplines];\n`;
 
-const PACKAGE_CONFIG_OVER_VERSION_ONE =
-  'import root from "../../disciplines.eslint.mjs";\nimport slice from "./disciplines.eslint.mjs";\nexport default [...root, ...slice];\n';
-
-const PACKAGE_CONFIG_OVER_VERSION_TWO =
-  'import root from "../../hone.eslint.mjs";\nimport slice from "./hone.eslint.mjs";\nexport default [...root, ...slice];\n';
-
 const ROOT_PROJECTION = "disciplines.eslint.mjs";
 
 const ROOT_CONFIG = "eslint.config.mjs";
@@ -84,11 +78,13 @@ describe("replacementsOf", () => {
       ],
     });
 
+    const configText = importing("./hone.eslint.mjs");
+
     expect(replacements).toEqual({
       outcome: "ok",
       value: [
-        { file: "eslint.config.mjs", text: importing("./hone.eslint.mjs") },
-        { file: "packages/a/eslint.config.mjs", text: importing("./hone.eslint.mjs") },
+        { file: "eslint.config.mjs", text: configText },
+        { file: "packages/a/eslint.config.mjs", text: configText },
       ],
     });
   });
@@ -184,7 +180,7 @@ export default [...slice, ...root];
     };
     const packageConfig = {
       file: sliceConfig.value,
-      text: PACKAGE_CONFIG_OVER_VERSION_ONE,
+      text: 'import root from "../../disciplines.eslint.mjs";\nimport slice from "./disciplines.eslint.mjs";\nexport default [...root, ...slice];\n',
     };
 
     const replacements = replacementsOf({
@@ -208,7 +204,10 @@ export default [...slice, ...root];
       outcome: "ok",
       value: [
         { file: "eslint.config.mjs", text: importing("./hone.eslint.mjs") },
-        { file: "packages/a/eslint.config.mjs", text: PACKAGE_CONFIG_OVER_VERSION_TWO },
+        {
+          file: "packages/a/eslint.config.mjs",
+          text: 'import root from "../../hone.eslint.mjs";\nimport slice from "./hone.eslint.mjs";\nexport default [...root, ...slice];\n',
+        },
       ],
     });
   });

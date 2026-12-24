@@ -19,6 +19,7 @@ import type {
 import type { RenamedPaths } from "../../domain/repository/renamed-path.ts";
 import type { RepoPath } from "../../domain/repository/repo-path-types.ts";
 import { createRepoPath } from "../../domain/repository/repo-path.ts";
+import { areRepoPaths } from "../../domain/repository/repo-paths.ts";
 import type { ClauseAddress } from "../../domain/rule-set/clause-address-types.ts";
 import { TOOL_RULE_SET } from "../../domain/rule-set/clause-address.ts";
 import { createClauseAddress } from "../../domain/rule-set/create-clause-address.ts";
@@ -2251,14 +2252,10 @@ describe("parseExceptionEntries follows a file renamed since the base revision",
     assert(noTmpFiles.outcome === "ok");
     const recordsFile = createRepoPath(RECORDS_FILE);
     assert(recordsFile.outcome === "ok");
-    const movedLegacy = createRepoPath(MOVED_LEGACY);
-    assert(movedLegacy.outcome === "ok");
-    const legacyAtBase = createRepoPath(LEGACY_AT_BASE);
-    assert(legacyAtBase.outcome === "ok");
-    const movedProof = createRepoPath(MOVED_PROOF);
-    assert(movedProof.outcome === "ok");
-    const proofAtBase = createRepoPath(PROOF_AT_BASE);
-    assert(proofAtBase.outcome === "ok");
+    const legacy = { moved: MOVED_LEGACY, base: LEGACY_AT_BASE };
+    assert(areRepoPaths(legacy));
+    const proof = { moved: MOVED_PROOF, base: PROOF_AT_BASE };
+    assert(areRepoPaths(proof));
     const at0 = createPlace({ file: recordsFile.value, index: 0 });
 
     const reading = parseExceptionEntries({
@@ -2289,8 +2286,8 @@ describe("parseExceptionEntries follows a file renamed since the base revision",
         ],
         sourceTextsAtBase: new Map(),
         basePathOfRenamed: new Map([
-          [movedLegacy.value, { basePath: legacyAtBase.value, content: "edited" }],
-          [movedProof.value, { basePath: proofAtBase.value, content: "edited" }],
+          [legacy.moved, { basePath: legacy.base, content: "edited" }],
+          [proof.moved, { basePath: proof.base, content: "edited" }],
         ]),
       },
     });
@@ -2328,14 +2325,10 @@ describe("parseExceptionEntries follows a file renamed since the base revision",
     assert(noTmpFiles.outcome === "ok");
     const recordsFile = createRepoPath(RECORDS_FILE);
     assert(recordsFile.outcome === "ok");
-    const movedLegacy = createRepoPath(MOVED_LEGACY);
-    assert(movedLegacy.outcome === "ok");
-    const legacyAtBase = createRepoPath(LEGACY_AT_BASE);
-    assert(legacyAtBase.outcome === "ok");
-    const movedProof = createRepoPath(MOVED_PROOF);
-    assert(movedProof.outcome === "ok");
-    const proofAtBase = createRepoPath(PROOF_AT_BASE);
-    assert(proofAtBase.outcome === "ok");
+    const legacy = { moved: MOVED_LEGACY, base: LEGACY_AT_BASE };
+    assert(areRepoPaths(legacy));
+    const proof = { moved: MOVED_PROOF, base: PROOF_AT_BASE };
+    assert(areRepoPaths(proof));
     const at0 = createPlace({ file: recordsFile.value, index: 0 });
     const detail = mapImportRefusalToDetail({
       refusal: { kind: "edited" },
@@ -2370,8 +2363,8 @@ describe("parseExceptionEntries follows a file renamed since the base revision",
         ],
         sourceTextsAtBase: new Map(),
         basePathOfRenamed: new Map([
-          [movedLegacy.value, { basePath: legacyAtBase.value, content: "edited" }],
-          [movedProof.value, { basePath: proofAtBase.value, content: "edited" }],
+          [legacy.moved, { basePath: legacy.base, content: "edited" }],
+          [proof.moved, { basePath: proof.base, content: "edited" }],
         ]),
       },
     });
@@ -2521,10 +2514,8 @@ describe("parseExceptionEntries follows a file renamed since the base revision",
     assert(recordsFile.outcome === "ok");
     const importSource = createRepoPath(IMPORT_SOURCE);
     assert(importSource.outcome === "ok");
-    const movedLegacy = createRepoPath(MOVED_LEGACY);
-    assert(movedLegacy.outcome === "ok");
-    const legacyAtBase = createRepoPath(LEGACY_AT_BASE);
-    assert(legacyAtBase.outcome === "ok");
+    const legacy = { moved: MOVED_LEGACY, base: LEGACY_AT_BASE };
+    assert(areRepoPaths(legacy));
     const at0 = createPlace({ file: recordsFile.value, index: 0 });
     const detail = mapImportRefusalToDetail({
       refusal: { kind: "edited" },
@@ -2558,9 +2549,7 @@ describe("parseExceptionEntries follows a file renamed since the base revision",
           },
         ],
         sourceTextsAtBase: new Map([[importSource.value, '[{ "files": ["src/legacy.ts"] }]']]),
-        basePathOfRenamed: new Map([
-          [movedLegacy.value, { basePath: legacyAtBase.value, content: "edited" }],
-        ]),
+        basePathOfRenamed: new Map([[legacy.moved, { basePath: legacy.base, content: "edited" }]]),
       },
     });
 
@@ -2603,10 +2592,8 @@ describe("parseExceptionEntries follows a file renamed since the base revision",
       assert(noTmpFiles.outcome === "ok");
       const recordsFile = createRepoPath(RECORDS_FILE);
       assert(recordsFile.outcome === "ok");
-      const renamedTo = createRepoPath("y/a.ts");
-      assert(renamedTo.outcome === "ok");
-      const renamedFrom = createRepoPath("x/a.ts");
-      assert(renamedFrom.outcome === "ok");
+      const renamed = { moved: "y/a.ts", base: "x/a.ts" };
+      assert(areRepoPaths(renamed));
       const at0 = createPlace({ file: recordsFile.value, index: 0 });
       const detail = mapImportRefusalToDetail({
         refusal: { kind: "edited" },
@@ -2644,7 +2631,7 @@ describe("parseExceptionEntries follows a file renamed since the base revision",
           ],
           sourceTextsAtBase: new Map(),
           basePathOfRenamed: new Map([
-            [renamedTo.value, { basePath: renamedFrom.value, content: "edited" }],
+            [renamed.moved, { basePath: renamed.base, content: "edited" }],
           ]),
         },
       });

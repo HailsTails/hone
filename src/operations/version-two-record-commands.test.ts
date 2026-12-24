@@ -29,6 +29,7 @@ import { createAbsoluteRoot } from "../domain/repository/absolute-path.ts";
 import { createCommit } from "../domain/repository/commit.ts";
 import type { RepoPath } from "../domain/repository/repo-path-types.ts";
 import { createRepoPath } from "../domain/repository/repo-path.ts";
+import { areRepoPaths } from "../domain/repository/repo-paths.ts";
 import type { ResolvedBase } from "../domain/repository/resolved-base.ts";
 import { TOOL_RULE_SET } from "../domain/rule-set/clause-address.ts";
 import { createEdition } from "../domain/rule-set/create-edition.ts";
@@ -336,6 +337,14 @@ const PROJECTION_FILE = "hone.eslint.ts";
 
 const RECORDS_FOLDER = "hone-records";
 
+const RENAME_PATHS = {
+  basket: BASKET,
+  movedBasket: MOVED_BASKET,
+  debtFile: DEBT_FILE,
+  projectionFile: PROJECTION_FILE,
+  recordsFolder: RECORDS_FOLDER,
+};
+
 const createDebtOnBasket = (request: {
   readonly debtFile: RepoPath;
   readonly basket: RepoPath;
@@ -524,26 +533,11 @@ describe("runVersionTwoRecordDebt, debt the run answers across a rename", () => 
     assert(repoRoot.outcome === "ok");
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
-    const basket = createRepoPath(BASKET);
-    assert(basket.outcome === "ok");
-    const movedBasket = createRepoPath(MOVED_BASKET);
-    assert(movedBasket.outcome === "ok");
-    const debtFile = createRepoPath(DEBT_FILE);
-    assert(debtFile.outcome === "ok");
-    const projectionFile = createRepoPath(PROJECTION_FILE);
-    assert(projectionFile.outcome === "ok");
-    const recordsFolder = createRepoPath(RECORDS_FOLDER);
-    assert(recordsFolder.outcome === "ok");
+    assert(areRepoPaths(RENAME_PATHS));
     const input = createRenameAnsweringInput({
       edition: firstEdition.value,
       repoRoot: repoRoot.value,
-      paths: {
-        basket: basket.value,
-        movedBasket: movedBasket.value,
-        debtFile: debtFile.value,
-        projectionFile: projectionFile.value,
-        recordsFolder: recordsFolder.value,
-      },
+      paths: RENAME_PATHS,
     });
 
     const recorded = await runVersionTwoRecordDebt({
@@ -598,33 +592,18 @@ describe("runVersionTwoRecordDebt, debt the run answers fewer findings with", ()
     assert(repoRoot.outcome === "ok");
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
-    const basket = createRepoPath(BASKET);
-    assert(basket.outcome === "ok");
-    const movedBasket = createRepoPath(MOVED_BASKET);
-    assert(movedBasket.outcome === "ok");
-    const debtFile = createRepoPath(DEBT_FILE);
-    assert(debtFile.outcome === "ok");
-    const projectionFile = createRepoPath(PROJECTION_FILE);
-    assert(projectionFile.outcome === "ok");
-    const recordsFolder = createRepoPath(RECORDS_FOLDER);
-    assert(recordsFolder.outcome === "ok");
+    assert(areRepoPaths(RENAME_PATHS));
     const input = createRenameAnsweringInput({
       edition: firstEdition.value,
       repoRoot: repoRoot.value,
-      paths: {
-        basket: basket.value,
-        movedBasket: movedBasket.value,
-        debtFile: debtFile.value,
-        projectionFile: projectionFile.value,
-        recordsFolder: recordsFolder.value,
-      },
+      paths: RENAME_PATHS,
     });
     const counted = createCountedDebt({
-      debtFile: debtFile.value,
-      site: movedBasket.value,
+      debtFile: RENAME_PATHS.debtFile,
+      site: RENAME_PATHS.movedBasket,
       findings: 3,
     });
-    const heldDocuments = createHeldDocuments(debtFile.value);
+    const heldDocuments = createHeldDocuments(RENAME_PATHS.debtFile);
     const countedReading: RecordsReading = {
       ...NO_RECORDS_READING,
       records: [counted],
@@ -673,33 +652,18 @@ describe("runVersionTwoPruneDebt, debt the run answers fewer findings with", () 
     assert(repoRoot.outcome === "ok");
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
-    const basket = createRepoPath(BASKET);
-    assert(basket.outcome === "ok");
-    const movedBasket = createRepoPath(MOVED_BASKET);
-    assert(movedBasket.outcome === "ok");
-    const debtFile = createRepoPath(DEBT_FILE);
-    assert(debtFile.outcome === "ok");
-    const projectionFile = createRepoPath(PROJECTION_FILE);
-    assert(projectionFile.outcome === "ok");
-    const recordsFolder = createRepoPath(RECORDS_FOLDER);
-    assert(recordsFolder.outcome === "ok");
+    assert(areRepoPaths(RENAME_PATHS));
     const input = createRenameAnsweringInput({
       edition: firstEdition.value,
       repoRoot: repoRoot.value,
-      paths: {
-        basket: basket.value,
-        movedBasket: movedBasket.value,
-        debtFile: debtFile.value,
-        projectionFile: projectionFile.value,
-        recordsFolder: recordsFolder.value,
-      },
+      paths: RENAME_PATHS,
     });
     const counted = createCountedDebt({
-      debtFile: debtFile.value,
-      site: movedBasket.value,
+      debtFile: RENAME_PATHS.debtFile,
+      site: RENAME_PATHS.movedBasket,
       findings: 3,
     });
-    const heldDocuments = createHeldDocuments(debtFile.value);
+    const heldDocuments = createHeldDocuments(RENAME_PATHS.debtFile);
     const countedReading: RecordsReading = {
       ...NO_RECORDS_READING,
       records: [counted],
@@ -749,26 +713,11 @@ describe("runVersionTwoRecordDebt, against a given base", () => {
     assert(firstEdition.outcome === "ok");
     const commit = createCommit("ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e");
     assert(commit.outcome === "ok");
-    const basket = createRepoPath(BASKET);
-    assert(basket.outcome === "ok");
-    const movedBasket = createRepoPath(MOVED_BASKET);
-    assert(movedBasket.outcome === "ok");
-    const debtFile = createRepoPath(DEBT_FILE);
-    assert(debtFile.outcome === "ok");
-    const projectionFile = createRepoPath(PROJECTION_FILE);
-    assert(projectionFile.outcome === "ok");
-    const recordsFolder = createRepoPath(RECORDS_FOLDER);
-    assert(recordsFolder.outcome === "ok");
+    assert(areRepoPaths(RENAME_PATHS));
     const input = createRenameAnsweringInput({
       edition: firstEdition.value,
       repoRoot: repoRoot.value,
-      paths: {
-        basket: basket.value,
-        movedBasket: movedBasket.value,
-        debtFile: debtFile.value,
-        projectionFile: projectionFile.value,
-        recordsFolder: recordsFolder.value,
-      },
+      paths: RENAME_PATHS,
     });
     const base: ResolvedBase = { measured: "yes", commit: commit.value, provenance: "in-history" };
     const stages: VersionTwoStages = {
@@ -914,26 +863,11 @@ describe("runVersionTwoPruneDebt, against a given base", () => {
     assert(firstEdition.outcome === "ok");
     const measuredCommit = createCommit("ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e");
     assert(measuredCommit.outcome === "ok");
-    const basket = createRepoPath(BASKET);
-    assert(basket.outcome === "ok");
-    const movedBasket = createRepoPath(MOVED_BASKET);
-    assert(movedBasket.outcome === "ok");
-    const debtFile = createRepoPath(DEBT_FILE);
-    assert(debtFile.outcome === "ok");
-    const projectionFile = createRepoPath(PROJECTION_FILE);
-    assert(projectionFile.outcome === "ok");
-    const recordsFolder = createRepoPath(RECORDS_FOLDER);
-    assert(recordsFolder.outcome === "ok");
+    assert(areRepoPaths(RENAME_PATHS));
     const input = createRenameAnsweringInput({
       edition: firstEdition.value,
       repoRoot: repoRoot.value,
-      paths: {
-        basket: basket.value,
-        movedBasket: movedBasket.value,
-        debtFile: debtFile.value,
-        projectionFile: projectionFile.value,
-        recordsFolder: recordsFolder.value,
-      },
+      paths: RENAME_PATHS,
     });
     const landing: ResolvedBase = {
       measured: "yes",
@@ -1396,34 +1330,19 @@ describe("runVersionTwoRecordDebt, a split under no-new-findings", () => {
       assert(landingRevisionCommit.outcome === "ok");
       const firstEdition = createEdition("1");
       assert(firstEdition.outcome === "ok");
-      const basket = createRepoPath(BASKET);
-      assert(basket.outcome === "ok");
-      const movedBasket = createRepoPath(MOVED_BASKET);
-      assert(movedBasket.outcome === "ok");
-      const debtFile = createRepoPath(DEBT_FILE);
-      assert(debtFile.outcome === "ok");
-      const projectionFile = createRepoPath(PROJECTION_FILE);
-      assert(projectionFile.outcome === "ok");
-      const recordsFolder = createRepoPath(RECORDS_FOLDER);
-      assert(recordsFolder.outcome === "ok");
+      assert(areRepoPaths(RENAME_PATHS));
       const input = createRenameAnsweringInput({
         edition: firstEdition.value,
         repoRoot: repoRoot.value,
-        paths: {
-          basket: basket.value,
-          movedBasket: movedBasket.value,
-          debtFile: debtFile.value,
-          projectionFile: projectionFile.value,
-          recordsFolder: recordsFolder.value,
-        },
+        paths: RENAME_PATHS,
       });
       const counted = createCountedDebt({
-        debtFile: debtFile.value,
-        site: basket.value,
+        debtFile: RENAME_PATHS.debtFile,
+        site: RENAME_PATHS.basket,
         findings: landing,
       });
       const records: RecordsReading = {
-        ...createRenameRecords({ basket: basket.value, debtFile: debtFile.value }),
+        ...createRenameRecords({ basket: RENAME_PATHS.basket, debtFile: RENAME_PATHS.debtFile }),
         records: [counted],
         base: { measured: "yes", placements: [counted] },
       };
@@ -1441,7 +1360,7 @@ describe("runVersionTwoRecordDebt, a split under no-new-findings", () => {
           renamed: () => ({ measured: "yes", renamed: new Map() }),
           touched: () => ({
             measured: "pinned-ancestor",
-            paths: new Set([basket.value, movedBasket.value]),
+            paths: new Set([RENAME_PATHS.basket, RENAME_PATHS.movedBasket]),
             landingRevision: landingRevisionCommit.value,
           }),
         },
@@ -1473,34 +1392,19 @@ describe("runVersionTwoRecordDebt, a pair the landing held file-wide under no-ne
     assert(landingRevisionCommit.outcome === "ok");
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
-    const basket = createRepoPath(BASKET);
-    assert(basket.outcome === "ok");
-    const movedBasket = createRepoPath(MOVED_BASKET);
-    assert(movedBasket.outcome === "ok");
-    const debtFile = createRepoPath(DEBT_FILE);
-    assert(debtFile.outcome === "ok");
-    const projectionFile = createRepoPath(PROJECTION_FILE);
-    assert(projectionFile.outcome === "ok");
-    const recordsFolder = createRepoPath(RECORDS_FOLDER);
-    assert(recordsFolder.outcome === "ok");
+    assert(areRepoPaths(RENAME_PATHS));
     const input = createRenameAnsweringInput({
       edition: firstEdition.value,
       repoRoot: repoRoot.value,
-      paths: {
-        basket: basket.value,
-        movedBasket: movedBasket.value,
-        debtFile: debtFile.value,
-        projectionFile: projectionFile.value,
-        recordsFolder: recordsFolder.value,
-      },
+      paths: RENAME_PATHS,
     });
     const counted = createCountedDebt({
-      debtFile: debtFile.value,
-      site: movedBasket.value,
+      debtFile: RENAME_PATHS.debtFile,
+      site: RENAME_PATHS.movedBasket,
       findings: 0,
     });
     const records: RecordsReading = {
-      ...createRenameRecords({ basket: basket.value, debtFile: debtFile.value }),
+      ...createRenameRecords({ basket: RENAME_PATHS.basket, debtFile: RENAME_PATHS.debtFile }),
       records: [counted],
     };
 
@@ -1518,13 +1422,13 @@ describe("runVersionTwoRecordDebt, a pair the landing held file-wide under no-ne
             },
           },
         }),
-        reads: () => createFileWideLandingReads(movedBasket.value),
+        reads: () => createFileWideLandingReads(RENAME_PATHS.movedBasket),
         records: vi
           .fn<VersionTwoStages["records"]>()
           .mockReturnValue({ outcome: "ok", value: records }),
         touched: vi.fn<VersionTwoStages["touched"]>().mockReturnValue({
           measured: "pinned-ancestor",
-          paths: new Set([movedBasket.value]),
+          paths: new Set([RENAME_PATHS.movedBasket]),
           landingRevision: landingRevisionCommit.value,
         }),
       },
@@ -1548,34 +1452,19 @@ describe("runVersionTwoPruneDebt, a pair the landing held file-wide under no-new
     assert(landingRevisionCommit.outcome === "ok");
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
-    const basket = createRepoPath(BASKET);
-    assert(basket.outcome === "ok");
-    const movedBasket = createRepoPath(MOVED_BASKET);
-    assert(movedBasket.outcome === "ok");
-    const debtFile = createRepoPath(DEBT_FILE);
-    assert(debtFile.outcome === "ok");
-    const projectionFile = createRepoPath(PROJECTION_FILE);
-    assert(projectionFile.outcome === "ok");
-    const recordsFolder = createRepoPath(RECORDS_FOLDER);
-    assert(recordsFolder.outcome === "ok");
+    assert(areRepoPaths(RENAME_PATHS));
     const input = createRenameAnsweringInput({
       edition: firstEdition.value,
       repoRoot: repoRoot.value,
-      paths: {
-        basket: basket.value,
-        movedBasket: movedBasket.value,
-        debtFile: debtFile.value,
-        projectionFile: projectionFile.value,
-        recordsFolder: recordsFolder.value,
-      },
+      paths: RENAME_PATHS,
     });
     const counted = createCountedDebt({
-      debtFile: debtFile.value,
-      site: movedBasket.value,
+      debtFile: RENAME_PATHS.debtFile,
+      site: RENAME_PATHS.movedBasket,
       findings: 0,
     });
     const records: RecordsReading = {
-      ...createRenameRecords({ basket: basket.value, debtFile: debtFile.value }),
+      ...createRenameRecords({ basket: RENAME_PATHS.basket, debtFile: RENAME_PATHS.debtFile }),
       records: [counted],
     };
 
@@ -1583,13 +1472,13 @@ describe("runVersionTwoPruneDebt, a pair the landing held file-wide under no-new
       ...input,
       stages: {
         ...input.stages,
-        reads: () => createFileWideLandingReads(movedBasket.value),
+        reads: () => createFileWideLandingReads(RENAME_PATHS.movedBasket),
         records: vi
           .fn<VersionTwoStages["records"]>()
           .mockReturnValue({ outcome: "ok", value: records }),
         touched: vi.fn<VersionTwoStages["touched"]>().mockReturnValue({
           measured: "pinned-ancestor",
-          paths: new Set([movedBasket.value]),
+          paths: new Set([RENAME_PATHS.movedBasket]),
           landingRevision: landingRevisionCommit.value,
         }),
       },
@@ -1619,34 +1508,20 @@ describe("the records folder the input hands in", () => {
     assert(repoRoot.outcome === "ok");
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
-    const basket = createRepoPath(BASKET);
-    assert(basket.outcome === "ok");
-    const movedBasket = createRepoPath(MOVED_BASKET);
-    assert(movedBasket.outcome === "ok");
-    const debtFile = createRepoPath(DEBT_FILE);
-    assert(debtFile.outcome === "ok");
-    const projectionFile = createRepoPath(PROJECTION_FILE);
-    assert(projectionFile.outcome === "ok");
-    const recordsFolder = createRepoPath("config/records");
-    assert(recordsFolder.outcome === "ok");
+    const paths = { ...RENAME_PATHS, recordsFolder: "config/records" };
+    assert(areRepoPaths(paths));
     const input = createRenameAnsweringInput({
       edition: firstEdition.value,
       repoRoot: repoRoot.value,
-      paths: {
-        basket: basket.value,
-        movedBasket: movedBasket.value,
-        debtFile: debtFile.value,
-        projectionFile: projectionFile.value,
-        recordsFolder: recordsFolder.value,
-      },
+      paths,
     });
     const counted = createCountedDebt({
-      debtFile: debtFile.value,
-      site: basket.value,
+      debtFile: paths.debtFile,
+      site: paths.basket,
       findings: 1,
     });
     const records: RecordsReading = {
-      ...createRenameRecords({ basket: basket.value, debtFile: debtFile.value }),
+      ...createRenameRecords({ basket: paths.basket, debtFile: paths.debtFile }),
       records: [counted],
       base: { measured: "yes", placements: [counted] },
     };
@@ -1654,7 +1529,7 @@ describe("the records folder the input hands in", () => {
       ...input.stages,
       records: () => ({ outcome: "ok", value: records }),
       renamed: () => ({ measured: "yes", renamed: new Map() }),
-      touched: () => ({ measured: "yes", paths: new Set([basket.value, movedBasket.value]) }),
+      touched: () => ({ measured: "yes", paths: new Set([paths.basket, paths.movedBasket]) }),
     };
 
     await runVersionTwoRecordDebt({
@@ -1674,7 +1549,7 @@ describe("the records folder the input hands in", () => {
               file: "config/records/debt/claimed-type.json",
               entry: {
                 answers: "claimed-type#cast-expressions",
-                file: movedBasket.value,
+                file: paths.movedBasket,
                 findings: 1,
               },
             },
@@ -1692,30 +1567,16 @@ describe("the records folder the input hands in", () => {
     assert(repoRoot.outcome === "ok");
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
-    const basket = createRepoPath(BASKET);
-    assert(basket.outcome === "ok");
-    const movedBasket = createRepoPath(MOVED_BASKET);
-    assert(movedBasket.outcome === "ok");
-    const debtFile = createRepoPath(DEBT_FILE);
-    assert(debtFile.outcome === "ok");
-    const projectionFile = createRepoPath(PROJECTION_FILE);
-    assert(projectionFile.outcome === "ok");
-    const recordsFolder = createRepoPath("config/records");
-    assert(recordsFolder.outcome === "ok");
+    const paths = { ...RENAME_PATHS, recordsFolder: "config/records" };
+    assert(areRepoPaths(paths));
     const source = createRepoPath("src/a.ts");
     assert(source.outcome === "ok");
     const input = createRenameAnsweringInput({
       edition: firstEdition.value,
       repoRoot: repoRoot.value,
-      paths: {
-        basket: basket.value,
-        movedBasket: movedBasket.value,
-        debtFile: debtFile.value,
-        projectionFile: projectionFile.value,
-        recordsFolder: recordsFolder.value,
-      },
+      paths,
     });
-    const records = createRenameRecords({ basket: basket.value, debtFile: debtFile.value });
+    const records = createRenameRecords({ basket: paths.basket, debtFile: paths.debtFile });
 
     runVersionTwoAuthorise({
       ...input,

@@ -18,8 +18,6 @@ const DEBT_FILE = "hone-records/debt/claimed-type.json";
 
 const OTHER_FILE = "hone-records/debt/date-used-directly.json";
 
-const KEPT_FILE = "src/kept.ts";
-
 const OK = { outcome: "ok", value: undefined } as const;
 
 const createPorts = (request: { readonly repoRoot: AbsolutePath }) => {
@@ -69,7 +67,7 @@ describe("the store that writes and removes the files of hone-records", () => {
     assert(repoRoot.outcome === "ok");
     const debtFile = createRepoPath(DEBT_FILE);
     assert(debtFile.outcome === "ok");
-    const keptFile = createRepoPath(KEPT_FILE);
+    const keptFile = createRepoPath("src/kept.ts");
     assert(keptFile.outcome === "ok");
     const { write, ports } = createPorts({ repoRoot: repoRoot.value });
     const repointed = documentsWithRepointed({

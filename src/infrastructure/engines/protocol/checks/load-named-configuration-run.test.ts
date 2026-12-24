@@ -4,6 +4,7 @@ import type { NamedEngineRunRequest } from "../../../../application/ports/engine
 import type { RunnerModuleOf } from "../../../../application/ports/engine/runner-location.ts";
 import type { ModuleLoaderPort } from "../../../../application/ports/host/module-loader-port.ts";
 import { createAbsoluteRoot } from "../../../../domain/repository/absolute-path.ts";
+import { areAbsolutePaths } from "../../../../domain/repository/absolute-paths.ts";
 import { CHANGED_FILES_WITHOUT_BASE } from "../../../../domain/repository/changed-files.ts";
 import { createRepoPath } from "../../../../domain/repository/repo-path.ts";
 import { createPathPort } from "../../../node/path-port.ts";
@@ -101,18 +102,15 @@ describe("createNamedConfigurationRunLoader", () => {
   });
 
   it("reports the run under named configuration files as ESLint's engine run", async () => {
-    const repoRoot = createAbsoluteRoot(REPO_ROOT);
-    assert(repoRoot.outcome === "ok");
-    const installRoot = createAbsoluteRoot(INSTALL_ROOT);
-    assert(installRoot.outcome === "ok");
+    const roots = { repoRoot: REPO_ROOT, installRoot: INSTALL_ROOT };
+    assert(areAbsolutePaths(roots));
     const file = createRepoPath("src/a.ts");
     assert(file.outcome === "ok");
     const configuration = createRepoPath("disciplines.eslint.mjs");
     assert(configuration.outcome === "ok");
     const run = {
       ...RUN,
-      repoRoot: repoRoot.value,
-      installRoot: installRoot.value,
+      ...roots,
       files: [file.value],
       trackedPaths: [file.value],
     };
@@ -133,7 +131,7 @@ describe("createNamedConfigurationRunLoader", () => {
     });
     const load = createNamedConfigurationRunLoader({
       runnerModuleOf,
-      location: { ...LOCATION, installRoot: installRoot.value },
+      location: { ...LOCATION, installRoot: roots.installRoot },
     });
 
     const loaded = await load();

@@ -5,9 +5,12 @@ import type { ExceptionRecord } from "../domain/records/discipline-exceptions/ex
 import type { AbsolutePath } from "../domain/repository/absolute-path-types.ts";
 import type { RepoPath } from "../domain/repository/repo-path-types.ts";
 import { createRepoPath } from "../domain/repository/repo-path.ts";
+import { areRepoPaths, type RepoPaths } from "../domain/repository/repo-paths.ts";
+import type { ClauseAddress } from "../domain/rule-set/clause-address-types.ts";
 import { TOOL_RULE_SET } from "../domain/rule-set/clause-address.ts";
 import { createClauseAddress } from "../domain/rule-set/create-clause-address.ts";
 import type { AnsweredFile } from "../domain/runner/checks-run-report.ts";
+import type { RunnerClause } from "../domain/runner/runner-module-types.ts";
 import { VERSION_ONE_PROJECTION_FILE_NAME } from "../domain/settings/settings-file.ts";
 import { DEFAULT_TEST_FILES } from "../domain/settings/test-files.ts";
 import { absolutePathSchema } from "../infrastructure/content-files/absolute-path.ts";
@@ -419,57 +422,7 @@ const PROBED_FILES = [
   },
 ];
 
-const createVersionOneProjection = (projectionFile: RepoPath) => {
-  const versionOneProjectionOf = mapProjectionStepsToVersionOnePort(createProjectionSteps);
-  return versionOneProjectionOf({
-    fileText,
-    fileRemoval: createDefaultFileRemovalPort({}),
-    path,
-    moduleExtension: ".ts",
-    installRoot: INSTALL_ROOT,
-    modules: { load: vi.fn<ModuleLoaderPort["load"]>() },
-    projectionFile,
-  });
-};
-
-const readSelection = (scratch: AbsolutePath, selectionFile: RepoPath) => {
-  return createDiskSelectionRepository({
-    repoRoot: scratch,
-    installRoot: INSTALL_ROOT,
-    moduleExtension: ".ts",
-    fileText,
-    path,
-    selectionFile,
-  }).read();
-};
-
-const writeChecksProjection = (request: {
-  readonly scratch: AbsolutePath;
-  readonly checks: readonly ProjectedCheck[];
-  readonly answered: readonly AnsweredFile[];
-}) => {
-  const { scratch, checks, answered } = request;
-  const checksText = createChecksModuleText({
-    kind: "mjs",
-    typedFiles: ["hone.eslint.d.mts", "hone.eslint.checks.d.mts"],
-    pluginImport: import.meta.resolve("../eslint-plugin.ts"),
-    namespacePluginImport: import.meta.resolve("../namespace-plugin.ts"),
-    checks,
-  });
-  const text = createChecksProjectionText({
-    kind: "mjs",
-    checksImport: "./hone.eslint.checks.mjs",
-    typedFiles: ["hone.eslint.d.mts", "hone.eslint.checks.d.mts"],
-    testFiles: DEFAULT_TEST_FILES,
-    sliceDirectory: undefined,
-    checks,
-    answered,
-  });
-  return [
-    fileText.write({ path: `${scratch}/hone.eslint.checks.mjs`, text: checksText }),
-    fileText.write({ path: `${scratch}/hone.eslint.mjs`, text }),
-  ];
-};
+const PROJECTION_FILES = { legacy: LEGACY, wide: WIDE, skipping: SKIPPING };
 
 afterAll(() => {
   directoryTree.remove({ path: ESLINT_LINES[0].versionOne });
@@ -481,6 +434,115 @@ afterAll(() => {
 describe.each(ESLINT_LINES)(
   "on $line, the pair's projections",
   ({ modules, versionOne, versionTwo }) => {
+    const createVersionOneRecords = (request: {
+      readonly nonNull: ClauseAddress;
+      readonly reassign: ClauseAddress;
+      readonly count: ClauseAddress;
+      readonly skip: ClauseAddress;
+      readonly files: RepoPaths<keyof typeof PROJECTION_FILES>;
+    }): readonly ExceptionRecord[] => {
+      const { legacy, wide, skipping } = request.files;
+      return [
+        {
+          kind: "file-carve-out",
+          clause: request.nonNull,
+          mechanism: "eslint",
+          file: legacy,
+        },
+        {
+          kind: "authorised-location",
+          clause: request.reassign,
+          mechanism: "eslint",
+          file: legacy,
+          reason: "a reducer rebinds its accumulator",
+        },
+        { kind: "file-carve-out", clause: request.count, mechanism: "eslint", file: wide },
+        { kind: "file-carve-out", clause: request.skip, mechanism: "eslint", file: skipping },
+      ];
+    };
+
+    const createAnsweredFiles = (
+      files: RepoPaths<keyof typeof PROJECTION_FILES>,
+    ): readonly AnsweredFile[] => {
+      const { legacy, wide, skipping } = files;
+      return [
+        { ruleSet: TOOL_RULE_SET, symptom: "claimed-type", file: legacy },
+        { ruleSet: TOOL_RULE_SET, symptom: "rebinding", file: legacy },
+        { ruleSet: TOOL_RULE_SET, symptom: "positional-parameters", file: wide },
+        {
+          ruleSet: TOOL_RULE_SET,
+          symptom: "test-switched-off",
+          check: "skipped-tests",
+          file: skipping,
+        },
+      ];
+    };
+
+    const writeVersionOneProjection = (request: {
+      readonly scratch: AbsolutePath;
+      readonly projectionFile: RepoPath;
+      readonly clauses: readonly RunnerClause[];
+      readonly records: readonly ExceptionRecord[];
+    }) => {
+      const versionOneProjectionOf = mapProjectionStepsToVersionOnePort(createProjectionSteps);
+      const port = versionOneProjectionOf({
+        fileText,
+        fileRemoval: createDefaultFileRemovalPort({}),
+        path,
+        moduleExtension: ".ts",
+        installRoot: INSTALL_ROOT,
+        modules: { load: vi.fn<ModuleLoaderPort["load"]>() },
+        projectionFile: request.projectionFile,
+      });
+      return port.prepare({
+        repoRoot: request.scratch,
+        installRoot: INSTALL_ROOT,
+        declaredConfigRoots: [],
+        trackedPaths: [],
+        clauses: request.clauses,
+        records: request.records,
+      });
+    };
+
+    const readSelection = (scratch: AbsolutePath, selectionFile: RepoPath) => {
+      return createDiskSelectionRepository({
+        repoRoot: scratch,
+        installRoot: INSTALL_ROOT,
+        moduleExtension: ".ts",
+        fileText,
+        path,
+        selectionFile,
+      }).read();
+    };
+
+    const writeChecksProjection = (request: {
+      readonly scratch: AbsolutePath;
+      readonly checks: readonly ProjectedCheck[];
+      readonly answered: readonly AnsweredFile[];
+    }) => {
+      const { scratch, checks, answered } = request;
+      const checksText = createChecksModuleText({
+        kind: "mjs",
+        typedFiles: ["hone.eslint.d.mts", "hone.eslint.checks.d.mts"],
+        pluginImport: import.meta.resolve("../eslint-plugin.ts"),
+        namespacePluginImport: import.meta.resolve("../namespace-plugin.ts"),
+        checks,
+      });
+      const text = createChecksProjectionText({
+        kind: "mjs",
+        checksImport: "./hone.eslint.checks.mjs",
+        typedFiles: ["hone.eslint.d.mts", "hone.eslint.checks.d.mts"],
+        testFiles: DEFAULT_TEST_FILES,
+        sliceDirectory: undefined,
+        checks,
+        answered,
+      });
+      return [
+        fileText.write({ path: `${scratch}/hone.eslint.checks.mjs`, text: checksText }),
+        fileText.write({ path: `${scratch}/hone.eslint.mjs`, text }),
+      ];
+    };
+
     it.each(PROBED_FILES)(
       "version 1 enables the pair's rules and options on $file",
       async (expected) => {
@@ -492,29 +554,14 @@ describe.each(ESLINT_LINES)(
         assert(count.outcome === "ok");
         const skip = createClauseAddress("CD-27#skipped-tests");
         assert(skip.outcome === "ok");
-        const legacy = createRepoPath(LEGACY);
-        assert(legacy.outcome === "ok");
-        const wide = createRepoPath(WIDE);
-        assert(wide.outcome === "ok");
-        const skipping = createRepoPath(SKIPPING);
-        assert(skipping.outcome === "ok");
-        const records: readonly ExceptionRecord[] = [
-          {
-            kind: "file-carve-out",
-            clause: nonNull.value,
-            mechanism: "eslint",
-            file: legacy.value,
-          },
-          {
-            kind: "authorised-location",
-            clause: reassign.value,
-            mechanism: "eslint",
-            file: legacy.value,
-            reason: "a reducer rebinds its accumulator",
-          },
-          { kind: "file-carve-out", clause: count.value, mechanism: "eslint", file: wide.value },
-          { kind: "file-carve-out", clause: skip.value, mechanism: "eslint", file: skipping.value },
-        ];
+        assert(areRepoPaths(PROJECTION_FILES));
+        const records = createVersionOneRecords({
+          nonNull: nonNull.value,
+          reassign: reassign.value,
+          count: count.value,
+          skip: skip.value,
+          files: PROJECTION_FILES,
+        });
         const scratch = absolutePathSchema.parse(`${versionOne}/${expected.scratch}`);
         const settings = {
           name: "disciplines.json",
@@ -528,13 +575,23 @@ describe.each(ESLINT_LINES)(
         assert(selection.outcome === "ok", "the pair's version 1 selection file loads");
         const projectionFile = createRepoPath(VERSION_ONE_PROJECTION_FILE_NAME);
         assert(projectionFile.outcome === "ok");
-        const port = createVersionOneProjection(projectionFile.value);
-        const projection = await port.prepare({
-          repoRoot: scratch,
-          installRoot: INSTALL_ROOT,
-          declaredConfigRoots: [],
-          trackedPaths: [],
-          clauses: selection.value.bindings.map(({ clause }) => clause),
+        const [first, second, third, fourth, fifth, sixth, seventh, eighth] =
+          selection.value.bindings;
+        assert(first && second && third && fourth && fifth && sixth && seventh && eighth);
+        const clauses = [
+          first.clause,
+          second.clause,
+          third.clause,
+          fourth.clause,
+          fifth.clause,
+          sixth.clause,
+          seventh.clause,
+          eighth.clause,
+        ];
+        const projection = await writeVersionOneProjection({
+          scratch,
+          projectionFile: projectionFile.value,
+          clauses,
           records,
         });
         assert(projection.outcome === "ok", "the pair's version 1 projection is written");
@@ -564,23 +621,8 @@ describe.each(ESLINT_LINES)(
           },
         });
         assert(written.outcome === "ok");
-        const legacy = createRepoPath(LEGACY);
-        assert(legacy.outcome === "ok");
-        const wide = createRepoPath(WIDE);
-        assert(wide.outcome === "ok");
-        const skipping = createRepoPath(SKIPPING);
-        assert(skipping.outcome === "ok");
-        const answered: readonly AnsweredFile[] = [
-          { ruleSet: TOOL_RULE_SET, symptom: "claimed-type", file: legacy.value },
-          { ruleSet: TOOL_RULE_SET, symptom: "rebinding", file: legacy.value },
-          { ruleSet: TOOL_RULE_SET, symptom: "positional-parameters", file: wide.value },
-          {
-            ruleSet: TOOL_RULE_SET,
-            symptom: "test-switched-off",
-            check: "skipped-tests",
-            file: skipping.value,
-          },
-        ];
+        assert(areRepoPaths(PROJECTION_FILES));
+        const answered = createAnsweredFiles(PROJECTION_FILES);
         const stages = createCatalogueStages({
           ports: { fileText, path, directory, settingsSourcesOf: createSettingsSources },
           locations: { installRoot: INSTALL_ROOT, moduleExtension: ".ts", repoRoot: scratch },
@@ -589,9 +631,20 @@ describe.each(ESLINT_LINES)(
         assert(catalogue.outcome === "ok", "this repository's catalogue reads");
         const settings = stages.settings({ catalogue: catalogue.value });
         assert(settings.outcome === "ok", "the version 2 settings file loads");
-        const eslintBindings = createEslintBindings({
-          bindings: settings.value.selection.selected.map(({ binding }) => binding),
-        });
+        const [first, second, third, fourth, fifth, sixth, seventh, eighth] =
+          settings.value.selection.selected;
+        assert(first && second && third && fourth && fifth && sixth && seventh && eighth);
+        const bindings = [
+          first.binding,
+          second.binding,
+          third.binding,
+          fourth.binding,
+          fifth.binding,
+          sixth.binding,
+          seventh.binding,
+          eighth.binding,
+        ];
+        const eslintBindings = createEslintBindings({ bindings });
         assert(eslintBindings.outcome === "ok");
         const selected = createProjectedNamedChecks({
           checks: catalogue.value.checks,

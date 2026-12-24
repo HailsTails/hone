@@ -4,11 +4,6 @@ import { createRepoPath } from "../../domain/repository/repo-path.ts";
 import { everyOk } from "../../domain/settings/every-ok.ts";
 import { sortInTextOrder, mapPathToRecordsFileStanding } from "./exception-layout-files.ts";
 
-const DEFAULT_FILE = "discipline-exceptions.json";
-const DEFAULT_FOLDER = "discipline-exceptions";
-const CONFIG_FILE = "config/exceptions.json";
-const CONFIG_FOLDER = "config/exceptions";
-
 describe("sortInTextOrder", () => {
   it("orders paths by their text", () => {
     const paths = everyOk({
@@ -40,9 +35,9 @@ describe("mapPathToRecordsFileStanding", () => {
   ] as const)("finds $path to be a $standing", ({ path, standing }) => {
     const pathUnderTest = createRepoPath(path);
     assert(pathUnderTest.outcome === "ok");
-    const exceptionsFile = createRepoPath(DEFAULT_FILE);
+    const exceptionsFile = createRepoPath("discipline-exceptions.json");
     assert(exceptionsFile.outcome === "ok");
-    const exceptionsFolder = createRepoPath(DEFAULT_FOLDER);
+    const exceptionsFolder = createRepoPath("discipline-exceptions");
     assert(exceptionsFolder.outcome === "ok");
 
     const found = mapPathToRecordsFileStanding({
@@ -65,9 +60,9 @@ describe("mapPathToRecordsFileStanding", () => {
     ({ path, standing }) => {
       const pathUnderTest = createRepoPath(path);
       assert(pathUnderTest.outcome === "ok");
-      const exceptionsFile = createRepoPath(CONFIG_FILE);
+      const exceptionsFile = createRepoPath("config/exceptions.json");
       assert(exceptionsFile.outcome === "ok");
-      const exceptionsFolder = createRepoPath(CONFIG_FOLDER);
+      const exceptionsFolder = createRepoPath("config/exceptions");
       assert(exceptionsFolder.outcome === "ok");
 
       const found = mapPathToRecordsFileStanding({

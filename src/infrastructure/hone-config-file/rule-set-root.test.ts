@@ -24,24 +24,12 @@ const createInFolder = (request: {
   { name: request.team, location: { location: "folder", path: request.path } },
 ];
 
-const createAtRoot = (request: { readonly team: RuleSetName }): readonly DeclaredRuleSet[] => [
-  { name: request.team, location: { location: "repo-root" } },
-];
-
 const pathResolving = (request: { readonly to: string }): Pick<PathPort, "join" | "resolve"> => ({
   join: vi.fn<PathPort["join"]>().mockReturnValue("/repo/rules/team"),
   resolve: vi
     .fn<PathPort["resolve"]>()
     .mockReturnValue({ outcome: "ok", value: absolutePathSchema.parse(request.to) }),
 });
-
-const pathNotResolving: Pick<PathPort, "join" | "resolve"> = {
-  join: vi.fn<PathPort["join"]>().mockReturnValue("/repo/rules/team"),
-  resolve: vi.fn<PathPort["resolve"]>().mockReturnValue({
-    outcome: "failed",
-    error: { kind: "working-directory-unusable", path: "/repo/rules/team" },
-  }),
-};
 
 describe("ruleSetRootOf", () => {
   it("roots the tool's own rule set at the install root", () => {
@@ -78,7 +66,7 @@ describe("ruleSetRootOf", () => {
 
     const root = ruleSetRootOf({
       ruleSet: { name: team.value },
-      ruleSets: createAtRoot({ team: team.value }),
+      ruleSets: [{ name: team.value, location: { location: "repo-root" } }],
       repoRoot: repoRoot.value,
       installRoot: installRoot.value,
       path: pathResolving({ to: "/repo/rules/team" }),
@@ -155,7 +143,13 @@ describe("ruleSetRootOf", () => {
       ruleSets: createInFolder({ team: team.value, path: teamFolder.value }),
       repoRoot: repoRoot.value,
       installRoot: installRoot.value,
-      path: pathNotResolving,
+      path: {
+        join: vi.fn<PathPort["join"]>().mockReturnValue("/repo/rules/team"),
+        resolve: vi.fn<PathPort["resolve"]>().mockReturnValue({
+          outcome: "failed",
+          error: { kind: "working-directory-unusable", path: "/repo/rules/team" },
+        }),
+      },
     });
 
     expect(root).toEqual({

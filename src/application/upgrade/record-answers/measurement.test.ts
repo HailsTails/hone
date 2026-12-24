@@ -177,13 +177,6 @@ const CARVE_OUT_ENTRY: StructuralExceptionEntry = {
   whyChain: VERSION_ONE_CAUSAL_WHY_CHAIN,
 };
 
-const REASON_ONLY_LOCATION_ENTRY: StructuralExceptionEntry = {
-  kind: "authorised-location",
-  clause: "CD-14#class-syntax",
-  file: "src/factory.ts",
-  reason: "the wrapping factory for the library",
-};
-
 const IMPORTED_LOCATION_ENTRY: StructuralExceptionEntry = {
   kind: "authorised-location",
   clause: "CD-14#class-syntax",
@@ -592,9 +585,16 @@ const NOTHING_IMPORTED = entriesReaderFinding({ imported: "absent", sources: [] 
 
 describe("createBaselineNeed", () => {
   it("settles on unmeasured when no entry is imported or holds a legacy chain", () => {
+    const reasonOnlyLocation: StructuralExceptionEntry = {
+      kind: "authorised-location",
+      clause: "CD-14#class-syntax",
+      file: "src/factory.ts",
+      reason: "the wrapping factory for the library",
+    };
+
     const need = createBaselineNeed({
       exceptionEntryParser: NOTHING_IMPORTED,
-      entries: [CARVE_OUT_ENTRY, REASON_ONLY_LOCATION_ENTRY],
+      entries: [CARVE_OUT_ENTRY, reasonOnlyLocation],
     });
 
     expect(need).toEqual({
@@ -616,10 +616,9 @@ describe("createBaselineNeed", () => {
       entries: [IMPORTED_LOCATION_ENTRY, CARVE_OUT_ENTRY],
     });
 
-    expect({
-      need,
-      sourcesAskedOf: vi.mocked(exceptionEntryParser.importSourcesOf).mock.calls,
-    }).toEqual({
+    const sourcesAskedOf = vi.mocked(exceptionEntryParser.importSourcesOf).mock.calls;
+
+    expect({ need, sourcesAskedOf }).toEqual({
       need: { kind: "read-at-base", sources: [sourceFile.value] },
       sourcesAskedOf: [[{ entries: [IMPORTED_LOCATION_ENTRY, CARVE_OUT_ENTRY] }]],
     });
@@ -652,11 +651,10 @@ describe("readBaselineAtBase", () => {
       sources: [sourceFile.value],
     });
 
-    expect({
-      baseline,
-      readAt: vi.mocked(exceptions.readAt).mock.calls,
-      readText: vi.mocked(foundTree.readText).mock.calls,
-    }).toEqual({
+    const readAt = vi.mocked(exceptions.readAt).mock.calls;
+    const readText = vi.mocked(foundTree.readText).mock.calls;
+
+    expect({ baseline, readAt, readText }).toEqual({
       baseline: {
         measured: "yes",
         entriesAtBase: [CARVE_OUT_ENTRY],
@@ -708,7 +706,9 @@ describe("readBaselineAtBase", () => {
       sources: [],
     });
 
-    expect({ baseline, readText: vi.mocked(foundTree.readText).mock.calls }).toEqual({
+    const readText = vi.mocked(foundTree.readText).mock.calls;
+
+    expect({ baseline, readText }).toEqual({
       baseline: {
         measured: "yes",
         entriesAtBase: [LEGACY_CHAIN_ENTRY],

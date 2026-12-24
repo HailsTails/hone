@@ -996,8 +996,6 @@ describe("observeWalkerFile", () => {
   it("gives every code-lines piece the same code lines of the parsed file and publishes their hits", () => {
     const filePath = createRepoPath(FILE);
     assert(filePath.outcome === "ok");
-    const firstEdition = createEdition("1");
-    assert(firstEdition.outcome === "ok");
     const source = 'const a = "b";';
     const tree = SYNTAX_API.createSourceFile(FILE, source, SYNTAX_API.ScriptTarget.Latest, true);
     const parse: TypeScriptParsePort = {
@@ -1013,12 +1011,12 @@ describe("observeWalkerFile", () => {
       ({ outcome: "ok", value: { kind: "code-lines", mapCodeLinesToHits } }) as const;
     const first = preparedPiece({
       modulePath: "first.ts",
-      bindings: [{ ...FIRST_CLAUSE, edition: firstEdition.value }],
+      bindings: [{ ...FIRST_CLAUSE, edition: FIRST_EDITION }],
       createFileCheck,
     });
     const second = preparedPiece({
       modulePath: "second.ts",
-      bindings: [{ ...SECOND_CLAUSE, edition: firstEdition.value }],
+      bindings: [{ ...SECOND_CLAUSE, edition: FIRST_EDITION }],
       createFileCheck,
     });
     const readText = vi

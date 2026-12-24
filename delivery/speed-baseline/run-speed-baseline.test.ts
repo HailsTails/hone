@@ -1,6 +1,7 @@
 import { assert, describe, expect, it, vi } from "vitest";
 
 import { createAbsoluteRoot } from "../../src/domain/repository/absolute-path.ts";
+import { areAbsolutePaths } from "../../src/domain/repository/absolute-paths.ts";
 import { createRepoPath } from "../../src/domain/repository/repo-path.ts";
 import { createPathPort } from "../../src/infrastructure/node/path-port.ts";
 import { createCommandLineArgumentsPort } from "./command-line-adapter.ts";
@@ -33,6 +34,10 @@ const FIVE_PERCENT_ALLOWANCES: SpeedMeasurement = {
   mode: "compare",
   allowancePercents: { coldCpu: 5, coldWall: 5, warmCpu: 5, warmWall: 5 },
 };
+
+const MISSING_LOCKFILE = { side: "head", failure: { kind: "lockfile-missing" } } as const;
+
+const INSTALL_PATHS = { root: "/i", entry: "/i/hone.js", targetRoot: "/t" };
 
 describe("runSpeedBaseline", () => {
   it("refuses as the head, and prepares nothing, when the head's sample settings cannot be read", () => {
@@ -137,20 +142,12 @@ describe("runSpeedBaseline", () => {
   it("hands measure and the launch count each side's install and tree and the target base, and the count the sample's engines, counting on the sample after the pairs'", () => {
     const settings = createRepoPath(SAMPLE_SETTINGS);
     assert(settings.outcome === "ok");
-    const installRoot = createAbsoluteRoot("/i");
-    assert(installRoot.outcome === "ok");
-    const installedEntry = createAbsoluteRoot("/i/hone.js");
-    assert(installedEntry.outcome === "ok");
-    const targetRoot = createAbsoluteRoot("/t");
-    assert(targetRoot.outcome === "ok");
-    const install = {
-      directory: installRoot.value,
-      command: installedEntry.value,
-      resolvedHone: "/i/hone",
-    };
+    const paths = INSTALL_PATHS;
+    assert(areAbsolutePaths(paths));
+    const install = { directory: paths.root, command: paths.entry, resolvedHone: "/i/hone" };
     const installs = { baseline: install, head: install };
     const measure = vi.fn<SpeedBaselinePhases["measure"]>().mockReturnValue({
-      run: { kind: "unprepared", refusal: { side: "head", failure: { kind: "lockfile-missing" } } },
+      run: { kind: "unprepared", refusal: MISSING_LOCKFILE },
       setUpMilliseconds: [],
       leftovers: [],
     });
@@ -160,7 +157,7 @@ describe("runSpeedBaseline", () => {
     runSpeedBaseline({
       ports: {
         arguments: createArgumentsPort({
-          repo: targetRoot.value,
+          repo: paths.targetRoot,
           targetBaseRevision: "origin/main",
           baselineRevision: "9f1c2e7",
           sampleSettings: settings.value,
@@ -205,25 +202,15 @@ describe("runSpeedBaseline", () => {
   it("hands clean-up what was prepared once the pairs end", () => {
     const settings = createRepoPath(SAMPLE_SETTINGS);
     assert(settings.outcome === "ok");
-    const installRoot = createAbsoluteRoot("/i");
-    assert(installRoot.outcome === "ok");
-    const installedEntry = createAbsoluteRoot("/i/hone.js");
-    assert(installedEntry.outcome === "ok");
-    const targetRoot = createAbsoluteRoot("/t");
-    assert(targetRoot.outcome === "ok");
-    const baselineRoot = createAbsoluteRoot("/b");
-    assert(baselineRoot.outcome === "ok");
-    const install = {
-      directory: installRoot.value,
-      command: installedEntry.value,
-      resolvedHone: "/i/hone",
-    };
+    const paths = { ...INSTALL_PATHS, baselineRoot: "/b" };
+    assert(areAbsolutePaths(paths));
+    const install = { directory: paths.root, command: paths.entry, resolvedHone: "/i/hone" };
     const cleanUp = vi.fn<SpeedBaselinePhases["cleanUp"]>().mockReturnValue([]);
 
     runSpeedBaseline({
       ports: {
         arguments: createArgumentsPort({
-          repo: targetRoot.value,
+          repo: paths.targetRoot,
           targetBaseRevision: "HEAD",
           baselineRevision: "origin/main",
           sampleSettings: settings.value,
@@ -238,16 +225,13 @@ describe("runSpeedBaseline", () => {
             value: {
               installs: { baseline: install, head: install },
               trees: { baseline: "4b825dc6", head: "5d1e0a2c" },
-              made: { installs: [install.directory], checkouts: [baselineRoot.value] },
+              made: { installs: [install.directory], checkouts: [paths.baselineRoot] },
             },
           },
           leftovers: [],
         }),
         measure: vi.fn<SpeedBaselinePhases["measure"]>().mockReturnValue({
-          run: {
-            kind: "unprepared",
-            refusal: { side: "head", failure: { kind: "lockfile-missing" } },
-          },
+          run: { kind: "unprepared", refusal: MISSING_LOCKFILE },
           setUpMilliseconds: [],
           leftovers: [],
         }),
@@ -263,17 +247,10 @@ describe("runSpeedBaseline", () => {
   it("judges the measured pairs against the allowances read from the command line", () => {
     const settings = createRepoPath(SAMPLE_SETTINGS);
     assert(settings.outcome === "ok");
-    const installRoot = createAbsoluteRoot("/i");
-    assert(installRoot.outcome === "ok");
-    const installedEntry = createAbsoluteRoot("/i/hone.js");
-    assert(installedEntry.outcome === "ok");
-    const targetRoot = createAbsoluteRoot("/t");
-    assert(targetRoot.outcome === "ok");
-    const install = {
-      directory: installRoot.value,
-      command: installedEntry.value,
-      resolvedHone: "/i/hone",
-    };
+    const paths = INSTALL_PATHS;
+    assert(areAbsolutePaths(paths));
+    const install = { directory: paths.root, command: paths.entry, resolvedHone: "/i/hone" };
+    const installs = { baseline: install, head: install };
     const time = { cpuMicroseconds: 1, wallMilliseconds: 1 };
     const times = { cold: time, warm: time };
     const judged = { outcome: "pass", baselineMedian: 1, headMedian: 1, ratio: 1 } as const;
@@ -281,7 +258,7 @@ describe("runSpeedBaseline", () => {
     const outcome = runSpeedBaseline({
       ports: {
         arguments: createArgumentsPort({
-          repo: targetRoot.value,
+          repo: paths.targetRoot,
           targetBaseRevision: "HEAD",
           baselineRevision: "v3.0.0",
           sampleSettings: settings.value,
@@ -294,14 +271,7 @@ describe("runSpeedBaseline", () => {
       phases: {
         readSample: () => ({ outcome: "ok", value: ["oxlint"] }),
         prepare: vi.fn<SpeedBaselinePhases["prepare"]>().mockReturnValue({
-          written: {
-            outcome: "ok",
-            value: {
-              installs: { baseline: install, head: install },
-              trees: TREES,
-              made: NOTHING_MADE,
-            },
-          },
+          written: { outcome: "ok", value: { installs, trees: TREES, made: NOTHING_MADE } },
           leftovers: [],
         }),
         measure: vi.fn<SpeedBaselinePhases["measure"]>().mockReturnValue({
@@ -335,21 +305,9 @@ describe("runSpeedBaseline", () => {
   it("measures no pairs, and still cleans up, when an Oxlint launch count fails", () => {
     const settings = createRepoPath(SAMPLE_SETTINGS);
     assert(settings.outcome === "ok");
-    const installRoot = createAbsoluteRoot("/i");
-    assert(installRoot.outcome === "ok");
-    const installedEntry = createAbsoluteRoot("/i/hone.js");
-    assert(installedEntry.outcome === "ok");
-    const targetRoot = createAbsoluteRoot("/t");
-    assert(targetRoot.outcome === "ok");
-    const baselineRoot = createAbsoluteRoot("/b");
-    assert(baselineRoot.outcome === "ok");
-    const madeRoot = createAbsoluteRoot("/m");
-    assert(madeRoot.outcome === "ok");
-    const install = {
-      directory: installRoot.value,
-      command: installedEntry.value,
-      resolvedHone: "/i/hone",
-    };
+    const paths = { ...INSTALL_PATHS, baselineRoot: "/b", madeRoot: "/m" };
+    assert(areAbsolutePaths(paths));
+    const install = { directory: paths.root, command: paths.entry, resolvedHone: "/i/hone" };
     const installs = { baseline: install, head: install };
     const measure = vi.fn<SpeedBaselinePhases["measure"]>();
     const count = vi.fn<SpeedBaselinePhases["count"]>().mockReturnValue({
@@ -357,18 +315,18 @@ describe("runSpeedBaseline", () => {
         outcome: "failed",
         error: { kind: "uncounted", side: "head", failure: { kind: "cpu-time-missing" } },
       },
-      leftovers: [{ kind: "directory-unremoved", directory: baselineRoot.value, detail: "EBUSY" }],
+      leftovers: [{ kind: "directory-unremoved", directory: paths.baselineRoot, detail: "EBUSY" }],
     });
     const cleanUp = vi
       .fn<SpeedBaselinePhases["cleanUp"]>()
       .mockReturnValue([
-        { kind: "directory-unremoved", directory: madeRoot.value, detail: "EPERM" },
+        { kind: "directory-unremoved", directory: paths.madeRoot, detail: "EPERM" },
       ]);
 
     const outcome = runSpeedBaseline({
       ports: {
         arguments: createArgumentsPort({
-          repo: targetRoot.value,
+          repo: paths.targetRoot,
           targetBaseRevision: "HEAD",
           baselineRevision: "v3.0.0",
           sampleSettings: settings.value,
@@ -405,30 +363,16 @@ describe("runSpeedBaseline", () => {
   it("reports the preparation's, the count's, the pairs' and the clean-up's leftovers in that order", () => {
     const settings = createRepoPath(SAMPLE_SETTINGS);
     assert(settings.outcome === "ok");
-    const installRoot = createAbsoluteRoot("/i");
-    assert(installRoot.outcome === "ok");
-    const installedEntry = createAbsoluteRoot("/i/hone.js");
-    assert(installedEntry.outcome === "ok");
-    const targetRoot = createAbsoluteRoot("/t");
-    assert(targetRoot.outcome === "ok");
-    const sampleRoot = createAbsoluteRoot("/s");
-    assert(sampleRoot.outcome === "ok");
-    const baselineFolder = createAbsoluteRoot("/b");
-    assert(baselineFolder.outcome === "ok");
-    const countFolder = createAbsoluteRoot("/c");
-    assert(countFolder.outcome === "ok");
+    const paths = { ...INSTALL_PATHS, sample: "/s", base: "/b", count: "/c" };
+    assert(areAbsolutePaths(paths));
 
-    const install = {
-      directory: installRoot.value,
-      command: installedEntry.value,
-      resolvedHone: "/i/hone",
-    };
+    const install = { directory: paths.root, command: paths.entry, resolvedHone: "/i/hone" };
     const installs = { baseline: install, head: install };
 
     const outcome = runSpeedBaseline({
       ports: {
         arguments: createArgumentsPort({
-          repo: targetRoot.value,
+          repo: paths.targetRoot,
           targetBaseRevision: "HEAD",
           baselineRevision: "origin/main",
           sampleSettings: settings.value,
@@ -439,30 +383,21 @@ describe("runSpeedBaseline", () => {
         readSample: () => ({ outcome: "ok", value: ["oxlint"] }),
         prepare: vi.fn<SpeedBaselinePhases["prepare"]>().mockReturnValue({
           written: { outcome: "ok", value: { installs, trees: TREES, made: NOTHING_MADE } },
-          leftovers: [
-            { kind: "directory-unremoved", directory: installRoot.value, detail: "EPERM" },
-          ],
+          leftovers: [{ kind: "directory-unremoved", directory: paths.root, detail: "EPERM" }],
         }),
         measure: vi.fn<SpeedBaselinePhases["measure"]>().mockReturnValue({
-          run: {
-            kind: "unprepared",
-            refusal: { side: "head", failure: { kind: "lockfile-missing" } },
-          },
+          run: { kind: "unprepared", refusal: MISSING_LOCKFILE },
           setUpMilliseconds: [],
-          leftovers: [
-            { kind: "directory-unremoved", directory: sampleRoot.value, detail: "EBUSY" },
-          ],
+          leftovers: [{ kind: "directory-unremoved", directory: paths.sample, detail: "EBUSY" }],
         }),
         count: vi.fn<SpeedBaselinePhases["count"]>().mockReturnValue({
           ...COUNTED,
-          leftovers: [
-            { kind: "directory-unremoved", directory: countFolder.value, detail: "ENOTEMPTY" },
-          ],
+          leftovers: [{ kind: "directory-unremoved", directory: paths.count, detail: "ENOTEMPTY" }],
         }),
         cleanUp: vi
           .fn<SpeedBaselinePhases["cleanUp"]>()
           .mockReturnValue([
-            { kind: "directory-unremoved", directory: baselineFolder.value, detail: "EBUSY" },
+            { kind: "directory-unremoved", directory: paths.base, detail: "EBUSY" },
           ]),
       },
       pairCount: 5,
@@ -482,10 +417,8 @@ describe("runSpeedBaseline", () => {
   it("measures nothing and reports the preparation's refusal when the sides cannot be prepared", () => {
     const settings = createRepoPath(SAMPLE_SETTINGS);
     assert(settings.outcome === "ok");
-    const indexFile = createAbsoluteRoot("/work/index");
-    assert(indexFile.outcome === "ok");
-    const targetRoot = createAbsoluteRoot("/work/large-repo");
-    assert(targetRoot.outcome === "ok");
+    const paths = { indexFile: "/work/index", targetRoot: "/work/large-repo" };
+    assert(areAbsolutePaths(paths));
 
     const measure = vi.fn<SpeedBaselinePhases["measure"]>();
     const count = vi.fn<SpeedBaselinePhases["count"]>();
@@ -494,13 +427,13 @@ describe("runSpeedBaseline", () => {
         outcome: "failed",
         error: { side: "baseline", failure: { kind: "lockfile-missing" } },
       },
-      leftovers: [{ kind: "directory-unremoved", directory: indexFile.value, detail: "EPERM" }],
+      leftovers: [{ kind: "directory-unremoved", directory: paths.indexFile, detail: "EPERM" }],
     });
 
     const outcome = runSpeedBaseline({
       ports: {
         arguments: createArgumentsPort({
-          repo: targetRoot.value,
+          repo: paths.targetRoot,
           targetBaseRevision: "HEAD",
           baselineRevision: "origin/main",
           sampleSettings: settings.value,

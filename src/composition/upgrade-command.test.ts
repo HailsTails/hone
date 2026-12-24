@@ -15,7 +15,9 @@ import { createRuleContent } from "../domain/language-layer/rule-content.ts";
 import type { Check, SymptomCatalogue } from "../domain/language-layer/symptom-catalogue.ts";
 import type { RecordsReading } from "../domain/records/hone-records/hone-record.ts";
 import { createAbsoluteRoot } from "../domain/repository/absolute-path.ts";
+import { areAbsolutePaths } from "../domain/repository/absolute-paths.ts";
 import { createRepoPath } from "../domain/repository/repo-path.ts";
+import { areRepoPaths } from "../domain/repository/repo-paths.ts";
 import { TOOL_RULE_SET } from "../domain/rule-set/clause-address.ts";
 import type { SelectionReading } from "../domain/settings/selection/selection.ts";
 import { SETTINGS_FILE_FORMAT } from "../infrastructure/hone-config-file/settings-file.ts";
@@ -75,6 +77,13 @@ const TRACKED_FILE = "src/a.ts";
 
 const RECORD_FILE = "hone-records/debt/loop-keyword.json";
 
+const TOOL_PATHS = {
+  recordsFolder: "hone-records",
+  versionOneSettingsFile: "disciplines.json",
+  exceptionsFile: "discipline-exceptions.json",
+  exceptionsFolder: "discipline-exceptions",
+};
+
 const createPortsAt = (paths: ToolPaths) => ({ ...PORTS, ...paths });
 
 const GIT_FAILED = {
@@ -121,20 +130,8 @@ const createGitListing = (listed: ReturnType<GitPort["trackedPaths"]>): GitPort 
 
 describe("the upgrade command", () => {
   it("exits 2 with an arguments-invalid line, reading nothing, when --repo has no value", async () => {
-    const defaultRecordsFolder = createRepoPath("hone-records");
-    assert(defaultRecordsFolder.outcome === "ok");
-    const defaultVersionOneSettingsFile = createRepoPath("disciplines.json");
-    assert(defaultVersionOneSettingsFile.outcome === "ok");
-    const defaultExceptionsFile = createRepoPath("discipline-exceptions.json");
-    assert(defaultExceptionsFile.outcome === "ok");
-    const defaultExceptionsFolder = createRepoPath("discipline-exceptions");
-    assert(defaultExceptionsFolder.outcome === "ok");
-    const portsWithPaths = createPortsAt({
-      recordsFolder: defaultRecordsFolder.value,
-      versionOneSettingsFile: defaultVersionOneSettingsFile.value,
-      exceptionsFile: defaultExceptionsFile.value,
-      exceptionsFolder: defaultExceptionsFolder.value,
-    });
+    assert(areRepoPaths(TOOL_PATHS));
+    const portsWithPaths = createPortsAt(TOOL_PATHS);
     const command = createCommandRequest({
       arguments: ["--repo"],
       git: createGitListing(GIT_FAILED),
@@ -153,20 +150,8 @@ describe("the upgrade command", () => {
   });
 
   it("exits 2 with a git-failed line when the tracked files cannot be listed", async () => {
-    const defaultRecordsFolder = createRepoPath("hone-records");
-    assert(defaultRecordsFolder.outcome === "ok");
-    const defaultVersionOneSettingsFile = createRepoPath("disciplines.json");
-    assert(defaultVersionOneSettingsFile.outcome === "ok");
-    const defaultExceptionsFile = createRepoPath("discipline-exceptions.json");
-    assert(defaultExceptionsFile.outcome === "ok");
-    const defaultExceptionsFolder = createRepoPath("discipline-exceptions");
-    assert(defaultExceptionsFolder.outcome === "ok");
-    const portsWithPaths = createPortsAt({
-      recordsFolder: defaultRecordsFolder.value,
-      versionOneSettingsFile: defaultVersionOneSettingsFile.value,
-      exceptionsFile: defaultExceptionsFile.value,
-      exceptionsFolder: defaultExceptionsFolder.value,
-    });
+    assert(areRepoPaths(TOOL_PATHS));
+    const portsWithPaths = createPortsAt(TOOL_PATHS);
     const command = createCommandRequest({
       arguments: ["--repo", "/repo"],
       git: createGitListing(GIT_FAILED),
@@ -396,37 +381,22 @@ describe("createUpgradeFiles", () => {
 
 describe("createUpgradeInput", () => {
   it("hands the upgrade the settings file, projection file and records folder it is given, reading each settings file where it is given", () => {
-    const repoRoot = createAbsoluteRoot("/repo");
-    assert(repoRoot.outcome === "ok");
-    const installRoot = createAbsoluteRoot("/install");
-    assert(installRoot.outcome === "ok");
-    const recordsFolder = createRepoPath("config/records");
-    assert(recordsFolder.outcome === "ok");
-    const versionOneSettingsFile = createRepoPath("config/disciplines.json");
-    assert(versionOneSettingsFile.outcome === "ok");
-    const exceptionsFile = createRepoPath("config/exceptions.json");
-    assert(exceptionsFile.outcome === "ok");
-    const exceptionsFolder = createRepoPath("config/exceptions");
-    assert(exceptionsFolder.outcome === "ok");
+    const located = { repoRoot: "/repo", installRoot: "/install" };
+    assert(areAbsolutePaths(located));
+    const paths = {
+      recordsFolder: "config/records",
+      versionOneSettingsFile: "config/disciplines.json",
+      exceptionsFile: "config/exceptions.json",
+      exceptionsFolder: "config/exceptions",
+    };
+    assert(areRepoPaths(paths));
     const settingsFile = createRepoPath("config/hone.config.json");
     assert(settingsFile.outcome === "ok");
     const versionOneProjectionFile = createRepoPath("packages/a/disciplines.eslint.mjs");
     assert(versionOneProjectionFile.outcome === "ok");
     const command = createCommandRequest({ arguments: [], git: createGitListing(GIT_FAILED) });
-    const ports = {
-      ...command,
-      ...createPortsAt({
-        recordsFolder: recordsFolder.value,
-        versionOneSettingsFile: versionOneSettingsFile.value,
-        exceptionsFile: exceptionsFile.value,
-        exceptionsFolder: exceptionsFolder.value,
-      }),
-    };
-    const placed = {
-      ports,
-      command,
-      located: { repoRoot: repoRoot.value, installRoot: installRoot.value },
-    };
+    const ports = { ...command, ...createPortsAt(paths) };
+    const placed = { ports, command, located };
     const pointers = createUpgradeReportPointers(placed);
 
     const input = createUpgradeInput({
@@ -437,7 +407,7 @@ describe("createUpgradeInput", () => {
     });
 
     const settingsText = input.settingsText.read();
-    const runSettings = input.runSettingsOf({ repoRoot: repoRoot.value });
+    const runSettings = input.runSettingsOf({ repoRoot: located.repoRoot });
 
     const settingsRead = vi.mocked(command.fileText.read).mock.calls;
 
@@ -468,20 +438,8 @@ describe("createUpgradeInput", () => {
 
 describe("createUpgradeReportPointers", () => {
   it("gives the upgrade proof a page formatter relative to the adopter repository", () => {
-    const defaultRecordsFolder = createRepoPath("hone-records");
-    assert(defaultRecordsFolder.outcome === "ok");
-    const defaultVersionOneSettingsFile = createRepoPath("disciplines.json");
-    assert(defaultVersionOneSettingsFile.outcome === "ok");
-    const defaultExceptionsFile = createRepoPath("discipline-exceptions.json");
-    assert(defaultExceptionsFile.outcome === "ok");
-    const defaultExceptionsFolder = createRepoPath("discipline-exceptions");
-    assert(defaultExceptionsFolder.outcome === "ok");
-    const portsWithPaths = createPortsAt({
-      recordsFolder: defaultRecordsFolder.value,
-      versionOneSettingsFile: defaultVersionOneSettingsFile.value,
-      exceptionsFile: defaultExceptionsFile.value,
-      exceptionsFolder: defaultExceptionsFolder.value,
-    });
+    assert(areRepoPaths(TOOL_PATHS));
+    const portsWithPaths = createPortsAt(TOOL_PATHS);
     const repoRoot = createAbsoluteRoot("/repo");
     assert(repoRoot.outcome === "ok");
     const installRoot = createAbsoluteRoot("/install");
@@ -503,20 +461,8 @@ describe("createUpgradeReportPointers", () => {
 
 describe("createFoundTreeReach", () => {
   it("measures in a child process, over git that counts the files the upgrade wrote as tracked and not those it removes", () => {
-    const defaultRecordsFolder = createRepoPath("hone-records");
-    assert(defaultRecordsFolder.outcome === "ok");
-    const defaultVersionOneSettingsFile = createRepoPath("disciplines.json");
-    assert(defaultVersionOneSettingsFile.outcome === "ok");
-    const defaultExceptionsFile = createRepoPath("discipline-exceptions.json");
-    assert(defaultExceptionsFile.outcome === "ok");
-    const defaultExceptionsFolder = createRepoPath("discipline-exceptions");
-    assert(defaultExceptionsFolder.outcome === "ok");
-    const portsWithPaths = createPortsAt({
-      recordsFolder: defaultRecordsFolder.value,
-      versionOneSettingsFile: defaultVersionOneSettingsFile.value,
-      exceptionsFile: defaultExceptionsFile.value,
-      exceptionsFolder: defaultExceptionsFolder.value,
-    });
+    assert(areRepoPaths(TOOL_PATHS));
+    const portsWithPaths = createPortsAt(TOOL_PATHS);
     const repoRoot = createAbsoluteRoot("/repo");
     assert(repoRoot.outcome === "ok");
     const installRoot = createAbsoluteRoot("/install");
@@ -551,20 +497,8 @@ describe("createFoundTreeReach", () => {
   });
 
   it("hands the found tree's records source the repository root and the content it is handed", () => {
-    const defaultRecordsFolder = createRepoPath("hone-records");
-    assert(defaultRecordsFolder.outcome === "ok");
-    const defaultVersionOneSettingsFile = createRepoPath("disciplines.json");
-    assert(defaultVersionOneSettingsFile.outcome === "ok");
-    const defaultExceptionsFile = createRepoPath("discipline-exceptions.json");
-    assert(defaultExceptionsFile.outcome === "ok");
-    const defaultExceptionsFolder = createRepoPath("discipline-exceptions");
-    assert(defaultExceptionsFolder.outcome === "ok");
-    const portsWithPaths = createPortsAt({
-      recordsFolder: defaultRecordsFolder.value,
-      versionOneSettingsFile: defaultVersionOneSettingsFile.value,
-      exceptionsFile: defaultExceptionsFile.value,
-      exceptionsFolder: defaultExceptionsFolder.value,
-    });
+    assert(areRepoPaths(TOOL_PATHS));
+    const portsWithPaths = createPortsAt(TOOL_PATHS);
     const trackedFile = createRepoPath(TRACKED_FILE);
     assert(trackedFile.outcome === "ok");
     const writtenRecord = createRepoPath(RECORD_FILE);
@@ -623,20 +557,8 @@ describe("createFoundTreeReach", () => {
   });
 
   it("judges the found tree's entries as the base against the content it is handed", () => {
-    const defaultRecordsFolder = createRepoPath("hone-records");
-    assert(defaultRecordsFolder.outcome === "ok");
-    const defaultVersionOneSettingsFile = createRepoPath("disciplines.json");
-    assert(defaultVersionOneSettingsFile.outcome === "ok");
-    const defaultExceptionsFile = createRepoPath("discipline-exceptions.json");
-    assert(defaultExceptionsFile.outcome === "ok");
-    const defaultExceptionsFolder = createRepoPath("discipline-exceptions");
-    assert(defaultExceptionsFolder.outcome === "ok");
-    const portsWithPaths = createPortsAt({
-      recordsFolder: defaultRecordsFolder.value,
-      versionOneSettingsFile: defaultVersionOneSettingsFile.value,
-      exceptionsFile: defaultExceptionsFile.value,
-      exceptionsFolder: defaultExceptionsFolder.value,
-    });
+    assert(areRepoPaths(TOOL_PATHS));
+    const portsWithPaths = createPortsAt(TOOL_PATHS);
     const trackedFile = createRepoPath(TRACKED_FILE);
     assert(trackedFile.outcome === "ok");
     const writtenRecord = createRepoPath(RECORD_FILE);
@@ -689,20 +611,8 @@ describe("createFoundTreeReach", () => {
   });
 
   it("reads nothing renamed in the found tree, without asking git", () => {
-    const defaultRecordsFolder = createRepoPath("hone-records");
-    assert(defaultRecordsFolder.outcome === "ok");
-    const defaultVersionOneSettingsFile = createRepoPath("disciplines.json");
-    assert(defaultVersionOneSettingsFile.outcome === "ok");
-    const defaultExceptionsFile = createRepoPath("discipline-exceptions.json");
-    assert(defaultExceptionsFile.outcome === "ok");
-    const defaultExceptionsFolder = createRepoPath("discipline-exceptions");
-    assert(defaultExceptionsFolder.outcome === "ok");
-    const portsWithPaths = createPortsAt({
-      recordsFolder: defaultRecordsFolder.value,
-      versionOneSettingsFile: defaultVersionOneSettingsFile.value,
-      exceptionsFile: defaultExceptionsFile.value,
-      exceptionsFolder: defaultExceptionsFolder.value,
-    });
+    assert(areRepoPaths(TOOL_PATHS));
+    const portsWithPaths = createPortsAt(TOOL_PATHS);
     const trackedFile = createRepoPath(TRACKED_FILE);
     assert(trackedFile.outcome === "ok");
     const writtenRecord = createRepoPath(RECORD_FILE);

@@ -18,12 +18,6 @@ const listing = (entries: readonly DirectoryEntry[]): ReturnType<DirectoryPort["
 
 const KIND_FOLDER: DirectoryEntry = { name: "file-carve-outs", kind: "directory" };
 
-const EMPTIED_KIND_FOLDER: DirectoryEntry = { name: "authorised-locations", kind: "directory" };
-
-const README: DirectoryEntry = { name: "README.md", kind: "file" };
-
-const RECORDS_FILE: DirectoryEntry = { name: "cd-15.json", kind: "file" };
-
 const SINGLE_FILE_PATH = { path: "/repo/discipline-exceptions.json" };
 
 const RECORDS_FOLDER_PATH = { path: "/repo/discipline-exceptions" };
@@ -44,8 +38,6 @@ const read = (request: {
     fileText: { exists: request.exists },
     directory: { list: request.list },
   });
-
-const nothingPresent = () => vi.fn<FileTextPort["exists"]>().mockReturnValue("absent");
 
 const singleFilePresent = () =>
   vi.fn<FileTextPort["exists"]>().mockReturnValueOnce("present").mockReturnValueOnce("absent");
@@ -91,7 +83,7 @@ describe("readRecordsOnDisk", () => {
     assert(exceptionsFile.outcome === "ok");
     const exceptionsFolder = createRepoPath("discipline-exceptions");
     assert(exceptionsFolder.outcome === "ok");
-    const exists = nothingPresent();
+    const exists = vi.fn<FileTextPort["exists"]>().mockReturnValue("absent");
     const list = vi.fn<DirectoryPort["list"]>();
 
     const records = read({
@@ -162,8 +154,14 @@ describe("readRecordsOnDisk", () => {
     const exists = recordsFolderPresent();
     const list = vi
       .fn<DirectoryPort["list"]>()
-      .mockReturnValueOnce(listing([KIND_FOLDER, EMPTIED_KIND_FOLDER, README]))
-      .mockReturnValueOnce(listing([RECORDS_FILE]))
+      .mockReturnValueOnce(
+        listing([
+          KIND_FOLDER,
+          { name: "authorised-locations", kind: "directory" },
+          { name: "README.md", kind: "file" },
+        ]),
+      )
+      .mockReturnValueOnce(listing([{ name: "cd-15.json", kind: "file" }]))
       .mockReturnValueOnce(listing([]));
 
     const records = read({

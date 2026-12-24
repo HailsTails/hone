@@ -4,6 +4,7 @@ import type { Anchor } from "../../../../../domain/finding/anchor.ts";
 import type { CheckAddressText } from "../../../../../domain/language-layer/check-address-text.ts";
 import { CHANGED_FILES_WITHOUT_BASE } from "../../../../../domain/repository/changed-files.ts";
 import { createRepoPath } from "../../../../../domain/repository/repo-path.ts";
+import { areRepoPaths } from "../../../../../domain/repository/repo-paths.ts";
 import { createEdition } from "../../../../../domain/rule-set/create-edition.ts";
 import type { WrittenEdition } from "../../../../../domain/rule-set/edition-types.ts";
 import type { CheckBinding } from "../../../../../domain/runner/check-binding.ts";
@@ -1463,12 +1464,8 @@ describe("own API imported through a package of the repository", () => {
   });
 
   it("allows a receiver imported through a tsconfig paths alias into the repository and flags one into node_modules", async () => {
-    const tsconfigPath = createRepoPath("tsconfig.json");
-    assert(tsconfigPath.outcome === "ok");
-    const srcPaths = createRepoPath("src/paths.ts");
-    assert(srcPaths.outcome === "ok");
-    const filePath = createRepoPath(FILE);
-    assert(filePath.outcome === "ok");
+    const files = { config: "tsconfig.json", module: "src/paths.ts", test: FILE };
+    assert(areRepoPaths(files));
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const clause: CheckBinding = { ...CLAUSE, edition: firstEdition.value };
@@ -1491,24 +1488,17 @@ it("vendor", () => { kit.join({ segments: ["vendor"] }); });`;
     });
     const prepared = check.createPreparedCheck({
       bindings: [clause],
-      repository: {
-        ...REPOSITORY,
-        files: [tsconfigPath.value, srcPaths.value, filePath.value],
-        disk,
-      },
+      repository: { ...REPOSITORY, files: [files.config, files.module, files.test], disk },
       syntaxApi: {
         ...loaded.value.syntaxApi,
-        sys: {
-          ...loaded.value.syntaxApi.sys,
-          readDirectory: vi.fn<SyntaxApi["sys"]["readDirectory"]>().mockReturnValue([]),
-        },
+        sys: { ...loaded.value.syntaxApi.sys, readDirectory: () => [] },
       },
     });
     assert(prepared.outcome === "ok");
 
     const observed = observeWalkerFile({
       file: {
-        file: filePath.value,
+        file: files.test,
         readText: vi.fn<WalkerFile["readText"]>().mockReturnValue({ outcome: "ok", value: source }),
       },
       pieces: [{ modulePath: clause.pieceRoot, bindings: [clause], check: prepared.value }],

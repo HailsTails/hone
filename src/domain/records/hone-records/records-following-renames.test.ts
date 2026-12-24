@@ -58,8 +58,6 @@ const DEVIATION_ON_BASKET = {
   ruleHolds: "the test still owns its double",
 } satisfies Omit<Deviation, "file">;
 
-const CHARGE = "src/charge.ts";
-
 const DEBT_RECORDS_FILE = "hone-records/debt/claimed-type.json";
 
 const DEVIATION_RECORDS_FILE = "hone-records/deviations/stub-with-vi-fn.json";
@@ -358,7 +356,7 @@ describe("recordsAtMovedPathsOf", () => {
     assert(total.outcome === "ok");
     const basket = createRepoPath(BASKET);
     assert(basket.outcome === "ok");
-    const charge = createRepoPath(CHARGE);
+    const charge = createRepoPath("src/charge.ts");
     assert(charge.outcome === "ok");
 
     const renamed = new Map([

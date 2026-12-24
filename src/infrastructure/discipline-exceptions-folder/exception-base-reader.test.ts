@@ -10,11 +10,8 @@ const SOURCE_A = "src/a.ts";
 const DEFAULT_FILE = "discipline-exceptions.json";
 const DEFAULT_FOLDER = "discipline-exceptions";
 const DEFAULT_CARVE_OUTS = "discipline-exceptions/file-carve-outs/cd-19.json";
-const DEFAULT_LOCATIONS = "discipline-exceptions/authorised-locations/cd-19.json";
 const CONFIG_FILE = "config/exceptions.json";
 const CONFIG_FOLDER = "config/exceptions";
-const CONFIG_CARVE_OUTS = "config/exceptions/file-carve-outs/cd-19.json";
-const CONFIG_LOCATIONS = "config/exceptions/authorised-locations/cd-19.json";
 
 const CARVE_OUTS_TEXT = `{
   "version": 1,
@@ -129,11 +126,11 @@ describe("createExceptionBaseReader", () => {
     assert(repoRoot.outcome === "ok");
     const commit = createCommit("ba5eba5eba5eba5eba5eba5eba5eba5eba5eba5e");
     assert(commit.outcome === "ok");
-    const configCarveOuts = createRepoPath(CONFIG_CARVE_OUTS);
+    const configCarveOuts = createRepoPath("config/exceptions/file-carve-outs/cd-19.json");
     assert(configCarveOuts.outcome === "ok");
     const defaultCarveOuts = createRepoPath(DEFAULT_CARVE_OUTS);
     assert(defaultCarveOuts.outcome === "ok");
-    const configLocations = createRepoPath(CONFIG_LOCATIONS);
+    const configLocations = createRepoPath("config/exceptions/authorised-locations/cd-19.json");
     assert(configLocations.outcome === "ok");
     const configFile = createRepoPath(CONFIG_FILE);
     assert(configFile.outcome === "ok");
@@ -190,7 +187,9 @@ describe("createExceptionBaseReader", () => {
     assert(commit.outcome === "ok");
     const defaultCarveOuts = createRepoPath(DEFAULT_CARVE_OUTS);
     assert(defaultCarveOuts.outcome === "ok");
-    const defaultLocations = createRepoPath(DEFAULT_LOCATIONS);
+    const defaultLocations = createRepoPath(
+      "discipline-exceptions/authorised-locations/cd-19.json",
+    );
     assert(defaultLocations.outcome === "ok");
     const defaultFile = createRepoPath(DEFAULT_FILE);
     assert(defaultFile.outcome === "ok");

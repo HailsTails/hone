@@ -28,6 +28,7 @@ import type { RunReport } from "../../domain/report/run-report.ts";
 import { createCommit } from "../../domain/repository/commit.ts";
 import type { RepoPath } from "../../domain/repository/repo-path-types.ts";
 import { createRepoPath } from "../../domain/repository/repo-path.ts";
+import { areRepoPaths } from "../../domain/repository/repo-paths.ts";
 import { TOOL_RULE_SET } from "../../domain/rule-set/clause-address.ts";
 import { createEdition } from "../../domain/rule-set/create-edition.ts";
 import type { Edition } from "../../domain/rule-set/edition-types.ts";
@@ -582,34 +583,24 @@ const renderReport = (request: {
 
 describe("mapRunReportToFailingLines", () => {
   it("gives each failing section's heading and lines, in report order, and nothing of the rest", () => {
+    const paths = {
+      order: ORDER_FILE,
+      webhook: WEBHOOK_FILE,
+      authorised: AUTHORISED_FILE,
+      debtFile: DEBT_FILE,
+      projection: PROJECTION_FILE,
+      nested: "packages/web",
+      excluded: "dist",
+    };
+    assert(areRepoPaths(paths));
     const first = createEdition("1");
     assert(first.outcome === "ok");
     const second = createEdition("2");
     assert(second.outcome === "ok");
-    const order = createRepoPath(ORDER_FILE);
-    assert(order.outcome === "ok");
-    const webhook = createRepoPath(WEBHOOK_FILE);
-    assert(webhook.outcome === "ok");
-    const authorised = createRepoPath(AUTHORISED_FILE);
-    assert(authorised.outcome === "ok");
-    const debtFile = createRepoPath(DEBT_FILE);
-    assert(debtFile.outcome === "ok");
-    const projection = createRepoPath(PROJECTION_FILE);
-    assert(projection.outcome === "ok");
-    const nested = createRepoPath("packages/web");
-    assert(nested.outcome === "ok");
-    const excluded = createRepoPath("dist");
-    assert(excluded.outcome === "ok");
     const report = createEverySection({
       edition: first.value,
       latest: second.value,
-      order: order.value,
-      webhook: webhook.value,
-      authorised: authorised.value,
-      debtFile: debtFile.value,
-      projection: projection.value,
-      nested: nested.value,
-      excluded: excluded.value,
+      ...paths,
     });
 
     const lines = mapRunReportToFailingLines({

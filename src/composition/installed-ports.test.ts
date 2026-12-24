@@ -22,12 +22,20 @@ import { createAbsoluteRoot } from "../domain/repository/absolute-path.ts";
 import { CHANGED_FILES_WITHOUT_BASE } from "../domain/repository/changed-files.ts";
 import { createCommit } from "../domain/repository/commit.ts";
 import { createRepoPath } from "../domain/repository/repo-path.ts";
+import { areRepoPaths } from "../domain/repository/repo-paths.ts";
 import { TOOL_RULE_SET } from "../domain/rule-set/clause-address.ts";
 import { DEFAULT_CONVENTIONS } from "../domain/settings/conventions.ts";
 import { createPathPort, type WorkingDirectory } from "../infrastructure/node/path-port.ts";
 import type { ExecutionPort } from "../infrastructure/node/process/execution-port.ts";
 import { createToolPorts, type NodePorts } from "./installed-ports.ts";
 import type { ToolPaths } from "./tool-ports.ts";
+
+const TOOL_PATHS = {
+  recordsFolder: "hone-records",
+  versionOneSettingsFile: "disciplines.json",
+  exceptionsFile: "discipline-exceptions.json",
+  exceptionsFolder: "discipline-exceptions",
+};
 
 const createNodePorts = (toolPaths: ToolPaths): NodePorts & ToolPaths => {
   const { recordsFolder, versionOneSettingsFile, exceptionsFile, exceptionsFolder } = toolPaths;
@@ -133,20 +141,8 @@ describe("createToolPorts", () => {
   it("hands the node ports it is given on as the tool's own", () => {
     const settingsFile = createRepoPath("hone.config.json");
     assert(settingsFile.outcome === "ok");
-    const defaultRecordsFolder = createRepoPath("hone-records");
-    assert(defaultRecordsFolder.outcome === "ok");
-    const defaultVersionOneSettingsFile = createRepoPath("disciplines.json");
-    assert(defaultVersionOneSettingsFile.outcome === "ok");
-    const defaultExceptionsFile = createRepoPath("discipline-exceptions.json");
-    assert(defaultExceptionsFile.outcome === "ok");
-    const defaultExceptionsFolder = createRepoPath("discipline-exceptions");
-    assert(defaultExceptionsFolder.outcome === "ok");
-    const node = createNodePorts({
-      recordsFolder: defaultRecordsFolder.value,
-      versionOneSettingsFile: defaultVersionOneSettingsFile.value,
-      exceptionsFile: defaultExceptionsFile.value,
-      exceptionsFolder: defaultExceptionsFolder.value,
-    });
+    assert(areRepoPaths(TOOL_PATHS));
+    const node = createNodePorts(TOOL_PATHS);
 
     const ports = createToolPorts({ ...node, settingsFile: settingsFile.value });
 
@@ -187,20 +183,8 @@ describe("createToolPorts", () => {
     assert(recordsFolder.outcome === "ok");
     const settingsFile = createRepoPath("hone.config.json");
     assert(settingsFile.outcome === "ok");
-    const defaultRecordsFolder = createRepoPath("hone-records");
-    assert(defaultRecordsFolder.outcome === "ok");
-    const defaultVersionOneSettingsFile = createRepoPath("disciplines.json");
-    assert(defaultVersionOneSettingsFile.outcome === "ok");
-    const defaultExceptionsFile = createRepoPath("discipline-exceptions.json");
-    assert(defaultExceptionsFile.outcome === "ok");
-    const defaultExceptionsFolder = createRepoPath("discipline-exceptions");
-    assert(defaultExceptionsFolder.outcome === "ok");
-    const node = createNodePorts({
-      recordsFolder: defaultRecordsFolder.value,
-      versionOneSettingsFile: defaultVersionOneSettingsFile.value,
-      exceptionsFile: defaultExceptionsFile.value,
-      exceptionsFolder: defaultExceptionsFolder.value,
-    });
+    assert(areRepoPaths(TOOL_PATHS));
+    const node = createNodePorts(TOOL_PATHS);
     vi.mocked(node.fileText.exists).mockReturnValue("present");
     vi.mocked(node.directory.list).mockReturnValue({
       outcome: "ok",
@@ -259,20 +243,8 @@ describe("createToolPorts", () => {
     assert(exceptionsFolder.outcome === "ok");
     const settingsFile = createRepoPath("hone.config.json");
     assert(settingsFile.outcome === "ok");
-    const defaultRecordsFolder = createRepoPath("hone-records");
-    assert(defaultRecordsFolder.outcome === "ok");
-    const defaultVersionOneSettingsFile = createRepoPath("disciplines.json");
-    assert(defaultVersionOneSettingsFile.outcome === "ok");
-    const defaultExceptionsFile = createRepoPath("discipline-exceptions.json");
-    assert(defaultExceptionsFile.outcome === "ok");
-    const defaultExceptionsFolder = createRepoPath("discipline-exceptions");
-    assert(defaultExceptionsFolder.outcome === "ok");
-    const node = createNodePorts({
-      recordsFolder: defaultRecordsFolder.value,
-      versionOneSettingsFile: defaultVersionOneSettingsFile.value,
-      exceptionsFile: defaultExceptionsFile.value,
-      exceptionsFolder: defaultExceptionsFolder.value,
-    });
+    assert(areRepoPaths(TOOL_PATHS));
+    const node = createNodePorts(TOOL_PATHS);
 
     const ports = createToolPorts({
       ...node,
@@ -298,20 +270,8 @@ describe("createToolPorts", () => {
     assert(versionOneSettingsFile.outcome === "ok");
     const settingsFile = createRepoPath("hone.config.json");
     assert(settingsFile.outcome === "ok");
-    const defaultRecordsFolder = createRepoPath("hone-records");
-    assert(defaultRecordsFolder.outcome === "ok");
-    const defaultVersionOneSettingsFile = createRepoPath("disciplines.json");
-    assert(defaultVersionOneSettingsFile.outcome === "ok");
-    const defaultExceptionsFile = createRepoPath("discipline-exceptions.json");
-    assert(defaultExceptionsFile.outcome === "ok");
-    const defaultExceptionsFolder = createRepoPath("discipline-exceptions");
-    assert(defaultExceptionsFolder.outcome === "ok");
-    const node = createNodePorts({
-      recordsFolder: defaultRecordsFolder.value,
-      versionOneSettingsFile: defaultVersionOneSettingsFile.value,
-      exceptionsFile: defaultExceptionsFile.value,
-      exceptionsFolder: defaultExceptionsFolder.value,
-    });
+    assert(areRepoPaths(TOOL_PATHS));
+    const node = createNodePorts(TOOL_PATHS);
     vi.mocked(node.fileText.exists).mockReturnValue("absent");
     vi.mocked(node.git.textInBase).mockReturnValue({
       outcome: "ok",
@@ -348,20 +308,8 @@ describe("createToolPorts", () => {
     assert(versionOneSettingsFile.outcome === "ok");
     const settingsFile = createRepoPath("hone.config.json");
     assert(settingsFile.outcome === "ok");
-    const defaultRecordsFolder = createRepoPath("hone-records");
-    assert(defaultRecordsFolder.outcome === "ok");
-    const defaultVersionOneSettingsFile = createRepoPath("disciplines.json");
-    assert(defaultVersionOneSettingsFile.outcome === "ok");
-    const defaultExceptionsFile = createRepoPath("discipline-exceptions.json");
-    assert(defaultExceptionsFile.outcome === "ok");
-    const defaultExceptionsFolder = createRepoPath("discipline-exceptions");
-    assert(defaultExceptionsFolder.outcome === "ok");
-    const node = createNodePorts({
-      recordsFolder: defaultRecordsFolder.value,
-      versionOneSettingsFile: defaultVersionOneSettingsFile.value,
-      exceptionsFile: defaultExceptionsFile.value,
-      exceptionsFolder: defaultExceptionsFolder.value,
-    });
+    assert(areRepoPaths(TOOL_PATHS));
+    const node = createNodePorts(TOOL_PATHS);
     vi.mocked(node.fileText.read).mockReturnValue({
       outcome: "failed",
       error: { kind: "unreadable", path: "/repo/config/disciplines.json", detail: "ENOENT" },
@@ -391,20 +339,8 @@ describe("createToolPorts", () => {
     assert(versionOneSettingsFile.outcome === "ok");
     const settingsFile = createRepoPath("hone.config.json");
     assert(settingsFile.outcome === "ok");
-    const defaultRecordsFolder = createRepoPath("hone-records");
-    assert(defaultRecordsFolder.outcome === "ok");
-    const defaultVersionOneSettingsFile = createRepoPath("disciplines.json");
-    assert(defaultVersionOneSettingsFile.outcome === "ok");
-    const defaultExceptionsFile = createRepoPath("discipline-exceptions.json");
-    assert(defaultExceptionsFile.outcome === "ok");
-    const defaultExceptionsFolder = createRepoPath("discipline-exceptions");
-    assert(defaultExceptionsFolder.outcome === "ok");
-    const node = createNodePorts({
-      recordsFolder: defaultRecordsFolder.value,
-      versionOneSettingsFile: defaultVersionOneSettingsFile.value,
-      exceptionsFile: defaultExceptionsFile.value,
-      exceptionsFolder: defaultExceptionsFolder.value,
-    });
+    assert(areRepoPaths(TOOL_PATHS));
+    const node = createNodePorts(TOOL_PATHS);
     const ports = createToolPorts({
       ...node,
       settingsFile: settingsFile.value,
@@ -448,25 +384,11 @@ describe("createToolPorts", () => {
     assert(commit.outcome === "ok");
     const settingsFile = createRepoPath("hone.config.json");
     assert(settingsFile.outcome === "ok");
-    const defaultRecordsFolder = createRepoPath("hone-records");
-    assert(defaultRecordsFolder.outcome === "ok");
-    const defaultVersionOneSettingsFile = createRepoPath("disciplines.json");
-    assert(defaultVersionOneSettingsFile.outcome === "ok");
-    const defaultExceptionsFile = createRepoPath("discipline-exceptions.json");
-    assert(defaultExceptionsFile.outcome === "ok");
-    const defaultExceptionsFolder = createRepoPath("discipline-exceptions");
-    assert(defaultExceptionsFolder.outcome === "ok");
-    const node = createNodePorts({
-      recordsFolder: defaultRecordsFolder.value,
-      versionOneSettingsFile: defaultVersionOneSettingsFile.value,
-      exceptionsFile: defaultExceptionsFile.value,
-      exceptionsFolder: defaultExceptionsFolder.value,
-    });
-    const trackedExceptions = createRepoPath("discipline-exceptions.json");
-    assert(trackedExceptions.outcome === "ok");
+    assert(areRepoPaths(TOOL_PATHS));
+    const node = createNodePorts(TOOL_PATHS);
     vi.mocked(node.gitTree.pathsAt).mockReturnValue({
       outcome: "ok",
-      value: [trackedExceptions.value],
+      value: [TOOL_PATHS.exceptionsFile],
     });
     vi.mocked(node.git.textInBase).mockReturnValue({
       outcome: "ok",
@@ -518,29 +440,15 @@ describe("createToolPorts", () => {
 
     const movedFile = createRepoPath("config/exceptions.json");
     assert(movedFile.outcome === "ok");
-    const defaultFile = createRepoPath("discipline-exceptions.json");
-    assert(defaultFile.outcome === "ok");
     const movedFolder = createRepoPath("config/exceptions");
     assert(movedFolder.outcome === "ok");
     const settingsFile = createRepoPath("hone.config.json");
     assert(settingsFile.outcome === "ok");
-    const defaultRecordsFolder = createRepoPath("hone-records");
-    assert(defaultRecordsFolder.outcome === "ok");
-    const defaultVersionOneSettingsFile = createRepoPath("disciplines.json");
-    assert(defaultVersionOneSettingsFile.outcome === "ok");
-    const defaultExceptionsFile = createRepoPath("discipline-exceptions.json");
-    assert(defaultExceptionsFile.outcome === "ok");
-    const defaultExceptionsFolder = createRepoPath("discipline-exceptions");
-    assert(defaultExceptionsFolder.outcome === "ok");
-    const node = createNodePorts({
-      recordsFolder: defaultRecordsFolder.value,
-      versionOneSettingsFile: defaultVersionOneSettingsFile.value,
-      exceptionsFile: defaultExceptionsFile.value,
-      exceptionsFolder: defaultExceptionsFolder.value,
-    });
+    assert(areRepoPaths(TOOL_PATHS));
+    const node = createNodePorts(TOOL_PATHS);
     vi.mocked(node.gitTree.pathsAt).mockReturnValue({
       outcome: "ok",
-      value: [movedFile.value, defaultFile.value],
+      value: [movedFile.value, TOOL_PATHS.exceptionsFile],
     });
     vi.mocked(node.git.textInBase).mockReturnValue({
       outcome: "ok",
@@ -588,20 +496,8 @@ describe("createToolPorts", () => {
     assert(exceptionsFolder.outcome === "ok");
     const settingsFile = createRepoPath("hone.config.json");
     assert(settingsFile.outcome === "ok");
-    const defaultRecordsFolder = createRepoPath("hone-records");
-    assert(defaultRecordsFolder.outcome === "ok");
-    const defaultVersionOneSettingsFile = createRepoPath("disciplines.json");
-    assert(defaultVersionOneSettingsFile.outcome === "ok");
-    const defaultExceptionsFile = createRepoPath("discipline-exceptions.json");
-    assert(defaultExceptionsFile.outcome === "ok");
-    const defaultExceptionsFolder = createRepoPath("discipline-exceptions");
-    assert(defaultExceptionsFolder.outcome === "ok");
-    const node = createNodePorts({
-      recordsFolder: defaultRecordsFolder.value,
-      versionOneSettingsFile: defaultVersionOneSettingsFile.value,
-      exceptionsFile: defaultExceptionsFile.value,
-      exceptionsFolder: defaultExceptionsFolder.value,
-    });
+    assert(areRepoPaths(TOOL_PATHS));
+    const node = createNodePorts(TOOL_PATHS);
     vi.mocked(node.fileText.exists).mockReturnValue("present");
     const ports = createToolPorts({
       ...node,
@@ -634,31 +530,17 @@ describe("createToolPorts", () => {
     assert(recordsFolder.outcome === "ok");
     const settingsFile = createRepoPath("hone.config.json");
     assert(settingsFile.outcome === "ok");
-    const exceptionsFile = createRepoPath("discipline-exceptions.json");
-    assert(exceptionsFile.outcome === "ok");
     const carried = {
       kind: "authorised-location",
       clause: "CD-15#loops",
       file: "src/a.ts",
       reason: "kept",
     };
-    const defaultRecordsFolder = createRepoPath("hone-records");
-    assert(defaultRecordsFolder.outcome === "ok");
-    const defaultVersionOneSettingsFile = createRepoPath("disciplines.json");
-    assert(defaultVersionOneSettingsFile.outcome === "ok");
-    const defaultExceptionsFile = createRepoPath("discipline-exceptions.json");
-    assert(defaultExceptionsFile.outcome === "ok");
-    const defaultExceptionsFolder = createRepoPath("discipline-exceptions");
-    assert(defaultExceptionsFolder.outcome === "ok");
-    const node = createNodePorts({
-      recordsFolder: defaultRecordsFolder.value,
-      versionOneSettingsFile: defaultVersionOneSettingsFile.value,
-      exceptionsFile: defaultExceptionsFile.value,
-      exceptionsFolder: defaultExceptionsFolder.value,
-    });
+    assert(areRepoPaths(TOOL_PATHS));
+    const node = createNodePorts(TOOL_PATHS);
     vi.mocked(node.gitTree.pathsAt).mockReturnValue({
       outcome: "ok",
-      value: [exceptionsFile.value],
+      value: [TOOL_PATHS.exceptionsFile],
     });
     vi.mocked(node.git.textInBase).mockReturnValue({
       outcome: "ok",
@@ -712,20 +594,8 @@ describe("createToolPorts", () => {
     assert(recordsFolder.outcome === "ok");
     const settingsFile = createRepoPath("hone.config.json");
     assert(settingsFile.outcome === "ok");
-    const defaultRecordsFolder = createRepoPath("hone-records");
-    assert(defaultRecordsFolder.outcome === "ok");
-    const defaultVersionOneSettingsFile = createRepoPath("disciplines.json");
-    assert(defaultVersionOneSettingsFile.outcome === "ok");
-    const defaultExceptionsFile = createRepoPath("discipline-exceptions.json");
-    assert(defaultExceptionsFile.outcome === "ok");
-    const defaultExceptionsFolder = createRepoPath("discipline-exceptions");
-    assert(defaultExceptionsFolder.outcome === "ok");
-    const node = createNodePorts({
-      recordsFolder: defaultRecordsFolder.value,
-      versionOneSettingsFile: defaultVersionOneSettingsFile.value,
-      exceptionsFile: defaultExceptionsFile.value,
-      exceptionsFolder: defaultExceptionsFolder.value,
-    });
+    assert(areRepoPaths(TOOL_PATHS));
+    const node = createNodePorts(TOOL_PATHS);
     const createSource = createToolPorts({
       ...node,
       settingsFile: settingsFile.value,
@@ -777,20 +647,8 @@ describe("createToolPorts", () => {
     assert(installRoot.outcome === "ok");
     const settingsFile = createRepoPath("hone.config.json");
     assert(settingsFile.outcome === "ok");
-    const defaultRecordsFolder = createRepoPath("hone-records");
-    assert(defaultRecordsFolder.outcome === "ok");
-    const defaultVersionOneSettingsFile = createRepoPath("disciplines.json");
-    assert(defaultVersionOneSettingsFile.outcome === "ok");
-    const defaultExceptionsFile = createRepoPath("discipline-exceptions.json");
-    assert(defaultExceptionsFile.outcome === "ok");
-    const defaultExceptionsFolder = createRepoPath("discipline-exceptions");
-    assert(defaultExceptionsFolder.outcome === "ok");
-    const node = createNodePorts({
-      recordsFolder: defaultRecordsFolder.value,
-      versionOneSettingsFile: defaultVersionOneSettingsFile.value,
-      exceptionsFile: defaultExceptionsFile.value,
-      exceptionsFolder: defaultExceptionsFolder.value,
-    });
+    assert(areRepoPaths(TOOL_PATHS));
+    const node = createNodePorts(TOOL_PATHS);
     vi.mocked(node.path.join).mockReturnValue("/install/src/measure-engines.process.js");
     vi.mocked(node.measurementExecution.run).mockReturnValue({
       outcome: "failed",
@@ -855,20 +713,8 @@ describe("createToolPorts", () => {
     assert(commit.outcome === "ok");
     const settingsFile = createRepoPath("config/hone.config.json");
     assert(settingsFile.outcome === "ok");
-    const defaultRecordsFolder = createRepoPath("hone-records");
-    assert(defaultRecordsFolder.outcome === "ok");
-    const defaultVersionOneSettingsFile = createRepoPath("disciplines.json");
-    assert(defaultVersionOneSettingsFile.outcome === "ok");
-    const defaultExceptionsFile = createRepoPath("discipline-exceptions.json");
-    assert(defaultExceptionsFile.outcome === "ok");
-    const defaultExceptionsFolder = createRepoPath("discipline-exceptions");
-    assert(defaultExceptionsFolder.outcome === "ok");
-    const node = createNodePorts({
-      recordsFolder: defaultRecordsFolder.value,
-      versionOneSettingsFile: defaultVersionOneSettingsFile.value,
-      exceptionsFile: defaultExceptionsFile.value,
-      exceptionsFolder: defaultExceptionsFolder.value,
-    });
+    assert(areRepoPaths(TOOL_PATHS));
+    const node = createNodePorts(TOOL_PATHS);
     vi.mocked(node.git.textInBase).mockReturnValue({
       outcome: "ok",
       value: { presence: "absent-from-base" },
@@ -912,20 +758,8 @@ describe("createToolPorts", () => {
     assert(commit.outcome === "ok");
     const settingsFile = createRepoPath("config/hone.config.json");
     assert(settingsFile.outcome === "ok");
-    const defaultRecordsFolder = createRepoPath("hone-records");
-    assert(defaultRecordsFolder.outcome === "ok");
-    const defaultVersionOneSettingsFile = createRepoPath("disciplines.json");
-    assert(defaultVersionOneSettingsFile.outcome === "ok");
-    const defaultExceptionsFile = createRepoPath("discipline-exceptions.json");
-    assert(defaultExceptionsFile.outcome === "ok");
-    const defaultExceptionsFolder = createRepoPath("discipline-exceptions");
-    assert(defaultExceptionsFolder.outcome === "ok");
-    const node = createNodePorts({
-      recordsFolder: defaultRecordsFolder.value,
-      versionOneSettingsFile: defaultVersionOneSettingsFile.value,
-      exceptionsFile: defaultExceptionsFile.value,
-      exceptionsFolder: defaultExceptionsFolder.value,
-    });
+    assert(areRepoPaths(TOOL_PATHS));
+    const node = createNodePorts(TOOL_PATHS);
     vi.mocked(node.git.textInBase).mockReturnValue({
       outcome: "ok",
       value: { presence: "absent-from-base" },

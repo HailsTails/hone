@@ -14,7 +14,6 @@ import {
   mapCheckToEnvironment,
 } from "./node-adapter.ts";
 
-const PATH_NAME = "PATH";
 const TMPDIR_NAME = "TMPDIR";
 const TEMP_NAME = "TEMP";
 const TMP_NAME = "TMP";
@@ -464,18 +463,19 @@ describe("createHoneCommandPort run", () => {
 
 describe("mapCheckToEnvironment", () => {
   it("keeps the ambient variables, points every temporary-folder variable at the sample's folder, and adds the given variables", () => {
+    const pathName = "PATH";
     const temporaryFolder = createAbsoluteRoot("/work/copy/.hone-speed-temporary");
     assert(temporaryFolder.outcome === "ok");
 
     const environment = mapCheckToEnvironment({
-      ambient: { [PATH_NAME]: "/usr/bin", [TMPDIR_NAME]: "/tmp" },
+      ambient: { [pathName]: "/usr/bin", [TMPDIR_NAME]: "/tmp" },
       temporaryFolder: temporaryFolder.value,
       nodeOptions: [],
       variables: { [OXLINT_LAUNCHES_NAME]: "/work/copy/.hone-speed-temporary/oxlint-launches" },
     });
 
     expect(environment).toEqual({
-      [PATH_NAME]: "/usr/bin",
+      [pathName]: "/usr/bin",
       [TMPDIR_NAME]: "/work/copy/.hone-speed-temporary",
       [TEMP_NAME]: "/work/copy/.hone-speed-temporary",
       [TMP_NAME]: "/work/copy/.hone-speed-temporary",

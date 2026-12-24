@@ -2,6 +2,7 @@ import { assert, describe, expect, it, vi } from "vitest";
 
 import type { AbsolutePath } from "../../../domain/repository/absolute-path-types.ts";
 import { createAbsoluteRoot } from "../../../domain/repository/absolute-path.ts";
+import { areAbsolutePaths } from "../../../domain/repository/absolute-paths.ts";
 import type { EntryKindPort } from "../../ports/file-system/entry-kind-port.ts";
 import type { FileTextPort } from "../../ports/file-system/file-text-port.ts";
 import type { PathPort } from "../../ports/host/path-port.ts";
@@ -45,21 +46,19 @@ const createWritten = (paths: {
 
 describe("proofWriteEffectsOf", () => {
   it("creates the missing folders shallowest first, then the new files, then replaces each config with its original kept", () => {
-    const repo = createAbsoluteRoot(REPO);
-    assert(repo.outcome === "ok");
-    const recordsFolder = createAbsoluteRoot(RECORDS_FOLDER);
-    assert(recordsFolder.outcome === "ok");
-    const debtFolder = createAbsoluteRoot(DEBT_FOLDER);
-    assert(debtFolder.outcome === "ok");
-    const debtFilePath = createAbsoluteRoot(DEBT_FILE);
-    assert(debtFilePath.outcome === "ok");
-    const config = createAbsoluteRoot(CONFIG);
-    assert(config.outcome === "ok");
-    const packageConfig = createAbsoluteRoot("/repo/packages/a/eslint.config.mjs");
-    assert(packageConfig.outcome === "ok");
-    const debtFile = { path: debtFilePath.value, text: "debt text" };
-    const rewrittenConfig = { path: config.value, text: "rewritten config" };
-    const rewrittenPackageConfig = { path: packageConfig.value, text: "rewritten package config" };
+    const absolutePaths = {
+      repo: REPO,
+      recordsFolder: RECORDS_FOLDER,
+      debtFolder: DEBT_FOLDER,
+      debtFilePath: DEBT_FILE,
+      config: CONFIG,
+      packageConfig: "/repo/packages/a/eslint.config.mjs",
+    };
+    assert(areAbsolutePaths(absolutePaths));
+    const { repo, recordsFolder, debtFolder, debtFilePath, config, packageConfig } = absolutePaths;
+    const debtFile = { path: debtFilePath, text: "debt text" };
+    const rewrittenConfig = { path: config, text: "rewritten config" };
+    const rewrittenPackageConfig = { path: packageConfig, text: "rewritten package config" };
     const kindOf = vi
       .fn<EntryKindPort["kindOf"]>()
       .mockReturnValueOnce("absent")
@@ -71,9 +70,9 @@ describe("proofWriteEffectsOf", () => {
       .mockReturnValue({ outcome: "ok", value: ORIGINAL_CONFIG });
     const directoryOf = vi
       .fn<PathPort["directoryOf"]>()
-      .mockReturnValueOnce(debtFolder.value)
-      .mockReturnValueOnce(recordsFolder.value)
-      .mockReturnValueOnce(repo.value);
+      .mockReturnValueOnce(debtFolder)
+      .mockReturnValueOnce(recordsFolder)
+      .mockReturnValueOnce(repo);
 
     const effects = proofWriteEffectsOf({
       queries: { fileText: { read }, entryKind: { kindOf }, path: { directoryOf } },
@@ -84,30 +83,20 @@ describe("proofWriteEffectsOf", () => {
     expect(effects).toEqual({
       outcome: "ok",
       value: [
-        { kind: "create-directory", path: recordsFolder.value },
-        { kind: "create-directory", path: debtFolder.value },
+        { kind: "create-directory", path: recordsFolder },
+        { kind: "create-directory", path: debtFolder },
         { kind: "create-file", path: debtFile.path, text: "debt text" },
-        {
-          kind: "replace-file",
-          path: config.value,
-          text: "rewritten config",
-          original: ORIGINAL_CONFIG,
-        },
-        {
-          kind: "replace-file",
-          path: packageConfig.value,
-          text: "rewritten package config",
-          original: ORIGINAL_CONFIG,
-        },
+        { kind: "replace-file", ...rewrittenConfig, original: ORIGINAL_CONFIG },
+        { kind: "replace-file", ...rewrittenPackageConfig, original: ORIGINAL_CONFIG },
       ],
     });
     expect(kindOf.mock.calls).toEqual([
       [{ path: debtFile.path }],
-      [{ path: debtFolder.value }],
-      [{ path: recordsFolder.value }],
-      [{ path: repo.value }],
+      [{ path: debtFolder }],
+      [{ path: recordsFolder }],
+      [{ path: repo }],
     ]);
-    expect(read.mock.calls).toEqual([[{ path: config.value }], [{ path: packageConfig.value }]]);
+    expect(read.mock.calls).toEqual([[{ path: config }], [{ path: packageConfig }]]);
   });
 
   it("creates no folder that already exists", () => {

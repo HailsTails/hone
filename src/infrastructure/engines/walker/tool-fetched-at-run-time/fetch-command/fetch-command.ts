@@ -166,17 +166,13 @@ const commandFileOf = (file: WalkerFile["file"]): CommandFile => {
 
 const fileCommandsOf = (file: WalkerFile & { readonly kind: CommandFile }): Commands => {
   const source = dependencySourceOf({ ...file, accepts: file.kind === "shell" ? SHELL : WORKFLOW });
-  return source.outcome === "failed"
-    ? source
-    : {
-        outcome: "ok",
-        value:
-          source.value === undefined
-            ? undefined
-            : file.kind === "gitlab"
-              ? gitlabCommandsOf(source.value)
-              : sourceCommandsOf({ source: source.value, kind: file.kind }),
-      };
+  if (source.outcome === "failed") return source;
+  if (source.value === undefined) return { outcome: "ok", value: undefined };
+  const commands =
+    file.kind === "gitlab"
+      ? gitlabCommandsOf(source.value)
+      : sourceCommandsOf({ source: source.value, kind: file.kind });
+  return { outcome: "ok", value: commands };
 };
 
 export const check: WalkerPiece = {

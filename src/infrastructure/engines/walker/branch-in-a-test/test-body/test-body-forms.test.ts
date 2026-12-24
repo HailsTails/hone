@@ -1667,9 +1667,7 @@ describe("the walker on a call passed to expect", () => {
       const observed = observeWalkerFile({
         file: {
           file: filePath.value,
-          readText: vi
-            .fn<WalkerFile["readText"]>()
-            .mockReturnValue({ outcome: "ok", value: source }),
+          readText: () => ({ outcome: "ok", value: source }),
         },
         pieces: [{ modulePath: PIECE_ROOT, bindings, check: prepared.value }],
         parse: loaded.value,

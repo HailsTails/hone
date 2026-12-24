@@ -13,6 +13,7 @@ import {
   type VersionOneClause,
 } from "../../../domain/records/upgrade/version-one-clauses.ts";
 import { createAbsoluteRoot } from "../../../domain/repository/absolute-path.ts";
+import { areAbsolutePaths } from "../../../domain/repository/absolute-paths.ts";
 import { createRepoPath } from "../../../domain/repository/repo-path.ts";
 import type { ClauseAddress, TeamRuleSet } from "../../../domain/rule-set/clause-address-types.ts";
 import { TOOL_RULE_SET, createMemberClauseIndex } from "../../../domain/rule-set/clause-address.ts";
@@ -348,14 +349,14 @@ describe("createNamedVersionOneEnginePass", () => {
     const loops = createClauseAddress("CD-15#loops");
     assert(loops.outcome === "ok");
     const fixtures = createPassFixtures({ loops: loops.value });
-    const repoRoot = createAbsoluteRoot(REPO);
-    assert(repoRoot.outcome === "ok");
-    const installRoot = createAbsoluteRoot(INSTALL);
-    assert(installRoot.outcome === "ok");
+    const absolutePaths = { repoRoot: REPO, installRoot: INSTALL };
+    assert(areAbsolutePaths(absolutePaths));
+    const { installRoot } = absolutePaths;
     const projectionFile = createRepoPath("disciplines.eslint.mjs");
     assert(projectionFile.outcome === "ok");
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
+    const location = { ...fixtures.walkerLocation, installRoot };
     const walkerPiece = createWalkerPiece(firstEdition.value);
     const loopBinding: CheckBinding = { ...LOOP_BINDING, edition: firstEdition.value };
     const measureVersionOne = vi.fn<NamedVersionOnePassRequest["measureVersionOne"]>();
@@ -368,12 +369,11 @@ describe("createNamedVersionOneEnginePass", () => {
     });
     const pass = createNamedVersionOneEnginePass({
       ...fixtures.input,
-      repoRoot: repoRoot.value,
-      installRoot: installRoot.value,
+      ...absolutePaths,
       versionOne: createVersionOneContent({ tool: fixtures.upgradeCatalogue, teams: [] }),
       sources: {
         ...fixtures.input.sources,
-        ruleSetRoot: vi.fn().mockReturnValue({ outcome: "ok", value: installRoot.value }),
+        ruleSetRoot: vi.fn().mockReturnValue({ outcome: "ok", value: installRoot }),
         catalogue: vi.fn().mockReturnValue(fixtures.catalogueHeld),
       },
       readPiece: vi.fn().mockReturnValue({ outcome: "ok", value: walkerPiece }),
@@ -394,14 +394,10 @@ describe("createNamedVersionOneEnginePass", () => {
         runs: [{ mechanism: "walker", coverableKinds: [], nativeExceptions: [] }],
       },
     });
-    expect(load).toHaveBeenCalledExactlyOnceWith({
-      ...fixtures.walkerLocation,
-      installRoot: installRoot.value,
-    });
+    expect(load).toHaveBeenCalledExactlyOnceWith(location);
     expect(run).toHaveBeenCalledExactlyOnceWith({
       ...EMPTY_TREE_RUN,
-      repoRoot: repoRoot.value,
-      installRoot: installRoot.value,
+      ...absolutePaths,
       bindings: [loopBinding],
       checks: [WALKER_JUDGED_LOOP],
     });

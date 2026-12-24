@@ -35,6 +35,7 @@ import type { CheckForfeiture, RunReport } from "../../domain/report/run-report.
 import { createCommit } from "../../domain/repository/commit.ts";
 import type { RepoPath } from "../../domain/repository/repo-path-types.ts";
 import { createRepoPath } from "../../domain/repository/repo-path.ts";
+import { areRepoPaths } from "../../domain/repository/repo-paths.ts";
 import type { TouchedSet } from "../../domain/repository/touched-set.ts";
 import type { TeamRuleSet } from "../../domain/rule-set/clause-address-types.ts";
 import { TOOL_RULE_SET } from "../../domain/rule-set/clause-address.ts";
@@ -556,6 +557,13 @@ const EMPTY_REPORT: RunReport = {
   symptoms: [],
 };
 
+const REPORTED_FILES = {
+  fileA: "src/a.ts",
+  fileB: "src/b.ts",
+  projectionFile: "hone.eslint.mjs",
+  debtFile: "hone-records/debt/claimed-type.json",
+};
+
 describe("createNamedRunReport, findings and records", () => {
   it.each([
     { projection: "current", problems: [] },
@@ -754,13 +762,10 @@ describe("createNamedRunReport, findings and records", () => {
   });
 
   it("keeps the selected team owner when Hone declares the same local check", () => {
-    const fileA = createRepoPath("src/a.ts");
-    assert(fileA.outcome === "ok");
-    const fileB = createRepoPath("src/b.ts");
-    assert(fileB.outcome === "ok");
-    const projectionFile = createRepoPath("hone.eslint.mjs");
-    assert(projectionFile.outcome === "ok");
-    const castFinding = createCastFinding({ file: fileA.value });
+    const repoPaths = { fileA: "src/a.ts", fileB: "src/b.ts", projectionFile: "hone.eslint.mjs" };
+    assert(areRepoPaths(repoPaths));
+    const { fileA, fileB, projectionFile } = repoPaths;
+    const castFinding = createCastFinding({ file: fileA });
     const fixtures = createReportFixtures();
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
@@ -773,7 +778,7 @@ describe("createNamedRunReport, findings and records", () => {
       castSelection,
       acme,
     });
-    const teamHit: BoundCheckHit = { ...createCastHit({ file: fileA.value }), ruleSet: acme };
+    const teamHit: BoundCheckHit = { ...createCastHit({ file: fileA }), ruleSet: acme };
     const teamFinding = { ...castFinding, ruleSet: acme };
     const selection: RunReportRequest["selection"] = {
       ...fixtures.runRequest.selection,
@@ -787,7 +792,7 @@ describe("createNamedRunReport, findings and records", () => {
 
     const report = createNamedRunReport({
       ...fixtures.runRequest,
-      tracked: [fileA.value, fileB.value],
+      tracked: [fileA, fileB],
       selection,
       content: createRuleContent({ catalogues: [{ ruleSet: TOOL_RULE_SET, catalogue }] }),
       engines: createCheckEngines({
@@ -804,8 +809,8 @@ describe("createNamedRunReport, findings and records", () => {
         createEngineRun({
           hits: [teamHit],
           projection: "current",
-          fileA: fileA.value,
-          projectionFile: projectionFile.value,
+          fileA,
+          projectionFile,
         }),
       ],
     });
@@ -819,11 +824,10 @@ describe("createNamedRunReport, findings and records", () => {
   });
 
   it("counts measured findings for both owners of the same local check", () => {
-    const fileA = createRepoPath("src/a.ts");
-    assert(fileA.outcome === "ok");
-    const projectionFile = createRepoPath("hone.eslint.mjs");
-    assert(projectionFile.outcome === "ok");
-    const castHit = createCastHit({ file: fileA.value });
+    const repoPaths = { fileA: "src/a.ts", projectionFile: "hone.eslint.mjs" };
+    assert(areRepoPaths(repoPaths));
+    const { fileA } = repoPaths;
+    const castHit = createCastHit({ file: fileA });
     const fixtures = createReportFixtures();
     const pin = createCommit("5e1f00d5e1f00d5e1f00d5e1f00d5e1f00d5e1f0");
     const acme = createTeamRuleSet({ name: "acme" });
@@ -847,7 +851,7 @@ describe("createNamedRunReport, findings and records", () => {
     const engines = createCheckEngines({
       catalogues: [{ checks: [{ ...CAST_CHECK, heldSymptom: CLAIMED_TYPE }, teamCheck] }],
     });
-    const increased = { kind: "increased", ceiling: 0, observed: 1, files: [fileA.value] } as const;
+    const increased = { kind: "increased", ceiling: 0, observed: 1, files: [fileA] } as const;
 
     const report = createNamedRunReport({
       ...fixtures.runRequest,
@@ -856,24 +860,14 @@ describe("createNamedRunReport, findings and records", () => {
       selection: { ...fixtures.runRequest.selection, selected: [cast, selected] },
       touched: {
         measured: "pinned-ancestor",
-        paths: new Set([fileA.value]),
+        paths: new Set([fileA]),
         landingRevision: pin.value,
       },
-      changed: new Set([fileA.value]),
+      changed: new Set([fileA]),
       runs: [
-        createEngineRun({
-          hits: [castHit],
-          projection: "current",
-          fileA: fileA.value,
-          projectionFile: projectionFile.value,
-        }),
+        createEngineRun({ ...repoPaths, hits: [castHit], projection: "current" }),
         {
-          ...createEngineRun({
-            hits: [teamHit],
-            projection: "none",
-            fileA: fileA.value,
-            projectionFile: projectionFile.value,
-          }),
+          ...createEngineRun({ ...repoPaths, hits: [teamHit], projection: "none" }),
           mechanism: "walker",
         },
       ],
@@ -952,33 +946,28 @@ describe("createNamedRunReport, findings and records", () => {
   });
 
   it("reports a finding a record answers as answered, the record as not stale, and the findings the debt answers as its count", () => {
-    const fileA = createRepoPath("src/a.ts");
-    assert(fileA.outcome === "ok");
-    const fileB = createRepoPath("src/b.ts");
-    assert(fileB.outcome === "ok");
-    const projectionFile = createRepoPath("hone.eslint.mjs");
-    assert(projectionFile.outcome === "ok");
-    const debtFile = createRepoPath("hone-records/debt/claimed-type.json");
-    assert(debtFile.outcome === "ok");
-    const castHit = createCastHit({ file: fileA.value });
-    const castFinding = createCastFinding({ file: fileA.value });
+    const repoPaths = REPORTED_FILES;
+    assert(areRepoPaths(repoPaths));
+    const { fileA, fileB, projectionFile, debtFile } = repoPaths;
+    const castHit = createCastHit({ file: fileA });
+    const castFinding = createCastFinding({ file: fileA });
     const { runRequest } = createReportFixtures();
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const selectsCast = createSelectsCast({ edition: firstEdition.value });
-    const debt = createDebtRecord({ file: fileA.value, index: 0, recordFile: debtFile.value });
+    const debt = createDebtRecord({ file: fileA, index: 0, recordFile: debtFile });
 
     const report = createNamedRunReport({
       ...runRequest,
-      tracked: [fileA.value, fileB.value],
+      tracked: [fileA, fileB],
       selection: selectsCast,
       records: { ...NO_RECORDS, records: [debt] },
       runs: [
         createEngineRun({
           hits: [castHit],
           projection: "current",
-          fileA: fileA.value,
-          projectionFile: projectionFile.value,
+          fileA,
+          projectionFile,
         }),
       ],
     });
@@ -1170,12 +1159,14 @@ describe("createNamedRunReport, findings and records", () => {
   });
 
   it("reports each authorised location binding a specific its check's edition does not report as stale, naming the edition its binding reports it from", () => {
-    const fileA = createRepoPath("src/a.ts");
-    assert(fileA.outcome === "ok");
-    const projectionFile = createRepoPath("hone.eslint.mjs");
-    assert(projectionFile.outcome === "ok");
-    const locationFile = createRepoPath("hone-records/authorised-locations/claimed-type.json");
-    assert(locationFile.outcome === "ok");
+    const repoPaths = {
+      fileA: "src/a.ts",
+      projectionFile: "hone.eslint.mjs",
+      locationFile: "hone-records/authorised-locations/claimed-type.json",
+    };
+    assert(areRepoPaths(repoPaths));
+    const { locationFile, ...engineFiles } = repoPaths;
+    const { fileA } = engineFiles;
     const { runRequest } = createReportFixtures();
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
@@ -1190,14 +1181,10 @@ describe("createNamedRunReport, findings and records", () => {
       ...createSelectsCast({ edition: firstEdition.value }),
       selected: [{ ...castSelection, binding: castBinding }],
     };
-    const location = createCarriedLocation({
-      file: fileA.value,
-      index: 0,
-      recordFile: locationFile.value,
-    });
-    const castHit = createCastHit({ file: fileA.value });
+    const location = createCarriedLocation({ file: fileA, index: 0, recordFile: locationFile });
+    const castHit = createCastHit({ file: fileA });
     const unreported = { specific: "target-type", check: "claimed-type#cast-expressions" } as const;
-    const castFinding = createCastFinding({ file: fileA.value });
+    const castFinding = createCastFinding({ file: fileA });
     const answer = createTouchedDebtAnswer({
       findings: [castFinding],
       lacking: [],
@@ -1208,14 +1195,7 @@ describe("createNamedRunReport, findings and records", () => {
       ...runRequest,
       answer,
       selection: selectsCast,
-      runs: [
-        createEngineRun({
-          hits: [castHit],
-          projection: "current",
-          fileA: fileA.value,
-          projectionFile: projectionFile.value,
-        }),
-      ],
+      runs: [createEngineRun({ ...engineFiles, hits: [castHit], projection: "current" })],
     });
 
     expect(report).toEqual({
@@ -1237,25 +1217,20 @@ describe("createNamedRunReport, findings and records", () => {
   });
 
   it("reports a record that answers nothing as stale", () => {
-    const fileA = createRepoPath("src/a.ts");
-    assert(fileA.outcome === "ok");
-    const fileB = createRepoPath("src/b.ts");
-    assert(fileB.outcome === "ok");
-    const projectionFile = createRepoPath("hone.eslint.mjs");
-    assert(projectionFile.outcome === "ok");
-    const debtFile = createRepoPath("hone-records/debt/claimed-type.json");
-    assert(debtFile.outcome === "ok");
-    const castHit = createCastHit({ file: fileA.value });
-    const castFinding = createCastFinding({ file: fileA.value });
+    const repoPaths = REPORTED_FILES;
+    assert(areRepoPaths(repoPaths));
+    const { fileA, fileB, projectionFile, debtFile } = repoPaths;
+    const castHit = createCastHit({ file: fileA });
+    const castFinding = createCastFinding({ file: fileA });
     const { runRequest } = createReportFixtures();
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const selectsCast = createSelectsCast({ edition: firstEdition.value });
-    const debt = createDebtRecord({ file: fileB.value, index: 0, recordFile: debtFile.value });
+    const debt = createDebtRecord({ file: fileB, index: 0, recordFile: debtFile });
 
     const report = createNamedRunReport({
       ...runRequest,
-      tracked: [fileA.value, fileB.value],
+      tracked: [fileA, fileB],
       selection: selectsCast,
       records: { ...NO_RECORDS, records: [debt] },
       runs: [
@@ -1263,12 +1238,12 @@ describe("createNamedRunReport, findings and records", () => {
           ...createEngineRun({
             hits: [castHit],
             projection: "current",
-            fileA: fileA.value,
-            projectionFile: projectionFile.value,
+            fileA,
+            projectionFile,
           }),
           measured: [
-            { check: CAST_HIT.check, file: fileA.value, ruleSet: TOOL_RULE_SET },
-            { check: CAST_HIT.check, file: fileB.value, ruleSet: TOOL_RULE_SET },
+            { check: CAST_HIT.check, file: fileA, ruleSet: TOOL_RULE_SET },
+            { check: CAST_HIT.check, file: fileB, ruleSet: TOOL_RULE_SET },
           ],
         },
       ],
@@ -1284,31 +1259,26 @@ describe("createNamedRunReport, findings and records", () => {
   });
 
   it("calls a record unjudged for its file, not stale, when the engine measuring its check was not in effect, since nothing was measured", () => {
-    const fileA = createRepoPath("src/a.ts");
-    assert(fileA.outcome === "ok");
-    const fileB = createRepoPath("src/b.ts");
-    assert(fileB.outcome === "ok");
-    const projectionFile = createRepoPath("hone.eslint.mjs");
-    assert(projectionFile.outcome === "ok");
-    const debtFile = createRepoPath("hone-records/debt/claimed-type.json");
-    assert(debtFile.outcome === "ok");
+    const repoPaths = REPORTED_FILES;
+    assert(areRepoPaths(repoPaths));
+    const { fileA, fileB, projectionFile, debtFile } = repoPaths;
     const { runRequest } = createReportFixtures();
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const selectsCast = createSelectsCast({ edition: firstEdition.value });
-    const debt = createDebtRecord({ file: fileA.value, index: 0, recordFile: debtFile.value });
+    const debt = createDebtRecord({ file: fileA, index: 0, recordFile: debtFile });
 
     const report = createNamedRunReport({
       ...runRequest,
-      tracked: [fileA.value, fileB.value],
+      tracked: [fileA, fileB],
       selection: selectsCast,
       records: { ...NO_RECORDS, records: [debt] },
       runs: [
         createEngineRun({
           hits: [],
           projection: "not-included",
-          fileA: fileA.value,
-          projectionFile: projectionFile.value,
+          fileA,
+          projectionFile,
         }),
       ],
     });
@@ -1321,7 +1291,7 @@ describe("createNamedRunReport, findings and records", () => {
           kind: "engine-not-run",
           engine: ESLINT_ENGINE,
           projection: "not-included",
-          file: projectionFile.value,
+          file: projectionFile,
           recovery: { kind: "engine-instructions", detail: "the projected rules must come last" },
         },
       ],
@@ -1380,31 +1350,26 @@ describe("createNamedRunReport, findings and records", () => {
   });
 
   it("calls a record unjudged for its file, not stale, when the projection is out of date and the engine linted nothing, and says the engine measured nothing beside the out-of-date problem", () => {
-    const fileA = createRepoPath("src/a.ts");
-    assert(fileA.outcome === "ok");
-    const fileB = createRepoPath("src/b.ts");
-    assert(fileB.outcome === "ok");
-    const projectionFile = createRepoPath("hone.eslint.mjs");
-    assert(projectionFile.outcome === "ok");
-    const debtFile = createRepoPath("hone-records/debt/claimed-type.json");
-    assert(debtFile.outcome === "ok");
+    const repoPaths = REPORTED_FILES;
+    assert(areRepoPaths(repoPaths));
+    const { fileA, fileB, projectionFile, debtFile } = repoPaths;
     const { runRequest } = createReportFixtures();
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const selectsCast = createSelectsCast({ edition: firstEdition.value });
-    const debt = createDebtRecord({ file: fileA.value, index: 0, recordFile: debtFile.value });
+    const debt = createDebtRecord({ file: fileA, index: 0, recordFile: debtFile });
 
     const report = createNamedRunReport({
       ...runRequest,
-      tracked: [fileA.value, fileB.value],
+      tracked: [fileA, fileB],
       selection: selectsCast,
       records: { ...NO_RECORDS, records: [debt] },
       runs: [
         createEngineRun({
           hits: [],
           projection: "out-of-date",
-          fileA: fileA.value,
-          projectionFile: projectionFile.value,
+          fileA,
+          projectionFile,
         }),
       ],
     });
@@ -1420,30 +1385,25 @@ describe("createNamedRunReport, findings and records", () => {
           scope: "projection",
           engine: ESLINT_ENGINE,
           state: "out-of-date",
-          file: projectionFile.value,
+          file: projectionFile,
         },
       ],
     });
   });
 
   it("calls a record stale once the engine measured its check at its file and nothing credited it", () => {
-    const fileA = createRepoPath("src/a.ts");
-    assert(fileA.outcome === "ok");
-    const fileB = createRepoPath("src/b.ts");
-    assert(fileB.outcome === "ok");
-    const projectionFile = createRepoPath("hone.eslint.mjs");
-    assert(projectionFile.outcome === "ok");
-    const debtFile = createRepoPath("hone-records/debt/claimed-type.json");
-    assert(debtFile.outcome === "ok");
+    const repoPaths = REPORTED_FILES;
+    assert(areRepoPaths(repoPaths));
+    const { fileA, fileB, projectionFile, debtFile } = repoPaths;
     const { runRequest } = createReportFixtures();
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const selectsCast = createSelectsCast({ edition: firstEdition.value });
-    const debt = createDebtRecord({ file: fileB.value, index: 0, recordFile: debtFile.value });
+    const debt = createDebtRecord({ file: fileB, index: 0, recordFile: debtFile });
 
     const report = createNamedRunReport({
       ...runRequest,
-      tracked: [fileA.value, fileB.value],
+      tracked: [fileA, fileB],
       selection: selectsCast,
       records: { ...NO_RECORDS, records: [debt] },
       runs: [
@@ -1451,11 +1411,11 @@ describe("createNamedRunReport, findings and records", () => {
           ...createEngineRun({
             hits: [],
             projection: "current",
-            fileA: fileA.value,
-            projectionFile: projectionFile.value,
+            fileA,
+            projectionFile,
           }),
           measured: [
-            { check: "claimed-type#cast-expressions", file: fileB.value, ruleSet: TOOL_RULE_SET },
+            { check: "claimed-type#cast-expressions", file: fileB, ruleSet: TOOL_RULE_SET },
           ],
         },
       ],
@@ -1468,35 +1428,30 @@ describe("createNamedRunReport, findings and records", () => {
   });
 
   it("calls a record stale when its file is no longer in the tree, since no run can measure a file that is gone", () => {
-    const fileA = createRepoPath("src/a.ts");
-    assert(fileA.outcome === "ok");
-    const fileB = createRepoPath("src/b.ts");
-    assert(fileB.outcome === "ok");
-    const projectionFile = createRepoPath("hone.eslint.mjs");
-    assert(projectionFile.outcome === "ok");
-    const debtFile = createRepoPath("hone-records/debt/claimed-type.json");
-    assert(debtFile.outcome === "ok");
+    const repoPaths = REPORTED_FILES;
+    assert(areRepoPaths(repoPaths));
+    const { fileA, fileB, projectionFile, debtFile } = repoPaths;
     const { runRequest } = createReportFixtures();
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const selectsCast = createSelectsCast({ edition: firstEdition.value });
-    const debt = createDebtRecord({ file: fileA.value, index: 0, recordFile: debtFile.value });
+    const debt = createDebtRecord({ file: fileA, index: 0, recordFile: debtFile });
 
     const report = createNamedRunReport({
       ...runRequest,
       selection: selectsCast,
-      tracked: [fileB.value],
+      tracked: [fileB],
       records: { ...NO_RECORDS, records: [debt] },
       runs: [
         {
           ...createEngineRun({
             hits: [],
             projection: "current",
-            fileA: fileA.value,
-            projectionFile: projectionFile.value,
+            fileA,
+            projectionFile,
           }),
           measured: [
-            { check: "claimed-type#cast-expressions", file: fileB.value, ruleSet: TOOL_RULE_SET },
+            { check: "claimed-type#cast-expressions", file: fileB, ruleSet: TOOL_RULE_SET },
           ],
         },
       ],
@@ -1509,36 +1464,31 @@ describe("createNamedRunReport, findings and records", () => {
   });
 
   it("calls a record stale when the settings exclude its file, which is still in the repository but out of what is checked", () => {
-    const fileA = createRepoPath("src/a.ts");
-    assert(fileA.outcome === "ok");
-    const fileB = createRepoPath("src/b.ts");
-    assert(fileB.outcome === "ok");
-    const projectionFile = createRepoPath("hone.eslint.mjs");
-    assert(projectionFile.outcome === "ok");
-    const debtFile = createRepoPath("hone-records/debt/claimed-type.json");
-    assert(debtFile.outcome === "ok");
+    const repoPaths = REPORTED_FILES;
+    assert(areRepoPaths(repoPaths));
+    const { fileA, fileB, projectionFile, debtFile } = repoPaths;
     const { runRequest } = createReportFixtures();
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const selectsCast = createSelectsCast({ edition: firstEdition.value });
-    const debt = createDebtRecord({ file: fileA.value, index: 0, recordFile: debtFile.value });
+    const debt = createDebtRecord({ file: fileA, index: 0, recordFile: debtFile });
 
     const report = createNamedRunReport({
       ...runRequest,
       selection: selectsCast,
-      excluded: [fileA.value],
-      tracked: [fileB.value],
+      excluded: [fileA],
+      tracked: [fileB],
       records: { ...NO_RECORDS, records: [debt] },
       runs: [
         {
           ...createEngineRun({
             hits: [],
             projection: "current",
-            fileA: fileA.value,
-            projectionFile: projectionFile.value,
+            fileA,
+            projectionFile,
           }),
           measured: [
-            { check: "claimed-type#cast-expressions", file: fileB.value, ruleSet: TOOL_RULE_SET },
+            { check: "claimed-type#cast-expressions", file: fileB, ruleSet: TOOL_RULE_SET },
           ],
         },
       ],
@@ -1546,7 +1496,7 @@ describe("createNamedRunReport, findings and records", () => {
 
     expect(report).toEqual({
       ...EMPTY_REPORT,
-      excluded: [fileA.value],
+      excluded: [fileA],
       stale: [{ kind: "record", record: { placed: debt, reason: "file-excluded" } }],
     });
   });
@@ -1604,19 +1554,14 @@ describe("createNamedRunReport, findings and records", () => {
   });
 
   it("calls a record stale when generated holds its file and its check reads generated", () => {
-    const fileA = createRepoPath("src/a.ts");
-    assert(fileA.outcome === "ok");
-    const fileB = createRepoPath("src/b.ts");
-    assert(fileB.outcome === "ok");
-    const projectionFile = createRepoPath("hone.eslint.mjs");
-    assert(projectionFile.outcome === "ok");
-    const debtFile = createRepoPath("hone-records/debt/claimed-type.json");
-    assert(debtFile.outcome === "ok");
+    const repoPaths = REPORTED_FILES;
+    assert(areRepoPaths(repoPaths));
+    const { fileA, fileB, projectionFile, debtFile } = repoPaths;
     const { runRequest } = createReportFixtures();
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const cast = createCastSelection({ edition: firstEdition.value });
-    const debt = createDebtRecord({ file: fileA.value, index: 0, recordFile: debtFile.value });
+    const debt = createDebtRecord({ file: fileA, index: 0, recordFile: debtFile });
 
     const report = createNamedRunReport({
       ...runRequest,
@@ -1624,19 +1569,19 @@ describe("createNamedRunReport, findings and records", () => {
         ...createSelectsCast({ edition: firstEdition.value }),
         selected: [{ ...cast, binding: { ...cast.binding, conventions: ["generated"] } }],
       },
-      generated: [{ files: [fileA.value], outsideParty: "openapi" }],
-      tracked: [fileA.value, fileB.value],
+      generated: [{ files: [fileA], outsideParty: "openapi" }],
+      tracked: [fileA, fileB],
       records: { ...NO_RECORDS, records: [debt] },
       runs: [
         {
           ...createEngineRun({
             hits: [],
             projection: "current",
-            fileA: fileA.value,
-            projectionFile: projectionFile.value,
+            fileA,
+            projectionFile,
           }),
           measured: [
-            { check: "claimed-type#cast-expressions", file: fileB.value, ruleSet: TOOL_RULE_SET },
+            { check: "claimed-type#cast-expressions", file: fileB, ruleSet: TOOL_RULE_SET },
           ],
         },
       ],
@@ -1696,23 +1641,18 @@ describe("createNamedRunReport, findings and records", () => {
   });
 
   it("calls a record unjudged for its file, not stale, when the engine measured other files but not its file", () => {
-    const fileA = createRepoPath("src/a.ts");
-    assert(fileA.outcome === "ok");
-    const fileB = createRepoPath("src/b.ts");
-    assert(fileB.outcome === "ok");
-    const projectionFile = createRepoPath("hone.eslint.mjs");
-    assert(projectionFile.outcome === "ok");
-    const debtFile = createRepoPath("hone-records/debt/claimed-type.json");
-    assert(debtFile.outcome === "ok");
+    const repoPaths = REPORTED_FILES;
+    assert(areRepoPaths(repoPaths));
+    const { fileA, fileB, projectionFile, debtFile } = repoPaths;
     const { runRequest } = createReportFixtures();
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const selectsCast = createSelectsCast({ edition: firstEdition.value });
-    const debt = createDebtRecord({ file: fileB.value, index: 0, recordFile: debtFile.value });
+    const debt = createDebtRecord({ file: fileB, index: 0, recordFile: debtFile });
 
     const report = createNamedRunReport({
       ...runRequest,
-      tracked: [fileA.value, fileB.value],
+      tracked: [fileA, fileB],
       selection: selectsCast,
       records: { ...NO_RECORDS, records: [debt] },
       runs: [
@@ -1720,11 +1660,11 @@ describe("createNamedRunReport, findings and records", () => {
           ...createEngineRun({
             hits: [],
             projection: "current",
-            fileA: fileA.value,
-            projectionFile: projectionFile.value,
+            fileA,
+            projectionFile,
           }),
           measured: [
-            { check: "claimed-type#cast-expressions", file: fileA.value, ruleSet: TOOL_RULE_SET },
+            { check: "claimed-type#cast-expressions", file: fileA, ruleSet: TOOL_RULE_SET },
           ],
         },
       ],
@@ -1737,34 +1677,29 @@ describe("createNamedRunReport, findings and records", () => {
   });
 
   it("reports debt on a file the change touched as forfeited, and the finding it held as unanswered", () => {
-    const fileA = createRepoPath("src/a.ts");
-    assert(fileA.outcome === "ok");
-    const fileB = createRepoPath("src/b.ts");
-    assert(fileB.outcome === "ok");
-    const projectionFile = createRepoPath("hone.eslint.mjs");
-    assert(projectionFile.outcome === "ok");
-    const debtFile = createRepoPath("hone-records/debt/claimed-type.json");
-    assert(debtFile.outcome === "ok");
-    const castHit = createCastHit({ file: fileA.value });
-    const castFinding = createCastFinding({ file: fileA.value });
+    const repoPaths = REPORTED_FILES;
+    assert(areRepoPaths(repoPaths));
+    const { fileA, fileB, projectionFile, debtFile } = repoPaths;
+    const castHit = createCastHit({ file: fileA });
+    const castFinding = createCastFinding({ file: fileA });
     const { runRequest } = createReportFixtures();
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const selectsCast = createSelectsCast({ edition: firstEdition.value });
-    const debt = createDebtRecord({ file: fileA.value, index: 0, recordFile: debtFile.value });
+    const debt = createDebtRecord({ file: fileA, index: 0, recordFile: debtFile });
 
     const report = createNamedRunReport({
       ...runRequest,
-      tracked: [fileA.value, fileB.value],
+      tracked: [fileA, fileB],
       selection: selectsCast,
-      touched: { measured: "yes", paths: new Set([fileA.value]) },
+      touched: { measured: "yes", paths: new Set([fileA]) },
       records: { ...NO_RECORDS, records: [debt] },
       runs: [
         createEngineRun({
           hits: [castHit],
           projection: "current",
-          fileA: fileA.value,
-          projectionFile: projectionFile.value,
+          fileA,
+          projectionFile,
         }),
       ],
     });
@@ -2743,13 +2678,10 @@ it("refuses unmeasured files in the engine's verified scope", () => {
 });
 
 it("refuses a stale projection in the engine's verified scope", () => {
-  const fileA = createRepoPath("src/a.ts");
-  assert(fileA.outcome === "ok");
-  const fileB = createRepoPath("src/b.ts");
-  assert(fileB.outcome === "ok");
-  const projectionFile = createRepoPath("hone.eslint.mjs");
-  assert(projectionFile.outcome === "ok");
-  const castHit = createCastHit({ file: fileA.value });
+  const files = { fileA: "src/a.ts", fileB: "src/b.ts", projectionFile: "hone.eslint.mjs" };
+  assert(areRepoPaths(files));
+  const { fileA, fileB, projectionFile } = files;
+  const castHit = createCastHit({ file: fileA });
   const { runRequest } = createReportFixtures();
   const landingCommit = createCommit("5e1f00d5e1f00d5e1f00d5e1f00d5e1f00d5e1f0");
   assert(landingCommit.outcome === "ok");
@@ -2760,13 +2692,13 @@ it("refuses a stale projection in the engine's verified scope", () => {
     ...createEngineRun({
       hits: [],
       projection: "current",
-      fileA: fileA.value,
-      projectionFile: projectionFile.value,
+      fileA,
+      projectionFile,
     }),
     coverage: {
       kind: "scoped",
-      candidateFiles: [fileA.value, fileB.value],
-      inapplicable: [{ check: CAST_HIT.check, file: fileB.value, ruleSet: TOOL_RULE_SET }],
+      candidateFiles: [fileA, fileB],
+      inapplicable: [{ check: CAST_HIT.check, file: fileB, ruleSet: TOOL_RULE_SET }],
     },
     measured: [castHit],
   };
@@ -2778,14 +2710,14 @@ it("refuses a stale projection in the engine's verified scope", () => {
       paths: new Set(),
       landingRevision: landingCommit.value,
     },
-    changed: new Set([fileA.value, fileB.value]),
-    tracked: [fileA.value, fileB.value],
+    changed: new Set([fileA, fileB]),
+    tracked: [fileA, fileB],
     selection: selectsCast,
   };
 
   const report = createNamedRunReport({
     ...request,
-    runs: [{ ...run, projection: "out-of-date", projectionFile: projectionFile.value }],
+    runs: [{ ...run, projection: "out-of-date", projectionFile }],
   });
 
   expect(report).toEqual({
@@ -2797,7 +2729,7 @@ it("refuses a stale projection in the engine's verified scope", () => {
         scope: "projection",
         engine: ESLINT_ENGINE,
         state: "out-of-date",
-        file: projectionFile.value,
+        file: projectionFile,
       },
     ],
     checkTotals: [],

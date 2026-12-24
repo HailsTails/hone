@@ -2,7 +2,7 @@ import { assert, describe, expect, it, vi } from "vitest";
 
 import { createCatalogueName } from "../../../domain/language-layer/catalogue-name.ts";
 import type { RepoPath } from "../../../domain/repository/repo-path-types.ts";
-import { createRepoPath } from "../../../domain/repository/repo-path.ts";
+import { areRepoPaths } from "../../../domain/repository/repo-paths.ts";
 import type { ClauseAddress } from "../../../domain/rule-set/clause-address-types.ts";
 import { createClauseAddress } from "../../../domain/rule-set/create-clause-address.ts";
 import { createEdition } from "../../../domain/rule-set/create-edition.ts";
@@ -58,24 +58,26 @@ const createDrafts = (request: {
   };
 };
 
+const PIECE_FILES = {
+  folder: "acme/mechanisms/audit/ACME-2",
+  scratchModule: "scratch.ts",
+  patternFile: "helpers/pattern.ts",
+};
+
 describe("pieceFolderFilesOf", () => {
   it("moves a folder only one clause uses into that clause's check, each file through the import rewriter", () => {
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const scratchClause = createClauseAddress("acme/ACME-2#scratch-files");
     assert(scratchClause.outcome === "ok");
-    const folder = createRepoPath("acme/mechanisms/audit/ACME-2");
-    assert(folder.outcome === "ok");
-    const scratchModule = createRepoPath("scratch.ts");
-    assert(scratchModule.outcome === "ok");
-    const patternFile = createRepoPath("helpers/pattern.ts");
-    assert(patternFile.outcome === "ok");
+    assert(areRepoPaths(PIECE_FILES));
+    const { folder, scratchModule, patternFile } = PIECE_FILES;
     const scratch = createScratch({
       edition: firstEdition.value,
       clause: scratchClause.value,
-      folder: folder.value,
-      scratchModule: scratchModule.value,
-      patternFile: patternFile.value,
+      folder,
+      scratchModule,
+      patternFile,
     });
     const scratchFile = createCatalogueName("scratch-file");
     assert(scratchFile.outcome === "ok");
@@ -126,28 +128,23 @@ describe("pieceFolderFilesOf", () => {
     assert(scratchClause.outcome === "ok");
     const draftClause = createClauseAddress("acme/ACME-2#draft-files");
     assert(draftClause.outcome === "ok");
-    const folder = createRepoPath("acme/mechanisms/audit/ACME-2");
-    assert(folder.outcome === "ok");
-    const scratchModule = createRepoPath("scratch.ts");
-    assert(scratchModule.outcome === "ok");
-    const patternFile = createRepoPath("helpers/pattern.ts");
-    assert(patternFile.outcome === "ok");
-    const draftsModule = createRepoPath("drafts.ts");
-    assert(draftsModule.outcome === "ok");
+    const repoPaths = { ...PIECE_FILES, draftsModule: "drafts.ts" };
+    assert(areRepoPaths(repoPaths));
+    const { folder, scratchModule, patternFile, draftsModule } = repoPaths;
     const scratch = createScratch({
       edition: firstEdition.value,
       clause: scratchClause.value,
-      folder: folder.value,
-      scratchModule: scratchModule.value,
-      patternFile: patternFile.value,
+      folder,
+      scratchModule,
+      patternFile,
     });
     const drafts = createDrafts({
       edition: firstEdition.value,
       clause: draftClause.value,
-      folder: folder.value,
-      scratchModule: scratchModule.value,
-      patternFile: patternFile.value,
-      draftsModule: draftsModule.value,
+      folder,
+      scratchModule,
+      patternFile,
+      draftsModule,
     });
     const scratchFile = createCatalogueName("scratch-file");
     assert(scratchFile.outcome === "ok");
@@ -195,28 +192,23 @@ describe("pieceFolderFilesOf", () => {
     assert(scratchClause.outcome === "ok");
     const draftClause = createClauseAddress("acme/ACME-2#draft-files");
     assert(draftClause.outcome === "ok");
-    const folder = createRepoPath("acme/mechanisms/audit/ACME-2");
-    assert(folder.outcome === "ok");
-    const scratchModule = createRepoPath("scratch.ts");
-    assert(scratchModule.outcome === "ok");
-    const patternFile = createRepoPath("helpers/pattern.ts");
-    assert(patternFile.outcome === "ok");
-    const draftsModule = createRepoPath("drafts.ts");
-    assert(draftsModule.outcome === "ok");
+    const repoPaths = { ...PIECE_FILES, draftsModule: "drafts.ts" };
+    assert(areRepoPaths(repoPaths));
+    const { folder, scratchModule, patternFile, draftsModule } = repoPaths;
     const scratch = createScratch({
       edition: firstEdition.value,
       clause: scratchClause.value,
-      folder: folder.value,
-      scratchModule: scratchModule.value,
-      patternFile: patternFile.value,
+      folder,
+      scratchModule,
+      patternFile,
     });
     const drafts = createDrafts({
       edition: firstEdition.value,
       clause: draftClause.value,
-      folder: folder.value,
-      scratchModule: scratchModule.value,
-      patternFile: patternFile.value,
-      draftsModule: draftsModule.value,
+      folder,
+      scratchModule,
+      patternFile,
+      draftsModule,
     });
     const scratchFile = createCatalogueName("scratch-file");
     assert(scratchFile.outcome === "ok");
@@ -259,18 +251,14 @@ describe("pieceFolderFilesOf", () => {
     assert(firstEdition.outcome === "ok");
     const scratchClause = createClauseAddress("acme/ACME-2#scratch-files");
     assert(scratchClause.outcome === "ok");
-    const folder = createRepoPath("acme/mechanisms/audit/ACME-2");
-    assert(folder.outcome === "ok");
-    const scratchModule = createRepoPath("scratch.ts");
-    assert(scratchModule.outcome === "ok");
-    const patternFile = createRepoPath("helpers/pattern.ts");
-    assert(patternFile.outcome === "ok");
+    assert(areRepoPaths(PIECE_FILES));
+    const { folder, scratchModule, patternFile } = PIECE_FILES;
     const scratch = createScratch({
       edition: firstEdition.value,
       clause: scratchClause.value,
-      folder: folder.value,
-      scratchModule: scratchModule.value,
-      patternFile: patternFile.value,
+      folder,
+      scratchModule,
+      patternFile,
     });
     const scratchFile = createCatalogueName("scratch-file");
     assert(scratchFile.outcome === "ok");
@@ -305,18 +293,14 @@ describe("pieceFolderFilesOf", () => {
     assert(firstEdition.outcome === "ok");
     const scratchClause = createClauseAddress("acme/ACME-2#scratch-files");
     assert(scratchClause.outcome === "ok");
-    const folder = createRepoPath("acme/mechanisms/audit/ACME-2");
-    assert(folder.outcome === "ok");
-    const scratchModule = createRepoPath("scratch.ts");
-    assert(scratchModule.outcome === "ok");
-    const patternFile = createRepoPath("helpers/pattern.ts");
-    assert(patternFile.outcome === "ok");
+    assert(areRepoPaths(PIECE_FILES));
+    const { folder, scratchModule, patternFile } = PIECE_FILES;
     const scratch = createScratch({
       edition: firstEdition.value,
       clause: scratchClause.value,
-      folder: folder.value,
-      scratchModule: scratchModule.value,
-      patternFile: patternFile.value,
+      folder,
+      scratchModule,
+      patternFile,
     });
     const scratchFile = createCatalogueName("scratch-file");
     assert(scratchFile.outcome === "ok");

@@ -9,6 +9,7 @@ import type {
 } from "../../language-layer/symptom-catalogue.ts";
 import type { RepoPath } from "../../repository/repo-path-types.ts";
 import { createRepoPath } from "../../repository/repo-path.ts";
+import { areRepoPaths } from "../../repository/repo-paths.ts";
 import type { ClauseAddress } from "../../rule-set/clause-address-types.ts";
 import { clauseAddressText, createClauseIndex } from "../../rule-set/clause-address.ts";
 import { createClauseAddress } from "../../rule-set/create-clause-address.ts";
@@ -182,7 +183,7 @@ const TESTS_NEED_IT_ENTRY = {
   reason: "the tests need it",
 } as const;
 
-const createBareLoopsInput = (request: {
+const createFileCarveOutInput = (request: {
   readonly clause: ClauseAddress;
   readonly file: RepoPath;
   readonly answer: CarveOutAnswer;
@@ -245,6 +246,8 @@ const createFixtures = (clauses: {
     clauseWideOnLoops,
   };
 };
+
+const MAPPING_PATHS = { recordsFolder: RECORDS_FOLDER, srcA: SRC_A };
 
 describe("createMappedRecords carrying a file carve-out as stated debt", () => {
   it("writes a debt at the check the carve-out answered in the file, its reason as the note", () => {
@@ -646,10 +649,8 @@ describe("createMappedRecords carrying what version 2 has no field for", () => {
       loops: loops.value,
       testBody: testBody.value,
     });
-    const recordsFolder = createRepoPath(RECORDS_FOLDER);
-    assert(recordsFolder.outcome === "ok");
-    const srcA = createRepoPath(SRC_A);
-    assert(srcA.outcome === "ok");
+    assert(areRepoPaths(MAPPING_PATHS));
+    const { recordsFolder, srcA } = MAPPING_PATHS;
 
     const provenance: InheritedDebtProvenance = {
       kind: "inherited-debt",
@@ -664,12 +665,12 @@ describe("createMappedRecords carrying what version 2 has no field for", () => {
     } as const;
     const carriedLine = createCarriedDebtLine({
       clause: loops.value,
-      file: srcA.value,
+      file: srcA,
       check: LOOPS_ADDRESS,
     });
 
     const mapped = createMappedRecords({
-      recordsFolder: recordsFolder.value,
+      recordsFolder,
       confinedOutsideDependencies: [],
       versionOne: { clauseChecks },
       inputs: [
@@ -679,7 +680,7 @@ describe("createMappedRecords carrying what version 2 has no field for", () => {
             kind: "file-carve-out",
             clause: loops.value,
             mechanism: AUDIT,
-            file: srcA.value,
+            file: srcA,
             provenance,
           },
           entry,
@@ -1296,10 +1297,8 @@ describe("createMappedRecords carrying an authorised location whose symptom now 
       page: "claimed-type/unlisted-cast-site.md",
       findingSpecifics: ["target-type"],
     } satisfies Check;
-    const recordsFolder = createRepoPath(RECORDS_FOLDER);
-    assert(recordsFolder.outcome === "ok");
-    const srcA = createRepoPath(SRC_A);
-    assert(srcA.outcome === "ok");
+    assert(areRepoPaths(MAPPING_PATHS));
+    const { recordsFolder, srcA } = MAPPING_PATHS;
     const entry = {
       kind: "authorised-location",
       clause: "CD-1#casts",
@@ -1308,13 +1307,13 @@ describe("createMappedRecords carrying an authorised location whose symptom now 
     } as const;
     const locationInput = createLocationInput({
       clause: casts.value,
-      file: srcA.value,
+      file: srcA,
       entry,
       answer: WHOLE_CLAUSE,
     });
     const carriedLine = createCarriedLocationLine({
       clause: casts.value,
-      file: srcA.value,
+      file: srcA,
       check: { name: "unlisted-cast-site", symptom: { ruleSet: "hone", name: "claimed-type" } },
     });
     const checks = createClauseIndex({
@@ -1322,7 +1321,7 @@ describe("createMappedRecords carrying an authorised location whose symptom now 
     });
 
     const mapped = createMappedRecords({
-      recordsFolder: recordsFolder.value,
+      recordsFolder,
       confinedOutsideDependencies: ["uuid"],
       versionOne: { clauseChecks: checks },
       inputs: [locationInput],
@@ -1396,7 +1395,7 @@ describe("createMappedRecords leaving a clause-wide carve-out to the debt record
     assert(recordsFolder.outcome === "ok");
     const srcA = createRepoPath(SRC_A);
     assert(srcA.outcome === "ok");
-    const bareLoopsInput = createBareLoopsInput({
+    const bareLoopsInput = createFileCarveOutInput({
       clause: loops.value,
       file: srcA.value,
       answer: { credit: "findings", checks: [LOOP_KEYWORD_LOOPS] },
@@ -1608,57 +1607,31 @@ describe("createMappedRecords ordering", () => {
       loops: loops.value,
       testBody: testBody.value,
     });
-    const recordsFolder = createRepoPath(RECORDS_FOLDER);
-    assert(recordsFolder.outcome === "ok");
-    const srcB = createRepoPath("src/b.ts");
-    assert(srcB.outcome === "ok");
-    const srcA = createRepoPath(SRC_A);
-    assert(srcA.outcome === "ok");
-    const srcBInput = createBareLoopsInput({
-      clause: loops.value,
-      file: srcB.value,
-      answer: findingsOnLoops,
-    });
-    const srcAInput = createBareLoopsInput({
-      clause: loops.value,
-      file: srcA.value,
-      answer: findingsOnLoops,
+    const paths = { ...MAPPING_PATHS, srcB: "src/b.ts" };
+    assert(areRepoPaths(paths));
+    const { recordsFolder, srcB, srcA } = paths;
+    const loopsInput = { clause: loops.value, answer: findingsOnLoops };
+    const srcBInput = createFileCarveOutInput({ ...loopsInput, file: srcB });
+    const srcAInput = createFileCarveOutInput({ ...loopsInput, file: srcA });
+    const rebindingInput = createFileCarveOutInput({
+      clause: testBody.value,
+      file: srcB,
+      answer: { credit: "findings", checks: [REBINDING_CHECK] },
     });
     const rebindingLine = createStatedDebtLine({
       clause: testBody.value,
-      file: srcB.value,
+      file: srcB,
       check: REBINDING_ADDRESS,
     });
-    const srcBLoopsLine = createStatedDebtLine({
-      clause: loops.value,
-      file: srcB.value,
-      check: LOOPS_ADDRESS,
-    });
-    const srcALoopsLine = createStatedDebtLine({
-      clause: loops.value,
-      file: srcA.value,
-      check: LOOPS_ADDRESS,
-    });
+    const loopsLine = { clause: loops.value, check: LOOPS_ADDRESS };
+    const srcBLoopsLine = createStatedDebtLine({ ...loopsLine, file: srcB });
+    const srcALoopsLine = createStatedDebtLine({ ...loopsLine, file: srcA });
 
     const mapped = createMappedRecords({
-      recordsFolder: recordsFolder.value,
+      recordsFolder,
       confinedOutsideDependencies: [],
       versionOne: { clauseChecks },
-      inputs: [
-        {
-          kind: "file-carve-out",
-          record: {
-            kind: "file-carve-out",
-            clause: testBody.value,
-            mechanism: AUDIT,
-            file: srcB.value,
-          },
-          entry: { kind: "file-carve-out", clause: "CD-27#test-body-logic", file: "src/b.ts" },
-          answer: { credit: "findings", checks: [REBINDING_CHECK] },
-        },
-        srcBInput,
-        srcAInput,
-      ],
+      inputs: [rebindingInput, srcBInput, srcAInput],
     });
 
     expect(mapped).toEqual({

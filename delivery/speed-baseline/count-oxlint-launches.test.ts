@@ -1,23 +1,38 @@
 import { assert, describe, expect, it, vi } from "vitest";
 
-import { createAbsoluteRoot } from "../../src/domain/repository/absolute-path.ts";
+import { areAbsolutePaths } from "../../src/domain/repository/absolute-paths.ts";
 import { countOxlintLaunches, type LaunchCountStages } from "./count-oxlint-launches.ts";
 
 const RESOLVED_HONE = "/work/side/node_modules/hone";
 const TREES = { baseline: "4b825dc6", head: "9c1185a5" };
 
+const SAMPLE_PATHS = {
+  baseline: "/b",
+  baselineEntry: "/b/hone.js",
+  head: "/h",
+  headEntry: "/h/hone.js",
+  sample: "/s",
+  sampleTemporary: "/t",
+  repoRoot: "/r",
+};
+
+const HEAD_SAMPLE = {
+  head: "/work/head",
+  headEntry: "/work/head/hone.js",
+  sample: "/work/samples/5",
+  repoRoot: "/work/large-repo",
+};
+
 describe("countOxlintLaunches", () => {
   it("counts nothing, and writes no sample, when the sample runs no check on oxlint", () => {
-    const baseline = createAbsoluteRoot("/b");
-    assert(baseline.outcome === "ok");
-    const baselineEntry = createAbsoluteRoot("/b/hone.js");
-    assert(baselineEntry.outcome === "ok");
-    const head = createAbsoluteRoot("/h");
-    assert(head.outcome === "ok");
-    const headEntry = createAbsoluteRoot("/h/hone.js");
-    assert(headEntry.outcome === "ok");
-    const repoRoot = createAbsoluteRoot("/r");
-    assert(repoRoot.outcome === "ok");
+    const paths = {
+      baseline: "/b",
+      baselineEntry: "/b/hone.js",
+      head: "/h",
+      headEntry: "/h/hone.js",
+      repoRoot: "/r",
+    };
+    assert(areAbsolutePaths(paths));
     const writeSample = vi.fn<LaunchCountStages["writeSample"]>();
     const countLaunches = vi.fn<LaunchCountStages["countLaunches"]>();
 
@@ -27,14 +42,14 @@ describe("countOxlintLaunches", () => {
         countLaunches,
         removeSample: vi.fn<LaunchCountStages["removeSample"]>(),
       },
-      repo: repoRoot.value,
+      repo: paths.repoRoot,
       installs: {
         baseline: {
-          directory: baseline.value,
-          command: baselineEntry.value,
+          directory: paths.baseline,
+          command: paths.baselineEntry,
           resolvedHone: RESOLVED_HONE,
         },
-        head: { directory: head.value, command: headEntry.value, resolvedHone: RESOLVED_HONE },
+        head: { directory: paths.head, command: paths.headEntry, resolvedHone: RESOLVED_HONE },
       },
       trees: TREES,
       baseRevision: "a4af1c897",
@@ -54,24 +69,12 @@ describe("countOxlintLaunches", () => {
   });
 
   it("counts each side's launches in its own sample, then removes it", () => {
-    const baseline = createAbsoluteRoot("/b");
-    assert(baseline.outcome === "ok");
-    const baselineEntry = createAbsoluteRoot("/b/hone.js");
-    assert(baselineEntry.outcome === "ok");
-    const head = createAbsoluteRoot("/h");
-    assert(head.outcome === "ok");
-    const headEntry = createAbsoluteRoot("/h/hone.js");
-    assert(headEntry.outcome === "ok");
-    const sample = createAbsoluteRoot("/s");
-    assert(sample.outcome === "ok");
-    const sampleTemporary = createAbsoluteRoot("/t");
-    assert(sampleTemporary.outcome === "ok");
-    const repoRoot = createAbsoluteRoot("/r");
-    assert(repoRoot.outcome === "ok");
+    const paths = SAMPLE_PATHS;
+    assert(areAbsolutePaths(paths));
     const writeSample = vi.fn<LaunchCountStages["writeSample"]>().mockReturnValue({
       kind: "written",
-      copy: sample.value,
-      temporaryFolder: sampleTemporary.value,
+      copy: paths.sample,
+      temporaryFolder: paths.sampleTemporary,
       setUpMilliseconds: 2_000,
     });
     const countLaunches = vi.fn<LaunchCountStages["countLaunches"]>();
@@ -81,14 +84,14 @@ describe("countOxlintLaunches", () => {
 
     const counts = countOxlintLaunches({
       stages: { writeSample, countLaunches, removeSample },
-      repo: repoRoot.value,
+      repo: paths.repoRoot,
       installs: {
         baseline: {
-          directory: baseline.value,
-          command: baselineEntry.value,
+          directory: paths.baseline,
+          command: paths.baselineEntry,
           resolvedHone: RESOLVED_HONE,
         },
-        head: { directory: head.value, command: headEntry.value, resolvedHone: RESOLVED_HONE },
+        head: { directory: paths.head, command: paths.headEntry, resolvedHone: RESOLVED_HONE },
       },
       trees: TREES,
       baseRevision: "a4af1c897",
@@ -117,32 +120,20 @@ describe("countOxlintLaunches", () => {
   });
 
   it("writes each side's sample with that side's install and tree", () => {
-    const baseline = createAbsoluteRoot("/b");
-    assert(baseline.outcome === "ok");
-    const baselineEntry = createAbsoluteRoot("/b/hone.js");
-    assert(baselineEntry.outcome === "ok");
-    const head = createAbsoluteRoot("/h");
-    assert(head.outcome === "ok");
-    const headEntry = createAbsoluteRoot("/h/hone.js");
-    assert(headEntry.outcome === "ok");
-    const sample = createAbsoluteRoot("/s");
-    assert(sample.outcome === "ok");
-    const sampleTemporary = createAbsoluteRoot("/t");
-    assert(sampleTemporary.outcome === "ok");
-    const repoRoot = createAbsoluteRoot("/r");
-    assert(repoRoot.outcome === "ok");
+    const paths = SAMPLE_PATHS;
+    assert(areAbsolutePaths(paths));
     const installs = {
       baseline: {
-        directory: baseline.value,
-        command: baselineEntry.value,
+        directory: paths.baseline,
+        command: paths.baselineEntry,
         resolvedHone: RESOLVED_HONE,
       },
-      head: { directory: head.value, command: headEntry.value, resolvedHone: RESOLVED_HONE },
+      head: { directory: paths.head, command: paths.headEntry, resolvedHone: RESOLVED_HONE },
     };
     const writeSample = vi.fn<LaunchCountStages["writeSample"]>().mockReturnValue({
       kind: "written",
-      copy: sample.value,
-      temporaryFolder: sampleTemporary.value,
+      copy: paths.sample,
+      temporaryFolder: paths.sampleTemporary,
       setUpMilliseconds: 2_000,
     });
 
@@ -154,7 +145,7 @@ describe("countOxlintLaunches", () => {
           .mockReturnValue({ outcome: "ok", value: 23 }),
         removeSample: vi.fn<LaunchCountStages["removeSample"]>().mockReturnValue([]),
       },
-      repo: repoRoot.value,
+      repo: paths.repoRoot,
       installs,
       trees: TREES,
       baseRevision: "a4af1c897",
@@ -178,25 +169,23 @@ describe("countOxlintLaunches", () => {
   });
 
   it("names the side whose count failed, keeps its leftovers, and counts no further", () => {
-    const baseline = createAbsoluteRoot("/work/baseline");
-    assert(baseline.outcome === "ok");
-    const baselineEntry = createAbsoluteRoot("/work/baseline/hone.js");
-    assert(baselineEntry.outcome === "ok");
-    const sample = createAbsoluteRoot("/work/samples/5");
-    assert(sample.outcome === "ok");
-    const sampleTemporary = createAbsoluteRoot("/work/samples/5/.tmp");
-    assert(sampleTemporary.outcome === "ok");
-    const repoRoot = createAbsoluteRoot("/work/large-repo");
-    assert(repoRoot.outcome === "ok");
+    const paths = {
+      baseline: "/work/baseline",
+      baselineEntry: "/work/baseline/hone.js",
+      sample: "/work/samples/5",
+      sampleTemporary: "/work/samples/5/.tmp",
+      repoRoot: "/work/large-repo",
+    };
+    assert(areAbsolutePaths(paths));
     const install = {
-      directory: baseline.value,
-      command: baselineEntry.value,
+      directory: paths.baseline,
+      command: paths.baselineEntry,
       resolvedHone: RESOLVED_HONE,
     };
     const writeSample = vi.fn<LaunchCountStages["writeSample"]>().mockReturnValue({
       kind: "written",
-      copy: sample.value,
-      temporaryFolder: sampleTemporary.value,
+      copy: paths.sample,
+      temporaryFolder: paths.sampleTemporary,
       setUpMilliseconds: 2_000,
     });
 
@@ -210,10 +199,10 @@ describe("countOxlintLaunches", () => {
         removeSample: vi
           .fn<LaunchCountStages["removeSample"]>()
           .mockReturnValue([
-            { kind: "directory-unremoved", directory: sample.value, detail: "EBUSY" },
+            { kind: "directory-unremoved", directory: paths.sample, detail: "EBUSY" },
           ]),
       },
-      repo: repoRoot.value,
+      repo: paths.repoRoot,
       installs: { baseline: install, head: install },
       trees: TREES,
       baseRevision: "a4af1c897",
@@ -238,17 +227,11 @@ describe("countOxlintLaunches", () => {
   });
 
   it("removes a sample it could not finish writing, and counts nothing in it", () => {
-    const head = createAbsoluteRoot("/work/head");
-    assert(head.outcome === "ok");
-    const headEntry = createAbsoluteRoot("/work/head/hone.js");
-    assert(headEntry.outcome === "ok");
-    const sample = createAbsoluteRoot("/work/samples/5");
-    assert(sample.outcome === "ok");
-    const repoRoot = createAbsoluteRoot("/work/large-repo");
-    assert(repoRoot.outcome === "ok");
+    const paths = HEAD_SAMPLE;
+    assert(areAbsolutePaths(paths));
     const install = {
-      directory: head.value,
-      command: headEntry.value,
+      directory: paths.head,
+      command: paths.headEntry,
       resolvedHone: RESOLVED_HONE,
     };
     const countLaunches = vi.fn<LaunchCountStages["countLaunches"]>();
@@ -258,13 +241,13 @@ describe("countOxlintLaunches", () => {
       stages: {
         writeSample: vi.fn<LaunchCountStages["writeSample"]>().mockReturnValue({
           kind: "unwritten",
-          copy: sample.value,
+          copy: paths.sample,
           refusal: { side: "baseline", failure: { kind: "lockfile-missing" } },
         }),
         countLaunches,
         removeSample,
       },
-      repo: repoRoot.value,
+      repo: paths.repoRoot,
       installs: { baseline: install, head: install },
       trees: TREES,
       baseRevision: "a4af1c897",
@@ -304,15 +287,15 @@ describe("countOxlintLaunches", () => {
   });
 
   it("removes nothing when no sample could be placed", () => {
-    const head = createAbsoluteRoot("/work/head");
-    assert(head.outcome === "ok");
-    const headEntry = createAbsoluteRoot("/work/head/hone.js");
-    assert(headEntry.outcome === "ok");
-    const repoRoot = createAbsoluteRoot("/work/large-repo");
-    assert(repoRoot.outcome === "ok");
+    const paths = {
+      head: "/work/head",
+      headEntry: "/work/head/hone.js",
+      repoRoot: "/work/large-repo",
+    };
+    assert(areAbsolutePaths(paths));
     const install = {
-      directory: head.value,
-      command: headEntry.value,
+      directory: paths.head,
+      command: paths.headEntry,
       resolvedHone: RESOLVED_HONE,
     };
     const removeSample = vi.fn<LaunchCountStages["removeSample"]>();
@@ -326,7 +309,7 @@ describe("countOxlintLaunches", () => {
         countLaunches: vi.fn<LaunchCountStages["countLaunches"]>(),
         removeSample,
       },
-      repo: repoRoot.value,
+      repo: paths.repoRoot,
       installs: { baseline: install, head: install },
       trees: TREES,
       baseRevision: "a4af1c897",
@@ -353,19 +336,11 @@ describe("countOxlintLaunches", () => {
   });
 
   it("keeps the baseline's leftovers when the head's count fails", () => {
-    const head = createAbsoluteRoot("/work/head");
-    assert(head.outcome === "ok");
-    const headEntry = createAbsoluteRoot("/work/head/hone.js");
-    assert(headEntry.outcome === "ok");
-    const sample = createAbsoluteRoot("/work/samples/5");
-    assert(sample.outcome === "ok");
-    const sampleTemporary = createAbsoluteRoot("/work/samples/5/.tmp");
-    assert(sampleTemporary.outcome === "ok");
-    const repoRoot = createAbsoluteRoot("/work/large-repo");
-    assert(repoRoot.outcome === "ok");
+    const paths = { ...HEAD_SAMPLE, sampleTemporary: "/work/samples/5/.tmp" };
+    assert(areAbsolutePaths(paths));
     const install = {
-      directory: head.value,
-      command: headEntry.value,
+      directory: paths.head,
+      command: paths.headEntry,
       resolvedHone: RESOLVED_HONE,
     };
     const countLaunches = vi.fn<LaunchCountStages["countLaunches"]>();
@@ -373,7 +348,7 @@ describe("countOxlintLaunches", () => {
     countLaunches.mockReturnValueOnce({ outcome: "failed", error: { kind: "cpu-time-missing" } });
     const removeSample = vi.fn<LaunchCountStages["removeSample"]>();
     removeSample.mockReturnValueOnce([
-      { kind: "directory-unremoved", directory: sample.value, detail: "EBUSY" },
+      { kind: "directory-unremoved", directory: paths.sample, detail: "EBUSY" },
     ]);
     removeSample.mockReturnValueOnce([]);
 
@@ -381,14 +356,14 @@ describe("countOxlintLaunches", () => {
       stages: {
         writeSample: vi.fn<LaunchCountStages["writeSample"]>().mockReturnValue({
           kind: "written",
-          copy: sample.value,
-          temporaryFolder: sampleTemporary.value,
+          copy: paths.sample,
+          temporaryFolder: paths.sampleTemporary,
           setUpMilliseconds: 2_000,
         }),
         countLaunches,
         removeSample,
       },
-      repo: repoRoot.value,
+      repo: paths.repoRoot,
       installs: { baseline: install, head: install },
       trees: TREES,
       baseRevision: "a4af1c897",

@@ -6,6 +6,7 @@ import {
 } from "../../application/ports/settings/settings-file-format.ts";
 import type { RepoPath } from "../../domain/repository/repo-path-types.ts";
 import { createRepoPath } from "../../domain/repository/repo-path.ts";
+import { areRepoPaths } from "../../domain/repository/repo-paths.ts";
 import { createRuleSetName } from "../../domain/rule-set/create-rule-set-name.ts";
 import type { RuleSetName } from "../../domain/rule-set/identifier-types.ts";
 import { DEFAULT_CONVENTIONS } from "../../domain/settings/conventions.ts";
@@ -657,16 +658,14 @@ describe("mapSettingsToDocument", () => {
   });
 
   it("writes every field of a full settings file", () => {
-    const vendor = createRepoPath("vendor");
-    assert(vendor.outcome === "ok");
-    const teamRules = createRepoPath("tools/hone-rules");
-    assert(teamRules.outcome === "ok");
-    const web = createRepoPath("web");
-    assert(web.outcome === "ok");
-    const domain = createRepoPath("src/domain");
-    assert(domain.outcome === "ok");
-    const adapters = createRepoPath("src/adapters");
-    assert(adapters.outcome === "ok");
+    const paths = {
+      vendor: "vendor",
+      teamRules: "tools/hone-rules",
+      web: "web",
+      domain: "src/domain",
+      adapters: "src/adapters",
+    };
+    assert(areRepoPaths(paths));
     const team = createRuleSetName("team");
     assert(team.outcome === "ok");
     const local = createRuleSetName("local");
@@ -674,11 +673,7 @@ describe("mapSettingsToDocument", () => {
     const fullFile = createFullSettings({
       team: team.value,
       local: local.value,
-      vendor: vendor.value,
-      teamRules: teamRules.value,
-      web: web.value,
-      domain: domain.value,
-      adapters: adapters.value,
+      ...paths,
     });
 
     const wire = mapSettingsToDocument({ settings: fullFile, stated: [] });

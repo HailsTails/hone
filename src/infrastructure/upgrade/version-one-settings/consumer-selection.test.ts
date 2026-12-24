@@ -4,6 +4,7 @@ import type { PathPort } from "../../../application/ports/host/path-port.ts";
 import type { LocatedPieceFile } from "../../../application/ports/rule-set/rule-set-files.ts";
 import type { LoadFailure } from "../../../domain/report/load-failure.ts";
 import { createAbsoluteRoot } from "../../../domain/repository/absolute-path.ts";
+import { areAbsolutePaths } from "../../../domain/repository/absolute-paths.ts";
 import type { RepoPath } from "../../../domain/repository/repo-path-types.ts";
 import { createRepoPath } from "../../../domain/repository/repo-path.ts";
 import type { Result } from "../../../domain/result.ts";
@@ -1641,10 +1642,8 @@ describe("selectionFrom settling each clause's edition", () => {
     assert(classSyntax.outcome === "ok");
     const abstractSyntax = createClauseAddress("CD-14#abstract-syntax");
     assert(abstractSyntax.outcome === "ok");
-    const repoRoot = createAbsoluteRoot(REPO_ROOT);
-    assert(repoRoot.outcome === "ok");
-    const installRoot = createAbsoluteRoot(INSTALL_ROOT);
-    assert(installRoot.outcome === "ok");
+    const roots = { repoRoot: REPO_ROOT, installRoot: INSTALL_ROOT };
+    assert(areAbsolutePaths(roots));
     const rules = editionedRules();
     const file: ConsumerSelectionFile = {
       ...SELECTION_DEFAULTS,
@@ -1664,8 +1663,7 @@ describe("selectionFrom settling each clause's edition", () => {
     const reading = selectionFrom({
       ruleSetFiles: rules,
       path: POSIX_PATH,
-      repoRoot: repoRoot.value,
-      installRoot: installRoot.value,
+      ...roots,
       moduleExtension: ".ts",
       file,
       filePath: SELECTION_PATH,

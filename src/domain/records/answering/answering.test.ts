@@ -20,6 +20,7 @@ import type { Commit } from "../../repository/commit-types.ts";
 import { createCommit } from "../../repository/commit.ts";
 import type { RepoPath } from "../../repository/repo-path-types.ts";
 import { createRepoPath } from "../../repository/repo-path.ts";
+import { areRepoPaths } from "../../repository/repo-paths.ts";
 import type { TouchedSet } from "../../repository/touched-set.ts";
 import { TOOL_RULE_SET } from "../../rule-set/clause-address.ts";
 import { createRuleSetName } from "../../rule-set/create-rule-set-name.ts";
@@ -620,6 +621,13 @@ const NOTHING_ANSWERED = {
 };
 
 const OVER_COUNTED = { reason: "over-counted" } satisfies Pick<OverCountedDebt, "reason">;
+
+const ANSWERING_PATHS = {
+  fileA: FILE_A,
+  fileB: FILE_B,
+  idsAdapter: IDS_ADAPTER,
+  debtFile: DEBT_FILE,
+};
 
 describe("answerFindings with no records", () => {
   it("keeps every finding and lists nothing else", () => {
@@ -3668,36 +3676,26 @@ it("retains touched debt and totals each check across the changed files when a f
 it("holds a head debt count to what it answers when an outside-party location held only at head answers one of its three findings, with the check's total held at landing", () => {
   const landingCommit = createCommit("5e1f00d5e1f00d5e1f00d5e1f00d5e1f00d5e1f0");
   assert(landingCommit.outcome === "ok");
-  const fileA = createRepoPath(FILE_A);
-  assert(fileA.outcome === "ok");
-  const fileB = createRepoPath(FILE_B);
-  assert(fileB.outcome === "ok");
-  const idsAdapter = createRepoPath(IDS_ADAPTER);
-  assert(idsAdapter.outcome === "ok");
-  const debtFile = createRepoPath(DEBT_FILE);
-  assert(debtFile.outcome === "ok");
-  const importLocationsFile = createRepoPath(IMPORT_LOCATIONS_FILE);
-  assert(importLocationsFile.outcome === "ok");
+  const paths = { ...ANSWERING_PATHS, importLocationsFile: IMPORT_LOCATIONS_FILE };
+  assert(areRepoPaths(paths));
+  const { idsAdapter, debtFile } = paths;
   const debt: Debt = {
     kind: "debt",
     symptom: OUTSIDE_IMPORT,
     reach: { reaches: "one-check", check: IMPORT_OR_REQUIRE },
-    file: idsAdapter.value,
+    file: idsAdapter,
     holding: { held: "stated" },
     findings: 2,
   };
-  const head: PlacedRecord = { place: { file: debtFile.value, index: 0 }, record: debt };
-  const located = createLocatedUuidInIds({
-    idsAdapter: idsAdapter.value,
-    importLocationsFile: importLocationsFile.value,
-  });
+  const head: PlacedRecord = { place: { file: debtFile, index: 0 }, record: debt };
+  const located = createLocatedUuidInIds(paths);
   const uuid = {
-    ...createUuidImportInIds({ idsAdapter: idsAdapter.value }),
+    ...createUuidImportInIds(paths),
     specifics: { "outside-party": "uuid" },
   };
   const fs = { ...uuid, specifics: { "outside-party": "node:fs" } };
   const path = { ...uuid, specifics: { "outside-party": "node:path" } };
-  const pair = { check: uuid.check, file: idsAdapter.value, ruleSet: TOOL_RULE_SET };
+  const pair = { check: uuid.check, file: idsAdapter, ruleSet: TOOL_RULE_SET };
 
   const answering = answerCountedFindings({
     content: CATALOGUE_CONTENT,
@@ -3706,25 +3704,18 @@ it("holds a head debt count to what it answers when an outside-party location he
     findings: [uuid, fs, path],
     touched: {
       measured: "pinned-ancestor",
-      paths: new Set([idsAdapter.value]),
+      paths: new Set([idsAdapter]),
       landingRevision: landingCommit.value,
     },
     runs: [],
-    measurements: {
-      ...NOTHING_MEASURED,
-      tracked: createTracked({
-        fileA: fileA.value,
-        fileB: fileB.value,
-        idsAdapter: idsAdapter.value,
-      }),
-    },
+    measurements: { ...NOTHING_MEASURED, tracked: createTracked(paths) },
     readComparison: () => ({
       base: { measured: "yes", placements: [{ ...head, record: { ...debt, findings: 3 } }] },
       checks: [pair.check],
       coverage: { kind: "scoped", pairs: [pair], inapplicable: [] },
       measured: [pair],
       ...NO_DIRECTIVES,
-      changed: new Set([idsAdapter.value]),
+      changed: new Set([idsAdapter]),
       renamed: new Map(),
     }),
   });
@@ -3737,7 +3728,7 @@ it("holds a head debt count to what it answers when an outside-party location he
       { finding: fs, by: [head] },
       { finding: path, by: [head] },
     ],
-    checkTotals: [{ check: pair.check, landing: 3, observed: 3, files: [idsAdapter.value] }],
+    checkTotals: [{ check: pair.check, landing: 3, observed: 3, files: [idsAdapter] }],
     baselined: [],
     debtFindingCounts: createFindingCounts({ findings: [pair, pair] }),
     debtComparison: { revision: landingCommit.value, issues: [] },
@@ -3983,33 +3974,26 @@ describe("answerFindings, debt counts", () => {
   });
 
   it("counts every finding a debt answers beside a carried authorised location, so a count of all of them is not over-counted", () => {
-    const fileA = createRepoPath(FILE_A);
-    assert(fileA.outcome === "ok");
-    const fileB = createRepoPath(FILE_B);
-    assert(fileB.outcome === "ok");
-    const idsAdapter = createRepoPath(IDS_ADAPTER);
-    assert(idsAdapter.outcome === "ok");
-    const debtFile = createRepoPath(DEBT_FILE);
-    assert(debtFile.outcome === "ok");
-    const authorisedFile = createRepoPath(AUTHORISED_FILE);
-    assert(authorisedFile.outcome === "ok");
+    const paths = { ...ANSWERING_PATHS, authorisedFile: AUTHORISED_FILE };
+    assert(areRepoPaths(paths));
+    const { fileA, debtFile, authorisedFile } = paths;
     const debt: StatedDebt = {
       kind: "debt",
       symptom: AUTHORED_CLASS,
       reach: { reaches: "one-check", check: CLASS_SYNTAX },
-      file: fileA.value,
+      file: fileA,
       findings: 2,
       holding: { held: "stated" },
     };
-    const counted: PlacedRecord = { place: { file: debtFile.value, index: 0 }, record: debt };
-    const noClassInA = createNoClassInA({ fileA: fileA.value });
+    const counted: PlacedRecord = { place: { file: debtFile, index: 0 }, record: debt };
+    const noClassInA = createNoClassInA({ fileA });
     const secondClass: CheckFinding = {
       ...noClassInA,
       anchor: { line: 12, column: 1 },
     };
     const carriedClassInA = createCarriedClassInA({
-      fileA: fileA.value,
-      authorisedFile: authorisedFile.value,
+      fileA,
+      authorisedFile,
     });
 
     const answering = answerFindings({
@@ -4021,12 +4005,8 @@ describe("answerFindings, debt counts", () => {
       runs: [],
       measurements: {
         ...NOTHING_MEASURED,
-        runs: [createWalkerRun({ file: fileA.value })],
-        tracked: createTracked({
-          fileA: fileA.value,
-          fileB: fileB.value,
-          idsAdapter: idsAdapter.value,
-        }),
+        runs: [createWalkerRun({ file: fileA })],
+        tracked: createTracked(paths),
       },
     });
 
@@ -4035,8 +4015,8 @@ describe("answerFindings, debt counts", () => {
       unjudged: [{ placed: carriedClassInA, cause: "base-not-measured" }],
       debtFindingCounts: createFindingCounts({
         findings: [
-          { check: "authored-class-or-this#class-syntax", file: fileA.value },
-          { check: "authored-class-or-this#class-syntax", file: fileA.value },
+          { check: "authored-class-or-this#class-syntax", file: fileA },
+          { check: "authored-class-or-this#class-syntax", file: fileA },
         ],
       }),
       answered: [
@@ -4051,24 +4031,17 @@ describe("answerFindings, debt counts", () => {
   });
 
   it("counts a debt that only a native exception other than an inline disable holds as answering no finding", () => {
-    const fileA = createRepoPath(FILE_A);
-    assert(fileA.outcome === "ok");
-    const fileB = createRepoPath(FILE_B);
-    assert(fileB.outcome === "ok");
-    const idsAdapter = createRepoPath(IDS_ADAPTER);
-    assert(idsAdapter.outcome === "ok");
-    const debtFile = createRepoPath(DEBT_FILE);
-    assert(debtFile.outcome === "ok");
-    const eslintSuppressionsJson = createRepoPath("eslint-suppressions.json");
-    assert(eslintSuppressionsJson.outcome === "ok");
+    const paths = { ...ANSWERING_PATHS, eslintSuppressionsJson: "eslint-suppressions.json" };
+    assert(areRepoPaths(paths));
+    const { fileA, debtFile, eslintSuppressionsJson } = paths;
     const debt: StatedDebt = {
       kind: "debt",
       symptom: AUTHORED_CLASS,
       reach: { reaches: "one-check", check: CLASS_SYNTAX },
-      file: fileA.value,
+      file: fileA,
       holding: { held: "stated" },
     };
-    const uncounted: PlacedRecord = { place: { file: debtFile.value, index: 0 }, record: debt };
+    const uncounted: PlacedRecord = { place: { file: debtFile, index: 0 }, record: debt };
 
     const answering = answerFindings({
       content,
@@ -4084,8 +4057,8 @@ describe("answerFindings, debt counts", () => {
               ruleSet: "hone",
               kind: "suppression-entry",
               check: "authored-class-or-this#class-syntax",
-              file: fileA.value,
-              location: eslintSuppressionsJson.value,
+              file: fileA,
+              location: eslintSuppressionsJson,
             },
           ],
           coverableKinds: ["suppression-entry"],
@@ -4094,12 +4067,8 @@ describe("answerFindings, debt counts", () => {
       ],
       measurements: {
         ...NOTHING_MEASURED,
-        runs: [createWalkerRun({ file: fileA.value })],
-        tracked: createTracked({
-          fileA: fileA.value,
-          fileB: fileB.value,
-          idsAdapter: idsAdapter.value,
-        }),
+        runs: [createWalkerRun({ file: fileA })],
+        tracked: createTracked(paths),
       },
     });
 
@@ -4268,25 +4237,18 @@ describe("answerCountedFindings, a count just written", () => {
   it("finds a debt counted with every finding beside a carried authorised location neither over-counted nor increased, with nothing changed", () => {
     const landingCommit = createCommit("5e1f00d5e1f00d5e1f00d5e1f00d5e1f00d5e1f0");
     assert(landingCommit.outcome === "ok");
-    const fileA = createRepoPath(FILE_A);
-    assert(fileA.outcome === "ok");
-    const fileB = createRepoPath(FILE_B);
-    assert(fileB.outcome === "ok");
-    const idsAdapter = createRepoPath(IDS_ADAPTER);
-    assert(idsAdapter.outcome === "ok");
-    const debtFile = createRepoPath(DEBT_FILE);
-    assert(debtFile.outcome === "ok");
-    const authorisedFile = createRepoPath(AUTHORISED_FILE);
-    assert(authorisedFile.outcome === "ok");
+    const paths = { ...ANSWERING_PATHS, authorisedFile: AUTHORISED_FILE };
+    assert(areRepoPaths(paths));
+    const { fileA, debtFile, authorisedFile } = paths;
     const carried = createCarriedClassInA({
-      fileA: fileA.value,
-      authorisedFile: authorisedFile.value,
+      fileA,
+      authorisedFile,
     });
-    const noClassInA = createNoClassInA({ fileA: fileA.value });
-    const debt: StatedDebt = { ...CLASS_SYNTAX_DEBT, file: fileA.value, findings: 2 };
-    const counted: PlacedRecord = { place: { file: debtFile.value, index: 0 }, record: debt };
+    const noClassInA = createNoClassInA({ fileA });
+    const debt: StatedDebt = { ...CLASS_SYNTAX_DEBT, file: fileA, findings: 2 };
+    const counted: PlacedRecord = { place: { file: debtFile, index: 0 }, record: debt };
     const secondClass = { ...noClassInA, anchor: { line: 12, column: 1 } };
-    const pair = { check: noClassInA.check, file: fileA.value, ruleSet: TOOL_RULE_SET };
+    const pair = { check: noClassInA.check, file: fileA, ruleSet: TOOL_RULE_SET };
 
     const answering = answerCountedFindings({
       content: MIXED_CHECK_CONTENT,
@@ -4295,18 +4257,14 @@ describe("answerCountedFindings, a count just written", () => {
       findings: [noClassInA, secondClass],
       touched: {
         measured: "pinned-ancestor",
-        paths: new Set([fileA.value]),
+        paths: new Set([fileA]),
         landingRevision: landingCommit.value,
       },
       runs: [],
       measurements: {
         ...NOTHING_MEASURED,
-        runs: [createWalkerRun({ file: fileA.value })],
-        tracked: createTracked({
-          fileA: fileA.value,
-          fileB: fileB.value,
-          idsAdapter: idsAdapter.value,
-        }),
+        runs: [createWalkerRun({ file: fileA })],
+        tracked: createTracked(paths),
       },
       readComparison: () => ({
         base: { measured: "yes", placements: [carried, counted] },
@@ -4338,19 +4296,13 @@ describe("answerCountedFindings, a count just written", () => {
   it("observes for the comparison the same count it answers for a debt recorded below it, with nothing changed", () => {
     const landingCommit = createCommit("5e1f00d5e1f00d5e1f00d5e1f00d5e1f00d5e1f0");
     assert(landingCommit.outcome === "ok");
-    const fileA = createRepoPath(FILE_A);
-    assert(fileA.outcome === "ok");
-    const fileB = createRepoPath(FILE_B);
-    assert(fileB.outcome === "ok");
-    const idsAdapter = createRepoPath(IDS_ADAPTER);
-    assert(idsAdapter.outcome === "ok");
-    const debtFile = createRepoPath(DEBT_FILE);
-    assert(debtFile.outcome === "ok");
-    const noClassInA = createNoClassInA({ fileA: fileA.value });
-    const debt: StatedDebt = { ...CLASS_SYNTAX_DEBT, file: fileA.value, findings: 1 };
-    const counted: PlacedRecord = { place: { file: debtFile.value, index: 0 }, record: debt };
+    assert(areRepoPaths(ANSWERING_PATHS));
+    const { fileA, debtFile } = ANSWERING_PATHS;
+    const noClassInA = createNoClassInA({ fileA });
+    const debt: StatedDebt = { ...CLASS_SYNTAX_DEBT, file: fileA, findings: 1 };
+    const counted: PlacedRecord = { place: { file: debtFile, index: 0 }, record: debt };
     const secondClass = { ...noClassInA, anchor: { line: 12, column: 1 } };
-    const pair = { check: noClassInA.check, file: fileA.value, ruleSet: TOOL_RULE_SET };
+    const pair = { check: noClassInA.check, file: fileA, ruleSet: TOOL_RULE_SET };
 
     const answering = answerCountedFindings({
       content: MIXED_CHECK_CONTENT,
@@ -4359,18 +4311,14 @@ describe("answerCountedFindings, a count just written", () => {
       findings: [noClassInA, secondClass],
       touched: {
         measured: "pinned-ancestor",
-        paths: new Set([fileA.value]),
+        paths: new Set([fileA]),
         landingRevision: landingCommit.value,
       },
       runs: [],
       measurements: {
         ...NOTHING_MEASURED,
-        runs: [createWalkerRun({ file: fileA.value })],
-        tracked: createTracked({
-          fileA: fileA.value,
-          fileB: fileB.value,
-          idsAdapter: idsAdapter.value,
-        }),
+        runs: [createWalkerRun({ file: fileA })],
+        tracked: createTracked(ANSWERING_PATHS),
       },
       readComparison: () => ({
         base: { measured: "yes", placements: [counted] },
@@ -4378,7 +4326,7 @@ describe("answerCountedFindings, a count just written", () => {
         coverage: { kind: "scoped", pairs: [pair], inapplicable: [] },
         measured: [pair],
         ...NO_DIRECTIVES,
-        changed: new Set([fileA.value]),
+        changed: new Set([fileA]),
         renamed: new Map(),
       }),
     });
@@ -4392,13 +4340,11 @@ describe("answerCountedFindings, a count just written", () => {
         { finding: secondClass, by: [counted] },
       ],
       debtCounts: [{ place: counted.place, debt, ...TWO_ANSWERED }],
-      checkTotals: [{ check: pair.check, landing: 1, observed: 2, files: [fileA.value] }],
+      checkTotals: [{ check: pair.check, landing: 1, observed: 2, files: [fileA] }],
       baselined: [],
       debtComparison: {
         revision: landingCommit.value,
-        issues: [
-          { kind: "increased", check: pair.check, files: [fileA.value], ceiling: 1, observed: 2 },
-        ],
+        issues: [{ kind: "increased", check: pair.check, files: [fileA], ceiling: 1, observed: 2 }],
       },
     });
   });
@@ -4515,25 +4461,18 @@ describe("answerCountedFindings, a count just written", () => {
   it("holds a head debt count to the count it answers at head, which a location added at head pays, not to the landing-filtered count", () => {
     const landingCommit = createCommit("5e1f00d5e1f00d5e1f00d5e1f00d5e1f00d5e1f0");
     assert(landingCommit.outcome === "ok");
-    const fileA = createRepoPath(FILE_A);
-    assert(fileA.outcome === "ok");
-    const fileB = createRepoPath(FILE_B);
-    assert(fileB.outcome === "ok");
-    const idsAdapter = createRepoPath(IDS_ADAPTER);
-    assert(idsAdapter.outcome === "ok");
-    const debtFile = createRepoPath(DEBT_FILE);
-    assert(debtFile.outcome === "ok");
-    const authorisedFile = createRepoPath(AUTHORISED_FILE);
-    assert(authorisedFile.outcome === "ok");
-    const noClassInA = createNoClassInA({ fileA: fileA.value });
-    const debt: StatedDebt = { ...CLASS_SYNTAX_DEBT, file: fileA.value, findings: 0 };
-    const counted: PlacedRecord = { place: { file: debtFile.value, index: 0 }, record: debt };
+    const paths = { ...ANSWERING_PATHS, authorisedFile: AUTHORISED_FILE };
+    assert(areRepoPaths(paths));
+    const { fileA, debtFile, authorisedFile } = paths;
+    const noClassInA = createNoClassInA({ fileA });
+    const debt: StatedDebt = { ...CLASS_SYNTAX_DEBT, file: fileA, findings: 0 };
+    const counted: PlacedRecord = { place: { file: debtFile, index: 0 }, record: debt };
     const landed: PlacedRecord = { ...counted, record: { ...debt, findings: 2 } };
     const secondClass: CheckFinding = { ...noClassInA, anchor: { line: 12, column: 1 } };
-    const pair = { check: noClassInA.check, file: fileA.value, ruleSet: TOOL_RULE_SET };
+    const pair = { check: noClassInA.check, file: fileA, ruleSet: TOOL_RULE_SET };
     const locatedClassInA = createLocatedClassInA({
-      fileA: fileA.value,
-      authorisedFile: authorisedFile.value,
+      fileA,
+      authorisedFile,
     });
 
     const answering = answerCountedFindings({
@@ -4549,12 +4488,8 @@ describe("answerCountedFindings, a count just written", () => {
       runs: [],
       measurements: {
         ...NOTHING_MEASURED,
-        runs: [createWalkerRun({ file: fileA.value })],
-        tracked: createTracked({
-          fileA: fileA.value,
-          fileB: fileB.value,
-          idsAdapter: idsAdapter.value,
-        }),
+        runs: [createWalkerRun({ file: fileA })],
+        tracked: createTracked(paths),
       },
       readComparison: () => ({
         base: { measured: "yes", placements: [landed] },

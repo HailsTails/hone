@@ -378,9 +378,7 @@ describe("prepareWalkerPieces", () => {
     const createFileCheck = vi
       .fn<PreparedWalkerCheck["createFileCheck"]>()
       .mockReturnValue({ outcome: "ok", value: { kind: "complete", hits: [] } });
-    const readHits = vi
-      .fn<PreparedWalkerCheck["readHits"]>()
-      .mockReturnValue({ outcome: "ok", value: [] });
+    const readHits: PreparedWalkerCheck["readHits"] = () => ({ outcome: "ok", value: [] });
     const prepared = { createFileCheck, readHits };
     const load = vi.fn<ModuleLoaderPort["load"]>().mockResolvedValue({
       outcome: "ok",

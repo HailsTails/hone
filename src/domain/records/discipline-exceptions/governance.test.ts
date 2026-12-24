@@ -180,7 +180,6 @@ const inlineRun = (request: {
 });
 
 const nothingTouched: TouchedSet = { measured: "yes", paths: new Set() };
-const unmeasured: TouchedSet = { measured: "no", base: { state: "not-given" } };
 
 const quietWalker = { mechanism: audit, nativeExceptions: [], coverableKinds: [] };
 
@@ -523,7 +522,7 @@ describe("applyGovernance rule 1, forfeit", () => {
     const governed = applyGovernance({
       findings: [{ ...noClassInA, file: fileA.value }],
       records: [{ ...carvedNoClassInA, file: fileA.value }],
-      touched: unmeasured,
+      touched: { measured: "no", base: { state: "not-given" } },
       runs: [quietWalker],
     });
 

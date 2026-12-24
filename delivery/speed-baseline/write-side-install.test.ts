@@ -1,7 +1,7 @@
 import { assert, describe, expect, it, vi } from "vitest";
 
 import type { PackageManifestPort } from "../../src/application/ports/host/package-manifest-port.ts";
-import { createAbsoluteRoot } from "../../src/domain/repository/absolute-path.ts";
+import { areAbsolutePaths } from "../../src/domain/repository/absolute-paths.ts";
 import type { InstalledCommandPort } from "./installed-command-port.ts";
 import type { LockfilesPort } from "./lockfiles-port.ts";
 import type { TargetCopyPort } from "./target-copy-port.ts";
@@ -9,16 +9,23 @@ import type { TargetInstallPort } from "./target-install-port.ts";
 import type { TargetTreePort } from "./target-tree-port.ts";
 import { writeSideInstall } from "./write-side-install.ts";
 
+const HEAD_PATHS = {
+  head: "/work/head",
+  headEntry: "/work/head/hone.js",
+  repoRoot: "/work/large-repo",
+  headTarball: "/work/h.tgz",
+};
+
+const SIDE_PATHS = {
+  baseline: "/work/baseline",
+  repoRoot: "/work/large-repo",
+  baselineTarball: "/work/b.tgz",
+};
+
 describe("writeSideInstall", () => {
   it("installs the side's tarball into its install worktree carrying the changes tree", () => {
-    const head = createAbsoluteRoot("/work/head");
-    assert(head.outcome === "ok");
-    const headEntry = createAbsoluteRoot("/work/head/hone.js");
-    assert(headEntry.outcome === "ok");
-    const repoRoot = createAbsoluteRoot("/work/large-repo");
-    assert(repoRoot.outcome === "ok");
-    const headTarball = createAbsoluteRoot("/work/h.tgz");
-    assert(headTarball.outcome === "ok");
+    const paths = HEAD_PATHS;
+    assert(areAbsolutePaths(paths));
     const copiesWrite = vi
       .fn<TargetCopyPort["write"]>()
       .mockReturnValue({ outcome: "ok", value: null });
@@ -34,7 +41,7 @@ describe("writeSideInstall", () => {
         copies: {
           read: vi
             .fn<TargetCopyPort["read"]>()
-            .mockReturnValue({ outcome: "ok", value: head.value }),
+            .mockReturnValue({ outcome: "ok", value: paths.head }),
           write: copiesWrite,
         },
         trees: { write: treesWrite },
@@ -47,7 +54,7 @@ describe("writeSideInstall", () => {
         installedCommands: {
           read: vi
             .fn<InstalledCommandPort["read"]>()
-            .mockReturnValue({ outcome: "ok", value: headEntry.value }),
+            .mockReturnValue({ outcome: "ok", value: paths.headEntry }),
         },
         resolutions: {
           read: vi
@@ -55,9 +62,9 @@ describe("writeSideInstall", () => {
             .mockReturnValue({ outcome: "ok", value: "/work/head/node_modules/hone" }),
         },
       },
-      repo: repoRoot.value,
+      repo: paths.repoRoot,
       side: "head",
-      tarball: headTarball.value,
+      tarball: paths.headTarball,
       tree: "4b825dc6",
     });
 
@@ -73,14 +80,8 @@ describe("writeSideInstall", () => {
   });
 
   it("gives the install worktree, its installed command and the Hone it resolves to", () => {
-    const head = createAbsoluteRoot("/work/head");
-    assert(head.outcome === "ok");
-    const headEntry = createAbsoluteRoot("/work/head/hone.js");
-    assert(headEntry.outcome === "ok");
-    const repoRoot = createAbsoluteRoot("/work/large-repo");
-    assert(repoRoot.outcome === "ok");
-    const headTarball = createAbsoluteRoot("/work/h.tgz");
-    assert(headTarball.outcome === "ok");
+    const paths = HEAD_PATHS;
+    assert(areAbsolutePaths(paths));
     const resolutionsRead = vi
       .fn<PackageManifestPort["read"]>()
       .mockReturnValue({ outcome: "ok", value: "/work/head/node_modules/.pnpm/hone/package.json" });
@@ -90,7 +91,7 @@ describe("writeSideInstall", () => {
         copies: {
           read: vi
             .fn<TargetCopyPort["read"]>()
-            .mockReturnValue({ outcome: "ok", value: head.value }),
+            .mockReturnValue({ outcome: "ok", value: paths.head }),
           write: vi.fn<TargetCopyPort["write"]>().mockReturnValue({ outcome: "ok", value: null }),
         },
         trees: {
@@ -112,13 +113,13 @@ describe("writeSideInstall", () => {
         installedCommands: {
           read: vi
             .fn<InstalledCommandPort["read"]>()
-            .mockReturnValue({ outcome: "ok", value: headEntry.value }),
+            .mockReturnValue({ outcome: "ok", value: paths.headEntry }),
         },
         resolutions: { read: resolutionsRead },
       },
-      repo: repoRoot.value,
+      repo: paths.repoRoot,
       side: "head",
-      tarball: headTarball.value,
+      tarball: paths.headTarball,
       tree: "4b825dc6",
     });
 
@@ -139,19 +140,15 @@ describe("writeSideInstall", () => {
   });
 
   it("refuses for the side, keeping its worktree to remove, when its lockfile is unsupported", () => {
-    const baseline = createAbsoluteRoot("/work/baseline");
-    assert(baseline.outcome === "ok");
-    const repoRoot = createAbsoluteRoot("/work/large-repo");
-    assert(repoRoot.outcome === "ok");
-    const baselineTarball = createAbsoluteRoot("/work/b.tgz");
-    assert(baselineTarball.outcome === "ok");
+    const paths = SIDE_PATHS;
+    assert(areAbsolutePaths(paths));
 
     const install = writeSideInstall({
       ports: {
         copies: {
           read: vi
             .fn<TargetCopyPort["read"]>()
-            .mockReturnValue({ outcome: "ok", value: baseline.value }),
+            .mockReturnValue({ outcome: "ok", value: paths.baseline }),
           write: vi.fn<TargetCopyPort["write"]>().mockReturnValue({ outcome: "ok", value: null }),
         },
         trees: {
@@ -169,9 +166,9 @@ describe("writeSideInstall", () => {
         installedCommands: { read: vi.fn<InstalledCommandPort["read"]>() },
         resolutions: { read: vi.fn<PackageManifestPort["read"]>() },
       },
-      repo: repoRoot.value,
+      repo: paths.repoRoot,
       side: "baseline",
-      tarball: baselineTarball.value,
+      tarball: paths.baselineTarball,
       tree: "4b825dc6",
     });
 
@@ -188,12 +185,8 @@ describe("writeSideInstall", () => {
   });
 
   it("claims no worktree to remove, and installs nothing, when git refuses its worktree", () => {
-    const baseline = createAbsoluteRoot("/work/baseline");
-    assert(baseline.outcome === "ok");
-    const repoRoot = createAbsoluteRoot("/work/large-repo");
-    assert(repoRoot.outcome === "ok");
-    const baselineTarball = createAbsoluteRoot("/work/b.tgz");
-    assert(baselineTarball.outcome === "ok");
+    const paths = SIDE_PATHS;
+    assert(areAbsolutePaths(paths));
     const treesWrite = vi.fn<TargetTreePort["write"]>();
 
     const install = writeSideInstall({
@@ -201,7 +194,7 @@ describe("writeSideInstall", () => {
         copies: {
           read: vi
             .fn<TargetCopyPort["read"]>()
-            .mockReturnValue({ outcome: "ok", value: baseline.value }),
+            .mockReturnValue({ outcome: "ok", value: paths.baseline }),
           write: vi.fn<TargetCopyPort["write"]>().mockReturnValue({
             outcome: "failed",
             error: {
@@ -219,9 +212,9 @@ describe("writeSideInstall", () => {
         installedCommands: { read: vi.fn<InstalledCommandPort["read"]>() },
         resolutions: { read: vi.fn<PackageManifestPort["read"]>() },
       },
-      repo: repoRoot.value,
+      repo: paths.repoRoot,
       side: "baseline",
-      tarball: baselineTarball.value,
+      tarball: paths.baselineTarball,
       tree: "4b825dc6",
     });
 

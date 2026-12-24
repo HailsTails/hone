@@ -106,8 +106,6 @@ export default [...hone];
 
 const KEPT_CLASS = "export class Kept {}\n";
 
-const ROUTE_PATHS = ["route/[id].ts", "route/i.ts"] as const;
-
 const KEPT_CLASS_HITS = [
   {
     file: "route/[id].ts",
@@ -281,7 +279,10 @@ describe.each([
     assert(projectionFiles.outcome === "ok");
     const routeRunner = createRouteRunner({ eslint, projectionFiles: projectionFiles.value });
     const bindings = createClassBindings(firstEdition.value);
-    const paths = everyOk({ entries: ROUTE_PATHS, resolve: createRepoPath });
+    const paths = everyOk({
+      entries: ["route/[id].ts", "route/i.ts"] as const,
+      resolve: createRepoPath,
+    });
     assert(paths.outcome === "ok");
 
     const outcome = await routeRunner.run({

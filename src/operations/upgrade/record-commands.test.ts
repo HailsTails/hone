@@ -18,6 +18,7 @@ import type {
 import type { PlacedRecord } from "../../domain/records/hone-records/hone-record.ts";
 import { createAbsoluteRoot } from "../../domain/repository/absolute-path.ts";
 import { createRepoPath } from "../../domain/repository/repo-path.ts";
+import { areRepoPaths } from "../../domain/repository/repo-paths.ts";
 import { TOOL_RULE_SET } from "../../domain/rule-set/clause-address.ts";
 import { createEdition } from "../../domain/rule-set/create-edition.ts";
 import type { Edition } from "../../domain/rule-set/edition-types.ts";
@@ -228,6 +229,12 @@ const createLoopSettings = ({
   },
 });
 
+const RECORD_PATHS = {
+  recordsFolder: "hone-records",
+  settingsFile: "hone.config.json",
+  source: "src/a.ts",
+};
+
 describe("createRecordCommands", () => {
   it("projects over the found tree of the files written, giving the projected files to write and remove", async () => {
     const repoRoot = createAbsoluteRoot("/repo");
@@ -287,21 +294,16 @@ describe("createRecordCommands", () => {
   it("removes each carried record in a written file that answers nothing, giving the edited records file to write", async () => {
     const repoRoot = createAbsoluteRoot("/repo");
     assert(repoRoot.outcome === "ok");
-    const recordsFolder = createRepoPath("hone-records");
-    assert(recordsFolder.outcome === "ok");
-    const settingsFile = createRepoPath("hone.config.json");
-    assert(settingsFile.outcome === "ok");
-    const recordsFile = createRepoPath("hone-records/held.json");
-    assert(recordsFile.outcome === "ok");
-    const source = createRepoPath("src/a.ts");
-    assert(source.outcome === "ok");
+    const paths = { ...RECORD_PATHS, recordsFile: "hone-records/held.json" };
+    assert(areRepoPaths(paths));
+    const { recordsFolder, settingsFile, recordsFile, source } = paths;
     const carried: PlacedRecord = {
-      place: { file: recordsFile.value, index: 0 },
+      place: { file: recordsFile, index: 0 },
       record: {
         kind: "authorised-location",
         symptom: LOOP_KEYWORD,
         reach: { reaches: "one-check", check: { symptom: LOOP_KEYWORD, name: "loops" } },
-        file: source.value,
+        file: source,
         holding: {
           held: "carried",
           entry: {},
@@ -311,11 +313,11 @@ describe("createRecordCommands", () => {
         },
       },
     };
-    const documents = [{ file: recordsFile.value, document: { version: 2, records: [{}] } }];
+    const documents = [{ file: recordsFile, document: { version: 2, records: [{}] } }];
     const documentsWithRemoved = vi.fn<RecordsEditor["documentsWithRemoved"]>().mockReturnValue({
       outcome: "ok",
       value: {
-        write: [{ file: recordsFile.value, document: { version: 2, records: [] } }],
+        write: [{ file: recordsFile, document: { version: 2, records: [] } }],
         remove: [],
       },
     });
@@ -325,15 +327,15 @@ describe("createRecordCommands", () => {
         recordsSourceFor: () => ({ read: () => ({ outcome: "ok", value: documents }) }),
       }),
       repoRoot: repoRoot.value,
-      recordsFolder: recordsFolder.value,
+      recordsFolder,
       recordsReader: { recordsReadingOf: vi.fn() },
       recordsEditor: { ...UNUSED_RECORDS_EDITOR, documentsWithRemoved },
       ...UNEDITED_SETTINGS,
-      settingsFile: settingsFile.value,
+      settingsFile,
       projectCommand: PROJECT_COMMAND,
     });
 
-    const removed = await commands.removeCarried({ written: [recordsFile.value] });
+    const removed = await commands.removeCarried({ written: [recordsFile] });
 
     const removedPlaces = documentsWithRemoved.mock.calls;
 
@@ -342,7 +344,7 @@ describe("createRecordCommands", () => {
         outcome: "ok",
         value: {
           changes: {
-            write: [{ file: recordsFile.value, text: '{\n  "version": 2,\n  "records": []\n}\n' }],
+            write: [{ file: recordsFile, text: '{\n  "version": 2,\n  "records": []\n}\n' }],
             remove: [],
           },
           done: [carried],
@@ -598,32 +600,27 @@ describe("createRecordCommands", () => {
   it("gives the records edit prune-debt makes as files to write, without writing them, with both the debt it removed and the counts it lowered", async () => {
     const repoRoot = createAbsoluteRoot("/repo");
     assert(repoRoot.outcome === "ok");
-    const recordsFolder = createRepoPath("hone-records");
-    assert(recordsFolder.outcome === "ok");
-    const settingsFile = createRepoPath("hone.config.json");
-    assert(settingsFile.outcome === "ok");
-    const recordsFile = createRepoPath("hone-records/debt.json");
-    assert(recordsFile.outcome === "ok");
-    const source = createRepoPath("src/a.ts");
-    assert(source.outcome === "ok");
+    const paths = { ...RECORD_PATHS, recordsFile: "hone-records/debt.json" };
+    assert(areRepoPaths(paths));
+    const { recordsFolder, settingsFile, recordsFile, source } = paths;
     const debt: PlacedRecord = {
-      place: { file: recordsFile.value, index: 0 },
+      place: { file: recordsFile, index: 0 },
       record: {
         kind: "debt",
         symptom: LOOP_KEYWORD,
         reach: { reaches: "whole-symptom" },
-        file: source.value,
+        file: source,
         holding: { held: "stated" },
       },
     };
-    const documents = [{ file: recordsFile.value, document: { version: 2, records: [{}] } }];
+    const documents = [{ file: recordsFile, document: { version: 2, records: [{}] } }];
     const commands = createRecordCommands({
       reach: () => ({
         stages: createHoldingStages({ records: [debt], run: CURRENT_ESLINT_RUN }),
         recordsSourceFor: () => ({ read: () => ({ outcome: "ok", value: documents }) }),
       }),
       repoRoot: repoRoot.value,
-      recordsFolder: recordsFolder.value,
+      recordsFolder,
       recordsReader: { recordsReadingOf: vi.fn() },
       recordsEditor: {
         ...UNUSED_RECORDS_EDITOR,
@@ -632,19 +629,19 @@ describe("createRecordCommands", () => {
           .mockReturnValue({ outcome: "ok", value: [] }),
         documentsWithRemoved: vi
           .fn<RecordsEditor["documentsWithRemoved"]>()
-          .mockReturnValue({ outcome: "ok", value: { write: [], remove: [recordsFile.value] } }),
+          .mockReturnValue({ outcome: "ok", value: { write: [], remove: [recordsFile] } }),
       },
       ...UNEDITED_SETTINGS,
-      settingsFile: settingsFile.value,
+      settingsFile,
       projectCommand: PROJECT_COMMAND,
     });
 
-    const pruned = await commands.pruneDebt({ written: [recordsFile.value] });
+    const pruned = await commands.pruneDebt({ written: [recordsFile] });
 
     expect(pruned).toEqual({
       outcome: "ok",
       value: {
-        changes: { write: [], remove: [recordsFile.value] },
+        changes: { write: [], remove: [recordsFile] },
         done: {
           debts: {
             removed: [{ place: debt.place, debt: debt.record, reason: "credited-nothing" }],

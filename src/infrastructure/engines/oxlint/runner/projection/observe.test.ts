@@ -6,6 +6,7 @@ import type {
 } from "../../../../../application/ports/file-system/file-text-port.ts";
 import { createAbsoluteRoot } from "../../../../../domain/repository/absolute-path.ts";
 import { createRepoPath } from "../../../../../domain/repository/repo-path.ts";
+import { areRepoPaths } from "../../../../../domain/repository/repo-paths.ts";
 import { createEdition } from "../../../../../domain/rule-set/create-edition.ts";
 import { TOOL_IDENTITY } from "../../../../../domain/rule-set/tool-identity.ts";
 import { bindCheck } from "../../../../../domain/runner/check-binding.ts";
@@ -13,6 +14,15 @@ import { DEFAULT_TEST_FILES } from "../../../../../domain/settings/test-files.ts
 import { createDefaultPathPort } from "../../../../node/path-port.ts";
 import type { runConfiguredOxlint } from "../toolchain/configured-oxlint.ts";
 import { observeProjection } from "./observe.ts";
+
+const ROOT_CONFIG = { projection: "hone.oxlint.json", config: ".oxlintrc.json" };
+
+const PACKAGE_PATHS = {
+  projection: "packages/app/hone.oxlint.json",
+  file: "packages/app/src/value.ts",
+  config: "packages/app/.oxlintrc.json",
+  directory: "packages/app",
+};
 
 const PACKAGE_REPO_ROOT = "C:/repo";
 
@@ -84,23 +94,14 @@ describe("observeProjection", () => {
     assert(packageRepoRoot.outcome === "ok");
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
-    const projectionPath = createRepoPath("packages/app/hone.oxlint.json");
-    assert(projectionPath.outcome === "ok");
-    const projection = projectionPath.value;
-    const filePath = createRepoPath("packages/app/src/value.ts");
-    assert(filePath.outcome === "ok");
-    const file = filePath.value;
-    const configPath = createRepoPath("packages/app/.oxlintrc.json");
-    assert(configPath.outcome === "ok");
-    const config = configPath.value;
-    const directoryPath = createRepoPath("packages/app");
-    assert(directoryPath.outcome === "ok");
-    const directory = directoryPath.value;
+    const paths = PACKAGE_PATHS;
+    assert(areRepoPaths(paths));
+    const { projection, file, config, directory } = paths;
     const binding = bindCheck({ ...PARAMETER_COUNT_CHECK, edition: firstEdition.value });
-    const contents: Record<string, FileReadResult> = {
-      [PATH.join({ segments: [packageRepoRoot.value, projection] })]: PROJECTION_READ,
-      [PATH.join({ segments: [packageRepoRoot.value, file] })]: SOURCE_READ,
-    };
+    const read = vi
+      .fn<FileTextPort["read"]>()
+      .mockReturnValueOnce(PROJECTION_READ)
+      .mockReturnValueOnce(SOURCE_READ);
     const override = { files: ["src/wide.ts"], rules: ["max-params"] };
 
     const observation = observeProjection({
@@ -115,11 +116,7 @@ describe("observeProjection", () => {
       testFiles: DEFAULT_TEST_FILES,
       rules: [{ binding, rule: { kind: "native", id: "eslint/max-params", options: [] } }],
       fileText: {
-        read: ({ path }) =>
-          contents[path] ?? {
-            outcome: "failed",
-            error: { kind: "unreadable", path, detail: "ENOENT" },
-          },
+        read,
         exists: vi.fn<FileTextPort["exists"]>().mockReturnValue("present"),
       },
       resolveCli: vi.fn().mockReturnValue({ outcome: "ok", value: "/oxlint" }),
@@ -144,6 +141,10 @@ describe("observeProjection", () => {
         },
       },
     });
+    expect(read.mock.calls).toEqual([
+      [{ path: PATH.join({ segments: [packageRepoRoot.value, projection] }) }],
+      [{ path: PATH.join({ segments: [packageRepoRoot.value, file] }) }],
+    ]);
   });
 
   it("withholds measurement and lists a native exception for a check in a package's native suppressions", () => {
@@ -151,31 +152,16 @@ describe("observeProjection", () => {
     assert(packageRepoRoot.outcome === "ok");
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
-    const projectionPath = createRepoPath("packages/app/hone.oxlint.json");
-    assert(projectionPath.outcome === "ok");
-    const projection = projectionPath.value;
-    const filePath = createRepoPath("packages/app/src/value.ts");
-    assert(filePath.outcome === "ok");
-    const file = filePath.value;
-    const locationPath = createRepoPath("packages/app/oxlint-suppressions.json");
-    assert(locationPath.outcome === "ok");
-    const location = locationPath.value;
-    const configPath = createRepoPath("packages/app/.oxlintrc.json");
-    assert(configPath.outcome === "ok");
-    const config = configPath.value;
-    const directoryPath = createRepoPath("packages/app");
-    assert(directoryPath.outcome === "ok");
-    const directory = directoryPath.value;
+    const paths = { ...PACKAGE_PATHS, location: "packages/app/oxlint-suppressions.json" };
+    assert(areRepoPaths(paths));
+    const { projection, file, location, config, directory } = paths;
     const binding = bindCheck({ ...PARAMETER_COUNT_CHECK, edition: firstEdition.value });
     const counts = '{"src/value.ts":{"max-params":{"count":1}}}';
-    const contents: Record<string, FileReadResult> = {
-      [PATH.join({ segments: [packageRepoRoot.value, projection] })]: PROJECTION_READ,
-      [PATH.join({ segments: [packageRepoRoot.value, file] })]: SOURCE_READ,
-      [PATH.join({ segments: [packageRepoRoot.value, location] })]: {
-        outcome: "ok",
-        value: counts,
-      },
-    };
+    const read = vi
+      .fn<FileTextPort["read"]>()
+      .mockReturnValueOnce(PROJECTION_READ)
+      .mockReturnValueOnce(SOURCE_READ)
+      .mockReturnValueOnce({ outcome: "ok", value: counts });
 
     const observation = observeProjection({
       scope: {
@@ -189,11 +175,7 @@ describe("observeProjection", () => {
       testFiles: DEFAULT_TEST_FILES,
       rules: [{ binding, rule: { kind: "native", id: "eslint/max-params", options: [] } }],
       fileText: {
-        read: ({ path }) =>
-          contents[path] ?? {
-            outcome: "failed",
-            error: { kind: "unreadable", path, detail: "ENOENT" },
-          },
+        read,
         exists: () => "present",
       },
       resolveCli: vi.fn().mockReturnValue({ outcome: "ok", value: "/oxlint" }),
@@ -214,6 +196,11 @@ describe("observeProjection", () => {
         nativeExceptions: [{ kind: "suppression-entry", file, check: PARAMETER_COUNT, location }],
       },
     });
+    expect(read.mock.calls).toEqual([
+      [{ path: PATH.join({ segments: [packageRepoRoot.value, projection] }) }],
+      [{ path: PATH.join({ segments: [packageRepoRoot.value, file] }) }],
+      [{ path: PATH.join({ segments: [packageRepoRoot.value, location] }) }],
+    ]);
   });
 
   it.each([
@@ -286,18 +273,9 @@ describe("observeProjection", () => {
     assert(repoRoot.outcome === "ok");
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
-    const projectionPath = createRepoPath("hone.oxlint.json");
-    assert(projectionPath.outcome === "ok");
-    const projection = projectionPath.value;
-    const configPath = createRepoPath(".oxlintrc.json");
-    assert(configPath.outcome === "ok");
-    const config = configPath.value;
-    const productionPath = createRepoPath("src/value.ts");
-    assert(productionPath.outcome === "ok");
-    const production = productionPath.value;
-    const testPath = createRepoPath("src/value.test.ts");
-    assert(testPath.outcome === "ok");
-    const test = testPath.value;
+    const paths = { ...ROOT_CONFIG, production: "src/value.ts", test: "src/value.test.ts" };
+    assert(areRepoPaths(paths));
+    const { projection, config, production, test } = paths;
     const binding = bindCheck({
       ...PARAMETER_COUNT_CHECK,
       edition: firstEdition.value,
@@ -354,18 +332,9 @@ describe("observeProjection", () => {
     assert(repoRoot.outcome === "ok");
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
-    const projectionPath = createRepoPath("hone.oxlint.json");
-    assert(projectionPath.outcome === "ok");
-    const projection = projectionPath.value;
-    const configPath = createRepoPath(".oxlintrc.json");
-    assert(configPath.outcome === "ok");
-    const config = configPath.value;
-    const productionPath = createRepoPath("src/skipped.ts");
-    assert(productionPath.outcome === "ok");
-    const production = productionPath.value;
-    const testPath = createRepoPath("src/skipped.test.ts");
-    assert(testPath.outcome === "ok");
-    const test = testPath.value;
+    const paths = { ...ROOT_CONFIG, production: "src/skipped.ts", test: "src/skipped.test.ts" };
+    assert(areRepoPaths(paths));
+    const { projection, config, production, test } = paths;
     const binding = bindCheck({
       ...PARAMETER_COUNT_CHECK,
       edition: firstEdition.value,
@@ -430,15 +399,9 @@ describe("observeProjection", () => {
       assert(repoRoot.outcome === "ok");
       const firstEdition = createEdition("1");
       assert(firstEdition.outcome === "ok");
-      const projectionPath = createRepoPath("hone.oxlint.json");
-      assert(projectionPath.outcome === "ok");
-      const projection = projectionPath.value;
-      const configPath = createRepoPath(".oxlintrc.json");
-      assert(configPath.outcome === "ok");
-      const config = configPath.value;
-      const filePath = createRepoPath(checked);
-      assert(filePath.outcome === "ok");
-      const file = filePath.value;
+      const paths = { ...ROOT_CONFIG, file: checked };
+      assert(areRepoPaths(paths));
+      const { projection, config, file } = paths;
       const binding = bindCheck({
         ...PARAMETER_COUNT_CHECK,
         edition: firstEdition.value,
@@ -513,15 +476,9 @@ describe("observeProjection", () => {
       assert(bound.outcome === "ok");
       const introduced = createEdition("2");
       assert(introduced.outcome === "ok");
-      const projectionPath = createRepoPath("hone.oxlint.json");
-      assert(projectionPath.outcome === "ok");
-      const projection = projectionPath.value;
-      const configPath = createRepoPath(".oxlintrc.json");
-      assert(configPath.outcome === "ok");
-      const config = configPath.value;
-      const filePath = createRepoPath("src/value.ts");
-      assert(filePath.outcome === "ok");
-      const file = filePath.value;
+      const paths = { ...ROOT_CONFIG, file: "src/value.ts" };
+      assert(areRepoPaths(paths));
+      const { projection, config, file } = paths;
       const binding = bindCheck({
         ...PARAMETER_COUNT_CHECK,
         edition: bound.value,

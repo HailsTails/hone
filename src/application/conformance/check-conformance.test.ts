@@ -1,6 +1,7 @@
 import { assert, describe, expect, it, vi } from "vitest";
 
 import { createAbsoluteRoot } from "../../domain/repository/absolute-path.ts";
+import { areAbsolutePaths } from "../../domain/repository/absolute-paths.ts";
 import { createRepoPath } from "../../domain/repository/repo-path.ts";
 import { createEdition } from "../../domain/rule-set/create-edition.ts";
 import type { NamedConformancePort } from "../ports/engine/engine-port.ts";
@@ -11,6 +12,8 @@ import type {
   NamedCheckExamplesRepository,
 } from "../ports/rule-set/named-check-examples.ts";
 import { runCheckConformance, readCheckUnderTest } from "./check-conformance.ts";
+
+const RULE_SET_ROOTS = { installRoot: "/install", acme: "/repo/tools/acme" };
 
 describe("readCheckUnderTest", () => {
   it("rejects an invalid address before opening a declaration", () => {
@@ -154,10 +157,9 @@ const createEnginePort = (
 
 describe("readCheckUnderTest on a team's rule set", () => {
   it("reads the team's examples from its resolved root", () => {
-    const installRoot = createAbsoluteRoot("/install");
-    assert(installRoot.outcome === "ok");
-    const acme = createAbsoluteRoot("/repo/tools/acme");
-    assert(acme.outcome === "ok");
+    const absolutePaths = RULE_SET_ROOTS;
+    assert(areAbsolutePaths(absolutePaths));
+    const { installRoot, acme } = absolutePaths;
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const edition = firstEdition.value;
@@ -170,13 +172,13 @@ describe("readCheckUnderTest on a team's rule set", () => {
     });
     const resolve = vi
       .fn<PathPort["resolve"]>()
-      .mockReturnValueOnce({ outcome: "ok", value: acme.value });
+      .mockReturnValueOnce({ outcome: "ok", value: acme });
 
     readCheckUnderTest({
       ruleSet: { name: "acme", root: "tools/acme" },
       check: "scratch-file#scratch-files",
       engine: "walker",
-      installRoot: installRoot.value,
+      installRoot,
       path: { resolve },
       examples,
       mapLoadFailureToDetail: vi.fn<LoadFailureDetail>(),
@@ -281,10 +283,9 @@ describe("readCheckUnderTest on a team's rule set", () => {
 
 describe("readCheckUnderTest binding", () => {
   it("carries a team rule set's identity into the binding", () => {
-    const installRoot = createAbsoluteRoot("/install");
-    assert(installRoot.outcome === "ok");
-    const acme = createAbsoluteRoot("/repo/tools/acme");
-    assert(acme.outcome === "ok");
+    const absolutePaths = RULE_SET_ROOTS;
+    assert(areAbsolutePaths(absolutePaths));
+    const { installRoot, acme } = absolutePaths;
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const one = firstEdition.value;
@@ -311,11 +312,9 @@ describe("readCheckUnderTest binding", () => {
       ruleSet: { name: "acme", root: "tools/acme" },
       check: "scratch-file#scratch-files",
       engine: "walker",
-      installRoot: installRoot.value,
+      installRoot,
       path: {
-        resolve: vi
-          .fn<PathPort["resolve"]>()
-          .mockReturnValueOnce({ outcome: "ok", value: acme.value }),
+        resolve: vi.fn<PathPort["resolve"]>().mockReturnValueOnce({ outcome: "ok", value: acme }),
       },
       examples,
       mapLoadFailureToDetail: vi.fn<LoadFailureDetail>(),
@@ -400,10 +399,9 @@ describe("runCheckConformance", () => {
   });
 
   it("runs a team's examples as a binding of the team's rule set", async () => {
-    const installRoot = createAbsoluteRoot("/install");
-    assert(installRoot.outcome === "ok");
-    const acme = createAbsoluteRoot("/repo/tools/acme");
-    assert(acme.outcome === "ok");
+    const absolutePaths = RULE_SET_ROOTS;
+    assert(areAbsolutePaths(absolutePaths));
+    const { installRoot, acme } = absolutePaths;
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const edition = firstEdition.value;
@@ -421,14 +419,12 @@ describe("runCheckConformance", () => {
       ruleSet: { name: "acme", root: "tools/acme" },
       check: "scratch-file#scratch-files",
       engine: "walker",
-      installRoot: installRoot.value,
+      installRoot,
       moduleExtension: ".ts",
       modules: { load: vi.fn() },
       path: {
         join: vi.fn(),
-        resolve: vi
-          .fn<PathPort["resolve"]>()
-          .mockReturnValueOnce({ outcome: "ok", value: acme.value }),
+        resolve: vi.fn<PathPort["resolve"]>().mockReturnValueOnce({ outcome: "ok", value: acme }),
       },
       examples,
       enginePort,

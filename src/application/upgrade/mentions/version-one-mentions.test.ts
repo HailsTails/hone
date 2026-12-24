@@ -9,13 +9,6 @@ import { mentionsInText, versionOneMentionsOf } from "./version-one-mentions.ts"
 
 const CI = ".github/workflows/ci.yml";
 
-const TRACKED = [
-  "package.json",
-  ".claude/agents/reviewer.md",
-  "disciplines.json",
-  "vendor-sub",
-] as const;
-
 describe("mentionsInText", () => {
   it("names each line that holds a version 1 file name, once, by its line number", () => {
     const ci = createRepoPath(CI);
@@ -84,7 +77,15 @@ describe("versionOneMentionsOf", () => {
     assert(repoRoot.outcome === "ok");
     const disciplinesJson = createAbsoluteRoot("/repo/disciplines.json");
     assert(disciplinesJson.outcome === "ok");
-    const tracked = everyOk({ entries: TRACKED, resolve: createRepoPath });
+    const tracked = everyOk({
+      entries: [
+        "package.json",
+        ".claude/agents/reviewer.md",
+        "disciplines.json",
+        "vendor-sub",
+      ] as const,
+      resolve: createRepoPath,
+    });
     assert(tracked.outcome === "ok");
     const read = vi
       .fn<FileTextPort["read"]>()

@@ -6,8 +6,10 @@ import type { RecordedDebtEffects } from "../../../domain/records/debt/recorded-
 import type { RecountedDebt } from "../../../domain/records/debt/recounted-debt.ts";
 import type { AbsolutePath } from "../../../domain/repository/absolute-path-types.ts";
 import { createAbsoluteRoot } from "../../../domain/repository/absolute-path.ts";
+import { areAbsolutePaths } from "../../../domain/repository/absolute-paths.ts";
 import type { RepoPath } from "../../../domain/repository/repo-path-types.ts";
 import { createRepoPath } from "../../../domain/repository/repo-path.ts";
+import { areRepoPaths } from "../../../domain/repository/repo-paths.ts";
 import { TOOL_RULE_SET } from "../../../domain/rule-set/clause-address.ts";
 import type { EntryKindPort } from "../../ports/file-system/entry-kind-port.ts";
 import type { FileTextPort } from "../../ports/file-system/file-text-port.ts";
@@ -152,37 +154,39 @@ const LOOP_KEYWORD_REACH = {
   },
 } as const;
 
+const PROJECTED_PATHS = {
+  aMjs: "/repo/a.mjs",
+  bMjs: "/repo/b.mjs",
+  cMjs: "/repo/c.mjs",
+  repoRoot: "/repo",
+};
+
 describe("runRecordCommands", () => {
   it("projects before and after each record command, each time over the files written so far", async () => {
-    const aMjs = createAbsoluteRoot("/repo/a.mjs");
-    assert(aMjs.outcome === "ok");
-    const bMjs = createAbsoluteRoot("/repo/b.mjs");
-    assert(bMjs.outcome === "ok");
-    const cMjs = createAbsoluteRoot("/repo/c.mjs");
-    assert(cMjs.outcome === "ok");
-    const repoRoot = createAbsoluteRoot("/repo");
-    assert(repoRoot.outcome === "ok");
-    const settings = createRepoPath("hone.config.json");
-    assert(settings.outcome === "ok");
-    const firstProjected = createRepoPath("a.mjs");
-    assert(firstProjected.outcome === "ok");
-    const secondProjected = createRepoPath("b.mjs");
-    assert(secondProjected.outcome === "ok");
-    const thirdProjected = createRepoPath("c.mjs");
-    assert(thirdProjected.outcome === "ok");
+    const absolutePaths = PROJECTED_PATHS;
+    assert(areAbsolutePaths(absolutePaths));
+    const { aMjs, bMjs, cMjs, repoRoot } = absolutePaths;
+    const repoPaths = {
+      settings: "hone.config.json",
+      firstProjected: "a.mjs",
+      secondProjected: "b.mjs",
+      thirdProjected: "c.mjs",
+    };
+    assert(areRepoPaths(repoPaths));
+    const { settings, firstProjected, secondProjected, thirdProjected } = repoPaths;
     const commands = createFakeRecordCommands({
       project: vi
         .fn<RecordCommands["project"]>()
-        .mockResolvedValueOnce(projectionWriting(firstProjected.value, "a"))
-        .mockResolvedValueOnce(projectionWriting(secondProjected.value, "b"))
-        .mockResolvedValueOnce(projectionWriting(thirdProjected.value, "c"))
+        .mockResolvedValueOnce(projectionWriting(firstProjected, "a"))
+        .mockResolvedValueOnce(projectionWriting(secondProjected, "b"))
+        .mockResolvedValueOnce(projectionWriting(thirdProjected, "c"))
         .mockResolvedValue({ outcome: "ok", value: EMPTY_CHANGES }),
     });
     const apply = vi
       .fn<ProofEffects["apply"]>()
-      .mockReturnValueOnce(addedFile(aMjs.value, "a"))
-      .mockReturnValueOnce(addedFile(bMjs.value, "b"))
-      .mockReturnValueOnce(addedFile(cMjs.value, "c"));
+      .mockReturnValueOnce(addedFile(aMjs, "a"))
+      .mockReturnValueOnce(addedFile(bMjs, "b"))
+      .mockReturnValueOnce(addedFile(cMjs, "c"));
     const kindOf = expectMissingFile(vi.fn<EntryKindPort["kindOf"]>());
     expectMissingFile(kindOf);
     expectMissingFile(kindOf);
@@ -196,60 +200,50 @@ describe("runRecordCommands", () => {
       queries: queryCreatedFiles({ join, parent: "/repo", kindOf }),
       effects: { apply, undo: vi.fn<ProofEffects["undo"]>() },
       commands,
-      repoRoot: repoRoot.value,
+      repoRoot,
       writes: [],
-      written: [settings.value],
+      written: [settings],
     });
 
     const projectedOver = vi.mocked(commands.project).mock.calls;
 
     expect(projectedOver).toEqual([
-      [{ written: [settings.value] }],
-      [{ written: [settings.value, firstProjected.value] }],
-      [{ written: [settings.value, firstProjected.value, secondProjected.value] }],
+      [{ written: [settings] }],
+      [{ written: [settings, firstProjected] }],
+      [{ written: [settings, firstProjected, secondProjected] }],
       [
         {
-          written: [
-            settings.value,
-            firstProjected.value,
-            secondProjected.value,
-            thirdProjected.value,
-          ],
+          written: [settings, firstProjected, secondProjected, thirdProjected],
         },
       ],
     ]);
   });
 
   it("removes carried records that answer nothing, records debt and prunes debt, each over the files written so far", async () => {
-    const aMjs = createAbsoluteRoot("/repo/a.mjs");
-    assert(aMjs.outcome === "ok");
-    const bMjs = createAbsoluteRoot("/repo/b.mjs");
-    assert(bMjs.outcome === "ok");
-    const cMjs = createAbsoluteRoot("/repo/c.mjs");
-    assert(cMjs.outcome === "ok");
-    const repoRoot = createAbsoluteRoot("/repo");
-    assert(repoRoot.outcome === "ok");
-    const settings = createRepoPath("hone.config.json");
-    assert(settings.outcome === "ok");
-    const first = createRepoPath("a.mjs");
-    assert(first.outcome === "ok");
-    const second = createRepoPath("b.mjs");
-    assert(second.outcome === "ok");
-    const third = createRepoPath("c.mjs");
-    assert(third.outcome === "ok");
+    const absolutePaths = PROJECTED_PATHS;
+    assert(areAbsolutePaths(absolutePaths));
+    const { aMjs, bMjs, cMjs, repoRoot } = absolutePaths;
+    const repoPaths = {
+      settings: "hone.config.json",
+      first: "a.mjs",
+      second: "b.mjs",
+      third: "c.mjs",
+    };
+    assert(areRepoPaths(repoPaths));
+    const { settings, first, second, third } = repoPaths;
     const commands = createFakeRecordCommands({
       project: vi
         .fn<RecordCommands["project"]>()
-        .mockResolvedValueOnce(projectionWriting(first.value, "a"))
-        .mockResolvedValueOnce(projectionWriting(second.value, "b"))
-        .mockResolvedValueOnce(projectionWriting(third.value, "c"))
+        .mockResolvedValueOnce(projectionWriting(first, "a"))
+        .mockResolvedValueOnce(projectionWriting(second, "b"))
+        .mockResolvedValueOnce(projectionWriting(third, "c"))
         .mockResolvedValue({ outcome: "ok", value: EMPTY_CHANGES }),
     });
     const apply = vi
       .fn<ProofEffects["apply"]>()
-      .mockReturnValueOnce(addedFile(aMjs.value, "a"))
-      .mockReturnValueOnce(addedFile(bMjs.value, "b"))
-      .mockReturnValueOnce(addedFile(cMjs.value, "c"));
+      .mockReturnValueOnce(addedFile(aMjs, "a"))
+      .mockReturnValueOnce(addedFile(bMjs, "b"))
+      .mockReturnValueOnce(addedFile(cMjs, "c"));
     const kindOf = expectMissingFile(vi.fn<EntryKindPort["kindOf"]>());
     expectMissingFile(kindOf);
     expectMissingFile(kindOf);
@@ -263,20 +257,18 @@ describe("runRecordCommands", () => {
       queries: queryCreatedFiles({ join, parent: "/repo", kindOf }),
       effects: { apply, undo: vi.fn<ProofEffects["undo"]>() },
       commands,
-      repoRoot: repoRoot.value,
+      repoRoot,
       writes: [],
-      written: [settings.value],
+      written: [settings],
     });
 
     const removedOver = vi.mocked(commands.removeCarried).mock.calls;
     const recordedOver = vi.mocked(commands.recordDebt).mock.calls;
     const prunedOver = vi.mocked(commands.pruneDebt).mock.calls;
 
-    expect(removedOver).toEqual([[{ written: [settings.value, first.value] }]]);
-    expect(recordedOver).toEqual([[{ written: [settings.value, first.value, second.value] }]]);
-    expect(prunedOver).toEqual([
-      [{ written: [settings.value, first.value, second.value, third.value] }],
-    ]);
+    expect(removedOver).toEqual([[{ written: [settings, first] }]]);
+    expect(recordedOver).toEqual([[{ written: [settings, first, second] }]]);
+    expect(prunedOver).toEqual([[{ written: [settings, first, second, third] }]]);
   });
 
   it("applies the files a record command writes, hands them to every later record command, and keeps what it did", async () => {

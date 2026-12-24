@@ -8,6 +8,7 @@ import type { AbsolutePath } from "../../src/domain/repository/absolute-path-typ
 import { CHANGED_FILES_WITHOUT_BASE } from "../../src/domain/repository/changed-files.ts";
 import type { RepoPath } from "../../src/domain/repository/repo-path-types.ts";
 import { createRepoPath } from "../../src/domain/repository/repo-path.ts";
+import { areRepoPaths } from "../../src/domain/repository/repo-paths.ts";
 import { TOOL_RULE_SET } from "../../src/domain/rule-set/clause-address.ts";
 import { createEdition } from "../../src/domain/rule-set/create-edition.ts";
 import type { Edition } from "../../src/domain/rule-set/edition-types.ts";
@@ -299,16 +300,15 @@ describe.each([
     const projection = createEslintProjectionFiles();
     assert(projection.outcome === "ok");
     const repository = absolutePathSchema.parse(`${SCRATCH}/${row.line}-suppression-scripted`);
-    const hitFile = createRepoPath("supp/b.ts");
-    assert(hitFile.outcome === "ok");
-    const cleanFile = createRepoPath("supp/clean.ts");
-    assert(cleanFile.outcome === "ok");
-    const packageFile = createRepoPath("package.json");
-    assert(packageFile.outcome === "ok");
-    const listedFile = createRepoPath("supp/listed.json");
-    assert(listedFile.outcome === "ok");
-    const dormantFile = createRepoPath("supp/dormant.json");
-    assert(dormantFile.outcome === "ok");
+    const paths = {
+      hitFile: "supp/b.ts",
+      cleanFile: "supp/clean.ts",
+      packageFile: "package.json",
+      listedFile: "supp/listed.json",
+      dormantFile: "supp/dormant.json",
+    };
+    assert(areRepoPaths(paths));
+    const { hitFile, cleanFile, packageFile, listedFile, dormantFile } = paths;
     const setup = createLineRunner({ toolchain: toolchain.value, projection: projection.value });
     const written = {
       ...writeRepository({ repository, folder: "supp", declarationText: setup.declarationText }),
@@ -317,24 +317,18 @@ describe.each([
           path: `${repository}/package.json`,
           text: '{"name":"consumer","scripts":{"lint":"eslint --suppressions-location supp/listed.json .","lint2":"eslint --suppressions-location=supp/dormant.json ."}}',
         }),
-        writeSuppressions({ repository, location: listedFile.value, file: hitFile.value }),
-        writeSuppressions({ repository, location: dormantFile.value, file: cleanFile.value }),
-        fileText.write({ path: `${repository}/${hitFile.value}`, text: ONE_CLASS }),
-        fileText.write({ path: `${repository}/${cleanFile.value}`, text: PLAIN }),
+        writeSuppressions({ repository, location: listedFile, file: hitFile }),
+        writeSuppressions({ repository, location: dormantFile, file: cleanFile }),
+        fileText.write({ path: `${repository}/${hitFile}`, text: ONE_CLASS }),
+        fileText.write({ path: `${repository}/${cleanFile}`, text: PLAIN }),
       ],
     };
 
     const repositoryRun = await setup.runner.run({
       ...MJS_RUN,
       repoRoot: repository,
-      files: [hitFile.value, cleanFile.value],
-      trackedPaths: [
-        packageFile.value,
-        listedFile.value,
-        dormantFile.value,
-        hitFile.value,
-        cleanFile.value,
-      ],
+      files: [hitFile, cleanFile],
+      trackedPaths: [packageFile, listedFile, dormantFile, hitFile, cleanFile],
       bindings: createBindings(edition.value),
     });
 
@@ -344,14 +338,11 @@ describe.each([
         outcome: "ok",
         value: {
           ...NO_FINDINGS,
-          hits: [createClassHit({ file: hitFile.value })],
-          measured: [
-            createMeasured({ file: hitFile.value }),
-            createMeasured({ file: cleanFile.value }),
-          ],
+          hits: [createClassHit({ file: hitFile })],
+          measured: [createMeasured({ file: hitFile }), createMeasured({ file: cleanFile })],
           nativeExceptions: [
-            createSuppressionEntry({ file: hitFile.value, location: listedFile.value }),
-            createSuppressionEntry({ file: cleanFile.value, location: dormantFile.value }),
+            createSuppressionEntry({ file: hitFile, location: listedFile }),
+            createSuppressionEntry({ file: cleanFile, location: dormantFile }),
           ],
         },
       },

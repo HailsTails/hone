@@ -34,34 +34,15 @@ const TEAM_RULE = "/repo/tools/acme/rules/ACME-1/discipline.json";
 
 const TEAM_MODULE = "/repo/tools/acme/mechanisms/audit/ACME-1/scratch.ts";
 
-const TEAM_RULE_FOLDER = "/repo/tools/acme/rules/ACME-1";
-
-const TEAM_MECHANISMS_FOLDER = "/repo/tools/acme/mechanisms";
-
 const DECLARATION = "/repo/disciplines.eslint.d.mts";
-
-const SLICE_DECLARATION = "/repo/packages/a/disciplines.eslint.d.mts";
 
 const SLICE = "/repo/packages/a/disciplines.eslint.mjs";
 
 const DIRECT = "/repo/discipline-exceptions/records.json";
 
-const SINGLE = "/repo/discipline-exceptions.json";
-
-const REPOSITORY = "/repo";
-
-const OUTSIDE = "/repo/tools/x.json";
-
-const OTHER_CASE = "/repo/Discipline-Exceptions/file-carve-outs/cd-15.json";
-
 const IN_CARVE_OUT_FOLDER: RelativeLocation = {
   relation: "within-root",
   path: "file-carve-outs/cd-15.json",
-};
-
-const IN_AUTHORISED_FOLDER: RelativeLocation = {
-  relation: "within-root",
-  path: "authorised-locations/cd-15.json",
 };
 
 const createRemoval = (paths: {
@@ -105,7 +86,10 @@ describe("removalEffectsOf", () => {
       relative: vi
         .fn<PathPort["relative"]>()
         .mockReturnValueOnce(IN_CARVE_OUT_FOLDER)
-        .mockReturnValueOnce(IN_AUTHORISED_FOLDER),
+        .mockReturnValueOnce({
+          relation: "within-root",
+          path: "authorised-locations/cd-15.json",
+        }),
     };
 
     const effects = removalEffectsOf({
@@ -220,9 +204,9 @@ describe("removalEffectsOf", () => {
     assert(projection.outcome === "ok");
     const settings = createAbsoluteRoot(SETTINGS);
     assert(settings.outcome === "ok");
-    const single = createAbsoluteRoot(SINGLE);
+    const single = createAbsoluteRoot("/repo/discipline-exceptions.json");
     assert(single.outcome === "ok");
-    const repository = createAbsoluteRoot(REPOSITORY);
+    const repository = createAbsoluteRoot("/repo");
     assert(repository.outcome === "ok");
     const path = {
       join: vi.fn<PathPort["join"]>(),
@@ -358,9 +342,9 @@ describe("removalEffectsOf", () => {
     assert(teamRule.outcome === "ok");
     const teamModule = createAbsoluteRoot(TEAM_MODULE);
     assert(teamModule.outcome === "ok");
-    const teamRuleFolder = createAbsoluteRoot(TEAM_RULE_FOLDER);
+    const teamRuleFolder = createAbsoluteRoot("/repo/tools/acme/rules/ACME-1");
     assert(teamRuleFolder.outcome === "ok");
-    const teamMechanismsFolder = createAbsoluteRoot(TEAM_MECHANISMS_FOLDER);
+    const teamMechanismsFolder = createAbsoluteRoot("/repo/tools/acme/mechanisms");
     assert(teamMechanismsFolder.outcome === "ok");
 
     const effects = removalEffectsOf({
@@ -530,7 +514,7 @@ describe("removedVersionOneFiles", () => {
     assert(projection.outcome === "ok");
     const settings = createAbsoluteRoot(SETTINGS);
     assert(settings.outcome === "ok");
-    const outside = createAbsoluteRoot(OUTSIDE);
+    const outside = createAbsoluteRoot("/repo/tools/x.json");
     assert(outside.outcome === "ok");
     const apply = vi.fn<ProofEffects["apply"]>();
     const path = {
@@ -574,7 +558,7 @@ describe("removedVersionOneFiles", () => {
     assert(projection.outcome === "ok");
     const settings = createAbsoluteRoot(SETTINGS);
     assert(settings.outcome === "ok");
-    const otherCase = createAbsoluteRoot(OTHER_CASE);
+    const otherCase = createAbsoluteRoot("/repo/Discipline-Exceptions/file-carve-outs/cd-15.json");
     assert(otherCase.outcome === "ok");
     const apply = vi.fn<ProofEffects["apply"]>();
     const path = {
@@ -655,7 +639,7 @@ describe("projectionDeclarationsOf", () => {
     assert(projection.outcome === "ok");
     const declaration = createAbsoluteRoot(DECLARATION);
     assert(declaration.outcome === "ok");
-    const sliceDeclaration = createAbsoluteRoot(SLICE_DECLARATION);
+    const sliceDeclaration = createAbsoluteRoot("/repo/packages/a/disciplines.eslint.d.mts");
     assert(sliceDeclaration.outcome === "ok");
     const slice = createAbsoluteRoot(SLICE);
     assert(slice.outcome === "ok");
