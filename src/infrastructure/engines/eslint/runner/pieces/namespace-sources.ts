@@ -1,3 +1,5 @@
+import { compareCodeUnits } from "../../../../../domain/code-unit-order.ts";
+
 export type NamespacedRule<Source> = {
   readonly namespace: string;
   readonly rule: string;
@@ -10,13 +12,6 @@ export type NamespaceSources<Source> = {
   readonly namespace: string;
   readonly sources: readonly Source[];
   readonly rules: readonly NamespaceRule[];
-};
-
-const compareCodeUnits = (left: string, right: string): number => {
-  if (left < right) {
-    return -1;
-  }
-  return left > right ? 1 : 0;
 };
 
 export const findRepeatedRule = <Source>(
@@ -38,7 +33,7 @@ const createNamespaceSources = <Source>(request: {
     key: request.mapSourceToKey(rule.source),
   }));
   const sources = [...Map.groupBy(keyed, ({ key }) => key)]
-    .toSorted(([left], [right]) => compareCodeUnits(left, right))
+    .toSorted(([left], [right]) => compareCodeUnits({ left, right }))
     .flatMap(([key, [first]]) => (first === undefined ? [] : [{ key, source: first.source }]));
   return {
     namespace: request.namespace,
@@ -48,7 +43,7 @@ const createNamespaceSources = <Source>(request: {
         rule,
         source: sources.findIndex((source) => source.key === key),
       }))
-      .toSorted((left, right) => compareCodeUnits(left.rule, right.rule)),
+      .toSorted((left, right) => compareCodeUnits({ left: left.rule, right: right.rule })),
   };
 };
 

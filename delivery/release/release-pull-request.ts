@@ -14,6 +14,7 @@ import {
   changeSizeOf,
   channelOf,
   nextVersionOf,
+  RELEASE_CHANNELS,
   RELEASE_TAG_PREFIX,
   type Release,
   type ReleaseChannel,
@@ -71,7 +72,7 @@ const USAGE = `usage: ${COMMAND} [pre-release|stable]\n`;
 
 const MANIFEST_FILE = "package.json";
 
-const channelArgumentsSchema = z.union([z.tuple([]), z.tuple([z.enum(["pre-release", "stable"])])]);
+const channelArgumentsSchema = z.union([z.tuple([]), z.tuple([z.enum(RELEASE_CHANNELS)])]);
 
 const gitFailureText = (request: { readonly failure: GitFailure }): string =>
   `${request.failure.command} failed: ${request.failure.detail}`;

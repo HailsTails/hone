@@ -1,9 +1,9 @@
+import { compareCodeUnits } from "../../code-unit-order.ts";
 import { mapCheckToAddressText } from "../../language-layer/check-address-text.ts";
 import type { CheckAddressText } from "../../language-layer/check-address-text.ts";
 import { qualifiedAddressOf } from "../../language-layer/check-address.ts";
 import type { RepoPath } from "../../repository/repo-path-types.ts";
 import type { BoundCheckMeasurement, CheckMeasurement } from "../../runner/check-observations.ts";
-import { codePointOrder } from "../code-point-order.ts";
 import type { Debt } from "../hone-records/hone-record.ts";
 import { mapPairToKey } from "./finding-counts.ts";
 
@@ -114,7 +114,7 @@ export const createCheckTotals = (request: {
     mapOwnedCheckToAddress,
   );
   return [...new Set([...landing.keys(), ...observed.keys()])]
-    .toSorted((left, right) => codePointOrder({ left, right }))
+    .toSorted((left, right) => compareCodeUnits({ left, right }))
     .map((check) => {
       const found = observed.get(check) ?? [];
       return {
@@ -122,7 +122,7 @@ export const createCheckTotals = (request: {
         landing: createLandingTotal(landing.get(check) ?? []),
         observed: found.length,
         files: [...new Set(found.map(({ file }) => file))].toSorted((left, right) =>
-          codePointOrder({ left, right }),
+          compareCodeUnits({ left, right }),
         ),
       };
     });

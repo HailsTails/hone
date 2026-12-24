@@ -2,8 +2,6 @@ import type { Result } from "../../src/domain/result.ts";
 
 export type TargetPackageManager = "pnpm" | "bun";
 
-type UnsupportedLockfile = "package-lock.json" | "npm-shrinkwrap.json" | "yarn.lock";
-
 export type TargetPackageManagerFailure =
   | { readonly kind: "lockfile-unsupported"; readonly lockfile: UnsupportedLockfile }
   | { readonly kind: "lockfile-missing" };
@@ -19,11 +17,9 @@ const TARGET_LOCKFILES = [
 
 type TargetLockfile = (typeof TARGET_LOCKFILES)[number]["lockfile"];
 
-const UNSUPPORTED_LOCKFILES: readonly UnsupportedLockfile[] = [
-  "package-lock.json",
-  "npm-shrinkwrap.json",
-  "yarn.lock",
-];
+const UNSUPPORTED_LOCKFILES = ["package-lock.json", "npm-shrinkwrap.json", "yarn.lock"] as const;
+
+type UnsupportedLockfile = (typeof UNSUPPORTED_LOCKFILES)[number];
 
 export const SUPPORTED_LOCKFILES: readonly TargetLockfile[] = TARGET_LOCKFILES.map(
   (entry) => entry.lockfile,

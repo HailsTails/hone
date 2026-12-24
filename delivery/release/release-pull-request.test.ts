@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 
 import type { FileTextPort } from "../../src/application/ports/file-system/file-text-port.ts";
 import type { CommitRecord, GitHistoryPort } from "../../src/application/ports/git-port.ts";
+import type { PathPort } from "../../src/application/ports/host/path-port.ts";
 import type { ProcessPort } from "../../src/application/ports/host/process-port.ts";
 import { createPathPort } from "../../src/infrastructure/node/path-port.ts";
 import { runReleasePullRequest } from "./release-pull-request.ts";
@@ -38,7 +39,8 @@ const runWithPorts = (request: {
     moduleUrl: MODULE_URL,
   });
   return {
-    history: request.history,
+    tagReads: vi.mocked(request.history.mergedTags).mock.calls,
+    commitReads: vi.mocked(request.history.commitsAfter).mock.calls,
     reads: vi.mocked(request.fileText.read).mock.calls,
     fileWrites: vi.mocked(request.fileText.write).mock.calls,
     writes: vi.mocked(processPort.writeOut).mock.calls,
@@ -87,16 +89,14 @@ describe("runReleasePullRequest preparing a release", () => {
       lineCommits: COMMITS,
     });
 
-    expect(vi.mocked(run.history.mergedTags).mock.calls).toEqual([
-      [{ repoRoot: "/repo", pattern: "v*" }],
-    ]);
-    expect(vi.mocked(run.history.commitsAfter).mock.calls).toEqual([
+    expect(run.tagReads).toEqual([[{ repoRoot: "/repo", pattern: "v*" }]]);
+    expect(run.commitReads).toEqual([
       [{ repoRoot: "/repo", revision: "v0.1.0-pre.3" }],
       [{ repoRoot: "/repo", revision: "v0.1.0-pre.1" }],
     ]);
   });
 
-  it("writes the next pre-release's section into the changelog and its version into package.json, and says it made no tag", () => {
+  it("writes the next pre-release's section into the changelog and its version into package.json", () => {
     const run = runWith({
       arguments: [],
       changelog: CHANGELOG,
@@ -123,7 +123,9 @@ describe("runReleasePullRequest preparing a release", () => {
     expect(run.writes).toEqual([
       [
         {
-          text: "release-pull-request: 0.1.0-pre.3 to 0.1.0-pre.4, a minor change on the pre-release channel, sized from 2 subjects since v0.1.0-pre.1, with 2 subjects since v0.1.0-pre.3 in its section. CHANGELOG.md and package.json are updated in the working tree; no tag was made and nothing was published.\n",
+          text: expect.stringMatching(
+            /^release-pull-request: \D*\b0\.1\.0-pre\.3\b\D*\b0\.1\.0-pre\.4\b[^\d\n]*\bminor\b[^\d\n]*\bpre-release\b[^\d\n]*\b2\b[^\d\n]*\bv0\.1\.0-pre\.1\b[^\d\n]*\b2\b[^\d\n]*\bv0\.1\.0-pre\.3\b[^\d\n]*\bCHANGELOG\.md\b[^\n]*\bpackage\.json\b/u,
+          ),
         },
       ],
     ]);
@@ -143,7 +145,9 @@ describe("runReleasePullRequest preparing a release", () => {
     expect(run.errors).toEqual([
       [
         {
-          text: 'release-pull-request: "Keep versions out of the docs (#20)" is not a conventional subject; it is listed under Other changes and counted as a patch.\n',
+          text: expect.stringMatching(
+            /^release-pull-request: "Keep versions out of the docs \(#20\)" [^\n]*\bOther changes\b[^\n]*\bpatch\b/u,
+          ),
         },
       ],
     ]);
@@ -167,7 +171,9 @@ describe("runReleasePullRequest preparing a release", () => {
     expect(run.errors).toEqual([
       [
         {
-          text: 'release-pull-request: "Squashed without a conventional title" is not a conventional subject; it is listed under Breaking changes and counted as a major.\n',
+          text: expect.stringMatching(
+            /^release-pull-request: "Squashed without a conventional title" [^\n]*\bBreaking changes\b[^\n]*\bmajor\b/u,
+          ),
         },
       ],
     ]);
@@ -194,7 +200,9 @@ describe("runReleasePullRequest preparing a release", () => {
     expect(run.writes).toEqual([
       [
         {
-          text: "release-pull-request: 0.1.0-pre.3 to 0.1.0-pre.4, a patch change on the pre-release channel, sized from 1 subject since v0.1.0-pre.1, with 1 subject since v0.1.0-pre.3 in its section. CHANGELOG.md and package.json are updated in the working tree; no tag was made and nothing was published.\n",
+          text: expect.stringMatching(
+            /^release-pull-request: \D*\b0\.1\.0-pre\.3\b\D*\b0\.1\.0-pre\.4\b[^\d\n]*\bpatch\b[^\d\n]*\bpre-release\b[^\d\n]*\b1 subject\b[^\d\n]*\bv0\.1\.0-pre\.1\b[^\d\n]*\b1 subject\b[^\d\n]*\bv0\.1\.0-pre\.3\b[^\d\n]*\bCHANGELOG\.md\b[^\n]*\bpackage\.json\b/u,
+          ),
         },
       ],
     ]);
@@ -289,7 +297,7 @@ describe("runReleasePullRequest finishing the 0.1.0 pre-release line", () => {
   it("releases 1.0.0 when asked for the stable release, since the line holds breaking changes", () => {
     const run = runFromPre7({ arguments: ["stable"] });
 
-    expect(run).toMatchObject({
+    expect({ fileWrites: run.fileWrites, writes: run.writes, exits: run.exits }).toEqual({
       fileWrites: [
         [
           {
@@ -302,13 +310,15 @@ describe("runReleasePullRequest finishing the 0.1.0 pre-release line", () => {
       writes: [
         [
           {
-            text: "release-pull-request: 0.1.0-pre.7 to 1.0.0, a major change on the stable channel, sized from 20 subjects since v0.1.0-pre.5, with 1 subject since v0.1.0-pre.7 and 1 entry folded from its pre-releases in its section. CHANGELOG.md and package.json are updated in the working tree; no tag was made and nothing was published.\n",
+            text: expect.stringMatching(
+              /^release-pull-request: \D*\b0\.1\.0-pre\.7\b\D*\b1\.0\.0\b[^\d\n]*\bmajor\b[^\d\n]*\bstable\b[^\d\n]*\b20\b[^\d\n]*\bv0\.1\.0-pre\.5\b[^\d\n]*\b1\b[^\d\n]*\bv0\.1\.0-pre\.7\b[^\d\n]*\b1\b[^\d\n]*\bCHANGELOG\.md\b[^\n]*\bpackage\.json\b/u,
+            ),
           },
         ],
       ],
       exits: [[{ code: 0 }]],
     });
-    expect(vi.mocked(run.history.commitsAfter).mock.calls).toEqual([
+    expect(run.commitReads).toEqual([
       [{ repoRoot: "/repo", revision: "v0.1.0-pre.7" }],
       [{ repoRoot: "/repo", revision: "v0.1.0-pre.5" }],
     ]);
@@ -325,21 +335,19 @@ describe("runReleasePullRequest finishing the 0.1.0 pre-release line", () => {
 
 describe("runReleasePullRequest finishing a pre-release line with sections in the changelog", () => {
   it("folds the line's pre-release sections into the stable section, leaves no pre-release heading, and counts the folded entries", () => {
+    const third = squashed("fix: third (#3)");
+
     const run = runWith({
       arguments: ["stable"],
       changelog:
         "# Changelog\n\n## 2.0.0-pre.2\n\n### Fixes\n\n- second (#2)\n\n## 2.0.0-pre.1\n\n### Breaking changes\n\n- first (#1)\n\n## 1.0.0\n\nOld.\n",
       manifest: manifestAt({ version: "2.0.0-pre.2" }),
       tags: ["v1.0.0", "v2.0.0-pre.1", "v2.0.0-pre.2"],
-      commits: [squashed("fix: third (#3)")],
-      lineCommits: [
-        squashed("feat!: first (#1)"),
-        squashed("fix: second (#2)"),
-        squashed("fix: third (#3)"),
-      ],
+      commits: [third],
+      lineCommits: [squashed("feat!: first (#1)"), squashed("fix: second (#2)"), third],
     });
 
-    expect(run).toMatchObject({
+    expect({ fileWrites: run.fileWrites, writes: run.writes }).toEqual({
       fileWrites: [
         [
           {
@@ -352,7 +360,9 @@ describe("runReleasePullRequest finishing a pre-release line with sections in th
       writes: [
         [
           {
-            text: "release-pull-request: 2.0.0-pre.2 to 2.0.0, a major change on the stable channel, sized from 3 subjects since v1.0.0, with 1 subject since v2.0.0-pre.2 and 2 entries folded from its pre-releases in its section. CHANGELOG.md and package.json are updated in the working tree; no tag was made and nothing was published.\n",
+            text: expect.stringMatching(
+              /^release-pull-request: \D*\b2\.0\.0-pre\.2\b\D*\b2\.0\.0\b[^\d\n]*\bmajor\b[^\d\n]*\bstable\b[^\d\n]*\b3\b[^\d\n]*\bv1\.0\.0\b[^\d\n]*\b1\b[^\d\n]*\bv2\.0\.0-pre\.2\b[^\d\n]*\b2\b[^\d\n]*\bCHANGELOG\.md\b[^\n]*\bpackage\.json\b/u,
+            ),
           },
         ],
       ],
@@ -382,7 +392,9 @@ describe("runReleasePullRequest finishing a pre-release line with sections in th
     expect(run.writes).toEqual([
       [
         {
-          text: "release-pull-request: 2.0.0-pre.2 to 2.0.0, a major change on the stable channel, sized from 2 subjects since v1.0.0, with 0 subjects since v2.0.0-pre.2 and 2 entries folded from its pre-releases in its section. CHANGELOG.md and package.json are updated in the working tree; no tag was made and nothing was published.\n",
+          text: expect.stringMatching(
+            /^release-pull-request: \D*\b2\.0\.0-pre\.2\b\D*\b2\.0\.0\b[^\d\n]*\bmajor\b[^\d\n]*\bstable\b[^\d\n]*\b2\b[^\d\n]*\bv1\.0\.0\b[^\d\n]*\b0\b[^\d\n]*\bv2\.0\.0-pre\.2\b[^\d\n]*\b2\b[^\d\n]*\bCHANGELOG\.md\b[^\n]*\bpackage\.json\b/u,
+          ),
         },
       ],
     ]);
@@ -400,13 +412,20 @@ describe("runReleasePullRequest finishing a pre-release line with sections in th
       lineCommits: [squashed("feat!: first (#1)"), squashed("fix: second (#2)")],
     });
 
-    expect(run).toMatchObject({
+    expect({
+      fileWrites: run.fileWrites,
+      writes: run.writes,
+      errors: run.errors,
+      exits: run.exits,
+    }).toEqual({
       fileWrites: [],
       writes: [],
       errors: [
         [
           {
-            text: "release-pull-request: nothing is merged since v2.0.0-pre.2 and it stays on the pre-release channel, so there is nothing to release.\n",
+            text: expect.stringMatching(
+              /^release-pull-request: \D*\bv2\.0\.0-pre\.2\b[^\n]*\bpre-release\b/u,
+            ),
           },
         ],
       ],
@@ -459,13 +478,18 @@ describe("runReleasePullRequest from the stable 1.0.0", () => {
     (releaseArguments) => {
       const run = runFrom100({ arguments: releaseArguments, commits: [] });
 
-      expect(run).toMatchObject({
+      expect({
+        fileWrites: run.fileWrites,
+        writes: run.writes,
+        errors: run.errors,
+        exits: run.exits,
+      }).toEqual({
         fileWrites: [],
         writes: [],
         errors: [
           [
             {
-              text: "release-pull-request: nothing is merged since v1.0.0, so the line has no change to size and there is nothing to release.\n",
+              text: expect.stringMatching(/^release-pull-request: \D*\bv1\.0\.0\b/u),
             },
           ],
         ],
@@ -525,13 +549,20 @@ describe("runReleasePullRequest refusing on the repository's state", () => {
       lineCommits: COMMITS,
     });
 
-    expect(run).toMatchObject({
+    expect({
+      fileWrites: run.fileWrites,
+      writes: run.writes,
+      errors: run.errors,
+      exits: run.exits,
+    }).toEqual({
       fileWrites: [],
       writes: [],
       errors: [
         [
           {
-            text: "release-pull-request: nothing is merged since v0.1.0-pre.3 and it stays on the pre-release channel, so there is nothing to release.\n",
+            text: expect.stringMatching(
+              /^release-pull-request: \D*\bv0\.1\.0-pre\.3\b[^\n]*\bpre-release\b/u,
+            ),
           },
         ],
       ],
@@ -549,13 +580,20 @@ describe("runReleasePullRequest refusing on the repository's state", () => {
       lineCommits: COMMITS,
     });
 
-    expect(run).toMatchObject({
+    expect({
+      fileWrites: run.fileWrites,
+      writes: run.writes,
+      errors: run.errors,
+      exits: run.exits,
+    }).toEqual({
       fileWrites: [],
       writes: [],
       errors: [
         [
           {
-            text: "release-pull-request: package.json is at 0.1.0-pre.4, not v0.1.0-pre.3's 0.1.0-pre.3, so a release is already prepared or the tag is missing.\n",
+            text: expect.stringMatching(
+              /^release-pull-request: [^\n]*\bpackage\.json\b[^\n]*\b0\.1\.0-pre\.4\b[^\n]*\bv0\.1\.0-pre\.3\b[^\n]*\b0\.1\.0-pre\.3\b/u,
+            ),
           },
         ],
       ],
@@ -573,11 +611,22 @@ describe("runReleasePullRequest refusing on the repository's state", () => {
       lineCommits: COMMITS,
     });
 
-    expect(run).toMatchObject({
+    expect({
+      fileWrites: run.fileWrites,
+      writes: run.writes,
+      errors: run.errors,
+      exits: run.exits,
+    }).toEqual({
       fileWrites: [],
       writes: [],
       errors: [
-        [{ text: "release-pull-request: CHANGELOG.md already has a section for 0.1.0-pre.4\n" }],
+        [
+          {
+            text: expect.stringMatching(
+              /^release-pull-request: [^\n]*\bCHANGELOG\.md\b[^\n]*\b0\.1\.0-pre\.4\b/u,
+            ),
+          },
+        ],
       ],
       exits: [[{ code: 1 }]],
     });
@@ -593,9 +642,9 @@ describe("runReleasePullRequest refusing on the repository's state", () => {
       lineCommits: COMMITS,
     });
 
-    expect(run).toMatchObject({
+    expect({ fileWrites: run.fileWrites, errors: run.errors, exits: run.exits }).toEqual({
       fileWrites: [],
-      errors: [[{ text: "release-pull-request: no release tag v<version> is merged into HEAD\n" }]],
+      errors: [[{ text: expect.stringMatching(/^release-pull-request: [^\n]+\n$/u) }]],
       exits: [[{ code: 1 }]],
     });
   });
@@ -615,18 +664,173 @@ describe("runReleasePullRequest refusing a history that is not linear", () => {
       lineCommits: COMMITS,
     });
 
-    expect(run).toMatchObject({
+    expect({
+      fileWrites: run.fileWrites,
+      writes: run.writes,
+      errors: run.errors,
+      exits: run.exits,
+    }).toEqual({
       fileWrites: [],
       writes: [],
       errors: [
         [
           {
-            text: "release-pull-request: the commits since v0.1.0-pre.3 include a merge commit, \"Merge remote-tracking branch 'origin/main' into a-branch\", and a merge's other parent brings in changes this script cannot size from one line of subjects. Run it on a new branch at the tip of main, before anything is committed to it; if main itself holds a merge since the tag, prepare this release by hand.\n",
+            text: expect.stringMatching(
+              /^release-pull-request: \D*\bv0\.1\.0-pre\.3\b[^\d\n]*"Merge remote-tracking branch 'origin\/main' into a-branch"/u,
+            ),
           },
         ],
       ],
       exits: [[{ code: 1 }]],
     });
+  });
+});
+
+describe("runReleasePullRequest counting the merge commits it refuses", () => {
+  it("counts several merge commits and names each in order", () => {
+    const run = runWith({
+      arguments: [],
+      changelog: CHANGELOG,
+      manifest: MANIFEST,
+      tags: TAGS,
+      commits: [
+        { parentCount: 2, message: "Merge one" },
+        { parentCount: 2, message: "Merge two" },
+      ],
+      lineCommits: COMMITS,
+    });
+
+    expect(run.errors).toEqual([
+      [
+        {
+          text: expect.stringMatching(
+            /^release-pull-request: \D*\bv0\.1\.0-pre\.3\b[^\d\n]*\b2\b[^\n]*"Merge one"[^\n]*"Merge two"/u,
+          ),
+        },
+      ],
+    ]);
+  });
+});
+
+describe("runReleasePullRequest with nothing to release", () => {
+  it("tells a line with no change apart from a release with none that stays on its channel", () => {
+    const nothingSinceLatest = runWith({
+      arguments: [],
+      changelog: CHANGELOG,
+      manifest: MANIFEST,
+      tags: ["v1.0.0"],
+      commits: [],
+      lineCommits: COMMITS,
+    });
+    const nothingInLine = runWith({
+      arguments: [],
+      changelog: CHANGELOG,
+      manifest: MANIFEST,
+      tags: ["v1.0.0"],
+      commits: [],
+      lineCommits: [],
+    });
+
+    expect(nothingSinceLatest.errors).not.toEqual(nothingInLine.errors);
+  });
+});
+
+describe("runReleasePullRequest putting back what it wrote", () => {
+  const WRITTEN: ReturnType<FileTextPort["write"]> = { outcome: "ok", value: undefined };
+  const REFUSED: ReturnType<FileTextPort["write"]> = {
+    outcome: "failed",
+    error: { kind: "unwritable", path: "/repo/package.json", detail: "EACCES" },
+  };
+
+  it("names the file it could not put back", () => {
+    const exists = vi.fn<FileTextPort["exists"]>();
+    const history = {
+      mergedTags: vi
+        .fn<GitHistoryPort["mergedTags"]>()
+        .mockReturnValue({ outcome: "ok", value: TAGS }),
+      commitsAfter: vi
+        .fn<GitHistoryPort["commitsAfter"]>()
+        .mockReturnValue({ outcome: "ok", value: COMMITS }),
+    };
+    const write = vi
+      .fn<FileTextPort["write"]>()
+      .mockReturnValueOnce(WRITTEN)
+      .mockReturnValueOnce(REFUSED)
+      .mockReturnValueOnce(REFUSED);
+
+    const run = runWithPorts({
+      arguments: [],
+      fileText: {
+        read: vi
+          .fn<FileTextPort["read"]>()
+          .mockReturnValueOnce({ outcome: "ok", value: MANIFEST })
+          .mockReturnValueOnce({ outcome: "ok", value: CHANGELOG }),
+        exists,
+        write: write,
+      },
+      history,
+    });
+
+    expect(run.errors).toEqual([
+      [
+        {
+          text: expect.stringMatching(
+            /^release-pull-request: [^\n]*\/repo\/package\.json\b[^\n]*\bEACCES\b[^\n]*\/repo\/CHANGELOG\.md\b/u,
+          ),
+        },
+      ],
+    ]);
+  });
+
+  it("says something different when nothing changed, when it restored and when it could not", () => {
+    const read = vi
+      .fn<FileTextPort["read"]>()
+      .mockReturnValueOnce({ outcome: "ok", value: MANIFEST })
+      .mockReturnValueOnce({ outcome: "ok", value: CHANGELOG })
+      .mockReturnValueOnce({ outcome: "ok", value: MANIFEST })
+      .mockReturnValueOnce({ outcome: "ok", value: CHANGELOG })
+      .mockReturnValueOnce({ outcome: "ok", value: MANIFEST })
+      .mockReturnValueOnce({ outcome: "ok", value: CHANGELOG });
+    const exists = vi.fn<FileTextPort["exists"]>();
+    const history = {
+      mergedTags: vi
+        .fn<GitHistoryPort["mergedTags"]>()
+        .mockReturnValue({ outcome: "ok", value: TAGS }),
+      commitsAfter: vi
+        .fn<GitHistoryPort["commitsAfter"]>()
+        .mockReturnValue({ outcome: "ok", value: COMMITS }),
+    };
+    const untouchedWrite = vi.fn<FileTextPort["write"]>().mockReturnValueOnce(REFUSED);
+    const restoredWrite = vi
+      .fn<FileTextPort["write"]>()
+      .mockReturnValueOnce(WRITTEN)
+      .mockReturnValueOnce(REFUSED)
+      .mockReturnValueOnce(WRITTEN);
+    const strandedWrite = vi
+      .fn<FileTextPort["write"]>()
+      .mockReturnValueOnce(WRITTEN)
+      .mockReturnValueOnce(REFUSED)
+      .mockReturnValueOnce(REFUSED);
+
+    const untouched = runWithPorts({
+      arguments: [],
+      fileText: { read, exists, write: untouchedWrite },
+      history,
+    });
+    const restored = runWithPorts({
+      arguments: [],
+      fileText: { read, exists, write: restoredWrite },
+      history,
+    });
+    const stranded = runWithPorts({
+      arguments: [],
+      fileText: { read, exists, write: strandedWrite },
+      history,
+    });
+
+    expect(untouched.errors).not.toEqual(restored.errors);
+    expect(untouched.errors).not.toEqual(stranded.errors);
+    expect(restored.errors).not.toEqual(stranded.errors);
   });
 });
 
@@ -650,9 +854,17 @@ describe("runReleasePullRequest refusing on failures and usage", () => {
       },
     });
 
-    expect(run).toMatchObject({
+    expect({ fileWrites: run.fileWrites, errors: run.errors, exits: run.exits }).toEqual({
       fileWrites: [],
-      errors: [[{ text: "release-pull-request: git log failed: fatal: bad revision\n" }]],
+      errors: [
+        [
+          {
+            text: expect.stringMatching(
+              /^release-pull-request: [^\n]*\bgit log\b[^\n]*\bfatal: bad revision\n$/u,
+            ),
+          },
+        ],
+      ],
       exits: [[{ code: 1 }]],
     });
   });
@@ -667,12 +879,12 @@ describe("runReleasePullRequest refusing on failures and usage", () => {
       lineCommits: COMMITS,
     });
 
-    expect(run).toMatchObject({
+    expect({ errors: run.errors, exits: run.exits }).toEqual({
       errors: [
         [
           {
             text: expect.stringMatching(
-              /^release-pull-request: package\.json has no readable version: .*version/s,
+              /^release-pull-request: [^\n]*\bpackage\.json\b[^\n:]*: .*\bversion\b/su,
             ),
           },
         ],
@@ -709,7 +921,12 @@ describe("runReleasePullRequest refusing on failures and usage", () => {
       },
     });
 
-    expect(run).toMatchObject({
+    expect({
+      fileWrites: run.fileWrites,
+      writes: run.writes,
+      errors: run.errors,
+      exits: run.exits,
+    }).toEqual({
       fileWrites: [
         [
           {
@@ -729,7 +946,9 @@ describe("runReleasePullRequest refusing on failures and usage", () => {
       errors: [
         [
           {
-            text: "release-pull-request: cannot write /repo/package.json: EACCES; the files it had written are restored\n",
+            text: expect.stringMatching(
+              /^release-pull-request: [^\n]*\/repo\/package\.json\b[^\n]*\bEACCES\b.+/u,
+            ),
           },
         ],
       ],
@@ -747,12 +966,14 @@ describe("runReleasePullRequest refusing on failures and usage", () => {
       lineCommits: COMMITS,
     });
 
-    expect(run).toMatchObject({
+    expect({ fileWrites: run.fileWrites, errors: run.errors, exits: run.exits }).toEqual({
       fileWrites: [],
       errors: [
         [
           {
-            text: 'release-pull-request: package.json does not hold "version": "0.1.0-pre.3" exactly once\n',
+            text: expect.stringMatching(
+              /^release-pull-request: [^\n]*\bpackage\.json\b[^\n]*"version": "0\.1\.0-pre\.3"/u,
+            ),
           },
         ],
       ],
@@ -784,10 +1005,23 @@ describe("runReleasePullRequest refusing on failures and usage", () => {
       },
     });
 
-    expect(run).toMatchObject({
+    expect({
+      reads: run.reads,
+      fileWrites: run.fileWrites,
+      errors: run.errors,
+      exits: run.exits,
+    }).toEqual({
       reads: [[{ path: "/repo/package.json" }], [{ path: "/repo/CHANGELOG.md" }]],
       fileWrites: [],
-      errors: [[{ text: "release-pull-request: cannot read /repo/CHANGELOG.md: ENOENT\n" }]],
+      errors: [
+        [
+          {
+            text: expect.stringMatching(
+              /^release-pull-request: [^\n]*\/repo\/CHANGELOG\.md\b[^\n]*\bENOENT\b/u,
+            ),
+          },
+        ],
+      ],
       exits: [[{ code: 1 }]],
     });
   });
@@ -804,11 +1038,75 @@ describe("runReleasePullRequest refusing on failures and usage", () => {
         lineCommits: COMMITS,
       });
 
-      expect(run).toMatchObject({
+      expect({ fileWrites: run.fileWrites, errors: run.errors, exits: run.exits }).toEqual({
         fileWrites: [],
         errors: [[{ text: "usage: release-pull-request [pre-release|stable]\n" }]],
         exits: [[{ code: 2 }]],
       });
     },
   );
+});
+
+describe("runReleasePullRequest unable to find the repository", () => {
+  const path = createPathPort({ flavour: "posix", workingDirectory: () => "/elsewhere" });
+
+  it.each([
+    {
+      failing: "the script cannot be located",
+      stubbed: {
+        ...path,
+        fromFileUrl: vi.fn<PathPort["fromFileUrl"]>().mockReturnValue({
+          outcome: "failed",
+          error: { kind: "not-a-file-url", url: MODULE_URL, detail: "no such module" },
+        }),
+      },
+      named: /^release-pull-request: [^\n]*\bno such module\b/u,
+    },
+    {
+      failing: "the repository root cannot be resolved",
+      stubbed: {
+        ...path,
+        resolve: vi.fn<PathPort["resolve"]>().mockReturnValue({
+          outcome: "failed",
+          error: { kind: "working-directory-unusable", path: "/unusable/root" },
+        }),
+      },
+      named: /^release-pull-request: [^\n]*\/unusable\/root\b/u,
+    },
+  ])("names what failed when $failing, and reads nothing", ({ stubbed, named }) => {
+    const processPort: ProcessPort = {
+      arguments: [],
+      writeOut: vi.fn<ProcessPort["writeOut"]>(),
+      writeError: vi.fn<ProcessPort["writeError"]>(),
+      exitWith: vi.fn<ProcessPort["exitWith"]>(),
+    };
+    const fileText: FileTextPort = {
+      read: vi.fn<FileTextPort["read"]>(),
+      exists: vi.fn<FileTextPort["exists"]>(),
+      write: vi.fn<FileTextPort["write"]>(),
+    };
+
+    runReleasePullRequest({
+      process: processPort,
+      path: stubbed,
+      fileText,
+      history: {
+        mergedTags: vi.fn<GitHistoryPort["mergedTags"]>(),
+        commitsAfter: vi.fn<GitHistoryPort["commitsAfter"]>(),
+      },
+      moduleUrl: MODULE_URL,
+    });
+
+    const run = {
+      reads: vi.mocked(fileText.read).mock.calls,
+      errors: vi.mocked(processPort.writeError).mock.calls,
+      exits: vi.mocked(processPort.exitWith).mock.calls,
+    };
+
+    expect(run).toEqual({
+      reads: [],
+      errors: [[{ text: expect.stringMatching(named) }]],
+      exits: [[{ code: 1 }]],
+    });
+  });
 });

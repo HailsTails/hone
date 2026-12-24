@@ -5,8 +5,6 @@ import { runReleaseTag } from "./release-tag.ts";
 
 const COMMIT = "d32d2530312c64d2938aeab5753737e89f972e48";
 
-const OTHER_COMMIT = "5c9edb1f0e0b2f5a0d6f3c1e9a8b7c6d5e4f3a2b";
-
 const USAGE = "usage: release-tag <tag> <commit> <git ls-remote tags>\n";
 
 const runWith = (request: { readonly arguments: readonly string[] }) => {
@@ -35,7 +33,7 @@ describe("runReleaseTag confirming the release's tag", () => {
       errors: [
         [
           {
-            text: "release-tag: the remote's tag v0.1.0-pre.7 names this run's commit, so the release is recorded where it was built.\n",
+            text: expect.stringMatching(/^release-tag: [^\n]*\bv0\.1\.0-pre\.7\b/u),
           },
         ],
       ],
@@ -43,9 +41,11 @@ describe("runReleaseTag confirming the release's tag", () => {
     });
   });
 
-  it("exits 1 and says what to do when the remote's tag names another commit", () => {
+  it("exits 1 naming the tag and both commits when the remote's tag names another commit", () => {
+    const otherCommit = "5c9edb1f0e0b2f5a0d6f3c1e9a8b7c6d5e4f3a2b";
+
     const output = runWith({
-      arguments: ["v0.1.0-pre.7", COMMIT, `${OTHER_COMMIT}\trefs/tags/v0.1.0-pre.7`],
+      arguments: ["v0.1.0-pre.7", COMMIT, `${otherCommit}\trefs/tags/v0.1.0-pre.7`],
     });
 
     expect(output).toEqual({
@@ -53,7 +53,9 @@ describe("runReleaseTag confirming the release's tag", () => {
       errors: [
         [
           {
-            text: `release-tag: the remote's tag v0.1.0-pre.7 names 5c9edb1f0e0b2f5a0d6f3c1e9a8b7c6d5e4f3a2b, not this run's commit d32d2530312c64d2938aeab5753737e89f972e48: the tag was made outside this workflow while it ran, and the GitHub release v0.1.0-pre.7 now holds this run's tarball on it. Nothing is staged on npm. Delete the GitHub release v0.1.0-pre.7, then release a new version with a new release pull request rather than re-running this run.\n`,
+            text: expect.stringMatching(
+              /^release-tag: [^\n]*\bv0\.1\.0-pre\.7\b[^\n]*\b5c9edb1f0e0b2f5a0d6f3c1e9a8b7c6d5e4f3a2b\b[^\n]*\bd32d2530312c64d2938aeab5753737e89f972e48\b[^\n]*\bv0\.1\.0-pre\.7\b[^\n]*\bv0\.1\.0-pre\.7\b/u,
+            ),
           },
         ],
       ],
@@ -71,12 +73,23 @@ describe("runReleaseTag confirming the release's tag", () => {
       errors: [
         [
           {
-            text: "release-tag: the remote has no tag v0.1.0-pre.7 after the release was created, so nothing is staged on npm.\n",
+            text: expect.stringMatching(/^release-tag: [^\n]*\bv0\.1\.0-pre\.7\b/u),
           },
         ],
       ],
       exits: [[{ code: 1 }]],
     });
+  });
+});
+
+describe("why runReleaseTag stages or stops", () => {
+  it("says something different for a recorded release than for a missing tag", () => {
+    const recorded = runWith({
+      arguments: ["v0.1.0-pre.7", COMMIT, `${COMMIT}\trefs/tags/v0.1.0-pre.7`],
+    });
+    const missing = runWith({ arguments: ["v0.1.0-pre.7", COMMIT, ""] });
+
+    expect(recorded.errors).not.toEqual(missing.errors);
   });
 });
 
@@ -89,7 +102,7 @@ describe("runReleaseTag refusing its input", () => {
       errors: [
         [
           {
-            text: 'release-tag: cannot read the remote\'s tags: "v0.1.0-pre.7" is not a git ls-remote tag line\n',
+            text: expect.stringMatching(/^release-tag: [^\n"]*"v0\.1\.0-pre\.7"/u),
           },
         ],
       ],

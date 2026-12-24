@@ -1,4 +1,5 @@
 import type { OffBlock } from "../../../../../application/ports/engine/projection-steps.ts";
+import { compareCodeUnits } from "../../../../../domain/code-unit-order.ts";
 import { createOutermostFolders } from "../../../../../domain/repository/outermost-folders.ts";
 import type { RepoPath } from "../../../../../domain/repository/repo-path-types.ts";
 import type { UnprojectedFolderReport } from "../../../../../domain/runner/mechanism-run.ts";
@@ -33,13 +34,6 @@ const mapDirectoryToNesting = (request: {
     ? "nested"
     : "own";
 
-const codeUnitOrder = (left: string, right: string): number => {
-  if (left < right) {
-    return -1;
-  }
-  return left > right ? 1 : 0;
-};
-
 type RootsRequest = {
   readonly settingsFile: SettingsFileName;
   readonly trackedPaths: readonly RepoPath[];
@@ -56,7 +50,7 @@ const createPackageDirectories = (request: RootsRequest): readonly RepoPath[] =>
   return [...new Set([...configured, ...request.declared])]
     .filter((directory) => directory !== "")
     .filter((directory) => mapDirectoryToNesting({ directory, nested }) === "own")
-    .sort(codeUnitOrder)
+    .sort((left, right) => compareCodeUnits({ left, right }))
     .map((directory) => repoPathSchema.parse(directory));
 };
 
@@ -117,7 +111,7 @@ export const createNestedConfigurationFolders = (request: {
 }): readonly RepoPath[] =>
   createNestedRepositories({ tracked: request.trackedPaths, settingsFile: request.settingsFile })
     .filter((folder) => mapFolderToHolding({ paths: request.files, folder }) === "holds")
-    .toSorted(codeUnitOrder);
+    .toSorted((left, right) => compareCodeUnits({ left, right }));
 
 export const createUnprojectedFolders = (request: {
   readonly trackedPaths: readonly RepoPath[];
@@ -134,7 +128,7 @@ export const createUnprojectedFolders = (request: {
   );
   return createOutermostFolders({ folders: ownConfigured })
     .filter((folder) => mapFolderToHolding({ paths: request.files, folder }) === "holds")
-    .sort(codeUnitOrder)
+    .sort((left, right) => compareCodeUnits({ left, right }))
     .flatMap((folder) => {
       const selectionFolder = nested.find(
         (candidate) => within({ path: folder, directory: candidate }) === "within",
@@ -169,6 +163,6 @@ export const createOrphanedSliceDirectories = (request: {
     .map((path) => directoryOf({ path }))
     .filter((directory) => directory !== "" && !rooted.has(directory))
     .filter((directory) => mapDirectoryToNesting({ directory, nested }) === "own")
-    .sort(codeUnitOrder)
+    .sort((left, right) => compareCodeUnits({ left, right }))
     .map((directory) => repoPathSchema.parse(directory));
 };

@@ -7,7 +7,9 @@ import type {
   TypeScriptParsePort,
 } from "../../src/infrastructure/engines/walker/runner/toolchain/typescript-parse.ts";
 
-export type ImportForm = "type-only" | "value" | "dynamic";
+export const IMPORT_FORMS = ["value", "type-only", "dynamic"] as const;
+
+export type ImportForm = (typeof IMPORT_FORMS)[number];
 
 export type ModuleImport = {
   readonly specifier: string;

@@ -159,6 +159,23 @@ describe("changelogWithFoldedSection", () => {
     });
   });
 
+  it("leaves the pre-release sections below a heading that names no version alone", () => {
+    const changelog = changelogWithFoldedSection({
+      changelog: `${INTRO}\n## Unreleased\n\nNotes.\n\n## 0.1.0-pre.1\n\n### Fixes\n\n- kept (#1)\n`,
+      version: "1.0.1",
+      channel: "stable",
+      entries: [changeEntryOf({ message: "fix: new (#2)" })],
+    });
+
+    expect(changelog).toEqual({
+      outcome: "ok",
+      value: {
+        text: `# Changelog\n\nIntro.\n\n## 1.0.1\n\n### Fixes\n\n- new (#2)\n\n## Unreleased\n\nNotes.\n\n## 0.1.0-pre.1\n\n### Fixes\n\n- kept (#1)\n`,
+        folded: 0,
+      },
+    });
+  });
+
   it("keeps every folded entry that names no pull request, repeated ones included", () => {
     const changelog = changelogWithFoldedSection({
       changelog: `${INTRO}\n## 2.0.0-pre.2\n\n### Other changes\n\n- same\n\n## 2.0.0-pre.1\n\n### Other changes\n\n- same\n`,

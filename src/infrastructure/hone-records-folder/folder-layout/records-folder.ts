@@ -1,6 +1,7 @@
 import type { DirectoryEntry } from "../../../application/ports/file-system/directory-port.ts";
 import type { RecordsFolderPorts } from "../../../application/ports/records/records-source-of.ts";
 import type { RecordsSource } from "../../../application/ports/records/records-source.ts";
+import { compareCodeUnits } from "../../../domain/code-unit-order.ts";
 import type { RecordsDocument } from "../../../domain/records/hone-records/hone-record.ts";
 import { NAMED_FOLDER_KINDS } from "../../../domain/records/hone-records/named-folder-kind.ts";
 import {
@@ -24,15 +25,8 @@ type Listed = Result<readonly RepoPath[], RecordsFolderFailure>;
 
 type Documents = Result<readonly RecordsDocument[], RecordsFolderFailure>;
 
-const codePointOrder = (request: { readonly left: string; readonly right: string }): number => {
-  if (request.left === request.right) {
-    return 0;
-  }
-  return request.left < request.right ? -1 : 1;
-};
-
 const inPathOrder = (request: { readonly files: readonly RepoPath[] }): readonly RepoPath[] =>
-  request.files.toSorted((left, right) => codePointOrder({ left, right }));
+  request.files.toSorted((left, right) => compareCodeUnits({ left, right }));
 
 const joined = (request: { readonly listings: readonly Listed[] }): Listed => {
   const failure = request.listings.find((listing) => listing.outcome === "failed");

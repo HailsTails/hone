@@ -4,6 +4,7 @@ import type {
   DirectoryPort,
 } from "../../../application/ports/file-system/directory-port.ts";
 import type { PathPort } from "../../../application/ports/host/path-port.ts";
+import { compareCodeUnits } from "../../../domain/code-unit-order.ts";
 import type { AbsolutePath } from "../../../domain/repository/absolute-path-types.ts";
 import type { Result } from "../../../domain/result.ts";
 import { absolutePathSchema } from "../absolute-path.ts";
@@ -19,9 +20,6 @@ type Within = Listing & { readonly within: readonly string[] };
 type Listed = Result<readonly string[], DirectoryFailure>;
 
 const PATH_SEPARATOR = "/";
-
-const byCodePoint = (left: string, right: string): number =>
-  left < right ? -1 : left > right ? 1 : 0;
 
 const folderAt = (request: Within): Result<AbsolutePath, DirectoryFailure> => {
   const joined = request.path.join({ segments: [request.root, ...request.within] });
@@ -68,5 +66,8 @@ export const filesUnder = (request: Listing): Listed => {
   const listed = listedWithin({ ...request, within: [] });
   return listed.outcome === "failed"
     ? listed
-    : { outcome: "ok", value: [...listed.value].sort(byCodePoint) };
+    : {
+        outcome: "ok",
+        value: [...listed.value].sort((left, right) => compareCodeUnits({ left, right })),
+      };
 };

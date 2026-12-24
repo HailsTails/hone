@@ -1,5 +1,5 @@
 import type { OffBlock } from "../../../application/ports/engine/projection-steps.ts";
-import { codePointOrder } from "../../../domain/records/code-point-order.ts";
+import { compareCodeUnits } from "../../../domain/code-unit-order.ts";
 import type { ExceptionRecord } from "../../../domain/records/discipline-exceptions/exception-record.ts";
 import type { RepoPath } from "../../../domain/repository/repo-path-types.ts";
 import type { ClauseAddress } from "../../../domain/rule-set/clause-address-types.ts";
@@ -24,7 +24,7 @@ const CLAUSE_WIDE_CATEGORY = "clause-wide-carve-out";
 const CLAUSE_SEPARATOR = ", ";
 
 const sortTexts = (request: { readonly texts: readonly string[] }): readonly string[] =>
-  [...new Set(request.texts)].sort((left, right) => codePointOrder({ left, right }));
+  [...new Set(request.texts)].sort((left, right) => compareCodeUnits({ left, right }));
 
 const mapClausesToRuleIds = (request: {
   readonly rules: readonly ClauseRule[];
@@ -66,7 +66,7 @@ const createFileRecordBlocks = (request: {
       (fileClauses) => fileClauses.label,
     ),
   ]
-    .sort(([left], [right]) => codePointOrder({ left, right }))
+    .sort(([left], [right]) => compareCodeUnits({ left, right }))
     .map(([label, sharers]) => ({
       category: FILE_RECORDS_CATEGORY,
       label,
@@ -78,7 +78,7 @@ const createFileRecordBlocks = (request: {
         kind: "files",
         files: sharers
           .map((fileClauses) => fileClauses.file)
-          .sort((left, right) => codePointOrder({ left, right })),
+          .sort((left, right) => compareCodeUnits({ left, right })),
       },
     }));
 
@@ -88,7 +88,7 @@ const createClauseWideBlocks = (request: {
 }): readonly OffBlock[] =>
   filterClauseWideRecords(request)
     .map((record) => clauseAddressText({ address: record.clause }))
-    .sort((left, right) => codePointOrder({ left, right }))
+    .sort((left, right) => compareCodeUnits({ left, right }))
     .map((address) => ({
       category: CLAUSE_WIDE_CATEGORY,
       label: address,

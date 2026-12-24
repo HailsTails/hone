@@ -6,16 +6,7 @@ import {
 } from "./import-allowances.ts";
 import type { ImportBoundary } from "./import-confinement.ts";
 
-type LayerName =
-  | "domain"
-  | "ports"
-  | "application"
-  | "infrastructure"
-  | "operations"
-  | "composition"
-  | "entry";
-
-const LAYER_NAMES: readonly LayerName[] = [
+const LAYER_NAMES = [
   "domain",
   "ports",
   "application",
@@ -23,7 +14,9 @@ const LAYER_NAMES: readonly LayerName[] = [
   "operations",
   "composition",
   "entry",
-];
+] as const;
+
+type LayerName = (typeof LAYER_NAMES)[number];
 
 const LAYER_FILES: Readonly<Record<LayerName, RegExp>> = {
   domain: /^src\/domain\//,

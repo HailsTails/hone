@@ -3,11 +3,6 @@
   "records": [
     {
       "answers": "boolean-in-a-signature#boolean-annotation",
-      "file": "delivery/release/changelog.ts",
-      "findings": 1
-    },
-    {
-      "answers": "boolean-in-a-signature#boolean-annotation",
       "file": "src/infrastructure/engines/walker/runner/pieces/vitest-import.ts",
       "findings": 1
     }

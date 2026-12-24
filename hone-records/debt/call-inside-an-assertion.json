@@ -33,11 +33,6 @@
     },
     {
       "answers": "call-inside-an-assertion#test-body",
-      "file": "src/domain/records/code-point-order.test.ts",
-      "findings": 4
-    },
-    {
-      "answers": "call-inside-an-assertion#test-body",
       "file": "src/domain/records/record-address.test.ts",
       "findings": 2
     },
@@ -250,11 +245,6 @@
       "answers": "call-inside-an-assertion#test-body",
       "file": "delivery/packaging/packing/tarball-packer.test.ts",
       "findings": 1
-    },
-    {
-      "answers": "call-inside-an-assertion#test-body",
-      "file": "delivery/release/release-pull-request.test.ts",
-      "findings": 3
     },
     {
       "answers": "call-inside-an-assertion#test-body",

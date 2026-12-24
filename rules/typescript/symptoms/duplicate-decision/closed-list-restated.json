@@ -1,0 +1,4 @@
+{
+  "misses": "a list whose members come from elsewhere, such as a spread or a constant; a union of other kinds of literal, such as numbers; a list that holds only some of a union's members; a union reached through a file that re-exports it rather than one the list's file imports directly; and a union written inline, such as on a property, rather than as a `type` alias.",
+  "settingsTracedTo": "none."
+}

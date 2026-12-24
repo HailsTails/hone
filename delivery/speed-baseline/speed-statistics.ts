@@ -1,12 +1,5 @@
 import type { PairTimes, SampleTimes, SpeedMeasure } from "./speed-samples.ts";
 
-export const SPEED_MEASURES: readonly SpeedMeasure[] = [
-  "coldCpu",
-  "coldWall",
-  "warmCpu",
-  "warmWall",
-];
-
 export const mapSampleTimesToMeasure = (request: {
   readonly times: SampleTimes;
   readonly measure: SpeedMeasure;

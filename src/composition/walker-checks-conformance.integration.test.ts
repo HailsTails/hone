@@ -52,6 +52,7 @@ const WALKER_CHECKS: readonly CheckAddressText[] = [
   "double-with-a-body#logic-in-a-passed-function",
   "double-with-a-body#stub-implementation",
   "drawer-path#drawer-names",
+  "duplicate-decision#closed-list-restated",
   "export-from-a-test#test-file-export",
   "failure-shaped-as-success#empty-catch",
   "fixture-outside-a-test#fixture-imports",
