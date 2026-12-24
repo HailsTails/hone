@@ -1,6 +1,6 @@
 import type { AbsolutePath } from "../../../domain/repository/absolute-path-types.ts";
 import type { RepoPath } from "../../../domain/repository/repo-path-types.ts";
-import type { ForfeitureAssessment } from "../../../domain/settings/assessment.ts";
+import type { AssessingRun, ForfeitureAssessment } from "../../../domain/settings/assessment.ts";
 import type { ReportOutput } from "../../../domain/settings/report-output.ts";
 import type { AuthoriseIntent } from "../authorising.ts";
 
@@ -13,6 +13,7 @@ export type CheckArguments<Output extends string> = BaseOptions & {
   readonly repo: string;
   readonly reportOutput: Output | undefined;
   readonly forfeiture: ForfeitureAssessment | undefined;
+  readonly typedChecks: AssessingRun | undefined;
 };
 
 export type PruneDebtArguments = BaseOptions & {

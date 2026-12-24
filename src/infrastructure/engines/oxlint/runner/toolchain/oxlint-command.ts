@@ -1,3 +1,4 @@
+import { LINE_BREAK } from "../../../../../domain/line-break.ts";
 import type { AbsolutePath } from "../../../../../domain/repository/absolute-path-types.ts";
 import type { Result } from "../../../../../domain/result.ts";
 import {
@@ -77,7 +78,7 @@ export const runOxlintCommand = (request: OxlintCommand): Result<string, RunnerF
     : { outcome: "ok", value: stdout };
 };
 
-const readFirstLine = (output: string): string => output.trim().split(/\r?\n/u)[0].trim();
+const readFirstLine = (output: string): string => output.trim().split(LINE_BREAK)[0].trim();
 
 export type TypedOxlintStop = { readonly kind: "stopped"; readonly detail: string };
 

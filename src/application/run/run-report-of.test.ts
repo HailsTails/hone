@@ -517,6 +517,7 @@ const createReportFixtures = () => {
     landing: [],
     tracked: [],
     nestedRepositories: [],
+    typedChecks: undefined,
     unmatchedExcludes: [],
     unmatchedFixtures: [],
     content: createRuleContent({
@@ -2697,6 +2698,179 @@ it("refuses unmeasured files in the engine's verified scope", () => {
     },
   });
 });
+
+it("names the check that needs types as left to another run, asking no findings of its engine", () => {
+  const repoPaths = everyOk({
+    entries: ["src/a.ts", "hone.oxlint.json"] as const,
+    resolve: createRepoPath,
+  });
+  assert(repoPaths.outcome === "ok");
+  const [fileA, projectionFile] = repoPaths.value;
+  const { runRequest } = createReportFixtures();
+  const landingCommit = createCommit("5e1f00d5e1f00d5e1f00d5e1f00d5e1f00d5e1f0");
+  assert(landingCommit.outcome === "ok");
+  const firstEdition = createEdition("1");
+  assert(firstEdition.outcome === "ok");
+  const selection = createCastSelection({ edition: firstEdition.value });
+  const run: NamedEngineRun = {
+    ...createEngineRun({ hits: [], projection: "current", fileA, projectionFile }),
+    coverage: { kind: "scoped", candidateFiles: [fileA], inapplicable: [] },
+    measured: [],
+  };
+
+  const report = createNamedRunReport({
+    ...runRequest,
+    typedChecks: "elsewhere",
+    answer: answerCountedFindings,
+    touched: {
+      measured: "pinned-ancestor",
+      paths: new Set(),
+      landingRevision: landingCommit.value,
+    },
+    changed: new Set([fileA]),
+    tracked: [fileA],
+    selection: {
+      ...createSelectsCast({ edition: firstEdition.value }),
+      selected: [{ ...selection, binding: { ...selection.binding, typeNeed: "needs-types" } }],
+    },
+    runs: [run],
+  });
+
+  expect(report).toEqual({
+    ...EMPTY_REPORT,
+    judged: "counted-debt",
+    checkTotals: [],
+    debtComparison: { revision: landingCommit.value, issues: [] },
+    assessment: [
+      {
+        concern: "typed-checks",
+        assessedBy: "elsewhere",
+        checks: [{ name: "cast-expressions", symptom: CAST_CHECK.symptom }],
+      },
+    ],
+  });
+});
+
+it("calls debt on a check left to another run unjudged for its file, not stale", () => {
+  const repoPaths = everyOk({
+    entries: ["src/a.ts", "hone.oxlint.json", "hone-records/debt/claimed-type.json"] as const,
+    resolve: createRepoPath,
+  });
+  assert(repoPaths.outcome === "ok");
+  const [fileA, projectionFile, debtFile] = repoPaths.value;
+  const { runRequest } = createReportFixtures();
+  const firstEdition = createEdition("1");
+  assert(firstEdition.outcome === "ok");
+  const selection = createCastSelection({ edition: firstEdition.value });
+  const debt = createDebtRecord({ file: fileA, index: 0, recordFile: debtFile });
+
+  const report = createNamedRunReport({
+    ...runRequest,
+    typedChecks: "elsewhere",
+    tracked: [fileA],
+    selection: {
+      ...createSelectsCast({ edition: firstEdition.value }),
+      selected: [{ ...selection, binding: { ...selection.binding, typeNeed: "needs-types" } }],
+    },
+    records: { ...NO_RECORDS, records: [debt] },
+    runs: [
+      {
+        ...createEngineRun({ hits: [], projection: "current", fileA, projectionFile }),
+        measured: [],
+      },
+    ],
+  });
+
+  expect(report).toEqual({
+    ...EMPTY_REPORT,
+    unjudged: [{ placed: debt, cause: "file-not-measured" }],
+    assessment: [
+      {
+        concern: "typed-checks",
+        assessedBy: "elsewhere",
+        checks: [{ name: "cast-expressions", symptom: CAST_CHECK.symptom }],
+      },
+    ],
+  });
+});
+
+it.each<{
+  readonly typedChecks: RunReportRequest["typedChecks"];
+  readonly reported: Pick<RunReport, "assessment">;
+}>([
+  {
+    typedChecks: "elsewhere",
+    reported: {
+      assessment: [
+        {
+          concern: "typed-checks",
+          assessedBy: "elsewhere",
+          checks: [{ name: "cast-expressions", symptom: CAST_CHECK.symptom }],
+        },
+      ],
+    },
+  },
+  { typedChecks: "this-run", reported: { assessment: [] } },
+  { typedChecks: undefined, reported: { assessment: [] } },
+])(
+  "names only the check that needs types as left to another run, and only when typed checks are left to $typedChecks",
+  ({ typedChecks, reported }) => {
+    const repoPaths = everyOk({
+      entries: ["src/a.ts", "hone.oxlint.json"] as const,
+      resolve: createRepoPath,
+    });
+    assert(repoPaths.outcome === "ok");
+    const [file, projectionFile] = repoPaths.value;
+    const { runRequest } = createReportFixtures();
+    const landingCommit = createCommit("5e1f00d5e1f00d5e1f00d5e1f00d5e1f00d5e1f0");
+    assert(landingCommit.outcome === "ok");
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    const { binding, ...cast } = createCastSelection({ edition: firstEdition.value });
+    const testBody = "branch-in-a-test#test-body";
+
+    const report = createNamedRunReport({
+      ...runRequest,
+      typedChecks,
+      answer: answerCountedFindings,
+      touched: {
+        measured: "pinned-ancestor",
+        paths: new Set(),
+        landingRevision: landingCommit.value,
+      },
+      changed: new Set([file]),
+      tracked: [file],
+      selection: {
+        ...createSelectsCast({ edition: firstEdition.value }),
+        selected: [
+          { ...cast, binding: { ...binding, typeNeed: "needs-types" } },
+          {
+            ...cast,
+            address: { ruleSet: TOOL_RULE_SET, check: testBody },
+            binding: { ...binding, address: testBody },
+          },
+        ],
+      },
+      runs: [
+        {
+          ...createEngineRun({ hits: [], projection: "current", fileA: file, projectionFile }),
+          measured: [
+            { check: binding.address, file, ruleSet: TOOL_RULE_SET },
+            { check: testBody, file, ruleSet: TOOL_RULE_SET },
+          ],
+        },
+      ],
+    });
+
+    expect(report).toEqual({
+      ...EMPTY_REPORT,
+      ...reported,
+      judged: "counted-debt",
+      checkTotals: [],
+      debtComparison: { revision: landingCommit.value, issues: [] },
+    });
+  },
+);
 
 it("refuses a stale projection in the engine's verified scope", () => {
   const repoPaths = everyOk({

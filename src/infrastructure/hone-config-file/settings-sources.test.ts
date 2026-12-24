@@ -115,6 +115,48 @@ describe("createCheckPieceSource", () => {
     });
   });
 
+  it("marks a piece that reuses a rule Oxlint reads types for", () => {
+    const roots = everyOk({
+      entries: [INSTALL_ROOT, RULE_SET_ROOT] as const,
+      resolve: createAbsoluteRoot,
+    });
+    assert(roots.outcome === "ok");
+    const [installRoot, ruleSetRoot] = roots.value;
+    const names = mapTextToCheckNames({ text: "unhandled-promise#floating-promise" });
+    assert(names !== undefined);
+    const source = createCheckPieceSource({
+      installRoot,
+      moduleExtension: ".ts",
+      fileText: {
+        read: vi.fn<FileTextPort["read"]>().mockReturnValueOnce({
+          outcome: "ok",
+          value:
+            '{ "version": 2, "anchor": { "kind": "file" }, "settings": { "rule": "typescript/no-floating-promises" } }',
+        }),
+        exists: vi.fn<FileTextPort["exists"]>().mockReturnValue("present"),
+        write: vi.fn<FileTextPort["write"]>(),
+      },
+      path: createPathPort({ flavour: "posix", workingDirectory: () => "/repo" }),
+    });
+
+    const piece = source({ names, ruleSetRoot, mechanism: "oxlint" });
+
+    expect(piece).toEqual({
+      outcome: "ok",
+      value: {
+        anchor: { kind: "file" },
+        declarations: {},
+        editions: { declared: ["1"], default: "1", latest: "1" },
+        exceptions: "allowed",
+        forms: {},
+        conventions: [],
+        pieceRoot: "/repo/tools/hone-rules/engines/oxlint/unhandled-promise/floating-promise",
+        settings: { rule: "typescript/no-floating-promises" },
+        typeNeed: "needs-types",
+      },
+    });
+  });
+
   it("reports the unavailable installed runner before reading the piece", () => {
     const roots = everyOk({
       entries: [INSTALL_ROOT, RULE_SET_ROOT] as const,
