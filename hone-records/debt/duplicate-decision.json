@@ -148,11 +148,6 @@
     },
     {
       "answers": "duplicate-decision#regular-expression-restated",
-      "file": "src/infrastructure/engines/walker/inner-layer-imports-outer/layer-directions/layer-directions.ts",
-      "findings": 1
-    },
-    {
-      "answers": "duplicate-decision#regular-expression-restated",
       "file": "src/infrastructure/engines/walker/prose-in-code/comment-prose/prose-in-code.ts",
       "findings": 1
     },
@@ -214,6 +209,16 @@
     {
       "answers": "duplicate-decision#regular-expression-restated",
       "file": "src/infrastructure/git/history-listing.ts",
+      "findings": 1
+    },
+    {
+      "answers": "duplicate-decision#regular-expression-restated",
+      "file": "src/infrastructure/engines/walker/outside-import-past-a-boundary/import-or-require/import-boundaries.ts",
+      "findings": 1
+    },
+    {
+      "answers": "duplicate-decision#regular-expression-restated",
+      "file": "src/infrastructure/engines/walker/unit-without-a-running-test/companion-test-file/export-test-sibling.ts",
       "findings": 1
     }
   ]
