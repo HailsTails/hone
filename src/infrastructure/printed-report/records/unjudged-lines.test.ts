@@ -71,6 +71,50 @@ describe("mapUnjudgedToLines", () => {
     ]);
   });
 
+  it("counts the same symptom separately in Hone and a team rule set when the base was not measured", () => {
+    const paths = everyOk({
+      entries: [
+        "hone-records/debt/claimed-type.json",
+        "hone-records/ui/debt/claimed-type.json",
+        "src/page.ts",
+      ] as const,
+      resolve: createRepoPath,
+    });
+    assert(paths.outcome === "ok");
+    const [honeFile, teamFile, file] = paths.value;
+    const ui = createRuleSetName("ui");
+    assert(ui.outcome === "ok");
+    const cause = "base-not-measured";
+    const debt: Debt = {
+      kind: "debt",
+      symptom: { ruleSet: "hone", name: "claimed-type" },
+      reach: { reaches: "whole-symptom" },
+      holding: {
+        held: "carried",
+        entry: { kind: "file-carve-out" },
+        lacks: [],
+        standing: { judgement: "unjudged", cause },
+      },
+      file,
+    };
+    const teamDebt: Debt = {
+      ...debt,
+      symptom: { ruleSet: { name: ui.value }, name: "claimed-type" },
+    };
+    const unjudged: readonly UnjudgedRecord[] = [
+      { placed: { place: { file: honeFile, index: 0 }, record: debt }, cause },
+      { placed: { place: { file: teamFile, index: 0 }, record: teamDebt }, cause },
+      { placed: { place: { file: honeFile, index: 1 }, record: debt }, cause },
+    ];
+
+    const lines = mapUnjudgedToLines({ unjudged });
+
+    expect(lines).toEqual([
+      expect.stringMatching(/^claimed-type base-not-measured: 2 [a-z ]*s$/u),
+      expect.stringMatching(/^ui\/claimed-type base-not-measured: 1 [a-z ]+$/u),
+    ]);
+  });
+
   it("gives no lines when nothing is unjudged", () => {
     const unjudged: readonly UnjudgedRecord[] = [];
 
