@@ -81,6 +81,7 @@ import {
 } from "../../domain/records/upgrade/version-one-clauses.ts";
 import type { LoadFailure } from "../../domain/report/load-failure.ts";
 import type { RunLoadFailure } from "../../domain/report/run-load-failure.ts";
+import { mapListedEntriesToPaths } from "../../domain/repository/listed-entry.ts";
 import type { RepoPath } from "../../domain/repository/repo-path-types.ts";
 import type { Result } from "../../domain/result.ts";
 import {
@@ -181,7 +182,7 @@ const preparedOf = (request: UpgradeInput): Result<Prepared, UpgradeStop> => {
   if (check.outcome === "failed") {
     return stoppedByLoad({ failure: check.error });
   }
-  const tracked = command.git.trackedPaths({ repoRoot: located.repoRoot });
+  const tracked = command.git.trackedEntries({ repoRoot: located.repoRoot });
   if (tracked.outcome === "failed") {
     return stoppedByLoad({
       failure: {
@@ -213,7 +214,7 @@ const preparedOf = (request: UpgradeInput): Result<Prepared, UpgradeStop> => {
       check: check.value,
       read: read.value,
       tool: tool.value,
-      trackedPaths: tracked.value,
+      trackedPaths: mapListedEntriesToPaths({ entries: tracked.value }),
     },
   };
 };

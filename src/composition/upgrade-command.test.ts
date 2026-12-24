@@ -130,8 +130,8 @@ const createCommandRequest = (request: {
   remedyInvocation: "installed-hone",
 });
 
-const createGitListing = (listed: ReturnType<GitPort["trackedPaths"]>): GitPort => ({
-  trackedPaths: vi.fn<GitPort["trackedPaths"]>().mockReturnValue(listed),
+const createGitListing = (listed: ReturnType<GitPort["trackedEntries"]>): GitPort => ({
+  trackedEntries: vi.fn<GitPort["trackedEntries"]>().mockReturnValue(listed),
   entriesNotInGit: vi.fn().mockReturnValue({ outcome: "ok", value: [] }),
   changedSince: vi.fn<GitPort["changedSince"]>(),
   textInBase: vi.fn<GitPort["textInBase"]>(),
@@ -488,7 +488,10 @@ describe("createFoundTreeReach", () => {
     assert(writtenFile.outcome === "ok");
     const command = createCommandRequest({
       arguments: [],
-      git: createGitListing({ outcome: "ok", value: [trackedFile.value] }),
+      git: createGitListing({
+        outcome: "ok",
+        value: [{ kind: "file", path: trackedFile.value }],
+      }),
     });
     const childMeasuredStagesOver = vi.fn<UpgradeCommandPorts["childMeasuredStagesOver"]>();
 
@@ -501,11 +504,11 @@ describe("createFoundTreeReach", () => {
     });
 
     const [[handed]] = childMeasuredStagesOver.mock.calls;
-    const trackedPaths = handed.ports.git.trackedPaths({ repoRoot });
+    const trackedPaths = handed.ports.git.trackedEntries({ repoRoot });
 
     expect(trackedPaths).toEqual({
       outcome: "ok",
-      value: [writtenFile.value],
+      value: [{ kind: "file", path: writtenFile.value }],
     });
   });
 
@@ -534,7 +537,10 @@ describe("createFoundTreeReach", () => {
     const content = createRuleContent({ catalogues: [{ ruleSet: TOOL_RULE_SET, catalogue }] });
     const command = createCommandRequest({
       arguments: [],
-      git: createGitListing({ outcome: "ok", value: [trackedFile.value] }),
+      git: createGitListing({
+        outcome: "ok",
+        value: [{ kind: "file", path: trackedFile.value }],
+      }),
     });
     const foundSource = vi.fn<CreateFoundTreeRecordsSource>().mockReturnValue({
       read: () => ({ outcome: "ok", value: [] }),
@@ -587,7 +593,10 @@ describe("createFoundTreeReach", () => {
     const content = createRuleContent<Check>({ catalogues: [] });
     const command = createCommandRequest({
       arguments: [],
-      git: createGitListing({ outcome: "ok", value: [trackedFile.value] }),
+      git: createGitListing({
+        outcome: "ok",
+        value: [{ kind: "file", path: trackedFile.value }],
+      }),
     });
     const recordsReadingOf = vi
       .fn<RecordsReader["recordsReadingOf"]>()
@@ -634,7 +643,10 @@ describe("createFoundTreeReach", () => {
     const [repoRoot, installRoot] = roots.value;
     const command = createCommandRequest({
       arguments: [],
-      git: createGitListing({ outcome: "ok", value: [trackedFile.value] }),
+      git: createGitListing({
+        outcome: "ok",
+        value: [{ kind: "file", path: trackedFile.value }],
+      }),
     });
     const reach = createFoundTreeReach({
       ports: { ...command, ...portsWithPaths },

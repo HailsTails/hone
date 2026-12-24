@@ -1,6 +1,5 @@
 import type { AbsolutePath } from "../../domain/repository/absolute-path-types.ts";
 import type { Commit } from "../../domain/repository/commit-types.ts";
-import type { EntryNotInGit } from "../../domain/repository/entry-not-in-git.ts";
 import type { GitFailure } from "../../domain/repository/git-failure.ts";
 import type {
   AddedLine,
@@ -8,6 +7,7 @@ import type {
   HistoryDepth,
   HistoryPathChange,
 } from "../../domain/repository/history-commit.ts";
+import type { ListedEntry } from "../../domain/repository/listed-entry.ts";
 import type { PushRefusal } from "../../domain/repository/push-refusal.ts";
 import type { RenamedPaths } from "../../domain/repository/renamed-path.ts";
 import type { RepoPath } from "../../domain/repository/repo-path-types.ts";
@@ -29,12 +29,12 @@ export type GitChangeQuery = {
 };
 
 export type GitPort = {
-  readonly trackedPaths: (request: {
+  readonly trackedEntries: (request: {
     readonly repoRoot: AbsolutePath;
-  }) => Result<readonly RepoPath[], GitFailure>;
+  }) => Result<readonly ListedEntry[], GitFailure>;
   readonly entriesNotInGit: (request: {
     readonly repoRoot: AbsolutePath;
-  }) => Result<readonly EntryNotInGit[], GitFailure>;
+  }) => Result<readonly ListedEntry[], GitFailure>;
   readonly changedSince: (request: GitChangeQuery) => Result<readonly RepoPath[], GitFailure>;
   readonly textInBase: (request: GitContentQuery) => Result<BaseFileText, GitFailure>;
   readonly renamedSince: (request: GitChangeQuery) => Result<RenamedPaths, GitFailure>;

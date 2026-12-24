@@ -28,11 +28,6 @@
     },
     {
       "answers": "value-outside-its-test#test-body",
-      "file": "src/application/upgrade/found-tree/found-tree-git.test.ts",
-      "findings": 3
-    },
-    {
-      "answers": "value-outside-its-test#test-body",
       "file": "src/application/upgrade/mapping/written-settings.test.ts",
       "findings": 1
     },

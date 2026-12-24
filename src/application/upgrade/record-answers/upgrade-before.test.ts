@@ -196,7 +196,7 @@ const createUpgradeInputs = (request: {
       fromFileUrl: vi.fn(),
     },
     git: {
-      trackedPaths: vi.fn().mockReturnValue({ outcome: "ok", value: [] }),
+      trackedEntries: vi.fn().mockReturnValue({ outcome: "ok", value: [] }),
       entriesNotInGit: vi.fn().mockReturnValue({ outcome: "ok", value: [] }),
       changedSince: vi.fn(),
       textInBase: vi.fn(),
@@ -324,7 +324,7 @@ describe("createUpgradeBefore", () => {
       projectionImports: { outcome: "failed", error: ABSENT },
     });
     expect(read).toHaveBeenCalledExactlyOnceWith();
-    expect(input.check.git.trackedPaths).not.toHaveBeenCalled();
+    expect(input.check.git.trackedEntries).not.toHaveBeenCalled();
     expect(input.projection.inspect).not.toHaveBeenCalled();
     expect(input.projection.mapImportsToVersionTwo).not.toHaveBeenCalled();
   });
@@ -665,7 +665,7 @@ describe("createUpgradeBefore", () => {
         path: { ...input.check.path, join: () => "/repo/packages/a/eslint.config.mjs" },
         git: {
           ...input.check.git,
-          trackedPaths: () => ({ outcome: "ok", value: [packageConfig] }),
+          trackedEntries: () => ({ outcome: "ok", value: [{ kind: "file", path: packageConfig }] }),
         },
       },
       projection: { inspect: vi.fn(), prepare: vi.fn(), mapImportsToVersionTwo },

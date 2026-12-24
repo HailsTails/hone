@@ -336,7 +336,7 @@ describe("runSelfCheck", () => {
       fileText: { read, exists: vi.fn(), write: vi.fn() },
       modules: { load: vi.fn() },
       git: {
-        trackedPaths: vi.fn(),
+        trackedEntries: vi.fn(),
         entriesNotInGit: vi.fn().mockReturnValue({ outcome: "ok", value: [] }),
         changedSince: vi.fn(),
         textInBase: vi.fn(),
