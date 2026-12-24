@@ -315,6 +315,14 @@
   ],
   "allow": [
     {
+      "name": "type-only match before the fifth edition",
+      "fileName": "type-only-fourth.test.ts",
+      "source": "declare const createOrder: (lines: readonly number[]) => { readonly total: number; readonly placedAt: string };\nit(\"totals the order\", () => {\n  const order = createOrder([2, 3]);\n\n  expect(order).toEqual({ total: 5, placedAt: expect.any(String) });\n});\n",
+      "expectedLines": [],
+      "edition": "4",
+      "check": "part-of-a-value-asserted#test-body"
+    },
+    {
       "name": "hardcoded arrange act assert",
       "fileName": "straight.test.ts",
       "source": "const rows = [1, 2];\nexpect(rows).toEqual([1, 2]);\n",

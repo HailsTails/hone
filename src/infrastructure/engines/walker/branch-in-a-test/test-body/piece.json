@@ -117,6 +117,10 @@
       "symptom": "part-of-a-value-asserted",
       "check": "test-body"
     },
+    "a-type-only-match": {
+      "symptom": "part-of-a-value-asserted",
+      "check": "test-body"
+    },
     "a-module-constant-one-test-reads": {
       "symptom": "value-outside-its-test",
       "check": "test-body"

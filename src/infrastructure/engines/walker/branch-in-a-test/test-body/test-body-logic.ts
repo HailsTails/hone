@@ -13,7 +13,7 @@ import type {
 } from "../../runner/toolchain/typescript-parse.ts";
 import { findFormBinding, listBoundFormFinders } from "./bound-form-finders.ts";
 import { createConstantReadLookup, ONE_TEST_CONSTANT } from "./one-test-constant.ts";
-import { PARTIAL_OBJECT_MATCH } from "./partial-match.ts";
+import { PARTIAL_OBJECT_MATCH, TYPE_ONLY_MATCH } from "./partial-match.ts";
 import type piece from "./piece.json";
 import { TEST_STEP_FORMS } from "./test-steps.ts";
 import { VALUE_BUILT_TWICE } from "./value-built-twice.ts";
@@ -190,6 +190,7 @@ export const TEST_BODY_REMEDIES: readonly Remedy[] = [
   ...TEST_STEP_FORMS.map((form) => form.remedy),
   VALUE_BUILT_TWICE.remedy,
   PARTIAL_OBJECT_MATCH.remedy,
+  TYPE_ONLY_MATCH.remedy,
   ONE_TEST_CONSTANT.remedy,
 ];
 

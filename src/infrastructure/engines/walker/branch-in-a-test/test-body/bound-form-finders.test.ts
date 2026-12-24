@@ -111,4 +111,24 @@ describe("listBoundFormFinders", () => {
 
     expect(finders).toEqual([findOneTestConstantForm]);
   });
+
+  it("lists the partial match finder when a binding owns only the type-only form", () => {
+    const edition = createEdition("5");
+    assert(edition.outcome === "ok");
+    const binding: CheckBinding = {
+      address: "part-of-a-value-asserted#test-body",
+      ruleSet: "hone",
+      engine: "walker",
+      edition: edition.value,
+      forms: { "a-type-only-match": "part-of-a-value-asserted#test-body" },
+      anchor: { kind: "file" },
+      pieceRoot: "/install/test-body",
+      settingValues: {},
+      settings: { module: "test-body-logic.ts" },
+    };
+
+    const finders = listBoundFormFinders({ bindings: [binding] });
+
+    expect(finders).toEqual([findPartialMatchForm]);
+  });
 });

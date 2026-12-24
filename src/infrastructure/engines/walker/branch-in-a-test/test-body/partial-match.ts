@@ -13,7 +13,14 @@ export const PARTIAL_OBJECT_MATCH: TestBodyForm = {
   },
 };
 
-const TYPE_ONLY_MATCH: TestBodyForm = { ...PARTIAL_OBJECT_MATCH, introducedIn: "5" };
+export const TYPE_ONLY_MATCH: TestBodyForm = {
+  introducedIn: "5",
+  describes: "an-assertion-shape",
+  remedy: {
+    fix: "A type match passes whatever value of that type the unit gives back. Write the value out, taking what only the run knows from the fake that supplies it. For a function, assert the very function the unit should pass on, or call it and assert what it does.",
+    form: "a-type-only-match",
+  },
+};
 
 const PARTIAL_MATCHERS: ReadonlyMap<string, TestBodyForm> = new Map([
   ["toMatchObject", PARTIAL_OBJECT_MATCH],
