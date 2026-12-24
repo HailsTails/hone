@@ -4,9 +4,9 @@ The same regular expression literal written in more than one file.
 
 ## Flags
 
-- In production `.ts` and `.tsx` files, a regular expression literal whose pattern and flags, in any order of flags, are also written as a literal in another production file.
+- In production `.ts`, `.tsx`, `.mts` and `.cts` files, a regular expression literal whose pattern and flags, in any order of flags, are also written as a literal in another production file.
 - Test files are left out: a test writes out what it needs, so it restates patterns on purpose.
-- One finding per file and pattern, at the pattern's first use in the file. It names the pattern as written and lists the other files that write it.
+- One finding per file and pattern, at the pattern's first use in the file. It names the pattern as written and the first three other files that write it, in code-unit order, then how many more.
 - A pattern written only in one file, however often, is left alone.
 
 ## Example

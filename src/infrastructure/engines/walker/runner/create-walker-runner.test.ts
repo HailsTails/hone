@@ -1314,6 +1314,37 @@ describe("createWalkerRunner conform", () => {
     ]);
   });
 
+  it("gives a piece an alongside file as present and readable on the case's disk", async () => {
+    const paths = everyOk({ entries: [ALPHA, BETA] as const, resolve: createRepoPath });
+    assert(paths.outcome === "ok");
+    const [alpha, beta] = paths.value;
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    const createPreparedCheck = createSkippingCheck();
+    await runnerWith({
+      fileText: fileTextOf({ read: vi.fn() }),
+      modules: modulesOf({ check: { createPreparedCheck } }),
+    }).conform({
+      bindings: [clauseFor({ address: FIRST, module: "shared.ts", edition: firstEdition.value })],
+      cases: [
+        {
+          name: "a copy in another file",
+          fileName: alpha,
+          source: "const b = /x/;\n",
+          expectedLines: [],
+          alongside: [{ fileName: beta, source: "const d = /x/;\n" }],
+        },
+      ],
+    });
+    const [[{ repository }]] = createPreparedCheck.mock.calls;
+
+    const presence = repository.readPresence({ file: beta });
+    const text = repository.disk.readText({ path: `${CASE_ROOT}/${BETA}` });
+
+    expect(presence).toBe("present");
+    expect(text).toEqual({ outcome: "ok", value: "const d = /x/;\n" });
+  });
+
   it("prepares each case over a disk holding only that case's file under the case root", async () => {
     const configPath = createRepoPath(CONFIG);
     assert(configPath.outcome === "ok");

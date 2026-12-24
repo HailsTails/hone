@@ -1,21 +1,13 @@
 import { compareCodeUnits } from "../../../../../domain/code-unit-order.ts";
-import type { RepoPath } from "../../../../../domain/repository/repo-path-types.ts";
-import type { CheckHit } from "../../../../../domain/runner/check-observations.ts";
 import { typeScriptSourceEligibility } from "../../runner/pieces/source-scope.ts";
 import { sourceSnippetOf } from "../../runner/pieces/source-snippet.ts";
-import type { PieceHit, WalkerPiece } from "../../runner/pieces/walker-piece.ts";
+import type { WalkerPiece } from "../../runner/pieces/walker-piece.ts";
 import type { SyntaxApi, SyntaxNode } from "../../runner/toolchain/typescript-parse.ts";
-
-type WrittenPattern = {
-  readonly key: string;
-  readonly written: string;
-  readonly hit: Omit<PieceHit, "check">;
-};
-
-type FilePatterns = {
-  readonly file: RepoPath;
-  readonly patterns: readonly WrittenPattern[];
-};
+import {
+  createRepeatedPatternHits,
+  type FilePatterns,
+  type WrittenPattern,
+} from "./other-writers.ts";
 
 const createPatternKey = (written: string): string => {
   const flagsStart = written.lastIndexOf("/");
@@ -25,50 +17,11 @@ const createPatternKey = (written: string): string => {
   return `${written.slice(0, flagsStart + 1)}${flags}`;
 };
 
-const mapNodeToWrittenPattern = (request: {
+const mapNodeToPatternText = (request: {
   readonly syntaxApi: SyntaxApi;
   readonly node: SyntaxNode;
 }): string | undefined =>
   request.syntaxApi.isRegularExpressionLiteral(request.node) ? request.node.text : undefined;
-
-const mapFilesToWriters = (
-  filesPatterns: readonly FilePatterns[],
-): ReadonlyMap<string, ReadonlySet<RepoPath>> => {
-  const writers = new Map<string, Set<RepoPath>>();
-  filesPatterns.forEach(({ file, patterns }) => {
-    patterns.forEach(({ key }) => {
-      writers.set(key, new Set([...(writers.get(key) ?? []), file]));
-    });
-  });
-  return writers;
-};
-
-const mapFileToFirstPatterns = (patterns: readonly WrittenPattern[]): readonly WrittenPattern[] =>
-  patterns.filter(
-    (pattern, index) => patterns.findIndex(({ key }) => key === pattern.key) === index,
-  );
-
-const createRepeatedPatternHits = (request: {
-  readonly addresses: readonly CheckHit["check"][];
-  readonly filesPatterns: readonly FilePatterns[];
-}): readonly CheckHit[] => {
-  const writers = mapFilesToWriters(request.filesPatterns);
-  return request.filesPatterns.flatMap(({ file, patterns }) =>
-    mapFileToFirstPatterns(patterns).flatMap(({ key, written, hit }) => {
-      const [first, ...rest] = [...(writers.get(key) ?? [])]
-        .filter((writer) => writer !== file)
-        .toSorted((left, right) => compareCodeUnits({ left, right }));
-      if (first === undefined) return [];
-      return request.addresses.map((check) => ({
-        ...hit,
-        check,
-        file,
-        specifics: { pattern: written },
-        alsoWrittenIn: [first, ...rest],
-      }));
-    }),
-  );
-};
 
 export const check: WalkerPiece = {
   createPreparedCheck: ({ bindings, syntaxApi }) => {
@@ -87,7 +40,7 @@ export const check: WalkerPiece = {
                     const patterns: WrittenPattern[] = [];
                     return {
                       readNode: ({ node }) => {
-                        const written = mapNodeToWrittenPattern({ syntaxApi, node });
+                        const written = mapNodeToPatternText({ syntaxApi, node });
                         if (written === undefined) return;
                         patterns.push({
                           key: createPatternKey(written),

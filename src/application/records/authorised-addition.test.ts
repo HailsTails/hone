@@ -217,6 +217,50 @@ describe("the record a person's authorise arguments state", () => {
     });
   });
 
+  it("states the pattern a location binds", () => {
+    const paths = everyOk({
+      entries: ["hone-records", "src/import/rows.ts"] as const,
+      resolve: createRepoPath,
+    });
+    assert(paths.outcome === "ok");
+    const [recordsFolder, file] = paths.value;
+    const request: AuthoriseRequest = {
+      answers: { ruleSet: TOOL_RULE_SET, name: "duplicate-decision#regular-expression-restated" },
+      file,
+      pattern: "/^\\d+$/u",
+      case: "gives-a-value-its-type",
+      owes: "declared-not-asserted",
+      whys: WHYS,
+      rootCause: "The root.",
+      rootEvidence: "`git grep root` shows src/root.ts:9",
+      readback: "The root, therefore five.",
+      owner: "capture 01a0b421",
+    };
+
+    const addition = createAuthorisedAddition({ request, recordsFolder });
+
+    expect(addition).toEqual({
+      outcome: "ok",
+      value: {
+        file: "hone-records/authorised-locations/duplicate-decision.json",
+        entry: {
+          answers: "duplicate-decision#regular-expression-restated",
+          file: "src/import/rows.ts",
+          pattern: "/^\\d+$/u",
+          case: "gives-a-value-its-type",
+          owes: "declared-not-asserted",
+          whyChain: {
+            whys: WHYS,
+            rootCause: "The root.",
+            rootEvidence: "`git grep root` shows src/root.ts:9",
+            readback: "The root, therefore five.",
+            owner: "capture 01a0b421",
+          },
+        },
+      },
+    });
+  });
+
   it("refuses a symptom whose name cannot name a records file", () => {
     const paths = everyOk({
       entries: ["hone-records", "src/adapters/webhook.ts"] as const,

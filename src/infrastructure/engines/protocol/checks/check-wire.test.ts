@@ -42,7 +42,7 @@ describe("named runner messages", () => {
       anchor: { line: 1, column: 15 },
       snippet: "/^\\d+$/u",
       specifics: { pattern: "/^\\d+$/u" },
-      alsoWrittenIn: ["src/export/rows.ts", "src/sync/rows.ts"],
+      alsoWrittenIn: { files: ["src/export/rows.ts", "src/sync/rows.ts"], more: 4 },
     };
 
     const parsed = checkHitSchema.safeParse(finding);
@@ -57,7 +57,7 @@ describe("named runner messages", () => {
       anchor: { line: 1, column: 15 },
       snippet: "/^\\d+$/u",
       specifics: { pattern: "/^\\d+$/u" },
-      alsoWrittenIn: [],
+      alsoWrittenIn: { files: [], more: 0 },
     };
 
     const parsed = checkHitSchema.safeParse(finding);

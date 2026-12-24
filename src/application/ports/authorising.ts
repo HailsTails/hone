@@ -15,6 +15,7 @@ export type AuthoriseRequest = {
   readonly outsideParty?: string;
   readonly targetType?: string;
   readonly flaggedNames?: FlaggedNames;
+  readonly pattern?: string;
   readonly case: string;
   readonly owes: string;
   readonly whys: readonly Why[];

@@ -71,7 +71,7 @@ describe("regular expressions restated across files", () => {
           anchor: { line: 1, column: 15 },
           snippet: "/\\w+/giu",
           specifics: { pattern: "/\\w+/giu" },
-          alsoWrittenIn: ["src/export/rows.ts"],
+          alsoWrittenIn: { files: ["src/export/rows.ts"], more: 0 },
         },
         {
           check: ADDRESS,
@@ -79,7 +79,7 @@ describe("regular expressions restated across files", () => {
           anchor: { line: 1, column: 15 },
           snippet: "/\\w+/ugi",
           specifics: { pattern: "/\\w+/ugi" },
-          alsoWrittenIn: ["src/import/rows.ts"],
+          alsoWrittenIn: { files: ["src/import/rows.ts"], more: 0 },
         },
       ],
     },
@@ -87,6 +87,35 @@ describe("regular expressions restated across files", () => {
       name: "leaves the same pattern with other flags",
       importSource: "const first = /\\w+/g,\n  second = /\\w+/g;\n",
       exportSource: "const words = /\\w+/gi;\n",
+      expected: [],
+    },
+    {
+      name: "flags a pattern with an escaped slash, reading its flags after the last slash",
+      importSource: "const first = /a\\/bc/gu,\n  second = /a\\/bc/gu;\n",
+      exportSource: "const words = /a\\/bc/ug;\n",
+      expected: [
+        {
+          check: ADDRESS,
+          file: "src/import/rows.ts",
+          anchor: { line: 1, column: 15 },
+          snippet: "/a\\/bc/gu",
+          specifics: { pattern: "/a\\/bc/gu" },
+          alsoWrittenIn: { files: ["src/export/rows.ts"], more: 0 },
+        },
+        {
+          check: ADDRESS,
+          file: "src/export/rows.ts",
+          anchor: { line: 1, column: 15 },
+          snippet: "/a\\/bc/ug",
+          specifics: { pattern: "/a\\/bc/ug" },
+          alsoWrittenIn: { files: ["src/import/rows.ts"], more: 0 },
+        },
+      ],
+    },
+    {
+      name: "leaves another pattern that matches up to its escaped slash",
+      importSource: "const first = /a\\/bc/g,\n  second = /a\\/bc/g;\n",
+      exportSource: "const words = /a\\/cb/g;\n",
       expected: [],
     },
     {
