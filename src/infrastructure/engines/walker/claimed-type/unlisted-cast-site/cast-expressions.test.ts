@@ -7,9 +7,10 @@ import type { RepoPath } from "../../../../../domain/repository/repo-path-types.
 import { createRepoPath } from "../../../../../domain/repository/repo-path.ts";
 import { createEdition } from "../../../../../domain/rule-set/create-edition.ts";
 import type { CheckBinding } from "../../../../../domain/runner/check-binding.ts";
+import { DEFAULT_TEST_FILES } from "../../../../../domain/settings/test-files.ts";
 import { repoPathSchema } from "../../../../hone-records-folder/repo-path.ts";
 import { textsDisk } from "../../runner/pieces/walker-disk.ts";
-import type { PreparedWalkerCheck, WalkerRepository } from "../../runner/pieces/walker-piece.ts";
+import type { PreparedWalkerCheck } from "../../runner/pieces/walker-piece.ts";
 import {
   defaultTypeScriptModules,
   type SyntaxNode,
@@ -18,11 +19,6 @@ import {
 import { check } from "./cast-expressions.ts";
 
 const EMPTY_DISK = textsDisk({ root: "/repo", texts: {} });
-const TEST_FILES: WalkerRepository["testFiles"] = {
-  suffixes: ["test", "spec"],
-  folders: [],
-  integrationSuffixes: ["integration"],
-};
 
 const FILE = "src/casts.ts";
 const ADDRESS: CheckAddressText = "claimed-type#unlisted-cast-site";
@@ -82,7 +78,7 @@ describe("CD-2 existing cast capability", () => {
         files: [file],
         readPresence: vi.fn().mockReturnValue("present"),
         disk: EMPTY_DISK,
-        testFiles: TEST_FILES,
+        testFiles: DEFAULT_TEST_FILES,
         readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
       },
       syntaxApi: SYNTAX_API,
@@ -115,7 +111,7 @@ describe("CD-2 existing cast capability", () => {
         files: [file],
         readPresence: vi.fn().mockReturnValue("present"),
         disk: EMPTY_DISK,
-        testFiles: TEST_FILES,
+        testFiles: DEFAULT_TEST_FILES,
         readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
       },
       syntaxApi: SYNTAX_API,
@@ -148,7 +144,7 @@ describe("CD-2 existing cast capability", () => {
         files: [filePath.value],
         readPresence: vi.fn().mockReturnValue("present"),
         disk: EMPTY_DISK,
-        testFiles: TEST_FILES,
+        testFiles: DEFAULT_TEST_FILES,
         readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
       },
       syntaxApi: SYNTAX_API,
@@ -190,7 +186,7 @@ describe("CD-2 existing cast capability", () => {
         files: [filePath.value],
         readPresence: vi.fn().mockReturnValue("present"),
         disk: EMPTY_DISK,
-        testFiles: TEST_FILES,
+        testFiles: DEFAULT_TEST_FILES,
         readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
       },
       syntaxApi: SYNTAX_API,
@@ -237,7 +233,7 @@ describe("CD-2 existing cast capability", () => {
         files: [filePath.value],
         readPresence: vi.fn().mockReturnValue("present"),
         disk: EMPTY_DISK,
-        testFiles: TEST_FILES,
+        testFiles: DEFAULT_TEST_FILES,
         readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
       },
       syntaxApi: SYNTAX_API,
@@ -274,7 +270,7 @@ describe("CD-2 existing cast capability", () => {
         files: [filePath.value],
         readPresence: vi.fn().mockReturnValue("present"),
         disk: EMPTY_DISK,
-        testFiles: TEST_FILES,
+        testFiles: DEFAULT_TEST_FILES,
         readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
       },
       syntaxApi: SYNTAX_API,
@@ -319,7 +315,7 @@ describe("CD-2 existing cast capability", () => {
         files: [filePath.value],
         readPresence: vi.fn().mockReturnValue("present"),
         disk: EMPTY_DISK,
-        testFiles: TEST_FILES,
+        testFiles: DEFAULT_TEST_FILES,
         readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
       },
       syntaxApi: SYNTAX_API,
@@ -362,7 +358,7 @@ describe("CD-2 existing cast capability", () => {
         files: [filePath.value],
         readPresence: vi.fn().mockReturnValue("present"),
         disk: EMPTY_DISK,
-        testFiles: TEST_FILES,
+        testFiles: DEFAULT_TEST_FILES,
         readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
       },
       syntaxApi: SYNTAX_API,
@@ -395,7 +391,7 @@ describe("CD-2 existing cast capability", () => {
         files: [filePath.value],
         readPresence: vi.fn().mockReturnValue("present"),
         disk: EMPTY_DISK,
-        testFiles: TEST_FILES,
+        testFiles: DEFAULT_TEST_FILES,
         readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
       },
       syntaxApi: SYNTAX_API,
@@ -442,7 +438,7 @@ describe("CD-2 existing cast capability", () => {
         files: [filePath.value],
         readPresence: vi.fn().mockReturnValue("present"),
         disk: EMPTY_DISK,
-        testFiles: TEST_FILES,
+        testFiles: DEFAULT_TEST_FILES,
         readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
       },
       syntaxApi: SYNTAX_API,
@@ -487,7 +483,7 @@ describe("unlisted-cast-site edition 2", () => {
         files: [filePath.value],
         readPresence: vi.fn().mockReturnValue("present"),
         disk: EMPTY_DISK,
-        testFiles: TEST_FILES,
+        testFiles: DEFAULT_TEST_FILES,
         readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
       },
       syntaxApi: SYNTAX_API,
@@ -527,7 +523,7 @@ describe("unlisted-cast-site edition 2", () => {
         files: [filePath.value],
         readPresence: vi.fn().mockReturnValue("present"),
         disk: EMPTY_DISK,
-        testFiles: TEST_FILES,
+        testFiles: DEFAULT_TEST_FILES,
         readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
       },
       syntaxApi: SYNTAX_API,
@@ -568,7 +564,7 @@ describe("unlisted-cast-site edition 2", () => {
         files: [filePath.value],
         readPresence: vi.fn().mockReturnValue("present"),
         disk: EMPTY_DISK,
-        testFiles: TEST_FILES,
+        testFiles: DEFAULT_TEST_FILES,
         readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
       },
       syntaxApi: SYNTAX_API,
@@ -617,7 +613,7 @@ describe("unlisted-cast-site edition 2", () => {
         files: [filePath.value],
         readPresence: vi.fn().mockReturnValue("present"),
         disk: EMPTY_DISK,
-        testFiles: TEST_FILES,
+        testFiles: DEFAULT_TEST_FILES,
         readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
       },
       syntaxApi: SYNTAX_API,
@@ -657,7 +653,7 @@ describe("unlisted-cast-site edition 2", () => {
         files: [filePath.value],
         readPresence: vi.fn().mockReturnValue("present"),
         disk: EMPTY_DISK,
-        testFiles: TEST_FILES,
+        testFiles: DEFAULT_TEST_FILES,
         readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
       },
       syntaxApi: SYNTAX_API,
@@ -710,7 +706,7 @@ describe("unlisted-cast-site edition 2", () => {
         files: [filePath.value],
         readPresence: vi.fn().mockReturnValue("present"),
         disk: EMPTY_DISK,
-        testFiles: TEST_FILES,
+        testFiles: DEFAULT_TEST_FILES,
         readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
       },
       syntaxApi: SYNTAX_API,

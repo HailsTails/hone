@@ -25,11 +25,6 @@ import type {
 import { createCompilerOverridesCheck } from "./compiler-overrides.ts";
 
 const EMPTY_DISK = textsDisk({ root: "/repo", texts: {} });
-const TEST_FILES: WalkerRepository["testFiles"] = {
-  suffixes: ["test", "spec"],
-  folders: [],
-  integrationSuffixes: ["integration"],
-};
 const loadedParsePort = await loadParsePort({
   peers: defaultTypeScriptPeers({
     installRoot: `${import.meta.dirname}/../../../../../..`,
@@ -157,7 +152,7 @@ describe("CD3 existing explicit compiler overrides", () => {
         files: [filePath.value],
         readPresence: vi.fn<WalkerRepository["readPresence"]>().mockReturnValue("present"),
         disk: EMPTY_DISK,
-        testFiles: TEST_FILES,
+        testFiles: DEFAULT_TEST_FILES,
         readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
       },
       syntaxApi: loadedParsePort.value.syntaxApi,
@@ -220,7 +215,7 @@ describe("CD3 existing explicit compiler overrides", () => {
         files: [filePath.value],
         readPresence: vi.fn<WalkerRepository["readPresence"]>().mockReturnValue("present"),
         disk: EMPTY_DISK,
-        testFiles: TEST_FILES,
+        testFiles: DEFAULT_TEST_FILES,
         readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
       },
       syntaxApi: loadedParsePort.value.syntaxApi,
@@ -268,7 +263,7 @@ describe("CD3 existing explicit compiler overrides", () => {
         files: [filePath.value],
         readPresence: vi.fn<WalkerRepository["readPresence"]>().mockReturnValue("present"),
         disk: EMPTY_DISK,
-        testFiles: TEST_FILES,
+        testFiles: DEFAULT_TEST_FILES,
         readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
       },
       syntaxApi: loadedParsePort.value.syntaxApi,
@@ -353,7 +348,7 @@ describe("CD3 existing explicit compiler overrides", () => {
           files: [filePath.value],
           readPresence: vi.fn<WalkerRepository["readPresence"]>().mockReturnValue("present"),
           disk: EMPTY_DISK,
-          testFiles: TEST_FILES,
+          testFiles: DEFAULT_TEST_FILES,
           readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
         },
         syntaxApi: loadedParsePort.value.syntaxApi,
@@ -409,7 +404,7 @@ describe("CD3 existing explicit compiler overrides", () => {
         files: [filePath.value],
         readPresence: vi.fn<WalkerRepository["readPresence"]>().mockReturnValue("present"),
         disk: EMPTY_DISK,
-        testFiles: TEST_FILES,
+        testFiles: DEFAULT_TEST_FILES,
         readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
       },
       syntaxApi: loadedParsePort.value.syntaxApi,
@@ -461,7 +456,7 @@ describe("CD3 existing explicit compiler overrides", () => {
         files: [filePath.value],
         readPresence: vi.fn<WalkerRepository["readPresence"]>().mockReturnValue("present"),
         disk: EMPTY_DISK,
-        testFiles: TEST_FILES,
+        testFiles: DEFAULT_TEST_FILES,
         readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
       },
       syntaxApi: loadedParsePort.value.syntaxApi,
@@ -508,7 +503,7 @@ describe("CD3 existing explicit compiler overrides", () => {
         files: [filePath.value],
         readPresence: vi.fn<WalkerRepository["readPresence"]>().mockReturnValue("present"),
         disk: EMPTY_DISK,
-        testFiles: TEST_FILES,
+        testFiles: DEFAULT_TEST_FILES,
         readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
       },
       syntaxApi: loadedParsePort.value.syntaxApi,
@@ -567,7 +562,7 @@ describe("CD3 existing explicit compiler overrides", () => {
         files: [filePath.value],
         readPresence: vi.fn<WalkerRepository["readPresence"]>().mockReturnValue("present"),
         disk: EMPTY_DISK,
-        testFiles: TEST_FILES,
+        testFiles: DEFAULT_TEST_FILES,
         readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
       },
       syntaxApi: loadedParsePort.value.syntaxApi,
@@ -623,7 +618,7 @@ describe("CD3 existing explicit compiler overrides", () => {
         files: [file],
         readPresence: vi.fn<WalkerRepository["readPresence"]>().mockReturnValue("present"),
         disk: EMPTY_DISK,
-        testFiles: TEST_FILES,
+        testFiles: DEFAULT_TEST_FILES,
         readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
       },
       syntaxApi: loadedParsePort.value.syntaxApi,
@@ -673,7 +668,7 @@ describe("CD3 existing explicit compiler overrides", () => {
         files: [file],
         readPresence: vi.fn<WalkerRepository["readPresence"]>().mockReturnValue("present"),
         disk: EMPTY_DISK,
-        testFiles: TEST_FILES,
+        testFiles: DEFAULT_TEST_FILES,
         readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
       },
       syntaxApi: loadedParsePort.value.syntaxApi,
@@ -738,153 +733,79 @@ describe("CD3 in either edition", () => {
   it.each([
     {
       edition: "1",
-      option: "strict",
-      source: '{ "compilerOptions": { "strict": true } }',
-      check: STRICT,
-      snippet: "compilerOptions.strict = true",
-    },
-    {
-      edition: "1",
-      option: "noUncheckedIndexedAccess",
-      source: '{ "compilerOptions": { "noUncheckedIndexedAccess": false } }',
-      check: UNCHECKED,
-      snippet: "compilerOptions.noUncheckedIndexedAccess = false",
-    },
-    {
-      edition: "1",
-      option: "exactOptionalPropertyTypes",
-      source: '{ "compilerOptions": { "exactOptionalPropertyTypes": true } }',
-      check: EXACT,
-      snippet: "compilerOptions.exactOptionalPropertyTypes = true",
-    },
-    {
-      edition: "1",
-      option: "noImplicitOverride",
-      source: '{ "compilerOptions": { "noImplicitOverride": true } }',
-      check: OVERRIDE,
-      snippet: "compilerOptions.noImplicitOverride = true",
-    },
-    {
-      edition: "1",
-      option: "noFallthroughCasesInSwitch",
-      source: '{ "compilerOptions": { "noFallthroughCasesInSwitch": true } }',
-      check: FALLTHROUGH,
-      snippet: "compilerOptions.noFallthroughCasesInSwitch = true",
-    },
-    {
-      edition: "1",
-      option: "noPropertyAccessFromIndexSignature",
-      source: '{ "compilerOptions": { "noPropertyAccessFromIndexSignature": true } }',
-      check: PROPERTY,
-      snippet: "compilerOptions.noPropertyAccessFromIndexSignature = true",
-    },
-    {
-      edition: "1",
-      option: "useUnknownInCatchVariables",
-      source: '{ "compilerOptions": { "useUnknownInCatchVariables": true } }',
-      check: CATCH,
-      snippet: "compilerOptions.useUnknownInCatchVariables = true",
+      hits: [
+        { check: STRICT, anchor: FILE_ANCHOR, snippet: "compilerOptions.strict = true" },
+        {
+          check: UNCHECKED,
+          anchor: FILE_ANCHOR,
+          snippet: "compilerOptions.noUncheckedIndexedAccess = false",
+        },
+        {
+          check: EXACT,
+          anchor: FILE_ANCHOR,
+          snippet: "compilerOptions.exactOptionalPropertyTypes = true",
+        },
+        {
+          check: OVERRIDE,
+          anchor: FILE_ANCHOR,
+          snippet: "compilerOptions.noImplicitOverride = true",
+        },
+        {
+          check: FALLTHROUGH,
+          anchor: FILE_ANCHOR,
+          snippet: "compilerOptions.noFallthroughCasesInSwitch = true",
+        },
+        {
+          check: PROPERTY,
+          anchor: FILE_ANCHOR,
+          snippet: "compilerOptions.noPropertyAccessFromIndexSignature = true",
+        },
+        {
+          check: CATCH,
+          anchor: FILE_ANCHOR,
+          snippet: "compilerOptions.useUnknownInCatchVariables = true",
+        },
+      ],
     },
     {
       edition: "2",
-      option: "strict",
-      source: '{ "compilerOptions": { "strict": true } }',
-      check: STRICT,
-      snippet: "compilerOptions.strict = true",
-    },
-    {
-      edition: "2",
-      option: "noUncheckedIndexedAccess",
-      source: '{ "compilerOptions": { "noUncheckedIndexedAccess": false } }',
-      check: UNCHECKED,
-      snippet: "compilerOptions.noUncheckedIndexedAccess = false",
-    },
-    {
-      edition: "2",
-      option: "exactOptionalPropertyTypes",
-      source: '{ "compilerOptions": { "exactOptionalPropertyTypes": true } }',
-      check: EXACT,
-      snippet: "compilerOptions.exactOptionalPropertyTypes = true",
-    },
-    {
-      edition: "2",
-      option: "noImplicitOverride",
-      source: '{ "compilerOptions": { "noImplicitOverride": true } }',
-      check: OVERRIDE,
-      snippet: "compilerOptions.noImplicitOverride = true",
-    },
-    {
-      edition: "2",
-      option: "noFallthroughCasesInSwitch",
-      source: '{ "compilerOptions": { "noFallthroughCasesInSwitch": true } }',
-      check: FALLTHROUGH,
-      snippet: "compilerOptions.noFallthroughCasesInSwitch = true",
-    },
-    {
-      edition: "2",
-      option: "noPropertyAccessFromIndexSignature",
-      source: '{ "compilerOptions": { "noPropertyAccessFromIndexSignature": true } }',
-      check: PROPERTY,
-      snippet: "compilerOptions.noPropertyAccessFromIndexSignature = true",
-    },
-    {
-      edition: "2",
-      option: "useUnknownInCatchVariables",
-      source: '{ "compilerOptions": { "useUnknownInCatchVariables": true } }',
-      check: CATCH,
-      snippet: "compilerOptions.useUnknownInCatchVariables = true",
+      hits: [
+        { check: STRICT, anchor: FILE_ANCHOR, snippet: "compilerOptions.strict = true" },
+        {
+          check: UNCHECKED,
+          anchor: FILE_ANCHOR,
+          snippet: "compilerOptions.noUncheckedIndexedAccess = false",
+        },
+        {
+          check: EXACT,
+          anchor: FILE_ANCHOR,
+          snippet: "compilerOptions.exactOptionalPropertyTypes = true",
+        },
+        {
+          check: OVERRIDE,
+          anchor: FILE_ANCHOR,
+          snippet: "compilerOptions.noImplicitOverride = true",
+        },
+        {
+          check: FALLTHROUGH,
+          anchor: FILE_ANCHOR,
+          snippet: "compilerOptions.noFallthroughCasesInSwitch = true",
+        },
+        {
+          check: PROPERTY,
+          anchor: FILE_ANCHOR,
+          snippet: "compilerOptions.noPropertyAccessFromIndexSignature = true",
+        },
+        {
+          check: CATCH,
+          anchor: FILE_ANCHOR,
+          snippet: "compilerOptions.useUnknownInCatchVariables = true",
+        },
+      ],
     },
   ] as const)(
-    "flags $option, which a tsconfig.json sets itself, under edition $edition",
-    ({ edition, source, check, snippet }) => {
-      const filePath = createRepoPath(FILE);
-      assert(filePath.outcome === "ok");
-      const rowEdition = createEdition(edition);
-      assert(rowEdition.outcome === "ok");
-      assert(loadedParsePort.outcome === "ok");
-      const prepared = createCompilerOverridesCheck({
-        jsonc: JSONC,
-        resolutionOf: vi.fn<CompilerOptionsResolutionOf>().mockReturnValue({
-          resolve: vi
-            .fn<CompilerOptionsResolution["resolve"]>()
-            .mockReturnValue({ kind: "resolved", effective: ALL_ON, bases: [] }),
-          readReferences: vi.fn<CompilerOptionsResolution["readReferences"]>().mockReturnValue([]),
-        }),
-      }).createPreparedCheck({
-        bindings: [
-          { ...STRICT_CLAUSE, edition: rowEdition.value },
-          { ...UNCHECKED_CLAUSE, edition: rowEdition.value },
-          { ...EXACT_CLAUSE, edition: rowEdition.value },
-          { ...OVERRIDE_CLAUSE, edition: rowEdition.value },
-          { ...FALLTHROUGH_CLAUSE, edition: rowEdition.value },
-          { ...PROPERTY_CLAUSE, edition: rowEdition.value },
-          { ...CATCH_CLAUSE, edition: rowEdition.value },
-        ],
-        repository: {
-          files: [filePath.value],
-          readPresence: vi.fn<WalkerRepository["readPresence"]>().mockReturnValue("present"),
-          disk: EMPTY_DISK,
-          testFiles: TEST_FILES,
-          readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
-        },
-        syntaxApi: loadedParsePort.value.syntaxApi,
-      });
-      assert(prepared.outcome === "ok");
-
-      const preparedFile = prepared.value.createFileCheck(
-        createWalkerFile({ file: filePath.value, source }),
-      );
-
-      expect(preparedFile).toEqual({
-        outcome: "ok",
-        value: { kind: "complete", hits: [{ check, anchor: FILE_ANCHOR, snippet }] },
-      });
-    },
-  );
-
-  it.each([{ edition: "1" }, { edition: "2" }] as const)(
-    "resolves nothing for a tsconfig.json that sets every selected option itself under edition $edition",
-    ({ edition }) => {
+    "flags each selected option a tsconfig.json sets itself, in order, and resolves nothing under edition $edition",
+    ({ edition, hits }) => {
       const filePath = createRepoPath(FILE);
       assert(filePath.outcome === "ok");
       const rowEdition = createEdition(edition);
@@ -916,17 +837,18 @@ describe("CD3 in either edition", () => {
           files: [filePath.value],
           readPresence: vi.fn<WalkerRepository["readPresence"]>().mockReturnValue("present"),
           disk: EMPTY_DISK,
-          testFiles: TEST_FILES,
+          testFiles: DEFAULT_TEST_FILES,
           readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
         },
         syntaxApi: loadedParsePort.value.syntaxApi,
       });
       assert(prepared.outcome === "ok");
 
-      prepared.value.createFileCheck(
+      const preparedFile = prepared.value.createFileCheck(
         createWalkerFile({ file: filePath.value, source: everyOptionSource }),
       );
 
+      expect(preparedFile).toEqual({ outcome: "ok", value: { kind: "complete", hits } });
       expect(resolve).not.toHaveBeenCalled();
     },
   );
@@ -963,7 +885,7 @@ describe("CD3 in either edition", () => {
           files: [file.value],
           readPresence: vi.fn<WalkerRepository["readPresence"]>().mockReturnValue("present"),
           disk: EMPTY_DISK,
-          testFiles: TEST_FILES,
+          testFiles: DEFAULT_TEST_FILES,
           readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
         },
         syntaxApi: loadedParsePort.value.syntaxApi,
@@ -1014,7 +936,7 @@ describe("CD3 edition 1", () => {
         files: [filePath.value],
         readPresence: vi.fn<WalkerRepository["readPresence"]>().mockReturnValue("present"),
         disk: EMPTY_DISK,
-        testFiles: TEST_FILES,
+        testFiles: DEFAULT_TEST_FILES,
         readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
       },
       syntaxApi: loadedParsePort.value.syntaxApi,
@@ -1066,7 +988,7 @@ describe("CD3 edition 2 judging the options a tsconfig.json resolves to", () => 
         files: [filePath.value],
         readPresence: vi.fn<WalkerRepository["readPresence"]>().mockReturnValue("present"),
         disk: EMPTY_DISK,
-        testFiles: TEST_FILES,
+        testFiles: DEFAULT_TEST_FILES,
         readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
       },
       syntaxApi: loadedParsePort.value.syntaxApi,
@@ -1113,7 +1035,7 @@ describe("CD3 edition 2 judging the options a tsconfig.json resolves to", () => 
         files: [filePath.value],
         readPresence: vi.fn<WalkerRepository["readPresence"]>().mockReturnValue("present"),
         disk: EMPTY_DISK,
-        testFiles: TEST_FILES,
+        testFiles: DEFAULT_TEST_FILES,
         readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
       },
       syntaxApi: loadedParsePort.value.syntaxApi,
@@ -1158,7 +1080,7 @@ describe("CD3 edition 2 judging the options a tsconfig.json resolves to", () => 
         files: [filePath.value],
         readPresence: vi.fn<WalkerRepository["readPresence"]>().mockReturnValue("present"),
         disk: EMPTY_DISK,
-        testFiles: TEST_FILES,
+        testFiles: DEFAULT_TEST_FILES,
         readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
       },
       syntaxApi: loadedParsePort.value.syntaxApi,
@@ -1212,7 +1134,7 @@ describe("CD3 edition 2 judging the options a tsconfig.json resolves to", () => 
         files: [filePath.value],
         readPresence: vi.fn<WalkerRepository["readPresence"]>().mockReturnValue("present"),
         disk: EMPTY_DISK,
-        testFiles: TEST_FILES,
+        testFiles: DEFAULT_TEST_FILES,
         readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
       },
       syntaxApi: loadedParsePort.value.syntaxApi,
@@ -1265,7 +1187,7 @@ describe("CD3 edition 2 naming where an option is left unset or turned off", () 
         files: [filePath.value],
         readPresence: vi.fn<WalkerRepository["readPresence"]>().mockReturnValue("present"),
         disk: EMPTY_DISK,
-        testFiles: TEST_FILES,
+        testFiles: DEFAULT_TEST_FILES,
         readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
       },
       syntaxApi: loadedParsePort.value.syntaxApi,
@@ -1318,7 +1240,7 @@ describe("CD3 edition 2 naming where an option is left unset or turned off", () 
         files: [filePath.value],
         readPresence: vi.fn<WalkerRepository["readPresence"]>().mockReturnValue("present"),
         disk: EMPTY_DISK,
-        testFiles: TEST_FILES,
+        testFiles: DEFAULT_TEST_FILES,
         readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
       },
       syntaxApi: loadedParsePort.value.syntaxApi,
@@ -1372,7 +1294,7 @@ describe("CD3 edition 2 naming where an option is left unset or turned off", () 
         files: [filePath.value],
         readPresence: vi.fn<WalkerRepository["readPresence"]>().mockReturnValue("present"),
         disk: EMPTY_DISK,
-        testFiles: TEST_FILES,
+        testFiles: DEFAULT_TEST_FILES,
         readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
       },
       syntaxApi: loadedParsePort.value.syntaxApi,
@@ -1428,7 +1350,7 @@ describe("CD3 edition 2 naming where an option is left unset or turned off", () 
         files: [filePath.value],
         readPresence: vi.fn<WalkerRepository["readPresence"]>().mockReturnValue("present"),
         disk: EMPTY_DISK,
-        testFiles: TEST_FILES,
+        testFiles: DEFAULT_TEST_FILES,
         readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
       },
       syntaxApi: loadedParsePort.value.syntaxApi,
@@ -1486,7 +1408,7 @@ describe("CD3 edition 2 naming where an option is left unset or turned off", () 
         files: [filePath.value],
         readPresence: vi.fn<WalkerRepository["readPresence"]>().mockReturnValue("present"),
         disk: EMPTY_DISK,
-        testFiles: TEST_FILES,
+        testFiles: DEFAULT_TEST_FILES,
         readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
       },
       syntaxApi: loadedParsePort.value.syntaxApi,
@@ -1545,7 +1467,7 @@ describe("CD3 edition 2 over a tsconfig.json that compiles no files", () => {
         files: [filePath.value],
         readPresence: vi.fn<WalkerRepository["readPresence"]>().mockReturnValue("present"),
         disk: EMPTY_DISK,
-        testFiles: TEST_FILES,
+        testFiles: DEFAULT_TEST_FILES,
         readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
       },
       syntaxApi: loadedParsePort.value.syntaxApi,
@@ -1595,7 +1517,7 @@ describe("CD3 edition 2 over a tsconfig.json that compiles no files", () => {
         files: [filePath.value],
         readPresence: vi.fn<WalkerRepository["readPresence"]>().mockReturnValue("present"),
         disk: EMPTY_DISK,
-        testFiles: TEST_FILES,
+        testFiles: DEFAULT_TEST_FILES,
         readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
       },
       syntaxApi: loadedParsePort.value.syntaxApi,
@@ -1647,7 +1569,7 @@ describe("CD3 edition 3 judging the configs a tsconfig.json references", () => {
         files: [tsconfigPath, tsconfigApp],
         readPresence: vi.fn<WalkerRepository["readPresence"]>().mockReturnValue("present"),
         disk: EMPTY_DISK,
-        testFiles: TEST_FILES,
+        testFiles: DEFAULT_TEST_FILES,
         readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
       },
       syntaxApi,
@@ -1706,7 +1628,7 @@ describe("CD3 edition 3 judging the configs a tsconfig.json references", () => {
         files: [tsconfigPath, tsconfigApp],
         readPresence: vi.fn<WalkerRepository["readPresence"]>().mockReturnValue("present"),
         disk: EMPTY_DISK,
-        testFiles: TEST_FILES,
+        testFiles: DEFAULT_TEST_FILES,
         readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
       },
       syntaxApi,
@@ -1747,7 +1669,7 @@ describe("CD3 edition 3 judging the configs a tsconfig.json references", () => {
         files: [tsconfigPath.value],
         readPresence: vi.fn<WalkerRepository["readPresence"]>().mockReturnValue("present"),
         disk: EMPTY_DISK,
-        testFiles: TEST_FILES,
+        testFiles: DEFAULT_TEST_FILES,
         readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
       },
       syntaxApi,
@@ -1871,7 +1793,7 @@ describe("CD3 edition 3 judging the configs a tsconfig.json references", () => {
         files: [tsconfigPath],
         readPresence: vi.fn<WalkerRepository["readPresence"]>().mockReturnValue("present"),
         disk: EMPTY_DISK,
-        testFiles: TEST_FILES,
+        testFiles: DEFAULT_TEST_FILES,
         readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
       },
       syntaxApi,
@@ -1919,7 +1841,7 @@ describe("CD3 edition 3 judging the configs a tsconfig.json references", () => {
         files: [tsconfigPath, tsconfigApp],
         readPresence: vi.fn<WalkerRepository["readPresence"]>().mockReturnValue("present"),
         disk: EMPTY_DISK,
-        testFiles: TEST_FILES,
+        testFiles: DEFAULT_TEST_FILES,
         readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
       },
       syntaxApi,

@@ -7,23 +7,15 @@ import type { Result } from "../../../../../domain/result.ts";
 import { createEdition } from "../../../../../domain/rule-set/create-edition.ts";
 import type { CheckBinding } from "../../../../../domain/runner/check-binding.ts";
 import type { PieceFailure } from "../../../../../domain/runner/piece-failure-types.ts";
+import { DEFAULT_TEST_FILES } from "../../../../../domain/settings/test-files.ts";
 import { repoPathSchema } from "../../../../hone-records-folder/repo-path.ts";
 import type { CodeLine } from "../../runner/pieces/code-text.ts";
 import { textsDisk } from "../../runner/pieces/walker-disk.ts";
-import type {
-  PreparedFileCheck,
-  WalkerFile,
-  WalkerRepository,
-} from "../../runner/pieces/walker-piece.ts";
+import type { PreparedFileCheck, WalkerFile } from "../../runner/pieces/walker-piece.ts";
 import { defaultTypeScriptModules } from "../../runner/toolchain/typescript-parse.ts";
 import { check } from "./loops.ts";
 
 const EMPTY_DISK = textsDisk({ root: "/repo", texts: {} });
-const TEST_FILES: WalkerRepository["testFiles"] = {
-  suffixes: ["test", "spec"],
-  folders: [],
-  integrationSuffixes: ["integration"],
-};
 
 const FILE = "src/items.ts";
 const ADDRESS: CheckAddressText = "loop-keyword#loop-statement";
@@ -63,7 +55,7 @@ describe("CD-15 loop observations on code text and counted-for redirect", () => 
         files: [filePath.value],
         readPresence: vi.fn().mockReturnValue("present"),
         disk: EMPTY_DISK,
-        testFiles: TEST_FILES,
+        testFiles: DEFAULT_TEST_FILES,
         readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
       },
       syntaxApi: SYNTAX_API,
@@ -112,7 +104,7 @@ describe("CD-15 loop observations on code text and counted-for redirect", () => 
         files: [filePath.value],
         readPresence: vi.fn().mockReturnValue("present"),
         disk: EMPTY_DISK,
-        testFiles: TEST_FILES,
+        testFiles: DEFAULT_TEST_FILES,
         readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
       },
       syntaxApi: SYNTAX_API,
@@ -176,7 +168,7 @@ describe("CD-15 loop observations on code text and counted-for redirect", () => 
         files: [filePath.value],
         readPresence: vi.fn().mockReturnValue("present"),
         disk: EMPTY_DISK,
-        testFiles: TEST_FILES,
+        testFiles: DEFAULT_TEST_FILES,
         readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
       },
       syntaxApi: SYNTAX_API,
@@ -253,7 +245,7 @@ describe("CD-15 loop observations on code text and counted-for redirect", () => 
         files: [filePath.value],
         readPresence: vi.fn().mockReturnValue("present"),
         disk: EMPTY_DISK,
-        testFiles: TEST_FILES,
+        testFiles: DEFAULT_TEST_FILES,
         readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
       },
       syntaxApi: SYNTAX_API,
@@ -289,7 +281,7 @@ describe("CD-15 loop observations on code text and counted-for redirect", () => 
         files: [filePath.value],
         readPresence: vi.fn().mockReturnValue("present"),
         disk: EMPTY_DISK,
-        testFiles: TEST_FILES,
+        testFiles: DEFAULT_TEST_FILES,
         readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
       },
       syntaxApi: SYNTAX_API,
@@ -325,7 +317,7 @@ describe("CD-15 loop observations on code text and counted-for redirect", () => 
         files: [filePath.value],
         readPresence: vi.fn().mockReturnValue("present"),
         disk: EMPTY_DISK,
-        testFiles: TEST_FILES,
+        testFiles: DEFAULT_TEST_FILES,
         readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
       },
       syntaxApi: SYNTAX_API,
@@ -363,7 +355,7 @@ describe("CD-15 loop observations on code text and counted-for redirect", () => 
         files: [filePath.value],
         readPresence: vi.fn().mockReturnValue("present"),
         disk: EMPTY_DISK,
-        testFiles: TEST_FILES,
+        testFiles: DEFAULT_TEST_FILES,
         readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
       },
       syntaxApi: SYNTAX_API,
@@ -407,7 +399,7 @@ describe("CD-15 loop observations on code text and counted-for redirect", () => 
         files: [filePath.value],
         readPresence: vi.fn().mockReturnValue("present"),
         disk: EMPTY_DISK,
-        testFiles: TEST_FILES,
+        testFiles: DEFAULT_TEST_FILES,
         readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
       },
       syntaxApi: SYNTAX_API,
@@ -433,7 +425,7 @@ describe("CD-15 loop observations on code text and counted-for redirect", () => 
         files: [filePath.value],
         readPresence: vi.fn().mockReturnValue("present"),
         disk: EMPTY_DISK,
-        testFiles: TEST_FILES,
+        testFiles: DEFAULT_TEST_FILES,
         readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
       },
       syntaxApi: SYNTAX_API,
@@ -516,7 +508,7 @@ describe("CD-15 loop observations on code text and counted-for redirect", () => 
         files: [file],
         readPresence: vi.fn().mockReturnValue("present"),
         disk: EMPTY_DISK,
-        testFiles: TEST_FILES,
+        testFiles: DEFAULT_TEST_FILES,
         readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
       },
       syntaxApi: SYNTAX_API,

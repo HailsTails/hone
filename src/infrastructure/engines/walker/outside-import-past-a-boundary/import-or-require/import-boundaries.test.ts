@@ -7,9 +7,10 @@ import type { RepoPath } from "../../../../../domain/repository/repo-path-types.
 import { createRepoPath } from "../../../../../domain/repository/repo-path.ts";
 import { createEdition } from "../../../../../domain/rule-set/create-edition.ts";
 import type { CheckBinding } from "../../../../../domain/runner/check-binding.ts";
+import { DEFAULT_TEST_FILES } from "../../../../../domain/settings/test-files.ts";
 import { repoPathSchema } from "../../../../hone-records-folder/repo-path.ts";
 import { textsDisk } from "../../runner/pieces/walker-disk.ts";
-import type { WalkerFile, WalkerRepository } from "../../runner/pieces/walker-piece.ts";
+import type { WalkerFile } from "../../runner/pieces/walker-piece.ts";
 import {
   defaultTypeScriptModules,
   type SyntaxNode,
@@ -18,11 +19,6 @@ import {
 import { check } from "./import-boundaries.ts";
 
 const EMPTY_DISK = textsDisk({ root: "/repo", texts: {} });
-const TEST_FILES: WalkerRepository["testFiles"] = {
-  suffixes: ["test", "spec"],
-  folders: [],
-  integrationSuffixes: ["integration"],
-};
 
 const FILE = "src/import-source.ts";
 const ADDRESS: CheckAddressText = "outside-import-past-a-boundary#import-or-require";
@@ -137,7 +133,7 @@ describe("edition 1 reads an import or export whose from is on the specifier's l
         files: [filePath.value],
         readPresence: vi.fn().mockReturnValue("present"),
         disk: EMPTY_DISK,
-        testFiles: TEST_FILES,
+        testFiles: DEFAULT_TEST_FILES,
         readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
       },
       syntaxApi: SYNTAX_API,
@@ -189,7 +185,7 @@ describe("edition 1 reads an import or export whose from is on the specifier's l
         files: [filePath.value],
         readPresence: vi.fn().mockReturnValue("present"),
         disk: EMPTY_DISK,
-        testFiles: TEST_FILES,
+        testFiles: DEFAULT_TEST_FILES,
         readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
       },
       syntaxApi: SYNTAX_API,
@@ -226,7 +222,7 @@ describe("edition 1 reads an import or export whose from is on the specifier's l
         files: [filePath.value],
         readPresence: vi.fn().mockReturnValue("present"),
         disk: EMPTY_DISK,
-        testFiles: TEST_FILES,
+        testFiles: DEFAULT_TEST_FILES,
         readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
       },
       syntaxApi: SYNTAX_API,
@@ -263,7 +259,7 @@ describe("the node: imports it finds beside confined packages", () => {
         files: [filePath.value],
         readPresence: vi.fn().mockReturnValue("present"),
         disk: EMPTY_DISK,
-        testFiles: TEST_FILES,
+        testFiles: DEFAULT_TEST_FILES,
         readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
       },
       syntaxApi: SYNTAX_API,
@@ -319,7 +315,7 @@ describe("the node: imports it finds beside confined packages", () => {
         files: [filePath.value],
         readPresence: vi.fn().mockReturnValue("present"),
         disk: EMPTY_DISK,
-        testFiles: TEST_FILES,
+        testFiles: DEFAULT_TEST_FILES,
         readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
       },
       syntaxApi: SYNTAX_API,
@@ -373,7 +369,7 @@ describe("the node: imports it finds beside confined packages", () => {
         files: [filePath.value],
         readPresence: vi.fn().mockReturnValue("present"),
         disk: EMPTY_DISK,
-        testFiles: TEST_FILES,
+        testFiles: DEFAULT_TEST_FILES,
         readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
       },
       syntaxApi: SYNTAX_API,
@@ -440,7 +436,7 @@ describe("the node: imports it finds beside confined packages", () => {
           files: [file],
           readPresence: vi.fn().mockReturnValue("present"),
           disk: EMPTY_DISK,
-          testFiles: TEST_FILES,
+          testFiles: DEFAULT_TEST_FILES,
           readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
         },
         syntaxApi: SYNTAX_API,
@@ -524,7 +520,7 @@ describe("with no package confined", () => {
         files: [filePath.value],
         readPresence: vi.fn().mockReturnValue("present"),
         disk: EMPTY_DISK,
-        testFiles: TEST_FILES,
+        testFiles: DEFAULT_TEST_FILES,
         readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
       },
       syntaxApi: SYNTAX_API,
@@ -576,7 +572,7 @@ describe("the confined package setting", () => {
         files: [file.value],
         readPresence: vi.fn().mockReturnValue("present"),
         disk: EMPTY_DISK,
-        testFiles: TEST_FILES,
+        testFiles: DEFAULT_TEST_FILES,
         readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
       },
       syntaxApi: SYNTAX_API,
@@ -608,7 +604,7 @@ describe("edition 2 reads every form of import", () => {
         files: [filePath.value],
         readPresence: vi.fn().mockReturnValue("present"),
         disk: EMPTY_DISK,
-        testFiles: TEST_FILES,
+        testFiles: DEFAULT_TEST_FILES,
         readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
       },
       syntaxApi: SYNTAX_API,
@@ -654,7 +650,7 @@ describe("edition 2 reads every form of import", () => {
         files: [filePath.value],
         readPresence: vi.fn().mockReturnValue("present"),
         disk: EMPTY_DISK,
-        testFiles: TEST_FILES,
+        testFiles: DEFAULT_TEST_FILES,
         readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
       },
       syntaxApi: SYNTAX_API,
@@ -715,7 +711,7 @@ describe("edition 2 reads every form of import", () => {
         files: [filePath.value],
         readPresence: vi.fn().mockReturnValue("present"),
         disk: EMPTY_DISK,
-        testFiles: TEST_FILES,
+        testFiles: DEFAULT_TEST_FILES,
         readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
       },
       syntaxApi: SYNTAX_API,
@@ -769,7 +765,7 @@ describe("edition 2 reads every form of import", () => {
         files: [filePath.value],
         readPresence: vi.fn().mockReturnValue("present"),
         disk: EMPTY_DISK,
-        testFiles: TEST_FILES,
+        testFiles: DEFAULT_TEST_FILES,
         readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
       },
       syntaxApi: SYNTAX_API,
@@ -811,7 +807,7 @@ describe("edition 2 reads every form of import", () => {
         files: [filePath.value],
         readPresence: vi.fn().mockReturnValue("present"),
         disk: EMPTY_DISK,
-        testFiles: TEST_FILES,
+        testFiles: DEFAULT_TEST_FILES,
         readChangedFiles: () => CHANGED_FILES_WITHOUT_BASE,
       },
       syntaxApi: SYNTAX_API,
