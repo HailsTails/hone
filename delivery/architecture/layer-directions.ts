@@ -5,6 +5,7 @@ import {
   VITEST_IMPORT,
 } from "./import-allowances.ts";
 import type { ImportBoundary } from "./import-confinement.ts";
+import { SOURCE_FILES } from "./repository-areas.ts";
 
 const LAYER_NAMES = [
   "domain",
@@ -68,7 +69,7 @@ export const LAYER_BOUNDARIES: readonly ImportBoundary[] = [
   ...LAYER_NAMES.flatMap(createLayerBoundaries),
   {
     name: "unplaced",
-    holds: [/^src\//],
+    holds: [SOURCE_FILES],
     leavesOut: LAYER_NAMES.map((name) => LAYER_FILES[name]),
     allowed: [],
   },
