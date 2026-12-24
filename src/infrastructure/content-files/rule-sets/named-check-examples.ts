@@ -3,6 +3,7 @@ import { z } from "zod";
 import type { FileTextPort } from "../../../application/ports/file-system/file-text-port.ts";
 import type { PathPort } from "../../../application/ports/host/path-port.ts";
 import type {
+  ExamplesFailure,
   NamedCheckExamples,
   NamedCheckExamplesRepository,
 } from "../../../application/ports/rule-set/named-check-examples.ts";
@@ -12,7 +13,6 @@ import {
   mapTextToCheckNames,
 } from "../../../domain/language-layer/check-address-text.ts";
 import type { TextForm } from "../../../domain/report/field-refused.ts";
-import type { VersionTwoLoadFailure } from "../../../domain/report/load-failure.ts";
 import type { MalformedDetail } from "../../../domain/report/malformed-detail.ts";
 import type { Result } from "../../../domain/result.ts";
 import {
@@ -62,7 +62,7 @@ type Example = ExamplesDocument["flag"][number];
 const createMalformedFailure = (request: {
   readonly path: string;
   readonly detail: MalformedDetail;
-}): { readonly outcome: "failed"; readonly error: VersionTwoLoadFailure } => ({
+}): { readonly outcome: "failed"; readonly error: ExamplesFailure } => ({
   outcome: "failed",
   error: { kind: "file-malformed", ...request },
 });
@@ -70,7 +70,7 @@ const createMalformedFailure = (request: {
 const readExamplesDocument = (request: {
   readonly fileText: FileTextPort;
   readonly path: string;
-}): Result<ExamplesDocument, VersionTwoLoadFailure> => {
+}): Result<ExamplesDocument, ExamplesFailure> => {
   const { path } = request;
   const read = request.fileText.read({ path });
   if (read.outcome === "failed") {
@@ -96,7 +96,7 @@ const readExamplesDocument = (request: {
 const readExampleChecks = (request: {
   readonly check: CheckAddressText;
   readonly piece: NamedPiece;
-}): Result<ReadonlySet<string>, VersionTwoLoadFailure> => {
+}): Result<ReadonlySet<string>, ExamplesFailure> => {
   const owner = request.piece.exampleOwner;
   const ownerAddress = mapCheckNamesToAddressText(owner);
   const addresses = new Set<string>([
@@ -158,7 +158,7 @@ const mapDocumentToCheckExamples = (request: {
   readonly piece: NamedPiece;
   readonly document: ExamplesDocument;
   readonly checks: ReadonlySet<string>;
-}): Result<NamedCheckExamples, VersionTwoLoadFailure> => {
+}): Result<NamedCheckExamples, ExamplesFailure> => {
   const { check, piece, document, checks } = request;
   const path = piece.examplesPath;
   const tagFaults = mapTagsToFaults({ examples: [...document.flag, ...document.allow], checks });
@@ -184,9 +184,7 @@ const mapDocumentToCheckExamples = (request: {
       };
 };
 
-const readExamples = (
-  request: FilePorts & Lookup,
-): Result<NamedCheckExamples, VersionTwoLoadFailure> => {
+const readExamples = (request: FilePorts & Lookup): Result<NamedCheckExamples, ExamplesFailure> => {
   const check = mapCheckNamesToAddressText(request.check);
   const piece = readNamedPiece({ ...request, ...request.check, mechanism: request.engine });
   if (piece.outcome === "failed") {

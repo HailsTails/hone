@@ -1,3 +1,4 @@
+import type { FileReadFailure } from "../../../domain/content-files/content-file-failure.ts";
 import { mapTextToCheckNames } from "../../../domain/language-layer/check-address-text.ts";
 import {
   createRuleSetsInEffect,
@@ -8,14 +9,15 @@ import type {
   CheckAddress,
   SymptomCatalogue,
 } from "../../../domain/language-layer/symptom-catalogue.ts";
-import type { VersionTwoLoadFailure } from "../../../domain/report/load-failure.ts";
 import type { Result } from "../../../domain/result.ts";
 import type { ClauseAddress } from "../../../domain/rule-set/clause-address-types.ts";
 import type { ClauseEditions } from "../../../domain/rule-set/edition-types.ts";
 import { compareRuleSets, createRuleSetFacts } from "../../../domain/rule-set/rule-set-facts.ts";
 import type { ClauseExceptions } from "../../../domain/rule-set/rule-set-types.ts";
+import type { RuleSetsFailure } from "../../../domain/rule-set/rule-sets-failure.ts";
 import { bindCheck } from "../../../domain/runner/check-binding.ts";
 import type { CheckBinding } from "../../../domain/runner/check-binding.ts";
+import type { EngineFailure } from "../../../domain/runner/engine-failure.ts";
 import type {
   OverrideForfeiture,
   ReplacedForfeiture,
@@ -32,7 +34,7 @@ import { everyOk } from "../../../domain/settings/every-ok.ts";
 import { type ListedAddress, listedAddressText } from "../../../domain/settings/listed-address.ts";
 import type { VersionTwoReportOutput } from "../../../domain/settings/report-output.ts";
 import type { RunSettings } from "../../../domain/settings/run-settings.ts";
-import type { UpgradeNeeded } from "../../../domain/settings/settings-file-failure.ts";
+import type { SettingsFileFailure } from "../../../domain/settings/settings-file-failure.ts";
 import type {
   EslintConfigLookupChoice,
   SettingsFile,
@@ -48,7 +50,12 @@ import type {
   VersionTwoSettingsFile,
 } from "../../ports/settings/settings-file-format.ts";
 
-export type SettingsFailure = VersionTwoLoadFailure | CheckChoiceRefusal | UpgradeNeeded;
+export type SettingsFailure =
+  | SettingsFileFailure
+  | RuleSetsFailure
+  | FileReadFailure
+  | EngineFailure
+  | CheckChoiceRefusal;
 
 type SourcesRequest = { readonly sources: SettingsSources; readonly file: SettingsFile };
 
@@ -69,10 +76,10 @@ const ruleSetsListed = (request: {
 
 const cataloguesHeld = (
   request: SourcesRequest & { readonly catalogue: SymptomCatalogue },
-): Result<readonly RuleSetCatalogue[], VersionTwoLoadFailure> => {
+): Result<readonly RuleSetCatalogue[], RuleSetsFailure | FileReadFailure> => {
   const held = everyOk({
     entries: ruleSetsListed(request),
-    resolve: (ruleSet): Result<readonly RuleSetCatalogue[], VersionTwoLoadFailure> => {
+    resolve: (ruleSet): Result<readonly RuleSetCatalogue[], RuleSetsFailure | FileReadFailure> => {
       if (createRuleSetFacts({ ruleSet }).filesRoot === "install-root") {
         return { outcome: "ok", value: [{ ruleSet, catalogue: request.catalogue }] };
       }
@@ -100,7 +107,7 @@ const readVersionTwoSettingsFile = (
   request: Pick<NamedSettingsRequest, "sources" | "settingsFormat">,
 ): Result<
   SettingsDocument & { readonly file: VersionTwoSettingsFile },
-  VersionTwoLoadFailure | UpgradeNeeded
+  SettingsFileFailure | FileReadFailure
 > => {
   const document = request.sources.settingsFile();
   if (document.outcome === "failed") {

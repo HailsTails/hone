@@ -1,7 +1,7 @@
 import type { FileTextPort } from "../../../application/ports/file-system/file-text-port.ts";
 import type { PathPort } from "../../../application/ports/host/path-port.ts";
 import type { Held } from "../../../application/ports/rule-set/rule-set-files.ts";
-import type { VersionTwoLoadFailure } from "../../../domain/report/load-failure.ts";
+import type { CatalogueReadFailure } from "../../../domain/report/load-failure.ts";
 import type { AbsolutePath } from "../../../domain/repository/absolute-path-types.ts";
 import type { Result } from "../../../domain/result.ts";
 import type { ClauseAddress } from "../../../domain/rule-set/clause-address-types.ts";
@@ -33,7 +33,7 @@ type MechanicalClause = Extract<ClauseDefinition, { readonly kind: "mechanical" 
 const createRuleSetInvalid = (request: {
   readonly path: string;
   readonly fault: RuleSetFault;
-}): { readonly outcome: "failed"; readonly error: VersionTwoLoadFailure } => ({
+}): { readonly outcome: "failed"; readonly error: CatalogueReadFailure } => ({
   outcome: "failed",
   error: { kind: "rule-set-invalid", path: request.path, fault: request.fault },
 });
@@ -44,7 +44,7 @@ const readPieceCases = (
     readonly examplesPaths: readonly string[];
     readonly namesPath: string;
   },
-): Result<MechanicalClause["cases"], VersionTwoLoadFailure> => {
+): Result<MechanicalClause["cases"], CatalogueReadFailure> => {
   const path = request.examplesPaths.find(
     (path) => request.fileText.exists({ path }) === "present",
   );
@@ -73,7 +73,7 @@ const readClauseDefinition = (
     readonly names: VersionOneNames;
     readonly namesPath: string;
   },
-): Result<ClauseDefinition, VersionTwoLoadFailure> => {
+): Result<ClauseDefinition, CatalogueReadFailure> => {
   const { named } = request;
   if (named.kind === "judgement") {
     return {
@@ -117,7 +117,7 @@ const readClauseDefinition = (
 
 export const readInstallDiscipline = (
   request: InstallSource,
-): Result<Held<DisciplineFile>, VersionTwoLoadFailure> => {
+): Result<Held<DisciplineFile>, CatalogueReadFailure> => {
   const namesPath = installedNamesPathOf(request);
   const names = readInstalledNames(request);
   if (names.outcome === "failed") {

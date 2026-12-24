@@ -8,11 +8,12 @@ import type {
   SettingsFileText,
   SettingsSources,
 } from "../../application/ports/settings-sources.ts";
+import type { FileReadFailure } from "../../domain/content-files/content-file-failure.ts";
 import type { RecordKind } from "../../domain/language-layer/symptom-catalogue.ts";
-import type { VersionTwoLoadFailure } from "../../domain/report/load-failure.ts";
 import type { AbsolutePath } from "../../domain/repository/absolute-path-types.ts";
 import type { Result } from "../../domain/result.ts";
 import { createRuleSetFacts } from "../../domain/rule-set/rule-set-facts.ts";
+import type { SettingsFileFailure } from "../../domain/settings/settings-file-failure.ts";
 import { SETTINGS_FILE_NAME } from "../../domain/settings/settings-file.ts";
 import { mapTextToJson } from "../content-files/parsed-json.ts";
 import { readBoundCatalogue } from "../content-files/symptom-catalogues/bound-catalogue.ts";
@@ -30,16 +31,18 @@ type SourcesOptions = {
   readonly toolRecordKinds: readonly RecordKind[];
 };
 
+type SettingsFileReadFailure = SettingsFileFailure | FileReadFailure;
+
 const failed = (
-  error: VersionTwoLoadFailure,
-): { readonly outcome: "failed"; readonly error: VersionTwoLoadFailure } => ({
+  error: SettingsFileReadFailure,
+): { readonly outcome: "failed"; readonly error: SettingsFileReadFailure } => ({
   outcome: "failed",
   error,
 });
 
 export const readSettingsFileText = (
   request: Pick<SourcesOptions, "fileText" | "path" | "repoRoot">,
-): Result<SettingsFileText, VersionTwoLoadFailure> => {
+): Result<SettingsFileText, SettingsFileReadFailure> => {
   const path = request.path.join({ segments: [request.repoRoot, SETTINGS_FILE_NAME] });
   if (request.fileText.exists({ path }) === "absent") {
     return failed({ kind: "config-absent", repo: request.repoRoot });
@@ -56,7 +59,7 @@ export const readSettingsFileText = (
 
 export const readSettingsDocument = (
   request: Pick<SourcesOptions, "fileText" | "path" | "repoRoot">,
-): Result<SettingsDocument, VersionTwoLoadFailure> => {
+): Result<SettingsDocument, SettingsFileReadFailure> => {
   const read = readSettingsFileText(request);
   return read.outcome === "failed"
     ? read
@@ -99,7 +102,7 @@ export const createCheckPieceSource =
       }),
     });
     if (options.fileText.exists({ path: runnerPath }) === "absent") {
-      return failed({ kind: "engine-missing", engine: request.mechanism });
+      return { outcome: "failed", error: { kind: "engine-missing", engine: request.mechanism } };
     }
     const piece = readNamedPiece({
       ...options,
