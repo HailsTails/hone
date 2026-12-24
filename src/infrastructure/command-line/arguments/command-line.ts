@@ -43,6 +43,7 @@ export type ValueOptionName =
   | "--outside-party"
   | "--target-type"
   | "--flagged-name"
+  | "--pattern"
   | "--case"
   | "--owes"
   | "--why"
@@ -233,6 +234,15 @@ export const AUTHORISE_COMMAND_OPTIONS: readonly CommandOption[] = [
     occurrence: "repeated",
     summary:
       "a name the location is for, as the finding reports it, when its symptom binds flagged names; give it once for each name",
+  },
+  {
+    takes: "value",
+    name: "--pattern",
+    value: "<pattern>",
+    need: "optional",
+    occurrence: "once",
+    summary:
+      "the regular expression the location is for, as the finding reports it, when its symptom binds a pattern",
   },
   onceRequired({
     name: "--case",

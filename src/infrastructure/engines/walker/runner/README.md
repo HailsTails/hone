@@ -37,6 +37,6 @@ The runner offers the piece every tracked path in the repository, and the piece 
 
 After every file, the prepared check's `readHits` may return repository-wide hits, each naming its file. Every hit names one of the piece's selected clauses and carries a snippet the piece chooses.
 
-`conform` runs each case of a clause's `discipline.json` as a one-file repository holding only that case, whose `disk` holds only the case's file under the root `/repository`.
+`conform` runs each case as a repository holding the case's file and any files the case brings `alongside`, all on its `disk` under the root `/repository`. Only lines flagged in the case's own file count.
 
 A piece that throws, or returns a value outside its schema, makes the run fail as `piece-invalid`. A piece that cannot parse a file returns a failed result whose error is `{ kind: "file-unparseable", file, detail }`, and the check stops with `load failure: runner-failed walker file-unparseable <file> <detail>`.

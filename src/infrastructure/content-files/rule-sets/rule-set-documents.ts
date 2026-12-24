@@ -4,7 +4,7 @@ import type { FileTextPort } from "../../../application/ports/file-system/file-t
 import type { CatalogueReadFailure } from "../../../domain/report/load-failure.ts";
 import type { Result } from "../../../domain/result.ts";
 import { CHECK_SETTING_KINDS } from "../../../domain/rule-set/authored-rule-set-types.ts";
-import type { SourceCase } from "../../../domain/rule-set/rule-set-types.ts";
+import type { AlongsideFile, SourceCase } from "../../../domain/rule-set/rule-set-types.ts";
 import { RESERVED_EDITION_SETTING } from "../../../domain/settings/clause-settings/reserved-edition-setting.ts";
 import {
   JSON_KIND_NAMES,
@@ -77,6 +77,19 @@ export const mapEntriesToCount = (entries: readonly unknown[]): "empty" | "some"
 
 const alongsideFileSchema = z.object({ fileName: repoPathSchema, source: z.string() });
 
+type AlongsideFiles = readonly [AlongsideFile, ...AlongsideFile[]];
+
+const alongsideFilesSchema = z
+  .array(alongsideFileSchema)
+  .transform((files, context): AlongsideFiles => {
+    const [first, ...rest] = files;
+    if (first !== undefined) {
+      return [first, ...rest];
+    }
+    context.addIssue({ code: "custom", message: "names no file; leave alongside out instead" });
+    return z.NEVER;
+  });
+
 export const sourceCaseSchema = z.object({
   name: z.string(),
   fileName: repoPathSchema,
@@ -85,7 +98,7 @@ export const sourceCaseSchema = z.object({
   edition: editionSchema.optional(),
   layers: layersWireSchema.optional(),
   generated: z.strictObject({ outsideParty: z.string().min(1) }).optional(),
-  alongside: z.tuple([alongsideFileSchema], alongsideFileSchema).optional(),
+  alongside: alongsideFilesSchema.optional(),
 });
 
 const flagCaseSchema = sourceCaseSchema.refine(

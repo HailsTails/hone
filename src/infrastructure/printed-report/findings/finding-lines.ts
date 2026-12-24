@@ -33,6 +33,7 @@ import type {
 } from "../../../domain/report/run-report.ts";
 import type { Result } from "../../../domain/result.ts";
 import { ownedNameText } from "../../../domain/rule-set/rule-set-identity.ts";
+import type { OtherWriters } from "../../../domain/runner/check-observations.ts";
 import type { CheckInlineReach } from "../../../domain/runner/check-observations.ts";
 import type { ScriptOptionCause } from "../../../domain/runner/runner-result-types.ts";
 import { onOneLine } from "../printed-text.ts";
@@ -45,10 +46,15 @@ const mapFindingToSpecificsText = (request: { readonly finding: CheckFinding }):
     .map(({ specific, reported }) => ` ${specific}: ${reported}`)
     .join("");
 
+const mapOtherWritersToText = (writers: OtherWriters): string =>
+  writers.more === 0
+    ? ` also written in: ${writers.files.join(", ")}`
+    : ` also written in: ${writers.files.join(", ")} and ${writers.more} more`;
+
 const mapFindingToAlsoWrittenInText = (request: { readonly finding: CheckFinding }): string =>
   request.finding.alsoWrittenIn === undefined
     ? ""
-    : ` also written in: ${request.finding.alsoWrittenIn.join(", ")}`;
+    : mapOtherWritersToText(request.finding.alsoWrittenIn);
 
 const locatedText = (request: {
   readonly site: CheckSite;

@@ -22,7 +22,7 @@ export type AuthoredExample = {
   readonly edition?: string | undefined;
   readonly layers?: readonly DeclaredLayer[] | undefined;
   readonly generated?: Pick<GeneratedFiles, "outsideParty"> | undefined;
-  readonly alongside?: readonly [AuthoredAlongsideFile, ...AuthoredAlongsideFile[]] | undefined;
+  readonly alongside?: readonly AuthoredAlongsideFile[] | undefined;
   readonly check?: string | undefined;
 };
 
