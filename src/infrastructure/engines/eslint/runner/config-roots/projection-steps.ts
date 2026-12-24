@@ -13,7 +13,6 @@ import type { AbsolutePath } from "../../../../../domain/repository/absolute-pat
 import { isAbsolutePath } from "../../../../../domain/repository/absolute-path.ts";
 import { createAbsolutePath } from "../../../../../domain/repository/create-absolute-path.ts";
 import type { RepoPath } from "../../../../../domain/repository/repo-path-types.ts";
-import { TOOL_IDENTITY } from "../../../../../domain/rule-set/tool-identity.ts";
 import { mapFailureToFailures } from "../../../../../domain/runner/runner-failure.ts";
 import type { EslintPieceSettings } from "../../../protocol/plugin-settings/eslint-piece-settings-types.ts";
 import { type Outcome, pieceInvalid } from "../conformance/eslint-conform.ts";
@@ -27,7 +26,6 @@ import {
 import { type CoreInstall, coreInstallOf } from "../projection/core-install.ts";
 import { createNamespacePluginText } from "../projection/namespace-plugin-text.ts";
 import { pluginImportOf } from "../projection/projection.ts";
-import { reservedNamespace } from "../toolchain/eslint-instance.ts";
 import { createEslintRepository } from "./eslint-repository.ts";
 import { createConfigRoots, mapRootToSlicePath } from "./projection-slices.ts";
 import {
@@ -49,12 +47,6 @@ const parseRule = (request: { readonly input: ProjectionRuleInput }): Outcome<Se
   const settings = createEslintPieceSettings({ settings: input.settings });
   if (settings.outcome === "failed") {
     return pieceInvalid({ pieceRoot: input.pieceRoot, detail: settings.error });
-  }
-  if (settings.value.pluginNamespace === reservedNamespace) {
-    return pieceInvalid({
-      pieceRoot: input.pieceRoot,
-      detail: `the plugin namespace ${reservedNamespace} is reserved for ${TOOL_IDENTITY.command}'s own rules`,
-    });
   }
   return { outcome: "ok", value: { input, settings: settings.value } };
 };
