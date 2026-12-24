@@ -54,17 +54,11 @@ export type PieceModuleScope = PieceModuleScopes[number];
 
 export const PIECE_MODULE_SCOPES: PieceModuleScopes = ["piece", "shared", "runner"];
 
-type CheckScopes = readonly ["tests", "unit-tests", "production"];
+type CheckScopes = readonly ["production", "tests", "unit-tests"];
 
 export type CheckScope = CheckScopes[number];
 
-export const CHECK_SCOPES: CheckScopes = ["tests", "unit-tests", "production"];
-
-export const CHECK_SCOPE_ORDER = {
-  production: 0,
-  tests: 1,
-  "unit-tests": 2,
-} as const satisfies Readonly<Record<CheckScope, number>>;
+export const CHECK_SCOPES: CheckScopes = ["production", "tests", "unit-tests"];
 
 export type AuthoredPieceDeclaration =
   | {
