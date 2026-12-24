@@ -45,6 +45,11 @@
       "answers": "tangled-function#nested-ternary",
       "file": "src/infrastructure/node/file-system/file-system-port.ts",
       "findings": 1
+    },
+    {
+      "answers": "tangled-function#nested-ternary",
+      "file": "src/infrastructure/engines/walker/floating-version/version-selector/version-selector.ts",
+      "findings": 1
     }
   ]
 }
