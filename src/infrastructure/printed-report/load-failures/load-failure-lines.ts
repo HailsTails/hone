@@ -3,6 +3,7 @@ import { onOneLine } from "../printed-text.ts";
 import { mapBaseRefusalToFields } from "./base-refusal-fields.ts";
 import { mapCatalogueFailureToFields } from "./catalogue-failure-fields.ts";
 import { mapCommandLineFailureToFields } from "./command-line-failure-fields.ts";
+import { mapContentFileFailureToFields } from "./content-file-failure-fields.ts";
 import { type EachEngineFailure, mapEngineFailureToFields } from "./engine-failure-fields.ts";
 import { mapDetailToLoadFailureLine } from "./load-failure-text.ts";
 import { mapHoneRecordsFailureToFields } from "./records-failure-fields.ts";
@@ -34,12 +35,13 @@ const CONTEXT_FIELDS: ContextFields = {
   change: ({ failure }) => mapBaseRefusalToFields({ failure: failure.failure }),
   repository: ({ failure }) => mapRepositoryFailureToFields({ failure: failure.failure }),
   "command-line": ({ failure }) => mapCommandLineFailureToFields({ failure: failure.failure }),
+  files: ({ failure, upgradeCommand }) =>
+    mapContentFileFailureToFields({ failure: failure.failure, upgradeCommand }),
   "rule-sets": ({ failure, upgradeCommand }) =>
     mapRuleSetsFailureToFields({ failure: failure.failure, upgradeCommand }),
   catalogue: ({ failure, upgradeCommand }) =>
     mapCatalogueFailureToFields({ failure: failure.failure, upgradeCommand }),
-  shared: ({ failure, upgradeCommand }) =>
-    mapSharedLoadFailureToFields({ failure: failure.failure, upgradeCommand }),
+  shared: ({ failure }) => mapSharedLoadFailureToFields({ failure: failure.failure }),
 };
 
 const mapRunLoadFailureToFields = <Each extends Context>(request: {

@@ -4,9 +4,6 @@ import type { SharedLoadFailure } from "../../../domain/report/run-load-failure.
 import { createRepoPath } from "../../../domain/repository/repo-path.ts";
 import { mapSharedLoadFailureToFields } from "./shared-load-failure-fields.ts";
 
-const UPGRADE_COMMAND =
-  "node /work/shop/node_modules/@hailstails/hone/src/hone.js upgrade --repo /work/shop";
-
 const PROJECT_COMMAND =
   "node /work/shop/node_modules/@hailstails/hone/src/hone.js project --repo /work/shop";
 
@@ -42,50 +39,7 @@ describe("mapSharedLoadFailureToFields, failures worded under another kind", () 
       fields: ["unexpected-error", expect.any(String), "bad executable"],
     },
   ])("words $name", ({ failure, fields }) => {
-    const worded = mapSharedLoadFailureToFields({ failure, upgradeCommand: UPGRADE_COMMAND });
-
-    expect(worded).toEqual(fields);
-  });
-});
-
-describe("mapSharedLoadFailureToFields, failures worded under their own kind", () => {
-  it.each<{
-    readonly name: string;
-    readonly failure: SharedLoadFailure;
-    readonly fields: readonly string[];
-  }>([
-    {
-      name: "file-malformed",
-      failure: {
-        kind: "file-malformed",
-        path: "hone.config.json",
-        detail: { kind: "unconverted", text: "checks: expected an array" },
-      },
-      fields: ["file-malformed", "hone.config.json", "checks: expected an array"],
-    },
-    {
-      name: "unsupported-version",
-      failure: { kind: "unsupported-version", path: "rules/CD-1/discipline.json", found: 3 },
-      fields: ["unsupported-version", "rules/CD-1/discipline.json", "3"],
-    },
-    {
-      name: "a malformed file whose reader found a fault",
-      failure: {
-        kind: "file-malformed",
-        path: "rules/version-one-names.json",
-        detail: {
-          kind: "version-one-names",
-          faults: [{ kind: "check-named-twice", check: "loop-keyword#loops" }],
-        },
-      },
-      fields: [
-        "file-malformed",
-        "rules/version-one-names.json",
-        expect.stringContaining("loop-keyword#loops"),
-      ],
-    },
-  ])("words $name", ({ failure, fields }) => {
-    const worded = mapSharedLoadFailureToFields({ failure, upgradeCommand: UPGRADE_COMMAND });
+    const worded = mapSharedLoadFailureToFields({ failure });
 
     expect(worded).toEqual(fields);
   });
@@ -101,7 +55,7 @@ describe("mapSharedLoadFailureToFields, failures that name a repository path", (
       detail: "EACCES",
     };
 
-    const worded = mapSharedLoadFailureToFields({ failure, upgradeCommand: UPGRADE_COMMAND });
+    const worded = mapSharedLoadFailureToFields({ failure });
 
     expect(worded).toEqual(["file-unremovable", "hone.eslint.ts", expect.any(String), "EACCES"]);
   });
@@ -120,7 +74,7 @@ describe("mapSharedLoadFailureToFields, failures that name a repository path", (
       projectCommand: PROJECT_COMMAND,
     };
 
-    const worded = mapSharedLoadFailureToFields({ failure, upgradeCommand: UPGRADE_COMMAND });
+    const worded = mapSharedLoadFailureToFields({ failure });
 
     expect(worded).toEqual([
       "projection-stale",
@@ -139,7 +93,7 @@ describe("mapSharedLoadFailureToFields, failures that name a repository path", (
       projectCommand: PROJECT_COMMAND,
     };
 
-    const worded = mapSharedLoadFailureToFields({ failure, upgradeCommand: UPGRADE_COMMAND });
+    const worded = mapSharedLoadFailureToFields({ failure });
 
     expect(worded).toEqual([
       "projection-stale",
@@ -163,30 +117,13 @@ describe("mapSharedLoadFailureToFields, failures that name a repository path", (
       projectCommand: PROJECT_COMMAND,
     };
 
-    const worded = mapSharedLoadFailureToFields({ failure, upgradeCommand: UPGRADE_COMMAND });
+    const worded = mapSharedLoadFailureToFields({ failure });
 
     expect(worded).toEqual([
       "projection-stale",
       expect.stringMatching(
         /^engine-not-run eslint missing: hone\.eslint\.mjs .*\bnode \/work\/shop\/node_modules\/@hailstails\/hone\/src\/hone\.js project --repo \/work\/shop\b/u,
       ),
-    ]);
-  });
-});
-
-describe("mapSharedLoadFailureToFields, a version 1 file that needs the upgrade", () => {
-  it("names the upgrade for an item whose facts sit in its page", () => {
-    const failure: SharedLoadFailure = {
-      kind: "item-facts-in-page",
-      path: "/work/shop/rules/typescript/symptoms/a.md",
-    };
-
-    const worded = mapSharedLoadFailureToFields({ failure, upgradeCommand: undefined });
-
-    expect(worded).toEqual([
-      "item-facts-in-page",
-      "/work/shop/rules/typescript/symptoms/a.md:",
-      expect.stringContaining("hone upgrade"),
     ]);
   });
 });

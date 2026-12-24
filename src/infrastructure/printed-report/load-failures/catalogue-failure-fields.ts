@@ -5,9 +5,9 @@ import type {
 import type { CatalogueReadFailure } from "../../../domain/report/load-failure.ts";
 import { TOOL_IDENTITY } from "../../../domain/rule-set/tool-identity.ts";
 import { mapSymptomUnheldToText } from "../symptoms/symptom-lines.ts";
+import { mapContentFileFailureToFields } from "./content-file-failure-fields.ts";
 import { type FailureFieldsTable, mapFailureToFields } from "./failure-fields-table.ts";
 import { mapRuleSetsFailureToFields } from "./rule-sets-failure-fields.ts";
-import { mapSharedLoadFailureToFields } from "./shared-load-failure-fields.ts";
 import type { UpgradeWording } from "./upgrade-wording.ts";
 
 const mapCatalogueNotReadToFields = (
@@ -42,7 +42,7 @@ const mapCatalogueReadFailureToFields = (
     case "file-malformed":
     case "unsupported-version":
     case "item-facts-in-page":
-      return mapSharedLoadFailureToFields({ failure, upgradeCommand });
+      return mapContentFileFailureToFields({ failure, upgradeCommand });
   }
 };
 

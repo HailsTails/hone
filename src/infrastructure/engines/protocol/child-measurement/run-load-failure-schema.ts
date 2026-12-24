@@ -14,8 +14,9 @@ import { createChecksSliceProblemSchema } from "../checks/checks-runner-module-s
 import { engineFailureSchema } from "../runner-module/engine-failure-schema.ts";
 import type { DeepReadonlyKeepingTuples, Equal } from "../runner-module/type-equality.ts";
 import { baseRefusalSchema } from "./base-refusal-schema.ts";
-import { catalogueFailureSchema, catalogueFileFailureSchema } from "./catalogue-failure-schema.ts";
+import { catalogueFailureSchema } from "./catalogue-failure-schema.ts";
 import { commandLineFailureSchema } from "./command-line-failure-schema.ts";
+import { contentFileFailureSchema } from "./content-file-failure-schema.ts";
 import { measurementFaultSchema } from "./measurement-fault-schema.ts";
 import { recordsFailureSchema } from "./records-failure-schema.ts";
 import { repositoryFailureSchema } from "./repository-failure-schema.ts";
@@ -47,9 +48,7 @@ const projectionProblemSchema = z.union([
 ]);
 
 const sharedLoadFailureSchema = z.discriminatedUnion("kind", [
-  ...catalogueFileFailureSchema.options,
   ...measurementFaultSchema.options,
-  z.strictObject({ kind: z.literal("file-unwritable"), path: z.string(), detail: z.string() }),
   z.strictObject({ kind: z.literal("file-unremovable"), file: repoPathSchema, detail: z.string() }),
   z.strictObject({
     kind: z.literal("mechanism-not-allowed"),
@@ -75,6 +74,7 @@ export const runLoadFailureSchema = z.discriminatedUnion("context", [
   z.strictObject({ context: z.literal("change"), failure: baseRefusalSchema }),
   z.strictObject({ context: z.literal("repository"), failure: repositoryFailureSchema }),
   z.strictObject({ context: z.literal("command-line"), failure: commandLineFailureSchema }),
+  z.strictObject({ context: z.literal("files"), failure: contentFileFailureSchema }),
   z.strictObject({ context: z.literal("rule-sets"), failure: ruleSetsFailureSchema }),
   z.strictObject({ context: z.literal("catalogue"), failure: catalogueFailureSchema }),
   z.strictObject({ context: z.literal("shared"), failure: sharedLoadFailureSchema }),
