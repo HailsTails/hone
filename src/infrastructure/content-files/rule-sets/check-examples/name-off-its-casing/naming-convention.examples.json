@@ -47,6 +47,13 @@
       "fileName": "src/cache.ts",
       "source": "export class cache {\n  cache_size = 0;\n  static default_size = 0;\n  get current_size() { return this.cache_size; }\n  accessor desired_size = 0;\n  reset_size() {}\n  constructor(public initial_size: number) {}\n}\n",
       "expectedLines": [1, 2, 3, 4, 5, 6, 7]
+    },
+    {
+      "name": "import and export names, namespaces, catch bindings and names inside types from edition three",
+      "fileName": "src/aliases.ts",
+      "source": "import { source as local_alias, named_import } from './source.js';\nexport { local_alias as exported_alias, named_import };\nexport * as namespace_alias from './source.js';\nexport namespace local_namespace {}\nexport module local_module {}\ntry {} catch (caught_error) { throw caught_error; }\nexport type Handler = (function_input: string) => void;\nexport interface Reader { read(method_input: string): void; }\nexport type Indexed = { [index_key: string]: string };\nexport type Mapped = { [mapped_key in 'name']: string };\nexport type Extracted<Value> = Value extends Array<infer item_type> ? item_type : never;\n",
+      "expectedLines": [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11],
+      "edition": "3"
     }
   ],
   "allow": [
@@ -102,10 +109,17 @@
       }
     },
     {
-      "name": "unchecked import and export names, namespaces, catch bindings, and names inside types",
+      "name": "unchecked import and export names, namespaces, catch bindings, and names inside types before edition three",
       "fileName": "src/aliases.ts",
       "source": "import { source as local_alias, named_import } from './source.js';\nexport { local_alias as exported_alias, named_import };\nexport * as namespace_alias from './source.js';\nexport namespace local_namespace {}\nexport module local_module {}\ntry {} catch (caught_error) { throw caught_error; }\nexport type Handler = (function_input: string) => void;\nexport interface Reader { read(method_input: string): void; }\nexport type Indexed = { [index_key: string]: string };\nexport type Mapped = { [mapped_key in 'name']: string };\nexport type Extracted<Value> = Value extends Array<infer item_type> ? item_type : never;\n",
       "expectedLines": []
+    },
+    {
+      "name": "well-cased import and export names, namespaces, catch bindings and names inside types at edition three",
+      "fileName": "src/aliases.ts",
+      "source": "import { source as localAlias } from './source.js';\nexport { localAlias as exportedAlias };\nexport * as namespaceAlias from './source.js';\nexport namespace LocalNamespace {}\ntry {} catch (caughtError) { throw caughtError; }\nexport type Handler = (functionInput: string) => void;\nexport interface Reader { read(methodInput: string): void; }\nexport type Indexed = { [indexKey: string]: string };\nexport type Mapped = { [MappedKey in 'name']: string };\nexport type Extracted<Value> = Value extends Array<infer ItemType> ? ItemType : never;\n",
+      "expectedLines": [],
+      "edition": "3"
     }
   ]
 }

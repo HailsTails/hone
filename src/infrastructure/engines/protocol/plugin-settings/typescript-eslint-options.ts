@@ -41,46 +41,49 @@ const namingExceptions: Readonly<Record<NamingOptions["exceptions"][number], Jso
   },
 };
 
-const namingPattern = (request: {
-  readonly selector: string | string[];
-  readonly regex: string;
-  readonly modifiers?: string[];
-}) => ({
-  selector: request.selector,
-  ...(request.modifiers === undefined ? {} : { modifiers: request.modifiers }),
-  format: null,
-  custom: { regex: request.regex, match: true },
-});
-
-export const typescriptEslintNamingOptions = (options: NamingOptions): readonly JsonValue[] => {
-  const { patterns } = options;
-  return [
-    ...options.exceptions.map((exception) => namingExceptions[exception]),
-    namingPattern({ selector: "variable", regex: patterns.constant, modifiers: ["const"] }),
-    namingPattern({ selector: "variable", regex: patterns.variable }),
-    namingPattern({ selector: "function", regex: patterns.function }),
-    namingPattern({ selector: "function", regex: patterns.globalFunction, modifiers: ["global"] }),
-    namingPattern({ selector: "parameter", regex: patterns.parameter }),
-    namingPattern({ selector: "typeLike", regex: patterns.type }),
-    namingPattern({ selector: "enumMember", regex: patterns.enumMember }),
-    namingPattern({ selector: [...CLASS_MEMBER_SELECTORS], regex: patterns.classMember }),
-    namingPattern({
-      selector: ["classProperty", "accessor"],
-      regex: patterns.staticMember,
-      modifiers: ["static"],
-    }),
-    namingPattern({ selector: "objectLiteralProperty", regex: patterns.objectProperty }),
-    namingPattern({ selector: "objectLiteralMethod", regex: patterns.objectMethod }),
-    namingPattern({ selector: "typeProperty", regex: patterns.typeProperty }),
-    namingPattern({ selector: "typeMethod", regex: patterns.typeMethod }),
-    namingPattern({ selector: "import", regex: patterns.defaultImport, modifiers: ["default"] }),
-    namingPattern({
-      selector: "import",
-      regex: patterns.namespaceImport,
-      modifiers: ["namespace"],
-    }),
-  ];
+export type NamingPatternSelector = {
+  readonly pattern: keyof NamingOptions["patterns"];
+  readonly selector: string | readonly string[];
+  readonly modifiers?: readonly string[];
 };
+
+export const NAMING_PATTERN_SELECTORS: readonly NamingPatternSelector[] = [
+  { pattern: "constant", selector: "variable", modifiers: ["const"] },
+  { pattern: "variable", selector: "variable" },
+  { pattern: "function", selector: "function" },
+  { pattern: "globalFunction", selector: "function", modifiers: ["global"] },
+  { pattern: "parameter", selector: "parameter" },
+  { pattern: "type", selector: "typeLike" },
+  { pattern: "enumMember", selector: "enumMember" },
+  { pattern: "classMember", selector: CLASS_MEMBER_SELECTORS },
+  { pattern: "staticMember", selector: ["classProperty", "accessor"], modifiers: ["static"] },
+  { pattern: "objectProperty", selector: "objectLiteralProperty" },
+  { pattern: "objectMethod", selector: "objectLiteralMethod" },
+  { pattern: "typeProperty", selector: "typeProperty" },
+  { pattern: "typeMethod", selector: "typeMethod" },
+  { pattern: "defaultImport", selector: "import", modifiers: ["default"] },
+  { pattern: "namespaceImport", selector: "import", modifiers: ["namespace"] },
+];
+
+const createNamingPattern = (request: {
+  readonly selector: NamingPatternSelector;
+  readonly regex: string;
+}): JsonValue => {
+  const { selector, modifiers } = request.selector;
+  return {
+    selector: typeof selector === "string" ? selector : [...selector],
+    ...(modifiers === undefined ? {} : { modifiers: [...modifiers] }),
+    format: null,
+    custom: { regex: request.regex, match: true },
+  };
+};
+
+export const typescriptEslintNamingOptions = (options: NamingOptions): readonly JsonValue[] => [
+  ...options.exceptions.map((exception) => namingExceptions[exception]),
+  ...NAMING_PATTERN_SELECTORS.map((selector) =>
+    createNamingPattern({ selector, regex: options.patterns[selector.pattern] }),
+  ),
+];
 
 export const typescriptEslintClassOptions = (
   options: StaticMembersOptions,

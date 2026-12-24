@@ -108,6 +108,12 @@ const ENTRY_DECLARATIONS: readonly EmittedDeclaration[] = [
     specifiers: [],
     refusals: [],
   },
+  {
+    path: "src/reused-typescript-eslint-extended-rules.d.ts",
+    text: "export type ReusedRules = 1;\n",
+    specifiers: [],
+    refusals: [],
+  },
   { path: "src/rule-set.d.ts", text: "export type RuleSet = 1;\n", specifiers: [], refusals: [] },
   {
     path: "src/testing.d.ts",
@@ -185,6 +191,14 @@ const API_REUSED_TYPESCRIPT_ESLINT_RULES: BundledOutput = {
   externalImports: ["node:fs"],
 };
 
+const API_REUSED_TYPESCRIPT_ESLINT_EXTENDED_RULES: BundledOutput = {
+  path: "src/reused-typescript-eslint-extended-rules.js",
+  text: "export default {};\n",
+  entryPoint: "src/reused-typescript-eslint-extended-rules.ts",
+  inputs: ["src/reused-typescript-eslint-extended-rules.ts"],
+  externalImports: ["node:fs"],
+};
+
 const API_RULE_SET: BundledOutput = {
   path: "src/rule-set.js",
   text: "export {};\n",
@@ -225,6 +239,7 @@ const BUNDLE: Bundle = {
     API_NAMESPACE_PLUGIN,
     API_REUSED_ESLINT_RULES,
     API_REUSED_TYPESCRIPT_ESLINT_RULES,
+    API_REUSED_TYPESCRIPT_ESLINT_EXTENDED_RULES,
     API_RULE_SET,
     API_TESTING,
     RUNNER,
@@ -260,6 +275,8 @@ const SHIPPED_FILES = [
   "src/namespace-plugin.js",
   "src/reused-eslint-rules.d.ts",
   "src/reused-eslint-rules.js",
+  "src/reused-typescript-eslint-extended-rules.d.ts",
+  "src/reused-typescript-eslint-extended-rules.js",
   "src/reused-typescript-eslint-rules.d.ts",
   "src/reused-typescript-eslint-rules.js",
   "src/rule-set.d.ts",
@@ -300,6 +317,10 @@ const PUBLISHED_EXPORTS = `  "exports": {
     "./reused-rules/typescript-eslint": {
       "types": "./src/reused-typescript-eslint-rules.d.ts",
       "default": "./src/reused-typescript-eslint-rules.js"
+    },
+    "./reused-rules/typescript-eslint-extended": {
+      "types": "./src/reused-typescript-eslint-extended-rules.d.ts",
+      "default": "./src/reused-typescript-eslint-extended-rules.js"
     },
     "./rule-set": {
       "types": "./src/rule-set.d.ts",
@@ -354,6 +375,12 @@ const WRITTEN_BUNDLE = [
   [{ path: "/out/src/namespace-plugin.js", text: "export const createNamespacePlugin = 1;\n" }],
   [{ path: "/out/src/reused-eslint-rules.js", text: "export default {};\n" }],
   [{ path: "/out/src/reused-typescript-eslint-rules.js", text: "export default {};\n" }],
+  [
+    {
+      path: "/out/src/reused-typescript-eslint-extended-rules.js",
+      text: "export default {};\n",
+    },
+  ],
   [{ path: "/out/src/rule-set.js", text: "export {};\n" }],
   [{ path: "/out/src/testing.js", text: "export const repoPathOf = 1;\n" }],
   [
@@ -397,6 +424,12 @@ const WRITTEN_CONTENT = [
   [{ path: "/out/src/eslint-plugin.d.ts", text: "export type ChecksPlugin = 1;\n" }],
   [{ path: "/out/src/namespace-plugin.d.ts", text: "export type NamespacePlugin = 1;\n" }],
   [{ path: "/out/src/reused-eslint-rules.d.ts", text: "export type ReusedRules = 1;\n" }],
+  [
+    {
+      path: "/out/src/reused-typescript-eslint-extended-rules.d.ts",
+      text: "export type ReusedRules = 1;\n",
+    },
+  ],
   [
     {
       path: "/out/src/reused-typescript-eslint-rules.d.ts",
@@ -526,6 +559,7 @@ describe("writePublishedPackage", () => {
               "src/namespace-plugin.ts",
               "src/reused-eslint-rules.ts",
               "src/reused-typescript-eslint-rules.ts",
+              "src/reused-typescript-eslint-extended-rules.ts",
               "src/rule-set.ts",
               "src/testing.ts",
               "src/walker.ts",

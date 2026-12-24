@@ -16,7 +16,10 @@ export type EslintBindingFailure = Extract<PieceFailure, { readonly kind: "piece
 const createEslintBinding = (request: {
   readonly binding: LintCheckBinding;
 }): Result<EslintBinding, EslintBindingFailure> => {
-  const settings = createEslintPieceSettings({ settings: request.binding.settings });
+  const settings = createEslintPieceSettings({
+    settings: request.binding.settings,
+    edition: request.binding.edition,
+  });
   return settings.outcome === "failed"
     ? {
         outcome: "failed",

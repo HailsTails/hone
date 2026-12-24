@@ -88,6 +88,7 @@ describe("packagePlanOf", () => {
           "src/namespace-plugin.ts",
           "src/reused-eslint-rules.ts",
           "src/reused-typescript-eslint-rules.ts",
+          "src/reused-typescript-eslint-extended-rules.ts",
           "src/rule-set.ts",
           "src/testing.ts",
           "src/walker.ts",
@@ -142,6 +143,7 @@ describe("packagePlanOf", () => {
           "src/namespace-plugin.ts",
           "src/reused-eslint-rules.ts",
           "src/reused-typescript-eslint-rules.ts",
+          "src/reused-typescript-eslint-extended-rules.ts",
           "src/rule-set.ts",
           "src/testing.ts",
           "src/walker.ts",
@@ -194,6 +196,7 @@ describe("packagePlanOf", () => {
           "src/namespace-plugin.ts",
           "src/reused-eslint-rules.ts",
           "src/reused-typescript-eslint-rules.ts",
+          "src/reused-typescript-eslint-extended-rules.ts",
           "src/rule-set.ts",
           "src/testing.ts",
           "src/walker.ts",
@@ -217,9 +220,8 @@ describe("packagePlanOf", () => {
       path: "src/infrastructure/engines/eslint/CD-14/piece.json",
       text: '{ "version": 1, "discipline": "CD-14", "mechanism": "eslint", "clauses": [ { "clause": "class-syntax", "settings": { "pluginNamespace": "hone", "pluginModule": "cd14/cd14.eslint-plugin.ts", "rule": "no-class" } }, { "clause": "static-only-class", "settings": { "pluginNamespace": "hone", "pluginModule": "cd14/cd14.eslint-plugin.ts", "rule": "static" } } ] }',
     };
-    const pieces = [AUDIT_PIECE, eslintPiece];
 
-    const plan = packagePlanOf({ sourcePaths: SOURCE_PATHS, pieces });
+    const plan = packagePlanOf({ sourcePaths: SOURCE_PATHS, pieces: [AUDIT_PIECE, eslintPiece] });
 
     expect(plan).toEqual({
       outcome: "ok",
@@ -230,6 +232,7 @@ describe("packagePlanOf", () => {
           "src/namespace-plugin.ts",
           "src/reused-eslint-rules.ts",
           "src/reused-typescript-eslint-rules.ts",
+          "src/reused-typescript-eslint-extended-rules.ts",
           "src/rule-set.ts",
           "src/testing.ts",
           "src/walker.ts",
@@ -282,6 +285,7 @@ describe("packagePlanOf", () => {
         "src/namespace-plugin.ts",
         "src/reused-eslint-rules.ts",
         "src/reused-typescript-eslint-rules.ts",
+        "src/reused-typescript-eslint-extended-rules.ts",
         "src/rule-set.ts",
         "src/testing.ts",
         "src/walker.ts",
@@ -297,6 +301,7 @@ describe("packagePlanOf", () => {
         "src/namespace-plugin.ts",
         "src/reused-eslint-rules.ts",
         "src/reused-typescript-eslint-rules.ts",
+        "src/reused-typescript-eslint-extended-rules.ts",
         "src/rule-set.ts",
         "src/testing.ts",
         "src/walker.ts",
@@ -327,6 +332,7 @@ describe("packagePlanOf", () => {
           "src/namespace-plugin.ts",
           "src/reused-eslint-rules.ts",
           "src/reused-typescript-eslint-rules.ts",
+          "src/reused-typescript-eslint-extended-rules.ts",
           "src/rule-set.ts",
           "src/testing.ts",
           "src/walker.ts",
@@ -356,6 +362,7 @@ describe("packagePlanOf", () => {
           "src/namespace-plugin.ts",
           "src/reused-eslint-rules.ts",
           "src/reused-typescript-eslint-rules.ts",
+          "src/reused-typescript-eslint-extended-rules.ts",
           "src/rule-set.ts",
           "src/testing.ts",
           "src/walker.ts",

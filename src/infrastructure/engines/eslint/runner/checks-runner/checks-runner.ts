@@ -75,6 +75,7 @@ import {
 import type { ChecksPlugin } from "../hone-plugin/checks-plugin.ts";
 import {
   honePluginAt,
+  mapBindingsToEditionFor,
   honePluginFailureText,
   mapSelectionToReusedRules,
 } from "../hone-plugin/hone-plugin.ts";
@@ -323,6 +324,7 @@ const builtPlugin = async (request: {
       selectedRuleIds: new Set(request.projected.map(({ ruleId }) => ruleId)),
       reusedRules: request.reusedRules,
     }),
+    editionFor: mapBindingsToEditionFor({ bindings: request.run.bindings }),
   });
   return plugin.outcome === "failed"
     ? toolFailed({ detail: honePluginFailureText({ failure: plugin.error }) })

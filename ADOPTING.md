@@ -184,6 +184,8 @@ Starting with a few disciplines and adding more once the run passes is easier th
 
 Oxlint must resolve from the repository root, at a version inside the `oxlint` range in the installed package's `peerDependencies`. If the repository has none yet, add it with `pnpm add -D oxlint`. A version outside the range is named, with the range, when the check runs. Select `"oxlint"` under `checks` in `hone.config.json` for any built-in check that lists Oxlint. Explicit any, parameter count, parameter reassignment and nested ternary use native rules. The other checks use Oxlint’s JavaScript plugin support. Static members and naming use TypeScript-ESLint’s rule library and require compatible `eslint`, `@typescript-eslint/parser` and `@typescript-eslint/eslint-plugin` peers. The Oxlint naming binding supports syntax-only selectors.
 
+A known limit: Oxlint does not carry a configuration's `settings` through `extends`, so an Oxlint plugin in your own rule set cannot read settings from `hone.oxlint.json`.
+
 Run `hone project` and commit every `hone.oxlint.json` it writes. Add `"./hone.oxlint.json"` to `extends` in the existing JSON or JSONC Oxlint configuration beside each projection. In an auto-discovered `oxlint.config.ts` or `oxlint.config.mts`, import the projection as JSON and include the resulting object in `extends`. Hone uses Oxlint’s standard config filenames for discovery. Keep using your existing Oxlint commands.
 
 Hone projects its selected TypeScript checks and recorded exceptions into the root and package configurations. `hone check` uses Oxlint with those configurations and reports missing, stale, or ineffective projections. Track each configuration that governs the selected files and rerun `hone project` when the selection or records change.

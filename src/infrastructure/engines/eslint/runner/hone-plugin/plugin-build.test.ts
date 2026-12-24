@@ -91,6 +91,7 @@ describe("createPluginAt", () => {
       outcome: "ok",
       value: {
         meta: { name: "@hailstails/hone/eslint-plugin", version: "0.0.0-local" },
+        editions: {},
         rules: {
           "claimed-type#non-null-assertions": {
             meta: expect.anything(),
@@ -137,6 +138,7 @@ describe("createPluginWith", () => {
         outcome: "ok",
         value: {
           meta: { name: "@hailstails/hone/eslint-plugin", version: "0.0.0-local" },
+          editions: {},
           rules: {
             "untyped-value#explicit-any": {
               meta: { type: "suggestion", schema: false, docs: { description: "reused" } },
@@ -145,7 +147,7 @@ describe("createPluginWith", () => {
           },
         },
       },
-      asked: [[{ sources: ["eslint", "typescript-eslint"] }]],
+      asked: [[{ sources: ["eslint", "typescript-eslint", "typescript-eslint-extended"] }]],
     });
   });
 
@@ -198,6 +200,7 @@ describe("createPluginWith", () => {
         outcome: "ok",
         value: {
           meta: { name: "@hailstails/hone/eslint-plugin", version: "0.0.0-local" },
+          editions: {},
           rules: {
             "untyped-value#explicit-any": {
               meta: { type: "suggestion", schema: false, docs: { description: "reused" } },
@@ -206,7 +209,10 @@ describe("createPluginWith", () => {
           },
         },
       },
-      asked: [[{ sources: ["eslint", "typescript-eslint"] }], [{ sources: ["eslint"] }]],
+      asked: [
+        [{ sources: ["eslint", "typescript-eslint", "typescript-eslint-extended"] }],
+        [{ sources: ["eslint"] }],
+      ],
     });
   });
 
@@ -261,7 +267,7 @@ describe("createPluginWith", () => {
           ],
         },
       },
-      asked: [[{ sources: ["eslint", "typescript-eslint"] }]],
+      asked: [[{ sources: ["eslint", "typescript-eslint", "typescript-eslint-extended"] }]],
     });
   });
 
@@ -311,6 +317,7 @@ describe("createPluginWith", () => {
       outcome: "ok",
       value: {
         meta: { name: "@hailstails/hone/eslint-plugin", version: "0.0.0-local" },
+        editions: {},
         rules: {
           "untyped-value#explicit-any": {
             meta: { type: "problem", schema: false, messages: undefined },
@@ -370,7 +377,7 @@ describe("createPluginWith", () => {
           ],
         },
       },
-      asked: [[{ sources: ["eslint", "typescript-eslint"] }]],
+      asked: [[{ sources: ["eslint", "typescript-eslint", "typescript-eslint-extended"] }]],
     });
   });
 
@@ -423,7 +430,7 @@ describe("createPluginWith", () => {
           ],
         },
       },
-      asked: [[{ sources: ["eslint", "typescript-eslint"] }]],
+      asked: [[{ sources: ["eslint", "typescript-eslint", "typescript-eslint-extended"] }]],
     });
   });
 
@@ -467,7 +474,7 @@ describe("createPluginWith", () => {
           ],
         },
       },
-      asked: [[{ sources: ["eslint", "typescript-eslint"] }]],
+      asked: [[{ sources: ["eslint", "typescript-eslint", "typescript-eslint-extended"] }]],
     });
   });
 

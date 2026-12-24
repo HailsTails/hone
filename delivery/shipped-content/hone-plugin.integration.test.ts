@@ -60,6 +60,9 @@ describe("createPluginAt, over this repository's catalogue and pieces", () => {
           "module-or-global-patched#module-mock-call": expect.anything(),
           "throw-or-catch-in-a-test#throw-statement": expect.anything(),
         },
+        editions: {
+          "3": { rules: { "name-off-its-casing#naming-convention": expect.anything() } },
+        },
       },
     });
   });

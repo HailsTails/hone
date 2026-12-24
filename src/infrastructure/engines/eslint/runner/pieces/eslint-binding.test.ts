@@ -52,7 +52,7 @@ describe("createEslintBindings", () => {
     const firstEdition = createEdition("1");
     assert(firstEdition.outcome === "ok");
     const settings = { module: "skipped-tests.ts" };
-    const refused = createEslintPieceSettings({ settings });
+    const refused = createEslintPieceSettings({ settings, edition: firstEdition.value });
     assert(refused.outcome === "failed");
 
     const created = createEslintBindings({

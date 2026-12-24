@@ -17,6 +17,7 @@ import type {
   EslintPieceSettings,
   ReusedRuleSource,
 } from "../../../protocol/plugin-settings/eslint-piece-settings-types.ts";
+import { mapEditionToReachedEdition } from "../../../protocol/plugin-settings/rule-options.ts";
 import {
   CHECKS_PLUGIN_NAMESPACE,
   checkRuleIdOf,
@@ -104,7 +105,14 @@ const createProjectedCheck = (request: {
     reported: listReportedSpecifics({ binding }),
   });
   if (createRuleSetFacts(binding).checks === "built-in") {
-    return { outcome: "ok", value: [projected] };
+    const sourceEdition = mapEditionToReachedEdition({
+      byEdition: settings.reusesByEdition,
+      edition: binding.edition,
+    });
+    return {
+      outcome: "ok",
+      value: [sourceEdition === undefined ? projected : { ...projected, sourceEdition }],
+    };
   }
   const { pluginNamespace, rule } = settings;
   if (pluginNamespace === CHECKS_PLUGIN_NAMESPACE) {

@@ -7,6 +7,9 @@ import type {
 } from "../../../../../application/ports/host/module-loader-port.ts";
 import type { AbsolutePath } from "../../../../../domain/repository/absolute-path-types.ts";
 import { createAbsoluteRoot } from "../../../../../domain/repository/absolute-path.ts";
+import { createEdition } from "../../../../../domain/rule-set/create-edition.ts";
+import { createRuleSetName } from "../../../../../domain/rule-set/create-rule-set-name.ts";
+import { FIRST_EDITION } from "../../../../content-files/edition.ts";
 import { createPathPort } from "../../../../node/path-port.ts";
 import cd27Plugin from "../../../protocol/plugin-rules/test-modifiers.ts";
 import type { PieceRule, ReusedRulePort } from "../pieces/reused-rule-port.ts";
@@ -16,6 +19,8 @@ import type { PluginCheck } from "./check-rule-id.ts";
 import {
   type HonePluginSources,
   honePluginAt,
+  honePluginWithEditionsAt,
+  mapBindingsToEditionFor,
   honePluginFailureText,
   mapSelectionToReusedRules,
 } from "./hone-plugin.ts";
@@ -76,6 +81,7 @@ const createPlugin = (request: {
     modules: { load },
     boundary: SILENT_BOUNDARY,
     reusedRulesFor: () => ({ read: vi.fn<ReusedRulePort["read"]>() }),
+    editionFor: () => FIRST_EDITION,
   });
   return { built, read, load };
 };
@@ -313,6 +319,7 @@ describe("honePluginAt for a piece that reuses an outside rule", () => {
       modules: { load },
       boundary: SILENT_BOUNDARY,
       reusedRulesFor,
+      editionFor: () => FIRST_EDITION,
     });
 
     expect(built).toEqual({
@@ -332,6 +339,254 @@ describe("honePluginAt for a piece that reuses an outside rule", () => {
       reads: [[{ reuses: "typescript-eslint", rule: "max-params" }]],
     });
     expect(load).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    { edition: "2", reuses: "typescript-eslint" },
+    { edition: "3", reuses: "typescript-eslint-extended" },
+  ] as const)(
+    "takes the rule from the source the check's edition $edition reaches",
+    async ({ edition, reuses }) => {
+      const installRoot = createAbsoluteRoot("/install");
+      assert(installRoot.outcome === "ok");
+      const bound = createEdition(edition);
+      assert(bound.outcome === "ok");
+      const reusedRead = vi.fn<ReusedRulePort["read"]>().mockReturnValue({
+        outcome: "ok",
+        value: { meta: { type: "suggestion" }, create: () => ({}) },
+      });
+      const read = vi.fn<FileTextPort["read"]>().mockReturnValue({
+        outcome: "ok",
+        value:
+          '{"version":2,"anchor":{"kind":"keyword","keyword":"identifier"},"settings":{"pluginNamespace":"hone-cd6","reuses":"typescript-eslint","reusesByEdition":{"3":"typescript-eslint-extended"},"rule":"naming-convention"}}',
+      });
+      const namingConvention: PluginCheck = {
+        name: "naming-convention",
+        symptom: { name: "name-off-its-casing", title: "Name off its casing", ruleSet: "hone" },
+        engines: [{ name: "eslint" }],
+      };
+
+      await honePluginAt({
+        checks: [namingConvention],
+        installRoot: installRoot.value,
+        fileText: {
+          read,
+          exists: vi.fn<FileTextPort["exists"]>().mockReturnValue("present"),
+          write: vi.fn<FileTextPort["write"]>(),
+        },
+        path: createPathPort({ flavour: "posix", workingDirectory: () => "/repo" }),
+        modules: { load: vi.fn<ModuleLoaderPort["load"]>() },
+        boundary: SILENT_BOUNDARY,
+        reusedRulesFor: () => ({ read: reusedRead }),
+        editionFor: () => bound.value,
+      });
+
+      expect(reusedRead.mock.calls).toEqual([[{ reuses, rule: "naming-convention" }]]);
+    },
+  );
+});
+
+const NAMING_PIECE_TEXT =
+  '{"version":2,"anchor":{"kind":"keyword","keyword":"identifier"},"settings":{"pluginNamespace":"hone-cd6","reuses":"typescript-eslint","reusesByEdition":{"3":"typescript-eslint-extended"},"rule":"naming-convention"}}';
+
+const NAMING_CONVENTION_CHECK: PluginCheck = {
+  name: "naming-convention",
+  symptom: { name: "name-off-its-casing", title: "Name off its casing", ruleSet: "hone" },
+  engines: [{ name: "eslint" }],
+};
+
+const PLAIN_NAMING_RULE: PieceRule = {
+  meta: { type: "suggestion", messages: { named: "plain" } },
+  create: () => ({}),
+};
+
+const EXTENDED_NAMING_RULE: PieceRule = {
+  meta: { type: "suggestion", messages: { named: "extended" } },
+  create: () => ({}),
+};
+
+const PLAIN_NAMING_WORDING = {
+  meta: { type: "suggestion", messages: { named: "Name off its casing: plain" } },
+  create: expect.any(Function),
+};
+
+const EXTENDED_NAMING_WORDING = {
+  meta: { type: "suggestion", messages: { named: "Name off its casing: extended" } },
+  create: expect.any(Function),
+};
+
+describe("honePluginWithEditionsAt", () => {
+  it("builds each check at the first edition, and again in symptom words at each edition its piece changes source", async () => {
+    const installRoot = createAbsoluteRoot("/install");
+    assert(installRoot.outcome === "ok");
+    const reusedRead = vi
+      .fn<ReusedRulePort["read"]>()
+      .mockReturnValueOnce({ outcome: "ok", value: PLAIN_NAMING_RULE })
+      .mockReturnValueOnce({ outcome: "ok", value: PLAIN_NAMING_RULE })
+      .mockReturnValueOnce({ outcome: "ok", value: EXTENDED_NAMING_RULE });
+    const namingPiece = { outcome: "ok", value: NAMING_PIECE_TEXT } as const;
+    const read = vi
+      .fn<FileTextPort["read"]>()
+      .mockReturnValueOnce(namingPiece)
+      .mockReturnValueOnce({
+        outcome: "ok",
+        value:
+          '{"version":2,"anchor":{"kind":"keyword","keyword":"identifier"},"settings":{"pluginNamespace":"hone-cd8","reuses":"typescript-eslint","rule":"max-params"}}',
+      })
+      .mockReturnValueOnce(namingPiece);
+    const parameterCount: PluginCheck = {
+      name: "parameter-count",
+      symptom: { name: "positional-parameters", title: "Positional parameters", ruleSet: "hone" },
+      engines: [{ name: "eslint" }],
+    };
+
+    const built = await honePluginWithEditionsAt({
+      checks: [NAMING_CONVENTION_CHECK, parameterCount],
+      installRoot: installRoot.value,
+      fileText: {
+        read,
+        exists: vi.fn<FileTextPort["exists"]>().mockReturnValue("present"),
+        write: vi.fn<FileTextPort["write"]>(),
+      },
+      path: createPathPort({ flavour: "posix", workingDirectory: () => "/repo" }),
+      modules: { load: vi.fn<ModuleLoaderPort["load"]>() },
+      boundary: SILENT_BOUNDARY,
+      reusedRulesFor: () => ({ read: reusedRead }),
+    });
+
+    expect(built).toEqual({
+      outcome: "ok",
+      value: {
+        meta: { name: "@hailstails/hone/eslint-plugin", version: "0.0.0-local" },
+        rules: {
+          "name-off-its-casing#naming-convention": PLAIN_NAMING_WORDING,
+          "positional-parameters#parameter-count": {
+            meta: { type: "suggestion", messages: { named: "Positional parameters: plain" } },
+            create: expect.any(Function),
+          },
+        },
+        editions: {
+          "3": {
+            rules: { "name-off-its-casing#naming-convention": EXTENDED_NAMING_WORDING },
+          },
+        },
+      },
+    });
+    expect(reusedRead.mock.calls).toEqual([
+      [{ reuses: "typescript-eslint", rule: "naming-convention" }],
+      [{ reuses: "typescript-eslint", rule: "max-params" }],
+      [{ reuses: "typescript-eslint-extended", rule: "naming-convention" }],
+    ]);
+  });
+});
+
+describe("honePluginAt and honePluginWithEditionsAt at edition 3", () => {
+  it("give a check bound at edition 3 the same rule wording, embedded and published", async () => {
+    const installRoot = createAbsoluteRoot("/install");
+    assert(installRoot.outcome === "ok");
+    const third = createEdition("3");
+    assert(third.outcome === "ok");
+    const reusedRead = vi
+      .fn<ReusedRulePort["read"]>()
+      .mockReturnValueOnce({ outcome: "ok", value: EXTENDED_NAMING_RULE })
+      .mockReturnValueOnce({ outcome: "ok", value: PLAIN_NAMING_RULE })
+      .mockReturnValueOnce({ outcome: "ok", value: EXTENDED_NAMING_RULE });
+    const read = vi
+      .fn<FileTextPort["read"]>()
+      .mockReturnValue({ outcome: "ok", value: NAMING_PIECE_TEXT });
+    const fileText = {
+      read,
+      exists: vi.fn<FileTextPort["exists"]>().mockReturnValue("present"),
+      write: vi.fn<FileTextPort["write"]>(),
+    };
+    const path = createPathPort({ flavour: "posix", workingDirectory: () => "/repo" });
+    const modules = { load: vi.fn<ModuleLoaderPort["load"]>() };
+
+    const embedded = await honePluginAt({
+      checks: [NAMING_CONVENTION_CHECK],
+      installRoot: installRoot.value,
+      fileText,
+      path,
+      modules,
+      boundary: SILENT_BOUNDARY,
+      reusedRulesFor: () => ({ read: reusedRead }),
+      editionFor: () => third.value,
+    });
+    const published = await honePluginWithEditionsAt({
+      checks: [NAMING_CONVENTION_CHECK],
+      installRoot: installRoot.value,
+      fileText,
+      path,
+      modules,
+      boundary: SILENT_BOUNDARY,
+      reusedRulesFor: () => ({ read: reusedRead }),
+    });
+
+    expect({ embedded, published }).toEqual({
+      embedded: {
+        outcome: "ok",
+        value: {
+          meta: { name: "@hailstails/hone/eslint-plugin", version: "0.0.0-local" },
+          rules: { "name-off-its-casing#naming-convention": EXTENDED_NAMING_WORDING },
+        },
+      },
+      published: {
+        outcome: "ok",
+        value: {
+          meta: { name: "@hailstails/hone/eslint-plugin", version: "0.0.0-local" },
+          rules: { "name-off-its-casing#naming-convention": PLAIN_NAMING_WORDING },
+          editions: {
+            "3": { rules: { "name-off-its-casing#naming-convention": EXTENDED_NAMING_WORDING } },
+          },
+        },
+      },
+    });
+  });
+});
+
+describe("mapBindingsToEditionFor", () => {
+  it("gives each built-in ESLint check the edition its binding runs, and the first edition otherwise", () => {
+    const third = createEdition("3");
+    assert(third.outcome === "ok");
+    const fourth = createEdition("4");
+    assert(fourth.outcome === "ok");
+    const acme = createRuleSetName("acme");
+    assert(acme.outcome === "ok");
+    const editionFor = mapBindingsToEditionFor({
+      bindings: [
+        {
+          address: "name-off-its-casing#naming-convention",
+          ruleSet: "hone",
+          engine: "eslint",
+          edition: third.value,
+        },
+        {
+          address: "positional-parameters#parameter-count",
+          ruleSet: "hone",
+          engine: "oxlint",
+          edition: fourth.value,
+        },
+        {
+          address: "test-switched-off#skipped-tests",
+          ruleSet: { name: acme.value },
+          engine: "eslint",
+          edition: fourth.value,
+        },
+      ],
+    });
+    const check = (request: { readonly symptom: string; readonly name: string }): PluginCheck => ({
+      name: request.name,
+      symptom: { name: request.symptom, title: request.symptom, ruleSet: "hone" },
+      engines: [{ name: "eslint" }],
+    });
+
+    const editions = [
+      editionFor(check({ symptom: "name-off-its-casing", name: "naming-convention" })),
+      editionFor(check({ symptom: "positional-parameters", name: "parameter-count" })),
+      editionFor(check({ symptom: "test-switched-off", name: "skipped-tests" })),
+    ];
+
+    expect(editions).toEqual(["3", "1", "1"]);
   });
 });
 

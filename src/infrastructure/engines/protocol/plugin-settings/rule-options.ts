@@ -9,11 +9,39 @@ type OptionArguments = readonly JsonValue[];
 
 export const ruleOptionsSchema = z.array(z.json()).readonly();
 
-export const optionsByEditionSchema = z
-  .record(z.string(), ruleOptionsSchema)
-  .transform((options) => new Map(Object.entries(options)))
-  .pipe(z.map(editionSchema, ruleOptionsSchema))
-  .readonly();
+export const createByEditionSchema = <Setting>(request: {
+  readonly setting: z.ZodType<Setting, Setting>;
+}) =>
+  z
+    .record(z.string(), request.setting)
+    .transform((settings) => new Map(Object.entries(settings)))
+    .pipe(z.map(editionSchema, request.setting))
+    .readonly();
+
+export const optionsByEditionSchema = createByEditionSchema({ setting: ruleOptionsSchema });
+
+export const mapEditionToReachedEdition = <Setting>(request: {
+  readonly byEdition: ReadonlyMap<Edition, Setting> | undefined;
+  readonly edition: Edition;
+}): Edition | undefined => {
+  const { edition } = request;
+  return [...(request.byEdition?.keys() ?? [])]
+    .filter((introducedIn) => mapEditionToReach({ edition, introducedIn }) === "reached")
+    .reduce<Edition | undefined>((latest, candidate) => {
+      if (latest === undefined) return candidate;
+      return mapEditionToReach({ edition: candidate, introducedIn: latest }) === "reached"
+        ? candidate
+        : latest;
+    }, undefined);
+};
+
+export const mapEditionToSetting = <Setting>(request: {
+  readonly byEdition: ReadonlyMap<Edition, Setting> | undefined;
+  readonly edition: Edition;
+}): Setting | undefined => {
+  const reached = mapEditionToReachedEdition(request);
+  return reached === undefined ? undefined : request.byEdition?.get(reached);
+};
 
 export const ruleOptionsOf = (request: {
   readonly settings: {
@@ -21,15 +49,7 @@ export const ruleOptionsOf = (request: {
     readonly optionsByEdition?: ReadonlyMap<Edition, OptionArguments>;
   };
   readonly edition: Edition;
-}): OptionArguments => {
-  const { settings, edition } = request;
-  const reached = [...(settings.optionsByEdition ?? [])]
-    .filter(([introducedIn]) => mapEditionToReach({ edition, introducedIn }) === "reached")
-    .reduce<readonly [Edition, OptionArguments] | undefined>((latest, candidate) => {
-      if (latest === undefined) return candidate;
-      return mapEditionToReach({ edition: candidate[0], introducedIn: latest[0] }) === "reached"
-        ? candidate
-        : latest;
-    }, undefined);
-  return reached?.[1] ?? settings.options ?? [];
-};
+}): OptionArguments =>
+  mapEditionToSetting({ byEdition: request.settings.optionsByEdition, edition: request.edition }) ??
+  request.settings.options ??
+  [];

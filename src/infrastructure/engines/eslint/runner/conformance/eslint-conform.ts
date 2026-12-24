@@ -112,7 +112,10 @@ export const runConformOnCheck = async (
       pieceInvalid({ pieceRoot: binding.pieceRoot, detail: "Expected an ESLint check" }),
     );
   }
-  const settings = createEslintPieceSettings({ settings: binding.settings });
+  const settings = createEslintPieceSettings({
+    settings: binding.settings,
+    edition: binding.edition,
+  });
   if (settings.outcome === "failed") {
     return mapFailureToFailures(
       pieceInvalid({ pieceRoot: binding.pieceRoot, detail: settings.error }),

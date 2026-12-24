@@ -18,8 +18,8 @@ import { loadInstalledEslintBoundary } from "../toolchain/eslint-boundary-load.t
 import { createInstalledReusedRulePeers } from "../toolchain/installed-reused-rules.ts";
 import { createReusedRuleSourcesPort } from "../toolchain/reused-rule-sources.ts";
 import { ESLINT_MECHANISM, type PluginCheck } from "./check-rule-id.ts";
-import type { ChecksPlugin } from "./checks-plugin.ts";
-import { honePluginAt, honePluginFailureText } from "./hone-plugin.ts";
+import type { EditionedChecksPlugin } from "./checks-plugin.ts";
+import { honePluginFailureText, honePluginWithEditionsAt } from "./hone-plugin.ts";
 
 type PluginBuildRequest = {
   readonly checks: readonly PluginCheck[];
@@ -62,7 +62,7 @@ const createBuildFailure = (failures: RunnerFailures): Result<never, LoadFailure
 
 export const createPluginWith = async (
   request: PluginBuildRequest & { readonly reusedRuleSources: ReusedRuleSourcesPort },
-): Promise<Result<ChecksPlugin, LoadFailure>> => {
+): Promise<Result<EditionedChecksPlugin, LoadFailure>> => {
   const boundary = await loadInstalledEslintBoundary();
   if (boundary.outcome === "failed") {
     return createBuildFailure([{ kind: "tool-failed", detail: boundary.error }]);
@@ -71,7 +71,7 @@ export const createPluginWith = async (
   if (reusedRules.outcome === "failed") {
     return createBuildFailure(reusedRules.error);
   }
-  const plugin = await honePluginAt({
+  const plugin = await honePluginWithEditionsAt({
     ...request,
     boundary: boundary.value,
     reusedRulesFor: () => reusedRules.value,
@@ -85,7 +85,7 @@ export const createPluginWith = async (
 
 export const createPluginAt = (
   request: PluginBuildRequest,
-): Promise<Result<ChecksPlugin, LoadFailure>> =>
+): Promise<Result<EditionedChecksPlugin, LoadFailure>> =>
   createPluginWith({
     ...request,
     reusedRuleSources: createReusedRuleSourcesPort(
