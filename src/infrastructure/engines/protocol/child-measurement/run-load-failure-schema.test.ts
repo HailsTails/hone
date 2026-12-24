@@ -23,20 +23,6 @@ describe("runLoadFailureSchema, a no-new-findings run that lacks a landing commi
 });
 
 describe("runLoadFailureSchema, a failure no context owns yet", () => {
-  it("reads a refused measurement tree back whole", () => {
-    const failure = {
-      context: "shared",
-      failure: {
-        kind: "measurement-tree-refused",
-        fields: [{ kind: "field-refused", path: ["tracked"], refusal: { kind: "missing" } }],
-      },
-    };
-
-    const parsed = runLoadFailureSchema.safeParse(failure);
-
-    expect(parsed).toEqual({ success: true, data: failure });
-  });
-
   it("reads a check missing from its engine back with its address and mechanism", () => {
     const failure = {
       context: "shared",
@@ -320,6 +306,32 @@ describe("runLoadFailureSchema, a failure a context owns", () => {
     const parsed = runLoadFailureSchema.safeParse({
       context: "shared",
       failure: { kind: "file-unremovable", file: "hone.eslint.mjs", detail: "EACCES" },
+    });
+
+    expect(parsed.success).toBe(false);
+  });
+
+  it("reads a refused measurement tree back whole under the measurement", () => {
+    const failure = {
+      context: "measurement",
+      failure: {
+        kind: "measurement-tree-refused",
+        fields: [{ kind: "field-refused", path: ["tracked"], refusal: { kind: "missing" } }],
+      },
+    };
+
+    const parsed = runLoadFailureSchema.safeParse(failure);
+
+    expect(parsed).toEqual({ success: true, data: failure });
+  });
+
+  it("refuses a measurement fault under the shared context", () => {
+    const parsed = runLoadFailureSchema.safeParse({
+      context: "shared",
+      failure: {
+        kind: "measurement-tree-unparseable",
+        detail: { kind: "parser-text", parser: "json", text: "Unexpected token q" },
+      },
     });
 
     expect(parsed.success).toBe(false);

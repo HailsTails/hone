@@ -19,7 +19,6 @@ import { ruleSetsFailureSchema } from "./rule-sets-failure-schema.ts";
 import { settingsRefusalSchema } from "./settings-refusal-schema.ts";
 
 const sharedLoadFailureSchema = z.discriminatedUnion("kind", [
-  ...measurementFaultSchema.options,
   z.strictObject({
     kind: z.literal("mechanism-not-allowed"),
     address: z.string(),
@@ -41,6 +40,7 @@ export const runLoadFailureSchema = z.discriminatedUnion("context", [
   z.strictObject({ context: z.literal("command-line"), failure: commandLineFailureSchema }),
   z.strictObject({ context: z.literal("files"), failure: contentFileFailureSchema }),
   z.strictObject({ context: z.literal("projection"), failure: projectionFailureSchema }),
+  z.strictObject({ context: z.literal("measurement"), failure: measurementFaultSchema }),
   z.strictObject({ context: z.literal("rule-sets"), failure: ruleSetsFailureSchema }),
   z.strictObject({ context: z.literal("catalogue"), failure: catalogueFailureSchema }),
   z.strictObject({ context: z.literal("shared"), failure: sharedLoadFailureSchema }),

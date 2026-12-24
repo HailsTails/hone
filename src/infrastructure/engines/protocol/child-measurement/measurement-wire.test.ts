@@ -172,13 +172,13 @@ describe("runEnginesMeasurement", () => {
       name: "a root is not absolute",
       arguments: ["/install", "repo"],
       replied:
-        '{"outcome":"not-loaded","failure":{"context":"shared","failure":{"kind":"measurement-arguments-refused","fields":[{"kind":"field-refused","path":[1],"refusal":{"kind":"text-misformed","form":"absolute-path"}}]}}}',
+        '{"outcome":"not-loaded","failure":{"context":"measurement","failure":{"kind":"measurement-arguments-refused","fields":[{"kind":"field-refused","path":[1],"refusal":{"kind":"text-misformed","form":"absolute-path"}}]}}}',
     },
     {
       name: "a third argument follows the roots",
       arguments: ["/install", "/repo", "origin/main"],
       replied:
-        '{"outcome":"not-loaded","failure":{"context":"shared","failure":{"kind":"measurement-arguments-refused","fields":[{"kind":"field-refused","path":[],"refusal":{"kind":"list-too-long","maximum":2}}]}}}',
+        '{"outcome":"not-loaded","failure":{"context":"measurement","failure":{"kind":"measurement-arguments-refused","fields":[{"kind":"field-refused","path":[],"refusal":{"kind":"list-too-long","maximum":2}}]}}}',
     },
   ])("replies with the refused argument, and measures nothing, when $name", async (given) => {
     const measure = vi.fn<MeasureEngines>();
@@ -228,7 +228,7 @@ describe("runEnginesMeasurement over a tree that does not parse", () => {
         [
           {
             text: expect.stringMatching(
-              /^\{"outcome":"not-loaded","failure":\{"context":"shared","failure":\{"kind":"measurement-tree-unparseable","detail":\{"kind":"parser-text","parser":"json","text":".+"\}\}\}\}$/u,
+              /^\{"outcome":"not-loaded","failure":\{"context":"measurement","failure":\{"kind":"measurement-tree-unparseable","detail":\{"kind":"parser-text","parser":"json","text":".+"\}\}\}\}$/u,
             ),
           },
         ],
@@ -253,7 +253,7 @@ describe("runEnginesMeasurement over a tree that does not parse", () => {
       replied: [
         [
           {
-            text: '{"outcome":"not-loaded","failure":{"context":"shared","failure":{"kind":"measurement-tree-refused","fields":[{"kind":"field-refused","path":["tracked",0],"refusal":{"kind":"text-misformed","form":"repo-path"}}]}}}',
+            text: '{"outcome":"not-loaded","failure":{"context":"measurement","failure":{"kind":"measurement-tree-refused","fields":[{"kind":"field-refused","path":["tracked",0],"refusal":{"kind":"text-misformed","form":"repo-path"}}]}}}',
           },
         ],
       ],
@@ -440,7 +440,7 @@ describe("decodeMeasuredRuns", () => {
     expect(runs).toEqual({
       outcome: "failed",
       error: {
-        context: "shared",
+        context: "measurement",
         failure: {
           kind: "measurement-reply-refused",
           status: 0,
@@ -467,7 +467,7 @@ describe("decodeMeasuredRuns", () => {
     expect(runs).toEqual({
       outcome: "failed",
       error: {
-        context: "shared",
+        context: "measurement",
         failure: {
           kind: "measurement-reply-unparseable",
           status: 1,
@@ -488,7 +488,7 @@ describe("decodeMeasuredRuns", () => {
     expect(runs).toEqual({
       outcome: "failed",
       error: {
-        context: "shared",
+        context: "measurement",
         failure: {
           kind: "measurement-reply-refused",
           status: 3,

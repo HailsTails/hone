@@ -691,7 +691,7 @@ describe("createToolPorts", () => {
     expect(measured).toEqual({
       outcome: "failed",
       error: {
-        context: "shared",
+        context: "measurement",
         failure: { kind: "measurement-unfinished", failure: refused },
       },
     });

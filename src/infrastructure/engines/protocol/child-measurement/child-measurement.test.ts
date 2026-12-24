@@ -84,7 +84,7 @@ describe("createChildEnginesStage", () => {
     expect(runs).toEqual({
       outcome: "failed",
       error: {
-        context: "shared",
+        context: "measurement",
         failure: {
           kind: "measurement-unfinished",
           failure: {
