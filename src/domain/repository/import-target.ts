@@ -16,6 +16,7 @@ export type ImportReach =
       readonly reach: "declared";
       readonly readOwnPackages: () => readonly OwnPackage[];
       readonly readResolvedModule: () => ResolvedModule;
+      readonly mapFileToHolding: (request: { readonly file: RepoPath }) => "held" | "unheld";
     };
 
 const RELATIVE_SPECIFIER = /^\.\.?(\/|$)/;
@@ -75,9 +76,11 @@ const mapResolvedFileToRepoPath = (request: {
   readonly file: RepoPath;
   readonly files: ReadonlySet<string>;
   readonly readOwnPackages: () => readonly OwnPackage[];
+  readonly mapFileToHolding: (request: { readonly file: RepoPath }) => "held" | "unheld";
 }): RepoPath | undefined => {
   if (mapRepoPathToPlace(request.file) === "installed") return undefined;
   if (request.files.has(request.file)) return request.file;
+  if (request.mapFileToHolding({ file: request.file }) === "held") return request.file;
   const [nearest] = request
     .readOwnPackages()
     .filter(({ manifest }) => request.file.startsWith(mapFileToManifestFolder(manifest)))
@@ -105,6 +108,7 @@ const mapDeclaredImportToRepoPath = (request: {
   readonly files: ReadonlySet<string>;
   readonly readOwnPackages: () => readonly OwnPackage[];
   readonly readResolvedModule: () => ResolvedModule;
+  readonly mapFileToHolding: (request: { readonly file: RepoPath }) => "held" | "unheld";
 }): RepoPath | undefined => {
   const resolved = request.readResolvedModule();
   if (resolved.resolved === "outside") return undefined;
