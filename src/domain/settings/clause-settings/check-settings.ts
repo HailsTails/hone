@@ -8,7 +8,6 @@ import { JSON_KIND_NAMES, jsonKindOf, sameJsonValue } from "../json-values/json-
 import type { ReadonlyJsonValue } from "../json-values/json-value.ts";
 import { listedAddressText } from "../listed-address.ts";
 import type { GivenCheckSettings } from "../settings-file.ts";
-import type { CheckEditions } from "./check-editions.ts";
 import {
   type CheckSettingDeclaration,
   type CheckSettingDeclarations,
@@ -20,6 +19,7 @@ import {
   type CheckSettingValues,
   createCheckSettingValue,
 } from "./check-setting-values.ts";
+import type { CheckEditions } from "./clause-edition.ts";
 import { editionPinOf } from "./edition-pin.ts";
 
 export type SettledCheckSettings = {

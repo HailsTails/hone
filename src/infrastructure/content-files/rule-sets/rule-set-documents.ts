@@ -5,7 +5,7 @@ import type { CatalogueReadFailure } from "../../../domain/report/load-failure.t
 import type { Result } from "../../../domain/result.ts";
 import { CHECK_SETTING_KINDS } from "../../../domain/rule-set/authored-rule-set-types.ts";
 import type { SourceCase } from "../../../domain/rule-set/rule-set-types.ts";
-import { RESERVED_EDITION_SETTING } from "../../../domain/settings/clause-settings/reserved-edition-setting.ts";
+import { RESERVED_EDITION_SETTING } from "../../../domain/settings/clause-settings/edition-pin.ts";
 import {
   JSON_KIND_NAMES,
   jsonKindOf,
