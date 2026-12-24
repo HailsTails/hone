@@ -371,6 +371,25 @@ describe("publishedDeclarationText, refusing what a shipped declaration may not 
     });
   });
 
+  it("refuses a side-effect import as a value import", () => {
+    assert(loadedParsePort.outcome === "ok");
+    const { syntaxApi } = loadedParsePort.value;
+
+    const declarationText = publishedDeclarationText({
+      syntaxApi,
+      path: "entry.d.ts",
+      role: "internal",
+      text: 'import "./other.js";\nexport type Answer = 1;\n',
+    });
+
+    expect(declarationText).toEqual({
+      text: "export type Answer = 1;\n",
+      refusals: [
+        "entry.d.ts: a value import from ./other.js; a shipped declaration may hold only type declarations, type-only imports and type-only exports",
+      ],
+    });
+  });
+
   it("keeps a type imported as a type and exported again", () => {
     assert(loadedParsePort.outcome === "ok");
     const { syntaxApi } = loadedParsePort.value;
@@ -384,6 +403,43 @@ describe("publishedDeclarationText, refusing what a shipped declaration may not 
 
     expect(declarationText).toEqual({
       text: 'import type { Answer } from "./other.js";\nexport { Answer };\n',
+      refusals: [],
+    });
+  });
+
+  it.each([
+    { form: "default", text: 'import type Answer from "./other.js";\nexport { Answer };\n' },
+    {
+      form: "namespace",
+      text: 'import type * as Answers from "./other.js";\nexport { Answers };\n',
+    },
+  ])("keeps a $form import of types and exports its name again", ({ text }) => {
+    assert(loadedParsePort.outcome === "ok");
+    const { syntaxApi } = loadedParsePort.value;
+
+    const declarationText = publishedDeclarationText({
+      syntaxApi,
+      path: "entry.d.ts",
+      role: "internal",
+      text,
+    });
+
+    expect(declarationText).toEqual({ text, refusals: [] });
+  });
+
+  it("keeps an import whose every name is a type, and exports its names again", () => {
+    assert(loadedParsePort.outcome === "ok");
+    const { syntaxApi } = loadedParsePort.value;
+
+    const declarationText = publishedDeclarationText({
+      syntaxApi,
+      path: "entry.d.ts",
+      role: "internal",
+      text: 'import { type Answer, type Ask } from "./other.js";\nexport { Answer, Ask };\n',
+    });
+
+    expect(declarationText).toEqual({
+      text: 'import { type Answer, type Ask } from "./other.js";\nexport { Answer, Ask };\n',
       refusals: [],
     });
   });

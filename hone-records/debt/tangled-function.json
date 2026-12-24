@@ -13,11 +13,6 @@
     },
     {
       "answers": "tangled-function#nested-ternary",
-      "file": "delivery/packaging/type-declarations/typescript-declaration-port.ts",
-      "findings": 1
-    },
-    {
-      "answers": "tangled-function#nested-ternary",
       "file": "src/application/upgrade/record-answers/record-answers.ts",
       "findings": 1
     },

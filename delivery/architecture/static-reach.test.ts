@@ -10,29 +10,27 @@ describe("mapEntryToStaticReach", () => {
       {
         file: "src/entry.ts",
         imports: [
-          { specifier: "./build.ts", kind: "import", form: "value", names: ["build"] },
-          { specifier: "./types.ts", kind: "import", form: "type-only", names: ["Shape"] },
-          { specifier: "./lazy.ts", kind: "load", form: "dynamic", names: [] },
-          { specifier: "zod", kind: "import", form: "value", names: ["z"] },
+          { specifier: "./build.ts", form: "value" },
+          { specifier: "./types.ts", form: "type-only" },
+          { specifier: "./lazy.ts", form: "dynamic" },
+          { specifier: "zod", form: "value" },
         ],
       },
       {
         file: "src/build.ts",
         imports: [
-          { specifier: "./entry.ts", kind: "import", form: "value", names: ["entry"] },
-          { specifier: "eslint", kind: "import", form: "value", names: ["* as eslint"] },
-          { specifier: "zod", kind: "import", form: "value", names: ["z"] },
+          { specifier: "./entry.ts", form: "value" },
+          { specifier: "eslint", form: "value" },
+          { specifier: "zod", form: "value" },
         ],
       },
       {
         file: "src/types.ts",
-        imports: [{ specifier: "typescript", kind: "import", form: "value", names: ["ts"] }],
+        imports: [{ specifier: "typescript", form: "value" }],
       },
       {
         file: "src/lazy.ts",
-        imports: [
-          { specifier: "@typescript-eslint/parser", kind: "import", form: "value", names: ["p"] },
-        ],
+        imports: [{ specifier: "@typescript-eslint/parser", form: "value" }],
       },
     ];
     const path = createPathPort({ flavour: "posix", workingDirectory: () => "/work" });

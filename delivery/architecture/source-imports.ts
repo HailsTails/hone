@@ -12,10 +12,10 @@ import { createDefaultDirectoryTreePort } from "../../src/infrastructure/node/fi
 import { createDefaultDirectoryPort } from "../../src/infrastructure/node/file-system/file-system-port.ts";
 import { createDefaultFileTextPort } from "../../src/infrastructure/node/file-system/file-text-port.ts";
 import { createDefaultPathPort } from "../../src/infrastructure/node/path-port.ts";
-import { createModuleImportsReader, type ModuleImport } from "./module-imports.ts";
+import { mapWrittenImportToModuleImport, type ModuleImport } from "./module-imports.ts";
 import { listSourceFiles, type SourceTree } from "./source-files.ts";
 
-type ReadImports<Import> = (request: {
+export type ReadImports<Import> = (request: {
   readonly file: string;
   readonly text: string;
 }) => readonly Import[];
@@ -80,6 +80,13 @@ export const createRepositoryImportsReader =
           readImports: options.createReader({ parse: parse.value }),
         });
   };
+
+const createModuleImportsReader = (options: {
+  readonly parse: TypeScriptParsePort;
+}): ReadImports<ModuleImport> => {
+  const readWrittenImports = createWrittenImportsReader(options);
+  return (request) => readWrittenImports(request).map(mapWrittenImportToModuleImport);
+};
 
 export const readRepositoryImports = createRepositoryImportsReader({
   load: loadParsePort,

@@ -12,6 +12,7 @@ export type ImportSpecifier = typescript.ImportSpecifier;
 export type CallExpression = typescript.CallExpression;
 export type PropertyAccessExpression = typescript.PropertyAccessExpression;
 export type ExportDeclaration = typescript.ExportDeclaration;
+export type ExportSpecifier = typescript.ExportSpecifier;
 export type ExportAssignment = typescript.ExportAssignment;
 export type Diagnostic = typescript.Diagnostic;
 export type CompilerOptions = typescript.CompilerOptions;

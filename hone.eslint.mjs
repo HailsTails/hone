@@ -14,7 +14,6 @@ export default [...checks,
   files: [
     "delivery/bound-result/bound-result.ts",
     "delivery/packaging/building/package-plan.ts",
-    "delivery/packaging/type-declarations/typescript-declaration-port.ts",
     "src/application/upgrade/record-answers/record-answers.ts",
     "src/infrastructure/engines/named-piece.ts",
     "src/infrastructure/engines/walker/failure-shaped-as-success/empty-catch/empty-catch.ts",

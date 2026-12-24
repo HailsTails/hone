@@ -23,9 +23,7 @@ describe("readRepositoryImports", () => {
         { file: "src/domain/result.ts", imports: [] },
         {
           file: "src/domain/gathered-outcomes.ts",
-          imports: [
-            { specifier: "./result.ts", kind: "import", form: "type-only", names: ["Result"] },
-          ],
+          imports: [{ specifier: "./result.ts", form: "type-only" }],
         },
       ]),
     });

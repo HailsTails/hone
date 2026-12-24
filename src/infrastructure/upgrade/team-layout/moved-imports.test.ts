@@ -290,7 +290,7 @@ describe("createMovedImportsRewrite", () => {
     const [folder, draft, draftMovedTo] = built.value;
     const importsRewrittenOf = createMovedImportsRewrite({
       path: PATH,
-      readSites: () => ({ outcome: "ok", value: [{ site: "computed", line: 2 }] }),
+      readSites: () => ({ outcome: "ok", value: [{ site: "computed", text: "name", line: 2 }] }),
     });
 
     const outcome = importsRewrittenOf({

@@ -257,6 +257,24 @@ describe("mapImportsToPieceRefusals", () => {
       reason: "value-import-of-package",
     },
     {
+      name: "a named import of only types from a package its runner lists",
+      form: { form: "import-from", binding: "named-types" },
+      text: "typescript",
+      reason: "value-import-of-package",
+    },
+    {
+      name: "a re-export of only named types from a package its runner lists",
+      form: { form: "export-from", binding: "named-types" },
+      text: "typescript",
+      reason: "value-import-of-package",
+    },
+    {
+      name: "a named import of only types from a package its runner does not list",
+      form: { form: "import-from", binding: "named-types" },
+      text: "acorn",
+      reason: "value-import-of-package",
+    },
+    {
       name: "a side-effect import of a package its runner lists",
       form: { form: "side-effect-import" },
       text: "typescript",
@@ -327,7 +345,13 @@ describe("mapImportsToPieceRefusals", () => {
         mechanism: "walker",
         discipline: classDiscipline.value,
       },
-      imports: [{ form: "module-mock", position: 0, specifier: { site: "computed", line: 7 } }],
+      imports: [
+        {
+          form: "module-mock",
+          position: 0,
+          specifier: { site: "computed", text: "name", line: 7 },
+        },
+      ],
       typePackages: ["typescript"],
     });
 
@@ -347,7 +371,13 @@ describe("mapImportsToPieceRefusals", () => {
         mechanism: "walker",
         discipline: classDiscipline.value,
       },
-      imports: [{ form: "import-call", position: 0, specifier: { site: "computed", line: 7 } }],
+      imports: [
+        {
+          form: "import-call",
+          position: 0,
+          specifier: { site: "computed", text: "name", line: 7 },
+        },
+      ],
       typePackages: ["typescript"],
     });
 
@@ -476,13 +506,27 @@ describe("mapImportsToPieceFindings", () => {
         {
           file: "../../src/infrastructure/engines/walker/CD-14/class-syntax.ts",
           imports: [
-            { form: "import-call", position: 0, specifier: { site: "computed", line: 1 } },
-            { form: "require-call", position: 9, specifier: { site: "computed", line: 2 } },
+            {
+              form: "import-call",
+              position: 0,
+              specifier: { site: "computed", text: "name", line: 1 },
+            },
+            {
+              form: "require-call",
+              position: 9,
+              specifier: { site: "computed", text: "name", line: 2 },
+            },
           ],
         },
         {
           file: "../../src/infrastructure/engines/walker/CD-14/helper.ts",
-          imports: [{ form: "import-call", position: 0, specifier: { site: "computed", line: 3 } }],
+          imports: [
+            {
+              form: "import-call",
+              position: 0,
+              specifier: { site: "computed", text: "name", line: 3 },
+            },
+          ],
         },
       ],
       typePackageTexts: {

@@ -2,13 +2,13 @@ import { assert, describe, expect, it } from "vitest";
 
 import { absolutePathSchema } from "../../src/infrastructure/content-files/absolute-path.ts";
 import { loadInstalledEslintBoundary } from "../../src/infrastructure/engines/eslint/runner/toolchain/eslint-boundary-load.ts";
+import { createWrittenImportsReader } from "../../src/infrastructure/engines/walker/runner/import-specifier-sites.ts";
 import {
   defaultTypeScriptPeers,
   loadParsePort,
 } from "../../src/infrastructure/engines/walker/runner/toolchain/typescript-toolchain.ts";
 import { createDefaultPathPort } from "../../src/infrastructure/node/path-port.ts";
 import { findImportsOutside, listBoundaryFiles } from "./import-confinement.ts";
-import { createModuleImportsReader } from "./module-imports.ts";
 import { readRepositoryImports } from "./source-imports.ts";
 import { VENDOR_BOUNDARIES } from "./vendor-boundaries.ts";
 
@@ -199,9 +199,9 @@ describe("the declaration hone project writes", () => {
     assert(parse.outcome === "ok", "the typescript line loads from the development install");
     const installed = await loadInstalledEslintBoundary();
     assert(installed.outcome === "ok", "the installed ESLint has a boundary");
-    const readModuleImports = createModuleImportsReader({ parse: parse.value });
+    const readWrittenImports = createWrittenImportsReader({ parse: parse.value });
 
-    const imports = readModuleImports({
+    const imports = readWrittenImports({
       file: "hone.eslint.d.mts",
       text: installed.value.declarationText,
     });
