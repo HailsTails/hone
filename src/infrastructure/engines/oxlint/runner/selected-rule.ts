@@ -46,6 +46,7 @@ const OXLINT_RULES = [
   "typescript/no-explicit-any",
   "eslint/max-params",
   "eslint/no-param-reassign",
+  "eslint/no-nested-ternary",
 ] as const;
 
 type OxlintRule = (typeof OXLINT_RULES)[number];

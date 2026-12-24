@@ -42,6 +42,7 @@ const ESLINT_CHECKS: readonly CheckAddressText[] = [
   "positional-parameters#parameter-count",
   "rebinding#parameter-reassignment",
   "tangled-function#cognitive-complexity",
+  "tangled-function#nested-ternary",
   "test-switched-off#focused-tests",
   "test-switched-off#skipped-tests",
   "thrown-non-error#throw-only-error",
