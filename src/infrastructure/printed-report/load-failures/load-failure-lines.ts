@@ -13,7 +13,7 @@ import { mapHoneRecordsFailureToFields } from "./records-failure-fields.ts";
 import { mapRepositoryFailureToFields } from "./repository-failure-fields.ts";
 import { mapRuleSetsFailureToFields } from "./rule-sets-failure-fields.ts";
 import { mapSettingsRefusalToFields } from "./settings-refusal-fields.ts";
-import { mapSharedLoadFailureToFields } from "./shared-load-failure-fields.ts";
+import { mapVersionOneSelectionFailureToFields } from "./version-one-selection-fields.ts";
 
 type EachRunLoadFailure =
   | Exclude<RunLoadFailure, { readonly context: "engines" }>
@@ -47,7 +47,8 @@ const CONTEXT_FIELDS: ContextFields = {
   projection: ({ failure }) => mapProjectionFailureToFields({ failure: failure.failure }),
   measurement: ({ failure }) =>
     mapFailureToFields({ table: MEASUREMENT_FAULT_FIELDS, wording: { failure: failure.failure } }),
-  shared: ({ failure }) => mapSharedLoadFailureToFields({ failure: failure.failure }),
+  "version-one": ({ failure }) =>
+    mapVersionOneSelectionFailureToFields({ failure: failure.failure }),
 };
 
 const mapRunLoadFailureToFields = <Each extends Context>(request: {

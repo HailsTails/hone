@@ -1,12 +1,12 @@
 import { describe, expect, it } from "vitest";
 
-import type { SharedLoadFailure } from "../../../domain/report/run-load-failure.ts";
-import { mapSharedLoadFailureToFields } from "./shared-load-failure-fields.ts";
+import type { VersionOneSelectionFailure } from "../../../domain/report/version-one-load-failure.ts";
+import { mapVersionOneSelectionFailureToFields } from "./version-one-selection-fields.ts";
 
-describe("mapSharedLoadFailureToFields, failures worded under another kind", () => {
+describe("mapVersionOneSelectionFailureToFields, failures worded under another kind", () => {
   it.each<{
     readonly name: string;
-    readonly failure: SharedLoadFailure;
+    readonly failure: VersionOneSelectionFailure;
     readonly fields: readonly string[];
   }>([
     {
@@ -24,7 +24,7 @@ describe("mapSharedLoadFailureToFields, failures worded under another kind", () 
       fields: ["check-missing", "loop-keyword#loops", "walker"],
     },
   ])("words $name", ({ failure, fields }) => {
-    const worded = mapSharedLoadFailureToFields({ failure });
+    const worded = mapVersionOneSelectionFailureToFields({ failure });
 
     expect(worded).toEqual(fields);
   });

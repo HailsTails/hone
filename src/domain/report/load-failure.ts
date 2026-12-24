@@ -7,6 +7,7 @@ import type { RuleSetLayoutFailure, RuleSetsFailure } from "../rule-set/rule-set
 import type { RunnerFailures } from "../runner/runner-failure.ts";
 import type { RunnerModuleFault } from "../runner/runner-module-fault.ts";
 import type { RuleSetNameFailure } from "../settings/settings-file-failure.ts";
+import type { VersionOneSelectionFailure } from "./version-one-load-failure.ts";
 
 export type LoadFailure =
   | { readonly kind: "why-chains-required"; readonly path: string }
@@ -25,18 +26,12 @@ export type LoadFailure =
   | { readonly kind: "unknown-clause"; readonly address: string }
   | { readonly kind: "judgement-clause-selected"; readonly address: string }
   | { readonly kind: "judgement-clause-listed"; readonly address: string }
-  | {
-      readonly kind: "mechanism-not-allowed";
-      readonly address: string;
-      readonly mechanism: EngineId;
-    }
   | { readonly kind: "runner-missing"; readonly mechanism: EngineId }
   | {
       readonly kind: "runner-invalid";
       readonly mechanism: EngineId;
       readonly fault: RunnerModuleFault;
     }
-  | { readonly kind: "piece-missing"; readonly address: string; readonly mechanism: EngineId }
   | { readonly kind: "selection-absent"; readonly repo: string }
   | {
       readonly kind: "runner-failed";
@@ -47,7 +42,8 @@ export type LoadFailure =
   | RuleSetNameFailure
   | RepositoryFailure
   | Exclude<CommandLineFailure, { readonly kind: "not-ready-yet" }>
-  | ContentFileFailure;
+  | ContentFileFailure
+  | VersionOneSelectionFailure;
 
 export type CatalogueReadFailure = FileReadFailure | RuleSetLayoutFailure;
 

@@ -13,8 +13,8 @@ describe("runLoadFailureSchema, a no-new-findings run that lacks a landing commi
     expect(parsed).toEqual({ success: true, data: failure });
   });
 
-  it("refuses it from the shared context", () => {
-    const failure = { context: "shared", failure: { kind: "landing-revision-required" } };
+  it("refuses it from version 1's context", () => {
+    const failure = { context: "version-one", failure: { kind: "landing-revision-required" } };
 
     const parsed = runLoadFailureSchema.safeParse(failure);
 
@@ -22,10 +22,10 @@ describe("runLoadFailureSchema, a no-new-findings run that lacks a landing commi
   });
 });
 
-describe("runLoadFailureSchema, a failure no context owns yet", () => {
-  it("reads a check missing from its engine back with its address and mechanism", () => {
+describe("runLoadFailureSchema, a version 1 selection failure", () => {
+  it("reads a check missing from its engine back with its address and mechanism under version 1", () => {
     const failure = {
-      context: "shared",
+      context: "version-one",
       failure: { kind: "piece-missing", address: "loop-keyword#loops", mechanism: "walker" },
     };
 
@@ -34,8 +34,8 @@ describe("runLoadFailureSchema, a failure no context owns yet", () => {
     expect(parsed).toEqual({ success: true, data: failure });
   });
 
-  it("refuses a kind no shared failure has", () => {
-    const failure = { context: "shared", failure: { kind: "engine-exploded" } };
+  it("refuses a kind no version 1 selection failure has", () => {
+    const failure = { context: "version-one", failure: { kind: "engine-exploded" } };
 
     const parsed = runLoadFailureSchema.safeParse(failure);
 
@@ -79,9 +79,9 @@ describe("runLoadFailureSchema, a failure a context owns", () => {
     expect(parsed).toEqual({ success: true, data: failure });
   });
 
-  it("refuses a rule set's failure under the shared context", () => {
+  it("refuses a rule set's failure under version 1's context", () => {
     const failure = {
-      context: "shared",
+      context: "version-one",
       failure: { kind: "unknown-rule-set", name: "acme" },
     };
 
@@ -108,9 +108,9 @@ describe("runLoadFailureSchema, a failure a context owns", () => {
     expect(parsed).toEqual({ success: true, data: failure });
   });
 
-  it("refuses a catalogue's failure under the shared context", () => {
+  it("refuses a catalogue's failure under version 1's context", () => {
     const failure = {
-      context: "shared",
+      context: "version-one",
       failure: { kind: "catalogue-not-read", path: "/install/rules", reason: { reason: "absent" } },
     };
 
@@ -176,9 +176,9 @@ describe("runLoadFailureSchema, a failure a context owns", () => {
     expect(parsed).toEqual({ success: true, data: failure });
   });
 
-  it("refuses a repository's failure under the shared context", () => {
+  it("refuses a repository's failure under version 1's context", () => {
     const parsed = runLoadFailureSchema.safeParse({
-      context: "shared",
+      context: "version-one",
       failure: { kind: "config-root-untracked", root: "packages/gone" },
     });
 
@@ -213,9 +213,9 @@ describe("runLoadFailureSchema, a failure a context owns", () => {
     },
   );
 
-  it("refuses a command line failure under the shared context", () => {
+  it("refuses a command line failure under version 1's context", () => {
     const parsed = runLoadFailureSchema.safeParse({
-      context: "shared",
+      context: "version-one",
       failure: { kind: "unexpected-error", detail: "the measurement child stopped" },
     });
 
@@ -233,9 +233,9 @@ describe("runLoadFailureSchema, a failure a context owns", () => {
     expect(parsed).toEqual({ success: true, data: failure });
   });
 
-  it("refuses a content file's failure under the shared context", () => {
+  it("refuses a content file's failure under version 1's context", () => {
     const parsed = runLoadFailureSchema.safeParse({
-      context: "shared",
+      context: "version-one",
       failure: { kind: "file-unwritable", path: "hone.eslint.mjs", detail: "EROFS" },
     });
 
@@ -302,9 +302,9 @@ describe("runLoadFailureSchema, a failure a context owns", () => {
     expect(parsed).toEqual({ success: true, data: failure });
   });
 
-  it("refuses a projection's failure under the shared context", () => {
+  it("refuses a projection's failure under version 1's context", () => {
     const parsed = runLoadFailureSchema.safeParse({
-      context: "shared",
+      context: "version-one",
       failure: { kind: "file-unremovable", file: "hone.eslint.mjs", detail: "EACCES" },
     });
 
@@ -325,9 +325,9 @@ describe("runLoadFailureSchema, a failure a context owns", () => {
     expect(parsed).toEqual({ success: true, data: failure });
   });
 
-  it("refuses a measurement fault under the shared context", () => {
+  it("refuses a measurement fault under version 1's context", () => {
     const parsed = runLoadFailureSchema.safeParse({
-      context: "shared",
+      context: "version-one",
       failure: {
         kind: "measurement-tree-unparseable",
         detail: { kind: "parser-text", parser: "json", text: "Unexpected token q" },
