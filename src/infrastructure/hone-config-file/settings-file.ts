@@ -7,13 +7,8 @@ import {
   type StatedSetting,
   type VersionTwoSettingsFile,
 } from "../../application/ports/settings/settings-file-format.ts";
-import { NAMED_FOLDER_KINDS } from "../../domain/records/hone-records/named-folder-kind.ts";
 import type { Result } from "../../domain/result.ts";
 import { NOT_ADOPTED, NOT_RUN } from "../../domain/rule-set/identifiers.ts";
-import {
-  findReservedRuleSetName,
-  findRuleSetNameCollision,
-} from "../../domain/rule-set/team-rule-set-names.ts";
 import { TOOL_IDENTITY } from "../../domain/rule-set/tool-identity.ts";
 import type { ClauseSettingValues } from "../../domain/runner/runner-module-types.ts";
 import {
@@ -29,6 +24,8 @@ import type { VersionTwoReportOutput } from "../../domain/settings/report-output
 import {
   type CheckState,
   createEslintConfigLookupChoice,
+  createRuleSetNameCollisionFault,
+  createSettingsReservedRuleSetNameFault,
   RENAMED_SETTINGS,
   type RuleSetLocation,
   type SettingsFileFault,
@@ -164,16 +161,6 @@ const settingsFileWireSchema = z.strictObject(
 );
 
 type SettingsFileWire = z.infer<typeof settingsFileWireSchema>;
-
-const mapDocumentToReservedNameFault = (request: {
-  readonly document: unknown;
-}): SettingsFileFault | undefined => {
-  const names = declaredRuleSetNamesSchema.parse(request.document);
-  const reserved =
-    findReservedRuleSetName({ names }) ??
-    names.find((name) => NAMED_FOLDER_KINDS.some((kind) => kind === name));
-  return reserved === undefined ? undefined : { kind: "reserved-rule-set-name", name: reserved };
-};
 
 const mapWireToSettingsFile = (request: {
   readonly wire: SettingsFileWire;
@@ -363,7 +350,9 @@ export const mapDocumentToSettingsText = (request: {
 export const mapDocumentToSettingsFile = (request: {
   readonly document: unknown;
 }): Result<VersionTwoSettingsFile, SettingsFileFault> => {
-  const reserved = mapDocumentToReservedNameFault(request);
+  const reserved = createSettingsReservedRuleSetNameFault({
+    names: declaredRuleSetNamesSchema.parse(request.document),
+  });
   if (reserved !== undefined) return { outcome: "failed", error: reserved };
   const parsed = settingsFileWireSchema.safeParse(request.document);
   if (!parsed.success) {
@@ -382,10 +371,12 @@ export const mapDocumentToSettingsFile = (request: {
   });
   if (conventions.outcome === "failed") return conventions;
   const file = mapWireToSettingsFile({ wire: parsed.data, conventions: conventions.value });
-  const collision = findRuleSetNameCollision({ names: file.ruleSets.map(({ name }) => name) });
+  const collision = createRuleSetNameCollisionFault({
+    names: file.ruleSets.map(({ name }) => name),
+  });
   return collision === undefined
     ? { outcome: "ok", value: file }
-    : { outcome: "failed", error: { kind: "rule-set-name-collision", ...collision } };
+    : { outcome: "failed", error: collision };
 };
 
 export const SETTINGS_FILE_FORMAT: SettingsFileFormat = {

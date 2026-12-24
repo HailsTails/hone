@@ -1,5 +1,10 @@
+import { NAMED_FOLDER_KINDS } from "../records/hone-records/named-folder-kind.ts";
 import type { RepoPath } from "../repository/repo-path-types.ts";
 import type { RuleSetName } from "../rule-set/identifier-types.ts";
+import {
+  findReservedRuleSetName,
+  findRuleSetNameCollision,
+} from "../rule-set/team-rule-set-names.ts";
 import type { ClauseSettingValues } from "../runner/runner-module-types.ts";
 import type { ForfeitureAssessment, OverrideForfeiture } from "./assessment.ts";
 import type { CheckEditions } from "./clause-settings/check-editions.ts";
@@ -63,11 +68,42 @@ export type SettingsFile = {
   readonly conventions: ConventionsReading;
 };
 
+type ReservedRuleSetNameFault = { readonly kind: "reserved-rule-set-name"; readonly name: string };
+
+type RuleSetNameCollisionFault = {
+  readonly kind: "rule-set-name-collision";
+  readonly name: string;
+  readonly other: string;
+};
+
 export type SettingsFileFault =
   | { readonly kind: "malformed"; readonly detail: string }
-  | { readonly kind: "reserved-rule-set-name"; readonly name: string }
-  | { readonly kind: "rule-set-name-collision"; readonly name: string; readonly other: string }
+  | ReservedRuleSetNameFault
+  | RuleSetNameCollisionFault
   | { readonly kind: "layers-object-form" };
+
+const mapReservedNameToFault = (name: string | undefined): ReservedRuleSetNameFault | undefined =>
+  name === undefined ? undefined : { kind: "reserved-rule-set-name", name };
+
+export const createHoneReservedRuleSetNameFault = (request: {
+  readonly names: readonly string[];
+}): ReservedRuleSetNameFault | undefined =>
+  mapReservedNameToFault(findReservedRuleSetName(request));
+
+export const createSettingsReservedRuleSetNameFault = (request: {
+  readonly names: readonly string[];
+}): ReservedRuleSetNameFault | undefined =>
+  createHoneReservedRuleSetNameFault(request) ??
+  mapReservedNameToFault(
+    request.names.find((name) => NAMED_FOLDER_KINDS.some((kind) => kind === name)),
+  );
+
+export const createRuleSetNameCollisionFault = (request: {
+  readonly names: readonly RuleSetName[];
+}): RuleSetNameCollisionFault | undefined => {
+  const collision = findRuleSetNameCollision(request);
+  return collision === undefined ? undefined : { kind: "rule-set-name-collision", ...collision };
+};
 
 export const RENAMED_SETTINGS = [
   { name: "confinedOutsideDependencies", pieceName: "confinedPackages" },
