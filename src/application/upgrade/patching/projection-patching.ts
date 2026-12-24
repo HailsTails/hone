@@ -1,3 +1,4 @@
+import { mapTextToPattern } from "../../../domain/pattern-text.ts";
 import type { LoadFailure } from "../../../domain/report/load-failure.ts";
 import type { AbsolutePath } from "../../../domain/repository/absolute-path-types.ts";
 import { isAbsolutePath } from "../../../domain/repository/absolute-path.ts";
@@ -30,10 +31,8 @@ export type ProjectionPatchRequest = {
   readonly trackedPaths: readonly RepoPath[];
 };
 
-const PATTERN_CHARACTERS = /[.*+?^${}()|[\]\\]/g;
-
 const createNamespaceNamingPattern = (request: { readonly namespace: string }): RegExp => {
-  const namespace = request.namespace.replace(PATTERN_CHARACTERS, "\\$&");
+  const namespace = mapTextToPattern(request.namespace);
   return new RegExp(`["'\`]${namespace}(?:/|["'\`]\\s*:)|(?<![\\w$\\-"'\`])${namespace}\\s*:`);
 };
 

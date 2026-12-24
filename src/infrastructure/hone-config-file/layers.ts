@@ -2,8 +2,7 @@ import { z } from "zod";
 
 import { type DeclaredLayer, LAYER_ROLES, type Layer } from "../../domain/settings/conventions.ts";
 import { brandedRepoPathSchema, repoPathTextSchema } from "../hone-records-folder/repo-path.ts";
-
-const LAYER_NAME = /^[\w-]+$/;
+import { NAME_PART } from "./name-part.ts";
 
 const layerFolderSchema = brandedRepoPathSchema({
   text: repoPathTextSchema.refine((folder) => !folder.includes("*"), {
@@ -12,7 +11,7 @@ const layerFolderSchema = brandedRepoPathSchema({
 });
 
 const layerWireSchema = z.strictObject({
-  name: z.string().regex(LAYER_NAME, { error: "a layer name is one name part, such as domain" }),
+  name: z.string().regex(NAME_PART, { error: "a layer name is one name part, such as domain" }),
   role: z.enum(LAYER_ROLES),
   folders: z.array(layerFolderSchema).min(1),
   reaches: z.array(z.string()).optional(),
