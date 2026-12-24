@@ -489,6 +489,52 @@ describe("runConformOnCheck", () => {
     expect(lintSourceCases).not.toHaveBeenCalled();
   });
 
+  it("lints no case and is piece-invalid, naming the rule, when the reused naming rule filters by type", async () => {
+    const acmeRuleSet = createRuleSetName("acme");
+    assert(acmeRuleSet.outcome === "ok");
+    const classFile = createRepoPath("cases/class.ts");
+    assert(classFile.outcome === "ok");
+    const firstEdition = createEdition("1");
+    assert(firstEdition.outcome === "ok");
+    const lintSourceCases = vi.fn<EslintPort["lintSourceCases"]>();
+
+    const conformed = await runConformOnCheck({
+      binding: createAcmePieceBinding({
+        address: "name-off-its-casing#booleans",
+        ruleSetName: acmeRuleSet.value,
+        edition: firstEdition.value,
+        settings: {
+          pluginNamespace: "acme",
+          reuses: "typescript-eslint",
+          rule: "naming-convention",
+          options: [{ selector: "variable", types: ["boolean"], format: ["PascalCase"] }],
+        },
+      }),
+      cases: [{ ...CLASS_CASE, fileName: classFile.value }],
+      path: POSIX_PATH,
+      modules: { load: vi.fn<ModuleLoaderPort["load"]>() },
+      eslint: {
+        lintSourceCases,
+        reusedRuleSources: {
+          readPeers: vi.fn<ReusedRuleSourcesPort["readPeers"]>(),
+          read: vi.fn<ReusedRuleSourcesPort["read"]>(),
+        },
+      },
+    });
+
+    expect(conformed).toEqual({
+      outcome: "failed",
+      error: [
+        {
+          kind: "piece-invalid",
+          pieceRoot: PIECE_ROOT,
+          detail: expect.stringMatching(/\bnaming-convention\b/u),
+        },
+      ],
+    });
+    expect(lintSourceCases).not.toHaveBeenCalled();
+  });
+
   it("lints no case and fails when the package a piece reuses is unavailable", async () => {
     const acmeRuleSet = createRuleSetName("acme");
     assert(acmeRuleSet.outcome === "ok");

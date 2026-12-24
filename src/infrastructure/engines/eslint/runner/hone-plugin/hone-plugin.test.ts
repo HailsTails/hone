@@ -441,6 +441,15 @@ describe("honePluginFailureText", () => {
       text: "the piece /install/src/infrastructure/engines/eslint/test-switched-off/skipped-tests/piece.json cannot be built: the reused rule max-params needs typescript-eslint, which this run did not read",
     },
     {
+      failure: {
+        kind: "rule-needs-types",
+        pieceFile: PIECE_FILE,
+        reuses: "typescript-eslint",
+        rule: "await-thenable",
+      },
+      text: "the piece /install/src/infrastructure/engines/eslint/test-switched-off/skipped-tests/piece.json cannot be built: the reused rule await-thenable needs type information, which the eslint engine does not give a rule",
+    },
+    {
       failure: { kind: "check-rule-missing", ruleId: "hone/test-switched-off#skipped-tests" },
       text: "the check hone/test-switched-off#skipped-tests runs on ESLint, but no piece of this install holds its rule",
     },

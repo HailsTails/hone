@@ -12,6 +12,7 @@ import type { CheckBinding } from "../../../../domain/runner/check-binding.ts";
 import type { RunnerFailure } from "../../../../domain/runner/runner-failure.ts";
 import type { ReadonlyJsonValue } from "../../../../domain/settings/json-values/json-value.ts";
 import { createDefaultPathPort } from "../../../node/path-port.ts";
+import { mapRuleOptionsToTypeNeed } from "../../protocol/plugin-settings/naming-type-filter.ts";
 import {
   optionsByEditionSchema,
   ruleOptionsOf,
@@ -130,10 +131,7 @@ export const readRule = (request: {
       detail: "Expected a built-in Hone check",
     });
   }
-  if (
-    settings.rule === "naming-convention" &&
-    options.some((option) => typeof option === "object" && option !== null && "types" in option)
-  ) {
+  if (mapRuleOptionsToTypeNeed({ rule: settings.rule, options }) === "needs-types") {
     return createPieceFailure({
       pieceRoot: binding.pieceRoot,
       detail: "Oxlint naming rules require options without type filters",
